@@ -720,6 +720,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Illustrator’s Color Guide: a color group by a harmony rule, swatches grouped',
+    tool: 'swatches',
+    names: ['harmony', '"triad"', '"split-complementary"', 'group'],
+  },
+  {
     what: 'Illustrator’s graphic styles: kept, applied, merged, redefined, unlinked',
     tool: 'swatches',
     names: ['"graphic"', '"unlink"', 'merge'],

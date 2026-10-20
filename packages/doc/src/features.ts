@@ -430,6 +430,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'color-guide',
+    name: 'Color guide',
+    description:
+      'A color group of colors that go with one, by a harmony rule: analogous, monochromatic, triad, complementary, split complementary, square, compound or shades.',
+    on: 'photo',
+    group: 'library',
+    use: 'bar',
+  },
+  {
     id: 'libraries',
     name: 'Libraries',
     description:

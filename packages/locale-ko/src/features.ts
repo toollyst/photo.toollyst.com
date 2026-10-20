@@ -102,6 +102,9 @@ export const features: Messages = {
   Fonts: '글꼴',
   'Font files the photo holds (TTF, OTF, WOFF) for its text: any font you have, drawn, outlined and exported as the app’s own.':
     '사진이 가진 글꼴 파일(TTF, OTF, WOFF)로 글자를 씁니다. 가진 어떤 글꼴이든 앱의 글꼴처럼 그리고, 윤곽으로 바꾸고, 내보냅니다.',
+  'Color guide': '색상 안내',
+  'A color group of colors that go with one, by a harmony rule: analogous, monochromatic, triad, complementary, split complementary, square, compound or shades.':
+    '한 색과 어울리는 색들의 색상 그룹을 조화 규칙으로 만듭니다: 유사, 단색, 3색, 보색, 분할 보색, 사각, 혼합, 음영.',
   Libraries: '라이브러리',
   'Swatches and text and graphic styles kept on this device, saved from one photo and used in any other.':
     '견본과 글자·그래픽 스타일을 이 기기에 두고, 한 사진에서 저장해 다른 사진에서 씁니다.',

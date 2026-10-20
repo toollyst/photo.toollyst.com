@@ -13,6 +13,7 @@ import {
   addCounts,
   addDataSet,
   addGuides,
+  addHarmony,
   addLiquifyStrokes,
   addMotion,
   addSlice,
@@ -149,6 +150,7 @@ import {
   type Envelope,
   type FormValues,
   type Guide,
+  type HarmonyRule,
   type KeyEase,
   type LivePaintGap,
   layerKindOf,
@@ -404,6 +406,8 @@ export type FeatureInputs = {
   'camera-raw': RawSettings;
   /** A font file to hold, or the id of one to let go (not while text uses it). */
   'font-files': { file: File } | { remove: string };
+  /** A color group from `base` by `rule`, named `name` or for them. */
+  'color-guide': { base: string; rule: HarmonyRule; name?: string };
   libraries:
     | { save: { ids?: string[] | null; kinds?: LibraryKind[] | null } }
     | { use: string[] | null }
@@ -822,6 +826,10 @@ const RUNNERS: Runners = {
     'file' in input
       ? openFont(input.file, input.file.name, photo.id)
       : edit(photo.id, (now) => removeFontFile(now, input.remove)),
+  'color-guide': ({ photo }, input) =>
+    edit(photo.id, (now) =>
+      addHarmony(now, input.base, input.rule, input.name ?? null),
+    ),
   libraries: ({ photo }, input) => {
     if ('save' in input) {
       return saveToSharedLibrary(

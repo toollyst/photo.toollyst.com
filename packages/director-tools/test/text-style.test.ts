@@ -283,3 +283,25 @@ describe('graphic styles', () => {
     expect(stepOf(window, text.data.stepId)?.graphicStyle).toBeUndefined();
   });
 });
+
+test('a harmony rule adds a color group of five, as the Color Guide does', async () => {
+  const { call } = await connectAgent(createMemoryWindow(), 'auto');
+  const made = await call('swatches', {
+    photoId: null,
+    id: null,
+    name: 'Brand',
+    kind: 'swatch',
+    action: 'set',
+    swatch: { color: '#ff0000', harmony: 'split-complementary' },
+    style: null,
+    to: null,
+  });
+  expect(made.data.ids).toHaveLength(5);
+  const photo = await call('get_photo', { photoId: null, detail: null });
+  const swatches = (
+    photo.data as { library: { swatches: { group: string }[] } }
+  ).library.swatches;
+  expect(swatches.map((swatch) => swatch.group)).toEqual(
+    Array(5).fill('Brand'),
+  );
+});

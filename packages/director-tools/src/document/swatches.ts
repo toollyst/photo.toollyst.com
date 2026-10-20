@@ -6,6 +6,7 @@
 
 import { type JsonObject, type Tool, tool } from '@photo/director-mcp';
 import {
+  addHarmony,
   addSwatch,
   addSwatches,
   applyGraphicStyle,
@@ -24,7 +25,7 @@ import {
   removeTextStyle,
   unlinkGraphicStyle,
 } from '@photo/doc';
-import { readSwatchFile } from '@photo/engine';
+import { HARMONY_RULES, readSwatchFile } from '@photo/engine';
 import { z } from 'zod';
 
 import { CharacterStyleInput, ParagraphStyleInput } from '../schema';
@@ -40,7 +41,7 @@ export function swatchTools(deps: Editing): Tool[] {
       name: 'swatches',
       title: 'Swatches, styles',
       description:
-        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file). "graphic" (Illustrator’s graphic styles: fill, stroke, Appearance, effects, opacity, blend, a layer’s style): "set" keeps the look of `to.layers[0]` (with `id`: redefines it from there; only `name`: renames), "apply" puts it on `to.layers`, which follow it, "unlink" stops them following. "pattern" (Object › Pattern › Make): "set" copies `to.layers` onto a hidden layer, the swatch (its id; the artwork stays), "apply" fills the shapes and paths `to.layers` with swatch `id`, tiled as `pattern` says.',
+        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null; `swatch.harmony`: a color group of five) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file). "graphic" (Illustrator’s graphic styles: fill, stroke, Appearance, effects, opacity, blend, a layer’s style): "set" keeps the look of `to.layers[0]` (with `id`: redefines it from there; only `name`: renames), "apply" puts it on `to.layers`, which follow it, "unlink" stops them following. "pattern" (Object › Pattern › Make): "set" copies `to.layers` onto a hidden layer, the swatch (its id; the artwork stays), "apply" fills the shapes and paths `to.layers` with swatch `id`, tiled as `pattern` says.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -67,6 +68,16 @@ export function swatchTools(deps: Editing): Tool[] {
                 .string()
                 .optional()
                 .describe('An .ase or .aco file, base64: adds its swatches.'),
+              harmony: z
+                .enum(HARMONY_RULES)
+                .optional()
+                .describe(
+                  'Adds a color group of five that go with `color` by this rule (Color Guide), named `name` or for them.',
+                ),
+              group: z
+                .string()
+                .optional()
+                .describe('Its color group, by name; "" takes it out.'),
             })
             .nullable()
             .describe('"set" on a swatch.'),
@@ -200,9 +211,19 @@ export function swatchTools(deps: Editing): Tool[] {
                 if (!read) throw new Error('It is not an .ase or .aco file.');
                 return addSwatches(now, read);
               }
+              if (!id && swatch.harmony) {
+                if (!swatch.color) throw new Error('A harmony takes a color.');
+                return addHarmony(
+                  now,
+                  swatch.color,
+                  swatch.harmony,
+                  input.name,
+                );
+              }
               if (!id) {
                 if (!swatch.color) throw new Error('A swatch takes a color.');
                 return addSwatch(now, {
+                  ...(swatch.group ? { group: swatch.group } : {}),
                   name: input.name ?? '',
                   color: swatch.color,
                   global: swatch.global ?? false,
@@ -214,6 +235,7 @@ export function swatchTools(deps: Editing): Tool[] {
                 ...(swatch.global !== undefined
                   ? { global: swatch.global }
                   : {}),
+                ...(swatch.group !== undefined ? { group: swatch.group } : {}),
               });
             }
             if (action === 'remove') return removeSwatch(now, needId());
