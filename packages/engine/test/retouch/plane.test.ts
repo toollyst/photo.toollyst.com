@@ -5,6 +5,7 @@ import {
   FLAT_PLANE,
   isFlatPlane,
   type PlaneEdges,
+  planeFromCorners,
   planeSources,
   readAt,
   sourcesBox,
@@ -131,5 +132,16 @@ describe('Vanishing Point planes', () => {
       width: 22,
       height: 22,
     });
+  });
+});
+
+describe('planes from corners', () => {
+  it('takes four corners clockwise from the top left', () => {
+    expect(planeFromCorners([0.4, 0, 0.6, 0, 1, 1, 0, 1])).toEqual(FLOOR);
+  });
+
+  it('refuses corners that cross or fold', () => {
+    expect(planeFromCorners([0, 0, 1, 1, 1, 0, 0, 1])).toBeNull();
+    expect(planeFromCorners([0, 0, 1, 0])).toBeNull();
   });
 });

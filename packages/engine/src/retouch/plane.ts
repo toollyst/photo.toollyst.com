@@ -2,6 +2,7 @@ import {
   applyHomography,
   type Homography,
   invertHomography,
+  isConvexQuad,
   squareToQuad,
 } from '../core/placement';
 import type { Line, Stroke } from '../core/types';
@@ -25,6 +26,22 @@ export const FLAT_PLANE: PlaneEdges = { top: FLAT_TOP, bottom: FLAT_BOTTOM };
 
 const sameLine = (a: Line, b: Line) =>
   a.x1 === b.x1 && a.y1 === b.y1 && a.x2 === b.x2 && a.y2 === b.y2;
+
+/**
+ * A plane from its four corners (x, y each, 0–1 of the picture): top left,
+ * top right, bottom right, bottom left. Null unless they make a quad that
+ * bulges out on every side.
+ */
+export function planeFromCorners(
+  corners: readonly number[],
+): PlaneEdges | null {
+  if (corners.length !== 8 || !isConvexQuad(corners)) return null;
+  const [x1, y1, x2, y2, x3, y3, x4, y4] = corners;
+  return {
+    top: { x1, y1, x2, y2 },
+    bottom: { x1: x4, y1: y4, x2: x3, y2: y3 },
+  };
+}
 
 /** Whether the plane is the picture itself (the copy is a plain shift). */
 export const isFlatPlane = (plane: PlaneEdges) =>

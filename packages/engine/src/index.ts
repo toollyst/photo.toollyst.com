@@ -773,6 +773,11 @@ export type {
 } from './render/protocol';
 export { seededRandom } from './render/random';
 export {
+  FLAT_PLANE,
+  type PlaneEdges,
+  planeFromCorners,
+} from './retouch/plane';
+export {
   type AppearanceProp,
   type ArtboardsProp,
   type AssetProp,
