@@ -1136,6 +1136,17 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             .optional()
             .describe('Soft edge, % of the shorter side.'),
           invert: z.boolean().optional().describe('All but it.'),
+          modify: z
+            .array(
+              z
+                .object({ kind: z.string().describe('What change.') })
+                .passthrough(),
+            )
+            .max(20)
+            .optional()
+            .describe(
+              'Changes of the shapes together, in order: expand, contract, border, smooth ({ amount } %), grow, similar ({ tolerance }), refine ({ radius %, smooth, contrast, shift }).',
+            ),
         })
         .nullable()
         .describe(describe(spec, 'Easier: select_area with `mask`.'));

@@ -502,14 +502,17 @@ describe('live masks', () => {
               shape: { kind: 'linear', line: { x1: 0, y1: 0, x2: 0, y2: 1 } },
             },
           ],
+          modify: [{ kind: 'expand', amount: 2 }],
         },
       },
     });
     const set = documentOf(window)?.steps.find(
       (each) => each.id === other.stepId,
     );
+    // With its changes, as get_photo shows them.
     expect(set?.values.maskSelection).toMatchObject({
       parts: [{ shape: { kind: 'linear' } }],
+      modify: [{ kind: 'expand', amount: 2 }],
     });
   });
 });
