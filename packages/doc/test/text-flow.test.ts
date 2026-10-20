@@ -48,6 +48,20 @@ describe('putTextInShape', () => {
     expect(area[0].closed).toBe(true);
   });
 
+  it('keeps vertical type vertical: its columns run in the shape', () => {
+    const text = add(EMPTY, 'layer:text', {
+      text: '縦書き',
+      orientation: 'vertical',
+    });
+    const circle = add(text.photo, 'layer:shape', {
+      shape: 'ellipse',
+      placement: BOX,
+    });
+    const edit = putTextInShape(circle.photo, text.id, circle.id, FRAME);
+    const props = textStepProps(settle(circle.photo, edit as never), text.id);
+    expect(props?.orientation).toBe('vertical');
+  });
+
   it('leaves locked shapes and other text alone', () => {
     const text = add(EMPTY, 'layer:text', { text: 'Inside' });
     const other = add(text.photo, 'layer:text', { text: 'Not a shape' });

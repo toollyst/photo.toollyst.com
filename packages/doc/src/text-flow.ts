@@ -40,7 +40,6 @@ export function putTextInShape(
     ['layer.repeat', false],
     ['layer.position', 'free'],
     ['layer.fit', 'wrap'],
-    ['layer.orientation', 'horizontal'],
     ['layer.path', []],
     ['layer.placement', structuredClone(outline.box)],
     [
@@ -86,7 +85,6 @@ export function threadText(
     ['layer.repeat', false],
     ['layer.position', 'free'],
     ['layer.fit', 'wrap'],
-    ['layer.orientation', 'horizontal'],
     ['layer.path', []],
     ['layer.frames', [...frames, structuredClone(box)]],
     ...(typeof words === 'string' && words.trim()
