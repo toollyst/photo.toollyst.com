@@ -119,6 +119,7 @@ export const renderCutout: LayerRenderer<typeof cutout.props> = async (
           size: props.shadowSize,
           softness: props.shadowSoftness,
         },
+        height,
       )
     : [];
   if (props.background === 'transparent' && !shadow.length) return subject;

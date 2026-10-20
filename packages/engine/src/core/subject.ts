@@ -119,14 +119,22 @@ export type ContactShadow = {
   softness: number;
 };
 
+/** How far a blurred part shows past its edge, in blurs: what is left is too faint to see. */
+const BLUR_REACH = 2.5;
+
 /**
  * The shadow a subject casts on the surface it stands on, under its box
  * (px): a dark, tight core where it touches and a wider, lighter shade
- * around, both flat as a floor seen from the front. Empty at strength 0.
+ * around, both flat as a floor seen from the front. With space under the
+ * foot (a product framed with a margin) it fades out above `floor`, the
+ * picture's bottom edge (px), flatter when the space is short, never cut
+ * by the edge; a subject the edge cuts has its shadow cut too. Empty at
+ * strength 0.
  */
 export function contactShadow(
   box: Rect,
   { strength, size, softness }: ContactShadow,
+  floor = Number.POSITIVE_INFINITY,
 ): ShadowPart[] {
   const dark = Math.min(1, Math.max(0, strength / 100));
   const width = (box.width * size) / 100;
@@ -135,7 +143,11 @@ export function contactShadow(
   const cx = box.x + box.width / 2;
   const foot = box.y + box.height;
   const rx = width / 2;
-  const ry = rx * 0.14;
+  const tall = rx * 0.14;
+  // The wide shade reaches furthest down: flatten both to end above the floor.
+  const reach = tall * (1.15 + BLUR_REACH * (0.5 + 2 * soft));
+  const room = floor - foot;
+  const ry = room > 0 ? tall * Math.min(1, room / reach) : tall;
   // Only what is past the foot shows: the subject covers the rest.
   return [
     {

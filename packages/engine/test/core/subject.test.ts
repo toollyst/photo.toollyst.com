@@ -147,6 +147,23 @@ describe('contactShadow', () => {
     expect(soft.blur).toBeGreaterThan(crisp.blur * 3);
   });
 
+  it('fades out above the picture’s bottom edge, flatter when it must', () => {
+    const settings = { strength: 50, size: 100, softness: 60 };
+    // The foot at 350; the picture ends 20 px under it (a framed product).
+    const parts = contactShadow(box, settings, 370);
+    const free = contactShadow(box, settings);
+    expect(parts).toHaveLength(2);
+    parts.forEach((part, i) => {
+      expect(part.cy + part.ry + 2.5 * part.blur).toBeLessThanOrEqual(370);
+      expect(part.rx).toBe(free[i].rx);
+      expect(part.ry).toBeLessThan(free[i].ry);
+    });
+    // With room under it, as it was.
+    expect(contactShadow(box, settings, 2000)).toEqual(free);
+    // A subject the edge cuts: its shadow cut too, as it was.
+    expect(contactShadow(box, settings, 350)).toEqual(free);
+  });
+
   it('is nothing at strength 0', () => {
     expect(
       contactShadow(box, { strength: 0, size: 100, softness: 50 }),
