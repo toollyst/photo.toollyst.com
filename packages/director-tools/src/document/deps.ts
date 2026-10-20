@@ -313,6 +313,20 @@ export type SharedLibrary = {
   keepSharedLibrary(library: DocumentLibrary): boolean;
 };
 
+/** A font installed on the device, as the window lists it. */
+export type InstalledFontView = {
+  /** Its PostScript name. */
+  name: string;
+  fullName: string;
+  family: string;
+  style: string;
+};
+
+/** The fonts installed on the device (Photoshop's font menu); none where it can't tell. */
+export type InstalledFonts = {
+  installedFonts(): Promise<InstalledFontView[]>;
+};
+
 /** What playing an action did on a photo. */
 export type ActionPlayed = { played: number; skipped: string[] };
 
@@ -361,6 +375,7 @@ export type DocumentDeps = Editing &
   RecentWorks &
   Library &
   SharedLibrary &
+  InstalledFonts &
   ActionKeeping &
   WindowPorts &
   AutoSyncing &

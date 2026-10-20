@@ -143,6 +143,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   slices: 'slices',
   libraries: 'libraries',
   'font-files': 'open_image',
+  'installed-fonts': 'installed_fonts',
   'camera-raw': 'add_layer',
   actions: 'actions',
   people: 'people',

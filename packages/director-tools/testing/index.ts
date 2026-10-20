@@ -456,6 +456,26 @@ export function createMemoryWindow(
         missing: workIds.filter((id) => !known(id)),
       };
     },
+    installedFonts: async () => [
+      {
+        name: 'Avenir-Book',
+        fullName: 'Avenir Book',
+        family: 'Avenir',
+        style: 'Book',
+      },
+      {
+        name: 'Avenir-Heavy',
+        fullName: 'Avenir Heavy',
+        family: 'Avenir',
+        style: 'Heavy',
+      },
+      {
+        name: 'Georgia',
+        fullName: 'Georgia',
+        family: 'Georgia',
+        style: 'Regular',
+      },
+    ],
     sharedLibrary: () => structuredClone(window.library),
     keepSharedLibrary(library) {
       window.library = structuredClone(library);

@@ -569,6 +569,11 @@ const CAPABILITIES: {
     names: ['"save"', '"use"', 'kinds'],
   },
   {
+    what: 'the fonts installed on the device, found by name',
+    tool: 'installed_fonts',
+    names: ['query'],
+  },
+  {
     what: 'guides, the grid, snapping, units and resolution',
     tool: 'guides',
     names: [

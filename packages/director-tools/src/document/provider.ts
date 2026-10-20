@@ -11,6 +11,7 @@ import { compTools } from './comps';
 import type { DocumentDeps } from './deps';
 import { distortTools } from './distort';
 import { faceTools } from './face';
+import { fontTools } from './fonts';
 import { geotagTools } from './geotag';
 import { guideTools } from './guides';
 import { layerTools } from './layer';
@@ -64,6 +65,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...textTools(deps),
     ...swatchTools(deps),
     ...sharedLibraryTools(deps),
+    ...fontTools(deps),
     ...actionTools(deps),
     ...recentTools(deps),
     ...libraryTools(deps),
