@@ -423,6 +423,7 @@ export {
   rawGain,
   unpackRawPixels,
 } from './core/raw-develop';
+export { recognizeShape, type ShaperShape } from './core/shaper';
 export {
   type Guide,
   gridLines,
