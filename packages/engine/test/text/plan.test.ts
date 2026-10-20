@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { standsUpright } from '../../src/layers/text/layout';
+import { columnParts, standsUpright } from '../../src/layers/text/layout';
 import {
   type Measurer,
   planText,
@@ -101,6 +101,48 @@ describe('planning text', () => {
     expect(standsUpright('漢')).toBe(true);
     expect(standsUpright('か')).toBe(true);
     expect(standsUpright('A')).toBe(false);
+  });
+
+  it('sets punctuation in its vertical forms, and long vowel marks on their side', () => {
+    expect(columnParts('「はい。」', false).map((part) => part.text)).toEqual([
+      '﹁',
+      'は',
+      'い',
+      '︒',
+      '﹂',
+    ]);
+    expect(columnParts('ラーメン', false)).toEqual([
+      { text: 'ラ', upright: true },
+      { text: 'ー', upright: false },
+      { text: 'メ', upright: true },
+      { text: 'ン', upright: true },
+    ]);
+  });
+
+  it('sets a short run of digits across its column (tate-chu-yoko)', () => {
+    expect(columnParts('12월 2026', false, 2)).toEqual([
+      { text: '12', upright: true, across: true },
+      { text: '월', upright: true },
+      { text: ' 2026', upright: false },
+    ]);
+    const made = plan({
+      orientation: 'vertical',
+      text: '12월',
+      acrossDigits: 2,
+    });
+    const [digits, month] = made.pieces ?? [];
+    // Two half-em digits are an em: across in one em, then the next letter.
+    expect(digits).toMatchObject({ text: '12', m: [1, 0, 0, 1] });
+    expect(digits.x).toBeCloseTo(400 - 25 - 25, 9);
+    expect(month.y - digits.y).toBeCloseTo(50, 9);
+    // Four narrowed into the em.
+    const four = plan({
+      orientation: 'vertical',
+      text: '2026',
+      acrossDigits: 4,
+    });
+    expect(four.pieces?.[0].m).toEqual([0.5, 0, 0, 1]);
+    expect(four.pieces?.[0].x).toBeCloseTo(400 - 25 - 25, 9);
   });
 
   it('sets text along a path, a letter at a time', () => {

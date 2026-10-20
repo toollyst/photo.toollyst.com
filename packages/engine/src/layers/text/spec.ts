@@ -6,7 +6,7 @@ import { defineLayer } from '../define';
 import { ANCHOR_OPTIONS } from '../options';
 import { anchoredBox, textAspect } from './boxes';
 import { GOOGLE_FONT, GOOGLE_FONTS } from './fonts';
-import { isOnPath } from './layout';
+import { isOnPath, MAX_ACROSS_DIGITS } from './layout';
 import { PATH_EFFECTS } from './plan';
 import { textVector } from './vector';
 
@@ -242,6 +242,15 @@ export const text = defineLayer({
       label: 'Upright Latin',
       hint: 'Latin letters and digits stand upright in vertical text, rather than lie on their side.',
       default: false,
+      visible: (values) => lined(values) && vertical(values),
+    }),
+    acrossDigits: prop.number({
+      label: 'Digits across',
+      hint: 'Vertical text: a run of up to this many digits sits across its column in one em (tate-chu-yoko); 0 leaves them as they are.',
+      default: 0,
+      min: 0,
+      max: MAX_ACROSS_DIGITS,
+      step: 1,
       visible: (values) => lined(values) && vertical(values),
     }),
     position: prop.select({

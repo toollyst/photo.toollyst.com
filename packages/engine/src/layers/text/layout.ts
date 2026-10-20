@@ -31,6 +31,7 @@ type TextStyle = {
   letterSpacing?: unknown;
   orientation?: unknown;
   upright?: unknown;
+  acrossDigits?: unknown;
   smallCaps?: unknown;
 };
 
@@ -152,20 +153,105 @@ export function standsUpright(char: string): boolean {
   );
 }
 
-/** A column of vertical type in parts: each upright letter alone, sideways letters in runs. */
+/**
+ * Upright punctuation as vertical type sets it: Unicode's vertical
+ * presentation forms, as a font's `vert` feature gives them (a comma and a
+ * full stop at the top right, brackets turned to open downward).
+ */
+const VERTICAL_FORMS: Record<string, string> = {
+  '，': '︐',
+  '、': '︑',
+  '。': '︒',
+  '：': '︓',
+  '；': '︔',
+  '！': '︕',
+  '？': '︖',
+  '〖': '︗',
+  '〗': '︘',
+  '（': '︵',
+  '）': '︶',
+  '｛': '︷',
+  '｝': '︸',
+  '〔': '︹',
+  '〕': '︺',
+  '【': '︻',
+  '】': '︼',
+  '《': '︽',
+  '》': '︾',
+  '〈': '︿',
+  '〉': '﹀',
+  '「': '﹁',
+  '」': '﹂',
+  '『': '﹃',
+  '』': '﹄',
+  '［': '﹇',
+  '］': '﹈',
+};
+
+/** Full-width marks that lie on their side down a column: the long vowel mark and waves. */
+const LIES_DOWN = new Set(['ー', '〜', '～', '－']);
+
+/** The most digits tate-chu-yoko sets across a column. */
+export const MAX_ACROSS_DIGITS = 4;
+
+export type ColumnPart = {
+  text: string;
+  upright: boolean;
+  /** Set across the column in one em (tate-chu-yoko). */
+  across?: true;
+};
+
+/**
+ * A column of vertical type in parts: each upright letter alone (its
+ * vertical form for punctuation), sideways letters in runs, and a run of
+ * up to `across` digits across the column in one em (tate-chu-yoko).
+ */
 export function columnParts(
   text: string,
   allUpright: boolean,
-): { text: string; upright: boolean }[] {
-  const parts: { text: string; upright: boolean }[] = [];
-  for (const char of text) {
-    const upright = allUpright || standsUpright(char);
+  across = 0,
+): ColumnPart[] {
+  const parts: ColumnPart[] = [];
+  const chars = Array.from(text);
+  // Where a run of digits too long to set across ends.
+  let long = -1;
+  for (let i = 0; i < chars.length; i++) {
+    const char = chars[i];
+    if (across > 0 && i >= long && /[0-9]/.test(char)) {
+      let end = i;
+      while (end < chars.length && /[0-9]/.test(chars[end])) end++;
+      if (end - i <= across) {
+        parts.push({
+          text: chars.slice(i, end).join(''),
+          upright: true,
+          across: true,
+        });
+        i = end - 1;
+        continue;
+      }
+      long = end;
+    }
+    const upright = !LIES_DOWN.has(char) && (allUpright || standsUpright(char));
     const last = parts[parts.length - 1];
     if (!upright && last && !last.upright) last.text += char;
-    else parts.push({ text: char, upright });
+    else
+      parts.push({
+        text: upright ? (VERTICAL_FORMS[char] ?? char) : char,
+        upright,
+      });
   }
   return parts;
 }
+
+/** How many digits a text layer's vertical type sets across its column. */
+export const acrossOf = (style: TextStyle) =>
+  Math.max(
+    0,
+    Math.min(
+      MAX_ACROSS_DIGITS,
+      Math.round(Number(style.acrossDigits ?? 0) || 0),
+    ),
+  );
 
 /**
  * Measures down a column of vertical type at `px`: an upright letter takes
@@ -180,7 +266,11 @@ export function columnMeasures(
   return {
     measureText(text: string) {
       let width = 0;
-      for (const part of columnParts(text, style.upright === true)) {
+      for (const part of columnParts(
+        text,
+        style.upright === true,
+        acrossOf(style),
+      )) {
         width += part.upright ? px + spacing : at.measureText(part.text).width;
       }
       return { width };

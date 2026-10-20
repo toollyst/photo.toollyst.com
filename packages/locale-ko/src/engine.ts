@@ -1065,6 +1065,9 @@ export const engine: Messages = {
   'Upright Latin': '라틴 문자 세우기',
   'Latin letters and digits stand upright in vertical text, rather than lie on their side.':
     '세로 쓰기에서 라틴 문자와 숫자를 옆으로 눕히지 않고 세워서 씁니다.',
+  'Digits across': '가로 숫자',
+  'Vertical text: a run of up to this many digits sits across its column in one em (tate-chu-yoko); 0 leaves them as they are.':
+    '세로 쓰기에서 이 개수까지의 숫자를 한 글자 칸에 가로로 넣습니다(종중횡). 0이면 그대로 둡니다.',
   'The line the text runs along, in its box: put text on a path layer to set it. Empty sets the text in lines.':
     '상자 안에서 텍스트가 따라가는 선입니다. 텍스트를 패스 레이어 위에 올려 정합니다. 비어 있으면 줄로 씁니다.',
   'Area shape': '영역 모양',

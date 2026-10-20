@@ -7,6 +7,7 @@ import { type WarpMap, type WarpStyle, warpMap } from '../../core/warp-styles';
 import type { WrapObject } from '../../schema';
 import { flowFrames, flowSlots, inFirstFrame, isFlowed } from './flow';
 import {
+  acrossOf,
   BOX_PAD,
   blockOf,
   blockSize,
@@ -183,14 +184,20 @@ function columnPieces(
         : align === 'right'
           ? at.length - length
           : (at.length - length) / 2);
-    for (const part of columnParts(column, props.upright === true)) {
+    for (const part of columnParts(
+      column,
+      props.upright === true,
+      acrossOf(props as Style),
+    )) {
       if (part.upright) {
         const width = measures.measureText(part.text).width - spacing;
+        // Tate-chu-yoko: the digits across the column, narrowed to an em.
+        const k = part.across ? Math.min(1, px / Math.max(width, 1e-9)) : 1;
         pieces.push({
           text: part.text,
-          x: middle - width / 2,
+          x: middle - (width * k) / 2,
           y: y + down,
-          m: UPRIGHT,
+          m: k === 1 ? UPRIGHT : [k, 0, 0, 1],
         });
         y += px + spacing;
       } else {
@@ -576,16 +583,22 @@ function richPieces(
         for (const part of columnParts(
           piece.text,
           style.props.upright === true,
+          acrossOf(style.props as Style),
         )) {
           const advance = along(s).measureText(part.text).width;
           if (part.upright) {
             const width =
               (own.measureText(part.text).width - spacing) * style.linear[0];
+            // Tate-chu-yoko: the digits across the column, narrowed to an em.
+            const k = part.across
+              ? Math.min(1, size / Math.max(width, 1e-9))
+              : 1;
+            const [a, b, c, d] = style.linear;
             pieces.push({
               text: part.text,
-              x: middle - width / 2,
+              x: middle - (width * k) / 2,
               y: y + down * style.linear[3],
-              m: style.linear,
+              m: k === 1 ? style.linear : [a * k, b * k, c, d],
               s,
             });
           } else {
