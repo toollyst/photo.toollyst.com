@@ -50,10 +50,11 @@ export function drawWater(
   const t = motion.clock;
   const now = motion.last;
   const amp = 0.7 + 0.8 * motion.ribbon.amp;
-  // The oval around the words: centred above the bottom, as wide as them.
-  const fx = Math.min(640, vw - 32) * 0.62;
-  const fcy = vh - 120;
-  const fy = 170;
+  // The oval around the words: centred above the bottom, as wide as them
+  // and tall enough for a sentence of a few lines over the steps.
+  const fx = Math.min(720, vw - 32) * 0.7;
+  const fcy = vh - 150;
+  const fy = 230;
   const x0 = view.gridLeft + GRID_STEP / 2;
   const y0 = view.gridTop + GRID_STEP / 2;
   const bottom = top + view.canvasHeight;
@@ -66,7 +67,7 @@ export function drawWater(
     if (y > Math.min(vh, bottom) + FINE) break;
     // Up from the bottom, 0…1 of the screen; 0 where the water meets the plain grid.
     const f = (vh - y) / vh;
-    const env = smooth(0.4, 0.16, f) * open;
+    const env = smooth(0.54, 0.24, f) * open;
     if (env <= 0) continue;
     for (let i = firstX; ; i++) {
       const x = x0 + i * FINE;

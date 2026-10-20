@@ -42,8 +42,8 @@ const WORK_MS = 1100;
 const STEP_MS = 2400;
 /** How long a finished sample stays before the next sample. */
 const HOLD_MS = 3600;
-/** The steps the words show: the one being done and the two before it. */
-const RECENT = 3;
+/** The steps the words show: the one being done and the one before it. */
+const RECENT = 2;
 
 const LAYER_ICONS: Record<SampleLayerKind, LucideIcon> = {
   text: TypeIcon,
@@ -241,7 +241,7 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
 
           {/* Every picture of this sample, one shown; the next sample's
               first is loaded already, so nothing blanks between them. */}
-          <div className="absolute inset-x-4 top-6 bottom-[clamp(11rem,34%,15rem)] max-lg:top-32 max-sm:top-36 max-sm:bottom-60 lg:inset-x-72">
+          <div className="absolute inset-x-4 top-6 bottom-[clamp(11rem,34%,15rem)] max-lg:top-32 max-sm:top-36 max-sm:bottom-72 lg:inset-x-72">
             {sample.steps.map((shown, index) => (
               <Image
                 key={`${sample.id}:${shown.name}`}
@@ -271,12 +271,12 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
             within={body}
             gridLeft={0}
             gridTop={0}
-            className="absolute inset-x-0 bottom-0 h-[46%] w-full"
+            className="absolute inset-x-0 bottom-0 h-[58%] w-full"
           />
           <SceneWords
             say={t(step.say)}
             steps={recent}
-            className="absolute inset-x-4 bottom-20 h-44 max-sm:text-[12px]"
+            className="absolute inset-x-4 bottom-20 h-44 max-sm:h-52 max-sm:text-[12px]"
           />
 
           <div className="absolute inset-x-0 bottom-4 flex justify-center px-4">

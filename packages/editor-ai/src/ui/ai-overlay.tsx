@@ -98,13 +98,13 @@ function Scene({ photoId, shown }: { photoId: string; shown: boolean }) {
         type="button"
         aria-label="Back to the dock"
         tabIndex={shown ? 0 : -1}
-        className="absolute inset-0 cursor-default bg-[linear-gradient(to_top,color-mix(in_oklab,var(--deep)_94%,transparent)_0%,color-mix(in_oklab,var(--deep)_86%,transparent)_18%,color-mix(in_oklab,var(--deep)_55%,transparent)_30%,transparent_42%)] outline-none"
+        className="absolute inset-0 cursor-default bg-[linear-gradient(to_top,color-mix(in_oklab,var(--deep)_94%,transparent)_0%,color-mix(in_oklab,var(--deep)_86%,transparent)_22%,color-mix(in_oklab,var(--deep)_55%,transparent)_38%,transparent_54%)] outline-none"
         onClick={hideScene}
       />
       <DotWater
         open={shown}
         className={cn(
-          'absolute inset-x-0 bottom-0 h-[42vh] w-full',
+          'absolute inset-x-0 bottom-0 h-[56vh] w-full',
           review && 'opacity-80',
         )}
       />
@@ -113,9 +113,10 @@ function Scene({ photoId, shown }: { photoId: string; shown: boolean }) {
           turn?.asked ? { from: `You, in ${app}`, text: turn.asked } : null
         }
         say={say}
-        // What is still to come is in the dock's list, not over the photo.
-        steps={steps.filter((step) => step.state !== 'pending')}
-        className="pointer-events-none absolute inset-x-0 bottom-16 h-[calc(30vh-40px)] px-4"
+        // What is still to come is in the dock's list, not over the photo;
+        // the last two done, so the sentence above them has room.
+        steps={steps.filter((step) => step.state !== 'pending').slice(-2)}
+        className="pointer-events-none absolute inset-x-0 bottom-16 h-[calc(38vh-40px)] px-4"
       />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[60px]">
         <p className="absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-xs text-faint">

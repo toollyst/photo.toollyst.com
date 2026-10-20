@@ -55,7 +55,7 @@ function Mark({ state }: { state: SceneStep['state'] }) {
 }
 
 const SENTENCE =
-  'col-start-1 row-start-1 m-0 w-full text-center text-[clamp(19px,2.6vh,24px)] leading-[1.35] font-light tracking-[-0.012em] [overflow-wrap:anywhere]';
+  'col-start-1 row-start-1 m-0 w-full text-center text-[clamp(17px,min(2.6vh,4.6vw),24px)] leading-[1.35] font-light tracking-[-0.012em] [overflow-wrap:anywhere]';
 
 /** The AI's sentence, word by word. */
 function Say({ text }: { text: string }) {
@@ -172,7 +172,7 @@ export function SceneWords({
       aria-live="polite"
       className={cn(
         'flex flex-col items-center justify-end gap-2.5 overflow-hidden text-[13px] text-foreground',
-        '[mask-image:linear-gradient(to_bottom,transparent_0%,#000_45%)]',
+        '[mask-image:linear-gradient(to_bottom,transparent_0%,#000_16%)]',
         SHADOW,
         className,
       )}

@@ -209,7 +209,7 @@ function Find() {
     <>
       <DotWater
         className={cn(
-          'absolute inset-x-0 bottom-0 h-[42vh] w-full',
+          'absolute inset-x-0 bottom-0 h-[56vh] w-full',
           !looking && 'opacity-55',
         )}
         gridTop={0}
@@ -414,7 +414,7 @@ function Waiting() {
   return (
     <>
       <DotWater
-        className="absolute inset-x-0 bottom-0 h-[42vh] w-full"
+        className="absolute inset-x-0 bottom-0 h-[56vh] w-full"
         gridTop={0}
       />
       <WaterWords>

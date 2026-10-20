@@ -12,8 +12,8 @@ import { scenePalette } from '../theme';
  * The water along the bottom, where the AI's words rise: the editor's dot
  * grid comes alive and lights up only in an oval around the words. It
  * rises while `open` and settles back into the plain grid when not. Place
- * it along the bottom of the window (the design: full width, 42% of the
- * window's height); `gridLeft` and `gridTop` say where the editor's dot
+ * it along the bottom of the window (full width, 56% of the window's
+ * height, so it reaches past a sentence of a few lines); `gridLeft` and `gridTop` say where the editor's dot
  * grid starts on screen, so the water's dots fall on it. `within` draws it
  * in an element instead of the window (a picture of the app on a page):
  * the water rises from that element's bottom and `gridLeft`, `gridTop`
