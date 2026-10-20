@@ -91,8 +91,11 @@ export const editorPhoto: Messages = {
   'Some of {name} did not come in': '{name}의 일부를 가져오지 못했습니다',
   'clip paths': '클리핑 패스',
   masks: '마스크',
-  'filters (blurs, shadows)': '필터(흐림, 그림자)',
-  'pattern fills': '패턴 채우기',
+  'filter effects other than blurs and shadows':
+    '흐림과 그림자가 아닌 필터 효과',
+  'more than one shadow of a kind (the first is kept)':
+    '같은 종류의 그림자 둘 이상(첫 그림자만 남김)',
+  'pattern fills (their first color)': '패턴 채우기(첫 색으로)',
   'clip paths within clip paths (the inner one is kept)':
     '클리핑 패스 안의 클리핑 패스(안쪽 것만 남김)',
   'radial gradients off the middle (drawn from the middle)':

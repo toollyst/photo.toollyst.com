@@ -524,3 +524,104 @@ describe('importSvgLayers', () => {
     expect(fontForFamily('Helvetica')).toBe('sans');
   });
 });
+
+describe('importSvgLayers: masks and patterns', () => {
+  it('makes a mask a hidden layer that clips the masked layer by its brightness', () => {
+    const drawing = readSvg(`<svg width="100" height="100">
+      <mask id="m"><rect width="100" height="50" fill="white"/></mask>
+      <rect width="100" height="100" fill="#ff0000" mask="url(#m)"/>
+    </svg>`);
+    const edit = importSvgLayers(EMPTY, drawing, {
+      frame: { width: 100, height: 100 },
+      name: 'masked',
+    });
+    if (!edit) throw new Error('nothing came in');
+    const after = settle(EMPTY, edit);
+    const mask = Object.values(after.groups).find(
+      (group) => group.name === 'Mask',
+    );
+    expect(mask?.enabled).toBe(false);
+    const masked = after.steps.find(
+      (step) => step.toolId === BOARD_TOOL && step.values.mask === 'layer',
+    );
+    expect(masked?.values).toMatchObject({
+      maskLayer: mask?.id,
+      maskLuminance: true,
+    });
+    // The rectangle is on the masked layer, inside the drawing's layer.
+    expect(
+      after.steps.find(
+        (step) =>
+          step.toolId === 'layer:shape' && step.values.fill === '#ff0000',
+      )?.groupId,
+    ).toBe(masked?.groupId);
+    expect(edit.result.layerIds).toHaveLength(1);
+  });
+
+  it('makes a pattern a hidden layer its fills repeat, spaced as its tiles', () => {
+    const drawing = readSvg(`<svg width="200" height="100">
+      <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+        <circle cx="10" cy="10" r="5" fill="#ff0000"/>
+      </pattern>
+      <rect width="100" height="100" fill="url(#dots)"/>
+      <rect x="100" width="100" height="100" fill="url(#dots)"/>
+    </svg>`);
+    const edit = importSvgLayers(EMPTY, drawing, {
+      frame: { width: 400, height: 200 },
+      name: 'dots',
+    });
+    if (!edit) throw new Error('nothing came in');
+    const after = settle(EMPTY, edit);
+    const swatches = Object.values(after.groups).filter((group) =>
+      group.name.startsWith('Pattern'),
+    );
+    // One pattern, one swatch, however many use it.
+    expect(swatches).toHaveLength(1);
+    expect(swatches[0].enabled).toBe(false);
+    const filled = after.steps.filter(
+      (step) => step.values.fillPattern === 'art',
+    );
+    expect(filled).toHaveLength(2);
+    expect(filled[0].values).toMatchObject({
+      fillStyle: 'pattern',
+      fillPatternArt: swatches[0].id,
+      fillPatternTile: 'grid',
+      // A 10 px dot every 20 px: as much space as dot.
+      fillPatternGapX: 100,
+      fillPatternGapY: 100,
+      // 10 px twice as big, of a 200 px short side.
+      fillPatternSize: 10,
+    });
+  });
+
+  it('makes a filter’s shadow its layer’s style, and its blur a blur on the layer', () => {
+    const drawing = readSvg(`<svg width="100" height="100">
+      <filter id="d"><feDropShadow dx="0" dy="4" stdDeviation="2" flood-color="#000" flood-opacity="0.25"/></filter>
+      <filter id="b"><feGaussianBlur stdDeviation="3"/></filter>
+      <rect width="50" height="50" fill="#ff0000" filter="url(#d)"/>
+      <rect x="50" width="50" height="50" fill="#0000ff" filter="url(#b)"/>
+    </svg>`);
+    const edit = importSvgLayers(EMPTY, drawing, {
+      frame: { width: 200, height: 200 },
+      name: 'shadows',
+    });
+    if (!edit) throw new Error('nothing came in');
+    const after = settle(EMPTY, edit);
+    const styled = after.steps.find((step) => step.values.styleShadow === true);
+    expect(styled?.toolId).toBe(BOARD_TOOL);
+    expect(styled?.values).toMatchObject({
+      styleShadowColor: '#000000',
+      styleShadowOpacity: 25,
+      // Falling down: lit from above.
+      styleShadowAngle: 90,
+      // 4 px twice as big, of a 200 px side.
+      styleShadowDistance: 4,
+      styleShadowSize: 4,
+      styleShadowBlend: 'source-over',
+    });
+    const blur = after.steps.find((step) => step.toolId === 'layer:blur');
+    expect(blur?.values).toEqual({ method: 'gaussian', radius: 3 });
+    const blue = after.steps.find((step) => step.values.fill === '#0000ff');
+    expect(blur?.groupId).toBe(blue?.groupId);
+  });
+});

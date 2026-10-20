@@ -5,11 +5,15 @@ import {
   mapPath,
   type PathData,
   type PathXY,
+  paintColor,
   type Size,
   type SvgDrawing,
+  type SvgFilter,
   type SvgItem,
+  type SvgMask,
   type SvgPaint,
   type SvgPart,
+  type SvgPattern,
 } from '@photo/engine';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
@@ -22,7 +26,10 @@ import { pathFits } from './text-path';
  * An SVG drawing (engine `readSvg`) put on a photo as layers: each of its
  * groups a layer (a board) on top, its paths as path layers, rectangles and
  * ellipses as shapes, text as text, pictures as Pixels, each clip path
- * as its layer's (or its group's) vector mask. The drawing is
+ * as its layer's (or its group's) vector mask, each mask a hidden layer
+ * the masked one is clipped by (by brightness, Illustrator's opacity mask),
+ * each pattern a hidden layer its fills repeat (Make Pattern), a filter's
+ * shadows its layer's style and its blur a blur on it. The drawing is
  * fitted into the picture the layers draw on, kept in proportion and
  * centred. Pictures need their files kept as assets first (by the window):
  * `assets` maps each picture's `href` to its asset id; any without one is
@@ -126,12 +133,18 @@ export function pointTextValues(item: PointText, frame: Size): FormValues {
   };
 }
 
-/** A fill as a layer's fill props, and how see-through it is. */
-function fillValues(paint: SvgPaint | null): {
+/** A fill as a layer's fill props, and how see-through it is; a pattern's by `pattern`. */
+function fillValues(
+  paint: SvgPaint | null,
+  pattern: (paint: SvgPattern) => FormValues,
+): {
   values: FormValues;
   opacity: number;
 } {
   if (!paint) return { values: { fill: 'transparent' }, opacity: 1 };
+  if (paint.kind === 'pattern') {
+    return { values: pattern(paint), opacity: paint.opacity };
+  }
   if (paint.kind === 'color') {
     return {
       values: {
@@ -175,7 +188,7 @@ function strokeValues(
     .map((n) => clamp(((n * scale) / short) * 100, 0, 20));
   return {
     strokeWidth: clamp(((item.strokeWidth * scale) / short) * 100, 0.01, 10),
-    stroke: paint.kind === 'color' ? paint.color : paint.from,
+    stroke: paintColor(paint),
     cap: item.cap,
     join: item.join,
     miterLimit: item.miterLimit,
@@ -244,7 +257,7 @@ export function importSvgLayers(
         : path,
     );
     if (!drawn.length || !pathFits(drawn)) return null;
-    const fill = fillValues(item.fill);
+    const fill = fillValues(item.fill, patternValues);
     return {
       ...placePath(drawn, frame),
       ...fill.values,
@@ -283,7 +296,7 @@ export function importSvgLayers(
           return values ? { toolId: 'layer:path', values } : null;
         }
         const centre = at({ x: item.box.cx, y: item.box.cy });
-        const fill = fillValues(item.fill);
+        const fill = fillValues(item.fill, patternValues);
         return {
           toolId: 'layer:shape',
           values: {
@@ -352,19 +365,181 @@ export function importSvgLayers(
   const groups: Record<string, StepGroup> = { ...photo.groups };
   const layerIds: string[] = [];
   const named = drawing.groups.length > 1;
+  /** Hidden layers that patterns repeat, under everything, by pattern. */
+  const swatches = new Map<string, string>();
+  const swatchSteps: Step[] = [];
+  /** A layer made hidden: a mask or a pattern, drawn only through what uses it. */
+  const hide = (groupId: string) => {
+    groups[groupId] = { ...groups[groupId], enabled: false };
+  };
+
+  /** A pattern fill's props: its artwork a hidden layer (one per pattern), repeated as a grid. */
+  function patternValues(paint: SvgPattern): FormValues {
+    let art = swatches.get(paint.key);
+    if (!art) {
+      const made = layerOf(
+        { name: '', opacity: 1, items: paint.items },
+        `Pattern ${swatches.size + 1}`,
+      );
+      if (!made) return { fillStyle: 'solid', fill: paint.color };
+      hide(made.groupId);
+      swatchSteps.push(...made.steps);
+      art = made.groupId;
+      swatches.set(paint.key, art);
+    }
+    const gap = (tile: number, side: number) =>
+      Math.round(clamp((tile / side - 1) * 100, -90, 400));
+    return {
+      fillStyle: 'pattern',
+      fillPattern: 'art',
+      fillPatternArt: art,
+      fill: paint.color,
+      fillPatternTile: 'grid',
+      fillPatternGapX: gap(paint.tile.width, paint.art.width),
+      fillPatternGapY: gap(paint.tile.height, paint.art.height),
+      fillPatternSize:
+        Math.round(
+          clamp(((paint.art.width * scale) / short) * 100, 0.5, 100) * 100,
+        ) / 100,
+      fillPatternAngle: Math.round(paint.angle),
+      fillPatternBackground: 'transparent',
+    };
+  }
+
+  /** A mask as a hidden layer (in `parent`), and the values that clip by it. */
+  const maskLayer = (
+    mask: SvgMask,
+    parent?: string,
+  ): { steps: Step[]; values: FormValues } => {
+    const made = layerOf(
+      { name: '', opacity: 1, items: mask.items },
+      'Mask',
+      parent,
+    );
+    if (!made) return { steps: [], values: {} };
+    hide(made.groupId);
+    return {
+      steps: made.steps,
+      values: {
+        mask: 'layer',
+        maskLayer: made.groupId,
+        maskLuminance: !mask.alpha,
+        maskFeather: 0,
+        maskInvert: false,
+      },
+    };
+  };
+
+  type Layered = {
+    name: string;
+    opacity: number;
+    clip?: PathData;
+    mask?: SvgMask;
+    filter?: SvgFilter;
+    items: SvgPart[];
+  };
+  /** A length in the drawing's pixels as % of the picture's shorter side, to a hundredth, within `max`. */
+  const share = (px: number, max: number) =>
+    Math.round(clamp(((px * scale) / short) * 100, 0, max) * 100) / 100;
+  /** A filter's shadows as a layer's style values: the first drop and inner one. */
+  const styleOfFilter = (filter: SvgFilter | undefined): FormValues => {
+    if (!filter) return {};
+    const values: FormValues = {};
+    const drop = filter.shadows.find((each) => !each.inner);
+    const inner = filter.shadows.find((each) => each.inner);
+    for (const [shadow, key, spread] of [
+      [drop, 'styleShadow', 'styleShadowSpread'],
+      [inner, 'styleInnerShadow', 'styleInnerShadowChoke'],
+    ] as const) {
+      if (!shadow) continue;
+      // The light comes from the other side of where the shadow falls.
+      const angle = (Math.atan2(shadow.dy, -shadow.dx) * 180) / Math.PI;
+      Object.assign(values, {
+        [key]: true,
+        [`${key}Color`]: shadow.color,
+        [`${key}Opacity`]: Math.round(shadow.opacity * 100),
+        [`${key}Angle`]: Math.round(angle),
+        [`${key}Distance`]: share(Math.hypot(shadow.dx, shadow.dy), 20),
+        // The style's size is where its fade ends: two deviations.
+        [`${key}Size`]: share(shadow.blur * 2, 20),
+        [spread]: 0,
+        [`${key}Blend`]: 'source-over',
+      });
+    }
+    return values;
+  };
+  /** A filter's blur as a step on the layer: what is on it blurred. */
+  const blurOfFilter = (
+    filter: SvgFilter | undefined,
+    groupId: string,
+  ): Step[] =>
+    filter?.blur
+      ? [
+          {
+            id: crypto.randomUUID(),
+            toolId: 'layer:blur',
+            values: {
+              method: 'gaussian',
+              radius: Math.max(0.1, share(filter.blur, 10)),
+            },
+            enabled: true,
+            groupId,
+          },
+        ]
+      : [];
   /**
    * A group's layer (in `parent`) with what it holds, groups in it as
-   * layers in it: its steps, or none when nothing in it came in.
+   * layers in it: its steps (its mask's hidden layer first), or none when
+   * nothing in it came in.
    */
-  const layerOf = (
-    group: { name: string; opacity: number; clip?: PathData; items: SvgPart[] },
+  function layerOf(
+    group: Layered,
     layerName: string,
     parent?: string,
-  ): { groupId: string; steps: Step[] } | null => {
+  ): { groupId: string; steps: Step[] } | null {
+    // A layer has one mask: its clip goes on a layer in it.
+    if (group.mask && group.clip) {
+      return layerOf(
+        {
+          name: group.name,
+          opacity: group.opacity,
+          mask: group.mask,
+          filter: group.filter,
+          items: [
+            {
+              type: 'group',
+              name: group.name,
+              opacity: 1,
+              clip: group.clip,
+              items: group.items,
+            },
+          ],
+        },
+        layerName,
+        parent,
+      );
+    }
     const groupId = crypto.randomUUID();
     const made = group.items.flatMap((item): Step[] => {
       if (item.type === 'group') {
         return layerOf(item, item.name || layerName, groupId)?.steps ?? [];
+      }
+      if (item.mask || item.filter) {
+        // A masked or filtered thing is a layer of its own, the mask and
+        // the filter its layer's.
+        return (
+          layerOf(
+            {
+              name: item.name,
+              opacity: 1,
+              mask: item.mask,
+              filter: item.filter,
+              items: [{ ...item, mask: undefined, filter: undefined }],
+            },
+            item.name || layerName,
+            groupId,
+          )?.steps ?? []
+        );
       }
       const step = stepFor(item);
       return step
@@ -379,18 +554,31 @@ export function importSvgLayers(
       board: true,
       ...(parent ? { parent } : {}),
     };
+    const masked = group.mask
+      ? maskLayer(group.mask, parent)
+      : { steps: [], values: {} };
     const own: Step = {
       id: crypto.randomUUID(),
       toolId: BOARD_TOOL,
       values: {
         opacity: Math.round(group.opacity * 100),
         ...maskOf(group.clip),
+        ...masked.values,
+        ...styleOfFilter(group.filter),
       },
       enabled: true,
       groupId,
     };
-    return { groupId, steps: [own, ...made] };
-  };
+    return {
+      groupId,
+      steps: [
+        ...masked.steps,
+        own,
+        ...made,
+        ...blurOfFilter(group.filter, groupId),
+      ],
+    };
+  }
   drawing.groups.forEach((group, index) => {
     const made = layerOf(
       group,
@@ -403,27 +591,48 @@ export function importSvgLayers(
   if (!layerIds.length) return null;
   return {
     label: `Import ${name}`,
-    steps: [...photo.steps, ...added],
+    steps: [...photo.steps, ...swatchSteps, ...added],
     groups,
     selection: { kind: 'group', groupId: layerIds[layerIds.length - 1] },
     result: {
       layerIds,
-      stepIds: added
+      stepIds: [...swatchSteps, ...added]
         .filter((step) => step.toolId !== BOARD_TOOL)
         .map((step) => step.id),
     },
   };
 }
 
-/** The pictures a drawing has in it (their hrefs), in order, in groups in groups too. */
+/**
+ * The pictures a drawing has in it (their hrefs), in order, in groups in
+ * groups too; then those in its masks and patterns (after, so a picture's
+ * place in the list stays what it was before they came in).
+ */
 export function svgPictures(drawing: Pick<SvgDrawing, 'groups'>): string[] {
-  const of = (items: SvgPart[]): string[] =>
+  const drawn = (items: SvgPart[]): string[] =>
     items.flatMap((item) =>
       item.type === 'group'
-        ? of(item.items)
+        ? drawn(item.items)
         : item.type === 'image'
           ? [item.href]
           : [],
     );
-  return drawing.groups.flatMap((group) => of(group.items));
+  const all = (items: SvgPart[]) => [...drawn(items), ...within(items)];
+  const masked = (part: { mask?: SvgMask }) =>
+    part.mask ? all(part.mask.items) : [];
+  const within = (items: SvgPart[]): string[] =>
+    items.flatMap((item) => [
+      ...masked(item),
+      ...(item.type === 'group'
+        ? within(item.items)
+        : 'fill' in item && item.fill?.kind === 'pattern'
+          ? all(item.fill.items)
+          : []),
+    ]);
+  const first = drawing.groups.flatMap((group) => drawn(group.items));
+  const more = drawing.groups.flatMap((group) => [
+    ...masked(group),
+    ...within(group.items),
+  ]);
+  return [...first, ...more.filter((href) => !first.includes(href))];
 }
