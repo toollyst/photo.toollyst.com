@@ -47,6 +47,8 @@ export type SatinStyle = {
   distance: number;
   size: number;
   invert: boolean;
+  /** The contour its sheen goes through (`style/contour.ts`). */
+  contour?: string;
 };
 
 const smoothstep = (t: number) => {
@@ -184,9 +186,11 @@ export function satinMask(
   const sigma = (satin.size * unit) / 2;
   const a = blur(shift(alpha, dx, dy), sigma);
   const b = blur(shift(alpha, -dx, -dy), sigma);
+  const curve = satin.contour ? contourCurve(satin.contour) : null;
   const data = new Uint8ClampedArray(alpha.data.length);
   for (let p = 0; p < data.length; p++) {
-    const v = Math.abs(a.data[p] - b.data[p]);
+    let v = Math.abs(a.data[p] - b.data[p]);
+    if (curve) v = Math.max(0, Math.min(1, curve(v / 255))) * 255;
     data[p] = ((satin.invert ? 255 - v : v) * alpha.data[p]) / 255;
   }
   return { ...alpha, data };

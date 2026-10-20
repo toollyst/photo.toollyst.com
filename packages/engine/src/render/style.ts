@@ -6,6 +6,7 @@ import {
   innerGlowMask,
   innerShadowMask,
   outerGlowMask,
+  speckled,
   strokeMasks,
   styleReach,
   within,
@@ -277,6 +278,9 @@ export function styled(
     if (coverContext) draw(coverContext, source, 100, 'source-over');
   };
   const { dropShadow, outerGlow, innerShadow, innerGlow, stroke } = style;
+  /** An effect's mask with its noise, specked where it is in the picture. */
+  const specks = (mask: Alpha, noise = 0) =>
+    speckled(mask, noise, area.x, area.y);
   const fill = style.fill ?? 100;
   // What the layer draws, unfaded: where effects inside it may show when
   // its Fill fades the content, and what knocks out its drop shadow.
@@ -295,7 +299,7 @@ export function styled(
   };
   if (dropShadow) {
     const shadow = colored(
-      dropShadowMask(caster, dropShadow, unit),
+      specks(dropShadowMask(caster, dropShadow, unit), dropShadow.noise),
       dropShadow.color,
     );
     put(
@@ -306,7 +310,12 @@ export function styled(
   }
   if (outerGlow) {
     put(
-      outside(colored(outerGlowMask(caster, outerGlow, unit), outerGlow.color)),
+      outside(
+        colored(
+          specks(outerGlowMask(caster, outerGlow, unit), outerGlow.noise),
+          outerGlow.color,
+        ),
+      ),
       outerGlow.opacity,
       outerGlow.blend,
     );
@@ -426,7 +435,7 @@ export function styled(
   }
   if (innerGlow) {
     inside(
-      innerGlowMask(alpha, innerGlow, unit),
+      specks(innerGlowMask(alpha, innerGlow, unit), innerGlow.noise),
       innerGlow.color,
       innerGlow.opacity,
       innerGlow.blend,
@@ -434,7 +443,7 @@ export function styled(
   }
   if (innerShadow) {
     inside(
-      innerShadowMask(alpha, innerShadow, unit),
+      specks(innerShadowMask(alpha, innerShadow, unit), innerShadow.noise),
       innerShadow.color,
       innerShadow.opacity,
       innerShadow.blend,

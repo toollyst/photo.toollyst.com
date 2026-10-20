@@ -136,6 +136,38 @@ const contourOf = (
     visible,
   });
 
+/** Specks of an effect left out (Photoshop's Noise), 0–100 %. */
+const noiseOf = (
+  label: string,
+  visible: (values: Record<string, unknown>) => boolean,
+) =>
+  prop.number({
+    label,
+    hint: 'Specks of it left out, for a grainy look.',
+    default: 0,
+    min: 0,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible,
+  });
+
+/** How a glow fades (Photoshop's Technique). */
+const techniqueOf = (
+  label: string,
+  visible: (values: Record<string, unknown>) => boolean,
+) =>
+  prop.select({
+    label,
+    hint: 'Softer fades it smoothly; Precise keeps to the edges, corners and all, for neon and hard light.',
+    default: 'softer',
+    options: [
+      { value: 'softer', label: 'Softer' },
+      { value: 'precise', label: 'Precise' },
+    ],
+    visible,
+  });
+
 const SIZE_HINT = 'How far it fades out, as % of the picture’s shorter side.';
 const DISTANCE_HINT =
   'How far it is set off, as % of the picture’s shorter side.';
@@ -204,6 +236,7 @@ export const STYLE_PROPS = {
   styleShadowSpread: spread('Shadow spread', shadow),
   styleShadowBlend: blendOf('Shadow blend', 'multiply', shadow),
   styleShadowContour: contourOf('Shadow contour', shadow),
+  styleShadowNoise: noiseOf('Shadow noise', shadow),
   styleShadowKnockout: prop.boolean({
     label: 'Layer knocks out shadow',
     hint: 'No shadow shows through what is on this layer, when its Fill lets it.',
@@ -226,6 +259,8 @@ export const STYLE_PROPS = {
   styleGlowSpread: spread('Outer glow spread', glow),
   styleGlowBlend: blendOf('Outer glow blend', 'screen', glow),
   styleGlowContour: contourOf('Outer glow contour', glow),
+  styleGlowTechnique: techniqueOf('Outer glow technique', glow),
+  styleGlowNoise: noiseOf('Outer glow noise', glow),
 
   styleInnerShadow: prop.boolean({
     label: 'Inner shadow',
@@ -256,6 +291,7 @@ export const STYLE_PROPS = {
   styleInnerShadowChoke: spread('Inner shadow choke', innerShadow),
   styleInnerShadowBlend: blendOf('Inner shadow blend', 'multiply', innerShadow),
   styleInnerShadowContour: contourOf('Inner shadow contour', innerShadow),
+  styleInnerShadowNoise: noiseOf('Inner shadow noise', innerShadow),
 
   styleInnerGlow: prop.boolean({
     label: 'Inner glow',
@@ -282,6 +318,8 @@ export const STYLE_PROPS = {
   styleInnerGlowChoke: spread('Inner glow choke', innerGlow),
   styleInnerGlowBlend: blendOf('Inner glow blend', 'screen', innerGlow),
   styleInnerGlowContour: contourOf('Inner glow contour', innerGlow),
+  styleInnerGlowTechnique: techniqueOf('Inner glow technique', innerGlow),
+  styleInnerGlowNoise: noiseOf('Inner glow noise', innerGlow),
 
   styleStroke: prop.boolean({
     label: 'Stroke',
@@ -526,6 +564,7 @@ export const STYLE_PROPS = {
     default: true,
     visible: satin,
   }),
+  styleSatinContour: contourOf('Satin contour', satin),
 
   styleBevel: prop.boolean({
     label: 'Bevel & emboss',
@@ -680,6 +719,9 @@ export function blendIfOf(values: Record<string, unknown>): BlendIf | null {
 /** How deep a layer cuts through the layers under it (Photoshop's Knockout), or null. */
 export type Knockout = 'shallow' | 'deep';
 
+/** An effect's noise, when it has any. */
+const noisy = (noise: number) => (noise > 0 ? { noise } : {});
+
 /** A layer's knockout, or null when it cuts nothing. */
 export function knockoutOf(values: Record<string, unknown>): Knockout | null {
   const knockout = values.styleKnockout;
@@ -717,14 +759,18 @@ export type ShadowStyle = {
   contour: string;
   /** A drop shadow's: none shows through what is on the layer. */
   knockout?: boolean;
+  /** 0–100: specks of it left out. */
+  noise?: number;
 };
 
 export type GlowStyle = Pick<
   ShadowStyle,
-  'color' | 'opacity' | 'size' | 'spread' | 'blend' | 'contour'
+  'color' | 'opacity' | 'size' | 'spread' | 'blend' | 'contour' | 'noise'
 > & {
   /** An inner glow's: in from the edges, or out from the middle. */
   source?: 'edge' | 'center';
+  /** Fading by distance from the edges, not blurred (Photoshop's Precise). */
+  precise?: boolean;
 };
 
 export type StrokePosition = 'outside' | 'inside' | 'center';
@@ -806,6 +852,7 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       blend: v.styleShadowBlend,
       contour: v.styleShadowContour,
       knockout: v.styleShadowKnockout,
+      ...noisy(v.styleShadowNoise),
     };
   }
   if (v.styleGlow && v.styleGlowOpacity > 0) {
@@ -816,6 +863,8 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       spread: v.styleGlowSpread,
       blend: v.styleGlowBlend,
       contour: v.styleGlowContour,
+      ...noisy(v.styleGlowNoise),
+      ...(v.styleGlowTechnique === 'precise' ? { precise: true } : {}),
     };
   }
   if (v.styleInnerShadow && v.styleInnerShadowOpacity > 0) {
@@ -828,6 +877,7 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       spread: v.styleInnerShadowChoke,
       blend: v.styleInnerShadowBlend,
       contour: v.styleInnerShadowContour,
+      ...noisy(v.styleInnerShadowNoise),
     };
   }
   if (v.styleInnerGlow && v.styleInnerGlowOpacity > 0) {
@@ -839,6 +889,8 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       blend: v.styleInnerGlowBlend,
       contour: v.styleInnerGlowContour,
       source: v.styleInnerGlowSource === 'center' ? 'center' : 'edge',
+      ...noisy(v.styleInnerGlowNoise),
+      ...(v.styleInnerGlowTechnique === 'precise' ? { precise: true } : {}),
     };
   }
   if (v.styleStroke && v.styleStrokeOpacity > 0 && v.styleStrokeWidth > 0) {
@@ -908,6 +960,9 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       distance: v.styleSatinDistance,
       size: v.styleSatinSize,
       invert: v.styleSatinInvert,
+      ...(v.styleSatinContour !== 'linear'
+        ? { contour: v.styleSatinContour }
+        : {}),
     };
   }
   if (
@@ -989,6 +1044,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleShadowBlend: dropShadow.blend,
       styleShadowContour: dropShadow.contour,
       styleShadowKnockout: dropShadow.knockout !== false,
+      styleShadowNoise: dropShadow.noise ?? 0,
     }),
     ...(outerGlow && {
       styleGlow: true,
@@ -998,6 +1054,8 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleGlowSpread: outerGlow.spread,
       styleGlowBlend: outerGlow.blend,
       styleGlowContour: outerGlow.contour,
+      styleGlowNoise: outerGlow.noise ?? 0,
+      styleGlowTechnique: outerGlow.precise ? 'precise' : 'softer',
     }),
     ...(innerShadow && {
       styleInnerShadow: true,
@@ -1009,6 +1067,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleInnerShadowChoke: innerShadow.spread,
       styleInnerShadowBlend: innerShadow.blend,
       styleInnerShadowContour: innerShadow.contour,
+      styleInnerShadowNoise: innerShadow.noise ?? 0,
     }),
     ...(innerGlow && {
       styleInnerGlow: true,
@@ -1019,6 +1078,8 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleInnerGlowChoke: innerGlow.spread,
       styleInnerGlowBlend: innerGlow.blend,
       styleInnerGlowContour: innerGlow.contour,
+      styleInnerGlowNoise: innerGlow.noise ?? 0,
+      styleInnerGlowTechnique: innerGlow.precise ? 'precise' : 'softer',
     }),
     ...(stroke && {
       styleStroke: true,
@@ -1080,6 +1141,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleSatinDistance: satin.distance,
       styleSatinSize: satin.size,
       styleSatinInvert: satin.invert,
+      styleSatinContour: satin.contour ?? 'linear',
     }),
     ...(bevel && {
       styleBevel: true,

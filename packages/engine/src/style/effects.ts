@@ -4,7 +4,15 @@ import type {
   ShadowStyle,
   StrokePosition,
 } from '../layers/style';
-import { type Alpha, blur, grow, invert, shift, shrink } from './alpha';
+import {
+  type Alpha,
+  blur,
+  distanceToShape,
+  grow,
+  invert,
+  shift,
+  shrink,
+} from './alpha';
 import { contoured } from './contour';
 
 /*
@@ -54,12 +62,38 @@ export const dropShadowMask = (
   unit: number,
 ) => contoured(cast(alpha, shadow, unit, 0), shadow.contour);
 
-/** An outer glow around what `alpha` draws, through its contour. */
-export const outerGlowMask = (
+/**
+ * Photoshop's Precise glow: solid for its spread's share of the size from
+ * the shape (`alpha`), then fading straight out by distance, so it keeps
+ * the shape's corners; at least as covered as `alpha`.
+ */
+function precise(
   alpha: Alpha,
-  { size, spread, contour }: GlowStyle,
+  { size, spread }: Pick<GlowStyle, 'size' | 'spread'>,
   unit: number,
-) => contoured(cast(alpha, { size, spread }, unit, 0), contour);
+): Alpha {
+  const reach = size * unit;
+  const solid = (reach * spread) / 100;
+  const distance = distanceToShape(alpha);
+  const data = new Uint8ClampedArray(alpha.data.length);
+  for (let p = 0; p < data.length; p++) {
+    // The shape's own edge pixel is half covered, as it is drawn.
+    const d = Math.max(0, distance[p] - 0.5);
+    const fade =
+      d <= solid ? 1 : Math.max(0, 1 - (d - solid) / (reach - solid));
+    data[p] = Math.max(alpha.data[p], Math.round(fade * 255));
+  }
+  return { ...alpha, data };
+}
+
+/** An outer glow around what `alpha` draws, through its contour. */
+export const outerGlowMask = (alpha: Alpha, glow: GlowStyle, unit: number) =>
+  contoured(
+    glow.precise
+      ? precise(alpha, glow, unit)
+      : cast(alpha, { size: glow.size, spread: glow.spread }, unit, 0),
+    glow.contour,
+  );
 
 /**
  * An inner shadow: the clear around the shape, cast inward (its spread is
@@ -79,11 +113,49 @@ export const innerShadowMask = (
  */
 export function innerGlowMask(
   alpha: Alpha,
-  { size, spread, contour, source }: GlowStyle,
+  glow: GlowStyle,
   unit: number,
 ): Alpha {
-  const edge = cast(invert(alpha), { size, spread }, unit, 255);
-  return contoured(source === 'center' ? invert(edge) : edge, contour);
+  const clear = invert(alpha);
+  const edge = glow.precise
+    ? precise(clear, glow, unit)
+    : cast(clear, { size: glow.size, spread: glow.spread }, unit, 255);
+  return contoured(
+    glow.source === 'center' ? invert(edge) : edge,
+    glow.contour,
+  );
+}
+
+/**
+ * `mask` with specks left out (Photoshop's Noise), `amount` 0–100: each
+ * pixel keeps a share chosen by where it is in the picture (`x`, `y` its
+ * window's corner), so the same picture specks the same.
+ */
+export function speckled(
+  mask: Alpha,
+  amount: number,
+  x: number,
+  y: number,
+): Alpha {
+  if (amount <= 0) return mask;
+  const share = Math.min(100, amount) / 100;
+  const data = new Uint8ClampedArray(mask.data.length);
+  for (let row = 0; row < mask.height; row++) {
+    for (let column = 0; column < mask.width; column++) {
+      const p = row * mask.width + column;
+      if (!mask.data[p]) continue;
+      data[p] = mask.data[p] * (1 - share * dither(column + x, row + y));
+    }
+  }
+  return { ...mask, data };
+}
+
+/** A number in [0, 1) for a pixel, the same each time (an integer hash). */
+function dither(x: number, y: number): number {
+  let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
 /** `mask` only where `alpha` is: for an effect drawn with a blend that would reach past the shape. */

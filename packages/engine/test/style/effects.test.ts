@@ -10,6 +10,7 @@ import {
 } from '../../src/layers/style';
 import { normalizeProps } from '../../src/schema';
 import { type Alpha, grow, invert, shift, shrink } from '../../src/style/alpha';
+import { satinMask } from '../../src/style/bevel';
 import { CONTOURS, contourCurve, contoured } from '../../src/style/contour';
 import {
   dropShadowMask,
@@ -17,6 +18,7 @@ import {
   innerShadowMask,
   lightOffset,
   outerGlowMask,
+  speckled,
   strokeMasks,
   styleReach,
 } from '../../src/style/effects';
@@ -314,5 +316,94 @@ describe('layer style values', () => {
     for (const key of Object.keys(STYLE_PROPS)) {
       expect(key.startsWith('style')).toBe(true);
     }
+  });
+});
+
+describe('noise, Precise glows and the satin contour', () => {
+  const glow = {
+    color: '#ffffff',
+    opacity: 100,
+    size: 6,
+    spread: 0,
+    blend: 'screen',
+    contour: 'linear',
+  };
+
+  it('keeps a Precise glow straight out to its size, corners and all', () => {
+    const precise = outerGlowMask(square(), { ...glow, precise: true }, 1);
+    // Fading by distance from the edge: 2.5 px out of 6 left of the
+    // square (its edge pixel half covered).
+    expect(at(precise, 7, 15)).toBeGreaterThan(140);
+    expect(at(precise, 7, 15)).toBeLessThan(155);
+    expect(at(precise, 3, 15)).toBe(0);
+    // Off the corner by its distance (√8 ≈ 2.8 px), not rounded away as a blur does.
+    const soft = outerGlowMask(square(), glow, 1);
+    expect(at(precise, 8, 8)).toBeGreaterThan(at(soft, 8, 8));
+  });
+
+  it('glows a Precise inner glow in by distance from the edge', () => {
+    const inner = innerGlowMask(
+      square(4, 35),
+      { ...glow, precise: true, source: 'edge' },
+      1,
+    );
+    expect(at(inner, 4, 20)).toBeGreaterThan(230);
+    expect(at(inner, 6, 20)).toBeGreaterThan(140);
+    expect(at(inner, 6, 20)).toBeLessThan(155);
+    expect(at(inner, 20, 20)).toBe(0);
+  });
+
+  it('specks an effect by where it is, the same each time', () => {
+    const solid = square(0, 39);
+    const once = speckled(solid, 50, 0, 0);
+    expect(speckled(solid, 50, 0, 0).data).toEqual(once.data);
+    expect(speckled(solid, 0, 0, 0)).toBe(solid);
+    // Half the noise takes off a quarter on average, never more than half.
+    const mean = once.data.reduce((sum, v) => sum + v, 0) / once.data.length;
+    expect(mean).toBeGreaterThan(180);
+    expect(mean).toBeLessThan(200);
+    expect(Math.min(...once.data)).toBeGreaterThanOrEqual(127);
+    // Moved along the picture, the specks move with it.
+    const moved = speckled(solid, 50, 1, 0);
+    expect(moved.data[0]).toBe(once.data[1]);
+  });
+
+  it('sends the satin’s sheen through its contour', () => {
+    const satin = {
+      color: '#000000',
+      opacity: 100,
+      blend: 'multiply',
+      angle: 0,
+      distance: 3,
+      size: 2,
+      invert: false,
+    };
+    const plain = satinMask(square(4, 35), satin, 1);
+    const ringed = satinMask(square(4, 35), { ...satin, contour: 'cone' }, 1);
+    expect(ringed.data).not.toEqual(plain.data);
+    // Linear is the sheen as it was.
+    expect(
+      satinMask(square(4, 35), { ...satin, contour: 'linear' }, 1).data,
+    ).toEqual(plain.data);
+  });
+
+  it('keeps the new settings through the values and back', () => {
+    const style = layerStyle({
+      styleGlow: true,
+      styleGlowTechnique: 'precise',
+      styleGlowNoise: 30,
+      styleShadow: true,
+      styleShadowNoise: 10,
+      styleSatin: true,
+      styleSatinContour: 'ring',
+    });
+    expect(style?.outerGlow).toMatchObject({ precise: true, noise: 30 });
+    expect(style?.dropShadow?.noise).toBe(10);
+    expect(style?.satin?.contour).toBe('ring');
+    expect(layerStyle(styleValues(style as LayerStyle))).toEqual(style);
+    // Left at their defaults, they say nothing.
+    expect(layerStyle({ styleGlow: true })?.outerGlow).not.toHaveProperty(
+      'noise',
+    );
   });
 });
