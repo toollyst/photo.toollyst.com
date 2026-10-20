@@ -667,6 +667,7 @@ export {
   RETOUCH_KINDS,
   type RetouchKind,
 } from './retouch';
+export { SAME_BY, type SameBy, sameAs } from './same';
 export {
   LIBRARY_KINDS,
   type LibraryKind,
