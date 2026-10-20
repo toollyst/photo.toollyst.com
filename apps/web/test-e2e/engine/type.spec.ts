@@ -327,3 +327,44 @@ test('small caps come from the font, or are made from its capitals', async ({
   expect(small.height / capitals.height).toBeCloseTo(0.75, 1);
   expect(small.width / capitals.width).toBeCloseTo(0.75, 1);
 });
+
+test('live effects on text change its letters and leave it text', async ({
+  page,
+  outlineFonts,
+}) => {
+  await poster(page);
+  const text = await addLayer(page, 'layer:text', {
+    text: 'TEXT',
+    color: '#ffffff',
+    font: 'g:Inter',
+    size: 12,
+    position: 'center',
+  });
+  // Drawn from its letters' outlines, as any text with effects.
+  const offset = (amount: number) =>
+    setValues(page, text.stepId as string, {
+      effects: [{ type: 'offset', amount, join: 'miter', miterLimit: 4 }],
+    });
+  await offset(0.01);
+  const plain = sizeOf((await inkNow(page)).box);
+  // Offset by 3% of the 300 px side: 9 px out all round.
+  await offset(3);
+  const grown = sizeOf((await inkNow(page)).box);
+  expect(outlineFonts.length).toBeGreaterThan(0);
+  expect(grown.width - plain.width).toBeGreaterThan(14);
+  expect(grown.width - plain.width).toBeLessThan(22);
+  expect(grown.height - plain.height).toBeGreaterThan(14);
+  expect(await layers(page)).toContain('layer:text');
+
+  // An SVG has the letters as vectors, grown as much.
+  const svg = await exported(page, { format: 'svg' });
+  expect(svg.bytes.toString('utf8')).not.toContain('<image ');
+  const drawn = sizeOf((await inkOf(page, svg)).box);
+  await offset(0.01);
+  const before = sizeOf(
+    (await inkOf(page, await exported(page, { format: 'svg' }))).box,
+  );
+  expect(
+    Math.abs(drawn.width - before.width - (grown.width - plain.width)),
+  ).toBeLessThan(3);
+});
