@@ -639,7 +639,7 @@ const CAPABILITIES: {
     ],
   },
   {
-    what: 'Illustrator’s Make Pattern: a swatch of artwork, tiled grid, brick or hex',
+    what: 'Illustrator’s Make Pattern: a swatch of artwork, tiled grid, brick or hex; or a picture',
     tool: 'swatches',
     names: [
       '"pattern"',
@@ -648,6 +648,7 @@ const CAPABILITIES: {
       '"brick-row"',
       'offset',
       'gapX',
+      'picture',
     ],
   },
   {
@@ -1000,8 +1001,14 @@ describe('every engine layer', () => {
       // (reshape_face). A pattern's picture comes from define_pattern.
       // What text wraps around, from the layers above it (layer's wrap).
       // A video and the frame it shows, from opening its file (open_image).
+      // A fill's pattern picture, from swatches' pattern.picture.
       for (const key of left) {
-        if (key === 'maskImage' || key === 'wrapAround') continue;
+        if (
+          key === 'maskImage' ||
+          key === 'wrapAround' ||
+          key === 'fillPatternImage'
+        )
+          continue;
         if (key === 'image' && each.id === 'layer:pattern') continue;
         if (key === 'points' && each.id === 'layer:face') continue;
         // A video's or a sound's file comes from opening it.

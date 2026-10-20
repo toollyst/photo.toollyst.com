@@ -37,19 +37,21 @@ import {
   CharacterStyleInput,
   ParagraphStyleInput,
 } from '../schema';
-import type { Editing, WindowPorts } from './deps';
+import type { Editing, PhotoOpening, WindowPorts } from './deps';
 import { editHelpers, preparedOr } from './hand-over';
 import { PhotoId, photoOf } from './target';
 import { chosen, fontValue } from './text';
 
-export function swatchTools(deps: Editing & WindowPorts): Tool[] {
+export function swatchTools(
+  deps: Editing & WindowPorts & Pick<PhotoOpening, 'svgAssets'>,
+): Tool[] {
   const { edit } = editHelpers(deps);
   return [
     tool({
       name: 'swatches',
       title: 'Swatches, styles',
       description:
-        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null; `swatch.harmony`: a color group of five) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file). "graphic" (Illustrator’s graphic styles: fill, stroke, Appearance, effects, opacity, blend, a layer’s style): "set" keeps the look of `to.layers[0]` (with `id`: redefines it from there; only `name`: renames), "apply" puts it on `to.layers`, which follow it, "unlink" stops them following. "pattern" (Object › Pattern › Make): "set" copies `to.layers` onto a hidden layer, the swatch (its id; the artwork stays), "apply" fills the shapes and paths `to.layers` with swatch `id`, tiled as `pattern` says. "brush" (Photoshop’s brush presets): "set" with `to.layers` (one) or `to.picture` makes a sampled tip of that layer alone or of what shows, in the selection if any (Define Brush Preset), with `brush`’s settings; else keeps `brush` by `name`; with `id` changes its name and settings. Paint with it: paint’s `brush.preset`.',
+        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null; `swatch.harmony`: a color group of five) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file). "graphic" (Illustrator’s graphic styles: fill, stroke, Appearance, effects, opacity, blend, a layer’s style): "set" keeps the look of `to.layers[0]` (with `id`: redefines it from there; only `name`: renames), "apply" puts it on `to.layers`, which follow it, "unlink" stops them following. "pattern" (Object › Pattern › Make): "set" copies `to.layers` onto a hidden layer, the swatch (its id; the artwork stays), "apply" fills the shapes and paths `to.layers` with swatch `id` (or `pattern.picture`), tiled as `pattern` says. "brush" (Photoshop’s brush presets): "set" with `to.layers` (one) or `to.picture` makes a sampled tip of that layer alone or of what shows, in the selection if any (Define Brush Preset), with `brush`’s settings; else keeps `brush` by `name`; with `id` changes its name and settings. Paint with it: paint’s `brush.preset`.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -123,6 +125,12 @@ export function swatchTools(deps: Editing & WindowPorts): Tool[] {
                 .string()
                 .optional()
                 .describe('#rrggbb or transparent.'),
+              picture: z
+                .string()
+                .optional()
+                .describe(
+                  'Fill with this picture instead of swatch `id`: a data: address (PNG, JPEG, WebP, GIF).',
+                ),
             })
             .nullable()
             .optional()
@@ -196,6 +204,20 @@ export function swatchTools(deps: Editing & WindowPorts): Tool[] {
             }));
           }
         }
+        // A pattern of a picture: kept as an asset first.
+        let picture: string | null = null;
+        if (
+          kind === 'pattern' &&
+          action === 'apply' &&
+          input.pattern?.picture
+        ) {
+          const href = input.pattern.picture;
+          picture = (await deps.svgAssets(context, [href]))[href] ?? null;
+          if (!picture)
+            throw new Error(
+              'The picture is a data: address of a PNG, JPEG, WebP or GIF.',
+            );
+        }
         const make = (now: PhotoDocument): Edit<unknown> | null => {
           if (kind === 'brush') {
             if (action === 'remove') return removeBrush(now, needId());
@@ -218,7 +240,7 @@ export function swatchTools(deps: Editing & WindowPorts): Tool[] {
               return fillWithPattern(
                 now,
                 layers,
-                needId(),
+                picture ? { picture } : needId(),
                 input.pattern ?? {},
               );
             }
