@@ -15,8 +15,8 @@ import {
 } from './agent';
 
 /*
- * Lightroom's profiles under the sliders, Match Total Exposures and Auto
- * Sync, as an agent drives them.
+ * Lightroom's profiles under the sliders, Match Total Exposures, Auto and
+ * Auto Sync, as an agent drives them.
  */
 
 const spread = (rgb: number[]) => Math.max(...rgb) - Math.min(...rgb);
@@ -91,6 +91,43 @@ test('matches the other photos’ exposure to one’s brightness, each its own u
   expect(textOf(await photoOf(page, bright))).not.toContain('layer:adjust');
   await undo(page, dark);
   expect(textOf(await photoOf(page, dark))).not.toContain('layer:adjust');
+});
+
+test('Auto warms a dim blue photo and brings it up, one undo', async ({
+  page,
+}) => {
+  await start(page);
+  const photoId = await newCanvas(page, 200, 100, '#283040', 'dim');
+  await addLayer(
+    page,
+    'layer:shape',
+    { shape: 'rect', fill: '#58607a', placement: box(0.5, 0, 0.5, 1) },
+    null,
+    photoId,
+  );
+  const [before] = await colorsAt(page, [[0.25, 0.5]], photoId);
+  const done = await call(page, 'copy_to_all_photos', {
+    photoId,
+    action: 'auto',
+  });
+  const [result] = done.photos as {
+    set: Record<string, number>;
+    changed: boolean;
+  }[];
+  expect(result.changed).toBe(true);
+  expect(result.set.temperature).toBeGreaterThan(0);
+  expect(result.set.exposure).toBeGreaterThan(0);
+  // The dark half brought up, the cast taken out.
+  const [after] = await colorsAt(page, [[0.25, 0.5]], photoId);
+  expect(light(after), JSON.stringify(result.set)).toBeGreaterThan(
+    light(before) + 20,
+  );
+  expect(after[2] - after[0]).toBeLessThan(before[2] - before[0]);
+  expect(textOf(await photoOf(page, photoId))).toContain('layer:tone');
+  await undo(page, photoId);
+  const undone = textOf(await photoOf(page, photoId));
+  expect(undone).not.toContain('layer:adjust');
+  expect(undone).not.toContain('layer:tone');
 });
 
 test('auto sync carries each change to one photo onto the others until it is off', async ({
