@@ -15,7 +15,7 @@ export const video = defineLayer({
   kind: 'video',
   label: 'Video',
   description:
-    'A video clip, as Photoshop’s video layer: on the video timeline it plays from its in point; on the photo it shows that frame. Move, resize or turn it like an image.',
+    'A video clip, as Photoshop’s video layer: on the video timeline it plays from its in point at its speed; on the photo it shows that frame. Move, resize or turn it like an image.',
   role: 'pixel',
   picture: true,
   overlay: true,
@@ -40,6 +40,15 @@ export const video = defineLayer({
       max: MAX_VIDEO_LENGTH,
       step: 0.01,
       unit: 's',
+    }),
+    speed: prop.number({
+      label: 'Speed',
+      hint: 'How fast the clip plays: 200 is twice as fast, 50 half.',
+      default: 100,
+      min: 25,
+      max: 400,
+      step: 1,
+      unit: '%',
     }),
     volume: prop.number({
       label: 'Volume',

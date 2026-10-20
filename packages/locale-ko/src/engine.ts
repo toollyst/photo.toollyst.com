@@ -1499,12 +1499,15 @@ export const engine: Messages = {
     'GIF의 256색을 촘촘한 무늬로 섞어 색의 변화를 부드럽게 합니다.',
   'Video timeline': '비디오 타임라인',
   Video: '비디오',
-  'A video clip, as Photoshop’s video layer: on the video timeline it plays from its in point; on the photo it shows that frame. Move, resize or turn it like an image.':
-    '포토샵의 비디오 레이어처럼 비디오 클립입니다. 비디오 타임라인에서는 시작 지점부터 재생되고, 사진에서는 그 프레임을 보여 줍니다. 이미지처럼 옮기고 크기를 바꾸고 돌립니다.',
+  'A video clip, as Photoshop’s video layer: on the video timeline it plays from its in point at its speed; on the photo it shows that frame. Move, resize or turn it like an image.':
+    '포토샵의 비디오 레이어처럼 비디오 클립입니다. 비디오 타임라인에서는 시작 지점부터 그 속도로 재생되고, 사진에서는 그 프레임을 보여 줍니다. 이미지처럼 옮기고 크기를 바꾸고 돌립니다.',
   'In point': '시작 지점',
   'Where in the video the clip starts.': '비디오에서 클립이 시작하는 곳입니다.',
   'Video length': '비디오 길이',
   'How long the whole video is.': '비디오 전체의 길이입니다.',
+  Speed: '속도',
+  'How fast the clip plays: 200 is twice as fast, 50 half.':
+    '클립이 재생되는 빠르기입니다. 200이면 두 배, 50이면 절반입니다.',
   'How loud its own sound plays in the video; 0 is silent.':
     '비디오에서 자기 소리가 나는 크기입니다. 0이면 소리가 없습니다.',
   Audio: '오디오',
