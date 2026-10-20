@@ -90,6 +90,7 @@ export type FileFormat =
   | 'ase'
   | 'cmyk'
   | 'pdfx'
+  | 'pdfx1a'
   | null;
 
 export const FileFormatInput = z
@@ -106,18 +107,17 @@ export const FileFormatInput = z
     'ase',
     'cmyk',
     'pdfx',
+    'pdfx1a',
   ])
   .nullable()
   .describe(
-    'null: the file Download saves. svg, pdf: vectors where possible, else pictures; a file (svg: a ZIP) or page per artboard. project: a .toollyst, layers editable. psd: layered. comps, sets, slices: a ZIP of each. ase: swatches. cmyk: a TIFF, pdfx: PDF/X-4, for color_settings.',
+    'null: the file Download saves. svg, pdf: vectors where possible, else pictures; a file (svg: a ZIP) or page per artboard. project: a .toollyst, layers editable. psd: layered. comps, sets, slices: a ZIP of each. ase: swatches. for color_settings’ press: cmyk TIFF, pdfx PDF/X-4, pdfx1a PDF/X-1a (flat).',
   );
 
 /** How big the finished image is. */
 export const SaveFor = z
   .enum(['original', 'instagram', 'small'])
-  .describe(
-    'Image size: full, 1080 px wide, or small for chats. Not for a PDF, ZIP, SVG, project or PSD.',
-  );
+  .describe('Image size: full, 1080 px wide, or small for chats; images only.');
 
 /** A finished file handed to the agent. */
 export type ExportedFile = {

@@ -43,6 +43,13 @@ describe('guides', () => {
       guides: [{ axis: 'x', at: 120 }],
     });
     expect(moved.data.layout.guides[0].at).toBe(120);
+    // A bleed of 3 mm: 30 px at 254 pixels an inch.
+    const bled = await call('guides', {
+      ...NONE,
+      action: 'settings',
+      settings: { bleed: '3mm' },
+    });
+    expect(bled.data.layout.bleed).toBeCloseTo(30);
     const laid = await call('guides', {
       ...NONE,
       action: 'layout',

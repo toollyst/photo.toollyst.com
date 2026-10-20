@@ -94,6 +94,9 @@ export function guideTools(deps: Editing): Tool[] {
             snap: z.boolean().optional(),
             units: z.enum(UNITS).optional(),
             ppi: z.number().positive().max(10000).optional(),
+            bleed: Length.optional().describe(
+              'Past the cut each side (PDF/X trim); 0 none.',
+            ),
           })
           .nullable(),
         perspective: z
@@ -194,8 +197,13 @@ export function guideTools(deps: Editing): Tool[] {
                       }
                     : null,
                 );
-              case 'settings':
-                return setMeasure(now, input.settings ?? {});
+              case 'settings': {
+                const { bleed, ...rest } = input.settings ?? {};
+                return setMeasure(now, {
+                  ...rest,
+                  bleed: pixels(now, bleed, Math.min(size.width, size.height)),
+                });
+              }
               case 'perspective':
                 return setPerspectiveGrid(now, input.perspective, size);
             }
