@@ -293,6 +293,8 @@ export type WorkerRequest =
       job: TraceJob;
       settings: TraceSettings;
     }
+  /** An installed font's bytes the worker asked for (`font`); null when the device has none. */
+  | { type: 'font'; id: number; blob: Blob | null }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
   | { type: 'drop'; photoId: string };
@@ -313,4 +315,6 @@ export type WorkerMessage =
    * A layer needs a model: the main thread starts the model worker, if it
    * has not yet, and answers with a `model-port` request.
    */
-  | { type: 'model-port' };
+  | { type: 'model-port' }
+  /** Text needs an installed font: the main thread answers with its bytes. */
+  | { type: 'font'; id: number; name: string };

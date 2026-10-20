@@ -107,33 +107,80 @@ export const fileFontAsset = (font: unknown): string | null =>
     ? font.slice(FILE_FONT.length)
     : null;
 
-/** The CSS family a font file draws with, the same on either thread. */
-export const fileFamily = (assetId: string) => `tf-${assetId}`;
+/**
+ * A font value that names a font installed on the device, by its PostScript
+ * name: `l:<name>` (Photoshop's installed fonts). Only the name is kept,
+ * never a copy of the person's font: each thread reads its bytes from the
+ * device when it draws, and a device without it draws the fallback.
+ */
+export const LOCAL_FONT = 'l:';
 
-/** Whether a font's files can be read (for outlines, OpenType): a Google family's or a font file's. */
+export const localFontName = (font: unknown): string | null =>
+  typeof font === 'string' &&
+  font.startsWith(LOCAL_FONT) &&
+  font.length > LOCAL_FONT.length
+    ? font.slice(LOCAL_FONT.length)
+    : null;
+
+/** A font drawn from bytes this thread reads: a file the photo holds, or one installed. */
+export type HeldFont =
+  | { kind: 'file'; id: string }
+  | { kind: 'local'; name: string };
+
+export function heldFont(font: unknown): HeldFont | null {
+  const id = fileFontAsset(font);
+  if (id) return { kind: 'file', id };
+  const name = localFontName(font);
+  return name ? { kind: 'local', name } : null;
+}
+
+/** The CSS family a held font draws with, the same on either thread. */
+export const heldFamily = (held: HeldFont) =>
+  held.kind === 'file' ? `tf-${held.id}` : `tl-${held.name}`;
+
+/** The CSS family a font file draws with, the same on either thread. */
+export const fileFamily = (assetId: string) =>
+  heldFamily({ kind: 'file', id: assetId });
+
+/** Whether a font's files can be read (for outlines, OpenType): a Google family's, a font file's or an installed font's. */
 export const readableFont = (font: unknown) =>
-  googleFamily(font) !== null || fileFontAsset(font) !== null;
+  googleFamily(font) !== null || heldFont(font) !== null;
 
 type FontFileReader = (assetId: string) => Promise<Blob | null> | Blob | null;
 
 let fontFiles: FontFileReader | null = null;
+let localFonts: FontFileReader | null = null;
 
 /** How this thread reads a font file the photo holds: the worker's assets, the editor's. */
 export function readFontFilesWith(read: FontFileReader | null) {
   fontFiles = read;
 }
 
-/** A font file's bytes, or null when this thread doesn't have it. */
-export async function fontFileBytes(
-  assetId: string,
+/** How this thread reads an installed font, by its PostScript name: the device, or the window for the worker. */
+export function readLocalFontsWith(read: FontFileReader | null) {
+  localFonts = read;
+}
+
+async function bytesOf(
+  read: FontFileReader | null,
+  key: string,
 ): Promise<ArrayBuffer | null> {
   try {
-    const blob = await fontFiles?.(assetId);
+    const blob = await read?.(key);
     return blob ? await blob.arrayBuffer() : null;
   } catch {
     return null;
   }
 }
+
+/** A font file's bytes, or null when this thread doesn't have it. */
+export const fontFileBytes = (assetId: string) => bytesOf(fontFiles, assetId);
+
+/** A held font's bytes, or null when this thread (or device) doesn't have it. */
+export const heldFontBytes = (held: HeldFont) =>
+  held.kind === 'file'
+    ? bytesOf(fontFiles, held.id)
+    : bytesOf(localFonts, held.name);
 
 type Fonts = {
   add(face: FontFace): void;
@@ -181,12 +228,12 @@ async function register(fonts: Fonts, family: string, weight: number) {
 
 const registered = new Map<string, Promise<boolean>>();
 
-/** Adds a font file's face, the whole weight range its own. */
-async function registerFile(fonts: Fonts, assetId: string) {
-  const bytes = await fontFileBytes(assetId);
+/** Adds a held font's face, the whole weight range its own. */
+async function registerHeld(fonts: Fonts, held: HeldFont) {
+  const bytes = await heldFontBytes(held);
   if (!bytes) return false;
   try {
-    const face = new FontFace(fileFamily(assetId), bytes, {
+    const face = new FontFace(heldFamily(held), bytes, {
       weight: '1 1000',
       style: 'normal',
     });
@@ -212,12 +259,12 @@ export async function ensureFont(
   const family = googleFamily(font);
   const fonts = fontSet();
   if (!fonts || typeof FontFace === 'undefined') return;
-  const file = fileFontAsset(font);
-  if (file) {
-    const key = `${FILE_FONT}${file}`;
+  const held = heldFont(font);
+  if (held) {
+    const key = String(font);
     let ready = registered.get(key);
     if (!ready) {
-      ready = registerFile(fonts, file);
+      ready = registerHeld(fonts, held);
       registered.set(key, ready);
       // A file not there yet (its asset on the way) is tried again next time.
       void ready.then((done) => {

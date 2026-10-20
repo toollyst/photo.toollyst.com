@@ -1,4 +1,5 @@
 import type { Size } from '../core/types';
+import { readLocalFontsWith } from '../layers/text/fonts';
 import type {
   FaceRuntime,
   FoundFace,
@@ -104,6 +105,22 @@ async function answerModel(id: number, item: string, can: ModelAbilities) {
   }
 }
 
+/** Where installed fonts' bytes come from: the device, through the editor's platform. */
+export type FontSource = (name: string) => Promise<Blob | null>;
+
+let fontSource: FontSource | null = null;
+
+/** Answers the render worker's `font` message from the font source. */
+async function answerFont(id: number, name: string) {
+  let blob: Blob | null = null;
+  try {
+    blob = (await fontSource?.(name)) ?? null;
+  } catch {
+    blob = null;
+  }
+  worker?.postMessage({ type: 'font', id, blob });
+}
+
 /** The model worker stopped (out of memory, say): what it was asked fails. */
 function modelsFailed(error: Error) {
   models?.terminate();
@@ -201,6 +218,10 @@ function fail(error: Error) {
 }
 
 function receive({ data }: MessageEvent<WorkerMessage>) {
+  if (data.type === 'font') {
+    void answerFont(data.id, data.name);
+    return;
+  }
   if (data.type === 'model-port') {
     connectModelPort();
     return;
@@ -282,6 +303,15 @@ export const renderEngine = {
    * the people model and the face model find them in the model worker
    * (`PeopleFound`; `splitPeople` tells them apart).
    */
+  /**
+   * Where text in an installed font (`l:<name>`) gets its bytes, on this
+   * thread and the worker's (set once by the editor from its platform).
+   */
+  provideFonts(source: FontSource | null) {
+    fontSource = source;
+    readLocalFontsWith(source);
+  },
+
   findPeople(image: ImageBitmap): Promise<PeopleFound> {
     const id = nextId++;
     return new Promise((resolve, reject) => {

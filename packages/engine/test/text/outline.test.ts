@@ -132,6 +132,8 @@ describe('text outlines', () => {
     expect(isOutlinable(text({ font: 'sans' }))).toBe(false);
     // A font file the photo holds is read as a Google font's is.
     expect(isOutlinable(text({ font: 'a:face' }))).toBe(true);
+    // So is a font installed on the device, read from it by name.
+    expect(isOutlinable(text({ font: 'l:Avenir-Book' }))).toBe(true);
     expect(isOutlinable(text({ repeat: true }))).toBe(false);
     expect(isOutlinable(text({ text: '  ' }))).toBe(false);
     // Outlines are only turned: a mirrored or slanted box draws as a picture.

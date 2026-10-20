@@ -1,4 +1,4 @@
-import { readFontFilesWith } from '../layers/text/fonts';
+import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
 import { reading, scheduleSweep, setMemoryBudget } from './cache';
@@ -37,6 +37,26 @@ const post = (msg: WorkerMessage) => scope.postMessage(msg);
 connectModels(post);
 // Text in a font file the photo holds draws from its asset.
 readFontFilesWith((assetId) => assets.get(assetId)?.blob ?? null);
+// An installed font comes from the window, which reads the device.
+const fontAsks = new Map<number, (blob: Blob | null) => void>();
+const localFonts = new Map<string, Promise<Blob | null>>();
+let nextFontAsk = 1;
+readLocalFontsWith((name) => {
+  let blob = localFonts.get(name);
+  if (!blob) {
+    blob = new Promise<Blob | null>((resolve) => {
+      const id = nextFontAsk++;
+      fontAsks.set(id, resolve);
+      post({ type: 'font', id, name });
+    });
+    localFonts.set(name, blob);
+    // One not there (yet) is asked for again next time.
+    void blob.then((found) => {
+      if (!found) localFonts.delete(name);
+    });
+  }
+  return blob;
+});
 
 async function reply(id: number, work: () => Promise<unknown>) {
   try {
@@ -160,6 +180,10 @@ scope.onmessage = ({ data }) => {
         await photo.queue;
         return traceSvg(photo, data.job, data.settings);
       });
+      break;
+    case 'font':
+      fontAsks.get(data.id)?.(data.blob);
+      fontAsks.delete(data.id);
       break;
     case 'flush':
       photos.get(data.photoId)?.wake?.();

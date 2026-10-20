@@ -679,6 +679,8 @@ export {
   FILE_FONT,
   fileFontAsset,
   GOOGLE_FONTS,
+  LOCAL_FONT,
+  localFontName,
   readFontFilesWith,
 } from './layers/text/fonts';
 export { fontFamilyOf } from './layers/text/layout';
@@ -739,6 +741,7 @@ export {
 } from './models';
 export {
   editableSize,
+  type FontSource,
   type ModelSource,
   type RunHandlers,
   type RunResult,

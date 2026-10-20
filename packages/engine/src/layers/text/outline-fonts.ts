@@ -2,9 +2,10 @@ import type { Size } from '../../core/types';
 import { hasTextEffects, withTextEffects } from './effects';
 import {
   ensureFont,
-  fileFontAsset,
-  fontFileBytes,
   googleFamily,
+  type HeldFont,
+  heldFont,
+  heldFontBytes,
   readableFont,
   weightFor,
 } from './fonts';
@@ -210,12 +211,12 @@ export async function readFontFile(
   }
 }
 
-/** A font file the photo holds, read; null when it isn't here or can't be read (WOFF2). */
-function heldFileOf(lib: OpenType, assetId: string) {
-  const key = `asset:${assetId}`;
+/** A font file the photo holds or an installed font, read; null when it isn't here or can't be read (WOFF2). */
+function heldFileOf(lib: OpenType, font: HeldFont) {
+  const key = font.kind === 'file' ? `asset:${font.id}` : `local:${font.name}`;
   let file = files.get(key);
   if (!file) {
-    file = fontFileBytes(assetId)
+    file = heldFontBytes(font)
       .then((buffer) => (buffer ? lib.parse(buffer) : null))
       .catch(() => null);
     files.set(key, file);
@@ -236,7 +237,7 @@ export async function outlineFaces(
   weight: unknown,
   text: string,
 ): Promise<OutlineFace[] | null> {
-  const held = fileFontAsset(font);
+  const held = heldFont(font);
   if (held) {
     try {
       const parsed = await heldFileOf(await loadOpenType(), held);

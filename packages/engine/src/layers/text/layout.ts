@@ -1,10 +1,10 @@
 import type { Placement, Size } from '../../core/types';
 import {
   ensureFont,
-  fileFamily,
-  fileFontAsset,
   googleFamily,
   googleStack,
+  heldFamily,
+  heldFont,
   weightFor,
 } from './fonts';
 
@@ -44,8 +44,8 @@ type TextStyle = {
 
 /** The CSS font family of a font value, to show a font in its own typeface. */
 export function fontFamilyOf(font: unknown): string {
-  const file = fileFontAsset(font);
-  if (file) return `"${fileFamily(file)}", ${FONT_STACKS.sans}`;
+  const held = heldFont(font);
+  if (held) return `"${heldFamily(held)}", ${FONT_STACKS.sans}`;
   const family = googleFamily(font);
   return family
     ? googleStack(family)
@@ -53,9 +53,9 @@ export function fontFamilyOf(font: unknown): string {
 }
 
 const fontOf = (props: TextStyle, px: number) => {
-  const file = fileFontAsset(props.font);
-  // A font file is one face: drawn as it is at any weight asked.
-  if (file) return `${props.weight} ${px}px ${fontFamilyOf(props.font)}`;
+  // A font file (or an installed font) is one face: drawn as it is at any weight asked.
+  if (heldFont(props.font))
+    return `${props.weight} ${px}px ${fontFamilyOf(props.font)}`;
   const family = googleFamily(props.font);
   if (family) {
     // Its own nearest weight, never a made-up bold of a heavy face.
