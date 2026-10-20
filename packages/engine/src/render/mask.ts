@@ -42,6 +42,12 @@ export type MaskValues = {
 export type MaskSources = {
   clip(id: string): Promise<ImageBitmap | null>;
   asset(id: string): Promise<ImageBitmap | null>;
+  /**
+   * What a live area or a subject mask looks at when the layer is drawn
+   * alone on a clear picture (a clip): not the clear picture, but the one
+   * the layer using it sees. The layer's own input otherwise.
+   */
+  seen?: ImageBitmap;
 };
 
 const NO_SOURCES: MaskSources = {
@@ -101,7 +107,7 @@ export async function maskOf(
       break;
     case 'subject':
     case 'background': {
-      const mask = await cachedSubjectMask(input, status);
+      const mask = await cachedSubjectMask(sources.seen ?? input, status);
       canvas = maskCanvas(mask, width, height);
       const own = canvas.getContext('2d');
       if (!own) throw new Error('Canvas is not available.');
@@ -110,9 +116,9 @@ export async function maskOf(
       break;
     }
     case 'area':
-      canvas = await areaCanvas(live as AreaDraw, input, {
+      canvas = await areaCanvas(live as AreaDraw, sources.seen ?? input, {
         layer: async () => null,
-        under: (_jobs, use) => use(input),
+        under: (_jobs, use) => use(sources.seen ?? input),
         status,
       });
       break;

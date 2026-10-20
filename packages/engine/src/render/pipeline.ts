@@ -270,20 +270,25 @@ function brushArt(
 
 /**
  * What a step's masks draw from: kept pixels by asset id, and what it clips
- * by, drawn alone on a clear picture the size of `size` at `scale`.
+ * by, drawn alone on a clear picture the size of `size` (the picture the
+ * step sees) at `scale`.
  */
 function maskSources(
-  size: Size,
+  size: ImageBitmap,
   step: StepJob,
   work: Work,
   scale: number,
 ): MaskSources {
   return {
     asset: assetPixels,
+    // Drawn alone, its own masks look at what this step sees.
     clip: async (id) => {
       const jobs = step.clips?.[id];
-      return jobs?.length ? drawOnClear(jobs, size, work, scale) : null;
+      return jobs?.length
+        ? drawOnClear(jobs, size, { ...work, seen: work.seen ?? size }, scale)
+        : null;
     },
+    seen: work.seen,
   };
 }
 

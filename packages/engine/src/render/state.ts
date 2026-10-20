@@ -121,6 +121,11 @@ export type Work = {
   preview?: (report: PreviewReport) => void;
   /** Computing let-go pixels for another photo: read linked photos as they are. */
   restoring?: boolean;
+  /**
+   * Drawing layers alone on a clear picture (what a mask clips by): the
+   * picture their own masks look at, as the layer using them sees it.
+   */
+  seen?: ImageBitmap;
 };
 
 /** Other photos a step reads: its layers', and those of what it clips by. */
