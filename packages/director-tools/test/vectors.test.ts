@@ -506,7 +506,8 @@ describe('open_image with an SVG', () => {
     });
     expect(opened.data.photoId).toBe('logo.svg');
     expect(opened.data.layerIds).toHaveLength(2);
-    expect(opened.data.skipped).toContain('masks');
+    // Masks come in (one it can't find is left off, as browsers do).
+    expect(opened.data.skipped).not.toContain('masks');
     expect(window.canvases.get('logo.svg')).toMatchObject({
       width: 400,
       height: 200,
