@@ -40,6 +40,7 @@ import {
   FileSlidersIcon,
   FilmIcon,
   FilterIcon,
+  FishIcon,
   FlaskConicalIcon,
   FocusIcon,
   GalleryHorizontalEndIcon,
@@ -379,6 +380,17 @@ const LOOKS: Partial<Record<string, Look>> = {
   duotone: { name: 'Duotone', icon: BlendIcon },
   blur: { name: 'Blur', icon: DropletIcon },
   'lens-correction': { name: 'Lens correction', icon: ScanIcon },
+  'wide-angle': {
+    name: 'Adaptive wide angle',
+    icon: FishIcon,
+    lead: (values, t) => {
+      const count = ['lines', 'horizontals', 'verticals'].reduce(
+        (sum, key) => sum + (values[key] as unknown[]).length,
+        0,
+      );
+      return count === 1 ? t('1 line') : t('{count} lines', { count });
+    },
+  },
   'perspective-crop': { name: 'Perspective crop', icon: ScanBoxIcon },
   'red-eye': { name: 'Red eye', icon: ScanEyeIcon },
   'content-aware-scale': {
@@ -511,6 +523,7 @@ export const layerMenu: {
       choice('tone'),
       choice('presence'),
       choice('lens-correction'),
+      choice('wide-angle'),
       choice('levels', { auto: false }),
       choice('curve'),
       choice('lut'),
