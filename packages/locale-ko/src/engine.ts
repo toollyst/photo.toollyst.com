@@ -492,8 +492,8 @@ export const engine: Messages = {
 
   // blur
   Blur: '블러',
-  'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens, tilt-shift, iris, field and path blurs.':
-    '이미지를 흐리게 합니다. 전체나 틀의 안·밖만, 고르게 흐리거나 포토샵의 동작·회전·확대·표면·렌즈·틸트-시프트·조리개·필드·패스 흐림으로.',
+  'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens (also by the picture’s depth), tilt-shift, iris, field and path blurs.':
+    '이미지를 흐리게 합니다. 전체나 틀의 안·밖만, 고르게 흐리거나 포토샵의 동작·회전·확대·표면·렌즈(사진의 깊이로도)·틸트-시프트·조리개·필드·패스 흐림으로.',
   Field: '필드',
   'Places on the picture, each with its blur in % of the strength; between them the blur passes smoothly.':
     '그림 위의 자리마다 흐림(강도에 대한 %)을 정합니다. 그 사이는 흐림이 부드럽게 이어집니다.',
@@ -518,6 +518,17 @@ export const engine: Messages = {
   Spin: '회전',
   Surface: '표면',
   Lens: '렌즈',
+  'Lens by depth': '깊이로 렌즈',
+  'Focal depth': '초점 깊이',
+  'The depth that stays sharp, as the depth model sees the picture: 0 its nearest, 100 its farthest.':
+    '선명하게 남을 깊이입니다. 깊이 모델이 본 사진에서 0이 가장 가깝고 100이 가장 멉니다.',
+  'Sharp depth': '선명한 깊이',
+  'How much depth either side of the focal depth stays sharp.':
+    '초점 깊이의 앞뒤로 얼마만큼의 깊이가 선명하게 남는지입니다.',
+  'Depth transition': '깊이 전환',
+  'How much more depth the blur takes to reach its strength.':
+    '흐림이 세기에 닿기까지 더 걸리는 깊이입니다.',
+  'Blurring by depth…': '깊이로 흐리는 중…',
   Distance: '거리',
   'The direction things moved in; a sharp band’s or zone’s turn.':
     '움직인 방향, 또는 선명한 띠나 영역의 기울기입니다.',

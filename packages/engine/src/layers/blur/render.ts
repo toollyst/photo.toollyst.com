@@ -1,4 +1,5 @@
 import {
+  depthBlurMask,
   fieldMask,
   irisMask,
   mixByMask,
@@ -16,8 +17,9 @@ import { pathBlur } from '../../filters/path-blur';
 import { fromPlanes, type Planes, toPlanes } from '../../filters/planes';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas, withPixels } from '../../render/canvas';
+import { cachedDepth } from '../../render/depth';
 import { withinRegion } from '../../render/region';
-import type { LayerRenderer } from '../define';
+import type { LayerRenderer, RenderContext } from '../define';
 import type { blur } from './spec';
 
 type Props = Parameters<LayerRenderer<typeof blur.props>>[1];
@@ -94,7 +96,53 @@ function blurGallery(input: Source, props: Props) {
   return withPixels(input, (data) => data.set(mixByMask(levels, mask)));
 }
 
-export const renderBlur: LayerRenderer<typeof blur.props> = (input, props) => {
+/**
+ * Lens Blur by depth: copies lens-blurred to a quarter, half, three
+ * quarters and all of the strength, mixed by how far each pixel's depth
+ * is from the focal depth.
+ */
+async function blurByDepth(
+  input: ImageBitmap,
+  props: Props,
+  context: RenderContext,
+) {
+  const { width, height } = input;
+  const depth = await cachedDepth(input, context.status);
+  context.status('Blurring by depth…');
+  const short = Math.min(width, height);
+  const radius = (short * props.radius) / 100;
+  const sharp = readPixels(input);
+  const levels = [sharp];
+  for (let k = 1; k <= GALLERY_LEVELS; k++) {
+    const data = Uint8ClampedArray.from(sharp);
+    fromPlanes(
+      lensBlur(
+        toPlanes(data, width, height, true),
+        (radius * 2 * k) / GALLERY_LEVELS,
+        props.highlights,
+        props.highlightLevel,
+      ),
+      data,
+      true,
+    );
+    levels.push(data);
+  }
+  const mask = depthBlurMask(depth, width, height, {
+    focus: props.focalDepth,
+    range: props.depthRange,
+    fade: props.depthFade,
+  });
+  return withPixels(input, (data) => data.set(mixByMask(levels, mask)));
+}
+
+export const renderBlur: LayerRenderer<typeof blur.props> = async (
+  input,
+  props,
+  context,
+) => {
+  if (props.method === 'depth') {
+    return withinRegion(input, await blurByDepth(input, props, context), props);
+  }
   if (
     props.method === 'tilt-shift' ||
     props.method === 'iris' ||

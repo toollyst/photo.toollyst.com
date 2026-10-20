@@ -12,6 +12,7 @@ export function isHeavyLayer(layer: LayerData): boolean {
   if (!spec) return false;
   return (
     spec.heavy === true ||
+    (typeof spec.heavy === 'function' && spec.heavy(layer.props)) ||
     (isMaskable(spec) &&
       (MODEL_MASKS.includes(String(layer.props.mask)) ||
         (layer.props.mask === 'area' &&

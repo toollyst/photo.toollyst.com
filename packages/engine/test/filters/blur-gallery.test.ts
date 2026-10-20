@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { normalizePins } from '../../src/core/pins';
 import {
+  depthBlurMask,
   fieldMask,
   irisMask,
   mixByMask,
@@ -75,5 +76,40 @@ describe('Field Blur', () => {
     ).toEqual([{ x: 0, y: 0.1235, blur: 100 }]);
     const many = Array.from({ length: 30 }, () => ({ x: 0, y: 0, blur: 0 }));
     expect(normalizePins(many)).toHaveLength(16);
+  });
+});
+
+describe('Lens Blur by depth', () => {
+  // A depth map from 0 at the left to 100 at the right, 11 cells across.
+  const depth = {
+    width: 11,
+    height: 1,
+    data: Float32Array.from({ length: 11 }, (_, i) => i * 10),
+  };
+
+  it('is sharp near the focal depth and blurs more further from it', () => {
+    const mask = depthBlurMask(depth, 110, 1, {
+      focus: 0,
+      range: 10,
+      fade: 40,
+    });
+    expect(mask[0]).toBe(0);
+    // Depth 10 is within the sharp range; 30 is halfway through the fade.
+    expect(mask[10]).toBe(0);
+    expect(mask[34]).toBeCloseTo(0.5, 1);
+    expect(mask[109]).toBe(1);
+  });
+
+  it('can keep the far depths sharp instead', () => {
+    const mask = depthBlurMask(depth, 11, 1, {
+      focus: 100,
+      range: 0,
+      fade: 50,
+    });
+    expect(mask[10]).toBe(0);
+    expect(mask[0]).toBe(1);
+    expect(mask[5]).toBeCloseTo(1, 5);
+    expect(mask[8]).toBeGreaterThan(0);
+    expect(mask[8]).toBeLessThan(0.5);
   });
 });

@@ -12,8 +12,10 @@ export const blur = defineLayer({
   kind: 'blur',
   label: 'Blur',
   description:
-    'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens, tilt-shift, iris, field and path blurs.',
+    'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens (also by the picture’s depth), tilt-shift, iris, field and path blurs.',
   role: 'pixel',
+  // By depth, the depth model runs the first time.
+  heavy: (props) => props.method === 'depth',
   props: {
     method: prop.select({
       label: 'Method',
@@ -26,6 +28,7 @@ export const blur = defineLayer({
         { value: 'zoom', label: 'Zoom' },
         { value: 'surface', label: 'Surface' },
         { value: 'lens', label: 'Lens' },
+        { value: 'depth', label: 'Lens by depth' },
         { value: 'tilt-shift', label: 'Tilt-shift' },
         { value: 'iris', label: 'Iris' },
         { value: 'field', label: 'Field' },
@@ -47,6 +50,7 @@ export const blur = defineLayer({
         'box',
         'surface',
         'lens',
+        'depth',
         'tilt-shift',
         'iris',
         'field',
@@ -155,6 +159,36 @@ export const blur = defineLayer({
       slider: true,
       visible: method('surface'),
     }),
+    focalDepth: prop.number({
+      label: 'Focal depth',
+      hint: 'The depth that stays sharp, as the depth model sees the picture: 0 its nearest, 100 its farthest.',
+      default: 0,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: method('depth'),
+    }),
+    depthRange: prop.number({
+      label: 'Sharp depth',
+      hint: 'How much depth either side of the focal depth stays sharp.',
+      default: 15,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: method('depth'),
+    }),
+    depthFade: prop.number({
+      label: 'Depth transition',
+      hint: 'How much more depth the blur takes to reach its strength.',
+      default: 30,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: method('depth'),
+    }),
     highlights: prop.number({
       label: 'Highlight brightness',
       hint: 'How much bright spots bloom into bokeh.',
@@ -162,7 +196,7 @@ export const blur = defineLayer({
       min: 0,
       max: 100,
       slider: true,
-      visible: method('lens'),
+      visible: method('lens', 'depth'),
     }),
     highlightLevel: prop.number({
       label: 'Highlight level',
@@ -171,7 +205,7 @@ export const blur = defineLayer({
       min: 0,
       max: 255,
       slider: true,
-      visible: method('lens'),
+      visible: method('lens', 'depth'),
     }),
     pins: prop.pins({
       label: 'Pins',

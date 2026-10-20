@@ -68,9 +68,10 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
   blendDefault?: (typeof BLEND_MODES)[number]['value'];
   /**
    * Loads a model or other large code the first time it runs. Previews that
-   * run without being asked (the Samples tab) leave such layers out.
+   * run without being asked (the Samples tab) leave such layers out. A
+   * function when only some of its values do (a blur by depth).
    */
-  heavy?: boolean;
+  heavy?: boolean | ((props: Record<string, unknown>) => boolean);
 
   /*
    * Capabilities: what the kind can do beyond drawing, said here once
