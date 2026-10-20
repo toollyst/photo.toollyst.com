@@ -284,6 +284,29 @@ test('a freeform gradient: each color where it is put, blended between; a pictur
   expect(blue(svg.colors[2])).toBe(true);
 });
 
+test('a freeform gradient in Lines mode colors all along its line', async ({
+  page,
+}) => {
+  await canvas(page);
+  await framed(page, {
+    strokeWidth: 0,
+    fillStyle: 'freeform',
+    fillPoints: [
+      { x: 0.05, y: 0.2, color: '#ff0000', spread: 15, line: 0 },
+      { x: 0.95, y: 0.2, color: '#ff0000', spread: 15, line: 0 },
+      { x: 0.5, y: 0.5, color: '#0000ff', spread: 15 },
+    ],
+  });
+  // The middle of the line, nearer the blue point than either end: red,
+  // as the line is; below it, blue.
+  const [onLine, under] = await colorsAt(page, [
+    [0.5, 0.34],
+    [0.5, 0.6],
+  ]);
+  expect(red(onLine)).toBe(true);
+  expect(blue(under)).toBe(true);
+});
+
 const pathOps = (
   page: Page,
   stepId: string,
