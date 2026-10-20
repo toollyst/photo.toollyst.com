@@ -17,6 +17,7 @@ import {
   type PhotoDocument,
   pencilFlow,
   RAW_TOOL,
+  shaperFlow,
   sprayLayerSymbols,
 } from '@photo/doc';
 import {
@@ -156,10 +157,10 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
               ),
           }).nullable(),
           vector: z
-            .enum(['pencil', 'blob', 'erase'])
+            .enum(['pencil', 'shaper', 'blob', 'erase'])
             .nullish()
             .describe(
-              'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses). brush.smoothing smooths the pencil.',
+              'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began), shaper (each rough stroke the shape it means: line, rect, ellipse, polygon or triangle, true and editable; size its outline), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses). brush.smoothing smooths the pencil.',
             ),
           symbols: z
             .object({
@@ -340,16 +341,24 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
                     },
                     ports,
                   )
-                : vector === 'blob'
-                  ? await blobBrushFlow(
+                : vector === 'shaper'
+                  ? shaperFlow(
                       now,
-                      { points: xy, color: paint, size },
+                      { points: xy, color: paint, width: Math.min(10, size) },
                       ports,
                     )
-                  : await eraseShapesFlow(now, { points: xy, size }, ports);
+                  : vector === 'blob'
+                    ? await blobBrushFlow(
+                        now,
+                        { points: xy, color: paint, size },
+                        ports,
+                      )
+                    : await eraseShapesFlow(now, { points: xy, size }, ports);
             const ready = preparedOr<unknown>(flow, ({ problem }) =>
               problem === 'empty'
-                ? 'The stroke crosses no filled shape or path.'
+                ? vector === 'shaper'
+                  ? 'The stroke is no shape: close it round, or draw it nearly straight.'
+                  : 'The stroke crosses no filled shape or path.'
                 : 'A stroke needs two or more points.',
             );
             last = await edit(

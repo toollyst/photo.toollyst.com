@@ -233,6 +233,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'graphic-style': 'swatches',
   'make-pattern': 'swatches',
   pencil: 'paint',
+  shaper: 'paint',
   'spray-symbols': 'paint',
   symbolism: 'paint',
   'blob-brush': 'paint',
