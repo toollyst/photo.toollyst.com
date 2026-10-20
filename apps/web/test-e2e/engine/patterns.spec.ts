@@ -248,3 +248,46 @@ test('Make Pattern keeps artwork as a swatch that shapes fill with, as a grid or
     [255, 255, 255],
   ]);
 });
+
+test('a picture makes a pattern swatch too: shapes fill with its pixels', async ({
+  page,
+}) => {
+  await start(page);
+  const red = await newCanvas(page, 40, 40, '#ff0000', 'red');
+  await newCanvas(page, 400, 400, '#ffffff');
+  const motif = await addLayer(page, 'layer:image', {
+    photos: [red],
+    fit: 'stretch',
+    placement: box(0, 0, 0.1, 0.1),
+  });
+  const pattern = (action: 'set' | 'apply', args: Record<string, unknown>) =>
+    call(page, 'swatches', {
+      photoId: null,
+      kind: 'pattern',
+      action,
+      id: null,
+      name: null,
+      swatch: null,
+      style: null,
+      pattern: null,
+      ...args,
+    });
+  const { id: swatch } = await pattern('set', {
+    to: { layers: [motif.stepId] },
+  });
+  const target = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: box(0.25, 0.25, 0.5, 0.5),
+  });
+  await pattern('apply', {
+    id: swatch,
+    to: { layers: [target.stepId] },
+    pattern: { size: 10, gapX: 100, gapY: 100 },
+  });
+  const at = (x: number, y: number) => [x / 400, y / 400] as [number, number];
+  const [inside, between] = await colorsAt(page, [at(120, 120), at(160, 160)]);
+  expect(inside[0]).toBeGreaterThan(220);
+  expect(inside[1]).toBeLessThan(40);
+  expect(between).toEqual([255, 255, 255]);
+});
