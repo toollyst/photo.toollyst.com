@@ -1,8 +1,10 @@
 import {
+  type Brush,
   CHARACTER_KEYS,
   colorSettingsOf,
   isUnit,
   normalizeArea,
+  normalizeBrush,
   PARAGRAPH_KEYS,
   type Placement,
   perspectiveGridOf,
@@ -272,12 +274,18 @@ export function libraryOf(kept: unknown): DocumentLibrary {
     family: text(item, 'family'),
     style: text(item, 'style'),
   }));
+  const brushes = namedOf<NamedStyle<Brush>>(kept.brushes, (item) => ({
+    id: item.id as string,
+    name: nameOf(item, 'Brush'),
+    style: normalizeBrush(item.style) ?? {},
+  }));
   return {
     ...(swatches.length ? { swatches } : {}),
     ...(characterStyles.length ? { characterStyles } : {}),
     ...(paragraphStyles.length ? { paragraphStyles } : {}),
     ...(graphicStyles.length ? { graphicStyles } : {}),
     ...(fonts.length ? { fonts } : {}),
+    ...(brushes.length ? { brushes } : {}),
   };
 }
 

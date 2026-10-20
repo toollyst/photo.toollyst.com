@@ -7,6 +7,8 @@
 
 import {
   type AreaJob,
+  type Brush,
+  encodeTip,
   isOutlineProblem,
   type OutlineProblem,
   type Paper,
@@ -17,6 +19,7 @@ import {
   type TextOutline,
   type TraceJob,
   type TraceSettings,
+  tipFromPixels,
 } from '@photo/engine';
 
 import {
@@ -39,6 +42,7 @@ import {
   bakeLayers,
   bakePlan,
 } from './bake';
+import { brushTipRender, saveBrush } from './brushes';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import {
@@ -290,6 +294,32 @@ export async function copyFlow(
   const baked = await ports.bake(plan);
   if (!baked) return { problem: 'empty' };
   return prepared((now) => copyArea(now, { from, baked }), [baked.assetId]);
+}
+
+/** The long side the picture a brush tip is made of is drawn at. */
+const TIP_DRAWN = 2048;
+
+/**
+ * Photoshop's Edit › Define Brush Preset: layer `from` alone, or what
+ * shows (inside the selection when there is one), drawn on white and made
+ * a sampled tip, kept as a brush by `name` with `brush`'s other settings
+ * (spacing 25% unless given). The result is the brush's id.
+ */
+export async function defineBrushFlow(
+  photo: PhotoDocument,
+  { from, name, brush }: { from?: string; name?: string; brush?: Brush },
+  ports: Pick<PhotoPorts, 'pixels'>,
+): Promise<Flow<string>> {
+  const render = brushTipRender(photo, from);
+  if (!render) return { problem: 'nothing' };
+  const tip = tipFromPixels(await ports.pixels(render, TIP_DRAWN));
+  if (!tip) return { problem: 'empty' };
+  return prepared((now) =>
+    saveBrush(now, {
+      name,
+      brush: { spacing: 25, ...brush, tip: encodeTip(tip) },
+    }),
+  );
 }
 
 /**

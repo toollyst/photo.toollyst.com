@@ -1,5 +1,6 @@
 import type {
   Area,
+  Brush,
   CharacterStyle,
   ColorSettings,
   Guide,
@@ -256,6 +257,8 @@ export type DocumentLibrary = {
   graphicStyles?: NamedStyle<Record<string, unknown>>[];
   /** Font files the photo holds (`font-files.ts`), by their asset's id. */
   fonts?: FontFile[];
+  /** Brush presets (`brushes.ts`): a brush's settings by name, a sampled tip among them. */
+  brushes?: NamedStyle<Brush>[];
 };
 
 /** A font file the photo holds: its asset's id, and what the file says it is. */

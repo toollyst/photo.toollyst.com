@@ -123,6 +123,14 @@ export {
   MAX_BOOK_PAGES,
   normalizeBookSettings,
 } from './book';
+export {
+  type BrushPreset,
+  brushesOf,
+  brushPreset,
+  brushTipRender,
+  removeBrush,
+  saveBrush,
+} from './brushes';
 export { CHANNEL_VIEWS, channelView } from './channel-view';
 export {
   addPixelChannels,
@@ -308,6 +316,7 @@ export {
   bakeFlow,
   combineFlow,
   copyFlow,
+  defineBrushFlow,
   eraseFlow,
   type Flow,
   type FlowProblem,
