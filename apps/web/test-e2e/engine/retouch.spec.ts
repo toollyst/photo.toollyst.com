@@ -104,6 +104,57 @@ for (const [kind, how] of [
   });
 }
 
+test('the remove model fills things far apart each from what is round it', async ({
+  page,
+}) => {
+  await stubEraseModel(page);
+  // Blue on the left, yellow on the right, a red dot on each.
+  await canvas(page, '#0000ff', {
+    shape: 'rect',
+    fill: '#ffff00',
+    box: [0.5, 0, 0.5, 1],
+  });
+  for (const x of [0.2, 0.8]) {
+    await callTool(
+      page,
+      'add_layer',
+      {
+        photoId: null,
+        toolId: 'layer:shape',
+        values: {
+          shape: 'ellipse',
+          fill: '#ff0000',
+          placement: {
+            x: x - 0.015,
+            y: 0.48,
+            width: 0.03,
+            height: 0.04,
+            rotation: 0,
+          },
+        },
+        layerId: null,
+      },
+      'auto',
+    );
+  }
+  // Both in one go, a dab on each.
+  await retouch(page, {
+    kind: 'remove',
+    strokes: [
+      { points: [0.2, 0.5], size: 6, from: null },
+      { points: [0.8, 0.5], size: 6, from: null },
+    ],
+  });
+  // The stand-in model fills with the mean color round the hole: from the
+  // picture round each dot, not one mixed from both sides.
+  const [left, right] = await colorsAt(page, [
+    [0.2, 0.5],
+    [0.8, 0.5],
+  ]);
+  expect(near(left, [0, 0, 255], 30)).toBe(true);
+  expect(near(right, [255, 255, 0], 30)).toBe(true);
+});
+
 test('the clone stamp copies a color from where it samples', async ({
   page,
 }) => {
