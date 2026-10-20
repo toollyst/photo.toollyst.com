@@ -8,6 +8,28 @@
 
 export type PdfImage = { jpeg: Uint8Array; width: number; height: number };
 
+/**
+ * What makes a file PDF/X-4 (ISO 15930-7), the press-ready PDF: the press
+ * it was made for (its ICC profile, the output intent), every color in one
+ * ICC space (sRGB's profile) rather than the device's, and its name,
+ * dates and id in the Info dictionary and XMP as the standard asks.
+ */
+export type PdfX = {
+  /** The press's ICC profile. */
+  press: Uint8Array;
+  /** Its channels: 4 a CMYK press, 3 an RGB printer. */
+  channels: 3 | 4;
+  /** The printing condition: the profile's name. */
+  condition: string;
+  /** sRGB's ICC profile: the space of every color in the file. */
+  rgb: Uint8Array;
+  title: string;
+  /** When it was made, ms since 1970. */
+  made: number;
+  /** The file's id: 32 hex digits. */
+  id: string;
+};
+
 /** Where an image sits on its page, in points (1/72 inch). */
 export type PdfPlacement = {
   pageWidth: number;
@@ -33,10 +55,95 @@ const MAX_SIDE = 14400;
 export const photoPageScale = (width: number, height: number) =>
   Math.min(PHOTO_SCALE, MAX_SIDE / Math.max(width, height, 1));
 
+/** A string as PDF writes it: escaped, or UTF-16 in hex past ASCII. */
+export function pdfText(text: string): string {
+  if (/^[\x20-\x7e]*$/.test(text)) {
+    return `(${text.replace(/[\\()]/g, (c) => `\\${c}`)})`;
+  }
+  let hex = 'FEFF';
+  for (let i = 0; i < text.length; i++) {
+    hex += text.charCodeAt(i).toString(16).padStart(4, '0').toUpperCase();
+  }
+  return `<${hex}>`;
+}
+
+const xml = (text: string) =>
+  text.replace(
+    /[<>&"]/g,
+    (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c] ?? c,
+  );
+
+/** A time as the Info dictionary dates it, and as XMP does. */
+function dates(made: number) {
+  const iso = new Date(made).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return { info: `D:${iso.replace(/[-:T]/g, '').replace('Z', '')}Z`, iso };
+}
+
+/** The XMP packet PDF/X-4 asks for: format, title, dates, ids, its version. */
+function pdfxXmp(pdfx: PdfX) {
+  const { iso } = dates(pdfx.made);
+  const id = pdfx.id.toLowerCase();
+  const uuid = `uuid:${id.slice(0, 8)}-${id.slice(8, 12)}-${id.slice(12, 16)}-${id.slice(16, 20)}-${id.slice(20, 32)}`;
+  return `<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:pdfxid="http://www.npes.org/pdfx/ns/id/">
+<dc:format>application/pdf</dc:format>
+<dc:title><rdf:Alt><rdf:li xml:lang="x-default">${xml(pdfx.title)}</rdf:li></rdf:Alt></dc:title>
+<xmp:CreateDate>${iso}</xmp:CreateDate><xmp:ModifyDate>${iso}</xmp:ModifyDate><xmp:MetadataDate>${iso}</xmp:MetadataDate>
+<xmp:CreatorTool>${PRODUCER}</xmp:CreatorTool>
+<xmpMM:DocumentID>${uuid}</xmpMM:DocumentID><xmpMM:InstanceID>${uuid}</xmpMM:InstanceID><xmpMM:VersionID>1</xmpMM:VersionID><xmpMM:RenditionClass>default</xmpMM:RenditionClass>
+<pdf:Producer>${PRODUCER}</pdf:Producer><pdf:Trapped>False</pdf:Trapped>
+<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>
+</rdf:Description></rdf:RDF></x:xmpmeta>
+<?xpacket end="w"?>`;
+}
+
+const PRODUCER = 'Toollyst Photo';
+
 /** A PDF file being written: objects by number, then the bytes. */
 export class PdfFile {
   private readonly objects: (Uint8Array[] | undefined)[] = [];
   private count = 0;
+  private rgbProfile = 0;
+
+  /** With `pdfx`, the file is PDF/X-4 for that press. */
+  constructor(readonly pdfx?: PdfX) {}
+
+  /**
+   * The color space RGB colors and pictures are in: the device's, or in
+   * PDF/X sRGB's ICC profile (written once).
+   */
+  rgbSpace(): string {
+    if (!this.pdfx) return '/DeviceRGB';
+    if (!this.rgbProfile) {
+      this.rgbProfile = this.add('/N 3 /Alternate /DeviceRGB', this.pdfx.rgb);
+    }
+    return `[/ICCBased ${this.rgbProfile} 0 R]`;
+  }
+
+  /** What a page adds for PDF/X: its trim box, the same as its media box. */
+  pageBoxes(width: string, height: string): string {
+    return this.pdfx ? ` /TrimBox [0 0 ${width} ${height}]` : '';
+  }
+
+  /** What the catalog adds for PDF/X: the output intent and the XMP. */
+  catalogEntries(): string {
+    const pdfx = this.pdfx;
+    if (!pdfx) return '';
+    const profile = this.add(
+      `/N ${pdfx.channels} /Alternate /Device${pdfx.channels === 4 ? 'CMYK' : 'RGB'}`,
+      pdfx.press,
+    );
+    const condition = pdfText(pdfx.condition);
+    const intent = this.add(
+      `/Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (Custom) /OutputCondition ${condition} /Info ${condition} /RegistryName (http://www.color.org) /DestOutputProfile ${profile} 0 R`,
+    );
+    const metadata = this.add(
+      '/Type /Metadata /Subtype /XML',
+      encoder.encode(pdfxXmp(pdfx)),
+    );
+    return ` /OutputIntents [${intent} 0 R] /Metadata ${metadata} 0 R`;
+  }
 
   /** A number for an object written later (`set`). */
   reserve(): number {
@@ -82,8 +189,14 @@ export class PdfFile {
       parts.push(bytes);
       length += bytes.length;
     };
+    const pdfx = this.pdfx;
+    const info = pdfx
+      ? this.add(
+          `/Title ${pdfText(pdfx.title)} /Creator (${PRODUCER}) /Producer (${PRODUCER}) /CreationDate (${dates(pdfx.made).info}) /ModDate (${dates(pdfx.made).info}) /Trapped /False /GTS_PDFXVersion (PDF/X-4)`,
+        )
+      : 0;
     // Header, with a binary comment so tools treat the file as binary.
-    push(encoder.encode('%PDF-1.4\n%âãÏÓ\n'));
+    push(encoder.encode(`%PDF-${pdfx ? '1.6' : '1.4'}\n%âãÏÓ\n`));
     for (let id = 1; id <= this.count; id++) {
       const object = this.objects[id];
       if (!object) throw new Error(`PDF object ${id} was never written.`);
@@ -98,7 +211,7 @@ export class PdfFile {
     }
     push(
       encoder.encode(
-        `${table}trailer\n<< /Size ${size} /Root ${root} 0 R >>\nstartxref\n${xref}\n%%EOF\n`,
+        `${table}trailer\n<< /Size ${size} /Root ${root} 0 R${pdfx ? ` /Info ${info} 0 R /ID [<${pdfx.id}> <${pdfx.id}>]` : ''} >>\nstartxref\n${xref}\n%%EOF\n`,
       ),
     );
     return new Blob(parts as BlobPart[], { type: 'application/pdf' });
@@ -126,8 +239,17 @@ export class PdfResources {
     XObject: new Map(),
   };
 
+  private rgbUsed = false;
+
   constructor(private readonly file: PdfFile) {
     this.id = file.reserve();
+  }
+
+  /** Sets the fill (or `stroke`) color to `rgb` (PDF's 0–1 `r g b`). */
+  paint(rgb: string, stroke = false): string {
+    if (!this.file.pdfx) return `${rgb} ${stroke ? 'RG' : 'rg'}`;
+    this.rgbUsed = true;
+    return stroke ? `/RGB CS ${rgb} SC` : `/RGB cs ${rgb} sc`;
   }
 
   /** The name (`/GS3`) a content stream uses for object `objectId`. */
@@ -151,6 +273,9 @@ export class PdfResources {
             .map(([id, name]) => `${name} ${id} 0 R`)
             .join(' ')} >>`,
       );
+    if (this.rgbUsed) {
+      kinds.push(`/ColorSpace << /RGB ${this.file.rgbSpace()} >>`);
+    }
     this.file.set(this.id, kinds.join(' '));
   }
 }
@@ -169,7 +294,7 @@ export type PdfImageData = {
 /** Writes an image XObject; its number. */
 export const pdfImage = (file: PdfFile, image: PdfImageData) =>
   file.add(
-    `/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /${image.colorSpace} /BitsPerComponent 8 /Filter /${image.filter}${image.smask ? ` /SMask ${image.smask} 0 R` : ''}`,
+    `/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${image.colorSpace === 'DeviceRGB' ? file.rgbSpace() : '/DeviceGray'} /BitsPerComponent 8 /Filter /${image.filter}${image.smask ? ` /SMask ${image.smask} 0 R` : ''}`,
     image.bytes,
   );
 
@@ -202,7 +327,9 @@ export function pdfCatalog(file: PdfFile, pagesId: number, pages: number[]) {
     pagesId,
     `/Type /Pages /Kids [${pages.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages.length}`,
   );
-  return file.add(`/Type /Catalog /Pages ${pagesId} 0 R`);
+  return file.add(
+    `/Type /Catalog /Pages ${pagesId} 0 R${file.catalogEntries()}`,
+  );
 }
 
 /** One JPEG per page, placed as is (DCTDecode), so nothing is re-compressed. */

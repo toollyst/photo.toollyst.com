@@ -16,6 +16,7 @@ import {
 import {
   PdfFile,
   PdfResources,
+  type PdfX,
   pdfCatalog,
   pdfNumber,
   photoPageScale,
@@ -72,6 +73,7 @@ const CAPS = { round: 1, square: 2 } as const;
  * as the canvas strokes it.
  */
 function strokeState(
+  resources: PdfResources,
   stroke: VectorStroke,
   width = stroke.width,
 ): string | null {
@@ -83,7 +85,7 @@ function strokeState(
     .join(' ');
   const limit =
     stroke.join === 'miter' ? ` ${n(stroke.miterLimit ?? MITER_LIMIT)} M` : '';
-  return `${n(width)} w ${JOINS[stroke.join ?? 'miter']} j${limit} ${stroke.cap ? CAPS[stroke.cap] : 0} J [${dashes}] 0 d ${rgb} RG`;
+  return `${n(width)} w ${JOINS[stroke.join ?? 'miter']} j${limit} ${stroke.cap ? CAPS[stroke.cap] : 0} J [${dashes}] 0 d ${resources.paint(rgb, true)}`;
 }
 
 type Gradient = Extract<Fill, { type: 'linear' | 'radial' }>;
@@ -126,9 +128,15 @@ type Bounds = { left: number; top: number; right: number; bottom: number };
  * shared by the page and its forms.
  */
 export class PdfVectors {
-  readonly file = new PdfFile();
-  readonly resources = new PdfResources(this.file);
+  readonly file: PdfFile;
+  readonly resources: PdfResources;
   private readonly states = new Map<string, string>();
+
+  /** With `pdfx`, a PDF/X-4 file for that press. */
+  constructor(pdfx?: PdfX) {
+    this.file = new PdfFile(pdfx);
+    this.resources = new PdfResources(this.file);
+  }
 
   /** A graphics state, by its entries, named once. */
   private state(entries: string): string {
@@ -206,7 +214,7 @@ export class PdfVectors {
           // from its focal point.
           `3 /Coords [${fine(fill.fx ?? 0)} ${fine(fill.fy ?? 0)} 0 0 0 1]`;
     const id = this.file.add(
-      `/ShadingType ${coords} /ColorSpace /Device${gray ? 'Gray' : 'RGB'} /Function ${colors} /Extend [true true]`,
+      `/ShadingType ${coords} /ColorSpace ${gray ? '/DeviceGray' : this.file.rgbSpace()} /Function ${colors} /Extend [true true]`,
     );
     return this.resources.name('Shading', id);
   }
@@ -244,7 +252,8 @@ export class PdfVectors {
     const graded = mark.stroke?.gradient ? mark.stroke : null;
     const plain = graded ? null : mark.stroke;
     const aligned = plain?.align ? plain : null;
-    const stroke = plain && !aligned ? strokeState(plain) : null;
+    const stroke =
+      plain && !aligned ? strokeState(this.resources, plain) : null;
     const { fill } = mark;
     const color = fill.type === 'color' ? pdfRgb(fill.color) : null;
     const out: string[] = [];
@@ -252,7 +261,7 @@ export class PdfVectors {
       // Filled, then outlined over it, in one go.
       const paint = stroke ? (evenOdd ? 'B*' : 'B') : evenOdd ? 'f*' : 'f';
       out.push(
-        `q ${color} rg${stroke ? ` ${stroke}` : ''}\n${path}\n${paint} Q`,
+        `q ${this.resources.paint(color)}${stroke ? ` ${stroke}` : ''}\n${path}\n${paint} Q`,
       );
     } else {
       if (fill.type === 'linear' || fill.type === 'radial') {
@@ -273,7 +282,7 @@ export class PdfVectors {
     evenOdd: boolean,
   ) {
     if (stroke.align) return this.alignedStroke(stroke, path, bounds, evenOdd);
-    const state = strokeState(stroke);
+    const state = strokeState(this.resources, stroke);
     return state ? `q ${state}\n${path}\nS Q` : '';
   }
 
@@ -352,7 +361,7 @@ export class PdfVectors {
     bounds: Bounds,
     evenOdd: boolean,
   ) {
-    const wide = strokeState(stroke, stroke.width * 2);
+    const wide = strokeState(this.resources, stroke, stroke.width * 2);
     if (!wide) return '';
     if (stroke.align === 'inside') {
       return `q\n${path}\n${evenOdd ? 'W*' : 'W'} n ${wide}\n${path}\nS Q`;
@@ -453,7 +462,7 @@ export class PdfVectors {
   color(image: Size, rgb: string, alpha: number) {
     if (alpha <= 0) return '';
     const state = alpha < 1 ? ` ${this.alpha(alpha)} gs` : '';
-    return `q ${rgb} rg${state} 0 0 ${image.width} ${image.height} re f Q`;
+    return `q ${this.resources.paint(rgb)}${state} 0 0 ${image.width} ${image.height} re f Q`;
   }
 
   /**
@@ -490,7 +499,7 @@ export class PdfVectors {
       const content = `q ${fine(scale)} 0 0 ${fine(-scale)} 0 ${n(height)} cm${move}\n${shown}\nQ`;
       const contentId = this.file.add('', PdfFile.content(content));
       return this.file.add(
-        `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(width)} ${n(height)}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${this.resources.id} 0 R /Contents ${contentId} 0 R`,
+        `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(width)} ${n(height)}]${this.file.pageBoxes(n(width), n(height))} /Group << /S /Transparency /CS ${this.file.rgbSpace()} >> /Resources ${this.resources.id} 0 R /Contents ${contentId} 0 R`,
       );
     });
     this.resources.write();

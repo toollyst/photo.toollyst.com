@@ -2,7 +2,7 @@ import { PdfVectors, pdfRgb, pdfWrites } from '../../pdf/vectors';
 import { cutToDrawn } from '../drawn';
 import type { PhotoState } from '../state';
 import { basePicture } from './base-picture';
-import { pdfImage, rgbaPlanes } from './pdf-file';
+import { type PdfX, pdfImage, rgbaPlanes } from './pdf-file';
 import { type VectorWriter, writeVectorFile } from './vector-file';
 
 /*
@@ -57,8 +57,8 @@ async function jpegOf(canvas: OffscreenCanvas) {
 const hex = (value: number) => value.toString(16).padStart(2, '0');
 
 /** PDF content for one file. */
-function pdfWriter(): VectorWriter<string> {
-  const vectors = new PdfVectors();
+function pdfWriter(pdfx?: PdfX): VectorWriter<string> {
+  const vectors = new PdfVectors(pdfx);
   return {
     async base(bitmap, sourceType) {
       const image = { width: bitmap.width, height: bitmap.height };
@@ -93,7 +93,9 @@ function pdfWriter(): VectorWriter<string> {
 
 /**
  * The photo's last run as a vector PDF, at full size (see `vectorPlan`): a
- * page, or a page per artboard.
+ * page, or a page per artboard; with `pdfx`, PDF/X-4 for that press.
  */
-export const encodeVectorPdf = (photo: PhotoState): Promise<Blob> =>
-  writeVectorFile(photo, pdfWriter());
+export const encodeVectorPdf = (
+  photo: PhotoState,
+  pdfx?: PdfX,
+): Promise<Blob> => writeVectorFile(photo, pdfWriter(pdfx));

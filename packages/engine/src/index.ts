@@ -55,6 +55,7 @@ export {
   cmykProfile,
   cmykSpec,
 } from './color/ink';
+export { pdfxFor } from './color/pdfx';
 export {
   compactPress,
   type PressProfile,
@@ -687,6 +688,7 @@ export {
 export {
   type PdfImage,
   type PdfPlacement,
+  type PdfX,
   writePdf,
 } from './render/export/pdf-file';
 export type {

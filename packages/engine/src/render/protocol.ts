@@ -3,6 +3,7 @@ import type { LayerData, Size } from '../core/types';
 import type { CalcBlend } from '../selection/calculations';
 import type { TraceSettings } from '../trace/settings';
 import type { CanvasLimit } from './canvas';
+import type { PdfX } from './export/pdf-file';
 
 /** What the device allows, measured on the main thread and sent when the worker starts. */
 export type EngineConfig = {
@@ -248,7 +249,7 @@ export type WorkerRequest =
    */
   | { type: 'svg'; id: number; photoId: string }
   /** The last run as a vector PDF, by the same plan as the SVG file. */
-  | { type: 'vector-pdf'; id: number; photoId: string }
+  | { type: 'vector-pdf'; id: number; photoId: string; pdfx?: PdfX }
   /**
    * Pixels kept apart from the steps (an asset), by id, for the layers that
    * draw them; `null` forgets them. Assets never change, so an id always

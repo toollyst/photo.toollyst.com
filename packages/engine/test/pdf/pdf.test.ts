@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-
+import { cmykProfile } from '../../src/color/ink';
+import { pdfxFor } from '../../src/color/pdfx';
 import type { VectorMark } from '../../src/layers/vector';
 import { PdfPathWriter } from '../../src/pdf/path-writer';
 import { PdfVectors, pdfRgb, pdfWrites } from '../../src/pdf/vectors';
 import {
   pdfImage,
+  pdfText,
   rgbaPlanes,
   writePdf,
 } from '../../src/render/export/pdf-file';
@@ -45,7 +47,7 @@ async function objects(blob: Blob) {
 async function expectWellFormed(blob: Blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const text = new TextDecoder('latin1').decode(bytes);
-  expect(text.startsWith('%PDF-1.4\n')).toBe(true);
+  expect(text).toMatch(/^%PDF-1\.[46]\n/);
   expect(text.endsWith('%%EOF\n')).toBe(true);
   const xref = Number(/startxref\n(\d+)\n%%EOF\n$/.exec(text)?.[1]);
   expect(text.slice(xref, xref + 5)).toBe('xref\n');
@@ -588,6 +590,68 @@ describe('pdf file', () => {
     expect(forms).toHaveLength(1);
     expect(text).toContain('q 0.75 0 0 -0.75 0 45 cm 1 0 0 1 -120 -20 cm');
     expect(text.match(/\/X\d+ Do/g)).toHaveLength(2);
+  });
+
+  it('writes PDF/X-4 for a press: its output intent, every color in sRGB, a trim box, the XMP and ids', async () => {
+    const press = cmykProfile();
+    const vectors = new PdfVectors(
+      pdfxFor({}, 'Poster (spring) — 봄', Date.UTC(2026, 9, 20, 9, 30, 5)),
+    );
+    const picture = vectors.picture(
+      pdfImage(vectors.file, {
+        width: 1,
+        height: 1,
+        filter: 'FlateDecode',
+        colorSpace: 'DeviceRGB',
+        bytes: new Uint8Array(3),
+      }),
+      { x: 0, y: 0, width: 200, height: 100 },
+    );
+    const shapes = [
+      drawn('shape', { fill: '#ff0000', stroke: '#0000ff', strokeWidth: 2 }),
+      drawn('shape', { fillStyle: 'gradient', fillEnd: 'transparent' }),
+    ].map((layer) => vectors.part(one(layer), IMAGE));
+    const blob = vectors.page(IMAGE, [
+      vectors.color(IMAGE, '1 1 1', 1),
+      picture,
+      ...shapes,
+    ]);
+    await expectWellFormed(blob);
+    const { text } = await objects(blob);
+    expect(text.startsWith('%PDF-1.6\n')).toBe(true);
+    // No color is the device's: all in sRGB's profile.
+    expect(text).not.toMatch(/\/(ColorSpace|CS) \/DeviceRGB/);
+    expect(text).not.toMatch(/ (rg|RG)\b/);
+    expect(text).toContain('/RGB cs 1 0 0 sc');
+    expect(text).toContain('/RGB CS 0 0 1 SC');
+    const rgb = /\/RGB \[\/ICCBased (\d+) 0 R\]/.exec(text)?.[1];
+    expect(text).toContain(`/ColorSpace [/ICCBased ${rgb} 0 R]`);
+    expect(text).toContain(`/CS [/ICCBased ${rgb} 0 R]`);
+    expect(text).toContain('/TrimBox [0 0 150 75]');
+    // The press as the output intent, its profile in the file.
+    const intent = /\/OutputIntents \[(\d+) 0 R\]/.exec(text)?.[1];
+    expect(text).toContain(
+      `${intent} 0 obj\n<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (Custom) /OutputCondition ${pdfText(press.spec.name)}`,
+    );
+    expect(text).toMatch(
+      /<< \/N 4 \/Alternate \/DeviceCMYK \/Length \d+ >>\nstream\n.{36}acsp/s,
+    );
+    // Info, XMP and the trailer agree.
+    expect(text).toContain('/GTS_PDFXVersion (PDF/X-4)');
+    expect(text).toContain('/CreationDate (D:20261020093005Z)');
+    expect(text).toContain('/Trapped /False');
+    expect(text).toContain(
+      '<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>',
+    );
+    expect(text).toContain(
+      '<xmp:CreateDate>2026-10-20T09:30:05Z</xmp:CreateDate>',
+    );
+    expect(new TextDecoder().decode(await blob.arrayBuffer())).toContain(
+      'Poster (spring) — 봄</rdf:li>',
+    );
+    expect(text).toMatch(/\/Title <FEFF[0-9A-F]+>/);
+    expect(text).toMatch(/\/ID \[<([0-9A-F]{32})> <\1>\]/);
+    expect(text).toMatch(/\/Info \d+ 0 R/);
   });
 
   it('keeps the pdf output well-formed', async () => {

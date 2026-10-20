@@ -8,6 +8,7 @@ import type { ModelAbilities } from '../models/catalog';
 import type { PeopleFound } from '../selection/people';
 import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
+import type { PdfX } from './export/pdf-file';
 import type {
   AreaJob,
   AreaReport,
@@ -398,10 +399,10 @@ export const renderEngine = {
   /**
    * The photo's last run as a vector PDF, after the run finishes: what the
    * SVG file keeps as vectors, as vectors. One page the size of the photo,
-   * or a page per artboard.
+   * or a page per artboard; with `pdfx`, PDF/X-4 for that press.
    */
-  vectorPdf: (photoId: string) =>
-    ask<Blob>((id) => ({ type: 'vector-pdf', id, photoId })),
+  vectorPdf: (photoId: string, pdfx?: PdfX) =>
+    ask<Blob>((id) => ({ type: 'vector-pdf', id, photoId, pdfx })),
 
   /**
    * Gives the worker an asset (kept pixels) the layers draw by id, or

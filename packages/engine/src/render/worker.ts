@@ -118,7 +118,7 @@ scope.onmessage = ({ data }) => {
       void reply(data.id, async () => {
         const photo = photoFor(data.photoId);
         await photo.queue;
-        return encodeVectorPdf(photo);
+        return encodeVectorPdf(photo, data.pdfx);
       });
       break;
     case 'asset':
