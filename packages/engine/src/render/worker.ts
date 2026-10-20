@@ -1,3 +1,4 @@
+import { readFontFilesWith } from '../layers/text/fonts';
 import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
 import { reading, scheduleSweep, setMemoryBudget } from './cache';
@@ -10,7 +11,7 @@ import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import type { WorkerMessage, WorkerRequest } from './protocol';
 import { run } from './run';
 import { drop, openPhoto } from './sources';
-import { message, type PhotoState, photos, STALE } from './state';
+import { assets, message, type PhotoState, photos, STALE } from './state';
 import { traceSvg } from './trace';
 
 /*
@@ -34,6 +35,8 @@ const scope = self as unknown as {
 
 const post = (msg: WorkerMessage) => scope.postMessage(msg);
 connectModels(post);
+// Text in a font file the photo holds draws from its asset.
+readFontFilesWith((assetId) => assets.get(assetId)?.blob ?? null);
 
 async function reply(id: number, work: () => Promise<unknown>) {
   try {

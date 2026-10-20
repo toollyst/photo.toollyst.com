@@ -93,6 +93,48 @@ export const googleFamily = (font: unknown): string | null =>
     ? font.slice(GOOGLE_FONT.length)
     : null;
 
+/**
+ * A font value that names a font file the photo holds, by its asset id:
+ * `a:<id>` (a person's .ttf, .otf or .woff, as Photoshop uses any font
+ * installed). Each file is one face, drawn as it is (never made bolder).
+ */
+export const FILE_FONT = 'a:';
+
+export const fileFontAsset = (font: unknown): string | null =>
+  typeof font === 'string' &&
+  font.startsWith(FILE_FONT) &&
+  font.length > FILE_FONT.length
+    ? font.slice(FILE_FONT.length)
+    : null;
+
+/** The CSS family a font file draws with, the same on either thread. */
+export const fileFamily = (assetId: string) => `tf-${assetId}`;
+
+/** Whether a font's files can be read (for outlines, OpenType): a Google family's or a font file's. */
+export const readableFont = (font: unknown) =>
+  googleFamily(font) !== null || fileFontAsset(font) !== null;
+
+type FontFileReader = (assetId: string) => Promise<Blob | null> | Blob | null;
+
+let fontFiles: FontFileReader | null = null;
+
+/** How this thread reads a font file the photo holds: the worker's assets, the editor's. */
+export function readFontFilesWith(read: FontFileReader | null) {
+  fontFiles = read;
+}
+
+/** A font file's bytes, or null when this thread doesn't have it. */
+export async function fontFileBytes(
+  assetId: string,
+): Promise<ArrayBuffer | null> {
+  try {
+    const blob = await fontFiles?.(assetId);
+    return blob ? await blob.arrayBuffer() : null;
+  } catch {
+    return null;
+  }
+}
+
 type Fonts = {
   add(face: FontFace): void;
   load(font: string, text?: string): Promise<FontFace[]>;
@@ -139,10 +181,28 @@ async function register(fonts: Fonts, family: string, weight: number) {
 
 const registered = new Map<string, Promise<boolean>>();
 
+/** Adds a font file's face, the whole weight range its own. */
+async function registerFile(fonts: Fonts, assetId: string) {
+  const bytes = await fontFileBytes(assetId);
+  if (!bytes) return false;
+  try {
+    const face = new FontFace(fileFamily(assetId), bytes, {
+      weight: '1 1000',
+      style: 'normal',
+    });
+    await face.load();
+    fonts.add(face);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Makes sure a Google family can draw `text` at `weight` on this thread.
  * Resolves once it can, or once it is clear it can't (the text then uses
- * the fallback). Does nothing for the device's own fonts.
+ * the fallback). A font file the photo holds is added from its bytes.
+ * Does nothing for the device's own fonts.
  */
 export async function ensureFont(
   font: unknown,
@@ -151,7 +211,23 @@ export async function ensureFont(
 ): Promise<void> {
   const family = googleFamily(font);
   const fonts = fontSet();
-  if (!family || !fonts || typeof FontFace === 'undefined') return;
+  if (!fonts || typeof FontFace === 'undefined') return;
+  const file = fileFontAsset(font);
+  if (file) {
+    const key = `${FILE_FONT}${file}`;
+    let ready = registered.get(key);
+    if (!ready) {
+      ready = registerFile(fonts, file);
+      registered.set(key, ready);
+      // A file not there yet (its asset on the way) is tried again next time.
+      void ready.then((done) => {
+        if (!done) registered.delete(key);
+      });
+    }
+    await ready;
+    return;
+  }
+  if (!family) return;
   const w = weightFor(family, Number(weight) || 400);
   const key = `${family}|${w}`;
   let ready = registered.get(key);

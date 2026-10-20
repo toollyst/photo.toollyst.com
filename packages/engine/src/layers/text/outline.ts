@@ -2,7 +2,7 @@ import { placementExtras } from '../../core/placement';
 import type { Placement, Rect, Size } from '../../core/types';
 import { bendPath, type PathData, type PathXY } from '../../core/vector-path';
 import { PathRecorder } from '../shape/to-path';
-import { googleFamily } from './fonts';
+import { readableFont } from './fonts';
 import { contextMeasurer, type setFont, textLines } from './layout';
 import {
   type Linear,
@@ -89,7 +89,7 @@ export type TextOutline = {
  */
 export const isOutlinable = (props: Record<string, unknown>) =>
   props.repeat !== true &&
-  fontsOf(props).every((font) => googleFamily(font.props.font) !== null) &&
+  fontsOf(props).every((font) => readableFont(font.props.font)) &&
   textLines(props as Parameters<typeof textLines>[0]).length > 0 &&
   !(
     props.position === 'free' &&
@@ -274,7 +274,7 @@ export function layoutOutline(
     let found = setters.get(style);
     if (found) return found;
     const own = style === props ? faces : (facesOf?.(style) ?? faces);
-    const features = googleFamily(style.font) ? textFeatures(style) : null;
+    const features = readableFont(style.font) ? textFeatures(style) : null;
     const spacingAt = (px: number) =>
       (px * Number(style.letterSpacing ?? 0)) / 100;
     // With features on, the font's own tables set the letters, never a canvas.

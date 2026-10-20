@@ -113,8 +113,10 @@ export const text = defineLayer({
     }),
     font: prop.select({
       label: 'Font',
+      hint: 'Or a font file the photo holds: a:<its id>.',
       default: 'sans',
       options: TEXT_FONTS,
+      custom: true,
       search: true,
       preview: 'font',
     }),

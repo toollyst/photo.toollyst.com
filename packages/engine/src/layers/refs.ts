@@ -5,6 +5,7 @@ import { brushArtIds } from './brushes';
 import { isMaskable, layerSchema } from './define';
 import { getLayerSpec } from './index';
 import { MODEL_MASKS } from './mask';
+import { fileFontAsset } from './text/fonts';
 
 /** Whether this layer loads a model or other large code to run, e.g. for a subject mask. */
 export function isHeavyLayer(layer: LayerData): boolean {
@@ -41,7 +42,7 @@ export function photoRefs(layers: readonly LayerData[]): string[] {
   return [...ids];
 }
 
-/** Ids of the assets (kept pixels) these layers draw, from their `asset` props. */
+/** Ids of the assets (kept pixels, font files) these layers draw, from their `asset` props and fonts. */
 export function assetRefs(layers: readonly LayerData[]): string[] {
   const ids = new Set<string>();
   for (const layer of layers) {
@@ -54,6 +55,17 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
       }
       if (prop.type === 'area') {
         for (const id of areaAssets(value as Area | null)) ids.add(id);
+      }
+      // Font files the photo holds: the layer's, and its letters' own.
+      if (prop.type === 'select' && prop.preview === 'font') {
+        const font = fileFontAsset(value);
+        if (font) ids.add(font);
+      }
+      if (prop.type === 'runs' && Array.isArray(value)) {
+        for (const run of value as { font?: unknown }[]) {
+          const font = fileFontAsset(run?.font);
+          if (font) ids.add(font);
+        }
       }
     }
   }

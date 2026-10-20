@@ -21,4 +21,26 @@ describe('assets', () => {
       ]),
     ).toEqual(['one']);
   });
+
+  it('are the font files text is set in, the layer’s and its letters’', () => {
+    expect(
+      assetRefs([
+        { id: 'a', kind: 'text', props: { text: 'Hi', font: 'a:face' } },
+        {
+          id: 'b',
+          kind: 'text',
+          props: {
+            text: 'Hi there',
+            font: 'g:Inter',
+            runs: [
+              { start: 0, end: 2, font: 'a:other' },
+              { start: 3, end: 5, font: 'serif' },
+            ],
+          },
+        },
+      ]),
+    ).toEqual(['face', 'other']);
+    // The layer keeps the font file's value, not one of the offered fonts.
+    expect(normalizeValue(layerSpecs.text.props.font, 'a:face')).toBe('a:face');
+  });
 });

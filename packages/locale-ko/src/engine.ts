@@ -1009,6 +1009,8 @@ export const engine: Messages = {
   'Writes text on the image: captions, memes, watermarks and date stamps. Uses fonts the device already has.':
     '이미지에 텍스트를 씁니다. 캡션, 밈, 워터마크, 날짜 표시에 씁니다. 기기에 이미 있는 글꼴을 사용합니다.',
   Font: '글꼴',
+  'Or a font file the photo holds: a:<its id>.':
+    '또는 사진이 가진 글꼴 파일: a:<그 id>.',
   'This device': '이 기기',
   Sans: '고딕',
   Serif: '명조',

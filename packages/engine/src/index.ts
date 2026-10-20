@@ -668,7 +668,13 @@ export {
 } from './layers/style';
 export { wrappedTextFit } from './layers/text/boxes';
 export { isFlowed } from './layers/text/flow';
-export { ensureFont, GOOGLE_FONTS } from './layers/text/fonts';
+export {
+  ensureFont,
+  FILE_FONT,
+  fileFontAsset,
+  GOOGLE_FONTS,
+  readFontFilesWith,
+} from './layers/text/fonts';
 export { fontFamilyOf } from './layers/text/layout';
 export {
   isOutlinable,
@@ -679,7 +685,11 @@ export {
   type TextOutline,
   textOutline,
 } from './layers/text/outline';
-export { outlineText } from './layers/text/outline-fonts';
+export {
+  type FontFileInfo,
+  outlineText,
+  readFontFile,
+} from './layers/text/outline-fonts';
 export {
   oversetText,
   pathTextFit,

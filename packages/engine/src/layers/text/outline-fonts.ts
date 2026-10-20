@@ -1,6 +1,13 @@
 import type { Size } from '../../core/types';
 import { hasTextEffects, withTextEffects } from './effects';
-import { ensureFont, googleFamily, weightFor } from './fonts';
+import {
+  ensureFont,
+  fileFontAsset,
+  fontFileBytes,
+  googleFamily,
+  readableFont,
+  weightFor,
+} from './fonts';
 import {
   canvasMeasurer,
   isOutlinable,
@@ -155,6 +162,70 @@ function fileOf(lib: OpenType, url: string): Promise<OutlineFont | null> {
   return file;
 }
 
+/** What a font file says it is. */
+export type FontFileInfo = { family: string; style: string; name: string };
+
+type Names = Record<string, Record<string, string> | undefined>;
+type Named = {
+  /** Names by platform (opentype.js 1.3 and later), or by key. */
+  names?: Names | Record<string, Names | undefined>;
+  getEnglishName?(key: string): string | undefined;
+};
+
+/**
+ * A font file's family and style from its names (TTF, OTF, WOFF); null when
+ * opentype.js can't read it (WOFF2: the browser still draws it).
+ */
+export async function readFontFile(
+  bytes: ArrayBuffer,
+): Promise<FontFileInfo | null> {
+  try {
+    const font = (await loadOpenType()).parse(bytes) as unknown as Named;
+    const tables = font.names ?? {};
+    const byKey = (key: string, names: Names | undefined) => {
+      const all = names?.[key];
+      return all ? (all.en ?? Object.values(all)[0] ?? '') : '';
+    };
+    const name = (key: string) =>
+      (
+        font.getEnglishName?.(key) ||
+        byKey(key, tables as Names) ||
+        ['windows', 'macintosh', 'unicode']
+          .map((platform) =>
+            byKey(key, (tables as Record<string, Names>)[platform]),
+          )
+          .find(Boolean) ||
+        ''
+      ).trim();
+    const family = name('preferredFamily') || name('fontFamily');
+    const style = name('preferredSubfamily') || name('fontSubfamily');
+    if (!family) return null;
+    return {
+      family,
+      style,
+      name: name('fullName') || [family, style].filter(Boolean).join(' '),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** A font file the photo holds, read; null when it isn't here or can't be read (WOFF2). */
+function heldFileOf(lib: OpenType, assetId: string) {
+  const key = `asset:${assetId}`;
+  let file = files.get(key);
+  if (!file) {
+    file = fontFileBytes(assetId)
+      .then((buffer) => (buffer ? lib.parse(buffer) : null))
+      .catch(() => null);
+    files.set(key, file);
+    file.then((font) => {
+      if (!font) files.delete(key);
+    });
+  }
+  return file;
+}
+
 /**
  * The font files that draw `text` in a text layer's font and weight, for
  * outlines; null when the font is the device's own (its files can't be
@@ -165,6 +236,15 @@ export async function outlineFaces(
   weight: unknown,
   text: string,
 ): Promise<OutlineFace[] | null> {
+  const held = fileFontAsset(font);
+  if (held) {
+    try {
+      const parsed = await heldFileOf(await loadOpenType(), held);
+      return parsed ? [{ font: parsed, ranges: null }] : null;
+    } catch {
+      return null;
+    }
+  }
   const family = googleFamily(font);
   if (!family) return null;
   const w = weightFor(family, Number(weight) || 400);
@@ -272,14 +352,15 @@ export async function featuredOutline(
 
 /**
  * Whether text asks for OpenType features the canvas can't set, or live
- * effects, all in Google fonts, as one block: drawn from its fonts'
+ * effects, all in fonts whose files are read (Google's, the photo's), as
+ * one block: drawn from its fonts'
  * outlines.
  */
 export function hasFeatures(props: Record<string, unknown>): boolean {
   if (props.repeat === true) return false;
   const fonts = fontsOf(props);
   if (!fonts.some((font) => font.text.trim())) return false;
-  if (!fonts.every((font) => googleFamily(font.props.font))) return false;
+  if (!fonts.every((font) => readableFont(font.props.font))) return false;
   const rich = isRich(props) ? richText(props) : null;
   const styles = rich ? rich.styles.map((style) => style.props) : [props];
   return (
