@@ -269,6 +269,8 @@ export type LibraryItem = {
   edited: boolean;
   info: PhotoInfo;
   file: FileMetadata | null;
+  /** Who is in it, as named in People view. */
+  people?: string[];
 };
 
 /**
@@ -289,7 +291,9 @@ export type PhotoFilter = {
   keywords?: string[];
   /** Something is done to it (true), or nothing yet (false). */
   edited?: boolean;
-  /** Every word is in its name, title, caption or keywords. */
+  /** Has every one of these people in it (named in People view, ignoring case). */
+  people?: string[];
+  /** Every word is in its name, title, caption, keywords or who is in it. */
   text?: string;
   /** Words in its camera or lens. */
   camera?: string;
@@ -356,6 +360,15 @@ function rulesOf(
       );
     });
   }
+  if (filter.people?.length) {
+    const { people } = filter;
+    rules.push((item) => {
+      const has = new Set(
+        (item.people ?? []).map((each) => each.toLowerCase()),
+      );
+      return people.every((each) => has.has(each.trim().toLowerCase()));
+    });
+  }
   if (filter.edited !== undefined) {
     const { edited } = filter;
     rules.push((item) => item.edited === edited);
@@ -371,6 +384,7 @@ function rulesOf(
           shown.caption,
           ...item.info.keywords,
           ...(item.file?.keywords ?? []),
+          ...(item.people ?? []),
         ].join(' '),
         text,
       );
@@ -467,6 +481,10 @@ export function readFilter(raw: unknown): PhotoFilter {
   }
   if (Array.isArray(raw.keywords)) {
     filter.keywords = uniqueKeywords(raw.keywords.filter(isString));
+  }
+  if (Array.isArray(raw.people)) {
+    const people = raw.people.filter(isString).map((each) => each.trim());
+    if (people.some(Boolean)) filter.people = people.filter(Boolean);
   }
   if (typeof raw.edited === 'boolean') filter.edited = raw.edited;
   if (typeof raw.located === 'boolean') filter.located = raw.located;
