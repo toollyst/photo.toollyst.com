@@ -6,6 +6,11 @@
  * text falls back to the device's fonts.
  */
 
+import {
+  faceOfCollection,
+  isFontCollection,
+} from '../../codecs/font-collection';
+
 const CSS_URL = 'https://fonts.googleapis.com/css2';
 
 /** The weights the editor draws with: Regular, Bold, Black. */
@@ -176,11 +181,19 @@ async function bytesOf(
 /** A font file's bytes, or null when this thread doesn't have it. */
 export const fontFileBytes = (assetId: string) => bytesOf(fontFiles, assetId);
 
-/** A held font's bytes, or null when this thread (or device) doesn't have it. */
-export const heldFontBytes = (held: HeldFont) =>
-  held.kind === 'file'
-    ? bytesOf(fontFiles, held.id)
-    : bytesOf(localFonts, held.name);
+/**
+ * A held font's bytes, or null when this thread (or device) doesn't have
+ * it. An installed font in a collection (.ttc) comes out as its own face.
+ */
+export async function heldFontBytes(
+  held: HeldFont,
+): Promise<ArrayBuffer | null> {
+  if (held.kind === 'file') return bytesOf(fontFiles, held.id);
+  const bytes = await bytesOf(localFonts, held.name);
+  return bytes && isFontCollection(bytes)
+    ? faceOfCollection(bytes, held.name)
+    : bytes;
+}
 
 type Fonts = {
   add(face: FontFace): void;

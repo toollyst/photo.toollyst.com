@@ -17,6 +17,7 @@ declare module 'opentype.js' {
     constructor(options: {
       familyName: string;
       styleName: string;
+      postScriptName?: string;
       unitsPerEm: number;
       ascender: number;
       descender: number;
