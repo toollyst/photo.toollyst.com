@@ -2302,6 +2302,16 @@ export const engine: Messages = {
   'How far its back turns from its front, the sides twisting between.':
     '뒤가 앞에서 얼마나 돌아가는지 정합니다. 옆면이 그 사이에서 비틀립니다.',
   Taper: '가늘게',
+  Bevel: '경사',
+  'Cuts its front edge in, as Illustrator’s Bevel: straight, round, hollow or in a step.':
+    '일러스트레이터의 경사처럼 앞 가장자리를 깎습니다. 곧게, 둥글게, 오목하게, 계단으로 깎을 수 있습니다.',
+  Classic: '클래식',
+  Cove: '오목',
+  Step: '계단',
+  'Bevel width': '경사 너비',
+  'Bevel height': '경사 높이',
+  'Bevel both sides': '양쪽 경사',
+  'Cuts its back edge in too.': '뒤 가장자리도 깎습니다.',
   'Its back’s size, as a share of its front: the sides narrow to it.':
     '앞에 대한 뒤의 크기입니다. 옆면이 그만큼 좁아집니다.',
   'Puffs its back too; off, its back is flat.':

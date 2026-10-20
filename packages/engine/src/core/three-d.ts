@@ -15,6 +15,34 @@ import type { PathData, PathXY } from './vector-path';
 
 export type ThreeDKind = 'plane' | 'extrude' | 'revolve' | 'inflate';
 
+/** A bevel's profile, from the side to the face: straight, round, hollow, or a step. */
+export type BevelShape = 'classic' | 'round' | 'cove' | 'step';
+
+/** A bevel's profile: how far in and how far up, each 0–1, from its side (0, 0) to its face (1, 1). */
+function bevelProfile(shape: BevelShape): [number, number][] {
+  if (shape === 'step') {
+    return [
+      [0, 0],
+      [0, 0.5],
+      [0.5, 0.5],
+      [0.5, 1],
+      [1, 1],
+    ];
+  }
+  if (shape === 'classic') {
+    return [
+      [0, 0],
+      [1, 1],
+    ];
+  }
+  return Array.from({ length: 7 }, (_, k): [number, number] => {
+    const angle = (k / 6) * (Math.PI / 2);
+    return shape === 'round'
+      ? [1 - Math.cos(angle), Math.sin(angle)]
+      : [Math.sin(angle), 1 - Math.cos(angle)];
+  });
+}
+
 export type ThreeDSettings = {
   kind: ThreeDKind;
   /** Extrude: how deep; inflate: how high it puffs. In the outline's units. */
@@ -29,6 +57,17 @@ export type ThreeDSettings = {
   twist?: number;
   /** Extrude: the back's size, 0–1 of the front's, the sides narrowing to it. */
   taper?: number;
+  /**
+   * Extrude: its edge cut in, as Illustrator's Bevel: the profile's shape,
+   * how far in (`width`) and how deep (`height`), in the outline's units;
+   * on its back too when `bothSides`.
+   */
+  bevel?: {
+    shape: BevelShape;
+    width: number;
+    height: number;
+    bothSides?: boolean;
+  };
   /** Turns about X, Y and Z, in degrees, in that order. */
   rotateX: number;
   rotateY: number;
@@ -142,6 +181,60 @@ function normalOf(points: Vec[]): Vec {
     n[2] += (a[0] - b[0]) * (a[1] + b[1]);
   }
   return Math.hypot(...n) < 1e-12 ? [0, 0, 0] : unit(n);
+}
+
+/**
+ * Closed loops (filled even-odd) each moved `width` into the fill point by
+ * point, along the bisector of its two edges (a sharp corner at most 4
+ * widths): the same points, so a ring of the original and a ring of this
+ * one join face by face.
+ */
+function insetLoops(loops: XY[][], width: number): XY[][] {
+  if (!(width > 0)) return loops;
+  return loops.map((loop) => {
+    const n = loop.length;
+    if (n < 3) return loop;
+    const normal = (i: number) => {
+      const a = loop[i];
+      const b = loop[(i + 1) % n];
+      const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      return { x: -(b.y - a.y) / length, y: (b.x - a.x) / length };
+    };
+    // Which way is in: off the middle of its longest edge.
+    let longest = 0;
+    let most = -1;
+    for (let i = 0; i < n; i++) {
+      const b = loop[(i + 1) % n];
+      const length = Math.hypot(b.x - loop[i].x, b.y - loop[i].y);
+      if (length > most) [longest, most] = [i, length];
+    }
+    const a = loop[longest];
+    const b = loop[(longest + 1) % n];
+    const left = normal(longest);
+    const nudge = Math.max(most, 1) * 1e-4;
+    const side = insideLoops(loops, {
+      x: (a.x + b.x) / 2 + left.x * nudge,
+      y: (a.y + b.y) / 2 + left.y * nudge,
+    })
+      ? 1
+      : -1;
+    return loop.map((point, i) => {
+      const before = normal((i - 1 + n) % n);
+      const after = normal(i);
+      const mx = before.x + after.x;
+      const my = before.y + after.y;
+      const length = Math.hypot(mx, my);
+      if (length < 1e-9) {
+        return {
+          x: point.x + after.x * width * side,
+          y: point.y + after.y * width * side,
+        };
+      }
+      const [ux, uy] = [mx / length, my / length];
+      const reach = width / Math.max(0.25, ux * after.x + uy * after.y);
+      return { x: point.x + ux * reach * side, y: point.y + uy * reach * side };
+    });
+  });
 }
 
 /** Cells across its longer side an inflated object is faceted into. */
@@ -377,21 +470,39 @@ export function threeDFaces(
       caps.set(back, -1);
     }
   } else {
-    const closed = loops.filter((loop) => loop.closed);
-    const half = settings.kind === 'extrude' ? settings.depth / 2 : 0;
-    const twist = settings.kind === 'extrude' ? (settings.twist ?? 0) : 0;
-    const taper =
-      settings.kind === 'extrude'
-        ? Math.max(0.01, Math.min(1, settings.taper ?? 1))
-        : 1;
-    // Rings from the front (0) to the back (1): turned and narrowed as far
-    // along as they are, a ring each 10° of twist so the sides stay smooth.
-    const rings = twist ? Math.max(1, Math.ceil(Math.abs(twist) / 10)) : 1;
-    const ring = (t: number) => {
-      const z = half - 2 * half * t;
+    const closed = loops
+      .filter((loop) => loop.closed)
+      .map((loop) => loop.points);
+    const extrude = settings.kind === 'extrude';
+    const half = extrude ? settings.depth / 2 : 0;
+    const twist = extrude ? (settings.twist ?? 0) : 0;
+    const taper = extrude
+      ? Math.max(0.01, Math.min(1, settings.taper ?? 1))
+      : 1;
+    const bevel = extrude && half > 0 ? settings.bevel : undefined;
+    const both = !!bevel?.bothSides;
+    // How deep the bevel cuts: never past the middle (both sides) or the back.
+    const deep = bevel
+      ? Math.max(0, Math.min(bevel.height, both ? half : 2 * half))
+      : 0;
+    const steps =
+      bevel && deep > 0 && bevel.width > 0 ? bevelProfile(bevel.shape) : null;
+    const insets = new Map<number, XY[][]>();
+    const insetBy = (amount: number) => {
+      let found = insets.get(amount);
+      if (!found) {
+        found = insetLoops(closed, amount);
+        insets.set(amount, found);
+      }
+      return found;
+    };
+    // A ring of the outline moved `inset` in, at depth `z`: turned and
+    // narrowed as far from the front to the back as it is.
+    const ring = (inset: number, z: number) => {
+      const t = half > 0 ? (half - z) / (2 * half) : 0;
       const scale = 1 + (taper - 1) * t;
       const [cos, sin] = [Math.cos(twist * t * RAD), Math.sin(twist * t * RAD)];
-      return closed.map(({ points }) =>
+      return insetBy(inset).map((points) =>
         points.map(
           (p): Vec => [
             (p.x * cos - p.y * sin) * scale,
@@ -401,18 +512,43 @@ export function threeDFaces(
         ),
       );
     };
+    const width = steps && bevel ? bevel.width : 0;
     if (settings.kind === 'plane' || settings.cap) {
-      const front = ring(0);
+      const front = ring(width, half);
       solids.push(front);
-      if (settings.kind === 'extrude') {
-        const back = ring(1);
+      if (extrude) {
+        const back = ring(both ? width : 0, -half);
         solids.push(back);
         caps.set(front, 1).set(back, -1);
       }
     }
-    if (settings.kind === 'extrude' && half > 0) {
-      const all = Array.from({ length: rings + 1 }, (_, r) => ring(r / rings));
-      for (let r = 0; r < rings; r++) {
+    if (extrude && half > 0) {
+      // From the front to the back: the bevel's rings, the side's (one each
+      // 10° of twist), the back bevel's.
+      const top = steps ? half - deep : half;
+      const bottom = steps && both ? -half + deep : -half;
+      const sides = twist
+        ? Math.max(
+            1,
+            Math.ceil((Math.abs(twist) * (top - bottom)) / (2 * half) / 10),
+          )
+        : 1;
+      const path: { inset: number; z: number }[] = [];
+      if (steps) {
+        for (const [inset, rise] of [...steps].reverse()) {
+          path.push({ inset: inset * width, z: top + rise * deep });
+        }
+      }
+      for (let k = steps ? 1 : 0; k <= sides; k++) {
+        path.push({ inset: 0, z: top - ((top - bottom) * k) / sides });
+      }
+      if (steps && both) {
+        for (const [inset, rise] of steps.slice(1)) {
+          path.push({ inset: inset * width, z: bottom - rise * deep });
+        }
+      }
+      const all = path.map(({ inset, z }) => ring(inset, z));
+      for (let r = 0; r + 1 < all.length; r++) {
         all[r].forEach((near, loop) => {
           const far = all[r + 1][loop];
           for (let i = 0; i < near.length; i++) {

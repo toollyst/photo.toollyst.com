@@ -253,3 +253,48 @@ describe('3D extrude, twisted and tapered', () => {
     expect(spanOf(front)).toEqual({ width: 100, height: 100 });
   });
 });
+
+describe('3D extrude, beveled', () => {
+  it('cuts its front edge in: a smaller front, a ring of bevel faces round it', () => {
+    const faces = threeDFaces(SQUARE, SIZE, {
+      ...FLAT,
+      bevel: { shape: 'classic', width: 10, height: 10 },
+    });
+    // Front, back, the bevel's four faces and the sides' four.
+    expect(faces).toHaveLength(2 + 4 + 4);
+    const front = faces[faces.length - 1];
+    expect(spanOf(front)).toEqual({ width: 80, height: 80 });
+    // The back keeps its size unless both sides are beveled.
+    expect(spanOf(faces[0])).toEqual({ width: 100, height: 100 });
+    const both = threeDFaces(SQUARE, SIZE, {
+      ...FLAT,
+      bevel: { shape: 'round', width: 10, height: 10, bothSides: true },
+    });
+    expect(spanOf(both[0])).toEqual({ width: 80, height: 80 });
+    // A round bevel: six faces each side, round each of its four edges.
+    expect(both).toHaveLength(2 + 4 * 6 * 2 + 4);
+  });
+
+  it('cuts a hole’s edge outward, into the fill', () => {
+    const ring: PathData = [
+      ...SQUARE,
+      {
+        closed: true,
+        points: [
+          { x: -20, y: -20 },
+          { x: 20, y: -20 },
+          { x: 20, y: 20 },
+          { x: -20, y: 20 },
+        ],
+      },
+    ];
+    const faces = threeDFaces(ring, SIZE, {
+      ...FLAT,
+      bevel: { shape: 'classic', width: 5, height: 5 },
+    });
+    const front = faces[faces.length - 1];
+    const [outer, hole] = front.loops;
+    expect(spanOf({ loops: [outer] }).width).toBeCloseTo(90);
+    expect(spanOf({ loops: [hole] }).width).toBeCloseTo(50);
+  });
+});

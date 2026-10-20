@@ -1,6 +1,7 @@
 import { rgbOfHex } from '../core/color-space';
 import { type Fill, type FillProps, fillOf } from '../core/paint-geometry';
 import {
+  type BevelShape,
   litColor,
   type ThreeDKind,
   type ThreeDSettings,
@@ -27,6 +28,8 @@ const extruded = (values: Values) => values.threeD === 'extrude';
 const revolved = (values: Values) => values.threeD === 'revolve';
 const inflated = (values: Values) => values.threeD === 'inflate';
 const deep = (values: Values) => extruded(values) || inflated(values);
+const beveled = (values: Values) =>
+  extruded(values) && !!values.threeDBevel && values.threeDBevel !== 'none';
 
 const angle = (label: string, fallback: number) =>
   prop.number({
@@ -110,6 +113,45 @@ export const threeDProps = () => ({
     unit: '%',
     slider: true,
     visible: extruded,
+  }),
+  threeDBevel: prop.select({
+    label: 'Bevel',
+    hint: 'Cuts its front edge in, as Illustrator’s Bevel: straight, round, hollow or in a step.',
+    default: 'none',
+    options: [
+      { value: 'none', label: 'None' },
+      { value: 'classic', label: 'Classic' },
+      { value: 'round', label: 'Round' },
+      { value: 'cove', label: 'Cove' },
+      { value: 'step', label: 'Step' },
+    ],
+    visible: extruded,
+  }),
+  threeDBevelWidth: prop.number({
+    label: 'Bevel width',
+    default: 3,
+    min: 0,
+    max: 50,
+    unit: '%',
+    slider: true,
+    of: 'short',
+    visible: beveled,
+  }),
+  threeDBevelHeight: prop.number({
+    label: 'Bevel height',
+    default: 3,
+    min: 0,
+    max: 100,
+    unit: '%',
+    slider: true,
+    of: 'short',
+    visible: beveled,
+  }),
+  threeDBevelBoth: prop.boolean({
+    label: 'Bevel both sides',
+    hint: 'Cuts its back edge in too.',
+    default: false,
+    visible: beveled,
   }),
   threeDCap: prop.boolean({
     label: 'Cap',
@@ -215,6 +257,15 @@ function litFaces(
     bothSides: values.threeDBothSides === true,
     cap: values.threeDCap !== false,
     twist: num('threeDTwist', 0),
+    bevel:
+      typeof values.threeDBevel === 'string' && values.threeDBevel !== 'none'
+        ? {
+            shape: values.threeDBevel as BevelShape,
+            width: (num('threeDBevelWidth', 3) / 100) * short,
+            height: (num('threeDBevelHeight', 3) / 100) * short,
+            bothSides: values.threeDBevelBoth === true,
+          }
+        : undefined,
     taper: num('threeDTaper', 100) / 100,
     rotateX: num('threeDRotateX', -18),
     rotateY: num('threeDRotateY', -26),

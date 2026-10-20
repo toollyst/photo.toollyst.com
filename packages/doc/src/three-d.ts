@@ -21,6 +21,8 @@ export type ThreeDChange = {
     | 'Volume'
     | 'Twist'
     | 'Taper'
+    | 'BevelWidth'
+    | 'BevelHeight'
     | 'Revolve'
     | 'Offset'
     | 'RotateX'
@@ -33,7 +35,13 @@ export type ThreeDChange = {
     | 'Ambient'
     | 'Highlight',
     number
-  > & { Cap: boolean; BothSides: boolean; Shade: string }
+  > & {
+    Cap: boolean;
+    BothSides: boolean;
+    Bevel: 'none' | 'classic' | 'round' | 'cove' | 'step';
+    BevelBoth: boolean;
+    Shade: string;
+  }
 >;
 
 /**

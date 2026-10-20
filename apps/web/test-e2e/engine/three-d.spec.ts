@@ -162,6 +162,50 @@ test('a twisted, tapered extrusion draws the same faces on the canvas and in SVG
   }
 });
 
+test('a beveled extrusion seen head on: its front, and a bevel round it lit otherwise', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400);
+  const { stepId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.25, 0.25, 0.5, 0.5),
+  });
+  await setValues(page, String(stepId), {
+    threeD: 'extrude',
+    threeDDepth: 20,
+    threeDBevel: 'classic',
+    threeDBevelWidth: 8,
+    threeDBevelHeight: 8,
+    threeDRotateX: 0,
+    threeDRotateY: 0,
+    threeDRotateZ: 0,
+    threeDLightAngle: -90,
+    threeDLightHeight: 30,
+    threeDAmbient: 20,
+    threeDHighlight: 0,
+  });
+  // The middle of its front, its left bevel (toward the light) and its right one.
+  const points: Point[] = [
+    [0.5, 0.5],
+    [0.27, 0.5],
+    [0.73, 0.5],
+  ];
+  const canvas = await colorsOf(page, await exported(page), points);
+  const [front, left, right] = canvas.map(([r]) => r);
+  expect(left).toBeGreaterThan(right + 30);
+  expect(Math.abs(front - left)).toBeGreaterThan(10);
+  const svg = await exported(page, { format: 'svg' });
+  expect(svg.bytes.toString('utf8')).not.toContain('<image');
+  const inSvg = await colorsOf(page, svg, points);
+  for (const [i, color] of canvas.entries()) {
+    expect(
+      Math.max(...color.map((c, k) => Math.abs(c - inSvg[i][k]))),
+    ).toBeLessThan(30);
+  }
+});
+
 /** The bottom half of the picture, as a vector mask. */
 const BOTTOM_HALF = {
   mask: 'path',
