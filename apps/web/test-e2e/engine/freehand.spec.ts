@@ -1,7 +1,16 @@
 import type { Page } from '@playwright/test';
 
 import { expect, stubPaper, test } from '../fixtures';
-import { call, colorsAt, near, newCanvas, photoOf, start } from './agent';
+import {
+  addLayer,
+  box,
+  call,
+  colorsAt,
+  near,
+  newCanvas,
+  photoOf,
+  start,
+} from './agent';
 
 /*
  * Illustrator's freehand tools as an agent draws with them: the Pencil,
@@ -124,4 +133,58 @@ test('the shaper makes a rough circle a circle and a rough box a box, true', asy
   // A rectangle is a shape's default: its summary says it.
   expect(now).toContain('"summary":"Rectangle"');
   expect(now.match(/layer:shape/g)).toHaveLength(2);
+});
+
+test('a scribble with the shaper punches out where shapes overlap, and merges what it crosses', async ({
+  page,
+}) => {
+  await stubPaper(page);
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  // Red at 40–160 × 20–140 px, blue at 100–220 × 60–180: they overlap at 100–160 × 60–140.
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.1, 0.1, 0.3, 0.6),
+  });
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#0000ff',
+    placement: box(0.25, 0.3, 0.3, 0.6),
+  });
+  /** Back and forth between x `left` and `right` px, from y `top` to `bottom`. */
+  const scribble = (left: number, right: number, top: number, bottom: number) =>
+    Array.from({ length: 13 }, (_, i) => [
+      (i % 2 ? right : left) / 400,
+      (top + ((bottom - top) * i) / 12) / 200,
+    ]).flat();
+  const BLUE = [0, 0, 255];
+  await draw(page, 'shaper', [
+    { points: scribble(110, 150, 70, 130), size: 1, color: '#000000' },
+  ]);
+  const [hole, red, blue] = await colorsAt(page, [
+    [130 / 400, 100 / 200],
+    [60 / 400, 40 / 200],
+    [200 / 400, 160 / 200],
+  ]);
+  expect(near(hole, WHITE, 4), `${hole}`).toBe(true);
+  expect(near(red, RED, 4), `${red}`).toBe(true);
+  expect(near(blue, BLUE, 4), `${blue}`).toBe(true);
+  expect(JSON.stringify(await photoOf(page, null, 'layers'))).not.toContain(
+    'layer:shape',
+  );
+
+  // From the blue across the hole into the red: one, blue.
+  await draw(page, 'shaper', [
+    { points: scribble(180, 60, 150, 40), size: 1, color: '#000000' },
+  ]);
+  const [was, still] = await colorsAt(page, [
+    [60 / 400, 40 / 200],
+    [130 / 400, 100 / 200],
+  ]);
+  expect(near(was, BLUE, 4), `${was}`).toBe(true);
+  expect(near(still, WHITE, 4), `${still}`).toBe(true);
+  expect(
+    JSON.stringify(await photoOf(page, null, 'layers')).match(/layer:path/g),
+  ).toHaveLength(1);
 });
