@@ -5,8 +5,8 @@ import { call, colorsAt, near, newCanvas, photoOf, start } from './agent';
 
 /*
  * Illustrator's freehand tools as an agent draws with them: the Pencil,
- * the Blob Brush and the Eraser on shapes, all as paths. paper.js is
- * served from node_modules (`stubPaper`).
+ * the Shaper, the Blob Brush and the Eraser on shapes, all as paths or
+ * shapes. paper.js is served from node_modules (`stubPaper`).
  */
 
 const line = (from: [number, number], to: [number, number], count = 30) =>
@@ -17,7 +17,7 @@ const line = (from: [number, number], to: [number, number], count = 30) =>
 
 const draw = (
   page: Page,
-  vector: 'pencil' | 'blob' | 'erase',
+  vector: 'pencil' | 'shaper' | 'blob' | 'erase',
   strokes: { points: number[]; size: number; color?: string }[],
 ) =>
   call(page, 'paint', {
@@ -78,4 +78,50 @@ test('blobs join into one red shape; the eraser cuts it; a pencil line draws', a
   ]);
   const [blue] = await colorsAt(page, [[0.7, 0.15]]);
   expect(near(blue, [0, 0, 255], 8), `${blue}`).toBe(true);
+});
+
+test('the shaper makes a rough circle a circle and a rough box a box, true', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  // A circle 120 px across, drawn by a wobbling hand, ending where it began.
+  const circle = Array.from({ length: 60 }, (_, i) => {
+    const a = (i / 59) * Math.PI * 2;
+    const r = 60 + (i % 3) - 1;
+    return [0.5 + (Math.cos(a) * r) / 400, 0.5 + (Math.sin(a) * r) / 200];
+  }).flat();
+  await draw(page, 'shaper', [{ points: circle, size: 3, color: '#0000ff' }]);
+  const layers = await photoOf(page, null, 'layers');
+  expect(JSON.stringify(layers)).toContain('"ellipse"');
+  // The ring true round its middle: blue on it, white within and without.
+  const [top, right, middle, corner] = await colorsAt(page, [
+    [0.5, 0.2],
+    [0.65, 0.5],
+    [0.5, 0.5],
+    [0.05, 0.05],
+  ]);
+  expect(near(top, [0, 0, 255], 40), `${top}`).toBe(true);
+  expect(near(right, [0, 0, 255], 40), `${right}`).toBe(true);
+  expect(near(middle, WHITE, 4), `${middle}`).toBe(true);
+  expect(near(corner, WHITE, 4), `${corner}`).toBe(true);
+
+  // A box drawn by hand round the left: a rectangle, level.
+  const box = [
+    [0.05, 0.1],
+    [0.3, 0.12],
+    [0.3, 0.9],
+    [0.06, 0.88],
+    [0.05, 0.1],
+  ];
+  const rough = box
+    .slice(1)
+    .flatMap((to, i) =>
+      line(box[i] as [number, number], to as [number, number], 15),
+    );
+  await draw(page, 'shaper', [{ points: rough, size: 3, color: '#ff0000' }]);
+  const now = JSON.stringify(await photoOf(page, null, 'layers'));
+  // A rectangle is a shape's default: its summary says it.
+  expect(now).toContain('"summary":"Rectangle"');
+  expect(now.match(/layer:shape/g)).toHaveLength(2);
 });
