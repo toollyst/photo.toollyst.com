@@ -1,5 +1,4 @@
-import { moved, Retouch, samplePicture } from '../../render/retouch';
-import { strokeShift } from '../../retouch/strokes';
+import { Retouch, samplePicture } from '../../render/retouch';
 import type { LayerRenderer } from '../define';
 import type { clone } from './spec';
 
@@ -14,6 +13,7 @@ export const renderClone: LayerRenderer<typeof clone.props> = (
     width,
     height,
   );
+  const plane = { top: props.planeTop, bottom: props.planeBottom };
   for (const stroke of props.strokes) {
     const box = retouch.boxOf(stroke);
     if (!box) continue;
@@ -22,8 +22,8 @@ export const renderClone: LayerRenderer<typeof clone.props> = (
       retouch.erase(box, coverage);
       continue;
     }
-    const shift = strokeShift(stroke, width, height);
-    if (shift) retouch.paint(box, retouch.read(moved(box, shift)), coverage);
+    const copied = retouch.copied(stroke, box, plane);
+    if (copied) retouch.paint(box, copied, coverage);
   }
   return retouch.out;
 };

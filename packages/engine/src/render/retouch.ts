@@ -1,7 +1,14 @@
 import type { Stroke } from '../core/types';
 import type { RenderContext } from '../layers/define';
 import { clipBox, type PixelBox, type Pixels } from '../retouch/pixels';
-import { strokeBounds } from '../retouch/strokes';
+import {
+  isFlatPlane,
+  type PlaneEdges,
+  planeSources,
+  readAt,
+  sourcesBox,
+} from '../retouch/plane';
+import { strokeBounds, strokeShift } from '../retouch/strokes';
 import { createCanvas } from './canvas';
 import { paintStrokes } from './mask-shapes';
 
@@ -83,6 +90,23 @@ export class Retouch {
     const { data } = ctx.getImageData(0, 0, box.width, box.height);
     canvas.width = 0;
     return { width: box.width, height: box.height, data };
+  }
+
+  /**
+   * What a copying stroke brings to `box`: the picture shifted by its
+   * source's offset, or on a plane (Vanishing Point) read along it. Null
+   * for a stroke without a source.
+   */
+  copied(stroke: Stroke, box: PixelBox, plane: PlaneEdges): Pixels | null {
+    if (isFlatPlane(plane)) {
+      const shift = strokeShift(stroke, this.width, this.height);
+      return shift ? this.read(moved(box, shift)) : null;
+    }
+    const sources = planeSources(stroke, plane, box, this.width, this.height);
+    if (!sources) return null;
+    const from = sourcesBox(sources, this.width, this.height);
+    if (!from) return null;
+    return readAt(this.read(from), from, sources, box);
   }
 
   /** The stroke's brush in `box`, as the alpha of a canvas the box's size. */

@@ -1920,6 +1920,12 @@ export const engine: Messages = {
     '왼쪽 아래 모서리에서 오른쪽 아래 모서리까지.',
   'Free takes the shape the corners have; any ratio written as width:height works, e.g. 210:297 for A4.':
     '자유는 모서리가 이루는 모양 그대로입니다. 너비:높이로 쓴 비율은 무엇이든 됩니다(예: A4는 210:297).',
+  'Plane top': '평면 위',
+  'Vanishing Point: the plane’s top edge, left corner to right. Left as the photo’s edges, copies are a plain shift.':
+    '소실점: 평면의 위 가장자리, 왼쪽 모서리에서 오른쪽까지. 사진의 가장자리 그대로면 복사는 그냥 옮기기입니다.',
+  'Plane bottom': '평면 아래',
+  'The plane’s bottom edge, left corner to right.':
+    '평면의 아래 가장자리, 왼쪽 모서리에서 오른쪽까지.',
   'Content-aware scale': '내용 인식 비율',
   'Makes the picture narrower, wider, shorter or taller by taking out or doubling its least important parts, so people and things keep their shape while the sky, sea or wall around them gives.':
     '덜 중요한 부분을 빼거나 늘려 사진을 좁히거나 넓히고 낮추거나 높입니다. 사람과 물체는 모양을 지키고 둘레의 하늘·바다·벽이 줄어들거나 늘어납니다.',

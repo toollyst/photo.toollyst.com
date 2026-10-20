@@ -1,6 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
-import { SAMPLE_PROP } from '../retouch';
+import { PLANE_PROPS, SAMPLE_PROP } from '../retouch';
 
 export const clone = defineLayer({
   kind: 'clone',
@@ -17,5 +17,6 @@ export const clone = defineLayer({
       default: [],
     }),
     sample: SAMPLE_PROP,
+    ...PLANE_PROPS,
   },
 });

@@ -2,7 +2,7 @@ import { alphaOf, moved, Retouch, samplePicture } from '../../render/retouch';
 import { healPatch } from '../../retouch/membrane';
 import { clipBox } from '../../retouch/pixels';
 import { spotOffset } from '../../retouch/spot';
-import { brushPixels, strokeShift } from '../../retouch/strokes';
+import { brushPixels } from '../../retouch/strokes';
 import type { LayerRenderer } from '../define';
 import type { heal } from './spec';
 
@@ -24,6 +24,7 @@ export const renderHeal: LayerRenderer<typeof heal.props> = (
     width,
     height,
   );
+  const plane = { top: props.planeTop, bottom: props.planeBottom };
   for (const stroke of props.strokes) {
     const box = retouch.boxOf(stroke, EDGE);
     if (!box) continue;
@@ -35,8 +36,8 @@ export const renderHeal: LayerRenderer<typeof heal.props> = (
     // The faintest edge of a soft brush shows nothing: it counts as the
     // ring whose color the healing meets.
     const hole = alphaOf(coverage, FAINT);
-    let shift = strokeShift(stroke, width, height);
-    if (!shift) {
+    let source = retouch.copied(stroke, box, plane);
+    if (!source) {
       // Spot healing: look around the stroke for a source.
       const brush = Math.max(1, brushPixels(stroke, width, height));
       const room = Math.ceil(brush * SEARCH);
@@ -56,14 +57,11 @@ export const renderHeal: LayerRenderer<typeof heal.props> = (
         const row = (y + box.y - area.y) * area.width + (box.x - area.x);
         around.set(hole.subarray(y * box.width, (y + 1) * box.width), row);
       }
-      shift = spotOffset(retouch.read(area), around, brush);
+      const shift = spotOffset(retouch.read(area), around, brush);
       if (!shift) continue;
+      source = retouch.read(moved(box, shift));
     }
-    const healed = healPatch(
-      retouch.read(box),
-      retouch.read(moved(box, shift)),
-      hole,
-    );
+    const healed = healPatch(retouch.read(box), source, hole);
     retouch.paint(box, healed, coverage);
   }
   return retouch.out;
