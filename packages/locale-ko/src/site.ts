@@ -683,6 +683,8 @@ export const site: Messages = {
   'Previous samples': '이전 샘플',
   'Next samples': '다음 샘플',
   Conversation: '대화',
+  'The request': '요청',
+  'The result': '결과',
   'A tall story post for our autumn sale: 30% off everything this weekend.':
     '가을 세일 세로 스토리를 만들어 주세요. 이번 주말 전 품목 30% 할인입니다.',
   'Warm profile headshot': '따뜻한 프로필 사진',

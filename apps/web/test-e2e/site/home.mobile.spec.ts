@@ -1,22 +1,27 @@
 import { expect, test } from '../fixtures';
 
-test('on a phone, the app at work keeps its words below the picture', async ({
+test('on a phone, the app at work keeps the request above the picture and its words below', async ({
   page,
 }) => {
   await page.goto('/');
-  const request = page.locator('[data-glide="request"]').first();
+  const window = page.locator('.site-window-settle');
+  const request = window.locator('figure');
   await request.scrollIntoViewIfNeeded();
   await expect(request).toBeVisible();
-  // The box the pictures are drawn in ends above the request's first line.
-  const picture = page
+  await expect(request).toContainText('The request');
+  const words = window.locator('[data-glide="say"]').first();
+  await expect(words).toBeVisible();
+  // The box the pictures are drawn in sits between the request and the
+  // AI's first line.
+  const picture = window
     .locator('img.object-contain')
     .first()
     .locator('xpath=..');
   const drawn = await picture.boundingBox();
-  const words = await request.boundingBox();
-  expect(drawn).not.toBeNull();
-  expect(words).not.toBeNull();
-  expect((drawn?.y ?? 0) + (drawn?.height ?? 0)).toBeLessThanOrEqual(
-    words?.y ?? 0,
-  );
+  const asked = await request.boundingBox();
+  const said = await words.boundingBox();
+  expect(drawn && asked && said).toBeTruthy();
+  if (!drawn || !asked || !said) return;
+  expect(asked.y + asked.height).toBeLessThanOrEqual(drawn.y);
+  expect(drawn.y + drawn.height).toBeLessThanOrEqual(said.y);
 });

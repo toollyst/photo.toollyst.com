@@ -13,4 +13,5 @@ export {
 } from './lib/sample';
 export { SAMPLES } from './model/samples';
 export type { Sample, SampleKind, SampleStep } from './model/types';
+export { AiTurn, RequestBubble, RequestCard } from './ui/chat';
 export { SampleCard } from './ui/sample-card';

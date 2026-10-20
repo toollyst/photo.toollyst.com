@@ -172,11 +172,11 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             )}
           >
             <div className="site-rise grid gap-6">
+              <FeatureCaption t={t} locale={locale} sample={gallery} />
               <BeforeAfter
                 sample={gallery}
                 className="rounded-3xl md:aspect-[16/9]"
               />
-              <FeatureCaption t={t} locale={locale} sample={gallery} />
             </div>
             <SampleStrip samples={othersOf('photo', gallery)} />
           </Chapter>
@@ -191,7 +191,12 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           >
             <div className="site-rise grid grid-cols-1 gap-6">
               <StepScrubber sample={badge} />
-              <FeatureCaption t={t} locale={locale} sample={badge} />
+              <FeatureCaption
+                t={t}
+                locale={locale}
+                sample={badge}
+                request={false}
+              />
             </div>
             <SampleStrip samples={othersOf('design', badge)} />
           </Chapter>
@@ -205,8 +210,8 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             )}
           >
             <div className="site-rise grid gap-8">
-              <SeriesFeature t={t} sample={series} sources={[0, 1, 2]} />
               <FeatureCaption t={t} locale={locale} sample={series} />
+              <SeriesFeature t={t} sample={series} sources={[0, 1, 2]} />
             </div>
           </Chapter>
         </div>

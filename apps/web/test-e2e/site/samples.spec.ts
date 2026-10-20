@@ -87,17 +87,20 @@ test('a design’s steps drag back to the start and play through', async ({
     'Step 1 of 21: A square canvas',
   );
   await expect(design.getByText('1 / 21')).toBeVisible();
-  // Beside the picture, the chat so far: the request, then each step the AI
-  // said and the app's answer, the newest at the bottom.
+  // Beside the picture, what was asked, kept in sight, then the chat so far:
+  // each step the AI said and what it did, the newest at the bottom.
+  await expect(
+    design.getByRole('figure', { name: 'The request' }),
+  ).toContainText('A round badge for our coffee roastery');
   const chat = design.getByRole('list', { name: 'Conversation' });
-  await expect(chat.getByRole('listitem')).toHaveCount(2);
+  await expect(chat.getByRole('listitem')).toHaveCount(1);
   await expect(chat.getByRole('listitem').last()).toContainText(
     'A square canvas',
   );
   await expect.poll(() => assets).toContain('photo/replays/badge/01.webp');
   await design.getByRole('button', { name: 'Play the steps' }).click();
   await expect(steps).toHaveValue('1');
-  await expect(chat.getByRole('listitem')).toHaveCount(3);
+  await expect(chat.getByRole('listitem')).toHaveCount(2);
   await expect(chat.getByRole('listitem').last()).toContainText(
     'The green disc',
   );

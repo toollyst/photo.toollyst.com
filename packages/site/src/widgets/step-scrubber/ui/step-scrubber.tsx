@@ -3,11 +3,16 @@
 import { Image } from '@photo/editor/host';
 import { useT } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
-import { AiMark } from '@photo/ui-scene';
-import { CheckIcon, PauseIcon, PlayIcon } from 'lucide-react';
+import { PauseIcon, PlayIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { finalImage, type Sample, stepImage } from '../../../entities/sample';
+import {
+  AiTurn,
+  finalImage,
+  RequestCard,
+  type Sample,
+  stepImage,
+} from '../../../entities/sample';
 
 /** How long each step stays while it plays. */
 const STEP_MS = 1800;
@@ -20,9 +25,9 @@ const RISE =
 
 /**
  * A sample's steps to drag through: the picture after each one beside the
- * conversation that made it, rising like a chat: the person's request on
- * the right, then on the left, as the AI's own turns, what it said for
- * each step and what it did (the step, the tool it called). It shows the
+ * conversation that made it, rising like a chat under the person's
+ * request (kept in sight): the AI's own turns, what it said for each step
+ * and what it did (the step, the tool it called). It shows the
  * finished picture until touched, then every step's picture lies over it
  * (so dragging never blanks). Play walks through them; with less motion
  * it does not offer to.
@@ -119,7 +124,12 @@ export function StepScrubber({
               ))
           : null}
       </div>
-      <div className="grid min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-4 max-lg:h-[28rem]">
+      <div className="grid min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-4 max-lg:h-[32rem]">
+        {/* What was asked stays in sight above the chat. */}
+        <RequestCard
+          sample={sample}
+          className="border-b pb-4 text-lg leading-snug"
+        />
         {/* The chat holds no height of its own: the picture sets the row's,
             and the newest messages sit at the bottom, the oldest going up
             and out of sight. */}
@@ -128,46 +138,20 @@ export function StepScrubber({
             aria-label={t('Conversation')}
             className="absolute inset-0 flex flex-col justify-end gap-3 overflow-hidden text-[15px] [mask-image:linear-gradient(to_bottom,transparent,#000_4rem)]"
           >
-            <li className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-accent px-3.5 py-2.5 [overflow-wrap:anywhere]">
-              {t(sample.request)}
-            </li>
             {sample.steps.slice(0, at + 1).map((each, index) => {
               const rise = grew && index === at;
               return (
-                <li key={each.name} className="flex items-start gap-2.5">
-                  <span className={cn('mt-2.5 shrink-0', rise && RISE)}>
-                    <AiMark dot={3} />
-                  </span>
-                  <div className="grid max-w-[88%] min-w-0 justify-items-start gap-1.5">
-                    <p
-                      className={cn(
-                        'rounded-2xl rounded-tl-md border bg-card px-3.5 py-2.5 text-pretty [overflow-wrap:anywhere]',
-                        rise && RISE,
-                      )}
-                    >
-                      {t(each.say)}
-                    </p>
-                    <p
-                      className={cn(
-                        'flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm text-muted-foreground',
-                        rise && RISE,
-                      )}
-                      style={
-                        rise ? { animationDelay: `${ANSWER_MS}ms` } : undefined
-                      }
-                    >
-                      <CheckIcon
-                        aria-hidden
-                        className="size-3.5 shrink-0 text-success"
-                      />
-                      <span className="text-foreground [overflow-wrap:anywhere]">
-                        {t(each.name)}
-                      </span>
-                      <span className="rounded-md border px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap">
-                        {each.tool}
-                      </span>
-                    </p>
-                  </div>
+                <li key={each.name}>
+                  <AiTurn
+                    step={each}
+                    said={{ className: cn(rise && RISE) }}
+                    did={{
+                      className: cn(rise && RISE),
+                      style: rise
+                        ? { animationDelay: `${ANSWER_MS}ms` }
+                        : undefined,
+                    }}
+                  />
                 </li>
               );
             })}

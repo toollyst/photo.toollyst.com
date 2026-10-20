@@ -29,6 +29,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import {
   layersAt,
+  RequestCard,
   type Sample,
   type SampleLayerKind,
   samplePath,
@@ -100,8 +101,8 @@ const CSS = `
 
 /**
  * The Mac app, as a picture that plays: Claude works through each sample
- * in the window as it was recorded (the request, what it said, the tool it
- * called, the layer it added and the picture after it), then the next
+ * in the window as it was recorded (the request, kept in sight; what it
+ * said, the tool it called, the layer it added and the picture after it), then the next
  * sample. Under the window, the samples to pick and the way to watch the
  * whole replay. The window is the app's dark look; it starts on the first
  * sample's first step, as the static page draws it, and plays after mount
@@ -203,7 +204,7 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
 
         <div
           ref={body}
-          className="relative h-[clamp(30rem,58vw,44rem)] max-sm:h-[36rem] bg-[radial-gradient(var(--dot)_1px,transparent_1.2px)] bg-size-[22px_22px]"
+          className="relative h-[clamp(30rem,58vw,44rem)] max-sm:h-[38rem] bg-[radial-gradient(var(--dot)_1px,transparent_1.2px)] bg-size-[22px_22px]"
         >
           {/* The layers so far, the newest on top. */}
           <div className="absolute top-4 left-4 z-10 grid w-max min-w-52 grid-cols-1 gap-0.5 rounded-2xl border border-border bg-glass p-1.5 text-[13px] backdrop-blur-xl max-lg:hidden">
@@ -230,10 +231,17 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
             </div>
           </div>
 
+          {/* What was asked, in sight the whole time it works: across the
+              top, or beside the picture where there is room. */}
+          <RequestCard
+            key={sample.id}
+            sample={sample}
+            className="absolute inset-x-4 top-4 z-10 rounded-2xl border border-border bg-glass px-3.5 py-3 text-[14px] leading-snug backdrop-blur-xl animate-in fade-in-0 duration-500 motion-reduce:animate-none lg:left-auto lg:w-64"
+          />
+
           {/* Every picture of this sample, one shown; the next sample's
               first is loaded already, so nothing blanks between them. */}
-          {/* Above the words: on a phone the request takes two lines. */}
-          <div className="absolute inset-x-4 top-6 bottom-[clamp(11rem,34%,15rem)] max-sm:bottom-64 lg:inset-x-72">
+          <div className="absolute inset-x-4 top-6 bottom-[clamp(11rem,34%,15rem)] max-lg:top-32 max-sm:top-36 max-sm:bottom-60 lg:inset-x-72">
             {sample.steps.map((shown, index) => (
               <Image
                 key={`${sample.id}:${shown.name}`}
@@ -266,10 +274,6 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
             className="absolute inset-x-0 bottom-0 h-[46%] w-full"
           />
           <SceneWords
-            request={{
-              from: t('You'),
-              text: t(sample.request),
-            }}
             say={t(step.say)}
             steps={recent}
             className="absolute inset-x-4 bottom-20 h-44 max-sm:text-[12px]"
