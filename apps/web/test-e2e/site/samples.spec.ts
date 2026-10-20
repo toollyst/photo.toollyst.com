@@ -114,65 +114,46 @@ test('a design’s steps drag back to the start and play through', async ({
 test.describe('with less motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
-  test('a replay waits, then steps by its marks and its list, without moving', async ({
+  test('a replay starts on what was asked and what came of it, then follows the conversation', async ({
     page,
   }) => {
     await page.goto('/samples/rooftop');
-    const replay = page.getByRole('region', { name: 'Replay' });
-    const controls = replay.getByRole('group', { name: 'Replay controls' });
-    await expect(replay.getByText('Step 1 of 11')).toBeVisible();
+    // What was asked comes first, under the title.
     await expect(
-      replay.getByRole('img', { name: 'Step 1: Open the photo' }),
+      page.getByRole('figure', { name: 'The request' }),
+    ).toContainText('Turn this into a poster for our rooftop party');
+    const replay = page.getByRole('region', { name: 'Replay' });
+    // Beside the request, the finished poster.
+    await expect(replay.getByText('The result')).toBeVisible();
+    await expect(
+      replay.getByRole('img', { name: 'Rooftop party poster' }),
     ).toBeVisible();
-    // Where the controls sit in the replay (the page may scroll to a click).
-    const place = async () => {
-      const [outer, inner] = await Promise.all([
-        replay.boundingBox(),
-        controls.boundingBox(),
-      ]);
-      return outer && inner
-        ? { x: inner.x - outer.x, y: inner.y - outer.y, height: outer.height }
-        : null;
-    };
-    const before = await place();
 
-    await controls
-      .getByRole('button', { name: 'Shade under the title' })
-      .click();
-    await expect(replay.getByText('Step 8 of 11')).toBeVisible();
+    // A turn of the conversation brings its step to the picture.
+    const chat = replay.getByRole('list', { name: 'Conversation' });
+    const shade = chat.getByRole('button', { name: /Shade under the title/ });
+    await shade.click();
+    await expect(shade).toHaveAttribute('aria-current', 'step');
+    await expect(replay.getByText('8 / 11')).toBeVisible();
     await expect(
       replay.getByRole('img', { name: 'Step 8: Shade under the title' }),
     ).toBeVisible();
-    // What is said is announced as it changes.
-    await expect(replay.locator('[aria-live="polite"]')).toHaveText(
-      'The shade went on top of the title. I move it under, so the name sits on the dark.',
-    );
-    await expect(
-      controls.getByRole('button', { name: 'Shade under the title' }),
-    ).toHaveAttribute('aria-current', 'step');
-    // The longest words have their room already: nothing below moves.
-    expect(await place()).toEqual(before);
-
-    await page
-      .getByRole('list')
-      .getByRole('button', { name: /Warmer evening light/ })
-      .click();
-    await expect(replay.getByText('Step 3 of 11')).toBeVisible();
-
-    await controls.getByRole('button', { name: 'Play' }).click();
-    await expect(replay.getByText('Step 4 of 11')).toBeVisible({
-      timeout: 5000,
-    });
-    await controls.getByRole('button', { name: 'Pause' }).click();
     await expectNoCutText(page);
   });
 });
 
-test('a replay plays on its own', async ({ page }) => {
+test('a replay shows the step being read', async ({ page }) => {
   await page.goto('/samples/spring-menu');
   const replay = page.getByRole('region', { name: 'Replay' });
-  await expect(replay.getByText('Step 2 of 9')).toBeVisible({ timeout: 5000 });
-  await expect(replay.getByRole('button', { name: 'Pause' })).toBeVisible();
+  // Read down to the third turn: the picture follows.
+  await replay
+    .locator('[data-step="2"]')
+    .evaluate((turn) => turn.scrollIntoView({ block: 'center' }));
+  await expect(replay.getByText('3 / 9')).toBeVisible();
+  await expect(
+    replay.locator('[data-step="2"]').getByRole('button'),
+  ).toHaveAttribute('aria-current', 'step');
+  await expectNoHorizontalOverflow(page);
 });
 
 test('the Korean replay speaks Korean', async ({ page }) => {

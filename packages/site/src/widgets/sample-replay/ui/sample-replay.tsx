@@ -4,235 +4,152 @@ import { Image, Link } from '@photo/editor/host';
 import { useLocalePath, useT } from '@photo/editor/i18n';
 import { buttonVariants } from '@photo/ui/components/button';
 import { cn } from '@photo/ui/lib/utils';
-import { CheckIcon, PauseIcon, PlayIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { type Sample, stepImage } from '../../../entities/sample';
-
-/** How long each step stays before the next, while playing. */
-const STEP_MS = 3200;
-/** The steps shown with the one being said: the two before it. */
-const RECENT = 3;
+import {
+  AiTurn,
+  finalImage,
+  RequestBubble,
+  type Sample,
+  stepImage,
+} from '../../../entities/sample';
 
 /**
- * A sample played back step by step (the design canvas, 902): the picture
- * after each step, what the AI said and the tool it called, and every step
- * in a list to jump to. The pictures are drawn already; nothing runs here.
+ * A sample told as you scroll (the design canvas, 902): the conversation
+ * that made it runs down the page, the person's request then each of the
+ * AI's turns (what it said, what it did), and the picture beside it stays
+ * in place and shows the step being read, the one crossing the middle of
+ * the window (by the request, the finished picture: what it was for).
+ * Any turn can be clicked to bring it there.
  */
-export function SampleReplay({
-  sample,
-  aside,
-}: {
-  sample: Sample;
-  /** What the list of steps sits beside: the page's title and words. */
-  aside: ReactNode;
-}) {
+export function SampleReplay({ sample }: { sample: Sample }) {
   const t = useT();
   const path = useLocalePath();
   const steps = sample.steps;
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const player = useRef<HTMLElement>(null);
+  // Before the first step comes up, what was asked for and what came of it.
+  const [index, setIndex] = useState(-1);
+  const story = useRef<HTMLOListElement>(null);
 
-  // Plays on its own unless the reader asked for less motion; after mount,
-  // so the static page and the first render agree.
   useEffect(() => {
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-      setPlaying(true);
+    const list = story.current;
+    if (!list) return;
+    const middle = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries)
+          if (entry.isIntersecting)
+            setIndex(Number((entry.target as HTMLElement).dataset.step));
+      },
+      { rootMargin: '-50% 0px -50% 0px' },
+    );
+    for (const turn of list.querySelectorAll('[data-step]'))
+      middle.observe(turn);
+    return () => middle.disconnect();
   }, []);
 
-  useEffect(() => {
-    if (!playing) return;
-    const timer = window.setInterval(
-      () => setIndex((at) => (at + 1) % steps.length),
-      STEP_MS,
-    );
-    return () => window.clearInterval(timer);
-  }, [playing, steps.length]);
-
-  const pick = (at: number, show = false) => {
-    setIndex(at);
-    setPlaying(false);
-    if (show)
-      player.current?.scrollIntoView({
-        block: 'nearest',
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          ? 'auto'
-          : 'smooth',
-      });
+  const bring = (at: number) => {
+    const turn = story.current?.querySelector(`[data-step="${at}"]`);
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    turn?.scrollIntoView({
+      block: 'center',
+      behavior: still ? 'auto' : 'smooth',
+    });
   };
 
-  const step = steps[index];
-  const recent = steps
-    .slice(Math.max(0, index - RECENT + 1), index + 1)
-    .map((done, at, shown) => ({
-      done,
-      key: index - shown.length + 1 + at,
-      current: at === shown.length - 1,
-    }));
-
   return (
-    <div className="grid grid-cols-1 gap-16">
-      <section
-        ref={player}
-        aria-label={t('Replay')}
-        className="@container relative grid scroll-mt-4 grid-cols-1 gap-6 overflow-hidden rounded-3xl border bg-muted/30 px-4 pt-8 pb-4 sm:px-6"
-      >
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_9%,transparent)_1px,transparent_1.2px)] bg-size-[22px_22px]"
-        />
-        {/* Every step's picture, loaded, one shown: changing steps never blanks.
-            The stage fits the widest, each picture fits the stage. */}
-        <div
-          className="relative w-full"
-          style={{
-            height: `min(60svh, 38rem, calc(100cqw / ${sample.widest}))`,
-          }}
-        >
-          {steps.map((shown, at) => (
+    <section
+      aria-label={t('Replay')}
+      className="grid grid-cols-1 gap-x-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
+    >
+      {/* The picture holds its place while the conversation goes by: beside
+          it on a wide page, over it on a narrow one. */}
+      <div className="sticky top-0 z-10 self-start bg-background py-3 lg:top-6 lg:bg-transparent lg:py-0">
+        <div className="relative overflow-hidden rounded-3xl border bg-muted/30">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_9%,transparent)_1px,transparent_1.2px)] bg-size-[22px_22px]"
+          />
+          <div className="relative h-[38svh] w-full lg:h-[min(calc(100svh-7rem),44rem)]">
             <Image
-              key={shown.name + String(at)}
-              src={stepImage(sample, at)}
-              alt={
-                at === index
-                  ? t('Step {n}: {name}', { n: at + 1, name: t(shown.name) })
-                  : ''
-              }
+              src={finalImage(sample)}
+              alt={index < 0 ? t(sample.title) : ''}
               fill
               unoptimized
               className={cn(
-                'object-contain transition-opacity duration-300 motion-reduce:transition-none',
-                at === index ? 'opacity-100' : 'opacity-0',
+                'object-contain p-4 transition-opacity duration-300 motion-reduce:transition-none',
+                index < 0 ? 'opacity-100' : 'opacity-0',
               )}
             />
-          ))}
-        </div>
-
-        <div className="relative mx-auto grid w-full max-w-2xl grid-cols-1 justify-items-center gap-3 text-center">
-          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            {t('The request: {request}', { request: t(sample.request) })}
-          </p>
-          {/* As tall as the longest step's words, so nothing below moves. */}
-          <div className="grid w-full grid-cols-1">
-            {steps.map((sizer, at) => (
-              <p
-                key={sizer.name + String(at)}
-                aria-hidden
-                className="invisible col-start-1 row-start-1 text-lg font-light sm:text-xl tracking-[-0.012em] text-balance [overflow-wrap:anywhere]"
-              >
-                {t(sizer.say)}
-              </p>
-            ))}
-            <p
-              aria-live="polite"
-              className="col-start-1 row-start-1 text-lg font-light sm:text-xl tracking-[-0.012em] text-balance [overflow-wrap:anywhere]"
-            >
-              {t(step.say)}
-            </p>
-          </div>
-          <ul className="flex h-21 flex-col items-center justify-end gap-1.5 text-sm">
-            {recent.map(({ done, key, current }) => (
-              <li
-                key={key}
+            {steps.map((shown, at) => (
+              <Image
+                key={shown.name + String(at)}
+                src={stepImage(sample, at)}
+                alt={
+                  at === index
+                    ? t('Step {n}: {name}', { n: at + 1, name: t(shown.name) })
+                    : ''
+                }
+                fill
+                unoptimized
                 className={cn(
-                  'flex h-6 items-center gap-2.5 whitespace-nowrap',
-                  current ? 'text-foreground' : 'text-muted-foreground',
+                  'object-contain p-4 transition-opacity duration-300 motion-reduce:transition-none',
+                  at === index ? 'opacity-100' : 'opacity-0',
                 )}
-              >
-                <CheckIcon aria-hidden className="size-3.5 text-success" />
-                {t(done.name)}
-                <span className="font-mono text-xs text-muted-foreground max-sm:hidden">
-                  {done.tool}
-                </span>
-              </li>
+              />
             ))}
-          </ul>
-        </div>
-
-        <div className="relative flex flex-wrap items-center justify-between gap-3">
-          <span className="text-sm whitespace-nowrap text-muted-foreground">
-            {t('Step {n} of {count}', { n: index + 1, count: steps.length })}
-          </span>
-          <fieldset
-            aria-label={t('Replay controls')}
-            className="m-0 flex h-9 min-w-0 items-center gap-0.5 rounded-lg border bg-background/60 py-0 pr-2 pl-0.5"
-          >
-            <button
-              type="button"
-              onClick={() => setPlaying(!playing)}
-              aria-label={playing ? t('Pause') : t('Play')}
-              title={playing ? t('Pause') : t('Play')}
-              className="grid size-7.5 place-items-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              {playing ? (
-                <PauseIcon aria-hidden className="size-3.5 fill-current" />
-              ) : (
-                <PlayIcon aria-hidden className="size-3.5 fill-current" />
-              )}
-            </button>
-            {steps.map((mark, at) => (
-              <button
-                key={mark.name + String(at)}
-                type="button"
-                onClick={() => pick(at)}
-                aria-label={t(mark.name)}
-                title={t(mark.name)}
-                aria-current={at === index ? 'step' : undefined}
-                className="grid h-7.5 w-4.5 place-items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
+          </div>
+          <div className="absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-full border bg-background/80 px-3 py-1.5 text-sm backdrop-blur">
+            <span className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+              {index < 0
+                ? t('The result')
+                : t('{n} / {count}', { n: index + 1, count: steps.length })}
+            </span>
+            <span className="flex flex-1 gap-1" aria-hidden>
+              {steps.map((mark, at) => (
                 <span
+                  key={mark.name + String(at)}
                   className={cn(
-                    'h-1.5 rounded-full transition-[width] motion-reduce:transition-none',
-                    at === index ? 'w-4' : 'w-1.5',
-                    at <= index ? 'bg-brand' : 'bg-foreground/20',
+                    'h-1 flex-1 rounded-full',
+                    at <= index || index < 0 ? 'bg-brand' : 'bg-foreground/15',
                   )}
                 />
-              </button>
-            ))}
-          </fieldset>
+              ))}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <ol
+        ref={story}
+        aria-label={t('Conversation')}
+        className="grid content-start gap-10 pt-6 pb-[40svh] text-[15px] lg:pt-[20svh]"
+      >
+        <li data-step={-1}>
+          <RequestBubble sample={sample} />
+        </li>
+        {steps.map((step, at) => (
+          <li key={step.name + String(at)} data-step={at}>
+            <button
+              type="button"
+              onClick={() => bring(at)}
+              aria-current={at === index ? 'step' : undefined}
+              className={cn(
+                'w-full rounded-xl p-1.5 outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring/40 motion-reduce:transition-none',
+                at === index ? 'opacity-100' : 'opacity-35 hover:opacity-70',
+              )}
+            >
+              <AiTurn step={step} />
+            </button>
+          </li>
+        ))}
+        <li>
           <Link
             href={`${path('/')}#app`}
-            className={cn(buttonVariants({ size: 'sm' }), 'whitespace-nowrap')}
+            className={cn(buttonVariants(), 'whitespace-nowrap')}
           >
             {t('Make one in the app')}
           </Link>
-        </div>
-      </section>
-
-      <section className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-12">
-        <div className="grid content-start gap-3">{aside}</div>
-        <ol className="grid grid-cols-1">
-          {steps.map((item, at) => (
-            <li key={item.name + String(at)} className="border-b">
-              <button
-                type="button"
-                onClick={() => pick(at, true)}
-                aria-current={at === index ? 'step' : undefined}
-                className="grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-baseline gap-3.5 rounded-md py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                <span
-                  className={cn(
-                    'font-mono text-xs',
-                    at === index ? 'text-brand' : 'text-muted-foreground',
-                  )}
-                >
-                  {String(at + 1).padStart(2, '0')}
-                </span>
-                <span className="grid min-w-0 grid-cols-1 gap-1">
-                  <span className="whitespace-nowrap">{t(item.name)}</span>
-                  <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                    {t(item.say)}
-                  </span>
-                </span>
-                <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground max-sm:hidden">
-                  {item.tool}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </section>
-    </div>
+        </li>
+      </ol>
+    </section>
   );
 }
