@@ -407,6 +407,11 @@ export {
   strokeEdge,
 } from './live-paint';
 export {
+  fillWithPattern,
+  makePattern,
+  type PatternFill,
+} from './make-pattern';
+export {
   type Making,
   type MakingStep,
   makingAssets,

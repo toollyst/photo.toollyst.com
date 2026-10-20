@@ -818,6 +818,15 @@ const EDITS: readonly Feature[] = [
       !!photo.layout?.perspective && placed(photo, targets),
   },
   {
+    id: 'make-pattern',
+    name: 'Make pattern',
+    description:
+      'A pattern swatch made of the chosen artwork, which stays as it is; or that pattern put on shapes and paths as their fill, tiled as a grid, bricks or hexes.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+  },
+  {
     id: 'graphic-style',
     name: 'Graphic style',
     description:
