@@ -59,9 +59,9 @@ export const drawPencil = (photoId: string, input: PencilInput) =>
     pencilFlow(photo, input, photoPorts(photoId)),
   );
 
-/** The Shaper: a rough drawing as the shape it means, drawn true. */
+/** The Shaper: a rough drawing as the shape it means, drawn true; a scribble over shapes punches out or merges. */
 export const drawShaper = (photoId: string, input: ShaperInput) =>
-  runFreehand(photoId, async (photo) =>
+  runFreehand(photoId, (photo) =>
     shaperFlow(photo, input, photoPorts(photoId)),
   );
 
