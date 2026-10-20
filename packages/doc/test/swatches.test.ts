@@ -205,7 +205,7 @@ describe('named text styles', () => {
     ]);
   });
 
-  test('a paragraph style on a paragraph', () => {
+  test('a paragraph style on a paragraph, its character formats too, as Photoshop’s', () => {
     const para = defineTextStyle(photo, 'paragraph', {
       name: 'Body',
       style: { align: 'justify', spaceBefore: 50, color: '#00ff00' },
@@ -224,7 +224,98 @@ describe('named text styles', () => {
         end: 20,
         align: 'justify',
         spaceBefore: 50,
+        color: '#00ff00',
         paragraphStyle: para.result,
+      },
+    ]);
+  });
+
+  test('a paragraph style on every paragraph sets every letter', () => {
+    const para = defineTextStyle(photo, 'paragraph', {
+      name: 'Body',
+      style: { spaceAfter: 55, color: '#392c1d' },
+    });
+    if (!para) throw new Error('no style');
+    const styled = after(photo, para);
+    const applied = after(
+      styled,
+      applyTextStyle(styled, text, 'paragraph', para.result, {}),
+    );
+    expect(runsOf(applied, text)).toEqual([
+      {
+        start: 0,
+        end: 20,
+        spaceAfter: 55,
+        color: '#392c1d',
+        paragraphStyle: para.result,
+      },
+    ]);
+  });
+
+  test('a character style on letters wins over its paragraph’s style, applied or redefined', () => {
+    // "Body" in the accent (red, bold) first, then a green paragraph style on it.
+    const accented = after(
+      photo,
+      applyTextStyle(photo, text, 'character', id, {
+        ranges: [{ start: 6, end: 10 }],
+      }),
+    );
+    const para = defineTextStyle(accented, 'paragraph', {
+      name: 'Body',
+      style: { color: '#00ff00', weight: 300, letterSpacing: 5 },
+    });
+    if (!para) throw new Error('no style');
+    const styled = after(accented, para);
+    const applied = after(
+      styled,
+      applyTextStyle(styled, text, 'paragraph', para.result, {
+        paragraphs: [1],
+      }),
+    );
+    const link = { paragraphStyle: para.result };
+    expect(runsOf(applied, text)).toEqual([
+      {
+        start: 6,
+        end: 10,
+        color: '#ff0000',
+        weight: 700,
+        letterSpacing: 5,
+        characterStyle: id,
+        ...link,
+      },
+      {
+        start: 10,
+        end: 20,
+        color: '#00ff00',
+        weight: 300,
+        letterSpacing: 5,
+        ...link,
+      },
+    ]);
+    const redefined = after(
+      applied,
+      defineTextStyle(applied, 'paragraph', {
+        id: para.result,
+        style: { color: '#0000ff', weight: 700, letterSpacing: 8 },
+      }),
+    );
+    expect(runsOf(redefined, text)).toEqual([
+      {
+        start: 6,
+        end: 10,
+        color: '#ff0000',
+        weight: 700,
+        letterSpacing: 8,
+        characterStyle: id,
+        ...link,
+      },
+      {
+        start: 10,
+        end: 20,
+        color: '#0000ff',
+        weight: 700,
+        letterSpacing: 8,
+        ...link,
       },
     ]);
   });

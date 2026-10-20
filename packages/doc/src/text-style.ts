@@ -229,18 +229,37 @@ const LIST = {
 const stylesOf = (photo: PhotoDocument, kind: TextStyleKind) =>
   (photo.library?.[LIST[kind]] ?? []) as NamedStyle<Record<string, unknown>>[];
 
+/**
+ * What a style of each kind sets: a character style its letters'; a
+ * paragraph style its paragraphs' and, as Photoshop's (Basic Character
+ * Formats), its letters' too.
+ */
+const KEYS: Record<TextStyleKind, string[]> = {
+  character: CHARACTER_KEYS as string[],
+  paragraph: [...PARAGRAPH_KEYS, ...CHARACTER_KEYS] as string[],
+};
+
 /** Only the settings of its kind, set to values. */
 const settingsOf = (kind: TextStyleKind, style: Record<string, unknown>) =>
   Object.fromEntries(
     Object.entries(style).filter(
       ([key, value]) =>
-        value !== undefined &&
-        value !== null &&
-        (kind === 'character'
-          ? (CHARACTER_KEYS as string[]).includes(key)
-          : (PARAGRAPH_KEYS as string[]).includes(key)),
+        value !== undefined && value !== null && KEYS[kind].includes(key),
     ),
   );
+
+/**
+ * The letter settings a run keeps over its paragraph's style: those its
+ * character style sets (a character style wins, as in Photoshop).
+ */
+function ownedBy(photo: PhotoDocument, run: TextRun): Set<string> {
+  const style = run.characterStyle
+    ? stylesOf(photo, 'character').find(
+        (each) => each.id === run.characterStyle,
+      )
+    : undefined;
+  return new Set(style ? Object.keys(style.style) : []);
+}
 
 /**
  * A named style made, or one redefined (by `id`): its letters (or
@@ -279,12 +298,13 @@ export function defineTextStyle(
         const runs = (step.values.runs as TextRun[]).map((run) => {
           if (run[link] !== id) return run;
           const next: Record<string, unknown> = { ...run };
+          const owned = kind === 'paragraph' ? ownedBy(photo, run) : new Set();
           for (const key of new Set([
             ...Object.keys(old.style),
             ...Object.keys(style),
           ])) {
             // Set as the style had it: follows; set otherwise: an override.
-            if (next[key] !== old.style[key]) continue;
+            if (next[key] !== old.style[key] || owned.has(key)) continue;
             if (style[key] === undefined) delete next[key];
             else next[key] = style[key];
           }
@@ -358,15 +378,47 @@ export function applyTextStyle(
 ): Edit<true> | null {
   const named = stylesOf(photo, kind).find((each) => each.id === id);
   if (!named) return null;
-  const keys = kind === 'character' ? CHARACTER_KEYS : PARAGRAPH_KEYS;
   const change: Record<string, unknown> = {
-    ...(clear
-      ? Object.fromEntries((keys as string[]).map((key) => [key, null]))
-      : {}),
+    ...(clear ? Object.fromEntries(KEYS[kind].map((key) => [key, null])) : {}),
     ...named.style,
     [LINK[kind]]: id,
   };
-  return kind === 'character'
-    ? styleText(photo, stepId, at.ranges ?? [], change)
-    : styleParagraphs(photo, stepId, at.paragraphs ?? [], change);
+  if (kind === 'character') {
+    return styleText(photo, stepId, at.ranges ?? [], change);
+  }
+  const step = textStep(photo, stepId);
+  if (!step) return null;
+  const all = paragraphRanges(lettersOf(step));
+  const chosen = at.paragraphs?.length
+    ? [...new Set(at.paragraphs)].flatMap((index) => all[index] ?? [])
+    : all;
+  let runs = runsOf(step);
+  for (const { start, end } of chosen) {
+    if (end <= start) continue;
+    // Each letter of the paragraph linked to it, so each is in a run…
+    runs = styleRuns(runs, start, end, { [LINK[kind]]: id });
+    // …then its settings on each run's part, but for what a character
+    // style there sets.
+    const parts = runs
+      .filter((run) => run.end > start && run.start < end)
+      .map((run) => ({
+        start: Math.max(start, run.start),
+        end: Math.min(end, run.end),
+        owned: ownedBy(photo, run),
+      }));
+    for (const part of parts) {
+      const own: Record<string, unknown> = Object.fromEntries(
+        Object.entries(change).filter(([key]) => !part.owned.has(key)),
+      );
+      // A color the style sets no longer follows a swatch.
+      if (own.color != null) own.swatch = null;
+      runs = styleRuns(runs, part.start, part.end, own);
+    }
+  }
+  return withValues(
+    photo,
+    step,
+    { runs: normalizeRuns(runs) },
+    'Paragraph settings',
+  );
 }
