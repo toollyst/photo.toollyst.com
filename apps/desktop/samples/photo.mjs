@@ -7,6 +7,8 @@
 //   node photo.mjs begin <sample> --request "…"     start a sample's record
 //   node photo.mjs step <sample> --name "…" --say "…" <tool> [json]
 //                                                  one step: call, then picture it
+//                                                  (--show <photoId>: picture that photo,
+//                                                  a sheet of several, say)
 //   node photo.mjs drop <sample>                   forget the last step's record
 //
 // Pictures come back as files (their paths are printed) so the agent can
@@ -172,7 +174,8 @@ if (command === 'call') {
     console.log('ERROR: not recorded');
     process.exit(1);
   }
-  const photoId = args.photoId ?? photoIdIn(said.words) ?? record.photoId;
+  const photoId =
+    named.show ?? args.photoId ?? photoIdIn(said.words) ?? record.photoId;
   if (!photoId) throw new Error('No photo to picture: give photoId');
   record.photoId = photoId;
   const n = String(record.steps.length + 1).padStart(2, '0');
@@ -204,7 +207,7 @@ if (command === 'call') {
   console.log(
     readFileSync(fileURLToPath(import.meta.url), 'utf8')
       .split('\n')
-      .slice(1, 13)
+      .slice(1, 15)
       .join('\n'),
   );
   if (!existsSync(join(SESSION, 'session.json')))
