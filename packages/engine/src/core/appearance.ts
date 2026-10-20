@@ -99,8 +99,8 @@ export type AppearanceEntry = {
   hidden: boolean;
   /**
    * Live effects on this entry's outline only, in order; lengths in % of
-   * the unit. Shapes and paths: text strokes and fills its letters as
-   * they are.
+   * the unit. Text takes them on its letters' outlines (a font whose
+   * outlines load; not a device font).
    */
   effects: VectorEffect[];
 };

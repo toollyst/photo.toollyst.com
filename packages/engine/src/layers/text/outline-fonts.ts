@@ -1,4 +1,5 @@
 import type { Size } from '../../core/types';
+import { appearanceHasEffects } from '../appearance';
 import { deviceFace, isDeviceFont } from './device-faces';
 import { hasTextEffects, withTextEffects } from './effects';
 import {
@@ -381,6 +382,7 @@ export function hasFeatures(props: Record<string, unknown>): boolean {
   const styles = rich ? rich.styles.map((style) => style.props) : [props];
   return (
     hasTextEffects(props) ||
+    appearanceHasEffects(props.appearance) ||
     styles.some((style) => textFeatures(style) !== null)
   );
 }

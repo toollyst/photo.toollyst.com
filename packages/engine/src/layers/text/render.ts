@@ -1,11 +1,18 @@
+import { type AppearanceEntry, appearanceStack } from '../../core/appearance';
 import { placeContext, placementLinear } from '../../core/placement';
 import type { Placement, Rect, Size } from '../../core/types';
+import { activeEffects } from '../../core/vector-effects';
 import { pathExtent, tracePath } from '../../core/vector-path';
 import { createCanvas } from '../../render/canvas';
 import { drawMapped } from '../../render/distort';
-import { appearancePaints } from '../appearance';
+import {
+  type AppearanceHost,
+  appearancePaints,
+  entryMarks,
+  entryPaint,
+} from '../appearance';
 import type { LayerRenderer } from '../define';
-import { paintEntry } from '../paint';
+import { paintEntry, paintMarks } from '../paint';
 import { ensureFont } from './fonts';
 import {
   blockSize,
@@ -230,12 +237,28 @@ function drawOutline(outline: TextOutline, props: Props, image: Size) {
     to: OffscreenCanvasRenderingContext2D,
     how: 'fill' | 'stroke',
   ) => (how === 'fill' ? to.fill(letters) : to.stroke(letters));
-  const { under, over } = appearancePaints(
-    props.appearance,
-    px / 100,
-    textBox(outline.block ?? pathExtent(outline.path)),
-  );
-  for (const entry of under) paintEntry(context, entry, every);
+  const box = textBox(outline.block ?? pathExtent(outline.path));
+  // An entry with effects of its own is drawn on its pieces of the
+  // letters, as the vector files draw it; the rest fill or stroke them.
+  const host: AppearanceHost = {
+    path: outline.path,
+    trace: (to) => tracePath(to, outline.path, (point) => point),
+    fills: true,
+    corners: true,
+    unit: px / 100,
+    box,
+    plain: true,
+  };
+  const drawEntry = (entry: AppearanceEntry) => {
+    if (activeEffects(entry.effects).length) {
+      paintMarks(context, entryMarks(entry, host));
+      return;
+    }
+    const paint = entryPaint(entry, px / 100, box);
+    if (paint) paintEntry(context, paint, every);
+  };
+  const { under, over } = appearanceStack(props.appearance);
+  for (const entry of under) drawEntry(entry);
   if (props.outline !== 'transparent') {
     context.save();
     context.lineJoin = 'round';
@@ -259,7 +282,7 @@ function drawOutline(outline: TextOutline, props: Props, image: Size) {
     }
   } else context.fill(letters);
   context.restore();
-  for (const entry of over) paintEntry(context, entry, every);
+  for (const entry of over) drawEntry(entry);
   return canvas;
 }
 

@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { pathExtent } from '../../src/core/vector-path';
 import { getLayerSpec } from '../../src/layers';
-import { appearancePaints } from '../../src/layers/appearance';
+import {
+  appearanceHasEffects,
+  appearancePaints,
+} from '../../src/layers/appearance';
 import { layerSchema } from '../../src/layers/define';
 import { PathRecorder } from '../../src/layers/shape/to-path';
+import type { TextOutline } from '../../src/layers/text/outline';
+import { hasFeatures } from '../../src/layers/text/outline-fonts';
+import { textVector } from '../../src/layers/text/vector';
 import { markRuns } from '../../src/layers/vector';
 import { normalizeProps } from '../../src/schema';
 
@@ -208,5 +214,65 @@ describe('an appearance on text, as the canvas paints it', () => {
     expect(over[0].stroke).toMatchObject({ width: 5 });
     expect(over[0].stroke?.align).toBeUndefined();
     expect(under[0].fill).toMatchObject({ type: 'radial', cx: 10, rx: 20 });
+  });
+});
+
+describe('an appearance entry’s own effects on text', () => {
+  // One letter: a 20 px square about the middle, at a 20 px font.
+  const OUTLINE: TextOutline = {
+    cx: 100,
+    cy: 50,
+    angle: 0,
+    px: 20,
+    path: [
+      {
+        closed: true,
+        points: [
+          { x: -10, y: -10 },
+          { x: 10, y: -10 },
+          { x: 10, y: 10 },
+          { x: -10, y: 10 },
+        ],
+      },
+    ],
+    background: null,
+  };
+  const APPEARANCE = [
+    {
+      type: 'stroke',
+      color: '#ff0000',
+      width: 5,
+      effects: [{ type: 'offset', amount: 25 }],
+    },
+  ];
+
+  it('change the letters’ outline under it only, in font sizes', () => {
+    const spec = getLayerSpec('text');
+    if (!spec) throw new Error('no text');
+    const props = normalizeProps(layerSchema(spec), {
+      text: 'A',
+      font: 'g:Inter',
+      appearance: APPEARANCE,
+    });
+    const marks = textVector.draw(props, IMAGE, OUTLINE).marks;
+    const grown = marks.find((mark) => mark.stroke?.color === '#ff0000');
+    if (!grown) throw new Error('no entry');
+    const recorder = new PathRecorder();
+    grown.trace(recorder);
+    // 25% of the 20 px font out all round: 5 px a side.
+    expect(pathExtent(recorder.subpaths).width).toBeCloseTo(30, 0);
+    // The letters themselves as they were.
+    const letters = marks.find((mark) => mark.fill.type === 'color');
+    const recorded = new PathRecorder();
+    letters?.trace(recorded);
+    expect(pathExtent(recorded.subpaths).width).toBeCloseTo(20, 0);
+  });
+
+  it('draw the text from its letters’ outlines', () => {
+    expect(appearanceHasEffects(APPEARANCE)).toBe(true);
+    expect(appearanceHasEffects([{ type: 'stroke', width: 5 }])).toBe(false);
+    const text = { text: 'A', font: 'g:Inter' };
+    expect(hasFeatures({ ...text, appearance: APPEARANCE })).toBe(true);
+    expect(hasFeatures(text)).toBe(false);
   });
 });

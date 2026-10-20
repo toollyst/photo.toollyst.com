@@ -86,14 +86,14 @@ const paintOf = (entry: AppearanceEntry, box: AppearanceHost['box']) =>
 
 /**
  * The outlines an entry draws on: the object's, or its own effects'
- * pieces of it (in the unit's 1% steps, as the layer's effects are), each
- * drawn on its own. Text's letters take none.
+ * pieces of it (in the unit's 1% steps: the shorter side's, or text's
+ * font size), each drawn on its own.
  */
 function entryOutlines(
   entry: AppearanceEntry,
   host: AppearanceHost,
 ): { path: PathData; trace: (to: VectorTracer) => void }[] {
-  const effects = host.plain ? [] : activeEffects(entry.effects);
+  const effects = activeEffects(entry.effects);
   if (!effects.length || !(host.unit > 0)) {
     return [{ path: host.path, trace: host.trace }];
   }
@@ -170,6 +170,37 @@ export type EntryPaint = {
 };
 
 /**
+ * One entry as a paint the letters fill or stroke whole, its lengths in
+ * pixels of `unit` per %, its gradient across `box`; null when it paints
+ * nothing.
+ */
+export function entryPaint(
+  entry: AppearanceEntry,
+  unit: number,
+  box: AppearanceHost['box'],
+): EntryPaint | null {
+  const paint = paintOf(entry, box);
+  const width = entry.width * unit;
+  if (paint.type === 'none' || (entry.type === 'stroke' && width <= 0)) {
+    return null;
+  }
+  const mix = mixOf(entry, unit);
+  if (entry.type === 'fill') return { fill: paint, stroke: null, mix };
+  const stroke = strokeOf(strokeValues(entry, true), width, unit * 100, {
+    corners: true,
+    closed: false,
+  });
+  return {
+    fill: null,
+    stroke:
+      paint.type === 'linear' || paint.type === 'radial'
+        ? { ...stroke, gradient: paint }
+        : stroke,
+    mix,
+  };
+}
+
+/**
  * An appearance as paints, bottom first, under and over the object's own:
  * lengths in pixels of `unit` per %, gradients across `box`.
  */
@@ -179,29 +210,15 @@ export function appearancePaints(
   box: AppearanceHost['box'],
 ): { under: EntryPaint[]; over: EntryPaint[] } {
   const paints = (entries: AppearanceEntry[]) =>
-    entries.flatMap((entry): EntryPaint[] => {
-      const paint = paintOf(entry, box);
-      const width = entry.width * unit;
-      if (paint.type === 'none' || (entry.type === 'stroke' && width <= 0)) {
-        return [];
-      }
-      const mix = mixOf(entry, unit);
-      if (entry.type === 'fill') return [{ fill: paint, stroke: null, mix }];
-      const stroke = strokeOf(strokeValues(entry, true), width, unit * 100, {
-        corners: true,
-        closed: false,
-      });
-      return [
-        {
-          fill: null,
-          stroke:
-            paint.type === 'linear' || paint.type === 'radial'
-              ? { ...stroke, gradient: paint }
-              : stroke,
-          mix,
-        },
-      ];
-    });
+    entries.flatMap((entry) => entryPaint(entry, unit, box) ?? []);
   const { under, over } = appearanceStack(value);
   return { under: paints(under), over: paints(over) };
 }
+
+/** Whether an appearance has an entry with live effects of its own. */
+export const appearanceHasEffects = (value: unknown) => {
+  const { under, over } = appearanceStack(value);
+  return [...under, ...over].some(
+    (entry) => activeEffects(entry.effects).length > 0,
+  );
+};
