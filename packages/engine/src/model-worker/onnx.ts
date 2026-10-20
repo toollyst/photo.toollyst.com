@@ -1,6 +1,7 @@
 import { modelById, onWebgpu } from '../models/catalog';
 import { forgetModel, modelFiles, workerAbilities } from './files';
 import type { OpenedModel, TensorData } from './protocol';
+import { oneAtATime } from './turns';
 
 /*
  * Model worker only. ONNX models run by ONNX Runtime Web: on WebGPU when the
@@ -41,6 +42,9 @@ type Ort = {
 };
 
 const runtimes = new Map<string, Promise<Ort>>();
+
+/** Every call into a runtime (opening, running, letting go), one at a time. */
+const inTurn = oneAtATime();
 
 /** The runtime build for a backend: WebGPU's includes the CPU one. */
 function runtime(gpu: boolean): Promise<Ort> {
@@ -88,15 +92,17 @@ function onnxSession(item: string, file: number): Promise<Loaded> {
       // A graph whose weights are a file of their own, by the name it gives them.
       const external = entry?.files[file]?.externalData;
       const weights = external ? files[external.file] : undefined;
-      const session = await ort.InferenceSession.create(bytes, {
-        ...(external && weights
-          ? { externalData: [{ path: external.path, data: weights }] }
-          : {}),
-        executionProviders: gpu ? ['webgpu'] : ['wasm'],
-        // The graph's own notes (unused constants, CPU shape ops) are warnings
-        // ONNX Runtime prints as console errors; only errors are.
-        logSeverityLevel: 3,
-      });
+      const session = await inTurn(() =>
+        ort.InferenceSession.create(bytes, {
+          ...(external && weights
+            ? { externalData: [{ path: external.path, data: weights }] }
+            : {}),
+          executionProviders: gpu ? ['webgpu'] : ['wasm'],
+          // The graph's own notes (unused constants, CPU shape ops) are warnings
+          // ONNX Runtime prints as console errors; only errors are.
+          logSeverityLevel: 3,
+        }),
+      );
       return { ort, session, model };
     })();
     sessions.set(key, pending);
@@ -118,27 +124,10 @@ export async function openModel(
   };
 }
 
-/** The last run asked of each session, by `<item>#<file>`. */
-const turns = new Map<string, Promise<unknown>>();
-
 /**
- * Runs `work` once the session's runs before it have ended. ONNX Runtime
- * Web takes one run at a time on a session (on WebGPU a second never ends),
- * and two looks at a photo can ask at once.
- */
-function inTurn<T>(key: string, work: () => Promise<T>): Promise<T> {
-  const mine = (turns.get(key) ?? Promise.resolve()).then(work);
-  const ended = mine.catch(() => undefined);
-  turns.set(key, ended);
-  void ended.then(() => {
-    if (turns.get(key) === ended) turns.delete(key);
-  });
-  return mine;
-}
-
-/**
- * Runs the item's model on these inputs, in turn. The outputs are copies of
- * their own, ready to transfer: a runtime may give views into its memory.
+ * Runs the item's model on these inputs, in turn (`turns.ts`). The outputs
+ * are copies of their own, ready to transfer: a runtime may give views into
+ * its memory.
  */
 export async function runModel(
   item: string,
@@ -150,15 +139,18 @@ export async function runModel(
   for (const [name, { data, dims, type }] of Object.entries(feeds)) {
     inputs[name] = new ort.Tensor(type ?? 'float32', data, [...dims]);
   }
-  const outputs = await inTurn(`${item}#${file}`, () => session.run(inputs));
-  const copies: Record<string, TensorData> = {};
-  for (const [name, tensor] of Object.entries(outputs)) {
-    copies[name] =
-      tensor.type === 'int64'
-        ? { type: 'int64', data: tensor.data.slice(), dims: [...tensor.dims] }
-        : { data: tensor.data.slice(), dims: [...tensor.dims] };
-  }
-  return copies;
+  // Copied before the next call into the runtime can touch its memory.
+  return inTurn(async () => {
+    const outputs = await session.run(inputs);
+    const copies: Record<string, TensorData> = {};
+    for (const [name, tensor] of Object.entries(outputs)) {
+      copies[name] =
+        tensor.type === 'int64'
+          ? { type: 'int64', data: tensor.data.slice(), dims: [...tensor.dims] }
+          : { data: tensor.data.slice(), dims: [...tensor.dims] };
+    }
+    return copies;
+  });
 }
 
 /** Lets an item's sessions go: its model was removed or updated. */
@@ -168,6 +160,7 @@ export async function dropSession(item: string) {
   forgetModel(item);
   for (const [, session] of pending) {
     const loaded = await session.catch(() => null);
-    await loaded?.session.release?.().catch(() => undefined);
+    const release = loaded?.session.release?.bind(loaded.session);
+    if (release) await inTurn(release).catch(() => undefined);
   }
 }
