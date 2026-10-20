@@ -122,6 +122,7 @@ export const FEATURE_GROUPS: readonly {
   { id: 'photos', label: 'Several photos', on: 'photos' },
   { id: 'versions', label: 'Versions', on: 'photo' },
   { id: 'library', label: 'Library', on: 'photo' },
+  { id: 'automate', label: 'Automate', on: 'photo' },
 ];
 
 /** Layers that change the photo's colors and light, not an effect over it. */
@@ -413,6 +414,15 @@ const EDITS: readonly Feature[] = [
       'Swatches and text and graphic styles kept on this device, saved from one photo and used in any other.',
     on: 'photo',
     group: 'library',
+    use: 'bar',
+  },
+  {
+    id: 'actions',
+    name: 'Actions',
+    description:
+      'Edits recorded by name, as they are made or from the last undo steps, and played again on this photo or on many, open or in Recent (Batch).',
+    on: 'photo',
+    group: 'automate',
     use: 'bar',
   },
   {

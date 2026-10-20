@@ -8,6 +8,7 @@ export const features: Messages = {
   'Several photos': '여러 사진',
   Versions: '버전',
   Library: '라이브러리',
+  Automate: '자동화',
 
   // The photo.
   'Everything that shows, as pixels on a new layer on top.':
@@ -75,6 +76,9 @@ export const features: Messages = {
   Libraries: '라이브러리',
   'Swatches and text and graphic styles kept on this device, saved from one photo and used in any other.':
     '견본과 글자·그래픽 스타일을 이 기기에 두고, 한 사진에서 저장해 다른 사진에서 씁니다.',
+  Actions: '액션',
+  'Edits recorded by name, as they are made or from the last undo steps, and played again on this photo or on many, open or in Recent (Batch).':
+    '편집을 이름으로 기록합니다. 하면서 기록하거나 마지막 실행 취소 단계에서 가져오고, 이 사진이나 열린 사진·최근 작업 여러 장에 다시 재생합니다(일괄 처리).',
   'Record measurements': '측정값 기록',
   'The selection’s area, perimeter, circularity, size and gray values, in the document’s units.':
     '선택 영역의 넓이, 둘레, 원형도, 크기와 회색 값을 문서의 단위로 알려 줍니다.',

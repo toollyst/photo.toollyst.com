@@ -23,7 +23,7 @@ export {
   setWorksKept,
 } from './model/manage';
 export { useWorkSaving } from './model/save-state';
-export { syncWorkSettings } from './model/settings';
+export { editWorks, syncWorkSettings } from './model/settings';
 export {
   flushWorks,
   noteEditedBy,

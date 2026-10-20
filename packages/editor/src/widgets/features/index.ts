@@ -1,3 +1,4 @@
+export { playActionOn } from './model/play-action';
 export {
   type FeatureId,
   type FeatureInput,

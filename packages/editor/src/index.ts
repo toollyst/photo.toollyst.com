@@ -45,6 +45,14 @@ export {
   type Work,
   whenText,
 } from './entities/work';
+export {
+  actionFromHistory,
+  changeAction,
+  removeAction,
+  savedActions,
+  startRecording,
+  stopRecording,
+} from './features/actions';
 // What several panels do with them.
 export {
   addInstance,
@@ -339,6 +347,7 @@ export {
   type FeatureInputs,
   isRunnable,
   type LayerFeatureInput,
+  playActionOn,
   runFeature,
   useFeatures,
 } from './widgets/features';

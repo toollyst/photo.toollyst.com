@@ -147,6 +147,15 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import {
+  actionFromHistory,
+  changeAction,
+  playOnPhoto,
+  removeAction,
+  savedAction,
+  startRecording,
+  stopRecording,
+} from '../../../features/actions';
+import {
   addLayer,
   drawPath,
   patchPhotoArea,
@@ -214,6 +223,8 @@ import {
   syncPhotoSettings,
 } from '../../../features/sync-settings';
 import { transformAgain } from '../../../features/transform-again';
+
+import { playActionOn } from './play-action';
 
 /*
  * Runs a feature by its id (doc's FEATURES): the one way a screen, a key or
@@ -307,6 +318,27 @@ export type FeatureInputs = {
    * ids, of these kinds; all when null) saved into it, its items (these;
    * all when null) copied into the photo, or items taken out of it.
    */
+  /**
+   * Actions on this device: recording the photo's edits started under a
+   * name, or stopped (kept); the last undo steps kept as one; one played
+   * here, or on many photos (`on`: open ones or works in Recent, Batch);
+   * renamed, a command turned on or off or given values; or forgotten.
+   */
+  actions:
+    | { record: string }
+    | { stop: true }
+    | { fromHistory: { count: number; name: string } }
+    | { play: string; on?: string[] }
+    | {
+        change: string;
+        name?: string;
+        command?: {
+          index: number;
+          on?: boolean;
+          values?: Record<string, unknown>;
+        };
+      }
+    | { remove: string };
   libraries:
     | { save: { ids?: string[] | null; kinds?: LibraryKind[] | null } }
     | { use: string[] | null }
@@ -635,6 +667,26 @@ const RUNNERS: Runners = {
       }
       return setSliceScales(now, input.scales);
     });
+  },
+  actions: ({ photo }, input) => {
+    if ('record' in input) return startRecording(photo.id, input.record);
+    if ('stop' in input) return stopRecording();
+    if ('fromHistory' in input) {
+      return actionFromHistory(
+        photo.id,
+        input.fromHistory.count,
+        input.fromHistory.name,
+      );
+    }
+    if ('change' in input) {
+      const { change, ...rest } = input;
+      return changeAction(change, rest);
+    }
+    if ('remove' in input) return removeAction(input.remove);
+    if (input.on) return playActionOn(input.play, input.on);
+    const action = savedAction(input.play);
+    if (!action) throw new Error(`There is no action ${input.play}.`);
+    return playOnPhoto(photo.id, action);
   },
   libraries: ({ photo }, input) => {
     if ('save' in input) {
