@@ -155,3 +155,69 @@ test('prints every page into one PDF the paper’s size', async ({ page }) => {
   // 4 × 2 inches in points.
   expect(text).toContain('/MediaBox [0 0 288 144]');
 });
+
+test('makes a book: a cover with its title over the first photo, then layouts in turn', async ({
+  page,
+}) => {
+  const { wide, tall } = await photos(page);
+  const book = async (ids: string[], settings: Record<string, unknown>) => {
+    const result = await callTool(
+      page,
+      'book_photos',
+      { photoIds: ids, settings, save: null },
+      'ask',
+    );
+    if (result.isError) throw new Error(`book_photos failed: ${result.text}`);
+    const [file] = result.content as unknown as {
+      resource?: { blob: string };
+    }[];
+    return {
+      ...(JSON.parse(result.text) as Omit<Printed, 'base64'>),
+      base64: file.resource?.blob ?? '',
+    };
+  };
+  // A 2 × 2 inch book at 100 ppi, no margins.
+  const small = {
+    size: { width: 2, height: 2, unit: 'in' },
+    ppi: 100,
+    margin: 0,
+    pageNumbers: false,
+  };
+  // The cover, then the other two across one page.
+  const pdf = await book([wide, tall, wide], {
+    ...small,
+    cover: { title: 'Trip', color: '#ffffff' },
+    layouts: ['two-across'],
+  });
+  expect(pdf).toMatchObject({ pages: 2, mimeType: 'application/pdf' });
+  expect(Buffer.from(pdf.base64, 'base64').toString('latin1')).toContain(
+    '/MediaBox [0 0 144 144]',
+  );
+  // The cover alone: the photo out to its edges, white letters low on it.
+  const cover = await book([wide], {
+    ...small,
+    cover: { title: 'TRIP', color: '#ffffff' },
+    format: 'jpeg',
+  });
+  expect(cover).toMatchObject({ pages: 1, mimeType: 'image/jpeg' });
+  const picture = await decode(page, cover, [
+    [0.02, 0.02],
+    // Over the band the title is in, its lower part.
+    ...Array.from({ length: 400 }, (_, i): Point => [
+      0.3 + (i % 40) * 0.01,
+      0.62 + Math.floor(i / 40) * 0.02,
+    ]),
+  ]);
+  expect([picture.width, picture.height]).toEqual([200, 200]);
+  const [corner, ...letters] = picture.pixels;
+  expect(red(corner)).toBe(true);
+  expect(letters.some(white)).toBe(true);
+  // A page a photo, in their margins, as JPEG pages in a ZIP.
+  const two = await book([wide, tall], {
+    ...small,
+    margin: 0.25,
+    layouts: ['one'],
+    format: 'jpeg',
+  });
+  expect(two).toMatchObject({ pages: 2, mimeType: 'application/zip' });
+});
