@@ -106,13 +106,32 @@ function printOf(font: string): number[] | null {
 
 const found = new Map<string, Promise<HeldFont | null>>();
 
-/** How long a drawing waits for the device to tell its fonts: a font API that hangs never holds up a file. */
+/**
+ * How long a drawing waits for the device to tell a font at all: a font
+ * API that hangs never holds up a file. Once it has told one, a slow
+ * lookup (the first, on a busy machine) is waited for, up to
+ * DEVICE_FACE_LONGEST.
+ */
 export const DEVICE_FACE_WAIT = 4000;
+export const DEVICE_FACE_LONGEST = 30_000;
 
-const within = <T>(promise: Promise<T>, ms: number, otherwise: T) =>
+/** Whether the device has told this thread a font. */
+let answered = false;
+
+/** `face`, or null when the device tells nothing within `wait` or the lookup outlasts `longest`. */
+const untilAnswered = (
+  face: Promise<HeldFont | null>,
+  wait: number,
+  longest: number,
+) =>
   Promise.race([
-    promise,
-    new Promise<T>((resolve) => setTimeout(() => resolve(otherwise), ms)),
+    face,
+    new Promise<null>((resolve) => {
+      setTimeout(() => {
+        if (!answered) resolve(null);
+      }, wait);
+      setTimeout(() => resolve(null), longest);
+    }),
   ]);
 
 async function findFace(font: string, weight: number) {
@@ -120,6 +139,7 @@ async function findFace(font: string, weight: number) {
   if (!drawn) return null;
   for (const name of DEVICE_FACES[font]) {
     await ensureFont(`${LOCAL_FONT}${name}`, weight, '');
+    answered = true;
     const held: HeldFont = { kind: 'local', name };
     const print = printOf(`${weight} 100px "${heldFamily(held)}"`);
     if (print && samePrint(drawn, print)) return held;
@@ -145,5 +165,5 @@ export function deviceFace(
     face = findFace(String(font), w);
     found.set(key, face);
   }
-  return within(face, DEVICE_FACE_WAIT, null);
+  return untilAnswered(face, DEVICE_FACE_WAIT, DEVICE_FACE_LONGEST);
 }
