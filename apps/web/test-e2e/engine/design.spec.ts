@@ -485,6 +485,55 @@ test('blend if hides a layer where what is under it is bright', async ({
   expect(white(overWhite)).toBe(true);
 });
 
+test('Fill opacity hides what is on a layer but not its effects; its shadow is knocked out and multiplies', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffff00');
+  // A blue square, 140–260 px.
+  const { layerId } = await shape(page, {
+    placement: box(0.35, 0.35, 0.3, 0.3),
+    fill: '#0000ff',
+  });
+  const points: Point[] = [
+    [0.5, 0.5],
+    [0.34, 0.5],
+    [0.5, 0.66],
+  ];
+  // Fill 0 with a stroke: only the outline shows (a classic).
+  await setValues(page, layerId, {
+    styleFill: 0,
+    styleStroke: true,
+    styleStrokeColor: '#ff0000',
+    styleStrokeWidth: 2,
+  });
+  let [middle, left] = await colorsAt(page, points);
+  expect(middle).toEqual([255, 255, 0]);
+  expect(left).toEqual([255, 0, 0]);
+  // A cyan shadow 8 px down: multiplied over yellow it is green, and none
+  // of it shows through the square.
+  await setValues(page, layerId, {
+    styleStroke: false,
+    styleShadow: true,
+    styleShadowColor: '#00ffff',
+    styleShadowOpacity: 100,
+    styleShadowAngle: 90,
+    styleShadowDistance: 2,
+    styleShadowSize: 0,
+  });
+  let below: number[];
+  [middle, , below] = await colorsAt(page, points);
+  expect(below).toEqual([0, 255, 0]);
+  expect(middle).toEqual([255, 255, 0]);
+  await setValues(page, layerId, { styleShadowKnockout: false });
+  [middle] = await colorsAt(page, points);
+  expect(middle).toEqual([0, 255, 0]);
+  // Drawn normally, it is its own color.
+  await setValues(page, layerId, { styleShadowBlend: 'source-over' });
+  [, , below] = await colorsAt(page, points);
+  expect(below).toEqual([0, 255, 255]);
+});
+
 test('a layer’s style is its own values, each effect’s settings kept while off', async ({
   page,
 }) => {
