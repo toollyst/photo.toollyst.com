@@ -1,5 +1,5 @@
 import { animationOf } from '@photo/doc';
-import { renderEngine, withDensity } from '@photo/engine';
+import { pdfxFor, renderEngine, withDensity } from '@photo/engine';
 import { outputOf, projectFile, usePhotoStore } from '../../../entities/photo';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
@@ -44,13 +44,21 @@ async function latestResults(photoId: string) {
  */
 async function vectorFileOf(
   photoId: string,
-  format: 'svg' | 'pdf',
+  format: 'svg' | 'pdf' | 'pdfx',
 ): Promise<{ blob: Blob; name: string }> {
   const latest = await latestResults(photoId);
   if (!latest) throw new Error('This photo is not open.');
   const base = stripExtension(latest.photo.name);
   if (format === 'pdf') {
     return { blob: await renderEngine.vectorPdf(photoId), name: `${base}.pdf` };
+  }
+  if (format === 'pdfx') {
+    const { photo } = latest;
+    const pdfx = pdfxFor(photo.layout?.color, photo.info?.title || base);
+    return {
+      blob: await renderEngine.vectorPdf(photoId, pdfx),
+      name: `${base}-x4.pdf`,
+    };
   }
   const pages = await renderEngine.svg(photoId);
   if (pages.length === 1) return { blob: pages[0].blob, name: `${base}.svg` };
@@ -82,7 +90,8 @@ export async function downloadSvg(photoId: string) {
  * layers, with `comps` a ZIP of the file of each layer comp, with
  * `sets` a ZIP of the file of each data set, and with
  * `ase` its swatches as Adobe Swatch Exchange, with `cmyk` the image as a
- * CMYK TIFF separated for its color settings' press; with an image type
+ * CMYK TIFF separated for its color settings' press, with `pdfx` the
+ * vector PDF as PDF/X-4 for that press (Illustrator's preset); with an image type
  * (`image/png`…) the image in that format. For an agent that asks for the
  * result, and the export sheet.
  */
@@ -92,6 +101,7 @@ export async function exportedFile(
   format:
     | 'svg'
     | 'pdf'
+    | 'pdfx'
     | 'project'
     | 'psd'
     | 'gif'
@@ -104,7 +114,7 @@ export async function exportedFile(
     | ImageFormat
     | null = null,
 ): Promise<{ blob: Blob; name: string }> {
-  if (format === 'svg' || format === 'pdf') {
+  if (format === 'svg' || format === 'pdf' || format === 'pdfx') {
     return vectorFileOf(photoId, format);
   }
   if (format === 'project') return projectFile(photoId);
