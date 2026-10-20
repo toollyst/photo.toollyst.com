@@ -2342,4 +2342,48 @@ export const engine: Messages = {
   'Ambient light': '주변광',
   Highlight: '하이라이트',
   'Shading color': '음영 색',
+  // Dimension (Illustrator's Dimension tool)
+  Dimension: '치수',
+  'Measures and labels, as Illustrator’s Dimension tool does: a length between two points (aligned, across or down, with extension lines), the angle between two edges, or a circle’s radius or diameter, written in the units and scale you choose.':
+    '일러스트레이터의 치수 도구처럼 재고 적습니다: 두 점 사이의 길이(정렬·가로·세로, 보조선과 함께), 두 변 사이의 각도, 원의 반지름이나 지름을 고른 단위와 축척으로 씁니다.',
+  'Dimension type': '치수 종류',
+  Angular: '각도',
+  Measure: '재기',
+  Aligned: '정렬',
+  Across: '가로',
+  Down: '세로',
+  Diameter: '지름',
+  'Measured line': '잰 선',
+  'Linear: the two points measured. Angular: one edge. Radial: the circle’s middle, then a point on it.':
+    '선형: 잴 두 점. 각도: 한 변. 방사형: 원의 가운데, 그다음 원 위의 한 점.',
+  'Second edge': '다른 변',
+  'The other edge of the angle; the arc is round where the two edges meet.':
+    '각의 다른 변입니다. 호는 두 변이 만나는 곳을 둘러 그려집니다.',
+  'Linear: how far the dimension line is from what it measures (below 0, the other side). Angular: the arc’s radius. A share of the shorter side.':
+    '선형: 치수선이 잰 것에서 떨어진 거리(0보다 작으면 반대쪽). 각도: 호의 반지름. 짧은 변에 대한 비율입니다.',
+  Units: '단위',
+  'Pixels (px)': '픽셀(px)',
+  'Points (pt)': '포인트(pt)',
+  'Picas (pc)': '파이카(pc)',
+  'Inches (in)': '인치(in)',
+  'Centimeters (cm)': '센티미터(cm)',
+  'Millimeters (mm)': '밀리미터(mm)',
+  Resolution: '해상도',
+  'Pixels an inch, to write inches, centimeters and points.':
+    '인치당 픽셀 수입니다. 인치·센티미터·포인트로 쓸 때 씁니다.',
+  'Real units for each unit drawn: a plan at 1:100 is 100.':
+    '그린 단위 하나가 실제로 몇 단위인지입니다. 1:100 도면이면 100입니다.',
+  Decimals: '소수 자릿수',
+  'Show units': '단위 표시',
+  'Line color': '선 색',
+  'Line weight': '선 굵기',
+  'A share of the shorter side.': '짧은 변에 대한 비율입니다.',
+  Tick: '사선',
+  'End size': '끝 크기',
+  'Extension lines': '보조선',
+  'Lines from the points measured out to the dimension line.':
+    '잰 점에서 치수선까지 이어지는 선입니다.',
+  'Text position': '글자 위치',
+  Above: '위',
+  Below: '아래',
 };

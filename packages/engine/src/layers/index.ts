@@ -25,6 +25,7 @@ import { custom } from './custom/spec';
 import { cutout } from './cutout/spec';
 import type { LayerSpec } from './define';
 import { denoise } from './denoise/spec';
+import { dimension } from './dimension/spec';
 import { displace } from './displace/spec';
 import { distort } from './distort/spec';
 import { dodge } from './dodge/spec';
@@ -201,6 +202,7 @@ export const layerSpecs = {
   path,
   shape,
   graph,
+  dimension,
   paint,
   text,
   split,

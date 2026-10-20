@@ -25,6 +25,7 @@ import { renderCustom } from './custom/render';
 import { renderCutout } from './cutout/render';
 import type { LayerRenderer } from './define';
 import { renderDenoise } from './denoise/render';
+import { renderDimension } from './dimension/render';
 import { renderDisplace } from './displace/render';
 import { renderDistort } from './distort/render';
 import { renderDodge } from './dodge/render';
@@ -199,6 +200,7 @@ export const renderers: {
   path: renderPath,
   shape: renderShape,
   graph: renderGraph,
+  dimension: renderDimension,
   paint: renderPaint,
   text: renderText,
   split: renderSplit,

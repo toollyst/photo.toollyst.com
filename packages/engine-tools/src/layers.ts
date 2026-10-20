@@ -69,6 +69,7 @@ import {
   PipetteIcon,
   RainbowIcon,
   Repeat2Icon,
+  RulerDimensionLineIcon,
   ScaleIcon,
   ScanBoxIcon,
   ScanEyeIcon,
@@ -300,6 +301,12 @@ const LOOKS: Partial<Record<string, Look>> = {
     icon: ChartColumnBigIcon,
     lead: (values, t) =>
       t(optionLabel(layerSpecs.graph.props.graph, values.graph)),
+  },
+  dimension: {
+    name: 'Dimension',
+    icon: RulerDimensionLineIcon,
+    lead: (values, t) =>
+      t(optionLabel(layerSpecs.dimension.props.dimension, values.dimension)),
   },
   fill: {
     name: 'Color fill',
