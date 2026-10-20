@@ -64,6 +64,53 @@ const transform = (page: Page, ids: string[], args: Record<string, unknown>) =>
     ...args,
   });
 
+test('a vector mask moves and turns with its layer', async ({ page }) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffffff');
+  const { stepId, layerId } = await rect(page, box(0.1, 0.1, 0.3, 0.3));
+  // Only the rectangle's bottom half shows.
+  const corner = (x: number, y: number) => ({ x, y, in: null, out: null });
+  await call(page, 'set_values', {
+    photoId: null,
+    stepId,
+    values: {
+      mask: 'path',
+      maskFeather: 0,
+      maskPath: [
+        {
+          closed: true,
+          points: [
+            corner(0, 0.25),
+            corner(1, 0.25),
+            corner(1, 1),
+            corner(0, 1),
+          ],
+        },
+      ],
+    },
+    props: null,
+  });
+  const red = ([r, g]: number[]) => r > 200 && g < 60;
+  await transform(page, [layerId], { by: [0.5, 0] });
+  const [top, bottom, left] = await colorsAt(page, [
+    [0.75, 0.15],
+    [0.75, 0.35],
+    [0.25, 0.35],
+  ]);
+  expect(red(top)).toBe(false);
+  expect(red(bottom)).toBe(true);
+  expect(red(left)).toBe(false);
+
+  // Turned upside down, its shown half is on top.
+  await transform(page, [stepId], { rotate: 180 });
+  const [over, under] = await colorsAt(page, [
+    [0.75, 0.15],
+    [0.75, 0.35],
+  ]);
+  expect(red(over)).toBe(true);
+  expect(red(under)).toBe(false);
+});
+
 test.describe('several as one', () => {
   test('moved together in one undo, sizes kept', async ({ page }) => {
     await start(page);
