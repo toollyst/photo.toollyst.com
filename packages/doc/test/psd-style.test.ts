@@ -455,7 +455,7 @@ describe('Knockout and Photoshop files', () => {
   });
 });
 
-describe('Noise, glow technique and the satin contour in Photoshop files', () => {
+describe('Noise, glow technique and range and the satin contour in Photoshop files', () => {
   it('go out and come back the same', () => {
     const style = layerStyle({
       styleShadow: true,
@@ -463,8 +463,10 @@ describe('Noise, glow technique and the satin contour in Photoshop files', () =>
       styleGlow: true,
       styleGlowTechnique: 'precise',
       styleGlowNoise: 35,
+      styleGlowRange: 30,
       styleInnerGlow: true,
       styleInnerGlowNoise: 5,
+      styleInnerGlowRange: 80,
       styleSatin: true,
       styleSatinContour: 'gaussian',
     });

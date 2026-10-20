@@ -109,6 +109,10 @@ export type PsdGlow = PsdEffect & {
   /** 0–1. */
   noise?: number;
   technique?: 'softer' | 'precise';
+  /** 0–1. */
+  range?: number;
+  /** 0–1. */
+  jitter?: number;
 };
 
 type PsdStroke = PsdEffect & {

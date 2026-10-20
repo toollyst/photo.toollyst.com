@@ -75,6 +75,12 @@ function contourFromPsd(
 const noiseFromPsd = (noise: number | undefined) =>
   noise && noise > 0 ? { noise: Math.round(noise * 100) } : {};
 
+/** A glow's Range from a file's 0–1, kept when not 50 %. */
+const rangeFromPsd = (range: number | undefined) => {
+  const value = range === undefined ? 50 : Math.round(range * 100);
+  return value !== 50 ? { range: Math.max(1, Math.min(100, value)) } : {};
+};
+
 /** A satin's contour, kept when not Linear (its sheen as it was). */
 const satinContour = (contour: string) =>
   contour === 'linear' ? {} : { contour };
@@ -169,6 +175,7 @@ export function styleFromPsd(
     contour: contourFromPsd(glow.contour, skip),
     ...noiseFromPsd(glow.noise),
     ...(glow.technique === 'precise' ? { precise: true } : {}),
+    ...rangeFromPsd(glow.range),
   });
 
   const style: LayerStyle = {};
@@ -355,6 +362,8 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     contour: contourToPsd(each.contour),
     noise: (each.noise ?? 0) / 100,
     technique: each.precise ? 'precise' : 'softer',
+    range: (each.range ?? 50) / 100,
+    jitter: (each.jitter ?? 0) / 100,
   });
   const { dropShadow, innerShadow, outerGlow, innerGlow, stroke } = style;
   const { gradientOverlay, satin, bevel } = style;
