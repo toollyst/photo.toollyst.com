@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addMotion,
+  addTransition,
   audioMix,
   momentKey,
   placeAudio,
@@ -440,5 +441,103 @@ describe('clip speed', () => {
     expect(timelineOf(slow)?.timeline.duration).toBe(16);
     expect(setClipSpeed(slow, stepId, 25)).toBeNull();
     expect(setClipSpeed(slow, 'nothing', 50)).toBeNull();
+  });
+});
+
+describe('transitions', () => {
+  /** Two shapes on their own layers, one clip after the other: 0–2, 2–4. */
+  function twoClips() {
+    const a = layered(EMPTY, 'layer:shape', { values: { fill: '#ff0000' } });
+    const b = layered(a.photo, 'layer:shape', { values: { fill: '#0000ff' } });
+    const layerOf = (photo: typeof b.photo, id: string) =>
+      photo.steps.find((step) => step.id === id)?.groupId as string;
+    const first = layerOf(b.photo, a.id);
+    const second = layerOf(b.photo, b.id);
+    let photo = after(b.photo, setTrack(b.photo, first, { end: 2 }));
+    photo = after(photo, setTrack(photo, second, { start: 2, end: 4 }));
+    photo = after(photo, setTimeline(photo, { duration: 4 }));
+    return { photo, first, second };
+  }
+
+  it('fades a clip with black: covered by black as it fades, never see-through', () => {
+    const { photo, first } = twoClips();
+    const edit = addTransition(photo, first, {
+      kind: 'fade-black',
+      at: 'end',
+      seconds: 1,
+    });
+    expect(edit?.label).toBe('Add transition');
+    const faded = after(photo, edit);
+    expect(
+      timelineOf(faded)?.timeline.tracks.find((t) => t.id === first),
+    ).toMatchObject({ end: 2, fadeOut: 1, fadeOutColor: '#000000' });
+    const board = (t: number) =>
+      timelineDocument(faded, t).steps.find(
+        (step) => step.groupId === first && step.toolId === 'layer:board',
+      )?.values;
+    expect(board(1.5)).toMatchObject({
+      opacity: 100,
+      styleOverlay: true,
+      styleOverlayColor: '#000000',
+      styleOverlayOpacity: 50,
+    });
+    expect(board(0.5)?.styleOverlay).not.toBe(true);
+    // A shape alone on its layer, tracked itself, is covered the same way.
+    const a = layered(EMPTY, 'layer:shape', { values: { fill: '#ff0000' } });
+    const alone = after(
+      a.photo,
+      addTransition(a.photo, a.id, {
+        kind: 'fade-white',
+        at: 'start',
+        seconds: 2,
+      }),
+    );
+    const own = timelineDocument(alone, 0.5).steps;
+    expect(
+      own.find((step) => step.toolId === 'layer:board')?.values,
+    ).toMatchObject({ styleOverlayColor: '#ffffff', styleOverlayOpacity: 75 });
+    expect(own.find((step) => step.id === a.id)?.values.opacity).toBe(100);
+    // A plain fade goes back to what is under it.
+    const plain = after(
+      faded,
+      addTransition(faded, first, { kind: 'fade', at: 'end', seconds: 1 }),
+    );
+    expect(board(1.5)?.styleOverlay).toBe(true);
+    expect(
+      timelineDocument(plain, 1.5).steps.find(
+        (step) => step.groupId === first && step.toolId === 'layer:board',
+      )?.values,
+    ).toMatchObject({ opacity: 50 });
+  });
+
+  it('cross fades two clips: they overlap about the cut, the upper fades across', () => {
+    const { photo, first, second } = twoClips();
+    const crossed = after(
+      photo,
+      addTransition(photo, second, {
+        kind: 'cross-fade',
+        at: 'start',
+        seconds: 1,
+      }),
+    );
+    const tracks = timelineOf(crossed)?.timeline.tracks ?? [];
+    expect(tracks.find((t) => t.id === first)).toEqual({
+      id: first,
+      end: 2.5,
+    });
+    expect(tracks.find((t) => t.id === second)).toEqual({
+      id: second,
+      start: 1.5,
+      end: 4,
+      fadeIn: 1,
+    });
+    // Nothing next to the first clip's start.
+    expect(
+      addTransition(crossed, first, {
+        kind: 'cross-fade',
+        at: 'start',
+        seconds: 1,
+      }),
+    ).toBeNull();
   });
 });

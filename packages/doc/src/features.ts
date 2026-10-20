@@ -800,6 +800,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'transition',
+    name: 'Transition',
+    description:
+      'Fades a clip in or out (to what is under it, or with black, white or a color), or cross fades it with the clip next to it.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+  },
+  {
     id: 'keyframe',
     name: 'Keyframe',
     description:

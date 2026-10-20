@@ -1,6 +1,7 @@
 import {
   defaultValues,
   getLayerSpec,
+  MAX_DURATION,
   normalizeValue,
   type Size,
   type TimeKey,
@@ -170,6 +171,9 @@ export type TrackChange = {
   end?: number | null;
   fadeIn?: number | null;
   fadeOut?: number | null;
+  /** The colors it fades in from and out to (#rrggbb); null, what is under it. */
+  fadeInColor?: string | null;
+  fadeOutColor?: string | null;
   /** Each channel's keys, all of them; null or [] takes them away. */
   keys?: Partial<Record<TrackChannel, TimeKey[] | null>>;
 };
@@ -197,7 +201,14 @@ export function setTrack(
       : null;
   }
   const next: Record<string, unknown> = { ...(before ?? { id }) };
-  for (const field of ['start', 'end', 'fadeIn', 'fadeOut'] as const) {
+  for (const field of [
+    'start',
+    'end',
+    'fadeIn',
+    'fadeOut',
+    'fadeInColor',
+    'fadeOutColor',
+  ] as const) {
     const value = change[field];
     if (value === null) delete next[field];
     else if (value !== undefined) next[field] = value;
@@ -370,16 +381,46 @@ export function timelineDocument(
           };
       continue;
     }
-    const opacity = (state.opacity ?? opacityOf(shown, track.id)) * state.fade;
+    const target = group ? ownStepOf(shown, track.id)?.id : track.id;
+    // A layer fading with a color is covered by it (its color overlay):
+    // the layer itself, or the one a step is alone on. Otherwise it fades
+    // to what is under it.
+    const color =
+      state.fading === 'in'
+        ? track.fadeInColor
+        : state.fading === 'out'
+          ? track.fadeOutColor
+          : undefined;
+    const covered = color
+      ? group
+        ? target
+        : step && soleOnLayer(shown, step)
+      : undefined;
+    const opacity =
+      (state.opacity ?? opacityOf(shown, track.id)) *
+      (covered ? 1 : state.fade);
     if (state.opacity !== null || state.fade < 1) {
-      const target = group ? ownStepOf(shown, track.id)?.id : track.id;
       shown = {
         ...shown,
-        steps: shown.steps.map((each) =>
-          each.id === target
-            ? withOpacity(each, Math.round(opacity * 100) / 100)
-            : each,
-        ),
+        steps: shown.steps.map((each) => {
+          let next =
+            each.id === target
+              ? withOpacity(each, Math.round(opacity * 100) / 100)
+              : each;
+          if (each.id === covered) {
+            next = {
+              ...next,
+              values: {
+                ...next.values,
+                styleOverlay: true,
+                styleOverlayColor: color,
+                styleOverlayOpacity: Math.round((1 - state.fade) * 1000) / 10,
+                styleOverlayBlend: 'source-over',
+              },
+            };
+          }
+          return next;
+        }),
       };
     }
     const scale = state.scale / 100;
@@ -403,6 +444,16 @@ export function timelineDocument(
     }
   }
   return withStills(shown, stills);
+}
+
+/** The layer's own step when `step` is the only thing on its layer. */
+function soleOnLayer(photo: PhotoDocument, step: Step): string | undefined {
+  const layer = step.groupId;
+  if (!layer || !photo.groups[layer]?.board) return undefined;
+  const on = photo.steps.filter(
+    (each) => each.groupId === layer && each.toolId !== 'layer:board',
+  );
+  return on.length === 1 ? ownStepOf(photo, layer)?.id : undefined;
 }
 
 /** Video layers showing the frames `stills` gives them (step id → asset id). */
@@ -780,4 +831,118 @@ export function setClipSpeed(
     },
   ]);
   return edit ? { ...edit, label: 'Clip speed' } : null;
+}
+
+/** Photoshop's transitions: fade (to what is under), with black, white or a color, or cross fade. */
+export const TRANSITIONS = [
+  'fade',
+  'fade-black',
+  'fade-white',
+  'fade-color',
+  'cross-fade',
+] as const;
+export type Transition = (typeof TRANSITIONS)[number];
+
+export type TransitionChange = {
+  kind: Transition;
+  /** Which end of the clip. */
+  at: 'start' | 'end';
+  seconds: number;
+  /** fade-color: the color (#rrggbb). */
+  color?: string;
+};
+
+/** Where a layer is in the stack: the place of its first step. */
+function stackIndex(photo: PhotoDocument, id: string): number {
+  return photo.steps.findIndex(
+    (step) =>
+      step.id === id || groupChain(photo.groups, step.groupId).includes(id),
+  );
+}
+
+/**
+ * A transition at one end of the clip of `id`, as Photoshop's: a fade (to
+ * what is under it, or with black, white or a color), or a cross fade with
+ * the clip that ends where
+ * it starts (or starts where it ends): the two overlap by `seconds` about
+ * the cut and the one on top fades across. One undo; null when there is
+ * no such clip next to it.
+ */
+export function addTransition(
+  photo: PhotoDocument,
+  id: string,
+  { kind, at, seconds, color }: TransitionChange,
+): Edit | null {
+  const length =
+    Math.round(Math.min(MAX_DURATION, Math.max(0, seconds)) * 1000) / 1000;
+  if (!(length > 0)) return null;
+  const done = (edit: Edit | null) =>
+    edit ? { ...edit, label: 'Add transition' } : null;
+  if (kind !== 'cross-fade') {
+    const fadeColor =
+      kind === 'fade-black'
+        ? '#000000'
+        : kind === 'fade-white'
+          ? '#ffffff'
+          : kind === 'fade-color'
+            ? (color ?? '#000000')
+            : null;
+    return done(
+      setTrack(
+        photo,
+        id,
+        at === 'start'
+          ? { fadeIn: length, fadeInColor: fadeColor }
+          : { fadeOut: length, fadeOutColor: fadeColor },
+      ),
+    );
+  }
+  const found = timelineOf(photo);
+  if (!found || id === VIEW_TRACK) return null;
+  const { tracks, duration } = found.timeline;
+  const span = (track: TimelineTrack) => ({
+    track,
+    start: track.start ?? 0,
+    end: Math.min(track.end ?? duration, duration),
+  });
+  const me = tracks.find((track) => track.id === id);
+  if (!me) return null;
+  const mine = span(me);
+  const cut = at === 'start' ? mine.start : mine.end;
+  // The clip on the other side of the cut: the nearest that touches it.
+  const other = tracks
+    .filter(
+      (track) =>
+        track.id !== id &&
+        track.id !== VIEW_TRACK &&
+        stackIndex(photo, track.id) >= 0,
+    )
+    .map(span)
+    .map((each) => ({
+      ...each,
+      gap: Math.abs((at === 'start' ? each.end : each.start) - cut),
+    }))
+    .filter((each) => each.gap < 0.05)
+    .sort((a, b) => a.gap - b.gap)[0];
+  if (!other) return null;
+  const [first, second] = at === 'start' ? [other, mine] : [mine, other];
+  const half = length / 2;
+  const upper =
+    stackIndex(photo, first.track.id) > stackIndex(photo, second.track.id)
+      ? first
+      : second;
+  return done(
+    chained(photo, [
+      (now) =>
+        setTrack(now, first.track.id, {
+          end: Math.round((cut + half) * 1000) / 1000,
+          ...(upper === first ? { fadeOut: length, fadeOutColor: null } : {}),
+        }),
+      (now) =>
+        setTrack(now, second.track.id, {
+          start: Math.max(0, Math.round((cut - half) * 1000) / 1000),
+          ...(upper === second ? { fadeIn: length, fadeInColor: null } : {}),
+        }),
+    ]),
+  );
 }
