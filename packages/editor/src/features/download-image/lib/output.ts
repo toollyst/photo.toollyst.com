@@ -175,29 +175,35 @@ export async function exportedFile(
       name: `${base}.${extensionFor(document.blob.type)}`,
     };
   }
+  // What the person said about it goes in each file (XMP), as Lightroom
+  // does, and its resolution, as Photoshop's Image Size.
+  const finished = async (blob: Blob) =>
+    withResolution(
+      await withInfo(blob, latest.photo.info),
+      latest.photo.layout?.ppi,
+    );
   const tiles = latest.results?.tiles ?? [];
   // One artboard is the file on its own.
   if (tiles.length === 1) {
-    return { blob: tiles[0].blob, name: tileFileName(base, 0, tiles[0]) };
+    return {
+      blob: await finished(tiles[0].blob),
+      name: tileFileName(base, 0, tiles[0]),
+    };
   }
   if (tiles.length > 1) {
     const blob = await createZip(
-      tiles.map((tile, index) => ({
-        name: tileFileName(base, index, tile),
-        blob: tile.blob,
-      })),
+      await Promise.all(
+        tiles.map(async (tile, index) => ({
+          name: tileFileName(base, index, tile),
+          blob: await finished(tile.blob),
+        })),
+      ),
     );
     return { blob, name: `${base}.zip` };
   }
   const output = outputOf(latest.photo, latest.results).blob;
-  // What the person said about it goes in the file (XMP), as Lightroom does,
-  // and its resolution, as Photoshop's Image Size.
-  const blob = await withResolution(
-    await withInfo(
-      await fileFor(latest.photo, output, saveFor, format ?? undefined),
-      latest.photo.info,
-    ),
-    latest.photo.layout?.ppi,
+  const blob = await finished(
+    await fileFor(latest.photo, output, saveFor, format ?? undefined),
   );
   return { blob, name: `${base}-output.${extensionFor(blob.type)}` };
 }

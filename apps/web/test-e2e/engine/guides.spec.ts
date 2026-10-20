@@ -7,6 +7,7 @@ import {
   near,
   newCanvas,
   start,
+  unzip,
 } from './agent';
 
 /*
@@ -63,6 +64,28 @@ test('the resolution goes into exported PNG and JPEG files', async ({
   const jpeg = await exported(page);
   expect(jpeg.mimeType).toBe('image/jpeg');
   expect(density(jpeg.bytes)).toBe(300);
+});
+
+test('each artboard’s file says the resolution too', async ({ page }) => {
+  await start(page);
+  await call(page, 'new_canvas', {
+    width: 300,
+    height: 200,
+    background: '#ffffff',
+    name: null,
+    pages: 2,
+    gap: 0,
+  });
+  await call(page, 'guides', {
+    ...NONE,
+    action: 'settings',
+    settings: { ppi: 300 },
+  });
+  const zip = await exported(page);
+  expect(zip.mimeType).toBe('application/zip');
+  const files = unzip(zip.bytes);
+  expect(files).toHaveLength(2);
+  expect(files.map((file) => density(file.bytes))).toEqual([300, 300]);
 });
 
 test('guides in units, laid out, kept, and moved with the canvas', async ({
