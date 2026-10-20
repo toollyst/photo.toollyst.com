@@ -143,8 +143,11 @@ export {
   warpStep,
 } from './distort';
 export type {
+  DataSet,
   DocumentLayout,
   DocumentLibrary,
+  DocumentVariable,
+  DocumentVariables,
   LayerComp,
   NamedStyle,
   PhotoDocument,
@@ -685,6 +688,20 @@ export {
   transformOf,
   transformOne,
 } from './transform-each';
+export {
+  addDataSet,
+  applyDataSet,
+  changeDataSet,
+  dataSetOf,
+  defineVariable,
+  importDataSets,
+  MAX_DATA_SETS,
+  MAX_VARIABLES,
+  removeDataSet,
+  removeVariable,
+  renameVariable,
+  variableOf,
+} from './variables';
 export {
   DOCUMENT_VERSION,
   MIGRATIONS,

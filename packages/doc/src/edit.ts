@@ -13,6 +13,7 @@ import { getTool } from '@photo/engine-tools';
 import type {
   DocumentLayout,
   DocumentLibrary,
+  DocumentVariables,
   LayerComp,
   PhotoDocument,
   SavedChannel,
@@ -55,6 +56,8 @@ export type Edit<Result = undefined> = {
   layout?: DocumentLayout;
   /** The layer comps after it: left out, they stay. */
   comps?: LayerComp[];
+  /** The variables and data sets after it: left out, they stay. */
+  variables?: DocumentVariables;
   /** Edits with the same key close together merge into one undo entry. */
   key?: string;
   /**
@@ -179,11 +182,18 @@ export function chained(
 
 /**
  * What a document keeps beside its layers (saved selections, swatches and
- * styles, guides and the layout, layer comps): never drawn, kept with
+ * styles, guides and the layout, layer comps, variables and data sets):
+ * never drawn, kept with
  * undo, proposals and files. A new kind is a name here, its field on
  * `PhotoDocument` and `Edit`, and its reading in `readDocument`.
  */
-export const KEPT = ['channels', 'library', 'layout', 'comps'] as const;
+export const KEPT = [
+  'channels',
+  'library',
+  'layout',
+  'comps',
+  'variables',
+] as const;
 export type KeptKey = (typeof KEPT)[number];
 export type Kept = Pick<PhotoDocument, KeptKey>;
 
@@ -209,6 +219,7 @@ export function allKept(document: Partial<Kept>): Required<Kept> {
     library: document.library ?? {},
     layout: document.layout ?? {},
     comps: document.comps ?? [],
+    variables: document.variables ?? {},
   };
 }
 

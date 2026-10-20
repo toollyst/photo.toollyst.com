@@ -101,6 +101,41 @@ export type PhotoDocument = {
   layout?: DocumentLayout;
   /** Layer comps: how the layers were, by name, to bring back. */
   comps?: LayerComp[];
+  /** Variables on layers and the data sets that fill them (Photoshop's). */
+  variables?: DocumentVariables;
+};
+
+/**
+ * What a variable changes on its layer: whether it shows (any layer), its
+ * words (a text layer) or its picture (an image layer: one of the open
+ * photos).
+ */
+export type VariableKind = 'visibility' | 'text' | 'picture';
+
+/** A variable (Photoshop's Image › Variables): a named value of one layer. */
+export type DocumentVariable = {
+  id: string;
+  name: string;
+  kind: VariableKind;
+  /** The step or layer (group) id it changes. */
+  layer: string;
+};
+
+/**
+ * A data set: a value for each variable, by variable id: shown or not for
+ * visibility, words for text, a photo (its id or name) for a picture.
+ * Variables it has no value for stay as they are.
+ */
+export type DataSet = {
+  id: string;
+  name: string;
+  values: Record<string, string | boolean>;
+};
+
+/** A document's variables and data sets: kept beside its layers, never drawn. */
+export type DocumentVariables = {
+  list?: DocumentVariable[];
+  sets?: DataSet[];
 };
 
 /**

@@ -9,8 +9,11 @@ import {
   runStyle,
 } from '@photo/engine';
 import type {
+  DataSet,
   DocumentLayout,
   DocumentLibrary,
+  DocumentVariable,
+  DocumentVariables,
   LayerComp,
   NamedStyle,
   PhotoDocument,
@@ -32,7 +35,7 @@ import { cleanParents } from './read';
  */
 
 /** The shape of a document as this version of the app writes it. */
-export const DOCUMENT_VERSION = 7;
+export const DOCUMENT_VERSION = 8;
 
 /** A document as it is kept: its shape's version, then its steps and groups. */
 export type SavedDocument = PhotoDocument & { version: number };
@@ -156,6 +159,9 @@ export const MIGRATIONS: Record<number, Migration> = {
         : {}),
     };
   },
+  // Variables and data sets (2026-10-20, `variables`): none were before.
+  // An older app would leave them out.
+  7: (document) => document,
 };
 
 /** The layer style effects that are on, with the blend they were drawn with before they had one. */
@@ -347,6 +353,42 @@ function compsOf(kept: unknown): LayerComp[] {
   });
 }
 
+/** Variables and data sets as kept: variables of a known kind on a layer id, sets' values of the right kind for variables there are. */
+function variablesOf(kept: unknown): DocumentVariables {
+  if (!isObject(kept)) return {};
+  const kinds = new Set(['visibility', 'text', 'picture']);
+  const list = namedOf<DocumentVariable>(kept.list, (item) =>
+    kinds.has(String(item.kind)) && typeof item.layer === 'string'
+      ? {
+          id: item.id as string,
+          name: nameOf(item, 'variable'),
+          kind: item.kind as DocumentVariable['kind'],
+          layer: item.layer,
+        }
+      : null,
+  );
+  const kindOf = new Map(list.map((each) => [each.id, each.kind]));
+  const sets = namedOf<DataSet>(kept.sets, (item) => ({
+    id: item.id as string,
+    name: nameOf(item, 'Data Set'),
+    values: byId(item.values, (value) => value) as Record<
+      string,
+      string | boolean
+    >,
+  })).map((set) => ({
+    ...set,
+    values: Object.fromEntries(
+      Object.entries(set.values).filter(([id, value]) => {
+        const kind = kindOf.get(id);
+        return kind === 'visibility'
+          ? typeof value === 'boolean'
+          : !!kind && typeof value === 'string';
+      }),
+    ),
+  }));
+  return { list, sets };
+}
+
 /** Saved selections as kept: those that still read, under unique ids. */
 function channelsOf(kept: unknown): SavedChannel[] {
   if (!Array.isArray(kept)) return [];
@@ -437,6 +479,7 @@ export function readDocument(
       library: libraryOf(document.library),
       layout: layoutOf(document.layout),
       comps: compsOf(document.comps),
+      variables: variablesOf(document.variables),
     }),
   };
 }
