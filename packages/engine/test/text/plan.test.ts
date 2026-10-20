@@ -195,6 +195,40 @@ describe('planning text', () => {
     expect(made.hidden).toBe(2);
   });
 
+  it('runs text on a closed path past its start, as in Illustrator', () => {
+    // Around the box (800 by 250): 2100 px, from its top left corner.
+    const around = [
+      {
+        closed: true,
+        points: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 1, y: 1 },
+          { x: 0, y: 1 },
+        ],
+      },
+    ];
+    // Started just before the end, the second letter goes on along the top.
+    const seam = plan({ text: 'AB', path: around, pathStart: 99 });
+    expect(seam.hidden).toBe(0);
+    expect(seam.pieces?.[1].x).toBeCloseTo(-400 + 16.5 - 12.5, 6);
+    // Centred: across the loop from where it starts, down the right side.
+    const centred = plan({ text: 'AB', path: around, align: 'center' });
+    expect(centred.hidden).toBe(0);
+    expect(
+      centred.pieces?.every((piece) => Math.abs(piece.x - 400) < 1e-6),
+    ).toBe(true);
+    // Right: ending where it starts, up the left side.
+    const right = plan({ text: 'AB', path: around, align: 'right' });
+    expect(right.hidden).toBe(0);
+    expect(right.pieces?.every((piece) => Math.abs(piece.x + 400) < 1e-6)).toBe(
+      true,
+    );
+    // Longer than the loop: what goes round onto itself is left out.
+    const long = plan({ text: 'A'.repeat(90), path: around, pathStart: 50 });
+    expect(long.hidden).toBe(6);
+  });
+
   it('stands letters as the path effect says', () => {
     const slope = [
       {

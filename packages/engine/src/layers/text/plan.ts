@@ -345,7 +345,10 @@ function planOnPath(
   const total = offset - (runs.at(-1)?.spacing ?? 0);
   const { length } = walk;
   const from = (length * Number(props.pathStart ?? 0)) / 100;
-  const room = length - from;
+  // Around a closed path the text runs on past its start, as in
+  // Illustrator: the whole loop is room, and it ends where it began.
+  const room = walk.closed ? length : length - from;
+  const end = from + room;
   const align: TextPlan['align'] =
     props.align === 'right' || props.align === 'center' ? props.align : 'left';
   // Too long to fit sets it from the start; what runs past the end is left out.
@@ -353,7 +356,7 @@ function planOnPath(
     total > room || align === 'left'
       ? from
       : align === 'right'
-        ? length - total
+        ? end - total
         : from + (room - total) / 2;
   const flip = props.pathFlip === true;
   const at = (distance: number) => {
@@ -380,7 +383,7 @@ function planOnPath(
     const mid = start + along;
     if (/\s/.test(char)) continue;
     // A letter whose middle is off the path is not drawn.
-    if (mid < from - 1e-6 || mid > length + 1e-6) {
+    if (mid < from - 1e-6 || mid > end + 1e-6) {
       hidden += 1;
       continue;
     }
