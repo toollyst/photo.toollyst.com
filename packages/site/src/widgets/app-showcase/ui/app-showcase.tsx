@@ -203,7 +203,7 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
 
         <div
           ref={body}
-          className="relative h-[clamp(30rem,58vw,44rem)] bg-[radial-gradient(var(--dot)_1px,transparent_1.2px)] bg-size-[22px_22px]"
+          className="relative h-[clamp(30rem,58vw,44rem)] max-sm:h-[36rem] bg-[radial-gradient(var(--dot)_1px,transparent_1.2px)] bg-size-[22px_22px]"
         >
           {/* The layers so far, the newest on top. */}
           <div className="absolute top-4 left-4 z-10 grid w-max min-w-52 grid-cols-1 gap-0.5 rounded-2xl border border-border bg-glass p-1.5 text-[13px] backdrop-blur-xl max-lg:hidden">
@@ -232,7 +232,8 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
 
           {/* Every picture of this sample, one shown; the next sample's
               first is loaded already, so nothing blanks between them. */}
-          <div className="absolute inset-x-4 top-6 bottom-[clamp(11rem,34%,15rem)] lg:inset-x-72">
+          {/* Above the words: on a phone the request takes two lines. */}
+          <div className="absolute inset-x-4 top-6 bottom-[clamp(11rem,34%,15rem)] max-sm:bottom-64 lg:inset-x-72">
             {sample.steps.map((shown, index) => (
               <Image
                 key={`${sample.id}:${shown.name}`}
