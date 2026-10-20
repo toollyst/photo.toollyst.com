@@ -190,7 +190,15 @@ export function arrowheads(
     end,
     width,
     scale = 1,
-  }: { start: Arrowhead; end: Arrowhead; width: number; scale?: number },
+    endScale = scale,
+  }: {
+    start: Arrowhead;
+    end: Arrowhead;
+    width: number;
+    scale?: number;
+    /** The end's own size; the start's when left out. */
+    endScale?: number;
+  },
 ): PathData {
   if ((start === 'none' && end === 'none') || width <= 0) return [];
   return path.flatMap((subpath) => {
@@ -199,7 +207,14 @@ export function arrowheads(
       const kind = which === 'start' ? start : end;
       const found = kind === 'none' ? null : endOf(subpath, which);
       const head =
-        found && arrowhead(kind, found.at, found.direction, width, scale);
+        found &&
+        arrowhead(
+          kind,
+          found.at,
+          found.direction,
+          width,
+          which === 'start' ? scale : endScale,
+        );
       return head ? [head] : [];
     });
   });

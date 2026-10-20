@@ -1,3 +1,4 @@
+import { alignedDashes } from '../core/dash-align';
 import { dashPattern, type Fill } from '../core/paint-geometry';
 import { strokeLoops } from '../core/stroke-outline';
 import {
@@ -112,6 +113,12 @@ export function outlineProps({
     gap2: length('Gap 2', 0),
     dash3: length('Dash 3', 0),
     gap3: length('Gap 3', 0),
+    dashAlign: prop.boolean({
+      label: 'Align dashes to corners',
+      hint: 'Fits the dashes between corners and ends, a little longer or shorter, so a dash sits on every corner and both ends. Only on an outline over the edge.',
+      default: false,
+      visible: (values) => stroked(values) && values.dash !== 'solid',
+    }),
     cap: prop.select({
       label: 'Ends',
       hint: 'How the outline ends, and each dash: flat at the end, round, or square past it.',
@@ -192,6 +199,16 @@ export function outlineProps({
       slider: true,
       visible: arrowed,
     }),
+    arrowEndSize: prop.number({
+      label: 'End arrow size',
+      hint: 'The end’s own size; 0 is the same as the start’s.',
+      default: 0,
+      min: 0,
+      max: 500,
+      unit: '%',
+      slider: true,
+      visible: arrowed,
+    }),
     ...brushProps(stroked),
   };
 }
@@ -249,6 +266,24 @@ export function strokeOf(
 }
 
 /**
+ * With its dashes aligned to corners, the line a stroke draws solid: its
+ * dashes as open pieces of `path`; null when they aren't (a solid line,
+ * or an outline inside or outside the edge).
+ */
+function alignedLine(
+  values: Values,
+  path: PathData,
+  stroke: VectorStroke,
+): PathData | null {
+  if (values.dashAlign !== true || !stroke.dashes || stroke.align) return null;
+  return alignedDashes(path, stroke.dashes);
+}
+
+/** A stroke without its dashes, to draw pieces that are dashes already. */
+const solid = ({ dashes: _dashes, ...stroke }: VectorStroke): VectorStroke =>
+  stroke;
+
+/**
  * A layer's stroke on `path` (pixels) as filled outlines (nonzero): its
  * width (and width profile), dashes, corners and ends, and its arrowheads
  * apart. What Distort Appearance bends, drawn or expanded.
@@ -262,6 +297,7 @@ export function strokeOutlines(
   const profile = (values.widthProfile ?? 'uniform') as WidthProfile;
   const points = (values.widthPoints ?? []) as WidthPoint[];
   const geometry = strokeOf(values, width, short, { corners, closed });
+  const pieces = alignedLine(values, path, geometry);
   const strokes = isVariableWidth(profile, points)
     ? [
         variableStroke(
@@ -271,7 +307,7 @@ export function strokeOutlines(
           geometry.cap ?? 'butt',
         ),
       ]
-    : strokeLoops(path, geometry);
+    : strokeLoops(pieces ?? path, pieces ? solid(geometry) : geometry);
   return { strokes, arrows: arrowsOf(values, path, width) };
 }
 
@@ -286,6 +322,8 @@ export function arrowsOf(
     end: (values.arrowEnd ?? 'none') as Arrowhead,
     width,
     scale: (Number(values.arrowSize) || 100) / 100,
+    endScale:
+      (Number(values.arrowEndSize) || Number(values.arrowSize) || 100) / 100,
   });
 }
 
@@ -390,6 +428,20 @@ export function strokedMarks(
         }
       : {}),
   };
+  const pieces = mark.stroke ? alignedLine(values, path, mark.stroke) : null;
+  if (pieces && mark.stroke) {
+    // The dashes are pieces of the line, stroked solid over the fill.
+    const { stroke, ...filled } = mark;
+    return [
+      filled,
+      {
+        trace: (to) => tracePath(to, pieces, (point) => point),
+        fill: { type: 'none' },
+        stroke: solid(stroke),
+      },
+      ...arrowMarks(values, path, width, color),
+    ];
+  }
   const marks = [mark];
   if (varies) {
     const cap =
@@ -406,13 +458,25 @@ export function strokedMarks(
       outline: true,
     });
   }
-  const arrows = width > 0 ? arrowsOf(values, path, width) : [];
-  if (arrows.length) {
-    marks.push({
-      trace: (to) => tracePath(to, arrows, (point) => point),
-      fill: color,
-      arrowheads: true,
-    });
-  }
+  marks.push(...arrowMarks(values, path, width, color));
   return marks;
+}
+
+/** The arrowheads a layer's values put on `path`, in the outline's color. */
+function arrowMarks(
+  values: Values,
+  path: PathData,
+  width: number,
+  color: Fill,
+): VectorMark[] {
+  const arrows = width > 0 ? arrowsOf(values, path, width) : [];
+  return arrows.length
+    ? [
+        {
+          trace: (to) => tracePath(to, arrows, (point) => point),
+          fill: color,
+          arrowheads: true,
+        },
+      ]
+    : [];
 }

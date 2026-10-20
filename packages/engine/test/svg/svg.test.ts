@@ -210,6 +210,58 @@ describe('svg markup', () => {
     expect(markup).toContain('stroke-dasharray="4 2"');
   });
 
+  it('aligns dashes to corners: pieces stroked solid over the fill', () => {
+    const markup =
+      vectorMarkup(
+        'shape',
+        {
+          shape: 'rect',
+          strokeWidth: 1,
+          dash: 'custom',
+          dash1: 4,
+          gap1: 4,
+          dashAlign: true,
+        },
+        IMAGE,
+        svgIds(),
+      ) ?? '';
+    expect(markup).not.toContain('stroke-dasharray');
+    // The fill on its own, then one stroked path of the dashes.
+    const stroked = /<path d="([^"]+)" fill="none" stroke="#000000"/.exec(
+      markup,
+    );
+    expect(stroked).not.toBeNull();
+    // Each dash its own piece; four of them turn a corner.
+    expect(stroked?.[1].match(/M/g)?.length).toBeGreaterThan(8);
+    const plain = vectorMarkup(
+      'shape',
+      { shape: 'rect', strokeWidth: 1, dash: 'custom', dashAlign: false },
+      IMAGE,
+      svgIds(),
+    );
+    expect(plain).toContain('stroke-dasharray');
+  });
+
+  it('sizes the end arrowhead on its own', () => {
+    const heads = (values: Record<string, unknown>) =>
+      /<path d="([^"]+)" fill="#000000"\/>/.exec(
+        vectorMarkup(
+          'shape',
+          {
+            shape: 'line',
+            strokeWidth: 2,
+            arrowStart: 'square',
+            arrowEnd: 'square',
+            ...values,
+          },
+          IMAGE,
+          svgIds(),
+        ) ?? '',
+      )?.[1];
+    expect(heads({ arrowEndSize: 0 })).toBe(heads({}));
+    expect(heads({ arrowEndSize: 300 })).not.toBe(heads({}));
+  });
+
   it('strokes inside clipped to the shape, outside masked by it', () => {
     const inside = vectorMarkup(
       'shape',

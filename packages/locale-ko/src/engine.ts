@@ -881,6 +881,12 @@ export const engine: Messages = {
   Triangle: '삼각형',
   'Open arrow': '열린 화살촉',
   Bar: '막대',
+  'End arrow size': '끝 화살촉 크기',
+  'The end’s own size; 0 is the same as the start’s.':
+    '끝 화살촉의 크기입니다. 0이면 시작과 같습니다.',
+  'Align dashes to corners': '모퉁이에 점선 맞추기',
+  'Fits the dashes between corners and ends, a little longer or shorter, so a dash sits on every corner and both ends. Only on an outline over the edge.':
+    '모퉁이와 끝 사이의 점선을 조금 늘이거나 줄여 모든 모퉁이와 양 끝에 선분이 오게 합니다. 가장자리 가운데에 놓인 윤곽선에만 됩니다.',
   'Arrow size': '화살촉 크기',
   'Width profile': '폭 프로필',
   'How the outline’s width changes along it, as a share of its width. Dashes and its position on the edge are left out when it changes.':
