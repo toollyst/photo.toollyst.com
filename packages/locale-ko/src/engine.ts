@@ -628,8 +628,8 @@ export const engine: Messages = {
   'Couldn’t load the remove model. Check your connection and try again.':
     '지우기 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
   'Look around': '참고 범위',
-  'How far around the area the fill takes texture from, in times its size.':
-    '채우기가 질감을 가져오는 범위이며, 영역 크기의 배수입니다.',
+  'How far around the area the texture fill takes texture from, in times its size. The model picks its own.':
+    '질감 채우기가 질감을 가져오는 범위이며, 영역 크기의 배수입니다. 모델은 범위를 스스로 정합니다.',
   'Another number gives another fill.': '숫자를 바꾸면 다르게 채웁니다.',
   'Filling the area…': '영역 채우는 중…',
   // patch

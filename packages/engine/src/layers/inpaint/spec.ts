@@ -29,7 +29,7 @@ export const inpaint = defineLayer({
     }),
     around: prop.number({
       label: 'Look around',
-      hint: 'How far around the area the fill takes texture from, in times its size.',
+      hint: 'How far around the area the texture fill takes texture from, in times its size. The model picks its own.',
       default: 2,
       min: 0.5,
       max: 6,

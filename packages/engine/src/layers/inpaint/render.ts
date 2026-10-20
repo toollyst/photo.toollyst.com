@@ -15,6 +15,14 @@ import type { inpaint } from './spec';
 const FILLED = 4;
 /** Larger areas leave too little to fill them from. */
 const MOST = 0.5;
+/**
+ * How far round each part the model looks, in times its longer side: close,
+ * as Photoshop's Remove picks its own context, so the part is filled at
+ * nearly its own size from what touches it (wider, the crop is shrunk to
+ * the model's 512 and the fill comes back soft). `around` is the texture
+ * fill's.
+ */
+const MODEL_AROUND = 0.6;
 
 export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
   input,
@@ -56,7 +64,9 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
     parts.length > 1 ? createCanvas(width, height) : [null, null];
   workContext?.drawImage(source, 0, 0);
   for (const { box, label } of parts) {
-    const room = Math.ceil(Math.max(box.width, box.height) * props.around);
+    const room = Math.ceil(
+      Math.max(box.width, box.height) * (byModel ? MODEL_AROUND : props.around),
+    );
     const area = clipBox(
       byModel
         ? squareAround(box, room, width, height)

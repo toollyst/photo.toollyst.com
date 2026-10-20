@@ -155,6 +155,48 @@ test('the remove model fills things far apart each from what is round it', async
   expect(near(right, [255, 255, 0], 30)).toBe(true);
 });
 
+test('the remove model fills from close round the hole, at its full size', async ({
+  page,
+}) => {
+  await stubEraseModel(page);
+  // A red dot on blue, a little way from where yellow starts.
+  await canvas(page, '#0000ff', {
+    shape: 'rect',
+    fill: '#ffff00',
+    box: [0.5, 0, 0.5, 1],
+  });
+  await callTool(
+    page,
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: {
+        shape: 'ellipse',
+        fill: '#ff0000',
+        placement: {
+          x: 0.385,
+          y: 0.48,
+          width: 0.03,
+          height: 0.04,
+          rotation: 0,
+        },
+      },
+      layerId: null,
+    },
+    'auto',
+  );
+  await retouch(page, {
+    kind: 'remove',
+    strokes: [{ points: [0.4, 0.5], size: 6, from: null }],
+  });
+  // The stand-in model fills with the mean color of what it is shown: blue
+  // only, as it looks just round the hole (from twice its size it took in
+  // yellow).
+  const [filled] = await colorsAt(page, [[0.4, 0.5]]);
+  expect(near(filled, [0, 0, 255], 30)).toBe(true);
+});
+
 test('the clone stamp copies a color from where it samples', async ({
   page,
 }) => {
