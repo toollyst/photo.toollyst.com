@@ -1,5 +1,13 @@
 import { expect, pixelPng, test } from '../fixtures';
-import { addLayer, colorsAt, openImage, output, start } from './agent';
+import {
+  addLayer,
+  call,
+  colorsAt,
+  openImage,
+  output,
+  setValues,
+  start,
+} from './agent';
 
 /*
  * Changing a picture's frame by what is in it: Perspective Crop makes a
@@ -97,4 +105,61 @@ test('a crop made after the layers leaves them on their pixels', async ({
     expect(color[0]).toBeGreaterThan(200);
     expect(color[2]).toBeLessThan(60);
   }
+});
+
+test('a smart object in perspective keeps its look through a crop that cuts where it was laid out', async ({
+  page,
+}) => {
+  await start(page);
+  await openImage(page, {
+    name: 'ground.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(400, 200, () => [96, 128, 160]),
+  });
+  // A red label laid out flat at (20–100, 50–150), shown at (240–320,
+  // 50–150) as a trapezoid: its right edge only from 70 to 130.
+  const label = await addLayer(page, 'layer:board');
+  const layerId = label.layerId as string;
+  await setValues(page, layerId, {
+    source: { x: 0.05, y: 0.25, width: 0.2, height: 0.5 },
+  });
+  await call(page, 'reshape', {
+    photoId: null,
+    ids: [layerId],
+    flip: null,
+    skew: null,
+    corners: [0.6, 0.25, 0.8, 0.35, 0.8, 0.65, 0.6, 0.75],
+    warp: null,
+    plane: null,
+  });
+  await addLayer(
+    page,
+    'layer:shape',
+    {
+      shape: 'rect',
+      fill: '#ff0000',
+      placement: { x: 0.05, y: 0.25, width: 0.2, height: 0.5, rotation: 0 },
+    },
+    layerId,
+  );
+  const red = (color: number[]) => color[0] > 200 && color[2] < 60;
+  const look = async (at: (x: number, y: number) => [number, number]) =>
+    (
+      await colorsAt(page, [
+        at(250, 100),
+        at(310, 100),
+        at(310, 58),
+        at(230, 100),
+      ])
+    ).map(red);
+  // In the photo's pixels: inside, inside at the narrow end, above the
+  // slanting top edge, left of it.
+  const seen = [true, true, false, false];
+  expect(await look((x, y) => [x / 400, y / 200])).toEqual(seen);
+  // Keep the right half: the spot it was laid out in is gone, its look stays.
+  await addLayer(page, 'layer:crop', {
+    area: { x: 0.5, y: 0, width: 0.5, height: 1 },
+    aspect: 'free',
+  });
+  expect(await look((x, y) => [(x - 200) / 200, y / 200])).toEqual(seen);
 });

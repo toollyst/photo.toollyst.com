@@ -6,7 +6,13 @@ import {
   type FreeformPoint,
   normalizeFreeformPoints,
 } from '../core/freeform-gradient';
-import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
+import {
+  clamp,
+  clampFreeRect,
+  clampPlacement,
+  clampRect,
+  FULL_RECT,
+} from '../core/geometry';
 import { type ColorMesh, normalizeColorMesh } from '../core/gradient-mesh';
 import { type LivePaintMark, normalizeLivePaints } from '../core/live-paint';
 import { LUT_BYTES } from '../core/lut';
@@ -89,7 +95,11 @@ export type ColorProp = Base<string> & {
   alpha?: boolean;
 };
 
-export type RectProp = Base<Rect> & { type: 'rect' };
+export type RectProp = Base<Rect> & {
+  type: 'rect';
+  /** May reach past the image (`clampFreeRect`), else kept inside it. */
+  free?: boolean;
+};
 
 /** Where an overlay sits and how it is turned. Dragged on the canvas. */
 export type TransformProp = Base<Placement> & {
@@ -100,6 +110,13 @@ export type TransformProp = Base<Placement> & {
    * picture, it keeps mapping the same pixels.
    */
   frame?: boolean;
+  /**
+   * The prop (a free `rect`) naming the part of the picture that goes into
+   * the box, as a smart object's own canvas: the whole picture when
+   * untouched. A frame transform with one keeps both on their pixels when
+   * the canvas changes size around them.
+   */
+  source?: string;
 };
 
 /** Two points dragged on the canvas, e.g. where a gradient starts and ends. */
@@ -581,7 +598,11 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         ? value
         : spec.default;
     case 'rect':
-      return isRect(value) ? clampRect(value) : spec.default;
+      return isRect(value)
+        ? spec.free
+          ? clampFreeRect(value)
+          : clampRect(value)
+        : spec.default;
     case 'transform':
       return isRect(value) && typeof (value as Placement).rotation === 'number'
         ? clampPlacement(value as Placement)

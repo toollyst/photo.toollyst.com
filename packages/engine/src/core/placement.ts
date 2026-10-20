@@ -122,6 +122,18 @@ export const isWholeFrame = (placement: Placement) =>
   placement.rotation === 0 &&
   !Object.keys(placementExtras(placement)).length;
 
+/**
+ * Whether a layer's transform moves or bends what is on it: its box is not
+ * the whole picture, or it maps only a part of it (`source`).
+ */
+export const movesPicture = (placement: Placement, source?: Rect) =>
+  !isWholeFrame(placement) ||
+  (!!source &&
+    (source.x !== 0 ||
+      source.y !== 0 ||
+      source.width !== 1 ||
+      source.height !== 1));
+
 export function placementExtras(
   placement: Partial<Placement>,
 ): Partial<Placement> {

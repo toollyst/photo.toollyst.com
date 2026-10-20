@@ -618,14 +618,25 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .max(spec.maxLength ?? 500)
         .describe(describe(spec));
     case 'rect':
-      return z
-        .object({
-          x: unit(0, 1, 'Left edge'),
-          y: unit(0, 1, 'Top edge'),
-          width: unit(0.01, 1, 'Width'),
-          height: unit(0.01, 1, 'Height'),
-        })
-        .describe(describe(spec, 'An area of the image, kept inside it.'));
+      return spec.free
+        ? z
+            .object({
+              x: unit(-16, 1, 'Left edge'),
+              y: unit(-16, 1, 'Top edge'),
+              width: unit(0.001, 16, 'Width'),
+              height: unit(0.001, 16, 'Height'),
+            })
+            .describe(
+              describe(spec, 'An area of the image; it may reach past it.'),
+            )
+        : z
+            .object({
+              x: unit(0, 1, 'Left edge'),
+              y: unit(0, 1, 'Top edge'),
+              width: unit(0.01, 1, 'Width'),
+              height: unit(0.01, 1, 'Height'),
+            })
+            .describe(describe(spec, 'An area of the image, kept inside it.'));
     case 'transform':
       return z
         .object({

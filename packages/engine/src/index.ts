@@ -209,6 +209,7 @@ export {
 } from './core/freeform-gradient';
 export {
   clamp,
+  clampFreeRect,
   clampPlacement,
   clampRect,
   FULL_RECT,
@@ -371,6 +372,7 @@ export {
   MAX_WARP_POINTS,
   MIN_WARP_POINTS,
   moveCorner,
+  movesPicture,
   normalizeCorners,
   normalizeWarp,
   pictureMap,

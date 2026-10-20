@@ -2,8 +2,13 @@ import { type Rect, valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { describe, expect, it } from 'vitest';
 
-import { cropFrame, keepLayersOnCrop, type PhotoDocument } from '../src';
-import { add, EMPTY, layered } from './fixtures';
+import {
+  addBoard,
+  cropFrame,
+  keepLayersOnCrop,
+  type PhotoDocument,
+} from '../src';
+import { add, after, EMPTY, layered } from './fixtures';
 
 const PHOTO = { width: 2000, height: 1000 };
 
@@ -154,5 +159,121 @@ describe('layers on a crop', () => {
     );
     // No crop changed: the steps as they are.
     expect(keepLayersOnCrop(start, start, PHOTO)).toBe(start.steps);
+  });
+
+  it('keeps a smart object in perspective on its pixels, and an untouched layer whole', () => {
+    const corners = [0.1, 0, 0.9, 0.1, 1, 1, 0, 0.9];
+    const placed = {
+      x: 0.55,
+      y: 0.3,
+      width: 0.2,
+      height: 0.4,
+      rotation: 0,
+      corners,
+    };
+    const area = { x: 0.6, y: 0.2, width: 0.3, height: 0.5 };
+    let start = after(
+      EMPTY,
+      addBoard(EMPTY, {
+        name: 'Label',
+        values: { placement: placed, source: area },
+        contents: [{ toolId: 'layer:shape', values: {} }],
+        others: [],
+      }),
+    );
+    start = after(
+      start,
+      addBoard(start, { name: 'Plain', contents: [], others: [] }),
+    );
+    const cropped = crop(start, {
+      area: { x: 0.5, y: 0.1, width: 0.5, height: 0.9 },
+      aspect: 'free',
+    });
+    const kept = { ...cropped, steps: keepLayersOnCrop(start, cropped, PHOTO) };
+    const before = cropFrame(start, PHOTO);
+    const frame = cropFrame(kept, PHOTO);
+    if (!before || !frame) throw new Error('no frame');
+    const tool = getTool('layer:board');
+    if (!tool) throw new Error('no board');
+    const boards = (photo: PhotoDocument) =>
+      photo.steps
+        .filter((step) => step.toolId === 'layer:board')
+        .map((step) => valuesOf(tool, step));
+    const [label, plain] = boards(kept);
+    const [was] = boards(start);
+    // The box and the part it maps, on the same pixels; the corners, being
+    // in the box, as they were.
+    expect(pixels(label.placement as Rect, frame)).toEqual(
+      pixels(was.placement as Rect, before),
+    );
+    expect(pixels(label.source as Rect, frame)).toEqual(pixels(area, before));
+    expect((label.placement as { corners: number[] }).corners).toEqual(corners);
+    // A layer nothing moved maps the whole picture still.
+    expect(plain.placement).toMatchObject({ x: 0, y: 0, width: 1, height: 1 });
+    expect(plain.source).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+  });
+
+  it("moves a smart object's canvas into the picture when a crop cuts it, what it shows the same", () => {
+    // Laid out at the left, shown at the right; the crop keeps the right.
+    const area = { x: 0.1, y: 0.2, width: 0.2, height: 0.4 };
+    const start = after(
+      EMPTY,
+      addBoard(EMPTY, {
+        name: 'Label',
+        values: {
+          placement: { x: 0.6, y: 0.3, width: 0.3, height: 0.5, rotation: 0 },
+          source: area,
+        },
+        contents: [
+          {
+            toolId: 'layer:shape',
+            values: {
+              placement: {
+                x: 0.15,
+                y: 0.3,
+                width: 0.1,
+                height: 0.2,
+                rotation: 0,
+              },
+            },
+          },
+        ],
+        others: [],
+      }),
+    );
+    const cropped = crop(start, {
+      area: { x: 0.5, y: 0, width: 0.5, height: 1 },
+      aspect: 'free',
+    });
+    const kept = { ...cropped, steps: keepLayersOnCrop(start, cropped, PHOTO) };
+    const before = cropFrame(start, PHOTO);
+    const frame = cropFrame(kept, PHOTO);
+    if (!before || !frame) throw new Error('no frame');
+    const board = getTool('layer:board');
+    if (!board) throw new Error('no board');
+    const own = (photo: PhotoDocument) => {
+      const step = photo.steps.find((each) => each.toolId === 'layer:board');
+      if (!step) throw new Error('no board step');
+      return valuesOf(board, step);
+    };
+    const shape = (photo: PhotoDocument) => {
+      const step = photo.steps.find((each) => each.toolId === 'layer:shape');
+      if (!step) throw new Error('no shape');
+      return placementOf(photo, step.id);
+    };
+    const local = { x: 0, y: 0, width: frame.width, height: frame.height };
+    // Its canvas is on the new picture now (1000 × 1000 px)…
+    const source = pixels(own(kept).source as Rect, local);
+    expect(source.x).toBeGreaterThanOrEqual(0);
+    expect(source.x + source.width).toBeLessThanOrEqual(frame.width);
+    expect([source.width, source.height]).toEqual([400, 400]);
+    // …the shape still the same part of it…
+    const inside = pixels(shape(kept), local);
+    expect([inside.x - source.x, inside.y - source.y]).toEqual([100, 100]);
+    expect([inside.width, inside.height]).toEqual([200, 200]);
+    // …and its box on the same pixels of the photo.
+    expect(pixels(own(kept).placement as Rect, frame)).toEqual(
+      pixels(own(start).placement as Rect, before),
+    );
   });
 });

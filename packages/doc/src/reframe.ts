@@ -10,6 +10,7 @@ import {
   layerSchema,
   mapPath,
   materialize,
+  movesPicture,
   type PathData,
   type PathXY,
   type Placement,
@@ -28,7 +29,7 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import { type Edit, settle } from './edit';
-import { isStepOn, zoneSpans } from './read';
+import { BOARD_TOOL, groupChain, isStepOn, zoneSpans } from './read';
 
 /**
  * The canvas changing size around what is on it (Canvas size, a new
@@ -186,9 +187,14 @@ export function reframeValue(
  * says, written through the step's form where a field binds it. Text in a
  * fixed spot of the old canvas (a corner) becomes text placed where it
  * was, when it can be measured, so it stays rather than going to the new
- * canvas's corner.
+ * canvas's corner. A smart object's box keeps its pixels by `outer` (the
+ * picture it is drawn into), the part it maps by `how` (what is on it).
  */
-export function reframeStep(step: Step, how: Reframe): Step {
+export function reframeStep(
+  step: Step,
+  how: Reframe,
+  outer: Reframe = how,
+): Step {
   const tool = getTool(step.toolId);
   if (!tool) return step;
   let request: Step = step;
@@ -211,7 +217,21 @@ export function reframeStep(step: Step, how: Reframe): Step {
         set(`${layer.id}.${handles.prop}`, where);
       }
     }
-    for (const [key, prop] of Object.entries(layerSchema(spec))) {
+    const schema = layerSchema(spec);
+    // A smart object's transform and the part of it it maps both keep
+    // their pixels; untouched, the whole picture grows with the canvas.
+    const kept = new Set<string>();
+    for (const [key, prop] of Object.entries(schema)) {
+      if (prop.type !== 'transform' || !prop.frame || !prop.source) continue;
+      kept.add(key).add(prop.source);
+      const placement = props[key] as Placement;
+      const source = props[prop.source] as Rect;
+      if (!movesPicture(placement, source)) continue;
+      set(`${layer.id}.${key}`, box(outer, placement));
+      set(`${layer.id}.${prop.source}`, box(how, source));
+    }
+    for (const [key, prop] of Object.entries(schema)) {
+      if (kept.has(key)) continue;
       if (prop.visible && !prop.visible(props)) continue;
       const next = reframeValue(prop, props[key], how);
       if (stableStringify(next) !== stableStringify(props[key])) {
@@ -310,15 +330,69 @@ const unchanged = ({ from, to, at }: Reframe) =>
   at.y === 0;
 
 /**
+ * How a smart object's own canvas (its `source`, and what is on it) moves
+ * when the canvas changes size: by whole pixels into the new picture when
+ * it would be left partly outside (a crop past the spot its label was laid
+ * out in, which would leave it nothing to show), else not at all. Its box
+ * stays: what it shows is the same. Null for a layer nothing transforms.
+ */
+function canvasMove(step: Step, how: Reframe): Reframe | null {
+  const tool = getTool(step.toolId);
+  if (!tool) return null;
+  const { placement, source } = valuesOf(tool, step);
+  const area = source as Rect | undefined;
+  if (!area || !placement || !movesPicture(placement as Placement, area)) {
+    return null;
+  }
+  const along = (
+    start: number,
+    size: number,
+    from: number,
+    to: number,
+    at: number,
+  ) => {
+    const width = size * from;
+    const was = start * from + at;
+    if (width > to) return 0;
+    return Math.round(Math.min(Math.max(was, 0), to - width) - was);
+  };
+  const x = along(area.x, area.width, how.from.width, how.to.width, how.at.x);
+  const y = along(
+    area.y,
+    area.height,
+    how.from.height,
+    how.to.height,
+    how.at.y,
+  );
+  return { ...how, at: { x: how.at.x + x, y: how.at.y + y } };
+}
+
+/**
  * The photo's steps after its canvas changes size around its layers: the
- * layers (`reframeStep`); canvas and export steps stay as they are.
+ * layers (`reframeStep`); canvas and export steps stay as they are. What
+ * is on a smart object moves with its canvas (`canvasMove`).
  */
 export function reframeSteps(photo: PhotoDocument, how: Reframe): Step[] {
   if (unchanged(how)) return photo.steps;
   const [start, end] = zoneSpans(photo).layer;
-  return photo.steps.map((step, index) =>
-    index >= start && index < end ? reframeStep(step, how) : step,
-  );
+  const moves = new Map<string, Reframe>();
+  for (const step of photo.steps.slice(start, end)) {
+    if (step.toolId !== BOARD_TOOL || !step.groupId) continue;
+    const move = canvasMove(step, how);
+    if (move) moves.set(step.groupId, move);
+  }
+  return photo.steps.map((step, index) => {
+    if (index < start || index >= end) return step;
+    // The outermost smart object it is on, or is.
+    const chain = groupChain(photo.groups, step.groupId);
+    for (let i = chain.length - 1; i >= 0; i--) {
+      const move = moves.get(chain[i]);
+      if (!move) continue;
+      const own = step.toolId === BOARD_TOOL && step.groupId === chain[i];
+      return reframeStep(step, move, own ? how : move);
+    }
+    return reframeStep(step, how);
+  });
 }
 
 /**

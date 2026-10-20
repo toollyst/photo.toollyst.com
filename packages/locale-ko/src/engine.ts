@@ -2111,6 +2111,9 @@ export const engine: Messages = {
   Transform: '변형',
   'Moves, scales, turns, slants or bends everything on this layer as one picture, as a smart object. The whole picture when untouched.':
     '이 레이어의 모든 것을 고급 개체처럼 한 장의 그림으로 옮기고 크기를 바꾸고 돌리고 기울이고 휩니다. 손대지 않으면 그림 전체입니다.',
+  'Smart object area': '고급 개체 영역',
+  'The part of this layer that its transform moves into its box, as a smart object’s own canvas. The whole picture when untouched.':
+    '변형이 상자로 옮기는 이 레이어의 부분이며, 고급 개체의 캔버스와 같습니다. 손대지 않으면 그림 전체입니다.',
   Repeat: '반복',
   'Repeats what is on its layer, as Illustrator’s Repeat does: copies around a circle, in a grid, or mirrored across a line. The copies follow the artwork as it changes.':
     '일러스트레이터의 반복처럼 이 레이어에 있는 것을 원을 따라, 격자로, 또는 선에 비춰 되풀이합니다. 작품을 바꾸면 사본도 따라 바뀝니다.',

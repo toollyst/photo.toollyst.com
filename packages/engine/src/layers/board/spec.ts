@@ -1,3 +1,4 @@
+import { FULL_RECT } from '../../core/geometry';
 import { FULL_PLACEMENT } from '../../core/placement';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
@@ -11,7 +12,9 @@ import { STYLE_PROPS } from '../style';
  * mask. Drawing nothing itself, it holds those settings. Its placement
  * moves, scales, turns, slants or bends everything on it as one picture,
  * as Photoshop transforms a smart object: what is on it is drawn again at
- * full size, so nothing is lost.
+ * full size, so nothing is lost. `source` is the part of it that goes into
+ * that box (the smart object's own canvas): a label laid out flat in one
+ * spot, then pinned to a box's face in perspective.
  */
 export const board = defineLayer({
   kind: 'board',
@@ -23,8 +26,15 @@ export const board = defineLayer({
     placement: prop.transform({
       label: 'Transform',
       frame: true,
+      source: 'source',
       hint: 'Moves, scales, turns, slants or bends everything on this layer as one picture, as a smart object. The whole picture when untouched.',
       default: FULL_PLACEMENT,
+    }),
+    source: prop.rect({
+      label: 'Smart object area',
+      free: true,
+      hint: 'The part of this layer that its transform moves into its box, as a smart object’s own canvas. The whole picture when untouched.',
+      default: FULL_RECT,
     }),
     ...STYLE_PROPS,
   },

@@ -38,6 +38,24 @@ export function clampRect(rect: Rect, min = 0.01): Rect {
   };
 }
 
+/**
+ * Keeps an area that may reach past the image (the part a smart object
+ * maps, which a crop can leave partly outside) a sensible size, at least
+ * 1% of it on the image.
+ */
+export function clampFreeRect(rect: Rect): Rect {
+  const width = clamp(rect.width, MIN_PLACEMENT, 16);
+  const height = clamp(rect.height, MIN_PLACEMENT, 16);
+  const showsX = Math.min(width, 0.01);
+  const showsY = Math.min(height, 0.01);
+  return {
+    x: clamp(rect.x, -width + showsX, 1 - showsX),
+    y: clamp(rect.y, -height + showsY, 1 - showsY),
+    width,
+    height,
+  };
+}
+
 /** The thinnest a box may be, in parts of the image: a hairline rule. */
 export const MIN_PLACEMENT = 0.001;
 

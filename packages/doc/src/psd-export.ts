@@ -3,12 +3,13 @@ import {
   type BlendIf,
   blendIfOf,
   isStyled,
-  isWholeFrame,
   knockoutOf,
   type LayerStyle,
   layerKindOf,
   layerStyle,
+  movesPicture,
   type Placement,
+  type Rect,
   STYLE_OFF,
 } from '@photo/engine';
 
@@ -223,7 +224,8 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       (own.values.mask ?? 'none') === 'none' &&
       !isStyled(own.values) &&
       !blendIfOf(own.values) &&
-      (!placement || isWholeFrame(placement)) &&
+      (!placement ||
+        !movesPicture(placement, own.values.source as Rect | undefined)) &&
       // What is on it draws on top; no layer in it changes what is under it.
       steps.every(
         (step) =>

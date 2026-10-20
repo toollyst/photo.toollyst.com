@@ -1,6 +1,6 @@
 import { hashString, stableStringify } from '../core/hash';
-import { isWholeFrame } from '../core/placement';
-import type { Placement } from '../core/types';
+import { movesPicture } from '../core/placement';
+import type { Placement, Rect } from '../core/types';
 import { getLayerSpec, type LayerKind } from '../layers';
 import type { BrushArt } from '../layers/brushes';
 import type { LayerRenderer, RenderContext } from '../layers/define';
@@ -17,7 +17,7 @@ import { createCanvas, toBitmap } from './canvas';
 import { cutToDrawn } from './drawn';
 import { thumbnailOf } from './encode';
 import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
-import { drawPlaced } from './placed';
+import { drawPlaced, partOf } from './placed';
 import type { StepJob, StepReport } from './protocol';
 import { photoChain, photoPixels, sourceOf } from './sources';
 import {
@@ -491,11 +491,17 @@ export async function computeBoard(
     spec ? layerSchema(spec) : {},
     own?.kind === 'board' ? own.props : {},
   );
-  // Moved, scaled or bent as one picture (a smart object's transform).
+  // Moved, scaled or bent as one picture (a smart object's transform):
+  // the part of it its `source` names, into its box.
   const placement = props.placement as Placement;
-  if (placement && !isWholeFrame(placement)) {
+  const source = props.source as Rect | undefined;
+  if (placement && movesPicture(placement, source)) {
     const placed = toBitmap(
-      drawPlaced(buffer.bitmap, placement, buffer.bitmap),
+      drawPlaced(
+        source ? partOf(buffer.bitmap, source) : buffer.bitmap,
+        placement,
+        buffer.bitmap,
+      ),
     );
     buffer.bitmap.close();
     buffer = { ...buffer, bitmap: placed };

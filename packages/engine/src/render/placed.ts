@@ -4,7 +4,7 @@
 
 import { placementBox } from '../core/geometry';
 import { isDistorted, placeContext } from '../core/placement';
-import type { Placement, Size } from '../core/types';
+import type { Placement, Rect, Size } from '../core/types';
 import { createCanvas } from './canvas';
 import { drawDistorted } from './distort';
 
@@ -25,5 +25,22 @@ export function drawPlaced(
     box.width,
     box.height,
   );
+  return canvas;
+}
+
+/**
+ * The part of `picture` in `area` (0–1 of it, reaching past it where it
+ * likes: that part is clear), at the picture's own pixels: the smart
+ * object's canvas a layer's transform moves.
+ */
+export function partOf(
+  picture: CanvasImageSource & { width: number; height: number },
+  area: Rect,
+): OffscreenCanvas {
+  const [canvas, context] = createCanvas(
+    Math.max(1, Math.round(area.width * picture.width)),
+    Math.max(1, Math.round(area.height * picture.height)),
+  );
+  context.drawImage(picture, -area.x * picture.width, -area.y * picture.height);
   return canvas;
 }

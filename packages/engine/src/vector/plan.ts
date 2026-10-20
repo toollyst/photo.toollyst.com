@@ -1,6 +1,6 @@
 import { isFullRange } from '../core/blend-if';
-import { isWholeFrame } from '../core/placement';
-import type { LayerData, Placement } from '../core/types';
+import { movesPicture } from '../core/placement';
+import type { LayerData, Placement, Rect } from '../core/types';
 import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
@@ -241,7 +241,7 @@ function boardPart(
     isStyled(props) ||
     blendIf ||
     nests ||
-    (placement && !isWholeFrame(placement))
+    (placement && movesPicture(placement, props?.source as Rect | undefined))
   ) {
     return { type: 'picture', start, end };
   }
