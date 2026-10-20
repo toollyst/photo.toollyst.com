@@ -201,6 +201,34 @@ test('Select Sky selects the sky the model finds, as a selection and in a live m
   expect(near(kept, WHITE, 12)).toBe(true);
 });
 
+test('Sky Replacement puts another photo’s sky where the model finds the sky, and lights the rest by it', async ({
+  page,
+}) => {
+  await standInMaskModels(page);
+  await keepModels(page, keptItem('sky'));
+  await start(page);
+  const photoId = await newCanvas(page, 200, 100, '#808080');
+  const sky = await newCanvas(page, 200, 100, '#0000ff');
+  const made = await call(page, 'replace_sky', {
+    photoId,
+    sky,
+    settings: { lighting: 100 },
+  });
+  expect(made).toMatchObject({ groupId: expect.any(String) });
+  const [top, bottom] = await colorsAt(
+    page,
+    [
+      [0.5, 0.2],
+      [0.5, 0.8],
+    ],
+    photoId,
+  );
+  expect(near(top, BLUE, 12)).toBe(true);
+  // The ground takes the sky's color, where the sky is not.
+  expect(bottom[2] - bottom[0]).toBeGreaterThan(20);
+  expect(bottom[0]).toBeLessThan(200);
+});
+
 test('Depth Range selects from the nearest part to a depth, fading past it', async ({
   page,
 }) => {
