@@ -487,3 +487,59 @@ describe('Noise, glow technique and range and the satin contour in Photoshop fil
     expect(layerStyle(back ?? {})).toEqual(style);
   });
 });
+
+describe('A gradient overlay of many colors, or noise, in Photoshop files', () => {
+  const roundTrip = (values: Record<string, unknown>) => {
+    const style = layerStyle({ styleGradient: true, ...values });
+    if (!style) throw new Error('no style');
+    const effects = styleToPsd(style, FILE);
+    const bytes = writePsdUint8Array({
+      ...FILE,
+      children: [{ ...square(), effects } as never],
+    });
+    const read = readPsd(bytes, {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as PsdFile;
+    const said: string[] = [];
+    const back = styleFromPsd(read.children?.[0]?.effects, FILE, (phrase) =>
+      said.push(phrase),
+    );
+    return { style, effects, back: layerStyle(back ?? {}), said };
+  };
+
+  it('keeps every color, at its place 0–1 along the file’s gradient', () => {
+    const { style, effects, back, said } = roundTrip({
+      styleGradientFrom: '#ff0000',
+      styleGradientStops: [{ at: 40, color: '#00ff00' }],
+      styleGradientTo: '#0000ff',
+    });
+    expect(style.gradientOverlay?.stops).toHaveLength(3);
+    const file = effects.gradientOverlay?.[0]?.gradient;
+    expect(file?.colorStops?.map((stop) => stop.location)).toEqual([0, 0.4, 1]);
+    expect(said).toEqual([]);
+    expect(back).toEqual(style);
+  });
+
+  it('keeps a noise gradient’s ranges and variation', () => {
+    const { style, back, said } = roundTrip({
+      styleGradientType: 'noise',
+      styleGradientRoughness: 80,
+      styleGradientColorModel: 'hsb',
+      styleGradientLow2: 30,
+      styleGradientHigh3: 70,
+      styleGradientRestrict: true,
+      styleGradientSeed: 42,
+    });
+    expect(style.gradientOverlay?.noise).toMatchObject({
+      roughness: 80,
+      model: 'hsb',
+      low: [0, 30, 0],
+      high: [100, 100, 70],
+      restrict: true,
+      seed: 42,
+    });
+    expect(said).toEqual([]);
+    expect(back).toEqual(style);
+  });
+});

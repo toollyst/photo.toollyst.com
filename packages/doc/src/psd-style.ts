@@ -10,6 +10,7 @@ import {
   type GlowStyle,
   isFullRange,
   type LayerStyle,
+  type NoiseGradient,
   normalizeProps,
   type ShadowStyle,
   type Size,
@@ -238,19 +239,30 @@ export function styleFromPsd(
   if (gradient) {
     const blend = blendFromPsd(gradient.blendMode);
     if (!blend) skip('blend modes of layer styles (as Normal)');
-    const stops = gradient.gradient?.colorStops ?? [];
-    if (gradient.gradient?.type === 'noise' || stops.length > 2) {
-      skip('gradient overlays of more than two colors (their ends)');
-    }
+    const file = gradient.gradient;
+    const noise = file?.type === 'noise' ? noiseGradientFromPsd(file) : null;
     if (
-      (gradient.gradient?.opacityStops ?? []).some((stop) => stop.opacity < 1)
+      file?.type === 'solid' &&
+      (file.opacityStops ?? []).some((stop) => stop.opacity < 1)
     ) {
       skip('see-through gradient overlays (solid)');
     }
-    const ends = [...stops].sort((a, b) => a.location - b.location);
+    const ends = file ? gradientStops(file) : [];
+    const stops = ends.map((stop) => ({
+      at: Math.max(0, Math.min(1, stop.location)),
+      color: color(stop.color, '#000000'),
+    }));
     style.gradientOverlay = {
-      from: color(ends[0]?.color, '#000000'),
-      to: color(ends.at(-1)?.color, '#ffffff'),
+      from: stops[0]?.color ?? '#000000',
+      to: stops.at(-1)?.color ?? '#ffffff',
+      ...(stops.length > 2 && {
+        stops: [
+          { at: 0, color: stops[0].color },
+          ...stops,
+          { at: 1, color: stops.at(-1)?.color ?? '#ffffff' },
+        ],
+      }),
+      ...(noise && { noise }),
       style: gradientKind(gradient.type),
       angle: gradient.angle ?? 90,
       scale: gradient.scale ?? 100,
@@ -313,18 +325,86 @@ export function styleFromPsd(
   return Object.fromEntries(Object.keys(values).map((key) => [key, kept[key]]));
 }
 
+/**
+ * A gradient's colors (0–1 along it), as a file keeps them: a see-through
+ * color is the opacity there, its color the nearest that shows.
+ */
+const colorsToPsd = (stops: readonly { at: number; color: string }[]) => {
+  const shows = (from: number, step: number) => {
+    for (let i = from; i >= 0 && i < stops.length; i += step) {
+      if (stops[i].color !== 'transparent') return stops[i].color;
+    }
+    return null;
+  };
+  return {
+    name: 'Custom',
+    type: 'solid' as const,
+    colorStops: stops.map((stop, i) => ({
+      color: colorToPsd(
+        stop.color !== 'transparent'
+          ? stop.color
+          : (shows(i, -1) ?? shows(i, 1) ?? '#000000'),
+      ),
+      location: stop.at,
+      midpoint: 0.5,
+    })),
+    opacityStops: stops.map((stop) => ({
+      opacity: stop.color === 'transparent' ? 0 : 1,
+      location: stop.at,
+      midpoint: 0.5,
+    })),
+  };
+};
+
 /** A gradient of two colors, as a file keeps it. */
-const twoColors = (from: string, to: string) => ({
+const twoColors = (from: string, to: string) =>
+  colorsToPsd([
+    { at: 0, color: from },
+    { at: 1, color: to },
+  ]);
+
+/** A file's noise gradient (its ranges 0–1) as a style keeps it. */
+const noiseGradientFromPsd = (file: {
+  roughness?: number;
+  colorModel?: string;
+  randomSeed?: number;
+  restrictColors?: boolean;
+  addTransparency?: boolean;
+  min?: number[];
+  max?: number[];
+}): NoiseGradient => {
+  const range = (values: number[], fallback: number) =>
+    [0, 1, 2].map((c) =>
+      Math.round(Math.max(0, Math.min(1, values[c] ?? fallback)) * 100),
+    ) as [number, number, number];
+  return {
+    roughness: Math.round(Math.max(0, Math.min(1, file.roughness ?? 1)) * 100),
+    // Photoshop's HSL is close to HSB here.
+    model:
+      file.colorModel === 'lab'
+        ? 'lab'
+        : file.colorModel?.startsWith('hs')
+          ? 'hsb'
+          : 'rgb',
+    low: range(file.min ?? [], 0),
+    high: range(file.max ?? [], 1),
+    restrict: file.restrictColors === true,
+    transparency: file.addTransparency === true,
+    seed: Math.max(0, Math.min(99999, Math.round(file.randomSeed ?? 1))),
+  };
+};
+
+/** A noise gradient as a file keeps it (its ranges 0–1, transparency's too). */
+const noiseToPsd = (noise: NoiseGradient) => ({
   name: 'Custom',
-  type: 'solid' as const,
-  colorStops: [
-    { color: colorToPsd(from), location: 0, midpoint: 50 },
-    { color: colorToPsd(to), location: 4096, midpoint: 50 },
-  ],
-  opacityStops: [
-    { opacity: 1, location: 0, midpoint: 50 },
-    { opacity: 1, location: 4096, midpoint: 50 },
-  ],
+  type: 'noise' as const,
+  roughness: noise.roughness / 100,
+  colorModel: noise.model,
+  randomSeed: noise.seed,
+  restrictColors: noise.restrict,
+  addTransparency: noise.transparency,
+  min: [...noise.low.map((n) => n / 100), 0],
+  max: [...noise.high.map((n) => n / 100), 1],
 });
 
 /** The common part of a Photoshop effect that is on, drawn normally. */
@@ -381,7 +461,11 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     scale: each.scale,
     reverse: each.reverse,
     align: true,
-    gradient: twoColors(each.from, each.to),
+    gradient: each.noise
+      ? noiseToPsd(each.noise)
+      : each.stops
+        ? colorsToPsd(each.stops)
+        : twoColors(each.from, each.to),
   });
   const bevelOf = (each: NonNullable<typeof bevel>): PsdBevel => ({
     present: true,

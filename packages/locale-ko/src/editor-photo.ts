@@ -172,8 +172,6 @@ export const editorPhoto: Messages = {
   'pattern overlays': '패턴 오버레이',
   'Blend If on more than one channel (the first)':
     '여러 채널의 혼합 조건(첫 채널만)',
-  'gradient overlays of more than two colors (their ends)':
-    '색이 셋 이상인 그라데이션 오버레이(양 끝 색으로)',
   'see-through gradient overlays (solid)':
     '투명한 그라데이션 오버레이(불투명하게)',
   'stroke embosses (as an inner bevel)': '획 엠보스(내부 경사로)',

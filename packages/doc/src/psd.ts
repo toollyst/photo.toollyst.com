@@ -158,12 +158,19 @@ export type PsdSatin = PsdEffect & {
   contour?: PsdContour;
 };
 
-/** A gradient's color stops, locations 0–4096. */
+/** A gradient: its color and opacity stops (locations and midpoints 0–1), or noise (ranges 0–1). */
 export type PsdGradient = {
   name?: string;
   type: 'solid' | 'noise';
   colorStops?: { color: PsdColor; location: number; midpoint: number }[];
   opacityStops?: { opacity: number; location: number; midpoint: number }[];
+  roughness?: number;
+  colorModel?: string;
+  randomSeed?: number;
+  restrictColors?: boolean;
+  addTransparency?: boolean;
+  min?: number[];
+  max?: number[];
 };
 
 export type PsdGradientOverlay = Omit<PsdEffect, 'color'> & {
