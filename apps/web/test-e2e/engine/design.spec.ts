@@ -6,6 +6,7 @@ import {
   box,
   call,
   colorsAt,
+  near,
   newCanvas,
   type Point,
   photoOf,
@@ -532,6 +533,52 @@ test('Fill opacity hides what is on a layer but not its effects; its shadow is k
   await setValues(page, layerId, { styleShadowBlend: 'source-over' });
   [, , below] = await colorsAt(page, points);
   expect(below).toEqual([0, 255, 255]);
+});
+
+test('a knockout layer cuts through to the bottom of its layer, or to the photo', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffff00');
+  const whole = box(0, 0, 1, 1);
+  // A green layer, then a blue one with a layer in it holding a red square.
+  await shape(page, { placement: whole, fill: '#00ff00' });
+  const { layerId: outer } = await shape(page, {
+    placement: whole,
+    fill: '#0000ff',
+  });
+  const inner = (await addLayer(page, 'layer:board', null, outer))
+    .layerId as string;
+  await addLayer(
+    page,
+    'layer:shape',
+    { placement: box(0.35, 0.35, 0.3, 0.3), fill: '#ff0000' },
+    inner,
+  );
+  const points: Point[] = [
+    [0.5, 0.5],
+    [0.2, 0.2],
+  ];
+  let [middle, around] = await colorsAt(page, points);
+  expect(red(middle)).toBe(true);
+  // Shallow, its Fill at 0: a hole down to the bottom of the blue layer,
+  // so the green one under it shows.
+  await setValues(page, inner, { styleKnockout: 'shallow', styleFill: 0 });
+  [middle, around] = await colorsAt(page, points);
+  expect(middle).toEqual([0, 255, 0]);
+  expect(blue(around)).toBe(true);
+  // Deep: down to the photo.
+  await setValues(page, inner, { styleKnockout: 'deep' });
+  [middle] = await colorsAt(page, points);
+  expect(middle).toEqual([255, 255, 0]);
+  // Half its opacity: half the hole.
+  await setValues(page, inner, { opacity: 50 });
+  [middle] = await colorsAt(page, points);
+  expect(near(middle, [128, 128, 128], 4)).toBe(true);
+  // No knockout: with its Fill at 0, nothing of it shows.
+  await setValues(page, inner, { styleKnockout: 'none', opacity: 100 });
+  [middle] = await colorsAt(page, points);
+  expect(blue(middle)).toBe(true);
 });
 
 test('a stroke can be a gradient across what is drawn', async ({ page }) => {
