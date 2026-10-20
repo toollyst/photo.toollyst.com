@@ -118,8 +118,14 @@ export type PhotoOpening = {
    */
   openImage(
     context: ToolContext,
-    image: { name: string; mimeType: string; data: string },
-  ): Promise<{ photoId: string; pages?: string[]; skipped?: string[] }>;
+    image: { name: string; mimeType: string; data: string; onto?: string },
+  ): Promise<{
+    photoId: string;
+    pages?: string[];
+    skipped?: string[];
+    /** A video's layer. */
+    stepId?: string;
+  }>;
   /** Opens a copy of a photo with its layers; returns the copy's id. */
   duplicatePhoto(context: ToolContext, photoId: string): Promise<string>;
   renamePhoto(

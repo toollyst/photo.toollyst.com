@@ -29,6 +29,9 @@ const IMAGE_TYPES = {
   'image/svg+xml': 'svg',
   'image/vnd.adobe.photoshop': 'psd',
   'application/pdf': 'pdf',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
 } as const;
 
 /** SVG given as markup, or its bytes as base64 (UTF-8). */
@@ -137,7 +140,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
       name: 'open_image',
       title: 'Open a picture you bring',
       description:
-        'Opens a picture you have (a logo, a texture, a generated image) as a new photo, as dropping a file does. Give it as base64 (at most 16 MB). To put it on another photo, then use add_layer with layer:image and this photo’s id. An SVG comes in as layers, a PDF as a photo a page with its drawing as layers (`pages`: their ids). Returns the new photo’s id; it becomes the one being edited.',
+        'Opens a picture you have (a logo, a texture, a generated image) as a new photo, as dropping a file does. Give it as base64 (at most 16 MB). To put it on another photo, then use add_layer with layer:image and this photo’s id. An SVG comes in as layers, a PDF as a photo a page with its drawing as layers (`pages`: their ids), a video as a clip on the video timeline (`stepId`). Returns the new photo’s id; it becomes the one being edited.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -156,7 +159,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
             .describe(
               'The picture’s bytes, base64, without a data: prefix (SVG: or markup).',
             ),
-          photoId: PhotoId.describe('SVG: onto this photo instead.'),
+          photoId: PhotoId.describe('SVG, video: onto this photo instead.'),
         })
         .describe('The picture.'),
       run: async ({ name, mimeType, data, photoId }, context) => {
@@ -183,14 +186,19 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
           photoId: opened,
           pages,
           skipped,
+          stepId,
         } = await deps.openImage(context, {
           name: fileName,
           mimeType,
           data: clean,
+          ...(photoId && mimeType.startsWith('video/')
+            ? { onto: photoId }
+            : {}),
         });
         return jsonResult({
           photoId: opened,
           name: fileName,
+          ...(stepId ? { stepId } : {}),
           ...(pages && pages.length > 1 ? { pages } : {}),
           ...(skipped?.length ? { skipped } : {}),
         });

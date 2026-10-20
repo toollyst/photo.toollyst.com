@@ -31,6 +31,7 @@ import {
   exportPresets,
   isPdfFile,
   isPsdFile,
+  isVideoFile,
   keepCollections,
   keepPhotoSnapshots,
   keepSharedLibrary,
@@ -43,6 +44,7 @@ import {
   openPhotoFiles,
   openPsd,
   openSvg,
+  openVideo,
   openWork,
   photoCollections,
   photoDocument,
@@ -212,9 +214,18 @@ const documentDeps: DocumentDeps = {
     }
     return 'proposed';
   },
-  async openImage(context, { name, mimeType, data }) {
+  async openImage(context, { name, mimeType, data, onto }) {
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
     const file = new File([bytes], name, { type: mimeType });
+    // A video is a clip on the video timeline, on a new canvas or `onto`.
+    if (isVideoFile(file)) {
+      const opened = await openVideo(file, name, onto);
+      toast.add({
+        title: `${context.caller.client.name} opened a video`,
+        description: `${shortenMiddle(name)} is open in the editor.`,
+      });
+      return opened;
+    }
     // A layered file opens with its layers, saying what it left out.
     if (isPsdFile(file)) {
       const opened = await openPsd({ name, bytes: bytes.buffer });
