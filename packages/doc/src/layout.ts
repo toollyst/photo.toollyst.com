@@ -77,8 +77,9 @@ export function drawnPlacement(
 
 /**
  * A box on layers that move what is on them (smart objects), where it
- * shows: its outline through each one's transform, the innermost first,
- * as an upright box round it. Others as they are.
+ * shows: its corners through each one's transform, the innermost first,
+ * as the box turned along them (a line of a label in perspective leans
+ * with its face). Others as they are.
  */
 function shownBox(
   photo: PhotoDocument,
@@ -106,19 +107,27 @@ function shownBox(
     ];
   });
   if (!maps.length) return box;
-  const points = placementOutline(box, frame, 8).map((point) =>
-    maps.reduce((at, map) => map(at), point),
-  );
-  const xs = points.map(([x]) => x);
-  const ys = points.map(([, y]) => y);
-  const left = Math.min(...xs);
-  const top = Math.min(...ys);
+  const [topLeft, topRight, bottomRight, bottomLeft] = placementOutline(
+    box,
+    frame,
+    1,
+  ).map((point) => maps.reduce((at, map) => map(at), point));
+  const span = (a: [number, number], b: [number, number]) =>
+    Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const width = (span(topLeft, topRight) + span(bottomLeft, bottomRight)) / 2;
+  const height = (span(topLeft, bottomLeft) + span(topRight, bottomRight)) / 2;
+  const across = (side: 0 | 1) =>
+    (topRight[side] - topLeft[side] + bottomRight[side] - bottomLeft[side]) / 2;
+  const middle = (side: 0 | 1) =>
+    (topLeft[side] + topRight[side] + bottomRight[side] + bottomLeft[side]) / 4;
   return {
-    x: left / frame.width,
-    y: top / frame.height,
-    width: (Math.max(...xs) - left) / frame.width,
-    height: (Math.max(...ys) - top) / frame.height,
-    rotation: 0,
+    x: (middle(0) - width / 2) / frame.width,
+    y: (middle(1) - height / 2) / frame.height,
+    width: width / frame.width,
+    height: height / frame.height,
+    rotation:
+      Math.round(((Math.atan2(across(1), across(0)) * 180) / Math.PI) * 10) /
+      10,
   };
 }
 
@@ -262,6 +271,50 @@ const meet = (a: Bounds, b: Bounds): Bounds => ({
 
 const percent = (share: number) => Math.round(share * 100);
 
+type Point = [number, number];
+
+/** An item's outline in pixels as drawn: its corners, turned and slanted (text running past its box, taller). */
+function outlineOf({ box, text }: LayoutItem, frame: Size): Point[] {
+  const drawn = { ...box, height: box.height * (1 + (text?.overflow ?? 0)) };
+  return placementOutline(drawn, frame, 1);
+}
+
+/** A polygon's area, signed by which way it winds. */
+const signedArea = (polygon: readonly Point[]) =>
+  polygon.reduce((sum, [x, y], i) => {
+    const [nx, ny] = polygon[(i + 1) % polygon.length];
+    return sum + x * ny - nx * y;
+  }, 0) / 2;
+
+const polygonArea = (polygon: readonly Point[]) =>
+  Math.abs(signedArea(polygon));
+
+/** The part of convex `subject` inside convex `clip` (Sutherland–Hodgman). */
+function clipConvex(subject: Point[], clip: readonly Point[]): Point[] {
+  const turn = Math.sign(signedArea(clip)) || 1;
+  let out = subject;
+  for (let i = 0; i < clip.length && out.length; i += 1) {
+    const a = clip[i];
+    const b = clip[(i + 1) % clip.length];
+    const side = ([x, y]: Point) =>
+      turn * ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]));
+    const input = out;
+    out = [];
+    for (let j = 0; j < input.length; j += 1) {
+      const p = input[j];
+      const q = input[(j + 1) % input.length];
+      const sp = side(p);
+      const sq = side(q);
+      if (sp >= 0) out.push(p);
+      if (sp >= 0 !== sq >= 0) {
+        const t = sp / (sp - sq);
+        out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * How an item sits in a region it should keep within (the canvas, or the
  * artboard it is on): `off`, the share of it cut off when that counts
@@ -389,13 +442,18 @@ export function layoutFindings(
       });
     }
   });
+  // Overlaps by the shapes drawn: turned and slanted boxes (a line of a
+  // label in perspective) cover only what they cover.
+  const outlines = items.map((item) => outlineOf(item, frame));
+  const areas = outlines.map(polygonArea);
   for (let i = 0; i < items.length; i += 1) {
     for (let j = i + 1; j < items.length; j += 1) {
       const a = items[i];
       const b = items[j];
-      const common = areaOf(meet(bounds[i], bounds[j]));
+      if (!areaOf(meet(bounds[i], bounds[j]))) continue;
+      const common = polygonArea(clipConvex(outlines[i], outlines[j]));
       if (!common) continue;
-      const smaller = Math.min(areaOf(bounds[i]), areaOf(bounds[j]));
+      const smaller = Math.min(areas[i], areas[j]);
       const share = smaller > 0 ? common / smaller : 0;
       const textOf = [a, b].filter((item) => item.text);
       const flagged =
@@ -403,7 +461,7 @@ export function layoutFindings(
           ? share > 0.02
           : textOf.length === 1
             ? // Text on a bar or a badge sits inside it: that is the design.
-              share > 0.02 && common / areaOf(bounds[a.text ? i : j]) < 0.98
+              share > 0.02 && common / areas[a.text ? i : j] < 0.98
             : share > 0.1 && share < 0.9;
       if (flagged) {
         overlaps.push({

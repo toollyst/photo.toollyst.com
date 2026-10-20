@@ -250,4 +250,65 @@ describe('items on a smart object', () => {
       [],
     );
   });
+
+  it('lean with the layer, so lines close together on a turned label do not cover each other', () => {
+    const frame = { width: 1000, height: 1000 };
+    const photo = after(
+      EMPTY,
+      addBoard(EMPTY, {
+        name: 'Label',
+        values: {
+          source: { x: 0.3, y: 0.3, width: 0.4, height: 0.4 },
+          placement: { ...box(0.3, 0.3, 0.4, 0.4), rotation: 15 },
+        },
+        contents: [
+          {
+            toolId: 'layer:shape',
+            values: { placement: box(0.3, 0.4, 0.4, 0.05) },
+          },
+          {
+            toolId: 'layer:shape',
+            values: { placement: box(0.3, 0.46, 0.4, 0.05) },
+          },
+        ],
+        others: [],
+      }),
+    );
+    const items = placedItems(photo, frame).filter(
+      (item) => item.layer.kind === 'shape',
+    );
+    expect(items[0].box.rotation).toBeCloseTo(15, 1);
+    expect(items[0].box.width).toBeCloseTo(0.4, 6);
+    const findings = layoutFindings(
+      items.map(({ step, box }) => ({ id: step.id, box })),
+      frame,
+    );
+    expect(findings.filter((finding) => finding.issue === 'overlap')).toEqual(
+      [],
+    );
+  });
+});
+
+describe('overlaps of turned boxes', () => {
+  const frame = { width: 1000, height: 1000 };
+  const line = (id: string, y: number, rotation: number): LayoutItem => ({
+    id,
+    box: { ...box(0.2, y, 0.6, 0.04), rotation },
+    text: { overflow: 0, broken: false },
+  });
+  it('counts what the shapes cover, not the boxes round them', () => {
+    // Two lines turned alike, one under the other: their upright bounds
+    // meet, they do not.
+    expect(
+      layoutFindings([line('a', 0.4, 20), line('b', 0.46, 20)], frame).filter(
+        (finding) => finding.issue === 'overlap',
+      ),
+    ).toEqual([]);
+    // Crossing, they do.
+    expect(
+      layoutFindings([line('a', 0.4, 20), line('b', 0.4, -20)], frame).filter(
+        (finding) => finding.issue === 'overlap',
+      ),
+    ).toHaveLength(1);
+  });
 });
