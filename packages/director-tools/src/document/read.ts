@@ -177,6 +177,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'expand-appearance': 'path_ops',
   'create-gradient-mesh': 'path_ops',
   'envelope-distort': 'set_values',
+  'three-d': 'set_values',
   'merge-down': 'layer',
   rasterize: 'layer',
   clip: 'clip',

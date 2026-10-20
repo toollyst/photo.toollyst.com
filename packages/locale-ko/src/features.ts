@@ -59,6 +59,9 @@ export const features: Messages = {
   'Area text under it flows around it, an offset off, or inside it.':
     '아래에 있는 영역 텍스트가 간격을 두고 이것을 돌아 흐르거나, 안으로 흐릅니다.',
   'Break link': '연결 끊기',
+  '3D and materials': '3D 및 재질',
+  'Makes a shape or path a 3D object: a plane turned in space, extruded or revolved, in perspective, lit by one light; its fill is the material.':
+    '도형이나 경로를 3D 물체로 만듭니다: 공간에서 돌린 평면, 돌출이나 회전체, 원근, 빛 하나. 칠이 재질입니다.',
   'Sky replacement': '하늘 바꾸기',
   'Another open photo’s sky in place of this one’s: masked to the sky, its edge moved and softened, its brightness and warmth, and the rest lit to match.':
     '열린 다른 사진의 하늘을 이 사진의 하늘 자리에 넣습니다: 하늘에 맞춘 마스크, 가장자리 옮기기·부드럽게, 새 하늘의 밝기·색온도, 나머지를 그 하늘에 맞춘 빛.',

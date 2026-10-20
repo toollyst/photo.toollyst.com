@@ -107,10 +107,12 @@ import {
   setPerspectiveGrid,
   setSliceScales,
   setTextWrap,
+  setThreeD,
   skewSteps,
   slicesFromGuides,
   straightenAlong,
   strokeEdge,
+  type ThreeDChange,
   type TraceRequest,
   threadText,
   transformEach,
@@ -483,6 +485,8 @@ export type FeatureInputs = {
   rasterize: undefined;
   /** A warp style or a mesh (text: a style) that bends the selected thing; null takes it off. */
   'envelope-distort': Envelope | null;
+  /** The selected shape's or path's 3D; null takes it off. */
+  'three-d': ThreeDChange | null;
   /** What changes in the selected shape's, path's or text's appearance. */
   appearance: AppearanceChange;
   /** The layer it shows through (a step, or a layer's group id). */
@@ -903,6 +907,10 @@ const RUNNERS: Runners = {
     bakeLayers(context.photo.id, { kind: 'merge', ids: [layerOf(context)] }),
   rasterize: (context) =>
     bakeLayers(context.photo.id, { kind: 'rasterize', id: layerOf(context) }),
+  'three-d': (context, change) => {
+    const step = stepOf(context, 'shape');
+    return edit(context.photo.id, (now) => setThreeD(now, step, change));
+  },
   'envelope-distort': (context, envelope) => {
     const step = context.targets.layer?.stepId;
     if (!step) throw new Error('Select a shape, path or text first.');

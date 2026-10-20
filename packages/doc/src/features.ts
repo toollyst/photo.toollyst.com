@@ -773,6 +773,15 @@ const EDITS: readonly Feature[] = [
       canBake(photo, { kind: 'rasterize', id: layerId(targets) }),
   },
   {
+    id: 'three-d',
+    name: '3D and materials',
+    description:
+      'Makes a shape or path a 3D object: a plane turned in space, extruded or revolved, in perspective, lit by one light; its fill is the material.',
+    on: 'shape',
+    group: 'path',
+    use: 'bar',
+  },
+  {
     id: 'envelope-distort',
     name: 'Envelope distort',
     description:
