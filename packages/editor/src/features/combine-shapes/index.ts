@@ -3,7 +3,12 @@ export {
   combineShapes,
   convertSelectedToPath,
 } from './lib/combine';
-export { drawBlob, drawPencil, eraseShapes } from './lib/freehand';
+export {
+  drawBlob,
+  drawPencil,
+  eraseShapes,
+  knifeShapes,
+} from './lib/freehand';
 export {
   bendWithEnvelope,
   changeEffects,

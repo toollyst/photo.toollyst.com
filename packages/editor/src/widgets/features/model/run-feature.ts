@@ -50,6 +50,7 @@ import {
   type FaceSettings,
   type FeatureTargets,
   type FlipAxis,
+  type Freehand,
   featureTargets,
   fillWithPattern,
   flipSteps,
@@ -213,6 +214,7 @@ import {
   editPath,
   eraseShapes,
   expandShape,
+  knifeShapes,
   offsetShape,
   outlineStroke,
   simplifyShape,
@@ -575,6 +577,8 @@ export type FeatureInputs = {
   symbolism: SymbolismInput & { tool: SymbolismTool };
   'blob-brush': BlobInput;
   'erase-shapes': EraseInput;
+  /** Cuts the shapes `ids` (all shown ones when none) along the line. */
+  knife: Freehand & { ids?: string[] };
   'fill-area': { color: string };
   'retouch-area': AreaRetouch;
   /** Another open photo's sky in place of this one's, as Photoshop's dialog sets it. */
@@ -1093,6 +1097,7 @@ const RUNNERS: Runners = {
     symbolismStroke(context.photo.id, layerOf(context), tool, input),
   'blob-brush': ({ photo }, input) => drawBlob(photo.id, input),
   'erase-shapes': ({ photo }, input) => eraseShapes(photo.id, input),
+  knife: ({ photo }, input) => knifeShapes(photo.id, input),
   'fill-area': ({ photo }, { color }) => fillSelection(photo.id, color),
   'retouch-area': ({ photo }, input) => retouchSelection(photo.id, input),
   'sky-replacement': ({ photo }, input) =>

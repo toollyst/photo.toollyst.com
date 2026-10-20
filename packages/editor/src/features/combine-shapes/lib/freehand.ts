@@ -4,6 +4,8 @@ import {
   type EraseInput,
   eraseShapesFlow,
   type Flow,
+  type Freehand,
+  knifeFlow,
   type PencilInput,
   pencilFlow,
 } from '@photo/doc';
@@ -20,7 +22,7 @@ import { translate } from '../../../shared/i18n';
 /*
  * Illustrator's freehand tools for the screens that will draw with them
  * (no button or key here yet) and the agent's paint: the Pencil, the Blob
- * Brush and the Eraser on shapes. paper.js loads the first time; the edits
+ * Brush, the Eraser on shapes and the Knife. paper.js loads the first time; the edits
  * are doc's flows, one undo a stroke.
  */
 
@@ -63,4 +65,13 @@ export const drawBlob = (photoId: string, input: BlobInput) =>
 export const eraseShapes = (photoId: string, input: EraseInput) =>
   runFreehand(photoId, (photo) =>
     eraseShapesFlow(photo, input, photoPorts(photoId)),
+  );
+
+/** The Knife: the filled shapes `ids` (all shown ones when none) cut along a hand-drawn line into their pieces. */
+export const knifeShapes = (
+  photoId: string,
+  input: Freehand & { ids?: readonly string[] },
+) =>
+  runFreehand(photoId, (photo) =>
+    knifeFlow(photo, input.ids ?? null, input.points, photoPorts(photoId)),
   );

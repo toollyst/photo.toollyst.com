@@ -314,6 +314,9 @@ export const features: Messages = {
   'Eraser on shapes': '모양 지우개',
   'Cuts a stroke out of the filled shapes and paths it crosses.':
     '지나간 곳을 채워진 모양과 패스에서 잘라 냅니다.',
+  Knife: '칼',
+  'Cuts the filled shapes and paths along a drawn line into pieces.':
+    '그은 선을 따라 채워진 모양과 패스를 조각으로 자릅니다.',
   'Keeps its look by name, or puts a kept look on it; what follows a look changes when the look is redefined.':
     '모양새를 이름으로 저장하거나 저장한 모양새를 입힙니다. 모양새를 다시 정의하면 그것을 따르는 것도 같이 바뀝니다.',
   'Chosen photos as files made the same way: size, sharpening, a watermark, file names and metadata, or a preset.':

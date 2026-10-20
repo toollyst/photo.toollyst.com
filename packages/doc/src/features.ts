@@ -267,6 +267,15 @@ const EDITS: readonly Feature[] = [
     use: 'brush',
   },
   {
+    id: 'knife',
+    name: 'Knife',
+    description:
+      'Cuts the filled shapes and paths along a drawn line into pieces.',
+    on: 'photo',
+    group: 'add',
+    use: 'brush',
+  },
+  {
     id: 'stamp',
     name: 'Stamp visible',
     description: 'Everything that shows, as pixels on a new layer on top.',

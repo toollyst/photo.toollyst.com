@@ -120,6 +120,7 @@ export {
   eraseShapes,
   expandShape,
   joinPathLayers,
+  knifeShapes,
   offsetShape,
   outlineStroke,
   simplifyShape,

@@ -230,6 +230,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   symbolism: 'paint',
   'blob-brush': 'paint',
   'erase-shapes': 'paint',
+  knife: 'shape_builder',
   'layer:clone': 'retouch',
   'layer:heal': 'retouch',
   'layer:dodge': 'retouch',
