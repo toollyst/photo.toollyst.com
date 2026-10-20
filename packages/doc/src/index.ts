@@ -381,6 +381,7 @@ export {
   snapSceneOf,
 } from './guides';
 export { addInstance, breakInstance, INSTANCE_TOOL } from './instance';
+export { intertwineFlow } from './intertwine';
 export {
   aloneJobs,
   drawsVectors,
