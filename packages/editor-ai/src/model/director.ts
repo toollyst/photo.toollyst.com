@@ -29,6 +29,7 @@ import {
   changePhotoInfo,
   duplicatePhoto,
   exportPresets,
+  isAudioFile,
   isPdfFile,
   isPsdFile,
   isVideoFile,
@@ -40,6 +41,7 @@ import {
   loadWorks,
   measureSelection,
   newCanvas,
+  openAudio,
   openPdfFiles,
   openPhotoFiles,
   openPsd,
@@ -217,6 +219,15 @@ const documentDeps: DocumentDeps = {
   async openImage(context, { name, mimeType, data, onto }) {
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
     const file = new File([bytes], name, { type: mimeType });
+    // A sound goes on the video timeline of the photo `onto`.
+    if (isAudioFile(file) && onto) {
+      const stepId = await openAudio(file, name, onto);
+      toast.add({
+        title: `${context.caller.client.name} added a sound`,
+        description: `${shortenMiddle(name)} is on the video timeline.`,
+      });
+      return { photoId: onto, stepId };
+    }
     // A video is a clip on the video timeline, on a new canvas or `onto`.
     if (isVideoFile(file)) {
       const opened = await openVideo(file, name, onto);

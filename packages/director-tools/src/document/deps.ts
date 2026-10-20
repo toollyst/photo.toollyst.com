@@ -123,7 +123,7 @@ export type PhotoOpening = {
     photoId: string;
     pages?: string[];
     skipped?: string[];
-    /** A video's layer. */
+    /** A video's or a sound's layer. */
     stepId?: string;
   }>;
   /** Opens a copy of a photo with its layers; returns the copy's id. */

@@ -32,6 +32,11 @@ const IMAGE_TYPES = {
   'video/mp4': 'mp4',
   'video/webm': 'webm',
   'video/quicktime': 'mov',
+  'audio/mpeg': 'mp3',
+  'audio/wav': 'wav',
+  'audio/mp4': 'm4a',
+  'audio/ogg': 'ogg',
+  'audio/flac': 'flac',
 } as const;
 
 /** SVG given as markup, or its bytes as base64 (UTF-8). */
@@ -140,7 +145,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
       name: 'open_image',
       title: 'Open a picture you bring',
       description:
-        'Opens a picture you have (a logo, a texture, a generated image) as a new photo, as dropping a file does. Give it as base64 (at most 16 MB). To put it on another photo, then use add_layer with layer:image and this photo’s id. An SVG comes in as layers, a PDF as a photo a page with its drawing as layers (`pages`: their ids), a video as a clip on the video timeline (`stepId`). Returns the new photo’s id; it becomes the one being edited.',
+        'Opens a picture you have (a logo, a texture, a generated image) as a new photo, as dropping a file does. Give it as base64 (at most 16 MB). To put it on another photo, then use add_layer with layer:image and this photo’s id. An SVG comes in as layers, a PDF as a photo a page with its drawing as layers (`pages`: their ids), a video as a clip on the video timeline (`stepId`), a sound on a photo’s video timeline (`photoId`, else the one being edited). Returns the new photo’s id; it becomes the one being edited.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -159,7 +164,9 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
             .describe(
               'The picture’s bytes, base64, without a data: prefix (SVG: or markup).',
             ),
-          photoId: PhotoId.describe('SVG, video: onto this photo instead.'),
+          photoId: PhotoId.describe(
+            'SVG, video: onto this photo instead. Sound: the photo.',
+          ),
         })
         .describe('The picture.'),
       run: async ({ name, mimeType, data, photoId }, context) => {
@@ -181,6 +188,13 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
           throw new Error('The picture is larger than 16 MB.');
         }
         const ext = IMAGE_TYPES[mimeType];
+        // A sound goes on a photo: the one given, else the one being edited.
+        const sound = mimeType.startsWith('audio/');
+        const onto = sound
+          ? photoOf(deps, context, photoId).photo.id
+          : photoId && mimeType.startsWith('video/')
+            ? photoId
+            : undefined;
         const fileName = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.${ext}`;
         const {
           photoId: opened,
@@ -191,9 +205,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
           name: fileName,
           mimeType,
           data: clean,
-          ...(photoId && mimeType.startsWith('video/')
-            ? { onto: photoId }
-            : {}),
+          ...(onto ? { onto } : {}),
         });
         return jsonResult({
           photoId: opened,
