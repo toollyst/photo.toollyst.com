@@ -768,6 +768,18 @@ export const engine: Messages = {
 
   // grain
   Grain: '그레인',
+  'Light wrap': '라이트 랩',
+  'On a layer over a new background: the background’s light spills over the edge of what is on the layer, as it does round anything lit from behind, so a cut-out sits in the scene.':
+    '새 배경 위의 레이어에서, 뒤에서 빛을 받은 물체처럼 배경의 빛이 레이어 내용의 가장자리로 번져 오려 낸 것이 장면에 녹아듭니다.',
+  'How far in from the edge the light reaches, % of the photo’s shorter side.':
+    '빛이 가장자리에서 안쪽으로 닿는 거리(사진 짧은 변의 %).',
+  'How soft the background’s light is, % of the photo’s shorter side.':
+    '배경 빛의 부드러움(사진 짧은 변의 %).',
+  'Screen adds the light; Normal lays the background’s colors over the edge.':
+    '스크린은 빛을 더하고, 표준은 배경의 색을 가장자리에 얹습니다.',
+  'Match grain': '그레인 맞추기',
+  'On a layer over a new background: measures the fine grain of both and makes what is on the layer as grainy as the background, adding grain where it is cleaner and smoothing where it is noisier.':
+    '새 배경 위의 레이어에서, 둘의 고운 그레인을 재서 레이어 내용을 배경만큼 거칠게 만듭니다. 더 깨끗하면 그레인을 더하고, 더 거칠면 부드럽게 합니다.',
   'Film-like noise. The same seed always gives the same grain.':
     '필름 같은 노이즈입니다. 시드가 같으면 늘 같은 그레인이 나옵니다.',
   'Grain size': '그레인 크기',

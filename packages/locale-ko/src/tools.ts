@@ -67,6 +67,8 @@ export const tools: Messages = {
   'Black & white': '흑백',
   'Color strength': '색 강도',
   Grain: '그레인',
+  'Light wrap': '라이트 랩',
+  'Match grain': '그레인 맞추기',
   Sunset: '노을',
   Custom: '직접 지정',
 

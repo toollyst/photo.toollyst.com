@@ -55,11 +55,13 @@ import { renderInstance } from './instance/render';
 import { renderLensCorrection } from './lens-correction/render';
 import { renderLensFlare } from './lens-flare/render';
 import { renderLevels } from './levels/render';
+import { renderLightWrap } from './light-wrap/render';
 import { renderLighting } from './lighting/render';
 import { renderLiquify } from './liquify/render';
 import { renderLivePaint } from './live-paint/render';
 import { renderLut } from './lut/render';
 import { renderMatch } from './match/render';
+import { renderMatchGrain } from './match-grain/render';
 import { renderMedian } from './median/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
@@ -175,6 +177,8 @@ export const renderers: {
   median: renderMedian,
   clouds: renderClouds,
   'lens-flare': renderLensFlare,
+  'light-wrap': renderLightWrap,
+  'match-grain': renderMatchGrain,
   lighting: renderLighting,
   panorama: renderPanorama,
   pattern: renderPattern,

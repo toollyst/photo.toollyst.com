@@ -54,11 +54,13 @@ import { instance } from './instance/spec';
 import { lensCorrection } from './lens-correction/spec';
 import { lensFlare } from './lens-flare/spec';
 import { levels } from './levels/spec';
+import { lightWrap } from './light-wrap/spec';
 import { lighting } from './lighting/spec';
 import { liquify } from './liquify/spec';
 import { livePaint } from './live-paint/spec';
 import { lut } from './lut/spec';
 import { match } from './match/spec';
+import { matchGrain } from './match-grain/spec';
 import { median } from './median/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
@@ -170,6 +172,8 @@ export const layerSpecs = {
   median,
   clouds,
   'lens-flare': lensFlare,
+  'light-wrap': lightWrap,
+  'match-grain': matchGrain,
   lighting,
   panorama,
   pattern,
