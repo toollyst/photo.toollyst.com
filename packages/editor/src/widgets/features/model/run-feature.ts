@@ -435,6 +435,7 @@ export type FeatureInputs = {
   'smooth-path': undefined;
   /** What changes in the selected shape's or path's live effects. */
   'live-effects': EffectsChange;
+  'text-effects': EffectsChange;
   'expand-appearance': undefined;
   /** Points across and down (4 by default), and a white highlight to the middle or the edges. */
   'create-gradient-mesh':
@@ -888,6 +889,8 @@ const RUNNERS: Runners = {
   },
   'live-effects': (context, change) =>
     changeEffects(context.photo.id, stepOf(context, 'shape'), change),
+  'text-effects': (context, change) =>
+    changeEffects(context.photo.id, stepOf(context, 'text'), change),
   'expand-appearance': (context) =>
     expandShape(context.photo.id, stepOf(context, 'shape')),
   'create-gradient-mesh': (context, settings) => {
