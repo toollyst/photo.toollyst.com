@@ -52,12 +52,12 @@ describe('text into shapes', () => {
     expect(path?.values.path).toHaveLength(4);
   });
 
-  test('says why text in a device font can’t become shapes', async () => {
+  test('says why text repeated across the photo can’t become shapes', async () => {
     const { call } = await connectAgent(createMemoryWindow(), 'auto');
     const added = await call('add_layer', {
       photoId: null,
       toolId: 'layer:text',
-      values: { text: 'Sale', font: 'sans' },
+      values: { text: 'Sale', font: 'g:Inter', repeat: true },
       layerId: null,
     });
     await expect(
@@ -68,7 +68,7 @@ describe('text into shapes', () => {
         name: null,
         with: null,
       }),
-    ).rejects.toThrow(/Google font/);
+    ).rejects.toThrow(/repeats across the photo/);
   });
 });
 

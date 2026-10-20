@@ -42,7 +42,14 @@ function outlineProblemText(problem: OutlineProblem): {
       return {
         title,
         description: translate(
-          'Only text in one of the Google fonts can become shapes, and not when it repeats across the photo. Pick a Google font in Font.',
+          'Text that repeats across the photo, or whose box is mirrored or slanted, can’t become shapes.',
+        ),
+      };
+    case 'device-font':
+      return {
+        title,
+        description: translate(
+          'This device draws the font with a face it doesn’t share. Pick a Google font or an installed font in Font.',
         ),
       };
     case 'unavailable':
@@ -98,6 +105,7 @@ export async function convertTextToShapes(
     });
   } else if (
     why.problem === 'not-outlinable' ||
+    why.problem === 'device-font' ||
     why.problem === 'unavailable' ||
     why.problem === 'missing-letter'
   ) {

@@ -66,8 +66,10 @@ export const editorShell: Messages = {
     '색 수를 줄이거나 로고 프리셋을 쓰세요.',
   'Nothing to trace': '추적할 그림이 없습니다',
   'Could not make shapes of the text': '글자를 모양으로 바꾸지 못했습니다',
-  'Only text in one of the Google fonts can become shapes, and not when it repeats across the photo. Pick a Google font in Font.':
-    'Google 글꼴로 쓴 글자만 모양으로 바꿀 수 있고, 사진 전체에 반복하는 글자는 바꿀 수 없습니다. 글꼴에서 Google 글꼴을 고르세요.',
+  'Text that repeats across the photo, or whose box is mirrored or slanted, can’t become shapes.':
+    '사진 전체에 반복하는 글자나 상자를 뒤집거나 기울인 글자는 모양으로 바꿀 수 없습니다.',
+  'This device draws the font with a face it doesn’t share. Pick a Google font or an installed font in Font.':
+    '이 기기가 공개하지 않는 글꼴로 그리고 있습니다. 글꼴에서 Google 글꼴이나 설치된 글꼴을 고르세요.',
   'The font did not load. Check the connection and try again.':
     '글꼴을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
   'The font has no “{letter}”.': '이 글꼴에는 “{letter}” 글자가 없습니다.',

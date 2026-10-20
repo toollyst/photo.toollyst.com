@@ -34,7 +34,9 @@ import { find, PhotoId, photoOf } from './target';
 /** Why text can't become a path, for the agent. */
 const OUTLINE_PROBLEMS: Record<string, string> = {
   'not-outlinable':
-    'Only text in a Google font (font "g:…") that does not repeat across the photo can become shapes.',
+    'Text that repeats across the photo, or in a mirrored or slanted box, can’t become shapes.',
+  'device-font':
+    'The device draws this font (sans, serif …) with a face it doesn’t share: set font to a Google font ("g:…") or an installed one (installed_fonts).',
   unavailable: 'The font’s files did not load; try again.',
   'missing-letter': 'The font lacks a letter of the text.',
   'too-long':
