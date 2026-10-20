@@ -723,6 +723,16 @@ const EDITS: readonly Feature[] = [
     use: 'edit',
   },
   {
+    id: 'text-effects',
+    name: 'Effects',
+    description:
+      'Live effects on the letters’ outline: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies. The text stays text.',
+    on: 'text',
+    group: 'type',
+    use: 'bar',
+    applies: (photo, { text }) => takesEffects(stepOf(photo, text)),
+  },
+  {
     id: 'live-effects',
     name: 'Effects',
     description:

@@ -93,6 +93,10 @@ export function convertTextToPath(
           )
         : 0,
       ...(stroked ? { stroke: props.outline } : {}),
+      // Its live effects stay live on the path, in the same units.
+      ...(Array.isArray(props.effects) && props.effects.length
+        ? { effects: props.effects }
+        : {}),
       // Its more fills and outlines, from % of the font size to % of the
       // shorter side; over the edge and one width, as text strokes them.
       appearance: scaleAppearance(props.appearance, outline.px / short).map(

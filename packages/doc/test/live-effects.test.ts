@@ -101,17 +101,25 @@ describe('a shape’s live effects', () => {
     expect(editEffects(now, id, { action: 'clear' })).toBeNull();
   });
 
-  it('are a shape’s and a path’s, not text’s', () => {
+  it('are a shape’s, a path’s and text’s', () => {
     const { photo, id } = shape();
     expect(takesEffects(stepOf(photo, id))).toBe(true);
     const text = layered(photo, 'layer:text');
-    expect(takesEffects(stepOf(text.photo, text.id))).toBe(false);
-    expect(
+    expect(takesEffects(stepOf(text.photo, text.id))).toBe(true);
+    const twisted = after(
+      text.photo,
       editEffects(text.photo, text.id, {
         action: 'add',
         entry: { type: 'twist' },
       }),
-    ).toBeNull();
+    );
+    expect(
+      (stepOf(twisted, text.id).values.effects as { type: string }[]).map(
+        (effect) => effect.type,
+      ),
+    ).toEqual(['twist']);
+    const fill = layered(photo, 'layer:fill');
+    expect(takesEffects(stepOf(fill.photo, fill.id))).toBe(false);
   });
 
   it('keep their pixels when the canvas changes size', () => {

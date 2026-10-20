@@ -114,6 +114,17 @@ describe('convertTextToPath', () => {
     });
   });
 
+  it('keeps the text’s live effects live on its path', () => {
+    const effects = [{ type: 'roughen', size: 2, detail: 10 }];
+    const { photo, id } = add(EMPTY, 'layer:text', { text: 'Hi', effects });
+    const edit = convertTextToPath(photo, id, outline, FRAME);
+    if (!edit) throw new Error('no edit');
+    const path = settle(photo, edit).steps.find(
+      (step) => step.id === edit.result,
+    );
+    expect(path?.values.effects).toMatchObject(effects);
+  });
+
   it('makes a path for each color of text in more than one', () => {
     const { photo, id } = add(EMPTY, 'layer:text', {
       text: 'Hi',
