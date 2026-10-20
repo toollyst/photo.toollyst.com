@@ -156,3 +156,59 @@ test('the mixer brush drags the paint under it, and runs dry', async ({
   expect(begin[2] - begin[0]).toBeGreaterThan(150);
   expect(end[0]).toBeGreaterThan(220);
 });
+
+test('a brush defined from a bar paints the bar, and a dual brush cuts into a line', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const bar = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#000000',
+    placement: box(0.1, 0.1, 0.3, 0.05),
+  });
+  const made = await call(page, 'swatches', {
+    photoId: null,
+    kind: 'brush',
+    action: 'set',
+    id: null,
+    name: 'Bar',
+    swatch: null,
+    style: null,
+    brush: { spacing: 25 },
+    to: { layers: [bar.stepId] },
+  });
+  expect(made.id).toEqual(expect.any(String));
+  await call(page, 'set_hidden', {
+    photoId: null,
+    id: bar.stepId,
+    hidden: true,
+  });
+  // One dab, 40 px long: paint along the bar, none above or below it.
+  await paint(page, [stroke([0.5, 0.5], 20, '#000000')], { preset: 'Bar' });
+  const [middle, along, below] = await colorsAt(page, [
+    [0.5, 0.5],
+    [0.5 + 15 / 400, 0.5],
+    [0.5, 0.5 + 10 / 200],
+  ]);
+  expect(middle[0]).toBeLessThan(40);
+  expect(along[0]).toBeLessThan(40);
+  expect(below).toEqual([255, 255, 255]);
+
+  // A dual brush's small scattered marks leave gaps in a solid line.
+  await paint(page, [stroke([0.1, 0.85, 0.9, 0.85], 6, '#0000ff')], {
+    dual: true,
+    dualSize: 15,
+    dualSpacing: 200,
+    dualScatter: 150,
+  });
+  const line = await colorsAt(
+    page,
+    Array.from({ length: 50 }, (_, k): [number, number] => [
+      0.2 + (k / 50) * 0.6,
+      0.85,
+    ]),
+  );
+  expect(line.some(([r]) => r > 200)).toBe(true);
+  expect(line.some(([r]) => r < 60)).toBe(true);
+});
