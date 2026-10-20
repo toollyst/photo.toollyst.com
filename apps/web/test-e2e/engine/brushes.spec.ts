@@ -24,7 +24,8 @@ import {
  * tiles, and bristles. The artwork is another layer by id, hidden or not:
  * change it and the brushed path follows. Shapes and paths as artwork stay
  * vectors in an SVG; bristles and artwork that is a picture are a picture
- * there. Expand Appearance (path_ops "expand") bakes a brush into paths.
+ * there, and so is artwork painted with a gradient, a pattern or a freeform
+ * fill, bent through a mesh. Expand Appearance (path_ops "expand") bakes a brush into paths.
  */
 
 const red = ([r, g, b]: Color) => r > 200 && g < 70 && b < 70;
@@ -322,6 +323,33 @@ test('a picture as artwork is bent through a mesh; an SVG keeps it a picture', a
   ]);
   const colors = await colorsOf(page, await exported(page), ALONG);
   expect(colors.some(blue)).toBe(true);
+  const svg = await exported(page, { format: 'svg' });
+  expect(svg.bytes.toString('utf8')).toContain('<image');
+});
+
+test('artwork painted with a gradient bends with its gradient, a picture in an SVG', async ({
+  page,
+}) => {
+  await canvas(page);
+  // A rectangle red at its left, blue at its right.
+  const { layerId } = await artwork(page, {
+    shape: 'rect',
+    fillStyle: 'gradient',
+    fill: '#ff0000',
+    fillEnd: '#0000ff',
+    fillAngle: 0,
+    placement: box(0, 0, 0.1, 0.05),
+  });
+  await line(page, { brushType: 'art', brushArt: layerId });
+  // Over 320 px: red at the start, blue at the end, both in the middle.
+  const [start, middle, end] = await colorsOf(page, await exported(page), [
+    [0.12, 0.5],
+    [0.5, 0.5],
+    [0.88, 0.5],
+  ]);
+  expect(start[0] > 200 && start[2] < 60, `${start}`).toBe(true);
+  expect(end[2] > 200 && end[0] < 60, `${end}`).toBe(true);
+  expect(middle[0] > 60 && middle[2] > 60, `${middle}`).toBe(true);
   const svg = await exported(page, { format: 'svg' });
   expect(svg.bytes.toString('utf8')).toContain('<image');
 });
