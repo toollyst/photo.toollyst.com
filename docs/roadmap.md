@@ -63,7 +63,7 @@ desktop을 "Claude로 다루는 포토샵 + 일러스트레이터 + 라이트룸
 | 채널 | ~~알파 채널(이름 있는 선택: 저장·불러오기·합치기), 채널의 밝기로 선택, 이미지 적용(Apply Image)~~ 됨(2026-10-19, `apply-image`). ~~채널 계산(Calculations: 두 채널을 섞어 새 채널이나 선택으로, 혼합 12종·불투명도·반전)~~ 됨(2026-10-19, `calculations`, 영역 모양 `calc`). 채널 보기, PSD의 알파 채널 | △ | F10 |
 | 여러 장 합치기 | 자동 정렬, 파노라마(Photomerge), HDR 병합, 초점 쌓기(Auto-Blend), 여러 장으로 사람 지우기(Stack 중앙값) | △ `stack` 레이어(Merge photos: 자동 정렬(아핀), HDR(노출 합성), 초점 쌓기, 중앙값·평균·밝게·어둡게), `panorama` 레이어(Photomerge: 원근·원통형·위치 변경·자동, 이음매 혼합과 노출 맞춤, 채워 자르기) | F12 |
 | 자동화 | 작업 기록(액션)·일괄 처리, ~~변수·데이터 세트(표의 줄마다 한 장)~~ 됨(2026-10-20, `doc`의 `variables.ts`: 보임·글·그림 변수, 표 가져오기, 적용, 세트마다 파일; MCP `variables`, 화면은 아직), 스크립트 | △ `run`(스크립트) | F5a·F12 |
-| 웹·측정 | 슬라이스·자산 내보내기, 측정·개수 세기, ~~단위(px·in·cm·mm·pt·pc·%)와 해상도(내보낸 JPEG·PNG에)~~ 됨(2026-10-19, `core/units.ts`, 문서의 `layout.units`·`ppi`, MCP 길이에 단위) | △ | F6·F11 |
+| 웹·측정 | 슬라이스·자산 내보내기, ~~측정·개수 세기~~ 됨(2026-10-20, 엔진 `core/measure.ts`·`doc`의 `measure.ts`: 눈금자 선의 길이·각도, 수평 맞추기, 선택의 넓이·둘레·원형도·회색 값, 개수 세기 무리 `layout.counts`; MCP `measure`·`count`·`straighten`, 화면은 아직), ~~단위(px·in·cm·mm·pt·pc·%)와 해상도(내보낸 JPEG·PNG에)~~ 됨(2026-10-19, `core/units.ts`, 문서의 `layout.units`·`ppi`, MCP 길이에 단위) | △ | F6·F11 |
 | 움직임 | ~~프레임 애니메이션(프레임마다 레이어 숨김·보임·이동·불투명도, 트윈, 지연, 반복; 애니메이션 GIF(한 팔레트, 디더링)·APNG로 내보내기)~~ 됨(2026-10-19, `animation` 레이어(내보내기 자리)·`prop.frames`, `doc`의 `animation.ts`, 엔진 `codecs/gif.ts`·`apng.ts`, MCP `animation`·`export`의 `gif`·`apng`, 화면은 아직). 영상 타임라인 | △ | F13 |
 | 3D | 3D 레이어(포토샵도 2023년에 뺌) | ✗ | F13 |
 
