@@ -69,6 +69,37 @@ describe('svg plan', () => {
     expect(plan.base).toBe(0);
   });
 
+  it('needs no picture under an opaque fill over everything', () => {
+    const board = (id: string, props: Record<string, unknown> = {}) =>
+      step(`${id}-board`, 'board', props, { board: id });
+    const layers = [
+      step('tone', 'adjust'),
+      board('stock'),
+      step('paper', 'fill', { color: '#f2e8d5' }, { board: 'stock' }),
+      step('ink', 'path'),
+    ];
+    const covered = vectorPlan(layers);
+    expect(covered.covered).toBe(true);
+    expect(covered.base).toBe(0);
+    expect(covered.parts.map((part) => part.type)).toEqual(['group', 'vector']);
+    // Alone (not on a layer of its own) it hides all the same.
+    expect(
+      vectorPlan([step('tone', 'adjust'), step('paper', 'fill')]).covered,
+    ).toBe(true);
+    // See-through, or on a faded layer, what is under it shows.
+    for (const seen of [
+      [step('paper', 'fill', { opacity: 80 })],
+      [
+        board('stock', { opacity: 90 }),
+        step('paper', 'fill', {}, { board: 'stock' }),
+      ],
+    ]) {
+      const plan = vectorPlan([step('tone', 'adjust'), ...seen]);
+      expect(plan.covered).toBeUndefined();
+      expect(plan.base).toBe(0);
+    }
+  });
+
   it('skips hidden steps', () => {
     const plan = vectorPlan([
       step('tone', 'adjust', {}, { enabled: false }),

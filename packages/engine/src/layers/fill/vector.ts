@@ -2,6 +2,8 @@ import type { VectorLayer } from '../vector';
 
 /** A color fill as vectors: the whole image, in its color. */
 export const fillVector: VectorLayer = {
+  // One opaque color everywhere.
+  covers: () => true,
   draw(props, image) {
     const { width, height } = image;
     return {

@@ -80,7 +80,10 @@ export async function writeVectorFile<Mark, File>(
         drawn.close();
       }
     };
-    const marks: Mark[] = [await writer.base(base.bitmap, photo.sourceType)];
+    // Under an opaque fill over everything, no picture shows.
+    const marks: Mark[] = plan.covered
+      ? []
+      : [await writer.base(base.bitmap, photo.sourceType)];
     for (const part of plan.parts) {
       if (part.type === 'picture') {
         marks.push(await picture(part.start, part.end));

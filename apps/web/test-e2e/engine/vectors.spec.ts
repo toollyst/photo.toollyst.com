@@ -322,6 +322,23 @@ test('a photo with a shape saves as SVG over the photo as one picture', async ({
   expect(text).toContain('<path d="M -32 -24');
 });
 
+test('a photo under an opaque fill is left out of the SVG and the PDF', async ({
+  page,
+}) => {
+  await start(page);
+  await openImage(page, photo('scan.png', 160, 120));
+  // The paper stock over the whole picture, and the ink on it.
+  await addLayer(page, 'layer:fill', { color: '#f2e8d5' });
+  await addLayer(page, 'layer:shape', RED_BOX);
+  const { text } = await svgOf(page);
+  // Nothing under the fill shows: no picture of the photo, only vectors.
+  expect(text.match(/<image /g)).toBeNull();
+  expect(text).toContain('fill="#f2e8d5"');
+  expect(text).toContain('fill="#ff0000"');
+  const pdf = await exported(page, { format: 'pdf' });
+  expect(pdf.bytes.toString('latin1')).not.toContain('/Subtype /Image');
+});
+
 test('an ellipse is an arc in the SVG', async ({ page }) => {
   await poster(page);
   await addLayer(page, 'layer:shape', { ...RED_BOX, shape: 'ellipse' });

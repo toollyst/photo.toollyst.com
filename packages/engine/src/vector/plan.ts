@@ -64,6 +64,11 @@ export type VectorPart = Exclude<PlanPart, { type: 'picture' }>;
 export type VectorPlan = {
   /** The last step in the picture at the bottom; −1 is the source. */
   base: number;
+  /**
+   * The bottom part hides that picture (an opaque fill over all of it):
+   * the file needs none. Its size is still the picture's.
+   */
+  covered?: true;
   /** From the bottom up. */
   parts: PlanPart[];
 };
@@ -280,6 +285,14 @@ export function vectorPlan(jobs: StepJob[]): VectorPlan {
         const part = boardPart(jobs, start, index);
         if (!part) break;
         parts.unshift(part);
+        if (
+          part.type === 'group' &&
+          !part.clip &&
+          part.opacity === 100 &&
+          part.layers.some((layer) => !layer.clip && hidesAll(layer))
+        ) {
+          return { base: start - 1, covered: true, parts };
+        }
       }
       index = start - 1;
       continue;
@@ -287,12 +300,30 @@ export function vectorPlan(jobs: StepJob[]): VectorPlan {
     const drawing = job.layers.filter((layer) => !isOutput(layer));
     if (job.enabled && drawing.length) {
       const vector = vectorPart(job, index);
-      if (vector) parts.unshift(vector);
-      else if (drawing.every(drawsOver)) {
+      if (vector) {
+        parts.unshift(vector);
+        if (
+          vector.type === 'vector' &&
+          !vector.clip &&
+          hidesAll(vector.layer)
+        ) {
+          return { base: index - 1, covered: true, parts };
+        }
+      } else if (drawing.every(drawsOver)) {
         parts.unshift({ type: 'picture', start: index, end: index });
       } else break;
     }
     index--;
   }
   return { base: index, parts };
+}
+
+/** Paints every pixel opaquely, at full opacity: nothing under it shows. */
+function hidesAll(layer: LayerData): boolean {
+  const props = propsOf(layer);
+  return (
+    !!props &&
+    Number(props.opacity ?? 100) === 100 &&
+    !!getLayerSpec(layer.kind)?.vector?.covers?.(props)
+  );
 }

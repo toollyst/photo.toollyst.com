@@ -177,6 +177,12 @@ export type VectorLayer = {
     isVector?: (id: string) => boolean,
   ): boolean;
   /**
+   * Whether, with these props, it paints every pixel of the picture
+   * opaquely (a color fill): nothing under it shows, so a vector file needs
+   * no picture of it. Never, when left out.
+   */
+  covers?(props: Record<string, unknown>): boolean;
+  /**
    * Loads what `draw` needs that the props alone don't say (text: its
    * letters' outlines, from the font's files). Null when it can't be had:
    * the layer then goes in as a picture.
