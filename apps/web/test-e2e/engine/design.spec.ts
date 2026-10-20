@@ -534,6 +534,30 @@ test('Fill opacity hides what is on a layer but not its effects; its shadow is k
   expect(below).toEqual([0, 255, 255]);
 });
 
+test('a stroke can be a gradient across what is drawn', async ({ page }) => {
+  await canvas(page);
+  const { layerId } = await shape(page, {
+    placement: box(0.35, 0.35, 0.3, 0.3),
+    fill: '#ffffff',
+  });
+  // 2 % of 400 px: an 8 px outline outside the square, red on the left to
+  // blue on the right.
+  await setValues(page, layerId, {
+    styleStroke: true,
+    styleStrokeWidth: 2,
+    styleStrokeFill: 'gradient',
+    styleStrokeGradientFrom: '#ff0000',
+    styleStrokeGradientTo: '#0000ff',
+    styleStrokeGradientAngle: 0,
+  });
+  const [left, right] = await colorsAt(page, [
+    [0.34, 0.5],
+    [0.66, 0.5],
+  ]);
+  expect(left[0]).toBeGreaterThan(left[2] + 100);
+  expect(right[2]).toBeGreaterThan(right[0] + 100);
+});
+
 test('a layer’s style is its own values, each effect’s settings kept while off', async ({
   page,
 }) => {
