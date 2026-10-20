@@ -81,6 +81,11 @@ export type VectorMark = {
   /** Drawn by a brush from its artwork (Expand Appearance keeps it as a path). */
   brushed?: true;
   /**
+   * A band of a gradient along or across the outline, or an arrowhead in
+   * its color (Expand Appearance and Outline stroke keep each as a path).
+   */
+  banded?: true;
+  /**
    * A brush stroke only the canvas paints: a bristle brush's paint, or
    * artwork that is a picture. A vector file can't say it, so a layer with
    * one is a picture there (its kind's `can`); the mark traces nothing.

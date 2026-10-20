@@ -1858,6 +1858,17 @@ export const engine: Messages = {
   'Stroke blend': '획 블렌드',
   'Stroke fill': '획 칠',
   'Stroke gradient start': '획 그라데이션 시작',
+  'Outline gradient': '윤곽선 그라데이션',
+  'From the outline color to its end: across the shape as it shows through the outline, along the outline from its start to its end, or across it from one edge to the other. Along and across draw it solid, over the edge.':
+    '윤곽선 색에서 끝 색까지: 모양을 가로질러 윤곽선에 보이게, 윤곽선을 따라 시작에서 끝까지, 또는 윤곽선을 가로질러 한 가장자리에서 다른 가장자리까지. 따라·가로질러는 실선으로, 가장자리 가운데에 그립니다.',
+  'Within the outline': '윤곽선 안에',
+  'Along the outline': '윤곽선을 따라',
+  'Across the outline': '윤곽선을 가로질러',
+  'Outline gradient end': '윤곽선 그라데이션 끝',
+  'Outline gradient colors': '윤곽선 그라데이션 중간 색',
+  'Colors between the outline color and its end, each at its place along the gradient.':
+    '윤곽선 색과 끝 색 사이의 색, 각자 그라데이션 위의 자리에.',
+  'Outline gradient angle': '윤곽선 그라데이션 각도',
   'Stroke gradient colors': '획 그라데이션 중간 색',
   'Stroke gradient end': '획 그라데이션 끝',
   'Stroke gradient style': '획 그라데이션 스타일',

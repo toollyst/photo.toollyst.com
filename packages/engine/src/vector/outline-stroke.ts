@@ -155,7 +155,9 @@ export function layerBrushPieces(
   for (const mark of drawing.marks) {
     if (mark.painted) return null;
     // A nib's outline, or the artwork's outlines.
-    if (!mark.brushed && !(calligraphic && mark.outline)) continue;
+    if (!mark.brushed && !mark.banded && !(calligraphic && mark.outline)) {
+      continue;
+    }
     const path = placed(drawing, recorded(mark));
     if (!path.length) continue;
     pieces.push({

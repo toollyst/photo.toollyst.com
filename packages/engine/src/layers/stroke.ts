@@ -1,5 +1,17 @@
 import { alignedDashes } from '../core/dash-align';
-import { dashPattern, type Fill } from '../core/paint-geometry';
+import {
+  type ColorStop,
+  colorAt,
+  dashPattern,
+  type Fill,
+  gradientLine,
+  gradientStops,
+} from '../core/paint-geometry';
+import {
+  STROKE_GRADIENTS,
+  type StrokeGradient,
+  strokeBands,
+} from '../core/stroke-gradient';
 import { strokeLoops } from '../core/stroke-outline';
 import {
   type Arrowhead,
@@ -26,7 +38,8 @@ import type { VectorMark, VectorStroke, VectorTracer } from './vector';
  * its dashes (solid, dashed, dotted, or dash and gap lengths of one's own),
  * its ends, its corners and their limit, where it sits on a closed edge,
  * arrowheads on an open line, and a width that changes along it (a width
- * profile, or width points as the Width tool sets them), and a brush
+ * profile, or width points as the Width tool sets them), a gradient
+ * within it, along it or across it (`core/stroke-gradient.ts`), and a brush
  * (`layers/brushes.ts`). Defined once (`outlineProps`) and drawn
  * once (`strokedMarks`): the canvas, SVG and PDF all draw the marks these
  * give, and Outline stroke turns the same into filled outlines.
@@ -91,6 +104,8 @@ export function outlineProps({
       unit: '%',
       visible: custom,
     });
+  const graded: When = (values) =>
+    stroked(values) && (values.strokeGradient ?? 'none') !== 'none';
   const arrowed: When = (values) =>
     open(values) &&
     ((values.arrowStart ?? 'none') !== 'none' ||
@@ -208,6 +223,39 @@ export function outlineProps({
       unit: '%',
       slider: true,
       visible: arrowed,
+    }),
+    strokeGradient: prop.select({
+      label: 'Outline gradient',
+      hint: 'From the outline color to its end: across the shape as it shows through the outline, along the outline from its start to its end, or across it from one edge to the other. Along and across draw it solid, over the edge.',
+      default: 'none',
+      options: [
+        { value: 'none', label: 'None' },
+        { value: 'within', label: 'Within the outline' },
+        { value: 'along', label: 'Along the outline' },
+        { value: 'across', label: 'Across the outline' },
+      ],
+      visible: stroked,
+    }),
+    strokeGradientEnd: prop.color({
+      label: 'Outline gradient end',
+      default: '#3366ff',
+      alpha: true,
+      visible: graded,
+    }),
+    strokeGradientStops: prop.stops({
+      label: 'Outline gradient colors',
+      hint: 'Colors between the outline color and its end, each at its place along the gradient.',
+      default: [],
+      ends: ['stroke', 'strokeGradientEnd'],
+      visible: graded,
+    }),
+    strokeGradientAngle: prop.number({
+      label: 'Outline gradient angle',
+      default: 0,
+      min: 0,
+      max: 360,
+      unit: '°',
+      visible: (values) => graded(values) && values.strokeGradient === 'within',
     }),
     ...brushProps(stroked),
   };
@@ -371,10 +419,12 @@ export function strokedMarks(
   const profile = (values.widthProfile ?? 'uniform') as WidthProfile;
   const points = (values.widthPoints ?? []) as WidthPoint[];
   const varies = width > 0 && isVariableWidth(profile, points);
-  const color: Fill = paint ?? {
-    type: 'color' as const,
-    color: String(values.stroke),
-  };
+  const graded = paint ? null : strokeGradientOf(values);
+  const color: Fill =
+    paint ??
+    (graded?.mode === 'within'
+      ? withinOutline(path, graded)
+      : { type: 'color' as const, color: String(values.stroke) });
   const brushed = brushMarks(values, {
     path,
     width,
@@ -384,6 +434,44 @@ export function strokedMarks(
   });
   if (brushed) {
     return [{ trace, fill, ...(fillRule ? { fillRule } : {}) }, ...brushed];
+  }
+  if (graded && graded.mode !== 'within' && !bend && width > 0) {
+    // Bands of one color along it or across it, over the edge.
+    const cap =
+      values.cap === 'round' || values.cap === 'square' ? values.cap : 'butt';
+    const bands = strokeBands(
+      path,
+      width,
+      graded.mode,
+      varies ? (t) => widthAt(profile, points, t) : undefined,
+      cap,
+      // A pixel over the next band, so no seam shows between them.
+      1,
+    );
+    const end = (at: number): Fill => ({
+      type: 'color',
+      color: colorAt(graded.stops, at),
+    });
+    return [
+      { trace, fill, ...(fillRule ? { fillRule } : {}) },
+      ...bands.map(
+        (band): VectorMark => ({
+          trace: (to) => tracePath(to, band.path, (point) => point),
+          fill: end(band.at),
+          outline: true,
+          banded: true,
+        }),
+      ),
+      // Each arrowhead in the color where it is.
+      ...[
+        { at: graded.mode === 'along' ? 0 : 0.5, arrowEnd: 'none' },
+        { at: graded.mode === 'along' ? 1 : 0.5, arrowStart: 'none' },
+      ].flatMap(({ at, ...one }) =>
+        arrowMarks({ ...values, ...one }, path, width, end(at)).map(
+          (mark): VectorMark => ({ ...mark, banded: true }),
+        ),
+      ),
+    ];
   }
   if (bend && width > 0) {
     const outlined = (piece: PathData): VectorMark => {
@@ -460,6 +548,48 @@ export function strokedMarks(
   }
   marks.push(...arrowMarks(values, path, width, color));
   return marks;
+}
+
+/** A shape's or path's gradient on its outline, or null when it is one color. */
+export function strokeGradientOf(values: Values): {
+  mode: Exclude<StrokeGradient, 'none'>;
+  stops: ReturnType<typeof gradientStops>;
+  angle: number;
+} | null {
+  const mode = values.strokeGradient as StrokeGradient;
+  if (!STROKE_GRADIENTS.includes(mode) || mode === 'none') return null;
+  return {
+    mode,
+    stops: gradientStops(
+      String(values.stroke),
+      values.strokeGradientStops as ColorStop[] | undefined,
+      String(values.strokeGradientEnd ?? '#3366ff'),
+    ),
+    angle: Number(values.strokeGradientAngle) || 0,
+  };
+}
+
+/** A gradient within an outline: across the box around `path`, at its angle. */
+function withinOutline(
+  path: PathData,
+  { stops, angle }: { stops: ReturnType<typeof gradientStops>; angle: number },
+): Fill {
+  const points = path.flatMap((subpath) => subpath.points);
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const [left, right] = [Math.min(...xs, 0), Math.max(...xs, 0)];
+  const [top, bottom] = [Math.min(...ys, 0), Math.max(...ys, 0)];
+  const line = gradientLine(right - left, bottom - top, angle);
+  const cx = (left + right) / 2;
+  const cy = (top + bottom) / 2;
+  return {
+    type: 'linear',
+    stops,
+    x1: line.x1 + cx,
+    y1: line.y1 + cy,
+    x2: line.x2 + cx,
+    y2: line.y2 + cy,
+  };
 }
 
 /** The arrowheads a layer's values put on `path`, in the outline's color. */

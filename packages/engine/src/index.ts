@@ -680,7 +680,7 @@ export {
 export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { shapePath } from './layers/shape/to-path';
-export { DASH_KEYS } from './layers/stroke';
+export { DASH_KEYS, strokeGradientOf } from './layers/stroke';
 export {
   type BevelStyle,
   blendIfOf,
