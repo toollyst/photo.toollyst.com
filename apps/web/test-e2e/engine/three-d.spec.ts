@@ -206,7 +206,7 @@ test('a beveled extrusion seen head on: its front, and a bevel round it lit othe
   }
 });
 
-test('artwork mapped on a 3D front turns with it, kept inside, the same in SVG', async ({
+test('artwork mapped on a 3D front turns with it, kept inside, the same in SVG and expanded', async ({
   page,
 }) => {
   await start(page);
@@ -260,8 +260,33 @@ test('artwork mapped on a 3D front turns with it, kept inside, the same in SVG',
 
   // Turned, the circle goes with the front, still on it.
   await setValues(page, String(stepId), { threeDRotateY: 40 });
-  const turned = await colorsOf(page, await exported(page), [[0.5, 0.5]]);
-  expect(blue(turned[0])).toBe(true);
+  const turned = await exported(page);
+  const before = await colorsOf(page, turned, ROW);
+  expect(blue(before[20])).toBe(true);
+
+  // Expanded, the faces and the circle are plain paths that draw the same.
+  const { stepIds } = (await call(page, 'path_ops', {
+    photoId: null,
+    stepId,
+    action: 'expand',
+    distance: null,
+    join: null,
+    tolerance: null,
+    columns: null,
+    rows: null,
+    highlight: null,
+    at: null,
+    color: null,
+    width: null,
+  })) as { stepIds: string[] };
+  expect(stepIds.length).toBeGreaterThan(2);
+  const after = await colorsOf(page, await exported(page), ROW);
+  for (const [i, color] of before.entries()) {
+    expect(
+      Math.max(...color.map((c, k) => Math.abs(c - after[i][k]))),
+      `${ROW[i]}: ${color} / ${after[i]}`,
+    ).toBeLessThan(12);
+  }
 });
 
 /** The bottom half of the picture, as a vector mask. */
