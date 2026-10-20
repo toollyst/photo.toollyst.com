@@ -6,9 +6,11 @@ import {
   cornersMap,
   type Envelope,
   editRequest,
+  FACE_SEAM,
   getLayerSpec,
   hasLiveEffects,
   identityWarp,
+  isThreeD,
   layerBrushPieces,
   layerKindOf,
   liveBoxOutline,
@@ -23,6 +25,7 @@ import {
   pathInto,
   placementBounds,
   type Size,
+  threeDBoxFaces,
   type VectorEffect,
   type VectorEffectType,
   vectorArt,
@@ -398,6 +401,73 @@ function brushPieceValues(
   };
 }
 
+/** The most faces a 3D object expands into: past it, it stays 3D. */
+export const MAX_EXPANDED_FACES = 1000;
+
+/**
+ * Expand Appearance of a 3D object (Illustrator's Object › Expand
+ * Appearance on 3D and Materials): each face a plain path in its lit
+ * color, back to front, edged a hair in its own color as it draws so
+ * faces meet with no seam, with the object's opacity, blend and mask. A
+ * path keeps its id for the first face. Null when there are no faces, or
+ * more than `MAX_EXPANDED_FACES`.
+ */
+function expandThreeD(
+  photo: PhotoDocument,
+  step: Step,
+  { props, box, path }: NonNullable<ReturnType<typeof outlineOf>>,
+  frame: Size,
+): Edit<string[]> | null {
+  const faces = threeDBoxFaces(
+    props,
+    path,
+    { width: box.width * frame.width, height: box.height * frame.height },
+    frame,
+  );
+  if (
+    !faces.length ||
+    faces.length > MAX_EXPANDED_FACES ||
+    !faces.every((face) => pathFits(face.path))
+  ) {
+    return null;
+  }
+  const short = Math.min(frame.width, frame.height) || 1;
+  const seam = Math.round((FACE_SEAM / short) * 1e6) / 1e4;
+  const made = faces.map((face, index) => {
+    const placed = ownBox(face.path, box, frame);
+    const values = {
+      ...pathValues(props, placed.path, placed.placement),
+      fillStyle: 'solid',
+      fill: face.color,
+      fillStops: [],
+      fillRule: 'evenodd',
+      stroke: face.color,
+      strokeWidth: seam,
+      dash: 'solid',
+      cap: 'butt',
+      join: 'round',
+      strokeAlign: 'center',
+      widthProfile: 'uniform',
+      arrowStart: 'none',
+      arrowEnd: 'none',
+      brushType: 'none',
+      appearance: [],
+      threeD: 'none',
+      ...NO_LIVE_EFFECTS,
+    };
+    return step.toolId === PATH_TOOL && index === 0
+      ? { ...step, values: { ...step.values, ...values } }
+      : replaceStep(step, PATH_TOOL, values);
+  });
+  const top = made[made.length - 1];
+  return {
+    label: 'Expand appearance',
+    steps: photo.steps.flatMap((each) => (each.id === step.id ? made : [each])),
+    selection: { kind: 'step', stepId: top.id },
+    result: made.map((each) => each.id),
+  };
+}
+
 /**
  * Expand Appearance: a shape's or path's live effects and envelope baked
  * into plain paths that draw the same (`frame` is the picture the layers
@@ -421,6 +491,10 @@ export function expandAppearance(
 ): Edit<string[]> | null {
   const step = photo.steps.find((each) => each.id === stepId);
   if (!step || isStepLocked(photo, step)) return null;
+  const solid = outlineOf(step, frame);
+  if (solid && isThreeD(solid.props)) {
+    return expandThreeD(photo, step, solid, frame);
+  }
   const live = hasLiveOutline(step);
   const brushed = isBrushed(step) ? brushPieces(photo, step, frame) : null;
   if (!live && !brushed) return null;

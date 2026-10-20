@@ -29,6 +29,7 @@ import {
   joinPaths,
   knifeFlow,
   MAX_BLEND_STEPS,
+  MAX_EXPANDED_FACES,
   makeLivePaint,
   makeWithTopObject,
   offsetFlow,
@@ -235,7 +236,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'path_ops',
       title: 'Path operations',
       description:
-        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy; "mesh" (Create Gradient Mesh) puts a gradient mesh of its fill over it, clipped by it (`columns` × `rows` points, `highlight` white to the center or edge), its points and colors then set_values’ mesh. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds; mesh: the mesh’s). On a Live Paint (combine_shapes live_paint), the Live Paint Bucket: "paint_face" fills the face at `at` with `color` (null empties it), "paint_edge" strokes the edge nearest `at` (`color`, `width`; 0 hides it); its gap is set_values’ gap; "expand" makes each painted face and stroked edge a path (stepIds); "release" gives the paths back, outlined, unfilled (stepIds).',
+        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy, and its 3D (threeD) into one path per face in its lit color; "mesh" (Create Gradient Mesh) puts a gradient mesh of its fill over it, clipped by it (`columns` × `rows` points, `highlight` white to the center or edge), its points and colors then set_values’ mesh. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds; mesh: the mesh’s). On a Live Paint (combine_shapes live_paint), the Live Paint Bucket: "paint_face" fills the face at `at` with `color` (null empties it), "paint_edge" strokes the edge nearest `at` (`color`, `width`; 0 hides it); its gap is set_values’ gap; "expand" makes each painted face and stroked edge a path (stepIds); "release" gives the paths back, outlined, unfilled (stepIds).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -395,7 +396,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             (now) => expandAppearance(now, stepId, photo.frame),
             (_after, made) => ({ stepIds: made.result }),
             {
-              unchanged: `Nothing to expand: ${stepId} has no live effects, warp or brush that draws vectors.`,
+              unchanged: `Nothing to expand: ${stepId} has no live effects, warp, brush that draws vectors or 3D of at most ${MAX_EXPANDED_FACES} faces.`,
             },
           );
         }

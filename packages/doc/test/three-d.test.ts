@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { setThreeD } from '../src';
+import { expandAppearance, MAX_EXPANDED_FACES, setThreeD } from '../src';
 import { add, after, EMPTY } from './fixtures';
 
 describe('3D', () => {
@@ -36,5 +36,61 @@ describe('3D', () => {
     const photo = add(EMPTY, 'layer:text');
     const text = photo.steps.find((step) => step.toolId === 'layer:text');
     expect(setThreeD(photo, String(text?.id), { kind: 'plane' })).toBeNull();
+  });
+});
+
+describe('Expand Appearance of 3D', () => {
+  const frame = { width: 400, height: 300 };
+  const made = (values: Record<string, unknown>) => {
+    const photo = add(EMPTY, 'layer:shape', {
+      values: { fill: '#ff0000', ...values },
+    });
+    const shape = photo.steps.find((step) => step.toolId === 'layer:shape');
+    if (!shape) throw new Error('no shape');
+    return { photo, shape };
+  };
+
+  it('makes each face a path in its lit color, back to front, one undo', () => {
+    const { photo, shape } = made({
+      threeD: 'extrude',
+      threeDDepth: 20,
+      strokeWidth: 0,
+    });
+    const edit = expandAppearance(photo, shape.id, frame);
+    expect(edit?.label).toBe('Expand appearance');
+    const done = after(photo, edit);
+    const paths = done.steps.filter((step) => step.toolId === 'layer:path');
+    expect(paths.length).toBe(edit?.result.length);
+    // A box's front and back and its four sides, those that show.
+    expect(paths.length).toBeGreaterThan(2);
+    expect(done.steps.some((step) => step.id === shape.id)).toBe(false);
+    for (const path of paths) {
+      expect(path.values.threeD).toBe('none');
+      expect(path.values.fill).toMatch(/^#[0-9a-f]{6}$/);
+      expect(path.values.stroke).toBe(path.values.fill);
+      expect(path.groupId).toBe(shape.groupId);
+    }
+    // Lit faces differ: the light falls on them at different angles.
+    expect(new Set(paths.map((path) => path.values.fill)).size).toBeGreaterThan(
+      1,
+    );
+    expect(done.selection).toEqual({
+      kind: 'step',
+      stepId: paths[paths.length - 1].id,
+    });
+  });
+
+  it('expands a plane into one face', () => {
+    const { photo, shape } = made({ threeD: 'plane' });
+    expect(expandAppearance(photo, shape.id, frame)?.result).toHaveLength(1);
+  });
+
+  it('expands a revolved box (a cylinder), and keeps a sphere of too many faces 3D', () => {
+    const box = made({ threeD: 'revolve' });
+    const edit = expandAppearance(box.photo, box.shape.id, frame);
+    expect(edit?.result.length).toBeGreaterThan(48);
+    expect(edit?.result.length).toBeLessThanOrEqual(MAX_EXPANDED_FACES);
+    const sphere = made({ shape: 'ellipse', threeD: 'revolve' });
+    expect(expandAppearance(sphere.photo, sphere.shape.id, frame)).toBeNull();
   });
 });

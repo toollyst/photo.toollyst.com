@@ -175,8 +175,8 @@ export const features: Messages = {
   'Live effects on the outline: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies.':
     '윤곽에 거는 라이브 효과입니다. 패스 이동, 거칠게 하기, 지그재그, 오목과 볼록, 비틀기, 둥근 모서리, 복사본이 있는 변형이 있습니다.',
   'Expand appearance': '모양 확장',
-  'Its live effects, envelope and brush as plain paths.':
-    '라이브 효과, 둘러싸기, 브러시를 그대로 그린 일반 패스로 바꿉니다.',
+  'Its live effects, envelope, brush and 3D faces as plain paths.':
+    '라이브 효과, 둘러싸기, 브러시, 3D의 면을 그대로 그린 일반 패스로 바꿉니다.',
   'Create gradient mesh': '그라데이션 메시 만들기',
   'A mesh of its color over it, clipped by it: points to color and move, the colors flowing between them.':
     '그 색의 메시를 위에 얹고 그 모양으로 자릅니다. 점마다 색을 정하고 옮기면 그 사이로 색이 이어집니다.',

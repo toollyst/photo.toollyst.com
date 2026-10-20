@@ -1,6 +1,7 @@
 import {
   getLayerSpec,
   isOutlinable,
+  isThreeD,
   isWrapping,
   layerIs,
   layerKindOf,
@@ -792,12 +793,15 @@ const EDITS: readonly Feature[] = [
   {
     id: 'expand-appearance',
     name: 'Expand appearance',
-    description: 'Its live effects, envelope and brush as plain paths.',
+    description:
+      'Its live effects, envelope, brush and 3D faces as plain paths.',
     on: 'shape',
     group: 'path',
     use: 'edit',
     applies: (photo, { shape }) =>
-      hasLiveOutline(stepOf(photo, shape)) || isBrushed(stepOf(photo, shape)),
+      hasLiveOutline(stepOf(photo, shape)) ||
+      isBrushed(stepOf(photo, shape)) ||
+      isThreeD(stepOf(photo, shape)?.values ?? {}),
   },
   {
     id: 'create-gradient-mesh',

@@ -5,11 +5,13 @@ import {
   addLayer,
   box,
   type Color,
+  call,
   decode,
   type Exported,
   exported,
   newCanvas,
   type Point,
+  photoOf,
   setValues,
   start,
 } from './agent';
@@ -18,6 +20,8 @@ import {
  * Illustrator's 3D and Materials, as an agent sets it (set_values with the
  * threeD values): a red square extruded and turned shows its front and a
  * darker side; the canvas and the SVG draw the same faces, as vectors.
+ * Expand Appearance (path_ops expand) makes each face a path that draws
+ * the same.
  */
 
 /** RGB at `points` of a file. */
@@ -139,5 +143,55 @@ for (const on of ['shape', 'layer'] as const) {
     const inSvg = await colorsOf(page, svg, points);
     expect(reddish(inSvg[0])).toBe(false);
     expect(reddish(inSvg[1])).toBe(true);
+  });
+}
+
+for (const kind of ['extrude', 'revolve'] as const) {
+  test(`expanding a ${kind}d square makes each face a path that draws the same`, async ({
+    page,
+  }) => {
+    await start(page);
+    await newCanvas(page, 400, 400);
+    const { stepId } = await addLayer(page, 'layer:shape', {
+      shape: 'rect',
+      fill: '#ff0000',
+      placement: box(0.3, 0.3, 0.4, 0.4),
+    });
+    await setValues(page, String(stepId), {
+      threeD: kind,
+      threeDDepth: 25,
+      threeDRotateY: 50,
+    });
+    const before = await colorsOf(page, await exported(page), ROW);
+
+    const { stepIds } = (await call(page, 'path_ops', {
+      photoId: null,
+      stepId,
+      action: 'expand',
+      distance: null,
+      join: null,
+      tolerance: null,
+      columns: null,
+      rows: null,
+      highlight: null,
+      at: null,
+      color: null,
+      width: null,
+    })) as { stepIds: string[] };
+    expect(stepIds.length).toBeGreaterThan(2);
+    const photo = JSON.stringify(await photoOf(page));
+    expect(stepIds.every((id) => photo.includes(id))).toBe(true);
+    expect(photo).not.toContain(String(stepId));
+    expect(JSON.stringify(await photoOf(page, null, stepIds[0]))).toContain(
+      'layer:path',
+    );
+
+    const after = await colorsOf(page, await exported(page), ROW);
+    for (const [i, color] of before.entries()) {
+      expect(
+        Math.max(...color.map((c, k) => Math.abs(c - after[i][k]))),
+        `${ROW[i]}: ${color} / ${after[i]}`,
+      ).toBeLessThan(12);
+    }
   });
 }

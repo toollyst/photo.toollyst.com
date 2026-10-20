@@ -457,6 +457,7 @@ export {
   expandAppearance,
   hasLiveOutline,
   isBrushed,
+  MAX_EXPANDED_FACES,
   makeWithTopObject,
   NO_LIVE_EFFECTS,
   takesEffects,
