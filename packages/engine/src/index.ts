@@ -317,6 +317,8 @@ export {
   type Outline,
   offsetPath,
   outlineStroke,
+  outlinesAt,
+  overlapAt,
   PATH_OPS,
   PATHFINDER_OPS,
   type Paper,
@@ -863,5 +865,6 @@ export { vectorArt } from './vector/drawing';
 export {
   type BrushPiece,
   layerBrushPieces,
+  layerDrawnOutline,
   layerStrokeOutline,
 } from './vector/outline-stroke';

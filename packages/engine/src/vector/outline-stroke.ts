@@ -1,5 +1,11 @@
 import type { Fill } from '../core/paint-geometry';
-import { cleanOutline, outlineStroke, type Paper } from '../core/path-ops';
+import {
+  cleanOutline,
+  combinePaths,
+  type Outline,
+  outlineStroke,
+  type Paper,
+} from '../core/path-ops';
 import type { Size } from '../core/types';
 import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
@@ -75,6 +81,47 @@ export function layerStrokeOutline(
     );
   });
   return outline.length ? placed(drawing, outline) : null;
+}
+
+/** Whether a fill puts paint down. */
+const paints = (fill: Fill) =>
+  fill.type !== 'none' &&
+  !(fill.type === 'color' && fill.color === 'transparent');
+
+/**
+ * All a layer of `kind` with `props` covers on a picture `frame` pixels
+ * big, its fill and its stroke (with its arrowheads), as one filled
+ * outline in its pixels (nonzero): where it draws, as Intertwine finds
+ * where two cross. A brush's artwork is left out. Null when it covers
+ * nothing it can outline.
+ */
+export function layerDrawnOutline(
+  paper: Paper,
+  kind: string,
+  raw: Record<string, unknown>,
+  frame: Size,
+): PathData | null {
+  const drawing = ownDrawing(kind, raw, frame);
+  if (!drawing) return null;
+  const parts: Outline[] = [];
+  for (const mark of drawing.marks) {
+    if (mark.painted || mark.brushed) continue;
+    const path = recorded(mark);
+    const fillRule = mark.fillRule ?? 'nonzero';
+    if (paints(mark.fill)) parts.push({ path, fillRule });
+    if (mark.stroke) {
+      parts.push({
+        path: outlineStroke(paper, path, mark.stroke, { fillRule }),
+        fillRule: 'nonzero',
+      });
+    }
+  }
+  const covered = combinePaths(
+    paper,
+    'unite',
+    parts.filter((part) => part.path.length),
+  );
+  return covered.length ? placed(drawing, covered) : null;
 }
 
 /** A piece a brush draws, in pixels of the picture, with its paint. */

@@ -6,6 +6,7 @@ import {
   type Outline,
   offsetPath,
   outlineStroke,
+  outlinesAt,
   type Paper,
   pathfinder,
   shapeBuilder,
@@ -18,7 +19,10 @@ import {
 } from '../../src/core/stroke-outline';
 import type { PathData, PathXY } from '../../src/core/vector-path';
 import { shapePath } from '../../src/layers/shape/to-path';
-import { layerStrokeOutline } from '../../src/vector/outline-stroke';
+import {
+  layerDrawnOutline,
+  layerStrokeOutline,
+} from '../../src/vector/outline-stroke';
 import { flatten } from './flatten';
 
 const lib = paper as unknown as Paper;
@@ -494,5 +498,38 @@ describe('a layer’s outline as shapes', () => {
       layerStrokeOutline(lib, 'shape', { shape: 'rect' }, FRAME),
     ).toBeNull();
     expect(layerStrokeOutline(lib, 'adjust', {}, FRAME)).toBeNull();
+  });
+});
+
+describe('all a layer covers', () => {
+  const FRAME = { width: 100, height: 100 };
+  const ellipse = (fill: string) =>
+    layerDrawnOutline(
+      lib,
+      'shape',
+      {
+        shape: 'ellipse',
+        fill,
+        placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.8, rotation: 0 },
+        strokeWidth: 4,
+      },
+      FRAME,
+    ) ?? [];
+  const holds = (path: PathData, at: PathXY) =>
+    outlinesAt(lib, [{ path, fillRule: 'nonzero' }], at).length > 0;
+
+  it('is the stroke alone when the fill is clear, a ring', () => {
+    const ring = ellipse('transparent');
+    expect(holds(ring, { x: 10, y: 50 })).toBe(true);
+    expect(holds(ring, { x: 50, y: 50 })).toBe(false);
+    // Out to half the stroke past the edge.
+    expect(holds(ring, { x: 8.5, y: 50 })).toBe(true);
+    expect(holds(ring, { x: 7, y: 50 })).toBe(false);
+  });
+
+  it('is the fill and the stroke together when both draw', () => {
+    const disc = ellipse('#ff0000');
+    expect(holds(disc, { x: 50, y: 50 })).toBe(true);
+    expect(holds(disc, { x: 8.5, y: 50 })).toBe(true);
   });
 });

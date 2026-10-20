@@ -5,6 +5,8 @@ import {
   combinePaths,
   knife,
   type Outline,
+  outlinesAt,
+  overlapAt,
   type Paper,
 } from '../../src/core/path-ops';
 import type { PathData, PathXY } from '../../src/core/vector-path';
@@ -180,5 +182,40 @@ describe('the Knife', () => {
     );
     expect(into).toEqual([shape.path]);
     expect(past).toHaveLength(1);
+  });
+});
+
+describe('where two cross (Intertwine)', () => {
+  /** A square ring `size` across, 10 wide. */
+  const ring = (x: number, y: number, size: number): Outline => ({
+    path: [
+      ...square(x, y, size).path,
+      ...square(x + 10, y + 10, size - 20).path,
+    ],
+    fillRule: 'evenodd',
+  });
+  // They cross twice: at 90–100 × 40–50 and at 60–70 × 90–100.
+  const a = ring(0, 0, 100);
+  const b = ring(60, 40, 100);
+
+  it('finds the outlines that hold a point', () => {
+    expect(outlinesAt(lib, [a, b], { x: 95, y: 45 })).toEqual([0, 1]);
+    expect(outlinesAt(lib, [a, b], { x: 5, y: 5 })).toEqual([0]);
+    // In both rings' holes.
+    expect(outlinesAt(lib, [a, b], { x: 80, y: 70 })).toEqual([]);
+  });
+
+  it('gives the one crossing a point is in, grown to hide its edge', () => {
+    const exact = overlapAt(lib, a, b, { x: 95, y: 45 }, 0);
+    expect(area(exact ?? [])).toBeCloseTo(100, -1);
+    const grown = overlapAt(lib, a, b, { x: 95, y: 45 }) ?? [];
+    // 12 × 12 with round corners.
+    expect(area(grown)).toBeGreaterThan(135);
+    expect(area(grown)).toBeLessThan(145);
+    // Not the other crossing.
+    expect(
+      outlinesAt(lib, [{ path: grown, fillRule: 'nonzero' }], { x: 65, y: 95 }),
+    ).toEqual([]);
+    expect(overlapAt(lib, a, b, { x: 50, y: 50 })).toBeNull();
   });
 });

@@ -691,3 +691,38 @@ export function knife(
     return parts.map(fromPaper).filter((path) => path.length > 0);
   });
 }
+
+/** Which of `outlines` (their indexes, bottom first) hold the point `at`. */
+export function outlinesAt(
+  paper: Paper,
+  outlines: Outline[],
+  at: PathXY,
+): number[] {
+  const scope = scopeOf(paper);
+  return outlines.flatMap((outline, index) =>
+    toPaper(scope, outline).contains(at) ? [index] : [],
+  );
+}
+
+/**
+ * Where `a` and `b` overlap, the part of it holding `at` (Illustrator's
+ * Intertwine shows one there in front of the other), grown by `grow` so its
+ * edge hides under the shapes' own. Null when `at` is in none of it.
+ */
+export function overlapAt(
+  paper: Paper,
+  a: Outline,
+  b: Outline,
+  at: PathXY,
+  grow = 1,
+): PathData | null {
+  const scope = scopeOf(paper);
+  const both = toPaper(scope, a).intersect(toPaper(scope, b), NONE);
+  const part = islands(scope, both).find((each) => each.contains(at));
+  if (!part) return null;
+  const path = fromPaper(part);
+  if (!path.length) return null;
+  return grow > 0
+    ? offsetPath(paper, { path, fillRule: 'nonzero' }, grow, { join: 'round' })
+    : path;
+}
