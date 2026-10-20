@@ -28,7 +28,7 @@ ${t('Key facts:')}
 - ${t('A photo and design editor app for Mac and Windows. Free, with no ads. No sign-up or account.')}
 - ${t("Photos stay on the user's computer. One leaves it only when a paired AI asks to look at it.")}
 - ${t('Opens JPEG, PNG, HEIC, WebP, PSD and SVG. Layers, masks, retouching, text, shapes and paths.')}
-- ${t('AI apps such as Claude Code and Claude Desktop edit photos in the app over MCP, with the same layers a person uses.')}
+- ${t('AI apps edit photos in the app over MCP, with the same layers a person uses.')}
 - ${t('The website has no editor. The editor is the app for Mac and Windows.')}
 
 ## ${t('Pages')}

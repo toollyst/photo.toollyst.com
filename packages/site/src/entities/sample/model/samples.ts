@@ -165,7 +165,7 @@ export const SAMPLES: readonly Sample[] = [
     kind: 'design',
     title: msg('Autumn sale story'),
     request: msg(
-      'An Instagram story for our autumn sale: 30% off everything this weekend.',
+      'A tall story post for our autumn sale: 30% off everything this weekend.',
     ),
     width: 608,
     height: 1080,
@@ -510,9 +510,9 @@ export const SAMPLES: readonly Sample[] = [
   {
     id: 'headshot',
     kind: 'photo',
-    title: msg('Warm LinkedIn headshot'),
+    title: msg('Warm profile headshot'),
     request: msg(
-      'Polish my headshot for LinkedIn: natural skin, a little less orange, and a square crop.',
+      'Polish my headshot for my profile: natural skin, a little less orange, and a square crop.',
     ),
     width: 1080,
     height: 1080,
@@ -890,9 +890,7 @@ export const SAMPLES: readonly Sample[] = [
       },
       {
         name: msg('Run it round the circle'),
-        say: msg(
-          "Now the name runs round that circle, Illustrator's Type on a Path.",
-        ),
+        say: msg('Now the name runs round that circle, as type on a path.'),
         tool: 'layer',
       },
       {
@@ -1106,7 +1104,7 @@ export const SAMPLES: readonly Sample[] = [
     kind: 'design',
     title: msg('Bakery sales chart'),
     request: msg(
-      "A post for our bakery's Instagram: loaves sold each month this half-year against last year. Our colours are deep blue and warm yellow.",
+      "A post for our bakery's feed: loaves sold each month this half-year against last year. Our colours are deep blue and warm yellow.",
     ),
     width: 864,
     height: 1080,
@@ -1115,7 +1113,7 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('A post-sized canvas'),
         say: msg(
-          "A 1080 × 1350 canvas, Instagram's tall post, in a warm flour white.",
+          'A 1080 × 1350 canvas, a tall feed post, in a warm flour white.',
         ),
         tool: 'new_canvas',
       },
@@ -1132,7 +1130,7 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('The chart'),
         say: msg(
-          "Illustrator's Column Graph from the numbers, last year in yellow and this year in blue.",
+          'A column graph from the numbers, last year in yellow and this year in blue.',
         ),
         tool: 'add_layer · graph',
       },
@@ -1158,7 +1156,7 @@ export const SAMPLES: readonly Sample[] = [
         tool: 'align',
       },
       {
-        name: msg('Saved for Instagram'),
+        name: msg('Saved for the post'),
         say: msg(
           'Checked once more, nothing to fix, and saved it at full size for the post; the chart stays editable if the numbers change.',
         ),
@@ -1225,7 +1223,7 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Match their brightness'),
         say: msg(
-          "Lightroom's Match Total Exposures: setting each one's exposure so it comes out as bright as the street portrait.",
+          "Matching total exposures: setting each one's exposure so it comes out as bright as the street portrait.",
         ),
         tool: 'copy_to_all_photos',
       },

@@ -21,7 +21,7 @@ import {
 
 const description = (t: Translate) =>
   t(
-    'Toollyst Photo for Mac and Windows: a free photo editor app with Photoshop-like layers and masks, no ads, and AI editing your photos with you over MCP.',
+    'Toollyst Photo for Mac and Windows: a free photo editor app with pro layers and masks, no ads, and AI editing your photos with you over MCP.',
   );
 
 export function homeMetadata(locale: Locale = DEFAULT_LOCALE): PageMetadata {
@@ -64,7 +64,7 @@ export const capabilities = (t: Translate) =>
       id: 'files',
       title: t('Opens what you have'),
       text: t(
-        'Camera RAW, Photoshop files with their layers, and SVG and PDF as layers.',
+        'Camera RAW, PSD files with their layers, and SVG and PDF as layers.',
       ),
     },
     {
@@ -115,7 +115,7 @@ export const aiModes = (t: Translate) => [
 export const pairSteps = (t: Translate): string[] => [
   t('In the app, choose Start with AI on Home, or open Settings › AI.'),
   t(
-    'Pick your AI app, such as Claude Desktop or Claude Code, and what it may do: look only, suggest changes, or make changes.',
+    'Pick your AI app and what it may do: look only, suggest changes, or make changes.',
   ),
   t(
     'Install it with one click, or paste the line it gives you into your AI app.',
@@ -140,7 +140,7 @@ export const homeFaq = (t: Translate): [question: string, answer: string][] => [
   [
     t('Which AI apps can connect?'),
     t(
-      'AI apps that connect over MCP, such as Claude Desktop (through an extension the app installs) and Claude Code. They connect to the app on your computer only, with a token made when you pair them, and you can remove one at any time.',
+      'AI apps that connect over MCP, through an extension the app installs or a line you paste. They connect to the app on your computer only, with a token made when you pair them, and you can remove one at any time.',
     ),
   ],
   [t('Is there a Windows version?'), t('Yes. The app is for Mac and Windows.')],

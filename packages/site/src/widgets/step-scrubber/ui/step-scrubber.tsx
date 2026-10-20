@@ -11,7 +11,7 @@ import { finalImage, type Sample, stepImage } from '../../../entities/sample';
 
 /** How long each step stays while it plays. */
 const STEP_MS = 1800;
-/** When the app answers a step, after the AI has said it. */
+/** When what the AI did shows, after it has said it. */
 const ANSWER_MS = 450;
 
 /** A message as it comes into the chat, when the chat has just grown. */
@@ -20,11 +20,12 @@ const RISE =
 
 /**
  * A sample's steps to drag through: the picture after each one beside the
- * conversation that made it, rising like a chat: the request, then for
- * each step what the AI said and the app's answer (the step, the tool it
- * called). It shows the finished picture until touched, then every step's
- * picture lies over it (so dragging never blanks). Play walks through
- * them; with less motion it does not offer to.
+ * conversation that made it, rising like a chat: the person's request on
+ * the right, then on the left, as the AI's own turns, what it said for
+ * each step and what it did (the step, the tool it called). It shows the
+ * finished picture until touched, then every step's picture lies over it
+ * (so dragging never blanks). Play walks through them; with less motion
+ * it does not offer to.
  */
 export function StepScrubber({
   sample,
@@ -133,32 +134,40 @@ export function StepScrubber({
             {sample.steps.slice(0, at + 1).map((each, index) => {
               const rise = grew && index === at;
               return (
-                <li key={each.name} className="grid gap-3">
-                  <p className={cn('flex items-start gap-2.5', rise && RISE)}>
-                    <span className="mt-2.5 shrink-0">
-                      <AiMark dot={3} />
-                    </span>
-                    <span className="max-w-[88%] rounded-2xl rounded-tl-md border bg-card px-3.5 py-2.5 text-pretty [overflow-wrap:anywhere]">
+                <li key={each.name} className="flex items-start gap-2.5">
+                  <span className={cn('mt-2.5 shrink-0', rise && RISE)}>
+                    <AiMark dot={3} />
+                  </span>
+                  <div className="grid max-w-[88%] min-w-0 justify-items-start gap-1.5">
+                    <p
+                      className={cn(
+                        'rounded-2xl rounded-tl-md border bg-card px-3.5 py-2.5 text-pretty [overflow-wrap:anywhere]',
+                        rise && RISE,
+                      )}
+                    >
                       {t(each.say)}
-                    </span>
-                  </p>
-                  <p
-                    className={cn(
-                      'ml-auto flex max-w-[88%] flex-wrap items-center justify-end gap-x-2 gap-y-1 rounded-xl border border-dashed px-3 py-1.5 text-sm text-muted-foreground',
-                      rise && RISE,
-                    )}
-                    style={
-                      rise ? { animationDelay: `${ANSWER_MS}ms` } : undefined
-                    }
-                  >
-                    <CheckIcon aria-hidden className="size-3.5 text-success" />
-                    <span className="text-foreground [overflow-wrap:anywhere]">
-                      {t(each.name)}
-                    </span>
-                    <span className="font-mono text-[11px] whitespace-nowrap">
-                      {each.tool}
-                    </span>
-                  </p>
+                    </p>
+                    <p
+                      className={cn(
+                        'flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm text-muted-foreground',
+                        rise && RISE,
+                      )}
+                      style={
+                        rise ? { animationDelay: `${ANSWER_MS}ms` } : undefined
+                      }
+                    >
+                      <CheckIcon
+                        aria-hidden
+                        className="size-3.5 shrink-0 text-success"
+                      />
+                      <span className="text-foreground [overflow-wrap:anywhere]">
+                        {t(each.name)}
+                      </span>
+                      <span className="rounded-md border px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap">
+                        {each.tool}
+                      </span>
+                    </p>
+                  </div>
                 </li>
               );
             })}

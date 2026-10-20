@@ -201,7 +201,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             name={t('Many photos')}
             title={t('One look across every shot.')}
             text={t(
-              'Copy a look, match the light, lay them out together. Lightroom’s sync, done for you, and still yours to adjust.',
+              'Copy a look, match the light, lay them out together. Synced settings, done for you, and still yours to adjust.',
             )}
           >
             <div className="site-rise grid gap-8">
@@ -266,7 +266,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             eyebrow={t('Connect AI')}
             title={t('You decide what the AI may do.')}
             text={t(
-              'AI apps such as Claude Desktop and Claude Code connect to the app on your computer. Change your mind at any time; it applies from the next thing the AI does.',
+              'AI apps connect to the app on your computer over MCP. Change your mind at any time; it applies from the next thing the AI does.',
             )}
           />
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

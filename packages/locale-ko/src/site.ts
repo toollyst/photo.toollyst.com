@@ -29,8 +29,6 @@ export const site: Messages = {
     '배경 지우기, 하늘·사람 선택, 4배 업스케일, 노이즈 제거를 업로드 없이 합니다.',
   'Opens what you have': '가진 파일 그대로',
   Opens: '여는 파일',
-  'Camera RAW, Photoshop files with their layers, and SVG and PDF as layers.':
-    '카메라 RAW, 레이어가 살아 있는 Photoshop 파일, 레이어로 여는 SVG와 PDF.',
   'Merge photos': '사진 합치기',
   'HDR, panoramas, focus stacks, and people walked out of a scene.':
     'HDR, 파노라마, 초점 쌓기, 지나가는 사람 지우기.',
@@ -151,8 +149,6 @@ export const site: Messages = {
   'Checked again: every line reads clearly and nothing spills off the card.':
     '다시 확인했습니다. 모든 줄이 또렷하고 카드 밖으로 넘치는 것이 없습니다.',
   'Autumn sale story': '가을 세일 스토리',
-  'An Instagram story for our autumn sale: 30% off everything this weekend.':
-    '가을 세일 인스타그램 스토리를 만들어 주세요. 이번 주말 전 품목 30% 할인입니다.',
   'Opening the leaves photo from the folder you gave me.':
     '허락해 주신 폴더에서 낙엽 사진을 엽니다.',
   'Crop to a story': '스토리 비율로 자르기',
@@ -280,8 +276,6 @@ export const site: Messages = {
     '패스 위 글자, 도형, 그래프, 이미지 추적. 모든 레이어를 언제든 다시 고칠 수 있고, SVG도 깔끔하게 나옵니다.',
   'Many photos': '여러 사진',
   'One look across every shot.': '모든 사진을 하나의 톤으로.',
-  'Copy a look, match the light, lay them out together. Lightroom’s sync, done for you, and still yours to adjust.':
-    '톤을 복사하고, 빛을 맞추고, 한데 늘어놓기. 라이트룸의 동기화를 대신 해 주고, 고치는 것은 여전히 내 몫입니다.',
   'To be continued.': '다음 이야기는 곧.',
   'Play the steps': '단계 재생',
   Steps: '단계',
@@ -313,9 +307,6 @@ export const site: Messages = {
     '더 좁고 또렷한 그림자로 바꿉니다. 가방은 여전히 바닥에 서 있고, 그림자는 가장자리 훨씬 전에 사라집니다.',
   'Checked again: pure white all round, the bag centred, and the shadow fades out before the edge.':
     '다시 확인했습니다. 사방이 완전한 흰색이고, 가방은 가운데에 있으며, 그림자는 가장자리 전에 사라집니다.',
-  'Warm LinkedIn headshot': '따뜻한 LinkedIn 프로필 사진',
-  'Polish my headshot for LinkedIn: natural skin, a little less orange, and a square crop.':
-    'LinkedIn에 쓸 프로필 사진을 다듬어 주세요. 피부는 자연스럽게, 주황빛은 조금 덜, 정사각형으로 잘라서요.',
   'Opening your headshot.': '프로필 사진을 엽니다.',
   'Check: the skin colour': '확인: 피부색',
   'Measured the cheeks and forehead: the skin leans strongly yellow-orange (b* around 30–36), so the warmth is real, not just the light.':
@@ -463,8 +454,6 @@ export const site: Messages = {
   "The roastery's name in spaced capitals, cream on green.":
     '로스터리 이름을 자간을 넓힌 대문자로, 초록 위에 크림색으로 넣습니다.',
   'Run it round the circle': '원을 따라 두르기',
-  "Now the name runs round that circle, Illustrator's Type on a Path.":
-    '이제 이름이 그 원을 따라 돕니다. Illustrator의 패스 위 텍스트입니다.',
   'Look: name upside down': '살펴보기: 이름이 거꾸로',
   'Looked at it: the circle starts at the right and runs clockwise, so Hill & Hearth hangs upside down along the bottom. The name should sit on top.':
     '살펴보니 원이 오른쪽에서 시작해 시계 방향으로 돌아서, Hill & Hearth가 아래쪽에 거꾸로 매달려 있습니다. 이름은 위에 있어야 합니다.',
@@ -553,11 +542,7 @@ export const site: Messages = {
   'Saved the sticker as an SVG again: 0.9 MB of filled paths only, no picture inside, ready to send to the printer.':
     '스티커를 다시 SVG로 저장했습니다. 칠한 패스만 0.9 MB이고 안에 그림이 없어, 인쇄소에 바로 보낼 수 있습니다.',
   'Bakery sales chart': '베이커리 판매 차트',
-  "A post for our bakery's Instagram: loaves sold each month this half-year against last year. Our colours are deep blue and warm yellow.":
-    '베이커리 인스타그램에 올릴 게시물을 만들어 주세요. 이번 반기에 달마다 판 빵을 작년과 비교해서요. 우리 색은 짙은 파랑과 따뜻한 노랑입니다.',
   'A post-sized canvas': '게시물 크기 캔버스',
-  "A 1080 × 1350 canvas, Instagram's tall post, in a warm flour white.":
-    '인스타그램 세로 게시물 크기인 1080 × 1350 캔버스를 따뜻한 밀가루 흰색으로 엽니다.',
   'The headline': '제목',
   'The headline across the top in deep blue.':
     '위쪽을 가로질러 짙은 파랑으로 제목을 넣습니다.',
@@ -565,8 +550,6 @@ export const site: Messages = {
   'A line under it saying what the bars count.':
     '그 아래 한 줄로 막대가 무엇을 세는지 적습니다.',
   'The chart': '차트',
-  "Illustrator's Column Graph from the numbers, last year in yellow and this year in blue.":
-    '숫자로 Illustrator의 막대 그래프를 만듭니다. 작년은 노랑, 올해는 파랑입니다.',
   'Checked it: nothing overlaps or runs out, and the text reads clearly on the flour white. But nothing says how much better this year is, and the bottom is empty.':
     '확인했습니다. 겹치거나 넘치는 것이 없고, 글자는 밀가루 흰색 위에서 또렷이 읽힙니다. 하지만 올해가 얼마나 나은지 말해 주는 것이 없고, 아래가 비어 있습니다.',
   'The takeaway': '핵심 한 줄',
@@ -575,7 +558,6 @@ export const site: Messages = {
   'Line it up': '줄 맞추기',
   "Looking at it, the yellow band sits centred while the headline, the line under it and the chart all start at the left margin. Aligning its left edge to the headline's.":
     '보니 노란 띠는 가운데에 있는데 제목, 그 아래 줄, 차트는 모두 왼쪽 여백에서 시작합니다. 띠의 왼쪽 끝을 제목에 맞춥니다.',
-  'Saved for Instagram': '인스타그램용으로 저장',
   'Checked once more, nothing to fix, and saved it at full size for the post; the chart stays editable if the numbers change.':
     '한 번 더 확인해 고칠 것이 없어서 게시물용으로 원래 크기로 저장했습니다. 숫자가 바뀌어도 차트는 계속 고칠 수 있습니다.',
   'Portrait series': '인물 사진 시리즈',
@@ -603,8 +585,6 @@ export const site: Messages = {
   'Copying that look, the warmth, contrast and colour grade, onto the other two portraits.':
     '따뜻함, 대비, 컬러 그레이딩까지 그 톤을 나머지 두 장에 복사합니다.',
   'Match their brightness': '밝기 맞추기',
-  "Lightroom's Match Total Exposures: setting each one's exposure so it comes out as bright as the street portrait.":
-    'Lightroom의 전체 노출 일치로 사진마다 노출을 정해, 거리 사진만큼 밝게 나오게 합니다.',
   'Look: smile too dark': '살펴보기: 웃는 얼굴이 어두움',
   'Looked at the first portrait: matching pulled it down a lot because its big pale sky counted as light, and now her face is muddy.':
     '첫 번째 사진을 봤습니다. 넓고 밝은 하늘이 빛으로 계산되어 맞추면서 많이 어두워졌고, 이제 얼굴이 탁합니다.',
@@ -653,8 +633,6 @@ export const site: Messages = {
     'AI에게 원하는 것을 말하세요. 사람이 쓰는 레이어를 더하고 스스로 확인하며, 제안한 것은 남기거나 버릴 수 있습니다.',
   'Models on your computer': '내 컴퓨터에서 도는 모델',
   'You decide what the AI may do.': 'AI가 할 일은 내가 정합니다.',
-  'AI apps such as Claude Desktop and Claude Code connect to the app on your computer. Change your mind at any time; it applies from the next thing the AI does.':
-    'Claude Desktop, Claude Code 같은 AI 앱이 내 컴퓨터의 앱에 연결됩니다. 언제든 바꿀 수 있고, AI가 다음에 하는 일부터 적용됩니다.',
   'The AI sees the photo and answers. It changes nothing.':
     'AI가 사진을 보고 답합니다. 아무것도 바꾸지 않습니다.',
   'The AI’s edits wait for you. Keep them or throw them away.':
@@ -664,16 +642,12 @@ export const site: Messages = {
   'Connect AI': 'AI 연결',
   'Not right now. The editor is in the app for Mac and Windows; this site shows what it does.':
     '지금은 안 됩니다. 편집기는 Mac·Windows 앱에 있고, 이 사이트는 앱이 하는 일을 보여 줍니다.',
-  'Toollyst Photo for Mac and Windows: a free photo editor app with Photoshop-like layers and masks, no ads, and AI editing your photos with you over MCP.':
-    'Mac·Windows용 Toollyst Photo는 Photoshop 같은 레이어와 마스크를 갖춘 무료 사진 편집 앱입니다. 광고가 없고, AI가 MCP로 함께 편집합니다.',
   'Free photo editor app for Mac and Windows':
     'Mac·Windows용 무료 사진 편집 앱',
   'Download for Windows': 'Windows용 다운로드',
   'Coming soon': '출시 예정',
   'Coming soon for Mac and Windows': 'Mac·Windows용 출시 예정',
   'Connect an AI to Toollyst Photo': 'Toollyst Photo에 AI 연결하기',
-  'Pick your AI app, such as Claude Desktop or Claude Code, and what it may do: look only, suggest changes, or make changes.':
-    'Claude Desktop, Claude Code 같은 AI 앱을 고르고, 할 수 있는 일을 고르세요. 보기만, 변경 제안, 바로 변경 중에서 선택합니다.',
   'Install it with one click, or paste the line it gives you into your AI app.':
     '한 번 눌러 설치하거나, 앱이 알려 주는 한 줄을 AI 앱에 붙여넣으세요.',
   'Ask the AI, for example: “Make the open photo warmer and add a caption.”':
@@ -684,16 +658,12 @@ export const site: Messages = {
   'Only what you allow and what it asks for: the open photos’ names, layers and settings, and a picture of a photo when it asks to look. That picture goes to the AI and its provider. Nothing else leaves your computer.':
     '허용한 것과 AI가 요청한 것만 봅니다. 열려 있는 사진의 이름, 레이어, 설정, 그리고 보겠다고 요청했을 때의 사진 이미지입니다. 그 이미지는 AI와 그 제공업체로 전송됩니다. 그 밖의 것은 내 컴퓨터를 떠나지 않습니다.',
   'Which AI apps can connect?': '어떤 AI 앱을 연결할 수 있나요?',
-  'AI apps that connect over MCP, such as Claude Desktop (through an extension the app installs) and Claude Code. They connect to the app on your computer only, with a token made when you pair them, and you can remove one at any time.':
-    'MCP로 연결하는 AI 앱입니다. 앱이 설치해 주는 확장으로 Claude Desktop을, 그리고 Claude Code를 연결할 수 있습니다. 연결할 때 만든 토큰으로 내 컴퓨터의 앱에만 접속하며, 언제든지 삭제할 수 있습니다.',
   'Yes. The app is for Mac and Windows.': '네. 앱은 Mac과 Windows용입니다.',
   '{name} for Mac and Windows': 'Mac·Windows용 {name}',
   'A photo and design editor app for Mac and Windows. Free, with no ads. No sign-up or account.':
     'Mac·Windows용 사진·디자인 편집 앱. 무료이고 광고가 없으며, 가입이나 계정이 필요 없습니다.',
   "Photos stay on the user's computer. One leaves it only when a paired AI asks to look at it.":
     '사진은 사용자의 컴퓨터에 남습니다. 연결한 AI가 보겠다고 요청한 사진만 컴퓨터를 벗어납니다.',
-  'AI apps such as Claude Code and Claude Desktop edit photos in the app over MCP, with the same layers a person uses.':
-    'Claude Code, Claude Desktop 같은 AI 앱이 MCP로 앱에서 사진을 편집하며, 사람이 쓰는 것과 같은 레이어를 씁니다.',
   'The website has no editor. The editor is the app for Mac and Windows.':
     '웹사이트에는 편집기가 없습니다. 편집기는 Mac·Windows 앱입니다.',
   'the app, and how to connect an AI': '앱과 AI 연결 방법',
@@ -713,4 +683,34 @@ export const site: Messages = {
   'Previous samples': '이전 샘플',
   'Next samples': '다음 샘플',
   Conversation: '대화',
+  'A tall story post for our autumn sale: 30% off everything this weekend.':
+    '가을 세일 세로 스토리를 만들어 주세요. 이번 주말 전 품목 30% 할인입니다.',
+  'Warm profile headshot': '따뜻한 프로필 사진',
+  'Polish my headshot for my profile: natural skin, a little less orange, and a square crop.':
+    '프로필에 쓸 사진을 다듬어 주세요. 피부는 자연스럽게, 주황빛은 조금 덜, 정사각형으로 잘라서요.',
+  'Now the name runs round that circle, as type on a path.':
+    '이제 이름이 패스 위 텍스트로 그 원을 따라 돕니다.',
+  "A post for our bakery's feed: loaves sold each month this half-year against last year. Our colours are deep blue and warm yellow.":
+    '베이커리 SNS에 올릴 게시물을 만들어 주세요. 이번 반기에 달마다 판 빵을 작년과 비교해서요. 우리 색은 짙은 파랑과 따뜻한 노랑입니다.',
+  'A 1080 × 1350 canvas, a tall feed post, in a warm flour white.':
+    '세로 게시물 크기인 1080 × 1350 캔버스를 따뜻한 밀가루 흰색으로 엽니다.',
+  'A column graph from the numbers, last year in yellow and this year in blue.':
+    '숫자로 막대 그래프를 만듭니다. 작년은 노랑, 올해는 파랑입니다.',
+  'Saved for the post': '게시물용으로 저장',
+  "Matching total exposures: setting each one's exposure so it comes out as bright as the street portrait.":
+    '전체 노출 일치로 사진마다 노출을 정해, 거리 사진만큼 밝게 나오게 합니다.',
+  'Copy a look, match the light, lay them out together. Synced settings, done for you, and still yours to adjust.':
+    '톤을 복사하고, 빛을 맞추고, 한데 늘어놓기. 설정 동기화를 대신 해 주고, 고치는 것은 여전히 내 몫입니다.',
+  'Camera RAW, PSD files with their layers, and SVG and PDF as layers.':
+    '카메라 RAW, 레이어가 살아 있는 PSD 파일, 레이어로 여는 SVG와 PDF.',
+  'AI apps connect to the app on your computer over MCP. Change your mind at any time; it applies from the next thing the AI does.':
+    'AI 앱이 MCP로 내 컴퓨터의 앱에 연결됩니다. 언제든 바꿀 수 있고, AI가 다음에 하는 일부터 적용됩니다.',
+  'AI apps edit photos in the app over MCP, with the same layers a person uses.':
+    'AI 앱이 MCP로 앱에서 사진을 편집하며, 사람이 쓰는 것과 같은 레이어를 씁니다.',
+  'Toollyst Photo for Mac and Windows: a free photo editor app with pro layers and masks, no ads, and AI editing your photos with you over MCP.':
+    'Mac·Windows용 Toollyst Photo는 전문가용 레이어와 마스크를 갖춘 무료 사진 편집 앱입니다. 광고가 없고, AI가 MCP로 함께 편집합니다.',
+  'Pick your AI app and what it may do: look only, suggest changes, or make changes.':
+    'AI 앱을 고르고, 할 수 있는 일을 고르세요. 보기만, 변경 제안, 바로 변경 중에서 선택합니다.',
+  'AI apps that connect over MCP, through an extension the app installs or a line you paste. They connect to the app on your computer only, with a token made when you pair them, and you can remove one at any time.':
+    'MCP로 연결하는 AI 앱입니다. 앱이 설치해 주는 확장이나 붙여넣는 한 줄로 연결합니다. 연결할 때 만든 토큰으로 내 컴퓨터의 앱에만 접속하며, 언제든지 삭제할 수 있습니다.',
 };
