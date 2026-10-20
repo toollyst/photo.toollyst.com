@@ -53,6 +53,8 @@ export type RichStyle = {
   stretch: number;
   underline: boolean;
   strikethrough: boolean;
+  /** Each letter turned about its middle, radians counterclockwise; 0 when not. */
+  turn: number;
 };
 
 /** Letters of one style. */
@@ -120,6 +122,7 @@ function styleOf(props: Props, run: RunStyle): RichStyle {
     stretch: isVertical(props) ? up : across,
     underline: run.underline === true,
     strikethrough: run.strikethrough === true,
+    turn: ((run.rotation ?? 0) * Math.PI) / 180,
   };
 }
 

@@ -29,6 +29,8 @@ export type CharacterStyle = {
   italic?: boolean;
   /** Smaller and raised or lowered, as Photoshop's superscript and subscript. */
   script?: 'normal' | 'superscript' | 'subscript';
+  /** Each letter turned about its middle, degrees counterclockwise (Illustrator's Character Rotation). */
+  rotation?: number;
 };
 
 /** The paragraph settings a run can set, read from a paragraph's first letter. */
@@ -113,6 +115,7 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   strikethrough: boolean,
   italic: boolean,
   script: oneOf(['normal', 'superscript', 'subscript'] as const),
+  rotation: number(-360, 360),
   align: oneOf(TEXT_ALIGNS),
   indentLeft: number(-1000, 1000),
   indentRight: number(-1000, 1000),

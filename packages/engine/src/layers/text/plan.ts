@@ -281,6 +281,10 @@ type PathRun = {
   shift: number;
   /** Its letters' own space: stretched, slanted. */
   linear: Linear;
+  /** Each letter turned about its middle, radians counterclockwise. */
+  turn?: number;
+  /** Its letters' size, in pixels. */
+  size?: number;
 };
 
 /** Text set along its path, one letter at a time, in its box. */
@@ -320,6 +324,7 @@ function planOnPath(
           (size * Number(style.props.letterSpacing ?? 0) * style.stretch) / 100,
         shift: px * style.rise,
         linear: style.linear,
+        ...(style.turn ? { turn: style.turn, size } : {}),
       };
     });
   } else {
@@ -405,13 +410,21 @@ function planOnPath(
     const m = pathLinear(props.pathEffect, point.angle, away);
     const { shift } = run;
     // From the letter's middle on the path back to where its baseline starts, raised by the shift.
-    pieces.push({
+    const letter: PlannedPiece = {
       text: char,
       x: point.x - m[0] * (width / 2) - m[2] * shift,
       y: point.y - m[1] * (width / 2) - m[3] * shift,
       m: run.linear === UPRIGHT ? m : compose(m, run.linear),
       ...(run.s !== undefined ? { s: run.s } : {}),
-    });
+    };
+    pieces.push(
+      run.turn
+        ? turnedAbout(letter, run.turn, {
+            x: width / 2 / (run.linear[0] || 1),
+            y: -(run.size ?? px) * LETTER_MIDDLE,
+          })
+        : letter,
+    );
   }
   return {
     cx: box.cx,
@@ -567,7 +580,27 @@ function richPieces(
       if (!vertical) {
         const x = rect.x + line.start + piece.at;
         const y = rect.y + line.across - rise;
-        if (!blank) pieces.push({ text: piece.text, x, y, m: style.linear, s });
+        if (!blank && style.turn) {
+          // Turned letters, each about its own middle.
+          const own = (measure.styled?.(style.props) ?? measure)(size);
+          const spacing = (size * Number(style.props.letterSpacing ?? 0)) / 100;
+          let prefix = '';
+          for (const char of Array.from(piece.text)) {
+            const at = along(s).measureText(prefix).width;
+            prefix += char;
+            if (!char.trim()) continue;
+            const width = own.measureText(char).width - spacing;
+            pieces.push(
+              turnedAbout(
+                { text: char, x: x + at, y, m: style.linear, s },
+                style.turn,
+                { x: width / 2, y: -size * LETTER_MIDDLE },
+              ),
+            );
+          }
+        } else if (!blank) {
+          pieces.push({ text: piece.text, x, y, m: style.linear, s });
+        }
         const bar = (at: number) =>
           rules.push({
             x,
@@ -779,6 +812,31 @@ function planRich(
     styles: plannedStyles(rich, px),
     rules,
     broken: layout.broken,
+  };
+}
+
+/** How far up a letter's middle is from its baseline, a share of its size. */
+const LETTER_MIDDLE = 0.35;
+
+/**
+ * A letter turned `turn` radians counterclockwise about `middle` (a point
+ * in its own space, from its baseline's start): Illustrator's Character
+ * Rotation. Where its middle was, it stays.
+ */
+function turnedAbout(
+  piece: PlannedPiece,
+  turn: number,
+  middle: { x: number; y: number },
+): PlannedPiece {
+  const r = turnOf(-turn);
+  const [a, b, c, d] = piece.m;
+  const cx = a * middle.x + c * middle.y;
+  const cy = b * middle.x + d * middle.y;
+  return {
+    ...piece,
+    x: piece.x + cx - (r[0] * cx + r[2] * cy),
+    y: piece.y + cy - (r[1] * cx + r[3] * cy),
+    m: compose(r, piece.m),
   };
 }
 

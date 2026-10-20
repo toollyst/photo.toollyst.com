@@ -212,6 +212,28 @@ describe('styled text', () => {
     expect(cd.y - ab.y).toBeCloseTo(60 + 25);
   });
 
+  it('turns each letter of a range about its own middle', () => {
+    const made = plan({
+      text: 'abc',
+      runs: [{ start: 1, end: 3, rotation: 90 }],
+    });
+    const [a, b, c] = made.pieces ?? [];
+    expect(made.pieces).toHaveLength(3);
+    expect(a.m).toEqual([1, 0, 0, 1]);
+    // A quarter turn counterclockwise: along the baseline goes up.
+    expect(b.m[0]).toBeCloseTo(0);
+    expect(b.m[1]).toBeCloseTo(-1);
+    // Each turned letter's middle stays where it was: 12.5 px along, 17.5 up.
+    const middle = (piece: typeof b) => ({
+      x: piece.x + piece.m[0] * 12.5 + piece.m[2] * -17.5,
+      y: piece.y + piece.m[1] * 12.5 + piece.m[3] * -17.5,
+    });
+    const left = a.x;
+    expect(middle(b).x).toBeCloseTo(left + 25 + 12.5);
+    expect(middle(c).x).toBeCloseTo(left + 50 + 12.5);
+    expect(middle(c).y).toBeCloseTo(a.y - 17.5);
+  });
+
   it('sets styled letters along a path, each its own size', () => {
     const made = plan({
       text: 'ab',
