@@ -85,6 +85,7 @@ import {
   paintFace,
   putTextInShape,
   putTextOnPath,
+  type RawSettings,
   releaseLivePaint,
   releasePerspective,
   removeArtboard,
@@ -234,7 +235,7 @@ import {
   saveToSharedLibrary,
   takeFromSharedLibrary,
 } from '../../../features/libraries';
-import { openFont } from '../../../features/open-photo';
+import { developRawPhoto, openFont } from '../../../features/open-photo';
 import {
   downloadBook,
   downloadPrint,
@@ -388,6 +389,8 @@ export type FeatureInputs = {
     | { rename: { person: string; name: string } }
     | { merge: { from: string[]; into: string } }
     | { forget: string };
+  /** Camera RAW's settings; what is left out stays. */
+  'camera-raw': RawSettings;
   /** A font file to hold, or the id of one to let go (not while text uses it). */
   'font-files': { file: File } | { remove: string };
   libraries:
@@ -784,6 +787,7 @@ const RUNNERS: Runners = {
     }
     return forgetPerson(input.forget);
   },
+  'camera-raw': ({ photo }, input) => developRawPhoto(photo.id, input),
   'font-files': ({ photo }, input) =>
     'file' in input
       ? openFont(input.file, input.file.name, photo.id)

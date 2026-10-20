@@ -15,9 +15,12 @@ import {
   renderEngine,
 } from '@photo/engine';
 
+import { isRaw } from '../../../shared/lib/image';
 import { loadPaper } from '../../../shared/lib/paper';
+import { rawCameraData } from '../../../shared/lib/raw';
 import { findFaces, findPeople } from '../../../shared/models';
-import { addAsset, forgetAssets } from '../model/assets';
+import { addAsset, forgetAssets, setAssetOrigin } from '../model/assets';
+import { photoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey } from './frame';
 import { documentPixels } from './render-steps';
@@ -89,6 +92,14 @@ export function photoPorts(photoId: string): PhotoPorts {
       // The worker draws on the photo's latest pixels.
       await computed();
       return bakePixels(photoId, plan);
+    },
+    async cameraData() {
+      const origin = photoOrigin(photoId);
+      const file = origin?.kind === 'file' ? origin.file : null;
+      if (!file || !isRaw(file)) return null;
+      const linear = addAsset(await rawCameraData(file));
+      setAssetOrigin(linear, { file, part: { kind: 'raw' } });
+      return linear;
     },
     async maskAsset(job) {
       await computed();

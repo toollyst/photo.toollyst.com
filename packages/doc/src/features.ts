@@ -161,9 +161,10 @@ const NOT_ALONE = new Set(['board']);
 
 /**
  * Layers an edit puts on, keeping what is on the canvas where it is
- * (Canvas size, the artboards), not put on as they are.
+ * (Canvas size, the artboards) or reading the photo's file (Camera RAW),
+ * not put on as they are.
  */
-const BY_EDIT = new Set(['canvas', 'artboards']);
+const BY_EDIT = new Set(['canvas', 'artboards', 'raw']);
 
 /** An engine layer as a feature: put on the photo, its settings shown. */
 function layerFeature(kind: string): Feature | null {
@@ -1194,6 +1195,15 @@ const EDITS: readonly Feature[] = [
     on: 'photos',
     group: 'photos',
     use: 'edit',
+  },
+  {
+    id: 'camera-raw',
+    name: 'Camera RAW',
+    description:
+      'A RAW photo developed again from its camera data: exposure, highlights and white balance with the light the sensor saw, so what was too bright comes back.',
+    on: 'photo',
+    group: 'adjust',
+    use: 'bar',
   },
   {
     id: 'auto-settings',

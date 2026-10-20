@@ -1,7 +1,7 @@
-import { developRaw, type RawPixels } from '@photo/engine';
+import { developRaw, packRawPixels, type RawPixels } from '@photo/engine';
 
-import { cdnConfig } from '../../../shared/config/cdn';
-import { canvasToBlob } from '../../../shared/lib/image';
+import { cdnConfig } from '../config/cdn';
+import { canvasToBlob } from './image';
 
 /*
  * Camera RAW files open as PNG: LibRaw (WASM from the CDN, in a worker of
@@ -68,6 +68,15 @@ function decode(bytes: Uint8Array): Promise<RawPixels> {
     worker.terminate();
     URL.revokeObjectURL(url);
   });
+}
+
+/**
+ * A RAW file's camera data: its linear 16-bit pixels as a file to keep
+ * (`packRawPixels`), which Camera RAW develops again.
+ */
+export async function rawCameraData(file: Blob): Promise<Blob> {
+  const raw = await decode(new Uint8Array(await file.arrayBuffer()));
+  return new Blob([packRawPixels(raw)], { type: 'application/octet-stream' });
 }
 
 export async function rawToPng(

@@ -26,11 +26,10 @@ import {
 import { translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { isHeic, isRaw } from '../../../shared/lib/image';
+import { rawToPng } from '../../../shared/lib/raw';
 import { photoSources } from '../../../shared/platform';
-
 import { heicToJpeg } from '../lib/heic';
 import { readLinkedParts } from '../lib/linked-parts';
-import { rawToPng } from '../lib/raw';
 import { isTiff, tiffToPng } from '../lib/tiff';
 import { blankCanvas } from './new-canvas';
 import { pickPhotoFiles } from './open-photos';

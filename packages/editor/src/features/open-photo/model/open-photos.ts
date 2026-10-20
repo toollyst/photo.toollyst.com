@@ -32,11 +32,10 @@ import {
 } from '../../../shared/lib/image';
 import { isLutFile, lutFromFile } from '../../../shared/lib/lut-file';
 import { pickFiles } from '../../../shared/lib/pick-files';
+import { rawToPng } from '../../../shared/lib/raw';
 import { isVideoFile } from '../../../shared/lib/video-frames';
 import { documents, photoSources } from '../../../shared/platform';
-
 import { heicToJpeg } from '../lib/heic';
-import { rawToPng } from '../lib/raw';
 import { isTiff, tiffToPng } from '../lib/tiff';
 import { openAudioFiles } from './open-audio';
 import { isFontFile, openFontFiles } from './open-font';

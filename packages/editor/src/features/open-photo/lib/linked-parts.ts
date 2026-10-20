@@ -4,6 +4,7 @@ import { readPsdPlanes, readSvg } from '@photo/engine';
 import { unpackProject } from '../../../entities/photo';
 import type { AssetLink } from '../../../entities/work';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
+import { rawCameraData } from '../../../shared/lib/raw';
 import { picturesIn, svgPicture } from '../model/open-svg';
 import { channelFile, channelKey, pictureFile } from './psd-pictures';
 
@@ -70,6 +71,8 @@ export async function readLinkedParts(
     let blob: Blob | null | undefined = null;
     if (part.kind === 'whole') {
       blob = new Blob([file], { type: file.type || link.type });
+    } else if (part.kind === 'raw') {
+      blob = await rawCameraData(file).catch(() => null);
     } else if (part.kind === 'psd') {
       blob = psd?.get(part.key);
     } else if (part.kind === 'svg') {

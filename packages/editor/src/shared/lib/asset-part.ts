@@ -7,12 +7,14 @@
  *   its `n`th alpha channel (`channel:n`).
  * - `svg`: the `index`th distinct picture inside an SVG file.
  * - `project`: an asset inside a project file (.toollyst), by its id.
+ * - `raw`: a camera RAW file's linear pixels (Camera RAW's data).
  */
 export type AssetPart =
   | { kind: 'whole' }
   | { kind: 'psd'; key: string }
   | { kind: 'svg'; index: number }
-  | { kind: 'project'; id: string };
+  | { kind: 'project'; id: string }
+  | { kind: 'raw' };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -23,6 +25,8 @@ export function readAssetPart(value: unknown): AssetPart | null {
   switch (value.kind) {
     case 'whole':
       return { kind: 'whole' };
+    case 'raw':
+      return { kind: 'raw' };
     case 'psd':
       return typeof value.key === 'string' && value.key
         ? { kind: 'psd', key: value.key }

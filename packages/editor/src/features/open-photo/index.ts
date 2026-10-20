@@ -1,4 +1,5 @@
 export { usePastePhotos } from './lib/use-paste-photos';
+export { developRawPhoto } from './model/camera-raw';
 export {
   CANVAS_PRESETS,
   type CanvasBackground,
