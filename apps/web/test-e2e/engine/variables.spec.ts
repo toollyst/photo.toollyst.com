@@ -9,6 +9,7 @@ import {
   near,
   newCanvas,
   start,
+  unzip,
 } from './agent';
 
 /*
@@ -28,21 +29,6 @@ const NONE = {
   text: null,
   replace: null,
 };
-
-/** The files of a stored (uncompressed) ZIP, in order. */
-function unzip(zip: Buffer): { name: string; bytes: Buffer }[] {
-  const files: { name: string; bytes: Buffer }[] = [];
-  for (let at = 0; zip.readUInt32LE(at) === 0x04034b50; ) {
-    const size = zip.readUInt32LE(at + 18);
-    const nameLength = zip.readUInt16LE(at + 26);
-    const extra = zip.readUInt16LE(at + 28);
-    const name = zip.subarray(at + 30, at + 30 + nameLength).toString('utf8');
-    const start = at + 30 + nameLength + extra;
-    files.push({ name, bytes: zip.subarray(start, start + size) });
-    at = start + size;
-  }
-  return files;
-}
 
 const RED = [255, 0, 0];
 const BLUE = [0, 0, 255];
