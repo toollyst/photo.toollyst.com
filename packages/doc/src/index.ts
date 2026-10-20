@@ -90,6 +90,17 @@ export {
 } from './bake';
 export { blendSteps, blendValue, MAX_BLEND_STEPS } from './blend';
 export {
+  BOOK_LAYOUTS,
+  BOOK_SIZES,
+  type BookLayout,
+  type BookSettings,
+  type BookSize,
+  bookPages,
+  DEFAULT_BOOK,
+  MAX_BOOK_PAGES,
+  normalizeBookSettings,
+} from './book';
+export {
   addPixelChannels,
   type CalcSource,
   calculations,

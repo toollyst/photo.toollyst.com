@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  BOOK_LAYOUTS,
+  bookPages,
+  DEFAULT_BOOK,
+  normalizeBookSettings,
+  type PrintPhoto,
+} from '../src';
+
+const photo = (id: string, width = 600, height = 400): PrintPhoto => ({
+  id,
+  size: { width, height },
+  facts: { name: id, width, height, today: '2026-10-20' },
+});
+
+const photos = (count: number) =>
+  Array.from({ length: count }, (_, i) => photo(`p${i + 1}`));
+
+const kinds = (steps: { toolId: string }[]) =>
+  steps.map((step) => step.toolId.replace('layer:', ''));
+
+describe('a book’s pages', () => {
+  it('takes the layouts in turn, each as many photos as it has cells', () => {
+    const settings = normalizeBookSettings({
+      size: 'small-square',
+      ppi: 100,
+      layouts: ['one', 'two-across', 'four'],
+      pageNumbers: false,
+    });
+    const pages = bookPages(settings, photos(9));
+    // 1 + 2 + 4, then 1 + 1 left on a "two-across".
+    expect(pages.map((page) => page.slots.map((slot) => slot.photo))).toEqual([
+      [0],
+      [1, 2],
+      [3, 4, 5, 6],
+      [7],
+      [8],
+    ]);
+    expect(pages[0]).toMatchObject({ width: 700, height: 700 });
+    // Inside half-inch margins.
+    expect(pages[0].slots[0].x).toBeGreaterThanOrEqual(50);
+  });
+
+  it('starts with a cover: the first photo out to the edges, the title over it', () => {
+    const settings = normalizeBookSettings({
+      size: 'standard-landscape',
+      ppi: 50,
+      cover: { title: 'Summer {date}', color: '#ffffff' },
+      layouts: ['full'],
+      pageNumbers: true,
+    });
+    const pages = bookPages(settings, photos(3));
+    expect(pages).toHaveLength(3);
+    const [cover, first] = pages;
+    expect(cover.slots[0]).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 500,
+      height: 400,
+    });
+    expect(kinds(cover.steps)).toEqual(['image', 'text', 'encode']);
+    expect(cover.steps[1].values.text).toBe('Summer 2026-10-20');
+    // Numbered from the first page after the cover.
+    expect(kinds(first.steps)).toEqual(['image', 'text', 'encode']);
+    expect(first.steps[1].values.text).toBe('1');
+    expect(pages[2].steps[1].values.text).toBe('2');
+    expect(first.slots[0].photo).toBe(1);
+  });
+
+  it('puts a caption under each photo, but not on a full bleed', () => {
+    const settings = normalizeBookSettings({
+      ppi: 50,
+      layouts: ['two-down', 'full'],
+      caption: { text: '{name}', size: 10, color: '#333333' },
+      pageNumbers: false,
+    });
+    const [two, full] = bookPages(settings, photos(3));
+    expect(kinds(two.steps)).toEqual([
+      'image',
+      'text',
+      'image',
+      'text',
+      'encode',
+    ]);
+    expect(kinds(full.steps)).toEqual(['image', 'encode']);
+  });
+
+  it('keeps what it is given in range, and its layouts real', () => {
+    expect(normalizeBookSettings(DEFAULT_BOOK)).toEqual(DEFAULT_BOOK);
+    const odd = normalizeBookSettings({
+      size: { width: 5, height: 7, unit: 'in' },
+      layouts: ['nope', 'six'],
+      margin: 99,
+      ppi: 5,
+    });
+    expect(odd.size).toEqual({ width: 5, height: 7, unit: 'in' });
+    expect(odd.layouts).toEqual(['six']);
+    expect(odd.margin).toBe(10);
+    expect(odd.ppi).toBe(36);
+    expect(normalizeBookSettings({ layouts: [] }).layouts).toEqual(['one']);
+    expect(BOOK_LAYOUTS.every((layout) => layout.cells.length > 0)).toBe(true);
+    expect(bookPages(DEFAULT_BOOK, [])).toEqual([]);
+  });
+});

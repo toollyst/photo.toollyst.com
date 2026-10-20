@@ -1055,6 +1055,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'book',
+    name: 'Book',
+    description:
+      'Chosen photos laid out as a book: a cover with a title, page layouts in turn, captions and page numbers; one PDF or a JPEG a page.',
+    on: 'photos',
+    group: 'photos',
+    use: 'bar',
+  },
+  {
     id: 'slideshow',
     name: 'Slideshow',
     description:

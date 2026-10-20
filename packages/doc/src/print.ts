@@ -196,7 +196,11 @@ const color = (value: unknown, fallback: string) =>
     ? value.toLowerCase()
     : fallback;
 
-function textOf(value: unknown, base: PrintText | null): PrintText | null {
+/** Words as given made whole on top of `base`: null for none, kept in range. */
+export function textOf(
+  value: unknown,
+  base: PrintText | null,
+): PrintText | null {
   if (value === null) return null;
   if (!isObject(value)) return base;
   const from = base ?? { text: '{name}', size: 9, color: '#000000' };
