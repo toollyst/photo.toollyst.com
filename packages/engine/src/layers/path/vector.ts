@@ -7,6 +7,7 @@ import { brushIsVector } from '../brushes';
 import { liveBend, liveOutline } from '../live-effects';
 import { withArtwork } from '../pattern-fill';
 import { strokedMarks } from '../stroke';
+import { isThreeD, threeDMarks } from '../three-d';
 import {
   type LayerOutline,
   NO_FILL,
@@ -55,6 +56,15 @@ export const pathVector: VectorLayer = {
     const fill = closed
       ? withArtwork(fillOf(props, w, h, short), art)
       : NO_FILL;
+    const place = { placement: props.placement, cx: box.cx, cy: box.cy };
+    // 3D: its faces, lit, in place of its fill and outline.
+    if (isThreeD(props)) {
+      const color = closed ? fillOf(props, w, h, short) : NO_FILL;
+      return {
+        place,
+        marks: threeDMarks(props, whole, { width: w, height: h }, short, color),
+      };
+    }
     const { under, over } = appearanceMarks(props.appearance, {
       path: whole,
       trace: traceOf(whole),
@@ -65,7 +75,7 @@ export const pathVector: VectorLayer = {
       box: { width: w, height: h, cx: 0, cy: 0 },
     });
     return {
-      place: { placement: props.placement, cx: box.cx, cy: box.cy },
+      place,
       marks: [
         ...under,
         ...pieces.flatMap((piece, index) =>

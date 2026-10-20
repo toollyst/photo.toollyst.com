@@ -2199,4 +2199,26 @@ export const engine: Messages = {
     '부드러운 강모는 흔들리고 벌어지며, 뻣뻣한 강모는 선을 따라갑니다.',
   'Another number draws other random variations.':
     '다른 숫자를 넣으면 다른 무작위 변화가 그려집니다.',
+  // 3D and Materials.
+  '3D': '3D',
+  'Makes it a 3D object, as Illustrator’s 3D and Materials: a plane turned in space, extruded to a depth, or revolved around its left edge, lit by one light.':
+    '일러스트레이터의 3D 및 재질처럼 3D 물체로 만듭니다: 공간에서 돌린 평면, 깊이만큼 돌출, 또는 왼쪽 가장자리를 축으로 회전체. 빛 하나가 비춥니다.',
+  Plane: '평면',
+  Revolve: '회전체',
+  Cap: '마개',
+  'Closes its front and back; off, it is hollow.':
+    '앞과 뒤를 막습니다. 끄면 속이 빕니다.',
+  'Revolve angle': '회전 각도',
+  'Axis offset': '축 오프셋',
+  'How far right of its left edge it revolves around.':
+    '왼쪽 가장자리에서 오른쪽으로 얼마나 떨어진 곳을 축으로 돌지 정합니다.',
+  'Rotate X': 'X 회전',
+  'Rotate Y': 'Y 회전',
+  'Rotate Z': 'Z 회전',
+  'Light direction': '빛 방향',
+  'Light height': '빛 높이',
+  'Light intensity': '빛 세기',
+  'Ambient light': '주변광',
+  Highlight: '하이라이트',
+  'Shading color': '음영 색',
 };

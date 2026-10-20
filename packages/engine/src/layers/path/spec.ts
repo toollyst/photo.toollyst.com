@@ -5,6 +5,7 @@ import { effectsProp, envelopeProps } from '../live-effects';
 import { FILL_STYLE_OPTIONS, patternFillProps } from '../pattern-fill';
 import { radialFillProps } from '../radial-fill';
 import { outlineProps } from '../stroke';
+import { threeDProps } from '../three-d';
 import { pathOutline, pathVector } from './vector';
 
 const gradient = (values: Record<string, unknown>) =>
@@ -112,5 +113,6 @@ export const path = defineLayer({
     appearance: appearanceProp('short'),
     effects: effectsProp(),
     ...envelopeProps(),
+    ...threeDProps(),
   },
 });

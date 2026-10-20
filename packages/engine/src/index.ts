@@ -659,6 +659,7 @@ export {
   TEXT_FONTS,
   TEXT_POSITIONS,
 } from './layers/text/spec';
+export { THREE_D_KEYS } from './layers/three-d';
 export { WRAP_PROPS } from './layers/wrap-props';
 export {
   BIREFNET_LITE,

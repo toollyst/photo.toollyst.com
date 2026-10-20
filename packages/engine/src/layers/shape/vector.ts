@@ -7,6 +7,7 @@ import { brushIsVector } from '../brushes';
 import { liveBend, liveOutline } from '../live-effects';
 import { withArtwork } from '../pattern-fill';
 import { strokedMarks } from '../stroke';
+import { isThreeD, threeDMarks } from '../three-d';
 import {
   type LayerOutline,
   NO_FILL,
@@ -84,12 +85,20 @@ export const shapeVector: VectorLayer = {
       unit: short / 100,
       box: { width: w, height: h, cx: 0, cy: 0 },
     });
+    const size = { width: w, height: h };
     if (props.shape === 'line') {
       const trace = (to: ShapeTracer) => {
         to.moveTo(-w / 2, 0);
         to.lineTo(w / 2, 0);
       };
       const { whole, pieces } = drawnOutline(props, trace, box, short);
+      // 3D: its faces, lit, in place of its outline.
+      if (isThreeD(props)) {
+        return {
+          place,
+          marks: threeDMarks(props, whole.path, size, short, NO_FILL),
+        };
+      }
       const { under, over } = appearanceMarks(
         props.appearance,
         host(whole, false),
@@ -117,6 +126,18 @@ export const shapeVector: VectorLayer = {
     const corner = (props.radius / 100) * Math.min(w, h);
     const trace = (to: ShapeTracer) => traceShape(to, props, w, h, corner);
     const { whole, pieces } = drawnOutline(props, trace, box, short);
+    if (isThreeD(props)) {
+      return {
+        place,
+        marks: threeDMarks(
+          props,
+          whole.path,
+          size,
+          short,
+          fillOf(props, w, h, short),
+        ),
+      };
+    }
     const { under, over } = appearanceMarks(
       props.appearance,
       host(whole, true),
