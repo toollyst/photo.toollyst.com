@@ -11,10 +11,15 @@ import {
   isDistorted,
   type LayerData,
   materialize,
+  movesPicture,
   oversetText,
   type Placement,
   pathTextFit,
+  pictureMap,
+  placementOutline,
+  type Rect,
   type Size,
+  valuesOf,
   wrappedTextFit,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -22,7 +27,7 @@ import { getTool } from '@photo/engine-tools';
 import { placedBox } from './align';
 import { artboardAt } from './artboards';
 import type { PhotoDocument, Step } from './document';
-import { isStepOn, zoneSpans } from './read';
+import { BOARD_TOOL, groupChain, isStepOn, ownStepOf, zoneSpans } from './read';
 import { withWraps } from './text-wrap';
 import { turnedBounds } from './transform';
 
@@ -70,6 +75,53 @@ export function drawnPlacement(
     : box;
 }
 
+/**
+ * A box on layers that move what is on them (smart objects), where it
+ * shows: its outline through each one's transform, the innermost first,
+ * as an upright box round it. Others as they are.
+ */
+function shownBox(
+  photo: PhotoDocument,
+  step: Step,
+  box: Placement,
+  frame: Size,
+): Placement {
+  const board = getTool(BOARD_TOOL);
+  if (!board) return box;
+  const maps = groupChain(photo.groups, step.groupId).flatMap((id) => {
+    // A layer's own transform is its box already.
+    if (step.toolId === BOARD_TOOL && step.groupId === id) return [];
+    const own = ownStepOf(photo, id);
+    if (!own) return [];
+    const { placement, source } = valuesOf(board, own);
+    const area = source as Rect;
+    if (!movesPicture(placement as Placement, area)) return [];
+    const map = pictureMap(placement as Placement, frame);
+    return [
+      ([x, y]: [number, number]): [number, number] =>
+        map(
+          (x / frame.width - area.x) / area.width,
+          (y / frame.height - area.y) / area.height,
+        ),
+    ];
+  });
+  if (!maps.length) return box;
+  const points = placementOutline(box, frame, 8).map((point) =>
+    maps.reduce((at, map) => map(at), point),
+  );
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  return {
+    x: left / frame.width,
+    y: top / frame.height,
+    width: (Math.max(...xs) - left) / frame.width,
+    height: (Math.max(...ys) - top) / frame.height,
+    rotation: 0,
+  };
+}
+
 /** A step drawn in a box on the canvas, as it is drawn. */
 export type PlacedItem = {
   step: Step;
@@ -77,7 +129,8 @@ export type PlacedItem = {
   layer: LayerData;
   /**
    * Its box as drawn (`drawnPlacement`) in 0–1 units of the canvas (it may
-   * reach past it), turned by `rotation`°.
+   * reach past it), turned by `rotation`°; on a smart object, the upright
+   * box round where it shows.
    */
   box: Placement;
   /** Text: the share of its box its lines run past the bottom (0 when they fit), and whether a word broke. */
@@ -115,7 +168,9 @@ export function placedItems(
         : null);
     if (!stored) return [];
     const drawn = drawnPlacement(step, stored, frame, pictureAspect);
-    if (layer.kind !== 'text') return [{ step, layer, box: drawn }];
+    if (layer.kind !== 'text') {
+      return [{ step, layer, box: shownBox(photo, step, drawn, frame) }];
+    }
     const fit = wrappedTextFit(layer.props, frame);
     const onPath = pathTextFit(layer.props, frame);
     const hidden = onPath?.hidden ?? 0;
@@ -126,7 +181,7 @@ export function placedItems(
       {
         step,
         layer,
-        box,
+        box: shownBox(photo, step, box, frame),
         text: {
           overflow: fit ? Math.max(0, fit.height / box.height - 1) : 0,
           broken: fit?.broken ?? false,

@@ -209,3 +209,45 @@ describe('layoutFindings', () => {
     ).toMatchObject([{ issue: 'clipped', id: 'slanted' }]);
   });
 });
+
+describe('items on a smart object', () => {
+  it('are where the layer shows them, not where they were laid out', () => {
+    const frame = { width: 1000, height: 500 };
+    // Two labels laid out on the same spot, shown at the left and the right.
+    const label = (photo: typeof EMPTY, x: number) =>
+      after(
+        photo,
+        addBoard(photo, {
+          name: 'Label',
+          values: {
+            source: { x: 0.4, y: 0.4, width: 0.2, height: 0.2 },
+            placement: box(x, 0.1, 0.2, 0.4),
+          },
+          contents: [
+            {
+              toolId: 'layer:shape',
+              values: { placement: box(0.4, 0.4, 0.2, 0.2) },
+            },
+          ],
+          others: [],
+        }),
+      );
+    const photo = label(label(EMPTY, 0.05), 0.7);
+    const items = placedItems(photo, frame).filter(
+      (item) => item.layer.kind === 'shape',
+    );
+    expect(items.map((item) => item.box.x)).toEqual([
+      expect.closeTo(0.05, 6),
+      expect.closeTo(0.7, 6),
+    ]);
+    expect(items[0].box.height).toBeCloseTo(0.4, 6);
+    // So they do not cover each other.
+    const findings = layoutFindings(
+      items.map(({ step, box }) => ({ id: step.id, box })),
+      frame,
+    );
+    expect(findings.filter((finding) => finding.issue === 'overlap')).toEqual(
+      [],
+    );
+  });
+});
