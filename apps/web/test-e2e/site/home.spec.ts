@@ -7,8 +7,8 @@ import {
 
 /*
  * The home page as the web ships it: the Mac app's page (the app at work
- * on the samples, the two ways in, what it does, the samples, how Claude
- * joins in, questions, the download to come), with no studio.
+ * on the samples, chapters of samples, the two ways in, how Claude joins
+ * in, questions, the download to come), with no studio.
  */
 
 test('the home page says what the Mac app does, and that the download is coming', async ({
@@ -34,6 +34,9 @@ test('the home page says what the Mac app does, and that the download is coming'
     page.getByRole('heading', {
       name: 'Your hands or your words. The same layers.',
     }),
+  ).toBeAttached();
+  await expect(
+    page.getByRole('heading', { name: 'To be continued.' }),
   ).toBeAttached();
   const jsonLd = await page
     .locator('script[type="application/ld+json"]')
@@ -74,22 +77,23 @@ test('the app at work plays the sample picked, and leads to its whole replay', a
   const samples = page.getByRole('group', { name: 'Samples' });
   const first = samples.getByRole('button', { name: 'Rooftop party poster' });
   await expect(first).toHaveAttribute('aria-pressed', 'true');
-  const watch = page.getByRole('link', { name: 'Watch every step' });
+  // The app at work's comes first; each chapter's feature has its own.
+  const watch = page.getByRole('link', { name: 'Watch every step' }).first();
   await expect(watch).toHaveAttribute('href', '/samples/rooftop');
 
-  const logo = samples.getByRole('button', { name: 'Bakery ring logo' });
-  await logo.click();
-  await expect(logo).toHaveAttribute('aria-pressed', 'true');
+  const badge = samples.getByRole('button', { name: 'Coffee roaster badge' });
+  await badge.click();
+  await expect(badge).toHaveAttribute('aria-pressed', 'true');
   await expect(first).toHaveAttribute('aria-pressed', 'false');
   // Its pictures come from our assets, as it was recorded.
-  await expect.poll(() => assets).toContain('photo/replays/ring-logo/01.webp');
-  await expect(watch).toHaveAttribute('href', '/samples/ring-logo');
+  await expect.poll(() => assets).toContain('photo/replays/badge/01.webp');
+  await expect(watch).toHaveAttribute('href', '/samples/badge');
   await watch.click();
-  await expect(page).toHaveURL(/\/samples\/ring-logo$/);
+  await expect(page).toHaveURL(/\/samples\/badge$/);
   await expect(
     page.getByRole('heading', {
       level: 1,
-      name: 'Bakery ring logo, made by Claude',
+      name: 'Coffee roaster badge, made by Claude',
     }),
   ).toBeVisible();
 });

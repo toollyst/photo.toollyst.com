@@ -26,9 +26,6 @@ export const site: Messages = {
   Discard: '버리기',
   'Keep all': '모두 남기기',
   'What it does': '하는 일',
-  'Photos, design and print, in one app.': '사진, 디자인, 인쇄를 앱 하나로.',
-  'What you would reach for in a photo editor, a design tool and a photo library, in one window, at home on your Mac.':
-    '사진 편집기, 디자인 도구, 사진 라이브러리에서 찾던 것을 Mac의 창 하나에 담았습니다.',
   'Retouch and grade': '리터치와 색 보정',
   'Healing, clone and remove. Curves, colour grading, profiles and LUTs. Faces reshaped and skin smoothed.':
     '복구, 복제, 지우기. 곡선, 컬러 그레이딩, 프로필, LUT. 얼굴 다듬기와 피부 보정.',
@@ -38,14 +35,6 @@ export const site: Messages = {
   'Models on your Mac': 'Mac에서 도는 모델',
   'Remove the background, select the sky or a person, upscale ×4 and clean up noise, without uploading.':
     '배경 지우기, 하늘·사람 선택, 4배 업스케일, 노이즈 제거를 업로드 없이 합니다.',
-  'On your Mac': 'Mac에서',
-  'Remove background': '배경 지우기',
-  'Select the sky': '하늘 선택',
-  'Select people': '사람 선택',
-  'Remove objects': '물체 지우기',
-  'Upscale ×4': '4배 업스케일',
-  'Reduce noise': '노이즈 줄이기',
-  'Find faces': '얼굴 찾기',
   'Opens what you have': '가진 파일 그대로',
   Opens: '여는 파일',
   'Camera RAW, Photoshop files with their layers, and SVG and PDF as layers.':
@@ -56,9 +45,6 @@ export const site: Messages = {
   'Library, export and print': '라이브러리, 내보내기, 인쇄',
   'Stars, flags and collections, synced settings, export presets and print layouts.':
     '별점, 깃발, 모음, 설정 동기화, 내보내기 프리셋, 인쇄 레이아웃.',
-  'Made in the app. Watch how.': '앱에서 만든 것. 만드는 과정을 보세요.',
-  'Claude made each of these in the Mac app. Move over one to see its steps, or open it to watch every step and every check.':
-    'Claude가 Mac 앱에서 하나하나 만들었습니다. 마우스를 올리면 단계가 보이고, 열면 모든 단계와 확인을 볼 수 있습니다.',
   'You decide what Claude may do.': 'Claude가 할 일은 내가 정합니다.',
   'Claude Desktop or Claude Code connects to the app on your Mac. Change your mind at any time; it applies from the next thing Claude does.':
     'Claude Desktop이나 Claude Code가 내 Mac의 앱에 연결됩니다. 언제든 바꿀 수 있고, Claude가 다음에 하는 일부터 적용됩니다.',
@@ -71,7 +57,6 @@ export const site: Messages = {
   'Claude edits right away. Undo takes any of it back.':
     'Claude가 바로 편집합니다. 실행 취소로 무엇이든 되돌립니다.',
   'Before you download': '다운로드 전에',
-  'Bring a photo. Or just an idea.': '사진 한 장, 아니면 생각만 가져오세요.',
   You: '나',
   'Watch every step': '모든 단계 보기',
   '{title}, before': '{title}, 전',
@@ -139,7 +124,6 @@ export const site: Messages = {
 
   // Samples to replay (entities/sample, widgets/sample-replay, pages/sample)
   Samples: '샘플',
-  'Watch Claude make a poster': 'Claude가 포스터 만드는 과정 보기',
   Watch: '보기',
   '“{request}”': '“{request}”',
   '{steps} steps': '{steps}단계',
@@ -343,6 +327,30 @@ export const site: Messages = {
   'Check the ticket': '티켓 확인',
   'Checking the ticket: words readable, nothing crossing the tear line or the edges.':
     '티켓을 확인합니다. 글자가 읽히고, 절취선이나 가장자리를 넘는 것이 없습니다.',
+
+  // The home (pages/home): chapters of samples
+  'As they were opened': '처음 연 그대로',
+  'Watch the samples': '샘플 보기',
+  'Retouch, relight, remove. Just ask.':
+    '다듬고, 빛을 바꾸고, 지우기. 말만 하세요.',
+  'Skin, sky, colour and the people who walked into the shot. Claude uses the models on your Mac, checks what it did and fixes what it missed.':
+    '피부, 하늘, 색, 그리고 사진에 끼어든 사람까지. Claude가 내 Mac의 모델로 고치고, 한 일을 확인해 놓친 것을 바로잡습니다.',
+  Design: '디자인',
+  'Posters, logos and charts. Vector to the last point.':
+    '포스터, 로고, 차트. 마지막 점까지 벡터로.',
+  'Type on a path, shapes, graphs and Image Trace. Every layer stays open to change, and the SVG comes out clean.':
+    '패스 위 글자, 도형, 그래프, 이미지 추적. 모든 레이어를 언제든 다시 고칠 수 있고, SVG도 깔끔하게 나옵니다.',
+  'Many photos': '여러 사진',
+  'One look across every shot.': '모든 사진을 하나의 톤으로.',
+  'Copy a look, match the light, lay them out together. Lightroom’s sync, done for you, and still yours to adjust.':
+    '톤을 복사하고, 빛을 맞추고, 한데 늘어놓기. 라이트룸의 동기화를 대신 해 주고, 고치는 것은 여전히 내 몫입니다.',
+  'To be continued.': '다음 이야기는 곧.',
+  'The Mac app is almost ready. Every sample on this page was made in it, step by step. Wait for it.':
+    'Mac 앱이 거의 준비됐습니다. 이 페이지의 샘플은 모두 그 앱에서 한 단계씩 만들었습니다. 조금만 기다려 주세요.',
+  'Play the steps': '단계 재생',
+  Steps: '단계',
+  'Step {n} of {count}: {name}': '{count}단계 중 {n}단계: {name}',
+  '{n} / {count}': '{n} / {count}',
 
   // Samples recorded 2026-10-20
   'Store listing photo': '상품 등록 사진',

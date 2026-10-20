@@ -1,34 +1,15 @@
-import { Image, Link } from '@photo/editor/host';
-import {
-  DEFAULT_LOCALE,
-  type Locale,
-  localePath,
-  type Translate,
-  translatorFor,
-} from '@photo/editor/i18n';
+import { DEFAULT_LOCALE, type Locale, translatorFor } from '@photo/editor/i18n';
+import { buttonVariants } from '@photo/ui/components/button';
 import { cn } from '@photo/ui/lib/utils';
 import { AiMark, DotOrb } from '@photo/ui-scene';
-import {
-  CombineIcon,
-  FolderOpenIcon,
-  LibraryIcon,
-  type LucideIcon,
-  PlayIcon,
-  ScanFaceIcon,
-  SparklesIcon,
-  StarIcon,
-  WandSparklesIcon,
-} from 'lucide-react';
+import { PlayIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import {
-  finalImage,
   SAMPLES,
   type Sample,
-  SampleCard,
+  type SampleKind,
   sampleById,
-  samplePath,
-  stepImage,
 } from '../../../entities/sample';
 import { siteConfig } from '../../../shared/config/site';
 import { Download } from '../../../shared/ui/download';
@@ -39,27 +20,23 @@ import { SITE_LINK, SiteHeader } from '../../../shared/ui/site-header';
 import { StepList } from '../../../shared/ui/step-list';
 import { AppShowcase } from '../../../widgets/app-showcase';
 import { BeforeAfter } from '../../../widgets/before-after';
+import { StepScrubber } from '../../../widgets/step-scrubber';
 
 import {
-  capabilities,
   claudeModes,
-  FORMATS,
   homeFaq,
   homeJsonLd,
-  modelUses,
   pairSteps,
+  SHOWCASE,
 } from '../model/content';
+import {
+  CHAPTER_CSS,
+  Chapter,
+  FeatureCaption,
+  SampleStrip,
+  SeriesFeature,
+} from './chapters';
 import { HandPanel, SayPanel } from './ways';
-
-const ICONS: Record<ReturnType<typeof capabilities>[number]['id'], LucideIcon> =
-  {
-    retouch: ScanFaceIcon,
-    design: WandSparklesIcon,
-    models: SparklesIcon,
-    files: FolderOpenIcon,
-    merge: CombineIcon,
-    library: LibraryIcon,
-  };
 
 /** The orb's four colours, across the words that are the AI's. */
 const AI_TEXT =
@@ -103,164 +80,29 @@ function SectionTitle({
   );
 }
 
-/** A capability: its icon, name and line, over what it shows. */
-function Capability({
-  t,
-  id,
-  className,
-  children,
-}: {
-  t: Translate;
-  id: ReturnType<typeof capabilities>[number]['id'];
-  className?: string;
-  children?: ReactNode;
-}) {
-  const item = capabilities(t).find((each) => each.id === id);
-  if (!item) return null;
-  const Icon = ICONS[id];
-  return (
-    <li
-      className={cn(
-        'grid min-w-0 grid-cols-1 content-start gap-4 overflow-hidden rounded-3xl border bg-card p-6',
-        className,
-      )}
-    >
-      {children}
-      <div className="grid gap-2">
-        <Icon aria-hidden className="size-4 text-brand" />
-        <h3 className="text-lg font-normal tracking-tight whitespace-nowrap">
-          {item.title}
-        </h3>
-        <p className="text-sm text-muted-foreground text-pretty">{item.text}</p>
-      </div>
-    </li>
-  );
-}
-
-/** A finished sample as a picture in a capability. */
-function Made({ t, sample }: { t: Translate; sample: Sample }) {
-  return (
-    <span
-      className="relative block overflow-hidden rounded-2xl bg-muted"
-      style={{ aspectRatio: `${sample.width} / ${sample.height}` }}
-    >
-      <Image
-        src={finalImage(sample)}
-        alt={t(sample.title)}
-        fill
-        unoptimized
-        className="object-cover"
-      />
-    </span>
-  );
-}
-
-/** The samples in rows of about this much width over height. */
-const ROW_SHAPE = 2.8;
-
-/** Samples in rows, each row filled until it is about `ROW_SHAPE` wide. */
-function rowsOf(samples: readonly Sample[]): Sample[][] {
-  const rows: Sample[][] = [[]];
-  let shape = 0;
-  for (const sample of samples) {
-    if (shape >= ROW_SHAPE) {
-      rows.push([]);
-      shape = 0;
-    }
-    rows[rows.length - 1].push(sample);
-    shape += sample.width / sample.height;
-  }
-  return rows;
-}
-
-/** One photo three times, darker and brighter: what HDR merges. */
-function Exposures({ sample }: { sample: Sample }) {
-  const shots = [
-    { stops: '−2 EV', light: 0.45, turn: -7 },
-    { stops: '0 EV', light: 1, turn: 0 },
-    { stops: '+2 EV', light: 1.65, turn: 7 },
-  ];
-  return (
-    <div aria-hidden className="flex h-44 items-center justify-center">
-      {shots.map((shot) => (
-        <span
-          key={shot.stops}
-          className="-mx-3 grid gap-2 justify-items-center"
-          style={{ rotate: `${shot.turn}deg` }}
-        >
-          <span
-            className="relative block h-32 w-24 overflow-hidden rounded-xl border-2 border-card bg-muted shadow-lg"
-            style={{ filter: `brightness(${shot.light})` }}
-          >
-            <Image
-              src={stepImage(sample, 0)}
-              alt=""
-              fill
-              unoptimized
-              className="object-cover"
-            />
-          </span>
-          <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">
-            {shot.stops}
-          </span>
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** Finished pictures with their stars, as the library keeps them. */
-function Rated({ samples }: { samples: Sample[] }) {
-  return (
-    <ul aria-hidden className="grid grid-cols-3 gap-2.5">
-      {samples.map((sample, index) => (
-        <li key={sample.id} className="grid min-w-0 gap-1.5">
-          <span className="relative block aspect-square overflow-hidden rounded-xl bg-muted">
-            <Image
-              src={finalImage(sample)}
-              alt=""
-              fill
-              unoptimized
-              className="object-cover"
-            />
-            <span
-              className="absolute top-1.5 right-1.5 size-2 rounded-full"
-              style={{ background: `var(--mark-${index + 2})` }}
-            />
-          </span>
-          <span className="flex gap-0.5 text-brand">
-            {[0, 1, 2, 3, 4].map((star) => (
-              <StarIcon
-                key={star}
-                className={cn(
-                  'size-3',
-                  star < 5 - index ? 'fill-current' : 'text-foreground/20',
-                )}
-              />
-            ))}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
+/** A chapter's samples but its featured one, in the order they were made. */
+const othersOf = (kind: SampleKind, featured: Sample) =>
+  SAMPLES.filter((sample) => sample.kind === kind && sample !== featured);
 
 /**
  * The site's home: the Mac app's page (the design canvas, 901). The app at
- * work at the top (Claude making the samples in its window), the two ways
- * in (by hand, by saying it), what it does, the samples to replay, how
- * Claude pairs, questions, and the download again. The web has no editor.
+ * work at the top (Claude making samples in its window), then the samples
+ * in three chapters (photos, design, many photos): they are the page's
+ * account of what the app does, each one a recording to replay. Then the
+ * two ways in (by hand, by saying it), how Claude pairs, questions, and the
+ * download to come. The web has no editor.
  */
 export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const t = translatorFor(locale);
   const rooftop = sampleById('rooftop') ?? SAMPLES[0];
-  const portrait = sampleById('portrait') ?? SAMPLES[0];
-  const logo = sampleById('ring-logo') ?? SAMPLES[0];
-  const autumn = sampleById('autumn-sale') ?? SAMPLES[0];
-  const spring = sampleById('spring-menu') ?? SAMPLES[0];
+  const gallery = sampleById('gallery') ?? SAMPLES[0];
+  const badge = sampleById('badge') ?? SAMPLES[0];
+  const series = sampleById('series') ?? SAMPLES[0];
+  const showcase = SHOWCASE.flatMap((id) => sampleById(id) ?? []);
   return (
     // `data-page-text`: the page's titles wrap like its sentences.
     <div data-page-text className="flex w-full flex-1 flex-col font-studio">
+      <style>{CHAPTER_CSS}</style>
       <SiteHeader t={t}>
         <span className="flex flex-1 items-center gap-2 font-medium whitespace-nowrap">
           <AiMark dot={4} />
@@ -270,11 +112,11 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           aria-label={t('Sections')}
           className="flex items-center gap-6 text-sm max-md:hidden"
         >
-          <a href="#app" className={SITE_LINK}>
-            {t('The app')}
-          </a>
           <a href="#samples" className={SITE_LINK}>
             {t('Samples')}
+          </a>
+          <a href="#app" className={SITE_LINK}>
+            {t('The app')}
           </a>
           <a href="#claude" className={SITE_LINK}>
             {t('Pair Claude')}
@@ -318,24 +160,90 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                 'A photo editor and design app for Mac, with layers, masks, retouching, type and vectors. Ask Claude, and it builds the same layers you would, so you can open each one and change it.',
               )}
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-              <Download t={t} size="lg" />
-              <Link
-                href={localePath(locale, samplePath(rooftop))}
-                className="flex h-11 items-center gap-2 rounded-full px-1 text-[15px] whitespace-nowrap text-muted-foreground underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/40"
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
+              <a
+                href="#samples"
+                className={cn(
+                  buttonVariants({ size: 'lg' }),
+                  'h-11 rounded-full px-5 text-[15px]',
+                )}
               >
-                <PlayIcon aria-hidden className="size-3.5 fill-current" />
-                {t('Watch Claude make a poster')}
-              </Link>
+                <PlayIcon data-icon="inline-start" className="fill-current" />
+                {t('Watch the samples')}
+              </a>
+              <Download t={t} size="lg" variant="outline" />
             </div>
             <p className="font-mono text-xs whitespace-nowrap text-muted-foreground">
               {t('Free · No ads · Your photos stay on your Mac')}
             </p>
           </div>
           <div className="mx-auto mt-16 max-w-6xl sm:mt-20">
-            <AppShowcase samples={SAMPLES} />
+            <AppShowcase samples={showcase} />
           </div>
         </section>
+
+        <div
+          id="samples"
+          className="grid scroll-mt-8 grid-cols-1 gap-32 sm:gap-44"
+        >
+          <Chapter
+            id="home-photos"
+            number="01"
+            name={t('Photos')}
+            title={t('Retouch, relight, remove. Just ask.')}
+            text={t(
+              'Skin, sky, colour and the people who walked into the shot. Claude uses the models on your Mac, checks what it did and fixes what it missed.',
+            )}
+          >
+            <div className="site-rise grid gap-6">
+              <BeforeAfter
+                sample={gallery}
+                className="rounded-3xl md:aspect-[16/9]"
+              />
+              <FeatureCaption t={t} locale={locale} sample={gallery} />
+            </div>
+            <SampleStrip
+              t={t}
+              locale={locale}
+              samples={othersOf('photo', gallery)}
+            />
+          </Chapter>
+
+          <Chapter
+            id="home-design"
+            number="02"
+            name={t('Design')}
+            title={t('Posters, logos and charts. Vector to the last point.')}
+            text={t(
+              'Type on a path, shapes, graphs and Image Trace. Every layer stays open to change, and the SVG comes out clean.',
+            )}
+          >
+            <div className="site-rise grid grid-cols-1 gap-6">
+              <StepScrubber sample={badge} />
+              <FeatureCaption t={t} locale={locale} sample={badge} />
+            </div>
+            <SampleStrip
+              t={t}
+              locale={locale}
+              samples={othersOf('design', badge)}
+            />
+          </Chapter>
+
+          <Chapter
+            id="home-photos-many"
+            number="03"
+            name={t('Many photos')}
+            title={t('One look across every shot.')}
+            text={t(
+              'Copy a look, match the light, lay them out together. Lightroom’s sync, done for you, and still yours to adjust.',
+            )}
+          >
+            <div className="site-rise grid gap-8">
+              <SeriesFeature t={t} sample={series} sources={[0, 1, 2]} />
+              <FeatureCaption t={t} locale={locale} sample={series} />
+            </div>
+          </Chapter>
+        </div>
 
         <section
           id="app"
@@ -379,112 +287,6 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               </div>
               <SayPanel t={t} sample={rooftop} />
             </div>
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="home-does"
-          className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-12 px-4 lg:px-8"
-        >
-          <SectionTitle
-            id="home-does"
-            eyebrow={t('What it does')}
-            title={t('Photos, design and print, in one app.')}
-            text={t(
-              'What you would reach for in a photo editor, a design tool and a photo library, in one window, at home on your Mac.',
-            )}
-          />
-          <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            <Capability
-              t={t}
-              id="retouch"
-              className="md:col-span-2 lg:row-span-2 lg:grid-rows-[minmax(0,1fr)_auto] lg:content-stretch"
-            >
-              <div className="relative aspect-[4/3] md:aspect-[16/10] lg:aspect-auto">
-                <BeforeAfter
-                  sample={portrait}
-                  className="absolute inset-0 aspect-auto md:aspect-auto"
-                />
-              </div>
-            </Capability>
-            <Capability t={t} id="design">
-              <Made t={t} sample={logo} />
-            </Capability>
-            <Capability t={t} id="models">
-              <ul
-                aria-label={t('On your Mac')}
-                className="flex flex-wrap gap-1.5 text-xs"
-              >
-                {modelUses(t).map((use) => (
-                  <li
-                    key={use}
-                    className="flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-1 whitespace-nowrap"
-                  >
-                    <AiMark dot={3} />
-                    {use}
-                  </li>
-                ))}
-              </ul>
-            </Capability>
-            <Capability t={t} id="files">
-              <ul
-                aria-label={t('Opens')}
-                className="flex flex-wrap gap-1.5 font-mono text-xs"
-              >
-                {FORMATS.map((format) => (
-                  <li
-                    key={format}
-                    className="rounded-md border bg-background px-2 py-1 whitespace-nowrap"
-                  >
-                    {format}
-                  </li>
-                ))}
-              </ul>
-            </Capability>
-            <Capability t={t} id="merge">
-              <Exposures sample={rooftop} />
-            </Capability>
-            <Capability t={t} id="library">
-              <Rated samples={[autumn, spring, portrait]} />
-            </Capability>
-          </ul>
-        </section>
-
-        <section
-          id="samples"
-          aria-labelledby="home-samples"
-          className="mx-auto grid w-full max-w-6xl scroll-mt-8 grid-cols-1 gap-12 px-4 lg:px-8"
-        >
-          <SectionTitle
-            id="home-samples"
-            eyebrow={t('Samples')}
-            title={t('Made in the app. Watch how.')}
-            text={t(
-              'Claude made each of these in the Mac app. Move over one to see its steps, or open it to watch every step and every check.',
-            )}
-          />
-          {/* Rows of one height that fill the width, each card in its
-              picture's shape; one above another on a phone. */}
-          <div className="grid grid-cols-1 gap-10">
-            {rowsOf(SAMPLES).map((row) => (
-              <ul
-                key={row[0].id}
-                className="flex gap-5 max-sm:flex-col max-sm:gap-10"
-              >
-                {row.map((sample) => (
-                  <li
-                    key={sample.id}
-                    className="min-w-0"
-                    style={{ flex: `${sample.width / sample.height} 1 0%` }}
-                  >
-                    <SampleCard
-                      sample={sample}
-                      href={localePath(locale, samplePath(sample))}
-                    />
-                  </li>
-                ))}
-              </ul>
-            ))}
           </div>
         </section>
 
@@ -536,13 +338,21 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           aria-labelledby="home-start"
           className="relative isolate grid justify-items-center gap-7 overflow-x-clip px-4 text-center"
         >
-          <DotOrb state="on" size="min(20rem, 64vw)" />
+          <DotOrb state="working" size="min(20rem, 64vw)" />
           <h2
             id="home-start"
-            className="text-[clamp(2.5rem,6vw,4.75rem)] leading-none font-light tracking-[-0.045em]"
+            className={cn(
+              'pb-[0.1em] text-[clamp(3rem,9vw,7.5rem)] leading-none font-light tracking-[-0.05em]',
+              AI_TEXT,
+            )}
           >
-            {t('Bring a photo. Or just an idea.')}
+            {t('To be continued.')}
           </h2>
+          <p className="max-w-xl text-lg text-muted-foreground text-pretty">
+            {t(
+              'The Mac app is almost ready. Every sample on this page was made in it, step by step. Wait for it.',
+            )}
+          </p>
           <Download t={t} size="lg" />
         </section>
       </main>

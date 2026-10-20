@@ -83,29 +83,18 @@ export const capabilities = (t: Translate) =>
     },
   ] as const;
 
-/** What the app opens. */
-export const FORMATS = [
-  'RAW',
-  'PSD',
-  'HEIC',
-  'TIFF',
-  'SVG',
-  'PDF',
-  'JPEG',
-  'PNG',
-  'WebP',
+/**
+ * The samples the app at work plays at the top, in turn: one of each kind
+ * of work, the poster first.
+ */
+export const SHOWCASE = [
+  'rooftop',
+  'gallery',
+  'badge',
+  'alps',
+  'chart',
+  'headshot',
 ] as const;
-
-/** What the models on the Mac do. */
-export const modelUses = (t: Translate) => [
-  t('Remove background'),
-  t('Select the sky'),
-  t('Select people'),
-  t('Remove objects'),
-  t('Upscale ×4'),
-  t('Reduce noise'),
-  t('Find faces'),
-];
 
 /** What Claude may do, as the app lets you choose. */
 export const claudeModes = (t: Translate) => [

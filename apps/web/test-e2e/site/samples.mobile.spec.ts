@@ -13,10 +13,7 @@ test('a replay fits a phone, the widest picture too', async ({ page }) => {
     await expectNoCutText(page, id);
   }
   await page.goto('/');
-  await expect(
-    page
-      .getByRole('region', { name: 'Made in the app. Watch how.' })
-      .getByRole('link'),
-  ).toHaveCount(6);
+  // Two chapters end in a row of more samples, scrolled inside itself.
+  await expect(page.getByRole('list', { name: 'More samples' })).toHaveCount(2);
   await expectNoHorizontalOverflow(page);
 });

@@ -8,22 +8,50 @@ import {
 // The site's samples: what Claude made in the Mac app, replayed from
 // pictures drawn when it was recorded (docs/samples.md). Nothing runs.
 
-test('the home lists the samples, and a card opens its replay', async ({
+test('the home tells the samples in chapters, and a card opens its replay', async ({
   page,
   assets,
 }) => {
   await page.goto('/');
-  const samples = page.getByRole('region', {
-    name: 'Made in the app. Watch how.',
+  const photos = page.getByRole('region', {
+    name: 'Retouch, relight, remove. Just ask.',
   });
-  await expect(samples.getByRole('link')).toHaveCount(6);
+  const design = page.getByRole('region', {
+    name: 'Posters, logos and charts. Vector to the last point.',
+  });
+  const many = page.getByRole('region', {
+    name: 'One look across every shot.',
+  });
+  // Each chapter's feature leads to its whole replay.
+  const watch = (chapter: typeof photos) =>
+    chapter.getByRole('link', { name: 'Watch every step' });
+  await expect(watch(photos)).toHaveAttribute('href', '/samples/gallery');
+  await expect(watch(design)).toHaveAttribute('href', '/samples/badge');
+  await expect(watch(many)).toHaveAttribute('href', '/samples/series');
   await expect(
-    samples.getByRole('link', { name: /Rooftop party poster/ }),
-  ).toHaveAttribute('href', '/samples/rooftop');
-  // Each card shows the finished picture, from our assets.
-  await expect.poll(() => assets).toContain('photo/replays/rooftop/11.webp');
+    many.getByRole('list', { name: 'As they were opened' }).getByRole('img'),
+  ).toHaveCount(3);
 
-  await samples.getByRole('link', { name: /Jazz night ticket/ }).click();
+  // The rest of a chapter's samples, in a row of their own.
+  const more = photos.getByRole('list', { name: 'More samples' });
+  await expect(
+    more.getByRole('link', { name: /Moody black-and-white portrait/ }),
+  ).toHaveAttribute('href', '/samples/portrait');
+  await expect(
+    more.getByRole('link', { name: /Clear the gallery/ }),
+  ).toHaveCount(0);
+  const ticket = design
+    .getByRole('list', { name: 'More samples' })
+    .getByRole('link', { name: /Jazz night ticket/ });
+  await ticket.scrollIntoViewIfNeeded();
+  // Each card shows the finished picture, from our assets.
+  await expect
+    .poll(() =>
+      assets.some((path) => path.startsWith('photo/replays/jazz-ticket/')),
+    )
+    .toBe(true);
+
+  await ticket.click();
   await expect(page).toHaveURL(/\/samples\/jazz-ticket$/);
   await expect(
     page.getByRole('heading', {
@@ -36,6 +64,37 @@ test('the home lists the samples, and a card opens its replay', async ({
     'href',
     /\/samples\/jazz-ticket$/,
   );
+});
+
+test('a design’s steps drag back to the start and play through', async ({
+  page,
+  assets,
+}) => {
+  await page.goto('/');
+  const design = page.getByRole('region', {
+    name: 'Posters, logos and charts. Vector to the last point.',
+  });
+  const steps = design.getByRole('slider', { name: 'Steps' });
+  await steps.scrollIntoViewIfNeeded();
+  // It starts on the finished badge.
+  await expect(steps).toHaveValue('20');
+  await expect(design.getByText('21 / 21')).toBeVisible();
+  await steps.focus();
+  await page.keyboard.press('Home');
+  await expect(steps).toHaveValue('0');
+  await expect(steps).toHaveAttribute(
+    'aria-valuetext',
+    'Step 1 of 21: A square canvas',
+  );
+  await expect(design.getByText('1 / 21')).toBeVisible();
+  await expect.poll(() => assets).toContain('photo/replays/badge/01.webp');
+  await design.getByRole('button', { name: 'Play the steps' }).click();
+  await expect(steps).toHaveValue('1');
+  await design.getByRole('button', { name: 'Pause' }).click();
+  await expect(
+    design.getByRole('button', { name: 'Play the steps' }),
+  ).toBeVisible();
+  await expectNoHorizontalOverflow(page);
 });
 
 test.describe('with less motion', () => {
