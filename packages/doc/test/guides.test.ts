@@ -110,6 +110,9 @@ describe('guides', () => {
     expect(snapSceneOf(photo, canvas)?.grid).toMatchObject({ every: 100 });
     expect(setMeasure(photo, { ppi: 300 })).toBe(null);
     expect(setMeasure(photo, { ppi: -1 })).toBe(null);
+    photo = after(photo, setMeasure(photo, { bleed: 36 }));
+    expect(photo.layout?.bleed).toBe(36);
+    expect(setMeasure(photo, { bleed: -1 })).toBe(null);
     const kept = JSON.parse(JSON.stringify(savedDocument(photo)));
     kept.layout.guides.push({ id: 'bad', axis: 'z', at: 1 });
     kept.layout.units = 'furlong';
@@ -118,7 +121,11 @@ describe('guides', () => {
       guides: photo.layout?.guides,
       grid: photo.layout?.grid,
       ppi: 300,
+      bleed: 36,
     });
+    expect(
+      after(photo, setMeasure(photo, { bleed: 0 })).layout?.bleed,
+    ).toBeUndefined();
     const hidden = after(
       photo,
       setGrid(photo, { every: 100, subdivisions: 4, visible: false }),

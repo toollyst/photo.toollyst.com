@@ -295,6 +295,7 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...(kept.snap === false ? { snap: false } : {}),
     ...(isUnit(kept.units) && kept.units !== 'px' ? { units: kept.units } : {}),
     ...(finite(ppi) && ppi > 0 ? { ppi } : {}),
+    ...(finite(kept.bleed) && kept.bleed > 0 ? { bleed: kept.bleed } : {}),
     ...perspectiveOf(kept.perspective),
     ...colorOf(kept.color),
     ...countsOf(kept.counts),

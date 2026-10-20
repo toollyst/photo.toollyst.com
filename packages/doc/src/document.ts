@@ -177,6 +177,12 @@ export type DocumentLayout = {
   /** Pixels an inch, for print sizes and exported files. */
   ppi?: number;
   /**
+   * Bleed: how far the canvas goes past where the print is cut, in its
+   * pixels each side (InDesign's and Photoshop's bleed, held in the canvas):
+   * a PDF/X's trim box is that far in.
+   */
+  bleed?: number;
+  /**
    * Illustrator's perspective grid, in the canvas's pixels: what layers are
    * put on in perspective (`attachToPlane`), shown when `visible`.
    */

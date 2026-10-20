@@ -446,7 +446,7 @@ const EDITS: readonly Feature[] = [
     id: 'document-settings',
     name: 'Units and resolution',
     description:
-      'What the canvas is measured in, the pixels an inch for print and exported files, and snapping.',
+      'What the canvas is measured in, the pixels an inch for print and exported files, the bleed past where it is cut, and snapping.',
     on: 'photo',
     group: 'canvas',
     use: 'bar',

@@ -272,7 +272,13 @@ export function setGrid(
  */
 export function setMeasure(
   photo: PhotoDocument,
-  change: { snap?: boolean | null; units?: Unit | null; ppi?: number | null },
+  change: {
+    snap?: boolean | null;
+    units?: Unit | null;
+    ppi?: number | null;
+    /** The bleed, the canvas's pixels each side; 0 none. */
+    bleed?: number | null;
+  },
 ): Edit<true> | null {
   const layout = { ...layoutOf(photo) };
   if (change.snap === true) delete layout.snap;
@@ -282,6 +288,11 @@ export function setMeasure(
   if (change.ppi !== undefined && change.ppi !== null) {
     if (!(change.ppi > 0)) return null;
     layout.ppi = round(change.ppi);
+  }
+  if (change.bleed !== undefined && change.bleed !== null) {
+    if (!(change.bleed >= 0)) return null;
+    if (change.bleed) layout.bleed = round(change.bleed);
+    else delete layout.bleed;
   }
   return withLayout(photo, 'Document settings', layout, true);
 }
