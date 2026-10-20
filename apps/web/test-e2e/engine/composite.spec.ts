@@ -12,8 +12,8 @@ import {
 /*
  * A cut-out made to sit in a new background, as an agent does it: on the
  * cut-out's layer, Match grain makes it as grainy as the background under
- * it, and Light wrap spills the background's light over its edge. Both
- * read the picture under the layer, no model.
+ * it, Light wrap spills the background's light over its edge, and Cast
+ * shadow lays its silhouette on the ground. No model.
  */
 
 /** The spread of the red of `points`: how grainy they are. */
@@ -98,4 +98,39 @@ test('light wrap spills a white background’s light over a black box’s edge',
   // The white round the box as it was.
   const [[red, green, blue]] = await colorsAt(page, [[0.1, 0.5]]);
   expect(Math.min(red, green, blue)).toBeGreaterThan(250);
+});
+
+test('a cast shadow lies on the ground from the foot of what is on the layer', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffffff');
+  // A red post from 160 to 200 px across, 80 to 280 down.
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.4, 0.2, 0.1, 0.5),
+  });
+  const { stepId } = await addLayer(
+    page,
+    'layer:cast-shadow',
+    { angle: 45, length: 50, darkness: 80, fade: 0, softness: 0.5 },
+    layerId as string,
+  );
+  // 100 px up the post lands 35 px right and up of the foot: x 195–235 at y 245.
+  const [shade, away, below, post] = await colorsAt(page, [
+    [215 / 400, 245 / 400],
+    [100 / 400, 245 / 400],
+    [180 / 400, 300 / 400],
+    [180 / 400, 200 / 400],
+  ]);
+  expect(shade[0], `${shade}`).toBeLessThan(100);
+  expect(Math.min(...away)).toBeGreaterThan(250);
+  expect(Math.min(...below)).toBeGreaterThan(250);
+  expect(post[0] > 230 && post[1] < 20, `${post}`).toBe(true);
+
+  // Toward the viewer instead: below the foot.
+  await setValues(page, stepId as string, { angle: -90, length: 20 });
+  const [now] = await colorsAt(page, [[180 / 400, 300 / 400]]);
+  expect(now[0], `${now}`).toBeLessThan(100);
 });
