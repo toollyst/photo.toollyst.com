@@ -1718,6 +1718,13 @@ export const engine: Messages = {
   'Deep cove': '깊은 오목',
   'Shallow cove': '얕은 오목',
 
+  // Knockout
+  Knockout: '녹아웃',
+  'Where this layer draws, the layers under it are cut away: Shallow to the bottom of the layer it is in, Deep to the photo. With Fill opacity at 0, a hole.':
+    '이 레이어가 그려진 곳에서 그 아래 레이어를 뚫습니다. 얕게는 이 레이어가 든 레이어의 맨 아래까지, 깊게는 사진까지. 칠 불투명도가 0이면 구멍이 됩니다.',
+  Shallow: '얕게',
+  Deep: '깊게',
+
   // Blend If
   'Blend if': '혼합 조건',
   'Shows this layer only where it, and what is under it, are within a range of brightness or of one color.':

@@ -604,6 +604,16 @@ export const STYLE_PROPS = {
   styleBevelContour: contourOf('Bevel contour', bevel),
   styleBevelGloss: contourOf('Gloss contour', bevel),
 
+  styleKnockout: prop.select({
+    label: 'Knockout',
+    hint: 'Where this layer draws, the layers under it are cut away: Shallow to the bottom of the layer it is in, Deep to the photo. With Fill opacity at 0, a hole.',
+    default: 'none',
+    options: [
+      { value: 'none', label: 'None' },
+      { value: 'shallow', label: 'Shallow' },
+      { value: 'deep', label: 'Deep' },
+    ],
+  }),
   styleBlendIf: prop.boolean({
     label: 'Blend if',
     hint: 'Shows this layer only where it, and what is under it, are within a range of brightness or of one color.',
@@ -665,6 +675,15 @@ export function blendIfOf(values: Record<string, unknown>): BlendIf | null {
   };
   if (isFullRange(range.self) && isFullRange(range.under)) return null;
   return { channel: v.styleBlendIfChannel as BlendIfChannel, ...range };
+}
+
+/** How deep a layer cuts through the layers under it (Photoshop's Knockout), or null. */
+export type Knockout = 'shallow' | 'deep';
+
+/** A layer's knockout, or null when it cuts nothing. */
+export function knockoutOf(values: Record<string, unknown>): Knockout | null {
+  const knockout = values.styleKnockout;
+  return knockout === 'shallow' || knockout === 'deep' ? knockout : null;
 }
 
 /** The props that switch each effect on: the rest are their details. */

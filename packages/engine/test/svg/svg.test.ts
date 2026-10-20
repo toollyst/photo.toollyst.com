@@ -143,6 +143,26 @@ describe('svg plan', () => {
 });
 
 describe('svg markup', () => {
+  it('puts a knockout board, or one with a Deep knockout in it, in the picture', () => {
+    const plan = vectorPlan([
+      step('a-board', 'board', { styleKnockout: 'shallow' }, { board: 'a' }),
+      step('a1', 'shape', {}, { board: 'a' }),
+      step('b-board', 'board', {}, { board: 'b' }),
+      step(
+        'c-board',
+        'board',
+        { styleKnockout: 'deep' },
+        { board: 'b', nested: [{ board: 'c' }] },
+      ),
+      step('c1', 'shape', {}, { board: 'b', nested: [{ board: 'c' }] }),
+      step('d-board', 'board', {}, { board: 'd' }),
+      step('d1', 'shape', {}, { board: 'd' }),
+    ]);
+    // Both cut through to what is under them: it and below are the picture.
+    expect(plan.base).toBe(4);
+    expect(plan.parts.map((part) => part.type)).toEqual(['group']);
+  });
+
   it('writes a shape in its turned box, with its fill and outline', () => {
     const markup = vectorMarkup(
       'shape',

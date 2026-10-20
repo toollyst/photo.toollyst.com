@@ -1,7 +1,7 @@
 import type { Size } from '../core/types';
 import { reading, retire, scheduleSweep } from './cache';
 import { scaledCopy } from './canvas';
-import { boardStart, computeBoard, computeWith } from './pipeline';
+import { boardStart, computePhotoBoard, computeWith } from './pipeline';
 import { sourceOf } from './sources';
 import {
   NO_SETTINGS,
@@ -87,7 +87,14 @@ export async function previewAt(
     const input = first < i ? await previewBelow(photo, first, work) : node;
     const computed = await reading([input.bitmap], () =>
       step.board
-        ? computeBoard(input, photo.jobs.slice(first, i + 1), work, scale)
+        ? computePhotoBoard(
+            input,
+            photo.jobs.slice(first, i + 1),
+            photo.jobs,
+            work,
+            scale,
+            (at) => previewBelow(photo, at, work),
+          )
         : computeWith(input, step, work, scale),
     );
     const bitmap = computed.bitmap;

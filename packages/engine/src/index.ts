@@ -576,6 +576,8 @@ export {
   type GlowStyle,
   type GradientStyle,
   isStyled,
+  type Knockout,
+  knockoutOf,
   type LayerStyle,
   layerStyle,
   type OverlayStyle,

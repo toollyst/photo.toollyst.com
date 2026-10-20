@@ -7,11 +7,11 @@ import type { LayerRenderer, RenderContext } from '../layers/define';
 import { isMaskable, layerSchema } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
-import { blendIfOf, layerStyle } from '../layers/style';
+import { blendIfOf, knockoutOf, layerStyle } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
 import { assetPixels } from './assets';
-import { blendOver, withBlendIf } from './blend';
+import { blendOver, knockedOut, mixedInto, withBlendIf } from './blend';
 import { pin, reading, retire, scheduleSweep, unpin } from './cache';
 import { createCanvas, toBitmap } from './canvas';
 import { cutToDrawn } from './drawn';
@@ -314,6 +314,57 @@ export async function drawOnClear(
   }
 }
 
+/** What a knockout board cuts through to (`computeBoard`). */
+export type Ground = { floor: ImageBitmap | null; bottom: ImageBitmap | null };
+
+const NO_GROUND: Ground = { floor: null, bottom: null };
+
+/**
+ * Whether a job only shapes the canvas (crop, size, turn): the photo under
+ * the layers is what those leave, the ground a Deep knockout shows.
+ */
+const shapesCanvas = (job: StepJob) =>
+  !job.board &&
+  job.layers.length > 0 &&
+  job.layers.every((layer) => getLayerSpec(layer.kind)?.role === 'geometry');
+
+/** How many of the jobs, from the first, only shape the canvas. */
+export function floorOf(jobs: StepJob[]): number {
+  let count = 0;
+  while (count < jobs.length && shapesCanvas(jobs[count])) count++;
+  return count;
+}
+
+/** Whether a board's jobs hold a knockout layer, which needs its ground. */
+const knocksOut = (jobs: StepJob[]) =>
+  jobs.some((job) =>
+    job.layers.some(
+      (layer) => layer.kind === 'board' && knockoutOf(layer.props) !== null,
+    ),
+  );
+
+/**
+ * A photo's board (its jobs `board` of all its jobs `all`) computed over
+ * `input`; a knockout layer on it cut through to the photo under the
+ * layers, `under(n)` being the picture under the photo's job n.
+ */
+export async function computePhotoBoard(
+  input: Node,
+  board: StepJob[],
+  all: StepJob[],
+  work: Work,
+  scale: number,
+  under: (index: number) => Promise<Node>,
+) {
+  const floor = knocksOut(board) ? await under(floorOf(all)) : null;
+  return reading(floor ? [floor.bitmap] : [], () =>
+    computeBoard(input, board, work, scale, 0, null, {
+      floor: floor?.bitmap ?? null,
+      bottom: null,
+    }),
+  );
+}
+
 /** Index of the first step of the board that step `index` is on. */
 export function boardStart(jobs: StepJob[], index: number): number {
   const id = jobs[index].board;
@@ -355,7 +406,10 @@ export function boardAt(
  * of `base`, so they change the picture under it. A board inside it (a
  * layer in a layer, `depth` + 1) draws the same way onto its buffer.
  * `around` is what shows under `base` when `base` is a board's buffer
- * (null when `base` is the whole picture). `base` must be pinned.
+ * (null when `base` is the whole picture). A knockout board cuts through
+ * to `ground`: Deep to its `floor` (the photo under its layers), Shallow
+ * to the `bottom` of the board it is in (clear when null). `base` must be
+ * pinned, and so must the ground.
  */
 export async function computeBoard(
   base: Node,
@@ -364,6 +418,7 @@ export async function computeBoard(
   scale: number,
   depth = 0,
   around: ImageBitmap | null = null,
+  ground: Ground = NO_GROUND,
 ) {
   const [first] = jobs;
   // The board's own step, unless a board inside it comes first.
@@ -407,6 +462,8 @@ export async function computeBoard(
               scale,
               depth + 1,
               under,
+              // A board starting as what is under it starts as `base`.
+              { floor: ground.floor, bottom: below ? base.bitmap : null },
             )
           : computeWith(input, job, work, scale, under),
       );
@@ -450,24 +507,41 @@ export async function computeBoard(
   let drawn = buffer.bitmap;
   let mixMask = mask;
   const style = layerStyle(props);
+  // As in Photoshop, the mask shapes what is on the layer and the style
+  // follows that shape.
+  if (style && mask) {
+    const inside = keepInside(drawn, mask);
+    drawn.close();
+    drawn = inside;
+    mixMask = null;
+  }
+  // A knockout layer: under where it draws (its Fill opacity aside), the
+  // layers below it are cut away to its ground.
+  const knockout = knockoutOf(props);
+  const backdrop = knockout
+    ? knockedOut(
+        base.bitmap,
+        knockout === 'deep' || depth === 0 ? ground.floor : ground.bottom,
+        drawn,
+      )
+    : base.bitmap;
   if (style) {
-    // As in Photoshop, the mask shapes what is on the layer and the style
-    // follows that shape.
-    if (mask) {
-      const inside = keepInside(drawn, mask);
-      drawn.close();
-      drawn = inside;
-      mixMask = null;
-    }
     // A layer mixed normally: its effects' blends mix with what is under it.
     drawn = styled(
       drawn,
       style,
-      String(props.blend) === 'source-over' ? base.bitmap : null,
+      String(props.blend) === 'source-over' ? backdrop : null,
     );
   }
   const blendIf = blendIfOf(props);
   if (blendIf) mixMask = withBlendIf(mixMask, drawn, base.bitmap, blendIf);
+  if (backdrop !== base.bitmap) {
+    // Drawn on what is left, then faded into the picture as one.
+    const full = blendOver(backdrop, drawn, 100, String(props.blend), true);
+    backdrop.close();
+    const bitmap = mixedInto(base.bitmap, full, Number(props.opacity), mixMask);
+    return { bitmap, settings: buffer.settings, passthrough: false, error };
+  }
   const bitmap = blendOver(
     base.bitmap,
     drawn,
@@ -492,6 +566,9 @@ export async function compose(
   scale = 1,
 ): Promise<Node> {
   let node = start;
+  // The picture under the layers: a knockout layer's ground.
+  const floorAt = floorOf(jobs);
+  let floor = floorAt === 0 ? start.bitmap : null;
   for (let i = 0; i < jobs.length; ) {
     const job = jobs[i];
     let end = i + 1;
@@ -499,17 +576,24 @@ export async function compose(
       while (end < jobs.length && jobs[end].board === job.board) end++;
     }
     const input = node;
+    const ground = { floor, bottom: null };
     const computed = await reading([input.bitmap], () =>
       job.board
-        ? computeBoard(input, jobs.slice(i, end), work, scale)
+        ? computeBoard(input, jobs.slice(i, end), work, scale, 0, null, ground)
         : computeWith(input, job, work, scale),
     );
-    if (computed.bitmap !== input.bitmap && input.bitmap !== start.bitmap) {
+    if (
+      computed.bitmap !== input.bitmap &&
+      input.bitmap !== start.bitmap &&
+      input.bitmap !== floor
+    ) {
       input.bitmap.close();
     }
     node = { bitmap: computed.bitmap, settings: computed.settings };
     i = end;
+    if (i === floorAt) floor = node.bitmap;
   }
+  if (floor && floor !== start.bitmap && floor !== node.bitmap) floor.close();
   return node;
 }
 
@@ -537,9 +621,12 @@ async function computeAt(
   // A board's step is its board so far, over what is below the board.
   const start = step.board ? boardStart(photo.jobs, index) : index;
   const input = await pixelsAt(photo, start - 1, work);
+  const board = photo.jobs.slice(start, index + 1);
   return reading([input.bitmap], async () => {
     const computed = step.board
-      ? await computeBoard(input, photo.jobs.slice(start, index + 1), work, 1)
+      ? await computePhotoBoard(input, board, photo.jobs, work, 1, (at) =>
+          pixelsAt(photo, at - 1, work),
+        )
       : await computeWith(input, step, work, 1);
     const bitmap = computed.bitmap;
     // Kept even if this run was replaced: the next run may reach the same

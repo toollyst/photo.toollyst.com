@@ -57,6 +57,50 @@ export function blendOver(
   return canvas.transferToImageBitmap();
 }
 
+/**
+ * `below` with what `region` covers (its alpha) cut away down to `floor`
+ * (clear when null): where a knockout layer draws, as new pixels.
+ */
+export function knockedOut(
+  below: ImageBitmap,
+  floor: ImageBitmap | null,
+  region: ImageBitmap,
+): ImageBitmap {
+  const { width, height } = below;
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(below, 0, 0);
+  context.globalCompositeOperation = 'destination-out';
+  context.drawImage(region, 0, 0);
+  if (floor) {
+    const [shown, shownContext] = createCanvas(width, height);
+    shownContext.drawImage(floor, 0, 0, width, height);
+    shownContext.globalCompositeOperation = 'destination-in';
+    shownContext.drawImage(region, 0, 0);
+    context.globalCompositeOperation = 'lighter';
+    context.drawImage(shown, 0, 0);
+  }
+  return canvas.transferToImageBitmap();
+}
+
+/**
+ * `below` × (1 − m) + `above` × m, m the mask (whole when null) × opacity:
+ * one picture faded into another, clear parts and all. `above` is closed.
+ */
+export function mixedInto(
+  below: ImageBitmap,
+  above: ImageBitmap,
+  opacity: number,
+  mask: OffscreenCanvas | null,
+): ImageBitmap {
+  let through = mask;
+  if (!through) {
+    const [whole, context] = createCanvas(below.width, below.height);
+    context.fillRect(0, 0, below.width, below.height);
+    through = whole;
+  }
+  return blendOver(below, above, opacity, 'source-over', false, through);
+}
+
 /** A picture's RGBA, drawn at `width` × `height`. */
 function pixelsOf(picture: ImageBitmap, width: number, height: number) {
   const [, context] = createCanvas(width, height);

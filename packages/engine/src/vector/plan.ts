@@ -5,7 +5,7 @@ import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
 import { PICTURE_MASKS } from '../layers/mask';
-import { blendIfOf, isStyled } from '../layers/style';
+import { blendIfOf, isStyled, knockoutOf } from '../layers/style';
 import type { StepJob } from '../render/protocol';
 import { normalizeProps } from '../schema';
 
@@ -215,6 +215,15 @@ function boardPart(
   // Blend If on what is under it changes what is under it.
   const blendIf = props ? blendIfOf(props) : null;
   if (blendIf && !isFullRange(blendIf.under)) return null;
+  // So does a knockout layer, or a Deep one in it (cut through to the photo).
+  const deep = jobs
+    .slice(start, end + 1)
+    .some((job) =>
+      job.layers.some(
+        (layer) => layer.kind === 'board' && knockoutOf(layer.props) === 'deep',
+      ),
+    );
+  if ((props && knockoutOf(props)) || deep) return null;
   // A layer style (shadows, glows, a stroke from what is drawn), or Blend
   // If on its own pixels, is pixels.
   // So is one moved or bent as a whole (a smart object's transform).
