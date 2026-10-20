@@ -35,6 +35,7 @@ export {
   type ModelItemView,
   type ModelsDeps,
 } from './models/provider';
+export type { BookDeps } from './render/book-photos';
 export type {
   ExportDeps,
   ExportedPhotoFile,

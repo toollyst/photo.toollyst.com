@@ -8,6 +8,8 @@ import {
   type AutoSync,
   artboardGrid,
   type BakePlan,
+  type BookSettings,
+  bookPages,
   type Collection,
   changeInfo,
   type Edit,
@@ -142,6 +144,12 @@ export type MemoryWindow = DocumentDeps &
       settings: PrintSettings;
       save: boolean;
     }[];
+    /** Every book, in order. */
+    booksWith: {
+      photoIds: string[];
+      settings: BookSettings;
+      save: boolean;
+    }[];
     /** Every slideshow, in order. */
     slideshowsWith: {
       photoIds: string[];
@@ -217,6 +225,7 @@ export function createMemoryWindow(
     exportedWith: [],
     printedWith: [],
     slideshowsWith: [],
+    booksWith: [],
     presets: [],
     baked: [],
     areas: [],
@@ -621,6 +630,30 @@ export function createMemoryWindow(
         data: '/9j/4AAQ',
         bytes: 6 * files.length,
         files,
+      };
+    },
+    async bookPhotos(_context, photoIds, settings, save) {
+      window.booksWith.push({ photoIds, settings, save });
+      // Each photo 100 × 75, as the window's photos print.
+      const pages = bookPages(
+        settings,
+        photoIds.map((id) => ({
+          id,
+          size: { width: 100, height: 75 },
+          facts: { name: id, width: 100, height: 75, today: '2026-10-20' },
+        })),
+      ).length;
+      const pdf = settings.format === 'pdf';
+      return {
+        name: pdf ? 'Book.pdf' : pages === 1 ? 'Book.jpg' : 'Book.zip',
+        mimeType: pdf
+          ? 'application/pdf'
+          : pages === 1
+            ? 'image/jpeg'
+            : 'application/zip',
+        data: 'AAAA',
+        bytes: 3,
+        pages,
       };
     },
     async slideshowPhotos(_context, photoIds, settings, save) {

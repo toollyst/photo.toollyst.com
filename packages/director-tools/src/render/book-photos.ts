@@ -1,0 +1,172 @@
+// Lightroom's Book for an agent: open photos laid out on a book's pages (a
+// cover, page layouts in turn, captions, page numbers), handed back as one
+// PDF or the pages as JPEG files.
+
+import { type ToolContext, tool } from '@photo/director-mcp';
+import {
+  BOOK_LAYOUTS,
+  BOOK_SIZES,
+  type BookSettings,
+  normalizeBookSettings,
+} from '@photo/doc';
+import { z } from 'zod';
+
+import type { PhotoAccess } from '../document/deps';
+import { photoOf } from '../document/target';
+
+export type BookDeps = PhotoAccess & {
+  /**
+   * The photos as a book with the settings: a PDF, a JPEG, or a ZIP of
+   * pages, base64; with `save`, also saved for the person.
+   */
+  bookPhotos(
+    context: ToolContext,
+    photoIds: string[],
+    settings: BookSettings,
+    save: boolean,
+  ): Promise<{
+    name: string;
+    mimeType: string;
+    data: string;
+    bytes: number;
+    pages: number;
+  }>;
+};
+
+/** The largest file handed back in a result, in bytes. */
+const MAX_BOOK = 20 * 1024 * 1024;
+
+const SIZES = Object.keys(BOOK_SIZES) as [string, ...string[]];
+const LAYOUTS = BOOK_LAYOUTS.map((layout) => layout.name) as [
+  string,
+  ...string[],
+];
+
+const Settings = z
+  .object({
+    size: z
+      .union([
+        z.enum(SIZES),
+        z.object({
+          width: z.number().positive(),
+          height: z.number().positive(),
+          unit: z.enum(['in', 'cm', 'mm']),
+        }),
+      ])
+      .nullable()
+      .describe('Blurb’s size, or the page; null: standard-landscape.'),
+    ppi: z.number().int().min(36).max(1200).nullable(),
+    margin: z
+      .number()
+      .min(0)
+      .max(10)
+      .nullable()
+      .describe('All round, in the page’s unit.'),
+    background: z.string().nullable().describe('#rrggbb.'),
+    fit: z.enum(['fit', 'fill']).nullable(),
+    layouts: z
+      .array(z.enum(LAYOUTS))
+      .min(1)
+      .max(50)
+      .nullable()
+      .describe('Page layouts the pages take in turn.'),
+    cover: z
+      .object({
+        title: z
+          .string()
+          .max(200)
+          .describe('Words, or a template: {name} {date} …'),
+        color: z.string().nullable().describe('#rrggbb; null: white.'),
+      })
+      .nullable()
+      .optional()
+      .describe(
+        'A cover: the first photo out to the edges, the title over it; null: none.',
+      ),
+    caption: z
+      .object({
+        text: z
+          .string()
+          .max(200)
+          .describe('A template: {name} {n} {title} {caption} …'),
+        size: z.number().min(4).max(144).nullable().describe('Points.'),
+        color: z.string().nullable(),
+      })
+      .nullable()
+      .optional()
+      .describe('Under each photo; null: none.'),
+    pageNumbers: z.boolean().nullable(),
+    format: z.enum(['pdf', 'jpeg']).nullable(),
+    quality: z.number().int().min(1).max(100).nullable(),
+  })
+  .partial()
+  .describe('Leave out or null what stays as it is by default.');
+
+export const bookTools = (deps: BookDeps) => [
+  tool({
+    name: 'book_photos',
+    title: 'Book',
+    description: `Lightroom’s Book, to a file: open photos laid out on a book’s pages (${SIZES.join(', ')}, or a page of its own): a cover with a title, page layouts in turn (${LAYOUTS.join(', ')}), captions, page numbers. One PDF (or JPEG pages) as an embedded resource, with how many pages.`,
+    scope: 'render',
+    readOnly: true,
+    input: z
+      .object({
+        photoIds: z
+          .array(z.string())
+          .min(1)
+          .max(500)
+          .nullable()
+          .describe('The open photos, in order; null: every open photo.'),
+        settings: Settings.nullable(),
+        save: z
+          .boolean()
+          .nullable()
+          .describe(
+            'true: also saved for the person. In run, the only way to the file.',
+          ),
+      })
+      .describe('Which photos, and how.'),
+    run: async ({ photoIds, settings, save }, context) => {
+      const ids =
+        photoIds ?? deps.photos(context).photos.map((photo) => photo.id);
+      for (const id of ids) photoOf(deps, context, id);
+      const given = Object.fromEntries(
+        Object.entries(settings ?? {}).filter(([, value]) => value != null),
+      ) as Record<string, unknown>;
+      if (settings?.cover === null) given.cover = null;
+      if (settings?.caption === null) given.caption = null;
+      const file = await deps.bookPhotos(
+        context,
+        ids,
+        normalizeBookSettings(given),
+        save === true,
+      );
+      if (file.bytes > MAX_BOOK) {
+        throw new Error(
+          `The book is ${Math.round(file.bytes / 1024 / 1024)} MB, more than can be handed back. Make it at a lower resolution, or use save: true.`,
+        );
+      }
+      return {
+        content: [
+          {
+            type: 'resource',
+            resource: {
+              uri: `photo://book/${encodeURIComponent(file.name)}`,
+              mimeType: file.mimeType,
+              blob: file.data,
+            },
+          },
+          {
+            type: 'text',
+            text: JSON.stringify({
+              name: file.name,
+              mimeType: file.mimeType,
+              bytes: file.bytes,
+              pages: file.pages,
+            }),
+          },
+        ],
+      };
+    },
+  }),
+];

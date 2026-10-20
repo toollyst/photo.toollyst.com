@@ -578,6 +578,21 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Lightroom’s Book: sizes, a cover, page layouts in turn, captions, page numbers',
+    tool: 'book_photos',
+    names: [
+      '"small-square"',
+      'margin',
+      'layouts',
+      '"three"',
+      '"full"',
+      'cover',
+      'caption',
+      'pageNumbers',
+      '"jpeg"',
+    ],
+  },
+  {
     what: 'Lightroom’s Slideshow: slides fitted or filling, words, titles, a backdrop, a video or a PDF',
     tool: 'slideshow_photos',
     names: [

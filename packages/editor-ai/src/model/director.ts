@@ -60,6 +60,7 @@ import { agentHost } from '@photo/editor/platform';
 import { toast } from '@photo/ui/components/toast';
 
 import {
+  bookPhotosForAgent,
   exportForAgent,
   exportPhotosForAgent,
   pixelsForAgent,
@@ -401,6 +402,7 @@ export function windowDirector(): DirectorServer {
         exportFile: exportForAgent,
         exportPhotos: exportPhotosForAgent,
         printPhotos: printPhotosForAgent,
+        bookPhotos: bookPhotosForAgent,
         slideshowPhotos: slideshowPhotosForAgent,
         exportPresets,
         saveExportPreset,

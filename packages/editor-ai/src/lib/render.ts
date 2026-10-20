@@ -1,5 +1,7 @@
 import type { CheckDeps, RenderDeps } from '@photo/director-tools';
 import {
+  bookPhotos,
+  downloadBook,
   downloadPhotos,
   downloadPrint,
   downloadSlideshow,
@@ -163,6 +165,26 @@ export const printPhotosForAgent: RenderDeps['printPhotos'] = async (
     ? await downloadPrint(photoIds, settings)
     : await printPhotos(photoIds, settings);
   if (!made) throw new Error('The photos could not be printed.');
+  return {
+    name: made.name,
+    mimeType: made.blob.type || 'application/octet-stream',
+    data: await base64Of(made.blob),
+    bytes: made.blob.size,
+    pages: made.pages,
+  };
+};
+
+/** Photos laid out as a book, as Book makes it, for an agent; saved for the person too with `save`. */
+export const bookPhotosForAgent: RenderDeps['bookPhotos'] = async (
+  _context,
+  photoIds,
+  settings,
+  save,
+) => {
+  const made = save
+    ? await downloadBook(photoIds, settings)
+    : await bookPhotos(photoIds, settings);
+  if (!made) throw new Error('The book could not be made.');
   return {
     name: made.name,
     mimeType: made.blob.type || 'application/octet-stream',
