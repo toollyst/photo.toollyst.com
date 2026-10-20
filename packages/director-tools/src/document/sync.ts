@@ -68,7 +68,8 @@ export async function matchExposures(
       deps.ports(context, id),
     );
     if (isFlowProblem(ready)) {
-      throw new Error(`Photo ${id} shows nothing to measure.`);
+      results.push({ photoId: id, skipped: NOTHING_TO_MEASURE });
+      continue;
     }
     const { from, exposure, off } = ready.matched;
     results.push({
@@ -79,6 +80,25 @@ export async function matchExposures(
       ...(off ? { off } : {}),
       ...takenOf(await edit(context, id, ready.make)),
     });
+  }
+  return measured(results);
+}
+
+/** What a photo with nothing drawn (all clear) is left out with. */
+const NOTHING_TO_MEASURE = 'It shows nothing to measure.';
+
+/**
+ * What each photo got, those left out among them; an error when every one
+ * was, so a clear canvas open beside them never stops the rest.
+ */
+function measured(results: JsonObject[]): JsonObject[] {
+  const [first] = results;
+  if (first && results.every((result) => result.skipped)) {
+    throw new Error(
+      results.length === 1
+        ? `Photo ${first.photoId} shows nothing to measure.`
+        : 'None of these photos shows anything to measure.',
+    );
   }
   return results;
 }
@@ -109,7 +129,8 @@ export async function autoSettings(
       parts,
     );
     if (isFlowProblem(ready)) {
-      throw new Error(`Photo ${id} shows nothing to measure.`);
+      results.push({ photoId: id, skipped: NOTHING_TO_MEASURE });
+      continue;
     }
     results.push({
       photoId: id,
@@ -117,7 +138,7 @@ export async function autoSettings(
       ...takenOf(await edit(context, id, ready.make)),
     });
   }
-  return results;
+  return measured(results);
 }
 
 /**

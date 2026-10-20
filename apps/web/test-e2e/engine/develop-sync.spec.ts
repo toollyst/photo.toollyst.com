@@ -93,6 +93,37 @@ test('matches the other photos’ exposure to one’s brightness, each its own u
   expect(textOf(await photoOf(page, dark))).not.toContain('layer:adjust');
 });
 
+test('a clear canvas open beside them is left out, not a stop to the rest', async ({
+  page,
+}) => {
+  await start(page);
+  const bright = await newCanvas(page, 120, 80, '#a0a0a0', 'bright');
+  const clear = await newCanvas(page, 120, 80, 'transparent', 'clear');
+  const dark = await newCanvas(page, 120, 80, '#505050', 'dark');
+  const matched = await call(page, 'copy_to_all_photos', {
+    photoId: bright,
+    action: 'match_exposures',
+  });
+  const results = matched.photos as {
+    photoId: string;
+    changed?: boolean;
+    skipped?: string;
+  }[];
+  expect(results.map((each) => [each.photoId, !!each.skipped])).toEqual([
+    [clear, true],
+    [dark, false],
+  ]);
+  expect(results[1].changed).toBe(true);
+  // Auto on the clear one alone has nothing to go on.
+  expect(
+    await refused(page, 'copy_to_all_photos', {
+      photoId: clear,
+      to: [clear],
+      action: 'auto',
+    }),
+  ).toContain('nothing to measure');
+});
+
 test('Auto warms a dim blue photo and brings it up, one undo', async ({
   page,
 }) => {
