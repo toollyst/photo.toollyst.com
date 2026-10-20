@@ -6,6 +6,7 @@ import {
   type PathXY,
   recognizeShape,
   type Size,
+  shaperScribble,
   simplifyPath,
 } from '@photo/engine';
 
@@ -13,6 +14,7 @@ import type { PhotoDocument } from './document';
 import { type Edit, withoutSteps } from './edit';
 import type { Flow, PhotoPorts } from './flows';
 import { addLayer } from './layers';
+import { replaceWithPieces } from './path-ops';
 import { propsOf, replaceWithPath, shapeOutlines } from './paths';
 import { placePath } from './place';
 import { PATH_TOOL, SHAPE_TOOL } from './read';
@@ -150,18 +152,21 @@ const SHAPER_NAMES = {
  * Illustrator's Shaper: a rough drawing recognized as the shape it means
  * (a line, rectangle, ellipse, regular polygon or triangle), drawn true
  * as a new shape layer (a triangle, a path) outlined in the color: one
- * that stays editable as the shape it is. The layer's id is the result.
+ * that stays editable as the shape it is. A drawing that is no shape is a
+ * scribble over the filled shapes and paths it is in (`shaperScribble`):
+ * within one region it takes it away, across regions it makes them one,
+ * in their places as paths. The ids made or changed are the result.
  */
-export function shaperFlow(
-  _photo: PhotoDocument,
+export async function shaperFlow(
+  photo: PhotoDocument,
   input: ShaperInput,
-  ports: Pick<PhotoPorts, 'frame'>,
-): Flow<string> {
+  ports: Pick<PhotoPorts, 'frame' | 'paper'>,
+): Promise<Flow<string[]>> {
   const { frame } = ports;
   const points = pixelsOf(input.points, frame);
   if (points.length < 2) return { problem: 'nothing' };
   const shape = recognizeShape(points);
-  if (!shape) return { problem: 'empty' };
+  if (!shape) return scribbleFlow(photo, points, ports);
   const outline = {
     stroke: input.color,
     strokeWidth: Math.max(0.05, input.width ?? 0.5),
@@ -207,7 +212,50 @@ export function shaperFlow(
   }
   const name = SHAPER_NAMES[shape.kind];
   return {
-    make: (now, others) => addLayer(now, { ...choice, name }, others),
+    make: (now, others) => {
+      const made = addLayer(now, { ...choice, name }, others);
+      return made && { ...made, result: [made.result] };
+    },
+    assets: [],
+  };
+}
+
+/** The Shaper's scribble (`points` in pixels) over the shapes it is in. */
+async function scribbleFlow(
+  photo: PhotoDocument,
+  points: PathXY[],
+  ports: Pick<PhotoPorts, 'frame' | 'paper'>,
+): Promise<Flow<string[]>> {
+  const { frame } = ports;
+  const { stepIds, outlines } = shapeOutlines(
+    photo,
+    photo.steps.map((step) => step.id),
+    frame,
+  );
+  if (!stepIds.length) return { problem: 'empty' };
+  const made = shaperScribble(await ports.paper(), outlines, points);
+  if (!made) return { problem: 'empty' };
+  const used = made.used.map((index) => stepIds[index]);
+  const pieces = made.pieces.map(({ path, from }) => ({
+    path,
+    from: stepIds[from],
+  }));
+  return {
+    make: (now): Edit<string[]> | null =>
+      pieces.length
+        ? replaceWithPieces(now, {
+            stepIds: used,
+            pieces,
+            frame,
+            op: 'divide',
+            label: 'Shaper',
+          })
+        : {
+            label: 'Shaper',
+            steps: withoutSteps(now, used),
+            selection: now.selection,
+            result: [],
+          },
     assets: [],
   };
 }

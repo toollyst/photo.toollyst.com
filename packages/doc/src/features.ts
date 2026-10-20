@@ -248,7 +248,7 @@ const EDITS: readonly Feature[] = [
     id: 'shaper',
     name: 'Shaper',
     description:
-      'A rough drawing made the shape it means: a line, rectangle, ellipse, polygon or triangle, drawn true and editable.',
+      'A rough drawing made the shape it means: a line, rectangle, ellipse, polygon or triangle, drawn true and editable. A scribble over filled shapes punches out where it is, or merges what it crosses.',
     on: 'photo',
     group: 'add',
     use: 'brush',
