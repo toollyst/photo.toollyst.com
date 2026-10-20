@@ -19,3 +19,4 @@ export {
   selectArea,
   selectionMask,
 } from './lib/area';
+export { measureSelection } from './lib/measure';

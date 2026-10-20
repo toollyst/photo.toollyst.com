@@ -62,6 +62,15 @@ export const features: Messages = {
   'Layer comps': '레이어 구성',
   'Versions of a design in one document: which layers show, where they are and how they look, by name, to switch between and save each as a file.':
     '한 문서 안의 여러 버전입니다. 어떤 레이어가 보이고 어디에 어떤 모양으로 있는지를 이름으로 두고, 바꿔 보거나 각각 파일로 저장합니다.',
+  Straighten: '수평 맞추기',
+  'Draw along something that should be level (or upright) and the canvas turns so it is; the Ruler says the line’s length and angle.':
+    '수평(또는 수직)이어야 할 것을 따라 그으면 캔버스가 그렇게 돌아갑니다. 눈금자가 그 선의 길이와 각도를 알려 줍니다.',
+  Count: '개수 세기',
+  'Numbered marks over the picture, in groups with their own color, never drawn in it.':
+    '그림 위에 번호 표시를 그룹마다 제 색으로 둡니다. 그림에는 그려지지 않습니다.',
+  'Record measurements': '측정값 기록',
+  'The selection’s area, perimeter, circularity, size and gray values, in the document’s units.':
+    '선택 영역의 넓이, 둘레, 원형도, 크기와 회색 값을 문서의 단위로 알려 줍니다.',
   Variables: '변수',
   'Name what a layer can change from one version to the next: whether it shows, a text layer’s words, an image layer’s picture.':
     '버전마다 레이어에서 바뀔 것에 이름을 붙입니다. 보일지, 글자 레이어의 글, 이미지 레이어의 그림입니다.',

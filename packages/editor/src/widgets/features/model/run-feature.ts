@@ -8,6 +8,8 @@ import {
   type Arrangement,
   type ArrangeOptions,
   addArtboard,
+  addCountGroup,
+  addCounts,
   addDataSet,
   addGuides,
   addLiquifyStrokes,
@@ -23,8 +25,10 @@ import {
   type CompUses,
   canvasSize,
   changeComp,
+  changeCountGroup,
   changeDataSet,
   changeMaskPart,
+  clearCounts,
   createGradientMesh,
   defineGraphicStyle,
   defineVariable,
@@ -74,6 +78,7 @@ import {
   releasePerspective,
   removeArtboard,
   removeComp,
+  removeCount,
   removeDataSet,
   removeGuides,
   removeVariable,
@@ -93,6 +98,7 @@ import {
   setPerspectiveGrid,
   setTextWrap,
   skewSteps,
+  straightenAlong,
   strokeEdge,
   type TraceRequest,
   threadText,
@@ -151,6 +157,7 @@ import {
   fillSelection,
   invertSelection,
   maskFromSelection,
+  measureSelection,
   releaseClips,
   retouchSelection,
   selectArea,
@@ -245,6 +252,29 @@ export type FeatureInputs = {
     | { remove: string[] | null };
   /** The grid, shown or not; null takes it away. */
   grid: (SnapGrid & { visible?: boolean }) | null;
+  /** A line (0–1 of the picture as it shows) the canvas turns to make level or upright. */
+  straighten: { from: { x: number; y: number }; to: { x: number; y: number } };
+  /**
+   * Counts added (canvas pixels) to a group (by id or name; the last, or a
+   * new one), one taken away by its number, a group's (or all) cleared, a
+   * group made, or one changed or taken away.
+   */
+  count:
+    | { add: { points: { x: number; y: number }[]; group?: string } }
+    | { remove: { group: string; number: number } }
+    | { clear: string | null }
+    | { group: { name?: string; color?: string } }
+    | {
+        change: {
+          group: string;
+          name?: string;
+          color?: string;
+          visible?: boolean;
+          marker?: number;
+          label?: number;
+          remove?: boolean;
+        };
+      };
   /** The perspective grid: a ready one (`points`) or its parts changed; null takes it away. */
   'perspective-grid': PerspectiveChange | null;
   /** Snapping, units and resolution; what is left out stays. */
@@ -412,6 +442,7 @@ export type FeatureInputs = {
   'feather-area': { feather: number };
   'invert-area': undefined;
   deselect: undefined;
+  'record-measurements': undefined;
   align: { how: Alignment; options?: AlignOptions };
   'transform-each': EachTransform;
   'transform-again': { copy?: boolean } | undefined;
@@ -533,6 +564,23 @@ const RUNNERS: Runners = {
     edit(photo.id, (now) => editArtboard(now, which, change)),
   'remove-artboard': ({ photo }, { which }) =>
     edit(photo.id, (now) => removeArtboard(now, which)),
+  straighten: ({ photo }, { from, to }) =>
+    edit(photo.id, (now, others) =>
+      straightenAlong(now, from, to, layerFrame(now), others),
+    ),
+  count: ({ photo }, input) =>
+    edit(photo.id, (now) => {
+      if ('add' in input) {
+        return addCounts(now, input.add.points, input.add.group);
+      }
+      if ('remove' in input) {
+        return removeCount(now, input.remove.group, input.remove.number);
+      }
+      if ('clear' in input) return clearCounts(now, input.clear ?? undefined);
+      if ('group' in input) return addCountGroup(now, input.group);
+      const { group, ...change } = input.change;
+      return changeCountGroup(now, group, change);
+    }),
   guides: ({ photo }, input) =>
     edit(photo.id, (now) => {
       if ('add' in input) return addGuides(now, input.add);
@@ -816,6 +864,7 @@ const RUNNERS: Runners = {
     featherSelection(photo.id, feather),
   'invert-area': ({ photo }) => invertSelection(photo.id),
   deselect: ({ photo }) => deselect(photo.id),
+  'record-measurements': ({ photo }) => measureSelection(photo.id),
   align: (context, { how, options }) => {
     const ids = placedOf(context);
     return edit(context.photo.id, (now) => alignSteps(now, ids, how, options));

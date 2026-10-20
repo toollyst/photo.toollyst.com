@@ -379,6 +379,24 @@ const EDITS: readonly Feature[] = [
     use: 'edit',
   },
   {
+    id: 'straighten',
+    name: 'Straighten',
+    description:
+      'Draw along something that should be level (or upright) and the canvas turns so it is; the Ruler says the line’s length and angle.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'edit',
+  },
+  {
+    id: 'count',
+    name: 'Count',
+    description:
+      'Numbered marks over the picture, in groups with their own color, never drawn in it.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'bar',
+  },
+  {
     id: 'grid',
     name: 'Grid',
     description: 'A grid over the canvas to line things up on and snap to.',
@@ -921,6 +939,15 @@ const EDITS: readonly Feature[] = [
     id: 'deselect',
     name: 'Deselect',
     description: 'Selects nothing.',
+    on: 'area',
+    group: 'area',
+    use: 'edit',
+  },
+  {
+    id: 'record-measurements',
+    name: 'Record measurements',
+    description:
+      'The selection’s area, perimeter, circularity, size and gray values, in the document’s units.',
     on: 'area',
     group: 'area',
     use: 'edit',

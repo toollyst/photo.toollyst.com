@@ -36,6 +36,7 @@ export {
   unpackProject,
 } from './lib/project-format';
 export {
+  documentPixels,
   type LayerRun,
   type RenderedFile,
   renderDocument,

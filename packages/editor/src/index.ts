@@ -78,6 +78,7 @@ export {
   invertSelection,
   loadSelection,
   maskFromSelection,
+  measureSelection,
   modifySelection,
   releaseClips,
   renameChannel,
