@@ -391,8 +391,11 @@ export {
 } from './core/placement';
 export {
   developRaw,
+  packRawPixels,
+  type RawDevelop,
   type RawPixels,
   rawGain,
+  unpackRawPixels,
 } from './core/raw-develop';
 export {
   type Guide,

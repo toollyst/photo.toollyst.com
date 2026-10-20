@@ -191,6 +191,7 @@ const strokeCount = (values: FormValues, t: Translate) => {
 
 const LOOKS: Partial<Record<string, Look>> = {
   board: { name: 'Layer', icon: SquareStackIcon },
+  raw: { name: 'Camera RAW', icon: ApertureIcon },
   canvas: {
     name: 'Canvas size',
     icon: ExpandIcon,

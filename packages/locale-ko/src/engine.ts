@@ -1152,6 +1152,23 @@ export const engine: Messages = {
   Columns: '열',
   Rows: '행',
 
+  // raw
+  'Camera RAW': '카메라 RAW',
+  'Develops the photo again from its camera RAW data: exposure, highlights and white balance with the light the sensor saw, before any other setting.':
+    '카메라 RAW 데이터에서 사진을 다시 현상합니다. 노출, 하이라이트, 화이트 밸런스를 센서가 받은 빛 그대로 다루고, 다른 모든 설정보다 먼저 겁니다.',
+  'Camera data': '카메라 데이터',
+  'Auto exposure': '자동 노출',
+  'Brings the brightest ordinary light near white first.':
+    '먼저 보통의 가장 밝은 빛을 흰색 가까이로 올립니다.',
+  'In stops, from the camera’s data: down brings back what was too bright.':
+    '스톱 단위, 카메라 데이터에서: 내리면 너무 밝던 곳이 되살아납니다.',
+  'Down rolls bright light off from lower, keeping its detail; up lets it run brighter.':
+    '내리면 밝은 빛을 더 아래에서부터 부드럽게 눌러 디테일을 지키고, 올리면 더 밝게 둡니다.',
+  'Cooler (blue) or warmer (yellow) than the camera’s white balance.':
+    '카메라의 화이트 밸런스보다 차갑게(파랑) 또는 따뜻하게(노랑).',
+  'Green or magenta.': '초록 또는 마젠타.',
+  'Developing the RAW…': 'RAW 현상 중…',
+
   // canvas
   'Canvas size': '캔버스 크기',
   'Makes the canvas larger or smaller without scaling the picture: the picture stays at the anchor, and new space takes a color or stays clear.':

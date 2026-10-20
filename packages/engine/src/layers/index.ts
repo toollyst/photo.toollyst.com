@@ -76,6 +76,7 @@ import { pointColor } from './point-color/spec';
 import { posterize } from './posterize/spec';
 import { presence } from './presence/spec';
 import { puppet } from './puppet/spec';
+import { raw } from './raw/spec';
 import { redEye } from './red-eye/spec';
 import { repeat } from './repeat/spec';
 import { resize } from './resize/spec';
@@ -112,6 +113,7 @@ export const layerSpecs = {
   resize,
   upscale,
   canvas,
+  raw,
   border,
   framing,
   collage,

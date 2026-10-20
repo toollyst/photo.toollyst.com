@@ -248,6 +248,7 @@ export const tools: Messages = {
   Pattern: '패턴',
   'Apply image': '이미지 적용',
   Calibration: '카메라 보정',
+  'Camera RAW': '카메라 RAW',
   'Convert to profile': '프로파일로 변환',
   Displace: '변위',
   Offset: '오프셋',

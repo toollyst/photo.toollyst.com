@@ -42,39 +42,141 @@ export function rawGain({ data }: RawPixels): number {
   return Math.min(MAX_GAIN, Math.max(1, TARGET / bright));
 }
 
-/** Linear light past the knee rolled off towards 1, smoothly. */
-export const rollOff = (value: number) =>
-  value <= KNEE
+/** Linear light past `knee` rolled off towards 1, smoothly. */
+export const rollOff = (value: number, knee = KNEE) =>
+  value <= knee
     ? value
-    : KNEE + (1 - KNEE) * (1 - Math.exp(-(value - KNEE) / (1 - KNEE)));
+    : knee + (1 - knee) * (1 - Math.exp(-(value - knee) / (1 - knee)));
+
+/** How a RAW is developed: Lightroom's Basic settings that need the camera's data. */
+export type RawDevelop = {
+  /** Stops on top of the automatic gain (or of none, with `auto` off). */
+  exposure?: number;
+  /** Bring the brightest ordinary light near white first (`rawGain`). */
+  auto?: boolean;
+  /** −100–100: warmer (red up, blue down) or cooler, from the camera's white balance. */
+  temperature?: number;
+  /** −100–100: magenta (green down) or green. */
+  tint?: number;
+  /** −100–100: down brings back what was bright, rolling off from lower; up rolls off later. */
+  highlights?: number;
+};
+
+/** Each channel's gain for a white balance, the light kept (Rec. 709 weights). */
+export function whiteBalanceGains(
+  temperature = 0,
+  tint = 0,
+): [number, number, number] {
+  const warm = (0.6 * Math.max(-100, Math.min(100, temperature))) / 100;
+  const magenta = (0.4 * Math.max(-100, Math.min(100, tint))) / 100;
+  const r = 2 ** warm;
+  const g = 2 ** -magenta;
+  const b = 2 ** -warm;
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return [r / light, g / light, b / light];
+}
+
+/** Where the roll-off starts for a Highlights value. */
+export const highlightKnee = (highlights = 0) => {
+  const h = Math.max(-100, Math.min(100, highlights)) / 100;
+  return h < 0 ? KNEE + 0.45 * h : KNEE + 0.15 * h;
+};
 
 /**
- * The RAW's pixels as RGBA bytes. `exposure` (stops) on top of the
- * automatic gain.
+ * The RAW's pixels as RGBA bytes, `size` big (the RAW's own by default;
+ * smaller, each pixel the mean of the RAW's under it, for a preview).
  */
 export function developRaw(
   raw: RawPixels,
-  { exposure = 0 }: { exposure?: number } = {},
-): Uint8ClampedArray {
-  const gain = (rawGain(raw) * 2 ** exposure) / 65535;
-  const { data } = raw;
-  const count = raw.width * raw.height;
-  const out = new Uint8ClampedArray(count * 4);
-  for (let p = 0; p < count; p++) {
-    let r = data[p * 3] * gain;
-    let g = data[p * 3 + 1] * gain;
-    let b = data[p * 3 + 2] * gain;
-    const top = Math.max(r, g, b);
-    if (top > KNEE) {
-      const scale = rollOff(top) / top;
-      r *= scale;
-      g *= scale;
-      b *= scale;
+  {
+    exposure = 0,
+    auto = true,
+    temperature = 0,
+    tint = 0,
+    highlights = 0,
+  }: RawDevelop = {},
+  size: { width: number; height: number } = raw,
+): Uint8ClampedArray<ArrayBuffer> {
+  const gain = ((auto ? rawGain(raw) : 1) * 2 ** exposure) / 65535;
+  const [wr, wg, wb] = whiteBalanceGains(temperature, tint);
+  const knee = highlightKnee(highlights);
+  const { data, width: w, height: h } = raw;
+  const width = Math.max(1, Math.round(size.width));
+  const height = Math.max(1, Math.round(size.height));
+  const out = new Uint8ClampedArray(width * height * 4);
+  // A preview reads up to 2 × 2 of the RAW's pixels for each of its own.
+  const sx = w / width;
+  const sy = h / height;
+  const across = sx >= 2 ? 2 : 1;
+  const down = sy >= 2 ? 2 : 1;
+  const per = gain / (across * down);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let j = 0; j < down; j++) {
+        const ry = Math.min(h - 1, Math.floor((y + (j + 0.5) / down) * sy));
+        for (let i = 0; i < across; i++) {
+          const rx = Math.min(w - 1, Math.floor((x + (i + 0.5) / across) * sx));
+          const at = (ry * w + rx) * 3;
+          r += data[at];
+          g += data[at + 1];
+          b += data[at + 2];
+        }
+      }
+      r *= per * wr;
+      g *= per * wg;
+      b *= per * wb;
+      const top = Math.max(r, g, b);
+      if (top > knee) {
+        const scale = rollOff(top, knee) / top;
+        r *= scale;
+        g *= scale;
+        b *= scale;
+      }
+      const p = (y * width + x) * 4;
+      out[p] = byteOfLinear(r);
+      out[p + 1] = byteOfLinear(g);
+      out[p + 2] = byteOfLinear(b);
+      out[p + 3] = 255;
     }
-    out[p * 4] = byteOfLinear(r);
-    out[p * 4 + 1] = byteOfLinear(g);
-    out[p * 4 + 2] = byteOfLinear(b);
-    out[p * 4 + 3] = 255;
   }
   return out;
+}
+
+/** The start of a file of a RAW's linear pixels. */
+const MAGIC = 'TRAW';
+
+/**
+ * A RAW's linear pixels as a file to keep as an asset: "TRAW", the width
+ * and height (32-bit, little-endian), then the 16-bit values.
+ */
+export function packRawPixels(raw: RawPixels): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(12 + raw.data.length * 2);
+  const view = new DataView(bytes.buffer);
+  for (let i = 0; i < 4; i++) bytes[i] = MAGIC.charCodeAt(i);
+  view.setUint32(4, raw.width, true);
+  view.setUint32(8, raw.height, true);
+  for (let i = 0; i < raw.data.length; i++) {
+    view.setUint16(12 + i * 2, raw.data[i], true);
+  }
+  return bytes;
+}
+
+/** A file `packRawPixels` made, read back; null when it is not one. */
+export function unpackRawPixels(buffer: ArrayBuffer): RawPixels | null {
+  if (buffer.byteLength < 12) return null;
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < 4; i++) {
+    if (bytes[i] !== MAGIC.charCodeAt(i)) return null;
+  }
+  const view = new DataView(buffer);
+  const width = view.getUint32(4, true);
+  const height = view.getUint32(8, true);
+  const count = width * height * 3;
+  if (!width || !height || buffer.byteLength !== 12 + count * 2) return null;
+  const data = new Uint16Array(count);
+  for (let i = 0; i < count; i++) data[i] = view.getUint16(12 + i * 2, true);
+  return { width, height, data };
 }

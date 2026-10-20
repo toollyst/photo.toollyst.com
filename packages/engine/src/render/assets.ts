@@ -31,6 +31,14 @@ export function assetPixels(assetId: string): Promise<ImageBitmap | null> {
   return asset.decoding;
 }
 
+/** An asset's file as bytes (a file not a picture: RAW data, a font), or null when unknown. */
+export async function assetBytes(assetId: string): Promise<ArrayBuffer | null> {
+  const asset = assets.get(assetId);
+  if (!asset) return null;
+  asset.used = tick();
+  return asset.blob.arrayBuffer();
+}
+
 export function setAsset(assetId: string, blob: Blob | null) {
   const previous = assets.get(assetId);
   if (previous?.blob === blob) return;

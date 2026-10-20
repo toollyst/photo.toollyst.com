@@ -77,6 +77,7 @@ import { renderPointColor } from './point-color/render';
 import { renderPosterize } from './posterize/render';
 import { renderPresence } from './presence/render';
 import { renderPuppet } from './puppet/render';
+import { renderRaw } from './raw/render';
 import { renderRedEye } from './red-eye/render';
 import { renderRepeat } from './repeat/render';
 import { renderResize } from './resize/render';
@@ -110,6 +111,7 @@ export const renderers: {
   resize: renderResize,
   upscale: renderUpscale,
   canvas: renderCanvas,
+  raw: renderRaw,
   border: renderBorder,
   framing: renderFraming,
   collage: renderCollage,
