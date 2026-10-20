@@ -78,6 +78,7 @@ const FOLDS: Fold[] = [
     topic: 'strokes',
     keys: [
       ...DASH_KEYS,
+      'dashAlign',
       'cap',
       'join',
       'miterLimit',
@@ -85,6 +86,7 @@ const FOLDS: Fold[] = [
       'arrowStart',
       'arrowEnd',
       'arrowSize',
+      'arrowEndSize',
     ],
     what: 'the outline’s ends, corners, dashes, place and arrowheads',
     intro:

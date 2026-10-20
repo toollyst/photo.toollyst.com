@@ -961,6 +961,7 @@ describe('every engine layer', () => {
     ]);
     const STROKES = new Set([
       ...DASH_KEYS,
+      'dashAlign',
       'cap',
       'join',
       'miterLimit',
@@ -968,6 +969,7 @@ describe('every engine layer', () => {
       'arrowStart',
       'arrowEnd',
       'arrowSize',
+      'arrowEndSize',
     ]);
     const topicOf = (key: string) =>
       key !== 'mask' && key in MASK_PROPS
