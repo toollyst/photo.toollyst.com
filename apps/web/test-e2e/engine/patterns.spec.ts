@@ -6,6 +6,7 @@ import {
   colorsAt,
   exported,
   newCanvas,
+  photoOf,
   setValues,
   start,
 } from './agent';
@@ -290,4 +291,50 @@ test('a picture makes a pattern swatch too: shapes fill with its pixels', async 
   expect(inside[0]).toBeGreaterThan(220);
   expect(inside[1]).toBeLessThan(40);
   expect(between).toEqual([255, 255, 255]);
+});
+
+test('a picture fills shapes as their pattern straight, no layer holding it', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffffff');
+  // A blue picture, as a data: address.
+  const picture = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(20, 20);
+    const context = canvas.getContext(
+      '2d',
+    ) as OffscreenCanvasRenderingContext2D;
+    context.fillStyle = '#0000ff';
+    context.fillRect(0, 0, 20, 20);
+    const bytes = new Uint8Array(
+      await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer(),
+    );
+    return `data:image/png;base64,${btoa(String.fromCharCode(...bytes))}`;
+  });
+  const target = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: box(0.25, 0.25, 0.5, 0.5),
+  });
+  const count = async () => ((await photoOf(page)).layers as unknown[]).length;
+  const before = await count();
+  await call(page, 'swatches', {
+    photoId: null,
+    kind: 'pattern',
+    action: 'apply',
+    id: null,
+    name: null,
+    swatch: null,
+    style: null,
+    to: { layers: [target.stepId] },
+    // The picture 40 px wide in an 80 px cell, from the box's corner.
+    pattern: { picture, size: 10, gapX: 100, gapY: 100 },
+  });
+  const at = (x: number, y: number) => [x / 400, y / 400] as [number, number];
+  expect(await colorsAt(page, [at(120, 120), at(160, 160)])).toEqual([
+    [0, 0, 255],
+    [255, 255, 255],
+  ]);
+  // No layer was added to hold it.
+  expect(await count()).toBe(before);
 });
