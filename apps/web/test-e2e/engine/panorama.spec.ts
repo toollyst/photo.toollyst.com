@@ -114,3 +114,54 @@ test('a panorama of shots that share nothing says so and leaves the photo', asyn
   const { width } = await output(page, [], photo);
   expect(width).toBe(SHOT);
 });
+
+test('boundary warp bends a wrapped panorama’s edge out to its rectangle, and fill edges fills it', async ({
+  page,
+}) => {
+  await start(page);
+  const all = scene();
+  const right = await openImage(page, shot(all, FROM, 1, 'right.png'));
+  const left = await openImage(page, shot(all, 0, 1, 'left.png'));
+  const stepId = (
+    await addLayer(
+      page,
+      'layer:panorama',
+      { photos: [right], layout: 'cylindrical' },
+      null,
+      left,
+    )
+  ).stepId as string;
+  const corners: [number, number][] = [
+    [0.003, 0.003],
+    [0.997, 0.003],
+    [0.003, 0.997],
+    [0.997, 0.997],
+  ];
+  const alphas = async () =>
+    (await output(page, corners, left)).pixels.map((pixel) => pixel[3]);
+  const wrapped = await output(page, corners, left);
+  // The cylinder bows the shots: clear round the corners.
+  expect(wrapped.pixels.some((pixel) => pixel[3] < 128)).toBe(true);
+
+  await setValues(page, stepId, { boundaryWarp: 100 }, null, left);
+  const warped = await output(page, corners, left);
+  expect(warped.width).toBe(wrapped.width);
+  expect(warped.height).toBe(wrapped.height);
+  expect(warped.pixels.every((pixel) => pixel[3] > 200)).toBe(true);
+
+  // Cropped after the warp, more is kept than a crop alone keeps.
+  await setValues(page, stepId, { crop: true }, null, left);
+  const kept = await output(page, [], left);
+  await setValues(page, stepId, { boundaryWarp: 0 }, null, left);
+  const cropped = await output(page, [], left);
+  expect(kept.width * kept.height).toBeGreaterThan(
+    cropped.width * cropped.height,
+  );
+
+  // Fill edges: the clear filled from the picture, nothing cropped off.
+  await setValues(page, stepId, { crop: false, fillEdges: true }, null, left);
+  const filled = await output(page, [], left);
+  expect(filled.width).toBe(wrapped.width);
+  expect(filled.height).toBe(wrapped.height);
+  expect(await alphas()).toEqual([255, 255, 255, 255]);
+});
