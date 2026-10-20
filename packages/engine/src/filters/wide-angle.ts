@@ -13,7 +13,7 @@ import { pinnedPoint } from './puppet';
  * the result to where it reads the picture, the same at any size.
  */
 
-export type WideAngleCorrection = 'fisheye' | 'perspective';
+export type WideAngleCorrection = 'fisheye' | 'perspective' | 'spherical';
 
 export type WideAngleSettings = {
   correction: WideAngleCorrection;
@@ -159,8 +159,217 @@ function pinsOf(
   return moved ? { at, to } : null;
 }
 
+type Vector = [number, number, number];
+
+/** An equirectangular picture's point (pixels) on the sphere: y up, z ahead at its middle. */
+function onSphere(x: number, y: number, width: number, height: number): Vector {
+  const longitude = (x / width) * 2 * Math.PI - Math.PI;
+  const latitude = Math.PI / 2 - (y / height) * Math.PI;
+  return [
+    Math.cos(latitude) * Math.sin(longitude),
+    Math.sin(latitude),
+    Math.cos(latitude) * Math.cos(longitude),
+  ];
+}
+
+/** A direction on the sphere back to the equirectangular picture, in pixels. */
+function offSphere([x, y, z]: Vector, width: number, height: number): Point {
+  const longitude = Math.atan2(x, z);
+  const latitude = Math.asin(Math.max(-1, Math.min(1, y)));
+  return [
+    ((longitude + Math.PI) / (2 * Math.PI)) * width,
+    ((Math.PI / 2 - latitude) / Math.PI) * height,
+  ];
+}
+
+/** The unit eigenvector of a symmetric 3 × 3 matrix with the smallest eigenvalue (Jacobi). */
+export function smallestEigenvector(matrix: number[][]): Vector {
+  const a = matrix.map((row) => [...row]);
+  const v = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ];
+  for (let sweep = 0; sweep < 50; sweep++) {
+    const off = a[0][1] ** 2 + a[0][2] ** 2 + a[1][2] ** 2;
+    if (off < 1e-24) break;
+    for (const [p, q] of [
+      [0, 1],
+      [0, 2],
+      [1, 2],
+    ]) {
+      if (Math.abs(a[p][q]) < 1e-30) continue;
+      const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+      const t =
+        Math.sign(theta || 1) /
+        (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+      const c = 1 / Math.sqrt(t * t + 1);
+      const s = t * c;
+      for (let k = 0; k < 3; k++) {
+        const akp = a[k][p];
+        const akq = a[k][q];
+        a[k][p] = c * akp - s * akq;
+        a[k][q] = s * akp + c * akq;
+      }
+      for (let k = 0; k < 3; k++) {
+        const apk = a[p][k];
+        const aqk = a[q][k];
+        a[p][k] = c * apk - s * aqk;
+        a[q][k] = s * apk + c * aqk;
+      }
+      for (let k = 0; k < 3; k++) {
+        const vkp = v[k][p];
+        const vkq = v[k][q];
+        v[k][p] = c * vkp - s * vkq;
+        v[k][q] = s * vkp + c * vkq;
+      }
+    }
+  }
+  let least = 0;
+  for (let k = 1; k < 3; k++) if (a[k][k] < a[least][least]) least = k;
+  return [v[0][least], v[1][least], v[2][least]];
+}
+
+/** The plane through the sphere's middle that a traced line's points lie nearest: its normal. */
+function greatCircle(points: Vector[]): Vector {
+  const m = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
+  for (const p of points) {
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++) m[i][j] += p[i] * p[j];
+  }
+  return smallestEigenvector(m);
+}
+
+/**
+ * Photoshop's Full Spherical: a 360° panorama (equirectangular, 2:1) turned
+ * on the sphere so the traced uprights run straight up and down (their
+ * great circles through the poles) and the traced level lines lie along the
+ * horizon (the equator), the least turn that does it. The rotation, as a
+ * matrix from the picture's directions to the result's.
+ */
+export function sphericalTurn(
+  settings: WideAngleSettings,
+  width: number,
+  height: number,
+): number[][] {
+  const pole = (stroke: Stroke) => {
+    const points: Vector[] = [];
+    for (let i = 0; i + 1 < stroke.points.length; i += 2) {
+      points.push(
+        onSphere(
+          stroke.points[i] * width,
+          stroke.points[i + 1] * height,
+          width,
+          height,
+        ),
+      );
+    }
+    return points.length >= 2 ? greatCircle(densePath(points)) : null;
+  };
+  // Up is the direction an upright's circle's normal is square to and a
+  // level line's lies along: the least of Σ (n·u)² over uprights less Σ
+  // over level lines, pulled a little toward the picture's own up.
+  const m = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
+  const add = (n: Vector, weight: number) => {
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) m[i][j] += weight * n[i] * n[j];
+    }
+  };
+  let count = 0;
+  for (const [strokes, weight] of [
+    [settings.verticals, 1],
+    [settings.horizontals, -1],
+  ] as const) {
+    for (const stroke of strokes) {
+      const n = pole(stroke);
+      if (!n) continue;
+      add(n, weight);
+      count++;
+    }
+  }
+  add([0, 1, 0], -1e-3 * Math.max(1, count));
+  let up = smallestEigenvector(m);
+  if (up[1] < 0) up = [-up[0], -up[1], -up[2]];
+  // The turn taking `up` to the result's up, round the axis square to both.
+  const axis: Vector = [-up[2], 0, up[0]];
+  const sin = Math.hypot(axis[0], axis[2]);
+  const cos = up[1];
+  if (sin < 1e-12) {
+    return [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ];
+  }
+  const [x, y, z] = axis.map((v) => v / sin);
+  const t = 1 - cos;
+  return [
+    [t * x * x + cos, t * x * y - sin * z, t * x * z + sin * y],
+    [t * x * y + sin * z, t * y * y + cos, t * y * z - sin * x],
+    [t * x * z - sin * y, t * y * z + sin * x, t * z * z + cos],
+  ];
+}
+
+/** Points along a traced path on the sphere, a few between each two, so a long stroke weighs as much as its length. */
+function densePath(points: Vector[]): Vector[] {
+  const out: Vector[] = points.slice(0, 1);
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    for (let k = 1; k <= 8; k++) {
+      const t = k / 8;
+      const p: Vector = [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+      ];
+      const length = Math.hypot(...p) || 1;
+      out.push([p[0] / length, p[1] / length, p[2] / length]);
+    }
+  }
+  return out;
+}
+
+/** The map of a turned 360° panorama: each result pixel reads the picture where its direction came from. */
+function sphericalMap(
+  settings: WideAngleSettings,
+  width: number,
+  height: number,
+): Float32Array {
+  const r = sphericalTurn(settings, width, height);
+  const out = new Float32Array(width * height * 2);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [dx, dy, dz] = onSphere(x + 0.5, y + 0.5, width, height);
+      // The inverse of a turn is its transpose.
+      const source: Vector = [
+        r[0][0] * dx + r[1][0] * dy + r[2][0] * dz,
+        r[0][1] * dx + r[1][1] * dy + r[2][1] * dz,
+        r[0][2] * dx + r[1][2] * dy + r[2][2] * dz,
+      ];
+      const [sx, sy] = offSphere(source, width, height);
+      const o = (y * width + x) * 2;
+      // Round the seam: read inside, not past, the picture's sides.
+      out[o] = Math.min(width - 0.5, Math.max(0.5, sx));
+      out[o + 1] = Math.min(height - 0.5, Math.max(0.5, sy));
+    }
+  }
+  return out;
+}
+
 /** Whether the settings change nothing. */
 export function isPlainWideAngle(settings: WideAngleSettings) {
+  if (settings.correction === 'spherical') {
+    return !settings.horizontals.length && !settings.verticals.length;
+  }
   return (
     settings.correction !== 'fisheye' &&
     settings.scale === 100 &&
@@ -179,6 +388,9 @@ export function wideAngleMap(
   width: number,
   height: number,
 ): Float32Array {
+  if (settings.correction === 'spherical') {
+    return sphericalMap(settings, width, height);
+  }
   const { forward, back } = lensOf(settings, width, height);
   const pins = pinsOf(settings, width, height, forward);
   // The bend, on a coarse grid read between its cells: smooth away from

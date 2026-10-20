@@ -4,6 +4,8 @@ import type { Stroke } from '../../src/core/types';
 import {
   isPlainWideAngle,
   remapPixels,
+  smallestEigenvector,
+  sphericalTurn,
   type WideAngleSettings,
   wideAngleMap,
 } from '../../src/filters/wide-angle';
@@ -109,5 +111,97 @@ describe('Adaptive Wide Angle', () => {
       out,
     );
     expect([...out]).toEqual([255, 0, 0, 255, 128, 0, 128, 255, 0, 0, 0, 0]);
+  });
+});
+
+describe('Full spherical', () => {
+  type V = [number, number, number];
+  /** A direction at a longitude and latitude (degrees): y up, z ahead. */
+  const at = (lon: number, lat: number): V => {
+    const [l, p] = [(lon * Math.PI) / 180, (lat * Math.PI) / 180];
+    return [Math.cos(p) * Math.sin(l), Math.sin(p), Math.cos(p) * Math.cos(l)];
+  };
+  /** A direction's place in a 2:1 equirectangular picture, 0–1. */
+  const place = ([x, y, z]: V) => [
+    (Math.atan2(x, z) + Math.PI) / (2 * Math.PI),
+    (Math.PI / 2 - Math.asin(y)) / Math.PI,
+  ];
+  // The camera tipped 12° forward round the x axis.
+  const tip = (12 * Math.PI) / 180;
+  const tipped = ([x, y, z]: V): V => [
+    x,
+    y * Math.cos(tip) - z * Math.sin(tip),
+    y * Math.sin(tip) + z * Math.cos(tip),
+  ];
+  const stroke = (points: V[]) =>
+    traced(...points.flatMap((p) => place(tipped(p))));
+  const turn = (m: number[][], [x, y, z]: V): V => [
+    m[0][0] * x + m[0][1] * y + m[0][2] * z,
+    m[1][0] * x + m[1][1] * y + m[1][2] * z,
+    m[2][0] * x + m[2][1] * y + m[2][2] * z,
+  ];
+
+  it('finds the smallest eigenvector', () => {
+    const v = smallestEigenvector([
+      [4, 1, 0],
+      [1, 3, 0],
+      [0, 0, 0.5],
+    ]);
+    expect(Math.abs(v[2])).toBeCloseTo(1, 6);
+  });
+
+  it('turns a tipped panorama so its uprights stand straight', () => {
+    const settings: WideAngleSettings = {
+      ...PLAIN,
+      correction: 'spherical',
+      verticals: [
+        stroke([at(30, -40), at(30, 0), at(30, 40)]),
+        stroke([at(-100, -30), at(-100, 30)]),
+      ],
+    };
+    expect(isPlainWideAngle(settings)).toBe(false);
+    const m = sphericalTurn(settings, 400, 200);
+    // Each upright's points share a longitude again.
+    for (const lon of [30, -100]) {
+      const longitudes = [-35, 0, 35].map((lat) => {
+        const [x, , z] = turn(m, tipped(at(lon, lat)));
+        return (Math.atan2(x, z) * 180) / Math.PI;
+      });
+      expect(Math.max(...longitudes) - Math.min(...longitudes)).toBeLessThan(
+        0.5,
+      );
+    }
+    // The tip undone: what was ahead on the horizon is level again.
+    const [, y] = turn(m, tipped(at(0, 0)));
+    expect(Math.abs(y)).toBeLessThan(0.01);
+  });
+
+  it('lays a traced horizon on the equator, and the map reads round the seam', () => {
+    const settings: WideAngleSettings = {
+      ...PLAIN,
+      correction: 'spherical',
+      horizontals: [
+        stroke([-150, -90, -30, 30, 90, 150].map((lon) => at(lon, 0))),
+      ],
+    };
+    const m = sphericalTurn(settings, 400, 200);
+    for (const lon of [-120, 0, 60, 170]) {
+      expect(Math.abs(turn(m, tipped(at(lon, 0)))[1])).toBeLessThan(0.01);
+    }
+    const map = wideAngleMap(settings, 400, 200);
+    for (let i = 0; i < map.length; i += 2) {
+      expect(map[i]).toBeGreaterThanOrEqual(0.5);
+      expect(map[i]).toBeLessThanOrEqual(399.5);
+    }
+  });
+
+  it('with no lines leaves the panorama as it is', () => {
+    const settings = { ...PLAIN, correction: 'spherical' as const };
+    expect(isPlainWideAngle(settings)).toBe(true);
+    expect(sphericalTurn(settings, 400, 200)).toEqual([
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ]);
   });
 });

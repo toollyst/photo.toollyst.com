@@ -1957,8 +1957,9 @@ export const engine: Messages = {
   'Undoes a wide or fisheye lens and straightens lines you trace along a horizon, a wall or a building, as if shot with a straight lens.':
     '광각·어안 렌즈의 휨을 되돌리고 지평선·벽·건물을 따라 그은 선을 곧게 폅니다. 곧은 렌즈로 찍은 것처럼 됩니다.',
   Correction: '보정',
-  'Fisheye undoes the lens’s round bend by its focal length; Perspective keeps the lens and only straightens the traced lines.':
-    '어안은 초점 거리로 렌즈의 둥근 휨을 되돌리고, 원근은 렌즈는 그대로 두고 그은 선만 곧게 폅니다.',
+  'Fisheye undoes the lens’s round bend by its focal length; Perspective keeps the lens and only straightens the traced lines. Full spherical turns a 360° panorama (2:1) so its traced uprights stand straight and its level lines lie on the horizon.':
+    '어안은 초점 거리로 렌즈의 둥근 휨을 되돌리고, 원근은 렌즈는 그대로 두고 그은 선만 곧게 폅니다. 전체 구형은 360° 파노라마(2:1)를 돌려 그은 수직 선은 곧게 서고 수평 선은 지평선에 놓이게 합니다.',
+  'Full spherical': '전체 구형',
   'Focal length': '초점 거리',
   'The lens’s focal length, 35 mm equivalent: shorter bends more.':
     '렌즈의 초점 거리(35mm 환산). 짧을수록 더 휩니다.',

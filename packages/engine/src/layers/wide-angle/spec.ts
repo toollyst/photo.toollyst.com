@@ -19,11 +19,12 @@ export const wideAngle = defineLayer({
   props: {
     correction: prop.select({
       label: 'Correction',
-      hint: 'Fisheye undoes the lens’s round bend by its focal length; Perspective keeps the lens and only straightens the traced lines.',
+      hint: 'Fisheye undoes the lens’s round bend by its focal length; Perspective keeps the lens and only straightens the traced lines. Full spherical turns a 360° panorama (2:1) so its traced uprights stand straight and its level lines lie on the horizon.',
       default: 'fisheye',
       options: [
         { value: 'fisheye', label: 'Fisheye' },
         { value: 'perspective', label: 'Perspective' },
+        { value: 'spherical', label: 'Full spherical' },
       ],
     }),
     focal: prop.number({
