@@ -70,9 +70,17 @@ const cleanName = (name: string | undefined) => name?.trim().slice(0, 80);
 /** "Slice n", the first n no slice is called. */
 function nextName(slices: readonly Slice[]) {
   const names = new Set(slices.map((slice) => slice.name));
-  let n = slices.length + 1;
+  let n = 1;
   while (names.has(`Slice ${n}`)) n++;
   return `Slice ${n}`;
+}
+
+/** A layer's name: its own, or the layer a step is on. */
+function layerName(photo: PhotoDocument, id: string) {
+  const group =
+    photo.groups[id] ??
+    photo.groups[photo.steps.find((step) => step.id === id)?.groupId ?? ''];
+  return group?.name;
 }
 
 export type SliceInput = {
@@ -101,7 +109,7 @@ export function addSlice(
     id,
     name:
       cleanName(input.name) ||
-      (input.of && photo.groups[input.of]?.name) ||
+      (input.of && layerName(photo, input.of)) ||
       nextName(slices),
     ...(input.of
       ? { of: input.of, ...(input.alone ? { alone: true } : {}) }
