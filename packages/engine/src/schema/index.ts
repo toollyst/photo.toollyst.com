@@ -2,7 +2,6 @@ import { normalizeAppearance, type StoredEntry } from '../core/appearance';
 import { type Area, normalizeArea } from '../core/area';
 import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { type AnimationFrame, normalizeFrames } from '../core/frames';
-import { normalizeTracks, type TimelineTrack } from '../core/timeline';
 import {
   type FreeformPoint,
   normalizeFreeformPoints,
@@ -17,6 +16,7 @@ import { normalizeWarp } from '../core/placement';
 import { MAX_STROKES, normalizeStroke } from '../core/stroke';
 import { normalizeSymbols, type SymbolInstance } from '../core/symbols';
 import { normalizeRuns, type TextRun } from '../core/text-runs';
+import { normalizeTracks, type TimelineTrack } from '../core/timeline';
 import type {
   Artboard,
   Curve,
