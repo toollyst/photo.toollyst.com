@@ -9,6 +9,7 @@ import {
   readDocument,
   removeFontFile,
   savedDocument,
+  setInstalledFont,
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
 
@@ -50,5 +51,22 @@ describe('font files', () => {
     expect(readDocument({ ...kept, version: 8 }).library?.fonts).toHaveLength(
       1,
     );
+  });
+});
+
+describe('installed fonts', () => {
+  test('a text keeps an installed font by its name, and no asset of it', () => {
+    const made = layered(EMPTY, 'layer:text', { values: { text: 'Hi' } });
+    const set = setInstalledFont(made.photo, made.id, 'Avenir-Book');
+    if (!set) throw new Error('not set');
+    expect(set.label).toBe('Font');
+    const photo = after(made.photo, set);
+    const text = photo.steps.find((each) => each.id === made.id);
+    expect(text?.values.font).toBe('l:Avenir-Book');
+    expect(documentAssets(photo)).toEqual([]);
+    expect(setInstalledFont(photo, made.id, 'Avenir-Book')).toBeNull();
+    // Only text takes a font.
+    const shape = layered(photo, 'layer:shape', {});
+    expect(setInstalledFont(shape.photo, shape.id, 'Avenir-Book')).toBeNull();
   });
 });

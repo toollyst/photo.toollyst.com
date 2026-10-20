@@ -1,8 +1,9 @@
-import { FILE_FONT, fileFontAsset } from '@photo/engine';
+import { FILE_FONT, fileFontAsset, LOCAL_FONT } from '@photo/engine';
 
 import { documentAssets } from './bake';
 import type { FontFile, PhotoDocument } from './document';
 import type { Edit } from './edit';
+import { editStepProps } from './edits';
 
 /*
  * Font files a photo holds, as Photoshop and Illustrator use any font the
@@ -68,4 +69,26 @@ export function removeFontFile(photo: PhotoDocument, id: string): Edit | null {
     },
     result: undefined,
   };
+}
+
+/** An installed font's value for a text's `font`, by its PostScript name (nothing of it is kept). */
+export const installedFontValue = (name: string) => `${LOCAL_FONT}${name}`;
+
+/**
+ * Sets a text in a font installed on the device (Photoshop's font menu):
+ * only its name is kept, and a device without it draws the fallback.
+ * Null for a step that isn't text, or a font it has already.
+ */
+export function setInstalledFont(
+  photo: PhotoDocument,
+  stepId: string,
+  name: string,
+): Edit | null {
+  const step = photo.steps.find((each) => each.id === stepId);
+  const value = installedFontValue(name);
+  if (step?.toolId !== 'layer:text' || !name || step.values.font === value) {
+    return null;
+  }
+  const made = editStepProps(photo, stepId, [['layer.font', value]]);
+  return made && { ...made, label: 'Font' };
 }

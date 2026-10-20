@@ -324,7 +324,9 @@ export {
   fontFileOf,
   fontFilesOf,
   fontFileValue,
+  installedFontValue,
   removeFontFile,
+  setInstalledFont,
 } from './font-files';
 export {
   canFrame,
