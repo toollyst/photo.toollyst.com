@@ -229,6 +229,7 @@ export {
   ungroup,
   updateStepValues,
 } from './edits';
+export { type ExpandFill, expandCanvas } from './expand';
 export {
   type Anchor,
   DEFAULT_EXPORT,
