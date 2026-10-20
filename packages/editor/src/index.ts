@@ -257,6 +257,7 @@ export {
   findPhotos,
   flagPhotos,
   forgetWork,
+  geotagPhotos,
   keepCollections,
   keepStacks,
   type LibraryPhoto,

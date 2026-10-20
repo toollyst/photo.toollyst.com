@@ -8,11 +8,14 @@ import {
   type FileMetadata,
   type Flag,
   filterItems,
+  type GeoPoint,
+  geotagItems,
   type InfoChange,
   type LibraryItem,
   NO_INFO,
   type PhotoFilter,
   type PhotoInfo,
+  readTrack,
   removeCollection as removeFrom,
   renameCollection as renameIn,
   type SavedDocument,
@@ -162,6 +165,31 @@ export const flagPhotos = (ids: readonly string[], flag: Flag | null) =>
 /** Gives photos a color label; null takes it off. */
 export const labelPhotos = (ids: readonly string[], label: ColorLabel | null) =>
   changePhotoInfo(ids, { label });
+
+/**
+ * Lightroom's Auto-Tag Photos: places photos by a GPX tracklog, each where
+ * the track was when it was taken (its camera's clock `offset` minutes
+ * ahead of UTC). Only photos `ids` says (all with none), and only those not
+ * placed by the person already unless `replace`. Kept as what is said
+ * about them (never in their files). Where each one went; null when the
+ * file has no timed points.
+ */
+export async function geotagPhotos(
+  gpx: string,
+  offset = 0,
+  { ids, replace = false }: { ids?: readonly string[]; replace?: boolean } = {},
+): Promise<Map<string, GeoPoint> | null> {
+  const track = readTrack(gpx);
+  if (!track.length) return null;
+  const items = (await libraryPhotos()).filter(
+    (item) => !ids || ids.includes(item.id),
+  );
+  const placed = geotagItems(items, track, offset, replace);
+  for (const [id, location] of placed) {
+    await changePhotoInfo([id], { location });
+  }
+  return placed;
+}
 
 /**
  * What is said about a photo and what its file says about itself (its

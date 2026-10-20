@@ -6,6 +6,7 @@ export {
   createCollection,
   findPhotos,
   flagPhotos,
+  geotagPhotos,
   keepCollections,
   type LibraryPhoto,
   labelPhotos,
