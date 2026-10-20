@@ -499,48 +499,6 @@ export const site: Messages = {
   'As an SVG': 'SVG로',
   'Saved it as an SVG: the disc, ring, mountain and all three lines of type come out as vector paths.':
     'SVG로 저장했습니다. 원판, 고리, 산, 글자 세 줄이 모두 벡터 패스로 나옵니다.',
-  'Fox vector sticker': '여우 벡터 스티커',
-  'Turn this fox into a flat vector sticker, with an SVG I can send to the printer.':
-    '이 여우를 평평한 벡터 스티커로 만들어 주세요. 인쇄소에 보낼 수 있는 SVG로요.',
-  'Opening the fox photo.': '여우 사진을 엽니다.',
-  'Only the fox': '여우만',
-  'A sticker is the fox alone, so the model takes the snowy background away, with a clean edge for cutting.':
-    '스티커에는 여우만 있어야 하므로 모델이 눈 덮인 배경을 지우고, 칼선을 위해 가장자리를 깔끔하게 남깁니다.',
-  'Trace to vector': '벡터로 추적',
-  'Image Trace turns what shows into flat filled shapes, eight colours at most, like a sticker printer wants.':
-    '이미지 추적이 보이는 것을 평평하게 칠한 모양으로 바꿉니다. 스티커 인쇄소가 원하는 대로 최대 8색입니다.',
-  'Look: the eyes': '살펴보기: 눈',
-  'Looked closer: the eye in shade came out as one flat dark shape, without the shine the other eye keeps.':
-    '자세히 봤습니다. 그늘진 눈이 어두운 평면 하나로 나왔고, 다른 눈에 있는 반짝임이 없습니다.',
-  'Remove that trace': '그 추적 지우기',
-  'Removing that trace to try again with more colours.':
-    '색을 더 써서 다시 하려고 그 추적을 지웁니다.',
-  'Trace again, 14 colours': '14색으로 다시 추적',
-  'Tracing again with up to fourteen colours, so the shaded eye gets its own shades.':
-    '그늘진 눈에도 제 음영이 생기도록 최대 14색으로 다시 추적합니다.',
-  'Look: the eye again': '살펴보기: 다시 눈',
-  "Looked again: the shaded eye now has the right shape but is still one flat dark, its amber iris gone. More colours won't bring it back, so it gets drawn by hand.":
-    '다시 봤습니다. 그늘진 눈은 이제 모양은 맞지만 여전히 어두운 평면 하나이고, 호박색 홍채가 사라졌습니다. 색을 더해도 돌아오지 않으니 손으로 그립니다.',
-  'The iris': '홍채',
-  'An amber iris in that eye, in the brown sampled from the other eye.':
-    '그 눈에 다른 눈에서 따온 갈색으로 호박색 홍채를 넣습니다.',
-  'The pupil': '동공',
-  'A dark pupil in the middle of it.': '그 가운데에 어두운 동공을 넣습니다.',
-  'A catchlight': '캐치라이트',
-  'A small cream catchlight at the top left, where the other eye catches the light.':
-    '다른 눈이 빛을 받는 자리처럼 왼쪽 위에 작은 크림색 캐치라이트를 넣습니다.',
-  'First SVG: too heavy': '첫 SVG: 너무 무거움',
-  'Saved a first SVG and looked inside: 2.6 MB, because the photo itself is still in it, underneath the trace. A printer wants only the shapes.':
-    '첫 SVG를 저장하고 안을 봤습니다. 추적한 모양 아래에 사진 자체가 아직 들어 있어서 2.6 MB입니다. 인쇄소에는 모양만 필요합니다.',
-  'A clear canvas': '투명한 캔버스',
-  'A transparent canvas the same size as the photo, for the shapes alone.':
-    '모양만 담을, 사진과 같은 크기의 투명한 캔버스를 엽니다.',
-  'Only the shapes over': '모양만 옮기기',
-  'Copying just the layers across, the traced shapes and the drawn eye, and leaving the photo and its cut-out behind.':
-    '추적한 모양과 그린 눈, 그 레이어만 옮겨 오고 사진과 배경 제거는 두고 옵니다.',
-  'The sticker SVG': '스티커 SVG',
-  'Saved the sticker as an SVG again: 0.9 MB of filled paths only, no picture inside, ready to send to the printer.':
-    '스티커를 다시 SVG로 저장했습니다. 칠한 패스만 0.9 MB이고 안에 그림이 없어, 인쇄소에 바로 보낼 수 있습니다.',
   'Bakery sales chart': '베이커리 판매 차트',
   'A post-sized canvas': '게시물 크기 캔버스',
   'The headline': '제목',
