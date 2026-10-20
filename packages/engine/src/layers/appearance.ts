@@ -4,7 +4,8 @@ import {
   appearanceStack,
 } from '../core/appearance';
 import type { Fill } from '../core/paint-geometry';
-import type { PathData } from '../core/vector-path';
+import { activeEffects, applyVectorEffects } from '../core/vector-effects';
+import { mapPath, type PathData, tracePath } from '../core/vector-path';
 import { prop } from '../schema';
 import { DASH_KEYS, strokedMarks, strokeOf } from './stroke';
 import {
@@ -83,6 +84,33 @@ function strokeValues(entry: AppearanceEntry, plain = false) {
 const paintOf = (entry: AppearanceEntry, box: AppearanceHost['box']) =>
   appearanceFill(entry, box.width, box.height, box.cx, box.cy);
 
+/**
+ * The outlines an entry draws on: the object's, or its own effects'
+ * pieces of it (in the unit's 1% steps, as the layer's effects are), each
+ * drawn on its own. Text's letters take none.
+ */
+function entryOutlines(
+  entry: AppearanceEntry,
+  host: AppearanceHost,
+): { path: PathData; trace: (to: VectorTracer) => void }[] {
+  const effects = host.plain ? [] : activeEffects(entry.effects);
+  if (!effects.length || !(host.unit > 0)) {
+    return [{ path: host.path, trace: host.trace }];
+  }
+  const unit = host.unit;
+  return applyVectorEffects(
+    mapPath(host.path, ({ x, y }) => ({ x: x / unit, y: y / unit })),
+    effects,
+    host.fillRule ?? 'nonzero',
+  ).map((piece) => {
+    const path = mapPath(piece, ({ x, y }) => ({ x: x * unit, y: y * unit }));
+    return {
+      path,
+      trace: (to: VectorTracer) => tracePath(to, path, (point) => point),
+    };
+  });
+}
+
 /** One entry's marks on the object, sharing its mix. */
 export function entryMarks(
   entry: AppearanceEntry,
@@ -92,21 +120,27 @@ export function entryMarks(
   if (paint.type === 'none') return [];
   const mix = mixOf(entry, host.unit);
   const rule = host.fillRule ? { fillRule: host.fillRule } : {};
+  const outlines = entryOutlines(entry, host);
   if (entry.type === 'fill') {
-    return host.fills ? [{ trace: host.trace, fill: paint, ...rule, mix }] : [];
+    return host.fills
+      ? outlines.map(({ trace }) => ({ trace, fill: paint, ...rule, mix }))
+      : [];
   }
   const width = entry.width * host.unit;
   if (width <= 0) return [];
-  return strokedMarks(strokeValues(entry, host.plain), {
-    path: host.path,
-    trace: host.trace,
-    fill: NO_FILL,
-    ...rule,
-    width,
-    short: host.unit * 100,
-    corners: host.corners,
-    paint,
-  }).map((mark) => ({ ...mark, mix }));
+  // An effect may turn a straight line: then its corners count.
+  const corners = host.corners || outlines[0]?.path !== host.path;
+  return outlines.flatMap((outline) =>
+    strokedMarks(strokeValues(entry, host.plain), {
+      ...outline,
+      fill: NO_FILL,
+      ...rule,
+      width,
+      short: host.unit * 100,
+      corners,
+      paint,
+    }).map((mark) => ({ ...mark, mix })),
+  );
 }
 
 /**

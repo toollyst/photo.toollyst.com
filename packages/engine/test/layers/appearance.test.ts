@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-
+import { pathExtent } from '../../src/core/vector-path';
 import { getLayerSpec } from '../../src/layers';
 import { appearancePaints } from '../../src/layers/appearance';
 import { layerSchema } from '../../src/layers/define';
+import { PathRecorder } from '../../src/layers/shape/to-path';
 import { markRuns } from '../../src/layers/vector';
 import { normalizeProps } from '../../src/schema';
 
@@ -111,6 +112,59 @@ describe('an appearance on a shape', () => {
     });
     expect(marks).toHaveLength(2);
     expect(marks[1].stroke?.width).toBe(2);
+  });
+});
+
+describe('an appearance entry’s own effects', () => {
+  /** The extent of what a mark traces. */
+  const extentOf = (mark: { trace: (to: never) => void }) => {
+    const recorder = new PathRecorder();
+    mark.trace(recorder as never);
+    return pathExtent(recorder.subpaths);
+  };
+
+  it('change its outline only, after the shape’s own', () => {
+    const [own, grown] = marksOf('shape', {
+      ...BOX,
+      appearance: [
+        {
+          type: 'stroke',
+          color: '#ff0000',
+          width: 1,
+          effects: [{ type: 'offset', amount: 5 }],
+        },
+      ],
+    });
+    // 5% of the shorter side (100 px) out all round; the shape's fill as it was.
+    const box = extentOf(own);
+    const out = extentOf(grown);
+    expect(box.width).toBeCloseTo(100, 0);
+    expect(out.width).toBeCloseTo(110, 0);
+    expect(out.height).toBeCloseTo(60, 0);
+    expect(grown.stroke).toMatchObject({ color: '#ff0000', width: 1 });
+  });
+
+  it('make copies of one fill, each drawn on its own, under its mix', () => {
+    const marks = marksOf('shape', {
+      ...BOX,
+      appearance: [
+        {
+          type: 'fill',
+          color: '#0000ff',
+          behind: true,
+          opacity: 50,
+          effects: [{ type: 'transform', moveX: 10, copies: 2 }],
+        },
+      ],
+    });
+    expect(marks).toHaveLength(4);
+    const copies = marks.slice(0, 3);
+    expect(copies.map((mark) => mark.mix?.opacity)).toEqual([0.5, 0.5, 0.5]);
+    expect(copies.map((mark) => Math.round(extentOf(mark).x))).toEqual([
+      -50, -40, -30,
+    ]);
+    // In one run, so the copies mix as one entry.
+    expect(markRuns(marks)).toHaveLength(2);
   });
 });
 

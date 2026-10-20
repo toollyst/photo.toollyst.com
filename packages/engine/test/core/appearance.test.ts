@@ -83,6 +83,18 @@ describe('appearance entries', () => {
     ).toEqual([{ type: 'stroke', dashes: [0.5, 1], x: 2, y: -1.5 }]);
   });
 
+  it('keeps its own effects, scaled with the rest', () => {
+    const [kept] = normalizeAppearance([
+      { type: 'fill', effects: [{ type: 'offset', amount: 4 }, { type: 'x' }] },
+    ]);
+    expect(kept.effects).toMatchObject([{ type: 'offset', amount: 4 }]);
+    const [half] = scaleAppearance([kept], 0.5);
+    expect(half.effects).toMatchObject([{ type: 'offset', amount: 2 }]);
+    expect(normalizeAppearance([{ type: 'fill', effects: [] }])).toEqual([
+      { type: 'fill' },
+    ]);
+  });
+
   it('paints a gradient across the object’s box, wherever its middle is', () => {
     const entry = resolveEntry({
       type: 'fill',

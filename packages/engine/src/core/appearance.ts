@@ -22,6 +22,11 @@ import {
   type WidthPoint,
   type WidthProfile,
 } from './variable-stroke';
+import {
+  normalizeEffects,
+  scaleEffects,
+  type VectorEffect,
+} from './vector-effects';
 
 /*
  * Illustrator's Appearance: more fills and strokes on one object (a shape,
@@ -29,7 +34,9 @@ import {
  * own paint (a color, or a linear or radial gradient across the object),
  * opacity and blend mode; a stroke its width, place on the edge, dashes,
  * ends, corners and width profile; and either may be moved off the object
- * (Illustrator's Transform effect). Kept as plain data on the layer (its
+ * (Illustrator's Transform effect) and changed by live effects of its own
+ * (`core/vector-effects.ts`: Offset Path on one stroke, Roughen on one
+ * fill), over the object's outline, after the object's own effects. Kept as plain data on the layer (its
  * `appearance` prop), only what differs from the defaults, so a document
  * stays short; `resolveEntry` fills the rest in. Lengths are % of a unit
  * the layer says: the picture's shorter side for shapes and paths, the
@@ -90,6 +97,12 @@ export type AppearanceEntry = {
   /** Drawn under the object's own fill and outline, not over them. */
   behind: boolean;
   hidden: boolean;
+  /**
+   * Live effects on this entry's outline only, in order; lengths in % of
+   * the unit. Shapes and paths: text strokes and fills its letters as
+   * they are.
+   */
+  effects: VectorEffect[];
 };
 
 /** An entry as a layer keeps it: its type, and what differs from the defaults. */
@@ -116,6 +129,7 @@ export const ENTRY_DEFAULTS: Omit<AppearanceEntry, 'type'> = {
   y: 0,
   behind: false,
   hidden: false,
+  effects: [],
 };
 
 /** What a fill uses; the stroke's own values mean nothing on it. */
@@ -188,6 +202,7 @@ export function resolveEntry(value: unknown): AppearanceEntry | null {
     y: length('y', d.y, -MAX_APPEARANCE_LENGTH),
     behind: typeof raw.behind === 'boolean' ? raw.behind : d.behind,
     hidden: typeof raw.hidden === 'boolean' ? raw.hidden : d.hidden,
+    effects: Array.isArray(raw.effects) ? normalizeEffects(raw.effects) : [],
   };
 }
 
@@ -241,7 +256,7 @@ export function appearanceStack(value: unknown): {
 }
 
 /**
- * An appearance with its lengths (widths, custom dashes, moves) times
+ * An appearance with its lengths (widths, custom dashes, moves, effects) times
  * `factor`: what a unit changing size needs to keep them in pixels.
  */
 export function scaleAppearance(value: unknown, factor: number): StoredEntry[] {
@@ -254,6 +269,7 @@ export function scaleAppearance(value: unknown, factor: number): StoredEntry[] {
         dashes: entry.dashes.map((length) => length * factor),
         x: entry.x * factor,
         y: entry.y * factor,
+        effects: scaleEffects(entry.effects, factor),
       });
     }),
   );
