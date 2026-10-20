@@ -866,7 +866,8 @@ export const engine: Messages = {
   'Green, saturation or a': '초록, 채도 또는 a',
   'Blue, brightness or b': '파랑, 명도 또는 b',
   'Restrict colors': '색 제한',
-  'Keeps the colors from oversaturating.': '색이 지나치게 짙어지지 않게 합니다.',
+  'Keeps the colors from oversaturating.':
+    '색이 지나치게 짙어지지 않게 합니다.',
   'Add transparency': '투명도 추가',
   Variation: '변형',
   'Another number picks other random colors (Randomize).':
@@ -1857,6 +1858,7 @@ export const engine: Messages = {
   'Stroke blend': '획 블렌드',
   'Stroke fill': '획 칠',
   'Stroke gradient start': '획 그라데이션 시작',
+  'Stroke gradient colors': '획 그라데이션 중간 색',
   'Stroke gradient end': '획 그라데이션 끝',
   'Stroke gradient style': '획 그라데이션 스타일',
   'Stroke gradient angle': '획 그라데이션 각도',

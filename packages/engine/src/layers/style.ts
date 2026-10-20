@@ -468,6 +468,13 @@ export const STYLE_PROPS = {
     default: '#ffffff',
     visible: strokeFill('gradient'),
   }),
+  styleStrokeGradientStops: prop.stops({
+    label: 'Stroke gradient colors',
+    hint: 'Colors between the start and end colors, each at its place along the gradient.',
+    default: [],
+    ends: ['styleStrokeGradientFrom', 'styleStrokeGradientTo'],
+    visible: strokeFill('gradient'),
+  }),
   styleStrokeGradientStyle: prop.select({
     label: 'Stroke gradient style',
     default: 'linear',
@@ -932,7 +939,7 @@ export type StrokeStyle = {
   position: StrokePosition;
   blend: string;
   /** A gradient across what is drawn, instead of the color. */
-  gradient?: Pick<GradientStyle, 'from' | 'to' | 'style' | 'angle'>;
+  gradient?: Pick<GradientStyle, 'from' | 'to' | 'stops' | 'style' | 'angle'>;
   /** A pattern in the color over `background`, `size` % of the shorter side a repeat. */
   pattern?: { pattern: PatternName; background: string; size: number };
 };
@@ -1075,6 +1082,13 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
             gradient: {
               from: v.styleStrokeGradientFrom,
               to: v.styleStrokeGradientTo,
+              ...(v.styleStrokeGradientStops.length > 0 && {
+                stops: gradientStops(
+                  v.styleStrokeGradientFrom,
+                  v.styleStrokeGradientStops,
+                  v.styleStrokeGradientTo,
+                ),
+              }),
               style: v.styleStrokeGradientStyle as GradientStyle['style'],
               angle: v.styleStrokeGradientAngle,
             },
@@ -1278,6 +1292,11 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       ...(stroke.gradient && {
         styleStrokeGradientFrom: stroke.gradient.from,
         styleStrokeGradientTo: stroke.gradient.to,
+        ...(stroke.gradient.stops && {
+          styleStrokeGradientFrom: stopsAsEnds(stroke.gradient.stops).from,
+          styleStrokeGradientTo: stopsAsEnds(stroke.gradient.stops).to,
+          styleStrokeGradientStops: stopsAsEnds(stroke.gradient.stops).stops,
+        }),
         styleStrokeGradientStyle: stroke.gradient.style,
         styleStrokeGradientAngle: stroke.gradient.angle,
       }),
