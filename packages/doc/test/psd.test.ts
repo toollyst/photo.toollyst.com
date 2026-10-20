@@ -562,7 +562,28 @@ describe('fonts and blends', () => {
       font: 'g:Montserrat',
       weight: 900,
     });
-    expect(psdFont('Inter-Italic')).toBeNull();
+    expect(psdFont('Inter-Italic')).toEqual({
+      font: 'g:Inter',
+      weight: 400,
+      italic: true,
+    });
+    expect(psdFont('Roboto-LightItalic')).toEqual({
+      font: 'g:Roboto',
+      weight: 300,
+      italic: true,
+    });
+    expect(psdFont('OpenSans-SemiBold')).toEqual({
+      font: 'g:Open Sans',
+      weight: 600,
+    });
+    expect(psdFont('Inter-ExtraBold')).toEqual({
+      font: 'g:Inter',
+      weight: 800,
+    });
+    expect(psdFont('Inter-Thin', true)).toEqual({
+      font: 'g:Inter',
+      weight: 700,
+    });
     expect(psdFont('BrandSans-Regular')).toBeNull();
   });
 

@@ -2,6 +2,7 @@ import {
   clamp,
   type FormValues,
   GOOGLE_FONTS,
+  hasItalics,
   type PathData,
   type PathXY,
   type Placement,
@@ -151,28 +152,40 @@ const DEVICE: [RegExp, string][] = [
   [/^(comicsans\w*|markerfelt\w*)$/, 'hand'],
 ];
 
+/** A PostScript style's weight, the longer names first ("ExtraBold" before "Bold"). */
+const WEIGHTS: [RegExp, number][] = [
+  [/thin|hairline/i, 100],
+  [/(extra|ultra)light/i, 200],
+  [/light/i, 300],
+  [/medium/i, 500],
+  [/(semi|demi)bold/i, 600],
+  [/(extra|ultra)bold/i, 800],
+  [/black|heavy/i, 900],
+  [/bold/i, 700],
+];
+
 /**
- * The text layer's font and weight for a PostScript font name
- * ("OpenSans-Bold", "ArialMT"): a Google family we offer or a device kind;
- * null for other fonts, and for italics (a text layer is upright).
+ * The text layer's font, weight and italics for a PostScript font name
+ * ("OpenSans-Bold", "Inter-LightItalic", "ArialMT"): a Google family we
+ * offer or a device kind; null for other fonts. A Photoshop faux bold is
+ * at least Bold.
  */
 export function psdFont(
   postscript: string,
   fauxBold = false,
-): { font: string; weight: number } | null {
+): { font: string; weight: number; italic?: boolean } | null {
   const [family = '', style = ''] = postscript.split('-');
-  if (/italic|oblique/i.test(style)) return null;
   const name = compact(family.replace(/(PS)?MT$|PS$/, ''));
   const google = GOOGLE_FONTS.find((each) => compact(each.family) === name);
   const device = DEVICE.find(([pattern]) => pattern.test(name))?.[1];
   const font = google ? `g:${google.family}` : device;
   if (!font) return null;
-  const weight = /black|heavy|extrabold|ultrabold/i.test(style)
-    ? 900
-    : /bold/i.test(style)
-      ? 700
-      : 400;
-  return { font, weight: weightFor(fauxBold ? Math.max(weight, 700) : weight) };
+  const weight = WEIGHTS.find(([pattern]) => pattern.test(style))?.[1] ?? 400;
+  return {
+    font,
+    weight: weightFor(fauxBold ? Math.max(weight, 700) : weight),
+    ...(/italic|oblique/i.test(style) ? { italic: true } : {}),
+  };
 }
 
 /** Whether every run of a text has the same font, size and color. */
@@ -236,12 +249,20 @@ function textOf(
     Math.abs(across - down) / down > 0.01 ||
     Math.abs((style.horizontalScale ?? 1) - 1) > 0.01 ||
     Math.abs((style.verticalScale ?? 1) - 1) > 0.01;
-  if (skewed || stretched || style.fauxItalic) {
+  if (skewed || stretched) {
     return { reason: 'stretched, skewed or italic text (as pixels)' };
   }
   const font = psdFont(style.font?.name ?? '', style.fauxBold);
   if (!font) {
     return { reason: 'text in fonts this app doesn’t have (as pixels)' };
+  }
+  // Faux Italic slants the face as italic does in a font without italics;
+  // on a face that is italic already, or a font with italics, it is pixels.
+  if (style.fauxItalic) {
+    if (font.italic || hasItalics(font.font)) {
+      return { reason: 'stretched, skewed or italic text (as pixels)' };
+    }
+    font.italic = true;
   }
   const color = colorFromPsd(style.fillColor);
   const fontSize = style.fontSize ?? 12;

@@ -111,7 +111,7 @@ function keyOf(step: Step, by: SameBy): unknown {
       return step.toolId === INSTANCE_TOOL ? props.of : undefined;
     case 'font':
       return step.toolId === 'layer:text'
-        ? [props.font, props.weight]
+        ? [props.font, props.weight, props.italic === true]
         : undefined;
     case 'font-size':
       return step.toolId === 'layer:text' ? props.size : undefined;

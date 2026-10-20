@@ -60,9 +60,11 @@ export function fontForFamily(family: string): string {
   return 'sans';
 }
 
-/** A CSS or font weight as one a text layer has: 400, 700 or 900. */
+/** A CSS or font weight as one a text layer has: a hundred, 100 to 900. */
 export const weightFor = (weight: number) =>
-  weight >= 800 ? 900 : weight >= 600 ? 700 : 400;
+  Number.isFinite(weight)
+    ? Math.min(900, Math.max(100, Math.round(weight / 100) * 100))
+    : 400;
 
 const clamp = (n: number, min: number, max: number) =>
   Math.min(max, Math.max(min, n));
@@ -77,6 +79,8 @@ export type PointText = {
   text: string;
   font: string;
   weight: number;
+  /** Set in italics. */
+  italic?: boolean;
   size: number;
   color: string;
   anchor: 'start' | 'middle' | 'end';
@@ -109,6 +113,7 @@ export function pointTextValues(item: PointText, frame: Size): FormValues {
     text: item.text,
     font: item.font,
     weight: item.weight,
+    ...(item.italic ? { italic: true } : {}),
     size: clamp((size / short) * 100, 1, 40),
     color: item.color,
     align:
@@ -326,6 +331,7 @@ export function importSvgLayers(
               text: item.text,
               font: fontForFamily(item.family),
               weight: weightFor(item.weight),
+              italic: item.italic,
               size: item.size * scale,
               color: item.color,
               anchor: item.anchor,

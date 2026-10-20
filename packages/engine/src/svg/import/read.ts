@@ -159,6 +159,8 @@ export type SvgItem = Clipped &
         anchor: 'start' | 'middle' | 'end';
         family: string;
         weight: number;
+        /** Set in italics (`font-style` italic or oblique). */
+        italic: boolean;
         color: string;
         opacity: number;
       }
@@ -224,6 +226,7 @@ const STYLE_PROPS = [
   'font-family',
   'font-size',
   'font-weight',
+  'font-style',
   'text-anchor',
   'clip-path',
   'mask',
@@ -249,6 +252,7 @@ const INHERITED = new Set([
   'font-family',
   'font-size',
   'font-weight',
+  'font-style',
   'text-anchor',
 ]);
 
@@ -1247,6 +1251,7 @@ class Reader {
         anchor: anchorOf(style['text-anchor']),
         family: style['font-family'] ?? 'sans-serif',
         weight,
+        italic: /^(italic|oblique)/.test(style['font-style'] ?? ''),
         color:
           paintColor(fill) === 'transparent' ? '#000000' : paintColor(fill),
         opacity: context.opacity * fill.opacity,

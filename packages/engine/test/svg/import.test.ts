@@ -237,6 +237,25 @@ describe('reading an SVG file', () => {
     );
   });
 
+  it('reads a text’s weight and italics, from it or its group', () => {
+    const drawing = readSvg(`<svg viewBox="0 0 100 100">
+      <g font-style="italic"><text x="10" y="20" font-weight="300">Lean</text></g>
+      <text x="10" y="60" style="font-style: oblique; font-weight: 800">Heavy</text>
+      <text x="10" y="90">Plain</text>
+    </svg>`);
+    expect(
+      drawing.groups.flatMap((group) =>
+        group.items.map((item) =>
+          item.type === 'text' ? [item.weight, item.italic] : null,
+        ),
+      ),
+    ).toEqual([
+      [300, true],
+      [800, true],
+      [400, false],
+    ]);
+  });
+
   it('refuses a file that is not SVG', () => {
     expect(() => readSvg('<html></html>')).toThrow(/Not an SVG file/);
   });
