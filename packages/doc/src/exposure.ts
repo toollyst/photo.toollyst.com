@@ -62,7 +62,7 @@ export async function photoLight(
  * Where the photo's own Adjust goes when it has none: on the photo, under
  * every layer with things on it.
  */
-function ownIndex(photo: PhotoDocument): number {
+export function ownIndex(photo: PhotoDocument): number {
   const at = photo.steps.findIndex((step) => step.groupId);
   return at < 0 ? zoneSpans(photo).layer[1] : at;
 }

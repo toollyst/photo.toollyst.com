@@ -93,6 +93,14 @@ export {
   setArtboards,
 } from './artboards';
 export {
+  AUTO_PARTS,
+  type AutoPart,
+  type AutoValues,
+  autoSettingsFlow,
+  setAutoValues,
+  TONE_TOOL,
+} from './auto-settings';
+export {
   type Bake,
   type Baked,
   type BakePlan,
