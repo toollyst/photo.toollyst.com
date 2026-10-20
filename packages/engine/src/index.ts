@@ -350,6 +350,7 @@ export {
   pathfinder,
   type ShapeBuild,
   shapeBuilder,
+  shaperScribble,
   simplifyPath,
   smoothPath,
 } from './core/path-ops';

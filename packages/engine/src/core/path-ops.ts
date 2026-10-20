@@ -574,6 +574,47 @@ export type ShapeBuild = {
   erase?: PathXY[];
 };
 
+/** The outlines divided where they overlap: each region, and the outline it comes from. */
+function regionsOf(paper: Paper, outlines: Outline[], minArea: number) {
+  const scope = scopeOf(paper);
+  return pathfinder(paper, 'divide', outlines, { minArea }).map(
+    ({ path, from }) => ({
+      item: tidy(scope, { path, fillRule: 'nonzero' }),
+      from,
+      gone: false,
+    }),
+  );
+}
+
+type Region = ReturnType<typeof regionsOf>[number];
+
+/** The regions a line's points are in, each once, in the order it touches them. */
+const regionsOn = (regions: Region[], line: PathXY[]) => [
+  ...new Set(
+    line
+      .map((point) =>
+        regions.findIndex(({ item, gone }) => !gone && item.contains(point)),
+      )
+      .filter((hit) => hit >= 0),
+  ),
+];
+
+/** The regions `hits` made one, as the first of them. */
+function mergeRegions(regions: Region[], [first, ...rest]: number[]) {
+  if (first === undefined) return;
+  for (const hit of rest) {
+    regions[first].item = regions[first].item.unite(regions[hit].item, NONE);
+    regions[hit].gone = true;
+  }
+}
+
+/** The regions left, as pieces. */
+const regionPieces = (regions: Region[]): PathPiece[] =>
+  regions
+    .filter(({ gone }) => !gone)
+    .map(({ item, from }) => ({ path: fromPaper(item), from }))
+    .filter(({ path }) => path.length > 0);
+
 /**
  * Illustrator's Shape Builder: the shapes divided where they overlap, the
  * regions each `merge` stroke touches made one (painted as the first it
@@ -585,33 +626,50 @@ export function shapeBuilder(
   { merge = [], erase = [] }: ShapeBuild,
   { minArea = 0.5 }: { minArea?: number } = {},
 ): PathPiece[] {
-  const scope = scopeOf(paper);
-  const regions = pathfinder(paper, 'divide', outlines, { minArea }).map(
-    ({ path, from }) => ({
-      item: tidy(scope, { path, fillRule: 'nonzero' }),
-      from,
-      gone: false,
-    }),
-  );
-  const at = (point: PathXY) =>
-    regions.findIndex(({ item, gone }) => !gone && item.contains(point));
+  const regions = regionsOf(paper, outlines, minArea);
   for (const point of erase) {
-    const hit = at(point);
-    if (hit >= 0) regions[hit].gone = true;
+    const [hit] = regionsOn(regions, [point]);
+    if (hit !== undefined) regions[hit].gone = true;
   }
-  for (const stroke of merge) {
-    const hits = [...new Set(stroke.map(at).filter((hit) => hit >= 0))];
-    const [first, ...rest] = hits;
-    if (first === undefined) continue;
-    for (const hit of rest) {
-      regions[first].item = regions[first].item.unite(regions[hit].item, NONE);
-      regions[hit].gone = true;
-    }
-  }
-  return regions
-    .filter(({ gone }) => !gone)
-    .map(({ item, from }) => ({ path: fromPaper(item), from }))
-    .filter(({ path }) => path.length > 0);
+  for (const stroke of merge) mergeRegions(regions, regionsOn(regions, stroke));
+  return regionPieces(regions);
+}
+
+/**
+ * Illustrator's Shaper scribbled over shapes (pixels, as the outlines): the
+ * outlines it is in (`used`, their indexes) divided where they overlap; a
+ * scribble within one region takes it away (a shape alone, or where shapes
+ * overlap, punched out), one across regions makes them one, painted as the
+ * one it began in. Null when it is in no outline.
+ */
+export function shaperScribble(
+  paper: Paper,
+  outlines: Outline[],
+  scribble: PathXY[],
+  { minArea = 0.5 }: { minArea?: number } = {},
+): { used: number[]; pieces: PathPiece[] } | null {
+  const scope = scopeOf(paper);
+  const used = outlines.flatMap((outline, index) => {
+    const item = toPaper(scope, outline);
+    return scribble.some((point) => item.contains(point)) ? [index] : [];
+  });
+  if (!used.length) return null;
+  const regions = regionsOf(
+    paper,
+    used.map((index) => outlines[index]),
+    minArea,
+  );
+  const hits = regionsOn(regions, scribble);
+  if (!hits.length) return null;
+  if (hits.length === 1) regions[hits[0]].gone = true;
+  else mergeRegions(regions, hits);
+  return {
+    used,
+    pieces: regionPieces(regions).map(({ path, from }) => ({
+      path,
+      from: used[from],
+    })),
+  };
 }
 
 /** How wide the Knife's cut is, in the outlines' units (pixels): too thin to see. */

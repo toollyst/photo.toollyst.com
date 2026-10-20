@@ -10,6 +10,7 @@ import {
   type Paper,
   pathfinder,
   shapeBuilder,
+  shaperScribble,
   simplifyPath,
   smoothPath,
 } from '../../src/core/path-ops';
@@ -382,6 +383,57 @@ describe('Shape Builder', () => {
       [1, 7500],
     ]);
     expect(built([[A, B]], [BOTH])).toEqual([[0, 15000]]);
+  });
+});
+
+describe('the Shaper’s scribble', () => {
+  const a: Outline = { path: square(0, 0, 100), fillRule: 'nonzero' };
+  const b: Outline = { path: square(50, 50, 100), fillRule: 'nonzero' };
+  const far: Outline = { path: square(300, 0, 50), fillRule: 'nonzero' };
+  /** A zigzag from `from` to `to`, back and forth across the line. */
+  const zigzag = (from: PathXY, to: PathXY, swing = 6): PathXY[] =>
+    Array.from({ length: 13 }, (_, i) => ({
+      x: from.x + ((to.x - from.x) * i) / 12 + (i % 2 ? swing : -swing),
+      y: from.y + ((to.y - from.y) * i) / 12 + (i % 2 ? -swing : swing),
+    }));
+  const scribbled = (line: PathXY[]) => {
+    const made = shaperScribble(lib, [a, b, far], line);
+    return (
+      made && {
+        used: made.used,
+        pieces: made.pieces.map((piece) => [
+          piece.from,
+          Math.round(area(piece.path)),
+        ]),
+      }
+    );
+  };
+
+  it('punches out where shapes overlap, the shapes it is not in left alone', () => {
+    expect(scribbled(zigzag({ x: 65, y: 65 }, { x: 85, y: 85 }))).toEqual({
+      used: [0, 1],
+      pieces: [
+        [0, 7500],
+        [1, 7500],
+      ],
+    });
+  });
+
+  it('merges the regions it crosses, painted as the one it began in', () => {
+    expect(scribbled(zigzag({ x: 125, y: 125 }, { x: 25, y: 25 }))).toEqual({
+      used: [0, 1],
+      pieces: [[1, 17500]],
+    });
+  });
+
+  it('takes a shape alone away, and is nothing over no shape', () => {
+    expect(scribbled(zigzag({ x: 310, y: 10 }, { x: 340, y: 40 }))).toEqual({
+      used: [2],
+      pieces: [],
+    });
+    expect(scribbled(zigzag({ x: 200, y: 200 }, { x: 250, y: 250 }))).toBe(
+      null,
+    );
   });
 });
 
