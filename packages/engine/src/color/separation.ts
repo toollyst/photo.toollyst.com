@@ -2,7 +2,12 @@ import { type ColorProfile, colorProfile, type Intent } from './icc';
 import { readIcc, writeIcc } from './icc-file';
 import { cmykProfile } from './ink';
 import { type RgbSpaceId, rgbProfile, srgbProfile } from './profiles';
-import { type ColorSettings, resolveColor } from './settings';
+import {
+  type ColorSettings,
+  colorKey,
+  pressProfile,
+  resolveColor,
+} from './settings';
 import {
   applyBakedRgb,
   type BakedRgb,
@@ -46,14 +51,13 @@ const separations = new Map<string, { table: BakedRgb; icc: Uint8Array }>();
 
 function separation(settings: ColorSettings | undefined) {
   const resolved = resolveColor(settings);
-  const key = JSON.stringify([
-    resolved.cmyk,
-    resolved.intent,
-    resolved.blackPoint,
-  ]);
+  const key = colorKey(settings);
   let made = separations.get(key);
   if (!made) {
-    const press = cmykProfile(resolved.cmyk);
+    const press = pressProfile(settings);
+    if (press.spec.model !== 'cmyk') {
+      throw new Error('The press is an RGB printer: it prints no inks.');
+    }
     const toPress = colorTransform(srgbProfile(), press, {
       intent: resolved.intent,
       blackPoint: resolved.blackPoint,

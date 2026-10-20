@@ -56,6 +56,11 @@ export {
   cmykSpec,
 } from './color/ink';
 export {
+  compactPress,
+  type PressProfile,
+  pressProfileOf,
+} from './color/press';
+export {
   RGB_SPACE_IDS,
   RGB_SPACES,
   type RgbSpaceId,

@@ -59,10 +59,10 @@ describe('color settings', () => {
 
   test('a color has its ink, as the Info panel says it', () => {
     expect(cmykOf(undefined, 255, 255, 255)).toEqual([0, 0, 0, 0]);
-    const black = cmykOf(undefined, 0, 0, 0);
+    const black = cmykOf(undefined, 0, 0, 0) ?? [];
     expect(black[3]).toBeGreaterThan(70);
     expect(black.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(300);
-    const [c, m, y] = cmykOf(undefined, 0, 160, 220);
+    const [c, m, y] = cmykOf(undefined, 0, 160, 220) ?? [];
     expect(c).toBeGreaterThan(m);
     expect(c).toBeGreaterThan(y);
   });

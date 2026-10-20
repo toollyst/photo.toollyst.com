@@ -22,7 +22,7 @@ describe('separating pictures for the press', () => {
     // White is (all but) no ink; the others as cmykOf says, to a percent or two.
     expect(Math.max(...ink.subarray(0, 4))).toBeLessThanOrEqual(1);
     for (const [p, [r, g, b]] of COLORS.entries()) {
-      const want = cmykOf(undefined, r, g, b);
+      const want = cmykOf(undefined, r, g, b) ?? [];
       for (let c = 0; c < 4; c++)
         expect(
           Math.abs((ink[p * 4 + c] / 255) * 100 - want[c]),

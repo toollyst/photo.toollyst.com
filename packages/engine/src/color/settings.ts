@@ -1,18 +1,19 @@
 import { labOfXyz } from '../core/color-space';
 import { lutFromFunction } from '../core/lut';
-import { INTENTS, type Intent } from './icc';
+import { type ColorProfile, INTENTS, type Intent } from './icc';
 import {
   type BlackGeneration,
   CMYK_DEFAULT,
   type CmykSetup,
   cmykProfile,
 } from './ink';
+import { keptPress, type PressProfile } from './press';
 import { srgbProfile } from './profiles';
 import { type BakedRgb, bakeRgb, colorTransform, readBaked } from './transform';
 
 /*
  * A document's color management: the press it is separated for (a Custom
- * CMYK setup), how colors go there (rendering intent, black point
+ * CMYK setup, or a printer's own profile), how colors go there (rendering intent, black point
  * compensation) and how a proof shows it on screen (Photoshop's Proof
  * Colors: simulate the paper's white, the ink's black). From these: the
  * proof as a color table the LUT layer runs, the gamut warning, how far
@@ -21,6 +22,8 @@ import { type BakedRgb, bakeRgb, colorTransform, readBaked } from './transform';
 
 export type ColorSettings = {
   cmyk?: Partial<CmykSetup>;
+  /** A printer's own profile (RGB or CMYK), in place of the Custom CMYK press. */
+  press?: PressProfile;
   intent?: Intent;
   blackPoint?: boolean;
   proof?: { paper?: boolean; ink?: boolean };
@@ -28,6 +31,8 @@ export type ColorSettings = {
 
 export type ResolvedColor = {
   cmyk: CmykSetup;
+  /** The printer profile's name when there is one (it is the press then). */
+  press: string | null;
   intent: Intent;
   blackPoint: boolean;
   proof: { paper: boolean; ink: boolean };
@@ -66,6 +71,17 @@ export function colorSettingsOf(kept: unknown): ColorSettings | undefined {
     if (totalLimit !== undefined) cmyk.totalLimit = totalLimit;
     if (Object.keys(cmyk).length) out.cmyk = cmyk;
   }
+  const press = raw.press as Record<string, unknown> | undefined;
+  if (
+    press &&
+    typeof press === 'object' &&
+    typeof press.name === 'string' &&
+    typeof press.icc === 'string' &&
+    press.icc.length > 0 &&
+    press.icc.length < MAX_PRESS
+  ) {
+    out.press = { name: press.name, icc: press.icc };
+  }
   if (INTENTS.includes(raw.intent as Intent)) out.intent = raw.intent as Intent;
   if (typeof raw.blackPoint === 'boolean') out.blackPoint = raw.blackPoint;
   if (raw.proof && typeof raw.proof === 'object') {
@@ -83,6 +99,7 @@ export function resolveColor(settings: ColorSettings = {}): ResolvedColor {
   const paper = settings.proof?.paper ?? false;
   return {
     cmyk: { ...CMYK_DEFAULT, ...settings.cmyk },
+    press: settings.press?.name ?? null,
     intent: settings.intent ?? 'relative',
     blackPoint: settings.blackPoint ?? true,
     // Simulating the paper simulates the ink too, as Photoshop does.
@@ -98,12 +115,38 @@ type Made = {
 
 const made = new Map<string, Made>();
 
+/** The longest press profile kept, base64 (our small ones are far less). */
+const MAX_PRESS = 4_000_000;
+
+/** A number for each printer profile's bytes, to key what is made from them. */
+const pressIds = new Map<string, number>();
+const pressKey = (settings: ColorSettings | undefined) => {
+  const icc = settings?.press?.icc;
+  if (!icc) return 0;
+  let id = pressIds.get(icc);
+  if (!id) {
+    id = pressIds.size + 1;
+    pressIds.set(icc, id);
+  }
+  return id;
+};
+
+/** The settings' press: the printer's profile when it reads, else the Custom CMYK one. */
+function pressOf(settings: ColorSettings | undefined): ColorProfile {
+  const own = settings?.press ? keptPress(settings.press) : null;
+  return own ?? cmykProfile(resolveColor(settings).cmyk);
+}
+
+/** A key for what is made from the settings: the same for the same press, intent and proof. */
+export const colorKey = (settings: ColorSettings | undefined) =>
+  `${JSON.stringify(resolveColor(settings))}|${pressKey(settings)}`;
+
 function conversions(settings: ColorSettings | undefined): Made {
   const resolved = resolveColor(settings);
-  const key = JSON.stringify(resolved);
+  const key = colorKey(settings);
   let m = made.get(key);
   if (m) return m;
-  const press = cmykProfile(resolved.cmyk);
+  const press = pressOf(settings);
   const screen = srgbProfile();
   const toPress = colorTransform(screen, press, {
     intent: resolved.intent,
@@ -131,8 +174,7 @@ export const GAMUT_LIMIT = 4;
 function distanceTable(settings: ColorSettings | undefined): BakedRgb {
   const m = conversions(settings);
   if (!m.distance) {
-    const resolved = resolveColor(settings);
-    const press = cmykProfile(resolved.cmyk);
+    const press = pressOf(settings);
     const screen = srgbProfile();
     const there = colorTransform(screen, press, { intent: 'relative' });
     const toLab = (device: number[]) =>
@@ -173,18 +215,18 @@ export function gamutDistance(
   return out[0];
 }
 
-/** The ink for a color (0–255 channels), in % as Photoshop's Info panel says it. */
+/** The ink for a color (0–255 channels), in % as Photoshop's Info panel says it; null when the press is an RGB printer. */
 export function cmykOf(
   settings: ColorSettings | undefined,
   r: number,
   g: number,
   b: number,
-): number[] {
+): number[] | null {
+  if (pressOf(settings).spec.model !== 'cmyk') return null;
   return conversions(settings)
     .toPress([r / 255, g / 255, b / 255])
     .map((v) => Math.round(v * 100));
 }
 
 /** The press profile of the settings. */
-export const pressProfile = (settings?: ColorSettings) =>
-  cmykProfile(resolveColor(settings).cmyk);
+export const pressProfile = (settings?: ColorSettings) => pressOf(settings);
