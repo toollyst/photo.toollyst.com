@@ -90,6 +90,7 @@ import { symbols } from './symbols/spec';
 import { text } from './text/spec';
 import { findLayerSpecsWith } from './text/wrap';
 import { threshold } from './threshold/spec';
+import { timeline } from './timeline/spec';
 import { tone } from './tone/spec';
 import { transform } from './transform/spec';
 import { trim } from './trim/spec';
@@ -155,6 +156,7 @@ export const layerSpecs = {
   stylize,
   gallery,
   animation,
+  timeline,
   median,
   clouds,
   'lens-flare': lensFlare,

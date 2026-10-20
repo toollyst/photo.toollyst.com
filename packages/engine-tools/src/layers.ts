@@ -29,6 +29,7 @@ import {
   CircleDashedIcon,
   CircleDotIcon,
   CircleIcon,
+  ClapperboardIcon,
   CloudIcon,
   CombineIcon,
   ContrastIcon,
@@ -209,6 +210,12 @@ const LOOKS: Partial<Record<string, Look>> = {
       const count = (values.frames as unknown[]).length;
       return count === 1 ? t('1 frame') : t('{count} frames', { count });
     },
+  },
+  timeline: {
+    name: 'Video timeline',
+    icon: ClapperboardIcon,
+    lead: (values, t) =>
+      t('{seconds} s video', { seconds: Number(values.duration) }),
   },
   paint: { name: 'Paint', icon: BrushIcon, lead: strokeCount },
   clone: { name: 'Clone stamp', icon: StampIcon, lead: strokeCount },

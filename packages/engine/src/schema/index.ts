@@ -2,6 +2,7 @@ import { normalizeAppearance, type StoredEntry } from '../core/appearance';
 import { type Area, normalizeArea } from '../core/area';
 import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { type AnimationFrame, normalizeFrames } from '../core/frames';
+import { normalizeTracks, type TimelineTrack } from '../core/timeline';
 import {
   type FreeformPoint,
   normalizeFreeformPoints,
@@ -197,6 +198,9 @@ export type SymbolsProp = Base<SymbolInstance[]> & { type: 'symbols' };
 /** An animation's frames (`AnimationFrame`): each its delay and changes. */
 export type FramesProp = Base<AnimationFrame[]> & { type: 'frames' };
 
+/** A video timeline's tracks (`TimelineTrack`): each layer's clip, fades and keyframes. */
+export type TracksProp = Base<TimelineTrack[]> & { type: 'tracks' };
+
 /** Styles on ranges of a text's letters (`TextRun`): its character and paragraph settings. */
 export type RunsProp = Base<TextRun[]> & { type: 'runs' };
 
@@ -303,6 +307,7 @@ export type PropSpec =
   | PinsProp
   | SymbolsProp
   | FramesProp
+  | TracksProp
   | RunsProp
   | TextProp
   | PhotosProp
@@ -347,33 +352,35 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                               ? SymbolInstance[]
                               : P extends FramesProp
                                 ? AnimationFrame[]
-                                : P extends AppearanceProp
-                                  ? StoredEntry[]
-                                  : P extends EffectsProp
-                                    ? VectorEffect[]
-                                    : P extends MeshProp
-                                      ? WarpMesh
-                                      : P extends PaintsProp
-                                        ? LivePaintMark[]
-                                        : P extends RunsProp
-                                          ? TextRun[]
-                                          : P extends TextProp
-                                            ? string
-                                            : P extends PhotosProp
-                                              ? string[]
-                                              : P extends AssetProp
-                                                ? string
-                                                : P extends AreaProp
-                                                  ? Area | null
-                                                  : P extends LandmarksProp
-                                                    ? number[]
-                                                    : P extends ArtboardsProp
-                                                      ? Artboard[]
-                                                      : P extends PlacementsProp
-                                                        ? Placement[]
-                                                        : P extends WrapsProp
-                                                          ? WrapObject[]
-                                                          : never;
+                                : P extends TracksProp
+                                  ? TimelineTrack[]
+                                  : P extends AppearanceProp
+                                    ? StoredEntry[]
+                                    : P extends EffectsProp
+                                      ? VectorEffect[]
+                                      : P extends MeshProp
+                                        ? WarpMesh
+                                        : P extends PaintsProp
+                                          ? LivePaintMark[]
+                                          : P extends RunsProp
+                                            ? TextRun[]
+                                            : P extends TextProp
+                                              ? string
+                                              : P extends PhotosProp
+                                                ? string[]
+                                                : P extends AssetProp
+                                                  ? string
+                                                  : P extends AreaProp
+                                                    ? Area | null
+                                                    : P extends LandmarksProp
+                                                      ? number[]
+                                                      : P extends ArtboardsProp
+                                                        ? Artboard[]
+                                                        : P extends PlacementsProp
+                                                          ? Placement[]
+                                                          : P extends WrapsProp
+                                                            ? WrapObject[]
+                                                            : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -456,6 +463,10 @@ export const prop = {
   }),
   frames: (spec: Omit<FramesProp, 'type'>): FramesProp => ({
     type: 'frames',
+    ...spec,
+  }),
+  tracks: (spec: Omit<TracksProp, 'type'>): TracksProp => ({
+    type: 'tracks',
     ...spec,
   }),
   runs: (spec: Omit<RunsProp, 'type'>): RunsProp => ({
@@ -625,6 +636,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return Array.isArray(value) ? normalizeSymbols(value) : spec.default;
     case 'frames':
       return Array.isArray(value) ? normalizeFrames(value) : spec.default;
+    case 'tracks':
+      return Array.isArray(value) ? normalizeTracks(value) : spec.default;
     case 'runs':
       return Array.isArray(value) ? normalizeRuns(value) : spec.default;
     case 'photos':

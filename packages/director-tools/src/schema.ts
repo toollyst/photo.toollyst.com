@@ -30,15 +30,18 @@ import {
   MAX_ARTBOARD_SIDE,
   MAX_CURVE_POINTS,
   MAX_DELAY,
+  MAX_DURATION,
   MAX_EFFECTS,
   MAX_FRAME_CHANGES,
   MAX_FRAMES,
   MAX_FREEFORM_POINTS,
+  MAX_KEYS,
   MAX_LIVE_PAINTS,
   MAX_PINS,
   MAX_RUNS,
   MAX_STOPS,
   MAX_SYMBOLS,
+  MAX_TRACKS,
   MAX_WIDTH_POINTS,
   MAX_WIDTH_SHARE,
   MIN_DELAY,
@@ -50,9 +53,48 @@ import {
   STROKE_ALIGNS,
   TEXT_ALIGNS,
   VECTOR_EFFECT_TYPES,
+  VIEW_TRACK,
   WIDTH_PROFILES,
 } from '@photo/engine';
 import { z } from 'zod';
+
+const Seconds = z.number().min(0).max(MAX_DURATION);
+
+const Keys = z
+  .array(
+    z.object({
+      t: Seconds.describe('Seconds.'),
+      value: z.number().describe('Its value then.'),
+      ease: z
+        .enum(['linear', 'smooth', 'hold'])
+        .nullable()
+        .describe('On to the next key; null straight.'),
+    }),
+  )
+  .max(MAX_KEYS);
+
+/** A track's keyframes, by channel. */
+export const TrackKeysInput = z.object({
+  x: Keys.nullable().describe('Moved across, 0–1 of the picture.'),
+  y: Keys.nullable().describe('Moved down, 0–1 of the picture.'),
+  scale: Keys.nullable().describe('Scale, %.'),
+  rotation: Keys.nullable().describe('Turned, degrees.'),
+  opacity: Keys.nullable().describe('Opacity, 0–100.'),
+});
+
+/** A layer's track on a video timeline, as the agent gives it. */
+export const TrackInput = z.object({
+  id: z
+    .string()
+    .describe(
+      `A step or layer id; "${VIEW_TRACK}" is the whole picture: pan, zoom, fade from and to the fade color.`,
+    ),
+  start: Seconds.nullable().describe('When its clip starts; null at 0.'),
+  end: Seconds.nullable().describe('When it ends; null at the end.'),
+  fadeIn: Seconds.nullable().describe('Seconds it fades in.'),
+  fadeOut: Seconds.nullable().describe('Seconds it fades out.'),
+  keys: TrackKeysInput.nullable().describe('Keyframes by channel; null none.'),
+});
 
 const unit = (min: number, max: number, what: string) =>
   z
@@ -838,6 +880,11 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         )
         .max(MAX_FRAMES)
         .describe(describe(spec, 'In order; each frame’s changes.'));
+    case 'tracks':
+      return z
+        .array(TrackInput)
+        .max(MAX_TRACKS)
+        .describe(describe(spec, 'One a layer.'));
     case 'appearance':
       return z
         .array(AppearanceEntryInput)

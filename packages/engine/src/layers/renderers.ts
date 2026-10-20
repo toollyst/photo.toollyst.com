@@ -90,6 +90,7 @@ import { renderStylize } from './stylize/render';
 import { renderSymbols } from './symbols/render';
 import { renderText } from './text/render';
 import { renderThreshold } from './threshold/render';
+import { renderTimeline } from './timeline/render';
 import { renderTone } from './tone/render';
 import { renderTransform } from './transform/render';
 import { renderTrim } from './trim/render';
@@ -160,6 +161,7 @@ export const renderers: {
   stylize: renderStylize,
   gallery: renderGallery,
   animation: renderAnimation,
+  timeline: renderTimeline,
   median: renderMedian,
   clouds: renderClouds,
   'lens-flare': renderLensFlare,

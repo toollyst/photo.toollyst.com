@@ -21,8 +21,10 @@ import {
   type StoredEntry,
   type Stroke,
   type TextRun,
+  type TimelineTrack,
   type VectorEffect,
   type VectorEffectType,
+  VIEW_TRACK,
   type WarpMesh,
   type WidthPoint,
 } from '@photo/engine';
@@ -531,6 +533,33 @@ function FramesControl({ id, value }: { id: string; value: AnimationFrame[] }) {
   );
 }
 
+/** A video timeline's tracks: each layer's clip, in seconds (set by the agent for now). */
+function TracksControl({ id, value }: { id: string; value: TimelineTrack[] }) {
+  const t = useT();
+  if (!value.length) {
+    return (
+      <output id={id} className="text-xs text-muted-foreground">
+        {t('None')}
+      </output>
+    );
+  }
+  return (
+    <ul id={id} className="grid grid-cols-1 gap-1 text-xs tabular-nums">
+      {value.map((track) => (
+        <li
+          key={track.id}
+          className="flex items-baseline justify-between gap-2 whitespace-nowrap"
+        >
+          <span>{track.id === VIEW_TRACK ? t('View') : t('Layer')}</span>
+          <span className="text-muted-foreground">
+            {track.start ?? 0}–{track.end ?? '…'} s
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** What each setting of a text's styled range is called, in the order listed. */
 const RUN_LABELS: [keyof RunStyle, string][] = [
   ['font', msg('Font')],
@@ -842,6 +871,7 @@ const UNDER = new Set<PropSpec['type']>([
   'pins',
   'symbols',
   'frames',
+  'tracks',
   'runs',
   'asset',
   'landmarks',
@@ -1022,6 +1052,11 @@ export function PropControl({
           <FramesControl
             id={id}
             value={Array.isArray(value) ? (value as AnimationFrame[]) : []}
+          />
+        ) : spec.type === 'tracks' ? (
+          <TracksControl
+            id={id}
+            value={Array.isArray(value) ? (value as TimelineTrack[]) : []}
           />
         ) : spec.type === 'appearance' ? (
           <AppearanceControl

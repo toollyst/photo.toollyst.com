@@ -1497,6 +1497,31 @@ export const engine: Messages = {
   Dither: '디더링',
   'Mixes the GIF’s 256 colors in a fine pattern for smoother shades.':
     'GIF의 256색을 촘촘한 무늬로 섞어 색의 변화를 부드럽게 합니다.',
+  'Video timeline': '비디오 타임라인',
+  'A video, as Photoshop’s video timeline: each layer a clip that starts, ends, fades and moves, scales, turns or fades by its keyframes, the whole picture panned and zoomed; saved as an MP4 or an animated GIF. The pixels pass through.':
+    '포토샵의 비디오 타임라인처럼 레이어마다 시작하고 끝나고 페이드되는 클립이 되어 키프레임대로 움직이고 크기가 바뀌고 돌고 흐려지며, 그림 전체를 패닝하고 확대합니다. MP4나 애니메이션 GIF로 저장합니다. 픽셀은 그대로 지나갑니다.',
+  Tracks: '트랙',
+  'Each layer’s clip and keyframes, and the view’s pan and zoom.':
+    '레이어마다의 클립과 키프레임, 그리고 보기의 패닝과 확대입니다.',
+  Duration: '길이',
+  'Frame rate': '프레임 속도',
+  '12 fps': '12 fps',
+  '15 fps': '15 fps',
+  '24 fps': '24 fps',
+  '25 fps': '25 fps',
+  '30 fps': '30 fps',
+  '60 fps': '60 fps',
+  'Fade color': '페이드 색',
+  'What the view fades from and to.':
+    '보기가 페이드되어 들어오고 나가는 색입니다.',
+  'The video’s height; its width keeps the picture’s shape.':
+    '비디오의 높이입니다. 너비는 그림의 비율을 따릅니다.',
+  'Document size': '문서 크기',
+  '2160p': '2160p',
+  '1080p': '1080p',
+  '720p': '720p',
+  '480p': '480p',
+  MP4: 'MP4',
   'Filter gallery': '필터 갤러리',
   'Photoshop’s Filter Gallery: painted, drawn, sketched, textured and distorted looks made from the picture’s light, edges and colors.':
     '포토샵의 필터 갤러리: 그림의 밝기, 가장자리, 색으로 칠하고 그리고 스케치하고 질감을 입히고 왜곡한 모습을 만듭니다.',

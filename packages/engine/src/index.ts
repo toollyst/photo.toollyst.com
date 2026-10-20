@@ -455,6 +455,23 @@ export {
   type TextRun,
 } from './core/text-runs';
 export {
+  frameCount,
+  type KeyEase,
+  keyValue,
+  MAX_DURATION,
+  MAX_KEYS,
+  MAX_TRACKS,
+  type TimeKey,
+  type TimelineTrack,
+  TRACK_CHANNELS,
+  type TrackChannel,
+  type TrackState,
+  trackAt,
+  VIEW_TRACK,
+  type ViewState,
+  viewAt,
+} from './core/timeline';
+export {
   fillText,
   plainText,
   type TextVars,

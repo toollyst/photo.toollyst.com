@@ -150,6 +150,8 @@ export const tools: Messages = {
   '1 frame': '프레임 1개',
   '{count} frames': '프레임 {count}개',
   Animation: '애니메이션',
+  'Video timeline': '비디오 타임라인',
+  '{seconds} s video': '{seconds}초 비디오',
   '{count} artboards': '아트보드 {count}개',
   '{count} strokes': '획 {count}개',
   'Placed image': '놓은 이미지',
