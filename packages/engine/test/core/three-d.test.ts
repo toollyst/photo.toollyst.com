@@ -82,6 +82,37 @@ describe('3D', () => {
     expect(spanOf(front).width).toBeGreaterThan(spanOf(back).width * 1.2);
   });
 
+  it('draws the cap facing the eye over every side, however wide the shape', () => {
+    // Two small squares far apart, like letters of a word: the near one's
+    // sides come nearer than the middle of the front, yet the front hides them.
+    const word: PathData = [-450, 400].map((left) => ({
+      closed: true,
+      points: [
+        { x: left, y: -25 },
+        { x: left + 50, y: -25 },
+        { x: left + 50, y: 25 },
+        { x: left, y: 25 },
+      ],
+    }));
+    for (const perspective of [0, 40]) {
+      const faces = threeDFaces(
+        word,
+        { width: 900, height: 50 },
+        {
+          ...FLAT,
+          depth: 60,
+          rotateX: -22,
+          rotateY: -24,
+          perspective,
+        },
+      );
+      const front = faces[faces.length - 1];
+      // The front is the cap with both squares, and nothing comes after it.
+      expect(front.loops).toHaveLength(2);
+      expect(faces[0].loops).toHaveLength(2);
+    }
+  });
+
   it('revolves an open line around the left edge into a ring of faces', () => {
     const line: PathData = [
       {

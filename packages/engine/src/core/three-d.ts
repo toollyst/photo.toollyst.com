@@ -148,6 +148,8 @@ export function threeDFaces(
   const loops = outlineLoops(path);
   // Each face: its loops (a cap has its holes).
   const solids: Vec[][][] = [];
+  // A cap's side (+1 front, −1 back) by its face; sides have none.
+  const caps = new Map<Vec[][], 1 | -1>();
   if (settings.kind === 'revolve') {
     const axis = -size.width / 2 + settings.offset;
     const sweep = Math.max(1, Math.min(360, settings.revolve));
@@ -180,8 +182,13 @@ export function threeDFaces(
     const at = (z: number) =>
       closed.map(({ points }) => points.map((p): Vec => [p.x, p.y, z]));
     if (settings.kind === 'plane' || settings.cap) {
-      solids.push(at(half));
-      if (settings.kind === 'extrude') solids.push(at(-half));
+      const front = at(half);
+      solids.push(front);
+      if (settings.kind === 'extrude') {
+        const back = at(-half);
+        solids.push(back);
+        caps.set(front, 1).set(back, -1);
+      }
     }
     if (settings.kind === 'extrude' && half > 0) {
       for (const { points } of closed) {
@@ -219,6 +226,14 @@ export function threeDFaces(
   ]);
   const half = unit([toLight[0], toLight[1], toLight[2] + 1]);
 
+  // Whether a cap faces the eye: the whole solid lies behind the plane of
+  // the one that does, so it is drawn over everything; the other, under.
+  const facesEye = (side: 1 | -1) => {
+    const normal = turn([0, 0, side]);
+    const [x, y, z] = turn([0, 0, (side * settings.depth) / 2]);
+    const toEye: Vec = eye ? [-x, -y, eye - z] : [0, 0, 1];
+    return dot(normal, toEye) > 0;
+  };
   const faces: (ThreeDFace & { depth: number })[] = [];
   for (const solid of solids) {
     const turned = solid.map((loop) => loop.map(turn));
@@ -234,7 +249,13 @@ export function threeDFaces(
     );
     const shine =
       settings.highlight * Math.max(0, dot(normal, half)) ** 24 * diffuse;
-    const depth = all.reduce((sum, point) => sum + point[2], 0) / all.length;
+    const side = caps.get(solid);
+    const depth =
+      side === undefined
+        ? all.reduce((sum, point) => sum + point[2], 0) / all.length
+        : facesEye(side)
+          ? Number.POSITIVE_INFINITY
+          : Number.NEGATIVE_INFINITY;
     faces.push({
       loops: turned.map((loop) => loop.map(project)),
       light,
@@ -242,8 +263,8 @@ export function threeDFaces(
       depth,
     });
   }
-  // Farthest first: a painter's order.
-  faces.sort((a, b) => a.depth - b.depth);
+  // Farthest first: a painter's order (caps first or last, as they face).
+  faces.sort((a, b) => (a.depth === b.depth ? 0 : a.depth - b.depth));
   return faces.map(({ depth: _, ...face }) => face);
 }
 
