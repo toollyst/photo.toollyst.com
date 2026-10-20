@@ -454,3 +454,34 @@ describe('Knockout and Photoshop files', () => {
     });
   });
 });
+
+describe('Noise, glow technique and the satin contour in Photoshop files', () => {
+  it('go out and come back the same', () => {
+    const style = layerStyle({
+      styleShadow: true,
+      styleShadowNoise: 20,
+      styleGlow: true,
+      styleGlowTechnique: 'precise',
+      styleGlowNoise: 35,
+      styleInnerGlow: true,
+      styleInnerGlowNoise: 5,
+      styleSatin: true,
+      styleSatinContour: 'gaussian',
+    });
+    if (!style) throw new Error('no style');
+    const bytes = writePsdUint8Array({
+      ...FILE,
+      children: [{ ...square(), effects: styleToPsd(style, FILE) } as never],
+    });
+    const read = readPsd(bytes, {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as PsdFile;
+    const said: string[] = [];
+    const back = styleFromPsd(read.children?.[0]?.effects, FILE, (phrase) =>
+      said.push(phrase),
+    );
+    expect(said).toEqual([]);
+    expect(layerStyle(back ?? {})).toEqual(style);
+  });
+});

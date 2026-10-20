@@ -71,6 +71,14 @@ function contourFromPsd(
   return found ?? 'linear';
 }
 
+/** An effect's noise (the file's 0–1), when it has any. */
+const noiseFromPsd = (noise: number | undefined) =>
+  noise && noise > 0 ? { noise: Math.round(noise * 100) } : {};
+
+/** A satin's contour, kept when not Linear (its sheen as it was). */
+const satinContour = (contour: string) =>
+  contour === 'linear' ? {} : { contour };
+
 /** A preset contour as a file's: its name and its curve, 0–255. */
 function contourToPsd(name: string): PsdContour {
   const known = CONTOURS.find((each) => each === name) ?? 'linear';
@@ -150,6 +158,7 @@ export function styleFromPsd(
     spread: shadow.choke?.value ?? 0,
     blend: blendOf(shadow.blendMode, 'multiply'),
     contour: contourFromPsd(shadow.contour, skip),
+    ...noiseFromPsd(shadow.noise),
   });
   const glowOf = (glow: PsdGlow): GlowStyle => ({
     color: color(glow.color, '#ffffbe'),
@@ -158,6 +167,8 @@ export function styleFromPsd(
     spread: glow.choke?.value ?? 0,
     blend: blendOf(glow.blendMode, 'screen'),
     contour: contourFromPsd(glow.contour, skip),
+    ...noiseFromPsd(glow.noise),
+    ...(glow.technique === 'precise' ? { precise: true } : {}),
   });
 
   const style: LayerStyle = {};
@@ -253,6 +264,7 @@ export function styleFromPsd(
       distance: length(satin.distance),
       size: length(satin.size),
       invert: satin.invert !== false,
+      ...satinContour(contourFromPsd(satin.contour, skip)),
     };
   }
   const bevel = on(effects.bevel);
@@ -333,6 +345,7 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     choke: { units: 'Pixels', value: each.spread },
     useGlobalLight: false,
     contour: contourToPsd(each.contour),
+    noise: (each.noise ?? 0) / 100,
   });
   const glow = (each: GlowStyle): PsdGlow => ({
     ...shown(each.opacity, each.color),
@@ -340,6 +353,8 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     size: px(each.size),
     choke: { units: 'Pixels', value: each.spread },
     contour: contourToPsd(each.contour),
+    noise: (each.noise ?? 0) / 100,
+    technique: each.precise ? 'precise' : 'softer',
   });
   const { dropShadow, innerShadow, outerGlow, innerGlow, stroke } = style;
   const { gradientOverlay, satin, bevel } = style;
@@ -395,6 +410,7 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
         distance: px(satin.distance),
         size: px(satin.size),
         invert: satin.invert,
+        contour: contourToPsd(satin.contour ?? 'linear'),
       },
     }),
     ...(bevel && { bevel: bevelOf(bevel) }),

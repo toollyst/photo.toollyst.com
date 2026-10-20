@@ -96,6 +96,8 @@ export type PsdShadow = PsdEffect & {
   contour?: PsdContour;
   /** A drop shadow's Layer Knocks Out Drop Shadow. */
   layerConceals?: boolean;
+  /** 0–1. */
+  noise?: number;
 };
 
 export type PsdGlow = PsdEffect & {
@@ -104,6 +106,9 @@ export type PsdGlow = PsdEffect & {
   /** An inner glow's: from the edges or the center. */
   source?: 'edge' | 'center';
   contour?: PsdContour;
+  /** 0–1. */
+  noise?: number;
+  technique?: 'softer' | 'precise';
 };
 
 type PsdStroke = PsdEffect & {
@@ -146,6 +151,7 @@ export type PsdSatin = PsdEffect & {
   distance?: PsdUnits;
   angle?: number;
   invert?: boolean;
+  contour?: PsdContour;
 };
 
 /** A gradient's color stops, locations 0–4096. */
