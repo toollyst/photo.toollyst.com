@@ -622,6 +622,11 @@ export {
   takeFromLibrary,
 } from './shared-library';
 export {
+  replaceSky,
+  SKY_TOOL,
+  type SkyReplacement,
+} from './sky-replacement';
+export {
   addSlice,
   changeSlice,
   DEFAULT_SLICE_SCALES,
