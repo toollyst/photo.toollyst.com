@@ -417,6 +417,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'people',
+    name: 'People',
+    description:
+      'Faces found in your photos on this device, named once and suggested in the others; find photos by who is in them.',
+    on: 'photo',
+    group: 'library',
+    use: 'bar',
+  },
+  {
     id: 'actions',
     name: 'Actions',
     description:

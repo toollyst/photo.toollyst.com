@@ -23,6 +23,18 @@ export {
   forgetWork,
   setWorksKept,
 } from './model/manage';
+export {
+  findPeopleInPhotos,
+  forgetPerson,
+  keepPeople,
+  mergePeoplePersons,
+  nameFacesAs,
+  peopleByPhoto,
+  photoPeople,
+  removePeopleFaces,
+  renamePeoplePerson,
+  unnamePeopleFaces,
+} from './model/people';
 export { useWorkSaving } from './model/save-state';
 export { editWorks, syncWorkSettings } from './model/settings';
 export {

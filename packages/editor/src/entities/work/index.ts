@@ -5,6 +5,7 @@ export {
   readWorkAsset,
   readWorkCollections,
   readWorkDocument,
+  readWorkPeople,
   readWorkRecordOf,
   readWorkSnapshots,
   readWorkStacks,
@@ -12,6 +13,7 @@ export {
   removeWorkFiles,
   writeWork,
   writeWorkCollections,
+  writeWorkPeople,
   writeWorkStacks,
 } from './lib/repository';
 export { workThumbnail } from './lib/thumbnail';
@@ -24,6 +26,7 @@ export {
   saveCollections,
   useCollectionsStore,
 } from './model/collections';
+export { loadPeople, savePeople, usePeopleStore } from './model/people';
 export { loadStacks, saveStacks, useStacksStore } from './model/stacks';
 export {
   dropWork,

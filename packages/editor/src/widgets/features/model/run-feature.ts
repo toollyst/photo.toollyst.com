@@ -44,6 +44,7 @@ import {
   type EraseInput,
   editArtboard,
   expandLivePaint,
+  type FaceRef,
   type FaceSettings,
   type FeatureTargets,
   type FlipAxis,
@@ -242,6 +243,15 @@ import {
   syncPhotoSettings,
 } from '../../../features/sync-settings';
 import { transformAgain } from '../../../features/transform-again';
+import {
+  findPeopleInPhotos,
+  forgetPerson,
+  mergePeoplePersons,
+  nameFacesAs,
+  removePeopleFaces,
+  renamePeoplePerson,
+  unnamePeopleFaces,
+} from '../../../features/works';
 
 import { playActionOn } from './play-action';
 
@@ -358,6 +368,19 @@ export type FeatureInputs = {
         };
       }
     | { remove: string };
+  /**
+   * People view: faces looked for in photos (`ids`, all with none; again
+   * with `again`), faces named or unnamed or taken out, a person renamed,
+   * people merged into one, or one forgotten.
+   */
+  people:
+    | { find: { ids?: string[]; again?: boolean } }
+    | { name: { faces: FaceRef[]; name: string } }
+    | { unname: FaceRef[] }
+    | { remove: FaceRef[] }
+    | { rename: { person: string; name: string } }
+    | { merge: { from: string[]; into: string } }
+    | { forget: string };
   libraries:
     | { save: { ids?: string[] | null; kinds?: LibraryKind[] | null } }
     | { use: string[] | null }
@@ -734,6 +757,19 @@ const RUNNERS: Runners = {
     const action = savedAction(input.play);
     if (!action) throw new Error(`There is no action ${input.play}.`);
     return playOnPhoto(photo.id, action);
+  },
+  people: (_target, input) => {
+    if ('find' in input) return findPeopleInPhotos(input.find);
+    if ('name' in input) return nameFacesAs(input.name.faces, input.name.name);
+    if ('unname' in input) return unnamePeopleFaces(input.unname);
+    if ('remove' in input) return removePeopleFaces(input.remove);
+    if ('rename' in input) {
+      return renamePeoplePerson(input.rename.person, input.rename.name);
+    }
+    if ('merge' in input) {
+      return mergePeoplePersons(input.merge.from, input.merge.into);
+    }
+    return forgetPerson(input.forget);
   },
   libraries: ({ photo }, input) => {
     if ('save' in input) {

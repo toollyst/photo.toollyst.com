@@ -100,6 +100,8 @@ export const features: Messages = {
   Libraries: '라이브러리',
   'Swatches and text and graphic styles kept on this device, saved from one photo and used in any other.':
     '견본과 글자·그래픽 스타일을 이 기기에 두고, 한 사진에서 저장해 다른 사진에서 씁니다.',
+  'Faces found in your photos on this device, named once and suggested in the others; find photos by who is in them.':
+    '이 기기에서 사진 속 얼굴을 찾습니다. 한 번 이름을 붙이면 다른 사진에서도 제안하고, 누가 있는지로 사진을 찾습니다.',
   Actions: '액션',
   'Edits recorded by name, as they are made or from the last undo steps, and played again on this photo or on many, open or in Recent (Batch).':
     '편집을 이름으로 기록합니다. 하면서 기록하거나 마지막 실행 취소 단계에서 가져오고, 이 사진이나 열린 사진·최근 작업 여러 장에 다시 재생합니다(일괄 처리).',

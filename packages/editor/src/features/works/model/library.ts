@@ -15,6 +15,7 @@ import {
   NO_INFO,
   type PhotoFilter,
   type PhotoInfo,
+  peopleIn,
   readTrack,
   removeCollection as removeFrom,
   renameCollection as renameIn,
@@ -32,6 +33,7 @@ import {
 } from '../../../entities/photo';
 import {
   loadCollections,
+  loadPeople,
   loadWorks,
   putWork,
   readWorkAsset,
@@ -118,7 +120,10 @@ export async function libraryPhotos(): Promise<LibraryPhoto[]> {
         .map(fromPhoto),
     )),
   ];
-  return listed.sort((a, b) => b.updatedAt - a.updatedAt);
+  const people = await loadPeople();
+  return listed
+    .map((item) => ({ ...item, people: peopleIn(people, item.id) }))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 /** The photos a filter finds (Lightroom's library filter), newest first. */

@@ -1,4 +1,4 @@
-import { renderEngine } from '@photo/engine';
+import { type FoundFace, renderEngine } from '@photo/engine';
 
 import { cdnConfig } from '../config/cdn';
 
@@ -15,3 +15,11 @@ import { cdnConfig } from '../config/cdn';
  */
 export const findFaces = (image: ImageBitmap): Promise<number[][]> =>
   renderEngine.findFaces(image, cdnConfig.mediapipe);
+
+/**
+ * Who the faces in a picture are (handed over): each face's box (0–1 of
+ * the picture) and the face recognition model's vector, to tell whether
+ * two are one person. Faces too small to tell are left out.
+ */
+export const findIdentities = (image: ImageBitmap): Promise<FoundFace[]> =>
+  renderEngine.findIdentities(image, cdnConfig.mediapipe);

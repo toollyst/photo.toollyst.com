@@ -1,7 +1,9 @@
 import {
   type Collection,
+  type PeopleIndex,
   type PhotoStack,
   readCollections,
+  readPeople,
   readSnapshots,
   readStacks,
   type SavedDocument,
@@ -148,3 +150,17 @@ export const readWorkStacks = async (): Promise<PhotoStack[]> =>
 
 export const writeWorkStacks = (stacks: readonly PhotoStack[]) =>
   files().write(STACKS, JSON.stringify(stacks));
+
+/*
+ * People (Lightroom's People view): the faces found in the photos, by work
+ * id, and who each is once named; kept on this device only:
+ *   library/people.json
+ */
+
+const PEOPLE = 'library/people.json';
+
+export const readWorkPeople = async (): Promise<PeopleIndex> =>
+  readPeople(await readJson(PEOPLE));
+
+export const writeWorkPeople = (people: PeopleIndex) =>
+  files().write(PEOPLE, JSON.stringify(people));
