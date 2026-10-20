@@ -64,6 +64,13 @@ export const editorPhoto: Messages = {
     '그런 다음 {name} 파일을 다시 놓으면 그 소리가 비디오에 들어갑니다.',
   'This browser can’t play this sound. Try an MP3, M4A or WAV file.':
     '이 브라우저는 이 소리를 재생할 수 없습니다. MP3, M4A, WAV 파일로 해 보세요.',
+  'Then drop {name} again to set its text in that font.':
+    '그런 다음 {name} 파일을 다시 놓으면 그 글꼴로 글자를 쓸 수 있습니다.',
+  'Added the font {name}': '{name} 글꼴을 더했습니다',
+  'This photo’s text can use the font now.':
+    '이제 이 사진의 글자에 이 글꼴을 쓸 수 있습니다.',
+  'This file isn’t a font this app can draw. Try a TTF, OTF or WOFF file.':
+    '이 앱이 그릴 수 있는 글꼴 파일이 아닙니다. TTF, OTF, WOFF 파일로 해 보세요.',
   'Opened the first {count} pages of {name}':
     '{name}의 처음 {count}쪽을 열었습니다',
   'It is not a PDF file, it is locked, or it is damaged. The first PDF needs a connection.':

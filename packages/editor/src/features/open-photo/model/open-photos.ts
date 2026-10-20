@@ -39,6 +39,7 @@ import { heicToJpeg } from '../lib/heic';
 import { rawToPng } from '../lib/raw';
 import { isTiff, tiffToPng } from '../lib/tiff';
 import { openAudioFiles } from './open-audio';
+import { isFontFile, openFontFiles } from './open-font';
 import { isPdfFile, openPdfFiles } from './open-pdf';
 import { isPsdFile, openPsdFiles } from './open-psd';
 import { isSvgFile, openSvgFiles } from './open-svg';
@@ -183,7 +184,8 @@ async function openProjects(files: File[]): Promise<string[]> {
  * photo with its layers, an SVG file as a canvas with its drawing as
  * layers, a Photoshop file (.psd) as a canvas with its layers, a PDF as a
  * canvas a page with its drawing as layers, a video as a canvas with its
- * clip; a sound goes on the photo shown, on its video timeline. Returns
+ * clip; a sound goes on the photo shown, on its video timeline, and a font
+ * file is held by it for its text. Returns
  * the new photo ids.
  */
 export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
@@ -195,6 +197,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const psds = all.filter(isPsdFile);
   const pdfs = all.filter(isPdfFile);
   const sounds = all.filter(isAudioFile);
+  const fonts = all.filter(isFontFile);
   const videos = all.filter((file) => isVideoFile(file) && !isAudioFile(file));
   const list = all.filter(
     (file) =>
@@ -205,7 +208,8 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
       !isPsdFile(file) &&
       !isPdfFile(file) &&
       !isVideoFile(file) &&
-      !isAudioFile(file),
+      !isAudioFile(file) &&
+      !isFontFile(file),
   );
   const opened = [
     ...(await openProjects(projects)),
@@ -218,6 +222,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
     await openLuts(luts);
     await openSwatches(swatchFiles);
     await openAudioFiles(sounds);
+    await openFontFiles(fonts);
     return opened;
   }
   const supported = list.filter(
@@ -322,6 +327,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   await openLuts(luts);
   await openSwatches(swatchFiles);
   await openAudioFiles(sounds);
+  await openFontFiles(fonts);
   return [...opened, ...photos.map((photo) => photo.id)];
 }
 
@@ -385,6 +391,10 @@ const OPENABLE_EXTENSIONS = [
   '.aac',
   '.ogg',
   '.flac',
+  '.ttf',
+  '.otf',
+  '.woff',
+  '.woff2',
 ];
 
 /**

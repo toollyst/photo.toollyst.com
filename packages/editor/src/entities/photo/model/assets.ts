@@ -1,4 +1,4 @@
-import { renderEngine } from '@photo/engine';
+import { readFontFilesWith, renderEngine } from '@photo/engine';
 import type { PhotoRef } from '@photo/platform';
 
 import type { AssetPart } from '../../../shared/lib/asset-part';
@@ -46,6 +46,9 @@ export function addAsset(blob: Blob, id: string = crypto.randomUUID()): string {
 
 /** An asset's file, or null when it is not here. */
 export const assetBlob = (id: string): Blob | null => blobs.get(id) ?? null;
+
+// Text in a font file the photo holds measures with it on this thread too.
+readFontFilesWith(assetBlob);
 
 /** Lets assets go: nothing uses them any more. */
 export function forgetAssets(ids: Iterable<string>) {

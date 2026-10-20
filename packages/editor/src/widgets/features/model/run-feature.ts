@@ -91,6 +91,7 @@ import {
   removeComp,
   removeCount,
   removeDataSet,
+  removeFontFile,
   removeGuides,
   removeSlices,
   removeVariable,
@@ -233,6 +234,7 @@ import {
   saveToSharedLibrary,
   takeFromSharedLibrary,
 } from '../../../features/libraries';
+import { openFont } from '../../../features/open-photo';
 import {
   downloadBook,
   downloadPrint,
@@ -386,6 +388,8 @@ export type FeatureInputs = {
     | { rename: { person: string; name: string } }
     | { merge: { from: string[]; into: string } }
     | { forget: string };
+  /** A font file to hold, or the id of one to let go (not while text uses it). */
+  'font-files': { file: File } | { remove: string };
   libraries:
     | { save: { ids?: string[] | null; kinds?: LibraryKind[] | null } }
     | { use: string[] | null }
@@ -780,6 +784,10 @@ const RUNNERS: Runners = {
     }
     return forgetPerson(input.forget);
   },
+  'font-files': ({ photo }, input) =>
+    'file' in input
+      ? openFont(input.file, input.file.name, photo.id)
+      : edit(photo.id, (now) => removeFontFile(now, input.remove)),
   libraries: ({ photo }, input) => {
     if ('save' in input) {
       return saveToSharedLibrary(

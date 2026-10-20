@@ -93,6 +93,11 @@ export const OPENABLE_IMAGE_ACCEPT = [
   '.aac',
   '.ogg',
   '.flac',
+  // Font files, for the text of the photo shown.
+  '.ttf',
+  '.otf',
+  '.woff',
+  '.woff2',
 ].join(',');
 
 const THUMBNAIL_SIZE = 176;

@@ -417,6 +417,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'font-files',
+    name: 'Fonts',
+    description:
+      'Font files the photo holds (TTF, OTF, WOFF) for its text: any font you have, drawn, outlined and exported as the app’s own.',
+    on: 'photo',
+    group: 'library',
+    use: 'bar',
+  },
+  {
     id: 'people',
     name: 'People',
     description:

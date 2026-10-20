@@ -97,6 +97,9 @@ export const features: Messages = {
   Slices: '분할 영역',
   'Parts saved as files of their own: a box, or what a layer draws, from the finished picture or the layer alone, at the sizes and formats set (1x, 2x …).':
     '일부를 따로 파일로 저장합니다: 상자, 또는 레이어가 그린 곳을 완성된 그림이나 그 레이어만으로, 정한 크기와 형식(1x, 2x …)으로.',
+  Fonts: '글꼴',
+  'Font files the photo holds (TTF, OTF, WOFF) for its text: any font you have, drawn, outlined and exported as the app’s own.':
+    '사진이 가진 글꼴 파일(TTF, OTF, WOFF)로 글자를 씁니다. 가진 어떤 글꼴이든 앱의 글꼴처럼 그리고, 윤곽으로 바꾸고, 내보냅니다.',
   Libraries: '라이브러리',
   'Swatches and text and graphic styles kept on this device, saved from one photo and used in any other.':
     '견본과 글자·그래픽 스타일을 이 기기에 두고, 한 사진에서 저장해 다른 사진에서 씁니다.',
