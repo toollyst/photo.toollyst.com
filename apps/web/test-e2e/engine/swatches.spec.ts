@@ -186,3 +186,42 @@ test('swatches go out as an .ase file and come in from one, by the tool or paste
     ['Paper', '#fafafa', false],
   ]);
 });
+
+test('a harmony rule adds a color group, and its colors go on layers', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const shape = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#000000',
+    placement: box(0, 0, 1, 1),
+  });
+  const made = (await call(page, 'swatches', {
+    ...BLANK,
+    kind: 'swatch',
+    action: 'set',
+    swatch: { color: '#ff0000', harmony: 'complementary' },
+  })) as { ids: string[] };
+  expect(made.ids).toHaveLength(5);
+  const { library } = (await photoOf(page)) as {
+    library: { swatches: { id: string; color: string; group?: string }[] };
+  };
+  expect(
+    library.swatches.every(
+      (swatch) => swatch.group === 'Complementary #ff0000',
+    ),
+  ).toBe(true);
+  // Red's complement on the painter's wheel: green.
+  const complement = library.swatches[3];
+  await call(page, 'swatches', {
+    ...BLANK,
+    kind: 'swatch',
+    action: 'apply',
+    id: complement.id,
+    to: { layers: [shape.stepId] },
+  });
+  const [color] = await colorsAt(page, [[0.5, 0.5]]);
+  expect(color[1]).toBeGreaterThan(color[0] + 60);
+  expect(color[1]).toBeGreaterThan(color[2] + 60);
+});
