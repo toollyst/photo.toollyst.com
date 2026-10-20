@@ -44,7 +44,27 @@ export type PhotoInfo = {
   caption: string | null;
   creator: string | null;
   copyright: string | null;
+  /**
+   * Where the person says it was taken (Lightroom's Map): over what its
+   * file says. Left out when they said nothing.
+   */
+  location?: GeoPoint;
 };
+
+/** A place on Earth, in degrees: north and east are positive. */
+export type GeoPoint = { latitude: number; longitude: number };
+
+/** A place as kept: in range, to about 10 cm; null when it is none. */
+export function readGeoPoint(raw: unknown): GeoPoint | null {
+  if (!isObject(raw)) return null;
+  const { latitude, longitude } = raw;
+  if (typeof latitude !== 'number' || typeof longitude !== 'number') {
+    return null;
+  }
+  if (!(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180)) return null;
+  const round = (value: number) => Math.round(value * 1e6) / 1e6;
+  return { latitude: round(latitude), longitude: round(longitude) };
+}
 
 export const NO_INFO: PhotoInfo = {
   rating: 0,
@@ -85,7 +105,7 @@ export type FileMetadata = {
   /** When it was taken, as the camera wrote it: "2026-09-29T18:35:12". */
   taken?: string;
   /** Where, in degrees: north and east are positive. */
-  gps?: { latitude: number; longitude: number };
+  gps?: GeoPoint;
   title?: string;
   caption?: string;
   creator?: string;
@@ -145,8 +165,11 @@ export function readInfo(raw: unknown): PhotoInfo {
     caption: textOf(raw.caption, INFO_TEXTS.caption),
     creator: textOf(raw.creator, INFO_TEXTS.creator),
     copyright: textOf(raw.copyright, INFO_TEXTS.copyright),
+    ...located(readGeoPoint(raw.location)),
   };
 }
+
+const located = (location: GeoPoint | null) => (location ? { location } : {});
 
 /** Whether the person said nothing about it. */
 export const isEmptyInfo = (info: PhotoInfo) =>
@@ -169,6 +192,8 @@ export type InfoChange = {
   caption?: string | null;
   creator?: string | null;
   copyright?: string | null;
+  /** Where it was taken; null takes the person's place off (its file's shows). */
+  location?: GeoPoint | null;
 };
 
 /** What is said about a photo after a change. */
@@ -190,6 +215,7 @@ export function changeInfo(info: PhotoInfo, change: InfoChange): PhotoInfo {
   for (const key of Object.keys(INFO_TEXTS) as InfoText[]) {
     if (change[key] !== undefined) next[key] = change[key];
   }
+  if (change.location !== undefined) next.location = change.location;
   return readInfo(next);
 }
 
@@ -204,6 +230,27 @@ export function shownText(
     if (text) shown[key] = text;
   }
   return shown;
+}
+
+/** Where a photo was taken: where the person says, else where its file says. */
+export const placeOf = (
+  info: PhotoInfo,
+  file: FileMetadata | null,
+): GeoPoint | null => info.location ?? file?.gps ?? null;
+
+const EARTH_KM = 6371.0088;
+
+/** The distance between two places along the Earth, in km (haversine). */
+export function distanceKm(a: GeoPoint, b: GeoPoint): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.latitude - a.latitude) * rad;
+  const dLon = (b.longitude - a.longitude) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.latitude * rad) *
+      Math.cos(b.latitude * rad) *
+      Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
 // Finding photos.
@@ -254,6 +301,10 @@ export type PhotoFilter = {
   /** Taken from, to (inclusive), as its file says; a photo with no date doesn't match. */
   takenFrom?: number;
   takenTo?: number;
+  /** Has a place (true), or none (false): Lightroom's tagged and untagged. */
+  located?: boolean;
+  /** Taken within `km` of a place (a saved location, as a smart collection). */
+  near?: GeoPoint & { km: number };
 };
 
 const DAY_MS = 86_400_000;
@@ -349,6 +400,17 @@ function rulesOf(
       );
     });
   }
+  if (filter.located !== undefined) {
+    const { located: wanted } = filter;
+    rules.push((item) => (placeOf(item.info, item.file) !== null) === wanted);
+  }
+  if (filter.near) {
+    const { near } = filter;
+    rules.push((item) => {
+      const place = placeOf(item.info, item.file);
+      return place !== null && distanceKm(place, near) <= near.km;
+    });
+  }
   return rules;
 }
 
@@ -407,6 +469,10 @@ export function readFilter(raw: unknown): PhotoFilter {
     filter.keywords = uniqueKeywords(raw.keywords.filter(isString));
   }
   if (typeof raw.edited === 'boolean') filter.edited = raw.edited;
+  if (typeof raw.located === 'boolean') filter.located = raw.located;
+  const near = isObject(raw.near) ? readGeoPoint(raw.near) : null;
+  const km = isObject(raw.near) ? Number(raw.near.km) : Number.NaN;
+  if (near && km > 0 && Number.isFinite(km)) filter.near = { ...near, km };
   if (isString(raw.text) && raw.text.trim()) filter.text = raw.text.trim();
   if (isString(raw.camera) && raw.camera.trim()) {
     filter.camera = raw.camera.trim();

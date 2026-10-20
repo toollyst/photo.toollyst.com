@@ -319,6 +319,14 @@ export {
   pencilFlow,
 } from './freehand';
 export {
+  geotagItems,
+  MAX_TRACK_POINTS,
+  readTrack,
+  TRACK_GAP,
+  type TrackPoint,
+  trackPlace,
+} from './geotag';
+export {
   addMeshLines,
   changeMeshPoint,
   createGradientMesh,
@@ -381,9 +389,11 @@ export {
   cleanKeyword,
   collectionItems,
   collectWorks,
+  distanceKm,
   type FileMetadata,
   type Flag,
   filterItems,
+  type GeoPoint,
   INFO_TEXTS,
   type InfoChange,
   type InfoText,
@@ -399,8 +409,10 @@ export {
   NO_INFO,
   type PhotoFilter,
   type PhotoInfo,
+  placeOf,
   readCollections,
   readFilter,
+  readGeoPoint,
   readInfo,
   removeCollection,
   renameCollection,
