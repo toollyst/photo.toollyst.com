@@ -1,0 +1,101 @@
+import { expect, test } from '../fixtures';
+import {
+  addLayer,
+  box,
+  colorsAt,
+  newCanvas,
+  type Point,
+  setValues,
+  start,
+} from './agent';
+
+/*
+ * A cut-out made to sit in a new background, as an agent does it: on the
+ * cut-out's layer, Match grain makes it as grainy as the background under
+ * it, and Light wrap spills the background's light over its edge. Both
+ * read the picture under the layer, no model.
+ */
+
+/** The spread of the red of `points`: how grainy they are. */
+async function spread(page: Parameters<typeof colorsAt>[0], points: Point[]) {
+  const reds = (await colorsAt(page, points)).map(([red]) => red);
+  const mean = reds.reduce((sum, red) => sum + red, 0) / reds.length;
+  return Math.sqrt(
+    reds.reduce((sum, red) => sum + (red - mean) ** 2, 0) / reds.length,
+  );
+}
+
+test('match grain makes a clean box on a layer as grainy as the photo under it', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#808080');
+  await addLayer(page, 'layer:grain', { amount: 100, size: 1, seed: 3 });
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#606060',
+    placement: box(0.25, 0.25, 0.5, 0.5),
+  });
+  // A grid of points in the box, and as many on the photo round it.
+  const grid = (x0: number, y0: number): Point[] =>
+    Array.from({ length: 100 }, (_, i) => [
+      x0 + (i % 10) * 0.01 + 0.0013,
+      y0 + Math.floor(i / 10) * 0.01 + 0.0013,
+    ]);
+  const inBox = grid(0.4, 0.4);
+  const outside = grid(0.03, 0.03);
+  const grainy = await spread(page, outside);
+  expect(grainy).toBeGreaterThan(4);
+  expect(await spread(page, inBox)).toBeLessThan(1);
+
+  const { stepId } = await addLayer(
+    page,
+    'layer:match-grain',
+    null,
+    layerId as string,
+  );
+  const matched = await spread(page, inBox);
+  expect(matched).toBeGreaterThan(grainy * 0.6);
+  expect(matched).toBeLessThan(grainy * 1.5);
+  // Its color stays its own, on the whole.
+  const reds = (await colorsAt(page, inBox)).map(([red]) => red);
+  const mean = reds.reduce((sum, red) => sum + red, 0) / reds.length;
+  expect(Math.abs(mean - 0x60)).toBeLessThan(8);
+
+  await setValues(page, stepId as string, { amount: 0 });
+  expect(await spread(page, inBox)).toBeLessThan(1);
+});
+
+test('light wrap spills a white background’s light over a black box’s edge', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffffff');
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#000000',
+    placement: box(0.25, 0.25, 0.5, 0.5),
+  });
+  // Just inside the box's left edge (100 px), 6 px in, and its middle.
+  const POINTS: Point[] = [
+    [101 / 400, 0.5],
+    [106 / 400, 0.5],
+    [0.5, 0.5],
+  ];
+  const before = await colorsAt(page, POINTS);
+  expect(before.every(([red]) => red < 10)).toBe(true);
+  await addLayer(
+    page,
+    'layer:light-wrap',
+    { amount: 100, width: 2, softness: 2 },
+    layerId as string,
+  );
+  const [edge, inside, middle] = await colorsAt(page, POINTS);
+  expect(edge[0]).toBeGreaterThan(120);
+  expect(inside[0]).toBeLessThan(edge[0]);
+  expect(inside[0]).toBeGreaterThan(5);
+  expect(middle[0]).toBeLessThan(5);
+  // The white round the box as it was.
+  const [[red, green, blue]] = await colorsAt(page, [[0.1, 0.5]]);
+  expect(Math.min(red, green, blue)).toBeGreaterThan(250);
+});
