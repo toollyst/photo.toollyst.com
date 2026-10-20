@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { Stroke } from '../../src/core/types';
 import {
+  alphaMiddle,
   FLAT_PLANE,
   isFlatPlane,
+  movedAlpha,
   type PlaneEdges,
   planeFromCorners,
+  planeMover,
   planeSources,
   readAt,
   sourcesBox,
@@ -143,5 +146,34 @@ describe('planes from corners', () => {
   it('refuses corners that cross or fold', () => {
     expect(planeFromCorners([0, 0, 1, 1, 1, 0, 0, 1])).toBeNull();
     expect(planeFromCorners([0, 0, 1, 0])).toBeNull();
+  });
+});
+
+describe('an area moved along a plane', () => {
+  /** A square of alpha 255, `side` px, its top left at (x, y), on W × H. */
+  const square = (x: number, y: number, side: number) => {
+    const alpha = new Uint8Array(W * H);
+    for (let j = y; j < y + side; j++)
+      alpha.fill(255, j * W + x, j * W + x + side);
+    return alpha;
+  };
+  const count = (alpha: Uint8Array) =>
+    alpha.reduce((sum, a) => sum + (a > 127 ? 1 : 0), 0);
+
+  it('finds its middle', () => {
+    expect(alphaMiddle(square(10, 20, 10), W)).toEqual([15, 25]);
+    expect(alphaMiddle(new Uint8Array(W * H), W)).toBeNull();
+  });
+
+  it('moves as it is on the picture itself, and grows coming nearer on a floor', () => {
+    const area = square(95, 25, 10);
+    const flat = planeMover(FLAT_PLANE, [100, 30], [100, 80], W, H);
+    const shifted = movedAlpha(area, W, H, flat as NonNullable<typeof flat>);
+    expect(alphaMiddle(shifted, W)?.[1]).toBeCloseTo(80, 0);
+    expect(count(shifted)).toBe(100);
+    const floor = planeMover(FLOOR, [100, 30], [100, 80], W, H);
+    const nearer = movedAlpha(area, W, H, floor as NonNullable<typeof floor>);
+    // About twice as wide where the floor is, and deeper too.
+    expect(count(nearer)).toBeGreaterThan(300);
   });
 });

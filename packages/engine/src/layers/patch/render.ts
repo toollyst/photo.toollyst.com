@@ -10,6 +10,16 @@ import {
   type PixelBox,
   type Pixels,
 } from '../../retouch/pixels';
+import {
+  alphaMiddle,
+  isFlatPlane,
+  movedAlpha,
+  type PixelPoint,
+  planeMover,
+  readAt,
+  sourcesBox,
+  sourcesIn,
+} from '../../retouch/plane';
 import type { LayerRenderer } from '../define';
 import type { patch } from './spec';
 
@@ -74,6 +84,25 @@ function throughAlpha(pixels: Pixels, alpha: Uint8Array): Pixels {
   return { ...pixels, data };
 }
 
+/** The picture brought to `box` along the plane; clear where nothing comes. */
+function alongPlane(
+  picture: CanvasImageSource,
+  box: PixelBox,
+  mover: (point: PixelPoint) => PixelPoint,
+  width: number,
+  height: number,
+): Pixels {
+  const sources = sourcesIn(box, mover);
+  const from = sourcesBox(sources, width, height);
+  return from
+    ? readAt(read(picture, from), from, sources, box)
+    : {
+        width: box.width,
+        height: box.height,
+        data: new Uint8ClampedArray(box.width * box.height * 4),
+      };
+}
+
 export const renderPatch: LayerRenderer<typeof patch.props> = async (
   input,
   props,
@@ -100,8 +129,23 @@ export const renderPatch: LayerRenderer<typeof patch.props> = async (
   const dx = Math.round((props.byX / 100) * short);
   const dy = Math.round((props.byY / 100) * short);
   const moving = props.mode !== 'patch';
+  // On a plane (Vanishing Point) the area goes along it from its middle,
+  // growing or shrinking as the plane does there.
+  const plane = { top: props.planeTop, bottom: props.planeBottom };
+  const middle = isFlatPlane(plane) ? null : alphaMiddle(area, width);
+  const there: PixelPoint | null = middle && [middle[0] + dx, middle[1] + dy];
+  const mover =
+    middle &&
+    there &&
+    (moving
+      ? planeMover(plane, middle, there, width, height)
+      : planeMover(plane, there, middle, width, height));
   // Where the result lands, and how far from it the picture is read.
-  const landing = moving ? shifted(area, width, height, dx, dy) : area;
+  const landing = !moving
+    ? area
+    : mover
+      ? movedAlpha(area, width, height, mover)
+      : shifted(area, width, height, dx, dy);
   const take = moving ? { dx: -dx, dy: -dy } : { dx, dy };
   const picture = samplePicture(input, props.sample, context);
   // What the landed patch meets: the picture, filled where it was moved from.
@@ -139,11 +183,9 @@ export const renderPatch: LayerRenderer<typeof patch.props> = async (
   const box = bounds && clipBox(padded(bounds, 2), width, height);
   if (!box) return out;
   const dest = read(met, box);
-  const source = read(picture, {
-    ...box,
-    x: box.x + take.dx,
-    y: box.y + take.dy,
-  });
+  const source = mover
+    ? alongPlane(picture, box, mover, width, height)
+    : read(picture, { ...box, x: box.x + take.dx, y: box.y + take.dy });
   const own = cropOf(hole, width, box);
   const made = props.adapt === 'copy' ? source : healPatch(dest, source, own);
   // Only the patch, fading in at the mask's soft edge.

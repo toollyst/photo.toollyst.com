@@ -66,6 +66,52 @@ export function planeHomography(
   ]);
 }
 
+/** A point of the picture, in pixels. */
+export type PixelPoint = [number, number];
+
+/**
+ * Along the plane, from `to` back to `from` (pixels): where any point
+ * comes from when what is at `from` goes to `to`. Its place on the plane
+ * moves by the same step, so it comes from farther or nearer, bigger or
+ * smaller, as the plane is there. Null for a plane that can't be seen.
+ */
+export function planeMover(
+  plane: PlaneEdges,
+  from: PixelPoint,
+  to: PixelPoint,
+  width: number,
+  height: number,
+): ((point: PixelPoint) => PixelPoint) | null {
+  const map = planeHomography(plane, width, height);
+  const back = map && invertHomography(map);
+  if (!map || !back) return null;
+  const [fu, fv] = applyHomography(back, from[0], from[1]);
+  const [tu, tv] = applyHomography(back, to[0], to[1]);
+  const du = fu - tu;
+  const dv = fv - tv;
+  return ([x, y]) => {
+    const [u, v] = applyHomography(back, x, y);
+    return applyHomography(map, u + du, v + dv);
+  };
+}
+
+/** Where each pixel in `box` comes from, by `mover`: pixel centers, x, y each. */
+export function sourcesIn(
+  box: PixelBox,
+  mover: (point: PixelPoint) => PixelPoint,
+): Float64Array {
+  const out = new Float64Array(box.width * box.height * 2);
+  for (let y = 0; y < box.height; y++) {
+    for (let x = 0; x < box.width; x++) {
+      const [px, py] = mover([box.x + x + 0.5, box.y + y + 0.5]);
+      const i = (y * box.width + x) * 2;
+      out[i] = px;
+      out[i + 1] = py;
+    }
+  }
+  return out;
+}
+
 /**
  * Where each pixel in `box` reads from, for a stroke on the plane: the
  * pixel's place on the plane, moved along it as far as the stroke's source
@@ -80,32 +126,14 @@ export function planeSources(
   height: number,
 ): Float64Array | null {
   if (!stroke.from || stroke.points.length < 2) return null;
-  const map = planeHomography(plane, width, height);
-  const back = map && invertHomography(map);
-  if (!map || !back) return null;
-  const [fu, fv] = applyHomography(
-    back,
-    stroke.from.x * width,
-    stroke.from.y * height,
+  const mover = planeMover(
+    plane,
+    [stroke.from.x * width, stroke.from.y * height],
+    [stroke.points[0] * width, stroke.points[1] * height],
+    width,
+    height,
   );
-  const [su, sv] = applyHomography(
-    back,
-    stroke.points[0] * width,
-    stroke.points[1] * height,
-  );
-  const du = fu - su;
-  const dv = fv - sv;
-  const out = new Float64Array(box.width * box.height * 2);
-  for (let y = 0; y < box.height; y++) {
-    for (let x = 0; x < box.width; x++) {
-      const [u, v] = applyHomography(back, box.x + x + 0.5, box.y + y + 0.5);
-      const [px, py] = applyHomography(map, u + du, v + dv);
-      const i = (y * box.width + x) * 2;
-      out[i] = px;
-      out[i + 1] = py;
-    }
-  }
-  return out;
+  return mover && sourcesIn(box, mover);
 }
 
 /** The pixels a list of sources reads, one more each way, inside the picture. */
@@ -186,6 +214,55 @@ export function readAt(
     out.data[o + 1] = g / a;
     out.data[o + 2] = b / a;
     out.data[o + 3] = a;
+  }
+  return out;
+}
+
+/** The middle of an alpha (0–255) over a `width`-wide picture, weighed by it; null when clear. */
+export function alphaMiddle(
+  alpha: Uint8Array,
+  width: number,
+): PixelPoint | null {
+  let sum = 0;
+  let sx = 0;
+  let sy = 0;
+  for (let i = 0; i < alpha.length; i++) {
+    const a = alpha[i];
+    if (!a) continue;
+    sum += a;
+    sx += a * ((i % width) + 0.5);
+    sy += a * (Math.floor(i / width) + 0.5);
+  }
+  return sum ? [sx / sum, sy / sum] : null;
+}
+
+/** An alpha (0–255) moved by `mover`: each pixel takes it from where it comes from, read between pixels. */
+export function movedAlpha(
+  alpha: Uint8Array,
+  width: number,
+  height: number,
+  mover: (point: PixelPoint) => PixelPoint,
+): Uint8Array {
+  const out = new Uint8Array(alpha.length);
+  const at = (x: number, y: number) =>
+    x < 0 || y < 0 || x >= width || y >= height ? 0 : alpha[y * width + x];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [sx, sy] = mover([x + 0.5, y + 0.5]);
+      const fx = sx - 0.5;
+      const fy = sy - 0.5;
+      if (!(fx > -1 && fy > -1 && fx < width && fy < height)) continue;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const u = fx - x0;
+      const v = fy - y0;
+      out[y * width + x] = Math.round(
+        at(x0, y0) * (1 - u) * (1 - v) +
+          at(x0 + 1, y0) * u * (1 - v) +
+          at(x0, y0 + 1) * (1 - u) * v +
+          at(x0 + 1, y0 + 1) * u * v,
+      );
+    }
   }
   return out;
 }
