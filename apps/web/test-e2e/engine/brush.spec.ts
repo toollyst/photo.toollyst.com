@@ -212,3 +212,61 @@ test('a brush defined from a bar paints the bar, and a dual brush cuts into a li
   expect(line.some(([r]) => r > 200)).toBe(true);
   expect(line.some(([r]) => r < 60)).toBe(true);
 });
+
+test('a pattern’s texture cuts the paint, in its mode, and noise speckles a soft edge', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const row = (y: number) =>
+    colorsAt(
+      page,
+      Array.from({ length: 80 }, (_, k): [number, number] => [
+        0.15 + (k / 80) * 0.3,
+        y,
+      ]),
+    );
+  // A checker as the texture: the paint is gone in its dark squares.
+  const striped = await paint(page, [stroke([0.1, 0.3, 0.9, 0.3], 10)], {
+    hardness: 100,
+    texture: 'checker',
+    textureScale: 5,
+    textureDepth: 100,
+    textureMode: 'subtract',
+  });
+  const cut = await row(0.3);
+  expect(cut.some(([, g]) => g > 240)).toBe(true);
+  expect(cut.some(([, g]) => g < 20)).toBe(true);
+  // Inverted, the paint is where the gaps were.
+  await call(page, 'remove', { photoId: null, id: striped.stepId });
+  await paint(page, [stroke([0.1, 0.3, 0.9, 0.3], 10)], {
+    hardness: 100,
+    texture: 'checker',
+    textureScale: 5,
+    textureDepth: 100,
+    textureMode: 'subtract',
+    textureInvert: true,
+  });
+  const flipped = await row(0.3);
+  const painted = (colors: number[][]) => colors.map(([, g]) => g < 128);
+  expect(
+    painted(flipped).filter((on, k) => on === painted(cut)[k]).length,
+  ).toBeLessThan(20);
+
+  // A soft tip with noise (dabs far apart, one at the middle): its edge
+  // is speckled, no half paint there.
+  await paint(page, [stroke([0.1, 0.75, 0.9, 0.75], 20, '#000000')], {
+    hardness: 0,
+    spacing: 400,
+    noise: true,
+  });
+  const edge = await colorsAt(
+    page,
+    Array.from({ length: 30 }, (_, k): [number, number] => [
+      0.5 + (k % 10) / 400,
+      0.75 - 0.06 - Math.floor(k / 10) / 200,
+    ]),
+  );
+  expect(edge.some(([r]) => r < 40)).toBe(true);
+  expect(edge.some(([r]) => r > 215)).toBe(true);
+});
