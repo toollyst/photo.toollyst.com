@@ -255,6 +255,35 @@ test('a radial fill’s focal point: its first color off the middle, the same in
   expect(Math.abs(svg.colors[0][0] - nearFocus[0])).toBeLessThan(40);
 });
 
+test('a freeform gradient: each color where it is put, blended between; a picture in SVG', async ({
+  page,
+}) => {
+  await canvas(page);
+  await framed(page, {
+    strokeWidth: 0,
+    fillStyle: 'freeform',
+    fillPoints: [
+      { x: 0.1, y: 0.1, color: '#ff0000', spread: 40 },
+      { x: 0.9, y: 0.1, color: '#00ff00', spread: 40 },
+      { x: 0.5, y: 0.9, color: '#0000ff', spread: 40 },
+    ],
+  });
+  // The square is 100 to 300 px: the three points, inside it.
+  const POINTS: Point[] = [
+    [0.27, 0.27],
+    [0.73, 0.27],
+    [0.5, 0.73],
+  ];
+  const [r, g, b] = await colorsAt(page, POINTS);
+  expect(red(r)).toBe(true);
+  expect(green(g)).toBe(true);
+  expect(blue(b)).toBe(true);
+  const svg = await svgAt(page, POINTS);
+  expect(svg.text).toContain('<image');
+  expect(red(svg.colors[0])).toBe(true);
+  expect(blue(svg.colors[2])).toBe(true);
+});
+
 const pathOps = (
   page: Page,
   stepId: string,
