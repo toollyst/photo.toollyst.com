@@ -1,3 +1,5 @@
+import { noiseRamp } from '../core/noise-gradient';
+import { withStops } from '../layers/paint';
 import type { GlowStyle, GradientStyle, LayerStyle } from '../layers/style';
 import type { Alpha } from '../style/alpha';
 import { bevelMasks, satinMask } from '../style/bevel';
@@ -14,7 +16,7 @@ import {
 } from '../style/effects';
 import { createCanvas } from './canvas';
 import { drawnBox } from './drawn';
-import { fieldCanvas, rampOf } from './gradient-field';
+import { fieldCanvas, rampCanvas, rampOf } from './gradient-field';
 import { builtInTile, patternPaint } from './pattern';
 
 /*
@@ -90,42 +92,58 @@ function gradientPaint(
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
   const scale = gradient.scale / 100;
-  const [first, last] = gradient.reverse
-    ? [gradient.to, gradient.from]
-    : [gradient.from, gradient.to];
-  if (gradient.style === 'radial') {
-    const radius = (Math.hypot(box.width, box.height) / 2) * scale;
-    const paint = context.createRadialGradient(cx, cy, 0, cx, cy, radius);
-    paint.addColorStop(0, first);
-    paint.addColorStop(1, last);
-    return paint;
-  }
+  const along = gradient.stops ?? [
+    { at: 0, color: gradient.from },
+    { at: 1, color: gradient.to },
+  ];
+  const colors = gradient.reverse
+    ? along.map((stop) => ({ at: 1 - stop.at, color: stop.color })).reverse()
+    : along;
   const radians = (gradient.angle * Math.PI) / 180;
   const dx = Math.cos(radians);
   const dy = -Math.sin(radians);
-  if (gradient.style === 'angle' || gradient.style === 'diamond') {
-    // Drawn once over the canvas, from the box's middle.
-    const field = fieldCanvas(
-      context.canvas.width,
-      context.canvas.height,
-      {
-        shape: gradient.style,
-        cx,
-        cy,
-        direction: Math.atan2(dy, dx),
-        length: (Math.hypot(box.width, box.height) / 2) * scale,
-      },
-      [
-        { at: 0, color: first },
-        { at: 1, color: last },
-      ],
-    );
-    const pattern = context.createPattern(field, 'no-repeat');
-    if (pattern) return pattern;
-  }
+  const diagonal = Math.hypot(box.width, box.height) / 2;
   // Long enough to cross the box along the angle.
   const half =
     ((Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2) * scale;
+  if (
+    gradient.noise ||
+    gradient.style === 'angle' ||
+    gradient.style === 'diamond'
+  ) {
+    // Drawn once over the canvas, from the box's middle: a noise
+    // gradient's ramp in every style, angle and diamond in its colors.
+    const field = {
+      shape: gradient.style,
+      cx,
+      cy,
+      direction: Math.atan2(dy, dx),
+      length:
+        gradient.style === 'linear' || gradient.style === 'reflected'
+          ? half
+          : diagonal * scale,
+    };
+    const { width, height } = context.canvas;
+    let canvas: OffscreenCanvas;
+    if (gradient.noise) {
+      const ramp = noiseRamp(gradient.noise);
+      canvas = rampCanvas(
+        width,
+        height,
+        field,
+        gradient.reverse ? reversedRamp(ramp) : ramp,
+      );
+    } else canvas = fieldCanvas(width, height, field, colors);
+    const pattern = context.createPattern(canvas, 'no-repeat');
+    if (pattern) return pattern;
+  }
+  if (gradient.style === 'radial') {
+    const radius = diagonal * scale;
+    return withStops(
+      context.createRadialGradient(cx, cy, 0, cx, cy, radius),
+      colors,
+    );
+  }
   const paint = context.createLinearGradient(
     cx - dx * half,
     cy - dy * half,
@@ -133,14 +151,21 @@ function gradientPaint(
     cy + dy * half,
   );
   if (gradient.style === 'reflected') {
-    paint.addColorStop(0, last);
-    paint.addColorStop(0.5, first);
-    paint.addColorStop(1, last);
-  } else {
-    paint.addColorStop(0, first);
-    paint.addColorStop(1, last);
+    // Its start in the middle, its end at both ends.
+    return withStops(paint, [
+      ...colors.map((stop) => ({ at: 0.5 - stop.at / 2, color: stop.color })),
+      ...colors.map((stop) => ({ at: 0.5 + stop.at / 2, color: stop.color })),
+    ]);
   }
-  return paint;
+  return withStops(paint, colors);
+}
+
+/** A ramp's 256 colors end to start. */
+function reversedRamp(ramp: Uint8ClampedArray): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(ramp.length);
+  for (let i = 0; i < 256; i++)
+    out.set(ramp.subarray(i * 4, i * 4 + 4), (255 - i) * 4);
+  return out;
 }
 
 type OverlayPaint = {

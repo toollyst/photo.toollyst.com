@@ -282,6 +282,7 @@ export {
   type MeasurePoint,
 } from './core/measure';
 export type { PuppetMode } from './core/mls';
+export type { NoiseGradient } from './core/noise-gradient';
 export {
   type ColorStop,
   colorAt,

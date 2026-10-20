@@ -4,6 +4,7 @@ import {
   type BlendIfChannel,
   isFullRange,
 } from '../core/blend-if';
+import type { NoiseGradient } from '../core/noise-gradient';
 import {
   type ColorStop,
   type GradientStop,
@@ -20,6 +21,12 @@ import type {
 } from '../style/bevel';
 import { CONTOURS } from '../style/contour';
 import { BLEND_MODES } from './define';
+import {
+  gradientTypeOf,
+  noiseGradientOf,
+  noiseGradientValues,
+  prefixedNoiseProps,
+} from './noise-gradient';
 import { PATTERN_OPTIONS } from './pattern/spec';
 
 /*
@@ -250,6 +257,10 @@ const overlay = on('styleOverlay');
 const bevel = on('styleBevel');
 const satin = on('styleSatin');
 const gradient = on('styleGradient');
+const gradientNoise = (values: Record<string, unknown>) =>
+  gradient(values) && values.styleGradientType === 'noise';
+const gradientSolid = (values: Record<string, unknown>) =>
+  gradient(values) && values.styleGradientType !== 'noise';
 const pattern = on('stylePattern');
 const blendIf = on('styleBlendIf');
 const strokeFill =
@@ -520,16 +531,27 @@ export const STYLE_PROPS = {
     hint: 'Paints what is on this layer with a gradient.',
     default: false,
   }),
+  styleGradientType: gradientTypeOf(gradient),
   styleGradientFrom: prop.color({
     label: 'Gradient start',
     default: '#000000',
-    visible: gradient,
+    alpha: true,
+    visible: gradientSolid,
   }),
   styleGradientTo: prop.color({
     label: 'Gradient end',
     default: '#ffffff',
-    visible: gradient,
+    alpha: true,
+    visible: gradientSolid,
   }),
+  styleGradientStops: prop.stops({
+    label: 'Gradient colors',
+    hint: 'Colors between the start and end colors, each at its place along the gradient.',
+    default: [],
+    ends: ['styleGradientFrom', 'styleGradientTo'],
+    visible: gradientSolid,
+  }),
+  ...prefixedNoiseProps('styleGradient', gradientNoise),
   styleGradientStyle: prop.select({
     label: 'Gradient style',
     default: 'linear',
@@ -920,6 +942,10 @@ export type OverlayStyle = { color: string; opacity: number; blend: string };
 export type GradientStyle = {
   from: string;
   to: string;
+  /** All its colors along it (`gradientStops`), when more than the two ends. */
+  stops?: GradientStop[];
+  /** A noise gradient instead of its colors. */
+  noise?: NoiseGradient;
   style: 'linear' | 'radial' | 'reflected' | 'angle' | 'diamond';
   /** Degrees, counterclockwise from the right: 90 runs from the bottom up. */
   angle: number;
@@ -1073,9 +1099,19 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
     };
   }
   if (v.styleGradient && v.styleGradientOpacity > 0) {
+    const noise = noiseGradientOf(v, 'styleGradient');
+    const between = noise
+      ? []
+      : gradientStops(
+          v.styleGradientFrom,
+          v.styleGradientStops,
+          v.styleGradientTo,
+        );
     style.gradientOverlay = {
       from: v.styleGradientFrom,
       to: v.styleGradientTo,
+      ...(between.length > 2 ? { stops: between } : {}),
+      ...(noise ? { noise } : {}),
       style: v.styleGradientStyle as GradientStyle['style'],
       angle: v.styleGradientAngle,
       scale: v.styleGradientScale,
@@ -1261,6 +1297,13 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleGradient: true,
       styleGradientFrom: gradientOverlay.from,
       styleGradientTo: gradientOverlay.to,
+      ...(gradientOverlay.stops && {
+        styleGradientFrom: stopsAsEnds(gradientOverlay.stops).from,
+        styleGradientTo: stopsAsEnds(gradientOverlay.stops).to,
+        styleGradientStops: stopsAsEnds(gradientOverlay.stops).stops,
+      }),
+      ...(gradientOverlay.noise &&
+        noiseGradientValues(gradientOverlay.noise, 'styleGradient')),
       styleGradientStyle: gradientOverlay.style,
       styleGradientAngle: gradientOverlay.angle,
       styleGradientScale: gradientOverlay.scale,
