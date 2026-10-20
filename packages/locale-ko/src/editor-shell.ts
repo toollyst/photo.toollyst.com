@@ -233,4 +233,6 @@ export const editorShell: Messages = {
   'Select a thing by drawing a box or brushing over it':
     '상자를 그리거나 브러시로 칠해 물체 선택',
   'Select what is near or far': '가까운 곳이나 먼 곳 선택',
+  'Who is who': '같은 사람 찾기',
+  'Find the same person across your photos': '여러 사진에서 같은 사람 찾기',
 };

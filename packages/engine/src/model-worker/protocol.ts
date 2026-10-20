@@ -16,6 +16,14 @@ export type TensorData =
   | { data: Float32Array; dims: readonly number[]; type?: 'float32' }
   | { data: BigInt64Array; dims: readonly number[]; type: 'int64' };
 
+/** A face a picture has, as the face recognition model sees it. */
+export type FoundFace = {
+  /** Its box, 0–1 of the picture. */
+  box: { x: number; y: number; width: number; height: number };
+  /** Its direction (`FACE_VECTOR_LENGTH` numbers, length 1). */
+  vector: number[];
+};
+
 /** Where MediaPipe Tasks Vision loads from (the app's CDN config). */
 export type FaceRuntime = { module: string; wasm: string };
 
@@ -64,6 +72,13 @@ export type ModelWorkerRequest =
   | { type: 'faces'; id: number; image: ImageBitmap; runtime: FaceRuntime }
   /** The people in a picture (transferred): `PeopleFound`. */
   | { type: 'people'; id: number; image: ImageBitmap }
+  /** Who is in a picture (transferred): each face's box and vector. */
+  | {
+      type: 'identities';
+      id: number;
+      image: ImageBitmap;
+      runtime: FaceRuntime;
+    }
   /** Where MediaPipe loads from, for what the render worker's layers ask. */
   | { type: 'runtime'; mediapipe: FaceRuntime };
 

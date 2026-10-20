@@ -388,6 +388,30 @@ export const SAM21_TINY: ModelEntry = {
   ],
 };
 
+/**
+ * SFace (OpenCV Zoo, Apache-2.0): a MobileFaceNet that gives a face (set
+ * upright at 112 px by its eyes, nose and mouth) 128 numbers; faces of one
+ * person point the same way. What Lightroom's People view groups by.
+ */
+export const SFACE: ModelEntry = {
+  id: 'sface-2021dec-f32-1',
+  item: 'identity',
+  model: 'SFace (2021 Dec)',
+  license: 'Apache-2.0',
+  licenseUrl:
+    'https://huggingface.co/opencv/face_recognition_sface/blob/3d7082438a6e4551e840c9b2bb60b71e8da4b524/LICENSE',
+  runner: 'onnx',
+  files: [
+    {
+      name: 'model.onnx',
+      url: 'https://huggingface.co/opencv/face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524/face_recognition_sface_2021dec.onnx',
+      sha256:
+        '0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79',
+      bytes: 38_696_353,
+    },
+  ],
+};
+
 /** Every item, in the order a list of downloads shows them. */
 export const MODEL_ITEMS: readonly ModelItem[] = [
   {
@@ -445,6 +469,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Select a thing by drawing a box or brushing over it',
     features: ['Object Selection Tool', 'Select Objects'],
     models: [SAM21_TINY],
+  },
+  {
+    id: 'identity',
+    name: 'Who is who',
+    does: 'Find the same person across your photos',
+    features: ['People View'],
+    models: [SFACE],
   },
   {
     id: 'depth',

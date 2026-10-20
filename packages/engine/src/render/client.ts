@@ -1,6 +1,7 @@
 import type { Size } from '../core/types';
 import type {
   FaceRuntime,
+  FoundFace,
   ModelWorkerMessage,
   ModelWorkerRequest,
 } from '../model-worker/protocol';
@@ -311,6 +312,25 @@ export const renderEngine = {
         reject,
       });
       postModels({ type: 'faces', id, image, runtime }, [image]);
+    });
+  },
+
+  /**
+   * Who is in a picture (handed over: the caller no longer has it): each
+   * face's box and vector, found in the model worker (faces by MediaPipe
+   * loaded from `runtime`, vectors by the `identity` model).
+   */
+  findIdentities(
+    image: ImageBitmap,
+    runtime: FaceRuntime,
+  ): Promise<FoundFace[]> {
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+      modelPending.set(id, {
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+      postModels({ type: 'identities', id, image, runtime }, [image]);
     });
   },
 

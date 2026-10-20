@@ -591,6 +591,18 @@ export {
   isPlainShape,
 } from './layers/face/field';
 export {
+  alignFace,
+  FACE_INPUT,
+  FACE_VECTOR_LENGTH,
+  type FivePoints,
+  faceSimilarity,
+  fivePoints,
+  SAME_PERSON,
+  type Similarity,
+  similarity,
+  unitVector,
+} from './layers/face/identity';
+export {
   CHIN,
   FACE_LANDMARKS,
   FACE_POINT_COUNT,
@@ -682,6 +694,7 @@ export {
 export { THREE_D_KEYS } from './layers/three-d';
 export { MAX_VIDEO_LENGTH } from './layers/video/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
+export type { FoundFace } from './model-worker/protocol';
 export {
   BIREFNET_LITE,
   canRun,

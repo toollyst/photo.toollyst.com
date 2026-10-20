@@ -1,5 +1,6 @@
 import { findFaces, forgetFaces } from './faces';
 import { answerModel, connectModels, modelFiles } from './files';
+import { findIdentities } from './identities';
 import { dropSession, openModel, runModel } from './onnx';
 import { findPeople, forgetPeople } from './people';
 import type {
@@ -87,6 +88,20 @@ scope.onmessage = async ({ data }) => {
     case 'faces':
       try {
         const value = await findFaces(data.image, data.runtime);
+        scope.postMessage({ type: 'reply', id: data.id, value });
+      } catch (error) {
+        scope.postMessage({
+          type: 'reply',
+          id: data.id,
+          error: message(error),
+        });
+      } finally {
+        data.image.close();
+      }
+      break;
+    case 'identities':
+      try {
+        const value = await findIdentities(data.image, data.runtime);
         scope.postMessage({ type: 'reply', id: data.id, value });
       } catch (error) {
         scope.postMessage({
