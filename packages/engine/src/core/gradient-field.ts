@@ -13,13 +13,14 @@ export const isFieldShape = (shape: unknown): shape is FieldShape =>
   FIELD_SHAPES.includes(shape as FieldShape);
 
 export type GradientField = {
-  shape: FieldShape;
+  /** The canvas's own two too, for a gradient whose colors are a ramp (a noise gradient). */
+  shape: FieldShape | 'linear' | 'radial';
   /** Its center, in pixels. */
   cx: number;
   cy: number;
   /** The direction it runs (angle: where it starts), radians, clockwise from the right as the canvas turns. */
   direction: number;
-  /** Pixels from the center to the end color (reflected, diamond). */
+  /** Pixels from the center to the end color (reflected, diamond, radial; linear runs as far back to its start). */
   length: number;
 };
 
@@ -36,6 +37,9 @@ export function fieldAt(field: GradientField, x: number, y: number): number {
   }
   const along = dx * cos + dy * sin;
   const length = Math.max(1e-6, field.length);
+  if (field.shape === 'radial') return Math.min(1, Math.hypot(dx, dy) / length);
+  if (field.shape === 'linear')
+    return Math.max(0, Math.min(1, (along / length + 1) / 2));
   if (field.shape === 'reflected') return Math.min(1, Math.abs(along) / length);
   const across = -dx * sin + dy * cos;
   return Math.min(1, (Math.abs(along) + Math.abs(across)) / length);

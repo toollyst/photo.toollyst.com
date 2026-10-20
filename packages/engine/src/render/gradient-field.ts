@@ -21,9 +21,19 @@ export function fieldCanvas(
   field: GradientField,
   stops: readonly GradientStop[],
 ): OffscreenCanvas {
+  return rampCanvas(width, height, field, rampOf(stops));
+}
+
+/** A see-through canvas of `width` × `height` with the field painted in a ramp's 256 colors. */
+export function rampCanvas(
+  width: number,
+  height: number,
+  field: GradientField,
+  ramp: Uint8ClampedArray,
+): OffscreenCanvas {
   const [canvas, context] = createCanvas(width, height);
   const pixels = context.createImageData(canvas.width, canvas.height);
-  paintField(pixels.data, canvas.width, canvas.height, field, rampOf(stops));
+  paintField(pixels.data, canvas.width, canvas.height, field, ramp);
   context.putImageData(pixels, 0, 0);
   return canvas;
 }

@@ -847,6 +847,30 @@ export const engine: Messages = {
   'Fill type': '채우기 유형',
   'Gradient end': '그라데이션 끝 색',
   'Gradient colors': '그라데이션 중간 색',
+  'Gradient type': '그라데이션 종류',
+  'Solid runs through its colors; noise picks colors at random within ranges.':
+    '색 지정은 정한 색을 차례로 지나고, 노이즈는 범위 안에서 색을 무작위로 고릅니다.',
+  'Solid colors': '색 지정',
+  'Smooth at 0; many sharp bands of color at 100.':
+    '0이면 부드럽고, 100이면 선명한 색 띠가 많습니다.',
+  'Color model': '색 모델',
+  HSB: 'HSB',
+  Lab: 'Lab',
+  'Channel 1 from': '채널 1 시작',
+  'Channel 1 to': '채널 1 끝',
+  'Channel 2 from': '채널 2 시작',
+  'Channel 2 to': '채널 2 끝',
+  'Channel 3 from': '채널 3 시작',
+  'Channel 3 to': '채널 3 끝',
+  'Red, hue or lightness': '빨강, 색조 또는 밝기',
+  'Green, saturation or a': '초록, 채도 또는 a',
+  'Blue, brightness or b': '파랑, 명도 또는 b',
+  'Restrict colors': '색 제한',
+  'Keeps the colors from oversaturating.': '색이 지나치게 짙어지지 않게 합니다.',
+  'Add transparency': '투명도 추가',
+  Variation: '변형',
+  'Another number picks other random colors (Randomize).':
+    '다른 숫자를 넣으면 다른 무작위 색이 됩니다(무작위화).',
   'Colors between the fill and the gradient end, each at its place along the gradient.':
     '채우기 색과 그라데이션 끝 색 사이에 들어가는 색입니다. 색마다 그라데이션 위의 자리가 있습니다.',
   'Colors between the start and end colors, each at its place along the gradient.':
