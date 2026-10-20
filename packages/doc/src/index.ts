@@ -115,6 +115,7 @@ export {
   MAX_BOOK_PAGES,
   normalizeBookSettings,
 } from './book';
+export { CHANNEL_VIEWS, channelView } from './channel-view';
 export {
   addPixelChannels,
   type CalcSource,
