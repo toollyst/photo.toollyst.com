@@ -772,6 +772,11 @@ const CAPABILITIES: {
   },
   { what: 'a virtual copy of a photo', tool: 'virtual_copy' },
   {
+    what: 'stacks of photos, by hand or by capture time',
+    tool: 'stacks',
+    names: ['"stack"', '"auto"', '"top"', '"expand"', 'seconds'],
+  },
+  {
     what: 'look at a photo, or a part of it',
     tool: 'render_photo',
     names: ['longestSide', 'region'],

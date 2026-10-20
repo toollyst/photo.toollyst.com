@@ -22,6 +22,7 @@ import { recentTools } from './recent';
 import { retouchTools } from './retouch';
 import { sharedLibraryTools } from './shared-library';
 import { sliceTools } from './slices';
+import { stackTools } from './stacks';
 import { swatchTools } from './swatches';
 import { textTools } from './text';
 import { variableTools } from './variables';
@@ -60,5 +61,6 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...actionTools(deps),
     ...recentTools(deps),
     ...libraryTools(deps),
+    ...stackTools(deps),
   ],
 });

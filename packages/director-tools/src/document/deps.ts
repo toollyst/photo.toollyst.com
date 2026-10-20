@@ -16,6 +16,7 @@ import type {
   PhotoDocument,
   PhotoInfo,
   PhotoPorts,
+  PhotoStack,
   Snapshot,
   SyncPart,
 } from '@photo/doc';
@@ -223,6 +224,10 @@ export type Library = {
     context: ToolContext,
     collections: Collection[],
   ): Promise<void>;
+  /** The stacks of photos (works), as kept. */
+  stacks(context: ToolContext): Promise<PhotoStack[]>;
+  /** Keeps the stacks as given. */
+  saveStacks(context: ToolContext, stacks: PhotoStack[]): Promise<void>;
   /** An open photo's snapshots, oldest first. */
   snapshots(context: ToolContext, photoId: string): Snapshot[];
   /** Keeps an open photo's snapshots as given. */

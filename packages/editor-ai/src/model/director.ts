@@ -34,6 +34,7 @@ import {
   keepCollections,
   keepPhotoSnapshots,
   keepSharedLibrary,
+  keepStacks,
   layerFrame,
   loadWorks,
   measureSelection,
@@ -48,6 +49,7 @@ import {
   photoMetadata,
   photoPorts,
   photoSnapshots,
+  photoStacks,
   playActionOn,
   proposedDocument,
   removeAction,
@@ -337,6 +339,8 @@ const documentDeps: DocumentDeps = {
   metadata: (_context, id) => photoMetadata(id),
   collections: () => photoCollections(),
   saveCollections: (_context, collections) => keepCollections(collections),
+  stacks: () => photoStacks(),
+  saveStacks: (_context, stacks) => keepStacks(stacks),
   snapshots: (_context, photoId) => photoSnapshots(photoId),
   saveSnapshots(_context, photoId, snapshots) {
     keepPhotoSnapshots(photoId, snapshots);

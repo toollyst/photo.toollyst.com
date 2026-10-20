@@ -27,6 +27,7 @@ import {
   type PhotoAction,
   type PhotoDocument,
   type PhotoInfo,
+  type PhotoStack,
   type PrintSettings,
   placedItems,
   printPages,
@@ -204,6 +205,7 @@ export type MemoryWindow = DocumentDeps &
     /** What each open photo's file says, by photo. */
     files: Map<string, FileMetadata>;
     collections_: Collection[];
+    stacks_: PhotoStack[];
     snapshots_: Map<string, Snapshot[]>;
     /** Auto Sync as set; null when off. */
     autoSync_: AutoSync | null;
@@ -308,6 +310,7 @@ export function createMemoryWindow(
     info: new Map(),
     files: new Map(),
     collections_: [],
+    stacks_: [],
     snapshots_: new Map(),
     autoSync_: null,
     measured: [],
@@ -470,6 +473,10 @@ export function createMemoryWindow(
     collections: async () => window.collections_,
     async saveCollections(_context, collections) {
       window.collections_ = collections;
+    },
+    stacks: async () => window.stacks_,
+    async saveStacks(_context, stacks) {
+      window.stacks_ = stacks;
     },
     snapshots: (_context, photoId) => window.snapshots_.get(photoId) ?? [],
     saveSnapshots(_context, photoId, snapshots) {
