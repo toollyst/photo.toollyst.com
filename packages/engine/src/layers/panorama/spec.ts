@@ -31,6 +31,20 @@ export const panorama = defineLayer({
       hint: 'Blends across the seams and evens out the shots’ exposure. Off cuts sharp at the seams.',
       default: true,
     }),
+    boundaryWarp: prop.number({
+      label: 'Boundary warp',
+      hint: 'Bends the panorama so its ragged edge fills the rectangle, keeping what cropping would cut off. 100 fills it all.',
+      unit: '%',
+      min: 0,
+      max: 100,
+      step: 1,
+      default: 0,
+    }),
+    fillEdges: prop.boolean({
+      label: 'Fill edges',
+      hint: 'Fills the clear edges the shots leave from the picture itself, so nothing is cropped off.',
+      default: false,
+    }),
     crop: prop.boolean({
       label: 'Crop to fill',
       hint: 'Crops off the clear edges the shots leave.',

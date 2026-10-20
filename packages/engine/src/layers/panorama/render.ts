@@ -1,5 +1,7 @@
 import { createCanvas, fitScale } from '../../render/canvas';
+import { boundaryWarp, cropToFilled } from '../../stack/boundary-warp';
 import type { Gray } from '../../stack/features';
+import { fillEdges } from '../../stack/fill-edges';
 import {
   type PanoramaLayout,
   type Pixels,
@@ -80,11 +82,24 @@ export const renderPanorama: LayerRenderer<typeof panorama.props> = (
   const { minX, minY, maxX, maxY } = panoramaBounds(full);
   // The full-size panorama must fit in a canvas; the preview shrinks alike.
   const fit = fitScale((maxX - minX) / scale, (maxY - minY) / scale);
-  const out = stitch(
+  const warp = props.boundaryWarp / 100;
+  let out = stitch(
     shots.map(({ shot, width, height }) => pixelsOf(shot, width, height)),
     full,
-    { scale: fit, blend: props.blend, crop: props.crop },
+    {
+      scale: fit,
+      blend: props.blend,
+      crop: props.crop && !warp && !props.fillEdges,
+    },
   );
+  if (warp) {
+    status('Warping the edges…');
+    out = boundaryWarp(out, warp);
+  }
+  if (props.fillEdges) {
+    status('Filling the edges…');
+    out = fillEdges(out);
+  } else if (props.crop && warp) out = cropToFilled(out);
   const [canvas, context] = createCanvas(out.width, out.height);
   const image = context.createImageData(out.width, out.height);
   image.data.set(out.data);

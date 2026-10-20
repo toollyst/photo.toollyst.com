@@ -1894,6 +1894,14 @@ export const engine: Messages = {
   'Blend images together': '이미지 혼합',
   'Blends across the seams and evens out the shots’ exposure. Off cuts sharp at the seams.':
     '이음매를 섞고 사진들의 노출을 고르게 합니다. 끄면 이음매에서 그대로 자릅니다.',
+  'Boundary warp': '경계 변형',
+  'Bends the panorama so its ragged edge fills the rectangle, keeping what cropping would cut off. 100 fills it all.':
+    '파노라마의 들쭉날쭉한 가장자리가 사각형을 채우도록 휘어, 자르면 잃을 부분을 지킵니다. 100이면 모두 채웁니다.',
+  'Warping the edges…': '가장자리를 휘는 중…',
+  'Fill edges': '가장자리 채우기',
+  'Fills the clear edges the shots leave from the picture itself, so nothing is cropped off.':
+    '사진들이 남기는 빈 가장자리를 사진 자체의 내용으로 채워, 잘라 낼 것이 없게 합니다.',
+  'Filling the edges…': '가장자리를 채우는 중…',
   'Crops off the clear edges the shots leave.':
     '사진들이 남기는 빈 가장자리를 잘라 냅니다.',
   Cylindrical: '원통형',
