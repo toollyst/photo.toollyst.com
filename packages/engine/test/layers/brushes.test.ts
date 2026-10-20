@@ -219,6 +219,36 @@ describe('a brushed outline in a vector file', () => {
       vectorPlan([job({ ...LINE, brushType: 'calligraphic' })]).parts[0].type,
     ).toBe('vector');
   });
+
+  it('bends artwork painted with a gradient, a pattern or a freeform as a picture', () => {
+    const painted = (props: Record<string, unknown>): StepJob[] => [
+      {
+        ...DOT_JOBS[0],
+        layers: [
+          {
+            ...DOT_JOBS[0].layers[0],
+            props: { ...DOT_JOBS[0].layers[0].props, ...props },
+          },
+        ],
+      },
+    ];
+    for (const fillStyle of ['gradient', 'radial', 'pattern', 'freeform']) {
+      const jobs = painted({ fillStyle, fillEnd: '#ffff00' });
+      expect(isVectorArt(jobs), fillStyle).toBe(false);
+      expect(vectorArt(jobs, IMAGE), fillStyle).toBeNull();
+      const art = { ...LINE, brushType: 'art', brushArt: 'dot' };
+      expect(vectorPlan([job(art, { dot: jobs })]).parts[0].type).toBe(
+        'picture',
+      );
+    }
+    const stroked = painted({
+      stroke: '#000000',
+      strokeWidth: 2,
+      strokeGradient: 'within',
+    });
+    expect(isVectorArt(stroked)).toBe(false);
+    expect(isVectorArt(painted({ fillStyle: 'solid' }))).toBe(true);
+  });
 });
 
 describe('a brushed outline expanded', () => {

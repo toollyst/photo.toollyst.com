@@ -122,7 +122,8 @@ function vectorOf(job: StepJob): RefLayer | null {
 /**
  * Whether the steps that draw a layer (a brush's artwork) are vector
  * artwork drawn from their props alone (shapes and paths, not text, whose
- * outlines load), all of it, so they can be bent as vectors.
+ * outlines load) in flat colors, all of it, so they can be bent as
+ * vectors. Gradients, patterns and freeform fills are bent as a picture.
  */
 export function isVectorArt(jobs: StepJob[] | undefined): boolean {
   if (!jobs?.length) return false;
@@ -135,10 +136,33 @@ export function isVectorArt(jobs: StepJob[] | undefined): boolean {
         part.type !== 'picture' &&
         !part.clip &&
         (part.type === 'vector' ? [part.layer] : part.layers).every(
-          (layer: BoardLayer) => drawn(layer) && !layer.clip,
+          (layer: BoardLayer) =>
+            drawn(layer) && !layer.clip && paintsFlat(layer),
         ),
     )
   );
+}
+
+/** Any size: what a layer's marks paint with does not depend on it. */
+const SOME_SIZE = { width: 1000, height: 1000 };
+
+/**
+ * Whether a layer's vector marks paint flat colors only, which a brush can
+ * bend and recolor as vectors (not a gradient, a pattern or a freeform
+ * fill, nor what only the canvas paints).
+ */
+function paintsFlat(layer: LayerData) {
+  const vector = getLayerSpec(layer.kind)?.vector;
+  const props = propsOf(layer);
+  if (!vector || !props) return false;
+  return vector
+    .draw(props, SOME_SIZE)
+    .marks.every(
+      (mark) =>
+        !mark.painted &&
+        (mark.fill.type === 'color' || mark.fill.type === 'none') &&
+        !mark.stroke?.gradient,
+    );
 }
 
 /**
