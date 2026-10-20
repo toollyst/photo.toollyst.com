@@ -1,6 +1,13 @@
 import { boxBlur } from '../core/box-blur';
+import { decodeTip, type Tip, tipAt } from '../core/brush-tip';
 import { patternTile } from '../core/pattern';
-import type { BrushBlend, BrushTexture, Stroke } from '../core/types';
+import type {
+  Brush,
+  BrushBlend,
+  BrushTexture,
+  DualBlend,
+  Stroke,
+} from '../core/types';
 import { type Dab, strokeDabs } from './dabs';
 
 /*
@@ -89,18 +96,60 @@ export function textureAt(
   return sum / weight;
 }
 
+/** How much of a sampled tip covers a pixel `dx`, `dy` from its middle: its longer side is the dab's size. */
+export function sampledCover(
+  dx: number,
+  dy: number,
+  dab: Pick<Dab, 'size' | 'angle' | 'roundness' | 'flipX' | 'flipY'>,
+  tip: Tip,
+  aliased: boolean,
+): number {
+  const cos = Math.cos(dab.angle);
+  const sin = Math.sin(dab.angle);
+  let u = dx * cos + dy * sin;
+  let v = (-dx * sin + dy * cos) / dab.roundness;
+  if (dab.flipX) u = -u;
+  if (dab.flipY) v = -v;
+  const scale = Math.max(tip.width, tip.height) / dab.size;
+  const cover = tipAt(
+    tip,
+    u * scale + tip.width / 2,
+    v * scale + tip.height / 2,
+  );
+  return aliased ? (cover >= 0.5 ? 1 : 0) : cover;
+}
+
+/** How far from a dab's middle its tip may reach, in pixels. */
+export const dabReach = (dab: Pick<Dab, 'size'>, sampled = false) =>
+  (sampled ? dab.size * Math.SQRT1_2 : dab.size / 2) + 1;
+
+/** How much of the brush's tip, round or sampled, covers a pixel from a dab's middle. */
+export function brushCover(brush: Brush, stroke: Stroke) {
+  const tip = brush.tip ? decodeTip(brush.tip) : null;
+  const hardness = (brush.hardness ?? 100 - (stroke.soft ?? 0)) / 100;
+  const aliased = brush.aliased === true;
+  return {
+    sampled: tip !== null,
+    cover: (dx: number, dy: number, dab: Dab) =>
+      tip
+        ? sampledCover(dx, dy, dab, tip, aliased)
+        : tipCover(dx, dy, dab, hardness, aliased),
+  };
+}
+
 /** The pixels `dabs` may touch on a `width` × `height` picture, or null when none. */
 export function dabsBox(
   dabs: readonly Dab[],
   width: number,
   height: number,
+  sampled = false,
 ): { x: number; y: number; width: number; height: number } | null {
   let x0 = width;
   let y0 = height;
   let x1 = 0;
   let y1 = 0;
   for (const dab of dabs) {
-    const r = dab.size / 2 + 1;
+    const r = dabReach(dab, sampled);
     x0 = Math.min(x0, Math.floor(dab.x - r));
     y0 = Math.min(y0, Math.floor(dab.y - r));
     x1 = Math.max(x1, Math.ceil(dab.x + r));
@@ -114,6 +163,61 @@ export function dabsBox(
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
+/** How a dual brush's second marks (`b`) meet the tip's cover (`a`), 0–1. */
+const DUAL: Record<DualBlend, (a: number, b: number) => number> = {
+  multiply: (a, b) => a * b,
+  darken: Math.min,
+  'color-burn': (a, b) => (b <= 0 ? 0 : Math.max(0, 1 - (1 - a) / b)),
+  'linear-burn': (a, b) => Math.max(0, a + b - 1),
+  'hard-mix': (a, b) => (a + b >= 1 ? 1 : 0),
+};
+
+/**
+ * Where a dual brush's second tip marks the box along the stroke: its own
+ * dabs (size a share of the brush's, its spacing, scattering and count),
+ * laid over each other at full paint. 0–1 per pixel of the box.
+ */
+function dualMarks(
+  stroke: Stroke,
+  box: { x: number; y: number; width: number; height: number },
+  width: number,
+  height: number,
+  seed: number,
+): Float32Array {
+  const brush = stroke.brush ?? {};
+  const second: Stroke = {
+    ...stroke,
+    size: Math.max(0.01, (stroke.size * (brush.dualSize ?? 50)) / 100),
+    soft: 0,
+    brush: {
+      spacing: brush.dualSpacing ?? 25,
+      scatter: brush.dualScatter,
+      count: brush.dualCount,
+      tip: brush.dualTip,
+      smoothing: brush.smoothing,
+    },
+  };
+  const dabs = strokeDabs(second, width, height, seed * 31 + 5);
+  const { sampled, cover } = brushCover(second.brush ?? {}, second);
+  const out = new Float32Array(box.width * box.height);
+  for (const dab of dabs) {
+    const r = dabReach(dab, sampled);
+    const fromY = Math.max(box.y, Math.floor(dab.y - r));
+    const toY = Math.min(box.y + box.height, Math.ceil(dab.y + r));
+    const fromX = Math.max(box.x, Math.floor(dab.x - r));
+    const toX = Math.min(box.x + box.width, Math.ceil(dab.x + r));
+    for (let y = fromY; y < toY; y++) {
+      for (let x = fromX; x < toX; x++) {
+        const c = cover(x + 0.5 - dab.x, y + 0.5 - dab.y, dab);
+        if (c <= 0) continue;
+        const at = (y - box.y) * box.width + x - box.x;
+        out[at] = c + out[at] * (1 - c);
+      }
+    }
+  }
+  return out;
+}
+
 /** The paint `stroke` lays on a `width` × `height` picture, or null where nothing shows. */
 export function paintedStroke(
   stroke: Stroke,
@@ -123,7 +227,8 @@ export function paintedStroke(
 ): Painted | null {
   const brush = stroke.brush ?? {};
   const dabs = strokeDabs(stroke, width, height, seed);
-  const box = dabsBox(dabs, width, height);
+  const { sampled, cover: coverOf } = brushCover(brush, stroke);
+  const box = dabsBox(dabs, width, height, sampled);
   if (!box) return null;
   const { x: x0, y: y0 } = box;
   const x1 = x0 + box.width;
@@ -131,11 +236,11 @@ export function paintedStroke(
   const w = x1 - x0;
   const h = y1 - y0;
   const data = new Float32Array(w * h * 4);
-  const hardness = (brush.hardness ?? 100 - (stroke.soft ?? 0)) / 100;
-  const aliased = brush.aliased === true;
+  const dual = brush.dual ? dualMarks(stroke, box, width, height, seed) : null;
+  const meet = DUAL[brush.dualBlend ?? 'multiply'];
   for (const dab of dabs) {
     if (dab.alpha <= 0) continue;
-    const r = dab.size / 2 + 1;
+    const r = dabReach(dab, sampled);
     const [cr, cg, cb] = dab.color.map((c) => c / 255);
     const fromY = Math.max(y0, Math.floor(dab.y - r));
     const toY = Math.min(y1, Math.ceil(dab.y + r));
@@ -143,16 +248,12 @@ export function paintedStroke(
     const toX = Math.min(x1, Math.ceil(dab.x + r));
     for (let y = fromY; y < toY; y++) {
       for (let x = fromX; x < toX; x++) {
-        const cover = tipCover(
-          x + 0.5 - dab.x,
-          y + 0.5 - dab.y,
-          dab,
-          hardness,
-          aliased,
-        );
+        let cover = coverOf(x + 0.5 - dab.x, y + 0.5 - dab.y, dab);
+        if (cover <= 0) continue;
+        const at = ((y - y0) * w + x - x0) * 4;
+        if (dual) cover = meet(cover, dual[at / 4]);
         if (cover <= 0) continue;
         const a = cover * dab.alpha;
-        const at = ((y - y0) * w + x - x0) * 4;
         const keep = 1 - a;
         data[at] = cr * a + data[at] * keep;
         data[at + 1] = cg * a + data[at + 1] * keep;

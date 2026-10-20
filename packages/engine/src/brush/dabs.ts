@@ -23,6 +23,9 @@ export type Dab = {
   /** How much paint, 0–1. */
   alpha: number;
   color: [number, number, number];
+  /** Flipped across, or up and down (a sampled tip shows it). */
+  flipX?: boolean;
+  flipY?: boolean;
 };
 
 /** A small seeded random. */
@@ -214,6 +217,8 @@ export function strokeDabs(
         ),
         alpha: clamp01(alpha),
         color: [rgb[0], rgb[1], rgb[2]],
+        ...(brush.flipXJitter && random() < 0.5 ? { flipX: true } : {}),
+        ...(brush.flipYJitter && random() < 0.5 ? { flipY: true } : {}),
       });
     }
     index++;

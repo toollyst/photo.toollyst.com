@@ -1,6 +1,6 @@
 import type { Stroke } from '../core/types';
 import type { Dab } from './dabs';
-import { tipCover } from './paint';
+import { brushCover, dabReach } from './paint';
 
 /*
  * Photoshop's Mixer Brush: paint that mixes with the wet paint already on
@@ -51,8 +51,7 @@ export function mixDabs(
   // The canvas's share: none from a dry brush, whatever mix says.
   const mix = ((brush.mix ?? 50) / 100) * (wet > 0 ? 1 : 0);
   const life = load >= 1 ? Number.POSITIVE_INFINITY : 0.05 + LOAD_REACH * load;
-  const hardness = (brush.hardness ?? 100 - (stroke.soft ?? 0)) / 100;
-  const aliased = brush.aliased === true;
+  const { sampled, cover: coverOf } = brushCover(brush, stroke);
   const opacity = (brush.opacity ?? 100) / 100;
   const { layer, under, width } = target;
   let pickup = carried
@@ -67,14 +66,14 @@ export function mixDabs(
       : 0;
     travelled += step;
     last = dab;
-    const r = dab.size / 2 + 1;
+    const r = dabReach(dab, sampled);
     const fromY = Math.max(target.y, Math.floor(dab.y - r));
     const toY = Math.min(target.y + target.height, Math.ceil(dab.y + r));
     const fromX = Math.max(target.x, Math.floor(dab.x - r));
     const toX = Math.min(target.x + width, Math.ceil(dab.x + r));
     if (toX <= fromX || toY <= fromY) continue;
     const cover = (x: number, y: number) =>
-      tipCover(x + 0.5 - dab.x, y + 0.5 - dab.y, dab, hardness, aliased);
+      coverOf(x + 0.5 - dab.x, y + 0.5 - dab.y, dab);
     const at = (x: number, y: number) =>
       ((y - target.y) * width + x - target.x) * 4;
 

@@ -1,6 +1,11 @@
 import { strokeDabs } from '../../brush/dabs';
 import { mixDabs, type Pickup } from '../../brush/mixer';
-import { dabsBox, layStroke, paintedStroke } from '../../brush/paint';
+import {
+  brushCover,
+  dabsBox,
+  layStroke,
+  paintedStroke,
+} from '../../brush/paint';
 import { createCanvas } from '../../render/canvas';
 import { paintStrokes } from '../../render/mask-shapes';
 import { samplePicture } from '../../render/retouch';
@@ -46,7 +51,12 @@ export const renderPaint: LayerRenderer<typeof paint.props> = (
     const { brush } = stroke;
     if (brush.mixer && !stroke.erase) {
       const dabs = strokeDabs(stroke, width, height, index + 1);
-      const box = dabsBox(dabs, width, height);
+      const box = dabsBox(
+        dabs,
+        width,
+        height,
+        brushCover(brush, stroke).sampled,
+      );
       if (!box) return;
       const image = ctx.getImageData(box.x, box.y, box.width, box.height);
       const picked = mixDabs(

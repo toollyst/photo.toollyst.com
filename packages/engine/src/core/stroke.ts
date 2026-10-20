@@ -1,9 +1,11 @@
+import { isTip } from './brush-tip';
 import { clamp } from './geometry';
 import { PATTERNS, type PatternName } from './pattern';
 import type {
   Brush,
   BrushBlend,
   BrushTexture,
+  DualBlend,
   LiquifyMode,
   Stroke,
 } from './types';
@@ -64,6 +66,10 @@ const BRUSH_NUMBERS = {
   wet: [0, 100],
   load: [0, 100],
   mix: [0, 100],
+  dualSize: [1, 500],
+  dualSpacing: [1, 1000],
+  dualScatter: [0, 1000],
+  dualCount: [1, 16],
 } as const satisfies Partial<Record<keyof Brush, readonly [number, number]>>;
 
 const BRUSH_FLAGS = [
@@ -75,7 +81,18 @@ const BRUSH_FLAGS = [
   'mixer',
   'sampleAll',
   'dirty',
+  'flipXJitter',
+  'flipYJitter',
+  'dual',
 ] as const satisfies readonly (keyof Brush)[];
+
+export const DUAL_BLENDS: readonly DualBlend[] = [
+  'multiply',
+  'darken',
+  'color-burn',
+  'linear-burn',
+  'hard-mix',
+];
 
 export const BRUSH_TEXTURES: readonly BrushTexture[] = [
   'noise',
@@ -103,7 +120,17 @@ export function normalizeBrush(value: unknown): Brush | null {
     if (typeof n === 'number' && Number.isFinite(n))
       out[key] = round4(clamp(n, min, max));
   }
-  if (out.count !== undefined) out.count = Math.round(out.count as number);
+  for (const key of ['count', 'dualCount'] as const) {
+    if (out[key] !== undefined) out[key] = Math.round(out[key] as number);
+  }
+  for (const key of ['tip', 'dualTip'] as const) {
+    if (isTip(given[key])) out[key] = given[key];
+  }
+  if (
+    DUAL_BLENDS.includes(given.dualBlend as DualBlend) &&
+    given.dualBlend !== 'multiply'
+  )
+    out.dualBlend = given.dualBlend;
   for (const key of BRUSH_FLAGS) if (given[key] === true) out[key] = true;
   if (typeof given.secondColor === 'string' && HEX.test(given.secondColor))
     out.secondColor = given.secondColor;

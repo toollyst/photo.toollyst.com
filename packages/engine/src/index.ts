@@ -165,6 +165,14 @@ export {
   bristleLines,
 } from './core/bristle';
 export {
+  decodeTip,
+  encodeTip,
+  isTip,
+  TIP_SIDE,
+  type Tip,
+  tipFromPixels,
+} from './core/brush-tip';
+export {
   colorVariations,
   HARMONY_RULES,
   type HarmonyRule,
@@ -430,7 +438,9 @@ export {
 export {
   BRUSH_BLENDS,
   BRUSH_TEXTURES,
+  DUAL_BLENDS,
   LIQUIFY_MODES,
+  normalizeBrush,
   normalizeStroke,
 } from './core/stroke';
 export {
@@ -513,6 +523,7 @@ export type {
   BrushTexture,
   Curve,
   CurveChannel,
+  DualBlend,
   LayerData,
   Line,
   LiquifyMode,

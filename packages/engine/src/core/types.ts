@@ -185,7 +185,37 @@ export type Brush = {
   sampleAll?: boolean;
   /** Keeps what it picked up for the next stroke instead of being cleaned. */
   dirty?: boolean;
+  /**
+   * A sampled tip (Photoshop's Define Brush Preset, `core/brush-tip.ts`):
+   * a picture's paint instead of the round tip, its longer side the size.
+   */
+  tip?: string;
+  /** Shape dynamics: each dab flipped across, or up and down, at random. */
+  flipXJitter?: boolean;
+  flipYJitter?: boolean;
+  /** Dual brush: a second tip's marks along the stroke cut into the first's. */
+  dual?: boolean;
+  /** The second tip: sampled, or round when not given. */
+  dualTip?: string;
+  /** The second tip's size, % of the brush's (1–500; 50). */
+  dualSize?: number;
+  /** The second tip's spacing, % of its size (1–1000; 25). */
+  dualSpacing?: number;
+  /** How far the second tip's dabs stray, % of their size (0–1000). */
+  dualScatter?: number;
+  /** The second tip's dabs at each step (1–16). */
+  dualCount?: number;
+  /** How the second tip's marks meet the first's (multiply by default). */
+  dualBlend?: DualBlend;
 };
+
+/** How a dual brush's second tip meets the first, as Photoshop's modes. */
+export type DualBlend =
+  | 'multiply'
+  | 'darken'
+  | 'color-burn'
+  | 'linear-burn'
+  | 'hard-mix';
 
 /**
  * What a liquify stroke does: `push` drags the picture along the stroke

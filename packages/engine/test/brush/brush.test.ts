@@ -4,9 +4,17 @@ import { strokeDabs } from '../../src/brush/dabs';
 import {
   layStroke,
   paintedStroke,
+  sampledCover,
   textureAt,
   tipCover,
 } from '../../src/brush/paint';
+import {
+  decodeTip,
+  encodeTip,
+  TIP_SIDE,
+  type Tip,
+  tipFromPixels,
+} from '../../src/core/brush-tip';
 import { normalizeStroke } from '../../src/core/stroke';
 import type { Brush, Stroke } from '../../src/core/types';
 
@@ -227,5 +235,158 @@ describe('the pattern stamp', () => {
     expect(
       normalizeStroke(line({ pattern: 'plaid' as never }))?.brush?.pattern,
     ).toBeUndefined();
+  });
+});
+
+describe('a sampled tip', () => {
+  /** An "L": a bar down the left and one along the bottom, 20 × 20. */
+  const ell = () => {
+    const data = new Uint8ClampedArray(20 * 20 * 4).fill(255);
+    for (let y = 0; y < 20; y++) {
+      for (let x = 0; x < 20; x++) {
+        if (x < 5 || y >= 15) data.set([0, 0, 0, 255], (y * 20 + x) * 4);
+      }
+    }
+    return { data, width: 20, height: 20 };
+  };
+
+  it('is made of a picture on white, darker more paint, cut to what it draws', () => {
+    const data = new Uint8ClampedArray(40 * 30 * 4).fill(255);
+    // A gray square, and clear around nothing: white and clear are no paint.
+    for (let y = 10; y < 20; y++) {
+      for (let x = 5; x < 25; x++)
+        data.set([128, 128, 128, 255], (y * 40 + x) * 4);
+    }
+    data.set([0, 0, 0, 0], 0);
+    const tip = tipFromPixels({ data, width: 40, height: 30 });
+    expect(tip).toMatchObject({ width: 20, height: 10 });
+    expect(tip?.data[0]).toBeGreaterThan(120);
+    expect(tip?.data[0]).toBeLessThan(135);
+    expect(
+      tipFromPixels({
+        data: new Uint8ClampedArray(16).fill(255),
+        width: 2,
+        height: 2,
+      }),
+    ).toBeNull();
+    const big = tipFromPixels({
+      data: new Uint8ClampedArray(400 * 200 * 4),
+      width: 400,
+      height: 200,
+    });
+    expect(big).toBeNull();
+  });
+
+  it('keeps as text and reads back, shrunk to TIP_SIDE', () => {
+    const data = new Uint8ClampedArray(400 * 200 * 4);
+    for (let p = 0; p < 400 * 200; p++) data.set([0, 0, 0, 255], p * 4);
+    const tip = tipFromPixels({ data, width: 400, height: 200 });
+    expect(tip).toMatchObject({ width: TIP_SIDE, height: TIP_SIDE / 2 });
+    const text = encodeTip(tip as Tip);
+    expect(decodeTip(text)).toEqual(tip);
+    expect(decodeTip('3x3:AAAA')).toBeNull();
+    expect(decodeTip('999x3:AAAA')).toBeNull();
+  });
+
+  it('paints its shape, turned and flipped as a dab says', () => {
+    const tip = tipFromPixels(ell()) as Tip;
+    const dab = { size: 20, angle: 0, roundness: 1 };
+    // The bar on the left, nothing at the top right.
+    expect(sampledCover(-7, 0, dab, tip, false)).toBeGreaterThan(0.9);
+    expect(sampledCover(7, -7, dab, tip, false)).toBe(0);
+    expect(
+      sampledCover(7, -7, { ...dab, flipY: true }, tip, false),
+    ).toBeGreaterThan(0.9);
+    expect(
+      sampledCover(7, 0, { ...dab, flipX: true }, tip, false),
+    ).toBeGreaterThan(0.9);
+    // A quarter turn puts the bar along the top.
+    const turned = { ...dab, angle: Math.PI / 2 };
+    expect(sampledCover(0, -7, turned, tip, false)).toBeGreaterThan(0.9);
+    // Twice the size, twice as far.
+    expect(
+      sampledCover(-14, 0, { ...dab, size: 40 }, tip, false),
+    ).toBeGreaterThan(0.9);
+  });
+
+  it('stamps the picture along a stroke: an L shows where a round tip would be solid', () => {
+    const tip = encodeTip(tipFromPixels(ell()) as Tip);
+    const one = (brush: Brush) =>
+      paint(line(brush, { size: 30, points: [0.5, 0.5, 0.5, 0.5] }));
+    const round = one({});
+    const stamped = one({ tip });
+    // The tip's top right is empty; a round tip paints there.
+    expect(alphaAt(round, 55, 42)).toBe(255);
+    expect(alphaAt(stamped, 55, 42)).toBe(0);
+    expect(alphaAt(stamped, 38, 42)).toBe(255);
+    expect(alphaAt(stamped, 55, 60)).toBe(255);
+  });
+
+  it('flips at random with a flip jitter, the same every time', () => {
+    const tip = encodeTip(tipFromPixels(ell()) as Tip);
+    const dabs = strokeDabs(
+      line({ tip, flipXJitter: true, spacing: 50 }),
+      S,
+      S,
+      2,
+    );
+    const flips = dabs.map((dab) => dab.flipX === true);
+    expect(flips).toContain(true);
+    expect(flips).toContain(false);
+    expect(
+      strokeDabs(line({ tip, flipXJitter: true, spacing: 50 }), S, S, 2),
+    ).toEqual(dabs);
+  });
+});
+
+describe('a dual brush', () => {
+  it('cuts the second tip’s scattered marks into the stroke', () => {
+    const plain = paint(line({}));
+    const dual = paint(
+      line({ dual: true, dualSize: 20, dualScatter: 200, dualSpacing: 150 }),
+    );
+    let plainPainted = 0;
+    let dualPainted = 0;
+    for (let p = 3; p < plain.length; p += 4) {
+      if (plain[p] > 0) plainPainted++;
+      if (dual[p] > 0) dualPainted++;
+      // Nowhere more paint than the brush alone lays.
+      expect(dual[p]).toBeLessThanOrEqual(plain[p]);
+    }
+    expect(dualPainted).toBeGreaterThan(0);
+    expect(dualPainted).toBeLessThan(plainPainted * 0.8);
+  });
+
+  it('meets the first tip by its mode: hard mix is all or nothing', () => {
+    const mixed = paint(
+      line({ hardness: 0, dual: true, dualBlend: 'hard-mix', dualSize: 30 }),
+    );
+    for (let p = 3; p < mixed.length; p += 4) {
+      expect([0, 255]).toContain(mixed[p]);
+    }
+  });
+
+  it('keeps its settings as stored, each in range', () => {
+    const tip = encodeTip({ width: 1, height: 1, data: new Uint8Array([255]) });
+    const stored = normalizeStroke({
+      ...line({}),
+      brush: {
+        tip,
+        dualTip: 'not a tip',
+        dual: true,
+        dualSize: 9000,
+        dualCount: 2.6,
+        dualBlend: 'color-burn',
+        flipYJitter: true,
+      },
+    });
+    expect(stored?.brush).toEqual({
+      tip,
+      dual: true,
+      dualSize: 500,
+      dualCount: 3,
+      dualBlend: 'color-burn',
+      flipYJitter: true,
+    });
   });
 });
