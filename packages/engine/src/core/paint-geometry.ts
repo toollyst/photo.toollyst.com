@@ -1,4 +1,9 @@
 import { PATTERNS, type PatternName } from './pattern';
+import {
+  type PatternTiling,
+  patternArtId,
+  patternTilingOf,
+} from './pattern-tiling';
 
 /*
  * How filled and outlined artwork (shapes, paths) paints, worked out once
@@ -189,7 +194,26 @@ export type Fill =
       /** Where a repeat starts: the box's top left corner. */
       x: number;
       y: number;
+      /**
+       * A pattern of artwork: the layer it repeats (by id), how, and
+       * (once the renderer has found it) that layer as drawn. `side` is
+       * then its width.
+       */
+      art?: string;
+      tiling?: PatternTiling;
+      artwork?: PatternArtwork | null;
     };
+
+/**
+ * A pattern's artwork as drawn: where it is (pixels of the picture), and
+ * a picture of it cut to there, or its outlines (`layers/brushes`'
+ * `ArtMark`s) to paint at any size.
+ */
+export type PatternArtwork = {
+  bounds: { x: number; y: number; width: number; height: number };
+  picture?: CanvasImageSource & { width: number; height: number };
+  marks?: readonly unknown[];
+};
 
 /** A layer's fill props, as shapes and paths have them. */
 export type FillProps = {
@@ -204,6 +228,12 @@ export type FillProps = {
   fillPatternBackground?: string;
   fillPatternSize?: number;
   fillPatternAngle?: number;
+  /** A pattern of artwork's: the layer, its tile type, brick offset and the space between. */
+  fillPatternArt?: string;
+  fillPatternTile?: string;
+  fillPatternOffset?: string;
+  fillPatternGapX?: number;
+  fillPatternGapY?: number;
 };
 
 /**
@@ -236,9 +266,11 @@ export function fillOf(
 ): Fill {
   if (props.fillStyle === 'pattern') {
     const name = PATTERNS.find((each) => each === props.fillPattern) ?? 'dots';
+    const art = patternArtId(props);
     return {
       type: 'pattern',
       name,
+      ...(art ? { art, tiling: patternTilingOf(props) } : {}),
       color: props.fill,
       background: props.fillPatternBackground ?? 'transparent',
       side: Math.max(1, (short * (props.fillPatternSize ?? 5)) / 100),

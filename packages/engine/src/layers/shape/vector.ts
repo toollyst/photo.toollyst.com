@@ -5,6 +5,7 @@ import type { PropsOf } from '../../schema';
 import { appearanceMarks } from '../appearance';
 import { brushIsVector } from '../brushes';
 import { liveBend, liveOutline } from '../live-effects';
+import { withArtwork } from '../pattern-fill';
 import { strokedMarks } from '../stroke';
 import {
   type LayerOutline,
@@ -119,7 +120,7 @@ export const shapeVector: VectorLayer = {
       props.appearance,
       host(whole, true),
     );
-    const fill = fillOf(props, w, h, short);
+    const fill = withArtwork(fillOf(props, w, h, short), art);
     return {
       place,
       marks: [

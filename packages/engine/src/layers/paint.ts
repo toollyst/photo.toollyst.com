@@ -1,5 +1,11 @@
-import type { Fill, GradientStop } from '../core/paint-geometry';
+import type {
+  Fill,
+  GradientStop,
+  PatternArtwork,
+} from '../core/paint-geometry';
+import { type PatternTiling, tilingRepeat } from '../core/pattern-tiling';
 import { MITER_LIMIT } from '../core/stroke-style';
+import { type PathData, tracePath } from '../core/vector-path';
 import { paintBrush } from '../render/brush-paint';
 import { createCanvas } from '../render/canvas';
 import { builtInTile, patternPaint } from '../render/pattern';
@@ -43,9 +49,18 @@ export function fillWith(
   ctx.save();
   if (fill.type === 'color') ctx.fillStyle = fill.color;
   else if (fill.type === 'pattern') {
-    const tile = builtInTile(fill.name, fill.side, fill.color, fill.background);
+    const tile = fill.art
+      ? fill.artwork && fill.tiling
+        ? artTile(fill.artwork, fill.tiling, fill.side, fill.background)
+        : null
+      : builtInTile(fill.name, fill.side, fill.color, fill.background);
+    // Its artwork missing: nothing to repeat.
+    if (!tile) {
+      ctx.restore();
+      return;
+    }
     const paint = patternPaint(ctx, tile, {
-      side: fill.side,
+      side: fill.art ? tile.width : fill.side,
       angle: fill.angle,
       origin: { x: fill.x, y: fill.y },
     });
@@ -72,6 +87,74 @@ export function fillWith(
   ctx.fill(rule);
   ctx.restore();
 }
+
+/**
+ * The repeat of a pattern of artwork, `side` pixels the artwork's width,
+ * over `background`: the artwork (its outlines, or its picture) at each
+ * place the tiling puts it (`core/pattern-tiling.ts`).
+ */
+function artTile(
+  artwork: PatternArtwork,
+  tiling: PatternTiling,
+  side: number,
+  background: string,
+): OffscreenCanvas | null {
+  const { bounds } = artwork;
+  if (bounds.width <= 0 || bounds.height <= 0) return null;
+  const k = side / bounds.width;
+  const w = side;
+  const h = bounds.height * k;
+  const repeat = tilingRepeat(tiling, w, h);
+  const width = Math.max(1, Math.round(repeat.width));
+  const height = Math.max(1, Math.round(repeat.height));
+  const [canvas, context] = createCanvas(width, height);
+  if (background !== 'transparent') {
+    context.fillStyle = background;
+    context.fillRect(0, 0, width, height);
+  }
+  // The repeat is whole pixels: the places stretch with it.
+  const sx = width / repeat.width;
+  const sy = height / repeat.height;
+  for (const at of repeat.at) {
+    context.save();
+    context.scale(sx, sy);
+    context.translate(at.x, at.y);
+    context.scale(k, k);
+    context.translate(-bounds.x, -bounds.y);
+    if (artwork.marks) {
+      for (const each of artwork.marks as readonly ArtworkMark[]) {
+        context.save();
+        context.globalAlpha = each.opacity;
+        paintMark(context, {
+          trace: (to) => tracePath(to, each.path, (point) => point),
+          fill: each.fill,
+          fillRule: each.fillRule,
+          ...(each.stroke ? { stroke: each.stroke } : {}),
+        });
+        context.restore();
+      }
+    } else if (artwork.picture) {
+      context.drawImage(
+        artwork.picture,
+        bounds.x,
+        bounds.y,
+        bounds.width,
+        bounds.height,
+      );
+    }
+    context.restore();
+  }
+  return canvas;
+}
+
+/** One outline of a pattern's artwork, as `layers/brushes`' `ArtMark` is. */
+type ArtworkMark = {
+  path: PathData;
+  fill: Fill;
+  fillRule: 'nonzero' | 'evenodd';
+  stroke?: VectorStroke;
+  opacity: number;
+};
 
 /** Sets how a stroke `width` pixels wide draws: its color, dashes, ends and corners. */
 function strokeStyle(ctx: Ctx, stroke: VectorStroke, width: number) {

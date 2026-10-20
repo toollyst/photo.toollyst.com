@@ -1,3 +1,5 @@
+import type { Fill, PatternArtwork } from '../core/paint-geometry';
+import { PATTERN_TILINGS } from '../core/pattern-tiling';
 import { prop } from '../schema';
 import { PATTERN_OPTIONS } from './pattern/spec';
 
@@ -5,7 +7,11 @@ import { PATTERN_OPTIONS } from './pattern/spec';
  * Illustrator's pattern swatches as a fill: a shape or path filled with a
  * built-in pattern in its fill color over a background, its size a share
  * of the picture's shorter side, turned, starting at the box's corner so it
- * moves and turns with the artwork. Shapes and paths both take these.
+ * moves and turns with the artwork. Shapes and paths both take these. Or
+ * a pattern of artwork (Object › Pattern › Make): another layer, drawn as
+ * it is (usually hidden, the swatch's art), repeated by a tile type
+ * (`core/pattern-tiling.ts`); change that layer and every fill with it
+ * changes.
  */
 
 type Values = Record<string, unknown>;
@@ -26,12 +32,61 @@ export function patternFillProps(
   shows: (values: Values) => boolean = () => true,
 ) {
   const visible = (values: Values) => shows(values) && patterned(values);
+  const ofArt = (values: Values) =>
+    visible(values) && values.fillPattern === 'art';
+  const bricks = (values: Values) =>
+    ofArt(values) && String(values.fillPatternTile).startsWith('brick');
   return {
     fillPattern: prop.select({
       label: 'Pattern',
       default: 'dots',
-      options: PATTERN_OPTIONS,
+      options: [...PATTERN_OPTIONS, { value: 'art', label: 'Artwork' }],
       visible,
+    }),
+    fillPatternArt: prop.text({
+      label: 'Pattern artwork',
+      hint: 'The stepId or layer id of the layer the pattern repeats. Change that layer and every fill made of it changes.',
+      default: '',
+      maxLength: 64,
+      visible: () => false,
+    }),
+    fillPatternTile: prop.select({
+      label: 'Tile type',
+      default: 'grid',
+      options: PATTERN_TILINGS.map((value) => ({
+        value,
+        label: TILE_LABELS[value],
+      })),
+      visible: ofArt,
+    }),
+    fillPatternOffset: prop.select({
+      label: 'Brick offset',
+      default: '1/2',
+      options: ['1/2', '1/3', '1/4', '1/5'].map((value) => ({
+        value,
+        label: value,
+      })),
+      visible: bricks,
+    }),
+    fillPatternGapX: prop.number({
+      label: 'Space across',
+      hint: 'Between copies, as % of the artwork’s width; below 0 they overlap.',
+      default: 0,
+      min: -90,
+      max: 400,
+      unit: '%',
+      slider: true,
+      visible: ofArt,
+    }),
+    fillPatternGapY: prop.number({
+      label: 'Space down',
+      hint: 'Between copies, as % of the artwork’s height; below 0 they overlap.',
+      default: 0,
+      min: -90,
+      max: 400,
+      unit: '%',
+      slider: true,
+      visible: ofArt,
     }),
     fillPatternBackground: prop.color({
       label: 'Pattern background',
@@ -61,6 +116,26 @@ export function patternFillProps(
       visible,
     }),
   };
+}
+
+const TILE_LABELS: Record<(typeof PATTERN_TILINGS)[number], string> = {
+  grid: 'Grid',
+  'brick-row': 'Brick by row',
+  'brick-column': 'Brick by column',
+  'hex-column': 'Hex by column',
+  'hex-row': 'Hex by row',
+};
+
+/**
+ * A fill with its pattern's artwork found (`art`, by id, as the renderer
+ * has the layers a layer draws); as it is when it repeats no artwork.
+ */
+export function withArtwork(
+  fill: Fill,
+  art?: (id: string) => PatternArtwork | null,
+): Fill {
+  if (fill.type !== 'pattern' || !fill.art) return fill;
+  return { ...fill, artwork: art?.(fill.art) ?? null };
 }
 
 /** The keys a pattern fill keeps, for what copies or compares a fill. */

@@ -1845,6 +1845,25 @@ export const engine: Messages = {
   'How wide one repeat is, as % of the picture’s shorter side.':
     '한 번 반복되는 폭입니다. 그림의 짧은 변에 대한 %입니다.',
   'Pattern angle': '패턴 각도',
+  Artwork: '아트워크',
+  'Pattern artwork': '패턴 아트워크',
+  'The stepId or layer id of the layer the pattern repeats. Change that layer and every fill made of it changes.':
+    '패턴이 반복하는 레이어의 stepId나 레이어 id입니다. 그 레이어를 바꾸면 그것으로 만든 모든 칠이 바뀝니다.',
+  'Tile type': '타일 유형',
+  'Brick by row': '행 단위 벽돌',
+  'Brick by column': '열 단위 벽돌',
+  'Hex by column': '열 단위 육각형',
+  'Hex by row': '행 단위 육각형',
+  '1/2': '1/2',
+  '1/3': '1/3',
+  '1/4': '1/4',
+  '1/5': '1/5',
+  'Space across': '가로 간격',
+  'Between copies, as % of the artwork’s width; below 0 they overlap.':
+    '사본 사이 간격입니다. 아트워크 폭에 대한 %이고, 0보다 작으면 겹칩니다.',
+  'Space down': '세로 간격',
+  'Between copies, as % of the artwork’s height; below 0 they overlap.':
+    '사본 사이 간격입니다. 아트워크 높이에 대한 %이고, 0보다 작으면 겹칩니다.',
   'Pattern opacity': '패턴 불투명도',
   'Pattern blend': '패턴 블렌드',
   'Pattern fill': '패턴 채우기',

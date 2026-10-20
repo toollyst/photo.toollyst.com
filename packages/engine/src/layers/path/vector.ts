@@ -5,6 +5,7 @@ import type { PropsOf } from '../../schema';
 import { appearanceMarks } from '../appearance';
 import { brushIsVector } from '../brushes';
 import { liveBend, liveOutline } from '../live-effects';
+import { withArtwork } from '../pattern-fill';
 import { strokedMarks } from '../stroke';
 import {
   type LayerOutline,
@@ -50,7 +51,9 @@ export const pathVector: VectorLayer = {
     // Only closed shapes fill; an open line is drawn by its outline.
     const closed = whole.some((subpath) => subpath.closed);
     const fillRule = fillRuleOf(props);
-    const fill = closed ? fillOf(props, w, h, short) : NO_FILL;
+    const fill = closed
+      ? withArtwork(fillOf(props, w, h, short), art)
+      : NO_FILL;
     const { under, over } = appearanceMarks(props.appearance, {
       path: whole,
       trace: traceOf(whole),

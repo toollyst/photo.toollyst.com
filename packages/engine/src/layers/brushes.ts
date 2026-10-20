@@ -21,6 +21,7 @@ import {
   patternTiles,
   scatterCopies,
 } from '../core/path-brushes';
+import { patternArtId } from '../core/pattern-tiling';
 import type { Rect } from '../core/types';
 import {
   bendPath,
@@ -411,15 +412,25 @@ export function brushArtIds(values: Values): string[] {
 }
 
 /**
- * The layers a layer's brush draws, found once each (`find`, by id): what
- * drawing it takes.
+ * The other layers a layer draws as artwork: its brush's, and its fill's
+ * pattern of artwork.
+ */
+export function artIds(values: Values): string[] {
+  const pattern = patternArtId(values);
+  const ids = brushArtIds(values);
+  return pattern && !ids.includes(pattern) ? [...ids, pattern] : ids;
+}
+
+/**
+ * The layers a layer draws as artwork (`artIds`), found once each (`find`,
+ * by id): what drawing it takes.
  */
 export async function brushArtOf(
   values: Values,
   find: (id: string) => Promise<BrushArt | null>,
 ): Promise<BrushArtLookup> {
   const found = new Map<string, BrushArt | null>();
-  for (const id of brushArtIds(values)) found.set(id, await find(id));
+  for (const id of artIds(values)) found.set(id, await find(id));
   return (id) => found.get(id) ?? null;
 }
 
