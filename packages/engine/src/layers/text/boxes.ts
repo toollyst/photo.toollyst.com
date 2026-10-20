@@ -23,7 +23,12 @@ let context: OffscreenCanvasRenderingContext2D | null | undefined;
 function planHere(props: Record<string, unknown>, image: Size) {
   for (const font of fontsOf(props)) {
     // A Google family loads for the next measure; until then the fallback measures.
-    void ensureFont(font.props.font, font.props.weight, font.text);
+    void ensureFont(
+      font.props.font,
+      font.props.weight,
+      font.text,
+      font.props.italic,
+    );
   }
   if (typeof OffscreenCanvas === 'undefined') return null;
   context ??= new OffscreenCanvas(1, 1).getContext('2d');

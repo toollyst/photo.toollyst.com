@@ -1,5 +1,6 @@
 import type { Placement, Size } from '../../core/types';
 import {
+  drawsItalics,
   ensureFont,
   googleFamily,
   googleStack,
@@ -37,6 +38,7 @@ type TextStyle = {
   uppercase: unknown;
   font: unknown;
   weight: unknown;
+  italic?: unknown;
   background: unknown;
   lineHeight?: unknown;
   letterSpacing?: unknown;
@@ -60,9 +62,11 @@ const fontOf = (props: TextStyle, px: number) => {
     return `${props.weight} ${px}px ${fontFamilyOf(props.font)}`;
   const family = googleFamily(props.font);
   if (family) {
-    // Its own nearest weight, never a made-up bold of a heavy face.
+    // Its own nearest weight, never a made-up bold of a heavy face; its own
+    // italics (without them the letters are slanted where they are laid out).
     const weight = weightFor(family, Number(props.weight) || 400);
-    return `${weight} ${px}px ${googleStack(family)}`;
+    const style = drawsItalics(props) ? 'italic ' : '';
+    return `${style}${weight} ${px}px ${googleStack(family)}`;
   }
   return `${props.weight} ${px}px ${deviceStack(props.font)}`;
 };
@@ -412,7 +416,7 @@ export function textAspect(props: Record<string, unknown>): number {
   const style = props as TextStyle;
   const lines = textLines(style);
   // A Google family loads for the next measure; until then the fallback measures.
-  void ensureFont(style.font, style.weight, lines.join(''));
+  void ensureFont(style.font, style.weight, lines.join(''), style.italic);
   // Wrapped text, and text on a path, take the box as it is drawn: any shape.
   if (props.fit === 'wrap' || isOnPath(props)) return 0;
   if (!lines.length || typeof OffscreenCanvas === 'undefined') return 0;

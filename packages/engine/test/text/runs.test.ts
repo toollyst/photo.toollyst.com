@@ -7,7 +7,7 @@ import {
   styleRuns,
 } from '../../src/core/text-runs';
 import { type Measurer, planText } from '../../src/layers/text/plan';
-import { fontsOf, richText } from '../../src/layers/text/rich';
+import { fontsOf, isRich, richText } from '../../src/layers/text/rich';
 
 describe('text runs', () => {
   it('keeps runs apart, the later over the earlier, joined where they match', () => {
@@ -127,6 +127,31 @@ describe('styled text', () => {
       ['sans', ' and Big'],
       ['g:Inter', 'red'],
     ]);
+  });
+
+  it('draws italic in the font’s own italics, or slants a font without', () => {
+    const own = text({
+      text: 'Upright lean',
+      font: 'g:Lora',
+      runs: [{ start: 8, end: 12, italic: true }],
+    });
+    const rich = richText(own);
+    // Lora has italics: the letters draw from them, unslanted.
+    expect(rich?.styles.map((style) => style.linear[2])).toEqual([0, 0]);
+    expect(fontsOf(own).map((font) => font.props.italic ?? false)).toEqual([
+      false,
+      true,
+    ]);
+    const slant = richText(text({ ...own, font: 'g:Oswald' }));
+    expect(slant?.styles[1].linear[2]).toBeLessThan(0);
+    // A whole layer in italics is set as plain lines with its own italics,
+    // slanted letters by this layout.
+    expect(isRich(text({ text: 'All', font: 'g:Lora', italic: true }))).toBe(
+      false,
+    );
+    expect(isRich(text({ text: 'All', font: 'sans', italic: true }))).toBe(
+      true,
+    );
   });
 
   it('sets larger letters on the same baseline, the line as tall as them', () => {

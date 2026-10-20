@@ -1018,10 +1018,20 @@ export const engine: Messages = {
   Mono: '고정폭',
   Korean: '한글',
   Weight: '굵기',
+  'A family without it draws its nearest.':
+    '그 굵기가 없는 글꼴은 가장 가까운 굵기로 그립니다.',
+  Thin: '씬',
+  'Extra Light': '엑스트라 라이트',
   Regular: '보통',
+  Medium: '미디엄',
+  Semibold: '세미볼드',
   Bold: '굵게',
+  'Extra Bold': '엑스트라 볼드',
   // Also the black of a new canvas (editor-photo): 블랙 reads right in both.
   Black: '블랙',
+  Italic: '기울임꼴',
+  "The font's own italics; slanted when it has none.":
+    '글꼴의 기울임꼴입니다. 기울임꼴이 없는 글꼴은 기울여 그립니다.',
   'All caps': '대문자',
   Align: '정렬',
   'How the lines line up. Auto follows where the text sits.':

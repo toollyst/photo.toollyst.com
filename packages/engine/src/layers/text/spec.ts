@@ -122,12 +122,24 @@ export const text = defineLayer({
     }),
     weight: prop.select({
       label: 'Weight',
+      hint: 'A family without it draws its nearest.',
       default: 700,
       options: [
+        { value: 100, label: 'Thin' },
+        { value: 200, label: 'Extra Light' },
+        { value: 300, label: 'Light' },
         { value: 400, label: 'Regular' },
+        { value: 500, label: 'Medium' },
+        { value: 600, label: 'Semibold' },
         { value: 700, label: 'Bold' },
+        { value: 800, label: 'Extra Bold' },
         { value: 900, label: 'Black' },
       ],
+    }),
+    italic: prop.boolean({
+      label: 'Italic',
+      hint: "The font's own italics; slanted when it has none.",
+      default: false,
     }),
     size: prop.number({
       of: 'short',

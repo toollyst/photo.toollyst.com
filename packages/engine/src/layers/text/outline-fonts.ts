@@ -2,6 +2,7 @@ import type { Size } from '../../core/types';
 import { deviceFace, isDeviceFont } from './device-faces';
 import { hasTextEffects, withTextEffects } from './effects';
 import {
+  drawsItalics,
   ensureFont,
   googleFamily,
   type HeldFont,
@@ -21,7 +22,7 @@ import {
   type TextOutline,
   textOutline,
 } from './outline';
-import { fontsOf, isRich, richText } from './rich';
+import { fontKey, fontsOf, isRich, richText } from './rich';
 import { textFeatures } from './shape';
 
 /*
@@ -40,11 +41,14 @@ const OPENTYPE_URL =
 /** Fontsource packages are versioned together; every family offered is at this one. */
 const FONTSOURCE_VERSION = '5.3.0';
 
-/** A family's Fontsource CSS for one weight: its faces, a file per range of letters. */
-export const fontsourceCss = (family: string, weight: number) =>
+/** A family's Fontsource CSS for one weight, upright or italic: its faces, a file per range of letters. */
+export const fontsourceCss = (family: string, weight: number, italic = false) =>
   `https://cdn.jsdelivr.net/npm/@fontsource/${family
     .toLowerCase()
-    .replace(/\s+/g, '-')}@${FONTSOURCE_VERSION}/${weight}.css`;
+    .replace(
+      /\s+/g,
+      '-',
+    )}@${FONTSOURCE_VERSION}/${weight}${italic ? '-italic' : ''}.css`;
 
 /** What of opentype.js (its module) is used here. */
 type OpenType = { parse(buffer: ArrayBuffer): OutlineFont };
@@ -229,14 +233,15 @@ function heldFileOf(lib: OpenType, font: HeldFont) {
 }
 
 /**
- * The font files that draw `text` in a text layer's font and weight, for
- * outlines (a device font's: the installed face it draws with); null when
+ * The font files that draw `text` in a text layer's font and weight (in
+ * its italics when `italic` and it has them), for outlines (a device font's: the installed face it draws with); null when
  * the device has no such face or they did not load.
  */
 export async function outlineFaces(
   font: unknown,
   weight: unknown,
   text: string,
+  italic?: unknown,
 ): Promise<OutlineFace[] | null> {
   const held = heldFont(font) ?? (await deviceFace(font, weight));
   if (held) {
@@ -253,7 +258,7 @@ export async function outlineFaces(
   try {
     const [lib, rules] = await Promise.all([
       loadOpenType(),
-      sheetOf(fontsourceCss(family, w)),
+      sheetOf(fontsourceCss(family, w, drawsItalics({ font, italic }))),
     ]);
     const wanted = rulesFor(rules, text);
     const fonts = await Promise.all(
@@ -284,12 +289,12 @@ async function facesOfText(
         font.props.font,
         font.props.weight,
         capitals ? font.text + font.text.toUpperCase() : font.text,
+        font.props.italic,
       ),
     ),
   );
   if (loaded.some((faces) => !faces)) return null;
-  const key = (style: Record<string, unknown>) =>
-    `${style.font}|${style.weight}`;
+  const key = fontKey;
   const byFont = new Map(
     fonts.map((font, i) => [key(font.props), loaded[i] as OutlineFace[]]),
   );
@@ -312,7 +317,12 @@ export async function outlineText(
   const [found] = await Promise.all([
     facesOfText(props, false),
     ...fontsOf(props).map((font) =>
-      ensureFont(font.props.font, font.props.weight, font.text),
+      ensureFont(
+        font.props.font,
+        font.props.weight,
+        font.text,
+        font.props.italic,
+      ),
     ),
   ]);
   if (!found) {

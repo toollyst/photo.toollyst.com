@@ -705,6 +705,7 @@ export {
   FILE_FONT,
   fileFontAsset,
   GOOGLE_FONTS,
+  hasItalics,
   LOCAL_FONT,
   localFontName,
   readFontFilesWith,

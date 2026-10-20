@@ -1,13 +1,18 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  drawsItalics,
+  hasItalics,
   heldFont,
   heldFontBytes,
   localFontName,
   readableFont,
   readLocalFontsWith,
+  slanted,
+  weightFor,
 } from '../../src/layers/text/fonts';
 import { fontFamilyOf } from '../../src/layers/text/layout';
+import { fontsourceCss } from '../../src/layers/text/outline-fonts';
 
 describe('installed fonts', () => {
   afterEach(() => readLocalFontsWith(null));
@@ -41,5 +46,34 @@ describe('installed fonts', () => {
     expect(
       await heldFontBytes({ kind: 'local', name: 'Avenir-Book' }),
     ).toBeNull();
+  });
+});
+
+describe('Google families', () => {
+  it('draw a weight they lack from the nearest they have', () => {
+    expect(weightFor('Inter', 100)).toBe(100);
+    expect(weightFor('Lato', 500)).toBe(400);
+    expect(weightFor('Lato', 200)).toBe(100);
+    expect(weightFor('Oswald', 900)).toBe(700);
+    expect(weightFor('Bebas Neue', 700)).toBe(400);
+  });
+
+  it('draw italic in their own italics, other fonts slanted', () => {
+    expect(hasItalics('g:Inter')).toBe(true);
+    expect(hasItalics('g:Oswald')).toBe(false);
+    expect(hasItalics('serif')).toBe(false);
+    expect(hasItalics('a:face')).toBe(false);
+    expect(drawsItalics({ font: 'g:Lora', italic: true })).toBe(true);
+    expect(drawsItalics({ font: 'g:Lora', italic: false })).toBe(false);
+    expect(slanted({ font: 'g:Lora', italic: true })).toBe(false);
+    expect(slanted({ font: 'g:Oswald', italic: true })).toBe(true);
+    expect(slanted({ font: 'sans', italic: true })).toBe(true);
+  });
+
+  it('have their italic files on Fontsource', () => {
+    expect(fontsourceCss('Work Sans', 300, true)).toMatch(
+      /@fontsource\/work-sans@[\d.]+\/300-italic\.css$/,
+    );
+    expect(fontsourceCss('Work Sans', 300)).toMatch(/\/300\.css$/);
   });
 });

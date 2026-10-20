@@ -278,7 +278,12 @@ export const renderText: LayerRenderer<typeof text.props> = async (
   // Google families load first, only for these letters.
   await Promise.all(
     fontsOf(props).map((font) =>
-      ensureFont(font.props.font, font.props.weight, font.text),
+      ensureFont(
+        font.props.font,
+        font.props.weight,
+        font.text,
+        font.props.italic,
+      ),
     ),
   );
   const { width, height } = input;

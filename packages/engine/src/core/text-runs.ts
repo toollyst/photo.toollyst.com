@@ -25,7 +25,7 @@ export type CharacterStyle = {
   smallCaps?: 'off' | 'small' | 'all-small';
   underline?: boolean;
   strikethrough?: boolean;
-  /** Slanted, as Photoshop's Faux Italic. */
+  /** In the font's own italics, or slanted (Photoshop's Faux Italic) when it has none. */
   italic?: boolean;
   /** Smaller and raised or lowered, as Photoshop's superscript and subscript. */
   script?: 'normal' | 'superscript' | 'subscript';

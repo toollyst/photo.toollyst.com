@@ -10,72 +10,83 @@ import { readableFace } from '../../codecs/sfnt';
 
 const CSS_URL = 'https://fonts.googleapis.com/css2';
 
-/** The weights the editor draws with: Regular, Bold, Black. */
-const ALL = [400, 700, 900];
-const BOLD = [400, 700];
+/** Every weight, Thin to Black. */
+const ALL = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+const span = (from: number, to: number) =>
+  ALL.filter((weight) => weight >= from && weight <= to);
 const ONE = [400];
 
-const kind = (name: string, weights: number[], families: string[]) =>
-  families.map((family) => ({ family, kind: name, weights }));
-
-/**
- * Families offered, by kind, with which of the editor's weights each has:
- * asking Google for a weight a family lacks is refused, so a missing one
- * draws from the nearest it has.
- */
-export const GOOGLE_FONTS: {
+type GoogleFont = {
   family: string;
   kind: string;
+  /** The weights it has: asking Google for another is refused. */
   weights: number[];
-}[] = [
-  ...kind('Sans', ALL, [
-    'Inter',
-    'Roboto',
-    'Montserrat',
-    'Poppins',
-    'Lato',
-    'Nunito',
-    'Raleway',
-    'Work Sans',
-    'DM Sans',
-    'Rubik',
-    'Geist',
-  ]),
-  ...kind('Sans', BOLD, ['Open Sans', 'Oswald', 'Bricolage Grotesque']),
-  ...kind('Sans', ONE, ['Bebas Neue', 'Anton', 'Archivo Black']),
-  ...kind('Serif', ALL, ['Playfair Display', 'Merriweather']),
-  ...kind('Serif', BOLD, [
-    'Lora',
-    'Cormorant Garamond',
-    'Libre Baskerville',
-    'EB Garamond',
-  ]),
-  ...kind('Serif', ONE, ['DM Serif Display', 'Abril Fatface']),
-  ...kind('Display', BOLD, [
-    'Dancing Script',
-    'Caveat',
-    'Fredoka',
-    'Comfortaa',
-  ]),
-  ...kind('Display', ONE, [
-    'Pacifico',
-    'Lobster',
-    'Permanent Marker',
-    'Bangers',
-    'Righteous',
-    'Great Vibes',
-  ]),
-  ...kind('Mono', ALL, ['Geist Mono']),
-  ...kind('Mono', BOLD, ['Space Mono', 'JetBrains Mono', 'Fira Code']),
-  ...kind('Korean', ALL, ['Noto Sans KR', 'Noto Serif KR']),
-  ...kind('Korean', BOLD, ['Nanum Gothic', 'Nanum Myeongjo', 'Gaegu']),
-  ...kind('Korean', ONE, [
-    'Black Han Sans',
-    'Do Hyeon',
-    'Jua',
-    'Gowun Dodum',
-    'Nanum Pen Script',
-  ]),
+  /** Whether it has italics, at each of its weights. */
+  italic: boolean;
+};
+
+const font = (
+  kind: string,
+  family: string,
+  weights: number[],
+  italic = false,
+): GoogleFont => ({ family, kind, weights, italic });
+
+/**
+ * Families offered, by kind, with the weights and italics each has (as
+ * Google and Fontsource serve them both): a weight a family lacks draws
+ * from the nearest it has, and italic without italics is slanted.
+ */
+export const GOOGLE_FONTS: GoogleFont[] = [
+  font('Sans', 'Inter', ALL, true),
+  font('Sans', 'Roboto', ALL, true),
+  font('Sans', 'Montserrat', ALL, true),
+  font('Sans', 'Poppins', ALL, true),
+  font('Sans', 'Lato', [100, 300, 400, 700, 900], true),
+  font('Sans', 'Nunito', span(200, 900), true),
+  font('Sans', 'Raleway', ALL, true),
+  font('Sans', 'Work Sans', ALL, true),
+  font('Sans', 'DM Sans', ALL, true),
+  font('Sans', 'Rubik', span(300, 900), true),
+  font('Sans', 'Geist', ALL, true),
+  font('Sans', 'Open Sans', span(300, 800), true),
+  font('Sans', 'Oswald', span(200, 700)),
+  font('Sans', 'Bricolage Grotesque', span(200, 800)),
+  font('Sans', 'Bebas Neue', ONE),
+  font('Sans', 'Anton', ONE),
+  font('Sans', 'Archivo Black', ONE),
+  font('Serif', 'Playfair Display', span(400, 900), true),
+  font('Serif', 'Merriweather', span(300, 900), true),
+  font('Serif', 'Lora', span(400, 700), true),
+  font('Serif', 'Cormorant Garamond', span(300, 700), true),
+  font('Serif', 'Libre Baskerville', span(400, 700), true),
+  font('Serif', 'EB Garamond', span(400, 800), true),
+  font('Serif', 'DM Serif Display', ONE, true),
+  font('Serif', 'Abril Fatface', ONE),
+  font('Display', 'Dancing Script', span(400, 700)),
+  font('Display', 'Caveat', span(400, 700)),
+  font('Display', 'Fredoka', span(300, 700)),
+  font('Display', 'Comfortaa', span(300, 700)),
+  font('Display', 'Pacifico', ONE),
+  font('Display', 'Lobster', ONE),
+  font('Display', 'Permanent Marker', ONE),
+  font('Display', 'Bangers', ONE),
+  font('Display', 'Righteous', ONE),
+  font('Display', 'Great Vibes', ONE),
+  font('Mono', 'Geist Mono', ALL, true),
+  font('Mono', 'Space Mono', [400, 700], true),
+  font('Mono', 'JetBrains Mono', span(100, 800), true),
+  font('Mono', 'Fira Code', span(300, 700)),
+  font('Korean', 'Noto Sans KR', ALL),
+  font('Korean', 'Noto Serif KR', span(200, 900)),
+  font('Korean', 'Nanum Gothic', [400, 700, 800]),
+  font('Korean', 'Nanum Myeongjo', [400, 700, 800]),
+  font('Korean', 'Gaegu', [300, 400, 700]),
+  font('Korean', 'Black Han Sans', ONE),
+  font('Korean', 'Do Hyeon', ONE),
+  font('Korean', 'Jua', ONE),
+  font('Korean', 'Gowun Dodum', ONE),
+  font('Korean', 'Nanum Pen Script', ONE),
 ];
 
 /** The weight to load and draw a family with: the asked one, or the nearest it has. */
@@ -86,6 +97,28 @@ export function weightFor(family: string, asked: number) {
     Math.abs(weight - asked) < Math.abs(best - asked) ? weight : best,
   );
 }
+
+/**
+ * Whether italic text in `font` draws with the font's own italics: a
+ * Google family that has them. Any other font (a device kind, a font file,
+ * an installed font: one face, or one we can't outline the same) is
+ * slanted instead, the same on the canvas and in outlines.
+ */
+export const hasItalics = (font: unknown) => {
+  const family = googleFamily(font);
+  return (
+    family !== null &&
+    GOOGLE_FONTS.some((each) => each.family === family && each.italic)
+  );
+};
+
+/** Whether text with these values draws in the font's own italics. */
+export const drawsItalics = (props: { font?: unknown; italic?: unknown }) =>
+  props.italic === true && hasItalics(props.font);
+
+/** Whether text with these values is slanted, its font having no italics. */
+export const slanted = (props: { font?: unknown; italic?: unknown }) =>
+  props.italic === true && !hasItalics(props.font);
 
 /** A font value that names a Google family: `g:<family>`. */
 export const GOOGLE_FONT = 'g:';
@@ -208,11 +241,17 @@ function fontSet(): Fonts | null {
 const familyParam = (family: string) =>
   encodeURIComponent(family).replace(/%20/g, '+');
 
-/** Adds a family's faces at `weight`, a weight it has. */
-async function register(fonts: Fonts, family: string, weight: number) {
+/** Adds a family's faces at `weight`, a weight it has, upright or in its italics. */
+async function register(
+  fonts: Fonts,
+  family: string,
+  weight: number,
+  italic: boolean,
+) {
+  const axes = italic ? `ital,wght@1,${weight}` : `wght@${weight}`;
   try {
     const response = await fetch(
-      `${CSS_URL}?family=${familyParam(family)}:wght@${weight}&display=swap`,
+      `${CSS_URL}?family=${familyParam(family)}:${axes}&display=swap`,
     );
     if (!response.ok) return false;
     const css = await response.text();
@@ -225,7 +264,7 @@ async function register(fonts: Fonts, family: string, weight: number) {
       fonts.add(
         new FontFace(family, `url(${src.replace(/['"]/g, '')})`, {
           weight: faceWeight ?? String(weight),
-          style: 'normal',
+          style: italic ? 'italic' : 'normal',
           display: 'swap',
           ...(range ? { unicodeRange: range.trim() } : {}),
         }),
@@ -258,7 +297,8 @@ async function registerHeld(fonts: Fonts, held: HeldFont) {
 }
 
 /**
- * Makes sure a Google family can draw `text` at `weight` on this thread.
+ * Makes sure a Google family can draw `text` at `weight` on this thread,
+ * in its italics when `italic` and it has them.
  * Resolves once it can, or once it is clear it can't (the text then uses
  * the fallback). A font file the photo holds is added from its bytes.
  * Does nothing for the device's own fonts.
@@ -267,6 +307,7 @@ export async function ensureFont(
   font: unknown,
   weight: unknown,
   text: string,
+  italic?: unknown,
 ): Promise<void> {
   const family = googleFamily(font);
   const fonts = fontSet();
@@ -288,15 +329,19 @@ export async function ensureFont(
   }
   if (!family) return;
   const w = weightFor(family, Number(weight) || 400);
-  const key = `${family}|${w}`;
+  const it = drawsItalics({ font, italic });
+  const key = `${family}|${w}${it ? '|italic' : ''}`;
   let ready = registered.get(key);
   if (!ready) {
-    ready = register(fonts, family, w);
+    ready = register(fonts, family, w, it);
     registered.set(key, ready);
   }
   if (!(await ready)) return;
   try {
-    await fonts.load(`${w} 40px "${family}"`, text || 'A');
+    await fonts.load(
+      `${it ? 'italic ' : ''}${w} 40px "${family}"`,
+      text || 'A',
+    );
   } catch {
     // A face that won't load: the fallback draws.
   }

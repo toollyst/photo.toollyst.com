@@ -8,6 +8,7 @@ import {
   type TextAlign,
   type TextRun,
 } from '../../core/text-runs';
+import { drawsItalics, slanted } from './fonts';
 import {
   flowMeasures,
   isOnPath,
@@ -31,7 +32,7 @@ type Props = Record<string, unknown>;
 /** A linear map, as canvas a b c d. */
 export type Linear = [number, number, number, number];
 
-/** How far Faux Italic slants letters: about 12°. */
+/** How far italic slants letters in a font without italics (Faux Italic): about 12°. */
 const SLANT = 0.21;
 /** Photoshop's superscript and subscript: 58.3% the size, a third of it up or down. */
 const SCRIPT_SIZE = 0.583;
@@ -74,10 +75,15 @@ export type RichText = { styles: RichStyle[]; paragraphs: RichParagraph[] };
 const runsOf = (props: Props): TextRun[] =>
   Array.isArray(props.runs) ? (props.runs as TextRun[]) : [];
 
-/** Whether text is set by this layout: ranges styled, or lines justified. Tiled text never is. */
+/**
+ * Whether text is set by this layout: ranges styled, lines justified, or
+ * letters slanted (italic in a font without italics). Tiled text never is.
+ */
 export const isRich = (props: Props) =>
   props.repeat !== true &&
-  (runsOf(props).length > 0 || String(props.align).startsWith('justify'));
+  (runsOf(props).length > 0 ||
+    String(props.align).startsWith('justify') ||
+    slanted(props));
 
 /** Keys that set no letter's look: paragraph settings and links to the library. */
 const PARAGRAPH = new Set<string>([...PARAGRAPH_KEYS, ...LINK_KEYS]);
@@ -107,7 +113,7 @@ function styleOf(props: Props, run: RunStyle): RichStyle {
     scale,
     rise,
     color: String(merged.color ?? '#ffffff'),
-    linear: [across, 0, run.italic ? -SLANT * up : 0, up],
+    linear: [across, 0, slanted(merged) ? -SLANT * up : 0, up],
     stretch: isVertical(props) ? up : across,
     underline: run.underline === true,
     strikethrough: run.strikethrough === true,
@@ -552,6 +558,10 @@ export const compose = (outer: Linear, inner: Linear): Linear => [
   outer[1] * inner[2] + outer[3] * inner[3],
 ];
 
+/** One face of a font: its font, weight and whether in its own italics. */
+export const fontKey = (props: Props) =>
+  `${props.font}|${props.weight}${drawsItalics(props) ? '|italic' : ''}`;
+
 /**
  * Each font a text uses with the letters it draws: the layer's alone for
  * plain text, else one for each font and weight among its styles.
@@ -575,7 +585,7 @@ export function fontsOf(
     { props: Props; text: string; styles: number[] }
   >();
   rich.styles.forEach((style, index) => {
-    const key = `${style.props.font}|${style.props.weight}`;
+    const key = fontKey(style.props);
     const found = fonts.get(key) ?? {
       props: style.props,
       text: '',
