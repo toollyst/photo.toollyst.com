@@ -174,6 +174,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'simplify-path': 'path_ops',
   'smooth-path': 'path_ops',
   'live-effects': 'set_values',
+  'text-effects': 'set_values',
   'expand-appearance': 'path_ops',
   'create-gradient-mesh': 'path_ops',
   'envelope-distort': 'set_values',
