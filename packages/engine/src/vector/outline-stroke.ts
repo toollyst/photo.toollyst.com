@@ -168,3 +168,37 @@ export function layerBrushPieces(
   }
   return pieces.length ? pieces : null;
 }
+
+/**
+ * What a 3D object's Map Art draws (a shape's, a path's), as pieces in
+ * pixels of `frame` with their paint, bottom first, and the front's
+ * outline they are clipped to: what Expand Appearance keeps of it. No
+ * pieces when it maps nothing; null when what it maps is a picture.
+ */
+export function layerMappedArt(
+  kind: string,
+  raw: Record<string, unknown>,
+  frame: Size,
+  art?: BrushArtLookup,
+): { pieces: BrushPiece[]; clip: PathData | null } | null {
+  const drawing = ownDrawing(kind, raw, frame, art);
+  if (!drawing) return { pieces: [], clip: null };
+  const pieces: BrushPiece[] = [];
+  let clip: PathData | null = null;
+  for (const mark of drawing.marks) {
+    if (!mark.clip) continue;
+    if (mark.painted) return null;
+    const front = mark.clip;
+    clip ??= placed(drawing, recorded({ ...mark, trace: front }));
+    const path = placed(drawing, recorded(mark));
+    if (!path.length) continue;
+    pieces.push({
+      path,
+      fill: mark.fill,
+      fillRule: mark.fillRule ?? 'nonzero',
+      ...(mark.stroke ? { stroke: mark.stroke } : {}),
+      opacity: mark.mix?.opacity ?? 1,
+    });
+  }
+  return { pieces, clip };
+}

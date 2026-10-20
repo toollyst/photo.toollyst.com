@@ -581,6 +581,7 @@ export {
   brushArtIds,
   brushIsVector,
   brushOf,
+  threeDArtId,
 } from './layers/brushes';
 export { MAX_CANVAS } from './layers/canvas/spec';
 export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
@@ -883,5 +884,6 @@ export {
   type BrushPiece,
   layerBrushPieces,
   layerDrawnOutline,
+  layerMappedArt,
   layerStrokeOutline,
 } from './vector/outline-stroke';
