@@ -201,14 +201,18 @@ export function styleFromPsd(
   const stroke = first(effects.stroke, skip);
   if (stroke) {
     if (stroke.fillType === 'pattern') skip('pattern strokes (as a color)');
-    const gradient =
-      stroke.fillType === 'gradient' && stroke.gradient
-        ? stroke.gradient
-        : null;
-    if (gradient && gradientStops(gradient).length > 2) {
-      skip('gradient strokes of more than two colors (their ends)');
+    if (stroke.fillType === 'gradient' && stroke.gradient?.type === 'noise') {
+      skip('noise gradient strokes (as a color)');
     }
+    const gradient =
+      stroke.fillType === 'gradient' && stroke.gradient?.type !== 'noise'
+        ? (stroke.gradient ?? null)
+        : null;
     const ends = gradient ? gradientStops(gradient) : [];
+    const stops = ends.map((stop) => ({
+      at: Math.max(0, Math.min(1, stop.location)),
+      color: color(stop.color, '#000000'),
+    }));
     style.stroke = {
       color: color(stroke.color, '#000000'),
       opacity: Math.round((stroke.opacity ?? 1) * 100),
@@ -219,6 +223,13 @@ export function styleFromPsd(
         gradient: {
           from: color(ends[0]?.color, '#000000'),
           to: color(ends.at(-1)?.color, '#ffffff'),
+          ...(stops.length > 2 && {
+            stops: [
+              { at: 0, color: stops[0].color },
+              ...stops,
+              { at: 1, color: stops.at(-1)?.color ?? '#ffffff' },
+            ],
+          }),
           style: gradientKind(gradient.style),
           angle: gradient.angle ?? 90,
         },
@@ -528,7 +539,9 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
             ? {
                 fillType: 'gradient' as const,
                 gradient: {
-                  ...twoColors(stroke.gradient.from, stroke.gradient.to),
+                  ...(stroke.gradient.stops
+                    ? colorsToPsd(stroke.gradient.stops)
+                    : twoColors(stroke.gradient.from, stroke.gradient.to)),
                   style: stroke.gradient.style,
                   angle: stroke.gradient.angle,
                   scale: 100,

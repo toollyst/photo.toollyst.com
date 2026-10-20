@@ -521,6 +521,20 @@ describe('A gradient overlay of many colors, or noise, in Photoshop files', () =
     expect(back).toEqual(style);
   });
 
+  it('keeps a gradient stroke’s every color', () => {
+    const { style, back, said } = roundTrip({
+      styleGradient: false,
+      styleStroke: true,
+      styleStrokeFill: 'gradient',
+      styleStrokeGradientFrom: '#ff0000',
+      styleStrokeGradientStops: [{ at: 25, color: '#00ff00' }],
+      styleStrokeGradientTo: '#0000ff',
+    });
+    expect(style.stroke?.gradient?.stops).toHaveLength(3);
+    expect(said).toEqual([]);
+    expect(back).toEqual(style);
+  });
+
   it('keeps a noise gradient’s ranges and variation', () => {
     const { style, back, said } = roundTrip({
       styleGradientType: 'noise',
