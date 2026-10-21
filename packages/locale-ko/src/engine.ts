@@ -675,8 +675,30 @@ export const engine: Messages = {
 
   // sharpen
   Sharpen: '선명하게',
-  'Crisper edges and detail (unsharp mask), with Lightroom’s Detail and Masking.':
-    '가장자리와 디테일을 더 또렷하게 합니다(언샤프 마스크). 라이트룸의 세부와 마스킹도 있습니다.',
+  'Crisper edges and detail: an unsharp mask, or Photoshop’s Smart Sharpen removing a lens or motion blur, with Reduce Noise, shadow and highlight fades and Lightroom’s Detail and Masking.':
+    '가장자리와 디테일을 더 또렷하게 합니다. 언샤프 마스크, 또는 렌즈·동작 흐림을 없애는 포토샵의 고급 선명 효과이고, 노이즈 줄이기, 어두운 영역·밝은 영역 페이드, 라이트룸의 세부와 마스킹이 있습니다.',
+  'Blur to remove': '없앨 흐림',
+  'The blur to undo: Gaussian is an unsharp mask; Lens and Motion undo that blur’s own shape.':
+    '되돌릴 흐림입니다. 가우시안은 언샤프 마스크이고, 렌즈와 동작은 그 흐림의 모양 그대로 되돌립니다.',
+  'Gaussian blur': '가우시안 흐림',
+  'Lens blur': '렌즈 흐림',
+  'Motion blur': '동작 흐림',
+  'The direction the picture moved in.': '사진이 움직인 방향입니다.',
+  'Keeps the sharpening from bringing up grain.':
+    '선명하게 하며 입자가 도드라지지 않게 합니다.',
+  'Shadows fade': '어두운 영역 페이드',
+  'How much less the shadows are sharpened.':
+    '어두운 영역을 얼마나 덜 선명하게 할지입니다.',
+  'Shadows tonal width': '어두운 영역 색조 폭',
+  'How far up from black counts as shadow.':
+    '검정에서 어디까지를 어두운 영역으로 볼지입니다.',
+  'Highlights fade': '밝은 영역 페이드',
+  'How much less the highlights are sharpened.':
+    '밝은 영역을 얼마나 덜 선명하게 할지입니다.',
+  'Highlights tonal width': '밝은 영역 색조 폭',
+  'How far down from white counts as highlight.':
+    '흰색에서 어디까지를 밝은 영역으로 볼지입니다.',
+  'Removing the blur…': '흐림을 없애는 중…',
   'At 100 edges overshoot freely, as an unsharp mask; lower holds back halos and sharpens fine texture.':
     '100이면 언샤프 마스크처럼 가장자리가 마음껏 넘칩니다. 낮추면 후광을 누르고 고운 질감을 선명하게 합니다.',
   Masking: '마스킹',
@@ -699,8 +721,8 @@ export const engine: Messages = {
   'Color smoothness': '색상 매끄러움',
   'Evens out larger blotches of color too.': '더 큰 색 얼룩도 고르게 합니다.',
   Radius: '반경',
-  'Small values sharpen fine detail; larger ones add punch.':
-    '작은 값은 미세한 디테일을 선명하게 하고, 큰 값은 힘을 더합니다.',
+  'Small values sharpen fine detail; larger ones add punch. For Lens and Motion, the blur’s own size.':
+    '작은 값은 미세한 디테일을 선명하게 하고, 큰 값은 힘을 더합니다. 렌즈와 동작은 그 흐림의 크기입니다.',
   Threshold: '한계값',
   'Leaves smooth areas such as skin and sky alone.':
     '피부나 하늘 같은 매끈한 부분은 그대로 둡니다.',

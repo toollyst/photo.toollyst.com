@@ -9,7 +9,8 @@ import { guidedFilter } from '../retouch/guided-filter';
  * picture changes strongly, smooth skin and sky left alone). Noise
  * reduction: color noise smoothed out of the two color planes along the
  * picture's edges, luminance noise smoothed out of brightness with its
- * detail and contrast kept as asked. Sizes are shares of the picture, so
+ * detail and contrast kept as asked. Smart Sharpen's Reduce Noise and
+ * Shadows/Highlights fades hold the sharpening back where asked. Sizes are shares of the picture, so
  * a preview matches the full size. Pure, on RGBA bytes.
  */
 
@@ -24,6 +25,16 @@ export type SharpenSettings = {
   masking: number;
   /** How far, in pixels, an edge's sharpening reaches (the blur's radius). */
   reach?: number;
+  /** 0–100: how much of the sharpening's finest grain is smoothed away (Smart Sharpen's Reduce Noise). */
+  noise?: number;
+  /** 0–100: how much less the shadows are sharpened (Smart Sharpen's Shadows › Fade Amount). */
+  shadowFade?: number;
+  /** 0–100: how far up from black counts as shadow (Tonal Width). */
+  shadowTone?: number;
+  /** 0–100: how much less the highlights are sharpened. */
+  highlightFade?: number;
+  /** 0–100: how far down from white counts as highlight. */
+  highlightTone?: number;
 };
 
 /** How far a sharpened value may move at `detail`, in 0–255 steps; none below 100. */
@@ -68,24 +79,74 @@ function edgeMask(
   return mask;
 }
 
-/** Sharpens RGBA `data` in place from its blurred copy `blurred`. */
-export function sharpenPixels(
+/**
+ * How much of the sharpening each pixel keeps after the shadows' and
+ * highlights' fades, 0–1, judged on the brightness round it (`reach`).
+ */
+function toneShares(
   data: Uint8ClampedArray,
-  blurred: Uint8ClampedArray,
   width: number,
   height: number,
-  { amount, threshold, detail, masking, reach = 1 }: SharpenSettings,
+  reach: number,
+  {
+    shadowFade = 0,
+    shadowTone = 50,
+    highlightFade = 0,
+    highlightTone = 50,
+  }: SharpenSettings,
+): Float32Array | null {
+  if (shadowFade <= 0 && highlightFade <= 0) return null;
+  const light = new Float32Array(width * height);
+  for (let p = 0; p < light.length; p++) light[p] = gray(data, p * 4);
+  boxBlur(light, width, height, Math.max(1, reach * 2), 1);
+  const dark = Math.max(1, (shadowTone / 100) * 255);
+  const bright = Math.max(1, (highlightTone / 100) * 255);
+  for (let p = 0; p < light.length; p++) {
+    const inShadow = Math.max(0, 1 - light[p] / dark);
+    const inLight = Math.max(0, 1 - (255 - light[p]) / bright);
+    light[p] = Math.max(
+      0,
+      1 - (shadowFade / 100) * inShadow - (highlightFade / 100) * inLight,
+    );
+  }
+  return light;
+}
+
+/** Sharpens RGBA `data` in place from its blurred copy `blurred` (bytes or floats). */
+export function sharpenPixels(
+  data: Uint8ClampedArray,
+  blurred: Uint8ClampedArray | Float32Array,
+  width: number,
+  height: number,
+  settings: SharpenSettings,
 ) {
+  const { amount, threshold, detail, masking, reach = 1, noise = 0 } = settings;
   const gain = amount / 100;
   const limit = overshoot(detail);
   const mask =
     masking > 0 ? edgeMask(data, width, height, masking, reach) : null;
+  const tones = toneShares(data, width, height, reach, settings);
+  // What each channel would gain, its finest grain smoothed when asked.
+  const diffs = new Float32Array(width * height * 3);
   for (let p = 0; p < width * height; p++) {
-    const share = mask ? mask[p] : 1;
+    for (let c = 0; c < 3; c++) {
+      diffs[p * 3 + c] = data[p * 4 + c] - blurred[p * 4 + c];
+    }
+  }
+  if (noise > 0) {
+    const smooth = Float32Array.from(diffs);
+    boxBlur(smooth, width, height, Math.max(0.6, reach * 0.5), 3);
+    const mix = noise / 100;
+    for (let k = 0; k < diffs.length; k++) {
+      diffs[k] += (smooth[k] - diffs[k]) * mix;
+    }
+  }
+  for (let p = 0; p < width * height; p++) {
+    const share = (mask ? mask[p] : 1) * (tones ? tones[p] : 1);
     if (share === 0) continue;
     const i = p * 4;
     for (let c = 0; c < 3; c++) {
-      const diff = data[i + c] - blurred[i + c];
+      const diff = diffs[p * 3 + c];
       if (Math.abs(diff) < threshold) continue;
       const push = diff * gain;
       const held = Math.max(-limit, Math.min(limit, push));

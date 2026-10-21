@@ -1,13 +1,37 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
+const fades =
+  (side: 'shadowFade' | 'highlightFade') => (values: Record<string, unknown>) =>
+    Number(values[side] ?? 0) > 0;
+
 export const sharpen = defineLayer({
   kind: 'sharpen',
   label: 'Sharpen',
   description:
-    'Crisper edges and detail (unsharp mask), with Lightroom’s Detail and Masking.',
+    'Crisper edges and detail: an unsharp mask, or Photoshop’s Smart Sharpen removing a lens or motion blur, with Reduce Noise, shadow and highlight fades and Lightroom’s Detail and Masking.',
   role: 'pixel',
   props: {
+    remove: prop.select({
+      label: 'Blur to remove',
+      hint: 'The blur to undo: Gaussian is an unsharp mask; Lens and Motion undo that blur’s own shape.',
+      default: 'gaussian',
+      options: [
+        { value: 'gaussian', label: 'Gaussian blur' },
+        { value: 'lens', label: 'Lens blur' },
+        { value: 'motion', label: 'Motion blur' },
+      ],
+    }),
+    angle: prop.number({
+      label: 'Angle',
+      hint: 'The direction the picture moved in.',
+      default: 0,
+      min: -180,
+      max: 180,
+      unit: '°',
+      slider: true,
+      visible: (values) => values.remove === 'motion',
+    }),
     amount: prop.number({
       label: 'Amount',
       default: 80,
@@ -18,10 +42,10 @@ export const sharpen = defineLayer({
     }),
     radius: prop.number({
       label: 'Radius',
-      hint: 'Small values sharpen fine detail; larger ones add punch.',
+      hint: 'Small values sharpen fine detail; larger ones add punch. For Lens and Motion, the blur’s own size.',
       default: 1,
       min: 0.3,
-      max: 6,
+      max: 20,
       step: 0.1,
       unit: 'px',
       slider: true,
@@ -49,6 +73,53 @@ export const sharpen = defineLayer({
       min: 0,
       max: 100,
       slider: true,
+    }),
+    noise: prop.number({
+      label: 'Reduce noise',
+      hint: 'Keeps the sharpening from bringing up grain.',
+      default: 0,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+    }),
+    shadowFade: prop.number({
+      label: 'Shadows fade',
+      hint: 'How much less the shadows are sharpened.',
+      default: 0,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+    }),
+    shadowTone: prop.number({
+      label: 'Shadows tonal width',
+      hint: 'How far up from black counts as shadow.',
+      default: 50,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: fades('shadowFade'),
+    }),
+    highlightFade: prop.number({
+      label: 'Highlights fade',
+      hint: 'How much less the highlights are sharpened.',
+      default: 0,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+    }),
+    highlightTone: prop.number({
+      label: 'Highlights tonal width',
+      hint: 'How far down from white counts as highlight.',
+      default: 50,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: fades('highlightFade'),
     }),
   },
 });
