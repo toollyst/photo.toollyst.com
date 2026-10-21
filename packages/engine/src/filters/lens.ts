@@ -8,11 +8,22 @@
  * the half diagonal, so previews match. Pure, on premultiplied planes.
  */
 
+import {
+  type LensProfile,
+  profileFringes,
+  profileLift,
+  profileStretch,
+} from '../core/lens-profile';
 import { type Planes, sampleInto } from './planes';
 
 export type Upright = 'off' | 'auto' | 'level' | 'vertical' | 'full' | 'guided';
 
 export type LensSettings = {
+  /** The lens's measured profile, undone first (nearest the sensor). */
+  profile?: LensProfile | null;
+  /** 0–200 %: how much of its distortion and vignetting is undone. */
+  profileDistortion?: number;
+  profileVignetting?: number;
   /** −100–100: above 0 pulls a barrel back in, below 0 a pincushion out. */
   distortion: number;
   /** −100–100: the red and the blue channel scaled against the green. */
@@ -346,6 +357,8 @@ function inverseOf(
   const offX = (settings.offsetX / 100) * half.x;
   const offY = (settings.offsetY / 100) * half.y;
   const barrel = (settings.distortion / 100) * BARREL;
+  const profile = settings.profile ?? null;
+  const bend = (settings.profileDistortion ?? 100) / 100;
   return (u: number, v: number, zoom: number): [number, number] => {
     let x = (u - offX) / zoom;
     let y = (v - offY) / zoom;
@@ -357,7 +370,15 @@ function inverseOf(
     x = rx / w;
     y = ry / w;
     const k = 1 - barrel * (x * x + y * y);
-    return [x * k, y * k];
+    x *= k;
+    y *= k;
+    // The profile's distortion last: it is what the lens did first.
+    if (profile && bend !== 0) {
+      const s = profileStretch(profile, Math.hypot(x, y), bend);
+      x *= s;
+      y *= s;
+    }
+    return [x, y];
   };
 }
 
@@ -400,7 +421,9 @@ export function lensCorrect(
   }
   const red = 1 + (settings.fringeRed / 100) * FRINGE;
   const blue = 1 + (settings.fringeBlue / 100) * FRINGE;
-  const fringes = red !== 1 || blue !== 1;
+  const profile = settings.profile ?? null;
+  const fringes = red !== 1 || blue !== 1 || !!profile;
+  const shade = (settings.profileVignetting ?? 100) / 100;
   const lift = settings.vignette / 100;
   const start = (Math.max(0, Math.min(100, settings.midpoint)) / 100) * 0.9;
   const out = new Float32Array(planes.data.length);
@@ -412,22 +435,32 @@ export function lensCorrect(
       const o = (y * width + x) * 4;
       sampleInto(planes, cx + sx * radius, cy + sy * radius, out, o);
       if (fringes) {
+        // The lens's own fringes, then the sliders'.
+        const own = profile
+          ? profileFringes(profile, Math.hypot(sx, sy))
+          : { red: 1, blue: 1 };
         sampleInto(
           planes,
-          cx + sx * red * radius,
-          cy + sy * red * radius,
+          cx + sx * own.red * red * radius,
+          cy + sy * own.red * red * radius,
           pixel,
           0,
         );
         out[o] = pixel[0];
         sampleInto(
           planes,
-          cx + sx * blue * radius,
-          cy + sy * blue * radius,
+          cx + sx * own.blue * blue * radius,
+          cy + sy * own.blue * blue * radius,
           pixel,
           0,
         );
         out[o + 2] = pixel[2];
+      }
+      if (profile && shade !== 0) {
+        const gain = profileLift(profile, Math.hypot(sx, sy), shade);
+        out[o] *= gain;
+        out[o + 1] *= gain;
+        out[o + 2] *= gain;
       }
       if (lift !== 0) {
         const r = Math.hypot(sx, sy);

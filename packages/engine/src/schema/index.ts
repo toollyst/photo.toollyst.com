@@ -18,6 +18,7 @@ import {
   type InstanceOverride,
   normalizeInstanceOverrides,
 } from '../core/instance-overrides';
+import { type LensProfile, normalizeLensProfile } from '../core/lens-profile';
 import { type LivePaintMark, normalizeLivePaints } from '../core/live-paint';
 import { LUT_BYTES } from '../core/lut';
 import { type ColorStop, normalizeStops } from '../core/paint-geometry';
@@ -289,6 +290,13 @@ export type LandmarksProp = Base<number[]> & {
 };
 
 /**
+ * A measured lens at the focal length and aperture of the photo (a lens
+ * profile, `LensProfile`), or none. Found from the photo's camera and lens
+ * in lensfun's database by the editor, never typed.
+ */
+export type LensProp = Base<LensProfile | null> & { type: 'lens' };
+
+/**
  * The pages of a design (`Artboard`): named rectangles in pixels of the
  * canvas, in order.
  */
@@ -366,6 +374,7 @@ export type PropSpec =
   | AssetProp
   | AreaProp
   | LandmarksProp
+  | LensProp
   | ArtboardsProp
   | PlacementsProp
   | WrapsProp;
@@ -430,13 +439,15 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                                         ? Area | null
                                                         : P extends LandmarksProp
                                                           ? number[]
-                                                          : P extends ArtboardsProp
-                                                            ? Artboard[]
-                                                            : P extends PlacementsProp
-                                                              ? Placement[]
-                                                              : P extends WrapsProp
-                                                                ? WrapObject[]
-                                                                : never;
+                                                          : P extends LensProp
+                                                            ? LensProfile | null
+                                                            : P extends ArtboardsProp
+                                                              ? Artboard[]
+                                                              : P extends PlacementsProp
+                                                                ? Placement[]
+                                                                : P extends WrapsProp
+                                                                  ? WrapObject[]
+                                                                  : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -554,6 +565,7 @@ export const prop = {
     type: 'landmarks',
     ...spec,
   }),
+  lens: (spec: Omit<LensProp, 'type'>): LensProp => ({ type: 'lens', ...spec }),
   artboards: (spec: Omit<ArtboardsProp, 'type'>): ArtboardsProp => ({
     type: 'artboards',
     ...spec,
@@ -734,6 +746,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         value.every((n) => Number.isFinite(n))
         ? value.map((n: number) => round4(clamp(n, -0.5, 1.5)))
         : spec.default;
+    case 'lens':
+      return normalizeLensProfile(value);
     case 'artboards':
       return Array.isArray(value)
         ? value

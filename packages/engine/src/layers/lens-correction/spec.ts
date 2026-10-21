@@ -15,9 +15,32 @@ export const lensCorrection = defineLayer({
   kind: 'lens-correction',
   label: 'Lens correction',
   description:
-    'Undoes what a lens and a tilted camera did, as Lightroom’s Lens Corrections and Transform do: distortion, color fringes, vignetting, and lines made upright, by hand or measured from the photo.',
+    'Undoes what a lens and a tilted camera did, as Lightroom’s Lens Corrections and Transform do: the lens’s profile, distortion, color fringes, vignetting, and lines made upright, by hand or measured from the photo.',
   role: 'pixel',
   props: {
+    profile: prop.lens({
+      label: 'Lens profile',
+      hint: 'The lens as measured (lensfun’s database), found from what the photo’s file says: its distortion, color fringes and vignetting undone.',
+      default: null,
+    }),
+    profileDistortion: prop.number({
+      label: 'Profile distortion',
+      hint: 'How much of the profile’s distortion is undone; 100 is all of it.',
+      default: 100,
+      min: 0,
+      max: 200,
+      slider: true,
+      visible: (values) => !!values.profile,
+    }),
+    profileVignetting: prop.number({
+      label: 'Profile vignetting',
+      hint: 'How much of the profile’s vignetting is undone; 100 is all of it.',
+      default: 100,
+      min: 0,
+      max: 200,
+      slider: true,
+      visible: (values) => !!values.profile,
+    }),
     upright: prop.select({
       label: 'Upright',
       hint: 'Measures the photo’s lines and straightens them; the sliders below add to it.',

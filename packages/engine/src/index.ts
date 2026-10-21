@@ -278,6 +278,30 @@ export {
   normalizeInstanceOverrides,
 } from './core/instance-overrides';
 export {
+  cropOf,
+  type FoundLens,
+  findCamera,
+  findLens,
+  joinLensDatabases,
+  type LensCamera,
+  type LensDatabase,
+  type LensEntry,
+  type LensQuery,
+  type LensShot,
+  lensName,
+  lensProfileFor,
+  NO_LENS_DATABASE,
+  nameWords,
+  readLensDatabase,
+} from './core/lens-database';
+export {
+  type LensProfile,
+  normalizeLensProfile,
+  profileFringes,
+  profileLift,
+  profileStretch,
+} from './core/lens-profile';
+export {
   type ArcOptions,
   arcPath,
   dividers,
@@ -751,6 +775,11 @@ export {
   facePoints,
 } from './layers/face/points';
 export { FILTER_LOOKS } from './layers/filter/spec';
+export {
+  LENS_FILES,
+  lensFilesFor,
+  loadLensDatabase,
+} from './layers/lens-correction/database';
 export {
   bentStrokeBoxOutline,
   envelopeOf,

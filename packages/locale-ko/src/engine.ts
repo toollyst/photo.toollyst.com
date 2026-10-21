@@ -1966,8 +1966,17 @@ export const engine: Messages = {
 
   // lens correction
   'Lens correction': '렌즈 교정',
-  'Undoes what a lens and a tilted camera did, as Lightroom’s Lens Corrections and Transform do: distortion, color fringes, vignetting, and lines made upright, by hand or measured from the photo.':
-    '라이트룸의 렌즈 교정과 변환처럼 렌즈와 기울어진 카메라가 만든 것을 되돌립니다: 왜곡, 색 번짐, 비네팅, 그리고 손으로 또는 사진에서 재서 세운 선.',
+  'Undoes what a lens and a tilted camera did, as Lightroom’s Lens Corrections and Transform do: the lens’s profile, distortion, color fringes, vignetting, and lines made upright, by hand or measured from the photo.':
+    '라이트룸의 렌즈 교정과 변환처럼 렌즈와 기울어진 카메라가 만든 것을 되돌립니다: 렌즈 프로필, 왜곡, 색 번짐, 비네팅, 그리고 손으로 또는 사진에서 재서 세운 선.',
+  'Lens profile': '렌즈 프로필',
+  'The lens as measured (lensfun’s database), found from what the photo’s file says: its distortion, color fringes and vignetting undone.':
+    '사진 파일이 말하는 렌즈를 측정한 그대로(lensfun 데이터베이스) 찾아 그 왜곡, 색 번짐, 비네팅을 되돌립니다.',
+  'Profile distortion': '프로필 왜곡',
+  'How much of the profile’s distortion is undone; 100 is all of it.':
+    '프로필의 왜곡을 얼마나 되돌릴지입니다. 100이면 모두입니다.',
+  'Profile vignetting': '프로필 비네팅',
+  'How much of the profile’s vignetting is undone; 100 is all of it.':
+    '프로필의 비네팅을 얼마나 되돌릴지입니다. 100이면 모두입니다.',
   Upright: '수직 맞추기',
   'Measures the photo’s lines and straightens them; the sliders below add to it.':
     '사진의 선을 재서 바로 세웁니다. 아래 슬라이더는 그 위에 더해집니다.',
