@@ -1,4 +1,4 @@
-import { fieldSize, type LiquifyField } from '../../render/liquify';
+import { type LiquifyField, smoothField } from '../../render/liquify';
 import {
   CHIN,
   type FaceParts,
@@ -318,9 +318,6 @@ function displacementAt(plan: Plan, q: Vec): Vec {
   return out;
 }
 
-/** Cells between the spots the field is worked out at. */
-const STEP = 4;
-
 /** True when every setting is 0. */
 export const isPlainShape = (shape: FaceShape) =>
   Object.values(shape).every((n) => !n);
@@ -341,56 +338,18 @@ export function faceField(
   if (!parts) return null;
   const plan = planOf(parts, shape);
   if (!plan) return null;
-  const size = fieldSize(width, height);
-  const kx = size.width / width;
-  const ky = size.height / height;
-  const dx = new Float32Array(size.width * size.height);
-  const dy = new Float32Array(size.width * size.height);
   const { center } = plan.axes;
-  const left = Math.max(0, Math.floor((center.x - plan.reach) * kx));
-  const right = Math.min(
-    size.width - 1,
-    Math.ceil((center.x + plan.reach) * kx),
+  return smoothField(
+    width,
+    height,
+    {
+      left: center.x - plan.reach,
+      top: center.y - plan.reach,
+      right: center.x + plan.reach,
+      bottom: center.y + plan.reach,
+    },
+    (q) => displacementAt(plan, q),
   );
-  const top = Math.max(0, Math.floor((center.y - plan.reach) * ky));
-  const bottom = Math.min(
-    size.height - 1,
-    Math.ceil((center.y + plan.reach) * ky),
-  );
-  if (left > right || top > bottom) return null;
-  // The field is smooth (its narrowest part spans dozens of cells), so it is
-  // worked out every STEP cells and filled in between.
-  const columns = Math.ceil((right - left) / STEP) + 1;
-  const rows = Math.ceil((bottom - top) / STEP) + 1;
-  const gx = new Float32Array(columns * rows);
-  const gy = new Float32Array(columns * rows);
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < columns; i++) {
-      const x = left + i * STEP;
-      const y = top + j * STEP;
-      const d = displacementAt(plan, { x: (x + 0.5) / kx, y: (y + 0.5) / ky });
-      gx[j * columns + i] = d.x * kx;
-      gy[j * columns + i] = d.y * ky;
-    }
-  }
-  for (let y = top; y <= bottom; y++) {
-    const fy = (y - top) / STEP;
-    const j0 = Math.min(rows - 1, Math.floor(fy));
-    const j1 = Math.min(rows - 1, j0 + 1);
-    const v = fy - j0;
-    for (let x = left; x <= right; x++) {
-      const fx = (x - left) / STEP;
-      const i0 = Math.min(columns - 1, Math.floor(fx));
-      const i1 = Math.min(columns - 1, i0 + 1);
-      const u = fx - i0;
-      const mix = (g: Float32Array) =>
-        (g[j0 * columns + i0] * (1 - u) + g[j0 * columns + i1] * u) * (1 - v) +
-        (g[j1 * columns + i0] * (1 - u) + g[j1 * columns + i1] * u) * v;
-      dx[y * size.width + x] = mix(gx);
-      dy[y * size.width + x] = mix(gy);
-    }
-  }
-  return { ...size, dx, dy, touched: [left, top, right, bottom] };
 }
 
 /** How far a face's parts move, each the most any of its points does, in % of the face's width. */

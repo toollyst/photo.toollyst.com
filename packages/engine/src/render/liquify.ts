@@ -28,6 +28,65 @@ export type LiquifyField = {
   touched: [number, number, number, number];
 };
 
+/** Cells between the spots a smooth field is worked out at. */
+const STEP = 4;
+
+/**
+ * The field of a smooth displacement (`at`: how far the spot at a point,
+ * in px of an image of `width` × `height`, reads from, in px) within
+ * `bounds` (px), zero elsewhere. Smooth (its narrowest part spans dozens of
+ * cells), so it is worked out every STEP cells and filled in between. Null
+ * when the bounds miss the image.
+ */
+export function smoothField(
+  width: number,
+  height: number,
+  bounds: { left: number; top: number; right: number; bottom: number },
+  at: (q: { x: number; y: number }) => { x: number; y: number },
+): LiquifyField | null {
+  const size = fieldSize(width, height);
+  const kx = size.width / width;
+  const ky = size.height / height;
+  const dx = new Float32Array(size.width * size.height);
+  const dy = new Float32Array(size.width * size.height);
+  const left = Math.max(0, Math.floor(bounds.left * kx));
+  const right = Math.min(size.width - 1, Math.ceil(bounds.right * kx));
+  const top = Math.max(0, Math.floor(bounds.top * ky));
+  const bottom = Math.min(size.height - 1, Math.ceil(bounds.bottom * ky));
+  if (left > right || top > bottom) return null;
+  const columns = Math.ceil((right - left) / STEP) + 1;
+  const rows = Math.ceil((bottom - top) / STEP) + 1;
+  const gx = new Float32Array(columns * rows);
+  const gy = new Float32Array(columns * rows);
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      const x = left + i * STEP;
+      const y = top + j * STEP;
+      const d = at({ x: (x + 0.5) / kx, y: (y + 0.5) / ky });
+      gx[j * columns + i] = d.x * kx;
+      gy[j * columns + i] = d.y * ky;
+    }
+  }
+  for (let y = top; y <= bottom; y++) {
+    const fy = (y - top) / STEP;
+    const j0 = Math.min(rows - 1, Math.floor(fy));
+    const j1 = Math.min(rows - 1, j0 + 1);
+    const v = fy - j0;
+    for (let x = left; x <= right; x++) {
+      const fx = (x - left) / STEP;
+      const i0 = Math.min(columns - 1, Math.floor(fx));
+      const i1 = Math.min(columns - 1, i0 + 1);
+      const u = fx - i0;
+      const mix = (g: Float32Array) =>
+        (g[j0 * columns + i0] * (1 - u) + g[j0 * columns + i1] * u) * (1 - v) +
+        (g[j1 * columns + i0] * (1 - u) + g[j1 * columns + i1] * u) * v;
+      dx[y * size.width + x] = mix(gx);
+      dy[y * size.width + x] = mix(gy);
+    }
+  }
+  return { ...size, dx, dy, touched: [left, top, right, bottom] };
+}
+
 /** Strength 1–100 as a share of the most a dab moves things. */
 const BLOAT = 0.25;
 const TWIRL = 0.15;
