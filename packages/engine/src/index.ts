@@ -10,6 +10,7 @@
  * it from anywhere, but never import the app (`@/src`) or `@photo/engine-tools` from here.
  */
 
+export { PHOTO_FILTERS } from './adjust/channels';
 export { encodeApng } from './codecs/apng';
 export { densityOf, withDensity } from './codecs/density';
 export { encodeGif } from './codecs/gif';
@@ -322,7 +323,7 @@ export {
 } from './core/measure';
 export type { PuppetMode } from './core/mls';
 export type { NoiseGradient } from './core/noise-gradient';
-export { noiseStops } from './core/noise-gradient';
+export { noiseGradientValues, noiseStops } from './core/noise-gradient';
 export {
   type ColorStop,
   colorAt,

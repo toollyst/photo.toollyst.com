@@ -317,7 +317,10 @@ describe('psdLayers', () => {
       width: 100,
       height: 100,
       children: [
-        { name: 'Curves', adjustment: { type: 'curves' } },
+        {
+          name: 'Look',
+          adjustment: { type: 'color lookup', lutFormat: 'look' },
+        },
         pixelLayer(
           'Grain',
           { left: 0, top: 0, width: 100, height: 100 },
@@ -339,7 +342,7 @@ describe('psdLayers', () => {
     expect(made.layerIds).toHaveLength(2);
     expect(made.steps[0].values).toMatchObject({ blend: 'source-over' });
     expect(made.skipped).toEqual([
-      'adjustment layers',
+      'color lookups other than .cube files',
       'pattern overlays',
       'blend modes this app doesn’t have (as Normal)',
     ]);
@@ -416,6 +419,87 @@ describe('psdLayers', () => {
     const psd = readPsd(bytes, { useImageData: true, skipThumbnail: true });
     expect(psd.children?.map((layer) => layer.name)).toEqual(['Dot']);
     expect(psd.imageResources?.alphaChannelNames).toEqual(['Left half']);
+  });
+
+  it('opens adjustment layers as adjustment layers, clipped and masked as they were', () => {
+    const bytes = writePsdUint8Array({
+      width: 32,
+      height: 16,
+      children: [
+        {
+          name: 'Back',
+          left: 0,
+          top: 0,
+          right: 32,
+          bottom: 16,
+          imageData: pixels(32, 16, [200, 100, 50, 255]),
+        },
+        {
+          name: 'Curves 1',
+          clipping: true,
+          adjustment: {
+            type: 'curves',
+            rgb: [
+              { input: 0, output: 20 },
+              { input: 255, output: 255 },
+            ],
+          },
+        },
+        {
+          name: 'Levels 1',
+          opacity: 0.5,
+          blendMode: 'luminosity',
+          adjustment: {
+            type: 'levels',
+            rgb: {
+              shadowInput: 10,
+              highlightInput: 245,
+              shadowOutput: 0,
+              highlightOutput: 255,
+              midtoneInput: 1.5,
+            },
+          },
+        },
+      ],
+    });
+    const psd = readPsd(bytes, {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as unknown as PsdFile;
+    const made = imported(psd);
+    expect(made.skipped).toEqual([]);
+    expect(made.layerIds).toHaveLength(3);
+    const [, curves, levels] = made.layerIds;
+    expect(made.groups[curves]).toMatchObject({
+      name: 'Curves 1',
+      adjusts: true,
+    });
+    expect(made.groups[levels]).toMatchObject({
+      name: 'Levels 1',
+      adjusts: true,
+    });
+    const on = (groupId: string) =>
+      made.steps.filter((step) => step.groupId === groupId);
+    // The curve clipped to the photo layer under it.
+    expect(on(curves).map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      'layer:curve',
+    ]);
+    expect(on(curves)[0].values).toMatchObject({
+      mask: 'layer',
+      maskLayer: made.layerIds[0],
+    });
+    expect(on(curves)[1].values.curve).toMatchObject({
+      rgb: [0, 0.0784, 1, 1],
+    });
+    expect(on(levels)[0].values).toMatchObject({
+      opacity: 50,
+      blend: 'luminosity',
+    });
+    expect(on(levels)[1]).toMatchObject({
+      toolId: 'layer:levels',
+      values: { auto: false, black: 10, white: 245, gamma: 1.5 },
+    });
   });
 
   it('reads what ag-psd writes', () => {
@@ -657,6 +741,68 @@ describe('psdExportPlan', () => {
     });
     expect(box.plan.draw[0].enabled).toBe(true);
     expect(plan.composite.under).toHaveLength(photo.steps.length);
+  });
+
+  it('writes an adjustment the file can say as its adjustment layer', () => {
+    // An adjustment layer at 50 % luminosity, one clipped to it (a mask the
+    // file's adjustment layer doesn't say here), then Posterize alone.
+    const psd: PsdFile = {
+      width: 100,
+      height: 100,
+      children: [
+        {
+          name: 'Levels 1',
+          opacity: 0.5,
+          blendMode: 'luminosity',
+          adjustment: {
+            type: 'levels',
+            rgb: {
+              shadowInput: 10,
+              highlightInput: 245,
+              shadowOutput: 0,
+              highlightOutput: 255,
+              midtoneInput: 1.5,
+            },
+          },
+        },
+        { name: 'Clipped', clipping: true, adjustment: { type: 'invert' } },
+      ],
+    };
+    const opened = settle(
+      EMPTY,
+      importPsdLayers(EMPTY, imported(psd), 'poster') ?? {
+        steps: [],
+        selection: EMPTY.selection,
+      },
+    );
+    const photo = settle(
+      opened,
+      insertStep(opened, {
+        toolId: 'layer:posterize',
+        index: opened.steps.length,
+        others: [],
+      }) ?? { steps: opened.steps, selection: opened.selection },
+    );
+    const plan = psdExportPlan(photo);
+    expect(plan.layers.map((layer) => layer.name)).toEqual([
+      'Background',
+      'Levels 1',
+      'Clipped',
+      'Posterize',
+    ]);
+    const [, levels, clipped, posterize] = plan.layers;
+    expect(levels).toMatchObject({
+      opacity: 50,
+      blend: 'luminosity',
+      adjustment: {
+        type: 'levels',
+        rgb: { shadowInput: 10, highlightInput: 245, midtoneInput: 1.5 },
+      },
+    });
+    // The picture up to it instead.
+    expect(clipped.adjustment).toBeUndefined();
+    expect(clipped.plan.draw).toEqual([]);
+    expect(posterize.adjustment).toEqual({ type: 'posterize', levels: 4 });
   });
 
   it('leaves out an adjustment that is hidden', () => {

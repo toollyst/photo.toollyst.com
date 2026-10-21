@@ -379,8 +379,8 @@ const twoColors = (from: string, to: string) =>
     { at: 1, color: to },
   ]);
 
-/** A file's noise gradient (its ranges 0–1) as a style keeps it. */
-const noiseGradientFromPsd = (file: {
+/** A noise gradient as a file keeps it (its ranges 0–1). */
+export type PsdNoise = {
   roughness?: number;
   colorModel?: string;
   randomSeed?: number;
@@ -388,7 +388,10 @@ const noiseGradientFromPsd = (file: {
   addTransparency?: boolean;
   min?: number[];
   max?: number[];
-}): NoiseGradient => {
+};
+
+/** A file's noise gradient (its ranges 0–1) as a style keeps it. */
+export const noiseGradientFromPsd = (file: PsdNoise): NoiseGradient => {
   const range = (values: number[], fallback: number) =>
     [0, 1, 2].map((c) =>
       Math.round(Math.max(0, Math.min(1, values[c] ?? fallback)) * 100),

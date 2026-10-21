@@ -1,0 +1,549 @@
+import { curveFunction } from '@photo/engine';
+import { initializeCanvas, readPsd, writePsdUint8Array } from 'ag-psd';
+import { describe, expect, it } from 'vitest';
+
+import {
+  type AdjustmentLayer,
+  adjustmentFromPsd,
+  adjustmentToPsd,
+  levelsCurve,
+} from '../src/psd-adjust';
+
+/*
+ * Photoshop's adjustment layers (as ag-psd reads them) as the adjustment
+ * layers here that do the same.
+ */
+
+const said: string[] = [];
+const from = (adjustment: Parameters<typeof adjustmentFromPsd>[0]) =>
+  adjustmentFromPsd(adjustment, (phrase) => said.push(phrase));
+
+const LEVELS = {
+  shadowInput: 0,
+  highlightInput: 255,
+  shadowOutput: 0,
+  highlightOutput: 255,
+  midtoneInput: 1,
+};
+
+describe('Levels', () => {
+  it('is Levels with its output levels when only the composite is set', () => {
+    expect(
+      from({
+        type: 'levels',
+        rgb: {
+          shadowInput: 20,
+          highlightInput: 230,
+          shadowOutput: 10,
+          highlightOutput: 245,
+          midtoneInput: 1.4,
+        },
+        red: LEVELS,
+        green: LEVELS,
+        blue: LEVELS,
+      }),
+    ).toEqual([
+      {
+        toolId: 'layer:levels',
+        values: {
+          auto: false,
+          black: 20,
+          white: 230,
+          gamma: 1.4,
+          outputBlack: 10,
+          outputWhite: 245,
+        },
+      },
+    ]);
+  });
+
+  it('sets the channels as a curve first, then the composite', () => {
+    const layers = from({
+      type: 'levels',
+      rgb: { ...LEVELS, midtoneInput: 1.2 },
+      red: { ...LEVELS, shadowInput: 40 },
+      green: LEVELS,
+      blue: LEVELS,
+    });
+    expect(layers?.map((layer) => layer.toolId)).toEqual([
+      'layer:curve',
+      'layer:levels',
+    ]);
+    const curve = layers?.[0].values.curve as Record<string, number[]>;
+    expect(curve.green).toEqual([0, 0, 1, 1]);
+    // Black up to the input black, then straight up.
+    const red = curveFunction(curve.red);
+    expect(red(30 / 255)).toBe(0);
+    expect(red(147.5 / 255)).toBeCloseTo(0.5, 2);
+  });
+
+  it('follows Levels’ gamma and output closely as a curve', () => {
+    const levels = {
+      shadowInput: 10,
+      highlightInput: 240,
+      shadowOutput: 20,
+      highlightOutput: 230,
+      midtoneInput: 2,
+    };
+    const points = levelsCurve(levels);
+    expect(points.length).toBeLessThanOrEqual(32);
+    const at = curveFunction(points);
+    for (const v of [0, 10, 40, 100, 160, 240, 255]) {
+      const t = Math.min(1, Math.max(0, (v - 10) / 230));
+      const want = (20 + 210 * t ** 0.5) / 255;
+      expect(Math.abs(at(v / 255) - want)).toBeLessThan(0.025);
+    }
+  });
+});
+
+describe('the other adjustments', () => {
+  it('takes Curves’ points onto 0–1, a channel left out straight', () => {
+    expect(
+      from({
+        type: 'curves',
+        rgb: [
+          { input: 0, output: 0 },
+          { input: 64, output: 40 },
+          { input: 192, output: 215 },
+          { input: 255, output: 255 },
+        ],
+        blue: [
+          { input: 0, output: 30 },
+          { input: 255, output: 255 },
+        ],
+      }),
+    ).toEqual([
+      {
+        toolId: 'layer:curve',
+        values: {
+          curve: {
+            rgb: [0, 0, 0.251, 0.1569, 0.7529, 0.8431, 1, 1],
+            red: [0, 0, 1, 1],
+            green: [0, 0, 1, 1],
+            blue: [0, 0.1176, 1, 1],
+          },
+        },
+      },
+    ]);
+  });
+
+  it('turns Hue/Saturation’s single colors into Point Color, then the master', () => {
+    const none = {
+      a: 0,
+      b: 0,
+      c: 0,
+      d: 0,
+      hue: 0,
+      saturation: 0,
+      lightness: 0,
+    };
+    const layers = from({
+      type: 'hue/saturation',
+      master: { ...none, hue: 20, saturation: -30 },
+      reds: {
+        a: 315,
+        b: 345,
+        c: 15,
+        d: 45,
+        hue: 0,
+        saturation: 40,
+        lightness: 0,
+      },
+      blues: {
+        a: 195,
+        b: 225,
+        c: 255,
+        d: 285,
+        hue: -15,
+        saturation: 0,
+        lightness: 0,
+      },
+    });
+    expect(layers).toEqual([
+      {
+        toolId: 'layer:point-color',
+        values: {
+          color: '#ff0000',
+          hue: 0,
+          saturation: 40,
+          lightness: 0,
+          range: 50,
+        },
+      },
+      {
+        toolId: 'layer:point-color',
+        values: {
+          color: '#0000ff',
+          hue: -15,
+          saturation: 0,
+          lightness: 0,
+          range: 50,
+        },
+      },
+      {
+        toolId: 'layer:hue',
+        values: { mode: 'shift', shift: 20, saturation: -30, lightness: 0 },
+      },
+    ]);
+    // Colorize: its switch and values read as the master's first four.
+    expect(
+      from({
+        type: 'hue/saturation',
+        master: {
+          a: 256,
+          b: 200,
+          c: 60,
+          d: -10,
+          hue: 0,
+          saturation: 0,
+          lightness: 0,
+        },
+      }),
+    ).toEqual([
+      {
+        toolId: 'layer:hue',
+        values: { mode: 'colorize', color: 200, strength: 60, lightness: -10 },
+      },
+    ]);
+  });
+
+  it('keeps the numbers of Color Balance, Selective Color and Channel Mixer', () => {
+    const [balance] =
+      from({
+        type: 'color balance',
+        shadows: { cyanRed: 10, magentaGreen: -5, yellowBlue: 0 },
+        highlights: { cyanRed: 0, magentaGreen: 0, yellowBlue: -20 },
+        preserveLuminosity: false,
+      }) ?? [];
+    expect(balance.values).toMatchObject({
+      shadowsRed: 10,
+      shadowsGreen: -5,
+      highlightsBlue: -20,
+      midtonesRed: 0,
+      preserveLuminosity: false,
+    });
+    const [selective] =
+      from({
+        type: 'selective color',
+        mode: 'absolute',
+        reds: { c: -20, m: 10, y: 0, k: 5 },
+        neutrals: { c: 0, m: 0, y: 0, k: -10 },
+      }) ?? [];
+    expect(selective.values).toMatchObject({
+      method: 'absolute',
+      redsCyan: -20,
+      redsMagenta: 10,
+      redsBlack: 5,
+      neutralsBlack: -10,
+    });
+    const [mono] =
+      from({
+        type: 'channel mixer',
+        monochrome: true,
+        gray: { red: 40, green: 40, blue: 20, constant: 0 },
+      }) ?? [];
+    expect(mono.values).toEqual({
+      monochrome: true,
+      redRed: 40,
+      redGreen: 40,
+      redBlue: 20,
+      redConstant: 0,
+    });
+  });
+
+  it('reads a photo filter’s Lab color, and a tint as a hue', () => {
+    const [filter] =
+      from({
+        type: 'photo filter',
+        color: { l: 53.24, a: 80.09, b: 67.2 },
+        density: 40,
+      }) ?? [];
+    expect(filter.values).toMatchObject({ filter: 'custom', density: 40 });
+    const red = Number.parseInt(String(filter.values.color).slice(1, 3), 16);
+    expect(red).toBeGreaterThan(220);
+    const [gray] =
+      from({
+        type: 'black & white',
+        reds: 50,
+        blues: -10,
+        useTint: true,
+        tintColor: { r: 0, g: 0, b: 255 },
+      }) ?? [];
+    expect(gray.values).toEqual({
+      reds: 50,
+      blues: -10,
+      tint: true,
+      tintHue: 240,
+      tintSaturation: 100,
+    });
+  });
+
+  it('brings Brightness/Contrast, Vibrance, Exposure and the one-number ones', () => {
+    expect(
+      from({ type: 'brightness/contrast', brightness: 75, contrast: -25 }),
+    ).toEqual([
+      { toolId: 'layer:adjust', values: { brightness: 50, contrast: -50 } },
+    ]);
+    expect(from({ type: 'vibrance', vibrance: 30, saturation: -10 })).toEqual([
+      { toolId: 'layer:adjust', values: { vibrance: 30, saturation: -10 } },
+    ]);
+    expect(
+      from({ type: 'exposure', exposure: 1.5, offset: -0.02, gamma: 0.9 }),
+    ).toEqual([
+      {
+        toolId: 'layer:exposure',
+        values: { exposure: 1.5, offset: -0.02, gamma: 0.9 },
+      },
+    ]);
+    expect(from({ type: 'invert' })?.[0]).toEqual({
+      toolId: 'layer:filter',
+      values: { look: 'invert', amount: 100 },
+    });
+    expect(from({ type: 'posterize', levels: 6 })?.[0].values).toEqual({
+      levels: 6,
+    });
+    expect(from({ type: 'threshold', level: 100 })?.[0].values).toEqual({
+      level: 100,
+    });
+  });
+
+  it('takes a gradient map’s colors, holding one that starts past 0%', () => {
+    const [map] =
+      from({
+        type: 'gradient map',
+        gradientType: 'solid',
+        reverse: true,
+        colorStops: [
+          { color: { r: 255, g: 255, b: 255 }, location: 1 },
+          { color: { r: 0, g: 0, b: 0 }, location: 0.1 },
+          { color: { r: 255, g: 0, b: 0 }, location: 0.5 },
+        ],
+      }) ?? [];
+    expect(map.values).toEqual({
+      from: '#000000',
+      to: '#ffffff',
+      stops: [
+        { at: 10, color: '#000000' },
+        { at: 50, color: '#ff0000' },
+        { at: 100, color: '#ffffff' },
+      ],
+      reverse: true,
+    });
+    const [noise] =
+      from({
+        type: 'gradient map',
+        gradientType: 'noise',
+        roughness: 0.8,
+        colorModel: 'rgb',
+        randomSeed: 7,
+        min: [0, 0.2, 0, 0],
+        max: [1, 1, 0.5, 1],
+      }) ?? [];
+    expect(noise.values).toMatchObject({
+      gradientType: 'noise',
+      roughness: 80,
+      seed: 7,
+      low2: 20,
+      high3: 50,
+    });
+  });
+
+  it('reads a .cube color lookup, and says what it can’t', () => {
+    const cube = [
+      'LUT_3D_SIZE 2',
+      ...[0, 1].flatMap((b) =>
+        [0, 1].flatMap((g) => [0, 1].map((r) => `${1 - r} ${1 - g} ${1 - b}`)),
+      ),
+    ].join('\n');
+    const [lookup] =
+      from({
+        type: 'color lookup',
+        lutFormat: 'cube',
+        lut3DFileName: 'Negative.cube',
+        lut3DFileData: new TextEncoder().encode(cube),
+      }) ?? [];
+    const { name, data } = lookup.values.lut as { name: string; data: string };
+    expect(name).toBe('Negative.cube');
+    // The first cell (black) maps to white: three 255 bytes, `////`.
+    expect(data.startsWith('////')).toBe(true);
+    said.length = 0;
+    expect(from({ type: 'color lookup', lutFormat: 'look' })).toBeNull();
+    expect(from({ type: 'something new' })).toBeNull();
+    expect(said).toEqual([
+      'color lookups other than .cube files',
+      'adjustment layers of kinds this app doesn’t have',
+    ]);
+  });
+});
+
+describe('back to the file', () => {
+  // Node has no canvas: ag-psd reads pixels into plain image data.
+  initializeCanvas(
+    () => {
+      throw new Error('No canvas here');
+    },
+    (width, height) =>
+      ({
+        width,
+        height,
+        data: new Uint8ClampedArray(width * height * 4),
+      }) as ImageData,
+  );
+
+  /** Each layer as the file's adjustment layer, written and read by ag-psd, and back. */
+  function roundTrip(layers: AdjustmentLayer[]) {
+    const adjustments = layers.map((layer) =>
+      adjustmentToPsd(layer.toolId, layer.values),
+    );
+    expect(adjustments.every(Boolean)).toBe(true);
+    const bytes = writePsdUint8Array({
+      width: 4,
+      height: 4,
+      children: adjustments.map((adjustment, index) => ({
+        name: `Adjustment ${index + 1}`,
+        adjustment,
+      })) as never,
+    });
+    const psd = readPsd(bytes, {
+      skipThumbnail: true,
+      skipCompositeImageData: true,
+    });
+    return (psd.children ?? []).map((layer) =>
+      from(layer.adjustment as Parameters<typeof from>[0]),
+    );
+  }
+
+  it('says each adjustment the file has as it, and reads it back the same', () => {
+    const layers: AdjustmentLayer[] = [
+      {
+        toolId: 'layer:levels',
+        values: {
+          auto: false,
+          black: 12,
+          white: 240,
+          gamma: 1.3,
+          outputBlack: 5,
+          outputWhite: 250,
+        },
+      },
+      {
+        toolId: 'layer:curve',
+        values: {
+          curve: {
+            rgb: [0, 0, 0.251, 0.1569, 1, 1],
+            red: [0, 0, 1, 1],
+            green: [0, 0, 1, 1],
+            blue: [0, 0.1176, 1, 1],
+          },
+        },
+      },
+      {
+        toolId: 'layer:exposure',
+        values: { exposure: 1.5, offset: -0.02, gamma: 0.9 },
+      },
+      {
+        toolId: 'layer:hue',
+        values: { mode: 'shift', shift: 20, saturation: -30, lightness: 5 },
+      },
+      {
+        toolId: 'layer:hue',
+        values: { mode: 'colorize', color: 200, strength: 60, lightness: -10 },
+      },
+      {
+        toolId: 'layer:photo-filter',
+        values: {
+          filter: 'custom',
+          color: '#336699',
+          density: 40,
+          preserveLuminosity: false,
+        },
+      },
+      { toolId: 'layer:posterize', values: { levels: 6 } },
+      { toolId: 'layer:threshold', values: { level: 100 } },
+      { toolId: 'layer:filter', values: { look: 'invert', amount: 100 } },
+    ];
+    expect(roundTrip(layers)).toEqual(layers.map((layer) => [layer]));
+  });
+
+  it('keeps the many-number ones', () => {
+    const [balance, selective, mixer, gray, map] = roundTrip([
+      {
+        toolId: 'layer:color-balance',
+        values: {
+          shadowsRed: 10,
+          highlightsBlue: -20,
+          preserveLuminosity: true,
+        },
+      },
+      {
+        toolId: 'layer:selective-color',
+        values: { method: 'absolute', redsCyan: -20, neutralsBlack: -10 },
+      },
+      {
+        toolId: 'layer:channel-mixer',
+        values: { monochrome: true, redRed: 40, redGreen: 40, redBlue: 20 },
+      },
+      {
+        toolId: 'layer:black-white',
+        values: { reds: 50, tint: true, tintHue: 240, tintSaturation: 100 },
+      },
+      {
+        toolId: 'layer:gradient-map',
+        values: {
+          from: '#000000',
+          to: '#ffffff',
+          stops: [{ at: 50, color: '#ff0000' }],
+          reverse: true,
+        },
+      },
+    ]);
+    expect(balance?.[0].values).toMatchObject({
+      shadowsRed: 10,
+      highlightsBlue: -20,
+      preserveLuminosity: true,
+    });
+    expect(selective?.[0].values).toMatchObject({
+      method: 'absolute',
+      redsCyan: -20,
+      neutralsBlack: -10,
+    });
+    expect(mixer?.[0].values).toMatchObject({
+      monochrome: true,
+      redRed: 40,
+      redGreen: 40,
+      redBlue: 20,
+    });
+    expect(gray?.[0].values).toMatchObject({
+      reds: 50,
+      tint: true,
+      tintHue: 240,
+      tintSaturation: 100,
+    });
+    expect(map?.[0].values).toMatchObject({
+      from: '#000000',
+      to: '#ffffff',
+      stops: [
+        { at: 0, color: '#000000' },
+        { at: 50, color: '#ff0000' },
+        { at: 100, color: '#ffffff' },
+      ],
+      reverse: true,
+    });
+  });
+
+  it('leaves to pixels what the file can’t say as an adjustment', () => {
+    expect(adjustmentToPsd('layer:levels', { auto: true })).toBeNull();
+    expect(
+      adjustmentToPsd('layer:curve', { curve: {}, shadows: 20 }),
+    ).toBeNull();
+    expect(
+      adjustmentToPsd('layer:adjust', { brightness: 10, temperature: 5 }),
+    ).toBeNull();
+    expect(adjustmentToPsd('layer:filter', { look: 'sepia' })).toBeNull();
+    expect(adjustmentToPsd('layer:point-color', {})).toBeNull();
+    // A named photo filter goes as its color.
+    expect(
+      adjustmentToPsd('layer:photo-filter', { filter: 'warming-85' }),
+    ).toMatchObject({ color: { r: 0xec, g: 0x8a, b: 0 } });
+  });
+});

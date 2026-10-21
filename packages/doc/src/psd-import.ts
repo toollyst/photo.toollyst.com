@@ -31,6 +31,7 @@ import {
   type PsdText,
   type PsdTextStyle,
 } from './psd';
+import { adjustmentFromPsd, type PsdAdjustment } from './psd-adjust';
 import { blendIfFromPsd, styleFromPsd } from './psd-style';
 import { BOARD_TOOL } from './read';
 import { pointTextValues, weightFor } from './svg-import';
@@ -45,7 +46,9 @@ import { pointTextValues, weightFor } from './svg-import';
  * window first: `psdPixels` says which), text is text when its font and
  * look can be set the same way, else its pixels. Opacity, blend,
  * visibility, layer masks (pixel masks), vector masks and clipping masks
- * come with them, and layer styles (`psd-style.ts`). What does not come in
+ * come with them, and layer styles (`psd-style.ts`). An adjustment layer
+ * is an adjustment layer here (a layer that starts from what is under it)
+ * with the adjustments that do the same (`psd-adjust.ts`). What does not come in
  * is said in plain words (`skipped`), as an SVG import does.
  */
 
@@ -475,10 +478,6 @@ export function psdLayers(
     groupId: string,
     mix: FormValues,
   ): Step | null => {
-    if (layer.adjustment) {
-      skip('adjustment layers');
-      return null;
-    }
     if (layer.text) {
       const text = textOf(layer.text, layer, file);
       if ('values' in text) {
@@ -511,6 +510,7 @@ export function psdLayers(
       name: layer.name?.trim() || `${name} ${index + 1}`,
       enabled: !layer.hidden,
       board: true,
+      ...(layer.adjustment ? { adjusts: true } : {}),
       ...(parent ? { parent } : {}),
     };
     const own = toolStep(board, values, [], groupId);
@@ -608,13 +608,32 @@ export function psdLayers(
       },
       parent,
     );
-    const content = contentOf(layer, key, made.groupId, inner);
-    if (!content) {
+    const content = layer.adjustment
+      ? adjustmentsOf(layer.adjustment as PsdAdjustment, made.groupId, inner)
+      : [contentOf(layer, key, made.groupId, inner)].filter(
+          (step): step is Step => !!step,
+        );
+    if (!content.length) {
       delete groups[made.groupId];
       return null;
     }
-    return { groupId: made.groupId, steps: [made.own, content] };
+    return { groupId: made.groupId, steps: [made.own, ...content] };
   };
+
+  /** An adjustment layer's adjustments on its layer (`groupId`), each with its second mask. */
+  const adjustmentsOf = (
+    adjustment: PsdAdjustment,
+    groupId: string,
+    mask: FormValues | undefined,
+  ): Step[] =>
+    (adjustmentFromPsd(adjustment, skip) ?? []).flatMap(
+      ({ toolId, values }) => {
+        const tool = getTool(toolId);
+        return tool
+          ? [toolStep(tool, { ...values, ...mask }, [], groupId)]
+          : [];
+      },
+    );
 
   /**
    * The layers of a group on its board (`groupId`), bottom first: groups
@@ -634,6 +653,7 @@ export function psdLayers(
       const masks = masksOf(layer, key, base);
       if (
         layer.children ||
+        layer.adjustment ||
         hasStyles(layer.effects) ||
         layer.knockout ||
         blendIfFromPsd(layer.blendingRanges, () => {})

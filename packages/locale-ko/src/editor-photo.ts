@@ -162,7 +162,8 @@ export const editorPhoto: Messages = {
     '이 앱에 없는 블렌드 모드(표준으로)',
   'clipping masks on what did not come in':
     '가져오지 못한 레이어에 걸린 클리핑 마스크',
-  'adjustment layers': '조정 레이어',
+  'color lookups other than .cube files': '.cube 파일이 아닌 색상 검색',
+  'adjustment layers of kinds this app doesn’t have': '이 앱에 없는 종류의 조정 레이어',
   'more than one shadow, stroke or color overlay of a kind':
     '같은 종류가 둘 이상인 그림자, 획, 색상 오버레이',
   'blend modes of layer styles (as Normal)':

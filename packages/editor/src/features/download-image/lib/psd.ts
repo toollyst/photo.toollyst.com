@@ -63,6 +63,17 @@ export async function psdFile(
         });
         continue;
       }
+      if (layer.adjustment) {
+        // Photoshop draws it from what is under it: no pixels of its own.
+        written.push({
+          name: layer.name,
+          opacity: layer.opacity / 100,
+          blendMode: blendToPsd(layer.blend),
+          hidden: layer.hidden,
+          adjustment: layer.adjustment,
+        });
+        continue;
+      }
       const report = await renderEngine.bake(photoId, layer.plan);
       if (!report) continue;
       frame = report.frame;

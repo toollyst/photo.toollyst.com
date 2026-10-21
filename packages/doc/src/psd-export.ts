@@ -18,6 +18,7 @@ import { type BakePlan, drawsOnTop } from './bake';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { toolName } from './edit';
 import { aloneJobs, fromBelow, jobOf } from './jobs';
+import { adjustmentToPsd, type PsdAdjustment } from './psd-adjust';
 import {
   BOARD_TOOL,
   groupSpan,
@@ -37,8 +38,11 @@ import {
  * layer here: a board or a layer of its own drawn alone with its masks and
  * clips, its opacity, blend, visibility and layer style kept apart as the
  * file's (the style as layer effects, `psd-style.ts`). What
- * changes everything under it (an adjustment, a recipe) has no pixels of
- * its own: it goes in as the picture up to it, so the file looks the same.
+ * changes everything under it has no pixels of its own: an adjustment the
+ * file can say (`adjustmentToPsd`), alone or on an adjustment layer of its
+ * own with nothing but how it mixes, goes in as the file's adjustment
+ * layer; any other goes in as the picture up to it, so the file looks the
+ * same.
  * A layer with layers in it is a group of the file (a folder) holding
  * them, when the file can say how it mixes (its opacity, blend and
  * visibility, no mask or style) and all on it draws on top; otherwise it
@@ -64,6 +68,8 @@ export type PsdExportLayer = {
   plan: BakePlan;
   /** A group of the file (a folder): its layers, bottom first. */
   children?: PsdExportLayer[];
+  /** An adjustment layer of the file: drawn by Photoshop, not baked. */
+  adjustment?: PsdAdjustment;
 };
 
 export type PsdExportPlan = {
@@ -236,11 +242,56 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       !steps.some((step) => fromBelow(photo.groups[step.groupId ?? '']))
     );
   };
+  /** A step's adjustment as the file's, when it says one and has no mask. */
+  const fileAdjustment = (step: Step) =>
+    (step.values.mask ?? 'none') === 'none'
+      ? adjustmentToPsd(step.toolId, step.values)
+      : null;
+  /**
+   * An adjustment layer here (a layer starting from what is under it) as
+   * the file's adjustment layer: one adjustment on it, at full strength,
+   * and only an opacity, blend and visibility of its own.
+   */
+  const adjustmentLayer = (group: StepGroup): PsdExportLayer | null => {
+    if (!group.board || !group.adjusts || group.passThrough) return null;
+    const own = ownStepOf(photo, group.id);
+    if (!own) return null;
+    const on = groupSteps(photo, group.id).filter((step) => step !== own);
+    const [step] = on;
+    const placement = own.values.placement as Placement | undefined;
+    if (
+      on.length !== 1 ||
+      step.groupId !== group.id ||
+      step.enabled === false ||
+      mixOf(step).opacity !== 100 ||
+      mixOf(step).blend !== 'source-over' ||
+      (own.values.mask ?? 'none') !== 'none' ||
+      isStyled(own.values) ||
+      blendIfOf(own.values) ||
+      knockoutOf(own.values) ||
+      (placement &&
+        movesPicture(placement, own.values.source as Rect | undefined))
+    ) {
+      return null;
+    }
+    const adjustment = fileAdjustment(step);
+    return adjustment
+      ? {
+          name: group.name,
+          ...mixOf(own),
+          hidden: !isStepOn(photo, own),
+          adjustment,
+          plan: upTo(start),
+        }
+      : null;
+  };
   for (const row of stepRows(photo, start, end)) {
     if (row.kind === 'group') {
       const { group } = row;
       const made =
-        group.board && !fromBelow(group) ? board(group, row.start) : null;
+        group.board && !fromBelow(group)
+          ? board(group, row.start)
+          : adjustmentLayer(group);
       if (made) layers.push(made);
       else if (group.enabled) {
         layers.push({
@@ -255,10 +306,22 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     }
     const { step } = row;
     const name = toolName(step.toolId);
+    const adjustment =
+      !drawsOnTop(step) && layerKindOf(step.toolId)
+        ? fileAdjustment(step)
+        : null;
     if (drawsOnTop(step)) {
       layers.push(
         alone(step.id, step, name, row.index, !!layerKindOf(step.toolId)),
       );
+    } else if (adjustment) {
+      layers.push({
+        name,
+        ...mixOf(step),
+        hidden: !isStepOn(photo, step),
+        adjustment,
+        plan: upTo(row.index),
+      });
     } else if (isStepOn(photo, step)) {
       layers.push({
         name,
