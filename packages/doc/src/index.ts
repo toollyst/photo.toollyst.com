@@ -708,13 +708,18 @@ export {
   type PsdEffects,
   type PsdFile,
   type PsdLayer,
+  type PsdLinkedFile,
   type PsdMask,
   type PsdPixels,
+  type PsdPlaced,
 } from './psd';
 export {
   type PsdExportLayer,
   type PsdExportPlan,
+  type PsdExportSmart,
   psdExportPlan,
+  smartCorners,
+  smartCrop,
 } from './psd-export';
 export {
   eightBit,

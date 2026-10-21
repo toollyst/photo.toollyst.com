@@ -3,9 +3,14 @@ import {
   blendToPsd,
   globalLightOf,
   type PsdExportLayer,
+  type PsdExportSmart,
   type PsdLayer,
+  type PsdLinkedFile,
+  type PsdPlaced,
   psdExportPlan,
   shapeToPsd,
+  smartCorners,
+  smartCrop,
   styleToPsd,
 } from '@photo/doc';
 import {
@@ -27,6 +32,9 @@ import { pixelsOf } from './pixels';
  * it drew (the `bake` request, as merging layers does), and ag-psd, loaded
  * from the CDN, writes them with how each mixes, its layer effects and the
  * whole picture. A layer with layers in it can be a group of the file.
+ * A layer moved as a whole goes in as a smart object over its pixels: the
+ * file it holds is what is on it drawn unmoved, a PNG cut to what its box
+ * shows, at the corners its transform takes it to.
  * The saved selections go in as its alpha channels, which ag-psd leaves
  * out: drawn as masks by the worker and added to the bytes it wrote.
  */
@@ -37,6 +45,21 @@ const boxOf = (report: BakeReport) => ({
   right: report.x + report.width,
   bottom: report.y + report.height,
 });
+
+/** A PNG of the part `crop` (pixels of the picture) of what a bake drew. */
+async function cutOut(
+  report: BakeReport,
+  crop: { x: number; y: number; width: number; height: number },
+): Promise<Uint8Array> {
+  const picture = await createImageBitmap(report.blob);
+  const canvas = new OffscreenCanvas(crop.width, crop.height);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('This device can’t draw a canvas.');
+  context.drawImage(picture, report.x - crop.x, report.y - crop.y);
+  picture.close();
+  const blob = await canvas.convertToBlob({ type: 'image/png' });
+  return new Uint8Array(await blob.arrayBuffer());
+}
 
 /** The photo as a Photoshop file (.psd), full size: a layer for each layer. */
 export async function psdFile(
@@ -50,6 +73,31 @@ export async function psdFile(
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob);
   let frame: Size | null = null;
+  const linkedFiles: PsdLinkedFile[] = [];
+  /** A moved layer's smart object: the file it holds, and where it goes. */
+  const placed = async (
+    name: string,
+    smart: PsdExportSmart,
+  ): Promise<PsdPlaced | null> => {
+    const report = await renderEngine.bake(photoId, smart.plan);
+    if (!report) return null;
+    const crop = smartCrop(smart, report.frame, report);
+    if (!crop) return null;
+    const id = crypto.randomUUID();
+    linkedFiles.push({
+      id,
+      name: `${name}.png`,
+      type: 'png ',
+      data: await cutOut(report, crop),
+    });
+    return {
+      id,
+      type: 'raster',
+      transform: smartCorners(smart, report.frame, crop),
+      width: crop.width,
+      height: crop.height,
+    };
+  };
   /** The file's layers for `layers`, groups with theirs in them. */
   const write = async (layers: PsdExportLayer[]): Promise<PsdLayer[]> => {
     const written: PsdLayer[] = [];
@@ -78,6 +126,9 @@ export async function psdFile(
       const report = await renderEngine.bake(photoId, layer.plan);
       if (!report) continue;
       frame = report.frame;
+      const placedLayer = layer.smart
+        ? await placed(layer.name, layer.smart)
+        : null;
       written.push({
         name: layer.name,
         ...boxOf(report),
@@ -96,6 +147,7 @@ export async function psdFile(
         ...(layer.knockout ? { knockout: true } : {}),
         // A shape layer: Photoshop draws it from these, its pixels too.
         ...(layer.shape ? (shapeToPsd(layer.shape, report.frame) ?? {}) : {}),
+        ...(placedLayer ? { placedLayer } : {}),
         imageData: await pixelsOf(report.blob, report),
       });
     }
@@ -123,6 +175,7 @@ export async function psdFile(
         globalAltitude: globalLightOf(photo).altitude,
       },
       children,
+      ...(linkedFiles.length ? { linkedFiles } : {}),
       imageData: composite
         ? await pixelsOf(composite.blob, size, {
             x: composite.x,

@@ -2,6 +2,7 @@ import {
   type AreaJob,
   type BlendIf,
   blendIfOf,
+  FULL_PLACEMENT,
   isStyled,
   knockoutOf,
   type LayerStyle,
@@ -9,7 +10,9 @@ import {
   layerStyle,
   movesPicture,
   type Placement,
+  pictureMap,
   type Rect,
+  type Size,
   STYLE_OFF,
 } from '@photo/engine';
 
@@ -73,6 +76,21 @@ export type PsdExportLayer = {
   adjustment?: PsdAdjustment;
   /** The shape or path it holds, for the file's shape layer (`shapeToPsd`) over its pixels. */
   shape?: Step;
+  /** A moved layer as the file's smart object, over its pixels. */
+  smart?: PsdExportSmart;
+};
+
+/**
+ * A layer moved as a whole (its transform) as a smart object of the file:
+ * what is on it drawn unmoved and plain, for the file the smart object
+ * holds, and where that goes (`smartCrop`, `smartCorners`).
+ */
+export type PsdExportSmart = {
+  /** What is on it, unmoved, with nothing of how it mixes. */
+  plan: BakePlan;
+  placement: Placement;
+  /** The part of what is on it its box shows, 0–1 of the picture. */
+  source: Rect;
 };
 
 export type PsdExportPlan = {
@@ -134,6 +152,58 @@ function fileStyle(values: Record<string, unknown>): LayerStyle | null {
   const { patternOverlay: _drawn, stroke, ...rest } = style;
   const kept = stroke && !stroke.pattern ? { ...rest, stroke } : rest;
   return Object.keys(kept).length ? kept : null;
+}
+
+/**
+ * The part of a smart object's drawing (`drawn`, pixels of the picture
+ * `frame`) its box shows: the picture the file holds. Null when none.
+ */
+export function smartCrop(
+  smart: PsdExportSmart,
+  frame: Size,
+  drawn: Rect,
+): Rect | null {
+  const { source } = smart;
+  const x = Math.max(drawn.x, Math.round(source.x * frame.width));
+  const y = Math.max(drawn.y, Math.round(source.y * frame.height));
+  const right = Math.min(
+    drawn.x + drawn.width,
+    Math.round((source.x + source.width) * frame.width),
+  );
+  const bottom = Math.min(
+    drawn.y + drawn.height,
+    Math.round((source.y + source.height) * frame.height),
+  );
+  return right > x && bottom > y
+    ? { x, y, width: right - x, height: bottom - y }
+    : null;
+}
+
+/**
+ * Where the corners of `crop` (pixels of what is on the layer, unmoved)
+ * land in the picture `frame`: the smart object's transform, in pixels,
+ * top left first and clockwise.
+ */
+export function smartCorners(
+  smart: PsdExportSmart,
+  frame: Size,
+  crop: Rect,
+): number[] {
+  const { source } = smart;
+  const map = pictureMap(smart.placement, frame);
+  const at = (x: number, y: number) =>
+    map(
+      (x / frame.width - source.x) / source.width,
+      (y / frame.height - source.y) / source.height,
+    );
+  const right = crop.x + crop.width;
+  const bottom = crop.y + crop.height;
+  return [
+    ...at(crop.x, crop.y),
+    ...at(right, crop.y),
+    ...at(right, bottom),
+    ...at(crop.x, bottom),
+  ];
 }
 
 /** What the render worker draws for each layer of a Photoshop file of the photo. */
@@ -200,7 +270,9 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     );
     if (!folds(group, own)) {
       const shape = shapeOn(group, own);
-      return shape ? { ...layer, shape } : layer;
+      if (shape) return { ...layer, shape };
+      const smart = smartOn(group, own, at);
+      return smart ? { ...layer, smart } : layer;
     }
     const span = groupSpan(photo, group.id);
     if (!span) return layer;
@@ -244,6 +316,54 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       shapeToPsd(step, { width: 1, height: 1 })
       ? step
       : undefined;
+  };
+  /**
+   * A layer moved as a whole as the file's smart object: unbent by a warp
+   * (the file's warps are Photoshop's own meshes), with no mask, and no
+   * part of its style drawn in its pixels, so Photoshop drawing the smart
+   * object again draws it the same.
+   */
+  const smartOn = (
+    group: StepGroup,
+    own: Step,
+    at: number,
+  ): PsdExportSmart | undefined => {
+    const placement = own.values.placement as Placement | undefined;
+    const source = (own.values.source as Rect | undefined) ?? {
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+    };
+    const style = layerStyle(own.values);
+    if (
+      !placement ||
+      !movesPicture(placement, source) ||
+      placement.warp ||
+      (own.values.mask ?? 'none') !== 'none' ||
+      style?.patternOverlay ||
+      style?.stroke?.pattern
+    ) {
+      return undefined;
+    }
+    const flat = plain(photo, own);
+    const unmoved: PhotoDocument = {
+      ...flat,
+      steps: flat.steps.map((step) => {
+        if (step.id !== own.id) return step;
+        const { source: _part, ...values } = step.values;
+        return { ...step, values: { ...values, placement: FULL_PLACEMENT } };
+      }),
+    };
+    return {
+      plan: {
+        under: under(at),
+        draw: aloneJobs(unmoved, group.id),
+        clear: true,
+      },
+      placement,
+      source,
+    };
   };
   /**
    * Whether a layer is a group of the file: it has layers in it, says how

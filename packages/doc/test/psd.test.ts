@@ -1,4 +1,10 @@
-import { readPsdPlanes, withPsdChannels } from '@photo/engine';
+import {
+  cornersOnImage,
+  FULL_PLACEMENT,
+  identityWarp,
+  readPsdPlanes,
+  withPsdChannels,
+} from '@photo/engine';
 import { initializeCanvas, readPsd, writePsdUint8Array } from 'ag-psd';
 import { describe, expect, it } from 'vitest';
 
@@ -21,6 +27,9 @@ import {
   psdPixels,
   settle,
   shapeToPsd,
+  smartCorners,
+  smartCrop,
+  smartPlacement,
 } from '../src';
 import { add, EMPTY, tools } from './fixtures';
 
@@ -1053,6 +1062,68 @@ describe('psdExportPlan', () => {
       dash1: 12,
       gap1: 8,
     });
+  });
+
+  it('writes a moved layer as a smart object holding it unmoved, at its corners', () => {
+    const titled = add(EMPTY, 'layer:text', { name: 'Title' });
+    const placement = {
+      x: 0.2,
+      y: 0.1,
+      width: 0.5,
+      height: 0.4,
+      rotation: 30,
+    };
+    const moved = (values: Record<string, unknown>): PhotoDocument => ({
+      ...titled,
+      steps: titled.steps.map((step) =>
+        step.toolId === BOARD_TOOL
+          ? { ...step, values: { ...step.values, placement, ...values } }
+          : step,
+      ),
+    });
+    const [, layer] = psdExportPlan(moved({})).layers;
+    const smart = layer.smart;
+    if (!smart) throw new Error('no smart object');
+    // The file it holds is what is on the layer, unmoved and plain.
+    expect(smart.plan.clear).toBe(true);
+    expect(smart.plan.draw[0].layers[0].props.placement).toEqual(
+      FULL_PLACEMENT,
+    );
+    // Its corners are the box's, and read back as a box landing there.
+    const frame = { width: 200, height: 100 };
+    const corners = smartCorners(smart, frame, {
+      x: 0,
+      y: 0,
+      ...frame,
+    });
+    const onImage = cornersOnImage(placement, frame).map(
+      (n, i) => n * (i % 2 ? frame.height : frame.width),
+    );
+    corners.forEach((n, i) => {
+      expect(n).toBeCloseTo(onImage[i], 6);
+    });
+    const back = smartPlacement(corners, frame);
+    if (!back) throw new Error('no placement');
+    cornersOnImage(back, frame).forEach((n, i) => {
+      expect(n * (i % 2 ? frame.height : frame.width)).toBeCloseTo(
+        onImage[i],
+        3,
+      );
+    });
+    // Only the part its box shows: a crop inside the source.
+    const part = { x: 0.5, y: 0, width: 0.5, height: 1 };
+    const [, cropped] = psdExportPlan(moved({ source: part })).layers;
+    if (!cropped.smart) throw new Error('no smart object');
+    expect(
+      smartCrop(cropped.smart, frame, { x: 10, y: 10, width: 180, height: 80 }),
+    ).toEqual({ x: 100, y: 10, width: 90, height: 80 });
+    // A mask or a warp stays pixels.
+    for (const values of [
+      { mask: 'ellipse' },
+      { placement: { ...placement, warp: identityWarp() } },
+    ]) {
+      expect(psdExportPlan(moved(values)).layers[1].smart).toBeUndefined();
+    }
   });
 
   it('leaves out an adjustment that is hidden', () => {

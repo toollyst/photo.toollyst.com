@@ -301,6 +301,11 @@ export type PsdLayer = {
 export type PsdPlaced = {
   /** The id of the file in `PsdFile.linkedFiles` it shows. */
   id: string;
+  /** What it holds ('raster' for a picture); needed to write one. */
+  type?: 'unknown' | 'vector' | 'raster' | 'image stack';
+  /** The size of the file it holds, in its pixels. */
+  width?: number;
+  height?: number;
   /** Its corners in pixels of the file: top left, top right, bottom right, bottom left. */
   transform: number[];
   /** The same, after a distort or perspective. */
@@ -324,7 +329,13 @@ export type PsdPlacedWarp = {
 };
 
 /** A file a smart object holds: its bytes when embedded. */
-export type PsdLinkedFile = { id: string; name?: string; data?: Uint8Array };
+export type PsdLinkedFile = {
+  id: string;
+  name?: string;
+  /** Its kind as four letters ('png '). */
+  type?: string;
+  data?: Uint8Array;
+};
 
 /** Photoshop's Blend If: gray (composite) and per channel, this layer's (source) and the underlying (destination). */
 export type PsdBlendingRanges = {
