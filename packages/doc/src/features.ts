@@ -434,6 +434,16 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'reveal-all',
+    name: 'Reveal all',
+    description:
+      'Grows the canvas round every layer that reaches past it, so all of it shows; the layers stay where they are.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'edit',
+    applies: (photo) => photo.steps.length > 0,
+  },
+  {
     id: 'color-settings',
     name: 'Color settings',
     description:
@@ -458,6 +468,16 @@ const EDITS: readonly Feature[] = [
     on: 'photo',
     group: 'canvas',
     use: 'bar',
+    applies: (photo) => artboardsOf(photo) !== null,
+  },
+  {
+    id: 'fit-artboard',
+    name: 'Fit artboard',
+    description:
+      'Fits a page round the art on it, or round the layers picked: Fit to Artwork Bounds and Fit to Selected Art.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'edit',
     applies: (photo) => artboardsOf(photo) !== null,
   },
   {

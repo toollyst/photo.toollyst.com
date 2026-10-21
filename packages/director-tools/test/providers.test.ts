@@ -986,7 +986,13 @@ describe('photos as documents', () => {
       expect.objectContaining({ name: 'Artboard 1', box: [0, 0, 0.4615, 1] }),
       expect.objectContaining({ name: 'Artboard 2', x: 350 }),
     ]);
-    const args = { photoId: null, which: null, name: null, rect: null };
+    const args = {
+      photoId: null,
+      which: null,
+      name: null,
+      rect: null,
+      art: null,
+    };
     const added = await call('artboards', {
       ...args,
       action: 'add',
@@ -1016,6 +1022,7 @@ describe('photos as documents', () => {
       anchor: 'bottom',
       color: null,
       fill: null,
+      reveal: null,
     });
     expect(sized.data.canvas).toEqual({ width: 1050, height: 400 });
     // The pages moved down with the picture.
@@ -1033,6 +1040,7 @@ describe('photos as documents', () => {
       anchor: null,
       color: null,
       fill: 'texture',
+      reveal: null,
     });
     expect(expanded.data.canvas).toEqual({ width: 1200, height: 400 });
     expect(

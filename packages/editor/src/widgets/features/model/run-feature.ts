@@ -62,6 +62,7 @@ import {
   featureTargets,
   fillFrame,
   fillWithPattern,
+  fitArtboard,
   flipSteps,
   frameOf,
   type GuideLayout,
@@ -128,6 +129,7 @@ import {
   replaceSky,
   resetInstance,
   resizeCanvas,
+  revealAll,
   type SameBy,
   type ScreenScale,
   type ShaperInput,
@@ -382,6 +384,10 @@ export type FeatureInputs = {
   /** Which page, by name or place from 0, and what changes. */
   'change-artboard': { which: string | number; change: Partial<Artboard> };
   'remove-artboard': { which: string | number };
+  /** The new space's color (clear when left out). */
+  'reveal-all': { color?: string } | undefined;
+  /** Which page, by name or place from 0; round these layers (Fit to Selected Art) when given. */
+  'fit-artboard': { which: string | number; ids?: string[] };
   /**
    * Guides added (canvas pixels), laid out as columns and rows, put at
    * layers' edges, one dragged, or some (all, when null) taken away.
@@ -909,6 +915,10 @@ const RUNNERS: Runners = {
     edit(photo.id, (now) => editArtboard(now, which, change)),
   'remove-artboard': ({ photo }, { which }) =>
     edit(photo.id, (now) => removeArtboard(now, which)),
+  'reveal-all': ({ photo }, input) =>
+    edit(photo.id, (now) => revealAll(now, layerFrame(now), input?.color)),
+  'fit-artboard': ({ photo }, { which, ids }) =>
+    edit(photo.id, (now) => fitArtboard(now, layerFrame(now), which, ids)),
   straighten: ({ photo }, { from, to }) =>
     edit(photo.id, (now, others) =>
       straightenAlong(now, from, to, layerFrame(now), others),

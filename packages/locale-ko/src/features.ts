@@ -60,6 +60,12 @@ export const features: Messages = {
   'Remove artboard': '아트보드 삭제',
   'Takes a page away; what is on the canvas stays.':
     '페이지를 지웁니다. 캔버스 위의 것은 그대로 둡니다.',
+  'Reveal all': '모두 나타내기',
+  'Grows the canvas round every layer that reaches past it, so all of it shows; the layers stay where they are.':
+    '캔버스 밖으로 나간 레이어를 모두 담도록 캔버스를 키웁니다. 레이어는 제자리에 둡니다.',
+  'Fit artboard': '아트보드 맞추기',
+  'Fits a page round the art on it, or round the layers picked: Fit to Artwork Bounds and Fit to Selected Art.':
+    '페이지를 그 위의 아트워크나 고른 레이어에 꼭 맞춥니다.',
   'Text wrap': '텍스트 감싸기',
   'Area text under it flows around it, an offset off, or inside it.':
     '아래에 있는 영역 텍스트가 간격을 두고 이것을 돌아 흐르거나, 안으로 흐릅니다.',

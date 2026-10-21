@@ -1,7 +1,8 @@
 // A design's pages (Illustrator's artboards) as a tool: reading them,
 // adding one beside the others (the canvas grows, what is on it stays),
 // removing, renaming, moving and resizing one; and the canvas's size
-// (Photoshop's Canvas size), what is on it kept in place. N pages at once
+// (Photoshop's Canvas size), what is on it kept in place, or grown round
+// every layer (Reveal All); a page fitted to its art. N pages at once
 // come with new_canvas's `pages`. Edits go to the window as every other
 // edit does.
 
@@ -11,9 +12,11 @@ import {
   addArtboard,
   editArtboard,
   expandCanvas,
+  fitArtboard,
   type PhotoDocument,
   removeArtboard,
   resizeCanvas,
+  revealAll,
 } from '@photo/doc';
 import {
   ANCHOR_OPTIONS,
@@ -60,19 +63,21 @@ export function artboardTools(deps: Editing): Tool[] {
       name: 'artboards',
       title: 'Artboards',
       description:
-        'A design’s pages, as Illustrator’s artboards: named rects in pixels of the canvas. export then gives an image per page (a ZIP), a PDF page per page, or an SVG per page. "list"; "add" puts a page beside the others (the last one’s size unless given), growing the canvas with everything kept in place (the canvas as it is becomes the first page); "remove"; "change" renames, moves or resizes one. For N pages at once, new_canvas’s pages. Returns the pages, each with its box in 0–1 of the canvas for placing layers.',
+        'A design’s pages, as Illustrator’s artboards: named rects in pixels of the canvas. export then gives an image per page (a ZIP), a PDF page per page, or an SVG per page. "list"; "add" puts a page beside the others (the last one’s size unless given), growing the canvas with everything kept in place (the canvas as it is becomes the first page); "remove"; "change" renames, moves or resizes one; "fit" fits one round the art on it, or round `art` (Fit to Artwork Bounds, Fit to Selected Art). For N pages at once, new_canvas’s pages. Returns the pages, each with its box in 0–1 of the canvas for placing layers.',
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
           photoId: PhotoId,
           action: z
-            .enum(['list', 'add', 'remove', 'change'])
+            .enum(['list', 'add', 'remove', 'change', 'fit'])
             .describe('What to do.'),
           which: z
             .union([z.string().min(1), z.number().int().min(0)])
             .nullable()
-            .describe('remove, change: which page, by name or place from 0.'),
+            .describe(
+              'remove, change, fit: which page, by name or place from 0.',
+            ),
           name: z
             .string()
             .min(1)
@@ -96,9 +101,19 @@ export function artboardTools(deps: Editing): Tool[] {
             .describe(
               `add: pixels from the other pages; null for ${ARTBOARD_GAP}.`,
             ),
+          art: z
+            .array(z.string())
+            .max(200)
+            .nullable()
+            .describe(
+              'fit: layer ids to fit round; null for what is drawn on the page.',
+            ),
         })
         .describe('Which photo, and what to do with its pages.'),
-      run: async ({ photoId, action, which, name, rect, gap }, context) => {
+      run: async (
+        { photoId, action, which, name, rect, gap, art },
+        context,
+      ) => {
         const { photo } = photoOf(deps, context, photoId);
         const { frame } = photo;
         const pages = (after: PhotoDocument) => pagesOf(after, frame);
@@ -125,7 +140,9 @@ export function artboardTools(deps: Editing): Tool[] {
                 ? null
                 : action === 'remove'
                   ? removeArtboard(document, which)
-                  : editArtboard(document, which, change),
+                  : action === 'fit'
+                    ? fitArtboard(document, frame, which, art ?? undefined)
+                    : editArtboard(document, which, change),
           pages,
           {
             unchanged:
@@ -138,19 +155,30 @@ export function artboardTools(deps: Editing): Tool[] {
       name: 'canvas_size',
       title: 'Canvas size',
       description:
-        'Makes the canvas larger or smaller without scaling anything, as Photoshop’s Canvas Size: the picture stays at the anchor, layers and artboards keep their pixels, new space takes a color or stays clear. Returns the canvas and its pages.',
+        'Makes the canvas larger or smaller without scaling anything, as Photoshop’s Canvas Size: the picture stays at the anchor, layers and artboards keep their pixels, new space takes a color or stays clear. `reveal` grows it round every layer that reaches past it instead (Reveal All). Returns the canvas and its pages.',
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
           photoId: PhotoId,
-          width: z.number().int().min(1).max(MAX_CANVAS).describe('In pixels.'),
+          width: z
+            .number()
+            .int()
+            .min(1)
+            .max(MAX_CANVAS)
+            .nullable()
+            .describe('In pixels; null with reveal.'),
           height: z
             .number()
             .int()
             .min(1)
             .max(MAX_CANVAS)
-            .describe('In pixels.'),
+            .nullable()
+            .describe('In pixels; null with reveal.'),
+          reveal: z
+            .boolean()
+            .nullable()
+            .describe('Grow round every layer (Reveal All), new space clear.'),
           anchor: z
             .enum(anchors)
             .nullable()
@@ -166,28 +194,39 @@ export function artboardTools(deps: Editing): Tool[] {
             ),
         })
         .describe('Which photo, and the canvas’s new size.'),
-      run: async ({ photoId, width, height, anchor, color, fill }, context) => {
+      run: async (
+        { photoId, width, height, anchor, color, fill, reveal },
+        context,
+      ) => {
         const { photo } = photoOf(deps, context, photoId);
         const { frame } = photo;
+        if (!reveal && (width === null || height === null)) {
+          throw new Error('canvas_size needs width and height, or reveal.');
+        }
         return edit(
           context,
           photo.id,
           (document, others) =>
-            fill
-              ? expandCanvas(
-                  document,
-                  frame,
-                  { width, height, ...(anchor ? { anchor } : {}), fill },
-                  others,
-                )
-              : resizeCanvas(document, frame, {
-                  width,
-                  height,
-                  ...(anchor ? { anchor } : {}),
-                  ...(color ? { color } : {}),
-                }),
+            reveal || width === null || height === null
+              ? revealAll(document, frame, color ?? undefined)
+              : fill
+                ? expandCanvas(
+                    document,
+                    frame,
+                    { width, height, ...(anchor ? { anchor } : {}), fill },
+                    others,
+                  )
+                : resizeCanvas(document, frame, {
+                    width,
+                    height,
+                    ...(anchor ? { anchor } : {}),
+                    ...(color ? { color } : {}),
+                  }),
           (after) => pagesOf(after, frame),
-          { unchanged: 'Nothing changed: the canvas already is that size.' },
+          {
+            unchanged:
+              'Nothing changed: the canvas already is that size, or holds every layer.',
+          },
         );
       },
     }),

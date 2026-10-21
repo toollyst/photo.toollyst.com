@@ -128,6 +128,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'add-artboard': 'artboards',
   'change-artboard': 'artboards',
   'remove-artboard': 'artboards',
+  'reveal-all': 'canvas_size',
+  'fit-artboard': 'artboards',
   'symbol-overrides': 'set_values',
   'break-instance': 'layer',
   'straighten-warp': 'reshape',

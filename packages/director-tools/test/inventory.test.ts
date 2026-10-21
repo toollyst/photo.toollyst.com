@@ -930,6 +930,16 @@ const CAPABILITIES: {
     names: ['width', 'height', 'anchor', 'color', 'fill', '"texture"'],
   },
   {
+    what: 'the canvas grown round every layer (Reveal All)',
+    tool: 'canvas_size',
+    names: ['reveal'],
+  },
+  {
+    what: 'a page fitted to its art or the layers picked',
+    tool: 'artboards',
+    names: ['"fit"', 'art'],
+  },
+  {
     what: 'open a picture brought along',
     tool: 'open_image',
     names: ['data', 'image/vnd.adobe.photoshop'],

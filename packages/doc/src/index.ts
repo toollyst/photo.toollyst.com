@@ -369,6 +369,7 @@ export {
   type TextPlace,
   wordsOf,
 } from './find-text';
+export { fitArtboard, revealAll } from './fit-canvas';
 export {
   type AreaRetouch,
   areaRetouchFlow,
