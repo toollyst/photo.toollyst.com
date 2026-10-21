@@ -1,4 +1,5 @@
 import type {
+  AgentFileData,
   AgentHost,
   AppCommand,
   MenuItemWithKey,
@@ -42,7 +43,10 @@ export type DesktopBridge = {
   writeClipboardImage(png: Uint8Array): Promise<void>;
   /** A JPEG of the app's window, the longer side at most `longestSide`. */
   captureWindow(longestSide: number): Promise<WindowPicture>;
-  agents: AgentHost;
+  /** The agent host, its files read in the main process as data. */
+  agents: Omit<AgentHost, 'openFile'> & {
+    openFile(agentId: string, path: string): Promise<AgentFileData>;
+  };
   /** Where the person's photos are on disk, to open them again. */
   photos: DesktopPhotos;
   /**

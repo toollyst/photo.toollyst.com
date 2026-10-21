@@ -40,6 +40,7 @@ export const CHANNELS = {
     addFolder: 'agents:add-folder',
     removeFolder: 'agents:remove-folder',
     openFile: 'agents:open-file',
+    openFolder: 'agents:open-folder',
     saveFile: 'agents:save-file',
     /** window → main: make Claude Desktop's extension for a token and open it. */
     installClaudeExtension: 'agents:install-claude-extension',

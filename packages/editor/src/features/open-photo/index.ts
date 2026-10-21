@@ -20,6 +20,7 @@ export {
   isPhotoFile,
   openPhotoFiles,
   openPhotosFromPicker,
+  PHOTO_EXTENSIONS,
   pickPhotoFiles,
   pickPhotoFolder,
   readPhotoFile,

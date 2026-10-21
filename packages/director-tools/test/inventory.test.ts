@@ -1010,6 +1010,11 @@ const CAPABILITIES: {
   { what: 'see the editor’s window', tool: 'capture_window', desktop: true },
   { what: 'open a file on the computer', tool: 'open_file', desktop: true },
   {
+    what: 'import a folder of photos into Recent',
+    tool: 'import_folder',
+    desktop: true,
+  },
+  {
     what: 'save the finished file on the computer',
     tool: 'save_file',
     names: ['path', '"svg"', '"pdf"', '"project"', '"psd"'],

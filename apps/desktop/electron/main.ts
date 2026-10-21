@@ -439,6 +439,7 @@ if (!app.requestSingleInstanceLock()) {
     dataFolder: app.getPath('userData'),
     port,
     window: () => main,
+    allowPhoto: photos.opened,
     claudeExtension: {
       version: app.getVersion(),
       // The bridge, bundled next to the main process (build-electron.mjs).

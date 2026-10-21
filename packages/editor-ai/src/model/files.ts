@@ -1,5 +1,11 @@
 import type { FilesDeps } from '@photo/director-tools';
-import { exportedFile, openPhotoFiles, shortenMiddle } from '@photo/editor';
+import {
+  exportedFile,
+  importPhotos,
+  openPhotoFiles,
+  PHOTO_EXTENSIONS,
+  shortenMiddle,
+} from '@photo/editor';
 import type { AgentHost } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 
@@ -16,13 +22,9 @@ export function filesDeps(
     photos,
     async openFile(context, path) {
       const file = await host.openFile(context.caller.client.id, path);
-      const opened = await openPhotoFiles([
-        new File([file.data as Uint8Array<ArrayBuffer>], file.name, {
-          type: file.type,
-        }),
-      ]);
+      const opened = await openPhotoFiles([file.file]);
       const [photoId] = opened;
-      if (!photoId) throw new Error(`${file.name} could not be opened.`);
+      if (!photoId) throw new Error(`${file.file.name} could not be opened.`);
       toast.add({
         title: `${context.caller.client.name} opened a file`,
         description: shortenMiddle(file.path),
@@ -32,6 +34,30 @@ export function filesDeps(
         photoId,
         path: file.path,
         ...(opened.length > 1 ? { pages: opened } : {}),
+      };
+    },
+    async importFolder(context, path, subfolders, options) {
+      const agent = context.caller.client.id;
+      const { folder, paths } = await host.openFolder(agent, path, {
+        extensions: PHOTO_EXTENSIONS,
+        subfolders,
+      });
+      // Read one at a time: a folder of RAW files is larger than memory.
+      async function* files() {
+        for (const each of paths) yield (await host.openFile(agent, each)).file;
+      }
+      const done = await importPhotos(files(), options);
+      if (done.imported.length) {
+        toast.add({
+          title: `${context.caller.client.name} imported ${done.imported.length === 1 ? 'a photo' : `${done.imported.length} photos`}`,
+          description: shortenMiddle(folder),
+        });
+      }
+      return {
+        folder,
+        imported: done.imported.map(({ id, name }) => ({ workId: id, name })),
+        duplicates: done.duplicates,
+        failed: done.failed,
       };
     },
     async saveFile(context, photoId, path, saveFor, format) {

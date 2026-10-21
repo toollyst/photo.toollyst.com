@@ -383,7 +383,7 @@ function announceScaled(scaled: Scaled[]) {
 }
 
 /** Photo files (`isPhotoFile`) by their names. */
-const PHOTO_EXTENSIONS = [
+export const PHOTO_EXTENSIONS = [
   '.jpg',
   '.jpeg',
   '.png',

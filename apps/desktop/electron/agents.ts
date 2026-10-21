@@ -54,12 +54,15 @@ export function startAgents({
   dataFolder,
   port,
   window: appWindow,
+  allowPhoto,
   claudeExtension,
 }: {
   dataFolder: string;
   port: number;
   /** The app's window, for the dialogs that ask the person. */
   window: () => BrowserWindow | null;
+  /** A file read for an agent may be opened again from where it is. */
+  allowPhoto: (path: string) => void;
   /** What Claude Desktop's extension is made of, and how to hand it over. */
   claudeExtension: {
     /** The app's version: the extension's. */
@@ -91,6 +94,7 @@ export function startAgents({
     dataFolder,
     nameOf: (id) => pairings.get(id)?.name ?? 'An agent',
     window: appWindow,
+    allowPhoto,
   });
   let endpoint: AgentEndpoint = { error: 'Starting…' };
   let server: McpHttpServer | null = null;
@@ -227,6 +231,21 @@ export function startAgents({
     (_, agentId: string, path: string) => {
       paired(agentId);
       return files.open(agentId, String(path));
+    },
+  );
+  ipcMain.handle(
+    CHANNELS.agents.openFolder,
+    (
+      _,
+      agentId: string,
+      path: string,
+      options: { extensions: string[]; subfolders: boolean },
+    ) => {
+      paired(agentId);
+      return files.openFolder(agentId, String(path), {
+        extensions: (options?.extensions ?? []).map(String),
+        subfolders: !!options?.subfolders,
+      });
     },
   );
   ipcMain.handle(

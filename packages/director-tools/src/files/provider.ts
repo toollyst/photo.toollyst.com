@@ -13,7 +13,8 @@ import {
 } from '@photo/director-mcp';
 import { z } from 'zod';
 
-import type { PhotoAccess } from '../document/deps';
+import type { PhotoAccess, RecentWorks } from '../document/deps';
+import { ImportWith, importedOut, importOptions } from '../document/recent';
 import { PhotoId, photoOf } from '../document/target';
 import { type FileFormat, FileFormatInput, SaveFor } from '../render/provider';
 
@@ -26,6 +27,18 @@ export type FilesDeps = PhotoAccess & {
     context: ToolContext,
     path: string,
   ): Promise<{ photoId: string; path: string; pages?: string[] }>;
+  /**
+   * Lists the folder's photos through the app (its subfolders' too when
+   * `subfolders`) and brings each into Recent, read one at a time.
+   */
+  importFolder(
+    context: ToolContext,
+    path: string,
+    subfolders: boolean,
+    options: Parameters<RecentWorks['importPhotos']>[2],
+  ): Promise<
+    Awaited<ReturnType<RecentWorks['importPhotos']>> & { folder: string }
+  >;
   /** Writes the photo's finished file through the app. */
   saveFile(
     context: ToolContext,
@@ -54,6 +67,33 @@ export const createFilesProvider = (deps: FilesDeps): Provider => ({
       input: z.object({ path: Path }).describe('The file to open.'),
       run: async ({ path }, context) =>
         jsonResult(await deps.openFile(context, path)),
+    }),
+    tool({
+      name: 'import_folder',
+      title: 'Import a folder of photos into Recent',
+      description:
+        'Lightroom’s Import from a folder on this computer: its photos (JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW; its subfolders’ too unless subfolders is false) into Recent as works that refer to the files, none opened, with what import_photos puts on. The app reads the folder for you: at once inside your folders, otherwise the person picks it in the folder dialog. Returns the folder, each work’s id, and what was left out.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          path: Path,
+          subfolders: z
+            .boolean()
+            .nullable()
+            .describe('Its subfolders’ photos too; null true.'),
+          ...ImportWith,
+        })
+        .describe('The folder and what comes with its photos.'),
+      run: async ({ path, subfolders, ...fields }, context) => {
+        const done = await deps.importFolder(
+          context,
+          path,
+          subfolders ?? true,
+          importOptions(fields),
+        );
+        return jsonResult({ folder: done.folder, ...importedOut(done) });
+      },
     }),
     tool({
       name: 'save_file',

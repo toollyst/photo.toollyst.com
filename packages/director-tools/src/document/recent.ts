@@ -36,6 +36,86 @@ const PHOTO_TYPES = [
 const MAX_PHOTO = 16 * 1024 * 1024;
 const MAX_IMPORT = 64 * 1024 * 1024;
 
+/** What comes with imported photos: a preset, what is said of them. */
+export const ImportWith = {
+  preset: z
+    .string()
+    .min(1)
+    .nullable()
+    .describe('A develop preset’s name put on each; null none.'),
+  amount: z
+    .number()
+    .min(0)
+    .max(200)
+    .nullable()
+    .describe('How much of the preset, %; null 100.'),
+  addKeywords: z
+    .array(z.string().min(1).max(MAX_TEXT))
+    .max(MAX_KEYWORDS)
+    .nullable()
+    .describe('Keywords for each.'),
+  creator: z
+    .string()
+    .max(INFO_TEXTS.creator)
+    .nullable()
+    .describe('Who made them.'),
+  copyright: z
+    .string()
+    .max(INFO_TEXTS.copyright)
+    .nullable()
+    .describe('Their copyright.'),
+  rating: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_RATING)
+    .nullable()
+    .describe('Stars for each.'),
+  duplicates: z
+    .boolean()
+    .nullable()
+    .describe('Files a work has already come in again too.'),
+};
+
+type ImportFields = {
+  [key in keyof typeof ImportWith]: z.infer<(typeof ImportWith)[key]>;
+};
+
+/** The import's options from its fields, null ones left out. */
+export function importOptions({
+  preset,
+  amount,
+  addKeywords,
+  creator,
+  copyright,
+  rating,
+  duplicates,
+}: ImportFields) {
+  const info: InfoChange = {
+    ...(addKeywords ? { addKeywords } : {}),
+    ...(creator !== null ? { creator } : {}),
+    ...(copyright !== null ? { copyright } : {}),
+    ...(rating !== null ? { rating } : {}),
+  };
+  return {
+    ...(preset ? { preset } : {}),
+    ...(amount !== null ? { amount } : {}),
+    ...(Object.keys(info).length ? { info } : {}),
+    ...(duplicates ? { duplicates } : {}),
+  };
+}
+
+/** What an import says back: the new works, and what was left out. */
+export const importedOut = (done: {
+  imported: { workId: string; name: string }[];
+  duplicates: string[];
+  failed: string[];
+}) => ({
+  imported: done.imported,
+  ...(done.duplicates.length ? { duplicates: done.duplicates } : {}),
+  ...(done.failed.length ? { failed: done.failed } : {}),
+});
+
 export function recentTools(deps: RecentWorks & Library): Tool[] {
   return [
     tool({
@@ -155,58 +235,10 @@ export function recentTools(deps: RecentWorks & Library): Tool[] {
             .min(1)
             .max(20)
             .describe('The photos.'),
-          preset: z
-            .string()
-            .min(1)
-            .nullable()
-            .describe('A develop preset’s name put on each; null none.'),
-          amount: z
-            .number()
-            .min(0)
-            .max(200)
-            .nullable()
-            .describe('How much of the preset, %; null 100.'),
-          addKeywords: z
-            .array(z.string().min(1).max(MAX_TEXT))
-            .max(MAX_KEYWORDS)
-            .nullable()
-            .describe('Keywords for each.'),
-          creator: z
-            .string()
-            .max(INFO_TEXTS.creator)
-            .nullable()
-            .describe('Who made them.'),
-          copyright: z
-            .string()
-            .max(INFO_TEXTS.copyright)
-            .nullable()
-            .describe('Their copyright.'),
-          rating: z
-            .number()
-            .int()
-            .min(0)
-            .max(MAX_RATING)
-            .nullable()
-            .describe('Stars for each.'),
-          duplicates: z
-            .boolean()
-            .nullable()
-            .describe('Files a work has already come in again too.'),
+          ...ImportWith,
         })
         .describe('The photos and what comes with them; null leaves a field.'),
-      run: async (
-        {
-          files,
-          preset,
-          amount,
-          addKeywords,
-          creator,
-          copyright,
-          rating,
-          duplicates,
-        },
-        context,
-      ) => {
+      run: async ({ files, ...fields }, context) => {
         let bytes = 0;
         const clean = files.map((file) => {
           const data = file.data.replace(/\s+/g, '');
@@ -225,23 +257,11 @@ export function recentTools(deps: RecentWorks & Library): Tool[] {
         if (bytes > MAX_IMPORT) {
           throw new Error('Bring at most 64 MB at once: import the rest next.');
         }
-        const info: InfoChange = {
-          ...(addKeywords ? { addKeywords } : {}),
-          ...(creator !== null ? { creator } : {}),
-          ...(copyright !== null ? { copyright } : {}),
-          ...(rating !== null ? { rating } : {}),
-        };
-        const done = await deps.importPhotos(context, clean, {
-          ...(preset ? { preset } : {}),
-          ...(amount !== null ? { amount } : {}),
-          ...(Object.keys(info).length ? { info } : {}),
-          ...(duplicates ? { duplicates } : {}),
-        });
-        return jsonResult({
-          imported: done.imported,
-          ...(done.duplicates.length ? { duplicates: done.duplicates } : {}),
-          ...(done.failed.length ? { failed: done.failed } : {}),
-        });
+        return jsonResult(
+          importedOut(
+            await deps.importPhotos(context, clean, importOptions(fields)),
+          ),
+        );
       },
     }),
     tool({

@@ -42,9 +42,26 @@ export type PairedAgent = {
 export type AgentFile = {
   /** Where it was read from: the path asked for, or the one the person chose. */
   path: string;
+  /** The file, which the device can find again (a work refers to it). */
+  file: File;
+};
+
+/** A file as an app's host reads it, before it is a `File` in the window. */
+export type AgentFileData = {
+  path: string;
   name: string;
   type: string;
   data: Uint8Array;
+  /** When it last changed, ms since 1970. */
+  modified: number;
+};
+
+/** The files of a folder an agent may read, as `openFolder` lists them. */
+export type AgentFolder = {
+  /** The folder: the path asked for, or the one the person chose. */
+  folder: string;
+  /** Its files' full paths, in order. */
+  paths: string[];
 };
 
 /** Claude Desktop on this computer, as far as the app can tell. */
@@ -98,6 +115,18 @@ export interface AgentHost {
    * person picks it in the open dialog. Rejects when they don't.
    */
   openFile(agentId: string, path: string): Promise<AgentFile>;
+  /**
+   * The files in a folder for an agent (Lightroom's Import from a folder):
+   * at once inside its folders, else only the folder the person picks in
+   * the folder dialog, whose files it may then read until the app quits.
+   * Those whose names end in one of `extensions`, in its subfolders too
+   * when `subfolders`, in order of their paths. Rejects when they cancel.
+   */
+  openFolder(
+    agentId: string,
+    path: string,
+    options: { extensions: string[]; subfolders: boolean },
+  ): Promise<AgentFolder>;
   /**
    * Writes a file for an agent: at once inside its folders, else where the
    * person saves it in the save dialog. Resolves to the path written;

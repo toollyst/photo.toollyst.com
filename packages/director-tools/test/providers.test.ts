@@ -1193,6 +1193,17 @@ describe('files on the computer', () => {
             }
             return { photoId: 'opened.jpg', path };
           },
+          async importFolder(_context, path, subfolders, options) {
+            asked.push(
+              `import ${path} ${subfolders} ${JSON.stringify(options)}`,
+            );
+            return {
+              folder: '/Users/me/Trip',
+              imported: [{ workId: 'w1', name: 'a.jpg' }],
+              duplicates: ['b.jpg'],
+              failed: [],
+            };
+          },
           async saveFile(_context, photoId, path, saveFor, format) {
             asked.push(`save ${photoId} ${path} ${saveFor} ${format}`);
             return { path, bytes: 10 };
@@ -1226,11 +1237,28 @@ describe('files on the computer', () => {
       saveFor: 'original',
       format: 'svg',
     });
+    const imported = await client.callTool('import_folder', {
+      path: '~/Trip',
+      subfolders: null,
+      preset: 'Warm',
+      amount: null,
+      addKeywords: ['trip'],
+      creator: null,
+      copyright: null,
+      rating: null,
+      duplicates: null,
+    });
+    expect(imported.structuredContent).toEqual({
+      folder: '/Users/me/Trip',
+      imported: [{ workId: 'w1', name: 'a.jpg' }],
+      duplicates: ['b.jpg'],
+    });
     expect(asked).toEqual([
       'open ~/a.jpg',
       'open /outside/b.jpg',
       'save beach.jpg ~/out.jpg small null',
       'save beach.jpg ~/out.svg original svg',
+      'import ~/Trip true {"preset":"Warm","info":{"addKeywords":["trip"]}}',
     ]);
   });
 });

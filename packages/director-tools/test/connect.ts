@@ -71,6 +71,7 @@ function providersOf(
           createFilesProvider({
             photos: window.photos,
             openFile: unused,
+            importFolder: unused,
             saveFile: unused,
           }),
         ]

@@ -177,7 +177,19 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       unpair: (id) => bridge().agents.unpair(id),
       addFolder: (id) => bridge().agents.addFolder(id),
       removeFolder: (id, folder) => bridge().agents.removeFolder(id, folder),
-      openFile: (agentId, path) => bridge().agents.openFile(agentId, path),
+      async openFile(agentId, path) {
+        const read = await bridge().agents.openFile(agentId, path);
+        const file = new File(
+          [read.data as Uint8Array<ArrayBuffer>],
+          read.name,
+          { type: read.type, lastModified: read.modified },
+        );
+        // A work it opens refers to it there.
+        paths.set(file, read.path);
+        return { path: read.path, file };
+      },
+      openFolder: (agentId, path, options) =>
+        bridge().agents.openFolder(agentId, path, options),
       saveFile: (agentId, path, data) =>
         bridge().agents.saveFile(agentId, path, data),
       installClaudeExtension: (token) =>

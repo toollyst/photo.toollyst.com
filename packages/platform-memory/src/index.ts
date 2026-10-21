@@ -242,10 +242,24 @@ export function createMemoryAgentHost({
       if (!data) throw new Error(`There is no file at ${path}.`);
       return {
         path,
-        name: path.split('/').at(-1) ?? path,
-        type: '',
-        data,
+        file: new File(
+          [data as Uint8Array<ArrayBuffer>],
+          path.split('/').at(-1) ?? path,
+        ),
       };
+    },
+    async openFolder(agentId, path, options) {
+      const folder = path.replace(/\/+$/, '');
+      allowed(agentId, `${folder}/`);
+      // Paths from the folder's own name, as a picked folder's are.
+      const name = folder.split('/').at(-1) ?? folder;
+      const paths = [...disk.keys()]
+        .filter((each) => each.startsWith(`${folder}/`))
+        .filter((each) =>
+          inPickedFolder(`${name}/${each.slice(folder.length + 1)}`, options),
+        )
+        .sort(byPath);
+      return { folder, paths };
     },
     async saveFile(agentId, path, data) {
       allowed(agentId, path);

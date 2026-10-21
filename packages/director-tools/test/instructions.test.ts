@@ -34,6 +34,7 @@ describe('the instructions in initialize', () => {
         createFilesProvider({
           photos: window.photos,
           openFile: unused,
+          importFolder: unused,
           saveFile: unused,
         }),
         createRunProvider({ sandbox: testSandbox }),

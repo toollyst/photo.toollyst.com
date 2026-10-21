@@ -6,6 +6,8 @@ export type {
   AgentApp,
   AgentEndpoint,
   AgentFile,
+  AgentFileData,
+  AgentFolder,
   AgentHost,
   AgentMode,
   AgentSessions,

@@ -4,11 +4,12 @@
 // in the system's open or save dialog. Paths are resolved (~, symlinks)
 // before they are checked, so nothing reaches outside a folder.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, sep } from 'node:path';
 
-import type { AgentFile } from '@photo/platform';
+import type { AgentFileData, AgentFolder } from '@photo/platform';
+import { byPath, inPickedFolder } from '@photo/platform';
 import { type BrowserWindow, dialog } from 'electron';
 
 import { HIDDEN } from './hidden';
@@ -47,12 +48,15 @@ export function createAgentFiles({
   dataFolder,
   nameOf,
   window,
+  allowPhoto,
 }: {
   dataFolder: string;
   /** The agent's name, for the dialogs. */
   nameOf: (agentId: string) => string;
   /** The window to put the dialogs on, brought to the front. */
   window: () => BrowserWindow | null;
+  /** A file read may be opened again from where it is (a work refers to it). */
+  allowPhoto: (path: string) => void;
 }) {
   const file = join(dataFolder, 'agent-folders.json');
   let folders: Record<string, string[]> = {};
@@ -64,9 +68,16 @@ export function createAgentFiles({
     writeFileSync(file, JSON.stringify(folders, null, 2), { mode: 0o600 });
   };
 
+  // Folders the person picked for an agent in the folder dialog: their
+  // files are read without asking until the app quits.
+  const granted = new Map<string, string[]>();
+
   /** Whether `path` (already real) is inside one of the agent's folders. */
   const allowed = async (agentId: string, real: string) => {
-    for (const folder of folders[agentId] ?? []) {
+    for (const folder of [
+      ...(folders[agentId] ?? []),
+      ...(granted.get(agentId) ?? []),
+    ]) {
       const root = await realpath(folder).catch(() => null);
       if (root && inside(real, root)) return true;
     }
@@ -83,16 +94,40 @@ export function createAgentFiles({
     return shown;
   };
 
-  const read = async (path: string): Promise<AgentFile> => {
+  const read = async (path: string): Promise<AgentFileData> => {
     const info = await stat(path);
     if (!info.isFile()) throw new Error(`${path} is not a file.`);
     if (info.size > MAX_READ) throw new Error(`${path} is too large to open.`);
+    allowPhoto(path);
     return {
       path,
       name: basename(path),
       type: TYPES[extname(path).toLowerCase()] ?? '',
       data: new Uint8Array(await readFile(path)),
+      modified: info.mtimeMs,
     };
+  };
+
+  /** The files of a (real) folder `openFolder` hands out, in order. */
+  const list = async (
+    folder: string,
+    options: { extensions: string[]; subfolders: boolean },
+  ): Promise<AgentFolder> => {
+    const found: { at: string; path: string }[] = [];
+    const walk = async (dir: string, at: string) => {
+      for (const entry of await readdir(dir, { withFileTypes: true })) {
+        const inside = `${at}/${entry.name}`;
+        // Links are left alone: nothing reaches outside the folder.
+        if (entry.isDirectory()) {
+          if (options.subfolders) await walk(join(dir, entry.name), inside);
+        } else if (entry.isFile() && inPickedFolder(inside, options)) {
+          found.push({ at: inside, path: join(dir, entry.name) });
+        }
+      }
+    };
+    await walk(folder, basename(folder));
+    found.sort((a, b) => byPath(a.at, b.at));
+    return { folder, paths: found.map(({ path }) => path) };
   };
 
   return {
@@ -129,11 +164,42 @@ export function createAgentFiles({
     },
     /** A removed pairing takes its folders with it. */
     forget(agentId: string) {
+      granted.delete(agentId);
       const { [agentId]: _, ...rest } = folders;
       folders = rest;
       save();
     },
-    async open(agentId: string, path: string): Promise<AgentFile> {
+    async openFolder(
+      agentId: string,
+      path: string,
+      options: { extensions: string[]; subfolders: boolean },
+    ): Promise<AgentFolder> {
+      const asked = absolute(path);
+      const real = await realpath(asked).catch(() => null);
+      if (real && (await allowed(agentId, real))) {
+        if (!(await stat(real)).isDirectory()) {
+          throw new Error(`${asked} is not a folder.`);
+        }
+        return list(real, options);
+      }
+      const shown = owner();
+      const name = nameOf(agentId);
+      const dialogOptions = {
+        title: `${name} wants to import a folder`,
+        message: `${name} asked to import the photos in ${asked}. Choose the folder to give it, or cancel.`,
+        defaultPath: asked,
+        properties: ['openDirectory'] as 'openDirectory'[],
+      };
+      const { canceled, filePaths } = shown
+        ? await dialog.showOpenDialog(shown, dialogOptions)
+        : await dialog.showOpenDialog(dialogOptions);
+      const [chosen] = filePaths;
+      if (canceled || !chosen) throw new Error('The person did not allow it.');
+      const folder = await realpath(chosen);
+      granted.set(agentId, [...(granted.get(agentId) ?? []), folder]);
+      return list(folder, options);
+    },
+    async open(agentId: string, path: string): Promise<AgentFileData> {
       const asked = absolute(path);
       const real = await realpath(asked).catch(() => null);
       if (real && (await allowed(agentId, real))) return read(real);

@@ -50,6 +50,36 @@ export function agentHostContract(name: string, make: () => AgentHost) {
       expect((await host.agents())[0]?.folders).toEqual([]);
     });
 
+    it('reads a folder an agent may use, its subfolders when asked', async () => {
+      const host = make();
+      const { agent } = await host.pair('Claude Code', 'auto');
+      const folder = await host.addFolder(agent.id);
+      if (folder === null) return; // The person canceled the picker.
+      const bytes = new Uint8Array([1, 2, 3]);
+      for (const name of ['b.jpg', 'a.jpg', 'notes.txt', 'day 2/c.jpg']) {
+        await host.saveFile(agent.id, `${folder}/${name}`, bytes);
+      }
+      const options = { extensions: ['.jpg'], subfolders: false };
+      expect(await host.openFolder(agent.id, folder, options)).toEqual({
+        folder,
+        paths: [`${folder}/a.jpg`, `${folder}/b.jpg`],
+      });
+      const all = await host.openFolder(agent.id, folder, {
+        ...options,
+        subfolders: true,
+      });
+      expect(all.paths).toEqual([
+        `${folder}/a.jpg`,
+        `${folder}/b.jpg`,
+        `${folder}/day 2/c.jpg`,
+      ]);
+      const read = await host.openFile(agent.id, all.paths[2]);
+      expect(read.file.name).toBe('c.jpg');
+      expect([...new Uint8Array(await read.file.arrayBuffer())]).toEqual([
+        1, 2, 3,
+      ]);
+    });
+
     it('installs the Claude Desktop extension only for a paired token', async () => {
       const host = make();
       const { token } = await host.pair('Claude Desktop', 'propose');
