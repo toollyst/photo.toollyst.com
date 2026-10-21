@@ -436,49 +436,63 @@ export const SAMPLES: readonly Sample[] = [
     request: msg(
       'The sky in my lighthouse photo came out flat grey. Give it the purple sunset from my other shot, and make the pier look like it is really in that light.',
     ),
-    width: 872,
-    height: 1080,
+    width: 1745,
+    height: 2160,
     widest: 1.25,
     steps: [
       {
         name: msg('Open the lighthouse'),
         say: msg(
-          'Opening your lighthouse photo: a white tower at the end of a long pier, under a flat, grey sky.',
+          'Opening your lighthouse photo: a white tower at the end of a long pier, shot low with a shallow focus, so the tower and the far shore are soft under a flat, grey sky.',
         ),
         tool: 'open_file',
       },
       {
         name: msg('Open the sunset'),
         say: msg(
-          'Opening your sunset shot too: a sky full of purple clouds with an orange band low down. Its sky is what goes in.',
+          'Opening your sunset shot too: a sky full of purple clouds with an orange band low down, over the dark roofs of a town. Its sky is what goes in, the orange band low on the horizon where a sunset sits.',
         ),
         tool: 'open_file',
       },
       {
-        name: msg('Sky replaced'),
+        name: msg('Sky replaced, its sunset on the horizon'),
         say: msg(
-          'Now the swap: the sky model finds the grey sky and the sunset fills it through a live mask, while the pier takes on some of its color.',
+          'The swap: the sky model finds the grey sky and the sunset fills it through one live mask. Then I move the new sky down, as you would drag it in Photoshop, so its orange band lies just above the horizon instead of being cut off below the frame.',
         ),
-        tool: 'replace_sky',
+        tool: 'replace_sky, set_values',
       },
       {
-        name: msg('Look: a grey halo'),
+        name: msg('Look: the sky model missed parts'),
         say: msg(
-          'Looked at it closely: the edge of the sky mask is soft as a fog, so a grey halo hangs around the tower. I make the edge much tighter.',
+          'Check points at a grey rim beside the tower, and looking closer, region by region, there is more: the sky model left a wedge of the old sky over the railing and a pale band along the horizon, and it took the tops of the posts and the cable as sky. So I build the mask the way a retoucher would: all the sky down to the far shore, less its dark tones softly, since the posts and cable are out of focus, less the tower, found by the objects model.',
+        ),
+        tool: 'check, select_area',
+      },
+      {
+        name: msg('The pier in the dusk light'),
+        say: msg(
+          "Now the sky is dusk but the pier is still lit like a grey noon. The sky's own light, blurred and multiplied over everything but the sky, was faint, so I raise it until the pier, the sea and the far shore sit under the purple.",
         ),
         tool: 'set_values',
       },
       {
-        name: msg('The sky behind the railing'),
+        name: msg('The sky in the same soft focus'),
         say: msg(
-          'The model missed the grey sky past the railing on the right, so I add it to the sky mask with the magic wand, which stops at the posts and cables.',
+          "The pasted sky was sharp, cloud by cloud, behind a tower the lens left soft. The sky is farther than the tower, so it can't be sharper: a lens blur on the sky layer alone puts it in the same depth of field.",
         ),
-        tool: 'select_area',
+        tool: 'add_layer · blur',
+      },
+      {
+        name: msg('The sunset on the water'),
+        say: msg(
+          "Side by side with your photo, the sea and the far shore were still a cold grey under an orange horizon. Water near the horizon takes the sky's color, so I add a layer shown wherever the sky is not: the sunset's orange in soft light, strongest at the horizon and gone before the near pier. The tower and the rail catch it too.",
+        ),
+        tool: 'add_layer · board, add_layer · fill',
       },
       {
         name: msg('Final check'),
         say: msg(
-          "Checked the whole picture: no halo is left, the sky runs behind the tower and the railing, and the pier and the lighthouse take on the sunset's violet light, so it reads as one evening.",
+          "Checked the whole picture by its numbers: no halo around the tower or the posts, no seam where the sky ends, nothing flattened. The sky runs behind the tower's legs and the railing, and the pier, the sea and the lighthouse sit in the sunset's light, so it reads as one evening.",
         ),
         tool: 'check',
       },

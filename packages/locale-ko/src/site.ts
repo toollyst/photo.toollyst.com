@@ -189,23 +189,29 @@ export const site: Messages = {
   'The sky in my lighthouse photo came out flat grey. Give it the purple sunset from my other shot, and make the pier look like it is really in that light.':
     '등대 사진의 하늘이 밋밋한 회색으로 나왔어요. 다른 사진의 보라색 노을 하늘로 바꾸고, 방파제도 정말 그 빛 아래 있는 것처럼 해 주세요.',
   'Open the lighthouse': '등대 사진 열기',
-  'Opening your lighthouse photo: a white tower at the end of a long pier, under a flat, grey sky.':
-    '등대 사진을 엽니다. 긴 방파제 끝의 하얀 탑이 밋밋한 회색 하늘 아래 서 있습니다.',
+  'Opening your lighthouse photo: a white tower at the end of a long pier, shot low with a shallow focus, so the tower and the far shore are soft under a flat, grey sky.':
+    '등대 사진을 엽니다. 긴 방파제 끝의 하얀 탑을 낮은 자리에서 얕은 초점으로 찍어서, 탑과 먼 물가가 밋밋한 회색 하늘 아래 부드럽게 흐려져 있습니다.',
   'Open the sunset': '노을 사진 열기',
-  'Opening your sunset shot too: a sky full of purple clouds with an orange band low down. Its sky is what goes in.':
-    '노을 사진도 엽니다. 보라색 구름이 가득하고 낮은 곳에 주황빛 띠가 있는 하늘입니다. 이 하늘을 넣습니다.',
-  'Sky replaced': '하늘 바꾸기',
-  'Now the swap: the sky model finds the grey sky and the sunset fills it through a live mask, while the pier takes on some of its color.':
-    '이제 바꿉니다. 하늘 모델이 회색 하늘을 찾고, 노을이 살아 있는 마스크로 그 자리를 채우며, 방파제도 그 색을 조금 받습니다.',
-  'Look: a grey halo': '확인: 회색 테두리',
-  'Looked at it closely: the edge of the sky mask is soft as a fog, so a grey halo hangs around the tower. I make the edge much tighter.':
-    '가까이 보니 하늘 마스크의 가장자리가 안개처럼 흐려서 탑 둘레에 회색 테두리가 남아 있습니다. 가장자리를 훨씬 단단하게 좁힙니다.',
-  'The sky behind the railing': '난간 너머 하늘',
-  'The model missed the grey sky past the railing on the right, so I add it to the sky mask with the magic wand, which stops at the posts and cables.':
-    '모델이 오른쪽 난간 너머의 회색 하늘을 놓쳤습니다. 기둥과 줄에서 멈추는 자동 선택으로 그 하늘을 마스크에 더합니다.',
+  'Opening your sunset shot too: a sky full of purple clouds with an orange band low down, over the dark roofs of a town. Its sky is what goes in, the orange band low on the horizon where a sunset sits.':
+    '노을 사진도 엽니다. 마을의 어두운 지붕 위로 보라색 구름이 가득하고 낮은 곳에 주황빛 띠가 있는 하늘입니다. 이 하늘을 넣되, 주황빛 띠는 노을이 있을 자리인 수평선 바로 위에 둡니다.',
+  'Sky replaced, its sunset on the horizon': '하늘 바꾸기, 노을은 수평선에',
+  'The swap: the sky model finds the grey sky and the sunset fills it through one live mask. Then I move the new sky down, as you would drag it in Photoshop, so its orange band lies just above the horizon instead of being cut off below the frame.':
+    '하늘을 바꿉니다. 하늘 모델이 회색 하늘을 찾고, 노을이 살아 있는 마스크 하나로 그 자리를 채웁니다. 그다음 포토샵에서 끌어 옮기듯 새 하늘을 아래로 내려, 주황빛 띠가 화면 아래로 잘리지 않고 수평선 바로 위에 오게 합니다.',
+  'Look: the sky model missed parts': '확인: 하늘 모델이 놓친 곳',
+  'Check points at a grey rim beside the tower, and looking closer, region by region, there is more: the sky model left a wedge of the old sky over the railing and a pale band along the horizon, and it took the tops of the posts and the cable as sky. So I build the mask the way a retoucher would: all the sky down to the far shore, less its dark tones softly, since the posts and cable are out of focus, less the tower, found by the objects model.':
+    '확인 도구가 탑 옆의 회색 테두리를 짚고, 영역마다 가까이 보니 더 있습니다. 하늘 모델이 난간 위에 옛 하늘을 쐐기 모양으로 남기고 수평선을 따라 옅은 띠를 남겼으며, 기둥 윗부분과 줄을 하늘로 보았습니다. 그래서 리터처처럼 마스크를 다시 만듭니다. 먼 물가까지의 하늘 전체에서, 기둥과 줄은 초점 밖이라 어두운 톤을 부드럽게 빼고, 물체 모델이 찾은 탑을 뺍니다.',
+  'The pier in the dusk light': '저녁빛 속의 방파제',
+  "Now the sky is dusk but the pier is still lit like a grey noon. The sky's own light, blurred and multiplied over everything but the sky, was faint, so I raise it until the pier, the sea and the far shore sit under the purple.":
+    '이제 하늘은 저녁인데 방파제는 아직 흐린 한낮의 빛입니다. 하늘이 아닌 곳에 흐리게 곱해 얹은 하늘의 빛이 약해서, 방파제와 바다, 먼 물가가 보랏빛 아래 놓일 때까지 올립니다.',
+  'The sky in the same soft focus': '하늘도 같은 초점으로',
+  "The pasted sky was sharp, cloud by cloud, behind a tower the lens left soft. The sky is farther than the tower, so it can't be sharper: a lens blur on the sky layer alone puts it in the same depth of field.":
+    '붙인 하늘은 구름 하나하나가 선명한데, 그 앞의 탑은 렌즈가 흐리게 남겼습니다. 하늘은 탑보다 멀어서 더 선명할 수 없으니, 하늘 레이어에만 렌즈 흐림을 걸어 같은 피사계 심도에 둡니다.',
+  'The sunset on the water': '물 위의 노을',
+  "Side by side with your photo, the sea and the far shore were still a cold grey under an orange horizon. Water near the horizon takes the sky's color, so I add a layer shown wherever the sky is not: the sunset's orange in soft light, strongest at the horizon and gone before the near pier. The tower and the rail catch it too.":
+    '원본과 나란히 보니 바다와 먼 물가가 주황빛 수평선 아래에서 아직 차가운 회색입니다. 수평선 가까운 물은 하늘의 색을 받으므로, 하늘이 아닌 곳에만 보이는 레이어를 더합니다. 노을의 주황을 소프트 라이트로, 수평선에서 가장 세고 가까운 방파제 앞에서 사라지게 둡니다. 탑과 난간도 그 빛을 받습니다.',
   'Final check': '마지막 확인',
-  "Checked the whole picture: no halo is left, the sky runs behind the tower and the railing, and the pier and the lighthouse take on the sunset's violet light, so it reads as one evening.":
-    '전체를 확인했습니다. 테두리는 남지 않았고, 하늘은 탑과 난간 뒤로 이어지며, 방파제와 등대도 노을의 보랏빛을 받아 한 저녁의 사진처럼 보입니다.',
+  "Checked the whole picture by its numbers: no halo around the tower or the posts, no seam where the sky ends, nothing flattened. The sky runs behind the tower's legs and the railing, and the pier, the sea and the lighthouse sit in the sunset's light, so it reads as one evening.":
+    '전체를 숫자로 확인했습니다. 탑과 기둥 둘레의 테두리도, 하늘이 끝나는 곳의 이음매도, 뭉개진 곳도 없습니다. 하늘은 탑의 다리 사이와 난간 뒤로 이어지고, 방파제와 바다와 등대가 노을빛 속에 있어 한 저녁의 사진처럼 보입니다.',
   'Old portrait restored': '오래된 인물 사진 복원',
   "An old portrait of a little girl, scanned with its card mount and the archive's colour chart. Restore it: just the photo, the dust and specks gone, the grain cleaned up, big enough to print, and the faded contrast back.":
     '판지 대지와 보관소의 색상표까지 같이 스캔된 어린 소녀의 옛 인물 사진이에요. 사진만 남기고, 먼지와 얼룩을 없애고, 입자를 정리하고, 인쇄할 만큼 크게, 바랜 대비도 되살려 주세요.',
