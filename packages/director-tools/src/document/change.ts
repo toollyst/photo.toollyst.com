@@ -440,7 +440,7 @@ export function changeTools(
             .nullable()
             .default(null)
             .describe(
-              'The parts to sync (layers: what is on layers; the rest are the photo’s own settings); null copies every step.',
+              'The parts to sync (layers: what is on layers; masks: local adjustments, their sky or subject found again on each photo, as Lightroom’s Masking; the rest are the photo’s own settings); null copies every step.',
             ),
           action: z
             .enum(SYNC_ACTIONS)

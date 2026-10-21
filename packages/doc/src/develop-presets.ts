@@ -4,14 +4,22 @@
 // as it was, 100 is the preset, 200 twice as far). Putting one on is Sync
 // Settings from the kept settings, so a part the preset has nothing in is
 // reset, as Lightroom does. What is on layers and the export settings are
-// the photo's, never in a preset.
+// the photo's, never in a preset. Its local adjustments (Masking) are
+// adaptive, as Lightroom's: a mask that looks (the sky, the subject) is
+// found again on each photo it is put on.
 
 import { defaultValues, getLayerSpec } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
-import { SYNC_PARTS, type SyncPart, syncPartOf, syncSettings } from './sync';
+import {
+  SYNC_PARTS,
+  type SyncPart,
+  syncKey,
+  syncPartOf,
+  syncSettings,
+} from './sync';
 
 /** The parts a preset can hold, as Sync lists them. */
 export const PRESET_PARTS = SYNC_PARTS.filter(
@@ -98,9 +106,9 @@ export function readDevelopPreset(kept: unknown): DevelopPreset | null {
 
 /**
  * The preset's steps taken `amount`% of the way from what `target` has
- * (the n-th step of a kind against its n-th; a kind it lacks against the
- * defaults): each number between, within its range. Other values as the
- * preset has them.
+ * (the n-th step of a kind against its n-th, local adjustments against
+ * local ones; a kind it lacks against the defaults): each number between,
+ * within its range. A mask and other values as the preset has them.
  */
 function scaled(
   target: PhotoDocument,
@@ -109,13 +117,14 @@ function scaled(
 ): Step[] {
   const seen = new Map<string, number>();
   return steps.map((step) => {
-    const n = seen.get(step.toolId) ?? 0;
-    seen.set(step.toolId, n + 1);
+    const kind = syncKey(step);
+    const n = seen.get(kind) ?? 0;
+    seen.set(kind, n + 1);
     const tool = getTool(step.toolId);
     const spec = getLayerSpec(step.toolId.slice('layer:'.length));
     if (!tool || !spec) return step;
     const ours = target.steps.filter(
-      (each) => !each.groupId && each.toolId === step.toolId,
+      (each) => !each.groupId && syncKey(each) === kind,
     )[n];
     const base = { ...defaultValues(tool), ...ours?.values };
     const values = { ...step.values };
@@ -123,6 +132,8 @@ function scaled(
       const to = step.values[key];
       const from = base[key];
       if (prop.type !== 'number' || typeof to !== 'number') continue;
+      // The amount is of the settings, not of where a mask is.
+      if (key.startsWith('mask')) continue;
       if (typeof from !== 'number') continue;
       const value = from + ((to - from) * amount) / 100;
       values[key] = Math.min(prop.max, Math.max(prop.min, value));

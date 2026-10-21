@@ -150,8 +150,8 @@ export const features: Messages = {
   'Brushes kept by name to paint with again: one defined from a layer or the selection as a sampled tip (Define Brush Preset), its settings changed, or deleted.':
     '다시 칠할 브러시를 이름으로 둡니다. 레이어나 선택 영역을 브러시 끝으로 정의하고(브러시 사전 설정 정의), 설정을 바꾸거나 지웁니다.',
   'Develop presets': '현상 사전 설정',
-  'Chosen parts of a photo’s settings kept on this device by name, put on other photos, open or in Recent, as much as asked (Amount).':
-    '사진 설정의 고른 부분을 이 기기에 이름으로 두고, 열린 사진이나 Recent의 다른 사진에 원하는 만큼(양) 씌웁니다.',
+  'Chosen parts of a photo’s settings kept on this device by name, put on other photos, open or in Recent, as much as asked (Amount). Local adjustments find their sky or subject again on each photo.':
+    '사진 설정의 고른 부분을 이 기기에 이름으로 두고, 열린 사진이나 Recent의 다른 사진에 원하는 만큼(양) 씌웁니다. 부분 보정은 사진마다 하늘이나 피사체를 다시 찾습니다.',
   'Custom shapes': '사용자 모양',
   'Outlines kept by name to draw again as a path, anywhere and at any size: defined from shapes and paths (Define Custom Shape), drawn with the Custom Shape tool, or deleted.':
     '패스로 다시 그릴 윤곽을 이름으로 둡니다. 도형과 패스로 정의하고(사용자 모양 정의), 사용자 모양 도구로 어디에나 어떤 크기로든 그리거나 지웁니다.',

@@ -30,6 +30,16 @@ function developed(): PhotoDocument {
 const own = (photo: PhotoDocument, toolId: string) =>
   photo.steps.find((step) => step.toolId === toolId && !step.groupId);
 
+/** A local adjustment's mask: the sky, found on each photo. */
+const SKY = {
+  mask: 'area',
+  maskSelection: {
+    parts: [{ op: 'add', shape: { kind: 'sky' } }],
+    feather: 0,
+    invert: false,
+  },
+};
+
 describe('syncing chosen settings', () => {
   it('knows the parts a photo has settings in', () => {
     expect(syncPartsOf(developed())).toEqual([
@@ -153,6 +163,41 @@ describe('syncing chosen settings', () => {
     const once = after(EMPTY, syncSettings(EMPTY, source, ['tone'], 'a'));
     expect(syncSettings(once, source, ['tone'], 'a')).toBeNull();
     expect(syncSettings(once, source, [], 'a')).toBeNull();
+  });
+
+  it('copies local adjustments as Masking: a masked Adjust whole, apart from the photo’s', () => {
+    let source = add(EMPTY, 'layer:adjust', { values: { exposure: 20 } });
+    source = add(source, 'layer:adjust', {
+      values: { exposure: 50, ...SKY },
+    });
+    expect(syncPartsOf(source)).toEqual(['tone', 'masks']);
+    const target = add(EMPTY, 'layer:adjust', { values: { exposure: -10 } });
+    // Tone alone leaves the sky out, and the photo’s Adjust takes it.
+    const toned = after(target, syncSettings(target, source, ['tone'], 'a'));
+    expect(toned.steps.map((step) => step.values.exposure)).toEqual([20]);
+    const masked = after(target, syncSettings(target, source, ['masks'], 'a'));
+    expect(
+      masked.steps.map((step) => [step.values.exposure, step.values.mask]),
+    ).toEqual([
+      [-10, 'none'],
+      [50, 'area'],
+    ]);
+    // Again, it replaces the local one, not the photo’s.
+    const brighter = {
+      ...source,
+      steps: source.steps.map((step, index) =>
+        index === 1
+          ? { ...step, values: { ...step.values, exposure: 80 } }
+          : step,
+      ),
+    };
+    const again = after(masked, syncSettings(masked, brighter, ['masks'], 'a'));
+    expect(again.steps.map((step) => step.values.exposure)).toEqual([-10, 80]);
+    // A mask of this photo’s pixels is its own: never copied.
+    const held = add(EMPTY, 'layer:hue', {
+      values: { mask: 'pixels', maskImage: 'asset-1' },
+    });
+    expect(syncPartsOf(held)).toEqual([]);
   });
 
   it('never copies a face’s points: they are where this photo’s face is', () => {

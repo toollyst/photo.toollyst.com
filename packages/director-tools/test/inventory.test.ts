@@ -162,7 +162,15 @@ const CAPABILITIES: {
   {
     what: 'sync chosen settings to chosen photos, as Lightroom does',
     tool: 'copy_to_all_photos',
-    names: ['to', 'only', '"white-balance"', '"tone"', '"crop"', '"layers"'],
+    names: [
+      'to',
+      'only',
+      '"white-balance"',
+      '"tone"',
+      '"masks"',
+      '"crop"',
+      '"layers"',
+    ],
   },
   {
     what: 'sync chosen settings into works in Recent that aren’t open',

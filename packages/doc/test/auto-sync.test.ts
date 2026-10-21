@@ -118,6 +118,49 @@ describe('auto sync', () => {
     expect(carriedChanges(lead, add(lead, 'layer:face'))).toEqual([]);
   });
 
+  it('carries a local adjustment to the other’s local one, not its Adjust', () => {
+    const sky = {
+      mask: 'area',
+      maskSelection: {
+        parts: [{ op: 'add', shape: { kind: 'sky' } }],
+        feather: 0,
+        invert: false,
+      },
+    };
+    const lead = add(EMPTY, 'layer:adjust', { values: { exposure: 10 } });
+    const other = add(EMPTY, 'layer:adjust', { values: { exposure: -30 } });
+    // The sky darkened on the lead goes on the other as a local one.
+    const masked = add(lead, 'layer:adjust', {
+      values: { exposure: -50, ...sky },
+    });
+    const { photo } = carried(lead, masked, other);
+    expect(
+      photo.steps.map((step) => [step.values.exposure, step.values.mask]),
+    ).toEqual([
+      [-30, 'none'],
+      [-50, 'area'],
+    ]);
+    // Moved again, it moves there, the other's own Adjust kept.
+    const deeper = {
+      ...masked,
+      steps: masked.steps.map((step, index) =>
+        index === 1
+          ? { ...step, values: { ...step.values, exposure: -70 } }
+          : step,
+      ),
+    };
+    expect(carriedChanges(masked, deeper)).toEqual([
+      {
+        toolId: 'layer:adjust',
+        masked: true,
+        nth: 0,
+        values: { exposure: -70 },
+      },
+    ]);
+    const next = carried(masked, deeper, photo).photo;
+    expect(next.steps.map((step) => step.values.exposure)).toEqual([-30, -70]);
+  });
+
   it('has nothing to do when nothing carried changes the other photo', () => {
     const lead = add(EMPTY, 'layer:adjust', { values: { contrast: 20 } });
     const moved = set(lead, 'layer:adjust', 'contrast', 30);

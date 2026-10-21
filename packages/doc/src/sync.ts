@@ -25,6 +25,7 @@ export const SYNC_PARTS = [
   'detail',
   'lens',
   'effects',
+  'masks',
   'retouch',
   'crop',
   'canvas',
@@ -44,6 +45,7 @@ export const SYNC_PART_NAMES: Record<SyncPart, string> = {
   detail: 'Detail',
   lens: 'Lens corrections',
   effects: 'Effects',
+  masks: 'Masking',
   retouch: 'Retouching',
   crop: 'Crop and straighten',
   canvas: 'Size and canvas',
@@ -106,11 +108,49 @@ const OWN = new Set(['face']);
 const kindOf = (step: Step) =>
   step.toolId.startsWith('layer:') ? step.toolId.slice(6) : null;
 
-/** The part a step of the photo's own is synced with; null when it never is. */
+/**
+ * Masks that hold this photo's own pixels or layers (a pixel mask, a clip):
+ * a setting with one is this photo's, never copied.
+ */
+const HELD_MASKS = new Set(['pixels', 'layer']);
+
+/** A step's mask, when it has one. */
+const maskOf = (step: Step) => {
+  const mask = step.values.mask;
+  return typeof mask === 'string' && mask !== 'none' ? mask : null;
+};
+
+/**
+ * The layer whose values are split by part (Adjust), for a step of the
+ * photo's own: one with a mask is a local adjustment (Masking), whole.
+ */
+const splitOf = (step: Step) =>
+  step.groupId || maskOf(step) ? undefined : SPLIT[kindOf(step) ?? ''];
+
+/**
+ * How a step is matched with another photo's: its kind, and whether it is
+ * masked (a local adjustment is matched with the other's local ones).
+ */
+export const syncKey = (step: Step) =>
+  maskOf(step) ? `${step.toolId} masked` : step.toolId;
+
+/**
+ * The part a step of the photo's own is synced with; null when it never is.
+ * A setting with a mask is a local adjustment, Lightroom's Masking (its
+ * mask found again on the other photo when it is one that looks: the sky,
+ * the subject), unless it retouches or its mask is this photo's own.
+ */
 export function syncPartOf(step: Step): SyncPart | null {
   if (step.groupId) return 'layers';
   const kind = kindOf(step);
-  if (!kind || OWN.has(kind) || SPLIT[kind]) return null;
+  if (!kind || OWN.has(kind)) return null;
+  const mask = maskOf(step);
+  if (mask && PART_OF[kind] !== 'retouch') {
+    if (HELD_MASKS.has(mask)) return null;
+    const tool = getTool(step.toolId);
+    return tool && !photoFields(tool).length ? 'masks' : null;
+  }
+  if (SPLIT[kind]) return null;
   const tool = getTool(step.toolId);
   // Steps that bring in other photos (a collage, a PDF's pages) stay.
   if (!tool || photoFields(tool).length) return null;
@@ -128,7 +168,7 @@ export function syncPartsOf(photo: PhotoDocument): SyncPart[] {
   for (const step of photo.steps) {
     const part = syncPartOf(step);
     if (part) has.add(part);
-    const split = !step.groupId && SPLIT[kindOf(step) ?? ''];
+    const split = splitOf(step);
     if (!split) continue;
     const tool = getTool(step.toolId);
     const defaults = tool ? defaultValues(tool) : {};
@@ -205,11 +245,11 @@ export function syncSettings(
     // Step by step, by kind: the n-th of a kind replaces the n-th.
     const byKind = new Map<string, Step[]>();
     for (const step of ours) {
-      byKind.set(step.toolId, [...(byKind.get(step.toolId) ?? []), step]);
+      byKind.set(syncKey(step), [...(byKind.get(syncKey(step)) ?? []), step]);
     }
     const replaced = new Set<string>();
     for (const step of theirs) {
-      const same = byKind.get(step.toolId)?.shift();
+      const same = byKind.get(syncKey(step))?.shift();
       const copy = copyOf(step);
       if (same) {
         replaced.add(same.id);
@@ -240,9 +280,11 @@ export function syncSettings(
     if (!tool) continue;
     const defaults = defaultValues(tool);
     const theirs = source.steps.find(
-      (step) => step.toolId === toolId && !step.groupId,
+      (step) => step.toolId === toolId && !!splitOf(step),
     );
-    const ours = steps.find((step) => step.toolId === toolId && !step.groupId);
+    const ours = steps.find(
+      (step) => step.toolId === toolId && !!splitOf(step),
+    );
     const values = Object.fromEntries(
       props.map((prop) => [prop, theirs?.values[prop] ?? defaults[prop]]),
     );
@@ -326,6 +368,8 @@ export type AutoSync = {
 /** A change Auto Sync carries: to the `nth` of the photo's own steps of a kind. */
 export type CarriedChange = {
   toolId: string;
+  /** Of the masked ones of that kind (local adjustments). */
+  masked?: true;
   /** Which of the photo's own steps of that kind, 0 the first. */
   nth: number;
   /** The values set, by prop. */
@@ -340,7 +384,7 @@ export type CarriedChange = {
 
 /** The part a value of a step is synced with; null when it never is. */
 function partOfValue(step: Step, prop: string): SyncPart | null {
-  const split = SPLIT[kindOf(step) ?? ''];
+  const split = splitOf(step);
   if (!split) return syncPartOf(step);
   for (const [part, props] of Object.entries(split)) {
     if (props?.includes(prop)) return part as SyncPart;
@@ -348,7 +392,7 @@ function partOfValue(step: Step, prop: string): SyncPart | null {
   return null;
 }
 
-const isSplit = (step: Step) => !!SPLIT[kindOf(step) ?? ''];
+const isSplit = (step: Step) => !!splitOf(step);
 
 /** The photo's own steps Auto Sync works with. */
 const carriedSteps = (photo: Pick<PhotoDocument, 'steps'>) =>
@@ -360,7 +404,15 @@ const carriedSteps = (photo: Pick<PhotoDocument, 'steps'>) =>
 
 /** Which of `steps` of its kind `step` is. */
 const nthOf = (steps: Step[], step: Step) =>
-  steps.filter((each) => each.toolId === step.toolId).indexOf(step);
+  steps.filter((each) => syncKey(each) === syncKey(step)).indexOf(step);
+
+/** A carried change's kind, and whether it is of the masked ones. */
+const kindOfChange = (step: Step) =>
+  maskOf(step)
+    ? { toolId: step.toolId, masked: true as const }
+    : {
+        toolId: step.toolId,
+      };
 
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -390,7 +442,7 @@ export function carriedChanges(
     if (!isSplit(step) || !chosen) {
       if (isSplit(step) || allowed(syncPartOf(step))) {
         changes.push({
-          toolId: step.toolId,
+          ...kindOfChange(step),
           nth: nthOf(was, step),
           values: {},
           removed: true,
@@ -410,7 +462,7 @@ export function carriedChanges(
         .map((prop) => [prop, defaults[prop]]),
     );
     if (Object.keys(values).length) {
-      changes.push({ toolId: step.toolId, nth: nthOf(was, step), values });
+      changes.push({ ...kindOfChange(step), nth: nthOf(was, step), values });
     }
   }
 
@@ -434,7 +486,7 @@ export function carriedChanges(
       if (isSplit(step) && !Object.keys(values).length) continue;
       if (!isSplit(step) && !allowed(syncPartOf(step))) continue;
       changes.push({
-        toolId: step.toolId,
+        ...kindOfChange(step),
         nth,
         values,
         enabled: step.enabled,
@@ -448,7 +500,7 @@ export function carriedChanges(
         ? { enabled: step.enabled }
         : {};
     if (Object.keys(values).length || 'enabled' in shown) {
-      changes.push({ toolId: step.toolId, nth, values, ...shown });
+      changes.push({ ...kindOfChange(step), nth, values, ...shown });
     }
   }
   return changes;
@@ -466,19 +518,22 @@ export function carryChanges(
   sourceName: string,
 ): Edit | null {
   let steps: Step[] = [...target.steps];
-  const ownOf = (toolId: string) =>
-    steps.filter((step) => !step.groupId && step.toolId === toolId);
+  const ownOf = ({ toolId, masked }: CarriedChange) =>
+    steps.filter(
+      (step) =>
+        !step.groupId && step.toolId === toolId && !!maskOf(step) === !!masked,
+    );
   // Taken away first, the last first, so the rest count as the other's do.
   const removed = changes
     .filter((change) => change.removed)
     .sort((a, b) => b.nth - a.nth);
   for (const change of removed) {
-    const gone = ownOf(change.toolId)[change.nth];
+    const gone = ownOf(change)[change.nth];
     if (gone) steps = steps.filter((step) => step.id !== gone.id);
   }
   for (const change of changes) {
     if (change.removed) continue;
-    const found = ownOf(change.toolId)[change.nth];
+    const found = ownOf(change)[change.nth];
     if (found) {
       steps = steps.map((step) =>
         step.id === found.id

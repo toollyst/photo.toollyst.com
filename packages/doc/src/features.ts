@@ -1687,7 +1687,7 @@ const EDITS: readonly Feature[] = [
     id: 'develop-presets',
     name: 'Develop presets',
     description:
-      'Chosen parts of a photo’s settings kept on this device by name, put on other photos, open or in Recent, as much as asked (Amount).',
+      'Chosen parts of a photo’s settings kept on this device by name, put on other photos, open or in Recent, as much as asked (Amount). Local adjustments find their sky or subject again on each photo.',
     on: 'photos',
     group: 'photos',
     use: 'edit',
