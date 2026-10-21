@@ -1,1 +1,1 @@
-export { autoAlignLayers } from './lib/auto-align';
+export { autoAlignLayers, autoBlendLayers } from './lib/auto-align';

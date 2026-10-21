@@ -7,6 +7,7 @@ import {
   alignSteps,
   arrangeSteps,
   autoAlignFlow,
+  autoBlendFlow,
   placedBounds,
   putOnPath,
   releaseFromPath,
@@ -26,7 +27,7 @@ export function placeTools(deps: Editing & WindowPorts): Tool[] {
       name: 'align',
       title: 'Align or distribute',
       description:
-        'Lines up items that sit in a box (text placed anywhere, shapes, images, fills), as Align does in Illustrator: one item to the canvas, two or more to the box around them all, or `to` the canvas or a key item (it stays). "left", "center", "right" line up sideways; "top", "middle", "bottom" up and down; "distribute-horizontal" and "distribute-vertical" space three or more evenly (`spacing`: exactly that many px apart, two or more); "distribute-left" … "distribute-bottom" put those edges evenly apart. A layer’s groupId stands for what is on it. Text in a fixed spot (bottom right …) does not move. "content" (Auto-Align Layers): images, Pixels or layers of one scene moved and bent onto the bottom one (or `to`) by what they show (returns stepIds).',
+        'Lines up items that sit in a box (text placed anywhere, shapes, images, fills), as Align does in Illustrator: one item to the canvas, two or more to the box around them all, or `to` the canvas or a key item (it stays). "left", "center", "right" line up sideways; "top", "middle", "bottom" up and down; "distribute-horizontal" and "distribute-vertical" space three or more evenly (`spacing`: exactly that many px apart, two or more); "distribute-left" … "distribute-bottom" put those edges evenly apart. A layer’s groupId stands for what is on it. Text in a fixed spot (bottom right …) does not move. "content" (Auto-Align Layers): images, Pixels or layers of one scene moved and bent onto the bottom one (or `to`) by what they show (returns stepIds); "blend-stack" and "blend-panorama" (Auto-Blend Layers) mask each so every part shows from the one sharpest there, or furthest inside (returns stepIds).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -58,6 +59,8 @@ export function placeTools(deps: Editing & WindowPorts): Tool[] {
               'distribute-middles',
               'distribute-bottom',
               'content',
+              'blend-stack',
+              'blend-panorama',
             ])
             .describe('Which way.'),
           to: z
@@ -102,6 +105,22 @@ export function placeTools(deps: Editing & WindowPorts): Tool[] {
                 'Nothing moved: they line up already, or are not one scene.',
             },
           );
+        }
+        if (how === 'blend-stack' || how === 'blend-panorama') {
+          const flow = await autoBlendFlow(
+            photo.document,
+            ids,
+            deps.ports(context, photo.id),
+            { method: how === 'blend-stack' ? 'stack' : 'panorama' },
+          );
+          const ready = preparedOr(
+            flow,
+            () =>
+              'Auto-blend takes two or more images, Pixels or layers, shown and not locked.',
+          );
+          return edit(context, photo.id, ready.make, (_after, made) => ({
+            stepIds: made.result,
+          }));
         }
         const across = how === 'distribute-horizontal';
         return edit(context, photoId, (document) =>

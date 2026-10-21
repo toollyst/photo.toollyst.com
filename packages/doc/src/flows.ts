@@ -105,6 +105,12 @@ export type PhotoPorts = {
     document: Pick<PhotoDocument, 'steps' | 'groups'>,
     longestSide: number,
   ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
+  /** RGBA bytes worked out here kept as an asset (a PNG); its id. */
+  keep(picture: {
+    width: number;
+    height: number;
+    data: Uint8ClampedArray;
+  }): Promise<string>;
   /**
    * The camera data (linear pixels) of the RAW file the photo was opened
    * from, kept as an asset; null when it wasn't a RAW this device can read.

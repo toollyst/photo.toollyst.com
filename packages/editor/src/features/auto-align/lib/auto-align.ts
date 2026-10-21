@@ -1,4 +1,5 @@
-import { autoAlignFlow } from '@photo/doc';
+import { autoAlignFlow, autoBlendFlow } from '@photo/doc';
+import type { AutoBlendMethod } from '@photo/engine';
 
 import {
   commitFlow,
@@ -22,5 +23,24 @@ export async function autoAlignLayers(
   return commitFlow(
     photoId,
     await autoAlignFlow(photo, ids, photoPorts(photoId), { reference }),
+  );
+}
+
+/**
+ * Photoshop's Edit › Auto-Blend Layers: `ids` each given a pixel mask so
+ * a focus stack (`stack`) shows each part from the layer sharpest there
+ * and a panorama (`panorama`) from the one it is furthest inside. One
+ * undo; their ids.
+ */
+export async function autoBlendLayers(
+  photoId: string,
+  ids: readonly string[],
+  method: AutoBlendMethod = 'panorama',
+): Promise<FlowOutcome<string[]>> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) return { done: false, problem: { problem: 'changed' } };
+  return commitFlow(
+    photoId,
+    await autoBlendFlow(photo, ids, photoPorts(photoId), { method }),
   );
 }

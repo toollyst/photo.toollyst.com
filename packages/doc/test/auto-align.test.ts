@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   autoAlignFlow,
+  autoBlendFlow,
   BITMAP_TOOL,
   isFlowProblem,
   type PhotoDocument,
@@ -99,5 +100,58 @@ describe('autoAlignFlow', () => {
       problem: 'too-few',
       count: 1,
     });
+  });
+});
+
+describe('autoBlendFlow', () => {
+  /** Stripes on one side, flat gray on the other. */
+  const halfSharp = (left: boolean) => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const sharp = x < W / 2 === left;
+        const value = sharp ? ((x + y) % 2 ? 230 : 30) : 128;
+        data.set([value, value, value, 255], (y * W + x) * 4);
+      }
+    }
+    return { width: W, height: H, data };
+  };
+
+  it('gives each layer a pixel mask where it is sharpest, as one edit', async () => {
+    const { photo, ids } = twoShots();
+    const kept: Uint8ClampedArray[] = [];
+    const ports = {
+      pixels: async (document: Pick<PhotoDocument, 'steps'>) => {
+        const shown = document.steps.find(
+          (step) => step.toolId === BITMAP_TOOL && step.enabled,
+        );
+        return halfSharp(shown?.values.asset === 'shot-1');
+      },
+      keep: async (picture: { data: Uint8ClampedArray }) => {
+        kept.push(picture.data);
+        return `mask-${kept.length}`;
+      },
+    };
+    const flow = await autoBlendFlow(photo, ids, ports, { method: 'stack' });
+    if (isFlowProblem(flow)) throw new Error(flow.problem);
+    expect(flow.assets).toEqual(['mask-1', 'mask-2']);
+    const edit = flow.make(photo, []);
+    expect(edit?.label).toBe('Auto-blend layers');
+    if (!edit) return;
+    const after = settle(photo, edit);
+    const values = (id: string) =>
+      after.steps.find((step) => step.id === id)?.values;
+    expect(values(ids[0])).toMatchObject({
+      mask: 'pixels',
+      maskImage: 'mask-1',
+    });
+    expect(values(ids[1])).toMatchObject({
+      mask: 'pixels',
+      maskImage: 'mask-2',
+    });
+    // The top one's mask: clear on the left, where the bottom one is sharp.
+    const alpha = (x: number) => kept[1][((H / 2) * W + x) * 4 + 3];
+    expect(alpha(5)).toBe(0);
+    expect(alpha(W - 5)).toBe(255);
   });
 });

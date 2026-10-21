@@ -140,6 +140,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'release-compound-path': 'path_ops',
   'compound-path': 'combine_shapes',
   'auto-align-layers': 'align',
+  'auto-blend-layers': 'align',
   'layer-comps': 'comps',
   variables: 'variables',
   'data-sets': 'variables',

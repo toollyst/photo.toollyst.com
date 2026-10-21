@@ -176,6 +176,7 @@ import {
   type AreaShape,
   type AreaTransform,
   type Artboard,
+  type AutoBlendMethod,
   type BodyShape,
   type Brush,
   type Envelope,
@@ -245,7 +246,7 @@ import {
   selectArea,
   transformSelection,
 } from '../../../features/area-selection';
-import { autoAlignLayers } from '../../../features/auto-align';
+import { autoAlignLayers, autoBlendLayers } from '../../../features/auto-align';
 import {
   defineBrush,
   deleteBrushPreset,
@@ -740,6 +741,7 @@ export type FeatureInputs = {
   'transform-each': EachTransform;
   'transform-again': { copy?: boolean } | undefined;
   'auto-align-layers': { reference?: string } | undefined;
+  'auto-blend-layers': { method?: AutoBlendMethod } | undefined;
   arrange: { how: Arrangement; options?: ArrangeOptions };
   /** On the path `path` (the others chosen go on it); `release` frees them. */
   'objects-on-path': ({ path: string } & OnPathOptions) | { release: true };
@@ -1412,6 +1414,8 @@ const RUNNERS: Runners = {
   },
   'auto-align-layers': (context, input) =>
     autoAlignLayers(context.photo.id, severalOf(context), input?.reference),
+  'auto-blend-layers': (context, input) =>
+    autoBlendLayers(context.photo.id, severalOf(context), input?.method),
   'transform-again': (context, input) => {
     if (!transformAgain(context.photo.id, placedOf(context), input)) {
       throw new Error('Move, scale or turn something first.');

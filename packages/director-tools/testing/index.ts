@@ -238,6 +238,8 @@ export type MemoryWindow = DocumentDeps &
     baked: { photoId: string; plan: BakePlan }[];
     /** Every area drawn as a mask, in order. */
     areas: { photoId: string; job: AreaJob }[];
+    /** How many pictures were kept as assets. */
+    kept: number;
     /** The faces the face model finds on each photo (`faceAt`); none if not set. */
     faces: Map<string, number[][]>;
     /** The bodies the pose model finds on each photo (`bodyAt`); none if not set. */
@@ -341,6 +343,7 @@ export function createMemoryWindow(
     playedOnWorks: [],
     baked: [],
     areas: [],
+    kept: 0,
     faces: new Map(),
     bodies: new Map(),
     people: new Map(),
@@ -846,6 +849,10 @@ export function createMemoryWindow(
         async maskAsset(job) {
           window.areas.push({ photoId, job });
           return `mask-${window.areas.length}`;
+        },
+        async keep() {
+          window.kept += 1;
+          return `kept-${window.kept}`;
         },
         faces: async () => window.faces.get(photoId) ?? [],
         bodies: async () => window.bodies.get(photoId) ?? [],

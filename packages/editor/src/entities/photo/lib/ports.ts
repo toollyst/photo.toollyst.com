@@ -142,6 +142,17 @@ export function photoPorts(photoId: string): PhotoPorts {
       void renderEngine.open(photoId, photo.source.blob);
       return renderEngine.trace(photoId, job, settings);
     },
+    async keep({ width, height, data }) {
+      const canvas = new OffscreenCanvas(width, height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('This device can’t draw a canvas.');
+      context.putImageData(
+        new ImageData(new Uint8ClampedArray(data), width, height),
+        0,
+        0,
+      );
+      return addAsset(await canvas.convertToBlob({ type: 'image/png' }));
+    },
     // Drawn apart from the photo: a version of it, nothing about it changed.
     pixels: (document, longestSide) =>
       documentPixels(photo.source.blob, document, longestSide),

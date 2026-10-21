@@ -1448,6 +1448,17 @@ const EDITS: readonly Feature[] = [
       several.filter((id) => isBendable(photo, id)).length > 1,
   },
   {
+    id: 'auto-blend-layers',
+    name: 'Auto-blend layers',
+    description:
+      'Each picture masked so every part shows from the one sharpest there, or, for a panorama, furthest inside.',
+    on: 'several',
+    group: 'arrange',
+    use: 'edit',
+    applies: (photo, { several = [] }) =>
+      several.filter((id) => isBendable(photo, id)).length > 1,
+  },
+  {
     id: 'compound-path',
     name: 'Make compound path',
     description:

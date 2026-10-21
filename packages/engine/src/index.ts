@@ -953,6 +953,12 @@ export {
   splitPeople,
 } from './selection/people';
 export { alignAffine } from './stack/align';
+export {
+  AUTO_BLEND_METHODS,
+  type AutoBlendMethod,
+  autoBlendMasks,
+  type BlendPicture,
+} from './stack/auto-blend';
 export type { BevelKind, BevelTechnique } from './style/bevel';
 export { CONTOURS, type ContourName, contourCurve } from './style/contour';
 export {

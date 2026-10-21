@@ -95,6 +95,10 @@ function portsFor(): PhotoPorts & { asked: string[] } {
       asked.push('pixels');
       return { width: 1, height: 1, data: new Uint8ClampedArray(4) };
     },
+    keep: async () => {
+      asked.push('keep');
+      return 'kept';
+    },
   };
 }
 

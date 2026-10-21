@@ -12,7 +12,7 @@ export {
   setFrame,
   tweenFrames,
 } from './animation';
-export { autoAlignFlow } from './auto-align';
+export { autoAlignFlow, autoBlendFlow } from './auto-align';
 
 // A photo's document (steps, groups, selection) and every way to read and
 // edit it, as pure functions. The editor's store commits what these return;

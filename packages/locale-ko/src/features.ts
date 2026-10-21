@@ -255,6 +255,9 @@ export const features: Messages = {
   'Auto-align layers': '레이어 자동 정렬',
   'Pictures of one scene moved and bent onto one of them by what they show.':
     '한 장면을 찍은 그림들을 보이는 내용에 따라 그중 하나에 맞춰 옮기고 휩니다.',
+  'Auto-blend layers': '레이어 자동 혼합',
+  'Each picture masked so every part shows from the one sharpest there, or, for a panorama, furthest inside.':
+    '그림마다 마스크를 주어 각 부분이 그곳에서 가장 선명한 그림, 파노라마라면 가장 안쪽에 있는 그림에서 보이게 합니다.',
   'Make compound path': '컴파운드 패스 만들기',
   'The filled shapes and paths as one path of all their outlines, in the bottom one’s look, holes where they overlap.':
     '채운 도형과 패스의 윤곽을 모두 하나의 패스로 만듭니다. 맨 아래 것의 모양새이고 겹친 곳은 구멍이 됩니다.',

@@ -233,9 +233,9 @@ const CAPABILITIES: {
     names: ['"mesh"', 'highlight', 'rows'],
   },
   {
-    what: 'Auto-Align Layers by what they show',
+    what: 'Auto-Align and Auto-Blend Layers by what they show',
     tool: 'align',
-    names: ['"content"'],
+    names: ['"content"', '"blend-stack"', '"blend-panorama"'],
   },
   {
     what: 'Make and Release Compound Path',
