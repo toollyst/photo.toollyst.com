@@ -60,6 +60,7 @@ test('the stage frames each artboard with its name, and things on them stay pick
       name: 'Back cover',
       rect: null,
       gap: null,
+      art: null,
     },
     'auto',
   );

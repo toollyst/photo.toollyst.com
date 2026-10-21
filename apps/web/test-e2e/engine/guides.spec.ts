@@ -97,6 +97,7 @@ test('guides in units, laid out, kept, and moved with the canvas', async ({
     anchor: 'right',
     color: null,
     fill: null,
+    reveal: null,
   });
   const photo = await call(page, 'get_photo', { photoId: null, detail: null });
   const guides = (photo.layout as { guides: { axis: string; at: number }[] })

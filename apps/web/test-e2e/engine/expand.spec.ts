@@ -39,6 +39,7 @@ const grow = (page: Page, fill: 'texture' | 'model' | null) =>
     anchor: null,
     color: 'transparent',
     fill,
+    reveal: null,
   });
 
 /** The far left and right of the new space, and the red box. */

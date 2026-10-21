@@ -40,6 +40,7 @@ const artboards = (page: Page, args: Record<string, unknown>) =>
     name: null,
     rect: null,
     gap: null,
+    art: null,
     ...args,
   });
 
@@ -180,6 +181,7 @@ test('canvas size grows the canvas around the picture, layers kept in place', as
     anchor: 'right',
     color: '#ffffff',
     fill: null,
+    reveal: null,
   });
   expect(sized.canvas).toEqual({ width: 400, height: 100 });
   const file = await exported(page);
@@ -193,4 +195,54 @@ test('canvas size grows the canvas around the picture, layers kept in place', as
   expect(near(space, [255, 255, 255])).toBe(true);
   expect(near(picture, [0, 0, 255])).toBe(true);
   expect(near(square, [255, 0, 0])).toBe(true);
+});
+
+test('reveal all grows the canvas round a layer past its edge, and a page fits its art', async ({
+  page,
+}) => {
+  await start(page);
+  await call(page, 'new_canvas', {
+    width: 200,
+    height: 100,
+    background: '#0000ff',
+    name: 'blue',
+    pages: null,
+    gap: null,
+  });
+  // A red square half past the right edge: 100 px of it on, 100 px off.
+  const square = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.5, 0, 1, 1),
+  });
+  const revealed = await call(page, 'canvas_size', {
+    photoId: null,
+    width: null,
+    height: null,
+    anchor: null,
+    color: null,
+    fill: null,
+    reveal: true,
+  });
+  expect(revealed.canvas).toEqual({ width: 300, height: 100 });
+  await exported(page);
+  // The blue picture, the square across, and its part that was off.
+  const [picture, on, off] = await colorsAt(page, [
+    [0.2, 0.5],
+    [0.5, 0.5],
+    [0.9, 0.5],
+  ]);
+  expect(near(picture, [0, 0, 255])).toBe(true);
+  expect(near(on, [255, 0, 0])).toBe(true);
+  expect(near(off, [255, 0, 0])).toBe(true);
+  // A page round the square: Fit to Selected Art.
+  await artboards(page, { action: 'add', gap: 0 });
+  const fitted = await artboards(page, {
+    action: 'fit',
+    which: 0,
+    art: [square.stepId as string],
+  });
+  expect((fitted.artboards as { x: number; width: number }[])[0]).toMatchObject(
+    { x: 100, width: 200 },
+  );
 });
