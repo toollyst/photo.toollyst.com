@@ -171,7 +171,8 @@ test('pasting a Photoshop file opens it as layers too', async ({ page }) => {
     gap: null,
   });
   await pasteFile(page, psdFile('dropped.psd'));
-  expect(await layers(page)).toContain('layer:bitmap');
+  // The photo opens first, its layers come in after.
+  await expect.poll(() => layers(page)).toContain('layer:bitmap');
 });
 
 /** The photo as a Photoshop file, as an agent asks for it (export, `format: "psd"`). */
