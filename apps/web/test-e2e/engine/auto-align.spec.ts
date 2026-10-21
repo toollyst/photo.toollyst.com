@@ -1,6 +1,7 @@
 import { initializeCanvas, writePsdUint8Array } from 'ag-psd';
 
 import { callTool, expect, stubAgPsd, test } from '../fixtures';
+import { colorsAt } from './agent';
 
 /*
  * Photoshop's Edit › Auto-Align Layers, as an agent does it: two shots of
@@ -105,4 +106,68 @@ test('Auto-Align Layers moves a shot back onto the other by what it shows', asyn
   expect(placement).not.toBeNull();
   expect(Number(placement?.[1]) * W).toBeCloseTo(-8, 0);
   expect(Number(placement?.[2]) * H).toBeCloseTo(5, 0);
+});
+
+/** Fine stripes on one half, flat gray on the other. */
+function halfSharp(left: boolean) {
+  const data = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const value = x < W / 2 === left ? ((x + y) % 2 ? 230 : 30) : 128;
+      data.set([value, value, value, 255], (y * W + x) * 4);
+    }
+  }
+  return { width: W, height: H, data };
+}
+
+test('Auto-Blend Layers shows each half of a focus stack from the shot sharp there', async ({
+  page,
+}) => {
+  await stubAgPsd(page);
+  await page.goto('/');
+  const layer = (name: string, left: boolean) => ({
+    name,
+    left: 0,
+    top: 0,
+    right: W,
+    bottom: H,
+    imageData: halfSharp(left),
+  });
+  const buffer = Buffer.from(
+    writePsdUint8Array({
+      width: W,
+      height: H,
+      children: [layer('Near', true), layer('Far', false)],
+    } as never),
+  );
+  await callTool(page, 'open_image', {
+    name: 'focus.psd',
+    mimeType: 'image/vnd.adobe.photoshop',
+    data: buffer.toString('base64'),
+    photoId: null,
+  });
+  const layers = (
+    await callTool(page, 'get_photo', { photoId: null, detail: null }, 'ask')
+  ).data.layers as { groupId?: string; name?: string }[];
+  const id = (name: string) =>
+    layers.find((each) => each.name === name)?.groupId ?? '';
+  /** Whether a few pixels side by side differ: stripes, not flat gray. */
+  const striped = async (x: number) => {
+    const row = await colorsAt(
+      page,
+      [0, 1, 2, 3].map((i) => [(x + i + 0.5) / W, 40.5 / H]),
+    );
+    return Math.max(...row.map(([r]) => r)) - Math.min(...row.map(([r]) => r));
+  };
+  // The top shot is all that shows: flat on the left.
+  expect(await striped(30)).toBeLessThan(10);
+  const blended = await callTool(
+    page,
+    'align',
+    { photoId: null, ids: [id('Near'), id('Far')], how: 'blend-stack' },
+    'auto',
+  );
+  expect(blended.data.stepIds).toHaveLength(2);
+  expect(await striped(30)).toBeGreaterThan(100);
+  expect(await striped(W - 40)).toBeGreaterThan(100);
 });
