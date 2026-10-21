@@ -4,6 +4,8 @@ import { boxBlur } from '../../src/core/box-blur';
 import {
   castShadow,
   edgeBlur,
+  harmonize,
+  harmonyStats,
   lightWrap,
   matchFocus,
   matchGrain,
@@ -266,5 +268,69 @@ describe('focus matching', () => {
     const kept = sharp.slice();
     expect(matchFocus(sharp, stripes(32, 4), S, S, 0)).toBe(0);
     expect(sharp).toEqual(kept);
+  });
+});
+
+describe('harmonization', () => {
+  /** Gray on the left half, nothing on the right. */
+  const subject = () => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      if (i % W < W / 2) data.set([128, 128, 128, 255], i * 4);
+    }
+    return data;
+  };
+  /** Blue behind the subject, orange where it shows. */
+  const background = () => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      data.set(i % W < W / 2 ? [0, 0, 255, 255] : [230, 140, 40, 255], i * 4);
+    }
+    return data;
+  };
+  const NONE = {
+    strength: 0,
+    brightness: 0,
+    saturation: 0,
+    cyanRed: 0,
+    magentaGreen: 0,
+    yellowBlue: 0,
+  };
+
+  it('moves what the layer holds toward the background it doesn’t cover', () => {
+    const data = subject();
+    const stats = harmonyStats(data, background(), W, H);
+    harmonize(data, stats, { ...NONE, strength: 1 });
+    const [r, g, b, a] = data.slice(0, 4);
+    // Orange, as the background that shows; none of the blue behind it.
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b + 40);
+    expect(a).toBe(255);
+    // Where the layer holds nothing, nothing.
+    expect(data[(W - 1) * 4 + 3]).toBe(0);
+    // Halfway, between the two.
+    const half = subject();
+    harmonize(half, harmonyStats(half, background(), W, H), {
+      ...NONE,
+      strength: 0.5,
+    });
+    expect(half[0]).toBeGreaterThan(128);
+    expect(half[0]).toBeLessThan(r);
+  });
+
+  it('leaves it as it is at none, and moves it by the sliders', () => {
+    const data = subject();
+    const stats = harmonyStats(data, background(), W, H);
+    harmonize(data, stats, NONE);
+    expect(Array.from(data.slice(0, 4))).toEqual([128, 128, 128, 255]);
+    const lighter = subject();
+    harmonize(lighter, stats, { ...NONE, brightness: 50 });
+    expect(lighter[0]).toBeGreaterThan(150);
+    const red = subject();
+    harmonize(red, stats, { ...NONE, cyanRed: 50 });
+    expect(red[0]).toBeGreaterThan(red[1] + 30);
+    const blue = subject();
+    harmonize(blue, stats, { ...NONE, yellowBlue: 50 });
+    expect(blue[2]).toBeGreaterThan(blue[0] + 30);
   });
 });

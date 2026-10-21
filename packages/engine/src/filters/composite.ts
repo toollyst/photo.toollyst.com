@@ -1,4 +1,11 @@
 import { boxBlur } from '../core/box-blur';
+import { type ColorStats, colorStats, matchColors } from '../core/color-match';
+import {
+  byteOfLinear,
+  LINEAR_OF_BYTE,
+  linearOfOklab,
+  oklabOf,
+} from '../core/color-space';
 
 /*
  * A cut-out made to sit in a new background, no model: light wrap (the
@@ -7,8 +14,10 @@ import { boxBlur } from '../core/box-blur';
  * the background's: grain added where it is cleaner, softened where it is
  * noisier), focus matching (the subject blurred to the background's
  * focus, read at the edges of both) and a cast shadow (its silhouette laid
- * on the ground). Plain arithmetic on RGBA bytes: the subject is what a layer
- * holds so far, the background the picture under the layer.
+ * on the ground) and harmonization (Photoshop's Harmonization: the
+ * subject's colors and light moved toward the background's). Plain
+ * arithmetic on RGBA bytes: the subject is what a layer holds so far, the
+ * background the picture under the layer.
  */
 
 export type LightWrap = {
@@ -582,4 +591,112 @@ export function matchFocus(
     }
   }
   return sigma;
+}
+
+export type Harmonize = {
+  /** How far the subject's colors and light move to the background's, 0–1. */
+  strength: number;
+  /** −50 to 50: darker or lighter. */
+  brightness: number;
+  /** −50 (gray) to 50 (twice as colorful). */
+  saturation: number;
+  /** −50 to 50, toward each slider's second color. */
+  cyanRed: number;
+  magentaGreen: number;
+  yellowBlue: number;
+};
+
+/**
+ * The numbers harmonization moves between: the subject's colors where it
+ * shows, and the background's where the subject doesn't cover it (all of
+ * it when the subject covers nearly everything). Both the same size, best
+ * small copies, so a preview moves as the full size does. Null when either
+ * has too little to count.
+ */
+export function harmonyStats(
+  subject: Uint8ClampedArray,
+  background: Uint8ClampedArray,
+  width: number,
+  height: number,
+): { own: ColorStats; reference: ColorStats } | null {
+  const own = colorStats({ width, height, data: subject }, false);
+  const open = new Float32Array(width * height);
+  for (let i = 0; i < open.length; i++) open[i] = 1 - subject[i * 4 + 3] / 255;
+  const reference =
+    colorStats({ width, height, data: background }, false, open) ??
+    colorStats({ width, height, data: background }, false);
+  return own && reference ? { own, reference } : null;
+}
+
+/** Each slider's second color, as a direction in Oklab's a and b. */
+const TOWARD = (() => {
+  const unit = (r: number, g: number, b: number) => {
+    const lab = [0, 0, 0];
+    oklabOf(r, g, b, lab);
+    const length = Math.hypot(lab[1], lab[2]);
+    return [lab[1] / length, lab[2] / length] as const;
+  };
+  return { red: unit(1, 0, 0), green: unit(0, 1, 0), blue: unit(0, 0, 1) };
+})();
+
+/** How far a slider at 50 moves: color in Oklab's a and b, lightness in L. */
+const COLOR_SHIFT = 0.06;
+const LIGHT_SHIFT = 0.1;
+
+/**
+ * Harmonization on `subject` in place: its colors and light moved toward
+ * the background's numbers by `strength` (Match Color's transfer), then
+ * the sliders. Its coverage stays as it is.
+ */
+export function harmonize(
+  subject: Uint8ClampedArray,
+  stats: { own: ColorStats; reference: ColorStats } | null,
+  settings: Harmonize,
+) {
+  if (stats && settings.strength > 0) {
+    matchColors(subject, stats.own, stats.reference, {
+      light: settings.strength,
+      color: settings.strength,
+      ignoreExtremes: false,
+    });
+  }
+  const { brightness, saturation, cyanRed, magentaGreen, yellowBlue } =
+    settings;
+  if (!brightness && !saturation && !cyanRed && !magentaGreen && !yellowBlue) {
+    return;
+  }
+  const scale = 1 + saturation / 50;
+  const moveA =
+    ((cyanRed * TOWARD.red[0] +
+      magentaGreen * TOWARD.green[0] +
+      yellowBlue * TOWARD.blue[0]) /
+      50) *
+    COLOR_SHIFT;
+  const moveB =
+    ((cyanRed * TOWARD.red[1] +
+      magentaGreen * TOWARD.green[1] +
+      yellowBlue * TOWARD.blue[1]) /
+      50) *
+    COLOR_SHIFT;
+  const moveL = (brightness / 50) * LIGHT_SHIFT;
+  const lab = [0, 0, 0];
+  const rgb = [0, 0, 0];
+  for (let i = 0; i < subject.length; i += 4) {
+    if (!subject[i + 3]) continue;
+    oklabOf(
+      LINEAR_OF_BYTE[subject[i]],
+      LINEAR_OF_BYTE[subject[i + 1]],
+      LINEAR_OF_BYTE[subject[i + 2]],
+      lab,
+    );
+    linearOfOklab(
+      Math.max(0, lab[0] + moveL),
+      lab[1] * scale + moveA,
+      lab[2] * scale + moveB,
+      rgb,
+    );
+    subject[i] = byteOfLinear(rgb[0]);
+    subject[i + 1] = byteOfLinear(rgb[1]);
+    subject[i + 2] = byteOfLinear(rgb[2]);
+  }
 }

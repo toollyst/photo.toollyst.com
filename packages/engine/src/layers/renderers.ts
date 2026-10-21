@@ -48,6 +48,7 @@ import { renderGradientMesh } from './gradient-mesh/render';
 import { renderGrain } from './grain/render';
 import { renderGraph } from './graph/render';
 import { renderHalftone } from './halftone/render';
+import { renderHarmonize } from './harmonize/render';
 import { renderHdrToning } from './hdr-toning/render';
 import { renderHeal } from './heal/render';
 import { renderHighPass } from './high-pass/render';
@@ -185,6 +186,7 @@ export const renderers: {
   'lens-flare': renderLensFlare,
   decontaminate: renderDecontaminate,
   'light-wrap': renderLightWrap,
+  harmonize: renderHarmonize,
   'cast-shadow': renderCastShadow,
   'match-grain': renderMatchGrain,
   'match-focus': renderMatchFocus,

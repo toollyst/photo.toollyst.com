@@ -846,6 +846,12 @@ export const engine: Messages = {
     '배경 빛의 부드러움(사진 짧은 변의 %).',
   'Screen adds the light; Normal lays the background’s colors over the edge.':
     '스크린은 빛을 더하고, 표준은 배경의 색을 가장자리에 얹습니다.',
+  Harmonize: '조화',
+  'On a layer over a new background: gives what is on the layer the background’s colors and light, so a cut-out looks as if it was taken there.':
+    '새 배경 위의 레이어에서, 레이어에 있는 것에 배경의 색과 빛을 입혀 오려 낸 것이 그 자리에서 찍은 것처럼 보이게 합니다.',
+  'How far its colors and light move to the background’s.':
+    '색과 빛을 배경 쪽으로 얼마나 옮길지입니다.',
+  'Darker or lighter.': '더 어둡게 하거나 더 밝게 합니다.',
   'Match grain': '그레인 맞추기',
   'Match focus': '초점 맞추기',
   'On a layer over a new background: measures how blurred the edges of the background round it are and how sharp what is on the layer is, and blurs it, outline too, by the difference, so a cut-out sits at the background’s focus.':

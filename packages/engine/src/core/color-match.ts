@@ -46,11 +46,13 @@ export function extremeness(L: number, a: number, b: number): number {
 
 /**
  * The colors of a picture's visible pixels; with `ignoreExtremes`, whites
- * and blacks count less (see `extremeness`). Null when nothing counts.
+ * and blacks count less (see `extremeness`), and each pixel by its
+ * `weights` when given. Null when nothing counts.
  */
 export function colorStats(
   pixels: Pixels,
   ignoreExtremes: boolean,
+  weights?: ArrayLike<number>,
 ): ColorStats | null {
   const { data } = pixels;
   const lab = [0, 0, 0];
@@ -65,7 +67,9 @@ export function colorStats(
       LINEAR_OF_BYTE[data[i + 2]],
       lab,
     );
-    const w = ignoreExtremes ? 1 - extremeness(lab[0], lab[1], lab[2]) : 1;
+    const w =
+      (ignoreExtremes ? 1 - extremeness(lab[0], lab[1], lab[2]) : 1) *
+      (weights ? weights[i / 4] : 1);
     if (w <= 0) continue;
     for (let c = 0; c < 3; c++) {
       sum[c] += w * lab[c];

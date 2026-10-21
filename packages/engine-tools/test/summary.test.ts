@@ -24,6 +24,7 @@ describe('a layer’s summary', () => {
     expect(summary('cutout')).toBe('Transparent');
     expect(summary('denoise')).toBe('strength 100%');
     expect(summary('colorize')).toBe('Auto color image');
+    expect(summary('harmonize')).toBe('strength 50%');
   });
 
   test('lists what changed once something did', () => {

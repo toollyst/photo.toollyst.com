@@ -48,6 +48,7 @@ import { gradientMesh } from './gradient-mesh/spec';
 import { grain } from './grain/spec';
 import { graph } from './graph/spec';
 import { halftone } from './halftone/spec';
+import { harmonize } from './harmonize/spec';
 import { hdrToning } from './hdr-toning/spec';
 import { heal } from './heal/spec';
 import { highPass } from './high-pass/spec';
@@ -180,6 +181,7 @@ export const layerSpecs = {
   'lens-flare': lensFlare,
   decontaminate,
   'light-wrap': lightWrap,
+  harmonize,
   'cast-shadow': castShadow,
   'match-grain': matchGrain,
   'match-focus': matchFocus,

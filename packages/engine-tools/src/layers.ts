@@ -442,6 +442,12 @@ const LOOKS: Partial<Record<string, Look>> = {
   'cast-shadow': { name: 'Cast shadow', icon: SunsetIcon },
   'match-grain': { name: 'Match grain', icon: SprayCanIcon },
   'match-focus': { name: 'Match focus', icon: FocusIcon },
+  harmonize: {
+    name: 'Harmonize',
+    icon: BlendIcon,
+    does: (values, t) =>
+      change(layerSpecs.harmonize.props.strength, values.strength, t),
+  },
   vignette: { name: 'Vignette', icon: CircleDotIcon },
   cutout: {
     name: 'Cutout',
