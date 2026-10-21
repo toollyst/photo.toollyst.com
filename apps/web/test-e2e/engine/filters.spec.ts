@@ -421,3 +421,76 @@ test('extrude raises pyramids of shaded faces and blocks with sides', async ({
   const sides = (await colorsAt(page, grid)).filter(([r]) => r < 190);
   expect(sides.length).toBeGreaterThan(0);
 });
+
+test('average, smart blur, despeckle, de-interlace and NTSC colors', async ({
+  page,
+}) => {
+  await block(page);
+  const blur = (await addLayer(page, 'layer:blur', {
+    method: 'average',
+  })) as { stepId: string };
+  const [left, middle] = await colorsAt(page, [
+    [0.05, 0.5],
+    [0.5, 0.5],
+  ]);
+  expect(left).toEqual(middle);
+  expect(left[0]).toBeGreaterThan(5);
+  expect(left[0]).toBeLessThan(20);
+
+  // Smart blur's edges only: black inside the block, white round it.
+  await setValues(page, blur.stepId, {
+    method: 'smart',
+    radius: 2,
+    smartMode: 'edges',
+  });
+  const [inside, outside, edge] = await colorsAt(page, [
+    [0.5, 0.5],
+    [0.2, 0.5],
+    [0.4505, 0.5],
+  ]);
+  expect(inside).toEqual([0, 0, 0]);
+  expect(outside).toEqual([0, 0, 0]);
+  expect(edge).toEqual([255, 255, 255]);
+  await setValues(page, blur.stepId, { opacity: 0 });
+
+  // Despeckle smooths flat parts and keeps the block's edge.
+  await addLayer(page, 'layer:median', { method: 'despeckle' });
+  const [white, black] = await colorsAt(page, [
+    [0.455, 0.5],
+    [0.445, 0.5],
+  ]);
+  expect(white).toEqual([255, 255, 255]);
+  expect(black).toEqual([0, 0, 0]);
+
+  // Pure red is too strong for NTSC; it keeps its hue.
+  await start(page);
+  await newCanvas(page, 100, 100, '#ff0000');
+  await addLayer(page, 'layer:ntsc', {});
+  const [red] = await colorsAt(page, [[0.5, 0.5]]);
+  expect(red[0]).toBeLessThan(255);
+  expect(red[0]).toBeGreaterThan(red[1] + 100);
+
+  // Odd lines dropped: a white line on the first row is gone.
+  await start(page);
+  await newCanvas(page, 100, 100, '#000000');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: box(0, 0.5, 1, 0.01),
+  });
+  const [line] = await colorsAt(page, [[0.5, 0.505]]);
+  expect(line).toEqual([255, 255, 255]);
+  const lines = (await addLayer(page, 'layer:deinterlace', {
+    field: 'odd',
+    fill: 'duplication',
+  })) as { stepId: string };
+  const [odd] = await colorsAt(page, [[0.5, 0.505]]);
+  expect(odd).toEqual([0, 0, 0]);
+  await setValues(page, lines.stepId, { field: 'even' });
+  const [kept, copied] = await colorsAt(page, [
+    [0.5, 0.505],
+    [0.5, 0.515],
+  ]);
+  expect(kept).toEqual([255, 255, 255]);
+  expect(copied).toEqual([255, 255, 255]);
+});
