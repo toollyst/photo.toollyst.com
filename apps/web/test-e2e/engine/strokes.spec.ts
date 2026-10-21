@@ -8,6 +8,7 @@ import {
   colorsAt,
   decode,
   exported,
+  near,
   newCanvas,
   type Point,
   photoOf,
@@ -533,3 +534,65 @@ test('a width profile thins a line toward its end, on the canvas and in SVG, and
   expect(red((await colorsAt(page, [[0.74, 0.5 - 25 / 400]]))[0])).toBe(true);
 });
 
+test('Object › Path: split into a grid, divide the shape below, clean up', async ({
+  page,
+}) => {
+  await stubPaper(page);
+  await start(page);
+  await newCanvas(page, 400, 300, '#ffffff');
+  const red = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.1, 0.1, 0.4, 0.4),
+  });
+  // 160 × 120 px into four, a 30 px gutter (10% of 300) between.
+  const grid = await pathOps(page, red.stepId as string, 'split_grid', {
+    rows: 2,
+    columns: 2,
+    distance: 10,
+  });
+  expect(grid.stepIds).toHaveLength(4);
+  const [cell, gutter] = await colorsAt(page, [
+    [0.18, 0.175],
+    [0.3, 0.3],
+  ]);
+  expect(near(cell, [255, 0, 0])).toBe(true);
+  expect(near(gutter, [255, 255, 255])).toBe(true);
+  // A black ellipse over a blue square cuts it in two, and goes.
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#0000ff',
+    placement: box(0.6, 0.1, 0.3, 0.6),
+  });
+  const cutter = await addLayer(page, 'layer:shape', {
+    shape: 'ellipse',
+    fill: '#000000',
+    placement: box(0.7, 0.2, 0.3, 0.3),
+  });
+  const cut = await pathOps(page, cutter.stepId as string, 'divide_below');
+  expect(cut.stepIds).toHaveLength(2);
+  const [inside, outside] = await colorsAt(page, [
+    [0.8, 0.35],
+    [0.65, 0.6],
+  ]);
+  expect(near(inside, [0, 0, 255])).toBe(true);
+  expect(near(outside, [0, 0, 255])).toBe(true);
+  // Text with no letters is cleaned up.
+  const empty = await addLayer(page, 'layer:text', { text: ' ' });
+  const cleaned = await call(page, 'path_ops', {
+    photoId: null,
+    stepId: null,
+    action: 'clean_up',
+    distance: null,
+    join: null,
+    tolerance: null,
+    columns: null,
+    rows: null,
+    highlight: null,
+    at: null,
+    color: null,
+    width: null,
+    guides: null,
+  });
+  expect(cleaned.ids).toContain(empty.stepId);
+});
