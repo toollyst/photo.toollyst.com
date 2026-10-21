@@ -10,6 +10,10 @@
 //                                                  (--show <photoId>: picture that photo,
 //                                                  a sheet of several, say)
 //   node photo.mjs drop <sample>                   forget the last step's record
+//   node photo.mjs compare <sample> before|after --show <photoId>
+//                                                  one photo of several as it was
+//                                                  or as it is, for the before and
+//                                                  after (the same photo, the same size)
 //
 // Pictures come back as files (their paths are printed) so the agent can
 // look at them. Plain Node, no dependencies.
@@ -19,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SESSION = resolve(process.env.SAMPLES_SESSION ?? join(here, 'out'));
-const STEP_SIDE = 1080;
+const STEP_SIDE = 2160;
 
 const sessionFile = join(SESSION, 'session.json');
 const { url, token } = existsSync(sessionFile)
@@ -197,6 +201,26 @@ if (command === 'call') {
   writeRecord(sample, record);
   for (const path of said.pictures) console.log(`looked at: ${path}`);
   console.log(`step ${n} recorded, picture: ${picture}`);
+} else if (command === 'compare') {
+  const [sample, which] = rest;
+  if (which !== 'before' && which !== 'after') {
+    throw new Error('compare <sample> before|after --show <photoId>');
+  }
+  if (!named.show) throw new Error('--show <photoId> is needed');
+  const record = readRecord(sample);
+  const shown = await callTool('render_photo', {
+    photoId: named.show,
+    longestSide: STEP_SIDE,
+    region: null,
+  });
+  const picture = unpack(shown, join(dirname(recordOf(sample)), which))
+    .pictures[0];
+  record.compare = {
+    ...record.compare,
+    [which]: picture.slice(dirname(recordOf(sample)).length + 1),
+  };
+  writeRecord(sample, record);
+  console.log(`${which}: ${picture}`);
 } else if (command === 'drop') {
   const [sample] = rest;
   const record = readRecord(sample);
