@@ -69,6 +69,7 @@ import { lut } from './lut/spec';
 import { match } from './match/spec';
 import { matchFocus } from './match-focus/spec';
 import { matchGrain } from './match-grain/spec';
+import { matting } from './matting/spec';
 import { median } from './median/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
@@ -146,6 +147,7 @@ export const layerSpecs = {
   posterize,
   deinterlace,
   ntsc,
+  matting,
   equalize,
   exposure,
   'hdr-toning': hdrToning,

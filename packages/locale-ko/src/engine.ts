@@ -664,6 +664,15 @@ export const engine: Messages = {
   'How far around the area the texture fill takes texture from, in times its size. The model picks its own.':
     '질감 채우기가 질감을 가져오는 범위이며, 영역 크기의 배수입니다. 모델은 범위를 스스로 정합니다.',
   'Another number gives another fill.': '숫자를 바꾸면 다르게 채웁니다.',
+  // matting
+  Matting: '매팅',
+  'Cleans a cutout’s soft edge of what it was cut from: Defringe gives the pixels near its clear edge the colors of those farther in; Remove Black Matte and Remove White Matte take out the black or white it was mixed with.':
+    '오려 낸 것의 부드러운 가장자리에서 원래 배경을 걷어 냅니다: 가장자리 제거는 투명한 가장자리 근처 픽셀에 안쪽 픽셀의 색을 주고, 검정 매트 제거·흰색 매트 제거는 섞인 검정이나 흰색을 뺍니다.',
+  Defringe: '가장자리 제거',
+  'Remove black matte': '검정 매트 제거',
+  'Remove white matte': '흰색 매트 제거',
+  'How far in from the clear edge the colors are replaced.':
+    '투명한 가장자리에서 안쪽으로 얼마나 색을 바꿀지입니다.',
   'Sampling area': '샘플링 영역',
   'Where the texture fill takes texture from: all around the area, only where you paint, or around it but not where you paint. The model picks its own.':
     '질감 채우기가 질감을 가져오는 곳입니다: 영역 둘레 전체, 칠한 곳만, 칠한 곳을 뺀 둘레. 모델은 스스로 정합니다.',

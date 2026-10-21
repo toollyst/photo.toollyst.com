@@ -70,6 +70,7 @@ import { renderLut } from './lut/render';
 import { renderMatch } from './match/render';
 import { renderMatchFocus } from './match-focus/render';
 import { renderMatchGrain } from './match-grain/render';
+import { renderMatting } from './matting/render';
 import { renderMedian } from './median/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
@@ -144,6 +145,7 @@ export const renderers: {
   posterize: renderPosterize,
   deinterlace: renderDeinterlace,
   ntsc: renderNtsc,
+  matting: renderMatting,
   equalize: renderEqualize,
   exposure: renderExposure,
   'hdr-toning': renderHdrToning,
