@@ -1,3 +1,4 @@
+import { closerLook, lookAgainAt, subjectBox } from '../../core/subject';
 import { BIREFNET_LITE, U2NETP } from '../../models/catalog';
 import { createCanvas } from '../../render/canvas';
 import { imagenetPlanes } from '../../render/model-input';
@@ -39,30 +40,54 @@ async function subjectMask(
   const { size } = run;
   status('Finding the subject…');
   const count = size * size;
-  const pixels = imagenetPlanes(input, size, size);
-  const outputs = await session.run({
-    [session.inputNames[0]]: new ort.Tensor('float32', pixels, [
-      1,
-      3,
-      size,
-      size,
-    ]),
-  });
-  const raw = outputs[session.outputNames[0]].data;
-  const mask = new Float32Array(count);
-  if (run.output === 'logits') {
-    for (let i = 0; i < count; i++) mask[i] = 1 / (1 + Math.exp(-raw[i]));
-  } else {
-    let min = Number.POSITIVE_INFINITY;
-    let max = Number.NEGATIVE_INFINITY;
-    for (let i = 0; i < count; i++) {
-      min = Math.min(min, raw[i]);
-      max = Math.max(max, raw[i]);
+  const look = async (source: CanvasImageSource): Promise<SubjectMask> => {
+    const pixels = imagenetPlanes(source, size, size);
+    const outputs = await session.run({
+      [session.inputNames[0]]: new ort.Tensor('float32', pixels, [
+        1,
+        3,
+        size,
+        size,
+      ]),
+    });
+    const raw = outputs[session.outputNames[0]].data;
+    const mask = new Float32Array(count);
+    if (run.output === 'logits') {
+      for (let i = 0; i < count; i++) mask[i] = 1 / (1 + Math.exp(-raw[i]));
+    } else {
+      let min = Number.POSITIVE_INFINITY;
+      let max = Number.NEGATIVE_INFINITY;
+      for (let i = 0; i < count; i++) {
+        min = Math.min(min, raw[i]);
+        max = Math.max(max, raw[i]);
+      }
+      const range = max - min || 1;
+      for (let i = 0; i < count; i++) mask[i] = (raw[i] - min) / range;
     }
-    const range = max - min || 1;
-    for (let i = 0; i < count; i++) mask[i] = (raw[i] - min) / range;
-  }
-  return { size, data: mask };
+    return { size, data: mask };
+  };
+  const first = await look(input);
+  // A small subject was seen in few cells: show the model it again, closer.
+  const box = subjectBox(first);
+  const crop = box && lookAgainAt(box);
+  if (!crop) return first;
+  const width = Math.max(1, Math.round(crop.width * input.width));
+  const height = Math.max(1, Math.round(crop.height * input.height));
+  const [part, context] = createCanvas(width, height);
+  context.drawImage(
+    input,
+    crop.x * input.width,
+    crop.y * input.height,
+    crop.width * input.width,
+    crop.height * input.height,
+    0,
+    0,
+    width,
+    height,
+  );
+  const close = await look(part);
+  const both = closerLook(first, close, crop);
+  return { size: both.size, data: both.data as Float32Array };
 }
 
 /** The model runs once per input, whichever layer asks: a cutout or a mask. */

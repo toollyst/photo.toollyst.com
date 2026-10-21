@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { contactShadow, frameAround, subjectBox } from '../../src/core/subject';
+import {
+  closerLook,
+  contactShadow,
+  frameAround,
+  lookAgainAt,
+  subjectBox,
+} from '../../src/core/subject';
 
 /** A size × size grid, 1 inside the cells [x0, x1) × [y0, y1). */
 function grid(size: number, x0: number, y0: number, x1: number, y1: number) {
@@ -168,5 +174,52 @@ describe('contactShadow', () => {
     expect(
       contactShadow(box, { strength: 0, size: 100, softness: 50 }),
     ).toEqual([]);
+  });
+});
+
+describe('a closer look at a small subject', () => {
+  const filled = (size: number, at: (x: number, y: number) => number) => {
+    const data = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) data[y * size + x] = at(x, y);
+    }
+    return { size, data };
+  };
+
+  it('looks again round a small subject, with room round it', () => {
+    const crop = lookAgainAt({ x: 0.4, y: 0.4, width: 0.2, height: 0.25 });
+    expect(crop).not.toBeNull();
+    if (!crop) return;
+    expect(crop.x).toBeLessThan(0.4);
+    expect(crop.y).toBeLessThan(0.4);
+    expect(crop.x + crop.width).toBeGreaterThan(0.6);
+    expect(crop.y + crop.height).toBeGreaterThan(0.65);
+  });
+
+  it('a subject the model saw large enough needs no second look', () => {
+    expect(lookAgainAt({ x: 0.1, y: 0.1, width: 0.8, height: 0.5 })).toBeNull();
+  });
+
+  it('a second look stays inside the image', () => {
+    const crop = lookAgainAt({ x: 0, y: 0.8, width: 0.2, height: 0.2 });
+    expect(crop?.x).toBe(0);
+    expect((crop?.y ?? 0) + (crop?.height ?? 0)).toBeCloseTo(1);
+  });
+
+  it('the closer look decides inside its crop, the first look outside', () => {
+    // First look: everything is subject (wrong); the closer look: only its left half.
+    const first = filled(8, () => 1);
+    const crop = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+    const close = filled(8, (x) => (x < 4 ? 1 : 0));
+    const out = closerLook(first, close, crop);
+    expect(out.size).toBe(16);
+    const at = (u: number, v: number) =>
+      out.data[Math.floor(v * out.size) * out.size + Math.floor(u * out.size)];
+    // Middle of the crop's right half: the closer look's 0.
+    expect(at(0.62, 0.5)).toBeLessThan(0.1);
+    // Middle of its left half: 1.
+    expect(at(0.38, 0.5)).toBeGreaterThan(0.9);
+    // Outside the crop: the first look's 1.
+    expect(at(0.05, 0.05)).toBeGreaterThan(0.9);
   });
 });

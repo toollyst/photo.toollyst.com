@@ -168,3 +168,101 @@ export function contactShadow(
     },
   ];
 }
+
+/** A subject the model saw at more than this share of its input (its longer side) needs no closer look. */
+const SEEN_LARGE = 0.6;
+
+/** Room round the subject in a closer look, a share of its box each side. */
+const ROOM = 0.12;
+
+/**
+ * Where to show the model the photo again, closer (0–1 of the image): the
+ * subject's box with room round it, inside the image; or null when the
+ * model already saw the subject large. A model sees the whole photo squeezed
+ * to its small input, so a small subject's edge was seen in few cells.
+ */
+export function lookAgainAt(box: Rect): Rect | null {
+  if (Math.max(box.width, box.height) > SEEN_LARGE) return null;
+  const padX = box.width * ROOM + 0.02;
+  const padY = box.height * ROOM + 0.02;
+  const x = Math.max(0, box.x - padX);
+  const y = Math.max(0, box.y - padY);
+  return {
+    x,
+    y,
+    width: Math.min(1, box.x + box.width + padX) - x,
+    height: Math.min(1, box.y + box.height + padY) - y,
+  };
+}
+
+/** The grid's likelihood at (u, v), 0–1 of the image, between its cells. */
+function sampleGrid({ size, data }: SubjectGrid, u: number, v: number) {
+  const x = Math.min(size - 1, Math.max(0, u * size - 0.5));
+  const y = Math.min(size - 1, Math.max(0, v * size - 0.5));
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const x1 = Math.min(size - 1, x0 + 1);
+  const y1 = Math.min(size - 1, y0 + 1);
+  const fx = x - x0;
+  const fy = y - y0;
+  const top = data[y0 * size + x0] * (1 - fx) + data[y0 * size + x1] * fx;
+  const bottom = data[y1 * size + x0] * (1 - fx) + data[y1 * size + x1] * fx;
+  return top * (1 - fy) + bottom * fy;
+}
+
+/** How far into a closer look its crop fades in from a side inside the image, a share of the crop. */
+const FADE = 0.06;
+
+/** The finest grid a closer look is put on. */
+const MOST_CELLS = 2048;
+
+/**
+ * One grid from the model's two looks: the `close` look (over `crop`, 0–1
+ * of the image) inside its crop, fading in from its sides that lie inside
+ * the image, and the `first` look everywhere else; fine enough that the
+ * close look keeps its detail.
+ */
+export function closerLook(
+  first: SubjectGrid,
+  close: SubjectGrid,
+  crop: Rect,
+): SubjectGrid {
+  const size = Math.min(
+    MOST_CELLS,
+    Math.max(
+      first.size,
+      Math.ceil(close.size / Math.max(crop.width, crop.height)),
+    ),
+  );
+  const data = new Float32Array(size * size);
+  const open = {
+    left: crop.x > 0,
+    top: crop.y > 0,
+    right: crop.x + crop.width < 1,
+    bottom: crop.y + crop.height < 1,
+  };
+  for (let y = 0; y < size; y++) {
+    const v = (y + 0.5) / size;
+    const cv = (v - crop.y) / crop.height;
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / size;
+      const cu = (u - crop.x) / crop.width;
+      const base = sampleGrid(first, u, v);
+      let weight = 0;
+      if (cu >= 0 && cu <= 1 && cv >= 0 && cv <= 1) {
+        const near = Math.min(
+          open.left ? cu : 1,
+          open.right ? 1 - cu : 1,
+          open.top ? cv : 1,
+          open.bottom ? 1 - cv : 1,
+        );
+        weight = Math.min(1, near / FADE);
+      }
+      data[y * size + x] =
+        weight > 0
+          ? base * (1 - weight) + sampleGrid(close, cu, cv) * weight
+          : base;
+    }
+  }
+  return { size, data };
+}
