@@ -14,7 +14,7 @@ import {
 
 /*
  * Illustrator's freehand tools as an agent draws with them: the Pencil,
- * the Shaper, the Blob Brush and the Eraser on shapes, all as paths or
+ * the Curvature tool, the Shaper, the Blob Brush and the Eraser on shapes, all as paths or
  * shapes. paper.js is served from node_modules (`stubPaper`).
  */
 
@@ -26,7 +26,7 @@ const line = (from: [number, number], to: [number, number], count = 30) =>
 
 const draw = (
   page: Page,
-  vector: 'pencil' | 'shaper' | 'blob' | 'erase',
+  vector: 'pencil' | 'curvature' | 'shaper' | 'blob' | 'erase',
   strokes: { points: number[]; size: number; color?: string }[],
 ) =>
   call(page, 'paint', {
@@ -45,6 +45,31 @@ const draw = (
 
 const RED = [255, 0, 0];
 const WHITE = [255, 255, 255];
+
+test('the curvature tool draws a round path through four points clicked round a circle', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffffff');
+  const round = [0, 1, 2, 3, 0].flatMap((k) => [
+    0.5 + 0.3 * Math.cos((k * Math.PI) / 2),
+    0.5 + 0.3 * Math.sin((k * Math.PI) / 2),
+  ]);
+  const { stepId } = await draw(page, 'curvature', [
+    { points: round, size: 2, color: '#000000' },
+  ]);
+  expect(stepId).toBeTruthy();
+  const diagonal = 0.3 * Math.SQRT1_2;
+  const [onCircle, onSquare, middle] = await colorsAt(page, [
+    [0.5 + diagonal, 0.5 + diagonal],
+    // Where straight lines between the clicks would pass.
+    [0.65, 0.65],
+    [0.5, 0.5],
+  ]);
+  expect(onCircle[0], `${onCircle}`).toBeLessThan(40);
+  expect(near(onSquare, WHITE, 4), `${onSquare}`).toBe(true);
+  expect(near(middle, WHITE, 4), `${middle}`).toBe(true);
+});
 
 test('blobs join into one red shape; the eraser cuts it; a pencil line draws', async ({
   page,
