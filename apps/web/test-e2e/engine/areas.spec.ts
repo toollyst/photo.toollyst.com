@@ -392,6 +392,59 @@ test('expand, contract and border change the selection before it is used', async
   expect(near(middle, RED)).toBe(true);
 });
 
+test('Transform Selection turns and moves a marquee’s edge, still outlines', async ({
+  page,
+}) => {
+  await canvas(page);
+  // 80 × 60 px about (80, 60).
+  await select(page, { kind: 'rect', xy: [0.1, 0.1, 0.2, 0.2] });
+  const turned = await use(page, {
+    action: 'transform',
+    transform: { x: 0.5, rotate: 90 },
+  });
+  expect(turned.data).toMatchObject({
+    did: 'Transform selection',
+    area: { shapes: 'lasso' },
+  });
+  await use(page, { action: 'fill', color: '#00ff00' });
+  // Now 60 × 80 px about (280, 60): x 250–310, y 20–100.
+  const [tall, wide, was] = await colorsAt(page, [
+    [0.7, 25 / 300],
+    [245 / 400, 0.2],
+    [0.2, 0.2],
+  ]);
+  expect(near(tall, GREEN), `${tall}`).toBe(true);
+  expect(near(wide, WHITE), `${wide}`).toBe(true);
+  expect(near(was, WHITE), `${was}`).toBe(true);
+});
+
+test('Transform Selection moves a magic-wand selection as a whole', async ({
+  page,
+}) => {
+  await canvas(page);
+  await shape(page, {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0, 0, 0.5, 1),
+  });
+  // The red half, by its color, moved over the white half.
+  await select(page, { kind: 'color', xy: [0.25, 0.5] });
+  const moved = await use(page, {
+    action: 'transform',
+    transform: { x: 0.5 },
+  });
+  expect(moved.data).toMatchObject({
+    area: { shapes: 'transformed selection' },
+  });
+  await use(page, { action: 'fill', color: '#0000ff' });
+  const [left, right] = await colorsAt(page, [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ]);
+  expect(near(left, RED), `${left}`).toBe(true);
+  expect(near(right, BLUE), `${right}`).toBe(true);
+});
+
 test('quick selection runs to the edge of what was brushed, and a painted selection fills where painted', async ({
   page,
 }) => {
