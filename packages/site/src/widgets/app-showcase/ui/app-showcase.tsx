@@ -112,7 +112,24 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
   const t = useT();
   const path = useLocalePath();
   const body = useRef<HTMLDivElement>(null);
+  const tabs = useRef<HTMLFieldSetElement>(null);
   const [at, setAt] = useState({ sample: 0, step: 0 });
+
+  // On a phone the samples are one row that scrolls sideways: keep the one
+  // playing in it (the row only, never the page).
+  useEffect(() => {
+    const row = tabs.current;
+    const tab = row?.children[at.sample] as HTMLElement | undefined;
+    if (!row || !tab || row.scrollWidth <= row.clientWidth) return;
+    const left = tab.offsetLeft - row.offsetLeft;
+    if (
+      left >= row.scrollLeft &&
+      left + tab.offsetWidth <= row.scrollLeft + row.clientWidth
+    )
+      return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    row.scrollTo({ left: left - 12, behavior: still ? 'auto' : 'smooth' });
+  }, [at.sample]);
   const [working, setWorking] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [seen, setSeen] = useState(true);
@@ -321,9 +338,12 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        {/* Wrapped on wide pages; on a phone one row, out to the window's
+            edges, that scrolls sideways. */}
         <fieldset
+          ref={tabs}
           aria-label={t('Samples')}
-          className="m-0 -mx-1 flex min-w-0 flex-[1_1_28rem] flex-wrap gap-1 border-0 p-0"
+          className="m-0 -mx-1 flex min-w-0 flex-[1_1_28rem] flex-wrap gap-1 border-0 p-0 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden"
         >
           {samples.map((item, index) => {
             const current = index === at.sample;

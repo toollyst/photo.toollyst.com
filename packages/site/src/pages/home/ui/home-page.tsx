@@ -78,6 +78,10 @@ function SectionTitle({
 const othersOf = (kind: SampleKind, featured: Sample) =>
   SAMPLES.filter((sample) => sample.kind === kind && sample !== featured);
 
+/** How the hero's lines arrive on load, one after another (each adds its delay). */
+const ARRIVE =
+  'animate-in fade-in-0 slide-in-from-bottom-3 duration-700 ease-out fill-mode-both motion-reduce:animate-none';
+
 /**
  * The site's home: the desktop app's page (the design canvas, 901). The
  * app at work at the top (an AI making samples in its window), then the
@@ -114,7 +118,12 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             className="absolute inset-0 -z-10 bg-[radial-gradient(var(--dot)_1px,transparent_1.2px)] bg-size-[22px_22px] [mask-image:linear-gradient(to_bottom,#000_0%,transparent_38rem)]"
           />
           <div className="mx-auto grid max-w-4xl justify-items-center gap-7 text-center">
-            <span className="flex h-8 items-center gap-2.5 rounded-full border bg-background/70 px-3.5 text-[13px] whitespace-nowrap backdrop-blur">
+            <span
+              className={cn(
+                'flex h-8 items-center gap-2.5 rounded-full border bg-background/70 px-3.5 text-[13px] whitespace-nowrap backdrop-blur',
+                ARRIVE,
+              )}
+            >
               <AiMark dot={4} />
               {t('Toollyst Photo for Mac and Windows')}
             </span>
@@ -122,17 +131,31 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               id="home-title"
               className="text-[clamp(3rem,8.4vw,7.25rem)] leading-[0.94] font-light tracking-[-0.05em] text-balance"
             >
-              <span className="block">{t('Edit by hand.')}</span>{' '}
-              <span className={cn('block pb-[0.1em]', AI_TEXT)}>
+              <span className={cn('block delay-75', ARRIVE)}>
+                {t('Edit by hand.')}
+              </span>{' '}
+              <span
+                className={cn('block pb-[0.1em] delay-150', ARRIVE, AI_TEXT)}
+              >
                 {t('Or just say it.')}
               </span>
             </h1>
-            <p className="max-w-2xl text-lg text-muted-foreground text-pretty sm:text-xl">
+            <p
+              className={cn(
+                'max-w-2xl text-lg text-muted-foreground text-pretty delay-225 sm:text-xl',
+                ARRIVE,
+              )}
+            >
               {t(
                 'A photo editor and design app for Mac and Windows, with layers, masks, retouching, type and vectors. Ask an AI, and it builds the same layers you would, so you can open each one and change it.',
               )}
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
+            <div
+              className={cn(
+                'flex flex-wrap items-center justify-center gap-x-4 gap-y-3 delay-300',
+                ARRIVE,
+              )}
+            >
               <a
                 href="#samples"
                 className={cn(
@@ -145,7 +168,12 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               </a>
               <Download t={t} size="lg" variant="outline" />
             </div>
-            <p className="font-mono text-xs whitespace-nowrap text-muted-foreground">
+            <p
+              className={cn(
+                'font-mono text-xs whitespace-nowrap text-muted-foreground delay-375',
+                ARRIVE,
+              )}
+            >
               {t('Free · No ads · Your photos stay on your computer')}
             </p>
           </div>
@@ -166,7 +194,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               'Skin, sky, colour and the people who walked into the shot. The AI uses the models on your computer, checks what it did and fixes what it missed.',
             )}
           >
-            <div className="site-rise grid gap-6">
+            <div className="site-rise relative grid gap-4 md:block">
               <FeatureCaption t={t} locale={locale} sample={house} />
               <BeforeAfter
                 sample={house}
@@ -204,7 +232,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               'Copy a look, match the light, lay them out together. Synced settings, done for you, and still yours to adjust.',
             )}
           >
-            <div className="site-rise grid gap-6">
+            <div className="site-rise relative grid gap-4 md:block">
               <FeatureCaption t={t} locale={locale} sample={shop} />
               <BeforeAfter
                 sample={shop}

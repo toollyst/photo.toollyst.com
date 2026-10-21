@@ -1,3 +1,4 @@
+import { Image } from '@photo/editor/host';
 import type { Translate } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
 import { AiMark } from '@photo/ui-scene';
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 
 import {
+  finalImage,
   layersAt,
   type Sample,
   type SampleLayerKind,
@@ -55,14 +57,26 @@ function Setting({
 }
 
 /**
- * By hand: the poster's layers, one picked, and its settings open beside
- * them, as the app draws them.
+ * By hand: the finished picture on the app's stage, its layers under it,
+ * one picked, and its settings open beside them, as the app draws them.
  */
 export function HandPanel({ t, sample }: { t: Translate; sample: Sample }) {
   const layers = layersAt(sample, sample.steps.length - 1);
   const picked = layers.find((layer) => layer.kind === 'text') ?? layers[0];
   return (
     <div aria-hidden className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className={cn(PANEL, 'p-3 sm:col-span-2')}>
+        {/* Wide, so the card stands as tall as the one beside it. */}
+        <span className="relative block aspect-[16/7] overflow-hidden rounded-lg">
+          <Image
+            src={finalImage(sample)}
+            alt=""
+            fill
+            unoptimized
+            className="object-cover"
+          />
+        </span>
+      </div>
       <div className={PANEL}>
         <span className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground">
           {t('Layers')}

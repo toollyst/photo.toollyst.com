@@ -131,7 +131,39 @@ test('the app at work’s words sit under the picture, clear of it', async ({
   }
 });
 
+test('a sample’s before and after sweeps once when it comes into view, then rests', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const split = page
+    .getByRole('region', { name: 'Retouch, relight, remove. Just ask.' })
+    .getByRole('slider', { name: 'Before and after' });
+  await expect(split).toHaveValue('52');
+  // Where the handle goes, every frame for a while after it comes into view.
+  const seen = split.evaluate(
+    (input: HTMLInputElement) =>
+      new Promise<number[]>((done) => {
+        const values: number[] = [];
+        const until = performance.now() + 6000;
+        const look = () => {
+          values.push(Number(input.value));
+          if (performance.now() < until) requestAnimationFrame(look);
+          else done(values);
+        };
+        requestAnimationFrame(look);
+      }),
+  );
+  await split.scrollIntoViewIfNeeded();
+  // To one side, the other, and back.
+  const values = await seen;
+  expect(Math.min(...values)).toBeLessThan(40);
+  expect(Math.max(...values)).toBeGreaterThan(64);
+  await expect(split).toHaveValue('52');
+});
+
 test('a sample’s before and after moves by the keys', async ({ page }) => {
+  // Without the sweep, so the handle is where it rests.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const split = page
     .getByRole('region', { name: 'Retouch, relight, remove. Just ask.' })
