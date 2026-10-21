@@ -234,6 +234,55 @@ export function dustAndScratches(
   return out;
 }
 
+/** Edges stronger than this (Sobel on brightness, 0–255 a step) stay sharp in Despeckle. */
+const SPECKLE_EDGE = 40;
+
+/**
+ * Photoshop's Despeckle: finds the edges (where brightness changes
+ * sharply) and smooths everything else with a 3 × 3 median, which clears
+ * specks and noise and keeps detail.
+ */
+export function despeckle(p: Picture): Uint8ClampedArray {
+  const { data, width, height } = p;
+  const median = rankFilter(p, 1, 0.5);
+  const out = Uint8ClampedArray.from(data);
+  const lum = new Float32Array(width * height);
+  for (let i = 0; i < lum.length; i++) {
+    lum[i] =
+      0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+  }
+  const at = (x: number, y: number) =>
+    lum[
+      Math.min(height - 1, Math.max(0, y)) * width +
+        Math.min(width - 1, Math.max(0, x))
+    ];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const gx =
+        at(x + 1, y - 1) +
+        2 * at(x + 1, y) +
+        at(x + 1, y + 1) -
+        at(x - 1, y - 1) -
+        2 * at(x - 1, y) -
+        at(x - 1, y + 1);
+      const gy =
+        at(x - 1, y + 1) +
+        2 * at(x, y + 1) +
+        at(x + 1, y + 1) -
+        at(x - 1, y - 1) -
+        2 * at(x, y - 1) -
+        at(x + 1, y - 1);
+      // Sobel's sum is four steps wide.
+      if (Math.hypot(gx, gy) / 4 > SPECKLE_EDGE) continue;
+      const i = (y * width + x) * 4;
+      out[i] = median[i];
+      out[i + 1] = median[i + 1];
+      out[i + 2] = median[i + 2];
+    }
+  }
+  return out;
+}
+
 export const DIFFUSE_MODES = ['normal', 'darken', 'lighten'] as const;
 export type DiffuseMode = (typeof DIFFUSE_MODES)[number];
 

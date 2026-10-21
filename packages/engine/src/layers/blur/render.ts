@@ -6,9 +6,11 @@ import {
   tiltShiftMask,
 } from '../../filters/blur-gallery';
 import {
+  averageBlur,
   boxBlurPlanes,
   lensBlur,
   motionBlur,
+  smartBlur,
   spinBlur,
   surfaceBlur,
   zoomBlur,
@@ -48,6 +50,16 @@ function blurPlanes(planes: Planes, props: Props): Planes {
       );
     case 'surface':
       return surfaceBlur(planes, radius, props.edges);
+    case 'smart':
+      return smartBlur(
+        planes,
+        radius,
+        props.smartThreshold,
+        props.smartQuality,
+        props.smartMode,
+      );
+    case 'average':
+      return averageBlur(planes);
     case 'lens':
       return lensBlur(
         planes,

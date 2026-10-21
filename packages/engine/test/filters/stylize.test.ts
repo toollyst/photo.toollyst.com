@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  despeckle,
   diffuse,
   dustAndScratches,
   emboss,
@@ -139,5 +140,14 @@ describe('more stylize', () => {
     expect(at(out, 2, 5)).toBe(255);
     const lower = traceContour(halves(), 128, 'lower');
     expect(at(lower, SIZE / 2 - 1, 5)).toBe(0);
+  });
+
+  it('despeckle clears a speck but keeps an edge sharp', () => {
+    const specked = halves();
+    specked.data.set([255, 255, 255], (4 * SIZE + 4) * 4);
+    const out = despeckle(specked);
+    expect(at(out, 4, 4)).toBe(40);
+    expect(at(out, SIZE / 2 - 1, 8)).toBe(40);
+    expect(at(out, SIZE / 2, 8)).toBe(220);
   });
 });

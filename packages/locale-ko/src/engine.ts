@@ -514,8 +514,19 @@ export const engine: Messages = {
 
   // blur
   Blur: '블러',
-  'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens (also by the picture’s depth), tilt-shift, iris, field and path blurs.':
-    '이미지를 흐리게 합니다. 전체나 틀의 안·밖만, 고르게 흐리거나 포토샵의 동작·회전·확대·표면·렌즈(사진의 깊이로도)·틸트-시프트·조리개·필드·패스 흐림으로.',
+  'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, smart, average, lens (also by the picture’s depth), tilt-shift, iris, field and path blurs.':
+    '이미지를 흐리게 합니다. 전체나 틀의 안·밖만, 고르게 흐리거나 포토샵의 동작·회전·확대·표면·고급·평균·렌즈(사진의 깊이로도)·틸트-시프트·조리개·필드·패스 흐림으로.',
+  Smart: '고급',
+  Average: '평균',
+  'Pixels this much brighter or darker than one are left out of its blur, so edges stay.':
+    '픽셀마다 이만큼 더 밝거나 어두운 픽셀은 흐림에서 빼므로 가장자리가 남습니다.',
+  Low: '낮음',
+  Middle: '중간',
+  High: '높음',
+  'Edge only': '가장자리만',
+  'Overlay edge': '가장자리 오버레이',
+  'The blur, its edges alone in white on black, or its edges in white on the picture.':
+    '흐림, 검정 위 흰색 가장자리만, 또는 사진 위 흰색 가장자리입니다.',
   Field: '필드',
   'Places on the picture, each with its blur in % of the strength; between them the blur passes smoothly.':
     '그림 위의 자리마다 흐림(강도에 대한 %)을 정합니다. 그 사이는 흐림이 부드럽게 이어집니다.',
@@ -1858,9 +1869,24 @@ export const engine: Messages = {
   'Grain type': '그레인 종류',
   Speckle: '반점',
   Median: '중간값',
-  'Photoshop’s Median, Dust & Scratches, Minimum and Maximum: each pixel from its neighbours, to clear specks or grow and shrink light parts.':
-    '포토샵의 중간값, 먼지와 스크래치, 최소값, 최대값: 픽셀마다 이웃에서 값을 정해 티를 지우거나 밝은 부분을 키우고 줄입니다.',
+  'Photoshop’s Median, Dust & Scratches, Despeckle, Minimum and Maximum: each pixel from its neighbours, to clear specks or grow and shrink light parts.':
+    '포토샵의 중간값, 먼지와 스크래치, 반점 제거, 최소값, 최대값: 픽셀마다 이웃에서 값을 정해 티를 지우거나 밝은 부분을 키우고 줄입니다.',
   'Dust & scratches': '먼지와 스크래치',
+  Despeckle: '반점 제거',
+  // deinterlace
+  'De-interlace': '인터레이스 제거',
+  'Photoshop’s De-Interlace: drops a video still’s odd or even lines, caught a moment after the others, and makes them again from the lines kept.':
+    '포토샵의 인터레이스 제거: 비디오 정지 화면에서 다른 줄보다 조금 늦게 찍힌 홀수나 짝수 줄을 버리고 남은 줄로 다시 만듭니다.',
+  Eliminate: '제거',
+  'Odd lines': '홀수 줄',
+  'Even lines': '짝수 줄',
+  'Create new lines by': '새 줄 만들기',
+  Duplication: '복제',
+  Interpolation: '보간',
+  // ntsc
+  'NTSC colors': 'NTSC 색상',
+  'Photoshop’s NTSC Colors: holds colors to what an NTSC broadcast carries, toning down colors too strong for television so they don’t bleed.':
+    '포토샵의 NTSC 색상: 색을 NTSC 방송이 담을 수 있는 만큼으로 묶어, 텔레비전에 너무 강해 번지는 색을 누그러뜨립니다.',
   Minimum: '최소값',
   Maximum: '최대값',
   'How far round each pixel to look.': '픽셀마다 둘레를 볼 거리입니다.',

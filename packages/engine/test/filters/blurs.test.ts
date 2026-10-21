@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  averageBlur,
   boxBlurPlanes,
   lensBlur,
   motionBlur,
+  smartBlur,
   spinBlur,
   surfaceBlur,
   zoomBlur,
@@ -106,5 +108,37 @@ describe('blurs', () => {
     // Round about: as far left as right, up as down.
     expect(red(blurred, C - 4, C)).toBeCloseTo(red(blurred, C + 4, C), 0);
     expect(red(blurred, C, C - 4)).toBeCloseTo(red(blurred, C, C + 4), 0);
+  });
+
+  it('average makes every pixel the picture’s mean color', () => {
+    const out = averageBlur(dot(2));
+    const mean = (25 * 255) / (SIZE * SIZE);
+    expect(red(out, 0, 0)).toBeCloseTo(mean, 0);
+    expect(red(out, C, C)).toBeCloseTo(mean, 0);
+  });
+
+  it('smart blur smooths noise and keeps an edge; its modes draw the edges', () => {
+    const data = new Uint8ClampedArray(SIZE * SIZE * 4);
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        const v = (x < C ? 50 : 200) + ((x + y) % 2 ? 6 : -6);
+        data.set([v, v, v, 255], (y * SIZE + x) * 4);
+      }
+    }
+    const planes = toPlanes(data, SIZE, SIZE);
+    const out = smartBlur(planes, 3, 10, 'high', 'normal');
+    expect(Math.abs(red(out, 8, 8) - 50)).toBeLessThan(3);
+    expect(Math.abs(red(out, C - 1, 8) - 50)).toBeLessThan(4);
+    expect(Math.abs(red(out, C, 8) - 200)).toBeLessThan(4);
+    const edges = smartBlur(planes, 3, 10, 'high', 'edges');
+    expect(red(edges, 8, 8)).toBeLessThan(1);
+    expect(Math.max(red(edges, C - 1, 8), red(edges, C, 8))).toBeGreaterThan(
+      250,
+    );
+    const overlay = smartBlur(planes, 3, 10, 'low', 'overlay');
+    expect(Math.abs(red(overlay, 8, 8) - 50)).toBeLessThan(3);
+    expect(
+      Math.max(red(overlay, C - 1, 8), red(overlay, C, 8)),
+    ).toBeGreaterThan(250);
   });
 });

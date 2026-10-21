@@ -28,6 +28,7 @@ import { custom } from './custom/spec';
 import { cutout } from './cutout/spec';
 import { decontaminate } from './decontaminate/spec';
 import type { LayerSpec } from './define';
+import { deinterlace } from './deinterlace/spec';
 import { denoise } from './denoise/spec';
 import { dimension } from './dimension/spec';
 import { displace } from './displace/spec';
@@ -72,6 +73,7 @@ import { median } from './median/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
 import { noiseReduction } from './noise-reduction/spec';
+import { ntsc } from './ntsc/spec';
 import { offset } from './offset/spec';
 import { paint } from './paint/spec';
 import { panorama } from './panorama/spec';
@@ -142,6 +144,8 @@ export const layerSpecs = {
   mixer,
   'color-grading': colorGrading,
   posterize,
+  deinterlace,
+  ntsc,
   equalize,
   exposure,
   'hdr-toning': hdrToning,

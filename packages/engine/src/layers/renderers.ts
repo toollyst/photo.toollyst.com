@@ -28,6 +28,7 @@ import { renderCustom } from './custom/render';
 import { renderCutout } from './cutout/render';
 import { renderDecontaminate } from './decontaminate/render';
 import type { LayerRenderer } from './define';
+import { renderDeinterlace } from './deinterlace/render';
 import { renderDenoise } from './denoise/render';
 import { renderDimension } from './dimension/render';
 import { renderDisplace } from './displace/render';
@@ -73,6 +74,7 @@ import { renderMedian } from './median/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
 import { renderNoiseReduction } from './noise-reduction/render';
+import { renderNtsc } from './ntsc/render';
 import { renderOffset } from './offset/render';
 import { renderPaint } from './paint/render';
 import { renderPanorama } from './panorama/render';
@@ -140,6 +142,8 @@ export const renderers: {
   presence: renderPresence,
   'color-grading': renderColorGrading,
   posterize: renderPosterize,
+  deinterlace: renderDeinterlace,
+  ntsc: renderNtsc,
   equalize: renderEqualize,
   exposure: renderExposure,
   'hdr-toning': renderHdrToning,

@@ -167,3 +167,120 @@ export function lensBlur(
   for (const angle of [0, 60, 120]) out = motionBlur(out, angle, radius);
   return out;
 }
+
+/**
+ * Photoshop's Average: every pixel the picture's average color, alpha
+ * kept (premultiplied, so see-through pixels count for less).
+ */
+export function averageBlur(planes: Planes): Planes {
+  const { data } = planes;
+  const sum = [0, 0, 0];
+  let weight = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    sum[0] += data[i];
+    sum[1] += data[i + 1];
+    sum[2] += data[i + 2];
+    weight += data[i + 3];
+  }
+  if (weight <= 0) return planes;
+  const out = new Float32Array(data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    for (let c = 0; c < 3; c++) out[i + c] = (sum[c] / weight) * a;
+    out[i + 3] = a;
+  }
+  return { ...planes, data: out };
+}
+
+/** Smart Blur's modes: the blur, its edges alone, or its edges on it. */
+export const SMART_BLUR_MODES = ['normal', 'edges', 'overlay'] as const;
+export type SmartBlurMode = (typeof SMART_BLUR_MODES)[number];
+
+/** Smart Blur's sample spacing for its quality: every pixel up to this radius. */
+const SMART_SAMPLES = { low: 3, medium: 5, high: 8 } as const;
+
+/**
+ * Photoshop's Smart Blur: each pixel the average of those within `radius`
+ * whose brightness is within `threshold` (0–100, of 255) of its own, so
+ * flat parts smooth and edges stay. Low quality samples the square more
+ * sparsely. `edges` draws the edges (where a neighbour differs past the
+ * threshold) white on black, `overlay` white on the blur.
+ */
+export function smartBlur(
+  planes: Planes,
+  radius: number,
+  threshold: number,
+  quality: keyof typeof SMART_SAMPLES,
+  mode: SmartBlurMode,
+): Planes {
+  const { width, height, data } = planes;
+  const r = Math.max(1, Math.round(radius));
+  const step = Math.max(1, Math.round(r / SMART_SAMPLES[quality]));
+  const limit = (Math.max(0.1, threshold) / 100) * 255;
+  const lum = new Float32Array(width * height);
+  for (let p = 0; p < lum.length; p++) {
+    const a = data[p * 4 + 3];
+    lum[p] =
+      a > 0
+        ? ((0.299 * data[p * 4] +
+            0.587 * data[p * 4 + 1] +
+            0.114 * data[p * 4 + 2]) *
+            255) /
+          a
+        : 0;
+  }
+  const out = Float32Array.from(data);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const p = y * width + x;
+      const own = lum[p];
+      let edge = false;
+      if (mode !== 'normal') {
+        for (const [dx, dy] of [
+          [1, 0],
+          [0, 1],
+          [-1, 0],
+          [0, -1],
+        ]) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+          if (Math.abs(lum[ny * width + nx] - own) > limit) edge = true;
+        }
+      }
+      const o = p * 4;
+      if (mode === 'edges' || (mode === 'overlay' && edge)) {
+        const v = mode === 'edges' && !edge ? 0 : data[o + 3];
+        out[o] = v;
+        out[o + 1] = v;
+        out[o + 2] = v;
+        continue;
+      }
+      let r0 = 0;
+      let g0 = 0;
+      let b0 = 0;
+      let a0 = 0;
+      for (let dy = -r; dy <= r; dy += step) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -r; dx <= r; dx += step) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= width) continue;
+          const q = ny * width + nx;
+          if (Math.abs(lum[q] - own) > limit) continue;
+          r0 += data[q * 4];
+          g0 += data[q * 4 + 1];
+          b0 += data[q * 4 + 2];
+          a0 += data[q * 4 + 3];
+        }
+      }
+      if (a0 <= 0) continue;
+      // The color the near pixels share, at this pixel's own alpha.
+      const k = data[o + 3] / a0;
+      out[o] = r0 * k;
+      out[o + 1] = g0 * k;
+      out[o + 2] = b0 * k;
+    }
+  }
+  return { ...planes, data: out };
+}

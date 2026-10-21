@@ -5,7 +5,7 @@ export const median = defineLayer({
   kind: 'median',
   label: 'Median',
   description:
-    'Photoshop’s Median, Dust & Scratches, Minimum and Maximum: each pixel from its neighbours, to clear specks or grow and shrink light parts.',
+    'Photoshop’s Median, Dust & Scratches, Despeckle, Minimum and Maximum: each pixel from its neighbours, to clear specks or grow and shrink light parts.',
   role: 'pixel',
   props: {
     method: prop.select({
@@ -14,6 +14,7 @@ export const median = defineLayer({
       options: [
         { value: 'median', label: 'Median' },
         { value: 'dust', label: 'Dust & scratches' },
+        { value: 'despeckle', label: 'Despeckle' },
         { value: 'minimum', label: 'Minimum' },
         { value: 'maximum', label: 'Maximum' },
       ],
@@ -26,6 +27,7 @@ export const median = defineLayer({
       max: 40,
       unit: 'px',
       slider: true,
+      visible: (values) => values.method !== 'despeckle',
     }),
     threshold: prop.number({
       label: 'Threshold',
