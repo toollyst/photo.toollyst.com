@@ -22,6 +22,7 @@ import type { PhotoDocument, Step, StepGroup } from './document';
 import { toolName } from './edit';
 import { aloneJobs, fromBelow, jobOf } from './jobs';
 import { adjustmentToPsd, type PsdAdjustment } from './psd-adjust';
+import { smartFiltersToPsd } from './psd-filters';
 import { shapeToPsd } from './psd-shape';
 import {
   BOARD_TOOL,
@@ -91,6 +92,11 @@ export type PsdExportSmart = {
   placement: Placement;
   /** The part of what is on it its box shows, 0–1 of the picture. */
   source: Rect;
+  /**
+   * Filter layers over it, first applied first: the file's smart filters
+   * (`smartFiltersToPsd` with the picture's size).
+   */
+  filters?: Step[];
 };
 
 export type PsdExportPlan = {
@@ -271,7 +277,7 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     if (!folds(group, own)) {
       const shape = shapeOn(group, own);
       if (shape) return { ...layer, shape };
-      const smart = smartOn(group, own, at);
+      const smart = smartOn(group, own, at) ?? filteredOn(group, own);
       return smart ? { ...layer, smart } : layer;
     }
     const span = groupSpan(photo, group.id);
@@ -364,6 +370,61 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       placement,
       source,
     };
+  };
+  /**
+   * A layer holding a layer moved as a whole, with filter layers over it
+   * and nothing else: the file's smart object with smart filters, as a
+   * smart object's filters come in. The layer placed in it mixes plainly,
+   * and the filters are ones the file can say.
+   */
+  const filteredOn = (
+    group: StepGroup,
+    own: Step,
+  ): PsdExportSmart | undefined => {
+    const span = groupSpan(photo, group.id);
+    if (!span) return undefined;
+    const [first, ...rest] = stepRows(
+      photo,
+      span.start + 1,
+      span.end + 1,
+      group.id,
+    );
+    const filters = rest.flatMap((row) =>
+      row.kind === 'step' ? [row.step] : [],
+    );
+    const placement = own.values.placement as Placement | undefined;
+    const style = layerStyle(own.values);
+    if (
+      first?.kind !== 'group' ||
+      !filters.length ||
+      filters.length !== rest.length ||
+      fromBelow(group) ||
+      (own.values.mask ?? 'none') !== 'none' ||
+      style?.patternOverlay ||
+      style?.stroke?.pattern ||
+      (placement &&
+        movesPicture(placement, own.values.source as Rect | undefined)) ||
+      // Read as if the picture were square: the shares read back the same at any size.
+      !smartFiltersToPsd(filters, { width: 1000, height: 1000 })
+    ) {
+      return undefined;
+    }
+    const inner = first.group;
+    const placed = ownStepOf(photo, inner.id);
+    if (
+      !placed ||
+      inner.enabled === false ||
+      fromBelow(inner) ||
+      mixOf(placed).opacity !== 100 ||
+      mixOf(placed).blend !== 'source-over' ||
+      isStyled(placed.values) ||
+      blendIfOf(placed.values) ||
+      knockoutOf(placed.values)
+    ) {
+      return undefined;
+    }
+    const smart = smartOn(inner, placed, first.start);
+    return smart && { ...smart, filters };
   };
   /**
    * Whether a layer is a group of the file: it has layers in it, says how

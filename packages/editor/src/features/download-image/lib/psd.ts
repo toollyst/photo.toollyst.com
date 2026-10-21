@@ -11,6 +11,7 @@ import {
   shapeToPsd,
   smartCorners,
   smartCrop,
+  smartFiltersToPsd,
   styleToPsd,
 } from '@photo/doc';
 import {
@@ -34,7 +35,8 @@ import { pixelsOf } from './pixels';
  * whole picture. A layer with layers in it can be a group of the file.
  * A layer moved as a whole goes in as a smart object over its pixels: the
  * file it holds is what is on it drawn unmoved, a PNG cut to what its box
- * shows, at the corners its transform takes it to.
+ * shows, at the corners its transform takes it to; with the filter layers
+ * over it as its smart filters when it is the one layer in a layer of them.
  * The saved selections go in as its alpha channels, which ag-psd leaves
  * out: drawn as masks by the worker and added to the bytes it wrote.
  */
@@ -90,12 +92,15 @@ export async function psdFile(
       type: 'png ',
       data: await cutOut(report, crop),
     });
+    const filter =
+      smart.filters && smartFiltersToPsd(smart.filters, report.frame);
     return {
       id,
       type: 'raster',
       transform: smartCorners(smart, report.frame, crop),
       width: crop.width,
       height: crop.height,
+      ...(filter ? { filter } : {}),
     };
   };
   /** The file's layers for `layers`, groups with theirs in them. */

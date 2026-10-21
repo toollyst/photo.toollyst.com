@@ -751,6 +751,7 @@ export {
   smartCorners,
   smartCrop,
 } from './psd-export';
+export { smartFiltersToPsd } from './psd-filters';
 export {
   eightBit,
   importPsdLayers,

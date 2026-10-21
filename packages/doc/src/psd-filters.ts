@@ -1,6 +1,8 @@
-import type { FormValues, Size } from '@photo/engine';
+import { defaultValues, type FormValues, type Size } from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
 
-import { blendFromPsd, type PsdUnits } from './psd';
+import type { Step } from './document';
+import { blendFromPsd, blendToPsd, type PsdPlaced, type PsdUnits } from './psd';
 
 /*
  * Photoshop's smart filters as the same filters here: each a filter layer
@@ -10,7 +12,8 @@ import { blendFromPsd, type PsdUnits } from './psd';
  * pixels: the blurs' as a share of its shorter side, the rest in pixels
  * (scaled with the picture by the worker). The list is taken in the
  * order it is stored, first applied first. A filter mask is not read:
- * the filters apply everywhere.
+ * the filters apply everywhere. Going out, filter layers are said back as
+ * the same smart filters when reading them would give them again.
  */
 
 /** One of Photoshop's smart filters, as ag-psd reads it. */
@@ -193,4 +196,210 @@ export function smartFiltersFromPsd(
     });
   }
   return steps;
+}
+
+/** A length in the file's pixels. */
+const units = (value: number): PsdUnits => ({ units: 'Pixels', value });
+
+/** Photoshop's names for its filters, for the file's list. */
+const NAMES: Record<string, string> = {
+  'gaussian blur': 'Gaussian Blur',
+  'box blur': 'Box Blur',
+  'motion blur': 'Motion Blur',
+  'surface blur': 'Surface Blur',
+  'smart blur': 'Smart Blur',
+  average: 'Average',
+  median: 'Median',
+  'dust and scratches': 'Dust & Scratches',
+  despeckle: 'Despeckle',
+  maximum: 'Maximum',
+  minimum: 'Minimum',
+  'high pass': 'High Pass',
+  'unsharp mask': 'Unsharp Mask',
+  emboss: 'Emboss',
+  'find edges': 'Find Edges',
+  solarize: 'Solarize',
+  'de-interlace': 'De-Interlace',
+  'ntsc colors': 'NTSC Colors',
+  invert: 'Invert',
+};
+
+/** The smart filter a filter layer is, before checking it reads back; null for none. */
+function fileFilter(
+  { toolId, values }: Step,
+  short: number,
+): { type: string; filter?: Record<string, unknown> } | null {
+  const value = (key: string) => values[key];
+  /** A blur's share of the shorter side in the file's pixels. */
+  const length = (key: string) => (Number(value(key)) / 100) * short;
+  switch (toolId) {
+    case 'layer:blur':
+      switch (value('method')) {
+        case 'gaussian':
+        case 'box':
+          return {
+            type: `${value('method')} blur`,
+            filter: { radius: units(length('radius')) },
+          };
+        case 'motion':
+          return {
+            type: 'motion blur',
+            filter: {
+              angle: value('angle'),
+              distance: units(length('distance')),
+            },
+          };
+        case 'surface':
+          return {
+            type: 'surface blur',
+            filter: {
+              radius: units(length('radius')),
+              threshold: value('edges'),
+            },
+          };
+        case 'smart': {
+          const mode = value('smartMode');
+          return {
+            type: 'smart blur',
+            filter: {
+              radius: length('radius'),
+              threshold: value('smartThreshold'),
+              quality: value('smartQuality'),
+              mode:
+                mode === 'edges'
+                  ? 'edge only'
+                  : mode === 'overlay'
+                    ? 'overlay edge'
+                    : 'normal',
+            },
+          };
+        }
+        case 'average':
+          return { type: 'average' };
+        default:
+          return null;
+      }
+    case 'layer:median':
+      switch (value('method')) {
+        case 'median':
+        case 'maximum':
+        case 'minimum':
+          return {
+            type: String(value('method')),
+            filter: { radius: units(Number(value('radius'))) },
+          };
+        case 'dust':
+          return {
+            type: 'dust and scratches',
+            filter: { radius: value('radius'), threshold: value('threshold') },
+          };
+        case 'despeckle':
+          return { type: 'despeckle' };
+        default:
+          return null;
+      }
+    case 'layer:high-pass':
+      return {
+        type: 'high pass',
+        filter: { radius: units(Number(value('radius'))) },
+      };
+    case 'layer:sharpen':
+      return {
+        type: 'unsharp mask',
+        filter: {
+          amount: Number(value('amount')) / 100,
+          radius: units(Number(value('radius'))),
+          threshold: value('threshold'),
+        },
+      };
+    case 'layer:stylize':
+      switch (value('method')) {
+        case 'emboss':
+          return {
+            type: 'emboss',
+            filter: {
+              angle: value('angle'),
+              height: value('height'),
+              amount: value('amount'),
+            },
+          };
+        case 'edges':
+          return { type: 'find edges' };
+        case 'solarize':
+          return { type: 'solarize' };
+        default:
+          return null;
+      }
+    case 'layer:deinterlace':
+      return {
+        type: 'de-interlace',
+        filter: {
+          eliminate: value('field') === 'even' ? 'even lines' : 'odd lines',
+          newFieldsBy:
+            value('fill') === 'duplication' ? 'duplication' : 'interpolation',
+        },
+      };
+    case 'layer:ntsc':
+      return { type: 'ntsc colors' };
+    case 'layer:filter':
+      return value('look') === 'invert' ? { type: 'invert' } : null;
+    default:
+      return null;
+  }
+}
+
+/** Whether two values are the same, numbers to a hair. */
+const same = (a: unknown, b: unknown) =>
+  typeof a === 'number' && typeof b === 'number'
+    ? Math.abs(a - b) < 1e-6
+    : JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Filter layers (first applied first) as a smart object's filters, for a
+ * picture of size `file`; null when one of them is not a smart filter
+ * that reads back as it is (another kind, a value Photoshop's filter
+ * doesn't have, a mask). A hidden one is a filter switched off.
+ */
+export function smartFiltersToPsd(
+  steps: Step[],
+  file: Size,
+): NonNullable<PsdPlaced['filter']> | null {
+  const short = Math.min(file.width, file.height);
+  const list: unknown[] = [];
+  for (const step of steps) {
+    const tool = getTool(step.toolId);
+    const made = fileFilter(step, short);
+    if (!tool || !made) return null;
+    const read = filterLayer(made, file);
+    if (read?.toolId !== step.toolId) return null;
+    const defaults = defaultValues(tool);
+    const ours = { ...defaults, ...step.values };
+    const back: FormValues = { ...defaults, ...read.values };
+    const { opacity = 100, blend = 'source-over' } = ours;
+    // A blend the file has no name for would come back as Normal.
+    if (blendFromPsd(blendToPsd(blend)) !== blend) return null;
+    for (const key of new Set([...Object.keys(ours), ...Object.keys(back)])) {
+      if (key !== 'opacity' && key !== 'blend' && !same(ours[key], back[key])) {
+        return null;
+      }
+    }
+    list.push({
+      ...made,
+      name: NAMES[made.type] ?? made.type,
+      opacity: Number(opacity) / 100,
+      blendMode: blendToPsd(blend),
+      enabled: step.enabled !== false,
+      hasOptions: !!made.filter,
+      foregroundColor: { r: 0, g: 0, b: 0 },
+      backgroundColor: { r: 255, g: 255, b: 255 },
+    });
+  }
+  return {
+    enabled: true,
+    validAtPosition: true,
+    maskEnabled: false,
+    maskLinked: true,
+    maskExtendWithWhite: true,
+    list,
+  };
 }

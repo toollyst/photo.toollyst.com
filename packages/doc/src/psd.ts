@@ -312,7 +312,15 @@ export type PsdPlaced = {
   nonAffineTransform?: number[];
   warp?: PsdPlacedWarp;
   /** Smart filters on it. */
-  filter?: { enabled?: boolean; list?: unknown[] };
+  filter?: {
+    enabled?: boolean;
+    /** The rest are needed to write them. */
+    validAtPosition?: boolean;
+    maskEnabled?: boolean;
+    maskLinked?: boolean;
+    maskExtendWithWhite?: boolean;
+    list?: unknown[];
+  };
 };
 
 /** A smart object's warp: a named one by how much, or a custom mesh of points over `bounds`. */

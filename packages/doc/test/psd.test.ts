@@ -29,6 +29,7 @@ import {
   shapeToPsd,
   smartCorners,
   smartCrop,
+  smartFiltersToPsd,
   smartPlacement,
 } from '../src';
 import { add, EMPTY, tools } from './fixtures';
@@ -1325,6 +1326,116 @@ describe('smart objects', () => {
       blend: 'multiply',
     });
     expect(sharpen.enabled).toBe(false);
+  });
+
+  it('writes a placed layer under filter layers back as a smart object with smart filters', () => {
+    const GUID = '20953ddb-9391-11ec-b4f1-c15674f50bc4';
+    const options = {
+      hasOptions: true,
+      foregroundColor: { r: 0, g: 0, b: 0 },
+      backgroundColor: { r: 255, g: 255, b: 255 },
+    };
+    const list = [
+      {
+        type: 'gaussian blur',
+        name: 'Gaussian Blur',
+        opacity: 1,
+        blendMode: 'normal',
+        enabled: true,
+        filter: { radius: { units: 'Pixels', value: 5 } },
+        ...options,
+      },
+      {
+        type: 'unsharp mask',
+        name: 'Unsharp Mask',
+        opacity: 0.5,
+        blendMode: 'multiply',
+        enabled: false,
+        filter: {
+          amount: 1.2,
+          radius: { units: 'Pixels', value: 2 },
+          threshold: 3,
+        },
+        ...options,
+      },
+    ];
+    const read = (filter: unknown) =>
+      readPsd(
+        writePsdUint8Array({
+          width: 200,
+          height: 100,
+          children: [
+            {
+              ...smart([50, 20, 150, 20, 150, 80, 50, 80]),
+              placedLayer: {
+                id: GUID,
+                type: 'raster',
+                transform: [50, 20, 150, 20, 150, 80, 50, 80],
+                width: 100,
+                height: 60,
+                filter,
+              },
+            },
+          ],
+          linkedFiles: [{ id: GUID, name: 'logo.png', data: PNG }],
+        } as Parameters<typeof writePsdUint8Array>[0]),
+        { useImageData: true, skipThumbnail: true },
+      ) as unknown as PsdFile;
+    const first = imported(
+      read({
+        enabled: true,
+        validAtPosition: true,
+        maskEnabled: false,
+        maskLinked: true,
+        maskExtendWithWhite: true,
+        list,
+      }),
+    );
+    const photo: PhotoDocument = {
+      ...EMPTY,
+      steps: first.steps,
+      groups: first.groups,
+    };
+    const [, layer] = psdExportPlan(photo).layers;
+    const filters = layer.smart?.filters;
+    if (!filters) throw new Error('no smart filters');
+    expect(filters.map((step) => step.toolId)).toEqual([
+      'layer:blur',
+      'layer:sharpen',
+    ]);
+    // Said as the file's, they read back as the same layers.
+    const said = smartFiltersToPsd(filters, { width: 200, height: 100 });
+    expect(said?.list).toMatchObject([
+      { type: 'gaussian blur', filter: { radius: { value: 5 } } },
+      {
+        type: 'unsharp mask',
+        opacity: 0.5,
+        blendMode: 'multiply',
+        enabled: false,
+        filter: { amount: 1.2, threshold: 3 },
+      },
+    ]);
+    const again = imported(read(said));
+    expect(again.skipped).toEqual([]);
+    expect(again.steps.map((step) => [step.toolId, step.values])).toEqual(
+      first.steps.map((step) => [step.toolId, step.values]),
+    );
+    // A filter Photoshop can't say, or a mask on one, stays one layer of pixels.
+    for (const change of [
+      { method: 'lens' },
+      { mask: 'ellipse' },
+      { blend: 'hue-shift' },
+    ]) {
+      const changed: PhotoDocument = {
+        ...photo,
+        steps: photo.steps.map((step) =>
+          step.toolId === 'layer:blur'
+            ? { ...step, values: { ...step.values, ...change } }
+            : step,
+        ),
+      };
+      expect(psdExportPlan(changed).layers[1].smart).toBeUndefined();
+    }
   });
 
   it('comes in as its pixels when warped, filtered, linked from outside or vector', () => {
