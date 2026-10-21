@@ -492,7 +492,7 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Final check'),
         say: msg(
-          "Checked the whole picture by its numbers: no halo around the tower or the posts, no seam where the sky ends, nothing flattened. The sky runs behind the tower's legs and the railing, and the pier, the sea and the lighthouse sit in the sunset's light, so it reads as one evening.",
+          "Checked the whole picture: no halo around the tower or the posts, nothing flattened. The check points at three soft changes, on the horizon left and right and in the clouds above the pier. Looked at close up, they are the new sky's own glow and clouds; where the sky meets the sea the edge is crisp, with no seam. The sky runs behind the tower's legs and the railing, and the pier, the sea and the lighthouse sit in the sunset's light, so it reads as one evening.",
         ),
         tool: 'check',
       },

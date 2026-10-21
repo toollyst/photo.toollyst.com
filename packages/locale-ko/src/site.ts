@@ -210,8 +210,8 @@ export const site: Messages = {
   "Side by side with your photo, the sea and the far shore were still a cold grey under an orange horizon. Water near the horizon takes the sky's color, so I add a layer shown wherever the sky is not: the sunset's orange in soft light, strongest at the horizon and gone before the near pier. The tower and the rail catch it too.":
     '원본과 나란히 보니 바다와 먼 물가가 주황빛 수평선 아래에서 아직 차가운 회색입니다. 수평선 가까운 물은 하늘의 색을 받으므로, 하늘이 아닌 곳에만 보이는 레이어를 더합니다. 노을의 주황을 소프트 라이트로, 수평선에서 가장 세고 가까운 방파제 앞에서 사라지게 둡니다. 탑과 난간도 그 빛을 받습니다.',
   'Final check': '마지막 확인',
-  "Checked the whole picture by its numbers: no halo around the tower or the posts, no seam where the sky ends, nothing flattened. The sky runs behind the tower's legs and the railing, and the pier, the sea and the lighthouse sit in the sunset's light, so it reads as one evening.":
-    '전체를 숫자로 확인했습니다. 탑과 기둥 둘레의 테두리도, 하늘이 끝나는 곳의 이음매도, 뭉개진 곳도 없습니다. 하늘은 탑의 다리 사이와 난간 뒤로 이어지고, 방파제와 바다와 등대가 노을빛 속에 있어 한 저녁의 사진처럼 보입니다.',
+  "Checked the whole picture: no halo around the tower or the posts, nothing flattened. The check points at three soft changes, on the horizon left and right and in the clouds above the pier. Looked at close up, they are the new sky's own glow and clouds; where the sky meets the sea the edge is crisp, with no seam. The sky runs behind the tower's legs and the railing, and the pier, the sea and the lighthouse sit in the sunset's light, so it reads as one evening.":
+    '전체를 확인했습니다. 탑과 기둥 둘레의 테두리도, 뭉개진 곳도 없습니다. 검사가 수평선 왼쪽과 오른쪽, 방파제 위 구름의 부드러운 변화 세 곳을 짚었습니다. 가까이 확대해 보니 새 하늘 자체의 노을빛과 구름이고, 하늘과 바다가 만나는 곳은 또렷해 이음매가 없습니다. 하늘은 탑의 다리 사이와 난간 뒤로 이어지고, 방파제와 바다와 등대가 노을빛 속에 있어 한 저녁의 사진처럼 보입니다.',
   'Old portrait restored': '오래된 인물 사진 복원',
   "An old portrait of a little girl, scanned with its card mount and the archive's colour chart. Restore it: just the photo, the dust and specks gone, the grain cleaned up, big enough to print, and the faded contrast back.":
     '판지 대지와 보관소의 색상표까지 같이 스캔된 어린 소녀의 옛 인물 사진이에요. 사진만 남기고, 먼지와 얼룩을 없애고, 입자를 정리하고, 인쇄할 만큼 크게, 바랜 대비도 되살려 주세요.',
