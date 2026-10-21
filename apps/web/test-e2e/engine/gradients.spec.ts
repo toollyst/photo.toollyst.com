@@ -1,9 +1,18 @@
 import { expect, test } from '../fixtures';
-import { addLayer, box, colorsAt, newCanvas, setValues, start } from './agent';
+import {
+  addLayer,
+  box,
+  colorsAt,
+  exported,
+  newCanvas,
+  setValues,
+  start,
+} from './agent';
 
 /*
  * Photoshop's gradient types the canvas has no paint for: angle, reflected
- * and diamond, as a gradient layer and as a layer style's gradient overlay.
+ * and diamond, as a gradient layer and as a layer style's gradient overlay;
+ * and noise, as those and as a shape's fill.
  */
 
 const BLACK_TO_WHITE = {
@@ -198,4 +207,59 @@ test('a gradient stroke runs through many colors', async ({ page }) => {
   expect(left[0]).toBeGreaterThan(200);
   expect(middle[1]).toBeGreaterThan(230);
   expect(right[2]).toBeGreaterThan(200);
+});
+
+test('a shape’s gradient fill as noise, on the canvas and in an SVG', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 256, 64, '#ffffff');
+  const { stepId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    placement: box(0, 0, 1, 1),
+    fillStyle: 'gradient',
+    fillAngle: 0,
+    fillGradientType: 'noise',
+    fillGradientRoughness: 100,
+    // Green only.
+    fillGradientLow1: 0,
+    fillGradientHigh1: 0,
+    fillGradientLow2: 30,
+    fillGradientHigh2: 100,
+    fillGradientLow3: 0,
+    fillGradientHigh3: 0,
+  });
+  const row = Array.from({ length: 16 }, (_, i): [number, number] => [
+    (i + 0.5) / 16,
+    0.5,
+  ]);
+  const noisy = await colorsAt(page, row);
+  for (const [r, g, b] of noisy) {
+    expect(r).toBeLessThanOrEqual(2);
+    expect(b).toBeLessThanOrEqual(2);
+    expect(g).toBeGreaterThan(70);
+  }
+  // Rough: it doesn't run evenly from one end to the other.
+  expect(new Set(noisy.map(([, g]) => g)).size).toBeGreaterThan(8);
+
+  await setValues(page, stepId as string, { fillGradientSeed: 2 });
+  expect(await colorsAt(page, row)).not.toEqual(noisy);
+
+  // An SVG has it as a gradient of its many colors, the shape a vector.
+  const svg = (await exported(page, { format: 'svg' })).bytes.toString();
+  expect(svg.match(/<stop/g)?.length).toBeGreaterThan(200);
+  expect(svg).not.toContain('<image');
+
+  // Back to solid colors: the fill to the gradient end.
+  await setValues(page, stepId as string, {
+    fill: '#000000',
+    fillEnd: '#ffffff',
+    fillGradientType: 'solid',
+  });
+  const [left, right] = await colorsAt(page, [
+    [0.02, 0.5],
+    [0.98, 0.5],
+  ]);
+  expect(left[0]).toBeLessThan(20);
+  expect(right[0]).toBeGreaterThan(235);
 });
