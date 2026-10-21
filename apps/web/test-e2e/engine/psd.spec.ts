@@ -537,6 +537,96 @@ test('a photo saves as a Photoshop file with a layer for each layer', async ({
   expect(listed).toContain('multiply');
 });
 
+test('a moved layer saves as a smart object holding it unmoved, and opens the same', async ({
+  page,
+}) => {
+  await stubAgPsd(page);
+  await page.goto('/');
+  await callTool(page, 'new_canvas', {
+    width: 400,
+    height: 300,
+    background: '#ffffff',
+    name: 'poster',
+    pages: null,
+    gap: null,
+  });
+  await callTool(
+    page,
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: {
+        shape: 'rect',
+        fill: '#ff0000',
+        placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, rotation: 0 },
+      },
+      layerId: null,
+    },
+    'auto',
+  );
+  // The layer (its board) moved as a whole: half the size, turned.
+  const read = (
+    await callTool(page, 'get_photo', { photoId: null, detail: null }, 'ask')
+  ).data.layers as { groupId?: string }[];
+  const board = read.find((layer) => layer.groupId)?.groupId;
+  expect(board).toBeDefined();
+  await callTool(
+    page,
+    'set_values',
+    {
+      photoId: null,
+      stepId: board,
+      values: {
+        placement: { x: 0.25, y: 0.25, width: 0.5, height: 0.5, rotation: 30 },
+      },
+      props: null,
+    },
+    'auto',
+  );
+  // Where the rectangle's middle lands, whichever way it turns.
+  const points: [number, number][] = [
+    [180.4 / 400, 104 / 300],
+    [160.4 / 400, 138.6 / 300],
+    [0.05, 0.05],
+    [0.9, 0.9],
+  ];
+  const before = await outputAt(page, points);
+  expect(before.some((color) => near(color, [255, 0, 0]))).toBe(true);
+
+  const { psd, bytes } = await exportedPsd(page);
+  const [, layer] = psd.children ?? [];
+  const placed = layer.placedLayer;
+  expect(placed?.type).toBe('raster');
+  // It holds the rectangle unmoved: 160 × 120, red.
+  expect(placed).toMatchObject({ width: 160, height: 120 });
+  const [file] = psd.linkedFiles ?? [];
+  expect(file.id).toBe(placed?.id);
+  expect([...(file.data ?? []).slice(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
+  // At half its size, turned 30°.
+  const [x0, y0, x1, y1, , , x3, y3] = placed?.transform ?? [];
+  expect(Math.hypot(x1 - x0, y1 - y0)).toBeCloseTo(80, 0);
+  expect(Math.hypot(x3 - x0, y3 - y0)).toBeCloseTo(60, 0);
+  expect(
+    Math.abs(Math.abs((Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI) - 30),
+  ).toBeLessThan(0.5);
+
+  // Opened again: a layer moved to those corners with the file on it.
+  await openImage(page, {
+    name: 'again.psd',
+    mimeType: 'image/vnd.adobe.photoshop',
+    buffer: bytes,
+  });
+  const after = await outputAt(page, points);
+  after.forEach((color, i) => {
+    // Away from the rectangle's edge, where resampling may differ a little.
+    if (near(before[i], [255, 0, 0]) || near(before[i], [255, 255, 255])) {
+      expect(near(color, before[i])).toBe(true);
+    }
+  });
+  expect(after.some((color) => near(color, [255, 0, 0]))).toBe(true);
+});
+
 test('saved selections go out as alpha channels and come back as selections', async ({
   page,
 }) => {
