@@ -257,9 +257,9 @@ test('a sample card plays its steps while a mouse is over it', async ({
     .getByRole('list', { name: 'More samples' })
     .getByRole('link', { name: /A serum launch ad/ });
   await card.scrollIntoViewIfNeeded();
-  // The ticks under the picture: lit up to the step shown.
-  const lit = card.locator('span[aria-hidden] > span.bg-background');
-  const ticks = card.locator('span[aria-hidden] > span');
+  // The ticks on the picture: lit up to the step shown.
+  const lit = card.locator('[data-tick="lit"]');
+  const ticks = card.locator('[data-tick]');
   const count = await ticks.count();
   await expect(lit).toHaveCount(count);
   await card.hover();

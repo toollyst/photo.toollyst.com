@@ -3,7 +3,13 @@
 import { useLocalePath, useT } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type PointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { type Sample, SampleCard, samplePath } from '../../../entities/sample';
 
@@ -18,7 +24,8 @@ const REACH = 160;
  * mouse near either end shows a button that moves the row that way (when
  * there is more that way); fingers swipe it. The row runs to both edges of
  * the window (the page's `@container`) and starts where the page's content
- * does, so scrolled cards show out to the window's edges.
+ * does, so scrolled cards show out to the window's edges. Its cards rise in
+ * one after another as it scrolls in (`site-strip`, the home page's CSS).
  */
 export function SampleStrip({ samples }: { samples: readonly Sample[] }) {
   const t = useT();
@@ -91,20 +98,25 @@ export function SampleStrip({ samples }: { samples: readonly Sample[] }) {
     <div
       onPointerMove={follow}
       onPointerLeave={() => setNear(null)}
-      className="relative -mx-(--gutter) [--gutter:calc(max(0px,(100cqw_-_var(--container-6xl))/2)_+_1rem)] [--strip-h:15rem] sm:[--strip-h:19rem] lg:[--gutter:calc(max(0px,(100cqw_-_var(--container-6xl))/2)_+_2rem)]"
+      className="site-strip relative -mx-(--gutter) [--gutter:calc(max(0px,(100cqw_-_var(--container-6xl))/2)_+_1rem)] [--strip-h:15rem] sm:[--strip-h:19rem] lg:[--gutter:calc(max(0px,(100cqw_-_var(--container-6xl))/2)_+_2rem)]"
     >
+      {/* Room above and below (`py`, given back by `-my`) for a lifted card
+          and its shadow: a row that scrolls sideways clips up and down too. */}
       <ul
         ref={row}
         aria-label={t('More samples')}
-        className="flex snap-x snap-mandatory scroll-px-(--gutter) gap-5 overflow-x-auto px-(--gutter) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-my-6 flex snap-x snap-mandatory scroll-px-(--gutter) gap-5 overflow-x-auto px-(--gutter) py-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {samples.map((sample) => (
+        {samples.map((sample, index) => (
           <li
             key={sample.id}
-            className="shrink-0 snap-start"
-            style={{
-              width: `min(calc(var(--strip-h) * ${sample.width / sample.height}), 82vw)`,
-            }}
+            className="site-strip-card shrink-0 snap-start"
+            style={
+              {
+                '--i': index,
+                width: `min(calc(var(--strip-h) * ${sample.width / sample.height}), 82vw)`,
+              } as CSSProperties
+            }
           >
             <SampleCard sample={sample} href={path(samplePath(sample))} />
           </li>
