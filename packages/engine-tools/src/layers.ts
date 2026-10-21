@@ -438,6 +438,7 @@ const LOOKS: Partial<Record<string, Look>> = {
   'light-wrap': { name: 'Light wrap', icon: SunIcon },
   'cast-shadow': { name: 'Cast shadow', icon: SunsetIcon },
   'match-grain': { name: 'Match grain', icon: SprayCanIcon },
+  'match-focus': { name: 'Match focus', icon: FocusIcon },
   vignette: { name: 'Vignette', icon: CircleDotIcon },
   cutout: {
     name: 'Cutout',

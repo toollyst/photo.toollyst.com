@@ -778,6 +778,9 @@ export const engine: Messages = {
   'Screen adds the light; Normal lays the background’s colors over the edge.':
     '스크린은 빛을 더하고, 표준은 배경의 색을 가장자리에 얹습니다.',
   'Match grain': '그레인 맞추기',
+  'Match focus': '초점 맞추기',
+  'On a layer over a new background: measures how blurred the edges of the background round it are and how sharp what is on the layer is, and blurs it, outline too, by the difference, so a cut-out sits at the background’s focus.':
+    '새 배경 위의 레이어에서, 둘레 배경의 가장자리가 얼마나 흐린지와 레이어 내용이 얼마나 선명한지를 재서 그 차이만큼 윤곽까지 흐립니다. 오려 낸 것이 배경의 초점에 맞습니다.',
   'Cast shadow': '드리운 그림자',
   Length: '길이',
   Fade: '옅어짐',

@@ -72,6 +72,7 @@ export const tools: Messages = {
   Length: '길이',
   Fade: '옅어짐',
   'Match grain': '그레인 맞추기',
+  'Match focus': '초점 맞추기',
   Sunset: '노을',
   Custom: '직접 지정',
 

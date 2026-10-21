@@ -62,6 +62,7 @@ import { renderLiquify } from './liquify/render';
 import { renderLivePaint } from './live-paint/render';
 import { renderLut } from './lut/render';
 import { renderMatch } from './match/render';
+import { renderMatchFocus } from './match-focus/render';
 import { renderMatchGrain } from './match-grain/render';
 import { renderMedian } from './median/render';
 import { renderMirror } from './mirror/render';
@@ -181,6 +182,7 @@ export const renderers: {
   'light-wrap': renderLightWrap,
   'cast-shadow': renderCastShadow,
   'match-grain': renderMatchGrain,
+  'match-focus': renderMatchFocus,
   lighting: renderLighting,
   panorama: renderPanorama,
   pattern: renderPattern,

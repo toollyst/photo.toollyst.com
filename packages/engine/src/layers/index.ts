@@ -61,6 +61,7 @@ import { liquify } from './liquify/spec';
 import { livePaint } from './live-paint/spec';
 import { lut } from './lut/spec';
 import { match } from './match/spec';
+import { matchFocus } from './match-focus/spec';
 import { matchGrain } from './match-grain/spec';
 import { median } from './median/spec';
 import { mirror } from './mirror/spec';
@@ -176,6 +177,7 @@ export const layerSpecs = {
   'light-wrap': lightWrap,
   'cast-shadow': castShadow,
   'match-grain': matchGrain,
+  'match-focus': matchFocus,
   lighting,
   panorama,
   pattern,

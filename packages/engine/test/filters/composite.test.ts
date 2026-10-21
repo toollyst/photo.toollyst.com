@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { boxBlur } from '../../src/core/box-blur';
 import {
   castShadow,
+  edgeBlur,
   lightWrap,
+  matchFocus,
   matchGrain,
   noiseLevel,
 } from '../../src/filters/composite';
@@ -189,5 +192,79 @@ describe('a cast shadow', () => {
     const none = post();
     castShadow(none, W, H, { ...SHADOW, opacity: 0 });
     expect(none).toEqual(post());
+  });
+});
+
+describe('focus matching', () => {
+  const S = 160;
+  /** Upright stripes `period` px wide, blurred by `sigma`, opaque. */
+  const stripes = (period: number, sigma: number) => {
+    const data = new Uint8ClampedArray(S * S * 4);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const shade = Math.floor(x / (period / 2)) % 2 ? 220 : 30;
+        data.set([shade, shade, shade, 255], (y * S + x) * 4);
+      }
+    }
+    boxBlur(data, S, S, sigma);
+    return data;
+  };
+  /** Sharp stripes over a box from 32 to 128 px, nothing round it. */
+  const pasted = (sigma = 0) => {
+    const data = stripes(32, sigma);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        if (x < 32 || x >= 128 || y < 32 || y >= 128)
+          data[(y * S + x) * 4 + 3] = 0;
+      }
+    }
+    return data;
+  };
+  /** The blur inside the box only. */
+  const blurInside = (data: Uint8ClampedArray) =>
+    edgeBlur(data, S, S, (i, reach) => {
+      const x = i % S;
+      const y = Math.floor(i / S);
+      return (
+        x - reach >= 32 && x + reach < 128 && y - reach >= 32 && y + reach < 128
+      );
+    });
+
+  it('reads how blurred a picture’s edges are', () => {
+    expect(edgeBlur(stripes(32, 0), S, S)).toBeLessThan(1.3);
+    for (const sigma of [2, 4]) {
+      const read = edgeBlur(stripes(32, sigma), S, S) as number;
+      expect(read).toBeGreaterThan(sigma * 0.8);
+      expect(read).toBeLessThan(sigma * 1.25);
+    }
+    // A flat gray has no edges to read.
+    expect(
+      edgeBlur(new Uint8ClampedArray(S * S * 4).fill(128), S, S),
+    ).toBeNull();
+  });
+
+  it('blurs a sharp subject as much as the background round it, its outline too', () => {
+    const subject = pasted();
+    const sigma = matchFocus(subject, stripes(32, 4), S, S, 1);
+    expect(sigma).toBeGreaterThan(3);
+    expect(sigma).toBeLessThan(5);
+    const now = blurInside(subject) as number;
+    expect(now).toBeGreaterThan(3.2);
+    expect(now).toBeLessThan(5);
+    // Its outline softened: part-covered just outside the box.
+    const edge = subject[(80 * S + 129) * 4 + 3];
+    expect(edge).toBeGreaterThan(0);
+    expect(edge).toBeLessThan(255);
+  });
+
+  it('leaves a subject as soft as the background, or at no amount', () => {
+    const soft = pasted(4);
+    const before = soft.slice();
+    expect(matchFocus(soft, stripes(32, 2), S, S, 1)).toBe(0);
+    expect(soft).toEqual(before);
+    const sharp = pasted();
+    const kept = sharp.slice();
+    expect(matchFocus(sharp, stripes(32, 4), S, S, 0)).toBe(0);
+    expect(sharp).toEqual(kept);
   });
 });

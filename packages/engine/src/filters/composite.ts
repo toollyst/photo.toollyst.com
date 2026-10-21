@@ -5,7 +5,9 @@ import { boxBlur } from '../core/box-blur';
  * background's light spilling over the subject's edge, as it does round
  * anything lit from behind), grain matching (the subject's noise made
  * the background's: grain added where it is cleaner, softened where it is
- * noisier) and a cast shadow (its silhouette laid on the ground). Plain arithmetic on RGBA bytes: the subject is what a layer
+ * noisier), focus matching (the subject blurred to the background's
+ * focus, read at the edges of both) and a cast shadow (its silhouette laid
+ * on the ground). Plain arithmetic on RGBA bytes: the subject is what a layer
  * holds so far, the background the picture under the layer.
  */
 
@@ -334,4 +336,250 @@ export function castShadow(
     subject[at + 2] = Math.round(subject[at + 2] * (1 - under) + b * under);
     subject[at + 3] = Math.round(out * 255);
   }
+}
+
+/** Fewer strong edges than this and a picture's blur is not read. */
+const MIN_EDGES = 30;
+/** A blur read past this is as good as no edge: pixels. */
+const MOST_BLUR = 64;
+
+/** `plane` (one float a pixel) blurred by a true Gaussian of `sigma`, edges clamped. */
+function gaussianPlane(
+  plane: Float32Array,
+  width: number,
+  height: number,
+  sigma: number,
+): Float32Array {
+  const radius = Math.ceil(sigma * 3);
+  const kernel = new Float32Array(radius * 2 + 1);
+  let total = 0;
+  for (let k = -radius; k <= radius; k++) {
+    kernel[k + radius] = Math.exp(-(k * k) / (2 * sigma * sigma));
+    total += kernel[k + radius];
+  }
+  for (let k = 0; k < kernel.length; k++) kernel[k] /= total;
+  const across = new Float32Array(plane.length);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      let sum = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const at = Math.min(width - 1, Math.max(0, x + k));
+        sum += plane[row + at] * kernel[k + radius];
+      }
+      across[row + x] = sum;
+    }
+  }
+  const out = new Float32Array(plane.length);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let sum = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const at = Math.min(height - 1, Math.max(0, y + k));
+        sum += across[at * width + x] * kernel[k + radius];
+      }
+      out[y * width + x] = sum;
+    }
+  }
+  return out;
+}
+
+/**
+ * The median blur at the strong edges of `light` where `use(i, reach)` is
+ * true (`reach`: how far round the pixel the reading looks), as a
+ * Gaussian's σ in pixels, read by blurring once more by `sigma0`: at an
+ * edge blurred by σ its slope falls by √(σ² + σ0²) / σ (Zhuo and Sim).
+ */
+function blurAt(
+  light: Float32Array,
+  width: number,
+  height: number,
+  use: (i: number, reach: number) => boolean,
+  sigma0: number,
+): number | null {
+  const soft = gaussianPlane(light, width, height, sigma0);
+  const reach = Math.ceil(sigma0 * 3) + 1;
+  const slope = (plane: Float32Array, x: number, y: number) => {
+    const i = y * width + x;
+    const gx = (plane[i + 1] - plane[i - 1]) / 2;
+    const gy = (plane[i + width] - plane[i - width]) / 2;
+    return [gx, gy] as const;
+  };
+  // Every slope that might be an edge, for the threshold.
+  const slopes: number[] = [];
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+      if (!use(i, reach)) continue;
+      const [gx, gy] = slope(light, x, y);
+      const size = Math.hypot(gx, gy);
+      if (size >= 3) slopes.push(size);
+    }
+  }
+  if (slopes.length < MIN_EDGES) return null;
+  slopes.sort((a, b) => a - b);
+  const strong = Math.max(
+    3,
+    0.3 * slopes[Math.floor((slopes.length - 1) * 0.995)],
+  );
+  const blurs: number[] = [];
+  for (let y = 2; y < height - 2; y++) {
+    for (let x = 2; x < width - 2; x++) {
+      const i = y * width + x;
+      if (!use(i, reach)) continue;
+      const [gx, gy] = slope(light, x, y);
+      const size = Math.hypot(gx, gy);
+      if (size < strong) continue;
+      // Only the middle of an edge: no steeper along its slope.
+      const [dx, dy] = Math.abs(gx) >= Math.abs(gy) ? [1, 0] : [0, 1];
+      const before = Math.hypot(...slope(light, x - dx, y - dy));
+      const after = Math.hypot(...slope(light, x + dx, y + dy));
+      if (size < before || size < after) continue;
+      const softer = Math.hypot(...slope(soft, x, y));
+      const ratio = size / Math.max(softer, 1e-6);
+      blurs.push(
+        ratio <= 1.0001
+          ? MOST_BLUR
+          : Math.min(MOST_BLUR, sigma0 / Math.sqrt(ratio * ratio - 1)),
+      );
+    }
+  }
+  if (blurs.length < MIN_EDGES) return null;
+  blurs.sort((a, b) => a - b);
+  return blurs[Math.floor(blurs.length / 2)];
+}
+
+/**
+ * How blurred the edges of `data` are where `use(i, reach)` is true, as
+ * a Gaussian's σ in pixels (a sharp step reads under 1); `null` with too
+ * few strong edges. Read twice: the second time blurring by about as much
+ * as the first read, where the reading is steadiest.
+ */
+export function edgeBlur(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  use: (i: number, reach: number) => boolean = () => true,
+): number | null {
+  const light = new Float32Array(width * height);
+  for (let i = 0; i < light.length; i++) {
+    light[i] =
+      0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+  }
+  const first = blurAt(light, width, height, use, 1.5);
+  if (first === null) return null;
+  return blurAt(light, width, height, use, Math.min(16, Math.max(1.5, first)));
+}
+
+/**
+ * Focus matching on `subject` in place: reads the blur of its edges
+ * (well inside it, clear of its outline) and of the background's round
+ * it, and blurs it, outline too, by what the background has more,
+ * × `amount` (0–1). Returns that blur, σ in pixels: 0 when the subject is
+ * as soft already, or either has too few edges to read.
+ */
+export function matchFocus(
+  subject: Uint8ClampedArray,
+  background: Uint8ClampedArray,
+  width: number,
+  height: number,
+  amount: number,
+): number {
+  if (amount <= 0) return 0;
+  // The subject's box, and round it as far again as half its size.
+  let left = width;
+  let top = height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (subject[(y * width + x) * 4 + 3] === 0) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  if (right < 0) return 0;
+  const margin = Math.ceil(Math.max(right - left, bottom - top) / 2) + 8;
+  const crop = {
+    x: Math.max(0, left - margin),
+    y: Math.max(0, top - margin),
+    right: Math.min(width, right + margin + 1),
+    bottom: Math.min(height, bottom + margin + 1),
+  };
+  const w = crop.right - crop.x;
+  const h = crop.bottom - crop.y;
+  const part = (from: Uint8ClampedArray) => {
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const start = ((crop.y + y) * width + crop.x) * 4;
+      out.set(from.subarray(start, start + w * 4), y * w * 4);
+    }
+    return out;
+  };
+  const own = part(subject);
+  // Opaque all round: a running count of opaque pixels to ask boxes of.
+  const solid = new Uint32Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    for (let x = 0; x < w; x++) {
+      row += own[(y * w + x) * 4 + 3] === 255 ? 1 : 0;
+      solid[(y + 1) * (w + 1) + x + 1] = solid[y * (w + 1) + x + 1] + row;
+    }
+  }
+  const inside = (i: number, reach: number) => {
+    const x = i % w;
+    const y = (i - x) / w;
+    const x0 = Math.max(0, x - reach);
+    const y0 = Math.max(0, y - reach);
+    const x1 = Math.min(w, x + reach + 1);
+    const y1 = Math.min(h, y + reach + 1);
+    const count =
+      solid[y1 * (w + 1) + x1] -
+      solid[y0 * (w + 1) + x1] -
+      solid[y1 * (w + 1) + x0] +
+      solid[y0 * (w + 1) + x0];
+    return count === (x1 - x0) * (y1 - y0);
+  };
+  const theirs = edgeBlur(part(background), w, h);
+  const mine = edgeBlur(own, w, h, inside);
+  if (theirs === null || mine === null || theirs <= mine) return 0;
+  const sigma = Math.sqrt(theirs * theirs - mine * mine) * amount;
+  if (sigma < 0.3) return 0;
+  // Blurred premultiplied, over the box and as far as the blur reaches.
+  const spread = Math.ceil(sigma * 3) + 2;
+  const bx = Math.max(0, left - spread);
+  const by = Math.max(0, top - spread);
+  const bw = Math.min(width, right + spread + 1) - bx;
+  const bh = Math.min(height, bottom + spread + 1) - by;
+  const plane = new Float32Array(bw * bh * 4);
+  for (let y = 0; y < bh; y++) {
+    for (let x = 0; x < bw; x++) {
+      const from = ((by + y) * width + bx + x) * 4;
+      const to = (y * bw + x) * 4;
+      const a = subject[from + 3] / 255;
+      plane[to] = subject[from] * a;
+      plane[to + 1] = subject[from + 1] * a;
+      plane[to + 2] = subject[from + 2] * a;
+      plane[to + 3] = a;
+    }
+  }
+  boxBlur(plane, bw, bh, sigma, 4);
+  for (let y = 0; y < bh; y++) {
+    for (let x = 0; x < bw; x++) {
+      const to = ((by + y) * width + bx + x) * 4;
+      const from = (y * bw + x) * 4;
+      const a = plane[from + 3];
+      if (a < 1 / 512) {
+        subject[to + 3] = 0;
+        continue;
+      }
+      subject[to] = Math.round(plane[from] / a);
+      subject[to + 1] = Math.round(plane[from + 1] / a);
+      subject[to + 2] = Math.round(plane[from + 2] / a);
+      subject[to + 3] = Math.round(a * 255);
+    }
+  }
+  return sigma;
 }
