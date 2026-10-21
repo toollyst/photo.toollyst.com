@@ -251,6 +251,44 @@ test('a selection made of a rectangle less an ellipse fills as a vector path', a
   expect(near(outside, WHITE)).toBe(true);
 });
 
+test('Edit › Stroke draws a line along the selection’s edge, inside or outside', async ({
+  page,
+}) => {
+  await canvas(page);
+  // 100–300 px across, 75–225 down.
+  await select(page, { kind: 'rect', xy: [0.25, 0.25, 0.5, 0.5] });
+  const outside = await use(page, {
+    action: 'stroke',
+    amount: 20,
+    color: '#00ff00',
+    location: 'outside',
+  });
+  expect(outside.data).toMatchObject({ did: 'Stroke' });
+  const [beyond, within, middle, far] = await colorsAt(page, [
+    [0.225, 0.5],
+    [0.275, 0.5],
+    [0.5, 0.5],
+    [0.1, 0.5],
+  ]);
+  expect(near(beyond, GREEN)).toBe(true);
+  expect(near(within, WHITE)).toBe(true);
+  expect(near(middle, WHITE)).toBe(true);
+  expect(near(far, WHITE)).toBe(true);
+  // The selection stays, to stroke again inside.
+  await use(page, {
+    action: 'stroke',
+    amount: 20,
+    color: '#0000ff',
+    location: 'inside',
+  });
+  const [inner, centre] = await colorsAt(page, [
+    [0.275, 0.5],
+    [0.5, 0.5],
+  ]);
+  expect(near(inner, BLUE)).toBe(true);
+  expect(near(centre, WHITE)).toBe(true);
+});
+
 test('the magic wand selects one color, and the selection masks a layer', async ({
   page,
 }) => {
