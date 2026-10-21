@@ -1,7 +1,12 @@
 import {
   FULL_PLACEMENT,
   type Placement,
+  refitPlacement,
   type Size,
+  WARP_STYLES,
+  type WarpMesh,
+  type WarpStyle,
+  warpStyle,
   withCorners,
 } from '@photo/engine';
 
@@ -12,8 +17,9 @@ import type { PsdLayer, PsdLinkedFile, PsdPlacedWarp } from './psd';
  * file, or a picture) placed by its four corners. One comes in as a layer
  * whose transform is those corners (a board's `placement`, Photoshop's
  * Free Transform and Distort) with the file's own picture on it at full
- * size, so it scales, turns and bends again without loss. Warped ones,
- * ones with smart filters and ones holding vector art or linked from
+ * size, so it scales, turns and bends again without loss; a warp is its
+ * box's warp (a named one, or Photoshop's custom mesh). Ones warped by a
+ * mesh of more patches, ones with smart filters and ones holding vector art or linked from
  * outside come in as their pixels, as before.
  */
 
@@ -21,6 +27,8 @@ import type { PsdLayer, PsdLinkedFile, PsdPlacedWarp } from './psd';
 export type PsdSmart = {
   data: Uint8Array;
   type: 'psd' | 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
+  /** Its warp, in 0–1 of its box. */
+  warp?: WarpMesh;
 };
 
 const starts = (data: Uint8Array, bytes: number[], at = 0) =>
@@ -41,37 +49,82 @@ function kindOf(data: Uint8Array): PsdSmart['type'] | null {
   return null;
 }
 
+/** Points of a mesh this many a side, sampled from a custom warp. */
+const SAMPLES = 5;
+
+/** The four cubic Bernstein weights at `t`. */
+const bernstein = (t: number) => {
+  const u = 1 - t;
+  return [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+};
+
 /**
- * Whether a warp leaves the smart object flat: none, a named one bending
- * nothing, or a custom mesh still the even grid over its bounds (what
- * Photoshop writes for one never warped).
+ * A smart object's warp as a mesh of its box (0–1, the points the surface
+ * passes through): a named style by its bend and distortions, or a custom
+ * mesh (Photoshop's one bicubic patch of 4 × 4 control points over its
+ * `bounds`) sampled 5 × 5. Undefined when it bends nothing; null for one
+ * not read (a mesh of more patches).
  */
-function unwarped(warp: PsdPlacedWarp | undefined): boolean {
-  if (!warp?.style || warp.style === 'none') return true;
+export function smartWarp(
+  warp: PsdPlacedWarp | undefined,
+  aspect: number,
+): WarpMesh | null | undefined {
+  if (!warp?.style || warp.style === 'none') return undefined;
   if (warp.style !== 'custom') {
-    return !warp.value && !warp.perspective && !warp.perspectiveOther;
+    if (!warp.value && !warp.perspective && !warp.perspectiveOther) {
+      return undefined;
+    }
+    const style = warp.style.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    if (!(WARP_STYLES as readonly string[]).includes(style)) return null;
+    return warpStyle(style as WarpStyle, warp.value ?? 0, {
+      horizontal: warp.perspective ?? 0,
+      vertical: warp.perspectiveOther ?? 0,
+      axis: warp.rotate === 'vertical' ? 'vertical' : 'horizontal',
+      aspect,
+    });
   }
   const points = warp.customEnvelopeWarp?.meshPoints;
   const { bounds } = warp;
-  if (!points || !bounds) return false;
-  const columns = warp.uOrder ?? 4;
-  const rows = warp.vOrder ?? 4;
-  if (points.length !== columns * rows) return false;
+  if (
+    !points ||
+    !bounds ||
+    (warp.uOrder ?? 4) !== 4 ||
+    (warp.vOrder ?? 4) !== 4 ||
+    points.length !== 16
+  ) {
+    return null;
+  }
   const left = bounds.left.value;
   const top = bounds.top.value;
   const width = bounds.right.value - left;
   const height = bounds.bottom.value - top;
-  const near = (a: number, b: number, size: number) =>
-    Math.abs(a - b) <= Math.max(1e-6, size * 1e-4);
-  return points.every(
-    (point, i) =>
-      near(point.x, left + ((i % columns) / (columns - 1)) * width, width) &&
-      near(
-        point.y,
-        top + (Math.floor(i / columns) / (rows - 1)) * height,
-        height,
-      ),
+  if (!(width > 0 && height > 0)) return null;
+  const mesh: number[] = [];
+  for (let j = 0; j < SAMPLES; j++) {
+    const bv = bernstein(j / (SAMPLES - 1));
+    for (let i = 0; i < SAMPLES; i++) {
+      const bu = bernstein(i / (SAMPLES - 1));
+      let x = 0;
+      let y = 0;
+      for (let row = 0; row < 4; row++) {
+        for (let column = 0; column < 4; column++) {
+          const weight = bu[column] * bv[row];
+          x += weight * points[row * 4 + column].x;
+          y += weight * points[row * 4 + column].y;
+        }
+      }
+      mesh.push((x - left) / width, (y - top) / height);
+    }
+  }
+  const flat = mesh.every(
+    (n, k) =>
+      Math.abs(
+        n -
+          (k % 2 ? Math.floor(k / 2 / SAMPLES) : (k / 2) % SAMPLES) /
+            (SAMPLES - 1),
+      ) < 1e-4,
   );
+  return flat ? undefined : { columns: SAMPLES, rows: SAMPLES, points: mesh };
 }
 
 /**
@@ -85,7 +138,10 @@ export function smartObjectOf(
 ): PsdSmart | null {
   const placed = layer.placedLayer;
   if (!placed) return null;
-  if (!unwarped(placed.warp)) {
+  const [x0, y0, x1, y1, , , x3, y3] = placed.transform;
+  const aspect = Math.hypot(x1 - x0, y1 - y0) / Math.hypot(x3 - x0, y3 - y0);
+  const warp = smartWarp(placed.warp, Number.isFinite(aspect) ? aspect : 1);
+  if (warp === null) {
     skip('warped smart objects (as pixels)');
     return null;
   }
@@ -103,7 +159,7 @@ export function smartObjectOf(
     skip('smart objects holding vector art (as pixels)');
     return null;
   }
-  return { data, type };
+  return warp ? { data, type, warp } : { data, type };
 }
 
 /**
@@ -113,6 +169,17 @@ export function smartObjectOf(
  * make a quad that bulges out.
  */
 export function smartPlacement(
+  corners: readonly number[],
+  file: Size,
+  warp?: WarpMesh,
+): Placement | null {
+  const placement = cornerPlacement(corners, file);
+  return placement && warp
+    ? refitPlacement({ ...placement, warp }, file)
+    : placement;
+}
+
+function cornerPlacement(
   corners: readonly number[],
   file: Size,
 ): Placement | null {

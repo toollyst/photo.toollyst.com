@@ -316,6 +316,7 @@ export type PsdPlacedWarp = {
   value?: number;
   perspective?: number;
   perspectiveOther?: number;
+  rotate?: string;
   bounds?: Record<'top' | 'left' | 'bottom' | 'right', PsdUnits>;
   uOrder?: number;
   vOrder?: number;

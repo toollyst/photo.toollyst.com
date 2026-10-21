@@ -543,6 +543,7 @@ export function psdLayers(
     const placement = smartPlacement(
       placed.nonAffineTransform ?? placed.transform,
       file,
+      smartObjectOf(layer, psd.linkedFiles, () => {})?.warp,
     );
     return placement ? { assetId, placement } : null;
   };

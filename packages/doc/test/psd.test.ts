@@ -1125,12 +1125,65 @@ describe('smart objects', () => {
     expect(placement.corners).toHaveLength(8);
   });
 
+  it('keeps a warp as the box’s warp: a named one, or the custom mesh’s surface', () => {
+    const arc = imported(
+      file(
+        smart([50, 20, 150, 20, 150, 80, 50, 80], {
+          warp: { style: 'arc', value: 50 },
+        }),
+      ),
+    );
+    expect(arc.skipped).toEqual([]);
+    const bent = arc.steps[0].values.placement as {
+      warp?: { points: number[] };
+    };
+    expect(bent.warp?.points.length).toBe(50);
+    // A custom mesh, its middle row pulled down by 30 px of 60.
+    const grid = Array.from({ length: 16 }, (_, k) => ({
+      x: ((k % 4) / 3) * 100,
+      y: (Math.floor(k / 4) / 3) * 60 + (k === 5 || k === 6 ? 30 : 0),
+    }));
+    const custom = imported(
+      file(
+        smart([50, 20, 150, 20, 150, 80, 50, 80], {
+          warp: {
+            style: 'custom',
+            uOrder: 4,
+            vOrder: 4,
+            bounds: {
+              top: { units: 'Pixels', value: 0 },
+              left: { units: 'Pixels', value: 0 },
+              bottom: { units: 'Pixels', value: 60 },
+              right: { units: 'Pixels', value: 100 },
+            },
+            customEnvelopeWarp: { meshPoints: grid },
+          },
+        }),
+      ),
+    );
+    expect(custom.skipped).toEqual([]);
+    const placement = custom.steps[0].values.placement as {
+      warp?: { columns: number; points: number[] };
+    };
+    expect(placement.warp?.columns).toBe(5);
+    // The corners stay; the middle bulges down.
+    const middle = placement.warp?.points.slice(24, 26) ?? [];
+    expect(middle[1]).toBeGreaterThan(0.6);
+  });
+
   it('comes in as its pixels when warped, filtered, linked from outside or vector', () => {
     const cases: [PsdFile, string][] = [
       [
         file(
           smart([50, 20, 150, 20, 150, 80, 50, 80], {
-            warp: { style: 'arc', value: 50 },
+            warp: {
+              style: 'custom',
+              uOrder: 4,
+              vOrder: 4,
+              customEnvelopeWarp: {
+                meshPoints: new Array(32).fill({ x: 0, y: 0 }),
+              },
+            },
           }),
         ),
         'warped smart objects (as pixels)',
