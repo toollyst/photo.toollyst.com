@@ -1,4 +1,5 @@
 import type { FreeformPoint } from './freeform-gradient';
+import { noiseGradientOf, noiseStops } from './noise-gradient';
 import { PATTERNS, type PatternName } from './pattern';
 import {
   type PatternTiling,
@@ -73,7 +74,8 @@ export function gradientStops(
 }
 
 const channels = (hex: string) => {
-  const value = Number.parseInt(hex.slice(1), 16);
+  // Its color without how much shows (a noise gradient's `#rrggbbaa`).
+  const value = Number.parseInt(hex.slice(1, 7), 16);
   return [value >> 16, (value >> 8) & 255, value & 255];
 };
 
@@ -134,7 +136,8 @@ export function stopsAsEnds(stops: readonly GradientStop[]): {
  * shows (0 or 1) each. They mix colors as they are, not by how much shows
  * as the canvas does, so a see-through stop takes the color of its nearest
  * colored stops and a fade does not darken through black. Between two
- * colors it takes both, one each side.
+ * colors it takes both, one each side. A `#rrggbbaa` stop (a noise
+ * gradient's) shows its color that much.
  */
 export function paintStops(
   stops: readonly GradientStop[],
@@ -146,6 +149,11 @@ export function paintStops(
     return null;
   };
   return stops.flatMap((stop, index) => {
+    if (stop.color.length === 9) {
+      // `#rrggbbaa`: its color, and how much of it shows.
+      const alpha = Number.parseInt(stop.color.slice(7), 16) / 255;
+      return [{ at: stop.at, color: stop.color.slice(0, 7), alpha }];
+    }
     if (stop.color !== 'transparent') return [{ ...stop, alpha: 1 }];
     const before = nearest(index, -1);
     const after = nearest(index, 1);
@@ -238,6 +246,8 @@ export type FillProps = {
   /** The colors between the two: none for a two-color gradient. */
   fillStops?: readonly ColorStop[];
   fillAngle: number;
+  /** A gradient fill's type: noise reads its settings under `fillGradient` (`core/noise-gradient`). */
+  fillGradientType?: string;
   /** A radial fill's middle (% of the box), size (% of the ellipse) and focal point (% toward the edge). */
   fillCenterX?: number;
   fillCenterY?: number;
@@ -288,6 +298,17 @@ export function fillOf(
   h: number,
   short = Math.min(w, h),
 ): Fill {
+  const noise =
+    props.fillGradientType === 'noise'
+      ? noiseGradientOf(
+          props as unknown as Record<string, unknown>,
+          'fillGradient',
+        )
+      : null;
+  const stops = () =>
+    noise
+      ? noiseStops(noise)
+      : gradientStops(props.fill, props.fillStops, props.fillEnd);
   if (props.fillStyle === 'pattern') {
     const name = PATTERNS.find((each) => each === props.fillPattern) ?? 'dots';
     const art = patternArtOf(props);
@@ -306,7 +327,7 @@ export function fillOf(
   if (props.fillStyle === 'gradient') {
     return {
       type: 'linear',
-      stops: gradientStops(props.fill, props.fillStops, props.fillEnd),
+      stops: stops(),
       ...gradientLine(w, h, props.fillAngle),
     };
   }
@@ -334,7 +355,7 @@ export function fillOf(
     }
     return {
       type: 'radial',
-      stops: gradientStops(props.fill, props.fillStops, props.fillEnd),
+      stops: stops(),
       rx: (w / 2) * reach,
       ry: (h / 2) * reach,
       ...(cx || cy ? { cx, cy } : {}),

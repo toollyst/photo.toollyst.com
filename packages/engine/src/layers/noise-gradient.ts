@@ -1,4 +1,4 @@
-import type { NoiseGradient, NoiseModel } from '../core/noise-gradient';
+import { noiseKey } from '../core/noise-gradient';
 import { prop } from '../schema';
 
 /*
@@ -113,10 +113,6 @@ type Prefixed<P extends string> = {
   [K in keyof NoiseProps as `${P}${Capitalize<K & string>}`]: NoiseProps[K];
 };
 
-/** A value's key under `prefix`: `roughness`, or `styleGradientRoughness`. */
-const keyOf = (prefix: string, key: string) =>
-  prefix ? `${prefix}${key[0].toUpperCase()}${key.slice(1)}` : key;
-
 /** A noise gradient's settings under `prefix`, shown when `visible`. */
 export function prefixedNoiseProps<P extends string>(
   prefix: P,
@@ -124,58 +120,35 @@ export function prefixedNoiseProps<P extends string>(
 ): Prefixed<P> {
   return Object.fromEntries(
     Object.entries(noiseGradientProps(visible)).map(([key, each]) => [
-      keyOf(prefix, key),
+      noiseKey(prefix, key),
       each,
     ]),
   ) as Prefixed<P>;
 }
 
 /**
- * A layer's noise gradient from its values (its keys under `prefix`, its
- * type `<prefix>Type` or `gradientType`); null when its gradient is solid.
+ * A shape's or path's gradient fill as noise (Photoshop's shape layers
+ * fill with any gradient): its type, then its noise settings under
+ * `fillGradient`, shown when `graded` (a linear or radial fill).
  */
-export function noiseGradientOf(
-  values: Values,
-  prefix = '',
-): NoiseGradient | null {
-  if (values[prefix ? `${prefix}Type` : 'gradientType'] !== 'noise') {
-    return null;
-  }
-  const n = (key: string, fallback: number) => {
-    const value = values[keyOf(prefix, key)];
-    return typeof value === 'number' ? value : fallback;
-  };
-  const model = values[keyOf(prefix, 'colorModel')];
+export function noiseFillProps(graded: Visible) {
   return {
-    roughness: n('roughness', 50),
-    model: (['rgb', 'hsb', 'lab'].includes(model as string)
-      ? model
-      : 'rgb') as NoiseModel,
-    low: [n('low1', 0), n('low2', 0), n('low3', 0)],
-    high: [n('high1', 100), n('high2', 100), n('high3', 100)],
-    restrict: values[keyOf(prefix, 'restrict')] === true,
-    transparency: values[keyOf(prefix, 'transparency')] === true,
-    seed: n('seed', 1),
+    fillGradientType: gradientTypeOf(graded),
+    ...prefixedNoiseProps(
+      'fillGradient',
+      (values) => graded(values) && values.fillGradientType === 'noise',
+    ),
   };
 }
 
-/** A noise gradient as values under `prefix` (the inverse of `noiseGradientOf`). */
-export function noiseGradientValues(
-  gradient: NoiseGradient,
-  prefix = '',
-): Values {
-  return {
-    [prefix ? `${prefix}Type` : 'gradientType']: 'noise',
-    [keyOf(prefix, 'roughness')]: gradient.roughness,
-    [keyOf(prefix, 'colorModel')]: gradient.model,
-    ...Object.fromEntries(
-      [0, 1, 2].flatMap((c) => [
-        [keyOf(prefix, `low${c + 1}`), gradient.low[c]],
-        [keyOf(prefix, `high${c + 1}`), gradient.high[c]],
-      ]),
-    ),
-    [keyOf(prefix, 'restrict')]: gradient.restrict,
-    [keyOf(prefix, 'transparency')]: gradient.transparency,
-    [keyOf(prefix, 'seed')]: gradient.seed,
-  };
-}
+/** The settings a noise gradient fill adds. */
+export const NOISE_FILL_KEYS = Object.keys(noiseFillProps(() => true));
+
+/** Whether a fill's gradient runs through its colors (not noise). */
+export const solidFill = (values: Values) =>
+  values.fillGradientType !== 'noise';
+
+export {
+  noiseGradientOf,
+  noiseGradientValues,
+} from '../core/noise-gradient';

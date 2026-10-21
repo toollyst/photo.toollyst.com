@@ -16,6 +16,7 @@ import {
   DASH_KEYS,
   getLayerSpec,
   MASK_PROPS,
+  NOISE_FILL_KEYS,
   PATTERN_FILL_KEYS,
   RADIAL_FILL_KEYS,
   STYLE_PROPS,
@@ -184,6 +185,14 @@ const FOLDS: Fold[] = [
     what: 'live corners, pie',
     intro:
       'A shape’s live corners and pie (Photoshop’s Properties, Illustrator’s Live Shapes): radius rounds every corner of a rectangle, polygon or star; corners "each" gives a rectangle’s four their own; cornerType cuts them round, hollowed or straight; an ellipse from pieStart to pieEnd is a pie:',
+  },
+  {
+    topic: 'noise',
+    keys: NOISE_FILL_KEYS,
+    names: 'fillGradient…',
+    what: 'a noise gradient fill',
+    intro:
+      'A shape’s or closed path’s gradient (fillStyle "gradient" or "radial") as Photoshop’s noise gradient: fillGradientType "noise" ("solid" runs through its colors; fill, fillEnd and fillStops are left alone), and:',
   },
 ];
 
@@ -359,6 +368,9 @@ async function topicHelp(
     case 'pie':
     case 'live-shapes':
       return foldHelp(FOLDS[10]);
+    case 'noise':
+    case 'noise-gradient':
+      return foldHelp(FOLDS[11]);
     case 'face':
     case 'faces':
       return `${FACE_WORDS}\nThe face layer's values: help("layer:face").`;

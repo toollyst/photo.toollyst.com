@@ -2,6 +2,7 @@ import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
 import { effectsProp, envelopeProps } from '../live-effects';
+import { noiseFillProps, solidFill } from '../noise-gradient';
 import { FILL_STYLE_OPTIONS, patternFillProps } from '../pattern-fill';
 import { radialFillProps } from '../radial-fill';
 import { outlineProps } from '../stroke';
@@ -60,14 +61,14 @@ export const path = defineLayer({
       label: 'Gradient end',
       default: '#3366ff',
       alpha: true,
-      visible: graded,
+      visible: (values) => graded(values) && solidFill(values),
     }),
     fillStops: prop.stops({
       label: 'Gradient colors',
       hint: 'Colors between the fill and the gradient end, each at its place along the gradient.',
       default: [],
       ends: ['fill', 'fillEnd'],
-      visible: graded,
+      visible: (values) => graded(values) && solidFill(values),
     }),
     fillAngle: prop.number({
       label: 'Gradient angle',
@@ -78,6 +79,7 @@ export const path = defineLayer({
       slider: true,
       visible: gradient,
     }),
+    ...noiseFillProps(graded),
     ...radialFillProps(),
     ...patternFillProps(),
     fillRule: prop.select({

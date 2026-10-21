@@ -1,4 +1,5 @@
 import { rgbOfLab } from './color-space';
+import type { GradientStop } from './paint-geometry';
 
 /*
  * Photoshop's Noise gradient: colors chosen at random, within ranges, along
@@ -113,4 +114,78 @@ export function noiseRamp(gradient: NoiseGradient): Uint8ClampedArray {
     );
   }
   return out;
+}
+
+type Values = Record<string, unknown>;
+
+/** A value's key under `prefix`: `roughness`, or `styleGradientRoughness`. */
+export const noiseKey = (prefix: string, key: string) =>
+  prefix ? `${prefix}${key[0].toUpperCase()}${key.slice(1)}` : key;
+
+/**
+ * A layer's noise gradient from its values (its keys under `prefix`, its
+ * type `<prefix>Type` or `gradientType`); null when its gradient is solid.
+ */
+export function noiseGradientOf(
+  values: Values,
+  prefix = '',
+): NoiseGradient | null {
+  if (values[prefix ? `${prefix}Type` : 'gradientType'] !== 'noise') {
+    return null;
+  }
+  const n = (key: string, fallback: number) => {
+    const value = values[noiseKey(prefix, key)];
+    return typeof value === 'number' ? value : fallback;
+  };
+  const model = values[noiseKey(prefix, 'colorModel')];
+  return {
+    roughness: n('roughness', 50),
+    model: (['rgb', 'hsb', 'lab'].includes(model as string)
+      ? model
+      : 'rgb') as NoiseModel,
+    low: [n('low1', 0), n('low2', 0), n('low3', 0)],
+    high: [n('high1', 100), n('high2', 100), n('high3', 100)],
+    restrict: values[noiseKey(prefix, 'restrict')] === true,
+    transparency: values[noiseKey(prefix, 'transparency')] === true,
+    seed: n('seed', 1),
+  };
+}
+
+/** A noise gradient as values under `prefix` (the inverse of `noiseGradientOf`). */
+export function noiseGradientValues(
+  gradient: NoiseGradient,
+  prefix = '',
+): Values {
+  return {
+    [prefix ? `${prefix}Type` : 'gradientType']: 'noise',
+    [noiseKey(prefix, 'roughness')]: gradient.roughness,
+    [noiseKey(prefix, 'colorModel')]: gradient.model,
+    ...Object.fromEntries(
+      [0, 1, 2].flatMap((c) => [
+        [noiseKey(prefix, `low${c + 1}`), gradient.low[c]],
+        [noiseKey(prefix, `high${c + 1}`), gradient.high[c]],
+      ]),
+    ),
+    [noiseKey(prefix, 'restrict')]: gradient.restrict,
+    [noiseKey(prefix, 'transparency')]: gradient.transparency,
+    [noiseKey(prefix, 'seed')]: gradient.seed,
+  };
+}
+
+/**
+ * A noise gradient as a gradient's stops: its 256 colors, evenly along it
+ * (`#rrggbb`, or `#rrggbbaa` where it adds transparency), so the canvas,
+ * SVG and PDF draw the shapes it fills as they draw any gradient.
+ */
+export function noiseStops(gradient: NoiseGradient): GradientStop[] {
+  const ramp = noiseRamp(gradient);
+  const hex = (n: number) => n.toString(16).padStart(2, '0');
+  return Array.from({ length: 256 }, (_, i) => {
+    const [r, g, b, a] = ramp.subarray(i * 4, i * 4 + 4);
+    const color = `#${hex(r)}${hex(g)}${hex(b)}`;
+    return {
+      at: i / 255,
+      color: a === 0 ? 'transparent' : a < 255 ? `${color}${hex(a)}` : color,
+    };
+  });
 }

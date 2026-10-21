@@ -242,7 +242,7 @@ export class PdfVectors {
       fill.type === 'radial'
         ? `${fine(Math.max(fill.rx, 0.01))} 0 0 ${fine(Math.max(fill.ry, 0.01))} ${n(fill.cx ?? 0)} ${n(fill.cy ?? 0)} cm `
         : '';
-    const fades = fill.stops.some((stop) => stop.color === 'transparent');
+    const fades = paintStops(fill.stops).some((stop) => stop.alpha < 1);
     const mask = fades
       ? `${this.softMask(`${stretch}${this.shading(fill, true)} sh`, bounds, 'Luminosity')} gs `
       : '';

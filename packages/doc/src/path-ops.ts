@@ -6,6 +6,7 @@ import {
   layerKindOf,
   layerStrokeOutline,
   mapPath,
+  NOISE_FILL_KEYS,
   type OffsetJoin,
   offsetPath,
   PATTERN_FILL_KEYS,
@@ -463,6 +464,7 @@ function fillKey(step: Step | undefined) {
       'fillStops',
       'fillAngle',
       ...RADIAL_FILL_KEYS,
+      ...NOISE_FILL_KEYS,
       ...PATTERN_FILL_KEYS,
     ].map((key) => props[key] ?? null),
     // Its appearance's more fills count too.

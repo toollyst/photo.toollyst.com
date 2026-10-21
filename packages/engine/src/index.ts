@@ -322,6 +322,7 @@ export {
 } from './core/measure';
 export type { PuppetMode } from './core/mls';
 export type { NoiseGradient } from './core/noise-gradient';
+export { noiseStops } from './core/noise-gradient';
 export {
   type ColorStop,
   colorAt,
@@ -747,6 +748,7 @@ export {
 export { NO_LUT } from './layers/lut/spec';
 export { MASK_PROPS, MODEL_MASKS, PICTURE_MASKS } from './layers/mask';
 export { MIXER_BANDS } from './layers/mixer/spec';
+export { NOISE_FILL_KEYS } from './layers/noise-gradient';
 export {
   ANCHOR_OPTIONS,
   ASPECT_OPTIONS,

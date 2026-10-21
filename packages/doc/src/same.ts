@@ -1,4 +1,9 @@
-import { layerKindOf, materialize, stableStringify } from '@photo/engine';
+import {
+  layerKindOf,
+  materialize,
+  NOISE_FILL_KEYS,
+  stableStringify,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
@@ -37,7 +42,13 @@ function propsOf(step: Step): Record<string, unknown> | null {
   return (layer?.props as Record<string, unknown> | undefined) ?? null;
 }
 
-const FILL_KEYS = ['fillStyle', 'fill', 'fillEnd', 'fillStops'];
+const FILL_KEYS = [
+  'fillStyle',
+  'fill',
+  'fillEnd',
+  'fillStops',
+  ...NOISE_FILL_KEYS,
+];
 
 /** A step's fill: a text's color, or a shape's or path's fill. */
 function fillOf(step: Step, props: Record<string, unknown>) {
