@@ -13,7 +13,10 @@ test('a replay fits a phone, the widest picture too', async ({ page }) => {
     await expectNoCutText(page, id);
   }
   await page.goto('/');
-  // Each chapter ends in a row of more samples, scrolled inside itself.
-  await expect(page.getByRole('list', { name: 'More samples' })).toHaveCount(3);
+  // The wall of every sample at the end stays inside the page.
+  await page.locator('#samples').scrollIntoViewIfNeeded();
+  await expect(
+    page.locator('#samples').getByRole('link', { name: 'A 3D esports logo' }),
+  ).toBeAttached();
   await expectNoHorizontalOverflow(page);
 });

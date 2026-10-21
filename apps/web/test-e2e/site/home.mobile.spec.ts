@@ -1,27 +1,26 @@
-import { expect, test } from '../fixtures';
+import { expect, expectNoHorizontalOverflow, test } from '../fixtures';
 
-test('on a phone, the app at work keeps the request above the picture and its words below', async ({
+test('on a phone, the story’s words sit above the picture, clear of it', async ({
   page,
 }) => {
   await page.goto('/');
-  const window = page.locator('.site-window-settle');
-  const request = window.locator('figure');
-  await request.scrollIntoViewIfNeeded();
-  await expect(request).toBeVisible();
-  await expect(request).toContainText('The request');
-  const words = window.locator('[data-glide="say"]').first();
-  await expect(words).toBeVisible();
-  // The box the pictures are drawn in sits between the request and the
-  // AI's first line.
-  const picture = window
-    .locator('img.object-contain')
-    .first()
-    .locator('xpath=..');
-  const drawn = await picture.boundingBox();
-  const asked = await request.boundingBox();
-  const said = await words.boundingBox();
-  expect(drawn && asked && said).toBeTruthy();
-  if (!drawn || !asked || !said) return;
-  expect(asked.y + asked.height).toBeLessThanOrEqual(drawn.y);
-  expect(drawn.y + drawn.height).toBeLessThanOrEqual(said.y);
+  await page.locator('section[data-part]').evaluate((story) => {
+    const top = story.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo(
+      0,
+      top + 0.5 * ((story as HTMLElement).offsetHeight - window.innerHeight),
+    );
+  });
+  const words = page.locator('section[data-part] li.visible');
+  await expect(words).toHaveCount(1);
+  const [told, stack] = [
+    await words.boundingBox(),
+    await page.locator('[data-stack]').boundingBox(),
+  ];
+  if (!told || !stack) throw new Error('no words or picture');
+  expect(told.y + told.height).toBeLessThanOrEqual(stack.y + 1);
+  expect(stack.y + stack.height).toBeLessThanOrEqual(
+    page.viewportSize()?.height ?? 0,
+  );
+  await expectNoHorizontalOverflow(page);
 });

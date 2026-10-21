@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import {
   expect,
   expectNoCutText,
@@ -6,9 +8,10 @@ import {
 } from '../fixtures';
 
 /*
- * The home page as the web ships it: the desktop app's page (the app at
- * work on the samples, chapters of samples, the two ways in, how an AI
- * connects, questions, the download to come), with no studio.
+ * The home page as the web ships it: the desktop app's page (a sample's
+ * picture coming apart into its layers, the two ways in, how an AI
+ * connects, questions, every sample on a wall and the download to come),
+ * with no studio.
  */
 
 test('the home page says what the app does, and that the download is coming', async ({
@@ -41,7 +44,10 @@ test('the home page says what the app does, and that the download is coming', as
     }),
   ).toBeAttached();
   await expect(
-    page.getByRole('heading', { name: 'To be continued.' }),
+    page.getByRole('heading', {
+      level: 2,
+      name: 'All made in the app. To be continued.',
+    }),
   ).toBeAttached();
   const jsonLd = await page
     .locator('script[type="application/ld+json"]')
@@ -74,104 +80,142 @@ test('the sitemap has no /desktop page, and llms.txt says the editor is the app'
   );
 });
 
-test('the app at work plays the sample picked, and leads to its whole replay', async ({
+/** Scrolls `fraction` (0–1) of the way through the layer story. */
+const scrollStory = (page: Page, fraction: number) =>
+  page.locator('section[data-part]').evaluate((story, along) => {
+    const top = story.getBoundingClientRect().top + window.scrollY;
+    const run = (story as HTMLElement).offsetHeight - window.innerHeight;
+    window.scrollTo(0, top + along * run);
+  }, fraction);
+
+test('scrolling, the picture comes apart and each layer is told in turn', async ({
   page,
   assets,
 }) => {
   await page.goto('/');
-  const samples = page.getByRole('group', { name: 'Samples' });
-  const first = samples.getByRole('button', {
-    name: 'A fashion magazine cover',
-  });
-  await expect(first).toHaveAttribute('aria-pressed', 'true');
-  // The app at work's comes first; each chapter's feature has its own.
-  const watch = page.getByRole('link', { name: 'Watch every step' }).first();
-  await expect(watch).toHaveAttribute('href', '/samples/magazine-cover');
+  const hero = page.getByRole('heading', { level: 1 });
+  await expect(hero).toBeVisible();
+  await scrollStory(page, 0.1);
+  await expect(
+    page.getByRole('heading', { name: 'Every step is a layer you can open.' }),
+  ).toBeVisible();
+  await expect(hero).toBeHidden();
+  // Each plane is a picture after a step, from our assets.
+  await expect.poll(() => assets).toContain('photo/replays/dusk-house/01.webp');
 
-  const brand = samples.getByRole('button', {
-    name: "A noodle shop's identity",
-  });
-  await brand.click();
-  await expect(brand).toHaveAttribute('aria-pressed', 'true');
-  await expect(first).toHaveAttribute('aria-pressed', 'false');
-  // Its pictures come from our assets, as it was recorded.
-  await expect
-    .poll(() => assets)
-    .toContain('photo/replays/noodle-brand/01.webp');
-  await expect(watch).toHaveAttribute('href', '/samples/noodle-brand');
-  await watch.click();
-  await expect(page).toHaveURL(/\/samples\/noodle-brand$/);
+  await scrollStory(page, 0.22);
+  const first = page.getByRole('heading', { level: 3, name: 'Open the house' });
+  await expect(first).toBeVisible();
+  await expect(page.getByText('Step 1 of 7')).toBeVisible();
+  await scrollStory(page, 0.55);
+  await expect(first).toBeHidden();
+  await expect(
+    page.getByRole('heading', { level: 3, name: 'Glow at the horizon' }),
+  ).toBeVisible();
+  await scrollStory(page, 0.99);
   await expect(
     page.getByRole('heading', {
-      level: 1,
-      name: "A noodle shop's identity, made by AI",
+      level: 3,
+      name: 'Lamps on, lawn out of the dark',
     }),
   ).toBeVisible();
+  // A file opened into a later layer, and a check, are no layers of their own.
+  await expect(
+    page.getByRole('heading', {
+      level: 3,
+      name: 'Open the dusk sky',
+      includeHidden: true,
+    }),
+  ).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole('link', { name: 'Watch every step' }).click();
+  await expect(page).toHaveURL(/\/samples\/dusk-house$/);
 });
 
-test('the app at work’s words sit under the picture, clear of it', async ({
+test('the story’s words sit beside the picture, clear of it', async ({
   page,
 }) => {
   for (const width of [1024, 1280, 1600]) {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
-    const window = page.locator('.site-window-settle');
-    const picture = window.locator('img').first().locator('xpath=..');
-    const words = window.locator('[aria-live="polite"]');
-    await expect(words).toBeVisible();
-    const [under, over] = [
-      await picture.boundingBox(),
+    await scrollStory(page, 0.36);
+    const words = page.locator('section[data-part] li.visible');
+    await expect(words).toHaveCount(1);
+    const [told, stack] = [
       await words.boundingBox(),
+      await page.locator('[data-stack]').boundingBox(),
     ];
-    if (!under || !over) throw new Error('no picture or words');
-    // The words start where the picture ends, so they never fade over it.
-    expect(over.y, `${width}`).toBeGreaterThanOrEqual(
-      under.y + under.height - 1,
-    );
+    if (!told || !stack) throw new Error('no words or picture');
+    expect(told.x + told.width, `${width}`).toBeLessThanOrEqual(stack.x + 1);
+    await expectNoCutText(page);
   }
 });
 
-test('a sample’s before and after sweeps once when it comes into view, then rests', async ({
+test('with less motion, every layer is listed under the hero and nothing moves', async ({
   page,
 }) => {
-  await page.goto('/');
-  const split = page
-    .getByRole('region', { name: 'Retouch, relight, remove. Just ask.' })
-    .getByRole('slider', { name: 'Before and after' });
-  await expect(split).toHaveValue('52');
-  // Where the handle goes, every frame for a while after it comes into view.
-  const seen = split.evaluate(
-    (input: HTMLInputElement) =>
-      new Promise<number[]>((done) => {
-        const values: number[] = [];
-        const until = performance.now() + 6000;
-        const look = () => {
-          values.push(Number(input.value));
-          if (performance.now() < until) requestAnimationFrame(look);
-          else done(values);
-        };
-        requestAnimationFrame(look);
-      }),
-  );
-  await split.scrollIntoViewIfNeeded();
-  // To one side, the other, and back.
-  const values = await seen;
-  expect(Math.min(...values)).toBeLessThan(40);
-  expect(Math.max(...values)).toBeGreaterThan(64);
-  await expect(split).toHaveValue('52');
-});
-
-test('a sample’s before and after moves by the keys', async ({ page }) => {
-  // Without the sweep, so the handle is where it rests.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const split = page
-    .getByRole('region', { name: 'Retouch, relight, remove. Just ask.' })
-    .getByRole('slider', { name: 'Before and after' });
-  await split.scrollIntoViewIfNeeded();
-  await expect(split).toHaveValue('52');
-  await split.focus();
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('ArrowLeft');
-  await expect(split).toHaveValue('50');
+  const story = page.locator('section[data-part]');
+  const layers = story.getByRole('heading', { level: 3 });
+  await expect(layers).toHaveCount(7);
+  await layers.last().scrollIntoViewIfNeeded();
+  await expect(layers.last()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+  await expect(story).toHaveAttribute('data-part', '-2');
+});
+
+test('the page ends on a wall of every sample, each leading to its replay', async ({
+  page,
+  assets,
+}) => {
+  await page.goto('/');
+  const wall = page.getByRole('region', {
+    name: 'All made in the app. To be continued.',
+  });
+  await page.getByRole('link', { name: 'Watch the samples' }).click();
+  await expect(wall).toBeInViewport();
+  // Each sample once for the reader; the drift's second run is for the eye.
+  const links = wall.getByRole('link');
+  await expect(links).toHaveCount(23);
+  await expect(
+    wall.getByText('23 samples · every step recorded'),
+  ).toBeVisible();
+  await expect(
+    wall.getByRole('link', { name: 'A 3D esports logo', exact: true }),
+  ).toHaveAttribute('href', '/samples/volt-3d');
+  await expect
+    .poll(() =>
+      assets.some((path) => path.startsWith('photo/replays/volt-3d/')),
+    )
+    .toBe(true);
+
+  // A mouse over the wall stops the drift, so a picture can be picked.
+  await wall.hover();
+  await expect
+    .poll(() =>
+      wall
+        .locator('.site-wall-row')
+        .first()
+        .evaluate((row) => row.getAnimations()[0]?.playState),
+    )
+    .toBe('paused');
+  // Any picture under the mouse, of any row.
+  const spot = await wall.locator('a').evaluateAll((all) => {
+    for (const link of all) {
+      const box = link.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      if (hit && link.contains(hit))
+        return { x, y, href: link.getAttribute('href') ?? '' };
+    }
+    return null;
+  });
+  if (!spot) throw new Error('no picture to pick');
+  await page.mouse.click(spot.x, spot.y);
+  await expect(page).toHaveURL(new RegExp(`${spot.href}$`));
+  await expect(
+    page.getByRole('heading', { level: 1, name: /, made by AI$/ }),
+  ).toBeVisible();
 });
