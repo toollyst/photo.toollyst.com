@@ -689,7 +689,7 @@ export function filledTemplate(
   const values: Record<string, string> = {
     name: facts.name,
     date: facts.today,
-    taken: facts.file?.taken?.slice(0, 10) ?? '',
+    taken: (facts.info?.taken ?? facts.file?.taken)?.slice(0, 10) ?? '',
     title: facts.info?.title ?? '',
     caption: facts.info?.caption ?? '',
     rating: facts.info?.rating ? String(facts.info.rating) : '',

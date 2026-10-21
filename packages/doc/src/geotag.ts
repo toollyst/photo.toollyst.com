@@ -1,4 +1,4 @@
-import { type GeoPoint, type LibraryItem, takenAt } from './library';
+import { type GeoPoint, type LibraryItem, takenOf } from './library';
 
 /*
  * Lightroom's tracklog (Map › Tracklog › Auto-Tag Photos): a GPX file a
@@ -104,7 +104,7 @@ export function geotagItems(
   const placed = new Map<string, GeoPoint>();
   for (const item of items) {
     if (item.info.location && !replace) continue;
-    const local = takenAt(item.file);
+    const local = takenOf(item.info, item.file);
     if (local === null) continue;
     const found = trackPlace(track, local - offset * 60_000);
     if (found) placed.set(item.id, found);

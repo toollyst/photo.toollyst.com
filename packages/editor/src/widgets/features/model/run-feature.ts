@@ -26,6 +26,7 @@ import {
   attachToPlane,
   type BlobInput,
   breakInstance,
+  type CaptureTimeChange,
   type ColorChange,
   type CompUses,
   type CurvatureInput,
@@ -280,6 +281,7 @@ import {
 } from '../../../features/sync-settings';
 import { transformAgain } from '../../../features/transform-again';
 import {
+  editCaptureTime,
   findPeopleInPhotos,
   forgetPerson,
   mergePeoplePersons,
@@ -420,6 +422,8 @@ export type FeatureInputs = {
     | { rename: { person: string; name: string } }
     | { merge: { from: string[]; into: string } }
     | { forget: string };
+  /** Lightroom's Edit Capture Time on photos (this one with none), in order. */
+  'capture-time': { ids?: string[]; change: CaptureTimeChange };
   /** Camera RAW's settings; what is left out stays. */
   'camera-raw': RawSettings;
   /** A font file to hold, or the id of one to let go (not while text uses it). */
@@ -856,6 +860,8 @@ const RUNNERS: Runners = {
     }
     return forgetPerson(input.forget);
   },
+  'capture-time': ({ photo }, { ids, change }) =>
+    editCaptureTime(ids ?? [photo.id], change),
   'camera-raw': ({ photo }, input) => developRawPhoto(photo.id, input),
   'font-files': ({ photo }, input) =>
     'file' in input

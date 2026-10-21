@@ -49,6 +49,12 @@ export type PhotoInfo = {
    * file says. Left out when they said nothing.
    */
   location?: GeoPoint;
+  /**
+   * When the person says it was taken (Lightroom's Edit Capture Time), as
+   * a camera writes it, "2026-09-29T18:35:12": over what its file says.
+   * Left out when they said nothing.
+   */
+  taken?: string;
 };
 
 /** A place on Earth, in degrees: north and east are positive. */
@@ -166,7 +172,16 @@ export function readInfo(raw: unknown): PhotoInfo {
     creator: textOf(raw.creator, INFO_TEXTS.creator),
     copyright: textOf(raw.copyright, INFO_TEXTS.copyright),
     ...located(readGeoPoint(raw.location)),
+    ...(readTaken(raw.taken) ? { taken: readTaken(raw.taken) as string } : {}),
   };
+}
+
+/** A capture time as kept, "2026-09-29T18:35:12"; null when it is none. */
+export function readTaken(raw: unknown): string | null {
+  if (!isString(raw) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(raw)) {
+    return null;
+  }
+  return Number.isFinite(Date.parse(`${raw}Z`)) ? raw : null;
 }
 
 const located = (location: GeoPoint | null) => (location ? { location } : {});
@@ -194,6 +209,8 @@ export type InfoChange = {
   copyright?: string | null;
   /** Where it was taken; null takes the person's place off (its file's shows). */
   location?: GeoPoint | null;
+  /** When it was taken ("2026-09-29T18:35:12"); null takes the person's off. */
+  taken?: string | null;
 };
 
 /** What is said about a photo after a change. */
@@ -216,6 +233,7 @@ export function changeInfo(info: PhotoInfo, change: InfoChange): PhotoInfo {
     if (change[key] !== undefined) next[key] = change[key];
   }
   if (change.location !== undefined) next.location = change.location;
+  if (change.taken !== undefined) next.taken = change.taken;
   return readInfo(next);
 }
 
@@ -329,6 +347,67 @@ export function takenAt(file: FileMetadata | null): number | null {
   return Number.isFinite(at) ? at : null;
 }
 
+/** When a photo was taken, in ms: when the person says, else when its file says. */
+export function takenOf(
+  info: Pick<PhotoInfo, 'taken'> | null | undefined,
+  file: FileMetadata | null,
+): number | null {
+  return takenAt(info?.taken ? { taken: info.taken } : file);
+}
+
+/** The capture time a photo shows: the person's, else its file's. */
+export const shownTaken = (
+  info: Pick<PhotoInfo, 'taken'> | null | undefined,
+  file: FileMetadata | null,
+): string | undefined => info?.taken ?? file?.taken;
+
+/**
+ * Lightroom's Edit Capture Time: set the first photo's time and move the
+ * others by as much (`to`), move them all (`shift`, minutes: a camera set
+ * to the wrong time zone), or take the person's times off (`revert`).
+ */
+export type CaptureTimeChange =
+  | { to: string }
+  | { shift: number }
+  | { revert: true };
+
+const asTaken = (ms: number) => new Date(ms).toISOString().slice(0, 19);
+
+/**
+ * The capture time each photo has after a change, in their order (the
+ * first is the one `to` sets); null takes the person's time off. A photo
+ * with no time at all takes `to` as it is, and is left out of a shift.
+ */
+export function captureTimes(
+  items: readonly Pick<LibraryItem, 'id' | 'info' | 'file'>[],
+  change: CaptureTimeChange,
+): Map<string, string | null> {
+  const times = new Map<string, string | null>();
+  if ('revert' in change) {
+    for (const item of items) if (item.info.taken) times.set(item.id, null);
+    return times;
+  }
+  let by: number;
+  if ('to' in change) {
+    const to = readTaken(change.to);
+    if (!to || !items.length) return times;
+    const first = takenOf(items[0].info, items[0].file);
+    by = first === null ? 0 : (takenAt({ taken: to }) as number) - first;
+    for (const item of items) {
+      const at = takenOf(item.info, item.file);
+      times.set(item.id, at === null ? to : asTaken(at + by));
+    }
+    return times;
+  }
+  by = Math.round(change.shift) * 60_000;
+  if (!Number.isFinite(by) || !by) return times;
+  for (const item of items) {
+    const at = takenOf(item.info, item.file);
+    if (at !== null) times.set(item.id, asTaken(at + by));
+  }
+  return times;
+}
+
 /** The rules a filter sets, each as a test of one photo. */
 function rulesOf(
   filter: PhotoFilter,
@@ -406,7 +485,7 @@ function rulesOf(
   }
   if (takenFrom !== undefined || takenTo !== undefined) {
     rules.push((item) => {
-      const at = takenAt(item.file);
+      const at = takenOf(item.info, item.file);
       return (
         at !== null &&
         (takenFrom === undefined || at >= takenFrom) &&

@@ -17,6 +17,7 @@ import {
   addCollection,
   COLOR_LABELS,
   type Collection,
+  captureTimes,
   collectionItems,
   collectWorks,
   type FileMetadata,
@@ -297,9 +298,53 @@ export function libraryTools(deps: Library & Editing & RecentWorks): Tool[] {
             .describe(
               'Where it was taken, over its file’s; "none" takes it off.',
             ),
+          taken: z
+            .union([
+              z
+                .string()
+                .regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/)
+                .describe('The first photo’s; the others move as much.'),
+              z.object({ shiftMinutes: z.number().int().min(-1440).max(1440) }),
+              z.literal('revert'),
+            ])
+            .nullable()
+            .optional()
+            .describe(
+              'Edit Capture Time, over its file’s: "YYYY-MM-DDTHH:MM:SS", a shift, or "revert".',
+            ),
         })
         .describe('Which photos, and what to say; null leaves a field.'),
-      run: async ({ ids, flag, label, location, ...rest }, context) => {
+      run: async ({ ids, flag, label, location, taken, ...rest }, context) => {
+        if (taken) {
+          // Each photo's own time: what it shows now, moved as asked.
+          const items = [];
+          for (const id of ids) {
+            const known = await deps.metadata(context, id);
+            if (known) items.push({ id, info: known.info, file: known.file });
+          }
+          const times = captureTimes(
+            items,
+            taken === 'revert'
+              ? { revert: true }
+              : typeof taken === 'string'
+                ? { to: taken }
+                : { shift: taken.shiftMinutes },
+          );
+          for (const [id, time] of times) {
+            await deps.setInfo(context, [id], { taken: time });
+          }
+          if (
+            flag === null &&
+            label === null &&
+            !location &&
+            Object.values(rest).every((value) => value === null)
+          ) {
+            return jsonResult({
+              changed: [...times.keys()],
+              taken: Object.fromEntries(times),
+            });
+          }
+        }
         const change: InfoChange = {};
         if (location) change.location = location === 'none' ? null : location;
         for (const [key, value] of Object.entries(rest)) {

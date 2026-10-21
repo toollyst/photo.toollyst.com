@@ -149,6 +149,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'installed-fonts': 'installed_fonts',
   'camera-raw': 'add_layer',
   actions: 'actions',
+  'capture-time': 'set_metadata',
   people: 'people',
   guides: 'guides',
   grid: 'guides',

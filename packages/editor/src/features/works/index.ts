@@ -4,6 +4,7 @@ export {
   collectionPhotos,
   collectPhotos,
   createCollection,
+  editCaptureTime,
   findPhotos,
   flagPhotos,
   geotagPhotos,

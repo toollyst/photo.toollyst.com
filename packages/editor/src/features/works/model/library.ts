@@ -1,7 +1,9 @@
 import {
   addCollection,
+  type CaptureTimeChange,
   type Collection,
   type ColorLabel,
+  captureTimes,
   changeInfo,
   collectionItems,
   collectWorks,
@@ -194,6 +196,26 @@ export async function geotagPhotos(
     await changePhotoInfo([id], { location });
   }
   return placed;
+}
+
+/**
+ * Lightroom's Edit Capture Time on photos, in the order given: the first
+ * set to a time and the others moved as much, all shifted (a time zone),
+ * or the person's times taken off. Kept with the work as what is said
+ * about it, never in the file. The new time by photo; null where taken off.
+ */
+export async function editCaptureTime(
+  ids: readonly string[],
+  change: CaptureTimeChange,
+): Promise<Map<string, string | null>> {
+  const all = new Map((await libraryPhotos()).map((item) => [item.id, item]));
+  const items = ids.flatMap((id) => {
+    const item = all.get(id);
+    return item ? [item] : [];
+  });
+  const times = captureTimes(items, change);
+  for (const [id, taken] of times) await changePhotoInfo([id], { taken });
+  return times;
 }
 
 /**

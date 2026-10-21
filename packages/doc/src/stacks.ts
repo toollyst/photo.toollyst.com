@@ -1,4 +1,4 @@
-import { type LibraryItem, takenAt } from './library';
+import { type LibraryItem, takenOf } from './library';
 
 /*
  * Lightroom's stacks: photos of one moment (a burst, brackets, takes of a
@@ -148,7 +148,7 @@ export function autoStack(
   const gap = Math.min(Math.max(seconds, 0), MAX_STACK_GAP) * 1000;
   const taken = items
     .filter((item) => !stackOf(stacks, item.id))
-    .map((item) => ({ id: item.id, at: takenAt(item.file) }))
+    .map((item) => ({ id: item.id, at: takenOf(item.info, item.file) }))
     .filter((item): item is { id: string; at: number } => item.at !== null)
     .sort((a, b) => a.at - b.at);
   const runs: string[][] = [];

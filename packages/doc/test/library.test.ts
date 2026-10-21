@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addCollection,
   type Collection,
+  captureTimes,
   changeInfo,
   collectionItems,
   collectWorks,
@@ -19,6 +20,7 @@ import {
   setSmartFilter,
   shownText,
   takenAt,
+  takenOf,
   withoutWorks,
 } from '../src';
 
@@ -300,5 +302,53 @@ describe('collections', () => {
         { id: 'b', name: 'B' },
       ]),
     ).toEqual([{ id: 'a', name: 'A', works: ['x'] }]);
+  });
+});
+
+describe('Edit Capture Time', () => {
+  const shots = [
+    item('a', { file: { taken: '2026-08-01T10:00:00' } }),
+    item('b', { file: { taken: '2026-08-01T10:05:30' } }),
+    item('c'),
+  ];
+
+  it('sets the first photo’s time and moves the others by as much', () => {
+    const times = captureTimes(shots, { to: '2026-08-01T19:00:00' });
+    expect(Object.fromEntries(times)).toEqual({
+      a: '2026-08-01T19:00:00',
+      b: '2026-08-01T19:05:30',
+      // A photo with no time takes the time given.
+      c: '2026-08-01T19:00:00',
+    });
+    expect(captureTimes(shots, { to: 'tomorrow' }).size).toBe(0);
+  });
+
+  it('shifts every time by a time zone, across midnight', () => {
+    const times = captureTimes(shots, { shift: -11 * 60 });
+    expect(Object.fromEntries(times)).toEqual({
+      a: '2026-07-31T23:00:00',
+      b: '2026-07-31T23:05:30',
+    });
+  });
+
+  it('the person’s time is the one finding and naming read, until reverted', () => {
+    const info = changeInfo(NO_INFO, { taken: '2026-08-02T08:00:00' });
+    expect(info.taken).toBe('2026-08-02T08:00:00');
+    const moved = item('a', {
+      info,
+      file: { taken: '2026-08-01T10:00:00' },
+    });
+    expect(takenOf(moved.info, moved.file)).toBe(Date.UTC(2026, 7, 2, 8));
+    expect(
+      filterItems([moved], { takenFrom: Date.UTC(2026, 7, 2) }, NOW),
+    ).toHaveLength(1);
+    expect(Object.fromEntries(captureTimes([moved], { revert: true }))).toEqual(
+      {
+        a: null,
+      },
+    );
+    expect(changeInfo(info, { taken: null })).not.toHaveProperty('taken');
+    // Only a camera's own form is kept.
+    expect(readInfo({ taken: '2026-08-02' })).not.toHaveProperty('taken');
   });
 });

@@ -511,6 +511,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'capture-time',
+    name: 'Edit capture time',
+    description:
+      'When photos were taken: the first set to a time and the others moved as much, all shifted for a time zone, or back to their files’.',
+    on: 'photo',
+    group: 'library',
+    use: 'bar',
+  },
+  {
     id: 'people',
     name: 'People',
     description:

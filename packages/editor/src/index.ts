@@ -272,6 +272,7 @@ export {
   collectionPhotos,
   collectPhotos,
   createCollection,
+  editCaptureTime,
   expandPhotoStack,
   findPeopleInPhotos,
   findPhotos,

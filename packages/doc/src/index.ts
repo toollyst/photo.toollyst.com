@@ -427,9 +427,11 @@ export {
 // finding photos and collections; snapshots; syncing chosen settings.
 export {
   addCollection,
+  type CaptureTimeChange,
   COLOR_LABELS,
   type Collection,
   type ColorLabel,
+  captureTimes,
   changeInfo,
   cleanKeyword,
   collectionItems,
@@ -459,11 +461,14 @@ export {
   readFilter,
   readGeoPoint,
   readInfo,
+  readTaken,
   removeCollection,
   renameCollection,
   setSmartFilter,
+  shownTaken,
   shownText,
   takenAt,
+  takenOf,
   uniqueKeywords,
   withoutWorks,
 } from './library';
