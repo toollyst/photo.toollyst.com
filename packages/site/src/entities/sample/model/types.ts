@@ -20,5 +20,10 @@ export type Sample = {
   height: number;
   /** The widest step's width over height: the replay's stage fits it. */
   widest: number;
+  /**
+   * Its own before and after of one photo (`before.webp`, `after.webp`):
+   * several photos' steps show sheets, not the one photo compared.
+   */
+  compare?: boolean;
   steps: readonly SampleStep[];
 };

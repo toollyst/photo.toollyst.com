@@ -13,6 +13,17 @@ export const stepImage = (sample: Sample, index: number): string =>
 export const finalImage = (sample: Sample): string =>
   stepImage(sample, sample.steps.length - 1);
 
+/** One photo as it was and as it came out, the same photo at the same size. */
+export const compareImages = (
+  sample: Sample,
+): { before: string; after: string } =>
+  sample.compare
+    ? {
+        before: assetUrl(`photo/replays/${sample.id}/before.webp`),
+        after: assetUrl(`photo/replays/${sample.id}/after.webp`),
+      }
+    : { before: stepImage(sample, 0), after: finalImage(sample) };
+
 export const sampleById = (id: string): Sample | undefined =>
   SAMPLES.find((sample) => sample.id === id);
 

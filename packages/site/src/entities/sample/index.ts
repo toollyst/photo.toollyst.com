@@ -6,6 +6,7 @@ export {
 export { sampleMeta } from './lib/meta';
 export {
   checksOf,
+  compareImages,
   finalImage,
   sampleById,
   samplePath,

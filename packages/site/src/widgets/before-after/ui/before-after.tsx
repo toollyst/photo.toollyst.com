@@ -6,11 +6,11 @@ import { cn } from '@photo/ui/lib/utils';
 import { ChevronsLeftRightIcon } from 'lucide-react';
 import { useState } from 'react';
 
-import { finalImage, type Sample, stepImage } from '../../../entities/sample';
+import { compareImages, type Sample } from '../../../entities/sample';
 
 /**
  * A sample before and after: the photo as it was opened under the finished
- * one, a handle between them to drag (a slider underneath, so keys and
+ * one (of several photos, one of them), a handle between them to drag (a slider underneath, so keys and
  * readers move it too).
  */
 export function BeforeAfter({
@@ -22,6 +22,7 @@ export function BeforeAfter({
 }) {
   const t = useT();
   const [split, setSplit] = useState(52);
+  const { before, after } = compareImages(sample);
   return (
     <div
       className={cn(
@@ -30,7 +31,7 @@ export function BeforeAfter({
       )}
     >
       <Image
-        src={finalImage(sample)}
+        src={after}
         alt={t('{title}, after', { title: t(sample.title) })}
         fill
         unoptimized
@@ -41,7 +42,7 @@ export function BeforeAfter({
         style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
       >
         <Image
-          src={stepImage(sample, 0)}
+          src={before}
           alt={t('{title}, before', { title: t(sample.title) })}
           fill
           unoptimized
