@@ -119,6 +119,7 @@ import {
   type SliceInput,
   type SprayInput,
   type StraightenWay,
+  type StrokePathInput,
   type SymbolismInput,
   type SyncPart,
   saveComp,
@@ -141,6 +142,7 @@ import {
   straightenAlong,
   straightenWarp,
   strokeEdge,
+  strokePath,
   type ThreeDChange,
   type TraceRequest,
   type TrackChange,
@@ -638,6 +640,8 @@ export type FeatureInputs = {
     | { unlink: true };
   curvature: CurvatureInput;
   'line-tools': LineToolInput;
+  /** The brush along the chosen shapes' outlines; `ids` when given, else those chosen. */
+  'stroke-path': Omit<StrokePathInput, 'ids'> & { ids?: string[] };
   pencil: PencilInput;
   'path-eraser': PathDrag & { ids?: string[] };
   'smooth-tool': PathDrag & { smooth?: number; ids?: string[] };
@@ -1212,6 +1216,12 @@ const RUNNERS: Runners = {
     );
   },
   curvature: ({ photo }, input) => drawCurvature(photo.id, input),
+  'stroke-path': (context, { ids, ...input }) => {
+    const named = ids ?? placedOf(context);
+    return edit(context.photo.id, (now, others) =>
+      strokePath(now, { ...input, ids: named }, layerFrame(now), others),
+    );
+  },
   'line-tools': ({ photo }, input) =>
     edit(photo.id, (now, others) =>
       drawLines(now, input, layerFrame(now), others),

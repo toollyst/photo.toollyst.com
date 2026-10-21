@@ -790,6 +790,11 @@ export {
   unstack,
 } from './stacks';
 export {
+  pathStrokes,
+  type StrokePathInput,
+  strokePath,
+} from './stroke-path';
+export {
   fontForFamily,
   importSvgLayers,
   type PointText,

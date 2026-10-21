@@ -348,6 +348,9 @@ export const features: Messages = {
   Spiral: '나선',
   'Rectangular grid': '사각형 격자',
   'Polar grid': '극좌표 격자',
+  'Stroke path': '패스 획',
+  'Draws the brush along its outline, as strokes on a paint layer that stay strokes; it can fade in and out as a pen pressed.':
+    '윤곽을 따라 브러시로 칠합니다. 칠 레이어에 획으로 남아 나중에 고칠 수 있고, 펜으로 누른 것처럼 처음과 끝을 가늘게 할 수 있습니다.',
   'Path eraser': '패스 지우개',
   'Takes away the parts of paths a drag passes over: a closed path opens there, an open one may fall in pieces.':
     '끌고 지나간 곳의 패스를 지웁니다. 닫힌 패스는 그곳에서 열리고, 열린 패스는 여러 조각이 될 수 있습니다.',

@@ -813,6 +813,15 @@ const EDITS: readonly Feature[] = [
     applies: (photo, { shape }) => isShapeStep(stepOf(photo, shape)),
   },
   {
+    id: 'stroke-path',
+    name: 'Stroke path',
+    description:
+      'Draws the brush along its outline, as strokes on a paint layer that stay strokes; it can fade in and out as a pen pressed.',
+    on: 'shape',
+    group: 'path',
+    use: 'edit',
+  },
+  {
     id: 'edit-points',
     name: 'Edit points',
     description: 'Adds, moves, removes and joins the path’s points.',

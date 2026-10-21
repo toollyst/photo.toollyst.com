@@ -373,6 +373,13 @@ export {
   smoothPath,
 } from './core/path-ops';
 export { erasePathAlong, smoothPathAlong } from './core/path-tools';
+export {
+  type PathWalk,
+  type Polyline,
+  polylineOf,
+  walkLine,
+  walkPath,
+} from './core/path-walk';
 export { PATTERNS, type PatternName } from './core/pattern';
 export {
   PERSPECTIVE_EXTENT,
@@ -462,6 +469,7 @@ export {
   BRUSH_TEXTURES,
   DUAL_BLENDS,
   LIQUIFY_MODES,
+  MAX_POINTS as MAX_STROKE_POINTS,
   normalizeBrush,
   normalizeStroke,
   TEXTURE_MODES,

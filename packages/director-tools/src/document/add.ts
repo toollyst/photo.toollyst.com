@@ -22,9 +22,11 @@ import {
   type PhotoDocument,
   pencilFlow,
   RAW_TOOL,
+  type StrokePathInput,
   shaperFlow,
   smoothPaths,
   sprayLayerSymbols,
+  strokePath,
 } from '@photo/doc';
 import {
   type FormValues,
@@ -135,7 +137,7 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
     }),
     tool({
       name: 'paint',
-      title: 'Paint with a brush',
+      title: 'Paint',
       description:
         'Paints brush strokes, as Photoshop’s Brush tool with its Brush Settings: the tip (hardness, roundness, angle, spacing), flow and opacity, jitter, scatter, color dynamics, pen pressure, texture, wet edges, blend; a pencil is aliased. Onto the paint layer given, or new paint on a layer. Returns its stepId.',
       scope: 'propose',
@@ -207,6 +209,15 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             .describe(
               'Line tools: arc slope (−100 in–100 out, 50 round), closed, alongY; spiral decay %, segments (quarter turns), clockwise; grid rows, columns, their skews, frame; polar_grid rings, spokes, their skews; fill what closes.',
             ),
+          along: z
+            .object({
+              ids: z.array(z.string().min(1)).min(1).max(100),
+              simulatePressure: z.boolean().optional(),
+            })
+            .nullish()
+            .describe(
+              'Stroke Path: the brush drawn along the outlines of these shapes and paths (stepIds, or layers for theirs) instead; strokes[0] gives size and color (its points any two numbers). simulatePressure fades each in and out.',
+            ),
           symbols: z
             .object({
               action: z
@@ -273,7 +284,17 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
         })
         .describe('Where to paint, the brush and the strokes.'),
       run: async (
-        { photoId, stepId, layerId, brush, vector, lines, symbols, strokes },
+        {
+          photoId,
+          stepId,
+          layerId,
+          brush,
+          vector,
+          lines,
+          along,
+          symbols,
+          strokes,
+        },
         context,
       ) => {
         if (symbols) {
@@ -508,6 +529,41 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             throw new Error(`The photo keeps no brush ${brush.preset}.`);
           const { preset: _preset, ...rest } = brush;
           tip = { ...kept.style, ...rest };
+        }
+        if (along) {
+          const { id, frame } = photoOf(deps, context, photoId).photo;
+          const [{ size, color }] = strokes;
+          return edit(
+            context,
+            id,
+            (photo, others) => {
+              const made = strokePath(
+                stepId
+                  ? photo
+                  : layerId
+                    ? onLayer(photo, layerId)
+                    : unselected(photo),
+                {
+                  ids: along.ids,
+                  color: color ?? '#000000',
+                  size,
+                  ...(tip ? { brush: tip as StrokePathInput['brush'] } : {}),
+                  simulatePressure: along.simulatePressure === true,
+                  ...(stepId ? { into: stepId } : {}),
+                },
+                frame,
+                others,
+              );
+              if (!made && stepId) {
+                throw new Error(
+                  `${stepId} is not a paint layer, or nothing named has an outline.`,
+                );
+              }
+              return made;
+            },
+            added,
+            { unchanged: 'Nothing named is a shape or path.' },
+          );
         }
         const given = strokes
           .map(({ points, size, color, erase, pressure }) =>

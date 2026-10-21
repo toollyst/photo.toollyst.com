@@ -781,6 +781,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Photoshop’s Stroke Path, pressure simulated',
+    tool: 'paint',
+    names: ['along', 'simulatePressure'],
+  },
+  {
     what: 'the Symbol Sprayer and the symbolism tools',
     tool: 'paint',
     names: ['symbols', '"spray"', '"scrunch"', '"stain"', '"screen"'],
