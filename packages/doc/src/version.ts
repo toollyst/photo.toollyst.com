@@ -34,6 +34,7 @@ import type { ScreenScale } from './export-settings';
 import { lightOf } from './global-light';
 import { graphicLook } from './graphic-style';
 import type { LiveBlend } from './live-blend';
+import type { ObjectsOnPath } from './objects-on-path';
 import { cleanParents } from './read';
 
 /*
@@ -328,7 +329,42 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...slicesOf(kept.slices, kept.sliceScales),
     ...lightOf(kept.light),
     ...liveBlendsOf(kept.blends),
+    ...onPathOf(kept.onPath),
   };
+}
+
+/** Things on paths as kept: a path, their ids and how they sit. */
+function onPathOf(kept: unknown): Pick<DocumentLayout, 'onPath'> {
+  const onPath = namedOf<ObjectsOnPath>(kept, (item) => {
+    const ids = item.ids;
+    const frame = item.frame;
+    if (
+      typeof item.path !== 'string' ||
+      !Array.isArray(ids) ||
+      !ids.length ||
+      !ids.every((id) => typeof id === 'string') ||
+      !isObject(frame) ||
+      !finite(frame.width) ||
+      !finite(frame.height)
+    ) {
+      return null;
+    }
+    const turns = Array.isArray(item.turns) ? item.turns : [];
+    return {
+      id: item.id as string,
+      path: item.path,
+      ids: ids as string[],
+      start: finite(item.start) ? Math.min(100, Math.max(0, item.start)) : 0,
+      rotate: item.rotate === true,
+      align:
+        item.align === 'top' || item.align === 'bottom' ? item.align : 'center',
+      turns: (ids as string[]).map((_, i) =>
+        finite(turns[i]) ? (turns[i] as number) : 0,
+      ),
+      frame: { width: frame.width, height: frame.height },
+    };
+  });
+  return onPath.length ? { onPath } : {};
 }
 
 const BLEND_SPACINGS = ['smooth', 'steps', 'distance'];

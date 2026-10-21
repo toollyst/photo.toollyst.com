@@ -554,6 +554,14 @@ export {
   straightenAlong,
 } from './measure';
 export {
+  changeOnPath,
+  type ObjectsOnPath,
+  type OnPathOptions,
+  objectsOnPathOf,
+  putOnPath,
+  releaseFromPath,
+} from './objects-on-path';
+export {
   isStrokedStep,
   knifeFlow,
   type MadePiece,

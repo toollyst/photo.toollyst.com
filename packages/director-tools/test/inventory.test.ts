@@ -251,6 +251,8 @@ const CAPABILITIES: {
     what: 'lay several out in a grid, a row, a column or a circle, or center them',
     tool: 'arrange',
     names: [
+      '"path"',
+      '"release"',
       '"grid"',
       '"row"',
       '"column"',

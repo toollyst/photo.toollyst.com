@@ -7,6 +7,8 @@ import {
   alignSteps,
   arrangeSteps,
   placedBounds,
+  putOnPath,
+  releaseFromPath,
   transformEach,
   transformSteps,
 } from '@photo/doc';
@@ -210,7 +212,7 @@ export function placeTools(deps: Editing): Tool[] {
       name: 'arrange',
       title: 'Arrange several',
       description:
-        'Lays boxed items out at once, each id one item (a layer’s groupId moves what is on it): "grid", "row" or "column" in the order given, "circle" evenly round (first at the top, clockwise), "center" together as they sit. Each keeps its shape, shrunk only to fit. Units: 0–1 of the photo. One undo.',
+        'Lays boxed items out at once, each id one item (a layer’s groupId moves what is on it): "grid", "row" or "column" in the order given, "circle" evenly round (first at the top, clockwise), "center" together as they sit. Each keeps its shape, shrunk only to fit. "path" (Illustrator’s Objects on Path): evenly along the path layer `path`, kept there as it or they change (start: % along; turn: with the path; align start/end: top/bottom edge on it); "release" frees them. Units: 0–1 of the photo. One undo.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -218,7 +220,15 @@ export function placeTools(deps: Editing): Tool[] {
           photoId: PhotoId,
           ids: Ids('The items, in order.'),
           how: z
-            .enum(['grid', 'row', 'column', 'circle', 'center'])
+            .enum([
+              'grid',
+              'row',
+              'column',
+              'circle',
+              'center',
+              'path',
+              'release',
+            ])
             .describe('The layout.'),
           within: z
             .array(z.number())
@@ -258,13 +268,72 @@ export function placeTools(deps: Editing): Tool[] {
             .boolean()
             .nullable()
             .describe('circle: turn each to face out; null: no.'),
+          path: z
+            .string()
+            .min(1)
+            .nullish()
+            .describe('path: the path (or shape) layer’s stepId.'),
         })
         .describe('The items, and how to lay them out.'),
       run: async (
-        { photoId, ids, how, within, gap, columns, align, radius, start, turn },
+        {
+          photoId,
+          ids,
+          how,
+          within,
+          gap,
+          columns,
+          align,
+          radius,
+          start,
+          turn,
+          path,
+        },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
+        if (how === 'release') {
+          return edit(
+            context,
+            photo.id,
+            (document) => releaseFromPath(document, ids[0]),
+            undefined,
+            { unchanged: `${ids[0]} is on no path.` },
+          );
+        }
+        if (how === 'path') {
+          if (!path) throw new Error('Give the path layer’s stepId (path).');
+          return edit(
+            context,
+            photo.id,
+            (document) =>
+              putOnPath(
+                document,
+                {
+                  ids,
+                  path,
+                  ...(start != null ? { start } : {}),
+                  ...(turn != null ? { rotate: turn } : {}),
+                  ...(align
+                    ? {
+                        align:
+                          align === 'start'
+                            ? ('top' as const)
+                            : align === 'end'
+                              ? ('bottom' as const)
+                              : ('center' as const),
+                      }
+                    : {}),
+                },
+                photo.frame,
+              ),
+            undefined,
+            {
+              unchanged:
+                'Nothing went on it: give items with a box, unlocked, and a path or shape with a length.',
+            },
+          );
+        }
         const arrangement: Arrangement =
           how === 'grid'
             ? { kind: how, columns: columns ?? undefined }

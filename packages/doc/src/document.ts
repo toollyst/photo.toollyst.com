@@ -14,6 +14,7 @@ import type {
 
 import type { ScreenScale } from './export-settings';
 import type { LiveBlend } from './live-blend';
+import type { ObjectsOnPath } from './objects-on-path';
 
 /** One engine layer on a photo (`layer:<kind>`) and its values. */
 export type Step = ToolRequest & {
@@ -205,6 +206,8 @@ export type DocumentLayout = {
   light?: { angle: number; altitude: number };
   /** Illustrator's live blends: the steps between two ends, made again when either changes. */
   blends?: LiveBlend[];
+  /** Illustrator's Objects on Path: things kept spread along a path. */
+  onPath?: ObjectsOnPath[];
 };
 
 /**

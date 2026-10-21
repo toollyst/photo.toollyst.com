@@ -88,6 +88,7 @@ import {
   normalizeSlideshowSettings,
   normalizeWebGallerySettings,
   type OffsetSettings,
+  type OnPathOptions,
   type PatchMode,
   type PathDrag,
   type PathPointEdit,
@@ -98,9 +99,11 @@ import {
   PRINT_TEMPLATES,
   type PuppetPin,
   paintFace,
+  putOnPath,
   putTextInShape,
   putTextOnPath,
   type RawSettings,
+  releaseFromPath,
   releaseLivePaint,
   releasePerspective,
   removeArtboard,
@@ -693,6 +696,8 @@ export type FeatureInputs = {
   'transform-each': EachTransform;
   'transform-again': { copy?: boolean } | undefined;
   arrange: { how: Arrangement; options?: ArrangeOptions };
+  /** On the path `path` (the others chosen go on it); `release` frees them. */
+  'objects-on-path': ({ path: string } & OnPathOptions) | { release: true };
   combine: { op: PathOp | PathfinderOp };
   'make-live-paint': undefined;
   'live-blend': LiveBlendInput | undefined;
@@ -1323,6 +1328,22 @@ const RUNNERS: Runners = {
     const ids = severalOf(context);
     return edit(context.photo.id, (now) =>
       arrangeSteps(now, ids, how, options),
+    );
+  },
+  'objects-on-path': (context, input) => {
+    const ids = severalOf(context);
+    if ('release' in input) {
+      return edit(context.photo.id, (now) =>
+        releaseFromPath(now, ids[0] ?? ''),
+      );
+    }
+    const { path, ...options } = input;
+    return edit(context.photo.id, (now) =>
+      putOnPath(
+        now,
+        { ids: ids.filter((id) => id !== path), path, ...options },
+        layerFrame(now),
+      ),
     );
   },
   combine: (context, { op }) =>

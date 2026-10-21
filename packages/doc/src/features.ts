@@ -1310,6 +1310,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'objects-on-path',
+    name: 'Objects on path',
+    description:
+      'Spreads them evenly along a path and keeps them there as it or they change, turned with it if asked.',
+    on: 'several',
+    group: 'arrange',
+    use: 'edit',
+  },
+  {
     id: 'combine',
     name: 'Combine shapes',
     description:

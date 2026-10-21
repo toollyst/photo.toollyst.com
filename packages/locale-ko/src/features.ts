@@ -367,6 +367,9 @@ export const features: Messages = {
   'A scrub between two open ends of paths joins them.':
     '패스의 열린 두 끝 사이를 문지르면 둘을 잇습니다.',
   'Liquify tools': '유동화 도구',
+  'Objects on path': '패스 위 개체',
+  'Spreads them evenly along a path and keeps them there as it or they change, turned with it if asked.':
+    '패스를 따라 고르게 늘어놓고, 패스나 개체가 바뀌어도 그 위에 둡니다. 원하면 패스 방향으로 돌립니다.',
   Blend: '블렌드',
   'Steps between two shapes, paths or texts, made again whenever either changes: smooth color, a number of steps or one every so far, along a straight way or a path.':
     '두 모양·패스·글자 사이의 단계입니다. 어느 한쪽이 바뀌면 다시 만들어지고, 매끄러운 색상·단계 수·간격으로, 곧은 길이나 패스를 따라 놓입니다.',
