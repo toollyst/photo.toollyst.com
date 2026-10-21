@@ -1,8 +1,9 @@
 import { freeformField } from '../core/freeform-gradient';
-import type {
-  Fill,
-  GradientStop,
-  PatternArtwork,
+import {
+  type Fill,
+  type GradientStop,
+  type PatternArtwork,
+  paintStops,
 } from '../core/paint-geometry';
 import { type PatternTiling, tilingRepeat } from '../core/pattern-tiling';
 import { MITER_LIMIT } from '../core/stroke-style';
@@ -28,15 +29,29 @@ import {
 
 type Ctx = OffscreenCanvasRenderingContext2D;
 
-const stop = (color: string) =>
-  color === 'transparent' ? 'rgba(0,0,0,0)' : color;
+/** `#rrggbb` at `alpha`, as a canvas reads it. */
+const rgba = (color: string, alpha: number) => {
+  const [r, g, b] = [1, 3, 5].map((at) =>
+    Number.parseInt(color.slice(at, at + 2), 16),
+  );
+  return `rgba(${r},${g},${b},${Math.round(alpha * 1000) / 1000})`;
+};
 
-/** A gradient through its colors, in order along it (0–1). */
+/**
+ * A gradient through its colors, in order along it (0–1). A canvas mixes
+ * them unpremultiplied, so a clear stop takes its neighbour's color (as SVG
+ * and PDF do): fading to clear does not go dark on the way.
+ */
 export function withStops(
   gradient: CanvasGradient,
   stops: readonly GradientStop[],
 ) {
-  for (const each of stops) gradient.addColorStop(each.at, stop(each.color));
+  for (const each of paintStops(stops)) {
+    gradient.addColorStop(
+      each.at,
+      each.alpha === 1 ? each.color : rgba(each.color, each.alpha),
+    );
+  }
   return gradient;
 }
 
