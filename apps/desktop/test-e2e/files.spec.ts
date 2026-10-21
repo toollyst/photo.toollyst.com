@@ -8,12 +8,14 @@ import {
   answerDialogs,
   closeSettings,
   connectClaudeCode,
+  drawingPdf,
   expect,
   leaveConnect,
   openConnections,
   openPhotos,
   photoName,
   solidPhoto,
+  standInPdfJs,
   test,
 } from './fixtures';
 
@@ -96,6 +98,38 @@ test('inside an allowed folder files open and save without asking', async ({
     'open: A folder Claude Code may use',
     'save: Claude Code wants to save a file',
   ]);
+});
+
+test('a PDF opens a photo a page, and the agent is told every page', async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  await standInPdfJs(app);
+  const folder = mkdtempSync(join(tmpdir(), 'agent-folder-'));
+  writeFileSync(join(folder, 'book.pdf'), drawingPdf(3));
+  const { url, token } = await connectClaudeCode(page, 'Make changes');
+  await leaveConnect(page);
+  await answerDialogs(app, { open: [folder], save: null });
+  await allowFolder(app, page, folder);
+
+  const agent = await connectHttp(url, token);
+  const opened = await agent.callTool('open_file', {
+    path: join(folder, 'book.pdf'),
+  });
+  expect(opened.isError, JSON.stringify(opened.content)).toBeFalsy();
+  const said = JSON.parse((opened.content as { text: string }[])[0].text) as {
+    photoId: string;
+    pages: string[];
+  };
+  expect(said.pages).toHaveLength(3);
+  expect(said.photoId).toBe(said.pages[0]);
+  const listed = await agent.callTool('list_photos', {});
+  const { photos } = JSON.parse(
+    (listed.content as { text: string }[])[0].text,
+  ) as { photos: { photoId: string }[] };
+  for (const id of said.pages) {
+    expect(photos.some((each) => each.photoId === id)).toBe(true);
+  }
 });
 
 test('anywhere else the person decides in the dialog, or says no', async ({

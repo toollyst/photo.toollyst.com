@@ -16,17 +16,23 @@ export function filesDeps(
     photos,
     async openFile(context, path) {
       const file = await host.openFile(context.caller.client.id, path);
-      const [photoId] = await openPhotoFiles([
+      const opened = await openPhotoFiles([
         new File([file.data as Uint8Array<ArrayBuffer>], file.name, {
           type: file.type,
         }),
       ]);
+      const [photoId] = opened;
       if (!photoId) throw new Error(`${file.name} could not be opened.`);
       toast.add({
         title: `${context.caller.client.name} opened a file`,
         description: shortenMiddle(file.path),
       });
-      return { photoId, path: file.path };
+      // A PDF opens a photo a page.
+      return {
+        photoId,
+        path: file.path,
+        ...(opened.length > 1 ? { pages: opened } : {}),
+      };
     },
     async saveFile(context, photoId, path, saveFor, format) {
       const { blob } = await exportedFile(photoId, saveFor, format);

@@ -18,11 +18,14 @@ import { PhotoId, photoOf } from '../document/target';
 import { type FileFormat, FileFormatInput, SaveFor } from '../render/provider';
 
 export type FilesDeps = PhotoAccess & {
-  /** Reads the file through the app and opens it as a photo. */
+  /**
+   * Reads the file through the app and opens it as a photo; a PDF as a
+   * photo a page, every page's id in `pages`.
+   */
   openFile(
     context: ToolContext,
     path: string,
-  ): Promise<{ photoId: string; path: string }>;
+  ): Promise<{ photoId: string; path: string; pages?: string[] }>;
   /** Writes the photo's finished file through the app. */
   saveFile(
     context: ToolContext,
@@ -45,7 +48,7 @@ export const createFilesProvider = (deps: FilesDeps): Provider => ({
       name: 'open_file',
       title: 'Open a photo from this computer',
       description:
-        'Opens a photo (or a .cube color look, a .toollyst project or a .psd or .svg file with their layers) from a path on this computer, as a new photo. The app reads it for you: at once inside the folders the person allowed for you (Connections), otherwise the person is shown the open dialog at that path and decides; if they cancel, this fails. Returns the photo’s id and the path actually opened.',
+        'Opens a photo (or a .cube color look, a .toollyst project, a .psd or .svg file with their layers, or a .pdf or .ai file, a photo a page) from a path on this computer, as a new photo. The app reads it for you: at once inside the folders the person allowed for you (Connections), otherwise the person is shown the open dialog at that path and decides; if they cancel, this fails. Returns the photo’s id (a PDF’s first page; pages: every page’s) and the path actually opened.',
       scope: 'propose',
       readOnly: false,
       input: z.object({ path: Path }).describe('The file to open.'),

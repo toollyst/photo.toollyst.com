@@ -1,6 +1,6 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import {
   test as base,
@@ -288,4 +288,57 @@ export async function closeSettings(page: Page) {
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('button', { name: 'Close' }).click();
   await expect(settings).toBeHidden();
+}
+
+/** A PDF of `pages` pages, each a red square on 150 × 100 points, as a drawing app writes it. */
+export function drawingPdf(pages = 1) {
+  const content = '1 0 0 rg 20 20 60 60 re f';
+  // The catalog, the page tree, then a page and its drawing for each.
+  const kids = Array.from({ length: pages }, (_, n) => `${3 + 2 * n} 0 R`);
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages} >>`,
+    ...Array.from({ length: pages }, (_, n) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 150 100] /Contents ${4 + 2 * n} 0 R >>`,
+      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    ]).flat(),
+  ];
+  let pdf = '%PDF-1.4\n';
+  const at: number[] = [];
+  for (const [index, body] of objects.entries()) {
+    at.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
+  }
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of at)
+    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return pdf;
+}
+
+/**
+ * pdf.js and its worker from node_modules, in place of jsDelivr. As in the
+ * app, whose pages are not on the web, the worker can't be started from
+ * the CDN's address: it is served only to a fetch.
+ */
+export async function standInPdfJs(app: ElectronApplication) {
+  const pdfjs = dirname(require.resolve('pdfjs-dist/package.json'));
+  const library = readFileSync(join(pdfjs, 'build/pdf.js'), 'utf8');
+  const worker = readFileSync(join(pdfjs, 'build/pdf.worker.min.js'), 'utf8');
+  await app
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/pdfjs-dist@*/**', (route) => {
+      const isWorker = route.request().url().includes('pdf.worker');
+      if (isWorker && route.request().resourceType() !== 'fetch') {
+        return route.abort();
+      }
+      return route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: isWorker
+          ? worker
+          : `const module = { exports: {} };\nconst exports = module.exports;\n${library}\nexport default module.exports;`,
+      });
+    });
 }
