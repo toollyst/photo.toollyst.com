@@ -59,6 +59,8 @@ const SEAM_COLOR = 0.06;
  * at all, or the rest's tint); a new sky's own clouds change everywhere.
  */
 const STEADY = 0.03;
+/** How far (Oklab a, b) the quieter side's color may have moved: a tint. */
+const TINT = 0.05;
 /** Seam pixels a block needs: more than a crisp edge's line of them. */
 const SEAM_PIXELS = 64;
 /** The most regions said of each. */
@@ -162,8 +164,8 @@ const distance = (lab: Float32Array, p: number, other: Float32Array, q = p) =>
  * How differently the two sides of a soft seam through `p` changed, or 0
  * when there is none: the photo even from `a` to `b`, the sides changed
  * differently, in color too (a new sky beside the old one, tinted or not),
- * `p` part way between, and the quieter side changed alike `side` away
- * along the seam one way or the other.
+ * `p` part way between, and the quieter side only tinted, and changed
+ * alike `side` away along the seam one way or the other.
  */
 function seamAt(
   now: Lab,
@@ -198,6 +200,13 @@ function seamAt(
   const t = along / apart;
   if (t <= 0.2 || t >= 0.8) return 0;
   const quiet = changedA < changedB ? a : b;
+  // Its color is the photo's, at most tinted: a new sky's glow, straight
+  // across, has colors of its own either side.
+  const tinted = Math.hypot(
+    now.lab[quiet * 3 + 1] - was.lab[quiet * 3 + 1],
+    now.lab[quiet * 3 + 2] - was.lab[quiet * 3 + 2],
+  );
+  if (tinted > TINT) return 0;
   return steady(now, was, quiet, side) ? Math.sqrt(apart) : 0;
 }
 

@@ -130,6 +130,15 @@ describe('quality', () => {
       return purple.map((c, i) => c + ([190, 140, 175][i] - c) * t);
     });
     expect(qualityOf(clouds, photo).seam).toEqual([]);
+    // Nor does its glow on the horizon, a band straight across: both sides
+    // are its own colors.
+    const glow = changed(purple, 36, 60);
+    const sunset = picture((_x, y) => {
+      const t = Math.max(0, Math.min(1, (y - 36) / 24));
+      return purple.map((c, i) => c + ([235, 140, 80][i] - c) * t);
+    });
+    expect(qualityOf(glow, photo).seam).toHaveLength(1);
+    expect(qualityOf(sunset, photo).seam).toEqual([]);
   });
 
   test('pictures of other sizes say nothing', () => {
