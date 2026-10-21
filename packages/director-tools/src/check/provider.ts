@@ -112,6 +112,7 @@ const RANK = [
   'broken-word',
   'contrast',
   'halo',
+  'seam',
   'flattened',
   'overlap',
   'edge',
@@ -234,7 +235,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
       name: 'check',
       title: 'Check by numbers',
       description:
-        'The photo as it comes out (proposals too) by numbers: text past its box or cut, items over text, low contrast, items near/off edges or artboards, halos, flattened texture (each an `area`); main colors, tones, print dpi, gamut. By step id.',
+        'The photo as it comes out (proposals too) by numbers: text past its box or cut, items over text, low contrast, items near/off edges, artboards, halos, seams, flattened texture (each an `area`); colors, tones, print dpi, gamut. By step id.',
       scope: 'read',
       readOnly: true,
       input: z.object({
@@ -329,7 +330,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
             }
           }
         }
-        // Halos and flattened texture: against the photo before its layers.
+        // Halos, seams and flattened texture: against the photo before its layers.
         const before = photoOnly(document);
         if (before) {
           const [after, was] = await Promise.all(
@@ -340,9 +341,12 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
               ),
             ),
           );
-          const { halo, flattened } = qualityOf(after, was);
+          const { halo, flattened, seam } = qualityOf(after, was);
           for (const { area, amount } of halo) {
             findings.push({ issue: 'halo', area: { ...area }, off: amount });
+          }
+          for (const { area, amount } of seam) {
+            findings.push({ issue: 'seam', area: { ...area }, change: amount });
           }
           for (const { area, amount } of flattened) {
             findings.push({

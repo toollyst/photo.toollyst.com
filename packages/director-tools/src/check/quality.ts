@@ -1,16 +1,23 @@
 // What a retoucher looks for zoomed in, by numbers: where the picture as it
 // comes out has an edge whose color is not between its two sides (a halo:
 // the old sky along a roof, a sharpening rim, a fringe round a cut-out),
-// and where it has lost the photo's own texture with its color kept (skin
-// or a wall smoothed flat). Both read against the photo before its layers,
-// so what the photo had is not counted. Pure functions over RGBA bytes.
+// where it has lost the photo's own texture with its color kept (skin or a
+// wall smoothed flat), and where a change stops softly in the middle of a
+// part the photo had even (a seam: a new sky that ends short of the
+// horizon, a grade fading out across a wall). All read against the photo
+// before its layers, so what the photo had is not counted. Pure functions
+// over RGBA bytes.
 
 import { oklabOf, type Pixels, type Rect } from '@photo/engine';
 
 /** A part of the picture with a problem, 0–1, and how bad. */
 export type QualityRegion = { area: Rect; amount: number };
 
-export type Quality = { halo: QualityRegion[]; flattened: QualityRegion[] };
+export type Quality = {
+  halo: QualityRegion[];
+  flattened: QualityRegion[];
+  seam: QualityRegion[];
+};
 
 /** The side of a block the picture is judged in, in pixels. */
 const BLOCK = 32;
@@ -35,6 +42,23 @@ const KEPT = 0.4;
 /** Mean lightness and color changes past which a block is new, not flattened. */
 const NEW_LIGHT = 0.1;
 const NEW_COLOR = 0.05;
+/**
+ * How far either side of a seam it is read, of the shorter side (a seam can
+ * be a few pixels wide or a fifth of the picture), and at least in pixels.
+ */
+const SEAM_REACHES = [0.02, 0.06, 0.12];
+const SEAM_LEAST = 8;
+/** How even (Oklab) the photo is across a seam. */
+const EVEN = 0.03;
+/** The least change (Oklab) on a seam's changed side, and in color (a, b) alone: a shadow only darkens. */
+const SEAM_CHANGE = 0.12;
+const SEAM_COLOR = 0.06;
+/** The most of that change its other side has: as good as unchanged. */
+const SEAM_KEPT = 0.25;
+/** A seam's pixels changed at least this much (Oklab): part way. */
+const SEAM_SOME = 0.2 * SEAM_CHANGE;
+/** Seam pixels a block needs: more than a crisp edge's line of them. */
+const SEAM_PIXELS = 64;
 /** The most regions said of each. */
 const MOST = 3;
 
@@ -125,6 +149,37 @@ function offLine(
   return most;
 }
 
+const distance = (lab: Float32Array, p: number, other: Float32Array, q = p) =>
+  Math.hypot(
+    lab[p * 3] - other[q * 3],
+    lab[p * 3 + 1] - other[q * 3 + 1],
+    lab[p * 3 + 2] - other[q * 3 + 2],
+  );
+
+/**
+ * How much the color changed on the changed side of a soft seam through
+ * `p` across (dx, dy), or 0 when there is none: the photo even from `a` to
+ * `b`, one side as good as unchanged, the other changed in color too, and
+ * `p` part way between.
+ */
+function seamAt(now: Lab, was: Lab, p: number, a: number, b: number): number {
+  if (!now.seen[a] || !now.seen[b] || !was.seen[a] || !was.seen[b]) return 0;
+  if (distance(was.lab, a, was.lab, b) > EVEN) return 0;
+  if (distance(was.lab, p, was.lab, a) > EVEN) return 0;
+  const ca = distance(now.lab, a, was.lab);
+  const cb = distance(now.lab, b, was.lab);
+  const most = Math.max(ca, cb);
+  if (most < SEAM_CHANGE || Math.min(ca, cb) > SEAM_KEPT * most) return 0;
+  const side = ca > cb ? a : b;
+  const color = Math.hypot(
+    now.lab[side * 3 + 1] - was.lab[side * 3 + 1],
+    now.lab[side * 3 + 2] - was.lab[side * 3 + 2],
+  );
+  if (color < SEAM_COLOR) return 0;
+  const cp = distance(now.lab, p, was.lab);
+  return cp > 0.2 * most && cp < 0.8 * most ? most : 0;
+}
+
 /** Flagged blocks joined where they touch, the biggest first, as parts of the picture. */
 function regionsOf(
   flagged: Float32Array,
@@ -197,7 +252,7 @@ function regionsOf(
 export function qualityOf(result: Pixels, photo: Pixels): Quality {
   const { width, height } = result;
   if (width !== photo.width || height !== photo.height || width < 8) {
-    return { halo: [], flattened: [] };
+    return { halo: [], flattened: [], seam: [] };
   }
   const now = labOf(result);
   const was = labOf(photo);
@@ -209,6 +264,15 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
   const texture = new Float32Array(columns * rows * 2);
   const change = new Float32Array(columns * rows * 2);
   const counted = new Float32Array(columns * rows);
+  const seams = new Float32Array(columns * rows);
+  const seamChange = new Float32Array(columns * rows);
+  const reaches = [
+    ...new Set(
+      SEAM_REACHES.map((share) =>
+        Math.max(SEAM_LEAST, Math.round(share * Math.min(width, height))),
+      ),
+    ),
+  ];
   for (let y = 1; y < height - 1; y++) {
     for (let x = 1; x < width - 1; x++) {
       const p = y * width + x;
@@ -234,6 +298,23 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
         now.lab[p * 3 + 2] - was.lab[p * 3 + 2],
       );
       counted[block] += 1;
+      // A seam, across or down: every other pixel each way is enough, and
+      // only where the color changed.
+      if (!(x & 1) && !(y & 1) && distance(now.lab, p, was.lab) > SEAM_SOME) {
+        let seam = 0;
+        for (const reach of reaches) {
+          if (!seam && x >= reach && x < width - reach) {
+            seam = seamAt(now, was, p, p - reach, p + reach);
+          }
+          if (!seam && y >= reach && y < height - reach) {
+            seam = seamAt(now, was, p, p - reach * width, p + reach * width);
+          }
+        }
+        if (seam) {
+          seams[block] += 4;
+          seamChange[block] += 4 * seam;
+        }
+      }
       // A halo is judged where the photo had an edge too: an edge made new
       // (text, a shadow, a stroke) is meant.
       const [gx, gy] = gradientAt(now.lab, width, x, y);
@@ -253,7 +334,9 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
   }
   const halo = new Float32Array(columns * rows);
   const flat = new Float32Array(columns * rows);
+  const seamed = new Float32Array(columns * rows);
   for (let b = 0; b < columns * rows; b++) {
+    if (seams[b] >= SEAM_PIXELS) seamed[b] = (seamChange[b] / seams[b]) * 100;
     if (halos[b] >= HALO_PIXELS && halos[b] >= HALO_SHARE * edges[b]) {
       halo[b] = (off[b] / halos[b]) * 100;
     }
@@ -276,6 +359,9 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
       ({ area, amount }) => ({ area, amount: Math.round(amount) }),
     ),
     flattened: regionsOf(flat, columns, rows, width, height, 2).map(
+      ({ area, amount }) => ({ area, amount: Math.round(amount) }),
+    ),
+    seam: regionsOf(seamed, columns, rows, width, height, 2).map(
       ({ area, amount }) => ({ area, amount: Math.round(amount) }),
     ),
   };

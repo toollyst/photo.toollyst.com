@@ -88,11 +88,43 @@ describe('quality', () => {
     expect(qualityOf(smooth, smooth).flattened).toEqual([]);
   });
 
+  test('a soft seam where a change stops in an even part of the photo is said; a crisp one, a shadow or a real edge is not', () => {
+    const grey = [200, 202, 205];
+    const purple = [70, 40, 110];
+    const photo = picture(() => grey);
+    // The new color over the top, fading out over rows `from` to `to`.
+    const changed = (to: number[], from: number, until: number) =>
+      picture((_x, y) => {
+        const t = Math.max(0, Math.min(1, (y - from) / (until - from)));
+        return to.map((c, i) => c + (grey[i] - c) * t);
+      });
+    const { seam } = qualityOf(changed(purple, 36, 60), photo);
+    expect(seam).toHaveLength(1);
+    // As wide as a fifth of the picture, too.
+    expect(qualityOf(changed(purple, 30, 66), photo).seam).toHaveLength(1);
+    expect(seam[0].area.width).toBe(1);
+    expect(seam[0].area.y).toBeLessThan(36 / H);
+    expect(seam[0].area.y + seam[0].area.height).toBeGreaterThan(60 / H);
+    // A crisp edge (a shape, a letter) is meant.
+    expect(qualityOf(changed(purple, 47, 48), photo).seam).toEqual([]);
+    // A soft shadow only darkens: its color is the photo's.
+    expect(qualityOf(changed([120, 121, 123], 36, 60), photo).seam).toEqual([]);
+    // Where the photo had an edge the change may stop softly.
+    const horizon = picture((_x, y) => (y < 48 ? grey : [90, 95, 100]));
+    const sky = picture((_x, y) => {
+      const t = Math.max(0, Math.min(1, (y - 40) / 16));
+      const below = y < 48 ? grey : [90, 95, 100];
+      return purple.map((c, i) => c + (below[i] - c) * t);
+    });
+    expect(qualityOf(sky, horizon).seam).toEqual([]);
+  });
+
   test('pictures of other sizes say nothing', () => {
     const small = { width: 4, height: 4, data: new Uint8ClampedArray(64) };
     expect(qualityOf(small, edge([0, 0, 0], [255, 255, 255]))).toEqual({
       halo: [],
       flattened: [],
+      seam: [],
     });
   });
 });
