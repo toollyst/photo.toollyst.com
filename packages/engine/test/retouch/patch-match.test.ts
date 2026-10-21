@@ -41,6 +41,31 @@ describe('inpaint', () => {
     expect(channel(filled, 25, 25, 2)).toBe(200);
   });
 
+  it('takes patches only from the sampling area', () => {
+    const [w, h] = [128, 64];
+    const blue: [number, number, number] = [10, 120, 200];
+    const image = picture(w, h, (x) => (x < 64 ? stripes(x) : blue));
+    const hole = boxHole(w, h, { x: 20, y: 24, width: 16, height: 16 });
+    const meanRed = (filled: ReturnType<typeof inpaint>) => {
+      let sum = 0;
+      for (let y = 24; y < 40; y++) {
+        for (let x = 20; x < 36; x++) sum += channel(filled, x, y, 0);
+      }
+      return sum / 256;
+    };
+    // Around it, the stripes.
+    expect(meanRed(inpaint(image, hole, { seed: 2 }))).toBeGreaterThan(100);
+    // The stripes left out: only the blue to sample.
+    const avoid = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < 64; x++) avoid[y * w + x] = 1;
+    }
+    const filled = inpaint(image, hole, { seed: 2, avoid });
+    expect(meanRed(filled)).toBeLessThan(30);
+    // Outside the hole nothing changes.
+    expect(channel(filled, 2, 2)).toBe(stripes(2)[0]);
+  });
+
   it('gives the same fill for the same seed', () => {
     const image = picture(80, 80, (x, y) => [
       (x * 37 + y * 11) % 256,

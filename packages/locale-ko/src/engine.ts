@@ -664,6 +664,15 @@ export const engine: Messages = {
   'How far around the area the texture fill takes texture from, in times its size. The model picks its own.':
     '질감 채우기가 질감을 가져오는 범위이며, 영역 크기의 배수입니다. 모델은 범위를 스스로 정합니다.',
   'Another number gives another fill.': '숫자를 바꾸면 다르게 채웁니다.',
+  'Sampling area': '샘플링 영역',
+  'Where the texture fill takes texture from: all around the area, only where you paint, or around it but not where you paint. The model picks its own.':
+    '질감 채우기가 질감을 가져오는 곳입니다: 영역 둘레 전체, 칠한 곳만, 칠한 곳을 뺀 둘레. 모델은 스스로 정합니다.',
+  'All around': '둘레 전체',
+  'Only where painted': '칠한 곳만',
+  'Not where painted': '칠한 곳 빼고',
+  'Sampling strokes': '샘플링 획',
+  'Paint on the photo where the fill takes texture from, or where it must not.':
+    '사진 위에 질감을 가져올 곳이나 가져오지 않을 곳을 칠하세요.',
   'Filling the area…': '영역 채우는 중…',
   // patch
   Patch: '패치',

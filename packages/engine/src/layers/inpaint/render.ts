@@ -1,5 +1,6 @@
 import { createCanvas } from '../../render/canvas';
 import { type MaskValues, maskOf } from '../../render/mask';
+import { paintStrokes } from '../../render/mask-shapes';
 import { alphaOf, canvasOf, samplePicture } from '../../render/retouch';
 import { inpaint as fill } from '../../retouch/patch-match';
 import { boundsOf, clipBox } from '../../retouch/pixels';
@@ -59,6 +60,12 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
     ? regions.boxes.map((box, i) => ({ box, label: i + 1 }))
     : [{ box: bounds, label: 0 }];
   const source = samplePicture(input, props.sample, context);
+  // Photoshop's sampling area: where the texture fill may take texture.
+  const painted =
+    !byModel && props.sampling !== 'auto' && props.samplingStrokes.length
+      ? paintedArea(props.samplingStrokes, width, height)
+      : null;
+  const paintedBox = painted && boundsOf(painted, width, height);
   // Where each fill reads from: the picture with the fills before it.
   const [work, workContext] =
     parts.length > 1 ? createCanvas(width, height) : [null, null];
@@ -67,15 +74,19 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
     const room = Math.ceil(
       Math.max(box.width, box.height) * (byModel ? MODEL_AROUND : props.around),
     );
+    const around = byModel
+      ? squareAround(box, room, width, height)
+      : {
+          x: box.x - room,
+          y: box.y - room,
+          width: box.width + 2 * room,
+          height: box.height + 2 * room,
+        };
     const area = clipBox(
-      byModel
-        ? squareAround(box, room, width, height)
-        : {
-            x: box.x - room,
-            y: box.y - room,
-            width: box.width + 2 * room,
-            height: box.height + 2 * room,
-          },
+      // Only where painted: reaching to it, however far.
+      props.sampling === 'include' && paintedBox
+        ? union(around, paintedBox)
+        : around,
       width,
       height,
     );
@@ -84,12 +95,15 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
     cropContext.drawImage(work ?? source, -area.x, -area.y);
     const picture = cropContext.getImageData(0, 0, area.width, area.height);
     const own = new Uint8Array(area.width * area.height);
+    const avoid = painted ? new Uint8Array(own.length) : undefined;
+    const keepOut = props.sampling === 'include' ? 0 : 1;
     for (let y = 0; y < area.height; y++) {
-      const from = (y + area.y) * width + area.x;
+      const from: number = (y + area.y) * width + area.x;
       for (let x = 0; x < area.width; x++) {
         const at = from + x;
         own[y * area.width + x] =
           hole[at] && (!regions || regions.labels[at] === label) ? 1 : 0;
+        if (avoid && painted?.[at] === keepOut) avoid[y * area.width + x] = 1;
       }
     }
     const cropped = {
@@ -99,7 +113,7 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
     };
     const filled = byModel
       ? await modelFill(cropped, own, context.status)
-      : fill(cropped, own, { seed: props.seed });
+      : fill(cropped, own, { seed: props.seed, avoid });
     // Only the fill: the rest stays clear, over the photo as it is.
     for (let i = 0; i < own.length; i++) {
       if (!own[i]) filled.data[i * 4 + 3] = 0;
@@ -112,6 +126,37 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
   if (work) work.width = 0;
   return out;
 };
+
+/** Where brush strokes (0–1, sizes in % of the short side) paint: 1, else 0. */
+function paintedArea(
+  strokes: Parameters<typeof paintStrokes>[1],
+  width: number,
+  height: number,
+): Uint8Array {
+  const [canvas, context] = createCanvas(width, height);
+  paintStrokes(context, strokes, width, height);
+  const { data } = context.getImageData(0, 0, width, height);
+  canvas.width = 0;
+  const painted = new Uint8Array(width * height);
+  for (let i = 0; i < painted.length; i++) {
+    painted[i] = data[i * 4 + 3] > 127 ? 1 : 0;
+  }
+  return painted;
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** The box holding both. */
+function union(a: Box, b: Box): Box {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+}
 
 /**
  * A square around the hole, `room` past its longer side, moved (not cut)

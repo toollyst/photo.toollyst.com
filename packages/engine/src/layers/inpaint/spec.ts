@@ -37,6 +37,24 @@ export const inpaint = defineLayer({
       unit: '×',
       slider: true,
     }),
+    sampling: prop.select({
+      label: 'Sampling area',
+      hint: 'Where the texture fill takes texture from: all around the area, only where you paint, or around it but not where you paint. The model picks its own.',
+      options: [
+        { value: 'auto', label: 'All around' },
+        { value: 'include', label: 'Only where painted' },
+        { value: 'exclude', label: 'Not where painted' },
+      ],
+      default: 'auto',
+      visible: (values) => values.fill !== 'model',
+    }),
+    samplingStrokes: prop.strokes({
+      label: 'Sampling strokes',
+      hint: 'Paint on the photo where the fill takes texture from, or where it must not.',
+      default: [],
+      visible: (values) =>
+        values.fill !== 'model' && values.sampling !== 'auto',
+    }),
     seed: prop.number({
       label: 'Variation',
       hint: 'Another number gives another fill.',

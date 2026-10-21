@@ -38,24 +38,35 @@ type Level = {
   /** RGBA as numbers, so votes average without rounding. */
   image: Float32Array;
   hole: Uint8Array;
+  /** Where no patch may come from (1), past the hole. */
+  avoid: Uint8Array | null;
 };
 
-function levelOf(pixels: Pixels, hole: Uint8Array): Level {
+function levelOf(
+  pixels: Pixels,
+  hole: Uint8Array,
+  avoid: Uint8Array | null,
+): Level {
   return {
     width: pixels.width,
     height: pixels.height,
     image: Float32Array.from(pixels.data),
     hole,
+    avoid,
   };
 }
 
-/** Half the size: hole where any child is, the average of the children elsewhere. */
+/**
+ * Half the size: hole where any child is, the average of the children
+ * elsewhere; kept from where any child is.
+ */
 function halve(level: Level): Level {
-  const { width, height, image, hole } = level;
+  const { width, height, image, hole, avoid } = level;
   const w = Math.ceil(width / 2);
   const h = Math.ceil(height / 2);
   const out = new Float32Array(w * h * 4);
   const outHole = new Uint8Array(w * h);
+  const outAvoid = avoid ? new Uint8Array(w * h) : null;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const at = y * w + x;
@@ -69,6 +80,7 @@ function halve(level: Level): Level {
           if (sx >= width) continue;
           const i = sy * width + sx;
           if (hole[i]) inHole = true;
+          if (outAvoid && avoid?.[i]) outAvoid[at] = 1;
           for (let c = 0; c < 4; c++) out[at * 4 + c] += image[i * 4 + c];
           n++;
         }
@@ -77,13 +89,21 @@ function halve(level: Level): Level {
       for (let c = 0; c < 4; c++) out[at * 4 + c] /= n;
     }
   }
-  return { width: w, height: h, image: out, hole: outHole };
+  return { width: w, height: h, image: out, hole: outHole, avoid: outAvoid };
 }
 
-/** Centers of patches wholly inside the picture and outside the hole. */
+/**
+ * Centers of patches wholly inside the picture, outside the hole and
+ * outside what is not to be sampled.
+ */
 function sourcesOf(level: Level): Uint8Array {
-  const { width, height, hole } = level;
-  const near = dilate(hole, width, height, R);
+  const { width, height, hole, avoid } = level;
+  let off = hole;
+  if (avoid) {
+    off = new Uint8Array(hole.length);
+    for (let i = 0; i < off.length; i++) off[i] = hole[i] | avoid[i];
+  }
+  const near = dilate(off, width, height, R);
   const valid = new Uint8Array(width * height);
   for (let y = R; y < height - R; y++) {
     for (let x = R; x < width - R; x++) {
@@ -278,12 +298,14 @@ function smoothFill(level: Level) {
 /**
  * `picture` with the pixels where `hole` is set (1) rebuilt from the rest
  * of it. Give a box of the photo with some room around the hole: the fill
- * takes its texture from anywhere in it. The same seed gives the same fill.
+ * takes its texture from anywhere in it but `avoid` (1 where not to sample:
+ * Photoshop's sampling area, the other way round). The same seed gives the
+ * same fill.
  */
 export function inpaint(
   picture: Pixels,
   hole: Uint8Array,
-  options: { seed?: number } = {},
+  options: { seed?: number; avoid?: Uint8Array } = {},
 ): Pixels {
   const data = new Uint8ClampedArray(picture.data);
   const { width, height } = picture;
@@ -292,7 +314,7 @@ export function inpaint(
 
   // Levels from full size down to a hole a dozen or so pixels across, while
   // there is room for patches around it.
-  const levels = [levelOf(picture, hole)];
+  const levels = [levelOf(picture, hole, options.avoid ?? null)];
   for (;;) {
     const last = levels[levels.length - 1];
     const box = boundsOf(last.hole, last.width, last.height);
