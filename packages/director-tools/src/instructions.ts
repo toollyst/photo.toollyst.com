@@ -32,5 +32,5 @@ export const DIRECTOR_INSTRUCTIONS = [
   'Lay out with photo.arrange({ ids, how: "grid"|"row"|"column"|"circle"|"center" }) and photo.align({ ids, how }), not by computing them.',
   'help() lists methods and topics; help("addLayer"), help("layer:text") or help("<words>") give exact arguments.',
   'Modes: Suggest changes: edits wait for the person; Make changes: they apply, each undoable; Look only: nothing changes. A refused call says which.',
-  'Then check: finds text overflowing, clipped, overlapping or hard to read. render_photo returns a picture (after a series of edits, or a region); export gives the file. Results carry photo and step ids: reuse them.',
+  'Then check (text overflowing, clipped, overlapping, hard to read). render_photo the whole, then a region at a time (edges, windows, sky), fixing each there: selection refine in a box, brushed masks. export gives the file. Results carry ids: reuse them.',
 ].join('\n');
