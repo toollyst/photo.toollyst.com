@@ -18,6 +18,7 @@ import { clouds } from './clouds/spec';
 import { collage } from './collage/spec';
 import { colorBalance } from './color-balance/spec';
 import { colorGrading } from './color-grading/spec';
+import { colorize } from './colorize/spec';
 import { contentAwareScale } from './content-aware-scale/spec';
 import { convertProfile } from './convert-profile/spec';
 import { crop } from './crop/spec';
@@ -195,6 +196,7 @@ export const layerSpecs = {
   patch,
   dodge,
   denoise,
+  colorize,
   sharpen,
   'noise-reduction': noiseReduction,
   'point-color': pointColor,

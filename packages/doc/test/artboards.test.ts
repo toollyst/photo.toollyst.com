@@ -419,6 +419,29 @@ describe('canvas size', () => {
     expect(moved.invert).toBe(true);
   });
 
+  it('keeps Colorize’s focal points on their pixels, a gradient’s in its box', () => {
+    const how = {
+      from: { width: 100, height: 100 },
+      to: { width: 200, height: 200 },
+      at: { x: 100, y: 100 },
+    };
+    const points = [{ x: 0, y: 1, color: '#ff0000', spread: 40 }];
+    expect(
+      reframeValue(
+        { type: 'colorPoints', label: '', default: [], whole: true },
+        points,
+        how,
+      ),
+    ).toEqual([{ x: 0.5, y: 1, color: '#ff0000', spread: 20 }]);
+    expect(
+      reframeValue(
+        { type: 'colorPoints', label: '', default: [] },
+        points,
+        how,
+      ),
+    ).toBe(points);
+  });
+
   it('keeps the box a change is made within on its pixels', () => {
     const moved = reframeArea(
       {

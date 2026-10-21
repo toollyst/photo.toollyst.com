@@ -1133,8 +1133,18 @@ export function propInput(spec: PropSpec): z.ZodType | null {
       return z
         .array(
           z.object({
-            x: z.number().min(0).max(1).describe('Across, 0–1 of the box.'),
-            y: z.number().min(0).max(1).describe('Down, 0–1 of the box.'),
+            x: z
+              .number()
+              .min(0)
+              .max(1)
+              .describe(
+                `Across, 0–1 of the ${spec.whole ? 'picture' : 'box'}.`,
+              ),
+            y: z
+              .number()
+              .min(0)
+              .max(1)
+              .describe(`Down, 0–1 of the ${spec.whole ? 'picture' : 'box'}.`),
             color: z
               .string()
               .regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/)

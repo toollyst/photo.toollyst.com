@@ -207,7 +207,15 @@ export type ColorMeshProp = Base<ColorMesh> & { type: 'colorMesh' };
  * A freeform gradient's colors (Illustrator's), each at a place in the box
  * (0–1) reaching out as far as its spread (`FreeformPoint`).
  */
-export type ColorPointsProp = Base<FreeformPoint[]> & { type: 'colorPoints' };
+export type ColorPointsProp = Base<FreeformPoint[]> & {
+  type: 'colorPoints';
+  /**
+   * At places of the whole picture (Colorize's focal points), not of a
+   * box, their spread a share of its shorter side: they move with the
+   * picture when the canvas changes size around it.
+   */
+  whole?: boolean;
+};
 
 /**
  * Colors kept at points (`LivePaintMark`, 0–1 of the box), as Live Paint

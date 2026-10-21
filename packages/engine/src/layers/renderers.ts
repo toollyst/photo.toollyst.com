@@ -18,6 +18,7 @@ import { renderClouds } from './clouds/render';
 import { renderCollage } from './collage/render';
 import { renderColorBalance } from './color-balance/render';
 import { renderColorGrading } from './color-grading/render';
+import { renderColorize } from './colorize/render';
 import { renderContentAwareScale } from './content-aware-scale/render';
 import { renderConvertProfile } from './convert-profile/render';
 import { renderCrop } from './crop/render';
@@ -200,6 +201,7 @@ export const renderers: {
   patch: renderPatch,
   dodge: renderDodge,
   denoise: renderDenoise,
+  colorize: renderColorize,
   sharpen: renderSharpen,
   'noise-reduction': renderNoiseReduction,
   'point-color': renderPointColor,

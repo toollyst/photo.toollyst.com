@@ -676,6 +676,34 @@ export const engine: Messages = {
   'Reducing noise…': '노이즈 줄이는 중…',
   'Couldn’t load the noise reduction model. Check your connection and try again.':
     '노이즈 줄이기 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
+  // colorize
+  'Brings color to a black-and-white photo with an AI model that runs on the device, keeping its light and detail; focal points color parts by hand.':
+    '기기에서 실행되는 AI 모델로 흑백 사진에 색을 입히고 밝기와 디테일은 지킵니다. 초점은 원하는 곳을 손으로 칠합니다.',
+  'Auto color image': '자동 색상',
+  'The model picks the colors. Off, the photo keeps its own and only the focal points color it.':
+    '모델이 색을 고릅니다. 끄면 사진의 원래 색이 남고 초점만 색을 입힙니다.',
+  'Focal points': '초점',
+  'Colors you put at places: each colors what is near it and of a like tone, as far as its spread (a share of the shorter side).':
+    '원하는 자리에 놓는 색입니다. 근처에서 비슷한 밝기인 곳을 퍼짐(짧은 변에 대한 비율)만큼 칠합니다.',
+  'Less is grayer; more, twice as colorful.':
+    '낮추면 회색에 가깝고, 높이면 두 배까지 선명해집니다.',
+  'Cyan / Red': '시안 / 빨강',
+  'Moves the colors toward cyan or red.': '색을 시안이나 빨강 쪽으로 옮깁니다.',
+  'Magenta / Green': '마젠타 / 초록',
+  'Moves the colors toward magenta or green.':
+    '색을 마젠타나 초록 쪽으로 옮깁니다.',
+  'Yellow / Blue': '노랑 / 파랑',
+  'Moves the colors toward yellow or blue.':
+    '색을 노랑이나 파랑 쪽으로 옮깁니다.',
+  'Color artifact reduction': '색 얼룩 줄이기',
+  'Smooths the model’s colors so stray blotches go.':
+    '모델이 고른 색을 부드럽게 해 군데군데 생긴 얼룩을 없앱니다.',
+  'Loading the colorize model…': '색 입히기 모델 불러오는 중…',
+  'Coloring…': '색 입히는 중…',
+  'Couldn’t load the colorize model. Check your connection and try again.':
+    '색 입히기 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
+  'This colorize model is not supported.':
+    '지원하지 않는 색 입히기 모델입니다.',
   'Dodge & burn': '닷지 및 번',
   'Lightens (dodge) or darkens (burn) where you brush, or takes color out or adds it (sponge). Strokes build up.':
     '칠한 곳을 밝게(닷지) 또는 어둡게(번) 하거나, 색을 빼거나 더합니다(스펀지). 획이 겹치면 더 강해집니다.',

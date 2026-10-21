@@ -3,6 +3,7 @@ import {
   type AreaShape,
   editRequest,
   type FieldPin,
+  type FreeformPoint,
   fitAspect,
   getLayerSpec,
   type Line,
@@ -159,6 +160,15 @@ export function reframeValue(
           ? mark
           : { ...mark, width: round(mark.width * scale) },
       );
+    }
+    case 'colorPoints': {
+      if (!spec.whole) return value;
+      const scale = lengthScale(how, 'short');
+      return (value as FreeformPoint[]).map((each) => ({
+        ...each,
+        ...point(how, each.x, each.y),
+        spread: round(each.spread * scale),
+      }));
     }
     case 'placements':
       return (value as Placement[]).map((each) => box(how, each));

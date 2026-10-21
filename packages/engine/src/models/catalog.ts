@@ -261,6 +261,32 @@ const SCUNET_GAN: ModelEntry = {
 };
 
 /**
+ * DDColor tiny (Apache-2.0, of its authors' code and weights): the colors
+ * of a black-and-white photo, as CIELAB's a and b, from its 512 × 512 gray
+ * copy; the photo keeps its own lightness. The ONNX export is Edge Tools'
+ * (Apache-2.0, as its model card says), float16 weights, float32 in and out.
+ */
+const DDCOLOR_TINY: ModelEntry = {
+  id: 'ddcolor-tiny-512-f16-1',
+  item: 'colorize',
+  model: 'DDColor tiny (512)',
+  license: 'Apache-2.0',
+  licenseUrl:
+    'https://github.com/piddnad/DDColor/blob/2adb63f2656ac41cbdf7b894cddd94121a3faf13/LICENSE',
+  runner: 'onnx',
+  faster: ['webgpu'],
+  files: [
+    {
+      name: 'model.onnx',
+      url: 'https://huggingface.co/edgetools/ddcolor/resolve/4755ae9f1f7a35a9e7693b96c2a88f3432cb6ab0/ddcolor-tiny-fp16.onnx',
+      sha256:
+        '2653da00dc15e54a45e5200b61dbf82ee9ceaf56b02bb9b9657569ac775e82e6',
+      bytes: 135_444_402,
+    },
+  ],
+};
+
+/**
  * MediaPipe Selfie Multiclass (Apache-2.0, its model card): each pixel's
  * likelihood of background, hair, body skin, face skin, clothes and other
  * things worn, at 256 px, on the CPU. With the face landmarker's points it
@@ -448,6 +474,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Clean up grainy low-light photos and blocky JPEGs',
     features: ['Reduce Noise', 'Denoise'],
     models: [SCUNET_GAN],
+  },
+  {
+    id: 'colorize',
+    name: 'Colorize',
+    does: 'Bring color to black-and-white photos',
+    features: ['Colorize'],
+    models: [DDCOLOR_TINY],
   },
   {
     id: 'people',

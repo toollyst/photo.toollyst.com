@@ -66,6 +66,7 @@ import {
   MoveHorizontalIcon,
   MusicIcon,
   PaintBucketIcon,
+  PaintbrushVerticalIcon,
   PaintRollerIcon,
   PaletteIcon,
   PenToolIcon,
@@ -459,6 +460,12 @@ const LOOKS: Partial<Record<string, Look>> = {
     icon: Maximize2Icon,
     does: (values, t) =>
       change(layerSpecs.upscale.props.factor, values.factor, t),
+  },
+  colorize: {
+    name: 'Colorize',
+    icon: PaintbrushVerticalIcon,
+    does: (values, t) =>
+      values.auto === false ? t('Focal points') : t('Auto color image'),
   },
   denoise: {
     name: 'Reduce noise',

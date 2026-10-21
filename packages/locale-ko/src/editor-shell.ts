@@ -230,6 +230,8 @@ export const editorShell: Messages = {
   Noise: '노이즈',
   'Clean up grainy low-light photos and blocky JPEGs':
     '어두운 사진의 노이즈와 JPEG 깍두기 정리',
+  Colorize: '색 입히기',
+  'Bring color to black-and-white photos': '흑백 사진에 색 입히기',
   People: '사람',
   'Select people and their skin, hair, clothes, eyes and lips':
     '사람과 피부·머리카락·옷·눈·입술 선택',
