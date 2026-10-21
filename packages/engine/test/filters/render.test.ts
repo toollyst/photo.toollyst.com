@@ -51,6 +51,43 @@ describe('render filters', () => {
     expect(red(data, 200, 199, 99)).toBeLessThan(60);
   });
 
+  it('a movie prime draws no hard ring, and its streak runs cool', () => {
+    const w = 400;
+    const h = 200;
+    const data = flat(w, h, 20);
+    lensFlare(data, w, h, {
+      x: 0.5,
+      y: 0.5,
+      brightness: 100,
+      lens: 'movie',
+      color: [255, 255, 255],
+    });
+    // Straight down from the light, past the glow: no step where a ring was.
+    const down = [16, 20, 24].map((d) => red(data, w, 200, 100 + d));
+    expect(down[1] - (down[0] + down[2]) / 2).toBeLessThan(3);
+    // Far along the streak, the light is blue more than red.
+    const at = (100 * w + 330) * 4;
+    expect(data[at + 2]).toBeGreaterThan(data[at] + 4);
+  });
+
+  it('a zoom lens’s halo splits its colors, red outside and blue inside', () => {
+    const w = 400;
+    const h = 200;
+    const data = flat(w, h, 20);
+    lensFlare(data, w, h, {
+      x: 0.5,
+      y: 0.5,
+      brightness: 100,
+      lens: 'zoom',
+      color: [255, 255, 255],
+    });
+    // The halo is a tenth of the shorter side (20 px) round the light, above it.
+    const outer = ((100 - 22) * w + 200) * 4;
+    const inner = ((100 - 18) * w + 200) * 4;
+    expect(data[outer] - data[outer + 2]).toBeGreaterThan(0);
+    expect(data[inner + 2] - data[inner]).toBeGreaterThan(0);
+  });
+
   it('a spot light lights where it points and leaves the rest dim', () => {
     const data = flat(100, 100, 120);
     lighting(data, 100, 100, {

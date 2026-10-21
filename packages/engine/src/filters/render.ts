@@ -138,10 +138,33 @@ const GHOSTS: Record<FlareLens, [number, number, number][]> = {
     [0.2, 0.02, 0.3],
     [-0.5, 0.03, 0.25],
   ],
-  movie: [],
+  // An anamorphic lens's ghosts are faint ovals, wide across.
+  movie: [
+    [0.45, 0.025, 0.05],
+    [-0.3, 0.045, 0.035],
+    [-0.75, 0.035, 0.045],
+  ],
 };
 
-/** A lens flare added as light: a glow, a ring, ghosts, and for a movie prime a long streak. */
+/** How much wider than tall a lens's ghosts are: an anamorphic lens squeezes them into ovals. */
+const GHOST_STRETCH: Record<FlareLens, number> = {
+  zoom: 1,
+  prime35: 1,
+  prime105: 1,
+  movie: 1.8,
+};
+
+/** The cool cast of an anamorphic lens's streak and ghosts, per channel. */
+const ANAMORPHIC = [0.72, 0.88, 1];
+
+/** How far each channel's halo sits from the middle one: red outside, blue inside, as glass splits it. */
+const HALO_SPLIT = [0.06, 0, -0.06];
+
+/**
+ * A lens flare added as light: a glow, a halo split into its colors, ghosts;
+ * a movie prime (anamorphic) has no halo but a long cool streak, and oval
+ * ghosts.
+ */
 export function lensFlare(
   data: Uint8ClampedArray,
   width: number,
@@ -157,40 +180,53 @@ export function lensFlare(
   const power = settings.brightness / 100;
   const color = settings.color.map((c) => LINEAR_OF_BYTE[Math.round(c)]);
   const ghosts = GHOSTS[settings.lens];
-  const ring = settings.lens === 'prime105' ? 0.06 : 0.1;
-  const streak = settings.lens === 'movie';
+  const stretch = GHOST_STRETCH[settings.lens];
+  const anamorphic = settings.lens === 'movie';
+  const halo = anamorphic ? 0 : settings.lens === 'prime105' ? 0.06 : 0.1;
+  const light = [0, 0, 0];
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const dx = x - lx;
       const dy = y - ly;
       const d = Math.hypot(dx, dy) / short;
-      // The hot core and its glow.
-      let light =
+      // The hot core and its glow: white light, the same in every channel.
+      const glow =
         0.9 * Math.exp(-((d / 0.02) ** 2)) + 0.35 * Math.exp(-d / 0.08);
-      // A faint ring round the light.
-      light += 0.08 * Math.exp(-(((d - ring) / 0.006) ** 2));
-      if (streak) {
-        light +=
-          0.4 *
-          Math.exp(-((dy / short / 0.004) ** 2)) *
-          Math.exp(-Math.abs(dx) / diagonal / 0.25);
+      // Ghosts (and an anamorphic lens's streak) take its cast.
+      let cast = 0;
+      if (anamorphic) {
+        const along = Math.abs(dx) / diagonal;
+        const across = dy / short;
+        cast +=
+          0.4 * Math.exp(-((across / 0.004) ** 2)) * Math.exp(-along / 0.25) +
+          0.08 * Math.exp(-((across / 0.02) ** 2)) * Math.exp(-along / 0.35);
       }
       for (const [along, radius, strength] of ghosts) {
         const gx = cx + (lx - cx) * along;
         const gy = cy + (ly - cy) * along;
-        const g = Math.hypot(x - gx, y - gy) / short;
+        const g = Math.hypot((x - gx) / stretch, y - gy) / short;
         // A disc with a soft rim.
-        light +=
+        cast +=
           strength * Math.max(0, Math.min(1, (radius - g) / (radius * 0.25)));
       }
-      light *= power;
-      if (light < 1e-4) continue;
+      let any = glow + cast;
+      for (let c = 0; c < 3; c++) {
+        let ring = 0;
+        if (halo) {
+          const r = halo * (1 + HALO_SPLIT[c]);
+          ring = 0.07 * Math.exp(-(((d - r) / 0.01) ** 2));
+        }
+        light[c] =
+          (glow + ring + cast * (anamorphic ? ANAMORPHIC[c] : 1)) * power;
+        any += ring;
+      }
+      if (any * power < 1e-4) continue;
       const i = (y * width + x) * 4;
       for (let c = 0; c < 3; c++) {
         const under = LINEAR_OF_BYTE[data[i + c]];
         // Screened on in light, so it brightens without clipping hard.
         data[i + c] = byteOfLinear(
-          1 - (1 - under) * (1 - Math.min(1, light * color[c])),
+          1 - (1 - under) * (1 - Math.min(1, light[c] * color[c])),
         );
       }
     }
