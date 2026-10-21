@@ -432,6 +432,95 @@ test('a Photoshop smart object opens as a layer transformed to its corners, its 
   expect(near(back, [255, 255, 255])).toBe(true);
 });
 
+test('a smart object’s smart filters open as filter layers over it', async ({
+  page,
+}) => {
+  await stubAgPsd(page);
+  await page.goto('/');
+  const GUID = '20953ddb-9391-11ec-b4f1-c15674f50bc4';
+  // Red on the left and blue on the right, blurred by a smart filter.
+  const halves = solid(100, 60, RED);
+  for (let y = 0; y < 60; y++) {
+    for (let x = 50; x < 100; x++) halves.data.set(BLUE, (y * 100 + x) * 4);
+  }
+  const inner = writePsdUint8Array({
+    width: 100,
+    height: 60,
+    imageData: halves,
+  } as never);
+  const buffer = Buffer.from(
+    writePsdUint8Array({
+      width: 200,
+      height: 100,
+      children: [
+        {
+          name: 'Back',
+          left: 0,
+          top: 0,
+          right: 200,
+          bottom: 100,
+          imageData: solid(200, 100, WHITE),
+        },
+        {
+          name: 'Logo',
+          left: 50,
+          top: 20,
+          right: 150,
+          bottom: 80,
+          imageData: solid(100, 60, GREEN),
+          placedLayer: {
+            id: GUID,
+            type: 'raster',
+            transform: [50, 20, 150, 20, 150, 80, 50, 80],
+            width: 100,
+            height: 60,
+            filter: {
+              enabled: true,
+              validAtPosition: true,
+              maskEnabled: false,
+              maskLinked: true,
+              maskExtendWithWhite: true,
+              list: [
+                {
+                  type: 'gaussian blur',
+                  name: 'Gaussian Blur',
+                  opacity: 1,
+                  blendMode: 'normal',
+                  enabled: true,
+                  hasOptions: true,
+                  foregroundColor: { r: 0, g: 0, b: 0 },
+                  backgroundColor: { r: 255, g: 255, b: 255 },
+                  filter: { radius: { units: 'Pixels', value: 6 } },
+                },
+              ],
+            },
+          },
+        },
+      ],
+      linkedFiles: [{ id: GUID, name: 'logo.psb', data: inner }],
+    } as never),
+  );
+  await callTool(page, 'open_image', {
+    name: 'filtered.psd',
+    mimeType: 'image/vnd.adobe.photoshop',
+    data: buffer.toString('base64'),
+    photoId: null,
+  });
+  expect(await layers(page)).toContain('layer:blur');
+  const [left, seam, right] = await outputAt(page, [
+    [72 / 200, 0.5],
+    [100 / 200, 0.5],
+    [128 / 200, 0.5],
+  ]);
+  // Its picture, blurred where red meets blue; away from that, as it was.
+  expect(left[0]).toBeGreaterThan(240);
+  expect(left[2]).toBeLessThan(15);
+  expect(right[2]).toBeGreaterThan(240);
+  expect(right[0]).toBeLessThan(15);
+  expect(seam[0]).toBeGreaterThan(60);
+  expect(seam[2]).toBeGreaterThan(60);
+});
+
 /** The photo as a Photoshop file, as an agent asks for it (export, `format: "psd"`). */
 async function exportedPsd(page: Page): Promise<{ psd: Psd; bytes: Buffer }> {
   const exported = (await page.evaluate(() =>
