@@ -35,6 +35,7 @@ test('Make Compound Path cuts a hole where the shapes overlap; Release fills it 
   expect(hole).toEqual([255, 255, 255]);
 
   const released = await call(page, 'path_ops', {
+    guides: null,
     photoId: null,
     stepId: made.stepId,
     action: 'release',

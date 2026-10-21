@@ -1,16 +1,25 @@
 import {
+  addAnchorPoints,
+  averagePoints,
+  type CleanUpParts,
+  cleanUp,
+  divideBelowFlow,
   type Flow,
+  type GridSplit,
   type OffsetSettings,
   offsetFlow,
   outlineStrokeFlow,
+  type PathPointAt,
   type SimplifySettings,
   simplifyFlow,
   smoothFlow,
+  splitIntoGrid,
 } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import {
   commitFlow,
+  layerFrame,
   type Photo,
   photoPorts,
   usePhotoStore,
@@ -20,8 +29,9 @@ import { translate } from '../../../shared/i18n';
 /*
  * Illustrator's Object › Path on a shape or path, for the screens that will
  * offer them (no button or key here yet) and the agent's tools: Outline
- * stroke, Offset path, Simplify, Smooth. paper.js loads the first time; the
- * edits are doc's flows.
+ * stroke, Offset path, Simplify, Smooth, Add Anchor Points, Average,
+ * Divide Objects Below, Split Into Grid and Clean Up. paper.js loads the
+ * first time it is needed; the edits are doc's.
  */
 
 /** The selected step's id, when nothing else is given. */
@@ -108,4 +118,56 @@ export const simplifyShape = (
 export const smoothShape = (photoId: string, stepId?: string) =>
   runPathFlow(photoId, stepId, (photo, id) =>
     smoothFlow(photo, id, photoPorts(photoId)),
+  );
+
+/** Add Anchor Points: a point in the middle of every segment of the shapes and paths `ids`. Their ids as paths; null for none. */
+export function addAnchorPointsTo(
+  photoId: string,
+  ids: readonly string[],
+): string[] | null {
+  const done = usePhotoStore
+    .getState()
+    .edit(photoId, (now) => addAnchorPoints(now, ids, layerFrame(now)));
+  return done ?? null;
+}
+
+/** Average: the points given moved to one height, one place across, or one point. The paths' ids; null for fewer than two points. */
+export function averagePathPoints(
+  photoId: string,
+  points: readonly PathPointAt[],
+  axis: 'horizontal' | 'vertical' | 'both',
+): string[] | null {
+  const done = usePhotoStore
+    .getState()
+    .edit(photoId, (now) => averagePoints(now, points, axis, layerFrame(now)));
+  return done ?? null;
+}
+
+/** Split Into Grid: each shape or path `ids` as rows and columns of rectangles. Their ids; null for none. */
+export function splitShapesIntoGrid(
+  photoId: string,
+  ids: readonly string[],
+  split: GridSplit,
+): string[] | null {
+  const done = usePhotoStore
+    .getState()
+    .edit(photoId, (now) => splitIntoGrid(now, ids, split, layerFrame(now)));
+  return done ?? null;
+}
+
+/** Clean Up: stray points, unpainted shapes and empty text taken away. The ids changed; null when it was clean. */
+export function cleanUpPhoto(
+  photoId: string,
+  parts: CleanUpParts = {},
+): string[] | null {
+  const done = usePhotoStore
+    .getState()
+    .edit(photoId, (now) => cleanUp(now, parts));
+  return done ?? null;
+}
+
+/** Divide Objects Below: a shape or path (`stepId`, else the selected one) cuts the filled ones under it, and goes. */
+export const divideObjectsBelow = (photoId: string, stepId?: string) =>
+  runPathFlow(photoId, stepId, (photo, id) =>
+    divideBelowFlow(photo, id, photoPorts(photoId)),
   );

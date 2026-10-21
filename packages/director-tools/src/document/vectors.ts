@@ -13,11 +13,15 @@ import {
   tool,
 } from '@photo/director-mcp';
 import {
+  addAnchorPoints,
+  averagePoints,
   type BlendSpacing,
   blendSteps,
   changeLiveBlend,
+  cleanUp,
   combineFlow,
   createGradientMesh,
+  divideBelowFlow,
   type Edit,
   editPathPoints,
   endLiveBlend,
@@ -51,6 +55,7 @@ import {
   shapeBuilderFlow,
   simplifyFlow,
   smoothFlow,
+  splitIntoGrid,
   strokeEdge,
   svgPictures,
   traceFlow,
@@ -256,13 +261,17 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'path_ops',
       title: 'Path operations',
       description:
-        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy, and its 3D (threeD) into one path per face in its lit color; "mesh" (Create Gradient Mesh) puts a gradient mesh of its fill over it, clipped by it (`columns` × `rows` points, `highlight` white to the center or edge), its points and colors then set_values’ mesh. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds; mesh: the mesh’s). On a Live Paint (combine_shapes live_paint), the Live Paint Bucket: "paint_face" fills the face at `at` with `color` (null empties it), "paint_edge" strokes the edge nearest `at` (`color`, `width`; 0 hides it); its gap is set_values’ gap; "expand" makes each painted face and stroked edge a path (stepIds); "release" gives the paths back, outlined, unfilled (stepIds). On a path, "release" (Release Compound Path) makes each subpath a path (stepIds).',
+        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy, and its 3D (threeD) into one path per face in its lit color; "mesh" (Create Gradient Mesh) puts a gradient mesh of its fill over it, clipped by it (`columns` × `rows` points, `highlight` white to the center or edge), its points and colors then set_values’ mesh. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds; mesh: the mesh’s). On a Live Paint (combine_shapes live_paint), the Live Paint Bucket: "paint_face" fills the face at `at` with `color` (null empties it), "paint_edge" strokes the edge nearest `at` (`color`, `width`; 0 hides it); its gap is set_values’ gap; "expand" makes each painted face and stroked edge a path (stepIds); "release" gives the paths back, outlined, unfilled (stepIds). On a path, "release" (Release Compound Path) makes each subpath a path (stepIds). The rest of Object › Path: "add_points" puts a point in the middle of every segment (Add Anchor Points); "split_grid" turns it into `rows` × `columns` rectangles (1–50) filling its bounds, `distance` (% of the shorter side) apart, `guides` at their edges (stepIds); "divide_below" cuts the filled shapes under it into the parts inside and outside it, and it goes (stepIds); "clean_up" (stepId null) takes stray points, shapes that paint nothing and empty text out of the photo (the ids).',
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
           photoId: PhotoId,
-          stepId: z.string().min(1).describe('A shape or path layer.'),
+          stepId: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe('A shape or path layer; null for clean_up.'),
           action: z
             .enum([
               'outline_stroke',
@@ -274,6 +283,10 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
               'paint_face',
               'paint_edge',
               'release',
+              'add_points',
+              'split_grid',
+              'divide_below',
+              'clean_up',
             ])
             .describe('What to do.'),
           distance: z
@@ -281,7 +294,9 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             .min(-50)
             .max(50)
             .nullable()
-            .describe('offset: % of the shorter side, < 0 shrinks.'),
+            .describe(
+              'offset: % of the shorter side, < 0 shrinks; split_grid: the gutter.',
+            ),
           join: z
             .enum(LINE_JOINS)
             .nullable()
@@ -292,14 +307,20 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             .max(10)
             .nullable()
             .describe('simplify: % of the shorter side; null: 0.2.'),
-          columns: z.number().int().min(2).max(16).nullable(),
+          columns: z.number().int().min(1).max(50).nullable(),
           rows: z
             .number()
             .int()
-            .min(2)
-            .max(16)
+            .min(1)
+            .max(50)
             .nullable()
-            .describe('mesh: points down; null: 4 (columns too).'),
+            .describe(
+              'mesh: points down, 2–16; null: 4 (columns too). split_grid: rectangles down.',
+            ),
+          guides: z
+            .boolean()
+            .nullable()
+            .describe('split_grid: guides at the edges.'),
           highlight: z
             .object({
               to: z.enum(['center', 'edge']),
@@ -341,10 +362,68 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           at,
           color,
           width,
+          guides,
         },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
+        if (action === 'clean_up') {
+          return edit(
+            context,
+            photo.id,
+            (now) => cleanUp(now),
+            (_after, made) => ({ ids: made.result }),
+            { unchanged: 'Nothing to clean up.' },
+          );
+        }
+        if (stepId === null) throw new Error(`${action} needs the stepId.`);
+        if (action === 'add_points' || action === 'split_grid') {
+          const short = Math.min(photo.frame.width, photo.frame.height);
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              action === 'add_points'
+                ? addAnchorPoints(now, [stepId], photo.frame)
+                : splitIntoGrid(
+                    now,
+                    [stepId],
+                    {
+                      rows: rows ?? 1,
+                      columns: columns ?? 1,
+                      gutter: ((distance ?? 0) / 100) * short,
+                      guides: guides ?? false,
+                    },
+                    photo.frame,
+                  ),
+            (_after, made) => ({ stepIds: made.result }),
+            {
+              unchanged: `Nothing changed: ${stepId} is no shape or path, is locked, or the gutters leave no room.`,
+            },
+          );
+        }
+        if (action === 'divide_below') {
+          const ready = preparedOr(
+            await divideBelowFlow(
+              photo.document,
+              stepId,
+              deps.ports(context, photo.id),
+            ),
+            (problem) => pathProblem(stepId, problem),
+          );
+          return edit(context, photo.id, ready.make, (_after, made) => ({
+            stepIds: made.result,
+          }));
+        }
+        if (
+          action === 'mesh' &&
+          ((columns !== null && columns < 2) ||
+            (rows !== null && rows < 2) ||
+            (columns ?? 0) > 16 ||
+            (rows ?? 0) > 16)
+        ) {
+          throw new Error('mesh takes 2–16 columns and rows.');
+        }
         const live = isLivePaintStep(
           photo.document.steps.find((step) => step.id === stepId),
         );
@@ -527,7 +606,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'edit_path',
       title: 'Edit path points',
       description:
-        'A path layer’s points, or a Live Paint’s (get_photo with its stepId lists them): add_point, delete_point, cut there, join an open end to `with`’s, reverse, close, open; smooth a point (its handles in one line) or make it a corner (no handles).',
+        'A path layer’s points, or a Live Paint’s (get_photo with its stepId lists them): add_point, delete_point, cut there, join an open end to `with`’s, reverse, close, open; smooth a point (its handles in one line) or make it a corner (no handles); average moves `points` (of any path layers) to where they are on average, along `axis`.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -545,6 +624,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
               'open',
               'smooth',
               'corner',
+              'average',
             ])
             .describe('What to do.'),
           subpath: z
@@ -565,13 +645,44 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             })
             .nullable()
             .describe('join: the other.'),
+          points: z
+            .array(
+              z.object({
+                stepId: z.string().min(1),
+                subpath: z.number().int().min(0),
+                point: z.number().int().min(0),
+              }),
+            )
+            .max(500)
+            .nullable()
+            .describe('average: the points.'),
+          axis: z
+            .enum(['horizontal', 'vertical', 'both'])
+            .nullable()
+            .describe('average: one height, one place across, or one point.'),
         })
         .describe('The path.'),
       run: async (
-        { photoId, stepId, action, subpath, point, with: other },
+        { photoId, stepId, action, subpath, point, with: other, points, axis },
         context,
       ) => {
         const { frame } = photoOf(deps, context, photoId).photo;
+        if (action === 'average') {
+          if (!points || points.length < 2) {
+            throw new Error('average takes two or more points.');
+          }
+          return edit(
+            context,
+            photoId,
+            (document) =>
+              averagePoints(document, points, axis ?? 'both', frame),
+            (_after, made) => ({ stepIds: made.result }),
+            {
+              unchanged:
+                'Nothing changed: fewer than two of the points are there.',
+            },
+          );
+        }
         const s = Math.floor(subpath ?? 0);
         const needPoint = () => {
           if (point === null) throw new Error(`${action} needs the point.`);

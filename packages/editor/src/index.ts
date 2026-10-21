@@ -109,13 +109,17 @@ export {
 // Proof Colors and the gamut warning: a view's color table; no screen yet.
 export { proofStep, setPrinterProfile } from './features/color-proof';
 export {
+  addAnchorPointsTo,
+  averagePathPoints,
   bendWithEnvelope,
   blendShapes,
   buildShapes,
   changeEffects,
+  cleanUpPhoto,
   combineShapes,
   convertSelectedToPath,
   convertTextToShapes,
+  divideObjectsBelow,
   drawBlob,
   drawCurvature,
   drawMagneticPen,
@@ -137,6 +141,7 @@ export {
   simplifyShape,
   smoothPathLayers,
   smoothShape,
+  splitShapesIntoGrid,
 } from './features/combine-shapes';
 export {
   ImageStage,

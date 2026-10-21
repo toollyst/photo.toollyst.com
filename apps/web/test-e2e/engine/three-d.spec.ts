@@ -266,6 +266,7 @@ test('artwork mapped on a 3D front turns with it, kept inside, the same in SVG a
 
   // Expanded, the faces and the circle are plain paths that draw the same.
   const { stepIds } = (await call(page, 'path_ops', {
+    guides: null,
     photoId: null,
     stepId,
     action: 'expand',
@@ -338,6 +339,7 @@ test('a label wraps round a revolved bottle where it faces the eye, the same in 
   // Expanded, the faces and the label are plain paths that draw the same.
   const before = await colorsOf(page, drawn, ROW);
   await call(page, 'path_ops', {
+    guides: null,
     photoId: null,
     stepId,
     action: 'expand',
@@ -435,6 +437,7 @@ for (const kind of ['extrude', 'revolve', 'inflate'] as const) {
     const before = await colorsOf(page, await exported(page), ROW);
 
     const { stepIds } = (await call(page, 'path_ops', {
+      guides: null,
       photoId: null,
       stepId,
       action: 'expand',

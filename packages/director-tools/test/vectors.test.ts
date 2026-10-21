@@ -93,6 +93,8 @@ describe('edit_path', () => {
     subpath: null,
     point: null,
     with: null,
+    points: null,
+    axis: null,
     ...more,
   });
 
@@ -232,6 +234,7 @@ describe('path operations', () => {
     at: null,
     color: null,
     width: null,
+    guides: null,
     ...more,
   });
 
@@ -484,6 +487,7 @@ describe('Live Paint', () => {
     expect(fills().sort()).toEqual(['#0000ff', '#0000ff', '#ff0000']);
     const bucket = (more: Record<string, unknown>) =>
       call('path_ops', {
+        guides: null,
         photoId: null,
         stepId: id,
         distance: null,
@@ -523,6 +527,7 @@ describe('Live Paint', () => {
       layerId: null,
     });
     const released = await call('path_ops', {
+      guides: null,
       photoId: null,
       stepId: live.data.stepId,
       action: 'release',

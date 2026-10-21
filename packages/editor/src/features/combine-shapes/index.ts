@@ -20,10 +20,15 @@ export {
   puppetWarpShapes,
 } from './lib/live-effects';
 export {
+  addAnchorPointsTo,
+  averagePathPoints,
+  cleanUpPhoto,
+  divideObjectsBelow,
   offsetShape,
   outlineStroke,
   simplifyShape,
   smoothShape,
+  splitShapesIntoGrid,
 } from './lib/path-ops';
 export {
   blendShapes,

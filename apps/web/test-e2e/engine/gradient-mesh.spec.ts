@@ -75,6 +75,7 @@ test('Create Gradient Mesh lights an ellipse from its middle, clipped by it', as
     placement: box(0.1, 0.1, 0.8, 0.8),
   });
   const made = await call(page, 'path_ops', {
+    guides: null,
     photoId: null,
     stepId,
     action: 'mesh',

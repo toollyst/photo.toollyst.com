@@ -107,6 +107,8 @@ const LINE = {
 
 const edit = (page: Page, stepId: string, more: Record<string, unknown>) =>
   call(page, 'edit_path', {
+    points: null,
+    axis: null,
     photoId: null,
     stepId,
     action: 'reverse',

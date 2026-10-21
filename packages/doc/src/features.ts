@@ -434,6 +434,16 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'clean-up',
+    name: 'Clean up',
+    description:
+      'Takes away stray points, shapes that paint nothing and text with no letters.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'edit',
+    applies: (photo) => photo.steps.length > 0,
+  },
+  {
     id: 'reveal-all',
     name: 'Reveal all',
     description:
@@ -987,6 +997,41 @@ const EDITS: readonly Feature[] = [
     id: 'smooth-path',
     name: 'Smooth',
     description: 'Every point smooth, the line flowing through them.',
+    on: 'shape',
+    group: 'path',
+    use: 'edit',
+  },
+  {
+    id: 'add-anchor-points',
+    name: 'Add anchor points',
+    description: 'A point in the middle of every segment, the line as it was.',
+    on: 'shape',
+    group: 'path',
+    use: 'edit',
+  },
+  {
+    id: 'average-points',
+    name: 'Average',
+    description:
+      'Points of one path or several moved to one height, one place across, or one point.',
+    on: 'shape',
+    group: 'path',
+    use: 'bar',
+  },
+  {
+    id: 'split-into-grid',
+    name: 'Split into grid',
+    description:
+      'Rows and columns of rectangles filling where it is, a gutter apart, painted as it was; guides at their edges if wanted.',
+    on: 'shape',
+    group: 'path',
+    use: 'bar',
+  },
+  {
+    id: 'divide-objects-below',
+    name: 'Divide objects below',
+    description:
+      'Cuts the filled shapes under it into the part inside it and the part outside, and goes.',
     on: 'shape',
     group: 'path',
     use: 'edit',

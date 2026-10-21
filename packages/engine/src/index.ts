@@ -353,6 +353,7 @@ export {
   TILE_FITS,
 } from './core/path-brushes';
 export {
+  addMidpoints,
   addPoint,
   type Cubic,
   cubicAt,
@@ -361,6 +362,7 @@ export {
   extendSubpath,
   isStraight,
   joinEnds,
+  movePoints,
   nearestOnPath,
   openEnds,
   type PathEnd,

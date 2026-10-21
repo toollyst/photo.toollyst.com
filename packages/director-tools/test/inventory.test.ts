@@ -233,6 +233,22 @@ const CAPABILITIES: {
     names: ['"mesh"', 'highlight', 'rows'],
   },
   {
+    what: 'Add Anchor Points, Split Into Grid, Divide Objects Below and Clean Up',
+    tool: 'path_ops',
+    names: [
+      '"add_points"',
+      '"split_grid"',
+      '"divide_below"',
+      '"clean_up"',
+      'guides',
+    ],
+  },
+  {
+    what: 'Average points of one path or several',
+    tool: 'edit_path',
+    names: ['"average"', 'points', 'axis'],
+  },
+  {
     what: 'Auto-Align and Auto-Blend Layers by what they show',
     tool: 'align',
     names: ['"content"', '"blend-stack"', '"blend-panorama"'],

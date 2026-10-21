@@ -622,6 +622,14 @@ export {
   releaseFromPath,
 } from './objects-on-path';
 export {
+  type CleanUpParts,
+  cleanUp,
+  divideBelowFlow,
+  type GridSplit,
+  MOST_GRID_CELLS,
+  splitIntoGrid,
+} from './path-menu';
+export {
   isStrokedStep,
   knifeFlow,
   type MadePiece,
@@ -639,6 +647,8 @@ export {
   smoothFlow,
 } from './path-ops';
 export {
+  addAnchorPoints,
+  averagePoints,
   editPathPoints,
   erasePaths,
   extendPath,
@@ -647,6 +657,7 @@ export {
   type LiquifyDrag,
   liquifyPaths,
   type PathDrag,
+  type PathPointAt,
   type PathPointEdit,
   pathStepOf,
   smoothPaths,

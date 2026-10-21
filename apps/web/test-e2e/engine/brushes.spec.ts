@@ -370,6 +370,7 @@ test('Expand Appearance bakes the copies into paths that draw the same, one undo
   ];
   const live = await everyWay(page, POINTS);
   const made = await call(page, 'path_ops', {
+    guides: null,
     photoId: null,
     stepId: id,
     action: 'expand',

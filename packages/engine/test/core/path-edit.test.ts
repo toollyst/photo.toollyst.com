@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addMidpoints,
   addPoint,
   cubicAt,
   cutPath,
   deletePoint,
   extendSubpath,
   joinEnds,
+  movePoints,
   nearestOnPath,
   openEnds,
   reversePath,
@@ -82,6 +84,50 @@ describe('adding a point', () => {
     expect(hit).toMatchObject({ subpath: 0, segment: 2 });
     expect(hit?.t).toBeCloseTo(0.5, 3);
     expect(hit?.distance).toBeCloseTo(0.02, 3);
+  });
+});
+
+describe('Add Anchor Points and Average', () => {
+  it('puts a point in the middle of every segment, drawing the same', () => {
+    const square = addMidpoints(SQUARE);
+    expect(square[0].points.map(({ x, y }) => [x, y])).toEqual([
+      [0, 0],
+      [0.5, 0],
+      [1, 0],
+      [1, 0.5],
+      [1, 1],
+      [0.5, 1],
+      [0, 1],
+      [0, 0.5],
+    ]);
+    const s = addMidpoints(S);
+    expect(s[0].points).toHaveLength(5);
+    // Each half runs along its half of the curve exactly.
+    for (const segment of [0, 1]) {
+      const curve = segmentOf(S[0], segment) as never;
+      for (const half of [0, 1]) {
+        const part = segmentOf(s[0], segment * 2 + half) as never;
+        for (const t of [0.2, 0.7]) {
+          const a = cubicAt(part, t);
+          const b = cubicAt(curve, (half + t) / 2);
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(1e-9);
+        }
+      }
+    }
+  });
+
+  it('moves points to a place, their handles with them', () => {
+    const moved = movePoints(S, [{ subpath: 0, point: 1 }], { y: 0.2 });
+    const [, middle] = moved[0].points;
+    expect([middle.x, middle.y]).toEqual([0.5, 0.2]);
+    expect(middle.in?.x).toBeCloseTo(0.3, 9);
+    expect(middle.in?.y).toBeCloseTo(0, 9);
+    expect(middle.out?.x).toBeCloseTo(0.7, 9);
+    expect(middle.out?.y).toBeCloseTo(0.4, 9);
+    // The others as they were, a point without handles still without.
+    const corner = movePoints(SQUARE, [{ subpath: 0, point: 2 }], { x: 0.5 });
+    expect(corner[0].points[2]).toEqual({ x: 0.5, y: 1 });
+    expect(corner[0].points[0]).toBe(SQUARE[0].points[0]);
   });
 });
 

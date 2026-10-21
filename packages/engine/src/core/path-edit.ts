@@ -130,6 +130,49 @@ export function addPoint(
   return withSubpath(path, subpath, () => [{ ...target, points: next }]);
 }
 
+/**
+ * Illustrator's Add Anchor Points: a point in the middle of every segment
+ * of every subpath, the path drawing the same (a curve split in two).
+ */
+export function addMidpoints(path: PathData): PathData {
+  let next = path;
+  path.forEach((subpath, index) => {
+    // From the last segment, so the ones before keep their places.
+    for (let segment = segmentCount(subpath) - 1; segment >= 0; segment--) {
+      next = addPoint(next, index, segment, 0.5) ?? next;
+    }
+  });
+  return next;
+}
+
+/**
+ * The points `at` (subpath, point) moved to `to`: across only (`x`), up
+ * and down only (`y`), or both; their handles go with them. Illustrator's
+ * Average puts them where they are on average.
+ */
+export function movePoints(
+  path: PathData,
+  at: readonly { subpath: number; point: number }[],
+  to: { x?: number; y?: number },
+): PathData {
+  return path.map((subpath, s) => ({
+    ...subpath,
+    points: subpath.points.map((each, p) => {
+      if (!at.some((one) => one.subpath === s && one.point === p)) return each;
+      const dx = to.x === undefined ? 0 : to.x - each.x;
+      const dy = to.y === undefined ? 0 : to.y - each.y;
+      const by = (handle: PathXY) => ({ x: handle.x + dx, y: handle.y + dy });
+      return {
+        ...each,
+        x: each.x + dx,
+        y: each.y + dy,
+        ...(each.in ? { in: by(each.in) } : {}),
+        ...(each.out ? { out: by(each.out) } : {}),
+      };
+    }),
+  }));
+}
+
 /** Where on a path a point is closest: its subpath, segment and `t`, and how far. */
 export type PathHit = {
   subpath: number;

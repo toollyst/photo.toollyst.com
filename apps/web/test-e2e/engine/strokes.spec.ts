@@ -314,6 +314,7 @@ const pathOps = (
   more: Record<string, unknown> = {},
 ) =>
   call(page, 'path_ops', {
+    guides: null,
     photoId: null,
     stepId,
     action,
@@ -514,6 +515,7 @@ test('a width profile thins a line toward its end, on the canvas and in SVG, and
   expect(red(wider)).toBe(true);
   // Outline stroke keeps the shape it draws.
   const { stepId } = await call(page, 'path_ops', {
+    guides: null,
     photoId: null,
     stepId: id,
     action: 'outline_stroke',
@@ -530,3 +532,4 @@ test('a width profile thins a line toward its end, on the canvas and in SVG, and
   expect(stepId).toEqual(expect.any(String));
   expect(red((await colorsAt(page, [[0.74, 0.5 - 25 / 400]]))[0])).toBe(true);
 });
+

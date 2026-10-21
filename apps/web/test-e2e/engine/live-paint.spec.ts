@@ -36,6 +36,7 @@ const at = (x: number, y: number) => ({ x, y, in: null, out: null });
 /** The bucket: path_ops on a Live Paint. */
 const bucket = (page: Page, stepId: string, more: Record<string, unknown>) =>
   call(page, 'path_ops', {
+    guides: null,
     photoId: null,
     stepId,
     distance: null,

@@ -75,6 +75,7 @@ async function greens(page: Page, points: Point[]) {
 
 const expand = (page: Page, stepId: string) =>
   call(page, 'path_ops', {
+    guides: null,
     photoId: null,
     stepId,
     action: 'expand',

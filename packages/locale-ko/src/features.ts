@@ -60,6 +60,21 @@ export const features: Messages = {
   'Remove artboard': '아트보드 삭제',
   'Takes a page away; what is on the canvas stays.':
     '페이지를 지웁니다. 캔버스 위의 것은 그대로 둡니다.',
+  'Add anchor points': '고정점 추가',
+  'A point in the middle of every segment, the line as it was.':
+    '모든 선분의 가운데에 점을 더합니다. 선의 모양은 그대로입니다.',
+  Average: '평균',
+  'Points of one path or several moved to one height, one place across, or one point.':
+    '한 패스나 여러 패스의 점을 같은 높이, 같은 가로 위치, 또는 한 점으로 옮깁니다.',
+  'Split into grid': '격자로 나누기',
+  'Rows and columns of rectangles filling where it is, a gutter apart, painted as it was; guides at their edges if wanted.':
+    '그 자리를 채우는 행과 열의 사각형으로 나눕니다. 사이를 띄우고 원래의 칠을 그대로 두며, 원하면 가장자리에 안내선을 둡니다.',
+  'Divide objects below': '아래 오브젝트 나누기',
+  'Cuts the filled shapes under it into the part inside it and the part outside, and goes.':
+    '아래에 있는 칠한 모양을 이것의 안쪽과 바깥쪽 조각으로 자르고, 이것은 사라집니다.',
+  'Clean up': '정리',
+  'Takes away stray points, shapes that paint nothing and text with no letters.':
+    '떨어진 점, 아무것도 칠하지 않는 모양, 글자가 없는 텍스트를 지웁니다.',
   'Reveal all': '모두 나타내기',
   'Grows the canvas round every layer that reaches past it, so all of it shows; the layers stay where they are.':
     '캔버스 밖으로 나간 레이어를 모두 담도록 캔버스를 키웁니다. 레이어는 제자리에 둡니다.',

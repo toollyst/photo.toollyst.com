@@ -1,4 +1,5 @@
 import {
+  addMidpoints,
   addPoint,
   boxToImage,
   cutPath,
@@ -11,6 +12,7 @@ import {
   mapPath,
   mapPoint,
   materialize,
+  movePoints,
   openEnds,
   type PathData,
   type PathEnd,
@@ -268,6 +270,110 @@ export function extendPath(
     refit(extended, found.placement, frame),
     'Continue path',
   );
+}
+
+/* ---------- Illustrator's Object › Path on points ---------- */
+
+/**
+ * Illustrator's Add Anchor Points: a point in the middle of every segment
+ * of the paths among `ids` (a shape among them becomes a path first, as in
+ * Illustrator), each drawing the same. Locked ones are left. One undo; the
+ * ids changed (a shape's as a path). Null when there is none.
+ */
+export function addAnchorPoints(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  frame: Size,
+): Edit<string[]> | null {
+  let working = photo;
+  const changed: string[] = [];
+  for (const id of ids) {
+    const step = working.steps.find((each) => each.id === id);
+    if (!step || isStepLocked(working, step)) continue;
+    let pathId = id;
+    if (isShapeStep(step)) {
+      const made = convertToPath(working, id, frame);
+      if (!made) continue;
+      working = { ...working, steps: made.steps };
+      pathId = made.result;
+    }
+    const found = pathStepOf(working, pathId);
+    if (!found) continue;
+    const path = addMidpoints(found.path);
+    if (!pathFits(path)) continue;
+    working = {
+      ...working,
+      steps: withPath(working, found.step, { path }, '').steps,
+    };
+    changed.push(pathId);
+  }
+  if (!changed.length) return null;
+  return {
+    label: 'Add anchor points',
+    steps: working.steps,
+    selection: { kind: 'step', stepId: changed[changed.length - 1] },
+    result: changed,
+  };
+}
+
+/** A point of a path layer: its subpath and its place in it. */
+export type PathPointAt = { stepId: string; subpath: number; point: number };
+
+/**
+ * Illustrator's Average: the points given, of one path layer or several,
+ * moved to where they are on average on the picture: to one height
+ * (`horizontal`), one place across (`vertical`) or one point (`both`),
+ * their handles with them. One undo; the paths' ids. Null for fewer than
+ * two points that are there.
+ */
+export function averagePoints(
+  photo: PhotoDocument,
+  points: readonly PathPointAt[],
+  axis: 'horizontal' | 'vertical' | 'both',
+  frame: Size,
+): Edit<string[]> | null {
+  const layers = new Map<
+    string,
+    { found: NonNullable<ReturnType<typeof pathStepOf>>; at: PathPointAt[] }
+  >();
+  for (const at of points) {
+    const found = pathStepOf(photo, at.stepId);
+    if (!found?.path[at.subpath]?.points[at.point]) continue;
+    if (isStepLocked(photo, found.step)) continue;
+    const layer = layers.get(at.stepId) ?? { found, at: [] };
+    layer.at.push(at);
+    layers.set(at.stepId, layer);
+  }
+  const placed = [...layers.values()].flatMap(({ found, at }) => {
+    const { path } = inPixels(found, frame);
+    return at.map((one) => path[one.subpath].points[one.point]);
+  });
+  if (placed.length < 2) return null;
+  const mean = (key: 'x' | 'y') =>
+    placed.reduce((sum, p) => sum + p[key], 0) / placed.length;
+  const to = {
+    ...(axis !== 'horizontal' ? { x: mean('x') } : {}),
+    ...(axis !== 'vertical' ? { y: mean('y') } : {}),
+  };
+  let steps = photo.steps;
+  for (const { found, at } of layers.values()) {
+    const { path, back } = inPixels(found, frame);
+    const moved = back(movePoints(path, at, to));
+    if (!pathFits(moved)) return null;
+    const values = refit(moved, found.placement, frame);
+    steps = steps.map((step) =>
+      step.id === found.step.id
+        ? { ...step, values: { ...step.values, ...values } }
+        : step,
+    );
+  }
+  const ids = [...layers.keys()];
+  return {
+    label: 'Average points',
+    steps,
+    selection: { kind: 'step', stepId: ids[ids.length - 1] },
+    result: ids,
+  };
 }
 
 /* ---------- Illustrator's hand tools on paths ---------- */

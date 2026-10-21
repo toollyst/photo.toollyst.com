@@ -28,6 +28,7 @@ import {
   type BlobInput,
   breakInstance,
   type CaptureTimeChange,
+  type CleanUpParts,
   type ColorChange,
   type CompUses,
   type CurvatureInput,
@@ -65,6 +66,7 @@ import {
   fitArtboard,
   flipSteps,
   frameOf,
+  type GridSplit,
   type GuideLayout,
   getFeature,
   guidesFromLayers,
@@ -98,6 +100,7 @@ import {
   overrideInstance,
   type PatchMode,
   type PathDrag,
+  type PathPointAt,
   type PathPointEdit,
   type PatternFill,
   type PencilInput,
@@ -261,11 +264,15 @@ import {
   saveBrushPreset,
 } from '../../../features/brush-presets';
 import {
+  addAnchorPointsTo,
+  averagePathPoints,
   bendWithEnvelope,
   changeEffects,
+  cleanUpPhoto,
   combineShapes,
   convertSelectedToPath,
   convertTextToShapes,
+  divideObjectsBelow,
   drawBlob,
   drawCurvature,
   drawMagneticPen,
@@ -287,6 +294,7 @@ import {
   simplifyShape,
   smoothPathLayers,
   smoothShape,
+  splitShapesIntoGrid,
 } from '../../../features/combine-shapes';
 import {
   dataSetPicture,
@@ -577,6 +585,16 @@ export type FeatureInputs = {
   'edit-points': { edit: PathPointEdit };
   'outline-stroke': undefined;
   'offset-path': OffsetSettings;
+  'add-anchor-points': undefined;
+  /** Points of the picked paths, and where they go together. */
+  'average-points': {
+    points: PathPointAt[];
+    axis: 'horizontal' | 'vertical' | 'both';
+  };
+  'split-into-grid': GridSplit;
+  'divide-objects-below': undefined;
+  /** What it takes away (all when left out). */
+  'clean-up': CleanUpParts | undefined;
   'simplify-path': SimplifySettings;
   'smooth-path': undefined;
   /** What changes in the selected shape's or path's live effects. */
@@ -1149,6 +1167,15 @@ const RUNNERS: Runners = {
     simplifyShape(context.photo.id, settings, stepOf(context, 'shape')),
   'smooth-path': (context) =>
     smoothShape(context.photo.id, stepOf(context, 'shape')),
+  'add-anchor-points': (context) =>
+    addAnchorPointsTo(context.photo.id, placedOf(context)),
+  'average-points': (context, { points, axis }) =>
+    averagePathPoints(context.photo.id, points, axis),
+  'split-into-grid': (context, split) =>
+    splitShapesIntoGrid(context.photo.id, placedOf(context), split),
+  'divide-objects-below': (context) =>
+    divideObjectsBelow(context.photo.id, stepOf(context, 'shape')),
+  'clean-up': ({ photo }, parts) => cleanUpPhoto(photo.id, parts),
   'text-wrap': (context, wrap) => {
     const ids = placedOf(context);
     return edit(context.photo.id, (now) => setTextWrap(now, ids, wrap));
