@@ -494,3 +494,126 @@ test('average, smart blur, despeckle, de-interlace and NTSC colors', async ({
   expect(kept).toEqual([255, 255, 255]);
   expect(copied).toEqual([255, 255, 255]);
 });
+
+test('matting takes a white matte out of a soft layer, and defringes an edge', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 100, 100, 'transparent');
+  // Red drawn at half strength over white: pink, half clear.
+  const pink = (await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff8080',
+    placement: box(0, 0, 1, 1),
+  })) as { stepId: string };
+  await setValues(page, pink.stepId, { opacity: 50 });
+  const matting = (await addLayer(page, 'layer:matting', {
+    method: 'white',
+  })) as { stepId: string };
+  const {
+    pixels: [white],
+  } = await output(page, [[0.5, 0.5]]);
+  expect(white[0]).toBeGreaterThan(250);
+  expect(white[1]).toBeLessThan(8);
+  expect(Math.abs(white[3] - 128)).toBeLessThanOrEqual(2);
+
+  // Black matte instead: the pink was not mixed with black, so it gets
+  // lighter, never darker.
+  await setValues(page, matting.stepId, { method: 'black' });
+  const {
+    pixels: [black],
+  } = await output(page, [[0.5, 0.5]]);
+  expect(black[1]).toBeGreaterThan(white[1] + 100);
+
+  // Defringe: a green rim round a red square takes the red from inside.
+  await start(page);
+  await newCanvas(page, 100, 100, 'transparent');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#00ff00',
+    placement: box(0.2, 0.2, 0.6, 0.6),
+  });
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.23, 0.23, 0.54, 0.54),
+  });
+  await addLayer(page, 'layer:matting', { method: 'defringe', width: 4 });
+  const [rim, middle] = await colorsAt(page, [
+    [0.21, 0.5],
+    [0.5, 0.5],
+  ]);
+  expect(rim[0]).toBeGreaterThan(200);
+  expect(rim[1]).toBeLessThan(60);
+  expect(middle).toEqual([255, 0, 0]);
+});
+
+test('the gallery’s Glowing Edges lights a block’s edges on black, and Chalk & Charcoal draws it', async ({
+  page,
+}) => {
+  await block(page);
+  const gallery = (await addLayer(page, 'layer:gallery', {
+    effect: 'glowing-edges',
+  })) as { stepId: string };
+  const [middle, edge, away] = await colorsAt(page, [
+    [0.5, 0.5],
+    [0.45, 0.5],
+    [0.1, 0.5],
+  ]);
+  expect(Math.max(...middle)).toBeLessThan(40);
+  expect(Math.max(...away)).toBeLessThan(40);
+  expect(Math.min(...edge)).toBeGreaterThan(120);
+
+  // Chalk on the white block, charcoal on the black round it.
+  await setValues(page, gallery.stepId, { effect: 'chalk-charcoal' });
+  const [chalk, charcoal] = await colorsAt(page, [
+    [0.5, 0.5],
+    [0.1, 0.5],
+  ]);
+  expect(chalk[0]).toBeGreaterThan(charcoal[0] + 60);
+});
+
+test('Guided Upright stands a leaning line up along the guide drawn on it', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 300, 300, '#000000');
+  // A thin white bar, leaning.
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: { ...box(0.49, 0.15, 0.02, 0.7), rotation: 6 },
+  });
+  /** Across each row, where the bar is brightest (0–1). */
+  const barAt = async (rows: number[]) => {
+    const xs = Array.from({ length: 121 }, (_, i) => 0.3 + (i / 120) * 0.4);
+    const colors = await colorsAt(
+      page,
+      rows.flatMap((y) => xs.map((x): [number, number] => [x, y])),
+    );
+    return rows.map((_, r) => {
+      const row = colors.slice(r * xs.length, (r + 1) * xs.length);
+      let best = 0;
+      row.forEach((color, i) => {
+        if (color[0] > row[best][0]) best = i;
+      });
+      return xs[best];
+    });
+  };
+  const [top, bottom] = await barAt([0.3, 0.7]);
+  expect(Math.abs(top - bottom)).toBeGreaterThan(0.02);
+  await addLayer(page, 'layer:lens-correction', {
+    upright: 'guided',
+    guides: [
+      {
+        points: [top, 0.3, bottom, 0.7],
+        size: 1,
+        erase: false,
+        color: null,
+        soft: null,
+      },
+    ],
+  });
+  const [upper, lower] = await barAt([0.3, 0.7]);
+  expect(Math.abs(upper - lower)).toBeLessThan(0.008);
+});
