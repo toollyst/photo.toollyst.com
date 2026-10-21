@@ -30,6 +30,66 @@ describe('a book to a file', () => {
     });
   });
 
+  test('a cover set in a type of its own, with words on it as page 0', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.png']);
+    const { call } = await connectAgent(window, 'ask');
+    await call('book_photos', {
+      photoIds: null,
+      settings: {
+        cover: {
+          title: 'Weddings',
+          color: '#3a2a22',
+          font: 'g:Cormorant Garamond',
+          weight: 300,
+          italic: null,
+          tracking: 8,
+          size: 48,
+          at: 0.08,
+          align: 'center',
+        },
+        texts: [
+          {
+            page: 0,
+            text: 'JUNO PARK PHOTOGRAPHY',
+            position: 'bottom',
+            align: null,
+            size: 9,
+            color: '#3a2a22',
+            font: 'g:Inter',
+            weight: 500,
+            italic: null,
+            tracking: 40,
+          },
+        ],
+      },
+      save: null,
+    });
+    const [made] = window.booksWith;
+    expect(made.settings.cover).toEqual({
+      title: 'Weddings',
+      color: '#3a2a22',
+      font: 'g:Cormorant Garamond',
+      weight: 300,
+      tracking: 8,
+      size: 48,
+      at: 0.08,
+      align: 'center',
+    });
+    expect(made.settings.texts).toEqual([
+      {
+        page: 0,
+        text: 'JUNO PARK PHOTOGRAPHY',
+        position: 'bottom',
+        align: 'center',
+        size: 9,
+        color: '#3a2a22',
+        font: 'g:Inter',
+        weight: 500,
+        tracking: 40,
+      },
+    ]);
+  });
+
   test('a page of its own, as JPEG pages, saved too; no cover', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.png']);
     const { call, attempt } = await connectAgent(window, 'ask');

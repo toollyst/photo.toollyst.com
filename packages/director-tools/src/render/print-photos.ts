@@ -11,9 +11,9 @@ import {
 } from '@photo/doc';
 import { ANCHOR_OPTIONS } from '@photo/engine';
 import { z } from 'zod';
-
 import type { PhotoAccess } from '../document/deps';
 import { photoOf } from '../document/target';
+import { typeStyle } from './type-style';
 
 export type PrintDeps = PhotoAccess & {
   /**
@@ -47,6 +47,7 @@ const Words = z
       ),
     size: z.number().min(4).max(144).nullable().describe('Points; null: 9.'),
     color: z.string().nullable().describe('#rrggbb; null: black.'),
+    ...typeStyle,
   })
   .nullable();
 
@@ -124,6 +125,7 @@ const Settings = z
           .describe('Words, or a template as captions have.'),
         size: z.number().min(4).max(144).nullable().describe('Points.'),
         color: z.string().nullable().describe('#rrggbb.'),
+        ...typeStyle,
         anchor: z
           .enum(
             ANCHOR_OPTIONS.map((option) => option.value) as [

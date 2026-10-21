@@ -11,9 +11,9 @@ import {
 } from '@photo/doc';
 import { ANCHOR_OPTIONS } from '@photo/engine';
 import { z } from 'zod';
-
 import type { PhotoAccess } from '../document/deps';
 import { photoOf } from '../document/target';
+import { typeStyle } from './type-style';
 
 export type SlideshowDeps = PhotoAccess & {
   /**
@@ -44,6 +44,7 @@ const Title = z
     text: z.string().max(200).describe('Words in its middle; "" for none.'),
     color: z.string().nullable().describe('#rrggbb; null: black.'),
     textColor: z.string().nullable().describe('#rrggbb; null: white.'),
+    ...typeStyle,
   })
   .nullable()
   .optional();
@@ -100,6 +101,7 @@ const Settings = z
             .nullable()
             .describe('% of the slide’s height.'),
           color: z.string().nullable(),
+          ...typeStyle,
           anchor: z
             .enum(
               ANCHOR_OPTIONS.map((option) => option.value) as [

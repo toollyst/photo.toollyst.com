@@ -10,9 +10,9 @@ import {
   normalizeBookSettings,
 } from '@photo/doc';
 import { z } from 'zod';
-
 import type { PhotoAccess } from '../document/deps';
 import { photoOf } from '../document/target';
+import { typeStyle } from './type-style';
 
 export type BookDeps = PhotoAccess & {
   /**
@@ -77,11 +77,27 @@ const Settings = z
           .max(200)
           .describe('Words, or a template: {name} {date} …'),
         color: z.string().nullable().describe('#rrggbb; null: white.'),
+        ...typeStyle,
+        size: z
+          .number()
+          .min(4)
+          .max(400)
+          .nullable()
+          .optional()
+          .describe('Points; null: a tenth of the page.'),
+        at: z
+          .number()
+          .min(0)
+          .max(1)
+          .nullable()
+          .optional()
+          .describe('The top of its line, of the page’s height; null: 0.62.'),
+        align: z.enum(['left', 'center', 'right']).nullable().optional(),
       })
       .nullable()
       .optional()
       .describe(
-        'A cover: the first photo out to the edges, the title over it; null: none.',
+        'A cover: the first photo out to the edges, the title over it (more words: texts on page 0); null: none.',
       ),
     caption: z
       .object({
@@ -91,6 +107,7 @@ const Settings = z
           .describe('A template: {name} {n} {title} {caption} …'),
         size: z.number().min(4).max(144).nullable().describe('Points.'),
         color: z.string().nullable(),
+        ...typeStyle,
       })
       .nullable()
       .optional()
@@ -99,12 +116,17 @@ const Settings = z
     texts: z
       .array(
         z.object({
-          page: z.number().int().min(1).describe('After the cover, from 1.'),
+          page: z
+            .number()
+            .int()
+            .min(0)
+            .describe('After the cover, from 1; 0: the cover.'),
           text: z.string().max(2000).describe('Words, or a template.'),
           position: z.enum(['top', 'middle', 'bottom']).nullable(),
           align: z.enum(['left', 'center', 'right']).nullable(),
           size: z.number().min(4).max(144).nullable().describe('Points.'),
           color: z.string().nullable(),
+          ...typeStyle,
         }),
       )
       .max(240)
