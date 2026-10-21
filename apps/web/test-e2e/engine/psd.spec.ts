@@ -339,6 +339,99 @@ test('a Photoshop shape layer opens as a path, its outline kept', async ({
   );
 });
 
+test('a Photoshop smart object opens as a layer transformed to its corners, its file’s picture on it', async ({
+  page,
+}) => {
+  await stubAgPsd(page);
+  await page.goto('/');
+  const GUID = '20953ddb-9391-11ec-b4f1-c15674f50bc4';
+  // The file it holds: a Photoshop file, red on the left and blue on the right.
+  const halves = solid(100, 60, RED);
+  for (let y = 0; y < 60; y++) {
+    for (let x = 50; x < 100; x++) halves.data.set(BLUE, (y * 100 + x) * 4);
+  }
+  const inner = writePsdUint8Array({
+    width: 100,
+    height: 60,
+    imageData: halves,
+  } as never);
+  // Its pixels in the outer file are green: what shows comes from its file.
+  const buffer = Buffer.from(
+    writePsdUint8Array({
+      width: 200,
+      height: 100,
+      children: [
+        {
+          name: 'Back',
+          left: 0,
+          top: 0,
+          right: 200,
+          bottom: 100,
+          imageData: solid(200, 100, WHITE),
+        },
+        {
+          name: 'Logo',
+          left: 50,
+          top: 20,
+          right: 150,
+          bottom: 80,
+          imageData: solid(100, 60, GREEN),
+          placedLayer: {
+            id: GUID,
+            type: 'raster',
+            transform: [50, 20, 150, 20, 150, 80, 50, 80],
+            width: 100,
+            height: 60,
+          },
+        },
+      ],
+      linkedFiles: [{ id: GUID, name: 'logo.psb', data: inner }],
+    } as never),
+  );
+  await callTool(page, 'open_image', {
+    name: 'smart.psd',
+    mimeType: 'image/vnd.adobe.photoshop',
+    data: buffer.toString('base64'),
+    photoId: null,
+  });
+  const [left, right, outside] = await outputAt(page, [
+    [75 / 200, 0.5],
+    [125 / 200, 0.5],
+    [30 / 200, 0.5],
+  ]);
+  expect(near(left, [255, 0, 0])).toBe(true);
+  expect(near(right, [0, 0, 255])).toBe(true);
+  expect(near(outside, [255, 255, 255])).toBe(true);
+
+  // Its transform is the layer's: made smaller, the picture follows.
+  const read = (
+    await callTool(page, 'get_photo', { photoId: null, detail: null }, 'ask')
+  ).data.layers as { groupId?: string; name?: string }[];
+  const logo = read.find((layer) => layer.name === 'Logo')?.groupId;
+  expect(logo).toBeDefined();
+  await callTool(
+    page,
+    'set_values',
+    {
+      photoId: null,
+      stepId: logo,
+      values: {
+        placement: { x: 0.25, y: 0.2, width: 0.25, height: 0.6, rotation: 0 },
+      },
+      props: null,
+    },
+    'auto',
+  );
+  const [red, blue, back] = await outputAt(page, [
+    [60 / 200, 0.5],
+    [90 / 200, 0.5],
+    [125 / 200, 0.5],
+  ]);
+  expect(near(red, [255, 0, 0])).toBe(true);
+  expect(near(blue, [0, 0, 255])).toBe(true);
+  expect(near(back, [255, 255, 255])).toBe(true);
+});
+
 /** The photo as a Photoshop file, as an agent asks for it (export, `format: "psd"`). */
 async function exportedPsd(page: Page): Promise<{ psd: Psd; bytes: Buffer }> {
   const exported = (await page.evaluate(() =>
