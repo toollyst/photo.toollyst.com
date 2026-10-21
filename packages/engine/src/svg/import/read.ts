@@ -35,7 +35,7 @@ import {
   type Rgba,
   type StyleSheet,
 } from './style';
-import { parseXml, textOf, type XmlElement } from './xml';
+import { parseXml, textOf, type XmlElement, xmlText } from './xml';
 
 /*
  * An SVG file read as what the editor can make of it: groups of paths,
@@ -204,6 +204,9 @@ export type SvgDrawing = {
   /** What it has that does not come in, in plain words, each once. */
   skipped: string[];
 };
+
+/** The longest filter an SVG filter layer holds. */
+const MAX_FILTER_MARKUP = 20000;
 
 /** More than this many items in one file is more than the editor's layers hold well. */
 export const MAX_SVG_ITEMS = 400;
@@ -635,6 +638,41 @@ class Reader {
   }
 
   /**
+   * A `<filter>` whole, for an SVG filter layer: its markup with what the
+   * style sheet gives its primitives written in, and where its user space
+   * is. Null when it is in the box's units, or drawn turned, slanted or
+   * stretched, or too long.
+   */
+  private wholeFilter(
+    target: XmlElement,
+    matrix: Affine,
+  ): NonNullable<SvgFilter['svg']> | null {
+    if (target.attrs.primitiveUnits === 'objectBoundingBox') return null;
+    const [a, b, c, d, e, f] = matrix;
+    const upright =
+      a > 0 &&
+      Math.abs(b) < 1e-6 * a &&
+      Math.abs(c) < 1e-6 * a &&
+      Math.abs(a - d) < 1e-6 * a;
+    if (!upright) return null;
+    const STYLED = [
+      'flood-color',
+      'flood-opacity',
+      'lighting-color',
+      'color-interpolation-filters',
+    ];
+    const markup = xmlText(target, (each) => {
+      const own = ownStyle(each, this.sheet, STYLED);
+      return Object.fromEntries(
+        STYLED.flatMap((key) => (own[key] ? [[key, own[key]]] : [])),
+      );
+    });
+    if (markup.length > MAX_FILTER_MARKUP) return null;
+    // + 0: no negative zero.
+    return { markup, unit: a, originX: -e / a + 0, originY: -f / a + 0 };
+  }
+
+  /**
    * What the filter `value` does (a `<filter>` by url, or CSS functions),
    * through `matrix`; undefined when none. Says what does not come in.
    */
@@ -654,6 +692,8 @@ class Reader {
           : cssFilter(value, matrix);
     if (!read) return undefined;
     if (read.more || (!read.filter && target)) {
+      const whole = target ? this.wholeFilter(target, matrix) : null;
+      if (whole) return { shadows: [], svg: whole };
       this.skip('filter effects other than blurs, shadows and color changes');
     }
     const filter = read.filter;

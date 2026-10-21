@@ -636,6 +636,26 @@ describe('importSvgLayers: masks and patterns', () => {
     expect(blur?.groupId).toBe(blue?.groupId);
   });
 
+  it('puts a filter with lighting or noise whole on the layer as an SVG filter', () => {
+    const drawing = readSvg(`<svg width="100" height="100">
+      <filter id="r"><feTurbulence baseFrequency="0.1" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8"/></filter>
+      <rect x="10" y="10" width="50" height="50" fill="#ff0000" filter="url(#r)"/>
+    </svg>`);
+    expect(drawing.skipped).toEqual([]);
+    const edit = importSvgLayers(EMPTY, drawing, {
+      frame: { width: 200, height: 200 },
+      name: 'rough',
+    });
+    if (!edit) throw new Error('nothing came in');
+    const after = settle(EMPTY, edit);
+    const svg = after.steps.find((step) => step.toolId === 'layer:svg-filter');
+    const red = after.steps.find((step) => step.values.fill === '#ff0000');
+    expect(svg?.groupId).toBe(red?.groupId);
+    // A unit of the drawing is two pixels of the picture.
+    expect(svg?.values).toMatchObject({ unit: 2, originX: 0, originY: 0 });
+    expect(String(svg?.values.filter)).toContain('feDisplacementMap');
+  });
+
   it('makes a filter’s color change a Channel mixer on the layer, its opacity the layer’s', () => {
     const drawing = readSvg(`<svg width="100" height="100">
       <rect width="50" height="50" fill="#ff0000" style="filter: invert(1) opacity(0.5)"/>

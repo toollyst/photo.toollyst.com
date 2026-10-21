@@ -130,6 +130,37 @@ export function parseXml(text: string): XmlElement {
   return top as XmlElement;
 }
 
+const escaped = (text: string) =>
+  text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+/**
+ * The element written as XML again, its children too; `more` adds
+ * attributes an element is to have (its style from a style sheet).
+ */
+export function xmlText(
+  element: XmlElement,
+  more: (each: XmlElement) => Record<string, string> = () => ({}),
+): string {
+  const attrs = { ...element.attrs, ...more(element) };
+  const head = [
+    element.name,
+    ...Object.entries(attrs).map(
+      ([key, value]) => `${key}="${escaped(value)}"`,
+    ),
+  ].join(' ');
+  if (!element.children.length) return `<${head}/>`;
+  const inside = element.children
+    .map((child) =>
+      typeof child === 'string' ? escaped(child) : xmlText(child, more),
+    )
+    .join('');
+  return `<${head}>${inside}</${element.name}>`;
+}
+
 /** The element's text, its children's included, as one string. */
 export function textOf(element: XmlElement): string {
   return element.children

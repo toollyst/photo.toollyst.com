@@ -91,6 +91,13 @@ export type SvgFilter = {
   /** What is drawn painted one color, as a color overlay. */
   overlay?: { color: string; opacity: number };
   opacity?: number;
+  /**
+   * The whole filter, for an SVG filter layer, where it does more than
+   * the rest can say (lighting, turbulence, displacement …): its markup,
+   * the drawing's units in one of its user units, and its user space at
+   * the drawing's top left. The rest is then empty.
+   */
+  svg?: { markup: string; unit: number; originX: number; originY: number };
 };
 
 /** A filter as read: what came in, and whether it had more (lighting, turbulence …). */

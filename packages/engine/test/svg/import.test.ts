@@ -654,12 +654,12 @@ describe('filters', () => {
     expect(
       recolorFunction(gamma.part.filter?.recolor ?? [])(0.5, 0.5, 0.5)[0],
     ).toBeCloseTo(0.5, 5);
-    // Alpha changed: not a layer's colors.
+    // Alpha changed: not a layer's colors, the whole filter instead.
     const alpha = only(`<svg width="100" height="100">
       <filter id="a"><feComponentTransfer><feFuncA type="linear" slope="0.5"/></feComponentTransfer></filter>
       <rect width="50" height="50" filter="url(#a)"/>
     </svg>`);
-    expect(alpha.part.filter).toBeUndefined();
+    expect(alpha.part.filter?.svg?.markup).toContain('feFuncA');
   });
 
   it('reads a shadow’s spread and a fill of one color', () => {
@@ -700,12 +700,29 @@ describe('filters', () => {
     });
   });
 
-  it('names what a filter does that layers can’t', () => {
-    const { drawing } = only(`<svg width="100" height="100">
-      <filter id="t"><feTurbulence baseFrequency="0.05"/><feDisplacementMap in="SourceGraphic" scale="10"/></filter>
-      <rect width="50" height="50" filter="url(#t)"/>
+  it('keeps a filter that does more than layers can whole, for an SVG filter', () => {
+    const { drawing, part } = only(`<svg width="100" height="100">
+      <style>.lit { lighting-color: #ffcc00 }</style>
+      <filter id="t"><feTurbulence baseFrequency="0.05"/><feDiffuseLighting class="lit"><feDistantLight elevation="45"/></feDiffuseLighting></filter>
+      <g transform="translate(10 20) scale(2)"><rect width="20" height="20" filter="url(#t)"/></g>
     </svg>`);
-    expect(drawing.skipped).toEqual([
+    expect(drawing.skipped).toEqual([]);
+    expect(part.filter?.svg).toMatchObject({
+      unit: 2,
+      originX: -5,
+      originY: -10,
+    });
+    // What the style sheet gives it, written in.
+    expect(part.filter?.svg?.markup).toContain('lighting-color="#ffcc00"');
+    expect(part.filter?.svg?.markup).toContain(
+      '<feDistantLight elevation="45"/>',
+    );
+    // Turned, it can't say where its lights are.
+    const turned = only(`<svg width="100" height="100">
+      <filter id="t"><feTurbulence baseFrequency="0.05"/></filter>
+      <rect width="50" height="50" transform="rotate(30)" filter="url(#t)"/>
+    </svg>`);
+    expect(turned.drawing.skipped).toEqual([
       'filter effects other than blurs, shadows and color changes',
     ]);
   });

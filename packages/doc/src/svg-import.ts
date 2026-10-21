@@ -530,6 +530,27 @@ export function importSvgLayers(
       },
     ];
   };
+  /** A filter that does more than the rest can say, whole, as an SVG filter on the layer. */
+  const svgFilterOf = (
+    filter: SvgFilter | undefined,
+    groupId: string,
+  ): Step[] =>
+    filter?.svg
+      ? [
+          {
+            id: crypto.randomUUID(),
+            toolId: 'layer:svg-filter',
+            values: {
+              filter: filter.svg.markup,
+              unit: Math.round(filter.svg.unit * scale * 10000) / 10000,
+              originX: filter.svg.originX,
+              originY: filter.svg.originY,
+            },
+            enabled: true,
+            groupId,
+          },
+        ]
+      : [];
   /** A filter's blur as a step on the layer: what is on it blurred. */
   const blurOfFilter = (
     filter: SvgFilter | undefined,
@@ -639,6 +660,7 @@ export function importSvgLayers(
         ...made,
         ...colorsOfFilter(group.filter, groupId),
         ...blurOfFilter(group.filter, groupId),
+        ...svgFilterOf(group.filter, groupId),
       ],
     };
   }
