@@ -1,28 +1,21 @@
-import {
-  DEFAULT_LOCALE,
-  type Locale,
-  localePath,
-  translatorFor,
-} from '@photo/editor/i18n';
+import { DEFAULT_LOCALE, type Locale, translatorFor } from '@photo/editor/i18n';
 
 import {
   RequestCard,
   SAMPLES,
   type Sample,
-  SampleCard,
   sampleMeta,
   samplePath,
 } from '../../../entities/sample';
 import { SiteFooter } from '../../../shared/ui/site-footer';
 import { SiteHeader } from '../../../shared/ui/site-header';
 import { SampleReplay } from '../../../widgets/sample-replay';
-
-/** How many other samples follow the replay. */
-const MORE = 3;
+import { SampleStrip } from '../../../widgets/sample-strip';
 
 /**
  * One sample played back (the design canvas, 902): what was asked, then the
- * conversation that made it beside its pictures, and other samples to watch.
+ * conversation that made it beside its pictures, and the other samples to
+ * watch next in a row, from the one after it.
  */
 export function SamplePage({
   sample,
@@ -33,12 +26,10 @@ export function SamplePage({
 }) {
   const t = translatorFor(locale);
   const at = SAMPLES.indexOf(sample);
-  const more = [...SAMPLES.slice(at + 1), ...SAMPLES.slice(0, at)].slice(
-    0,
-    MORE,
-  );
+  const more = [...SAMPLES.slice(at + 1), ...SAMPLES.slice(0, at)];
   return (
-    <div className="flex w-full flex-1 flex-col">
+    // `@container`: the row of more samples runs out to the window's edges.
+    <div className="@container flex w-full flex-1 flex-col">
       <SiteHeader locale={locale} />
 
       <main className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-10 px-4 pb-24 lg:px-8">
@@ -62,20 +53,17 @@ export function SamplePage({
         </header>
         <SampleReplay sample={sample} />
 
-        <section aria-labelledby="sample-more" className="grid gap-5 pt-10">
-          <h2 id="sample-more" className="text-xl font-normal">
+        <section
+          aria-labelledby="sample-more"
+          className="grid grid-cols-1 gap-6 pt-10"
+        >
+          <h2
+            id="sample-more"
+            className="text-[clamp(1.75rem,3.4vw,2.5rem)] leading-tight font-light tracking-[-0.02em]"
+          >
             {t('More samples')}
           </h2>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] items-start gap-5">
-            {more.map((other) => (
-              <li key={other.id} className="min-w-0">
-                <SampleCard
-                  sample={other}
-                  href={localePath(locale, samplePath(other))}
-                />
-              </li>
-            ))}
-          </ul>
+          <SampleStrip samples={more} />
         </section>
       </main>
 

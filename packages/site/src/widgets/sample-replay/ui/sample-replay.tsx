@@ -118,10 +118,12 @@ export function SampleReplay({ sample }: { sample: Sample }) {
         </div>
       </div>
 
+      {/* Room under the last turn only for the picture beside it to stay put
+          while that turn crosses the middle: the page goes on below. */}
       <ol
         ref={story}
         aria-label={t('Conversation')}
-        className="grid content-start gap-10 pt-6 pb-[40svh] text-[15px] lg:pt-[20svh]"
+        className="grid content-start gap-10 pt-6 pb-16 text-[15px] lg:pt-[20svh] lg:pb-[max(4rem,calc(50svh-16rem))]"
       >
         <li data-step={-1}>
           <RequestBubble sample={sample} />
