@@ -9,7 +9,9 @@ import { inZoneOrder } from './read';
  * transparency in gray, a saved selection (an alpha channel) white on
  * black, or the selection over the picture as Quick Mask shows it (red
  * where it is not). Layers the engine has, put on top of a copy of the
- * document to draw; the photo itself is not changed.
+ * document to draw; the photo itself is not changed. The masks add no
+ * softness of their own (a layer's mask has some by default): the edge
+ * shows as soft as the selection is.
  */
 
 /** The color channels and transparency a view shows in gray. */
@@ -53,6 +55,7 @@ export function channelView(
         opacity: 50,
         mask: 'area',
         maskSelection: structuredClone(photo.area),
+        maskFeather: 0,
         maskInvert: true,
       }),
     ];
@@ -78,6 +81,7 @@ export function channelView(
         color: '#ffffff',
         mask: 'area',
         maskSelection: structuredClone(saved.area),
+        maskFeather: 0,
       }),
     ];
   }

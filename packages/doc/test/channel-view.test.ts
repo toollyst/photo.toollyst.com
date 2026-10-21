@@ -53,4 +53,18 @@ describe('channel views', () => {
     expect(fills?.[1].values.maskSelection).toEqual(saved.channels?.[0].area);
     expect(channelView(saved, 'nothing')).toBeNull();
   });
+
+  it('shows the edge as it is, with no mask softness of its own', () => {
+    const selected = after(
+      photo,
+      selectArea(photo, { kind: 'rect', rect: RECT }),
+    );
+    const saved = after(selected, saveChannel(selected, { name: 'Sky' }));
+    const masked = [
+      ...(channelView(saved, 'selection')?.steps ?? []),
+      ...(channelView(saved, 'sky')?.steps ?? []),
+    ].filter((step) => step.values.mask === 'area');
+    expect(masked).toHaveLength(2);
+    for (const step of masked) expect(step.values.maskFeather).toBe(0);
+  });
 });
