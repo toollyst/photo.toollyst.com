@@ -210,6 +210,35 @@ test('an SVG file’s mask, pattern and drop shadow come in as layers that draw 
   expect(shadow[1]).toBeLessThan(60);
 });
 
+test('an SVG file’s lighting filter comes in whole, as an SVG filter on its layer', async ({
+  page,
+}) => {
+  await start(page);
+  const opened = await call(page, 'open_image', {
+    name: 'lit.svg',
+    mimeType: 'image/svg+xml',
+    data: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+      <rect width="200" height="200" fill="#ffffff"/>
+      <filter id="lit">
+        <feDiffuseLighting lighting-color="#ff0000"><feDistantLight elevation="90"/></feDiffuseLighting>
+        <feComposite in2="SourceAlpha" operator="in"/>
+      </filter>
+      <rect x="50" y="50" width="100" height="100" fill="#0000ff" filter="url(#lit)"/>
+    </svg>`,
+    photoId: null,
+  });
+  expect(opened.skipped).toEqual([]);
+  expect(textOf(await photoOf(page, null, 'layers'))).toContain(
+    'layer:svg-filter',
+  );
+  const at = (x: number, y: number) => [x / 200, y / 200] as [number, number];
+  // Lit from straight above, the flat square shows the light's color.
+  expect(await colorsAt(page, [at(100, 100), at(20, 20)])).toEqual([
+    [255, 0, 0],
+    [255, 255, 255],
+  ]);
+});
+
 test('an SVG file’s color filters come in as a Channel mixer on the layer, in sRGB or linear light', async ({
   page,
 }) => {

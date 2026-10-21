@@ -617,3 +617,22 @@ test('Guided Upright stands a leaning line up along the guide drawn on it', asyn
   const [upper, lower] = await barAt([0.3, 0.7]);
   expect(Math.abs(upper - lower)).toBeLessThan(0.008);
 });
+
+test('an SVG filter runs its primitives on the picture: a dilate grows the block', async ({
+  page,
+}) => {
+  await block(page);
+  const [near, far] = [
+    [0.4375, 0.5],
+    [0.4, 0.5],
+  ] as [number, number][];
+  expect(await colorsAt(page, [near])).toEqual([[0, 0, 0]]);
+  await addLayer(page, 'layer:svg-filter', {
+    filter: '<feMorphology operator="dilate" radius="10"/>',
+  });
+  // 10 px round the block, and no further.
+  expect(await colorsAt(page, [near, far])).toEqual([
+    [255, 255, 255],
+    [0, 0, 0],
+  ]);
+});
