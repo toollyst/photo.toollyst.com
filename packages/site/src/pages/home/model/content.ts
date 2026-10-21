@@ -83,20 +83,6 @@ export const capabilities = (t: Translate) =>
     },
   ] as const;
 
-/**
- * The samples the app at work plays at the top, in turn: each kind of
- * work, a cover first.
- */
-export const SHOWCASE = [
-  'magazine-cover',
-  'dusk-house',
-  'noodle-brand',
-  'beauty-retouch',
-  'album-cover',
-  'shop-listing',
-  'magazine-spread',
-] as const;
-
 /** What the AI may do, as the app lets you choose. */
 export const aiModes = (t: Translate) => [
   {

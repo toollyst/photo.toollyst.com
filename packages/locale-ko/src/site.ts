@@ -99,6 +99,17 @@ export const site: Messages = {
   'Many photos': '여러 사진',
   'One look across every shot.': '모든 사진을 하나의 톤으로.',
   'To be continued.': '다음 이야기는 곧.',
+  'Scroll, and the picture comes apart into its layers':
+    '스크롤하면 사진이 레이어로 나뉩니다',
+  'How this picture was made': '이 사진을 만든 과정',
+  'Every step is a layer you can open.':
+    '모든 단계는 열어 볼 수 있는 레이어입니다.',
+  'Each plane is the picture after one layer the AI added. Nothing is painted over: in the app, open any layer and change it by hand.':
+    '판 하나하나가 AI가 레이어를 하나 더한 뒤의 사진입니다. 덧칠한 것은 없습니다. 앱에서 어느 레이어든 열어 손으로 고칠 수 있습니다.',
+  '{count} samples · every step recorded': '샘플 {count}개 · 모든 단계 기록',
+  'All made in the app.': '모두 앱에서 만들었습니다.',
+  'Every picture here was made in the app by an AI, step by step, and each one opens into its layers. Pick one to replay it. The app is almost ready for Mac and Windows.':
+    '여기 있는 그림은 모두 AI가 앱에서 단계별로 만들었고, 하나하나 레이어로 열립니다. 하나를 골라 다시 보세요. Mac·Windows 앱이 곧 나옵니다.',
   'Play the steps': '단계 재생',
   Steps: '단계',
   'Step {n} of {count}: {name}': '{count}단계 중 {n}단계: {name}',
