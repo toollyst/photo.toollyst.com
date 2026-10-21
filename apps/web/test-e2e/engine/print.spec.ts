@@ -257,3 +257,91 @@ test('makes a book: a cover with its title over the first photo, then layouts in
   expect(pages.map((each) => density(each.bytes))).toEqual([100, 100]);
   expect(density(Buffer.from(cover.base64, 'base64'))).toBe(100);
 });
+
+test('a book lays a photo across two facing pages, words and a faded photo behind', async ({
+  page,
+}) => {
+  const { wide, tall } = await photos(page);
+  // Red on the left, blue on the right.
+  const split = await newCanvas(page, 800, 400, '#ff0000', 'Split');
+  await callTool(
+    page,
+    'add_layer',
+    {
+      photoId: split,
+      toolId: 'layer:shape',
+      values: {
+        shape: 'rect',
+        fill: '#0000ff',
+        placement: { x: 0.5, y: 0, width: 0.5, height: 1, rotation: 0 },
+      },
+      layerId: null,
+    },
+    'auto',
+  );
+  const book = async (ids: string[], settings: Record<string, unknown>) => {
+    const result = await callTool(
+      page,
+      'book_photos',
+      { photoIds: ids, settings, save: null },
+      'ask',
+    );
+    if (result.isError) throw new Error(`book_photos failed: ${result.text}`);
+    const [file] = result.content as unknown as {
+      resource?: { blob: string };
+    }[];
+    return {
+      ...(JSON.parse(result.text) as Omit<Printed, 'base64'>),
+      base64: file.resource?.blob ?? '',
+    };
+  };
+  const small = {
+    size: { width: 2, height: 2, unit: 'in' },
+    ppi: 100,
+    margin: 0,
+    pageNumbers: false,
+    format: 'jpeg',
+  };
+  const spread = await book([split], { ...small, layouts: ['spread'] });
+  expect(spread).toMatchObject({ pages: 2, mimeType: 'application/zip' });
+  const [left, right] = await Promise.all(
+    unzip(Buffer.from(spread.base64, 'base64')).map((each) =>
+      decode(
+        page,
+        { base64: each.bytes.toString('base64'), mimeType: 'image/jpeg' },
+        [[0.5, 0.5]],
+      ),
+    ),
+  );
+  expect(red(left.pixels[0]), `${left.pixels[0]}`).toBe(true);
+  expect(blue(right.pixels[0]), `${right.pixels[0]}`).toBe(true);
+  // A small photo in wide margins, the tall blue one faded behind, dark
+  // words at the top.
+  const words = await book([wide], {
+    ...small,
+    margin: 0.6,
+    layouts: ['one'],
+    backdrop: { photo: tall, opacity: 50 },
+    texts: [
+      {
+        page: 1,
+        text: 'MMMMMMMM',
+        position: 'top',
+        align: null,
+        size: 20,
+        color: '#000000',
+      },
+    ],
+  });
+  const picture = await decode(page, words, [
+    [0.5, 0.95],
+    ...Array.from({ length: 40 }, (_, i): Point => [0.3 + i * 0.01, 0.36]),
+  ]);
+  const [margin, ...top] = picture.pixels;
+  // Half blue over white in the margin.
+  const [r, g, b] = margin;
+  expect(b > 200 && r > 90 && r < 170 && g > 90 && g < 170, `${margin}`).toBe(
+    true,
+  );
+  expect(top.some(dark), `${top}`).toBe(true);
+});
