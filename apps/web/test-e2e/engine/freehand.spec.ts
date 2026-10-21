@@ -14,7 +14,7 @@ import {
 
 /*
  * Illustrator's freehand tools as an agent draws with them: the Pencil,
- * the Curvature tool, the Shaper, the Blob Brush and the Eraser on shapes, all as paths or
+ * the Curvature tool, the Path Eraser and Join tool, the Shaper, the Blob Brush and the Eraser on shapes, all as paths or
  * shapes. paper.js is served from node_modules (`stubPaper`).
  */
 
@@ -26,7 +26,14 @@ const line = (from: [number, number], to: [number, number], count = 30) =>
 
 const draw = (
   page: Page,
-  vector: 'pencil' | 'curvature' | 'shaper' | 'blob' | 'erase',
+  vector:
+    | 'pencil'
+    | 'curvature'
+    | 'shaper'
+    | 'blob'
+    | 'erase'
+    | 'path_erase'
+    | 'join',
   strokes: { points: number[]; size: number; color?: string }[],
 ) =>
   call(page, 'paint', {
@@ -45,6 +52,38 @@ const draw = (
 
 const RED = [255, 0, 0];
 const WHITE = [255, 255, 255];
+
+test('the path eraser cuts a gap in a line, and the join tool closes it again', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  await draw(page, 'curvature', [
+    { points: [0.1, 0.5, 0.9, 0.5], size: 4, color: '#000000' },
+  ]);
+  const look = () =>
+    colorsAt(page, [
+      [0.5, 0.5],
+      [0.3, 0.5],
+    ]);
+  const [middle, side] = await look();
+  expect(middle[0]).toBeLessThan(40);
+  expect(side[0]).toBeLessThan(40);
+
+  await draw(page, 'path_erase', [{ points: [0.5, 0.2, 0.5, 0.8], size: 10 }]);
+  const [gap, kept] = await look();
+  expect(near(gap, WHITE, 4), `${gap}`).toBe(true);
+  expect(kept[0]).toBeLessThan(40);
+
+  const { stepId } = await draw(page, 'join', [
+    { points: [0.47, 0.5, 0.53, 0.5], size: 10 },
+  ]);
+  expect(stepId).toBeTruthy();
+  const [joined] = await look();
+  expect(joined[0], `${joined}`).toBeLessThan(40);
+  const photo = JSON.stringify(await photoOf(page, null, 'layers'));
+  expect(photo.match(/layer:path/g)).toHaveLength(1);
+});
 
 test('the curvature tool draws a round path through four points clicked round a circle', async ({
   page,
