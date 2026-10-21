@@ -10,6 +10,7 @@ import { peopleMask } from '../selection/people';
 import { quickSelect } from '../selection/quick';
 import { colorRange } from '../selection/range';
 import { refineEdge } from '../selection/refine';
+import { changeWithin } from '../selection/within';
 import type { Alpha } from '../style/alpha';
 import { assetPixels } from './assets';
 import { createCanvas } from './canvas';
@@ -322,28 +323,53 @@ async function modified(
   sources: AreaSources,
 ): Promise<Alpha> {
   const short = Math.min(alpha.width, alpha.height);
-  switch (change.kind) {
-    case 'expand':
-      return expand(alpha, (short * change.amount) / 100);
-    case 'contract':
-      return contract(alpha, (short * change.amount) / 100);
-    case 'border':
-      return border(alpha, (short * change.amount) / 100);
-    case 'smooth':
-      return smooth(alpha, (short * change.amount) / 100);
-    case 'grow':
-    case 'similar': {
-      const pixels = await pixelsOf(change, picture, sources);
-      return similar(alpha, pixels, change.tolerance, change.kind === 'grow');
+  const pixels =
+    change.kind === 'grow' ||
+    change.kind === 'similar' ||
+    change.kind === 'refine'
+      ? await pixelsOf(change, picture, sources)
+      : null;
+  // Pixels it reaches past its edge: the box it changes reads that far round.
+  const reach =
+    change.kind === 'refine'
+      ? (short * change.radius) / 100
+      : 'amount' in change
+        ? (short * change.amount) / 100
+        : 0;
+  const made = (alpha: Alpha, pixels: Uint8ClampedArray | null): Alpha => {
+    switch (change.kind) {
+      case 'expand':
+        return expand(alpha, reach);
+      case 'contract':
+        return contract(alpha, reach);
+      case 'border':
+        return border(alpha, reach);
+      case 'smooth':
+        return smooth(alpha, reach);
+      case 'grow':
+      case 'similar':
+        return similar(
+          alpha,
+          pixels as Uint8ClampedArray,
+          change.tolerance,
+          change.kind === 'grow',
+        );
+      case 'refine':
+        return refineEdge(alpha, pixels as Uint8ClampedArray, {
+          ...change,
+          radius: reach,
+        });
     }
-    case 'refine': {
-      const pixels = await pixelsOf(change, picture, sources);
-      return refineEdge(alpha, pixels, {
-        ...change,
-        radius: (short * change.radius) / 100,
-      });
-    }
-  }
+  };
+  if (!change.within) return made(alpha, pixels);
+  return changeWithin(
+    alpha,
+    pixels,
+    change.within,
+    reach * 4 + 4,
+    Math.max(2, reach),
+    made,
+  );
 }
 
 /**

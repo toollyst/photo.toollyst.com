@@ -322,8 +322,8 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
 }
 
 /**
- * The selected area after the canvas changes size around it: its shapes
- * and soft edge keep their pixels (a subject or a layer's shape follows
+ * The selected area after the canvas changes size around it: its shapes,
+ * soft edge and the boxes changes are made within keep their pixels (a subject or a layer's shape follows
  * what it is of).
  */
 export function reframeArea(area: Area, how: Reframe): Area {
@@ -334,6 +334,15 @@ export function reframeArea(area: Area, how: Reframe): Area {
       shape: reframeShape(part.shape, how),
     })),
     feather: round(area.feather * lengthScale(how, 'short')),
+    ...(area.modify
+      ? {
+          modify: area.modify.map((change) =>
+            change.within
+              ? { ...change, within: box(how, change.within) }
+              : change,
+          ),
+        }
+      : {}),
   };
 }
 

@@ -419,6 +419,37 @@ describe('canvas size', () => {
     expect(moved.invert).toBe(true);
   });
 
+  it('keeps the box a change is made within on its pixels', () => {
+    const moved = reframeArea(
+      {
+        parts: [{ op: 'add', shape: { kind: 'sky' } }],
+        feather: 0,
+        invert: false,
+        modify: [
+          {
+            kind: 'refine',
+            radius: 1,
+            smooth: 0,
+            contrast: 0,
+            shift: 0,
+            within: { x: 0, y: 0, width: 0.5, height: 0.5 },
+          },
+        ],
+      },
+      {
+        from: { width: 100, height: 100 },
+        to: { width: 200, height: 100 },
+        at: { x: 100, y: 0 },
+      },
+    );
+    expect(moved.modify?.[0].within).toEqual({
+      x: 0.5,
+      y: 0,
+      width: 0.25,
+      height: 0.5,
+    });
+  });
+
   it('keeps an object’s box and strokes on their pixels', () => {
     const moved = reframeArea(
       {

@@ -515,4 +515,58 @@ describe('live masks', () => {
       modify: [{ kind: 'expand', amount: 2 }],
     });
   });
+
+  test('refines a layer’s mask, or the selection, in one box only', async () => {
+    const { window, call, add } = await setUp();
+    const { stepId } = await add('layer:adjust', { exposure: 1 });
+    await expect(
+      call('selection', {
+        ...USE,
+        action: 'refine',
+        amount: 1,
+        layer: stepId,
+      }),
+    ).rejects.toThrow('no live mask');
+    await call('select_area', {
+      ...SELECT,
+      kind: 'sky',
+      how: 'add',
+      mask: stepId,
+    });
+    await call('selection', {
+      ...USE,
+      action: 'refine',
+      amount: 0.5,
+      refine: { smooth: 0, contrast: 30, shift: 0 },
+      box: [0.1, 0.3, 0.4, 0.2],
+      layer: stepId,
+    });
+    const step = documentOf(window)?.steps.find((each) => each.id === stepId);
+    expect(step?.values.maskSelection).toMatchObject({
+      parts: [{ shape: { kind: 'sky' } }],
+      modify: [
+        {
+          kind: 'refine',
+          radius: 0.5,
+          within: { x: 0.1, y: 0.3, width: 0.4, height: 0.2 },
+        },
+      ],
+    });
+    // The selection is not touched; it takes a box the same way.
+    expect(documentOf(window)?.area).toBeUndefined();
+    await call('select_area', { ...SELECT, kind: 'all', how: 'replace' });
+    await call('selection', {
+      ...USE,
+      action: 'expand',
+      amount: 1,
+      box: [0, 0, 0.5, 0.5],
+    });
+    expect(documentOf(window)?.area?.modify).toEqual([
+      {
+        kind: 'expand',
+        amount: 1,
+        within: { x: 0, y: 0, width: 0.5, height: 0.5 },
+      },
+    ]);
+  });
 });

@@ -191,3 +191,33 @@ test('drawn alone, a layer clipped by one with a live mask is masked as in the p
   expect(greenTop(top)).toBe(true);
   expect(redBottom(bottom)).toBe(true);
 });
+
+test('a live mask grown in one box only grows there, fading in at the box’s edge', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 100, '#404040');
+  const { stepId } = await addLayer(page, 'layer:adjust', { exposure: 100 });
+  const id = stepId as string;
+  // The middle 80 × 40 pixels (60–140 across).
+  await select(page, { kind: 'rect', xy: [0.3, 0.3, 0.4, 0.4], mask: id });
+  await call(page, 'selection', {
+    photoId: null,
+    action: 'expand',
+    ids: null,
+    amount: 10,
+    color: null,
+    refine: null,
+    box: [0, 0, 0.5, 1],
+    layer: id,
+  });
+  // 10 pixels more on the left (the box), none on the right.
+  const [left, right, inside] = await colorsAt(page, [
+    [0.27, 0.5],
+    [0.73, 0.5],
+    [0.5, 0.5],
+  ]);
+  expect(left[0]).toBeGreaterThan(DARK + 40);
+  expect(Math.abs(right[0] - DARK)).toBeLessThan(4);
+  expect(Math.abs(inside[0] - left[0])).toBeLessThan(4);
+});

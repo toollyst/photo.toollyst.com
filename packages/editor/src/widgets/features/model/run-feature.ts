@@ -80,6 +80,7 @@ import {
   makePattern,
   makeWithTopObject,
   maskShape,
+  modifyMask,
   moveGuide,
   normalizeBookSettings,
   normalizeExportSettings,
@@ -158,6 +159,7 @@ import {
   warpStep,
 } from '@photo/doc';
 import {
+  type AreaModify,
   type AreaOp,
   type AreaShape,
   type AreaTransform,
@@ -675,6 +677,8 @@ export type FeatureInputs = {
   'live-mask':
     | { shape: AreaShape; change?: AreaChange }
     | { part: number; change: { op?: AreaOp; shape?: AreaShape } | null }
+    /** Changed as a whole (refined, expanded …), `within` a box if it says. */
+    | { modify: AreaModify }
     | { fromSelection: true };
   'copy-area': { from?: string } | undefined;
   'feather-area': { feather: number };
@@ -1278,7 +1282,9 @@ const RUNNERS: Runners = {
         ? maskShape(now, id, input.shape, input.change)
         : 'part' in input
           ? changeMaskPart(now, id, input.part, input.change)
-          : liveMaskFromSelection(now, id),
+          : 'modify' in input
+            ? modifyMask(now, id, input.modify)
+            : liveMaskFromSelection(now, id),
     );
   },
   'copy-area': ({ photo }, input) => copySelection(photo.id, input?.from),

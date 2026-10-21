@@ -245,8 +245,8 @@ export const features: Messages = {
     '마지막 이동·크기·회전·뒤집기를 이것에, 또는 그 사본에 다시 합니다.',
   'Slants it sideways or up and down.': '옆이나 위아래로 기울입니다.',
   'Live mask': '살아 있는 마스크',
-  'Shows it only in parts worked out from the picture, as Lightroom’s masks: brush, linear and radial gradients, color and tone ranges, the subject, added, taken away or intersected.':
-    '라이트룸의 마스크처럼 사진에서 구한 부분에만 보입니다. 브러시, 선형·방사형 그라데이션, 색과 톤 범위, 피사체를 더하고 빼고 교차합니다.',
+  'Shows it only in parts worked out from the picture, as Lightroom’s masks: brush, linear and radial gradients, color and tone ranges, the subject, added, taken away or intersected; its edge refined, in one box only if you like.':
+    '라이트룸의 마스크처럼 사진에서 구한 부분에만 보입니다. 브러시, 선형·방사형 그라데이션, 색과 톤 범위, 피사체를 더하고 빼고 교차하며, 가장자리를 다듬습니다(원하면 한 상자 안에서만).',
   'Perspective grid': '원근 격자',
   'One-, two- or three-point perspective to draw on: what goes on its planes is drawn in perspective.':
     '1점, 2점, 3점 투시로 그리는 격자입니다. 면에 올린 것은 원근으로 그려집니다.',

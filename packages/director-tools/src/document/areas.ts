@@ -20,11 +20,13 @@ import {
   featherArea,
   fillFlow,
   invertArea,
+  liveMaskOf,
   loadChannel,
   magneticLassoFlow,
   maskFlow,
   maskShape,
   modifyArea,
+  modifyMask,
   type PhotoDocument,
   patternFlow,
   releaseClip,
@@ -532,7 +534,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
       name: 'selection',
       title: 'Edit the selection',
       description:
-        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine); transform: Transform Selection, its edge not its pixels (transform); invert, deselect; mask: the mask of layers (ids); fill: a color on a new layer (a path when outlines); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
+        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine). These six only in `box` if given (refine a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; mask: the mask of layers (ids); fill: a color on a new layer (a path when outlines); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -570,6 +572,19 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             })
             .nullable()
             .describe('refine: smooth, contrast, shift edge.'),
+          box: z
+            .array(z.number())
+            .length(4)
+            .nullish()
+            .describe(
+              'expand … refine: only in x, y, width, height (0–1), fading in at its edge.',
+            ),
+          layer: z
+            .string()
+            .nullish()
+            .describe(
+              'expand … refine: a layer’s live mask (select_area with mask) instead of the selection.',
+            ),
           color: z
             .string()
             .regex(/^#[0-9a-fA-F]{6}$/)
@@ -596,7 +611,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
         })
         .describe('The action, and what it needs.'),
       run: async (
-        { photoId, action, ids, amount, color, refine, transform },
+        { photoId, action, ids, amount, color, refine, transform, box, layer },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
@@ -615,7 +630,29 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
           case 'grow':
           case 'similar':
           case 'refine': {
-            const change = changeOf(action, amount, refine);
+            const change: AreaModify = {
+              ...changeOf(action, amount, refine),
+              ...(box
+                ? {
+                    within: {
+                      x: box[0],
+                      y: box[1],
+                      width: box[2],
+                      height: box[3],
+                    },
+                  }
+                : {}),
+            };
+            if (layer) {
+              if (!liveMaskOf(document, layer)) {
+                throw new Error(
+                  `${layer} has no live mask: make one with select_area and mask.`,
+                );
+              }
+              return edit(context, photo.id, (now) =>
+                modifyMask(now, layer, change),
+              );
+            }
             return edit(context, photo.id, (now) =>
               now.area ? modifyArea(now, change) : nothing(),
             );

@@ -7,6 +7,7 @@ import {
   liveMaskFromSelection,
   liveMaskOf,
   maskShape,
+  modifyMask,
   resizeCanvas,
   selectArea,
 } from '../src';
@@ -85,6 +86,46 @@ describe('live masks', () => {
       kind: 'area',
       area: { invert: true },
     });
+  });
+
+  it('refines its edge in one box only, looking at the layer’s own picture', () => {
+    const { photo, id } = brighter;
+    expect(
+      modifyMask(photo, id, { kind: 'expand', amount: 1 }),
+      'no live mask yet',
+    ).toBeNull();
+    const one = after(photo, maskShape(photo, id, { kind: 'sky' }));
+    const roof = { x: 0.1, y: 0.3, width: 0.4, height: 0.2 };
+    const edit = modifyMask(one, id, {
+      kind: 'refine',
+      radius: 0.5,
+      smooth: 0,
+      contrast: 20,
+      shift: 0,
+      upTo: 'somewhere',
+      within: roof,
+    });
+    expect(edit?.label).toBe('Refine mask edge');
+    const two = after(one, edit);
+    const trees = { x: 0.5, y: 0.2, width: 0.5, height: 0.4 };
+    const three = after(
+      two,
+      modifyMask(two, id, {
+        kind: 'refine',
+        radius: 3,
+        smooth: 0,
+        contrast: 0,
+        shift: 0,
+        within: trees,
+      }),
+    );
+    const mask = liveMaskOf(three, id);
+    expect(mask?.parts).toEqual([{ op: 'add', shape: { kind: 'sky' } }]);
+    expect(mask?.modify).toEqual([
+      expect.objectContaining({ radius: 0.5, within: roof }),
+      expect.objectContaining({ radius: 3, within: trees }),
+    ]);
+    expect(mask?.modify?.[0]).not.toHaveProperty('upTo');
   });
 
   it('changes, and takes out, a part; the mask goes with the last', () => {

@@ -200,8 +200,11 @@ export const AREA_RESHAPES = [
  * ones, within `tolerance` 0–255); Select and Mask's refined edge
  * (`radius` % of the shorter side, `smooth` and `contrast` 0–100, `shift`
  * −100–100). Grow, Similar and Refine look at the picture (`Sampled`).
+ * Each may be made `within` one box (0–1 of the picture) only, fading in
+ * at its edge: a roof's edge refined with a small radius, a tree line's
+ * with a large one.
  */
-export type AreaModify =
+export type AreaModify = (
   | { kind: (typeof AREA_RESHAPES)[number]; amount: number }
   | ({ kind: 'grow' | 'similar'; tolerance: number } & Sampled)
   | ({
@@ -210,7 +213,8 @@ export type AreaModify =
       smooth: number;
       contrast: number;
       shift: number;
-    } & Sampled);
+    } & Sampled)
+) & { within?: Rect };
 
 export type Area = {
   /** In order: the first is usually added to nothing. */
@@ -503,7 +507,16 @@ function strokesBox(strokes: Stroke[]): Rect | null {
 /** A stored or given change of a selection, made valid; null when it can't be. */
 export function normalizeAreaModify(value: unknown): AreaModify | null {
   if (typeof value !== 'object' || value === null) return null;
-  const raw = value as Record<string, unknown>;
+  const change = modifyOf(value as Record<string, unknown>);
+  const { within } = value as { within?: unknown };
+  if (!change || !isRect(within)) return change;
+  const box = clampRect(within);
+  // A box over all of the picture is no box.
+  const whole = box.x <= 0 && box.y <= 0 && box.width >= 1 && box.height >= 1;
+  return whole ? change : { ...change, within: box };
+}
+
+function modifyOf(raw: Record<string, unknown>): AreaModify | null {
   const number = (key: string, fallback: number, min: number, max: number) =>
     clamp(finite(raw[key]) ? (raw[key] as number) : fallback, min, max);
   const sampled = {

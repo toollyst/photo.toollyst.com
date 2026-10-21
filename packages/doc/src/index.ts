@@ -502,6 +502,7 @@ export {
   liveMaskFromSelection,
   liveMaskOf,
   maskShape,
+  modifyMask,
 } from './live-mask';
 export {
   expandLivePaint,

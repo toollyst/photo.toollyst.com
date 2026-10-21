@@ -1,9 +1,12 @@
 import {
   type Area,
+  type AreaModify,
   type AreaOp,
   type AreaShape,
+  MAX_AREA_MODIFY,
   MAX_AREA_PARTS,
   normalizeArea,
+  normalizeAreaModify,
   normalizeAreaShape,
 } from '@photo/engine';
 
@@ -154,6 +157,59 @@ export function changeMaskPart(
     change ? 'Change mask' : 'Remove from mask',
   );
   return change ? { ...edit, key: `mask-part:${step.id}:${index}` } : edit;
+}
+
+const MODIFY_LABELS: Record<AreaModify['kind'], string> = {
+  expand: 'Expand mask',
+  contract: 'Contract mask',
+  border: 'Border mask',
+  smooth: 'Smooth mask',
+  grow: 'Grow mask',
+  similar: 'Mask similar',
+  refine: 'Refine mask edge',
+};
+
+/**
+ * A layer's live mask changed as a whole, as a selection is (Select ›
+ * Modify, Grow, Similar, Select and Mask), after what changed it before;
+ * `within` a box, only there: the edge along a roof refined with a small
+ * radius, along a tree line with a large one. A mask already softened or
+ * inverted (or changed as often as a mask keeps) is kept whole inside the
+ * changed one. What the change looks at
+ * is the layer's own picture. Null without a live mask.
+ */
+export function modifyMask(
+  photo: PhotoDocument,
+  id: string,
+  change: AreaModify,
+): Edit<string> | null {
+  const step = target(photo, id);
+  const now = step ? liveMaskOf(photo, step.id) : null;
+  const normal = normalizeAreaModify(change);
+  if (!step || !now || !normal) return null;
+  const {
+    from: _from,
+    upTo: _upTo,
+    ...live
+  } = normal as AreaModify & {
+    from?: string;
+    upTo?: string;
+  };
+  const whole =
+    now.feather > 0 ||
+    now.invert ||
+    (now.modify?.length ?? 0) >= MAX_AREA_MODIFY;
+  const area = normalizeArea(
+    whole
+      ? {
+          parts: [{ op: 'add', shape: { kind: 'area', area: now } }],
+          feather: 0,
+          invert: false,
+          modify: [live],
+        }
+      : { ...now, modify: [...(now.modify ?? []), live] },
+  );
+  return area ? withMask(photo, step, area, MODIFY_LABELS[normal.kind]) : null;
 }
 
 /**

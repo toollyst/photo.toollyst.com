@@ -5,6 +5,7 @@ import {
   areaUsesModel,
   isVectorArea,
   normalizeArea,
+  normalizeAreaModify,
 } from '../../src/core/area';
 import { assetRefs, isHeavyLayer } from '../../src/layers/refs';
 import { selectColor } from '../../src/render/select-color';
@@ -69,6 +70,27 @@ describe('the magic wand', () => {
 });
 
 describe('the area model', () => {
+  it('keeps a change to one box of the picture, never past it', () => {
+    expect(
+      normalizeAreaModify({
+        kind: 'refine',
+        radius: 2,
+        within: { x: 0.8, y: -0.2, width: 0.5, height: 0.4 },
+      }),
+    ).toMatchObject({ within: { x: 0.5, y: 0, width: 0.5, height: 0.4 } });
+    // A box over everything, or none, changes the whole selection.
+    expect(
+      normalizeAreaModify({
+        kind: 'expand',
+        amount: 1,
+        within: { x: 0, y: 0, width: 1, height: 1 },
+      }),
+    ).toEqual({ kind: 'expand', amount: 1 });
+    expect(
+      normalizeAreaModify({ kind: 'expand', amount: 1, within: 'roof' }),
+    ).toEqual({ kind: 'expand', amount: 1 });
+  });
+
   it('keeps what is valid and drops the rest', () => {
     const area = normalizeArea({
       parts: [

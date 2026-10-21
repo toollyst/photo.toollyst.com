@@ -1148,7 +1148,7 @@ const EDITS: readonly Feature[] = [
     id: 'live-mask',
     name: 'Live mask',
     description:
-      'Shows it only in parts worked out from the picture, as Lightroom’s masks: brush, linear and radial gradients, color and tone ranges, the subject, added, taken away or intersected.',
+      'Shows it only in parts worked out from the picture, as Lightroom’s masks: brush, linear and radial gradients, color and tone ranges, the subject, added, taken away or intersected; its edge refined, in one box only if you like.',
     on: 'layer',
     group: 'layer',
     use: 'stage',

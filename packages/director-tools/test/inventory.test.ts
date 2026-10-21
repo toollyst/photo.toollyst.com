@@ -444,6 +444,8 @@ const CAPABILITIES: {
       '"grow"',
       '"similar"',
       '"refine"',
+      'box',
+      'layer',
       '"transform"',
       'transform',
       '"invert"',
