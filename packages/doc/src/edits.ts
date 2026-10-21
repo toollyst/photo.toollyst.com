@@ -846,7 +846,11 @@ export function setToolProp(
     const set = editStepProp(photo, found.id, path, value);
     return set && { ...set, key, result: found.id };
   }
-  const added = insertStep(photo, { toolId, index, others });
+  // The photo's own: never joining a layer that is selected.
+  const added = insertStep(
+    { ...photo, selection: { kind: 'output' } },
+    { toolId, index, others },
+  );
   if (!added) return null;
   const now = {
     ...photo,
