@@ -10,7 +10,7 @@
 
 import { type Planes, sampleInto } from './planes';
 
-export type Upright = 'off' | 'auto' | 'level' | 'vertical' | 'full';
+export type Upright = 'off' | 'auto' | 'level' | 'vertical' | 'full' | 'guided';
 
 export type LensSettings = {
   /** −100–100: above 0 pulls a barrel back in, below 0 a pincushion out. */
@@ -180,6 +180,134 @@ export function measureLines(
   };
 }
 
+/** Lines the guides can be: at most Lightroom's four. */
+const MOST_GUIDES = 4;
+
+/**
+ * Lightroom's Guided Upright: the turn and keystones that make each guide
+ * (a line drawn along what should stand straight or lie level, two
+ * points in 0–1 of the picture) vertical when it is steeper than 45°,
+ * horizontal otherwise. Fitted by least squares (Levenberg–Marquardt,
+ * held lightly to no change, so one guide only turns and two verticals
+ * leave the horizontal keystone alone). The guides are on the picture as
+ * the lens drew it: freed of its `distortion` first. Null with none.
+ */
+export function guidedUpright(
+  guides: readonly (readonly [number, number, number, number])[],
+  width: number,
+  height: number,
+  distortion = 0,
+): Measured | null {
+  const cx = (width - 1) / 2;
+  const cy = (height - 1) / 2;
+  const radius = Math.hypot(width, height) / 2;
+  const barrel = (distortion / 100) * BARREL;
+  // The point the barrel took to (x, y): p with p·(1 − b|p|²) = (x, y).
+  const unbent = (x: number, y: number): [number, number] => {
+    let px = x;
+    let py = y;
+    for (let i = 0; i < 8; i++) {
+      const k = 1 - barrel * (px * px + py * py);
+      px = x / k;
+      py = y / k;
+    }
+    return [px, py];
+  };
+  const lines = guides
+    .slice(0, MOST_GUIDES)
+    .map(([x1, y1, x2, y2]) => {
+      const a = unbent((x1 * width - cx) / radius, (y1 * height - cy) / radius);
+      const b = unbent((x2 * width - cx) / radius, (y2 * height - cy) / radius);
+      return {
+        a,
+        b,
+        upright: Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]),
+      };
+    })
+    .filter(({ a, b }) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-4);
+  if (!lines.length) return null;
+  // Where a point of the picture lands for a turn and keystones (the
+  // inverse of `inverseOf`'s, without zoom, aspect or offset).
+  const land = ([x, y]: [number, number], [t, kv, kh]: number[]) => {
+    const d = 1 - kv * y - kh * x;
+    const rx = x / d;
+    const ry = y / d;
+    return [
+      rx * Math.cos(t) - ry * Math.sin(t),
+      rx * Math.sin(t) + ry * Math.cos(t),
+    ];
+  };
+  const residuals = (p: number[]) =>
+    lines.map(({ a, b, upright }) => {
+      const [u1, v1] = land(a, p);
+      const [u2, v2] = land(b, p);
+      const length = Math.hypot(u2 - u1, v2 - v1) || 1;
+      return upright ? (u2 - u1) / length : (v2 - v1) / length;
+    });
+  const HOLD = 1e-4;
+  const cost = (p: number[]) =>
+    residuals(p).reduce((sum, r) => sum + r * r, 0) +
+    HOLD * p.reduce((sum, q) => sum + q * q, 0);
+  let p = [0, 0, 0];
+  let damping = 1e-3;
+  for (let round = 0; round < 60; round++) {
+    const r = residuals(p);
+    // The Jacobian by small steps.
+    const jacobian = r.map(() => [0, 0, 0]);
+    for (let j = 0; j < 3; j++) {
+      const step = p.slice();
+      step[j] += 1e-6;
+      const moved = residuals(step);
+      for (let i = 0; i < r.length; i++)
+        jacobian[i][j] = (moved[i] - r[i]) / 1e-6;
+    }
+    // (JᵀJ + (hold + damping)·I) δ = −(Jᵀr + hold·p)
+    const m = [0, 1, 2].map((row) =>
+      [0, 1, 2].map(
+        (col) =>
+          jacobian.reduce((sum, line) => sum + line[row] * line[col], 0) +
+          (row === col ? HOLD + damping : 0),
+      ),
+    );
+    const g = [0, 1, 2].map(
+      (row) =>
+        -(
+          jacobian.reduce((sum, line, i) => sum + line[row] * r[i], 0) +
+          HOLD * p[row]
+        ),
+    );
+    const delta = solve3(m, g);
+    if (!delta) break;
+    const next = p.map((q, j) => q + delta[j]);
+    if (cost(next) < cost(p)) {
+      p = next;
+      damping = Math.max(1e-9, damping / 3);
+      if (Math.hypot(...delta) < 1e-9) break;
+    } else damping *= 4;
+  }
+  const clamp = (k: number) => Math.max(-0.5, Math.min(0.5, k));
+  // `tilt` is the picture's turn; Upright turns back by it.
+  return {
+    tilt: -(p[0] * 180) / Math.PI,
+    vertical: clamp(p[1]),
+    horizontal: clamp(p[2]),
+  };
+}
+
+/** `m` x = `g` for three unknowns (Cramer's rule); null when singular. */
+function solve3(m: number[][], g: number[]): number[] | null {
+  const det = (a: number[][]) =>
+    a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
+    a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+    a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+  const whole = det(m);
+  if (Math.abs(whole) < 1e-18) return null;
+  return [0, 1, 2].map(
+    (j) =>
+      det(m.map((row, i) => row.map((v, k) => (k === j ? g[i] : v)))) / whole,
+  );
+}
+
 /** The keystone and turn Upright puts under the sliders. */
 function uprightOf(upright: Upright, measured: Measured | null) {
   if (!measured || upright === 'off') return { turn: 0, kv: 0, kh: 0 };
@@ -190,6 +318,7 @@ function uprightOf(upright: Upright, measured: Measured | null) {
     case 'vertical':
       return { turn, kv: measured.vertical, kh: 0 };
     case 'full':
+    case 'guided':
       return { turn, kv: measured.vertical, kh: measured.horizontal };
     default:
       // Auto: level, and most of the keystone, as a balanced look.

@@ -28,7 +28,14 @@ export const lensCorrection = defineLayer({
         { value: 'level', label: 'Horizon' },
         { value: 'vertical', label: 'Vertical' },
         { value: 'full', label: 'Full' },
+        { value: 'guided', label: 'Guided' },
       ],
+    }),
+    guides: prop.strokes({
+      label: 'Guides',
+      hint: 'Up to four lines drawn along what should stand straight or lie level: each line from its first point to its last.',
+      default: [],
+      visible: (values) => values.upright === 'guided',
     }),
     distortion: slider(
       'Distortion',

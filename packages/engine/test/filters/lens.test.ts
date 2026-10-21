@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   defringe,
+  guidedUpright,
   type LensSettings,
   lensCorrect,
   measureLines,
@@ -136,5 +137,70 @@ describe('defringe', () => {
     const i = (5 * size + 5) * 4;
     expect(Math.abs(data[i] - data[i + 2])).toBeLessThan(5);
     expect(flat.slice(i, i + 3)).toEqual(new Uint8ClampedArray([150, 60, 200]));
+  });
+});
+
+describe('Guided Upright', () => {
+  const [W, H] = [300, 200];
+  /**
+   * Where a result's line from (u1, v1) to (u2, v2) (half-diagonal units)
+   * was in a picture turned by `turn` degrees with keystones `kv`, `kh`:
+   * a guide drawn along it, 0–1 of the picture.
+   */
+  const guide = (
+    [u1, v1, u2, v2]: number[],
+    turn: number,
+    kv: number,
+    kh: number,
+  ): [number, number, number, number] => {
+    const radius = Math.hypot(W, H) / 2;
+    const t = (-turn * Math.PI) / 180;
+    const back = (u: number, v: number) => {
+      const rx = u * Math.cos(t) - v * Math.sin(t);
+      const ry = u * Math.sin(t) + v * Math.cos(t);
+      const w = 1 + kv * ry + kh * rx;
+      return [
+        ((W - 1) / 2 + (rx / w) * radius) / W,
+        ((H - 1) / 2 + (ry / w) * radius) / H,
+      ];
+    };
+    return [...back(u1, v1), ...back(u2, v2)] as [
+      number,
+      number,
+      number,
+      number,
+    ];
+  };
+
+  it('finds the turn and keystone that make two leaning lines stand up', () => {
+    const lines = [
+      [-0.25, -0.3, -0.25, 0.3],
+      [0.3, -0.3, 0.3, 0.3],
+    ].map((line) => guide(line, 3, 0.15, 0));
+    const measured = guidedUpright(lines, W, H);
+    expect(measured?.tilt).toBeCloseTo(-3, 1);
+    expect(measured?.vertical).toBeCloseTo(0.15, 2);
+    expect(Math.abs(measured?.horizontal ?? 1)).toBeLessThan(0.01);
+  });
+
+  it('takes level lines too, for both keystones', () => {
+    const lines = [
+      [-0.25, -0.3, -0.25, 0.3],
+      [0.3, -0.3, 0.3, 0.3],
+      [-0.3, -0.2, 0.3, -0.2],
+      [-0.3, 0.25, 0.3, 0.25],
+    ].map((line) => guide(line, -2, -0.1, 0.12));
+    const measured = guidedUpright(lines, W, H);
+    expect(measured?.tilt).toBeCloseTo(2, 1);
+    expect(measured?.vertical).toBeCloseTo(-0.1, 2);
+    expect(measured?.horizontal).toBeCloseTo(0.12, 2);
+  });
+
+  it('only turns by one guide, and does nothing with none', () => {
+    const [line] = [[0.1, -0.3, 0.1, 0.3]].map((l) => guide(l, 4, 0, 0));
+    const measured = guidedUpright([line], W, H);
+    expect(measured?.tilt).toBeCloseTo(-4, 1);
+    expect(Math.abs(measured?.vertical ?? 1)).toBeLessThan(0.02);
+    expect(guidedUpright([], W, H)).toBeNull();
   });
 });

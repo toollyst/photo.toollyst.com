@@ -1940,6 +1940,10 @@ export const engine: Messages = {
   Horizon: '수평',
   Vertical: '수직',
   Full: '전체',
+  Guided: '안내',
+  Guides: '안내선',
+  'Up to four lines drawn along what should stand straight or lie level: each line from its first point to its last.':
+    '똑바로 서거나 수평이어야 할 것을 따라 그린 선으로 넷까지입니다: 선마다 첫 점에서 끝 점까지.',
   Distortion: '왜곡',
   'Above 0 pulls in a bulging (barrel) lens; below 0 pushes out a pinched one.':
     '0보다 크면 볼록한(배럴) 왜곡을 당겨 넣고, 0보다 작으면 오목한 왜곡을 밀어냅니다.',
