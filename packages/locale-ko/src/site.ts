@@ -354,14 +354,14 @@ export const site: Messages = {
   'The label is blank, so I set your name on it: ATELIER 07 in a fine serif, the product in small spaced capitals, the size at the foot, all centered in the paper.':
     '라벨이 비어 있어 이름을 넣습니다. ATELIER 07은 가는 세리프로, 제품명은 작게 띄운 대문자로, 용량은 맨 아래에 넣고, 모두 종이 가운데에 맞춥니다.',
   'A warmer, deeper room': '더 따뜻하고 깊은 공간',
-  'Now the room around it: a little darker, warmer and with more contrast, only behind the bottle, found by the subject model, so the product keeps its own light and stands out.':
-    '이제 둘레의 공간입니다. 피사체 모델이 찾은 병의 뒤쪽만 조금 더 어둡고 따뜻하게, 대비를 높여, 제품은 자기 빛을 지키며 돋보이게 합니다.',
+  'Now the room around it: a little darker, warmer and with more contrast, only behind the bottle, found by the subject model, so the product keeps its own light and color.':
+    '이제 둘레의 공간입니다. 피사체 모델이 찾은 병의 뒤쪽만 조금 더 어둡고 따뜻하게, 대비를 높여, 제품은 자기 빛과 색을 지키게 합니다.',
   'Window light': '창문 빛',
-  'Sunlight through a window: a grid of warm panes and dark frames on a layer of its own, laid over the room in soft light so it warms the wall and the stone, and kept off the bottle.':
-    '창으로 드는 햇빛입니다. 따뜻한 유리창과 어두운 창살의 격자를 따로 한 레이어에 그려 소프트 라이트로 공간 위에 얹어, 벽과 돌은 따뜻하게 하고 병에는 닿지 않게 합니다.',
+  'Sunlight through a window: a grid of warm panes and dark frames on a layer of its own, laid over the room in soft light so it warms the wall and the stone, and kept off the bottle by the same subject mask.':
+    '창으로 드는 햇빛입니다. 따뜻한 유리창과 어두운 창살의 격자를 따로 한 레이어에 그려 소프트 라이트로 공간 위에 얹어, 벽과 돌은 따뜻하게 하고 같은 피사체 마스크로 병에는 닿지 않게 합니다.',
   'Light at an angle': '비스듬한 빛',
-  'Straight on, the grid looks printed. I turn the whole light layer in perspective, as a smart object, so the panes fall long and slanted from a window up on the left.':
-    '정면 그대로라 격자가 인쇄한 것처럼 보입니다. 빛 레이어 전체를 고급 개체로 원근에 맞춰 돌려, 왼쪽 위 창에서 유리창 그림자가 길고 비스듬히 떨어지게 합니다.',
+  "Straight on, the grid looks printed. I turn the whole light layer in perspective, as a smart object, so the panes fall long and slanted from a window up on the left, its corners well past the picture's so the light never ends inside the frame.":
+    '정면 그대로라 격자가 인쇄한 것처럼 보입니다. 빛 레이어 전체를 고급 개체로 원근에 맞춰 돌려, 왼쪽 위 창에서 유리창 그림자가 길고 비스듬히 떨어지게 합니다. 모서리는 그림 밖으로 넉넉히 두어 빛이 화면 안에서 끝나지 않습니다.',
   'Soft shadows': '부드러운 그림자',
   'Real window shadows are never razor sharp, so I blur everything on the light layer a little.':
     '진짜 창문 그림자는 칼로 자른 듯 선명하지 않으므로, 빛 레이어의 모든 것을 조금 흐립니다.',
@@ -373,11 +373,16 @@ export const site: Messages = {
   'The product line': '제품 줄',
   "Under it, the product and size in small bold capitals, spaced wide like the label, lined up with the headline's left edge.":
     '그 아래에 제품명과 용량을 작고 굵은 대문자로 라벨처럼 넓게 띄워 넣고, 헤드라인의 왼쪽 가장자리에 맞춥니다.',
-  'Look: the headline sinks': '확인: 헤드라인이 묻힘',
-  "Checked the ad by numbers: the headline reads at only 2.6 to 1 where a window frame's shadow runs through it. I lift the light behind the copy, inside the light layer, so the words sit in a clear pane.":
-    '광고를 숫자로 확인했습니다. 창살 그림자가 지나가는 곳에서 헤드라인의 대비가 2.6:1밖에 되지 않습니다. 빛 레이어 안에서 글 뒤의 빛을 올려, 글자가 맑은 유리창 안에 놓이게 합니다.',
-  "Checked it again: no text past its box or low on contrast, and the label's ink reads crisp on the paper. The wall and stone glow warm, the bottle keeps its own clean light, and the ad is ready for the site.":
-    '다시 확인했습니다. 상자를 넘치거나 대비가 낮은 글자는 없고, 라벨의 잉크도 종이 위에서 선명하게 읽힙니다. 벽과 돌은 따뜻하게 빛나고, 병은 자기의 깨끗한 빛을 지키며, 광고는 사이트에 올릴 준비가 되었습니다.',
+  'Look: the copy sits in a shadow':
+    '확인: 글이 그림자 속에 있음',
+  'Look: a rim round the dropper':
+    '확인: 스포이트 둘레의 테두리',
+  "Up close, the dropper's cap has a thin light rim: the subject model's edge runs a pixel or two outside the cap, so the room's darkening stops short and leaves a ring of the old, brighter wall. I make the darkening's mask a live one, everything but the subject, and refine its edge so it snaps to the cap's own edge in the photo.":
+    '가까이 보면 스포이트 캡에 옅고 밝은 테두리가 있습니다. 피사체 모델의 경계가 캡보다 한두 픽셀 바깥을 지나서, 공간을 어둡게 한 것이 그 앞에서 멈추고 예전의 밝은 벽이 고리처럼 남았습니다. 어둡게 하는 마스크를 피사체를 뺀 전부인 살아 있는 마스크로 바꾸고, 가장자리를 다듬어 사진 속 캡의 경계에 맞춥니다.',
+  "Checked the ad by numbers: the headline reads at only 2.1 to 1 and the product line at 2.4, because a window frame's shadow runs through the copy. Rather than paint light behind the words, I slide the whole light layer up and to the right, so the copy sits in one clear pane and the frame's shadow falls between it and the bottle.":
+    '광고를 숫자로 확인했습니다. 창살 그림자가 글 위를 지나가서 헤드라인의 대비가 2.1:1, 제품 줄은 2.4:1밖에 되지 않습니다. 글 뒤에 빛을 칠하지 않고 빛 레이어 전체를 오른쪽 위로 옮겨, 글이 맑은 유리창 하나 안에 놓이고 창살 그림자는 글과 병 사이로 지나가게 합니다.',
+  "Checked it again: no text past its box or low on contrast, no rim round the bottle, and the label's ink reads crisp on the paper. The wall and stone glow warm in the window's light, the bottle keeps its own clean light, and the ad is ready for the site.":
+    '다시 확인했습니다. 상자를 넘치거나 대비가 낮은 글자도, 병 둘레의 테두리도 없고, 라벨의 잉크는 종이 위에서 선명하게 읽힙니다. 벽과 돌은 창빛에 따뜻하게 빛나고, 병은 자기의 깨끗한 빛을 지키며, 광고는 사이트에 올릴 준비가 되었습니다.',
   'The Eiffel Tower without the crowd': '사람 없는 에펠탑',
   'Our travel campaign needs this classic Eiffel Tower view, but people keep walking through the park. Clear them off the path so it reads as a quiet early morning, and keep the tower, the trees and the city behind exactly as they are.':
     '여행 캠페인에 이 에펠탑 명소 풍경이 필요한데, 공원에 사람들이 계속 지나가요. 길에서 사람들을 지워 조용한 이른 아침처럼 보이게 하고, 탑과 나무, 뒤의 도시는 그대로 남겨 주세요.',

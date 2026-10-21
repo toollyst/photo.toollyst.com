@@ -158,88 +158,96 @@ export const SAMPLES: readonly Sample[] = [
     kind: 'photo',
     title: msg('A serum launch ad'),
     request: msg(
-      'Turn this plain shot of our serum bottle into the launch ad for the website: put our name on the blank label, give it warm late-afternoon window light, and add the headline. It has to be good enough to go live.',
+      "Turn this plain shot of our serum bottle into the launch ad for the website: put our name on the blank label, give it warm late-afternoon window light, and add the headline. It has to be good enough to go live.",
     ),
-    width: 1080,
-    height: 720,
+    width: 2160,
+    height: 1440,
     widest: 1.5,
+    compare: true,
     steps: [
       {
-        name: msg('Open the bottle'),
+        name: msg("Open the bottle"),
         say: msg(
-          'Opening your bottle: amber glass with a black dropper and a blank paper label, on a stone block against a flat beige wall.',
+          "Opening your bottle: amber glass with a black dropper and a blank paper label, on a stone block against a flat beige wall.",
         ),
-        tool: 'open_file',
+        tool: "open_file",
       },
       {
-        name: msg('Name on the label'),
+        name: msg("Name on the label"),
         say: msg(
-          'The label is blank, so I set your name on it: ATELIER 07 in a fine serif, the product in small spaced capitals, the size at the foot, all centered in the paper.',
+          "The label is blank, so I set your name on it: ATELIER 07 in a fine serif, the product in small spaced capitals, the size at the foot, all centered in the paper.",
         ),
-        tool: 'add_layer · text',
+        tool: "add_layer · text",
       },
       {
-        name: msg('A warmer, deeper room'),
+        name: msg("A warmer, deeper room"),
         say: msg(
-          'Now the room around it: a little darker, warmer and with more contrast, only behind the bottle, found by the subject model, so the product keeps its own light and stands out.',
+          "Now the room around it: a little darker, warmer and with more contrast, only behind the bottle, found by the subject model, so the product keeps its own light and color.",
         ),
-        tool: 'add_layer · adjust',
+        tool: "add_layer · adjust",
       },
       {
-        name: msg('Window light'),
+        name: msg("Window light"),
         say: msg(
-          'Sunlight through a window: a grid of warm panes and dark frames on a layer of its own, laid over the room in soft light so it warms the wall and the stone, and kept off the bottle.',
+          "Sunlight through a window: a grid of warm panes and dark frames on a layer of its own, laid over the room in soft light so it warms the wall and the stone, and kept off the bottle by the same subject mask.",
         ),
-        tool: 'add_layer · pattern, set_values',
+        tool: "add_layer · pattern, set_values",
       },
       {
-        name: msg('Light at an angle'),
+        name: msg("Light at an angle"),
         say: msg(
-          'Straight on, the grid looks printed. I turn the whole light layer in perspective, as a smart object, so the panes fall long and slanted from a window up on the left.',
+          "Straight on, the grid looks printed. I turn the whole light layer in perspective, as a smart object, so the panes fall long and slanted from a window up on the left, its corners well past the picture's so the light never ends inside the frame.",
         ),
-        tool: 'reshape',
+        tool: "reshape",
       },
       {
-        name: msg('Soft shadows'),
+        name: msg("Soft shadows"),
         say: msg(
-          'Real window shadows are never razor sharp, so I blur everything on the light layer a little.',
+          "Real window shadows are never razor sharp, so I blur everything on the light layer a little.",
         ),
-        tool: 'add_layer · blur',
+        tool: "add_layer · blur",
       },
       {
-        name: msg('Falloff to the corners'),
+        name: msg("Falloff to the corners"),
         say: msg(
-          'A soft vignette lets the light fall off toward the corners, so the eye goes to the bottle first.',
+          "A soft vignette lets the light fall off toward the corners, so the eye goes to the bottle first.",
         ),
-        tool: 'add_layer · vignette',
+        tool: "add_layer · vignette",
       },
       {
-        name: msg('The headline'),
+        name: msg("The headline"),
         say: msg(
           "The headline goes in the open wall on the left, in the label's serif so the ad and the bottle speak with one voice.",
         ),
-        tool: 'add_layer · text',
+        tool: "add_layer · text",
       },
       {
-        name: msg('The product line'),
+        name: msg("The product line"),
         say: msg(
           "Under it, the product and size in small bold capitals, spaced wide like the label, lined up with the headline's left edge.",
         ),
-        tool: 'add_layer · text',
+        tool: "add_layer · text",
       },
       {
-        name: msg('Look: the headline sinks'),
+        name: msg("Look: the copy sits in a shadow"),
         say: msg(
-          "Checked the ad by numbers: the headline reads at only 2.6 to 1 where a window frame's shadow runs through it. I lift the light behind the copy, inside the light layer, so the words sit in a clear pane.",
+          "Checked the ad by numbers: the headline reads at only 2.1 to 1 and the product line at 2.4, because a window frame's shadow runs through the copy. Rather than paint light behind the words, I slide the whole light layer up and to the right, so the copy sits in one clear pane and the frame's shadow falls between it and the bottle.",
         ),
-        tool: 'add_layer · adjust',
+        tool: "set_values",
       },
       {
-        name: msg('Final check'),
+        name: msg("Look: a rim round the dropper"),
         say: msg(
-          "Checked it again: no text past its box or low on contrast, and the label's ink reads crisp on the paper. The wall and stone glow warm, the bottle keeps its own clean light, and the ad is ready for the site.",
+          "Up close, the dropper's cap has a thin light rim: the subject model's edge runs a pixel or two outside the cap, so the room's darkening stops short and leaves a ring of the old, brighter wall. I make the darkening's mask a live one, everything but the subject, and refine its edge so it snaps to the cap's own edge in the photo.",
         ),
-        tool: 'check',
+        tool: "set_values",
+      },
+      {
+        name: msg("Final check"),
+        say: msg(
+          "Checked it again: no text past its box or low on contrast, no rim round the bottle, and the label's ink reads crisp on the paper. The wall and stone glow warm in the window's light, the bottle keeps its own clean light, and the ad is ready for the site.",
+        ),
+        tool: "check",
       },
     ],
   },
