@@ -12,8 +12,9 @@ import {
 /*
  * A cut-out made to sit in a new background, as an agent does it: on the
  * cut-out's layer, Match grain makes it as grainy as the background under
- * it, Light wrap spills the background's light over its edge, and Cast
- * shadow lays its silhouette on the ground. No model.
+ * it, Match focus as blurred, Light wrap spills the background's light
+ * over its edge, and Cast shadow lays its silhouette on the ground. No
+ * model.
  */
 
 /** The spread of the red of `points`: how grainy they are. */
@@ -64,6 +65,59 @@ test('match grain makes a clean box on a layer as grainy as the photo under it',
 
   await setValues(page, stepId as string, { amount: 0 });
   expect(await spread(page, inBox)).toBeLessThan(1);
+});
+
+test('match focus blurs a sharp box on a layer as much as the blurred photo under it', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffffff');
+  // Black bars on the photo round where the box goes, blurred.
+  for (const x of [0.2, 0.75]) {
+    await addLayer(page, 'layer:shape', {
+      shape: 'rect',
+      fill: '#000000',
+      placement: box(x, 0, 0.05, 1),
+    });
+  }
+  await addLayer(page, 'layer:blur', { radius: 1 });
+  // A sharp gray box with a black bar in it, from 180 to 220 px across.
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#c0c0c0',
+    placement: box(0.35, 0.35, 0.3, 0.3),
+  });
+  await addLayer(
+    page,
+    'layer:shape',
+    { shape: 'rect', fill: '#000000', placement: box(0.45, 0.35, 0.1, 0.3) },
+    layerId as string,
+  );
+  // 5 px either side of the bar's left edge, and a blurred bar's edge.
+  const POINTS: Point[] = [
+    [175.5 / 400, 0.5],
+    [184.5 / 400, 0.5],
+    [80.5 / 400, 0.5],
+  ];
+  const [before, black, bar] = await colorsAt(page, POINTS);
+  expect(before[0]).toBeGreaterThan(185);
+  expect(black[0]).toBeLessThan(5);
+
+  const { stepId } = await addLayer(
+    page,
+    'layer:match-focus',
+    null,
+    layerId as string,
+  );
+  const [gray, dark, under] = await colorsAt(page, POINTS);
+  expect(gray[0], `${gray}`).toBeLessThan(180);
+  expect(dark[0], `${dark}`).toBeGreaterThan(12);
+  // The photo under it as it was.
+  expect(Math.abs(under[0] - bar[0])).toBeLessThan(3);
+
+  await setValues(page, stepId as string, { amount: 0 });
+  const [again] = await colorsAt(page, POINTS);
+  expect(again[0]).toBeGreaterThan(185);
 });
 
 test('light wrap spills a white background’s light over a black box’s edge', async ({
