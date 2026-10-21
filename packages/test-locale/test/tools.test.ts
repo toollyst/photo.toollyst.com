@@ -203,7 +203,8 @@ describe('the Korean of the layers people add', () => {
     // the engine's Korean (engine.ts) says. Catches keys handed to `t` in a
     // variable: `t(LABELS[key])`.
     expect(missing(layerTools.flatMap((tool) => asked(tool)))).toEqual([]);
-  });
+    // Every layer with every setting: under a second alone, longer on a busy machine.
+  }, 30_000);
 
   it('keeps a summary in English as it was written', () => {
     // English is the text itself: nothing is lost on the way through `t`.
