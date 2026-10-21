@@ -673,6 +673,11 @@ export {
 } from './core/vector-path';
 export { type WarpOptions, warpMap } from './core/warp-styles';
 export {
+  applySvgFilter,
+  type FilterSpace,
+  readSvgFilter,
+} from './filters/svg-filter';
+export {
   getLayerSpec,
   type KindWith,
   kindsWith,

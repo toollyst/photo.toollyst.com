@@ -6,7 +6,7 @@
  */
 
 /** Widths of three box blurs that together approximate a Gaussian with `sigma`. */
-function boxSizes(sigma: number): number[] {
+export function boxSizesFor(sigma: number): number[] {
   const ideal = Math.sqrt((12 * sigma * sigma) / 3 + 1);
   let lower = Math.floor(ideal);
   if (lower % 2 === 0) lower--;
@@ -66,7 +66,7 @@ export function boxBlur(
     data instanceof Float32Array
       ? new Float32Array(data.length)
       : new Uint8ClampedArray(data.length);
-  for (const size of boxSizes(sigma)) {
+  for (const size of boxSizesFor(sigma)) {
     const r = Math.max(0, (size - 1) / 2);
     boxPass(data, buffer, width, height, r, true, channels);
     boxPass(buffer, data, width, height, r, false, channels);

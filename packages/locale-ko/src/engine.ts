@@ -1740,6 +1740,20 @@ export const engine: Messages = {
   'How far the waves move pixels, a share of the shorter side.':
     '물결이 픽셀을 옮기는 거리입니다. 짧은 변에 대한 비율입니다.',
   Stylize: '스타일화',
+  'SVG filter': 'SVG 필터',
+  'An SVG filter on what is below, or on the layer it is on: blur, offset, flood, composite, blend, merge, color matrix, transfer, morphology, convolution, turbulence, displacement, lighting and drop shadow, as Illustrator’s SVG Filters.':
+    '아래의 것이나 놓인 레이어의 내용에 SVG 필터를 겁니다: 흐림·이동·칠·합성·블렌드·합치기·색 행렬·전달 함수·모폴로지·컨볼루션·난류·변위·조명·그림자, 일러스트레이터의 SVG 필터처럼.',
+  'SVG filter markup: a <filter> with its primitives (feGaussianBlur, feTurbulence, feDisplacementMap, feDiffuseLighting …), or the primitives alone.':
+    'SVG 필터 마크업: 프리미티브(feGaussianBlur, feTurbulence, feDisplacementMap, feDiffuseLighting …)를 담은 <filter>, 또는 프리미티브만.',
+  Unit: '단위',
+  'Pixels of the photo in one of the filter’s units: its blur, offsets, frequencies and lights grow with it.':
+    '필터의 한 단위가 사진의 몇 픽셀인지: 흐림·이동·주파수·조명이 함께 커집니다.',
+  'Origin X': '원점 X',
+  'The filter’s user space at the photo’s left edge, in its units: where its lights and noise are.':
+    '사진 왼쪽 가장자리에서의 필터 좌표(그 단위): 조명과 노이즈의 자리입니다.',
+  'Origin Y': '원점 Y',
+  'The filter’s user space at the photo’s top edge, in its units.':
+    '사진 위쪽 가장자리에서의 필터 좌표(그 단위).',
   'Photoshop’s Stylize filters: emboss, find edges, solarize, oil paint, diffuse, wind, tiles, trace contour and extrude.':
     '포토샵의 스타일화 필터: 엠보스, 가장자리 찾기, 솔라리제이션, 유화, 확산, 바람, 타일, 윤곽선 추적, 돌출.',
   Extrude: '돌출',

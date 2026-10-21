@@ -102,6 +102,7 @@ import { sketch } from './sketch/spec';
 import { split } from './split/spec';
 import { stack } from './stack/spec';
 import { stylize } from './stylize/spec';
+import { svgFilter } from './svg-filter/spec';
 import { symbols } from './symbols/spec';
 import { text } from './text/spec';
 import { findLayerSpecsWith } from './text/wrap';
@@ -179,6 +180,7 @@ export const layerSpecs = {
   'lens-correction': lensCorrection,
   distort,
   stylize,
+  'svg-filter': svgFilter,
   gallery,
   animation,
   timeline,

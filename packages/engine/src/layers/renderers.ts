@@ -103,6 +103,7 @@ import { renderSketch } from './sketch/render';
 import { renderSplit } from './split/render';
 import { renderStack } from './stack/render';
 import { renderStylize } from './stylize/render';
+import { renderSvgFilter } from './svg-filter/render';
 import { renderSymbols } from './symbols/render';
 import { renderText } from './text/render';
 import { renderThreshold } from './threshold/render';
@@ -184,6 +185,7 @@ export const renderers: {
   'lens-correction': renderLensCorrection,
   distort: renderDistort,
   stylize: renderStylize,
+  'svg-filter': renderSvgFilter,
   gallery: renderGallery,
   animation: renderAnimation,
   timeline: renderTimeline,
