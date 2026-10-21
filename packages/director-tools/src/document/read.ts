@@ -137,6 +137,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'live-paint-gaps': 'set_values',
   'expand-live-paint': 'path_ops',
   'release-live-paint': 'path_ops',
+  'release-compound-path': 'path_ops',
+  'compound-path': 'combine_shapes',
   'layer-comps': 'comps',
   variables: 'variables',
   'data-sets': 'variables',

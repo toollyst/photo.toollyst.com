@@ -800,6 +800,16 @@ const EDITS: readonly Feature[] = [
       isLivePaintStep(stepOf(photo, layer?.stepId)),
   },
   {
+    id: 'release-compound-path',
+    name: 'Release compound path',
+    description: 'Each of the path’s parts as a path of its own, filled again.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      (pathStepOf(photo, layer?.stepId ?? '')?.path.length ?? 0) > 1,
+  },
+  {
     id: 'release-live-paint',
     name: 'Release live paint',
     description:
@@ -1425,6 +1435,17 @@ const EDITS: readonly Feature[] = [
           !!step && (!!outlineOf(step, UNIT_FRAME) || isLivePaintStep(step))
         );
       }),
+  },
+  {
+    id: 'compound-path',
+    name: 'Make compound path',
+    description:
+      'The filled shapes and paths as one path of all their outlines, in the bottom one’s look, holes where they overlap.',
+    on: 'several',
+    group: 'arrange',
+    use: 'edit',
+    applies: (photo, { several = [] }) =>
+      several.filter((id) => isCombinable(stepOf(photo, id))).length > 1,
   },
   {
     id: 'merge',

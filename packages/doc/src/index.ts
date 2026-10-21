@@ -639,6 +639,8 @@ export {
   convertToPath,
   isCombinable,
   isShapeStep,
+  makeCompoundPath,
+  releaseCompoundPath,
   replaceWithPath,
   shapeOutlines,
 } from './paths';

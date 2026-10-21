@@ -11,7 +11,9 @@ import {
   BOARD_TOOL,
   convertToPath,
   isCombinable,
+  makeCompoundPath,
   type PhotoDocument,
+  releaseCompoundPath,
   replaceWithPath,
   settle,
   shapeOutlines,
@@ -199,5 +201,61 @@ describe('combining shapes', () => {
     expect(shapeOutlines(locked, [...ids, line.id], FRAME).stepIds).toEqual([
       ids[0],
     ]);
+  });
+});
+
+describe('compound paths', () => {
+  it('makes one even-odd path of their outlines, the bottom one’s look, then releases it again', () => {
+    const outer = shape(EMPTY, {
+      shape: 'rect',
+      fill: '#ff0000',
+      placement: { x: 0.1, y: 0.1, width: 0.6, height: 0.6, rotation: 0 },
+    });
+    const inner = shape(outer.photo, {
+      shape: 'ellipse',
+      fill: '#0000ff',
+      placement: { x: 0.3, y: 0.3, width: 0.2, height: 0.2, rotation: 0 },
+    });
+    const photo = inner.photo;
+    expect(makeCompoundPath(photo, [outer.id], FRAME)).toBeNull();
+    const edit = makeCompoundPath(photo, [outer.id, inner.id], FRAME);
+    expect(edit?.label).toBe('Make compound path');
+    if (!edit) return;
+    const after = settle(photo, edit);
+    const made = after.steps.find((step) => step.id === edit.result);
+    expect(after.steps.filter((step) => step.toolId === 'layer:path')).toEqual([
+      made,
+    ]);
+    expect(made?.values).toMatchObject({
+      fill: '#ff0000',
+      fillRule: 'evenodd',
+    });
+    const path = made?.values.path as PathData;
+    expect(path).toHaveLength(2);
+    // Nothing combined: the rectangle's four corners, the ellipse's curves.
+    expect(path[0].points).toHaveLength(4);
+    const box = made?.values.placement as { x: number; width: number };
+    expect(box.x).toBeCloseTo(0.1);
+    expect(box.width).toBeCloseTo(0.6);
+
+    const released = releaseCompoundPath(after, edit.result, FRAME);
+    expect(released?.label).toBe('Release compound path');
+    if (!released) return;
+    const back = settle(after, released);
+    const pieces = back.steps.filter((step) => step.toolId === 'layer:path');
+    expect(pieces.map((step) => step.id)).toEqual(released.result);
+    expect(pieces.map((step) => step.values.fill)).toEqual([
+      '#ff0000',
+      '#ff0000',
+    ]);
+    const boxes = pieces.map(
+      (step) => step.values.placement as { x: number; width: number },
+    );
+    expect(boxes[0].x).toBeCloseTo(0.1);
+    expect(boxes[1].x).toBeCloseTo(0.3);
+    expect(boxes[1].width).toBeCloseTo(0.2);
+    expect(pieces[1].values.fillRule).toBe('nonzero');
+    // One subpath has nothing to release.
+    expect(releaseCompoundPath(back, pieces[0].id, FRAME)).toBeNull();
   });
 });

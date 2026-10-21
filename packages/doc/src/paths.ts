@@ -221,7 +221,14 @@ export function replaceWithPath(
     path,
     frame,
     op,
-  }: { stepIds: readonly string[]; path: PathData; frame: Size; op: PathOp },
+    label = OP_LABELS[op],
+  }: {
+    stepIds: readonly string[];
+    path: PathData;
+    frame: Size;
+    op: PathOp;
+    label?: string;
+  },
 ): Edit<string> | null {
   const replaced = photo.steps.filter((step) => stepIds.includes(step.id));
   const bottom = replaced[0];
@@ -246,9 +253,69 @@ export function replaceWithPath(
     replaced.slice(1).map((step) => step.id),
   );
   return {
-    label: OP_LABELS[op],
+    label,
     steps,
     selection: { kind: 'step', stepId: combined.id },
     result: combined.id,
+  };
+}
+
+/**
+ * Illustrator's Object › Compound Path › Make: the filled shapes and paths
+ * among `ids` as one path of all their outlines, as they are (nothing
+ * combined), where the bottom one was and styled as it is, filled
+ * even-odd so where they overlap is a hole. One undo; the path's id is
+ * the result. Null for fewer than two.
+ */
+export function makeCompoundPath(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  frame: Size,
+): Edit<string> | null {
+  const { stepIds, outlines } = shapeOutlines(photo, ids, frame);
+  if (stepIds.length < 2) return null;
+  return replaceWithPath(photo, {
+    stepIds,
+    path: outlines.flatMap((outline) => outline.path),
+    frame,
+    op: 'exclude',
+    label: 'Make compound path',
+  });
+}
+
+/**
+ * Illustrator's Object › Compound Path › Release: path `stepId`'s
+ * subpaths as paths of their own in its place, first at the bottom, each
+ * styled as it was (so a hole fills again). One undo; their ids are the
+ * result. Null when it has one subpath, or is locked.
+ */
+export function releaseCompoundPath(
+  photo: PhotoDocument,
+  stepId: string,
+  frame: Size,
+): Edit<string[]> | null {
+  const step = photo.steps.find((each) => each.id === stepId);
+  if (!step || step.toolId !== PATH_TOOL || isStepLocked(photo, step)) {
+    return null;
+  }
+  const outline = outlineOf(step, frame);
+  const drawn = outline?.path.filter((subpath) => subpath.points.length > 1);
+  if (!outline || !drawn || drawn.length < 2) return null;
+  const toFrame = (point: PathXY) => {
+    const at = boxToImage(point, outline.box, frame);
+    return { x: at.x * frame.width, y: at.y * frame.height };
+  };
+  const made = drawn.map((subpath) => {
+    const placed = placePath(mapPath([subpath], toFrame), frame);
+    return replaceStep(step, PATH_TOOL, {
+      ...pathValues(outline.props, placed.path, placed.placement),
+      fillRule: 'nonzero',
+    });
+  });
+  return {
+    label: 'Release compound path',
+    steps: photo.steps.flatMap((each) => (each.id === stepId ? made : [each])),
+    selection: { kind: 'step', stepId: made[made.length - 1].id },
+    result: made.map((each) => each.id),
   };
 }

@@ -76,6 +76,7 @@ import {
   type MagneticLassoInput,
   type MeshHighlight,
   type Motion,
+  makeCompoundPath,
   makeFrame,
   makeLivePaint,
   makePattern,
@@ -107,6 +108,7 @@ import {
   putTextInShape,
   putTextOnPath,
   type RawSettings,
+  releaseCompoundPath,
   releaseFromPath,
   releaseLivePaint,
   releasePerspective,
@@ -634,6 +636,7 @@ export type FeatureInputs = {
   'live-paint-gaps': { gap: LivePaintGap | number };
   'expand-live-paint': undefined;
   'release-live-paint': undefined;
+  'release-compound-path': undefined;
   rasterize: undefined;
   /** A warp style or a mesh (text: a style) that bends the selected thing; null takes it off. */
   'envelope-distort': Envelope | null;
@@ -740,6 +743,7 @@ export type FeatureInputs = {
   'objects-on-path': ({ path: string } & OnPathOptions) | { release: true };
   combine: { op: PathOp | PathfinderOp };
   'make-live-paint': undefined;
+  'compound-path': undefined;
   'live-blend': LiveBlendInput | undefined;
   'make-with-top-object': undefined;
   merge: undefined;
@@ -1144,6 +1148,13 @@ const RUNNERS: Runners = {
       expandLivePaint(now, step, layerFrame(now)),
     );
   },
+  'release-compound-path': (context) => {
+    const step = context.targets.layer?.stepId;
+    if (!step) throw new Error('Select a compound path first.');
+    return edit(context.photo.id, (now) =>
+      releaseCompoundPath(now, step, layerFrame(now)),
+    );
+  },
   'release-live-paint': (context) => {
     const step = livePaintStepOf(context);
     return edit(context.photo.id, (now) =>
@@ -1435,6 +1446,12 @@ const RUNNERS: Runners = {
     const given = input ?? { from, to };
     if (!given.from) throw new Error('Select the two shapes to blend first.');
     return liveBlend(context.photo.id, given);
+  },
+  'compound-path': (context) => {
+    const ids = severalOf(context);
+    return edit(context.photo.id, (now) =>
+      makeCompoundPath(now, ids, layerFrame(now)),
+    );
   },
   'make-live-paint': (context) => {
     const ids = severalOf(context);

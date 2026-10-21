@@ -34,6 +34,7 @@ import {
   liveBlendOf,
   MAX_BLEND_STEPS,
   MAX_EXPANDED_FACES,
+  makeCompoundPath,
   makeLiveBlend,
   makeLivePaint,
   makeWithTopObject,
@@ -45,6 +46,7 @@ import {
   pathfinderFlow,
   pathStepOf,
   recolorSteps,
+  releaseCompoundPath,
   releaseLivePaint,
   shapeBuilderFlow,
   simplifyFlow,
@@ -101,6 +103,7 @@ const COMBINE_OPS = [
   ...PATHFINDER_OPS,
   'live_paint',
   'envelope',
+  'compound',
 ] as const;
 
 const isPathfinder = (op: string): op is PathfinderOp =>
@@ -170,7 +173,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'combine_shapes',
       title: 'Combine shapes',
       description:
-        'Illustrator’s Pathfinder on two or more filled shapes and paths. One path in the bottom one’s place and style: "unite" joins them, "subtract" takes the ones in front away from the bottom one, "intersect" keeps where all overlap, "exclude" keeps where only one is (returns stepId). Pieces on the bottom one’s layer (returns stepIds): "divide" every face in the color of the one on top there, "trim" the visible parts without outlines, "merge" trim joining touching ones of a color, "crop" the parts inside the front one, "minus_back" the front one less those behind, "outline" each face’s edges as thin lines. The others go. "live_paint" (Make Live Paint) makes them, open lines too (one will do), one Live Paint in the bottom one’s place: faces wherever they close a region off, filled as the fills over them were, edges between crossings stroked as they were (a Live Paint among them merges in, its paint kept); path_ops paint_face and paint_edge paint it (returns stepId). "envelope" (Make with Top Object) bends the others into the top one’s outline, together, and it goes (returns stepIds; set_values warp "none" releases). A layer’s groupId stands for what is on it; lines, hidden and locked ones are left out.',
+        'Illustrator’s Pathfinder on two or more filled shapes and paths. One path in the bottom one’s place and style: "unite" joins them, "subtract" takes the ones in front away from the bottom one, "intersect" keeps where all overlap, "exclude" keeps where only one is (returns stepId). Pieces on the bottom one’s layer (returns stepIds): "divide" every face in the color of the one on top there, "trim" the visible parts without outlines, "merge" trim joining touching ones of a color, "crop" the parts inside the front one, "minus_back" the front one less those behind, "outline" each face’s edges as thin lines. The others go. "live_paint" (Make Live Paint) makes them, open lines too (one will do), one Live Paint in the bottom one’s place: faces wherever they close a region off, filled as the fills over them were, edges between crossings stroked as they were (a Live Paint among them merges in, its paint kept); path_ops paint_face and paint_edge paint it (returns stepId). "envelope" (Make with Top Object) bends the others into the top one’s outline, together, and it goes (returns stepIds; set_values warp "none" releases). "compound" (Make Compound Path) puts their outlines in one even-odd path as they are, holes where they overlap (returns stepId; path_ops release undoes). A layer’s groupId stands for what is on it; lines, hidden and locked ones are left out.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -199,6 +202,18 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             {
               unchanged:
                 'No envelope: the top one needs a closed outline, and shapes or paths under it, shown and not locked.',
+            },
+          );
+        }
+        if (op === 'compound') {
+          return edit(
+            context,
+            photo.id,
+            (now) => makeCompoundPath(now, ids, photo.frame),
+            added,
+            {
+              unchanged:
+                'No compound path: it takes two or more filled shapes or paths, shown and not locked.',
             },
           );
         }
@@ -241,7 +256,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'path_ops',
       title: 'Path operations',
       description:
-        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy, and its 3D (threeD) into one path per face in its lit color; "mesh" (Create Gradient Mesh) puts a gradient mesh of its fill over it, clipped by it (`columns` × `rows` points, `highlight` white to the center or edge), its points and colors then set_values’ mesh. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds; mesh: the mesh’s). On a Live Paint (combine_shapes live_paint), the Live Paint Bucket: "paint_face" fills the face at `at` with `color` (null empties it), "paint_edge" strokes the edge nearest `at` (`color`, `width`; 0 hides it); its gap is set_values’ gap; "expand" makes each painted face and stroked edge a path (stepIds); "release" gives the paths back, outlined, unfilled (stepIds).',
+        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy, and its 3D (threeD) into one path per face in its lit color; "mesh" (Create Gradient Mesh) puts a gradient mesh of its fill over it, clipped by it (`columns` × `rows` points, `highlight` white to the center or edge), its points and colors then set_values’ mesh. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds; mesh: the mesh’s). On a Live Paint (combine_shapes live_paint), the Live Paint Bucket: "paint_face" fills the face at `at` with `color` (null empties it), "paint_edge" strokes the edge nearest `at` (`color`, `width`; 0 hides it); its gap is set_values’ gap; "expand" makes each painted face and stroked edge a path (stepIds); "release" gives the paths back, outlined, unfilled (stepIds). On a path, "release" (Release Compound Path) makes each subpath a path (stepIds).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -378,7 +393,15 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           );
         }
         if (action === 'release') {
-          throw new Error(`${stepId} is no Live Paint to release.`);
+          return edit(
+            context,
+            photo.id,
+            (now) => releaseCompoundPath(now, stepId, photo.frame),
+            (_after, made) => ({ stepIds: made.result }),
+            {
+              unchanged: `Nothing to release: ${stepId} is no path of two or more parts, or is locked.`,
+            },
+          );
         }
         if (action === 'mesh') {
           return edit(

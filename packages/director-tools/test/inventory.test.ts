@@ -233,6 +233,11 @@ const CAPABILITIES: {
     names: ['"mesh"', 'highlight', 'rows'],
   },
   {
+    what: 'Make and Release Compound Path',
+    tool: 'combine_shapes',
+    names: ['"compound"', 'path_ops release'],
+  },
+  {
     what: 'Make Live Paint from shapes and paths',
     tool: 'combine_shapes',
     names: ['"live_paint"'],
