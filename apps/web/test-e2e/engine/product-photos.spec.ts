@@ -21,10 +21,10 @@ import {
 const RED = [220, 40, 40];
 const WHITE = [255, 255, 255];
 
-/** A photo whose left half is red and right half white; its id. */
-async function halves(page: Page, width: number, height: number) {
+/** A photo red from its left edge to `split` of its width, white past it; its id. */
+async function halves(page: Page, width: number, height: number, split = 0.5) {
   const data = await page.evaluate(
-    async ({ width, height }) => {
+    async ({ width, height, split }) => {
       const canvas = new OffscreenCanvas(width, height);
       const context = canvas.getContext(
         '2d',
@@ -32,7 +32,7 @@ async function halves(page: Page, width: number, height: number) {
       context.fillStyle = '#fff';
       context.fillRect(0, 0, width, height);
       context.fillStyle = 'rgb(220, 40, 40)';
-      context.fillRect(0, 0, width / 2, height);
+      context.fillRect(0, 0, width * split, height);
       const blob = await canvas.convertToBlob({ type: 'image/png' });
       let text = '';
       for (const byte of new Uint8Array(await blob.arrayBuffer())) {
@@ -40,7 +40,7 @@ async function halves(page: Page, width: number, height: number) {
       }
       return btoa(text);
     },
-    { width, height },
+    { width, height, split },
   );
   return openImage(page, {
     name: `product-${width}x${height}.png`,
@@ -215,4 +215,34 @@ test('a cutout casts a soft shadow under the subject', async ({ page }) => {
   });
   const [bare] = await colorsAt(page, points);
   expect(near(bare, WHITE)).toBe(true);
+});
+
+test('a refined cutout finds its edge again from the photo', async ({
+  page,
+}) => {
+  await stubCutoutModel(page);
+  await start(page);
+  // The model calls the left half the subject; the red thing ends a little
+  // before it, and what the model kept past it is the white ground.
+  await halves(page, 400, 200, 0.485);
+  const { stepId } = await addLayer(page, 'layer:cutout', {
+    background: 'color',
+    color: '#1d4ed8',
+  });
+  const points: [number, number][] = [
+    [0.25, 0.5],
+    [0.495, 0.5],
+  ];
+  const [, kept] = await colorsAt(page, points);
+  expect(near(kept, WHITE, 40)).toBe(true);
+
+  await call(page, 'set_values', {
+    photoId: null,
+    stepId,
+    values: { refine: 3 },
+    props: null,
+  });
+  const [inside, edge] = await colorsAt(page, points);
+  expect(near(inside, RED, 6)).toBe(true);
+  expect(near(edge, [29, 78, 216], 30)).toBe(true);
 });

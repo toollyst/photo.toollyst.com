@@ -48,6 +48,17 @@ export const cutout = defineLayer({
       unit: '%',
       slider: true,
     }),
+    refine: prop.number({
+      of: 'short',
+      label: 'Refine edge',
+      hint: 'Finds the edge again from the photo, this far each side of the model’s, so it follows the real outline. A share of the shorter side.',
+      default: 0,
+      min: 0,
+      max: 3,
+      step: 0.05,
+      unit: '%',
+      slider: true,
+    }),
     shadow: prop.number({
       label: 'Shadow',
       hint: 'A soft shadow under the subject, so it stands on the background instead of floating.',

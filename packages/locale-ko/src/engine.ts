@@ -603,6 +603,9 @@ export const engine: Messages = {
   'Background color': '배경 색',
   'Blur strength': '블러 강도',
   'Edge sharpness': '가장자리 선명도',
+  'Refine edge': '가장자리 다듬기',
+  'Finds the edge again from the photo, this far each side of the model’s, so it follows the real outline. A share of the shorter side.':
+    '모델이 찾은 가장자리 양쪽으로 이만큼을 사진에서 다시 찾아 실제 윤곽을 따릅니다. 짧은 변에 대한 비율입니다.',
   'Low keeps soft edges such as hair. High cuts cleanly.':
     '낮추면 머리카락 같은 부드러운 가장자리가 남고, 높이면 깔끔하게 잘립니다.',
   'A soft shadow under the subject, so it stands on the background instead of floating.':

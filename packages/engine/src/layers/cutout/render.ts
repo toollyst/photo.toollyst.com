@@ -1,6 +1,7 @@
 import { contactShadow, type ShadowPart, subjectBox } from '../../core/subject';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
+import { refineEdge } from '../../selection/refine';
 import type { LayerRenderer } from '../define';
 import { cachedSubjectMask, maskCanvas } from './segment';
 import type { cutout } from './spec';
@@ -14,6 +15,27 @@ function edgeCurve(edge: number): (alpha: number) => number {
     const t = Math.min(1, Math.max(0, (alpha - low) / (high - low)));
     return t * t * (3 - 2 * t);
   };
+}
+
+/**
+ * Finds the mask's edge again from the photo (Select and Mask's refined
+ * edge), `refine` % of the shorter side each side of the model's: the model
+ * sees the photo small, the edge follows the real outline at full size.
+ */
+function refined(alpha: ImageData, input: ImageBitmap, refine: number) {
+  const { width, height } = alpha;
+  const [, context] = createCanvas(width, height);
+  context.drawImage(input, 0, 0);
+  const pixels = context.getImageData(0, 0, width, height).data;
+  const mask = new Uint8ClampedArray(width * height);
+  for (let p = 0; p < mask.length; p++) mask[p] = alpha.data[p * 4 + 3];
+  const out = refineEdge({ width, height, data: mask }, pixels, {
+    radius: (Math.min(width, height) * refine) / 100,
+    smooth: 0,
+    contrast: 0,
+    shift: 0,
+  });
+  for (let p = 0; p < mask.length; p++) alpha.data[p * 4 + 3] = out.data[p];
 }
 
 /**
@@ -98,6 +120,7 @@ export const renderCutout: LayerRenderer<typeof cutout.props> = async (
   const subjectContext = subject.getContext('2d');
   if (!subjectContext) throw new Error('Canvas is not available.');
   const alpha = subjectContext.getImageData(0, 0, width, height);
+  if (props.refine > 0) refined(alpha, input, props.refine);
   const curve = edgeCurve(props.edge);
   for (let i = 3; i < alpha.data.length; i += 4) {
     alpha.data[i] = Math.round(curve(alpha.data[i] / 255) * 255);
