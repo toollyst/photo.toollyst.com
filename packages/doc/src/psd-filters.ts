@@ -127,7 +127,12 @@ function filterLayer(
         toolId: 'layer:sharpen',
         values: {
           remove: 'gaussian',
-          amount: clamp(number(filter.amount, 50), 0, 300),
+          // The file's share (1 is 100%).
+          amount: clamp(
+            Math.round(number(filter.amount, 0.5) * 1000) / 10,
+            0,
+            300,
+          ),
           radius: clamp(radius, 0.1, 20),
           threshold: clamp(number(filter.threshold, 0), 0, 60),
         },

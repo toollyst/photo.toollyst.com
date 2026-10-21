@@ -1282,7 +1282,8 @@ describe('smart objects', () => {
                 each(
                   'unsharp mask',
                   {
-                    amount: 120,
+                    // ag-psd's share: 120%.
+                    amount: 1.2,
                     radius: { units: 'Pixels', value: 2 },
                     threshold: 3,
                   },
