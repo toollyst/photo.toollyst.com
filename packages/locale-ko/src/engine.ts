@@ -795,6 +795,9 @@ export const engine: Messages = {
 
   // grain
   Grain: '그레인',
+  'Decontaminate colors': '색상 정화',
+  'The picture under it with the colors along its mask’s soft edge taken from those the mask fully shows: what the mask keeps loses the old background’s color at its edge, for a new one to go in.':
+    '아래 그림의 마스크 가장자리가 부드러운 곳의 색을 마스크가 다 보이는 곳의 색으로 바꿉니다: 마스크가 남기는 것의 가장자리에서 예전 배경의 색이 빠져 새 배경이 들어갈 수 있습니다.',
   'Light wrap': '라이트 랩',
   'On a layer over a new background: the background’s light spills over the edge of what is on the layer, as it does round anything lit from behind, so a cut-out sits in the scene.':
     '새 배경 위의 레이어에서, 뒤에서 빛을 받은 물체처럼 배경의 빛이 레이어 내용의 가장자리로 번져 오려 낸 것이 장면에 녹아듭니다.',

@@ -436,6 +436,7 @@ const LOOKS: Partial<Record<string, Look>> = {
   sharpen: { name: 'Sharpen', icon: FocusIcon },
   'noise-reduction': { name: 'Noise reduction', icon: SparkleIcon },
   grain: { name: 'Grain', icon: SprayCanIcon },
+  decontaminate: { name: 'Decontaminate colors', icon: SparkleIcon },
   'light-wrap': { name: 'Light wrap', icon: SunIcon },
   'cast-shadow': { name: 'Cast shadow', icon: SunsetIcon },
   'match-grain': { name: 'Match grain', icon: SprayCanIcon },

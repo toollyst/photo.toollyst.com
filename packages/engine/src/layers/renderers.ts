@@ -24,6 +24,7 @@ import { renderCrop } from './crop/render';
 import { renderCurve } from './curve/render';
 import { renderCustom } from './custom/render';
 import { renderCutout } from './cutout/render';
+import { renderDecontaminate } from './decontaminate/render';
 import type { LayerRenderer } from './define';
 import { renderDenoise } from './denoise/render';
 import { renderDimension } from './dimension/render';
@@ -181,6 +182,7 @@ export const renderers: {
   median: renderMedian,
   clouds: renderClouds,
   'lens-flare': renderLensFlare,
+  decontaminate: renderDecontaminate,
   'light-wrap': renderLightWrap,
   'cast-shadow': renderCastShadow,
   'match-grain': renderMatchGrain,

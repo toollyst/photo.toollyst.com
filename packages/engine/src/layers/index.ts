@@ -24,6 +24,7 @@ import { crop } from './crop/spec';
 import { curve } from './curve/spec';
 import { custom } from './custom/spec';
 import { cutout } from './cutout/spec';
+import { decontaminate } from './decontaminate/spec';
 import type { LayerSpec } from './define';
 import { denoise } from './denoise/spec';
 import { dimension } from './dimension/spec';
@@ -176,6 +177,7 @@ export const layerSpecs = {
   median,
   clouds,
   'lens-flare': lensFlare,
+  decontaminate,
   'light-wrap': lightWrap,
   'cast-shadow': castShadow,
   'match-grain': matchGrain,
