@@ -147,6 +147,13 @@ const Settings = z
       .nullable()
       .describe('Print sharpening for the paper.'),
     sharpenAmount: z.enum(['low', 'standard', 'high']).nullable(),
+    adjust: z
+      .object({
+        brightness: z.number().min(-100).max(100).optional(),
+        contrast: z.number().min(-100).max(100).optional(),
+      })
+      .nullable()
+      .describe('Print Adjustment: the photos alone, for the print.'),
     format: z
       .enum(['pdf', 'jpeg'])
       .nullable()
@@ -198,7 +205,7 @@ export const printTools = (deps: PrintDeps) => [
   tool({
     name: 'print_photos',
     title: 'Print photos',
-    description: `Lightroom’s Print, to a file: open photos laid out on pages, from a template (${PRINT_TEMPLATES.map((each) => each.name).join(', ')}; default one photo a letter page) changed by settings: paper, margins, a grid or cells, Zoom to Fill, Rotate to Fit, border, captions, identity plate, page numbers, cut guides, print sharpening. One PDF (or JPEG pages) as an embedded resource, with how many pages.`,
+    description: `Lightroom’s Print, to a file: open photos laid out on pages, from a template (${PRINT_TEMPLATES.map((each) => each.name).join(', ')}; default one photo a letter page) changed by settings: paper, margins, a grid or cells, Zoom to Fill, Rotate to Fit, border, captions, identity plate, page numbers, cut guides, print sharpening and adjustment. One PDF (or JPEG pages) as an embedded resource, with how many pages.`,
     scope: 'render',
     readOnly: true,
     input: z

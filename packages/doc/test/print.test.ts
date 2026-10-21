@@ -190,6 +190,30 @@ describe('printPages', () => {
     expect(placement.width * page.width).toBeCloseTo(page.slots[0].height, 3);
   });
 
+  it('brightens the photos alone for the print (Print Adjustment)', () => {
+    const [page] = printPages(
+      settings({ adjust: { brightness: 20, contrast: 10 } }),
+      [photo('a')],
+    );
+    expect(kinds(page.steps)).toEqual(['image', 'adjust', 'encode']);
+    const [slot] = page.slots;
+    expect(page.steps[1].values).toMatchObject({
+      brightness: 20,
+      contrast: 10,
+      mask: 'rect',
+      maskFeather: 0,
+      maskArea: {
+        x: slot.x / page.width,
+        y: slot.y / page.height,
+        width: slot.width / page.width,
+        height: slot.height / page.height,
+      },
+    });
+    expect(
+      normalizePrintSettings({ adjust: { brightness: 300 } }).adjust,
+    ).toEqual({ brightness: 100, contrast: 0 });
+  });
+
   it('makes nothing of no photos or no room', () => {
     expect(printPages(DEFAULT_PRINT, [])).toEqual([]);
     expect(

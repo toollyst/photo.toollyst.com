@@ -72,6 +72,12 @@ export type PrintSettings = {
   guides: 'none' | 'lines' | 'marks';
   /** Print sharpening for the paper. */
   sharpen: { for: 'none' | 'matte' | 'glossy'; amount: SharpenAmount };
+  /**
+   * Lightroom's Print Adjustment: the photos made brighter or more
+   * contrasty for the print alone (−100–100), as a print comes out darker
+   * than the screen shows it.
+   */
+  adjust: { brightness: number; contrast: number };
   format: 'pdf' | 'jpeg';
   /** 1–100. */
   quality: number;
@@ -96,6 +102,7 @@ export const DEFAULT_PRINT: PrintSettings = {
   pageNumbers: false,
   guides: 'none',
   sharpen: { for: 'none', amount: 'standard' },
+  adjust: { brightness: 0, contrast: 0 },
   format: 'pdf',
   quality: 90,
 };
@@ -232,6 +239,7 @@ export function normalizePrintSettings(
   const margins = isObject(given.margins) ? given.margins : {};
   const spacing = isObject(given.spacing) ? given.spacing : {};
   const sharpen = isObject(given.sharpen) ? given.sharpen : {};
+  const adjust = isObject(given.adjust) ? given.adjust : {};
   const border = given.border;
   const plate = textOf(given.plate, base.plate);
   const platePlace = isObject(given.plate) ? given.plate : {};
@@ -298,6 +306,14 @@ export function normalizePrintSettings(
     sharpen: {
       for: oneOf(SHARPEN_FOR, sharpen.for, base.sharpen.for),
       amount: oneOf(AMOUNTS, sharpen.amount, base.sharpen.amount),
+    },
+    adjust: {
+      brightness: Math.round(
+        num(adjust.brightness, base.adjust.brightness, -100, 100),
+      ),
+      contrast: Math.round(
+        num(adjust.contrast, base.adjust.contrast, -100, 100),
+      ),
     },
     format: oneOf(['pdf', 'jpeg'] as const, given.format, base.format),
     quality: Math.round(num(given.quality, base.quality, 1, 100)),
@@ -617,6 +633,25 @@ export function printPages(
         },
       });
       slots.push({ ...box, photo: index });
+      const { brightness, contrast } = settings.adjust;
+      if (brightness || contrast) {
+        // The print's adjustment, on this photo alone.
+        steps.push({
+          toolId: 'layer:adjust',
+          values: {
+            brightness,
+            contrast,
+            mask: 'rect',
+            maskArea: {
+              x: box.x / page.width,
+              y: box.y / page.height,
+              width: box.width / page.width,
+              height: box.height / page.height,
+            },
+            maskFeather: 0,
+          },
+        });
+      }
       if (settings.border) {
         steps.push(
           ...borderSteps(

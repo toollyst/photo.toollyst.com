@@ -781,6 +781,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Lightroom’s Print Adjustment: brightness and contrast for the print',
+    tool: 'print_photos',
+    names: ['adjust', 'brightness', 'contrast'],
+  },
+  {
     what: 'Lightroom’s slideshow music, fitted to it or fading out',
     tool: 'slideshow_photos',
     names: ['music', 'musicVolume', 'fitToMusic'],
