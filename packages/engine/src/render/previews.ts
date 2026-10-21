@@ -79,6 +79,8 @@ export async function previewAt(
       break;
     }
   }
+  const under = (at: number) => previewBelow(photo, at, work);
+  const placed: Work = { ...work, place: { jobs: photo.jobs, under } };
   for (let i = start; i <= index; i++) {
     const step = photo.jobs[i];
     const chain = photo.chains[i];
@@ -91,11 +93,11 @@ export async function previewAt(
             input,
             photo.jobs.slice(first, i + 1),
             photo.jobs,
-            work,
+            placed,
             scale,
-            (at) => previewBelow(photo, at, work),
+            under,
           )
-        : computeWith(input, step, work, scale),
+        : computeWith(input, step, placed, scale),
     );
     const bitmap = computed.bitmap;
     if (photo.chains[i] !== chain || photo.dropped) {

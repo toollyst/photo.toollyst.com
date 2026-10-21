@@ -298,10 +298,38 @@ function maskSources(
     asset: assetPixels,
     clip: async (id) => {
       const jobs = step.clips?.[id];
-      return jobs?.length ? drawOnClear(jobs, size, work, scale) : null;
+      if (!jobs?.length) return null;
+      const under = await underClip(work, step, jobs[0].id, size);
+      if (!under) return drawOnClear(jobs, size, work, scale);
+      // Its masks read the picture under it, not what this step sees.
+      return reading([under], () =>
+        drawOnClear(jobs, under, { ...work, seen: undefined }, scale),
+      );
     },
     seen: work.seen,
   };
+}
+
+/**
+ * The picture under `source`, a layer `step` clips by, in the photo's run:
+ * when it lies under the step and the picture is the step's size (no crop
+ * between them). Null otherwise; its masks then read what the step sees.
+ */
+async function underClip(
+  work: Work,
+  step: StepJob,
+  source: string,
+  size: ImageBitmap,
+): Promise<ImageBitmap | null> {
+  const { place } = work;
+  if (!place) return null;
+  const at = place.jobs.findIndex((job) => job.id === source);
+  const own = place.jobs.findIndex((job) => job.id === step.id);
+  if (at < 0 || at >= own) return null;
+  const { bitmap } = await place.under(at);
+  return bitmap.width === size.width && bitmap.height === size.height
+    ? bitmap
+    : null;
 }
 
 /**
@@ -658,12 +686,12 @@ async function computeAt(
   const start = step.board ? boardStart(photo.jobs, index) : index;
   const input = await pixelsAt(photo, start - 1, work);
   const board = photo.jobs.slice(start, index + 1);
+  const under = (at: number) => pixelsAt(photo, at - 1, work);
+  const placed: Work = { ...work, place: { jobs: photo.jobs, under } };
   return reading([input.bitmap], async () => {
     const computed = step.board
-      ? await computePhotoBoard(input, board, photo.jobs, work, 1, (at) =>
-          pixelsAt(photo, at - 1, work),
-        )
-      : await computeWith(input, step, work, 1);
+      ? await computePhotoBoard(input, board, photo.jobs, placed, 1, under)
+      : await computeWith(input, step, placed, 1);
     const bitmap = computed.bitmap;
     // Kept even if this run was replaced: the next run may reach the same
     // chain. Only pixels that belong to no step any more are thrown away.

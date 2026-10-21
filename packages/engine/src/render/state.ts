@@ -126,6 +126,12 @@ export type Work = {
    * picture their own masks look at, as the layer using them sees it.
    */
   seen?: ImageBitmap;
+  /**
+   * The photo's run the steps are drawn in: its jobs, and the picture under
+   * job n at this run's size. A layer a step clips by that lies under the
+   * step has its own masks read the picture under it, as in the photo.
+   */
+  place?: { jobs: StepJob[]; under: (index: number) => Promise<Node> };
 };
 
 /** Other photos a step reads: its layers', and those of what it clips by. */

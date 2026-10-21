@@ -148,6 +148,30 @@ test('a layer clipped by one with a live mask is masked where that one shows', a
 const greenTop = (top: number[]) => top[1] > 200 && top[0] < 60;
 const redBottom = (bottom: number[]) => bottom[0] > 200 && bottom[1] < 60;
 
+test('a layer clipped by one with a live mask reads it on the picture under that one, not under itself', async ({
+  page,
+}) => {
+  await start(page);
+  const { green } = await greenOverRed(page);
+  // The green layer's mask is the light tones under it: the white top. Over
+  // it the top is green, not light: the red still sees the mask as the green
+  // layer does, as Sky Replacement's light on the ground sees the sky's.
+  await select(page, {
+    kind: 'range',
+    how: 'replace',
+    range: 'luminance',
+    xy: [80, 100],
+    tolerance: 0,
+    mask: green.stepId,
+  });
+  const [top, bottom] = await colorsAt(page, [
+    [0.5, 0.25],
+    [0.5, 0.75],
+  ]);
+  expect(greenTop(top)).toBe(true);
+  expect(redBottom(bottom)).toBe(true);
+});
+
 test('drawn alone, a layer clipped by one with a live mask is masked as in the photo: merged, as SVG, traced', async ({
   page,
 }) => {
