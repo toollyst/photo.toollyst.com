@@ -635,4 +635,35 @@ describe('importSvgLayers: masks and patterns', () => {
     const blue = after.steps.find((step) => step.values.fill === '#0000ff');
     expect(blur?.groupId).toBe(blue?.groupId);
   });
+
+  it('makes a filter’s color change a Channel mixer on the layer, its opacity the layer’s', () => {
+    const drawing = readSvg(`<svg width="100" height="100">
+      <rect width="50" height="50" fill="#ff0000" style="filter: invert(1) opacity(0.5)"/>
+    </svg>`);
+    const edit = importSvgLayers(EMPTY, drawing, {
+      frame: { width: 200, height: 200 },
+      name: 'colors',
+    });
+    if (!edit) throw new Error('nothing came in');
+    const after = settle(EMPTY, edit);
+    const mixer = after.steps.find(
+      (step) => step.toolId === 'layer:channel-mixer',
+    );
+    expect(mixer?.values).toMatchObject({
+      redRed: -100,
+      redGreen: 0,
+      redConstant: 100,
+      blueBlue: -100,
+    });
+    const red = after.steps.find((step) => step.values.fill === '#ff0000');
+    expect(mixer?.groupId).toBe(red?.groupId);
+    const board = after.steps.find(
+      (step) => step.toolId === BOARD_TOOL && step.groupId === red?.groupId,
+    );
+    expect(board?.values.opacity).toBe(50);
+    // Over what is on the layer.
+    expect(after.steps.indexOf(mixer as never)).toBeGreaterThan(
+      after.steps.indexOf(red as never),
+    );
+  });
 });

@@ -474,6 +474,31 @@ export function importSvgLayers(
     }
     return values;
   };
+  /** A filter's change of colors as a step on the layer: Channel mixer. */
+  const colorsOfFilter = (
+    filter: SvgFilter | undefined,
+    groupId: string,
+  ): Step[] => {
+    const colors = filter?.colors;
+    if (!colors) return [];
+    const percent = (n: number) =>
+      Math.round(clamp(n * 100, -200, 200) * 10) / 10;
+    const values: FormValues = {};
+    ['red', 'green', 'blue'].forEach((output, row) => {
+      ['Red', 'Green', 'Blue', 'Constant'].forEach((source, col) => {
+        values[`${output}${source}`] = percent(colors[row * 4 + col]);
+      });
+    });
+    return [
+      {
+        id: crypto.randomUUID(),
+        toolId: 'layer:channel-mixer',
+        values,
+        enabled: true,
+        groupId,
+      },
+    ];
+  };
   /** A filter's blur as a step on the layer: what is on it blurred. */
   const blurOfFilter = (
     filter: SvgFilter | undefined,
@@ -567,7 +592,7 @@ export function importSvgLayers(
       id: crypto.randomUUID(),
       toolId: BOARD_TOOL,
       values: {
-        opacity: Math.round(group.opacity * 100),
+        opacity: Math.round(group.opacity * (group.filter?.opacity ?? 1) * 100),
         ...maskOf(group.clip),
         ...masked.values,
         ...styleOfFilter(group.filter),
@@ -581,6 +606,7 @@ export function importSvgLayers(
         ...masked.steps,
         own,
         ...made,
+        ...colorsOfFilter(group.filter, groupId),
         ...blurOfFilter(group.filter, groupId),
       ],
     };
