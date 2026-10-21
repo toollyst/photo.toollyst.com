@@ -173,6 +173,17 @@ export type PsdGradient = {
   max?: number[];
 };
 
+/** What a shape or fill layer is filled with. */
+export type PsdVectorContent =
+  | { type: 'color'; color: PsdColor }
+  | (PsdGradient & {
+      style?: string;
+      angle?: number;
+      scale?: number;
+      reverse?: boolean;
+    })
+  | { type: 'pattern' };
+
 export type PsdGradientOverlay = Omit<PsdEffect, 'color'> & {
   type?: string;
   angle?: number;
@@ -258,6 +269,25 @@ export type PsdLayer = {
   vectorMask?: PsdVectorMask;
   text?: PsdText;
   adjustment?: unknown;
+  /** A shape or fill layer's fill: a color, a gradient (`PsdGradient` and how it runs) or a pattern. */
+  vectorFill?: PsdVectorContent;
+  /** A shape layer's outline, and whether its fill shows. */
+  vectorStroke?: {
+    strokeEnabled?: boolean;
+    fillEnabled?: boolean;
+    lineWidth?: PsdUnits;
+    miterLimit?: number;
+    lineCapType?: string;
+    lineJoinType?: string;
+    lineAlignment?: string;
+    lineDashSet?: PsdUnits[];
+    blendMode?: string;
+    /** 0–1. */
+    opacity?: number;
+    content?: PsdVectorContent;
+    /** Pixels per inch its points are at. */
+    resolution?: number;
+  };
   effects?: PsdEffects;
   /** Blend If: each range black low, black high, white low, white high. */
   blendingRanges?: PsdBlendingRanges;

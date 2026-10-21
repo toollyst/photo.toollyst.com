@@ -19,6 +19,7 @@ import type { PhotoDocument, Step, StepGroup } from './document';
 import { toolName } from './edit';
 import { aloneJobs, fromBelow, jobOf } from './jobs';
 import { adjustmentToPsd, type PsdAdjustment } from './psd-adjust';
+import { shapeToPsd } from './psd-shape';
 import {
   BOARD_TOOL,
   groupSpan,
@@ -70,6 +71,8 @@ export type PsdExportLayer = {
   children?: PsdExportLayer[];
   /** An adjustment layer of the file: drawn by Photoshop, not baked. */
   adjustment?: PsdAdjustment;
+  /** The shape or path it holds, for the file's shape layer (`shapeToPsd`) over its pixels. */
+  shape?: Step;
 };
 
 export type PsdExportPlan = {
@@ -195,7 +198,10 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       true,
       parentOf(photo.groups, group.id),
     );
-    if (!folds(group, own)) return layer;
+    if (!folds(group, own)) {
+      const shape = shapeOn(group, own);
+      return shape ? { ...layer, shape } : layer;
+    }
     const span = groupSpan(photo, group.id);
     if (!span) return layer;
     const children: PsdExportLayer[] = [];
@@ -215,6 +221,29 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     }
     // A folder hides itself; the rest of how it mixes is its own.
     return { ...layer, hidden: group.enabled === false, children };
+  };
+  /**
+   * The one shape or path on a layer that the file can say as a shape
+   * layer: at full strength, the layer with no mask of its own and not
+   * moved as a whole.
+   */
+  const shapeOn = (group: StepGroup, own: Step): Step | undefined => {
+    const on = groupSteps(photo, group.id).filter((step) => step !== own);
+    const [step] = on;
+    const placement = own.values.placement as Placement | undefined;
+    return on.length === 1 &&
+      step.groupId === group.id &&
+      step.enabled !== false &&
+      mixOf(step).opacity === 100 &&
+      mixOf(step).blend === 'source-over' &&
+      (own.values.mask ?? 'none') === 'none' &&
+      !(
+        placement &&
+        movesPicture(placement, own.values.source as Rect | undefined)
+      ) &&
+      shapeToPsd(step, { width: 1, height: 1 })
+      ? step
+      : undefined;
   };
   /**
    * Whether a layer is a group of the file: it has layers in it, says how

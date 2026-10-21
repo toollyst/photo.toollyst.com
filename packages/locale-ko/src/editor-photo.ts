@@ -163,7 +163,17 @@ export const editorPhoto: Messages = {
   'clipping masks on what did not come in':
     '가져오지 못한 레이어에 걸린 클리핑 마스크',
   'color lookups other than .cube files': '.cube 파일이 아닌 색상 검색',
-  'adjustment layers of kinds this app doesn’t have': '이 앱에 없는 종류의 조정 레이어',
+  'adjustment layers of kinds this app doesn’t have':
+    '이 앱에 없는 종류의 조정 레이어',
+  'shape gradients other than linear and radial (as linear)':
+    '선형·방사형이 아닌 모양 그라데이션(선형으로)',
+  'see-through shape gradients (solid)': '투명한 모양 그라데이션(불투명하게)',
+  'shape outlines in a gradient or pattern (as a color)':
+    '그라데이션이나 패턴인 모양 윤곽선(색으로)',
+  'see-through shape outlines (as solid)': '투명한 모양 윤곽선(불투명하게)',
+  'shape outlines’ own blend modes (as Normal)':
+    '모양 윤곽선만의 블렌드 모드(표준으로)',
+  'dash patterns longer than three dashes': '선이 셋보다 많은 점선 패턴',
   'more than one shadow, stroke or color overlay of a kind':
     '같은 종류가 둘 이상인 그림자, 획, 색상 오버레이',
   'blend modes of layer styles (as Normal)':

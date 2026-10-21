@@ -100,7 +100,12 @@ describe('the Korean set', () => {
   it('says what a Photoshop file leaves out', () => {
     // The editor says psdLayers' `skipped` phrases through `translate`,
     // the layer styles' among them.
-    const mapper = ['psd-import.ts', 'psd-style.ts', 'psd-adjust.ts']
+    const mapper = [
+      'psd-import.ts',
+      'psd-style.ts',
+      'psd-adjust.ts',
+      'psd-shape.ts',
+    ]
       .map((file) => readFileSync(join(srcOf('doc'), file), 'utf8'))
       .join('\n');
     const phrases = [

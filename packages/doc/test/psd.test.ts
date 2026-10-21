@@ -20,6 +20,7 @@ import {
   psdLayers,
   psdPixels,
   settle,
+  shapeToPsd,
 } from '../src';
 import { add, EMPTY, tools } from './fixtures';
 
@@ -502,6 +503,118 @@ describe('psdLayers', () => {
     });
   });
 
+  it('opens shape layers as path layers, their fill and outline kept', () => {
+    const box = (left: number, top: number, right: number, bottom: number) => ({
+      paths: [
+        {
+          open: false,
+          operation: 'combine' as const,
+          knots: [
+            [left, top],
+            [right, top],
+            [right, bottom],
+            [left, bottom],
+          ].map(([x, y]) => ({ linked: false, points: [x, y, x, y, x, y] })),
+        },
+      ],
+    });
+    const bytes = writePsdUint8Array({
+      width: 100,
+      height: 100,
+      children: [
+        {
+          name: 'Badge',
+          left: 10,
+          top: 20,
+          right: 60,
+          bottom: 80,
+          imageData: pixels(50, 60),
+          vectorMask: box(10, 20, 60, 80),
+          vectorFill: { type: 'color', color: { r: 255, g: 0, b: 0 } },
+          vectorStroke: {
+            strokeEnabled: true,
+            fillEnabled: true,
+            lineWidth: { units: 'Pixels', value: 4 },
+            lineCapType: 'round',
+            lineJoinType: 'round',
+            lineAlignment: 'inside',
+            lineDashSet: [
+              { units: 'None', value: 2 },
+              { units: 'None', value: 1 },
+            ],
+            content: { type: 'color', color: { r: 0, g: 0, b: 255 } },
+          },
+        },
+        {
+          name: 'Sky',
+          left: 0,
+          top: 0,
+          right: 100,
+          bottom: 50,
+          imageData: pixels(100, 50),
+          vectorMask: box(0, 0, 100, 50),
+          vectorFill: {
+            type: 'solid',
+            name: 'Black, White',
+            style: 'linear',
+            angle: 90,
+            colorStops: [
+              { color: { r: 0, g: 0, b: 0 }, location: 0, midpoint: 50 },
+              { color: { r: 255, g: 255, b: 255 }, location: 1, midpoint: 50 },
+            ],
+            opacityStops: [
+              { opacity: 1, location: 0, midpoint: 50 },
+              { opacity: 1, location: 1, midpoint: 50 },
+            ],
+          },
+        },
+      ],
+    } as never);
+    const psd = readPsd(bytes, {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as unknown as PsdFile;
+    // No pixels kept for them.
+    expect(psdPixels(psd)).toEqual([]);
+    const made = imported(psd);
+    expect(made.skipped).toEqual([]);
+    const [badge, sky] = made.steps.filter(
+      (step) => step.toolId === 'layer:path',
+    );
+    // The file keeps points in fixed point: within a millionth.
+    const placement = badge.values.placement as Record<string, number>;
+    for (const [key, want] of Object.entries({
+      x: 0.1,
+      y: 0.2,
+      width: 0.5,
+      height: 0.6,
+    })) {
+      expect(placement[key]).toBeCloseTo(want, 5);
+    }
+    expect(badge.values).toMatchObject({
+      fillStyle: 'solid',
+      fill: '#ff0000',
+      fillRule: 'nonzero',
+      strokeWidth: 4,
+      stroke: '#0000ff',
+      cap: 'round',
+      join: 'round',
+      strokeAlign: 'inside',
+      dash: 'custom',
+      dash1: 8,
+      gap1: 4,
+      mask: 'none',
+    });
+    // Photoshop's 90° runs up; here it is 270°.
+    expect(sky.values).toMatchObject({
+      fillStyle: 'gradient',
+      fillAngle: 270,
+      fill: '#000000',
+      fillEnd: '#ffffff',
+      fillStops: [],
+    });
+  });
+
   it('reads what ag-psd writes', () => {
     const bytes = writePsdUint8Array({
       width: 64,
@@ -803,6 +916,75 @@ describe('psdExportPlan', () => {
     expect(clipped.adjustment).toBeUndefined();
     expect(clipped.plan.draw).toEqual([]);
     expect(posterize.adjustment).toEqual({ type: 'posterize', levels: 4 });
+  });
+
+  it('writes a plain shape as Photoshop’s shape layer, which opens as the same', () => {
+    const shaped = add(EMPTY, 'layer:shape', {
+      name: 'Badge',
+      values: {
+        shape: 'rect',
+        placement: { x: 0.1, y: 0.2, width: 0.5, height: 0.6, rotation: 0 },
+        fill: '#ff0000',
+        strokeWidth: 4,
+        stroke: '#0000ff',
+        strokeAlign: 'inside',
+        join: 'miter',
+        cap: 'butt',
+        dash: 'dashed',
+      },
+    });
+    const bent = add(shaped, 'layer:shape', {
+      name: 'Bent',
+      values: { shape: 'ellipse', warp: 'arc' },
+    });
+    const plan = psdExportPlan(bent);
+    const [badge, warped] = plan.layers.slice(1);
+    expect(warped.shape).toBeUndefined();
+    const step = badge.shape;
+    if (!step) throw new Error('no shape');
+    const shape = shapeToPsd(step, { width: 100, height: 100 });
+    expect(
+      shape?.vectorMask.paths[0].knots.map((k) => k.points.slice(2, 4)),
+    ).toEqual([
+      [10, 20],
+      [60, 20],
+      [60, 80],
+      [10, 80],
+    ]);
+    const bytes = writePsdUint8Array({
+      width: 100,
+      height: 100,
+      children: [
+        {
+          name: 'Badge',
+          left: 10,
+          top: 20,
+          right: 60,
+          bottom: 80,
+          imageData: pixels(50, 60),
+          ...shape,
+        },
+      ],
+    } as never);
+    const read = readPsd(bytes, {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as unknown as PsdFile;
+    const made = imported(read);
+    expect(made.skipped).toEqual([]);
+    const path = made.steps.find((each) => each.toolId === 'layer:path');
+    expect(path?.values).toMatchObject({
+      fillStyle: 'solid',
+      fill: '#ff0000',
+      strokeWidth: 4,
+      stroke: '#0000ff',
+      strokeAlign: 'inside',
+      join: 'miter',
+      cap: 'butt',
+      dash: 'custom',
+      dash1: 12,
+      gap1: 8,
+    });
   });
 
   it('leaves out an adjustment that is hidden', () => {

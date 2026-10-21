@@ -725,6 +725,7 @@ export {
   psdLayers,
   psdPixels,
 } from './psd-import';
+export { type PsdShape, shapeToPsd } from './psd-shape';
 export {
   blendIfFromPsd,
   blendIfToPsd,

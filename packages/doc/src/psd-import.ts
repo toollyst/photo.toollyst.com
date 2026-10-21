@@ -20,7 +20,7 @@ import { BITMAP_TOOL, bitmapStep } from './bake';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { type Edit, toolStep } from './edit';
 import type { GlobalLight } from './global-light';
-import { turnedPlacement } from './place';
+import { placePath, turnedPlacement } from './place';
 import {
   blendFromPsd,
   colorFromPsd,
@@ -32,6 +32,7 @@ import {
   type PsdTextStyle,
 } from './psd';
 import { adjustmentFromPsd, type PsdAdjustment } from './psd-adjust';
+import { isShapeLayer, shapeValues } from './psd-shape';
 import { blendIfFromPsd, styleFromPsd } from './psd-style';
 import { BOARD_TOOL } from './read';
 import { pointTextValues, weightFor } from './svg-import';
@@ -48,7 +49,8 @@ import { pointTextValues, weightFor } from './svg-import';
  * visibility, layer masks (pixel masks), vector masks and clipping masks
  * come with them, and layer styles (`psd-style.ts`). An adjustment layer
  * is an adjustment layer here (a layer that starts from what is under it)
- * with the adjustments that do the same (`psd-adjust.ts`). What does not come in
+ * with the adjustments that do the same (`psd-adjust.ts`), and a shape
+ * layer a path layer, its vector mask its outline (`psd-shape.ts`). What does not come in
  * is said in plain words (`skipped`), as an SVG import does.
  */
 
@@ -117,6 +119,7 @@ export function psdPixels(psd: PsdFile): PsdPicture[] {
       pictures.push({ key: `${key}:mask`, kind: 'mask', mask });
     }
     if (layer.children || layer.adjustment || !layer.imageData) continue;
+    if (isShapeLayer(layer)) continue;
     if (layer.text && 'values' in textOf(layer.text, layer, file)) continue;
     const box = pixelsBox(layer, file);
     if (box) pictures.push({ key, kind: 'layer', layer, box });
@@ -419,6 +422,7 @@ export function psdLayers(
   };
   const board = getTool(BOARD_TOOL);
   const textTool = getTool('layer:text');
+  const pathTool = getTool('layer:path');
   const said = new Set<string>();
   const skip = (phrase: string) => said.add(phrase);
   const steps: Step[] = [];
@@ -455,7 +459,8 @@ export function psdLayers(
     const pixels = assets[`${key}:mask`];
     if (pixels) masks.push(maskValues({ kind: 'pixels', assetId: pixels }));
     const vector = layer.vectorMask;
-    if (vector && !vector.disable) {
+    // A shape layer's vector mask is its shape.
+    if (vector && !vector.disable && !isShapeLayer(layer)) {
       const path = vectorMaskPath(vector.paths, file, skip);
       if (path.length) {
         masks.push(
@@ -478,6 +483,22 @@ export function psdLayers(
     groupId: string,
     mix: FormValues,
   ): Step | null => {
+    const shape =
+      isShapeLayer(layer) && layer.vectorMask
+        ? vectorMaskPath(layer.vectorMask.paths, file, skip)
+        : [];
+    if (shape.length && pathTool) {
+      return toolStep(
+        pathTool,
+        {
+          ...placePath(shape, { width: 1, height: 1 }),
+          ...shapeValues(layer, file, skip),
+          ...mix,
+        },
+        [],
+        groupId,
+      );
+    }
     if (layer.text) {
       const text = textOf(layer.text, layer, file);
       if ('values' in text) {

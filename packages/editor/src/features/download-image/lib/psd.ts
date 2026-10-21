@@ -5,6 +5,7 @@ import {
   type PsdExportLayer,
   type PsdLayer,
   psdExportPlan,
+  shapeToPsd,
   styleToPsd,
 } from '@photo/doc';
 import {
@@ -93,6 +94,8 @@ export async function psdFile(
           ? { blendingRanges: blendIfToPsd(layer.blendIf) }
           : {}),
         ...(layer.knockout ? { knockout: true } : {}),
+        // A shape layer: Photoshop draws it from these, its pixels too.
+        ...(layer.shape ? (shapeToPsd(layer.shape, report.frame) ?? {}) : {}),
         imageData: await pixelsOf(report.blob, report),
       });
     }
