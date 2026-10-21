@@ -254,6 +254,15 @@ const EDITS: readonly Feature[] = [
     use: 'stage',
   },
   {
+    id: 'line-tools',
+    name: 'Arc, spiral and grids',
+    description:
+      'Illustrator’s line tools: an arc between two points, a spiral winding in, a rectangular or polar grid in a box; each a path to edit.',
+    on: 'photo',
+    group: 'add',
+    use: 'stage',
+  },
+  {
     id: 'path-eraser',
     name: 'Path eraser',
     description:

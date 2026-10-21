@@ -12,10 +12,12 @@ import {
   brushPreset,
   cameraRawFlow,
   curvatureFlow,
+  drawLines,
   type Edit,
   erasePaths,
   eraseShapesFlow,
   joinAlong,
+  type LineToolInput,
   nextLayerName,
   type PhotoDocument,
   pencilFlow,
@@ -170,10 +172,40 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
               'path_erase',
               'smooth',
               'join',
+              'arc',
+              'spiral',
+              'grid',
+              'polar_grid',
             ])
             .nullish()
             .describe(
-              'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began), curvature (each stroke’s points are clicks: a smooth path through them, a point given twice a corner, closed if it ends where it began), shaper (each rough stroke the shape it means: line, rect, ellipse, polygon or triangle, true and editable; size its outline; a scribble over filled shapes punches out the region it is in, or merges the regions it crosses in the color it began in), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses); on path layers’ lines, size the tool’s width: path_erase (the Path Eraser: the parts passed over taken away), smooth (the Smooth tool: smoother, fewer points; brush.smoothing how much), join (the Join tool: a scrub between two open ends joins them). brush.smoothing smooths the pencil.',
+              'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began), curvature (each stroke’s points are clicks: a smooth path through them, a point given twice a corner, closed if it ends where it began), shaper (each rough stroke the shape it means: line, rect, ellipse, polygon or triangle, true and editable; size its outline; a scribble over filled shapes punches out the region it is in, or merges the regions it crosses in the color it began in), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses); on path layers’ lines, size the tool’s width: path_erase (the Path Eraser: the parts passed over taken away), smooth (the Smooth tool: smoother, fewer points; brush.smoothing how much), join (the Join tool: a scrub between two open ends joins them). brush.smoothing smooths the pencil. Line tools, a path from each stroke’s first and last points: arc (its ends), spiral (the middle, then where it starts), grid and polar_grid (the box they span); options in lines.',
+            ),
+          lines: z
+            .object({
+              slope: z.number().min(-100).max(100).optional(),
+              closed: z.boolean().optional(),
+              alongY: z.boolean().optional(),
+              decay: z.number().min(5).max(150).optional(),
+              segments: z.number().int().min(2).max(1000).optional(),
+              clockwise: z.boolean().optional(),
+              rows: z.number().int().min(0).max(200).optional(),
+              columns: z.number().int().min(0).max(200).optional(),
+              rowSkew: z.number().min(-100).max(100).optional(),
+              columnSkew: z.number().min(-100).max(100).optional(),
+              frame: z.boolean().optional(),
+              rings: z.number().int().min(0).max(200).optional(),
+              spokes: z.number().int().min(0).max(200).optional(),
+              ringSkew: z.number().min(-100).max(100).optional(),
+              spokeSkew: z.number().min(-100).max(100).optional(),
+              fill: z
+                .string()
+                .regex(/^#[0-9a-fA-F]{6}$/)
+                .optional(),
+            })
+            .nullish()
+            .describe(
+              'Line tools: arc slope (−100 in–100 out, 50 round), closed, alongY; spiral decay %, segments (quarter turns), clockwise; grid rows, columns, their skews, frame; polar_grid rings, spokes, their skews; fill what closes.',
             ),
           symbols: z
             .object({
@@ -241,7 +273,7 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
         })
         .describe('Where to paint, the brush and the strokes.'),
       run: async (
-        { photoId, stepId, layerId, brush, vector, symbols, strokes },
+        { photoId, stepId, layerId, brush, vector, lines, symbols, strokes },
         context,
       ) => {
         if (symbols) {
@@ -338,6 +370,47 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             const xy = [];
             for (let i = 0; i + 1 < points.length; i += 2) {
               xy.push({ x: points[i], y: points[i + 1] });
+            }
+            if (
+              vector === 'arc' ||
+              vector === 'spiral' ||
+              vector === 'grid' ||
+              vector === 'polar_grid'
+            ) {
+              const { frame } = deps.ports(context, id);
+              const [a, b] = [xy[0], xy[xy.length - 1]];
+              const box = {
+                x: Math.min(a.x, b.x),
+                y: Math.min(a.y, b.y),
+                width: Math.abs(b.x - a.x),
+                height: Math.abs(b.y - a.y),
+              };
+              const { fill, ...options } = lines ?? {};
+              const look = {
+                color: color ?? '#000000',
+                width: Math.min(10, size),
+                ...(fill ? { fill } : {}),
+                ...options,
+              };
+              const input: LineToolInput =
+                vector === 'arc'
+                  ? { ...look, tool: 'arc', from: a, to: b }
+                  : vector === 'spiral'
+                    ? { ...look, tool: 'spiral', center: a, start: b }
+                    : vector === 'grid'
+                      ? { ...look, tool: 'grid', box }
+                      : { ...look, tool: 'polar-grid', box };
+              last = await edit<string>(
+                context,
+                id,
+                (now, others) => drawLines(now, input, frame, others),
+                (_after, made): JsonObject => ({ stepId: made.result }),
+                {
+                  unchanged:
+                    'A line tool needs a stroke whose first and last points are apart.',
+                },
+              );
+              continue;
             }
             if (
               vector === 'path_erase' ||

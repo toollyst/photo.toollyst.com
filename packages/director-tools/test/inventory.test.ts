@@ -767,6 +767,20 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Illustrator’s Arc, Spiral, Rectangular Grid and Polar Grid tools',
+    tool: 'paint',
+    names: [
+      '"arc"',
+      '"spiral"',
+      '"grid"',
+      '"polar_grid"',
+      'lines',
+      'slope',
+      'decay',
+      'spokes',
+    ],
+  },
+  {
     what: 'the Symbol Sprayer and the symbolism tools',
     tool: 'paint',
     names: ['symbols', '"spray"', '"scrunch"', '"stain"', '"screen"'],

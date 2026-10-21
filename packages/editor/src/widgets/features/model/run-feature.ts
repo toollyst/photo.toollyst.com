@@ -42,6 +42,7 @@ import {
   defineGraphicStyle,
   defineVariable,
   distortStep,
+  drawLines,
   type EachTransform,
   type EffectsChange,
   type EraseInput,
@@ -66,6 +67,7 @@ import {
   isLiquifyStep,
   LIQUIFY_TOOL,
   type LibraryKind,
+  type LineToolInput,
   layoutGuides,
   liveMaskFromSelection,
   type MeshHighlight,
@@ -635,6 +637,7 @@ export type FeatureInputs = {
     | { apply: string; merge?: boolean }
     | { unlink: true };
   curvature: CurvatureInput;
+  'line-tools': LineToolInput;
   pencil: PencilInput;
   'path-eraser': PathDrag & { ids?: string[] };
   'smooth-tool': PathDrag & { smooth?: number; ids?: string[] };
@@ -1209,6 +1212,10 @@ const RUNNERS: Runners = {
     );
   },
   curvature: ({ photo }, input) => drawCurvature(photo.id, input),
+  'line-tools': ({ photo }, input) =>
+    edit(photo.id, (now, others) =>
+      drawLines(now, input, layerFrame(now), others),
+    ),
   pencil: ({ photo }, input) => drawPencil(photo.id, input),
   'path-eraser': ({ photo }, input) => erasePathLayers(photo.id, input),
   'smooth-tool': ({ photo }, input) => smoothPathLayers(photo.id, input),

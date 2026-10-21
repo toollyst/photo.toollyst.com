@@ -255,6 +255,17 @@ export {
 export { parseTable } from './core/graph-data';
 export { stableStringify } from './core/hash';
 export {
+  type ArcOptions,
+  arcPath,
+  dividers,
+  type GridOptions,
+  gridPath,
+  type PolarGridOptions,
+  polarGridPath,
+  type SpiralOptions,
+  spiralPath,
+} from './core/line-tools';
+export {
   edgeAt,
   faceAt,
   LIVE_PAINT_GAPS,

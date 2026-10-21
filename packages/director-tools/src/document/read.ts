@@ -236,6 +236,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'global-light': 'guides',
   'make-pattern': 'swatches',
   curvature: 'paint',
+  'line-tools': 'paint',
   pencil: 'paint',
   'path-eraser': 'paint',
   'smooth-tool': 'paint',

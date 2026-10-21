@@ -341,6 +341,13 @@ export const features: Messages = {
   Curvature: '곡률 도구',
   'A smooth path through the points clicked, round where they lie on a curve; a point given twice is a corner.':
     '누른 점들을 지나는 매끄러운 패스를 만듭니다. 곡선 위의 점들이면 둥글게 지나고, 같은 점을 두 번 주면 모퉁이입니다.',
+  'Arc, spiral and grids': '호·나선·격자',
+  'Illustrator’s line tools: an arc between two points, a spiral winding in, a rectangular or polar grid in a box; each a path to edit.':
+    '일러스트레이터의 선 도구입니다. 두 점 사이의 호, 안으로 감기는 나선, 상자 안의 사각형·극좌표 격자를 그리고, 모두 고칠 수 있는 패스입니다.',
+  'Arc segment': '호',
+  Spiral: '나선',
+  'Rectangular grid': '사각형 격자',
+  'Polar grid': '극좌표 격자',
   'Path eraser': '패스 지우개',
   'Takes away the parts of paths a drag passes over: a closed path opens there, an open one may fall in pieces.':
     '끌고 지나간 곳의 패스를 지웁니다. 닫힌 패스는 그곳에서 열리고, 열린 패스는 여러 조각이 될 수 있습니다.',
