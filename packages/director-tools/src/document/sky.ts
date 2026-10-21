@@ -18,7 +18,7 @@ export function skyTools(deps: Editing): Tool[] {
       name: 'replace_sky',
       title: 'Replace sky',
       description:
-        'Sky Replacement: the open photo `sky` fills where this photo’s sky is (a live sky mask), as a group to change by hand. `settings`: `shift` moves the edge out (+) or in, `fade` softens it (% of the shorter side); `brightness`, `temperature` the new sky’s; `lighting` 0–100 how much the rest takes its color (50). Returns the group and sky layer ids.',
+        'Sky Replacement: the open photo `sky` fills where this photo’s sky is, as a group to change by hand, every part cut by one sky mask (its id `maskId`). `settings`: `shift` moves the edge out (+) or in, `fade` softens it (% of the shorter side); `brightness`, `temperature`, `scale` (%), `flip` the new sky’s; `edge` 0–100 how much the rest’s edge loses the old sky’s color (100); `color` 0–100 how much the rest takes the sky’s color (50); `lighting` 0–100 how strongly the sky’s light lies over it (50), `mode` multiply (darker) or screen. Returns the group, sky and mask ids.',
       scope: 'propose',
       readOnly: false,
       input: z.object({
@@ -30,7 +30,12 @@ export function skyTools(deps: Editing): Tool[] {
             fade: z.number().min(0).max(25).optional(),
             brightness: z.number().min(-100).max(100).optional(),
             temperature: z.number().min(-100).max(100).optional(),
+            scale: z.number().min(100).max(400).optional(),
+            flip: z.boolean().optional(),
+            edge: z.number().min(0).max(100).optional(),
+            color: z.number().min(0).max(100).optional(),
             lighting: z.number().min(0).max(100).optional(),
+            mode: z.enum(['multiply', 'screen']).optional(),
           })
           .strict()
           .nullable()

@@ -14,11 +14,12 @@ describe('replace_sky', () => {
     const made = await call('replace_sky', {
       photoId: null,
       sky: 'sunset.jpg',
-      settings: { fade: 3, lighting: 40 },
+      settings: { fade: 3, color: 40, edge: 60, mode: 'screen' },
     });
     expect(made.data).toMatchObject({
       groupId: expect.any(String),
       skyId: expect.any(String),
+      maskId: expect.any(String),
     });
     const after = documentOf(window);
     expect(window.drafts.has('beach.jpg')).toBe(true);
@@ -28,7 +29,20 @@ describe('replace_sky', () => {
     const image = after?.steps.find((step) => step.toolId === 'layer:image');
     expect(image?.values).toMatchObject({ photos: ['sunset.jpg'] });
     const match = after?.steps.find((step) => step.toolId === 'layer:match');
-    expect(match?.values).toMatchObject({ color: 40, maskInvert: true });
+    expect(match?.values).toMatchObject({
+      color: 40,
+      maskLayer: made.data.maskId,
+      maskInvert: true,
+    });
+    const edge = after?.steps.find(
+      (step) => step.toolId === 'layer:decontaminate',
+    );
+    expect(edge?.values).toMatchObject({ amount: 60 });
+    const lit = after?.steps.find(
+      (step) =>
+        after.groups[step.groupId ?? '']?.name === 'Foreground lighting',
+    );
+    expect(lit?.values).toMatchObject({ blend: 'screen' });
 
     const self = await attempt('replace_sky', {
       photoId: null,

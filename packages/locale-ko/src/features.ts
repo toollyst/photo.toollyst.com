@@ -84,8 +84,8 @@ export const features: Messages = {
   'Pans, zooms or turns the whole picture over the video, and fades it from and to a color.':
     '비디오 동안 그림 전체를 패닝하거나 확대하거나 돌리고, 색에서 페이드 인·아웃합니다.',
   'Sky replacement': '하늘 바꾸기',
-  'Another open photo’s sky in place of this one’s: masked to the sky, its edge moved and softened, its brightness and warmth, and the rest lit to match.':
-    '열린 다른 사진의 하늘을 이 사진의 하늘 자리에 넣습니다: 하늘에 맞춘 마스크, 가장자리 옮기기·부드럽게, 새 하늘의 밝기·색온도, 나머지를 그 하늘에 맞춘 빛.',
+  'Another open photo’s sky in place of this one’s: one sky mask, its edge moved and softened; the old sky’s color off the rest’s edge; the new sky’s brightness, warmth, size and side; and the rest colored and lit by it.':
+    '열린 다른 사진의 하늘을 이 사진의 하늘 자리에 넣습니다: 하늘 마스크 하나(가장자리 옮기기·부드럽게), 나머지의 가장자리에서 예전 하늘 색 빼기, 새 하늘의 밝기·색온도·크기·뒤집기, 그 하늘에 맞춘 나머지의 색과 빛.',
   'An instance into a copy of what it draws, which no longer follows the original.':
     '인스턴스를 그것이 그리던 것의 사본으로 바꿉니다. 사본은 더 이상 원본을 따르지 않습니다.',
   'Layer comps': '레이어 구성',

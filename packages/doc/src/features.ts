@@ -1382,7 +1382,7 @@ const EDITS: readonly Feature[] = [
     id: 'sky-replacement',
     name: 'Sky replacement',
     description:
-      'Another open photo’s sky in place of this one’s: masked to the sky, its edge moved and softened, its brightness and warmth, and the rest lit to match.',
+      'Another open photo’s sky in place of this one’s: one sky mask, its edge moved and softened; the old sky’s color off the rest’s edge; the new sky’s brightness, warmth, size and side; and the rest colored and lit by it.',
     on: 'photo',
     group: 'adjust',
     use: 'bar',

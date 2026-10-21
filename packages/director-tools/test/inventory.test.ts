@@ -932,7 +932,18 @@ const CAPABILITIES: {
   {
     what: 'replace the sky with another photo’s, as layers',
     tool: 'replace_sky',
-    names: ['sky', 'shift', 'fade', 'lighting', 'settings'],
+    names: [
+      'sky',
+      'shift',
+      'fade',
+      'lighting',
+      'settings',
+      'edge',
+      'color',
+      'mode',
+      'scale',
+      'flip',
+    ],
   },
   {
     what: 'look at a photo, or a part of it',
