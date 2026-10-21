@@ -160,6 +160,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'select-rect': 'select_area',
   'select-ellipse': 'select_area',
   'select-lasso': 'select_area',
+  'magnetic-lasso': 'select_area',
   'select-subject': 'select_area',
   'select-sky': 'select_area',
   'select-people': 'select_area',

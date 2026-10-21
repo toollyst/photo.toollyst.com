@@ -515,6 +515,11 @@ export {
   strokeEdge,
 } from './live-paint';
 export {
+  MAGNETIC_SIDE,
+  type MagneticLassoInput,
+  magneticLassoFlow,
+} from './magnetic-lasso';
+export {
   fillWithPattern,
   makePattern,
   type PatternFill,

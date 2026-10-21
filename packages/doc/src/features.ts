@@ -597,6 +597,14 @@ const EDITS: readonly Feature[] = [
     use: 'stage',
   },
   {
+    id: 'magnetic-lasso',
+    name: 'Magnetic lasso',
+    description: 'Selects along the edges near the points clicked around it.',
+    on: 'photo',
+    group: 'select',
+    use: 'stage',
+  },
+  {
     id: 'select-subject',
     name: 'Select subject',
     description: 'Selects the person or thing the photo is of.',

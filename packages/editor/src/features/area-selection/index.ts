@@ -10,6 +10,7 @@ export {
   fillSelection,
   invertSelection,
   loadSelection,
+  magneticLasso,
   maskFromSelection,
   modifySelection,
   releaseClips,

@@ -13,6 +13,8 @@ import {
   fillFlow,
   invertArea,
   loadChannel,
+  type MagneticLassoInput,
+  magneticLassoFlow,
   maskFlow,
   modifyArea,
   releaseClip,
@@ -161,6 +163,23 @@ export async function retouchSelection(
     await areaRetouchFlow(photo, use, photoPorts(photoId)),
   );
   return outcome.done ? outcome.result : null;
+}
+
+/**
+ * Photoshop's Magnetic Lasso: the points clicked joined along the edges
+ * near them and selected as a lasso (replacing the selection, or combined
+ * with it). False when there was nothing to select or the photo changed.
+ */
+export async function magneticLasso(
+  photoId: string,
+  input: MagneticLassoInput,
+): Promise<boolean> {
+  const photo = photoOf(photoId);
+  if (!photo) return false;
+  return commitFlow(
+    photoId,
+    await magneticLassoFlow(photo, input, photoPorts(photoId)),
+  ).done;
 }
 
 /** How using the selection with pixels went. */

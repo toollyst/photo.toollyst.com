@@ -880,6 +880,11 @@ export {
 } from './schema';
 export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
 export {
+  edgeStrength,
+  type MagneticOptions,
+  magneticPath,
+} from './selection/magnetic';
+export {
   PEOPLE_SIDE,
   type People,
   type PeopleFound,

@@ -25,6 +25,9 @@ export const features: Messages = {
   'Selects an oval of the photo.': '사진의 타원 부분을 선택합니다.',
   Lasso: '올가미',
   'Selects what is drawn around.': '둘러 그린 부분을 선택합니다.',
+  'Magnetic lasso': '자석 올가미',
+  'Selects along the edges near the points clicked around it.':
+    '둘레에 찍은 점 사이를 가까운 경계를 따라 선택합니다.',
   'Select sky': '하늘 선택',
   'Selects the sky, as a model on the device finds it.':
     '기기에서 실행되는 모델이 찾은 하늘을 선택합니다.',

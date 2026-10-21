@@ -71,6 +71,7 @@ import {
   type LineToolInput,
   layoutGuides,
   liveMaskFromSelection,
+  type MagneticLassoInput,
   type MeshHighlight,
   type Motion,
   makeFrame,
@@ -220,6 +221,7 @@ import {
   featherSelection,
   fillSelection,
   invertSelection,
+  magneticLasso,
   maskFromSelection,
   measureSelection,
   releaseClips,
@@ -466,6 +468,7 @@ export type FeatureInputs = {
     path: Extract<AreaShape, { kind: 'lasso' }>['path'];
     change?: AreaChange;
   };
+  'magnetic-lasso': MagneticLassoInput;
   'select-subject': { from?: string; change?: AreaChange };
   'select-sky': { from?: string; change?: AreaChange } | undefined;
   /** One person (0 the leftmost) or everyone, whole or the parts given. */
@@ -943,6 +946,7 @@ const RUNNERS: Runners = {
     selectArea(photo.id, { kind: 'ellipse', rect }, change),
   'select-lasso': ({ photo }, { path, change }) =>
     selectArea(photo.id, { kind: 'lasso', path }, change),
+  'magnetic-lasso': ({ photo }, input) => magneticLasso(photo.id, input),
   'select-subject': ({ photo }, { from, change }) =>
     selectArea(photo.id, { kind: 'subject', from }, change),
   'select-sky': ({ photo }, input) =>

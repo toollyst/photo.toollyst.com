@@ -21,6 +21,7 @@ import {
   fillFlow,
   invertArea,
   loadChannel,
+  magneticLassoFlow,
   maskFlow,
   maskShape,
   modifyArea,
@@ -265,6 +266,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               'linear',
               'radial',
               'lasso',
+              'magnetic',
               'subject',
               'sky',
               'people',
@@ -280,7 +282,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               'all',
             ])
             .describe(
-              'linear: all in at [x1, y1], none at [x2, y2]. radial: an ellipse fading out at its edge. subject, sky, people (and their parts), object (in a box xy, or brushed), depth (a range of near to far): found by models on the device. color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
+              'magnetic: the Magnetic Lasso, along edges near the points. linear: all in at [x1, y1], none at [x2, y2]. radial: an ellipse fading out at its edge. subject, sky, people (and their parts), object (in a box xy, or brushed), depth (a range of near to far): found by models on the device. color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
             ),
           how: z
             .enum(['replace', 'add', 'subtract', 'intersect'])
@@ -290,7 +292,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .min(2)
             .nullable()
             .describe(
-              'rect, ellipse, radial, object: [x, y, w, h]. linear: [x1, y1, x2, y2]. lasso: [x1, y1, x2, y2, …]. color: [x, y]. range luminance: [low, high] 0–100. depth: [near, far], 0 the nearest, 100 the farthest.',
+              'rect, ellipse, radial, object: [x, y, w, h]. linear: [x1, y1, x2, y2]. lasso, magnetic: [x1, y1, x2, y2, …]. color: [x, y]. range luminance: [low, high] 0–100. depth: [near, far], 0 the nearest, 100 the farthest.',
             ),
           tolerance: z
             .number()
@@ -298,7 +300,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .max(255)
             .nullable()
             .describe(
-              'color: 0–255, null for 32. range: fuzziness 0–200, null for 40. focus: 0–100 how soft still counts, null for 50. radial: % of the way that fades, null for 50. depth: how far past near and far it fades, null for 10.',
+              'color: 0–255, null for 32. range: fuzziness 0–200, null for 40. focus: 0–100 how soft still counts, null for 50. radial: % of the way that fades, null for 50. depth: how far past near and far it fades, null for 10. magnetic: how far off an edge pulls, % of the shorter side, null for 1.',
             ),
           contiguous: z
             .boolean()
@@ -309,7 +311,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .min(1)
             .nullable()
             .describe(
-              'layer: whose shape. subject, sky, people, object, depth, color, range, focus, quick: look at it alone.',
+              'layer: whose shape. magnetic, subject, sky, people, object, depth, color, range, focus, quick: look at it alone.',
             ),
           range: z
             .enum(RANGE_PRESETS)
@@ -356,8 +358,32 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             ),
         })
         .describe('The shape, and how it combines.'),
-      run: async ({ photoId, how, mask, ...input }, context) =>
-        edit(context, photoId, (photo): Edit<unknown> | null => {
+      run: async ({ photoId, how, mask, ...input }, context) => {
+        if (input.kind === 'magnetic') {
+          if (mask) throw new Error('A live mask takes no magnetic shape.');
+          const { photo } = photoOf(deps, context, photoId);
+          const flat = input.xy ?? [];
+          const points = [];
+          for (let i = 0; i + 1 < flat.length; i += 2) {
+            points.push({ x: flat[i], y: flat[i + 1] });
+          }
+          const ready = preparedOr(
+            await magneticLassoFlow(
+              photo.document,
+              {
+                points,
+                ...(input.tolerance !== null ? { width: input.tolerance } : {}),
+                ...(input.layerId ? { from: input.layerId } : {}),
+                change: how,
+              },
+              deps.ports(context, photo.id),
+            ),
+            () =>
+              'A magnetic selection needs xy (6+ numbers), and layerId a layer when given.',
+          );
+          return edit(context, photo.id, ready.make);
+        }
+        return edit(context, photoId, (photo): Edit<unknown> | null => {
           const shape = shapeOf(input);
           if (!mask) return selectArea(photo, shape, how);
           const made = maskShape(photo, mask, shape, how);
@@ -367,7 +393,8 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             );
           }
           return made;
-        }),
+        });
+      },
     }),
     tool({
       name: 'channels',

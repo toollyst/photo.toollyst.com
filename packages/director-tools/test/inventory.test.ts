@@ -372,6 +372,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Photoshop’s Magnetic Lasso: along the edges near the points',
+    tool: 'select_area',
+    names: ['"magnetic"'],
+  },
+  {
     what: 'Lightroom’s AI masks: Select Sky, People (and their parts), Objects, Depth Range',
     tool: 'select_area',
     names: [
