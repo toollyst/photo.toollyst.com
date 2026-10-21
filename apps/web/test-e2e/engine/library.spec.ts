@@ -360,6 +360,63 @@ test('syncs only tone into a work in Recent without opening it; its crop stays i
   expect(kept).toContain('layer:vignette');
 });
 
+test('a develop preset kept from one photo goes on another and a work in Recent, half way', async ({
+  page,
+}) => {
+  await start(page);
+  const a = await newCanvas(page, 200, 100, '#808080', 'Source');
+  const b = await newCanvas(page, 200, 100, '#808080', 'Open');
+  const c = await newCanvas(page, 200, 100, '#808080', 'Kept');
+  await addLayer(
+    page,
+    'layer:adjust',
+    { temperature: 40, contrast: 30 },
+    null,
+    a,
+  );
+  await call(page, 'close_photo', { photoId: c });
+  const saved = await call(page, 'copy_to_all_photos', {
+    photoId: a,
+    to: null,
+    only: ['white-balance'],
+    action: 'save_preset',
+    preset: { name: 'Warm' },
+  });
+  expect(saved.presets).toEqual([{ name: 'Warm', parts: ['white-balance'] }]);
+  const put = await call(page, 'copy_to_all_photos', {
+    photoId: a,
+    to: [b, c],
+    only: null,
+    action: 'apply_preset',
+    preset: { name: 'Warm', amount: 50 },
+  });
+  expect(put).toMatchObject({
+    photos: [{ photoId: b, changed: true }],
+    works: [{ workId: c, changed: true }],
+  });
+  const open = textOf(await photoOf(page, b, 'layers'));
+  expect(open).toContain('"temperature":20');
+  expect(open).not.toContain('"contrast":30');
+  // One undo takes it off.
+  await undo(page, b);
+  expect(textOf(await photoOf(page, b))).not.toContain('layer:adjust');
+
+  await call(page, 'open_recent', { workId: c });
+  expect(textOf(await photoOf(page, c, 'layers'))).toContain(
+    '"temperature":20',
+  );
+  // Kept on the device: listed after a reload.
+  await start(page);
+  const listed = await call(page, 'copy_to_all_photos', {
+    photoId: null,
+    to: null,
+    only: null,
+    action: 'list_presets',
+    preset: null,
+  });
+  expect(listed.presets).toEqual([{ name: 'Warm', parts: ['white-balance'] }]);
+});
+
 test('the exported file carries the title, creator and copyright, never the camera', async ({
   page,
 }) => {
