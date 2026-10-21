@@ -1220,8 +1220,8 @@ export const SAMPLES: readonly Sample[] = [
     request: msg(
       'Design the cover for our novel The Quiet Woods: a double exposure of this profile portrait and the misty forest, on a pale paper cover, the title in a quiet serif.',
     ),
-    width: 864,
-    height: 1080,
+    width: 1728,
+    height: 2160,
     widest: 1.5,
     steps: [
       {
@@ -1241,23 +1241,23 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Pale paper'),
         say: msg(
-          "The grey wall becomes the cover's pale paper: a cream fill on a layer masked to the background by the model, so her hair keeps its fine edges against it.",
+          "The grey wall becomes the cover's pale paper: a cream fill on a layer masked to everywhere she is not, her silhouette from the subject model turned inside out. Round her hair its edge is worked out again strand by strand with Select and Mask, so no grey of the old wall is left as a glow round her head; on the light sweater against the light wall it is left as the model drew it.",
         ),
-        tool: 'add_layer · fill, set_values',
+        tool: 'add_layer · board, fill, select_area, selection',
       },
       {
         name: msg('The forest inside her'),
         say: msg(
-          'The forest goes in on a layer that screens it over her: the dark pines show through her hair and shoulders, the white mist fades into her. Its live mask is her silhouette from the subject model, minus her face from the people model, so her profile stays clear.',
+          'The forest goes in turned round, so its tall dark pines stand in her hair and the mist drifts toward her face. Its layer screens it over her: her dark hair shows the forest, her light skin stays. Its live mask is her silhouette from the subject model, minus her face from the people model, so her profile stays clear.',
         ),
-        tool: 'add_layer · image, set_values, select_area',
+        tool: 'add_layer · image, reshape, set_values, select_area',
       },
       {
         name: msg('Fade into the paper'),
         say: msg(
-          'Her sweater dissolves downward into the paper with a cream fill on a gradient mask, so the figure floats on the cover.',
+          'Her sweater and the ends of her hair dissolve downward into the paper: the same cream on a layer whose mask is a gradient, full at the foot and gone by the top of her sweater, so the figure floats on the cover.',
         ),
-        tool: 'add_layer · fill, set_values',
+        tool: 'add_layer · board, fill',
       },
       {
         name: msg('One palette'),
@@ -1276,7 +1276,7 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Check the cover'),
         say: msg(
-          'A last look in numbers: both lines of type sit inside the cover, clear of the picture, and read clearly against the paper.',
+          "A last look: both lines of type sit inside the cover on the open paper and read clearly. The check notes the forest's box under the title, but the forest only shows inside her; and it points at three edges in her hair, which up close are the pines themselves showing through it, with no grey rim where she meets the paper.",
         ),
         tool: 'check',
       },

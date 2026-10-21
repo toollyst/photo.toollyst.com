@@ -652,22 +652,22 @@ export const site: Messages = {
   'Opening the misty forest: dark pines rising out of low cloud. It goes inside her silhouette.':
     '안개 낀 숲 사진을 엽니다. 낮은 구름 위로 어두운 소나무가 솟아 있습니다. 이 숲이 그녀의 실루엣 안에 들어갑니다.',
   'Pale paper': '연한 종이',
-  "The grey wall becomes the cover's pale paper: a cream fill on a layer masked to the background by the model, so her hair keeps its fine edges against it.":
-    '회색 벽은 표지의 연한 종이가 됩니다. 모델이 배경으로 마스크한 레이어에 크림색 채우기를 넣어, 머리카락의 고운 가장자리가 그대로 남습니다.',
+  "The grey wall becomes the cover's pale paper: a cream fill on a layer masked to everywhere she is not, her silhouette from the subject model turned inside out. Round her hair its edge is worked out again strand by strand with Select and Mask, so no grey of the old wall is left as a glow round her head; on the light sweater against the light wall it is left as the model drew it.":
+    '회색 벽을 표지의 옅은 종이로 바꿉니다. 피사체 모델이 찾은 실루엣을 뒤집은 마스크, 곧 그녀가 아닌 모든 곳에 크림색을 채웁니다. 머리카락 둘레는 선택 및 마스크로 가닥가닥 가장자리를 다시 구해, 머리 둘레에 옛 벽의 회색이 번진 테두리로 남지 않게 합니다. 밝은 벽 앞의 밝은 스웨터는 색으로 가를 수 없어 모델이 그린 그대로 둡니다.',
   'The forest inside her': '그녀 안의 숲',
-  'The forest goes in on a layer that screens it over her: the dark pines show through her hair and shoulders, the white mist fades into her. Its live mask is her silhouette from the subject model, minus her face from the people model, so her profile stays clear.':
-    '숲을 스크린으로 그녀 위에 얹는 레이어에 넣습니다. 어두운 소나무는 머리카락과 어깨 사이로 비치고, 흰 안개는 그녀 안으로 스며듭니다. 살아 있는 마스크는 피사체 모델이 찾은 실루엣에서 사람 모델이 찾은 얼굴을 뺀 것이라, 옆얼굴은 깨끗하게 남습니다.',
+  'The forest goes in turned round, so its tall dark pines stand in her hair and the mist drifts toward her face. Its layer screens it over her: her dark hair shows the forest, her light skin stays. Its live mask is her silhouette from the subject model, minus her face from the people model, so her profile stays clear.':
+    '숲을 좌우로 뒤집어 넣어, 키 큰 어두운 소나무는 머리카락 속에 서고 안개는 얼굴 쪽으로 흐르게 합니다. 숲의 레이어는 스크린으로 겹쳐, 어두운 머리카락에는 숲이 보이고 밝은 피부는 그대로입니다. 살아 있는 마스크는 피사체 모델의 실루엣에서 사람 모델이 찾은 얼굴을 뺀 것이라 옆얼굴은 깨끗하게 남습니다.',
   'Fade into the paper': '종이로 스며들기',
-  'Her sweater dissolves downward into the paper with a cream fill on a gradient mask, so the figure floats on the cover.':
-    '그라디언트 마스크를 건 크림색 채우기로 스웨터가 아래로 갈수록 종이에 녹아들게 해, 인물이 표지 위에 떠 있게 합니다.',
+  'Her sweater and the ends of her hair dissolve downward into the paper: the same cream on a layer whose mask is a gradient, full at the foot and gone by the top of her sweater, so the figure floats on the cover.':
+    '스웨터와 머리카락 끝이 아래로 갈수록 종이에 녹아듭니다. 같은 크림색을 그라디언트 마스크의 레이어에 채워, 아래 끝에서는 가득하고 스웨터 위쪽에서는 사라지게 하니 인물이 표지 위에 떠 있습니다.',
   'One palette': '하나의 색감',
   'A colour grade ties the two photos into one: deep pine green in the shadows, a soft moss in the midtones and a warm cream in the highlights, matching the paper.':
     '컬러 그레이딩으로 두 사진을 하나로 묶습니다. 섀도에는 짙은 소나무 초록, 중간 톤에는 부드러운 이끼색, 하이라이트에는 종이와 맞는 따뜻한 크림색을 넣습니다.',
   'Set the title': '제목 넣기',
   'The title goes in the open paper above her head in Cormorant Garamond, a light serif that keeps the cover quiet, the same deep green as the pines; A NOVEL sits small and widely spaced at the foot.':
     '제목은 머리 위 빈 종이에, 표지를 차분하게 지키는 가는 세리프 Cormorant Garamond로, 소나무와 같은 짙은 초록으로 넣습니다. 맨 아래에는 A NOVEL을 작고 넓게 띄워 둡니다.',
-  'A last look in numbers: both lines of type sit inside the cover, clear of the picture, and read clearly against the paper.':
-    '마지막으로 숫자로 확인했습니다. 두 줄의 글자 모두 표지 안에서 그림과 떨어져 있고, 종이 위에서 또렷하게 읽힙니다.',
+  "A last look: both lines of type sit inside the cover on the open paper and read clearly. The check notes the forest's box under the title, but the forest only shows inside her; and it points at three edges in her hair, which up close are the pines themselves showing through it, with no grey rim where she meets the paper.":
+    '마지막으로 확인합니다. 두 줄의 글자는 표지 안의 빈 종이 위에 있고 또렷이 읽힙니다. 검사가 제목 아래에 숲 그림의 상자가 겹친다고 하지만, 숲은 그녀 안에서만 보입니다. 머리카락 속 가장자리 세 곳도 짚었는데, 확대해 보니 머리카락 사이로 보이는 소나무 자체이고 그녀가 종이와 만나는 곳에 회색 테두리는 없습니다.',
   'A concert flyer for print': '인쇄용 공연 전단',
   "We run a free summer concert at the old pier lighthouse. Make an A5 flyer for the print shop with this photo: the name big, the date, the line-up and the details in two columns, and a 'free entry' badge. They want a PDF/X-4 with 3 mm bleed.":
     "옛 부두 등대에서 무료 여름 공연을 열어요. 이 사진으로 인쇄소에 보낼 A5 전단을 만들어 주세요. 이름은 크게, 날짜, 출연진과 안내는 두 단으로, 그리고 'free entry' 배지도요. 인쇄소는 3 mm 도련이 있는 PDF/X-4를 원해요.",
