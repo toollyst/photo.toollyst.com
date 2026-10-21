@@ -25,34 +25,47 @@ type Rgb = readonly [number, number, number];
 
 export const GALLERY_EFFECTS = {
   artistic: [
+    'colored-pencil',
     'cutout',
     'dry-brush',
     'film-grain',
+    'fresco',
     'neon-glow',
+    'paint-daubs',
     'palette-knife',
     'plastic-wrap',
     'poster-edges',
+    'rough-pastels',
+    'smudge-stick',
     'sponge',
+    'underpainting',
     'watercolor',
   ],
   'brush-strokes': [
     'accented-edges',
     'angled-strokes',
     'crosshatch',
+    'dark-strokes',
     'ink-outlines',
     'spatter',
+    'sprayed-strokes',
     'sumi-e',
   ],
   sketch: [
     'bas-relief',
+    'chalk-charcoal',
     'charcoal',
     'chrome',
+    'conte-crayon',
     'graphic-pen',
     'halftone-pattern',
+    'note-paper',
     'photocopy',
+    'plaster',
     'reticulation',
     'stamp',
     'torn-edges',
+    'water-paper',
   ],
   texture: [
     'craquelure',
@@ -63,6 +76,7 @@ export const GALLERY_EFFECTS = {
     'texturizer',
   ],
   distort: ['diffuse-glow', 'glass', 'ocean-ripple'],
+  stylize: ['glowing-edges'],
 } as const;
 
 export type GalleryEffect =
@@ -662,6 +676,195 @@ function made(
         for (let c = 0; c < 3; c++) {
           const v = p.data[q * 4 + c];
           out[q * 4 + c] = v + (s.background[c] - v) * g + grit;
+        }
+      }
+      return out;
+    }
+    case 'colored-pencil': {
+      // Pencil hatched in the picture's colors over paper as light as
+      // `detail` says, pressed harder at edges and in the dark.
+      const light = lumaOf(p);
+      const edges = edgesOf(p);
+      const hatch = strokes(width, height, s.angle, size * 3, 45);
+      const paper = (s.detail / 10) * 255;
+      const out = Uint8ClampedArray.from(p.data);
+      for (let q = 0; q < light.length; q++) {
+        const ink =
+          clamp01(edges[q] * 2 + (1 - light[q] / 255) * (0.5 + k)) *
+          (0.35 + (0.65 * hatch[q]) / 255);
+        for (let c = 0; c < 3; c++) {
+          out[q * 4 + c] = paper + (p.data[q * 4 + c] - paper) * ink;
+        }
+      }
+      return out;
+    }
+    case 'fresco': {
+      const paint = posterize(oilPaint(p, size), 3 + Math.round(s.detail / 2));
+      const edges = edgesOf({ data: paint, width, height });
+      const light = lumaOf({ data: paint, width, height });
+      // Dark brush edges and deep shadows, as wet plaster takes them.
+      const by = edges.map(
+        (e, q) =>
+          (1 - clamp01(e * k * 3)) * (0.75 + 0.5 * (light[q] / 255 - 0.5)),
+      );
+      return lit({ data: paint, width, height }, by);
+    }
+    case 'paint-daubs': {
+      const paint = oilPaint(p, size);
+      const soft = Uint8ClampedArray.from(paint);
+      boxBlur(soft, width, height, Math.max(1, size / 2));
+      const sharp = (s.detail / 5) * k * 2;
+      const out = Uint8ClampedArray.from(paint);
+      for (let i = 0; i < out.length; i++) {
+        if (i % 4 !== 3) out[i] = paint[i] + (paint[i] - soft[i]) * sharp;
+      }
+      return out;
+    }
+    case 'rough-pastels': {
+      const drawn = smeared(p, s.angle, size * 3);
+      const relief = shade(
+        textureHeight('canvas', width, height, size * 4),
+        width,
+        height,
+        s.angle + 90,
+        (0.5 + s.detail * 0.2) * (0.5 + k),
+      );
+      return lit({ data: drawn, width, height }, relief);
+    }
+    case 'smudge-stick': {
+      const drawn = smeared(p, s.angle, size * 2);
+      const light = lumaOf({ data: drawn, width, height });
+      const threshold = 255 - s.detail * 15;
+      const out = Uint8ClampedArray.from(drawn);
+      for (let q = 0; q < light.length; q++) {
+        // The light parts brighten, as a smudge stick lifts them.
+        const lift = clamp01((light[q] - threshold) / 40) * k;
+        for (let c = 0; c < 3; c++) {
+          const v = drawn[q * 4 + c];
+          out[q * 4 + c] = v + (255 - v) * lift;
+        }
+      }
+      return out;
+    }
+    case 'underpainting': {
+      const paint = oilPaint(p, size);
+      boxBlur(paint, width, height, Math.max(1, size / 2));
+      const relief = shade(
+        textureHeight('canvas', width, height, size * 4),
+        width,
+        height,
+        s.angle,
+        (0.3 + s.detail * 0.15) * (0.5 + k),
+      );
+      // Softer: the paint thinned toward a middle gray.
+      for (let i = 0; i < paint.length; i++) {
+        if (i % 4 !== 3) paint[i] = 128 + (paint[i] - 128) * (1 - k * 0.3);
+      }
+      return lit({ data: paint, width, height }, relief);
+    }
+    case 'dark-strokes': {
+      const length = size * 2;
+      const one = smeared(p, s.angle, length);
+      const other = smeared(p, s.angle - 90, length);
+      const light = lumaOf(p);
+      const out = Uint8ClampedArray.from(p.data);
+      for (let q = 0; q < light.length; q++) {
+        // Dark parts in short dark strokes, light parts in long light ones.
+        const dark = light[q] < 128;
+        for (let c = 0; c < 3; c++) {
+          const i = q * 4 + c;
+          out[i] = dark
+            ? one[i] * (1 - k * 0.6)
+            : other[i] + (255 - other[i]) * k * (s.detail / 20);
+        }
+      }
+      return out;
+    }
+    case 'sprayed-strokes':
+      return displacedBy(
+        p,
+        strokes(width, height, s.angle, size * 3, 46),
+        size * k * 0.6,
+      );
+    case 'chalk-charcoal': {
+      // Charcoal in the dark parts, chalk in the light, on a middle gray.
+      const light = lumaOf(p);
+      const charcoal = strokes(width, height, s.angle, size * 3, 47);
+      const chalk = strokes(width, height, s.angle + 90, size * 3, 48);
+      return twoTone(
+        p,
+        light.map((l, q) => {
+          const t = (l - 128) / 128;
+          return t < 0
+            ? 0.5 - t * (0.5 + k) * (charcoal[q] / 255)
+            : 0.5 - t * (0.5 + k) * (chalk[q] / 255);
+        }),
+        s,
+      );
+    }
+    case 'conte-crayon': {
+      const light = lumaOf(p);
+      const grain = textureHeight('canvas', width, height, size * 4);
+      return twoTone(
+        p,
+        light.map(
+          (l, q) =>
+            ((255 - l) / 255) *
+            (0.5 + k) *
+            (0.6 + 0.4 * (grain[q] / 255) + s.detail / 50),
+        ),
+        s,
+      );
+    }
+    case 'note-paper':
+    case 'plaster': {
+      // Pressed into paper (Note Paper) or cast in plaster: the dark parts
+      // raised from the rest, lit from the side.
+      const soft = blurred(lumaOf(p), width, height, Math.max(1, size / 2));
+      const level = 255 * k;
+      const ink = soft.map((l) => (l < level ? 1 : 0));
+      const raised = blurred(
+        ink.map((v) => v * 255),
+        width,
+        height,
+        1 + s.detail / 4,
+      );
+      const flat = twoTone(p, ink, s);
+      const grit =
+        effect === 'note-paper' ? noise(width, height, 49, 0.6) : null;
+      const relief = shade(
+        grit ? raised.map((v, q) => v + (grit[q] - 128) * 0.2) : raised,
+        width,
+        height,
+        s.angle,
+        effect === 'plaster' ? 3 + s.detail : 1 + s.detail / 2,
+      );
+      return lit({ data: flat, width, height }, relief);
+    }
+    case 'water-paper': {
+      // Colors run down the paper's fibres and lighten.
+      const run = smeared(p, 90, size * 2);
+      const fibres = strokes(width, height, 90, size * 4, 50);
+      const out = Uint8ClampedArray.from(run);
+      for (let q = 0; q < fibres.length; q++) {
+        const by = 0.88 + 0.12 * (fibres[q] / 255) + s.detail / 100;
+        for (let c = 0; c < 3; c++) {
+          const v = run[q * 4 + c];
+          out[q * 4 + c] = (v + (255 - v) * 0.35 * k) * by;
+        }
+      }
+      return out;
+    }
+    case 'glowing-edges': {
+      // The edges glow in the picture's own colors on black.
+      const glow = blurred(edgesOf(p), width, height, Math.max(0.5, size / 4));
+      const out = Uint8ClampedArray.from(p.data);
+      for (let q = 0; q < glow.length; q++) {
+        // Soft changes (a gradient) stay dark; edges light up.
+        const g = clamp01((glow[q] * 4 - 0.4) * (1 + s.detail / 2) * (0.5 + k));
+        for (let c = 0; c < 3; c++) {
+          const v = p.data[q * 4 + c];
+          out[q * 4 + c] = (v + (255 - v) * 0.3) * g;
         }
       }
       return out;

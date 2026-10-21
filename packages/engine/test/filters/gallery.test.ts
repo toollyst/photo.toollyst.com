@@ -137,4 +137,23 @@ describe('Filter Gallery', () => {
     };
     expect(spread(100)).toBeGreaterThan(spread(20) * 2);
   });
+
+  it('glows at edges only, dark elsewhere (Glowing Edges)', () => {
+    const out = galleryEffect(scene(), 'glowing-edges', SETTINGS);
+    // Flat ramp far from the disc: near black.
+    expect(Math.max(...at(out, 40, 4).slice(0, 3))).toBeLessThan(40);
+    // The disc's rim glows.
+    let rim = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < 32; x++) rim = Math.max(rim, at(out, x, y)[0]);
+    }
+    expect(rim).toBeGreaterThan(120);
+  });
+
+  it('draws charcoal dark and chalk light on a middle gray (Chalk & Charcoal)', () => {
+    const out = galleryEffect(scene(), 'chalk-charcoal', SETTINGS);
+    // The dark disc in charcoal, the light right side in chalk.
+    expect(at(out, 16, 16)[0]).toBeLessThan(110);
+    expect(at(out, 44, 16)[0]).toBeGreaterThan(140);
+  });
 });

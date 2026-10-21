@@ -9,6 +9,10 @@ const effect =
 
 const SKETCH = [
   'bas-relief',
+  'chalk-charcoal',
+  'conte-crayon',
+  'note-paper',
+  'plaster',
   'charcoal',
   'graphic-pen',
   'halftone-pattern',
@@ -18,6 +22,15 @@ const SKETCH = [
   'torn-edges',
 ];
 const LIT = [
+  'colored-pencil',
+  'rough-pastels',
+  'smudge-stick',
+  'underpainting',
+  'dark-strokes',
+  'sprayed-strokes',
+  'chalk-charcoal',
+  'note-paper',
+  'plaster',
   'plastic-wrap',
   'angled-strokes',
   'crosshatch',
@@ -40,6 +53,7 @@ const strokes = option('Brush strokes');
 const sketch = option('Sketch');
 const texture = option('Texture');
 const distort = option('Distort');
+const stylize = option('Stylize');
 
 export const gallery = defineLayer({
   kind: 'gallery',
@@ -53,30 +67,43 @@ export const gallery = defineLayer({
       default: 'watercolor',
       search: true,
       options: [
+        artistic('colored-pencil', 'Colored pencil'),
         artistic('cutout', 'Paper cutout'),
         artistic('dry-brush', 'Dry brush'),
         artistic('film-grain', 'Film grain'),
+        artistic('fresco', 'Fresco'),
         artistic('neon-glow', 'Neon glow'),
+        artistic('paint-daubs', 'Paint daubs'),
         artistic('palette-knife', 'Palette knife'),
         artistic('plastic-wrap', 'Plastic wrap'),
         artistic('poster-edges', 'Poster edges'),
+        artistic('rough-pastels', 'Rough pastels'),
+        artistic('smudge-stick', 'Smudge stick'),
         artistic('sponge', 'Sponge'),
+        artistic('underpainting', 'Underpainting'),
         artistic('watercolor', 'Watercolor'),
         strokes('accented-edges', 'Accented edges'),
         strokes('angled-strokes', 'Angled strokes'),
         strokes('crosshatch', 'Crosshatch'),
+        strokes('dark-strokes', 'Dark strokes'),
         strokes('ink-outlines', 'Ink outlines'),
         strokes('spatter', 'Spatter'),
+        strokes('sprayed-strokes', 'Sprayed strokes'),
         strokes('sumi-e', 'Sumi-e'),
         sketch('bas-relief', 'Bas relief'),
+        sketch('chalk-charcoal', 'Chalk & charcoal'),
         sketch('charcoal', 'Charcoal'),
         sketch('chrome', 'Chrome'),
+        sketch('conte-crayon', 'Conté crayon'),
         sketch('graphic-pen', 'Graphic pen'),
         sketch('halftone-pattern', 'Halftone pattern'),
+        sketch('note-paper', 'Note paper'),
         sketch('photocopy', 'Photocopy'),
+        sketch('plaster', 'Plaster'),
         sketch('reticulation', 'Reticulation'),
         sketch('stamp', 'Rubber stamp'),
         sketch('torn-edges', 'Torn edges'),
+        sketch('water-paper', 'Water paper'),
         texture('craquelure', 'Craquelure'),
         texture('grain', 'Grain'),
         texture('mosaic-tiles', 'Mosaic tiles'),
@@ -86,6 +113,7 @@ export const gallery = defineLayer({
         distort('diffuse-glow', 'Diffuse glow'),
         distort('glass', 'Glass'),
         distort('ocean-ripple', 'Ocean ripple'),
+        stylize('glowing-edges', 'Glowing edges'),
       ],
     }),
     size: prop.number({
