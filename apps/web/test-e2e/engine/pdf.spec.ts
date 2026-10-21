@@ -241,6 +241,39 @@ test('a PDF/X-1a file is the flattened picture in the press’s ink, trimmed its
   expect(near(paper, WHITE, 8), `${paper}`).toBe(true);
 });
 
+test('an Illustrator file saved PDF compatible opens as its drawing', async ({
+  page,
+}) => {
+  await standInPdfJs(page);
+  await start(page);
+  // Illustrator's .ai with Create PDF Compatible File on is a PDF inside.
+  const pdf = await drawingPdf(page);
+  const file = {
+    name: 'card.ai',
+    mimeType: 'application/illustrator',
+    buffer: pdf.buffer,
+  } satisfies TestFile;
+
+  const id = await openImage(page, file);
+  const opened = (await photos(page)).find((each) => each.photoId === id);
+  expect(opened).toMatchObject({ name: 'card.png', width: 1000, height: 500 });
+  expect(textOf(await photoOf(page, id, 'layers'))).toMatch(
+    /layer:(path|shape)/,
+  );
+  const [square] = await colorsAt(page, [[0.22, 0.45]], id);
+  expect(near(square, RED, 8), `${square}`).toBe(true);
+
+  // Pasted as a file named .ai, whatever type the system gives it.
+  const pasted = await pasteFile(page, {
+    ...file,
+    name: 'poster.ai',
+    mimeType: '',
+  });
+  expect(
+    (await photos(page)).find((each) => each.photoId === pasted),
+  ).toMatchObject({ name: 'poster.png' });
+});
+
 test('a file that is not a PDF is refused', async ({ page }) => {
   await standInPdfJs(page);
   await start(page);
