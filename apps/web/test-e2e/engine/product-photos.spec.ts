@@ -245,3 +245,51 @@ test('a refined cutout snaps its edge to the photo’s', async ({ page }) => {
   expect(near(inside, RED, 6)).toBe(true);
   expect(kept[0] - edge[0]).toBeGreaterThan(40);
 });
+
+test('a defringed cutout loses the old background round its edge', async ({
+  page,
+}) => {
+  await stubCutoutModel(page);
+  await start(page);
+  // Red, with a brown rim of the old background just inside the half the
+  // model calls the subject.
+  const data = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(400, 200);
+    const context = canvas.getContext(
+      '2d',
+    ) as OffscreenCanvasRenderingContext2D;
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, 400, 200);
+    context.fillStyle = 'rgb(220, 40, 40)';
+    context.fillRect(0, 0, 192, 200);
+    context.fillStyle = 'rgb(120, 80, 40)';
+    context.fillRect(192, 0, 8, 200);
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    let text = '';
+    for (const byte of new Uint8Array(await blob.arrayBuffer())) {
+      text += String.fromCharCode(byte);
+    }
+    return btoa(text);
+  });
+  await openImage(page, {
+    name: 'rimmed.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(data, 'base64'),
+  });
+  const { stepId } = await addLayer(page, 'layer:cutout', {
+    background: 'color',
+    color: '#ffffff',
+  });
+  const rim: [number, number][] = [[0.49, 0.5]];
+  const [before] = await colorsAt(page, rim);
+  expect(near(before, [120, 80, 40], 20)).toBe(true);
+
+  await call(page, 'set_values', {
+    photoId: null,
+    stepId,
+    values: { defringe: 12 },
+    props: null,
+  });
+  const [after] = await colorsAt(page, rim);
+  expect(near(after, RED, 20)).toBe(true);
+});

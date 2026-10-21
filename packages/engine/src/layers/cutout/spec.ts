@@ -59,6 +59,15 @@ export const cutout = defineLayer({
       unit: '%',
       slider: true,
     }),
+    defringe: prop.number({
+      label: 'Defringe',
+      hint: 'The subject’s pixels this near its edge take the colors of those farther in, so no trace of the old background rims it.',
+      default: 0,
+      min: 0,
+      max: 50,
+      unit: 'px',
+      slider: true,
+    }),
     shadow: prop.number({
       label: 'Shadow',
       hint: 'A soft shadow under the subject, so it stands on the background instead of floating.',

@@ -604,6 +604,8 @@ export const engine: Messages = {
   'Blur strength': '블러 강도',
   'Edge sharpness': '가장자리 선명도',
   'Refine edge': '가장자리 다듬기',
+  'The subject’s pixels this near its edge take the colors of those farther in, so no trace of the old background rims it.':
+    '피사체의 가장자리에서 이만큼 안의 픽셀이 더 안쪽 픽셀의 색을 받아, 예전 배경의 흔적이 테두리에 남지 않습니다.',
   'Snaps the model’s edge to the photo’s own edges, looking this far round each pixel. A share of the shorter side; small is best.':
     '모델이 찾은 가장자리를 사진의 실제 경계에 맞춥니다. 픽셀마다 이만큼 둘레를 봅니다. 짧은 변에 대한 비율이며 작을수록 좋습니다.',
   'Low keeps soft edges such as hair. High cuts cleanly.':

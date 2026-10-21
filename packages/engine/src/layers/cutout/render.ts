@@ -1,4 +1,5 @@
 import { contactShadow, type ShadowPart, subjectBox } from '../../core/subject';
+import { defringe } from '../../filters/matting';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
 import { guidedFilter } from '../../retouch/guided-filter';
@@ -142,6 +143,11 @@ export const renderCutout: LayerRenderer<typeof cutout.props> = async (
   subjectContext.putImageData(alpha, 0, 0);
   subjectContext.globalCompositeOperation = 'source-in';
   subjectContext.drawImage(input, 0, 0);
+  if (props.defringe > 0) {
+    const cut = subjectContext.getImageData(0, 0, width, height);
+    defringe(cut.data, width, height, props.defringe * context.scale);
+    subjectContext.putImageData(cut, 0, 0);
+  }
   const box = props.background === 'blur' ? null : subjectBox(mask);
   const shadow = box
     ? contactShadow(
