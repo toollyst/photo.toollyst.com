@@ -173,6 +173,14 @@ export {
 } from './custom-shapes';
 export { decontaminateColors } from './decontaminate';
 export {
+  applyDevelopPreset,
+  type DevelopPreset,
+  developPresetOf,
+  MAX_DEVELOP_PRESET_NAME,
+  PRESET_PARTS,
+  readDevelopPreset,
+} from './develop-presets';
+export {
   type DocumentDiff,
   diffDocuments,
   type EditedStep,

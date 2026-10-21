@@ -24,9 +24,11 @@ import {
 } from '@photo/director-tools';
 import {
   actionFromHistory,
+  applyPresetTo,
   autoSync,
   changeAction,
   changePhotoInfo,
+  developPresets,
   duplicatePhoto,
   exportPresets,
   findPeopleInPhotos,
@@ -37,6 +39,7 @@ import {
   isPsdFile,
   isVideoFile,
   keepCollections,
+  keepDevelopPresets,
   keepPeople,
   keepPhotoSnapshots,
   keepSharedLibrary,
@@ -377,6 +380,20 @@ const documentDeps: DocumentDeps = {
     }
     return done;
   },
+  // A preset put on works that aren't open changes their saved settings
+  // at once (no undo), so the person is told.
+  async presetWorks(context, preset, workIds, amount) {
+    const done = await applyPresetTo(preset, workIds, amount);
+    if (done.changed.length) {
+      toast.add({
+        title: `${context.caller.client.name} put a preset on ${done.changed.length === 1 ? 'a work' : `${done.changed.length} works`} in Recent`,
+        description: shortenMiddle(preset.name),
+      });
+    }
+    return done;
+  },
+  developPresets: () => developPresets(),
+  keepDevelopPresets: (presets) => keepDevelopPresets(presets),
   metadata: (_context, id) => photoMetadata(id),
   collections: () => photoCollections(),
   saveCollections: (_context, collections) => keepCollections(collections),

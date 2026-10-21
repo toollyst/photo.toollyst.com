@@ -13,6 +13,7 @@ import {
   type Collection,
   changeActionCommand,
   changeInfo,
+  type DevelopPreset,
   type DocumentLibrary,
   type Edit,
   EXPORT_PRESETS,
@@ -180,6 +181,8 @@ export type MemoryWindow = DocumentDeps &
     presets: ExportPreset[];
     /** The library kept on the device. */
     library: DocumentLibrary;
+    /** The develop presets kept on the device. */
+    developPresets_: DevelopPreset[];
     /** The actions kept on the device. */
     actions_: PhotoAction[];
     /** The photo being recorded, from which of its commits. */
@@ -228,6 +231,8 @@ export type MemoryWindow = DocumentDeps &
     recent: (RecentWork & { lost?: boolean })[];
     /** Every sync of settings into kept works, in order. */
     syncedWorks: { from: string; workIds: string[]; parts: SyncPart[] }[];
+    /** Develop presets put on works in Recent, by name. */
+    presetsOnWorks: { preset: string; workIds: string[]; amount: number }[];
   };
 
 type History = { past: PhotoDocument[]; future: PhotoDocument[] };
@@ -285,6 +290,7 @@ export function createMemoryWindow(
     galleriesWith: [],
     presets: [],
     library: {},
+    developPresets_: [],
     actions_: [],
     recordingFrom: null,
     commits: new Map(),
@@ -407,6 +413,7 @@ export function createMemoryWindow(
       return { changed, missing };
     },
     syncedWorks: [],
+    presetsOnWorks: [],
     actions: () => structuredClone(window.actions_),
     startRecording(photoId, name) {
       if (!committed.has(photoId)) return false;
@@ -479,6 +486,20 @@ export function createMemoryWindow(
     sharedLibrary: () => structuredClone(window.library),
     keepSharedLibrary(library) {
       window.library = structuredClone(library);
+      return true;
+    },
+    async presetWorks(_context, preset, workIds, amount) {
+      window.presetsOnWorks.push({ preset: preset.name, workIds, amount });
+      const known = (id: string) =>
+        window.recent.some((each) => each.id === id);
+      return {
+        changed: workIds.filter(known),
+        missing: workIds.filter((id) => !known(id)),
+      };
+    },
+    developPresets: () => structuredClone(window.developPresets_),
+    keepDevelopPresets(presets) {
+      window.developPresets_ = structuredClone(presets);
       return true;
     },
     async syncWorks(_context, from, workIds, parts) {

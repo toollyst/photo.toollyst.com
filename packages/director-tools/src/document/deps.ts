@@ -8,6 +8,7 @@ import type { ToolContext } from '@photo/director-mcp';
 import type {
   AutoSync,
   Collection,
+  DevelopPreset,
   DocumentLibrary,
   Edit,
   FileMetadata,
@@ -298,6 +299,17 @@ export type WorkSyncing = {
     workIds: string[],
     parts: SyncPart[],
   ): Promise<{ changed: string[]; missing: string[] }>;
+  /** A develop preset onto kept works, `amount`% of the way; which changed and which are no work. */
+  presetWorks(
+    context: ToolContext,
+    preset: DevelopPreset,
+    workIds: string[],
+    amount: number,
+  ): Promise<{ changed: string[]; missing: string[] }>;
+  /** The develop presets kept on the device; none when it keeps nothing. */
+  developPresets(): DevelopPreset[];
+  /** Keeps them as given; false when the device keeps nothing. */
+  keepDevelopPresets(presets: DevelopPreset[]): boolean;
 };
 
 /** Everything the document's tools take from the window. */

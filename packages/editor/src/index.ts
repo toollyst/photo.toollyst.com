@@ -269,11 +269,13 @@ export {
 // file's metadata, finding photos, collections, stacks, virtual copies,
 // settings synced into works that aren't open, People view. No screen yet.
 export {
+  applyPresetTo,
   autoStackPhotos,
   changePhotoInfo,
   collectionPhotos,
   collectPhotos,
   createCollection,
+  developPresets,
   editCaptureTime,
   expandPhotoStack,
   findPeopleInPhotos,
@@ -282,6 +284,7 @@ export {
   forgetWork,
   geotagPhotos,
   keepCollections,
+  keepDevelopPresets,
   keepPeople,
   keepStacks,
   type LibraryPhoto,

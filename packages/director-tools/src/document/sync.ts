@@ -27,6 +27,10 @@ export const SYNC_ACTIONS = [
   'auto',
   'auto_sync_on',
   'auto_sync_off',
+  'list_presets',
+  'save_preset',
+  'apply_preset',
+  'remove_preset',
 ] as const;
 
 /** Auto Sync as the agent reads it. */

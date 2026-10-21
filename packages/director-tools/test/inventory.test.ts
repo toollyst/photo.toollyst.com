@@ -771,6 +771,17 @@ const CAPABILITIES: {
     names: ['"brush"', 'picture'],
   },
   {
+    what: 'Lightroom’s develop presets: chosen parts kept by name, put on photos and works in Recent with an Amount',
+    tool: 'copy_to_all_photos',
+    names: [
+      '"save_preset"',
+      '"apply_preset"',
+      '"remove_preset"',
+      '"list_presets"',
+      'amount',
+    ],
+  },
+  {
     what: 'Photoshop’s custom shapes: Define Custom Shape from shapes and paths, drawn again anywhere at any size',
     tool: 'swatches',
     names: ['"shape"', 'strokeWidth'],

@@ -1,5 +1,13 @@
 export { migratePhotoHistory } from './lib/migrate-history';
 export {
+  applyPresetTo,
+  developPreset,
+  developPresets,
+  keepDevelopPresets,
+  removeDevelopPreset,
+  saveDevelopPreset,
+} from './model/develop-presets';
+export {
   changePhotoInfo,
   collectionPhotos,
   collectPhotos,

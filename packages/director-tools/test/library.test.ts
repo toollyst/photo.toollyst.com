@@ -466,6 +466,63 @@ describe('syncing settings', () => {
     expect(copying.text).toContain('no open photo work-menu');
   });
 
+  test('keeps a develop preset and puts it on photos and works, as much as asked', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg']);
+    const { call } = await connect(window, 'auto');
+    await call('add_layer', {
+      photoId: 'a.jpg',
+      toolId: 'layer:adjust',
+      values: { temperature: 40, contrast: 20 },
+      layerId: null,
+    });
+    const saved = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: null,
+      only: ['white-balance'],
+      action: 'save_preset',
+      preset: { name: 'Warm' },
+    });
+    expect(saved.data).toEqual({
+      presets: [{ name: 'Warm', parts: ['white-balance'] }],
+    });
+    const { data } = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: ['b.jpg', 'work-rooftop'],
+      only: null,
+      action: 'apply_preset',
+      preset: { name: 'warm', amount: 50 },
+    });
+    expect(data).toMatchObject({
+      preset: 'Warm',
+      photos: [{ photoId: 'b.jpg', changed: true }],
+      works: [{ workId: 'work-rooftop', changed: true }],
+    });
+    // Half way to the preset's warmth; its contrast is not in it.
+    expect(window.committed.get('b.jpg')?.steps[0].values).toMatchObject({
+      temperature: 20,
+      contrast: 0,
+    });
+    expect(window.presetsOnWorks).toEqual([
+      { preset: 'Warm', workIds: ['work-rooftop'], amount: 50 },
+    ]);
+    const gone = await call('copy_to_all_photos', {
+      photoId: null,
+      to: null,
+      only: null,
+      action: 'remove_preset',
+      preset: { name: 'Warm' },
+    });
+    expect(gone.data).toEqual({ presets: [] });
+    const none = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: null,
+      only: null,
+      action: 'apply_preset',
+      preset: { name: 'Warm' },
+    });
+    expect(none.text).toContain('no preset');
+  });
+
   test('matches the others’ exposure to one photo’s brightness, measured', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg', 'c.jpg']);
     window.canvases.set('a.jpg', { width: 400, height: 300, color: '#a0a0a0' });

@@ -145,6 +145,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'color-guide': 'swatches',
   'brush-presets': 'swatches',
   'custom-shapes': 'swatches',
+  'develop-presets': 'copy_to_all_photos',
   libraries: 'libraries',
   'font-files': 'open_image',
   'installed-fonts': 'installed_fonts',

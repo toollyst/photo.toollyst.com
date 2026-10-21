@@ -7,12 +7,15 @@ import {
   type JsonObject,
   jsonResult,
   type Tool,
+  type ToolContext,
   tool,
 } from '@photo/director-mcp';
 import {
+  applyDevelopPreset,
   BOARD_TOOL,
   chained,
   copySteps,
+  developPresetOf,
   editStepProps,
   groupIntoBoard,
   moveGroup,
@@ -21,7 +24,9 @@ import {
   removeGroup,
   removeStep,
   SYNC_PARTS,
+  type SyncPart,
   settle,
+  syncPartsOf,
   syncSettings,
   toggleGroup,
   toggleStep,
@@ -63,6 +68,115 @@ export function changeTools(
   deps: Editing & UndoHistory & WindowPorts & AutoSyncing & WorkSyncing,
 ): Tool[] {
   const { edit } = editHelpers(deps);
+
+  /** Lightroom's develop presets: kept, put on photos and works, forgotten. */
+  const developPresets = async (
+    context: ToolContext,
+    photoId: string | null,
+    action: (typeof SYNC_ACTIONS)[number],
+    to: string[] | null,
+    only: SyncPart[] | null,
+    preset:
+      | { name: string; amount?: number; group?: string }
+      | null
+      | undefined,
+  ): Promise<JsonObject> => {
+    const listed = () => ({
+      presets: deps.developPresets().map((each) => ({
+        name: each.name,
+        ...(each.group ? { group: each.group } : {}),
+        parts: each.parts,
+      })),
+    });
+    if (action === 'list_presets') return listed();
+    if (!preset) throw new Error(`${action} takes the \`preset\` name.`);
+    const key = preset.name.trim().toLowerCase();
+    const kept = deps.developPresets();
+    const found = kept.find((each) => each.name.toLowerCase() === key);
+    if (action === 'apply_preset') {
+      if (!found) throw new Error(`There is no preset named "${preset.name}".`);
+      const { photo, others } = photoOf(deps, context, photoId);
+      const ids = to ? [...new Set(to)] : [photo.id];
+      const open = ids.filter((id) => id === photo.id || others.includes(id));
+      const works = ids.filter((id) => !open.includes(id));
+      if (works.length && !context.caller.scopes.includes('write')) {
+        throw new Error(
+          'A preset on works in Recent changes them at once, with no undo: it takes permission to make changes directly.',
+        );
+      }
+      const amount = preset.amount ?? 100;
+      const photos: JsonObject[] = [];
+      for (const id of open) {
+        const result = await edit(context, id, (target) =>
+          applyDevelopPreset(target, found, amount),
+        );
+        photos.push({ photoId: id, ...takenOf(result) });
+      }
+      const done = works.length
+        ? await deps.presetWorks(context, found, works, amount)
+        : { changed: [], missing: [] };
+      return {
+        preset: found.name,
+        photos,
+        ...(works.length
+          ? {
+              works: works
+                .filter((id) => !done.missing.includes(id))
+                .map((id) => ({
+                  workId: id,
+                  changed: done.changed.includes(id),
+                })),
+            }
+          : {}),
+        ...(done.missing.length ? { missing: done.missing } : {}),
+      };
+    }
+    // Keeping and forgetting change the device, not a photo.
+    if (!context.caller.scopes.includes('propose')) {
+      throw new Error(
+        `Not allowed: ${action} needs permission to propose changes (Propose or Auto), which this connection does not have.`,
+      );
+    }
+    if (action === 'remove_preset') {
+      if (!found) throw new Error(`There is no preset named "${preset.name}".`);
+      if (!deps.keepDevelopPresets(kept.filter((each) => each !== found))) {
+        throw new Error('This device keeps nothing.');
+      }
+      return listed();
+    }
+    const { photo } = photoOf(deps, context, photoId);
+    const made = developPresetOf(photo.document, {
+      name: preset.name,
+      ...(only ? { parts: only } : {}),
+      ...(preset.group ? { group: preset.group } : {}),
+    });
+    if (!made) {
+      throw new Error(
+        'A preset holds the photo’s own settings, never its layers or export settings: choose other parts in `only`.',
+      );
+    }
+    const saved = !only
+      ? {
+          ...made,
+          parts: syncPartsOf(photo.document).filter((part) =>
+            made.parts.includes(part),
+          ),
+        }
+      : made;
+    if (!saved.parts.length) {
+      throw new Error('This photo has no settings of its own to keep.');
+    }
+    if (
+      !deps.keepDevelopPresets([
+        ...kept.filter((each) => each !== found),
+        saved,
+      ])
+    ) {
+      throw new Error('This device keeps nothing.');
+    }
+    return listed();
+  };
+
   return [
     tool({
       name: 'set_values',
@@ -298,7 +412,7 @@ export function changeTools(
       name: 'copy_to_all_photos',
       title: 'Sync to photos',
       description:
-        'Puts a copy of every step of one photo on each of the other open photos (or those in `to`), in place of what they had, as "Use these layers on all photos" does. With `only`, syncs just those parts of its settings, as Lightroom’s Sync Settings: say white-balance and tone, never the crop; each part is set as the photo has it (reset where it has none), the rest kept; `to` may then name works in Recent that aren’t open (list_recent’s workId), changed at once without opening them (no undo; needs permission to make changes). Steps that bring in other photos (a collage, a PDF’s pages) and a face’s points are not copied. Each photo gets it as its own change (one undo). `action` match_exposures instead sets their exposure (Adjust’s) so each comes out as bright as this photo, measured on the pictures, as Lightroom’s Match Total Exposures; auto sets white balance and tone (`only` those) from what each photo shows (this one, or those in `to`, each measured on its own), as Lightroom’s Auto; auto_sync_on turns on Auto Sync (needs permission to make changes): until auto_sync_off, each change to this photo’s own settings (not its layers; `only` those parts) is made on them too.',
+        'Puts a copy of every step of one photo on each of the other open photos (or those in `to`), in place of what they had, as "Use these layers on all photos" does. With `only`, syncs just those parts of its settings, as Lightroom’s Sync Settings: say white-balance and tone, never the crop; each part is set as the photo has it (reset where it has none), the rest kept; `to` may then name works in Recent that aren’t open (list_recent’s workId), changed at once without opening them (no undo; needs permission to make changes). Steps that bring in other photos (a collage, a PDF’s pages) and a face’s points are not copied. Each photo gets it as its own change (one undo). `action` match_exposures instead sets their exposure (Adjust’s) so each comes out as bright as this photo, measured on the pictures, as Lightroom’s Match Total Exposures; auto sets white balance and tone (`only` those) from what each photo shows (this one, or those in `to`, each measured on its own), as Lightroom’s Auto; auto_sync_on turns on Auto Sync (needs permission to make changes): until auto_sync_off, each change to this photo’s own settings (not its layers; `only` those parts) is made on them too. Develop presets (Lightroom’s, the person’s own, kept on the device): save_preset keeps this photo’s settings of `only` (every part it has when null; never layers or export) by `preset.name`, in place of one by that name; apply_preset puts `preset.name` on this photo or those in `to` (works in Recent too, at once: needs permission to make changes), `preset.amount`% of the way (100); remove_preset forgets one; list_presets lists them. Each returns the presets.',
       scope: 'propose',
       readOnly: false,
       destructive: true,
@@ -333,9 +447,22 @@ export function changeTools(
             .nullable()
             .default(null)
             .describe('null copies; or keep the photos alike.'),
+          preset: z
+            .object({
+              name: z.string().min(1).max(60),
+              amount: z.number().min(0).max(200).optional(),
+              group: z.string().optional(),
+            })
+            .nullish()
+            .describe('The develop preset to save, apply or remove.'),
         })
         .describe('The photo whose layers to copy, to which, and what.'),
-      run: async ({ photoId, to, only, action }, context) => {
+      run: async ({ photoId, to, only, action, preset }, context) => {
+        if (action?.endsWith('_presets') || action?.endsWith('_preset')) {
+          return jsonResult(
+            await developPresets(context, photoId, action, to, only, preset),
+          );
+        }
         if (action === 'auto_sync_off') {
           deps.setAutoSync(context, null);
           return jsonResult({ autoSync: null });

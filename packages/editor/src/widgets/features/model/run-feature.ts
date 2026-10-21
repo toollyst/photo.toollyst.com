@@ -302,13 +302,16 @@ import {
 } from '../../../features/sync-settings';
 import { transformAgain } from '../../../features/transform-again';
 import {
+  applyPresetTo,
   editCaptureTime,
   findPeopleInPhotos,
   forgetPerson,
   mergePeoplePersons,
   nameFacesAs,
+  removeDevelopPreset,
   removePeopleFaces,
   renamePeoplePerson,
+  saveDevelopPreset,
   unnamePeopleFaces,
 } from '../../../features/works';
 
@@ -714,6 +717,11 @@ export type FeatureInputs = {
   merge: undefined;
   'copy-to-all': undefined;
   'sync-settings': { parts: SyncPart[]; to?: string[] };
+  /** A preset kept from this photo (`save`), one put on photos or works (`apply`; this photo when none), or one forgotten. */
+  'develop-presets':
+    | { save: { name: string; parts?: SyncPart[]; group?: string } }
+    | { apply: { name: string; to?: string[]; amount?: number } }
+    | { remove: string };
   /** The photos to match to this one; every other open photo when left out. */
   'match-exposure': { to?: string[] } | undefined;
   /** Lightroom's Auto: this photo, or each of `photos`; `parts` both when none. */
@@ -1402,6 +1410,14 @@ const RUNNERS: Runners = {
         usePhotoStore.getState().order.filter((id) => id !== photo.id),
       input.parts,
     ),
+  'develop-presets': ({ photo }, input) => {
+    if ('save' in input) return saveDevelopPreset(photo.id, input.save);
+    if ('apply' in input) {
+      const { name, to, amount } = input.apply;
+      return applyPresetTo(name, to ?? [photo.id], amount);
+    }
+    return removeDevelopPreset(input.remove);
+  },
   'match-exposure': ({ photo }, input) =>
     matchTotalExposures(
       photo.id,

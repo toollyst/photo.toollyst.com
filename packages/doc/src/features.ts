@@ -1416,6 +1416,15 @@ const EDITS: readonly Feature[] = [
     use: 'edit',
   },
   {
+    id: 'develop-presets',
+    name: 'Develop presets',
+    description:
+      'Chosen parts of a photo’s settings kept on this device by name, put on other photos, open or in Recent, as much as asked (Amount).',
+    on: 'photos',
+    group: 'photos',
+    use: 'edit',
+  },
+  {
     id: 'sync-settings',
     name: 'Sync settings',
     description:
