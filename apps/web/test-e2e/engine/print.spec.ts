@@ -96,6 +96,35 @@ test('lays photos out in a grid, filling or fitting their cells', async ({
   expect(red((await decode(page, printed, high)).pixels[0])).toBe(true);
 });
 
+test('brightens the photos alone for the print', async ({ page }) => {
+  await start(page);
+  const gray = await newCanvas(page, 400, 400, '#606060', 'Gray');
+  // Fitted in a wide cell: paper either side of it.
+  const points: Point[] = [
+    [0.5, 0.5],
+    [0.05, 0.5],
+  ];
+  const plain = await decode(
+    page,
+    await print(page, [gray], { ...TWO_UP, columns: 1, fit: 'fit' }),
+    points,
+  );
+  const lighter = await decode(
+    page,
+    await print(page, [gray], {
+      ...TWO_UP,
+      columns: 1,
+      fit: 'fit',
+      adjust: { brightness: 50 },
+    }),
+    points,
+  );
+  const [before] = plain.pixels;
+  const [after, paper] = lighter.pixels;
+  expect(after[0] - before[0], `${before} → ${after}`).toBeGreaterThan(20);
+  expect(white(paper)).toBe(true);
+});
+
 test('draws a border and captions, and repeats a photo in a package', async ({
   page,
 }) => {
