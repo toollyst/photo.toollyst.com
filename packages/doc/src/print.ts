@@ -28,7 +28,21 @@ export type PrintUnit = 'in' | 'cm' | 'mm';
 /** A cell of its own, on the page inside the margins, in the page's unit. */
 export type PrintCell = { x: number; y: number; width: number; height: number };
 
-export type PrintText = {
+/**
+ * How words are set (Lightroom's text style): as a text layer takes them.
+ * What is left out is the plain sans.
+ */
+export type TypeStyle = {
+  /** sans, serif…, g:<Google family>, l:<installed font>, a:<font file id>. */
+  font?: string;
+  /** 100–900. */
+  weight?: number;
+  italic?: boolean;
+  /** Tracking, as a text layer's letter spacing. */
+  tracking?: number;
+};
+
+export type PrintText = TypeStyle & {
   /** A template, as file names have (`filledTemplate`), or plain words. */
   text: string;
   /** In points (1/72 inch). */
@@ -203,6 +217,32 @@ const color = (value: unknown, fallback: string) =>
     ? value.toLowerCase()
     : fallback;
 
+/** A type style as given on top of `base`: what neither says is left out. */
+export function typeStyleOf(
+  value: Record<string, unknown>,
+  base: TypeStyle = {},
+): TypeStyle {
+  const font =
+    typeof value.font === 'string' && value.font.trim()
+      ? value.font.trim().slice(0, 200)
+      : base.font;
+  const weight =
+    typeof value.weight === 'number' && Number.isFinite(value.weight)
+      ? Math.min(900, Math.max(100, Math.round(value.weight / 100) * 100))
+      : base.weight;
+  const italic = typeof value.italic === 'boolean' ? value.italic : base.italic;
+  const tracking =
+    typeof value.tracking === 'number' && Number.isFinite(value.tracking)
+      ? Math.min(60, Math.max(-10, value.tracking))
+      : base.tracking;
+  return {
+    ...(font !== undefined ? { font } : {}),
+    ...(weight !== undefined ? { weight } : {}),
+    ...(italic !== undefined ? { italic } : {}),
+    ...(tracking !== undefined ? { tracking } : {}),
+  };
+}
+
 /** Words as given made whole on top of `base`: null for none, kept in range. */
 export function textOf(
   value: unknown,
@@ -215,6 +255,7 @@ export function textOf(
     typeof value.text === 'string' ? value.text.slice(0, 200) : from.text;
   if (!text.trim()) return null;
   return {
+    ...typeStyleOf(value, from),
     text,
     size: num(value.size, from.size, 4, 144),
     color: color(value.color, from.color),
@@ -450,7 +491,14 @@ export function words(
   text: string,
   box: Box,
   page: Size & { ppi: number },
-  { size, color }: Pick<PrintText, 'size' | 'color'>,
+  {
+    size,
+    color,
+    font = 'sans',
+    weight = 400,
+    italic = false,
+    tracking = 0,
+  }: Pick<PrintText, 'size' | 'color'> & TypeStyle,
   align: 'left' | 'center' | 'right',
 ): ExportStep {
   const short = Math.min(page.width, page.height);
@@ -458,8 +506,10 @@ export function words(
     toolId: 'layer:text',
     values: {
       text,
-      font: 'sans',
-      weight: 400,
+      font,
+      weight,
+      italic,
+      letterSpacing: tracking,
       color,
       position: 'free',
       fit: 'wrap',

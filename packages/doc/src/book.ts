@@ -8,7 +8,9 @@ import {
   type PrintUnit,
   printPageSize,
   printPages,
+  type TypeStyle,
   textOf,
+  typeStyleOf,
   words,
 } from './print';
 
@@ -98,8 +100,9 @@ export const BOOK_SIZES = {
 
 export type BookSize = keyof typeof BOOK_SIZES;
 
-/** Words on a page (Lightroom's page text): which page, after the cover from 1. */
-export type BookText = {
+/** Words on a page (Lightroom's page text). */
+export type BookText = TypeStyle & {
+  /** After the cover from 1; 0 is the cover, when there is one. */
   page: number;
   /** Words, or a template as captions have. */
   text: string;
@@ -108,6 +111,18 @@ export type BookText = {
   /** In points. */
   size: number;
   color: string;
+};
+
+/** A cover's title (more words go on it as page text, page 0). */
+export type BookCover = TypeStyle & {
+  /** Words, or a template. */
+  title: string;
+  color: string;
+  /** In points; left out, a tenth of the page's height. */
+  size?: number;
+  /** The top of its line, a share of the page's height (0–1). */
+  at: number;
+  align: 'left' | 'center' | 'right';
 };
 
 export type BookSettings = {
@@ -122,7 +137,7 @@ export type BookSettings = {
   /** The layouts the pages take in turn, by name. */
   layouts: string[];
   /** The first page: the first photo out to the edges and the title over it. */
-  cover: { title: string; color: string } | null;
+  cover: BookCover | null;
   /** Under each photo. */
   caption: PrintText | null;
   pageNumbers: boolean;
@@ -150,6 +165,9 @@ export const DEFAULT_BOOK: BookSettings = {
 };
 
 export const MAX_BOOK_PAGES = 240;
+
+/** Where a cover's title sits by default: the top of its line, of the page's height. */
+const COVER_AT = 0.62;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -207,13 +225,7 @@ export function normalizeBookSettings(
       cover === null
         ? null
         : isObject(cover)
-          ? {
-              title:
-                typeof cover.title === 'string'
-                  ? cover.title.slice(0, 200)
-                  : (base.cover?.title ?? ''),
-              color: color(cover.color, base.cover?.color ?? '#ffffff'),
-            }
+          ? coverOf(cover, base.cover)
           : base.cover,
     caption:
       given.caption === undefined
@@ -233,7 +245,8 @@ export function normalizeBookSettings(
           )
           .slice(0, MAX_BOOK_PAGES)
           .map((text) => ({
-            page: Math.round(num(text.page, 1, 1, MAX_BOOK_PAGES)),
+            ...typeStyleOf(text),
+            page: Math.round(num(text.page, 1, 0, MAX_BOOK_PAGES)),
             text: (text.text as string).slice(0, 2000),
             position: (['top', 'middle', 'bottom'] as const).includes(
               text.position as BookText['position'],
@@ -268,6 +281,32 @@ export function normalizeBookSettings(
         ? given.format
         : base.format,
     quality: Math.round(num(given.quality, base.quality, 1, 100)),
+  };
+}
+
+const ALIGNS = ['left', 'center', 'right'] as const;
+
+/** A cover as given on top of `base`. */
+function coverOf(
+  value: Record<string, unknown>,
+  base: BookCover | null,
+): BookCover {
+  const size =
+    typeof value.size === 'number' && Number.isFinite(value.size)
+      ? Math.min(400, Math.max(4, value.size))
+      : base?.size;
+  return {
+    ...typeStyleOf(value, base ?? {}),
+    title:
+      typeof value.title === 'string'
+        ? value.title.slice(0, 200)
+        : (base?.title ?? ''),
+    color: color(value.color, base?.color ?? '#ffffff'),
+    ...(size !== undefined ? { size } : {}),
+    at: num(value.at, base?.at ?? COVER_AT, 0, 1),
+    align: ALIGNS.includes(value.align as BookCover['align'])
+      ? (value.align as BookCover['align'])
+      : (base?.align ?? 'center'),
   };
 }
 
@@ -338,23 +377,27 @@ export function bookPages(
     if (cover) {
       const title = filledTemplate(settings.cover.title, photos[0].facts, 1);
       const band = size.height * 0.2;
+      // Inside the margins, unless it is in the middle.
+      const inside = settings.margin * unitInches(base.page.unit) * size.ppi;
+      const across = settings.cover.align === 'center' ? 0 : inside;
       const steps: ExportStep[] = title.trim()
         ? [
             words(
               title,
               {
-                x: 0,
-                y: size.height * 0.62,
-                width: size.width,
+                x: across,
+                y: size.height * settings.cover.at,
+                width: Math.max(1, size.width - 2 * across),
                 height: band,
               },
               size,
-              // A tenth of the page's height, in points.
               {
-                size: ((size.height / 10) * 72) / size.ppi,
-                color: settings.cover.color,
+                ...settings.cover,
+                // A tenth of the page's height, in points.
+                size:
+                  settings.cover.size ?? ((size.height / 10) * 72) / size.ppi,
               },
-              'center',
+              settings.cover.align,
             ),
           ]
         : [];
@@ -412,24 +455,26 @@ export function bookPages(
     next += these.length;
   }
   const first = settings.cover ? 1 : 0;
-  // What goes on the pages after the cover: the faded photo behind, words.
+  // What goes on the pages: the faded photo behind (not on the cover), words.
   const inside = settings.margin * unitInches(base.page.unit) * size.ppi;
   const band = Math.max(1, (size.height - 2 * inside) / 4);
-  for (let p = first; p < pages.length; p++) {
+  // The cover's own words are page text too (page 0).
+  for (let p = 0; p < pages.length; p++) {
     const page = pages[p];
-    const behind: ExportStep[] = settings.backdrop
-      ? [
-          {
-            toolId: 'layer:image',
-            values: {
-              photos: [settings.backdrop.photo],
-              placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
-              fit: 'cover',
-              opacity: settings.backdrop.opacity,
+    const behind: ExportStep[] =
+      settings.backdrop && p >= first
+        ? [
+            {
+              toolId: 'layer:image',
+              values: {
+                photos: [settings.backdrop.photo],
+                placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+                fit: 'cover',
+                opacity: settings.backdrop.opacity,
+              },
             },
-          },
-        ]
-      : [];
+          ]
+        : [];
     const said = settings.texts
       .filter((text) => text.page === p - first + 1 && text.text.trim())
       .map((text) => {

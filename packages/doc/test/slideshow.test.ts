@@ -65,7 +65,14 @@ describe('a slideshow’s slides', () => {
         fit: 'fill',
         border: { width: 1, color: '#ffffff' },
         texts: [
-          { text: '{title}', size: 4, color: '#ffffff', anchor: 'top-left' },
+          {
+            text: '{title}',
+            size: 4,
+            color: '#ffffff',
+            anchor: 'top-left',
+            font: 'serif',
+            weight: 300,
+          },
           { text: '{caption}', size: 4, color: '#ffffff', anchor: 'bottom' },
         ],
       },
@@ -85,12 +92,20 @@ describe('a slideshow’s slides', () => {
     expect(slide.steps[5].values).toMatchObject({
       text: 'Title of a',
       align: 'left',
+      font: 'serif',
+      weight: 300,
     });
   });
 
   it('starts and ends with title slides, and a backdrop behind every photo', () => {
     const settings = normalizeSlideshowSettings({
-      intro: { color: '#202020', text: 'Our trip', textColor: '#ffffff' },
+      intro: {
+        color: '#202020',
+        text: 'Our trip',
+        textColor: '#ffffff',
+        font: 'g:Inter',
+        tracking: 30,
+      },
       ending: { color: '#000000', text: '' },
       backdrop: { photo: 'paper', opacity: 40 },
     });
@@ -100,6 +115,9 @@ describe('a slideshow’s slides', () => {
     expect(slides[0].steps[0].values).toMatchObject({
       text: 'Our trip',
       align: 'center',
+      font: 'g:Inter',
+      letterSpacing: 30,
+      color: '#ffffff',
     });
     expect(slides[3].steps).toEqual([]);
     expect(slides[1].steps[0].values).toMatchObject({

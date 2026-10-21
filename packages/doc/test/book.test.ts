@@ -161,6 +161,62 @@ describe('a book’s spreads, words and backdrop', () => {
     expect(kinds(two.steps).at(-1)).toBe('encode');
   });
 
+  it('sets the cover’s title in a type of its own, where it is put, and words under it', () => {
+    const settings = normalizeBookSettings({
+      size: 'small-square',
+      ppi: 100,
+      margin: 0.5,
+      cover: {
+        title: 'Weddings',
+        color: '#3a2a22',
+        font: 'g:Cormorant Garamond',
+        weight: 450,
+        italic: true,
+        tracking: 12,
+        size: 30,
+        at: 0.1,
+        align: 'left',
+      },
+      layouts: ['one'],
+      pageNumbers: false,
+      texts: [{ page: 0, text: 'JUNO PARK', position: 'bottom', tracking: 40 }],
+    });
+    expect(settings.cover).toMatchObject({ weight: 500, at: 0.1 });
+    const [cover, page] = bookPages(settings, photos(2));
+    const [title, under] = cover.steps.filter(
+      (step) => step.toolId === 'layer:text',
+    );
+    expect(title.values).toMatchObject({
+      text: 'Weddings',
+      font: 'g:Cormorant Garamond',
+      weight: 500,
+      italic: true,
+      letterSpacing: 12,
+      color: '#3a2a22',
+      align: 'left',
+    });
+    // 30 points at 100 ppi on a 700 px page: 41.7 px, 6% of it.
+    expect(Number(title.values.size)).toBeCloseTo(
+      ((30 / 72) * 100 * 100) / 700,
+    );
+    // Inside the margin (50 px), a tenth of the way down.
+    expect(title.values.placement).toMatchObject({ x: 50 / 700, y: 0.1 });
+    // Page 0 is the cover; the pages after it keep theirs.
+    expect(under.values).toMatchObject({
+      text: 'JUNO PARK',
+      letterSpacing: 40,
+    });
+    expect(page.steps.some((step) => step.toolId === 'layer:text')).toBe(false);
+    // Left out: the plain sans, a tenth of the page, where it always was.
+    const plain = normalizeBookSettings({ cover: { title: 'Ours' } }).cover;
+    expect(plain).toEqual({
+      title: 'Ours',
+      color: '#ffffff',
+      at: 0.62,
+      align: 'center',
+    });
+  });
+
   it('reads none of either when not given', () => {
     expect(DEFAULT_BOOK.texts).toEqual([]);
     expect(normalizeBookSettings({}).backdrop).toBeNull();

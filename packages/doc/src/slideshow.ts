@@ -9,6 +9,8 @@ import {
   type PrintPhoto,
   placeInCell,
   placementOf,
+  type TypeStyle,
+  typeStyleOf,
   words,
 } from './print';
 
@@ -25,7 +27,7 @@ import {
  */
 
 /** Words on every photo's slide, at a place inside the margins. */
-export type SlideText = {
+export type SlideText = TypeStyle & {
   /** A template (`filledTemplate`) or plain words. */
   text: string;
   /** % of the slide's height. */
@@ -35,7 +37,11 @@ export type SlideText = {
 };
 
 /** A slide of a color with words in its middle, before or after the photos. */
-export type TitleSlide = { color: string; text: string; textColor: string };
+export type TitleSlide = TypeStyle & {
+  color: string;
+  text: string;
+  textColor: string;
+};
 
 export type SlideshowSettings = {
   /** The slide (the video's frame), in pixels. */
@@ -164,6 +170,7 @@ function titleOf(value: unknown, base: TitleSlide | null): TitleSlide | null {
   if (!isObject(value)) return base;
   const from = base ?? { color: '#000000', text: '', textColor: '#ffffff' };
   return {
+    ...typeStyleOf(value, from),
     color: color(value.color, from.color),
     text: textValue(value.text, from.text),
     textColor: color(value.textColor, from.textColor),
@@ -226,6 +233,7 @@ export function normalizeSlideshowSettings(
           .filter(isObject)
           .slice(0, 9)
           .map((text) => ({
+            ...typeStyleOf(text),
             text: textValue(text.text, ''),
             size: num(text.size, 3, 0.5, 30),
             color: color(text.color, '#ffffff'),
@@ -265,7 +273,12 @@ function anchored(
   text: string,
   inside: Box,
   page: { width: number; height: number; ppi: number },
-  { size, color: tint, anchor }: Pick<SlideText, 'size' | 'color' | 'anchor'>,
+  {
+    size,
+    color: tint,
+    anchor,
+    ...style
+  }: Pick<SlideText, 'size' | 'color' | 'anchor'> & TypeStyle,
 ): ExportStep {
   // At 72 pixels an inch a point is a pixel.
   const points = (size / 100) * page.height;
@@ -281,7 +294,7 @@ function anchored(
     text,
     { x: inside.x, y, width: inside.width, height: band },
     page,
-    { size: points, color: tint },
+    { ...typeStyleOf(style), size: points, color: tint },
     column === 0 ? 'left' : column === 2 ? 'right' : 'center',
   );
 }
@@ -327,6 +340,7 @@ export function slideshowSlides(
     steps: slide.text.trim()
       ? [
           anchored(slide.text, { x: 0, y: 0, width, height }, page, {
+            ...slide,
             size: 6,
             color: slide.textColor,
             anchor: 'center',

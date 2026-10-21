@@ -150,7 +150,15 @@ describe('printPages', () => {
       settings({
         border: { width: 2, color: '#112233' },
         caption: { text: '{n}. {name}', size: 9, color: '#000000' },
-        plate: { text: 'Studio', size: 14, color: '#333333', anchor: 'top' },
+        plate: {
+          text: 'Studio',
+          size: 14,
+          color: '#333333',
+          anchor: 'top',
+          font: 'g:Cormorant Garamond',
+          italic: true,
+          tracking: 20,
+        },
         pageNumbers: true,
         sharpen: { for: 'glossy', amount: 'standard' },
       }),
@@ -173,6 +181,18 @@ describe('printPages', () => {
       .filter((step) => step.toolId === 'layer:text')
       .map((step) => step.values.text);
     expect(texts).toEqual(['1. beach', 'Studio', '1 / 1']);
+    // Set in its own type; the caption left out is the plain sans.
+    expect(
+      page.steps.find((step) => step.values.text === 'Studio')?.values,
+    ).toMatchObject({
+      font: 'g:Cormorant Garamond',
+      weight: 400,
+      italic: true,
+      letterSpacing: 20,
+    });
+    expect(
+      page.steps.find((step) => step.values.text === '1. beach')?.values,
+    ).toMatchObject({ font: 'sans', italic: false, letterSpacing: 0 });
     // 9 pt at 300 ppi is 37.5 px: a share of the page's shorter side.
     expect(
       page.steps.find((step) => step.values.text === '1. beach')?.values.size,

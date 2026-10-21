@@ -116,6 +116,7 @@ export { blendSteps, blendValue, MAX_BLEND_STEPS } from './blend';
 export {
   BOOK_LAYOUTS,
   BOOK_SIZES,
+  type BookCover,
   type BookLayout,
   type BookSettings,
   type BookSize,
@@ -671,6 +672,8 @@ export {
   printCells,
   printPageSize,
   printPages,
+  type TypeStyle,
+  typeStyleOf,
 } from './print';
 export {
   blendFromPsd,
