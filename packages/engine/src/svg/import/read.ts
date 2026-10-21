@@ -643,14 +643,18 @@ class Reader {
     const read: ReadFilter | null =
       target?.name === 'filter'
         ? readFilter(target, matrix, (each) =>
-            ownStyle(each, this.sheet, ['flood-color', 'flood-opacity']),
+            ownStyle(each, this.sheet, [
+              'flood-color',
+              'flood-opacity',
+              'color-interpolation-filters',
+            ]),
           )
         : value.startsWith('url(')
           ? null
           : cssFilter(value, matrix);
     if (!read) return undefined;
     if (read.more || (!read.filter && target)) {
-      this.skip('filter effects other than blurs and shadows');
+      this.skip('filter effects other than blurs, shadows and color changes');
     }
     const filter = read.filter;
     if (!filter) return undefined;

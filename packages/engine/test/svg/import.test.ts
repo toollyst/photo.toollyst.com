@@ -567,13 +567,56 @@ describe('filters', () => {
     ]);
   });
 
+  it('reads CSS color functions as one change of colors, in order', () => {
+    const { drawing, part } = only(`<svg width="100" height="100">
+      <rect width="50" height="50" style="filter: grayscale(100%) brightness(0.5) opacity(50%)"/>
+    </svg>`);
+    expect(drawing.skipped).toEqual([]);
+    const colors = part.filter?.colors ?? [];
+    // Red out: half of the gray's weights, no constant.
+    expect(colors.slice(0, 4).map((n) => Math.round(n * 1e4) / 1e4)).toEqual([
+      0.1063, 0.3576, 0.0361, 0,
+    ]);
+    expect(part.filter?.opacity).toBe(0.5);
+    const turned = only(`<svg width="100" height="100">
+      <rect width="50" height="50" style="filter: invert(1) contrast(2) hue-rotate(0.5turn)"/>
+    </svg>`);
+    const [r, g, b, k] = turned.part.filter?.colors ?? [];
+    // Inverted then doubled about the middle: slope −2, +1.5; turned half way.
+    expect(r + g + b).toBeCloseTo(-2, 3);
+    expect(k).toBeCloseTo(1.5, 3);
+  });
+
+  it('reads color matrices worked in sRGB, and leaves those in linear light out', () => {
+    const srgb = only(`<svg width="100" height="100">
+      <filter id="m" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values="0"/>
+        <feColorMatrix type="matrix" values="1 0 0 0 0.1  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/>
+      </filter>
+      <rect width="50" height="50" filter="url(#m)"/>
+    </svg>`);
+    expect(srgb.drawing.skipped).toEqual([]);
+    const colors = srgb.part.filter?.colors ?? [];
+    expect(colors.slice(0, 4).map((n) => Math.round(n * 1e3) / 1e3)).toEqual([
+      0.213, 0.715, 0.072, 0.1,
+    ]);
+    const linear = only(`<svg width="100" height="100">
+      <filter id="l"><feColorMatrix type="saturate" values="0"/></filter>
+      <rect width="50" height="50" filter="url(#l)"/>
+    </svg>`);
+    expect(linear.part.filter).toBeUndefined();
+    expect(linear.drawing.skipped).toEqual([
+      'filter effects other than blurs, shadows and color changes',
+    ]);
+  });
+
   it('names what a filter does that layers can’t', () => {
     const { drawing } = only(`<svg width="100" height="100">
       <filter id="t"><feTurbulence baseFrequency="0.05"/><feDisplacementMap in="SourceGraphic" scale="10"/></filter>
       <rect width="50" height="50" filter="url(#t)"/>
     </svg>`);
     expect(drawing.skipped).toEqual([
-      'filter effects other than blurs and shadows',
+      'filter effects other than blurs, shadows and color changes',
     ]);
   });
 });
