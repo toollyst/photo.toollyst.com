@@ -587,7 +587,7 @@ describe('filters', () => {
     expect(k).toBeCloseTo(1.5, 3);
   });
 
-  it('reads color matrices worked in sRGB, and leaves those in linear light out', () => {
+  it('reads color matrices worked in sRGB or in linear light, not both in one', () => {
     const srgb = only(`<svg width="100" height="100">
       <filter id="m" color-interpolation-filters="sRGB">
         <feColorMatrix type="saturate" values="0"/>
@@ -604,8 +604,18 @@ describe('filters', () => {
       <filter id="l"><feColorMatrix type="saturate" values="0"/></filter>
       <rect width="50" height="50" filter="url(#l)"/>
     </svg>`);
-    expect(linear.part.filter).toBeUndefined();
-    expect(linear.drawing.skipped).toEqual([
+    expect(linear.drawing.skipped).toEqual([]);
+    expect(linear.part.filter?.linearColors).toBe(true);
+    expect(srgb.part.filter?.linearColors).toBeUndefined();
+    const both = only(`<svg width="100" height="100">
+      <filter id="b">
+        <feColorMatrix type="saturate" values="0"/>
+        <feColorMatrix type="saturate" values="0" color-interpolation-filters="sRGB"/>
+      </filter>
+      <rect width="50" height="50" filter="url(#b)"/>
+    </svg>`);
+    expect(both.part.filter).toBeUndefined();
+    expect(both.drawing.skipped).toEqual([
       'filter effects other than blurs, shadows and color changes',
     ]);
   });

@@ -124,6 +124,38 @@ describe('channelMixer', () => {
     const v = 150 + 25.5;
     expect(rgbAt(mono, 0)).toEqual([v, v, v].map(Math.round));
   });
+
+  it('mixes the light itself in linear light: red’s gray is brighter', () => {
+    const row = (red: number, green: number, blue: number, constant = 0) => ({
+      red,
+      green,
+      blue,
+      constant,
+    });
+    const gray = {
+      red: row(21.26, 71.52, 7.22),
+      green: row(21.26, 71.52, 7.22),
+      blue: row(21.26, 71.52, 7.22),
+      monochrome: false,
+    };
+    const stored = pixels([255, 0, 0]);
+    channelMixer(stored, gray);
+    const light = pixels([255, 0, 0]);
+    channelMixer(light, { ...gray, linear: true });
+    // 21% of the stored value, or 21% of the light: about 54 against 127.
+    expect(rgbAt(stored, 0)[0]).toBeCloseTo(54, -1);
+    expect(Math.abs(rgbAt(light, 0)[0] - 127)).toBeLessThanOrEqual(1);
+    // As they were, with nothing mixed in.
+    const same = pixels([200, 50, 10]);
+    channelMixer(same, {
+      red: row(100, 0, 0),
+      green: row(0, 100, 0),
+      blue: row(0, 0, 100),
+      monochrome: false,
+      linear: true,
+    });
+    expect(rgbAt(same, 0)).toEqual([200, 50, 10]);
+  });
 });
 
 describe('blackWhite', () => {

@@ -23,6 +23,8 @@ export type ChannelMix = {
   blue: MixRow;
   /** One gray from the red row, as Photoshop's Monochrome. */
   monochrome: boolean;
+  /** Mixes the light itself (SVG's filters do), not the stored values. */
+  linear?: boolean;
 };
 
 const mixRow = (row: MixRow, r: number, g: number, b: number) =>
@@ -30,6 +32,10 @@ const mixRow = (row: MixRow, r: number, g: number, b: number) =>
   (row.constant / 100) * 255;
 
 export function channelMixer(data: Uint8ClampedArray, mix: ChannelMix): void {
+  if (mix.linear) {
+    linearMixer(data, mix);
+    return;
+  }
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i];
     const g = data[i + 1];
@@ -43,6 +49,24 @@ export function channelMixer(data: Uint8ClampedArray, mix: ChannelMix): void {
       data[i] = mixRow(mix.red, r, g, b);
       data[i + 1] = mixRow(mix.green, r, g, b);
       data[i + 2] = mixRow(mix.blue, r, g, b);
+    }
+  }
+}
+
+/** `channelMixer` in linear light: the constant is a share of full light. */
+function linearMixer(data: Uint8ClampedArray, mix: ChannelMix): void {
+  const rows = mix.monochrome
+    ? [mix.red, mix.red, mix.red]
+    : [mix.red, mix.green, mix.blue];
+  for (let i = 0; i < data.length; i += 4) {
+    const r = LINEAR_OF_BYTE[data[i]];
+    const g = LINEAR_OF_BYTE[data[i + 1]];
+    const b = LINEAR_OF_BYTE[data[i + 2]];
+    for (let c = 0; c < 3; c++) {
+      const row = rows[c];
+      data[i + c] = byteOfLinear(
+        (row.red * r + row.green * g + row.blue * b + row.constant) / 100,
+      );
     }
   }
 }

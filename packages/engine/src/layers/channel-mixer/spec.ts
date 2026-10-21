@@ -48,6 +48,11 @@ export const channelMixer = defineLayer({
       hint: 'One gray from the red output’s mix.',
       default: false,
     }),
+    linear: prop.boolean({
+      label: 'In linear light',
+      hint: 'Mixes the light itself rather than the stored values, as SVG filters do; the constant is a share of full light.',
+      default: false,
+    }),
     ...rows,
   },
 });

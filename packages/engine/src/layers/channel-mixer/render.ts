@@ -20,5 +20,6 @@ export const renderChannelMixer: LayerRenderer<typeof channelMixer.props> = (
       green: rowOf(props, 'green'),
       blue: rowOf(props, 'blue'),
       monochrome: props.monochrome,
+      linear: props.linear,
     }),
   );

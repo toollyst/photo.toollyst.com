@@ -60,6 +60,8 @@ export type SvgFilter = {
   blur?: number;
   shadows: SvgShadow[];
   colors?: ColorMatrix;
+  /** The colors are changed in linear light (SVG's default), not in sRGB. */
+  linearColors?: boolean;
   opacity?: number;
 };
 
@@ -234,27 +236,31 @@ function colorMatrixOf(element: XmlElement): ColorMatrix | null {
 }
 
 /**
- * A filter that only changes colors (color matrices worked in sRGB, one
- * after another from what is drawn), with a blur after them or none:
- * that change, or null.
+ * A filter that only changes colors (color matrices one after another
+ * from what is drawn, all in sRGB or all in linear light), with a blur
+ * after them or none: that change, or null.
  */
 function colorsOnly(
   primitives: XmlElement[],
   srgb: (element: XmlElement) => boolean,
   deviation: (element: XmlElement) => number,
-): { colors: ColorMatrix; blur: number } | null {
+): { colors: ColorMatrix; blur: number; linear: boolean } | null {
   let colors = SAME_COLORS;
   let blur = 0;
   let last: string | undefined;
+  let linear: boolean | undefined;
   for (const [index, each] of primitives.entries()) {
     const from = each.attrs.in;
     const chained =
       from === undefined ||
       (index === 0 ? from === 'SourceGraphic' : from === last);
     if (!chained) return null;
-    if (each.name === 'feColorMatrix' && !blur && srgb(each)) {
+    if (each.name === 'feColorMatrix' && !blur) {
       const matrix = colorMatrixOf(each);
       if (!matrix) return null;
+      // One mixer works in one space.
+      if (linear === undefined) linear = !srgb(each);
+      else if (linear !== !srgb(each)) return null;
       colors = thenColors(colors, matrix);
     } else if (each.name === 'feGaussianBlur' && !blur) {
       blur = deviation(each);
@@ -262,7 +268,9 @@ function colorsOnly(
     } else return null;
     last = each.attrs.result;
   }
-  return colors === SAME_COLORS ? null : { colors, blur };
+  return colors === SAME_COLORS
+    ? null
+    : { colors, blur, linear: linear ?? false };
 }
 
 /**
@@ -301,6 +309,7 @@ export function readFilter(
       filter: {
         shadows: [],
         colors: changed.colors,
+        ...(changed.linear ? { linearColors: true } : {}),
         ...(blur > 0 ? { blur } : {}),
       },
       more: false,

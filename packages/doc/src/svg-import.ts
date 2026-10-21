@@ -483,7 +483,7 @@ export function importSvgLayers(
     if (!colors) return [];
     const percent = (n: number) =>
       Math.round(clamp(n * 100, -200, 200) * 10) / 10;
-    const values: FormValues = {};
+    const values: FormValues = filter.linearColors ? { linear: true } : {};
     ['red', 'green', 'blue'].forEach((output, row) => {
       ['Red', 'Green', 'Blue', 'Constant'].forEach((source, col) => {
         values[`${output}${source}`] = percent(colors[row * 4 + col]);

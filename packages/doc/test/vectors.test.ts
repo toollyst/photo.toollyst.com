@@ -666,4 +666,30 @@ describe('importSvgLayers: masks and patterns', () => {
       after.steps.indexOf(red as never),
     );
   });
+
+  it('keeps a color matrix worked in linear light a mixer in linear light', () => {
+    const at = (svg: string) => {
+      const edit = importSvgLayers(EMPTY, readSvg(svg), {
+        frame: { width: 200, height: 200 },
+        name: 'colors',
+      });
+      if (!edit) throw new Error('nothing came in');
+      return settle(EMPTY, edit).steps.find(
+        (step) => step.toolId === 'layer:channel-mixer',
+      )?.values;
+    };
+    const linear = at(`<svg width="100" height="100">
+      <filter id="g"><feColorMatrix type="saturate" values="0"/></filter>
+      <rect width="50" height="50" fill="#ff0000" filter="url(#g)"/>
+    </svg>`);
+    expect(linear).toMatchObject({
+      linear: true,
+      redRed: 21.3,
+      redGreen: 71.5,
+    });
+    const srgb = at(`<svg width="100" height="100">
+      <rect width="50" height="50" fill="#ff0000" style="filter: grayscale(1)"/>
+    </svg>`);
+    expect(srgb?.linear).toBeUndefined();
+  });
 });

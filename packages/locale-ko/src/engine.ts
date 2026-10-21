@@ -1415,6 +1415,9 @@ export const engine: Messages = {
   Monochrome: '흑백',
   'One gray from the red output’s mix.':
     '빨강 출력의 혼합으로 회색 하나를 만듭니다.',
+  'In linear light': '선형 빛에서',
+  'Mixes the light itself rather than the stored values, as SVG filters do; the constant is a share of full light.':
+    '저장된 값이 아니라 빛 자체를 섞습니다(SVG 필터처럼). 상수는 최대 빛에 대한 몫입니다.',
   'Turns the photo gray, choosing how light each color becomes, with an optional tint.':
     '사진을 회색으로 바꾸고, 색마다 얼마나 밝아질지 고릅니다. 색조를 입힐 수도 있습니다.',
   Reds: '빨강 계열',
