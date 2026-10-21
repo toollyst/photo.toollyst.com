@@ -83,13 +83,33 @@ export const resize = defineLayer({
     }),
     smoothing: prop.select({
       label: 'Resampling',
+      hint: 'How the new pixels are made. Automatic is Preserve Details when enlarging and Bicubic Sharper when reducing, as Photoshop’s Image Size does.',
       default: 'high',
       options: [
         { value: 'high', label: 'Smooth' },
         { value: 'medium', label: 'Balanced' },
         { value: 'low', label: 'Fast' },
         { value: 'pixelated', label: 'Pixelated' },
+        { value: 'automatic', label: 'Automatic' },
+        { value: 'preserve-details', label: 'Preserve Details (enlargement)' },
+        { value: 'bicubic-smoother', label: 'Bicubic Smoother (enlargement)' },
+        { value: 'bicubic-sharper', label: 'Bicubic Sharper (reduction)' },
+        { value: 'bicubic', label: 'Bicubic (smooth gradients)' },
+        { value: 'bilinear', label: 'Bilinear' },
+        { value: 'nearest', label: 'Nearest Neighbor (hard edges)' },
       ],
+    }),
+    reduceNoise: prop.number({
+      label: 'Reduce Noise',
+      hint: 'Preserve Details: less of the edges’ contrast, where an enlargement would make noise grow.',
+      default: 0,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: (values) =>
+        values.smoothing === 'preserve-details' ||
+        values.smoothing === 'automatic',
     }),
   },
 });

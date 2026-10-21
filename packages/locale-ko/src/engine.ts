@@ -217,6 +217,17 @@ export const engine: Messages = {
   Balanced: '균형',
   Fast: '빠르게',
   Pixelated: '픽셀 그대로',
+  'How the new pixels are made. Automatic is Preserve Details when enlarging and Bicubic Sharper when reducing, as Photoshop’s Image Size does.':
+    '새 픽셀을 만드는 방법입니다. 자동은 포토샵의 이미지 크기처럼 키울 때 세부 유지, 줄일 때 쌍입방 선명하게입니다.',
+  'Preserve Details (enlargement)': '세부 유지(확대)',
+  'Bicubic Smoother (enlargement)': '쌍입방 부드럽게(확대)',
+  'Bicubic Sharper (reduction)': '쌍입방 선명하게(축소)',
+  'Bicubic (smooth gradients)': '쌍입방(부드러운 그라디언트)',
+  Bilinear: '쌍선형',
+  'Nearest Neighbor (hard edges)': '최단 입점(선명한 가장자리)',
+  'Reduce Noise': '노이즈 줄이기',
+  'Preserve Details: less of the edges’ contrast, where an enlargement would make noise grow.':
+    '세부 유지: 확대가 노이즈를 키우는 곳에서 가장자리 대비를 덜 살립니다.',
 
   // border
   Border: '테두리',
