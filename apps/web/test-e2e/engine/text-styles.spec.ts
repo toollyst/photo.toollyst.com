@@ -423,3 +423,42 @@ test('find and replace changes a word in every text layer at once, one undo', as
   expect(await texts()).toContain('Sael today');
 });
 
+test('change case and smart punctuation change the letters, a font swaps everywhere', async ({
+  page,
+}) => {
+  await poster(page);
+  const { stepId } = await addLayer(page, 'layer:text', {
+    text: '"summer sale" -- today...',
+    font: 'g:Lora',
+    color: '#ffffff',
+    size: 8,
+    position: 'center',
+  });
+  const words = {
+    photoId: null,
+    find: null,
+    replace: null,
+    matchCase: null,
+    wholeWord: null,
+    stepIds: null,
+    language: null,
+    words: null,
+    to: null,
+  };
+  await call(page, 'find_text', { ...words, action: 'case', to: 'upper' });
+  await call(page, 'find_text', { ...words, action: 'punctuation' });
+  const text = async () =>
+    JSON.stringify(
+      await call(page, 'get_photo', { photoId: null, detail: stepId }, 'ask'),
+    );
+  expect(await text()).toContain('“SUMMER SALE” – TODAY…');
+  const fonts = await call(page, 'find_text', { ...words, action: 'fonts' });
+  expect(fonts.fonts).toEqual([{ font: 'g:Lora', stepIds: [stepId] }]);
+  await call(page, 'find_text', {
+    ...words,
+    action: 'replace_font',
+    find: 'g:Lora',
+    replace: 'serif',
+  });
+  expect(await text()).toContain('"font":"serif"');
+});
