@@ -103,3 +103,67 @@ describe('a book’s pages', () => {
     expect(bookPages(DEFAULT_BOOK, [])).toEqual([]);
   });
 });
+
+describe('a book’s spreads, words and backdrop', () => {
+  it('lays a spread across two facing pages, half on each', () => {
+    const settings = normalizeBookSettings({
+      size: 'small-square',
+      ppi: 100,
+      layouts: ['spread', 'one'],
+      pageNumbers: false,
+    });
+    const pages = bookPages(settings, photos(2));
+    expect(pages).toHaveLength(3);
+    const [left, right] = pages;
+    expect(left.slots[0]).toMatchObject({ x: 0, width: 1400, photo: 0 });
+    expect(right.slots[0]).toMatchObject({ x: -700, width: 1400, photo: 0 });
+    expect(pages[2].slots[0].photo).toBe(1);
+    // The image covers its box, twice the page across.
+    const image = left.steps.find((step) => step.toolId === 'layer:image');
+    expect(image?.values.fit).toBe('cover');
+  });
+
+  it('puts words on the pages given and a faded photo behind each but the cover', () => {
+    const settings = normalizeBookSettings({
+      size: 'small-square',
+      ppi: 100,
+      cover: { title: 'Ours', color: '#ffffff' },
+      layouts: ['one'],
+      pageNumbers: false,
+      texts: [
+        { page: 2, text: 'By the sea: {name}', position: 'top', align: 'left' },
+        { page: 9, text: 'No such page' },
+        { text: 'No page' },
+      ],
+      backdrop: { photo: 'paper', opacity: 15 },
+    });
+    expect(settings.texts).toHaveLength(2);
+    const pages = bookPages(settings, photos(3));
+    expect(pages).toHaveLength(3);
+    const [cover, one, two] = pages;
+    expect(
+      cover.steps.some(
+        (step) => JSON.stringify(step.values.photos) === '["paper"]',
+      ),
+    ).toBe(false);
+    // Behind everything on the pages after the cover.
+    expect(one.steps[0]).toMatchObject({
+      toolId: 'layer:image',
+      values: { photos: ['paper'], opacity: 15, fit: 'cover' },
+    });
+    const text = two.steps.find((step) => step.toolId === 'layer:text');
+    expect(text?.values).toMatchObject({
+      text: 'By the sea: p3',
+      align: 'left',
+    });
+    expect(one.steps.some((step) => step.toolId === 'layer:text')).toBe(false);
+    // Before the page is encoded.
+    expect(kinds(two.steps).at(-1)).toBe('encode');
+  });
+
+  it('reads none of either when not given', () => {
+    expect(DEFAULT_BOOK.texts).toEqual([]);
+    expect(normalizeBookSettings({}).backdrop).toBeNull();
+    expect(BOOK_LAYOUTS.some((layout) => layout.name === 'spread')).toBe(true);
+  });
+});

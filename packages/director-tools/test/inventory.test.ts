@@ -695,6 +695,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Lightroom’s Book: spreads, page text, a background graphic',
+    tool: 'book_photos',
+    names: ['"spread"', 'texts', 'backdrop'],
+  },
+  {
     what: 'Photoshop’s variables and data sets: visibility, text and picture, a sheet’s rows, applied, a file each',
     tool: 'variables',
     names: [

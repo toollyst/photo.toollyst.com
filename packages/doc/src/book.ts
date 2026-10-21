@@ -16,8 +16,9 @@ import {
  * Lightroom's Book module as settings: a book of a size (Blurb's, or its
  * own), a cover with a title over its first photo, and pages laid out by
  * page layouts in turn (Auto Layout: one photo filling the page, one in
- * its margins, two, three, four, six), each photo with its caption, and
- * page numbers. Pure: each page is a Print page (`printPages` with that
+ * its margins, two, three, four, six, or one across two facing pages),
+ * each photo with its caption, words on the pages they are given for, a
+ * photo faded behind every page (Background Graphic), and page numbers. Pure: each page is a Print page (`printPages` with that
  * layout's cells), so it comes out as the engine's layers the editor
  * draws and saves as one PDF or a JPEG a page.
  */
@@ -28,6 +29,8 @@ export type BookLayout = {
   cells: { x: number; y: number; width: number; height: number }[];
   /** Out to the paper's edges, no margins (a full bleed). */
   bleed?: boolean;
+  /** One photo across two facing pages, half on each (a spread). */
+  spread?: boolean;
 };
 
 const third = 1 / 3;
@@ -35,6 +38,12 @@ const third = 1 / 3;
 /** The page layouts, by name. */
 export const BOOK_LAYOUTS: readonly BookLayout[] = [
   { name: 'full', cells: [{ x: 0, y: 0, width: 1, height: 1 }], bleed: true },
+  {
+    name: 'spread',
+    cells: [{ x: 0, y: 0, width: 1, height: 1 }],
+    bleed: true,
+    spread: true,
+  },
   { name: 'one', cells: [{ x: 0, y: 0, width: 1, height: 1 }] },
   {
     name: 'two-across',
@@ -89,6 +98,18 @@ export const BOOK_SIZES = {
 
 export type BookSize = keyof typeof BOOK_SIZES;
 
+/** Words on a page (Lightroom's page text): which page, after the cover from 1. */
+export type BookText = {
+  page: number;
+  /** Words, or a template as captions have. */
+  text: string;
+  position: 'top' | 'middle' | 'bottom';
+  align: 'left' | 'center' | 'right';
+  /** In points. */
+  size: number;
+  color: string;
+};
+
 export type BookSettings = {
   /** A size of Blurb's, or the page of its own. */
   size: BookSize | { width: number; height: number; unit: PrintUnit };
@@ -105,6 +126,9 @@ export type BookSettings = {
   /** Under each photo. */
   caption: PrintText | null;
   pageNumbers: boolean;
+  texts: BookText[];
+  /** An open photo behind every page but the cover, faded (Background Graphic), opacity 0–100. */
+  backdrop: { photo: string; opacity: number } | null;
   format: 'pdf' | 'jpeg';
   quality: number;
 };
@@ -119,6 +143,8 @@ export const DEFAULT_BOOK: BookSettings = {
   cover: null,
   caption: null,
   pageNumbers: true,
+  texts: [],
+  backdrop: null,
   format: 'pdf',
   quality: 90,
 };
@@ -197,6 +223,46 @@ export function normalizeBookSettings(
       typeof given.pageNumbers === 'boolean'
         ? given.pageNumbers
         : base.pageNumbers,
+    texts: Array.isArray(given.texts)
+      ? given.texts
+          .filter(
+            (text): text is Record<string, unknown> =>
+              isObject(text) &&
+              typeof text.text === 'string' &&
+              Number.isInteger(text.page),
+          )
+          .slice(0, MAX_BOOK_PAGES)
+          .map((text) => ({
+            page: Math.round(num(text.page, 1, 1, MAX_BOOK_PAGES)),
+            text: (text.text as string).slice(0, 2000),
+            position: (['top', 'middle', 'bottom'] as const).includes(
+              text.position as BookText['position'],
+            )
+              ? (text.position as BookText['position'])
+              : 'bottom',
+            align: (['left', 'center', 'right'] as const).includes(
+              text.align as BookText['align'],
+            )
+              ? (text.align as BookText['align'])
+              : 'center',
+            size: num(text.size, 14, 4, 144),
+            color: color(text.color, '#222222'),
+          }))
+      : base.texts,
+    backdrop:
+      given.backdrop === null
+        ? null
+        : isObject(given.backdrop) && typeof given.backdrop.photo === 'string'
+          ? {
+              photo: given.backdrop.photo,
+              opacity: num(
+                given.backdrop.opacity,
+                base.backdrop?.opacity ?? 20,
+                0,
+                100,
+              ),
+            }
+          : base.backdrop,
     format:
       given.format === 'jpeg' || given.format === 'pdf'
         ? given.format
@@ -313,6 +379,29 @@ export function bookPages(
   while (next < photos.length && pages.length < MAX_BOOK_PAGES) {
     const layout = layouts[turn % layouts.length] ?? BOOK_LAYOUTS[1];
     turn += 1;
+    if (layout.spread) {
+      // The photo twice as wide as a page: its left half, then its right.
+      const settings = layoutSettings(base, layout);
+      const across = settings.page.width;
+      const down = settings.page.height;
+      for (const x of [0, -across]) {
+        const [page] = printPages(
+          {
+            ...settings,
+            cells: [{ x, y: 0, width: 2 * across, height: down }],
+          },
+          [photos[next]],
+        );
+        if (page) {
+          pages.push({
+            ...page,
+            slots: page.slots.map((slot) => ({ ...slot, photo: next })),
+          });
+        }
+      }
+      next += 1;
+      continue;
+    }
     const these = photos.slice(next, next + layout.cells.length);
     const [page] = printPages(layoutSettings(base, layout), these);
     if (!page) break;
@@ -322,8 +411,61 @@ export function bookPages(
     });
     next += these.length;
   }
+  const first = settings.cover ? 1 : 0;
+  // What goes on the pages after the cover: the faded photo behind, words.
+  const inside = settings.margin * unitInches(base.page.unit) * size.ppi;
+  const band = Math.max(1, (size.height - 2 * inside) / 4);
+  for (let p = first; p < pages.length; p++) {
+    const page = pages[p];
+    const behind: ExportStep[] = settings.backdrop
+      ? [
+          {
+            toolId: 'layer:image',
+            values: {
+              photos: [settings.backdrop.photo],
+              placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+              fit: 'cover',
+              opacity: settings.backdrop.opacity,
+            },
+          },
+        ]
+      : [];
+    const said = settings.texts
+      .filter((text) => text.page === p - first + 1 && text.text.trim())
+      .map((text) => {
+        const slot = page.slots[0];
+        const facts = slot ? photos[slot.photo]?.facts : undefined;
+        const y =
+          text.position === 'top'
+            ? inside
+            : text.position === 'middle'
+              ? (size.height - band) / 2
+              : size.height - inside - band;
+        return words(
+          facts ? filledTemplate(text.text, facts, p - first + 1) : text.text,
+          {
+            x: inside,
+            y,
+            width: Math.max(1, size.width - 2 * inside),
+            height: band,
+          },
+          size,
+          text,
+          text.align,
+        );
+      });
+    const at = page.steps.length - 1;
+    pages[p] = {
+      ...page,
+      steps: [
+        ...behind,
+        ...page.steps.slice(0, at),
+        ...said,
+        ...page.steps.slice(at),
+      ],
+    };
+  }
   if (settings.pageNumbers) {
-    const first = settings.cover ? 1 : 0;
     // In the bottom margin, or the bottom of the page when it has none.
     const margin = settings.margin * unitInches(base.page.unit) * size.ppi;
     const points = 8;

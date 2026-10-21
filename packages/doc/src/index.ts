@@ -119,6 +119,7 @@ export {
   type BookLayout,
   type BookSettings,
   type BookSize,
+  type BookText,
   bookPages,
   DEFAULT_BOOK,
   MAX_BOOK_PAGES,

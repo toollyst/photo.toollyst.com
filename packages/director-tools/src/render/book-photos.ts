@@ -96,6 +96,30 @@ const Settings = z
       .optional()
       .describe('Under each photo; null: none.'),
     pageNumbers: z.boolean().nullable(),
+    texts: z
+      .array(
+        z.object({
+          page: z.number().int().min(1).describe('After the cover, from 1.'),
+          text: z.string().max(2000).describe('Words, or a template.'),
+          position: z.enum(['top', 'middle', 'bottom']).nullable(),
+          align: z.enum(['left', 'center', 'right']).nullable(),
+          size: z.number().min(4).max(144).nullable().describe('Points.'),
+          color: z.string().nullable(),
+        }),
+      )
+      .max(240)
+      .nullable()
+      .describe('Words on pages (page text).'),
+    backdrop: z
+      .object({
+        photo: z.string().describe('An open photo’s id.'),
+        opacity: z.number().min(0).max(100).nullable(),
+      })
+      .nullable()
+      .optional()
+      .describe(
+        'Background Graphic: a photo faded behind every page but the cover; null: none.',
+      ),
     format: z.enum(['pdf', 'jpeg']).nullable(),
     quality: z.number().int().min(1).max(100).nullable(),
   })
@@ -106,7 +130,7 @@ export const bookTools = (deps: BookDeps) => [
   tool({
     name: 'book_photos',
     title: 'Book',
-    description: `Lightroom’s Book, to a file: open photos laid out on a book’s pages (${SIZES.join(', ')}, or a page of its own): a cover with a title, page layouts in turn (${LAYOUTS.join(', ')}), captions, page numbers. One PDF (or JPEG pages) as an embedded resource, with how many pages.`,
+    description: `Lightroom’s Book, to a file: open photos laid out on a book’s pages (${SIZES.join(', ')}, or a page of its own): a cover with a title, page layouts in turn (${LAYOUTS.join(', ')}; spread: one photo across two facing pages), captions, words on pages, a faded photo behind them, page numbers. One PDF (or JPEG pages) as an embedded resource, with how many pages.`,
     scope: 'render',
     readOnly: true,
     input: z
@@ -135,6 +159,15 @@ export const bookTools = (deps: BookDeps) => [
       ) as Record<string, unknown>;
       if (settings?.cover === null) given.cover = null;
       if (settings?.caption === null) given.caption = null;
+      if (settings?.backdrop === null) given.backdrop = null;
+      if (settings?.backdrop) photoOf(deps, context, settings.backdrop.photo);
+      if (settings?.texts) {
+        given.texts = settings.texts.map((text) =>
+          Object.fromEntries(
+            Object.entries(text).filter(([, value]) => value != null),
+          ),
+        );
+      }
       const file = await deps.bookPhotos(
         context,
         ids,
