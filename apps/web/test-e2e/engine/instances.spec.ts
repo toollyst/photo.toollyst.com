@@ -81,3 +81,43 @@ test('a broken instance draws the same, and no longer follows', async ({
   await setValues(page, stepId as string, { fill: '#0000ff' });
   expect((await colorsAt(page, points))[1]).toEqual([255, 0, 0]);
 });
+
+test('each instance recolors its original alone, the rest follows', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  const { layerId, stepId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0, 0, 0.25, 0.25),
+  });
+  // Two copies (Illustrator's dynamic symbols): one blue, one as it is.
+  const blue = await addLayer(page, 'layer:instance', {
+    of: layerId,
+    placement: box(0.5, 0, 0.5, 0.5),
+    overrides: [{ id: stepId, values: { fill: '#0000ff' } }],
+  });
+  await addLayer(page, 'layer:instance', {
+    of: layerId,
+    placement: box(0.5, 0.5, 0.5, 0.5),
+  });
+  const points: [number, number][] = [
+    [0.1, 0.1],
+    [0.55, 0.05],
+    [0.55, 0.55],
+  ];
+  expect(await colorsAt(page, points)).toEqual([
+    [255, 0, 0],
+    [0, 0, 255],
+    [255, 0, 0],
+  ]);
+  // The original's shape changes: the blue one follows, still blue.
+  await setValues(page, stepId as string, { shape: 'ellipse' });
+  // Its corner is gone.
+  expect((await colorsAt(page, [[0.51, 0.01]]))[0]).toEqual([255, 255, 255]);
+  expect((await colorsAt(page, [[0.56, 0.06]]))[0]).toEqual([0, 0, 255]);
+  // Back to the original's color.
+  await setValues(page, blue.stepId as string, { overrides: [] });
+  expect((await colorsAt(page, [[0.56, 0.06]]))[0]).toEqual([255, 0, 0]);
+});
