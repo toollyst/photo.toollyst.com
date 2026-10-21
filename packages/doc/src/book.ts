@@ -457,7 +457,6 @@ export function bookPages(
   const first = settings.cover ? 1 : 0;
   // What goes on the pages: the faded photo behind (not on the cover), words.
   const inside = settings.margin * unitInches(base.page.unit) * size.ppi;
-  const band = Math.max(1, (size.height - 2 * inside) / 4);
   // The cover's own words are page text too (page 0).
   for (let p = 0; p < pages.length; p++) {
     const page = pages[p];
@@ -480,6 +479,12 @@ export function bookPages(
       .map((text) => {
         const slot = page.slots[0];
         const facts = slot ? photos[slot.photo]?.facts : undefined;
+        const filled = facts
+          ? filledTemplate(text.text, facts, p - first + 1)
+          : text.text;
+        // As tall as its lines (the text layer sets them from the top).
+        const band =
+          (text.size / 72) * size.ppi * 1.5 * filled.split('\n').length || 1;
         const y =
           text.position === 'top'
             ? inside
@@ -487,7 +492,7 @@ export function bookPages(
               ? (size.height - band) / 2
               : size.height - inside - band;
         return words(
-          facts ? filledTemplate(text.text, facts, p - first + 1) : text.text,
+          filled,
           {
             x: inside,
             y,

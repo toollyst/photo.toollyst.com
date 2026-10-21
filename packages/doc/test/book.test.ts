@@ -217,6 +217,35 @@ describe('a book’s spreads, words and backdrop', () => {
     });
   });
 
+  it('puts page text at the top, the middle or the foot of the page, as tall as its lines', () => {
+    const settings = normalizeBookSettings({
+      size: 'small-square',
+      ppi: 100,
+      margin: 0.5,
+      layouts: ['one'],
+      pageNumbers: false,
+      texts: (['top', 'middle', 'bottom'] as const).map((position) => ({
+        page: 1,
+        text: position === 'middle' ? 'Two\nlines' : position,
+        position,
+        size: 18,
+      })),
+    });
+    const [page] = bookPages(settings, photos(1));
+    const boxes = page.steps
+      .filter((step) => step.toolId === 'layer:text')
+      .map((step) => step.values.placement as Record<string, number>);
+    // 18 pt at 100 ppi: 25 px a line, 37.5 with its leading, of 700.
+    const line = 37.5 / 700;
+    const margin = 50 / 700;
+    const [top, middle, bottom] = boxes;
+    expect(top.y).toBeCloseTo(margin);
+    expect(top.height).toBeCloseTo(line);
+    expect(middle.height).toBeCloseTo(2 * line);
+    expect(middle.y + middle.height / 2).toBeCloseTo(0.5);
+    expect(bottom.y + bottom.height).toBeCloseTo(1 - margin);
+  });
+
   it('reads none of either when not given', () => {
     expect(DEFAULT_BOOK.texts).toEqual([]);
     expect(normalizeBookSettings({}).backdrop).toBeNull();
