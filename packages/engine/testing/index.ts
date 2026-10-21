@@ -190,3 +190,5 @@ export function printerProfileFile(
     name,
   });
 }
+
+export { EN_US_EXCEPTIONS, EN_US_PATTERNS } from './hyphenation';
