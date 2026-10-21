@@ -81,6 +81,11 @@ export type PhotoPorts = {
    */
   faces(on?: 'photo'): Promise<number[][]>;
   /**
+   * The bodies on the picture the layers draw on (under every layer), found
+   * by the pose model on the device: each body's 33 points (0–1).
+   */
+  bodies(): Promise<number[][]>;
+  /**
    * The people on the picture the layers draw on (under every layer), found
    * by the people and face models on the device, left to right as Select
    * People numbers them: each one's box (0–1).
@@ -119,6 +124,8 @@ export type FlowProblem =
   | { problem: 'too-long' }
   /** There is no face number so-and-so: `count` faces were found. */
   | { problem: 'no-face'; count: number }
+  /** There is no body number so-and-so: `count` bodies were found. */
+  | { problem: 'no-body'; count: number }
   /** Crops, resizes or turns besides the one the edit sets: undo or hide them first. */
   | { problem: 'reframed' }
   /** A trace with more points than the layers hold well: fewer colors would do. */

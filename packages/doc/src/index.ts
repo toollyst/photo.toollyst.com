@@ -114,6 +114,20 @@ export {
 } from './bake';
 export { blendSteps, blendValue, MAX_BLEND_STEPS } from './blend';
 export {
+  BODY_DEFAULTS,
+  BODY_SETTINGS,
+  BODY_TOOL,
+  type BodyPorts,
+  bodyFlow,
+  bodyShapeOf,
+  bodyStepFor,
+  changedBody,
+  type FoundBody,
+  isBodyStep,
+  orderBodies,
+  reshapeBody,
+} from './body';
+export {
   BOOK_LAYOUTS,
   BOOK_SIZES,
   type BookCover,

@@ -1,4 +1,4 @@
-export { findFaces, findIdentities } from './faces';
+export { findBodies, findFaces, findIdentities } from './faces';
 export {
   cancelModelDownload,
   deviceAbilities,

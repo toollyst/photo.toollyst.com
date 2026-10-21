@@ -74,10 +74,25 @@ export const FACE_RUNTIME_URLS =
  * size): face skin on its oval (a × 1.3a), hair round the top of it (an
  * oval 1.2a × 1.5a), a neck of body skin under it (0.4a to each side, down
  * to 1.6a) and clothes from there down (1.6a to each side); background
- * elsewhere.
+ * elsewhere. Its pose landmarker finds `bodies` (each 33 points, x then
+ * y, as `bodyAt` makes them).
  */
-export const standInRuntime = (faces: StandInFace[], hold = 0) => `
+export const standInRuntime = (
+  faces: StandInFace[],
+  hold = 0,
+  bodies: number[][] = [],
+) => `
 const faces = ${JSON.stringify(standInLandmarks(faces))};
+const bodies = ${JSON.stringify(
+  bodies.map((points) =>
+    Array.from({ length: points.length / 2 }, (_, i) => ({
+      x: points[i * 2],
+      y: points[i * 2 + 1],
+      z: 0,
+      visibility: 1,
+    })),
+  ),
+)};
 const people = ${JSON.stringify(faces)};
 const classAt = (px, py) => {
   for (const { x, y, size } of people) {
@@ -139,6 +154,12 @@ export const FaceLandmarker = {
       },
     };
   },
+};
+export const PoseLandmarker = {
+  async createFromOptions(_fileset, options) {
+    if (!options.baseOptions.modelAssetBuffer.length) throw new Error('no model');
+    return { detect: () => ({ landmarks: bodies }) };
+  },
 };`;
 
 /** A model file as kept on the device: its folders, then the file, and its size. */
@@ -191,4 +212,5 @@ export function printerProfileFile(
   });
 }
 
+export { bodyAt } from './bodies';
 export { EN_US_EXCEPTIONS, EN_US_PATTERNS } from './hyphenation';

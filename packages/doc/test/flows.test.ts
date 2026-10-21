@@ -79,6 +79,10 @@ function portsFor(): PhotoPorts & { asked: string[] } {
       asked.push('faces');
       return [];
     },
+    bodies: async () => {
+      asked.push('bodies');
+      return [];
+    },
     people: async () => {
       asked.push('people');
       return [];

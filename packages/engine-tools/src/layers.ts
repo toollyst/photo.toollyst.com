@@ -264,6 +264,7 @@ const LOOKS: Partial<Record<string, Look>> = {
   },
   path: { name: 'Path', icon: PenToolIcon },
   face: { name: 'Face', icon: ScanFaceIcon },
+  body: { name: 'Body shape', icon: PersonStandingIcon },
   liquify: {
     name: 'Liquify',
     icon: WavesIcon,

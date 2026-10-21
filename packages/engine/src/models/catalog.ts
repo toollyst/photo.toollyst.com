@@ -25,6 +25,7 @@ export type ModelLicense = (typeof MODEL_LICENSES)[number];
 /** What runs a model's files (the window or the worker picks the code for it). */
 export type ModelRunner =
   | 'mediapipe-face-landmarker'
+  | 'mediapipe-pose-landmarker'
   | 'mediapipe-image-segmenter'
   | 'onnx';
 
@@ -97,6 +98,30 @@ export const FACE_LANDMARKER: ModelEntry = {
       sha256:
         '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff',
       bytes: 3_758_596,
+    },
+  ],
+};
+
+/**
+ * MediaPipe Pose Landmarker (Apache-2.0, its model card), the full model:
+ * each body's 33 points (BlazePose), on the CPU, so every device finds the
+ * same. What reshaping a body moves the picture by.
+ */
+export const POSE_LANDMARKER: ModelEntry = {
+  id: 'mediapipe-pose-landmarker-full-f16-1',
+  item: 'bodies',
+  model: 'MediaPipe Pose Landmarker (full, float16, v1)',
+  license: 'Apache-2.0',
+  licenseUrl:
+    'https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker#models',
+  runner: 'mediapipe-pose-landmarker',
+  files: [
+    {
+      name: 'pose_landmarker_full.task',
+      url: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
+      sha256:
+        '5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1',
+      bytes: 9_398_198,
     },
   ],
 };
@@ -446,6 +471,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Face shape, eyes, smile and skin',
     features: ['Face-Aware Liquify', 'Smooth Skin'],
     models: [FACE_LANDMARKER],
+  },
+  {
+    id: 'bodies',
+    name: 'Bodies',
+    does: 'Shoulders, waist, hips, arms and legs',
+    features: ['Body reshaping'],
+    models: [POSE_LANDMARKER],
   },
   {
     id: 'cutout',

@@ -5,6 +5,7 @@ import { addTools } from './add';
 import { animationTools } from './animation';
 import { areaTools } from './areas';
 import { artboardTools } from './artboards';
+import { bodyTools } from './body';
 import { changeTools } from './change';
 import { colorTools } from './color';
 import { compTools } from './comps';
@@ -50,6 +51,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...distortTools(deps),
     ...retouchTools(deps),
     ...faceTools(deps),
+    ...bodyTools(deps),
     ...skyTools(deps),
     ...areaTools(deps),
     ...photoTools(deps),

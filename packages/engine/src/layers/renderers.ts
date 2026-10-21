@@ -8,6 +8,7 @@ import { renderBitmap } from './bitmap/render';
 import { renderBlackWhite } from './black-white/render';
 import { renderBlur } from './blur/render';
 import { renderBoard } from './board/render';
+import { renderBody } from './body/render';
 import { renderBorder } from './border/render';
 import { renderCalibration } from './calibration/render';
 import { renderCanvas } from './canvas/render';
@@ -204,6 +205,7 @@ export const renderers: {
   dodge: renderDodge,
   denoise: renderDenoise,
   colorize: renderColorize,
+  body: renderBody,
   sharpen: renderSharpen,
   'noise-reduction': renderNoiseReduction,
   'point-color': renderPointColor,

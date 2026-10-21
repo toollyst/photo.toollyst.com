@@ -1,0 +1,258 @@
+import { type LiquifyField, smoothField } from '../../render/liquify';
+import { bodyJoints, type Point } from './points';
+
+/*
+ * Reshaping a body is liquify worked out from its joints, as a face is from
+ * its points: the shoulders, waist and hips narrow or widen across the
+ * body's own axis, arms and thighs toward their bones, and longer legs
+ * stretch everything from the hips down. Each part fades out a little past
+ * its edge, so the background bends gently rather than the body tearing.
+ * Lengths come from the joints, so a preview and the full-size result bend
+ * the same (the field is liquify's, on its grid).
+ */
+
+/** Each setting −100–100; 0 leaves that part as it is. */
+export type BodyShape = {
+  shoulders: number;
+  arms: number;
+  waist: number;
+  hips: number;
+  thighs: number;
+  legs: number;
+};
+
+/** The most each setting changes its part at ±100, as a share of its size. */
+const MOST = {
+  shoulders: 0.12,
+  arms: 0.25,
+  waist: 0.2,
+  hips: 0.15,
+  thighs: 0.2,
+  legs: 0.12,
+};
+
+type Vec = Point;
+const sub = (a: Vec, b: Vec): Vec => ({ x: a.x - b.x, y: a.y - b.y });
+const dot = (a: Vec, b: Vec) => a.x * b.x + a.y * b.y;
+const mid = (a: Vec, b: Vec): Vec => ({
+  x: (a.x + b.x) / 2,
+  y: (a.y + b.y) / 2,
+});
+const smoothstep = (from: number, to: number, n: number) => {
+  const t = Math.min(1, Math.max(0, (n - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * A part narrowed or widened across `u` by `scale` about its middle line
+ * through `center`: `half` its half width, `length` its half length along
+ * `v`. It fades out past its edge (to `half` × OUTER) and toward its ends.
+ */
+type Band = {
+  center: Vec;
+  u: Vec;
+  v: Vec;
+  scale: number;
+  half: number;
+  length: number;
+};
+
+/** How far past a part's edge its change reaches, in its half widths. */
+const OUTER = 2.2;
+
+function bandAt(band: Band, q: Vec, out: Vec) {
+  const d = sub(q, band.center);
+  const along = Math.abs(dot(d, band.v)) / band.length;
+  if (along >= 1) return;
+  const x = dot(d, band.u);
+  const across = Math.abs(x) / band.half;
+  if (across >= OUTER) return;
+  const k =
+    (1 / band.scale - 1) *
+    (1 - smoothstep(1, OUTER, across)) *
+    (1 - smoothstep(0.6, 1, along));
+  out.x += band.u.x * x * k;
+  out.y += band.u.y * x * k;
+}
+
+/** A band along a bone from `a` to `b`. */
+function boneBand(a: Vec, b: Vec, half: number, scale: number): Band | null {
+  const d = sub(b, a);
+  const length = Math.hypot(d.x, d.y);
+  if (length < 1) return null;
+  const v = { x: d.x / length, y: d.y / length };
+  return {
+    center: mid(a, b),
+    u: { x: v.y, y: -v.x },
+    v,
+    scale,
+    half,
+    length: length * 0.6,
+  };
+}
+
+/** Everything the settings do to one body. */
+type Plan = {
+  bands: Band[];
+  /** Longer legs: from `from` along `v`, `length` stretched by `scale`. */
+  legs: { from: Vec; v: Vec; length: number; scale: number } | null;
+  /** The part of the picture it can change, px. */
+  bounds: { left: number; top: number; right: number; bottom: number };
+};
+
+function planOf(
+  points: readonly number[],
+  shape: BodyShape,
+  width: number,
+  height: number,
+): Plan | null {
+  const j = bodyJoints(points, width, height);
+  if (!j) return null;
+  const shoulders = mid(j.leftShoulder, j.rightShoulder);
+  const hips = mid(j.leftHip, j.rightHip);
+  const torso = sub(hips, shoulders);
+  const length = Math.hypot(torso.x, torso.y);
+  if (length < 2) return null;
+  const v = { x: torso.x / length, y: torso.y / length };
+  const u = { x: v.y, y: -v.x };
+  const shoulderHalf =
+    Math.abs(dot(sub(j.rightShoulder, j.leftShoulder), u)) / 2 || length / 4;
+  const hipHalf =
+    Math.abs(dot(sub(j.rightHip, j.leftHip), u)) / 2 || length / 6;
+  const scaleOf = (key: keyof BodyShape) => 1 + MOST[key] * (shape[key] / 100);
+  const along = (from: Vec, t: number) => ({
+    x: from.x + v.x * t,
+    y: from.y + v.y * t,
+  });
+  const bands: Band[] = [];
+  const torsoBand = (
+    key: keyof BodyShape,
+    center: Vec,
+    half: number,
+    reach: number,
+  ) => {
+    if (shape[key]) {
+      bands.push({ center, u, v, scale: scaleOf(key), half, length: reach });
+    }
+  };
+  torsoBand(
+    'shoulders',
+    along(shoulders, 0.1 * length),
+    shoulderHalf * 1.15,
+    0.3 * length,
+  );
+  torsoBand(
+    'waist',
+    along(shoulders, 0.75 * length),
+    hipHalf * 1.6,
+    0.25 * length,
+  );
+  torsoBand('hips', along(hips, 0.08 * length), hipHalf * 2, 0.25 * length);
+  if (shape.arms) {
+    const half = shoulderHalf * 0.28;
+    for (const [a, b] of [
+      [j.leftShoulder, j.leftElbow],
+      [j.leftElbow, j.leftWrist],
+      [j.rightShoulder, j.rightElbow],
+      [j.rightElbow, j.rightWrist],
+    ] as const) {
+      const band = boneBand(a, b, half, scaleOf('arms'));
+      if (band) bands.push(band);
+    }
+  }
+  if (shape.thighs) {
+    for (const [a, b, half] of [
+      [j.leftHip, j.leftKnee, hipHalf * 0.85],
+      [j.leftKnee, j.leftAnkle, hipHalf * 0.6],
+      [j.rightHip, j.rightKnee, hipHalf * 0.85],
+      [j.rightKnee, j.rightAnkle, hipHalf * 0.6],
+    ] as const) {
+      const band = boneBand(a, b, half, scaleOf('thighs'));
+      if (band) bands.push(band);
+    }
+  }
+  const ankles = mid(j.leftAnkle, j.rightAnkle);
+  const legLength = dot(sub(ankles, hips), v);
+  const legs =
+    shape.legs && legLength > 1
+      ? { from: hips, v, length: legLength, scale: scaleOf('legs') }
+      : null;
+  if (!bands.length && !legs) return null;
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const band of bands) {
+    const r = Math.hypot(band.half * OUTER, band.length);
+    left = Math.min(left, band.center.x - r);
+    right = Math.max(right, band.center.x + r);
+    top = Math.min(top, band.center.y - r);
+    bottom = Math.max(bottom, band.center.y + r);
+  }
+  // Longer legs move everything below the hips, the whole width.
+  const bounds = legs
+    ? {
+        left: 0,
+        top: Math.min(top, hips.y - 2 * length),
+        right: width,
+        bottom: height,
+      }
+    : { left, top, right, bottom };
+  return { bands, legs, bounds };
+}
+
+function legsAt(legs: NonNullable<Plan['legs']>, q: Vec, out: Vec) {
+  const t = dot(sub(q, legs.from), legs.v);
+  if (t <= 0) return;
+  const stretched = legs.length * legs.scale;
+  const from = t <= stretched ? t / legs.scale : t - (stretched - legs.length);
+  out.x += legs.v.x * (from - t);
+  out.y += legs.v.y * (from - t);
+}
+
+function displacementAt(plan: Plan, q: Vec): Vec {
+  const out = { x: 0, y: 0 };
+  for (const band of plan.bands) bandAt(band, q, out);
+  if (plan.legs) legsAt(plan.legs, q, out);
+  return out;
+}
+
+/** True when every setting is 0. */
+export const isPlainBody = (shape: BodyShape) =>
+  Object.values(shape).every((n) => !n);
+
+/**
+ * The field the body's settings make on an image of `width` × `height`
+ * (any scale: the points are 0–1 of the image). Null when nothing moves, or
+ * the body has no points.
+ */
+export function bodyField(
+  points: readonly number[],
+  shape: BodyShape,
+  width: number,
+  height: number,
+): LiquifyField | null {
+  if (isPlainBody(shape)) return null;
+  const plan = planOf(points, shape, width, height);
+  if (!plan) return null;
+  return smoothField(width, height, plan.bounds, (q) =>
+    displacementAt(plan, q),
+  );
+}
+
+/**
+ * How far the settings move a spot of the picture (0–1 of it), in px of an
+ * image of `width` × `height`: what reads there now is from that far off.
+ */
+export function bodyMoveAt(
+  points: readonly number[],
+  shape: BodyShape,
+  width: number,
+  height: number,
+  at: Vec,
+): Vec {
+  const plan = isPlainBody(shape) ? null : planOf(points, shape, width, height);
+  return plan
+    ? displacementAt(plan, { x: at.x * width, y: at.y * height })
+    : { x: 0, y: 0 };
+}

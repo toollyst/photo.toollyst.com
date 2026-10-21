@@ -123,6 +123,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   trace: 'trace',
   pen: 'add_layer',
   face: 'reshape_face',
+  body: 'reshape_body',
   'canvas-size': 'canvas_size',
   'add-artboard': 'artboards',
   'change-artboard': 'artboards',

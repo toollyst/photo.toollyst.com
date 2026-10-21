@@ -58,6 +58,14 @@ export const editorShell: Messages = {
   'One face was found in this photo.': '이 사진에서 얼굴 하나를 찾았습니다.',
   '{count} faces were found in this photo.':
     '이 사진에서 얼굴 {count}개를 찾았습니다.',
+  'Could not look for bodies': '몸을 찾지 못했습니다',
+  'The body model did not load. Check the connection and try again.':
+    '몸 모델을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
+  'No body found there': '그 몸을 찾지 못했습니다',
+  'No bodies were found in this photo.': '이 사진에서 몸을 찾지 못했습니다.',
+  'One body was found in this photo.': '이 사진에서 몸 하나를 찾았습니다.',
+  '{count} bodies were found in this photo.':
+    '이 사진에서 몸 {count}개를 찾았습니다.',
   'Could not trace the image': '이미지를 추적하지 못했습니다',
   'The image tracer did not load. Check the connection and try again.':
     '이미지 추적 도구를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
@@ -220,6 +228,8 @@ export const editorShell: Messages = {
   // The models on the device (engine's MODEL_ITEMS), by what they do.
   Faces: '얼굴',
   'Face shape, eyes, smile and skin': '얼굴 모양, 눈, 미소, 피부',
+  Bodies: '몸',
+  'Shoulders, waist, hips, arms and legs': '어깨, 허리, 골반, 팔, 다리',
   Subject: '피사체',
   'Remove or blur the background, select the subject':
     '배경 지우기·흐리기, 피사체 선택',

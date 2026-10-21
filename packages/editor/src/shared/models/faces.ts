@@ -3,8 +3,8 @@ import { type FoundFace, renderEngine } from '@photo/engine';
 import { cdnConfig } from '../config/cdn';
 
 /*
- * Finding faces: MediaPipe Face Landmarker, run in the engine's model worker
- * so the window never waits on it. The runtime comes from the CDN, the model
+ * Finding faces and bodies: MediaPipe Face and Pose Landmarker, run in the
+ * engine's model worker so the window never waits on them. The runtime comes from the CDN, the model
  * from this device's models (the engine asks `provideModelsToEngine`).
  */
 
@@ -23,3 +23,12 @@ export const findFaces = (image: ImageBitmap): Promise<number[][]> =>
  */
 export const findIdentities = (image: ImageBitmap): Promise<FoundFace[]> =>
   renderEngine.findIdentities(image, cdnConfig.mediapipe);
+
+/**
+ * The bodies in a picture (handed over: the caller no longer has it): each
+ * body's 33 points (0–1 of the picture), found by MediaPipe Pose
+ * Landmarker in the model worker. The model loads (and downloads, the first
+ * time) when first asked.
+ */
+export const findBodies = (image: ImageBitmap): Promise<number[][]> =>
+  renderEngine.findBodies(image, cdnConfig.mediapipe);

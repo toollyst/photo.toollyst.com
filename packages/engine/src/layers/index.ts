@@ -8,6 +8,7 @@ import { bitmap } from './bitmap/spec';
 import { blackWhite } from './black-white/spec';
 import { blur } from './blur/spec';
 import { board } from './board/spec';
+import { body } from './body/spec';
 import { border } from './border/spec';
 import { calibration } from './calibration/spec';
 import { canvas } from './canvas/spec';
@@ -199,6 +200,7 @@ export const layerSpecs = {
   dodge,
   denoise,
   colorize,
+  body,
   sharpen,
   'noise-reduction': noiseReduction,
   'point-color': pointColor,

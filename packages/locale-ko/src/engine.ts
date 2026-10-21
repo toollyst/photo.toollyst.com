@@ -919,6 +919,24 @@ export const engine: Messages = {
   'Each stroke pushes, swells, pinches, twirls or restores the picture.':
     '획마다 그림을 밀거나, 부풀리거나, 오므리거나, 돌리거나, 되돌립니다.',
 
+  // body
+  'Body shape': '몸매',
+  'Reshapes one body: its shoulders, arms, waist, hips and thighs, and longer legs. The body is found on the device.':
+    '몸 하나의 모양(어깨, 팔, 허리, 골반, 허벅지)을 바꾸고 다리를 길게 합니다. 몸은 이 기기에서 찾습니다.',
+  'Body points': '몸 점',
+  Shoulders: '어깨',
+  'Below 0 makes the shoulders narrower.': '0보다 작으면 어깨가 좁아집니다.',
+  Arms: '팔',
+  'Below 0 makes the arms slimmer.': '0보다 작으면 팔이 가늘어집니다.',
+  Waist: '허리',
+  'Below 0 makes the waist slimmer.': '0보다 작으면 허리가 잘록해집니다.',
+  Hips: '골반',
+  'Below 0 makes the hips narrower.': '0보다 작으면 골반이 좁아집니다.',
+  'Legs width': '다리 굵기',
+  'Below 0 makes the thighs and calves slimmer.':
+    '0보다 작으면 허벅지와 종아리가 가늘어집니다.',
+  'Leg length': '다리 길이',
+  'Above 0 makes the legs longer.': '0보다 크면 다리가 길어집니다.',
   // face
   Face: '얼굴',
   'Reshapes one face (its width, jawline, chin, forehead, head size, eyes and mouth) and smooths its skin. The face is found on the device.':

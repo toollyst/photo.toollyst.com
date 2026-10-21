@@ -230,6 +230,7 @@ export {
   useProposalStore,
 } from './features/proposal';
 export { recolorLayers } from './features/recolor';
+export { reshapeBody } from './features/reshape-body';
 export { reshapeFace } from './features/reshape-face';
 export { FeedbackButton } from './features/send-feedback';
 export {

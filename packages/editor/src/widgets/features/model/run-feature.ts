@@ -173,6 +173,7 @@ import {
   type AreaShape,
   type AreaTransform,
   type Artboard,
+  type BodyShape,
   type Brush,
   type Envelope,
   type FormValues,
@@ -296,6 +297,7 @@ import {
   downloadPrint,
   downloadSlideshow,
 } from '../../../features/print-photos';
+import { reshapeBody } from '../../../features/reshape-body';
 import { reshapeFace } from '../../../features/reshape-face';
 import {
   autoPhotoSettings,
@@ -484,6 +486,11 @@ export type FeatureInputs = {
     face: number;
     set?: Partial<FaceSettings>;
     by?: Partial<FaceSettings>;
+  };
+  body: {
+    body: number;
+    set?: Partial<BodyShape>;
+    by?: Partial<BodyShape>;
   };
   'select-rect': { rect: Box; change?: AreaChange };
   'select-ellipse': { rect: Box; change?: AreaChange };
@@ -843,6 +850,7 @@ const RUNNERS: Runners = {
   pen: ({ photo }, { points, closed, color }) =>
     drawPath(photo, points, closed, color),
   face: ({ photo }, change) => reshapeFace(photo.id, change),
+  body: ({ photo }, change) => reshapeBody(photo.id, change),
   'canvas-size': ({ photo }, { fill, ...size }) =>
     edit(photo.id, (now, others) =>
       fill

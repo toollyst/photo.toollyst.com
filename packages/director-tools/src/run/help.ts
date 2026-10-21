@@ -31,6 +31,7 @@ import {
   engineLayers,
   MODEL_NOTE,
 } from '../catalogue';
+import { BODY_WORDS } from '../document/body';
 import { FACE_WORDS } from '../document/face';
 import { toolFields } from '../schema';
 import { camel, formLines, methodHelp, scriptTools, sdkIndex } from './sdk';
@@ -361,6 +362,8 @@ async function topicHelp(
     case 'face':
     case 'faces':
       return `${FACE_WORDS}\nThe face layer's values: help("layer:face").`;
+    case 'bodies':
+      return `${BODY_WORDS}\nThe body layer's values: help("layer:body").`;
   }
   const found =
     getTool(asked) ?? (getLayerSpec(key) && getTool(`layer:${key}`));

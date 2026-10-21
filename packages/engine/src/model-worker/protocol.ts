@@ -70,6 +70,8 @@ export type ModelWorkerRequest =
   | { type: 'forget-model'; item: string }
   /** The faces in a picture (transferred), each face's kept points. */
   | { type: 'faces'; id: number; image: ImageBitmap; runtime: FaceRuntime }
+  /** The bodies in a picture (transferred), each body's 33 points. */
+  | { type: 'bodies'; id: number; image: ImageBitmap; runtime: FaceRuntime }
   /** The people in a picture (transferred): `PeopleFound`. */
   | { type: 'people'; id: number; image: ImageBitmap }
   /** Who is in a picture (transferred): each face's box and vector. */

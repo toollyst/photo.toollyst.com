@@ -50,6 +50,16 @@ export type Vision = {
       },
     ): Promise<Landmarker>;
   };
+  PoseLandmarker: {
+    createFromOptions(
+      fileset: unknown,
+      options: {
+        baseOptions: { modelAssetBuffer: Uint8Array; delegate: 'CPU' };
+        runningMode: 'IMAGE';
+        numPoses: number;
+      },
+    ): Promise<PoseLandmarker>;
+  };
   ImageSegmenter: {
     createFromOptions(
       fileset: unknown,
@@ -61,6 +71,10 @@ export type Vision = {
       },
     ): Promise<Segmenter>;
   };
+};
+
+export type PoseLandmarker = {
+  detect(image: ImageBitmap | OffscreenCanvas): { landmarks: Landmark[][] };
 };
 
 /** A mask MediaPipe gives: its size and numbers (0–1). */

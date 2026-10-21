@@ -6,12 +6,16 @@
 
 import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import {
+  bodyShapeOf,
+  bodyStepFor,
+  changedBody,
   changedSettings,
   FACE_SETTINGS,
   type FlowProblem,
   faceFlow,
   faceShapeOf,
   faceStepFor,
+  orderBodies,
   orderFaces,
 } from '@photo/doc';
 import { type FaceChange, faceChange } from '@photo/engine';
@@ -85,7 +89,7 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
       name: 'get_scene',
       title: 'Find faces and people',
       description:
-        'The faces on the picture under the layers, found by a model on this device (downloaded once, a few MB): for each, its number (1 is the leftmost), its box (0–1 of the photo) and, if it has been reshaped, its face layer’s stepId and settings. Use the numbers with reshape_face. With people: true, also the people (another model, 16 MB), numbered as select_area people takes them.',
+        'The faces on the picture under the layers, found by a model on this device (downloaded once, a few MB): for each, its number (1 is the leftmost), its box (0–1 of the photo) and, if it has been reshaped, its face layer’s stepId and settings. Use the numbers with reshape_face. With people: true, also the people (another model, 16 MB), numbered as select_area people takes them; with bodies: true, the bodies (a pose model, 9 MB) for reshape_body.',
       scope: 'read',
       readOnly: true,
       input: z
@@ -95,13 +99,18 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
             .boolean()
             .optional()
             .describe('Also the people: their numbers and boxes.'),
+          bodies: z
+            .boolean()
+            .optional()
+            .describe('Also the bodies, for reshape_body.'),
         })
         .describe('The photo.'),
-      run: async ({ photoId, people }, context) => {
+      run: async ({ photoId, people, bodies }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const ports = deps.ports(context, photo.id);
         const found = orderFaces(await ports.faces());
         const persons = people ? await ports.people() : null;
+        const foundBodies = bodies ? orderBodies(await ports.bodies()) : null;
         return jsonResult({
           photoId: photo.id,
           faces: found.map((face, i) => {
@@ -130,6 +139,28 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
                     height: round3(box.height),
                   },
                 })),
+              }
+            : {}),
+          ...(foundBodies
+            ? {
+                bodies: foundBodies.map((body, i) => {
+                  const step = bodyStepFor(photo.document, body);
+                  return {
+                    body: i + 1,
+                    box: {
+                      x: round3(body.box.x),
+                      y: round3(body.box.y),
+                      width: round3(body.box.width),
+                      height: round3(body.box.height),
+                    },
+                    ...(step
+                      ? {
+                          stepId: step.id,
+                          settings: changedBody(bodyShapeOf(step)),
+                        }
+                      : {}),
+                  };
+                }),
               }
             : {}),
         });

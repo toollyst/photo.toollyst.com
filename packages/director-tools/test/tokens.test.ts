@@ -67,10 +67,11 @@ describe('what an agent reads', () => {
     // 4 500 before blend and recolor; 4 700 before shape_builder and
     // calculations; 5 000 before text_style; 5 200 before slideshow_photos; 5 400 before book_photos; 5 500 before web_gallery, variables, measure, count and straighten;
     // 5 800 before timeline; 5 900 before shape_builder's knife; 6 000
-    // before selection's box and layer; 6 100 before import_photos).
+    // before selection's box and layer; 6 100 before import_photos; 6 200
+    // before reshape_body).
     const help = async (topic: string | null) =>
       (await agent.call('help', { topic })).text.length;
-    expect(await help(null)).toBeLessThan(6_200);
+    expect(await help(null)).toBeLessThan(6_300);
     expect(await help('addLayer')).toBeLessThan(1_000);
     // A shape's page: 4 000 before its width profile and width points,
     // 4 300 before the envelope's top object and Distort Appearance, 4 400

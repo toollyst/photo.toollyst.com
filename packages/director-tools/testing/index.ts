@@ -49,8 +49,10 @@ import {
 } from '@photo/doc';
 import type { AreaJob, Person, TraceJob, TraceSettings } from '@photo/engine';
 import {
+  BODY_POINT_COUNT,
   combinePaths,
   isOutlinable,
+  JOINTS,
   type OutlineProblem,
   type Paper,
   planText,
@@ -103,6 +105,38 @@ export function faceAt(x: number, y: number, size = 0.3): number[] {
     ...ring(x + a * 0.4, y - a * 0.6, a * 0.24, a * 0.05, 10, 0),
     ...ring(x, y + a * 0.25, a * 0.12, a * 0.05, 8, Math.PI),
   ].map((n) => Math.round(n * 10000) / 10000);
+}
+
+/**
+ * A body's 33 points as the pose model gives them: someone standing with
+ * the middle of their shoulders at `x`, their head at `top`, `height` tall
+ * (0–1 of the picture). Points the reshaping doesn't use sit at the chest.
+ */
+export function bodyAt(x: number, top: number, height: number): number[] {
+  const at = (dx: number, dy: number) => [x + dx * height, top + dy * height];
+  const joints: Record<keyof typeof JOINTS, number[]> = {
+    nose: at(0, 0.05),
+    leftShoulder: at(0.12, 0.18),
+    rightShoulder: at(-0.12, 0.18),
+    leftElbow: at(0.15, 0.36),
+    rightElbow: at(-0.15, 0.36),
+    leftWrist: at(0.16, 0.52),
+    rightWrist: at(-0.16, 0.52),
+    leftHip: at(0.06, 0.5),
+    rightHip: at(-0.06, 0.5),
+    leftKnee: at(0.06, 0.72),
+    rightKnee: at(-0.06, 0.72),
+    leftAnkle: at(0.06, 0.95),
+    rightAnkle: at(-0.06, 0.95),
+  };
+  const points: number[] = [];
+  for (let i = 0; i < BODY_POINT_COUNT; i++) points.push(...at(0, 0.3));
+  for (const [name, [px, py]] of Object.entries(joints)) {
+    const i = JOINTS[name as keyof typeof JOINTS];
+    points[i * 2] = px;
+    points[i * 2 + 1] = py;
+  }
+  return points.map((n) => Math.round(n * 10000) / 10000);
 }
 
 /**
@@ -200,6 +234,8 @@ export type MemoryWindow = DocumentDeps &
     areas: { photoId: string; job: AreaJob }[];
     /** The faces the face model finds on each photo (`faceAt`); none if not set. */
     faces: Map<string, number[][]>;
+    /** The bodies the pose model finds on each photo (`bodyAt`); none if not set. */
+    bodies: Map<string, number[][]>;
     /** The people the people model finds on each photo, left to right; none if not set. */
     people: Map<string, Person[]>;
     /** Every trace asked for, in order; each gives TRACED_SVG. */
@@ -298,6 +334,7 @@ export function createMemoryWindow(
     baked: [],
     areas: [],
     faces: new Map(),
+    bodies: new Map(),
     people: new Map(),
     traced: [],
     modelItems_: [
@@ -780,6 +817,7 @@ export function createMemoryWindow(
           return `mask-${window.areas.length}`;
         },
         faces: async () => window.faces.get(photoId) ?? [],
+        bodies: async () => window.bodies.get(photoId) ?? [],
         people: async () => window.people.get(photoId) ?? [],
         // Every photo here stands for one opened from a RAW file.
         cameraData: async () => `camera-${photoId}`,

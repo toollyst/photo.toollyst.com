@@ -18,7 +18,7 @@ import {
 import { isRaw } from '../../../shared/lib/image';
 import { loadPaper } from '../../../shared/lib/paper';
 import { rawCameraData } from '../../../shared/lib/raw';
-import { findFaces, findPeople } from '../../../shared/models';
+import { findBodies, findFaces, findPeople } from '../../../shared/models';
 import { addAsset, forgetAssets, setAssetOrigin } from '../model/assets';
 import { photoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
@@ -118,6 +118,14 @@ export function photoPorts(photoId: string): PhotoPorts {
       } finally {
         bitmap.close();
       }
+    },
+    async bodies() {
+      await computed();
+      const now = usePhotoStore.getState().photos[photoId] ?? photo;
+      const bitmap = await renderEngine.frame(photoId, layerFrameKey(now), {
+        maxSide: FACE_SIDE,
+      });
+      return findBodies(bitmap);
     },
     async people() {
       await computed();

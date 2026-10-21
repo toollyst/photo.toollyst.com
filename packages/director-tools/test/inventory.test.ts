@@ -328,6 +328,26 @@ const CAPABILITIES: {
       'texture',
     ],
   },
+  {
+    what: 'find the bodies',
+    tool: 'get_scene',
+    names: ['bodies'],
+  },
+  {
+    what: 'reshape a body',
+    tool: 'reshape_body',
+    names: [
+      'body',
+      'set',
+      'by',
+      'shoulders',
+      'arms',
+      'waist',
+      'hips',
+      'thighs',
+      'legs',
+    ],
+  },
   { what: 'see the on-device models', tool: 'models' },
   {
     what: 'download, update or remove a model',
@@ -1127,8 +1147,9 @@ describe('every engine layer', () => {
       );
       // Pixels come from merging or rasterizing: the layer tool's merge,
       // rasterize and stamp (above). A pixel mask comes from the selection
-      // (selection's mask). A face's points come from the face model
-      // (reshape_face). A pattern's picture comes from define_pattern.
+      // (selection's mask). A face's or a body's points come from its model
+      // (reshape_face, reshape_body). A pattern's picture comes from
+      // define_pattern.
       // What text wraps around, from the layers above it (layer's wrap).
       // A video and the frame it shows, from opening its file (open_image).
       // A fill's pattern picture, from swatches' pattern.picture.
@@ -1140,7 +1161,11 @@ describe('every engine layer', () => {
         )
           continue;
         if (key === 'image' && each.id === 'layer:pattern') continue;
-        if (key === 'points' && each.id === 'layer:face') continue;
+        if (
+          key === 'points' &&
+          (each.id === 'layer:face' || each.id === 'layer:body')
+        )
+          continue;
         // A video's or a sound's file comes from opening it.
         if (each.id === 'layer:video' || each.id === 'layer:audio') continue;
         // A RAW's camera data, from its file (add_layer's layer:raw).

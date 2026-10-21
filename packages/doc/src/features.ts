@@ -384,6 +384,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'body',
+    name: 'Body shape',
+    description:
+      'Reshapes a body: its shoulders, arms, waist, hips and thighs, and longer legs, found on the device.',
+    on: 'photo',
+    group: 'retouch',
+    use: 'bar',
+  },
+  {
     id: 'canvas-size',
     name: 'Canvas size',
     description:

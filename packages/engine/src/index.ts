@@ -659,6 +659,12 @@ export {
 } from './layers';
 export { MAX_ARTBOARDS } from './layers/artboards/spec';
 export {
+  type BodyShape,
+  bodyMoveAt,
+  isPlainBody,
+} from './layers/body/field';
+export { BODY_POINT_COUNT, bodyBox, JOINTS } from './layers/body/points';
+export {
   type ArtMark,
   BRUSH_KEYS,
   type BrushArt,

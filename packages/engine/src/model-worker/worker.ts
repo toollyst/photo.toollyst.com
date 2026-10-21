@@ -1,3 +1,4 @@
+import { findBodies, forgetBodies } from './bodies';
 import { findFaces, forgetFaces } from './faces';
 import { answerModel, connectModels, modelFiles } from './files';
 import { findIdentities } from './identities';
@@ -82,12 +83,27 @@ scope.onmessage = async ({ data }) => {
       break;
     case 'forget-model':
       if (data.item === 'faces') forgetFaces();
+      if (data.item === 'bodies') forgetBodies();
       if (data.item === 'people') forgetPeople();
       void dropSession(data.item);
       break;
     case 'faces':
       try {
         const value = await findFaces(data.image, data.runtime);
+        scope.postMessage({ type: 'reply', id: data.id, value });
+      } catch (error) {
+        scope.postMessage({
+          type: 'reply',
+          id: data.id,
+          error: message(error),
+        });
+      } finally {
+        data.image.close();
+      }
+      break;
+    case 'bodies':
+      try {
+        const value = await findBodies(data.image, data.runtime);
         scope.postMessage({ type: 'reply', id: data.id, value });
       } catch (error) {
         scope.postMessage({

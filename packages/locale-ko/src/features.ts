@@ -19,6 +19,8 @@ export const features: Messages = {
   'Draws a path, point by point.': '점을 하나씩 찍어 패스를 그립니다.',
   'Reshapes a face and smooths its skin, found on the device.':
     '기기에서 찾은 얼굴의 모양을 다듬고 피부를 매끈하게 합니다.',
+  'Reshapes a body: its shoulders, arms, waist, hips and thighs, and longer legs, found on the device.':
+    '기기에서 찾은 몸의 어깨, 팔, 허리, 골반, 허벅지를 다듬고 다리를 길게 합니다.',
   'Rectangle selection': '사각형 선택',
   'Selects a box of the photo.': '사진의 사각형 부분을 선택합니다.',
   'Ellipse selection': '타원 선택',
