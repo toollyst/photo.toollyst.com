@@ -92,6 +92,10 @@ function readable(
   if (type === 'strokes' && !all && Array.isArray(value)) {
     return `${value.length} strokes`;
   }
+  // A lens's profile is its numbers: the lens says what it is.
+  if (type === 'lens') {
+    return (value as { name?: string } | null)?.name ?? null;
+  }
   // A face's points are the model's, not for reading.
   if (type === 'landmarks') {
     return Array.isArray(value) && value.length ? 'found' : 'none';
@@ -107,8 +111,12 @@ function readable(
 function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
   const values = valuesOf(tool, step);
   const defaults = defaultValues(tool);
+  // Read, not set: the lens a profile is of (copy_to_all_photos's lens_profile puts it on).
+  const lens = Object.keys(tool.fields).filter(
+    (key) => fieldSpec(tool, key).type === 'lens' && values[key],
+  );
   return Object.fromEntries(
-    Object.keys(toolFields(tool)).flatMap((key) => {
+    [...lens, ...Object.keys(toolFields(tool))].flatMap((key) => {
       const changed =
         JSON.stringify(values[key]) !== JSON.stringify(defaults[key]);
       const shown = fieldSpec(tool, key).visible?.(values) ?? true;

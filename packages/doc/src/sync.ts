@@ -193,6 +193,31 @@ const copyOf = (step: Step): Step => ({
 });
 
 /**
+ * A step's values each photo has of its own, never synced: what was found
+ * for that photo (its lens's profile), kept as it is or left out.
+ */
+const ownProps = (step: Pick<Step, 'toolId'>): string[] => {
+  const spec = getLayerSpec(step.toolId.replace(/^layer:/, ''));
+  return spec
+    ? Object.entries(spec.props)
+        .filter(([, prop]) => prop.type === 'lens')
+        .map(([key]) => key)
+    : [];
+};
+
+/** `copy` with `own`'s values of its own (or none, without `own`). */
+function keepingOwn(copy: Step, own: Step | undefined): Step {
+  const keys = ownProps(copy);
+  if (!keys.length) return copy;
+  const values = { ...copy.values };
+  for (const key of keys) {
+    if (own && key in own.values) values[key] = own.values[key];
+    else delete values[key];
+  }
+  return { ...copy, values };
+}
+
+/**
  * The target with the source's settings of the parts chosen, as one edit
  * (one undo). The target's own steps of those parts are replaced in place
  * (one for one, in order), the rest of the source's go in where they stand
@@ -250,7 +275,7 @@ export function syncSettings(
     const replaced = new Set<string>();
     for (const step of theirs) {
       const same = byKind.get(syncKey(step))?.shift();
-      const copy = copyOf(step);
+      const copy = keepingOwn(copyOf(step), same);
       if (same) {
         replaced.add(same.id);
         mapped.set(step.id, same.id);
@@ -470,12 +495,14 @@ export function carriedChanges(
     const tool = getTool(step.toolId);
     if (!tool) continue;
     const old = was.find((each) => each.id === step.id);
+    const own = ownProps(step);
     const base: Record<string, unknown> = old?.values ?? defaultValues(tool);
     const values = Object.fromEntries(
       Object.keys({ ...base, ...step.values })
         .filter(
           (prop) =>
             allowed(partOfValue(step, prop)) &&
+            !own.includes(prop) &&
             !same(step.values[prop], base[prop]),
         )
         .map((prop) => [prop, structuredClone(step.values[prop])]),

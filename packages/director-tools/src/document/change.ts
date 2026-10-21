@@ -38,6 +38,7 @@ import { z } from 'zod';
 import type {
   AutoSyncing,
   Editing,
+  LensProfiles,
   UndoHistory,
   WindowPorts,
   WorkSyncing,
@@ -45,6 +46,7 @@ import type {
 import { editHelpers } from './hand-over';
 import {
   autoSettings,
+  lensProfiles,
   matchExposures,
   SYNC_ACTIONS,
   startAutoSync,
@@ -65,7 +67,12 @@ function madeLayer(photo: {
 }
 
 export function changeTools(
-  deps: Editing & UndoHistory & WindowPorts & AutoSyncing & WorkSyncing,
+  deps: Editing &
+    UndoHistory &
+    WindowPorts &
+    AutoSyncing &
+    WorkSyncing &
+    LensProfiles,
 ): Tool[] {
   const { edit } = editHelpers(deps);
 
@@ -412,7 +419,7 @@ export function changeTools(
       name: 'copy_to_all_photos',
       title: 'Sync to photos',
       description:
-        'Puts a copy of every step of one photo on each of the other open photos (or those in `to`), in place of what they had, as "Use these layers on all photos" does. With `only`, syncs just those parts of its settings, as Lightroom’s Sync Settings: say white-balance and tone, never the crop; each part is set as the photo has it (reset where it has none), the rest kept; `to` may then name works in Recent that aren’t open (list_recent’s workId), changed at once without opening them (no undo; needs permission to make changes). Steps that bring in other photos (a collage, a PDF’s pages) and a face’s points are not copied. Each photo gets it as its own change (one undo). `action` match_exposures instead sets their exposure (Adjust’s) so each comes out as bright as this photo, measured on the pictures, as Lightroom’s Match Total Exposures; auto sets white balance and tone (`only` those) from what each photo shows (this one, or those in `to`, each measured on its own), as Lightroom’s Auto; auto_sync_on turns on Auto Sync (needs permission to make changes): until auto_sync_off, each change to this photo’s own settings (not its layers; `only` those parts) is made on them too. Develop presets (Lightroom’s, the person’s own, kept on the device): save_preset keeps this photo’s settings of `only` (every part it has when null; never layers or export) by `preset.name`, in place of one by that name; apply_preset puts `preset.name` on this photo or those in `to` (works in Recent too, at once: needs permission to make changes), `preset.amount`% of the way (100); remove_preset forgets one; list_presets lists them. Each returns the presets.',
+        'Puts a copy of every step of one photo on each of the other open photos (or those in `to`), in place of what they had, as "Use these layers on all photos" does. With `only`, syncs just those parts of its settings, as Lightroom’s Sync Settings: say white-balance and tone, never the crop; each part is set as the photo has it (reset where it has none), the rest kept; `to` may then name works in Recent that aren’t open (list_recent’s workId), changed at once without opening them (no undo; needs permission to make changes). Steps that bring in other photos (a collage, a PDF’s pages) and a face’s points are not copied. Each photo gets it as its own change (one undo). `action` match_exposures instead sets their exposure (Adjust’s) so each comes out as bright as this photo, measured on the pictures, as Lightroom’s Match Total Exposures; auto sets white balance and tone (`only` those) from what each photo shows (this one, or those in `to`, each measured on its own), as Lightroom’s Auto; auto_sync_on turns on Auto Sync (needs permission to make changes): until auto_sync_off, each change to this photo’s own settings (not its layers; `only` those parts) is made on them too. Develop presets (Lightroom’s, the person’s own, kept on the device): save_preset keeps this photo’s settings of `only` (every part it has when null; never layers or export) by `preset.name`, in place of one by that name; apply_preset puts `preset.name` on this photo or those in `to` (works in Recent too, at once: needs permission to make changes), `preset.amount`% of the way (100); remove_preset forgets one; list_presets lists them. Each returns the presets. lens_profile undoes each photo’s own lens (this one, or those in `to`) from its measured profile, found by the camera and lens its file names, as Lightroom’s Enable Profile Corrections (`lens.name` names one; find_lens lists them like it); lens_off takes it off.',
       scope: 'propose',
       readOnly: false,
       destructive: true,
@@ -455,9 +462,24 @@ export function changeTools(
             })
             .nullish()
             .describe('The develop preset to save, apply or remove.'),
+          lens: z
+            .object({
+              name: z
+                .string()
+                .optional()
+                .describe(
+                  'The lens, when the file doesn’t say it or says wrong.',
+                ),
+              distortion: z.number().min(0).max(200).optional(),
+              vignetting: z.number().min(0).max(200).optional(),
+            })
+            .nullish()
+            .describe(
+              'lens_profile: the lens, and how much of its distortion and vignetting to undo (%, 100).',
+            ),
         })
         .describe('The photo whose layers to copy, to which, and what.'),
-      run: async ({ photoId, to, only, action, preset }, context) => {
+      run: async ({ photoId, to, only, action, preset, lens }, context) => {
         if (action?.endsWith('_presets') || action?.endsWith('_preset')) {
           return jsonResult(
             await developPresets(context, photoId, action, to, only, preset),
@@ -468,6 +490,23 @@ export function changeTools(
           return jsonResult({ autoSync: null });
         }
         const { photo, others } = photoOf(deps, context, photoId);
+        if (action === 'find_lens') {
+          return jsonResult({
+            lenses: await deps.findLenses(photo.id, lens?.name ?? '', 10),
+          });
+        }
+        if (action === 'lens_profile' || action === 'lens_off') {
+          return jsonResult({
+            photos: await lensProfiles(
+              deps,
+              edit,
+              context,
+              to ? [...new Set(to)] : [photo.id],
+              lens ?? null,
+              action === 'lens_off',
+            ),
+          });
+        }
         if (action === 'auto') {
           return jsonResult({
             photos: await autoSettings(

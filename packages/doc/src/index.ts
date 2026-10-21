@@ -493,6 +493,12 @@ export {
   showsThrough,
   type TextFit,
 } from './layout';
+export {
+  LENS_TOOL,
+  lensProfileOf,
+  type ProfileAmounts,
+  setLensProfile,
+} from './lens-profile';
 // Lightroom's library: stars, flags, labels, keywords, a file's metadata,
 // finding photos and collections; snapshots; syncing chosen settings.
 export {

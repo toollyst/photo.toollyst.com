@@ -73,7 +73,13 @@ function readFileFacts(value: unknown): FileMetadata | null {
   ] as const) {
     if (isString(value[key])) facts[key] = value[key];
   }
-  for (const key of ['focalLength', 'iso', 'shutter', 'aperture'] as const) {
+  for (const key of [
+    'focalLength',
+    'focal35',
+    'iso',
+    'shutter',
+    'aperture',
+  ] as const) {
     if (isNumber(value[key])) facts[key] = value[key];
   }
   const { gps, keywords } = value;

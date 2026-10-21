@@ -186,6 +186,8 @@ export function readExif(bytes: Uint8Array): FileMetadata {
   if (lens) meta.lens = lens;
   const focal = number(exif, 0x920a);
   if (focal) meta.focalLength = round(focal, 1);
+  const focal35 = number(exif, 0xa405);
+  if (focal35) meta.focal35 = focal35;
   const iso = number(exif, 0x8827);
   if (iso) meta.iso = iso;
   const shutter = number(exif, 0x829a);

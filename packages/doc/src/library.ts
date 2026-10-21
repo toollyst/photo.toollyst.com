@@ -103,6 +103,8 @@ export type FileMetadata = {
   lens?: string;
   /** In mm. */
   focalLength?: number;
+  /** In mm, as on a full frame: the camera's crop factor is this over `focalLength`. */
+  focal35?: number;
   iso?: number;
   /** Exposure time in seconds (1/250 → 0.004). */
   shutter?: number;

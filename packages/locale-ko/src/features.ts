@@ -396,6 +396,8 @@ export const features: Messages = {
   Auto: '자동',
   'White balance and tone set from what the photo shows, as Lightroom’s Auto: each a slider to change by hand. On several photos, each measured on its own.':
     '사진이 보이는 그대로 재서 화이트 밸런스와 톤을 정합니다(라이트룸의 자동). 값은 모두 손으로 고칠 수 있는 슬라이더입니다. 여러 사진이면 사진마다 따로 잽니다.',
+  'Undoes what the photo’s lens did (distortion, color fringes, vignetting) from its measured profile, as Lightroom’s Enable Profile Corrections: the lens its file names, or one chosen; how much of each a slider.':
+    '사진의 렌즈가 만든 왜곡, 색 번짐, 비네팅을 측정한 프로필로 되돌립니다(라이트룸의 프로필 교정 사용). 렌즈는 파일이 말하는 것이나 고른 것이고, 각각 얼마나 되돌릴지는 슬라이더입니다.',
   'Auto sync': '자동 동기화',
   'While on, each change to this photo’s settings is made on the chosen other photos too.':
     '켜 두는 동안 이 사진의 설정을 바꿀 때마다 고른 다른 사진에도 같이 바꿉니다.',

@@ -59,6 +59,12 @@ export const editorShell: Messages = {
   '{count} faces were found in this photo.':
     '이 사진에서 얼굴 {count}개를 찾았습니다.',
   'Could not look for bodies': '몸을 찾지 못했습니다',
+  'No lens profile': '렌즈 프로필 없음',
+  'The lens profiles did not load. Check the connection and try again.':
+    '렌즈 프로필을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
+  'The photo’s file doesn’t say which lens took it. Choose the lens.':
+    '사진 파일에 어느 렌즈로 찍었는지 없습니다. 렌즈를 고르세요.',
+  'There is no profile for this lens yet.': '이 렌즈의 프로필은 아직 없습니다.',
   'The body model did not load. Check the connection and try again.':
     '몸 모델을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
   'No body found there': '그 몸을 찾지 못했습니다',

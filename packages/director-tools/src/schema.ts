@@ -1426,6 +1426,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
     // a face's points from the model (reshape_face).
     case 'asset':
     case 'landmarks':
+    // A lens's profile is found from the photo's file: copy_to_all_photos's lens_profile.
+    case 'lens':
     // What text wraps around comes from the layers above it (Text wrap).
     case 'wraps':
       return null;

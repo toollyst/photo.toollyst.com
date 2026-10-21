@@ -32,6 +32,7 @@ import {
   dictionaryFor,
   duplicatePhoto,
   exportPresets,
+  findLensProfiles,
   findPeopleInPhotos,
   forgetWord,
   importPhotos,
@@ -64,12 +65,14 @@ import {
   peopleByPhoto,
   photoCollections,
   photoDocument,
+  photoLensProfile,
   photoMetadata,
   photoPeople,
   photoPorts,
   photoSnapshots,
   photoStacks,
   playActionOn,
+  profileProblemText,
   proposedDocument,
   readForCulling,
   removeAction,
@@ -345,6 +348,13 @@ const documentDeps: DocumentDeps = {
   keepSharedLibrary,
   installedFonts,
   fontAxes: variableFontAxes,
+  async lensProfile(photoId, lens) {
+    const found = await photoLensProfile(photoId, lens);
+    return typeof found === 'string'
+      ? { problem: profileProblemText(found) }
+      : found;
+  },
+  findLenses: findLensProfiles,
   spelling: dictionaryFor,
   learnedWords,
   learnWord,

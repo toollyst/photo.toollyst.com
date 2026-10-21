@@ -676,6 +676,18 @@ const CAPABILITIES: {
     names: ['"save"', '"use"', 'kinds'],
   },
   {
+    what: 'a lens’s measured profile: distortion, fringes and vignetting undone',
+    tool: 'copy_to_all_photos',
+    names: [
+      '"lens_profile"',
+      '"lens_off"',
+      '"find_lens"',
+      'lens',
+      'distortion',
+      'vignetting',
+    ],
+  },
+  {
     what: 'the fonts installed on the device, found by name',
     tool: 'installed_fonts',
     names: ['query'],
@@ -1252,6 +1264,8 @@ describe('every engine layer', () => {
         if (each.id === 'layer:video' || each.id === 'layer:audio') continue;
         // A RAW's camera data, from its file (add_layer's layer:raw).
         if (each.id === 'layer:raw') continue;
+        // A lens's profile, from the photo's file (copy_to_all_photos's lens_profile).
+        if (key === 'profile' && each.id === 'layer:lens-correction') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
       }
     }
@@ -1259,7 +1273,9 @@ describe('every engine layer', () => {
       const spec = getLayerSpec(kind);
       if (!spec) continue;
       for (const [key, prop] of Object.entries(layerSchema(spec))) {
-        if (['asset', 'landmarks', 'wraps'].includes(prop.type)) continue;
+        if (['asset', 'landmarks', 'wraps', 'lens'].includes(prop.type)) {
+          continue;
+        }
         expect(propInput(prop), `${kind}.${key}`).not.toBeNull();
       }
     }

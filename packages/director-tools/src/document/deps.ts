@@ -23,7 +23,7 @@ import type {
   Speller,
   SyncPart,
 } from '@photo/doc';
-import type { CullReading, FontAxes } from '@photo/engine';
+import type { CullReading, FontAxes, LensProfile } from '@photo/engine';
 
 /** An open photo, as a call sees it. */
 export type PhotoView = {
@@ -374,6 +374,24 @@ export type InstalledFonts = {
   fontAxes(font: string): Promise<FontAxes | null>;
 };
 
+/** A photo's lens as measured (lensfun's database), found by the window. */
+export type LensProfiles = {
+  /** The profile of the photo's lens (the one its file names, or `lens`), or why there is none, in words. */
+  lensProfile(
+    photoId: string,
+    lens?: string,
+  ): Promise<
+    | { profile: LensProfile; lens: string; camera: string | null }
+    | { problem: string }
+  >;
+  /** Lenses the database has like `words` (or like the photo's own), best first. */
+  findLenses(
+    photoId: string | null,
+    words: string,
+    most: number,
+  ): Promise<string[]>;
+};
+
 /** Check Spelling's dictionaries and the words the person taught them, on the device. */
 export type TextChecking = {
   /** A language's dictionary ("en-us", "en-gb"), loaded the first time. */
@@ -432,6 +450,7 @@ export type DocumentDeps = Editing &
   Library &
   SharedLibrary &
   InstalledFonts &
+  LensProfiles &
   TextChecking &
   ActionKeeping &
   WindowPorts &

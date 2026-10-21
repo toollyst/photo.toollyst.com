@@ -548,6 +548,25 @@ export function createMemoryWindow(
         : font === 'l:Georgia'
           ? { axes: [], instances: [] }
           : null,
+    // One lens the stand-in database has: a wide angle that bulges.
+    lensProfile: async (_photoId, lens) =>
+      lens && !'test 24mm f/2.8'.includes(lens.toLowerCase())
+        ? { problem: 'There is no profile for this lens yet.' }
+        : {
+            profile: {
+              name: 'Test 24mm f/2.8',
+              distortion: [0, -0.05, 0, 0],
+              red: [1, 0, 0],
+              blue: [1, 0, 0],
+              vignetting: [-0.3, 0, 0],
+            },
+            lens: 'Test 24mm f/2.8',
+            camera: 'Test Camera',
+          },
+    findLenses: async (_photoId, words) =>
+      'test 24mm f/2.8'.includes(words.toLowerCase())
+        ? ['Test 24mm f/2.8']
+        : [],
     // A dictionary of a few words; what it is taught, kept for the visit.
     spelling: async () => ({
       correct: (word) =>

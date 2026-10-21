@@ -1739,6 +1739,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'lens-profile',
+    name: 'Lens profile',
+    description:
+      'Undoes what the photo’s lens did (distortion, color fringes, vignetting) from its measured profile, as Lightroom’s Enable Profile Corrections: the lens its file names, or one chosen; how much of each a slider.',
+    on: 'photo',
+    group: 'adjust',
+    use: 'bar',
+  },
+  {
     id: 'auto-sync',
     name: 'Auto sync',
     description:

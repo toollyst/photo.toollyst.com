@@ -1,8 +1,8 @@
 // Keeping several photos alike, as Lightroom's Settings menu does, beyond
 // copying settings once: their exposures matched to one's brightness, and
 // Auto Sync, which carries each change to one photo onto others while it is
-// on. copy_to_all_photos does them (its `action`), so the methods' list
-// stays short.
+// on, and each photo's lens profile. copy_to_all_photos does them (its
+// `action`), so the methods' list stays short.
 
 import type { JsonObject, ToolContext, ToolResult } from '@photo/director-mcp';
 import {
@@ -14,9 +14,16 @@ import {
   matchExposureFlow,
   photoLight,
   type SyncPart,
+  setLensProfile,
 } from '@photo/doc';
 
-import type { AutoSyncing, Editing, PhotoView, WindowPorts } from './deps';
+import type {
+  AutoSyncing,
+  Editing,
+  LensProfiles,
+  PhotoView,
+  WindowPorts,
+} from './deps';
 import type { HandOver } from './hand-over';
 import { photoOf } from './target';
 
@@ -31,6 +38,9 @@ export const SYNC_ACTIONS = [
   'save_preset',
   'apply_preset',
   'remove_preset',
+  'lens_profile',
+  'lens_off',
+  'find_lens',
 ] as const;
 
 /** Auto Sync as the agent reads it. */
@@ -169,4 +179,55 @@ export function startAutoSync(
     ...(parts?.length ? { parts } : {}),
   });
   return autoSyncSaid(deps.autoSync(context));
+}
+
+/** What the agent says of a lens profile: the lens, and how much to undo. */
+export type LensAsked = {
+  name?: string;
+  distortion?: number;
+  vignetting?: number;
+};
+
+/**
+ * Lightroom's Enable Profile Corrections on each photo: its own lens's
+ * profile (the one its file names, or `lens.name`), or off. Each photo is
+ * its own change.
+ */
+export async function lensProfiles(
+  deps: Editing & LensProfiles,
+  edit: HandOver,
+  context: ToolContext,
+  photoIds: string[],
+  lens: LensAsked | null,
+  off: boolean,
+): Promise<JsonObject[]> {
+  const amounts = {
+    ...(lens?.distortion != null ? { distortion: lens.distortion } : {}),
+    ...(lens?.vignetting != null ? { vignetting: lens.vignetting } : {}),
+  };
+  const results: JsonObject[] = [];
+  for (const id of photoIds) {
+    if (off) {
+      const result = await edit(context, id, (document, others) =>
+        setLensProfile(document, null, amounts, others),
+      );
+      results.push({ photoId: id, ...takenOf(result) });
+      continue;
+    }
+    const found = await deps.lensProfile(id, lens?.name);
+    if ('problem' in found) {
+      results.push({ photoId: id, skipped: found.problem });
+      continue;
+    }
+    const result = await edit(context, id, (document, others) =>
+      setLensProfile(document, found.profile, amounts, others),
+    );
+    results.push({
+      photoId: id,
+      lens: found.lens,
+      ...(found.camera ? { camera: found.camera } : {}),
+      ...takenOf(result),
+    });
+  }
+  return results;
 }

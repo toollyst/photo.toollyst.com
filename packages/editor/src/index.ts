@@ -201,6 +201,14 @@ export {
 } from './features/find-text';
 export { tracePhoto } from './features/image-trace';
 export {
+  applyLensProfile,
+  type FoundProfile,
+  findLensProfiles,
+  type ProfileProblem,
+  photoLensProfile,
+  profileProblemText,
+} from './features/lens-profile';
+export {
   keepSharedLibrary,
   removeFromSharedLibrary,
   saveToSharedLibrary,

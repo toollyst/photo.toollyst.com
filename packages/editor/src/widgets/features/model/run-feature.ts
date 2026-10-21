@@ -327,6 +327,7 @@ import {
   replaceInPhoto,
 } from '../../../features/find-text';
 import { tracePhoto } from '../../../features/image-trace';
+import { applyLensProfile } from '../../../features/lens-profile';
 import {
   removeFromSharedLibrary,
   saveToSharedLibrary,
@@ -841,6 +842,10 @@ export type FeatureInputs = {
   'match-exposure': { to?: string[] } | undefined;
   /** Lightroom's Auto: this photo, or each of `photos`; `parts` both when none. */
   'auto-settings': { photos?: string[]; parts?: AutoPart[] } | undefined;
+  /** The lens its file names, or `lens`; `off` takes it off. Amounts 0–200 %. */
+  'lens-profile':
+    | { lens?: string; distortion?: number; vignetting?: number; off?: boolean }
+    | undefined;
   /** On from this photo (to the photos and parts given), or off. */
   'auto-sync': { on: boolean; to?: string[]; parts?: SyncPart[] };
   'export-all': { saveFor?: SaveFor } | undefined;
@@ -1633,6 +1638,7 @@ const RUNNERS: Runners = {
     ),
   'auto-settings': ({ photo }, input) =>
     autoPhotoSettings(input?.photos ?? [photo.id], input?.parts),
+  'lens-profile': ({ photo }, input) => applyLensProfile(photo.id, input ?? {}),
   'auto-sync': ({ photo }, { on, to, parts }) =>
     setAutoSync(
       on
