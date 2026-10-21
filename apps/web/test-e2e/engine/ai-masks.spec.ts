@@ -229,6 +229,52 @@ test('Sky Replacement puts another photo’s sky where the model finds the sky, 
   expect(bottom[0]).toBeLessThan(200);
 });
 
+test('Sky Replacement takes the old sky’s color off the soft edge of the rest', async ({
+  page,
+}) => {
+  await standInMaskModels(page);
+  await keepModels(page, keptItem('sky'));
+  await start(page);
+  const sky = await newCanvas(page, 200, 100, '#0000ff');
+  /** White over green: the old sky still in the green a little below the middle, where the sky mask's edge is soft. */
+  const replaced = async (edge: number) => {
+    const photoId = await newCanvas(page, 200, 100, '#ffffff');
+    await addLayer(
+      page,
+      'layer:fill',
+      {
+        color: '#008000',
+        mask: 'linear',
+        maskLine: { x1: 0.5, y1: 0.56, x2: 0.5, y2: 0.5 },
+      },
+      null,
+      photoId,
+    );
+    await call(page, 'replace_sky', {
+      photoId,
+      sky,
+      settings: { fade: 10, edge, color: 0, lighting: 0 },
+    });
+    return colorsAt(
+      page,
+      [
+        [0.5, 0.1],
+        [0.5, 0.52],
+        [0.5, 0.95],
+      ],
+      photoId,
+    );
+  };
+  const [, dirty] = await replaced(0);
+  const [top, clean, ground] = await replaced(100);
+  expect(near(top, BLUE, 12)).toBe(true);
+  // The white is gone from the edge, the green taking its place …
+  expect(clean[0]).toBeLessThan(dirty[0] - 15);
+  expect(clean[1] - clean[0]).toBeGreaterThan(dirty[1] - dirty[0] + 10);
+  // … and the rest, inside, is as it was.
+  expect(near(ground, [0, 128, 0], 12)).toBe(true);
+});
+
 test('Depth Range selects from the nearest part to a depth, fading past it', async ({
   page,
 }) => {
