@@ -1,7 +1,13 @@
+import { encodeGif } from '../codecs/gif';
+import { encodePng8 } from '../codecs/png8';
 import { encodeTiff } from '../codecs/tiff';
 import type { OutputSettings } from '../core/types';
 import { createCanvas } from './canvas';
 
+/**
+ * Formats "Same as original" keeps. Not GIF: an edited photo in 256 colors
+ * is a loss to choose (a GIF source saves as PNG).
+ */
 const ENCODABLE = [
   'image/jpeg',
   'image/png',
@@ -24,6 +30,7 @@ const LABELS: Record<string, string> = {
   'image/webp': 'WebP',
   'image/avif': 'AVIF',
   'image/tiff': 'TIFF',
+  'image/gif': 'GIF',
 };
 
 export const DEFAULT_OUTPUT: OutputSettings = {
@@ -59,19 +66,41 @@ function draw(
   return canvas;
 }
 
-/** The canvas as a file: TIFF by our own writer, the rest as the browser encodes them. */
-function toBlob(canvas: OffscreenCanvas, type: string, quality: number) {
-  if (type === 'image/tiff') {
-    const context = canvas.getContext('2d');
-    if (context) {
-      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-      const file = encodeTiff({
-        data,
-        width: canvas.width,
-        height: canvas.height,
-      });
-      return Promise.resolve(new Blob([file as BlobPart], { type }));
-    }
+/** How a palette file (GIF, PNG-8) is made: its colors and dithering. */
+type Indexing = Pick<OutputSettings, 'png8' | 'colors' | 'dither'>;
+
+/**
+ * The canvas as a file: TIFF, GIF and PNG-8 by our own writers, the rest
+ * as the browser encodes them.
+ */
+async function toBlob(
+  canvas: OffscreenCanvas,
+  type: string,
+  quality: number,
+  indexing: Indexing = {},
+): Promise<Blob> {
+  const ours =
+    type === 'image/tiff' ||
+    type === 'image/gif' ||
+    (type === 'image/png' && indexing.png8);
+  const context = ours ? canvas.getContext('2d') : null;
+  if (context) {
+    const { width, height } = canvas;
+    const { data } = context.getImageData(0, 0, width, height);
+    const palette = {
+      colors: indexing.colors ?? 256,
+      dither: indexing.dither ?? false,
+    };
+    const file =
+      type === 'image/tiff'
+        ? encodeTiff({ data, width, height })
+        : type === 'image/gif'
+          ? encodeGif([{ data, width, height, delay: 0 }], {
+              loop: 0,
+              ...palette,
+            })
+          : await encodePng8({ data, width, height }, palette);
+    return new Blob([file as BlobPart], { type });
   }
   return canvas.convertToBlob({ type, quality: quality / 100 });
 }
@@ -137,7 +166,7 @@ async function encodeAs(
   if (!target) {
     const canvas = draw(bitmap, 1, type, settings.matte);
     return {
-      blob: await toBlob(canvas, type, settings.quality),
+      blob: await toBlob(canvas, type, settings.quality, settings),
       width: canvas.width,
       height: canvas.height,
     };
@@ -155,7 +184,7 @@ async function encodeAs(
   for (let attempt = 0; attempt < SHRINK_ATTEMPTS; attempt++) {
     const canvas = draw(bitmap, scale, type, settings.matte);
     at = async (quality) => ({
-      blob: await toBlob(canvas, type, quality),
+      blob: await toBlob(canvas, type, quality, settings),
       width: canvas.width,
       height: canvas.height,
     });

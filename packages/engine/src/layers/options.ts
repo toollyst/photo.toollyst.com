@@ -25,6 +25,7 @@ export const FORMAT_OPTIONS = [
   { value: 'image/webp', label: 'WebP' },
   { value: 'image/avif', label: 'AVIF' },
   { value: 'image/tiff', label: 'TIFF' },
+  { value: 'image/gif', label: 'GIF' },
 ] as const;
 
 /** Nine spots on a picture, row by row: where something sits or stays. */

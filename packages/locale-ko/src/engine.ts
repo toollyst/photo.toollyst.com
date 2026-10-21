@@ -1320,6 +1320,13 @@ export const engine: Messages = {
     '품질만으로 목표에 닿지 못하면 픽셀 크기를 줄입니다.',
   'JPEG has no transparency, so transparent areas get this color.':
     'JPEG에는 투명도가 없어서 투명한 부분은 이 색으로 채워집니다.',
+  'PNG-8': 'PNG-8',
+  Colors: '색 수',
+  'At most 256 colors: smaller for flat art, logos and icons.':
+    '최대 256색입니다. 단색 그림, 로고, 아이콘이 더 작아집니다.',
+  'At most this many colors in the file.': '파일에 이만큼의 색까지만 씁니다.',
+  'Mixes the colors in a fine pattern for shades the palette lacks.':
+    '팔레트에 없는 색은 색을 촘촘한 무늬로 섞어 나타냅니다.',
 
   // What the render worker says when a layer fails (the Layers window).
   'This step failed.': '이 레이어를 처리하지 못했습니다.',

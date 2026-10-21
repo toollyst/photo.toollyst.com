@@ -4,6 +4,7 @@ const _TYPE_LABELS: Record<string, string> = {
   'image/webp': 'WebP',
   'image/avif': 'AVIF',
   'image/tiff': 'TIFF',
+  'image/gif': 'GIF',
   'application/pdf': 'PDF',
   'image/svg+xml': 'SVG',
 };
@@ -14,6 +15,7 @@ const TYPE_EXTENSIONS: Record<string, string> = {
   'image/webp': 'webp',
   'image/avif': 'avif',
   'image/tiff': 'tif',
+  'image/gif': 'gif',
   'application/pdf': 'pdf',
   'image/svg+xml': 'svg',
 };

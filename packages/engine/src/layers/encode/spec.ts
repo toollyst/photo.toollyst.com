@@ -3,7 +3,12 @@ import { defineLayer } from '../define';
 import { FORMAT_OPTIONS } from '../options';
 
 const lossy = (values: Record<string, unknown>) =>
-  values.format !== 'image/png';
+  values.format !== 'image/png' && values.format !== 'image/gif';
+
+/** A palette file: GIF, or PNG-8. */
+const indexed = (values: Record<string, unknown>) =>
+  values.format === 'image/gif' ||
+  (values.format === 'image/png' && values.png8 === true);
 
 export const encode = defineLayer({
   kind: 'encode',
@@ -16,6 +21,27 @@ export const encode = defineLayer({
       label: 'Format',
       default: 'keep',
       options: FORMAT_OPTIONS,
+    }),
+    png8: prop.boolean({
+      label: 'PNG-8',
+      hint: 'At most 256 colors: smaller for flat art, logos and icons.',
+      default: false,
+      visible: (values) => values.format === 'image/png',
+    }),
+    colors: prop.number({
+      label: 'Colors',
+      hint: 'At most this many colors in the file.',
+      default: 256,
+      min: 2,
+      max: 256,
+      slider: true,
+      visible: indexed,
+    }),
+    dither: prop.boolean({
+      label: 'Dither',
+      hint: 'Mixes the colors in a fine pattern for shades the palette lacks.',
+      default: true,
+      visible: indexed,
     }),
     mode: prop.select({
       label: 'Compress by',

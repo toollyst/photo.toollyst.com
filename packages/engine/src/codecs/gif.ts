@@ -19,6 +19,8 @@ export type GifOptions = {
   loop: number;
   /** Mix palette colors in a fine pattern for shades the palette lacks. */
   dither: boolean;
+  /** At most this many colors, 2–256 (see-through counts as one); 256 by default. */
+  colors?: number;
 };
 
 type Rgb = [number, number, number];
@@ -250,11 +252,29 @@ function lzw(out: Bytes, indices: Uint8Array, minimum: number) {
   out.byte(0);
 }
 
-/** The frames as one animated GIF (all the size of the first). */
-export function encodeGif(frames: GifFrame[], options: GifOptions): Uint8Array {
-  if (!frames.length) throw new Error('An animation needs a frame.');
+/** A palette for frames' pixels, and their pixels as indices into it. */
+export type Indexed = {
+  /** Up to `colors` colors (one less when some pixels are see-through). */
+  palette: Rgb[];
+  /** The see-through pixels' index (just past the palette); −1 when none. */
+  clear: number;
+  /** Each frame's pixels as indices, row by row. */
+  frames: Uint8Array[];
+};
+
+/**
+ * Frames' pixels to at most `colors` (2–256) colors: one palette by median
+ * cut over pixels taken evenly across every frame, see-through pixels as
+ * one more index, Floyd–Steinberg dithering when asked. GIF and PNG-8
+ * both write this.
+ */
+export function indexColors(
+  frames: GifFrame[],
+  colors: number,
+  dither: boolean,
+): Indexed {
+  const count = Math.round(Math.min(256, Math.max(2, colors)));
   const { width, height } = frames[0];
-  // The palette, from pixels taken evenly across every frame.
   let opaque = 0;
   let clearSeen = false;
   for (const frame of frames) {
@@ -277,16 +297,47 @@ export function encodeGif(frames: GifFrame[], options: GifOptions): Uint8Array {
       taken++;
     }
   }
-  const palette = medianCut(
-    samples.subarray(0, taken * 3),
-    clearSeen ? 255 : 256,
-  );
+  // A median split can fall inside one color, leaving it twice: once is enough.
+  const palette = [
+    ...new Map(
+      medianCut(
+        samples.subarray(0, taken * 3),
+        clearSeen ? count - 1 : count,
+      ).map((color) => [color.join(), color]),
+    ).values(),
+  ];
   if (!palette.length) palette.push([0, 0, 0]);
   const clear = clearSeen ? palette.length : -1;
-  const colors = palette.length + (clearSeen ? 1 : 0);
+  const nearest = nearestOf(palette);
+  return {
+    palette,
+    clear,
+    frames: frames.map((frame) =>
+      indexFrame(
+        frame.width === width && frame.height === height
+          ? frame
+          : fit(frame, width, height),
+        palette,
+        nearest,
+        clear,
+        dither,
+      ),
+    ),
+  };
+}
+
+/** The frames as one animated GIF (all the size of the first). */
+export function encodeGif(frames: GifFrame[], options: GifOptions): Uint8Array {
+  if (!frames.length) throw new Error('An animation needs a frame.');
+  const { width, height } = frames[0];
+  const {
+    palette,
+    clear,
+    frames: indexed,
+  } = indexColors(frames, options.colors ?? 256, options.dither);
+  const colors = palette.length + (clear >= 0 ? 1 : 0);
   // The table holds 2^(bits) colors.
   const bits = Math.max(1, Math.ceil(Math.log2(Math.max(2, colors))));
-  const nearest = nearestOf(palette);
 
   const out = new Bytes();
   out.text('GIF89a');
@@ -309,11 +360,7 @@ export function encodeGif(frames: GifFrame[], options: GifOptions): Uint8Array {
     out.word(Math.max(0, Math.min(65535, Math.round(options.loop))));
     out.byte(0);
   }
-  for (const frame of frames) {
-    const fitted =
-      frame.width === width && frame.height === height
-        ? frame
-        : fit(frame, width, height);
+  for (const [index, frame] of frames.entries()) {
     // Each frame shows whole: it replaces the last, see-through parts too.
     out.bytes([0x21, 0xf9, 4]);
     out.byte((2 << 2) | (clear >= 0 ? 1 : 0));
@@ -326,11 +373,7 @@ export function encodeGif(frames: GifFrame[], options: GifOptions): Uint8Array {
     out.word(width);
     out.word(height);
     out.byte(0);
-    lzw(
-      out,
-      indexFrame(fitted, palette, nearest, clear, options.dither),
-      Math.max(2, bits),
-    );
+    lzw(out, indexed[index], Math.max(2, bits));
   }
   out.byte(0x3b);
   return out.done();

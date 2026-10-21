@@ -295,4 +295,10 @@ export type OutputSettings = {
   shrink: boolean;
   /** Fills transparent pixels for formats without alpha (JPEG). */
   matte: string;
+  /** PNG in at most `colors` colors, a palette (PNG-8), not full color. */
+  png8?: boolean;
+  /** GIF and PNG-8: at most this many colors, 2–256. */
+  colors?: number;
+  /** GIF and PNG-8: mix palette colors for shades the palette lacks. */
+  dither?: boolean;
 };

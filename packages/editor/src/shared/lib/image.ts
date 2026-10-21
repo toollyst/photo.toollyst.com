@@ -15,6 +15,8 @@ export const SUPPORTED_IMAGE_TYPES = [
   'image/png',
   'image/webp',
   'image/avif',
+  // Its first frame; saved again as PNG unless asked for GIF.
+  'image/gif',
 ] as const;
 
 /** iPhone photos. Opened by converting them to JPEG first. */

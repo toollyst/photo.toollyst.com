@@ -160,6 +160,18 @@ describe('GIF', () => {
     expect(gif.palette[only.indices[3]]).toEqual([255, 255, 255]);
   });
 
+  it('keeps to the colors asked for, see-through counted as one', () => {
+    const ramp = frame(64, 2, (x, y) =>
+      y ? [x * 4, 255 - x * 4, 128, 255] : [0, 0, 0, 0],
+    );
+    const gif = decodeGif(
+      encodeGif([ramp], { loop: 0, dither: false, colors: 8 }),
+    );
+    const used = new Set(gif.frames[0].indices);
+    expect(used.size).toBeLessThanOrEqual(8);
+    expect(used.has(gif.frames[0].clear as number)).toBe(true);
+  });
+
   it('compresses long pictures past the table’s 4096 codes and reads back', () => {
     const noisy = frame(200, 120, (x, y) => [
       (x * 37 + y * 11) & 255,
