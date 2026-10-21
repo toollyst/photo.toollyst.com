@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Page } from '@playwright/test';
 
-import { expect, type TestFile, test } from '../fixtures';
+import { callTool, expect, type TestFile, test } from '../fixtures';
 import {
   addLayer,
   box,
@@ -239,6 +239,45 @@ test('a PDF/X-1a file is the flattened picture in the press’s ink, trimmed its
   // Read back as plain CMYK: still red, the paper white.
   expect(square[0] - square[1], `${square}`).toBeGreaterThan(80);
   expect(near(paper, WHITE, 8), `${paper}`).toBe(true);
+});
+
+test('a book of photos opens back, a picture to a page', async ({ page }) => {
+  await standInPdfJs(page);
+  await start(page);
+  // A red photo and a blue one, made into a 12 × 12 inch book at 100 ppi:
+  // its pages are JPEG pictures, 1200 px a side.
+  const red = await newCanvas(page, 300, 200, '#ff0000', 'Red');
+  const blue = await newCanvas(page, 300, 200, '#0000ff', 'Blue');
+  const made = await callTool(
+    page,
+    'book_photos',
+    {
+      photoIds: [red, blue],
+      settings: {
+        size: { width: 12, height: 12, unit: 'in' },
+        ppi: 100,
+        margin: 0,
+        pageNumbers: false,
+        layouts: ['one'],
+        background: '#ffffff',
+        format: 'pdf',
+      },
+      save: null,
+    },
+    'ask',
+  );
+  expect(JSON.parse(made.text)).toMatchObject({ pages: 2 });
+  const [file] = made.content as unknown as { resource?: { blob: string } }[];
+  const opened = await call(page, 'open_image', {
+    name: 'book.pdf',
+    mimeType: 'application/pdf',
+    data: file.resource?.blob ?? '',
+    photoId: null,
+  });
+  const pages = opened.pages as string[];
+  expect(pages).toHaveLength(2);
+  const [middle] = await colorsAt(page, [[0.5, 0.5]], pages[1]);
+  expect(near(middle, BLUE, 12), `${middle}`).toBe(true);
 });
 
 test('an Illustrator file saved PDF compatible opens as its drawing', async ({
