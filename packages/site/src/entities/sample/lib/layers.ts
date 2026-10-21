@@ -18,13 +18,17 @@ const KINDS: Record<string, SampleLayerKind> = {
   'black-white': 'adjust',
 };
 
+/** A step that looked back and fixed something: its name is no layer's. */
+const isFix = (name: string) => name.startsWith('Look:');
+
 /** The layers after step `index`, the newest first, as the stack lists them. */
 export function layersAt(sample: Sample, index: number): SampleLayer[] {
   const layers: SampleLayer[] = [];
   sample.steps.slice(0, index + 1).forEach((step, at) => {
     const [tool, kind] = step.tool.split(' · ');
     const known = tool === 'add_layer' ? KINDS[kind ?? ''] : undefined;
-    if (known) layers.unshift({ name: step.name, kind: known, step: at });
+    if (known && !isFix(step.name))
+      layers.unshift({ name: step.name, kind: known, step: at });
   });
   return layers;
 }
