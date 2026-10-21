@@ -8,9 +8,12 @@ import {
   type Outline,
   type PathData,
   type PathOp,
+  type PathWalk,
   type PathXY,
   type Placement,
+  polylineOf,
   type Size,
+  walkLine,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
@@ -120,6 +123,30 @@ export function convertToPath(
     selection: { kind: 'step', stepId: converted.id },
     result: converted.id,
   };
+}
+
+/**
+ * The way along a shape or path layer's outline (its first subpath with a
+ * length), in pixels of a picture `frame` large: what things are spaced
+ * along. Null when the step has no outline with a length.
+ */
+export function stepWalk(
+  photo: Pick<PhotoDocument, 'steps'>,
+  stepId: string,
+  frame: Size,
+): PathWalk | null {
+  const step = photo.steps.find((each) => each.id === stepId);
+  const outline = step && outlineOf(step, frame);
+  if (!outline) return null;
+  const line = outline.path
+    .map((subpath) =>
+      polylineOf(subpath, (point) => {
+        const at = boxToImage(point, outline.box, frame);
+        return { x: at.x * frame.width, y: at.y * frame.height };
+      }),
+    )
+    .find(Boolean);
+  return line ? walkLine(line) : null;
 }
 
 /** The steps named, a group's id or a layer's own step naming what is on it. */

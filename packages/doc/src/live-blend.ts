@@ -7,19 +7,13 @@
 // again from the ends; deleting an end or one of its steps, or Expand,
 // leaves the steps as they are and forgets the blend.
 
-import {
-  boxToImage,
-  type PathXY,
-  polylineOf,
-  type Size,
-  walkLine,
-} from '@photo/engine';
+import type { PathXY, Size } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { blendable, blendValue, MAX_BLEND_STEPS } from './blend';
 import type { DocumentLayout, PhotoDocument, Step } from './document';
 import { type Edit, toolStep, withoutSteps } from './edit';
-import { outlineOf } from './paths';
+import { stepWalk } from './paths';
 
 /** How many steps a blend makes (Illustrator's Spacing). */
 export type BlendSpacing =
@@ -85,25 +79,6 @@ const middleOf = (box: Box, frame: Size): PathXY => ({
   y: (box.y + box.height / 2) * frame.height,
 });
 
-/** The spine's way, in pixels of the picture; null when it is no path with a length. */
-function spineWalk(photo: PhotoDocument, blend: LiveBlend) {
-  const step = blend.spine
-    ? photo.steps.find((each) => each.id === blend.spine)
-    : undefined;
-  const outline = step && outlineOf(step, blend.frame);
-  if (!outline) return null;
-  const { frame } = blend;
-  const line = outline.path
-    .map((subpath) =>
-      polylineOf(subpath, (point) => {
-        const at = boxToImage(point, outline.box, frame);
-        return { x: at.x * frame.width, y: at.y * frame.height };
-      }),
-    )
-    .find(Boolean);
-  return line ? walkLine(line) : null;
-}
-
 /** How many steps the blend makes, with the way's length (pixels) and the ends' colors. */
 function countOf(
   spacing: BlendSpacing,
@@ -138,7 +113,7 @@ export function blendValues(
   const both = blendable(a, b, blend.frame);
   if (!both) return null;
   const { frame } = blend;
-  const walk = spineWalk(photo, blend);
+  const walk = blend.spine ? stepWalk(photo, blend.spine, frame) : null;
   const [boxA, boxB] = [both.from.placement, both.to.placement];
   const length = walk
     ? walk.length
