@@ -1242,6 +1242,90 @@ describe('smart objects', () => {
     expect(middle[1]).toBeGreaterThan(0.6);
   });
 
+  it('keeps smart filters as filter layers over the placed picture', () => {
+    const GUID = '20953ddb-9391-11ec-b4f1-c15674f50bc4';
+    const each = (type: string, filter: object, more: object = {}) => ({
+      type,
+      name: type,
+      opacity: 1,
+      blendMode: 'normal',
+      enabled: true,
+      hasOptions: true,
+      foregroundColor: { r: 0, g: 0, b: 0 },
+      backgroundColor: { r: 255, g: 255, b: 255 },
+      filter,
+      ...more,
+    });
+    // Written and read back by ag-psd, so these are its shapes.
+    const bytes = writePsdUint8Array({
+      width: 200,
+      height: 100,
+      children: [
+        {
+          ...smart([50, 20, 150, 20, 150, 80, 50, 80]),
+          placedLayer: {
+            id: GUID,
+            type: 'raster',
+            transform: [50, 20, 150, 20, 150, 80, 50, 80],
+            width: 100,
+            height: 60,
+            filter: {
+              enabled: true,
+              validAtPosition: true,
+              maskEnabled: false,
+              maskLinked: true,
+              maskExtendWithWhite: true,
+              list: [
+                each('gaussian blur', {
+                  radius: { units: 'Pixels', value: 5 },
+                }),
+                each(
+                  'unsharp mask',
+                  {
+                    amount: 120,
+                    radius: { units: 'Pixels', value: 2 },
+                    threshold: 3,
+                  },
+                  { opacity: 0.5, blendMode: 'multiply', enabled: false },
+                ),
+              ],
+            },
+          },
+        },
+      ],
+      linkedFiles: [{ id: GUID, name: 'logo.png', data: PNG }],
+    } as Parameters<typeof writePsdUint8Array>[0]);
+    const psd = readPsd(bytes, {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as unknown as PsdFile;
+    const { steps, skipped } = imported(psd);
+    expect(skipped).toEqual([]);
+    expect(steps.map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      BOARD_TOOL,
+      BITMAP_TOOL,
+      'layer:blur',
+      'layer:sharpen',
+    ]);
+    const [outer, inner, picture, blur, sharpen] = steps;
+    // The layer placed in it, the filters over that on the outer layer.
+    expect(outer.values.placement).toEqual(FULL_PLACEMENT);
+    expect(inner.values.placement).toMatchObject({ x: 0.25, width: 0.5 });
+    expect(picture.groupId).toBe(inner.groupId);
+    expect(blur.groupId).toBe(outer.groupId);
+    // 5 px of a 100 px short side.
+    expect(blur.values).toMatchObject({ method: 'gaussian', radius: 5 });
+    expect(sharpen.values).toMatchObject({
+      amount: 120,
+      radius: 2,
+      threshold: 3,
+      opacity: 50,
+      blend: 'multiply',
+    });
+    expect(sharpen.enabled).toBe(false);
+  });
+
   it('comes in as its pixels when warped, filtered, linked from outside or vector', () => {
     const cases: [PsdFile, string][] = [
       [
@@ -1262,10 +1346,10 @@ describe('smart objects', () => {
       [
         file(
           smart([50, 20, 150, 20, 150, 80, 50, 80], {
-            filter: { enabled: true, list: [{}] },
+            filter: { enabled: true, list: [{ type: 'liquify' }] },
           }),
         ),
-        'smart filters (as pixels)',
+        'smart filters this app doesn’t have (as pixels)',
       ],
       [
         file(smart([50, 20, 150, 20, 150, 80, 50, 80]), null),

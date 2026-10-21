@@ -188,7 +188,8 @@ export const editorPhoto: Messages = {
     '투명한 그라데이션 오버레이(불투명하게)',
   'stroke embosses (as an inner bevel)': '획 엠보스(내부 경사로)',
   'warped smart objects (as pixels)': '뒤틀린 고급 개체(픽셀로)',
-  'smart filters (as pixels)': '고급 필터(픽셀로)',
+  'smart filters this app doesn’t have (as pixels)':
+    '이 앱에 없는 고급 필터(픽셀로)',
   'smart objects linked to files outside (as pixels)':
     '바깥 파일에 연결된 고급 개체(픽셀로)',
   'smart objects holding vector art (as pixels)':

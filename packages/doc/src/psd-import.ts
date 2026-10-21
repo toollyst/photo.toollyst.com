@@ -33,6 +33,7 @@ import {
   type PsdTextStyle,
 } from './psd';
 import { adjustmentFromPsd, type PsdAdjustment } from './psd-adjust';
+import { smartFiltersFromPsd } from './psd-filters';
 import {
   fillLayerFromPsd,
   isFillLayer,
@@ -545,7 +546,9 @@ export function psdLayers(
       file,
       smartObjectOf(layer, psd.linkedFiles, () => {})?.warp,
     );
-    return placement ? { assetId, placement } : null;
+    // Its smart filters, as filter layers round it.
+    const filters = smartFiltersFromPsd(placed.filter, file) ?? [];
+    return placement ? { assetId, placement, filters } : null;
   };
 
   /** A new board for a layer of the file, in layer `parent` when given. */
@@ -658,16 +661,35 @@ export function psdLayers(
         ...blendIfFromPsd(layer.blendingRanges, skip),
         ...knockoutFromPsd(layer),
         ...outer,
-        ...(smart ? { placement: smart.placement } : {}),
+        // With smart filters the placed picture is a layer in it, the
+        // filters over it: they apply to it as it is placed.
+        ...(smart && !smart.filters.length
+          ? { placement: smart.placement }
+          : {}),
       },
       parent,
     );
+    const placed =
+      smart?.filters.length &&
+      newBoard(
+        { ...layer, hidden: false },
+        index,
+        { placement: smart.placement },
+        made.groupId,
+      );
     const content = smart
       ? [
+          ...(placed ? [placed.own] : []),
           bitmapStep(
             { assetId: smart.assetId, placement: FULL_PLACEMENT },
-            made.groupId,
+            placed ? placed.groupId : made.groupId,
           ),
+          ...smart.filters.map(({ toolId, values, enabled }) => {
+            const tool = getTool(toolId);
+            return tool
+              ? { ...toolStep(tool, values, [], made.groupId), enabled }
+              : null;
+          }),
         ].filter((step): step is Step => !!step)
       : layer.adjustment
         ? adjustmentsOf(layer.adjustment as PsdAdjustment, made.groupId, inner)

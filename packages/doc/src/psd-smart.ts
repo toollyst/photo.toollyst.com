@@ -11,6 +11,7 @@ import {
 } from '@photo/engine';
 
 import type { PsdLayer, PsdLinkedFile, PsdPlacedWarp } from './psd';
+import { smartFiltersFromPsd } from './psd-filters';
 
 /*
  * Photoshop's smart objects, as a layer that holds a file (a Photoshop
@@ -18,9 +19,11 @@ import type { PsdLayer, PsdLinkedFile, PsdPlacedWarp } from './psd';
  * whose transform is those corners (a board's `placement`, Photoshop's
  * Free Transform and Distort) with the file's own picture on it at full
  * size, so it scales, turns and bends again without loss; a warp is its
- * box's warp (a named one, or Photoshop's custom mesh). Ones warped by a
- * mesh of more patches, ones with smart filters and ones holding vector art or linked from
- * outside come in as their pixels, as before.
+ * box's warp (a named one, or Photoshop's custom mesh); its smart filters
+ * are filter layers round it (`psd-filters.ts`). Ones warped by a mesh of
+ * more patches, ones with a smart filter this app doesn't have and ones
+ * holding vector art or linked from outside come in as their pixels, as
+ * before.
  */
 
 /** What a smart object holds that comes in: a Photoshop file's picture, or a picture's bytes. */
@@ -145,8 +148,9 @@ export function smartObjectOf(
     skip('warped smart objects (as pixels)');
     return null;
   }
-  if (placed.filter?.enabled !== false && placed.filter?.list?.length) {
-    skip('smart filters (as pixels)');
+  // Whether each filter is here; the lengths are taken where it comes in.
+  if (!smartFiltersFromPsd(placed.filter, { width: 1, height: 1 })) {
+    skip('smart filters this app doesn’t have (as pixels)');
     return null;
   }
   const data = files?.find((file) => file.id === placed.id)?.data;
