@@ -432,11 +432,8 @@ test('a Photoshop smart object opens as a layer transformed to its corners, its 
   expect(near(back, [255, 255, 255])).toBe(true);
 });
 
-test('a smart object’s smart filters open as filter layers over it', async ({
-  page,
-}) => {
-  await stubAgPsd(page);
-  await page.goto('/');
+/** A file with a smart object (red left, blue right) blurred 6 px by a smart filter. */
+function filteredPsd(): Buffer {
   const GUID = '20953ddb-9391-11ec-b4f1-c15674f50bc4';
   // Red on the left and blue on the right, blurred by a smart filter.
   const halves = solid(100, 60, RED);
@@ -448,7 +445,7 @@ test('a smart object’s smart filters open as filter layers over it', async ({
     height: 60,
     imageData: halves,
   } as never);
-  const buffer = Buffer.from(
+  return Buffer.from(
     writePsdUint8Array({
       width: 200,
       height: 100,
@@ -500,6 +497,14 @@ test('a smart object’s smart filters open as filter layers over it', async ({
       linkedFiles: [{ id: GUID, name: 'logo.psb', data: inner }],
     } as never),
   );
+}
+
+test('a smart object’s smart filters open as filter layers over it', async ({
+  page,
+}) => {
+  await stubAgPsd(page);
+  await page.goto('/');
+  const buffer = filteredPsd();
   await callTool(page, 'open_image', {
     name: 'filtered.psd',
     mimeType: 'image/vnd.adobe.photoshop',
@@ -714,6 +719,46 @@ test('a moved layer saves as a smart object holding it unmoved, and opens the sa
     }
   });
   expect(after.some((color) => near(color, [255, 0, 0]))).toBe(true);
+});
+
+test('a smart object with smart filters saves back with them, and opens the same', async ({
+  page,
+}) => {
+  await stubAgPsd(page);
+  await page.goto('/');
+  await openImage(page, {
+    name: 'filtered.psd',
+    mimeType: 'image/vnd.adobe.photoshop',
+    buffer: filteredPsd(),
+  });
+  const points: [number, number][] = [
+    [72 / 200, 0.5],
+    [100 / 200, 0.5],
+    [128 / 200, 0.5],
+  ];
+  const before = await outputAt(page, points);
+
+  const { psd, bytes } = await exportedPsd(page);
+  const logo = (psd.children ?? []).find((layer) => layer.placedLayer);
+  // The smart object, and its blur as a smart filter of 6 px again.
+  expect(logo?.placedLayer?.filter?.list).toMatchObject([
+    { type: 'gaussian blur', enabled: true },
+  ]);
+  const [blur] = logo?.placedLayer?.filter?.list ?? [];
+  expect(
+    (blur as { filter: { radius: { value: number } } }).filter.radius.value,
+  ).toBeCloseTo(6, 3);
+
+  await openImage(page, {
+    name: 'again.psd',
+    mimeType: 'image/vnd.adobe.photoshop',
+    buffer: bytes,
+  });
+  expect(await layers(page)).toContain('layer:blur');
+  const after = await outputAt(page, points);
+  after.forEach((color, i) => {
+    expect(near(color, before[i])).toBe(true);
+  });
 });
 
 test('saved selections go out as alpha channels and come back as selections', async ({
