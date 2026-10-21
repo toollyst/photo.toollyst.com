@@ -124,12 +124,13 @@ function vectorOf(job: StepJob): RefLayer | null {
  * artwork drawn from their props alone (shapes and paths, not text, whose
  * outlines load) in flat colors, all of it, so they can be bent as
  * vectors. Gradients, patterns and freeform fills are bent as a picture.
+ * What an opaque fill hides (`covered`) is not drawn, so it doesn't count.
  */
 export function isVectorArt(jobs: StepJob[] | undefined): boolean {
   if (!jobs?.length) return false;
   const plan = vectorPlan(jobs);
   return (
-    plan.base === -1 &&
+    (plan.base === -1 || !!plan.covered) &&
     plan.parts.length > 0 &&
     plan.parts.every(
       (part) =>

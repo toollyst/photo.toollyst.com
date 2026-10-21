@@ -249,6 +249,26 @@ describe('a brushed outline in a vector file', () => {
     expect(isVectorArt(stroked)).toBe(false);
     expect(isVectorArt(painted({ fillStyle: 'solid' }))).toBe(true);
   });
+
+  it('bends artwork as vectors when an opaque fill hides what is under it', () => {
+    const covered: StepJob[] = [
+      {
+        id: 'adjust',
+        enabled: true,
+        layers: [{ id: 'j', kind: 'adjust', props: { exposure: 40 } }],
+      },
+      {
+        id: 'fill',
+        enabled: true,
+        layers: [{ id: 'f', kind: 'fill', props: { color: '#00ff00' } }],
+      },
+      DOT_JOBS[0],
+    ];
+    expect(vectorPlan(covered).covered).toBe(true);
+    expect(isVectorArt(covered)).toBe(true);
+    // The fill and the dot on it; nothing of the adjustment under them.
+    expect(vectorArt(covered, IMAGE)?.marks).toHaveLength(2);
+  });
 });
 
 describe('a brushed outline expanded', () => {
