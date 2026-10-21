@@ -127,7 +127,7 @@ SDXL Inpainting + Lightning/LCM(OpenRAIL++-M)도 상업 가능하지만 사용 �
 | Shake Reduction | deblur | NAFNet-GoPro | 새 `deblur` pixel 레이어, 타일 |
 | Photo Restoration(긁힘·오래된 사진) | restore | 긁힘 검출(Microsoft "Bringing Old Photos Back to Life", MIT) → PatchMatch·LaMa → SCUNet → RestoreFormer++ → DDColor | **레시피**: 검출 결과가 `inpaint` 레이어의 픽셀 마스크, 그 위에 denoise·얼굴·색 레이어. 그 프로젝트의 얼굴 단계(dlib, 비상업 iBUG)는 쓰지 않음 |
 | Colorize | colorize | DDColor-tiny | `colorize` pixel 레이어(만든 것, 2026-10-21) |
-| Harmonization | harmonize | PCT-Net ViT(ONNX는 우리가), 없으면 Reinhard | 판 위의 pixel 레이어가 `context.under`로 배경을 읽고 판 내용에 픽셀마다 색 변환 |
+| Harmonization | harmonize | PCT-Net ViT(ONNX는 우리가), 없으면 Reinhard | 판 위의 pixel 레이어가 `context.under`로 배경을 읽고 판 내용에 픽셀마다 색 변환. 모델 없는 Reinhard(Oklab)로 `harmonize` 레이어를 만듦(2026-10-21); 모델은 아직 |
 | Match Color | — | 모델 없음(Reinhard·히스토그램) | `prop.photos`로 참고 사진을 받는 pixel 레이어 |
 | Style Transfer | style | MicroAST(MIT, 1.9 MB, ONNX는 우리가) | 새 `stylize` 레이어, 스타일은 사진·에셋. 우리가 주는 스타일 그림은 공공 영역만 |
 | Auto Tone·Auto Color·화이트 밸런스 | — | 모델 없음(백분위 레벨, 포토샵의 "어두운 곳·밝은 곳 찾기", shades-of-gray) | 레이어가 아니라 `doc`의 편집: 사진을 재고 `levels`·`curve`·`adjust` 단계에 값을 써서 사람이 고칠 수 있게. 배운 모델은 모두 MIT-Adobe FiveK(상업적 이용 금지)로 배움 |
