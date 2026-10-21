@@ -514,3 +514,58 @@ test('a tracklog places a photo by when it was taken; found near there', async (
     await found(page, { near: { latitude: 35.18, longitude: 129.08, km: 50 } }),
   ).toEqual([plain]);
 });
+
+test('photos import into Recent with a preset and keywords, none opened, a duplicate left out', async ({
+  page,
+}) => {
+  await start(page);
+  const source = await newCanvas(page, 200, 100, '#808080', 'Source');
+  await addLayer(page, 'layer:adjust', { temperature: 40 }, null, source);
+  await call(page, 'copy_to_all_photos', {
+    photoId: source,
+    to: null,
+    only: ['white-balance'],
+    action: 'save_preset',
+    preset: { name: 'Warm' },
+  });
+  const file = photo('IMG_0412.png');
+  const bring = {
+    files: [
+      {
+        name: file.name,
+        mimeType: file.mimeType,
+        data: file.buffer.toString('base64'),
+      },
+    ],
+    preset: 'Warm',
+    amount: null,
+    addKeywords: ['trip'],
+    creator: null,
+    copyright: '© 2026 Toollyst',
+    rating: null,
+    duplicates: null,
+  };
+  const done = await call(page, 'import_photos', bring);
+  const [imported] = done.imported as { workId: string; name: string }[];
+  expect(imported.name).toBe('IMG_0412.png');
+  // Not opened: only the source is open.
+  expect((await photos(page)).map((each) => each.photoId)).toEqual([source]);
+  expect(await found(page, { keywords: ['trip'] })).toEqual([imported.workId]);
+  const said = await call(
+    page,
+    'get_metadata',
+    { ids: [imported.workId] },
+    'ask',
+  );
+  expect(said.photos).toEqual([
+    expect.objectContaining({
+      copyright: '© 2026 Toollyst',
+      keywords: ['trip'],
+    }),
+  ]);
+  // The same file again: left out.
+  const again = await call(page, 'import_photos', bring);
+  expect(again).toEqual({ imported: [], duplicates: ['IMG_0412.png'] });
+  // The preset came with it: an edited work.
+  expect(await found(page, { edited: true })).toContain(imported.workId);
+});
