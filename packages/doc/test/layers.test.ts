@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addLayer,
   BOARD_TOOL,
   drawsVectors,
   insertStep,
@@ -35,6 +36,24 @@ describe('addLayer', () => {
     const one = add(EMPTY, BOARD_TOOL);
     expect(Object.values(one.groups)[0].name).toBe('Layer 1');
     expect(nextLayerName(one)).toBe('Layer 2');
+  });
+
+  it('gives an empty layer the values it is added with', () => {
+    const edit = addLayer(
+      EMPTY,
+      {
+        toolId: BOARD_TOOL,
+        values: { opacity: 40, blend: 'soft-light' },
+        name: 'Layer',
+      },
+      [],
+    );
+    if (!edit) throw new Error('nothing to do');
+    const photo = settle(EMPTY, edit);
+    expect(photo.steps[0].values).toMatchObject({
+      opacity: 40,
+      blend: 'soft-light',
+    });
   });
 
   it('adds a tool as a layer on its own when no layer is selected', () => {

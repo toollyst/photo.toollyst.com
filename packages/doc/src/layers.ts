@@ -28,7 +28,11 @@ export function addLayer(
   others: string[],
 ): Edit<string> | null {
   if (choice.toolId === BOARD_TOOL) {
-    return addBoard(photo, { name: nextLayerName(photo), others });
+    return addBoard(photo, {
+      name: nextLayerName(photo),
+      values: choice.values,
+      others,
+    });
   }
   const board = selectedBoard(photo);
   if (board) {
