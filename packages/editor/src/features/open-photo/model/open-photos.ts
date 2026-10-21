@@ -224,10 +224,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
     await openFontFiles(fonts);
     return opened;
   }
-  const supported = list.filter(
-    (file) =>
-      isSupportedImage(file) || isHeic(file) || isTiff(file) || isRaw(file),
-  );
+  const supported = list.filter(isPhotoFile);
   const skipped = list.length - supported.length;
   if (skipped > 0) {
     toast.add({
@@ -288,19 +285,11 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
     const heicFile = isHeic(file);
     const rawFile = isRaw(file);
     try {
-      const converted = heicFile
-        ? await heicToJpeg(file)
-        : rawFile
-          ? await rawToPng(file)
-          : isTiff(file)
-            ? await tiffToPng(file)
-            : { blob: file };
-      const { photo, original } = await createPhoto(converted.blob, name);
+      const { photo, original } = await readPhotoFile(file, name);
       // The file as the person has it (HEIC too): its work finds it again.
       setPhotoOrigin(photo.id, { kind: 'file', file });
       photos.push(photo);
-      const from = converted.original ?? original;
-      if (from) scaled.push({ name, from, to: photo.source });
+      if (original) scaled.push({ name, from: original, to: photo.source });
     } catch {
       toast.add({
         type: 'error',
@@ -328,6 +317,31 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   await openAudioFiles(sounds);
   await openFontFiles(fonts);
   return [...opened, ...photos.map((photo) => photo.id)];
+}
+
+/** A picture file the photo pipeline reads: JPEG, PNG, WebP, AVIF, HEIC, TIFF or camera RAW. */
+export const isPhotoFile = (file: File) =>
+  isSupportedImage(file) || isHeic(file) || isTiff(file) || isRaw(file);
+
+/**
+ * A picture file (`isPhotoFile`) read as a photo, not yet added: HEIC,
+ * TIFF and RAW converted first. `original` is its size when it was too
+ * large for this device and came in smaller.
+ */
+export async function readPhotoFile(
+  file: File,
+  name = file.name,
+): Promise<{ photo: Photo; original?: Size }> {
+  const converted = isHeic(file)
+    ? await heicToJpeg(file)
+    : isRaw(file)
+      ? await rawToPng(file)
+      : isTiff(file)
+        ? await tiffToPng(file)
+        : { blob: file };
+  const { photo, original } = await createPhoto(converted.blob, name);
+  const from = converted.original ?? original;
+  return { photo, ...(from ? { original: from } : {}) };
 }
 
 type Scaled = { name: string; from: Size; to: Size };

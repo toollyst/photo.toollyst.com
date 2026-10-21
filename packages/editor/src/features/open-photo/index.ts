@@ -17,9 +17,11 @@ export { isPdfFile, openPdfFiles } from './model/open-pdf';
 export {
   handleLutFiles,
   handleSwatchFiles,
+  isPhotoFile,
   openPhotoFiles,
   openPhotosFromPicker,
   pickPhotoFiles,
+  readPhotoFile,
 } from './model/open-photos';
 export {
   isPsdFile,

@@ -222,7 +222,7 @@ async function sourceOf(
 
 async function saveWork(
   photo: Photo,
-  output: ImageAsset,
+  output: Pick<ImageAsset, 'blob' | 'width' | 'height'>,
   origin: PhotoOrigin | null,
 ) {
   const last: Written | undefined =
@@ -445,6 +445,22 @@ export function startWorkSync(): () => void {
     document.removeEventListener('visibilitychange', leave);
     if (timer) clearTimeout(timer);
   };
+}
+
+/**
+ * Keeps the work of a photo never opened here (Lightroom's Import): its
+ * document and what is said of it, where `file` is, and a thumbnail of
+ * `picture` (how it looks). The photo isn't the store's; its caller lets
+ * it go after.
+ */
+export function keepNewWork(
+  photo: Photo,
+  file: File,
+  picture: Pick<ImageAsset, 'blob' | 'width' | 'height'>,
+): Promise<void> {
+  return inTurn(photo.id, () =>
+    saveWork(photo, picture, { kind: 'file', file }),
+  );
 }
 
 /** Saves every open photo's work again now (works turned on). */

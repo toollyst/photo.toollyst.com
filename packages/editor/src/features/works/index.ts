@@ -59,6 +59,7 @@ export {
 } from './model/stacks';
 export {
   flushWorks,
+  keepNewWork,
   noteEditedBy,
   startWorkSync,
   workPending,

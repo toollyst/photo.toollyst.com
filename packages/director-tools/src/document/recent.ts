@@ -4,13 +4,37 @@
 // opening one finds the photo where it is, or the app asks the person.
 
 import { jsonResult, type Tool, tool } from '@photo/director-mcp';
-import { collectionItems, filterItems } from '@photo/doc';
+import {
+  collectionItems,
+  filterItems,
+  INFO_TEXTS,
+  type InfoChange,
+  MAX_KEYWORDS,
+  MAX_RATING,
+  MAX_TEXT,
+} from '@photo/doc';
 import { z } from 'zod';
 
 import type { Library, RecentWorks } from './deps';
 import { FilterInput, filterOf, infoOut, itemOf } from './library';
 
 const day = (at: number) => new Date(at).toISOString().slice(0, 10);
+
+/** The photos an import takes. */
+const PHOTO_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+  'image/tiff',
+  'image/heic',
+  'image/x-adobe-dng',
+  'image/x-raw',
+] as const;
+
+/** The most of one photo, and of one import, in bytes. */
+const MAX_PHOTO = 16 * 1024 * 1024;
+const MAX_IMPORT = 64 * 1024 * 1024;
 
 export function recentTools(deps: RecentWorks & Library): Tool[] {
   return [
@@ -99,6 +123,124 @@ export function recentTools(deps: RecentWorks & Library): Tool[] {
             }),
           })),
           ...(works.length > (limit ?? 20) ? { more: works.length } : {}),
+        });
+      },
+    }),
+    tool({
+      name: 'import_photos',
+      title: 'Import photos into Recent',
+      description:
+        'Lightroom’s Import: photos you bring (base64, at most 16 MB each) into Recent as works, none opened, with a develop preset (copy_to_all_photos list_presets) and keywords, creator, copyright and stars put on as they come in. A file a work has already is left out (Don’t Import Suspected Duplicates) unless duplicates. Returns each work’s id, then list_recent or open_recent.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          files: z
+            .array(
+              z.object({
+                name: z
+                  .string()
+                  .min(1)
+                  .max(120)
+                  .describe('Its file name, e.g. "IMG_0412.jpg".'),
+                mimeType: z
+                  .enum(PHOTO_TYPES)
+                  .describe('What kind of photo it is.'),
+                data: z
+                  .string()
+                  .min(1)
+                  .describe('Its bytes, base64, without a data: prefix.'),
+              }),
+            )
+            .min(1)
+            .max(20)
+            .describe('The photos.'),
+          preset: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe('A develop preset’s name put on each; null none.'),
+          amount: z
+            .number()
+            .min(0)
+            .max(200)
+            .nullable()
+            .describe('How much of the preset, %; null 100.'),
+          addKeywords: z
+            .array(z.string().min(1).max(MAX_TEXT))
+            .max(MAX_KEYWORDS)
+            .nullable()
+            .describe('Keywords for each.'),
+          creator: z
+            .string()
+            .max(INFO_TEXTS.creator)
+            .nullable()
+            .describe('Who made them.'),
+          copyright: z
+            .string()
+            .max(INFO_TEXTS.copyright)
+            .nullable()
+            .describe('Their copyright.'),
+          rating: z
+            .number()
+            .int()
+            .min(0)
+            .max(MAX_RATING)
+            .nullable()
+            .describe('Stars for each.'),
+          duplicates: z
+            .boolean()
+            .nullable()
+            .describe('Files a work has already come in again too.'),
+        })
+        .describe('The photos and what comes with them; null leaves a field.'),
+      run: async (
+        {
+          files,
+          preset,
+          amount,
+          addKeywords,
+          creator,
+          copyright,
+          rating,
+          duplicates,
+        },
+        context,
+      ) => {
+        let bytes = 0;
+        const clean = files.map((file) => {
+          const data = file.data.replace(/\s+/g, '');
+          if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+            throw new Error(
+              `${file.name}: data is not base64 (leave out any data: prefix).`,
+            );
+          }
+          const size = (data.length * 3) / 4;
+          if (size > MAX_PHOTO) {
+            throw new Error(`${file.name} is larger than 16 MB.`);
+          }
+          bytes += size;
+          return { ...file, data };
+        });
+        if (bytes > MAX_IMPORT) {
+          throw new Error('Bring at most 64 MB at once: import the rest next.');
+        }
+        const info: InfoChange = {
+          ...(addKeywords ? { addKeywords } : {}),
+          ...(creator !== null ? { creator } : {}),
+          ...(copyright !== null ? { copyright } : {}),
+          ...(rating !== null ? { rating } : {}),
+        };
+        const done = await deps.importPhotos(context, clean, {
+          ...(preset ? { preset } : {}),
+          ...(amount !== null ? { amount } : {}),
+          ...(Object.keys(info).length ? { info } : {}),
+          ...(duplicates ? { duplicates } : {}),
+        });
+        return jsonResult({
+          imported: done.imported,
+          ...(done.duplicates.length ? { duplicates: done.duplicates } : {}),
+          ...(done.failed.length ? { failed: done.failed } : {}),
         });
       },
     }),

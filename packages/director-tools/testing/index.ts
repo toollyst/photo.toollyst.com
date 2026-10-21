@@ -575,6 +575,43 @@ export function createMemoryWindow(
         open: open.includes(work.id),
       }));
     },
+    async importPhotos(_context, files, { preset, info, duplicates }) {
+      if (
+        preset &&
+        !window.developPresets_.some((each) => each.name === preset)
+      ) {
+        throw new Error(`There is no preset named "${preset}".`);
+      }
+      const imported: { workId: string; name: string }[] = [];
+      const twice: string[] = [];
+      for (const file of files) {
+        if (
+          !duplicates &&
+          window.recent.some((work) => work.name === file.name)
+        ) {
+          twice.push(file.name);
+          continue;
+        }
+        const id = `work-${window.recent.length + 1}`;
+        const now = Date.now();
+        window.recent.unshift({
+          id,
+          name: file.name,
+          editedAt: now,
+          createdAt: now,
+          editedBy: null,
+          width: 640,
+          height: 480,
+          open: false,
+          photo: 'file',
+          edited: Boolean(preset),
+          info: changeInfo(NO_INFO, info ?? {}),
+          file: null,
+        });
+        imported.push({ workId: id, name: file.name });
+      }
+      return { imported, duplicates: twice, failed: [] };
+    },
     async openRecent(_context, workId) {
       const work = window.recent.find((each) => each.id === workId);
       if (!work) throw new Error(`There is no work ${workId}.`);

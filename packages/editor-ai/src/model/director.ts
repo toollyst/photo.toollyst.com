@@ -32,6 +32,7 @@ import {
   duplicatePhoto,
   exportPresets,
   findPeopleInPhotos,
+  importPhotos,
   installedFonts,
   isAudioFile,
   isFontFile,
@@ -427,6 +428,32 @@ const documentDeps: DocumentDeps = {
         : 'It is in Recent.',
     });
     return { id: copy, open };
+  },
+  async importPhotos(context, files, options) {
+    const done = await importPhotos(
+      files.map(
+        ({ name, mimeType, data }) =>
+          new File(
+            [Uint8Array.from(atob(data), (char) => char.charCodeAt(0))],
+            name,
+            // Its time on the agent's side isn't known: duplicates go by
+            // name and size.
+            { type: mimeType, lastModified: 0 },
+          ),
+      ),
+      options,
+    );
+    if (done.imported.length) {
+      toast.add({
+        title: `${context.caller.client.name} imported ${done.imported.length === 1 ? 'a photo' : `${done.imported.length} photos`}`,
+        description: 'They are in Recent.',
+      });
+    }
+    return {
+      imported: done.imported.map(({ id, name }) => ({ workId: id, name })),
+      duplicates: done.duplicates,
+      failed: done.failed,
+    };
   },
   async openRecent(context, workId) {
     const opened = await openWork(workId);

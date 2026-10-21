@@ -1,5 +1,5 @@
 import { renderEngine, type Size } from '@photo/engine';
-import { createImageAsset } from '../../../shared/lib/image';
+import { createImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 import { provideModelsToEngine } from '../../../shared/models';
 import { localFonts } from '../../../shared/platform';
 
@@ -54,4 +54,13 @@ export async function createPhoto(
     },
     original: info.original,
   };
+}
+
+/**
+ * Lets go of a photo made by `createPhoto` and never added (one kept
+ * straight away, as an import does): its pixels in the worker and here.
+ */
+export function discardPhoto(photo: Photo) {
+  renderEngine.close(photo.id);
+  releaseImageAsset(photo.source);
 }

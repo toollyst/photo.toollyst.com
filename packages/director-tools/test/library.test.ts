@@ -630,3 +630,49 @@ describe('syncing settings', () => {
     expect(window.autoSync_).toBeNull();
   });
 });
+
+describe('importing photos', () => {
+  test('brings photos into Recent with keywords, leaving out a duplicate', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const data = btoa('not really a photo');
+    const done = await call('import_photos', {
+      files: [
+        { name: 'IMG_1.jpg', mimeType: 'image/jpeg', data },
+        { name: 'rooftop.jpg', mimeType: 'image/jpeg', data },
+      ],
+      preset: null,
+      amount: null,
+      addKeywords: ['trip'],
+      creator: 'Sangwon',
+      copyright: null,
+      rating: 3,
+      duplicates: null,
+    });
+    expect(done.data).toEqual({
+      imported: [{ workId: expect.any(String), name: 'IMG_1.jpg' }],
+      duplicates: ['rooftop.jpg'],
+    });
+    const listed = await call('list_recent', {
+      name: 'IMG_1',
+      filter: null,
+      collection: null,
+      limit: null,
+    });
+    expect(listed.data).toMatchObject({
+      works: [{ name: 'IMG_1.jpg', rating: 3, keywords: ['trip'] }],
+    });
+    const wrong = await call('import_photos', {
+      files: [{ name: 'a.jpg', mimeType: 'image/jpeg', data: 'data:xx' }],
+      preset: null,
+      amount: null,
+      addKeywords: null,
+      creator: null,
+      copyright: null,
+      rating: null,
+      duplicates: null,
+    });
+    expect(wrong.result.isError).toBe(true);
+    expect(wrong.text).toMatch(/not base64/);
+  });
+});

@@ -893,6 +893,11 @@ const CAPABILITIES: {
   },
   { what: 'open a work edited before', tool: 'open_recent', names: ['workId'] },
   {
+    what: 'import photos into Recent with a develop preset and metadata, duplicates left out',
+    tool: 'import_photos',
+    names: ['files', 'preset', 'addKeywords', 'duplicates'],
+  },
+  {
     what: 'find works by stars, flag, label, keywords, camera, days, a collection',
     tool: 'list_recent',
     names: ['filter', 'collection', 'minRating', 'takenFrom'],

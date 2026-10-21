@@ -206,6 +206,27 @@ export type RecentWorks = {
     context: ToolContext,
     workId: string,
   ): Promise<{ photoId: string } | { waiting: string }>;
+  /**
+   * Lightroom's Import: photos the agent brings (base64) into Recent as
+   * works, none opened, a develop preset (by name, `amount` %) and what is
+   * said of them put on as they come in; files a work has already left
+   * out unless `duplicates`. Throws when works aren't kept or there is no
+   * such preset.
+   */
+  importPhotos(
+    context: ToolContext,
+    files: { name: string; mimeType: string; data: string }[],
+    options: {
+      preset?: string;
+      amount?: number;
+      info?: InfoChange;
+      duplicates?: boolean;
+    },
+  ): Promise<{
+    imported: { workId: string; name: string }[];
+    duplicates: string[];
+    failed: string[];
+  }>;
 };
 
 /**

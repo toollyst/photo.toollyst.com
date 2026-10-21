@@ -392,6 +392,11 @@ export {
   runFeature,
   useFeatures,
 } from './widgets/features';
+export {
+  type ImportOptions,
+  type ImportResult,
+  importPhotos,
+} from './widgets/import-photos';
 // The photo's stage: what is picked, dragged and shown for the selection.
 export {
   type StageEdit,
