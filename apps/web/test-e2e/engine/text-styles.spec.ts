@@ -1,3 +1,4 @@
+import { EN_US_EXCEPTIONS, EN_US_PATTERNS } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
@@ -207,6 +208,76 @@ test('justified lines reach the box’s right edge', async ({ page }) => {
   expect(justified?.right ?? 0).toBeGreaterThan(352);
   expect(justified?.right ?? 0).toBeGreaterThan(left?.right ?? 0);
   expect(justified?.left).toBe(left?.left);
+});
+
+test('glyph scaling narrows the letters, letter spacing sets them apart', async ({
+  page,
+}) => {
+  await poster(page);
+  const text = await addLayer(page, 'layer:text', {
+    text: 'HHHH',
+    color: '#ffffff',
+    size: 10,
+    position: 'free',
+    fit: 'wrap',
+    align: 'left',
+    placement: box(0.1, 0.1, 0.8, 0.8),
+  });
+  const id = text.stepId as string;
+  const width = (ink: Ink | null) => (ink ? ink.right - ink.left : 0);
+  const plain = width((await inkNow(page)).box);
+  await setValues(page, id, { glyphScalingDesired: 50 });
+  const narrow = width((await inkNow(page)).box);
+  expect(narrow).toBeGreaterThan(plain * 0.4);
+  expect(narrow).toBeLessThan(plain * 0.6);
+  await setValues(page, id, {
+    glyphScalingDesired: 100,
+    letterSpacingDesired: 100,
+  });
+  // Three spaces' room more between four letters.
+  expect(width((await inkNow(page)).box)).toBeGreaterThan(plain * 1.2);
+});
+
+test('hyphenated, a word too long for its line breaks where English allows', async ({
+  page,
+}) => {
+  // The patterns as jsDelivr serves them.
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/gh/hyphenation/**', (route) =>
+      route.fulfill({
+        contentType: 'text/plain',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: route.request().url().endsWith('.hyp.txt')
+          ? EN_US_EXCEPTIONS
+          : EN_US_PATTERNS,
+      }),
+    );
+  await poster(page);
+  // "photography" is wider than the box; "photog-" and "raphy" are not.
+  const text = await addLayer(page, 'layer:text', {
+    text: 'photography',
+    color: '#ffffff',
+    size: 10,
+    position: 'free',
+    fit: 'wrap',
+    align: 'left',
+    placement: box(0.1, 0.1, 0.3, 0.6),
+  });
+  const broken = async () =>
+    (
+      ((await call(page, 'check', { photoId: null }, 'ask')).findings ??
+        []) as { issue: string }[]
+    ).some((finding) => finding.issue === 'broken-word');
+  expect(await broken()).toBe(true);
+  const whole = (await inkNow(page)).box;
+  await setValues(page, text.stepId as string, { hyphenate: true });
+  // The patterns load on each thread for the next measure.
+  await expect.poll(broken).toBe(false);
+  const hyphenated = (await inkNow(page)).box;
+  // Two lines either way; the first now ends in a hyphen, not a letter cut.
+  expect(hyphenated?.bottom).toBeGreaterThan(whole?.top ?? 0);
+  expect(hyphenated).not.toEqual(whole);
 });
 
 test('in Google fonts, an SVG keeps each color’s letters as vectors', async ({
