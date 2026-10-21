@@ -17,7 +17,11 @@ import {
   type WorkSource,
   worksKept,
 } from '../../../entities/work';
-import { isPhotoFile, readPhotoFile } from '../../../features/open-photo';
+import {
+  isPhotoFile,
+  pickPhotoFolder,
+  readPhotoFile,
+} from '../../../features/open-photo';
 import { developPreset, keepNewWork } from '../../../features/works';
 import { importedAlready } from '../lib/duplicates';
 
@@ -71,7 +75,7 @@ function prepared(
  * works aren't kept on this device, or no preset has that name.
  */
 export async function importPhotos(
-  files: Iterable<File>,
+  files: Iterable<File> | AsyncIterable<File>,
   { preset: asked, amount = 100, info, duplicates = false }: ImportOptions = {},
 ): Promise<ImportResult> {
   if (!worksKept()) {
@@ -88,7 +92,7 @@ export async function importPhotos(
     ? []
     : (await listWorkRecords()).map((record) => record.source);
   const result: ImportResult = { imported: [], duplicates: [], failed: [] };
-  for (const file of files) {
+  for await (const file of files) {
     if (!isPhotoFile(file)) {
       result.failed.push(file.name);
       continue;
@@ -131,4 +135,23 @@ export async function importPhotos(
     }
   }
   return result;
+}
+
+/**
+ * Brings in the photos of a folder the person picks, its subfolders too
+ * unless `subfolders` is false. Null when they cancel.
+ */
+export async function importFolder({
+  subfolders = true,
+  ...options
+}: ImportOptions & {
+  subfolders?: boolean;
+} = {}): Promise<ImportResult | null> {
+  if (!worksKept()) {
+    throw new Error(
+      'Recent is turned off on this device: turn it on to import.',
+    );
+  }
+  const files = await pickPhotoFolder({ subfolders });
+  return files.length ? importPhotos(files, options) : null;
 }

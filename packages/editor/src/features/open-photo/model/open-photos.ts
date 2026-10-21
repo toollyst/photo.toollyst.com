@@ -4,6 +4,7 @@ import {
   type Size,
   type SwatchEntry,
 } from '@photo/engine';
+import { byPath, inPickedFolder } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import {
   createPhoto,
@@ -381,17 +382,23 @@ function announceScaled(scaled: Scaled[]) {
   });
 }
 
-/** What the pickers offer: every file that opens. */
-const OPENABLE_EXTENSIONS = [
+/** Photo files (`isPhotoFile`) by their names. */
+const PHOTO_EXTENSIONS = [
   '.jpg',
   '.jpeg',
   '.png',
   '.webp',
+  '.avif',
   '.heic',
   '.heif',
   '.tif',
   '.tiff',
   ...RAW_EXTENSIONS,
+];
+
+/** What the pickers offer: every file that opens. */
+const OPENABLE_EXTENSIONS = [
+  ...PHOTO_EXTENSIONS,
   '.svg',
   '.psd',
   '.mp4',
@@ -440,6 +447,30 @@ export async function pickPhotoFiles({
       : OPENABLE_IMAGE_ACCEPT,
     multiple,
   });
+}
+
+/**
+ * The photos of a folder the person picks (Lightroom's Import from a
+ * folder), in its subfolders too when `subfolders`: the device's folder
+ * picker where picking lets it find them again, else the page's folder
+ * input. Empty when they cancel.
+ */
+export async function pickPhotoFolder({
+  subfolders = true,
+}: {
+  subfolders?: boolean;
+} = {}): Promise<File[]> {
+  const options = { extensions: PHOTO_EXTENSIONS, subfolders };
+  try {
+    const picked = await photoSources().pickFolder(options);
+    if (picked) return picked;
+  } catch {
+    // The device's picker failed: the page's own still works.
+  }
+  const files = await pickFiles({ accept: '', multiple: true, folder: true });
+  return files
+    .filter((file) => inPickedFolder(file.webkitRelativePath, options))
+    .sort((a, b) => byPath(a.webkitRelativePath, b.webkitRelativePath));
 }
 
 export async function openPhotosFromPicker(): Promise<string[]> {

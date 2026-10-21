@@ -395,6 +395,7 @@ export {
 export {
   type ImportOptions,
   type ImportResult,
+  importFolder,
   importPhotos,
 } from './widgets/import-photos';
 // The photo's stage: what is picked, dragged and shown for the selection.

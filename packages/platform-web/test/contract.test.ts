@@ -7,6 +7,7 @@ import {
 import { createWebDocumentFiles } from '../src/document-files';
 import {
   createWebPhotoSources,
+  type FolderHandle,
   type HandleStore,
   type PhotoHandle,
 } from '../src/photo-sources';
@@ -60,9 +61,34 @@ photoSourcesContract('web', () => {
     delete: async (ref) => void kept.delete(ref),
   };
   let next: PhotoHandle[] = [];
+  let nextFolder: FolderHandle | null = null;
   const sources = createWebPhotoSources({
     store,
     picker: () => async () => next,
+    folderPicker: () => async () => {
+      if (!nextFolder) throw new DOMException('Closed.', 'AbortError');
+      return nextFolder;
+    },
+  });
+  // A folder of handles over the disk, its subfolders made from the paths.
+  const folderOf = (
+    name: string,
+    paths: string[],
+    at: string,
+  ): FolderHandle => ({
+    kind: 'directory',
+    name,
+    async *values() {
+      const names = new Set(paths.map((path) => path.split('/')[0]));
+      for (const each of names) {
+        const inside = paths
+          .filter((path) => path.startsWith(`${each}/`))
+          .map((path) => path.slice(each.length + 1));
+        yield inside.length
+          ? folderOf(each, inside, `${at}/${each}`)
+          : handleOf(`${at}/${each}`);
+      }
+    },
   });
   const paths = new WeakMap<File, string>();
   let count = 0;
@@ -76,6 +102,22 @@ photoSourcesContract('web', () => {
         (await sources.pick({ extensions: ['.jpg'], multiple: false })) ?? [];
       paths.set(file, path);
       return file;
+    },
+    nextFolder(files) {
+      const [name] = files[0]?.path.split('/') ?? ['folder'];
+      const root = `/folder${++count}`;
+      for (const { path, data } of files) {
+        disk.set(`${root}/${path}`, {
+          name: path.split('/').at(-1) ?? path,
+          data,
+          allowed: true,
+        });
+      }
+      nextFolder = folderOf(
+        name,
+        files.map(({ path }) => path.slice(name.length + 1)),
+        `${root}/${name}`,
+      );
     },
     async change(file, data) {
       const entry = disk.get(paths.get(file) ?? '');

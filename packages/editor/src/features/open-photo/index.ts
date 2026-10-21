@@ -21,6 +21,7 @@ export {
   openPhotoFiles,
   openPhotosFromPicker,
   pickPhotoFiles,
+  pickPhotoFolder,
   readPhotoFile,
 } from './model/open-photos';
 export {

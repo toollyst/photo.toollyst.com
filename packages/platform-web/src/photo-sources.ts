@@ -1,4 +1,5 @@
 import type { PhotoRef, PhotoSources } from '@photo/platform';
+import { byPath, inPickedFolder } from '@photo/platform';
 
 /**
  * A file handle as this needs it (the File System Access API): Chromium
@@ -66,6 +67,42 @@ const pagePicker = (): Picker | null => {
   return picker ? picker.bind(window) : null;
 };
 
+/** A folder's handle as this needs it: its name and what is in it. */
+export type FolderHandle = {
+  kind: 'directory';
+  name: string;
+  values(): AsyncIterable<PhotoHandle | FolderHandle>;
+};
+
+type FolderPicker = (options: { mode: 'read' }) => Promise<FolderHandle>;
+
+/** The page's File System Access folder picker, where the browser has one. */
+const pageFolderPicker = (): FolderPicker | null => {
+  if (typeof window === 'undefined') return null;
+  const picker = (window as { showDirectoryPicker?: FolderPicker })
+    .showDirectoryPicker;
+  return picker ? picker.bind(window) : null;
+};
+
+/** The files of a folder that `pickFolder` hands out, with their paths. */
+async function filesIn(
+  folder: FolderHandle,
+  options: { extensions: string[]; subfolders: boolean },
+  path = folder.name,
+): Promise<{ path: string; handle: PhotoHandle }[]> {
+  const found: { path: string; handle: PhotoHandle }[] = [];
+  for await (const entry of folder.values()) {
+    const at = `${path}/${entry.name}`;
+    if (entry.kind === 'directory') {
+      if (options.subfolders)
+        found.push(...(await filesIn(entry, options, at)));
+    } else if (inPickedFolder(at, options)) {
+      found.push({ path: at, handle: entry as PhotoHandle });
+    }
+  }
+  return found;
+}
+
 type DropItem = DataTransferItem & {
   getAsFileSystemHandle?(): Promise<PhotoHandle | null>;
 };
@@ -84,9 +121,11 @@ const isFileHandle = (handle: unknown): handle is PhotoHandle =>
 export function createWebPhotoSources({
   store = createIndexedDbHandleStore(),
   picker = pagePicker,
+  folderPicker = pageFolderPicker,
 }: {
   store?: HandleStore;
   picker?: () => Picker | null;
+  folderPicker?: () => FolderPicker | null;
 } = {}): PhotoSources & {
   /** Ties a file to the handle it came from (the installed app's launch queue). */
   hold(file: File, handle: PhotoHandle): void;
@@ -117,6 +156,21 @@ export function createWebPhotoSources({
         if ((error as Error).name === 'AbortError') return [];
         throw error;
       }
+    },
+    async pickFolder(options) {
+      const show = folderPicker();
+      if (!show) return null;
+      let folder: FolderHandle;
+      try {
+        folder = await show({ mode: 'read' });
+      } catch (error) {
+        // The person closed the picker.
+        if ((error as Error).name === 'AbortError') return [];
+        throw error;
+      }
+      const found = await filesIn(folder, options);
+      found.sort((a, b) => byPath(a.path, b.path));
+      return Promise.all(found.map(({ handle }) => fromHandle(handle)));
     },
     dropped(transfer) {
       const files = [...transfer.files];

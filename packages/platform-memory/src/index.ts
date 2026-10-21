@@ -18,7 +18,7 @@ import type {
   PhotoSources,
   Settings,
 } from '@photo/platform';
-import { openedFilesQueue } from '@photo/platform';
+import { byPath, inPickedFolder, openedFilesQueue } from '@photo/platform';
 
 /** Settings kept in memory, for tests and for running without a platform. */
 export function createMemorySettings(): Settings {
@@ -325,6 +325,8 @@ export function createMemoryPhotoSources(): {
   change(file: File, data: Uint8Array): Promise<void>;
   remove(file: File): Promise<void>;
   revoke(file: File): Promise<void>;
+  /** The folder `pickFolder` hands out next, its files by their paths. */
+  nextFolder(files: { path: string; data: Uint8Array }[]): void;
 } {
   type Entry = {
     name: string;
@@ -337,6 +339,7 @@ export function createMemoryPhotoSources(): {
   const remembered = new Map<PhotoRef, string>();
   let paths = 0;
   let clock = 0;
+  let next: { path: string; data: Uint8Array }[] = [];
   const entryOf = (file: File) => {
     const path = pathOf.get(file);
     return path ? disk.get(path) : undefined;
@@ -348,6 +351,24 @@ export function createMemoryPhotoSources(): {
   return {
     sources: {
       pick: async () => null,
+      async pickFolder(options) {
+        const folder = next;
+        next = [];
+        return folder
+          .filter(({ path }) => inPickedFolder(path, options))
+          .sort((a, b) => byPath(a.path, b.path))
+          .map(({ path, data }) => {
+            const name = path.split('/').at(-1) ?? path;
+            const at = `/photos/${++paths}/${path}`;
+            const modified = ++clock;
+            disk.set(at, { name, data, modified, allowed: true });
+            const file = new File([data as Uint8Array<ArrayBuffer>], name, {
+              lastModified: modified,
+            });
+            pathOf.set(file, at);
+            return file;
+          });
+      },
       dropped: async (transfer) => [...transfer.files],
       async remember(file) {
         const path = pathOf.get(file);
@@ -395,6 +416,9 @@ export function createMemoryPhotoSources(): {
     async revoke(file) {
       const entry = entryOf(file);
       if (entry) entry.allowed = false;
+    },
+    nextFolder(files) {
+      next = files;
     },
   };
 }

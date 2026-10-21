@@ -19,6 +19,7 @@ export type { FileStore } from './file-store';
 export type { InstalledFont, LocalFonts } from './local-fonts';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
 export type { FoundPhoto, PhotoRef, PhotoSources } from './photo-sources';
+export { byPath, inPickedFolder } from './photo-sources';
 export type { Settings } from './settings';
 export type { WindowCapture, WindowPicture } from './window-capture';
 

@@ -107,6 +107,8 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     photos: {
       // The page's file input picks: its files have paths.
       pick: async () => null,
+      // The page's folder input picks: its files have paths too.
+      pickFolder: async () => null,
       dropped: async (transfer) => [...transfer.files],
       remember: (file) =>
         bridge().photos.remember(file, paths.get(file) ?? null),

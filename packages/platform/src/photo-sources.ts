@@ -34,6 +34,18 @@ export interface PhotoSources {
     multiple: boolean;
   }): Promise<File[] | null>;
   /**
+   * The photos in a folder the person picks with the system's folder picker
+   * (Lightroom's Import from a folder), each found again later as a picked
+   * one is: those whose names end in one of `extensions`, in the folder's
+   * subfolders too when `subfolders`, in order of their paths. Null when
+   * the device has no such picker: the page's folder input picks then. An
+   * empty list when the person cancels.
+   */
+  pickFolder(options: {
+    extensions: string[];
+    subfolders: boolean;
+  }): Promise<File[] | null>;
+  /**
    * The files of a drop. Call it in the drop event itself, before anything
    * awaits: a browser hands out the files' handles only then.
    */
@@ -53,3 +65,23 @@ export interface PhotoSources {
   /** Lets the reference go; fine when it is unknown. */
   forget(ref: PhotoRef): Promise<void>;
 }
+
+/**
+ * Whether a file at `path` in a picked folder (its first part the folder's
+ * own name, as "trip/day 2/beach.jpg") is one `pickFolder` hands out.
+ */
+export function inPickedFolder(
+  path: string,
+  { extensions, subfolders }: { extensions: string[]; subfolders: boolean },
+): boolean {
+  const parts = path.split('/').filter(Boolean);
+  if (!subfolders && parts.length > 2) return false;
+  const name = (parts.at(-1) ?? '').toLowerCase();
+  // Hidden files (a Mac's "._beach.jpg") are not photos.
+  if (name.startsWith('.')) return false;
+  return extensions.some((extension) => name.endsWith(extension.toLowerCase()));
+}
+
+/** Paths in the order a person reads them: "IMG_2" before "IMG_10". */
+export const byPath = (a: string, b: string) =>
+  a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });

@@ -20,6 +20,12 @@ export type PhotoSourcesUnderTest = {
    * does (the desktop app).
    */
   revoke?(file: File): Promise<void>;
+  /**
+   * The folder the device's folder picker hands out next: its files by
+   * their paths in it ("trip/day 1/beach.jpg" is in a subfolder). Missing
+   * where the device has no folder picker (`pickFolder` is null).
+   */
+  nextFolder?(files: { path: string; data: Uint8Array }[]): void;
 };
 
 const bytes = (...values: number[]) => new Uint8Array(values);
@@ -84,6 +90,34 @@ export function photoSourcesContract(
     it('knows nothing of a reference it never gave out', async () => {
       const { sources } = await make();
       expect(await sources.open('never-given')).toBe('missing');
+    });
+
+    it('picks the photos of a folder, its subfolders when asked, each found again', async () => {
+      const { sources, nextFolder } = await make();
+      const folder = [
+        { path: 'trip/c.jpg', data: bytes(3) },
+        { path: 'trip/notes.txt', data: bytes(0) },
+        { path: 'trip/a.JPG', data: bytes(1) },
+        { path: 'trip/day 2/b.jpg', data: bytes(2) },
+      ];
+      const options = { extensions: ['.jpg'], subfolders: false };
+      if (!nextFolder) {
+        expect(await sources.pickFolder(options)).toBeNull();
+        return;
+      }
+      nextFolder(folder);
+      const top = await sources.pickFolder(options);
+      expect(top?.map((file) => file.name)).toEqual(['a.JPG', 'c.jpg']);
+      nextFolder(folder);
+      const all = await sources.pickFolder({ ...options, subfolders: true });
+      expect(all?.map((file) => file.name)).toEqual([
+        'a.JPG',
+        'c.jpg',
+        'b.jpg',
+      ]);
+      const ref = await sources.remember((all ?? [])[2]);
+      if (!ref) throw new Error('Not remembered.');
+      expect(await read(await sources.open(ref))).toEqual([2]);
     });
 
     it('asks the person before reading again where the device wants it', async () => {
