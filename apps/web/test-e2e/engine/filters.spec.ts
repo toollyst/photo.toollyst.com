@@ -79,6 +79,40 @@ test('spin, zoom, surface and lens blurs each change the picture', async ({
   expect(outside).toEqual([0, 0, 0]);
 });
 
+test('a lens blur spreads a point through its iris: a triangle points, a ring is hollow', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#000000');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: box(0.49, 0.49, 0.02, 0.02),
+  });
+  // 20 px round: a tenth of the shorter side.
+  const { stepId } = (await addLayer(page, 'layer:blur', {
+    method: 'lens',
+    radius: 10,
+    blades: '3',
+  })) as { stepId: string };
+  const [corner, side] = await colorsAt(page, [
+    [0.575, 0.5],
+    [0.41, 0.5],
+  ]);
+  // A corner to the right, a flat side to the left.
+  expect(corner[0]).toBeGreaterThan(10);
+  expect(side[0]).toBeLessThan(3);
+  await setValues(page, stepId, { blades: '0', bokeh: 'plain' });
+  const [plain] = await colorsAt(page, [[0.5, 0.5]]);
+  await setValues(page, stepId, { blades: '0', bokeh: 'ring' });
+  const [hollow, rim] = await colorsAt(page, [
+    [0.5, 0.5],
+    [0.585, 0.5],
+  ]);
+  expect(hollow[0]).toBeLessThan(plain[0] / 2);
+  expect(rim[0]).toBeGreaterThan(hollow[0] * 2);
+});
+
 test('distort bends the middle and leaves the corners', async ({ page }) => {
   await block(page);
   const corner: [number, number] = [0.01, 0.02];
