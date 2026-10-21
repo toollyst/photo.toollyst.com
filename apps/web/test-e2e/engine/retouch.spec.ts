@@ -104,6 +104,69 @@ for (const [kind, how] of [
   });
 }
 
+test('content-aware fill takes texture only from its sampling area', async ({
+  page,
+}) => {
+  // Red on the left, blue on the right, a green spot in the red.
+  await canvas(page, '#ff0000', {
+    shape: 'rect',
+    fill: '#0000ff',
+    box: [0.5, 0, 0.5, 1],
+  });
+  await callTool(
+    page,
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: {
+        shape: 'ellipse',
+        fill: '#00ff00',
+        placement: { x: 0.2, y: 0.4, width: 0.1, height: 0.2, rotation: 0 },
+      },
+      layerId: null,
+    },
+    'auto',
+  );
+  const { stepId } = (
+    await retouch(page, { kind: 'fill', box: [0.15, 0.33, 0.2, 0.34] })
+  ).data;
+  // All around: the red round it.
+  expect(near((await colorsAt(page, [[0.25, 0.5]]))[0], [255, 0, 0])).toBe(
+    true,
+  );
+  // Only where painted, on the blue: blue.
+  await callTool(
+    page,
+    'set_values',
+    {
+      photoId: null,
+      stepId,
+      values: {
+        sampling: 'include',
+        samplingStrokes: [
+          {
+            points: [0.75, 0.2, 0.75, 0.8],
+            size: 20,
+            erase: false,
+            color: null,
+            soft: null,
+          },
+        ],
+      },
+      props: null,
+    },
+    'auto',
+  );
+  const [filled, painted] = await colorsAt(page, [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ]);
+  expect(near(filled, [0, 0, 255])).toBe(true);
+  // What is painted only says where to sample: it stays as it was.
+  expect(near(painted, [0, 0, 255])).toBe(true);
+});
+
 test('the remove model fills things far apart each from what is round it', async ({
   page,
 }) => {
