@@ -1132,6 +1132,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'global-light',
+    name: 'Global light',
+    description:
+      'Where the light comes from for every layer effect set to use it: drop and inner shadows, bevels.',
+    on: 'photo',
+    group: 'effects',
+    use: 'bar',
+  },
+  {
     id: 'graphic-style',
     name: 'Graphic style',
     description:

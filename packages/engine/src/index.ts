@@ -695,6 +695,8 @@ export { DASH_KEYS, strokeGradientOf } from './layers/stroke';
 export {
   type BevelStyle,
   blendIfOf,
+  GLOBAL_LIGHT,
+  GLOBAL_LIGHT_VALUES,
   type GlowStyle,
   type GradientStyle,
   isStyled,

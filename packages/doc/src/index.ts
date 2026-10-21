@@ -367,6 +367,12 @@ export {
   trackPlace,
 } from './geotag';
 export {
+  type GlobalLight,
+  globalLightOf,
+  setGlobalLight,
+  withGlobalLight,
+} from './global-light';
+export {
   addMeshLines,
   changeMeshPoint,
   createGradientMesh,

@@ -122,6 +122,7 @@ import {
   saveComp,
   setClipSpeed,
   setColorSettings,
+  setGlobalLight,
   setGrid,
   setInstalledFont,
   setKey,
@@ -627,6 +628,8 @@ export type FeatureInputs = {
     | { name?: string }
     | ({ art: string } & PatternFill)
     | ({ picture: string } & PatternFill);
+  /** Where the document's light comes from; what is left out stays. */
+  'global-light': { angle?: number; altitude?: number };
   'graphic-style':
     | { define: true; id?: string; name?: string }
     | { apply: string; merge?: boolean }
@@ -910,6 +913,8 @@ const RUNNERS: Runners = {
   grid: ({ photo }, grid) => edit(photo.id, (now) => setGrid(now, grid)),
   'document-settings': ({ photo }, change) =>
     edit(photo.id, (now) => setMeasure(now, change)),
+  'global-light': ({ photo }, change) =>
+    edit(photo.id, (now) => setGlobalLight(now, change)),
   'color-settings': ({ photo }, change) =>
     edit(photo.id, (now) => setColorSettings(now, change)),
   'perspective-grid': ({ photo }, change) =>

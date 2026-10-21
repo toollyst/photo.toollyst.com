@@ -110,6 +110,9 @@ export const engine: Messages = {
   'Shadow color': '그림자 색',
   'Shadow opacity': '그림자 불투명도',
   'Shadow angle': '그림자 각도',
+  'Use global light': '전체 조명 사용',
+  'Its light comes from where every layer’s does: changing one changes them all.':
+    '빛이 모든 레이어와 같은 곳에서 옵니다. 하나를 바꾸면 모두 바뀝니다.',
   'Where the light comes from: 120° is the top left, so the shadow falls down and to the right.':
     '빛이 오는 방향입니다. 120°는 왼쪽 위라서 그림자가 오른쪽 아래로 집니다.',
   'Shadow distance': '그림자 거리',

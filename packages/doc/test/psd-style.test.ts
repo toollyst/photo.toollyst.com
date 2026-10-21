@@ -326,6 +326,62 @@ describe('a Photoshop file’s layer effects', () => {
   });
 });
 
+describe('a Photoshop file’s global light', () => {
+  it('lights the effects that use it, both ways through ag-psd', () => {
+    const bytes = writePsdUint8Array({
+      ...FILE,
+      imageResources: { globalAngle: 30, globalAltitude: 50 },
+      children: [
+        {
+          ...square(),
+          effects: {
+            dropShadow: [{ enabled: true, angle: 120, useGlobalLight: true }],
+            bevel: {
+              enabled: true,
+              angle: 90,
+              useGlobalLight: true,
+              size: { units: 'Pixels', value: 5 },
+            },
+            innerShadow: [{ enabled: true, angle: 75 }],
+          },
+        } as never,
+      ],
+    } as never);
+    const read = readPsd(bytes, {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as PsdFile;
+    const made = imported(read);
+    expect(made.light).toEqual({ angle: 30, altitude: 50 });
+    expect(made.steps[0].values).toMatchObject({
+      styleShadowAngle: 30,
+      styleShadowGlobal: true,
+      styleBevelAngle: 30,
+      styleBevelAltitude: 50,
+      styleBevelGlobal: true,
+      // Its own light, as the file says.
+      styleInnerShadowAngle: 75,
+      styleInnerShadowGlobal: false,
+    });
+    const effects = styleToPsd(layerStyle(made.steps[0].values) ?? {}, FILE);
+    expect(effects.dropShadow?.[0].useGlobalLight).toBe(true);
+    expect(effects.bevel?.useGlobalLight).toBe(true);
+    expect(effects.innerShadow?.[0].useGlobalLight).toBe(false);
+  });
+
+  it('is none when no effect that came in uses it', () => {
+    const made = imported({
+      ...FILE,
+      imageResources: { globalAngle: 30, globalAltitude: 50 },
+      children: [
+        square({ effects: { dropShadow: [{ enabled: true, angle: 10 }] } }),
+      ],
+    });
+    expect(made.light).toBeUndefined();
+    expect(made.steps[0].values.styleShadowAngle).toBe(10);
+  });
+});
+
 describe('psdExportPlan', () => {
   /** A text layer whose board has a drop shadow and a stroke. */
   function styled(): PhotoDocument {

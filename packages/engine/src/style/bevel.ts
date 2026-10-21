@@ -37,6 +37,8 @@ export type BevelStyle = {
   /** The contour of the bevel's sides, and of its light (gloss). */
   contour: string;
   gloss: string;
+  /** Its light is the document's (Photoshop's Use Global Light). */
+  global?: boolean;
 };
 
 export type SatinStyle = {

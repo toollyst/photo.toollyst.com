@@ -1,6 +1,7 @@
 import {
   blendIfToPsd,
   blendToPsd,
+  globalLightOf,
   type PsdExportLayer,
   type PsdLayer,
   psdExportPlan,
@@ -102,6 +103,11 @@ export async function psdFile(
   const bytes = withPsdChannels(
     library.writePsdUint8Array({
       ...size,
+      // The light its effects using the document's share.
+      imageResources: {
+        globalAngle: globalLightOf(photo).angle,
+        globalAltitude: globalLightOf(photo).altitude,
+      },
       children,
       imageData: composite
         ? await pixelsOf(composite.blob, size, {

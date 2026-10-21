@@ -135,6 +135,9 @@ export const features: Messages = {
   'A grid over the canvas to line things up on and snap to.':
     '캔버스 위에 맞추고 붙일 격자를 둡니다.',
   'Units and resolution': '단위와 해상도',
+  'Global light': '전체 조명',
+  'Where the light comes from for every layer effect set to use it: drop and inner shadows, bevels.':
+    '전체 조명을 쓰는 모든 레이어 효과(드롭·내부 그림자, 경사)의 빛이 오는 방향입니다.',
   'What the canvas is measured in, the pixels an inch for print and exported files, the bleed past where it is cut, and snapping.':
     '캔버스를 재는 단위, 인쇄와 내보낸 파일의 인치당 픽셀, 재단선 밖의 도련, 붙기를 정합니다.',
   'Color settings': '색상 설정',

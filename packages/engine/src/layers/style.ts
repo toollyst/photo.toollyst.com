@@ -95,6 +95,15 @@ const angle = (
     visible,
   });
 
+/** Ties an effect's light to the document's (Photoshop's Use Global Light). */
+const globalLight = (visible: (values: Record<string, unknown>) => boolean) =>
+  prop.boolean({
+    label: 'Use global light',
+    hint: 'Its light comes from where every layer’s does: changing one changes them all.',
+    default: false,
+    visible,
+  });
+
 const spread = (
   label: string,
   visible: (values: Record<string, unknown>) => boolean,
@@ -311,6 +320,7 @@ export const STYLE_PROPS = {
   }),
   styleShadowOpacity: opacity('Shadow opacity', 60, shadow),
   styleShadowAngle: angle('Shadow angle', shadow),
+  styleShadowGlobal: globalLight(shadow),
   styleShadowDistance: percent('Shadow distance', DISTANCE_HINT, 1, 20, shadow),
   styleShadowSize: percent('Shadow size', SIZE_HINT, 1.5, 20, shadow),
   styleShadowSpread: spread('Shadow spread', shadow),
@@ -363,6 +373,7 @@ export const STYLE_PROPS = {
   }),
   styleInnerShadowOpacity: opacity('Inner shadow opacity', 75, innerShadow),
   styleInnerShadowAngle: angle('Inner shadow angle', innerShadow),
+  styleInnerShadowGlobal: globalLight(innerShadow),
   styleInnerShadowDistance: percent(
     'Inner shadow distance',
     DISTANCE_HINT,
@@ -742,6 +753,7 @@ export const STYLE_PROPS = {
     slider: true,
     visible: bevel,
   }),
+  styleBevelGlobal: globalLight(bevel),
   styleBevelHighlight: prop.color({
     label: 'Highlight color',
     default: '#ffffff',
@@ -910,6 +922,8 @@ export type ShadowStyle = {
   contour: string;
   /** A drop shadow's: none shows through what is on the layer. */
   knockout?: boolean;
+  /** Its light is the document's (Photoshop's Use Global Light). */
+  global?: boolean;
   /** 0–100: specks of it left out. */
   noise?: number;
 };
@@ -1014,6 +1028,7 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       contour: v.styleShadowContour,
       knockout: v.styleShadowKnockout,
       ...noisy(v.styleShadowNoise),
+      ...(v.styleShadowGlobal ? { global: true } : {}),
     };
   }
   if (v.styleGlow && v.styleGlowOpacity > 0) {
@@ -1047,6 +1062,7 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       blend: v.styleInnerShadowBlend,
       contour: v.styleInnerShadowContour,
       ...noisy(v.styleInnerShadowNoise),
+      ...(v.styleInnerShadowGlobal ? { global: true } : {}),
     };
   }
   if (v.styleInnerGlow && v.styleInnerGlowOpacity > 0) {
@@ -1181,6 +1197,7 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       shadowBlend: v.styleBevelShadowBlend,
       contour: v.styleBevelContour,
       gloss: v.styleBevelGloss,
+      ...(v.styleBevelGlobal ? { global: true } : {}),
     };
   }
   return Object.keys(style).length ? style : null;
@@ -1239,6 +1256,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleShadowContour: dropShadow.contour,
       styleShadowKnockout: dropShadow.knockout !== false,
       styleShadowNoise: dropShadow.noise ?? 0,
+      styleShadowGlobal: dropShadow.global === true,
     }),
     ...(outerGlow && {
       styleGlow: true,
@@ -1263,6 +1281,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleInnerShadowBlend: innerShadow.blend,
       styleInnerShadowContour: innerShadow.contour,
       styleInnerShadowNoise: innerShadow.noise ?? 0,
+      styleInnerShadowGlobal: innerShadow.global === true,
     }),
     ...(innerGlow && {
       styleInnerGlow: true,
@@ -1369,6 +1388,26 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleBevelShadowBlend: bevel.shadowBlend,
       styleBevelContour: bevel.contour,
       styleBevelGloss: bevel.gloss,
+      styleBevelGlobal: bevel.global === true,
     }),
   };
 }
+
+/** Where the document's light comes from when it says nothing: Photoshop's. */
+export const GLOBAL_LIGHT = { angle: 120, altitude: 30 } as const;
+
+/**
+ * The switches of the effects that can use the document's light, with the
+ * values it sets: their angle, and the bevel's altitude too.
+ */
+export const GLOBAL_LIGHT_VALUES = {
+  styleShadowGlobal: { angle: 'styleShadowAngle' },
+  styleInnerShadowGlobal: { angle: 'styleInnerShadowAngle' },
+  styleBevelGlobal: {
+    angle: 'styleBevelAngle',
+    altitude: 'styleBevelAltitude',
+  },
+} as const satisfies Record<
+  string,
+  { angle: keyof typeof STYLE_PROPS; altitude?: keyof typeof STYLE_PROPS }
+>;

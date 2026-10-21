@@ -14,6 +14,7 @@ import {
   moveGuide,
   type PhotoDocument,
   removeGuides,
+  setGlobalLight,
   setGrid,
   setMeasure,
   setPerspectiveGrid,
@@ -50,7 +51,7 @@ export function guideTools(deps: Editing): Tool[] {
       name: 'guides',
       title: 'Guides and grid',
       description:
-        'Guides (canvas pixels or units) and grid; snapping, units, resolution. "add" `guides`; "layout" columns/rows/gutter/margin; "from_layers" at `ids`’ edges; "move" `ids[0]` to `guides[0].at`; "remove" `ids` (null all); "grid" (null removes); "settings"; "perspective" sets the perspective grid (null removes; reshape `plane` puts layers on it). Returns the layout.',
+        'Guides (canvas pixels or units) and grid; snapping, units, resolution. "add" `guides`; "layout" columns/rows/gutter/margin; "from_layers" at `ids`’ edges; "move" `ids[0]` to `guides[0].at`; "remove" `ids` (null all); "grid" (null removes); "settings" (and the global light); "perspective" sets the perspective grid (null removes; reshape `plane` puts layers on it). Returns the layout.',
       scope: 'propose',
       readOnly: false,
       input: z.object({
@@ -97,6 +98,15 @@ export function guideTools(deps: Editing): Tool[] {
             bleed: Length.optional().describe(
               'Past the cut each side (PDF/X trim); 0 none.',
             ),
+            light: z
+              .object({
+                angle: z.number().min(-360).max(360).optional(),
+                altitude: z.number().min(0).max(90).optional(),
+              })
+              .optional()
+              .describe(
+                'Global light: what effects with Use global light share.',
+              ),
           })
           .nullable(),
         perspective: z
@@ -198,15 +208,22 @@ export function guideTools(deps: Editing): Tool[] {
                     : null,
                 );
               case 'settings': {
-                const { bleed, ...rest } = input.settings ?? {};
+                const { bleed, light, ...rest } = input.settings ?? {};
                 // A length in units is read at the resolution set with it.
                 const at = rest.ppi
                   ? { ...now, layout: { ...now.layout, ppi: rest.ppi } }
                   : now;
-                return setMeasure(now, {
+                const measured = setMeasure(now, {
                   ...rest,
                   bleed: pixels(at, bleed, Math.min(size.width, size.height)),
                 });
+                if (!light) return measured;
+                // The light on top, in the same edit.
+                const lit = setGlobalLight(
+                  measured ? { ...now, layout: measured.layout } : now,
+                  light,
+                );
+                return lit ?? measured;
               }
               case 'perspective':
                 return setPerspectiveGrid(now, input.perspective, size);

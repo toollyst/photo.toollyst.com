@@ -31,6 +31,7 @@ import type {
 } from './document';
 import { keptOf, validSelection } from './edit';
 import type { ScreenScale } from './export-settings';
+import { lightOf } from './global-light';
 import { graphicLook } from './graphic-style';
 import { cleanParents } from './read';
 
@@ -324,6 +325,7 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...colorOf(kept.color),
     ...countsOf(kept.counts),
     ...slicesOf(kept.slices, kept.sliceScales),
+    ...lightOf(kept.light),
   };
 }
 

@@ -200,6 +200,8 @@ export type DocumentLayout = {
   slices?: Slice[];
   /** The sizes and formats the slices save at (Illustrator's Asset Export settings); once, as PNG, when none. */
   sliceScales?: ScreenScale[];
+  /** Where the light of layer effects using it comes from (Photoshop's Global Light); 120° at 30° when none. */
+  light?: { angle: number; altitude: number };
 };
 
 /**

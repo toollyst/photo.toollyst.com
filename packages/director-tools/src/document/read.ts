@@ -233,6 +233,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   book: 'book_photos',
   'web-gallery': 'web_gallery',
   'graphic-style': 'swatches',
+  'global-light': 'guides',
   'make-pattern': 'swatches',
   curvature: 'paint',
   pencil: 'paint',

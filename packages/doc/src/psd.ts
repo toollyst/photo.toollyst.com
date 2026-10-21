@@ -280,6 +280,8 @@ export type PsdFile = {
   children?: PsdLayer[];
   /** Every layer drawn together. */
   imageData?: PsdPixels;
+  /** The file's global light, for effects that use it. */
+  imageResources?: { globalAngle?: number; globalAltitude?: number };
 };
 
 /** The engine's blend modes (canvas composite operations) by Photoshop's name. */

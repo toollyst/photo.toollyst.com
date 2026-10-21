@@ -7,6 +7,7 @@ import {
   contourCurve,
   type FormValues,
   FULL_RANGE,
+  GLOBAL_LIGHT,
   type GlowStyle,
   isFullRange,
   type LayerStyle,
@@ -20,6 +21,7 @@ import {
 
 type GradientOverlayKind = NonNullable<LayerStyle['gradientOverlay']>['style'];
 
+import type { GlobalLight } from './global-light';
 import {
   blendFromPsd,
   blendToPsd,
@@ -144,6 +146,7 @@ export function styleFromPsd(
   effects: PsdEffects | undefined,
   file: Size,
   skip: (phrase: string) => void,
+  light: GlobalLight = GLOBAL_LIGHT,
 ): FormValues | null {
   if (!effects || effects.disabled) return null;
   const length = (units: PsdUnits | undefined) =>
@@ -159,7 +162,8 @@ export function styleFromPsd(
   const shadowOf = (shadow: PsdShadow): ShadowStyle => ({
     color: color(shadow.color, '#000000'),
     opacity: Math.round((shadow.opacity ?? 0.75) * 100),
-    angle: shadow.angle ?? 120,
+    angle: shadow.useGlobalLight ? light.angle : (shadow.angle ?? 120),
+    ...(shadow.useGlobalLight ? { global: true } : {}),
     distance: length(shadow.distance),
     size: length(shadow.size),
     spread: shadow.choke?.value ?? 0,
@@ -315,8 +319,9 @@ export function styleFromPsd(
       down: bevel.direction === 'down',
       size: length(bevel.size),
       soften: length(bevel.soften),
-      angle: bevel.angle ?? 120,
-      altitude: bevel.altitude ?? 30,
+      angle: bevel.useGlobalLight ? light.angle : (bevel.angle ?? 120),
+      altitude: bevel.useGlobalLight ? light.altitude : (bevel.altitude ?? 30),
+      ...(bevel.useGlobalLight ? { global: true } : {}),
       highlightColor: color(bevel.highlightColor, '#ffffff'),
       highlightOpacity: Math.round((bevel.highlightOpacity ?? 0.75) * 100),
       shadowColor: color(bevel.shadowColor, '#000000'),
@@ -441,7 +446,7 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     distance: px(each.distance),
     size: px(each.size),
     choke: { units: 'Pixels', value: each.spread },
-    useGlobalLight: false,
+    useGlobalLight: each.global === true,
     contour: contourToPsd(each.contour),
     noise: (each.noise ?? 0) / 100,
   });
@@ -495,7 +500,7 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     soften: px(each.soften),
     angle: each.angle,
     altitude: each.altitude,
-    useGlobalLight: false,
+    useGlobalLight: each.global === true,
     highlightBlendMode: blendToPsd(each.highlightBlend),
     highlightColor: colorToPsd(each.highlightColor),
     highlightOpacity: each.highlightOpacity / 100,

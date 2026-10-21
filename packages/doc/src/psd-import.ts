@@ -1,6 +1,8 @@
 import {
   clamp,
   type FormValues,
+  GLOBAL_LIGHT,
+  GLOBAL_LIGHT_VALUES,
   GOOGLE_FONTS,
   hasItalics,
   type PathData,
@@ -17,6 +19,7 @@ import { maskValues } from './area';
 import { BITMAP_TOOL, bitmapStep } from './bake';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { type Edit, toolStep } from './edit';
+import type { GlobalLight } from './global-light';
 import { turnedPlacement } from './place';
 import {
   blendFromPsd,
@@ -373,6 +376,8 @@ export type PsdLayers = {
   layerIds: string[];
   /** What did not come in, in plain words. */
   skipped: string[];
+  /** The file's global light, when an effect that came in uses it. */
+  light?: GlobalLight;
 };
 
 const opacityOf = (layer: PsdLayer) =>
@@ -405,6 +410,10 @@ export function psdLayers(
   { name, assets }: { name: string; assets: Record<string, string> },
 ): PsdLayers {
   const file = { width: psd.width, height: psd.height };
+  const light: GlobalLight = {
+    angle: psd.imageResources?.globalAngle ?? GLOBAL_LIGHT.angle,
+    altitude: psd.imageResources?.globalAltitude ?? GLOBAL_LIGHT.altitude,
+  };
   const board = getTool(BOARD_TOOL);
   const textTool = getTool('layer:text');
   const said = new Set<string>();
@@ -546,7 +555,7 @@ export function psdLayers(
         opacity: Math.round((layer.opacity ?? 1) * 100),
         blend: blend ?? 'source-over',
         ...mask,
-        ...styleFromPsd(layer.effects, file, skip),
+        ...styleFromPsd(layer.effects, file, skip, light),
         ...blendIfFromPsd(layer.blendingRanges, skip),
         ...knockoutFromPsd(layer),
       },
@@ -578,7 +587,7 @@ export function psdLayers(
     parent?: string,
   ): Made | null => {
     const [outer, inner] = fit(masks, 2);
-    const style = styleFromPsd(layer.effects, file, skip);
+    const style = styleFromPsd(layer.effects, file, skip, light);
     // Its Fill is the layer's own when it has effects or knocks out.
     const own = style || layer.knockout;
     const fill = own ? Math.round((layer.fillOpacity ?? 1) * 100) : 100;
@@ -656,7 +665,16 @@ export function psdLayers(
     steps.push(...made.steps);
     layerIds.push(made.groupId);
   }
-  return { steps, groups, layerIds, skipped: [...said] };
+  const lit = steps.some((step) =>
+    Object.keys(GLOBAL_LIGHT_VALUES).some((on) => step.values[on] === true),
+  );
+  return {
+    steps,
+    groups,
+    layerIds,
+    skipped: [...said],
+    ...(lit ? { light } : {}),
+  };
 }
 
 /**
@@ -678,6 +696,10 @@ export function importPsdLayers(
       kind: 'group',
       groupId: layers.layerIds[layers.layerIds.length - 1],
     },
+    // The file's light, which its effects using it share with the photo's.
+    ...(layers.light
+      ? { layout: { ...photo.layout, light: layers.light } }
+      : {}),
     result: {
       layerIds: layers.layerIds,
       stepIds: layers.steps
