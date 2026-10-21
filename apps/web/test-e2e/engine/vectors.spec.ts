@@ -208,6 +208,44 @@ test('an SVG file’s mask, pattern and drop shadow come in as layers that draw 
   expect(shadow[1]).toBeLessThan(60);
 });
 
+test('an SVG file’s color filters come in as a Channel mixer on the layer', async ({
+  page,
+}) => {
+  await start(page);
+  const opened = await call(page, 'open_image', {
+    name: 'colors.svg',
+    mimeType: 'image/svg+xml',
+    data: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+      <rect width="200" height="200" fill="#ffffff"/>
+      <rect width="100" height="100" fill="#ff0000" style="filter: grayscale(1)"/>
+      <rect x="100" width="100" height="100" fill="#ff0000" style="filter: invert(1) opacity(0.5)"/>
+      <filter id="m" color-interpolation-filters="sRGB">
+        <feColorMatrix type="hueRotate" values="180"/>
+      </filter>
+      <rect y="100" width="100" height="100" fill="#ff0000" filter="url(#m)"/>
+    </svg>`,
+    photoId: null,
+  });
+  expect(opened.skipped).toEqual([]);
+  const [gray, inverted, turned] = await colorsAt(page, [
+    [0.25, 0.25],
+    [0.75, 0.25],
+    [0.25, 0.75],
+  ]);
+  // Red's gray: 21% of full.
+  expect(gray.every((c) => Math.abs(c - 54) <= 3)).toBe(true);
+  // Cyan at half over white.
+  expect(inverted[0]).toBeLessThan(140);
+  expect(inverted[0]).toBeGreaterThan(115);
+  expect(Math.min(inverted[1], inverted[2])).toBeGreaterThan(250);
+  // Red turned half way round: greenish blue.
+  expect(turned[0]).toBeLessThan(30);
+  expect(turned[1]).toBeGreaterThan(80);
+  expect(JSON.stringify(await photoOf(page, null, 'layers'))).toContain(
+    'layer:channel-mixer',
+  );
+});
+
 test('an SVG file opens as a canvas with its drawing as layers, or onto a photo as proposed layers', async ({
   page,
 }) => {
