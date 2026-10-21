@@ -1236,6 +1236,10 @@ export const engine: Messages = {
   Alternates: '대체 글자',
   'Other forms of letters the font has. Needs a Google font.':
     '글꼴에 있는 다른 모양의 글자를 씁니다. Google 글꼴에서만 됩니다.',
+  'Variable font axes': '가변 글꼴 축',
+  '"wght" 650, "wdth" 80': '"wght" 650, "wdth" 80',
+  'A variable font’s axes, as "wght" 650, "wdth" 80: weight, width, slant, optical size or its own. Needs a font file or an installed font that varies.':
+    '가변 글꼴의 축입니다. "wght" 650, "wdth" 80처럼 굵기, 너비, 기울기, 광학 크기나 그 글꼴의 축을 씁니다. 가변 글꼴 파일이나 설치된 가변 글꼴에서만 됩니다.',
   'Stylistic alternates': '스타일 대체',
   Swash: '스워시',
   'Stylistic set 1': '스타일 세트 1',

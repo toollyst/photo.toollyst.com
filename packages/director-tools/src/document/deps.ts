@@ -22,6 +22,7 @@ import type {
   Snapshot,
   SyncPart,
 } from '@photo/doc';
+import type { FontAxes } from '@photo/engine';
 
 /** An open photo, as a call sees it. */
 export type PhotoView = {
@@ -358,6 +359,8 @@ export type InstalledFontView = {
 /** The fonts installed on the device (Photoshop's font menu); none where it can't tell. */
 export type InstalledFonts = {
   installedFonts(): Promise<InstalledFontView[]>;
+  /** A font's axes and named instances (a font file's or an installed font's); null when it can't be read. */
+  fontAxes(font: string): Promise<FontAxes | null>;
 };
 
 /** What playing an action did on a photo. */

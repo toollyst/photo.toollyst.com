@@ -214,3 +214,4 @@ export function printerProfileFile(
 
 export { bodyAt } from './bodies';
 export { EN_US_EXCEPTIONS, EN_US_PATTERNS } from './hyphenation';
+export { variableFontFile } from './variable-font';

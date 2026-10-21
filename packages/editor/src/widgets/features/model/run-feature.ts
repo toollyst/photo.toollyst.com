@@ -138,6 +138,7 @@ import {
   saveComp,
   setClipSpeed,
   setColorSettings,
+  setFontVariations,
   setGlobalLight,
   setGrid,
   setInstalledFont,
@@ -554,6 +555,11 @@ export type FeatureInputs = {
   'text-effects': EffectsChange;
   /** A font installed on this device, by its PostScript name (`installedFonts`). */
   'installed-fonts': { font: string };
+  /** Axes to set (a number) or take off (null), on the layer or `ranges` of its letters. */
+  'variable-font': {
+    axes: Record<string, number | null>;
+    ranges?: { start: number; end: number }[];
+  };
   'expand-appearance': undefined;
   /** Points across and down (4 by default), and a white highlight to the middle or the edges. */
   'create-gradient-mesh':
@@ -1138,6 +1144,10 @@ const RUNNERS: Runners = {
   'installed-fonts': (context, { font }) =>
     edit(context.photo.id, (now) =>
       setInstalledFont(now, stepOf(context, 'text'), font),
+    ),
+  'variable-font': (context, { axes, ranges }) =>
+    edit(context.photo.id, (now) =>
+      setFontVariations(now, stepOf(context, 'text'), axes, ranges),
     ),
   'text-effects': (context, change) =>
     changeEffects(context.photo.id, stepOf(context, 'text'), change),

@@ -634,6 +634,11 @@ const CAPABILITIES: {
     names: ['query'],
   },
   {
+    what: 'a variable font’s axes and named instances, to set on text or letters',
+    tool: 'font_axes',
+    names: ['font'],
+  },
+  {
     what: 'guides, the grid, snapping, units and resolution',
     tool: 'guides',
     names: [

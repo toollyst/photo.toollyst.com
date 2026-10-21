@@ -15,6 +15,7 @@ import {
 } from './plan';
 import { fontsOf } from './rich';
 import { glyphOf, shapeText, textFeatures } from './shape';
+import { textAxes, variedGlyph } from './variable';
 
 /*
  * Text as vector outlines: each letter's shape from the font file, set
@@ -354,6 +355,7 @@ export function layoutOutline(
       return null;
     }
     const measures = setter.measurer(size);
+    const axes = textAxes(style?.props ?? props);
     let prefix = '';
     for (const char of text) {
       prefix += char;
@@ -362,7 +364,9 @@ export function layoutOutline(
         if (/\s/.test(char)) continue;
         return { problem: 'missing-letter', letter: char };
       }
-      const { glyph, face } = found;
+      // A variable font at the text's weight, as the canvas draws it.
+      const glyph = variedGlyph(found.face.font, found.glyph, axes);
+      const { face } = found;
       const advance =
         ((glyph.advanceWidth ?? 0) * size) / face.font.unitsPerEm + spacing;
       // Where the letter starts: the width up to and with it, less its own

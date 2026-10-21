@@ -1,4 +1,9 @@
+import {
+  type FontVariations,
+  parseVariations,
+} from '../../core/font-variations';
 import type { OutlineFace, OutlineFont, OutlineGlyph } from './outline';
+import { textAxes, variedGlyph } from './variable';
 
 /*
  * OpenType features (ligatures, small caps, figures, alternates) for text
@@ -18,6 +23,11 @@ export type TextFeatures = {
   smallCaps: 'off' | 'small' | 'all-small';
   /** Which alternate form each letter takes (Glyphs panel), 1 the first; 0 none. */
   alternate: number;
+  /**
+   * The axes a variable font is set at: its weight, then `variations`
+   * (`textAxes`); left out without `variations`, as the canvas then draws it.
+   */
+  variation?: FontVariations;
 };
 
 const FIGURES: Record<string, string[]> = {
@@ -45,12 +55,16 @@ export function textFeatures(
     typeof props.alternate === 'number' && props.alternate > 0
       ? Math.round(props.alternate)
       : 0;
+  const variation = Object.keys(parseVariations(props.variations)).length
+    ? textAxes(props)
+    : null;
   if (
     ligatures === 'standard' &&
     smallCaps === 'off' &&
     !figures.length &&
     !alternates.length &&
-    !alternate
+    !alternate &&
+    !variation
   ) {
     return null;
   }
@@ -65,6 +79,7 @@ export function textFeatures(
     ],
     smallCaps,
     alternate,
+    ...(variation ? { variation } : {}),
   };
 }
 
@@ -408,7 +423,11 @@ export function shapeText(
       previous = null;
       continue;
     }
-    const glyph = font.glyphs?.get(unit.index) ?? null;
+    const own = font.glyphs?.get(unit.index) ?? null;
+    const glyph =
+      own && features.variation
+        ? variedGlyph(font, own, features.variation)
+        : own;
     if (!glyph) {
       previous = null;
       continue;

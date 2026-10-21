@@ -4,6 +4,7 @@
 
 import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import { installedFontValue } from '@photo/doc';
+import { variationsText } from '@photo/engine';
 import { z } from 'zod';
 
 import type { InstalledFonts } from './deps';
@@ -43,6 +44,44 @@ export function fontTools(deps: InstalledFonts): Tool[] {
             style: font.style,
           })),
           ...(found.length > MOST ? { more: found.length - MOST } : {}),
+        });
+      },
+    }),
+    tool({
+      name: 'font_axes',
+      title: 'Variable font axes',
+      description:
+        'A variable font’s axes (tag, name, min, default, max) and named instances, for a font file the photo holds ("a:…") or an installed font ("l:…"). Set them on text with set_values {variations: ""wght" 650, "wdth" 80"} or on letters with text_style; an instance’s axes as they are.',
+      scope: 'read',
+      readOnly: true,
+      input: z
+        .object({
+          font: z
+            .string()
+            .describe('A text’s font value, e.g. "l:Avenir-Book" or "a:…".'),
+        })
+        .describe('Which font.'),
+      run: async ({ font }) => {
+        const found = await deps.fontAxes(font);
+        if (!found) {
+          throw new Error(
+            'That font can’t be read here: give a font file the photo holds ("a:…") or an installed font ("l:…", installed_fonts). Google fonts ("g:…") don’t vary.',
+          );
+        }
+        if (!found.axes.length) {
+          return jsonResult({
+            font,
+            axes: [],
+            note: 'This font doesn’t vary.',
+          });
+        }
+        return jsonResult({
+          font,
+          axes: found.axes,
+          instances: found.instances.map((instance) => ({
+            name: instance.name,
+            variations: variationsText(instance.axes),
+          })),
         });
       },
     }),

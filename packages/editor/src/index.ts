@@ -267,6 +267,7 @@ export {
   styleTextParagraphs,
   styleTextRange,
   typeInText,
+  variableFontAxes,
 } from './features/text-style';
 // Lightroom's library over the works: stars, flags, labels, keywords, a
 // file's metadata, finding photos, collections, stacks, virtual copies,

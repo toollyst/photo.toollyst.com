@@ -372,6 +372,7 @@ export {
   fontFileValue,
   installedFontValue,
   removeFontFile,
+  setFontVariations,
   setInstalledFont,
 } from './font-files';
 export {

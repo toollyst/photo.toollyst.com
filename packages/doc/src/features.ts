@@ -921,6 +921,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'variable-font',
+    name: 'Variable font',
+    description:
+      'Sets a variable font’s axes on the text or some of its letters, as Photoshop’s and Illustrator’s sliders do: weight, width, slant, optical size and the font’s own, in a font file or an installed font that varies.',
+    on: 'text',
+    group: 'type',
+    use: 'bar',
+  },
+  {
     id: 'text-effects',
     name: 'Effects',
     description:

@@ -1,3 +1,4 @@
+import type { FontAxes } from '../../core/font-variations';
 import type { Size } from '../../core/types';
 import { appearanceHasEffects } from '../appearance';
 import { deviceFace, isDeviceFont } from './device-faces';
@@ -26,6 +27,7 @@ import {
 } from './outline';
 import { fontKey, fontsOf, isRich, richText } from './rich';
 import { textFeatures } from './shape';
+import { fontAxesOf } from './variable';
 
 /*
  * The font files text outlines are read from, on either thread. The
@@ -232,6 +234,23 @@ function heldFileOf(lib: OpenType, font: HeldFont) {
     });
   }
   return file;
+}
+
+/**
+ * The axes and named instances of a font a text can be set in (its
+ * `font` value): a font file the photo holds or an installed font, read
+ * on this thread; none for one that doesn't vary. Null when its bytes
+ * aren't here or can't be read (a Google family's files don't vary).
+ */
+export async function fontAxes(font: unknown): Promise<FontAxes | null> {
+  const held = heldFont(font);
+  if (!held) return null;
+  try {
+    const parsed = await heldFileOf(await loadOpenType(), held);
+    return parsed ? fontAxesOf(parsed) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

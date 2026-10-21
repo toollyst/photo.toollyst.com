@@ -1,3 +1,5 @@
+import { parseVariations, variationsText } from './font-variations';
+
 /*
  * Styles on parts of one text: Photoshop's and Illustrator's character
  * and paragraph settings on a range of letters. A run covers letters
@@ -40,6 +42,8 @@ export type CharacterStyle = {
    * (Illustrator's Glyphs panel): 1 the first; 0 or past the last, as it is.
    */
   alternate?: number;
+  /** A variable font's axes on these letters, as the layer's `variations`: `"wght" 650, "wdth" 80`. */
+  variations?: string;
 };
 
 /** A text's ligatures: standard, none, or discretionary too. */
@@ -200,6 +204,10 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
     typeof value === 'number' && Number.isFinite(value)
       ? Math.round(Math.min(MAX_ALTERNATE, Math.max(0, value)))
       : undefined,
+  variations: (value) => {
+    const text = variationsText(parseVariations(value));
+    return text || undefined;
+  },
   align: oneOf(TEXT_ALIGNS),
   indentLeft: number(-1000, 1000),
   indentRight: number(-1000, 1000),

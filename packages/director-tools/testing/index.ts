@@ -520,6 +520,18 @@ export function createMemoryWindow(
         style: 'Regular',
       },
     ],
+    // Installed Avenir varies by weight; Georgia doesn't; nothing else is read.
+    fontAxes: async (font) =>
+      font === 'l:Avenir-Book'
+        ? {
+            axes: [
+              { tag: 'wght', name: 'Weight', min: 100, default: 400, max: 900 },
+            ],
+            instances: [{ name: 'Heavy', axes: { wght: 800 } }],
+          }
+        : font === 'l:Georgia'
+          ? { axes: [], instances: [] }
+          : null,
     sharedLibrary: () => structuredClone(window.library),
     keepSharedLibrary(library) {
       window.library = structuredClone(library);

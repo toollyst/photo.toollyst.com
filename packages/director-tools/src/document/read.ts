@@ -151,6 +151,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   libraries: 'libraries',
   'font-files': 'open_image',
   'installed-fonts': 'installed_fonts',
+  'variable-font': 'font_axes',
   'camera-raw': 'add_layer',
   actions: 'actions',
   'capture-time': 'set_metadata',

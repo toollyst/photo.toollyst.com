@@ -80,6 +80,7 @@ import {
   syncWorkSettings,
   usePhotoStore,
   useProposalStore,
+  variableFontAxes,
   virtualCopy,
 } from '@photo/editor';
 
@@ -338,6 +339,7 @@ const documentDeps: DocumentDeps = {
   sharedLibrary,
   keepSharedLibrary,
   installedFonts,
+  fontAxes: variableFontAxes,
   actions: savedActions,
   startRecording,
   stopRecording,

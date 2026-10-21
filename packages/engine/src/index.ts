@@ -225,6 +225,16 @@ export {
   STOPS_PER_EXPOSURE,
 } from './core/exposure';
 export {
+  changeVariations,
+  type FontAxes,
+  type FontAxis,
+  type FontInstance,
+  type FontVariations,
+  parseVariations,
+  variationsText,
+  withinAxes,
+} from './core/font-variations';
+export {
   type AnimationFrame,
   type FrameChange,
   MAX_DELAY,
@@ -794,6 +804,7 @@ export {
 } from './layers/text/outline';
 export {
   type FontFileInfo,
+  fontAxes,
   outlineText,
   readFontFile,
 } from './layers/text/outline-fonts';

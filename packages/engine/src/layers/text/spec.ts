@@ -226,6 +226,13 @@ export const text = defineLayer({
         { value: 'ss05', label: 'Stylistic set 5' },
       ],
     }),
+    variations: prop.text({
+      label: 'Variable font axes',
+      hint: 'A variable font’s axes, as "wght" 650, "wdth" 80: weight, width, slant, optical size or its own. Needs a font file or an installed font that varies.',
+      default: '',
+      maxLength: 200,
+      placeholder: '"wght" 650, "wdth" 80',
+    }),
     align: prop.select({
       label: 'Align',
       hint: 'How the lines line up. Auto follows where the text sits.',

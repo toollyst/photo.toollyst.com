@@ -193,6 +193,9 @@ export const features: Messages = {
   'The same line with fewer points.': '같은 선을 더 적은 점으로 만듭니다.',
   'Every point smooth, the line flowing through them.':
     '모든 점을 부드럽게 하여 선이 매끄럽게 지나게 합니다.',
+  'Variable font': '가변 글꼴',
+  'Sets a variable font’s axes on the text or some of its letters, as Photoshop’s and Illustrator’s sliders do: weight, width, slant, optical size and the font’s own, in a font file or an installed font that varies.':
+    '가변 글꼴의 축을 글자 전체나 일부 글자에 정합니다(포토샵·일러스트레이터의 슬라이더처럼). 굵기, 너비, 기울기, 광학 크기와 그 글꼴의 축이 있고, 가변 글꼴 파일이나 설치된 가변 글꼴에서 됩니다.',
   'Installed fonts': '설치된 글꼴',
   'Sets the text in a font installed on this device, as Photoshop’s font menu does: only its name is kept, and a device without it draws a stand-in.':
     '이 기기에 설치된 글꼴로 글자를 씁니다(포토샵의 글꼴 메뉴처럼). 이름만 남기고, 그 글꼴이 없는 기기에서는 대신하는 글꼴로 그립니다.',

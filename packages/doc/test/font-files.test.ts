@@ -9,6 +9,7 @@ import {
   readDocument,
   removeFontFile,
   savedDocument,
+  setFontVariations,
   setInstalledFont,
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
@@ -68,5 +69,46 @@ describe('installed fonts', () => {
     // Only text takes a font.
     const shape = layered(photo, 'layer:shape', {});
     expect(setInstalledFont(shape.photo, shape.id, 'Avenir-Book')).toBeNull();
+  });
+});
+
+describe('variable fonts', () => {
+  test('sets and takes off a text’s axes, on the layer or on some letters', () => {
+    const made = layered(EMPTY, 'layer:text', {
+      values: { text: 'Sale', font: 'l:Inter-Variable' },
+    });
+    const set = setFontVariations(made.photo, made.id, { wght: 650, wdth: 80 });
+    if (!set) throw new Error('not set');
+    expect(set.label).toBe('Variable font');
+    const photo = after(made.photo, set);
+    const text = () => photo.steps.find((each) => each.id === made.id);
+    expect(text()?.values.variations).toBe('"wght" 650, "wdth" 80');
+    // The same again changes nothing.
+    expect(setFontVariations(photo, made.id, { wght: 650 })).toBeNull();
+
+    const off = setFontVariations(photo, made.id, { wdth: null });
+    if (!off) throw new Error('not taken off');
+    expect(
+      after(photo, off).steps.find((each) => each.id === made.id)?.values
+        .variations,
+    ).toBe('"wght" 650');
+
+    // On the first two letters: their own axes, from the layer's.
+    const range = setFontVariations(photo, made.id, { wght: 900 }, [
+      { start: 0, end: 2 },
+    ]);
+    if (!range) throw new Error('not on the range');
+    const ranged = after(photo, range).steps.find(
+      (each) => each.id === made.id,
+    );
+    expect(ranged?.values.variations).toBe('"wght" 650, "wdth" 80');
+    expect(ranged?.values.runs).toEqual([
+      { start: 0, end: 2, variations: '"wght" 900, "wdth" 80' },
+    ]);
+  });
+
+  test('only on text', () => {
+    const made = layered(EMPTY, 'layer:shape');
+    expect(setFontVariations(made.photo, made.id, { wght: 700 })).toBeNull();
   });
 });

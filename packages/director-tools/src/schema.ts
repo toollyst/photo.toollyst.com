@@ -374,6 +374,13 @@ export const CharacterStyleInput = {
     .describe(
       'Which alternate form of each letter the font has (Glyphs panel): 1 the first; 0 as it is.',
     ),
+  variations: z
+    .string()
+    .max(200)
+    .optional()
+    .describe(
+      'A variable font’s axes, as the layer’s: ""wght" 650, "wdth" 80" (font_axes).',
+    ),
 };
 
 /** Paragraph settings, read from a paragraph's first letter. */

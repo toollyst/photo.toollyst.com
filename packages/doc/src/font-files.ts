@@ -1,9 +1,17 @@
-import { FILE_FONT, fileFontAsset, LOCAL_FONT } from '@photo/engine';
+import {
+  changeVariations,
+  FILE_FONT,
+  fileFontAsset,
+  LOCAL_FONT,
+  parseVariations,
+  variationsText,
+} from '@photo/engine';
 
 import { documentAssets } from './bake';
 import type { FontFile, PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { editStepProps } from './edits';
+import { styleText } from './text-style';
 
 /*
  * Font files a photo holds, as Photoshop and Illustrator use any font the
@@ -91,4 +99,30 @@ export function setInstalledFont(
   }
   const made = editStepProps(photo, stepId, [['layer.font', value]]);
   return made && { ...made, label: 'Font' };
+}
+
+/**
+ * A variable font's axes on text (Photoshop's and Illustrator's variable
+ * font sliders): each number sets that axis (in the axis's own units, as
+ * `fontAxes` lists them), null takes it off. On the whole layer, or on
+ * `ranges` of its letters (from the layer's axes). One Undo; null when
+ * nothing changes.
+ */
+export function setFontVariations(
+  photo: PhotoDocument,
+  stepId: string,
+  change: Record<string, number | null>,
+  ranges?: { start: number; end: number }[],
+): Edit<true | undefined> | null {
+  const step = photo.steps.find((each) => each.id === stepId);
+  if (step?.toolId !== 'layer:text') return null;
+  const now = String(step.values.variations ?? '');
+  const next = variationsText(changeVariations(parseVariations(now), change));
+  if (ranges?.length) {
+    const made = styleText(photo, stepId, ranges, { variations: next });
+    return made && { ...made, label: 'Variable font' };
+  }
+  if (next === now) return null;
+  const made = editStepProps(photo, stepId, [['layer.variations', next]]);
+  return made && { ...made, label: 'Variable font' };
 }
