@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import {
   answerDialogs,
@@ -29,6 +29,57 @@ function onDisk(...files: { name: string; buffer: Buffer | string }[]) {
     writeFileSync(path, buffer);
     return path;
   });
+}
+
+/** A one-page PDF of a red square, 150 × 100 points, as a drawing app writes it. */
+function drawingPdf() {
+  const content = '1 0 0 rg 20 20 60 60 re f';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 150 100] /Contents 4 0 R >>',
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+  ];
+  let pdf = '%PDF-1.4\n';
+  const at: number[] = [];
+  for (const [index, body] of objects.entries()) {
+    at.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
+  }
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of at)
+    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return pdf;
+}
+
+/**
+ * pdf.js and its worker from node_modules, in place of jsDelivr. As in the
+ * app, whose pages are not on the web, the worker can't be started from
+ * the CDN's address: it is served only to a fetch.
+ */
+async function standInPdfJs(
+  app: import('@playwright/test').ElectronApplication,
+) {
+  const pdfjs = dirname(require.resolve('pdfjs-dist/package.json'));
+  const library = readFileSync(join(pdfjs, 'build/pdf.js'), 'utf8');
+  const worker = readFileSync(join(pdfjs, 'build/pdf.worker.min.js'), 'utf8');
+  await app
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/pdfjs-dist@*/**', (route) => {
+      const isWorker = route.request().url().includes('pdf.worker');
+      if (isWorker && route.request().resourceType() !== 'fetch') {
+        return route.abort();
+      }
+      return route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: isWorker
+          ? worker
+          : `const module = { exports: {} };\nconst exports = module.exports;\n${library}\nexport default module.exports;`,
+      });
+    });
 }
 
 /** Home's Recent, its cards named by the works' names. */
@@ -113,6 +164,18 @@ test('photos double-clicked in Finder while the app runs open together', async (
   await expect(recent).toHaveCount(2);
   await expect(recent.filter({ hasText: 'a.png' })).toHaveCount(1);
   await expect(recent.filter({ hasText: 'notes.txt' })).toHaveCount(0);
+});
+
+test('a PDF chosen in File › Open opens as its drawing', async ({ launch }) => {
+  const { app, page } = await launch();
+  await standInPdfJs(app);
+  await chooseInFileOpen(
+    app,
+    onDisk({ name: 'card.pdf', buffer: drawingPdf() }),
+  );
+  await expect(photoName(page)).toHaveText('card.png');
+  // The page, and its square as a layer on it.
+  await expect(layerRows(page)).toHaveCount(2);
 });
 
 test('File › New Canvas opens the New canvas dialog', async ({ launch }) => {
