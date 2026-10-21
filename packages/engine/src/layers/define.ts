@@ -171,6 +171,8 @@ export type PdfSettings = {
   margin: string;
   /** JPEG quality of the page images, 1–100. */
   quality: number;
+  /** Pixels an inch of a page the same as the photo (the document's); 96 when none. */
+  ppi?: number;
 };
 
 export type RenderContext = {

@@ -16,15 +16,18 @@ import { cutPiece } from './tiles';
 
 const PDF_MARGINS: Record<string, number> = { none: 0, small: 24, large: 54 };
 
-/** Fits an image on its page: centered inside the margins, or the page is the image. */
-function pdfPlacement(
+/**
+ * Fits an image on its page: centered inside the margins, or the page is
+ * the image, as big as the document's resolution makes it.
+ */
+export function pdfPlacement(
   width: number,
   height: number,
   pdf: PdfSettings,
 ): PdfPlacement {
   const paper = PAGE_SIZES[pdf.size];
   if (!paper) {
-    const scale = photoPageScale(width, height);
+    const scale = photoPageScale(width, height, pdf.ppi);
     const [w, h] = [width * scale, height * scale];
     return { pageWidth: w, pageHeight: h, x: 0, y: 0, width: w, height: h };
   }

@@ -232,4 +232,29 @@ test.describe('PDF', () => {
     // 400 × 300 px is 300 × 225 pt.
     expect(mediaBoxes(pdf.bytes.toString('latin1'))[0]).toEqual([300, 225]);
   });
+
+  test('photo-size pages are as big as the document’s resolution says', async ({
+    page,
+  }) => {
+    await start(page);
+    const shot = await openImage(page, photo('shot.png', 600, 300));
+    const { stepId } = await addLayer(page, 'layer:pdf', null, null, shot);
+    await setValues(page, stepId as string, { size: 'fit' }, null, shot);
+    const before = await exported(page, { photoId: shot });
+    expect(mediaBoxes(before.bytes.toString('latin1'))[0]).toEqual([450, 225]);
+    // Only the resolution changes: the PDF is made again.
+    await call(page, 'guides', {
+      photoId: shot,
+      action: 'settings',
+      guides: null,
+      layout: null,
+      ids: null,
+      grid: null,
+      settings: { ppi: 300 },
+      perspective: null,
+    });
+    const pdf = await exported(page, { photoId: shot });
+    // 600 × 300 px at 300 ppi is 2 × 1 inches: 144 × 72 pt.
+    expect(mediaBoxes(pdf.bytes.toString('latin1'))[0]).toEqual([144, 72]);
+  });
 });

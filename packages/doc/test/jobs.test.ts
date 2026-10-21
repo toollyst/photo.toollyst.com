@@ -4,7 +4,9 @@ import {
   aloneJobs,
   BOARD_TOOL,
   clipTo,
+  jobsOf,
   type PhotoDocument,
+  samePicture,
   stepsAreHeavy,
 } from '../src';
 import { after as commit, EMPTY, layered } from './fixtures';
@@ -108,5 +110,22 @@ describe('stepsAreHeavy', () => {
         step.groupId === photo.steps.find((each) => each.id === text)?.groupId,
     );
     expect(stepsAreHeavy(alone, photo.groups)).toBe(false);
+  });
+});
+
+describe("the document's resolution", () => {
+  it('goes with a PDF output, so a page the same as the photo is that big', () => {
+    const photo = layered(EMPTY, 'layer:pdf', {
+      values: { size: 'fit' },
+    }).photo;
+    const pdf = (document: PhotoDocument) =>
+      jobsOf(document).find((job) => job.layers[0]?.kind === 'pdf');
+    expect(pdf(photo)?.layers[0].props.ppi).toBe(0);
+    const printed = { ...photo, layout: { ppi: 300 } };
+    expect(pdf(printed)?.layers[0].props.ppi).toBe(300);
+    expect(samePicture(printed, photo)).toBe(false);
+    expect(
+      samePicture(printed, { ...photo, layout: { ppi: 300, units: 'mm' } }),
+    ).toBe(true);
   });
 });

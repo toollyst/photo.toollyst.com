@@ -2,6 +2,7 @@ import {
   type FormValues,
   getLayerSpec,
   hasHeavyLayer,
+  type LayerData,
   layerKindOf,
   layerReads,
   materialize,
@@ -11,6 +12,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
+import { sameSteps } from './edit';
 import { BOARD_TOOL, boardPath, groupSteps, isStepOn, parentOf } from './read';
 import { withWraps } from './text-wrap';
 
@@ -21,6 +23,28 @@ export function stepRefs(steps: Step[]): string[] {
     return tool ? photoRefs(materialize(tool, step)) : [];
   });
 }
+
+/** A PDF output's layers with the document's resolution, which sizes a page the same as the photo. */
+const withResolution = (
+  photo: Partial<Pick<PhotoDocument, 'layout'>>,
+  layers: LayerData[],
+): LayerData[] =>
+  layers.map((layer) =>
+    layer.kind === 'pdf'
+      ? { ...layer, props: { ...layer.props, ppi: photo.layout?.ppi ?? 0 } }
+      : layer,
+  );
+
+/**
+ * Whether two documents draw the same: their steps and groups, and what
+ * of the rest the jobs take (the resolution).
+ */
+export const samePicture = (
+  a: Pick<PhotoDocument, 'steps' | 'groups'> &
+    Partial<Pick<PhotoDocument, 'layout'>>,
+  b: Pick<PhotoDocument, 'steps' | 'groups'> &
+    Partial<Pick<PhotoDocument, 'layout'>>,
+) => sameSteps(a, b) && (a.layout?.ppi ?? 0) === (b.layout?.ppi ?? 0);
 
 /**
  * Whether a layer's board starts as what is under it: an adjustment layer,
@@ -38,14 +62,15 @@ export const fromBelow = (group: StepGroup | undefined) =>
  * that layer alone: only the layers inside that one count.
  */
 export function jobOf(
-  photo: Pick<PhotoDocument, 'groups'> & Partial<Pick<PhotoDocument, 'steps'>>,
+  photo: Pick<PhotoDocument, 'groups'> &
+    Partial<Pick<PhotoDocument, 'steps' | 'layout'>>,
   step: Step,
   seen: ReadonlySet<string> = new Set(),
   below?: string,
 ): StepJob {
   const tool = getTool(step.toolId);
   if (!tool) return { id: step.id, enabled: false, layers: [] };
-  const made = materialize(tool, step);
+  const made = withResolution(photo, materialize(tool, step));
   // What its text wraps around, as the layers above it are now.
   const layers = photo.steps
     ? withWraps({ steps: photo.steps, groups: photo.groups }, step, made)
@@ -160,8 +185,10 @@ export function aloneJobs(
 }
 
 /** The photo's steps as the render worker runs them, in order. */
-export const jobsOf = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
-  photo.steps.map((step) => jobOf(photo, step));
+export const jobsOf = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'> &
+    Partial<Pick<PhotoDocument, 'layout'>>,
+) => photo.steps.map((step) => jobOf(photo, step));
 
 /** Paths a Live Paint fills and strokes: vector artwork without one outline. */
 const LIVE_PAINT_KIND = 'live-paint';

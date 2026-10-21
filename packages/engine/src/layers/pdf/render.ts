@@ -12,6 +12,7 @@ export const renderPdf: LayerRenderer<typeof pdf.props> = (
     orientation: props.orientation,
     margin: props.margin,
     quality: props.quality,
+    ...(props.ppi > 0 ? { ppi: props.ppi } : {}),
   };
   return input;
 };

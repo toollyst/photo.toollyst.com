@@ -1301,6 +1301,8 @@ export const engine: Messages = {
   Large: '크게',
   'Image quality': '이미지 품질',
   'Lower makes a smaller PDF.': '낮출수록 PDF가 작아집니다.',
+  "Pixels an inch of a page the same as the photo: the document's resolution, filled in as it is.":
+    '사진과 같은 크기 페이지의 인치당 픽셀입니다. 문서의 해상도가 그대로 들어갑니다.',
 
   // encode
   'Output format': '출력 형식',

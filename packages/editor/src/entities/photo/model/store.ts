@@ -22,7 +22,7 @@ import {
   renameGroup,
   sameArea,
   sameKept,
-  sameSteps,
+  samePicture,
   settleOn,
   stepRefs,
   toggleGroup,
@@ -309,7 +309,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       updatedAt: Date.now(),
     };
     const after = snapshotOf(updated);
-    const stepsSame = sameSteps(after, before);
+    // The resolution sizes a PDF output's pages, so it draws again too.
+    const stepsSame = samePicture(after, before);
     // Nothing changed (a field re-sending its value on blur): no undo entry,
     // no recalculation.
     if (stepsSame && sameArea(after, before) && sameKept(after, before)) {

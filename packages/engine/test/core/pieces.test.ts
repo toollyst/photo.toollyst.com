@@ -6,7 +6,7 @@ import {
   gridPieces,
   piecesOf,
 } from '../../src/core/pieces';
-import { pdfSources } from '../../src/render/export/pdf';
+import { pdfPlacement, pdfSources } from '../../src/render/export/pdf';
 import { normalizeValue, prop } from '../../src/schema';
 
 const FRONT = { name: 'Front', x: 0, y: 0, width: 1050, height: 600 };
@@ -55,6 +55,26 @@ describe('pieces', () => {
       { photoId: 'b' },
     ]);
     expect(pdfSources({ photos: [] }, [])).toEqual([{ piece: null }]);
+  });
+
+  it("makes a page the same as the photo at the document's resolution", () => {
+    const fit = {
+      photos: [],
+      size: 'fit',
+      orientation: 'auto',
+      margin: 'none',
+      quality: 85,
+    };
+    // 3000 px at 300 ppi is 10 inches: 720 points.
+    expect(pdfPlacement(3000, 1500, { ...fit, ppi: 300 })).toMatchObject({
+      pageWidth: 720,
+      pageHeight: 360,
+    });
+    // None: as screens show it, 96 px an inch.
+    expect(pdfPlacement(960, 480, fit)).toMatchObject({
+      pageWidth: 720,
+      pageHeight: 360,
+    });
   });
 });
 

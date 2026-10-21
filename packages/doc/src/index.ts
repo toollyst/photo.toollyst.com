@@ -404,6 +404,7 @@ export {
   isHeavyJob,
   jobOf,
   jobsOf,
+  samePicture,
   stepRefs,
   stepsAreHeavy,
 } from './jobs';

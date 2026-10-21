@@ -64,5 +64,14 @@ export const pdf = defineLayer({
       unit: '%',
       slider: true,
     }),
+    ppi: prop.number({
+      label: 'Resolution',
+      hint: "Pixels an inch of a page the same as the photo: the document's resolution, filled in as it is.",
+      default: 0,
+      min: 0,
+      max: 10000,
+      unit: 'ppi',
+      visible: () => false,
+    }),
   },
 });
