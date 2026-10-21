@@ -241,7 +241,7 @@ function Stack({
     <div
       aria-hidden
       data-stack
-      className="relative grid min-h-0 place-items-center [perspective:2200px] [--apart:clamp(0,(var(--p)_-_0.03)/0.15,1)] [--tilt:clamp(0,var(--p)/0.12,1)]"
+      className="relative grid min-h-0 place-items-center [perspective:2200px] motion-reduce:sticky motion-reduce:top-10 motion-reduce:self-start [--apart:clamp(0,(var(--p)_-_0.03)/0.15,1)] [--tilt:clamp(0,var(--p)/0.12,1)]"
     >
       <div className="relative aspect-(--ratio) w-[min(100%,calc(30svh*var(--ratio)))] [container-type:inline-size] [transform-style:preserve-3d] [transform:rotateX(calc(6deg_+_50deg*var(--tilt)))_rotateY(calc(-16deg_+_16deg*var(--tilt)))_rotateZ(calc(-38deg*var(--tilt)))_scale(calc(1_-_0.3*var(--apart)))] sm:w-[min(100%,calc(44svh*var(--ratio)))] lg:w-[min(100%,calc(62svh*var(--ratio)))] motion-reduce:[transform:rotateX(6deg)_rotateY(-16deg)]">
         {planes.map(({ step, index }, at) => {
