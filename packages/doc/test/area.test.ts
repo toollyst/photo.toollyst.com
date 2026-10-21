@@ -361,6 +361,42 @@ describe('using an area', () => {
     });
   });
 
+  it('fills it with a pattern, or mixed as the Fill dialog says', () => {
+    const { photo } = pixels();
+    const pattern = apply(
+      photo,
+      fillArea(photo, {
+        pattern: { pattern: 'dots', color: '#ff0000' },
+        opacity: 50,
+        blend: 'multiply',
+        mask: { kind: 'path', path: RIGHTPATH, feather: 0, invert: false },
+      }),
+    );
+    expect(pattern.steps.at(-1)).toMatchObject({
+      toolId: 'layer:pattern',
+      values: {
+        pattern: 'dots',
+        color: '#ff0000',
+        mask: 'path',
+        maskPath: RIGHTPATH,
+        opacity: 50,
+        blend: 'multiply',
+      },
+    });
+    const path = apply(
+      photo,
+      fillArea(photo, {
+        color: '#ffffff',
+        opacity: 25,
+        mask: { kind: 'path', path: RIGHTPATH, feather: 0, invert: false },
+      }),
+    );
+    expect(path.steps.at(-1)?.values).toMatchObject({
+      fill: '#ffffff',
+      opacity: 25,
+    });
+  });
+
   it('deletes it from a Pixels layer, keeping what is outside', () => {
     const { photo, stepId } = pixels();
     const plan = erasePlan(photo, stepId);

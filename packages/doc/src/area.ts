@@ -647,6 +647,21 @@ export function maskWithArea(
   };
 }
 
+/** The pattern fill layer. */
+const PATTERN_TOOL = 'layer:pattern';
+
+/**
+ * What Photoshop's Edit › Fill puts in the selection: a color, or a
+ * pattern (a pattern fill layer's values), mixed with `opacity` (0–100)
+ * and `blend` as its mode.
+ */
+export type AreaFill = {
+  color?: string;
+  pattern?: FormValues;
+  opacity?: number;
+  blend?: string;
+};
+
 /**
  * Fills a region (`areaFillFor` gives the selection's) with `color` on a
  * new layer on top: a filled path when it is a hard-edged path
@@ -656,13 +671,34 @@ export function maskWithArea(
  */
 export function fillArea(
   photo: PhotoDocument,
-  { color, mask }: { color: string; mask: AreaMask },
+  {
+    color = '#000000',
+    mask,
+    pattern,
+    opacity,
+    blend,
+  }: AreaFill & { mask: AreaMask },
   others: string[] = [],
 ): Edit<string> | null {
   const top: PhotoDocument = { ...photo, selection: { kind: 'output' } };
   const name = nextLayerName(photo);
+  // How it mixes, as the Fill dialog's mode and opacity.
+  const mix = {
+    ...(opacity === undefined ? {} : { opacity }),
+    ...(blend ? { blend } : {}),
+  };
   let made: Edit<string> | null;
-  if (mask.kind === 'path' && !mask.feather && !mask.invert) {
+  if (pattern) {
+    made = addLayer(
+      top,
+      {
+        toolId: PATTERN_TOOL,
+        values: { ...pattern, ...maskValues(mask), ...mix },
+        name,
+      },
+      others,
+    );
+  } else if (mask.kind === 'path' && !mask.feather && !mask.invert) {
     const drawn = mask.path.filter((subpath) => subpath.points.length > 1);
     if (!drawn.length) return null;
     made = addLayer(
@@ -675,6 +711,7 @@ export function fillArea(
           fill: color,
           strokeWidth: 0,
           fillRule: 'nonzero',
+          ...mix,
         },
         name,
       },
@@ -685,7 +722,7 @@ export function fillArea(
       top,
       {
         toolId: 'layer:fill',
-        values: { color, ...maskValues(mask) },
+        values: { color, ...maskValues(mask), ...mix },
         name,
       },
       others,
@@ -693,9 +730,6 @@ export function fillArea(
   }
   return made && { ...made, label: 'Fill selection' };
 }
-
-/** The pattern fill layer. */
-const PATTERN_TOOL = 'layer:pattern';
 
 const samePlan = (a: BakePlan | null, b: BakePlan) =>
   !!a && stableStringify(a) === stableStringify(b);

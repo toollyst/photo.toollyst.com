@@ -1,5 +1,6 @@
 import {
   type AreaChange,
+  type AreaFill,
   type AreaRetouch,
   areaJob,
   areaRetouchFlow,
@@ -132,19 +133,20 @@ export async function maskFromSelection(
 }
 
 /**
- * Fills the selection with `color` on a new layer on top: a vector path
- * when it is outlines, else a masked color fill. The new step's id; null
- * when nothing is selected.
+ * Fills the selection with a color on a new layer on top: a vector path
+ * when it is outlines, else a masked color fill; or, as Photoshop's Fill
+ * dialog, with a pattern, a mode and an opacity (`fill`). The new step's
+ * id; null when nothing is selected.
  */
 export async function fillSelection(
   photoId: string,
-  color: string,
+  fill: string | AreaFill,
 ): Promise<string | null> {
   const photo = photoOf(photoId);
   if (!photo) return null;
   const outcome = commitFlow(
     photoId,
-    await fillFlow(photo, color, photoPorts(photoId)),
+    await fillFlow(photo, fill, photoPorts(photoId)),
   );
   return outcome.done ? outcome.result : null;
 }

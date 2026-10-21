@@ -41,8 +41,11 @@ import {
   AREA_RESHAPES,
   type AreaModify,
   type AreaShape,
+  BLEND_MODES,
   CALC_BLENDS,
+  getLayerSpec,
   normalizeAreaShape,
+  PATTERNS,
   PERSON_PARTS,
   type PersonPart,
   RANGE_PRESETS,
@@ -55,6 +58,36 @@ import { strokeInput } from '../schema';
 import type { Editing, WindowPorts } from './deps';
 import { editHelpers, type HandOver, preparedOr } from './hand-over';
 import { Ids, PhotoId, photoOf } from './target';
+
+const BLENDS = BLEND_MODES.map((mode) => mode.value) as [string, ...string[]];
+
+/**
+ * A pattern fill's values for Edit › Fill: a built-in pattern in `color`,
+ * or what the pattern fill layer `pattern` draws (Define Pattern's).
+ */
+function patternValues(
+  document: PhotoDocument,
+  pattern: string,
+  color: string | null,
+): Record<string, unknown> {
+  if ((PATTERNS as readonly string[]).includes(pattern)) {
+    return { pattern, ...(color ? { color } : {}) };
+  }
+  const step = document.steps.find(
+    (each) => each.id === pattern && each.toolId === 'layer:pattern',
+  );
+  if (!step) {
+    throw new Error(
+      `${pattern} is no pattern: ${PATTERNS.join(', ')}, or a pattern fill layer's stepId.`,
+    );
+  }
+  const keys = Object.keys(getLayerSpec('pattern')?.props ?? {});
+  return Object.fromEntries(
+    keys.flatMap((key) =>
+      key in step.values ? [[key, step.values[key]]] : [],
+    ),
+  );
+}
 
 const StrokeInput = strokeInput({
   erase: z.boolean().nullable().describe('paint: true takes away.'),
@@ -535,7 +568,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
       name: 'selection',
       title: 'Edit the selection',
       description:
-        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine). These six only in `box` if given (refine a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; mask: the mask of layers (ids); fill: a color on a new layer (a path when outlines); stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
+        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine). These six only in `box` if given (refine a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -592,6 +625,23 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .regex(/^#[0-9a-fA-F]{6}$/)
             .nullable()
             .describe('fill, stroke: #rrggbb.'),
+          pattern: z
+            .string()
+            .min(1)
+            .nullish()
+            .describe(
+              `fill: a pattern instead of a color, in \`color\`: ${PATTERNS.join(', ')}, or a pattern fill layer's stepId (Define Pattern's).`,
+            ),
+          blend: z
+            .enum(BLENDS)
+            .nullish()
+            .describe('fill: its mode; null for normal.'),
+          opacity: z
+            .number()
+            .min(0)
+            .max(100)
+            .nullish()
+            .describe('fill: 0–100; null for 100.'),
           location: z
             .enum(['inside', 'center', 'outside'])
             .nullish()
@@ -628,6 +678,9 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
           box,
           layer,
           location,
+          pattern,
+          blend,
+          opacity,
         },
         context,
       ) => {
@@ -690,9 +743,24 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             }));
           }
           case 'fill': {
-            if (!color) throw new Error('Give the color to fill with.');
+            if (!color && !pattern) {
+              throw new Error('Give the color or pattern to fill with.');
+            }
             const ready = preparedOr(
-              await fillFlow(document, color, ports),
+              await fillFlow(
+                document,
+                {
+                  ...(color ? { color } : {}),
+                  ...(pattern
+                    ? { pattern: patternValues(document, pattern, color) }
+                    : {}),
+                  ...(blend ? { blend } : {}),
+                  ...(opacity === null || opacity === undefined
+                    ? {}
+                    : { opacity }),
+                },
+                ports,
+              ),
               say,
             );
             return edit(context, photo.id, ready.make, (_after, made) => ({

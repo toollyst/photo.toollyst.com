@@ -3,6 +3,7 @@ import {
   type AlignOptions,
   type AppearanceChange,
   type AreaChange,
+  type AreaFill,
   type AreaMask,
   type AreaRetouch,
   type AreaTypeOptions,
@@ -789,7 +790,8 @@ export type FeatureInputs = {
   knife: Freehand & { ids?: string[] };
   /** Where two of the shapes `ids` (all shown ones when none) cross at `at`. */
   intertwine: { at: PathXY; ids?: string[] };
-  'fill-area': { color: string };
+  /** A color, or a pattern (a pattern fill's values), with its mode and opacity. */
+  'fill-area': AreaFill;
   /** A band `width` pixels wide along the selection's edge (Edit › Stroke). */
   'stroke-area': { width: number; color: string; location?: StrokeLocation };
   'retouch-area': AreaRetouch;
@@ -1489,7 +1491,7 @@ const RUNNERS: Runners = {
   'erase-shapes': ({ photo }, input) => eraseShapes(photo.id, input),
   knife: ({ photo }, input) => knifeShapes(photo.id, input),
   intertwine: ({ photo }, { at, ids }) => intertwineShapes(photo.id, at, ids),
-  'fill-area': ({ photo }, { color }) => fillSelection(photo.id, color),
+  'fill-area': ({ photo }, input) => fillSelection(photo.id, input),
   'stroke-area': ({ photo }, input) => strokeSelection(photo.id, input),
   'retouch-area': ({ photo }, input) => retouchSelection(photo.id, input),
   'sky-replacement': ({ photo }, input) =>

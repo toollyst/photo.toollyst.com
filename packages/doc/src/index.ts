@@ -48,6 +48,7 @@ export {
 } from './appearance';
 export {
   type AreaChange,
+  type AreaFill,
   type AreaMask,
   areaFillFor,
   areaJob,

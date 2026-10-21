@@ -23,6 +23,7 @@ import {
 } from '@photo/engine';
 
 import {
+  type AreaFill,
   areaFillFor,
   areaMaskFor,
   type Combine,
@@ -266,16 +267,17 @@ export async function areaRetouchFlow(
   );
 }
 
-/** The selection filled with `color` on a new layer on top. The new step is the result. */
+/** The selection filled with a color (or `fill`: a pattern, its mode and opacity) on a new layer on top. The new step is the result. */
 export async function fillFlow(
   photo: PhotoDocument,
-  color: string,
+  fill: string | AreaFill,
   ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>,
 ): Promise<Flow<string>> {
   const mask = await areaFillFor(photo, ports);
   if (!mask) return { problem: 'nothing' };
+  const contents = typeof fill === 'string' ? { color: fill } : fill;
   return prepared(
-    (now, others) => fillArea(now, { color, mask }, others),
+    (now, others) => fillArea(now, { ...contents, mask }, others),
     [mask.kind === 'pixels' ? mask.assetId : null],
   );
 }

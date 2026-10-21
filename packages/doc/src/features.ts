@@ -1433,7 +1433,8 @@ const EDITS: readonly Feature[] = [
   {
     id: 'fill-area',
     name: 'Fill',
-    description: 'A color where the selection is, on a new layer.',
+    description:
+      'A color or a pattern where the selection is, with a mode and opacity, on a new layer.',
     on: 'area',
     group: 'area',
     use: 'bar',

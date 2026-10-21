@@ -342,8 +342,8 @@ export const features: Messages = {
     '획 아래 심볼 세트의 사본을 옮기고, 모으고, 크기를 바꾸고, 돌리고, 물들이고, 흐리게 하거나 지웁니다.',
   'Removes what is selected, filling it from around, or patches, moves or copies it, matched to where it lands.':
     '선택한 것을 지우고 둘레로 채우거나, 덮거나 옮기거나 복사해 놓인 자리에 맞춥니다.',
-  'A color where the selection is, on a new layer.':
-    '선택한 곳을 한 가지 색으로 새 레이어에 칠합니다.',
+  'A color or a pattern where the selection is, with a mode and opacity, on a new layer.':
+    '선택한 곳을 한 가지 색이나 패턴으로, 블렌드 모드와 불투명도를 정해 새 레이어에 칠합니다.',
   'A line of a color along the selection’s edge, inside, centered or outside, on a new layer.':
     '선택 영역의 가장자리를 따라 안쪽·가운데·바깥쪽에 한 가지 색의 선을 새 레이어에 그립니다.',
   'Clears the selected layer’s pixels in the selection.':
