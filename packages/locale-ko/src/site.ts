@@ -564,24 +564,24 @@ export const site: Messages = {
   'Our esports team VOLT needs a logo: a shield with a lightning bolt and the name, then a 3D version with a glow for the stream overlay. Give me the overlay as a PNG with a clear background.':
     '저희 e스포츠 팀 VOLT의 로고가 필요해요. 번개가 들어간 방패와 팀 이름, 그리고 방송 오버레이에 쓸 빛나는 3D 버전까지요. 오버레이는 배경이 투명한 PNG로 주세요.',
   'A clear canvas': '투명한 캔버스',
-  'A 1600 px square with a clear background, so the overlay file can sit over any stream.':
-    '배경이 투명한 1600 px 정사각형을 만듭니다. 오버레이 파일을 어떤 방송 화면 위에도 올릴 수 있습니다.',
+  'A 2160 px square with a clear background, so the overlay file can sit over any stream.':
+    '배경이 투명한 2160 px 정사각형을 만듭니다. 오버레이 파일을 어떤 방송 화면 위에도 올릴 수 있습니다.',
   'The flat logo': '평면 로고',
-  'First the flat logo: a heater shield drawn with the pen in electric blue, a yellow bolt across it, VOLT under it in Anton; a dark navy backdrop behind it only to judge it on.':
-    '먼저 평면 로고입니다. 펜으로 일렉트릭 블루의 방패를 그리고, 그 위를 가로지르는 노란 번개와 아래에 Anton으로 쓴 VOLT를 넣습니다. 뒤의 짙은 남색 배경은 로고를 가늠하려고만 둡니다.',
+  'First the flat logo: a heater shield drawn with the pen in electric blue with a silver rim (the shield grown evenly all round, under it), a yellow bolt with a dark edge across it, and VOLT in Anton italic on a slanted banner at its foot. A navy backdrop behind, only to judge it on.':
+    '먼저 평면 로고입니다. 펜으로 일렉트릭 블루의 방패를 그리고 은색 테두리(방패를 고르게 키워 그 아래에 둔 것)를 두릅니다. 어두운 외곽선의 노란 번개가 방패를 가로지르고, 아래의 기울어진 띠에 Anton 기울임꼴로 VOLT를 씁니다. 뒤의 남색 배경은 로고를 가늠하려고만 둡니다.',
   'Into 3D': '3D로',
-  '3D and Materials: the shield extruded with a rounded bevel and the bolt mapped onto its front with Map Art, so the bolt stays its own editable shape. The name is turned into outlines and extruded with a classic bevel at the same angle and light, so they read as one object.':
-    '3D 및 재질: 방패를 둥근 경사로 돌출시키고, 번개는 아트 매핑으로 앞면에 입혀 따로 고칠 수 있는 도형으로 남깁니다. 이름은 윤곽선으로 바꿔 같은 각도와 빛에서 클래식 경사로 돌출시켜, 하나의 물체처럼 보이게 합니다.',
-  "An electric-blue outer glow round the whole logo, on the logo's layer at normal blend, so in the overlay file it stays a soft light of its own over the stream.":
-    '로고 전체에 일렉트릭 블루의 외부 광선을 로고 레이어에 표준 블렌드로 겁니다. 그래서 오버레이 파일에서도 방송 화면 위에 자기만의 부드러운 빛으로 남습니다.',
-  'Checked by its numbers: nothing is cut off at the edges and nothing overlaps; the logo uses the blue, the yellow and the white of the name.':
-    '숫자로 확인했습니다. 가장자리에서 잘린 것도, 겹친 것도 없고, 로고에는 파란색과 노란색, 이름의 흰색이 쓰였습니다.',
+  '3D and Materials: the silver rim extruded with a rounded bevel, the blue shield and the bolt mapped onto its front with Map Art, so both stay their own editable shapes. The banner is extruded with a classic bevel and VOLT mapped onto it, italic kept, at the same turn and light, so they read as one object.':
+    '3D 및 재질: 은색 테두리를 둥근 경사로 돌출시키고, 파란 방패와 번개는 아트 매핑으로 앞면에 입혀 둘 다 따로 고칠 수 있는 도형으로 남깁니다. 띠는 클래식 경사로 돌출시키고 VOLT를 기울임꼴 그대로 입혀, 같은 회전과 빛으로 하나의 물체처럼 보이게 합니다.',
+  'The badge and the name go into one layer, Logo, and it gets an electric-blue outer glow: pale blue at the edge, deeper blue, then clear. At normal blend, so in the overlay file it stays a light of its own over the stream.':
+    '방패와 이름을 Logo라는 한 레이어에 넣고 일렉트릭 블루의 외부 광선을 줍니다. 가장자리는 옅은 파랑, 그다음 짙은 파랑, 그리고 투명으로 사라집니다. 표준 블렌드라 오버레이 파일에서도 방송 화면 위에 자기만의 빛으로 남습니다.',
+  "Checked by its numbers: nothing is cut off at the edges. The one overlap it names is the banner over the shield's foot, which is the design: the name crosses the tip as a badge's ribbon does. The logo sits in the middle of the square with room for the glow.":
+    '숫자로 확인했습니다. 가장자리에서 잘린 것은 없습니다. 짚은 겹침 하나는 방패 끝 위의 띠인데, 배지의 리본처럼 이름이 끝을 가로지르는 디자인입니다. 로고는 빛이 퍼질 자리를 두고 정사각형 가운데에 있습니다.',
   'Backdrop off': '배경 끄기',
   'The navy backdrop was only there to judge the logo on; it is hidden, so what is left is the logo and its glow on clear.':
     '남색 배경은 로고를 가늠하려고 둔 것이라 숨깁니다. 이제 투명한 바탕 위에 로고와 그 빛만 남습니다.',
   'Overlay file': '오버레이 파일',
-  "Saved as a PNG with a clear background: the 3D faces, the bevels and the glow's soft edge kept, ready to drop over the stream.":
-    '배경이 투명한 PNG로 저장했습니다. 3D 면과 경사, 빛의 부드러운 가장자리가 그대로 남아 방송 화면 위에 바로 올릴 수 있습니다.',
+  "Saved as a PNG with a clear background, 2160 px square: the 3D faces, the bevels and the glow's soft edge kept, ready to drop over the stream.":
+    '배경이 투명한 2160 px 정사각형 PNG로 저장했습니다. 3D 면과 경사, 빛의 부드러운 가장자리가 그대로 남아 방송 화면 위에 바로 올릴 수 있습니다.',
   'The brand on a takeout box': '포장 상자 위의 브랜드',
   'Our noodle bar Kettle & Knot is launching takeaway. Put the brand on this plain kraft box so it looks printed, front and side, for the menu site and to show the printer.':
     '저희 국수 가게 Kettle & Knot이 포장 판매를 시작해요. 이 무지 크라프트 상자의 앞면과 옆면에 브랜드를 인쇄한 것처럼 넣어 주세요. 메뉴 사이트에 쓰고 인쇄소에도 보여 줄 거예요.',

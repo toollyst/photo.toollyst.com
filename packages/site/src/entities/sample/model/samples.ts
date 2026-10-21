@@ -992,42 +992,42 @@ export const SAMPLES: readonly Sample[] = [
     request: msg(
       'Our esports team VOLT needs a logo: a shield with a lightning bolt and the name, then a 3D version with a glow for the stream overlay. Give me the overlay as a PNG with a clear background.',
     ),
-    width: 1080,
-    height: 1080,
+    width: 2160,
+    height: 2160,
     widest: 1.0,
     steps: [
       {
         name: msg('A clear canvas'),
         say: msg(
-          'A 1600 px square with a clear background, so the overlay file can sit over any stream.',
+          'A 2160 px square with a clear background, so the overlay file can sit over any stream.',
         ),
         tool: 'new_canvas',
       },
       {
         name: msg('The flat logo'),
         say: msg(
-          'First the flat logo: a heater shield drawn with the pen in electric blue, a yellow bolt across it, VOLT under it in Anton; a dark navy backdrop behind it only to judge it on.',
+          'First the flat logo: a heater shield drawn with the pen in electric blue with a silver rim (the shield grown evenly all round, under it), a yellow bolt with a dark edge across it, and VOLT in Anton italic on a slanted banner at its foot. A navy backdrop behind, only to judge it on.',
         ),
-        tool: 'add_layer · gradient, board, path, layer',
+        tool: 'add_layer · board, shape, path, text, path_ops, set_values, layer',
       },
       {
         name: msg('Into 3D'),
         say: msg(
-          '3D and Materials: the shield extruded with a rounded bevel and the bolt mapped onto its front with Map Art, so the bolt stays its own editable shape. The name is turned into outlines and extruded with a classic bevel at the same angle and light, so they read as one object.',
+          '3D and Materials: the silver rim extruded with a rounded bevel, the blue shield and the bolt mapped onto its front with Map Art, so both stay their own editable shapes. The banner is extruded with a classic bevel and VOLT mapped onto it, italic kept, at the same turn and light, so they read as one object.',
         ),
-        tool: 'set_hidden, set_values, layer',
+        tool: 'group_into_layer, set_hidden, set_values',
       },
       {
         name: msg('Glow'),
         say: msg(
-          "An electric-blue outer glow round the whole logo, on the logo's layer at normal blend, so in the overlay file it stays a soft light of its own over the stream.",
+          'The badge and the name go into one layer, Logo, and it gets an electric-blue outer glow: pale blue at the edge, deeper blue, then clear. At normal blend, so in the overlay file it stays a light of its own over the stream.',
         ),
-        tool: 'set_values',
+        tool: 'group_into_layer, set_values',
       },
       {
         name: msg('Check it'),
         say: msg(
-          'Checked by its numbers: nothing is cut off at the edges and nothing overlaps; the logo uses the blue, the yellow and the white of the name.',
+          "Checked by its numbers: nothing is cut off at the edges. The one overlap it names is the banner over the shield's foot, which is the design: the name crosses the tip as a badge's ribbon does. The logo sits in the middle of the square with room for the glow.",
         ),
         tool: 'check',
       },
@@ -1041,9 +1041,9 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Overlay file'),
         say: msg(
-          "Saved as a PNG with a clear background: the 3D faces, the bevels and the glow's soft edge kept, ready to drop over the stream.",
+          "Saved as a PNG with a clear background, 2160 px square: the 3D faces, the bevels and the glow's soft edge kept, ready to drop over the stream.",
         ),
-        tool: 'export',
+        tool: 'add_layer · encode, export',
       },
     ],
   },
