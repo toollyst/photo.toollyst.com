@@ -9,6 +9,8 @@ export const transform = defineLayer({
   description:
     'Turns the image in quarter turns, mirrors it or straightens it.',
   role: 'geometry',
+  // Filling the corners from the picture takes a while.
+  heavy: (props) => props.angle !== 0 && props.edges === 'fill',
   props: {
     rotate: prop.select({
       label: 'Rotate',
@@ -33,11 +35,12 @@ export const transform = defineLayer({
     }),
     edges: prop.select({
       label: 'Edges',
-      hint: 'Straightening leaves empty corners. Crop them off or grow the canvas.',
+      hint: 'Straightening leaves empty corners. Crop them off, grow the canvas, or grow it and fill them from the picture.',
       default: 'crop',
       options: [
         { value: 'crop', label: 'Crop to fill' },
         { value: 'expand', label: 'Expand canvas' },
+        { value: 'fill', label: 'Content-aware fill' },
       ],
       visible: tilted,
     }),

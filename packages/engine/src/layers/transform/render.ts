@@ -1,4 +1,5 @@
 import { createCanvas, fillBackground } from '../../render/canvas';
+import { fillEdges } from '../../stack/fill-edges';
 import type { LayerRenderer } from '../define';
 import type { transform } from './spec';
 
@@ -34,7 +35,7 @@ function straighten(
   const { width: w, height: h } = input;
   let width: number;
   let height: number;
-  if (edges === 'expand') {
+  if (edges !== 'crop') {
     width = w * cos + h * sin;
     height = w * sin + h * cos;
   } else {
@@ -51,11 +52,48 @@ function straighten(
   return canvas;
 }
 
+/** Alpha under which a corner pixel is outside the picture, to fill. */
+const OUTSIDE = 250;
+
+/**
+ * The straightened picture grown with its corners filled from it (as
+ * Photoshop's content-aware straightening does): where the turned picture
+ * doesn't reach, worked out with a plain white sheet turned the same way,
+ * so the picture's own clear stays.
+ */
+function filled(turned: Source, degrees: number): OffscreenCanvas {
+  const grown = straighten(turned, degrees, 'fill', 'transparent');
+  const [sheet, sheetContext] = createCanvas(turned.width, turned.height);
+  sheetContext.fillStyle = '#ffffff';
+  sheetContext.fillRect(0, 0, sheet.width, sheet.height);
+  const covered = straighten(sheet, degrees, 'fill', 'transparent');
+  const { width, height } = grown;
+  const reach = covered
+    .getContext('2d')
+    ?.getImageData(0, 0, width, height).data;
+  const context = grown.getContext('2d');
+  if (!reach || !context) return grown;
+  const hole = new Uint8Array(width * height);
+  for (let p = 0; p < hole.length; p++) {
+    hole[p] = reach[p * 4 + 3] < OUTSIDE ? 1 : 0;
+  }
+  const image = context.getImageData(0, 0, width, height);
+  const out = fillEdges({ width, height, data: image.data }, hole);
+  image.data.set(out.data);
+  context.putImageData(image, 0, 0);
+  return grown;
+}
+
 export const renderTransform: LayerRenderer<typeof transform.props> = (
   input,
   props,
+  context,
 ) => {
   const turned = turn(input, Number(props.rotate), props.flipH, props.flipV);
   if (!props.angle) return turned;
+  if (props.edges === 'fill') {
+    context.status('Filling the corners…');
+    return filled(turned, props.angle);
+  }
   return straighten(turned, props.angle, props.edges, props.background);
 };

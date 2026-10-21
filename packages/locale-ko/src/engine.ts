@@ -189,8 +189,8 @@ export const engine: Messages = {
   'Flip vertically': '상하 뒤집기',
   Straighten: '수평 맞추기',
   Edges: '가장자리',
-  'Straightening leaves empty corners. Crop them off or grow the canvas.':
-    '수평을 맞추면 모서리가 비게 됩니다. 잘라 내거나 캔버스를 넓히세요.',
+  'Straightening leaves empty corners. Crop them off, grow the canvas, or grow it and fill them from the picture.':
+    '수평을 맞추면 모서리가 비게 됩니다. 잘라 내거나, 캔버스를 넓히거나, 넓힌 뒤 사진에서 채우세요.',
   'Crop to fill': '잘라서 채우기',
   'Expand canvas': '캔버스 확장',
   'Corner color': '모서리 색',
@@ -2288,6 +2288,7 @@ export const engine: Messages = {
   'Fills the clear edges the shots leave from the picture itself, so nothing is cropped off.':
     '사진들이 남기는 빈 가장자리를 사진 자체의 내용으로 채워, 잘라 낼 것이 없게 합니다.',
   'Filling the edges…': '가장자리를 채우는 중…',
+  'Filling the corners…': '모서리를 채우는 중…',
   'Crops off the clear edges the shots leave.':
     '사진들이 남기는 빈 가장자리를 잘라 냅니다.',
   Cylindrical: '원통형',

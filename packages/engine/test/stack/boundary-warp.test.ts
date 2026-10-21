@@ -92,4 +92,23 @@ describe('fill edges', () => {
     }
     expect(fillEdges(filled)).toBe(filled);
   });
+
+  it('given a hole, fills only there: the clear outside it stays', () => {
+    const pano = bowed(120, 60);
+    const { width, height } = pano;
+    // The left half's clear only.
+    const hole = new Uint8Array(width * height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width / 2; x++) {
+        const p = y * width + x;
+        if (pano.data[p * 4 + 3] < 128) hole[p] = 1;
+      }
+    }
+    const filled = fillEdges(pano, hole);
+    for (let p = 0; p < width * height; p++) {
+      const a = filled.data[p * 4 + 3];
+      if (hole[p]) expect(a).toBe(255);
+      else expect(a).toBe(pano.data[p * 4 + 3]);
+    }
+  });
 });
