@@ -400,3 +400,151 @@ describe('an envelope', () => {
     expect(x).toBeCloseTo(1.5, 3);
   });
 });
+
+/** Whether `at` is filled by `path`, nonzero. */
+function filledAt(path: PathData, at: PathXY): boolean {
+  let winding = 0;
+  for (const ring of flatten(path)) {
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      if (a.y <= at.y === b.y <= at.y) return;
+      const x = a.x + ((at.y - a.y) / (b.y - a.y)) * (b.x - a.x);
+      if (x > at.x) winding += b.y > a.y ? 1 : -1;
+    });
+  }
+  return winding !== 0;
+}
+
+describe('Tweak and Free Distort', () => {
+  it('Tweak moves each point at random, within its share of the size', () => {
+    const tweaked = only(square(20), {
+      type: 'tweak',
+      horizontal: 10,
+      vertical: 5,
+      inHandles: false,
+      outHandles: false,
+    });
+    const before = square(20)[0].points;
+    tweaked[0].points.forEach((point, i) => {
+      expect(Math.abs(point.x - before[i].x)).toBeLessThanOrEqual(2);
+      expect(Math.abs(point.y - before[i].y)).toBeLessThanOrEqual(1);
+      expect(point.in).toBeUndefined();
+    });
+    expect(tweaked).not.toEqual(square(20));
+    // The same seed, the same moves; another, others.
+    expect(only(square(20), { type: 'tweak', seed: 3 })).toEqual(
+      only(square(20), { type: 'tweak', seed: 3 }),
+    );
+    expect(only(square(20), { type: 'tweak', seed: 4 })).not.toEqual(
+      only(square(20), { type: 'tweak', seed: 3 }),
+    );
+    // The handles only: the corners stay, the straight sides curve.
+    const curved = only(square(20), { type: 'tweak', anchors: false });
+    curved[0].points.forEach((point, i) => {
+      expect(point.x).toBe(before[i].x);
+      expect(point.y).toBe(before[i].y);
+      expect(point.in).toBeDefined();
+      expect(point.out).toBeDefined();
+    });
+    expect(
+      activeEffects([{ type: 'tweak', horizontal: 0, vertical: 0 }]),
+    ).toEqual([]);
+  });
+
+  it('Free Distort takes the box’s corners where they are moved', () => {
+    const [ring] = only(square(10), {
+      type: 'free-distort',
+      topRightX: 50,
+      bottomLeftY: -20,
+    });
+    expect(ring.points).toEqual([
+      { x: 0, y: 0 },
+      { x: 15, y: 0 },
+      { x: 10, y: 10 },
+      { x: 0, y: 8 },
+    ]);
+    expect(activeEffects([{ type: 'free-distort' }])).toEqual([]);
+  });
+});
+
+describe('Scribble', () => {
+  const plain = {
+    type: 'scribble',
+    angle: 0,
+    width: 0.4,
+    spacing: 2,
+    spacingVariation: 0,
+    overlap: 0,
+    overlapVariation: 0,
+    curviness: 0,
+    curvinessVariation: 0,
+  };
+
+  it('fills a square with one line back and forth across it', () => {
+    const [scribbled] = applyVectorEffects(square(20), [effect(plain)]);
+    // Rows at 1, 3 … 19 down: on them filled, between them not.
+    for (const y of [1, 3, 11, 19]) {
+      expect(filledAt(scribbled, { x: 10, y }), `row ${y}`).toBe(true);
+      expect(filledAt(scribbled, { x: 10, y: y + 0.15 })).toBe(true);
+    }
+    for (const y of [2, 10, 18]) {
+      expect(filledAt(scribbled, { x: 10, y }), `gap ${y}`).toBe(false);
+    }
+    // Its turns join the rows at the sides, one end then the other.
+    expect(filledAt(scribbled, { x: 20, y: 2 })).toBe(true);
+    expect(filledAt(scribbled, { x: 0, y: 2 })).toBe(false);
+    expect(filledAt(scribbled, { x: 0, y: 4 })).toBe(true);
+    // About the line's length times its width: ten rows and nine turns.
+    expect(areaOf(scribbled)).toBeGreaterThan((10 * 20 + 9 * 2) * 0.4 * 0.9);
+    expect(areaOf(scribbled)).toBeLessThan((10 * 20 + 9 * 2) * 0.4 * 1.1);
+    const box = boundsOf(scribbled);
+    expect(box.left).toBeCloseTo(-0.2, 1);
+    expect(box.right).toBeCloseTo(20.2, 1);
+  });
+
+  it('goes the way of its angle, past the edge by its overlap, round at its turns', () => {
+    const [upright] = applyVectorEffects(square(20), [
+      effect({ ...plain, angle: 90 }),
+    ]);
+    // Upright rows at x = 1, 3 …: down the middle filled, across a gap not.
+    expect(filledAt(upright, { x: 1, y: 10 })).toBe(true);
+    expect(filledAt(upright, { x: 2, y: 10 })).toBe(false);
+    const [over] = applyVectorEffects(square(20), [
+      effect({ ...plain, overlap: 2 }),
+    ]);
+    expect(boundsOf(over).left).toBeCloseTo(-2.2, 1);
+    // Round turns bulge out past the rows' ends.
+    const [round] = applyVectorEffects(square(20), [
+      effect({ ...plain, curviness: 50 }),
+    ]);
+    expect(boundsOf(round).right).toBeGreaterThan(20.6);
+  });
+
+  it('scribbles each part of a U on its own, not across its gap', () => {
+    const u: PathData = [
+      {
+        closed: true,
+        points: [
+          { x: 0, y: 0 },
+          { x: 6, y: 0 },
+          { x: 6, y: 14 },
+          { x: 14, y: 14 },
+          { x: 14, y: 0 },
+          { x: 20, y: 0 },
+          { x: 20, y: 20 },
+          { x: 0, y: 20 },
+        ],
+      },
+    ];
+    const [scribbled] = applyVectorEffects(u, [effect(plain)]);
+    expect(filledAt(scribbled, { x: 3, y: 5 })).toBe(true);
+    expect(filledAt(scribbled, { x: 17, y: 5 })).toBe(true);
+    expect(filledAt(scribbled, { x: 10, y: 5 })).toBe(false);
+    expect(filledAt(scribbled, { x: 10, y: 17 })).toBe(true);
+  });
+
+  it('keeps its pixels when the picture is resized', () => {
+    const [scaled] = scaleEffects([effect(plain)], 2);
+    expect(scaled).toMatchObject({ width: 0.8, spacing: 4, angle: 0 });
+  });
+});

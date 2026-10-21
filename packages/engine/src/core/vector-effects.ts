@@ -24,7 +24,8 @@ import {
 /*
  * Illustrator's live effects on a vector outline (Effect › Path › Offset
  * Path, Effect › Distort & Transform: Roughen, Zig Zag, Pucker & Bloat,
- * Twist, Transform, and Stylize › Round Corners): each a pure map from an
+ * Twist, Tweak, Free Distort, Transform, and Stylize › Round Corners and
+ * Scribble): each a pure map from an
  * outline to outlines, applied in order when a shape or path is drawn, so
  * the canvas, SVG, PDF and Outline stroke all draw the same. The outline
  * comes in units of 1% of the picture's shorter side, the effects' lengths
@@ -35,7 +36,10 @@ import {
  * Offset Path, Roughen and Zig Zag work on the outline followed as short
  * straight steps (curves sampled into polylines, see `flatten`); Offset
  * Path's result is straight steps too, its round joins arcs sampled finely.
- * Pucker & Bloat, Twist, Round Corners and Transform keep curves curves.
+ * Pucker & Bloat, Twist, Tweak, Free Distort, Round Corners and Transform
+ * keep curves curves. Scribble fills the outline with one pen line going
+ * back and forth across it, drawn as that line's band (as Offset Path
+ * bands an open line), so the fill color paints the line.
  */
 
 export const VECTOR_EFFECT_TYPES = [
@@ -46,6 +50,9 @@ export const VECTOR_EFFECT_TYPES = [
   'twist',
   'round',
   'transform',
+  'tweak',
+  'free-distort',
+  'scribble',
 ] as const;
 export type VectorEffectType = (typeof VECTOR_EFFECT_TYPES)[number];
 
@@ -123,6 +130,58 @@ export type TransformEffect = Shown & {
   flipY: boolean;
 };
 
+/**
+ * Tweak: each anchor (`anchors`) and its handles (`inHandles`,
+ * `outHandles`; a straight segment's grow from its anchor) moved at
+ * random (`seed`), up to `horizontal` and `vertical` % of the outline's
+ * width and height.
+ */
+export type TweakEffect = Shown & {
+  type: 'tweak';
+  horizontal: number;
+  vertical: number;
+  anchors: boolean;
+  inHandles: boolean;
+  outHandles: boolean;
+  seed: number;
+};
+
+/**
+ * Free Distort: the outline's box with its corners moved, each by % of
+ * the box's width (`…X`) and height (`…Y`); every point and handle goes
+ * where it sits in the box, mapped to the four corners (bilinearly).
+ */
+export type FreeDistortEffect = Shown & {
+  type: 'free-distort';
+  topLeftX: number;
+  topLeftY: number;
+  topRightX: number;
+  topRightY: number;
+  bottomRightX: number;
+  bottomRightY: number;
+  bottomLeftX: number;
+  bottomLeftY: number;
+};
+
+/**
+ * Scribble: the fill as one pen line `width` wide going back and forth at
+ * `angle` (degrees, counterclockwise from across), its rows `spacing`
+ * apart, reaching `overlap` past the edge (below 0, short of it), its
+ * turns rounded by `curviness` (%), each varied at random (`seed`).
+ */
+export type ScribbleEffect = Shown & {
+  type: 'scribble';
+  angle: number;
+  width: number;
+  spacing: number;
+  spacingVariation: number;
+  overlap: number;
+  overlapVariation: number;
+  curviness: number;
+  curvinessVariation: number;
+  seed: number;
+};
+
 export type VectorEffect =
   | OffsetEffect
   | RoughenEffect
@@ -130,7 +189,10 @@ export type VectorEffect =
   | PuckerEffect
   | TwistEffect
   | RoundEffect
-  | TransformEffect;
+  | TransformEffect
+  | TweakEffect
+  | FreeDistortEffect
+  | ScribbleEffect;
 
 /** One value of an effect: a number in a range, a choice, or a switch. */
 export type EffectField =
@@ -306,6 +368,144 @@ export const EFFECT_FIELDS: Record<
     flipX: { kind: 'switch', default: false, about: 'Mirrored left to right.' },
     flipY: { kind: 'switch', default: false, about: 'Mirrored top to bottom.' },
   },
+  tweak: {
+    horizontal: {
+      kind: 'number',
+      min: 0,
+      max: 100,
+      default: 10,
+      about: 'How far points move across, % of the width.',
+    },
+    vertical: {
+      kind: 'number',
+      min: 0,
+      max: 100,
+      default: 10,
+      about: 'How far points move down, % of the height.',
+    },
+    anchors: {
+      kind: 'switch',
+      default: true,
+      about: 'Moves the anchor points.',
+    },
+    inHandles: {
+      kind: 'switch',
+      default: true,
+      about: 'Moves the handles into each point.',
+    },
+    outHandles: {
+      kind: 'switch',
+      default: true,
+      about: 'Moves the handles out of each point.',
+    },
+    seed: {
+      kind: 'number',
+      min: 0,
+      max: 9999,
+      default: 0,
+      whole: true,
+      about: 'Another number, other random moves.',
+    },
+  },
+  'free-distort': {
+    topLeftX: {
+      kind: 'number',
+      min: -200,
+      max: 200,
+      default: 0,
+      about: 'Top left corner moved across, % of the width.',
+    },
+    topLeftY: {
+      kind: 'number',
+      min: -200,
+      max: 200,
+      default: 0,
+      about: 'Top left corner moved down, % of the height.',
+    },
+    topRightX: {
+      kind: 'number',
+      min: -200,
+      max: 200,
+      default: 0,
+      about: 'Top right corner moved across, % of the width.',
+    },
+    topRightY: {
+      kind: 'number',
+      min: -200,
+      max: 200,
+      default: 0,
+      about: 'Top right corner moved down, % of the height.',
+    },
+    bottomRightX: {
+      kind: 'number',
+      min: -200,
+      max: 200,
+      default: 0,
+      about: 'Bottom right corner moved across, % of the width.',
+    },
+    bottomRightY: {
+      kind: 'number',
+      min: -200,
+      max: 200,
+      default: 0,
+      about: 'Bottom right corner moved down, % of the height.',
+    },
+    bottomLeftX: {
+      kind: 'number',
+      min: -200,
+      max: 200,
+      default: 0,
+      about: 'Bottom left corner moved across, % of the width.',
+    },
+    bottomLeftY: {
+      kind: 'number',
+      min: -200,
+      max: 200,
+      default: 0,
+      about: 'Bottom left corner moved down, % of the height.',
+    },
+  },
+  scribble: {
+    angle: {
+      kind: 'number',
+      min: -180,
+      max: 180,
+      default: 30,
+      about: 'The line’s way, degrees counterclockwise from across.',
+    },
+    width: length(0.05, 10, 0.3, 'The line’s width.'),
+    spacing: length(0.1, 25, 0.6, 'Between its rows.'),
+    spacingVariation: length(0, 25, 0.1, 'How much the spacing varies.'),
+    overlap: length(
+      -25,
+      25,
+      0,
+      'How far past the edge it reaches; below 0, short of it.',
+    ),
+    overlapVariation: length(0, 25, 0.5, 'How much the overlap varies.'),
+    curviness: {
+      kind: 'number',
+      min: 0,
+      max: 100,
+      default: 5,
+      about: 'How round its turns are, %.',
+    },
+    curvinessVariation: {
+      kind: 'number',
+      min: 0,
+      max: 100,
+      default: 1,
+      about: 'How much the curviness varies, %.',
+    },
+    seed: {
+      kind: 'number',
+      min: 0,
+      max: 9999,
+      default: 0,
+      whole: true,
+      about: 'Another number, other random variation.',
+    },
+  },
 };
 
 /** How many effects one outline takes. */
@@ -397,6 +597,24 @@ function isNoEffect(effect: VectorEffect): boolean {
         !effect.flipY &&
         !effect.copies
       );
+    case 'tweak':
+      return (
+        (!effect.horizontal && !effect.vertical) ||
+        (!effect.anchors && !effect.inHandles && !effect.outHandles)
+      );
+    case 'free-distort':
+      return (
+        !effect.topLeftX &&
+        !effect.topLeftY &&
+        !effect.topRightX &&
+        !effect.topRightY &&
+        !effect.bottomRightX &&
+        !effect.bottomRightY &&
+        !effect.bottomLeftX &&
+        !effect.bottomLeftY
+      );
+    case 'scribble':
+      return false;
   }
 }
 
@@ -1149,6 +1367,20 @@ function offset(
       raw.push(offsetAround(points, Math.abs(d), effect));
     }
   }
+  return keptLoops(raw, outline, inside, d);
+}
+
+/**
+ * Raw offsets (`offsetSide`, `offsetAround`) of an outline untangled, the
+ * loops kept whose offset edges stay `d` from every part of the outline
+ * and are out of the fill when grown (in it when shrunk).
+ */
+function keptLoops(
+  raw: readonly Raw[][],
+  outline: readonly [XY, XY][],
+  inside: (at: XY) => boolean,
+  d: number,
+): Subpath[] {
   const alongEdge = raw.flat().map((point) => point.edge);
   const reach = Math.abs(d) * 0.999;
   const out: Subpath[] = [];
@@ -1181,6 +1413,249 @@ function offset(
   return out;
 }
 
+/* ---------- Tweak and Free Distort ---------- */
+
+/** A path's points and handles each moved by `move`. */
+function eachPoint(
+  path: PathData,
+  move: (point: PathPoint) => PathPoint,
+): PathData {
+  return path.map((subpath) => ({
+    ...subpath,
+    points: subpath.points.map(move),
+  }));
+}
+
+function tweak(path: PathData, effect: TweakEffect): PathData {
+  const box = pathExtent(path.filter((subpath) => subpath.points.length));
+  const random = seededRandom(effect.seed * 6271 + 3);
+  const reachX = (box.width * effect.horizontal) / 100;
+  const reachY = (box.height * effect.vertical) / 100;
+  const jitter = (): XY => ({
+    x: (random() * 2 - 1) * reachX,
+    y: (random() * 2 - 1) * reachY,
+  });
+  return eachPoint(path, (point) => {
+    // Every draw is made, used or not, so one switch doesn't move the rest.
+    const by = jitter();
+    const into = jitter();
+    const outOf = jitter();
+    const anchor = effect.anchors ? add(point, by) : xy(point);
+    const shift = effect.anchors ? by : { x: 0, y: 0 };
+    const handle = (own: XY | null | undefined, more: XY, on: boolean) => {
+      const at = add(own ?? point, shift);
+      return on ? add(at, more) : own ? at : undefined;
+    };
+    const inAt = handle(point.in, into, effect.inHandles);
+    const outAt = handle(point.out, outOf, effect.outHandles);
+    return {
+      ...anchor,
+      ...(inAt ? { in: inAt } : {}),
+      ...(outAt ? { out: outAt } : {}),
+    };
+  });
+}
+
+function freeDistort(path: PathData, effect: FreeDistortEffect): PathData {
+  const box = pathExtent(path.filter((subpath) => subpath.points.length));
+  const w = box.width || EPSILON;
+  const h = box.height || EPSILON;
+  const corner = (x: number, y: number, dx: number, dy: number): XY => ({
+    x: box.x + x * box.width + (dx / 100) * box.width,
+    y: box.y + y * box.height + (dy / 100) * box.height,
+  });
+  const tl = corner(0, 0, effect.topLeftX, effect.topLeftY);
+  const tr = corner(1, 0, effect.topRightX, effect.topRightY);
+  const br = corner(1, 1, effect.bottomRightX, effect.bottomRightY);
+  const bl = corner(0, 1, effect.bottomLeftX, effect.bottomLeftY);
+  const map = (at: XY): XY => {
+    const u = (at.x - box.x) / w;
+    const v = (at.y - box.y) / h;
+    return lerp(lerp(tl, tr, u), lerp(bl, br, u), v);
+  };
+  return eachPoint(path, (point) => ({
+    ...map(point),
+    ...(point.in ? { in: map(point.in) } : {}),
+    ...(point.out ? { out: map(point.out) } : {}),
+  }));
+}
+
+/* ---------- Scribble ---------- */
+
+/** The most rows a scribble goes back and forth. */
+const MAX_SCRIBBLE_ROWS = 1500;
+
+/**
+ * Where a filled outline (`rings`, by `fillRule`) crosses the row at `t`
+ * across `s`: its filled spans, left to right.
+ */
+function spansAt(
+  rings: readonly { s: number; t: number }[][],
+  t: number,
+  fillRule: 'nonzero' | 'evenodd',
+): [number, number][] {
+  const crossings: { s: number; winding: number }[] = [];
+  for (const ring of rings) {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i];
+      const b = ring[(i + 1) % ring.length];
+      if (a.t <= t === b.t <= t) continue;
+      const k = (t - a.t) / (b.t - a.t);
+      crossings.push({ s: a.s + (b.s - a.s) * k, winding: b.t > a.t ? 1 : -1 });
+    }
+  }
+  crossings.sort((a, b) => a.s - b.s);
+  const spans: [number, number][] = [];
+  let winding = 0;
+  let from = 0;
+  for (const { s, winding: way } of crossings) {
+    const was = fillRule === 'evenodd' ? winding % 2 !== 0 : winding !== 0;
+    winding += way;
+    const now = fillRule === 'evenodd' ? winding % 2 !== 0 : winding !== 0;
+    if (!was && now) from = s;
+    else if (was && !now && s > from) spans.push([from, s]);
+  }
+  return spans;
+}
+
+/**
+ * Scribble: rows across the fill at the angle, their spans chained where
+ * a row's span sits under the last one's (so one line serves each part of
+ * the fill), each chain one line back and forth with its turns rounded,
+ * and that line's band `width` wide.
+ */
+function scribble(
+  path: PathData,
+  effect: ScribbleEffect,
+  fillRule: 'nonzero' | 'evenodd',
+): PathData {
+  const step = Math.max(0.05, Math.min(stepFor(path), effect.spacing / 2));
+  const rad = (effect.angle * Math.PI) / 180;
+  // Along the rows, and across them (y down: counterclockwise is up).
+  const along = { x: Math.cos(rad), y: -Math.sin(rad) };
+  const across = left(along);
+  const rings = path
+    .map((subpath) => flatten({ ...subpath, closed: true }, step))
+    .filter((ring): ring is XY[] => !!ring && ring.length > 2)
+    .map((ring) =>
+      ring.map((at) => ({ s: dot(at, along), t: dot(at, across) })),
+    );
+  if (!rings.length) return [];
+  const ts = rings.flat().map((point) => point.t);
+  const low = Math.min(...ts);
+  const high = Math.max(...ts);
+  const random = seededRandom(effect.seed * 4099 + 11);
+  const vary = (amount: number) => (random() * 2 - 1) * amount;
+  const gap = Math.max(effect.spacing, (high - low) / MAX_SCRIBBLE_ROWS);
+  type Chain = { rows: { t: number; span: [number, number] }[]; open: boolean };
+  const chains: Chain[] = [];
+  let open: Chain[] = [];
+  for (
+    let t = low + gap / 2;
+    t < high;
+    t += Math.max(gap / 4, gap + vary(effect.spacingVariation))
+  ) {
+    const next: Chain[] = [];
+    for (const span of spansAt(rings, t, fillRule)) {
+      const index = open.findIndex((chain) => {
+        const last = chain.rows[chain.rows.length - 1].span;
+        return last[0] < span[1] && span[0] < last[1];
+      });
+      const chain = index >= 0 ? open.splice(index, 1)[0] : null;
+      if (chain) {
+        chain.rows.push({ t, span });
+        next.push(chain);
+      } else {
+        const made: Chain = { rows: [{ t, span }], open: true };
+        chains.push(made);
+        next.push(made);
+      }
+    }
+    open = next;
+  }
+  const lines: Subpath[] = chains.map((chain) => {
+    const ends: XY[] = [];
+    chain.rows.forEach(({ t, span }, row) => {
+      const reach = () => effect.overlap + vary(effect.overlapVariation);
+      let from = span[0] - reach();
+      let to = span[1] + reach();
+      if (to < from) from = to = (from + to) / 2;
+      const [first, second] = row % 2 ? [to, from] : [from, to];
+      const at = (s: number) => add(times(along, s), times(across, t));
+      ends.push(at(first), at(second));
+    });
+    // Each turn (from one row's end to the next row's start) bulges out
+    // past the edge, its handles out along the rows, as long as the
+    // curviness says (a half circle at 50%); the rows themselves straight.
+    const outward = (from: XY, to: XY, fallback: XY) => {
+      const way = sub(to, from);
+      const length = size(way);
+      return length > EPSILON ? times(way, 1 / length) : fallback;
+    };
+    const points: PathPoint[] = ends.map(xy);
+    for (let i = 1; i + 1 < ends.length; i += 2) {
+      const round = Math.max(
+        0,
+        Math.min(1, (effect.curviness + vary(effect.curvinessVariation)) / 100),
+      );
+      if (!round) continue;
+      const reach = size(sub(ends[i + 1], ends[i])) * round * (4 / 3);
+      const out = outward(ends[i - 1], ends[i], along);
+      points[i].out = add(ends[i], times(out, reach));
+      const back = outward(ends[i + 2] ?? ends[i], ends[i + 1], out);
+      points[i + 1].in = add(ends[i + 1], times(back, reach));
+    }
+    return { closed: false, points };
+  });
+  return lines.flatMap((line) => band(line, effect.width / 2));
+}
+
+/**
+ * An open line's straight steps: its corners, and each curve in steps of
+ * about `fine`.
+ */
+function stepsOf(line: Subpath, fine: number): XY[] {
+  const out: XY[] = [];
+  for (const { curve, straight } of segmentsOf(line)) {
+    if (!out.length) out.push(xy(curve[0]));
+    if (!straight) {
+      const table = lengthTable(curve);
+      const total = table[table.length - 1];
+      const count = Math.min(48, Math.ceil(total / fine));
+      for (let k = 1; k < count; k++) {
+        out.push(cubicAt(curve, tAt(table, (total * k) / count)));
+      }
+    }
+    const end = xy(curve[3]);
+    if (size(sub(end, out[out.length - 1])) > EPSILON) out.push(end);
+  }
+  return out;
+}
+
+/**
+ * An open line's band `half` each side, round at its ends and turns: its
+ * outline as Offset Path makes it (`offsetAround`, untangled).
+ */
+function band(line: Subpath, half: number): Subpath[] {
+  const points = stepsOf(line, Math.max(half / 2, 0.02));
+  if (points.length < 2) return [];
+  const effect: OffsetEffect = {
+    type: 'offset',
+    amount: half,
+    join: 'round',
+    miterLimit: 4,
+  };
+  const outline: [XY, XY][] = points
+    .slice(1)
+    .map((point, i): [XY, XY] => [points[i], point]);
+  return keptLoops(
+    [offsetAround(points, half, effect)],
+    outline,
+    () => false,
+    half,
+  );
+}
+
 /* ---------- The effects in order ---------- */
 
 /** One piece through one effect that keeps it one piece. */
@@ -1203,6 +1678,12 @@ function reshaped(
       return twist(piece, effect.angle, middle);
     case 'round':
       return roundCorners(piece, effect.radius, effect.corner, effect.at);
+    case 'tweak':
+      return tweak(piece, effect);
+    case 'free-distort':
+      return freeDistort(piece, effect);
+    case 'scribble':
+      return scribble(piece, effect, fillRule);
   }
 }
 

@@ -202,10 +202,10 @@ export const features: Messages = {
   'Installed fonts': '설치된 글꼴',
   'Sets the text in a font installed on this device, as Photoshop’s font menu does: only its name is kept, and a device without it draws a stand-in.':
     '이 기기에 설치된 글꼴로 글자를 씁니다(포토샵의 글꼴 메뉴처럼). 이름만 남기고, 그 글꼴이 없는 기기에서는 대신하는 글꼴로 그립니다.',
-  'Live effects on the letters’ outline: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies. The text stays text.':
-    '글자 윤곽에 거는 라이브 효과입니다. 패스 이동, 거칠게 하기, 지그재그, 오목과 볼록, 비틀기, 둥근 모서리, 복사본이 있는 변형이 있습니다. 글자는 그대로 글자입니다.',
-  'Live effects on the outline: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies.':
-    '윤곽에 거는 라이브 효과입니다. 패스 이동, 거칠게 하기, 지그재그, 오목과 볼록, 비틀기, 둥근 모서리, 복사본이 있는 변형이 있습니다.',
+  'Live effects on the letters’ outline: offset, roughen, zig zag, pucker and bloat, twist, tweak, free distort, round corners, scribble, transform with copies. The text stays text.':
+    '글자 윤곽에 거는 라이브 효과입니다. 패스 이동, 거칠게 하기, 지그재그, 오목과 볼록, 비틀기, 흔들기, 자유 왜곡, 둥근 모서리, 낙서, 복사본이 있는 변형이 있습니다. 글자는 그대로 글자입니다.',
+  'Live effects on the outline: offset, roughen, zig zag, pucker and bloat, twist, tweak, free distort, round corners, scribble, transform with copies.':
+    '윤곽에 거는 라이브 효과입니다. 패스 이동, 거칠게 하기, 지그재그, 오목과 볼록, 비틀기, 흔들기, 자유 왜곡, 둥근 모서리, 낙서, 복사본이 있는 변형이 있습니다.',
   'Expand appearance': '모양 확장',
   'Its live effects, envelope, brush and 3D faces as plain paths.':
     '라이브 효과, 둘러싸기, 브러시, 3D의 면을 그대로 그린 일반 패스로 바꿉니다.',

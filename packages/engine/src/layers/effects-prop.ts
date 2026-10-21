@@ -8,6 +8,6 @@ import { prop } from '../schema';
 export const effectsProp = () =>
   prop.effects({
     label: 'Effects',
-    hint: 'Live effects on the outline, in order: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies. Lengths are % of the photo’s shorter side.',
+    hint: 'Live effects on the outline, in order: offset, roughen, zig zag, pucker and bloat, twist, tweak, free distort, round corners, scribble, transform with copies. Lengths are % of the photo’s shorter side.',
     default: [],
   });
