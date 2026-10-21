@@ -340,3 +340,35 @@ test('a range’s OpenType and alternate form set its letters from the font', as
   expect((await inkNow(page)).count).toBeGreaterThan(20);
   expect(outlineFonts.length).toBeGreaterThan(0);
 });
+
+test('tab stops take the letters after a tab to them, a leader filling the room', async ({
+  page,
+}) => {
+  await poster(page);
+  const text = await addLayer(page, 'layer:text', {
+    text: 'H\tH',
+    color: '#ffffff',
+    size: 10,
+    position: 'free',
+    fit: 'wrap',
+    align: 'left',
+    placement: box(0.05, 0.1, 0.9, 0.5),
+    tabStops: '1000 right',
+  });
+  const id = text.stepId as string;
+  // 10% of 300 px is 30 px text: the right stop 300 px along.
+  const right = await inkNow(page);
+  const span = (ink: Ink | null) => (ink ? ink.right - ink.left : 0);
+  expect(span(right.box)).toBeGreaterThan(285);
+  expect(span(right.box)).toBeLessThan(305);
+  // A left stop halfway: the second H starts there.
+  await setValues(page, id, { tabStops: '500 left' });
+  const left = await inkNow(page);
+  expect(span(left.box)).toBeGreaterThan(150);
+  expect(span(left.box)).toBeLessThan(span(right.box) - 100);
+  // A leader fills the room before the stop with its letters.
+  await setValues(page, id, { tabStops: '1000 right leader _' });
+  const led = await inkNow(page);
+  expect(span(led.box)).toBeCloseTo(span(right.box), -1);
+  expect(led.count).toBeGreaterThan(right.count * 1.5);
+});
