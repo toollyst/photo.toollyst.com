@@ -107,7 +107,7 @@ import { workspaceDeps } from './workspace';
 const LOCAL: Principal = { userId: 'local' };
 
 /** Longest side of the largest picture an agent is given to look at. */
-const MAX_LOOK = 2048;
+const MAX_LOOK = 4096;
 
 const PAGE = Symbol('a credential made in this page');
 
