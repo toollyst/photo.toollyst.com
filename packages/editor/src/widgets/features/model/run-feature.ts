@@ -40,6 +40,7 @@ import {
   clearCounts,
   createGradientMesh,
   decontaminateColors,
+  defineCustomShape,
   defineGraphicStyle,
   defineVariable,
   distortStep,
@@ -95,10 +96,12 @@ import {
   type PatternFill,
   type PencilInput,
   type PerspectiveChange,
+  type PlaceShapeInput,
   type PlanePlacement,
   PRINT_TEMPLATES,
   type PuppetPin,
   paintFace,
+  placeCustomShape,
   putOnPath,
   putTextInShape,
   putTextOnPath,
@@ -109,6 +112,7 @@ import {
   removeArtboard,
   removeComp,
   removeCount,
+  removeCustomShape,
   removeDataSet,
   removeFontFile,
   removeGuides,
@@ -451,6 +455,11 @@ export type FeatureInputs = {
   'brush-presets':
     | { define: { from?: string; name?: string; brush?: Brush } }
     | { save: { id?: string; name?: string; brush: Brush } }
+    | { remove: string };
+  /** Define Custom Shape from shapes and paths (`define`), one drawn as a path (`place`), or one deleted. */
+  'custom-shapes':
+    | { define: { ids: string[]; name?: string; id?: string } }
+    | { place: PlaceShapeInput }
     | { remove: string };
   libraries:
     | { save: { ids?: string[] | null; kinds?: LibraryKind[] | null } }
@@ -912,6 +921,19 @@ const RUNNERS: Runners = {
     if ('define' in input) return defineBrush(photo.id, input.define);
     if ('save' in input) return saveBrushPreset(photo.id, input.save);
     return deleteBrushPreset(photo.id, input.remove);
+  },
+  'custom-shapes': ({ photo }, input) => {
+    if ('define' in input) {
+      return edit(photo.id, (now) =>
+        defineCustomShape(now, input.define, layerFrame(now)),
+      );
+    }
+    if ('place' in input) {
+      return edit(photo.id, (now, others) =>
+        placeCustomShape(now, input.place, layerFrame(now), others),
+      );
+    }
+    return edit(photo.id, (now) => removeCustomShape(now, input.remove));
   },
   libraries: ({ photo }, input) => {
     if ('save' in input) {

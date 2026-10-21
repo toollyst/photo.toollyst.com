@@ -10,6 +10,7 @@ import {
   perspectiveGridOf,
   runStyle,
 } from '@photo/engine';
+import { type CustomShape, readCustomShape } from './custom-shapes';
 import type {
   CountGroup,
   DataSet,
@@ -282,6 +283,12 @@ export function libraryOf(kept: unknown): DocumentLibrary {
     name: nameOf(item, 'Brush'),
     style: normalizeBrush(item.style) ?? {},
   }));
+  const shapes = namedOf<NamedStyle<CustomShape>>(kept.shapes, (item) => {
+    const style = readCustomShape(item.style);
+    return style
+      ? { id: item.id as string, name: nameOf(item, 'Shape'), style }
+      : null;
+  });
   return {
     ...(swatches.length ? { swatches } : {}),
     ...(characterStyles.length ? { characterStyles } : {}),
@@ -289,6 +296,7 @@ export function libraryOf(kept: unknown): DocumentLibrary {
     ...(graphicStyles.length ? { graphicStyles } : {}),
     ...(fonts.length ? { fonts } : {}),
     ...(brushes.length ? { brushes } : {}),
+    ...(shapes.length ? { shapes } : {}),
   };
 }
 

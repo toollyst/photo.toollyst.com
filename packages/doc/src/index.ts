@@ -160,6 +160,17 @@ export {
   removeComp,
   saveComp,
 } from './comps';
+export {
+  type CustomShape,
+  type CustomShapePreset,
+  customShape,
+  customShapesOf,
+  defineCustomShape,
+  type PlaceShapeInput,
+  placeCustomShape,
+  readCustomShape,
+  removeCustomShape,
+} from './custom-shapes';
 export { decontaminateColors } from './decontaminate';
 export {
   type DocumentDiff,

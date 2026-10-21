@@ -17,13 +17,16 @@ import {
   changeGraphicStyle,
   changeSwatch,
   defineBrushFlow,
+  defineCustomShape,
   defineGraphicStyle,
   defineTextStyle,
   type Edit,
   fillWithPattern,
   makePattern,
   type PhotoDocument,
+  placeCustomShape,
   removeBrush,
+  removeCustomShape,
   removeSwatch,
   removeTextStyle,
   saveBrush,
@@ -51,7 +54,7 @@ export function swatchTools(
       name: 'swatches',
       title: 'Swatches, styles',
       description:
-        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null; `swatch.harmony`: a color group of five) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file). "graphic" (Illustrator’s graphic styles: fill, stroke, Appearance, effects, opacity, blend, a layer’s style): "set" keeps the look of `to.layers[0]` (with `id`: redefines it from there; only `name`: renames), "apply" puts it on `to.layers`, which follow it, "unlink" stops them following. "pattern" (Object › Pattern › Make): "set" copies `to.layers` onto a hidden layer, the swatch (its id; the artwork stays), "apply" fills the shapes and paths `to.layers` with swatch `id` (or `pattern.picture`), tiled as `pattern` says. "brush" (Photoshop’s brush presets): "set" with `to.layers` (one) or `to.picture` makes a sampled tip of that layer alone or of what shows, in the selection if any (Define Brush Preset), with `brush`’s settings; else keeps `brush` by `name`; with `id` changes its name and settings. Paint with it: paint’s `brush.preset`.',
+        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null; `swatch.harmony`: a color group of five) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file). "graphic" (Illustrator’s graphic styles: fill, stroke, Appearance, effects, opacity, blend, a layer’s style): "set" keeps the look of `to.layers[0]` (with `id`: redefines it from there; only `name`: renames), "apply" puts it on `to.layers`, which follow it, "unlink" stops them following. "pattern" (Object › Pattern › Make): "set" copies `to.layers` onto a hidden layer, the swatch (its id; the artwork stays), "apply" fills the shapes and paths `to.layers` with swatch `id` (or `pattern.picture`), tiled as `pattern` says. "brush" (Photoshop’s brush presets): "set" with `to.layers` (one) or `to.picture` makes a sampled tip of that layer alone or of what shows, in the selection if any (Define Brush Preset), with `brush`’s settings; else keeps `brush` by `name`; with `id` changes its name and settings. Paint with it: paint’s `brush.preset`. "shape" (Photoshop’s custom shapes): "set" keeps the outlines of the filled shapes and paths `to.layers` by `name` (Define Custom Shape; with `id`: redefines it); "apply" draws shape `id` (or `name`) as a new path layer where `shape` says (Custom Shape tool), returning its `stepId`.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -64,6 +67,7 @@ export function swatchTools(
             'graphic',
             'pattern',
             'brush',
+            'shape',
           ]),
           action: z.enum(['set', 'remove', 'apply', 'unlink']),
           id: z.string().nullable().describe('Which; null to add one.'),
@@ -140,6 +144,22 @@ export function swatchTools(
             .nullable()
             .describe('A style’s settings, of its kind.'),
           brush: BrushInput.nullish().describe('A brush preset’s settings.'),
+          shape: z
+            .object({
+              x: z.number().optional().describe('Its middle, 0–1.'),
+              y: z.number().optional(),
+              size: z
+                .number()
+                .min(0.1)
+                .max(1000)
+                .optional()
+                .describe('Width, % of the shorter side (50).'),
+              fill: z.string().optional(),
+              stroke: z.string().optional(),
+              strokeWidth: z.number().min(0).max(10).optional(),
+            })
+            .nullish()
+            .describe('shape "apply": where and how it is drawn.'),
           to: z
             .object({
               layers: z.array(z.string()).optional(),
@@ -218,7 +238,36 @@ export function swatchTools(
               'The picture is a data: address of a PNG, JPEG, WebP or GIF.',
             );
         }
-        const make = (now: PhotoDocument): Edit<unknown> | null => {
+        const frame = photoOf(deps, context, input.photoId).photo.frame;
+        const make = (
+          now: PhotoDocument,
+          others: string[],
+        ): Edit<unknown> | null => {
+          if (kind === 'shape') {
+            if (action === 'remove') return removeCustomShape(now, needId());
+            if (action === 'apply') {
+              const shape = id ?? input.name;
+              if (!shape) throw new Error('apply takes the `id` or `name`.');
+              return placeCustomShape(
+                now,
+                { ...input.shape, shape },
+                frame,
+                others,
+              );
+            }
+            if (action !== 'set') {
+              throw new Error('A shape is "set" (defined) or "apply"ed.');
+            }
+            return defineCustomShape(
+              now,
+              {
+                ids: to.layers ?? (to.stepId ? [to.stepId] : []),
+                name: input.name ?? undefined,
+                id: id ?? undefined,
+              },
+              frame,
+            );
+          }
           if (kind === 'brush') {
             if (action === 'remove') return removeBrush(now, needId());
             if (action !== 'set') {
@@ -362,12 +411,17 @@ export function swatchTools(
           input.photoId,
           make,
           (_after, made): JsonObject =>
-            action !== 'set'
-              ? {}
-              : Array.isArray(made.result)
-                ? { ids: made.result as string[] }
-                : { id: typeof made.result === 'string' ? made.result : id },
-          { unchanged: 'Nothing changed: no such one, or set so already.' },
+            kind === 'shape' && action === 'apply'
+              ? { stepId: made.result as string }
+              : action !== 'set'
+                ? {}
+                : Array.isArray(made.result)
+                  ? { ids: made.result as string[] }
+                  : { id: typeof made.result === 'string' ? made.result : id },
+          {
+            unchanged:
+              'Nothing changed: no such one, or set so already (a shape needs filled shapes or paths).',
+          },
         );
       },
     }),

@@ -144,6 +144,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   slices: 'slices',
   'color-guide': 'swatches',
   'brush-presets': 'swatches',
+  'custom-shapes': 'swatches',
   libraries: 'libraries',
   'font-files': 'open_image',
   'installed-fonts': 'installed_fonts',

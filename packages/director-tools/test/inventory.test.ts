@@ -771,6 +771,11 @@ const CAPABILITIES: {
     names: ['"brush"', 'picture'],
   },
   {
+    what: 'Photoshop’s custom shapes: Define Custom Shape from shapes and paths, drawn again anywhere at any size',
+    tool: 'swatches',
+    names: ['"shape"', 'strokeWidth'],
+  },
+  {
     what: 'a sampled tip, a dual brush and flip jitter, and painting with a kept brush',
     tool: 'paint',
     names: ['preset', 'dual', 'dualBlend', 'flipXJitter', '"hard-mix"'],

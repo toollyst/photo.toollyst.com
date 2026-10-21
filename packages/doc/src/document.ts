@@ -12,6 +12,7 @@ import type {
   Unit,
 } from '@photo/engine';
 
+import type { CustomShape } from './custom-shapes';
 import type { ScreenScale } from './export-settings';
 import type { LiveBlend } from './live-blend';
 import type { ObjectsOnPath } from './objects-on-path';
@@ -267,6 +268,8 @@ export type DocumentLibrary = {
   fonts?: FontFile[];
   /** Brush presets (`brushes.ts`): a brush's settings by name, a sampled tip among them. */
   brushes?: NamedStyle<Brush>[];
+  /** Custom shapes (`custom-shapes.ts`): an outline by name, to draw again. */
+  shapes?: NamedStyle<CustomShape>[];
 };
 
 /** A font file the photo holds: its asset's id, and what the file says it is. */

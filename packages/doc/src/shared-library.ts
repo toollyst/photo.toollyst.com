@@ -9,7 +9,7 @@ import { libraryOf } from './version';
 
 /*
  * A library shared between photos (Illustrator's and Photoshop's
- * Libraries): swatches, named styles and brushes kept apart from any one document,
+ * Libraries): swatches, named styles, brushes and custom shapes kept apart from any one document,
  * to save from one photo and use in another. It has the shape of a
  * document's library, so the same reading keeps it sound. Saving one by a
  * name it has again updates it; using one in a photo copies it there under
@@ -23,6 +23,7 @@ export const LIBRARY_KINDS = [
   'paragraphStyles',
   'graphicStyles',
   'brushes',
+  'shapes',
 ] as const;
 
 export type LibraryKind = (typeof LIBRARY_KINDS)[number];

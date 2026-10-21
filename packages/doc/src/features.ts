@@ -511,6 +511,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'custom-shapes',
+    name: 'Custom shapes',
+    description:
+      'Outlines kept by name to draw again as a path, anywhere and at any size: defined from shapes and paths (Define Custom Shape), drawn with the Custom Shape tool, or deleted.',
+    on: 'photo',
+    group: 'library',
+    use: 'bar',
+  },
+  {
     id: 'libraries',
     name: 'Libraries',
     description:
