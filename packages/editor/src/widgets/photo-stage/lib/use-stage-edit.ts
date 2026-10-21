@@ -4,6 +4,7 @@ import {
   inGroup,
   type PhotoDocument,
   placedBox,
+  showsThrough,
   transformSteps,
   zoneSpans,
 } from '@photo/doc';
@@ -104,11 +105,14 @@ export function useStageEdit(
   const node = nodeOf(photo, results);
   const tool = node.kind === 'step' ? getTool(node.step.toolId) : undefined;
 
-  // A locked one keeps its place: no handles, no nudging, no picking.
+  // A locked one keeps its place: no handles, no nudging, no picking. One
+  // on a smart object has its box in that layer's own canvas, not where it
+  // shows: no handles there either.
   const live =
     node.kind === 'step' &&
     isStepOn(photo, node.step) &&
-    !isStepLocked(photo, node.step);
+    !isStepLocked(photo, node.step) &&
+    !showsThrough(photo, node.step);
   const handles =
     live && node.kind === 'step'
       ? stepHandles(node.step, lab, node.frame)
@@ -253,6 +257,7 @@ export function useStageEdit(
       ? pickable.filter((item) => {
           const step = photo.steps.find((each) => each.id === item.stepId);
           return (
+            !item.through &&
             !!step &&
             !!placedBox(step) &&
             named.some((id) => {

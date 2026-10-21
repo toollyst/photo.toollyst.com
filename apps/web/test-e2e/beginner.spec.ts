@@ -180,6 +180,63 @@ test('Add: a shape goes on a layer of its own, with its bar', async ({
   expect(Number(shape?.values?.strokeWidth)).toBeGreaterThan(0);
 });
 
+test('a shape on a moved smart object is picked where it shows', async ({
+  page,
+}) => {
+  const { stage, selectionBar } = ui(page);
+  const square = { width: 0.2, height: 0.2, rotation: 0 };
+  const added = await callTool(
+    page,
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: { placement: { x: 0.4, y: 0.4, ...square } },
+      layerId: null,
+    },
+    'auto',
+  );
+  const { layerId } = added.data as { layerId: string };
+  // Its layer moves what is on it to the top left, as a smart object.
+  await callTool(
+    page,
+    'set_values',
+    {
+      photoId: null,
+      stepId: layerId,
+      values: {
+        source: { x: 0.4, y: 0.4, width: 0.2, height: 0.2 },
+        placement: { x: 0.05, y: 0.1, ...square },
+      },
+      props: null,
+    },
+    'auto',
+  );
+  const box = await stage.boundingBox();
+  if (!box) throw new Error('no photo');
+  const at = (x: number, y: number) =>
+    page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+  // Where it was laid out shows the photo: that picks the photo.
+  await at(0.5, 0.5);
+  await expect(selectionBar).not.toHaveAttribute('data-bar', 'shape');
+  // Where it shows picks it, and a drag there leaves it where it is.
+  await at(0.15, 0.2);
+  await expect(selectionBar).toHaveAttribute('data-bar', 'shape');
+  const before = stepsOf((await read(page)).layers).find(
+    (row) => row.toolId === 'layer:shape',
+  );
+  await page.mouse.move(box.x + box.width * 0.15, box.y + box.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.4, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  const after = stepsOf((await read(page)).layers).find(
+    (row) => row.toolId === 'layer:shape',
+  );
+  expect(after?.values).toEqual(before?.values);
+});
+
 test('the layer stack selects, names, hides and offers the layer keys on a right-click', async ({
   page,
 }) => {

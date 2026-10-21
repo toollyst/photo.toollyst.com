@@ -7,6 +7,8 @@ import {
   type LayoutItem,
   layoutFindings,
   placedItems,
+  shownPlacement,
+  showsThrough,
   toggleStep,
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
@@ -285,6 +287,54 @@ describe('items on a smart object', () => {
     );
     expect(findings.filter((finding) => finding.issue === 'overlap')).toEqual(
       [],
+    );
+  });
+});
+
+describe('a step shown through a smart object', () => {
+  it('is told apart, with the box where it shows', () => {
+    const frame = { width: 1000, height: 500 };
+    const shape = { placement: box(0.4, 0.4, 0.2, 0.2) };
+    const moved = after(
+      EMPTY,
+      addBoard(EMPTY, {
+        name: 'Label',
+        values: {
+          source: { x: 0.4, y: 0.4, width: 0.2, height: 0.2 },
+          placement: box(0.7, 0.1, 0.2, 0.4),
+        },
+        contents: [{ toolId: 'layer:shape', values: shape }],
+        others: [],
+      }),
+    );
+    const plain = after(
+      moved,
+      addBoard(moved, {
+        name: 'Plain',
+        contents: [{ toolId: 'layer:shape', values: shape }],
+        others: [],
+      }),
+    );
+    const [onLabel, onPlain] = plain.steps.filter(
+      (step) => step.toolId === 'layer:shape',
+    );
+    expect(showsThrough(plain, onLabel)).toBe(true);
+    expect(showsThrough(plain, onPlain)).toBe(false);
+    // The layer's own step is its box already.
+    const own = plain.steps.find(
+      (step) => step.groupId === onLabel.groupId && step.id !== onLabel.id,
+    );
+    expect(own && showsThrough(plain, own)).toBe(false);
+    expect(
+      shownPlacement(plain, onLabel, shape.placement, frame),
+    ).toMatchObject({
+      x: expect.closeTo(0.7, 6),
+      y: expect.closeTo(0.1, 6),
+      width: expect.closeTo(0.2, 6),
+      height: expect.closeTo(0.4, 6),
+    });
+    expect(shownPlacement(plain, onPlain, shape.placement, frame)).toBe(
+      shape.placement,
     );
   });
 });

@@ -418,6 +418,8 @@ export {
   type PictureAspect,
   type PlacedItem,
   placedItems,
+  shownPlacement,
+  showsThrough,
   type TextFit,
 } from './layout';
 // Lightroom's library: stars, flags, labels, keywords, a file's metadata,

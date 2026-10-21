@@ -1,4 +1,8 @@
-import { drawnPlacement as drawnBox } from '@photo/doc';
+import {
+  drawnPlacement as drawnBox,
+  shownPlacement,
+  showsThrough,
+} from '@photo/doc';
 import {
   getLayerSpec,
   materialize,
@@ -15,8 +19,13 @@ import { isStepOn, type Photo, stepHandles } from '../../../entities/photo';
 export type PlacedItem = {
   stepId: string;
   name: string;
-  /** The box as drawn, in 0–1 units of the frame. */
+  /** The box as drawn, in 0–1 units of the frame: where it shows. */
   placement: Placement;
+  /**
+   * It is on a layer that moves what is on it (a smart object), so its box
+   * is where that shows it: picked there, moved only in its settings.
+   */
+  through?: true;
 };
 
 /** The box an overlay's handles draw: its stored one, in the shape of what it holds. */
@@ -75,7 +84,17 @@ export function placedItems(
     if (!tool) continue;
     if (reframes(step)) break;
     const placement = drawnPlacement(step, image, pictureAspect);
-    if (placement) items.push({ stepId: step.id, name: tool.name, placement });
+    if (!placement) continue;
+    items.push(
+      showsThrough(photo, step)
+        ? {
+            stepId: step.id,
+            name: tool.name,
+            placement: shownPlacement(photo, step, placement, image),
+            through: true,
+          }
+        : { stepId: step.id, name: tool.name, placement },
+    );
   }
   return items;
 }

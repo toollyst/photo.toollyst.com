@@ -78,15 +78,13 @@ export function drawnPlacement(
 type Point = [number, number];
 
 /**
- * Where a point of the frame (pixels) a step draws at shows, through the
- * layers that move what is on them (smart objects), the innermost first.
- * None when nothing moves it.
+ * The layers a step is on that move what is on them (smart objects), the
+ * innermost first: each one's transform and the part of it that goes there.
  */
-function shownMaps(
-  photo: PhotoDocument,
+function movingBoards(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   step: Step,
-  frame: Size,
-): ((point: Point) => Point)[] {
+): { placement: Placement; area: Rect }[] {
   const board = getTool(BOARD_TOOL);
   if (!board) return [];
   return groupChain(photo.groups, step.groupId).flatMap((id) => {
@@ -96,15 +94,39 @@ function shownMaps(
     if (!own) return [];
     const { placement, source } = valuesOf(board, own);
     const area = source as Rect;
-    if (!movesPicture(placement as Placement, area)) return [];
-    const map = pictureMap(placement as Placement, frame);
-    return [
-      ([x, y]: Point): Point =>
-        map(
-          (x / frame.width - area.x) / area.width,
-          (y / frame.height - area.y) / area.height,
-        ),
-    ];
+    return movesPicture(placement as Placement, area)
+      ? [{ placement: placement as Placement, area }]
+      : [];
+  });
+}
+
+/**
+ * Whether a step shows somewhere else than its box says: it is on a layer
+ * that moves what is on it (a smart object). The canvas picks it where it
+ * shows, but moves it only in its settings.
+ */
+export const showsThrough = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  step: Step,
+) => movingBoards(photo, step).length > 0;
+
+/**
+ * Where a point of the frame (pixels) a step draws at shows, through the
+ * layers that move what is on them (smart objects), the innermost first.
+ * None when nothing moves it.
+ */
+function shownMaps(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  step: Step,
+  frame: Size,
+): ((point: Point) => Point)[] {
+  return movingBoards(photo, step).map(({ placement, area }) => {
+    const map = pictureMap(placement, frame);
+    return ([x, y]: Point): Point =>
+      map(
+        (x / frame.width - area.x) / area.width,
+        (y / frame.height - area.y) / area.height,
+      );
   });
 }
 
@@ -114,8 +136,8 @@ function shownMaps(
  * as the box turned along them (a line of a label in perspective leans
  * with its face). Others as they are.
  */
-function shownBox(
-  photo: PhotoDocument,
+export function shownPlacement(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   step: Step,
   box: Placement,
   frame: Size,
@@ -202,7 +224,7 @@ export function placedItems(
     if (!stored) return [];
     const drawn = drawnPlacement(step, stored, frame, pictureAspect);
     if (layer.kind !== 'text') {
-      return [{ step, layer, box: shownBox(photo, step, drawn, frame) }];
+      return [{ step, layer, box: shownPlacement(photo, step, drawn, frame) }];
     }
     const fit = wrappedTextFit(layer.props, frame);
     const onPath = pathTextFit(layer.props, frame);
@@ -225,7 +247,7 @@ export function placedItems(
       {
         step,
         layer,
-        box: shownBox(photo, step, box, frame),
+        box: shownPlacement(photo, step, box, frame),
         text: {
           overflow: fit ? Math.max(0, fit.height / box.height - 1) : 0,
           broken: fit?.broken ?? false,

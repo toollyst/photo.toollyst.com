@@ -182,6 +182,12 @@ export function CanvasPicker({
           onPick(hit.stepId, true);
           return;
         }
+        // Shown through a smart object: picked where it shows, not dragged
+        // there (its box is in that layer's own canvas).
+        if (hit.through) {
+          if (hit.stepId !== selectedId) onPick(hit.stepId);
+          return;
+        }
         if (onDragTogether && together.includes(hit.stepId)) {
           // One of several that go together: they all move; a click picks it alone.
           let first = true;
