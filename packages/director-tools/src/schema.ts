@@ -381,6 +381,12 @@ export const CharacterStyleInput = {
     .describe(
       'A variable font’s axes, as the layer’s: ""wght" 650, "wdth" 80" (font_axes).',
     ),
+  noBreak: z
+    .boolean()
+    .optional()
+    .describe(
+      'No Break: these words stay on one line, so a last word never stands alone.',
+    ),
 };
 
 /** Paragraph settings, read from a paragraph's first letter. */

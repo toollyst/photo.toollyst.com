@@ -68,6 +68,8 @@ export type RichStyle = {
   strikethrough: boolean;
   /** Each letter turned about its middle, radians counterclockwise; 0 when not. */
   turn: number;
+  /** No Break: its words stay on one line. */
+  noBreak: boolean;
 };
 
 /** Letters of one style. */
@@ -170,6 +172,7 @@ function styleOf(props: Props, run: RunStyle): RichStyle {
     underline: run.underline === true,
     strikethrough: run.strikethrough === true,
     turn: ((run.rotation ?? 0) * Math.PI) / 180,
+    noBreak: run.noBreak === true,
   };
 }
 
@@ -365,10 +368,23 @@ export type RichLayout = {
 };
 
 type Span = RichSpan & { hyphen?: boolean; tab?: boolean };
-type Token = { pieces: Span[]; space: boolean; tab?: boolean };
+type Token = {
+  pieces: Span[];
+  space: boolean;
+  tab?: boolean;
+  /** Holds No Break letters: never broken with a hyphen. */
+  kept?: boolean;
+};
 
-/** A paragraph's words and the spaces between, each in its styles; each tab a token of its own. */
-function tokensOf(spans: RichSpan[]): Token[] {
+/**
+ * A paragraph's words and the spaces between, each in its styles; each tab
+ * a token of its own. Spaces in a style that `keeps` its words together
+ * (No Break) join the words round them into one.
+ */
+function tokensOf(
+  spans: RichSpan[],
+  keeps: (style: number) => boolean = () => false,
+): Token[] {
   const tokens: Token[] = [];
   for (const span of spans) {
     for (const part of span.text.split(/(\t|[^\S\t]+)/)) {
@@ -381,14 +397,20 @@ function tokensOf(spans: RichSpan[]): Token[] {
         });
         continue;
       }
-      const space = /^\s/.test(part);
+      const kept = keeps(span.style);
+      const space = /^\s/.test(part) && !kept;
       const last = tokens[tokens.length - 1];
       if (last && !last.tab && last.space === space) {
         const tail = last.pieces[last.pieces.length - 1];
         if (tail.style === span.style) tail.text += part;
         else last.pieces.push({ text: part, style: span.style });
+        if (kept) last.kept = true;
       } else
-        tokens.push({ pieces: [{ text: part, style: span.style }], space });
+        tokens.push({
+          pieces: [{ text: part, style: span.style }],
+          space,
+          ...(kept ? { kept } : {}),
+        });
     }
   }
   return tokens;
@@ -569,7 +591,7 @@ export function layoutRich(
   const sets: Set[] = [];
   let broken = false;
   for (const [paragraph, { spans, settings }] of rich.paragraphs.entries()) {
-    const tokens = tokensOf(spans);
+    const tokens = tokensOf(spans, (style) => rich.styles[style]?.noBreak);
     const fallback = spans[0]?.style ?? 0;
     const tight = tightest(settings);
     /** Where a line of it starts, from the left indent's edge's frame: its indents. */
@@ -612,7 +634,9 @@ export function layoutRich(
      * in one, or (unjustified) too little room is left to bother.
      */
     const hyphenated = (word: Token) => {
-      if (!settings.hyphenate || !hyphenator || wrap === null) return null;
+      if (!settings.hyphenate || !hyphenator || wrap === null || word.kept) {
+        return null;
+      }
       if (settings.hyphenLimit > 0 && hyphens >= settings.hyphenLimit) {
         return null;
       }

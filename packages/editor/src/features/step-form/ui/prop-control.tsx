@@ -581,6 +581,7 @@ const RUN_LABELS: [keyof RunStyle, string][] = [
   ['figures', msg('Figures')],
   ['alternates', msg('Alternates')],
   ['alternate', msg('Alternate glyph')],
+  ['noBreak', msg('No break')],
   ['align', msg('Align')],
   ['indentLeft', msg('Indents')],
   ['indentRight', msg('Indents')],

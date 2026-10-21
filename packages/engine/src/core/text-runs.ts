@@ -45,6 +45,8 @@ export type CharacterStyle = {
   alternate?: number;
   /** A variable font's axes on these letters, as the layer's `variations`: `"wght" 650, "wdth" 80`. */
   variations?: string;
+  /** Photoshop's and Illustrator's No Break: these words stay on one line, and none breaks with a hyphen. */
+  noBreak?: boolean;
 };
 
 /** A text's ligatures: standard, none, or discretionary too. */
@@ -211,6 +213,7 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
     const text = variationsText(parseVariations(value));
     return text || undefined;
   },
+  noBreak: boolean,
   align: oneOf(TEXT_ALIGNS),
   indentLeft: number(-1000, 1000),
   indentRight: number(-1000, 1000),

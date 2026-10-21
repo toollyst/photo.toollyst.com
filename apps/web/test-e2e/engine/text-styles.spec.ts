@@ -210,6 +210,44 @@ test('justified lines reach the box’s right edge', async ({ page }) => {
   expect(justified?.left).toBe(left?.left);
 });
 
+test('No Break keeps the last words together, so one never stands alone', async ({
+  page,
+}) => {
+  await poster(page);
+  const line = 'HHHH HHHH HHHH';
+  const text = await addLayer(page, 'layer:text', {
+    text: line,
+    color: '#ffffff',
+    size: 6,
+    position: 'free',
+    fit: 'wrap',
+    align: 'left',
+    placement: box(0.05, 0.1, 0.9, 0.8),
+  });
+  const id = text.stepId as string;
+  // A box just wide enough for those three words: one more goes on alone.
+  const one = (await inkNow(page)).box;
+  const width = (one?.right ?? 0) - (one?.left ?? 0);
+  await setValues(page, id, {
+    text: `${line} NN`,
+    placement: box(0.05, 0.1, (width + 8) / 400, 0.8),
+  });
+  await style(
+    page,
+    id,
+    'characters',
+    { find: 'HHHH NN' },
+    { color: '#ff0000' },
+  );
+  const tall = (ink: Ink | null) => (ink ? ink.bottom - ink.top : 0);
+  const apart = (await inkNow(page, 'red')).box;
+  await style(page, id, 'characters', { find: 'HHHH NN' }, { noBreak: true });
+  const together = (await inkNow(page, 'red')).box;
+  // The last two words were on two lines; now they share the last one.
+  expect(tall(apart)).toBeGreaterThan(tall(together) * 1.8);
+  expect(together?.top ?? 0).toBeGreaterThan(apart?.top ?? 0);
+});
+
 test('glyph scaling narrows the letters, letter spacing sets them apart', async ({
   page,
 }) => {
