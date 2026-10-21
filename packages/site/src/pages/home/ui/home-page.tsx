@@ -29,12 +29,7 @@ import {
   pairSteps,
   SHOWCASE,
 } from '../model/content';
-import {
-  CHAPTER_CSS,
-  Chapter,
-  FeatureCaption,
-  SeriesFeature,
-} from './chapters';
+import { CHAPTER_CSS, Chapter, FeatureCaption } from './chapters';
 import { HandPanel, SayPanel } from './ways';
 
 /** The orb's four colours, across the words that are the AI's. */
@@ -93,10 +88,10 @@ const othersOf = (kind: SampleKind, featured: Sample) =>
  */
 export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const t = translatorFor(locale);
-  const rooftop = sampleById('rooftop') ?? SAMPLES[0];
-  const gallery = sampleById('gallery') ?? SAMPLES[0];
-  const badge = sampleById('badge') ?? SAMPLES[0];
-  const series = sampleById('series') ?? SAMPLES[0];
+  const ad = sampleById('product-ad') ?? SAMPLES[0];
+  const house = sampleById('dusk-house') ?? SAMPLES[0];
+  const brand = sampleById('noodle-brand') ?? SAMPLES[0];
+  const shop = sampleById('shop-listing') ?? SAMPLES[0];
   const showcase = SHOWCASE.flatMap((id) => sampleById(id) ?? []);
   return (
     // `data-page-text`: the page's titles wrap like its sentences.
@@ -172,13 +167,13 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             )}
           >
             <div className="site-rise grid gap-6">
-              <FeatureCaption t={t} locale={locale} sample={gallery} />
+              <FeatureCaption t={t} locale={locale} sample={house} />
               <BeforeAfter
-                sample={gallery}
+                sample={house}
                 className="rounded-3xl md:aspect-[16/9]"
               />
             </div>
-            <SampleStrip samples={othersOf('photo', gallery)} />
+            <SampleStrip samples={othersOf('photo', house)} />
           </Chapter>
 
           <Chapter
@@ -190,15 +185,15 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             )}
           >
             <div className="site-rise grid grid-cols-1 gap-6">
-              <StepScrubber sample={badge} />
+              <StepScrubber sample={brand} />
               <FeatureCaption
                 t={t}
                 locale={locale}
-                sample={badge}
+                sample={brand}
                 request={false}
               />
             </div>
-            <SampleStrip samples={othersOf('design', badge)} />
+            <SampleStrip samples={othersOf('design', brand)} />
           </Chapter>
 
           <Chapter
@@ -209,10 +204,14 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               'Copy a look, match the light, lay them out together. Synced settings, done for you, and still yours to adjust.',
             )}
           >
-            <div className="site-rise grid gap-8">
-              <FeatureCaption t={t} locale={locale} sample={series} />
-              <SeriesFeature t={t} sample={series} sources={[0, 1, 2]} />
+            <div className="site-rise grid gap-6">
+              <FeatureCaption t={t} locale={locale} sample={shop} />
+              <BeforeAfter
+                sample={shop}
+                className="rounded-3xl md:aspect-[16/9]"
+              />
             </div>
+            <SampleStrip samples={othersOf('photos', shop)} />
           </Chapter>
         </div>
 
@@ -238,7 +237,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                   )}
                 </p>
               </div>
-              <HandPanel t={t} sample={rooftop} />
+              <HandPanel t={t} sample={ad} />
             </div>
             <div className="grid min-w-0 grid-cols-1 content-start gap-8 rounded-3xl border bg-card p-6 sm:p-8">
               <div className="grid gap-2">
@@ -256,7 +255,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                   )}
                 </p>
               </div>
-              <SayPanel t={t} sample={rooftop} />
+              <SayPanel t={t} sample={ad} />
             </div>
           </div>
         </section>

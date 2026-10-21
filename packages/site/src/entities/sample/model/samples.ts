@@ -9,1319 +9,423 @@ import type { Sample } from './types';
  */
 export const SAMPLES: readonly Sample[] = [
   {
-    id: 'rooftop',
-    kind: 'design',
-    title: msg('Rooftop party poster'),
+    id: 'dusk-house',
+    kind: 'photo',
+    title: msg('A listing photo at dusk'),
     request: msg(
-      'Turn this into a poster for our rooftop party, Friday 24 Oct at 7 PM, Saigon.',
-    ),
-    width: 864,
-    height: 1080,
-    widest: 0.8,
-    steps: [
-      {
-        name: msg('Open the photo'),
-        say: msg('Opening your rooftop photo.'),
-        tool: 'open_file',
-      },
-      {
-        name: msg('Crop 4:5'),
-        say: msg(
-          'A 4:5 poster frame first. I keep the open sky for the title and the crowd under the canopy.',
-        ),
-        tool: 'add_layer · crop',
-      },
-      {
-        name: msg('Warmer evening light'),
-        say: msg(
-          'The light is already golden. I warm it a little more and lift the colors, so it feels like the party starts at sunset.',
-        ),
-        tool: 'add_layer · adjust',
-      },
-      {
-        name: msg('Title: Rooftop Party'),
-        say: msg("Now the party's name, big, up in the open sky."),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Check: title on the sky'),
-        say: msg(
-          'Checked it: the cream title nearly vanishes into the bright sky.',
-        ),
-        tool: 'check',
-      },
-      {
-        name: msg('Shade from the top'),
-        say: msg(
-          'A dark shade from the top of the sky, so a light title can read on it.',
-        ),
-        tool: 'add_layer · gradient',
-      },
-      {
-        name: msg('Shade falls from the top'),
-        say: msg(
-          'It came in from the side. I turn it to fall straight from the top and soften it, so the skyline still glows.',
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('Shade under the title'),
-        say: msg(
-          'The shade went on top of the title. I move it under, so the name sits on the dark.',
-        ),
-        tool: 'move',
-      },
-      {
-        name: msg('Date: Friday 24 Oct, 7 PM'),
-        say: msg(
-          'The date under it, small and calm, in the warm color of the canopy.',
-        ),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Place: Saigon'),
-        say: msg("And the city, a touch bigger, in the title's cream."),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Check again: all clear'),
-        say: msg(
-          'Checked once more: the title reads now, and nothing touches the edges. Done.',
-        ),
-        tool: 'check',
-      },
-    ],
-  },
-  {
-    id: 'spring-menu',
-    kind: 'design',
-    title: msg('Spring menu card'),
-    request: msg(
-      'A spring menu card for our café: five dishes with prices, warm and simple.',
+      'Our listing photo was shot on a grey, gloomy afternoon. Turn it into the twilight hero shot buyers click on: a dusk sky, the lights on inside, the house glowing.',
     ),
     width: 1080,
     height: 720,
     widest: 1.5,
     steps: [
       {
-        name: msg('Open the photo'),
+        name: msg('Open the house'),
         say: msg(
-          'Opening the table photo: flowers and a wooden bowl on the left, utensils on the right.',
+          'Opening your listing photo: a white brick house under a flat grey sky, the whole picture cold and blue-green.',
         ),
         tool: 'open_file',
       },
       {
-        name: msg('Softer, warmer light'),
+        name: msg('Open the dusk sky'),
         say: msg(
-          'Lifting the light a little and warming it, so it reads as a spring morning.',
+          'Opening the evening sky you sent too: violet clouds over a warm band at the horizon. It goes in behind the house.',
         ),
-        tool: 'add_layer · adjust',
+        tool: 'open_file',
       },
       {
-        name: msg('A paper card for the menu'),
+        name: msg('New sky'),
         say: msg(
-          'A cream card over the busy right side, where the menu will sit. The flowers stay in view.',
+          'The sky model finds the grey sky and the evening sky fills it through a live mask, its edge pulled in tight so no grey halo is left round the roof and the trees.',
         ),
-        tool: 'add_layer · shape',
+        tool: 'replace_sky',
       },
       {
-        name: msg('Title: Spring Menu'),
-        say: msg('The title in a soft serif, dark brown like the wood.'),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Five dishes'),
-        say: msg('The five dishes, one per line, with room between them.'),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Prices'),
-        say: msg('Prices in their own column on the right, on the same lines.'),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Check the card'),
+        name: msg('A calm dusk sky'),
         say: msg(
-          'Checking the card: everything fits, but the light green prices are a little faint on the paper.',
+          'Those clouds read as a storm, not an evening to move in. I lay a clean dusk gradient under them, deep blue overhead to a warm glow at the horizon, and keep the clouds only as a faint texture.',
         ),
-        tool: 'check',
+        tool: 'add_layer · gradient, move, set_values',
       },
       {
-        name: msg('Deeper green prices'),
-        say: msg('A deeper green so the prices read as clearly as the dishes.'),
+        name: msg('Blue hour'),
+        say: msg(
+          'Under the new sky, the house and garden go darker and cooler, as they are twenty minutes after sunset, so the sky and the lights to come can glow.',
+        ),
+        tool: 'add_layer · adjust, move',
+      },
+      {
+        name: msg('Lights on inside'),
+        say: msg(
+          'Now the lights: I select the glass of all eleven windows, the dormers, the bay and the garage panes, and fill them with warm lamp light on a layer of their own.',
+        ),
+        tool: 'select_area, selection',
+      },
+      {
+        name: msg('A warm glow'),
+        say: msg(
+          'Flat orange looks painted on. I let it light the glass in screen mode, so the blinds and frames show through, and give the layer an outer glow so the light spills a little onto the brick.',
+        ),
         tool: 'set_values',
       },
       {
-        name: msg('Check again'),
+        name: msg('Lanterns lit'),
         say: msg(
-          'Checked again: every line reads clearly and nothing spills off the card.',
+          'The two wall lanterns and the lamp post by the drive were dark. I light them with soft warm points of light, blurred and screened over, so the way to the door is lit.',
         ),
-        tool: 'check',
-      },
-    ],
-  },
-  {
-    id: 'autumn-sale',
-    kind: 'design',
-    title: msg('Autumn sale story'),
-    request: msg(
-      'A tall story post for our autumn sale: 30% off everything this weekend.',
-    ),
-    width: 608,
-    height: 1080,
-    widest: 1.5,
-    steps: [
-      {
-        name: msg('Open the photo'),
-        say: msg('Opening the leaves photo from the folder you gave me.'),
-        tool: 'open_file',
+        tool: 'add_layer · shape, blur, set_values',
       },
       {
-        name: msg('Crop to a story'),
+        name: msg('Look: the lawn is lost'),
         say: msg(
-          'A tall 9:16 story frame, centred on the big orange maple leaf.',
-        ),
-        tool: 'add_layer · crop',
-      },
-      {
-        name: msg('Richer colour'),
-        say: msg('A little more warmth and colour so the leaves glow.'),
-        tool: 'add_layer · adjust',
-      },
-      {
-        name: msg('Shade for the words'),
-        say: msg(
-          'A dark shade rising from the bottom, so the sale words can sit on the busy leaves.',
-        ),
-        tool: 'add_layer · gradient',
-      },
-      {
-        name: msg('The offer: 30% off'),
-        say: msg(
-          'The offer itself, big and cream-coloured, in the darker lower half.',
-        ),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Autumn sale'),
-        say: msg('What it is, in small spaced letters above the offer.'),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('When: this weekend'),
-        say: msg(
-          'When, right under the offer: this weekend only, on everything.',
-        ),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Check the story'),
-        say: msg('Checking the story: are the words readable on the leaves?'),
-        tool: 'check',
-      },
-      {
-        name: msg('Story size'),
-        say: msg(
-          'The crop is only 600 px wide; stories are 1080 × 1920, so I resized it to that. The words are drawn at the new size, so they stay sharp.',
-        ),
-        tool: 'add_layer · resize',
-      },
-      {
-        name: msg('Check again'),
-        say: msg(
-          'Checked at full size: 1080 × 1920, every line readable, nothing near the edges.',
-        ),
-        tool: 'check',
-      },
-    ],
-  },
-  {
-    id: 'portrait',
-    kind: 'photo',
-    title: msg('Moody black-and-white portrait'),
-    request: msg(
-      'Make this portrait black and white and moody, but keep the face soft and bright.',
-    ),
-    width: 720,
-    height: 1080,
-    widest: 0.667,
-    steps: [
-      {
-        name: msg('Open the photo'),
-        say: msg(
-          'Opening the portrait. Hard window light from the left, a warm wall behind.',
-        ),
-        tool: 'open_file',
-      },
-      {
-        name: msg('Black & white, skin kept light'),
-        say: msg(
-          'Black and white, choosing how light each color turns. Skin is mostly red and yellow, so I lift those and the face stays bright.',
-        ),
-        tool: 'add_layer · black-white',
-      },
-      {
-        name: msg('Deeper shadows, calmer window'),
-        say: msg(
-          'For the mood: the bright window comes down, and the shadow side of the room goes deeper.',
+          'Checked the picture by numbers: almost a quarter of it is close to black, so the lawn and the hedges have sunk into the dark. I lift the shadows over the whole picture, which brings the garden back and makes the sky a deeper evening blue.',
         ),
         tool: 'add_layer · tone',
       },
       {
-        name: msg('Edges fall away'),
-        say: msg('A soft vignette, so the eye goes to the face first.'),
-        tool: 'add_layer · vignette',
-      },
-      {
-        name: msg('Look closer at the face'),
+        name: msg('Final check'),
         say: msg(
-          'A closer look at the face: the skin stays light and smooth, the glasses keep their edge.',
-        ),
-        tool: 'render_photo',
-      },
-    ],
-  },
-  {
-    id: 'ring-logo',
-    kind: 'design',
-    title: msg('Bakery ring logo'),
-    request: msg(
-      'A round logo for our bakery, Hearth & Crumb: simple, and it has to work in one colour.',
-    ),
-    width: 1080,
-    height: 1080,
-    widest: 1.0,
-    steps: [
-      {
-        name: msg('A blank square'),
-        say: msg(
-          'A 1080 × 1080 square on warm cream, the colour of flour and paper bags.',
-        ),
-        tool: 'new_canvas',
-      },
-      {
-        name: msg('The ring'),
-        say: msg(
-          'One bold ring in dark brown: the shape people will remember.',
-        ),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('A fine inner ring'),
-        say: msg('A thin ring just inside, like the edge of a stamp.'),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('The name'),
-        say: msg('The name across the middle in a warm serif.'),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('A small star above'),
-        say: msg(
-          'A small eight-point star above the name, a spark from the oven.',
-        ),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('What it is'),
-        say: msg('BAKERY in small spaced capitals under the name.'),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Check the logo'),
-        say: msg(
-          'Checking the logo: everything inside the ring, nothing touching, clear contrast.',
-        ),
-        tool: 'check',
-      },
-      {
-        name: msg('As a vector file'),
-        say: msg(
-          'Saved as SVG: the rings, the star and the lettering are all vector shapes, so a printer can scale it to any size in one colour.',
-        ),
-        tool: 'export',
-      },
-    ],
-  },
-  {
-    id: 'jazz-ticket',
-    kind: 'design',
-    title: msg('Jazz night ticket'),
-    request: msg(
-      'A ticket for our jazz night at The Blue Room: Friday 14 November, doors at 8, £12, with a tear-off stub.',
-    ),
-    width: 1080,
-    height: 410,
-    widest: 2.634,
-    steps: [
-      {
-        name: msg('A ticket-shaped canvas'),
-        say: msg(
-          'A long 2000 × 760 canvas in deep night blue, the shape of a ticket.',
-        ),
-        tool: 'new_canvas',
-      },
-      {
-        name: msg('A gold record'),
-        say: msg(
-          'A gold disc on the right of the main part, like a record or a spotlight: the one picture the ticket needs.',
-        ),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg("The record's grooves"),
-        say: msg(
-          'A thin dark ring for the grooves, so the disc starts to read as a record.',
-        ),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('The centre hole'),
-        say: msg(
-          "A small hole in the middle, in the ticket's blue, finishes the record.",
-        ),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('Title: Jazz Night'),
-        say: msg('The title big on the left in tall cream capitals.'),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Where'),
-        say: msg('The venue under the title, in gold to tie it to the record.'),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('When'),
-        say: msg('The day and the doors on one line below.'),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Try to line up the left edge'),
-        say: msg(
-          "The venue line starts further in. Align says the three boxes already share a left edge, so the gap is inside the venue's box.",
-        ),
-        tool: 'align',
-      },
-      {
-        name: msg('Fit the box to the words'),
-        say: msg(
-          "The venue's letters sat centred in a box wider than they are; narrowing the box to the words brings them to the shared edge.",
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('The tear line'),
-        say: msg('A dotted line across the ticket where the stub tears off.'),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('The price on the stub'),
-        say: msg(
-          'The price big on the stub, in gold, so the door staff see it at a glance.',
-        ),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Admit one'),
-        say: msg(
-          'ADMIT ONE under the price, small and spaced, as tickets say it.',
-        ),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Check the ticket'),
-        say: msg(
-          'Checking the ticket: words readable, nothing crossing the tear line or the edges.',
+          'Checked it again: the near-black share dropped from 23 to 14 percent, the garden reads, every window glows warm against a blue evening sky, and the brightest part is the lit bay window, right where the eye should land.',
         ),
         tool: 'check',
       },
     ],
   },
   {
-    id: 'backpack',
+    id: 'beauty-retouch',
     kind: 'photo',
-    title: msg('Store listing photo'),
+    title: msg('Beauty retouch for a campaign'),
     request: msg(
-      'Make this backpack photo a store listing: pure white background, the bag centred, 4:5 for the shop.',
+      "This is the hero shot for our skincare campaign. Retouch it to print-ad standard: clear, even skin that still looks like real skin, brighter eyes, and a warmer studio backdrop. Don't change her face.",
     ),
-    width: 864,
+    width: 721,
     height: 1080,
-    widest: 0.8,
+    widest: 0.67,
     steps: [
       {
-        name: msg('Open the photo'),
-        say: msg('Opening your backpack photo.'),
+        name: msg('Open the portrait'),
+        say: msg(
+          'Opening the portrait: soft window light, a grey-green backdrop, a few red spots and some blotchy redness on the cheeks and nose.',
+        ),
         tool: 'open_file',
       },
       {
-        name: msg('Background to white'),
+        name: msg('Heal the spots'),
         say: msg(
-          'The model finds the backpack and turns everything around it pure white. A soft shadow underneath keeps it standing, not floating.',
+          'Spot healing takes away the passing blemishes, a red spot by the nose, one on the chin and one on the neck, each filled with the skin texture right round it. Her freckles and the mole by her lip stay: they are her.',
         ),
-        tool: 'add_layer · cutout',
+        tool: 'retouch',
       },
       {
-        name: msg('Centre it, 4:5'),
+        name: msg('Even the skin'),
         say: msg(
-          'Now a 4:5 frame around the bag, with the same white margin on every side, so it sits in the middle like the rest of the shop.',
-        ),
-        tool: 'add_layer · framing',
-      },
-      {
-        name: msg('Check: the white and the edges'),
-        say: msg(
-          'Checked the colours: the corners are pure white, but the shadow runs into the bottom edge, so it looks cut off.',
-        ),
-        tool: 'sample',
-      },
-      {
-        name: msg('More room below'),
-        say: msg(
-          'A wider margin gives the shadow room to fade out before the edge.',
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('Check again: still grey below'),
-        say: msg(
-          'Still grey at the very bottom: the shadow itself spreads too far, so more margin alone does not fix it.',
-        ),
-        tool: 'sample',
-      },
-      {
-        name: msg('A tighter shadow'),
-        say: msg(
-          'A tighter, crisper shadow: it still grounds the bag but fades out well before the edge.',
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('Check again: all clear'),
-        say: msg(
-          'Checked again: pure white all round, the bag centred, and the shadow fades out before the edge.',
-        ),
-        tool: 'check',
-      },
-    ],
-  },
-  {
-    id: 'headshot',
-    kind: 'photo',
-    title: msg('Warm profile headshot'),
-    request: msg(
-      'Polish my headshot for my profile: natural skin, a little less orange, and a square crop.',
-    ),
-    width: 1080,
-    height: 1080,
-    widest: 1.0,
-    steps: [
-      {
-        name: msg('Open the photo'),
-        say: msg('Opening your headshot.'),
-        tool: 'open_file',
-      },
-      {
-        name: msg('Check: the skin colour'),
-        say: msg(
-          'Measured the cheeks and forehead: the skin leans strongly yellow-orange (b* around 30–36), so the warmth is real, not just the light.',
-        ),
-        tool: 'sample',
-      },
-      {
-        name: msg('Natural skin'),
-        say: msg(
-          'Found one face. Smoothing the skin naturally: blemishes and redness even out, the pores and the beard stay.',
+          'The face model finds her skin, keeping out the eyes, brows and lips, and evens its tone: the blotchy redness on the cheeks and nose settles, while three quarters of the fine texture, the pores and freckles, stays so it still reads as skin.',
         ),
         tool: 'reshape_face',
       },
       {
-        name: msg('Less orange skin'),
+        name: msg('Brighter eyes'),
         say: msg(
-          "Took the orange out of the skin tone only: the skin colour itself, a little less saturated and a touch lighter. The white shirt and grey wall don't move.",
+          'The people model finds the coloured part of her eyes and the whites, each as a soft-edged live mask. The irises get a little more light and colour, the whites get brighter and lose their red, so the eyes catch the light without looking edited.',
         ),
-        tool: 'add_layer · point-color',
+        tool: 'add_layer · adjust, select_area, set_values',
       },
       {
-        name: msg('Check: skin and shirt'),
+        name: msg('A warm backdrop'),
         say: msg(
-          'Skin is now a natural warm tone (b* about 24). But the white shirt reads cold blue-grey, and it was like that from the start.',
+          "The grey-green backdrop turns a warm sand, through the background model's mask so the colour stops cleanly at her hair and shoulders, and a soft light behind her head lifts her off it, as a background light in the studio would.",
         ),
-        tool: 'sample',
+        tool: 'add_layer · fill, gradient, set_values',
       },
       {
-        name: msg('A whiter shirt'),
+        name: msg('Sculpt with light'),
         say: msg(
-          'Took the blue out of the shirt only, so it reads white. The skin stays where it is.',
+          "Dodge and burn, the way a retoucher shapes a face: soft strokes of light down the forehead, the bridge of the nose, the tops of the cheekbones and the chin, and soft shade under the cheekbones, so the face reads with more depth. Her features don't move.",
         ),
-        tool: 'add_layer · point-color',
+        tool: 'add_layer · dodge',
       },
       {
-        name: msg('Check: the skin lost warmth'),
+        name: msg('Finish the colour'),
         say: msg(
-          'The shirt is white now, but the skin dropped to b* 17: the shirt fix reached the skin too, and it looks grey.',
+          'A last, light grade on the whole picture: a little warmer and with a touch more contrast, so her skin looks healthy against the warm backdrop instead of the cool green cast the film gave it.',
         ),
-        tool: 'sample',
+        tool: 'add_layer · adjust',
       },
       {
-        name: msg('Narrower shirt fix'),
+        name: msg('Check the result'),
         say: msg(
-          'Narrowed the shirt fix to colours close to the shirt, so the skin is out of its reach.',
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('Square crop'),
-        say: msg(
-          'A square crop from the top of the photo, with the face in the upper middle and the shoulders in.',
-        ),
-        tool: 'add_layer · crop',
-      },
-      {
-        name: msg('Check: the square'),
-        say: msg(
-          'Checked the square: 1200 × 1200, nothing clipped or crowding an edge, no blown or crushed tones, and the shirt is the whitest thing in it.',
+          "A last look in numbers: nothing clipped and the skin's highlights keep their detail, so the file is ready for print.",
         ),
         tool: 'check',
       },
     ],
   },
   {
-    id: 'gallery',
+    id: 'product-ad',
     kind: 'photo',
-    title: msg('Clear the gallery'),
+    title: msg('A serum launch ad'),
     request: msg(
-      'Clear the two people on the right, so the painting has room.',
-    ),
-    width: 1080,
-    height: 757,
-    widest: 1.43,
-    steps: [
-      {
-        name: msg('Open the photo'),
-        say: msg('Opening the gallery photo.'),
-        tool: 'open_file',
-      },
-      {
-        name: msg('Find the people'),
-        say: msg(
-          'Four people found, left to right. The two you want gone are 3 (the man with the leaflet) and 4 (the woman at the far right).',
-        ),
-        tool: 'get_scene',
-      },
-      {
-        name: msg('Select person 3'),
-        say: msg('Selecting person 3 exactly, hair and jacket included.'),
-        tool: 'select_area',
-      },
-      {
-        name: msg('Add person 4'),
-        say: msg('Adding person 4 to the selection.'),
-        tool: 'select_area',
-      },
-      {
-        name: msg('A little wider'),
-        say: msg(
-          'Widening the selection a little so no outline is left behind.',
-        ),
-        tool: 'selection',
-      },
-      {
-        name: msg('Remove them'),
-        say: msg(
-          'The remove model paints in what was behind them: the white wall, the bench and the stone floor.',
-        ),
-        tool: 'retouch',
-      },
-      {
-        name: msg('Look: something left behind'),
-        say: msg(
-          "Looked closer at the right: the woman's boots weren't part of her outline, so they're still standing on the floor, with a smear above them.",
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('Remove the boots'),
-        say: msg(
-          'Removing the boots and the smear with the same model, in a box around them.',
-        ),
-        tool: 'retouch',
-      },
-      {
-        name: msg('Look again: two traces'),
-        say: msg(
-          'Closer again: the boots are gone, but her dark reflection still runs down the floor, and a faint curl of his ponytail is left on the wall.',
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('Remove the reflection'),
-        say: msg(
-          'Removing the reflection, so the floor only reflects the people who are still there.',
-        ),
-        tool: 'retouch',
-      },
-      {
-        name: msg('Heal the curl'),
-        say: msg(
-          'Healing the curl on the wall from the clean white around it.',
-        ),
-        tool: 'retouch',
-      },
-      {
-        name: msg('Look: all clear'),
-        say: msg(
-          'Looked once more: the wall, the bench end and the floor run on clean. The right side is empty, the painting has room.',
-        ),
-        tool: 'render_photo',
-      },
-    ],
-  },
-  {
-    id: 'alps',
-    kind: 'photo',
-    title: msg('Alpine postcard'),
-    request: msg(
-      'Turn this into a postcard: let the sunset glow, keep the grass natural, and write Greetings from the Alps on it.',
+      'Turn this plain shot of our serum bottle into the launch ad for the website: put our name on the blank label, give it warm late-afternoon window light, and add the headline. It has to be good enough to go live.',
     ),
     width: 1080,
     height: 720,
     widest: 1.5,
     steps: [
       {
-        name: msg('Open the photo'),
-        say: msg('Opening the lake photo.'),
+        name: msg('Open the bottle'),
+        say: msg(
+          'Opening your bottle: amber glass with a black dropper and a blank paper label, on a stone block against a flat beige wall.',
+        ),
         tool: 'open_file',
       },
       {
-        name: msg('Check: light and colour'),
+        name: msg('Name on the label'),
         say: msg(
-          'Measured it: the photo is on the dark side (tone 35 of 100), the sunset pink is soft and the grass is a deep olive green.',
+          'The label is blank, so I set your name on it: ATELIER 07 in a fine serif, the product in small spaced capitals, the size at the foot, all centered in the paper.',
         ),
-        tool: 'check',
+        tool: 'add_layer · text',
       },
       {
-        name: msg('Warm the sky'),
+        name: msg('A warmer, deeper room'),
         say: msg(
-          'A light and colour layer for the sky: warmer, more vivid, a little brighter.',
+          'Now the room around it: a little darker, warmer and with more contrast, only behind the bottle, found by the subject model, so the product keeps its own light and stands out.',
         ),
         tool: 'add_layer · adjust',
       },
       {
-        name: msg('Only on the sky'),
+        name: msg('Window light'),
         say: msg(
-          'The sky model finds the sky, so that layer only touches the sky. The grass stays as it was.',
+          'Sunlight through a window: a grid of warm panes and dark frames on a layer of its own, laid over the room in soft light so it warms the wall and the stone, and kept off the bottle.',
         ),
-        tool: 'select_area',
+        tool: 'add_layer · pattern, set_values',
       },
       {
-        name: msg('Check: the glow'),
+        name: msg('Light at an angle'),
         say: msg(
-          "The sky glows now and the grass didn't move. But 2% by the sun has gone pure white, and the lake still mirrors the old, duller sky.",
+          'Straight on, the grid looks printed. I turn the whole light layer in perspective, as a smart object, so the panes fall long and slanted from a window up on the left.',
         ),
-        tool: 'check',
+        tool: 'reshape',
       },
       {
-        name: msg("Keep the sun's colour"),
+        name: msg('Soft shadows'),
         say: msg(
-          'Took the extra brightness back out of the sky layer. The glow now comes from warmth and vividness, so the sun keeps its colour.',
+          'Real window shadows are never razor sharp, so I blur everything on the light layer a little.',
         ),
-        tool: 'set_values',
+        tool: 'add_layer · blur',
       },
       {
-        name: msg('Warm the lake'),
+        name: msg('Falloff to the corners'),
         say: msg(
-          'A second light and colour layer for the lake, so the water mirrors the warmer sky.',
+          'A soft vignette lets the light fall off toward the corners, so the eye goes to the bottle first.',
         ),
-        tool: 'add_layer · adjust',
-      },
-      {
-        name: msg("Pick the water's colours"),
-        say: msg(
-          "Picking the water by its colours: the pinks, mauves and slate blues the lake reflects. Green grass doesn't match.",
-        ),
-        tool: 'select_area',
-      },
-      {
-        name: msg('Only inside the lake'),
-        say: msg(
-          "Those colours are in the sky too, so the mask keeps only what's inside a box around the lake.",
-        ),
-        tool: 'select_area',
-      },
-      {
-        name: msg('Check: water and grass'),
-        say: msg(
-          'Compared before and after: the lake is rosier now, matching the sky, and the grass beside it measures the same green as before.',
-        ),
-        tool: 'sample',
-      },
-      {
-        name: msg('Write the greeting'),
-        say: msg(
-          'Greetings from the Alps in a flowing script, white, across the open sky above the peaks.',
-        ),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Check: the postcard'),
-        say: msg(
-          'Checked the whole card: the greeting fits its box and reads clearly against the sky, nothing is cut at the edges, and the sun keeps its colour.',
-        ),
-        tool: 'check',
-      },
-    ],
-  },
-  {
-    id: 'night-market',
-    kind: 'photo',
-    title: msg('Night market, print-ready'),
-    request: msg(
-      'I want to print this street food shot at A3: make it big enough, and clean.',
-    ),
-    width: 1080,
-    height: 667,
-    widest: 1.62,
-    steps: [
-      {
-        name: msg('Open the photo'),
-        say: msg('Opening the night market photo.'),
-        tool: 'open_file',
-      },
-      {
-        name: msg('Check: A3 print'),
-        say: msg(
-          'At A3 this photo would print at only 74 dpi, which looks soft. Making it 4× larger would bring it to 296 dpi.',
-        ),
-        tool: 'check',
-      },
-      {
-        name: msg('Look: the blocks'),
-        say: msg(
-          'Up close, the face and the shirt show blocky JPEG compression and smudged detail from the night shot. A plain stretch would make those blocks 4× bigger.',
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('Make it 4× larger'),
-        say: msg(
-          "The upscale model on this Mac makes it 4× larger. It draws new detail instead of stretching pixels, so the blocks don't come along.",
-        ),
-        tool: 'add_layer · upscale',
-      },
-      {
-        name: msg('Look: clean, a little waxy'),
-        say: msg(
-          'Same spot, 4× larger: the blocks are gone and the stripes are crisp. But the skin has turned a little smooth and waxy, too clean for a night street.',
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('A little film grain'),
-        say: msg(
-          'A fine grain over the whole photo gives the skin and the dark back some texture, so it reads as a photo again, not a painting.',
-        ),
-        tool: 'add_layer · grain',
-      },
-      {
-        name: msg('Check: is the grain there?'),
-        say: msg(
-          'Measured the cheek at full size: the texture spread is 22.1 with the grain and 22.1 without. At 4× size, that grain is too faint to do anything.',
-        ),
-        tool: 'sample',
-      },
-      {
-        name: msg('More grain'),
-        say: msg(
-          'Raised the grain to 30, enough to give the skin texture back at print size.',
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('Check: A3 again'),
-        say: msg(
-          'Checked once more: 5600 × 3456 now prints A3 at 296 dpi, close to the 300 a print shop asks for, and the cheek shows fine grain (spread 22.6) instead of wax.',
-        ),
-        tool: 'check',
-      },
-    ],
-  },
-  {
-    id: 'badge',
-    kind: 'design',
-    title: msg('Coffee roaster badge'),
-    request: msg(
-      'A round badge for our coffee roastery, Hill & Hearth, est. 2019. Dark green and cream, as an SVG.',
-    ),
-    width: 1080,
-    height: 1080,
-    widest: 1.0,
-    steps: [
-      {
-        name: msg('A square canvas'),
-        say: msg(
-          'A 1200 × 1200 canvas with a transparent background, so the badge can sit on anything.',
-        ),
-        tool: 'new_canvas',
-      },
-      {
-        name: msg('The green disc'),
-        say: msg('A dark green disc filling the canvas, with a thin margin.'),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('A cream ring'),
-        say: msg('A thin cream ring just inside the edge.'),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('A circle for the name'),
-        say: msg(
-          'An invisible circle for the name to run along, between the ring and the middle.',
-        ),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('The name'),
-        say: msg("The roastery's name in spaced capitals, cream on green."),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Run it round the circle'),
-        say: msg('Now the name runs round that circle, as type on a path.'),
-        tool: 'layer',
-      },
-      {
-        name: msg('Look: name upside down'),
-        say: msg(
-          'Looked at it: the circle starts at the right and runs clockwise, so Hill & Hearth hangs upside down along the bottom. The name should sit on top.',
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('Name centred on top'),
-        say: msg(
-          'Centring the name and moving where it starts, so its middle lands at the top of the circle and it reads left to right.',
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('A circle for the bottom line'),
-        say: msg(
-          "A second invisible circle, a little wider, so the bottom line's letters stand inside it in the same band as the name.",
-        ),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('Coffee Roasters'),
-        say: msg(
-          'Coffee Roasters, a size smaller, set to run backwards along its circle and centred at the bottom so it reads the right way up.',
-        ),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Round the bottom'),
-        say: msg('Coffee Roasters goes onto the wider circle.'),
-        tool: 'layer',
-      },
-      {
-        name: msg('A hill'),
-        say: msg('For the middle, a hill: a cream triangle.'),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('A second hill'),
-        say: msg('A smaller hill overlapping it on the right, for a ridge.'),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('Bases on one line'),
-        say: msg(
-          "Looking at it, the small hill's base sits lower than the big one's. Lifting it so both stand on the same line.",
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('One mark'),
-        say: msg(
-          "Joining the two hills into one shape, Pathfinder's Unite, so the mark is a single clean path in the SVG.",
-        ),
-        tool: 'combine_shapes',
-      },
-      {
-        name: msg('Est. 2019'),
-        say: msg(
-          'Est. 2019 under the mark, in the same cream, lighter and spaced.',
-        ),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Check'),
-        say: msg(
-          "Checked the layout: the mountain's peak reaches into the space the name's arc spans, and the mark sits a little right of centre. The disc 2 px from the edge is meant: it fills the badge.",
-        ),
-        tool: 'check',
-      },
-      {
-        name: msg('Centre the middle'),
-        say: msg(
-          'Moving the mountain and the date together, down and a touch left, so they sit in the middle of the badge with room under the name.',
-        ),
-        tool: 'transform',
-      },
-      {
-        name: msg('Look: clear of the name'),
-        say: msg(
-          'Looked closer: the overlap left is the empty corners of their boxes; the peak stands well clear of the letters, so it stays.',
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('Date back in the middle'),
-        say: msg(
-          'Looking again, the date moved left with the mountain and is now off centre. Centring it on the badge.',
-        ),
-        tool: 'align',
-      },
-      {
-        name: msg('As an SVG'),
-        say: msg(
-          'Saved it as an SVG: the disc, ring, mountain and all three lines of type come out as vector paths.',
-        ),
-        tool: 'export',
-      },
-    ],
-  },
-  {
-    id: 'chart',
-    kind: 'design',
-    title: msg('Bakery sales chart'),
-    request: msg(
-      "A post for our bakery's feed: loaves sold each month this half-year against last year. Our colours are deep blue and warm yellow.",
-    ),
-    width: 864,
-    height: 1080,
-    widest: 0.8,
-    steps: [
-      {
-        name: msg('A post-sized canvas'),
-        say: msg(
-          'A 1080 × 1350 canvas, a tall feed post, in a warm flour white.',
-        ),
-        tool: 'new_canvas',
+        tool: 'add_layer · vignette',
       },
       {
         name: msg('The headline'),
-        say: msg('The headline across the top in deep blue.'),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('What it shows'),
-        say: msg('A line under it saying what the bars count.'),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('The chart'),
         say: msg(
-          'A column graph from the numbers, last year in yellow and this year in blue.',
-        ),
-        tool: 'add_layer · graph',
-      },
-      {
-        name: msg('Check'),
-        say: msg(
-          'Checked it: nothing overlaps or runs out, and the text reads clearly on the flour white. But nothing says how much better this year is, and the bottom is empty.',
-        ),
-        tool: 'check',
-      },
-      {
-        name: msg('The takeaway'),
-        say: msg(
-          "June's number as the takeaway, 1,480 against 1,010 is 47% more, on a yellow band at the bottom.",
+          "The headline goes in the open wall on the left, in the label's serif so the ad and the bottle speak with one voice.",
         ),
         tool: 'add_layer · text',
       },
       {
-        name: msg('Line it up'),
+        name: msg('The product line'),
         say: msg(
-          "Looking at it, the yellow band sits centred while the headline, the line under it and the chart all start at the left margin. Aligning its left edge to the headline's.",
+          "Under it, the product and size in small bold capitals, spaced wide like the label, lined up with the headline's left edge.",
         ),
-        tool: 'align',
+        tool: 'add_layer · text',
       },
       {
-        name: msg('Saved for the post'),
+        name: msg('Look: the headline sinks'),
         say: msg(
-          'Checked once more, nothing to fix, and saved it at full size for the post; the chart stays editable if the numbers change.',
-        ),
-        tool: 'export',
-      },
-    ],
-  },
-  {
-    id: 'series',
-    kind: 'photos',
-    title: msg('Portrait series'),
-    request: msg(
-      'Three portraits from different shoots for my portfolio page. Make them feel like one series, then put them side by side.',
-    ),
-    width: 1080,
-    height: 450,
-    widest: 2.4,
-    steps: [
-      {
-        name: msg('First portrait'),
-        say: msg(
-          'Opening the first portrait: a bright, warm smile against a city.',
-        ),
-        tool: 'open_file',
-      },
-      {
-        name: msg('Second portrait'),
-        say: msg('The second: grey street light, cool and flat.'),
-        tool: 'open_file',
-      },
-      {
-        name: msg('Third portrait'),
-        say: msg('The third: dark, by a window, with a teal cast.'),
-        tool: 'open_file',
-      },
-      {
-        name: msg('Check: far apart'),
-        say: msg(
-          'Measured all three: the dark one averages 26 with a fifth of it crushed to black, the bright one 52, the street one 39 and grey-blue. They need one light and one colour.',
-        ),
-        tool: 'check',
-      },
-      {
-        name: msg('A look on the street portrait'),
-        say: msg(
-          'Starting the series look on the middle one: warmer, a little more contrast, colours eased back.',
+          "Checked the ad by numbers: the headline reads at only 2.6 to 1 where a window frame's shadow runs through it. I lift the light behind the copy, inside the light layer, so the words sit in a clear pane.",
         ),
         tool: 'add_layer · adjust',
       },
       {
-        name: msg('Teal and amber'),
+        name: msg('Final check'),
         say: msg(
-          'A soft colour grade: teal in the shadows, amber in the highlights, the same film-like split for every frame.',
+          "Checked it again: no text past its box or low on contrast, and the label's ink reads crisp on the paper. The wall and stone glow warm, the bottle keeps its own clean light, and the ad is ready for the site.",
+        ),
+        tool: 'check',
+      },
+    ],
+  },
+  {
+    id: 'eiffel-crowd',
+    kind: 'photo',
+    title: msg('The Eiffel Tower without the crowd'),
+    request: msg(
+      'Our travel campaign needs this classic Eiffel Tower view, but people keep walking through the park. Clear them off the path so it reads as a quiet early morning, and keep the tower, the trees and the city behind exactly as they are.',
+    ),
+    width: 1080,
+    height: 720,
+    widest: 1.5,
+    steps: [
+      {
+        name: msg('Open the view'),
+        say: msg(
+          'Opening your photo: the tower behind a winter park, a gravel path across the lawn, and a handful of people walking along it.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('Find the walkers'),
+        say: msg(
+          'The object model finds each walker from a box round them, and the pigeon on the path too. Here the red is what stays; I widen the selection a little so their shadows and soft edges go with them.',
+        ),
+        tool: 'select_area, selection',
+      },
+      {
+        name: msg('Take them away'),
+        say: msg(
+          'The remove model fills each walker on its own, from the gravel, lawn and hedge right round them, so the path runs on unbroken. It is one layer: hide it and they are back.',
+        ),
+        tool: 'retouch',
+      },
+      {
+        name: msg('Clear the haze'),
+        say: msg(
+          'The tower sits in a grey winter haze that flattens it. Dehaze takes the haze of distance out and a little clarity gives the ironwork back its edges, without touching the colours of the lawn.',
+        ),
+        tool: 'add_layer · presence',
+      },
+      {
+        name: msg('Early morning light'),
+        say: msg(
+          'For an early morning, the light gets warmer: gold in the highlights on the tower, the clouds and the lawn, and a cool blue kept in the shadows, as under a low sun.',
         ),
         tool: 'add_layer · color-grading',
       },
       {
-        name: msg('Same look on all three'),
+        name: msg('Lead the eye'),
         say: msg(
-          'Copying that look, the warmth, contrast and colour grade, onto the other two portraits.',
+          'A soft vignette darkens the corners a little, so the eye runs up the empty path to the tower.',
         ),
-        tool: 'copy_to_all_photos',
+        tool: 'add_layer · vignette',
       },
       {
-        name: msg('Match their brightness'),
+        name: msg('Check the result'),
         say: msg(
-          "Matching total exposures: setting each one's exposure so it comes out as bright as the street portrait.",
-        ),
-        tool: 'copy_to_all_photos',
-      },
-      {
-        name: msg('Look: smile too dark'),
-        say: msg(
-          'Looked at the first portrait: matching pulled it down a lot because its big pale sky counted as light, and now her face is muddy.',
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('Ease it back up'),
-        say: msg(
-          'Easing her exposure back up, from -37 to -15, so the face is bright again while the frame still sits with the others.',
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('Look: still teal'),
-        say: msg(
-          'Looked at the third: its window light was cyan to begin with, so with the teal shadows on top it reads cold next to the others.',
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('Warm the third'),
-        say: msg(
-          'Warming it further and nudging the tint toward magenta, to take the cyan out of his skin.',
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('Check: one set'),
-        say: msg(
-          'Measured again: all three now share the warm highlights and teal shadows, with their light within a few points of each other.',
+          'A last look in numbers: no layer runs off the picture and the tones keep their detail, so the photo is ready for the campaign.',
         ),
         tool: 'check',
-      },
-      {
-        name: msg('A wide page'),
-        say: msg(
-          'A wide 2400 × 1000 canvas in a warm off-white for the portfolio strip.',
-        ),
-        tool: 'new_canvas',
-      },
-      {
-        name: msg('The first in'),
-        say: msg('Placing portrait 1 on the page, filling a tall frame.'),
-        tool: 'add_layer · image',
-      },
-      {
-        name: msg('The second in'),
-        say: msg('Placing portrait 2 on the page, filling a tall frame.'),
-        tool: 'add_layer · image',
-      },
-      {
-        name: msg('The third in'),
-        say: msg('Placing portrait 3 on the page, filling a tall frame.'),
-        tool: 'add_layer · image',
-      },
-      {
-        name: msg('Side by side'),
-        say: msg(
-          'Laying the three out in a row with even gaps, left to right.',
-        ),
-        tool: 'arrange',
-      },
-      {
-        name: msg('Look: hair cut off'),
-        say: msg(
-          'Looked at the page: the first frame cuts through her hair at its right edge and leaves empty rooftops on the left.',
-        ),
-        tool: 'render_photo',
-      },
-      {
-        name: msg('Crop around her'),
-        say: msg(
-          "Cropping the first portrait to the frame's shape around her, so the frame centres on her face.",
-        ),
-        tool: 'add_layer · crop',
-      },
-      {
-        name: msg('Saved for the site'),
-        say: msg(
-          'Saved the strip as a full-size image for the portfolio page; the three portraits stay editable underneath.',
-        ),
-        tool: 'export',
       },
     ],
   },
   {
-    id: 'pixel-peak',
-    kind: 'design',
-    title: msg('Pixel Peak 3D logo'),
+    id: 'neon-night',
+    kind: 'photo',
+    title: msg('A night alley, cleaned up'),
     request: msg(
-      'A logo for our game studio, Pixel Peak: the name as chunky 3D letters coming at you, orange on deep purple, with a little planet beside it. As an SVG.',
+      'This alley at night is our hero image for a travel campaign, but it came out dark and grainy. Rescue it: clean, bright enough to see the street, and the neon glowing like it did that night.',
     ),
     width: 1080,
-    height: 675,
-    widest: 1.6,
+    height: 720,
+    widest: 1.5,
     steps: [
       {
-        name: msg('A purple canvas'),
-        say: msg('A 1600 × 1000 canvas in deep purple for the logo to sit on.'),
-        tool: 'new_canvas',
+        name: msg('Open the night shot'),
+        say: msg(
+          'Opening your shot: a narrow alley lit only by neon, most of it lost in the dark, the shadows full of grain.',
+        ),
+        tool: 'open_file',
       },
       {
-        name: msg('Title: Pixel Peak'),
+        name: msg('Clean the grain'),
         say: msg(
-          "The studio's name in Archivo Black, heavy and wide, in orange, with room on the right for the planet.",
+          'First the grain, before anything brightens it: the denoise model cleans the noise and the blocky compression out of the dark, keeping a little of the original grain so the street still looks like a photo.',
+        ),
+        tool: 'add_layer · denoise',
+      },
+      {
+        name: msg('Out of the dark'),
+        say: msg(
+          "Now the dark can come up: shadows lifted hard so the shutters, walls and pavement appear, the bright signs held back so they don't burn out, then the whole picture a stop brighter.",
+        ),
+        tool: 'add_layer · tone, adjust',
+      },
+      {
+        name: msg('Make the neon glow'),
+        say: msg(
+          'The neon should glow as it did on the night. A copy of the picture keeps only its brightest lights, blurred wide, and is screened back over the street: the signs bloom and spill colour onto the walls.',
+        ),
+        tool: 'layer, add_layer · levels, blur, set_values',
+      },
+      {
+        name: msg('Night colour'),
+        say: msg(
+          "A colour grade for a night that still reads as night: blacks kept deep and blue-teal, the highlights pushed toward the neon's magenta, so the green and pink lights pull apart instead of muddying.",
+        ),
+        tool: 'add_layer · color-grading',
+      },
+      {
+        name: msg('Check the result'),
+        say: msg(
+          'A last look in numbers: the darkest parts still hold detail and nothing in the signs is burnt to white.',
+        ),
+        tool: 'check',
+      },
+    ],
+  },
+  {
+    id: 'desert-still',
+    kind: 'photo',
+    title: msg('A film still from a road trip'),
+    request: msg(
+      'Make this road trip snapshot look like a still from a film: wide cinema frame, a real film grade, grain, and an English subtitle line from the scene.',
+    ),
+    width: 1080,
+    height: 608,
+    widest: 1.78,
+    steps: [
+      {
+        name: msg('Open the snapshot'),
+        say: msg(
+          'Opening your snapshot: a dusty track across badlands, a car small in the middle, a big pale sky over flat mesas.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('A 16:9 frame'),
+        say: msg(
+          'First a 16:9 frame, the shape of a screen, keeping the whole sky and cutting the foreground scrub so the car sits low in the picture.',
+        ),
+        tool: 'add_layer · crop',
+      },
+      {
+        name: msg('Cinema bars'),
+        say: msg(
+          'Two black bars on one layer matte the frame down to 2.39:1, the widescreen of a feature film; the picture under them stays whole, so the bars can move later.',
+        ),
+        tool: 'add_layer · shape, layer',
+      },
+      {
+        name: msg('Film grade'),
+        say: msg(
+          'Under the bars, a film grade: the bright sky pulled down and cooled so the clouds get weight, deeper blacks, warm sand in the midtones and highlights against teal shadows, and a little colour taken out, as on film stock.',
+        ),
+        tool: 'add_layer · tone, adjust, color-grading, set_values, move',
+      },
+      {
+        name: msg('Sun and grain'),
+        say: msg(
+          'A low sun high in the corner flares across the lens with the long horizontal streak of an anamorphic cinema lens, and fine grain goes over the whole picture, as on 35 mm film. Both stay under the bars.',
+        ),
+        tool: 'add_layer · lens-flare, grain, move',
+      },
+      {
+        name: msg('The subtitle'),
+        say: msg(
+          'The subtitle goes in the lower bar, as a cinema print shows it: one short line in plain white, set small and centred so it reads at a glance without covering the picture.',
         ),
         tool: 'add_layer · text',
       },
       {
-        name: msg('Letters into shapes'),
+        name: msg('Check the frame'),
         say: msg(
-          '3D works on shapes, so I turn the letters into one path that draws them exactly the same.',
+          'A last look in numbers: the subtitle sits inside the bar and reads clearly on the black.',
         ),
-        tool: 'layer',
-      },
-      {
-        name: msg('Extruded in 3D'),
-        say: msg(
-          'Now the letters get depth: extruded and turned so they lean out at you, lit almost head on so the faces glow and the sides fall into deep purple.',
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('A half circle, turned into a planet'),
-        say: msg(
-          'For the planet I draw half a circle and revolve it around its straight edge, so it becomes a lit sphere in cyan.',
-        ),
-        tool: 'add_layer · path',
-      },
-      {
-        name: msg('A ring around it'),
-        say: msg(
-          'A thin orange circle around the planet, the start of its ring.',
-        ),
-        tool: 'add_layer · shape',
-      },
-      {
-        name: msg('Outline into a ring shape'),
-        say: msg(
-          "3D needs something filled, so I turn the circle's outline into a filled ring, a band with a hole.",
-        ),
-        tool: 'path_ops',
-      },
-      {
-        name: msg('The ring laid flat in 3D'),
-        say: msg(
-          'Then I tip the ring back in 3D, nearly flat, and tilt it a little, so it circles the planet.',
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('A second ring'),
-        say: msg(
-          'A real ring passes behind the planet, so I make a copy: one goes behind, one stays in front.',
-        ),
-        tool: 'layer',
-      },
-      {
-        name: msg('One ring behind the planet'),
-        say: msg(
-          'The first ring goes under the planet, so its far side disappears behind it.',
-        ),
-        tool: 'move',
-      },
-      {
-        name: msg('Only its near half in front'),
-        say: msg(
-          "The ring in front keeps only its near half, below a line through the planet's middle at the ring's tilt, with a vector mask.",
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('Tagline: Game Studio'),
-        say: msg(
-          'Under the name, GAME STUDIO, small and widely spaced in cream, so the 3D letters stay the star.',
-        ),
-        tool: 'add_layer · text',
-      },
-      {
-        name: msg('Centred as one logo'),
-        say: msg(
-          'Looked at it: the whole logo sits high on the canvas. I move everything together so it sits in the middle, as it was.',
-        ),
-        tool: 'arrange',
-      },
-      {
-        name: msg('Mask follows the ring'),
-        say: msg(
-          "Checked it close up: the front ring's mask stayed where it was, so the whole ring now shows in front. I move the mask's line to the planet's new middle.",
-        ),
-        tool: 'set_values',
-      },
-      {
-        name: msg('Saved as SVG'),
-        say: msg(
-          'Saved as an SVG: the 3D letters, the planet and the back ring come out as vector paths, every lit face its own shape; only the masked front of the ring is a picture.',
-        ),
-        tool: 'export',
+        tool: 'check',
       },
     ],
   },
@@ -1534,6 +638,1061 @@ export const SAMPLES: readonly Sample[] = [
           'Checked it: one 3870 × 4624 px picture of the whole cathedral, with no seams or empty edges, that prints at 280 dpi on A3.',
         ),
         tool: 'check',
+      },
+    ],
+  },
+  {
+    id: 'noodle-brand',
+    kind: 'design',
+    title: msg("A noodle shop's identity"),
+    request: msg(
+      "We're opening a hand-pulled noodle shop in Seoul called Kettle & Knot. Make us a logo and a brand sheet: the mark, the name, a round badge for stamps and stickers, an app icon and our colors. The sign maker needs a vector file and the app needs its icons.",
+    ),
+    width: 1080,
+    height: 675,
+    widest: 1.6,
+    steps: [
+      {
+        name: msg('A sheet for the brand'),
+        say: msg(
+          "A 1600 × 1000 sheet in a warm rice-paper color, the ground the brand will mostly sit on: bags, menus, the shop's walls.",
+        ),
+        tool: 'new_canvas',
+      },
+      {
+        name: msg('Draw the bowl'),
+        say: msg(
+          "The mark starts with the bowl: a circle cut to its lower half with Pathfinder's Intersect, and a rounded rim across its top, in a deep chili red.",
+        ),
+        tool: 'add_layer · shape, combine_shapes',
+      },
+      {
+        name: msg('Tie the knot'),
+        say: msg(
+          "The knot is a noodle lifted out of the bowl and tied in a loop, drawn with the pen as one curve with round ends: the shop's name in a single line.",
+        ),
+        tool: 'add_layer · path',
+      },
+      {
+        name: msg('One mark'),
+        say: msg(
+          "Outline Stroke turns the noodle's line into a filled shape so Unite can join it to the bowl and rim as one path. A thin band knocked out of the bowl with Subtract gives it the broth line. One clean shape scales from a stamp to a sign.",
+        ),
+        tool: 'path_ops, combine_shapes, add_layer · shape …',
+      },
+      {
+        name: msg('The name'),
+        say: msg(
+          'Under the mark, KETTLE & KNOT in Oswald, tall and condensed like a noodle-bar sign, in an ink black, and a wide-spaced line in the red: HAND-PULLED NOODLES · SEOUL.',
+        ),
+        tool: 'add_layer · board, text, layer',
+      },
+      {
+        name: msg('Round badge'),
+        say: msg(
+          "For stamps and stickers: a red disc with the mark in cream, and the shop's line set round it on a circle with Type on a Path, HAND-PULLED NOODLES across the top.",
+        ),
+        tool: 'add_layer · shape, text, layer, move_into_layer …',
+      },
+      {
+        name: msg('App icon'),
+        say: msg(
+          'The app icon: the mark in cream on a rounded red tile, 256 px on the sheet so its exports land on the standard icon sizes.',
+        ),
+        tool: 'add_layer · shape, layer, move_into_layer …',
+      },
+      {
+        name: msg('Brand colors'),
+        say: msg(
+          'The four colors become global swatches, Kettle Red, Broth Ink, Kraft and Rice Paper, linked to every layer that uses them, so changing one later changes the whole sheet. Chips with their names and hex values for the printer.',
+        ),
+        tool: 'swatches, add_layer · board, shape, text, layer',
+      },
+      {
+        name: msg('Check it'),
+        say: msg(
+          "Checked by its numbers: nothing crowds an edge or covers anything else, every line of type reads on what it sits on, the badge's ring included, and only the brand's colors are used.",
+        ),
+        tool: 'check',
+      },
+      {
+        name: msg('Vector file for the sign'),
+        say: msg(
+          'The sign maker gets an SVG with no pixels in it: the mark, the badge and the type are all vector paths, so the logo cuts or prints sharp at any size.',
+        ),
+        tool: 'export',
+      },
+      {
+        name: msg('Icon sizes'),
+        say: msg(
+          'The app icon becomes an asset of its own, drawn alone on clear, set to export at 128, 256, 512 and 1024 px, each drawn again at its size so the edges stay crisp.',
+        ),
+        tool: 'slices',
+      },
+      {
+        name: msg('Export the icons'),
+        say: msg(
+          'One export gives the four icon files, each exactly its size, ready for the app stores and the website.',
+        ),
+        tool: 'export',
+      },
+    ],
+  },
+  {
+    id: 'magazine-cover',
+    kind: 'design',
+    title: msg('A fashion magazine cover'),
+    request: msg(
+      'Turn this studio shot into the autumn cover of our fashion magazine, LUSTRE: the masthead behind her head like the big titles do it, a few cover lines, ready for print.',
+    ),
+    width: 810,
+    height: 1080,
+    widest: 0.75,
+    steps: [
+      {
+        name: msg('Open the shot'),
+        say: msg(
+          'Opening the studio shot: she sits on a white seamless in a brown tee and black trousers, plenty of white space above and to her left.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('Cover format'),
+        say: msg(
+          "Cropped to the cover's 3:4, tighter on her, so she fills the page and her head comes up into the space where the masthead goes.",
+        ),
+        tool: 'add_layer · crop',
+      },
+      {
+        name: msg('A warm backdrop'),
+        say: msg(
+          'The cold white seamless takes a warm stone colour that matches her tee. It multiplies over the background only, so the floor shadows under her stay.',
+        ),
+        tool: 'add_layer · fill, set_values, layer',
+      },
+      {
+        name: msg('Masthead behind her'),
+        say: msg(
+          'LUSTRE goes across the top in Playfair Display Black, as big as the page allows and low enough to meet her hair. Its layer is masked to everything but her, from the subject model, so her head comes in front of the letters, as on the big fashion covers.',
+        ),
+        tool: 'add_layer · text, set_values, layer',
+      },
+      {
+        name: msg('Cover lines'),
+        say: msg(
+          "The cover lines go in the open stone space to her left, where nothing of her is covered: the lead story big in Montserrat Black, a line of Lora under it, a second story in her tee's brown, and the issue and season small at the foot.",
+        ),
+        tool: 'add_layer · text',
+      },
+      {
+        name: msg('Print grade'),
+        say: msg(
+          'A light grade on the photograph alone, under the type: a little more contrast and warmth so the tee and the gold chain read richly in print, while the black of the masthead stays pure.',
+        ),
+        tool: 'add_layer · adjust, move',
+      },
+      {
+        name: msg('Ready for print'),
+        say: msg(
+          'At 8 × 10 inches the photo would print at only 282 dpi. The upscale model draws it twice as large with real detail in the hair, knit and chain, and the type is drawn again at the new size, sharp as type should be.',
+        ),
+        tool: 'add_layer · upscale',
+      },
+      {
+        name: msg('Look: a pale rim round her hair'),
+        say: msg(
+          "Close up, a pale rim shows round her hair against the black letters and the stone: the white seamless still caught in the hair's soft edge. Both masks become live areas of 'not her' pulled a little into the hair, so the letters and the backdrop colour reach right under its edge.",
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('Check the cover'),
+        say: msg(
+          'A last look in numbers: every line sits inside the page and reads clearly against the backdrop, and at 8 × 10 inches the cover now prints at over 500 dpi.',
+        ),
+        tool: 'check',
+      },
+    ],
+  },
+  {
+    id: 'album-cover',
+    kind: 'design',
+    title: msg('An album cover'),
+    request: msg(
+      'Our band SALT STATIC needs the cover for the new record, Low Tide Hymns. Use this portrait, make it graphic: two-tone, a printed texture, bold type, square for the streaming services and the vinyl.',
+    ),
+    width: 1080,
+    height: 1080,
+    widest: 1.0,
+    steps: [
+      {
+        name: msg('Open the portrait'),
+        say: msg(
+          'Opening the portrait: a man in profile, white roll-neck, against a plain white wall.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('Square'),
+        say: msg(
+          'Cropped square for the streaming services and the sleeve, with room above his head and his shoulders running off the bottom edge.',
+        ),
+        tool: 'add_layer · crop',
+      },
+      {
+        name: msg('Two-tone'),
+        say: msg(
+          "A gradient map turns the photo into the record's colours: deep navy in the shadows, a hot coral through the middle and pale peach in the light.",
+        ),
+        tool: 'add_layer · gradient-map',
+      },
+      {
+        name: msg('A printed backdrop'),
+        say: msg(
+          'The white wall becomes solid coral with a fine halftone of darker dots on its own layer, masked to the background so he stays clean, like a screen-printed sleeve.',
+        ),
+        tool: 'add_layer · fill, pattern, set_values, layer',
+      },
+      {
+        name: msg('A low sun'),
+        say: msg(
+          "A big mustard sun goes behind his head on the background's mask, so his profile cuts across it.",
+        ),
+        tool: 'add_layer · shape, set_values, layer',
+      },
+      {
+        name: msg('Bold type'),
+        say: msg(
+          "The band's name goes over the top of the sun in Anton, a tall condensed face, bent into an arc that follows the circle, in the navy of his hair; the record's title sits small and widely spaced in the corner.",
+        ),
+        tool: 'add_layer · text',
+      },
+      {
+        name: msg('Print grain'),
+        say: msg(
+          'Fine grain over everything, so the flat colours feel printed on a sleeve rather than drawn on a screen.',
+        ),
+        tool: 'add_layer · grain',
+      },
+      {
+        name: msg('Check the cover'),
+        say: msg('Checking it in numbers before it goes out.'),
+        tool: 'check',
+      },
+      {
+        name: msg('Look: two lines to move'),
+        say: msg(
+          "The check found the band's name 2.5% from the top edge, too close for a sleeve's trim, so it comes down a little; and the small title at 2.9:1 against the dots, so it turns cream, a touch larger, into the clear corner on the right. The name crossing the sun is meant.",
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('Big enough for the stores'),
+        say: msg(
+          'Distributors ask for at least 3000 × 3000 px; the photo is 2400. The upscale model draws it twice as large with real detail, and the type and dots are drawn again at the new size.',
+        ),
+        tool: 'add_layer · upscale',
+      },
+      {
+        name: msg('Check again'),
+        say: msg(
+          'Checked again: the name clears the edge, the title reads in its corner, and at 4800 px the cover prints at 400 dpi on a 12-inch sleeve. The only thing left is the name over the sun, which is the design.',
+        ),
+        tool: 'check',
+      },
+    ],
+  },
+  {
+    id: 'magazine-spread',
+    kind: 'design',
+    title: msg('A home magazine spread'),
+    request: msg(
+      "We're Quiet Rooms, a small home magazine. Lay out a two-page A4 spread for this flat in Lisbon: the photo on the left page, the story on the right, colors taken from the room. It goes to print, so a PDF.",
+    ),
+    width: 1080,
+    height: 764,
+    widest: 1.41,
+    steps: [
+      {
+        name: msg('The spread'),
+        say: msg(
+          "Two A4 pages side by side at 200 ppi, named 48 and 49, on a warm paper color. The room's photo fills page 48 to the edges.",
+        ),
+        tool: 'open_file, new_canvas, guides …',
+      },
+      {
+        name: msg('Colors from the room'),
+        say: msg(
+          "The eyedropper on the photo itself: the shelf's oak, the walnut of the throw's shadow, the olive of the pots, the sand of the wall, kept as four global swatches in a 'Room' group.",
+        ),
+        tool: 'sample, swatches',
+      },
+      {
+        name: msg('The headline'),
+        say: msg(
+          "A spaced olive kicker, 'Room to breathe' in DM Serif Display, an italic standfirst in Lora, an oak rule, and folios with the photo credit on both pages.",
+        ),
+        tool: 'add_layer · text, shape, layer',
+      },
+      {
+        name: msg('The story'),
+        say: msg(
+          'The story set in Lora, 9.7 pt on 14.5, in a first column threaded into a second, as Illustrator threads text: it runs on wherever the first one ends.',
+        ),
+        tool: 'add_layer · text, shape, layer',
+      },
+      {
+        name: msg('Paragraph styles'),
+        say: msg(
+          "Named styles, as Photoshop's: 'Body' with space after each paragraph, 'Crosshead' in olive Montserrat capitals with room above, and a 'Lead-in' character style on the opening words.",
+        ),
+        tool: 'swatches',
+      },
+      {
+        name: msg('Pull quote'),
+        say: msg(
+          "Her line, in olive DM Serif, set into the second column with Text Wrap: the story's lines step around it.",
+        ),
+        tool: 'add_layer · text, layer',
+      },
+      {
+        name: msg('Look again'),
+        say: msg(
+          "Looking at the page: 'A corner for reading' was stranded at the foot of the first column, its paragraph in the next. The column made a line shorter carries the heading over; the quote's box fitted to its two lines.",
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('Check'),
+        say: msg(
+          'Checked by its numbers: nothing past its frame, nothing over the type, every line readable on its paper.',
+        ),
+        tool: 'check',
+      },
+      {
+        name: msg('Print PDF'),
+        say: msg(
+          'Exported as a PDF of two A4 pages, 210 × 297 mm, one per artboard: the type as vector outlines, the photo at full resolution.',
+        ),
+        tool: 'export',
+      },
+    ],
+  },
+  {
+    id: 'volt-3d',
+    kind: 'design',
+    title: msg('A 3D esports logo'),
+    request: msg(
+      'Our esports team VOLT needs a logo: a shield with a lightning bolt and the name, then a 3D version with a glow for the stream overlay. Give me the overlay as a PNG with a clear background.',
+    ),
+    width: 1080,
+    height: 1080,
+    widest: 1.0,
+    steps: [
+      {
+        name: msg('A clear canvas'),
+        say: msg(
+          'A 1600 px square with a clear background, so the overlay file can sit over any stream.',
+        ),
+        tool: 'new_canvas',
+      },
+      {
+        name: msg('The flat logo'),
+        say: msg(
+          'First the flat logo: a heater shield drawn with the pen in electric blue, a yellow bolt across it, VOLT under it in Anton; a dark navy backdrop behind it only to judge it on.',
+        ),
+        tool: 'add_layer · gradient, board, path, layer',
+      },
+      {
+        name: msg('Into 3D'),
+        say: msg(
+          '3D and Materials: the shield extruded with a rounded bevel and the bolt mapped onto its front with Map Art, so the bolt stays its own editable shape. The name is turned into outlines and extruded with a classic bevel at the same angle and light, so they read as one object.',
+        ),
+        tool: 'set_hidden, set_values, layer',
+      },
+      {
+        name: msg('Glow'),
+        say: msg(
+          "An electric-blue outer glow round the whole logo, on the logo's layer at normal blend, so in the overlay file it stays a soft light of its own over the stream.",
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('Check it'),
+        say: msg(
+          'Checked by its numbers: nothing is cut off at the edges and nothing overlaps; the logo uses the blue, the yellow and the white of the name.',
+        ),
+        tool: 'check',
+      },
+      {
+        name: msg('Backdrop off'),
+        say: msg(
+          'The navy backdrop was only there to judge the logo on; it is hidden, so what is left is the logo and its glow on clear.',
+        ),
+        tool: 'set_hidden',
+      },
+      {
+        name: msg('Overlay file'),
+        say: msg(
+          "Saved as a PNG with a clear background: the 3D faces, the bevels and the glow's soft edge kept, ready to drop over the stream.",
+        ),
+        tool: 'export',
+      },
+    ],
+  },
+  {
+    id: 'takeout-box',
+    kind: 'design',
+    title: msg('The brand on a takeout box'),
+    request: msg(
+      'Our noodle bar Kettle & Knot is launching takeaway. Put the brand on this plain kraft box so it looks printed, front and side, for the menu site and to show the printer.',
+    ),
+    width: 864,
+    height: 1080,
+    widest: 1.5,
+    steps: [
+      {
+        name: msg('Open the box'),
+        say: msg(
+          'Opening your photo: a plain kraft takeout box with a wire handle, shot on a pale grey table, the front face turned to us and one side in shade.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('The front label'),
+        say: msg(
+          "The label is laid out flat on one spot of the picture, the shape of the front face: a red seal with K&K, the name in Oswald, the line and the year small under it. Then that spot, the layer's own area as in a smart object, is pinned to the face's four corners in perspective, and the layer multiplies onto the kraft so the board's fibres and shading show through the ink.",
+        ),
+        tool: 'add_layer · board, text, shape, set_values, reshape …',
+      },
+      {
+        name: msg('The side'),
+        say: msg(
+          "The side face gets one line running up it, HOT · FRESH · HAND-PULLED, laid out the same way and pinned to that face's corners, which lean much harder away from us.",
+        ),
+        tool: 'add_layer · board, text, set_values, reshape …',
+      },
+      {
+        name: msg('Warm it'),
+        say: msg(
+          'The table and wall lean cold blue next to the kraft, so I warm the whole picture a little and lift the contrast so the box reads as the warm thing in a calm room.',
+        ),
+        tool: 'add_layer · adjust',
+      },
+      {
+        name: msg('Crop for the menu'),
+        say: msg(
+          "Then a 4:5 crop round the box for the menu site's product tiles. The labels stay on the box's faces: the crop changes the frame, not where they sit.",
+        ),
+        tool: 'add_layer · crop',
+      },
+      {
+        name: msg('Check it'),
+        say: msg(
+          "I check the result by its numbers, reading each line where it lands on the box. Nothing overlaps and the name reads, but the small lines don't: the red tagline is only 1.3:1 on this mid-brown kraft, the year 3.4:1, the side line 2.8:1. Small red type on kraft is the classic trap; on press it would come out muddy.",
+        ),
+        tool: 'check',
+      },
+      {
+        name: msg('Fix the small lines'),
+        say: msg(
+          'On kraft, small type needs the darkest ink and a little more size. The tagline and the year move to the near-black ink of the name, set in its condensed face and larger, so they read without crowding it, and the side line goes to the same ink. Red stays only on the seal, which is big enough to carry it.',
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('Check again'),
+        say: msg(
+          'Checked again: every line now reads where it sits on the box, and nothing overlaps or crowds the edges of the faces. The labels are still live type on their own layers, flat as designed, so the artwork can go to the printer as it is.',
+        ),
+        tool: 'check',
+      },
+    ],
+  },
+  {
+    id: 'ink-poster',
+    kind: 'design',
+    title: msg('A pencil portrait as a tour poster'),
+    request: msg(
+      'This is my pencil portrait. Our band wants it as the tour poster, screen printed in three inks, and the printer needs a vector file. Keep it looking like my drawing.',
+    ),
+    width: 864,
+    height: 1080,
+    widest: 1.23,
+    steps: [
+      {
+        name: msg('Open the scan'),
+        say: msg(
+          'Opening your scan: a shaded pencil portrait on a sketchbook page, photographed at an angle, with the rings at the top and a grey cast on the paper.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('Straighten the page'),
+        say: msg(
+          "The page leans about 8°. I level it along the sketchbook's top edge, as with the ruler tool, and crop off the empty corners the turn leaves.",
+        ),
+        tool: 'straighten',
+      },
+      {
+        name: msg('Crop to the drawing'),
+        say: msg(
+          'A square crop round the portrait, losing the rings and the page edge; the hair runs off the sides, as it will on the poster.',
+        ),
+        tool: 'add_layer · crop',
+      },
+      {
+        name: msg('Poster shape'),
+        say: msg(
+          "Then the poster's shape: the canvas grows to 4:5 below the drawing, leaving a band of paper at the foot for the band's name and the date.",
+        ),
+        tool: 'canvas_size',
+      },
+      {
+        name: msg('Clean the scan'),
+        say: msg(
+          "Before tracing, the scan becomes clean ink on white: the paper's grey taken out, the paper set to white and the pencil darker, and the pencil's grain smoothed so the trace follows your strokes instead of every speck of graphite.",
+        ),
+        tool: 'add_layer · black-white, levels, median',
+      },
+      {
+        name: msg('Trace to vector'),
+        say: msg(
+          "Image Trace turns the drawing into flat vector shapes in four tones, paper, light, mid and dark, one compound path each, the way a screen printer separates a drawing into inks. The strokes keep the drawing's hand.",
+        ),
+        tool: 'trace',
+      },
+      {
+        name: msg('Paper is the stock'),
+        say: msg(
+          "The paper isn't an ink, so I take the traced paper shape out and put a cream stock color under the drawing as its own layer: the file now holds only the inks, over the paper they print on.",
+        ),
+        tool: 'remove, add_layer · fill, move …',
+      },
+      {
+        name: msg('Three inks'),
+        say: msg(
+          'Recolor Artwork maps the light, mid and dark tones to three inks, coral, deep teal and navy, so the poster prints as three screens on cream stock.',
+        ),
+        tool: 'recolor',
+      },
+      {
+        name: msg('The type'),
+        say: msg(
+          'In the band at the foot: SALT STATIC in Anton, wide-spaced in the navy ink, and the tour line under it in Montserrat in the teal, so the type prints with the same screens and adds no fourth ink.',
+        ),
+        tool: 'add_layer · board, text, layer',
+      },
+      {
+        name: msg('Check it'),
+        say: msg(
+          'Checked by its numbers: the type sits clear of the drawing and the edges, both lines read on the cream, and the only colors are the stock and the three inks.',
+        ),
+        tool: 'check',
+      },
+      {
+        name: msg('Vector file for the printer'),
+        say: msg(
+          'The printer gets a PDF/X-4 with no pixels in it: the stock, the three inks and the type are all vector paths, so it prints sharp at any poster size from this one file, and each ink is a flat color to separate onto its own screen.',
+        ),
+        tool: 'export',
+      },
+    ],
+  },
+  {
+    id: 'quiet-woods',
+    kind: 'design',
+    title: msg('A double-exposure book cover'),
+    request: msg(
+      'Design the cover for our novel The Quiet Woods: a double exposure of this profile portrait and the misty forest, on a pale paper cover, the title in a quiet serif.',
+    ),
+    width: 864,
+    height: 1080,
+    widest: 1.5,
+    steps: [
+      {
+        name: msg('Open the portrait'),
+        say: msg(
+          'Opening the profile portrait: black and white, her hair long and dark against a grey wall.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('Open the forest'),
+        say: msg(
+          'Opening the misty forest: dark pines rising out of low cloud. It goes inside her silhouette.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('Pale paper'),
+        say: msg(
+          "The grey wall becomes the cover's pale paper: a cream fill on a layer masked to the background by the model, so her hair keeps its fine edges against it.",
+        ),
+        tool: 'add_layer · fill, set_values',
+      },
+      {
+        name: msg('The forest inside her'),
+        say: msg(
+          'The forest goes in on a layer that screens it over her: the dark pines show through her hair and shoulders, the white mist fades into her. Its live mask is her silhouette from the subject model, minus her face from the people model, so her profile stays clear.',
+        ),
+        tool: 'add_layer · image, set_values, select_area',
+      },
+      {
+        name: msg('Fade into the paper'),
+        say: msg(
+          'Her sweater dissolves downward into the paper with a cream fill on a gradient mask, so the figure floats on the cover.',
+        ),
+        tool: 'add_layer · fill, set_values',
+      },
+      {
+        name: msg('One palette'),
+        say: msg(
+          'A colour grade ties the two photos into one: deep pine green in the shadows, a soft moss in the midtones and a warm cream in the highlights, matching the paper.',
+        ),
+        tool: 'add_layer · color-grading',
+      },
+      {
+        name: msg('Set the title'),
+        say: msg(
+          'The title goes in the open paper above her head in Cormorant Garamond, a light serif that keeps the cover quiet, the same deep green as the pines; A NOVEL sits small and widely spaced at the foot.',
+        ),
+        tool: 'add_layer · text',
+      },
+      {
+        name: msg('Check the cover'),
+        say: msg(
+          'A last look in numbers: both lines of type sit inside the cover, clear of the picture, and read clearly against the paper.',
+        ),
+        tool: 'check',
+      },
+    ],
+  },
+  {
+    id: 'harbour-flyer',
+    kind: 'design',
+    title: msg('A concert flyer for print'),
+    request: msg(
+      "We run a free summer concert at the old pier lighthouse. Make an A5 flyer for the print shop with this photo: the name big, the date, the line-up and the details in two columns, and a 'free entry' badge. They want a PDF/X-4 with 3 mm bleed.",
+    ),
+    width: 770,
+    height: 1080,
+    widest: 0.71,
+    steps: [
+      {
+        name: msg('The page and the photo'),
+        say: msg(
+          'An A5 page at 300 ppi with 3 mm bleed on every side, a two-column grid 8 mm inside the trim, and the lighthouse photo placed in a frame that runs out to the bleed at the top.',
+        ),
+        tool: 'open_file, new_canvas, guides …',
+      },
+      {
+        name: msg('The name and the date'),
+        say: msg(
+          'The name set big in Playfair Display, deep navy against the pale sky; a spaced kicker above it; the date, time and place in Montserrat capitals under the photo, with a short amber rule.',
+        ),
+        tool: 'add_layer · text, shape, layer',
+      },
+      {
+        name: msg('The story in two columns'),
+        say: msg(
+          'The copy as one story in Lora: it fills the left column and runs on into the right one (threaded text). The line-up gets an amber subhead and bold times, and each paragraph a little space before it.',
+        ),
+        tool: 'add_layer · text, shape, layer',
+      },
+      {
+        name: msg('The badge'),
+        say: msg(
+          "A round amber 'Free entry' badge across the gutter, with text wrap on: the lines of both columns step round it instead of running under it.",
+        ),
+        tool: 'add_layer · shape, text, layer',
+      },
+      {
+        name: msg('The foot'),
+        say: msg(
+          'A navy band out to the bleed at the foot, with the address and what to know in one line.',
+        ),
+        tool: 'add_layer · shape, text, layer',
+      },
+      {
+        name: msg('Check it'),
+        say: msg(
+          "Checked by its numbers: 76 letters of the story don't fit; the last lines are overset and would not print. Nothing else is wrong.",
+        ),
+        tool: 'check',
+      },
+      {
+        name: msg('Make it fit'),
+        say: msg(
+          'Leading a touch tighter (1.38) and both columns taken down to 4 mm above the band. The story now ends on its last line, and the check comes back clean.',
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('PDF/X-4 for the printer'),
+        say: msg(
+          'Saved as PDF/X-4: the type and shapes as vectors, the photo as an image, sRGB with the output intent set, the trim box 3 mm inside the bleed.',
+        ),
+        tool: 'export',
+      },
+    ],
+  },
+  {
+    id: 'campaign-sets',
+    kind: 'design',
+    title: msg('One post per trip'),
+    request: msg(
+      "We're a small travel company, Wander Lines. Our spring campaign needs one Instagram post per trip: Paris, the desert, the forest cabins and the city nights, each with its own photo, name and price. Same design for all four, and check they all read well.",
+    ),
+    width: 864,
+    height: 1080,
+    widest: 0.8,
+    steps: [
+      {
+        name: msg('The template'),
+        say: msg(
+          "A 1080 × 1350 post: the trip's photo over the top two thirds, fading into a navy panel for the words. The four trip photos are opened beside it.",
+        ),
+        tool: 'open_file, new_canvas, add_layer · image, shape …',
+      },
+      {
+        name: msg('The words'),
+        say: msg(
+          "The brand in spaced capitals at the top; on the panel a sun-yellow kicker, the trip's name in DM Serif Display, the price line, and a yellow 'Book by 31 May' button.",
+        ),
+        tool: 'add_layer · text, shape, layer',
+      },
+      {
+        name: msg('Make it a template'),
+        say: msg(
+          "Three variables, as Photoshop's Image › Variables: the photo is a picture variable, the name and price text variables. Your trip sheet pasted in makes a data set a row; here the desert one is applied.",
+        ),
+        tool: 'variables',
+      },
+      {
+        name: msg('Check every version'),
+        say: msg(
+          'Each data set applied in turn and checked by its numbers: on three of the four the white brand name sits on a bright sky, at 1.2 to 2 to 1 contrast, too faint to read.',
+        ),
+        tool: 'variables, check',
+      },
+      {
+        name: msg('Shade the name'),
+        say: msg(
+          'A soft navy shade down from the top edge, under the brand and over the photo, the same in every version: the sky still shows through it.',
+        ),
+        tool: 'add_layer · shape, layer, move',
+      },
+      {
+        name: msg('Check again'),
+        say: msg(
+          'All four versions checked again: nothing to fix, every line of type reads on its photo.',
+        ),
+        tool: 'variables, check',
+      },
+      {
+        name: msg('One post per trip'),
+        say: msg(
+          'Exported as Data Sets as Files: four 1080 × 1350 PNGs in one ZIP, one per trip, each named after its data set.',
+        ),
+        tool: 'export',
+      },
+    ],
+  },
+  {
+    id: 'coffee-year',
+    kind: 'design',
+    title: msg('A year in coffee, in charts'),
+    request: msg(
+      "Here are our 2026 numbers from the spreadsheet: 184,250 cups in total, cups by month, where the beans came from, and oat milk's share by quarter. Make an Instagram infographic for our year in coffee, in our colors: espresso brown, burnt orange and teal on cream.",
+    ),
+    width: 864,
+    height: 1080,
+    widest: 0.8,
+    steps: [
+      {
+        name: msg('A post to fill'),
+        say: msg(
+          "An Instagram portrait post, 1080 × 1350, on a warm cream like the cafés' cups.",
+        ),
+        tool: 'new_canvas',
+      },
+      {
+        name: msg('Title'),
+        say: msg(
+          "OUR 2026 IN COFFEE in Archivo Black across the top, the roaster's name under it in wide-spaced burnt orange, and the handle at the foot.",
+        ),
+        tool: 'add_layer · board, text, graph, layer',
+      },
+      {
+        name: msg('The big number'),
+        say: msg(
+          "The year's headline number first, 184,250 in burnt orange as large as the width allows, with what it counts beside it.",
+        ),
+        tool: 'add_layer · board, text, graph, layer',
+      },
+      {
+        name: msg('Cups a month'),
+        say: msg(
+          'The months go in as a column graph straight from the pasted sheet: a value over every column, written as typed, so September reads 16.0 like the rest, and the axis in four even steps.',
+        ),
+        tool: 'add_layer · board, text, graph, layer',
+      },
+      {
+        name: msg('Where the beans came from'),
+        say: msg(
+          "The origins as a pie in the brand's colors, each share written on its wedge; on the dark brown and teal wedges the numbers turn white so they read.",
+        ),
+        tool: 'add_layer · board, text, graph, layer',
+      },
+      {
+        name: msg('Oat milk'),
+        say: msg(
+          "Oat milk's share as a teal line rising quarter by quarter, its axis set by hand from 0 to 40% so the climb isn't exaggerated.",
+        ),
+        tool: 'add_layer · board, text, graph, layer',
+      },
+      {
+        name: msg('Check it'),
+        say: msg(
+          'Checked by its numbers: nothing runs out of its box or crowds an edge and nothing covers anything, but four small lines are too faint for their size: the orange roaster line reads at 3:1 and the grey section labels at 4.4:1, where small type needs 4.5:1.',
+        ),
+        tool: 'check',
+      },
+      {
+        name: msg('Deepen the small type'),
+        say: msg(
+          'The lines the check named go a shade deeper in the same families: the orange line to a deep rust (5:1), the labels to a darker taupe (5.2:1). The big number keeps its bright orange; at its size 3:1 is plenty.',
+        ),
+        tool: 'check, set_values',
+      },
+      {
+        name: msg('Check again'),
+        say: msg(
+          "Checked again: no findings. Every word reads on the cream, the graphs' numbers included.",
+        ),
+        tool: 'check',
+      },
+      {
+        name: msg('Ready to post'),
+        say: msg(
+          "Saved at 1080 × 1350, Instagram's own portrait size, so it is posted as it is, not scaled.",
+        ),
+        tool: 'export',
+      },
+    ],
+  },
+  {
+    id: 'noodle-pattern',
+    kind: 'design',
+    title: msg('A repeat pattern for takeout paper'),
+    request: msg(
+      'Kettle & Knot needs a repeat pattern for its takeout paper and tote bags: little bowls of noodles, chopsticks, star anise, in our red, ink and kraft. Cream paper for the takeout, the colors reversed for the totes. The printer wants a seamless tile of each at 300 ppi.',
+    ),
+    width: 1080,
+    height: 540,
+    widest: 2.0,
+    steps: [
+      {
+        name: msg('Two tiles'),
+        say: msg(
+          'Two 2400 px square pages side by side, one per colorway; at 300 ppi each is an 8-inch tile.',
+        ),
+        tool: 'new_canvas',
+      },
+      {
+        name: msg('The motif'),
+        say: msg(
+          "The motif, drawn in vector: a red bowl cut from a circle, chopsticks lifting three noodles, steam, and star anise, scallion rings and dots spread round it. It sits on a 400 px square of the paper's color, so one repeat is exactly that square.",
+        ),
+        tool: 'add_layer · board, shape, path, layer, combine_shapes',
+      },
+      {
+        name: msg('Reverse colorway'),
+        say: msg(
+          'For the totes, a copy on the second page with Recolor Artwork swapping red and cream: cream bowls on red, the ink and kraft kept.',
+        ),
+        tool: 'layer, transform, recolor',
+      },
+      {
+        name: msg('Make the patterns'),
+        say: msg(
+          'Each motif becomes a pattern swatch and fills its page, tiled brick by row, half a tile along, so the bowls never line up in columns. 2400 px holds six repeats across and three down exactly, so each page tiles seamlessly.',
+        ),
+        tool: 'swatches, remove, add_layer · shape …',
+      },
+      {
+        name: msg('Name and resolution'),
+        say: msg(
+          'Each page is named for its colorway and the document is set to 300 ppi, so the files say they are 8 inches square.',
+        ),
+        tool: 'artboards, guides',
+      },
+      {
+        name: msg('Check it'),
+        say: msg(
+          'Checked by its numbers: no findings, and only the four brand colors in the pages.',
+        ),
+        tool: 'check',
+      },
+      {
+        name: msg('Tiles for the printer'),
+        say: msg(
+          'One export gives both tiles, a 2400 × 2400 PNG per colorway at 300 ppi; each repeats pixel for pixel every 400 px across and 800 px down, so it tiles with no seam at any size the printer runs.',
+        ),
+        tool: 'export',
+      },
+    ],
+  },
+  {
+    id: 'shop-listing',
+    kind: 'photos',
+    title: msg('Shop photos on white'),
+    request: msg(
+      'I sell handmade mugs online as Hearth & Glaze. These are three phone shots on my table at home. The marketplace wants square photos on pure white, the product about 85% of the frame. Make all three match, and set it up so I can do the next batch myself.',
+    ),
+    width: 1080,
+    height: 360,
+    widest: 3.0,
+    steps: [
+      {
+        name: msg('The shots'),
+        say: msg(
+          'The three mugs opened, and a line-up sheet beside them that shows each listing photo as it changes: wood tables, a plant, a wall, all at different sizes.',
+        ),
+        tool: 'open_file, new_canvas, add_layer · image',
+      },
+      {
+        name: msg('Record: start'),
+        say: msg(
+          "An action named 'Shop listing, white' starts recording on the speckled mug: every edit from here is kept as a step to play on other photos.",
+        ),
+        tool: 'actions',
+      },
+      {
+        name: msg('Onto white'),
+        say: msg(
+          'The on-device model finds the mug and fills everything else with pure white; a soft contact shadow keeps it standing on the ground instead of floating.',
+        ),
+        tool: 'add_layer · cutout',
+      },
+      {
+        name: msg('Square, 85%'),
+        say: msg(
+          'Center subject makes the frame a square around the mug with a 10% margin on every side, standing on the bottom margin so every mug sits on the same line.',
+        ),
+        tool: 'add_layer · framing',
+      },
+      {
+        name: msg('Sharp at full size'),
+        say: msg(
+          "Framed tight, this phone shot is only 1020 px square. Upscale 2× runs on the device and draws real glaze and speckle detail, so the 2000 px listing isn't a blurry stretch.",
+        ),
+        tool: 'add_layer · upscale',
+      },
+      {
+        name: msg('Keep the action'),
+        say: msg(
+          'Recording stopped: the action keeps three steps, Cutout, Center subject and Upscale, on this device for every batch to come.',
+        ),
+        tool: 'actions',
+      },
+      {
+        name: msg('Play it on the rest'),
+        say: msg(
+          'The action played on the floral and the black mug, each one edit you can undo. The model finds each mug, so the same three steps fit three different photos.',
+        ),
+        tool: 'actions',
+      },
+      {
+        name: msg('Check the white'),
+        say: msg(
+          'Measured, not eyeballed: the corners and edges of all three read #ffffff, 255 255 255, and the shadow fades out before the bottom edge, so the marketplace sees pure white.',
+        ),
+        tool: 'sample',
+      },
+      {
+        name: msg('Listing files'),
+        say: msg(
+          'Exported the three mugs the same way: 2000 × 2000 JPEG, sRGB, sharpened for screen, named hearth-glaze-01 to 03, in one ZIP.',
+        ),
+        tool: 'export_photos',
+      },
+    ],
+  },
+  {
+    id: 'wedding-book',
+    kind: 'photos',
+    title: msg('A wedding album'),
+    request: msg(
+      'I shoot weddings. These are my four favourite frames from this season, from four different couples. Give them one signature look so they sit together, credit them to my studio, Juno Park Photography, and lay them out as a square photo book I can send to the lab.',
+    ),
+    width: 1080,
+    height: 1080,
+    widest: 2.6,
+    steps: [
+      {
+        name: msg('The four picks'),
+        say: msg(
+          'Opening the four frames from the shoot folder, and a proof sheet that places each one as a live image, so the whole set is seen together as the look goes on.',
+        ),
+        tool: 'open_file, new_canvas, add_layer · image',
+      },
+      {
+        name: msg('Base on the manor'),
+        say: msg(
+          'The look is built on the manor frame, the most neutral light of the four: the Portraits profile for skin, contrast eased, highlights brought down to keep the lace, shadows opened, and the blacks lifted for a soft matte film finish.',
+        ),
+        tool: 'add_layer · adjust, tone',
+      },
+      {
+        name: msg('The color'),
+        say: msg(
+          'Color mixer: greens turned toward olive and quieted, yellows and blues held back, so lawns and trees stop shouting. Color grading: cool teal in the shadows, warm cream in the highlights, a touch of warmth through the midtones.',
+        ),
+        tool: 'add_layer · mixer, color-grading',
+      },
+      {
+        name: msg('The finish'),
+        say: msg(
+          'A soft rounded vignette to hold the eye on the couple, and fine gray grain, as film would leave it.',
+        ),
+        tool: 'add_layer · vignette, grain',
+      },
+      {
+        name: msg('Sync the set'),
+        say: msg(
+          'Sync Settings from the manor frame to the other three: profile, tone, presence, white balance, color and effects, never the crop. Each photo takes it as its own change, one undo each.',
+        ),
+        tool: 'copy_to_all_photos',
+      },
+      {
+        name: msg('One by eye'),
+        say: msg(
+          "The palm frame was shot later at dusk and sits darker than the rest; on it alone, exposure up a third of the way and the shadows opened a little more, so the couple's faces read beside the others.",
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('Credit the studio'),
+        say: msg(
+          'Creator and copyright set to Juno Park Photography on all four, with keywords, so every file exported from them carries the credit.',
+        ),
+        tool: 'set_metadata',
+      },
+      {
+        name: msg('The book'),
+        say: msg(
+          'A large square book for the lab, 300 ppi: the veil frame out to the edges on the cover with the title, the palm frame alone on a page, the manor and the garden side by side; page numbers, one PDF.',
+        ),
+        tool: 'book_photos',
+      },
+      {
+        name: msg('Proof the cover'),
+        say: msg(
+          'The cover page opened to proof it: the title sits in deep brown over the bright veil, where white would have washed out, and the grade holds at print size.',
+        ),
+        tool: 'open_file',
       },
     ],
   },

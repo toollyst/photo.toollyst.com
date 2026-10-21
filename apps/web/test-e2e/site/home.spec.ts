@@ -80,32 +80,40 @@ test('the app at work plays the sample picked, and leads to its whole replay', a
 }) => {
   await page.goto('/');
   const samples = page.getByRole('group', { name: 'Samples' });
-  const first = samples.getByRole('button', { name: 'Rooftop party poster' });
+  const first = samples.getByRole('button', {
+    name: 'A fashion magazine cover',
+  });
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   // The app at work's comes first; each chapter's feature has its own.
   const watch = page.getByRole('link', { name: 'Watch every step' }).first();
-  await expect(watch).toHaveAttribute('href', '/samples/rooftop');
+  await expect(watch).toHaveAttribute('href', '/samples/magazine-cover');
 
-  const badge = samples.getByRole('button', { name: 'Coffee roaster badge' });
-  await badge.click();
-  await expect(badge).toHaveAttribute('aria-pressed', 'true');
+  const brand = samples.getByRole('button', {
+    name: "A noodle shop's identity",
+  });
+  await brand.click();
+  await expect(brand).toHaveAttribute('aria-pressed', 'true');
   await expect(first).toHaveAttribute('aria-pressed', 'false');
   // Its pictures come from our assets, as it was recorded.
-  await expect.poll(() => assets).toContain('photo/replays/badge/01.webp');
-  await expect(watch).toHaveAttribute('href', '/samples/badge');
+  await expect
+    .poll(() => assets)
+    .toContain('photo/replays/noodle-brand/01.webp');
+  await expect(watch).toHaveAttribute('href', '/samples/noodle-brand');
   await watch.click();
-  await expect(page).toHaveURL(/\/samples\/badge$/);
+  await expect(page).toHaveURL(/\/samples\/noodle-brand$/);
   await expect(
     page.getByRole('heading', {
       level: 1,
-      name: 'Coffee roaster badge, made by AI',
+      name: "A noodle shop's identity, made by AI",
     }),
   ).toBeVisible();
 });
 
 test('a sample’s before and after moves by the keys', async ({ page }) => {
   await page.goto('/');
-  const split = page.getByRole('slider', { name: 'Before and after' });
+  const split = page
+    .getByRole('region', { name: 'Retouch, relight, remove. Just ask.' })
+    .getByRole('slider', { name: 'Before and after' });
   await split.scrollIntoViewIfNeeded();
   await expect(split).toHaveValue('52');
   await split.focus();

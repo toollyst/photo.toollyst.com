@@ -84,188 +84,10 @@ export const site: Messages = {
   Play: '재생',
   'Where you are': '현재 위치',
   'More samples': '다른 샘플',
-  'Rooftop party poster': '루프톱 파티 포스터',
-  'Turn this into a poster for our rooftop party, Friday 24 Oct at 7 PM, Saigon.':
-    '이 사진으로 루프톱 파티 포스터를 만들어 주세요. 10월 24일 금요일 저녁 7시, 사이공입니다.',
-  'Open the photo': '사진 열기',
-  'Opening your rooftop photo.': '루프톱 사진을 엽니다.',
-  'Crop 4:5': '4:5로 자르기',
-  'A 4:5 poster frame first. I keep the open sky for the title and the crowd under the canopy.':
-    '먼저 4:5 포스터 비율로 자릅니다. 트인 하늘은 제목 자리로, 차양 아래 사람들은 그대로 남깁니다.',
-  'Warmer evening light': '더 따뜻한 저녁 빛',
-  'The light is already golden. I warm it a little more and lift the colors, so it feels like the party starts at sunset.':
-    '빛은 이미 금빛입니다. 조금 더 따뜻하게 하고 색을 살려, 해 질 녘에 파티가 시작되는 느낌을 줍니다.',
-  'Title: Rooftop Party': '제목: Rooftop Party',
-  "Now the party's name, big, up in the open sky.":
-    '이제 파티 이름을 트인 하늘에 크게 넣습니다.',
-  'Check: title on the sky': '확인: 하늘 위의 제목',
-  'Checked it: the cream title nearly vanishes into the bright sky.':
-    '확인해 보니 크림색 제목이 밝은 하늘에 거의 묻힙니다.',
-  'Shade from the top': '위에서 내려오는 그늘',
-  'A dark shade from the top of the sky, so a light title can read on it.':
-    '하늘 위쪽에 어두운 그늘을 깔아 밝은 제목이 읽히게 합니다.',
-  'Shade falls from the top': '그늘을 위에서 아래로',
-  'It came in from the side. I turn it to fall straight from the top and soften it, so the skyline still glows.':
-    '그늘이 옆에서 들어왔습니다. 위에서 곧게 내려오도록 돌리고 부드럽게 해서, 스카이라인의 빛은 살립니다.',
-  'Shade under the title': '그늘을 제목 아래로',
-  'The shade went on top of the title. I move it under, so the name sits on the dark.':
-    '그늘이 제목 위에 올라갔습니다. 아래로 옮겨 이름이 어두운 바탕 위에 놓이게 합니다.',
-  'Date: Friday 24 Oct, 7 PM': '날짜: 10월 24일 금요일 저녁 7시',
-  'The date under it, small and calm, in the warm color of the canopy.':
-    '그 아래에 날짜를 작고 차분하게, 차양의 따뜻한 색으로 넣습니다.',
-  'Place: Saigon': '장소: 사이공',
-  "And the city, a touch bigger, in the title's cream.":
-    '도시 이름은 조금 더 크게, 제목과 같은 크림색으로 넣습니다.',
-  'Check again: all clear': '다시 확인: 문제 없음',
-  'Checked once more: the title reads now, and nothing touches the edges. Done.':
-    '한 번 더 확인했습니다. 이제 제목이 잘 읽히고 가장자리에 닿는 것도 없습니다. 끝입니다.',
-  'Spring menu card': '봄 메뉴 카드',
-  'A spring menu card for our café: five dishes with prices, warm and simple.':
-    '카페의 봄 메뉴 카드를 만들어 주세요. 메뉴 다섯 개와 가격, 따뜻하고 단순하게요.',
-  'Opening the table photo: flowers and a wooden bowl on the left, utensils on the right.':
-    '테이블 사진을 엽니다. 왼쪽에 꽃과 나무 그릇, 오른쪽에 식기가 있습니다.',
-  'Softer, warmer light': '더 부드럽고 따뜻한 빛',
-  'Lifting the light a little and warming it, so it reads as a spring morning.':
-    '빛을 조금 밝히고 따뜻하게 해서 봄날 아침처럼 보이게 합니다.',
-  'A paper card for the menu': '메뉴를 올릴 종이 카드',
-  'A cream card over the busy right side, where the menu will sit. The flowers stay in view.':
-    '복잡한 오른쪽 위에 메뉴가 놓일 크림색 카드를 올립니다. 꽃은 그대로 보입니다.',
-  'Title: Spring Menu': '제목: Spring Menu',
-  'The title in a soft serif, dark brown like the wood.':
-    '제목은 부드러운 세리프로, 나무처럼 진한 갈색으로 씁니다.',
-  'Five dishes': '메뉴 다섯 개',
-  'The five dishes, one per line, with room between them.':
-    '메뉴 다섯 개를 한 줄에 하나씩, 사이를 넉넉히 두고 넣습니다.',
-  Prices: '가격',
-  'Prices in their own column on the right, on the same lines.':
-    '가격은 오른쪽에 따로 한 열로, 같은 줄에 맞춰 넣습니다.',
-  'Check the card': '카드 확인',
-  'Checking the card: everything fits, but the light green prices are a little faint on the paper.':
-    '카드를 확인합니다. 모두 들어가지만, 연한 초록 가격이 종이 위에서 조금 흐립니다.',
-  'Deeper green prices': '더 진한 초록 가격',
-  'A deeper green so the prices read as clearly as the dishes.':
-    '가격을 더 진한 초록으로 바꿔 메뉴만큼 또렷하게 읽히게 합니다.',
   'Check again': '다시 확인',
-  'Checked again: every line reads clearly and nothing spills off the card.':
-    '다시 확인했습니다. 모든 줄이 또렷하고 카드 밖으로 넘치는 것이 없습니다.',
-  'Autumn sale story': '가을 세일 스토리',
-  'Opening the leaves photo from the folder you gave me.':
-    '허락해 주신 폴더에서 낙엽 사진을 엽니다.',
-  'Crop to a story': '스토리 비율로 자르기',
-  'A tall 9:16 story frame, centred on the big orange maple leaf.':
-    '큰 주황색 단풍잎을 가운데에 두고 세로로 긴 9:16 스토리 비율로 자릅니다.',
-  'Richer colour': '더 풍부한 색',
-  'A little more warmth and colour so the leaves glow.':
-    '따뜻함과 색을 조금 더해 잎이 빛나게 합니다.',
-  'Shade for the words': '글자를 위한 그늘',
-  'A dark shade rising from the bottom, so the sale words can sit on the busy leaves.':
-    '아래에서 올라오는 어두운 그늘을 깔아, 복잡한 잎 위에서도 세일 문구가 읽히게 합니다.',
-  'The offer: 30% off': '할인: 30% OFF',
-  'The offer itself, big and cream-coloured, in the darker lower half.':
-    '할인 문구를 어두운 아래쪽에 크림색으로 크게 넣습니다.',
-  'Autumn sale': '가을 세일',
-  'What it is, in small spaced letters above the offer.':
-    '무슨 행사인지 할인 문구 위에 작고 자간을 넓힌 글자로 넣습니다.',
-  'When: this weekend': '기간: 이번 주말',
-  'When, right under the offer: this weekend only, on everything.':
-    '할인 문구 바로 아래에 기간을 넣습니다. 이번 주말에만, 전 품목입니다.',
-  'Check the story': '스토리 확인',
-  'Checking the story: are the words readable on the leaves?':
-    '스토리를 확인합니다. 잎 위에서 글자가 잘 읽히나요?',
-  'Story size': '스토리 크기',
-  'The crop is only 600 px wide; stories are 1080 × 1920, so I resized it to that. The words are drawn at the new size, so they stay sharp.':
-    '자른 사진의 폭이 600 px뿐인데 스토리는 1080 × 1920이라 그 크기로 키웠습니다. 글자는 새 크기로 다시 그려지므로 선명하게 남습니다.',
-  'Checked at full size: 1080 × 1920, every line readable, nothing near the edges.':
-    '원래 크기로 확인했습니다. 1080 × 1920, 모든 줄이 읽히고 가장자리에 붙은 것이 없습니다.',
-  'Moody black-and-white portrait': '분위기 있는 흑백 인물 사진',
-  'Make this portrait black and white and moody, but keep the face soft and bright.':
-    '이 인물 사진을 분위기 있는 흑백으로 만들어 주세요. 얼굴은 부드럽고 밝게 두고요.',
-  'Opening the portrait. Hard window light from the left, a warm wall behind.':
-    '인물 사진을 엽니다. 왼쪽에서 강한 창빛이 들어오고 뒤에는 따뜻한 색의 벽이 있습니다.',
-  'Black & white, skin kept light': '흑백, 피부는 밝게',
-  'Black and white, choosing how light each color turns. Skin is mostly red and yellow, so I lift those and the face stays bright.':
-    '흑백으로 바꾸면서 색마다 얼마나 밝아질지 정합니다. 피부는 대부분 빨강과 노랑이라 그 두 색을 올려 얼굴을 밝게 둡니다.',
-  'Deeper shadows, calmer window': '더 깊은 그림자, 차분한 창',
-  'For the mood: the bright window comes down, and the shadow side of the room goes deeper.':
-    '분위기를 위해 밝은 창은 낮추고 방의 그림자 쪽은 더 깊게 합니다.',
-  'Edges fall away': '가장자리를 어둡게',
-  'A soft vignette, so the eye goes to the face first.':
-    '부드러운 비네팅을 넣어 시선이 얼굴로 먼저 가게 합니다.',
-  'Look closer at the face': '얼굴 자세히 보기',
-  'A closer look at the face: the skin stays light and smooth, the glasses keep their edge.':
-    '얼굴을 자세히 봅니다. 피부는 밝고 매끄럽고, 안경의 윤곽은 살아 있습니다.',
-  'Bakery ring logo': '베이커리 원형 로고',
-  'A round logo for our bakery, Hearth & Crumb: simple, and it has to work in one colour.':
-    '베이커리 Hearth & Crumb의 둥근 로고를 만들어 주세요. 단순하게, 한 가지 색으로도 쓸 수 있어야 합니다.',
-  'A blank square': '빈 정사각형',
-  'A 1080 × 1080 square on warm cream, the colour of flour and paper bags.':
-    '밀가루와 종이봉투 색인 따뜻한 크림색 1080 × 1080 정사각형입니다.',
-  'The ring': '고리',
-  'One bold ring in dark brown: the shape people will remember.':
-    '진한 갈색 굵은 고리 하나. 사람들이 기억할 모양입니다.',
-  'A fine inner ring': '안쪽의 가는 고리',
-  'A thin ring just inside, like the edge of a stamp.':
-    '바로 안쪽에 도장 테두리 같은 가는 고리를 넣습니다.',
   'The name': '이름',
-  'The name across the middle in a warm serif.':
-    '가운데를 가로질러 따뜻한 세리프로 이름을 넣습니다.',
-  'A small star above': '위의 작은 별',
-  'A small eight-point star above the name, a spark from the oven.':
-    '이름 위에 오븐의 불꽃 같은 작은 팔각 별을 넣습니다.',
-  'What it is': '무슨 가게인지',
-  'BAKERY in small spaced capitals under the name.':
-    '이름 아래에 BAKERY를 작고 자간을 넓힌 대문자로 넣습니다.',
-  'Check the logo': '로고 확인',
-  'Checking the logo: everything inside the ring, nothing touching, clear contrast.':
-    '로고를 확인합니다. 모두 고리 안에 있고, 서로 닿지 않고, 대비가 분명합니다.',
-  'As a vector file': '벡터 파일로',
-  'Saved as SVG: the rings, the star and the lettering are all vector shapes, so a printer can scale it to any size in one colour.':
-    'SVG로 저장했습니다. 고리, 별, 글자가 모두 벡터 모양이라 인쇄소에서 한 가지 색으로 어떤 크기로든 키울 수 있습니다.',
-  'Jazz night ticket': '재즈 나이트 티켓',
-  'A ticket for our jazz night at The Blue Room: Friday 14 November, doors at 8, £12, with a tear-off stub.':
-    'The Blue Room 재즈 나이트 티켓을 만들어 주세요. 11월 14일 금요일, 8시 입장, £12, 떼어 내는 부분도 있게요.',
-  'A ticket-shaped canvas': '티켓 모양 캔버스',
-  'A long 2000 × 760 canvas in deep night blue, the shape of a ticket.':
-    '티켓 모양의 긴 2000 × 760 캔버스를 깊은 밤색 파랑으로 엽니다.',
-  'A gold record': '금색 레코드',
-  'A gold disc on the right of the main part, like a record or a spotlight: the one picture the ticket needs.':
-    '본문 오른쪽에 레코드나 조명 같은 금색 원을 둡니다. 티켓에 필요한 그림은 이것 하나입니다.',
-  "The record's grooves": '레코드 홈',
-  'A thin dark ring for the grooves, so the disc starts to read as a record.':
-    '홈을 나타내는 가는 어두운 고리를 넣어 원이 레코드처럼 보이기 시작합니다.',
-  'The centre hole': '가운데 구멍',
-  "A small hole in the middle, in the ticket's blue, finishes the record.":
-    '가운데에 티켓과 같은 파랑의 작은 구멍을 넣어 레코드를 완성합니다.',
-  'Title: Jazz Night': '제목: Jazz Night',
-  'The title big on the left in tall cream capitals.':
-    '왼쪽에 제목을 크림색의 길쭉한 대문자로 크게 넣습니다.',
-  Where: '장소',
-  'The venue under the title, in gold to tie it to the record.':
-    '제목 아래에 장소를 레코드와 어울리는 금색으로 넣습니다.',
-  When: '일시',
-  'The day and the doors on one line below.':
-    '그 아래 한 줄에 날짜와 입장 시간을 넣습니다.',
-  'Try to line up the left edge': '왼쪽 끝 맞추기 시도',
-  "The venue line starts further in. Align says the three boxes already share a left edge, so the gap is inside the venue's box.":
-    '장소 줄이 더 안쪽에서 시작합니다. 정렬해 보니 세 상자의 왼쪽 끝은 이미 같아서, 틈은 장소 상자 안에 있습니다.',
-  'Fit the box to the words': '상자를 글자에 맞추기',
-  "The venue's letters sat centred in a box wider than they are; narrowing the box to the words brings them to the shared edge.":
-    '장소 글자가 자기보다 넓은 상자의 가운데에 있었습니다. 상자를 글자 폭으로 줄이니 같은 왼쪽 끝에 맞습니다.',
-  'The tear line': '절취선',
-  'A dotted line across the ticket where the stub tears off.':
-    '떼어 내는 자리에 티켓을 가로지르는 점선을 넣습니다.',
-  'The price on the stub': '떼는 부분의 가격',
-  'The price big on the stub, in gold, so the door staff see it at a glance.':
-    '입구 직원이 한눈에 보도록 떼는 부분에 가격을 금색으로 크게 넣습니다.',
-  'Admit one': '1인 입장',
-  'ADMIT ONE under the price, small and spaced, as tickets say it.':
-    '가격 아래에 티켓에 흔히 쓰는 ADMIT ONE을 작고 자간을 넓혀 넣습니다.',
-  'Check the ticket': '티켓 확인',
-  'Checking the ticket: words readable, nothing crossing the tear line or the edges.':
-    '티켓을 확인합니다. 글자가 읽히고, 절취선이나 가장자리를 넘는 것이 없습니다.',
 
   // The home (pages/home): chapters of samples
-  'As they were opened': '처음 연 그대로',
   'Watch the samples': '샘플 보기',
   'Retouch, relight, remove. Just ask.':
     '다듬고, 빛을 바꾸고, 지우기. 말만 하세요.',
@@ -283,304 +105,10 @@ export const site: Messages = {
   '{n} / {count}': '{n} / {count}',
 
   // Samples recorded 2026-10-20
-  'Store listing photo': '상품 등록 사진',
-  'Make this backpack photo a store listing: pure white background, the bag centred, 4:5 for the shop.':
-    '이 백팩 사진을 상품 등록용으로 만들어 주세요. 배경은 완전한 흰색, 가방은 가운데, 쇼핑몰에 맞게 4:5로요.',
-  'Opening your backpack photo.': '백팩 사진을 엽니다.',
-  'Background to white': '배경을 흰색으로',
-  'The model finds the backpack and turns everything around it pure white. A soft shadow underneath keeps it standing, not floating.':
-    '모델이 백팩을 찾아 그 둘레를 모두 완전한 흰색으로 바꿉니다. 아래에 부드러운 그림자를 깔아 떠 있지 않고 서 있게 합니다.',
-  'Centre it, 4:5': '가운데에, 4:5로',
-  'Now a 4:5 frame around the bag, with the same white margin on every side, so it sits in the middle like the rest of the shop.':
-    '이제 가방 둘레에 4:5 틀을 잡고 사방에 같은 흰 여백을 둡니다. 쇼핑몰의 다른 상품처럼 가운데에 놓입니다.',
-  'Check: the white and the edges': '확인: 흰색과 가장자리',
-  'Checked the colours: the corners are pure white, but the shadow runs into the bottom edge, so it looks cut off.':
-    '색을 확인했습니다. 모서리는 완전한 흰색이지만, 그림자가 아래 가장자리까지 닿아 잘려 보입니다.',
-  'More room below': '아래 여백 넓히기',
-  'A wider margin gives the shadow room to fade out before the edge.':
-    '여백을 넓혀 그림자가 가장자리에 닿기 전에 사라질 자리를 줍니다.',
-  'Check again: still grey below': '다시 확인: 아래가 아직 회색',
-  'Still grey at the very bottom: the shadow itself spreads too far, so more margin alone does not fix it.':
-    '맨 아래가 아직 회색입니다. 그림자 자체가 너무 멀리 퍼져서 여백만 늘려서는 해결되지 않습니다.',
-  'A tighter shadow': '더 좁은 그림자',
-  'A tighter, crisper shadow: it still grounds the bag but fades out well before the edge.':
-    '더 좁고 또렷한 그림자로 바꿉니다. 가방은 여전히 바닥에 서 있고, 그림자는 가장자리 훨씬 전에 사라집니다.',
-  'Checked again: pure white all round, the bag centred, and the shadow fades out before the edge.':
-    '다시 확인했습니다. 사방이 완전한 흰색이고, 가방은 가운데에 있으며, 그림자는 가장자리 전에 사라집니다.',
-  'Opening your headshot.': '프로필 사진을 엽니다.',
-  'Check: the skin colour': '확인: 피부색',
-  'Measured the cheeks and forehead: the skin leans strongly yellow-orange (b* around 30–36), so the warmth is real, not just the light.':
-    '볼과 이마를 쟀습니다. 피부가 노란 주황 쪽으로 많이 기울어 있어(b* 30–36 정도), 조명 탓만이 아니라 실제로 따뜻한 색입니다.',
-  'Natural skin': '자연스러운 피부',
-  'Found one face. Smoothing the skin naturally: blemishes and redness even out, the pores and the beard stay.':
-    '얼굴 하나를 찾았습니다. 피부를 자연스럽게 다듬습니다. 잡티와 붉은 기는 고르게 하고, 모공과 수염은 남깁니다.',
-  'Less orange skin': '피부 주황빛 줄이기',
-  "Took the orange out of the skin tone only: the skin colour itself, a little less saturated and a touch lighter. The white shirt and grey wall don't move.":
-    '피부 톤에서만 주황빛을 뺐습니다. 피부색 자체를 채도는 조금 낮추고 살짝 밝게 했습니다. 흰 셔츠와 회색 벽은 그대로입니다.',
-  'Check: skin and shirt': '확인: 피부와 셔츠',
-  'Skin is now a natural warm tone (b* about 24). But the white shirt reads cold blue-grey, and it was like that from the start.':
-    '이제 피부는 자연스럽고 따뜻한 톤입니다(b* 약 24). 그런데 흰 셔츠가 차가운 청회색으로 보이고, 처음부터 그랬습니다.',
-  'A whiter shirt': '더 하얀 셔츠',
-  'Took the blue out of the shirt only, so it reads white. The skin stays where it is.':
-    '셔츠에서만 푸른 기를 빼서 흰색으로 보이게 했습니다. 피부는 그대로입니다.',
-  'Check: the skin lost warmth': '확인: 피부가 차가워짐',
-  'The shirt is white now, but the skin dropped to b* 17: the shirt fix reached the skin too, and it looks grey.':
-    '셔츠는 이제 흰색이지만 피부가 b* 17로 떨어졌습니다. 셔츠 보정이 피부까지 닿아 잿빛으로 보입니다.',
-  'Narrower shirt fix': '셔츠 보정 범위 좁히기',
-  'Narrowed the shirt fix to colours close to the shirt, so the skin is out of its reach.':
-    '셔츠 보정을 셔츠와 가까운 색으로만 좁혀 피부에는 닿지 않게 했습니다.',
-  'Square crop': '정사각형으로 자르기',
-  'A square crop from the top of the photo, with the face in the upper middle and the shoulders in.':
-    '사진 위쪽에서 정사각형으로 자릅니다. 얼굴은 위쪽 가운데에 두고 어깨까지 넣습니다.',
-  'Check: the square': '확인: 정사각형',
-  'Checked the square: 1200 × 1200, nothing clipped or crowding an edge, no blown or crushed tones, and the shirt is the whitest thing in it.':
-    '정사각형을 확인했습니다. 1200 × 1200, 잘리거나 가장자리에 붙은 것이 없고, 날아가거나 뭉개진 톤도 없으며, 셔츠가 가장 하얀 부분입니다.',
-  'Clear the gallery': '갤러리 비우기',
-  'Clear the two people on the right, so the painting has room.':
-    '오른쪽의 두 사람을 지워서 그림 주변이 트이게 해 주세요.',
-  'Opening the gallery photo.': '갤러리 사진을 엽니다.',
-  'Find the people': '사람 찾기',
-  'Four people found, left to right. The two you want gone are 3 (the man with the leaflet) and 4 (the woman at the far right).':
-    '왼쪽부터 네 사람을 찾았습니다. 지우려는 두 사람은 3번(전단지를 든 남자)과 4번(맨 오른쪽 여자)입니다.',
-  'Select person 3': '3번 사람 선택',
-  'Selecting person 3 exactly, hair and jacket included.':
-    '머리카락과 재킷까지 3번 사람을 정확히 선택합니다.',
-  'Add person 4': '4번 사람 추가',
-  'Adding person 4 to the selection.': '선택 영역에 4번 사람을 더합니다.',
-  'A little wider': '조금 넓히기',
-  'Widening the selection a little so no outline is left behind.':
-    '윤곽이 남지 않도록 선택 영역을 조금 넓힙니다.',
-  'Remove them': '두 사람 지우기',
-  'The remove model paints in what was behind them: the white wall, the bench and the stone floor.':
-    '지우기 모델이 그 뒤에 있던 것을 채워 그립니다. 흰 벽, 벤치, 돌바닥입니다.',
-  'Look: something left behind': '살펴보기: 남은 흔적',
-  "Looked closer at the right: the woman's boots weren't part of her outline, so they're still standing on the floor, with a smear above them.":
-    '오른쪽을 자세히 봤습니다. 여자의 부츠가 윤곽에 들어가지 않아 아직 바닥에 서 있고, 그 위에 번진 자국이 있습니다.',
-  'Remove the boots': '부츠 지우기',
-  'Removing the boots and the smear with the same model, in a box around them.':
-    '부츠와 번진 자국을 상자로 감싸 같은 모델로 지웁니다.',
-  'Look again: two traces': '다시 살펴보기: 흔적 두 개',
-  'Closer again: the boots are gone, but her dark reflection still runs down the floor, and a faint curl of his ponytail is left on the wall.':
-    '더 가까이 봤습니다. 부츠는 사라졌지만 여자의 어두운 반사가 아직 바닥에 길게 남아 있고, 벽에는 남자의 묶은 머리 끝이 희미하게 남았습니다.',
-  'Remove the reflection': '반사 지우기',
-  'Removing the reflection, so the floor only reflects the people who are still there.':
-    '반사를 지워서 바닥에는 남아 있는 사람들만 비치게 합니다.',
-  'Heal the curl': '머리 끝 복구',
-  'Healing the curl on the wall from the clean white around it.':
-    '벽에 남은 머리 끝을 둘레의 깨끗한 흰색으로 복구합니다.',
-  'Look: all clear': '살펴보기: 문제 없음',
-  'Looked once more: the wall, the bench end and the floor run on clean. The right side is empty, the painting has room.':
-    '한 번 더 봤습니다. 벽, 벤치 끝, 바닥이 깨끗하게 이어집니다. 오른쪽이 비어 그림 주변이 트였습니다.',
-  'Alpine postcard': '알프스 엽서',
-  'Turn this into a postcard: let the sunset glow, keep the grass natural, and write Greetings from the Alps on it.':
-    '이 사진으로 엽서를 만들어 주세요. 노을은 빛나게, 풀밭은 자연스럽게 두고, Greetings from the Alps라고 써 주세요.',
-  'Opening the lake photo.': '호수 사진을 엽니다.',
-  'Check: light and colour': '확인: 빛과 색',
-  'Measured it: the photo is on the dark side (tone 35 of 100), the sunset pink is soft and the grass is a deep olive green.':
-    '재 보니 사진이 어두운 편(톤 100 중 35)이고, 노을의 분홍은 은은하며, 풀밭은 짙은 올리브 초록입니다.',
-  'Warm the sky': '하늘 따뜻하게',
-  'A light and colour layer for the sky: warmer, more vivid, a little brighter.':
-    '하늘에 쓸 보정 레이어를 더합니다. 더 따뜻하고, 더 선명하고, 조금 더 밝게 합니다.',
-  'Only on the sky': '하늘에만',
-  'The sky model finds the sky, so that layer only touches the sky. The grass stays as it was.':
-    '하늘 모델이 하늘을 찾으므로 그 레이어는 하늘에만 닿습니다. 풀밭은 그대로입니다.',
-  'Check: the glow': '확인: 노을 빛',
-  "The sky glows now and the grass didn't move. But 2% by the sun has gone pure white, and the lake still mirrors the old, duller sky.":
-    '이제 하늘이 빛나고 풀밭은 그대로입니다. 그런데 해 근처 2%가 완전한 흰색으로 날아갔고, 호수에는 아직 예전의 칙칙한 하늘이 비칩니다.',
-  "Keep the sun's colour": '해의 색 지키기',
-  'Took the extra brightness back out of the sky layer. The glow now comes from warmth and vividness, so the sun keeps its colour.':
-    '하늘 레이어에서 더했던 밝기를 다시 뺐습니다. 이제 빛은 따뜻함과 선명함에서 나오므로 해가 제 색을 지킵니다.',
-  'Warm the lake': '호수 따뜻하게',
-  'A second light and colour layer for the lake, so the water mirrors the warmer sky.':
-    '호수에 쓸 두 번째 보정 레이어를 더해, 물에 따뜻해진 하늘이 비치게 합니다.',
-  "Pick the water's colours": '물의 색 고르기',
-  "Picking the water by its colours: the pinks, mauves and slate blues the lake reflects. Green grass doesn't match.":
-    '물을 색으로 고릅니다. 호수가 비추는 분홍, 연보라, 회청색입니다. 초록 풀밭은 들어가지 않습니다.',
-  'Only inside the lake': '호수 안에만',
-  "Those colours are in the sky too, so the mask keeps only what's inside a box around the lake.":
-    '그 색은 하늘에도 있어서, 마스크는 호수를 감싼 상자 안의 것만 남깁니다.',
-  'Check: water and grass': '확인: 물과 풀밭',
-  'Compared before and after: the lake is rosier now, matching the sky, and the grass beside it measures the same green as before.':
-    '전과 후를 비교했습니다. 호수는 하늘에 맞게 더 발그레해졌고, 옆의 풀밭은 재 보니 전과 같은 초록입니다.',
-  'Write the greeting': '인사말 쓰기',
-  'Greetings from the Alps in a flowing script, white, across the open sky above the peaks.':
-    '봉우리 위의 트인 하늘에 Greetings from the Alps를 흐르는 필기체로, 흰색으로 씁니다.',
-  'Check: the postcard': '확인: 엽서',
-  'Checked the whole card: the greeting fits its box and reads clearly against the sky, nothing is cut at the edges, and the sun keeps its colour.':
-    '엽서 전체를 확인했습니다. 인사말은 상자에 맞고 하늘 위에서 또렷이 읽히며, 가장자리에서 잘린 것이 없고, 해는 제 색을 지킵니다.',
-  'Night market, print-ready': '야시장, 인쇄용',
-  'I want to print this street food shot at A3: make it big enough, and clean.':
-    '이 길거리 음식 사진을 A3로 인쇄하고 싶어요. 충분히 크고 깨끗하게 만들어 주세요.',
-  'Opening the night market photo.': '야시장 사진을 엽니다.',
-  'Check: A3 print': '확인: A3 인쇄',
-  'At A3 this photo would print at only 74 dpi, which looks soft. Making it 4× larger would bring it to 296 dpi.':
-    '이 사진을 A3로 인쇄하면 74 dpi밖에 되지 않아 흐릿해 보입니다. 4배로 키우면 296 dpi가 됩니다.',
-  'Look: the blocks': '살펴보기: 깍두기',
-  'Up close, the face and the shirt show blocky JPEG compression and smudged detail from the night shot. A plain stretch would make those blocks 4× bigger.':
-    '가까이 보면 얼굴과 셔츠에 JPEG 압축의 깍두기와 밤 촬영으로 뭉개진 디테일이 보입니다. 그냥 늘리면 그 깍두기도 4배로 커집니다.',
-  'Make it 4× larger': '4배로 키우기',
-  "The upscale model on this Mac makes it 4× larger. It draws new detail instead of stretching pixels, so the blocks don't come along.":
-    '이 Mac의 업스케일 모델로 4배 키웁니다. 픽셀을 늘리지 않고 디테일을 새로 그리므로 깍두기는 따라오지 않습니다.',
-  'Look: clean, a little waxy': '살펴보기: 깨끗하지만 밀랍 같음',
-  'Same spot, 4× larger: the blocks are gone and the stripes are crisp. But the skin has turned a little smooth and waxy, too clean for a night street.':
-    '같은 자리를 4배로 봤습니다. 깍두기는 사라지고 줄무늬는 또렷합니다. 그런데 피부가 조금 매끈한 밀랍처럼 되어, 밤거리 사진치고는 너무 깨끗합니다.',
-  'A little film grain': '약간의 필름 그레인',
-  'A fine grain over the whole photo gives the skin and the dark back some texture, so it reads as a photo again, not a painting.':
-    '사진 전체에 고운 그레인을 넣어 피부와 어두운 배경에 질감을 줍니다. 그림이 아니라 다시 사진처럼 보입니다.',
-  'Check: is the grain there?': '확인: 그레인이 보이나요?',
-  'Measured the cheek at full size: the texture spread is 22.1 with the grain and 22.1 without. At 4× size, that grain is too faint to do anything.':
-    '원래 크기로 볼을 쟀습니다. 질감의 퍼짐이 그레인이 있어도 22.1, 없어도 22.1입니다. 4배 크기에서는 그 그레인이 너무 약해 아무 효과가 없습니다.',
-  'More grain': '그레인 더하기',
-  'Raised the grain to 30, enough to give the skin texture back at print size.':
-    '그레인을 30으로 올렸습니다. 인쇄 크기에서 피부에 질감을 되돌려 주기에 충분합니다.',
-  'Check: A3 again': '확인: 다시 A3',
-  'Checked once more: 5600 × 3456 now prints A3 at 296 dpi, close to the 300 a print shop asks for, and the cheek shows fine grain (spread 22.6) instead of wax.':
-    '한 번 더 확인했습니다. 이제 5600 × 3456이라 A3에 296 dpi로 인쇄되어 인쇄소가 요구하는 300에 가깝고, 볼에는 밀랍 대신 고운 그레인이 보입니다(퍼짐 22.6).',
-  'Coffee roaster badge': '커피 로스터리 배지',
-  'A round badge for our coffee roastery, Hill & Hearth, est. 2019. Dark green and cream, as an SVG.':
-    '커피 로스터리 Hill & Hearth의 둥근 배지를 만들어 주세요. est. 2019, 짙은 초록과 크림색, SVG로요.',
-  'A square canvas': '정사각형 캔버스',
-  'A 1200 × 1200 canvas with a transparent background, so the badge can sit on anything.':
-    '배지를 어디에든 올릴 수 있게 배경이 투명한 1200 × 1200 캔버스를 엽니다.',
-  'The green disc': '초록 원판',
-  'A dark green disc filling the canvas, with a thin margin.':
-    '얇은 여백을 두고 캔버스를 채우는 짙은 초록 원판입니다.',
-  'A cream ring': '크림색 고리',
-  'A thin cream ring just inside the edge.':
-    '가장자리 바로 안쪽에 가는 크림색 고리를 넣습니다.',
-  'A circle for the name': '이름을 올릴 원',
-  'An invisible circle for the name to run along, between the ring and the middle.':
-    '고리와 가운데 사이에, 이름이 따라 흐를 보이지 않는 원을 둡니다.',
-  "The roastery's name in spaced capitals, cream on green.":
-    '로스터리 이름을 자간을 넓힌 대문자로, 초록 위에 크림색으로 넣습니다.',
-  'Run it round the circle': '원을 따라 두르기',
-  'Look: name upside down': '살펴보기: 이름이 거꾸로',
-  'Looked at it: the circle starts at the right and runs clockwise, so Hill & Hearth hangs upside down along the bottom. The name should sit on top.':
-    '살펴보니 원이 오른쪽에서 시작해 시계 방향으로 돌아서, Hill & Hearth가 아래쪽에 거꾸로 매달려 있습니다. 이름은 위에 있어야 합니다.',
-  'Name centred on top': '이름을 위 가운데로',
-  'Centring the name and moving where it starts, so its middle lands at the top of the circle and it reads left to right.':
-    '이름을 가운데 정렬하고 시작점을 옮겨, 이름의 가운데가 원의 맨 위에 오고 왼쪽에서 오른쪽으로 읽히게 합니다.',
-  'A circle for the bottom line': '아래 줄을 올릴 원',
-  "A second invisible circle, a little wider, so the bottom line's letters stand inside it in the same band as the name.":
-    '조금 더 큰 두 번째 보이지 않는 원을 둡니다. 아래 줄의 글자가 그 안쪽에 서서 이름과 같은 띠에 놓입니다.',
-  'Coffee Roasters': 'Coffee Roasters',
-  'Coffee Roasters, a size smaller, set to run backwards along its circle and centred at the bottom so it reads the right way up.':
-    'Coffee Roasters를 한 단계 작게 해서 원을 거꾸로 따라가게 하고 아래 가운데에 두어, 바로 선 채로 읽히게 합니다.',
-  'Round the bottom': '아래쪽으로 두르기',
-  'Coffee Roasters goes onto the wider circle.':
-    'Coffee Roasters를 더 큰 원에 올립니다.',
-  'A hill': '언덕',
-  'For the middle, a hill: a cream triangle.':
-    '가운데에는 언덕을 둡니다. 크림색 삼각형입니다.',
-  'A second hill': '두 번째 언덕',
-  'A smaller hill overlapping it on the right, for a ridge.':
-    '능선이 되도록 오른쪽에 더 작은 언덕을 겹칩니다.',
-  'Bases on one line': '밑변을 한 선에',
-  "Looking at it, the small hill's base sits lower than the big one's. Lifting it so both stand on the same line.":
-    '보니 작은 언덕의 밑변이 큰 언덕보다 낮습니다. 둘이 같은 선에 서도록 올립니다.',
   'One mark': '마크 하나로',
-  "Joining the two hills into one shape, Pathfinder's Unite, so the mark is a single clean path in the SVG.":
-    '패스파인더의 합치기로 두 언덕을 한 모양으로 이어, SVG에서 마크가 깔끔한 패스 하나가 되게 합니다.',
-  'Est. 2019': 'Est. 2019',
-  'Est. 2019 under the mark, in the same cream, lighter and spaced.':
-    '마크 아래에 Est. 2019를 같은 크림색으로, 더 가늘고 자간을 넓혀 넣습니다.',
   Check: '확인',
-  "Checked the layout: the mountain's peak reaches into the space the name's arc spans, and the mark sits a little right of centre. The disc 2 px from the edge is meant: it fills the badge.":
-    '배치를 확인했습니다. 산봉우리가 이름의 호가 걸친 자리까지 올라가 있고, 마크가 가운데에서 조금 오른쪽에 있습니다. 원판이 가장자리에서 2 px인 것은 배지를 채우려는 의도입니다.',
-  'Centre the middle': '가운데 맞추기',
-  'Moving the mountain and the date together, down and a touch left, so they sit in the middle of the badge with room under the name.':
-    '산과 날짜를 함께 아래로, 살짝 왼쪽으로 옮겨 이름 아래에 여유를 두고 배지 가운데에 놓이게 합니다.',
-  'Look: clear of the name': '살펴보기: 이름과 떨어짐',
-  'Looked closer: the overlap left is the empty corners of their boxes; the peak stands well clear of the letters, so it stays.':
-    '자세히 봤습니다. 남은 겹침은 상자의 빈 모서리끼리입니다. 봉우리는 글자와 충분히 떨어져 있으니 그대로 둡니다.',
-  'Date back in the middle': '날짜를 다시 가운데로',
-  'Looking again, the date moved left with the mountain and is now off centre. Centring it on the badge.':
-    '다시 보니 날짜가 산과 함께 왼쪽으로 가서 가운데에서 벗어났습니다. 배지 가운데에 맞춥니다.',
-  'As an SVG': 'SVG로',
-  'Saved it as an SVG: the disc, ring, mountain and all three lines of type come out as vector paths.':
-    'SVG로 저장했습니다. 원판, 고리, 산, 글자 세 줄이 모두 벡터 패스로 나옵니다.',
-  'Bakery sales chart': '베이커리 판매 차트',
-  'A post-sized canvas': '게시물 크기 캔버스',
-  'The headline': '제목',
-  'The headline across the top in deep blue.':
-    '위쪽을 가로질러 짙은 파랑으로 제목을 넣습니다.',
-  'What it shows': '무엇을 보여 주는지',
-  'A line under it saying what the bars count.':
-    '그 아래 한 줄로 막대가 무엇을 세는지 적습니다.',
-  'The chart': '차트',
-  'Checked it: nothing overlaps or runs out, and the text reads clearly on the flour white. But nothing says how much better this year is, and the bottom is empty.':
-    '확인했습니다. 겹치거나 넘치는 것이 없고, 글자는 밀가루 흰색 위에서 또렷이 읽힙니다. 하지만 올해가 얼마나 나은지 말해 주는 것이 없고, 아래가 비어 있습니다.',
-  'The takeaway': '핵심 한 줄',
-  "June's number as the takeaway, 1,480 against 1,010 is 47% more, on a yellow band at the bottom.":
-    '아래쪽 노란 띠에 6월의 숫자를 핵심으로 넣습니다. 1,010에 비해 1,480이면 47% 더 많습니다.',
-  'Line it up': '줄 맞추기',
-  "Looking at it, the yellow band sits centred while the headline, the line under it and the chart all start at the left margin. Aligning its left edge to the headline's.":
-    '보니 노란 띠는 가운데에 있는데 제목, 그 아래 줄, 차트는 모두 왼쪽 여백에서 시작합니다. 띠의 왼쪽 끝을 제목에 맞춥니다.',
-  'Checked once more, nothing to fix, and saved it at full size for the post; the chart stays editable if the numbers change.':
-    '한 번 더 확인해 고칠 것이 없어서 게시물용으로 원래 크기로 저장했습니다. 숫자가 바뀌어도 차트는 계속 고칠 수 있습니다.',
-  'Portrait series': '인물 사진 시리즈',
-  'Three portraits from different shoots for my portfolio page. Make them feel like one series, then put them side by side.':
-    '포트폴리오 페이지에 쓸, 서로 다른 촬영에서 나온 인물 사진 세 장이에요. 한 시리즈처럼 느껴지게 맞춘 다음 나란히 놓아 주세요.',
-  'First portrait': '첫 번째 인물 사진',
-  'Opening the first portrait: a bright, warm smile against a city.':
-    '첫 번째 인물 사진을 엽니다. 도시를 배경으로 밝고 따뜻하게 웃는 모습입니다.',
-  'Second portrait': '두 번째 인물 사진',
-  'The second: grey street light, cool and flat.':
-    '두 번째는 잿빛 거리의 빛으로, 차갑고 밋밋합니다.',
-  'Third portrait': '세 번째 인물 사진',
-  'The third: dark, by a window, with a teal cast.':
-    '세 번째는 창가에서 어둡게 찍혔고, 청록빛이 끼어 있습니다.',
-  'Check: far apart': '확인: 서로 많이 다름',
-  'Measured all three: the dark one averages 26 with a fifth of it crushed to black, the bright one 52, the street one 39 and grey-blue. They need one light and one colour.':
-    '세 장을 모두 쟀습니다. 어두운 사진은 평균 26에 5분의 1이 검게 뭉개졌고, 밝은 사진은 52, 거리 사진은 39에 회청색입니다. 빛과 색을 하나로 맞춰야 합니다.',
-  'A look on the street portrait': '거리 사진의 톤',
-  'Starting the series look on the middle one: warmer, a little more contrast, colours eased back.':
-    '가운데 사진에서 시리즈의 톤을 잡기 시작합니다. 더 따뜻하게, 대비는 조금 더, 색은 살짝 누그러뜨립니다.',
-  'Teal and amber': '청록과 호박색',
-  'A soft colour grade: teal in the shadows, amber in the highlights, the same film-like split for every frame.':
-    '은은한 컬러 그레이딩입니다. 섀도에는 청록, 하이라이트에는 호박색, 모든 사진에 같은 필름 느낌의 스플릿 톤입니다.',
-  'Same look on all three': '세 장에 같은 톤',
-  'Copying that look, the warmth, contrast and colour grade, onto the other two portraits.':
-    '따뜻함, 대비, 컬러 그레이딩까지 그 톤을 나머지 두 장에 복사합니다.',
-  'Match their brightness': '밝기 맞추기',
-  'Look: smile too dark': '살펴보기: 웃는 얼굴이 어두움',
-  'Looked at the first portrait: matching pulled it down a lot because its big pale sky counted as light, and now her face is muddy.':
-    '첫 번째 사진을 봤습니다. 넓고 밝은 하늘이 빛으로 계산되어 맞추면서 많이 어두워졌고, 이제 얼굴이 탁합니다.',
-  'Ease it back up': '조금 다시 올리기',
-  'Easing her exposure back up, from -37 to -15, so the face is bright again while the frame still sits with the others.':
-    '노출을 -37에서 -15로 다시 올려 얼굴은 다시 밝게 하고, 사진은 여전히 다른 두 장과 어울리게 둡니다.',
-  'Look: still teal': '살펴보기: 아직 청록빛',
-  'Looked at the third: its window light was cyan to begin with, so with the teal shadows on top it reads cold next to the others.':
-    '세 번째 사진을 봤습니다. 창빛이 처음부터 시안 빛이었는데 청록 섀도까지 얹혀, 다른 사진 옆에서 차갑게 보입니다.',
-  'Warm the third': '세 번째 따뜻하게',
-  'Warming it further and nudging the tint toward magenta, to take the cyan out of his skin.':
-    '더 따뜻하게 하고 틴트를 마젠타 쪽으로 살짝 옮겨 피부의 시안 빛을 뺍니다.',
-  'Check: one set': '확인: 한 세트',
-  'Measured again: all three now share the warm highlights and teal shadows, with their light within a few points of each other.':
-    '다시 쟀습니다. 이제 세 장 모두 따뜻한 하이라이트와 청록 섀도를 함께 지니고, 밝기 차이도 몇 포인트 안입니다.',
-  'A wide page': '넓은 페이지',
-  'A wide 2400 × 1000 canvas in a warm off-white for the portfolio strip.':
-    '포트폴리오 띠에 쓸, 따뜻한 미색의 넓은 2400 × 1000 캔버스를 엽니다.',
-  'The first in': '첫 번째 넣기',
-  'Placing portrait 1 on the page, filling a tall frame.':
-    '인물 사진 1을 페이지에 놓고 세로로 긴 틀을 채웁니다.',
-  'The second in': '두 번째 넣기',
-  'Placing portrait 2 on the page, filling a tall frame.':
-    '인물 사진 2를 페이지에 놓고 세로로 긴 틀을 채웁니다.',
-  'The third in': '세 번째 넣기',
-  'Placing portrait 3 on the page, filling a tall frame.':
-    '인물 사진 3을 페이지에 놓고 세로로 긴 틀을 채웁니다.',
-  'Laying the three out in a row with even gaps, left to right.':
-    '세 장을 왼쪽부터 같은 간격으로 한 줄에 늘어놓습니다.',
-  'Look: hair cut off': '살펴보기: 머리카락이 잘림',
-  'Looked at the page: the first frame cuts through her hair at its right edge and leaves empty rooftops on the left.':
-    '페이지를 봤습니다. 첫 번째 틀의 오른쪽 끝이 머리카락을 자르고, 왼쪽에는 빈 지붕만 남았습니다.',
-  'Crop around her': '인물에 맞춰 자르기',
-  "Cropping the first portrait to the frame's shape around her, so the frame centres on her face.":
-    '첫 번째 사진을 인물을 중심으로 틀 모양에 맞게 잘라, 틀 가운데에 얼굴이 오게 합니다.',
-  'Saved for the site': '사이트용으로 저장',
-  'Saved the strip as a full-size image for the portfolio page; the three portraits stay editable underneath.':
-    '포트폴리오 페이지용으로 띠를 원래 크기 이미지로 저장했습니다. 아래의 세 인물 사진은 계속 고칠 수 있습니다.',
+  'The headline': '헤드라인',
+
   // The home, the samples and the bar: the app for Mac and Windows, any AI
   'Toollyst Photo for Mac and Windows': 'Mac·Windows용 Toollyst Photo',
   'A photo editor and design app for Mac and Windows, with layers, masks, retouching, type and vectors. Ask an AI, and it builds the same layers you would, so you can open each one and change it.':
@@ -643,22 +171,6 @@ export const site: Messages = {
   Conversation: '대화',
   'The request': '요청',
   'The result': '결과',
-  'A tall story post for our autumn sale: 30% off everything this weekend.':
-    '가을 세일 세로 스토리를 만들어 주세요. 이번 주말 전 품목 30% 할인입니다.',
-  'Warm profile headshot': '따뜻한 프로필 사진',
-  'Polish my headshot for my profile: natural skin, a little less orange, and a square crop.':
-    '프로필에 쓸 사진을 다듬어 주세요. 피부는 자연스럽게, 주황빛은 조금 덜, 정사각형으로 잘라서요.',
-  'Now the name runs round that circle, as type on a path.':
-    '이제 이름이 패스 위 텍스트로 그 원을 따라 돕니다.',
-  "A post for our bakery's feed: loaves sold each month this half-year against last year. Our colours are deep blue and warm yellow.":
-    '베이커리 SNS에 올릴 게시물을 만들어 주세요. 이번 반기에 달마다 판 빵을 작년과 비교해서요. 우리 색은 짙은 파랑과 따뜻한 노랑입니다.',
-  'A 1080 × 1350 canvas, a tall feed post, in a warm flour white.':
-    '세로 게시물 크기인 1080 × 1350 캔버스를 따뜻한 밀가루 흰색으로 엽니다.',
-  'A column graph from the numbers, last year in yellow and this year in blue.':
-    '숫자로 막대 그래프를 만듭니다. 작년은 노랑, 올해는 파랑입니다.',
-  'Saved for the post': '게시물용으로 저장',
-  "Matching total exposures: setting each one's exposure so it comes out as bright as the street portrait.":
-    '전체 노출 일치로 사진마다 노출을 정해, 거리 사진만큼 밝게 나오게 합니다.',
   'Copy a look, match the light, lay them out together. Synced settings, done for you, and still yours to adjust.':
     '톤을 복사하고, 빛을 맞추고, 한데 늘어놓기. 설정 동기화를 대신 해 주고, 고치는 것은 여전히 내 몫입니다.',
   'Camera RAW, PSD files with their layers, and SVG and PDF as layers.':
@@ -673,54 +185,6 @@ export const site: Messages = {
     'AI 앱을 고르고, 할 수 있는 일을 고르세요. 보기만, 변경 제안, 바로 변경 중에서 선택합니다.',
   'AI apps that connect over MCP, through an extension the app installs or a line you paste. They connect to the app on your computer only, with a token made when you pair them, and you can remove one at any time.':
     'MCP로 연결하는 AI 앱입니다. 앱이 설치해 주는 확장이나 붙여넣는 한 줄로 연결합니다. 연결할 때 만든 토큰으로 내 컴퓨터의 앱에만 접속하며, 언제든지 삭제할 수 있습니다.',
-  'Pixel Peak 3D logo': 'Pixel Peak 3D 로고',
-  'A logo for our game studio, Pixel Peak: the name as chunky 3D letters coming at you, orange on deep purple, with a little planet beside it. As an SVG.':
-    '우리 게임 스튜디오 Pixel Peak의 로고를 만들어 주세요. 이름은 앞으로 튀어나오는 두툼한 3D 글자로, 진한 보라 위에 주황색, 옆에는 작은 행성 하나. SVG로 주세요.',
-  'A purple canvas': '보라색 캔버스',
-  'A 1600 × 1000 canvas in deep purple for the logo to sit on.':
-    '로고를 올릴 진한 보라색 1600 × 1000 캔버스를 만듭니다.',
-  'Title: Pixel Peak': '제목: Pixel Peak',
-  "The studio's name in Archivo Black, heavy and wide, in orange, with room on the right for the planet.":
-    '스튜디오 이름을 굵고 넓은 Archivo Black 주황색 글자로 넣고, 오른쪽에 행성 자리를 남깁니다.',
-  'Letters into shapes': '글자를 모양으로',
-  '3D works on shapes, so I turn the letters into one path that draws them exactly the same.':
-    '3D는 모양에 걸리므로, 글자를 똑같이 그려지는 패스 하나로 바꿉니다.',
-  'Extruded in 3D': '3D로 돌출',
-  'Now the letters get depth: extruded and turned so they lean out at you, lit almost head on so the faces glow and the sides fall into deep purple.':
-    '이제 글자에 깊이를 줍니다. 돌출시키고 돌려서 앞으로 기울어져 나오게 하고, 빛을 거의 정면에서 비춰 앞면은 빛나고 옆면은 진한 보라로 가라앉게 합니다.',
-  'A half circle, turned into a planet': '반원을 돌려 만든 행성',
-  'For the planet I draw half a circle and revolve it around its straight edge, so it becomes a lit sphere in cyan.':
-    '행성은 반원을 그리고 곧은 변을 축으로 회전시켜, 빛을 받는 청록색 구로 만듭니다.',
-  'A ring around it': '행성을 두르는 고리',
-  'A thin orange circle around the planet, the start of its ring.':
-    '행성 둘레에 가는 주황색 원을 그려 고리를 시작합니다.',
-  'Outline into a ring shape': '외곽선을 고리 모양으로',
-  "3D needs something filled, so I turn the circle's outline into a filled ring, a band with a hole.":
-    '3D에는 채워진 모양이 필요해서, 원의 외곽선을 가운데가 빈 띠 모양으로 바꿉니다.',
-  'The ring laid flat in 3D': '3D로 눕힌 고리',
-  'Then I tip the ring back in 3D, nearly flat, and tilt it a little, so it circles the planet.':
-    '고리를 3D로 거의 눕히고 조금 기울여 행성을 두르게 합니다.',
-  'A second ring': '두 번째 고리',
-  'A real ring passes behind the planet, so I make a copy: one goes behind, one stays in front.':
-    '진짜 고리는 행성 뒤로도 지나가므로 복제합니다. 하나는 뒤로, 하나는 앞에 둡니다.',
-  'One ring behind the planet': '고리 하나는 행성 뒤로',
-  'The first ring goes under the planet, so its far side disappears behind it.':
-    '첫 번째 고리를 행성 아래로 옮겨, 먼 쪽이 행성 뒤로 숨게 합니다.',
-  'Only its near half in front': '앞 고리는 가까운 반쪽만',
-  "The ring in front keeps only its near half, below a line through the planet's middle at the ring's tilt, with a vector mask.":
-    '앞 고리는 벡터 마스크로, 고리 기울기대로 행성 가운데를 지나는 선 아래의 가까운 반쪽만 남깁니다.',
-  'Tagline: Game Studio': '태그라인: Game Studio',
-  'Under the name, GAME STUDIO, small and widely spaced in cream, so the 3D letters stay the star.':
-    '이름 아래에 GAME STUDIO를 크림색으로 작고 넓게 띄워 넣어, 3D 글자가 주인공으로 남게 합니다.',
-  'Centred as one logo': '로고 전체를 가운데로',
-  'Looked at it: the whole logo sits high on the canvas. I move everything together so it sits in the middle, as it was.':
-    '살펴보니 로고 전체가 캔버스 위쪽에 치우쳐 있습니다. 모양은 그대로 두고 전부 함께 가운데로 옮깁니다.',
-  'Mask follows the ring': '마스크를 고리에 맞춤',
-  "Checked it close up: the front ring's mask stayed where it was, so the whole ring now shows in front. I move the mask's line to the planet's new middle.":
-    '가까이 확인해 보니 앞 고리의 마스크가 제자리에 남아 고리 전체가 앞에 보입니다. 마스크의 선을 행성의 새 가운데로 옮깁니다.',
-  'Saved as SVG': 'SVG로 저장',
-  'Saved as an SVG: the 3D letters, the planet and the back ring come out as vector paths, every lit face its own shape; only the masked front of the ring is a picture.':
-    'SVG로 저장했습니다. 3D 글자, 행성, 뒤 고리는 빛을 받은 면마다 따로인 벡터 패스로 나오고, 마스크를 건 앞 고리만 그림으로 들어갑니다.',
   'Sunset over the lighthouse': '등대 위의 노을',
   'The sky in my lighthouse photo came out flat grey. Give it the purple sunset from my other shot, and make the pier look like it is really in that light.':
     '등대 사진의 하늘이 밋밋한 회색으로 나왔어요. 다른 사진의 보라색 노을 하늘로 바꾸고, 방파제도 정말 그 빛 아래 있는 것처럼 해 주세요.',
@@ -804,4 +268,559 @@ export const site: Messages = {
     '올려다보며 찍어서 탑이 위로 갈수록 안쪽으로 기울었습니다. 업라이트가 세로선을 재서 곧게 펴고, 빈 가장자리가 보이지 않을 만큼만 확대합니다.',
   'Checked it: one 3870 × 4624 px picture of the whole cathedral, with no seams or empty edges, that prints at 280 dpi on A3.':
     '확인했습니다. 이음매도 빈 가장자리도 없는 성당 전체의 3870 × 4624 px 한 장이고, A3로 280 dpi에 인쇄됩니다.',
+
+  // Samples recorded 2026-10-20 and 2026-10-21
+  'A listing photo at dusk': '해 질 녘의 매물 사진',
+  'Our listing photo was shot on a grey, gloomy afternoon. Turn it into the twilight hero shot buyers click on: a dusk sky, the lights on inside, the house glowing.':
+    '매물 사진을 흐리고 우중충한 오후에 찍었어요. 사는 사람들이 눌러 보는 황혼의 대표 사진으로 바꿔 주세요. 해 질 녘 하늘, 안에 켜진 불, 빛나는 집으로요.',
+  'Open the house': '집 사진 열기',
+  'Opening your listing photo: a white brick house under a flat grey sky, the whole picture cold and blue-green.':
+    '매물 사진을 엽니다. 밋밋한 회색 하늘 아래 흰 벽돌집이 있고, 사진 전체가 차갑고 청록빛입니다.',
+  'Open the dusk sky': '저녁 하늘 열기',
+  'Opening the evening sky you sent too: violet clouds over a warm band at the horizon. It goes in behind the house.':
+    '보내 주신 저녁 하늘도 엽니다. 지평선의 따뜻한 띠 위로 보랏빛 구름이 있습니다. 집 뒤에 들어갑니다.',
+  'New sky': '새 하늘',
+  'The sky model finds the grey sky and the evening sky fills it through a live mask, its edge pulled in tight so no grey halo is left round the roof and the trees.':
+    '하늘 모델이 회색 하늘을 찾고, 저녁 하늘이 살아 있는 마스크로 그 자리를 채웁니다. 가장자리를 바짝 당겨 지붕과 나무 둘레에 회색 테두리가 남지 않게 합니다.',
+  'A calm dusk sky': '잔잔한 저녁 하늘',
+  'Those clouds read as a storm, not an evening to move in. I lay a clean dusk gradient under them, deep blue overhead to a warm glow at the horizon, and keep the clouds only as a faint texture.':
+    '그 구름은 이사 오고 싶은 저녁이 아니라 폭풍처럼 보입니다. 그 아래에 머리 위의 짙은 파랑에서 지평선의 따뜻한 빛으로 이어지는 깔끔한 저녁 그라디언트를 깔고, 구름은 옅은 질감으로만 남깁니다.',
+  'Blue hour': '블루 아워',
+  'Under the new sky, the house and garden go darker and cooler, as they are twenty minutes after sunset, so the sky and the lights to come can glow.':
+    '새 하늘 아래의 집과 정원을 해가 지고 20분 뒤처럼 더 어둡고 차갑게 해서, 하늘과 곧 켤 불빛이 빛나게 합니다.',
+  'Lights on inside': '실내에 불 켜기',
+  'Now the lights: I select the glass of all eleven windows, the dormers, the bay and the garage panes, and fill them with warm lamp light on a layer of their own.':
+    '이제 불빛입니다. 창문 열한 개의 유리, 지붕창, 돌출창, 차고 창을 모두 선택해 별도 레이어에 따뜻한 램프 빛으로 채웁니다.',
+  'A warm glow': '따뜻한 빛',
+  'Flat orange looks painted on. I let it light the glass in screen mode, so the blinds and frames show through, and give the layer an outer glow so the light spills a little onto the brick.':
+    '평평한 주황색은 칠한 것처럼 보입니다. 스크린 모드로 유리를 밝혀 블라인드와 창틀이 비쳐 보이게 하고, 레이어에 외부 광선을 주어 빛이 벽돌 위로 조금 번지게 합니다.',
+  'Lanterns lit': '랜턴 켜기',
+  'The two wall lanterns and the lamp post by the drive were dark. I light them with soft warm points of light, blurred and screened over, so the way to the door is lit.':
+    '벽의 랜턴 두 개와 진입로 옆 가로등이 꺼져 있었습니다. 부드럽고 따뜻한 빛점을 흐려 스크린으로 얹어 켜서, 현관까지 가는 길을 밝힙니다.',
+  'Look: the lawn is lost': '확인: 잔디가 묻힘',
+  'Checked the picture by numbers: almost a quarter of it is close to black, so the lawn and the hedges have sunk into the dark. I lift the shadows over the whole picture, which brings the garden back and makes the sky a deeper evening blue.':
+    '숫자로 사진을 확인해 보니 거의 4분의 1이 검정에 가까워 잔디와 산울타리가 어둠에 잠겼습니다. 사진 전체의 섀도를 올려 정원을 되살리고, 하늘도 더 깊은 저녁 파랑이 되게 합니다.',
+  'Checked it again: the near-black share dropped from 23 to 14 percent, the garden reads, every window glows warm against a blue evening sky, and the brightest part is the lit bay window, right where the eye should land.':
+    '다시 확인했습니다. 검정에 가까운 몫이 23%에서 14%로 줄었고, 정원이 보이며, 모든 창이 파란 저녁 하늘을 배경으로 따뜻하게 빛나고, 가장 밝은 곳은 눈이 닿아야 할 바로 그 자리인 불 켜진 돌출창입니다.',
+  'Beauty retouch for a campaign': '캠페인 뷰티 리터치',
+  "This is the hero shot for our skincare campaign. Retouch it to print-ad standard: clear, even skin that still looks like real skin, brighter eyes, and a warmer studio backdrop. Don't change her face.":
+    '스킨케어 캠페인의 메인 컷이에요. 인쇄 광고 수준으로 리터치해 주세요. 피부는 맑고 고르되 진짜 피부처럼, 눈은 더 밝게, 스튜디오 배경은 더 따뜻하게요. 얼굴은 바꾸지 말아 주세요.',
+  'Open the portrait': '인물 사진 열기',
+  'Opening the portrait: soft window light, a grey-green backdrop, a few red spots and some blotchy redness on the cheeks and nose.':
+    '인물 사진을 엽니다. 부드러운 창가 빛, 회녹색 배경에 붉은 뾰루지 몇 개와 볼과 코의 얼룩덜룩한 붉은기가 보입니다.',
+  'Heal the spots': '잡티 복구',
+  'Spot healing takes away the passing blemishes, a red spot by the nose, one on the chin and one on the neck, each filled with the skin texture right round it. Her freckles and the mole by her lip stay: they are her.':
+    '스팟 복구로 잠깐 생긴 잡티를 없앱니다. 코 옆, 턱, 목의 붉은 뾰루지를 하나씩 바로 둘레의 피부 질감으로 채웁니다. 주근깨와 입술 옆의 점은 그 사람다움이라 그대로 둡니다.',
+  'Even the skin': '피부 고르게',
+  'The face model finds her skin, keeping out the eyes, brows and lips, and evens its tone: the blotchy redness on the cheeks and nose settles, while three quarters of the fine texture, the pores and freckles, stays so it still reads as skin.':
+    '얼굴 모델이 눈, 눈썹, 입술을 뺀 피부를 찾아 톤을 고르게 합니다. 볼과 코의 얼룩덜룩한 붉은기는 가라앉고, 모공과 주근깨 같은 고운 질감은 4분의 3을 남겨 여전히 피부로 보입니다.',
+  'Brighter eyes': '더 밝은 눈',
+  'The people model finds the coloured part of her eyes and the whites, each as a soft-edged live mask. The irises get a little more light and colour, the whites get brighter and lose their red, so the eyes catch the light without looking edited.':
+    '사람 모델이 눈의 홍채와 흰자를 찾아 각각 가장자리가 부드러운 살아 있는 마스크로 만듭니다. 홍채는 빛과 색을 조금 더 받고, 흰자는 더 밝아지며 붉은기가 빠져, 손댄 티 없이 눈에 빛이 맺힙니다.',
+  'A warm backdrop': '따뜻한 배경',
+  "The grey-green backdrop turns a warm sand, through the background model's mask so the colour stops cleanly at her hair and shoulders, and a soft light behind her head lifts her off it, as a background light in the studio would.":
+    '회녹색 배경을 따뜻한 모래색으로 바꿉니다. 배경 모델의 마스크를 거쳐 색이 머리카락과 어깨에서 깔끔하게 멈추고, 스튜디오의 배경 조명처럼 머리 뒤의 부드러운 빛이 인물을 배경에서 띄웁니다.',
+  'Sculpt with light': '빛으로 입체감 살리기',
+  "Dodge and burn, the way a retoucher shapes a face: soft strokes of light down the forehead, the bridge of the nose, the tops of the cheekbones and the chin, and soft shade under the cheekbones, so the face reads with more depth. Her features don't move.":
+    '리터처가 얼굴을 다듬듯 닷지 및 번을 씁니다. 이마, 콧대, 광대 위, 턱에는 부드러운 빛을, 광대 아래에는 부드러운 그늘을 칠해 얼굴이 더 입체적으로 보입니다. 이목구비는 움직이지 않습니다.',
+  'Finish the colour': '색 마무리',
+  'A last, light grade on the whole picture: a little warmer and with a touch more contrast, so her skin looks healthy against the warm backdrop instead of the cool green cast the film gave it.':
+    '마지막으로 사진 전체에 가볍게 색을 보정합니다. 조금 더 따뜻하게, 대비는 살짝 더해, 필름이 남긴 차가운 초록 기운 대신 따뜻한 배경 앞에서 피부가 건강해 보입니다.',
+  'Check the result': '결과 확인',
+  "A last look in numbers: nothing clipped and the skin's highlights keep their detail, so the file is ready for print.":
+    '마지막으로 숫자로 확인했습니다. 잘린 곳이 없고 피부의 하이라이트도 디테일을 지켜, 인쇄할 준비가 되었습니다.',
+  'A serum launch ad': '세럼 출시 광고',
+  'Turn this plain shot of our serum bottle into the launch ad for the website: put our name on the blank label, give it warm late-afternoon window light, and add the headline. It has to be good enough to go live.':
+    '세럼 병을 그냥 찍은 이 사진을 웹사이트용 출시 광고로 만들어 주세요. 빈 라벨에 우리 이름을 넣고, 늦은 오후의 따뜻한 창문 빛을 주고, 헤드라인을 더해 주세요. 바로 올릴 수 있을 만큼 좋아야 해요.',
+  'Open the bottle': '병 사진 열기',
+  'Opening your bottle: amber glass with a black dropper and a blank paper label, on a stone block against a flat beige wall.':
+    '병 사진을 엽니다. 검은 스포이트와 빈 종이 라벨이 달린 호박색 유리병이, 밋밋한 베이지 벽 앞 돌 받침 위에 있습니다.',
+  'Name on the label': '라벨에 이름 넣기',
+  'The label is blank, so I set your name on it: ATELIER 07 in a fine serif, the product in small spaced capitals, the size at the foot, all centered in the paper.':
+    '라벨이 비어 있어 이름을 넣습니다. ATELIER 07은 가는 세리프로, 제품명은 작게 띄운 대문자로, 용량은 맨 아래에 넣고, 모두 종이 가운데에 맞춥니다.',
+  'A warmer, deeper room': '더 따뜻하고 깊은 공간',
+  'Now the room around it: a little darker, warmer and with more contrast, only behind the bottle, found by the subject model, so the product keeps its own light and stands out.':
+    '이제 둘레의 공간입니다. 피사체 모델이 찾은 병의 뒤쪽만 조금 더 어둡고 따뜻하게, 대비를 높여, 제품은 자기 빛을 지키며 돋보이게 합니다.',
+  'Window light': '창문 빛',
+  'Sunlight through a window: a grid of warm panes and dark frames on a layer of its own, laid over the room in soft light so it warms the wall and the stone, and kept off the bottle.':
+    '창으로 드는 햇빛입니다. 따뜻한 유리창과 어두운 창살의 격자를 따로 한 레이어에 그려 소프트 라이트로 공간 위에 얹어, 벽과 돌은 따뜻하게 하고 병에는 닿지 않게 합니다.',
+  'Light at an angle': '비스듬한 빛',
+  'Straight on, the grid looks printed. I turn the whole light layer in perspective, as a smart object, so the panes fall long and slanted from a window up on the left.':
+    '정면 그대로라 격자가 인쇄한 것처럼 보입니다. 빛 레이어 전체를 고급 개체로 원근에 맞춰 돌려, 왼쪽 위 창에서 유리창 그림자가 길고 비스듬히 떨어지게 합니다.',
+  'Soft shadows': '부드러운 그림자',
+  'Real window shadows are never razor sharp, so I blur everything on the light layer a little.':
+    '진짜 창문 그림자는 칼로 자른 듯 선명하지 않으므로, 빛 레이어의 모든 것을 조금 흐립니다.',
+  'Falloff to the corners': '모서리로 줄어드는 빛',
+  'A soft vignette lets the light fall off toward the corners, so the eye goes to the bottle first.':
+    '부드러운 비네팅으로 빛이 모서리로 갈수록 줄어들게 해, 시선이 병으로 먼저 가게 합니다.',
+  "The headline goes in the open wall on the left, in the label's serif so the ad and the bottle speak with one voice.":
+    '헤드라인은 왼쪽의 빈 벽에 라벨과 같은 세리프로 넣어, 광고와 병이 한 목소리로 말하게 합니다.',
+  'The product line': '제품 줄',
+  "Under it, the product and size in small bold capitals, spaced wide like the label, lined up with the headline's left edge.":
+    '그 아래에 제품명과 용량을 작고 굵은 대문자로 라벨처럼 넓게 띄워 넣고, 헤드라인의 왼쪽 가장자리에 맞춥니다.',
+  'Look: the headline sinks': '확인: 헤드라인이 묻힘',
+  "Checked the ad by numbers: the headline reads at only 2.6 to 1 where a window frame's shadow runs through it. I lift the light behind the copy, inside the light layer, so the words sit in a clear pane.":
+    '광고를 숫자로 확인했습니다. 창살 그림자가 지나가는 곳에서 헤드라인의 대비가 2.6:1밖에 되지 않습니다. 빛 레이어 안에서 글 뒤의 빛을 올려, 글자가 맑은 유리창 안에 놓이게 합니다.',
+  "Checked it again: no text past its box or low on contrast, and the label's ink reads crisp on the paper. The wall and stone glow warm, the bottle keeps its own clean light, and the ad is ready for the site.":
+    '다시 확인했습니다. 상자를 넘치거나 대비가 낮은 글자는 없고, 라벨의 잉크도 종이 위에서 선명하게 읽힙니다. 벽과 돌은 따뜻하게 빛나고, 병은 자기의 깨끗한 빛을 지키며, 광고는 사이트에 올릴 준비가 되었습니다.',
+  'The Eiffel Tower without the crowd': '사람 없는 에펠탑',
+  'Our travel campaign needs this classic Eiffel Tower view, but people keep walking through the park. Clear them off the path so it reads as a quiet early morning, and keep the tower, the trees and the city behind exactly as they are.':
+    '여행 캠페인에 이 에펠탑 명소 풍경이 필요한데, 공원에 사람들이 계속 지나가요. 길에서 사람들을 지워 조용한 이른 아침처럼 보이게 하고, 탑과 나무, 뒤의 도시는 그대로 남겨 주세요.',
+  'Open the view': '풍경 열기',
+  'Opening your photo: the tower behind a winter park, a gravel path across the lawn, and a handful of people walking along it.':
+    '사진을 엽니다. 겨울 공원 너머의 탑, 잔디를 가로지르는 자갈길, 그 길을 걷는 사람 몇 명이 보입니다.',
+  'Find the walkers': '걷는 사람 찾기',
+  'The object model finds each walker from a box round them, and the pigeon on the path too. Here the red is what stays; I widen the selection a little so their shadows and soft edges go with them.':
+    '물체 모델이 사람마다 둘레에 그린 상자로 그 사람을 찾고, 길 위의 비둘기도 찾습니다. 여기서 빨간 곳이 남는 부분입니다. 그림자와 부드러운 가장자리까지 같이 지워지도록 선택을 조금 넓힙니다.',
+  'Take them away': '사람 지우기',
+  'The remove model fills each walker on its own, from the gravel, lawn and hedge right round them, so the path runs on unbroken. It is one layer: hide it and they are back.':
+    '지우기 모델이 사람마다 바로 둘레의 자갈, 잔디, 산울타리로 따로 채워, 길이 끊김 없이 이어집니다. 레이어 하나라서 숨기면 사람들이 다시 나타납니다.',
+  'Clear the haze': '안개 걷기',
+  'The tower sits in a grey winter haze that flattens it. Dehaze takes the haze of distance out and a little clarity gives the ironwork back its edges, without touching the colours of the lawn.':
+    '탑이 회색 겨울 안개에 묻혀 밋밋합니다. 안개 제거로 먼 거리의 뿌연 기운을 걷고, 부분 대비를 조금 올려 철골의 윤곽을 되살립니다. 잔디의 색은 건드리지 않습니다.',
+  'Early morning light': '이른 아침의 빛',
+  'For an early morning, the light gets warmer: gold in the highlights on the tower, the clouds and the lawn, and a cool blue kept in the shadows, as under a low sun.':
+    '이른 아침답게 빛을 따뜻하게 합니다. 탑과 구름, 잔디의 하이라이트에는 금빛을 넣고, 그림자에는 낮은 해 아래처럼 차가운 파랑을 남깁니다.',
+  'Lead the eye': '시선 이끌기',
+  'A soft vignette darkens the corners a little, so the eye runs up the empty path to the tower.':
+    '부드러운 비네팅으로 모서리를 조금 어둡게 해, 시선이 빈 길을 따라 탑까지 올라가게 합니다.',
+  'A last look in numbers: no layer runs off the picture and the tones keep their detail, so the photo is ready for the campaign.':
+    '마지막으로 숫자로 확인했습니다. 그림 밖으로 나간 레이어가 없고 톤도 세부를 지키므로, 캠페인에 쓸 준비가 되었습니다.',
+  'A night alley, cleaned up': '깨끗해진 밤 골목',
+  'This alley at night is our hero image for a travel campaign, but it came out dark and grainy. Rescue it: clean, bright enough to see the street, and the neon glowing like it did that night.':
+    '밤의 이 골목은 여행 캠페인의 대표 이미지인데, 어둡고 노이즈가 많게 나왔어요. 살려 주세요. 깨끗하고, 거리가 보일 만큼 밝게, 네온은 그날 밤처럼 빛나게요.',
+  'Open the night shot': '밤 사진 열기',
+  'Opening your shot: a narrow alley lit only by neon, most of it lost in the dark, the shadows full of grain.':
+    '사진을 엽니다. 네온만 비추는 좁은 골목으로, 대부분이 어둠에 묻혀 있고 그림자에는 입자가 가득합니다.',
+  'Clean the grain': '입자 걷어 내기',
+  'First the grain, before anything brightens it: the denoise model cleans the noise and the blocky compression out of the dark, keeping a little of the original grain so the street still looks like a photo.':
+    '밝게 하기 전에 먼저 입자부터 정리합니다. 노이즈 제거 모델이 어두운 곳의 노이즈와 압축 깍두기를 걷어 내되, 원래 입자를 조금 남겨 거리가 여전히 사진처럼 보이게 합니다.',
+  'Out of the dark': '어둠에서 꺼내기',
+  "Now the dark can come up: shadows lifted hard so the shutters, walls and pavement appear, the bright signs held back so they don't burn out, then the whole picture a stop brighter.":
+    '이제 어둠을 끌어올립니다. 셔터와 벽, 길바닥이 드러나도록 섀도를 크게 올리고, 밝은 간판은 날아가지 않게 눌러 둔 뒤, 사진 전체를 한 스톱 밝게 합니다.',
+  'Make the neon glow': '네온 빛내기',
+  'The neon should glow as it did on the night. A copy of the picture keeps only its brightest lights, blurred wide, and is screened back over the street: the signs bloom and spill colour onto the walls.':
+    '네온은 그날 밤처럼 빛나야 합니다. 사진의 복사본에서 가장 밝은 빛만 남겨 넓게 흐리고, 거리 위에 스크린으로 다시 얹습니다. 간판이 번지며 벽에 색을 흘립니다.',
+  'Night colour': '밤의 색',
+  "A colour grade for a night that still reads as night: blacks kept deep and blue-teal, the highlights pushed toward the neon's magenta, so the green and pink lights pull apart instead of muddying.":
+    '여전히 밤으로 보이는 컬러 그레이딩입니다. 검정은 깊은 청록으로 두고 하이라이트는 네온의 마젠타 쪽으로 밀어, 초록과 분홍 빛이 탁하게 섞이지 않고 서로 갈라지게 합니다.',
+  'A last look in numbers: the darkest parts still hold detail and nothing in the signs is burnt to white.':
+    '마지막으로 숫자로 봅니다. 가장 어두운 곳에도 디테일이 남아 있고, 간판의 어느 곳도 하얗게 날아가지 않았습니다.',
+  'A film still from a road trip': '로드 트립의 영화 스틸',
+  'Make this road trip snapshot look like a still from a film: wide cinema frame, a real film grade, grain, and an English subtitle line from the scene.':
+    '이 로드 트립 스냅 사진을 영화의 한 장면처럼 만들어 주세요. 넓은 시네마 화면, 진짜 영화 같은 색 보정, 그레인, 그리고 그 장면의 영어 자막 한 줄도요.',
+  'Open the snapshot': '스냅 사진 열기',
+  'Opening your snapshot: a dusty track across badlands, a car small in the middle, a big pale sky over flat mesas.':
+    '스냅 사진을 엽니다. 황무지를 가로지르는 먼지 낀 길, 가운데에 작게 보이는 차, 평평한 메사 위로 넓고 옅은 하늘입니다.',
+  'A 16:9 frame': '16:9 화면',
+  'First a 16:9 frame, the shape of a screen, keeping the whole sky and cutting the foreground scrub so the car sits low in the picture.':
+    '먼저 스크린 모양인 16:9로 자릅니다. 하늘은 모두 남기고 앞쪽 덤불을 잘라, 차가 사진 아래쪽에 놓이게 합니다.',
+  'Cinema bars': '시네마 띠',
+  'Two black bars on one layer matte the frame down to 2.39:1, the widescreen of a feature film; the picture under them stays whole, so the bars can move later.':
+    '한 레이어에 검은 띠 두 개를 두어 화면을 장편 영화의 와이드스크린인 2.39:1로 가립니다. 그 아래 사진은 온전히 남으므로 나중에 띠를 옮길 수 있습니다.',
+  'Film grade': '영화 색 보정',
+  'Under the bars, a film grade: the bright sky pulled down and cooled so the clouds get weight, deeper blacks, warm sand in the midtones and highlights against teal shadows, and a little colour taken out, as on film stock.':
+    '띠 아래에 영화 색 보정을 겁니다. 밝은 하늘을 낮추고 차갑게 해 구름에 무게를 주고, 검정은 더 깊게, 중간 톤과 하이라이트에는 따뜻한 모래색을, 섀도에는 청록을 두고, 필름처럼 색을 조금 뺍니다.',
+  'Sun and grain': '해와 그레인',
+  'A low sun high in the corner flares across the lens with the long horizontal streak of an anamorphic cinema lens, and fine grain goes over the whole picture, as on 35 mm film. Both stay under the bars.':
+    '구석 높이 걸린 낮은 해가 아나모픽 시네마 렌즈 특유의 긴 가로 줄로 렌즈를 가로질러 번지고, 35 mm 필름처럼 고운 그레인이 사진 전체에 덮입니다. 둘 다 띠 아래에 있습니다.',
+  'A low sun': '낮게 뜬 해',
+  'The subtitle': '자막',
+  'The subtitle goes in the lower bar, as a cinema print shows it: one short line in plain white, set small and centred so it reads at a glance without covering the picture.':
+    '자막은 극장 상영본처럼 아래 띠에 들어갑니다. 짧은 한 줄을 평범한 흰색으로 작게 가운데에 두어, 사진을 가리지 않고 한눈에 읽히게 합니다.',
+  'Check the frame': '화면 확인',
+  'A last look in numbers: the subtitle sits inside the bar and reads clearly on the black.':
+    '마지막으로 숫자로 봅니다. 자막은 띠 안에 있고 검정 위에서 또렷이 읽힙니다.',
+  "A noodle shop's identity": '국숫집 브랜드 아이덴티티',
+  "We're opening a hand-pulled noodle shop in Seoul called Kettle & Knot. Make us a logo and a brand sheet: the mark, the name, a round badge for stamps and stickers, an app icon and our colors. The sign maker needs a vector file and the app needs its icons.":
+    '서울에 Kettle & Knot라는 수타 국숫집을 열어요. 로고와 브랜드 시트를 만들어 주세요. 마크, 이름, 도장과 스티커에 쓸 둥근 배지, 앱 아이콘, 그리고 우리 색까지요. 간판 업체에는 벡터 파일이, 앱에는 아이콘이 필요해요.',
+  'A sheet for the brand': '브랜드 시트',
+  "A 1600 × 1000 sheet in a warm rice-paper color, the ground the brand will mostly sit on: bags, menus, the shop's walls.":
+    '따뜻한 한지 색의 1600 × 1000 시트입니다. 봉투, 메뉴, 가게 벽처럼 브랜드가 주로 놓일 바탕입니다.',
+  'Draw the bowl': '그릇 그리기',
+  "The mark starts with the bowl: a circle cut to its lower half with Pathfinder's Intersect, and a rounded rim across its top, in a deep chili red.":
+    '마크는 그릇에서 시작합니다. 원을 패스파인더의 교차 영역으로 아래쪽 반만 남기고, 위에 둥근 테두리를 얹어 짙은 고추 빨강으로 칠합니다.',
+  'Tie the knot': '매듭 묶기',
+  "The knot is a noodle lifted out of the bowl and tied in a loop, drawn with the pen as one curve with round ends: the shop's name in a single line.":
+    '매듭은 그릇에서 건져 올려 고리로 묶은 면 한 가닥입니다. 펜으로 끝이 둥근 곡선 하나로 그려, 가게 이름을 한 획에 담습니다.',
+  "Outline Stroke turns the noodle's line into a filled shape so Unite can join it to the bowl and rim as one path. A thin band knocked out of the bowl with Subtract gives it the broth line. One clean shape scales from a stamp to a sign.":
+    '윤곽선을 도형으로 바꿔 면의 선을 채운 도형으로 만들고, 모양 합치기로 그릇·테두리와 한 패스로 잇습니다. 앞 모양 빼기로 그릇에서 가는 띠를 덜어 내 국물 선을 냅니다. 깔끔한 도형 하나라 도장부터 간판까지 그대로 키울 수 있습니다.',
+  'Under the mark, KETTLE & KNOT in Oswald, tall and condensed like a noodle-bar sign, in an ink black, and a wide-spaced line in the red: HAND-PULLED NOODLES · SEOUL.':
+    '마크 아래에는 국숫집 간판처럼 길고 좁은 Oswald로 KETTLE & KNOT을 먹색으로, 그 아래 빨강으로 자간을 넓힌 한 줄 HAND-PULLED NOODLES · SEOUL을 넣습니다.',
+  'Round badge': '둥근 배지',
+  "For stamps and stickers: a red disc with the mark in cream, and the shop's line set round it on a circle with Type on a Path, HAND-PULLED NOODLES across the top.":
+    '도장과 스티커용으로 빨간 원 위에 크림색 마크를 두고, 패스 위 텍스트로 가게 문구를 원을 따라 둘러 위쪽에 HAND-PULLED NOODLES를 넣습니다.',
+  'App icon': '앱 아이콘',
+  'The app icon: the mark in cream on a rounded red tile, 256 px on the sheet so its exports land on the standard icon sizes.':
+    '앱 아이콘은 둥근 빨간 타일 위의 크림색 마크입니다. 시트에 256 px로 두어, 내보내면 표준 아이콘 크기에 딱 맞습니다.',
+  'Brand colors': '브랜드 색',
+  'The four colors become global swatches, Kettle Red, Broth Ink, Kraft and Rice Paper, linked to every layer that uses them, so changing one later changes the whole sheet. Chips with their names and hex values for the printer.':
+    '네 가지 색 Kettle Red, Broth Ink, Kraft, Rice Paper를 전역 견본으로 만들어 그 색을 쓰는 모든 레이어에 연결합니다. 나중에 하나를 바꾸면 시트 전체가 바뀝니다. 인쇄소를 위해 이름과 hex 값을 적은 색 칩도 둡니다.',
+  'Check it': '확인',
+  "Checked by its numbers: nothing crowds an edge or covers anything else, every line of type reads on what it sits on, the badge's ring included, and only the brand's colors are used.":
+    '숫자로 확인했습니다. 가장자리에 붙거나 다른 것을 가리는 것이 없고, 배지의 고리를 포함해 모든 글이 바탕 위에서 잘 읽히며, 브랜드 색만 썼습니다.',
+  'Vector file for the sign': '간판용 벡터 파일',
+  'The sign maker gets an SVG with no pixels in it: the mark, the badge and the type are all vector paths, so the logo cuts or prints sharp at any size.':
+    '간판 업체에는 픽셀이 하나도 없는 SVG를 줍니다. 마크, 배지, 글자가 모두 벡터 패스라 어떤 크기로 자르거나 인쇄해도 로고가 선명합니다.',
+  'Icon sizes': '아이콘 크기',
+  'The app icon becomes an asset of its own, drawn alone on clear, set to export at 128, 256, 512 and 1024 px, each drawn again at its size so the edges stay crisp.':
+    '앱 아이콘을 따로 에셋으로 만들어 투명한 바탕에 혼자 그리고, 128, 256, 512, 1024 px로 내보내게 합니다. 크기마다 다시 그려 가장자리가 또렷합니다.',
+  'Export the icons': '아이콘 내보내기',
+  'One export gives the four icon files, each exactly its size, ready for the app stores and the website.':
+    '한 번 내보내면 저마다 크기가 정확한 아이콘 파일 네 개가 나옵니다. 앱 스토어와 웹사이트에 바로 쓸 수 있습니다.',
+  'A fashion magazine cover': '패션 잡지 표지',
+  'Turn this studio shot into the autumn cover of our fashion magazine, LUSTRE: the masthead behind her head like the big titles do it, a few cover lines, ready for print.':
+    '이 스튜디오 사진을 우리 패션 잡지 LUSTRE의 가을호 표지로 만들어 주세요. 큰 잡지들처럼 제호는 머리 뒤로, 표지 문구 몇 줄, 그리고 인쇄할 수 있게요.',
+  'Open the shot': '사진 열기',
+  'Opening the studio shot: she sits on a white seamless in a brown tee and black trousers, plenty of white space above and to her left.':
+    '스튜디오 사진을 엽니다. 갈색 티셔츠와 검정 바지 차림으로 흰 배경지 위에 앉아 있고, 위와 왼쪽에 흰 여백이 넉넉합니다.',
+  'Cover format': '표지 비율',
+  "Cropped to the cover's 3:4, tighter on her, so she fills the page and her head comes up into the space where the masthead goes.":
+    '표지 비율 3:4로 인물에 더 가깝게 잘라, 인물이 지면을 채우고 머리가 제호 자리까지 올라오게 합니다.',
+  'The cold white seamless takes a warm stone colour that matches her tee. It multiplies over the background only, so the floor shadows under her stay.':
+    '차가운 흰 배경지에 티셔츠와 어울리는 따뜻한 돌색을 입힙니다. 배경에만 곱하기로 얹어 발밑의 바닥 그림자는 그대로 남습니다.',
+  'Masthead behind her': '인물 뒤의 제호',
+  'LUSTRE goes across the top in Playfair Display Black, as big as the page allows and low enough to meet her hair. Its layer is masked to everything but her, from the subject model, so her head comes in front of the letters, as on the big fashion covers.':
+    'LUSTRE를 Playfair Display Black으로 위쪽에 가로질러, 지면이 허락하는 만큼 크게, 머리카락에 닿을 만큼 낮게 넣습니다. 피사체 모델로 인물만 빼고 레이어를 마스크해, 큰 패션 표지처럼 머리가 글자 앞으로 나옵니다.',
+  'Cover lines': '표지 문구',
+  "The cover lines go in the open stone space to her left, where nothing of her is covered: the lead story big in Montserrat Black, a line of Lora under it, a second story in her tee's brown, and the issue and season small at the foot.":
+    '표지 문구는 인물을 가리지 않는 왼쪽의 빈 돌색 공간에 둡니다. 메인 기사는 Montserrat Black으로 크게, 그 아래 Lora 한 줄, 두 번째 기사는 티셔츠의 갈색으로, 호수와 계절은 아래에 작게 넣습니다.',
+  'Print grade': '인쇄용 색 보정',
+  'A light grade on the photograph alone, under the type: a little more contrast and warmth so the tee and the gold chain read richly in print, while the black of the masthead stays pure.':
+    '글자 아래의 사진에만 가볍게 색을 보정합니다. 대비와 온기를 조금 더해 티셔츠와 금 체인이 인쇄에서 풍성하게 보이고, 제호의 검정은 순수하게 남습니다.',
+  'Ready for print': '인쇄 준비',
+  'At 8 × 10 inches the photo would print at only 282 dpi. The upscale model draws it twice as large with real detail in the hair, knit and chain, and the type is drawn again at the new size, sharp as type should be.':
+    '8 × 10인치로는 사진이 282 dpi밖에 되지 않습니다. 업스케일 모델이 머리카락, 니트, 체인의 디테일을 실제로 그리며 두 배로 키우고, 글자는 새 크기로 다시 그려 글자답게 선명합니다.',
+  'Look: a pale rim round her hair': '확인: 머리카락 둘레의 옅은 테두리',
+  "Close up, a pale rim shows round her hair against the black letters and the stone: the white seamless still caught in the hair's soft edge. Both masks become live areas of 'not her' pulled a little into the hair, so the letters and the backdrop colour reach right under its edge.":
+    "가까이 보니 검은 글자와 돌색 배경 앞에서 머리카락 둘레에 옅은 테두리가 보입니다. 머리카락의 부드러운 가장자리에 흰 배경지가 아직 남아 있습니다. 두 마스크를 머리카락 쪽으로 조금 당긴 '인물이 아닌 곳'의 살아 있는 영역으로 바꿔, 글자와 배경색이 그 가장자리 바로 아래까지 닿게 합니다.",
+  'Check the cover': '표지 확인',
+  'A last look in numbers: every line sits inside the page and reads clearly against the backdrop, and at 8 × 10 inches the cover now prints at over 500 dpi.':
+    '마지막으로 숫자로 확인했습니다. 모든 줄이 지면 안에 있고 배경 위에서 또렷이 읽히며, 이제 표지가 8 × 10인치에서 500 dpi 넘게 인쇄됩니다.',
+  'An album cover': '앨범 커버',
+  'Our band SALT STATIC needs the cover for the new record, Low Tide Hymns. Use this portrait, make it graphic: two-tone, a printed texture, bold type, square for the streaming services and the vinyl.':
+    '저희 밴드 SALT STATIC의 새 음반 Low Tide Hymns의 커버가 필요해요. 이 인물 사진으로 그래픽하게 만들어 주세요. 두 가지 색, 인쇄한 질감, 굵은 글자, 스트리밍 서비스와 바이닐에 맞는 정사각형으로요.',
+  'Opening the portrait: a man in profile, white roll-neck, against a plain white wall.':
+    '인물 사진을 엽니다. 흰 터틀넥을 입은 남자의 옆모습이 무지 흰 벽 앞에 있습니다.',
+  'Cropped square for the streaming services and the sleeve, with room above his head and his shoulders running off the bottom edge.':
+    '스트리밍 서비스와 슬리브에 맞게 정사각형으로 자릅니다. 머리 위에 여유를 두고, 어깨는 아래 가장자리 밖으로 이어지게 합니다.',
+  'Two-tone': '투톤',
+  "A gradient map turns the photo into the record's colours: deep navy in the shadows, a hot coral through the middle and pale peach in the light.":
+    '그라데이션 맵으로 사진을 음반의 색으로 바꿉니다. 섀도는 깊은 남색, 중간은 강렬한 코럴, 밝은 곳은 옅은 피치입니다.',
+  'A printed backdrop': '인쇄한 듯한 배경',
+  'The white wall becomes solid coral with a fine halftone of darker dots on its own layer, masked to the background so he stays clean, like a screen-printed sleeve.':
+    '흰 벽은 단색 코럴이 되고, 따로 둔 레이어에 더 짙은 망점의 고운 하프톤을 배경으로 마스크해 얹어 인물은 깨끗하게 둡니다. 실크스크린으로 찍은 슬리브처럼 보입니다.',
+  "A big mustard sun goes behind his head on the background's mask, so his profile cuts across it.":
+    '배경의 마스크 위로 머리 뒤에 커다란 머스터드색 해를 넣어, 옆얼굴이 그 해를 가로지르게 합니다.',
+  'Bold type': '굵은 글자',
+  "The band's name goes over the top of the sun in Anton, a tall condensed face, bent into an arc that follows the circle, in the navy of his hair; the record's title sits small and widely spaced in the corner.":
+    '밴드 이름은 키가 큰 좁은 서체 Anton으로 해 위쪽에 얹고, 원을 따라 호로 휘어 머리카락의 남색으로 칠합니다. 음반 제목은 구석에 작고 넓게 띄워 둡니다.',
+  'Print grain': '인쇄 입자',
+  'Fine grain over everything, so the flat colours feel printed on a sleeve rather than drawn on a screen.':
+    '전체에 고운 입자를 얹어, 평평한 색이 화면에 그린 것이 아니라 슬리브에 인쇄한 것처럼 느껴지게 합니다.',
+  'Checking it in numbers before it goes out.':
+    '내보내기 전에 숫자로 확인합니다.',
+  'Look: two lines to move': '확인: 옮길 줄 두 개',
+  "The check found the band's name 2.5% from the top edge, too close for a sleeve's trim, so it comes down a little; and the small title at 2.9:1 against the dots, so it turns cream, a touch larger, into the clear corner on the right. The name crossing the sun is meant.":
+    '확인해 보니 밴드 이름이 위 가장자리에서 2.5%로 슬리브 재단선에 너무 가까워서 조금 내립니다. 작은 제목은 망점 위에서 2.9:1이라 크림색으로 바꾸고 조금 키워 오른쪽의 빈 구석으로 옮깁니다. 이름이 해를 가로지르는 것은 의도입니다.',
+  'Big enough for the stores': '스토어에 맞는 크기',
+  'Distributors ask for at least 3000 × 3000 px; the photo is 2400. The upscale model draws it twice as large with real detail, and the type and dots are drawn again at the new size.':
+    '유통사는 최소 3000 × 3000 px을 요구하는데 사진은 2400입니다. 업스케일 모델이 실제 디테일을 그리며 2배로 키우고, 글자와 망점은 새 크기로 다시 그립니다.',
+  'Checked again: the name clears the edge, the title reads in its corner, and at 4800 px the cover prints at 400 dpi on a 12-inch sleeve. The only thing left is the name over the sun, which is the design.':
+    '다시 확인했습니다. 이름은 가장자리에서 떨어졌고, 제목은 구석에서 읽히며, 4800 px이라 12인치 슬리브에 400 dpi로 인쇄됩니다. 남은 것은 해 위의 이름뿐인데, 그것이 디자인입니다.',
+  'A home magazine spread': '인테리어 잡지 펼침면',
+  "We're Quiet Rooms, a small home magazine. Lay out a two-page A4 spread for this flat in Lisbon: the photo on the left page, the story on the right, colors taken from the room. It goes to print, so a PDF.":
+    '저희는 작은 인테리어 잡지 Quiet Rooms예요. 리스본의 이 집으로 A4 두 쪽 펼침면을 짜 주세요. 왼쪽 쪽에는 사진, 오른쪽에는 기사를 넣고, 색은 방에서 가져와 주세요. 인쇄할 거라 PDF로 주세요.',
+  'The spread': '펼침면',
+  "Two A4 pages side by side at 200 ppi, named 48 and 49, on a warm paper color. The room's photo fills page 48 to the edges.":
+    'A4 두 쪽을 200 ppi로 나란히 놓고 48, 49로 이름 붙인 뒤 따뜻한 종이색을 깝니다. 방 사진은 48쪽을 끝까지 채웁니다.',
+  'Colors from the room': '방에서 가져온 색',
+  "The eyedropper on the photo itself: the shelf's oak, the walnut of the throw's shadow, the olive of the pots, the sand of the wall, kept as four global swatches in a 'Room' group.":
+    "사진 위에서 바로 스포이트로 색을 뽑습니다. 선반의 오크, 담요 그늘의 월넛, 화분의 올리브, 벽의 모래색을 'Room' 그룹의 전역 견본 넷으로 둡니다.",
+  "A spaced olive kicker, 'Room to breathe' in DM Serif Display, an italic standfirst in Lora, an oak rule, and folios with the photo credit on both pages.":
+    "넓게 띄운 올리브색 머리글, DM Serif Display로 쓴 'Room to breathe', Lora 기울임꼴의 리드문, 오크색 괘선, 그리고 두 쪽 모두에 사진 출처를 단 쪽 번호를 넣습니다.",
+  'The story': '기사',
+  'The story set in Lora, 9.7 pt on 14.5, in a first column threaded into a second, as Illustrator threads text: it runs on wherever the first one ends.':
+    '기사는 Lora 9.7 pt, 행간 14.5로 첫 단에 짜고, 일러스트레이터의 텍스트 연결처럼 둘째 단으로 이어, 첫 단이 끝나는 곳부터 계속 흐르게 합니다.',
+  'Paragraph styles': '단락 스타일',
+  "Named styles, as Photoshop's: 'Body' with space after each paragraph, 'Crosshead' in olive Montserrat capitals with room above, and a 'Lead-in' character style on the opening words.":
+    "포토샵처럼 이름 있는 스타일을 둡니다. 단락마다 뒤에 공백을 둔 'Body', 위에 여백을 둔 올리브색 Montserrat 대문자의 'Crosshead', 그리고 첫 낱말에 'Lead-in' 문자 스타일을 씁니다.",
+  'Pull quote': '인용구',
+  "Her line, in olive DM Serif, set into the second column with Text Wrap: the story's lines step around it.":
+    '그녀의 한 줄을 올리브색 DM Serif로 둘째 단에 넣고 텍스트 감싸기를 겁니다. 기사의 줄이 그 둘레를 비켜 갑니다.',
+  'Look again': '다시 보기',
+  "Looking at the page: 'A corner for reading' was stranded at the foot of the first column, its paragraph in the next. The column made a line shorter carries the heading over; the quote's box fitted to its two lines.":
+    "쪽을 살펴보니 'A corner for reading'이 첫 단 맨 아래에 홀로 남고, 그 단락은 다음 단에 있습니다. 단을 한 줄 짧게 해 제목을 넘기고, 인용구의 상자는 두 줄에 맞춥니다.",
+  'Checked by its numbers: nothing past its frame, nothing over the type, every line readable on its paper.':
+    '숫자로 확인했습니다. 틀을 넘는 것도, 글자를 가리는 것도 없고, 모든 줄이 종이 위에서 잘 읽힙니다.',
+  'Print PDF': '인쇄용 PDF',
+  'Exported as a PDF of two A4 pages, 210 × 297 mm, one per artboard: the type as vector outlines, the photo at full resolution.':
+    'A4 두 쪽(210 × 297 mm)의 PDF로, 아트보드마다 한 쪽씩 내보냈습니다. 글자는 벡터 윤곽으로, 사진은 원래 해상도로 들어갑니다.',
+  'A 3D esports logo': '3D e스포츠 로고',
+  'Our esports team VOLT needs a logo: a shield with a lightning bolt and the name, then a 3D version with a glow for the stream overlay. Give me the overlay as a PNG with a clear background.':
+    '저희 e스포츠 팀 VOLT의 로고가 필요해요. 번개가 들어간 방패와 팀 이름, 그리고 방송 오버레이에 쓸 빛나는 3D 버전까지요. 오버레이는 배경이 투명한 PNG로 주세요.',
+  'A clear canvas': '투명한 캔버스',
+  'A 1600 px square with a clear background, so the overlay file can sit over any stream.':
+    '배경이 투명한 1600 px 정사각형을 만듭니다. 오버레이 파일을 어떤 방송 화면 위에도 올릴 수 있습니다.',
+  'The flat logo': '평면 로고',
+  'First the flat logo: a heater shield drawn with the pen in electric blue, a yellow bolt across it, VOLT under it in Anton; a dark navy backdrop behind it only to judge it on.':
+    '먼저 평면 로고입니다. 펜으로 일렉트릭 블루의 방패를 그리고, 그 위를 가로지르는 노란 번개와 아래에 Anton으로 쓴 VOLT를 넣습니다. 뒤의 짙은 남색 배경은 로고를 가늠하려고만 둡니다.',
+  'Into 3D': '3D로',
+  '3D and Materials: the shield extruded with a rounded bevel and the bolt mapped onto its front with Map Art, so the bolt stays its own editable shape. The name is turned into outlines and extruded with a classic bevel at the same angle and light, so they read as one object.':
+    '3D 및 재질: 방패를 둥근 경사로 돌출시키고, 번개는 아트 매핑으로 앞면에 입혀 따로 고칠 수 있는 도형으로 남깁니다. 이름은 윤곽선으로 바꿔 같은 각도와 빛에서 클래식 경사로 돌출시켜, 하나의 물체처럼 보이게 합니다.',
+  "An electric-blue outer glow round the whole logo, on the logo's layer at normal blend, so in the overlay file it stays a soft light of its own over the stream.":
+    '로고 전체에 일렉트릭 블루의 외부 광선을 로고 레이어에 표준 블렌드로 겁니다. 그래서 오버레이 파일에서도 방송 화면 위에 자기만의 부드러운 빛으로 남습니다.',
+  'Checked by its numbers: nothing is cut off at the edges and nothing overlaps; the logo uses the blue, the yellow and the white of the name.':
+    '숫자로 확인했습니다. 가장자리에서 잘린 것도, 겹친 것도 없고, 로고에는 파란색과 노란색, 이름의 흰색이 쓰였습니다.',
+  'Backdrop off': '배경 끄기',
+  'The navy backdrop was only there to judge the logo on; it is hidden, so what is left is the logo and its glow on clear.':
+    '남색 배경은 로고를 가늠하려고 둔 것이라 숨깁니다. 이제 투명한 바탕 위에 로고와 그 빛만 남습니다.',
+  'Overlay file': '오버레이 파일',
+  "Saved as a PNG with a clear background: the 3D faces, the bevels and the glow's soft edge kept, ready to drop over the stream.":
+    '배경이 투명한 PNG로 저장했습니다. 3D 면과 경사, 빛의 부드러운 가장자리가 그대로 남아 방송 화면 위에 바로 올릴 수 있습니다.',
+  'The brand on a takeout box': '포장 상자 위의 브랜드',
+  'Our noodle bar Kettle & Knot is launching takeaway. Put the brand on this plain kraft box so it looks printed, front and side, for the menu site and to show the printer.':
+    '저희 국수 가게 Kettle & Knot이 포장 판매를 시작해요. 이 무지 크라프트 상자의 앞면과 옆면에 브랜드를 인쇄한 것처럼 넣어 주세요. 메뉴 사이트에 쓰고 인쇄소에도 보여 줄 거예요.',
+  'Open the box': '상자 사진 열기',
+  'Opening your photo: a plain kraft takeout box with a wire handle, shot on a pale grey table, the front face turned to us and one side in shade.':
+    '사진을 엽니다. 철사 손잡이가 달린 무지 크라프트 포장 상자가 옅은 회색 테이블 위에 있고, 앞면은 이쪽을 향하며 옆면 하나는 그늘져 있습니다.',
+  'The front label': '앞면 라벨',
+  "The label is laid out flat on one spot of the picture, the shape of the front face: a red seal with K&K, the name in Oswald, the line and the year small under it. Then that spot, the layer's own area as in a smart object, is pinned to the face's four corners in perspective, and the layer multiplies onto the kraft so the board's fibres and shading show through the ink.":
+    '라벨은 그림의 한 곳에 앞면 모양대로 평평하게 짭니다. K&K가 든 빨간 인장, Oswald로 쓴 이름, 그 아래 작게 한 줄과 연도입니다. 그다음 고급 개체처럼 그 레이어만의 영역인 그곳을 앞면의 네 모서리에 원근으로 고정하고, 레이어를 크라프트 위에 곱하기로 얹어 판지의 섬유와 음영이 잉크 사이로 비치게 합니다.',
+  'The side': '옆면',
+  "The side face gets one line running up it, HOT · FRESH · HAND-PULLED, laid out the same way and pinned to that face's corners, which lean much harder away from us.":
+    '옆면에는 면을 따라 올라가는 한 줄, HOT · FRESH · HAND-PULLED를 같은 방식으로 짜서 그 면의 모서리에 고정합니다. 이 면은 훨씬 크게 기울며 멀어집니다.',
+  'Warm it': '따뜻하게',
+  'The table and wall lean cold blue next to the kraft, so I warm the whole picture a little and lift the contrast so the box reads as the warm thing in a calm room.':
+    '크라프트 옆에서 테이블과 벽이 차가운 파란빛을 띠므로, 사진 전체를 조금 따뜻하게 하고 대비를 올려 차분한 공간 속에서 상자가 따뜻하게 돋보이게 합니다.',
+  'Crop for the menu': '메뉴용 자르기',
+  "Then a 4:5 crop round the box for the menu site's product tiles. The labels stay on the box's faces: the crop changes the frame, not where they sit.":
+    '그다음 메뉴 사이트의 상품 타일에 맞게 상자 둘레를 4:5로 자릅니다. 라벨은 상자 면에 그대로 붙어 있습니다. 자르기는 프레임을 바꿀 뿐 라벨의 자리는 바꾸지 않습니다.',
+  "I check the result by its numbers, reading each line where it lands on the box. Nothing overlaps and the name reads, but the small lines don't: the red tagline is only 1.3:1 on this mid-brown kraft, the year 3.4:1, the side line 2.8:1. Small red type on kraft is the classic trap; on press it would come out muddy.":
+    '결과를 숫자로 확인하며, 줄마다 상자 위에 놓인 자리에서 읽어 봅니다. 겹친 것은 없고 이름은 잘 읽히지만 작은 줄은 그렇지 않습니다. 빨간 태그라인은 이 중간 갈색 크라프트 위에서 1.3:1, 연도는 3.4:1, 옆면 줄은 2.8:1뿐입니다. 크라프트 위의 작은 빨간 글자는 흔한 함정이라, 인쇄하면 탁하게 나옵니다.',
+  'Fix the small lines': '작은 줄 고치기',
+  'On kraft, small type needs the darkest ink and a little more size. The tagline and the year move to the near-black ink of the name, set in its condensed face and larger, so they read without crowding it, and the side line goes to the same ink. Red stays only on the seal, which is big enough to carry it.':
+    '크라프트 위의 작은 글자에는 가장 진한 잉크와 조금 더 큰 크기가 필요합니다. 태그라인과 연도를 이름과 같은 검정에 가까운 잉크로 바꾸고 이름의 좁은 서체로 더 크게 짜서, 이름을 답답하게 하지 않으면서 읽히게 합니다. 옆면 줄도 같은 잉크로 바꿉니다. 빨강은 그 색을 감당할 만큼 큰 인장에만 남깁니다.',
+  'Checked again: every line now reads where it sits on the box, and nothing overlaps or crowds the edges of the faces. The labels are still live type on their own layers, flat as designed, so the artwork can go to the printer as it is.':
+    '다시 확인했습니다. 이제 모든 줄이 상자 위 제자리에서 읽히고, 겹치거나 면의 가장자리에 붙은 것도 없습니다. 라벨은 여전히 자기 레이어에서 디자인한 그대로 평평한, 고칠 수 있는 글자라 작업물을 그대로 인쇄소에 보낼 수 있습니다.',
+  'A pencil portrait as a tour poster': '연필 초상화로 만든 투어 포스터',
+  'This is my pencil portrait. Our band wants it as the tour poster, screen printed in three inks, and the printer needs a vector file. Keep it looking like my drawing.':
+    '제 연필 초상화예요. 저희 밴드가 이걸 투어 포스터로 쓰고 싶어 해요. 잉크 세 가지로 실크스크린 인쇄를 하는데, 인쇄소에서 벡터 파일이 필요하대요. 제 그림 느낌은 그대로 살려 주세요.',
+  'Opening your scan: a shaded pencil portrait on a sketchbook page, photographed at an angle, with the rings at the top and a grey cast on the paper.':
+    '스캔을 엽니다. 스케치북 한 장에 음영을 넣은 연필 초상화이고, 비스듬히 찍혀 위쪽에 스프링이 보이며 종이에 회색 기운이 돕니다.',
+  'Straighten the page': '페이지 바로 세우기',
+  "The page leans about 8°. I level it along the sketchbook's top edge, as with the ruler tool, and crop off the empty corners the turn leaves.":
+    '페이지가 8° 정도 기울어 있습니다. 눈금자 도구처럼 스케치북 위쪽 가장자리를 따라 수평을 맞추고, 돌리면서 생긴 빈 모서리를 잘라 냅니다.',
+  'Crop to the drawing': '그림에 맞춰 자르기',
+  'A square crop round the portrait, losing the rings and the page edge; the hair runs off the sides, as it will on the poster.':
+    '초상화 둘레를 정사각형으로 잘라 스프링과 페이지 가장자리를 덜어 냅니다. 머리카락은 포스터에서처럼 양옆 밖으로 이어집니다.',
+  'Poster shape': '포스터 비율',
+  "Then the poster's shape: the canvas grows to 4:5 below the drawing, leaving a band of paper at the foot for the band's name and the date.":
+    '그다음 포스터 비율입니다. 그림 아래로 캔버스를 4:5까지 늘려, 밴드 이름과 날짜를 넣을 종이 띠를 아래에 남깁니다.',
+  'Clean the scan': '스캔 정리',
+  "Before tracing, the scan becomes clean ink on white: the paper's grey taken out, the paper set to white and the pencil darker, and the pencil's grain smoothed so the trace follows your strokes instead of every speck of graphite.":
+    '추적하기 전에 스캔을 흰 종이 위의 깨끗한 잉크로 만듭니다. 종이의 회색을 빼고, 종이는 흰색으로, 연필은 더 진하게 하며, 연필의 결을 매끄럽게 해서 추적이 흑연 티끌 하나하나가 아니라 그린 선을 따라가게 합니다.',
+  'Trace to vector': '벡터로 추적',
+  "Image Trace turns the drawing into flat vector shapes in four tones, paper, light, mid and dark, one compound path each, the way a screen printer separates a drawing into inks. The strokes keep the drawing's hand.":
+    '이미지 추적으로 그림을 종이, 밝은 톤, 중간 톤, 어두운 톤의 네 가지 평평한 벡터 모양으로 바꿉니다. 톤마다 복합 패스 하나씩이고, 실크스크린 인쇄소가 그림을 잉크별로 나누는 방식과 같습니다. 선에는 그린 손맛이 그대로 남습니다.',
+  'Paper is the stock': '종이는 용지 색으로',
+  "The paper isn't an ink, so I take the traced paper shape out and put a cream stock color under the drawing as its own layer: the file now holds only the inks, over the paper they print on.":
+    '종이는 잉크가 아니므로 추적한 종이 모양을 빼고, 그림 아래에 크림색 용지 색을 별도 레이어로 깝니다. 이제 파일에는 인쇄될 종이 위의 잉크만 남습니다.',
+  'Three inks': '잉크 세 가지',
+  'Recolor Artwork maps the light, mid and dark tones to three inks, coral, deep teal and navy, so the poster prints as three screens on cream stock.':
+    '아트워크 다시 칠하기로 밝은 톤, 중간 톤, 어두운 톤을 코럴, 딥 틸, 네이비 세 잉크에 맞춰, 포스터가 크림색 용지 위에 판 세 장으로 인쇄되게 합니다.',
+  'The type': '글자',
+  'In the band at the foot: SALT STATIC in Anton, wide-spaced in the navy ink, and the tour line under it in Montserrat in the teal, so the type prints with the same screens and adds no fourth ink.':
+    '아래 띠에 SALT STATIC을 Anton으로 넓게 띄워 네이비 잉크로 넣고, 그 아래 투어 문구를 Montserrat로 틸 잉크로 넣습니다. 글자도 같은 판으로 인쇄되어 네 번째 잉크가 생기지 않습니다.',
+  'Checked by its numbers: the type sits clear of the drawing and the edges, both lines read on the cream, and the only colors are the stock and the three inks.':
+    '숫자로 확인했습니다. 글자는 그림과 가장자리에서 떨어져 있고, 두 줄 모두 크림색 위에서 잘 읽히며, 색은 용지 색과 잉크 세 가지뿐입니다.',
+  'Vector file for the printer': '인쇄소에 보낼 벡터 파일',
+  'The printer gets a PDF/X-4 with no pixels in it: the stock, the three inks and the type are all vector paths, so it prints sharp at any poster size from this one file, and each ink is a flat color to separate onto its own screen.':
+    '인쇄소에는 픽셀이 하나도 없는 PDF/X-4를 보냅니다. 용지 색, 잉크 세 가지, 글자가 모두 벡터 패스라 이 파일 하나로 어떤 포스터 크기에서도 선명하게 인쇄되고, 잉크마다 평평한 단색이라 각자의 판으로 분리됩니다.',
+  'A double-exposure book cover': '이중 노출 책 표지',
+  'Design the cover for our novel The Quiet Woods: a double exposure of this profile portrait and the misty forest, on a pale paper cover, the title in a quiet serif.':
+    '우리 소설 The Quiet Woods의 표지를 디자인해 주세요. 이 옆모습 인물 사진과 안개 낀 숲을 이중 노출로 겹치고, 연한 종이 표지에 제목은 차분한 세리프로 넣어 주세요.',
+  'Opening the profile portrait: black and white, her hair long and dark against a grey wall.':
+    '옆모습 인물 사진을 엽니다. 흑백이고, 길고 어두운 머리카락이 회색 벽 앞에 있습니다.',
+  'Open the forest': '숲 사진 열기',
+  'Opening the misty forest: dark pines rising out of low cloud. It goes inside her silhouette.':
+    '안개 낀 숲 사진을 엽니다. 낮은 구름 위로 어두운 소나무가 솟아 있습니다. 이 숲이 그녀의 실루엣 안에 들어갑니다.',
+  'Pale paper': '연한 종이',
+  "The grey wall becomes the cover's pale paper: a cream fill on a layer masked to the background by the model, so her hair keeps its fine edges against it.":
+    '회색 벽은 표지의 연한 종이가 됩니다. 모델이 배경으로 마스크한 레이어에 크림색 채우기를 넣어, 머리카락의 고운 가장자리가 그대로 남습니다.',
+  'The forest inside her': '그녀 안의 숲',
+  'The forest goes in on a layer that screens it over her: the dark pines show through her hair and shoulders, the white mist fades into her. Its live mask is her silhouette from the subject model, minus her face from the people model, so her profile stays clear.':
+    '숲을 스크린으로 그녀 위에 얹는 레이어에 넣습니다. 어두운 소나무는 머리카락과 어깨 사이로 비치고, 흰 안개는 그녀 안으로 스며듭니다. 살아 있는 마스크는 피사체 모델이 찾은 실루엣에서 사람 모델이 찾은 얼굴을 뺀 것이라, 옆얼굴은 깨끗하게 남습니다.',
+  'Fade into the paper': '종이로 스며들기',
+  'Her sweater dissolves downward into the paper with a cream fill on a gradient mask, so the figure floats on the cover.':
+    '그라디언트 마스크를 건 크림색 채우기로 스웨터가 아래로 갈수록 종이에 녹아들게 해, 인물이 표지 위에 떠 있게 합니다.',
+  'One palette': '하나의 색감',
+  'A colour grade ties the two photos into one: deep pine green in the shadows, a soft moss in the midtones and a warm cream in the highlights, matching the paper.':
+    '컬러 그레이딩으로 두 사진을 하나로 묶습니다. 섀도에는 짙은 소나무 초록, 중간 톤에는 부드러운 이끼색, 하이라이트에는 종이와 맞는 따뜻한 크림색을 넣습니다.',
+  'Set the title': '제목 넣기',
+  'The title goes in the open paper above her head in Cormorant Garamond, a light serif that keeps the cover quiet, the same deep green as the pines; A NOVEL sits small and widely spaced at the foot.':
+    '제목은 머리 위 빈 종이에, 표지를 차분하게 지키는 가는 세리프 Cormorant Garamond로, 소나무와 같은 짙은 초록으로 넣습니다. 맨 아래에는 A NOVEL을 작고 넓게 띄워 둡니다.',
+  'A last look in numbers: both lines of type sit inside the cover, clear of the picture, and read clearly against the paper.':
+    '마지막으로 숫자로 확인했습니다. 두 줄의 글자 모두 표지 안에서 그림과 떨어져 있고, 종이 위에서 또렷하게 읽힙니다.',
+  'A concert flyer for print': '인쇄용 공연 전단',
+  "We run a free summer concert at the old pier lighthouse. Make an A5 flyer for the print shop with this photo: the name big, the date, the line-up and the details in two columns, and a 'free entry' badge. They want a PDF/X-4 with 3 mm bleed.":
+    "옛 부두 등대에서 무료 여름 공연을 열어요. 이 사진으로 인쇄소에 보낼 A5 전단을 만들어 주세요. 이름은 크게, 날짜, 출연진과 안내는 두 단으로, 그리고 'free entry' 배지도요. 인쇄소는 3 mm 도련이 있는 PDF/X-4를 원해요.",
+  'The page and the photo': '쪽과 사진',
+  'An A5 page at 300 ppi with 3 mm bleed on every side, a two-column grid 8 mm inside the trim, and the lighthouse photo placed in a frame that runs out to the bleed at the top.':
+    '300 ppi의 A5 쪽에 사방 3 mm 도련을 두고, 재단선 8 mm 안쪽에 두 단 격자를 잡은 뒤, 등대 사진을 위쪽 도련까지 이어지는 프레임에 넣습니다.',
+  'The name and the date': '이름과 날짜',
+  'The name set big in Playfair Display, deep navy against the pale sky; a spaced kicker above it; the date, time and place in Montserrat capitals under the photo, with a short amber rule.':
+    '이름은 Playfair Display로 크게, 옅은 하늘을 배경으로 짙은 남색으로 씁니다. 그 위에 넓게 띄운 작은 윗글을, 사진 아래에는 Montserrat 대문자로 날짜와 시간, 장소를 넣고 짧은 앰버색 선을 긋습니다.',
+  'The story in two columns': '두 단의 본문',
+  'The copy as one story in Lora: it fills the left column and runs on into the right one (threaded text). The line-up gets an amber subhead and bold times, and each paragraph a little space before it.':
+    '본문은 Lora로 쓴 하나의 이야기로, 왼쪽 단을 채우고 오른쪽 단으로 이어집니다(연결된 텍스트). 출연진에는 앰버색 소제목과 굵은 시간을 주고, 단락마다 앞에 공백을 조금 둡니다.',
+  'The badge': '배지',
+  "A round amber 'Free entry' badge across the gutter, with text wrap on: the lines of both columns step round it instead of running under it.":
+    "단 사이 여백에 걸쳐 둥근 앰버색 'Free entry' 배지를 두고 텍스트 감싸기를 켭니다. 두 단의 줄이 배지 아래로 지나가지 않고 그 둘레를 돌아갑니다.",
+  'The foot': '하단',
+  'A navy band out to the bleed at the foot, with the address and what to know in one line.':
+    '하단에 도련까지 이어지는 남색 띠를 두고, 주소와 알아 둘 것을 한 줄에 넣습니다.',
+  "Checked by its numbers: 76 letters of the story don't fit; the last lines are overset and would not print. Nothing else is wrong.":
+    '숫자로 확인했습니다. 본문의 76글자가 들어가지 않아 마지막 줄들이 넘쳐서 인쇄되지 않습니다. 그 밖에는 문제가 없습니다.',
+  'Make it fit': '본문 맞추기',
+  'Leading a touch tighter (1.38) and both columns taken down to 4 mm above the band. The story now ends on its last line, and the check comes back clean.':
+    '행간을 조금 좁히고(1.38) 두 단을 띠 위 4 mm까지 내립니다. 이제 본문이 마지막 줄에서 끝나고, 확인에도 문제가 없습니다.',
+  'PDF/X-4 for the printer': '인쇄소용 PDF/X-4',
+  'Saved as PDF/X-4: the type and shapes as vectors, the photo as an image, sRGB with the output intent set, the trim box 3 mm inside the bleed.':
+    'PDF/X-4로 저장했습니다. 글자와 도형은 벡터로, 사진은 그림으로 들어가고, sRGB에 출력 의도를 설정했으며, 재단 상자는 도련보다 3 mm 안쪽입니다.',
+  'One post per trip': '여행마다 게시물 하나',
+  "We're a small travel company, Wander Lines. Our spring campaign needs one Instagram post per trip: Paris, the desert, the forest cabins and the city nights, each with its own photo, name and price. Same design for all four, and check they all read well.":
+    '저희는 작은 여행사 Wander Lines예요. 봄 캠페인에 여행마다 인스타그램 게시물이 하나씩 필요해요. 파리, 사막, 숲속 오두막, 도시의 밤이고, 각각 자기 사진과 이름, 가격이 들어가요. 네 개 모두 같은 디자인으로 만들고, 모두 잘 읽히는지도 확인해 주세요.',
+  'The template': '템플릿',
+  "A 1080 × 1350 post: the trip's photo over the top two thirds, fading into a navy panel for the words. The four trip photos are opened beside it.":
+    '1080 × 1350 게시물입니다. 위쪽 3분의 2는 여행 사진이고, 아래로 갈수록 글이 들어갈 남색 판으로 녹아듭니다. 여행 사진 네 장을 옆에 열어 둡니다.',
+  'The words': '글',
+  "The brand in spaced capitals at the top; on the panel a sun-yellow kicker, the trip's name in DM Serif Display, the price line, and a yellow 'Book by 31 May' button.":
+    "맨 위에는 넓게 띄운 대문자로 브랜드를, 판 위에는 햇살 같은 노란색의 작은 머리글, DM Serif Display로 쓴 여행 이름, 가격 줄, 노란 'Book by 31 May' 버튼을 넣습니다.",
+  'Make it a template': '템플릿으로 만들기',
+  "Three variables, as Photoshop's Image › Variables: the photo is a picture variable, the name and price text variables. Your trip sheet pasted in makes a data set a row; here the desert one is applied.":
+    '포토샵의 이미지 › 변수처럼 변수 세 개를 둡니다. 사진은 그림 변수, 이름과 가격은 텍스트 변수입니다. 붙여 넣은 여행 표는 한 줄이 데이터 세트 하나가 되고, 여기에는 사막 세트를 적용했습니다.',
+  'Check every version': '모든 버전 확인',
+  'Each data set applied in turn and checked by its numbers: on three of the four the white brand name sits on a bright sky, at 1.2 to 2 to 1 contrast, too faint to read.':
+    '데이터 세트를 차례로 적용하며 숫자로 확인했습니다. 네 개 중 세 개에서 흰색 브랜드 이름이 밝은 하늘 위에 있어, 대비가 1.2:1에서 2:1밖에 되지 않아 읽기에는 너무 옅습니다.',
+  'Shade the name': '이름 뒤에 그늘',
+  'A soft navy shade down from the top edge, under the brand and over the photo, the same in every version: the sky still shows through it.':
+    '위쪽 가장자리에서 내려오는 부드러운 남색 그늘을 브랜드 아래, 사진 위에 모든 버전에 똑같이 넣습니다. 그 사이로 하늘은 여전히 비칩니다.',
+  'All four versions checked again: nothing to fix, every line of type reads on its photo.':
+    '네 버전을 다시 확인했습니다. 고칠 것이 없고, 모든 글자가 그 사진 위에서 잘 읽힙니다.',
+  'Exported as Data Sets as Files: four 1080 × 1350 PNGs in one ZIP, one per trip, each named after its data set.':
+    '데이터 세트를 파일로 내보냈습니다. 여행마다 하나씩, 데이터 세트 이름을 붙인 1080 × 1350 PNG 네 개가 ZIP 하나에 담깁니다.',
+  'A year in coffee, in charts': '그래프로 본 커피의 한 해',
+  "Here are our 2026 numbers from the spreadsheet: 184,250 cups in total, cups by month, where the beans came from, and oat milk's share by quarter. Make an Instagram infographic for our year in coffee, in our colors: espresso brown, burnt orange and teal on cream.":
+    '스프레드시트에 있는 2026년 숫자예요. 모두 184,250잔, 월별 잔 수, 원두 산지, 분기별 오트 밀크 비율이요. 우리 커피의 한 해를 담은 인스타그램 인포그래픽을 우리 색으로 만들어 주세요. 크림색 바탕에 에스프레소 브라운, 번트 오렌지, 틸이에요.',
+  'A post to fill': '채울 게시물',
+  "An Instagram portrait post, 1080 × 1350, on a warm cream like the cafés' cups.":
+    '카페 컵처럼 따뜻한 크림색으로 인스타그램 세로 게시물(1080 × 1350)을 만듭니다.',
+  "OUR 2026 IN COFFEE in Archivo Black across the top, the roaster's name under it in wide-spaced burnt orange, and the handle at the foot.":
+    '위쪽 가득 Archivo Black으로 OUR 2026 IN COFFEE를 넣고, 그 아래에 로스터리 이름을 번트 오렌지로 넓게 띄워 넣고, 맨 아래에는 계정 이름을 둡니다.',
+  'The big number': '큰 숫자',
+  "The year's headline number first, 184,250 in burnt orange as large as the width allows, with what it counts beside it.":
+    '먼저 한 해를 대표하는 숫자 184,250을 번트 오렌지로 폭이 허락하는 만큼 크게 넣고, 무엇을 센 숫자인지 옆에 적습니다.',
+  'Cups a month': '월별 잔 수',
+  'The months go in as a column graph straight from the pasted sheet: a value over every column, written as typed, so September reads 16.0 like the rest, and the axis in four even steps.':
+    '붙여 넣은 표에서 바로 월별 세로 막대 그래프를 만듭니다. 막대마다 위에 값을 입력한 그대로 적어 9월도 다른 달처럼 16.0으로 읽히고, 축은 고른 네 칸입니다.',
+  'Where the beans came from': '원두 산지',
+  "The origins as a pie in the brand's colors, each share written on its wedge; on the dark brown and teal wedges the numbers turn white so they read.":
+    '산지는 브랜드 색의 파이 그래프로 그리고, 조각마다 비율을 적습니다. 진한 브라운과 틸 조각에서는 숫자가 흰색으로 바뀌어 잘 읽힙니다.',
+  'Oat milk': '오트 밀크',
+  "Oat milk's share as a teal line rising quarter by quarter, its axis set by hand from 0 to 40% so the climb isn't exaggerated.":
+    '오트 밀크 비율은 분기마다 올라가는 틸색 선으로 그립니다. 오름세가 부풀려 보이지 않도록 축을 0부터 40%까지 직접 정합니다.',
+  'Checked by its numbers: nothing runs out of its box or crowds an edge and nothing covers anything, but four small lines are too faint for their size: the orange roaster line reads at 3:1 and the grey section labels at 4.4:1, where small type needs 4.5:1.':
+    '숫자로 확인했습니다. 상자를 넘치거나 가장자리에 붙은 것도, 무언가를 가리는 것도 없지만, 작은 글 네 줄이 크기에 비해 너무 옅습니다. 주황색 로스터리 줄은 3:1, 회색 섹션 라벨은 4.4:1인데, 작은 글자는 4.5:1이 필요합니다.',
+  'Deepen the small type': '작은 글자 진하게',
+  'The lines the check named go a shade deeper in the same families: the orange line to a deep rust (5:1), the labels to a darker taupe (5.2:1). The big number keeps its bright orange; at its size 3:1 is plenty.':
+    '확인에서 짚은 줄을 같은 계열에서 한 단계 진하게 바꿉니다. 주황색 줄은 짙은 녹슨 색(5:1)으로, 라벨은 더 어두운 토프(5.2:1)로 바꿉니다. 큰 숫자는 밝은 주황을 그대로 둡니다. 그 크기에서는 3:1로 충분합니다.',
+  "Checked again: no findings. Every word reads on the cream, the graphs' numbers included.":
+    '다시 확인했습니다. 고칠 것이 없습니다. 그래프의 숫자까지 모든 글자가 크림색 위에서 잘 읽힙니다.',
+  'Ready to post': '게시 준비 완료',
+  "Saved at 1080 × 1350, Instagram's own portrait size, so it is posted as it is, not scaled.":
+    '인스타그램의 세로 크기 그대로 1080 × 1350으로 저장해, 줄어들지 않고 그대로 게시됩니다.',
+  'A repeat pattern for takeout paper': '포장지용 반복 패턴',
+  'Kettle & Knot needs a repeat pattern for its takeout paper and tote bags: little bowls of noodles, chopsticks, star anise, in our red, ink and kraft. Cream paper for the takeout, the colors reversed for the totes. The printer wants a seamless tile of each at 300 ppi.':
+    'Kettle & Knot의 포장지와 토트백에 쓸 반복 패턴이 필요해요. 작은 국수 그릇, 젓가락, 팔각을 저희 빨강, 먹색, 크라프트색으로요. 포장지는 크림색 종이에, 토트백은 색을 반대로 해 주세요. 인쇄소에서는 각각 300 ppi의 이음매 없는 타일을 원해요.',
+  'Two tiles': '타일 두 장',
+  'Two 2400 px square pages side by side, one per colorway; at 300 ppi each is an 8-inch tile.':
+    '2400 px 정사각형 페이지 두 장을 나란히, 배색마다 한 장씩 둡니다. 300 ppi에서 각각 8인치 타일입니다.',
+  'The motif': '모티프',
+  "The motif, drawn in vector: a red bowl cut from a circle, chopsticks lifting three noodles, steam, and star anise, scallion rings and dots spread round it. It sits on a 400 px square of the paper's color, so one repeat is exactly that square.":
+    '모티프를 벡터로 그립니다. 원에서 잘라 낸 빨간 그릇, 국수 세 가닥을 집어 올린 젓가락, 김, 그리고 둘레에 흩어진 팔각과 송송 썬 파, 점입니다. 종이 색의 400 px 정사각형 위에 있어서 반복 한 번이 정확히 그 정사각형입니다.',
+  'Reverse colorway': '반대 배색',
+  'For the totes, a copy on the second page with Recolor Artwork swapping red and cream: cream bowls on red, the ink and kraft kept.':
+    '토트백용으로 두 번째 페이지에 사본을 두고, 아트워크 다시 칠하기로 빨강과 크림색을 맞바꿉니다. 빨강 위에 크림색 그릇이 되고, 먹색과 크라프트색은 그대로입니다.',
+  'Make the patterns': '패턴 만들기',
+  'Each motif becomes a pattern swatch and fills its page, tiled brick by row, half a tile along, so the bowls never line up in columns. 2400 px holds six repeats across and three down exactly, so each page tiles seamlessly.':
+    '모티프마다 패턴 견본이 되어 그 페이지를 채웁니다. 행 단위 벽돌로 반 타일씩 어긋나게 놓아 그릇이 세로로 줄지어 서지 않습니다. 2400 px에 가로 여섯 번, 세로 세 번의 반복이 꼭 맞으므로 페이지마다 이음매 없이 이어집니다.',
+  'Name and resolution': '이름과 해상도',
+  'Each page is named for its colorway and the document is set to 300 ppi, so the files say they are 8 inches square.':
+    '페이지마다 배색 이름을 붙이고 문서를 300 ppi로 정해, 파일에 8인치 정사각형이라고 적히게 합니다.',
+  'Checked by its numbers: no findings, and only the four brand colors in the pages.':
+    '숫자로 확인했습니다. 문제는 없고, 페이지에는 브랜드 색 네 가지만 있습니다.',
+  'Tiles for the printer': '인쇄소에 보낼 타일',
+  'One export gives both tiles, a 2400 × 2400 PNG per colorway at 300 ppi; each repeats pixel for pixel every 400 px across and 800 px down, so it tiles with no seam at any size the printer runs.':
+    '한 번 내보내 두 타일을 받습니다. 배색마다 300 ppi의 2400 × 2400 PNG이고, 각각 가로 400 px, 세로 800 px마다 픽셀 하나까지 똑같이 반복되므로 인쇄소가 어떤 크기로 찍어도 이음매 없이 이어집니다.',
+  'Shop photos on white': '흰 배경의 상품 사진',
+  'I sell handmade mugs online as Hearth & Glaze. These are three phone shots on my table at home. The marketplace wants square photos on pure white, the product about 85% of the frame. Make all three match, and set it up so I can do the next batch myself.':
+    'Hearth & Glaze라는 이름으로 손으로 만든 머그를 온라인에서 팔아요. 이건 집 테이블에서 휴대폰으로 찍은 세 장이에요. 마켓에서는 순백 배경의 정사각형 사진에 상품이 화면의 85% 정도를 차지해야 한대요. 세 장을 똑같이 맞춰 주시고, 다음 묶음은 제가 직접 할 수 있게 준비해 주세요.',
+  'The shots': '사진 세 장',
+  'The three mugs opened, and a line-up sheet beside them that shows each listing photo as it changes: wood tables, a plant, a wall, all at different sizes.':
+    '머그 세 장을 열고, 그 옆에 상품 사진마다 바뀌는 모습을 보여 주는 정리 시트를 둡니다. 나무 테이블, 화분, 벽이 보이고 크기도 모두 다릅니다.',
+  'Record: start': '기록: 시작',
+  "An action named 'Shop listing, white' starts recording on the speckled mug: every edit from here is kept as a step to play on other photos.":
+    "점무늬 머그에서 '상품 사진, 흰 배경'이라는 액션의 기록을 시작합니다. 여기부터의 모든 편집이 다른 사진에서 재생할 단계로 남습니다.",
+  'Onto white': '흰 배경으로',
+  'The on-device model finds the mug and fills everything else with pure white; a soft contact shadow keeps it standing on the ground instead of floating.':
+    '기기의 모델이 머그를 찾아 나머지를 모두 순백으로 채웁니다. 부드러운 바닥 그림자가 머그를 떠 있지 않고 바닥에 서 있게 합니다.',
+  'Square, 85%': '정사각형, 85%',
+  'Center subject makes the frame a square around the mug with a 10% margin on every side, standing on the bottom margin so every mug sits on the same line.':
+    '피사체 가운데에 레이어가 머그 둘레로 모든 변에 10% 여백을 둔 정사각형 화면을 만들고, 아래 여백 위에 세워 모든 머그가 같은 선에 놓이게 합니다.',
+  'Sharp at full size': '원래 크기에서도 선명하게',
+  "Framed tight, this phone shot is only 1020 px square. Upscale 2× runs on the device and draws real glaze and speckle detail, so the 2000 px listing isn't a blurry stretch.":
+    '꽉 맞춰 자르니 이 휴대폰 사진은 1020 px 정사각형뿐입니다. 기기에서 도는 2× 업스케일이 유약과 점무늬의 디테일을 실제로 그려 내므로, 2000 px 상품 사진이 흐릿하게 늘린 그림이 되지 않습니다.',
+  'Keep the action': '액션 저장',
+  'Recording stopped: the action keeps three steps, Cutout, Center subject and Upscale, on this device for every batch to come.':
+    '기록을 멈췄습니다. 액션에는 배경 제거, 피사체 가운데에, 업스케일의 세 단계가 남아, 앞으로의 모든 묶음을 위해 이 기기에 저장됩니다.',
+  'Play it on the rest': '나머지 사진에 재생',
+  'The action played on the floral and the black mug, each one edit you can undo. The model finds each mug, so the same three steps fit three different photos.':
+    '꽃무늬 머그와 검은 머그에 액션을 재생했습니다. 각각 되돌릴 수 있는 편집 하나입니다. 모델이 머그마다 찾으므로 같은 세 단계가 서로 다른 세 사진에 맞습니다.',
+  'Check the white': '흰색 확인',
+  'Measured, not eyeballed: the corners and edges of all three read #ffffff, 255 255 255, and the shadow fades out before the bottom edge, so the marketplace sees pure white.':
+    '눈대중이 아니라 재서 봤습니다. 세 장 모두 모서리와 가장자리가 #ffffff, 255 255 255이고, 그림자는 아래 가장자리에 닿기 전에 사라지므로 마켓에서는 순백으로 보입니다.',
+  'Listing files': '상품 사진 파일',
+  'Exported the three mugs the same way: 2000 × 2000 JPEG, sRGB, sharpened for screen, named hearth-glaze-01 to 03, in one ZIP.':
+    '머그 세 장을 같은 방식으로 내보냈습니다. 2000 × 2000 JPEG, sRGB, 화면용 선명하게, 이름은 hearth-glaze-01부터 03까지, ZIP 하나에 담았습니다.',
+  'A wedding album': '웨딩 앨범',
+  'I shoot weddings. These are my four favourite frames from this season, from four different couples. Give them one signature look so they sit together, credit them to my studio, Juno Park Photography, and lay them out as a square photo book I can send to the lab.':
+    '웨딩 사진을 찍어요. 이번 시즌 네 커플의 사진에서 가장 좋아하는 컷을 한 장씩 골랐어요. 한데 어울리도록 시그니처 룩 하나로 맞추고, 제 스튜디오 Juno Park Photography로 크레딧을 넣고, 인화소에 보낼 정사각형 포토북으로 배치해 주세요.',
+  'The four picks': '고른 네 장',
+  'Opening the four frames from the shoot folder, and a proof sheet that places each one as a live image, so the whole set is seen together as the look goes on.':
+    '촬영 폴더에서 네 장을 열고, 각 사진을 살아 있는 이미지로 배치한 교정 시트도 만들어 룩을 입히는 동안 전체를 함께 봅니다.',
+  'Base on the manor': '저택 사진을 기준으로',
+  'The look is built on the manor frame, the most neutral light of the four: the Portraits profile for skin, contrast eased, highlights brought down to keep the lace, shadows opened, and the blacks lifted for a soft matte film finish.':
+    '룩은 네 장 중 빛이 가장 중립적인 저택 사진에서 만듭니다. 피부를 위해 인물 프로필을 쓰고, 대비를 누그러뜨리고, 레이스가 살도록 하이라이트를 내리고, 섀도를 열고, 검정을 올려 부드러운 무광 필름 느낌을 냅니다.',
+  'The color': '색',
+  'Color mixer: greens turned toward olive and quieted, yellows and blues held back, so lawns and trees stop shouting. Color grading: cool teal in the shadows, warm cream in the highlights, a touch of warmth through the midtones.':
+    '색 혼합으로 초록은 올리브 쪽으로 돌려 차분하게, 노랑과 파랑은 눌러 잔디와 나무가 튀지 않게 합니다. 컬러 그레이딩으로 섀도에는 차가운 청록, 하이라이트에는 따뜻한 크림, 중간 톤에는 온기를 살짝 더합니다.',
+  'The finish': '마무리',
+  'A soft rounded vignette to hold the eye on the couple, and fine gray grain, as film would leave it.':
+    '부드럽고 둥근 비네팅으로 시선을 커플에 머물게 하고, 필름이 남긴 듯한 고운 회색 그레인을 더합니다.',
+  'Sync the set': '세트 동기화',
+  'Sync Settings from the manor frame to the other three: profile, tone, presence, white balance, color and effects, never the crop. Each photo takes it as its own change, one undo each.':
+    '저택 사진의 설정을 나머지 세 장에 동기화합니다. 프로필, 톤, 외관, 화이트 밸런스, 색, 효과만 옮기고 자르기는 옮기지 않습니다. 사진마다 자기 편집으로 받아 실행 취소도 하나씩입니다.',
+  'One by eye': '한 장은 눈으로',
+  "The palm frame was shot later at dusk and sits darker than the rest; on it alone, exposure up a third of the way and the shadows opened a little more, so the couple's faces read beside the others.":
+    '야자수 사진은 해 질 녘에 따로 찍어 다른 사진보다 어둡습니다. 이 사진에만 노출을 3분의 1만큼 올리고 섀도를 조금 더 열어, 커플의 얼굴이 다른 사진들 옆에서도 잘 보이게 합니다.',
+  'Credit the studio': '스튜디오 크레딧',
+  'Creator and copyright set to Juno Park Photography on all four, with keywords, so every file exported from them carries the credit.':
+    '네 장 모두 만든 이와 저작권을 Juno Park Photography로 정하고 키워드도 넣어, 이 사진들로 내보내는 모든 파일에 크레딧이 들어갑니다.',
+  'The book': '포토북',
+  'A large square book for the lab, 300 ppi: the veil frame out to the edges on the cover with the title, the palm frame alone on a page, the manor and the garden side by side; page numbers, one PDF.':
+    '인화소에 보낼 300 ppi의 큰 정사각형 책입니다. 표지에는 베일 사진을 가장자리까지 채우고 제목을 얹고, 야자수 사진은 한 쪽에 혼자, 저택과 정원 사진은 나란히 둡니다. 쪽 번호를 넣고 PDF 하나로 만듭니다.',
+  'Proof the cover': '표지 교정',
+  'The cover page opened to proof it: the title sits in deep brown over the bright veil, where white would have washed out, and the grade holds at print size.':
+    '교정하려고 표지 쪽을 엽니다. 흰색이었다면 묻혔을 밝은 베일 위에 제목이 짙은 갈색으로 앉아 있고, 인쇄 크기에서도 색감이 그대로입니다.',
 };

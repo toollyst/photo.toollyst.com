@@ -1,16 +1,14 @@
-import { Image, Link } from '@photo/editor/host';
+import { Link } from '@photo/editor/host';
 import { type Locale, localePath, type Translate } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
 import { ArrowRightIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import {
-  finalImage,
   RequestCard,
   type Sample,
   sampleMeta,
   samplePath,
-  stepImage,
 } from '../../../entities/sample';
 
 /** Chapters rise into place as they scroll in; with less motion they simply are. */
@@ -114,62 +112,6 @@ export function FeatureCaption({
         {t('Watch every step')}
         <ArrowRightIcon aria-hidden className="size-3.5" />
       </Link>
-    </div>
-  );
-}
-
-/** Three photos as they were opened, fanned out, and the page made of them. */
-export function SeriesFeature({
-  t,
-  sample,
-  sources,
-}: {
-  t: Translate;
-  sample: Sample;
-  /** The steps that opened each photo, from 0. */
-  sources: readonly number[];
-}) {
-  const turns = [-6, 0, 6];
-  return (
-    <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,4fr)_auto_minmax(0,7fr)]">
-      <ul
-        aria-label={t('As they were opened')}
-        className="flex justify-center py-6"
-      >
-        {sources.map((step, index) => (
-          <li
-            key={step}
-            className="-mx-4 w-[34%] max-w-40 sm:-mx-5"
-            style={{ rotate: `${turns[index % turns.length]}deg` }}
-          >
-            <span className="relative block aspect-[3/4] overflow-hidden rounded-2xl border-4 border-card bg-muted shadow-xl">
-              <Image
-                src={stepImage(sample, step)}
-                alt={t(sample.steps[step].name)}
-                fill
-                unoptimized
-                className="object-cover"
-              />
-            </span>
-          </li>
-        ))}
-      </ul>
-      <ArrowRightIcon
-        aria-hidden
-        className="mx-auto size-6 text-muted-foreground max-lg:rotate-90"
-      />
-      <span
-        className="relative block overflow-hidden rounded-3xl bg-muted shadow-2xl"
-        style={{ aspectRatio: `${sample.width} / ${sample.height}` }}
-      >
-        <Image
-          src={finalImage(sample)}
-          alt={t(sample.title)}
-          fill
-          unoptimized
-          className="object-cover"
-        />
-      </span>
     </div>
   );
 }
