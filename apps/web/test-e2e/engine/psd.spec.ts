@@ -175,6 +175,84 @@ test('pasting a Photoshop file opens it as layers too', async ({ page }) => {
   await expect.poll(() => layers(page)).toContain('layer:bitmap');
 });
 
+test('a Photoshop file’s adjustment layers open as adjustment layers', async ({
+  page,
+}) => {
+  await stubAgPsd(page);
+  await page.goto('/');
+  // A gray back, a red square inverted by an Invert clipped to it, and
+  // Levels over all lifting the output black to 50.
+  const buffer = Buffer.from(
+    writePsdUint8Array({
+      width: 200,
+      height: 100,
+      children: [
+        {
+          name: 'Back',
+          left: 0,
+          top: 0,
+          right: 200,
+          bottom: 100,
+          imageData: solid(200, 100, [100, 100, 100, 255]),
+        },
+        {
+          name: 'Square',
+          left: 100,
+          top: 20,
+          right: 160,
+          bottom: 80,
+          imageData: solid(60, 60, RED),
+        },
+        { name: 'Invert 1', clipping: true, adjustment: { type: 'invert' } },
+        {
+          name: 'Levels 1',
+          adjustment: {
+            type: 'levels',
+            rgb: {
+              shadowInput: 0,
+              highlightInput: 255,
+              shadowOutput: 50,
+              highlightOutput: 255,
+              midtoneInput: 1,
+            },
+          },
+        },
+      ],
+    }),
+  );
+  const opened = (
+    await callTool(page, 'open_image', {
+      name: 'adjusted.psd',
+      mimeType: 'image/vnd.adobe.photoshop',
+      data: buffer.toString('base64'),
+      photoId: null,
+    })
+  ).data;
+  expect(opened.skipped ?? []).toEqual([]);
+  const read = await layers(page);
+  expect(read).toContain('layer:levels');
+  expect(read).toContain('"look":"invert"');
+  const [back, square] = await outputAt(page, [
+    [0.2, 0.5],
+    [0.65, 0.5],
+  ]);
+  // 50 + 205 × 100 / 255.
+  expect(near(back, [130, 130, 130])).toBe(true);
+  // Red inverted to cyan, then its black lifted.
+  expect(near(square, [50, 255, 255])).toBe(true);
+
+  // Saved again, Levels is still Photoshop's adjustment layer; the clipped
+  // Invert goes as its pixels.
+  const { psd } = await exportedPsd(page);
+  const saved = psd.children ?? [];
+  expect(saved.find((layer) => layer.name === 'Levels 1')?.adjustment).toEqual(
+    expect.objectContaining({ type: 'levels' }),
+  );
+  expect(saved.find((layer) => layer.name === 'Invert 1')?.adjustment).toBe(
+    undefined,
+  );
+});
+
 /** The photo as a Photoshop file, as an agent asks for it (export, `format: "psd"`). */
 async function exportedPsd(page: Page): Promise<{ psd: Psd; bytes: Buffer }> {
   const exported = (await page.evaluate(() =>
