@@ -253,6 +253,92 @@ test('a Photoshop file’s adjustment layers open as adjustment layers', async (
   );
 });
 
+test('a Photoshop shape layer opens as a path, its outline kept', async ({
+  page,
+}) => {
+  await stubAgPsd(page);
+  await page.goto('/');
+  // A white back and a red shape with a 6 px blue outline inside it; its
+  // pixels in the file are green, so what shows is drawn from the shape.
+  const corners = [
+    [40, 20],
+    [160, 20],
+    [160, 80],
+    [40, 80],
+  ];
+  const buffer = Buffer.from(
+    writePsdUint8Array({
+      width: 200,
+      height: 100,
+      children: [
+        {
+          name: 'Back',
+          left: 0,
+          top: 0,
+          right: 200,
+          bottom: 100,
+          imageData: solid(200, 100, WHITE),
+        },
+        {
+          name: 'Badge',
+          left: 40,
+          top: 20,
+          right: 160,
+          bottom: 80,
+          imageData: solid(120, 60, GREEN),
+          vectorMask: {
+            paths: [
+              {
+                open: false,
+                operation: 'combine',
+                knots: corners.map(([x, y]) => ({
+                  linked: false,
+                  points: [x, y, x, y, x, y],
+                })),
+              },
+            ],
+          },
+          vectorFill: { type: 'color', color: { r: 255, g: 0, b: 0 } },
+          vectorStroke: {
+            strokeEnabled: true,
+            fillEnabled: true,
+            lineWidth: { units: 'Pixels', value: 6 },
+            lineAlignment: 'inside',
+            content: { type: 'color', color: { r: 0, g: 0, b: 255 } },
+          },
+        },
+      ],
+    } as never),
+  );
+  await callTool(page, 'open_image', {
+    name: 'shape.psd',
+    mimeType: 'image/vnd.adobe.photoshop',
+    data: buffer.toString('base64'),
+    photoId: null,
+  });
+  const read = await layers(page);
+  expect(read).toContain('layer:path');
+  const [inside, outline, outside] = await outputAt(page, [
+    [0.5, 0.5],
+    // 2 px in from the left edge: in the outline.
+    [42 / 200, 0.5],
+    [0.1, 0.5],
+  ]);
+  expect(near(inside, [255, 0, 0])).toBe(true);
+  expect(near(outline, [0, 0, 255])).toBe(true);
+  expect(near(outside, [255, 255, 255])).toBe(true);
+
+  // Saved again, it is Photoshop's shape layer again, its corners in place.
+  const { psd } = await exportedPsd(page);
+  const badge = psd.children?.find((layer) => layer.name === 'Badge');
+  expect(badge?.vectorFill).toEqual(expect.objectContaining({ type: 'color' }));
+  expect(badge?.vectorStroke?.lineAlignment).toBe('inside');
+  const knots = badge?.vectorMask?.paths[0].knots ?? [];
+  expect(knots.map((knot) => knot.points.slice(2, 4).map(Math.round))).toEqual(
+    corners,
+  );
+});
+
 /** The photo as a Photoshop file, as an agent asks for it (export, `format: "psd"`). */
 async function exportedPsd(page: Page): Promise<{ psd: Psd; bytes: Buffer }> {
   const exported = (await page.evaluate(() =>
@@ -340,17 +426,21 @@ test('a photo saves as a Photoshop file with a layer for each layer', async ({
   expect(Math.abs((shape.top ?? 0) - 30)).toBeLessThanOrEqual(1);
   expect(shape.opacity).toBeCloseTo(0.4, 2);
   expect(pixelAt(shape, 100, 80)).toEqual([255, 0, 0, 255]);
+  // And Photoshop's shape layer, so it stays a shape there.
+  expect(shape.vectorFill).toEqual(expect.objectContaining({ type: 'color' }));
   // The composite is the photo as it looks.
   expect(psd.imageData?.width).toBe(400);
 
-  // Opened again, the file's layers come back as layers.
+  // Opened again, the file's layers come back as layers: the background
+  // as its pixels, the shape as a shape.
   await openImage(page, {
     name: 'again.psd',
     mimeType: 'image/vnd.adobe.photoshop',
     buffer: bytes,
   });
   const listed = await layers(page);
-  expect(listed.match(/layer:bitmap/g)).toHaveLength(2);
+  expect(listed.match(/layer:bitmap/g)).toHaveLength(1);
+  expect(listed).toContain('layer:path');
   expect(listed).toContain('multiply');
 });
 
