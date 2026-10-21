@@ -19,8 +19,14 @@ import {
   renameChannel as renameSaved,
   saveChannel,
   selectArea as selectShape,
+  transformSelection as transformArea,
 } from '@photo/doc';
-import type { AreaModify, AreaReport, AreaShape } from '@photo/engine';
+import type {
+  AreaModify,
+  AreaReport,
+  AreaShape,
+  AreaTransform,
+} from '@photo/engine';
 
 import {
   areaPixels,
@@ -80,6 +86,20 @@ export const modifySelection = (photoId: string, change: AreaModify) =>
   usePhotoStore
     .getState()
     .edit(photoId, (photo) => modifyArea(photo, change)) !== undefined;
+
+/**
+ * Moves, scales, turns or slants the selection's edge (Select › Transform
+ * Selection), not the pixels in it, in the picture's pixels.
+ */
+export function transformSelection(photoId: string, transform: AreaTransform) {
+  const { frame } = photoPorts(photoId);
+  return (
+    usePhotoStore
+      .getState()
+      .edit(photoId, (photo) => transformArea(photo, transform, frame)) !==
+    undefined
+  );
+}
 
 /** Selects everything but the selection. */
 export const invertSelection = (photoId: string) =>

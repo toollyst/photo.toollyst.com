@@ -30,6 +30,7 @@ import {
   renameChannel,
   saveChannel,
   selectArea,
+  transformSelection,
 } from '@photo/doc';
 import {
   AREA_CHANNELS,
@@ -502,9 +503,9 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
     }),
     tool({
       name: 'selection',
-      title: 'Change or use the selection',
+      title: 'Edit the selection',
       description:
-        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine); invert, deselect; mask: the mask of layers (ids); fill: a color on a new layer (a path when outlines); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
+        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine); transform: Transform Selection, its edge not its pixels (transform); invert, deselect; mask: the mask of layers (ids); fill: a color on a new layer (a path when outlines); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -514,6 +515,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .enum([
               'feather',
               ...CHANGES,
+              'transform',
               'invert',
               'deselect',
               'mask',
@@ -546,9 +548,30 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .regex(/^#[0-9a-fA-F]{6}$/)
             .nullable()
             .describe('fill: #rrggbb.'),
+          transform: z
+            .object({
+              x: z.number().min(-2).max(2).optional(),
+              y: z.number().min(-2).max(2).optional(),
+              scaleX: z.number().min(-1000).max(1000).optional(),
+              scaleY: z.number().min(-1000).max(1000).optional(),
+              rotate: z.number().min(-360).max(360).optional(),
+              skewX: z.number().min(-80).max(80).optional(),
+              skewY: z.number().min(-80).max(80).optional(),
+              origin: z
+                .object({ x: z.number(), y: z.number() })
+                .optional()
+                .describe('0–1; default its middle.'),
+            })
+            .nullish()
+            .describe(
+              'transform: move x, y (0–1 of the image), scale %, degrees clockwise.',
+            ),
         })
         .describe('The action, and what it needs.'),
-      run: async ({ photoId, action, ids, amount, color, refine }, context) => {
+      run: async (
+        { photoId, action, ids, amount, color, refine, transform },
+        context,
+      ) => {
         const { photo } = photoOf(deps, context, photoId);
         const { document } = photo;
         const ports = deps.ports(context, photo.id);
@@ -570,6 +593,10 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               now.area ? modifyArea(now, change) : nothing(),
             );
           }
+          case 'transform':
+            return edit(context, photo.id, (now) =>
+              transformSelection(now, transform ?? nothing(), ports.frame),
+            );
           case 'invert':
             return edit(context, photo.id, invertArea);
           case 'deselect':

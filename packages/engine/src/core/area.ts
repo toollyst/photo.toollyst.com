@@ -1,4 +1,5 @@
 import { CALC_BLENDS, type CalcBlend } from '../selection/calculations';
+import { type Affine, invertAffine } from './affine';
 import { clamp, clampRect } from './geometry';
 import { MAX_STROKES, normalizeStroke } from './stroke';
 import type { Line, Rect, Stroke } from './types';
@@ -109,6 +110,13 @@ export type AreaShape =
    * a shape is added to once the selection was softened or inverted.
    */
   | { kind: 'area'; area: Area }
+  /**
+   * A selection moved, scaled, turned or slanted as a whole (Select ›
+   * Transform Selection), when it is not outlines to move point by point:
+   * `matrix` maps 0–1 units of the picture (canvas order), made in its
+   * pixels (`core/area-transform.ts`).
+   */
+  | { kind: 'moved'; area: Area; matrix: Affine }
   /**
    * Photoshop's Calculations: `source`'s mask blended onto `onto`'s by
    * `blend` at `opacity` (0–100), as two channels make a new one.
@@ -416,6 +424,21 @@ export function normalizeAreaShape(
       const area = normalizeArea(raw.area, depth + 1);
       return area ? { kind: 'area', area } : null;
     }
+    case 'moved': {
+      if (depth >= MAX_AREA_DEPTH) return null;
+      const area = normalizeArea(raw.area, depth + 1);
+      const matrix = raw.matrix;
+      if (
+        !area ||
+        !Array.isArray(matrix) ||
+        matrix.length !== 6 ||
+        !matrix.every(finite)
+      ) {
+        return null;
+      }
+      const kept = matrix.map((n) => clamp(n, -1e4, 1e4)) as Affine;
+      return invertAffine(kept) ? { kind: 'moved', area, matrix: kept } : null;
+    }
     case 'calc': {
       if (depth >= MAX_AREA_DEPTH) return null;
       const source = normalizeArea(raw.source, depth + 1);
@@ -524,6 +547,7 @@ export function areaAssets(area: Area | null | undefined): string[] {
       case 'pixels':
         return [shape.asset];
       case 'area':
+      case 'moved':
         return areaAssets(shape.area);
       case 'calc':
         return [...areaAssets(shape.source), ...areaAssets(shape.onto)];
@@ -557,6 +581,7 @@ export function areaUsesModel(area: Area | null | undefined): boolean {
       case 'depth':
         return true;
       case 'area':
+      case 'moved':
         return areaUsesModel(shape.area);
       case 'calc':
         return areaUsesModel(shape.source) || areaUsesModel(shape.onto);

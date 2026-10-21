@@ -96,6 +96,7 @@ export {
   saveSelection,
   selectArea,
   selectionMask,
+  transformSelection,
 } from './features/area-selection';
 export {
   BRUSH_KEYS,

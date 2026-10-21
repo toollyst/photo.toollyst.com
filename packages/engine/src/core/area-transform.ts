@@ -1,0 +1,304 @@
+import {
+  type Affine,
+  affinePoint,
+  invertAffine,
+  multiplyAffine,
+  rotateAffine,
+  scaleAffine,
+  skewXAffine,
+  skewYAffine,
+  translateAffine,
+} from './affine';
+import { type Area, type AreaShape, isVectorArea, normalizeArea } from './area';
+import type { Rect, Size } from './types';
+import { mapPath, type PathData, type PathXY } from './vector-path';
+
+/*
+ * Photoshop's Select › Transform Selection: the selection's edge moved,
+ * scaled, turned and slanted, not the pixels in it. A selection of outlines
+ * (marquee, lasso) has its points moved, so it stays outlines; any other
+ * (a subject, a color, a painted mask) is drawn as it was and then moved
+ * as a whole (the `moved` shape). The move is made in the picture's pixels,
+ * so a turn is a turn on a picture of any shape, and kept in its 0–1 units.
+ * Pure.
+ */
+
+export type AreaTransform = {
+  /** Moved by, 0–1 of the picture's width and height. */
+  x?: number;
+  y?: number;
+  /** Width and height, % of what they were (100 is as is; less than 0 flips). */
+  scaleX?: number;
+  scaleY?: number;
+  /** Degrees, clockwise. */
+  rotate?: number;
+  /** Slants, degrees. */
+  skewX?: number;
+  skewY?: number;
+  /**
+   * Where it scales and turns about, 0–1 of the picture. By default the
+   * middle of the selection's outlines, else of the picture.
+   */
+  origin?: PathXY;
+};
+
+const EPSILON = 1e-9;
+
+/** Slants this steep and beyond flatten the selection. */
+const MAX_SKEW = 85;
+
+const number = (value: number | undefined, fallback: number) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
+/**
+ * The transform as a map of 0–1 units of a picture `frame` big: scaled,
+ * slanted, turned about `origin`, then moved. Null when it does nothing
+ * or flattens the selection.
+ */
+export function areaTransformMatrix(
+  transform: AreaTransform,
+  frame: Size,
+  origin: PathXY,
+): Affine | null {
+  const { width: W, height: H } = frame;
+  const scaleX = number(transform.scaleX, 100) / 100;
+  const scaleY = number(transform.scaleY, 100) / 100;
+  const skewX = number(transform.skewX, 0);
+  const skewY = number(transform.skewY, 0);
+  if (Math.abs(skewX) >= MAX_SKEW || Math.abs(skewY) >= MAX_SKEW) return null;
+  const o = { x: origin.x * W, y: origin.y * H };
+  // In pixels: about the origin, scaled, slanted, turned, then moved.
+  let pixels = translateAffine(-o.x, -o.y);
+  pixels = multiplyAffine(scaleAffine(scaleX, scaleY), pixels);
+  pixels = multiplyAffine(skewYAffine(skewY), pixels);
+  pixels = multiplyAffine(skewXAffine(skewX), pixels);
+  pixels = multiplyAffine(rotateAffine(number(transform.rotate, 0)), pixels);
+  pixels = multiplyAffine(
+    translateAffine(
+      o.x + number(transform.x, 0) * W,
+      o.y + number(transform.y, 0) * H,
+    ),
+    pixels,
+  );
+  // The same map in 0–1 units.
+  const [a, b, c, d, e, f] = pixels;
+  const matrix: Affine = [a, (b * W) / H, (c * H) / W, d, e / W, f / H];
+  if (!invertAffine(matrix)) return null;
+  const identity = [1, 0, 0, 1, 0, 0];
+  return matrix.every((n, i) => Math.abs(n - identity[i]) < EPSILON)
+    ? null
+    : matrix;
+}
+
+/** A 0–1 map of a picture `frame` big as its pixels, for the canvas. */
+export const areaMatrixPixels = (
+  [a, b, c, d, e, f]: Affine,
+  frame: Size,
+): Affine => [
+  a,
+  (b * frame.height) / frame.width,
+  (c * frame.width) / frame.height,
+  d,
+  e * frame.width,
+  f * frame.height,
+];
+
+/** An ellipse filling `rect`, as four curves. */
+function ellipsePath({ x, y, width, height }: Rect): PathData {
+  const k = 0.5522847498;
+  const [cx, cy, rx, ry] = [
+    x + width / 2,
+    y + height / 2,
+    width / 2,
+    height / 2,
+  ];
+  return [
+    {
+      closed: true,
+      points: [
+        {
+          x: cx,
+          y: y,
+          in: { x: cx - rx * k, y },
+          out: { x: cx + rx * k, y },
+        },
+        {
+          x: x + width,
+          y: cy,
+          in: { x: x + width, y: cy - ry * k },
+          out: { x: x + width, y: cy + ry * k },
+        },
+        {
+          x: cx,
+          y: y + height,
+          in: { x: cx + rx * k, y: y + height },
+          out: { x: cx - rx * k, y: y + height },
+        },
+        {
+          x,
+          y: cy,
+          in: { x, y: cy + ry * k },
+          out: { x, y: cy - ry * k },
+        },
+      ],
+    },
+  ];
+}
+
+const boxPath = ({ x, y, width, height }: Rect): PathData => [
+  {
+    closed: true,
+    points: [
+      { x, y },
+      { x: x + width, y },
+      { x: x + width, y: y + height },
+      { x, y: y + height },
+    ],
+  },
+];
+
+/** An outline shape (or earlier outlines) through `matrix`. */
+function movedShape(shape: AreaShape, matrix: Affine): AreaShape {
+  const square = Math.abs(matrix[1]) < EPSILON && Math.abs(matrix[2]) < EPSILON;
+  switch (shape.kind) {
+    case 'rect':
+    case 'ellipse': {
+      const a = affinePoint(matrix, shape.rect);
+      const b = affinePoint(matrix, {
+        x: shape.rect.x + shape.rect.width,
+        y: shape.rect.y + shape.rect.height,
+      });
+      const rect = {
+        x: Math.min(a.x, b.x),
+        y: Math.min(a.y, b.y),
+        width: Math.abs(b.x - a.x),
+        height: Math.abs(b.y - a.y),
+      };
+      // Still a box on the picture: still a box (else an outline, which may reach past it).
+      if (
+        square &&
+        rect.x >= 0 &&
+        rect.y >= 0 &&
+        rect.x + rect.width <= 1 + EPSILON &&
+        rect.y + rect.height <= 1 + EPSILON &&
+        Math.min(rect.width, rect.height) >= 0.01
+      ) {
+        return { kind: shape.kind, rect };
+      }
+      const path =
+        shape.kind === 'rect' ? boxPath(shape.rect) : ellipsePath(shape.rect);
+      return {
+        kind: 'lasso',
+        path: mapPath(path, (p) => affinePoint(matrix, p)),
+      };
+    }
+    case 'lasso':
+      return {
+        kind: 'lasso',
+        path: mapPath(shape.path, (p) => affinePoint(matrix, p)),
+      };
+    case 'area':
+      return { kind: 'area', area: movedOutlines(shape.area, matrix) };
+    default:
+      return shape;
+  }
+}
+
+const movedOutlines = (area: Area, matrix: Affine): Area => ({
+  ...area,
+  parts: area.parts.map(({ op, shape }) => ({
+    op,
+    shape: movedShape(shape, matrix),
+  })),
+});
+
+/** The box round what an area of outlines adds (its handles too); null when none. */
+function outlineBox(area: Area): Rect | null {
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  const take = ({ x, y }: PathXY) => {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  };
+  const visit = (each: Area) => {
+    for (const { op, shape } of each.parts) {
+      if (op !== 'add' && op !== 'intersect') continue;
+      if (shape.kind === 'rect' || shape.kind === 'ellipse') {
+        take(shape.rect);
+        take({
+          x: shape.rect.x + shape.rect.width,
+          y: shape.rect.y + shape.rect.height,
+        });
+      } else if (shape.kind === 'lasso') {
+        for (const { points } of shape.path) {
+          for (const point of points) {
+            take(point);
+            if (point.in) take(point.in);
+            if (point.out) take(point.out);
+          }
+        }
+      } else if (shape.kind === 'area') visit(shape.area);
+    }
+  };
+  visit(area);
+  return Number.isFinite(left)
+    ? { x: left, y: top, width: right - left, height: bottom - top }
+    : null;
+}
+
+/**
+ * The selection transformed (Transform Selection): outlines point by point,
+ * anything else drawn as it was and moved as a whole. Null when nothing
+ * changes or it would flatten.
+ */
+export function transformArea(
+  area: Area,
+  transform: AreaTransform,
+  frame: Size,
+): Area | null {
+  const vector = isVectorArea(area);
+  const box = vector ? outlineBox(area) : null;
+  const origin =
+    transform.origin ??
+    (box
+      ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      : { x: 0.5, y: 0.5 });
+  const matrix = areaTransformMatrix(transform, frame, origin);
+  if (!matrix) return null;
+  if (vector) return normalizeArea(movedOutlines(area, matrix));
+  // Moved again: one map after the other, not one inside another.
+  const [only] = area.parts;
+  if (
+    area.parts.length === 1 &&
+    only.op === 'add' &&
+    only.shape.kind === 'moved' &&
+    !area.feather &&
+    !area.invert &&
+    !area.modify?.length
+  ) {
+    return normalizeArea({
+      ...area,
+      parts: [
+        {
+          op: 'add',
+          shape: {
+            ...only.shape,
+            matrix: multiplyAffine(matrix, only.shape.matrix),
+          },
+        },
+      ],
+    });
+  }
+  return normalizeArea({
+    parts: [{ op: 'add', shape: { kind: 'moved', area, matrix } }],
+    feather: 0,
+    invert: false,
+  });
+}
+
+/** A map of 0–1 units conjugated by another (`point`): the same move after it. */
+export function reframeMatrix(matrix: Affine, point: Affine): Affine {
+  const back = invertAffine(point);
+  return back ? multiplyAffine(multiplyAffine(point, matrix), back) : matrix;
+}

@@ -143,6 +143,12 @@ export {
   VECTOR_AREA_KINDS,
 } from './core/area';
 export {
+  type AreaTransform,
+  areaTransformMatrix,
+  reframeMatrix,
+  transformArea,
+} from './core/area-transform';
+export {
   AUTO_LIGHT,
   type AutoTone,
   autoTone,

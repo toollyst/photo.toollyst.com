@@ -1,3 +1,4 @@
+import type { Affine } from '../core/affine';
 import type { AreaModify, AreaOp, AreaShape } from '../core/area';
 import type { LayerData, Size } from '../core/types';
 import type { CalcBlend } from '../selection/calculations';
@@ -105,7 +106,8 @@ export type AreaShapeJob =
       >
     >
   | Extract<AreaShape, { kind: 'paint' | 'pixels' }>
-  | { kind: 'area'; area: AreaDraw };
+  | { kind: 'area'; area: AreaDraw }
+  | { kind: 'moved'; area: AreaDraw; matrix: Affine };
 
 /** A change of the selection so far, as the worker makes it (`AreaModify`). */
 export type AreaModifyJob =

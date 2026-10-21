@@ -439,6 +439,8 @@ const CAPABILITIES: {
       '"grow"',
       '"similar"',
       '"refine"',
+      '"transform"',
+      'transform',
       '"invert"',
       '"deselect"',
       '"mask"',

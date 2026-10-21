@@ -209,6 +209,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'mask-from-area': 'selection',
   'copy-area': 'selection',
   'feather-area': 'selection',
+  'transform-selection': 'selection',
   'invert-area': 'selection',
   deselect: 'selection',
   align: 'align',

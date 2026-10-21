@@ -151,6 +151,7 @@ import {
 import {
   type AreaOp,
   type AreaShape,
+  type AreaTransform,
   type Artboard,
   type Brush,
   type Envelope,
@@ -217,6 +218,7 @@ import {
   releaseClips,
   retouchSelection,
   selectArea,
+  transformSelection,
 } from '../../../features/area-selection';
 import {
   defineBrush,
@@ -653,6 +655,8 @@ export type FeatureInputs = {
     | { fromSelection: true };
   'copy-area': { from?: string } | undefined;
   'feather-area': { feather: number };
+  /** Moved, scaled, turned or slanted, in the picture's pixels. */
+  'transform-selection': AreaTransform;
   'invert-area': undefined;
   deselect: undefined;
   'record-measurements': undefined;
@@ -1231,6 +1235,8 @@ const RUNNERS: Runners = {
   'copy-area': ({ photo }, input) => copySelection(photo.id, input?.from),
   'feather-area': ({ photo }, { feather }) =>
     featherSelection(photo.id, feather),
+  'transform-selection': ({ photo }, transform) =>
+    transformSelection(photo.id, transform),
   'invert-area': ({ photo }) => invertSelection(photo.id),
   deselect: ({ photo }) => deselect(photo.id),
   'record-measurements': ({ photo }) => measureSelection(photo.id),

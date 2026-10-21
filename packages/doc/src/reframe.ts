@@ -18,6 +18,7 @@ import {
   parseAspect,
   pixelRect,
   type Rect,
+  reframeMatrix,
   type Size,
   type Stroke,
   scaleAppearance,
@@ -295,6 +296,20 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
       return { ...shape, ...point(how, shape.x, shape.y) };
     case 'area':
       return { ...shape, area: reframeArea(shape.area, how) };
+    case 'moved': {
+      // The same move in the new picture's units: through the old, moved, back.
+      const sx = how.from.width / how.to.width;
+      const sy = how.from.height / how.to.height;
+      const matrix = reframeMatrix(shape.matrix, [
+        sx,
+        0,
+        0,
+        sy,
+        how.at.x / how.to.width,
+        how.at.y / how.to.height,
+      ]).map(round) as typeof shape.matrix;
+      return { ...shape, area: reframeArea(shape.area, how), matrix };
+    }
     case 'calc':
       return {
         ...shape,

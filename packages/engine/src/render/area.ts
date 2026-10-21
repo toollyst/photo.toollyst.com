@@ -1,4 +1,5 @@
 import type { Area, AreaShape, Sampled } from '../core/area';
+import { areaMatrixPixels } from '../core/area-transform';
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import { calculate } from '../selection/calculations';
@@ -293,6 +294,14 @@ async function shapeCanvas(
     }
     case 'area':
       return areaCanvas(shape.area, picture, sources);
+    case 'moved': {
+      // Drawn as it was, then moved in the picture's pixels.
+      const drawn = await areaCanvas(shape.area, picture, sources);
+      context.setTransform(...areaMatrixPixels(shape.matrix, picture));
+      context.drawImage(drawn, 0, 0);
+      context.resetTransform();
+      return canvas;
+    }
     case 'calc': {
       const source = alphaOf(await areaCanvas(shape.source, picture, sources));
       const onto = alphaOf(await areaCanvas(shape.onto, picture, sources));
@@ -373,6 +382,10 @@ function liveShape(shape: AreaShape): AreaShapeJob | null {
     case 'area': {
       const area = liveAreaDraw(shape.area);
       return area ? { kind: 'area', area } : null;
+    }
+    case 'moved': {
+      const area = liveAreaDraw(shape.area);
+      return area ? { kind: 'moved', area, matrix: shape.matrix } : null;
     }
     case 'calc': {
       const source = liveAreaDraw(shape.source);

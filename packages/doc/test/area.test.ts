@@ -1,4 +1,4 @@
-import { combinePaths, type Paper, pathExtent } from '@photo/engine';
+import { type Area, combinePaths, type Paper, pathExtent } from '@photo/engine';
 import paper from 'paper/dist/paper-core.js';
 import { describe, expect, it } from 'vitest';
 
@@ -20,11 +20,13 @@ import {
   fillArea,
   invertArea,
   maskWithArea,
+  reframeArea,
   sameArea,
   selectArea,
   simpleAreaMask,
+  transformSelection,
 } from '../src';
-import { after as apply, EMPTY } from './fixtures';
+import { add, after as apply, EMPTY } from './fixtures';
 
 const lib = paper as unknown as Paper;
 const combine: Combine = (op, outlines) => combinePaths(lib, op, outlines);
@@ -477,3 +479,62 @@ const RIGHTPATH = [
     ],
   },
 ];
+
+describe('Transform Selection', () => {
+  it('moves the selection’s edge, not the steps, as one edit', () => {
+    const selected = apply(EMPTY, selectArea(EMPTY, RECT));
+    const edit = transformSelection(selected, { x: 0.25 }, FRAME);
+    expect(edit).toMatchObject({ label: 'Transform selection', steps: [] });
+    expect(edit?.area?.parts).toEqual([
+      {
+        op: 'add',
+        shape: {
+          kind: 'rect',
+          rect: { x: 0.25, y: 0, width: 0.5, height: 1 },
+        },
+      },
+    ]);
+    expect(transformSelection(EMPTY, { x: 0.25 }, FRAME)).toBeNull();
+    expect(transformSelection(selected, {}, FRAME)).toBeNull();
+  });
+
+  it('a moved subject is drawn as it was, then moved', () => {
+    const photo = add(EMPTY, 'layer:adjust');
+    const selected = apply(photo, selectArea(photo, { kind: 'subject' }));
+    const moved = apply(
+      selected,
+      transformSelection(
+        selected,
+        { rotate: 90, origin: { x: 0, y: 0 } },
+        FRAME,
+      ),
+    );
+    const job = areaJob(moved);
+    const shape = job?.parts[0].shape;
+    if (shape?.kind !== 'moved') throw new Error(String(shape?.kind));
+    // The subject as the picture showed when selected, inside.
+    expect(shape.area.parts[0].shape).toMatchObject({ kind: 'subject' });
+    // A quarter turn in pixels of 1000 × 500, in 0–1 units.
+    expect(shape.matrix.map((n) => Math.round(n * 1e6) / 1e6)).toEqual([
+      0, 2, -0.5, 0, 0, 0,
+    ]);
+  });
+
+  it('keeps a moved selection’s pixels when the canvas grows', () => {
+    const photo = add(EMPTY, 'layer:adjust');
+    const selected = apply(photo, selectArea(photo, { kind: 'subject' }));
+    const moved = apply(
+      selected,
+      transformSelection(selected, { x: 0.1 }, FRAME),
+    );
+    const area = reframeArea(moved.area as Area, {
+      from: FRAME,
+      to: { width: 2000, height: 500 },
+      at: { x: 1000, y: 0 },
+    });
+    const shape = area.parts[0].shape;
+    if (shape.kind !== 'moved') throw new Error(shape.kind);
+    // 100 px right is 0.05 of the wider picture, round its new place.
+    expect(shape.matrix).toEqual([1, 0, 0, 1, 0.05, 0]);
+  });
+});

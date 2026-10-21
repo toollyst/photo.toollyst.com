@@ -7,6 +7,7 @@ import {
   type AreaOp,
   type AreaShape,
   type AreaShapeJob,
+  type AreaTransform,
   type FormValues,
   isVectorArea,
   MAX_AREA_PARTS,
@@ -23,6 +24,7 @@ import {
   type Stroke,
   shapePath,
   stableStringify,
+  transformArea,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
@@ -204,6 +206,22 @@ export function invertArea(photo: PhotoDocument): Edit<true> | null {
     : null;
 }
 
+/**
+ * Moves, scales, turns or slants the selection's edge (Select › Transform
+ * Selection), not the pixels in it, on a picture `frame` big. Outlines stay
+ * outlines; anything else moves as a whole. Null without a selection or
+ * when nothing changes.
+ */
+export function transformSelection(
+  photo: PhotoDocument,
+  transform: AreaTransform,
+  frame: Size,
+): Edit<true> | null {
+  const now = photo.area;
+  const area = now ? transformArea(now, transform, frame) : null;
+  return area ? areaEdit(photo, 'Transform selection', area) : null;
+}
+
 /** Selects nothing. */
 export const clearArea = (photo: PhotoDocument): Edit<true> | null =>
   photo.area ? areaEdit(photo, 'Deselect', null) : null;
@@ -255,6 +273,8 @@ function shapeJob(
       return lookingJob(photo, shape);
     case 'area':
       return { kind: 'area', area: drawOf(photo, shape.area) };
+    case 'moved':
+      return { ...shape, area: drawOf(photo, shape.area) };
     case 'calc':
       return {
         ...shape,

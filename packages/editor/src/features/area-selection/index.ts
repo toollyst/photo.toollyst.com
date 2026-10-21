@@ -18,5 +18,6 @@ export {
   saveSelection,
   selectArea,
   selectionMask,
+  transformSelection,
 } from './lib/area';
 export { measureSelection } from './lib/measure';

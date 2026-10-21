@@ -68,6 +68,7 @@ export {
   patternPlan,
   selectArea,
   simpleAreaMask,
+  transformSelection,
 } from './area';
 export {
   type Arrangement,

@@ -171,12 +171,10 @@ export function liveMaskFromSelection(
   const live = (area: Area): Area | null => {
     const parts = area.parts.flatMap(({ op, shape }) => {
       const kept =
-        shape.kind === 'area'
+        shape.kind === 'area' || shape.kind === 'moved'
           ? (() => {
               const inner = live(shape.area);
-              return inner
-                ? ({ kind: 'area', area: inner } as AreaShape)
-                : null;
+              return inner ? ({ ...shape, area: inner } as AreaShape) : null;
             })()
           : liveShape(shape);
       return kept ? [{ op, shape: kept }] : [];

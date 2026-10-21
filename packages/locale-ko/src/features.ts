@@ -273,6 +273,9 @@ export const features: Messages = {
     '선택 영역에 보이는 것을 새 레이어로 복사합니다.',
   Feather: '페더',
   'Softens the selection’s edge.': '선택 영역의 가장자리를 부드럽게 합니다.',
+  'Transform selection': '선택 영역 변형',
+  'Moves, scales, turns or slants the selection’s edge, not what is in it.':
+    '선택 영역의 내용이 아니라 가장자리를 옮기거나 크기를 바꾸거나 돌리거나 기울입니다.',
   'Invert selection': '선택 반전',
   'Selects everything but what is selected.': '선택한 곳 말고 모두 선택합니다.',
   Deselect: '선택 해제',

@@ -1187,6 +1187,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'transform-selection',
+    name: 'Transform selection',
+    description:
+      'Moves, scales, turns or slants the selection’s edge, not what is in it.',
+    on: 'area',
+    group: 'area',
+    use: 'stage',
+  },
+  {
     id: 'invert-area',
     name: 'Invert selection',
     description: 'Selects everything but what is selected.',
