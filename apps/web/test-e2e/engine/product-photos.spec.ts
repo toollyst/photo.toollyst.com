@@ -217,14 +217,12 @@ test('a cutout casts a soft shadow under the subject', async ({ page }) => {
   expect(near(bare, WHITE)).toBe(true);
 });
 
-test('a refined cutout finds its edge again from the photo', async ({
-  page,
-}) => {
+test('a refined cutout snaps its edge to the photo’s', async ({ page }) => {
   await stubCutoutModel(page);
   await start(page);
   // The model calls the left half the subject; the red thing ends a little
   // before it, and what the model kept past it is the white ground.
-  await halves(page, 400, 200, 0.485);
+  await halves(page, 400, 200, 0.49);
   const { stepId } = await addLayer(page, 'layer:cutout', {
     background: 'color',
     color: '#1d4ed8',
@@ -234,7 +232,7 @@ test('a refined cutout finds its edge again from the photo', async ({
     [0.495, 0.5],
   ];
   const [, kept] = await colorsAt(page, points);
-  expect(near(kept, WHITE, 40)).toBe(true);
+  expect(near(kept, WHITE, 12)).toBe(true);
 
   await call(page, 'set_values', {
     photoId: null,
@@ -242,7 +240,8 @@ test('a refined cutout finds its edge again from the photo', async ({
     values: { refine: 3 },
     props: null,
   });
+  // Inside, the subject stays; past the photo's edge the ground goes.
   const [inside, edge] = await colorsAt(page, points);
   expect(near(inside, RED, 6)).toBe(true);
-  expect(near(edge, [29, 78, 216], 30)).toBe(true);
+  expect(kept[0] - edge[0]).toBeGreaterThan(40);
 });

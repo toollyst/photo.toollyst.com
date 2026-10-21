@@ -51,7 +51,7 @@ export const cutout = defineLayer({
     refine: prop.number({
       of: 'short',
       label: 'Refine edge',
-      hint: 'Finds the edge again from the photo, this far each side of the model’s, so it follows the real outline. A share of the shorter side.',
+      hint: 'Snaps the model’s edge to the photo’s own edges, looking this far round each pixel. A share of the shorter side; small is best.',
       default: 0,
       min: 0,
       max: 3,

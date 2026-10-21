@@ -1,7 +1,7 @@
 import { contactShadow, type ShadowPart, subjectBox } from '../../core/subject';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
-import { refineEdge } from '../../selection/refine';
+import { guidedFilter } from '../../retouch/guided-filter';
 import type { LayerRenderer } from '../define';
 import { cachedSubjectMask, maskCanvas } from './segment';
 import type { cutout } from './spec';
@@ -18,25 +18,39 @@ function edgeCurve(edge: number): (alpha: number) => number {
 }
 
 /**
- * Finds the mask's edge again from the photo (Select and Mask's refined
- * edge), `refine` % of the shorter side each side of the model's: the model
- * sees the photo small, the edge follows the real outline at full size.
+ * The mask's edge found again from the photo: a guided filter, `refine` %
+ * of the shorter side round each pixel, keeps the mask where the photo is
+ * flat and snaps its edge to the photo's edges where it has one. The model
+ * sees the photo small; the edge follows the real outline at full size, and
+ * a dark rim on a pale ground stays whole, since the mask still says what
+ * belongs to the subject.
  */
 function refined(alpha: ImageData, input: ImageBitmap, refine: number) {
   const { width, height } = alpha;
   const [, context] = createCanvas(width, height);
   context.drawImage(input, 0, 0);
   const pixels = context.getImageData(0, 0, width, height).data;
-  const mask = new Uint8ClampedArray(width * height);
-  for (let p = 0; p < mask.length; p++) mask[p] = alpha.data[p * 4 + 3];
-  const out = refineEdge({ width, height, data: mask }, pixels, {
-    radius: (Math.min(width, height) * refine) / 100,
-    smooth: 0,
-    contrast: 0,
-    shift: 0,
-  });
-  for (let p = 0; p < mask.length; p++) alpha.data[p * 4 + 3] = out.data[p];
+  const count = width * height;
+  const guide = new Float32Array(count);
+  const mask = new Float32Array(count);
+  for (let p = 0; p < count; p++) {
+    const i = p * 4;
+    guide[p] =
+      (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]) / 255;
+    mask[p] = alpha.data[i + 3] / 255;
+  }
+  const radius = Math.max(
+    1,
+    Math.round((Math.min(width, height) * refine) / 100),
+  );
+  const [kept] = guidedFilter(guide, [mask], width, height, radius, REFINE_EPS);
+  for (let p = 0; p < count; p++) {
+    alpha.data[p * 4 + 3] = Math.round(Math.max(0, Math.min(1, kept[p])) * 255);
+  }
 }
+
+/** Below this spread of the photo's gray (squared, 0–1) a box is flat, and the mask is smoothed there. */
+const REFINE_EPS = 1e-4;
 
 /**
  * Blurs only what is behind the subject: each pixel averages its background
