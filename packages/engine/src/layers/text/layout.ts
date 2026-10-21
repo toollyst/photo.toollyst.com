@@ -138,9 +138,9 @@ export function contextMeasurer(
     },
     inkTop(text: string, px: number) {
       // Set from the top: the ink's top is `ascent` above it, the baseline below.
-      const ascent = (
-        at(px) as OffscreenCanvasRenderingContext2D
-      ).measureText(text).actualBoundingBoxAscent;
+      const ascent = (at(px) as OffscreenCanvasRenderingContext2D).measureText(
+        text,
+      ).actualBoundingBoxAscent;
       const down = this.baseline(px);
       return Number.isFinite(ascent) && down !== null ? down + ascent : null;
     },

@@ -991,7 +991,12 @@ function planFlowed(
   const next = flowCursor(
     frames,
     Array.isArray(props.areaPath) ? (props.areaPath as never) : [],
-    { pad, least: px, vertical, lead: firstBaseline(props, measure, leading, px) },
+    {
+      pad,
+      least: px,
+      vertical,
+      lead: firstBaseline(props, measure, leading, px),
+    },
     Array.isArray(props.wrapAround)
       ? wrapShapes(props.wrapAround as WrapObject[], image)
       : [],
