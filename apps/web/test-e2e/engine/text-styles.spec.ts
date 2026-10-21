@@ -372,3 +372,52 @@ test('tab stops take the letters after a tab to them, a leader filling the room'
   expect(span(led.box)).toBeCloseTo(span(right.box), -1);
   expect(led.count).toBeGreaterThan(right.count * 1.5);
 });
+
+test('find and replace changes a word in every text layer at once, one undo', async ({
+  page,
+}) => {
+  await poster(page);
+  await addLayer(page, 'layer:text', {
+    text: 'Big sael',
+    color: '#ffffff',
+    size: 8,
+    position: 'center',
+  });
+  await addLayer(page, 'layer:text', {
+    text: 'Sael today',
+    color: '#ffffff',
+    size: 8,
+    position: 'top',
+  });
+  const ask = {
+    photoId: null,
+    matchCase: null,
+    wholeWord: true,
+    stepIds: null,
+    language: null,
+    words: null,
+  };
+  const found = await call(page, 'find_text', {
+    ...ask,
+    action: 'find',
+    find: 'sael',
+    replace: null,
+  });
+  expect(found.found).toHaveLength(2);
+  const replaced = await call(page, 'find_text', {
+    ...ask,
+    action: 'replace',
+    find: 'sael',
+    replace: 'sale',
+  });
+  expect(replaced).toMatchObject({ changed: true, replaced: 2 });
+  const texts = async () =>
+    JSON.stringify(
+      await call(page, 'get_photo', { photoId: null, detail: 'layers' }, 'ask'),
+    );
+  expect(await texts()).toContain('Big sale');
+  expect(await texts()).toContain('sale today');
+  await call(page, 'undo', { photoId: null, redo: false });
+  expect(await texts()).toContain('Big sael');
+  expect(await texts()).toContain('Sael today');
+});
