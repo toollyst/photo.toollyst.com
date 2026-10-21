@@ -5,7 +5,7 @@ import type { redEye } from './spec';
 
 export const renderRedEye: LayerRenderer<typeof redEye.props> = (
   input,
-  { area, pupil, darken },
+  { area, pupil, darken, type, catchlight },
 ) =>
   withPixels(input, (data, width, height) => {
     fixRedEye(
@@ -18,6 +18,6 @@ export const renderRedEye: LayerRenderer<typeof redEye.props> = (
         width: area.width * width,
         height: area.height * height,
       },
-      { pupil, darken },
+      { pupil, darken, kind: type, catchlight },
     );
   });

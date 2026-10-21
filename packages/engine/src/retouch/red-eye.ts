@@ -1,19 +1,40 @@
 import { boxBlur } from '../core/box-blur';
 
 /*
- * Photoshop's Red Eye tool: the red a flash leaves in pupils, found as
- * round red spots in an area (a face, or both eyes) and turned back to a
- * dark pupil, its highlight kept. Each spot is a joined patch of strongly
- * red pixels about as wide as tall that fills most of its box; it is
- * grown by `pupil` and its red taken down to the green and blue there,
- * then darkened by `darken`. Straight RGBA bytes, changed in place. Pure.
+ * Photoshop's Red Eye tool and Lightroom's Pet Eye: the red a flash leaves
+ * in people's pupils, or the shine (green, yellow, blue or white) it leaves
+ * in an animal's, found as round spots in an area (a face, or both eyes)
+ * and turned back to a dark pupil. Each spot is a joined patch of strongly
+ * red (or, for a pet, bright) pixels about as wide as tall that fills most
+ * of its box; it is grown by `pupil`. Red is taken down to the green and
+ * blue there, keeping the highlight, then darkened by `darken`; a pet's
+ * shine has nothing of the pupil left in it, so it is filled dark, with a
+ * catchlight put back when asked. Straight RGBA bytes, changed in place.
+ * Pure.
  */
 
 export type RedEyeSettings = {
-  /** 1–100: how far past the red spot the fix reaches, % of its size. */
+  /** 1–100: how far past the spot the fix reaches, % of its size. */
   pupil: number;
   /** 0–100: how dark the pupil turns. */
   darken: number;
+  /** A person's red eye (the default), or a pet's eye-shine. */
+  kind?: 'red' | 'pet';
+  /** A pet's eye: a small light put back high on the pupil's left. */
+  catchlight?: boolean;
+};
+
+const lightOf = (r: number, g: number, b: number) =>
+  0.3 * r + 0.59 * g + 0.11 * b;
+
+/**
+ * How much a pixel is a pet's eye-shine, 0–1: well over the area's middle
+ * light (its fur, its iris), and bright enough to be a flash's.
+ */
+const shineOf = (middle: number) => (r: number, g: number, b: number) => {
+  const light = lightOf(r, g, b);
+  const floor = Math.max(110, middle + 40);
+  return Math.min(1, Math.max(0, (light - floor) / 70));
 };
 
 /** How red a pixel is, 0–1: red well over green and blue, and bright enough to be a flash. */
@@ -31,7 +52,7 @@ export function fixRedEye(
   width: number,
   height: number,
   area: Box,
-  { pupil, darken }: RedEyeSettings,
+  { pupil, darken, kind = 'red', catchlight = false }: RedEyeSettings,
 ): number {
   const x0 = Math.max(0, Math.floor(area.x));
   const y0 = Math.max(0, Math.floor(area.y));
@@ -40,13 +61,29 @@ export function fixRedEye(
   const w = x1 - x0;
   const h = y1 - y0;
   if (w < 2 || h < 2) return 0;
+  const pet = kind === 'pet';
+  let spotness = redness;
+  if (pet) {
+    // The area's middle light: what a shine stands out from.
+    const lights = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = ((y + y0) * width + x + x0) * 4;
+        lights[y * w + x] = lightOf(data[p], data[p + 1], data[p + 2]);
+      }
+    }
+    lights.sort();
+    spotness = shineOf(lights[lights.length >> 1]);
+  }
+  // `red` is how much each pixel is the spot: red, or a pet's shine.
   const red = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const p = ((y + y0) * width + x + x0) * 4;
-      red[y * w + x] = redness(data[p], data[p + 1], data[p + 2]);
+      red[y * w + x] = spotness(data[p], data[p + 1], data[p + 2]);
     }
   }
+  const pupils: { cx: number; cy: number; reach: number }[] = [];
   // Joined patches of red, kept when round and solid enough to be a pupil.
   const label = new Int32Array(w * h).fill(-1);
   const keep = new Float32Array(w * h);
@@ -104,6 +141,7 @@ export function fixRedEye(
     const cx = minX + bw / 2;
     const cy = minY + bh / 2;
     const reach = Math.max(bw, bh) / 2 + grow;
+    pupils.push({ cx, cy, reach });
     for (
       let y = Math.max(0, Math.floor(cy - reach));
       y < Math.min(h, Math.ceil(cy + reach));
@@ -126,6 +164,8 @@ export function fixRedEye(
   const soft = Float32Array.from(keep);
   boxBlur(soft, w, h, 0.7, 1);
   const dark = 1 - (darken / 100) * 0.8;
+  // A pet's pupil: near black, as dark as asked.
+  const black = 48 * (1 - darken / 100);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const q = y * w + x;
@@ -136,11 +176,42 @@ export function fixRedEye(
       const r = data[p];
       const g = data[p + 1];
       const b = data[p + 2];
+      if (pet) {
+        data[p] = r + (black - r) * m;
+        data[p + 1] = g + (black - g) * m;
+        data[p + 2] = b + (black * 1.1 - b) * m;
+        continue;
+      }
       // The pupil's own light: green and blue, the red taken down to them.
       const rest = ((g + b) / 2) * dark;
       data[p] = r + (rest - r) * m;
       data[p + 1] = g + (g * dark - g) * m;
       data[p + 2] = b + (b * dark - b) * m;
+    }
+  }
+  if (pet && catchlight) {
+    // A soft white dot, high on the pupil's left, a fifth of its size.
+    for (const { cx, cy, reach } of pupils) {
+      const radius = Math.max(1, reach * 0.2);
+      const lx = cx - reach * 0.35;
+      const ly = cy - reach * 0.35;
+      for (
+        let y = Math.max(0, Math.floor(ly - radius - 1));
+        y < Math.min(h, Math.ceil(ly + radius + 1));
+        y++
+      ) {
+        for (
+          let x = Math.max(0, Math.floor(lx - radius - 1));
+          x < Math.min(w, Math.ceil(lx + radius + 1));
+          x++
+        ) {
+          const d = Math.hypot(x + 0.5 - lx, y + 0.5 - ly);
+          const m = Math.min(1, Math.max(0, radius + 0.5 - d));
+          if (m <= 0) continue;
+          const p = ((y + y0) * width + x + x0) * 4;
+          for (let c = 0; c < 3; c++) data[p + c] += (250 - data[p + c]) * m;
+        }
+      }
     }
   }
   return found;

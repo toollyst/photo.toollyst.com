@@ -2070,8 +2070,14 @@ export const engine: Messages = {
   'Finding what can give…': '줄이거나 늘릴 곳을 찾는 중…',
   Eyes: '눈',
   'Red eye': '적목 현상',
-  'Turns the red a flash leaves in eyes back to dark pupils. It finds the round red spots inside the area.':
-    '플래시 때문에 붉어진 눈을 어두운 눈동자로 되돌립니다. 영역 안의 둥근 붉은 점을 찾습니다.',
+  'Turns the red a flash leaves in eyes, or the shine in a pet’s, back to dark pupils. It finds the round spots inside the area.':
+    '플래시 때문에 붉어진 눈이나 반려동물의 빛나는 눈을 어두운 눈동자로 되돌립니다. 영역 안의 둥근 점을 찾습니다.',
+  'Eyes of': '대상',
+  'A person (red eye)': '사람(적목 현상)',
+  'A pet (eye shine)': '반려동물(빛나는 눈)',
+  'Add catchlight': '눈동자 반사광 추가',
+  'A small light on the pupil, as eyes have.':
+    '눈에 있는 것처럼 눈동자에 작은 빛을 넣습니다.',
   'Drag the frame over the eyes or the face; red clothes or lights outside it stay as they are.':
     '틀을 눈이나 얼굴 위로 끄세요. 틀 밖의 붉은 옷이나 불빛은 그대로입니다.',
   'Pupil size': '눈동자 크기',
