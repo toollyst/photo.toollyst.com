@@ -285,29 +285,27 @@ export const site: Messages = {
   'Open the dusk sky': '저녁 하늘 열기',
   'Opening the evening sky you sent too: violet clouds over a warm band at the horizon. It goes in behind the house.':
     '보내 주신 저녁 하늘도 엽니다. 지평선의 따뜻한 띠 위로 보랏빛 구름이 있습니다. 집 뒤에 들어갑니다.',
-  'New sky': '새 하늘',
-  'The sky model finds the grey sky and the evening sky fills it through a live mask, its edge pulled in tight so no grey halo is left round the roof and the trees.':
-    '하늘 모델이 회색 하늘을 찾고, 저녁 하늘이 살아 있는 마스크로 그 자리를 채웁니다. 가장자리를 바짝 당겨 지붕과 나무 둘레에 회색 테두리가 남지 않게 합니다.',
-  'A calm dusk sky': '잔잔한 저녁 하늘',
-  'Those clouds read as a storm, not an evening to move in. I lay a clean dusk gradient under them, deep blue overhead to a warm glow at the horizon, and keep the clouds only as a faint texture.':
-    '그 구름은 이사 오고 싶은 저녁이 아니라 폭풍처럼 보입니다. 그 아래에 머리 위의 짙은 파랑에서 지평선의 따뜻한 빛으로 이어지는 깔끔한 저녁 그라디언트를 깔고, 구름은 옅은 질감으로만 남깁니다.',
-  'Blue hour': '블루 아워',
-  'Under the new sky, the house and garden go darker and cooler, as they are twenty minutes after sunset, so the sky and the lights to come can glow.':
-    '새 하늘 아래의 집과 정원을 해가 지고 20분 뒤처럼 더 어둡고 차갑게 해서, 하늘과 곧 켤 불빛이 빛나게 합니다.',
+  'Replace the sky': '하늘 바꾸기',
+  'Sky Replacement puts your dusk sky in as layers to change by hand: one sky mask, the new sky, the house taking on its colour and light. Looking close, the bare trees on the right still hold the grey sky between their branches.':
+    '하늘 바꾸기가 보내 주신 저녁 하늘을 손으로 고칠 수 있는 레이어로 넣습니다. 하늘 마스크 하나, 새 하늘, 그 색과 빛을 받는 집입니다. 가까이 보니 오른쪽의 앙상한 나무들은 아직 가지 사이에 회색 하늘을 품고 있습니다.',
+  'Sky through the branches': '가지 사이로 하늘',
+  'The sky model took each bare tree as one solid shape. On trees a retoucher masks by brightness: inside a box round the trees on the right and the tree line on the left, the mask adds what is lighter than the branches (the old sky measured about half bright, the twigs about a fifth). The edge round the house is tightened too, so the roof no longer glows.':
+    '하늘 모델은 앙상한 나무를 하나의 덩어리로 봤습니다. 나무에서는 리터처가 밝기로 마스크를 땁니다. 오른쪽 나무들과 왼쪽 나무 줄을 두른 상자 안에서, 가지보다 밝은 곳을 마스크에 더합니다(예전 하늘은 절반쯤, 잔가지는 5분의 1쯤 밝기로 쟀습니다). 집 둘레의 가장자리도 좁혀 지붕이 더는 번져 빛나지 않습니다.',
+  'Glow at the horizon': '지평선의 노을',
+  "The sky photo's warm band lay below the house's horizon, hidden under the lawn. Moved down at its own shape, it now glows behind the trees on the right. The clouds overhead looked like a storm, so on the sky alone they are lighter, softer and bluer.":
+    '하늘 사진의 따뜻한 띠는 집의 지평선보다 아래, 잔디 밑에 가려져 있었습니다. 원래 비율대로 내리니 이제 오른쪽 나무 뒤에서 빛납니다. 머리 위의 구름은 폭풍처럼 보여서, 하늘에만 더 밝고 부드럽고 푸르게 바꿉니다.',
+  'Evening on the house': '집에 내린 저녁',
+  'The house and garden still had afternoon light. On everything but the sky (the same sky mask, turned round) the light goes down a little and cooler, so the windows will be the brightest part.':
+    '집과 정원에는 아직 오후의 빛이 있었습니다. 하늘을 뺀 모든 곳(같은 하늘 마스크를 뒤집어)에서 빛을 조금 낮추고 차갑게 해서, 창문이 가장 밝은 곳이 되게 합니다.',
   'Lights on inside': '실내에 불 켜기',
-  'Now the lights: I select the glass of all eleven windows, the dormers, the bay and the garage panes, and fill them with warm lamp light on a layer of their own.':
-    '이제 불빛입니다. 창문 열한 개의 유리, 지붕창, 돌출창, 차고 창을 모두 선택해 별도 레이어에 따뜻한 램프 빛으로 채웁니다.',
-  'A warm glow': '따뜻한 빛',
-  'Flat orange looks painted on. I let it light the glass in screen mode, so the blinds and frames show through, and give the layer an outer glow so the light spills a little onto the brick.':
-    '평평한 주황색은 칠한 것처럼 보입니다. 스크린 모드로 유리를 밝혀 블라인드와 창틀이 비쳐 보이게 하고, 레이어에 외부 광선을 주어 빛이 벽돌 위로 조금 번지게 합니다.',
-  'Lanterns lit': '랜턴 켜기',
-  'The two wall lanterns and the lamp post by the drive were dark. I light them with soft warm points of light, blurred and screened over, so the way to the door is lit.':
-    '벽의 랜턴 두 개와 진입로 옆 가로등이 꺼져 있었습니다. 부드럽고 따뜻한 빛점을 흐려 스크린으로 얹어 켜서, 현관까지 가는 길을 밝힙니다.',
-  'Look: the lawn is lost': '확인: 잔디가 묻힘',
-  'Checked the picture by numbers: almost a quarter of it is close to black, so the lawn and the hedges have sunk into the dark. I lift the shadows over the whole picture, which brings the garden back and makes the sky a deeper evening blue.':
-    '숫자로 사진을 확인해 보니 거의 4분의 1이 검정에 가까워 잔디와 산울타리가 어둠에 잠겼습니다. 사진 전체의 섀도를 올려 정원을 되살리고, 하늘도 더 깊은 저녁 파랑이 되게 합니다.',
-  'Checked it again: the near-black share dropped from 23 to 14 percent, the garden reads, every window glows warm against a blue evening sky, and the brightest part is the lit bay window, right where the eye should land.':
-    '다시 확인했습니다. 검정에 가까운 몫이 23%에서 14%로 줄었고, 정원이 보이며, 모든 창이 파란 저녁 하늘을 배경으로 따뜻하게 빛나고, 가장 밝은 곳은 눈이 닿아야 할 바로 그 자리인 불 켜진 돌출창입니다.',
+  'Nine windows lit from inside: on the glass only, crisp at the frames, brighter and warm, with a warm overlay that keeps the blinds, the wreath and the sashes. The garage stays dark, as it would at dusk.':
+    '창문 아홉 개에 안에서 불을 켭니다. 유리에만, 창틀에서 또렷하게, 더 밝고 따뜻하게 하고, 따뜻한 오버레이로 블라인드와 리스, 창살이 그대로 보이게 합니다. 차고는 해 질 녘처럼 어둡게 둡니다.',
+  'Lamps on, lawn out of the dark': '등을 켜고 잔디를 어둠에서',
+  'The two lamps by the garage doors and the lantern on its post are lit: warm light round each, fading over the white wall. The lawn had gone almost black, so a gradient from the front gives back a little light and colour.':
+    '차고 문 옆의 등 두 개와 기둥 위의 랜턴을 켭니다. 등마다 따뜻한 빛이 흰 벽 위로 번지며 사라집니다. 잔디는 거의 검게 가라앉아서, 앞에서부터 그라디언트로 빛과 색을 조금 되돌립니다.',
+  'Check the listing': '매물 사진 확인',
+  "Checked the whole picture. It points at two light edges by the bay window and a dormer: looked at close, that is the new window light against the blue wall, meant. A third in the branches on the right is soft twigs against the glow, with no grey rim of the old sky. The seam at the right edge is the sky's own glow fading out. No sky left between the trees.":
+    '사진 전체를 확인했습니다. 돌출창과 지붕창 옆의 밝은 가장자리 두 곳을 가리키는데, 가까이 보니 파란 벽에 닿은 새 창문 빛이라 의도한 것입니다. 오른쪽 가지 사이의 세 번째는 노을을 배경으로 한 부드러운 잔가지이고, 예전 하늘의 회색 테두리는 없습니다. 오른쪽 끝의 이음매는 하늘 자신의 노을이 옅어지는 곳입니다. 나무 사이에 남은 하늘은 없습니다.',
   'Beauty retouch for a campaign': '캠페인 뷰티 리터치',
   "This is the hero shot for our skincare campaign. Retouch it to print-ad standard: clear, even skin that still looks like real skin, brighter eyes, and a warmer studio backdrop. Don't change her face.":
     '스킨케어 캠페인의 메인 컷이에요. 인쇄 광고 수준으로 리터치해 주세요. 피부는 맑고 고르되 진짜 피부처럼, 눈은 더 밝게, 스튜디오 배경은 더 따뜻하게요. 얼굴은 바꾸지 말아 주세요.',

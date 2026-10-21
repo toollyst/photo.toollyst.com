@@ -15,8 +15,8 @@ export const SAMPLES: readonly Sample[] = [
     request: msg(
       'Our listing photo was shot on a grey, gloomy afternoon. Turn it into the twilight hero shot buyers click on: a dusk sky, the lights on inside, the house glowing.',
     ),
-    width: 1080,
-    height: 720,
+    width: 2160,
+    height: 1439,
     widest: 1.5,
     steps: [
       {
@@ -34,58 +34,51 @@ export const SAMPLES: readonly Sample[] = [
         tool: 'open_file',
       },
       {
-        name: msg('New sky'),
+        name: msg('Replace the sky'),
         say: msg(
-          'The sky model finds the grey sky and the evening sky fills it through a live mask, its edge pulled in tight so no grey halo is left round the roof and the trees.',
+          'Sky Replacement puts your dusk sky in as layers to change by hand: one sky mask, the new sky, the house taking on its colour and light. Looking close, the bare trees on the right still hold the grey sky between their branches.',
         ),
         tool: 'replace_sky',
       },
       {
-        name: msg('A calm dusk sky'),
+        name: msg('Sky through the branches'),
         say: msg(
-          'Those clouds read as a storm, not an evening to move in. I lay a clean dusk gradient under them, deep blue overhead to a warm glow at the horizon, and keep the clouds only as a faint texture.',
-        ),
-        tool: 'add_layer · gradient, move, set_values',
-      },
-      {
-        name: msg('Blue hour'),
-        say: msg(
-          'Under the new sky, the house and garden go darker and cooler, as they are twenty minutes after sunset, so the sky and the lights to come can glow.',
-        ),
-        tool: 'add_layer · adjust, move',
-      },
-      {
-        name: msg('Lights on inside'),
-        say: msg(
-          'Now the lights: I select the glass of all eleven windows, the dormers, the bay and the garage panes, and fill them with warm lamp light on a layer of their own.',
-        ),
-        tool: 'select_area, selection',
-      },
-      {
-        name: msg('A warm glow'),
-        say: msg(
-          'Flat orange looks painted on. I let it light the glass in screen mode, so the blinds and frames show through, and give the layer an outer glow so the light spills a little onto the brick.',
+          'The sky model took each bare tree as one solid shape. On trees a retoucher masks by brightness: inside a box round the trees on the right and the tree line on the left, the mask adds what is lighter than the branches (the old sky measured about half bright, the twigs about a fifth). The edge round the house is tightened too, so the roof no longer glows.',
         ),
         tool: 'set_values',
       },
       {
-        name: msg('Lanterns lit'),
+        name: msg('Glow at the horizon'),
         say: msg(
-          'The two wall lanterns and the lamp post by the drive were dark. I light them with soft warm points of light, blurred and screened over, so the way to the door is lit.',
+          "The sky photo's warm band lay below the house's horizon, hidden under the lawn. Moved down at its own shape, it now glows behind the trees on the right. The clouds overhead looked like a storm, so on the sky alone they are lighter, softer and bluer.",
         ),
-        tool: 'add_layer · shape, blur, set_values',
+        tool: 'set_values, add_layer · adjust',
       },
       {
-        name: msg('Look: the lawn is lost'),
+        name: msg('Evening on the house'),
         say: msg(
-          'Checked the picture by numbers: almost a quarter of it is close to black, so the lawn and the hedges have sunk into the dark. I lift the shadows over the whole picture, which brings the garden back and makes the sky a deeper evening blue.',
+          'The house and garden still had afternoon light. On everything but the sky (the same sky mask, turned round) the light goes down a little and cooler, so the windows will be the brightest part.',
         ),
-        tool: 'add_layer · tone',
+        tool: 'add_layer · adjust',
       },
       {
-        name: msg('Final check'),
+        name: msg('Lights on inside'),
         say: msg(
-          'Checked it again: the near-black share dropped from 23 to 14 percent, the garden reads, every window glows warm against a blue evening sky, and the brightest part is the lit bay window, right where the eye should land.',
+          'Nine windows lit from inside: on the glass only, crisp at the frames, brighter and warm, with a warm overlay that keeps the blinds, the wreath and the sashes. The garage stays dark, as it would at dusk.',
+        ),
+        tool: 'add_layer · adjust, board, fill, select_area',
+      },
+      {
+        name: msg('Lamps on, lawn out of the dark'),
+        say: msg(
+          'The two lamps by the garage doors and the lantern on its post are lit: warm light round each, fading over the white wall. The lawn had gone almost black, so a gradient from the front gives back a little light and colour.',
+        ),
+        tool: 'add_layer · adjust, board, fill, select_area',
+      },
+      {
+        name: msg('Check the listing'),
+        say: msg(
+          "Checked the whole picture. It points at two light edges by the bay window and a dormer: looked at close, that is the new window light against the blue wall, meant. A third in the branches on the right is soft twigs against the glow, with no grey rim of the old sky. The seam at the right edge is the sky's own glow fading out. No sky left between the trees.",
         ),
         tool: 'check',
       },
