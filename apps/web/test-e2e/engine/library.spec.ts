@@ -127,6 +127,41 @@ test('finds works by stars, flag, keywords, camera and day taken', async ({
   expect(await found(page, { edited: false })).toEqual([plain]);
 });
 
+test('Edit Capture Time sets, shifts and reverts when photos were taken', async ({
+  page,
+}) => {
+  await start(page);
+  const trip = await openImage(page, await jpegWithExif(page));
+  const plain = await openImage(page, photo('plain.png'));
+  // The first photo set to a time; one with no time takes it as it is.
+  const set = await call(page, 'set_metadata', {
+    ...NONE,
+    ids: [trip, plain],
+    taken: '2026-09-30T09:00:00',
+  });
+  expect(set.taken).toEqual({
+    [trip]: '2026-09-30T09:00:00',
+    [plain]: '2026-09-30T09:00:00',
+  });
+  // A camera an hour ahead: every time moved back.
+  const shifted = await call(page, 'set_metadata', {
+    ...NONE,
+    ids: [trip],
+    taken: { shiftMinutes: -60 },
+  });
+  expect(shifted.taken).toEqual({ [trip]: '2026-09-30T08:00:00' });
+  const day = { takenFrom: '2026-09-30', takenTo: '2026-09-30' };
+  await expect
+    .poll(async () => (await found(page, day)).sort())
+    .toEqual([trip, plain].sort());
+
+  // Back to what its file says.
+  await call(page, 'set_metadata', { ...NONE, ids: [trip], taken: 'revert' });
+  await expect
+    .poll(() => found(page, { takenFrom: '2026-09-29', takenTo: '2026-09-29' }))
+    .toEqual([trip]);
+});
+
 test('collections by hand and smart', async ({ page }) => {
   await start(page);
   const a = await openImage(page, photo('a.png'));
