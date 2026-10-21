@@ -574,6 +574,22 @@ export const engine: Messages = {
   'Edge threshold': '가장자리 한계값',
   'Differences under this are smoothed; bigger ones are edges and stay.':
     '이보다 작은 차이는 고르게 하고, 큰 차이는 가장자리로 남깁니다.',
+  'Iris shape': '조리개 모양',
+  'The aperture out-of-focus light takes the shape of: round, or its blades’ straight sides.':
+    '초점 밖의 빛이 띠는 조리개의 모양입니다. 둥글거나, 날의 곧은 변입니다.',
+  Pentagon: '오각형',
+  Hexagon: '육각형',
+  Heptagon: '칠각형',
+  Octagon: '팔각형',
+  'Blade curvature': '날 곡률',
+  'How far the blades bow out toward a circle.':
+    '날이 원 쪽으로 휘는 정도입니다.',
+  'Iris rotation': '조리개 회전',
+  Bokeh: '보케',
+  'How the light spreads inside it: even, a bright rim (soap bubble), hollow (ring), or squeezed toward the edges as a lens’s barrel cuts it (cat’s eye).':
+    '그 안에 빛이 퍼지는 모양입니다. 고르게, 밝은 테두리(비눗방울), 가운데가 빈(고리), 또는 렌즈 경통에 잘려 가장자리로 갈수록 눌린(고양이 눈) 모양입니다.',
+  'Soap bubble': '비눗방울',
+  'Cat’s eye': '고양이 눈',
   'Highlight brightness': '하이라이트 밝기',
   'How much bright spots bloom into bokeh.':
     '밝은 점이 보케로 번지는 정도입니다.',

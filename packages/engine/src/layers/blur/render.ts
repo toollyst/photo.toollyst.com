@@ -1,3 +1,4 @@
+import type { Iris } from '../../filters/aperture';
 import {
   depthBlurMask,
   fieldMask,
@@ -25,6 +26,14 @@ import type { LayerRenderer, RenderContext } from '../define';
 import type { blur } from './spec';
 
 type Props = Parameters<LayerRenderer<typeof blur.props>>[1];
+
+/** The lens blur's iris, as the layer's values say it. */
+const irisOf = (props: Props): Iris => ({
+  blades: Number(props.blades),
+  curvature: props.curvature,
+  rotation: props.rotation,
+  bokeh: props.bokeh,
+});
 
 /** Every blur but the Gaussian, on floats; sizes from shares of the short side. */
 function blurPlanes(planes: Planes, props: Props): Planes {
@@ -63,9 +72,10 @@ function blurPlanes(planes: Planes, props: Props): Planes {
     case 'lens':
       return lensBlur(
         planes,
-        radius * 2,
+        radius,
         props.highlights,
         props.highlightLevel,
+        irisOf(props),
       );
     default:
       return planes;
@@ -130,9 +140,10 @@ async function blurByDepth(
     fromPlanes(
       lensBlur(
         toPlanes(data, width, height, true),
-        (radius * 2 * k) / GALLERY_LEVELS,
+        (radius * k) / GALLERY_LEVELS,
         props.highlights,
         props.highlightLevel,
+        irisOf(props),
       ),
       data,
       true,

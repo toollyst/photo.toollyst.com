@@ -1,8 +1,8 @@
 /*
  * Photoshop's blurs besides the Gaussian: box, motion (along a line),
  * radial spin and zoom (round a center), surface (smooths flat parts and
- * keeps edges) and lens (a six-bladed iris in linear light, with bright
- * spots blooming like real out-of-focus highlights). Motion, spin and zoom
+ * keeps edges) and lens (through an iris in linear light, `aperture.ts`,
+ * with bright spots blooming like real out-of-focus highlights). Motion, spin and zoom
  * average the picture with moved copies of itself, doubling the reach each
  * pass, so a long blur costs a few passes, not a long kernel. Pure, on
  * premultiplied float planes.
@@ -10,6 +10,7 @@
 
 import { boxMean } from '../core/box-blur';
 import { guidedFilter } from '../retouch/guided-filter';
+import { apertureBlur, type Iris, SIX_BLADES } from './aperture';
 import { meanOfTwo, type Planes } from './planes';
 
 /** Passes so the last doubling moves under a pixel. */
@@ -133,16 +134,17 @@ export function surfaceBlur(
 }
 
 /**
- * Out of focus through a six-bladed iris `radius` pixels round: three
- * line blurs 60° apart make a hexagon. Pixels brighter than `threshold`
- * (0–255, in linear light the planes should be) bloom by `brightness`
- * (0–100), as specular highlights do through a real lens.
+ * Out of focus through `iris` (a hexagon unless said), `radius` pixels from
+ * its middle to a corner (`apertureBlur`). Pixels brighter than
+ * `threshold` (0–255, in linear light the planes should be) bloom by
+ * `brightness` (0–100), as specular highlights do through a real lens.
  */
 export function lensBlur(
   planes: Planes,
   radius: number,
   brightness: number,
   threshold: number,
+  iris: Iris = SIX_BLADES,
 ): Planes {
   if (radius < 1) return planes;
   let data = planes.data;
@@ -162,10 +164,7 @@ export function lensBlur(
       }
     }
   }
-  let out: Planes = { ...planes, data };
-  // Each side of the hexagon is a line as long as the iris is wide.
-  for (const angle of [0, 60, 120]) out = motionBlur(out, angle, radius);
-  return out;
+  return apertureBlur({ ...planes, data }, radius, iris);
 }
 
 /**
