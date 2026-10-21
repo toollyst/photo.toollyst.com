@@ -188,3 +188,32 @@ test('a cast shadow lies on the ground from the foot of what is on the layer', a
   const [now] = await colorsAt(page, [[180 / 400, 300 / 400]]);
   expect(now[0], `${now}`).toBeLessThan(100);
 });
+
+test('harmonize gives what is on a layer the background’s colors', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#e68c28');
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#808080',
+    placement: box(0.25, 0.25, 0.5, 0.5),
+  });
+  const { stepId } = await addLayer(
+    page,
+    'layer:harmonize',
+    { strength: 100 },
+    layerId as string,
+  );
+  const [middle, around] = await colorsAt(page, [
+    [0.5, 0.5],
+    [0.1, 0.5],
+  ]);
+  // Orange now, as the background; the background as it was.
+  expect(middle[0], `${middle}`).toBeGreaterThan(middle[2] + 60);
+  expect(around[0] > 225 && around[2] < 50, `${around}`).toBe(true);
+
+  await setValues(page, stepId as string, { strength: 0 });
+  const [gray] = await colorsAt(page, [[0.5, 0.5]]);
+  expect(Math.max(...gray) - Math.min(...gray)).toBeLessThanOrEqual(2);
+});
