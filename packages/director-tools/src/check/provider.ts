@@ -49,7 +49,7 @@ import {
   tone,
 } from './pixels';
 import { paperSize, printCheck } from './print';
-import { qualityOf } from './quality';
+import { blankCanvas, qualityOf } from './quality';
 import { averageColor, histogramOf } from './sample';
 
 /** A small render to measure, and the size of the picture it stands for. */
@@ -341,7 +341,10 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
               ),
             ),
           );
-          const { halo, flattened, seam } = qualityOf(after, was);
+          // A design on a blank canvas has no photo to keep.
+          const { halo, flattened, seam } = blankCanvas(was)
+            ? { halo: [], flattened: [], seam: [] }
+            : qualityOf(after, was);
           for (const { area, amount } of halo) {
             findings.push({ issue: 'halo', area: { ...area }, off: amount });
           }

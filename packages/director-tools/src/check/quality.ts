@@ -244,6 +244,26 @@ function regionsOf(
 }
 
 /**
+ * Whether the picture is one color wherever it shows: a blank canvas, with
+ * no photo in it whose edges, evenness and texture a design could spoil.
+ */
+export function blankCanvas({ data }: Pixels): boolean {
+  let first = -1;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    if (first < 0) first = i;
+    else if (
+      data[i] !== data[first] ||
+      data[i + 1] !== data[first + 1] ||
+      data[i + 2] !== data[first + 2]
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Halos and flattened texture of `result` against `photo` (the same size:
  * the picture without its layers). Halo amounts are how far off (Oklab ×
  * 100, about ΔE); flattened ones the % of the photo's texture left. None

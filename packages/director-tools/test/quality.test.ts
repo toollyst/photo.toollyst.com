@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { qualityOf } from '../src/check/quality';
+import { blankCanvas, qualityOf } from '../src/check/quality';
 
 const W = 128;
 const H = 96;
@@ -124,6 +124,16 @@ describe('quality', () => {
       return purple.map((c, i) => c + (below[i] - c) * t);
     });
     expect(qualityOf(sky, horizon).seam).toEqual([]);
+  });
+
+  test('a blank canvas is one color; a photo, however even, is not', () => {
+    expect(blankCanvas(picture(() => [216, 208, 196]))).toBe(true);
+    expect(blankCanvas(textured([200, 202, 205], 1))).toBe(false);
+    expect(blankCanvas(edge([230, 230, 235], [60, 40, 30]))).toBe(false);
+    // Transparent pixels don't count.
+    const clear = picture(() => [216, 208, 196]);
+    clear.data.fill(0, 0, 4 * W);
+    expect(blankCanvas(clear)).toBe(true);
   });
 
   test('pictures of other sizes say nothing', () => {
