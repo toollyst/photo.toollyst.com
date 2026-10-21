@@ -6,6 +6,8 @@ import {
   outlineStroke,
   type PathData,
   type PathXY,
+  type PenPoint,
+  penSamplesAlong,
   recognizeShape,
   type Size,
   shaperScribble,
@@ -35,7 +37,12 @@ import { PATH_TOOL, SHAPE_TOOL } from './read';
 /** A hand-drawn line: its points, 0–1 of the picture, in the order drawn. */
 export type Freehand = { points: readonly PathXY[] };
 
-export type PencilInput = Freehand & {
+export type PencilInput = {
+  /**
+   * The points, 0–1 of the picture, in the order drawn; with what the pen
+   * said there, kept along the path for a brush to vary by.
+   */
+  points: readonly PenPoint[];
   color: string;
   /** The line's width, % of the picture's shorter side. */
   width: number;
@@ -126,6 +133,13 @@ export async function pencilFlow(
     corner: 70,
   });
   if (!path.length || path[0].points.length < 2) return { problem: 'empty' };
+  const pen = penSamplesAlong(
+    input.points.map((point) => ({
+      ...point,
+      x: point.x * frame.width,
+      y: point.y * frame.height,
+    })),
+  );
   const values = {
     ...placedValues(path, frame),
     fill: closed && input.fill ? input.fill : 'transparent',
@@ -133,6 +147,7 @@ export async function pencilFlow(
     strokeWidth: Math.max(0.05, input.width),
     cap: 'round',
     join: 'round',
+    ...(pen.length ? { brushPen: pen } : {}),
   };
   return {
     make: (now, others) =>

@@ -156,6 +156,29 @@ describe('pencil', () => {
     );
     expect(one).toEqual({ problem: 'nothing' });
   });
+
+  it('keeps what the pen said along the line, for a brush to vary by', async () => {
+    const pressed = wobbly.map((point, i) => ({
+      ...point,
+      pressure: i / (wobbly.length - 1),
+    }));
+    const { photo } = await done(
+      pencilFlow(EMPTY, { points: pressed, color: '#000000', width: 1 }, ports),
+      EMPTY,
+    );
+    const pen = paths(photo)[0].values.brushPen as {
+      at: number;
+      pressure: number;
+    }[];
+    expect(pen[0]).toEqual({ at: 0, pressure: 0 });
+    expect(pen.at(-1)).toEqual({ at: 100, pressure: 1 });
+    // Without a pen, nothing kept.
+    const { photo: plain } = await done(
+      pencilFlow(EMPTY, { points: wobbly, color: '#000000', width: 1 }, ports),
+      EMPTY,
+    );
+    expect(paths(plain)[0].values.brushPen ?? []).toEqual([]);
+  });
 });
 
 describe('blob brush', () => {

@@ -27,6 +27,12 @@ import {
   patternPictureId,
   pictureArt,
 } from '../core/pattern-tiling';
+import {
+  normalizePenSamples,
+  PEN_INPUTS,
+  type PenInput,
+  penReading,
+} from '../core/pen-data';
 import type { Rect } from '../core/types';
 import {
   bendPath,
@@ -36,6 +42,14 @@ import {
 } from '../core/vector-path';
 import { prop } from '../schema';
 import type { BrushPainting, VectorMark, VectorStroke } from './vector';
+
+const PEN_LABELS: Record<PenInput, string> = {
+  random: 'Random',
+  pressure: 'Pressure',
+  tilt: 'Tilt',
+  bearing: 'Bearing',
+  rotation: 'Rotation',
+};
 
 /*
  * Illustrator's brushes as a setting of a shape's or a path's outline
@@ -185,6 +199,17 @@ export function brushProps(stroked: When) {
   const bent = is('art', 'pattern');
   const vary =
     'How far it strays either way along the line, at random (the seed picks how).';
+  const penInput = (
+    label: string,
+    visible: (values: Record<string, unknown>) => boolean,
+  ) =>
+    prop.select({
+      label,
+      hint: 'At random, or as the pen said when the line was drawn: lightly or hard, upright or lying, which way it leaned, its barrel turned.',
+      default: 'random',
+      options: PEN_INPUTS.map((value) => ({ value, label: PEN_LABELS[value] })),
+      visible,
+    });
   return {
     brushType: prop.select({
       label: 'Brush',
@@ -228,6 +253,15 @@ export function brushProps(stroked: When) {
       is('calligraphic', 'scatter'),
       vary,
     ),
+    brushAngleBy: penInput('Angle varies by', is('calligraphic')),
+    brushRoundnessBy: penInput('Roundness varies by', is('calligraphic')),
+    brushSizeBy: penInput('Size varies by', is('calligraphic')),
+    brushPen: prop.pen({
+      label: 'Pen',
+      hint: 'What the pen said as the line was drawn: pressure, tilt, bearing and rotation along it.',
+      default: [],
+      visible: hidden,
+    }),
     brushArt: prop.text({
       label: 'Brush artwork',
       hint: 'The stepId or layer id of the layer the brush draws (a pattern’s side tile). Change that layer and every outline brushed with it changes.',
@@ -600,6 +634,23 @@ export function artMarks(
   });
 }
 
+/** What a nib strays by where it follows the pen (and the pen said it). */
+function penDrivers(values: Values) {
+  const samples = normalizePenSamples(values.brushPen);
+  const driver = (key: string) => {
+    const input = values[key];
+    return input === 'random' || !PEN_INPUTS.includes(input as PenInput)
+      ? undefined
+      : (penReading(samples, input as Exclude<PenInput, 'random'>) ??
+          undefined);
+  };
+  return {
+    angle: driver('brushAngleBy'),
+    roundness: driver('brushRoundnessBy'),
+    size: driver('brushSizeBy'),
+  };
+}
+
 /** Where an artwork lands for each copy or tile, and how it scales. */
 type Placed = { art: BrushArt; map: AlongMap; rigid: boolean; scale: number };
 
@@ -757,6 +808,7 @@ export function brushMarks(
       sizeVary: (Number(values.brushSizeVary) || 0) / 100,
       seed: Number(values.brushSeed) || 0,
       ...(share ? { share } : {}),
+      by: penDrivers(values),
     });
     return [
       {

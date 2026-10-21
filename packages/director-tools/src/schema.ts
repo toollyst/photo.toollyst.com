@@ -39,6 +39,7 @@ import {
   MAX_FREEFORM_POINTS,
   MAX_KEYS,
   MAX_LIVE_PAINTS,
+  MAX_PEN_SAMPLES,
   MAX_PINS,
   MAX_RUNS,
   MAX_STOPS,
@@ -1133,6 +1134,44 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             spec.edges
               ? 'Each on the edge nearest its point; path_ops paint sets them by a point on the picture.'
               : 'Each fills the face its point is in, the last one wins; path_ops paint sets them by a point on the picture.',
+          ),
+        );
+    case 'pen':
+      return z
+        .array(
+          z.object({
+            at: z.number().min(0).max(100).describe('Where, % along the line.'),
+            pressure: z
+              .number()
+              .min(0)
+              .max(1)
+              .nullable()
+              .describe('0 light to 1 hard; null unsaid.'),
+            tilt: z
+              .number()
+              .min(0)
+              .max(1)
+              .nullable()
+              .describe('0 upright, 1 lying flat.'),
+            bearing: z
+              .number()
+              .min(-180)
+              .max(180)
+              .nullable()
+              .describe('Which way it leans, degrees.'),
+            rotation: z
+              .number()
+              .min(-180)
+              .max(180)
+              .nullable()
+              .describe('Its barrel’s turn, degrees.'),
+          }),
+        )
+        .max(MAX_PEN_SAMPLES)
+        .describe(
+          describe(
+            spec,
+            'In order along the line; a brush varying by one of them reads it.',
           ),
         );
     case 'pins':

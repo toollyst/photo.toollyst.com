@@ -2401,6 +2401,16 @@ export const engine: Messages = {
     '선을 따라 양쪽으로 무작위로 벗어나는 정도입니다. 어떻게 벗어날지는 시드가 정합니다.',
   'Roundness variation': '둥글기 변화',
   'Size variation': '크기 변화',
+  'Angle varies by': '각도 변화 기준',
+  'Roundness varies by': '둥글기 변화 기준',
+  'Size varies by': '크기 변화 기준',
+  'At random, or as the pen said when the line was drawn: lightly or hard, upright or lying, which way it leaned, its barrel turned.':
+    '무작위로, 또는 선을 그릴 때의 펜대로 바뀝니다. 누른 세기, 기울기, 기운 방향, 펜대의 회전입니다.',
+  Pressure: '압력',
+  Tilt: '기울기',
+  Bearing: '방향',
+  'What the pen said as the line was drawn: pressure, tilt, bearing and rotation along it.':
+    '선을 그릴 때 펜이 남긴 것입니다. 선을 따라 압력, 기울기, 방향, 회전이 있습니다.',
   'Brush artwork': '브러시 아트워크',
   'The stepId or layer id of the layer the brush draws (a pattern’s side tile). Change that layer and every outline brushed with it changes.':
     '브러시가 그릴 레이어의 stepId나 레이어 id입니다(패턴은 측면 타일). 그 레이어를 바꾸면 이 브러시로 그린 모든 윤곽선이 바뀝니다.',

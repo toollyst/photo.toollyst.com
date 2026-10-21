@@ -382,6 +382,16 @@ export {
 } from './core/path-walk';
 export { PATTERNS, type PatternName } from './core/pattern';
 export {
+  MAX_PEN_SAMPLES,
+  normalizePenSamples,
+  PEN_INPUTS,
+  type PenInput,
+  type PenPoint,
+  type PenSample,
+  penReading,
+  penSamplesAlong,
+} from './core/pen-data';
+export {
   PERSPECTIVE_EXTENT,
   PERSPECTIVE_PLANES,
   type PerspectiveGrid,

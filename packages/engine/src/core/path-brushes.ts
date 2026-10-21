@@ -68,6 +68,15 @@ export type Nib = {
   seed: number;
   /** The share of its size at each place (a width profile); 1 when left out. */
   share?: (t: number) => number;
+  /**
+   * What its angle, roundness and size stray by in place of chance (−1–1
+   * along the line, 0–1): the pen's pressure, tilt… (`penReading`).
+   */
+  by?: {
+    angle?: (t: number) => number;
+    roundness?: (t: number) => number;
+    size?: (t: number) => number;
+  };
 };
 
 /**
@@ -86,7 +95,10 @@ export function nibPen(nib: Nib): Pen {
     return found;
   };
   return (t, angle, part) => {
-    const [angleNoise, roundNoise, sizeNoise] = noiseOf(part);
+    const [angleRandom, roundRandom, sizeRandom] = noiseOf(part);
+    const angleNoise = nib.by?.angle ?? angleRandom;
+    const roundNoise = nib.by?.roundness ?? roundRandom;
+    const sizeNoise = nib.by?.size ?? sizeRandom;
     const size =
       nib.size *
       Math.max(0, 1 + nib.sizeVary * sizeNoise(t)) *
