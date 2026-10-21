@@ -52,7 +52,8 @@ export async function readForCulling({
       continue;
     }
     // The face model is handed the picture: its pixels are read first.
-    const found = faces ? await findFaces(picture) : (picture.close(), []);
+    if (!faces) picture.close();
+    const found = faces ? await findFaces(picture) : [];
     readings[item.id] = cullReading(
       pixels.data,
       pixels.width,
