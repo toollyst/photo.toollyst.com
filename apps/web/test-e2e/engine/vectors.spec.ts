@@ -208,7 +208,7 @@ test('an SVG file’s mask, pattern and drop shadow come in as layers that draw 
   expect(shadow[1]).toBeLessThan(60);
 });
 
-test('an SVG file’s color filters come in as a Channel mixer on the layer', async ({
+test('an SVG file’s color filters come in as a Channel mixer on the layer, in sRGB or linear light', async ({
   page,
 }) => {
   await start(page);
@@ -223,14 +223,17 @@ test('an SVG file’s color filters come in as a Channel mixer on the layer', as
         <feColorMatrix type="hueRotate" values="180"/>
       </filter>
       <rect y="100" width="100" height="100" fill="#ff0000" filter="url(#m)"/>
+      <filter id="l"><feColorMatrix type="saturate" values="0"/></filter>
+      <rect x="100" y="100" width="100" height="100" fill="#ff0000" filter="url(#l)"/>
     </svg>`,
     photoId: null,
   });
   expect(opened.skipped).toEqual([]);
-  const [gray, inverted, turned] = await colorsAt(page, [
+  const [gray, inverted, turned, light] = await colorsAt(page, [
     [0.25, 0.25],
     [0.75, 0.25],
     [0.25, 0.75],
+    [0.75, 0.75],
   ]);
   // Red's gray: 21% of full.
   expect(gray.every((c) => Math.abs(c - 54) <= 3)).toBe(true);
@@ -241,6 +244,11 @@ test('an SVG file’s color filters come in as a Channel mixer on the layer', as
   // Red turned half way round: greenish blue.
   expect(turned[0]).toBeLessThan(30);
   expect(turned[1]).toBeGreaterThan(80);
+  // The same gray in linear light, SVG's default: 21% of the light.
+  expect(
+    light.every((c) => Math.abs(c - 127) <= 3),
+    `${light}`,
+  ).toBe(true);
   expect(JSON.stringify(await photoOf(page, null, 'layers'))).toContain(
     'layer:channel-mixer',
   );
