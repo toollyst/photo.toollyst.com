@@ -228,3 +228,33 @@ test('area type options cut the box into columns, lines leaving the gutter clear
   // The second column starts at the top again.
   expect(await inkIn(page, [0.6, 0.05, 0.35, 0.15])).toBeGreaterThan(10);
 });
+
+test('area type sits its lines at the bottom of the box, or its first baseline lower', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const text = await addLayer(page, 'layer:text', {
+    text: 'flow flow',
+    color: '#000000',
+    size: 10,
+    position: 'free',
+    fit: 'wrap',
+    placement: box(0.05, 0.05, 0.9, 0.9),
+  });
+  const top: [number, number, number, number] = [0.05, 0.05, 0.9, 0.2];
+  const bottom: [number, number, number, number] = [0.05, 0.75, 0.9, 0.2];
+  expect(await inkIn(page, top)).toBeGreaterThan(10);
+  expect(await inkIn(page, bottom)).toBe(0);
+  await setValues(page, text.stepId as string, { areaAlign: 'bottom' });
+  expect(await inkIn(page, top)).toBe(0);
+  expect(await inkIn(page, bottom)).toBeGreaterThan(10);
+  // From the top again, the first baseline a fixed four font sizes down.
+  await setValues(page, text.stepId as string, {
+    areaAlign: 'top',
+    areaBaseline: 'fixed',
+    areaBaselineMin: 400,
+  });
+  expect(await inkIn(page, top)).toBe(0);
+  expect(await inkIn(page, [0.05, 0.25, 0.9, 0.2])).toBeGreaterThan(10);
+});
