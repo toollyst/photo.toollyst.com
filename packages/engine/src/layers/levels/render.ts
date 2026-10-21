@@ -58,11 +58,12 @@ export const renderLevels: LayerRenderer<typeof levels.props> = (
     bounds = [manual, manual, manual];
   }
 
-  const tables = bounds.map(([low, high]) => {
+  const [low, high] = [props.outputBlack, props.outputWhite];
+  const tables = bounds.map(([from, to]) => {
     const table = new Uint8ClampedArray(256);
     for (let v = 0; v < 256; v++) {
-      const t = Math.min(1, Math.max(0, (v - low) / (high - low)));
-      table[v] = 255 * t ** (1 / props.gamma);
+      const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+      table[v] = low + (high - low) * t ** (1 / props.gamma);
     }
     return table;
   });

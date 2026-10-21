@@ -351,6 +351,12 @@ export const engine: Messages = {
   Midtones: '중간 톤',
   'Above 1 brightens the middle tones, below 1 darkens them.':
     '1보다 크면 중간 톤이 밝아지고, 1보다 작으면 어두워집니다.',
+  'Output black': '출력 검정',
+  'Lifts the darkest tone to this level, which fades the shadows.':
+    '가장 어두운 톤을 이 값까지 올려 그림자를 옅게 합니다.',
+  'Output white': '출력 흰색',
+  'Lowers the brightest tone to this level, which dims the highlights.':
+    '가장 밝은 톤을 이 값까지 내려 하이라이트를 어둡게 합니다.',
 
   // curve
   Curves: '커브',
