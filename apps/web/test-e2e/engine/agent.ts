@@ -531,3 +531,54 @@ export function density(bytes: Buffer): number | null {
   }
   return null;
 }
+
+const WAV_RATE = 8000;
+
+/** A mono 16-bit WAV of `seconds`, a 440 Hz tone between `from` and `to`; base64. */
+export function toneWav(seconds: number, from: number, to: number) {
+  const count = Math.round(seconds * WAV_RATE);
+  const bytes = Buffer.alloc(44 + count * 2);
+  bytes.write('RIFF', 0, 'latin1');
+  bytes.writeUInt32LE(36 + count * 2, 4);
+  bytes.write('WAVEfmt ', 8, 'latin1');
+  bytes.writeUInt32LE(16, 16);
+  bytes.writeUInt16LE(1, 20); // PCM
+  bytes.writeUInt16LE(1, 22); // mono
+  bytes.writeUInt32LE(WAV_RATE, 24);
+  bytes.writeUInt32LE(WAV_RATE * 2, 28);
+  bytes.writeUInt16LE(2, 32);
+  bytes.writeUInt16LE(16, 34);
+  bytes.write('data', 36, 'latin1');
+  bytes.writeUInt32LE(count * 2, 40);
+  for (let i = 0; i < count; i++) {
+    const t = i / WAV_RATE;
+    const on = t >= from && t < to;
+    const sample = on ? Math.sin(2 * Math.PI * 440 * t) * 0.5 : 0;
+    bytes.writeInt16LE(Math.round(sample * 32767), 44 + i * 2);
+  }
+  return bytes.toString('base64');
+}
+
+/** How loud a file's sound is over each window of seconds (RMS, 0–1). */
+export function loudness(
+  page: Page,
+  base64: string,
+  windows: [number, number][],
+) {
+  return page.evaluate(
+    async ({ base64, windows }) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const context = new OfflineAudioContext(1, 1, 48_000);
+      const sound = await context.decodeAudioData(bytes.buffer);
+      const samples = sound.getChannelData(0);
+      return windows.map(([from, to]) => {
+        const a = Math.floor(from * sound.sampleRate);
+        const b = Math.min(samples.length, Math.floor(to * sound.sampleRate));
+        let sum = 0;
+        for (let i = a; i < b; i++) sum += samples[i] * samples[i];
+        return b > a ? Math.sqrt(sum / (b - a)) : 0;
+      });
+    },
+    { base64, windows },
+  );
+}

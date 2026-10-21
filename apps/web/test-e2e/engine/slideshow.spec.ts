@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { callTool, expect, test } from '../fixtures';
-import { newCanvas, start, watchVideo } from './agent';
+import { loudness, newCanvas, start, toneWav, watchVideo } from './agent';
 
 /*
  * Lightroom's Slideshow to a file: open photos made into slides by the
@@ -22,11 +22,12 @@ async function slideshow(
   photoIds: string[],
   settings: Record<string, unknown>,
   template: string | null = 'Crop to fill',
+  music: { data: string; mimeType: string } | null = null,
 ): Promise<Made> {
   const result = await callTool(
     page,
     'slideshow_photos',
-    { photoIds, template, settings, save: null },
+    { photoIds, template, settings, save: null, music },
     'ask',
   );
   if (result.isError)
@@ -77,6 +78,38 @@ test('plays the photos into an MP4 video, a slide each, fading one into the next
   expect(fading[0]).toBeGreaterThan(60);
   expect(fading[2]).toBeGreaterThan(60);
   expect(blue(next)).toBe(true);
+});
+
+test('plays music with the slides, fitted to it, fading out at the end', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await start(page);
+  const first = await newCanvas(page, 160, 96, '#ff0000', 'First');
+  const second = await newCanvas(page, 160, 96, '#0000ff', 'Second');
+  // Four seconds of a tone: two slides and a half-second fade fit in it.
+  const made = await slideshow(
+    page,
+    [first, second],
+    {
+      size: { width: 160, height: 96 },
+      slide: 1,
+      fade: 0.5,
+      fps: 10,
+      fitToMusic: true,
+    },
+    null,
+    { data: toneWav(4, 0, 4), mimeType: 'audio/wav' },
+  );
+  expect(made.seconds).toBe(4);
+  const bytes = Buffer.from(made.base64, 'base64');
+  expect(bytes.includes(Buffer.from('soun'))).toBe(true);
+  const [playing, ending] = await loudness(page, made.base64, [
+    [0.5, 1.5],
+    [3.7, 3.95],
+  ]);
+  expect(playing).toBeGreaterThan(0.15);
+  expect(ending).toBeLessThan(playing / 2);
 });
 
 test('makes a PDF a page a slide, with a title slide first', async ({
