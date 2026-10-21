@@ -421,6 +421,10 @@ export const features: Messages = {
   Curvature: '곡률 도구',
   'A smooth path through the points clicked, round where they lie on a curve; a point given twice is a corner.':
     '누른 점들을 지나는 매끄러운 패스를 만듭니다. 곡선 위의 점들이면 둥글게 지나고, 같은 점을 두 번 주면 모퉁이입니다.',
+  'Create trim marks': '재단 표시 만들기',
+  'Trim marks': '재단 표시',
+  'Cut marks outside the corners of the layers picked, or of everything drawn, as a path on top; Japanese marks doubled at the bleed.':
+    '고른 레이어나 그린 것 전체의 모서리 바깥에 재단 표시를 맨 위의 패스로 그립니다. 일본식 표시는 재단 여백에 한 번 더 그립니다.',
   'Arc, spiral and grids': '호·나선·격자',
   'Illustrator’s line tools: an arc between two points, a spiral winding in, a rectangular or polar grid in a box; each a path to edit.':
     '일러스트레이터의 선 도구입니다. 두 점 사이의 호, 안으로 감기는 나선, 상자 안의 사각형·극좌표 격자를 그리고, 모두 고칠 수 있는 패스입니다.',

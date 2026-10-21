@@ -514,6 +514,15 @@ const EDITS: readonly Feature[] = [
     applies: (photo) => artboardsOf(photo) !== null,
   },
   {
+    id: 'trim-marks',
+    name: 'Create trim marks',
+    description:
+      'Cut marks outside the corners of the layers picked, or of everything drawn, as a path on top; Japanese marks doubled at the bleed.',
+    on: 'photo',
+    group: 'add',
+    use: 'edit',
+  },
+  {
     id: 'fit-artboard',
     name: 'Fit artboard',
     description:

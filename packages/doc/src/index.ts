@@ -1045,6 +1045,7 @@ export {
   transformOf,
   transformOne,
 } from './transform-each';
+export { createTrimMarks, type TrimMarks } from './trim-marks';
 export {
   changeCase,
   fontsInText,

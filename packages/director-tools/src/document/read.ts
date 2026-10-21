@@ -130,6 +130,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'remove-artboard': 'artboards',
   'reveal-all': 'canvas_size',
   'fit-artboard': 'artboards',
+  'trim-marks': 'path_ops',
   'symbol-overrides': 'set_values',
   'break-instance': 'layer',
   'straighten-warp': 'reshape',

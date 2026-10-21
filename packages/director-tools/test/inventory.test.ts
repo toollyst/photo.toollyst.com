@@ -241,6 +241,8 @@ const CAPABILITIES: {
       '"divide_below"',
       '"clean_up"',
       'guides',
+      '"trim_marks"',
+      'japanese',
     ],
   },
   {

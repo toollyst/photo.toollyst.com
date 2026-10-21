@@ -41,6 +41,7 @@ import {
   changeSlice,
   clearCounts,
   createGradientMesh,
+  createTrimMarks,
   decontaminateColors,
   defineCustomShape,
   defineGraphicStyle,
@@ -176,6 +177,7 @@ import {
   type TraceRequest,
   type TrackChange,
   type TransitionChange,
+  type TrimMarks,
   threadText,
   transformEach,
   unlinkGraphicStyle,
@@ -765,6 +767,8 @@ export type FeatureInputs = {
   'find-font': { from: string; to: string; stepIds?: string[] } | undefined;
   'magnetic-pen': MagneticPenInput;
   'line-tools': LineToolInput;
+  /** Around the layers `ids`, or everything drawn when none. */
+  'trim-marks': TrimMarks & { ids?: string[] };
   /** The brush along the chosen shapes' outlines; `ids` when given, else those chosen. */
   'stroke-path': Omit<StrokePathInput, 'ids'> & { ids?: string[] };
   pencil: PencilInput;
@@ -1453,6 +1457,10 @@ const RUNNERS: Runners = {
       strokePath(now, { ...input, ids: named }, layerFrame(now), others),
     );
   },
+  'trim-marks': ({ photo }, { ids, ...marks }) =>
+    edit(photo.id, (now, others) =>
+      createTrimMarks(now, layerFrame(now), ids, marks, others),
+    ),
   'line-tools': ({ photo }, input) =>
     edit(photo.id, (now, others) =>
       drawLines(now, input, layerFrame(now), others),

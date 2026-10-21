@@ -14,10 +14,15 @@ import { turnedBounds, unionOf } from './transform';
  * layers draw (`placedItems`), in pixels of the canvas.
  */
 
-type Bounds = { left: number; top: number; right: number; bottom: number };
+export type Bounds = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
 
 /** Where the visible layers (or only `ids`) draw, in pixels of `frame`; null for none. */
-function drawnBounds(
+export function drawnBounds(
   photo: PhotoDocument,
   frame: Size,
   ids?: readonly string[],

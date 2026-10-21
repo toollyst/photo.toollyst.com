@@ -21,6 +21,7 @@ import {
   cleanUp,
   combineFlow,
   createGradientMesh,
+  createTrimMarks,
   divideBelowFlow,
   type Edit,
   editPathPoints,
@@ -261,7 +262,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'path_ops',
       title: 'Path operations',
       description:
-        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy, and its 3D (threeD) into one path per face in its lit color; "mesh" (Create Gradient Mesh) puts a gradient mesh of its fill over it, clipped by it (`columns` × `rows` points, `highlight` white to the center or edge), its points and colors then set_values’ mesh. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds; mesh: the mesh’s). On a Live Paint (combine_shapes live_paint), the Live Paint Bucket: "paint_face" fills the face at `at` with `color` (null empties it), "paint_edge" strokes the edge nearest `at` (`color`, `width`; 0 hides it); its gap is set_values’ gap; "expand" makes each painted face and stroked edge a path (stepIds); "release" gives the paths back, outlined, unfilled (stepIds). On a path, "release" (Release Compound Path) makes each subpath a path (stepIds). The rest of Object › Path: "add_points" puts a point in the middle of every segment (Add Anchor Points); "split_grid" turns it into `rows` × `columns` rectangles (1–50) filling its bounds, `distance` (% of the shorter side) apart, `guides` at their edges (stepIds); "divide_below" cuts the filled shapes under it into the parts inside and outside it, and it goes (stepIds); "clean_up" (stepId null) takes stray points, shapes that paint nothing and empty text out of the photo (the ids).',
+        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy, and its 3D (threeD) into one path per face in its lit color; "mesh" (Create Gradient Mesh) puts a gradient mesh of its fill over it, clipped by it (`columns` × `rows` points, `highlight` white to the center or edge), its points and colors then set_values’ mesh. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds; mesh: the mesh’s). On a Live Paint (combine_shapes live_paint), the Live Paint Bucket: "paint_face" fills the face at `at` with `color` (null empties it), "paint_edge" strokes the edge nearest `at` (`color`, `width`; 0 hides it); its gap is set_values’ gap; "expand" makes each painted face and stroked edge a path (stepIds); "release" gives the paths back, outlined, unfilled (stepIds). On a path, "release" (Release Compound Path) makes each subpath a path (stepIds). The rest of Object › Path: "add_points" puts a point in the middle of every segment (Add Anchor Points); "split_grid" turns it into `rows` × `columns` rectangles (1–50) filling its bounds, `distance` (% of the shorter side) apart, `guides` at their edges (stepIds); "divide_below" cuts the filled shapes under it into the parts inside and outside it, and it goes (stepIds); "clean_up" (stepId null) takes stray points, shapes that paint nothing and empty text out of the photo (the ids). "trim_marks" (Create Trim Marks) draws cut marks outside the corners of a layer or board (stepId), or of everything drawn (null), as a path on top in `color` (black), `japanese` doubled at the bleed with crosses mid-side (stepId).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -271,7 +272,9 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             .string()
             .min(1)
             .nullable()
-            .describe('A shape or path layer; null for clean_up.'),
+            .describe(
+              'A shape or path layer; null for clean_up and trim_marks.',
+            ),
           action: z
             .enum([
               'outline_stroke',
@@ -287,6 +290,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
               'split_grid',
               'divide_below',
               'clean_up',
+              'trim_marks',
             ])
             .describe('What to do.'),
           distance: z
@@ -339,7 +343,13 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             .string()
             .regex(/^#[0-9a-fA-F]{6}$/)
             .nullable()
-            .describe('paint_*: #rrggbb; null empties a face.'),
+            .describe(
+              'paint_*: #rrggbb; null empties a face. trim_marks: their color.',
+            ),
+          japanese: z
+            .boolean()
+            .nullish()
+            .describe('trim_marks: Japanese crop marks.'),
           width: z
             .number()
             .min(0)
@@ -363,10 +373,27 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           color,
           width,
           guides,
+          japanese,
         },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
+        if (action === 'trim_marks') {
+          return edit(
+            context,
+            photo.id,
+            (now, others) =>
+              createTrimMarks(
+                now,
+                photo.frame,
+                stepId === null ? undefined : [stepId],
+                { color: color ?? undefined, japanese: japanese ?? false },
+                others,
+              ),
+            (_after, made) => ({ stepId: made.result }),
+            { unchanged: 'Nothing is drawn there to mark.' },
+          );
+        }
         if (action === 'clean_up') {
           return edit(
             context,
