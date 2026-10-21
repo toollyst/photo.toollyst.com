@@ -615,6 +615,74 @@ describe('psdLayers', () => {
     });
   });
 
+  it('opens fill layers as a Fill, or a gradient over the whole picture', () => {
+    const bytes = writePsdUint8Array({
+      width: 100,
+      height: 50,
+      children: [
+        {
+          name: 'Color Fill 1',
+          left: 0,
+          top: 0,
+          right: 100,
+          bottom: 50,
+          imageData: pixels(100, 50),
+          opacity: 0.4,
+          vectorFill: { type: 'color', color: { r: 0, g: 128, b: 255 } },
+        },
+        {
+          name: 'Gradient Fill 1',
+          left: 0,
+          top: 0,
+          right: 100,
+          bottom: 50,
+          imageData: pixels(100, 50),
+          vectorFill: {
+            type: 'solid',
+            name: 'Black, White',
+            style: 'radial',
+            angle: 0,
+            colorStops: [
+              { color: { r: 0, g: 0, b: 0 }, location: 0, midpoint: 50 },
+              { color: { r: 255, g: 255, b: 255 }, location: 1, midpoint: 50 },
+            ],
+            opacityStops: [
+              { opacity: 1, location: 0, midpoint: 50 },
+              { opacity: 1, location: 1, midpoint: 50 },
+            ],
+          },
+        },
+      ],
+    } as never);
+    const psd = readPsd(bytes, {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as unknown as PsdFile;
+    expect(psdPixels(psd)).toEqual([]);
+    const made = imported(psd);
+    expect(made.skipped).toEqual([]);
+    const fill = made.steps.find((step) => step.toolId === 'layer:fill');
+    expect(fill?.values).toMatchObject({ color: '#0080ff' });
+    // How it mixes is its layer's.
+    const own = made.steps.find(
+      (step) => step.groupId === fill?.groupId && step.toolId === BOARD_TOOL,
+    );
+    expect(own?.values).toMatchObject({ opacity: 40 });
+    const gradient = made.steps.find((step) => step.toolId === 'layer:path');
+    expect(gradient?.values).toMatchObject({
+      placement: { x: 0, y: 0, width: 1, height: 1 },
+      fillStyle: 'radial',
+      fill: '#000000',
+      fillEnd: '#ffffff',
+      strokeWidth: 0,
+    });
+    // A Fill goes back out as the file's color fill layer.
+    const back = fill && shapeToPsd(fill, { width: 100, height: 50 });
+    expect(back).toEqual({
+      vectorFill: { type: 'color', color: { r: 0, g: 128, b: 255 } },
+    });
+  });
+
   it('reads what ag-psd writes', () => {
     const bytes = writePsdUint8Array({
       width: 64,
@@ -944,7 +1012,7 @@ describe('psdExportPlan', () => {
     if (!step) throw new Error('no shape');
     const shape = shapeToPsd(step, { width: 100, height: 100 });
     expect(
-      shape?.vectorMask.paths[0].knots.map((k) => k.points.slice(2, 4)),
+      shape?.vectorMask?.paths[0].knots.map((k) => k.points.slice(2, 4)),
     ).toEqual([
       [10, 20],
       [60, 20],

@@ -32,7 +32,12 @@ import {
   type PsdTextStyle,
 } from './psd';
 import { adjustmentFromPsd, type PsdAdjustment } from './psd-adjust';
-import { isShapeLayer, shapeValues } from './psd-shape';
+import {
+  fillLayerFromPsd,
+  isFillLayer,
+  isShapeLayer,
+  shapeValues,
+} from './psd-shape';
 import { blendIfFromPsd, styleFromPsd } from './psd-style';
 import { BOARD_TOOL } from './read';
 import { pointTextValues, weightFor } from './svg-import';
@@ -119,7 +124,7 @@ export function psdPixels(psd: PsdFile): PsdPicture[] {
       pictures.push({ key: `${key}:mask`, kind: 'mask', mask });
     }
     if (layer.children || layer.adjustment || !layer.imageData) continue;
-    if (isShapeLayer(layer)) continue;
+    if (isShapeLayer(layer) || isFillLayer(layer)) continue;
     if (layer.text && 'values' in textOf(layer.text, layer, file)) continue;
     const box = pixelsBox(layer, file);
     if (box) pictures.push({ key, kind: 'layer', layer, box });
@@ -498,6 +503,11 @@ export function psdLayers(
         [],
         groupId,
       );
+    }
+    const filled = isFillLayer(layer) ? fillLayerFromPsd(layer, skip) : null;
+    const fillTool = filled && getTool(filled.toolId);
+    if (filled && fillTool) {
+      return toolStep(fillTool, { ...filled.values, ...mix }, [], groupId);
     }
     if (layer.text) {
       const text = textOf(layer.text, layer, file);

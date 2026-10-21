@@ -20,8 +20,10 @@ import { noiseGradientFromPsd } from './psd-style';
  * A Photoshop shape layer (a fill, and maybe an outline, in the shape of
  * its vector mask) as a path layer here, so it stays a shape: its fill a
  * color or a gradient (linear, radial, or noise), its outline's width,
- * color, ends, corners, alignment and dashes. A pattern fill is not a
- * shape here: the layer comes in as its pixels. Pure.
+ * color, ends, corners, alignment and dashes. A fill layer (a fill with no
+ * shape) is a Fill layer for a color, and for a gradient a path over the
+ * whole picture filled the same way. A pattern fill is neither here: the
+ * layer comes in as its pixels. Pure.
  */
 
 /** Whether a layer is a shape layer this import keeps as a shape. */
@@ -32,6 +34,55 @@ export const isShapeLayer = (layer: PsdLayer) =>
   !layer.vectorMask.disable &&
   !layer.vectorMask.invert &&
   layer.vectorMask.paths.length > 0;
+
+/** Whether a layer is a fill layer (a color or gradient, no shape) this import keeps as one. */
+export const isFillLayer = (layer: PsdLayer) =>
+  !!layer.vectorFill &&
+  layer.vectorFill.type !== 'pattern' &&
+  (!layer.vectorMask || layer.vectorMask.paths.length === 0);
+
+/** The whole picture as a path: a path layer's values that fill it all. */
+const WHOLE = {
+  path: [
+    {
+      closed: true,
+      points: [
+        { x: 0, y: 0, in: null, out: null },
+        { x: 1, y: 0, in: null, out: null },
+        { x: 1, y: 1, in: null, out: null },
+        { x: 0, y: 1, in: null, out: null },
+      ],
+    },
+  ],
+  placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+};
+
+/**
+ * A fill layer as a layer here: a Fill layer's values for a color, a path
+ * layer's (the whole picture) for a gradient.
+ */
+export function fillLayerFromPsd(
+  layer: PsdLayer,
+  skip: (phrase: string) => void,
+): { toolId: string; values: FormValues } | null {
+  const fill = layer.vectorFill;
+  if (!fill || fill.type === 'pattern') return null;
+  if (fill.type === 'color') {
+    return {
+      toolId: 'layer:fill',
+      values: { color: colorFromPsd(fill.color) ?? '#000000' },
+    };
+  }
+  return {
+    toolId: 'layer:path',
+    values: {
+      ...WHOLE,
+      fillRule: 'nonzero',
+      strokeWidth: 0,
+      ...fillOf(fill, skip),
+    },
+  };
+}
 
 const clamp = (n: number, low: number, high: number) =>
   Math.min(high, Math.max(low, n));
@@ -169,7 +220,7 @@ export function shapeValues(
 
 /** A shape layer's vector data, as ag-psd writes it. */
 export type PsdShape = {
-  vectorMask: {
+  vectorMask?: {
     paths: {
       open: boolean;
       operation: 'combine';
@@ -178,7 +229,7 @@ export type PsdShape = {
     }[];
   };
   vectorFill: PsdVectorContent;
-  vectorStroke: NonNullable<PsdLayer['vectorStroke']>;
+  vectorStroke?: NonNullable<PsdLayer['vectorStroke']>;
 };
 
 /** What a plain shape or path doesn't have: none of these is set. */
@@ -217,6 +268,13 @@ const clear = (color: unknown) =>
  * or a linear or plain radial gradient …): it goes in as its pixels only.
  */
 export function shapeToPsd(step: Step, frame: Size): PsdShape | null {
+  // A Fill layer of one whole color: the file's color fill layer.
+  if (step.toolId === 'layer:fill') {
+    const color = step.values.color;
+    return (step.values.mask ?? 'none') === 'none' && opaque(color)
+      ? { vectorFill: { type: 'color', color: rgbOf(String(color)) } }
+      : null;
+  }
   const outline = outlineOf(step, frame);
   if (!outline) return null;
   const v = outline.props;
