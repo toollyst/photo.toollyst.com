@@ -289,6 +289,54 @@ test('Edit › Stroke draws a line along the selection’s edge, inside or outsi
   expect(near(centre, WHITE)).toBe(true);
 });
 
+test('Edit › Fill: a pattern in the selection, and a color mixed by mode and opacity', async ({
+  page,
+}) => {
+  await canvas(page);
+  await shape(page, {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0, 0, 1, 1),
+  });
+  await select(page, { kind: 'rect', xy: [0, 0, 0.5, 1] });
+  // Black at half opacity, multiplied: the red darkens to half.
+  await use(page, {
+    action: 'fill',
+    color: '#000000',
+    opacity: 50,
+    blend: 'multiply',
+  });
+  const [half, kept] = await colorsAt(page, [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ]);
+  expect(near(half, [128, 0, 0])).toBe(true);
+  expect(near(kept, RED)).toBe(true);
+  // A checkerboard of blue in the other half: blue there, red still here.
+  await select(page, { kind: 'rect', xy: [0.5, 0, 0.5, 1] });
+  const checks = await use(page, {
+    action: 'fill',
+    color: '#0000ff',
+    pattern: 'checker',
+  });
+  const photo = await callTool(page, 'get_photo', {
+    photoId: null,
+    detail: checks.data.stepId,
+  });
+  expect(photo.data).toMatchObject({
+    toolId: 'layer:pattern',
+    values: { pattern: 'checker', color: '#0000ff' },
+  });
+  const right = await colorsAt(
+    page,
+    Array.from({ length: 20 }, (_, i) => [0.5 + (i + 0.5) / 40, 0.5]),
+  );
+  expect(right.some((color) => near(color, BLUE))).toBe(true);
+  expect(right.every((color) => !near(color, [128, 0, 0]))).toBe(true);
+  const [left] = await colorsAt(page, [[0.25, 0.5]]);
+  expect(near(left, [128, 0, 0])).toBe(true);
+});
+
 test('the magic wand selects one color, and the selection masks a layer', async ({
   page,
 }) => {
