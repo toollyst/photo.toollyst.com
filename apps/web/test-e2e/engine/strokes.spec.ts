@@ -308,6 +308,40 @@ test('a freeform gradient in Lines mode colors all along its line', async ({
   expect(blue(under)).toBe(true);
 });
 
+test('Create Trim Marks: cut marks round a layer, or everything, as a path', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 300, '#ffffff');
+  const red = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.25, 0.25, 0.5, 0.5),
+  });
+  const marks = await pathOps(page, red.stepId as string, 'trim_marks');
+  const id = marks.stepId as string;
+  const read = await call(page, 'get_photo', { photoId: null, detail: id });
+  const text = JSON.stringify(read);
+  expect(read).toMatchObject({
+    toolId: 'layer:path',
+    values: { stroke: '#000000' },
+  });
+  // Two open lines a corner.
+  expect(text.match(/"closed":false/g)).toHaveLength(8);
+  // Japanese marks round everything drawn: three a corner, two a side.
+  const japanese = await pathOps(page, '', 'trim_marks', {
+    stepId: null,
+    japanese: true,
+  });
+  const doubled = JSON.stringify(
+    await call(page, 'get_photo', {
+      photoId: null,
+      detail: japanese.stepId as string,
+    }),
+  );
+  expect(doubled.match(/"closed":false/g)).toHaveLength(20);
+});
+
 const pathOps = (
   page: Page,
   stepId: string,
