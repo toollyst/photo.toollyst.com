@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_SLIDESHOW,
+  fittedToMusic,
   normalizeSlideshowSettings,
   type PrintPhoto,
   SLIDESHOW_TEMPLATES,
@@ -148,5 +149,20 @@ describe('a slideshow’s timeline', () => {
       to: null,
       mix: 0,
     });
+  });
+  it('fits the slides to the music when asked', () => {
+    const music = normalizeSlideshowSettings({
+      fitToMusic: true,
+      fade: 1,
+      musicVolume: 140,
+    });
+    expect(music.musicVolume).toBe(100);
+    // Four slides and three fades in 33 seconds: 7.5 seconds a slide.
+    const fitted = fittedToMusic(music, 4, 33);
+    expect(fitted.slide).toBe(7.5);
+    expect(slideshowLength(fitted, 4)).toBe(33);
+    // As long as a slide may be, and as they were when it is off.
+    expect(fittedToMusic(music, 1, 600).slide).toBe(60);
+    expect(fittedToMusic(DEFAULT_SLIDESHOW, 4, 33)).toBe(DEFAULT_SLIDESHOW);
   });
 });

@@ -749,6 +749,7 @@ export {
 } from './slices';
 export {
   DEFAULT_SLIDESHOW,
+  fittedToMusic,
   MAX_SLIDES,
   normalizeSlideshowSettings,
   SLIDESHOW_TEMPLATES,

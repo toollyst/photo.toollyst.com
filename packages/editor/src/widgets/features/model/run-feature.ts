@@ -704,8 +704,14 @@ export type FeatureInputs = {
   print:
     | { photos?: string[]; template?: string; settings?: unknown }
     | undefined;
+  /** `music`: a sound file the video plays (and Fit to Music fits). */
   slideshow:
-    | { photos?: string[]; template?: string; settings?: unknown }
+    | {
+        photos?: string[];
+        template?: string;
+        settings?: unknown;
+        music?: Blob;
+      }
     | undefined;
   book: { photos?: string[]; settings?: unknown } | undefined;
   'web-gallery': { photos?: string[]; settings?: unknown } | undefined;
@@ -1375,6 +1381,7 @@ const RUNNERS: Runners = {
     return downloadSlideshow(
       input?.photos ?? usePhotoStore.getState().order,
       normalizeSlideshowSettings(input?.settings, base),
+      input?.music,
     );
   },
   'export-photos': (_context, input) => {

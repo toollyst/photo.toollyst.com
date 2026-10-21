@@ -223,10 +223,17 @@ export const slideshowPhotosForAgent: RenderDeps['slideshowPhotos'] = async (
   photoIds,
   settings,
   save,
+  music,
 ) => {
+  const sound = music
+    ? new Blob(
+        [Uint8Array.from(atob(music.data), (char) => char.charCodeAt(0))],
+        { type: music.mimeType },
+      )
+    : undefined;
   const made = save
-    ? await downloadSlideshow(photoIds, settings)
-    : await slideshowPhotos(photoIds, settings);
+    ? await downloadSlideshow(photoIds, settings, sound)
+    : await slideshowPhotos(photoIds, settings, sound);
   if (!made) throw new Error('The slideshow could not be made.');
   return {
     name: made.name,

@@ -25,6 +25,7 @@ export type SlideshowDeps = PhotoAccess & {
     photoIds: string[],
     settings: SlideshowSettings,
     save: boolean,
+    music?: { data: string; mimeType: string },
   ): Promise<{
     name: string;
     mimeType: string;
@@ -133,6 +134,11 @@ const Settings = z
       .describe('An MP4, or a PDF a page a slide.'),
     fps: z.number().int().min(1).max(60).nullable(),
     quality: z.number().int().min(1).max(100).nullable(),
+    musicVolume: z.number().min(0).max(100).nullable(),
+    fitToMusic: z
+      .boolean()
+      .nullable()
+      .describe('Slides as long as make it last as long as the music.'),
   })
   .partial()
   .describe('Changes to the template; leave out or null what stays.');
@@ -188,9 +194,22 @@ export const slideshowTools = (deps: SlideshowDeps) => [
           .describe(
             'true: also saved for the person. In run, the only way to the file.',
           ),
+        music: z
+          .object({
+            data: z.string().min(1).describe('A sound file, base64.'),
+            mimeType: z.enum([
+              'audio/mpeg',
+              'audio/wav',
+              'audio/mp4',
+              'audio/ogg',
+              'audio/flac',
+            ]),
+          })
+          .nullish()
+          .describe('A video’s music, fading out at its end.'),
       })
       .describe('Which photos, and how.'),
-    run: async ({ photoIds, template, settings, save }, context) => {
+    run: async ({ photoIds, template, settings, save, music }, context) => {
       const ids =
         photoIds ?? deps.photos(context).photos.map((photo) => photo.id);
       for (const id of ids) photoOf(deps, context, id);
@@ -201,6 +220,7 @@ export const slideshowTools = (deps: SlideshowDeps) => [
         ids,
         made,
         save === true,
+        music ?? undefined,
       );
       if (file.bytes > MAX_SLIDESHOW) {
         throw new Error(

@@ -781,6 +781,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Lightroom’s slideshow music, fitted to it or fading out',
+    tool: 'slideshow_photos',
+    names: ['music', 'musicVolume', 'fitToMusic'],
+  },
+  {
     what: 'Photoshop’s Stroke Path, pressure simulated',
     tool: 'paint',
     names: ['along', 'simulatePressure'],

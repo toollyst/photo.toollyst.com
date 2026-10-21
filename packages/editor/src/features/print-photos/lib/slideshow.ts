@@ -1,4 +1,5 @@
 import {
+  fittedToMusic,
   normalizeSlideshowSettings,
   type PrintPhoto,
   type Slide,
@@ -12,8 +13,9 @@ import { toast } from '@photo/ui/components/toast';
 
 import { renderSteps } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
+import { decodeAudio, encodeAudio, mixAudio } from '../../../shared/lib/audio';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
-import { encodeVideo } from '../../../shared/lib/video';
+import { encodeVideo, type VideoPlan } from '../../../shared/lib/video';
 import { saver } from '../../../shared/platform';
 import { blankPage, printPhoto } from './photo-facts';
 
@@ -22,8 +24,13 @@ import { blankPage, printPhoto } from './photo-facts';
  * (doc's `slideshowSlides`), each drawn once by the engine, then played
  * through the timeline (`slideAt`: a slide, or two fading) into a video
  * the browser encodes (WebCodecs: H.264, or VP9 where it has no H.264) in
- * an MP4 (the engine's `writeMp4`); or every slide a page of one PDF.
+ * an MP4 (the engine's `writeMp4`), with music when given (Lightroom's
+ * Slideshow › Music: it fades out at the end, or the slides fit it); or
+ * every slide a page of one PDF.
  */
+
+/** Seconds the music fades out over at the slideshow's end. */
+const MUSIC_FADE = 2;
 
 let runs = 0;
 
@@ -43,6 +50,7 @@ async function drawSlide(slide: Slide, index: number, quality: number) {
 function slidesVideo(
   slides: readonly ImageBitmap[],
   settings: SlideshowSettings,
+  audio?: VideoPlan['audio'],
 ): Promise<Blob> {
   const { width, height } = settings.size;
   const { fps } = settings;
@@ -64,7 +72,34 @@ function slidesVideo(
         context.drawImage(slides[to], 0, 0, width, height);
       }
     },
+    ...(audio ? { audio } : {}),
   });
+}
+
+/** The music as the video's sound: from its start, faded out where the slideshow (or it) ends. */
+async function musicTrack(
+  music: AudioBuffer,
+  seconds: number,
+  volume: number,
+): Promise<VideoPlan['audio']> {
+  const end = Math.min(music.duration, seconds);
+  const mix = await mixAudio(
+    [
+      {
+        sound: music,
+        at: 0,
+        from: 0,
+        length: end,
+        rate: 1,
+        volume: volume / 100,
+        fadeIn: 0,
+        fadeOut: Math.min(MUSIC_FADE, end),
+        end,
+      },
+    ],
+    seconds,
+  );
+  return encodeAudio(mix);
 }
 
 /**
@@ -75,12 +110,19 @@ function slidesVideo(
 export async function slideshowPhotos(
   photoIds: readonly string[],
   given: Partial<SlideshowSettings> | SlideshowSettings,
+  music?: Blob,
 ): Promise<{ blob: Blob; name: string; slides: number; seconds: number }> {
   if (!photoIds.length) throw new Error('No photos for a slideshow.');
-  const settings = normalizeSlideshowSettings(given);
+  const asked = normalizeSlideshowSettings(given);
+  // A video's music, read first: Fit to Music sets the slides' length.
+  const sound =
+    music && asked.format === 'video' ? await decodeAudio(music) : null;
   const photos: PrintPhoto[] = [];
   for (const id of photoIds) photos.push(await printPhoto(id));
-  const slides = slideshowSlides(settings, photos);
+  const slides = slideshowSlides(asked, photos);
+  const settings = sound
+    ? fittedToMusic(asked, slides.length, sound.duration)
+    : asked;
   runs += 1;
   const drawn: Blob[] = [];
   for (const [index, slide] of slides.entries()) {
@@ -124,7 +166,11 @@ export async function slideshowPhotos(
     drawn.map((blob) => createImageBitmap(blob)),
   );
   try {
-    const blob = await slidesVideo(bitmaps, settings);
+    const audio =
+      sound && settings.musicVolume > 0
+        ? await musicTrack(sound, seconds, settings.musicVolume)
+        : undefined;
+    const blob = await slidesVideo(bitmaps, settings, audio);
     return { blob, name: `${name}.mp4`, slides: slides.length, seconds };
   } finally {
     for (const bitmap of bitmaps) bitmap.close();
@@ -138,6 +184,7 @@ export async function slideshowPhotos(
 export async function downloadSlideshow(
   photoIds: readonly string[],
   settings: Partial<SlideshowSettings> | SlideshowSettings,
+  music?: Blob,
 ) {
   const progress = toast.add({
     type: 'loading',
@@ -146,7 +193,7 @@ export async function downloadSlideshow(
   });
   try {
     const made = await holdingLeave('export', () =>
-      slideshowPhotos(photoIds, settings),
+      slideshowPhotos(photoIds, settings, music),
     );
     saver().save(made.blob, made.name);
     toast.update(progress, {

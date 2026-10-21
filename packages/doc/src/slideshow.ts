@@ -61,6 +61,10 @@ export type SlideshowSettings = {
   fps: number;
   /** 1–100: a video's bit rate, a PDF's JPEG quality. */
   quality: number;
+  /** 0–100: how loud its music plays, when a video has music. */
+  musicVolume: number;
+  /** Each slide as long as makes the slideshow last as long as its music (Fit to Music). */
+  fitToMusic: boolean;
 };
 
 export const DEFAULT_SLIDESHOW: SlideshowSettings = {
@@ -78,6 +82,8 @@ export const DEFAULT_SLIDESHOW: SlideshowSettings = {
   format: 'video',
   fps: 30,
   quality: 80,
+  musicVolume: 100,
+  fitToMusic: false,
 };
 
 export type SlideshowTemplate = { name: string; settings: SlideshowSettings };
@@ -234,6 +240,11 @@ export function normalizeSlideshowSettings(
     format: oneOf(['video', 'pdf'] as const, given.format, base.format),
     fps: Math.round(num(given.fps, base.fps, 1, 60)),
     quality: Math.round(num(given.quality, base.quality, 1, 100)),
+    musicVolume: Math.round(num(given.musicVolume, base.musicVolume, 0, 100)),
+    fitToMusic:
+      typeof given.fitToMusic === 'boolean'
+        ? given.fitToMusic
+        : base.fitToMusic,
   };
 }
 
@@ -372,6 +383,24 @@ export const slideshowLength = (
   { slide, fade }: Pick<SlideshowSettings, 'slide' | 'fade'>,
   count: number,
 ) => (count > 0 ? count * slide + (count - 1) * fade : 0);
+
+/**
+ * Lightroom's Fit to Music: the settings with each slide as long as makes
+ * `count` slides (their fades kept) last `seconds`, as far as a slide may
+ * be (0.1–60 seconds); as they are when Fit to Music is off.
+ */
+export function fittedToMusic(
+  settings: SlideshowSettings,
+  count: number,
+  seconds: number,
+): SlideshowSettings {
+  if (!settings.fitToMusic || count <= 0 || !(seconds > 0)) return settings;
+  const slide = (seconds - (count - 1) * settings.fade) / count;
+  return {
+    ...settings,
+    slide: Math.min(60, Math.max(0.1, Math.round(slide * 1000) / 1000)),
+  };
+}
 
 /**
  * What shows `at` seconds into a slideshow of `count` slides: a slide, and
