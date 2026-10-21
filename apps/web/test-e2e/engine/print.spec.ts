@@ -244,6 +244,52 @@ test('makes a book: a cover with its title over the first photo, then layouts in
   const [corner, ...letters] = picture.pixels;
   expect(red(corner)).toBe(true);
   expect(letters.some(white)).toBe(true);
+  // Set where it is put, larger, in a type of its own, with more words
+  // on the cover as page text 0: white at the top and at the bottom now,
+  // none where the title was.
+  const placed = await book([wide], {
+    ...small,
+    cover: {
+      title: 'TRIP',
+      color: '#ffffff',
+      font: 'serif',
+      weight: 700,
+      tracking: 10,
+      size: 30,
+      at: 0.05,
+      align: 'left',
+    },
+    texts: [
+      {
+        page: 0,
+        text: 'MMMMMMMM',
+        position: 'bottom',
+        align: null,
+        size: null,
+        color: '#ffffff',
+      },
+    ],
+    format: 'jpeg',
+  });
+  const grid = (top: number, rows: number) =>
+    Array.from(
+      { length: rows * 40 },
+      (_, i): Point => [
+        0.02 + (i % 40) * 0.024,
+        top + Math.floor(i / 40) * 0.02,
+      ],
+    );
+  const set = await decode(page, placed, [
+    ...grid(0.06, 10),
+    ...grid(0.62, 5),
+    ...grid(0.78, 10),
+  ]);
+  const top = set.pixels.slice(0, 400);
+  const was = set.pixels.slice(400, 600);
+  const bottom = set.pixels.slice(600);
+  expect(top.filter(white).length).toBeGreaterThan(20);
+  expect(was.some(white)).toBe(false);
+  expect(bottom.some(white)).toBe(true);
   // A page a photo, in their margins, as JPEG pages in a ZIP.
   const two = await book([wide, tall], {
     ...small,
