@@ -67,6 +67,7 @@ import {
   photoStacks,
   playActionOn,
   proposedDocument,
+  readForCulling,
   removeAction,
   removeExportPreset,
   savedActions,
@@ -412,6 +413,18 @@ const documentDeps: DocumentDeps = {
       toast.add({
         title: `${context.caller.client.name} looked for faces in ${done.scanned.length === 1 ? 'a photo' : `${done.scanned.length} photos`}`,
         description: 'On this device, for People.',
+      });
+    }
+    return done;
+  },
+  // Read with the models on this device; the photos never leave it.
+  async readForCulling(context, ids, faces) {
+    const done = await readForCulling({ ids: ids ?? undefined, faces });
+    const read = Object.keys(done.readings).length;
+    if (read) {
+      toast.add({
+        title: `${context.caller.client.name} looked over ${read === 1 ? 'a photo' : `${read} photos`}`,
+        description: 'On this device, for culling.',
       });
     }
     return done;

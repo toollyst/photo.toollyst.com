@@ -565,6 +565,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'assisted-culling',
+    name: 'Assisted culling',
+    description:
+      'Finds the photos to set aside, as Lightroom’s assisted culling does: closed eyes and soft focus, read on this device, flagged as rejects if you like.',
+    on: 'photo',
+    group: 'library',
+    use: 'bar',
+  },
+  {
     id: 'actions',
     name: 'Actions',
     description:

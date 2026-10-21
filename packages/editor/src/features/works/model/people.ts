@@ -12,19 +12,11 @@ import {
   renamePerson,
   unnameFaces,
 } from '@photo/doc';
-import { renderEngine } from '@photo/engine';
 
-import { usePhotoStore } from '../../../entities/photo';
-import {
-  loadPeople,
-  loadWorks,
-  readWorkThumb,
-  savePeople,
-  useWorksStore,
-} from '../../../entities/work';
+import { loadPeople, savePeople } from '../../../entities/work';
 import { findIdentities } from '../../../shared/models';
-import { photoSources } from '../../../shared/platform';
-import { type LibraryPhoto, libraryPhotos } from './library';
+import { libraryPhotos } from './library';
+import { pictureOf } from './picture';
 
 /*
  * Lightroom's People view over the library's photos: their faces found by
@@ -51,37 +43,6 @@ export async function peopleByPhoto(): Promise<Record<string, string[]>> {
 }
 
 /**
- * A photo as found to look for faces in: an open one's photo, a kept
- * work's file read again (never asking the person), else its thumbnail.
- */
-async function pictureOf(item: LibraryPhoto): Promise<ImageBitmap | null> {
-  if (usePhotoStore.getState().photos[item.id]) {
-    return renderEngine.frame(item.id, 'source', { maxSide: SCAN_SIDE });
-  }
-  const works = useWorksStore.getState().works ?? (await loadWorks());
-  const source = works.find((work) => work.id === item.id)?.source;
-  if (source?.kind === 'file' && source.ref) {
-    const found = await photoSources()
-      .open(source.ref)
-      .catch(() => null);
-    if (found instanceof File) {
-      const scale = Math.min(
-        1,
-        SCAN_SIDE / Math.max(item.width, item.height, 1),
-      );
-      const picture = await createImageBitmap(found, {
-        resizeWidth: Math.max(1, Math.round(item.width * scale)),
-        resizeHeight: Math.max(1, Math.round(item.height * scale)),
-        resizeQuality: 'high',
-      }).catch(() => null);
-      if (picture) return picture;
-    }
-  }
-  const thumb = await readWorkThumb(item.id);
-  return thumb ? createImageBitmap(thumb) : null;
-}
-
-/**
  * Looks for faces in photos (`ids`, all with none) not looked at yet, or
  * again with `again`: each photo's faces kept, the names of those found
  * where they were kept. Photos gone from the library are forgotten. The
@@ -105,7 +66,7 @@ export async function findPeopleInPhotos({
   for (const item of items) {
     if (ids && !ids.includes(item.id)) continue;
     if (!again && index.scanned[item.id] !== undefined) continue;
-    const picture = await pictureOf(item).catch(() => null);
+    const picture = await pictureOf(item, SCAN_SIDE).catch(() => null);
     if (!picture) {
       failed.push(item.id);
       continue;

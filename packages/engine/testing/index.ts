@@ -14,13 +14,19 @@ import {
 import { modelPath } from '../src/models/fetch';
 import { PERSON_LANDMARKS } from '../src/selection/people';
 
-/** A face drawn as rings: centre and size as 0–1 of the photo. */
-export type StandInFace = { x: number; y: number; size: number };
+/** A face drawn as rings: centre and size as 0–1 of the photo; `closed`, its eyes shut. */
+export type StandInFace = {
+  x: number;
+  y: number;
+  size: number;
+  closed?: boolean;
+};
 
 /** The 478 points MediaPipe gives for each face: an outline, eyes, mouth, brows and nostrils as rings. */
 export function standInLandmarks(faces: StandInFace[]) {
-  return faces.map(({ x, y, size }) => {
+  return faces.map(({ x, y, size, closed }) => {
     const a = size / 2;
+    const lids = closed ? a * 0.005 : a * 0.08;
     const ring = (
       cx: number,
       cy: number,
@@ -35,8 +41,8 @@ export function standInLandmarks(faces: StandInFace[]) {
       });
     const kept = [
       ...ring(x, y, a, a * 1.3, 36, -Math.PI / 2),
-      ...ring(x - a * 0.4, y - a * 0.4, a * 0.2, a * 0.08, 16, Math.PI),
-      ...ring(x + a * 0.4, y - a * 0.4, a * 0.2, a * 0.08, 16, 0),
+      ...ring(x - a * 0.4, y - a * 0.4, a * 0.2, lids, 16, Math.PI),
+      ...ring(x + a * 0.4, y - a * 0.4, a * 0.2, lids, 16, 0),
       ...ring(x, y + a * 0.65, a * 0.33, a * 0.1, 20, Math.PI),
       { x, y: y + a * 0.15 },
       ...ring(x - a * 0.4, y - a * 0.6, a * 0.24, a * 0.05, 10, Math.PI),

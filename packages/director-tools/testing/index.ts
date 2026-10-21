@@ -47,7 +47,13 @@ import {
   slideshowSlides,
   type WebGallerySettings,
 } from '@photo/doc';
-import type { AreaJob, Person, TraceJob, TraceSettings } from '@photo/engine';
+import type {
+  AreaJob,
+  CullReading,
+  Person,
+  TraceJob,
+  TraceSettings,
+} from '@photo/engine';
 import {
   BODY_POINT_COUNT,
   combinePaths,
@@ -255,6 +261,8 @@ export type MemoryWindow = DocumentDeps &
     people_: PeopleIndex;
     /** The faces the device's models find in each photo, by work id. */
     faces_: Record<string, { box: FaceBox; vector: number[] }[]>;
+    /** What culling reads in each work (set by a test); those without one can't be read. */
+    culling_: Record<string, CullReading>;
     snapshots_: Map<string, Snapshot[]>;
     /** Auto Sync as set; null when off. */
     autoSync_: AutoSync | null;
@@ -367,6 +375,7 @@ export function createMemoryWindow(
     stacks_: [],
     people_: NO_PEOPLE,
     faces_: {},
+    culling_: {},
     snapshots_: new Map(),
     autoSync_: null,
     measured: [],
@@ -598,6 +607,16 @@ export function createMemoryWindow(
         faces += found.length;
       }
       return { scanned, faces, failed: [] };
+    },
+    async readForCulling(_context, ids, faces) {
+      const readings: Record<string, CullReading> = {};
+      const failed: string[] = [];
+      for (const id of ids ?? Object.keys(window.culling_)) {
+        const found = window.culling_[id];
+        if (!found) failed.push(id);
+        else readings[id] = faces ? found : { ...found, faces: [] };
+      }
+      return { readings, failed };
     },
     snapshots: (_context, photoId) => window.snapshots_.get(photoId) ?? [],
     saveSnapshots(_context, photoId, snapshots) {

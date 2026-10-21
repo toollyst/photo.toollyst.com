@@ -9,6 +9,7 @@ import { bodyTools } from './body';
 import { changeTools } from './change';
 import { colorTools } from './color';
 import { compTools } from './comps';
+import { cullingTools } from './culling';
 import type { DocumentDeps } from './deps';
 import { distortTools } from './distort';
 import { faceTools } from './face';
@@ -68,6 +69,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...swatchTools(deps),
     ...sharedLibraryTools(deps),
     ...fontTools(deps),
+    ...cullingTools(deps),
     ...actionTools(deps),
     ...recentTools(deps),
     ...libraryTools(deps),

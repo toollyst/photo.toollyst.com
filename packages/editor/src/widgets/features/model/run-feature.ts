@@ -308,6 +308,7 @@ import {
 import { transformAgain } from '../../../features/transform-again';
 import {
   applyPresetTo,
+  cullLibraryPhotos,
   editCaptureTime,
   findPeopleInPhotos,
   forgetPerson,
@@ -443,6 +444,10 @@ export type FeatureInputs = {
    * with `again`), faces named or unnamed or taken out, a person renamed,
    * people merged into one, or one forgotten.
    */
+  /** Photos (all with none) culled: closed eyes, soft focus (as `eyes`, `focus` say); rejects flagged with `flag`. */
+  'assisted-culling':
+    | { ids?: string[]; eyes?: boolean; focus?: boolean; flag?: boolean }
+    | undefined;
   people:
     | { find: { ids?: string[]; again?: boolean } }
     | { name: { faces: FaceRef[]; name: string } }
@@ -925,6 +930,12 @@ const RUNNERS: Runners = {
     if (!action) throw new Error(`There is no action ${input.play}.`);
     return playOnPhoto(photo.id, action);
   },
+  'assisted-culling': (_target, input) =>
+    cullLibraryPhotos({
+      ids: input?.ids,
+      rules: { eyes: input?.eyes, focus: input?.focus },
+      flag: input?.flag,
+    }),
   people: (_target, input) => {
     if ('find' in input) return findPeopleInPhotos(input.find);
     if ('name' in input) return nameFacesAs(input.name.faces, input.name.name);

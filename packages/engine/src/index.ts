@@ -697,6 +697,15 @@ export {
   type SplitSettings,
 } from './layers/define';
 export {
+  CULL_SIDE,
+  type CullReading,
+  cullReading,
+  EYES_CLOSED,
+  eyeOpenness,
+  type FaceReading,
+  OUT_OF_FOCUS,
+} from './layers/face/culling';
+export {
   type FaceChange,
   type FaceShape,
   faceChange,

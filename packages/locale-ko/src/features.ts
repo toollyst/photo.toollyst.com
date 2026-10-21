@@ -196,6 +196,9 @@ export const features: Messages = {
   'Variable font': '가변 글꼴',
   'Sets a variable font’s axes on the text or some of its letters, as Photoshop’s and Illustrator’s sliders do: weight, width, slant, optical size and the font’s own, in a font file or an installed font that varies.':
     '가변 글꼴의 축을 글자 전체나 일부 글자에 정합니다(포토샵·일러스트레이터의 슬라이더처럼). 굵기, 너비, 기울기, 광학 크기와 그 글꼴의 축이 있고, 가변 글꼴 파일이나 설치된 가변 글꼴에서 됩니다.',
+  'Assisted culling': '골라내기 도움',
+  'Finds the photos to set aside, as Lightroom’s assisted culling does: closed eyes and soft focus, read on this device, flagged as rejects if you like.':
+    '빼 둘 사진을 찾습니다(라이트룸의 골라내기 도움처럼). 감은 눈과 흐린 초점을 이 기기에서 읽고, 원하면 거부 깃발을 답니다.',
   'Installed fonts': '설치된 글꼴',
   'Sets the text in a font installed on this device, as Photoshop’s font menu does: only its name is kept, and a device without it draws a stand-in.':
     '이 기기에 설치된 글꼴로 글자를 씁니다(포토샵의 글꼴 메뉴처럼). 이름만 남기고, 그 글꼴이 없는 기기에서는 대신하는 글꼴로 그립니다.',

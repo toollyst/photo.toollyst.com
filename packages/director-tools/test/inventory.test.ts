@@ -639,6 +639,11 @@ const CAPABILITIES: {
     names: ['font'],
   },
   {
+    what: 'assisted culling: closed eyes and soft focus across the library',
+    tool: 'cull',
+    names: ['workIds', 'eyes', 'focus'],
+  },
+  {
     what: 'guides, the grid, snapping, units and resolution',
     tool: 'guides',
     names: [

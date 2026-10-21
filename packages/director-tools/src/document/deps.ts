@@ -22,7 +22,7 @@ import type {
   Snapshot,
   SyncPart,
 } from '@photo/doc';
-import type { FontAxes } from '@photo/engine';
+import type { CullReading, FontAxes } from '@photo/engine';
 
 /** An open photo, as a call sees it. */
 export type PhotoView = {
@@ -276,6 +276,16 @@ export type Library = {
     ids: string[] | null,
     again: boolean,
   ): Promise<{ scanned: string[]; faces: number; failed: string[] }>;
+  /**
+   * Reads photos (`ids`, all with null) for culling on the device: their
+   * faces' eyes (with `faces`, the face model) and focus. The readings by
+   * photo, and those that couldn't be read.
+   */
+  readForCulling(
+    context: ToolContext,
+    ids: string[] | null,
+    faces: boolean,
+  ): Promise<{ readings: Record<string, CullReading>; failed: string[] }>;
   /** An open photo's snapshots, oldest first. */
   snapshots(context: ToolContext, photoId: string): Snapshot[];
   /** Keeps an open photo's snapshots as given. */
