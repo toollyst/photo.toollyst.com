@@ -50,13 +50,9 @@ const SEAM_REACHES = [0.02, 0.06, 0.12];
 const SEAM_LEAST = 8;
 /** How even (Oklab) the photo is across a seam. */
 const EVEN = 0.03;
-/** The least change (Oklab) on a seam's changed side, and in color (a, b) alone: a shadow only darkens. */
+/** How differently (Oklab) a seam's two sides changed at least, and in color (a, b) alone: a shadow only darkens. */
 const SEAM_CHANGE = 0.12;
 const SEAM_COLOR = 0.06;
-/** The most of that change its other side has: as good as unchanged. */
-const SEAM_KEPT = 0.25;
-/** A seam's pixels changed at least this much (Oklab): part way. */
-const SEAM_SOME = 0.2 * SEAM_CHANGE;
 /** Seam pixels a block needs: more than a crisp edge's line of them. */
 const SEAM_PIXELS = 64;
 /** The most regions said of each. */
@@ -157,27 +153,31 @@ const distance = (lab: Float32Array, p: number, other: Float32Array, q = p) =>
   );
 
 /**
- * How much the color changed on the changed side of a soft seam through
- * `p` across (dx, dy), or 0 when there is none: the photo even from `a` to
- * `b`, one side as good as unchanged, the other changed in color too, and
- * `p` part way between.
+ * How differently the two sides of a soft seam through `p` across (dx, dy)
+ * changed, or 0 when there is none: the photo even from `a` to `b`, the
+ * sides changed differently, in color too (a new sky beside the old one,
+ * tinted or not), and `p` part way between.
  */
 function seamAt(now: Lab, was: Lab, p: number, a: number, b: number): number {
   if (!now.seen[a] || !now.seen[b] || !was.seen[a] || !was.seen[b]) return 0;
   if (distance(was.lab, a, was.lab, b) > EVEN) return 0;
   if (distance(was.lab, p, was.lab, a) > EVEN) return 0;
-  const ca = distance(now.lab, a, was.lab);
-  const cb = distance(now.lab, b, was.lab);
-  const most = Math.max(ca, cb);
-  if (most < SEAM_CHANGE || Math.min(ca, cb) > SEAM_KEPT * most) return 0;
-  const side = ca > cb ? a : b;
-  const color = Math.hypot(
-    now.lab[side * 3 + 1] - was.lab[side * 3 + 1],
-    now.lab[side * 3 + 2] - was.lab[side * 3 + 2],
-  );
-  if (color < SEAM_COLOR) return 0;
-  const cp = distance(now.lab, p, was.lab);
-  return cp > 0.2 * most && cp < 0.8 * most ? most : 0;
+  // Each side's change, and how it differs from one side to the other.
+  let apart = 0;
+  let color = 0;
+  let along = 0;
+  for (let c = 0; c < 3; c++) {
+    const da = now.lab[a * 3 + c] - was.lab[a * 3 + c];
+    const differs = now.lab[b * 3 + c] - was.lab[b * 3 + c] - da;
+    apart += differs * differs;
+    if (c) color += differs * differs;
+    along += (now.lab[p * 3 + c] - was.lab[p * 3 + c] - da) * differs;
+  }
+  if (apart < SEAM_CHANGE * SEAM_CHANGE || color < SEAM_COLOR * SEAM_COLOR) {
+    return 0;
+  }
+  const t = along / apart;
+  return t > 0.2 && t < 0.8 ? Math.sqrt(apart) : 0;
 }
 
 /** Flagged blocks joined where they touch, the biggest first, as parts of the picture. */
@@ -298,9 +298,8 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
         now.lab[p * 3 + 2] - was.lab[p * 3 + 2],
       );
       counted[block] += 1;
-      // A seam, across or down: every other pixel each way is enough, and
-      // only where the color changed.
-      if (!(x & 1) && !(y & 1) && distance(now.lab, p, was.lab) > SEAM_SOME) {
+      // A seam, across or down: every other pixel each way is enough.
+      if (!(x & 1) && !(y & 1)) {
         let seam = 0;
         for (const reach of reaches) {
           if (!seam && x >= reach && x < width - reach) {

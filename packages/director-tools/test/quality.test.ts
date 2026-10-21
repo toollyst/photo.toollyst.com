@@ -102,6 +102,13 @@ describe('quality', () => {
     expect(seam).toHaveLength(1);
     // As wide as a fifth of the picture, too.
     expect(qualityOf(changed(purple, 30, 66), photo).seam).toHaveLength(1);
+    // And when the rest is tinted too, as a new sky's light tints the land.
+    const tinted = picture((_x, y) => {
+      const t = Math.max(0, Math.min(1, (y - 36) / 24));
+      const rest = [150, 148, 165];
+      return purple.map((c, i) => c + (rest[i] - c) * t);
+    });
+    expect(qualityOf(tinted, photo).seam).toHaveLength(1);
     expect(seam[0].area.width).toBe(1);
     expect(seam[0].area.y).toBeLessThan(36 / H);
     expect(seam[0].area.y + seam[0].area.height).toBeGreaterThan(60 / H);
