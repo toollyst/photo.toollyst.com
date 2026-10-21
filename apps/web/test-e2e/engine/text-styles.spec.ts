@@ -235,3 +235,37 @@ test('in Google fonts, an SVG keeps each color’s letters as vectors', async ({
   expect(markup).toContain('#ffffff');
   expect((await inkOf(page, svg, 'red')).count).toBeGreaterThan(20);
 });
+
+test('a range’s OpenType and alternate form set its letters from the font', async ({
+  page,
+  outlineFonts,
+}) => {
+  await poster(page);
+  const text = await addLayer(page, 'layer:text', {
+    text: 'AB office',
+    color: '#ffffff',
+    font: 'g:Inter',
+    position: 'center',
+  });
+  // The layer alone draws on the canvas: no font file read.
+  expect((await inkNow(page)).count).toBeGreaterThan(20);
+  expect(outlineFonts).toEqual([]);
+  await style(
+    page,
+    text.stepId as string,
+    'characters',
+    { find: 'office' },
+    { ligatures: 'off', alternate: 1, figures: 'oldstyle' },
+  );
+  const layers = JSON.stringify(
+    await call(page, 'get_photo', {
+      photoId: null,
+      detail: text.stepId,
+    }),
+  );
+  expect(layers).toContain('"alternate":1');
+  expect(layers).toContain('"ligatures":"off"');
+  // That range is set from the font's own tables, and still draws.
+  expect((await inkNow(page)).count).toBeGreaterThan(20);
+  expect(outlineFonts.length).toBeGreaterThan(0);
+});
