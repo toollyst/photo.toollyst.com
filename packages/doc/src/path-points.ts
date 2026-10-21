@@ -7,6 +7,7 @@ import {
   extendSubpath,
   imageToBox,
   joinEnds,
+  liquifyPathAlong,
   mapPath,
   mapPoint,
   materialize,
@@ -21,12 +22,14 @@ import {
   setPointSmooth,
   setSubpathClosed,
   smoothPathAlong,
+  type VectorLiquifyOptions,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import { type Edit, withoutSteps } from './edit';
 import { LIVE_PAINT_TOOL } from './live-paint';
+import { convertToPath, isShapeStep } from './paths';
 import { placePath } from './place';
 import { isStepLocked, isStepOn, PATH_TOOL } from './read';
 import { pathFits } from './text-path';
@@ -394,6 +397,51 @@ export function smoothPaths(
   return alongPaths(photo, frame, drag.ids, 'Smooth path', (path) =>
     smoothPathAlong(path, points, radius, tolerance),
   );
+}
+
+/** A drag of one of Illustrator's Liquify tools: the tool and its options, and the layers it works on. */
+export type LiquifyDrag = PathDrag &
+  Omit<VectorLiquifyOptions, 'radius'> & { ids?: readonly string[] | null };
+
+/**
+ * Illustrator's Liquify tools (Warp, Twirl, Pucker, Bloat, Scallop,
+ * Crystallize, Wrinkle): the path layers and shapes (shown and unlocked,
+ * or `ids` of them) the brush reaches, moved by the drag; a shape reached
+ * becomes a path, as in Illustrator. One undo; the ids changed. Null when
+ * the brush reaches nothing.
+ */
+export function liquifyPaths(
+  photo: PhotoDocument,
+  { points: given, size, ids, ...options }: LiquifyDrag,
+  frame: Size,
+): Edit<string[]> | null {
+  const { points, short } = dragPixels({ points: given, size }, frame);
+  const radius = (Math.max(0.05, size) / 100) * short * 0.5;
+  // The shapes as paths first; those the brush misses go back as they were.
+  let working = photo;
+  const shapes = new Map<string, Step>();
+  for (const step of photo.steps) {
+    if (!isShapeStep(step) || isStepLocked(photo, step)) continue;
+    if (ids ? !ids.includes(step.id) : !isStepOn(photo, step)) continue;
+    const made = convertToPath(working, step.id, frame);
+    if (!made) continue;
+    working = { ...working, steps: made.steps };
+    shapes.set(made.result, step);
+  }
+  const newId = (id: string) =>
+    [...shapes].find(([, step]) => step.id === id)?.[0] ?? id;
+  const made = alongPaths(working, frame, ids?.map(newId), 'Liquify', (path) =>
+    liquifyPathAlong(path, points, { ...options, radius }),
+  );
+  if (!made) return null;
+  const changed = new Set(made.result);
+  return {
+    ...made,
+    steps: made.steps.map((step) => {
+      const shape = shapes.get(step.id);
+      return shape && !changed.has(step.id) ? shape : step;
+    }),
+  };
 }
 
 /**

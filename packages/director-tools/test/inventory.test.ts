@@ -801,6 +801,21 @@ const CAPABILITIES: {
     names: ['along', 'simulatePressure'],
   },
   {
+    what: 'Illustrator’s Liquify tools on shapes and paths',
+    tool: 'paint',
+    names: [
+      'liquify',
+      '"warp"',
+      '"twirl"',
+      '"pucker"',
+      '"bloat"',
+      '"scallop"',
+      '"crystallize"',
+      '"wrinkle"',
+      'complexity',
+    ],
+  },
+  {
     what: 'the Symbol Sprayer and the symbolism tools',
     tool: 'paint',
     names: ['symbols', '"spray"', '"scrunch"', '"stain"', '"screen"'],

@@ -4,6 +4,8 @@ import {
   erasePaths,
   joinAlong,
   joinPaths,
+  type LiquifyDrag,
+  liquifyPaths,
   type PathDrag,
   type PathPointEdit,
   smoothPaths,
@@ -168,6 +170,17 @@ export function smoothPathLayers(
   const done = usePhotoStore
     .getState()
     .edit(photoId, (now) => smoothPaths(now, drag, layerFrame(now)));
+  return done ?? null;
+}
+
+/** Illustrator's Liquify tools: the shapes and paths a drag of the brush reaches moved by it (a shape made a path). The ids changed; null when it reaches none. */
+export function liquifyPathLayers(
+  photoId: string,
+  drag: LiquifyDrag,
+): string[] | null {
+  const done = usePhotoStore
+    .getState()
+    .edit(photoId, (now) => liquifyPaths(now, drag, layerFrame(now)));
   return done ?? null;
 }
 

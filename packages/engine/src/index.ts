@@ -601,6 +601,12 @@ export {
   type VectorEffectType,
 } from './core/vector-effects';
 export {
+  liquifyPathAlong,
+  VECTOR_LIQUIFY_TOOLS,
+  type VectorLiquifyOptions,
+  type VectorLiquifyTool,
+} from './core/vector-liquify';
+export {
   boxToImage,
   imageToBox,
   MAX_POINTS,

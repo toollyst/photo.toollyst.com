@@ -289,6 +289,15 @@ const EDITS: readonly Feature[] = [
     use: 'brush',
   },
   {
+    id: 'liquify-tools',
+    name: 'Liquify tools',
+    description:
+      'Illustrator’s Warp, Twirl, Pucker, Bloat, Scallop, Crystallize and Wrinkle: a brush that pushes, turns, draws in, pushes out or crumples the shapes and paths it passes over.',
+    on: 'photo',
+    group: 'add',
+    use: 'brush',
+  },
+  {
     id: 'shaper',
     name: 'Shaper',
     description:

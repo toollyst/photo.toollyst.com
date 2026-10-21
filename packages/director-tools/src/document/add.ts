@@ -18,6 +18,7 @@ import {
   eraseShapesFlow,
   joinAlong,
   type LineToolInput,
+  liquifyPaths,
   nextLayerName,
   type PhotoDocument,
   pencilFlow,
@@ -34,6 +35,7 @@ import {
   type Stroke,
   SYMBOLISM_TOOLS,
   type SymbolismTool,
+  VECTOR_LIQUIFY_TOOLS,
 } from '@photo/engine';
 import { layerMenu } from '@photo/engine-tools';
 import { z } from 'zod';
@@ -218,6 +220,22 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             .describe(
               'Stroke Path: the brush drawn along the outlines of these shapes and paths (stepIds, or layers for theirs) instead; strokes[0] gives size and color (its points any two numbers). simulatePressure fades each in and out.',
             ),
+          liquify: z
+            .object({
+              tool: z.enum(VECTOR_LIQUIFY_TOOLS),
+              intensity: z.number().min(1).max(100).optional(),
+              rate: z.number().min(-180).max(180).optional(),
+              complexity: z.number().int().min(0).max(15).optional(),
+              detail: z.number().int().min(1).max(10).optional(),
+              horizontal: z.number().min(0).max(100).optional(),
+              vertical: z.number().min(0).max(100).optional(),
+              seed: z.number().int().optional(),
+              ids: z.array(z.string().min(1)).min(1).max(100).optional(),
+            })
+            .nullish()
+            .describe(
+              'Illustrator’s Liquify tools instead: each stroke drags the brush (size its width; one point a press) over the shapes and paths (shown, or ids), a shape reached made a path. warp pushes along, twirl turns (rate degrees, + clockwise), pucker draws in, bloat pushes out, scallop and crystallize add curves in or spikes out (complexity), wrinkle crumples (horizontal, vertical %, seed). intensity 50, detail 2.',
+            ),
           symbols: z
             .object({
               action: z
@@ -292,11 +310,31 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
           vector,
           lines,
           along,
+          liquify,
           symbols,
           strokes,
         },
         context,
       ) => {
+        if (liquify) {
+          const { id, frame } = photoOf(deps, context, photoId).photo;
+          let last = null;
+          for (const { points, size } of strokes) {
+            const xy: { x: number; y: number }[] = [];
+            for (let i = 0; i + 1 < points.length; i += 2) {
+              xy.push({ x: points[i], y: points[i + 1] });
+            }
+            last = await edit<string[]>(
+              context,
+              id,
+              (now) =>
+                liquifyPaths(now, { ...liquify, points: xy, size }, frame),
+              (_after, made): JsonObject => ({ stepIds: made.result }),
+              { unchanged: 'The brush reaches no shape or path it moves.' },
+            );
+          }
+          return last as NonNullable<typeof last>;
+        }
         if (symbols) {
           const { id, frame } = photoOf(deps, context, photoId).photo;
           const { action } = symbols;

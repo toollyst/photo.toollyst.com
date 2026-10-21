@@ -69,6 +69,7 @@ import {
   LIQUIFY_TOOL,
   type LibraryKind,
   type LineToolInput,
+  type LiquifyDrag,
   layoutGuides,
   liveMaskFromSelection,
   type MagneticLassoInput,
@@ -251,6 +252,7 @@ import {
   intertwineShapes,
   joinWithScrub,
   knifeShapes,
+  liquifyPathLayers,
   offsetShape,
   outlineStroke,
   puppetWarpShapes,
@@ -652,6 +654,7 @@ export type FeatureInputs = {
   'path-eraser': PathDrag & { ids?: string[] };
   'smooth-tool': PathDrag & { smooth?: number; ids?: string[] };
   'join-tool': PathDrag;
+  'liquify-tools': LiquifyDrag;
   shaper: ShaperInput;
   /** Into the set `setId`, or a new one. */
   'spray-symbols': SprayInput & { setId?: string };
@@ -1247,6 +1250,7 @@ const RUNNERS: Runners = {
   'path-eraser': ({ photo }, input) => erasePathLayers(photo.id, input),
   'smooth-tool': ({ photo }, input) => smoothPathLayers(photo.id, input),
   'join-tool': ({ photo }, input) => joinWithScrub(photo.id, input),
+  'liquify-tools': ({ photo }, input) => liquifyPathLayers(photo.id, input),
   shaper: ({ photo }, input) => drawShaper(photo.id, input),
   'spray-symbols': ({ photo }, { setId, ...input }) =>
     spraySymbols(photo.id, input, setId),

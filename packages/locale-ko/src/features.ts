@@ -366,6 +366,9 @@ export const features: Messages = {
   'Join tool': '연결 도구',
   'A scrub between two open ends of paths joins them.':
     '패스의 열린 두 끝 사이를 문지르면 둘을 잇습니다.',
+  'Liquify tools': '유동화 도구',
+  'Illustrator’s Warp, Twirl, Pucker, Bloat, Scallop, Crystallize and Wrinkle: a brush that pushes, turns, draws in, pushes out or crumples the shapes and paths it passes over.':
+    '일러스트레이터의 뒤틀기·돌리기·오목·볼록·조개·수정화·주름 도구입니다. 브러시가 지나가는 모양과 패스를 밀고, 돌리고, 오므리고, 부풀리고, 구깁니다.',
   Shaper: '셰이퍼',
   'A rough drawing made the shape it means: a line, rectangle, ellipse, polygon or triangle, drawn true and editable. A scribble over filled shapes punches out where it is, or merges what it crosses.':
     '대충 그린 모양을 뜻하는 도형으로 반듯하게 만듭니다: 선, 사각형, 타원, 다각형, 삼각형. 그대로 고칠 수 있습니다. 칠한 도형 위에 낙서하면 그 자리를 뚫거나 지나간 곳을 합칩니다.',

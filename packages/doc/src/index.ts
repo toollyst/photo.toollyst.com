@@ -565,6 +565,8 @@ export {
   extendPath,
   joinAlong,
   joinPaths,
+  type LiquifyDrag,
+  liquifyPaths,
   type PathDrag,
   type PathPointEdit,
   pathStepOf,

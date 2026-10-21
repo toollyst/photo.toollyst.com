@@ -31,5 +31,6 @@ export {
   erasePathLayers,
   joinPathLayers,
   joinWithScrub,
+  liquifyPathLayers,
   smoothPathLayers,
 } from './lib/vectors';
