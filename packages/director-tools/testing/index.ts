@@ -86,6 +86,9 @@ import type {
  * `size` wide: an oval outline, two eyes, lips, a nose, brows and nostrils, as a
  * model finds them.
  */
+/** The stand-in dictionary's words. */
+const STAND_IN_WORDS = new Set(['big', 'sale', 'today', 'only', 'the', 'and']);
+
 export function faceAt(x: number, y: number, size = 0.3): number[] {
   const ring = (
     cx: number,
@@ -321,6 +324,7 @@ export function createMemoryWindow(
     window.actions_.push(action);
     return structuredClone(action);
   };
+  let learned: string[] = [];
   const window: MemoryWindow = {
     errors: new Map(),
     committed,
@@ -544,6 +548,24 @@ export function createMemoryWindow(
         : font === 'l:Georgia'
           ? { axes: [], instances: [] }
           : null,
+    // A dictionary of a few words; what it is taught, kept for the visit.
+    spelling: async () => ({
+      correct: (word) =>
+        STAND_IN_WORDS.has(word.toLowerCase()) ||
+        learned.some((each) => each.toLowerCase() === word.toLowerCase()),
+      suggest: (word) =>
+        [...STAND_IN_WORDS].filter(
+          (each) =>
+            each.length === word.length && each[0] === word[0].toLowerCase(),
+        ),
+    }),
+    learnedWords: () => [...learned],
+    learnWord(word) {
+      learned.push(word);
+    },
+    forgetWord(word) {
+      learned = learned.filter((each) => each !== word);
+    },
     sharedLibrary: () => structuredClone(window.library),
     keepSharedLibrary(library) {
       window.library = structuredClone(library);

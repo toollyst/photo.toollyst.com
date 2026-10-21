@@ -13,6 +13,7 @@ import { cullingTools } from './culling';
 import type { DocumentDeps } from './deps';
 import { distortTools } from './distort';
 import { faceTools } from './face';
+import { findTextTools } from './find-text';
 import { fontTools } from './fonts';
 import { geotagTools } from './geotag';
 import { guideTools } from './guides';
@@ -69,6 +70,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...swatchTools(deps),
     ...sharedLibraryTools(deps),
     ...fontTools(deps),
+    ...findTextTools(deps),
     ...cullingTools(deps),
     ...actionTools(deps),
     ...recentTools(deps),

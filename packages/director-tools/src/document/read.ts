@@ -249,6 +249,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'global-light': 'guides',
   'make-pattern': 'swatches',
   curvature: 'paint',
+  'find-replace': 'find_text',
+  'check-spelling': 'find_text',
   'magnetic-pen': 'paint',
   'line-tools': 'paint',
   'stroke-path': 'paint',

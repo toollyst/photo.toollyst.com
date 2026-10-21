@@ -856,6 +856,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Illustrator’s and Photoshop’s Find and Replace and Check Spelling',
+    tool: 'find_text',
+    names: ['"find"', '"replace"', '"spelling"', '"learn"', '"forget"'],
+  },
+  {
     what: 'Photoshop’s Magnetic Pen',
     tool: 'paint',
     names: ['"magnetic"'],

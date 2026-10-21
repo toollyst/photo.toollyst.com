@@ -20,6 +20,7 @@ import type {
   PhotoPorts,
   PhotoStack,
   Snapshot,
+  Speller,
   SyncPart,
 } from '@photo/doc';
 import type { CullReading, FontAxes } from '@photo/engine';
@@ -373,6 +374,15 @@ export type InstalledFonts = {
   fontAxes(font: string): Promise<FontAxes | null>;
 };
 
+/** Check Spelling's dictionaries and the words the person taught them, on the device. */
+export type TextChecking = {
+  /** A language's dictionary ("en-us", "en-gb"), loaded the first time. */
+  spelling(language: string): Promise<Speller>;
+  learnedWords(): string[];
+  learnWord(word: string): void;
+  forgetWord(word: string): void;
+};
+
 /** What playing an action did on a photo. */
 export type ActionPlayed = { played: number; skipped: string[] };
 
@@ -422,6 +432,7 @@ export type DocumentDeps = Editing &
   Library &
   SharedLibrary &
   InstalledFonts &
+  TextChecking &
   ActionKeeping &
   WindowPorts &
   AutoSyncing &

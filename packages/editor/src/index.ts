@@ -177,6 +177,16 @@ export {
   useLayerShortcuts,
   usePicked,
 } from './features/edit-steps';
+// Find and Replace and Check Spelling through a photo's text. No screen yet.
+export {
+  checkPhotoSpelling,
+  dictionaryFor,
+  findInPhoto,
+  forgetWord,
+  learnedWords,
+  learnWord,
+  replaceInPhoto,
+} from './features/find-text';
 export { tracePhoto } from './features/image-trace';
 export {
   keepSharedLibrary,

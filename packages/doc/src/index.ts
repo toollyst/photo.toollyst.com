@@ -358,6 +358,18 @@ export {
   getFeature,
 } from './features';
 export {
+  checkSpelling,
+  type FindOptions,
+  findText,
+  type Misspelling,
+  placesIn,
+  replaceText,
+  type Speller,
+  type SpellingOptions,
+  type TextPlace,
+  wordsOf,
+} from './find-text';
+export {
   type AreaRetouch,
   areaRetouchFlow,
   bakeFlow,

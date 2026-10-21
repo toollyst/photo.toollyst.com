@@ -194,6 +194,13 @@ export const features: Messages = {
   'Every point smooth, the line flowing through them.':
     '모든 점을 부드럽게 하여 선이 매끄럽게 지나게 합니다.',
   'Tab stops': '탭 정지',
+  Words: '낱말',
+  'Find and replace': '찾기 및 바꾸기',
+  'Finds words in all the photo’s text and replaces them everywhere at once, in any case or matching it, whole words or anywhere, as Illustrator’s and Photoshop’s Find and Replace.':
+    '사진의 모든 글자에서 낱말을 찾아 한 번에 바꿉니다(일러스트레이터·포토샵의 찾기 및 바꾸기처럼). 대소문자를 가리거나 가리지 않고, 낱말 전체만 또는 어디서나 찾습니다.',
+  'Check spelling': '맞춤법 검사',
+  'Finds the words in the photo’s text that the dictionary doesn’t have, and words said twice, with what each might be; words taught to it stay right on this device.':
+    '사진의 글자에서 사전에 없는 낱말과 두 번 쓴 낱말을 찾아 고칠 말을 함께 알려 줍니다. 사전에 가르친 낱말은 이 기기에서 계속 맞는 말로 봅니다.',
   'Magnetic pen': '자석 펜',
   'A path along the edges between the points clicked, as Photoshop’s Freeform Pen with Magnetic on: the strongest edges near each line, a few smooth curves, closed or open.':
     '찍은 점 사이를 가장자리를 따라 잇는 패스입니다(포토샵의 자유 형태 펜에서 자석 옵션을 켠 것처럼). 선마다 가까운 가장 강한 가장자리를 따라 매끄러운 곡선 몇 개로 만들고, 닫거나 열어 둡니다.',

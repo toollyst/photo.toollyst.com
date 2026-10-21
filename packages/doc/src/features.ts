@@ -117,6 +117,7 @@ export const FEATURE_GROUPS: readonly {
   { id: 'canvas', label: 'Canvas', on: 'photo' },
   { id: 'export', label: 'Export', on: 'photo' },
   { id: 'convert', label: 'Convert', on: 'photo' },
+  { id: 'words', label: 'Words', on: 'photo' },
   { id: 'reshape', label: 'Reshape', on: 'picture' },
   { id: 'type', label: 'Text', on: 'text' },
   { id: 'path', label: 'Shape', on: 'shape' },
@@ -252,6 +253,28 @@ const EDITS: readonly Feature[] = [
     on: 'photo',
     group: 'add',
     use: 'stage',
+  },
+  {
+    id: 'find-replace',
+    name: 'Find and replace',
+    description:
+      'Finds words in all the photo’s text and replaces them everywhere at once, in any case or matching it, whole words or anywhere, as Illustrator’s and Photoshop’s Find and Replace.',
+    on: 'photo',
+    group: 'words',
+    use: 'edit',
+    applies: (photo) =>
+      photo.steps.some((step) => step.toolId === 'layer:text'),
+  },
+  {
+    id: 'check-spelling',
+    name: 'Check spelling',
+    description:
+      'Finds the words in the photo’s text that the dictionary doesn’t have, and words said twice, with what each might be; words taught to it stay right on this device.',
+    on: 'photo',
+    group: 'words',
+    use: 'edit',
+    applies: (photo) =>
+      photo.steps.some((step) => step.toolId === 'layer:text'),
   },
   {
     id: 'magnetic-pen',

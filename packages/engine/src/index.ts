@@ -843,6 +843,12 @@ export {
   TEXT_POSITIONS,
 } from './layers/text/spec';
 export {
+  loadSpelling,
+  SPELLING_LANGUAGES,
+  type Spelling,
+  type SpellingLanguage,
+} from './layers/text/spelling';
+export {
   FACE_SEAM,
   isThreeD,
   THREE_D_KEYS,

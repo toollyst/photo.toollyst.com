@@ -56,6 +56,7 @@ import {
   type FaceRef,
   type FaceSettings,
   type FeatureTargets,
+  type FindOptions,
   type FlipAxis,
   type Freehand,
   featureTargets,
@@ -296,6 +297,12 @@ import {
   type SaveFor,
 } from '../../../features/download-image';
 import { bakeLayers, pickSame, usePicked } from '../../../features/edit-steps';
+import {
+  checkPhotoSpelling,
+  forgetWord,
+  learnWord,
+  replaceInPhoto,
+} from '../../../features/find-text';
 import { tracePhoto } from '../../../features/image-trace';
 import {
   removeFromSharedLibrary,
@@ -708,6 +715,16 @@ export type FeatureInputs = {
     | { apply: string; merge?: boolean }
     | { unlink: true };
   curvature: CurvatureInput;
+  /** `find` replaced by `replace` everywhere (or in `stepIds`); how many come back. */
+  'find-replace': FindOptions & {
+    find: string;
+    replace: string;
+    stepIds?: string[];
+  };
+  /** The words spelled wrong in `language` ("en-us" when none) come back; `learn` teaches some first. */
+  'check-spelling':
+    | { language?: string; learn?: string[]; forget?: string[] }
+    | undefined;
   'magnetic-pen': MagneticPenInput;
   'line-tools': LineToolInput;
   /** The brush along the chosen shapes' outlines; `ids` when given, else those chosen. */
@@ -1359,6 +1376,13 @@ const RUNNERS: Runners = {
     );
   },
   curvature: ({ photo }, input) => drawCurvature(photo.id, input),
+  'find-replace': ({ photo }, { find, replace, ...options }) =>
+    replaceInPhoto(photo.id, find, replace, options),
+  'check-spelling': ({ photo }, input) => {
+    for (const word of input?.learn ?? []) learnWord(word);
+    for (const word of input?.forget ?? []) forgetWord(word);
+    return checkPhotoSpelling(photo.id, { language: input?.language });
+  },
   'magnetic-pen': ({ photo }, input) => drawMagneticPen(photo.id, input),
   'stroke-path': (context, { ids, ...input }) => {
     const named = ids ?? placedOf(context);
