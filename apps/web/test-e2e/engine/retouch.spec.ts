@@ -231,6 +231,66 @@ test('the clone stamp copies a color from where it samples', async ({
   expect(near(gone, [255, 255, 255])).toBe(true);
 });
 
+test('the clone stamp’s source can land flipped or bigger (Clone Source)', async ({
+  page,
+}) => {
+  // Red then blue, side by side, meeting at x 0.2.
+  await canvas(page, '#ffffff', {
+    shape: 'rect',
+    fill: '#ff0000',
+    box: [0.1, 0.3, 0.1, 0.4],
+  });
+  await callTool(
+    page,
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: {
+        shape: 'rect',
+        fill: '#0000ff',
+        placement: { x: 0.2, y: 0.3, width: 0.1, height: 0.4, rotation: 0 },
+      },
+      layerId: null,
+    },
+    'auto',
+  );
+  // Copied from where they meet, mirrored: blue lands left, red right
+  // (the soft brush lets a little white in).
+  await retouch(page, {
+    kind: 'clone',
+    strokes: [
+      {
+        points: [0.7, 0.5],
+        size: 20,
+        from: [0.2, 0.5],
+        fromTransform: { width: -100 },
+      },
+    ],
+  });
+  const [left, right] = await colorsAt(page, [
+    [0.675, 0.5],
+    [0.725, 0.5],
+  ]);
+  expect(near(left, [0, 0, 255], 48), `${left}`).toBe(true);
+  expect(near(right, [255, 0, 0], 48), `${right}`).toBe(true);
+
+  // Twice as big: 20 px right of the start reads 10 px right of the source.
+  await retouch(page, {
+    kind: 'clone',
+    strokes: [
+      {
+        points: [0.4, 0.5],
+        size: 20,
+        from: [0.2, 0.5],
+        fromTransform: { width: 200, height: 200 },
+      },
+    ],
+  });
+  const [bigger] = await colorsAt(page, [[0.45, 0.5]]);
+  expect(near(bigger, [0, 0, 255], 48), `${bigger}`).toBe(true);
+});
+
 test('spot healing takes a dot away on an even color', async ({ page }) => {
   await canvas(page, '#808080', {
     shape: 'ellipse',
