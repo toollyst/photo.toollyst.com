@@ -422,6 +422,9 @@ export const features: Messages = {
   'A smooth path through the points clicked, round where they lie on a curve; a point given twice is a corner.':
     '누른 점들을 지나는 매끄러운 패스를 만듭니다. 곡선 위의 점들이면 둥글게 지나고, 같은 점을 두 번 주면 모퉁이입니다.',
   'Create trim marks': '재단 표시 만들기',
+  'Replace contents': '내용 바꾸기',
+  'A smart object, or Pixels, shows another picture instead, its transform, mask and style kept.':
+    '고급 개체나 픽셀 레이어가 다른 그림을 보여 줍니다. 변형·마스크·스타일은 그대로입니다.',
   'Trim marks': '재단 표시',
   'Cut marks outside the corners of the layers picked, or of everything drawn, as a path on top; Japanese marks doubled at the bleed.':
     '고른 레이어나 그린 것 전체의 모서리 바깥에 재단 표시를 맨 위의 패스로 그립니다. 일본식 표시는 재단 여백에 한 번 더 그립니다.',

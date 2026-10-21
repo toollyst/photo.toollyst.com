@@ -68,6 +68,7 @@ export {
   placePictureFromPicker,
   placeText,
   removeArea,
+  replaceContentsWithFile,
   retouchStroke,
   spraySymbols,
   symbolismStroke,

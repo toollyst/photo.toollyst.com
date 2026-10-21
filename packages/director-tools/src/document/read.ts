@@ -131,6 +131,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'reveal-all': 'canvas_size',
   'fit-artboard': 'artboards',
   'trim-marks': 'path_ops',
+  'replace-contents': 'layer',
   'symbol-overrides': 'set_values',
   'break-instance': 'layer',
   'straighten-warp': 'reshape',

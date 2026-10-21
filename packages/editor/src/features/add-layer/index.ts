@@ -11,6 +11,7 @@ export {
   fillWithPictureFile,
   placePictureFile,
   placePictureFromPicker,
+  replaceContentsWithFile,
 } from './lib/picture';
 export {
   patchPhotoArea,

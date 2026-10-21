@@ -1,4 +1,9 @@
-import { fillWithPattern, type PatternFill, placePicture } from '@photo/doc';
+import {
+  fillWithPattern,
+  type PatternFill,
+  placePicture,
+  replaceContents,
+} from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -68,6 +73,29 @@ export async function fillWithPictureFile(
       .getState()
       .edit(photo.id, (current) =>
         fillWithPattern(current, ids, { picture: kept.assetId }, fill),
+      ) ?? null
+  );
+}
+
+/**
+ * Photoshop's Replace Contents (and Relink to File): the layer `id` (a
+ * smart object, or Pixels) shows the picture file instead, its transform,
+ * mask and style kept (doc's `replaceContents`); the photo's work reads
+ * the file again. The Pixels step drawing it, or null.
+ */
+export async function replaceContentsWithFile(
+  photo: Photo,
+  id: string,
+  file: Blob,
+  name: string,
+): Promise<string | null> {
+  const kept = await keepPicture(file, name);
+  if (!kept) return null;
+  return (
+    usePhotoStore
+      .getState()
+      .edit(photo.id, (current) =>
+        replaceContents(current, id, kept, layerFrame(current)),
       ) ?? null
   );
 }

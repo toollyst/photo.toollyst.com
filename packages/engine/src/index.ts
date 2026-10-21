@@ -25,6 +25,7 @@ export {
   mp4Boxes,
   writeMp4,
 } from './codecs/mp4';
+export { pictureSize } from './codecs/picture-size';
 export {
   type PsdChannel,
   type PsdPlanes,

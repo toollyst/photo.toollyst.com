@@ -816,6 +816,7 @@ export {
   reframeValue,
   settleOn,
 } from './reframe';
+export { replaceContents } from './replace-contents';
 export {
   addRetouch,
   addStrokes,

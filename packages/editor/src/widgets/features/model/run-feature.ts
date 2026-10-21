@@ -241,6 +241,7 @@ import {
   drawPath,
   patchPhotoArea,
   removeArea,
+  replaceContentsWithFile,
   retouchStroke,
   spraySymbols,
   symbolismStroke,
@@ -670,6 +671,8 @@ export type FeatureInputs = {
     | { part?: string; values: Record<string, unknown> }
     | { reset: true; part?: string };
   'break-instance': undefined;
+  /** The selected smart object or Pixels shows this picture file instead. */
+  'replace-contents': { file: Blob; name?: string };
   /** The selected perspective warp's near upright, near level, or both kinds of edges made so. */
   'straighten-warp': StraightenWay;
   /** Text wrap made (`on`) or released, with its offset (% of the shorter side) and whether text goes inside. */
@@ -1217,6 +1220,13 @@ const RUNNERS: Runners = {
         : overrideInstance(now, { stepId: step, ...input }),
     );
   },
+  'replace-contents': (context, { file, name }) =>
+    replaceContentsWithFile(
+      context.photo,
+      layerOf(context),
+      file,
+      name ?? (file instanceof File ? file.name : 'Picture'),
+    ),
   'break-instance': (context) => {
     const step = context.targets.layer?.stepId;
     if (!step) throw new Error('Select an instance first.');

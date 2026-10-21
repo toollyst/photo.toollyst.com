@@ -12,7 +12,7 @@ import { getTool } from '@photo/engine-tools';
 import { placedOf } from './align';
 import { takesAppearance } from './appearance';
 import { artboardsOf } from './artboards';
-import { canBake } from './bake';
+import { BITMAP_TOOL, canBake } from './bake';
 import { clippedBy, maskStepOf } from './clip';
 import { isBendable } from './distort';
 import type { PhotoDocument, Step } from './document';
@@ -831,6 +831,24 @@ const EDITS: readonly Feature[] = [
     applies: (photo, { layer }) =>
       photo.steps.some(
         (step) => step.id === layer?.stepId && step.toolId === INSTANCE_TOOL,
+      ),
+  },
+  {
+    id: 'replace-contents',
+    name: 'Replace contents',
+    description:
+      'A smart object, or Pixels, shows another picture instead, its transform, mask and style kept.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      !!layer &&
+      photo.steps.some(
+        (step) =>
+          (step.id === layer.stepId && step.toolId === BITMAP_TOOL) ||
+          (layer.groupId !== undefined &&
+            step.groupId === layer.groupId &&
+            step.toolId === BOARD_TOOL),
       ),
   },
   {

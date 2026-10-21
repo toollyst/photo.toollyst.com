@@ -17,6 +17,7 @@ import {
   putTextInShape,
   putTextOnPath,
   renameGroup,
+  replaceContents,
   setPassThrough,
   setTextWrap,
   threadText,
@@ -25,9 +26,10 @@ import {
   ungroup,
   unthreadText,
 } from '@photo/doc';
+import { pictureSize } from '@photo/engine';
 import { z } from 'zod';
 
-import type { Editing, WindowPorts } from './deps';
+import type { Editing, PhotoOpening, WindowPorts } from './deps';
 import { editHelpers, preparedOr } from './hand-over';
 import { find, PhotoId, photoOf } from './target';
 
@@ -43,14 +45,29 @@ const OUTLINE_PROBLEMS: Record<string, string> = {
     'The text has more letters than one path holds: split it into shorter texts.',
 };
 
-export function layerTools(deps: Editing & WindowPorts): Tool[] {
+/** A data: address's picture bytes, for its size; null for other text. */
+function dataBytes(href: string): Uint8Array | null {
+  const match = /^data:image\/[a-z+]+;base64,([\s\S]*)$/i.exec(href);
+  if (!match) return null;
+  try {
+    return Uint8Array.from(atob(match[1].replace(/\s/g, '')), (letter) =>
+      letter.charCodeAt(0),
+    );
+  } catch {
+    return null;
+  }
+}
+
+export function layerTools(
+  deps: Editing & WindowPorts & Pick<PhotoOpening, 'svgAssets'>,
+): Tool[] {
   const { edit } = editHelpers(deps);
   return [
     tool({
       name: 'layer',
       title: 'A layer’s menu',
       description:
-        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. in_shape: text (id) wrapped inside the shape or closed path in `with`, which it takes in (Area Type). thread: text (id) runs on into the box of the layer in `with` (Threaded Text), which it takes in, a text’s words joining the story; unthread: back to one box (its frames are set_values `frames`). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). break: an instance (layer:instance) into a copy of what it draws, on a layer of its own (Break Link to Symbol). pass_through: the blend modes and adjustments on a layer reach what is under it (Photoshop’s Pass Through for a group); isolate: back to mixing on its own. frame: a shape, path or text (id) as a frame (Photoshop’s Frame tool, Convert to Frame) the open photo in `with` fills, clipped by it; on a frame, that photo goes in instead (frame ids: the layer moves both, the fill moves inside). wrap: area text under it (a shape, path, picture or text; a layer: what is on it) flows around it (Illustrator’s Text Wrap; its textWrapOffset and textWrapInvert are set_values); unwrap: no more. Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
+        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. in_shape: text (id) wrapped inside the shape or closed path in `with`, which it takes in (Area Type). thread: text (id) runs on into the box of the layer in `with` (Threaded Text), which it takes in, a text’s words joining the story; unthread: back to one box (its frames are set_values `frames`). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). break: an instance (layer:instance) into a copy of what it draws, on a layer of its own (Break Link to Symbol). pass_through: the blend modes and adjustments on a layer reach what is under it (Photoshop’s Pass Through for a group); isolate: back to mixing on its own. frame: a shape, path or text (id) as a frame (Photoshop’s Frame tool, Convert to Frame) the open photo in `with` fills, clipped by it; on a frame, that photo goes in instead (frame ids: the layer moves both, the fill moves inside). replace: a smart object (a layer moved as one picture) or Pixels shows the picture in `with` (a data: address, base64 PNG, JPEG, WebP or GIF) instead, fitted to it, its transform, mask and style kept (Replace Contents). wrap: area text under it (a shape, path, picture or text; a layer: what is on it) flows around it (Illustrator’s Text Wrap; its textWrapOffset and textWrapInvert are set_values); unwrap: no more. Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -78,13 +95,14 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
               'wrap',
               'unwrap',
               'frame',
+              'replace',
             ])
             .describe('What to do.'),
           with: z
             .array(z.string().min(1).describe('A stepId or groupId.'))
             .nullable()
             .describe(
-              'For merge: the others to merge with; null merges down. For on_path and in_shape: the path or shape; thread: the layer to run on into; frame: the open photo (photoId) to fill it.',
+              'For merge: the others to merge with; null merges down. For on_path and in_shape: the path or shape; thread: the layer to run on into; frame: the open photo (photoId) to fill it; replace: the picture.',
             ),
           name: z
             .string()
@@ -185,6 +203,38 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
               return made;
             },
             (after) => frameOf(after, id) ?? {},
+          );
+        }
+        if (action === 'replace') {
+          const [href] = others ?? [];
+          const bytes = href ? dataBytes(href) : null;
+          const picture = bytes && pictureSize(bytes);
+          const assetId =
+            picture && (await deps.svgAssets(context, [href]))[href];
+          if (!picture || !assetId) {
+            throw new Error(
+              'Give the picture in `with`: a data: address of a base64 PNG, JPEG, WebP or GIF.',
+            );
+          }
+          const { photo } = photoOf(deps, context, photoId);
+          return edit(
+            context,
+            photo.id,
+            (now) => {
+              const made = replaceContents(
+                now,
+                id,
+                { assetId, picture },
+                photo.frame,
+              );
+              if (!made) {
+                throw new Error(
+                  `replace takes a layer or Pixels that is not locked; ${id} is not one.`,
+                );
+              }
+              return made;
+            },
+            (_after, made) => ({ stepId: made.result }),
           );
         }
         if (action === 'wrap' || action === 'unwrap') {
