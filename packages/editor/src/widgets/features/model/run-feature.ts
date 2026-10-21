@@ -140,6 +140,7 @@ import {
   type SkyReplacement,
   SLIDESHOW_TEMPLATES,
   type SliceInput,
+  type SmartPunctuation,
   type SprayInput,
   type StraightenWay,
   type StrokePathInput,
@@ -169,6 +170,7 @@ import {
   straightenWarp,
   strokeEdge,
   strokePath,
+  type TextCase,
   type ThreeDChange,
   type TraceRequest,
   type TrackChange,
@@ -308,9 +310,13 @@ import {
 } from '../../../features/download-image';
 import { bakeLayers, pickSame, usePicked } from '../../../features/edit-steps';
 import {
+  changeTextCase,
   checkPhotoSpelling,
+  fontsInPhoto,
   forgetWord,
   learnWord,
+  punctuateText,
+  replaceFontIn,
   replaceInPhoto,
 } from '../../../features/find-text';
 import { tracePhoto } from '../../../features/image-trace';
@@ -749,6 +755,12 @@ export type FeatureInputs = {
   'check-spelling':
     | { language?: string; learn?: string[]; forget?: string[] }
     | undefined;
+  /** The case the letters go to (or only in `stepIds`); how many layers change. */
+  'change-case': { to: TextCase; stepIds?: string[] };
+  /** What it changes (all when left out); how many layers change. */
+  'smart-punctuation': (SmartPunctuation & { stepIds?: string[] }) | undefined;
+  /** The fonts used come back; with `from` and `to`, one changed for the other. */
+  'find-font': { from: string; to: string; stepIds?: string[] } | undefined;
   'magnetic-pen': MagneticPenInput;
   'line-tools': LineToolInput;
   /** The brush along the chosen shapes' outlines; `ids` when given, else those chosen. */
@@ -1420,6 +1432,16 @@ const RUNNERS: Runners = {
     for (const word of input?.forget ?? []) forgetWord(word);
     return checkPhotoSpelling(photo.id, { language: input?.language });
   },
+  'change-case': ({ photo }, { to, stepIds }) =>
+    changeTextCase(photo.id, to, stepIds),
+  'smart-punctuation': ({ photo }, input) => {
+    const { stepIds, ...options } = input ?? {};
+    return punctuateText(photo.id, options, stepIds);
+  },
+  'find-font': ({ photo }, input) =>
+    input
+      ? replaceFontIn(photo.id, input.from, input.to, input.stepIds)
+      : fontsInPhoto(photo.id),
   'magnetic-pen': ({ photo }, input) => drawMagneticPen(photo.id, input),
   'stroke-path': (context, { ids, ...input }) => {
     const named = ids ?? placedOf(context);

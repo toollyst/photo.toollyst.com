@@ -182,14 +182,19 @@ export {
   useLayerShortcuts,
   usePicked,
 } from './features/edit-steps';
-// Find and Replace and Check Spelling through a photo's text. No screen yet.
+// Find and Replace, Check Spelling, Change Case, Smart Punctuation and
+// Find Font through a photo's text. No screen yet.
 export {
+  changeTextCase,
   checkPhotoSpelling,
   dictionaryFor,
   findInPhoto,
+  fontsInPhoto,
   forgetWord,
   learnedWords,
   learnWord,
+  punctuateText,
+  replaceFontIn,
   replaceInPhoto,
 } from './features/find-text';
 export { tracePhoto } from './features/image-trace';

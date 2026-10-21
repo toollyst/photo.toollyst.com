@@ -277,6 +277,39 @@ const EDITS: readonly Feature[] = [
       photo.steps.some((step) => step.toolId === 'layer:text'),
   },
   {
+    id: 'change-case',
+    name: 'Change case',
+    description:
+      'The letters of the text themselves made UPPERCASE, lowercase, Title Case or Sentence case, each keeping its style.',
+    on: 'photo',
+    group: 'words',
+    use: 'edit',
+    applies: (photo) =>
+      photo.steps.some((step) => step.toolId === 'layer:text'),
+  },
+  {
+    id: 'smart-punctuation',
+    name: 'Smart punctuation',
+    description:
+      'Curled quotes and apostrophes, en and em dashes, ellipses, fractions and one space after a full stop, all through the text.',
+    on: 'photo',
+    group: 'words',
+    use: 'edit',
+    applies: (photo) =>
+      photo.steps.some((step) => step.toolId === 'layer:text'),
+  },
+  {
+    id: 'find-font',
+    name: 'Find font',
+    description:
+      'The fonts the text is set in and where, and one changed for another everywhere at once.',
+    on: 'photo',
+    group: 'words',
+    use: 'edit',
+    applies: (photo) =>
+      photo.steps.some((step) => step.toolId === 'layer:text'),
+  },
+  {
     id: 'magnetic-pen',
     name: 'Magnetic pen',
     description:

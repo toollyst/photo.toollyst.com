@@ -877,6 +877,11 @@ const CAPABILITIES: {
     names: ['"find"', '"replace"', '"spelling"', '"learn"', '"forget"'],
   },
   {
+    what: 'Change Case, Smart Punctuation and Find Font',
+    tool: 'find_text',
+    names: ['"case"', '"punctuation"', '"fonts"', '"replace_font"', 'to'],
+  },
+  {
     what: 'Photoshop’s Magnetic Pen',
     tool: 'paint',
     names: ['"magnetic"'],

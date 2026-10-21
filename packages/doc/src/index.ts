@@ -1043,6 +1043,16 @@ export {
   transformOne,
 } from './transform-each';
 export {
+  changeCase,
+  fontsInText,
+  punctuated,
+  replaceFont,
+  type SmartPunctuation,
+  smartPunctuation,
+  type TextCase,
+  type UsedFont,
+} from './type-menu';
+export {
   addDataSet,
   applyDataSet,
   changeDataSet,

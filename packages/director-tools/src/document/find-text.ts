@@ -6,10 +6,14 @@
 
 import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import {
+  changeCase,
   checkSpelling,
   findText,
+  fontsInText,
   type PhotoDocument,
+  replaceFont,
   replaceText,
+  smartPunctuation,
   type TextPlace,
 } from '@photo/doc';
 import { SPELLING_LANGUAGES } from '@photo/engine';
@@ -48,12 +52,22 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
       name: 'find_text',
       title: 'Find and replace, check spelling',
       description:
-        'A photo’s text as a whole (Illustrator’s Find and Replace and Check Spelling): every text layer that shows and isn’t locked, top first, places as letter ranges (text_style’s). "find" lists where `find` is; "replace" puts `replace` there everywhere (or in `stepIds`), one edit; "spelling" lists words not in the `language` dictionary and words said twice, each with suggestions (replace one with text_style "edit"); "learn" and "forget" teach the device’s dictionary `words` (Propose or Auto, done at once).',
+        'A photo’s text as a whole (Illustrator’s Find and Replace and Check Spelling): every text layer that shows and isn’t locked, top first, places as letter ranges (text_style’s). "find" lists where `find` is; "replace" puts `replace` there everywhere (or in `stepIds`), one edit; "spelling" lists words not in the `language` dictionary and words said twice, each with suggestions (replace one with text_style "edit"); "learn" and "forget" teach the device’s dictionary `words` (Propose or Auto, done at once). The Type menu: "case" changes the letters to `to` (Change Case), "punctuation" curls quotes and makes dashes, ellipses, fractions and one space after a full stop (Smart Punctuation), "fonts" lists the fonts the text is set in, "replace_font" sets text in font `find` in font `replace` (Find Font); all in `stepIds` when given.',
       scope: 'read',
       readOnly: false,
       input: z.object({
         photoId: PhotoId,
-        action: z.enum(['find', 'replace', 'spelling', 'learn', 'forget']),
+        action: z.enum([
+          'find',
+          'replace',
+          'spelling',
+          'learn',
+          'forget',
+          'case',
+          'punctuation',
+          'fonts',
+          'replace_font',
+        ]),
         find: z.string().max(200).nullable().describe('What to find.'),
         replace: z.string().max(2000).nullable().describe('What it becomes.'),
         matchCase: z.boolean().nullable().describe('Case counts (false).'),
@@ -71,6 +85,10 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
           .nullable()
           .describe('The dictionary: "en-us" when null.'),
         words: z.array(z.string().max(100)).max(200).nullable(),
+        to: z
+          .enum(['upper', 'lower', 'title', 'sentence'])
+          .nullable()
+          .describe('case: the case.'),
       }),
       run: async (
         {
@@ -83,6 +101,7 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
           stepIds,
           language,
           words,
+          to,
         },
         context,
       ) => {
@@ -117,7 +136,37 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
             ...(found.length > MOST ? { more: found.length - MOST } : {}),
           });
         }
+        const some = stepIds ?? undefined;
+        if (action === 'fonts') {
+          return jsonResult({
+            photoId: photo.id,
+            fonts: fontsInText(photo.document),
+          });
+        }
+        if (action === 'case' || action === 'punctuation') {
+          if (action === 'case' && !to) throw new Error('case takes `to`.');
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              action === 'case' && to
+                ? changeCase(now, to, some)
+                : smartPunctuation(now, {}, some),
+            (_after, made) => ({ layers: made.result as number }),
+            { unchanged: 'Nothing in the text would change.' },
+          );
+        }
         if (!find) throw new Error(`${action} takes \`find\`.`);
+        if (action === 'replace_font') {
+          if (!replace) throw new Error('replace_font takes `replace`.');
+          return edit(
+            context,
+            photo.id,
+            (now) => replaceFont(now, find, replace, some),
+            (_after, made) => ({ layers: made.result as number }),
+            { unchanged: `No text is set in ${find}; fonts lists them.` },
+          );
+        }
         if (action === 'replace') {
           if (replace === null) throw new Error('replace takes `replace`.');
           return edit(

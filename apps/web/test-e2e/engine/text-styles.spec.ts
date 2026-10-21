@@ -396,6 +396,7 @@ test('find and replace changes a word in every text layer at once, one undo', as
     stepIds: null,
     language: null,
     words: null,
+    to: null,
   };
   const found = await call(page, 'find_text', {
     ...ask,
@@ -421,3 +422,4 @@ test('find and replace changes a word in every text layer at once, one undo', as
   expect(await texts()).toContain('Big sael');
   expect(await texts()).toContain('Sael today');
 });
+

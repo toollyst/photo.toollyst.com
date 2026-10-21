@@ -60,6 +60,15 @@ export const features: Messages = {
   'Remove artboard': '아트보드 삭제',
   'Takes a page away; what is on the canvas stays.':
     '페이지를 지웁니다. 캔버스 위의 것은 그대로 둡니다.',
+  'Change case': '대소문자 변경',
+  'The letters of the text themselves made UPPERCASE, lowercase, Title Case or Sentence case, each keeping its style.':
+    '텍스트의 글자 자체를 대문자, 소문자, 단어 첫 글자 대문자, 문장 첫 글자 대문자로 바꿉니다. 글자마다의 스타일은 그대로입니다.',
+  'Smart punctuation': '스마트 문장 부호',
+  'Curled quotes and apostrophes, en and em dashes, ellipses, fractions and one space after a full stop, all through the text.':
+    '텍스트 전체에서 곧은 따옴표와 아포스트로피를 둥글게, en·em 대시, 말줄임표, 분수로 바꾸고 마침표 뒤 공백을 하나로 줄입니다.',
+  'Find font': '글꼴 찾기',
+  'The fonts the text is set in and where, and one changed for another everywhere at once.':
+    '텍스트에 쓰인 글꼴과 그 자리를 보여 주고, 한 글꼴을 다른 글꼴로 한꺼번에 바꿉니다.',
   'Add anchor points': '고정점 추가',
   'A point in the middle of every segment, the line as it was.':
     '모든 선분의 가운데에 점을 더합니다. 선의 모양은 그대로입니다.',

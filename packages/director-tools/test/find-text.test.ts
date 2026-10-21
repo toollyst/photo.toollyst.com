@@ -17,6 +17,7 @@ const ASK = {
   stepIds: null,
   language: null,
   words: null,
+  to: null,
 };
 
 describe('find_text', () => {
@@ -83,5 +84,31 @@ describe('find_text', () => {
       words: ['Toollyst'],
     });
     expect(refused.result.isError).toBe(true);
+  });
+
+  test('changes case, punctuates and swaps a font through the text', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const { stepId } = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:text',
+        values: { text: '"big sale" -- today...', font: 'g:Lora' },
+        layerId: null,
+      })
+    ).data;
+    await call('find_text', { ...ASK, action: 'case', to: 'title' });
+    expect(textOf(window, stepId)).toBe('"Big Sale" -- Today...');
+    await call('find_text', { ...ASK, action: 'punctuation' });
+    expect(textOf(window, stepId)).toBe('“Big Sale” – Today…');
+    const fonts = await call('find_text', { ...ASK, action: 'fonts' });
+    expect(fonts.data.fonts).toEqual([{ font: 'g:Lora', stepIds: [stepId] }]);
+    const swapped = await call('find_text', {
+      ...ASK,
+      action: 'replace_font',
+      find: 'g:Lora',
+      replace: 'serif',
+    });
+    expect(swapped.data.layers).toBe(1);
   });
 });
