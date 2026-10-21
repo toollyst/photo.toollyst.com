@@ -19,8 +19,9 @@ import {
 
 /*
  * Illustrator's live effects (Offset Path, Round Corners, Transform with
- * copies, Roughen …) and Envelope Distort on a shape, as an agent sets them
- * (set_values with `effects`, `warp`, `warpMesh`), and Expand Appearance
+ * copies, Roughen, Scribble, Free Distort, Tweak …) and Envelope Distort
+ * on a shape, as an agent sets them (set_values with `effects`, `warp`,
+ * `warpMesh`), and Expand Appearance
  * (path_ops "expand"). The canvas and the SVG draw the same bent outline,
  * as vectors; expanding it changes nothing that shows.
  */
@@ -295,4 +296,77 @@ test('Distort Appearance bends the stroke with the outline, kept when expanded',
   const made = await expand(page, id);
   expect(made.stepIds).toHaveLength(2);
   expect((await everyWay(page, ON)).canvas.map(black)).toEqual([true, false]);
+});
+
+test('Scribble fills the square with one line back and forth, kept when expanded', async ({
+  page,
+}) => {
+  const id = await square(page);
+  // Units of 4 px: rows 40 px apart, the line 12 px wide, flat across.
+  await setValues(page, id, {
+    effects: [
+      {
+        type: 'scribble',
+        angle: 0,
+        width: 3,
+        spacing: 10,
+        spacingVariation: 0,
+        overlap: 0,
+        overlapVariation: 0,
+        curviness: 0,
+        curvinessVariation: 0,
+      },
+    ],
+  });
+  const POINTS: Point[] = [
+    // On rows (120, 200 px down) and between them.
+    [0.5, 0.3],
+    [0.5, 0.35],
+    [0.5, 0.5],
+    [0.5, 0.55],
+    // The first turn on the right, the next on the left.
+    [0.75, 0.35],
+    [0.25, 0.35],
+    [0.25, 0.45],
+  ];
+  const live = await greens(page, POINTS);
+  expect(live.canvas).toEqual([true, false, true, false, true, false, true]);
+  expect(live.svg).toEqual(live.canvas);
+
+  await expand(page, id);
+  expect((await greens(page, POINTS)).canvas).toEqual(live.canvas);
+});
+
+test('Free Distort and Tweak move the square’s corners', async ({ page }) => {
+  const id = await square(page);
+  // The top right corner a half of the width (100 px) further right.
+  await setValues(page, id, {
+    effects: [{ type: 'free-distort', topRightX: 50 }],
+  });
+  const POINTS: Point[] = [
+    [0.85, 0.3],
+    [0.5, 0.5],
+    [0.85, 0.7],
+  ];
+  const distorted = await greens(page, POINTS);
+  expect(distorted.canvas).toEqual([true, true, false]);
+  expect(distorted.svg).toEqual(distorted.canvas);
+
+  // Tweaked as well: the outline moves, the middle stays filled.
+  await setValues(page, id, {
+    effects: [
+      { type: 'free-distort', topRightX: 50 },
+      { type: 'tweak', horizontal: 10, vertical: 10, seed: 2 },
+    ],
+  });
+  const before = await exported(page);
+  const tweaked = await greens(page, [[0.5, 0.5]]);
+  expect(tweaked.canvas).toEqual([true]);
+  await setValues(page, id, {
+    effects: [
+      { type: 'free-distort', topRightX: 50 },
+      { type: 'tweak', horizontal: 10, vertical: 10, seed: 3 },
+    ],
+  });
+  expect((await exported(page)).bytes.equals(before.bytes)).toBe(false);
 });
