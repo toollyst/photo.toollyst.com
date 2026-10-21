@@ -208,3 +208,49 @@ test('auto sync carries each change to one photo onto the others until it is off
   await setValues(page, String(stepId), { contrast: 60 }, null, lead);
   expect(textOf(await photoOf(page, other))).not.toContain('layer:adjust');
 });
+
+test('a local adjustment syncs as Masking: its mask found again on each photo', async ({
+  page,
+}) => {
+  await start(page);
+  const lead = await newCanvas(page, 100, 100, '#d02020', 'lead');
+  const red = await newCanvas(page, 100, 100, '#d02020', 'red');
+  const blue = await newCanvas(page, 100, 100, '#2040d0', 'blue');
+  // Darker where the photo is red: a mask of the reds, worked out live.
+  const { stepId } = await addLayer(
+    page,
+    'layer:adjust',
+    { exposure: -80 },
+    null,
+    lead,
+  );
+  await call(page, 'select_area', {
+    photoId: lead,
+    how: 'add',
+    xy: null,
+    tolerance: null,
+    contiguous: null,
+    layerId: null,
+    range: 'reds',
+    colors: null,
+    strokes: null,
+    channel: null,
+    mask: stepId,
+    people: null,
+    kind: 'range',
+  });
+  const [darkened] = await colorsAt(page, [[0.5, 0.5]], lead);
+  expect(darkened[0]).toBeLessThan(0xd0 - 40);
+
+  await call(page, 'copy_to_all_photos', {
+    photoId: lead,
+    to: [red, blue],
+    only: ['masks'],
+  });
+  // The red photo darkens as the lead did; the blue has no reds to find.
+  const [onRed] = await colorsAt(page, [[0.5, 0.5]], red);
+  expect(Math.abs(onRed[0] - darkened[0])).toBeLessThan(4);
+  const [onBlue] = await colorsAt(page, [[0.5, 0.5]], blue);
+  expect(near(onBlue, [0x20, 0x40, 0xd0])).toBe(true);
+  expect(textOf(await photoOf(page, blue, 'layers'))).toContain('"area"');
+});
