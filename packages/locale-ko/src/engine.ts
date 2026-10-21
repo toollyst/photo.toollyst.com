@@ -1341,6 +1341,13 @@ export const engine: Messages = {
   Equalize: '평활화',
   'Spreads the photo’s levels evenly from black to white, as Photoshop’s Equalize does: a dull, narrow picture opens up.':
     '포토샵의 평활화처럼 사진의 레벨을 검정부터 흰색까지 고르게 펼칩니다. 흐릿하고 좁은 사진이 트입니다.',
+  'Photoshop’s Exposure adjustment, in linear light: stops of light, an offset that moves the shadows, and a gamma for the midtones.':
+    '선형 빛에서 하는 포토샵의 노출 조정입니다. 빛의 스톱, 섀도를 옮기는 오프셋, 중간 톤의 감마.',
+  'Stops: +1 doubles the light.': '스톱 단위입니다. +1이면 빛이 두 배입니다.',
+  'Lifts or deepens the shadows, leaving the highlights nearly as they are.':
+    '섀도를 올리거나 깊게 하고, 하이라이트는 거의 그대로 둡니다.',
+  'Above 1 brightens the midtones, below 1 darkens them.':
+    '1보다 크면 중간 톤을 밝게, 작으면 어둡게 합니다.',
   'HDR toning': 'HDR 토닝',
   'Photoshop’s HDR Toning on one photo: flattens the light of large areas and brings their detail out, for the look of a merged HDR.':
     '사진 한 장에 거는 포토샵의 HDR 토닝입니다. 넓은 영역의 빛을 평평하게 하고 세부를 끌어내 합친 HDR 같은 느낌을 냅니다.',

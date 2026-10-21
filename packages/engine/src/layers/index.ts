@@ -33,6 +33,7 @@ import { dodge } from './dodge/spec';
 import { duotone } from './duotone/spec';
 import { encode } from './encode/spec';
 import { equalize } from './equalize/spec';
+import { exposure } from './exposure/spec';
 import { face } from './face/spec';
 import { fill } from './fill/spec';
 import { filter } from './filter/spec';
@@ -138,6 +139,7 @@ export const layerSpecs = {
   'color-grading': colorGrading,
   posterize,
   equalize,
+  exposure,
   'hdr-toning': hdrToning,
   puppet,
   'perspective-warp': perspectiveWarp,

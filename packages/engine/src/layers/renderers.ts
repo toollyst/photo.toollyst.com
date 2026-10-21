@@ -33,6 +33,7 @@ import { renderDodge } from './dodge/render';
 import { renderDuotone } from './duotone/render';
 import { renderEncode } from './encode/render';
 import { renderEqualize } from './equalize/render';
+import { renderExposure } from './exposure/render';
 import { renderFace } from './face/render';
 import { renderFill } from './fill/render';
 import { renderFilter } from './filter/render';
@@ -136,6 +137,7 @@ export const renderers: {
   'color-grading': renderColorGrading,
   posterize: renderPosterize,
   equalize: renderEqualize,
+  exposure: renderExposure,
   'hdr-toning': renderHdrToning,
   puppet: renderPuppet,
   'perspective-warp': renderPerspectiveWarp,
