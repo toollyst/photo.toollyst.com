@@ -13,7 +13,8 @@ import {
 /*
  * Lightroom's parametric tone curve (four ranges of tones) and Point
  * Color, Photoshop's Replace Color: one color moved, the rest left alone.
- * Photoshop's Equalize, HDR Toning and Shadows/Highlights' tonal width.
+ * Photoshop's Equalize, HDR Toning, Shadows/Highlights' tonal width and
+ * Exposure.
  */
 
 test('the parametric curve moves its own range of tones', async ({ page }) => {
@@ -134,4 +135,17 @@ test('Shadows reaches as far up as its tone asks', async ({ page }) => {
   await setValues(page, stepId as string, { shadowsTone: 100 });
   const [wide] = await colorsAt(page, [[0.5, 0.5]]);
   expect(wide[0]).toBeGreaterThan(0x50 + 20);
+});
+
+test('Exposure’s offset lifts the shadows and hardly the highlights; a stop doubles the light', async ({
+  page,
+}) => {
+  await halves(page, '#0a0a0a', '#e6e6e6');
+  const { stepId } = await addLayer(page, 'layer:exposure', { offset: 0.02 });
+  const [dark, light] = await colorsAt(page, SIDES);
+  expect(dark[0], `${dark}`).toBeGreaterThan(35);
+  expect(light[0], `${light}`).toBeLessThan(0xe6 + 5);
+  await setValues(page, stepId as string, { offset: 0, exposure: 1 });
+  const [, doubled] = await colorsAt(page, SIDES);
+  expect(doubled[0], `${doubled}`).toBeGreaterThan(250);
 });
