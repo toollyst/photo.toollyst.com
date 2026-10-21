@@ -8,6 +8,7 @@ import {
   colorsAt,
   newCanvas,
   photoOf,
+  refused,
   start,
   textOf,
   undo,
@@ -410,4 +411,70 @@ test('liquify pushes the picture along a stroke', async ({ page }) => {
   expect(near(pushed, RED)).toBe(true);
   // Outside the brush nothing moved.
   expect(near(above, WHITE)).toBe(true);
+});
+
+test('Replace Contents: a layer holds a picture instead, then its Pixels another', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 300, '#ffffff');
+  const picture = (width: number, height: number, color: string) =>
+    page.evaluate(
+      async ([width, height, color]) => {
+        const canvas = new OffscreenCanvas(width, height);
+        const context = canvas.getContext(
+          '2d',
+        ) as OffscreenCanvasRenderingContext2D;
+        context.fillStyle = color;
+        context.fillRect(0, 0, width, height);
+        const bytes = new Uint8Array(
+          await (
+            await canvas.convertToBlob({ type: 'image/png' })
+          ).arrayBuffer(),
+        );
+        return `data:image/png;base64,${btoa(String.fromCharCode(...bytes))}`;
+      },
+      [width, height, color] as const,
+    );
+  const red = await rect(page, { x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
+  const replace = async (href: string) =>
+    call(page, 'layer', {
+      photoId: null,
+      id: red.layerId,
+      action: 'replace',
+      with: [href],
+      name: null,
+    });
+  // A square, as large as the 400 × 300 canvas holds: 50–350 px across.
+  const square = await replace(await picture(100, 100, '#0000ff'));
+  expect(
+    await colorsAt(page, [
+      [0.2, 0.5],
+      [0.05, 0.5],
+    ]),
+  ).toEqual([
+    [0, 0, 255],
+    [255, 255, 255],
+  ]);
+  // The layer holds only Pixels now: a wide one goes in their box.
+  const wide = await replace(await picture(200, 100, '#00ff00'));
+  expect(wide.stepId).toBe(square.stepId);
+  expect(
+    await colorsAt(page, [
+      [0.5, 0.5],
+      [0.5, 0.15],
+    ]),
+  ).toEqual([
+    [0, 255, 0],
+    [255, 255, 255],
+  ]);
+  expect(
+    await refused(page, 'layer', {
+      photoId: null,
+      id: red.layerId,
+      action: 'replace',
+      with: ['not a picture'],
+      name: null,
+    }),
+  ).toContain('data: address');
 });
