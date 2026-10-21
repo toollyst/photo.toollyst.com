@@ -347,6 +347,8 @@ export {
 export {
   type BlobInput,
   blobBrushFlow,
+  type CurvatureInput,
+  curvatureFlow,
   type EraseInput,
   eraseShapesFlow,
   type Freehand,

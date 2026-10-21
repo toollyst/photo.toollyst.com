@@ -116,6 +116,7 @@ export {
   convertSelectedToPath,
   convertTextToShapes,
   drawBlob,
+  drawCurvature,
   drawPencil,
   drawShaper,
   editPath,

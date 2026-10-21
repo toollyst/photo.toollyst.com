@@ -245,6 +245,15 @@ const EDITS: readonly Feature[] = [
     use: 'brush',
   },
   {
+    id: 'curvature',
+    name: 'Curvature',
+    description:
+      'A smooth path through the points clicked, round where they lie on a curve; a point given twice is a corner.',
+    on: 'photo',
+    group: 'add',
+    use: 'stage',
+  },
+  {
     id: 'shaper',
     name: 'Shaper',
     description:

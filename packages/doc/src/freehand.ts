@@ -1,5 +1,7 @@
 import {
+  type CurvaturePoint,
   combinePaths,
+  curvaturePath,
   type Outline,
   outlineStroke,
   type PathData,
@@ -22,7 +24,8 @@ import { PATH_TOOL, SHAPE_TOOL } from './read';
 /*
  * Illustrator's freehand tools, drawn into editable paths: the Pencil (a
  * hand-drawn line fitted to a few smooth curves, closed when it ends where
- * it began), the Shaper (a rough drawing made the shape it means), the Blob Brush (a painted stroke that becomes a filled shape,
+ * it began), the Curvature tool (a smooth path through the points
+ * clicked), the Shaper (a rough drawing made the shape it means), the Blob Brush (a painted stroke that becomes a filled shape,
  * one with the shapes of its color it touches) and the Eraser (a stroke
  * taken out of the filled shapes it crosses). The curves are paper.js's
  * work in the window (its port `paper`); the points come in 0–1 units of
@@ -41,6 +44,18 @@ export type PencilInput = Freehand & {
   /** Closed when it ends this near where it began (% of the shorter side); 0 never. */
   closeWithin?: number;
   /** A closed line filled with this color too. */
+  fill?: string | null;
+};
+
+export type CurvatureInput = {
+  /** The points clicked, 0–1 of the picture; one given twice in a row is a corner. */
+  points: readonly CurvaturePoint[];
+  color: string;
+  /** The line's width, % of the picture's shorter side. */
+  width: number;
+  /** Closed or open; by default closed when it ends where it began (within 2% of the shorter side). */
+  closed?: boolean;
+  /** A closed path filled with this color too. */
   fill?: string | null;
 };
 
@@ -122,6 +137,47 @@ export async function pencilFlow(
   return {
     make: (now, others) =>
       addLayer(now, { toolId: PATH_TOOL, values, name: 'Pencil' }, others),
+    assets: [],
+  };
+}
+
+/**
+ * The Curvature tool: a smooth path through the points clicked (a point
+ * given twice is a corner), a new path layer outlined in the color (and
+ * filled, closed). Worked out in pixels, so a wide picture's curves are
+ * round. The path's id is the result.
+ */
+export async function curvatureFlow(
+  _photo: PhotoDocument,
+  input: CurvatureInput,
+  ports: Pick<PhotoPorts, 'frame'>,
+): Promise<Flow<string>> {
+  const { frame } = ports;
+  const points = input.points.map((point) => ({
+    ...point,
+    x: point.x * frame.width,
+    y: point.y * frame.height,
+  }));
+  if (points.length < 2) return { problem: 'nothing' };
+  const [first, last] = [points[0], points[points.length - 1]];
+  const near =
+    points.length > 2 &&
+    Math.hypot(last.x - first.x, last.y - first.y) <= 0.02 * shortOf(frame);
+  const closed = input.closed ?? near;
+  const path = curvaturePath(
+    closed && near ? points.slice(0, -1) : points,
+    closed,
+  );
+  if (path.points.length < 2) return { problem: 'empty' };
+  const values = {
+    ...placedValues([path], frame),
+    fill: path.closed && input.fill ? input.fill : 'transparent',
+    stroke: input.color,
+    strokeWidth: Math.max(0.05, input.width),
+  };
+  return {
+    make: (now, others) =>
+      addLayer(now, { toolId: PATH_TOOL, values, name: 'Curvature' }, others),
     assets: [],
   };
 }

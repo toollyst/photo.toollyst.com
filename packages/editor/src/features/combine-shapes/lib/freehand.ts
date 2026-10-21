@@ -1,6 +1,8 @@
 import {
   type BlobInput,
   blobBrushFlow,
+  type CurvatureInput,
+  curvatureFlow,
   type EraseInput,
   eraseShapesFlow,
   type Flow,
@@ -25,7 +27,8 @@ import { translate } from '../../../shared/i18n';
 
 /*
  * Illustrator's freehand tools for the screens that will draw with them
- * (no button or key here yet) and the agent's paint: the Pencil, the Shaper, the Blob
+ * (no button or key here yet) and the agent's paint: the Pencil, the
+ * Curvature tool, the Shaper, the Blob
  * Brush, the Eraser on shapes and the Knife, and Intertwine's click. paper.js loads the first time; the edits
  * are doc's flows, one undo a stroke.
  */
@@ -57,6 +60,12 @@ async function runFreehand<R>(
 export const drawPencil = (photoId: string, input: PencilInput) =>
   runFreehand(photoId, (photo) =>
     pencilFlow(photo, input, photoPorts(photoId)),
+  );
+
+/** The Curvature tool: a smooth path through the points clicked, a point given twice a corner. */
+export const drawCurvature = (photoId: string, input: CurvatureInput) =>
+  runFreehand(photoId, (photo) =>
+    curvatureFlow(photo, input, photoPorts(photoId)),
   );
 
 /** The Shaper: a rough drawing as the shape it means, drawn true; a scribble over shapes punches out or merges. */

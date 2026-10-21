@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   blobBrushFlow,
+  curvatureFlow,
   eraseShapesFlow,
   type Flow,
   isFlowProblem,
@@ -39,6 +40,75 @@ const wobbly = Array.from({ length: 120 }, (_, i) => ({
 const circle = Array.from({ length: 80 }, (_, i) => {
   const a = (i / 79) * Math.PI * 2;
   return { x: 0.5 + Math.cos(a) * 0.15, y: 0.5 + Math.sin(a) * 0.3 };
+});
+
+describe('curvature', () => {
+  it('draws a closed, round path through points clicked round a circle, back at the first', async () => {
+    // Round in pixels on a 2:1 picture: half as far across in 0–1.
+    const clicked = [0, 1, 2, 3, 0].map((k) => {
+      const a = (k * Math.PI) / 2;
+      return { x: 0.5 + Math.cos(a) * 0.15, y: 0.5 + Math.sin(a) * 0.3 };
+    });
+    const { photo, result } = await done(
+      curvatureFlow(
+        EMPTY,
+        { points: clicked, color: '#204060', width: 0.4, fill: '#ffcc00' },
+        ports,
+      ),
+      EMPTY,
+    );
+    const [path] = paths(photo);
+    expect(path.id).toBe(result);
+    expect(path.values).toMatchObject({
+      stroke: '#204060',
+      strokeWidth: 0.4,
+      fill: '#ffcc00',
+    });
+    const [sub] = path.values.path as PathData;
+    expect(sub.closed).toBe(true);
+    expect(sub.points).toHaveLength(4);
+    expect(sub.points.every((point) => point.in && point.out)).toBe(true);
+    // The box of a circle 300 px across.
+    const placement = path.values.placement as {
+      width: number;
+      height: number;
+    };
+    expect(placement.width * FRAME.width).toBeCloseTo(300, 0);
+    expect(placement.height * FRAME.height).toBeCloseTo(300, 0);
+  });
+
+  it('keeps a corner where a point is given twice, and stays open unless closed', async () => {
+    const { photo } = await done(
+      curvatureFlow(
+        EMPTY,
+        {
+          points: [
+            { x: 0.1, y: 0.5 },
+            { x: 0.3, y: 0.3 },
+            { x: 0.5, y: 0.5 },
+            { x: 0.5, y: 0.5 },
+            { x: 0.7, y: 0.3 },
+          ],
+          color: '#000000',
+          width: 0.5,
+          fill: '#ff0000',
+        },
+        ports,
+      ),
+      EMPTY,
+    );
+    const [path] = paths(photo);
+    const [sub] = path.values.path as PathData;
+    expect(sub.closed).toBe(false);
+    expect(path.values.fill).toBe('transparent');
+    expect(sub.points[2].in ?? sub.points[2].out).toBeUndefined();
+    const got = await curvatureFlow(
+      EMPTY,
+      { points: [{ x: 0.2, y: 0.2 }], color: '#000000', width: 1 },
+      ports,
+    );
+    expect(isFlowProblem(got) && got.problem).toBe('nothing');
+  });
 });
 
 describe('pencil', () => {

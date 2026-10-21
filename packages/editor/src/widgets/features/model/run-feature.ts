@@ -28,6 +28,7 @@ import {
   breakInstance,
   type ColorChange,
   type CompUses,
+  type CurvatureInput,
   canvasSize,
   chained,
   changeComp,
@@ -228,6 +229,7 @@ import {
   convertSelectedToPath,
   convertTextToShapes,
   drawBlob,
+  drawCurvature,
   drawPencil,
   drawShaper,
   editPath,
@@ -619,6 +621,7 @@ export type FeatureInputs = {
     | { define: true; id?: string; name?: string }
     | { apply: string; merge?: boolean }
     | { unlink: true };
+  curvature: CurvatureInput;
   pencil: PencilInput;
   shaper: ShaperInput;
   /** Into the set `setId`, or a new one. */
@@ -1183,6 +1186,7 @@ const RUNNERS: Runners = {
           : unlinkGraphicStyle(now, ids),
     );
   },
+  curvature: ({ photo }, input) => drawCurvature(photo.id, input),
   pencil: ({ photo }, input) => drawPencil(photo.id, input),
   shaper: ({ photo }, input) => drawShaper(photo.id, input),
   'spray-symbols': ({ photo }, { setId, ...input }) =>

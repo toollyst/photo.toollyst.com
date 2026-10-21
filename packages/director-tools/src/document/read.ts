@@ -232,6 +232,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'web-gallery': 'web_gallery',
   'graphic-style': 'swatches',
   'make-pattern': 'swatches',
+  curvature: 'paint',
   pencil: 'paint',
   shaper: 'paint',
   'spray-symbols': 'paint',

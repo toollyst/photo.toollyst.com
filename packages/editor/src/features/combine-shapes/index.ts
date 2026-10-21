@@ -5,6 +5,7 @@ export {
 } from './lib/combine';
 export {
   drawBlob,
+  drawCurvature,
   drawPencil,
   drawShaper,
   eraseShapes,

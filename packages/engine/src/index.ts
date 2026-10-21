@@ -183,6 +183,7 @@ export {
   wheelOfHue,
 } from './core/color-harmony';
 export { hsbOf, labOf, rgbOfHex, rgbOfLab } from './core/color-space';
+export { type CurvaturePoint, curvaturePath } from './core/curvature';
 export {
   CURVE_CHANNELS,
   curveFunction,

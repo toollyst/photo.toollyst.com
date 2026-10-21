@@ -11,6 +11,7 @@ import {
   blobBrushFlow,
   brushPreset,
   cameraRawFlow,
+  curvatureFlow,
   type Edit,
   eraseShapesFlow,
   nextLayerName,
@@ -157,10 +158,10 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
               ),
           }).nullable(),
           vector: z
-            .enum(['pencil', 'shaper', 'blob', 'erase'])
+            .enum(['pencil', 'curvature', 'shaper', 'blob', 'erase'])
             .nullish()
             .describe(
-              'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began), shaper (each rough stroke the shape it means: line, rect, ellipse, polygon or triangle, true and editable; size its outline; a scribble over filled shapes punches out the region it is in, or merges the regions it crosses in the color it began in), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses). brush.smoothing smooths the pencil.',
+              'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began), curvature (each stroke’s points are clicks: a smooth path through them, a point given twice a corner, closed if it ends where it began), shaper (each rough stroke the shape it means: line, rect, ellipse, polygon or triangle, true and editable; size its outline; a scribble over filled shapes punches out the region it is in, or merges the regions it crosses in the color it began in), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses). brush.smoothing smooths the pencil.',
             ),
           symbols: z
             .object({
@@ -330,30 +331,36 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             const ports = deps.ports(context, id);
             const paint = color ?? '#000000';
             const flow =
-              vector === 'pencil'
-                ? await pencilFlow(
+              vector === 'curvature'
+                ? await curvatureFlow(
                     now,
-                    {
-                      points: xy,
-                      color: paint,
-                      width: Math.min(10, size),
-                      smooth: brush?.smoothing ?? 50,
-                    },
+                    { points: xy, color: paint, width: Math.min(10, size) },
                     ports,
                   )
-                : vector === 'shaper'
-                  ? await shaperFlow(
+                : vector === 'pencil'
+                  ? await pencilFlow(
                       now,
-                      { points: xy, color: paint, width: Math.min(10, size) },
+                      {
+                        points: xy,
+                        color: paint,
+                        width: Math.min(10, size),
+                        smooth: brush?.smoothing ?? 50,
+                      },
                       ports,
                     )
-                  : vector === 'blob'
-                    ? await blobBrushFlow(
+                  : vector === 'shaper'
+                    ? await shaperFlow(
                         now,
-                        { points: xy, color: paint, size },
+                        { points: xy, color: paint, width: Math.min(10, size) },
                         ports,
                       )
-                    : await eraseShapesFlow(now, { points: xy, size }, ports);
+                    : vector === 'blob'
+                      ? await blobBrushFlow(
+                          now,
+                          { points: xy, color: paint, size },
+                          ports,
+                        )
+                      : await eraseShapesFlow(now, { points: xy, size }, ports);
             const ready = preparedOr<unknown>(flow, ({ problem }) =>
               problem === 'empty'
                 ? vector === 'shaper'
