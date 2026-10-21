@@ -252,6 +252,9 @@ export const features: Messages = {
   'Release live paint': '라이브 페인트 풀기',
   'Its paths back as paths of their own, outlined and not filled.':
     '패스를 하나씩 따로 돌려줍니다. 선만 긋고 채우지 않습니다.',
+  'Auto-align layers': '레이어 자동 정렬',
+  'Pictures of one scene moved and bent onto one of them by what they show.':
+    '한 장면을 찍은 그림들을 보이는 내용에 따라 그중 하나에 맞춰 옮기고 휩니다.',
   'Make compound path': '컴파운드 패스 만들기',
   'The filled shapes and paths as one path of all their outlines, in the bottom one’s look, holes where they overlap.':
     '채운 도형과 패스의 윤곽을 모두 하나의 패스로 만듭니다. 맨 아래 것의 모양새이고 겹친 곳은 구멍이 됩니다.',

@@ -6,6 +6,7 @@ import {
   type Arrangement,
   alignSteps,
   arrangeSteps,
+  autoAlignFlow,
   placedBounds,
   putOnPath,
   releaseFromPath,
@@ -14,18 +15,18 @@ import {
 } from '@photo/doc';
 import { z } from 'zod';
 
-import type { Editing } from './deps';
-import { editHelpers } from './hand-over';
+import type { Editing, WindowPorts } from './deps';
+import { editHelpers, preparedOr } from './hand-over';
 import { Ids, PhotoId, photoOf, pictureAspectIn } from './target';
 
-export function placeTools(deps: Editing): Tool[] {
+export function placeTools(deps: Editing & WindowPorts): Tool[] {
   const { edit } = editHelpers(deps);
   return [
     tool({
       name: 'align',
       title: 'Align or distribute',
       description:
-        'Lines up items that sit in a box (text placed anywhere, shapes, images, fills), as Align does in Illustrator: one item to the canvas, two or more to the box around them all, or `to` the canvas or a key item (it stays). "left", "center", "right" line up sideways; "top", "middle", "bottom" up and down; "distribute-horizontal" and "distribute-vertical" space three or more evenly (`spacing`: exactly that many px apart, two or more); "distribute-left" … "distribute-bottom" put those edges evenly apart. A layer’s groupId stands for what is on it. Text in a fixed spot (bottom right …) does not move.',
+        'Lines up items that sit in a box (text placed anywhere, shapes, images, fills), as Align does in Illustrator: one item to the canvas, two or more to the box around them all, or `to` the canvas or a key item (it stays). "left", "center", "right" line up sideways; "top", "middle", "bottom" up and down; "distribute-horizontal" and "distribute-vertical" space three or more evenly (`spacing`: exactly that many px apart, two or more); "distribute-left" … "distribute-bottom" put those edges evenly apart. A layer’s groupId stands for what is on it. Text in a fixed spot (bottom right …) does not move. "content" (Auto-Align Layers): images, Pixels or layers of one scene moved and bent onto the bottom one (or `to`) by what they show (returns stepIds).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -56,6 +57,7 @@ export function placeTools(deps: Editing): Tool[] {
               'distribute-top',
               'distribute-middles',
               'distribute-bottom',
+              'content',
             ])
             .describe('Which way.'),
           to: z
@@ -76,6 +78,31 @@ export function placeTools(deps: Editing): Tool[] {
         .describe('The items, and how to line them up.'),
       run: async ({ photoId, ids, how, to, spacing }, context) => {
         const { photo } = photoOf(deps, context, photoId);
+        if (how === 'content') {
+          const flow = await autoAlignFlow(
+            photo.document,
+            ids,
+            deps.ports(context, photo.id),
+            to && to !== 'canvas' ? { reference: to } : {},
+          );
+          const ready = preparedOr(
+            flow,
+            () =>
+              'Auto-align takes two or more images, Pixels or layers, shown and not locked.',
+          );
+          return edit(
+            context,
+            photo.id,
+            ready.make,
+            (_after, made) => ({
+              stepIds: made.result,
+            }),
+            {
+              unchanged:
+                'Nothing moved: they line up already, or are not one scene.',
+            },
+          );
+        }
         const across = how === 'distribute-horizontal';
         return edit(context, photoId, (document) =>
           alignSteps(document, ids, how, {

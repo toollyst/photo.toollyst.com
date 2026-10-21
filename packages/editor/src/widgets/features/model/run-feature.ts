@@ -245,6 +245,7 @@ import {
   selectArea,
   transformSelection,
 } from '../../../features/area-selection';
+import { autoAlignLayers } from '../../../features/auto-align';
 import {
   defineBrush,
   deleteBrushPreset,
@@ -738,6 +739,7 @@ export type FeatureInputs = {
   align: { how: Alignment; options?: AlignOptions };
   'transform-each': EachTransform;
   'transform-again': { copy?: boolean } | undefined;
+  'auto-align-layers': { reference?: string } | undefined;
   arrange: { how: Arrangement; options?: ArrangeOptions };
   /** On the path `path` (the others chosen go on it); `release` frees them. */
   'objects-on-path': ({ path: string } & OnPathOptions) | { release: true };
@@ -1408,6 +1410,8 @@ const RUNNERS: Runners = {
       transformEach(now, ids, how, layerFrame(now)),
     );
   },
+  'auto-align-layers': (context, input) =>
+    autoAlignLayers(context.photo.id, severalOf(context), input?.reference),
   'transform-again': (context, input) => {
     if (!transformAgain(context.photo.id, placedOf(context), input)) {
       throw new Error('Move, scale or turn something first.');

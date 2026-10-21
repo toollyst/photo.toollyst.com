@@ -1437,6 +1437,17 @@ const EDITS: readonly Feature[] = [
       }),
   },
   {
+    id: 'auto-align-layers',
+    name: 'Auto-align layers',
+    description:
+      'Pictures of one scene moved and bent onto one of them by what they show.',
+    on: 'several',
+    group: 'arrange',
+    use: 'edit',
+    applies: (photo, { several = [] }) =>
+      several.filter((id) => isBendable(photo, id)).length > 1,
+  },
+  {
     id: 'compound-path',
     name: 'Make compound path',
     description:

@@ -139,6 +139,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'release-live-paint': 'path_ops',
   'release-compound-path': 'path_ops',
   'compound-path': 'combine_shapes',
+  'auto-align-layers': 'align',
   'layer-comps': 'comps',
   variables: 'variables',
   'data-sets': 'variables',

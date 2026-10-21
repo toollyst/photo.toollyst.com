@@ -149,6 +149,10 @@ function pictureOf(photo: PhotoDocument, stepId: string) {
   return placed ? { step, first, ...placed } : null;
 }
 
+/** The box a step's (or a layer's) picture is in, as Distort reads it; null when it draws none. */
+export const pictureBox = (photo: PhotoDocument, stepId: string) =>
+  pictureOf(photo, stepId)?.box ?? null;
+
 /** Whether perspective and warp work on a step: it draws a picture. */
 export const isBendable = (photo: PhotoDocument, stepId: string) =>
   !!pictureOf(photo, stepId);

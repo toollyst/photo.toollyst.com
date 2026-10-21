@@ -233,6 +233,11 @@ const CAPABILITIES: {
     names: ['"mesh"', 'highlight', 'rows'],
   },
   {
+    what: 'Auto-Align Layers by what they show',
+    tool: 'align',
+    names: ['"content"'],
+  },
+  {
     what: 'Make and Release Compound Path',
     tool: 'combine_shapes',
     names: ['"compound"', 'path_ops release'],

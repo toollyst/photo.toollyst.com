@@ -952,6 +952,7 @@ export {
   type Person,
   splitPeople,
 } from './selection/people';
+export { alignAffine } from './stack/align';
 export type { BevelKind, BevelTechnique } from './style/bevel';
 export { CONTOURS, type ContourName, contourCurve } from './style/contour';
 export {
