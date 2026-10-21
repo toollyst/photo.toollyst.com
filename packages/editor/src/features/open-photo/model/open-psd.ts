@@ -66,7 +66,7 @@ export async function openPsd(file: {
   const psd = library.readPsd(file.bytes, {
     useImageData: true,
     skipThumbnail: true,
-    skipLinkedFilesData: true,
+    skipLinkedFilesData: false,
   });
   const name = baseName(file.name);
   // The library reads extra channels into the picture's pixels: with
@@ -98,7 +98,9 @@ export async function openPsd(file: {
   const photo = await openClearPhoto(psd, name);
   const assets: Record<string, string> = {};
   for (const picture of psdPixels(psd)) {
-    const id = addAsset(await pictureFile(psd, picture));
+    const blob = await pictureFile(psd, picture, library);
+    if (!blob) continue;
+    const id = addAsset(blob);
     assets[picture.key] = id;
     if (file.from) {
       setAssetOrigin(id, {

@@ -29,14 +29,15 @@ async function readPsdParts(file: File, keys: string[]) {
   const psd = library.readPsd(bytes, {
     useImageData: true,
     skipThumbnail: true,
-    skipLinkedFilesData: true,
+    skipLinkedFilesData: !keys.some((key) => key.endsWith(':smart')),
   });
   const pictures = new Map(
     psdPixels(psd).map((picture) => [picture.key, picture]),
   );
   for (const key of keys) {
     const picture = pictures.get(key);
-    if (picture) found.set(key, await pictureFile(psd, picture));
+    const blob = picture && (await pictureFile(psd, picture, library));
+    if (blob) found.set(key, blob);
   }
   return found;
 }

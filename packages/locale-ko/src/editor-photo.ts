@@ -187,7 +187,12 @@ export const editorPhoto: Messages = {
   'see-through gradient overlays (solid)':
     '투명한 그라데이션 오버레이(불투명하게)',
   'stroke embosses (as an inner bevel)': '획 엠보스(내부 경사로)',
-  'smart objects (as pixels)': '고급 개체(픽셀로)',
+  'warped smart objects (as pixels)': '뒤틀린 고급 개체(픽셀로)',
+  'smart filters (as pixels)': '고급 필터(픽셀로)',
+  'smart objects linked to files outside (as pixels)':
+    '바깥 파일에 연결된 고급 개체(픽셀로)',
+  'smart objects holding vector art (as pixels)':
+    '벡터 아트를 담은 고급 개체(픽셀로)',
   'more masks on one layer than it can keep':
     '한 레이어에 담을 수 있는 것보다 많은 마스크',
   // Project files (.toollyst).

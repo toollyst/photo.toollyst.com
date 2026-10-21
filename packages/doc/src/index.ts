@@ -728,6 +728,7 @@ export {
   psdPixels,
 } from './psd-import';
 export { type PsdShape, shapeToPsd } from './psd-shape';
+export { type PsdSmart, smartObjectOf, smartPlacement } from './psd-smart';
 export {
   blendIfFromPsd,
   blendIfToPsd,

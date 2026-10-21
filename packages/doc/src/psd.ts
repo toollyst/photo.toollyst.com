@@ -293,8 +293,37 @@ export type PsdLayer = {
   blendingRanges?: PsdBlendingRanges;
   /** Knockout (the file says only whether, as Shallow). */
   knockout?: boolean;
-  placedLayer?: unknown;
+  /** A smart object: the file it holds (by `id`) and where its corners are. */
+  placedLayer?: PsdPlaced;
 };
+
+/** A smart object's placing (see `psd-smart.ts`). */
+export type PsdPlaced = {
+  /** The id of the file in `PsdFile.linkedFiles` it shows. */
+  id: string;
+  /** Its corners in pixels of the file: top left, top right, bottom right, bottom left. */
+  transform: number[];
+  /** The same, after a distort or perspective. */
+  nonAffineTransform?: number[];
+  warp?: PsdPlacedWarp;
+  /** Smart filters on it. */
+  filter?: { enabled?: boolean; list?: unknown[] };
+};
+
+/** A smart object's warp: a named one by how much, or a custom mesh of points over `bounds`. */
+export type PsdPlacedWarp = {
+  style?: string;
+  value?: number;
+  perspective?: number;
+  perspectiveOther?: number;
+  bounds?: Record<'top' | 'left' | 'bottom' | 'right', PsdUnits>;
+  uOrder?: number;
+  vOrder?: number;
+  customEnvelopeWarp?: { meshPoints: { x: number; y: number }[] };
+};
+
+/** A file a smart object holds: its bytes when embedded. */
+export type PsdLinkedFile = { id: string; name?: string; data?: Uint8Array };
 
 /** Photoshop's Blend If: gray (composite) and per channel, this layer's (source) and the underlying (destination). */
 export type PsdBlendingRanges = {
@@ -312,6 +341,8 @@ export type PsdFile = {
   imageData?: PsdPixels;
   /** The file's global light, for effects that use it. */
   imageResources?: { globalAngle?: number; globalAltitude?: number };
+  /** The files its smart objects hold. */
+  linkedFiles?: PsdLinkedFile[];
 };
 
 /** The engine's blend modes (canvas composite operations) by Photoshop's name. */

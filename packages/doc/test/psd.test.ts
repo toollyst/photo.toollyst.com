@@ -1070,3 +1070,126 @@ describe('psdExportPlan', () => {
     ]);
   });
 });
+
+describe('smart objects', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const smart = (
+    corners: number[],
+    more: Partial<NonNullable<PsdLayer['placedLayer']>> = {},
+  ): PsdLayer =>
+    pixelLayer(
+      'Logo',
+      { left: 40, top: 20, width: 120, height: 60 },
+      { placedLayer: { id: 'logo', transform: corners, ...more } },
+    );
+  const file = (layer: PsdLayer, data: Uint8Array | null = PNG) => ({
+    width: 200,
+    height: 100,
+    children: [layer],
+    linkedFiles: [{ id: 'logo', name: 'logo.png', data: data ?? undefined }],
+  });
+
+  it('comes in as a layer transformed to its corners, its picture on it whole', () => {
+    const psd = file(smart([50, 20, 150, 20, 150, 80, 50, 80]));
+    const smartPicture = psdPixels(psd).find(
+      (picture) => picture.kind === 'smart',
+    );
+    expect(smartPicture).toMatchObject({
+      key: '0:smart',
+      smart: { type: 'image/png' },
+    });
+    const { steps, skipped } = imported(psd);
+    expect(skipped).toEqual([]);
+    expect(steps.map((step) => step.toolId)).toEqual([BOARD_TOOL, BITMAP_TOOL]);
+    const placement = steps[0].values.placement as Record<string, number>;
+    expect(placement.x).toBeCloseTo(0.25);
+    expect(placement.y).toBeCloseTo(0.2);
+    expect(placement.width).toBeCloseTo(0.5);
+    expect(placement.height).toBeCloseTo(0.6);
+    expect(placement).not.toHaveProperty('corners');
+    expect(steps[1].values).toMatchObject({
+      asset: 'asset-0:smart',
+      placement: { x: 0, y: 0, width: 1, height: 1 },
+    });
+  });
+
+  it('keeps a distort as the box’s corners', () => {
+    const { steps } = imported(
+      file(
+        smart([50, 20, 150, 20, 150, 80, 50, 80], {
+          nonAffineTransform: [60, 20, 140, 20, 150, 80, 50, 80],
+        }),
+      ),
+    );
+    const placement = steps[0].values.placement as { corners?: number[] };
+    expect(placement.corners).toHaveLength(8);
+  });
+
+  it('comes in as its pixels when warped, filtered, linked from outside or vector', () => {
+    const cases: [PsdFile, string][] = [
+      [
+        file(
+          smart([50, 20, 150, 20, 150, 80, 50, 80], {
+            warp: { style: 'arc', value: 50 },
+          }),
+        ),
+        'warped smart objects (as pixels)',
+      ],
+      [
+        file(
+          smart([50, 20, 150, 20, 150, 80, 50, 80], {
+            filter: { enabled: true, list: [{}] },
+          }),
+        ),
+        'smart filters (as pixels)',
+      ],
+      [
+        file(smart([50, 20, 150, 20, 150, 80, 50, 80]), null),
+        'smart objects linked to files outside (as pixels)',
+      ],
+      [
+        file(
+          smart([50, 20, 150, 20, 150, 80, 50, 80]),
+          new TextEncoder().encode('%PDF-1.6'),
+        ),
+        'smart objects holding vector art (as pixels)',
+      ],
+    ];
+    for (const [psd, said] of cases) {
+      const { steps, skipped } = imported(psd);
+      expect(skipped).toEqual([said]);
+      expect(steps.map((step) => step.toolId)).toEqual([
+        BOARD_TOOL,
+        BITMAP_TOOL,
+      ]);
+      expect(steps[1].values.asset).toBe('asset-0');
+    }
+  });
+
+  it('reads ag-psd’s own smart objects', () => {
+    const GUID = '20953ddb-9391-11ec-b4f1-c15674f50bc4';
+    const bytes = writePsdUint8Array({
+      width: 200,
+      height: 100,
+      children: [
+        {
+          ...smart([50, 20, 150, 20, 150, 80, 50, 80]),
+          placedLayer: {
+            id: GUID,
+            type: 'raster',
+            transform: [50, 20, 150, 20, 150, 80, 50, 80],
+            width: 100,
+            height: 60,
+          },
+        },
+      ],
+      linkedFiles: [{ id: GUID, name: 'logo.png', data: PNG }],
+    } as Parameters<typeof writePsdUint8Array>[0]);
+    const psd = readPsd(bytes, {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as unknown as PsdFile;
+    const { steps } = imported(psd);
+    expect(steps[1].values.asset).toBe('asset-0:smart');
+  });
+});

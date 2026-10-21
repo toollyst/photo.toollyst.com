@@ -105,6 +105,7 @@ describe('the Korean set', () => {
       'psd-style.ts',
       'psd-adjust.ts',
       'psd-shape.ts',
+      'psd-smart.ts',
     ]
       .map((file) => readFileSync(join(srcOf('doc'), file), 'utf8'))
       .join('\n');

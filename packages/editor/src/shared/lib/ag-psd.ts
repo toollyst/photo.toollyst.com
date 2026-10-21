@@ -10,7 +10,10 @@ export type AgPsd = {
       /** Pixels as bytes, not canvases (no premultiplied alpha). */
       useImageData: true;
       skipThumbnail: true;
-      skipLinkedFilesData: true;
+      /** Without the files smart objects hold. */
+      skipLinkedFilesData: boolean;
+      /** Only the picture of every layer drawn together. */
+      skipLayerImageData?: boolean;
     },
   ): PsdFile;
   writePsdUint8Array(psd: PsdFile): Uint8Array;

@@ -4,8 +4,11 @@ import {
   type PsdFile,
   type PsdPicture,
   type PsdPixels,
+  type PsdSmart,
 } from '@photo/doc';
 import type { PsdPlanes, Size } from '@photo/engine';
+
+import type { AgPsd } from '../../../shared/lib/ag-psd';
 
 /*
  * The pixels of a Photoshop file as PNG files, for the assets its layers
@@ -35,8 +38,18 @@ function png(
   return canvas.convertToBlob({ type: 'image/png' });
 }
 
-/** A picture `psdPixels` listed, as a PNG file: a layer's in its box, a mask over the whole file. */
-export function pictureFile(psd: PsdFile, picture: PsdPicture): Promise<Blob> {
+/**
+ * A picture `psdPixels` listed, as a PNG file: a layer's in its box, a
+ * mask over the whole file, the file a smart object holds (its own
+ * picture: a picture's bytes, a Photoshop file's composite, read with
+ * `library`). Null for a smart object's file that doesn't read.
+ */
+export async function pictureFile(
+  psd: PsdFile,
+  picture: PsdPicture,
+  library: AgPsd,
+): Promise<Blob | null> {
+  if (picture.kind === 'smart') return smartFile(picture.smart, library);
   if (picture.kind === 'layer') {
     const { layer, box } = picture;
     const pixels = layer.imageData as PsdPixels;
@@ -89,4 +102,23 @@ export function planesFile(planes: PsdPlanes): Promise<Blob> | null {
     data[p * 4 + 3] = transparency ? transparency[p] : 255;
   }
   return png(data, planes, { x: 0, y: 0 }, planes);
+}
+
+/** The picture of a file a smart object holds; null when it doesn't read. */
+async function smartFile(
+  { data, type }: PsdSmart,
+  library: AgPsd,
+): Promise<Blob | null> {
+  if (type !== 'psd') return new Blob([new Uint8Array(data)], { type });
+  try {
+    const inner = library.readPsd(new Uint8Array(data).buffer, {
+      useImageData: true,
+      skipThumbnail: true,
+      skipLinkedFilesData: true,
+      skipLayerImageData: true,
+    });
+    return compositeFile(inner);
+  } catch {
+    return null;
+  }
 }

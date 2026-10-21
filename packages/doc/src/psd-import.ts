@@ -1,6 +1,7 @@
 import {
   clamp,
   type FormValues,
+  FULL_PLACEMENT,
   GLOBAL_LIGHT,
   GLOBAL_LIGHT_VALUES,
   GOOGLE_FONTS,
@@ -38,6 +39,7 @@ import {
   isShapeLayer,
   shapeValues,
 } from './psd-shape';
+import { type PsdSmart, smartObjectOf, smartPlacement } from './psd-smart';
 import { blendIfFromPsd, styleFromPsd } from './psd-style';
 import { BOARD_TOOL } from './read';
 import { pointTextValues, weightFor } from './svg-import';
@@ -65,7 +67,8 @@ type Key = string;
 /** The pixels an import keeps as assets, by key: a layer's own, and a layer mask's. */
 export type PsdPicture =
   | { key: Key; kind: 'layer'; layer: PsdLayer; box: PsdBox }
-  | { key: Key; kind: 'mask'; mask: PsdMask };
+  | { key: Key; kind: 'mask'; mask: PsdMask }
+  | { key: Key; kind: 'smart'; smart: PsdSmart };
 
 /** A box in pixels of the file. */
 export type PsdBox = { x: number; y: number; width: number; height: number };
@@ -123,6 +126,9 @@ export function psdPixels(psd: PsdFile): PsdPicture[] {
     if (mask && !mask.disabled && mask.imageData && hasBox(mask)) {
       pictures.push({ key: `${key}:mask`, kind: 'mask', mask });
     }
+    const smart = smartObjectOf(layer, psd.linkedFiles, () => {});
+    // Its pixels too: the way back when its file doesn't read.
+    if (smart) pictures.push({ key: `${key}:smart`, kind: 'smart', smart });
     if (layer.children || layer.adjustment || !layer.imageData) continue;
     if (isShapeLayer(layer) || isFillLayer(layer)) continue;
     if (layer.text && 'values' in textOf(layer.text, layer, file)) continue;
@@ -516,7 +522,8 @@ export function psdLayers(
       }
       skip(text.reason);
     } else if (layer.placedLayer) {
-      skip('smart objects (as pixels)');
+      // As pixels: what kept it from coming in is said already.
+      smartObjectOf(layer, psd.linkedFiles, skip);
     }
     const assetId = assets[key];
     const box = pixelsBox(layer, file);
@@ -526,6 +533,18 @@ export function psdLayers(
       groupId,
       mix,
     );
+  };
+
+  /** A smart object's picture and where its corners are; null when it comes in as pixels. */
+  const smartOf = (layer: PsdLayer, key: Key) => {
+    const assetId = assets[`${key}:smart`];
+    const placed = layer.placedLayer;
+    if (!assetId || !placed || layer.adjustment) return null;
+    const placement = smartPlacement(
+      placed.nonAffineTransform ?? placed.transform,
+      file,
+    );
+    return placement ? { assetId, placement } : null;
   };
 
   /** A new board for a layer of the file, in layer `parent` when given. */
@@ -617,7 +636,9 @@ export function psdLayers(
     masks: FormValues[],
     parent?: string,
   ): Made | null => {
-    const [outer, inner] = fit(masks, 2);
+    // A smart object's picture is in its own space: its masks are the layer's.
+    const smart = smartOf(layer, key);
+    const [outer, inner] = fit(masks, smart ? 1 : 2);
     const style = styleFromPsd(layer.effects, file, skip, light);
     // Its Fill is the layer's own when it has effects or knocks out.
     const own = style || layer.knockout;
@@ -636,14 +657,22 @@ export function psdLayers(
         ...blendIfFromPsd(layer.blendingRanges, skip),
         ...knockoutFromPsd(layer),
         ...outer,
+        ...(smart ? { placement: smart.placement } : {}),
       },
       parent,
     );
-    const content = layer.adjustment
-      ? adjustmentsOf(layer.adjustment as PsdAdjustment, made.groupId, inner)
-      : [contentOf(layer, key, made.groupId, inner)].filter(
-          (step): step is Step => !!step,
-        );
+    const content = smart
+      ? [
+          bitmapStep(
+            { assetId: smart.assetId, placement: FULL_PLACEMENT },
+            made.groupId,
+          ),
+        ].filter((step): step is Step => !!step)
+      : layer.adjustment
+        ? adjustmentsOf(layer.adjustment as PsdAdjustment, made.groupId, inner)
+        : [contentOf(layer, key, made.groupId, inner)].filter(
+            (step): step is Step => !!step,
+          );
     if (!content.length) {
       delete groups[made.groupId];
       return null;
@@ -687,7 +716,8 @@ export function psdLayers(
         layer.adjustment ||
         hasStyles(layer.effects) ||
         layer.knockout ||
-        blendIfFromPsd(layer.blendingRanges, () => {})
+        blendIfFromPsd(layer.blendingRanges, () => {}) ||
+        smartOf(layer, key)
       ) {
         const inner = layer.children
           ? groupLayer(layer, key, index, masks, groupId)
