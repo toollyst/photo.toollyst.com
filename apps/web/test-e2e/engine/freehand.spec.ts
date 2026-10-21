@@ -9,6 +9,7 @@ import {
   near,
   newCanvas,
   photoOf,
+  setValues,
   start,
 } from './agent';
 
@@ -34,7 +35,12 @@ const draw = (
     | 'erase'
     | 'path_erase'
     | 'join',
-  strokes: { points: number[]; size: number; color?: string }[],
+  strokes: {
+    points: number[];
+    size: number;
+    color?: string;
+    pressure?: number[];
+  }[],
 ) =>
   call(page, 'paint', {
     photoId: null,
@@ -251,4 +257,43 @@ test('a scribble with the shaper punches out where shapes overlap, and merges wh
   expect(
     JSON.stringify(await photoOf(page, null, 'layers')).match(/layer:path/g),
   ).toHaveLength(1);
+});
+
+test('a pencil line keeps its pressure: a calligraphic brush thin where light, wide where hard', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const points = line([0.1, 0.5], [0.9, 0.5], 40);
+  const { stepId } = await draw(page, 'pencil', [
+    {
+      points,
+      size: 8,
+      color: '#000000',
+      pressure: Array.from({ length: 40 }, (_, i) => i / 39),
+    },
+  ]);
+  // An upright nib 16 px tall, its size from none to twice by pressure.
+  await setValues(page, stepId as string, {
+    brushType: 'calligraphic',
+    brushAngle: 90,
+    brushRoundness: 20,
+    brushSizeVary: 100,
+    brushSizeBy: 'pressure',
+  });
+  const [light, hard, middle] = await colorsAt(page, [
+    [0.15, 0.56],
+    [0.85, 0.56],
+    [0.5, 0.5],
+  ]);
+  expect(near(light, WHITE, 8), `${light}`).toBe(true);
+  expect(hard[0], `${hard}`).toBeLessThan(60);
+  expect(middle[0], `${middle}`).toBeLessThan(60);
+  // At random instead: the same width both ends, seeded.
+  await setValues(page, stepId as string, {
+    brushSizeVary: 0,
+    brushSizeBy: 'random',
+  });
+  const [even] = await colorsAt(page, [[0.15, 0.52]]);
+  expect(even[0], `${even}`).toBeLessThan(60);
 });
