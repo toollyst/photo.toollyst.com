@@ -102,6 +102,21 @@ export const isOutlinable = (props: Record<string, unknown>) =>
       .length
   );
 
+/** How far above the baseline a letter's outline reaches in `font` at `px`; null for none. */
+export function glyphInkTop(
+  font: OutlineFont,
+  text: string,
+  px: number,
+): number | null {
+  let top = Number.POSITIVE_INFINITY;
+  for (const command of font.charToGlyph(text).getPath(0, 0, px).commands) {
+    if ('y' in command) top = Math.min(top, command.y);
+    if (command.type === 'Q') top = Math.min(top, command.y1);
+    if (command.type === 'C') top = Math.min(top, command.y1, command.y2);
+  }
+  return Number.isFinite(top) ? -top : null;
+}
+
 /**
  * From the top of a line (where the worker sets it, textBaseline `top`)
  * down to its baseline, as Chromium puts "top": the font's typographic
@@ -298,6 +313,9 @@ export function layoutOutline(
       baseline: (px: number) =>
         (features ? null : base.baseline?.(px)) ??
         topToBaseline(own[0].font, px),
+      inkTop: (text: string, px: number) =>
+        (features ? null : base.inkTop?.(text, px)) ??
+        glyphInkTop(own[0].font, text, px),
       styled: (other: Record<string, unknown>) => setterOf(other).measurer,
     });
     found = { faces: own, features, measurer };

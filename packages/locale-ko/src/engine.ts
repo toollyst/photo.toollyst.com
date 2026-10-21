@@ -1959,6 +1959,21 @@ export const engine: Messages = {
     '열마다 아래로 먼저, 또는 행마다 옆으로 흐릅니다.',
   'By columns': '열 우선',
   'By rows': '행 우선',
+  'Where the lines sit in each box: from the top, in the middle, at the bottom, or spread to fill it.':
+    '각 상자에서 줄이 놓이는 곳입니다. 위에서부터, 가운데, 아래에 두거나 상자를 채우도록 벌립니다.',
+  Justify: '균등 배치',
+  'First baseline': '첫 기준선',
+  'How far below each box’s top its first line sits: by the letters’ ascent, a capital’s or an x’s height, the leading, the em box, or a fixed distance.':
+    '각 상자 위에서 첫 줄이 얼마나 아래에 놓이는지입니다. 글자의 어센트, 대문자나 x의 높이, 행간, 전각 상자, 또는 정한 거리로 정합니다.',
+  Ascent: '어센트',
+  'Cap height': '대문자 높이',
+  Leading: '행간',
+  'x height': 'x 높이',
+  'Em box height': '전각 상자 높이',
+  Fixed: '고정',
+  Min: '최소',
+  'The first baseline never nearer the top than this, as a share of the font size.':
+    '첫 기준선이 위에서 이보다 가까워지지 않습니다. 글꼴 크기에 대한 비율입니다.',
   'Where a tab takes the letters after it, each a place (% of the font size from where lines start), left, center, right or decimal, and what fills the room before it: "300 left; 600 decimal; 900 right leader .". Past the last, a stop every three font sizes.':
     '탭이 그 뒤 글자를 보내는 곳입니다. 정지마다 자리(줄이 시작하는 곳에서 글꼴 크기의 %), left·center·right·decimal, 그 앞을 채울 글자: "300 left; 600 decimal; 900 right leader .". 마지막 정지 뒤로는 글꼴 크기 세 배마다 정지가 있습니다.',
   Guides: '안내선',

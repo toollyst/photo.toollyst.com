@@ -432,3 +432,45 @@ describe('vertical area type and threaded text', () => {
     }
   });
 });
+
+describe('area type’s align and first baseline', () => {
+  /** Each line's baseline (its letters' y), top to bottom, in the 250 px tall box. */
+  const baselines = (more: Record<string, unknown>) => [
+    ...new Set(
+      (planText(text(more), IMAGE, measure)?.pieces ?? []).map(
+        (piece) => piece.y,
+      ),
+    ),
+  ];
+
+  it('sets the lines in the middle or at the bottom of the box, or spreads them', () => {
+    expect(isFlowed(text({ areaAlign: 'center' }))).toBe(true);
+    expect(isFlowed(text({ areaAlign: 'top' }))).toBe(false);
+    // A 60 px line from the top: its baseline 40 px down (the ascent).
+    expect(baselines({ areaBaselineMin: 0.0001 })).toEqual([-85]);
+    // 190 px left under it.
+    expect(baselines({ areaAlign: 'center' })).toEqual([10]);
+    expect(baselines({ areaAlign: 'bottom' })).toEqual([105]);
+    // Three lines, 70 px left: shared between the two gaps.
+    expect(baselines({ text: 'HH\nHH\nHH', areaAlign: 'justify' })).toEqual([
+      -85, 10, 105,
+    ]);
+  });
+
+  it('puts the first baseline a capital’s height, the leading or a fixed way down', () => {
+    // The stand-in has no ink to measure: a capital 0.7 em, an x 0.5 em.
+    expect(baselines({ areaBaseline: 'cap-height' })).toEqual([-90]);
+    expect(baselines({ areaBaseline: 'x-height' })).toEqual([-100]);
+    expect(baselines({ areaBaseline: 'leading' })).toEqual([-65]);
+    expect(baselines({ areaBaseline: 'em-box' })).toEqual([-81]);
+    expect(baselines({ areaBaseline: 'fixed' })).toEqual([-125]);
+    // Never nearer the top than the least: a whole em here.
+    expect(baselines({ areaBaseline: 'fixed', areaBaselineMin: 100 })).toEqual([
+      -75,
+    ]);
+    // The next line keeps the leading below it.
+    expect(baselines({ text: 'HH\nHH', areaBaseline: 'leading' })).toEqual([
+      -65, -5,
+    ]);
+  });
+});

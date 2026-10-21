@@ -509,6 +509,42 @@ export const text = defineLayer({
         Number(values.areaColumns) > 1 &&
         Number(values.areaRows) > 1,
     }),
+    areaAlign: prop.select({
+      label: 'Align',
+      hint: 'Where the lines sit in each box: from the top, in the middle, at the bottom, or spread to fill it.',
+      default: 'top',
+      options: [
+        { value: 'top', label: 'Top' },
+        { value: 'center', label: 'Center' },
+        { value: 'bottom', label: 'Bottom' },
+        { value: 'justify', label: 'Justify' },
+      ],
+      visible: wrapped,
+    }),
+    areaBaseline: prop.select({
+      label: 'First baseline',
+      hint: 'How far below each box’s top its first line sits: by the letters’ ascent, a capital’s or an x’s height, the leading, the em box, or a fixed distance.',
+      default: 'ascent',
+      options: [
+        { value: 'ascent', label: 'Ascent' },
+        { value: 'cap-height', label: 'Cap height' },
+        { value: 'leading', label: 'Leading' },
+        { value: 'x-height', label: 'x height' },
+        { value: 'em-box', label: 'Em box height' },
+        { value: 'fixed', label: 'Fixed' },
+      ],
+      visible: (values) => wrapped(values) && values.orientation !== 'vertical',
+    }),
+    areaBaselineMin: prop.number({
+      label: 'Min',
+      hint: 'The first baseline never nearer the top than this, as a share of the font size.',
+      default: 0,
+      min: 0,
+      max: 2000,
+      step: 10,
+      unit: '%',
+      visible: (values) => wrapped(values) && values.orientation !== 'vertical',
+    }),
     wrapAround: prop.wraps({
       label: 'Wrapped around',
       hint: 'The layers above with Text wrap on, as the document finds them.',

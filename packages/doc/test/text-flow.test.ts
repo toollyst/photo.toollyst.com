@@ -142,4 +142,24 @@ describe('setAreaTypeOptions', () => {
       null,
     );
   });
+
+  it('sets where the lines sit in the box and its first baseline', () => {
+    const area = add(EMPTY, 'layer:text', {
+      text: 'Low',
+      size: 4,
+      position: 'free',
+      fit: 'wrap',
+      placement: BOX,
+    });
+    const edit = setAreaTypeOptions(area.photo, area.id, {
+      align: 'bottom',
+      baseline: 'cap-height',
+      baselineMin: 50,
+    });
+    expect(textStepProps(applied(area.photo, edit), area.id)).toMatchObject({
+      areaAlign: 'bottom',
+      areaBaseline: 'cap-height',
+      areaBaselineMin: 50,
+    });
+  });
 });

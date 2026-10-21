@@ -6,6 +6,7 @@ import type { PathData } from '../../core/vector-path';
 import { type WarpMap, type WarpStyle, warpMap } from '../../core/warp-styles';
 import type { WrapObject } from '../../schema';
 import {
+  type FlowFrame,
   type FlowSlot,
   flowCursor,
   flowFrames,
@@ -131,6 +132,8 @@ type Style = Parameters<typeof textLines>[0];
  */
 export type Measurer = ((px: number) => Measures) & {
   baseline?: (px: number) => number | null;
+  /** How far above the baseline `text`'s ink reaches (a capital's, an x's height). */
+  inkTop?: (text: string, px: number) => number | null;
   /** Measures in a style's font: the layer's values with a run's. */
   styled?: (props: Record<string, unknown>) => Measurer;
 };
@@ -877,6 +880,94 @@ const turnOf = (angle: number): Linear => [
 ];
 
 /**
+ * Illustrator's First Baseline (Area Type Options): how much more room
+ * (or less) a frame's first line takes above it than its ascent, for a
+ * line `tall` high: its baseline a capital's or an x's height, the
+ * leading or the em box (0.88 of the size) below the frame's top, or at
+ * `areaBaselineMin` (% of the text size) fixed; never above that least.
+ * Vertical type's first column keeps its place.
+ */
+function firstBaseline(
+  props: Props,
+  measure: Measurer,
+  leading: number,
+  px: number,
+): ((tall: number) => number) | undefined {
+  const choice = props.areaBaseline ?? 'ascent';
+  const least = (Math.max(0, Number(props.areaBaselineMin) || 0) / 100) * px;
+  if (isVertical(props) || (choice === 'ascent' && !least)) return undefined;
+  return (tall) => {
+    const size = leading > 0 ? tall / leading : tall;
+    const ascent = measure.baseline?.(size) ?? size * 0.8;
+    const wanted =
+      choice === 'cap-height'
+        ? (measure.inkTop?.('H', size) ?? size * 0.7)
+        : choice === 'x-height'
+          ? (measure.inkTop?.('x', size) ?? size * 0.5)
+          : choice === 'leading'
+            ? tall
+            : choice === 'em-box'
+              ? size * 0.88
+              : choice === 'fixed'
+                ? 0
+                : ascent;
+    return Math.max(wanted, least) - ascent;
+  };
+}
+
+/**
+ * Illustrator's Align (Area Type Options) in each frame: its lines moved
+ * down together to its middle or bottom, or spread to fill it (Justify),
+ * by how much room is left under the last. Nothing for the top, or where
+ * lines run in a shape or round layers, whose lengths depend on where
+ * they are.
+ */
+function alignedDown(
+  props: Props,
+  frames: readonly FlowFrame[],
+  slots: readonly (FlowSlot | null)[],
+  talls: readonly number[],
+  pad: number,
+  vertical: boolean,
+): Map<FlowSlot, number> {
+  const down = new Map<FlowSlot, number>();
+  const align = props.areaAlign ?? 'top';
+  if (
+    align === 'top' ||
+    (Array.isArray(props.areaPath) && props.areaPath.length > 0) ||
+    (Array.isArray(props.wrapAround) && props.wrapAround.length > 0)
+  ) {
+    return down;
+  }
+  frames.forEach((frame, index) => {
+    const own = slots.flatMap((slot, line) =>
+      slot && slot.frame === index ? [{ slot, tall: talls[line] }] : [],
+    );
+    if (!own.length) return;
+    const tops = [...new Set(own.map(({ slot }) => slot.top))].sort(
+      (a, b) => a - b,
+    );
+    const bottom = Math.max(...own.map(({ slot, tall }) => slot.top + tall));
+    const room = (vertical ? frame.width : frame.height) / 2 - pad - bottom;
+    if (!(room > 0)) return;
+    for (const { slot } of own) {
+      const at = tops.indexOf(slot.top);
+      down.set(
+        slot,
+        align === 'center'
+          ? room / 2
+          : align === 'bottom'
+            ? room
+            : tops.length > 1
+              ? (room * at) / (tops.length - 1)
+              : 0,
+      );
+    }
+  });
+  return down;
+}
+
+/**
  * Area type and threaded text (`isFlowed`): the text, plain or styled, at
  * its size, its lines each in the next slot of its frames (inside its
  * shape in the first), set in the first frame's units. Letters with no
@@ -896,18 +987,19 @@ function planFlowed(
   // Set in the text's own box, whatever its rows and columns.
   const first = placementBox(props.placement as never, image);
   const pad = props.background === 'transparent' ? 0 : px * BOX_PAD;
+  const leading = lineHeightOf(props as Style);
   const next = flowCursor(
     frames,
     Array.isArray(props.areaPath) ? (props.areaPath as never) : [],
-    { pad, least: px, vertical },
+    { pad, least: px, vertical, lead: firstBaseline(props, measure, leading, px) },
     Array.isArray(props.wrapAround)
       ? wrapShapes(props.wrapAround as WrapObject[], image)
       : [],
   );
   // Each line's slot as it is broken, as tall as its paragraph's letters
   // and the space before it.
-  const leading = lineHeightOf(props as Style);
   const slots: (FlowSlot | null)[] = [];
+  const talls: number[] = [];
   let last: FlowSlot | null = null;
   const slotOf = (line: number, at: LineRoom) => {
     while (slots.length <= line) {
@@ -915,6 +1007,7 @@ function planFlowed(
       const slot = next(leading * room.size, room.gap);
       if (slot) last = slot;
       slots.push(slot);
+      talls.push(leading * room.size);
     }
     return slots[line] ?? last;
   };
@@ -930,6 +1023,14 @@ function planFlowed(
     (line, at) => slotOf(line, at)?.width ?? px,
     align,
     baseline,
+  );
+  const down = alignedDown(
+    props,
+    frames,
+    slots.slice(0, layout.lines.length),
+    talls,
+    pad,
+    vertical,
   );
   const pieces: PlannedPiece[] = [];
   const rules: PlannedRule[] = [];
@@ -957,10 +1058,15 @@ function planFlowed(
         lines: [{ ...line, across: vertical ? line.size / 2 : line.rise }],
       },
       vertical
-        ? { x: -slot.top, y: slot.x + layout.offset, width: 0, height: 0 }
+        ? {
+            x: -(slot.top + (down.get(slot) ?? 0)),
+            y: slot.x + layout.offset,
+            width: 0,
+            height: 0,
+          }
         : {
             x: slot.x + layout.offset,
-            y: slot.top,
+            y: slot.top + (down.get(slot) ?? 0),
             width: slot.width,
             height: 0,
           },

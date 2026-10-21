@@ -101,6 +101,7 @@ const fontSetBy = new WeakMap<
 
 type ContextMeasurer = ((px: number) => Measures) & {
   baseline: (px: number) => number | null;
+  inkTop: (text: string, px: number) => number | null;
   /** Measures in a style's font (the layer's values with a run's), on the same context. */
   styled: (props: Record<string, unknown>) => ContextMeasurer;
 };
@@ -134,6 +135,14 @@ export function contextMeasurer(
         'H',
       ).alphabeticBaseline;
       return Number.isFinite(offset) ? -offset : null;
+    },
+    inkTop(text: string, px: number) {
+      // Set from the top: the ink's top is `ascent` above it, the baseline below.
+      const ascent = (
+        at(px) as OffscreenCanvasRenderingContext2D
+      ).measureText(text).actualBoundingBoxAscent;
+      const down = this.baseline(px);
+      return Number.isFinite(ascent) && down !== null ? down + ascent : null;
     },
     styled(style: Record<string, unknown>) {
       let found = styles.get(style);

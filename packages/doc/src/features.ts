@@ -916,7 +916,7 @@ const EDITS: readonly Feature[] = [
     id: 'area-type-options',
     name: 'Area type options',
     description:
-      'The text’s box cut into rows and columns with a gutter between, inset from its edges, its lines flowing down each column or across each row, as Illustrator’s Area Type Options.',
+      'The text’s box cut into rows and columns with a gutter between, inset from its edges, its lines flowing down each column or across each row, set from each box’s top, middle or bottom or spread to fill it, the first baseline where it should be, as Illustrator’s Area Type Options.',
     on: 'text',
     group: 'type',
     use: 'bar',

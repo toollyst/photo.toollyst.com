@@ -211,8 +211,8 @@ export const features: Messages = {
   'A path along the edges between the points clicked, as Photoshop’s Freeform Pen with Magnetic on: the strongest edges near each line, a few smooth curves, closed or open.':
     '찍은 점 사이를 가장자리를 따라 잇는 패스입니다(포토샵의 자유 형태 펜에서 자석 옵션을 켠 것처럼). 선마다 가까운 가장 강한 가장자리를 따라 매끄러운 곡선 몇 개로 만들고, 닫거나 열어 둡니다.',
   'Area type options': '영역 문자 옵션',
-  'The text’s box cut into rows and columns with a gutter between, inset from its edges, its lines flowing down each column or across each row, as Illustrator’s Area Type Options.':
-    '글자 상자를 행과 열로 나누고 그 사이에 간격을 두며, 가장자리에서 안쪽으로 띄웁니다. 줄은 열마다 아래로, 또는 행마다 옆으로 흐릅니다(일러스트레이터의 영역 문자 옵션처럼).',
+  'The text’s box cut into rows and columns with a gutter between, inset from its edges, its lines flowing down each column or across each row, set from each box’s top, middle or bottom or spread to fill it, the first baseline where it should be, as Illustrator’s Area Type Options.':
+    '글자 상자를 행과 열로 나누고 그 사이에 간격을 두며, 가장자리에서 안쪽으로 띄웁니다. 줄은 열마다 아래로, 또는 행마다 옆으로 흐르고, 각 상자의 위·가운데·아래에 두거나 채우도록 벌리며, 첫 기준선을 정합니다(일러스트레이터의 영역 문자 옵션처럼).',
   'Where a tab in the text takes the letters after it, as Illustrator’s Tabs panel: left, center, right and decimal stops, and a leader filling the room before one, on the text or some of its paragraphs.':
     '글자 안의 탭이 그 뒤 글자를 어디로 보낼지 정합니다(일러스트레이터의 탭 패널처럼). 왼쪽·가운데·오른쪽·소수점 탭 정지와 그 앞을 채우는 탭 리더를 글자 전체나 일부 단락에 둡니다.',
   'Variable font': '가변 글꼴',

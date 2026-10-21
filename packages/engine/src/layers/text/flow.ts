@@ -59,12 +59,18 @@ const share = (value: unknown) =>
 /** The most rows, or columns, a text's box is cut into. */
 export const MOST_CELLS = 20;
 
-/** Whether a text's own box is inset or cut into rows or columns (not in a shape of its own). */
+/**
+ * Whether a text's own box is inset, cut into rows or columns, or sets its
+ * lines other than from the top by their ascent (not in a shape of its own).
+ */
 const hasAreaOptions = (props: Record<string, unknown>) =>
   pathOf(props.areaPath).length === 0 &&
   (count(props.areaColumns) > 1 ||
     count(props.areaRows) > 1 ||
-    share(props.areaInset) > 0);
+    share(props.areaInset) > 0 ||
+    (props.areaAlign !== undefined && props.areaAlign !== 'top') ||
+    (props.areaBaseline !== undefined && props.areaBaseline !== 'ascent') ||
+    share(props.areaBaselineMin) > 0);
 
 /**
  * Whether text flows: wrapped in a box of its own, in a shape of its own,
@@ -330,6 +336,11 @@ export type FlowRoom = {
   least: number;
   /** Columns, right to left, each down the frame. */
   vertical?: boolean;
+  /**
+   * More room (or less, below 0) above a frame's first line, `tall`
+   * high: Illustrator's First Baseline.
+   */
+  lead?: (tall: number) => number;
 };
 
 /**
@@ -344,7 +355,7 @@ export type FlowRoom = {
 export function flowCursor(
   frames: readonly FlowFrame[],
   area: PathData,
-  { pad, least, vertical = false }: FlowRoom,
+  { pad, least, vertical = false, lead }: FlowRoom,
   wraps: readonly WrapShape[] = [],
 ): (height: number, gap: number) => FlowSlot | null {
   let index = -1;
@@ -388,15 +399,14 @@ export function flowCursor(
       return pending.shift() ?? null;
     }
     pending = [];
-    let space = started ? Math.max(0, gap) : 0;
+    let space = Math.max(0, gap);
     for (;;) {
-      const from = top + space;
+      const from = top + (started ? space : (lead?.(tall) ?? 0));
       if (from + tall > height / 2 - pad + 1e-6) {
         if (!nextFrame()) {
           full = true;
           return null;
         }
-        space = 0;
         continue;
       }
       space = 0;

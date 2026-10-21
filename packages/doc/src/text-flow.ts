@@ -134,6 +134,18 @@ export type AreaTypeOptions = {
   inset?: number;
   /** Down each column first, or across each row. */
   flow?: 'columns' | 'rows';
+  /** Where the lines sit in each box, or spread to fill it. */
+  align?: 'top' | 'center' | 'bottom' | 'justify';
+  /** How far below each box's top its first baseline sits. */
+  baseline?:
+    | 'ascent'
+    | 'cap-height'
+    | 'leading'
+    | 'x-height'
+    | 'em-box'
+    | 'fixed';
+  /** The first baseline at least this far down, % of the font size. */
+  baselineMin?: number;
 };
 
 const AREA_KEYS = {
@@ -142,12 +154,16 @@ const AREA_KEYS = {
   gutter: 'areaGutter',
   inset: 'areaInset',
   flow: 'areaFlow',
+  align: 'areaAlign',
+  baseline: 'areaBaseline',
+  baselineMin: 'areaBaselineMin',
 } as const;
 
 /**
- * Sets area type's rows and columns, gutter, inset spacing and text flow
- * (Type › Area Type Options): the text's box cut into cells its lines run
- * through. One undo. Null when the text is not area type (wrapped in a
+ * Sets area type's rows and columns, gutter, inset spacing, text flow,
+ * first baseline and align (Type › Area Type Options): the text's box cut
+ * into cells its lines run through, set from each one's top, middle or
+ * bottom. One undo. Null when the text is not area type (wrapped in a
  * box it is placed in) or nothing changes.
  */
 export function setAreaTypeOptions(
