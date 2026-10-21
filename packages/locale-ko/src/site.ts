@@ -315,26 +315,26 @@ export const site: Messages = {
   'Opening the portrait: soft window light, a grey-green backdrop, a few red spots and some blotchy redness on the cheeks and nose.':
     '인물 사진을 엽니다. 부드러운 창가 빛, 회녹색 배경에 붉은 뾰루지 몇 개와 볼과 코의 얼룩덜룩한 붉은기가 보입니다.',
   'Heal the spots': '잡티 복구',
-  'Spot healing takes away the passing blemishes, a red spot by the nose, one on the chin and one on the neck, each filled with the skin texture right round it. Her freckles and the mole by her lip stay: they are her.':
-    '스팟 복구로 잠깐 생긴 잡티를 없앱니다. 코 옆, 턱, 목의 붉은 뾰루지를 하나씩 바로 둘레의 피부 질감으로 채웁니다. 주근깨와 입술 옆의 점은 그 사람다움이라 그대로 둡니다.',
+  'Spot healing takes away the passing blemishes, a red spot by the nostril, one beside the nose, one on the chin and one on the neck, each filled with the skin texture right round it. Her freckles and the mole by her lip stay: they are her.':
+    '스팟 복구로 잠깐 생긴 잡티를 없앱니다. 콧방울, 코 옆, 턱, 목의 붉은 뾰루지를 하나씩 바로 둘레의 피부 질감으로 채웁니다. 주근깨와 입술 옆의 점은 그 사람다움이라 그대로 둡니다.',
   'Even the skin': '피부 고르게',
-  'The face model finds her skin, keeping out the eyes, brows and lips, and evens its tone: the blotchy redness on the cheeks and nose settles, while three quarters of the fine texture, the pores and freckles, stays so it still reads as skin.':
-    '얼굴 모델이 눈, 눈썹, 입술을 뺀 피부를 찾아 톤을 고르게 합니다. 볼과 코의 얼룩덜룩한 붉은기는 가라앉고, 모공과 주근깨 같은 고운 질감은 4분의 3을 남겨 여전히 피부로 보입니다.',
+  'The face model finds her skin, keeping out the eyes, brows and lips, and evens its tone by half: the blotchy redness on the cheeks and nose settles, while most of the fine texture, the pores and freckles, stays so it still reads as skin.':
+    '얼굴 모델이 눈, 눈썹, 입술을 뺀 피부를 찾아 톤을 절반만큼 고르게 합니다. 볼과 코의 얼룩덜룩한 붉은기는 가라앉고, 모공과 주근깨 같은 고운 질감은 대부분 남아 여전히 피부로 보입니다.',
   'Brighter eyes': '더 밝은 눈',
   'The people model finds the coloured part of her eyes and the whites, each as a soft-edged live mask. The irises get a little more light and colour, the whites get brighter and lose their red, so the eyes catch the light without looking edited.':
     '사람 모델이 눈의 홍채와 흰자를 찾아 각각 가장자리가 부드러운 살아 있는 마스크로 만듭니다. 홍채는 빛과 색을 조금 더 받고, 흰자는 더 밝아지며 붉은기가 빠져, 손댄 티 없이 눈에 빛이 맺힙니다.',
   'A warm backdrop': '따뜻한 배경',
-  "The grey-green backdrop turns a warm sand, through the background model's mask so the colour stops cleanly at her hair and shoulders, and a soft light behind her head lifts her off it, as a background light in the studio would.":
-    '회녹색 배경을 따뜻한 모래색으로 바꿉니다. 배경 모델의 마스크를 거쳐 색이 머리카락과 어깨에서 깔끔하게 멈추고, 스튜디오의 배경 조명처럼 머리 뒤의 부드러운 빛이 인물을 배경에서 띄웁니다.',
+  "The grey-green backdrop turns a warm sand. It is recoloured, not painted over: in Color blend through the background model's mask, so the wall keeps its own light and grain and the colour stops cleanly at her hair and shoulders. A soft light behind her head lifts her off it, as a background light in the studio would.":
+    '회녹색 배경을 따뜻한 모래색으로 바꿉니다. 덮어 칠하지 않고 색만 바꿉니다. 배경 모델의 마스크를 거친 색상(Color) 블렌드라 벽의 빛과 결은 그대로이고, 색은 머리카락과 어깨에서 깔끔하게 멈춥니다. 스튜디오의 배경 조명처럼 머리 뒤의 부드러운 빛이 인물을 배경에서 띄웁니다.',
   'Sculpt with light': '빛으로 입체감 살리기',
   "Dodge and burn, the way a retoucher shapes a face: soft strokes of light down the forehead, the bridge of the nose, the tops of the cheekbones and the chin, and soft shade under the cheekbones, so the face reads with more depth. Her features don't move.":
     '리터처가 얼굴을 다듬듯 닷지 및 번을 씁니다. 이마, 콧대, 광대 위, 턱에는 부드러운 빛을, 광대 아래에는 부드러운 그늘을 칠해 얼굴이 더 입체적으로 보입니다. 이목구비는 움직이지 않습니다.',
   'Finish the colour': '색 마무리',
-  'A last, light grade on the whole picture: a little warmer and with a touch more contrast, so her skin looks healthy against the warm backdrop instead of the cool green cast the film gave it.':
-    '마지막으로 사진 전체에 가볍게 색을 보정합니다. 조금 더 따뜻하게, 대비는 살짝 더해, 필름이 남긴 차가운 초록 기운 대신 따뜻한 배경 앞에서 피부가 건강해 보입니다.',
+  "Her hair had taken on the backdrop's green and the film's cast: through the people model's hair mask it turns back to a warm brown, flyaways included. Then a last, light grade on the whole picture, a little warmer and with a touch more contrast, so her skin looks healthy against the warm backdrop.":
+    '머리카락이 배경의 초록과 필름의 색 기운을 머금고 있었습니다. 사람 모델의 머리카락 마스크로 잔머리까지 따뜻한 갈색으로 되돌립니다. 그다음 사진 전체에 가볍게 색을 보정해, 조금 더 따뜻하게, 대비는 살짝 더해 따뜻한 배경 앞에서 피부가 건강해 보입니다.',
   'Check the result': '결과 확인',
-  "A last look in numbers: nothing clipped and the skin's highlights keep their detail, so the file is ready for print.":
-    '마지막으로 숫자로 확인했습니다. 잘린 곳이 없고 피부의 하이라이트도 디테일을 지켜, 인쇄할 준비가 되었습니다.',
+  "A last look: nothing clipped and the skin's highlights keep their detail. The check points at three small spots, both eyes and an earring, where colours jump at an edge. Looked at close up, they are her lashes over brighter whites and the earring's stones on warmer skin, with no rim of the old backdrop anywhere, so the file is ready for print.":
+    '마지막으로 확인합니다. 잘린 곳이 없고 피부의 하이라이트도 디테일을 지킵니다. 검사가 양쪽 눈과 귀걸이, 가장자리에서 색이 튀는 작은 세 곳을 짚었습니다. 가까이 확대해 보니 더 밝아진 흰자 위의 속눈썹과 따뜻해진 피부 위의 귀걸이 보석이고, 예전 배경의 테두리는 어디에도 없어 인쇄할 준비가 되었습니다.',
   'A serum launch ad': '세럼 출시 광고',
   'Turn this plain shot of our serum bottle into the launch ad for the website: put our name on the blank label, give it warm late-afternoon window light, and add the headline. It has to be good enough to go live.':
     '세럼 병을 그냥 찍은 이 사진을 웹사이트용 출시 광고로 만들어 주세요. 빈 라벨에 우리 이름을 넣고, 늦은 오후의 따뜻한 창문 빛을 주고, 헤드라인을 더해 주세요. 바로 올릴 수 있을 만큼 좋아야 해요.',

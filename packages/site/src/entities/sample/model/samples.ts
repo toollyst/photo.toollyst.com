@@ -98,8 +98,8 @@ export const SAMPLES: readonly Sample[] = [
     request: msg(
       "This is the hero shot for our skincare campaign. Retouch it to print-ad standard: clear, even skin that still looks like real skin, brighter eyes, and a warmer studio backdrop. Don't change her face.",
     ),
-    width: 721,
-    height: 1080,
+    width: 1443,
+    height: 2160,
     widest: 0.67,
     steps: [
       {
@@ -112,14 +112,14 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Heal the spots'),
         say: msg(
-          'Spot healing takes away the passing blemishes, a red spot by the nose, one on the chin and one on the neck, each filled with the skin texture right round it. Her freckles and the mole by her lip stay: they are her.',
+          'Spot healing takes away the passing blemishes, a red spot by the nostril, one beside the nose, one on the chin and one on the neck, each filled with the skin texture right round it. Her freckles and the mole by her lip stay: they are her.',
         ),
         tool: 'retouch',
       },
       {
         name: msg('Even the skin'),
         say: msg(
-          'The face model finds her skin, keeping out the eyes, brows and lips, and evens its tone: the blotchy redness on the cheeks and nose settles, while three quarters of the fine texture, the pores and freckles, stays so it still reads as skin.',
+          'The face model finds her skin, keeping out the eyes, brows and lips, and evens its tone by half: the blotchy redness on the cheeks and nose settles, while most of the fine texture, the pores and freckles, stays so it still reads as skin.',
         ),
         tool: 'reshape_face',
       },
@@ -133,9 +133,9 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('A warm backdrop'),
         say: msg(
-          "The grey-green backdrop turns a warm sand, through the background model's mask so the colour stops cleanly at her hair and shoulders, and a soft light behind her head lifts her off it, as a background light in the studio would.",
+          "The grey-green backdrop turns a warm sand. It is recoloured, not painted over: in Color blend through the background model's mask, so the wall keeps its own light and grain and the colour stops cleanly at her hair and shoulders. A soft light behind her head lifts her off it, as a background light in the studio would.",
         ),
-        tool: 'add_layer · fill, gradient, set_values',
+        tool: 'add_layer · board, fill, select_area',
       },
       {
         name: msg('Sculpt with light'),
@@ -147,14 +147,14 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Finish the colour'),
         say: msg(
-          'A last, light grade on the whole picture: a little warmer and with a touch more contrast, so her skin looks healthy against the warm backdrop instead of the cool green cast the film gave it.',
+          "Her hair had taken on the backdrop's green and the film's cast: through the people model's hair mask it turns back to a warm brown, flyaways included. Then a last, light grade on the whole picture, a little warmer and with a touch more contrast, so her skin looks healthy against the warm backdrop.",
         ),
-        tool: 'add_layer · adjust',
+        tool: 'add_layer · hue, adjust, select_area',
       },
       {
         name: msg('Check the result'),
         say: msg(
-          "A last look in numbers: nothing clipped and the skin's highlights keep their detail, so the file is ready for print.",
+          "A last look: nothing clipped and the skin's highlights keep their detail. The check points at three small spots, both eyes and an earring, where colours jump at an edge. Looked at close up, they are her lashes over brighter whites and the earring's stones on warmer skin, with no rim of the old backdrop anywhere, so the file is ready for print.",
         ),
         tool: 'check',
       },
