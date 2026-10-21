@@ -6,6 +6,7 @@ import {
   textOutline,
 } from '../../src/layers/text/outline';
 import {
+  glyphAlternates,
   MADE_SMALL_CAPS,
   shapeText,
   type TextFeatures,
@@ -66,6 +67,7 @@ const features = (more: Partial<TextFeatures> = {}): TextFeatures => ({
   liga: true,
   tags: [],
   smallCaps: 'off',
+  alternate: 0,
   ...more,
 });
 
@@ -99,6 +101,7 @@ describe('OpenType features', () => {
       liga: true,
       tags: ['dlig', 'onum', 'tnum', 'ss02', 'c2sc', 'smcp'],
       smallCaps: 'all-small',
+      alternate: 0,
     });
     expect(textFeatures({ ligatures: 'off' })?.liga).toBe(false);
   });
@@ -124,6 +127,24 @@ describe('OpenType features', () => {
     const small = shaped('a', { tags: ['smcp'], smallCaps: 'small' });
     expect(small.glyphs[0].glyph.index).toBe(indexOf(SMALL_A));
     expect(small.glyphs[0].size).toBe(100);
+  });
+
+  it('takes the alternate form chosen, as the Glyphs panel does', () => {
+    expect(textFeatures({ alternate: 1 })).toMatchObject({
+      tags: [],
+      alternate: 1,
+    });
+    expect(glyphAlternates(FACES, 'a')).toBe(1);
+    expect(glyphAlternates(FACES, 'b')).toBe(0);
+    const picked = shaped('ab', { alternate: 1 });
+    expect(picked.glyphs.map((each) => each.glyph.index)).toEqual([
+      indexOf(ALT_A),
+      indexOf('b'),
+    ]);
+    // Past the last: as it is.
+    expect(shaped('a', { alternate: 2 }).glyphs[0].glyph.index).toBe(
+      indexOf('a'),
+    );
   });
 
   it('makes small capitals from capitals where the font has none', () => {
@@ -189,5 +210,35 @@ describe('OpenType features', () => {
     );
     // Standard ligatures stay on with discretionary ones: one glyph.
     expect(isOutlineProblem(joined) ? -1 : joined.path.length).toBe(1);
+  });
+
+  it('sets a styled range with its own features', () => {
+    const props = {
+      text: 'fifi',
+      font: 'g:Inter',
+      weight: 400,
+      size: 10,
+      color: '#ffffff',
+      uppercase: false,
+      align: 'left',
+      lineHeight: 1.2,
+      letterSpacing: 0,
+      position: 'free',
+      placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.5, rotation: 0 },
+      fit: 'wrap',
+      margin: 5,
+      outline: 'transparent',
+      outlineWidth: 12,
+      shadow: false,
+      background: 'transparent',
+      repeat: false,
+      angle: -30,
+      gap: 80,
+      runs: [{ start: 2, end: 4, ligatures: 'discretionary' }],
+    };
+    const made = textOutline(props, { width: 1000, height: 500 }, FACES);
+    if (isOutlineProblem(made)) throw new Error('no outline');
+    // The first fi apart, the second joined.
+    expect(made.path).toHaveLength(3);
   });
 });

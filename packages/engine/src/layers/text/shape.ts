@@ -16,6 +16,8 @@ export type TextFeatures = {
   /** Feature tags to apply in order: dlig, figures, alternates, small caps. */
   tags: string[];
   smallCaps: 'off' | 'small' | 'all-small';
+  /** Which alternate form each letter takes (Glyphs panel), 1 the first; 0 none. */
+  alternate: number;
 };
 
 const FIGURES: Record<string, string[]> = {
@@ -39,11 +41,16 @@ export function textFeatures(
     typeof props.alternates === 'string' && props.alternates !== 'none'
       ? [props.alternates]
       : [];
+  const alternate =
+    typeof props.alternate === 'number' && props.alternate > 0
+      ? Math.round(props.alternate)
+      : 0;
   if (
     ligatures === 'standard' &&
     smallCaps === 'off' &&
     !figures.length &&
-    !alternates.length
+    !alternates.length &&
+    !alternate
   ) {
     return null;
   }
@@ -57,6 +64,7 @@ export function textFeatures(
       ...(smallCaps === 'off' ? [] : ['smcp']),
     ],
     smallCaps,
+    alternate,
   };
 }
 
@@ -186,6 +194,58 @@ function singleMap(font: ShapingFont, tag: string): Map<number, number> {
   return map;
 }
 
+/**
+ * Each glyph's alternate forms, as the Glyphs panel shows them: the font's
+ * Access All Alternates (`aalt`), else its stylistic alternates and
+ * swashes. In order; a glyph with none is left out.
+ */
+function alternatesMap(font: ShapingFont): Map<number, number[]> {
+  const cached = alternateForms.get(font);
+  if (cached) return cached;
+  const map = new Map<number, number[]>();
+  const tags = subtablesOf(font, 'aalt').length ? ['aalt'] : ['salt', 'swsh'];
+  for (const tag of tags) {
+    for (const { type, table } of subtablesOf(font, tag)) {
+      for (const [glyph, i] of covered(table.coverage)) {
+        const forms =
+          type === 1
+            ? [
+                table.substFormat === 1
+                  ? (glyph + (table.deltaGlyphId ?? 0)) & 0xffff
+                  : table.substitute?.[i],
+              ]
+            : type === 3
+              ? (table.alternateSets?.[i] ?? [])
+              : [];
+        const list = map.get(glyph) ?? [];
+        for (const form of forms) {
+          if (form !== undefined && form !== glyph && !list.includes(form)) {
+            list.push(form);
+          }
+        }
+        if (list.length) map.set(glyph, list);
+      }
+    }
+  }
+  alternateForms.set(font, map);
+  return map;
+}
+
+const alternateForms = new WeakMap<object, Map<number, number[]>>();
+
+/**
+ * How many alternate forms the letter `char` has in the faces (the first
+ * that draws it), as the Glyphs panel offers them: `alternate` 1 to that.
+ */
+export function glyphAlternates(faces: OutlineFace[], char: string): number {
+  const found = glyphOf(faces, char);
+  if (!found) return 0;
+  return (
+    alternatesMap(found.face.font as ShapingFont).get(found.glyph.index)
+      ?.length ?? 0
+  );
+}
+
 /** A feature's ligatures, by their first glyph, longest first. */
 function ligatureMap(font: ShapingFont, tag: string) {
   let byTag = ligatures.get(font);
@@ -303,6 +363,19 @@ export function shapeText(
       if (by === undefined) continue;
       unit.index = by;
       unit.by.add(tag);
+    }
+  }
+  // The alternate form chosen, where the letter has that many.
+  if (features.alternate > 0) {
+    for (const unit of units) {
+      if (unit.index < 0) continue;
+      const forms = alternatesMap(unit.face.font as ShapingFont).get(
+        unit.index,
+      );
+      const by = forms?.[features.alternate - 1];
+      if (by === undefined) continue;
+      unit.index = by;
+      unit.by.add('aalt');
     }
   }
   // Small caps the font lacks: its capitals, smaller.

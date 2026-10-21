@@ -25,6 +25,7 @@ import {
   fieldSpec,
   LINE_CAPS,
   LINE_JOINS,
+  MAX_ALTERNATE,
   MAX_APPEARANCE,
   MAX_APPEARANCE_DASHES,
   MAX_APPEARANCE_LENGTH,
@@ -56,6 +57,9 @@ import {
   resampleLut,
   STROKE_ALIGNS,
   TEXT_ALIGNS,
+  TEXT_ALTERNATES,
+  TEXT_FIGURES,
+  TEXT_LIGATURES,
   TEXTURE_MODES,
   VECTOR_EFFECT_TYPES,
   VIEW_TRACK,
@@ -358,6 +362,18 @@ export const CharacterStyleInput = {
     .enum(['normal', 'superscript', 'subscript'])
     .optional()
     .describe('Smaller, raised or lowered.'),
+  ligatures: z.enum(TEXT_LIGATURES).optional().describe('As the layer’s.'),
+  figures: z.enum(TEXT_FIGURES).optional().describe('As the layer’s.'),
+  alternates: z.enum(TEXT_ALTERNATES).optional().describe('As the layer’s.'),
+  alternate: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_ALTERNATE)
+    .optional()
+    .describe(
+      'Which alternate form of each letter the font has (Glyphs panel): 1 the first; 0 as it is.',
+    ),
 };
 
 /** Paragraph settings, read from a paragraph's first letter. */

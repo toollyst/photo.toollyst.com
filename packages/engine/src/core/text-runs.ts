@@ -31,7 +31,40 @@ export type CharacterStyle = {
   script?: 'normal' | 'superscript' | 'subscript';
   /** Each letter turned about its middle, degrees counterclockwise (Illustrator's Character Rotation). */
   rotation?: number;
+  /** OpenType on these letters (Illustrator's OpenType panel), as the layer's own settings. */
+  ligatures?: (typeof TEXT_LIGATURES)[number];
+  figures?: (typeof TEXT_FIGURES)[number];
+  alternates?: (typeof TEXT_ALTERNATES)[number];
+  /**
+   * Which of the font's alternate forms each of these letters takes
+   * (Illustrator's Glyphs panel): 1 the first; 0 or past the last, as it is.
+   */
+  alternate?: number;
 };
+
+/** A text's ligatures: standard, none, or discretionary too. */
+export const TEXT_LIGATURES = ['standard', 'off', 'discretionary'] as const;
+/** How a text's digits are drawn. */
+export const TEXT_FIGURES = [
+  'default',
+  'lining',
+  'oldstyle',
+  'tabular',
+  'tabular-oldstyle',
+] as const;
+/** Which of a font's sets of other letter forms a text takes. */
+export const TEXT_ALTERNATES = [
+  'none',
+  'salt',
+  'swsh',
+  'ss01',
+  'ss02',
+  'ss03',
+  'ss04',
+  'ss05',
+] as const;
+/** The most alternate forms of a letter a font is read for. */
+export const MAX_ALTERNATE = 99;
 
 /** The paragraph settings a run can set, read from a paragraph's first letter. */
 export type ParagraphStyle = {
@@ -116,6 +149,13 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   italic: boolean,
   script: oneOf(['normal', 'superscript', 'subscript'] as const),
   rotation: number(-360, 360),
+  ligatures: oneOf(TEXT_LIGATURES),
+  figures: oneOf(TEXT_FIGURES),
+  alternates: oneOf(TEXT_ALTERNATES),
+  alternate: (value) =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? Math.round(Math.min(MAX_ALTERNATE, Math.max(0, value)))
+      : undefined,
   align: oneOf(TEXT_ALIGNS),
   indentLeft: number(-1000, 1000),
   indentRight: number(-1000, 1000),

@@ -524,6 +524,7 @@ export {
   CHARACTER_KEYS,
   type CharacterStyle,
   LINK_KEYS,
+  MAX_ALTERNATE,
   MAX_RUNS,
   normalizeRuns,
   PARAGRAPH_KEYS,
@@ -536,6 +537,9 @@ export {
   styleAt,
   styleRuns,
   TEXT_ALIGNS,
+  TEXT_ALTERNATES,
+  TEXT_FIGURES,
+  TEXT_LIGATURES,
   type TextAlign,
   type TextRun,
 } from './core/text-runs';
@@ -794,6 +798,7 @@ export {
   planText,
   type TextPlan,
 } from './layers/text/plan';
+export { glyphAlternates } from './layers/text/shape';
 export {
   MAX_TEXT_FRAMES,
   TEXT_FONTS,
