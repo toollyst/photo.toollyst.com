@@ -202,9 +202,12 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
           </span>
         </div>
 
+        {/* The picture keeps its size (`--stage` less what was under it);
+            the window grows so the words have 13rem of their own under it,
+            clear of the picture and of the dock. */}
         <div
           ref={body}
-          className="relative h-[clamp(30rem,58vw,44rem)] max-sm:h-[38rem] bg-[radial-gradient(var(--dot)_1px,transparent_1.2px)] bg-size-[22px_22px]"
+          className="relative h-[calc(var(--stage)_+_18rem_-_var(--under))] [--stage:clamp(30rem,58vw,44rem)] [--under:clamp(11rem,calc(var(--stage)*0.34),15rem)] max-sm:h-[38rem] bg-[radial-gradient(var(--dot)_1px,transparent_1.2px)] bg-size-[22px_22px]"
         >
           {/* The layers so far, the newest on top. */}
           <div className="absolute top-4 left-4 z-10 grid w-max min-w-52 grid-cols-1 gap-0.5 rounded-2xl border border-border bg-glass p-1.5 text-[13px] backdrop-blur-xl max-lg:hidden">
@@ -241,7 +244,7 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
 
           {/* Every picture of this sample, one shown; the next sample's
               first is loaded already, so nothing blanks between them. */}
-          <div className="absolute inset-x-4 top-6 bottom-[clamp(11rem,34%,15rem)] max-lg:top-32 max-sm:top-36 max-sm:bottom-72 lg:inset-x-72">
+          <div className="absolute inset-x-4 top-6 bottom-72 max-lg:top-32 max-sm:top-36 lg:inset-x-72">
             {sample.steps.map((shown, index) => (
               <Image
                 key={`${sample.id}:${shown.name}`}
@@ -276,7 +279,7 @@ export function AppShowcase({ samples }: { samples: readonly Sample[] }) {
           <SceneWords
             say={t(step.say)}
             steps={recent}
-            className="absolute inset-x-4 bottom-20 h-44 max-sm:h-52 max-sm:text-[12px]"
+            className="absolute inset-x-4 bottom-20 h-52 max-sm:text-[12px]"
           />
 
           <div className="absolute inset-x-0 bottom-4 flex justify-center px-4">

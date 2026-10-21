@@ -109,6 +109,28 @@ test('the app at work plays the sample picked, and leads to its whole replay', a
   ).toBeVisible();
 });
 
+test('the app at work’s words sit under the picture, clear of it', async ({
+  page,
+}) => {
+  for (const width of [1024, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const window = page.locator('.site-window-settle');
+    const picture = window.locator('img').first().locator('xpath=..');
+    const words = window.locator('[aria-live="polite"]');
+    await expect(words).toBeVisible();
+    const [under, over] = [
+      await picture.boundingBox(),
+      await words.boundingBox(),
+    ];
+    if (!under || !over) throw new Error('no picture or words');
+    // The words start where the picture ends, so they never fade over it.
+    expect(over.y, `${width}`).toBeGreaterThanOrEqual(
+      under.y + under.height - 1,
+    );
+  }
+});
+
 test('a sample’s before and after moves by the keys', async ({ page }) => {
   await page.goto('/');
   const split = page
