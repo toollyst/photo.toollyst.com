@@ -407,3 +407,42 @@ test('text in a Google font goes into an SVG as its letters', async ({
   expect(text).toContain('fill="#ff0000"');
   expect(text.match(/<path /g)?.length ?? 0).toBeGreaterThanOrEqual(2);
 });
+
+test('an SVG file’s transfer functions, shadow spread and one-color fill come in', async ({
+  page,
+}) => {
+  await start(page);
+  const opened = await call(page, 'open_image', {
+    name: 'more.svg',
+    mimeType: 'image/svg+xml',
+    data: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+      <rect width="200" height="200" fill="#ffffff"/>
+      <filter id="t" color-interpolation-filters="sRGB"><feComponentTransfer>
+        <feFuncR type="table" tableValues="1 0"/><feFuncG type="table" tableValues="1 0"/><feFuncB type="table" tableValues="1 0"/>
+      </feComponentTransfer></filter>
+      <rect width="100" height="100" fill="#ff0000" filter="url(#t)"/>
+      <filter id="o"><feFlood flood-color="#0000ff" result="c"/><feComposite in="c" in2="SourceAlpha" operator="in"/></filter>
+      <rect x="100" width="100" height="100" fill="#000000" filter="url(#o)"/>
+      <filter id="s"><feMorphology radius="10" operator="dilate" in="SourceAlpha"/><feGaussianBlur stdDeviation="1"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <rect x="40" y="140" width="40" height="20" fill="#00ff00" filter="url(#s)"/>
+    </svg>`,
+    photoId: null,
+  });
+  expect(opened.skipped).toEqual([]);
+  const [inverted, overlaid, grown, beyond] = await colorsAt(page, [
+    [0.25, 0.25],
+    [0.75, 0.25],
+    // 6 px past the bar: inside its 10 px spread.
+    [0.2, 0.67],
+    [0.6, 0.67],
+  ]);
+  // Red through inverting tables: cyan.
+  expect(inverted[0]).toBeLessThan(8);
+  expect(Math.min(inverted[1], inverted[2])).toBeGreaterThan(247);
+  expect(overlaid).toEqual([0, 0, 255]);
+  // The shadow reaches out solid, then fades.
+  expect(Math.max(...grown)).toBeLessThan(60);
+  expect(beyond).toEqual([255, 255, 255]);
+  const layers = JSON.stringify(await photoOf(page, null, 'layers'));
+  expect(layers).toContain('layer:lut');
+});
