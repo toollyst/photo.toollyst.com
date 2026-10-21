@@ -14,6 +14,10 @@ import {
   FULL_RECT,
 } from '../core/geometry';
 import { type ColorMesh, normalizeColorMesh } from '../core/gradient-mesh';
+import {
+  type InstanceOverride,
+  normalizeInstanceOverrides,
+} from '../core/instance-overrides';
 import { type LivePaintMark, normalizeLivePaints } from '../core/live-paint';
 import { LUT_BYTES } from '../core/lut';
 import { type ColorStop, normalizeStops } from '../core/paint-geometry';
@@ -224,6 +228,12 @@ export type PinsProp = Base<FieldPin[]> & { type: 'pins' };
 /** What a pen said along a line drawn with it (`PenSample`): pressure, tilt, bearing, rotation. */
 export type PenProp = Base<PenSample[]> & { type: 'pen' };
 
+/**
+ * What an instance draws differently from its original (`InstanceOverride`):
+ * a part's id and the values it takes there.
+ */
+export type OverridesProp = Base<InstanceOverride[]> & { type: 'overrides' };
+
 /** A symbol set's copies (`SymbolInstance`): each its place in the box, size, turn, see-through and tint. */
 export type SymbolsProp = Base<SymbolInstance[]> & { type: 'symbols' };
 
@@ -338,6 +348,7 @@ export type PropSpec =
   | PaintsProp
   | PinsProp
   | PenProp
+  | OverridesProp
   | SymbolsProp
   | FramesProp
   | TracksProp
@@ -383,39 +394,41 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                             ? FieldPin[]
                             : P extends PenProp
                               ? PenSample[]
-                              : P extends SymbolsProp
-                                ? SymbolInstance[]
-                                : P extends FramesProp
-                                  ? AnimationFrame[]
-                                  : P extends TracksProp
-                                    ? TimelineTrack[]
-                                    : P extends AppearanceProp
-                                      ? StoredEntry[]
-                                      : P extends EffectsProp
-                                        ? VectorEffect[]
-                                        : P extends MeshProp
-                                          ? WarpMesh
-                                          : P extends PaintsProp
-                                            ? LivePaintMark[]
-                                            : P extends RunsProp
-                                              ? TextRun[]
-                                              : P extends TextProp
-                                                ? string
-                                                : P extends PhotosProp
-                                                  ? string[]
-                                                  : P extends AssetProp
-                                                    ? string
-                                                    : P extends AreaProp
-                                                      ? Area | null
-                                                      : P extends LandmarksProp
-                                                        ? number[]
-                                                        : P extends ArtboardsProp
-                                                          ? Artboard[]
-                                                          : P extends PlacementsProp
-                                                            ? Placement[]
-                                                            : P extends WrapsProp
-                                                              ? WrapObject[]
-                                                              : never;
+                              : P extends OverridesProp
+                                ? InstanceOverride[]
+                                : P extends SymbolsProp
+                                  ? SymbolInstance[]
+                                  : P extends FramesProp
+                                    ? AnimationFrame[]
+                                    : P extends TracksProp
+                                      ? TimelineTrack[]
+                                      : P extends AppearanceProp
+                                        ? StoredEntry[]
+                                        : P extends EffectsProp
+                                          ? VectorEffect[]
+                                          : P extends MeshProp
+                                            ? WarpMesh
+                                            : P extends PaintsProp
+                                              ? LivePaintMark[]
+                                              : P extends RunsProp
+                                                ? TextRun[]
+                                                : P extends TextProp
+                                                  ? string
+                                                  : P extends PhotosProp
+                                                    ? string[]
+                                                    : P extends AssetProp
+                                                      ? string
+                                                      : P extends AreaProp
+                                                        ? Area | null
+                                                        : P extends LandmarksProp
+                                                          ? number[]
+                                                          : P extends ArtboardsProp
+                                                            ? Artboard[]
+                                                            : P extends PlacementsProp
+                                                              ? Placement[]
+                                                              : P extends WrapsProp
+                                                                ? WrapObject[]
+                                                                : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -490,6 +503,10 @@ export const prop = {
   }),
   pen: (spec: Omit<PenProp, 'type'>): PenProp => ({
     type: 'pen',
+    ...spec,
+  }),
+  overrides: (spec: Omit<OverridesProp, 'type'>): OverridesProp => ({
+    type: 'overrides',
     ...spec,
   }),
   pins: (spec: Omit<PinsProp, 'type'>): PinsProp => ({
@@ -679,6 +696,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return Array.isArray(value) ? normalizePins(value) : spec.default;
     case 'pen':
       return normalizePenSamples(value);
+    case 'overrides':
+      return normalizeInstanceOverrides(value);
     case 'symbols':
       return Array.isArray(value) ? normalizeSymbols(value) : spec.default;
     case 'frames':

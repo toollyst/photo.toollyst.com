@@ -77,7 +77,7 @@ const ALIASES: Record<string, Record<string, string>> = {
 };
 
 /** The look's settings a step has, each as the look calls it: [its key, the look's key]. */
-function lookKeys(step: Step): [string, string][] {
+export function lookKeys(step: Step): [string, string][] {
   const kind = layerKindOf(step.toolId);
   const spec = kind ? getLayerSpec(kind) : undefined;
   if (!kind || !spec) return [];

@@ -261,6 +261,11 @@ export {
 export { parseTable } from './core/graph-data';
 export { stableStringify } from './core/hash';
 export {
+  type InstanceOverride,
+  MAX_INSTANCE_OVERRIDES,
+  normalizeInstanceOverrides,
+} from './core/instance-overrides';
+export {
   type ArcOptions,
   arcPath,
   dividers,

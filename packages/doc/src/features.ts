@@ -699,6 +699,19 @@ const EDITS: readonly Feature[] = [
     applies: (photo, { picture }) => !!picture && isBendable(photo, picture),
   },
   {
+    id: 'symbol-overrides',
+    name: 'Dynamic symbol',
+    description:
+      'Recolors parts of what an instance draws (fill, stroke, opacity, look) in that instance alone; the rest follows the original.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      photo.steps.some(
+        (step) => step.id === layer?.stepId && step.toolId === INSTANCE_TOOL,
+      ),
+  },
+  {
     id: 'break-instance',
     name: 'Break link',
     description:

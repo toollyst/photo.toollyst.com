@@ -2,6 +2,7 @@ import {
   type FormValues,
   getLayerSpec,
   hasHeavyLayer,
+  type InstanceOverride,
   type LayerData,
   layerKindOf,
   layerReads,
@@ -14,6 +15,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { sameSteps } from './edit';
 import { BOARD_TOOL, boardPath, groupSteps, isStepOn, parentOf } from './read';
+import { overriddenSteps } from './symbol-overrides';
 import { withWraps } from './text-wrap';
 
 /** Other photos these steps read, e.g. the photos in a collage. */
@@ -79,13 +81,23 @@ export function jobOf(
   const clips: Record<string, StepJob[]> = {};
   if (photo.steps) {
     const own = new Set([...seen, step.id]);
-    // What it clips by, the layer an instance draws again, a brush's artwork.
-    for (const by of layers.flatMap(layerReads)) {
-      if (own.has(by) || by in clips) continue;
-      const jobs = aloneJobs({ steps: photo.steps, groups: photo.groups }, by, {
-        seen: new Set([...own, by]),
-      });
-      if (jobs.length) clips[by] = jobs;
+    // What it clips by, the layer an instance draws again (with what this
+    // instance draws differently), a brush's artwork.
+    for (const layer of layers) {
+      const steps =
+        layer.kind === 'instance'
+          ? overriddenSteps(
+              photo.steps,
+              layer.props.overrides as InstanceOverride[],
+            )
+          : photo.steps;
+      for (const by of layerReads(layer)) {
+        if (own.has(by) || by in clips) continue;
+        const jobs = aloneJobs({ steps, groups: photo.groups }, by, {
+          seen: new Set([...own, by]),
+        });
+        if (jobs.length) clips[by] = jobs;
+      }
     }
   }
   return {

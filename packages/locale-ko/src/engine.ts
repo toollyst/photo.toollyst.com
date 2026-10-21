@@ -2319,6 +2319,9 @@ export const engine: Messages = {
     '다시 그릴 레이어의 stepId나 레이어 id입니다.',
   'Where the copy goes: the whole picture is where the original is.':
     '사본이 놓일 곳입니다. 그림 전체면 원본 자리입니다.',
+  Overrides: '재정의',
+  'What this instance draws differently (Illustrator’s dynamic symbols): a part of the original (its stepId) and the values it takes here, its fill, stroke, opacity and look; the rest follows the original.':
+    '이 인스턴스만 다르게 그리는 것입니다(일러스트레이터의 동적 심볼). 원본의 부분(stepId)과 여기서 쓸 칠, 획, 불투명도, 모양새 값이고, 나머지는 원본을 따릅니다.',
   // layers/symbols: Illustrator's symbol sets
   'Symbol set': '심볼 세트',
   'Copies of another layer (the symbol), each placed, sized, turned, faded and tinted on its own, as Illustrator’s symbol sets: change the symbol and every copy changes.':

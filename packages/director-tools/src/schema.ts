@@ -37,6 +37,7 @@ import {
   MAX_FRAME_CHANGES,
   MAX_FRAMES,
   MAX_FREEFORM_POINTS,
+  MAX_INSTANCE_OVERRIDES,
   MAX_KEYS,
   MAX_LIVE_PAINTS,
   MAX_PEN_SAMPLES,
@@ -1172,6 +1173,25 @@ export function propInput(spec: PropSpec): z.ZodType | null {
           describe(
             spec,
             'In order along the line; a brush varying by one of them reads it.',
+          ),
+        );
+    case 'overrides':
+      return z
+        .array(
+          z.object({
+            id: z.string().describe('A stepId of the original.'),
+            values: z
+              .record(z.string(), z.unknown())
+              .describe(
+                'Its look here by name: fill, stroke, strokeWidth, opacity, blend, appearance …',
+              ),
+          }),
+        )
+        .max(MAX_INSTANCE_OVERRIDES)
+        .describe(
+          describe(
+            spec,
+            'Only look settings count; [] draws the original as it is.',
           ),
         );
     case 'pins':

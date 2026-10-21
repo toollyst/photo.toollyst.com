@@ -62,6 +62,9 @@ export const features: Messages = {
   'Area text under it flows around it, an offset off, or inside it.':
     '아래에 있는 영역 텍스트가 간격을 두고 이것을 돌아 흐르거나, 안으로 흐릅니다.',
   'Break link': '연결 끊기',
+  'Dynamic symbol': '동적 심볼',
+  'Recolors parts of what an instance draws (fill, stroke, opacity, look) in that instance alone; the rest follows the original.':
+    '인스턴스가 그리는 것의 부분(칠, 획, 불투명도, 모양새)을 그 인스턴스에서만 바꿉니다. 나머지는 원본을 따릅니다.',
   '3D and materials': '3D 및 재질',
   'Makes a shape or path a 3D object: a plane turned in space, extruded, revolved or inflated, in perspective, lit by one light; its fill is the material, and another layer can be mapped on its front.':
     '도형이나 패스를 3D 물체로 만듭니다. 공간에서 돌린 평면, 돌출, 회전체, 부풀리기를 원근과 빛 하나로 그립니다. 칠이 재질이고, 다른 레이어를 앞면에 입힐 수 있습니다.',

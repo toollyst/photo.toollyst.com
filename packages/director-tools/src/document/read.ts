@@ -127,6 +127,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'add-artboard': 'artboards',
   'change-artboard': 'artboards',
   'remove-artboard': 'artboards',
+  'symbol-overrides': 'set_values',
   'break-instance': 'layer',
   'straighten-warp': 'reshape',
   'sky-replacement': 'replace_sky',

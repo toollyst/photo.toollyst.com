@@ -90,6 +90,7 @@ import {
   normalizeWebGallerySettings,
   type OffsetSettings,
   type OnPathOptions,
+  overrideInstance,
   type PatchMode,
   type PathDrag,
   type PathPointEdit,
@@ -120,6 +121,7 @@ import {
   removeVariable,
   renameVariable,
   replaceSky,
+  resetInstance,
   resizeCanvas,
   type SameBy,
   type ScreenScale,
@@ -587,6 +589,14 @@ export type FeatureInputs = {
     | { remove: string }
     | { import: { text: string; replace?: boolean } }
     | { apply: string };
+  /**
+   * In the selected instance alone, values of the look of `part` (a step of
+   * its original; left out when that is one step), null following it again;
+   * or `reset` back to the original (a part of it, or all).
+   */
+  'symbol-overrides':
+    | { part?: string; values: Record<string, unknown> }
+    | { reset: true; part?: string };
   'break-instance': undefined;
   /** The selected perspective warp's near upright, near level, or both kinds of edges made so. */
   'straighten-warp': StraightenWay;
@@ -1076,6 +1086,15 @@ const RUNNERS: Runners = {
       const frame = layerFrame(now);
       return straightenWarp(now, step, way, frame.width / frame.height);
     });
+  },
+  'symbol-overrides': (context, input) => {
+    const step = context.targets.layer?.stepId;
+    if (!step) throw new Error('Select an instance first.');
+    return edit(context.photo.id, (now) =>
+      'reset' in input
+        ? resetInstance(now, step, input.part)
+        : overrideInstance(now, { stepId: step, ...input }),
+    );
   },
   'break-instance': (context) => {
     const step = context.targets.layer?.stepId;

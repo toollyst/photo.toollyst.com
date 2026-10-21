@@ -6,6 +6,7 @@ import { type Edit, mixValues, toolStep } from './edit';
 import { copiesOf, renamedGroups } from './edits';
 import { addLayer } from './layers';
 import { BOARD_TOOL, groupSteps } from './read';
+import { overriddenSteps, overridesOf } from './symbol-overrides';
 
 export const INSTANCE_TOOL = 'layer:instance';
 
@@ -53,9 +54,13 @@ export function breakInstance(
   if (!instance || instance.toolId !== INSTANCE_TOOL || !board) return null;
   const of = String(instance.values.of ?? '');
   const group = photo.groups[of];
-  const original = group
-    ? groupSteps(photo, of)
-    : photo.steps.filter((step) => step.id === of);
+  // As this instance draws it: its overrides kept in the copy.
+  const original = overriddenSteps(
+    group
+      ? groupSteps(photo, of)
+      : photo.steps.filter((step) => step.id === of),
+    overridesOf(instance),
+  );
   if (!original.length) return null;
   const boardId = crypto.randomUUID();
   const ids = new Map<string, string>(group ? [[of, crypto.randomUUID()]] : []);

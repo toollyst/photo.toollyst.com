@@ -859,6 +859,13 @@ export {
   removeSwatch,
 } from './swatches';
 export {
+  instanceParts,
+  overriddenSteps,
+  overrideInstance,
+  overridesOf,
+  resetInstance,
+} from './symbol-overrides';
+export {
   applySymbolism,
   type SprayInput,
   SYMBOLS_TOOL,
