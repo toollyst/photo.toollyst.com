@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type PhotoDocument,
   putTextInShape,
+  setAreaTypeOptions,
   settle,
   textStepProps,
   threadText,
@@ -113,5 +114,32 @@ describe('threadText', () => {
     );
     expect(textStepProps(after, text.id)?.frames).toEqual([OTHER]);
     expect(threadText(after, text.id, text.id)).toBeNull();
+  });
+});
+
+describe('setAreaTypeOptions', () => {
+  it('cuts area type into columns, and leaves point text', () => {
+    const area = add(EMPTY, 'layer:text', {
+      text: 'Two columns',
+      size: 4,
+      position: 'free',
+      fit: 'wrap',
+      placement: BOX,
+    });
+    const edit = setAreaTypeOptions(area.photo, area.id, {
+      columns: 2,
+      gutter: 200,
+    });
+    const props = textStepProps(applied(area.photo, edit), area.id);
+    expect(props).toMatchObject({ areaColumns: 2, areaGutter: 200 });
+    expect(edit?.label).toBe('Area type options');
+    // As it is already: nothing to do.
+    expect(
+      setAreaTypeOptions(applied(area.photo, edit), area.id, { columns: 2 }),
+    ).toBe(null);
+    const point = add(EMPTY, 'layer:text', { text: 'Point', size: 4 });
+    expect(setAreaTypeOptions(point.photo, point.id, { columns: 2 })).toBe(
+      null,
+    );
   });
 });

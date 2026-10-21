@@ -7,6 +7,7 @@ import { defineLayer } from '../define';
 import { effectsProp } from '../effects-prop';
 import { ANCHOR_OPTIONS } from '../options';
 import { anchoredBox, textAspect } from './boxes';
+import { MOST_CELLS } from './flow';
 import { GOOGLE_FONT, GOOGLE_FONTS } from './fonts';
 import { HYPHEN_LANGUAGES } from './hyphenation';
 import { isOnPath, MAX_ACROSS_DIGITS } from './layout';
@@ -455,6 +456,58 @@ export const text = defineLayer({
       default: [],
       max: MAX_TEXT_FRAMES,
       visible: flowing,
+    }),
+    areaColumns: prop.number({
+      label: 'Columns',
+      hint: 'Illustrator’s Area Type Options: the box cut into this many columns, the lines flowing through them.',
+      default: 1,
+      min: 1,
+      max: MOST_CELLS,
+      step: 1,
+      visible: wrapped,
+    }),
+    areaRows: prop.number({
+      label: 'Rows',
+      default: 1,
+      min: 1,
+      max: MOST_CELLS,
+      step: 1,
+      visible: wrapped,
+    }),
+    areaGutter: prop.number({
+      label: 'Gutter',
+      hint: 'The room between columns and rows, as a share of the font size.',
+      default: 150,
+      min: 0,
+      max: 2000,
+      step: 10,
+      unit: '%',
+      visible: (values) =>
+        wrapped(values) &&
+        (Number(values.areaColumns) > 1 || Number(values.areaRows) > 1),
+    }),
+    areaInset: prop.number({
+      label: 'Inset spacing',
+      hint: 'How far in from the box’s edges the lines keep, as a share of the font size.',
+      default: 0,
+      min: 0,
+      max: 2000,
+      step: 10,
+      unit: '%',
+      visible: wrapped,
+    }),
+    areaFlow: prop.select({
+      label: 'Text flow',
+      hint: 'Down each column first, or across each row.',
+      default: 'columns',
+      options: [
+        { value: 'columns', label: 'By columns' },
+        { value: 'rows', label: 'By rows' },
+      ],
+      visible: (values) =>
+        wrapped(values) &&
+        Number(values.areaColumns) > 1 &&
+        Number(values.areaRows) > 1,
     }),
     wrapAround: prop.wraps({
       label: 'Wrapped around',

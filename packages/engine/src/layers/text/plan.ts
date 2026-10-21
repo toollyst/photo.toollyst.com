@@ -892,7 +892,9 @@ function planFlowed(
   const px = (short * Number(props.size)) / 100;
   if (!(px > 0)) return null;
   const vertical = isVertical(props);
-  const frames = flowFrames(props, image);
+  const frames = flowFrames(props, image, px);
+  // Set in the text's own box, whatever its rows and columns.
+  const first = placementBox(props.placement as never, image);
   const pad = props.background === 'transparent' ? 0 : px * BOX_PAD;
   const next = flowCursor(
     frames,
@@ -966,7 +968,7 @@ function planFlowed(
       measure,
     );
     for (const piece of own.pieces) {
-      const at = inFirstFrame(frames, slot.frame, piece.x, piece.y);
+      const at = inFirstFrame(frames, slot.frame, piece.x, piece.y, first);
       pieces.push({
         ...piece,
         x: at.x,
@@ -975,11 +977,10 @@ function planFlowed(
       });
     }
     for (const rule of own.rules) {
-      const at = inFirstFrame(frames, slot.frame, rule.x, rule.y);
+      const at = inFirstFrame(frames, slot.frame, rule.x, rule.y, first);
       rules.push({ ...rule, x: at.x, y: at.y });
     }
   });
-  const [first] = frames;
   const block = {
     x: -first.width / 2,
     y: -first.height / 2,

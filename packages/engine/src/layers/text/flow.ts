@@ -12,7 +12,10 @@ import { inFrame, type WrapShape } from './wrap';
  * gets a slot: where it starts, how long it may be and how far down,
  * in one of the frames. Layers with Text wrap on above it (`wrapAround`)
  * take their part of each line away, so a line may go on beyond them, as
- * Illustrator flows it. Pure geometry; the plan lays the letters in.
+ * Illustrator flows it. Its own box may be inset and cut into rows and
+ * columns with gutters between (Illustrator's Area Type Options), lines
+ * flowing through them in order. Pure geometry; the plan lays the
+ * letters in.
  */
 
 /** A frame text runs in, as the plan sets its text: around (cx, cy), turned by `angle`. */
@@ -46,9 +49,27 @@ const pathOf = (value: unknown): PathData =>
 const framesOf = (value: unknown): Placement[] =>
   Array.isArray(value) ? (value as Placement[]) : [];
 
+const count = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(MOST_CELLS, Math.max(1, Math.round(value)))
+    : 1;
+const share = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0;
+
+/** The most rows, or columns, a text's box is cut into. */
+export const MOST_CELLS = 20;
+
+/** Whether a text's own box is inset or cut into rows or columns (not in a shape of its own). */
+const hasAreaOptions = (props: Record<string, unknown>) =>
+  pathOf(props.areaPath).length === 0 &&
+  (count(props.areaColumns) > 1 ||
+    count(props.areaRows) > 1 ||
+    share(props.areaInset) > 0);
+
 /**
  * Whether text flows: wrapped in a box of its own, in a shape of its own,
- * on into more boxes, or around layers that wrap it.
+ * in its box's rows and columns, on into more boxes, or around layers
+ * that wrap it.
  */
 export const isFlowed = (props: Record<string, unknown>) =>
   props.repeat !== true &&
@@ -56,17 +77,90 @@ export const isFlowed = (props: Record<string, unknown>) =>
   props.fit === 'wrap' &&
   !isOnPath(props) &&
   (pathOf(props.areaPath).length > 0 ||
+    hasAreaOptions(props) ||
     framesOf(props.frames).length > 0 ||
     (Array.isArray(props.wrapAround) && props.wrapAround.length > 0));
 
-/** The frames text flows through in `image`: its own box, then the rest in order. */
+/**
+ * A text's own box as Illustrator's Area Type Options cut it: `areaInset`
+ * in all round, then `areaRows` by `areaColumns` cells with `areaGutter`
+ * between (both % of the text size `px`), in the order lines flow through
+ * them: down each column first (`areaFlow` "columns"), or across each
+ * row; vertical type's columns right to left. The box itself when it is
+ * neither inset nor cut, or has a shape of its own.
+ */
+export function areaCells(
+  box: FlowFrame,
+  props: Record<string, unknown>,
+  px: number,
+): FlowFrame[] {
+  if (!hasAreaOptions(props)) return [box];
+  const columns = count(props.areaColumns);
+  const rows = count(props.areaRows);
+  const inset = Math.min(
+    (share(props.areaInset) / 100) * px,
+    box.width / 2,
+    box.height / 2,
+  );
+  const width = box.width - inset * 2;
+  const height = box.height - inset * 2;
+  // A gutter never takes more than the cells leave.
+  const across =
+    columns > 1
+      ? Math.min((share(props.areaGutter) / 100) * px, width / (columns - 1))
+      : 0;
+  const down =
+    rows > 1
+      ? Math.min((share(props.areaGutter) / 100) * px, height / (rows - 1))
+      : 0;
+  const cellWidth = (width - across * (columns - 1)) / columns;
+  const cellHeight = (height - down * (rows - 1)) / rows;
+  const [cos, sin] = [Math.cos(box.angle), Math.sin(box.angle)];
+  const cell = (column: number, row: number): FlowFrame => {
+    const x = -width / 2 + column * (cellWidth + across) + cellWidth / 2;
+    const y = -height / 2 + row * (cellHeight + down) + cellHeight / 2;
+    return {
+      cx: box.cx + x * cos - y * sin,
+      cy: box.cy + x * sin + y * cos,
+      width: cellWidth,
+      height: cellHeight,
+      angle: box.angle,
+    };
+  };
+  const vertical = props.orientation === 'vertical';
+  const columnAt = (index: number) => (vertical ? columns - 1 - index : index);
+  const cells: FlowFrame[] = [];
+  if (props.areaFlow === 'rows') {
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        cells.push(cell(columnAt(column), row));
+      }
+    }
+  } else {
+    for (let column = 0; column < columns; column++) {
+      for (let row = 0; row < rows; row++) {
+        cells.push(cell(columnAt(column), row));
+      }
+    }
+  }
+  return cells;
+}
+
+/**
+ * The frames text flows through in `image`: its own box (in its rows and
+ * columns, `areaCells`, at text size `px`), then the rest in order.
+ */
 export function flowFrames(
   props: Record<string, unknown>,
   image: Size,
+  px: number,
 ): FlowFrame[] {
-  return [props.placement as Placement, ...framesOf(props.frames)].map(
-    (placement) => placementBox(placement, image),
-  );
+  return [
+    ...areaCells(placementBox(props.placement as Placement, image), props, px),
+    ...framesOf(props.frames).map((placement) =>
+      placementBox(placement, image),
+    ),
+  ];
 }
 
 /**
@@ -353,18 +447,18 @@ export function flowSlots(
 }
 
 /**
- * A point in frame `frame`'s own units in the first frame's (where the
- * plan sets the text), and how that frame is turned from the first.
+ * A point in frame `frame`'s own units in `first`'s (where the plan sets
+ * the text: the text's own box), and how that frame is turned from it.
  */
 export function inFirstFrame(
   frames: readonly FlowFrame[],
   frame: number,
   x: number,
   y: number,
+  first: FlowFrame = frames[0],
 ): { x: number; y: number; turn: number } {
-  const [first] = frames;
   const own = frames[frame];
-  if (frame === 0) return { x, y, turn: 0 };
+  if (own === first) return { x, y, turn: 0 };
   // Onto the picture, then into the first frame's turned units.
   const px = own.cx + x * Math.cos(own.angle) - y * Math.sin(own.angle);
   const py = own.cy + x * Math.sin(own.angle) + y * Math.cos(own.angle);

@@ -123,3 +123,49 @@ export function unthreadText(
   ]);
   return set ? { ...set, label: 'Release text frame' } : null;
 }
+
+/** Illustrator's Area Type Options, as `setAreaTypeOptions` sets them. */
+export type AreaTypeOptions = {
+  columns?: number;
+  rows?: number;
+  /** Between columns and rows, % of the font size. */
+  gutter?: number;
+  /** In from the box's edges, % of the font size. */
+  inset?: number;
+  /** Down each column first, or across each row. */
+  flow?: 'columns' | 'rows';
+};
+
+const AREA_KEYS = {
+  columns: 'areaColumns',
+  rows: 'areaRows',
+  gutter: 'areaGutter',
+  inset: 'areaInset',
+  flow: 'areaFlow',
+} as const;
+
+/**
+ * Sets area type's rows and columns, gutter, inset spacing and text flow
+ * (Type › Area Type Options): the text's box cut into cells its lines run
+ * through. One undo. Null when the text is not area type (wrapped in a
+ * box it is placed in) or nothing changes.
+ */
+export function setAreaTypeOptions(
+  photo: PhotoDocument,
+  textId: string,
+  options: AreaTypeOptions,
+): Edit | null {
+  const props = textStepProps(photo, textId);
+  if (props?.position !== 'free' || props.fit !== 'wrap') {
+    return null;
+  }
+  const changes = (Object.keys(AREA_KEYS) as (keyof AreaTypeOptions)[]).flatMap(
+    (key): [string, unknown][] =>
+      options[key] === undefined || options[key] === props[AREA_KEYS[key]]
+        ? []
+        : [[`layer.${AREA_KEYS[key]}`, options[key]]],
+  );
+  if (!changes.length) return null;
+  const set = editStepProps(photo, textId, changes);
+  return set ? { ...set, label: 'Area type options' } : null;
+}

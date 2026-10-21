@@ -194,6 +194,9 @@ export const features: Messages = {
   'Every point smooth, the line flowing through them.':
     '모든 점을 부드럽게 하여 선이 매끄럽게 지나게 합니다.',
   'Tab stops': '탭 정지',
+  'Area type options': '영역 문자 옵션',
+  'The text’s box cut into rows and columns with a gutter between, inset from its edges, its lines flowing down each column or across each row, as Illustrator’s Area Type Options.':
+    '글자 상자를 행과 열로 나누고 그 사이에 간격을 두며, 가장자리에서 안쪽으로 띄웁니다. 줄은 열마다 아래로, 또는 행마다 옆으로 흐릅니다(일러스트레이터의 영역 문자 옵션처럼).',
   'Where a tab in the text takes the letters after it, as Illustrator’s Tabs panel: left, center, right and decimal stops, and a leader filling the room before one, on the text or some of its paragraphs.':
     '글자 안의 탭이 그 뒤 글자를 어디로 보낼지 정합니다(일러스트레이터의 탭 패널처럼). 왼쪽·가운데·오른쪽·소수점 탭 정지와 그 앞을 채우는 탭 리더를 글자 전체나 일부 단락에 둡니다.',
   'Variable font': '가변 글꼴',

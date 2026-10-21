@@ -5,6 +5,7 @@ import {
   type AreaChange,
   type AreaMask,
   type AreaRetouch,
+  type AreaTypeOptions,
   type Arrangement,
   type ArrangeOptions,
   type AutoPart,
@@ -138,6 +139,7 @@ import {
   type SymbolismInput,
   type SyncPart,
   saveComp,
+  setAreaTypeOptions,
   setClipSpeed,
   setColorSettings,
   setFontVariations,
@@ -554,6 +556,7 @@ export type FeatureInputs = {
   /** The path or shape the text runs along (its step); it is taken in. */
   'text-on-path': { path: string };
   'area-type': { shape: string };
+  'area-type-options': AreaTypeOptions;
   'thread-text': { into: string } | { release: true };
   'to-path': undefined;
   'edit-points': { edit: PathPointEdit };
@@ -1086,6 +1089,10 @@ const RUNNERS: Runners = {
       putTextInShape(now, id, shape, layerFrame(now)),
     );
   },
+  'area-type-options': (context, options) =>
+    edit(context.photo.id, (now) =>
+      setAreaTypeOptions(now, stepOf(context, 'text'), options),
+    ),
   'thread-text': (context, input) => {
     const id = stepOf(context, 'text');
     return edit(context.photo.id, (now) =>

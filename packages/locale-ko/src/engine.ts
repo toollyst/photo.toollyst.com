@@ -1944,6 +1944,19 @@ export const engine: Messages = {
   Vertical: '수직',
   Full: '전체',
   Guided: '안내',
+  'Illustrator’s Area Type Options: the box cut into this many columns, the lines flowing through them.':
+    '일러스트레이터의 영역 문자 옵션: 상자를 이만큼의 열로 나누고 줄이 그 사이로 흐릅니다.',
+  Gutter: '간격',
+  'The room between columns and rows, as a share of the font size.':
+    '열과 행 사이의 간격이며, 글꼴 크기에 대한 비율입니다.',
+  'Inset spacing': '안쪽 여백',
+  'How far in from the box’s edges the lines keep, as a share of the font size.':
+    '줄이 상자 가장자리에서 안쪽으로 떨어지는 거리이며, 글꼴 크기에 대한 비율입니다.',
+  'Text flow': '텍스트 흐름',
+  'Down each column first, or across each row.':
+    '열마다 아래로 먼저, 또는 행마다 옆으로 흐릅니다.',
+  'By columns': '열 우선',
+  'By rows': '행 우선',
   'Where a tab takes the letters after it, each a place (% of the font size from where lines start), left, center, right or decimal, and what fills the room before it: "300 left; 600 decimal; 900 right leader .". Past the last, a stop every three font sizes.':
     '탭이 그 뒤 글자를 보내는 곳입니다. 정지마다 자리(줄이 시작하는 곳에서 글꼴 크기의 %), left·center·right·decimal, 그 앞을 채울 글자: "300 left; 600 decimal; 900 right leader .". 마지막 정지 뒤로는 글꼴 크기 세 배마다 정지가 있습니다.',
   Guides: '안내선',

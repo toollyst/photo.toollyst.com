@@ -922,7 +922,13 @@ export {
   syncPartsOf,
   syncSettings,
 } from './sync';
-export { putTextInShape, threadText, unthreadText } from './text-flow';
+export {
+  type AreaTypeOptions,
+  putTextInShape,
+  setAreaTypeOptions,
+  threadText,
+  unthreadText,
+} from './text-flow';
 export {
   setTextLook,
   TEXT_BOX_COLOR,

@@ -5,7 +5,12 @@ import { getLayerSpec } from '../../src/layers';
 import { normalizeValue } from '../../src/schema';
 // The layers' index hands the wrap its kinds.
 import '../../src/layers';
-import { flowSlots, spanInside } from '../../src/layers/text/flow';
+import {
+  areaCells,
+  flowSlots,
+  isFlowed,
+  spanInside,
+} from '../../src/layers/text/flow';
 import { type Measurer, planText } from '../../src/layers/text/plan';
 
 const IMAGE = { width: 1000, height: 500 };
@@ -345,5 +350,85 @@ describe('vertical area type and threaded text', () => {
     const second = box.pieces.filter((piece) => piece.m[1] > 0.5);
     expect(second.length).toBeGreaterThan(0);
     expect(box.pieces.length).toBeGreaterThan(second.length);
+  });
+
+  it('cuts its box into rows and columns with gutters, inset all round', () => {
+    const box = { cx: 500, cy: 175, width: 800, height: 250, angle: 0 };
+    expect(areaCells(box, {}, 50)).toEqual([box]);
+    const columns = areaCells(
+      box,
+      { areaColumns: 2, areaGutter: 100, areaInset: 20 },
+      50,
+    );
+    // 10 px in all round, 50 px between: two 365 px columns.
+    expect(columns).toEqual([
+      { cx: 292.5, cy: 175, width: 365, height: 230, angle: 0 },
+      { cx: 707.5, cy: 175, width: 365, height: 230, angle: 0 },
+    ]);
+    const grid = { areaColumns: 2, areaRows: 2, areaGutter: 0 };
+    const centers = (cells: { cx: number; cy: number }[]) =>
+      cells.map(({ cx, cy }) => [cx, cy]);
+    // Down each column first, or across each row.
+    expect(centers(areaCells(box, grid, 50))).toEqual([
+      [300, 112.5],
+      [300, 237.5],
+      [700, 112.5],
+      [700, 237.5],
+    ]);
+    expect(centers(areaCells(box, { ...grid, areaFlow: 'rows' }, 50))).toEqual([
+      [300, 112.5],
+      [700, 112.5],
+      [300, 237.5],
+      [700, 237.5],
+    ]);
+    // Vertical type's columns right to left.
+    expect(
+      centers(areaCells(box, { ...grid, orientation: 'vertical' }, 50)),
+    ).toEqual([
+      [700, 112.5],
+      [700, 237.5],
+      [300, 112.5],
+      [300, 237.5],
+    ]);
+    // Turned with the box.
+    const [first] = areaCells(
+      { ...box, angle: Math.PI / 2 },
+      { areaColumns: 2, areaGutter: 0 },
+      50,
+    );
+    expect(first.cx).toBeCloseTo(500, 6);
+    expect(first.cy).toBeCloseTo(175 - 200, 6);
+    // A shape of its own wins: the box is not cut.
+    expect(areaCells(box, { areaColumns: 3, areaPath: TRIANGLE }, 50)).toEqual([
+      box,
+    ]);
+  });
+
+  it('runs its lines down one column and on into the next', () => {
+    expect(isFlowed(text({ areaColumns: 2 }))).toBe(true);
+    expect(isFlowed(text({ areaColumns: 1 }))).toBe(false);
+    const made = planText(
+      text({ text: WORDS, areaColumns: 2, areaGutter: 100 }),
+      IMAGE,
+      measure,
+    );
+    const pieces = made?.pieces ?? [];
+    // Set in the whole box (800 px wide, around its middle).
+    expect(made?.block).toEqual({ x: -400, y: -125, width: 800, height: 250 });
+    const left = pieces.filter((piece) => piece.x < 0);
+    const right = pieces.filter((piece) => piece.x >= 0);
+    expect(left.length).toBeGreaterThan(0);
+    expect(right.length).toBeGreaterThan(0);
+    // The second column starts past the gutter, at the top again.
+    expect(Math.min(...right.map((piece) => piece.x))).toBeCloseTo(25, 6);
+    expect(Math.min(...right.map((piece) => piece.y))).toBe(
+      Math.min(...left.map((piece) => piece.y)),
+    );
+    // No line crosses into the gutter.
+    for (const piece of left) {
+      expect(
+        piece.x + measure(50).measureText(piece.text).width,
+      ).toBeLessThanOrEqual(-25 + 1e-6);
+    }
   });
 });
