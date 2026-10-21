@@ -1,4 +1,5 @@
-import { createCanvas } from '../../render/canvas';
+import { vignettePixels, vignetteRing } from '../../adjust/vignette';
+import { createCanvas, withPixels } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import type { vignette } from './spec';
 
@@ -8,21 +9,17 @@ export const renderVignette: LayerRenderer<typeof vignette.props> = (
 ) => {
   if (props.amount === 0) return input;
   const { width, height } = input;
+  if (props.style === 'highlight' || props.style === 'color') {
+    const style = props.style;
+    return withPixels(input, (data) =>
+      vignettePixels(data, width, height, style, props),
+    );
+  }
   const [canvas, context] = createCanvas(width, height);
   context.drawImage(input, 0, 0);
 
-  // Work in a space where the ellipse through the edge midpoints (or a
-  // circle, at full roundness) has radius 1.
-  const round = props.roundness / 100;
-  const half = Math.hypot(width, height) / 2;
-  const sx = (1 - round) * (width / 2) + round * half;
-  const sy = (1 - round) * (height / 2) + round * half;
-  const corner = Math.hypot(width / 2 / sx, height / 2 / sy);
-  const start = corner * (props.size / 100);
-  const end = Math.max(
-    start + 0.001,
-    start + (corner - start) * (props.softness / 100),
-  );
+  // Paint overlay: a gradient of black or white over the ring.
+  const { sx, sy, corner, start, end } = vignetteRing(width, height, props);
   const color = props.amount > 0 ? '0,0,0' : '255,255,255';
   const alpha = Math.abs(props.amount) / 100;
 

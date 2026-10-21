@@ -1,5 +1,5 @@
+import { grainNoise } from '../../filters/grain';
 import { createCanvas } from '../../render/canvas';
-import { seededRandom } from '../../render/random';
 import type { LayerRenderer } from '../define';
 import type { grain } from './spec';
 
@@ -17,15 +17,7 @@ export const renderGrain: LayerRenderer<typeof grain.props> = (
     Math.ceil(input.height / size),
   );
   const image = noiseContext.createImageData(noise.width, noise.height);
-  const next = seededRandom(props.seed);
-  const data = image.data;
-  for (let i = 0; i < data.length; i += 4) {
-    const gray = next() * 255;
-    data[i] = props.color ? next() * 255 : gray;
-    data[i + 1] = props.color ? next() * 255 : gray;
-    data[i + 2] = props.color ? next() * 255 : gray;
-    data[i + 3] = 255;
-  }
+  image.data.set(grainNoise(noise.width, noise.height, props));
   noiseContext.putImageData(image, 0, 0);
 
   const [canvas, context] = createCanvas(input.width, input.height);

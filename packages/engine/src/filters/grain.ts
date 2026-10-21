@@ -1,0 +1,77 @@
+import { seededRandom } from '../render/random';
+
+/*
+ * Film grain's noise, one value a grain. Even grain is plain seeded noise.
+ * Roughness, as Lightroom's, makes it uneven: some of each grain's value
+ * comes from a coarser noise three grains wide (grains clump), and its
+ * strength rises and falls over another (patches of heavier grain). The
+ * same seed always gives the same grain. Pure.
+ */
+
+export type GrainNoise = {
+  /** Off: one value for the three channels, like black and white film. */
+  color: boolean;
+  /** 0–100: 0 is even grain. */
+  roughness: number;
+  seed: number;
+};
+
+/** How many grains across a clump is. */
+const CLUMP = 3;
+
+/** A coarse noise over `width` × `height` grains, read between its points. */
+function coarseNoise(width: number, height: number, seed: number) {
+  const w = Math.ceil(width / CLUMP) + 2;
+  const h = Math.ceil(height / CLUMP) + 2;
+  const next = seededRandom(seed);
+  const points = Float32Array.from({ length: w * h }, () => next());
+  return (x: number, y: number) => {
+    const fx = x / CLUMP;
+    const fy = y / CLUMP;
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const at = y0 * w + x0;
+    return (
+      points[at] * (1 - tx) * (1 - ty) +
+      points[at + 1] * tx * (1 - ty) +
+      points[at + w] * (1 - tx) * ty +
+      points[at + w + 1] * tx * ty
+    );
+  };
+}
+
+/** RGBA noise bytes, `width` × `height` grains, gray round 128. */
+export function grainNoise(
+  width: number,
+  height: number,
+  { color, roughness, seed }: GrainNoise,
+): Uint8ClampedArray {
+  const data = new Uint8ClampedArray(width * height * 4);
+  const next = seededRandom(seed);
+  const rough = Math.min(1, Math.max(0, roughness / 100));
+  const clumps = rough > 0 ? coarseNoise(width, height, seed + 7919) : null;
+  const strength = rough > 0 ? coarseNoise(width, height, seed + 104729) : null;
+  for (let p = 0; p < width * height; p++) {
+    const i = p * 4;
+    const gray = next();
+    const values = color ? [next(), next(), next()] : [gray, gray, gray];
+    if (clumps && strength) {
+      const x = p % width;
+      const y = (p - x) / width;
+      const clump = clumps(x, y) - 0.5;
+      const swing = 1 + 0.8 * rough * (2 * strength(x, y) - 1);
+      for (let c = 0; c < 3; c++) {
+        values[c] =
+          0.5 +
+          ((values[c] - 0.5) * (1 - 0.4 * rough) + clump * 1.2 * rough) * swing;
+      }
+    }
+    data[i] = values[0] * 255;
+    data[i + 1] = values[1] * 255;
+    data[i + 2] = values[2] * 255;
+    data[i + 3] = 255;
+  }
+  return data;
+}

@@ -4,9 +4,20 @@ import { defineLayer } from '../define';
 export const vignette = defineLayer({
   kind: 'vignette',
   label: 'Vignette',
-  description: 'Darkens (or lightens) the edges to draw the eye to the middle.',
+  description:
+    'Darkens (or lightens) the edges to draw the eye to the middle: mixed with black or white, or moved in stops as Lightroom’s highlight or color priority.',
   role: 'pixel',
   props: {
+    style: prop.select({
+      label: 'Style',
+      hint: 'Paint overlay mixes in black or white. Highlight priority darkens by stops, bringing back blown highlights. Color priority keeps colors as they are.',
+      default: 'paint',
+      options: [
+        { value: 'paint', label: 'Paint overlay' },
+        { value: 'highlight', label: 'Highlight priority' },
+        { value: 'color', label: 'Color priority' },
+      ],
+    }),
     amount: prop.number({
       label: 'Amount',
       hint: 'Below 0 lightens the edges instead.',
@@ -40,6 +51,15 @@ export const vignette = defineLayer({
       max: 100,
       unit: '%',
       slider: true,
+    }),
+    highlights: prop.number({
+      label: 'Highlights',
+      hint: 'Keeps bright spots bright where the edges darken.',
+      default: 0,
+      min: 0,
+      max: 100,
+      slider: true,
+      visible: (values) => values.style !== 'paint',
     }),
   },
 });

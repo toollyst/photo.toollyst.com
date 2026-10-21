@@ -821,6 +821,8 @@ export const engine: Messages = {
     '새 배경 위의 레이어에서, 둘의 고운 그레인을 재서 레이어 내용을 배경만큼 거칠게 만듭니다. 더 깨끗하면 그레인을 더하고, 더 거칠면 부드럽게 합니다.',
   'Film-like noise. The same seed always gives the same grain.':
     '필름 같은 노이즈입니다. 시드가 같으면 늘 같은 그레인이 나옵니다.',
+  '0 is even grain; higher clumps it unevenly, like real film.':
+    '0은 고른 그레인이고, 높이면 실제 필름처럼 고르지 않게 뭉칩니다.',
   'Grain size': '그레인 크기',
   'Colored grain': '컬러 그레인',
   'Off is gray grain, like black and white film.':
@@ -828,8 +830,15 @@ export const engine: Messages = {
 
   // vignette
   Vignette: '비네팅',
-  'Darkens (or lightens) the edges to draw the eye to the middle.':
-    '가장자리를 어둡게(또는 밝게) 해서 시선을 가운데로 모읍니다.',
+  'Darkens (or lightens) the edges to draw the eye to the middle: mixed with black or white, or moved in stops as Lightroom’s highlight or color priority.':
+    '가장자리를 어둡게(또는 밝게) 해서 시선을 가운데로 모읍니다. 검정이나 흰색을 섞거나, 라이트룸의 하이라이트·색상 우선처럼 스톱으로 옮깁니다.',
+  'Paint overlay mixes in black or white. Highlight priority darkens by stops, bringing back blown highlights. Color priority keeps colors as they are.':
+    '페인트 오버레이는 검정이나 흰색을 섞습니다. 하이라이트 우선은 스톱으로 어둡게 해서 날아간 하이라이트를 되살립니다. 색상 우선은 색을 그대로 지킵니다.',
+  'Paint overlay': '페인트 오버레이',
+  'Highlight priority': '하이라이트 우선',
+  'Color priority': '색상 우선',
+  'Keeps bright spots bright where the edges darken.':
+    '가장자리가 어두워지는 곳에서도 밝은 부분은 밝게 둡니다.',
   'Below 0 lightens the edges instead.': '0보다 작으면 가장자리를 밝게 합니다.',
   'How much of the middle stays untouched.':
     '가운데가 얼마나 그대로 남는지 정합니다.',

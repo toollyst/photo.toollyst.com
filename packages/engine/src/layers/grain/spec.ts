@@ -23,6 +23,14 @@ export const grain = defineLayer({
       step: 0.1,
       slider: true,
     }),
+    roughness: prop.number({
+      label: 'Roughness',
+      hint: '0 is even grain; higher clumps it unevenly, like real film.',
+      default: 0,
+      min: 0,
+      max: 100,
+      slider: true,
+    }),
     color: prop.boolean({
       label: 'Colored grain',
       hint: 'Off is gray grain, like black and white film.',
