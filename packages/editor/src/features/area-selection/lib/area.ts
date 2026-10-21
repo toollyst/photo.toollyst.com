@@ -19,8 +19,10 @@ import {
   modifyArea,
   releaseClip,
   renameChannel as renameSaved,
+  type StrokeLocation,
   saveChannel,
   selectArea as selectShape,
+  strokeSelectionFlow,
   transformSelection as transformArea,
 } from '@photo/doc';
 import type {
@@ -143,6 +145,24 @@ export async function fillSelection(
   const outcome = commitFlow(
     photoId,
     await fillFlow(photo, color, photoPorts(photoId)),
+  );
+  return outcome.done ? outcome.result : null;
+}
+
+/**
+ * Photoshop's Edit › Stroke: a band `width` pixels wide along the
+ * selection's edge, inside, centered or outside, in `color` on a new layer;
+ * the selection stays. The new step's id; null when nothing is selected.
+ */
+export async function strokeSelection(
+  photoId: string,
+  stroke: { width: number; color: string; location?: StrokeLocation },
+): Promise<string | null> {
+  const photo = photoOf(photoId);
+  if (!photo) return null;
+  const outcome = commitFlow(
+    photoId,
+    await strokeSelectionFlow(photo, stroke, photoPorts(photoId)),
   );
   return outcome.done ? outcome.result : null;
 }

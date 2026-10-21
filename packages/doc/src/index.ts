@@ -67,8 +67,10 @@ export {
   maskWithArea,
   modifyArea,
   patternPlan,
+  type StrokeLocation,
   selectArea,
   simpleAreaMask,
+  strokeBand,
   transformSelection,
 } from './area';
 export {
@@ -386,6 +388,7 @@ export {
   type PhotoPorts,
   type Prepared,
   patternFlow,
+  strokeSelectionFlow,
   toPathFlow,
 } from './flows';
 export {

@@ -344,6 +344,8 @@ export const features: Messages = {
     '선택한 것을 지우고 둘레로 채우거나, 덮거나 옮기거나 복사해 놓인 자리에 맞춥니다.',
   'A color where the selection is, on a new layer.':
     '선택한 곳을 한 가지 색으로 새 레이어에 칠합니다.',
+  'A line of a color along the selection’s edge, inside, centered or outside, on a new layer.':
+    '선택 영역의 가장자리를 따라 안쪽·가운데·바깥쪽에 한 가지 색의 선을 새 레이어에 그립니다.',
   'Clears the selected layer’s pixels in the selection.':
     '선택한 레이어의 픽셀을 선택 영역 안에서 지웁니다.',
   'Mask from selection': '선택 영역으로 마스크',

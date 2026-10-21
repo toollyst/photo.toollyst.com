@@ -34,6 +34,8 @@ import {
   fillArea,
   maskWithArea,
   patternPlan,
+  type StrokeLocation,
+  strokeBand,
 } from './area';
 import {
   type Bake,
@@ -276,6 +278,35 @@ export async function fillFlow(
     (now, others) => fillArea(now, { color, mask }, others),
     [mask.kind === 'pixels' ? mask.assetId : null],
   );
+}
+
+/**
+ * Photoshop's Edit › Stroke: a band `width` pixels wide along the
+ * selection's edge (inside, centered or outside) filled with `color` on a
+ * new layer, the selection as it was. The result is the new step.
+ */
+export async function strokeSelectionFlow(
+  photo: PhotoDocument,
+  {
+    width,
+    color,
+    location = 'center',
+  }: { width: number; color: string; location?: StrokeLocation },
+  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>,
+): Promise<Flow<string>> {
+  const short = Math.min(ports.frame.width, ports.frame.height);
+  if (!photo.area || !(width > 0) || !(short > 0))
+    return { problem: 'nothing' };
+  const band = strokeBand(photo.area, (width / short) * 100, location);
+  const made = await fillFlow({ ...photo, area: band }, color, ports);
+  if ('problem' in made) return made;
+  return {
+    ...made,
+    make: (now, others) => {
+      const edit = made.make(now, others);
+      return edit && { ...edit, label: 'Stroke' };
+    },
+  };
 }
 
 /**

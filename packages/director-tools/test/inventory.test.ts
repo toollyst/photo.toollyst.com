@@ -519,6 +519,8 @@ const CAPABILITIES: {
       '"deselect"',
       '"mask"',
       '"fill"',
+      '"stroke"',
+      'location',
       '"delete"',
       '"copy"',
     ],

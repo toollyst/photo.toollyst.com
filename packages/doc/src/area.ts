@@ -198,6 +198,45 @@ export function modifyArea(
   return area ? areaEdit(photo, MODIFY_LABELS[normal.kind], area) : null;
 }
 
+/** Where Edit › Stroke draws: inside the selection's edge, across it, or outside. */
+export type StrokeLocation = 'inside' | 'center' | 'outside';
+
+/**
+ * The band Photoshop's Edit › Stroke paints along a selection's edge,
+ * `width` (% of the picture's shorter side) wide: inside it, centered on
+ * it, or outside it. A selection of its own (made of the one given, grown
+ * and shrunk), for the fill to paint.
+ */
+export function strokeBand(
+  area: Area,
+  width: number,
+  location: StrokeLocation = 'center',
+): Area {
+  const changed = (kind: 'expand' | 'contract', amount: number): Area =>
+    amount > 0
+      ? {
+          parts: [{ op: 'add', shape: { kind: 'area', area } }],
+          feather: 0,
+          invert: false,
+          modify: [{ kind, amount }],
+        }
+      : area;
+  const [outer, inner] =
+    location === 'inside'
+      ? [area, changed('contract', width)]
+      : location === 'outside'
+        ? [changed('expand', width), area]
+        : [changed('expand', width / 2), changed('contract', width / 2)];
+  return {
+    parts: [
+      { op: 'add', shape: { kind: 'area', area: outer } },
+      { op: 'subtract', shape: { kind: 'area', area: inner } },
+    ],
+    feather: 0,
+    invert: false,
+  };
+}
+
 /** Selects everything but the selection (with none, nothing changes). */
 export function invertArea(photo: PhotoDocument): Edit<true> | null {
   const now = photo.area;

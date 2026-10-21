@@ -1412,6 +1412,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'stroke-area',
+    name: 'Stroke',
+    description:
+      'A line of a color along the selection’s edge, inside, centered or outside, on a new layer.',
+    on: 'area',
+    group: 'area',
+    use: 'bar',
+  },
+  {
     id: 'retouch-area',
     name: 'Content-aware fill or move',
     description:

@@ -33,6 +33,7 @@ import {
   renameChannel,
   saveChannel,
   selectArea,
+  strokeSelectionFlow,
   transformSelection,
 } from '@photo/doc';
 import {
@@ -534,7 +535,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
       name: 'selection',
       title: 'Edit the selection',
       description:
-        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine). These six only in `box` if given (refine a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; mask: the mask of layers (ids); fill: a color on a new layer (a path when outlines); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
+        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine). These six only in `box` if given (refine a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; mask: the mask of layers (ids); fill: a color on a new layer (a path when outlines); stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -549,6 +550,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               'deselect',
               'mask',
               'fill',
+              'stroke',
               'delete',
               'copy',
             ])
@@ -589,7 +591,11 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .string()
             .regex(/^#[0-9a-fA-F]{6}$/)
             .nullable()
-            .describe('fill: #rrggbb.'),
+            .describe('fill, stroke: #rrggbb.'),
+          location: z
+            .enum(['inside', 'center', 'outside'])
+            .nullish()
+            .describe('stroke: where the line is; null for center.'),
           transform: z
             .object({
               x: z.number().min(-2).max(2).optional(),
@@ -611,7 +617,18 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
         })
         .describe('The action, and what it needs.'),
       run: async (
-        { photoId, action, ids, amount, color, refine, transform, box, layer },
+        {
+          photoId,
+          action,
+          ids,
+          amount,
+          color,
+          refine,
+          transform,
+          box,
+          layer,
+          location,
+        },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
@@ -676,6 +693,21 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             if (!color) throw new Error('Give the color to fill with.');
             const ready = preparedOr(
               await fillFlow(document, color, ports),
+              say,
+            );
+            return edit(context, photo.id, ready.make, (_after, made) => ({
+              stepId: made.result,
+            }));
+          }
+          case 'stroke': {
+            if (!color) throw new Error('Give the color to stroke with.');
+            if (!amount) throw new Error('Give the width in pixels (amount).');
+            const ready = preparedOr(
+              await strokeSelectionFlow(
+                document,
+                { width: amount, color, location: location ?? 'center' },
+                ports,
+              ),
               say,
             );
             return edit(context, photo.id, ready.make, (_after, made) => ({

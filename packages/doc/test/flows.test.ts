@@ -23,6 +23,8 @@ import {
   type PhotoPorts,
   patternFlow,
   selectArea,
+  strokeBand,
+  strokeSelectionFlow,
   toPathFlow,
 } from '../src';
 import { after, EMPTY, layered, tools } from './fixtures';
@@ -205,6 +207,39 @@ describe('flows through the window', () => {
     expect(await eraseFlow(selected, one.id, ports)).toEqual({
       problem: 'nothing',
     });
+  });
+
+  it('Edit › Stroke fills a band along the selection’s edge, the selection kept', async () => {
+    const one = square(EMPTY, 0.1);
+    const ports = portsFor();
+    expect(
+      await strokeSelectionFlow(one.photo, { width: 10, color: '#000' }, ports),
+    ).toEqual({ problem: 'nothing' });
+    const selected = after(
+      one.photo,
+      selectArea(one.photo, { kind: 'subject' }),
+    );
+    const area = selected.area;
+    if (!area) throw new Error('no selection');
+    // 10 px of a 500 px short side: 2%, half each way when centered.
+    const band = strokeBand(area, 2, 'center');
+    expect(band.parts.map((part) => part.op)).toEqual(['add', 'subtract']);
+    expect(band.parts[0].shape).toMatchObject({
+      kind: 'area',
+      area: { modify: [{ kind: 'expand', amount: 1 }] },
+    });
+    expect(strokeBand(area, 2, 'inside').parts[0].shape).toEqual({
+      kind: 'area',
+      area,
+    });
+    const stroked = await made(
+      strokeSelectionFlow(selected, { width: 10, color: '#000000' }, ports),
+      selected,
+    );
+    expect(stroked.edit?.label).toBe('Stroke');
+    const done = after(selected, stroked.edit);
+    expect(tools(done).at(-1)).toBe('layer:fill');
+    expect(done.area).toEqual(area);
   });
 
   it('content-aware fill and move of the selection: its mask the selection', async () => {

@@ -96,6 +96,7 @@ export {
   saveSelection,
   selectArea,
   selectionMask,
+  strokeSelection,
   transformSelection,
 } from './features/area-selection';
 export {
