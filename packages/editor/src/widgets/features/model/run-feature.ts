@@ -87,6 +87,7 @@ import {
   makeCompoundPath,
   makeFrame,
   makeLivePaint,
+  makeMockup,
   makePattern,
   makeWithTopObject,
   maskShape,
@@ -733,6 +734,8 @@ export type FeatureInputs = {
   /** What makes them alike, as Illustrator's Select › Same names it. */
   'select-same': { by: SameBy };
   'pass-through': { on: boolean };
+  /** Onto four corners (0–1 of the picture, top left first, clockwise), its folds `strength` (0–100) strong. */
+  mockup: { corners: number[]; strength?: number };
   /** 0–100 along the chosen layer's mask edge. */
   decontaminate: { amount: number };
   'release-clip': undefined;
@@ -1394,6 +1397,10 @@ const RUNNERS: Runners = {
     ),
   'pass-through': (context, { on }) =>
     edit(context.photo.id, (now) => setPassThrough(now, layerOf(context), on)),
+  mockup: (context, { corners, strength }) =>
+    edit(context.photo.id, (now) =>
+      makeMockup(now, layerOf(context), corners, layerFrame(now), strength),
+    ),
   'release-clip': (context) =>
     releaseClips(context.photo.id, [layerOf(context)]),
   flip: (context, { axis }) => {

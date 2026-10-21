@@ -170,6 +170,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   grid: 'guides',
   'perspective-grid': 'guides',
   'attach-to-perspective': 'reshape',
+  mockup: 'reshape',
   'document-settings': 'guides',
   'color-settings': 'color_settings',
   'select-rect': 'select_area',

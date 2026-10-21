@@ -1329,6 +1329,16 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'mockup',
+    name: 'Mockup',
+    description:
+      'Puts a layer’s art on something in the photo at four corners, taking its shading and bending with its folds; each part stays a layer to change.',
+    on: 'layer',
+    group: 'layer',
+    use: 'stage',
+    applies: (photo, targets) => !!photo.groups[layerId(targets)]?.board,
+  },
+  {
     id: 'pass-through',
     name: 'Pass through',
     description:

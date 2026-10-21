@@ -315,6 +315,11 @@ const CAPABILITIES: {
     names: ['straighten', '"vertical"', '"both"'],
   },
   {
+    what: 'a mockup: a layer’s art on something in the photo, shaded and bent by its folds',
+    tool: 'reshape',
+    names: ['mockup', 'strength'],
+  },
+  {
     what: 'liquify',
     tool: 'liquify',
     names: ['"push"', '"bloat"', '"pucker"', '"twirl"', '"restore"', 'stepId'],

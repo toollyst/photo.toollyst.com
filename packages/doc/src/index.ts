@@ -617,6 +617,7 @@ export {
   removeCount,
   straightenAlong,
 } from './measure';
+export { MOCKUP_STRENGTH, makeMockup } from './mockup';
 export {
   changeOnPath,
   type ObjectsOnPath,
