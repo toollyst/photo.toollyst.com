@@ -30,6 +30,7 @@ const draw = (
   vector:
     | 'pencil'
     | 'curvature'
+    | 'magnetic'
     | 'shaper'
     | 'blob'
     | 'erase'
@@ -296,4 +297,33 @@ test('a pencil line keeps its pressure: a calligraphic brush thin where light, w
   });
   const [even] = await colorsAt(page, [[0.15, 0.52]]);
   expect(even[0], `${even}`).toBeLessThan(60);
+});
+
+test('the magnetic pen draws a path along a square’s edges from clicks near its corners', async ({
+  page,
+}) => {
+  await stubPaper(page);
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffffff');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#000000',
+    placement: box(0.25, 0.25, 0.5, 0.5),
+  });
+  // Clicked a little off each corner, ending where it began: closed.
+  const { stepId } = await draw(page, 'magnetic', [
+    {
+      points: [0.22, 0.27, 0.77, 0.23, 0.72, 0.78, 0.26, 0.73, 0.22, 0.27],
+      size: 1,
+      color: '#ff0000',
+    },
+  ]);
+  expect(stepId).toBeTruthy();
+  const [onEdge, offEdge] = await colorsAt(page, [
+    // The square's left edge, where the line between the clicks misses it.
+    [0.251, 0.5],
+    [0.235, 0.5],
+  ]);
+  expect(near(onEdge, RED, 60), `${onEdge}`).toBe(true);
+  expect(near(offEdge, WHITE, 4), `${offEdge}`).toBe(true);
 });
