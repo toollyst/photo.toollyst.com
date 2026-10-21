@@ -9,6 +9,8 @@ import {
   type Freehand,
   intertwineFlow,
   knifeFlow,
+  type MagneticPenInput,
+  magneticPenFlow,
   type PencilInput,
   pencilFlow,
   type ShaperInput,
@@ -66,6 +68,12 @@ export const drawPencil = (photoId: string, input: PencilInput) =>
 export const drawCurvature = (photoId: string, input: CurvatureInput) =>
   runFreehand(photoId, (photo) =>
     curvatureFlow(photo, input, photoPorts(photoId)),
+  );
+
+/** Photoshop's Magnetic Pen: the points clicked joined along the strongest edges, a path of a few curves. */
+export const drawMagneticPen = (photoId: string, input: MagneticPenInput) =>
+  runFreehand(photoId, (photo) =>
+    magneticPenFlow(photo, input, photoPorts(photoId)),
   );
 
 /** The Shaper: a rough drawing as the shape it means, drawn true; a scribble over shapes punches out or merges. */

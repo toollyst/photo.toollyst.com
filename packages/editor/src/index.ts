@@ -118,6 +118,7 @@ export {
   convertTextToShapes,
   drawBlob,
   drawCurvature,
+  drawMagneticPen,
   drawPencil,
   drawShaper,
   editPath,

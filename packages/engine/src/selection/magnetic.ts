@@ -11,6 +11,8 @@ export type MagneticOptions = {
   width?: number;
   /** 1–100: edges fainter than this % of the strongest are not followed. */
   contrast?: number;
+  /** Back from the last point to the first (the lasso's); an open line from the first to the last when false (the Magnetic Pen's). */
+  closed?: boolean;
 };
 
 type XY = { x: number; y: number };
@@ -190,14 +192,15 @@ function wire(
 /**
  * The Magnetic Lasso's outline through `points` (pixels of the picture
  * `rgba` is), each to the next and the last back to the first along the
- * strongest edges near the line between them; its pixels in order.
+ * strongest edges near the line between them; its pixels in order. Not
+ * `closed`, the line ends at the last point (the Magnetic Pen's).
  */
 export function magneticPath(
   rgba: Uint8ClampedArray,
   width: number,
   height: number,
   points: readonly XY[],
-  { width: band = 10, contrast = 10 }: MagneticOptions = {},
+  { width: band = 10, contrast = 10, closed = true }: MagneticOptions = {},
 ): XY[] {
   const inside = points.map((point) => ({
     x: Math.min(width - 1, Math.max(0, point.x)),
@@ -218,11 +221,17 @@ export function magneticPath(
     snapped(strength, width, height, point, reach, floor),
   );
   const outline: XY[] = [];
-  for (let i = 0; i < anchors.length; i++) {
+  const parts = closed ? anchors.length : anchors.length - 1;
+  for (let i = 0; i < parts; i++) {
     const a = anchors[i];
     const b = anchors[(i + 1) % anchors.length];
     const part = wire(cost, width, height, a, b, reach);
     outline.push(...part.slice(0, -1));
+  }
+  if (!closed) {
+    // Its pixels as they are: whoever takes an open line fits its curves.
+    outline.push(anchors[anchors.length - 1]);
+    return outline;
   }
   return simplified(outline, 0.75);
 }

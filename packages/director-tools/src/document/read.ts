@@ -249,6 +249,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'global-light': 'guides',
   'make-pattern': 'swatches',
   curvature: 'paint',
+  'magnetic-pen': 'paint',
   'line-tools': 'paint',
   'stroke-path': 'paint',
   decontaminate: 'set_values',

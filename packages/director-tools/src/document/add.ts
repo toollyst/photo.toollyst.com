@@ -19,6 +19,7 @@ import {
   joinAlong,
   type LineToolInput,
   liquifyPaths,
+  magneticPenFlow,
   nextLayerName,
   type PhotoDocument,
   pencilFlow,
@@ -170,6 +171,7 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             .enum([
               'pencil',
               'curvature',
+              'magnetic',
               'shaper',
               'blob',
               'erase',
@@ -183,7 +185,7 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             ])
             .nullish()
             .describe(
-              'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began; its pressure kept for a calligraphic brush varying by it), curvature (each stroke’s points are clicks: a smooth path through them, a point given twice a corner, closed if it ends where it began), shaper (each rough stroke the shape it means: line, rect, ellipse, polygon or triangle, true and editable; size its outline; a scribble over filled shapes punches out the region it is in, or merges the regions it crosses in the color it began in), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses); on path layers’ lines, size the tool’s width: path_erase (the Path Eraser: the parts passed over taken away), smooth (the Smooth tool: smoother, fewer points; brush.smoothing how much), join (the Join tool: a scrub between two open ends joins them). brush.smoothing smooths the pencil. Line tools, a path from each stroke’s first and last points: arc (its ends), spiral (the middle, then where it starts), grid and polar_grid (the box they span); options in lines.',
+              'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began; its pressure kept for a calligraphic brush varying by it), curvature (each stroke’s points are clicks: a smooth path through them, a point given twice a corner, closed if it ends where it began), magnetic (Photoshop’s Magnetic Pen: each stroke’s points are clicks joined along the strongest edges near the lines between them, a path of a few curves, closed if it ends where it began), shaper (each rough stroke the shape it means: line, rect, ellipse, polygon or triangle, true and editable; size its outline; a scribble over filled shapes punches out the region it is in, or merges the regions it crosses in the color it began in), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses); on path layers’ lines, size the tool’s width: path_erase (the Path Eraser: the parts passed over taken away), smooth (the Smooth tool: smoother, fewer points; brush.smoothing how much), join (the Join tool: a scrub between two open ends joins them). brush.smoothing smooths the pencil. Line tools, a path from each stroke’s first and last points: arc (its ends), spiral (the middle, then where it starts), grid and polar_grid (the box they span); options in lines.',
             ),
           lines: z
             .object({
@@ -513,37 +515,60 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             const now = photoOf(deps, context, id).photo.document;
             const ports = deps.ports(context, id);
             const paint = color ?? '#000000';
+            const [first, end] = [xy[0], xy[xy.length - 1]];
+            const loops =
+              xy.length > 2 &&
+              Math.hypot(end.x - first.x, end.y - first.y) <= 0.02;
             const flow =
-              vector === 'curvature'
-                ? await curvatureFlow(
+              vector === 'magnetic'
+                ? await magneticPenFlow(
                     now,
-                    { points: xy, color: paint, width: Math.min(10, size) },
+                    {
+                      points: loops ? xy.slice(0, -1) : xy,
+                      color: paint,
+                      stroke: Math.min(10, size),
+                      closed: loops,
+                    },
                     ports,
                   )
-                : vector === 'pencil'
-                  ? await pencilFlow(
+                : vector === 'curvature'
+                  ? await curvatureFlow(
                       now,
-                      {
-                        points: pressed,
-                        color: paint,
-                        width: Math.min(10, size),
-                        smooth: brush?.smoothing ?? 50,
-                      },
+                      { points: xy, color: paint, width: Math.min(10, size) },
                       ports,
                     )
-                  : vector === 'shaper'
-                    ? await shaperFlow(
+                  : vector === 'pencil'
+                    ? await pencilFlow(
                         now,
-                        { points: xy, color: paint, width: Math.min(10, size) },
+                        {
+                          points: pressed,
+                          color: paint,
+                          width: Math.min(10, size),
+                          smooth: brush?.smoothing ?? 50,
+                        },
                         ports,
                       )
-                    : vector === 'blob'
-                      ? await blobBrushFlow(
+                    : vector === 'shaper'
+                      ? await shaperFlow(
                           now,
-                          { points: xy, color: paint, size },
+                          {
+                            points: xy,
+                            color: paint,
+                            width: Math.min(10, size),
+                          },
                           ports,
                         )
-                      : await eraseShapesFlow(now, { points: xy, size }, ports);
+                      : vector === 'blob'
+                        ? await blobBrushFlow(
+                            now,
+                            { points: xy, color: paint, size },
+                            ports,
+                          )
+                        : await eraseShapesFlow(
+                            now,
+                            { points: xy, size },
+                            ports,
+                          );
             const ready = preparedOr<unknown>(flow, ({ problem }) =>
               problem === 'empty'
                 ? vector === 'shaper'

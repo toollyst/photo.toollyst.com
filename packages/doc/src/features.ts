@@ -254,6 +254,15 @@ const EDITS: readonly Feature[] = [
     use: 'stage',
   },
   {
+    id: 'magnetic-pen',
+    name: 'Magnetic pen',
+    description:
+      'A path along the edges between the points clicked, as Photoshop’s Freeform Pen with Magnetic on: the strongest edges near each line, a few smooth curves, closed or open.',
+    on: 'photo',
+    group: 'add',
+    use: 'stage',
+  },
+  {
     id: 'line-tools',
     name: 'Arc, spiral and grids',
     description:

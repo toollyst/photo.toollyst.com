@@ -194,6 +194,9 @@ export const features: Messages = {
   'Every point smooth, the line flowing through them.':
     '모든 점을 부드럽게 하여 선이 매끄럽게 지나게 합니다.',
   'Tab stops': '탭 정지',
+  'Magnetic pen': '자석 펜',
+  'A path along the edges between the points clicked, as Photoshop’s Freeform Pen with Magnetic on: the strongest edges near each line, a few smooth curves, closed or open.':
+    '찍은 점 사이를 가장자리를 따라 잇는 패스입니다(포토샵의 자유 형태 펜에서 자석 옵션을 켠 것처럼). 선마다 가까운 가장 강한 가장자리를 따라 매끄러운 곡선 몇 개로 만들고, 닫거나 열어 둡니다.',
   'Area type options': '영역 문자 옵션',
   'The text’s box cut into rows and columns with a gutter between, inset from its edges, its lines flowing down each column or across each row, as Illustrator’s Area Type Options.':
     '글자 상자를 행과 열로 나누고 그 사이에 간격을 두며, 가장자리에서 안쪽으로 띄웁니다. 줄은 열마다 아래로, 또는 행마다 옆으로 흐릅니다(일러스트레이터의 영역 문자 옵션처럼).',

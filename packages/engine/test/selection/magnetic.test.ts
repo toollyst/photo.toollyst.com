@@ -64,6 +64,29 @@ describe('magneticPath', () => {
     for (const point of far) expect(offEdge(point)).toBeLessThanOrEqual(1.5);
   });
 
+  it('ends at the last point when open, as the Magnetic Pen draws', () => {
+    // Along the square's top edge and down its right one, not back.
+    const line = magneticPath(
+      square(),
+      S,
+      S,
+      [
+        { x: 33, y: 26 },
+        { x: 86, y: 33 },
+        { x: 93, y: 84 },
+      ],
+      { width: 10, closed: false },
+    );
+    const [first, last] = [line[0], line[line.length - 1]];
+    expect(offEdge(first)).toBeLessThanOrEqual(1.5);
+    expect(offEdge(last)).toBeLessThanOrEqual(1.5);
+    expect(first.y).toBeLessThan(31);
+    expect(last.y).toBeGreaterThan(80);
+    for (const point of line) expect(offEdge(point)).toBeLessThanOrEqual(1.5);
+    // Never back across the square to where it began.
+    expect(line.some((point) => point.x < 60 && point.y > 40)).toBe(false);
+  });
+
   it('keeps to the straight line where nothing pulls', () => {
     const flat = new Uint8ClampedArray(S * S * 4).fill(200);
     const outline = magneticPath(flat, S, S, [

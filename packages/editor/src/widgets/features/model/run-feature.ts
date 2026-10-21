@@ -75,6 +75,7 @@ import {
   layoutGuides,
   liveMaskFromSelection,
   type MagneticLassoInput,
+  type MagneticPenInput,
   type MeshHighlight,
   type Motion,
   makeCompoundPath,
@@ -264,6 +265,7 @@ import {
   convertTextToShapes,
   drawBlob,
   drawCurvature,
+  drawMagneticPen,
   drawPencil,
   drawShaper,
   editPath,
@@ -706,6 +708,7 @@ export type FeatureInputs = {
     | { apply: string; merge?: boolean }
     | { unlink: true };
   curvature: CurvatureInput;
+  'magnetic-pen': MagneticPenInput;
   'line-tools': LineToolInput;
   /** The brush along the chosen shapes' outlines; `ids` when given, else those chosen. */
   'stroke-path': Omit<StrokePathInput, 'ids'> & { ids?: string[] };
@@ -1356,6 +1359,7 @@ const RUNNERS: Runners = {
     );
   },
   curvature: ({ photo }, input) => drawCurvature(photo.id, input),
+  'magnetic-pen': ({ photo }, input) => drawMagneticPen(photo.id, input),
   'stroke-path': (context, { ids, ...input }) => {
     const named = ids ?? placedOf(context);
     return edit(context.photo.id, (now, others) =>

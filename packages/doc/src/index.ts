@@ -573,7 +573,9 @@ export {
 export {
   MAGNETIC_SIDE,
   type MagneticLassoInput,
+  type MagneticPenInput,
   magneticLassoFlow,
+  magneticPenFlow,
 } from './magnetic-lasso';
 export {
   fillWithPattern,

@@ -6,6 +6,7 @@ export {
 export {
   drawBlob,
   drawCurvature,
+  drawMagneticPen,
   drawPencil,
   drawShaper,
   eraseShapes,

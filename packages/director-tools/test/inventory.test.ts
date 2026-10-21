@@ -856,6 +856,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Photoshop’s Magnetic Pen',
+    tool: 'paint',
+    names: ['"magnetic"'],
+  },
+  {
     what: 'Illustrator’s Arc, Spiral, Rectangular Grid and Polar Grid tools',
     tool: 'paint',
     names: [
