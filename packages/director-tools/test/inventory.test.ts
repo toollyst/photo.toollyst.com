@@ -474,6 +474,11 @@ const CAPABILITIES: {
     names: ['plane'],
   },
   {
+    what: 'the Clone Source panel: the source scaled, flipped and turned',
+    tool: 'retouch',
+    names: ['fromTransform'],
+  },
+  {
     what: 'the Patch tool and Content-Aware Move (move or extend)',
     tool: 'retouch',
     names: ['"patch"', '"move"', '"extend"', 'by'],

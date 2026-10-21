@@ -1,5 +1,6 @@
 import type { Stroke } from '../core/types';
 import type { RenderContext } from '../layers/define';
+import { cloneSourceMover } from '../retouch/clone-source';
 import { clipBox, type PixelBox, type Pixels } from '../retouch/pixels';
 import {
   isFlatPlane,
@@ -7,6 +8,7 @@ import {
   planeSources,
   readAt,
   sourcesBox,
+  sourcesIn,
 } from '../retouch/plane';
 import { strokeBounds, strokeShift } from '../retouch/strokes';
 import { createCanvas } from './canvas';
@@ -98,11 +100,16 @@ export class Retouch {
    * for a stroke without a source.
    */
   copied(stroke: Stroke, box: PixelBox, plane: PlaneEdges): Pixels | null {
-    if (isFlatPlane(plane)) {
+    const turned = isFlatPlane(plane)
+      ? cloneSourceMover(stroke, this.width, this.height)
+      : null;
+    if (isFlatPlane(plane) && !turned) {
       const shift = strokeShift(stroke, this.width, this.height);
       return shift ? this.read(moved(box, shift)) : null;
     }
-    const sources = planeSources(stroke, plane, box, this.width, this.height);
+    const sources = turned
+      ? sourcesIn(box, turned)
+      : planeSources(stroke, plane, box, this.width, this.height);
     if (!sources) return null;
     const from = sourcesBox(sources, this.width, this.height);
     if (!from) return null;

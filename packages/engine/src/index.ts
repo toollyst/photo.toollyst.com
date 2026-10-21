@@ -533,6 +533,7 @@ export type {
   Brush,
   BrushBlend,
   BrushTexture,
+  CloneTransform,
   Curve,
   CurveChannel,
   DualBlend,

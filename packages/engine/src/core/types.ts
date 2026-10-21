@@ -60,6 +60,9 @@ export type Line = { x1: number; y1: number; x2: number; y2: number };
  * One brush stroke, in 0–1 units of the image so it lands on the same pixels
  * at any size. `size` is the brush diameter in % of the image's shorter side.
  */
+/** How a copying stroke's source is scaled, flipped and turned as it lands. */
+export type CloneTransform = { width: number; height: number; angle: number };
+
 export type Stroke = {
   erase: boolean;
   size: number;
@@ -74,6 +77,12 @@ export type Stroke = {
    * the same offset. Left out, a healing stroke finds a source itself.
    */
   from?: { x: number; y: number };
+  /**
+   * Retouching that copies, as Photoshop's Clone Source panel: the source
+   * scaled (width and height, % of it; less than 0 flips) and turned
+   * (degrees, clockwise) about its point as it lands. Left out, as it is.
+   */
+  fromTransform?: CloneTransform;
   /** Liquify only: what the brush does to the picture under it. */
   mode?: LiquifyMode;
   /** Liquify only: 1–100, how strongly. */

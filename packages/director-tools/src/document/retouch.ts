@@ -50,6 +50,16 @@ const StrokeInput = strokeInput({
     .length(2)
     .nullable()
     .describe('clone, heal: x, y the first point copies from.'),
+  fromTransform: z
+    .object({
+      width: z.number().min(-1000).max(1000).optional(),
+      height: z.number().min(-1000).max(1000).optional(),
+      angle: z.number().min(-360).max(360).optional(),
+    })
+    .nullish()
+    .describe(
+      'clone, heal: the source scaled (%, − flips) and turned (° clockwise).',
+    ),
 }).describe('A stroke.');
 
 export function retouchTools(deps: Editing & WindowPorts): Tool[] {
@@ -107,7 +117,18 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
           points: stroke.points.slice(0, stroke.points.length & ~1),
           soft: SOFT,
           ...(stroke.from && (kind === 'clone' || kind === 'heal')
-            ? { from: { x: stroke.from[0], y: stroke.from[1] } }
+            ? {
+                from: { x: stroke.from[0], y: stroke.from[1] },
+                ...(stroke.fromTransform
+                  ? {
+                      fromTransform: {
+                        width: stroke.fromTransform.width ?? 100,
+                        height: stroke.fromTransform.height ?? 100,
+                        angle: stroke.fromTransform.angle ?? 0,
+                      },
+                    }
+                  : {}),
+              }
             : {}),
         }));
         if (

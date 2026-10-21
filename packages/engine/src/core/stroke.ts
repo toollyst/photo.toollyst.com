@@ -5,6 +5,7 @@ import type {
   Brush,
   BrushBlend,
   BrushTexture,
+  CloneTransform,
   DualBlend,
   LiquifyMode,
   Stroke,
@@ -184,6 +185,32 @@ export function normalizeBrush(value: unknown): Brush | null {
   return out as Brush;
 }
 
+/** A copying stroke's source transform, kept only when it changes something. */
+function cloneTransformOf(value: unknown): { fromTransform?: CloneTransform } {
+  if (typeof value !== 'object' || value === null) return {};
+  const raw = value as Record<string, unknown>;
+  const percent = (key: string) => {
+    const n = Number(raw[key]);
+    if (!Number.isFinite(n)) return 100;
+    // Never flat: at least 1% either way.
+    const size = clamp(Math.abs(n), 1, 1000);
+    return round4(n < 0 ? -size : size);
+  };
+  const turn = Number(raw.angle);
+  const transform = {
+    width: percent('width'),
+    height: percent('height'),
+    angle: Number.isFinite(turn)
+      ? round4((((turn % 360) + 540) % 360) - 180)
+      : 0,
+  };
+  return transform.width === 100 &&
+    transform.height === 100 &&
+    transform.angle === 0
+    ? {}
+    : { fromTransform: transform };
+}
+
 /** A stored or given stroke, made valid; null when it can't be. */
 export function normalizeStroke(
   value: unknown,
@@ -197,6 +224,7 @@ export function normalizeStroke(
     color,
     soft,
     from,
+    fromTransform,
     mode,
     strength,
     pressure,
@@ -231,6 +259,7 @@ export function normalizeStroke(
           },
         }
       : {}),
+    ...(isPoint(from) ? cloneTransformOf(fromTransform) : {}),
     ...(LIQUIFY_MODES.includes(mode as LiquifyMode)
       ? { mode: mode as LiquifyMode }
       : {}),
