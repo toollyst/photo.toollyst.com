@@ -165,3 +165,41 @@ test('boundary warp bends a wrapped panorama’s edge out to its rectangle, and 
   expect(filled.height).toBe(wrapped.height);
   expect(await alphas()).toEqual([255, 255, 255, 255]);
 });
+
+test('straightening grows the canvas and fills its corners from the picture', async ({
+  page,
+}) => {
+  await start(page);
+  const photo = await openImage(page, shot(scene(), 0, 1, 'tilted.png'));
+  const corners: [number, number][] = [
+    [0.01, 0.01],
+    [0.99, 0.01],
+    [0.99, 0.99],
+    [0.01, 0.99],
+  ];
+  const middle: [number, number] = [0.5, 0.5];
+  const stepId = (
+    await addLayer(
+      page,
+      'layer:transform',
+      { angle: 8, edges: 'expand' },
+      null,
+      photo,
+    )
+  ).stepId as string;
+  const grown = await output(page, [...corners, middle], photo);
+  // Grown, its corners clear.
+  expect(grown.width).toBeGreaterThan(SHOT);
+  expect(grown.pixels.slice(0, 4).every((pixel) => pixel[3] === 0)).toBe(true);
+
+  await setValues(page, stepId, { edges: 'fill' }, null, photo);
+  const filled = await output(page, [...corners, middle], photo);
+  expect(filled.width).toBe(grown.width);
+  expect(filled.height).toBe(grown.height);
+  // The corners filled with the boxes' grays; the picture as it was.
+  for (const pixel of filled.pixels.slice(0, 4)) {
+    expect(pixel[3]).toBe(255);
+    expect(pixel[0]).toBe(pixel[1]);
+  }
+  expect(filled.pixels[4]).toEqual(grown.pixels[4]);
+});
