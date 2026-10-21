@@ -1,8 +1,12 @@
 import {
   blendSteps,
   editPathPoints,
+  erasePaths,
+  joinAlong,
   joinPaths,
+  type PathDrag,
   type PathPointEdit,
+  smoothPaths,
   textStepProps,
   toPathFlow,
 } from '@photo/doc';
@@ -143,6 +147,36 @@ export function joinPathLayers(
     .getState()
     .edit(photoId, (now) => joinPaths(now, a, b, layerFrame(now)));
   return done !== undefined;
+}
+
+/** The Path Eraser: what a drag passes over taken out of the path layers. The ids changed; null when it touches none. */
+export function erasePathLayers(
+  photoId: string,
+  drag: PathDrag & { ids?: readonly string[] | null },
+): string[] | null {
+  const done = usePhotoStore
+    .getState()
+    .edit(photoId, (now) => erasePaths(now, drag, layerFrame(now)));
+  return done ?? null;
+}
+
+/** The Smooth tool: the path layers a drag passes over made smoother, with fewer points. The ids changed; null when none. */
+export function smoothPathLayers(
+  photoId: string,
+  drag: PathDrag & { smooth?: number; ids?: readonly string[] | null },
+): string[] | null {
+  const done = usePhotoStore
+    .getState()
+    .edit(photoId, (now) => smoothPaths(now, drag, layerFrame(now)));
+  return done ?? null;
+}
+
+/** The Join tool: a scrub between two open ends joins them. The path's id; null when it is near fewer than two ends. */
+export function joinWithScrub(photoId: string, drag: PathDrag): string | null {
+  const done = usePhotoStore
+    .getState()
+    .edit(photoId, (now) => joinAlong(now, drag, layerFrame(now)));
+  return done ?? null;
 }
 
 /**

@@ -13,12 +13,15 @@ import {
   cameraRawFlow,
   curvatureFlow,
   type Edit,
+  erasePaths,
   eraseShapesFlow,
+  joinAlong,
   nextLayerName,
   type PhotoDocument,
   pencilFlow,
   RAW_TOOL,
   shaperFlow,
+  smoothPaths,
   sprayLayerSymbols,
 } from '@photo/doc';
 import {
@@ -158,10 +161,19 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
               ),
           }).nullable(),
           vector: z
-            .enum(['pencil', 'curvature', 'shaper', 'blob', 'erase'])
+            .enum([
+              'pencil',
+              'curvature',
+              'shaper',
+              'blob',
+              'erase',
+              'path_erase',
+              'smooth',
+              'join',
+            ])
             .nullish()
             .describe(
-              'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began), curvature (each stroke’s points are clicks: a smooth path through them, a point given twice a corner, closed if it ends where it began), shaper (each rough stroke the shape it means: line, rect, ellipse, polygon or triangle, true and editable; size its outline; a scribble over filled shapes punches out the region it is in, or merges the regions it crosses in the color it began in), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses). brush.smoothing smooths the pencil.',
+              'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began), curvature (each stroke’s points are clicks: a smooth path through them, a point given twice a corner, closed if it ends where it began), shaper (each rough stroke the shape it means: line, rect, ellipse, polygon or triangle, true and editable; size its outline; a scribble over filled shapes punches out the region it is in, or merges the regions it crosses in the color it began in), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses); on path layers’ lines, size the tool’s width: path_erase (the Path Eraser: the parts passed over taken away), smooth (the Smooth tool: smoother, fewer points; brush.smoothing how much), join (the Join tool: a scrub between two open ends joins them). brush.smoothing smooths the pencil.',
             ),
           symbols: z
             .object({
@@ -326,6 +338,39 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             const xy = [];
             for (let i = 0; i + 1 < points.length; i += 2) {
               xy.push({ x: points[i], y: points[i + 1] });
+            }
+            if (
+              vector === 'path_erase' ||
+              vector === 'smooth' ||
+              vector === 'join'
+            ) {
+              const { frame } = deps.ports(context, id);
+              const drag = { points: xy, size };
+              last = await edit<string | string[]>(
+                context,
+                id,
+                (now) =>
+                  vector === 'path_erase'
+                    ? erasePaths(now, drag, frame)
+                    : vector === 'smooth'
+                      ? smoothPaths(
+                          now,
+                          { ...drag, smooth: brush?.smoothing ?? 50 },
+                          frame,
+                        )
+                      : joinAlong(now, drag, frame),
+                (_after, made): JsonObject =>
+                  typeof made.result === 'string'
+                    ? { stepId: made.result }
+                    : { stepIds: made.result as string[] },
+                {
+                  unchanged:
+                    vector === 'join'
+                      ? 'The stroke passes near fewer than two open ends of paths.'
+                      : 'The stroke passes over no path it changes.',
+                },
+              );
+              continue;
             }
             const now = photoOf(deps, context, id).photo.document;
             const ports = deps.ports(context, id);

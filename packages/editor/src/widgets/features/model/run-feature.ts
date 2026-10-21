@@ -82,6 +82,7 @@ import {
   normalizeWebGallerySettings,
   type OffsetSettings,
   type PatchMode,
+  type PathDrag,
   type PathPointEdit,
   type PatternFill,
   type PencilInput,
@@ -233,14 +234,17 @@ import {
   drawPencil,
   drawShaper,
   editPath,
+  erasePathLayers,
   eraseShapes,
   expandShape,
   intertwineShapes,
+  joinWithScrub,
   knifeShapes,
   offsetShape,
   outlineStroke,
   puppetWarpShapes,
   simplifyShape,
+  smoothPathLayers,
   smoothShape,
 } from '../../../features/combine-shapes';
 import {
@@ -623,6 +627,9 @@ export type FeatureInputs = {
     | { unlink: true };
   curvature: CurvatureInput;
   pencil: PencilInput;
+  'path-eraser': PathDrag & { ids?: string[] };
+  'smooth-tool': PathDrag & { smooth?: number; ids?: string[] };
+  'join-tool': PathDrag;
   shaper: ShaperInput;
   /** Into the set `setId`, or a new one. */
   'spray-symbols': SprayInput & { setId?: string };
@@ -1188,6 +1195,9 @@ const RUNNERS: Runners = {
   },
   curvature: ({ photo }, input) => drawCurvature(photo.id, input),
   pencil: ({ photo }, input) => drawPencil(photo.id, input),
+  'path-eraser': ({ photo }, input) => erasePathLayers(photo.id, input),
+  'smooth-tool': ({ photo }, input) => smoothPathLayers(photo.id, input),
+  'join-tool': ({ photo }, input) => joinWithScrub(photo.id, input),
   shaper: ({ photo }, input) => drawShaper(photo.id, input),
   'spray-symbols': ({ photo }, { setId, ...input }) =>
     spraySymbols(photo.id, input, setId),

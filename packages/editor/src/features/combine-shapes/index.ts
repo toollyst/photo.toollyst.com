@@ -28,5 +28,8 @@ export {
   blendShapes,
   convertTextToShapes,
   editPath,
+  erasePathLayers,
   joinPathLayers,
+  joinWithScrub,
+  smoothPathLayers,
 } from './lib/vectors';

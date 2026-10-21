@@ -332,6 +332,15 @@ export const features: Messages = {
   Curvature: '곡률 도구',
   'A smooth path through the points clicked, round where they lie on a curve; a point given twice is a corner.':
     '누른 점들을 지나는 매끄러운 패스를 만듭니다. 곡선 위의 점들이면 둥글게 지나고, 같은 점을 두 번 주면 모퉁이입니다.',
+  'Path eraser': '패스 지우개',
+  'Takes away the parts of paths a drag passes over: a closed path opens there, an open one may fall in pieces.':
+    '끌고 지나간 곳의 패스를 지웁니다. 닫힌 패스는 그곳에서 열리고, 열린 패스는 여러 조각이 될 수 있습니다.',
+  'Smooth tool': '매끄럽게 도구',
+  'Smooths the part of a path a drag passes over: its points made smooth, and those the curve can lose taken out.':
+    '끌고 지나간 곳의 패스를 매끄럽게 합니다. 점을 부드럽게 하고, 곡선을 바꾸지 않고 뺄 수 있는 점은 뺍니다.',
+  'Join tool': '연결 도구',
+  'A scrub between two open ends of paths joins them.':
+    '패스의 열린 두 끝 사이를 문지르면 둘을 잇습니다.',
   Shaper: '셰이퍼',
   'A rough drawing made the shape it means: a line, rectangle, ellipse, polygon or triangle, drawn true and editable. A scribble over filled shapes punches out where it is, or merges what it crosses.':
     '대충 그린 모양을 뜻하는 도형으로 반듯하게 만듭니다: 선, 사각형, 타원, 다각형, 삼각형. 그대로 고칠 수 있습니다. 칠한 도형 위에 낙서하면 그 자리를 뚫거나 지나간 곳을 합칩니다.',

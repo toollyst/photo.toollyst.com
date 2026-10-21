@@ -746,9 +746,18 @@ const CAPABILITIES: {
     names: ['"graphic"', '"unlink"', 'merge'],
   },
   {
-    what: 'Illustrator’s Pencil, Curvature tool, Blob Brush and Eraser on shapes',
+    what: 'Illustrator’s Pencil, Curvature tool, Blob Brush, Eraser on shapes, Path Eraser, Smooth and Join tools',
     tool: 'paint',
-    names: ['vector', '"pencil"', '"curvature"', '"blob"', '"erase"'],
+    names: [
+      'vector',
+      '"pencil"',
+      '"curvature"',
+      '"blob"',
+      '"erase"',
+      '"path_erase"',
+      '"smooth"',
+      '"join"',
+    ],
   },
   {
     what: 'the Symbol Sprayer and the symbolism tools',

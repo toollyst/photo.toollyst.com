@@ -254,6 +254,32 @@ const EDITS: readonly Feature[] = [
     use: 'stage',
   },
   {
+    id: 'path-eraser',
+    name: 'Path eraser',
+    description:
+      'Takes away the parts of paths a drag passes over: a closed path opens there, an open one may fall in pieces.',
+    on: 'photo',
+    group: 'add',
+    use: 'brush',
+  },
+  {
+    id: 'smooth-tool',
+    name: 'Smooth tool',
+    description:
+      'Smooths the part of a path a drag passes over: its points made smooth, and those the curve can lose taken out.',
+    on: 'photo',
+    group: 'add',
+    use: 'brush',
+  },
+  {
+    id: 'join-tool',
+    name: 'Join tool',
+    description: 'A scrub between two open ends of paths joins them.',
+    on: 'photo',
+    group: 'add',
+    use: 'brush',
+  },
+  {
     id: 'shaper',
     name: 'Shaper',
     description:

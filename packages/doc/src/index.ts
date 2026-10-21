@@ -539,10 +539,14 @@ export {
 } from './path-ops';
 export {
   editPathPoints,
+  erasePaths,
   extendPath,
+  joinAlong,
   joinPaths,
+  type PathDrag,
   type PathPointEdit,
   pathStepOf,
+  smoothPaths,
 } from './path-points';
 export {
   convertToPath,

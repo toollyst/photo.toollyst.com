@@ -120,15 +120,18 @@ export {
   drawPencil,
   drawShaper,
   editPath,
+  erasePathLayers,
   eraseShapes,
   expandShape,
   intertwineShapes,
   joinPathLayers,
+  joinWithScrub,
   knifeShapes,
   offsetShape,
   outlineStroke,
   puppetWarpShapes,
   simplifyShape,
+  smoothPathLayers,
   smoothShape,
 } from './features/combine-shapes';
 export {

@@ -355,6 +355,7 @@ export {
   simplifyPath,
   smoothPath,
 } from './core/path-ops';
+export { erasePathAlong, smoothPathAlong } from './core/path-tools';
 export { PATTERNS, type PatternName } from './core/pattern';
 export {
   PERSPECTIVE_EXTENT,

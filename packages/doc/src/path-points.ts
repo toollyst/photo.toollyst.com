@@ -3,12 +3,14 @@ import {
   boxToImage,
   cutPath,
   deletePoint,
+  erasePathAlong,
   extendSubpath,
   imageToBox,
   joinEnds,
   mapPath,
   mapPoint,
   materialize,
+  openEnds,
   type PathData,
   type PathEnd,
   type PathPoint,
@@ -18,6 +20,7 @@ import {
   type Size,
   setPointSmooth,
   setSubpathClosed,
+  smoothPathAlong,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
@@ -25,7 +28,7 @@ import type { PhotoDocument, Step } from './document';
 import { type Edit, withoutSteps } from './edit';
 import { LIVE_PAINT_TOOL } from './live-paint';
 import { placePath } from './place';
-import { PATH_TOOL } from './read';
+import { isStepLocked, isStepOn, PATH_TOOL } from './read';
 import { pathFits } from './text-path';
 
 /*
@@ -262,4 +265,175 @@ export function extendPath(
     refit(extended, found.placement, frame),
     'Continue path',
   );
+}
+
+/* ---------- Illustrator's hand tools on paths ---------- */
+
+/** A drag over the picture: its points (0–1 of the picture) and the tool's size (% of the shorter side). */
+export type PathDrag = {
+  points: readonly PathXY[];
+  /** The tool's width, % of the picture's shorter side. */
+  size: number;
+};
+
+/** The path layers a hand tool works on: shown and unlocked, or `ids` of them. */
+function handPaths(photo: PhotoDocument, ids?: readonly string[] | null) {
+  return photo.steps.flatMap((step) => {
+    if (step.toolId !== PATH_TOOL) return [];
+    if (ids ? !ids.includes(step.id) : !isStepOn(photo, step)) return [];
+    if (isStepLocked(photo, step)) return [];
+    const found = pathStepOf(photo, step.id);
+    return found ? [found] : [];
+  });
+}
+
+/** A path layer's path in pixels of the picture, and the way back. */
+function inPixels(
+  found: { path: PathData; placement: Placement },
+  frame: Size,
+) {
+  const toPixels = (p: PathXY) => {
+    const at = boxToImage(p, found.placement, frame);
+    return { x: at.x * frame.width, y: at.y * frame.height };
+  };
+  const back = (p: PathXY) =>
+    imageToBox(
+      { x: p.x / frame.width, y: p.y / frame.height },
+      found.placement,
+      frame,
+    );
+  return {
+    path: mapPath(found.path, toPixels),
+    back: (path: PathData) => mapPath(path, back),
+  };
+}
+
+const dragPixels = (drag: PathDrag, frame: Size) => ({
+  points: drag.points.map((p) => ({
+    x: p.x * frame.width,
+    y: p.y * frame.height,
+  })),
+  short: Math.min(frame.width, frame.height),
+});
+
+/**
+ * Edits each path layer a drag changes with `change` (in pixels): a path
+ * left empty goes, the rest refitted in their boxes. One undo; the ids
+ * changed are the result. Null when it changes none.
+ */
+function alongPaths(
+  photo: PhotoDocument,
+  frame: Size,
+  ids: readonly string[] | null | undefined,
+  label: string,
+  change: (path: PathData) => PathData | null,
+): Edit<string[]> | null {
+  const changed = new Map<string, Record<string, unknown> | null>();
+  for (const found of handPaths(photo, ids)) {
+    const { path, back } = inPixels(found, frame);
+    const made = change(path);
+    if (!made) continue;
+    if (!made.length) {
+      changed.set(found.step.id, null);
+      continue;
+    }
+    const inBox = back(made);
+    if (!pathFits(inBox)) continue;
+    changed.set(found.step.id, refit(inBox, found.placement, frame));
+  }
+  if (!changed.size) return null;
+  const gone = [...changed].flatMap(([id, values]) => (values ? [] : [id]));
+  const steps = photo.steps.map((step) => {
+    const values = changed.get(step.id);
+    return values ? { ...step, values: { ...step.values, ...values } } : step;
+  });
+  const kept = [...changed.keys()].filter((id) => !gone.includes(id));
+  return {
+    label,
+    steps: withoutSteps({ ...photo, steps }, gone),
+    selection: kept.length
+      ? { kind: 'step', stepId: kept[0] }
+      : { kind: 'source' },
+    result: [...changed.keys()],
+  };
+}
+
+/**
+ * Illustrator's Path Eraser: what the drag passes over taken out of the
+ * path layers (shown and unlocked, or `ids`). A closed path opens where it
+ * is cut, an open one may fall in pieces, a path erased whole goes. One
+ * undo; the ids changed. Null when it passes over no path.
+ */
+export function erasePaths(
+  photo: PhotoDocument,
+  drag: PathDrag & { ids?: readonly string[] | null },
+  frame: Size,
+): Edit<string[]> | null {
+  const { points, short } = dragPixels(drag, frame);
+  const radius = (Math.max(0.05, drag.size) / 100) * short * 0.5;
+  return alongPaths(photo, frame, drag.ids, 'Erase path', (path) =>
+    erasePathAlong(path, points, radius),
+  );
+}
+
+/**
+ * Illustrator's Smooth tool: the points of the path layers the drag passes
+ * over made smooth, and those the curve can lose taken out while it keeps
+ * within a tolerance `smooth` sets (0 close, 100 the most; 50). One undo;
+ * the ids changed. Null when it changes nothing.
+ */
+export function smoothPaths(
+  photo: PhotoDocument,
+  drag: PathDrag & { smooth?: number; ids?: readonly string[] | null },
+  frame: Size,
+): Edit<string[]> | null {
+  const { points, short } = dragPixels(drag, frame);
+  const radius = (Math.max(0.05, drag.size) / 100) * short * 0.5;
+  const smooth = Math.min(100, Math.max(0, drag.smooth ?? 50));
+  const tolerance = 0.5 + (smooth / 100) * 0.02 * short;
+  return alongPaths(photo, frame, drag.ids, 'Smooth path', (path) =>
+    smoothPathAlong(path, points, radius, tolerance),
+  );
+}
+
+/**
+ * Illustrator's Join tool: a scrub over the gap between two open ends
+ * joins them (with a straight segment, or into one point where they meet);
+ * the two ends nearest where the scrub began and ended, of the path layers
+ * shown and unlocked, within the tool's size of it. Ends of one subpath
+ * close it. One undo; the path's id. Null when it is near fewer than two
+ * ends.
+ */
+export function joinAlong(
+  photo: PhotoDocument,
+  drag: PathDrag,
+  frame: Size,
+): Edit<string> | null {
+  const { points, short } = dragPixels(drag, frame);
+  if (!points.length) return null;
+  const reach = (Math.max(0.05, drag.size) / 100) * short * 0.5;
+  const near = (p: PathXY) =>
+    Math.min(...points.map((q) => Math.hypot(p.x - q.x, p.y - q.y)));
+  const ends = handPaths(photo).flatMap((found) => {
+    const { path } = inPixels(found, frame);
+    return openEnds(path).flatMap(({ subpath, end, point }) =>
+      near(point) <= reach
+        ? [{ stepId: found.step.id, subpath, end, at: point as PathXY }]
+        : [],
+    );
+  });
+  if (ends.length < 2) return null;
+  const nearest = (to: PathXY, but?: (typeof ends)[number]) =>
+    ends
+      .filter((each) => each !== but)
+      .reduce((best, each) =>
+        Math.hypot(each.at.x - to.x, each.at.y - to.y) <
+        Math.hypot(best.at.x - to.x, best.at.y - to.y)
+          ? each
+          : best,
+      );
+  const a = nearest(points[0]);
+  const b = nearest(points[points.length - 1], a);
+  const edit = joinPaths(photo, a, b, frame);
+  return edit && { ...edit, label: 'Join' };
 }
