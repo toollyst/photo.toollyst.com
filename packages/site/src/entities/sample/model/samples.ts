@@ -1556,74 +1556,75 @@ export const SAMPLES: readonly Sample[] = [
     kind: 'photos',
     title: msg('Shop photos on white'),
     request: msg(
-      'I sell handmade mugs online as Hearth & Glaze. These are three phone shots on my table at home. The marketplace wants square photos on pure white, the product about 85% of the frame. Make all three match, and set it up so I can do the next batch myself.',
+      "I sell handmade mugs online as Hearth & Glaze. These are three phone shots on my table at home. The marketplace wants square photos on pure white, the product about 85% of the frame. Make all three match, and set it up so I can do the next batch myself.",
     ),
-    width: 1080,
-    height: 360,
+    width: 2160,
+    height: 720,
     widest: 3.0,
+    compare: true,
     steps: [
       {
-        name: msg('The shots'),
+        name: msg("The shots"),
         say: msg(
-          'The three mugs opened, and a line-up sheet beside them that shows each listing photo as it changes: wood tables, a plant, a wall, all at different sizes.',
+          "The three mugs opened, and a line-up sheet beside them that shows each listing photo as it changes: wood tables, a plant, a wall, all at different sizes.",
         ),
-        tool: 'open_file, new_canvas, add_layer · image',
+        tool: "open_file, new_canvas, add_layer · image",
       },
       {
-        name: msg('Record: start'),
+        name: msg("Record: start"),
         say: msg(
-          "An action named 'Shop listing, white' starts recording on the speckled mug: every edit from here is kept as a step to play on other photos.",
+          "An action named 'Shop listing, white' starts recording on the speckled mug: every edit from here is kept as a step to play on the other photos and on the next batch.",
         ),
-        tool: 'actions',
+        tool: "actions",
       },
       {
-        name: msg('Onto white'),
+        name: msg("Onto white"),
         say: msg(
-          'The on-device model finds the mug and fills everything else with pure white; a soft contact shadow keeps it standing on the ground instead of floating.',
+          "The on-device model finds the mug, looking again up close since it is small in the shot, and fills everything else with pure white. Its edge is snapped to the photo's own edges and cleaned of the old background, so the rim and handle come out clean; a soft contact shadow keeps it standing.",
         ),
-        tool: 'add_layer · cutout',
+        tool: "add_layer · cutout",
       },
       {
-        name: msg('Square, 85%'),
+        name: msg("Square, 85%"),
         say: msg(
-          'Center subject makes the frame a square around the mug with a 10% margin on every side, standing on the bottom margin so every mug sits on the same line.',
+          "Center subject makes the frame a square around the mug with a 7.5% margin on every side, so the mug fills 85% of it, standing on the bottom margin so every mug sits on the same line.",
         ),
-        tool: 'add_layer · framing',
+        tool: "add_layer · framing",
       },
       {
-        name: msg('Sharp at full size'),
+        name: msg("Sharp at full size"),
         say: msg(
-          "Framed tight, this phone shot is only 1020 px square. Upscale 2× runs on the device and draws real glaze and speckle detail, so the 2000 px listing isn't a blurry stretch.",
+          "Framed tight, this phone shot is only 955 px square. Upscale 2× runs on the device and draws real glaze and speckle detail, so the 2000 px listing isn't a blur.",
         ),
-        tool: 'add_layer · upscale',
+        tool: "add_layer · upscale",
       },
       {
-        name: msg('Keep the action'),
+        name: msg("Keep the action"),
         say: msg(
-          'Recording stopped: the action keeps three steps, Cutout, Center subject and Upscale, on this device for every batch to come.',
+          "Recording stopped: the action keeps three steps, Cutout, Center subject and Upscale, on this device for every batch to come.",
         ),
-        tool: 'actions',
+        tool: "actions",
       },
       {
-        name: msg('Play it on the rest'),
+        name: msg("Play it on the rest"),
         say: msg(
-          'The action played on the floral and the black mug, each one edit you can undo. The model finds each mug, so the same three steps fit three different photos.',
+          "The action played on the floral and the black mug, each one edit you can undo. The model finds each mug, so the same three steps fit three different photos.",
         ),
-        tool: 'actions',
+        tool: "actions",
       },
       {
-        name: msg('Check the white'),
+        name: msg("Check the white"),
         say: msg(
-          'Measured, not eyeballed: the corners and edges of all three read #ffffff, 255 255 255, and the shadow fades out before the bottom edge, so the marketplace sees pure white.',
+          "Measured, not eyeballed: every corner and side of all three reads #ffffff, 255 255 255. Only the middle of the bottom edge reads 254, where the soft shadow under the mug fades out, which marketplaces allow.",
         ),
-        tool: 'sample',
+        tool: "sample",
       },
       {
-        name: msg('Listing files'),
+        name: msg("Listing files"),
         say: msg(
-          'Exported the three mugs the same way: 2000 × 2000 JPEG, sRGB, sharpened for screen, named hearth-glaze-01 to 03, in one ZIP.',
+          "Exported the three mugs the same way: 2000 × 2000 JPEG, sRGB, sharpened for screen, named hearth-glaze-01 to 03, in one ZIP.",
         ),
-        tool: 'export_photos',
+        tool: "export_photos",
       },
     ],
   },

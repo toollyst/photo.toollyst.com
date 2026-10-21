@@ -785,17 +785,17 @@ export const site: Messages = {
   'The three mugs opened, and a line-up sheet beside them that shows each listing photo as it changes: wood tables, a plant, a wall, all at different sizes.':
     '머그 세 장을 열고, 그 옆에 상품 사진마다 바뀌는 모습을 보여 주는 정리 시트를 둡니다. 나무 테이블, 화분, 벽이 보이고 크기도 모두 다릅니다.',
   'Record: start': '기록: 시작',
-  "An action named 'Shop listing, white' starts recording on the speckled mug: every edit from here is kept as a step to play on other photos.":
-    "점무늬 머그에서 '상품 사진, 흰 배경'이라는 액션의 기록을 시작합니다. 여기부터의 모든 편집이 다른 사진에서 재생할 단계로 남습니다.",
+  "An action named 'Shop listing, white' starts recording on the speckled mug: every edit from here is kept as a step to play on the other photos and on the next batch.":
+    "점무늬 머그에서 '상품 사진, 흰 배경'이라는 액션의 기록을 시작합니다. 여기부터의 모든 편집이 다른 사진과 다음 묶음에서 재생할 단계로 남습니다.",
   'Onto white': '흰 배경으로',
-  'The on-device model finds the mug and fills everything else with pure white; a soft contact shadow keeps it standing on the ground instead of floating.':
-    '기기의 모델이 머그를 찾아 나머지를 모두 순백으로 채웁니다. 부드러운 바닥 그림자가 머그를 떠 있지 않고 바닥에 서 있게 합니다.',
+  "The on-device model finds the mug, looking again up close since it is small in the shot, and fills everything else with pure white. Its edge is snapped to the photo's own edges and cleaned of the old background, so the rim and handle come out clean; a soft contact shadow keeps it standing.":
+    '기기의 모델이 머그를 찾습니다. 사진 속에서 작으니 가까이 한 번 더 보고, 나머지를 모두 순백으로 채웁니다. 가장자리를 사진의 실제 경계에 맞추고 예전 배경의 흔적을 지워 테두리와 손잡이가 깔끔하고, 부드러운 바닥 그림자가 머그를 서 있게 합니다.',
   'Square, 85%': '정사각형, 85%',
-  'Center subject makes the frame a square around the mug with a 10% margin on every side, standing on the bottom margin so every mug sits on the same line.':
-    '피사체 가운데에 레이어가 머그 둘레로 모든 변에 10% 여백을 둔 정사각형 화면을 만들고, 아래 여백 위에 세워 모든 머그가 같은 선에 놓이게 합니다.',
+  'Center subject makes the frame a square around the mug with a 7.5% margin on every side, so the mug fills 85% of it, standing on the bottom margin so every mug sits on the same line.':
+    '피사체 가운데에 레이어가 머그 둘레로 모든 변에 7.5% 여백을 둔 정사각형 화면을 만들어 머그가 화면의 85%를 채우고, 아래 여백 위에 세워 모든 머그가 같은 선에 놓이게 합니다.',
   'Sharp at full size': '원래 크기에서도 선명하게',
-  "Framed tight, this phone shot is only 1020 px square. Upscale 2× runs on the device and draws real glaze and speckle detail, so the 2000 px listing isn't a blurry stretch.":
-    '꽉 맞춰 자르니 이 휴대폰 사진은 1020 px 정사각형뿐입니다. 기기에서 도는 2× 업스케일이 유약과 점무늬의 디테일을 실제로 그려 내므로, 2000 px 상품 사진이 흐릿하게 늘린 그림이 되지 않습니다.',
+  "Framed tight, this phone shot is only 955 px square. Upscale 2× runs on the device and draws real glaze and speckle detail, so the 2000 px listing isn't a blur.":
+    '꽉 맞춰 자르니 이 휴대폰 사진은 955 px 정사각형뿐입니다. 기기에서 도는 2× 업스케일이 유약과 점무늬의 디테일을 실제로 그려 내므로, 2000 px 상품 사진이 흐릿하지 않습니다.',
   'Keep the action': '액션 저장',
   'Recording stopped: the action keeps three steps, Cutout, Center subject and Upscale, on this device for every batch to come.':
     '기록을 멈췄습니다. 액션에는 배경 제거, 피사체 가운데에, 업스케일의 세 단계가 남아, 앞으로의 모든 묶음을 위해 이 기기에 저장됩니다.',
@@ -803,8 +803,8 @@ export const site: Messages = {
   'The action played on the floral and the black mug, each one edit you can undo. The model finds each mug, so the same three steps fit three different photos.':
     '꽃무늬 머그와 검은 머그에 액션을 재생했습니다. 각각 되돌릴 수 있는 편집 하나입니다. 모델이 머그마다 찾으므로 같은 세 단계가 서로 다른 세 사진에 맞습니다.',
   'Check the white': '흰색 확인',
-  'Measured, not eyeballed: the corners and edges of all three read #ffffff, 255 255 255, and the shadow fades out before the bottom edge, so the marketplace sees pure white.':
-    '눈대중이 아니라 재서 봤습니다. 세 장 모두 모서리와 가장자리가 #ffffff, 255 255 255이고, 그림자는 아래 가장자리에 닿기 전에 사라지므로 마켓에서는 순백으로 보입니다.',
+  'Measured, not eyeballed: every corner and side of all three reads #ffffff, 255 255 255. Only the middle of the bottom edge reads 254, where the soft shadow under the mug fades out, which marketplaces allow.':
+    '눈대중이 아니라 재서 봤습니다. 세 장 모두 모든 모서리와 변이 #ffffff, 255 255 255입니다. 아래 변의 가운데만 254인데, 머그 아래 부드러운 그림자가 사라지는 자리이고 마켓에서 허용됩니다.',
   'Listing files': '상품 사진 파일',
   'Exported the three mugs the same way: 2000 × 2000 JPEG, sRGB, sharpened for screen, named hearth-glaze-01 to 03, in one ZIP.':
     '머그 세 장을 같은 방식으로 내보냈습니다. 2000 × 2000 JPEG, sRGB, 화면용 선명하게, 이름은 hearth-glaze-01부터 03까지, ZIP 하나에 담았습니다.',
