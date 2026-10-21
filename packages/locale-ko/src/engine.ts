@@ -2442,8 +2442,8 @@ export const engine: Messages = {
   'More fills and outlines on the letters, each with its own paint, opacity and blend mode, over its own or behind them; the top one is drawn last. Widths and moves are % of the font size.':
     '글자에 칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있고 원래 것 위나 뒤에 놓입니다. 목록의 맨 위가 마지막에 그려집니다. 두께와 이동은 글자 크기의 %입니다.',
   // layers/live-effects.ts: Illustrator's live effects and Envelope Distort
-  'Live effects on the outline, in order: offset, roughen, zig zag, pucker and bloat, twist, tweak, free distort, round corners, scribble, transform with copies. Lengths are % of the photo’s shorter side.':
-    '윤곽에 차례로 거는 라이브 효과입니다. 패스 이동, 거칠게 하기, 지그재그, 오목과 볼록, 비틀기, 흔들기, 자유 왜곡, 둥근 모서리, 낙서, 복사본이 있는 변형이 있습니다. 길이는 사진 짧은 변의 %입니다.',
+  'Live effects on the outline, in order: offset, roughen, zig zag, pucker and bloat, twist, tweak, free distort, round corners, scribble, convert to shape, transform with copies. Lengths are % of the photo’s shorter side.':
+    '윤곽에 차례로 거는 라이브 효과입니다. 패스 이동, 거칠게 하기, 지그재그, 오목과 볼록, 비틀기, 흔들기, 자유 왜곡, 둥근 모서리, 낙서, 모양으로 변환, 복사본이 있는 변형이 있습니다. 길이는 사진 짧은 변의 %입니다.',
   'Bends it as a whole, as Illustrator’s Envelope Distort does, with a style or a mesh. It stays vector artwork you can edit.':
     '일러스트레이터의 둘러싸기 왜곡처럼 스타일이나 메시로 전체를 휩니다. 그대로 고칠 수 있는 벡터로 남습니다.',
   Mesh: '메시',

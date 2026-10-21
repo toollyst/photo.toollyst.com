@@ -942,7 +942,7 @@ const EDITS: readonly Feature[] = [
     id: 'text-effects',
     name: 'Effects',
     description:
-      'Live effects on the letters’ outline: offset, roughen, zig zag, pucker and bloat, twist, tweak, free distort, round corners, scribble, transform with copies. The text stays text.',
+      'Live effects on the letters’ outline: offset, roughen, zig zag, pucker and bloat, twist, tweak, free distort, round corners, scribble, convert to shape, transform with copies. The text stays text.',
     on: 'text',
     group: 'type',
     use: 'bar',
@@ -952,7 +952,7 @@ const EDITS: readonly Feature[] = [
     id: 'live-effects',
     name: 'Effects',
     description:
-      'Live effects on the outline: offset, roughen, zig zag, pucker and bloat, twist, tweak, free distort, round corners, scribble, transform with copies.',
+      'Live effects on the outline: offset, roughen, zig zag, pucker and bloat, twist, tweak, free distort, round corners, scribble, convert to shape, transform with copies.',
     on: 'shape',
     group: 'path',
     use: 'bar',

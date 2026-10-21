@@ -548,3 +548,94 @@ describe('Scribble', () => {
     expect(scaled).toMatchObject({ width: 0.8, spacing: 4, angle: 0 });
   });
 });
+
+describe('Convert to Shape', () => {
+  const star: PathData = [
+    {
+      closed: true,
+      points: [
+        { x: 10, y: 0 },
+        { x: 13, y: 7 },
+        { x: 20, y: 8 },
+        { x: 14, y: 13 },
+        { x: 16, y: 20 },
+        { x: 10, y: 16 },
+        { x: 4, y: 20 },
+        { x: 6, y: 13 },
+        { x: 0, y: 8 },
+        { x: 7, y: 7 },
+      ],
+    },
+  ];
+
+  it('draws a rectangle round the outline, wider and taller by the extra', () => {
+    const [box] = applyVectorEffects(star, [
+      effect({ type: 'shape', shape: 'rect', extraWidth: 4, extraHeight: 2 }),
+    ]);
+    expect(box).toHaveLength(1);
+    expect(box[0].points).toHaveLength(4);
+    expect(boundsOf(box)).toMatchObject({
+      left: -2,
+      top: -1,
+      right: 22,
+      bottom: 21,
+    });
+    expect(areaOf(box)).toBeCloseTo(24 * 22, 6);
+  });
+
+  it('rounds the rectangle’s corners, or draws an ellipse in its bounds', () => {
+    const [rounded] = applyVectorEffects(star, [
+      effect({
+        type: 'shape',
+        shape: 'rounded',
+        extraWidth: 0,
+        extraHeight: 0,
+        radius: 4,
+      }),
+    ]);
+    // A 20 square less four corners' slivers (4² less a quarter circle).
+    expect(areaOf(rounded)).toBeCloseTo(400 - 4 * (16 - Math.PI * 4), 0);
+    expect(boundsOf(rounded)).toMatchObject({ left: 0, top: 0 });
+    const [ellipse] = applyVectorEffects(star, [
+      effect({
+        type: 'shape',
+        shape: 'ellipse',
+        extraWidth: 0,
+        extraHeight: 0,
+      }),
+    ]);
+    expect(areaOf(ellipse)).toBeCloseTo(Math.PI * 100, 0);
+    expect(boundsOf(ellipse).right).toBeCloseTo(20, 6);
+  });
+
+  it('shrinks with a negative extra, and draws nothing past nothing', () => {
+    const [smaller] = applyVectorEffects(square(20), [
+      effect({
+        type: 'shape',
+        shape: 'rect',
+        extraWidth: -10,
+        extraHeight: -10,
+      }),
+    ]);
+    expect(boundsOf(smaller)).toMatchObject({ left: 5, right: 15 });
+    const gone = applyVectorEffects(square(20), [
+      effect({ type: 'shape', shape: 'rect', extraWidth: -30, extraHeight: 0 }),
+    ]);
+    expect(gone).toEqual([]);
+  });
+
+  it('is a shape by default, and keeps its pixels when the picture is resized', () => {
+    expect(effect({ type: 'shape' })).toMatchObject({
+      shape: 'rect',
+      extraWidth: 2,
+      extraHeight: 2,
+      radius: 1,
+    });
+    const [scaled] = scaleEffects([effect({ type: 'shape' })], 2);
+    expect(scaled).toMatchObject({
+      extraWidth: 4,
+      extraHeight: 4,
+      radius: 2,
+    });
+  });
+});

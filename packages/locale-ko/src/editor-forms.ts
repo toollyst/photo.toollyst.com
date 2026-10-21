@@ -46,6 +46,7 @@ export const editorForms: Messages = {
   Tweak: '흔들기',
   'Free distort': '자유 왜곡',
   Scribble: '낙서',
+  'Convert to shape': '모양으로 변환',
   '{columns} × {rows} points': '점 {columns} × {rows}개',
   '1 face painted': '칠한 면 1개',
   '{count} faces painted': '칠한 면 {count}개',

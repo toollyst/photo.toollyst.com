@@ -713,6 +713,7 @@ const EFFECT_NAMES: Record<VectorEffectType, string> = {
   tweak: msg('Tweak'),
   'free-distort': msg('Free distort'),
   scribble: msg('Scribble'),
+  shape: msg('Convert to shape'),
 };
 
 /**

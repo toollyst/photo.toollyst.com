@@ -7,6 +7,7 @@ import {
   scaleAffine,
   translateAffine,
 } from './affine';
+import { ellipsePath } from './line-tools';
 import { type Cubic, cubicAt, reverseSubpath, segmentOf } from './path-edit';
 import { polylineOf } from './path-walk';
 import { between, heading, lengthTable, tAt } from './stroke-outline';
@@ -24,8 +25,8 @@ import {
 /*
  * Illustrator's live effects on a vector outline (Effect › Path › Offset
  * Path, Effect › Distort & Transform: Roughen, Zig Zag, Pucker & Bloat,
- * Twist, Tweak, Free Distort, Transform, and Stylize › Round Corners and
- * Scribble): each a pure map from an
+ * Twist, Tweak, Free Distort, Transform, Stylize › Round Corners and
+ * Scribble, and Convert to Shape): each a pure map from an
  * outline to outlines, applied in order when a shape or path is drawn, so
  * the canvas, SVG, PDF and Outline stroke all draw the same. The outline
  * comes in units of 1% of the picture's shorter side, the effects' lengths
@@ -53,6 +54,7 @@ export const VECTOR_EFFECT_TYPES = [
   'tweak',
   'free-distort',
   'scribble',
+  'shape',
 ] as const;
 export type VectorEffectType = (typeof VECTOR_EFFECT_TYPES)[number];
 
@@ -182,6 +184,22 @@ export type ScribbleEffect = Shown & {
   seed: number;
 };
 
+/** The shapes Convert to Shape makes. */
+export const EFFECT_SHAPES = ['rect', 'rounded', 'ellipse'] as const;
+
+/**
+ * Convert to Shape: the outline as a rectangle, a rounded rectangle
+ * (`radius`) or an ellipse round its bounds, `extraWidth` and
+ * `extraHeight` wider and taller (each way half; below 0, smaller).
+ */
+export type ShapeEffect = Shown & {
+  type: 'shape';
+  shape: (typeof EFFECT_SHAPES)[number];
+  extraWidth: number;
+  extraHeight: number;
+  radius: number;
+};
+
 export type VectorEffect =
   | OffsetEffect
   | RoughenEffect
@@ -192,7 +210,8 @@ export type VectorEffect =
   | TransformEffect
   | TweakEffect
   | FreeDistortEffect
-  | ScribbleEffect;
+  | ScribbleEffect
+  | ShapeEffect;
 
 /** One value of an effect: a number in a range, a choice, or a switch. */
 export type EffectField =
@@ -506,6 +525,17 @@ export const EFFECT_FIELDS: Record<
       about: 'Another number, other random variation.',
     },
   },
+  shape: {
+    shape: {
+      kind: 'choice',
+      options: EFFECT_SHAPES,
+      default: 'rect',
+      about: 'A rectangle, a rounded rectangle or an ellipse.',
+    },
+    extraWidth: length(-100, 100, 2, 'How much wider than the outline.'),
+    extraHeight: length(-100, 100, 2, 'How much taller than the outline.'),
+    radius: length(0, 50, 1, 'A rounded rectangle’s corners.'),
+  },
 };
 
 /** How many effects one outline takes. */
@@ -614,6 +644,7 @@ function isNoEffect(effect: VectorEffect): boolean {
         !effect.bottomLeftY
       );
     case 'scribble':
+    case 'shape':
       return false;
   }
 }
@@ -1656,6 +1687,41 @@ function band(line: Subpath, half: number): Subpath[] {
   );
 }
 
+/* ---------- Convert to Shape ---------- */
+
+function convertToShape(path: PathData, effect: ShapeEffect): PathData {
+  // The bounds of what is drawn, not of its handles.
+  const step = stepFor(path);
+  const drawn = path.flatMap((subpath) => flatten(subpath, step) ?? []);
+  if (!drawn.length) return [];
+  const xs = drawn.map((point) => point.x);
+  const ys = drawn.map((point) => point.y);
+  const left = Math.min(...xs) - effect.extraWidth / 2;
+  const top = Math.min(...ys) - effect.extraHeight / 2;
+  const width = Math.max(...xs) - Math.min(...xs) + effect.extraWidth;
+  const height = Math.max(...ys) - Math.min(...ys) + effect.extraHeight;
+  if (!(width > 0 && height > 0)) return [];
+  if (effect.shape === 'ellipse') {
+    return [
+      ellipsePath(left + width / 2, top + height / 2, width / 2, height / 2),
+    ];
+  }
+  const box: PathData = [
+    {
+      closed: true,
+      points: [
+        { x: left, y: top },
+        { x: left + width, y: top },
+        { x: left + width, y: top + height },
+        { x: left, y: top + height },
+      ],
+    },
+  ];
+  return effect.shape === 'rounded' && effect.radius > 0
+    ? roundCorners(box, effect.radius, 'round', [])
+    : box;
+}
+
 /* ---------- The effects in order ---------- */
 
 /** One piece through one effect that keeps it one piece. */
@@ -1684,6 +1750,8 @@ function reshaped(
       return freeDistort(piece, effect);
     case 'scribble':
       return scribble(piece, effect, fillRule);
+    case 'shape':
+      return convertToShape(piece, effect);
   }
 }
 
