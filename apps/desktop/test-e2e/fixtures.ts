@@ -69,6 +69,8 @@ export const test = base.extend<{
           PHOTO_DESKTOP_USER_DATA: options.dataFolder ?? dataFolder,
           PHOTO_DESKTOP_MCP_PORT: String(mcpPort),
           PHOTO_DESKTOP_NO_UPDATES: '1',
+          // No window on screen; PHOTO_DESKTOP_HIDDEN=0 to watch.
+          PHOTO_DESKTOP_HIDDEN: process.env.PHOTO_DESKTOP_HIDDEN ?? '1',
           ...options.env,
         },
       });

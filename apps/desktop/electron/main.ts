@@ -30,6 +30,7 @@ import {
 
 import { MCP_PORT, startAgents } from './agents';
 import { CHANNELS } from './channels';
+import { HIDDEN } from './hidden';
 import { PROJECT_EXTENSION, pathsIn, startOpenFiles } from './open-files';
 
 const SCHEME = 'app';
@@ -256,9 +257,10 @@ function createWindow() {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      backgroundThrottling: !HIDDEN,
     },
   });
-  main.once('ready-to-show', () => main?.show());
+  if (!HIDDEN) main.once('ready-to-show', () => main?.show());
   main.on('closed', () => {
     main = null;
   });
@@ -284,6 +286,7 @@ function showWindow() {
     createWindow();
     return;
   }
+  if (HIDDEN) return;
   if (main.isMinimized()) main.restore();
   main.show();
   main.focus();
@@ -446,6 +449,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(() => {
+    if (HIDDEN) app.dock?.hide();
     serveBuild();
     handleBridge();
     const chooseFiles = () => void openFiles.choose();

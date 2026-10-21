@@ -7,7 +7,7 @@
 1. desktop 앱을 빌드합니다: `pnpm --filter @photo/desktop build`.
 2. 세션을 엽니다(샌드박스 밖, VS Code에서는 `ELECTRON_RUN_AS_NODE`를 지움):
    `env -u ELECTRON_RUN_AS_NODE pnpm --filter @photo/desktop exec playwright test -c samples/playwright.config.ts`
-   앱이 새 데이터 폴더로 뜨고 "Claude Code"가 Make changes로 짝지어지며, `apps/desktop/samples/out/files`를 쓸 수 있게 됩니다. 접속 정보는 `out/session.json`. `out/stop` 파일을 만들면 세션이 끝납니다.
+   앱이 새 데이터 폴더로 뜨고 "Claude Code"가 Make changes로 짝지어지며, `apps/desktop/samples/out/files`를 쓸 수 있게 됩니다. 접속 정보는 `out/session.json`. `out/stop` 파일을 만들면 세션이 끝납니다. 앱은 화면에 창도 Dock 아이콘도 없이 돕니다(`PHOTO_DESKTOP_HIDDEN`, 기록의 그림은 화면이 아니라 앱의 렌더에서 옴). 창을 보려면 `PHOTO_DESKTOP_HIDDEN=0`. desktop E2E도 같습니다.
 3. 원본 사진을 `out/files`에 둡니다(출처는 `../assets/CREDITS.md`).
 4. 에이전트(Claude Code)가 `apps/desktop/samples/photo.mjs`로 일합니다:
    - `call <tool> [json]`: 그냥 부름(읽기, 둘러보기). 그림은 파일로 저장되고 경로가 나옴.

@@ -11,6 +11,8 @@ import { basename, dirname, extname, isAbsolute, join, sep } from 'node:path';
 import type { AgentFile } from '@photo/platform';
 import { type BrowserWindow, dialog } from 'electron';
 
+import { HIDDEN } from './hidden';
+
 /** Larger than any photo the editor takes; never read into memory. */
 const MAX_READ = 512 * 1024 * 1024;
 
@@ -73,7 +75,7 @@ export function createAgentFiles({
 
   const owner = () => {
     const shown = window();
-    if (shown) {
+    if (shown && !HIDDEN) {
       if (shown.isMinimized()) shown.restore();
       shown.show();
       shown.focus();
