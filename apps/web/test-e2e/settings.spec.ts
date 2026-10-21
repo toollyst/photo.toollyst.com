@@ -218,7 +218,7 @@ test('On this device lists the models; one can go, a failed download says so', a
   const dialog = await openSettings(page, 'On this device');
   const models = dialog.getByRole('list', { name: 'Models' });
   await expect(models).toHaveAttribute('aria-busy', 'false');
-  await expect(models.getByRole('listitem')).toHaveCount(10);
+  await expect(models.getByRole('listitem')).toHaveCount(12);
   const remove = models.getByRole('listitem').filter({ hasText: /^Remove/ });
   await expect(remove).toContainText('Big LaMa (512) · Apache-2.0');
   await expect(remove).toContainText('On device');
