@@ -1343,6 +1343,16 @@ const EDITS: readonly Feature[] = [
       makeWithTopObject(photo, several) !== null,
   },
   {
+    id: 'live-blend',
+    name: 'Blend',
+    description:
+      'Steps between two shapes, paths or texts, made again whenever either changes: smooth color, a number of steps or one every so far, along a straight way or a path.',
+    on: 'several',
+    group: 'arrange',
+    use: 'edit',
+    applies: (_photo, { several = [] }) => several.length === 2,
+  },
+  {
     id: 'make-live-paint',
     name: 'Make live paint',
     description:

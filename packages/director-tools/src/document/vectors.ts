@@ -13,11 +13,14 @@ import {
   tool,
 } from '@photo/director-mcp';
 import {
+  type BlendSpacing,
   blendSteps,
+  changeLiveBlend,
   combineFlow,
   createGradientMesh,
   type Edit,
   editPathPoints,
+  endLiveBlend,
   expandAppearance,
   expandLivePaint,
   type Flow,
@@ -28,8 +31,10 @@ import {
   isLivePaintStep,
   joinPaths,
   knifeFlow,
+  liveBlendOf,
   MAX_BLEND_STEPS,
   MAX_EXPANDED_FACES,
+  makeLiveBlend,
   makeLivePaint,
   makeWithTopObject,
   offsetFlow,
@@ -688,32 +693,118 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'blend',
       title: 'Blend two shapes',
       description:
-        'Illustrator’s Blend: count steps between two shapes, paths or texts (boxes, colors, strokes, outlines eased), just above `from` on its layer. Different shapes blend as paths when their points line up. Returns the new stepIds.',
+        'Illustrator’s Blend: count steps between two shapes, paths or texts (boxes, colors, strokes, outlines eased), just above `from` on its layer. Different shapes blend as paths when their points line up. With `live`, a live blend: its steps made again whenever an end (or its spine) changes; then change, release, expand or reverse one by any of its stepIds as `from`. Returns the stepIds of its steps.',
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
           photoId: PhotoId,
-          from: z.string().min(1).describe('stepId to start from.'),
-          to: z.string().min(1).describe('stepId to end at.'),
+          from: z
+            .string()
+            .min(1)
+            .describe(
+              'stepId to start from; for a live blend’s action, any of its steps.',
+            ),
+          to: z.string().min(1).nullable().describe('stepId to end at.'),
           count: z
             .number()
             .int()
             .min(1)
             .max(MAX_BLEND_STEPS)
-            .describe('Steps between them.'),
+            .nullable()
+            .describe('Steps between them (spacing steps).'),
+          live: z
+            .object({
+              action: z
+                .enum(['make', 'change', 'release', 'expand', 'reverse'])
+                .optional()
+                .describe('make (the default): a new live blend from, to.'),
+              spacing: z
+                .enum(['smooth', 'steps', 'distance'])
+                .optional()
+                .describe(
+                  'smooth: as many as the colors need; steps: count; distance: one every `every`.',
+                ),
+              every: z
+                .number()
+                .min(0.1)
+                .max(100)
+                .optional()
+                .describe('distance: % of the shorter side.'),
+              spine: z
+                .string()
+                .min(1)
+                .nullable()
+                .optional()
+                .describe(
+                  'A path layer’s stepId the steps lie along (Replace Spine, hidden); null: straight.',
+                ),
+              orient: z
+                .enum(['page', 'path'])
+                .optional()
+                .describe('Along the spine, turned with it (path) or not.'),
+            })
+            .nullish()
+            .describe('A live blend, and what to do with it.'),
         })
         .describe('What to blend.'),
-      run: async ({ photoId, from, to, count }, context) => {
+      run: async ({ photoId, from, to, count, live }, context) => {
         const { frame } = photoOf(deps, context, photoId).photo;
+        const spacing = (): BlendSpacing | undefined =>
+          live?.spacing === 'smooth'
+            ? { kind: 'smooth' }
+            : live?.spacing === 'distance'
+              ? { kind: 'distance', every: live.every ?? 5 }
+              : live?.spacing === 'steps' || count
+                ? { kind: 'steps', count: count ?? 3 }
+                : undefined;
+        const action = live?.action ?? 'make';
         return edit(
           context,
           photoId,
-          (document) => blendSteps(document, { from, to, count, frame }),
-          (_after, made) => ({ stepIds: made.result }),
+          (document) => {
+            if (live && action !== 'make') {
+              if (!liveBlendOf(document, from)) {
+                throw new Error(`${from} is in no live blend.`);
+              }
+              if (action === 'release' || action === 'expand') {
+                return endLiveBlend(document, from, action);
+              }
+              const given = spacing();
+              return changeLiveBlend(
+                document,
+                from,
+                {
+                  ...(given ? { spacing: given } : {}),
+                  ...(live.spine !== undefined ? { spine: live.spine } : {}),
+                  ...(live.orient ? { orient: live.orient } : {}),
+                  ...(action === 'reverse' ? { reverse: true } : {}),
+                },
+                frame,
+              );
+            }
+            if (!to) throw new Error('Give `to`, the stepId to end at.');
+            if (!live) {
+              return blendSteps(document, {
+                from,
+                to,
+                count: count ?? 3,
+                frame,
+              });
+            }
+            return makeLiveBlend(document, {
+              from,
+              to,
+              spacing: spacing() ?? { kind: 'smooth' },
+              ...(live.spine ? { spine: live.spine } : {}),
+              ...(live.orient ? { orient: live.orient } : {}),
+              frame,
+            });
+          },
+          (_after, made) => ({ stepIds: made.result as string[] }),
           {
             unchanged:
-              'They can’t blend: give two shapes, paths or texts (get_photo ids); a shape and a text, or outlines whose points don’t line up, don’t.',
+              'They can’t blend: give two shapes, paths or texts (get_photo ids); a shape and a text, or outlines whose points don’t line up, don’t. A spine must be a path layer.',
           },
         );
       },

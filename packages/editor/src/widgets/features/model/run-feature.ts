@@ -254,7 +254,9 @@ import {
   intertwineShapes,
   joinWithScrub,
   knifeShapes,
+  type LiveBlendInput,
   liquifyPathLayers,
+  liveBlend,
   offsetShape,
   outlineStroke,
   puppetWarpShapes,
@@ -693,6 +695,7 @@ export type FeatureInputs = {
   arrange: { how: Arrangement; options?: ArrangeOptions };
   combine: { op: PathOp | PathfinderOp };
   'make-live-paint': undefined;
+  'live-blend': LiveBlendInput | undefined;
   'make-with-top-object': undefined;
   merge: undefined;
   'copy-to-all': undefined;
@@ -1327,6 +1330,12 @@ const RUNNERS: Runners = {
   'make-with-top-object': (context) => {
     const ids = severalOf(context);
     return edit(context.photo.id, (now) => makeWithTopObject(now, ids));
+  },
+  'live-blend': (context, input) => {
+    const [from, to] = severalOf(context);
+    const given = input ?? { from, to };
+    if (!given.from) throw new Error('Select the two shapes to blend first.');
+    return liveBlend(context.photo.id, given);
   },
   'make-live-paint': (context) => {
     const ids = severalOf(context);

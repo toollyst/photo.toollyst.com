@@ -98,7 +98,7 @@ export function blendValue(a: unknown, b: unknown, t: number): unknown {
 }
 
 /** The two steps' values as one kind can hold, or null when they can't blend. */
-function blendable(
+export function blendable(
   a: Step,
   b: Step,
   frame: Size,

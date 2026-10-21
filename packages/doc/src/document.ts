@@ -13,6 +13,7 @@ import type {
 } from '@photo/engine';
 
 import type { ScreenScale } from './export-settings';
+import type { LiveBlend } from './live-blend';
 
 /** One engine layer on a photo (`layer:<kind>`) and its values. */
 export type Step = ToolRequest & {
@@ -202,6 +203,8 @@ export type DocumentLayout = {
   sliceScales?: ScreenScale[];
   /** Where the light of layer effects using it comes from (Photoshop's Global Light); 120° at 30° when none. */
   light?: { angle: number; altitude: number };
+  /** Illustrator's live blends: the steps between two ends, made again when either changes. */
+  blends?: LiveBlend[];
 };
 
 /**

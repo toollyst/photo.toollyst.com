@@ -423,6 +423,20 @@ const CAPABILITIES: {
     names: ['from', 'to', 'count'],
   },
   {
+    what: 'Illustrator’s live Blend: spacing, spine, release and expand',
+    tool: 'blend',
+    names: [
+      'live',
+      '"smooth"',
+      '"distance"',
+      'spine',
+      '"path"',
+      '"release"',
+      '"expand"',
+      '"reverse"',
+    ],
+  },
+  {
     what: 'define a pattern from the selection or a layer',
     tool: 'define_pattern',
     names: ['from', 'into'],

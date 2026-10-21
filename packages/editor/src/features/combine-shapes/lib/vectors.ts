@@ -1,11 +1,15 @@
 import {
+  type BlendSpacing,
   blendSteps,
+  changeLiveBlend,
   editPathPoints,
+  endLiveBlend,
   erasePaths,
   joinAlong,
   joinPaths,
   type LiquifyDrag,
   liquifyPaths,
+  makeLiveBlend,
   type PathDrag,
   type PathPointEdit,
   smoothPaths,
@@ -171,6 +175,58 @@ export function smoothPathLayers(
     .getState()
     .edit(photoId, (now) => smoothPaths(now, drag, layerFrame(now)));
   return done ?? null;
+}
+
+/** What a live blend is made of, or what is done to one (by any of its steps as `from`). */
+export type LiveBlendInput = {
+  from: string;
+  to?: string;
+  action?: 'make' | 'change' | 'release' | 'expand' | 'reverse';
+  spacing?: BlendSpacing;
+  spine?: string | null;
+  orient?: 'page' | 'path';
+};
+
+/**
+ * Illustrator's live Blend: made between `from` and `to` (its steps made
+ * again when either changes), or changed, released, expanded or reversed.
+ * The ids of its steps; null when they can't blend or nothing changes.
+ */
+export function liveBlend(
+  photoId: string,
+  { from, to, action = 'make', spacing, spine, orient }: LiveBlendInput,
+): string[] | null {
+  return (
+    usePhotoStore.getState().edit(photoId, (now) => {
+      const frame = layerFrame(now);
+      if (action === 'release' || action === 'expand') {
+        return endLiveBlend(now, from, action);
+      }
+      if (action === 'make') {
+        return to
+          ? makeLiveBlend(now, {
+              from,
+              to,
+              spacing: spacing ?? { kind: 'smooth' },
+              ...(spine ? { spine } : {}),
+              ...(orient ? { orient } : {}),
+              frame,
+            })
+          : null;
+      }
+      return changeLiveBlend(
+        now,
+        from,
+        {
+          ...(spacing ? { spacing } : {}),
+          ...(spine !== undefined ? { spine } : {}),
+          ...(orient ? { orient } : {}),
+          ...(action === 'reverse' ? { reverse: true } : {}),
+        },
+        frame,
+      );
+    }) ?? null
+  );
 }
 
 /** Illustrator's Liquify tools: the shapes and paths a drag of the brush reaches moved by it (a shape made a path). The ids changed; null when it reaches none. */

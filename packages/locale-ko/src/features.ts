@@ -367,6 +367,9 @@ export const features: Messages = {
   'A scrub between two open ends of paths joins them.':
     '패스의 열린 두 끝 사이를 문지르면 둘을 잇습니다.',
   'Liquify tools': '유동화 도구',
+  Blend: '블렌드',
+  'Steps between two shapes, paths or texts, made again whenever either changes: smooth color, a number of steps or one every so far, along a straight way or a path.':
+    '두 모양·패스·글자 사이의 단계입니다. 어느 한쪽이 바뀌면 다시 만들어지고, 매끄러운 색상·단계 수·간격으로, 곧은 길이나 패스를 따라 놓입니다.',
   'Illustrator’s Warp, Twirl, Pucker, Bloat, Scallop, Crystallize and Wrinkle: a brush that pushes, turns, draws in, pushes out or crumples the shapes and paths it passes over.':
     '일러스트레이터의 뒤틀기·돌리기·오목·볼록·조개·수정화·주름 도구입니다. 브러시가 지나가는 모양과 패스를 밀고, 돌리고, 오므리고, 부풀리고, 구깁니다.',
   Shaper: '셰이퍼',

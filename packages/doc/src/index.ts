@@ -482,6 +482,15 @@ export {
 export { drawLines, type LineToolInput } from './line-tools';
 export { changeList, type ListChange } from './list-change';
 export {
+  type BlendSpacing,
+  blendValues,
+  changeLiveBlend,
+  endLiveBlend,
+  type LiveBlend,
+  liveBlendOf,
+  makeLiveBlend,
+} from './live-blend';
+export {
   type EffectsChange,
   editEffects,
   envelopeDistort,

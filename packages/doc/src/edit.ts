@@ -22,6 +22,7 @@ import type {
   StepGroup,
 } from './document';
 import { withGlobalLight } from './global-light';
+import { withLiveBlends } from './live-blend';
 import {
   BOARD_TOOL,
   boardsFirst,
@@ -132,15 +133,18 @@ export function settle(
   const steps = boardsFirst(together(inZoneOrder(edit.steps), next), next);
   const groups = liveGroups(next, steps);
   const area = edit.area === undefined ? photo.area : edit.area;
-  return withGlobalLight(photo, {
-    steps,
-    groups,
-    selection: validSelection(edit.selection, steps, groups),
-    ...(area ? { area } : {}),
-    ...keptOf(
-      Object.fromEntries(KEPT.map((key) => [key, edit[key] ?? photo[key]])),
-    ),
-  });
+  return withLiveBlends(
+    photo,
+    withGlobalLight(photo, {
+      steps,
+      groups,
+      selection: validSelection(edit.selection, steps, groups),
+      ...(area ? { area } : {}),
+      ...keptOf(
+        Object.fromEntries(KEPT.map((key) => [key, edit[key] ?? photo[key]])),
+      ),
+    }),
+  );
 }
 
 /** Each layer's steps together, in the zone of layers (`boardsTogether`). */

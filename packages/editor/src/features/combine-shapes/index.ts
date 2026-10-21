@@ -31,6 +31,8 @@ export {
   erasePathLayers,
   joinPathLayers,
   joinWithScrub,
+  type LiveBlendInput,
   liquifyPathLayers,
+  liveBlend,
   smoothPathLayers,
 } from './lib/vectors';

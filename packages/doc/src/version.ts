@@ -33,6 +33,7 @@ import { keptOf, validSelection } from './edit';
 import type { ScreenScale } from './export-settings';
 import { lightOf } from './global-light';
 import { graphicLook } from './graphic-style';
+import type { LiveBlend } from './live-blend';
 import { cleanParents } from './read';
 
 /*
@@ -326,7 +327,53 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...countsOf(kept.counts),
     ...slicesOf(kept.slices, kept.sliceScales),
     ...lightOf(kept.light),
+    ...liveBlendsOf(kept.blends),
   };
+}
+
+const BLEND_SPACINGS = ['smooth', 'steps', 'distance'];
+
+/** Live blends as kept: their ends, steps and spacing reading. */
+function liveBlendsOf(kept: unknown): Pick<DocumentLayout, 'blends'> {
+  const ids = (value: unknown) =>
+    Array.isArray(value) && value.every((id) => typeof id === 'string')
+      ? (value as string[])
+      : null;
+  const blends = namedOf<LiveBlend>(kept, (item) => {
+    const steps = ids(item.steps);
+    const spacing = item.spacing;
+    const frame = item.frame;
+    if (
+      typeof item.from !== 'string' ||
+      typeof item.to !== 'string' ||
+      !steps ||
+      !isObject(spacing) ||
+      !BLEND_SPACINGS.includes(spacing.kind as string) ||
+      !isObject(frame) ||
+      !finite(frame.width) ||
+      !finite(frame.height)
+    ) {
+      return null;
+    }
+    const n = (value: unknown, fallback: number) =>
+      finite(value) ? value : fallback;
+    return {
+      id: item.id as string,
+      from: item.from,
+      to: item.to,
+      steps,
+      spacing:
+        spacing.kind === 'steps'
+          ? { kind: 'steps', count: n(spacing.count, 1) }
+          : spacing.kind === 'distance'
+            ? { kind: 'distance', every: n(spacing.every, 5) }
+            : { kind: 'smooth' },
+      ...(typeof item.spine === 'string' ? { spine: item.spine } : {}),
+      ...(item.orient === 'path' ? { orient: 'path' as const } : {}),
+      frame: { width: frame.width, height: frame.height },
+    };
+  });
+  return blends.length ? { blends } : {};
 }
 
 const SLICE_FORMATS = ['keep', 'jpeg', 'png', 'webp', 'avif', 'tiff'];

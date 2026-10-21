@@ -244,6 +244,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'path-eraser': 'paint',
   'smooth-tool': 'paint',
   'join-tool': 'paint',
+  'live-blend': 'blend',
   'liquify-tools': 'paint',
   shaper: 'paint',
   'spray-symbols': 'paint',

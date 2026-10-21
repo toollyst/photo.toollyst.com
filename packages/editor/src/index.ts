@@ -129,6 +129,7 @@ export {
   joinWithScrub,
   knifeShapes,
   liquifyPathLayers,
+  liveBlend,
   offsetShape,
   outlineStroke,
   puppetWarpShapes,
