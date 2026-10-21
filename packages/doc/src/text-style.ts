@@ -4,10 +4,13 @@ import {
   normalizeRuns,
   PARAGRAPH_KEYS,
   type ParagraphStyle,
+  parseTabStops,
   type RunLinks,
   spliceRuns,
   styleRuns,
+  type TabStop,
   type TextRun,
+  tabStopsText,
 } from '@photo/engine';
 
 import type {
@@ -17,6 +20,7 @@ import type {
   Step,
 } from './document';
 import type { Edit } from './edit';
+import { editStepProps } from './edits';
 
 /*
  * Styles on parts of a text, as Photoshop's Character and Paragraph panels
@@ -184,6 +188,32 @@ export function styleParagraphs(
     if (end > start) runs = styleRuns(runs, start, end, change);
   }
   return withValues(photo, step, { runs }, 'Paragraph settings');
+}
+
+/**
+ * Illustrator's Tabs panel: the tab stops of a text layer, or of some of
+ * its paragraphs (by number, from 0); none takes them off (paragraphs
+ * then go by the layer's).
+ */
+export function setTabStops(
+  photo: PhotoDocument,
+  stepId: string,
+  stops: TabStop[],
+  paragraphs?: number[],
+): Edit<true> | null {
+  const step = textStep(photo, stepId);
+  if (!step) return null;
+  // In order along the line, one to a place, as the layout reads them.
+  const text = tabStopsText(parseTabStops(tabStopsText(stops)));
+  if (paragraphs?.length) {
+    const made = styleParagraphs(photo, stepId, paragraphs, {
+      tabStops: text || null,
+    });
+    return made && { ...made, label: 'Tab stops' };
+  }
+  if (text === String(step.values.tabStops ?? '')) return null;
+  const made = editStepProps(photo, stepId, [['layer.tabStops', text]]);
+  return made && { ...made, label: 'Tab stops', result: true };
 }
 
 /**

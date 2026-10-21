@@ -1941,6 +1941,8 @@ export const engine: Messages = {
   Vertical: '수직',
   Full: '전체',
   Guided: '안내',
+  'Where a tab takes the letters after it, each a place (% of the font size from where lines start), left, center, right or decimal, and what fills the room before it: "300 left; 600 decimal; 900 right leader .". Past the last, a stop every three font sizes.':
+    '탭이 그 뒤 글자를 보내는 곳입니다. 정지마다 자리(줄이 시작하는 곳에서 글꼴 크기의 %), left·center·right·decimal, 그 앞을 채울 글자: "300 left; 600 decimal; 900 right leader .". 마지막 정지 뒤로는 글꼴 크기 세 배마다 정지가 있습니다.',
   Guides: '안내선',
   'Up to four lines drawn along what should stand straight or lie level: each line from its first point to its last.':
     '똑바로 서거나 수평이어야 할 것을 따라 그린 선으로 넷까지입니다: 선마다 첫 점에서 끝 점까지.',

@@ -401,6 +401,13 @@ export const ParagraphStyleInput = {
     .describe('Its first line more.'),
   spaceBefore: z.number().min(0).max(1000).optional().describe('%.'),
   spaceAfter: z.number().min(0).max(1000).optional().describe('%.'),
+  tabStops: z
+    .string()
+    .max(400)
+    .optional()
+    .describe(
+      'Tab stops, % of the layer’s size from where lines start: "300 left; 600 decimal on ,; 900 right leader .". Past the last, every 300.',
+    ),
   hyphenate: z
     .boolean()
     .optional()

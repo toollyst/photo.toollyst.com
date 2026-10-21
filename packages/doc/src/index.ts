@@ -943,6 +943,7 @@ export {
   findInText,
   removeTextStyle,
   type StyleChange,
+  setTabStops,
   styleParagraphs,
   styleText,
   type TextStyleKind,

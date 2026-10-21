@@ -533,6 +533,15 @@ export {
   symbolism,
 } from './core/symbols';
 export {
+  MOST_TAB_STOPS,
+  parseTabStops,
+  TAB_ALIGNS,
+  TAB_INTERVAL,
+  type TabAlign,
+  type TabStop,
+  tabStopsText,
+} from './core/tab-stops';
+export {
   CHARACTER_KEYS,
   type CharacterStyle,
   LINK_KEYS,

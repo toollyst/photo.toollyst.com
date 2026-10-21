@@ -254,6 +254,13 @@ export const text = defineLayer({
       default: [],
       visible: single,
     }),
+    tabStops: prop.text({
+      label: 'Tab stops',
+      hint: 'Where a tab takes the letters after it, each a place (% of the font size from where lines start), left, center, right or decimal, and what fills the room before it: "300 left; 600 decimal; 900 right leader .". Past the last, a stop every three font sizes.',
+      default: '',
+      maxLength: 400,
+      visible: single,
+    }),
     hyphenate: prop.boolean({
       label: 'Hyphenate',
       hint: 'Words break at the end of a line with a hyphen, where the language’s rules allow.',

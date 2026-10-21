@@ -4,6 +4,12 @@ import {
   hyphenPoints,
 } from '../../core/hyphenate';
 import {
+  parseTabStops,
+  TAB_INTERVAL,
+  type TabStop,
+  tabPlace,
+} from '../../core/tab-stops';
+import {
   LINK_KEYS,
   PARAGRAPH_DEFAULTS,
   PARAGRAPH_KEYS,
@@ -75,6 +81,8 @@ export type RichParagraphStyle = {
   indentFirst: number;
   spaceBefore: number;
   spaceAfter: number;
+  /** Its tab stops, their places per pixel of text size. */
+  tabs: TabStop[];
   /** Words break with a hyphen, by these rules (and the layer's language). */
   hyphenate: boolean;
   hyphenRules: HyphenRules;
@@ -113,7 +121,8 @@ export const isRich = (props: Props) =>
     String(props.align).startsWith('justify') ||
     slanted(props) ||
     hyphenates(props) ||
-    spacedApart(props));
+    spacedApart(props) ||
+    String(props.text ?? '').includes('\t'));
 
 /** The spacing keys, which set nothing unless a value is not Photoshop's. */
 const SPACINGS = [
@@ -198,6 +207,10 @@ function paragraphOf(props: Props, run: ParagraphStyle): RichParagraphStyle {
     indentFirst: percent(run.indentFirst),
     spaceBefore: percent(run.spaceBefore),
     spaceAfter: percent(run.spaceAfter),
+    tabs: parseTabStops(run.tabStops ?? props.tabStops).map((stop) => ({
+      ...stop,
+      at: stop.at / 100,
+    })),
     hyphenate: value('hyphenate') === true,
     hyphenRules: {
       minWord: Number(value('hyphenMinWord')),
@@ -319,6 +332,10 @@ export type RichPiece = {
   squeeze?: number;
   /** The hyphen a word broke with: no letter of the text. */
   hyphen?: boolean;
+  /** A tab: its width the room to where it takes the letters after it. */
+  tab?: boolean;
+  /** What fills a tab's room, repeated. */
+  leader?: string;
 };
 
 export type RichLine = {
@@ -347,18 +364,26 @@ export type RichLayout = {
   broken: boolean;
 };
 
-type Span = RichSpan & { hyphen?: boolean };
-type Token = { pieces: Span[]; space: boolean };
+type Span = RichSpan & { hyphen?: boolean; tab?: boolean };
+type Token = { pieces: Span[]; space: boolean; tab?: boolean };
 
-/** A paragraph's words and the spaces between, each in its styles. */
+/** A paragraph's words and the spaces between, each in its styles; each tab a token of its own. */
 function tokensOf(spans: RichSpan[]): Token[] {
   const tokens: Token[] = [];
   for (const span of spans) {
-    for (const part of span.text.split(/(\s+)/)) {
+    for (const part of span.text.split(/(\t|[^\S\t]+)/)) {
       if (!part) continue;
+      if (part === '\t') {
+        tokens.push({
+          pieces: [{ text: part, style: span.style, tab: true }],
+          space: true,
+          tab: true,
+        });
+        continue;
+      }
       const space = /^\s/.test(part);
       const last = tokens[tokens.length - 1];
-      if (last && last.space === space) {
+      if (last && !last.tab && last.space === space) {
         const tail = last.pieces[last.pieces.length - 1];
         if (tail.style === span.style) tail.text += part;
         else last.pieces.push({ text: part, style: span.style });
@@ -450,18 +475,73 @@ export function layoutRich(
   type Spaced = { word: number; letter: number; glyph: number };
   const isBlank = (piece: RichSpan) => /^\s+$/.test(piece.text);
   /** How long pieces run, spaced so. Vertical letters are never spaced or scaled. */
-  const lengthOf = (pieces: RichSpan[], at: Spaced) =>
+  const lengthOf = (pieces: Span[], at: Spaced) =>
     pieces.reduce(
       (sum, piece) =>
         sum +
-        (isBlank(piece)
-          ? measured(piece) * at.word
-          : vertical
-            ? measured(piece)
-            : measured(piece) * at.glyph +
-              Array.from(piece.text).length * at.letter * spaceOf(piece.style)),
+        (piece.tab
+          ? 0
+          : isBlank(piece)
+            ? measured(piece) * at.word
+            : vertical
+              ? measured(piece)
+              : measured(piece) * at.glyph +
+                Array.from(piece.text).length *
+                  at.letter *
+                  spaceOf(piece.style)),
       0,
     );
+  /**
+   * How long pieces run from `start` (along from where lines start, the
+   * left indent's edge), spaced so, each tab taking the letters after it
+   * to its stop; each tab's room and leader.
+   */
+  const tabbed = (
+    pieces: Span[],
+    at: Spaced,
+    start: number,
+    tabs: TabStop[],
+  ) => {
+    const segments: Span[][] = [[]];
+    for (const piece of pieces) {
+      if (piece.tab) segments.push([]);
+      else segments[segments.length - 1].push(piece);
+    }
+    const stops = tabs.map((stop) => ({ ...stop, at: stop.at * px }));
+    let x = lengthOf(segments[0], at);
+    const rooms: { width: number; leader?: string }[] = [];
+    for (const segment of segments.slice(1)) {
+      const width = lengthOf(segment, at);
+      /** How long the letters run up to the first `on`: all of them when it is not there. */
+      const before = (on: string) => {
+        let sum = 0;
+        for (const piece of segment) {
+          const index = piece.text.indexOf(on);
+          if (index >= 0) {
+            return (
+              sum +
+              lengthOf([{ ...piece, text: piece.text.slice(0, index) }], at)
+            );
+          }
+          sum += lengthOf([piece], at);
+        }
+        return width;
+      };
+      const place = tabPlace(
+        stops,
+        start + x,
+        TAB_INTERVAL * px,
+        width,
+        before,
+      );
+      rooms.push({
+        width: place.at - start - x,
+        ...(place.leader ? { leader: place.leader } : {}),
+      });
+      x = place.at - start + width;
+    }
+    return { length: x, rooms };
+  };
   const justifies = (paragraph: RichParagraphStyle) =>
     paragraph.align.startsWith('justify');
   /** As tight as a line of the paragraph can be: justified lines close up to their least. */
@@ -492,7 +572,11 @@ export function layoutRich(
     const tokens = tokensOf(spans);
     const fallback = spans[0]?.style ?? 0;
     const tight = tightest(settings);
-    const widthOf = (pieces: RichSpan[]) => lengthOf(pieces, tight);
+    /** Where a line of it starts, from the left indent's edge's frame: its indents. */
+    const startOf = (first: boolean) =>
+      px * (settings.indentLeft + (first ? settings.indentFirst : 0));
+    const widthOf = (pieces: Span[]) =>
+      tabbed(pieces, tight, startOf(!lines.length), settings.tabs).length;
     const roomOf = (first: boolean) =>
       wrap === null
         ? Number.POSITIVE_INFINITY
@@ -509,8 +593,14 @@ export function layoutRich(
     // Lines in a row that ended with a hyphen.
     let hyphens = 0;
     const push = (hyphened = false) => {
-      // Spaces at its end take no room and are not drawn.
-      while (line.length && line[line.length - 1].space) line.pop();
+      // Spaces at its end take no room and are not drawn (tabs do and are).
+      while (
+        line.length &&
+        line[line.length - 1].space &&
+        !line[line.length - 1].tab
+      ) {
+        line.pop();
+      }
       lines.push(line);
       line = [];
       hyphens = hyphened ? hyphens + 1 : 0;
@@ -579,7 +669,7 @@ export function layoutRich(
     for (const token of tokens) {
       if (token.space) {
         // A line broken at a space starts at the next word.
-        if (line.length || !lines.length) line.push(token);
+        if (token.tab || line.length || !lines.length) line.push(token);
         continue;
       }
       const words = line.some((each) => !each.space);
@@ -615,12 +705,26 @@ export function layoutRich(
     });
   }
 
-  /** Lays a line's pieces out spaced so; how long they run. */
-  const lay = (pieces: RichPiece[], at: Spaced) => {
+  /** Lays a line's pieces out spaced so, from `start` with these tab stops; how long they run. */
+  const lay = (
+    pieces: RichPiece[],
+    at: Spaced,
+    start = 0,
+    tabs: TabStop[] = [],
+  ) => {
+    const rooms = pieces.some((piece) => piece.tab)
+      ? tabbed(pieces, at, start, tabs).rooms
+      : [];
     let along = 0;
+    let tab = 0;
     for (const piece of pieces) {
       piece.at = along;
-      if (isBlank(piece)) {
+      if (piece.tab) {
+        const room = rooms[tab++];
+        piece.width = room?.width ?? 0;
+        if (room?.leader) piece.leader = room.leader;
+        else delete piece.leader;
+      } else if (isBlank(piece)) {
         piece.width = measured(piece) * at.word;
       } else {
         piece.width = lengthOf([piece], at);
@@ -660,7 +764,14 @@ export function layoutRich(
       }
       if (token.space) spaces += 1;
     }
-    const at = lay(pieces, wanted(set.paragraph));
+    const at = lay(
+      pieces,
+      wanted(set.paragraph),
+      px *
+        (set.paragraph.indentLeft +
+          (set.first ? set.paragraph.indentFirst : 0)),
+      set.paragraph.tabs,
+    );
     if (!pieces.length) {
       const style = rich.styles[set.fallback];
       size = px * style.scale;
@@ -719,7 +830,12 @@ export function layoutRich(
     const justified =
       align === 'justify-all' ||
       (align.startsWith('justify') && !line.set.last);
-    if (justified && line.pieces.length) {
+    // A line with tabs is set at its stops, not justified.
+    if (
+      justified &&
+      line.pieces.length &&
+      !line.pieces.some((piece) => piece.tab)
+    ) {
       line.width = lay(
         line.pieces,
         justifiedSpacing(line.pieces, room, paragraph, {

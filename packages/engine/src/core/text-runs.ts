@@ -1,4 +1,5 @@
 import { parseVariations, variationsText } from './font-variations';
+import { keptTabStops } from './tab-stops';
 
 /*
  * Styles on parts of one text: Photoshop's and Illustrator's character
@@ -79,6 +80,8 @@ export type ParagraphStyle = {
   indentFirst?: number;
   spaceBefore?: number;
   spaceAfter?: number;
+  /** Illustrator's tab stops, as `parseTabStops` reads them. */
+  tabStops?: string;
   /** Photoshop's Hyphenate, and its Hyphenation settings. */
   hyphenate?: boolean;
   hyphenMinWord?: number;
@@ -214,6 +217,7 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   indentFirst: number(-1000, 1000),
   spaceBefore: number(0, 1000),
   spaceAfter: number(0, 1000),
+  tabStops: keptTabStops,
   hyphenate: boolean,
   hyphenMinWord: number(2, 25),
   hyphenAfterFirst: number(1, 15),
@@ -249,6 +253,7 @@ export const PARAGRAPH_KEYS: (keyof ParagraphStyle)[] = [
   'indentFirst',
   'spaceBefore',
   'spaceAfter',
+  'tabStops',
   ...(Object.keys(PARAGRAPH_DEFAULTS) as (keyof typeof PARAGRAPH_DEFAULTS)[]),
 ];
 

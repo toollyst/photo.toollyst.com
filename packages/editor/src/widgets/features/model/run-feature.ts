@@ -150,6 +150,7 @@ import {
   setPassThrough,
   setPerspectiveGrid,
   setSliceScales,
+  setTabStops,
   setTextWrap,
   setThreeD,
   setTrack,
@@ -196,6 +197,7 @@ import {
   type SnapGrid,
   type Stroke,
   type SymbolismTool,
+  type TabStop,
   type TrackChannel,
   type Unit,
   VIEW_TRACK,
@@ -569,6 +571,8 @@ export type FeatureInputs = {
     axes: Record<string, number | null>;
     ranges?: { start: number; end: number }[];
   };
+  /** Tab stops (none takes them off), on the text or `paragraphs` of it (by number, from 0). */
+  'tab-stops': { stops: TabStop[]; paragraphs?: number[] };
   'expand-appearance': undefined;
   /** Points across and down (4 by default), and a white highlight to the middle or the edges. */
   'create-gradient-mesh':
@@ -1174,6 +1178,10 @@ const RUNNERS: Runners = {
   'variable-font': (context, { axes, ranges }) =>
     edit(context.photo.id, (now) =>
       setFontVariations(now, stepOf(context, 'text'), axes, ranges),
+    ),
+  'tab-stops': (context, { stops, paragraphs }) =>
+    edit(context.photo.id, (now) =>
+      setTabStops(now, stepOf(context, 'text'), stops, paragraphs),
     ),
   'text-effects': (context, change) =>
     changeEffects(context.photo.id, stepOf(context, 'text'), change),

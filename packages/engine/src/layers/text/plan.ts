@@ -615,6 +615,20 @@ function richPieces(
         } else if (!blank) {
           pieces.push({ text: piece.text, x, y, m: style.linear, s });
         }
+        if (piece.leader) {
+          // A tab's leader: as many as fill its room, ending at the letters after it.
+          const each = along(s).measureText(piece.leader).width;
+          const count = each > 0 ? Math.floor(piece.width / each + 1e-6) : 0;
+          if (count > 0) {
+            pieces.push({
+              text: piece.leader.repeat(count),
+              x: x + piece.width - count * each,
+              y,
+              m: style.linear,
+              s,
+            });
+          }
+        }
         const bar = (at: number) =>
           rules.push({
             x,

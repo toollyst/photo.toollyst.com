@@ -4,6 +4,7 @@ import {
   editText,
   findInText,
   type PhotoDocument,
+  setTabStops,
   styleParagraphs,
   styleText,
 } from '../src';
@@ -59,6 +60,31 @@ describe('styles on parts of a text', () => {
       { start: 0, end: 9, spaceAfter: 20 },
       { start: 9, end: 19, align: 'right', indentLeft: 50, spaceAfter: 20 },
     ]);
+  });
+
+  test('sets tab stops on the layer or on some paragraphs', () => {
+    const stopsOf = (each: PhotoDocument) =>
+      each.steps.find((step) => step.id === id)?.values.tabStops;
+    const stops = [
+      { at: 600, align: 'right' as const, leader: '.' },
+      { at: 300, align: 'left' as const },
+    ];
+    const set = after(photo, setTabStops(photo, id, stops));
+    expect(stopsOf(set)).toBe('300 left; 600 right leader .');
+    // The same again changes nothing.
+    expect(setTabStops(set, id, [...stops].reverse())).toBe(null);
+    const second = after(
+      set,
+      setTabStops(set, id, [{ at: 100, align: 'center' }], [1]),
+    );
+    expect(runsOf(second, id)).toEqual([
+      { start: 9, end: 19, tabStops: '100 center' },
+    ]);
+    // None takes them off: the paragraph goes by the layer's again.
+    expect(runsOf(after(second, setTabStops(second, id, [], [1])), id)).toEqual(
+      [],
+    );
+    expect(stopsOf(after(set, setTabStops(set, id, [])))).toBe('');
   });
 
   test('edits the text, its styles moving with their letters', () => {

@@ -949,6 +949,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'tab-stops',
+    name: 'Tab stops',
+    description:
+      'Where a tab in the text takes the letters after it, as Illustrator’s Tabs panel: left, center, right and decimal stops, and a leader filling the room before one, on the text or some of its paragraphs.',
+    on: 'text',
+    group: 'type',
+    use: 'bar',
+  },
+  {
     id: 'text-effects',
     name: 'Effects',
     description:
