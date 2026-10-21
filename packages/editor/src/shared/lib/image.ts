@@ -70,13 +70,16 @@ export const OPENABLE_IMAGE_ACCEPT = [
   // Camera RAW, developed by LibRaw.
   ...RAW_TYPES,
   ...RAW_EXTENSIONS,
-  // Drawings and Photoshop files, opened as layers.
+  // Drawings, Photoshop and Illustrator files, opened as layers.
   'image/svg+xml',
   '.svg',
   'image/vnd.adobe.photoshop',
   '.psd',
   'application/pdf',
   '.pdf',
+  // Illustrator files saved PDF compatible.
+  'application/illustrator',
+  '.ai',
   // Videos, a clip on a layer.
   'video/mp4',
   'video/quicktime',

@@ -29,6 +29,7 @@ const IMAGE_TYPES = {
   'image/svg+xml': 'svg',
   'image/vnd.adobe.photoshop': 'psd',
   'application/pdf': 'pdf',
+  'application/illustrator': 'ai',
   'video/mp4': 'mp4',
   'video/webm': 'webm',
   'video/quicktime': 'mov',
@@ -149,7 +150,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
       name: 'open_image',
       title: 'Open a picture you bring',
       description:
-        'Opens a picture you have (a logo, a texture, a generated image) as a new photo, as dropping a file does. Give it as base64 (at most 16 MB). To put it on another photo, then use add_layer with layer:image and this photo’s id. An SVG comes in as layers, a PDF as a photo a page with its drawing as layers (`pages`: their ids), a video as a clip on the video timeline (`stepId`), a sound on a photo’s video timeline, a font file into a photo’s fonts for its text (`photoId`, else the one being edited; `font` is its value). Returns the new photo’s id; it becomes the one being edited.',
+        'Opens a picture you have (a logo, a texture, a generated image) as a new photo, as dropping a file does. Give it as base64 (at most 16 MB). To put it on another photo, then use add_layer with layer:image and this photo’s id. An SVG comes in as layers, a PDF (or an Illustrator .ai saved PDF compatible) as a photo a page with its drawing as layers (`pages`: their ids), a video as a clip on the video timeline (`stepId`), a sound on a photo’s video timeline, a font file into a photo’s fonts for its text (`photoId`, else the one being edited; `font` is its value). Returns the new photo’s id; it becomes the one being edited.',
       scope: 'propose',
       readOnly: false,
       input: z

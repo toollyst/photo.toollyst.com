@@ -75,6 +75,8 @@ export const editorPhoto: Messages = {
     '{name}의 처음 {count}쪽을 열었습니다',
   'It is not a PDF file, it is locked, or it is damaged. The first PDF needs a connection.':
     'PDF 파일이 아니거나, 잠겨 있거나, 손상되었습니다. 처음 여는 PDF는 인터넷 연결이 필요합니다.',
+  'Save it in Illustrator with Create PDF Compatible File on. The first one needs a connection.':
+    'Illustrator에서 PDF 호환 파일 만들기를 켜고 저장하세요. 처음 열 때는 인터넷 연결이 필요합니다.',
   'Developing the RAW photo…': 'RAW 사진 현상 중…',
   'Developing {count} RAW photos…': 'RAW 사진 {count}장 현상 중…',
   'Converting the HEIC photo…': 'HEIC 사진 변환 중…',

@@ -6,16 +6,32 @@ import { loadPdfJs } from '../../../shared/lib/pdfjs';
 import { announceSkipped, openSvg } from './open-svg';
 
 /*
- * PDF files come in as drawings, as Illustrator opens them: each page's
+ * PDF files (and Illustrator files saved PDF compatible) come in as
+ * drawings, as Illustrator opens them: each page's
  * vectors, text and pictures as layers on a see-through canvas the page's
  * size, a photo per page. pdf.js reads the file in its worker and draws
  * each page as SVG; the SVG opener does the rest, so a page is what that
  * drawing is.
  */
 
-/** A PDF file, by its type or its name. */
+/** Illustrator's types for its own files. */
+const ILLUSTRATOR_TYPES = [
+  'application/illustrator',
+  'application/vnd.adobe.illustrator',
+];
+
+/**
+ * An Illustrator file, by its type or its name. Saved with Create PDF
+ * Compatible File (Illustrator's default), it is a PDF and opens as one.
+ */
+const isIllustratorFile = (file: File) =>
+  ILLUSTRATOR_TYPES.includes(file.type) || /\.ai$/i.test(file.name);
+
+/** A PDF file (or an Illustrator file, which is one), by its type or its name. */
 export const isPdfFile = (file: File) =>
-  file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  file.type === 'application/pdf' ||
+  /\.pdf$/i.test(file.name) ||
+  isIllustratorFile(file);
 
 /** Pages opened from one file, at most. */
 export const MAX_PDF_PAGES = 20;
@@ -53,7 +69,7 @@ export async function pdfPages(
 }
 
 const baseName = (name: string) =>
-  name.replace(/\.pdf$/i, '').trim() || 'Document';
+  name.replace(/\.(pdf|ai)$/i, '').trim() || 'Document';
 
 /** How long opening may take before it says so. */
 const SLOW_OPEN_MS = 400;
@@ -101,9 +117,13 @@ export async function openPdfFiles(files: File[]): Promise<string[]> {
         title: translate("Couldn't open {name}", {
           name: shortenMiddle(file.name),
         }),
-        description: translate(
-          'It is not a PDF file, it is locked, or it is damaged. The first PDF needs a connection.',
-        ),
+        description: isIllustratorFile(file)
+          ? translate(
+              'Save it in Illustrator with Create PDF Compatible File on. The first one needs a connection.',
+            )
+          : translate(
+              'It is not a PDF file, it is locked, or it is damaged. The first PDF needs a connection.',
+            ),
       });
     } finally {
       clearTimeout(slow);

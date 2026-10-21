@@ -15,7 +15,7 @@ import { CHANNELS } from './channels';
 /** A project file: a photo with its layers, as File › Save writes it. */
 export const PROJECT_EXTENSION = '.toollyst';
 
-/** What the editor opens: photos (camera RAW too), projects, SVG drawings and Photoshop files (as layers) and .cube color looks. */
+/** What the editor opens: photos (camera RAW too), projects, SVG drawings, Photoshop files, PDFs and Illustrator files (as layers) and .cube color looks. */
 const TYPES: Record<string, string> = {
   [PROJECT_EXTENSION]: 'application/vnd.toollyst.project+zip',
   '.jpg': 'image/jpeg',
@@ -56,6 +56,8 @@ const TYPES: Record<string, string> = {
   '.x3f': 'image/x-raw',
   '.svg': 'image/svg+xml',
   '.psd': 'image/vnd.adobe.photoshop',
+  '.pdf': 'application/pdf',
+  '.ai': 'application/illustrator',
   '.cube': '',
 };
 
