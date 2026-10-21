@@ -203,3 +203,28 @@ test('check sees the lines wrapped around a layer, not their box under it', asyn
   await layer(page, ball.stepId as string, 'wrap', null);
   expect(await overlaps()).toHaveLength(0);
 });
+
+test('area type options cut the box into columns, lines leaving the gutter clear', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const text = await addLayer(page, 'layer:text', {
+    text: STORY,
+    color: '#000000',
+    size: 8,
+    position: 'free',
+    fit: 'wrap',
+    placement: box(0.05, 0.05, 0.9, 0.9),
+  });
+  const gutter: [number, number, number, number] = [0.46, 0.05, 0.08, 0.3];
+  expect(await inkIn(page, gutter)).toBeGreaterThan(0);
+  // Two columns, three font sizes (48 px) apart: too many lines for one.
+  await setValues(page, text.stepId as string, {
+    areaColumns: 2,
+    areaGutter: 300,
+  });
+  expect(await inkIn(page, gutter)).toBe(0);
+  // The second column starts at the top again.
+  expect(await inkIn(page, [0.6, 0.05, 0.35, 0.15])).toBeGreaterThan(10);
+});
