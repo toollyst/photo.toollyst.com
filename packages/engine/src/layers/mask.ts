@@ -142,4 +142,19 @@ export const MASK_PROPS = {
     default: false,
     visible: masked,
   }),
+  /**
+   * Photoshop's Decontaminate Colors: along the mask's soft edge, the
+   * layer's colors taken from those fully inside, so a cut-out's hair
+   * keeps no halo of the background it was cut from.
+   */
+  maskDecontaminate: prop.number({
+    label: 'Decontaminate colors',
+    hint: 'Along the mask’s soft edge, takes the colors from those fully inside: no halo of the old background.',
+    default: 0,
+    min: 0,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible: masked,
+  }),
 };

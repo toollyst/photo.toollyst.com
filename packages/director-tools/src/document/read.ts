@@ -238,6 +238,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   curvature: 'paint',
   'line-tools': 'paint',
   'stroke-path': 'paint',
+  decontaminate: 'set_values',
   pencil: 'paint',
   'path-eraser': 'paint',
   'smooth-tool': 'paint',

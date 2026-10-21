@@ -39,6 +39,7 @@ import {
   changeSlice,
   clearCounts,
   createGradientMesh,
+  decontaminateColors,
   defineGraphicStyle,
   defineVariable,
   distortStep,
@@ -621,6 +622,8 @@ export type FeatureInputs = {
   /** What makes them alike, as Illustrator's Select › Same names it. */
   'select-same': { by: SameBy };
   'pass-through': { on: boolean };
+  /** 0–100 along the chosen layer's mask edge. */
+  decontaminate: { amount: number };
   'release-clip': undefined;
   flip: { axis: FlipAxis };
   skew: { x?: number; y?: number };
@@ -1162,6 +1165,10 @@ const RUNNERS: Runners = {
         (at) => setTrack(at, VIEW_TRACK, change),
         (at) => (motion ? addMotion(at, VIEW_TRACK, motion, amount) : null),
       ]),
+    ),
+  decontaminate: (context, { amount }) =>
+    edit(context.photo.id, (now) =>
+      decontaminateColors(now, layerOf(context), amount),
     ),
   'pass-through': (context, { on }) =>
     edit(context.photo.id, (now) => setPassThrough(now, layerOf(context), on)),

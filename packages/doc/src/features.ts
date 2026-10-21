@@ -1069,6 +1069,15 @@ const EDITS: readonly Feature[] = [
       !!layer && (!!frameOf(photo, layer.id) || canFrame(photo, layer.stepId)),
   },
   {
+    id: 'decontaminate',
+    name: 'Decontaminate colors',
+    description:
+      'Along the layer’s mask’s soft edge, takes the colors from those fully inside: a cut-out keeps no halo of its old background.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+  },
+  {
     id: 'pass-through',
     name: 'Pass through',
     description:

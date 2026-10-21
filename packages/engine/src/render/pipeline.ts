@@ -11,7 +11,13 @@ import { blendIfOf, knockoutOf, layerStyle } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
 import { assetPixels } from './assets';
-import { blendOver, knockedOut, mixedInto, withBlendIf } from './blend';
+import {
+  blendOver,
+  decontaminated,
+  knockedOut,
+  mixedInto,
+  withBlendIf,
+} from './blend';
 import { pin, reading, retire, scheduleSweep, unpin } from './cache';
 import { createCanvas, toBitmap } from './canvas';
 import { cutToDrawn } from './drawn';
@@ -110,6 +116,15 @@ async function computeStep(
                 sources,
               )
             : null;
+        if (mask && Number(props.maskDecontaminate) > 0) {
+          const clean = decontaminated(
+            out,
+            mask,
+            Number(props.maskDecontaminate),
+          );
+          out.close();
+          out = clean;
+        }
         out = blendOver(
           current,
           out,
@@ -521,6 +536,12 @@ export async function computeBoard(
   );
   let drawn = buffer.bitmap;
   let mixMask = mask;
+  if (mask && Number(props.maskDecontaminate) > 0) {
+    // Colors along the mask's soft edge from those fully inside.
+    const clean = decontaminated(drawn, mask, Number(props.maskDecontaminate));
+    drawn.close();
+    drawn = clean;
+  }
   const style = layerStyle(props);
   // As in Photoshop, the mask shapes what is on the layer and the style
   // follows that shape.

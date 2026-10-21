@@ -159,6 +159,7 @@ export {
   removeComp,
   saveComp,
 } from './comps';
+export { decontaminateColors } from './decontaminate';
 export {
   type DocumentDiff,
   diffDocuments,

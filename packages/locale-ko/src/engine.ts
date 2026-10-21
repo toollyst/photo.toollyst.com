@@ -111,6 +111,8 @@ export const engine: Messages = {
   'Shadow opacity': '그림자 불투명도',
   'Shadow angle': '그림자 각도',
   'Use global light': '전체 조명 사용',
+  'Along the mask’s soft edge, takes the colors from those fully inside: no halo of the old background.':
+    '마스크의 부드러운 가장자리에서 완전히 안쪽의 색을 가져옵니다. 예전 배경의 테두리가 남지 않습니다.',
   'Its light comes from where every layer’s does: changing one changes them all.':
     '빛이 모든 레이어와 같은 곳에서 옵니다. 하나를 바꾸면 모두 바뀝니다.',
   'Where the light comes from: 120° is the top left, so the shadow falls down and to the right.':

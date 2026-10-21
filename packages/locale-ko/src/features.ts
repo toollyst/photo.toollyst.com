@@ -348,6 +348,9 @@ export const features: Messages = {
   Spiral: '나선',
   'Rectangular grid': '사각형 격자',
   'Polar grid': '극좌표 격자',
+  'Decontaminate colors': '색상 정화',
+  'Along the layer’s mask’s soft edge, takes the colors from those fully inside: a cut-out keeps no halo of its old background.':
+    '레이어 마스크의 부드러운 가장자리에서 완전히 안쪽의 색을 가져옵니다. 오려 낸 것에 예전 배경의 테두리가 남지 않습니다.',
   'Stroke path': '패스 획',
   'Draws the brush along its outline, as strokes on a paint layer that stay strokes; it can fade in and out as a pen pressed.':
     '윤곽을 따라 브러시로 칠합니다. 칠 레이어에 획으로 남아 나중에 고칠 수 있고, 펜으로 누른 것처럼 처음과 끝을 가늘게 할 수 있습니다.',

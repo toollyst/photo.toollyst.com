@@ -1,5 +1,6 @@
 import { type BlendIf, blendIfMask } from '../core/blend-if';
-import { createCanvas } from './canvas';
+import { decontaminate } from '../selection/decontaminate';
+import { createCanvas, toBitmap, withPixels } from './canvas';
 
 /*
  * Worker only. How a layer's pixels go over what is below them.
@@ -134,4 +135,27 @@ export function withBlendIf(
     context.globalCompositeOperation = 'source-over';
   }
   return canvas;
+}
+
+/**
+ * A layer's pixels with the colors along its mask's soft edge taken from
+ * those fully inside (Decontaminate Colors), `amount` 0–100. A new bitmap;
+ * `layer` is left to the caller.
+ */
+export function decontaminated(
+  layer: ImageBitmap,
+  mask: OffscreenCanvas,
+  amount: number,
+): ImageBitmap {
+  const { width, height } = layer;
+  const context = mask.getContext('2d');
+  if (!context) return toBitmap(withPixels(layer, () => {}));
+  const shown = context.getImageData(0, 0, width, height).data;
+  const alpha = new Uint8ClampedArray(width * height);
+  for (let p = 0; p < alpha.length; p++) alpha[p] = shown[p * 4 + 3];
+  return toBitmap(
+    withPixels(layer, (data) =>
+      decontaminate(data, alpha, width, height, amount),
+    ),
+  );
 }
