@@ -33,7 +33,13 @@ test('a brush is drawn along a hidden shape’s outline', async ({ page }) => {
     vector: null,
     along: { ids: [stepId] },
     strokes: [
-      { points: [0, 0], size: 3, color: '#ff0000', erase: null, pressure: null },
+      {
+        points: [0, 0],
+        size: 3,
+        color: '#ff0000',
+        erase: null,
+        pressure: null,
+      },
     ],
   });
   expect(painted.stepId).toEqual(expect.any(String));
