@@ -198,3 +198,114 @@ test('a path can’t reach out of an allowed folder', async ({ launch }) => {
   const relative = await agent.callTool('open_file', { path: 'x.png' });
   expect(JSON.stringify(relative.content)).toContain('full path');
 });
+
+test('a folder’s photos come into Recent, each work referring to its file', async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  const folder = mkdtempSync(join(tmpdir(), 'agent-folder-'));
+  const trip = join(folder, 'Trip');
+  mkdirSync(join(trip, 'day 2'), { recursive: true });
+  for (const name of ['b.png', 'a.png']) {
+    writeFileSync(join(trip, name), solidPhoto(name, 60, 40, RED).buffer);
+  }
+  writeFileSync(join(trip, 'notes.txt'), 'not a photo');
+  writeFileSync(
+    join(trip, 'day 2', 'c.png'),
+    solidPhoto('c.png', 40, 60, RED).buffer,
+  );
+  const { url, token } = await connectClaudeCode(page, 'Make changes');
+  await leaveConnect(page);
+  await answerDialogs(app, { open: [folder], save: null });
+  await allowFolder(app, page, folder);
+
+  const agent = await connectHttp(url, token);
+  const options = {
+    preset: null,
+    amount: null,
+    addKeywords: ['trip'],
+    creator: null,
+    copyright: null,
+    rating: 3,
+    duplicates: null,
+  };
+  const top = await agent.callTool('import_folder', {
+    path: trip,
+    subfolders: false,
+    ...options,
+  });
+  expect(top.isError, JSON.stringify(top.content)).toBeFalsy();
+  const said = top.structuredContent as {
+    imported: { workId: string; name: string }[];
+  };
+  expect(said.imported.map(({ name }) => name)).toEqual(['a.png', 'b.png']);
+
+  // Again with its subfolders: the two it has are left out.
+  const all = await agent.callTool('import_folder', {
+    path: trip,
+    subfolders: null,
+    ...options,
+  });
+  expect(all.structuredContent).toMatchObject({
+    imported: [{ name: 'c.png' }],
+    duplicates: ['a.png', 'b.png'],
+  });
+
+  const listed = await agent.callTool('list_recent', {
+    name: null,
+    filter: null,
+    collection: null,
+    limit: null,
+  });
+  const { works } = listed.structuredContent as {
+    works: { workId: string; rating?: number }[];
+  };
+  expect(works).toHaveLength(3);
+  expect(works.every((work) => work.rating === 3)).toBe(true);
+  // Opened from its file where it is: nothing to pick again.
+  const opened = await agent.callTool('open_recent', {
+    workId: said.imported[0].workId,
+  });
+  expect(opened.structuredContent).toMatchObject({
+    photoId: expect.any(String),
+  });
+  expect(
+    (opened.structuredContent as { photoId: unknown }).photoId,
+  ).not.toBeNull();
+});
+
+test('a folder elsewhere comes in only when the person picks it', async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  const { url, token } = await connectClaudeCode(page, 'Make changes');
+  const agent = await connectHttp(url, token);
+  const elsewhere = mkdtempSync(join(tmpdir(), 'elsewhere-'));
+  writeFileSync(
+    join(elsewhere, 'a.png'),
+    solidPhoto('a.png', 60, 40, RED).buffer,
+  );
+  const args = {
+    path: join(tmpdir(), 'asked-for'),
+    subfolders: null,
+    preset: null,
+    amount: null,
+    addKeywords: null,
+    creator: null,
+    copyright: null,
+    rating: null,
+    duplicates: null,
+  };
+  const dialogs = await answerDialogs(app, { open: null, save: null });
+  const refused = await agent.callTool('import_folder', args);
+  expect(refused.isError).toBe(true);
+  await answerDialogs(app, { open: [elsewhere], save: null });
+  const chosen = await agent.callTool('import_folder', args);
+  expect(chosen.structuredContent).toMatchObject({
+    imported: [{ name: 'a.png' }],
+  });
+  // Asked each time (the answers' record starts again with them).
+  expect(await dialogs.asked()).toEqual([
+    'open: Claude Code wants to import a folder',
+  ]);
+});
