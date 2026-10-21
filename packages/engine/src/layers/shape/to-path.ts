@@ -11,7 +11,11 @@ import {
   pathInto,
   type Subpath,
 } from '../../core/vector-path';
-import { type ShapeTracer, traceShape } from './geometry';
+import {
+  type ShapeOutlineProps,
+  type ShapeTracer,
+  traceShape,
+} from './geometry';
 
 /*
  * A shape as a vector path: traceShape's outline, the one the canvas draws
@@ -128,7 +132,7 @@ export class PathRecorder implements ShapeTracer {
  * A line is an open path across the middle; everything else is closed.
  */
 export function shapePath(
-  props: { shape: string; points: number; depth: number; radius: number },
+  props: ShapeOutlineProps & { radius: number },
   size: { width: number; height: number },
 ): PathData {
   if (props.shape === 'line') {

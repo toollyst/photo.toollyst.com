@@ -45,7 +45,7 @@ import { cleanParents } from './read';
  */
 
 /** The shape of a document as this version of the app writes it. */
-export const DOCUMENT_VERSION = 9;
+export const DOCUMENT_VERSION = 10;
 
 /** A document as it is kept: its shape's version, then its steps and groups. */
 export type SavedDocument = PhotoDocument & { version: number };
@@ -176,6 +176,23 @@ export const MIGRATIONS: Record<number, Migration> = {
   // Font files the photo holds (2026-10-20, `library.fonts`, text's
   // `a:<id>` fonts): none were before.
   8: (document) => document,
+  // Polygons and stars round their corners (2026-10-21, a shape's
+  // `radius`): one kept from when it was a rectangle drew sharp before.
+  9: (document) => {
+    if (!Array.isArray(document.steps)) return document;
+    return {
+      ...document,
+      steps: document.steps.map((step) =>
+        isObject(step) &&
+        step.toolId === 'layer:shape' &&
+        isObject(step.values) &&
+        (step.values.shape === 'polygon' || step.values.shape === 'star') &&
+        step.values.radius
+          ? { ...step, values: { ...step.values, radius: 0 } }
+          : step,
+      ),
+    };
+  },
 };
 
 /** The layer style effects that are on, with the blend they were drawn with before they had one. */

@@ -1162,7 +1162,18 @@ describe('every engine layer', () => {
       radial: await help('radial'),
       wrap: await help('wrap'),
       '3d': await help('3d'),
+      corners: await help('corners'),
     };
+    const CORNERS = new Set([
+      'corners',
+      'radiusTopLeft',
+      'radiusTopRight',
+      'radiusBottomRight',
+      'radiusBottomLeft',
+      'cornerType',
+      'pieStart',
+      'pieEnd',
+    ]);
     const EFFECTS = new Set([
       'effects',
       'warp',
@@ -1214,7 +1225,9 @@ describe('every engine layer', () => {
                         ? 'wrap'
                         : THREE_D_KEYS.includes(key)
                           ? '3d'
-                          : null;
+                          : CORNERS.has(key)
+                            ? 'corners'
+                            : null;
     for (const each of layerTools) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);
@@ -1234,7 +1247,11 @@ describe('every engine layer', () => {
                       ? 'fillCenter…'
                       : key.startsWith('strokeGradient')
                         ? 'strokeGradient…'
-                        : `\\b${key}\\b`;
+                        : key.startsWith('radius')
+                          ? 'radius…'
+                          : key.startsWith('pie')
+                            ? 'pie…'
+                            : `\\b${key}\\b`;
           expect(said, `${each.id}.${key}`).toMatch(
             new RegExp(`${named}[^\\n]*help\\("${topic}"\\)`),
           );

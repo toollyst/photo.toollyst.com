@@ -167,6 +167,23 @@ const FOLDS: Fold[] = [
     intro:
       'A shape or path as a 3D object (Illustrator’s 3D and Materials): threeD "plane", "extrude" (threeDDepth, % of the shorter side; threeDTwist, threeDTaper, threeDBevel…), "revolve" (around its left edge; an open path as the profile) or "inflate" (puffed threeDDepth high, threeDVolume round, threeDBothSides), turned by X, Y and Z, perspective, one light; its fill is the material; threeDArt (a layer’s id, usually hidden) is mapped on its front, or round a revolve’s side (Map Art), threeDArtScale, threeDArtX, threeDArtY. layer "rasterize" bakes it:',
   },
+  {
+    topic: 'corners',
+    keys: [
+      'corners',
+      'radiusTopLeft',
+      'radiusTopRight',
+      'radiusBottomRight',
+      'radiusBottomLeft',
+      'cornerType',
+      'pieStart',
+      'pieEnd',
+    ],
+    names: 'corners, radius…, cornerType, pie…',
+    what: 'live corners, pie',
+    intro:
+      'A shape’s live corners and pie (Photoshop’s Properties, Illustrator’s Live Shapes): radius rounds every corner of a rectangle, polygon or star; corners "each" gives a rectangle’s four their own; cornerType cuts them round, hollowed or straight; an ellipse from pieStart to pieEnd is a pie:',
+  },
 ];
 
 /** A fold's values, from a layer that takes them. */
@@ -336,6 +353,11 @@ async function topicHelp(
     case 'revolve':
     case 'inflate':
       return foldHelp(FOLDS[9]);
+    case 'corners':
+    case 'corner':
+    case 'pie':
+    case 'live-shapes':
+      return foldHelp(FOLDS[10]);
     case 'face':
     case 'faces':
       return `${FACE_WORDS}\nThe face layer's values: help("layer:face").`;

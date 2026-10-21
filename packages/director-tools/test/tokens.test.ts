@@ -75,8 +75,9 @@ describe('what an agent reads', () => {
     // A shape's page: 4 000 before its width profile and width points,
     // 4 300 before the envelope's top object and Distort Appearance, 4 400
     // before the pattern fill, 4 500 before aligned dashes and the radial
-    // fill's middle and focal point, 4 600 before Puppet Warp's pins.
-    expect(await help('layer:shape')).toBeLessThan(4_700);
+    // fill's middle and focal point, 4 600 before Puppet Warp's pins, 4 700
+    // before live corners and the ellipse's pie.
+    expect(await help('layer:shape')).toBeLessThan(4_800);
   });
 
   test('a poster in one script instead of six calls', async () => {

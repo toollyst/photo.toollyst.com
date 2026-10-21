@@ -23,6 +23,9 @@ const graded = (values: Record<string, unknown>) =>
 const pointed = (values: Record<string, unknown>) =>
   values.shape === 'polygon' || values.shape === 'star';
 
+const each = (values: Record<string, unknown>) =>
+  values.shape === 'rect' && values.corners === 'each';
+
 export const shape = defineLayer({
   kind: 'shape',
   label: 'Shape',
@@ -53,7 +56,7 @@ export const shape = defineLayer({
       hint: 'Sides of a polygon, or points of a star.',
       default: 5,
       min: 3,
-      max: 12,
+      max: 100,
       step: 1,
       slider: true,
       visible: pointed,
@@ -130,6 +133,16 @@ export const shape = defineLayer({
       cornered: (values) => outlined(values) && values.shape !== 'line',
       open: (values) => values.shape === 'line',
     }),
+    corners: prop.select({
+      label: 'Corners',
+      hint: 'Every corner alike, or each rounded its own way.',
+      default: 'same',
+      options: [
+        { value: 'same', label: 'All alike' },
+        { value: 'each', label: 'Each its own' },
+      ],
+      visible: (values) => values.shape === 'rect',
+    }),
     radius: prop.number({
       label: 'Round corners',
       default: 0,
@@ -137,7 +150,76 @@ export const shape = defineLayer({
       max: 50,
       unit: '%',
       slider: true,
-      visible: (values) => values.shape === 'rect' || values.shape === 'bubble',
+      visible: (values) =>
+        (values.shape === 'rect' && values.corners !== 'each') ||
+        values.shape === 'bubble' ||
+        pointed(values),
+    }),
+    radiusTopLeft: prop.number({
+      label: 'Top left corner',
+      default: 0,
+      min: 0,
+      max: 50,
+      unit: '%',
+      slider: true,
+      visible: each,
+    }),
+    radiusTopRight: prop.number({
+      label: 'Top right corner',
+      default: 0,
+      min: 0,
+      max: 50,
+      unit: '%',
+      slider: true,
+      visible: each,
+    }),
+    radiusBottomRight: prop.number({
+      label: 'Bottom right corner',
+      default: 0,
+      min: 0,
+      max: 50,
+      unit: '%',
+      slider: true,
+      visible: each,
+    }),
+    radiusBottomLeft: prop.number({
+      label: 'Bottom left corner',
+      default: 0,
+      min: 0,
+      max: 50,
+      unit: '%',
+      slider: true,
+      visible: each,
+    }),
+    cornerType: prop.select({
+      label: 'Corner type',
+      default: 'round',
+      options: [
+        { value: 'round', label: 'Round' },
+        { value: 'inverted', label: 'Inverted round' },
+        { value: 'chamfer', label: 'Chamfer' },
+      ],
+      visible: (values) => values.shape === 'rect' || pointed(values),
+    }),
+    pieStart: prop.number({
+      label: 'Pie start',
+      hint: 'Where the ellipse begins, counterclockwise from 3 o’clock.',
+      default: 0,
+      min: 0,
+      max: 360,
+      unit: '°',
+      slider: true,
+      visible: (values) => values.shape === 'ellipse',
+    }),
+    pieEnd: prop.number({
+      label: 'Pie end',
+      hint: 'Where it ends; the same as the start draws the whole ellipse.',
+      default: 360,
+      min: 0,
+      max: 360,
+      unit: '°',
+      slider: true,
+      visible: (values) => values.shape === 'ellipse',
     }),
     appearance: appearanceProp('short'),
     effects: effectsProp(),

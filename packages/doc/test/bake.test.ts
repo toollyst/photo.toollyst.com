@@ -333,6 +333,26 @@ describe('kept documents', () => {
     });
   });
 
+  it('keep sharp the polygons and stars that kept a radius from a rectangle', () => {
+    const shape = (id: string, values: Record<string, unknown>) => ({
+      id,
+      toolId: 'layer:shape',
+      values,
+      enabled: true,
+    });
+    const read = readDocument({
+      version: 9,
+      steps: [
+        shape('star', { shape: 'star', radius: 20 }),
+        shape('six', { shape: 'polygon', radius: 5 }),
+        shape('box', { shape: 'rect', radius: 20 }),
+      ],
+      groups: {},
+      selection: { kind: 'output' },
+    });
+    expect(read.steps.map((step) => step.values.radius)).toEqual([0, 0, 20]);
+  });
+
   it('refuse a newer version and damaged ones', () => {
     expect(() =>
       readDocument({ ...savedDocument(EMPTY), version: DOCUMENT_VERSION + 1 }),

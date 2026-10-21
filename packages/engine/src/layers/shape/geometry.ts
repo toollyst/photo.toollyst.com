@@ -78,33 +78,201 @@ function arrow(ctx: Ctx, w: number, h: number) {
   ctx.closePath();
 }
 
+type XY = { x: number; y: number };
+
+/** How a corner is cut (Illustrator's Live Corners, Photoshop's shapes). */
+export const CORNER_TYPES = ['round', 'inverted', 'chamfer'] as const;
+
+/** What a shape's outline is drawn from. */
+export type ShapeOutlineProps = {
+  shape: string;
+  points: number;
+  depth: number;
+  /** A rectangle's corners: alike (`radius`), or each its own. */
+  corners?: string;
+  radiusTopLeft?: number;
+  radiusTopRight?: number;
+  radiusBottomRight?: number;
+  radiusBottomLeft?: number;
+  cornerType?: string;
+  /** An ellipse's pie: from this angle to that, counterclockwise from 3 o'clock, in degrees. */
+  pieStart?: number;
+  pieEnd?: number;
+};
+
+/**
+ * A closed outline through `vertices` (clockwise) with each corner cut
+ * `reach` along its two sides: rounded (the circle touching both sides
+ * there), hollowed (a circle around the corner, Illustrator's inverted
+ * round) or cut straight across (chamfer). Only moves, lines and arcTo, so
+ * every tracer draws it alike.
+ */
+function cornered(
+  ctx: Ctx,
+  vertices: readonly XY[],
+  type: string,
+  reach: (index: number, turn: number, sides: number) => number,
+) {
+  const n = vertices.length;
+  const at = (index: number) => vertices[(index + n) % n];
+  const corners = vertices.map((v, index) => {
+    const before = at(index - 1);
+    const after = at(index + 1);
+    const lin = Math.hypot(v.x - before.x, v.y - before.y) || 1;
+    const lout = Math.hypot(after.x - v.x, after.y - v.y) || 1;
+    const din = { x: (v.x - before.x) / lin, y: (v.y - before.y) / lin };
+    const dout = { x: (after.x - v.x) / lout, y: (after.y - v.y) / lout };
+    // The angle between the two sides at the corner.
+    const cos = Math.max(-1, Math.min(1, -din.x * dout.x - din.y * dout.y));
+    const angle = Math.acos(cos);
+    const r = Math.max(0, reach(index, angle, Math.min(lin, lout)));
+    return {
+      v,
+      cos,
+      angle,
+      r,
+      entry: { x: v.x - din.x * r, y: v.y - din.y * r },
+      exit: { x: v.x + dout.x * r, y: v.y + dout.y * r },
+    };
+  });
+  ctx.moveTo(corners[0].entry.x, corners[0].entry.y);
+  corners.forEach((corner, index) => {
+    const { v, r, entry, exit, angle, cos } = corner;
+    if (r > 1e-9 && angle > 1e-6 && Math.PI - angle > 1e-6) {
+      if (type === 'chamfer') ctx.lineTo(exit.x, exit.y);
+      else if (type === 'inverted') {
+        // Where the circle around the corner's tangents meet.
+        const k = 1 / (1 + cos);
+        ctx.arcTo(
+          v.x + (entry.x - v.x + exit.x - v.x) * k,
+          v.y + (entry.y - v.y + exit.y - v.y) * k,
+          exit.x,
+          exit.y,
+          r,
+        );
+      } else ctx.arcTo(v.x, v.y, exit.x, exit.y, r * Math.tan(angle / 2));
+    }
+    const next = corners[(index + 1) % n].entry;
+    ctx.lineTo(next.x, next.y);
+  });
+  ctx.closePath();
+}
+
+/** The points `around` goes through. */
+function aroundPoints(
+  count: number,
+  w: number,
+  h: number,
+  radius: (index: number) => number,
+): XY[] {
+  return Array.from({ length: count }, (_, index) => {
+    const angle = -Math.PI / 2 + (index * Math.PI * 2) / count;
+    const r = radius(index);
+    return {
+      x: Math.cos(angle) * (w / 2) * r,
+      y: Math.sin(angle) * (h / 2) * r,
+    };
+  });
+}
+
+/**
+ * A rectangle's corners, each its own (% of the shorter side), or all
+ * `corner` pixels; shrunk together where two would overlap along a side.
+ */
+function rectCorners(
+  props: ShapeOutlineProps,
+  w: number,
+  h: number,
+  corner: number,
+): number[] {
+  const short = Math.min(w, h);
+  const each =
+    props.corners === 'each'
+      ? [
+          props.radiusTopLeft,
+          props.radiusTopRight,
+          props.radiusBottomRight,
+          props.radiusBottomLeft,
+        ].map((value) => ((Number(value) || 0) / 100) * short)
+      : [corner, corner, corner, corner];
+  const [tl, tr, br, bl] = each;
+  const fit = Math.min(
+    1,
+    w / (tl + tr || 1),
+    w / (bl + br || 1),
+    h / (tl + bl || 1),
+    h / (tr + br || 1),
+  );
+  return each.map((value) => value * fit);
+}
+
 /** The outline of a filled shape (not a line), in a w×h box around 0,0. */
 export function traceShape(
   ctx: ShapeTracer,
-  props: { shape: string; points: number; depth: number },
+  props: ShapeOutlineProps,
   w: number,
   h: number,
   corner: number,
 ) {
+  const type = props.cornerType ?? 'round';
+  // A polygon's or star's corners, cut `corner` along their sides at most
+  // half way (a round one: the circle of that radius, where it fits).
+  const pointy = (points: XY[]) =>
+    cornered(ctx, points, type, (_index, angle, side) =>
+      Math.min(
+        type === 'round' ? corner / Math.tan(angle / 2) : corner,
+        side / 2,
+      ),
+    );
   switch (props.shape) {
-    case 'ellipse':
-      ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+    case 'ellipse': {
+      const start = Number(props.pieStart ?? 0);
+      const end = Number(props.pieEnd ?? 360);
+      const span = (((end - start) % 360) + 360) % 360;
+      if (!span) {
+        ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+        break;
+      }
+      // A pie, counterclockwise on the picture from its start.
+      const from = (-end * Math.PI) / 180;
+      ctx.moveTo(0, 0);
+      ctx.ellipse(0, 0, w / 2, h / 2, 0, from, from + (span * Math.PI) / 180);
+      ctx.closePath();
       break;
+    }
     case 'polygon':
-      around(ctx, props.points, w, h, () => 1);
+      if (corner > 0) pointy(aroundPoints(props.points, w, h, () => 1));
+      else around(ctx, props.points, w, h, () => 1);
       break;
-    case 'star':
-      around(ctx, props.points * 2, w, h, (index) =>
-        index % 2 ? 1 - props.depth / 100 : 1,
-      );
+    case 'star': {
+      const depth = (index: number) => (index % 2 ? 1 - props.depth / 100 : 1);
+      if (corner > 0) pointy(aroundPoints(props.points * 2, w, h, depth));
+      else around(ctx, props.points * 2, w, h, depth);
       break;
+    }
     case 'arrow':
       arrow(ctx, w, h);
       break;
     case 'bubble':
       bubble(ctx, w, h, corner);
       break;
-    default:
-      ctx.roundRect(-w / 2, -h / 2, w, h, corner);
+    default: {
+      if (props.corners !== 'each' && type === 'round') {
+        ctx.roundRect(-w / 2, -h / 2, w, h, corner);
+        break;
+      }
+      const reach = rectCorners(props, w, h, corner);
+      cornered(
+        ctx,
+        [
+          { x: -w / 2, y: -h / 2 },
+          { x: w / 2, y: -h / 2 },
+          { x: w / 2, y: h / 2 },
+          { x: -w / 2, y: h / 2 },
+        ],
+        type,
+        (index) => reach[index],
+      );
+    }
   }
 }

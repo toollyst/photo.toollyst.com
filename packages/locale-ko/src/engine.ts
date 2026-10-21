@@ -1091,6 +1091,23 @@ export const engine: Messages = {
   'How far the star’s inner corners reach in, as a share of its size.':
     '별의 안쪽 꼭짓점이 들어가는 깊이이며, 크기에 대한 비율입니다.',
   'Round corners': '둥근 모서리',
+  'Every corner alike, or each rounded its own way.':
+    '모든 모서리를 같게 하거나, 모서리마다 따로 둥글게 합니다.',
+  'All alike': '모두 같게',
+  'Each its own': '하나씩 따로',
+  'Top left corner': '왼쪽 위 모서리',
+  'Top right corner': '오른쪽 위 모서리',
+  'Bottom right corner': '오른쪽 아래 모서리',
+  'Bottom left corner': '왼쪽 아래 모서리',
+  'Corner type': '모서리 모양',
+  'Inverted round': '안쪽으로 둥글게',
+  Chamfer: '모따기',
+  'Pie start': '파이 시작',
+  'Where the ellipse begins, counterclockwise from 3 o’clock.':
+    '타원이 시작하는 곳이며, 3시 방향에서 시계 반대 방향으로 잽니다.',
+  'Pie end': '파이 끝',
+  'Where it ends; the same as the start draws the whole ellipse.':
+    '타원이 끝나는 곳입니다. 시작과 같으면 타원 전체를 그립니다.',
 
   // paint
   Paint: '페인트',

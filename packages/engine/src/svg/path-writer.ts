@@ -70,8 +70,31 @@ export class SvgPathWriter implements ShapeTracer {
     this.at = end;
   }
 
-  /** A whole ellipse (the only kind the layers draw). */
-  ellipse(x: number, y: number, rx: number, ry: number) {
+  /** Part of an ellipse from where the path is; a whole one is a closed shape of its own. */
+  ellipse(
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    _rotation = 0,
+    start = 0,
+    end = Math.PI * 2,
+  ) {
+    const sweep = end - start;
+    if (sweep < Math.PI * 2 - 1e-9) {
+      const point = (angle: number) => ({
+        x: x + rx * Math.cos(angle),
+        y: y + ry * Math.sin(angle),
+      });
+      const first = point(start);
+      const last = point(end);
+      this.lineTo(first.x, first.y);
+      this.parts.push(
+        `A ${n(rx)} ${n(ry)} 0 ${sweep > Math.PI ? 1 : 0} 1 ${n(last.x)} ${n(last.y)}`,
+      );
+      this.at = last;
+      return;
+    }
     this.moveTo(x + rx, y);
     this.parts.push(
       `A ${n(rx)} ${n(ry)} 0 1 1 ${n(x - rx)} ${n(y)}`,
