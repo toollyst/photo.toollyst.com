@@ -6,15 +6,39 @@ export const displace = defineLayer({
   kind: 'displace',
   label: 'Displace',
   description:
-    'Photoshop’s Displace: moves each pixel by another photo’s light (a displacement map), its red across and its green down; middle gray stays. Bends a picture over folds or a texture.',
+    'Photoshop’s Displace: moves each pixel by another photo’s light (a displacement map), or by the picture under it, its red across and its green down; middle gray stays. Bends a picture over folds or a texture.',
   role: 'pixel',
   props: {
+    from: prop.select({
+      label: 'Map from',
+      hint: 'Another open photo, or the picture under this layer: a design takes the folds of the shirt it is on.',
+      default: 'photo',
+      options: [
+        { value: 'photo', label: 'Another photo' },
+        { value: 'under', label: 'The picture under it' },
+      ],
+    }),
     photos: prop.photos({
       label: 'Map',
       hint: 'The open photo whose light moves the pixels.',
       default: [],
       max: 1,
       selfFirst: false,
+      visible: (values) => values.from !== 'under',
+    }),
+    centered: prop.boolean({
+      label: 'Around its average',
+      hint: 'Moves by how the map’s light differs from its own average, not from middle gray: its folds move the pixels, not how bright it is.',
+      default: false,
+    }),
+    smooth: prop.number({
+      label: 'Map smoothing',
+      hint: 'The map blurred first, so its grain doesn’t jitter the picture.',
+      default: 0,
+      min: 0,
+      max: 50,
+      unit: 'px',
+      slider: true,
     }),
     horizontal: prop.number({
       label: 'Horizontal scale',

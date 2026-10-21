@@ -2455,11 +2455,21 @@ export const engine: Messages = {
   'Absolute colorimetric': '절대 색도계',
   'Black point compensation': '검정점 보정',
   Displace: '변위',
-  'Photoshop’s Displace: moves each pixel by another photo’s light (a displacement map), its red across and its green down; middle gray stays. Bends a picture over folds or a texture.':
-    '포토샵의 변위입니다. 다른 사진(변위 맵)의 밝기만큼 픽셀을 옮깁니다. 빨강은 가로, 초록은 세로로 옮기고 중간 회색은 그대로입니다. 주름이나 질감을 따라 그림을 휘게 합니다.',
+  'Photoshop’s Displace: moves each pixel by another photo’s light (a displacement map), or by the picture under it, its red across and its green down; middle gray stays. Bends a picture over folds or a texture.':
+    '포토샵의 변위입니다. 다른 사진(변위 맵)이나 그 아래 그림의 밝기만큼 픽셀을 옮깁니다. 빨강은 가로, 초록은 세로로 옮기고 중간 회색은 그대로입니다. 주름이나 질감을 따라 그림을 휘게 합니다.',
+  'Map from': '맵 출처',
+  'Another open photo, or the picture under this layer: a design takes the folds of the shirt it is on.':
+    '열린 다른 사진, 또는 이 레이어 아래 그림입니다. 디자인이 그것이 놓인 셔츠의 주름을 따릅니다.',
+  'The picture under it': '그 아래 그림',
   Map: '맵',
   'The open photo whose light moves the pixels.':
     '밝기로 픽셀을 옮길 열린 사진입니다.',
+  'Around its average': '평균 기준',
+  'Moves by how the map’s light differs from its own average, not from middle gray: its folds move the pixels, not how bright it is.':
+    '중간 회색이 아니라 맵 자신의 평균과 다른 만큼 옮깁니다. 얼마나 밝은지가 아니라 주름이 픽셀을 옮깁니다.',
+  'Map smoothing': '맵 부드럽게',
+  'The map blurred first, so its grain doesn’t jitter the picture.':
+    '맵을 먼저 흐려서 그 결이 그림을 떨리게 하지 않습니다.',
   'Horizontal scale': '가로 비율',
   'At 100 %, the map’s brightest moves a pixel 128 pixels.':
     '100 %이면 맵의 가장 밝은 곳이 픽셀을 128픽셀 옮깁니다.',
