@@ -1627,9 +1627,10 @@ export const SAMPLES: readonly Sample[] = [
     request: msg(
       'I shoot weddings. These are my four favourite frames from this season, from four different couples. Give them one signature look so they sit together, credit them to my studio, Juno Park Photography, and lay them out as a square photo book I can send to the lab.',
     ),
-    width: 1080,
-    height: 1080,
-    widest: 2.6,
+    width: 2160,
+    height: 600,
+    widest: 3.6,
+    compare: true,
     steps: [
       {
         name: msg('The four picks'),
@@ -1683,16 +1684,16 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('The book'),
         say: msg(
-          'A large square book for the lab, 300 ppi: the veil frame out to the edges on the cover with the title, the palm frame alone on a page, the manor and the garden side by side; page numbers, one PDF.',
+          'A 12 × 12 inch square book at 300 ppi for the lab: the veil frame across the cover with the title in light italic Cormorant Garamond on the bright veil, the studio name in small tracked capitals at its foot; one photo to a page inside, on the same warm paper as the proof sheet.',
         ),
         tool: 'book_photos',
       },
       {
-        name: msg('Proof the cover'),
+        name: msg('Proof the book'),
         say: msg(
-          'The cover page opened to proof it: the title sits in deep brown over the bright veil, where white would have washed out, and the grade holds at print size.',
+          'The PDF saved beside the photos and opened back: each page comes in as it will print. Laid out as the lab will bind it, the cover on its own and then the pages as open spreads, to check the cover type, the margins and the paper colour together before it is sent.',
         ),
-        tool: 'open_file',
+        tool: 'open_file, new_canvas, add_layer · image, set_values',
       },
     ],
   },

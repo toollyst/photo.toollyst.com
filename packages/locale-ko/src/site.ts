@@ -818,9 +818,9 @@ export const site: Messages = {
   'Creator and copyright set to Juno Park Photography on all four, with keywords, so every file exported from them carries the credit.':
     '네 장 모두 만든 이와 저작권을 Juno Park Photography로 정하고 키워드도 넣어, 이 사진들로 내보내는 모든 파일에 크레딧이 들어갑니다.',
   'The book': '포토북',
-  'A large square book for the lab, 300 ppi: the veil frame out to the edges on the cover with the title, the palm frame alone on a page, the manor and the garden side by side; page numbers, one PDF.':
-    '인화소에 보낼 300 ppi의 큰 정사각형 책입니다. 표지에는 베일 사진을 가장자리까지 채우고 제목을 얹고, 야자수 사진은 한 쪽에 혼자, 저택과 정원 사진은 나란히 둡니다. 쪽 번호를 넣고 PDF 하나로 만듭니다.',
-  'Proof the cover': '표지 교정',
-  'The cover page opened to proof it: the title sits in deep brown over the bright veil, where white would have washed out, and the grade holds at print size.':
-    '교정하려고 표지 쪽을 엽니다. 흰색이었다면 묻혔을 밝은 베일 위에 제목이 짙은 갈색으로 앉아 있고, 인쇄 크기에서도 색감이 그대로입니다.',
+  'A 12 × 12 inch square book at 300 ppi for the lab: the veil frame across the cover with the title in light italic Cormorant Garamond on the bright veil, the studio name in small tracked capitals at its foot; one photo to a page inside, on the same warm paper as the proof sheet.':
+    '인화소에 보낼 12 × 12인치 정사각형 책을 300 ppi로 만듭니다. 표지는 베일 사진을 가득 채우고, 밝은 베일 위에 가는 기울임꼴 Cormorant Garamond로 제목을, 아래에는 스튜디오 이름을 작은 대문자로 자간을 넓혀 둡니다. 안쪽은 한 쪽에 사진 한 장씩, 교정지와 같은 따뜻한 종이색 위에 놓습니다.',
+  'Proof the book': '책 교정',
+  'The PDF saved beside the photos and opened back: each page comes in as it will print. Laid out as the lab will bind it, the cover on its own and then the pages as open spreads, to check the cover type, the margins and the paper colour together before it is sent.':
+    '사진 옆에 저장한 PDF를 다시 엽니다. 쪽마다 인쇄될 모습 그대로 들어옵니다. 표지는 따로, 안쪽은 펼친 면으로 제본될 모습대로 늘어놓고, 보내기 전에 표지 글자와 여백, 종이색을 함께 확인합니다.',
 };
