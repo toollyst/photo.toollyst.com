@@ -124,6 +124,12 @@ describe('quality', () => {
       return purple.map((c, i) => c + (below[i] - c) * t);
     });
     expect(qualityOf(sky, horizon).seam).toEqual([]);
+    // A new sky's own clouds change softly everywhere: no change stops.
+    const clouds = picture((x, y) => {
+      const t = 0.5 + 0.5 * Math.sin(x / 9) * Math.sin(y / 7);
+      return purple.map((c, i) => c + ([190, 140, 175][i] - c) * t);
+    });
+    expect(qualityOf(clouds, photo).seam).toEqual([]);
   });
 
   test('pictures of other sizes say nothing', () => {

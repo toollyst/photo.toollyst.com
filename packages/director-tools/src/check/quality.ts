@@ -53,6 +53,12 @@ const EVEN = 0.03;
 /** How differently (Oklab) a seam's two sides changed at least, and in color (a, b) alone: a shadow only darkens. */
 const SEAM_CHANGE = 0.12;
 const SEAM_COLOR = 0.06;
+/**
+ * How alike (Oklab) the change on a seam's quieter side is a reach along the
+ * seam one way or the other: where a change stops, what is left changed evenly (not
+ * at all, or the rest's tint); a new sky's own clouds change everywhere.
+ */
+const STEADY = 0.03;
 /** Seam pixels a block needs: more than a crisp edge's line of them. */
 const SEAM_PIXELS = 64;
 /** The most regions said of each. */
@@ -153,12 +159,20 @@ const distance = (lab: Float32Array, p: number, other: Float32Array, q = p) =>
   );
 
 /**
- * How differently the two sides of a soft seam through `p` across (dx, dy)
- * changed, or 0 when there is none: the photo even from `a` to `b`, the
- * sides changed differently, in color too (a new sky beside the old one,
- * tinted or not), and `p` part way between.
+ * How differently the two sides of a soft seam through `p` changed, or 0
+ * when there is none: the photo even from `a` to `b`, the sides changed
+ * differently, in color too (a new sky beside the old one, tinted or not),
+ * `p` part way between, and the quieter side changed alike `side` away
+ * along the seam one way or the other.
  */
-function seamAt(now: Lab, was: Lab, p: number, a: number, b: number): number {
+function seamAt(
+  now: Lab,
+  was: Lab,
+  p: number,
+  a: number,
+  b: number,
+  side: number,
+): number {
   if (!now.seen[a] || !now.seen[b] || !was.seen[a] || !was.seen[b]) return 0;
   if (distance(was.lab, a, was.lab, b) > EVEN) return 0;
   if (distance(was.lab, p, was.lab, a) > EVEN) return 0;
@@ -166,18 +180,45 @@ function seamAt(now: Lab, was: Lab, p: number, a: number, b: number): number {
   let apart = 0;
   let color = 0;
   let along = 0;
+  let changedA = 0;
+  let changedB = 0;
   for (let c = 0; c < 3; c++) {
     const da = now.lab[a * 3 + c] - was.lab[a * 3 + c];
-    const differs = now.lab[b * 3 + c] - was.lab[b * 3 + c] - da;
+    const db = now.lab[b * 3 + c] - was.lab[b * 3 + c];
+    const differs = db - da;
     apart += differs * differs;
     if (c) color += differs * differs;
     along += (now.lab[p * 3 + c] - was.lab[p * 3 + c] - da) * differs;
+    changedA += da * da;
+    changedB += db * db;
   }
   if (apart < SEAM_CHANGE * SEAM_CHANGE || color < SEAM_COLOR * SEAM_COLOR) {
     return 0;
   }
   const t = along / apart;
-  return t > 0.2 && t < 0.8 ? Math.sqrt(apart) : 0;
+  if (t <= 0.2 || t >= 0.8) return 0;
+  const quiet = changedA < changedB ? a : b;
+  return steady(now, was, quiet, side) ? Math.sqrt(apart) : 0;
+}
+
+/**
+ * Whether the change at `q` is the change `side` away one way or the other
+ * (a post or a cable may stand on one side).
+ */
+function steady(now: Lab, was: Lab, q: number, side: number): boolean {
+  for (const r of [q - side, q + side]) {
+    if (!now.seen[r] || !was.seen[r]) continue;
+    let unlike = 0;
+    for (let c = 0; c < 3; c++) {
+      const d =
+        now.lab[r * 3 + c] -
+        was.lab[r * 3 + c] -
+        (now.lab[q * 3 + c] - was.lab[q * 3 + c]);
+      unlike += d * d;
+    }
+    if (unlike <= STEADY * STEADY) return true;
+  }
+  return false;
 }
 
 /** Flagged blocks joined where they touch, the biggest first, as parts of the picture. */
@@ -302,11 +343,14 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
       if (!(x & 1) && !(y & 1)) {
         let seam = 0;
         for (const reach of reaches) {
-          if (!seam && x >= reach && x < width - reach) {
-            seam = seamAt(now, was, p, p - reach, p + reach);
+          const across = x >= reach && x < width - reach;
+          const down = y >= reach && y < height - reach;
+          if (!seam && across && down) {
+            seam = seamAt(now, was, p, p - reach, p + reach, reach * width);
           }
-          if (!seam && y >= reach && y < height - reach) {
-            seam = seamAt(now, was, p, p - reach * width, p + reach * width);
+          if (!seam && across && down) {
+            const by = reach * width;
+            seam = seamAt(now, was, p, p - by, p + by, reach);
           }
         }
         if (seam) {
