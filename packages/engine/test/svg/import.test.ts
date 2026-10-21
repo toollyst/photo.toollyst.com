@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type PathData, pathExtent } from '../../src/core/vector-path';
+import { recolorFunction } from '../../src/svg/import/filter';
 import { parsePathData, parseTransform } from '../../src/svg/import/geometry';
 import { readSvg, type SvgItem, type SvgPart } from '../../src/svg/import/read';
 import { parseColor, parseStyleSheet } from '../../src/svg/import/style';
@@ -614,10 +615,89 @@ describe('filters', () => {
       </filter>
       <rect width="50" height="50" filter="url(#b)"/>
     </svg>`);
-    expect(both.part.filter).toBeUndefined();
-    expect(both.drawing.skipped).toEqual([
-      'filter effects other than blurs, shadows and color changes',
+    // Each in its space: steps a color table bakes.
+    expect(both.drawing.skipped).toEqual([]);
+    expect(both.part.filter?.colors).toBeUndefined();
+    expect(both.part.filter?.recolor?.map((step) => step.linear)).toEqual([
+      true,
+      false,
     ]);
+  });
+
+  it('reads transfer functions as steps, each channel its own', () => {
+    const { drawing, part } = only(`<svg width="100" height="100">
+      <filter id="t" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="1 0"/>
+          <feFuncG type="linear" slope="0.5" intercept="0.25"/>
+          <feFuncB type="discrete" tableValues="0 1"/>
+        </feComponentTransfer>
+        <feGaussianBlur stdDeviation="2"/>
+      </filter>
+      <rect width="50" height="50" filter="url(#t)"/>
+    </svg>`);
+    expect(drawing.skipped).toEqual([]);
+    expect(part.filter?.blur).toBe(2);
+    const recolor = recolorFunction(part.filter?.recolor ?? []);
+    const [r, g, b] = recolor(0.2, 0.6, 0.4);
+    expect(r).toBeCloseTo(0.8);
+    expect(g).toBeCloseTo(0.55);
+    expect(b).toBe(0);
+    expect(recolor(0.2, 0.6, 0.7)[2]).toBe(1);
+    // A gamma in linear light (SVG's default), the same color back out.
+    const gamma = only(`<svg width="100" height="100">
+      <filter id="g"><feComponentTransfer>
+        <feFuncR type="gamma" amplitude="1" exponent="1" offset="0"/>
+      </feComponentTransfer></filter>
+      <rect width="50" height="50" filter="url(#g)"/>
+    </svg>`);
+    expect(
+      recolorFunction(gamma.part.filter?.recolor ?? [])(0.5, 0.5, 0.5)[0],
+    ).toBeCloseTo(0.5, 5);
+    // Alpha changed: not a layer's colors.
+    const alpha = only(`<svg width="100" height="100">
+      <filter id="a"><feComponentTransfer><feFuncA type="linear" slope="0.5"/></feComponentTransfer></filter>
+      <rect width="50" height="50" filter="url(#a)"/>
+    </svg>`);
+    expect(alpha.part.filter).toBeUndefined();
+  });
+
+  it('reads a shadow’s spread and a fill of one color', () => {
+    const { drawing } = only(`<svg width="100" height="100">
+      <filter id="f" color-interpolation-filters="sRGB">
+        <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+        <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+        <feMorphology radius="3" operator="dilate" in="SourceAlpha" result="effect1_dropShadow"/>
+        <feOffset dy="2"/>
+        <feGaussianBlur stdDeviation="2"/>
+        <feComposite in2="hardAlpha" operator="out"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+        <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow"/>
+        <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow" result="shape"/>
+      </filter>
+      <g filter="url(#f)"><rect width="50" height="50" fill="#0f0"/></g>
+    </svg>`);
+    expect(drawing.skipped).toEqual([]);
+    expect(drawing.groups[0].filter?.shadows).toEqual([
+      {
+        inner: false,
+        dx: 0,
+        dy: 2,
+        blur: 2,
+        color: '#000000',
+        opacity: 0.25,
+        spread: 3,
+      },
+    ]);
+    const fill = only(`<svg width="100" height="100">
+      <filter id="p"><feFlood flood-color="#3366ff" flood-opacity="0.5" result="c"/><feComposite in="c" in2="SourceAlpha" operator="in"/></filter>
+      <rect width="50" height="50" fill="#000" filter="url(#p)"/>
+    </svg>`);
+    expect(fill.drawing.skipped).toEqual([]);
+    expect(fill.part.filter).toEqual({
+      shadows: [],
+      overlay: { color: '#3366ff', opacity: 0.5 },
+    });
   });
 
   it('names what a filter does that layers can’t', () => {

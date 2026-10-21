@@ -1,11 +1,14 @@
 import {
   DASH_KEYS,
+  encodeLut,
   type FormValues,
   GOOGLE_FONTS,
+  lutFromFunction,
   mapPath,
   type PathData,
   type PathXY,
   paintColor,
+  recolorFunction,
   type Size,
   type SvgDrawing,
   type SvgFilter,
@@ -460,25 +463,53 @@ export function importSvgLayers(
       if (!shadow) continue;
       // The light comes from the other side of where the shadow falls.
       const angle = (Math.atan2(shadow.dy, -shadow.dx) * 180) / Math.PI;
+      // The style's size is where its fade ends: grown, then two
+      // deviations; its spread is the solid share of it.
+      const grown = shadow.spread ?? 0;
+      const reach = grown + shadow.blur * 2;
       Object.assign(values, {
         [key]: true,
         [`${key}Color`]: shadow.color,
         [`${key}Opacity`]: Math.round(shadow.opacity * 100),
         [`${key}Angle`]: Math.round(angle),
         [`${key}Distance`]: share(Math.hypot(shadow.dx, shadow.dy), 20),
-        // The style's size is where its fade ends: two deviations.
-        [`${key}Size`]: share(shadow.blur * 2, 20),
-        [spread]: 0,
+        [`${key}Size`]: share(reach, 20),
+        [spread]: reach > 0 ? Math.round((grown / reach) * 100) : 0,
         [`${key}Blend`]: 'source-over',
+      });
+    }
+    if (filter.overlay) {
+      Object.assign(values, {
+        styleOverlay: true,
+        styleOverlayColor: filter.overlay.color,
+        styleOverlayOpacity: Math.round(filter.overlay.opacity * 100),
+        styleOverlayBlend: 'source-over',
       });
     }
     return values;
   };
-  /** A filter's change of colors as a step on the layer: Channel mixer. */
+  /** A filter's change of colors as a step on the layer: Channel mixer, or a color table. */
   const colorsOfFilter = (
     filter: SvgFilter | undefined,
     groupId: string,
   ): Step[] => {
+    // With transfer functions: a color table that bakes the steps.
+    if (filter?.recolor) {
+      return [
+        {
+          id: crypto.randomUUID(),
+          toolId: 'layer:lut',
+          values: {
+            lut: {
+              name: 'SVG filter',
+              data: encodeLut(lutFromFunction(recolorFunction(filter.recolor))),
+            },
+          },
+          enabled: true,
+          groupId,
+        },
+      ];
+    }
     const colors = filter?.colors;
     if (!colors) return [];
     const percent = (n: number) =>

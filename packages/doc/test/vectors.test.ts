@@ -692,4 +692,42 @@ describe('importSvgLayers: masks and patterns', () => {
     </svg>`);
     expect(srgb?.linear).toBeUndefined();
   });
+
+  it('bakes transfer functions into a color table, a spread into the shadow, one color into an overlay', () => {
+    const drawing = readSvg(`<svg width="100" height="100">
+      <filter id="t" color-interpolation-filters="sRGB"><feComponentTransfer>
+        <feFuncR type="table" tableValues="1 0"/><feFuncG type="table" tableValues="1 0"/><feFuncB type="table" tableValues="1 0"/>
+      </feComponentTransfer></filter>
+      <filter id="s"><feMorphology radius="2" operator="dilate" in="SourceAlpha"/><feGaussianBlur stdDeviation="1"/><feOffset dy="2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="o"><feFlood flood-color="#00ff00" result="c"/><feComposite in="c" in2="SourceAlpha" operator="in"/></filter>
+      <rect width="50" height="50" fill="#ff0000" filter="url(#t)"/>
+      <rect x="50" width="50" height="50" fill="#0000ff" filter="url(#s)"/>
+      <rect y="50" width="50" height="50" fill="#000000" filter="url(#o)"/>
+    </svg>`);
+    const edit = importSvgLayers(EMPTY, drawing, {
+      frame: { width: 200, height: 200 },
+      name: 'filters',
+    });
+    if (!edit) throw new Error('nothing came in');
+    const after = settle(EMPTY, edit);
+    const lut = after.steps.find((step) => step.toolId === 'layer:lut');
+    const data = (lut?.values.lut as { data: string } | undefined)?.data;
+    // Inverted: black (the table's first entry) comes out white.
+    expect(data?.slice(0, 4)).toBe('////');
+    const red = after.steps.find((step) => step.values.fill === '#ff0000');
+    expect(lut?.groupId).toBe(red?.groupId);
+    const shadow = after.steps.find((step) => step.values.styleShadow === true);
+    // Grown 2 px, then fading over 2 more, twice as big: 4 % of 200 px, half solid.
+    expect(shadow?.values).toMatchObject({
+      styleShadowSize: 4,
+      styleShadowSpread: 50,
+    });
+    const overlay = after.steps.find(
+      (step) => step.values.styleOverlay === true,
+    );
+    expect(overlay?.values).toMatchObject({
+      styleOverlayColor: '#00ff00',
+      styleOverlayOpacity: 100,
+    });
+  });
 });

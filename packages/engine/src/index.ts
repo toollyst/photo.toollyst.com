@@ -920,7 +920,14 @@ export {
 } from './selection/people';
 export type { BevelKind, BevelTechnique } from './style/bevel';
 export { CONTOURS, type ContourName, contourCurve } from './style/contour';
-export type { SvgFilter, SvgShadow } from './svg/import/filter';
+export {
+  type ColorStep,
+  recolorFunction,
+  type SvgFilter,
+  type SvgShadow,
+  type TransferFunction,
+  transferAt,
+} from './svg/import/filter';
 export {
   MAX_SVG_ITEMS,
   paintColor,

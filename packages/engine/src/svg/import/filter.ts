@@ -11,7 +11,10 @@ import type { XmlElement } from './xml';
  * opacity, an `arithmetic` composite for an inner one), and color changes
  * (CSS's grayscale, sepia, saturate, hue-rotate, invert, brightness and
  * contrast, and color matrices worked in sRGB) as one matrix of the
- * channels. Lengths come out in the drawing's pixels. Pure.
+ * channels; with transfer functions (`feComponentTransfer`) among them, as
+ * steps a color table bakes. A shadow's spread (`feMorphology`) and a fill
+ * of one color (a flood kept inside what is drawn) come too. Lengths come
+ * out in the drawing's pixels. Pure.
  */
 
 /** A shadow: offset and blur (its standard deviation) in the drawing's pixels. */
@@ -23,6 +26,8 @@ export type SvgShadow = {
   color: string;
   /** 0–1. */
   opacity: number;
+  /** How far it grows (a drop) or shrinks (an inner one) before the blur, in pixels. */
+  spread?: number;
 };
 
 /**
@@ -53,8 +58,27 @@ export function thenColors(first: ColorMatrix, then: ColorMatrix): ColorMatrix {
 }
 
 /**
+ * One channel's transfer function (`feFuncR`, `feFuncG`, `feFuncB`), as
+ * SVG defines it on 0–1.
+ */
+export type TransferFunction =
+  | { type: 'identity' }
+  | { type: 'table' | 'discrete'; values: number[] }
+  | { type: 'linear'; slope: number; intercept: number }
+  | { type: 'gamma'; amplitude: number; exponent: number; offset: number };
+
+/** A change of colors in a chain: a matrix, or each channel's function; in linear light or sRGB. */
+export type ColorStep =
+  | { matrix: ColorMatrix; linear: boolean }
+  | {
+      transfer: readonly [TransferFunction, TransferFunction, TransferFunction];
+      linear: boolean;
+    };
+
+/**
  * What a filter does that layers can: a blur (standard deviation, in
- * pixels), shadows, a change of colors and an opacity (0–1).
+ * pixels), shadows, a change of colors, a fill of one color and an
+ * opacity (0–1).
  */
 export type SvgFilter = {
   blur?: number;
@@ -62,6 +86,10 @@ export type SvgFilter = {
   colors?: ColorMatrix;
   /** The colors are changed in linear light (SVG's default), not in sRGB. */
   linearColors?: boolean;
+  /** A change of colors with transfer functions in it, step by step (in place of `colors`). */
+  recolor?: ColorStep[];
+  /** What is drawn painted one color, as a color overlay. */
+  overlay?: { color: string; opacity: number };
   opacity?: number;
 };
 
@@ -79,6 +107,12 @@ const PLUMBING = new Set([
   'feOffset',
   'feGaussianBlur',
   'feDropShadow',
+  'feMorphology',
+  'feComponentTransfer',
+  'feFuncR',
+  'feFuncG',
+  'feFuncB',
+  'feFuncA',
 ]);
 
 const number = (value: string | undefined, fallback = 0) => {
@@ -235,20 +269,130 @@ function colorMatrixOf(element: XmlElement): ColorMatrix | null {
   ]);
 }
 
+/** A `feFuncX` as its function; identity when there is none or it says nothing it can be read as. */
+function transferOf(element: XmlElement | undefined): TransferFunction | null {
+  if (!element) return { type: 'identity' };
+  const type = element.attrs.type ?? 'identity';
+  if (type === 'identity') return { type };
+  if (type === 'table' || type === 'discrete') {
+    const values = numbersOf(element.attrs.tableValues ?? '');
+    return values.length ? { type, values } : { type: 'identity' };
+  }
+  if (type === 'linear') {
+    return {
+      type,
+      slope: number(element.attrs.slope, 1),
+      intercept: number(element.attrs.intercept),
+    };
+  }
+  if (type === 'gamma') {
+    return {
+      type,
+      amplitude: number(element.attrs.amplitude, 1),
+      exponent: number(element.attrs.exponent, 1),
+      offset: number(element.attrs.offset),
+    };
+  }
+  return null;
+}
+
 /**
- * A filter that only changes colors (color matrices one after another
- * from what is drawn, all in sRGB or all in linear light), with a blur
- * after them or none: that change, or null.
+ * An `feComponentTransfer`'s functions for red, green and blue; null when
+ * it changes alpha, which a layer's colors can't say.
+ */
+function transfersOf(
+  element: XmlElement,
+): [TransferFunction, TransferFunction, TransferFunction] | null {
+  const funcs = element.children.filter(
+    (child): child is XmlElement => typeof child !== 'string',
+  );
+  const named = (name: string) => funcs.find((each) => each.name === name);
+  const alpha = transferOf(named('feFuncA'));
+  if (alpha?.type !== 'identity') return null;
+  const made = ['feFuncR', 'feFuncG', 'feFuncB'].map((name) =>
+    transferOf(named(name)),
+  );
+  return made.every((each) => each !== null)
+    ? (made as [TransferFunction, TransferFunction, TransferFunction])
+    : null;
+}
+
+/** A transfer function's value at `c` (0–1), as SVG computes it. */
+export function transferAt(fn: TransferFunction, c: number): number {
+  switch (fn.type) {
+    case 'identity':
+      return c;
+    case 'linear':
+      return fn.slope * c + fn.intercept;
+    case 'gamma':
+      return fn.amplitude * Math.max(0, c) ** fn.exponent + fn.offset;
+    case 'table': {
+      const n = fn.values.length - 1;
+      if (n < 1) return fn.values[0] ?? c;
+      const k = Math.min(n - 1, Math.max(0, Math.floor(c * n)));
+      const v = fn.values;
+      return v[k] + (c * n - k) * (v[k + 1] - v[k]);
+    }
+    case 'discrete': {
+      const n = fn.values.length;
+      return fn.values[Math.min(n - 1, Math.max(0, Math.floor(c * n)))];
+    }
+  }
+}
+
+const srgbOf = (value: number) =>
+  value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
+const linearOf = (value: number) =>
+  value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+const clamped = (value: number) => Math.min(1, Math.max(0, value));
+
+/**
+ * A chain's change of colors as one function on sRGB (0–1), each step in
+ * its own space, clamped between steps as a filter's results are.
+ */
+export function recolorFunction(
+  steps: readonly ColorStep[],
+): (r: number, g: number, b: number) => [number, number, number] {
+  return (r, g, b) => {
+    let rgb = [r, g, b];
+    for (const step of steps) {
+      const into = step.linear ? rgb.map(linearOf) : rgb;
+      const made =
+        'matrix' in step
+          ? [0, 1, 2].map(
+              (row) =>
+                step.matrix[row * 4] * into[0] +
+                step.matrix[row * 4 + 1] * into[1] +
+                step.matrix[row * 4 + 2] * into[2] +
+                step.matrix[row * 4 + 3],
+            )
+          : into.map((c, channel) => transferAt(step.transfer[channel], c));
+      const kept = made.map(clamped);
+      rgb = step.linear ? kept.map(srgbOf) : kept;
+    }
+    return [rgb[0], rgb[1], rgb[2]];
+  };
+}
+
+/**
+ * A filter that only changes colors (color matrices and transfer
+ * functions one after another from what is drawn), with a blur after them
+ * or none: that change, or null. Matrices alone in one space (sRGB or
+ * linear light) become one; otherwise the steps as they are.
  */
 function colorsOnly(
   primitives: XmlElement[],
   srgb: (element: XmlElement) => boolean,
   deviation: (element: XmlElement) => number,
-): { colors: ColorMatrix; blur: number; linear: boolean } | null {
-  let colors = SAME_COLORS;
+): {
+  colors?: ColorMatrix;
+  recolor?: ColorStep[];
+  blur: number;
+  linear: boolean;
+} | null {
+  const steps: ColorStep[] = [];
   let blur = 0;
   let last: string | undefined;
-  let linear: boolean | undefined;
   for (const [index, each] of primitives.entries()) {
     const from = each.attrs.in;
     const chained =
@@ -258,19 +402,47 @@ function colorsOnly(
     if (each.name === 'feColorMatrix' && !blur) {
       const matrix = colorMatrixOf(each);
       if (!matrix) return null;
-      // One mixer works in one space.
-      if (linear === undefined) linear = !srgb(each);
-      else if (linear !== !srgb(each)) return null;
-      colors = thenColors(colors, matrix);
+      steps.push({ matrix, linear: !srgb(each) });
+    } else if (each.name === 'feComponentTransfer' && !blur) {
+      const transfer = transfersOf(each);
+      if (!transfer) return null;
+      steps.push({ transfer, linear: !srgb(each) });
     } else if (each.name === 'feGaussianBlur' && !blur) {
       blur = deviation(each);
       if (!(blur > 0)) return null;
     } else return null;
     last = each.attrs.result;
   }
-  return colors === SAME_COLORS
-    ? null
-    : { colors, blur, linear: linear ?? false };
+  if (!steps.length) return null;
+  // One mixer works in one space: else the steps as a color table.
+  const linear = steps[0].linear;
+  if (steps.some((step) => 'transfer' in step || step.linear !== linear)) {
+    return { recolor: steps, blur, linear: false };
+  }
+  const colors = steps.reduce(
+    (made, step) => ('matrix' in step ? thenColors(made, step.matrix) : made),
+    SAME_COLORS,
+  );
+  return { colors, blur, linear };
+}
+
+/**
+ * A fill of one color: a flood kept inside what is drawn (`feComposite`
+ * `in` with `SourceAlpha` or `SourceGraphic`), nothing more. Null otherwise.
+ */
+function fillOnly(
+  primitives: XmlElement[],
+  styleOf: (element: XmlElement) => Record<string, string>,
+): { color: string; opacity: number } | null {
+  const [flood, composite] = primitives;
+  if (primitives.length !== 2 || flood.name !== 'feFlood') return null;
+  if (composite.name !== 'feComposite') return null;
+  if ((composite.attrs.operator ?? 'over') !== 'in') return null;
+  const source = composite.attrs.in2;
+  if (source !== 'SourceAlpha' && source !== 'SourceGraphic') return null;
+  const from = composite.attrs.in;
+  if (from !== undefined && from !== flood.attrs.result) return null;
+  return floodOf(flood, styleOf(flood));
 }
 
 /**
@@ -308,13 +480,17 @@ export function readFilter(
     return {
       filter: {
         shadows: [],
-        colors: changed.colors,
+        ...(changed.colors ? { colors: changed.colors } : {}),
+        ...(changed.recolor ? { recolor: changed.recolor } : {}),
         ...(changed.linear ? { linearColors: true } : {}),
         ...(blur > 0 ? { blur } : {}),
       },
       more: false,
     };
   }
+  // Painted one color.
+  const fill = fillOnly(primitives, styleOf);
+  if (fill) return { filter: { shadows: [], overlay: fill }, more: false };
   // A lone blur of what is drawn.
   if (
     primitives.length === 1 &&
@@ -352,6 +528,11 @@ export function readFilter(
         number(offset?.attrs.dx),
         number(offset?.attrs.dy),
       );
+      // Grown (a drop) or shrunk (an inner one) before it blurs.
+      const morph = run.find((each) => each.name === 'feMorphology');
+      const spread = morph
+        ? (numbersOf(morph.attrs.radius ?? '0')[0] ?? 0) * scale
+        : 0;
       shadows.push({
         inner,
         dx,
@@ -359,6 +540,7 @@ export function readFilter(
         blur: (blur ? deviation(blur) : 0) * scale,
         color: painted?.color ?? '#000000',
         opacity: painted?.opacity ?? 1,
+        ...(spread > 0 ? { spread } : {}),
       });
     }
     run = [];
