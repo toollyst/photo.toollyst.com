@@ -188,7 +188,13 @@ export {
   type Variation,
   wheelOfHue,
 } from './core/color-harmony';
-export { hsbOf, labOf, rgbOfHex, rgbOfLab } from './core/color-space';
+export {
+  hsbOf,
+  labOf,
+  oklabOf,
+  rgbOfHex,
+  rgbOfLab,
+} from './core/color-space';
 export { type CurvaturePoint, curvaturePath } from './core/curvature';
 export {
   CURVE_CHANNELS,

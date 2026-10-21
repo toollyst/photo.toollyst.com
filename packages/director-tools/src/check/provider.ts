@@ -21,6 +21,7 @@ import {
   type PhotoDocument,
   type PlacedItem,
   placedItems,
+  stepZone,
   turnedBounds,
 } from '@photo/doc';
 import {
@@ -48,6 +49,7 @@ import {
   tone,
 } from './pixels';
 import { paperSize, printCheck } from './print';
+import { qualityOf } from './quality';
 import { averageColor, histogramOf } from './sample';
 
 /** A small render to measure, and the size of the picture it stands for. */
@@ -109,6 +111,8 @@ const RANK = [
   'overset',
   'broken-word',
   'contrast',
+  'halo',
+  'flattened',
   'overlap',
   'edge',
 ];
@@ -199,6 +203,23 @@ function squareAt(x: number, y: number, size: number, frame: Size) {
 
 const FULL: Rect = { x: 0, y: 0, width: 1, height: 1 };
 
+/** Longer side halos and texture are judged at: a fringe of a few pixels shows. */
+const QUALITY_SIDE = 1024;
+
+/** The photo without its layers: what the picture had before them. Null when it has none on. */
+function photoOnly(document: PhotoDocument): PhotoDocument | null {
+  const layered = document.steps.some(
+    (step) => step.enabled !== false && stepZone(step) === 'layer',
+  );
+  if (!layered) return null;
+  return {
+    ...document,
+    steps: document.steps.map((step) =>
+      stepZone(step) === 'layer' ? { ...step, enabled: false } : step,
+    ),
+  };
+}
+
 const hidden = (document: PhotoDocument, ids: Set<string>): PhotoDocument => ({
   ...document,
   steps: document.steps.map((step) =>
@@ -213,7 +234,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
       name: 'check',
       title: 'Check by numbers',
       description:
-        'The photo as it comes out (proposals too), by numbers, not an image: text past its box or cut, items over text, low text contrast, items near/off an edge or artboard; main colors, tones; print dpi and gamut. Findings by step id.',
+        'The photo as it comes out (proposals too) by numbers: text past its box or cut, items over text, low contrast, items near/off edges or artboards, halos, flattened texture (each an `area`); main colors, tones, print dpi, gamut. By step id.',
       scope: 'read',
       readOnly: true,
       input: z.object({
@@ -306,6 +327,29 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
                 needs,
               });
             }
+          }
+        }
+        // Halos and flattened texture: against the photo before its layers.
+        const before = photoOnly(document);
+        if (before) {
+          const [after, was] = await Promise.all(
+            [document, before].map((doc) =>
+              deps.pixels(
+                { photoId: photo.id, document: doc, longestSide: QUALITY_SIDE },
+                context,
+              ),
+            ),
+          );
+          const { halo, flattened } = qualityOf(after, was);
+          for (const { area, amount } of halo) {
+            findings.push({ issue: 'halo', area: { ...area }, off: amount });
+          }
+          for (const { area, amount } of flattened) {
+            findings.push({
+              issue: 'flattened',
+              area: { ...area },
+              texture: amount,
+            });
           }
         }
         return jsonResult({

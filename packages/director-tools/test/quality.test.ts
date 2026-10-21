@@ -1,0 +1,98 @@
+import { describe, expect, test } from 'vitest';
+
+import { qualityOf } from '../src/check/quality';
+
+const W = 128;
+const H = 96;
+
+/** A picture painted pixel by pixel. */
+function picture(color: (x: number, y: number) => number[]) {
+  const data = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      data.set([...color(x, y), 255], (y * W + x) * 4);
+    }
+  }
+  return { width: W, height: H, data };
+}
+
+/** Sky above row 48, a roof below, with a soft edge of `soft` pixels. */
+const edge = (sky: number[], roof: number[], soft = 3, rim?: number[]) =>
+  picture((x, y) => {
+    const t = Math.max(0, Math.min(1, (y - 48 + soft / 2) / soft));
+    const mixed = sky.map((c, i) => c + (roof[i] - c) * t);
+    // A rim of another color in the soft edge.
+    if (rim && t > 0 && t < 1 && x < 64) return rim;
+    return mixed;
+  });
+
+/** Fine stripes of lightness `by` over a color: texture. */
+const textured = (color: number[], by: number) =>
+  picture((x, y) => color.map((c) => c + ((x + y) % 2 ? by : -by)));
+
+describe('quality', () => {
+  test('a rim of the old sky along an edge the photo had is a halo, where it is', () => {
+    const photo = edge([230, 230, 235], [60, 40, 30]);
+    const clean = edge([40, 90, 200], [60, 40, 30]);
+    expect(qualityOf(clean, photo).halo).toEqual([]);
+    const fringed = edge([40, 90, 200], [60, 40, 30], 3, [235, 235, 240]);
+    const { halo } = qualityOf(fringed, photo);
+    expect(halo).toHaveLength(1);
+    // On the left half, about the edge.
+    expect(halo[0].area.x).toBe(0);
+    expect(halo[0].area.x + halo[0].area.width).toBeLessThanOrEqual(0.55);
+    expect(halo[0].area.y).toBeLessThan(0.5);
+    expect(halo[0].area.y + halo[0].area.height).toBeGreaterThan(0.5);
+    expect(halo[0].amount).toBeGreaterThan(10);
+  });
+
+  test('an edge the photo did not have is meant, not a halo', () => {
+    const photo = picture(() => [120, 120, 120]);
+    const outlined = edge([250, 250, 250], [20, 20, 20], 3, [255, 0, 0]);
+    expect(qualityOf(outlined, photo).halo).toEqual([]);
+  });
+
+  test('a slight overshoot of a crisp edge is not a halo; a rim past it is', () => {
+    const light = [200, 200, 205];
+    const dark = [70, 60, 55];
+    // A hard edge at row 48, overshot by `by` of its step either side.
+    const overshot = (by: number, rows: number) =>
+      picture((_x, y) => {
+        const side = y < 48 ? light : dark;
+        const near = y < 48 ? 48 - y <= rows : y - 47 <= rows;
+        const away = y < 48 ? 1 : -1;
+        return side.map((c, i) =>
+          near ? c + away * by * (light[i] - dark[i]) : c,
+        );
+      });
+    const photo = overshot(0, 0);
+    expect(qualityOf(overshot(0.12, 1), photo).halo).toEqual([]);
+    expect(qualityOf(overshot(0.5, 2), photo).halo).not.toEqual([]);
+  });
+
+  test('texture lost with the color kept is flattened; a new color is not', () => {
+    const photo = textured([180, 140, 120], 20);
+    const smooth = picture(() => [180, 140, 120]);
+    const { flattened } = qualityOf(smooth, photo);
+    expect(flattened).toHaveLength(1);
+    expect(flattened[0].area).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+    expect(flattened[0].amount).toBeLessThan(10);
+    // Kept: nothing lost.
+    expect(qualityOf(textured([180, 140, 120], 18), photo).flattened).toEqual(
+      [],
+    );
+    // A new sky is new, not a smoothed one.
+    const blue = picture(() => [40, 90, 200]);
+    expect(qualityOf(blue, photo).flattened).toEqual([]);
+    // A flat photo had nothing to lose.
+    expect(qualityOf(smooth, smooth).flattened).toEqual([]);
+  });
+
+  test('pictures of other sizes say nothing', () => {
+    const small = { width: 4, height: 4, data: new Uint8ClampedArray(64) };
+    expect(qualityOf(small, edge([0, 0, 0], [255, 255, 255]))).toEqual({
+      halo: [],
+      flattened: [],
+    });
+  });
+});
