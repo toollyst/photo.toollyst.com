@@ -13,7 +13,7 @@ import {
 /*
  * Lightroom's Detail panel by hand: noise reduction smooths grain and
  * color speckle; sharpening's Detail holds back halos and its Masking
- * keeps it to edges.
+ * keeps it to edges. Smart Sharpen undoes a motion blur by its own shape.
  */
 
 /** A row of points across the left part of the picture, off the edge. */
@@ -77,4 +77,49 @@ test('sharpening’s Detail holds back halos; Masking keeps to edges', async ({
   const [flat, edge] = await colorsAt(page, [[0.2, 0.5], beside]);
   expect(flat[0]).toBe(0x3c);
   expect(edge[0]).toBeLessThan(0x3c - 10);
+});
+
+test('Smart Sharpen undoes a motion blur along the way it moved', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#3c3c3c');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#bebebe',
+    placement: box(0.5, 0, 0.5, 1),
+  });
+  await call(page, 'select', { photoId: null, id: 'output' });
+  await addLayer(page, 'layer:blur', {
+    method: 'motion',
+    angle: 0,
+    distance: 4,
+  });
+  // How many pixels the edge takes to climb from 10% to 90%.
+  const across: Point[] = Array.from({ length: 80 }, (_, k) => [
+    (160.5 + k) / 400,
+    0.5,
+  ]);
+  const width = async () => {
+    const reds = (await colorsAt(page, across)).map(([red]) => red);
+    const low = 0x3c + 0.1 * (0xbe - 0x3c);
+    const high = 0x3c + 0.9 * (0xbe - 0x3c);
+    return (
+      reds.findIndex((red) => red >= high) - reds.findIndex((red) => red > low)
+    );
+  };
+  const blurred = await width();
+  expect(blurred).toBeGreaterThan(4);
+  await call(page, 'select', { photoId: null, id: 'output' });
+  const { stepId } = await addLayer(page, 'layer:sharpen', {
+    remove: 'motion',
+    angle: 0,
+    radius: 4,
+    amount: 100,
+    threshold: 0,
+  });
+  expect(await width()).toBeLessThan(blurred * 0.75);
+  // Undoing a motion at right angles to it leaves the edge as it was.
+  await setValues(page, stepId as string, { angle: 90 });
+  expect(Math.abs((await width()) - blurred)).toBeLessThanOrEqual(1);
 });
