@@ -353,6 +353,35 @@ describe('kept documents', () => {
     expect(read.steps.map((step) => step.values.radius)).toEqual([0, 0, 20]);
   });
 
+  it('keep the lines of text justified before spaces could close', () => {
+    const text = (id: string, values: Record<string, unknown>) => ({
+      id,
+      toolId: 'layer:text',
+      values: { text: 'a b', ...values },
+      enabled: true,
+    });
+    const read = readDocument({
+      version: 10,
+      steps: [
+        text('justified', { align: 'justify' }),
+        text('a paragraph', {
+          align: 'left',
+          runs: [{ start: 0, end: 1, align: 'justify-all' }],
+        }),
+        text('left', { align: 'left' }),
+        text('set', { align: 'justify', wordSpacingMin: 90 }),
+      ],
+      groups: {},
+      selection: { kind: 'output' },
+    });
+    expect(read.steps.map((step) => step.values.wordSpacingMin)).toEqual([
+      100,
+      100,
+      undefined,
+      90,
+    ]);
+  });
+
   it('refuse a newer version and damaged ones', () => {
     expect(() =>
       readDocument({ ...savedDocument(EMPTY), version: DOCUMENT_VERSION + 1 }),

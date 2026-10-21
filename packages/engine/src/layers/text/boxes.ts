@@ -1,5 +1,6 @@
 import type { Placement, Size } from '../../core/types';
 import { ensureFont } from './fonts';
+import { ensureHyphenation } from './hyphenation';
 import {
   contextMeasurer,
   isOnPath,
@@ -21,6 +22,8 @@ let context: OffscreenCanvasRenderingContext2D | null | undefined;
 
 /** Text laid out on this thread, as the worker draws it; null where it can't be measured. */
 function planHere(props: Record<string, unknown>, image: Size) {
+  // The patterns words break by load for the next measure; until then words stay whole.
+  void ensureHyphenation(props);
   for (const font of fontsOf(props)) {
     // A Google family loads for the next measure; until then the fallback measures.
     void ensureFont(

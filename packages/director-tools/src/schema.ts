@@ -394,6 +394,71 @@ export const ParagraphStyleInput = {
     .describe('Its first line more.'),
   spaceBefore: z.number().min(0).max(1000).optional().describe('%.'),
   spaceAfter: z.number().min(0).max(1000).optional().describe('%.'),
+  hyphenate: z
+    .boolean()
+    .optional()
+    .describe(
+      'Words break at line ends with a hyphen (the layer’s hyphenLanguage).',
+    ),
+  hyphenMinWord: z
+    .number()
+    .int()
+    .min(2)
+    .max(25)
+    .optional()
+    .describe('Letters.'),
+  hyphenAfterFirst: z
+    .number()
+    .int()
+    .min(1)
+    .max(15)
+    .optional()
+    .describe('Letters before a break.'),
+  hyphenBeforeLast: z
+    .number()
+    .int()
+    .min(1)
+    .max(15)
+    .optional()
+    .describe('Letters after a break.'),
+  hyphenLimit: z
+    .number()
+    .int()
+    .min(0)
+    .max(25)
+    .optional()
+    .describe('Hyphens in a row; 0 any.'),
+  hyphenZone: z.number().min(0).max(1000).optional().describe('% of size.'),
+  hyphenCapitalized: z
+    .boolean()
+    .optional()
+    .describe('Capitalized words break too.'),
+  wordSpacingMin: z
+    .number()
+    .min(0)
+    .max(1000)
+    .optional()
+    .describe(
+      'Justification, % of a space: 80/100/133 by default; justified lines take min to max.',
+    ),
+  wordSpacingDesired: z.number().min(0).max(1000).optional().describe('%.'),
+  wordSpacingMax: z.number().min(0).max(1000).optional().describe('%.'),
+  letterSpacingMin: z
+    .number()
+    .min(-100)
+    .max(500)
+    .optional()
+    .describe('Room added between letters, % of a space: 0/0/0.'),
+  letterSpacingDesired: z.number().min(-100).max(500).optional().describe('%.'),
+  letterSpacingMax: z.number().min(-100).max(500).optional().describe('%.'),
+  glyphScalingMin: z
+    .number()
+    .min(50)
+    .max(200)
+    .optional()
+    .describe('Letters’ width, %: 100/100/100.'),
+  glyphScalingDesired: z.number().min(50).max(200).optional().describe('%.'),
+  glyphScalingMax: z.number().min(50).max(200).optional().describe('%.'),
 };
 
 /**

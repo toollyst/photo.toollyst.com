@@ -14,6 +14,7 @@ import {
 import type { LayerRenderer } from '../define';
 import { paintEntry, paintMarks } from '../paint';
 import { ensureFont } from './fonts';
+import { ensureHyphenation } from './hyphenation';
 import {
   blockSize,
   contextMeasurer,
@@ -298,9 +299,11 @@ export const renderText: LayerRenderer<typeof text.props> = async (
     const outline = await featuredOutline(props, input);
     if (outline) return drawOutline(outline, props, input);
   }
-  // Google families load first, only for these letters.
-  await Promise.all(
-    fontsOf(props).map((font) =>
+  // Google families load first, only for these letters, and the patterns
+  // words break by.
+  await Promise.all([
+    ensureHyphenation(props),
+    ...fontsOf(props).map((font) =>
       ensureFont(
         font.props.font,
         font.props.weight,
@@ -308,7 +311,7 @@ export const renderText: LayerRenderer<typeof text.props> = async (
         font.props.italic,
       ),
     ),
-  );
+  ]);
   const { width, height } = input;
   const [canvas, context] = createCanvas(width, height);
   context.textBaseline = 'top';

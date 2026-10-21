@@ -170,6 +170,8 @@ export const editorForms: Messages = {
   Ligatures: '합자',
   Figures: '숫자',
   Alternates: '대체 글자',
+  Hyphenate: '하이픈 넣기',
+  Justification: '균등 배치',
   'Alternate glyph': '대체 글리프',
   Indents: '들여쓰기',
   'Space before': '단락 앞 공백',

@@ -12,6 +12,7 @@ import {
   inFirstFrame,
   isFlowed,
 } from './flow';
+import { ensureHyphenation } from './hyphenation';
 import {
   acrossOf,
   BOX_PAD,
@@ -598,6 +599,19 @@ function richPieces(
               ),
             );
           }
+        } else if (!blank && (piece.tracking || piece.squeeze)) {
+          // Justified with room between letters or narrower letters: each
+          // letter where its spacing puts it, as wide as it is scaled.
+          const k = piece.squeeze ?? 1;
+          const m = compose([k, 0, 0, 1], style.linear);
+          let prefix = '';
+          Array.from(piece.text).forEach((char, index) => {
+            const at =
+              along(s).measureText(prefix).width * k +
+              index * (piece.tracking ?? 0);
+            prefix += char;
+            if (char.trim()) pieces.push({ text: char, x: x + at, y, m, s });
+          });
         } else if (!blank) {
           pieces.push({ text: piece.text, x, y, m: style.linear, s });
         }
@@ -908,7 +922,11 @@ function planFlowed(
     const slot = slots[index];
     if (!slot) {
       hidden += line.pieces.reduce(
-        (sum, piece) => sum + Array.from(piece.text.replace(/\s/g, '')).length,
+        (sum, piece) =>
+          // A hyphen a word broke with is no letter of the text.
+          piece.hyphen
+            ? sum
+            : sum + Array.from(piece.text.replace(/\s/g, '')).length,
         0,
       );
       return;
@@ -1151,6 +1169,8 @@ function piecedFit(
 
 /** The plan of text in pieces, as the worker draws it; null when it can't be measured here. */
 function measuredPlan(props: Props, image: Size) {
+  // The patterns words break by load for the next measure.
+  void ensureHyphenation(props);
   if (typeof OffscreenCanvas === 'undefined') return null;
   measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
   if (!measuring) return null;

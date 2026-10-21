@@ -75,7 +75,51 @@ export type ParagraphStyle = {
   indentFirst?: number;
   spaceBefore?: number;
   spaceAfter?: number;
+  /** Photoshop's Hyphenate, and its Hyphenation settings. */
+  hyphenate?: boolean;
+  hyphenMinWord?: number;
+  hyphenAfterFirst?: number;
+  hyphenBeforeLast?: number;
+  /** The most lines in a row that end with a hyphen; 0 any. */
+  hyphenLimit?: number;
+  /** Unjustified lines break a word only with more room left than this, % of the text size. */
+  hyphenZone?: number;
+  hyphenCapitalized?: boolean;
+  /**
+   * Photoshop's Justification: the room between words (% of a space), the
+   * room added between letters (% of a space) and the letters' width (%),
+   * each the least, the wanted and the most a justified line takes.
+   */
+  wordSpacingMin?: number;
+  wordSpacingDesired?: number;
+  wordSpacingMax?: number;
+  letterSpacingMin?: number;
+  letterSpacingDesired?: number;
+  letterSpacingMax?: number;
+  glyphScalingMin?: number;
+  glyphScalingDesired?: number;
+  glyphScalingMax?: number;
 };
+
+/** What a paragraph's spacing and hyphenation are when nothing sets them: Photoshop's. */
+export const PARAGRAPH_DEFAULTS = {
+  hyphenate: false,
+  hyphenMinWord: 5,
+  hyphenAfterFirst: 2,
+  hyphenBeforeLast: 2,
+  hyphenLimit: 2,
+  hyphenZone: 0,
+  hyphenCapitalized: true,
+  wordSpacingMin: 80,
+  wordSpacingDesired: 100,
+  wordSpacingMax: 133,
+  letterSpacingMin: 0,
+  letterSpacingDesired: 0,
+  letterSpacingMax: 0,
+  glyphScalingMin: 100,
+  glyphScalingDesired: 100,
+  glyphScalingMax: 100,
+} as const;
 
 /** How lines line up: Photoshop's seven, and Auto (by where the text sits). */
 export const TEXT_ALIGNS = [
@@ -162,6 +206,22 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   indentFirst: number(-1000, 1000),
   spaceBefore: number(0, 1000),
   spaceAfter: number(0, 1000),
+  hyphenate: boolean,
+  hyphenMinWord: number(2, 25),
+  hyphenAfterFirst: number(1, 15),
+  hyphenBeforeLast: number(1, 15),
+  hyphenLimit: number(0, 25),
+  hyphenZone: number(0, 1000),
+  hyphenCapitalized: boolean,
+  wordSpacingMin: number(0, 1000),
+  wordSpacingDesired: number(0, 1000),
+  wordSpacingMax: number(0, 1000),
+  letterSpacingMin: number(-100, 500),
+  letterSpacingDesired: number(-100, 500),
+  letterSpacingMax: number(-100, 500),
+  glyphScalingMin: number(50, 200),
+  glyphScalingDesired: number(50, 200),
+  glyphScalingMax: number(50, 200),
   characterStyle: id,
   paragraphStyle: id,
   swatch: id,
@@ -181,6 +241,7 @@ export const PARAGRAPH_KEYS: (keyof ParagraphStyle)[] = [
   'indentFirst',
   'spaceBefore',
   'spaceAfter',
+  ...(Object.keys(PARAGRAPH_DEFAULTS) as (keyof typeof PARAGRAPH_DEFAULTS)[]),
 ];
 
 /** The keys of the letters' look, set on any range. */

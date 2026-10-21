@@ -1,5 +1,11 @@
 import {
+  type Hyphenator,
+  type HyphenRules,
+  hyphenPoints,
+} from '../../core/hyphenate';
+import {
   LINK_KEYS,
+  PARAGRAPH_DEFAULTS,
   PARAGRAPH_KEYS,
   type ParagraphStyle,
   RUN_KEYS,
@@ -9,6 +15,7 @@ import {
   type TextRun,
 } from '../../core/text-runs';
 import { drawsItalics, slanted } from './fonts';
+import { heldHyphenator, hyphenates } from './hyphenation';
 import {
   flowMeasures,
   isOnPath,
@@ -68,7 +75,23 @@ export type RichParagraphStyle = {
   indentFirst: number;
   spaceBefore: number;
   spaceAfter: number;
+  /** Words break with a hyphen, by these rules (and the layer's language). */
+  hyphenate: boolean;
+  hyphenRules: HyphenRules;
+  /** The most lines in a row ending in a hyphen; 0 any. */
+  hyphenLimit: number;
+  /** Unjustified: a word breaks only with more room than this left, per pixel of text size. */
+  hyphenZone: number;
+  /** Room between words, shares of a space: the least, wanted and most. */
+  word: Spacing;
+  /** Room added after each letter, shares of a space. */
+  letter: Spacing;
+  /** The letters' width, shares of their own. */
+  glyph: Spacing;
 };
+
+/** A justified line's least, wanted and most of a spacing. */
+export type Spacing = [min: number, desired: number, max: number];
 
 export type RichParagraph = { spans: RichSpan[]; settings: RichParagraphStyle };
 
@@ -88,7 +111,22 @@ export const isRich = (props: Props) =>
   props.repeat !== true &&
   (runsOf(props).length > 0 ||
     String(props.align).startsWith('justify') ||
-    slanted(props));
+    slanted(props) ||
+    hyphenates(props) ||
+    spacedApart(props));
+
+/** The spacing keys, which set nothing unless a value is not Photoshop's. */
+const SPACINGS = [
+  'wordSpacingDesired',
+  'letterSpacingDesired',
+  'glyphScalingDesired',
+] as const;
+
+/** Whether words or letters are set other than as they are measured. */
+const spacedApart = (props: Props) =>
+  SPACINGS.some(
+    (key) => props[key] !== undefined && props[key] !== PARAGRAPH_DEFAULTS[key],
+  );
 
 /** Keys that set no letter's look: paragraph settings and links to the library. */
 const PARAGRAPH = new Set<string>([...PARAGRAPH_KEYS, ...LINK_KEYS]);
@@ -131,6 +169,28 @@ const percent = (value: unknown) =>
 
 /** A paragraph's settings from the run at its first letter, over the layer's align. */
 function paragraphOf(props: Props, run: ParagraphStyle): RichParagraphStyle {
+  /** The run's, else the layer's, else Photoshop's. */
+  const value = <K extends keyof typeof PARAGRAPH_DEFAULTS>(key: K) => {
+    const found = run[key] ?? props[key];
+    return (
+      typeof found === typeof PARAGRAPH_DEFAULTS[key]
+        ? found
+        : PARAGRAPH_DEFAULTS[key]
+    ) as (typeof PARAGRAPH_DEFAULTS)[K] extends boolean ? boolean : number;
+  };
+  const range = (
+    min: keyof typeof PARAGRAPH_DEFAULTS,
+    desired: keyof typeof PARAGRAPH_DEFAULTS,
+    max: keyof typeof PARAGRAPH_DEFAULTS,
+  ): Spacing => {
+    const wanted = Number(value(desired)) / 100;
+    // The least is never more than the wanted, the most never less.
+    return [
+      Math.min(wanted, Number(value(min)) / 100),
+      wanted,
+      Math.max(wanted, Number(value(max)) / 100),
+    ];
+  };
   return {
     align: run.align ?? ((props.align as TextAlign) || 'auto'),
     indentLeft: percent(run.indentLeft),
@@ -138,6 +198,22 @@ function paragraphOf(props: Props, run: ParagraphStyle): RichParagraphStyle {
     indentFirst: percent(run.indentFirst),
     spaceBefore: percent(run.spaceBefore),
     spaceAfter: percent(run.spaceAfter),
+    hyphenate: value('hyphenate') === true,
+    hyphenRules: {
+      minWord: Number(value('hyphenMinWord')),
+      afterFirst: Number(value('hyphenAfterFirst')),
+      beforeLast: Number(value('hyphenBeforeLast')),
+      capitalized: value('hyphenCapitalized') === true,
+    },
+    hyphenLimit: Number(value('hyphenLimit')),
+    hyphenZone: Number(value('hyphenZone')) / 100,
+    word: range('wordSpacingMin', 'wordSpacingDesired', 'wordSpacingMax'),
+    letter: range(
+      'letterSpacingMin',
+      'letterSpacingDesired',
+      'letterSpacingMax',
+    ),
+    glyph: range('glyphScalingMin', 'glyphScalingDesired', 'glyphScalingMax'),
   };
 }
 
@@ -237,6 +313,12 @@ export type RichPiece = {
   style: number;
   at: number;
   width: number;
+  /** Room added after each of its letters, in pixels; none when 0. */
+  tracking?: number;
+  /** How wide its letters are drawn, per their own width; as they are when 1. */
+  squeeze?: number;
+  /** The hyphen a word broke with: no letter of the text. */
+  hyphen?: boolean;
 };
 
 export type RichLine = {
@@ -265,7 +347,8 @@ export type RichLayout = {
   broken: boolean;
 };
 
-type Token = { pieces: RichSpan[]; space: boolean };
+type Span = RichSpan & { hyphen?: boolean };
+type Token = { pieces: Span[]; space: boolean };
 
 /** A paragraph's words and the spaces between, each in its styles. */
 function tokensOf(spans: RichSpan[]): Token[] {
@@ -326,6 +409,8 @@ function merge(pieces: RichSpan[]): RichSpan[] {
  * letters are and the space before it when it starts one), or a line a
  * paragraph when null. `auto` is how Auto aligns. `baseline` is how far
  * below a line's top a style's baseline sits at a size (horizontal type).
+ * `hyphenator` breaks words, when paragraphs hyphenate (the layer's
+ * language, once its patterns are loaded here).
  */
 export function layoutRich(
   rich: RichText,
@@ -335,6 +420,7 @@ export function layoutRich(
   wrapped: number | null | ((line: number, at: LineRoom) => number),
   auto: 'left' | 'center' | 'right',
   baseline: (style: number, size: number) => number,
+  hyphenator: Hyphenator | null = heldHyphenator(props.hyphenLanguage),
 ): RichLayout {
   const vertical = isVertical(props);
   const wrap = typeof wrapped === 'function' ? 0 : wrapped;
@@ -357,11 +443,41 @@ export function layoutRich(
           rich.paragraphs[paragraph].settings.spaceBefore)
       : 0;
   const leading = lineHeightOf(props as never);
-  const widthOf = (pieces: RichSpan[]) =>
+  const measured = (piece: RichSpan) =>
+    measures(piece.style).measureText(piece.text).width;
+  const spaceOf = (style: number) => measures(style).measureText(' ').width;
+  /** Spacing at a line: shares of a space between words and after letters, the letters' width. */
+  type Spaced = { word: number; letter: number; glyph: number };
+  const isBlank = (piece: RichSpan) => /^\s+$/.test(piece.text);
+  /** How long pieces run, spaced so. Vertical letters are never spaced or scaled. */
+  const lengthOf = (pieces: RichSpan[], at: Spaced) =>
     pieces.reduce(
-      (sum, piece) => sum + measures(piece.style).measureText(piece.text).width,
+      (sum, piece) =>
+        sum +
+        (isBlank(piece)
+          ? measured(piece) * at.word
+          : vertical
+            ? measured(piece)
+            : measured(piece) * at.glyph +
+              Array.from(piece.text).length * at.letter * spaceOf(piece.style)),
       0,
     );
+  const justifies = (paragraph: RichParagraphStyle) =>
+    paragraph.align.startsWith('justify');
+  /** As tight as a line of the paragraph can be: justified lines close up to their least. */
+  const tightest = (paragraph: RichParagraphStyle): Spaced =>
+    justifies(paragraph)
+      ? {
+          word: paragraph.word[0],
+          letter: paragraph.letter[0],
+          glyph: paragraph.glyph[0],
+        }
+      : wanted(paragraph);
+  const wanted = (paragraph: RichParagraphStyle): Spaced => ({
+    word: paragraph.word[1],
+    letter: paragraph.letter[1],
+    glyph: paragraph.glyph[1],
+  });
   type Set = {
     tokens: Token[];
     paragraph: RichParagraphStyle;
@@ -375,6 +491,8 @@ export function layoutRich(
   for (const [paragraph, { spans, settings }] of rich.paragraphs.entries()) {
     const tokens = tokensOf(spans);
     const fallback = spans[0]?.style ?? 0;
+    const tight = tightest(settings);
+    const widthOf = (pieces: RichSpan[]) => lengthOf(pieces, tight);
     const roomOf = (first: boolean) =>
       wrap === null
         ? Number.POSITIVE_INFINITY
@@ -388,20 +506,70 @@ export function layoutRich(
               (first ? settings.indentFirst : 0));
     let line: Token[] = [];
     const lines: Token[][] = [];
-    const push = () => {
+    // Lines in a row that ended with a hyphen.
+    let hyphens = 0;
+    const push = (hyphened = false) => {
       // Spaces at its end take no room and are not drawn.
       while (line.length && line[line.length - 1].space) line.pop();
       lines.push(line);
       line = [];
+      hyphens = hyphened ? hyphens + 1 : 0;
+    };
+    /**
+     * `word` broken with a hyphen so its head ends the line: at the last
+     * place its language allows that fits. Null when none does, or the
+     * paragraph doesn't hyphenate, or too many lines in a row already end
+     * in one, or (unjustified) too little room is left to bother.
+     */
+    const hyphenated = (word: Token) => {
+      if (!settings.hyphenate || !hyphenator || wrap === null) return null;
+      if (settings.hyphenLimit > 0 && hyphens >= settings.hyphenLimit) {
+        return null;
+      }
+      const room = roomOf(!lines.length);
+      const before = line.flatMap((each) => each.pieces);
+      if (
+        !justifies(settings) &&
+        line.some((each) => !each.space) &&
+        room - widthOf(before) <= px * settings.hyphenZone
+      ) {
+        return null;
+      }
+      const text = word.pieces.map((piece) => piece.text).join('');
+      const points = hyphenPoints(hyphenator, text, settings.hyphenRules);
+      for (const point of points.reverse()) {
+        const [head, rest] = splitAt(word.pieces, point);
+        const mark: Span = {
+          text: '-',
+          style: head[head.length - 1].style,
+          hyphen: true,
+        };
+        if (widthOf([...before, ...head, mark]) <= room) {
+          return {
+            head: { pieces: [...head, mark], space: false },
+            rest: { pieces: rest, space: false },
+          };
+        }
+      }
+      return null;
     };
     /** A word on the line, broken where it must when wider than a line. */
     const place = (word: Token) => {
-      const room = roomOf(!lines.length);
-      if (widthOf(word.pieces) <= room) {
-        line.push(word);
-        return;
+      let left = word;
+      for (;;) {
+        const room = roomOf(!lines.length);
+        if (widthOf(left.pieces) <= room) {
+          line.push(left);
+          return;
+        }
+        const cut = hyphenated(left);
+        if (!cut) break;
+        line.push(cut.head);
+        push(true);
+        left = cut.rest;
       }
-      const parts = breakWord(word.pieces, room, widthOf);
+      const room = roomOf(!lines.length);
+      const parts = breakWord(left.pieces, room, widthOf);
       if (parts.length > 1) broken = true;
       parts.forEach((pieces, index) => {
         line.push({ pieces, space: false });
@@ -419,6 +587,13 @@ export function layoutRich(
       if (!words || widthOf(next) <= roomOf(!lines.length)) {
         if (words) line.push(token);
         else place(token);
+        continue;
+      }
+      const cut = hyphenated(token);
+      if (cut) {
+        line.push(cut.head);
+        push(true);
+        place(cut.rest);
         continue;
       }
       push();
@@ -440,6 +615,28 @@ export function layoutRich(
     });
   }
 
+  /** Lays a line's pieces out spaced so; how long they run. */
+  const lay = (pieces: RichPiece[], at: Spaced) => {
+    let along = 0;
+    for (const piece of pieces) {
+      piece.at = along;
+      if (isBlank(piece)) {
+        piece.width = measured(piece) * at.word;
+      } else {
+        piece.width = lengthOf([piece], at);
+        if (!vertical && (at.letter !== 0 || at.glyph !== 1)) {
+          piece.tracking = at.letter * spaceOf(piece.style);
+          piece.squeeze = at.glyph;
+        } else {
+          delete piece.tracking;
+          delete piece.squeeze;
+        }
+      }
+      along += piece.width;
+    }
+    return along;
+  };
+
   const placed: (RichLine & {
     set: Set;
     spaces: number;
@@ -449,15 +646,12 @@ export function layoutRich(
   let across = 0;
   sets.forEach((set, index) => {
     const pieces: RichPiece[] = [];
-    let at = 0;
     let spaces = 0;
     let size = 0;
     let rise = 0;
     for (const token of set.tokens) {
       for (const piece of token.pieces) {
-        const width = measures(piece.style).measureText(piece.text).width;
-        pieces.push({ ...piece, at, width });
-        at += width;
+        pieces.push({ ...piece, at: 0, width: 0 });
         const style = rich.styles[piece.style];
         size = Math.max(size, px * style.scale);
         if (!vertical) {
@@ -466,6 +660,7 @@ export function layoutRich(
       }
       if (token.space) spaces += 1;
     }
+    const at = lay(pieces, wanted(set.paragraph));
     if (!pieces.length) {
       const style = rich.styles[set.fallback];
       size = px * style.scale;
@@ -519,26 +714,26 @@ export function layoutRich(
       wrap === null
         ? along - left - px * line.set.paragraph.indentRight
         : line.room;
-    const extra = room - line.width;
-    const align = line.set.paragraph.align;
+    const { paragraph } = line.set;
+    const align = paragraph.align;
     const justified =
       align === 'justify-all' ||
       (align.startsWith('justify') && !line.set.last);
-    if (justified && line.spaces > 0 && extra > 0) {
-      // The room left goes to the spaces between words.
-      const each = extra / line.spaces;
-      let added = 0;
-      for (const piece of line.pieces) {
-        piece.at += added;
-        if (/^\s+$/.test(piece.text)) {
-          piece.width += each;
-          added += each;
-        }
-      }
-      line.width = room;
+    if (justified && line.pieces.length) {
+      line.width = lay(
+        line.pieces,
+        justifiedSpacing(line.pieces, room, paragraph, {
+          blank: isBlank,
+          measured,
+          letters: (piece) =>
+            vertical ? 0 : Array.from(piece.text).length * spaceOf(piece.style),
+          glyphs: (piece) => (vertical ? 0 : measured(piece)),
+        }),
+      );
       line.start = left;
       continue;
     }
+    const extra = room - line.width;
     const lastAlign =
       align === 'justify'
         ? 'left'
@@ -580,6 +775,85 @@ export function layoutRich(
     offset: lo,
     broken,
   };
+}
+
+/** `pieces` split after `count` of their letters. */
+function splitAt(pieces: Span[], count: number): [Span[], Span[]] {
+  const head: Span[] = [];
+  const rest: Span[] = [];
+  let seen = 0;
+  for (const piece of pieces) {
+    const letters = Array.from(piece.text);
+    const take = Math.max(0, Math.min(letters.length, count - seen));
+    if (take > 0)
+      head.push({ ...piece, text: letters.slice(0, take).join('') });
+    if (take < letters.length) {
+      rest.push({ ...piece, text: letters.slice(take).join('') });
+    }
+    seen += letters.length;
+  }
+  return [head, rest];
+}
+
+/**
+ * How a justified line is spaced to run `room` long, as Photoshop
+ * justifies: the room between words first, from its wanted toward its
+ * most (or, when the line is too long, its least), then the room between
+ * letters, then the letters' width; what is still over goes between the
+ * words beyond their most.
+ */
+export function justifiedSpacing(
+  pieces: RichSpan[],
+  room: number,
+  paragraph: Pick<RichParagraphStyle, 'word' | 'letter' | 'glyph'>,
+  measure: {
+    blank: (piece: RichSpan) => boolean;
+    /** A piece's length as measured. */
+    measured: (piece: RichSpan) => number;
+    /** How much one share of letter spacing adds to a piece. */
+    letters: (piece: RichSpan) => number;
+    /** How much one share of the letters' width is of a piece. */
+    glyphs: (piece: RichSpan) => number;
+  },
+): { word: number; letter: number; glyph: number } {
+  let spaces = 0;
+  let letters = 0;
+  let glyphs = 0;
+  let fixed = 0;
+  for (const piece of pieces) {
+    if (measure.blank(piece)) spaces += measure.measured(piece);
+    else {
+      letters += measure.letters(piece);
+      glyphs += measure.glyphs(piece);
+      fixed += measure.measured(piece) - measure.glyphs(piece);
+    }
+  }
+  const spacing = {
+    word: paragraph.word[1],
+    letter: paragraph.letter[1],
+    glyph: paragraph.glyph[1],
+  };
+  let over =
+    room -
+    (fixed +
+      spaces * spacing.word +
+      letters * spacing.letter +
+      glyphs * spacing.glyph);
+  const stages: [keyof typeof spacing, number, [number, number, number]][] = [
+    ['word', spaces, paragraph.word],
+    ['letter', letters, paragraph.letter],
+    ['glyph', glyphs, paragraph.glyph],
+  ];
+  for (const [key, of, [min, , max]] of stages) {
+    if (Math.abs(over) < 1e-9 || of <= 0) continue;
+    const to = over > 0 ? max : min;
+    const most = (to - spacing[key]) * of;
+    const taken = over > 0 ? Math.min(over, most) : Math.max(over, most);
+    spacing[key] += taken / of;
+    over -= taken;
+  }
+  if (over > 1e-9 && spaces > 0) spacing.word += over / spaces;
+  return spacing;
 }
 
 /** `outer` after `inner`: the letters' own space, then where it goes. */

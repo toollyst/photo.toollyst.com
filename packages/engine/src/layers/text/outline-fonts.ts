@@ -12,6 +12,7 @@ import {
   readableFont,
   weightFor,
 } from './fonts';
+import { ensureHyphenation } from './hyphenation';
 import {
   canvasMeasurer,
   isOutlinable,
@@ -284,16 +285,20 @@ async function facesOfText(
   facesOf: (style: Record<string, unknown>) => OutlineFace[] | null;
 } | null> {
   const fonts = fontsOf(props);
-  const loaded = await Promise.all(
-    fonts.map((font) =>
-      outlineFaces(
-        font.props.font,
-        font.props.weight,
-        capitals ? font.text + font.text.toUpperCase() : font.text,
-        font.props.italic,
+  const [loaded] = await Promise.all([
+    Promise.all(
+      fonts.map((font) =>
+        outlineFaces(
+          font.props.font,
+          font.props.weight,
+          capitals ? font.text + font.text.toUpperCase() : font.text,
+          font.props.italic,
+        ),
       ),
     ),
-  );
+    // Words break as the worker breaks them.
+    ensureHyphenation(props),
+  ]);
   if (loaded.some((faces) => !faces)) return null;
   const key = fontKey;
   const byFont = new Map(

@@ -1196,6 +1196,41 @@ export const engine: Messages = {
   'Horizontal type': '가로 쓰기',
   'Vertical type': '세로 쓰기',
   'Upright Latin': '라틴 문자 세우기',
+  Hyphenate: '하이픈 넣기',
+  'Words break at the end of a line with a hyphen, where the language’s rules allow.':
+    '줄 끝의 낱말을 그 언어의 규칙이 허락하는 곳에서 하이픈으로 나눕니다.',
+  'Whose rules words break by.': '낱말을 나눌 때 따를 언어입니다.',
+  'English: USA': '영어: 미국',
+  'English: UK': '영어: 영국',
+  German: '독일어',
+  French: '프랑스어',
+  Spanish: '스페인어',
+  Italian: '이탈리아어',
+  'Words longer than': '이보다 긴 낱말(글자)',
+  'After first': '처음 글자 뒤',
+  'Before last': '마지막 글자 앞',
+  'Hyphen limit': '하이픈 한도',
+  'The most lines in a row that end with a hyphen; 0 any.':
+    '하이픈으로 끝나는 줄이 연달아 올 수 있는 수입니다. 0이면 제한 없음.',
+  'Hyphenation zone': '하이픈 영역',
+  'Lines not justified break a word only when more room than this is left at their end, as a share of the font size.':
+    '양쪽 정렬이 아닌 줄은 끝에 이보다 많은 자리가 남을 때만 낱말을 나눕니다. 글자 크기에 대한 비율입니다.',
+  'Hyphenate capitalized words': '대문자로 시작하는 낱말 나누기',
+  'Word spacing, minimum': '단어 간격, 최소',
+  'Word spacing': '단어 간격',
+  'The room between words, as a share of a space. Justified lines take between the minimum and the maximum.':
+    '낱말 사이 간격으로, 공백 한 칸에 대한 비율입니다. 양쪽 정렬한 줄은 최소와 최대 사이를 씁니다.',
+  'Word spacing, maximum': '단어 간격, 최대',
+  'Letter spacing, minimum': '글자 간격, 최소',
+  'Letter spacing, justified': '글자 간격, 정렬',
+  'Room added between letters, as a share of a space. Justified lines take between the minimum and the maximum.':
+    '글자 사이에 더하는 간격으로, 공백 한 칸에 대한 비율입니다. 양쪽 정렬한 줄은 최소와 최대 사이를 씁니다.',
+  'Letter spacing, maximum': '글자 간격, 최대',
+  'Glyph scaling, minimum': '글리프 비율, 최소',
+  'Glyph scaling': '글리프 비율',
+  'How wide the letters are drawn. Justified lines take between the minimum and the maximum.':
+    '글자를 그리는 폭입니다. 양쪽 정렬한 줄은 최소와 최대 사이를 씁니다.',
+  'Glyph scaling, maximum': '글리프 비율, 최대',
   'Latin letters and digits stand upright in vertical text, rather than lie on their side.':
     '세로 쓰기에서 라틴 문자와 숫자를 옆으로 눕히지 않고 세워서 씁니다.',
   'Digits across': '가로 숫자',

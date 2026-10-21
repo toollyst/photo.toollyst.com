@@ -45,7 +45,7 @@ import { cleanParents } from './read';
  */
 
 /** The shape of a document as this version of the app writes it. */
-export const DOCUMENT_VERSION = 10;
+export const DOCUMENT_VERSION = 11;
 
 /** A document as it is kept: its shape's version, then its steps and groups. */
 export type SavedDocument = PhotoDocument & { version: number };
@@ -189,6 +189,30 @@ export const MIGRATIONS: Record<number, Migration> = {
         (step.values.shape === 'polygon' || step.values.shape === 'star') &&
         step.values.radius
           ? { ...step, values: { ...step.values, radius: 0 } }
+          : step,
+      ),
+    };
+  },
+  // Justified lines close their spaces to fit a word more (2026-10-21,
+  // Photoshop's least word spacing, 80%). Text justified before kept its
+  // spaces whole: it keeps its lines.
+  10: (document) => {
+    if (!Array.isArray(document.steps)) return document;
+    const justified = (value: unknown) =>
+      typeof value === 'string' && value.startsWith('justify');
+    return {
+      ...document,
+      steps: document.steps.map((step) =>
+        isObject(step) &&
+        step.toolId === 'layer:text' &&
+        isObject(step.values) &&
+        !('wordSpacingMin' in step.values) &&
+        (justified(step.values.align) ||
+          (Array.isArray(step.values.runs) &&
+            step.values.runs.some(
+              (run) => isObject(run) && justified(run.align),
+            )))
+          ? { ...step, values: { ...step.values, wordSpacingMin: 100 } }
           : step,
       ),
     };

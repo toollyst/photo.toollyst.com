@@ -1,4 +1,5 @@
 import { identityWarp } from '../../core/placement';
+import { PARAGRAPH_DEFAULTS as P } from '../../core/text-runs';
 import { WARP_STYLES } from '../../core/warp-styles';
 import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
@@ -7,6 +8,7 @@ import { effectsProp } from '../effects-prop';
 import { ANCHOR_OPTIONS } from '../options';
 import { anchoredBox, textAspect } from './boxes';
 import { GOOGLE_FONT, GOOGLE_FONTS } from './fonts';
+import { HYPHEN_LANGUAGES } from './hyphenation';
 import { isOnPath, MAX_ACROSS_DIGITS } from './layout';
 import { PATH_EFFECTS } from './plan';
 import { textVector } from './vector';
@@ -21,6 +23,27 @@ const wrapped = (values: Record<string, unknown>) =>
   free(values) && values.fit === 'wrap';
 /** Set along a path in its box (`path`), one line at its size. */
 const onPath = isOnPath;
+const hyphenating = (values: Record<string, unknown>) =>
+  single(values) && values.hyphenate === true;
+
+/** One of Photoshop's Justification settings, %. */
+const spacing = (
+  label: string,
+  value: number,
+  min: number,
+  max: number,
+  hint?: string,
+) =>
+  prop.number({
+    label,
+    ...(hint ? { hint } : {}),
+    default: value,
+    min,
+    max,
+    step: 1,
+    unit: '%',
+    visible: single,
+  });
 /** Wrapped lines across, which can run inside a shape and on into more boxes. */
 const flowing = (values: Record<string, unknown>) =>
   wrapped(values) && !onPath(values) && values.orientation !== 'vertical';
@@ -224,6 +247,114 @@ export const text = defineLayer({
       default: [],
       visible: single,
     }),
+    hyphenate: prop.boolean({
+      label: 'Hyphenate',
+      hint: 'Words break at the end of a line with a hyphen, where the language’s rules allow.',
+      default: P.hyphenate,
+      visible: single,
+    }),
+    hyphenLanguage: prop.select({
+      label: 'Language',
+      hint: 'Whose rules words break by.',
+      default: 'en-us',
+      options: HYPHEN_LANGUAGES,
+      visible: hyphenating,
+    }),
+    hyphenMinWord: prop.number({
+      label: 'Words longer than',
+      default: P.hyphenMinWord,
+      min: 2,
+      max: 25,
+      step: 1,
+      visible: hyphenating,
+    }),
+    hyphenAfterFirst: prop.number({
+      label: 'After first',
+      default: P.hyphenAfterFirst,
+      min: 1,
+      max: 15,
+      step: 1,
+      visible: hyphenating,
+    }),
+    hyphenBeforeLast: prop.number({
+      label: 'Before last',
+      default: P.hyphenBeforeLast,
+      min: 1,
+      max: 15,
+      step: 1,
+      visible: hyphenating,
+    }),
+    hyphenLimit: prop.number({
+      label: 'Hyphen limit',
+      hint: 'The most lines in a row that end with a hyphen; 0 any.',
+      default: P.hyphenLimit,
+      min: 0,
+      max: 25,
+      step: 1,
+      visible: hyphenating,
+    }),
+    hyphenZone: prop.number({
+      label: 'Hyphenation zone',
+      hint: 'Lines not justified break a word only when more room than this is left at their end, as a share of the font size.',
+      default: P.hyphenZone,
+      min: 0,
+      max: 1000,
+      step: 10,
+      unit: '%',
+      visible: hyphenating,
+    }),
+    hyphenCapitalized: prop.boolean({
+      label: 'Hyphenate capitalized words',
+      default: P.hyphenCapitalized,
+      visible: hyphenating,
+    }),
+    wordSpacingMin: spacing('Word spacing, minimum', P.wordSpacingMin, 0, 1000),
+    wordSpacingDesired: spacing(
+      'Word spacing',
+      P.wordSpacingDesired,
+      0,
+      1000,
+      'The room between words, as a share of a space. Justified lines take between the minimum and the maximum.',
+    ),
+    wordSpacingMax: spacing('Word spacing, maximum', P.wordSpacingMax, 0, 1000),
+    letterSpacingMin: spacing(
+      'Letter spacing, minimum',
+      P.letterSpacingMin,
+      -100,
+      500,
+    ),
+    letterSpacingDesired: spacing(
+      'Letter spacing, justified',
+      P.letterSpacingDesired,
+      -100,
+      500,
+      'Room added between letters, as a share of a space. Justified lines take between the minimum and the maximum.',
+    ),
+    letterSpacingMax: spacing(
+      'Letter spacing, maximum',
+      P.letterSpacingMax,
+      -100,
+      500,
+    ),
+    glyphScalingMin: spacing(
+      'Glyph scaling, minimum',
+      P.glyphScalingMin,
+      50,
+      200,
+    ),
+    glyphScalingDesired: spacing(
+      'Glyph scaling',
+      P.glyphScalingDesired,
+      50,
+      200,
+      'How wide the letters are drawn. Justified lines take between the minimum and the maximum.',
+    ),
+    glyphScalingMax: spacing(
+      'Glyph scaling, maximum',
+      P.glyphScalingMax,
+      50,
+      200,
+    ),
     lineHeight: prop.number({
       label: 'Line spacing',
       hint: 'Distance between lines, per line of text.',

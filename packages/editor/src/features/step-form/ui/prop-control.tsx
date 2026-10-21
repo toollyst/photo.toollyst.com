@@ -587,6 +587,30 @@ const RUN_LABELS: [keyof RunStyle, string][] = [
   ['indentFirst', msg('Indents')],
   ['spaceBefore', msg('Space before')],
   ['spaceAfter', msg('Space after')],
+  ...(
+    [
+      'hyphenate',
+      'hyphenMinWord',
+      'hyphenAfterFirst',
+      'hyphenBeforeLast',
+      'hyphenLimit',
+      'hyphenZone',
+      'hyphenCapitalized',
+    ] as const
+  ).map((key): [keyof RunStyle, string] => [key, msg('Hyphenate')]),
+  ...(
+    [
+      'wordSpacingMin',
+      'wordSpacingDesired',
+      'wordSpacingMax',
+      'letterSpacingMin',
+      'letterSpacingDesired',
+      'letterSpacingMax',
+      'glyphScalingMin',
+      'glyphScalingDesired',
+      'glyphScalingMax',
+    ] as const
+  ).map((key): [keyof RunStyle, string] => [key, msg('Justification')]),
 ];
 
 /** A text's styled ranges: which letters, and what each sets (set by the agent for now). */
