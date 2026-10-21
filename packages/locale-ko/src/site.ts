@@ -764,25 +764,25 @@ export const site: Messages = {
   'Kettle & Knot needs a repeat pattern for its takeout paper and tote bags: little bowls of noodles, chopsticks, star anise, in our red, ink and kraft. Cream paper for the takeout, the colors reversed for the totes. The printer wants a seamless tile of each at 300 ppi.':
     'Kettle & Knot의 포장지와 토트백에 쓸 반복 패턴이 필요해요. 작은 국수 그릇, 젓가락, 팔각을 저희 빨강, 먹색, 크라프트색으로요. 포장지는 크림색 종이에, 토트백은 색을 반대로 해 주세요. 인쇄소에서는 각각 300 ppi의 이음매 없는 타일을 원해요.',
   'Two tiles': '타일 두 장',
-  'Two 2400 px square pages side by side, one per colorway; at 300 ppi each is an 8-inch tile.':
-    '2400 px 정사각형 페이지 두 장을 나란히, 배색마다 한 장씩 둡니다. 300 ppi에서 각각 8인치 타일입니다.',
+  'Two 2400 px square pages with a gap between them, one per colorway; at 300 ppi each is an 8-inch tile.':
+    '2400 px 정사각형 페이지 두 장을 사이를 띄워, 배색마다 한 장씩 둡니다. 300 ppi에서 각각 8인치 타일입니다.',
   'The motif': '모티프',
-  "The motif, drawn in vector: a red bowl cut from a circle, chopsticks lifting three noodles, steam, and star anise, scallion rings and dots spread round it. It sits on a 400 px square of the paper's color, so one repeat is exactly that square.":
-    '모티프를 벡터로 그립니다. 원에서 잘라 낸 빨간 그릇, 국수 세 가닥을 집어 올린 젓가락, 김, 그리고 둘레에 흩어진 팔각과 송송 썬 파, 점입니다. 종이 색의 400 px 정사각형 위에 있어서 반복 한 번이 정확히 그 정사각형입니다.',
+  "The motif, drawn in vector: two red bowls cut from circles, a big one and a small one turned the other way so the repeat doesn't march in rows, each with chopsticks lifting wavy noodles and a curl of steam, and star anise, scallion rings and dots spread round them. It all sits inside a 600 px square of the paper's color, so one repeat is exactly that square and nothing is cut at its edge.":
+    '모티프를 벡터로 그립니다. 원에서 잘라 낸 빨간 그릇 둘, 큰 것과 반대로 기운 작은 것을 두어 반복이 줄지어 행진하지 않게 하고, 그릇마다 물결치는 국수를 집어 올린 젓가락과 김 한 줄기, 둘레에 흩어진 팔각과 송송 썬 파, 점을 둡니다. 모두 종이 색의 600 px 정사각형 안에 있어서 반복 한 번이 정확히 그 정사각형이고, 가장자리에서 잘리는 것이 없습니다.',
   'Reverse colorway': '반대 배색',
   'For the totes, a copy on the second page with Recolor Artwork swapping red and cream: cream bowls on red, the ink and kraft kept.':
     '토트백용으로 두 번째 페이지에 사본을 두고, 아트워크 다시 칠하기로 빨강과 크림색을 맞바꿉니다. 빨강 위에 크림색 그릇이 되고, 먹색과 크라프트색은 그대로입니다.',
   'Make the patterns': '패턴 만들기',
-  'Each motif becomes a pattern swatch and fills its page, tiled brick by row, half a tile along, so the bowls never line up in columns. 2400 px holds six repeats across and three down exactly, so each page tiles seamlessly.':
-    '모티프마다 패턴 견본이 되어 그 페이지를 채웁니다. 행 단위 벽돌로 반 타일씩 어긋나게 놓아 그릇이 세로로 줄지어 서지 않습니다. 2400 px에 가로 여섯 번, 세로 세 번의 반복이 꼭 맞으므로 페이지마다 이음매 없이 이어집니다.',
+  'Each motif becomes a pattern swatch and fills its page, tiled brick by row, half a tile along, so the big bowls never stack in columns. 2400 px holds four repeats across and four rows down, two full brick periods, so each page tiles seamlessly.':
+    '모티프마다 패턴 견본이 되어 그 페이지를 채웁니다. 행 단위 벽돌로 반 타일씩 어긋나게 놓아 큰 그릇이 세로로 쌓이지 않습니다. 2400 px에 가로 네 번, 세로 네 줄로 벽돌 두 주기가 꼭 맞으므로 페이지마다 이음매 없이 이어집니다.',
   'Name and resolution': '이름과 해상도',
   'Each page is named for its colorway and the document is set to 300 ppi, so the files say they are 8 inches square.':
     '페이지마다 배색 이름을 붙이고 문서를 300 ppi로 정해, 파일에 8인치 정사각형이라고 적히게 합니다.',
-  'Checked by its numbers: no findings, and only the four brand colors in the pages.':
-    '숫자로 확인했습니다. 문제는 없고, 페이지에는 브랜드 색 네 가지만 있습니다.',
+  "Checked by its numbers: no findings, and only the brand's red, cream, ink and kraft in the pages, with the grey of the gap between them.":
+    '숫자로 확인했습니다. 문제는 없고, 페이지에는 브랜드의 빨강, 크림, 잉크, 크라프트와 그 사이 틈의 회색만 있습니다.',
   'Tiles for the printer': '인쇄소에 보낼 타일',
-  'One export gives both tiles, a 2400 × 2400 PNG per colorway at 300 ppi; each repeats pixel for pixel every 400 px across and 800 px down, so it tiles with no seam at any size the printer runs.':
-    '한 번 내보내 두 타일을 받습니다. 배색마다 300 ppi의 2400 × 2400 PNG이고, 각각 가로 400 px, 세로 800 px마다 픽셀 하나까지 똑같이 반복되므로 인쇄소가 어떤 크기로 찍어도 이음매 없이 이어집니다.',
+  'One export gives both tiles, a 2400 × 2400 PNG per colorway at 300 ppi. Measured: each repeats pixel for pixel every 600 px across and 1200 px down, and its right edge runs on into its left, its bottom into its top, so it tiles with no seam at any size the printer runs.':
+    '한 번 내보내 두 타일을 받습니다. 배색마다 300 ppi의 2400 × 2400 PNG입니다. 재어 보니 각각 가로 600 px, 세로 1200 px마다 픽셀 하나까지 똑같이 반복되고, 오른쪽 끝은 왼쪽 끝으로, 아래 끝은 위 끝으로 이어지므로 인쇄소가 어떤 크기로 찍어도 이음매가 없습니다.',
   'Shop photos on white': '흰 배경의 상품 사진',
   'I sell handmade mugs online as Hearth & Glaze. These are three phone shots on my table at home. The marketplace wants square photos on pure white, the product about 85% of the frame. Make all three match, and set it up so I can do the next batch myself.':
     'Hearth & Glaze라는 이름으로 손으로 만든 머그를 온라인에서 팔아요. 이건 집 테이블에서 휴대폰으로 찍은 세 장이에요. 마켓에서는 순백 배경의 정사각형 사진에 상품이 화면의 85% 정도를 차지해야 한대요. 세 장을 똑같이 맞춰 주시고, 다음 묶음은 제가 직접 할 수 있게 준비해 주세요.',

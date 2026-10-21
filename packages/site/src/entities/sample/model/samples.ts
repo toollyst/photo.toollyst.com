@@ -1502,60 +1502,60 @@ export const SAMPLES: readonly Sample[] = [
     kind: 'design',
     title: msg('A repeat pattern for takeout paper'),
     request: msg(
-      'Kettle & Knot needs a repeat pattern for its takeout paper and tote bags: little bowls of noodles, chopsticks, star anise, in our red, ink and kraft. Cream paper for the takeout, the colors reversed for the totes. The printer wants a seamless tile of each at 300 ppi.',
+      "Kettle & Knot needs a repeat pattern for its takeout paper and tote bags: little bowls of noodles, chopsticks, star anise, in our red, ink and kraft. Cream paper for the takeout, the colors reversed for the totes. The printer wants a seamless tile of each at 300 ppi.",
     ),
-    width: 1080,
-    height: 540,
-    widest: 2.0,
+    width: 2160,
+    height: 1045,
+    widest: 2.07,
     steps: [
       {
-        name: msg('Two tiles'),
+        name: msg("Two tiles"),
         say: msg(
-          'Two 2400 px square pages side by side, one per colorway; at 300 ppi each is an 8-inch tile.',
+          "Two 2400 px square pages with a gap between them, one per colorway; at 300 ppi each is an 8-inch tile.",
         ),
-        tool: 'new_canvas',
+        tool: "new_canvas",
       },
       {
-        name: msg('The motif'),
+        name: msg("The motif"),
         say: msg(
-          "The motif, drawn in vector: a red bowl cut from a circle, chopsticks lifting three noodles, steam, and star anise, scallion rings and dots spread round it. It sits on a 400 px square of the paper's color, so one repeat is exactly that square.",
+          "The motif, drawn in vector: two red bowls cut from circles, a big one and a small one turned the other way so the repeat doesn't march in rows, each with chopsticks lifting wavy noodles and a curl of steam, and star anise, scallion rings and dots spread round them. It all sits inside a 600 px square of the paper's color, so one repeat is exactly that square and nothing is cut at its edge.",
         ),
-        tool: 'add_layer · board, shape, path, layer, combine_shapes',
+        tool: "add_layer · board, shape, path, layer, combine_shapes …",
       },
       {
-        name: msg('Reverse colorway'),
+        name: msg("Reverse colorway"),
         say: msg(
-          'For the totes, a copy on the second page with Recolor Artwork swapping red and cream: cream bowls on red, the ink and kraft kept.',
+          "For the totes, a copy on the second page with Recolor Artwork swapping red and cream: cream bowls on red, the ink and kraft kept.",
         ),
-        tool: 'layer, transform, recolor',
+        tool: "layer, transform, recolor",
       },
       {
-        name: msg('Make the patterns'),
+        name: msg("Make the patterns"),
         say: msg(
-          'Each motif becomes a pattern swatch and fills its page, tiled brick by row, half a tile along, so the bowls never line up in columns. 2400 px holds six repeats across and three down exactly, so each page tiles seamlessly.',
+          "Each motif becomes a pattern swatch and fills its page, tiled brick by row, half a tile along, so the big bowls never stack in columns. 2400 px holds four repeats across and four rows down, two full brick periods, so each page tiles seamlessly.",
         ),
-        tool: 'swatches, remove, add_layer · shape …',
+        tool: "swatches, remove, add_layer · shape …",
       },
       {
-        name: msg('Name and resolution'),
+        name: msg("Name and resolution"),
         say: msg(
-          'Each page is named for its colorway and the document is set to 300 ppi, so the files say they are 8 inches square.',
+          "Each page is named for its colorway and the document is set to 300 ppi, so the files say they are 8 inches square.",
         ),
-        tool: 'artboards, guides',
+        tool: "artboards, guides",
       },
       {
-        name: msg('Check it'),
+        name: msg("Check it"),
         say: msg(
-          'Checked by its numbers: no findings, and only the four brand colors in the pages.',
+          "Checked by its numbers: no findings, and only the brand's red, cream, ink and kraft in the pages, with the grey of the gap between them.",
         ),
-        tool: 'check',
+        tool: "check",
       },
       {
-        name: msg('Tiles for the printer'),
+        name: msg("Tiles for the printer"),
         say: msg(
-          'One export gives both tiles, a 2400 × 2400 PNG per colorway at 300 ppi; each repeats pixel for pixel every 400 px across and 800 px down, so it tiles with no seam at any size the printer runs.',
+          "One export gives both tiles, a 2400 × 2400 PNG per colorway at 300 ppi. Measured: each repeats pixel for pixel every 600 px across and 1200 px down, and its right edge runs on into its left, its bottom into its top, so it tiles with no seam at any size the printer runs.",
         ),
-        tool: 'export',
+        tool: "export",
       },
     ],
   },
