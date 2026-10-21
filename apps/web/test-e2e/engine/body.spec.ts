@@ -112,8 +112,12 @@ test('finds a body and slims its waist, the picture away from it still', async (
     bodies: true,
   });
   // One body, its box around its joints: in the middle, most of the height.
-  expect(scene.bodies).toHaveLength(1);
-  const [found] = scene.bodies;
+  const bodies = scene.bodies as {
+    body: number;
+    box: { x: number; width: number; height: number };
+  }[];
+  expect(bodies).toHaveLength(1);
+  const [found] = bodies;
   expect(found.body).toBe(1);
   expect(found.box.x + found.box.width / 2).toBeCloseTo(0.5, 1);
   expect(found.box.height).toBeGreaterThan(0.7);
