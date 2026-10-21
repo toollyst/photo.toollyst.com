@@ -16,7 +16,9 @@ const REACH = 160;
  * More samples of a chapter in a row that scrolls sideways, each card as
  * tall as the others and as wide as its picture's shape. No scrollbar: a
  * mouse near either end shows a button that moves the row that way (when
- * there is more that way); fingers swipe it.
+ * there is more that way); fingers swipe it. The row runs to both edges of
+ * the window (the page's `@container`) and starts where the page's content
+ * does, so scrolled cards show out to the window's edges.
  */
 export function SampleStrip({ samples }: { samples: readonly Sample[] }) {
   const t = useT();
@@ -89,12 +91,12 @@ export function SampleStrip({ samples }: { samples: readonly Sample[] }) {
     <div
       onPointerMove={follow}
       onPointerLeave={() => setNear(null)}
-      className="relative -mx-4 [--strip-h:15rem] sm:[--strip-h:19rem] lg:-mx-8"
+      className="relative -mx-(--gutter) [--gutter:calc(max(0px,(100cqw_-_var(--container-6xl))/2)_+_1rem)] [--strip-h:15rem] sm:[--strip-h:19rem] lg:[--gutter:calc(max(0px,(100cqw_-_var(--container-6xl))/2)_+_2rem)]"
     >
       <ul
         ref={row}
         aria-label={t('More samples')}
-        className="flex snap-x snap-mandatory scroll-px-4 gap-5 overflow-x-auto px-4 [scrollbar-width:none] lg:scroll-px-8 lg:px-8 [&::-webkit-scrollbar]:hidden"
+        className="flex snap-x snap-mandatory scroll-px-(--gutter) gap-5 overflow-x-auto px-(--gutter) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {samples.map((sample) => (
           <li

@@ -156,7 +156,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
 
         <div
           id="samples"
-          className="grid scroll-mt-8 grid-cols-1 gap-32 sm:gap-44"
+          className="@container grid scroll-mt-8 grid-cols-1 gap-32 sm:gap-44"
         >
           <Chapter
             id="home-photos"

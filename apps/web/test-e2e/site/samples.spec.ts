@@ -220,6 +220,31 @@ test('a row of more samples has no scrollbar: a mouse near an end moves it', asy
   await expectNoHorizontalOverflow(page);
 });
 
+test('a row of more samples starts at the page’s edge and runs to the window’s', async ({
+  page,
+}) => {
+  for (const width of [1024, 1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const design = page.getByRole('region', {
+      name: 'Posters, logos and charts. Vector to the last point.',
+    });
+    const row = design.getByRole('list', { name: 'More samples' });
+    await row.scrollIntoViewIfNeeded();
+    const title = await design.getByRole('heading').first().boundingBox();
+    const first = await row.getByRole('listitem').first().boundingBox();
+    const box = await row.boundingBox();
+    if (!title || !first || !box) throw new Error('no row');
+    const window = await page.evaluate(
+      () => document.documentElement.clientWidth,
+    );
+    expect(Math.abs(first.x - title.x), `${width}`).toBeLessThan(1);
+    expect(box.x, `${width}`).toBeLessThan(1);
+    expect(Math.abs(box.x + box.width - window), `${width}`).toBeLessThan(1);
+    await expectNoHorizontalOverflow(page);
+  }
+});
+
 test('a sample card plays its steps while a mouse is over it', async ({
   page,
   assets,
