@@ -19,7 +19,7 @@ import {
 
 /*
  * Illustrator's live effects (Offset Path, Round Corners, Transform with
- * copies, Roughen, Scribble, Free Distort, Tweak …) and Envelope Distort
+ * copies, Roughen, Scribble, Free Distort, Tweak, Convert to Shape …) and Envelope Distort
  * on a shape, as an agent sets them (set_values with `effects`, `warp`,
  * `warpMesh`), and Expand Appearance
  * (path_ops "expand"). The canvas and the SVG draw the same bent outline,
@@ -369,4 +369,35 @@ test('Free Distort and Tweak move the square’s corners', async ({ page }) => {
     ],
   });
   expect((await exported(page)).bytes.equals(before.bytes)).toBe(false);
+});
+
+test('Convert to Shape draws an ellipse or a wider rectangle round the square', async ({
+  page,
+}) => {
+  const id = await square(page);
+  await setValues(page, id, {
+    effects: [
+      { type: 'shape', shape: 'ellipse', extraWidth: 0, extraHeight: 0 },
+    ],
+  });
+  // The square's corner falls outside the circle in its bounds.
+  const POINTS: Point[] = [
+    [0.27, 0.27],
+    [0.5, 0.5],
+    [0.2, 0.5],
+    [0.5, 0.2],
+  ];
+  const round = await greens(page, POINTS);
+  expect(round.canvas).toEqual([false, true, false, false]);
+  expect(round.svg).toEqual(round.canvas);
+
+  // 20% of the shorter side (80 px) wider, as a rectangle: 60 to 340 px across.
+  await setValues(page, id, {
+    effects: [{ type: 'shape', shape: 'rect', extraWidth: 20, extraHeight: 0 }],
+  });
+  const wide = await greens(page, POINTS);
+  expect(wide.canvas).toEqual([true, true, true, false]);
+  expect(wide.svg).toEqual(wide.canvas);
+  await expand(page, id);
+  expect((await greens(page, POINTS)).canvas).toEqual(wide.canvas);
 });
