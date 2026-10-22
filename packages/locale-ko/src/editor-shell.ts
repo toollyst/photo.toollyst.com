@@ -259,4 +259,16 @@ export const editorShell: Messages = {
   'Select what is near or far': '가까운 곳이나 먼 곳 선택',
   'Who is who': '같은 사람 찾기',
   'Find the same person across your photos': '여러 사진에서 같은 사람 찾기',
+  Generate: '생성',
+  'Make or change part of a picture from words':
+    '말로 그림의 일부를 만들거나 바꾸기',
+  'Generating…': '생성하는 중…',
+  'Generating… {percent}%': '생성하는 중… {percent}%',
+  'Couldn’t generate': '생성하지 못했습니다',
+  'The model stopped. Try again.': '모델이 멈췄습니다. 다시 해 보세요.',
+  'Generating needs the desktop app': '생성은 데스크톱 앱에서만 됩니다',
+  'Download the Generate model first': '먼저 생성 모델을 받으세요',
+  'Nothing to fill': '채울 곳이 없습니다',
+  'It is about 5 GB. Get it in Settings › On this device.':
+    '약 5 GB입니다. 설정 › 이 기기에서 받으세요.',
 };

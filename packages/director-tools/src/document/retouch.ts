@@ -9,6 +9,7 @@ import {
   addStrokes,
   areaRetouchFlow,
   contentAwareFill,
+  generativeFillFlow,
   type PatchMode,
   type PhotoDocument,
   patchArea,
@@ -70,14 +71,14 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
       name: 'retouch',
       title: 'Retouch',
       description:
-        'Retouches as a layer of strokes (0–1 units). clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it; dodge, burn, desaturate, saturate. Returns its stepId.',
+        "Retouches as a layer of strokes (0–1 units). clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it; dodge, burn, desaturate, saturate. generate: Generative Fill, the selection (or, with none, the canvas) made from `prompt` by the device's generate model (desktop app; manage_model downloads it) as a Generated layer of `count` variations; with stepId of one, more; set_values variant shows another. Returns its stepId.",
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
           photoId: PhotoId,
           kind: z
-            .enum(Object.keys(KINDS) as [string, ...string[]])
+            .enum(['generate', ...Object.keys(KINDS)])
             .describe('What to do.'),
           strokes: z.array(StrokeInput).nullable().describe('Strokes.'),
           box: z
@@ -104,12 +105,50 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
             .describe(
               'clone, heal, patch, move, extend: Vanishing Point, a plane what is copied or moved goes along (a wall, a floor), growing nearer: corners x, y from the top left, clockwise.',
             ),
+          prompt: z
+            .string()
+            .max(1000)
+            .nullish()
+            .describe('generate: what to make, in words.'),
+          count: z
+            .number()
+            .int()
+            .min(1)
+            .max(4)
+            .nullish()
+            .describe('generate: variations (1).'),
         })
         .describe('How and where.'),
       run: async (
-        { photoId, kind, strokes, box, by, stepId, plane },
+        { photoId, kind, strokes, box, by, stepId, plane, prompt, count },
         context,
       ) => {
+        if (kind === 'generate') {
+          const { photo: view } = photoOf(deps, context, photoId);
+          const ready = preparedOr(
+            await generativeFillFlow(
+              view.document,
+              {
+                prompt: prompt ?? '',
+                count: count ?? 1,
+                seed: Math.floor(Math.random() * 2 ** 31),
+                stepId: stepId ?? undefined,
+              },
+              deps.ports(context, view.id),
+            ),
+            ({ problem }) =>
+              problem === 'no-generator'
+                ? 'Generating runs in the desktop app only.'
+                : problem === 'no-model'
+                  ? 'The generate model is not on this device: manage_model download "generate" (about 5 GB) first.'
+                  : stepId
+                    ? `${stepId} is not a generated layer of this photo.`
+                    : 'The selection is empty.',
+          );
+          return edit(context, view.id, ready.make, (_after, made) => ({
+            stepId: made.result,
+          }));
+        }
         const way = KINDS[kind];
         const given: Stroke[] = (strokes ?? []).map((stroke) => ({
           erase: false,

@@ -3,6 +3,7 @@ export {
   cancelModelDownload,
   deviceAbilities,
   downloadModel,
+  keptNativeModel,
   type ModelDownload,
   type ModelState,
   modelFor,

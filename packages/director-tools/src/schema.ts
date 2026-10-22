@@ -1431,6 +1431,7 @@ export function propInput(spec: PropSpec): z.ZodType | null {
     // Pixels come from merging or rasterizing (the layer tool), not typed;
     // a face's points from the model (reshape_face).
     case 'asset':
+    case 'assets':
     case 'landmarks':
     // A lens's profile is found from the photo's file: copy_to_all_photos's lens_profile.
     case 'lens':

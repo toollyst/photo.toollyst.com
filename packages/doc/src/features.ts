@@ -18,6 +18,7 @@ import { isBendable } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { photoFields } from './edit';
 import { canFrame, frameOf } from './frames';
+import { GENERATED_TOOL } from './generative';
 import { takesGraphicStyle } from './graphic-style';
 import { INSTANCE_TOOL } from './instance';
 import {
@@ -169,7 +170,7 @@ const NOT_ALONE = new Set(['board']);
  * (Canvas size, the artboards) or reading the photo's file (Camera RAW),
  * not put on as they are.
  */
-const BY_EDIT = new Set(['canvas', 'artboards', 'raw']);
+const BY_EDIT = new Set(['canvas', 'artboards', 'raw', 'generated']);
 
 /** An engine layer as a feature: put on the photo, its settings shown. */
 function layerFeature(kind: string): Feature | null {
@@ -1457,6 +1458,26 @@ const EDITS: readonly Feature[] = [
     on: 'area',
     group: 'area',
     use: 'bar',
+  },
+  {
+    id: 'generative-fill',
+    name: 'Generative fill',
+    description:
+      'Fills the selection with what the device’s model makes from words, on a layer of its own; without a selection, a picture made from the words.',
+    on: 'photo',
+    group: 'retouch',
+    use: 'bar',
+  },
+  {
+    id: 'generated-variations',
+    name: 'Variations',
+    description:
+      'Makes more variations of a generated layer in the same place, or shows another one it has.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+    applies: (photo, { layer }) =>
+      stepOf(photo, layer?.stepId)?.toolId === GENERATED_TOOL,
   },
   {
     id: 'retouch-area',

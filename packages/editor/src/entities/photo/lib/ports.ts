@@ -23,6 +23,7 @@ import { addAsset, forgetAssets, setAssetOrigin } from '../model/assets';
 import { photoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey } from './frame';
+import { generateForPhoto } from './generate';
 import { documentPixels } from './render-steps';
 
 /** The long side, in pixels, of the copy faces are looked for on. */
@@ -136,6 +137,8 @@ export function photoPorts(photoId: string): PhotoPorts {
       });
       return findPeople(bitmap);
     },
+    // The app's generator (the desktop app's), when it has one.
+    generate: (job) => generateForPhoto(photoId, job),
     async trace(job, settings) {
       await computed();
       // The worker traces the photo's pixels, so it must have it open.

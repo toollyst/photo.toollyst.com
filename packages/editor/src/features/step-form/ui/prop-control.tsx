@@ -918,6 +918,7 @@ const UNDER = new Set<PropSpec['type']>([
   'tracks',
   'runs',
   'asset',
+  'assets',
   'landmarks',
   'lens',
   'area',
@@ -1143,7 +1144,7 @@ export function PropControl({
             id={id}
             value={Array.isArray(value) ? (value as FieldPin[]) : []}
           />
-        ) : spec.type === 'asset' ? (
+        ) : spec.type === 'asset' || spec.type === 'assets' ? (
           <AssetControl id={id} />
         ) : spec.type === 'area' ? (
           <AreaControl id={id} value={value} />

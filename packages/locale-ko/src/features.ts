@@ -489,4 +489,9 @@ export const features: Messages = {
   'For print': '인쇄용',
   'More fills and outlines on a shape or text, each with its own paint, opacity and blend mode.':
     '도형이나 글자에 칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있습니다.',
+  'Generative fill': '생성형 채우기',
+  'Fills the selection with what the device’s model makes from words, on a layer of its own; without a selection, a picture made from the words.':
+    '선택 영역을 이 기기의 모델이 말로 만든 것으로 채워 따로 레이어에 둡니다. 선택이 없으면 말로 그림을 만듭니다.',
+  'Makes more variations of a generated layer in the same place, or shows another one it has.':
+    '생성된 레이어의 변형을 같은 자리에 더 만들거나, 가진 다른 변형을 보여 줍니다.',
 };

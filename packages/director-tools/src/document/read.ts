@@ -230,6 +230,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'fill-area': 'selection',
   'stroke-area': 'selection',
   'retouch-area': 'retouch',
+  'generative-fill': 'retouch',
+  'generated-variations': 'retouch',
   'delete-area': 'selection',
   'mask-from-area': 'selection',
   'copy-area': 'selection',
