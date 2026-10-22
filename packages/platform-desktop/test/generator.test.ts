@@ -11,7 +11,12 @@ import type { GeneratorModel } from '@photo/platform';
 import { imageGeneratorContract } from '@photo/platform/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createGeneratorHost, type NativeRuntime } from '../main';
+import {
+  createGeneratorHost,
+  type NativeRuntime,
+  runtimeFor,
+  SD_CPP_RUNTIMES,
+} from '../main';
 
 // The generator's Node side against a server standing in for the CDN: the
 // model's files and a release zip whose "server" is a stand-in script with
@@ -123,7 +128,12 @@ let made = 0;
 imageGeneratorContract('desktop', () => {
   const { model, runtime, folder } = setUp(`contract-${made++}`);
   return {
-    generator: createGeneratorHost({ folder, runtime, idleMs: 200 }),
+    generator: createGeneratorHost({
+      folder,
+      runtime,
+      models: [model],
+      idleMs: 200,
+    }),
     model,
     picture: { png: PNG, width: 16, height: 16 },
   };
@@ -137,7 +147,7 @@ describe('the desktop generator', () => {
     await mkdir(join(folder, 'models', model.id), { recursive: true });
     const whole = served.get(`/resume/diffusion`) as Uint8Array;
     await writeFile(`${path}.part`, whole.subarray(0, 1234));
-    const host = createGeneratorHost({ folder, runtime });
+    const host = createGeneratorHost({ folder, runtime, models: [model] });
     await host.download(model, () => undefined);
     expect(ranges).toContain('/resume/diffusion');
     expect(new Uint8Array(await readFile(path))).toEqual(whole);
@@ -150,7 +160,7 @@ describe('the desktop generator', () => {
       ...model,
       files: [{ ...model.files[0], sha256: '0'.repeat(64) }],
     };
-    const host = createGeneratorHost({ folder, runtime });
+    const host = createGeneratorHost({ folder, runtime, models: [bad] });
     await expect(host.download(bad, () => undefined)).rejects.toThrow(
       'not the file it should be',
     );
@@ -161,7 +171,12 @@ describe('the desktop generator', () => {
     const { model, runtime, folder } = setUp('steps');
     const log = join(folder, 'requests.log');
     process.env.SD_STAND_IN_LOG = log;
-    const host = createGeneratorHost({ folder, runtime, idleMs: 100 });
+    const host = createGeneratorHost({
+      folder,
+      runtime,
+      models: [model],
+      idleMs: 100,
+    });
     await host.download(model, () => undefined);
     const steps: string[] = [];
     const made = await host.generate(
@@ -204,9 +219,68 @@ describe('the desktop generator', () => {
 
   it('says why where there is no build for the system', async () => {
     const { model, folder } = setUp('none');
-    const host = createGeneratorHost({ folder, runtime: null });
+    const host = createGeneratorHost({
+      folder,
+      runtime: null,
+      models: [model],
+    });
     await expect(host.download(model, () => undefined)).rejects.toThrow(
       'macOS 26',
     );
+    // An Intel Mac has none: the build is for Apple silicon.
+    expect(runtimeFor('darwin', 'x64', '26.1')).toBeNull();
+    expect(runtimeFor('darwin', 'arm64', '25.6')).toBeNull();
+    expect(runtimeFor('darwin', 'arm64', '26.1')).toBe(SD_CPP_RUNTIMES.darwin);
+  });
+
+  it('runs only its own models, whatever the window says of their files', async () => {
+    const { model, runtime, folder } = setUp('pinned');
+    const host = createGeneratorHost({ folder, runtime, models: [model] });
+    // The same id with files from elsewhere: its own files are fetched.
+    const elsewhere: GeneratorModel = {
+      id: model.id,
+      files: model.files.map((file) => ({
+        ...file,
+        url: `${base}/nowhere`,
+        sha256: '0'.repeat(64),
+      })),
+    };
+    await host.download(elsewhere, () => undefined);
+    expect(await host.isKept(model)).toBe(true);
+    // Ids it does not run, out of its folder or not: never touched.
+    for (const id of ['..', '.', 'other-1', '../runtime', 'a/b']) {
+      const asked = { id, files: model.files };
+      await expect(host.download(asked, () => undefined)).rejects.toThrow(
+        'Not a model this app runs.',
+      );
+      await expect(host.remove(asked)).rejects.toThrow(
+        'Not a model this app runs.',
+      );
+      await expect(host.isKept(asked)).rejects.toThrow(
+        'Not a model this app runs.',
+      );
+    }
+    expect(await host.isKept(model)).toBe(true);
+    // Nor a picture larger, or more of them, than it makes.
+    for (const odd of [
+      { width: 1_000_000, count: 1 },
+      { width: 512, count: 99 },
+    ]) {
+      await expect(
+        host.generate({ model, prompt: 'x', height: 512, seed: 1, ...odd }),
+      ).rejects.toThrow('Not a picture this app makes.');
+    }
+    host.stop();
+  });
+
+  it('keeps a pinned model’s files to bare names in its folder', async () => {
+    const { model, runtime, folder } = setUp('names');
+    for (const name of ['../sd-server', 'runtime/x/sd-server', '..', '.x']) {
+      const odd = { ...model, files: [{ ...model.files[0], name }] };
+      const host = createGeneratorHost({ folder, runtime, models: [odd] });
+      await expect(host.download(odd, () => undefined)).rejects.toThrow(
+        'Not a model file.',
+      );
+    }
   });
 });

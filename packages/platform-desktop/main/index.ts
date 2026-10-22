@@ -30,6 +30,7 @@ export {
   type ServerCommand,
   unzip,
 } from './generator';
+export { GENERATOR_MODELS } from './generator-models';
 export { menuAccelerator, menuAccelerators } from './menu-keys';
 
 export function createDiskFiles(root: string): DesktopFiles {

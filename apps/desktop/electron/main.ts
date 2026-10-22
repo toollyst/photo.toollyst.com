@@ -17,6 +17,7 @@ import {
   createDocumentWriter,
   createGeneratorHost,
   createPhotoKeeper,
+  GENERATOR_MODELS,
   menuAccelerators,
   runtimeFor,
 } from '@photo/platform-desktop/main';
@@ -256,6 +257,7 @@ function handleBridge() {
  */
 const generator = createGeneratorHost({
   folder: join(app.getPath('userData'), 'generator'),
+  models: GENERATOR_MODELS,
   runtime: runtimeFor(),
   ...(process.env.PHOTO_DESKTOP_SD_SERVER
     ? {

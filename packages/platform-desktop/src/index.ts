@@ -84,16 +84,10 @@ export function createDesktopImageGenerator(
   };
 }
 
-/** A model as it crosses to the app: its id and files, nothing else. */
+/** A model as it crosses to the app: its id only (the app pins its files). */
 const plain = (model: GeneratorModel): GeneratorModel => ({
   id: model.id,
-  files: model.files.map(({ name, url, sha256, bytes, role }) => ({
-    name,
-    url,
-    sha256,
-    bytes,
-    ...(role ? { role } : {}),
-  })),
+  files: [],
 });
 
 const bytes = async (data: Blob | string) =>

@@ -45,7 +45,7 @@ const RELEASE =
 
 /**
  * stable-diffusion.cpp (MIT) master-987-a77d362, by system: macOS's build is
- * universal (Metal) and needs macOS 26; Windows and Linux run on Vulkan.
+ * for Apple silicon (Metal) and needs macOS 26; Windows and Linux run on Vulkan.
  */
 export const SD_CPP_RUNTIMES: Record<string, NativeRuntime> = {
   darwin: {
@@ -81,8 +81,10 @@ export function runtimeFor(
   ).getSystemVersion?.() ?? '',
 ): NativeRuntime | null {
   if (platform === 'darwin') {
-    // Built for macOS 26 and later.
-    return Number.parseInt(release, 10) >= 26 ? SD_CPP_RUNTIMES.darwin : null;
+    // Built for Apple silicon, macOS 26 and later.
+    return arch === 'arm64' && Number.parseInt(release, 10) >= 26
+      ? SD_CPP_RUNTIMES.darwin
+      : null;
   }
   return SD_CPP_RUNTIMES[`${platform}-${arch}`] ?? null;
 }
@@ -97,6 +99,12 @@ export type ServerCommand = {
 export type GeneratorHostOptions = {
   /** Where the runtime and the models are kept. */
   folder: string;
+  /**
+   * The models it runs, pinned here: a model asked for is only its id, its
+   * files (where from, their SHA-256, sizes, names) always these, never
+   * the window's.
+   */
+  models: readonly GeneratorModel[];
   /** The build to download; null where there is none (the system's message says why). */
   runtime: NativeRuntime | null;
   /** A server command in place of the build's (tests): nothing to download for it. */
@@ -120,11 +128,19 @@ export function createGeneratorHost(
   const folder = resolve(options.folder);
   const idleMs = options.idleMs ?? 5 * 60_000;
   const startMs = options.startMs ?? 5 * 60_000;
-  const modelFolder = (model: GeneratorModel) => {
-    if (!/^[\w.-]+$/.test(model.id)) throw new Error('Not a model id.');
-    return join(folder, 'models', model.id);
+  /** The pinned model by the id asked for. */
+  const known = ({ id }: Pick<GeneratorModel, 'id'>): GeneratorModel => {
+    const model = options.models.find((each) => each.id === id);
+    if (!model || !/^[\w-]+$/.test(model.id)) {
+      throw new Error('Not a model this app runs.');
+    }
+    return model;
   };
+  const modelFolder = (model: GeneratorModel) =>
+    join(folder, 'models', known(model).id);
   const fileOf = (model: GeneratorModel, file: GeneratorFile) => {
+    // A bare name: no folders, never `.` or `..`.
+    if (!/^[\w-][\w.-]*$/.test(file.name)) throw new Error('Not a model file.');
     const path = resolve(modelFolder(model), file.name);
     if (!path.startsWith(modelFolder(model) + sep)) {
       throw new Error('Not a model file.');
@@ -149,7 +165,8 @@ export function createGeneratorHost(
     );
   }
 
-  async function isKept(model: GeneratorModel) {
+  async function isKept(asked: GeneratorModel) {
+    const model = known(asked);
     const sizes = await Promise.all(
       model.files.map((file) => sizeOf(fileOf(model, file))),
     );
@@ -164,7 +181,7 @@ export function createGeneratorHost(
     const { runtime } = options;
     if (!runtime) {
       throw new Error(
-        'Generating needs macOS 26 or later, or 64-bit Windows or Linux.',
+        'Generating needs a Mac with Apple silicon on macOS 26 or later, or 64-bit Windows or Linux.',
       );
     }
     const zip = join(folder, 'runtime', `${runtime.id}.zip`);
@@ -176,10 +193,11 @@ export function createGeneratorHost(
   }
 
   async function download(
-    model: GeneratorModel,
+    asked: GeneratorModel,
     onProgress: (received: number, total: number) => void,
     signal?: AbortSignal,
   ) {
+    const model = known(asked);
     if (signal?.aborted) throw new Error('The download was stopped.');
     await downloadRuntime(signal);
     const total = model.files.reduce((sum, file) => sum + file.bytes, 0);
@@ -294,13 +312,15 @@ export function createGeneratorHost(
     onProgress?: (done: number, total: number) => void,
     signal?: AbortSignal,
   ): Promise<Uint8Array[]> {
-    if (!(await isKept(request.model))) {
+    const model = known(request.model);
+    checkRequest(request);
+    if (!(await isKept(model))) {
       throw new Error('The model is not on this device. Download it first.');
     }
     busy++;
     if (idle) clearTimeout(idle);
     try {
-      const base = await serverFor(request.model);
+      const base = await serverFor(model);
       const made: Uint8Array[] = [];
       const steps = 4;
       for (let index = 0; index < request.count; index++) {
@@ -340,7 +360,8 @@ export function createGeneratorHost(
   return {
     isKept,
     download,
-    async remove(model) {
+    async remove(asked) {
+      const model = known(asked);
       if (running?.model === model.id) stop();
       await rm(modelFolder(model), { recursive: true, force: true });
       const left = await readdir(join(folder, 'models')).catch(() => []);
@@ -351,6 +372,31 @@ export function createGeneratorHost(
     generate,
     stop,
   };
+}
+
+/** What a request may ask (it comes from the window): sizes the model makes, a few variations. */
+function checkRequest(request: GenerateRequest) {
+  const side = (n: unknown) =>
+    Number.isInteger(n) && (n as number) >= 16 && (n as number) <= 2048;
+  const picture = (png: unknown) =>
+    png === undefined ||
+    (png instanceof Uint8Array && png.length <= 64 * 1024 * 1024);
+  if (
+    typeof request.prompt !== 'string' ||
+    request.prompt.length > 2000 ||
+    !side(request.width) ||
+    !side(request.height) ||
+    !Number.isInteger(request.seed) ||
+    !Number.isInteger(request.count) ||
+    request.count < 1 ||
+    request.count > 4 ||
+    !picture(request.image) ||
+    !picture(request.mask) ||
+    (request.references ?? []).length > 4 ||
+    !(request.references ?? []).every(picture)
+  ) {
+    throw new Error('Not a picture this app makes.');
+  }
 }
 
 /** A job on the server: submitted, followed step by step, its picture. */
