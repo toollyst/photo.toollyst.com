@@ -98,7 +98,7 @@ export function distortTools(deps: Editing): Tool[] {
                   points: z
                     .array(z.number())
                     .describe(
-                      'x, y per point, rows from top left, 0–1 of the box.',
+                      'x, y per point, rows from top left, 0–1 of the unwarped box.',
                     ),
                 })
                 .nullable()

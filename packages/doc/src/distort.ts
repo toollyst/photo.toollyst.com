@@ -5,8 +5,10 @@ import {
   isDistorted,
   layerIs,
   materialize,
+  movesPicture,
   type Placement,
   placementExtras,
+  type Rect,
   type Size,
   type Stroke,
   valuesOf,
@@ -19,8 +21,9 @@ import { getTool } from '@photo/engine-tools';
 import { placedBox, placedOf } from './align';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
+import { drawnBounds } from './fit-canvas';
 import { placeBox } from './linked-mask';
-import { BOARD_TOOL, isStepLocked } from './read';
+import { BOARD_TOOL, isStepLocked, ownStepOf } from './read';
 import { placedBounds } from './transform';
 
 /*
@@ -207,9 +210,48 @@ export function distortStep(
 }
 
 /**
- * Bends an image or Pixels layer through a mesh (0–1 of its box, as
- * `WarpMesh` says; `warpStyle` makes ready ones), the box growing to hold
- * the bent picture, as Photoshop's Warp. Null `mesh` takes the warp off.
+ * A layer (`groupId`) drawn as the whole picture, its box untouched, made
+ * to show only its art where it is: its `source` and `placement` the box
+ * round what it draws, so bending it bends its art, not the whole canvas.
+ * Nothing on the picture moves. Null when it draws nothing.
+ */
+export function boardOnItsArt(
+  photo: PhotoDocument,
+  groupId: string,
+  frame: Size,
+): PhotoDocument | null {
+  const own = ownStepOf(photo, groupId);
+  const bounds = own ? drawnBounds(photo, frame, [groupId]) : null;
+  if (!own || !bounds) return null;
+  const box: Rect = {
+    x: bounds.left / frame.width,
+    y: bounds.top / frame.height,
+    width: (bounds.right - bounds.left) / frame.width,
+    height: (bounds.bottom - bounds.top) / frame.height,
+  };
+  return {
+    ...photo,
+    steps: photo.steps.map((step) =>
+      step.id === own.id
+        ? {
+            ...step,
+            values: {
+              ...step.values,
+              source: box,
+              placement: { ...box, rotation: 0 },
+            },
+          }
+        : step,
+    ),
+  };
+}
+
+/**
+ * Bends an image or Pixels layer, or a layer as one picture, through a
+ * mesh (0–1 of its box before any warp, as `WarpMesh` says; `warpStyle`
+ * makes ready ones), the box growing to hold the bent picture, as
+ * Photoshop's Warp. Another mesh replaces the one there; null `mesh` takes
+ * the warp off, the box back as it was.
  * Null when the step draws no picture or nothing changes.
  */
 export function warpStep(
@@ -219,13 +261,24 @@ export function warpStep(
   frame: Size,
   aspect?: number,
 ): Edit | null {
-  const found = pictureOf(photo, stepId);
+  let found = pictureOf(photo, stepId);
   if (!found) return null;
+  // A layer bends round its art, not the whole canvas it is drawn on.
+  let on = photo;
+  const { step: own } = found;
+  if (
+    own.toolId === BOARD_TOOL &&
+    own.groupId &&
+    !movesPicture(found.box, own.values.source as Rect | undefined)
+  ) {
+    on = boardOnItsArt(photo, own.groupId, frame) ?? photo;
+    found = pictureOf(on, stepId) ?? found;
+  }
   const { step, path, box, first } = found;
   const next = withWarp(startBox(first, box, frame, aspect), mesh, frame);
   if (same(next, box)) return null;
   return writeBoxes(
-    photo,
+    on,
     new Map([[step.id, [path, null, next]]]),
     mesh ? 'Warp' : 'Remove warp',
     `warp:${step.id}`,

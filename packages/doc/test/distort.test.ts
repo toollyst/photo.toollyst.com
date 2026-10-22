@@ -189,6 +189,60 @@ describe('distortStep and warpStep', () => {
     const flat = after(arched, warpStep(arched, id, null, FRAME));
     expect(boxOf(flat, id).warp).toBeUndefined();
   });
+
+  it('takes a warp off back to the box, and puts another on in its place', () => {
+    const near = (a: Placement, b: Placement) => {
+      for (const key of ['x', 'y', 'width', 'height'] as const) {
+        expect(a[key]).toBeCloseTo(b[key], 4);
+      }
+    };
+    const photo = placed(EMPTY, 'layer:bitmap', box(0.2, 0.2, 0.4));
+    const id = idOf(photo, 'layer:bitmap');
+    const warp = (document: PhotoDocument, bend: number | null) =>
+      after(
+        document,
+        warpStep(
+          document,
+          id,
+          bend === null ? null : warpStyle('arc', bend),
+          FRAME,
+        ),
+      );
+    const twice = warp(warp(photo, -9), -14);
+    near(boxOf(twice, id), boxOf(warp(photo, -14), id));
+    near(boxOf(warp(twice, null), id), box(0.2, 0.2, 0.4));
+  });
+
+  it('bends a layer drawn on the whole canvas round its art', () => {
+    const photo = placed(EMPTY, 'layer:shape', box(0.1));
+    const board = idOf(photo, 'layer:board');
+    const valuesOf = (document: PhotoDocument) =>
+      document.steps.find((step) => step.id === board)?.values ?? {};
+    const warp = (document: PhotoDocument, bend: number | null) =>
+      after(
+        document,
+        warpStep(
+          document,
+          board,
+          bend === null ? null : warpStyle('arc', bend),
+          FRAME,
+        ),
+      );
+    const once = warp(photo, -9);
+    const art = valuesOf(once).source as Placement;
+    // The shape's box (100 × 100 px at 100, 100), not the canvas.
+    expect(art.x).toBeCloseTo(0.1, 2);
+    expect(art.width).toBeCloseTo(0.2, 2);
+    const bent = valuesOf(once).placement as Placement;
+    // Grown a little round the art, not round the canvas (−0.07, 1.14).
+    expect(bent.x).toBeGreaterThan(0.05);
+    expect(bent.width).toBeLessThan(0.3);
+    // Again, and off: back to the box round the art.
+    const off = valuesOf(warp(warp(once, -14), null)).placement as Placement;
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(off[key]).toBeCloseTo(art[key], 4);
+    }
+  });
 });
 
 describe('addLiquifyStrokes', () => {

@@ -6,11 +6,10 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { distortStep } from './distort';
+import { boardOnItsArt, distortStep } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, toolStep } from './edit';
 import { groupIntoBoard } from './edits';
-import { drawnBounds } from './fit-canvas';
 import { groupSpan, isStepLocked, ownStepOf } from './read';
 
 /*
@@ -51,30 +50,9 @@ export function makeMockup(
   if (placement && movesPicture(placement, own.values.source as Rect)) {
     return null;
   }
-  const bounds = drawnBounds(photo, frame, [group.id]);
-  if (!bounds) return null;
-  const box: Rect = {
-    x: bounds.left / frame.width,
-    y: bounds.top / frame.height,
-    width: (bounds.right - bounds.left) / frame.width,
-    height: (bounds.bottom - bounds.top) / frame.height,
-  };
   // The layer shows only its art, where it is: then its corners bend it.
-  const shown: PhotoDocument = {
-    ...photo,
-    steps: photo.steps.map((step) =>
-      step.id === own.id
-        ? {
-            ...step,
-            values: {
-              ...step.values,
-              source: box,
-              placement: { ...box, rotation: 0 },
-            },
-          }
-        : step,
-    ),
-  };
+  const shown = boardOnItsArt(photo, group.id, frame);
+  if (!shown) return null;
   const bent = distortStep(shown, group.id, corners, frame);
   if (!bent) return null;
   const wrapped = groupIntoBoard(
