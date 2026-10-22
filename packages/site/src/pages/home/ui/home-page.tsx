@@ -25,10 +25,15 @@ import { StepScrubber } from '../../../widgets/step-scrubber';
 import { homeFaq, homeJsonLd } from '../model/content';
 import { CHAPTER_CSS, Chapter, FeatureCaption } from './chapters';
 import { HandPanel, SayPanel } from './ways';
+import { WaysSwitch } from './ways-switch';
 
 /** The orb's four colours, across the words that are the AI's. */
 const AI_TEXT =
   'bg-[linear-gradient(100deg,var(--orb-1),var(--orb-2)_38%,var(--orb-3)_68%,var(--orb-4))] bg-clip-text text-transparent';
+
+/** A chapter's picture: edge to edge on a phone. */
+const EDGE =
+  'max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] max-sm:rounded-none sm:rounded-3xl';
 
 /** A section's small name over its title. */
 function Eyebrow({ children }: { children: ReactNode }) {
@@ -97,7 +102,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
       <style>{CHAPTER_CSS}</style>
       <SiteHeader locale={locale} />
 
-      <main className="grid grid-cols-1 gap-32 sm:gap-44">
+      <main className="grid grid-cols-1 gap-24 sm:gap-32 lg:gap-44">
         <LayerStory
           sample={house}
           hero={
@@ -150,7 +155,10 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                   <PlayIcon data-icon="inline-start" className="fill-current" />
                   {t('Watch the samples')}
                 </a>
-                <Download t={t} size="lg" variant="outline" />
+                {/* On a phone the bar's is enough. */}
+                <span className="contents max-sm:hidden">
+                  <Download t={t} size="lg" variant="outline" />
+                </span>
               </div>
               <p
                 className={cn(
@@ -174,44 +182,55 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             eyebrow={t('Two ways in')}
             title={t('Your hands or your words. The same layers.')}
           />
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <div className="grid min-w-0 grid-cols-1 content-start gap-8 rounded-3xl border bg-card p-6 sm:p-8">
-              <div className="grid gap-2">
-                <h3 className="text-2xl font-light tracking-tight whitespace-nowrap">
-                  {t('By hand')}
-                </h3>
-                <p className="text-muted-foreground text-pretty">
-                  {t(
-                    'Layers, masks, blend modes, retouching, type and shapes, with the keys you know. Every setting is there to open.',
-                  )}
-                </p>
-              </div>
-              <HandPanel t={t} sample={ad} />
-            </div>
-            <div className="grid min-w-0 grid-cols-1 content-start gap-8 rounded-3xl border bg-card p-6 sm:p-8">
-              <div className="grid gap-2">
-                <h3
-                  className={cn(
-                    'w-fit text-2xl font-light tracking-tight whitespace-nowrap',
-                    AI_TEXT,
-                  )}
-                >
-                  {t('Or just say it')}
-                </h3>
-                <p className="text-muted-foreground text-pretty">
-                  {t(
-                    'Tell the AI what you want. It adds the layers you would, checks its work, and you keep what it suggests or throw it away.',
-                  )}
-                </p>
-              </div>
-              <SayPanel t={t} sample={ad} />
-            </div>
-          </div>
+          <WaysSwitch
+            label={t('Two ways in')}
+            hand={{
+              name: t('By hand'),
+              body: (
+                <div className="grid min-w-0 grid-cols-1 content-start gap-6 lg:gap-8 lg:rounded-3xl lg:border lg:bg-card lg:p-8">
+                  <div className="grid gap-2">
+                    <h3 className="text-2xl font-light tracking-tight whitespace-nowrap max-sm:sr-only">
+                      {t('By hand')}
+                    </h3>
+                    <p className="text-muted-foreground text-pretty">
+                      {t(
+                        'Layers, masks, blend modes, retouching, type and shapes, with the keys you know. Every setting is there to open.',
+                      )}
+                    </p>
+                  </div>
+                  <HandPanel t={t} sample={ad} />
+                </div>
+              ),
+            }}
+            say={{
+              name: <span className={AI_TEXT}>{t('Or just say it')}</span>,
+              body: (
+                <div className="grid min-w-0 grid-cols-1 content-start gap-6 lg:gap-8 lg:rounded-3xl lg:border lg:bg-card lg:p-8">
+                  <div className="grid gap-2">
+                    <h3
+                      className={cn(
+                        'w-fit text-2xl font-light tracking-tight whitespace-nowrap max-sm:sr-only',
+                        AI_TEXT,
+                      )}
+                    >
+                      {t('Or just say it')}
+                    </h3>
+                    <p className="text-muted-foreground text-pretty">
+                      {t(
+                        'Tell the AI what you want. It adds the layers you would, checks its work, and you keep what it suggests or throw it away.',
+                      )}
+                    </p>
+                  </div>
+                  <SayPanel t={t} sample={ad} />
+                </div>
+              ),
+            }}
+          />
         </section>
 
         <div
           id="samples"
-          className="@container grid scroll-mt-8 grid-cols-1 gap-32 sm:gap-44"
+          className="@container grid scroll-mt-8 grid-cols-1 gap-24 sm:gap-32 lg:gap-44"
         >
           <Chapter
             id="home-photos"
@@ -221,9 +240,14 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               'Skin, sky, colour and the people who walked into the shot. The AI uses the models on your computer, checks what it did and fixes what it missed.',
             )}
           >
-            <div className="site-rise relative grid gap-4 md:block">
-              <FeatureCaption t={t} locale={locale} sample={crowd} />
-              <BeforeAfter sample={crowd} className="rounded-3xl" />
+            <div className="site-rise relative flex flex-col gap-4 lg:block">
+              <FeatureCaption
+                t={t}
+                locale={locale}
+                sample={crowd}
+                className="max-lg:order-last"
+              />
+              <BeforeAfter sample={crowd} className={EDGE} />
             </div>
             <SampleStrip samples={othersOf('photo', crowd)} />
           </Chapter>
@@ -262,8 +286,9 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                 locale={locale}
                 sample={shop}
                 floating={false}
+                className="max-lg:order-last"
               />
-              <BeforeAfter sample={shop} sheets className="rounded-3xl" />
+              <BeforeAfter sample={shop} sheets className={EDGE} />
             </div>
             <SampleStrip samples={othersOf('photos', shop)} />
           </Chapter>

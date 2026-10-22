@@ -10,6 +10,7 @@ import {
   sampleMeta,
   samplePath,
 } from '../../../entities/sample';
+import { RequestFold } from './request-fold';
 
 /**
  * Chapters, and the cards in their rows, rise into place as they scroll in;
@@ -113,11 +114,13 @@ function WatchLink({
 
 /**
  * What a featured sample was asked for, said before it so its steps read as
- * the way there, and the way to its replay, on a card of glass. On wider
- * pages it floats over the picture's corner (the parent places it: `relative`);
- * on a phone it sits above, and always does without `floating` (over a short
- * picture it would hide too much of it). Without `request` (its replay shows
- * the request itself), only how long it took and the way to the replay.
+ * the way there, and the way to its replay, on a card of glass. On wide
+ * pages it floats over the picture's corner (the parent places it: `relative`),
+ * or sits above it without `floating` (over a short picture it would hide
+ * too much of it). On phones and tablets it comes after the picture (the
+ * parent orders it: `className`), the request folded. Without `request`
+ * (its replay shows the request itself), only how long it took and the way
+ * to the replay.
  */
 export function FeatureCaption({
   t,
@@ -125,12 +128,14 @@ export function FeatureCaption({
   sample,
   request = true,
   floating = true,
+  className,
 }: {
   t: Translate;
   locale: Locale;
   sample: Sample;
   request?: boolean;
   floating?: boolean;
+  className?: string;
 }) {
   const meta = (
     <p className="mr-auto font-mono text-xs whitespace-nowrap text-muted-foreground">
@@ -148,13 +153,18 @@ export function FeatureCaption({
   return (
     <div
       className={cn(
-        'grid max-w-md min-w-0 gap-4 rounded-2xl border bg-background/85 p-5 shadow-[0_24px_60px_-28px_rgb(0_0_0/45%)] backdrop-blur-xl',
-        floating &&
-          'md:absolute md:top-6 md:left-6 md:z-10 lg:top-10 lg:-left-6',
+        'grid min-w-0 gap-3 lg:max-w-md lg:gap-4 lg:rounded-2xl lg:border lg:bg-background/85 lg:p-5 lg:shadow-[0_24px_60px_-28px_rgb(0_0_0/45%)] lg:backdrop-blur-xl',
+        floating && 'lg:absolute lg:top-10 lg:-left-6 lg:z-10',
+        className,
       )}
     >
-      <RequestCard sample={sample} className="text-[15px] leading-snug" />
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t pt-3">
+      <RequestFold label={t('The request')}>
+        <RequestCard
+          sample={sample}
+          className="text-[15px] leading-snug max-lg:[&>figcaption]:hidden"
+        />
+      </RequestFold>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 lg:border-t lg:pt-3">
         {meta}
         <WatchLink t={t} locale={locale} sample={sample} />
       </div>

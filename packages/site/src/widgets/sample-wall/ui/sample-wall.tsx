@@ -78,7 +78,7 @@ export function SampleWall({
                       href={localePath(locale, samplePath(sample))}
                       tabIndex={row > 0 || copy > 0 ? -1 : undefined}
                       aria-label={t(sample.title)}
-                      className="group relative block h-36 overflow-hidden rounded-xl bg-muted outline-none ring-1 ring-foreground/10 focus-visible:ring-2 focus-visible:ring-ring sm:h-60 sm:rounded-2xl"
+                      className="group relative block h-48 overflow-hidden rounded-xl bg-muted outline-none ring-1 ring-foreground/10 focus-visible:ring-2 focus-visible:ring-ring sm:h-72 sm:rounded-2xl lg:h-60"
                       style={{
                         aspectRatio: `${sample.width} / ${sample.height}`,
                       }}

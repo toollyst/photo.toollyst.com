@@ -28,6 +28,12 @@ const ICONS: Record<SampleLayerKind, LucideIcon> = {
 /** A picture of the app's panels, in the page's theme, beside the words about it. */
 const PANEL =
   'grid content-start gap-1 rounded-2xl border border-border bg-deep p-2 font-studio text-[13px] text-foreground shadow-[0_24px_60px_-28px_rgb(8_8_11/22%)] dark:shadow-[0_24px_60px_-28px_rgb(8_8_11/60%)]';
+/** The panel's look on wide pages only (written out, so the styles are found). */
+const WIDE_PANEL =
+  'lg:rounded-2xl lg:border lg:border-border lg:bg-deep lg:p-2 lg:shadow-[0_24px_60px_-28px_rgb(8_8_11/22%)] lg:dark:shadow-[0_24px_60px_-28px_rgb(8_8_11/60%)]';
+/** The same on phones and tablets only. */
+const NARROW_PANEL =
+  'max-lg:grid max-lg:content-start max-lg:gap-1 max-lg:rounded-2xl max-lg:border max-lg:border-border max-lg:bg-deep max-lg:p-2 max-lg:shadow-[0_24px_60px_-28px_rgb(8_8_11/22%)] max-lg:dark:shadow-[0_24px_60px_-28px_rgb(8_8_11/60%)]';
 
 /** A setting's row, as All settings draws it: its name, then its value. */
 function Setting({
@@ -58,16 +64,21 @@ function Setting({
 
 /**
  * By hand: the finished picture on the app's stage, its layers under it,
- * one picked, and its settings open beside them, as the app draws them.
+ * one picked, and its settings open beside them, as the app draws them. On
+ * phones and tablets the picture stands alone and the layers and settings
+ * are one panel under it.
  */
 export function HandPanel({ t, sample }: { t: Translate; sample: Sample }) {
   const layers = layersAt(sample, sample.steps.length - 1);
   const picked = layers.find((layer) => layer.kind === 'text') ?? layers[0];
   return (
-    <div aria-hidden className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <div className={cn(PANEL, 'p-3 sm:col-span-2')}>
+    <div
+      aria-hidden
+      className="grid grid-cols-1 gap-3 font-studio text-[13px] text-foreground lg:grid-cols-2"
+    >
+      <div className={cn('lg:col-span-2 lg:p-3', WIDE_PANEL)}>
         {/* Wide, so the card stands as tall as the one beside it. */}
-        <span className="relative block aspect-[16/7] overflow-hidden rounded-lg">
+        <span className="relative block aspect-[16/9] overflow-hidden rounded-xl lg:aspect-[16/7] lg:rounded-lg">
           <Image
             src={finalImage(sample)}
             alt=""
@@ -77,41 +88,48 @@ export function HandPanel({ t, sample }: { t: Translate; sample: Sample }) {
           />
         </span>
       </div>
-      <div className={PANEL}>
-        <span className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground">
-          {t('Layers')}
-        </span>
-        {layers.map((layer) => {
-          const Icon = ICONS[layer.kind];
-          return (
-            <span
-              key={layer.step}
-              className={cn(
-                'flex h-9 items-center gap-2.5 rounded-lg px-2.5 whitespace-nowrap',
-                layer === picked
-                  ? 'bg-accent text-foreground'
-                  : 'text-muted-foreground',
-              )}
-            >
-              <Icon className="size-3.5 shrink-0" />
-              {t(layer.name)}
-            </span>
-          );
-        })}
-        <span className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 whitespace-nowrap text-muted-foreground">
-          <ImageIcon className="size-3.5 shrink-0" />
-          {t('Background')}
-        </span>
-      </div>
-      <div className={PANEL}>
-        <span className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground">
-          {t('All settings')}
-        </span>
-        <Setting name={t('Size')} value="14%" fill={0.42} />
-        <Setting name={t('Letter spacing')} value="2%" fill={0.55} />
-        <Setting name={t('Opacity')} value="100%" fill={1} />
-        <Setting name={t('Blend')} value={t('Normal')} />
-        <Setting name={t('Mask')} value={t('None')} />
+      <div className={cn(NARROW_PANEL, 'lg:contents')}>
+        <div className={cn('grid content-start gap-1', WIDE_PANEL)}>
+          <span className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground">
+            {t('Layers')}
+          </span>
+          {layers.map((layer) => {
+            const Icon = ICONS[layer.kind];
+            return (
+              <span
+                key={layer.step}
+                className={cn(
+                  'flex h-9 items-center gap-2.5 rounded-lg px-2.5 whitespace-nowrap',
+                  layer === picked
+                    ? 'bg-accent text-foreground'
+                    : 'text-muted-foreground',
+                )}
+              >
+                <Icon className="size-3.5 shrink-0" />
+                {t(layer.name)}
+              </span>
+            );
+          })}
+          <span className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 whitespace-nowrap text-muted-foreground">
+            <ImageIcon className="size-3.5 shrink-0" />
+            {t('Background')}
+          </span>
+        </div>
+        <div
+          className={cn(
+            'grid content-start gap-1 max-lg:mt-1 max-lg:border-t max-lg:border-border max-lg:pt-2',
+            WIDE_PANEL,
+          )}
+        >
+          <span className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground">
+            {t('All settings')}
+          </span>
+          <Setting name={t('Size')} value="14%" fill={0.42} />
+          <Setting name={t('Letter spacing')} value="2%" fill={0.55} />
+          <Setting name={t('Opacity')} value="100%" fill={1} />
+          <Setting name={t('Blend')} value={t('Normal')} />
+          <Setting name={t('Mask')} value={t('None')} />
+        </div>
       </div>
     </div>
   );

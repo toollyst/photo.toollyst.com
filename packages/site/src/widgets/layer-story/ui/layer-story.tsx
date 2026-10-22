@@ -55,6 +55,13 @@ function partAt(progress: number, planes: number): number {
 
 const two = (n: number) => String(n).padStart(2, '0');
 
+/** On a tablet the hero and the intro take the step's place and the map's. */
+const WIDE = 'motion-safe:sm:max-lg:col-span-full';
+
+/** The picture's width: the phone's whole width, else as tall as fits. */
+const PICTURE_W =
+  'w-[min(100%,calc(30svh*var(--ratio)))] sm:w-[min(100%,calc(46svh*var(--ratio)))] lg:w-[min(100%,calc(56svh*var(--ratio)))]';
+
 /**
  * The page's first screen, and the story of how its picture was made. The
  * finished picture stands beside the hero; scrolling on, it goes back to
@@ -104,6 +111,7 @@ export function LayerStory({
   }, [planes.length]);
 
   const last = planes.length - 1;
+  const next = part >= 0 && part < last ? planes[part + 1] : null;
   const shown = (at: number) =>
     part === at
       ? 'visible translate-y-0 opacity-100'
@@ -138,11 +146,13 @@ export function LayerStory({
         className="absolute inset-0 -z-10 bg-[radial-gradient(var(--dot)_1px,transparent_1.2px)] bg-size-[22px_22px] [mask-image:linear-gradient(to_bottom,#000_0%,transparent_44rem)]"
       />
 
-      <div className="sticky top-0 mx-auto grid h-svh max-w-7xl grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-6 overflow-x-clip px-4 pt-6 pb-4 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:grid-rows-1 lg:items-center lg:gap-10 lg:px-8 lg:py-0 motion-reduce:static motion-reduce:h-auto motion-reduce:items-start">
-        <div className="grid min-w-0 grid-cols-1 motion-reduce:gap-10">
-          <div className={cn(turn, shown(HERO))}>{hero}</div>
+      <div className="sticky top-0 mx-auto grid h-svh max-w-7xl grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-6 overflow-x-clip px-4 pt-0 pb-4 sm:pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:grid-rows-1 lg:items-center lg:gap-10 lg:px-8 lg:py-0 motion-reduce:static motion-reduce:h-auto motion-reduce:items-start">
+        <div className="grid min-w-0 grid-cols-1 max-lg:row-start-2 motion-reduce:gap-10 motion-safe:sm:max-lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] motion-safe:sm:max-lg:gap-x-8">
+          <div className={cn(turn, WIDE, shown(HERO))}>{hero}</div>
 
-          <div className={cn('grid content-start gap-5', turn, shown(INTRO))}>
+          <div
+            className={cn('grid content-start gap-5', turn, WIDE, shown(INTRO))}
+          >
             <span className="font-mono text-xs tracking-[0.14em] whitespace-nowrap text-muted-foreground uppercase">
               {t('How this picture was made')}
             </span>
@@ -196,9 +206,58 @@ export function LayerStory({
               </li>
             ))}
           </ol>
+
+          {/* On a tablet, beside the step: every step, this one lit. */}
+          <ol
+            aria-hidden
+            className={cn(
+              'col-start-2 row-start-1 hidden content-start gap-0.5 transition-opacity duration-500 motion-safe:sm:max-lg:grid',
+              part >= 0 ? 'opacity-100' : 'opacity-0',
+            )}
+          >
+            {planes.map(({ step }, at) => (
+              <li
+                key={step.name}
+                className={cn(
+                  'flex items-baseline gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-300',
+                  at === part
+                    ? 'bg-accent text-foreground'
+                    : at < part
+                      ? 'text-foreground'
+                      : 'text-muted-foreground',
+                )}
+              >
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {two(at + 1)}
+                </span>
+                <span className="whitespace-nowrap">{t(step.name)}</span>
+              </li>
+            ))}
+          </ol>
         </div>
 
         <Stack sample={sample} planes={planes} part={part} />
+
+        {/* On a phone or a tablet, the next step waits at the foot (where it fits). */}
+        <p
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute inset-x-4 bottom-5 hidden gap-1.5 opacity-0 transition-opacity duration-500 motion-safe:max-lg:[@media(min-height:780px)]:grid',
+            next && 'opacity-35',
+          )}
+        >
+          <span className="font-mono text-xs tracking-[0.14em] whitespace-nowrap text-muted-foreground uppercase">
+            {next
+              ? t('Step {n} of {count}', {
+                  n: part + 2,
+                  count: planes.length,
+                })
+              : null}
+          </span>
+          <span className="text-2xl font-light tracking-[-0.03em] whitespace-nowrap">
+            {next ? t(next.step.name) : null}
+          </span>
+        </p>
       </div>
     </section>
   );
@@ -227,9 +286,14 @@ function Stack({
     <div
       aria-hidden
       data-stack
-      className="grid min-h-0 content-start justify-items-center gap-4 lg:content-center motion-reduce:sticky motion-reduce:top-10 motion-reduce:self-start"
+      className="grid min-h-0 content-start justify-items-center gap-3 max-lg:row-start-1 sm:gap-4 lg:content-center motion-reduce:sticky motion-reduce:top-10 motion-reduce:self-start max-lg:motion-reduce:static"
     >
-      <div className="relative aspect-(--ratio) w-[min(100%,calc(30svh*var(--ratio)))] overflow-hidden rounded-2xl bg-muted shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_10%,transparent),0_40px_80px_-36px_rgb(0_0_0/55%)] sm:w-[min(100%,calc(40svh*var(--ratio)))] lg:w-[min(100%,calc(56svh*var(--ratio)))]">
+      <div
+        className={cn(
+          'relative aspect-(--ratio) overflow-hidden bg-muted max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] sm:rounded-2xl sm:shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_10%,transparent),0_40px_80px_-36px_rgb(0_0_0/55%)]',
+          PICTURE_W,
+        )}
+      >
         {planes.map(({ step, index }, at) => (
           <Image
             key={step.name}
@@ -252,7 +316,25 @@ function Stack({
           {two(shown + 1)} / {two(planes.length)}
         </span>
       </div>
-      <ol className="flex w-[min(100%,calc(30svh*var(--ratio)))] gap-1.5 sm:w-[min(100%,calc(40svh*var(--ratio)))] lg:w-[min(100%,calc(56svh*var(--ratio)))]">
+      {/* On a phone or a tablet, a bar for the steps. */}
+      <ol
+        className={cn(
+          'grid auto-cols-fr grid-flow-col gap-1 transition-opacity duration-500 max-sm:w-full lg:hidden motion-reduce:hidden',
+          PICTURE_W,
+          part === HERO ? 'opacity-0' : 'opacity-100',
+        )}
+      >
+        {planes.map(({ step }, at) => (
+          <li
+            key={step.name}
+            className={cn(
+              'h-1 rounded-full transition-colors duration-500',
+              at <= part ? 'bg-foreground' : 'bg-foreground/15',
+            )}
+          />
+        ))}
+      </ol>
+      <ol className={cn('flex gap-1.5 max-lg:hidden', PICTURE_W)}>
         {planes.map(({ step, index }, at) => (
           <li
             key={step.name}
