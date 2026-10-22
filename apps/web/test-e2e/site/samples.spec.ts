@@ -68,7 +68,7 @@ test.describe('with less motion', () => {
     const line = chat.getByRole('button', { name: /The product line/ });
     await line.click();
     await expect(line).toHaveAttribute('aria-current', 'step');
-    await expect(replay.getByText('9 / 11')).toBeVisible();
+    await expect(replay.getByText('9 / 12')).toBeVisible();
     await expect(
       replay.getByRole('img', { name: 'Step 9: The product line' }),
     ).toBeVisible();
