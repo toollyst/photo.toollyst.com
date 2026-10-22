@@ -34,12 +34,18 @@ import {
   WRAP_PROPS,
 } from '@photo/engine';
 import { getTool, layerMenu, layerTools } from '@photo/engine-tools';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 
 import { propInput, toolFields } from '../src';
 import { createMemoryWindow, type MemoryWindow } from '../testing';
 import { connectAgent } from './connect';
+
+// This file sweeps every tool, every engine layer and every field of them
+// through run and help: one to five seconds a test alone, many times that
+// when turbo runs every package's tests at once on a loaded machine, so
+// its tests may take a minute rather than Vitest's five seconds.
+vi.setConfig({ testTimeout: 60_000 });
 
 /**
  * An agent of the window as served (by default changing photos directly),

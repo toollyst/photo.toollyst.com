@@ -10,10 +10,16 @@
 // rest reached through run and help.
 
 import type { JsonObject } from '@photo/director-mcp';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { createMemoryWindow } from '../testing';
 import { connectAgent } from './connect';
+
+// This file drives whole designs (a poster, ten layers) through the
+// Director as an agent does: one to five seconds a test alone, many times
+// that when turbo runs every package's tests at once on a loaded machine,
+// so its tests may take a minute rather than Vitest's five seconds.
+vi.setConfig({ testTimeout: 60_000 });
 
 const box = (x: number, y: number, width: number, height: number) => ({
   x,
