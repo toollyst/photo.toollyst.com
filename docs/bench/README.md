@@ -1,11 +1,11 @@
 # 토큰 벤치마크
 
-desktop 앱을 외부 에이전트가 얼마나 적은 토큰으로 다루는지 숫자로 봅니다([desktop-strategy.md](../desktop-strategy.md) §1 "재는 법"). **Claude Code가 직접 앱에 붙어서**(headless `claude -p`) 대표 작업 10개를 하고, 작업마다 토큰·턴·MCP 호출·시간·비용과 성공 여부를 기록합니다. API 키를 쓰지 않고 이 컴퓨터에 로그인된 Claude Code를 쓰므로 **돌릴 때마다 사람의 Claude 사용량이 듭니다.** 일반 테스트(`pnpm test`, `pnpm test:e2e`)에는 들어가지 않습니다.
+desktop 앱을 외부 에이전트가 얼마나 적은 토큰으로 다루는지 숫자로 봅니다([desktop-strategy.md](../desktop-strategy.md) §1 "재는 법"). **Claude Code가 직접 앱에 붙어서**(headless `claude -p`) 대표 작업 15개를 하고, 작업마다 토큰·턴·MCP 호출·시간·비용과 성공 여부를 기록합니다. API 키를 쓰지 않고 이 컴퓨터에 로그인된 Claude Code를 쓰므로 **돌릴 때마다 사람의 Claude 사용량이 듭니다.** 일반 테스트(`pnpm test`, `pnpm test:e2e`)에는 들어가지 않습니다.
 
 ## 돌리는 법
 
 ```bash
-pnpm --filter @photo/desktop bench                 # 10개 모두 (desktop 빌드 후)
+pnpm --filter @photo/desktop bench                 # 모두 (desktop 빌드 후)
 pnpm --filter @photo/desktop bench -g poster       # 하나만 (Playwright 제목 필터)
 BENCH_TASKS=poster,logo pnpm --filter @photo/desktop bench   # 몇 개만
 BENCH_MODEL=sonnet pnpm --filter @photo/desktop bench        # 모델을 정해서 (기본은 Claude Code의 기본 모델)
@@ -23,7 +23,9 @@ BENCH_MODEL=sonnet pnpm --filter @photo/desktop bench        # 모델을 정해�
 2. 임시 MCP 설정(`type: "http"`, url, `Authorization: Bearer` 헤더)을 빈 임시 폴더에 쓰고 그 폴더에서 `claude -p "<작업>" --mcp-config <파일> --strict-mcp-config --tools "" --allowedTools mcp__toollyst-photo --permission-mode dontAsk --setting-sources "" --no-session-persistence --max-turns <n> --output-format stream-json --verbose`를 실행합니다. 내장 도구(셸, 파일)는 없고, 사람의 설정·훅·CLAUDE.md·다른 MCP 서버는 읽지 않으며, 세션도 남기지 않습니다. 사람의 Claude 설정(`claude mcp add`, `~/.claude*`)은 건드리지 않습니다. "아무도 대답할 수 없으니 끝까지 하라"는 한 줄을 시스템 프롬프트에 덧붙입니다.
 3. 상한: 작업당 기본 40턴·10분(flyer는 60턴·15분). 넘으면 끊고 `timeout`으로 기록합니다.
 4. 성공은 모델에게 묻지 않고 **체커가 문서를 읽어서** 정합니다(`bench/tasks.ts`). 벤치가 같은 짝짓기로 자기 MCP 세션을 열어 `list_photos`·`get_photo`·`check`·`export`·`open_file`로 결과를 읽고, 픽셀은 앱 창에서 디코딩해 잽니다. 준비 단계(fix-text, merge)는 같은 세션에서 `add_layer`로 요소를 넣습니다. 목록에 없는 도구도 이름으로 부를 수 있어서(C1) 두 표면 모두에서 같은 체커가 돕니다. 앱의 MCP 도구 이름은 `bench/app.ts` 한 파일에만 있습니다. 도구 구성이 바뀌면 거기만 고칩니다(하네스와 Claude 쪽은 도구 이름을 모름).
-5. 토큰은 Claude Code가 마지막에 주는 `modelUsage`를 모든 모델에 걸쳐 더합니다(작은 모델이 조금 쓰기도 함). "Input tokens"는 모델이 읽은 입력 전부(새 입력 + 캐시 쓰기 + 캐시 읽기)이고 그중 캐시 읽기를 따로 적습니다. MCP 호출 수와 이름은 stream-json의 `tool_use`에서 셉니다.
+5. **예산**: 작업마다 입력 토큰의 상한(`budget`)이 있고, 넘으면 다 했어도 "not done"(`over budget: …`)입니다. 에이전트가 더 읽게 만든 변경이 여기서 드러납니다. 2026-10-22의 실행들 가운데 값의 약 1.5배라 한 실행의 흔들림은 지나갑니다. **예산은 "이보다 나빠지면 실패"라는 회귀 방지선이지 목표나 성과가 아닙니다**: 줄인 성과는 아래 결과의 실제 숫자입니다. 토큰을 더 줄이면 그때의 가운데 값으로 예산을 낮추고, 올리지 않습니다.
+6. 결과(`<task>.json`)는 체커가 세는 것과 상관없이 끝에 열린 모든 사진의 `check` finding 전체(`findings`)를 남깁니다. 체커의 판정을 바꾸면 지난 실행을 그 판정으로 다시 채점할 수 있습니다.
+7. 토큰은 Claude Code가 마지막에 주는 `modelUsage`를 모든 모델에 걸쳐 더합니다(작은 모델이 조금 쓰기도 함). "Input tokens"는 모델이 읽은 입력 전부(새 입력 + 캐시 쓰기 + 캐시 읽기)이고 그중 캐시 읽기를 따로 적습니다. MCP 호출 수와 이름은 stream-json의 `tool_use`에서 셉니다.
 
 ## 작업
 
@@ -41,6 +43,11 @@ BENCH_MODEL=sonnet pnpm --filter @photo/desktop bench        # 모델을 정해�
 | project | 열린 사진에 캡션 "Hello from the bench"를 넣고 허락한 폴더에 프로젝트 파일(.toollyst)로 저장 | `.toollyst` 파일이 있고, 다시 열면 캡션이 글 레이어로 있음 |
 | face-slim | (한국어) "열린 사진 속 얼굴을 조금 갸름하게 해 줘." | 얼굴 1의 `width` −45…−10(`jawline`이 있으면 −45…−5), 다른 설정은 0 |
 | face-pick | 두 사람 중 오른쪽 사람에게 미소와 조금 큰 눈, 왼쪽은 그대로 | 오른쪽 얼굴 `smile` 10…60, `eyeSize` 5…45, 왼쪽 얼굴은 설정 없음 |
+| spots | 열린 벽 사진(1400×900)의 어두운 점 셋을 지우되 나머지는 그대로 | 점마다 바로 옆 벽과 색 거리 14 이하, 점에서 먼 벽은 원래 색에서 6 이하 |
+| shadow | 왼쪽 40%가 그늘인 사진에서 그늘만 밝혀 나머지와 맞추기 | 그늘의 밝기가 원래 장면의 85–115%, 밝은 쪽은 원래 색에서 8 이하 |
+| finish | 열린 사진을 따뜻하게, 캡션 "Morning walk", 허락한 폴더에 JPEG로 저장 | 저장한 JPEG의 (R−B) 평균이 5 이상 오름, 캡션 있음, 글이 읽힘 |
+
+표의 넘침·잘림·밖으로 나감은 **글자 레이어의 것만** 셉니다(2026-10-22 `6ae89b06`부터: 일부러 가장자리 밖으로 낸 도형은 디자인이고, `check`가 알리면 에이전트가 판단함). 그전 실행은 모든 레이어의 것을 세었으므로 그 앞뒤의 성공 수는 같은 조건이 아닙니다. 토큰·턴·호출은 체커가 에이전트가 끝난 뒤에 돌므로 판정과 상관없습니다.
 
 배경 지우기(누끼)처럼 모델을 CDN에서 받는 작업은 넣지 않았습니다(네트워크와 첫 다운로드 시간이 숫자를 흔듦). 얼굴 작업(face-*)은 모델을 돌리지 않습니다: 작업의 `faces`가 있으면 벤치가 데이터 폴더에 모델 파일을 받은 것처럼 두고(같은 크기의 0), MediaPipe 런타임을 대역(`@photo/engine/testing`의 `standInRuntime`: 주어진 자리에서 얼굴을 찾음)으로 답합니다. 사진은 그 자리에 얼굴을 그린 것이라(`portrait`) 모델이 `render_photo`로 보는 것과 맞습니다. 재는 것은 사람의 말 → 얼굴과 설정입니다.
 
@@ -162,6 +169,43 @@ BENCH_MODEL=sonnet pnpm --filter @photo/desktop bench        # 모델을 정해�
 - fix-text는 실행마다 흔들립니다(63k ↔ 81k): 넘친 글을 고치고 `check`·`render_photo`로 확인하는 횟수가 그때그때 다릅니다.
 - 남은 큰 몫은 `help` 2–3번입니다(거의 모든 작업). 첫 턴에 글자·도형·캔버스 페이지를 함께 읽습니다.
 - 하네스: 짝짓기 전에 그때의 안내 투어(지금은 없음)가 뜨는 일이 있었습니다. 픽스처를 고친 뒤(`72739fb`) 두 번째 실행은 다시 시도 없이 10개가 지나갔습니다.
+
+### 토큰을 줄이는 일 (RT-12, 2026-10-22)
+
+같은 Claude Code와 모델(claude-opus-5-5), 15개 작업. 사람이 몇 번 해 보고 세션이 끝나지 않도록 에이전트가 읽는 양을 줄였습니다. 실행은 넷입니다:
+
+1. before: 줄이기 전.
+2. after: 첫 커밋 셋 뒤(`0446f332`·`fd788dfc`·`e2267c96`). 글자 페이지 17.3k → 5.8k자, masks·heal 페이지, instructions에 retouch·saveFile·부분 마스크.
+3. search: 검색과 null 필드를 고친 뒤(`dcfa467d`·`bc0b51cb`).
+4. final: `help()`와 도형·경로 페이지를 줄이고, set_values가 clone의 `from`을 버리던 버그를 고친 뒤(`f18ddaa2`·`6fd66f6b`·`9925f2c6`).
+
+| Task | before | after | search | final |
+| --- | ---: | ---: | ---: | ---: |
+| poster | 87.6k | 50.1k | 51.5k | 84.2k |
+| thumbnail | 85.4k | 80.5k | 60.8k | 56.9k |
+| batch-warm | 53.0k | 59.8k | 40.7k | 74.4k |
+| logo | 41.1k | 41.1k | 50.0k | 48.8k |
+| fix-text | 85.9k | 53.8k | 57.7k | 77.5k |
+| svg | 65.3k | 39.7k | 29.2k | 40.1k |
+| flyer | 69.7k | 73.4k | 56.2k | 86.4k |
+| tone | 42.8k | 42.8k | 42.2k | 42.3k |
+| merge | 45.2k | 44.3k | 25.9k | 35.8k |
+| project | 73.5k | 59.7k | 51.9k | 51.6k |
+| face-slim | 24.5k | 24.5k | 24.5k | 24.5k |
+| face-pick | 24.6k | 44.4k | 24.6k | 24.7k |
+| spots | 74.8k | 122.2k | 208.1k | 62.7k |
+| shadow | 83.8k | 44.3k | 71.0k | 78.7k |
+| finish | 123.1k | 58.8k | 56.5k | 56.7k |
+| **입력 합계** | **980.2k** | **839.5k** | **850.8k** | **845.3k** |
+| 턴 / MCP 호출 (실패) | 116 / 101 (0) | 112 / 97 (2) | 104 / 89 (2) | **101 / 86 (0)** |
+| help 호출 | 35 | 31 | 17 | 17 |
+| 비용(USD) | 1.96 | 1.65 | 1.67 | 1.68 |
+
+- 합계는 before에서 약 14% 줄었고(980k → 845k), 턴은 116 → 101, help 호출은 35 → 17입니다. 작업 하나는 실행마다 크게 흔들리므로(poster 50k ↔ 84k, batch-warm 41k ↔ 74k) 줄어든 것은 작업 하나보다 합계와 턴으로 봅니다.
+- spots가 after·search에서 커진 것(122k, 208k)은 에이전트의 탓이 아니라 버그였습니다. help는 획의 `from`·`color`를 "빼도 됨"으로 보였지만 검사가 요구해 호출이 실패했고(`dcfa467d`가 모든 깊이에서 null로 채움), set_values가 clone 획의 `from`을 버려 복제가 원본 없이 그려졌습니다(`9925f2c6`). 그 에이전트는 고리가 남은 것을 보고 같은 일을 되풀이했습니다. 고친 뒤 62.7k, 실패 호출 0.
+- 검색: "save file to path"가 낱말 일부("to"가 "photo" 안에)로 170개를 냈습니다. 낱말을 통째로, 이름 > 제목 > 설명 순으로 무게를 두고, 가장 나은 것 가까이만 내고, 분명히 가장 나은 것은 그 페이지까지 줍니다(`bc0b51cb`). 여러 주제를 한 번에(`help("layer:text, layer:shape, newCanvas")`).
+- 성공 수는 실행끼리 비교하지 않습니다: after와 search 사이에 판정이 바뀌었습니다(위 "작업"의 글자 레이어만). after를 예전 판정으로 보면 14/15(flyer의 장식 고리가 잘림)였습니다. final의 실패 하나는 poster의 예산 초과(84k, 예산 80k)이고 결과물은 체커를 지났습니다. 예산은 내리기만 하므로 그대로 두었습니다.
+- 앱도 사람에게 말합니다: 설정의 AI 칸과 구(orb)에 "오늘 이 앱이 AI에게 읽힌 양"(글자 ÷ 4, 그림은 픽셀로 어림)과, 긴 세션은 턴마다 대화를 다시 읽어 쌓이니 새 대화가 작게 시작한다는 말이 나옵니다(`fd788dfc`).
 
 ### 흔들림과 읽는 법
 
