@@ -3,8 +3,10 @@
 // and the model's files from their pinned URLs, each checked against its
 // SHA-256 and kept in the app's data folder; a download that stopped goes
 // on from where it was. The server starts on the first picture asked for,
-// on localhost only, with the model loaded, and stops when it has had
-// nothing to do for a while (it holds gigabytes).
+// on localhost only, with the model loaded, and stops a minute after it
+// has nothing to do: it holds gigabytes, and it has no key (any process on
+// this computer, or a page that can reach 127.0.0.1, could use it while it
+// is up; stable-diffusion.cpp's server takes no key or socket to bind).
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -126,7 +128,7 @@ export function createGeneratorHost(
   options: GeneratorHostOptions,
 ): ImageGenerator & { stop(): void } {
   const folder = resolve(options.folder);
-  const idleMs = options.idleMs ?? 5 * 60_000;
+  const idleMs = options.idleMs ?? 60_000;
   const startMs = options.startMs ?? 5 * 60_000;
   /** The pinned model by the id asked for. */
   const known = ({ id }: Pick<GeneratorModel, 'id'>): GeneratorModel => {
