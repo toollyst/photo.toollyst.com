@@ -359,6 +359,14 @@ export const CharacterStyleInput = {
     .max(360)
     .optional()
     .describe('Each letter turned about its middle, ° counterclockwise.'),
+  nudge: z
+    .number()
+    .min(-1000)
+    .max(1000)
+    .optional()
+    .describe(
+      'Moved along the line, % of its size; the letters after stay (Touch Type).',
+    ),
   script: z
     .enum(['normal', 'superscript', 'subscript'])
     .optional()

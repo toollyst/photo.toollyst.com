@@ -161,6 +161,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'installed-fonts': 'installed_fonts',
   'variable-font': 'font_axes',
   'tab-stops': 'text_style',
+  'touch-type': 'text_style',
   'assisted-culling': 'cull',
   'camera-raw': 'add_layer',
   actions: 'actions',

@@ -171,6 +171,38 @@ test('turned letters: each about its middle, a tall row lying down', async ({
   ).toBeLessThan(12);
 });
 
+test('Touch Type moves one letter, the others staying where they are', async ({
+  page,
+}) => {
+  await poster(page);
+  // 10% of the 300 px side: letters 30 px.
+  const text = await addLayer(page, 'layer:text', {
+    text: 'IIII',
+    color: '#ffffff',
+    size: 10,
+    position: 'center',
+  });
+  const plain = (await inkNow(page)).box;
+  if (!plain) throw new Error('no ink');
+  const touched = await call(page, 'text_style', {
+    photoId: null,
+    stepId: text.stepId,
+    action: 'touch',
+    at: null,
+    style: null,
+    text: null,
+    touch: { letter: 3, move: [200, 100] },
+  });
+  expect(touched).toMatchObject({ changed: true, did: 'Touch Type' });
+  const moved = (await inkNow(page)).box;
+  if (!moved) throw new Error('no ink');
+  // The last I two letters' size (60 px) right and one (30 px) up; the first where it was.
+  expect(moved.left).toBeCloseTo(plain.left, -1);
+  expect(Math.abs(moved.right - plain.right - 60)).toBeLessThan(6);
+  expect(Math.abs(plain.top - moved.top - 30)).toBeLessThan(6);
+  expect(moved.bottom).toBeCloseTo(plain.bottom, -1);
+});
+
 test('underlined letters draw a bar under the baseline', async ({ page }) => {
   await poster(page);
   const text = await addLayer(page, 'layer:text', {

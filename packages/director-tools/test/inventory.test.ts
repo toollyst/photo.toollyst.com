@@ -653,6 +653,7 @@ const CAPABILITIES: {
       '"characters"',
       '"paragraphs"',
       '"edit"',
+      '"touch"',
       'find',
       'occurrence',
       'superscript',

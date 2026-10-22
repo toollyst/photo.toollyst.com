@@ -96,6 +96,44 @@ describe('text_style', () => {
     });
     await expect(missing).rejects.toThrow('"bye" is not in the text.');
   });
+
+  test('touch moves, scales and turns one letter (Touch Type)', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const added = await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:text',
+      values: { text: 'Sale' },
+      layerId: null,
+    });
+    const { stepId } = added.data;
+    const touched = await call('text_style', {
+      ...NONE,
+      photoId: null,
+      stepId,
+      action: 'touch',
+      touch: { letter: 0, move: [10, 20], scale: 150, rotate: 15 },
+    });
+    expect(touched.data).toMatchObject({ changed: true, did: 'Touch Type' });
+    expect(stepOf(window, stepId)?.values.runs).toEqual([
+      {
+        start: 0,
+        end: 1,
+        nudge: 10,
+        baselineShift: 20,
+        scale: 150,
+        rotation: 15,
+      },
+    ]);
+    const past = await call('text_style', {
+      ...NONE,
+      photoId: null,
+      stepId,
+      action: 'touch',
+      touch: { letter: 9, rotate: 15 },
+    });
+    expect(past.data).toMatchObject({ changed: false });
+  });
 });
 
 describe('swatches', () => {
