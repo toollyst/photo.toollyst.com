@@ -317,27 +317,33 @@ class Connection implements DirectorConnection {
     this.running.set(id, cancel);
     const meta = asObject(params._meta);
     const token = meta.progressToken;
+    // Progress only grows (MCP's rule), though the calls a script makes
+    // each count from the start: one that does not is a step past the last.
+    let last = Number.NEGATIVE_INFINITY;
+    const progress: ToolContext['progress'] = (done, total, message) => {
+      if (typeof token !== 'string' && typeof token !== 'number') return;
+      if (signal.aborted) return;
+      const grows = done > last;
+      last = grows ? done : last + 1;
+      this.notify({
+        jsonrpc: '2.0',
+        method: 'notifications/progress',
+        params: {
+          progressToken: token,
+          progress: last,
+          ...(grows && total !== undefined ? { total } : {}),
+          ...(message !== undefined ? { message } : {}),
+        },
+      });
+    };
     return {
       caller: this.caller,
       signal,
       meta,
       call: (name, input, options) =>
-        this.within({ signal, meta }, name, input, options),
+        this.within({ signal, meta, progress }, name, input, options),
       tools: () => this.server.tools(),
-      progress: (done, total, message) => {
-        if (typeof token !== 'string' && typeof token !== 'number') return;
-        if (signal.aborted) return;
-        this.notify({
-          jsonrpc: '2.0',
-          method: 'notifications/progress',
-          params: {
-            progressToken: token,
-            progress: done,
-            ...(total !== undefined ? { total } : {}),
-            ...(message !== undefined ? { message } : {}),
-          },
-        });
-      },
+      progress,
       done: () => this.running.delete(id),
     };
   }
@@ -368,7 +374,7 @@ class Connection implements DirectorConnection {
    * same checks and record, canceled with the call it is made in.
    */
   private async within(
-    parent: { signal: Signal; meta: JsonObject },
+    parent: Pick<ToolContext, 'signal' | 'meta' | 'progress'>,
     name: string,
     input: JsonValue,
     options: { meta?: JsonObject; signal?: Signal } = {},
@@ -383,9 +389,15 @@ class Connection implements DirectorConnection {
       signal,
       meta,
       call: (inner, innerInput, innerOptions) =>
-        this.within({ signal, meta }, inner, innerInput, innerOptions),
+        this.within(
+          { signal, meta, progress: parent.progress },
+          inner,
+          innerInput,
+          innerOptions,
+        ),
       tools: () => this.server.tools(),
-      progress: () => {},
+      // What it reports is the call it is made in's progress.
+      progress: parent.progress,
     };
     const result = await this.invoke(tool, input, context);
     if (!result) throw new CanceledError();

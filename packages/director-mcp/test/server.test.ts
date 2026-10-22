@@ -351,6 +351,52 @@ describe('tools', () => {
     ]);
   });
 
+  test('a call made by a tool reports its progress as that tool’s, only growing', async () => {
+    const step = tool({
+      name: 'step',
+      title: 'Step',
+      description: 'Reports one and two of two.',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({}).describe('Nothing.'),
+      run: async (_input, context) => {
+        context.progress(1, 2, 'Generating');
+        context.progress(2, 2, 'Generating');
+        return jsonResult({});
+      },
+    });
+    const script = tool({
+      name: 'script',
+      title: 'Script',
+      description: 'Calls step twice.',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({}).describe('Nothing.'),
+      run: async (_input, context) => {
+        await context.call('step', {});
+        await context.call('step', {});
+        return jsonResult({});
+      },
+    });
+    const client = await connect(
+      director([{ name: 'both', tools: [step, script] }]),
+      ['read'],
+    );
+    const progress: unknown[] = [];
+    await client.callTool(
+      'script',
+      {},
+      { onProgress: (p) => progress.push(p) },
+    );
+    expect(progress).toEqual([
+      { done: 1, total: 2, message: 'Generating' },
+      { done: 2, total: 2, message: 'Generating' },
+      // The second call counts from 1 again: a step on, its total let go.
+      { done: 3, message: 'Generating' },
+      { done: 4, message: 'Generating' },
+    ]);
+  });
+
   test('a tool calls others as the same caller, checked and recorded', async () => {
     const records: CallRecord[] = [];
     const both = tool({
