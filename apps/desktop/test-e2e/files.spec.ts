@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -76,6 +82,18 @@ test('inside an allowed folder files open and save without asking', async ({
   expect(existsSync(join(folder, 'out.png'))).toBe(true);
   // No dialog for either: the folder was allowed.
   expect(await dialogs.asked()).toHaveLength(1);
+
+  // A link in it to a file not there yet, elsewhere: never written through.
+  const elsewhere = join(mkdtempSync(join(tmpdir(), 'elsewhere-')), 'x.plist');
+  symlinkSync(elsewhere, join(folder, 'link.png'));
+  const linked = await agent.callTool('save_file', {
+    photoId: null,
+    path: join(folder, 'link.png'),
+    saveFor: 'original',
+    format: null,
+  });
+  expect(linked.isError).toBe(true);
+  expect(existsSync(elsewhere)).toBe(false);
 
   // Taken back in Connections, the folder asks again.
   const sheet = await openConnections(app, page);

@@ -3,8 +3,15 @@
 // agent, the app reads and writes at once; anywhere else the person decides
 // in the system's open or save dialog. Paths are resolved (~, symlinks)
 // before they are checked, so nothing reaches outside a folder.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { constants, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  open,
+  readdir,
+  readFile,
+  realpath,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, sep } from 'node:path';
 
@@ -225,7 +232,26 @@ export function createAgentFiles({
       // A file there may be a link elsewhere: where it writes is what counts.
       const real = named && (await realpath(named).catch(() => named));
       if (real && (await allowed(agentId, real))) {
-        await writeFile(real, data);
+        // Never through a link (one to nothing yet is left as it was named).
+        const file = await open(
+          real,
+          constants.O_WRONLY |
+            constants.O_CREAT |
+            constants.O_TRUNC |
+            constants.O_NOFOLLOW,
+        ).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'ELOOP') {
+            throw new Error(
+              `${asked} is a link: the app does not save through it.`,
+            );
+          }
+          throw error;
+        });
+        try {
+          await file.writeFile(data);
+        } finally {
+          await file.close();
+        }
         return real;
       }
       const shown = owner();
