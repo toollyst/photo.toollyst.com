@@ -32,6 +32,7 @@ import {
   type MenuItemConstructorOptions,
   net,
   protocol,
+  session,
   shell,
 } from 'electron';
 
@@ -39,16 +40,16 @@ import { MCP_PORT, startAgents } from './agents';
 import { CHANNELS } from './channels';
 import { HIDDEN } from './hidden';
 import { PROJECT_EXTENSION, pathsIn, startOpenFiles } from './open-files';
+import { testEnv } from './test-env';
 
 const SCHEME = 'app';
 const ORIGIN = `${SCHEME}://photo`;
 /** `pnpm dev`: the Next dev server instead of the build. */
-const DEV_URL = process.env.PHOTO_DESKTOP_DEV_URL;
+const DEV_URL = testEnv('PHOTO_DESKTOP_DEV_URL');
 
 // Tests keep their data apart, and listen where no installed copy does.
-if (process.env.PHOTO_DESKTOP_USER_DATA) {
-  app.setPath('userData', process.env.PHOTO_DESKTOP_USER_DATA);
-}
+const USER_DATA = testEnv('PHOTO_DESKTOP_USER_DATA');
+if (USER_DATA) app.setPath('userData', USER_DATA);
 const port = Number(process.env.PHOTO_DESKTOP_MCP_PORT ?? MCP_PORT);
 
 protocol.registerSchemesAsPrivileged([
@@ -71,10 +72,28 @@ protocol.registerSchemesAsPrivileged([
  * Inline scripts are Next's and the boot scripts'; WASM runs the decoders,
  * and the HEIC decoder (libheif, emscripten) also evaluates strings. The
  * window has no Node and runs only this build and those pinned files.
+ * Code comes only from the packages and versions below (a module's `+esm`
+ * imports included); data from the CDNs is checked against its SHA-256
+ * where it is read. A new CDN script, or a new version, adds its path here.
  */
+const SCRIPT_PACKAGES = [
+  'heic-to@1.5.2',
+  'libraw-wasm@1.6.0',
+  'paper@0.12.18',
+  'ag-psd@31.0.2',
+  'pako@2.1.0',
+  'base64-js@1.5.1',
+  'pdfjs-dist@3.11.174',
+  '@mediapipe/tasks-vision@1.1.0',
+  'onnxruntime-web@1.30.0',
+  'opentype.js@2.0.0',
+  'nspell@2.1.5',
+  'is-buffer@2.0.5',
+].map((name) => `https://cdn.jsdelivr.net/npm/${name}/`);
+
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+  `script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' ${SCRIPT_PACKAGES.join(' ')}`,
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
@@ -88,12 +107,38 @@ const CSP = [
 ].join('; ');
 
 /**
+ * What a page may ask of the device that the app never needs: the camera,
+ * the microphone, the screen, where the computer is, notifications, MIDI.
+ * Denied without asking, whatever page asks.
+ */
+const DENIED = new Set([
+  'media',
+  'display-capture',
+  'geolocation',
+  'notifications',
+  'midi',
+  'midiSysex',
+  'idle-detection',
+  'speaker-selection',
+  'mediaKeySystem',
+]);
+
+function denyPermissions() {
+  session.defaultSession.setPermissionRequestHandler(
+    (_contents, permission, grant) => grant(!DENIED.has(permission)),
+  );
+  session.defaultSession.setPermissionCheckHandler(
+    (_contents, permission) => !DENIED.has(permission),
+  );
+}
+
+/**
  * Opens a file with the app the system picks for it (a .mcpb: Claude
  * Desktop). Resolves to '' or what went wrong. Tests write the path to a
  * file instead, so no other app starts.
  */
 const openWithSystem = async (path: string) => {
-  const log = process.env.PHOTO_DESKTOP_OPEN_LOG;
+  const log = testEnv('PHOTO_DESKTOP_OPEN_LOG');
   if (!log) return shell.openPath(path);
   appendFileSync(log, `${path}\n`);
   return '';
@@ -255,15 +300,16 @@ function handleBridge() {
  * PHOTO_DESKTOP_SD_SERVER (tests): a stand-in server script run by the
  * app's own Node in place of the downloaded build.
  */
+const SD_SERVER = testEnv('PHOTO_DESKTOP_SD_SERVER');
 const generator = createGeneratorHost({
   folder: join(app.getPath('userData'), 'generator'),
   models: GENERATOR_MODELS,
   runtime: runtimeFor(),
-  ...(process.env.PHOTO_DESKTOP_SD_SERVER
+  ...(SD_SERVER
     ? {
         server: {
           command: process.execPath,
-          args: [process.env.PHOTO_DESKTOP_SD_SERVER],
+          args: [SD_SERVER],
           env: { ELECTRON_RUN_AS_NODE: '1' },
         },
       }
@@ -458,7 +504,15 @@ function buildMenu(chooseFiles: () => void) {
       label: 'View',
       submenu: [
         { role: 'togglefullscreen' },
-        { role: 'toggleDevTools', accelerator: 'Alt+CommandOrControl+I' },
+        // Not in the app people install.
+        ...(app.isPackaged
+          ? []
+          : [
+              {
+                role: 'toggleDevTools' as const,
+                accelerator: 'Alt+CommandOrControl+I',
+              },
+            ]),
       ],
     },
     {
@@ -528,6 +582,7 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     if (HIDDEN) app.dock?.hide();
+    denyPermissions();
     serveBuild();
     handleBridge();
     const chooseFiles = () => void openFiles.choose();

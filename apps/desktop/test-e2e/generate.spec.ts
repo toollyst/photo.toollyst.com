@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { connectHttp } from '@photo/director-mcp-http/testing';
 import { itemModels } from '@photo/engine/testing';
+import { GENERATOR_MODELS } from '@photo/platform-desktop/main';
 
 import {
   connectClaudeCode,
@@ -34,6 +35,22 @@ function keepModel(dataFolder: string) {
 }
 
 const SERVER = require.resolve('@photo/platform-desktop/testing/sd-server.mjs');
+
+test('the app runs the models the catalog names, with the same files', () => {
+  const plain = ({ id, files }: (typeof GENERATOR_MODELS)[number]) => ({
+    id,
+    files: files.map(({ name, url, sha256, bytes, role }) => ({
+      name,
+      url,
+      sha256,
+      bytes,
+      role,
+    })),
+  });
+  expect(itemModels('generate').map(plain)).toEqual(
+    GENERATOR_MODELS.map(plain),
+  );
+});
 
 /** retouch's generate, its other ways left out. */
 const generate = (args: Record<string, unknown>) => ({

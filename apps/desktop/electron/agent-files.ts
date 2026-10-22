@@ -221,7 +221,9 @@ export function createAgentFiles({
     async save(agentId: string, path: string, data: Uint8Array) {
       const asked = absolute(path);
       const folder = await realpath(dirname(asked)).catch(() => null);
-      const real = folder ? join(folder, basename(asked)) : null;
+      const named = folder ? join(folder, basename(asked)) : null;
+      // A file there may be a link elsewhere: where it writes is what counts.
+      const real = named && (await realpath(named).catch(() => named));
       if (real && (await allowed(agentId, real))) {
         await writeFile(real, data);
         return real;

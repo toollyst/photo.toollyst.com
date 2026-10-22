@@ -31,13 +31,13 @@ import { findClaudeDesktop } from '@photo/platform-desktop/main';
 import { type BrowserWindow, ipcMain, type WebContents } from 'electron';
 
 import { createAgentFiles } from './agent-files';
-
 import {
   CHANNELS,
   type SessionCall,
   type SessionCallBody,
   type SessionReply,
 } from './channels';
+import { testEnv } from './test-env';
 
 /** The port agents are told: fixed, so their setup keeps working. */
 export const MCP_PORT = 17468;
@@ -49,6 +49,10 @@ type Pending = {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
 };
+
+/** A mode the window names, as one there is (the safest when it is not). */
+const modeOf = (mode: unknown): AgentMode =>
+  mode === 'propose' || mode === 'auto' ? mode : 'ask';
 
 export function startAgents({
   dataFolder,
@@ -184,7 +188,10 @@ export function startAgents({
   ipcMain.handle(CHANNELS.agents.endpoint, () => endpoint);
   ipcMain.handle(CHANNELS.agents.list, () => list());
   ipcMain.handle(CHANNELS.agents.pair, (_, name: string, mode: AgentMode) => {
-    const { pairing, token } = pairings.add(String(name).slice(0, 60), mode);
+    const { pairing, token } = pairings.add(
+      String(name).slice(0, 60),
+      modeOf(mode),
+    );
     changed();
     return {
       agent: {
@@ -198,7 +205,7 @@ export function startAgents({
     };
   });
   ipcMain.handle(CHANNELS.agents.setMode, (_, id: string, mode: AgentMode) => {
-    pairings.setMode(id, mode);
+    pairings.setMode(id, modeOf(mode));
     changed();
   });
   ipcMain.handle(CHANNELS.agents.unpair, (_, id: string) => {
@@ -286,7 +293,7 @@ export function startAgents({
 
   // Claude Desktop on this Mac. Tests name where it is (or 'none').
   const claudeDesktop = () => {
-    const place = process.env.PHOTO_DESKTOP_CLAUDE_APP;
+    const place = testEnv('PHOTO_DESKTOP_CLAUDE_APP');
     return findClaudeDesktop(
       place === undefined
         ? {}
