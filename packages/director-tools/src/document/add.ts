@@ -40,7 +40,13 @@ import {
 } from '@photo/engine';
 import { layerMenu } from '@photo/engine-tools';
 import { z } from 'zod';
-import { BrushInput, PressureInput, strokeInput } from '../schema';
+import {
+  AUTO_MASK_FIELDS,
+  BrushInput,
+  PressureInput,
+  SAMPLE_ONCE,
+  strokeInput,
+} from '../schema';
 import type { Editing, WindowPorts } from './deps';
 import { editHelpers, preparedOr } from './hand-over';
 import { PhotoId, photoOf, unselected } from './target';
@@ -296,6 +302,8 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
                   .nullable()
                   .describe('True erases paint on this layer.'),
                 pressure: PressureInput.nullable(),
+                ...AUTO_MASK_FIELDS,
+                ...SAMPLE_ONCE,
               }).describe('One stroke.'),
             )
             .min(1)
@@ -635,15 +643,18 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
           );
         }
         const given = strokes
-          .map(({ points, size, color, erase, pressure }) =>
-            normalizeStroke({
-              points,
-              size,
-              color: color ?? '#000000',
-              erase: erase === true,
-              pressure,
-              brush: tip ?? {},
-            }),
+          .map(
+            ({ points, size, color, erase, pressure, autoMask, sampleOnce }) =>
+              normalizeStroke({
+                points,
+                size,
+                color: color ?? '#000000',
+                erase: erase === true,
+                pressure,
+                brush: tip ?? {},
+                autoMask,
+                sampleOnce,
+              }),
           )
           .filter((stroke): stroke is Stroke => stroke !== null);
         return edit(

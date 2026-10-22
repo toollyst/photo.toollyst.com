@@ -318,3 +318,76 @@ test('paint symmetry paints each stroke again across the axes', async ({
     ]),
   ).toEqual([RED, WHITE, RED, WHITE]);
 });
+
+test('an auto-masked stroke stops at a color edge, as a mask and as paint', async ({
+  page,
+}) => {
+  await start(page);
+  // Blue on the left, red from the middle.
+  await newCanvas(page, 200, 100, '#3060c0');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.5, 0, 0.5, 1),
+  });
+  // Black & white through a brush along the blue that reaches over the edge.
+  const gray = await addLayer(page, 'layer:black-white');
+  const reach = (autoMask: number | null) =>
+    call(page, 'set_values', {
+      photoId: null,
+      stepId: gray.stepId,
+      values: {
+        mask: 'brush',
+        maskFeather: 0,
+        maskStrokes: [
+          {
+            points: [0.1, 0.5, 0.45, 0.5],
+            size: 30,
+            erase: null,
+            color: null,
+            soft: null,
+            autoMask,
+          },
+        ],
+      },
+      props: null,
+    });
+  const points: [number, number][] = [
+    [0.3, 0.5],
+    // Just past the edge, well inside the brush's reach (90 + 15 px).
+    [0.505, 0.5],
+  ];
+  const grayed = ([r, g, b]: number[]) =>
+    Math.max(r, g, b) - Math.min(r, g, b) < 8;
+  await reach(null);
+  let [blue, red] = await colorsAt(page, points);
+  expect(grayed(blue) && grayed(red)).toBe(true);
+  // Lightroom's Auto Mask: the red past the edge is left as it is.
+  await reach(25);
+  [blue, red] = await colorsAt(page, points);
+  expect(grayed(blue)).toBe(true);
+  expect(red).toEqual([255, 0, 0]);
+
+  // Paint the same way, on top: green stops at the edge too.
+  await call(page, 'remove', { photoId: null, id: gray.stepId });
+  await call(page, 'paint', {
+    photoId: null,
+    stepId: null,
+    layerId: null,
+    brush: null,
+    strokes: [
+      {
+        points: [0.1, 0.5, 0.45, 0.5],
+        size: 30,
+        color: '#00ff00',
+        erase: null,
+        pressure: null,
+        autoMask: 25,
+      },
+    ],
+  });
+  expect(await colorsAt(page, points)).toEqual([
+    [0, 255, 0],
+    [255, 0, 0],
+  ]);
+});

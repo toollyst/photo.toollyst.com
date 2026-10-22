@@ -918,6 +918,11 @@ const CAPABILITIES: {
     names: ['preset', 'dual', 'dualBlend', 'flipXJitter', '"hard-mix"'],
   },
   {
+    what: 'Auto Mask: strokes that stop at a color edge (Background Eraser, Color Replacement), and the tip flipped',
+    tool: 'paint',
+    names: ['autoMask', 'sampleOnce', 'flipX'],
+  },
+  {
     what: 'Illustrator’s graphic styles: kept, applied, merged, redefined, unlinked',
     tool: 'swatches',
     names: ['"graphic"', '"unlink"', 'merge'],

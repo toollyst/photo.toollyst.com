@@ -765,6 +765,24 @@ export const strokeInput = <T extends z.ZodRawShape>(extra: T) =>
     ...extra,
   });
 
+/** A stroke that reaches only colors like the one under the brush. */
+export const AUTO_MASK_FIELDS = {
+  autoMask: z
+    .number()
+    .min(1)
+    .max(100)
+    .nullish()
+    .describe('Auto Mask: only colors this ΔE near those under it; 25 usual.'),
+};
+
+/** Paint's: Photoshop's Sampling: Once. */
+export const SAMPLE_ONCE = {
+  sampleOnce: z
+    .boolean()
+    .nullish()
+    .describe('With autoMask: against the color where it began.'),
+};
+
 /**
  * What a copying brush's stroke holds (`StrokesProp.holds`): left out of
  * the input, a clone set again would lose its source.
@@ -1046,6 +1064,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
                 'How much the edge fades: 0 hard to 100 fully soft; null for hard.',
               ),
             pressure: PressureInput.nullable().optional(),
+            // Paint and brush masks: retouching copies or pushes instead.
+            ...(spec.holds?.length ? {} : AUTO_MASK_FIELDS),
             brush: BrushInput.nullable()
               .optional()
               .describe(
