@@ -48,7 +48,7 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(리터치 레이어, 
 
 ## 색 맞추기
 
-**색 맞추기**(모델 없음): 색 공간은 엔진 `core/color-space.ts` 한 곳(sRGB ↔ 선형 빛 표, XYZ, Bradford, Oklab). **화이트 밸런스**는 `balance` 레이어(화면 이름 White Balance): 프레임(`area`, `rect` 핸들이라 무대에서 끎) 안의 가장 밝은 10%(R+G+B로 골라 노이즈가 색을 만들지 않음, 날아간 픽셀은 뺌)를 흰색으로 읽고 선형 빛에서 Bradford 적응으로 그 밝기의 중립색으로 옮김(`core/white-balance.ts`). 기본은 사진 전체라 흰 배경·셔츠·벽을 스스로 읽고, 가장 밝은 것에 색이 있으면 프레임을 옮김. **색감 맞추기**는 `match` 레이어(화면 이름 Match Color): `photos`의 기준 사진 하나(`context.photo`, 기준이 바뀌면 다시 계산)의 Oklab 평균·퍼짐으로 이 사진을 옮김(Reinhard, `core/color-match.ts`), 밝기 `light`와 색 `color`는 따로, 퍼짐 비는 ½–2배, `keepWhites`면 흰색·검은색에 가까운 픽셀은 세지도 바꾸지도 않아 흰 배경이 기준의 색을 띠지 않음. 통계는 긴 변 256 px 사본이라 미리보기와 원본이 같음. 에이전트는 `check`의 `lightest`(가장 밝은 고른 부분의 상자와 색)를 `area`로 줌.
+**색 맞추기**(모델 없음): 색 공간은 엔진 `core/color-space.ts` 한 곳(sRGB ↔ 선형 빛 표, XYZ, Bradford, Oklab). **화이트 밸런스**는 `balance` 레이어(화면 이름 White Balance): 프레임(`area`, `rect` 핸들이라 무대에서 끎) 안의 가장 밝은 10%(R+G+B로 골라 노이즈가 색을 만들지 않음, 날아간 픽셀은 뺌)를 흰색으로 읽고 선형 빛에서 Bradford 적응으로 그 밝기의 중립색으로 옮김(`core/white-balance.ts`). 기본은 사진 전체라 흰 배경·셔츠·벽을 스스로 읽고, 가장 밝은 것에 색이 있으면 프레임을 옮김. **색감 맞추기**는 `match` 레이어(화면 이름 Match Color): `photos`의 기준 사진 하나(`context.photo`, 기준이 바뀌면 다시 계산)의 Oklab 평균·퍼짐으로 이 사진을 옮김(Reinhard, `core/color-match.ts`), 밝기 `light`와 색 `color`는 따로, 퍼짐 비는 ½–2배, `keepWhites`면 흰색·검은색에 가까운 픽셀은 세지도 바꾸지도 않아 흰 배경이 기준의 색을 띠지 않음. 통계는 긴 변 256 px 사본이라 미리보기와 원본이 같음. 포토샵의 "Use Selection in Source/Target to Calculate Colors"는 두 상자(2026-10-22): `referenceArea`(기준 사진에서 셀 부분: 하늘, 피부)와 `area`(이 사진에서 셀 부분, `rect` 핸들이라 무대에서 끎); 바뀌는 것은 늘 사진 전체. `neutralize`(Neutralize)면 옮겨 갈 평균의 색(a, b)을 0으로 해서 색이 치우친 것을 없앰(기준의 퍼짐과 밝기는 그대로, 기준이 없으면 이 사진 자신의 숫자로). 에이전트는 `check`의 `lightest`(가장 밝은 고른 부분의 상자와 색)를 `area`로 줌.
 
 ## 합성 마무리
 
