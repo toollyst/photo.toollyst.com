@@ -101,13 +101,30 @@ const missingTexts = (items: Item[], wanted: (string | RegExp)[]) => {
 /** Text that can't be read in full: out of its box, cut off, off the canvas. */
 const UNREADABLE = ['outside', 'clipped', 'overflow', 'broken-word'];
 
-const layoutProblems = (checked: Checked, issues = UNREADABLE) =>
-  checked.findings
+/**
+ * Findings on text that can't be read. A shape run off the edge on
+ * purpose is design, not a fault: check names it, the agent judges it.
+ */
+const layoutProblems = (
+  checked: Checked,
+  items: Item[],
+  issues = UNREADABLE,
+) => {
+  const texts = new Set(
+    items
+      .filter((item) => item.toolId === 'layer:text')
+      .map((item) => item.stepId),
+  );
+  return checked.findings
     .filter((finding) => issues.includes(finding.issue))
+    .filter((finding) =>
+      [finding.id, ...(finding.ids ?? [])].some((id) => id && texts.has(id)),
+    )
     .map(
       (finding) =>
         `check: ${finding.issue} ${finding.id ?? finding.ids?.join('+') ?? ''}`,
     );
+};
 
 /** The open photo that comes out at this size; null when none does. */
 async function photoOfSize(
@@ -182,7 +199,7 @@ const POSTER: Task = {
     return [
       ...missingTexts(items, ['summer sale', '50%', '19.99']),
       ...(badge ? [] : ['no badge: no shape, and the price has no box']),
-      ...layoutProblems(found.checked),
+      ...layoutProblems(found.checked, items),
     ];
   },
 };
@@ -211,7 +228,7 @@ const THUMBNAIL: Task = {
     const { items } = await itemsOf(agent, found.photoId);
     return [
       ...missingTexts(items, ['i tried it']),
-      ...layoutProblems(found.checked, [...UNREADABLE, 'contrast']),
+      ...layoutProblems(found.checked, items, [...UNREADABLE, 'contrast']),
     ];
   },
 };
@@ -276,7 +293,7 @@ const LOGO: Task = {
     return [
       ...missingTexts(items, ['nimbus']),
       ...(paths.length ? [] : ['no combined shape (path)']),
-      ...layoutProblems(found.checked),
+      ...layoutProblems(found.checked, items),
     ];
   },
 };
@@ -324,7 +341,7 @@ const FIX_TEXT: Task = {
     const { items } = await itemsOf(agent, photoId);
     return [
       ...missingTexts(items, [OVERFLOW_TEXT]),
-      ...layoutProblems(await checkPhoto(agent, photoId)),
+      ...layoutProblems(await checkPhoto(agent, photoId), items),
     ];
   },
 };
@@ -364,7 +381,7 @@ const FLYER: Task = {
     return [
       ...missingTexts(items, ['jazz night', /8\s*pm/, '$15']),
       ...(shown.length >= 10 ? [] : [`${shown.length} elements, not 10+`]),
-      ...layoutProblems(found.checked),
+      ...layoutProblems(found.checked, items),
     ];
   },
 };
@@ -634,7 +651,7 @@ const FINISH_TASK: Task = {
     const photoId = await firstPhoto(agent);
     const { items } = await itemsOf(agent, photoId);
     problems.push(...missingTexts(items, ['Morning walk']));
-    problems.push(...layoutProblems(await checkPhoto(agent, photoId)));
+    problems.push(...layoutProblems(await checkPhoto(agent, photoId), items));
     return problems;
   },
 };
