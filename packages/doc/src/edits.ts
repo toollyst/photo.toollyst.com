@@ -1,10 +1,12 @@
 import {
   editRequest,
   type FormValues,
+  fieldSpec,
   materialize,
   type Placement,
   type Size,
   stableStringify,
+  unwarped,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
@@ -757,7 +759,11 @@ export function updateStepValues(
 ): Edit | null {
   const step = photo.steps.find((s) => s.id === stepId);
   if (!step) return null;
-  const next = boxValues(step, { ...step, values }, frame);
+  const next = boxValues(
+    step,
+    { ...step, values: unbentForNewPicture(step, values, frame) },
+    frame,
+  );
   return {
     label: `${toolName(step.toolId)} settings`,
     steps: photo.steps.map((s) => (s.id === stepId ? next : s)),
@@ -766,6 +772,42 @@ export function updateStepValues(
     live: true,
     result: undefined,
   };
+}
+
+/**
+ * Another picture (its `photos` or `asset` changed) comes in without the
+ * old one's perspective and warp, fitted to its shape; its mirror and slant
+ * stay (RT-28). A box left as it was goes back to the box before its warp;
+ * one set anew is the box.
+ */
+function unbentForNewPicture(
+  step: Step,
+  values: FormValues,
+  frame: Size = { width: 1, height: 1 },
+): FormValues {
+  const tool = getTool(step.toolId);
+  if (!tool) return values;
+  const keys = Object.keys(tool.fields);
+  const swapped = keys.some(
+    (key) =>
+      ['photos', 'asset'].includes(fieldSpec(tool, key).type) &&
+      stableStringify(values[key]) !== stableStringify(step.values[key]),
+  );
+  if (!swapped) return values;
+  let out = values;
+  for (const key of keys) {
+    if (fieldSpec(tool, key).type !== 'transform') continue;
+    const box = values[key] as Placement | undefined;
+    if (!box?.corners && !box?.warp) continue;
+    const kept = stableStringify(box) === stableStringify(step.values[key]);
+    const {
+      corners: _c,
+      warp: _w,
+      ...flat
+    } = kept ? unwarped(box, frame) : box;
+    out = { ...out, [key]: flat };
+  }
+  return out;
 }
 
 /**

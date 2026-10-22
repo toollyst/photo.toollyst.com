@@ -10,8 +10,10 @@ import {
   isBendable,
   type PhotoDocument,
   placedBox,
+  type Step,
   skewSteps,
   transformSteps,
+  updateStepValues,
   warpStep,
 } from '../src';
 import { after, EMPTY } from './fixtures';
@@ -242,6 +244,56 @@ describe('distortStep and warpStep', () => {
     for (const key of ['x', 'y', 'width', 'height'] as const) {
       expect(off[key]).toBeCloseTo(art[key], 4);
     }
+  });
+});
+
+describe('another picture in a bent box (RT-28)', () => {
+  it('comes in without the perspective, the box back from before the warp', () => {
+    const photo = placed(EMPTY, 'layer:image', box(0.2, 0.2, 0.4));
+    const id = idOf(photo, 'layer:image');
+    const step = (document: PhotoDocument) =>
+      document.steps.find((each) => each.id === id) as Step;
+    const swap = (document: PhotoDocument) =>
+      after(
+        document,
+        updateStepValues(
+          document,
+          id,
+          { ...step(document).values, photos: ['another'] },
+          FRAME,
+        ),
+      );
+    const warped = after(
+      photo,
+      warpStep(photo, id, warpStyle('arc', 60), FRAME),
+    );
+    expect(boxOf(warped, id).warp).toBeDefined();
+    const unwarped = boxOf(swap(warped), id);
+    expect(unwarped.warp).toBeUndefined();
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(unwarped[key]).toBeCloseTo(box(0.2, 0.2, 0.4)[key], 4);
+    }
+    const distorted = after(
+      photo,
+      distortStep(
+        photo,
+        id,
+        [0.25, 0.2, 0.55, 0.25, 0.6, 0.6, 0.2, 0.55],
+        FRAME,
+      ),
+    );
+    expect(boxOf(swap(distorted), id).corners).toBeUndefined();
+    // The same picture, its other values changed: the bend stays.
+    const same = after(
+      warped,
+      updateStepValues(
+        warped,
+        id,
+        { ...step(warped).values, fit: 'cover' },
+        FRAME,
+      ),
+    );
+    expect(boxOf(same, id).warp).toBeDefined();
   });
 });
 
