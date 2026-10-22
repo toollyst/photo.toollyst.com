@@ -1336,6 +1336,11 @@ export const engine: Messages = {
   'Horizontal type': '가로 쓰기',
   'Vertical type': '세로 쓰기',
   'Upright Latin': '라틴 문자 세우기',
+  Composer: '컴포저',
+  'How lines break: Single-line fills each line in turn; Every-line weighs the whole paragraph’s breaks together, for even lines and fewer hyphens.':
+    '줄을 나누는 방법입니다. 단일 행은 한 줄씩 채우고, 모든 행은 단락 전체의 줄바꿈을 함께 따져 줄 길이를 고르게 하고 하이픈을 줄입니다.',
+  'Single-line': '단일 행',
+  'Every-line': '모든 행',
   Hyphenate: '하이픈 넣기',
   'Words break at the end of a line with a hyphen, where the language’s rules allow.':
     '줄 끝의 낱말을 그 언어의 규칙이 허락하는 곳에서 하이픈으로 나눕니다.',

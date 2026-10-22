@@ -262,6 +262,16 @@ export const text = defineLayer({
       maxLength: 400,
       visible: single,
     }),
+    composer: prop.select({
+      label: 'Composer',
+      hint: 'How lines break: Single-line fills each line in turn; Every-line weighs the whole paragraph’s breaks together, for even lines and fewer hyphens.',
+      default: 'single-line',
+      options: [
+        { value: 'single-line', label: 'Single-line' },
+        { value: 'every-line', label: 'Every-line' },
+      ],
+      visible: wrapped,
+    }),
     hyphenate: prop.boolean({
       label: 'Hyphenate',
       hint: 'Words break at the end of a line with a hyphen, where the language’s rules allow.',

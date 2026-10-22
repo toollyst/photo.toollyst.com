@@ -78,6 +78,9 @@ export const TEXT_ALTERNATES = [
 /** The most alternate forms of a letter a font is read for. */
 export const MAX_ALTERNATE = 99;
 
+/** How a paragraph's lines break: each line filled in turn, or all of them together for even lines. */
+export const TEXT_COMPOSERS = ['single-line', 'every-line'] as const;
+
 /** The paragraph settings a run can set, read from a paragraph's first letter. */
 export type ParagraphStyle = {
   align?: TextAlign;
@@ -89,6 +92,8 @@ export type ParagraphStyle = {
   spaceAfter?: number;
   /** Illustrator's tab stops, as `parseTabStops` reads them. */
   tabStops?: string;
+  /** Adobe's Single-line or Every-line Composer. */
+  composer?: (typeof TEXT_COMPOSERS)[number];
   /** Photoshop's Hyphenate, and its Hyphenation settings. */
   hyphenate?: boolean;
   hyphenMinWord?: number;
@@ -227,6 +232,7 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   spaceBefore: number(0, 1000),
   spaceAfter: number(0, 1000),
   tabStops: keptTabStops,
+  composer: oneOf(TEXT_COMPOSERS),
   hyphenate: boolean,
   hyphenMinWord: number(2, 25),
   hyphenAfterFirst: number(1, 15),
@@ -263,6 +269,7 @@ export const PARAGRAPH_KEYS: (keyof ParagraphStyle)[] = [
   'spaceBefore',
   'spaceAfter',
   'tabStops',
+  'composer',
   ...(Object.keys(PARAGRAPH_DEFAULTS) as (keyof typeof PARAGRAPH_DEFAULTS)[]),
 ];
 

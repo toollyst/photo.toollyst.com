@@ -615,6 +615,7 @@ export {
   styleRuns,
   TEXT_ALIGNS,
   TEXT_ALTERNATES,
+  TEXT_COMPOSERS,
   TEXT_FIGURES,
   TEXT_LIGATURES,
   type TextAlign,

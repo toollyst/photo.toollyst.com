@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import {
   addLayer,
+  blockFont,
   box,
   call,
   colorsAt,
@@ -576,4 +577,50 @@ test('text filling a wide box lines up by its Align: left at the left, right at 
   const [, right] = await inkAcross();
   expect(right).toBeGreaterThanOrEqual(357);
   expect(right).toBeLessThanOrEqual(360);
+});
+
+test('the Every-line Composer evens a paragraph’s lines where line by line leaves one short', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffffff', 'composer');
+  // Block capitals 12 px wide at 20 px, a space 5 px.
+  const { font } = (await call(page, 'open_image', {
+    name: 'Block Face.ttf',
+    mimeType: 'font/ttf',
+    data: blockFont().toString('base64'),
+    photoId: null,
+  })) as { font: string };
+  // A 110 px line: "AAAAA BBB" (101) | "CCC" | "DDDDDDD" line by line;
+  // "AAAAA" | "BBB CCC" (77) | "DDDDDDD" evened.
+  const { stepId } = await addLayer(page, 'layer:text', {
+    text: 'AAAAA BBB CCC DDDDDDD',
+    font,
+    size: 5,
+    color: '#000000',
+    align: 'left',
+    position: 'free',
+    fit: 'wrap',
+    placement: box(0.1, 0.1, 0.275, 0.4),
+  });
+  /** Whether the lines are inked 70 px into the box, each line found where the box's first letters are. */
+  const at70 = async () => {
+    const rows = 160;
+    const column = (x: number) =>
+      Array.from({ length: rows }, (_, i): [number, number] => [
+        x / 400,
+        (40 + i + 0.5) / 400,
+      ]);
+    const inked = (colors: number[][]) => colors.map(([r]) => r < 128);
+    const first = inked(await colorsAt(page, column(46)));
+    const far = inked(await colorsAt(page, column(110)));
+    const lines: number[] = [];
+    first.forEach((ink, i) => {
+      if (ink && !first[i - 1]) lines.push(i);
+    });
+    return lines.map((top) => far[top + 4]);
+  };
+  expect(await at70()).toEqual([true, false, true]);
+  await setValues(page, stepId as string, { composer: 'every-line' });
+  expect(await at70()).toEqual([false, true, true]);
 });

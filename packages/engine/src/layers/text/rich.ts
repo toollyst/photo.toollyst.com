@@ -1,3 +1,4 @@
+import { composeParagraph } from '../../core/compose';
 import {
   type Hyphenator,
   type HyphenRules,
@@ -87,6 +88,8 @@ export type RichParagraphStyle = {
   spaceAfter: number;
   /** Its tab stops, their places per pixel of text size. */
   tabs: TabStop[];
+  /** Its lines broken all together for even lines (Every-line Composer), or each in turn. */
+  everyLine: boolean;
   /** Words break with a hyphen, by these rules (and the layer's language). */
   hyphenate: boolean;
   hyphenRules: HyphenRules;
@@ -125,6 +128,7 @@ export const isRich = (props: Props) =>
     String(props.align).startsWith('justify') ||
     slanted(props) ||
     hyphenates(props) ||
+    props.composer === 'every-line' ||
     spacedApart(props) ||
     String(props.text ?? '').includes('\t'));
 
@@ -217,6 +221,7 @@ function paragraphOf(props: Props, run: ParagraphStyle): RichParagraphStyle {
       ...stop,
       at: stop.at / 100,
     })),
+    everyLine: (run.composer ?? props.composer) === 'every-line',
     hyphenate: value('hyphenate') === true,
     hyphenRules: {
       minWord: Number(value('hyphenMinWord')),
@@ -602,17 +607,18 @@ export function layoutRich(
       px * (settings.indentLeft + (first ? settings.indentFirst : 0));
     const widthOf = (pieces: Span[]) =>
       tabbed(pieces, tight, startOf(!lines.length), settings.tabs).length;
-    const roomOf = (first: boolean) =>
-      wrap === null
-        ? Number.POSITIVE_INFINITY
-        : (wrapAt(sets.length + lines.length, {
-            size: sizes[paragraph],
-            gap: first ? gapBefore(paragraph) : 0,
-          }) ?? 0) -
-          px *
-            (settings.indentLeft +
-              settings.indentRight +
-              (first ? settings.indentFirst : 0));
+    /** The room along the paragraph's line `line` (from 0), less its indents. */
+    const roomAt = (line: number) =>
+      (wrapAt(sets.length + line, {
+        size: sizes[paragraph],
+        gap: line === 0 ? gapBefore(paragraph) : 0,
+      }) ?? 0) -
+      px *
+        (settings.indentLeft +
+          settings.indentRight +
+          (line === 0 ? settings.indentFirst : 0));
+    const roomOf = () =>
+      wrap === null ? Number.POSITIVE_INFINITY : roomAt(lines.length);
     let line: Token[] = [];
     const lines: Token[][] = [];
     // Lines in a row that ended with a hyphen.
@@ -643,7 +649,7 @@ export function layoutRich(
       if (settings.hyphenLimit > 0 && hyphens >= settings.hyphenLimit) {
         return null;
       }
-      const room = roomOf(!lines.length);
+      const room = roomOf();
       const before = line.flatMap((each) => each.pieces);
       if (
         !justifies(settings) &&
@@ -674,7 +680,7 @@ export function layoutRich(
     const place = (word: Token) => {
       let left = word;
       for (;;) {
-        const room = roomOf(!lines.length);
+        const room = roomOf();
         if (widthOf(left.pieces) <= room) {
           line.push(left);
           return;
@@ -685,7 +691,7 @@ export function layoutRich(
         push(true);
         left = cut.rest;
       }
-      const room = roomOf(!lines.length);
+      const room = roomOf();
       const parts = breakWord(left.pieces, room, widthOf);
       if (parts.length > 1) broken = true;
       parts.forEach((pieces, index) => {
@@ -693,7 +699,82 @@ export function layoutRich(
         if (index < parts.length - 1) push();
       });
     };
-    for (const token of tokens) {
+    /**
+     * The paragraph's lines by the Every-line Composer: its words (in parts
+     * where they may hyphenate) and spaces weighed together. Null when it
+     * doesn't compose (unwrapped, tabs) or a word fits no line: then line
+     * by line.
+     */
+    const composed = ((): Token[][] | null => {
+      if (!settings.everyLine || wrap === null) return null;
+      if (tokens.some((token) => token.tab)) return null;
+      const items: Token[] = [];
+      const marks: (Span | undefined)[] = [];
+      for (const token of tokens) {
+        const points =
+          !token.space && settings.hyphenate && hyphenator && !token.kept
+            ? hyphenPoints(
+                hyphenator,
+                token.pieces.map((piece) => piece.text).join(''),
+                settings.hyphenRules,
+              )
+            : [];
+        let rest = token.pieces;
+        let taken = 0;
+        for (const point of points) {
+          const [head, tail] = splitAt(rest, point - taken);
+          items.push({ pieces: head, space: false });
+          marks.push({
+            text: '-',
+            style: head[head.length - 1].style,
+            hyphen: true,
+          });
+          rest = tail;
+          taken = point;
+        }
+        items.push(points.length ? { pieces: rest, space: false } : token);
+        marks.push(undefined);
+      }
+      const want = wanted(settings);
+      const widths = (pieces: Span[]) => ({
+        tight: lengthOf(pieces, tight),
+        wanted: lengthOf(pieces, want),
+      });
+      const breaks = composeParagraph(
+        items.map((item, index) => {
+          const mark = marks[index];
+          return {
+            ...widths(item.pieces),
+            space: item.space,
+            ...(mark ? { hyphen: widths([mark]) } : {}),
+          };
+        }),
+        roomAt,
+        {
+          em: px,
+          justified: justifies(settings),
+          lastCounts: settings.align === 'justify-all',
+          hyphenLimit: settings.hyphenLimit,
+        },
+      );
+      return (
+        breaks?.map(({ start, end, hyphen }) => {
+          const line = items.slice(start, end);
+          const mark = marks[end - 1];
+          if (hyphen && mark) {
+            line[line.length - 1] = {
+              pieces: [...line[line.length - 1].pieces, mark],
+              space: false,
+            };
+          }
+          // Spaces at its end take no room and are not drawn.
+          while (line.length > 1 && line[line.length - 1].space) line.pop();
+          return line;
+        }) ?? null
+      );
+    })();
+    if (composed) lines.push(...composed);
+    for (const token of composed ? [] : tokens) {
       if (token.space) {
         // A line broken at a space starts at the next word.
         if (token.tab || line.length || !lines.length) line.push(token);
@@ -701,7 +782,7 @@ export function layoutRich(
       }
       const words = line.some((each) => !each.space);
       const next = [...line, token].flatMap((each) => each.pieces);
-      if (!words || widthOf(next) <= roomOf(!lines.length)) {
+      if (!words || widthOf(next) <= roomOf()) {
         if (words) line.push(token);
         else place(token);
         continue;
@@ -716,7 +797,7 @@ export function layoutRich(
       push();
       place(token);
     }
-    push();
+    if (!composed) push();
     lines.forEach((tokens, index) => {
       sets.push({
         tokens,
