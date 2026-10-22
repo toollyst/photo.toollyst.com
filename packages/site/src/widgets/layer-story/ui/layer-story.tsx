@@ -20,9 +20,9 @@ import {
   stepImage,
 } from '../../../entities/sample';
 
-/** Where the hero is, before the picture starts to come apart. */
+/** Where the hero is, beside the finished picture. */
 const HERO = -2;
-/** While the picture comes apart, before the first layer is told. */
+/** Back at the photo as opened, before the first layer is told. */
 const INTRO = -1;
 
 /** How far down the section (0–1) each part of the story runs. */
@@ -34,8 +34,8 @@ const STEPS_TO = 0.96;
 type Plane = { step: SampleStep; index: number };
 
 /**
- * The steps that leave a layer: the first opens the photo (the plane at the
- * bottom); files opened after it go into a layer the next step makes, and a
+ * The steps that leave a layer: the first opens the photo (the strip's
+ * first); files opened after it go into a layer the next step makes, and a
  * check changes nothing.
  */
 const planesOf = (sample: Sample): Plane[] =>
@@ -57,14 +57,12 @@ const two = (n: number) => String(n).padStart(2, '0');
 
 /**
  * The page's first screen, and the story of how its picture was made. The
- * finished picture stands beside the hero; scrolling on, it tips over and
- * comes apart into the pictures after each layer the AI added, and each one
- * is told in turn (what the AI said, what it called) while the planes above
- * it fade, so the stack builds up to it. The section is tall and its stage
- * stays in place (sticky) while it scrolls; where it is goes to CSS as
- * `--p` (0–1), so the planes follow the scroll without React. With less
- * motion nothing moves: the finished picture stays and every layer is
- * listed under the hero. Every word is in the page's HTML.
+ * finished picture stands beside the hero; scrolling on, it goes back to
+ * the photo as opened and changes in place to the picture after each layer
+ * the AI added, each told in turn (what the AI said, what it called). The
+ * section is tall and its stage stays in place (sticky) while it scrolls.
+ * With less motion nothing moves: the finished picture stays and every
+ * layer is listed under the hero. Every word is in the page's HTML.
  */
 export function LayerStory({
   sample,
@@ -90,7 +88,6 @@ export function LayerStory({
       const box = story.getBoundingClientRect();
       const run = box.height - window.innerHeight;
       const progress = run > 0 ? Math.min(1, Math.max(0, -box.top / run)) : 0;
-      story.style.setProperty('--p', progress.toFixed(4));
       setPart(partAt(progress, planes.length));
     };
     const ask = () => {
@@ -123,7 +120,7 @@ export function LayerStory({
       ref={section}
       aria-labelledby="home-title"
       data-part={part}
-      className="relative isolate h-[calc(var(--n)*80svh_+_100svh)] [--p:0] motion-reduce:h-auto"
+      className="relative isolate h-[calc(var(--n)*80svh_+_100svh)] motion-reduce:h-auto"
       style={
         {
           '--n': planes.length,
@@ -154,7 +151,7 @@ export function LayerStory({
             </h2>
             <p className="max-w-lg text-muted-foreground text-pretty sm:text-lg">
               {t(
-                'Each plane is the picture after one layer the AI added. Nothing is painted over: in the app, open any layer and change it by hand.',
+                'Scroll on, and the photo changes with each layer the AI added. Nothing is painted over: in the app, open any layer and change it by hand.',
               )}
             </p>
             <RequestCard
@@ -184,20 +181,6 @@ export function LayerStory({
                 <span className="w-fit rounded-md border px-2 py-0.5 font-mono text-[11px] whitespace-nowrap text-muted-foreground">
                   {step.tool}
                 </span>
-                <span
-                  aria-hidden
-                  className="flex max-w-lg gap-1 pt-2 motion-reduce:hidden"
-                >
-                  {planes.map((plane, tick) => (
-                    <span
-                      key={plane.step.name}
-                      className={cn(
-                        'h-0.5 flex-1 rounded-full',
-                        tick <= at ? 'bg-foreground' : 'bg-foreground/15',
-                      )}
-                    />
-                  ))}
-                </span>
                 {at === last ? (
                   <Link
                     href={path(samplePath(sample))}
@@ -222,10 +205,11 @@ export function LayerStory({
 }
 
 /**
- * The planes, the finished one on top. Before they come apart only it shows,
- * leaning like a window on a desk; then the stack tips over and they spread
- * apart along its depth (`--apart`). The plane being told lifts and is
- * outlined, the ones under it dim, the ones above it nearly go.
+ * The picture, standing as it would on the app's stage, and the strip of
+ * its steps under it. Beside the hero it is the finished picture; then it
+ * starts again from the photo as opened and changes in place to the
+ * picture after each layer as it is told, so what each one did shows. The
+ * strip says where the story is.
  */
 function Stack({
   sample,
@@ -236,59 +220,61 @@ function Stack({
   planes: Plane[];
   part: number;
 }) {
-  const middle = (planes.length - 1) / 2;
+  const last = planes.length - 1;
+  // Beside the hero, the finished picture; before the first layer, the photo.
+  const shown = part === HERO ? last : Math.max(0, part);
   return (
     <div
       aria-hidden
       data-stack
-      className="relative grid min-h-0 place-items-center [perspective:2200px] motion-reduce:sticky motion-reduce:top-10 motion-reduce:self-start [--apart:clamp(0,(var(--p)_-_0.03)/0.15,1)] [--tilt:clamp(0,var(--p)/0.12,1)]"
+      className="grid min-h-0 content-start justify-items-center gap-4 lg:content-center motion-reduce:sticky motion-reduce:top-10 motion-reduce:self-start"
     >
-      <div className="relative aspect-(--ratio) w-[min(100%,calc(30svh*var(--ratio)))] [container-type:inline-size] [transform-style:preserve-3d] [transform:rotateX(calc(6deg_+_50deg*var(--tilt)))_rotateY(calc(-16deg_+_16deg*var(--tilt)))_rotateZ(calc(-38deg*var(--tilt)))_scale(calc(1_-_0.3*var(--apart)))] sm:w-[min(100%,calc(44svh*var(--ratio)))] lg:w-[min(100%,calc(62svh*var(--ratio)))] motion-reduce:[transform:rotateX(6deg)_rotateY(-16deg)]">
-        {planes.map(({ step, index }, at) => {
-          const top = at === planes.length - 1;
-          const told = part >= 0;
-          return (
-            <div
-              key={step.name}
-              className="absolute inset-0 [transform-style:preserve-3d]"
-              style={{
-                transform: `translateZ(calc(${at - middle} * 14cqw * var(--apart)))`,
-              }}
-            >
-              <div
-                className={cn(
-                  'absolute inset-0 overflow-hidden rounded-[2cqw] transition-[opacity,transform,box-shadow] duration-500 ease-out',
-                  told && part === at
-                    ? 'shadow-[0_0_0_2px_var(--orb-1),0_40px_80px_-30px_rgb(0_0_0/70%)] [transform:translateZ(6cqw)]'
-                    : 'shadow-[0_0_0_1px_rgb(255_255_255/14%),0_40px_80px_-30px_rgb(0_0_0/60%)]',
-                  told && at > part && 'opacity-[0.08]',
-                  told && at < part && 'opacity-60',
-                )}
-                // Under the top, a plane shows only as they come apart, so
-                // the stack never shows two pictures in one place.
-                style={top || told ? undefined : { opacity: 'var(--apart)' }}
-              >
-                <Image
-                  src={stepImage(sample, index)}
-                  alt=""
-                  fill
-                  unoptimized
-                  className="bg-muted object-cover"
-                />
-                <span
-                  className={cn(
-                    'absolute top-[3cqw] left-[3cqw] rounded-md px-2 py-0.5 font-mono text-[max(11px,2.6cqw)] whitespace-nowrap text-white transition-[opacity,background-color] duration-500',
-                    told && part === at ? 'bg-(--orb-1)' : 'bg-black/60',
-                    told ? 'opacity-100' : 'opacity-0',
-                  )}
-                >
-                  {two(at + 1)}
-                </span>
-              </div>
-            </div>
-          );
-        })}
+      <div className="relative aspect-(--ratio) w-[min(100%,calc(30svh*var(--ratio)))] overflow-hidden rounded-2xl bg-muted shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_10%,transparent),0_40px_80px_-36px_rgb(0_0_0/55%)] sm:w-[min(100%,calc(40svh*var(--ratio)))] lg:w-[min(100%,calc(56svh*var(--ratio)))]">
+        {planes.map(({ step, index }, at) => (
+          <Image
+            key={step.name}
+            src={stepImage(sample, index)}
+            alt=""
+            fill
+            unoptimized
+            className={cn(
+              'object-cover transition-opacity duration-500 ease-out motion-reduce:transition-none',
+              at === shown ? 'opacity-100' : 'opacity-0',
+            )}
+          />
+        ))}
+        <span
+          className={cn(
+            'absolute top-3 left-3 rounded-md bg-black/60 px-2 py-0.5 font-mono text-xs whitespace-nowrap text-white backdrop-blur transition-opacity duration-500',
+            part >= 0 ? 'opacity-100' : 'opacity-0',
+          )}
+        >
+          {two(shown + 1)} / {two(planes.length)}
+        </span>
       </div>
+      <ol className="flex w-[min(100%,calc(30svh*var(--ratio)))] gap-1.5 sm:w-[min(100%,calc(40svh*var(--ratio)))] lg:w-[min(100%,calc(56svh*var(--ratio)))]">
+        {planes.map(({ step, index }, at) => (
+          <li
+            key={step.name}
+            className={cn(
+              'relative aspect-(--ratio) min-w-0 flex-1 overflow-hidden rounded-md transition-[opacity,box-shadow] duration-500',
+              part >= 0 && at === part
+                ? 'opacity-100 shadow-[0_0_0_2px_var(--orb-1)]'
+                : part >= 0 && at < part
+                  ? 'opacity-80'
+                  : 'opacity-35',
+            )}
+          >
+            <Image
+              src={stepImage(sample, index)}
+              alt=""
+              fill
+              unoptimized
+              className="bg-muted object-cover"
+            />
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

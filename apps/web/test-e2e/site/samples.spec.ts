@@ -199,10 +199,7 @@ test('a sample’s page has the home’s bar', async ({ page }) => {
     'href',
     '/#samples',
   );
-  await expect(bar.getByRole('link', { name: 'Connect AI' })).toHaveAttribute(
-    'href',
-    '/#ai',
-  );
+  await expect(bar.getByRole('link', { name: 'Connect AI' })).toHaveCount(0);
   await bar.getByRole('link', { name: 'Questions' }).click();
   await expect(page).toHaveURL(/\/#questions$/);
   await expect(

@@ -2,20 +2,28 @@ import { DEFAULT_LOCALE, type Locale, translatorFor } from '@photo/editor/i18n';
 import { buttonVariants } from '@photo/ui/components/button';
 import { cn } from '@photo/ui/lib/utils';
 import { AiMark } from '@photo/ui-scene';
-import { MouseIcon, PlayIcon } from 'lucide-react';
+import { PlayIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { SAMPLES, sampleById } from '../../../entities/sample';
+import {
+  SAMPLES,
+  type Sample,
+  type SampleKind,
+  sampleById,
+} from '../../../entities/sample';
 import { Download } from '../../../shared/ui/download';
 import { FaqList } from '../../../shared/ui/faq-list';
 import { JsonLd } from '../../../shared/ui/json-ld';
 import { SiteFooter } from '../../../shared/ui/site-footer';
 import { SiteHeader } from '../../../shared/ui/site-header';
-import { StepList } from '../../../shared/ui/step-list';
+import { BeforeAfter } from '../../../widgets/before-after';
 import { LayerStory } from '../../../widgets/layer-story';
+import { SampleStrip } from '../../../widgets/sample-strip';
 import { SampleWall } from '../../../widgets/sample-wall';
+import { StepScrubber } from '../../../widgets/step-scrubber';
 
-import { aiModes, homeFaq, homeJsonLd, pairSteps } from '../model/content';
+import { homeFaq, homeJsonLd } from '../model/content';
+import { CHAPTER_CSS, Chapter, FeatureCaption } from './chapters';
 import { HandPanel, SayPanel } from './ways';
 
 /** The orb's four colours, across the words that are the AI's. */
@@ -60,24 +68,33 @@ function SectionTitle({
   );
 }
 
+/** A chapter's samples but its featured one, in the order they were made. */
+const othersOf = (kind: SampleKind, featured: Sample) =>
+  SAMPLES.filter((sample) => sample.kind === kind && sample !== featured);
+
 /** How the hero's lines arrive on load, one after another (each adds its delay). */
 const ARRIVE =
   'animate-in fade-in-0 slide-in-from-bottom-3 duration-700 ease-out fill-mode-both motion-reduce:animate-none';
 
 /**
  * The site's home: the desktop app's page (the design canvas, 901). The
- * first screen is a finished sample beside the hero; scrolling, it comes
- * apart into its layers, each told in turn. Then the two ways in (by hand,
- * by saying it), how an AI connects and questions, and at the end every
- * sample on a wall with the download to come. The web has no editor.
+ * first screen is a finished sample beside the hero; scrolling, it changes
+ * layer by layer, each told in turn. Then the two ways in (by hand, by
+ * saying it), the samples in three chapters (photos, design, many photos),
+ * questions, and at the end every sample on a wall with the download to
+ * come. The web has no editor.
  */
 export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const t = translatorFor(locale);
   const ad = sampleById('product-ad') ?? SAMPLES[0];
   const house = sampleById('dusk-house') ?? SAMPLES[0];
+  const retouch = sampleById('beauty-retouch') ?? SAMPLES[0];
+  const brand = sampleById('noodle-brand') ?? SAMPLES[0];
+  const shop = sampleById('shop-listing') ?? SAMPLES[0];
   return (
     // `data-page-text`: the page's titles wrap like its sentences.
     <div data-page-text className="flex w-full flex-1 flex-col font-studio">
+      <style>{CHAPTER_CSS}</style>
       <SiteHeader locale={locale} />
 
       <main className="grid grid-cols-1 gap-32 sm:gap-44">
@@ -143,15 +160,6 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               >
                 {t('Free · No ads · Your photos stay on your computer')}
               </p>
-              <p
-                className={cn(
-                  'flex items-center gap-2.5 font-mono text-xs whitespace-nowrap text-muted-foreground delay-500 max-sm:hidden motion-reduce:hidden',
-                  ARRIVE,
-                )}
-              >
-                <MouseIcon aria-hidden className="size-4" />
-                {t('Scroll, and the picture comes apart into its layers')}
-              </p>
             </div>
           }
         />
@@ -201,36 +209,66 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           </div>
         </section>
 
-        <section
-          id="ai"
-          aria-labelledby="home-ai"
-          className="mx-auto grid w-full max-w-6xl scroll-mt-8 grid-cols-1 gap-12 px-4 lg:px-8"
+        <div
+          id="samples"
+          className="@container grid scroll-mt-8 grid-cols-1 gap-32 sm:gap-44"
         >
-          <SectionTitle
-            id="home-ai"
-            eyebrow={t('Connect AI')}
-            title={t('You decide what the AI may do.')}
+          <Chapter
+            id="home-photos"
+            name={t('Photos')}
+            title={t('Retouch, relight, remove. Just ask.')}
             text={t(
-              'AI apps connect to the app on your computer over MCP. Change your mind at any time; it applies from the next thing the AI does.',
+              'Skin, sky, colour and the people who walked into the shot. The AI uses the models on your computer, checks what it did and fixes what it missed.',
             )}
-          />
-          <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-            <ul className="grid content-start gap-2">
-              {aiModes(t).map((mode) => (
-                <li
-                  key={mode.name}
-                  className="grid gap-1 rounded-2xl border bg-card px-5 py-4"
-                >
-                  <span className="font-medium whitespace-nowrap">
-                    {mode.name}
-                  </span>
-                  <p className="text-sm text-muted-foreground">{mode.text}</p>
-                </li>
-              ))}
-            </ul>
-            <StepList steps={pairSteps(t)} />
-          </div>
-        </section>
+          >
+            <div className="site-rise relative grid gap-4 md:block">
+              <FeatureCaption t={t} locale={locale} sample={retouch} />
+              <BeforeAfter
+                sample={retouch}
+                className="rounded-3xl md:aspect-[16/9]"
+              />
+            </div>
+            <SampleStrip samples={othersOf('photo', retouch)} />
+          </Chapter>
+
+          <Chapter
+            id="home-design"
+            name={t('Design')}
+            title={t('Posters, logos and charts. Vector to the last point.')}
+            text={t(
+              'Type on a path, shapes, graphs and Image Trace. Every layer stays open to change, and the SVG comes out clean.',
+            )}
+          >
+            <div className="site-rise grid grid-cols-1 gap-6">
+              <StepScrubber sample={brand} />
+              <FeatureCaption
+                t={t}
+                locale={locale}
+                sample={brand}
+                request={false}
+              />
+            </div>
+            <SampleStrip samples={othersOf('design', brand)} />
+          </Chapter>
+
+          <Chapter
+            id="home-photos-many"
+            name={t('Many photos')}
+            title={t('One look across every shot.')}
+            text={t(
+              'Copy a look, match the light, lay them out together. Synced settings, done for you, and still yours to adjust.',
+            )}
+          >
+            <div className="site-rise relative grid gap-4 md:block">
+              <FeatureCaption t={t} locale={locale} sample={shop} />
+              <BeforeAfter
+                sample={shop}
+                className="rounded-3xl md:aspect-[16/9]"
+              />
+            </div>
+            <SampleStrip samples={othersOf('photos', shop)} />
+          </Chapter>
+        </div>
 
         <section
           id="questions"
@@ -245,7 +283,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           <FaqList items={homeFaq(t)} />
         </section>
 
-        <section id="samples" aria-labelledby="home-start">
+        <section aria-labelledby="home-start">
           <SampleWall t={t} locale={locale} samples={SAMPLES}>
             <div className="grid justify-items-center gap-7 text-center">
               <span className="font-mono text-xs tracking-[0.14em] whitespace-nowrap text-muted-foreground uppercase">

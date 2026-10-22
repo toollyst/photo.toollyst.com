@@ -9,8 +9,8 @@ import {
 
 /*
  * The home page as the web ships it: the desktop app's page (a sample's
- * picture coming apart into its layers, the two ways in, how an AI
- * connects, questions, every sample on a wall and the download to come),
+ * picture changing layer by layer, the two ways in, the samples in three
+ * chapters, questions, every sample on a wall and the download to come),
  * with no studio.
  */
 
@@ -88,7 +88,7 @@ const scrollStory = (page: Page, fraction: number) =>
     window.scrollTo(0, top + along * run);
   }, fraction);
 
-test('scrolling, the picture comes apart and each layer is told in turn', async ({
+test('scrolling, the picture changes layer by layer and each is told in turn', async ({
   page,
   assets,
 }) => {
@@ -100,8 +100,9 @@ test('scrolling, the picture comes apart and each layer is told in turn', async 
     page.getByRole('heading', { name: 'Every step is a layer you can open.' }),
   ).toBeVisible();
   await expect(hero).toBeHidden();
-  // Each plane is a picture after a step, from our assets.
+  // Each step's picture, from our assets; the photo as opened comes first.
   await expect.poll(() => assets).toContain('photo/replays/dusk-house/01.webp');
+  await expect(page.locator('[data-stack]')).toContainText('01 / 07');
 
   await scrollStory(page, 0.22);
   const first = page.getByRole('heading', { level: 3, name: 'Open the house' });
@@ -112,6 +113,7 @@ test('scrolling, the picture comes apart and each layer is told in turn', async 
   await expect(
     page.getByRole('heading', { level: 3, name: 'Glow at the horizon' }),
   ).toBeVisible();
+  await expect(page.locator('[data-stack]')).toContainText('04 / 07');
   await scrollStory(page, 0.99);
   await expect(
     page.getByRole('heading', {
@@ -128,7 +130,10 @@ test('scrolling, the picture comes apart and each layer is told in turn', async 
     }),
   ).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
-  await page.getByRole('link', { name: 'Watch every step' }).click();
+  await page
+    .locator('section[data-part]')
+    .getByRole('link', { name: 'Watch every step' })
+    .click();
   await expect(page).toHaveURL(/\/samples\/dusk-house$/);
 });
 
@@ -173,8 +178,7 @@ test('the page ends on a wall of every sample, each leading to its replay', asyn
   const wall = page.getByRole('region', {
     name: 'All made in the app. To be continued.',
   });
-  await page.getByRole('link', { name: 'Watch the samples' }).click();
-  await expect(wall).toBeInViewport();
+  await wall.scrollIntoViewIfNeeded();
   // Each sample once for the reader; the drift's second run is for the eye.
   const links = wall.getByRole('link');
   await expect(links).toHaveCount(23);
@@ -218,4 +222,96 @@ test('the page ends on a wall of every sample, each leading to its replay', asyn
   await expect(
     page.getByRole('heading', { level: 1, name: /, made by AI$/ }),
   ).toBeVisible();
+});
+
+test('the hero’s Watch the samples leads to the chapters of samples', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Watch the samples' }).click();
+  await expect(
+    page.getByRole('heading', {
+      level: 2,
+      name: 'Retouch, relight, remove. Just ask.',
+    }),
+  ).toBeInViewport();
+  for (const name of [
+    'Posters, logos and charts. Vector to the last point.',
+    'One look across every shot.',
+  ])
+    await expect(page.getByRole('heading', { level: 2, name })).toBeAttached();
+  // How an AI connects is the app's to show, not the page's.
+  await expect(
+    page.getByRole('heading', { name: 'You decide what the AI may do.' }),
+  ).toHaveCount(0);
+});
+
+test('a sample’s before and after sweeps once when it comes into view, then rests', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const split = page
+    .getByRole('region', { name: 'Retouch, relight, remove. Just ask.' })
+    .getByRole('slider', { name: 'Before and after' });
+  await expect(split).toHaveValue('52');
+  // Where the handle goes, every frame for a while after it comes into view.
+  const seen = split.evaluate(
+    (input: HTMLInputElement) =>
+      new Promise<number[]>((done) => {
+        const values: number[] = [];
+        const until = performance.now() + 6000;
+        const look = () => {
+          values.push(Number(input.value));
+          if (performance.now() < until) requestAnimationFrame(look);
+          else done(values);
+        };
+        requestAnimationFrame(look);
+      }),
+  );
+  await split.scrollIntoViewIfNeeded();
+  // To one side, the other, and back.
+  const values = await seen;
+  expect(Math.min(...values)).toBeLessThan(40);
+  expect(Math.max(...values)).toBeGreaterThan(64);
+  await expect(split).toHaveValue('52');
+});
+
+test('a sample’s before and after moves by the keys', async ({ page }) => {
+  // Without the sweep, so the handle is where it rests.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const split = page
+    .getByRole('region', { name: 'Retouch, relight, remove. Just ask.' })
+    .getByRole('slider', { name: 'Before and after' });
+  await split.scrollIntoViewIfNeeded();
+  await expect(split).toHaveValue('52');
+  await split.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(split).toHaveValue('50');
+});
+
+test('the two ways’ pictures of the app follow the page’s theme', async ({
+  page,
+}) => {
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto('/');
+    const panel = page
+      .getByRole('region', {
+        name: 'Your hands or your words. The same layers.',
+      })
+      .getByText('All settings')
+      .locator('..');
+    // The panel's colour as drawn, whatever notation the page gives it.
+    const light = await panel.evaluate((element) => {
+      const context = document.createElement('canvas').getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.fillStyle = getComputedStyle(element).backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+      return (r + g + b) / 3 > 128;
+    });
+    expect(light, scheme).toBe(scheme === 'light');
+  }
 });

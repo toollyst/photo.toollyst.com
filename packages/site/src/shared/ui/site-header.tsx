@@ -19,7 +19,6 @@ export function SiteHeader({ locale }: { locale: Locale }) {
   const sections = [
     ['samples', t('Samples')],
     ['app', t('The app')],
-    ['ai', t('Connect AI')],
     ['questions', t('Questions')],
   ] as const;
   return (

@@ -83,22 +83,6 @@ export const capabilities = (t: Translate) =>
     },
   ] as const;
 
-/** What the AI may do, as the app lets you choose. */
-export const aiModes = (t: Translate) => [
-  {
-    name: t('Look only'),
-    text: t('The AI sees the photo and answers. It changes nothing.'),
-  },
-  {
-    name: t('Suggest changes'),
-    text: t('The AI’s edits wait for you. Keep them or throw them away.'),
-  },
-  {
-    name: t('Make changes'),
-    text: t('The AI edits right away. Undo takes any of it back.'),
-  },
-];
-
 export const pairSteps = (t: Translate): string[] => [
   t('In the app, choose Start with AI on Home, or open Settings › AI.'),
   t(

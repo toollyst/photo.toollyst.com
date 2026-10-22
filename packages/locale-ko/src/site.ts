@@ -99,13 +99,11 @@ export const site: Messages = {
   'Many photos': '여러 사진',
   'One look across every shot.': '모든 사진을 하나의 톤으로.',
   'To be continued.': '다음 이야기는 곧.',
-  'Scroll, and the picture comes apart into its layers':
-    '스크롤하면 사진이 레이어로 나뉩니다',
   'How this picture was made': '이 사진을 만든 과정',
   'Every step is a layer you can open.':
     '모든 단계는 열어 볼 수 있는 레이어입니다.',
-  'Each plane is the picture after one layer the AI added. Nothing is painted over: in the app, open any layer and change it by hand.':
-    '판 하나하나가 AI가 레이어를 하나 더한 뒤의 사진입니다. 덧칠한 것은 없습니다. 앱에서 어느 레이어든 열어 손으로 고칠 수 있습니다.',
+  'Scroll on, and the photo changes with each layer the AI added. Nothing is painted over: in the app, open any layer and change it by hand.':
+    '스크롤하면 AI가 레이어를 하나씩 더할 때마다 사진이 바뀝니다. 덧칠한 것은 없습니다. 앱에서 어느 레이어든 열어 손으로 고칠 수 있습니다.',
   '{count} samples · every step recorded': '샘플 {count}개 · 모든 단계 기록',
   'All made in the app.': '모두 앱에서 만들었습니다.',
   'Every picture here was made in the app by an AI, step by step, and each one opens into its layers. Pick one to replay it. The app is almost ready for Mac and Windows.':
@@ -129,14 +127,6 @@ export const site: Messages = {
   'Tell the AI what you want. It adds the layers you would, checks its work, and you keep what it suggests or throw it away.':
     'AI에게 원하는 것을 말하세요. 사람이 쓰는 레이어를 더하고 스스로 확인하며, 제안한 것은 남기거나 버릴 수 있습니다.',
   'Models on your computer': '내 컴퓨터에서 도는 모델',
-  'You decide what the AI may do.': 'AI가 할 일은 내가 정합니다.',
-  'The AI sees the photo and answers. It changes nothing.':
-    'AI가 사진을 보고 답합니다. 아무것도 바꾸지 않습니다.',
-  'The AI’s edits wait for you. Keep them or throw them away.':
-    'AI의 편집이 나를 기다립니다. 남기거나 버리세요.',
-  'The AI edits right away. Undo takes any of it back.':
-    'AI가 바로 편집합니다. 실행 취소로 무엇이든 되돌립니다.',
-  'Connect AI': 'AI 연결',
   'Not right now. The editor is in the app for Mac and Windows; this site shows what it does.':
     '지금은 안 됩니다. 편집기는 Mac·Windows 앱에 있고, 이 사이트는 앱이 하는 일을 보여 줍니다.',
   'Free photo editor app for Mac and Windows':
@@ -186,8 +176,6 @@ export const site: Messages = {
     '톤을 복사하고, 빛을 맞추고, 한데 늘어놓기. 설정 동기화를 대신 해 주고, 고치는 것은 여전히 내 몫입니다.',
   'Camera RAW, PSD files with their layers, and SVG and PDF as layers.':
     '카메라 RAW, 레이어가 살아 있는 PSD 파일, 레이어로 여는 SVG와 PDF.',
-  'AI apps connect to the app on your computer over MCP. Change your mind at any time; it applies from the next thing the AI does.':
-    'AI 앱이 MCP로 내 컴퓨터의 앱에 연결됩니다. 언제든 바꿀 수 있고, AI가 다음에 하는 일부터 적용됩니다.',
   'AI apps edit photos in the app over MCP, with the same layers a person uses.':
     'AI 앱이 MCP로 앱에서 사진을 편집하며, 사람이 쓰는 것과 같은 레이어를 씁니다.',
   'Toollyst Photo for Mac and Windows: a free photo editor app with pro layers and masks, no ads, and AI editing your photos with you over MCP.':
