@@ -58,6 +58,10 @@ const SEAM_PIXELS = 64;
 /** The most regions said of each. */
 const MOST = 3;
 
+/** 0 below a quarter under `threshold`, 1 past a quarter over it, straight between. */
+const soft = (value: number, threshold: number) =>
+  Math.min(1, Math.max(0, (value - threshold * 0.75) / (threshold * 0.5)));
+
 const LINEAR = Array.from({ length: 256 }, (_, i) => {
   const v = i / 255;
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
@@ -336,19 +340,23 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
       }
       // A halo is judged where the photo had an edge too: an edge made new
       // (text, a shadow, a stroke) is meant.
+      // Each test counts by a soft weight round its threshold, so a small
+      // change to the picture changes what is said a little (RT-26).
       const [gx, gy] = gradientAt(now.lab, width, x, y);
       const strength = Math.hypot(gx, gy);
-      if (strength < EDGE) continue;
       const [hx, hy] = gradientAt(was.lab, width, x, y);
       const before = Math.hypot(hx, hy);
-      if (before < EDGE / 2) continue;
-      edges[block] += 1;
+      const edge = soft(strength, EDGE) * soft(before, EDGE / 2);
+      if (!edge) continue;
+      edges[block] += edge;
       const d = offLine(now, width, height, x, y, gx / strength, gy / strength);
-      if (d < OFF) continue;
       const ds = offLine(was, width, height, x, y, hx / before, hy / before);
-      if (d - ds < OFF * 0.6) continue;
-      halos[block] += 1;
-      off[block] += d;
+      // How far off the layers made it: what the photo had is not theirs.
+      const made = d - ds;
+      const weight = edge * soft(d, OFF) * soft(made, OFF * 0.6);
+      if (!weight) continue;
+      halos[block] += weight;
+      off[block] += weight * made;
     }
   }
   const halo = new Float32Array(columns * rows);
