@@ -138,7 +138,7 @@ SDXL Inpainting + Lightning/LCM(OpenRAIL++-M)도 상업 가능하지만 사용 �
 | --- | --- | --- | --- |
 | Lens Blur, Depth Blur | depth + cutout | MoGe-2 깊이 + BiRefNet 매트 | 새 `lens-blur` pixel 레이어(초점은 대상: 점이나 `subject`, 양은 짧은 변의 %, 조리개 날, 밝은 점 키우기). 깊이는 장면에 캐시하고 16비트 에셋으로 저장. 원본 크기로 guided filter 업샘플, 매트로 앞뒤를 나눠 흐려 후광 없음 |
 | Lighting Effects, 다시 비추기 | depth | MoGe-2 법선(정해진 계산: Lambert·Blinn-Phong) / klein 4B(생성) | 새 `relight` pixel 레이어(빛 방향·색·세기·주변광). 생성 쪽은 `generateFlow`. 허용되는 전용 모델 없음(IC-Light v1은 SD1.5 OpenRAIL, v2 비공개, LBM CC BY-NC) |
-| Generative Fill | generate | FLUX.2 klein 4B(stable-diffusion.cpp) | `generateFlow`(굽기 길): 창의 포트 `generate({ image, mask, prompt, seed, variants })` → 에셋 → 영역 선택의 마스크를 단 Pixels, Undo 하나 |
+| Generative Fill | generate | FLUX.2 klein 4B(stable-diffusion.cpp) | `generativeFillFlow`(2026-10-22): 창의 포트 `generate({ under, mask, box, prompt, seed, count })` → 변형마다 에셋 → 영역 선택의 마스크를 단 `generated` 레이어(변형을 모두 지님), Undo 하나 |
 | Generative Expand | generate | klein 4B | 캔버스 크기 단계 + 늘어난 테두리에 Generative Fill, 편집 하나 |
 | 배경 바꾸기 | cutout + generate | BiRefNet + klein 4B | 지우기는 지금의 `background` 마스크, 바꾸기는 피사체를 참고로 배경 생성 → 피사체 판을 위에 |
 | 참고 그림으로 생성, Landscape Mixer | generate | klein 4B(여러 그림 참고, 글로 고치기) | 다른 열린 사진을 `prop.photos`로 참고, 결과는 Strength(불투명도)가 있는 생성 레이어 |
