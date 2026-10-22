@@ -644,7 +644,16 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
         }
         const given = strokes
           .map(
-            ({ points, size, color, erase, pressure, autoMask, sampleOnce }) =>
+            ({
+              points,
+              size,
+              color,
+              erase,
+              pressure,
+              autoMask,
+              sampleOnce,
+              contiguous,
+            }) =>
               normalizeStroke({
                 points,
                 size,
@@ -654,6 +663,7 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
                 brush: tip ?? {},
                 autoMask,
                 sampleOnce,
+                contiguous,
               }),
           )
           .filter((stroke): stroke is Stroke => stroke !== null);

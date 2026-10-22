@@ -920,7 +920,7 @@ const CAPABILITIES: {
   {
     what: 'Auto Mask: strokes that stop at a color edge (Background Eraser, Color Replacement), and the tip flipped',
     tool: 'paint',
-    names: ['autoMask', 'sampleOnce', 'flipX'],
+    names: ['autoMask', 'sampleOnce', 'contiguous', 'flipX'],
   },
   {
     what: 'Illustrator’s graphic styles: kept, applied, merged, redefined, unlinked',

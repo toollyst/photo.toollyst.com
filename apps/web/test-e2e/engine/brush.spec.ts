@@ -391,3 +391,54 @@ test('an auto-masked stroke stops at a color edge, as a mask and as paint', asyn
     [255, 0, 0],
   ]);
 });
+
+test('a contiguous auto-masked stroke keeps to what joins its path, not a like color past an edge', async ({
+  page,
+}) => {
+  await start(page);
+  // Blue, crossed by a red stripe at 100–110 px, blue again past it.
+  await newCanvas(page, 200, 100, '#3060c0');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.5, 0, 0.05, 1),
+  });
+  // Green up to 90 px, a 60 px brush reaching over the stripe to the blue.
+  const paint = (contiguous: boolean | null) =>
+    call(page, 'paint', {
+      photoId: null,
+      stepId: null,
+      layerId: null,
+      brush: null,
+      strokes: [
+        {
+          points: [0.1, 0.5, 0.45, 0.5],
+          size: 60,
+          color: '#00ff00',
+          erase: null,
+          pressure: null,
+          autoMask: 25,
+          contiguous,
+        },
+      ],
+    });
+  const points: [number, number][] = [
+    [0.3, 0.5],
+    [0.525, 0.5],
+    // Past the stripe, inside the brush.
+    [0.56, 0.5],
+  ];
+  await paint(null);
+  const [near, stripe, past] = await colorsAt(page, points);
+  expect(near).toEqual([0, 255, 0]);
+  expect(stripe).toEqual([255, 0, 0]);
+  expect(past[1]).toBeGreaterThan(past[2]);
+  // Photoshop's Limits: Contiguous: the blue past the stripe is left.
+  await call(page, 'undo', { photoId: null, redo: false });
+  await paint(true);
+  expect(await colorsAt(page, points)).toEqual([
+    [0, 255, 0],
+    [255, 0, 0],
+    [48, 96, 192],
+  ]);
+});

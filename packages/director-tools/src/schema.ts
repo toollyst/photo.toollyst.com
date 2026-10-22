@@ -775,12 +775,16 @@ export const AUTO_MASK_FIELDS = {
     .describe('Auto Mask: only colors this ΔE near those under it; 25 usual.'),
 };
 
-/** Paint's: Photoshop's Sampling: Once. */
+/** Paint's: Photoshop's Sampling: Once and Limits: Contiguous. */
 export const SAMPLE_ONCE = {
   sampleOnce: z
     .boolean()
     .nullish()
     .describe('With autoMask: against the color where it began.'),
+  contiguous: z
+    .boolean()
+    .nullish()
+    .describe('With autoMask: only what joins its path.'),
 };
 
 /**
