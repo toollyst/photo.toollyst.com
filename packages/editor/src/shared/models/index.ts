@@ -1,4 +1,5 @@
 export { findBodies, findFaces, findIdentities } from './faces';
+export { GENERATOR_KEEPS, generatorKeepLabel } from './generator';
 export {
   cancelModelDownload,
   deviceAbilities,

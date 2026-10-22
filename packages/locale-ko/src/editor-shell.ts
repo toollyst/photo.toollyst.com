@@ -273,4 +273,21 @@ export const editorShell: Messages = {
   'No subject found': '피사체를 찾지 못했습니다',
   'It is about 5 GB. Get it in Settings › On this device.':
     '약 5 GB입니다. 설정 › 이 기기에서 받으세요.',
+  Generator: '생성기',
+  Stop: '끄기',
+  'Ready: the next picture starts at once':
+    '준비됨: 다음 그림을 바로 시작합니다',
+  'Off: it starts with the next picture': '꺼짐: 다음 그림을 만들 때 켜집니다',
+  'Stop the generator': '생성기 끄기',
+  'Keep ready after a picture': '그림을 만든 뒤 준비해 둘 시간',
+  'Until it is done': '끝나면 바로 끔',
+  '1 minute': '1분',
+  '5 minutes': '5분',
+  '15 minutes': '15분',
+  '1 hour': '1시간',
+  'While it is ready it holds the model in memory, and other programs on this computer can reach it. Nothing leaves the computer.':
+    '준비된 동안에는 모델이 메모리에 있고, 이 컴퓨터의 다른 프로그램도 생성기에 닿을 수 있습니다. 컴퓨터 밖으로 나가는 것은 없습니다.',
+  'The generator stays ready for {time}': '생성기를 {time} 동안 준비해 둡니다',
+  'Other programs on this computer can reach it while it is ready.':
+    '준비된 동안에는 이 컴퓨터의 다른 프로그램도 생성기에 닿을 수 있습니다.',
 };

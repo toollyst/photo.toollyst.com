@@ -6,9 +6,12 @@ import {
   type PixelBox,
   workingSize,
 } from '@photo/engine';
+import { toast } from '@photo/ui/components/toast';
 
-import { keptNativeModel } from '../../../shared/models';
+import { translate } from '../../../shared/i18n';
+import { generatorKeepLabel, keptNativeModel } from '../../../shared/models';
 import { imageGenerator } from '../../../shared/platform';
+import { openSettings } from '../../../shared/settings';
 import { addAsset } from '../model/assets';
 import { usePhotoStore } from '../model/store';
 import { areaPixels } from './ports';
@@ -63,6 +66,36 @@ const png = async (data: ImageData) => {
 };
 
 const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
+
+let told = false;
+
+/**
+ * Once a session, after a picture: the generator stays ready (the next
+ * picture starts at once), other programs on this computer can reach it
+ * while it is, and where to stop it or change how long.
+ */
+async function tellItStaysReady() {
+  if (told) return;
+  const state = await imageGenerator()
+    ?.status()
+    .catch(() => null);
+  if (!state?.running) return;
+  told = true;
+  toast.add({
+    type: 'info',
+    title: translate('The generator stays ready for {time}', {
+      time: translate(generatorKeepLabel(state.keepMs)),
+    }),
+    description: translate(
+      'Other programs on this computer can reach it while it is ready.',
+    ),
+    timeout: 10_000,
+    actionProps: {
+      children: translate('Settings'),
+      onClick: () => openSettings('device'),
+    },
+  });
+}
 
 /** The window's `generate` port for a photo (doc's GenerateJob). */
 export async function generateForPhoto(
@@ -174,6 +207,7 @@ export async function generateForPhoto(
         onProgress,
         signal,
       );
+      void tellItStaysReady();
       const variants: string[] = [];
       for (const each of pictures) {
         const bitmap = await createImageBitmap(

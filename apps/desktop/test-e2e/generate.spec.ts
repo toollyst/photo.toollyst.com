@@ -179,5 +179,32 @@ test('fills the selection, the canvas or its new space with what the model makes
     await agent.callTool('get_photo', { photoId: null, detail: grown.stepId })
   ).structuredContent as { values: { mask: string; maskInvert: boolean } };
   expect(outward.values).toMatchObject({ mask: 'rect', maskInvert: true });
+
+  // The person is told once that the generator stays ready, and where to
+  // stop it: Settings › On this device.
+  const told = page
+    .locator('[data-slot="toast"]')
+    .filter({ hasText: 'The generator stays ready for 5 minutes' });
+  await expect(told).toHaveCount(1);
+  await told.getByRole('button', { name: 'Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  const generator = settings.getByRole('region', { name: 'Generator' });
+  await expect(generator).toContainText('Ready');
+  await expect(generator).toContainText('other programs on this computer');
+  await generator.getByRole('button', { name: 'Stop the generator' }).click();
+  await expect(generator).toContainText('Off');
+  await generator
+    .getByLabel('Keep ready after a picture')
+    .selectOption({ label: 'Until it is done' });
+  // Kept for none: down as soon as a picture is made.
+  const again = await agent.callTool(
+    'retouch',
+    generate({ prompt: 'a blue sky', count: 1 }),
+  );
+  expect(again.isError, JSON.stringify(again.content)).toBeFalsy();
+  await expect(generator).toContainText('Off');
+  await expect(
+    generator.getByRole('button', { name: 'Stop the generator' }),
+  ).toBeDisabled();
   await agent.close();
 });
