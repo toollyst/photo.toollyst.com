@@ -80,13 +80,16 @@ describe('what an agent reads', () => {
     // 4 300 before the envelope's top object and Distort Appearance, 4 400
     // before the pattern fill, 4 500 before aligned dashes and the radial
     // fill's middle and focal point, 4 600 before Puppet Warp's pins, 4 700
-    // before live corners and the ellipse's pie.
-    expect(await help('layer:shape')).toBeLessThan(4_800);
+    // before live corners and the ellipse's pie; 4 800 until the width
+    // profile went to help("strokes") and the box's drag hint left,
+    // 2026-10-22.
+    expect(await help('layer:shape')).toBeLessThan(4_100);
+    expect(await help('layer:path')).toBeLessThan(4_400);
     // The pages most tasks read, and read again on every turn after
     // (bench 2026-10-22): text's was 17 305 with its paragraph, OpenType,
     // area type, path, vertical and range values and its 55 fonts in
     // full; now those are topics and a long list shows its first few.
-    expect(await help('layer:text')).toBeLessThan(6_000);
+    expect(await help('layer:text')).toBeLessThan(5_800);
     expect(await help('masks')).toBeLessThan(3_500);
     expect(await help('layer:heal')).toBeLessThan(3_000);
     // A long list of choices in full, asked for.

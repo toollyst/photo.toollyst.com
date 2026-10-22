@@ -840,23 +840,20 @@ export function propInput(spec: PropSpec): z.ZodType | null {
     case 'transform':
       return z
         .object({
-          x: z
-            .number()
-            .describe('Left edge of the box, in parts of the image width.'),
-          y: z
-            .number()
-            .describe('Top edge of the box, in parts of the image height.'),
-          width: unit(MIN_PLACEMENT, 4, 'Width of the box'),
-          height: unit(MIN_PLACEMENT, 4, 'Height of the box'),
+          x: z.number().describe('Left edge, in image widths.'),
+          y: z.number().describe('Top edge, in image heights.'),
+          width: unit(MIN_PLACEMENT, 4, 'Width'),
+          height: unit(MIN_PLACEMENT, 4, 'Height'),
           rotation: z
             .number()
             .min(-180)
             .max(180)
-            .describe('Degrees clockwise about the center of the box.'),
+            .describe('Degrees clockwise about its center.'),
         })
         .describe(
+          // Not the hint: it says how to drag the box on the canvas.
           describe(
-            spec,
+            { ...spec, hint: undefined },
             'A box on the image: 0,0 is the top left and 1,1 the bottom right. It may reach past the edges. Its flip, skew and bend stay (reshape sets them).',
           ),
         );

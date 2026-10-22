@@ -100,12 +100,14 @@ const FOLDS: Fold[] = [
       'strokeGradientEnd',
       'strokeGradientStops',
       'strokeGradientAngle',
+      'widthProfile',
+      'widthPoints',
     ],
     names:
-      'dash1, gap1, dash2, gap2, dash3, gap3, dashAlign, cap, join, miterLimit, strokeAlign, arrowStart, arrowEnd, arrowSize, arrowEndSize, strokeGradient…',
-    what: 'the outline’s dashes, ends, corners, place, arrowheads and gradient',
+      'dash1, gap1, dash2, gap2, dash3, gap3, dashAlign, cap, join, miterLimit, strokeAlign, arrowStart, arrowEnd, arrowSize, arrowEndSize, strokeGradient…, widthProfile, widthPoints',
+    what: 'the outline’s dashes, ends, corners, place, arrowheads, gradient and width along it',
     intro:
-      'A shape’s or path’s outline (strokeWidth > 0), as Illustrator’s Stroke panel: dash "custom" with dash1, gap1… (% of the picture’s shorter side), ends, corners, inside or outside a closed one, arrowheads on an open line, a gradient from stroke to strokeGradientEnd within, along or across it:',
+      'A shape’s or path’s outline (strokeWidth > 0), as Illustrator’s Stroke panel: dash "custom" with dash1, gap1… (% of the picture’s shorter side), ends, corners, inside or outside a closed one, arrowheads on an open line, a gradient from stroke to strokeGradientEnd within, along or across it, a width that changes along it:',
   },
   {
     topic: 'appearance',

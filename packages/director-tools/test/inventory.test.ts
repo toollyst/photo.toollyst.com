@@ -1400,6 +1400,8 @@ describe('every engine layer', () => {
       'strokeGradientEnd',
       'strokeGradientStops',
       'strokeGradientAngle',
+      'widthProfile',
+      'widthPoints',
     ]);
     const topicOf = (key: string) =>
       key !== 'mask' && key in MASK_PROPS
