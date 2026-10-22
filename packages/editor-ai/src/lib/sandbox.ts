@@ -13,9 +13,12 @@ import type { RunDeps, SandboxOutcome } from '@photo/director-tools';
 
 /**
  * The worker, as source: no bundling, nothing imported. It must not use
- * template literals (it is one itself).
+ * template literals (it is one itself). All of it is in a function, so a
+ * script (made in the worker's global scope) sees none of its names: not
+ * the AsyncFunction it was made with, nor the way to post or to listen.
  */
-const WORKER = `
+export const WORKER = `
+(() => {
 'use strict';
 const post = self.postMessage.bind(self);
 const listen = self.addEventListener.bind(self);
@@ -102,6 +105,7 @@ listen('message', async (event) => {
     post({ type: 'done', error: error instanceof Error ? error.message : String(error) });
   }
 });
+})();
 `;
 
 /**

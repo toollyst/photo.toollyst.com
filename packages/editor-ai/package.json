@@ -25,6 +25,7 @@
   "devDependencies": {
     "@photo/config": "workspace:*",
     "@photo/platform-memory": "workspace:*",
+    "@types/node": "^24.19.0",
     "@types/react": "^19.3.0",
     "zod": "4.6.5"
   }
