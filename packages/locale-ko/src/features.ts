@@ -367,6 +367,9 @@ export const features: Messages = {
     '선택 영역의 내용이 아니라 가장자리를 옮기거나 크기를 바꾸거나 돌리거나 기울입니다.',
   'Invert selection': '선택 반전',
   'Selects everything but what is selected.': '선택한 곳 말고 모두 선택합니다.',
+  'Crop to selection': '선택으로 자르기',
+  'Cuts the canvas to the box round the selection; the layers stay on their pixels.':
+    '선택을 둘러싼 상자로 캔버스를 자릅니다. 레이어는 제자리에 남습니다.',
   Deselect: '선택 해제',
   'Selects nothing.': '아무것도 선택하지 않습니다.',
 

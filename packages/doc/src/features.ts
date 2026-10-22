@@ -1559,6 +1559,15 @@ const EDITS: readonly Feature[] = [
     use: 'edit',
   },
   {
+    id: 'crop-to-selection',
+    name: 'Crop to selection',
+    description:
+      'Cuts the canvas to the box round the selection; the layers stay on their pixels.',
+    on: 'area',
+    group: 'area',
+    use: 'edit',
+  },
+  {
     id: 'deselect',
     name: 'Deselect',
     description: 'Selects nothing.',

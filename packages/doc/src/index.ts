@@ -179,6 +179,7 @@ export {
   removeComp,
   saveComp,
 } from './comps';
+export { cropToRect, cropToSelectionFlow } from './crop-selection';
 export {
   CULL_FACE,
   CULL_REASONS,

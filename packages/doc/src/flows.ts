@@ -78,6 +78,8 @@ export type PhotoPorts = {
   bake(plan: BakePlan): Promise<Baked | null>;
   /** Draws an area (`areaJob`) as a mask kept as an asset; null when it is empty. */
   maskAsset(job: AreaJob): Promise<string | null>;
+  /** The box (0–1 of the picture) round all an area (`areaJob`) covers; null when it covers nothing. */
+  areaBounds(job: AreaJob): Promise<Rect | null>;
   /**
    * The faces on the picture the layers draw on (under every layer), found by
    * the face model on the device: each face's kept points (`facePoints`, 0–1).
