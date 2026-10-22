@@ -2580,6 +2580,12 @@ export const engine: Messages = {
   Overrides: '재정의',
   'What this instance draws differently (Illustrator’s dynamic symbols): a part of the original (its stepId) and the values it takes here, its fill, stroke, opacity and look; the rest follows the original.':
     '이 인스턴스만 다르게 그리는 것입니다(일러스트레이터의 동적 심볼). 원본의 부분(stepId)과 여기서 쓸 칠, 획, 불투명도, 모양새 값이고, 나머지는 원본을 따릅니다.',
+  '9-slice scaling': '9분할 비율 조정',
+  'Scaled, the corners keep their size, the edges stretch one way and the middle both: frames, buttons and rounded boxes keep their look.':
+    '크기를 바꿔도 모서리는 그대로, 가장자리는 한 방향으로, 가운데는 두 방향으로 늘어납니다. 테두리, 버튼, 둥근 상자의 모양이 그대로 남습니다.',
+  '9-slice guides': '9분할 안내선',
+  'The middle cell, 0–1 of the part of the original with something on it: the corners are what lies outside it.':
+    '가운데 칸입니다. 원본에서 무언가 그려진 부분에 대한 0–1 값이고, 그 바깥이 모서리입니다.',
   // layers/symbols: Illustrator's symbol sets
   'Symbol set': '심볼 세트',
   'Copies of another layer (the symbol), each placed, sized, turned, faded and tinted on its own, as Illustrator’s symbol sets: change the symbol and every copy changes.':

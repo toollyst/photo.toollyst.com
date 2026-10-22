@@ -1,3 +1,4 @@
+import { NINE_SLICE_GUIDES } from '../../core/nine-slice';
 import { FULL_PLACEMENT } from '../../core/placement';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
@@ -7,7 +8,8 @@ import { defineLayer } from '../define';
  * Photoshop's linked smart objects are: change the original (hidden or
  * not) and every instance changes. Its job carries the original's jobs,
  * so a change to it is a change to this step. Its overrides recolor parts
- * of the original in this instance alone (Illustrator's dynamic symbols).
+ * of the original in this instance alone (Illustrator's dynamic symbols);
+ * its 9-slice guides keep the corners' size when it is scaled.
  */
 export const instance = defineLayer({
   kind: 'instance',
@@ -29,6 +31,17 @@ export const instance = defineLayer({
       label: 'Placement',
       hint: 'Where the copy goes: the whole picture is where the original is.',
       default: FULL_PLACEMENT,
+    }),
+    nineSlice: prop.boolean({
+      label: '9-slice scaling',
+      hint: 'Scaled, the corners keep their size, the edges stretch one way and the middle both: frames, buttons and rounded boxes keep their look.',
+      default: false,
+    }),
+    slices: prop.rect({
+      label: '9-slice guides',
+      hint: 'The middle cell, 0–1 of the part of the original with something on it: the corners are what lies outside it.',
+      default: NINE_SLICE_GUIDES,
+      visible: (values) => values.nineSlice === true,
     }),
     overrides: prop.overrides({
       label: 'Overrides',

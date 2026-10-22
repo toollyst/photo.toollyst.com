@@ -355,6 +355,11 @@ export {
   type MeasurePoint,
 } from './core/measure';
 export type { PuppetMode } from './core/mls';
+export {
+  NINE_SLICE_GUIDES,
+  nineSliceCells,
+  type SliceCell,
+} from './core/nine-slice';
 export type { NoiseGradient } from './core/noise-gradient';
 export { noiseGradientValues, noiseStops } from './core/noise-gradient';
 export {
