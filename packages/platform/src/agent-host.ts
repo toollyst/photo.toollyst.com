@@ -80,10 +80,15 @@ export type AgentEndpoint =
  * The window's side of the agents' sessions: the host opens one per agent
  * connection and passes its MCP messages through. `open` throws to refuse.
  * Messages are JSON-RPC objects; `message` resolves to the response, or null
- * for a notification.
+ * for a notification. `notify` sends the agent the session's own
+ * notifications (a call's progress) while its calls run.
  */
 export type AgentSessions = {
-  open(session: string, agentId: string): Promise<void>;
+  open(
+    session: string,
+    agentId: string,
+    notify: (message: unknown) => void,
+  ): Promise<void>;
   message(session: string, message: unknown): Promise<unknown>;
   close(session: string): void;
 };

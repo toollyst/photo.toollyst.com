@@ -163,6 +163,8 @@ export type MemoryAgentHost = AgentHost & {
   openedClaudeDesktop: number;
   connect(token: string): Promise<{
     send(message: unknown): Promise<unknown>;
+    /** The session's notifications so far, in order. */
+    notified: unknown[];
     close(): void;
   }>;
 };
@@ -303,7 +305,8 @@ export function createMemoryAgentHost({
       if (!id || !served) throw new Error('Not paired, or nothing serves.');
       const sessions = served;
       const session = `session-${nextSession++}`;
-      await sessions.open(session, id);
+      const notified: unknown[] = [];
+      await sessions.open(session, id, (message) => notified.push(message));
       const agent = agents.find((candidate) => candidate.id === id);
       update(id, {
         lastSeenAt: Date.now(),
@@ -312,6 +315,7 @@ export function createMemoryAgentHost({
       });
       return {
         send: (message) => sessions.message(session, message),
+        notified,
         close() {
           sessions.close(session);
           const now = agents.find((candidate) => candidate.id === id);
