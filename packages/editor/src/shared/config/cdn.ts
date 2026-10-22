@@ -52,5 +52,5 @@ export const cdnConfig = {
    * files. A host may serve them from elsewhere (`Host.assets`: the assets
    * checkout in development).
    */
-  assets: 'https://cdn.jsdelivr.net/gh/toollyst/assets@v4',
+  assets: 'https://cdn.jsdelivr.net/gh/toollyst/assets@v5',
 } as const;
