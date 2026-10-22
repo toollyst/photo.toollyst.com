@@ -1,4 +1,5 @@
 import { ARTBOARD_GAP, artboardGrid, setArtboards } from '@photo/doc';
+import { MAX_CANVAS } from '@photo/engine';
 import { create } from 'zustand';
 import { setPhotoOrigin, usePhotoStore } from '../../../entities/photo';
 import { msg, translate } from '../../../shared/i18n';
@@ -39,8 +40,8 @@ export const CANVAS_PRESETS: (CanvasSize & { dpi?: number })[] = [
   { id: 'screen', label: msg('Screen'), width: 1920, height: 1080 },
 ];
 
-/** The longest side a canvas may have, in pixels. */
-export const MAX_CANVAS_SIDE = 8192;
+/** The longest side a canvas may have, in pixels: the engine's, as Canvas size takes it. */
+export const MAX_CANVAS_SIDE = MAX_CANVAS;
 
 /** A color as #rrggbb, or none (transparent). */
 export type CanvasBackground = string | 'transparent';

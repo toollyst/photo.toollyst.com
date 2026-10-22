@@ -41,7 +41,9 @@ describe('placement: size', () => {
   it('takes a hairline rule, kept on the image', () => {
     const rule = { x: 0, y: 0.5, width: 1, height: 0.003, rotation: 0 };
     expect(clampPlacement(rule)).toEqual(rule);
-    expect(clampPlacement({ ...rule, height: 0 }).height).toBe(0.001);
+    // At least a pixel of the largest canvas: 1 px on 8 100 px is kept.
+    expect(clampPlacement({ ...rule, height: 0 }).height).toBe(1 / 16384);
+    expect(clampPlacement({ ...rule, height: 1 / 8100 }).height).toBe(1 / 8100);
     // A box thinner than 1% of the image stays wholly on it at the edge.
     expect(clampPlacement({ ...rule, y: 1 }).y).toBeCloseTo(0.997);
     expect(clampPlacement({ ...rule, y: -1 }).y).toBe(0);

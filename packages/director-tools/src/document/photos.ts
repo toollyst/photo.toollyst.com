@@ -5,7 +5,7 @@
 
 import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import { ARTBOARD_GAP, artboardGrid } from '@photo/doc';
-import { MAX_ARTBOARDS } from '@photo/engine';
+import { MAX_ARTBOARDS, MAX_CANVAS } from '@photo/engine';
 import { z } from 'zod';
 
 import type { Editing, PhotoOpening } from './deps';
@@ -54,8 +54,8 @@ const svgText = (data: string) =>
         ),
       );
 
-/** The longest side of a canvas, as the editor allows. */
-const MAX_SIDE = 8192;
+/** The longest side of a canvas, as the editor and Canvas size allow. */
+const MAX_SIDE = MAX_CANVAS;
 
 const Side = (which: string) =>
   z

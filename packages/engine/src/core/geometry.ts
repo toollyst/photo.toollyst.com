@@ -56,8 +56,11 @@ export function clampFreeRect(rect: Rect): Rect {
   };
 }
 
-/** The thinnest a box may be, in parts of the image: a hairline rule. */
-export const MIN_PLACEMENT = 0.001;
+/**
+ * The thinnest a box may be, in parts of the image: a pixel of the largest
+ * canvas (16 384), so a 1 px rule is drawn on any (RT-25).
+ */
+export const MIN_PLACEMENT = 1 / 16384;
 
 /**
  * Keeps an overlay's box a sensible size, near the image, turned −180–180°.
