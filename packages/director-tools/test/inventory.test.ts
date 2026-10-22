@@ -989,6 +989,11 @@ const CAPABILITIES: {
     names: ['width', 'height', 'anchor', 'color', 'fill', '"texture"'],
   },
   {
+    what: "Generative Expand, the new space made by the device's model",
+    tool: 'canvas_size',
+    names: ['"generate"'],
+  },
+  {
     what: 'the canvas grown round every layer (Reveal All)',
     tool: 'canvas_size',
     names: ['reveal'],

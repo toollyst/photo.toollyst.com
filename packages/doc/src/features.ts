@@ -1469,6 +1469,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'generative-expand',
+    name: 'Generative expand',
+    description:
+      'Grows the canvas around the picture and fills the new space with what the device’s model makes, on a layer of its own.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'bar',
+  },
+  {
     id: 'generated-variations',
     name: 'Variations',
     description:

@@ -52,6 +52,16 @@ describe('quality', () => {
     expect(qualityOf(outlined, photo).halo).toEqual([]);
   });
 
+  test('a dark photo brightened keeps the fringes it had: not a halo', () => {
+    // A night photo's soft edge with the faint off-color rim cameras leave.
+    const night = edge([22, 30, 34], [4, 6, 9], 3, [30, 22, 38]);
+    // The same, lifted out of the dark: every color some times brighter.
+    const lift = (c: number[]) =>
+      c.map((v) => 255 * Math.min(1, ((v / 255) ** 2.2 * 9) ** (1 / 2.2)));
+    const lifted = edge(lift([22, 30, 34]), lift([4, 6, 9]), 3, lift([30, 22, 38]));
+    expect(qualityOf(lifted, night).halo).toEqual([]);
+  });
+
   test('a slight overshoot of a crisp edge is not a halo; a rim past it is', () => {
     const light = [200, 200, 205];
     const dark = [70, 60, 55];

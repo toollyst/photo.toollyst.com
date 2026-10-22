@@ -1,4 +1,10 @@
-import { type Flow, generativeFillFlow, pickVariant } from '@photo/doc';
+import {
+  type Flow,
+  generativeExpandFlow,
+  generativeFillFlow,
+  type PhotoDocument,
+  pickVariant,
+} from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -24,17 +30,21 @@ export type GenerativeFillRequest = {
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
 
+/** The ports a generating flow takes: the photo's, its model's progress on a toast. */
+type GeneratePorts = ReturnType<typeof photoPorts> & {
+  generate: NonNullable<ReturnType<typeof photoPorts>['generate']>;
+};
+
 /**
- * Photoshop's Generative Fill by the device's model (the desktop app's
- * generator): the selection filled with what it makes of the picture and
- * the words, as a Generated layer masked to it (one undo); without a
- * selection, a picture made from the words over the canvas (Generate
- * Image); with `stepId`, more variations on that layer. A toast follows it
- * as it goes. The Generated layer's id, or null (a toast says why).
+ * A generating flow run on a photo and committed (one undo), a toast
+ * following it as it goes and saying why when nothing came of it
+ * (`nothing`: what to say when there was nowhere to make something). The
+ * Generated layer's id, or null.
  */
-export async function generativeFill(
+async function generating(
   photoId: string,
-  request: GenerativeFillRequest,
+  run: (photo: PhotoDocument, ports: GeneratePorts) => Promise<Flow<string>>,
+  nothing: string,
 ): Promise<string | null> {
   const before = usePhotoStore.getState().photos[photoId];
   if (!before) return null;
@@ -52,19 +62,10 @@ export async function generativeFill(
   let flow: Flow<string>;
   try {
     flow = await holdingLeave('bake', () =>
-      generativeFillFlow(
-        before,
-        {
-          prompt: request.prompt,
-          count: request.count,
-          seed: request.seed ?? newSeed(),
-          stepId: request.stepId,
-        },
-        {
-          ...photoPorts(photoId),
-          generate: (job) => generateForPhoto(photoId, job, steps),
-        },
-      ),
+      run(before, {
+        ...photoPorts(photoId),
+        generate: (job) => generateForPhoto(photoId, job, steps),
+      }),
     );
   } catch {
     toast.update(progress, {
@@ -89,7 +90,7 @@ export async function generativeFill(
         : why === 'no-model'
           ? translate('Download the Generate model first')
           : why === 'nothing'
-            ? translate('Nothing to fill')
+            ? nothing
             : translate('Nothing changed'),
     ...(why === 'no-model'
       ? {
@@ -101,6 +102,65 @@ export async function generativeFill(
     timeout: 6000,
   });
   return null;
+}
+
+/**
+ * Photoshop's Generative Fill by the device's model (the desktop app's
+ * generator): the selection filled with what it makes of the picture and
+ * the words, as a Generated layer masked to it (one undo); without a
+ * selection, a picture made from the words over the canvas (Generate
+ * Image); with `stepId`, more variations on that layer. A toast follows it
+ * as it goes. The Generated layer's id, or null (a toast says why).
+ */
+export function generativeFill(
+  photoId: string,
+  request: GenerativeFillRequest,
+): Promise<string | null> {
+  return generating(
+    photoId,
+    (photo, ports) =>
+      generativeFillFlow(
+        photo,
+        {
+          prompt: request.prompt,
+          count: request.count,
+          seed: request.seed ?? newSeed(),
+          stepId: request.stepId,
+        },
+        ports,
+      ),
+    translate('Nothing to fill'),
+  );
+}
+
+/** What Generative Expand is asked: the canvas's new size, and as Generative Fill. */
+export type GenerativeExpandRequest = Omit<GenerativeFillRequest, 'stepId'> & {
+  width: number;
+  height: number;
+  /** Where the picture stays (Canvas size's anchors); the center by default. */
+  anchor?: string;
+};
+
+/**
+ * Photoshop's Generative Expand: the canvas grown around the picture and
+ * the new space made by the device's model (empty words: more of the
+ * scene), a Canvas size layer and a Generated layer on top masked to the
+ * new space, one undo. The Generated layer's id, or null (a toast says why).
+ */
+export function generativeExpand(
+  photoId: string,
+  { seed, ...request }: GenerativeExpandRequest,
+): Promise<string | null> {
+  return generating(
+    photoId,
+    (photo, ports) =>
+      generativeExpandFlow(
+        photo,
+        { ...request, seed: seed ?? newSeed() },
+        ports,
+      ),
+    translate('The canvas doesn’t grow'),
+  );
 }
 
 /** Shows a Generated layer's variation `variant` (from 1): one undo. */
