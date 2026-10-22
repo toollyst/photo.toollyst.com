@@ -1,4 +1,5 @@
 export {
+  historyBrush,
   keepPhotoSnapshots,
   photoSnapshots,
   removePhotoSnapshot,

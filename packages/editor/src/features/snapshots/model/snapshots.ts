@@ -1,4 +1,5 @@
 import {
+  historyBrushFlow,
   nextSnapshotName,
   removeSnapshot,
   renameSnapshot,
@@ -7,8 +8,15 @@ import {
   takeSnapshot,
   withSnapshot,
 } from '@photo/doc';
+import type { Stroke } from '@photo/engine';
 
-import { setPhotoSnapshots, usePhotoStore } from '../../../entities/photo';
+import {
+  commitFlow,
+  type FlowOutcome,
+  photoPorts,
+  setPhotoSnapshots,
+  usePhotoStore,
+} from '../../../entities/photo';
 
 /*
  * Snapshots, as Lightroom's: a photo's layers as they are now, kept under a
@@ -82,3 +90,28 @@ export function removePhotoSnapshot(
 /** Keeps an open photo's snapshots as given; false when it isn't open. */
 export const keepPhotoSnapshots = (photoId: string, snapshots: Snapshot[]) =>
   setPhotoSnapshots(photoId, snapshots);
+
+/**
+ * The History Brush: `strokes` (0–1) paint back the picture as it was in
+ * snapshot `snapshotId`, or as the photo was opened without one, as a
+ * Pixels layer on top with a brush mask. The new layer's id.
+ */
+export async function historyBrush(
+  photoId: string,
+  { snapshotId, strokes }: { snapshotId?: string; strokes: Stroke[] },
+): Promise<FlowOutcome<string>> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  const snapshot = snapshotId
+    ? photoSnapshots(photoId).find((each) => each.id === snapshotId)
+    : undefined;
+  if (!photo || (snapshotId && !snapshot))
+    return { done: false, problem: { problem: 'nothing' } };
+  return commitFlow(
+    photoId,
+    await historyBrushFlow(
+      photo,
+      { from: snapshot?.document ?? null, strokes },
+      photoPorts(photoId),
+    ),
+  );
+}

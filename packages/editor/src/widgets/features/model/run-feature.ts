@@ -350,6 +350,7 @@ import {
 } from '../../../features/print-photos';
 import { reshapeBody } from '../../../features/reshape-body';
 import { reshapeFace } from '../../../features/reshape-face';
+import { historyBrush } from '../../../features/snapshots';
 import {
   autoPhotoSettings,
   matchTotalExposures,
@@ -833,6 +834,7 @@ export type FeatureInputs = {
   'transform-selection': AreaTransform;
   'invert-area': undefined;
   'crop-to-selection': undefined;
+  'history-brush': { snapshotId?: string; strokes: Stroke[] };
   deselect: undefined;
   'record-measurements': undefined;
   align: { how: Alignment; options?: AlignOptions };
@@ -1567,6 +1569,7 @@ const RUNNERS: Runners = {
     transformSelection(photo.id, transform),
   'invert-area': ({ photo }) => invertSelection(photo.id),
   'crop-to-selection': ({ photo }) => cropToSelection(photo.id),
+  'history-brush': ({ photo }, input) => historyBrush(photo.id, input),
   deselect: ({ photo }) => deselect(photo.id),
   'record-measurements': ({ photo }) => measureSelection(photo.id),
   align: (context, { how, options }) => {

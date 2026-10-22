@@ -266,6 +266,7 @@ export { reshapeBody } from './features/reshape-body';
 export { reshapeFace } from './features/reshape-face';
 export { FeedbackButton } from './features/send-feedback';
 export {
+  historyBrush,
   keepPhotoSnapshots,
   photoSnapshots,
   removePhotoSnapshot,
