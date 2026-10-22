@@ -71,6 +71,8 @@ export const CHANNELS = {
     call: 'agents:call',
     /** window → main: how a call went. */
     reply: 'agents:reply',
+    /** window → main: a session's notification (a call's progress). */
+    notify: 'agents:notify',
   },
 } as const;
 

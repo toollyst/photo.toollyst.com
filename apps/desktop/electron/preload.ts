@@ -125,7 +125,12 @@ const bridge: DesktopBridge = {
         try {
           const value =
             call.type === 'open'
-              ? await sessions.open(call.session, call.agentId)
+              ? await sessions.open(call.session, call.agentId, (message) =>
+                  ipcRenderer.send(CHANNELS.agents.notify, {
+                    session: call.session,
+                    message,
+                  }),
+                )
               : call.type === 'message'
                 ? await sessions.message(call.session, call.message)
                 : sessions.close(call.session);

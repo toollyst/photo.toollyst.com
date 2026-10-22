@@ -129,11 +129,16 @@ test('fills the selection, the canvas or its new space with what the model makes
 
   // Without a selection (the fill let it go): a picture from the words over
   // the canvas.
+  // Asked for, the generator's steps come as the call's progress.
+  const progress: unknown[] = [];
   const made = await agent.callTool(
     'retouch',
     generate({ prompt: 'a red sky', count: 1 }),
+    { onProgress: (each) => progress.push(each) },
   );
   expect(made.isError, JSON.stringify(made.content)).toBeFalsy();
+  expect(progress.length).toBeGreaterThan(0);
+  expect(progress.at(-1)).toMatchObject({ message: 'Generating' });
   const { stepId } = made.structuredContent as { stepId: string };
   const red = (
     await agent.callTool('sample', {

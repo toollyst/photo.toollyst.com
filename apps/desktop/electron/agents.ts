@@ -10,7 +10,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { AuthError, type JsonRpcResponse } from '@photo/director-mcp';
+import {
+  AuthError,
+  type JsonRpcNotification,
+  type JsonRpcResponse,
+} from '@photo/director-mcp';
 import {
   buildClaudeExtension,
   EXTENSION_FILE_NAME,
@@ -19,6 +23,7 @@ import {
   createPairings,
   type HttpConnection,
   type McpHttpServer,
+  sessionNotices,
   startMcpHttpServer,
 } from '@photo/director-mcp-http';
 import type {
@@ -311,18 +316,40 @@ export function startAgents({
     if (problem) throw new Error(problem);
   });
 
+  /** Each session's notifications, as the window sends them. */
+  const notices = new Map<string, ReturnType<typeof sessionNotices>>();
+  ipcMain.on(
+    CHANNELS.agents.notify,
+    (event, { session, message }: { session: string; message: unknown }) => {
+      if (event.sender !== window) return;
+      notices.get(session)?.notify(message as JsonRpcNotification);
+    },
+  );
+
   const connect = async (agentId: string): Promise<HttpConnection> => {
     const session = crypto.randomUUID();
-    await call({ type: 'open', session, agentId });
+    const told = sessionNotices();
+    notices.set(session, told);
+    try {
+      await call({ type: 'open', session, agentId });
+    } catch (error) {
+      notices.delete(session);
+      throw error;
+    }
     pairings.seen(agentId);
     return {
-      handle: async (message) =>
-        (await call({
-          type: 'message',
-          session,
-          message,
-        })) as JsonRpcResponse | null,
+      handle: (message, notify) =>
+        told.during(
+          notify,
+          async () =>
+            (await call({
+              type: 'message',
+              session,
+              message,
+            })) as JsonRpcResponse | null,
+        ),
       close: () => {
+        notices.delete(session);
         if (window) void call({ type: 'close', session }).catch(() => {});
       },
     };
