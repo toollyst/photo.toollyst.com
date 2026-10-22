@@ -63,6 +63,8 @@ function along(points: readonly number[], step: number): number[] {
  * color is within half the `tolerance` (ΔE, Lab, alpha counted too) of the
  * color under the brush's middle near it, none past the tolerance, eased
  * between. `once`: every pixel against where the stroke began.
+ * `contiguous`: only what joins the brush's path through kept pixels
+ * (Photoshop's Limits: Contiguous), not a like color past an edge.
  */
 export function autoMaskWeights(
   picture: Pixels,
@@ -71,6 +73,7 @@ export function autoMaskWeights(
   radius: number,
   tolerance = AUTO_MASK_TOLERANCE,
   once = false,
+  contiguous = false,
 ): Float32Array {
   const { width: w, height: h } = box;
   const weights = new Float32Array(w * h);
@@ -108,7 +111,7 @@ export function autoMaskWeights(
   if (once) {
     const color = patchColor(picture, points[0], points[1]);
     for (let k = 0; k < w * h; k++) weights[k] = keep(k, color);
-    return weights;
+    return contiguous ? joined(weights, box, along(points, 1)) : weights;
   }
   const reach = Math.max(1, radius);
   const middles = along(points, Math.max(1, reach / 2));
@@ -130,5 +133,32 @@ export function autoMaskWeights(
       }
     }
   }
+  return contiguous ? joined(weights, box, along(points, 1)) : weights;
+}
+
+/** `weights` kept only where they join (4 ways) a kept pixel under the path (x, y pairs). */
+function joined(weights: Float32Array, box: PixelBox, path: readonly number[]) {
+  const { width: w, height: h } = box;
+  const reached = new Uint8Array(w * h);
+  const queue: number[] = [];
+  const reach = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const k = y * w + x;
+    if (reached[k] || weights[k] <= 0) return;
+    reached[k] = 1;
+    queue.push(k);
+  };
+  for (let m = 0; m + 1 < path.length; m += 2) {
+    reach(Math.floor(path[m] - box.x), Math.floor(path[m + 1] - box.y));
+  }
+  for (let q = 0; q < queue.length; q++) {
+    const x = queue[q] % w;
+    const y = (queue[q] - x) / w;
+    reach(x - 1, y);
+    reach(x + 1, y);
+    reach(x, y - 1);
+    reach(x, y + 1);
+  }
+  for (let k = 0; k < w * h; k++) if (!reached[k]) weights[k] = 0;
   return weights;
 }

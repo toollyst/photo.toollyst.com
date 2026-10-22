@@ -69,6 +69,7 @@ export function paintAutoStroke(
     reach,
     stroke.autoMask,
     stroke.sampleOnce,
+    stroke.contiguous,
   );
   for (let k = 0; k < weights.length; k++) image.data[k * 4 + 3] *= weights[k];
   own.putImageData(image, 0, 0);
@@ -97,6 +98,7 @@ export function weighPainted(
     reach,
     stroke.autoMask,
     stroke.sampleOnce,
+    stroke.contiguous,
   );
   for (let k = 0; k < weights.length; k++) {
     for (let c = 0; c < 4; c++) painted.data[k * 4 + c] *= weights[k];

@@ -106,6 +106,8 @@ export type Stroke = {
   autoMask?: number;
   /** With `autoMask`: compared with the color where the stroke began, not as it goes. */
   sampleOnce?: boolean;
+  /** With `autoMask`: only what joins the stroke's path (Photoshop's Limits: Contiguous). */
+  contiguous?: boolean;
   /**
    * Paint only: the brush, as Photoshop's Brush Settings. Left out, a plain
    * round brush draws the stroke as one line.

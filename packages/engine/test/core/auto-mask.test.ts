@@ -5,18 +5,23 @@ import { autoMaskWeights } from '../../src/core/auto-mask';
 const WIDTH = 60;
 const HEIGHT = 20;
 
-/** Sky blue on the left, brick red from x 30, and a slightly darker blue band at x 10–14. */
+/**
+ * Sky blue on the left, brick red from x 30, a slightly darker blue band at
+ * x 10–14, and an island of the sky blue in the red at x 34–36, y 8–12.
+ */
 function picture() {
   const data = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) {
       const i = (y * WIDTH + x) * 4;
       const [r, g, b] =
-        x >= 30
-          ? [170, 60, 40]
-          : x >= 10 && x < 15
-            ? [90, 140, 200]
-            : [100, 150, 210];
+        x >= 34 && x < 37 && y >= 8 && y < 13
+          ? [100, 150, 210]
+          : x >= 30
+            ? [170, 60, 40]
+            : x >= 10 && x < 15
+              ? [90, 140, 200]
+              : [100, 150, 210];
       data[i] = r;
       data[i + 1] = g;
       data[i + 2] = b;
@@ -55,5 +60,34 @@ describe('Auto Mask', () => {
     expect(at(once, 20)).toBe(0);
     // Once compares every pixel of the box, the caller keeps the brush's own.
     expect(at(once, 50, 1)).toBe(1);
+  });
+
+  it('contiguous keeps only what joins the brush’s path, not a like color past an edge', () => {
+    // From the blue up to the red, the brush reaching across it to the island.
+    const loose = autoMaskWeights(picture(), BOX, [20, 10, 28, 10], 10);
+    expect(at(loose, 35)).toBe(1);
+    const joined = autoMaskWeights(
+      picture(),
+      BOX,
+      [20, 10, 28, 10],
+      10,
+      25,
+      false,
+      true,
+    );
+    expect(at(joined, 25)).toBe(1);
+    expect(at(joined, 35)).toBe(0);
+    // Once, too: what joins the path of like colors.
+    const once = autoMaskWeights(
+      picture(),
+      BOX,
+      [20, 10, 28, 10],
+      10,
+      25,
+      true,
+      true,
+    );
+    expect(at(once, 5)).toBe(1);
+    expect(at(once, 35)).toBe(0);
   });
 });
