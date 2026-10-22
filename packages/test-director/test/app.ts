@@ -14,6 +14,7 @@ import { startBridge } from '@photo/director-mcp-claude';
 import {
   createPairings,
   type McpHttpServer,
+  sessionNotices,
   startMcpHttpServer,
 } from '@photo/director-mcp-http';
 import { z } from 'zod';
@@ -38,6 +39,26 @@ const echo = tool({
   run: async ({ text }) => textResult(text),
 });
 
+/** Lets `generate` finish: it reports its first step and waits for this. */
+export const release: { next: (() => void) | null } = { next: null };
+
+const generate = tool({
+  name: 'generate',
+  title: 'Generate',
+  description: 'Takes two steps, the second when released.',
+  scope: 'read',
+  readOnly: true,
+  input: z.object({}),
+  run: async (_, context) => {
+    context.progress(1, 2, 'Generating');
+    await new Promise<void>((resolve) => {
+      release.next = resolve;
+    });
+    context.progress(2, 2, 'Generating');
+    return textResult('made');
+  },
+});
+
 export const INSTRUCTIONS = 'Start with list_photos.';
 
 /** Where the app keeps its pairings: kept across a restart. */
@@ -57,7 +78,7 @@ export async function startApp(port = 0, kept: Kept = { text: null }) {
     name: 'toollyst-photo',
     version: '1.0.0',
     instructions: INSTRUCTIONS,
-    providers: [{ name: 'test', tools: [listPhotos, echo] }],
+    providers: [{ name: 'test', tools: [listPhotos, echo, generate] }],
     async authenticate(credential) {
       const pairing = pairings.get(String(credential));
       if (!pairing) throw new AuthError();
@@ -71,7 +92,16 @@ export async function startApp(port = 0, kept: Kept = { text: null }) {
   const server: McpHttpServer = await startMcpHttpServer({
     port,
     authorize: (token) => pairings.authorize(token),
-    connect: (agent) => director.connect(agent),
+    // The session's progress to the call it is for, as the desktop app does.
+    async connect(agent) {
+      const notices = sessionNotices();
+      const connection = await director.connect(agent, notices.notify);
+      return {
+        handle: (message, notify) =>
+          notices.during(notify, () => connection.handle(message)),
+        close: () => connection.close(),
+      };
+    },
     onSession: ({ type }) => events.push(type),
     onLatency: ({ ms }) => latencies.push(ms),
   });
@@ -90,6 +120,7 @@ export async function freePort(): Promise<number> {
 type Message = {
   id?: number | string | null;
   method?: string;
+  params?: Record<string, unknown>;
   result?: Record<string, unknown>;
   error?: { code: number; message: string };
 };

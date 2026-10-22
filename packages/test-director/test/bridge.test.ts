@@ -5,6 +5,7 @@ import {
   freePort,
   INSTRUCTIONS,
   type Kept,
+  release,
   startApp,
   stdioClient,
 } from './app';
@@ -47,7 +48,7 @@ describe('the stdio bridge', () => {
       (listed.result?.tools as { name: string }[] | undefined)?.map(
         (tool) => tool.name,
       ),
-    ).toEqual(['list_photos', 'echo']);
+    ).toEqual(['list_photos', 'echo', 'generate']);
     const called = await bridge.request('tools/call', {
       name: 'echo',
       arguments: { text: 'hello' },
@@ -59,6 +60,32 @@ describe('the stdio bridge', () => {
     expect(events).toEqual(['open', 'close']);
     // Nothing was written for the notifications.
     expect(bridge.received).toEqual([]);
+  });
+
+  test('passes a call’s progress on as it comes, before its answer', async () => {
+    const { url, pairings } = await app();
+    const { token } = pairings.add('Claude Desktop', 'ask');
+    const bridge = client(url, token);
+    await bridge.initialize();
+    const answer = bridge.request('tools/call', {
+      name: 'generate',
+      arguments: {},
+      _meta: { progressToken: 'g' },
+    });
+    // The first step reaches Claude while the call still runs.
+    const first = await bridge.next(
+      (message) => message.method === 'notifications/progress',
+    );
+    expect(first).toMatchObject({
+      params: { progressToken: 'g', progress: 1, total: 2 },
+    });
+    release.next?.();
+    expect(textOf((await answer).result)).toBe('made');
+    expect(
+      await bridge.next(
+        (message) => message.method === 'notifications/progress',
+      ),
+    ).toMatchObject({ params: { progress: 2 } });
   });
 
   test('holds the app’s stream: pings reach Claude, and its quitting ends the session', async () => {
@@ -159,7 +186,7 @@ describe('the stdio bridge', () => {
       (message) => message.method === 'notifications/tools/list_changed',
     );
     const listed = await bridge.request('tools/list');
-    expect((listed.result?.tools as unknown[] | undefined)?.length).toBe(2);
+    expect((listed.result?.tools as unknown[] | undefined)?.length).toBe(3);
   });
 
   test('a removed pairing is told to install again', async () => {

@@ -91,6 +91,34 @@ function messagesOf(type: string, text: string): Message[] {
 }
 
 /**
+ * Passes on each message of a reply as it comes: one JSON body, or each
+ * event of a stream (a call's progress, then its answer) as it arrives.
+ */
+async function passOn(response: Response, pass: (message: Message) => void) {
+  const type = response.headers.get('content-type') ?? '';
+  if (!type.includes('text/event-stream') || !response.body) {
+    for (const message of messagesOf(type, await response.text())) {
+      pass(message);
+    }
+    return;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+    const events = text.split(/\r?\n\r?\n/);
+    text = events.pop() ?? '';
+    for (const event of events) {
+      for (const message of messagesOf(type, event)) pass(message);
+    }
+  }
+  for (const message of messagesOf(type, text)) pass(message);
+}
+
+/**
  * Starts passing messages. Resolves when the client closes its end (and
  * the session is ended on the app).
  */
@@ -216,21 +244,7 @@ export function startBridge(options: BridgeOptions): Promise<void> {
       if (response.status === 404) return gone();
       // An app without streams: sessions work as before.
       if (!response.ok || !response.body) return;
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let text = '';
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        text += decoder.decode(value, { stream: true });
-        const events = text.split(/\r?\n\r?\n/);
-        text = events.pop() ?? '';
-        for (const event of events) {
-          for (const message of messagesOf('text/event-stream', event)) {
-            send(message);
-          }
-        }
-      }
+      await passOn(response, send);
       gone();
     })().catch(gone);
   };
@@ -261,8 +275,11 @@ export function startBridge(options: BridgeOptions): Promise<void> {
     watch.unref?.();
   };
 
-  /** Passes one message on; a session that ended is opened again once. */
-  const forward = async (message: Message): Promise<Message[]> => {
+  /**
+   * Passes one message on, and what the app answers back as it comes; a
+   * session that ended is opened again once.
+   */
+  const forward = async (message: Message): Promise<void> => {
     let current = await ensure();
     let response = await post(message, current);
     if (response.status === 404) {
@@ -271,12 +288,9 @@ export function startBridge(options: BridgeOptions): Promise<void> {
       current = await ensure();
       response = await post(message, current);
     }
-    if (response.status === 202 || response.status === 204) return [];
+    if (response.status === 202 || response.status === 204) return;
     if (!response.ok) throw await refusal(response);
-    return messagesOf(
-      response.headers.get('content-type') ?? '',
-      await response.text(),
-    );
+    await passOn(response, send);
   };
 
   /** Without the app, a request that lists something gets an empty list. */
@@ -341,7 +355,7 @@ export function startBridge(options: BridgeOptions): Promise<void> {
     // Every session the bridge opens is already initialized.
     if (message.method === 'notifications/initialized') return;
     try {
-      for (const answer of await forward(message)) send(answer);
+      await forward(message);
     } catch (error) {
       if (!isRequest(message)) {
         log(`Dropped ${message.method ?? 'a reply'}: ${String(error)}`);
