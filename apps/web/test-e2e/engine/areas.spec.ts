@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { callTool, expect, stubPaper, test } from '../fixtures';
-import { colorsAt as outputColors } from './agent';
+import { output, colorsAt as outputColors } from './agent';
 
 /*
  * Area selections and clipping masks (docs/desktop-strategy.md F2). No
@@ -92,6 +92,33 @@ const use = (page: Page, args: Record<string, unknown>) =>
     },
     'auto',
   );
+
+test('Image › Crop cuts the canvas to the box round a selection; the layers stay on their pixels', async ({
+  page,
+}) => {
+  await canvas(page);
+  await shape(page, {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.5, 0.5, 0.25, 0.25),
+  });
+  // An ellipse's box: the window draws it to find where it is.
+  await select(page, { kind: 'ellipse', xy: [0.5, 0.5, 0.25, 0.25] });
+  const { data } = await use(page, { action: 'crop' });
+  expect(data).toMatchObject({ changed: true, did: 'Crop' });
+  const cropped = await output(page, [
+    [0.05, 0.05],
+    [0.5, 0.5],
+    [0.95, 0.95],
+  ]);
+  expect({ width: cropped.width, height: cropped.height }).toEqual({
+    width: 100,
+    height: 75,
+  });
+  // The red square, which was in that box, fills the canvas now.
+  for (const pixel of cropped.pixels)
+    expect(near(pixel.slice(0, 3), RED)).toBe(true);
+});
 
 test('a layer clipped by a hidden ellipse shows only inside it, until released', async ({
   page,
