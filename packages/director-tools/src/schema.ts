@@ -459,6 +459,10 @@ export const ParagraphStyleInput = {
     .optional()
     .describe('Hyphens in a row; 0 any.'),
   hyphenZone: z.number().min(0).max(1000).optional().describe('% of size.'),
+  hangPunctuation: z
+    .boolean()
+    .optional()
+    .describe('Punctuation hangs past the margins.'),
   composer: z
     .enum(TEXT_COMPOSERS)
     .optional()

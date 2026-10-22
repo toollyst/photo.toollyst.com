@@ -671,6 +671,7 @@ const CAPABILITIES: {
       'justify-all',
       'indentFirst',
       '"every-line"',
+      'hangPunctuation',
     ],
   },
   {
@@ -1374,7 +1375,7 @@ describe('every engine layer', () => {
     // Text's own folds (only its page): the paragraph, OpenType, area
     // type, type on a path, vertical type and its ranges.
     const textTopicOf = (key: string) =>
-      /^(wordSpacing|letterSpacing(Min|Desired|Max)|glyphScaling|hyphen)|^(tabStops|composer)$/.test(
+      /^(wordSpacing|letterSpacing(Min|Desired|Max)|glyphScaling|hyphen)|^(tabStops|composer|hangPunctuation)$/.test(
         key,
       )
         ? 'paragraph'

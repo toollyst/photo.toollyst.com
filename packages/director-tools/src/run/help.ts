@@ -224,10 +224,11 @@ const FOLDS: Fold[] = [
       'hyphenLanguage',
       'tabStops',
       'composer',
+      'hangPunctuation',
     ],
     names:
-      'wordSpacing…, letterSpacing…, glyphScaling…, hyphen…, tabStops, composer',
-    what: 'justification, hyphenation, tab stops, composer',
+      'wordSpacing…, letterSpacing…, glyphScaling…, hyphen…, tabStops, composer, hangPunctuation',
+    what: 'justification, hyphenation, tab stops, composer, hanging',
     intro:
       'Text’s justification, hyphenation and tab stops (Photoshop’s Paragraph panel), on the layer or a paragraph (photo.textStyle):',
   },
