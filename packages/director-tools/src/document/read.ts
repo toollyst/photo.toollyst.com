@@ -134,6 +134,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'replace-contents': 'layer',
   'symbol-overrides': 'set_values',
   'break-instance': 'layer',
+  'nine-slice': 'set_values',
   'straighten-warp': 'reshape',
   'sky-replacement': 'replace_sky',
   'text-wrap': 'layer',

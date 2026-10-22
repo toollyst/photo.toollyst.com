@@ -121,3 +121,49 @@ test('each instance recolors its original alone, the rest follows', async ({
   await setValues(page, blue.stepId as string, { overrides: [] });
   expect((await colorsAt(page, [[0.56, 0.06]]))[0]).toEqual([255, 0, 0]);
 });
+
+test('9-slice guides keep a scaled instance’s corners their size', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  // A blue box in a 10 px red frame, 40 px across at the top left.
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0, 0, 0.2, 0.2),
+  });
+  await addLayer(
+    page,
+    'layer:shape',
+    { shape: 'rect', fill: '#0000ff', placement: box(0.05, 0.05, 0.1, 0.1) },
+    layerId as string,
+  );
+  await call(page, 'set_hidden', { photoId: null, id: layerId, hidden: true });
+  // Four times as wide, lower down: the frame from x 0 to 160, y 100 to 140.
+  const instance = await addLayer(page, 'layer:instance', {
+    of: layerId,
+    placement: box(0, 0.5, 4, 1),
+  });
+  // Points inside the frame's sides as it would be without 9-slice.
+  const points: [number, number][] = [
+    [0.1, 0.6],
+    [0.725, 0.6],
+    [0.025, 0.6],
+    [0.775, 0.6],
+  ];
+  expect(await colorsAt(page, points)).toEqual([
+    [255, 0, 0],
+    [255, 0, 0],
+    [255, 0, 0],
+    [255, 0, 0],
+  ]);
+  await setValues(page, instance.stepId as string, { nineSlice: true });
+  // The sides stay 10 px: the middle took the rest.
+  expect(await colorsAt(page, points)).toEqual([
+    [0, 0, 255],
+    [0, 0, 255],
+    [255, 0, 0],
+    [255, 0, 0],
+  ]);
+});

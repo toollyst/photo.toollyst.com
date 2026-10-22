@@ -124,6 +124,11 @@ const CAPABILITIES: {
     tool: 'set_values',
     names: ['values', 'props'],
   },
+  {
+    what: 'keep a scaled instance’s corners their size (9-slice scaling: its nineSlice and slices)',
+    tool: 'set_values',
+    names: ['values', 'props'],
+  },
   { what: 'hide and show', tool: 'set_hidden', names: ['hidden'] },
   { what: 'remove', tool: 'remove' },
   { what: 'move up and down', tool: 'move', names: ['"up"', '"down"'] },
