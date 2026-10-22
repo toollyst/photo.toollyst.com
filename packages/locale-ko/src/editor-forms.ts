@@ -183,4 +183,5 @@ export const editorForms: Messages = {
   'Space before': '단락 앞 공백',
   'Space after': '단락 뒤 공백',
   Composer: '컴포저',
+  'Roman hanging punctuation': '문장 부호 내어 걸기',
 };

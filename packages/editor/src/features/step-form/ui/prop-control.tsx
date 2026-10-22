@@ -590,6 +590,7 @@ const RUN_LABELS: [keyof RunStyle, string][] = [
   ['spaceBefore', msg('Space before')],
   ['spaceAfter', msg('Space after')],
   ['composer', msg('Composer')],
+  ['hangPunctuation', msg('Roman hanging punctuation')],
   ...(
     [
       'hyphenate',
