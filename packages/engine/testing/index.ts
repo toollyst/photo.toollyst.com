@@ -188,11 +188,13 @@ export const keptFiles = (model: ModelEntry): KeptFile[] =>
 /** The face model's file as kept on the device. */
 export const keptFaceModel = keptFiles(FACE_LANDMARKER)[0];
 
+/** The models an item may run with, the one it uses first. */
+export const itemModels = (item: string): readonly ModelEntry[] =>
+  MODEL_ITEMS.find((each) => each.id === item)?.models ?? [];
+
 /** Every model an item may run with, kept, so any device finds its own. */
 export const keptItem = (item: string): KeptFile[] =>
-  (MODEL_ITEMS.find((each) => each.id === item)?.models ?? []).flatMap(
-    keptFiles,
-  );
+  itemModels(item).flatMap(keptFiles);
 
 /**
  * A printer's profile file, as a print shop would hand one over, made in
