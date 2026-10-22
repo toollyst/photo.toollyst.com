@@ -34,6 +34,11 @@ export type CharacterStyle = {
   script?: 'normal' | 'superscript' | 'subscript';
   /** Each letter turned about its middle, degrees counterclockwise (Illustrator's Character Rotation). */
   rotation?: number;
+  /**
+   * Moved along the line from where it is set, a share of its size (%);
+   * the letters after it stay where they are (Illustrator's Touch Type).
+   */
+  nudge?: number;
   /** OpenType on these letters (Illustrator's OpenType panel), as the layer's own settings. */
   ligatures?: (typeof TEXT_LIGATURES)[number];
   figures?: (typeof TEXT_FIGURES)[number];
@@ -202,6 +207,7 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   italic: boolean,
   script: oneOf(['normal', 'superscript', 'subscript'] as const),
   rotation: number(-360, 360),
+  nudge: number(-1000, 1000),
   ligatures: oneOf(TEXT_LIGATURES),
   figures: oneOf(TEXT_FIGURES),
   alternates: oneOf(TEXT_ALTERNATES),

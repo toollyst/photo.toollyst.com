@@ -68,6 +68,8 @@ export type RichStyle = {
   strikethrough: boolean;
   /** Each letter turned about its middle, radians counterclockwise; 0 when not. */
   turn: number;
+  /** How far its letters are moved along the line, per pixel of the layer's text size; the rest stay. */
+  nudge: number;
   /** No Break: its words stay on one line. */
   noBreak: boolean;
 };
@@ -172,6 +174,7 @@ function styleOf(props: Props, run: RunStyle): RichStyle {
     underline: run.underline === true,
     strikethrough: run.strikethrough === true,
     turn: ((run.rotation ?? 0) * Math.PI) / 180,
+    nudge: (scale * (run.nudge ?? 0)) / 100,
     noBreak: run.noBreak === true,
   };
 }

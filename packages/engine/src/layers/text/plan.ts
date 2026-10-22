@@ -289,6 +289,8 @@ type PathRun = {
   turn?: number;
   /** Its letters' size, in pixels. */
   size?: number;
+  /** Its letters moved along the path, in pixels; the rest stay. */
+  nudge?: number;
 };
 
 /** Text set along its path, one letter at a time, in its box. */
@@ -329,6 +331,7 @@ function planOnPath(
         shift: px * style.rise,
         linear: style.linear,
         ...(style.turn ? { turn: style.turn, size } : {}),
+        ...(style.nudge ? { nudge: px * style.nudge } : {}),
       };
     });
   } else {
@@ -413,11 +416,12 @@ function planOnPath(
     }
     const m = pathLinear(props.pathEffect, point.angle, away);
     const { shift } = run;
+    const nudge = run.nudge ?? 0;
     // From the letter's middle on the path back to where its baseline starts, raised by the shift.
     const letter: PlannedPiece = {
       text: char,
-      x: point.x - m[0] * (width / 2) - m[2] * shift,
-      y: point.y - m[1] * (width / 2) - m[3] * shift,
+      x: point.x - m[0] * (width / 2 - nudge) - m[2] * shift,
+      y: point.y - m[1] * (width / 2 - nudge) - m[3] * shift,
       m: run.linear === UPRIGHT ? m : compose(m, run.linear),
       ...(run.s !== undefined ? { s: run.s } : {}),
     };
@@ -582,7 +586,9 @@ function richPieces(
       const s = piece.style;
       const blank = !piece.text.trim();
       if (!vertical) {
-        const x = rect.x + line.start + piece.at;
+        const set = rect.x + line.start + piece.at;
+        // Touch Type moves the letters, not their underline or leader.
+        const x = set + px * style.nudge;
         const y = rect.y + line.across - rise;
         if (!blank && style.turn) {
           // Turned letters, each about its own middle.
@@ -625,7 +631,7 @@ function richPieces(
           if (count > 0) {
             pieces.push({
               text: piece.leader.repeat(count),
-              x: x + piece.width - count * each,
+              x: set + piece.width - count * each,
               y,
               m: style.linear,
               s,
@@ -634,7 +640,7 @@ function richPieces(
         }
         const bar = (at: number) =>
           rules.push({
-            x,
+            x: set,
             y: y + at - (size * RULE) / 2,
             width: piece.width,
             height: size * RULE,
@@ -652,7 +658,8 @@ function richPieces(
         (measure.styled?.(style.props) ?? measure).baseline?.(size) ??
         size * 0.8;
       const spacing = (size * Number(style.props.letterSpacing ?? 0)) / 100;
-      let y = top;
+      // Touch Type moves the letters down the column, not their rule.
+      let y = top + px * style.nudge;
       if (!blank) {
         for (const part of columnParts(
           piece.text,

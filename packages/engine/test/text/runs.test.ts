@@ -234,6 +234,20 @@ describe('styled text', () => {
     expect(middle(c).y).toBeCloseTo(a.y - 17.5);
   });
 
+  it('moves a touched letter along the line, the letters after it staying (Touch Type)', () => {
+    const made = plan({
+      text: 'abc',
+      runs: [{ start: 1, end: 2, nudge: 40, underline: true }],
+    });
+    const [a, b, c] = made.pieces ?? [];
+    // Each letter 25 px at 50 px: b is moved 40% of 50 px, c is not.
+    expect(b.x - a.x).toBeCloseTo(25 + 20);
+    expect(c.x - a.x).toBeCloseTo(50);
+    expect(b.y).toBeCloseTo(a.y);
+    // Its underline stays under where it is set.
+    expect(made.rules?.[0]).toMatchObject({ x: a.x + 25, width: 25 });
+  });
+
   it('sets styled letters along a path, each its own size', () => {
     const made = plan({
       text: 'ab',
