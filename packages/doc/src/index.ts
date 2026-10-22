@@ -384,6 +384,8 @@ export {
   type Flow,
   type FlowProblem,
   fillFlow,
+  type GenerateJob,
+  type GenerateMade,
   isFlowProblem,
   maskFlow,
   type PhotoPorts,
@@ -422,6 +424,14 @@ export {
   type ShaperInput,
   shaperFlow,
 } from './freehand';
+export {
+  addVariants,
+  GENERATED_TOOL,
+  type GenerateInput,
+  generatedName,
+  generativeFillFlow,
+  pickVariant,
+} from './generative';
 export {
   geotagItems,
   MAX_TRACK_POINTS,
