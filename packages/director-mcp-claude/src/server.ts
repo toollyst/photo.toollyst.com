@@ -9,7 +9,7 @@ const token = process.env.TOOLLYST_PHOTO_TOKEN;
 
 if (!url || !token) {
   process.stderr.write(
-    'Set TOOLLYST_PHOTO_URL and TOOLLYST_PHOTO_TOKEN. Install the extension from Toollyst Photo (Connections).\n',
+    'Set TOOLLYST_PHOTO_URL and TOOLLYST_PHOTO_TOKEN. Install the extension from Toollyst Photo (Settings › AI).\n',
   );
   process.exit(1);
 }

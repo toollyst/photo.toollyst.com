@@ -45,7 +45,7 @@ export const NOT_RUNNING =
 
 /** What the person reads when the app no longer knows the token. */
 export const NOT_PAIRED =
-  'Toollyst Photo no longer knows this extension (it was removed in Connections). In Toollyst Photo, open Connections, add Claude Desktop again and click Install in Claude Desktop.';
+  'Toollyst Photo no longer knows this extension (it was removed in Settings › AI). In Toollyst Photo, open Settings › AI, add Claude Desktop again and click Install in Claude Desktop.';
 
 /** A JSON-RPC error code for the server being away (implementation-defined range). */
 const UNAVAILABLE = -32000;

@@ -49,11 +49,11 @@ export function extensionManifest({
     display_name: 'Toollyst Photo',
     version,
     description:
-      'Edit the photos and designs open in the Toollyst Photo app: layers, tools, recipes, ready-made layers and exports.',
+      'Edit the photos and designs open in the Toollyst Photo app: layers, selections, retouching, text, vectors and exports.',
     long_description:
-      'Connects Claude to the Toollyst Photo app on this computer. Claude reads the open photos, adds layers and tools, and exports files. What it may do (look only, propose changes you accept, or change directly) is set in the app, under Connections. Pictures go to Claude only when it asks to look. The app must be open.',
+      'Connects Claude to the Toollyst Photo app on this computer. Claude reads the open photos, adds and changes layers, and exports files. What it may do (look only, propose changes you accept, or change directly) is set in the app, in Settings › AI. Pictures go to Claude only when it asks to look. The app must be open.',
     author: { name: 'Toollyst', url: 'https://photo.toollyst.com' },
-    homepage: 'https://photo.toollyst.com/desktop',
+    homepage: 'https://photo.toollyst.com',
     server: {
       type: 'node',
       entry_point: 'server/index.js',
