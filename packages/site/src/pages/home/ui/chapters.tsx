@@ -115,19 +115,22 @@ function WatchLink({
  * What a featured sample was asked for, said before it so its steps read as
  * the way there, and the way to its replay, on a card of glass. On wider
  * pages it floats over the picture's corner (the parent places it: `relative`);
- * on a phone it sits above. Without `request` (its replay shows the request
- * itself), only how long it took and the way to the replay.
+ * on a phone it sits above, and always does without `floating` (over a short
+ * picture it would hide too much of it). Without `request` (its replay shows
+ * the request itself), only how long it took and the way to the replay.
  */
 export function FeatureCaption({
   t,
   locale,
   sample,
   request = true,
+  floating = true,
 }: {
   t: Translate;
   locale: Locale;
   sample: Sample;
   request?: boolean;
+  floating?: boolean;
 }) {
   const meta = (
     <p className="mr-auto font-mono text-xs whitespace-nowrap text-muted-foreground">
@@ -146,7 +149,8 @@ export function FeatureCaption({
     <div
       className={cn(
         'grid max-w-md min-w-0 gap-4 rounded-2xl border bg-background/85 p-5 shadow-[0_24px_60px_-28px_rgb(0_0_0/45%)] backdrop-blur-xl',
-        'md:absolute md:top-6 md:left-6 md:z-10 lg:top-10 lg:-left-6',
+        floating &&
+          'md:absolute md:top-6 md:left-6 md:z-10 lg:top-10 lg:-left-6',
       )}
     >
       <RequestCard sample={sample} className="text-[15px] leading-snug" />

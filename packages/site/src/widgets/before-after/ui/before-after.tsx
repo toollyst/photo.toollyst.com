@@ -4,7 +4,7 @@ import { Image } from '@photo/editor/host';
 import { useT } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
 import { ChevronsLeftRightIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 
 import { compareImages, type Sample } from '../../../entities/sample';
 
@@ -18,16 +18,21 @@ const ease = (x: number) => (1 - Math.cos(Math.PI * x)) / 2;
 
 /**
  * A sample before and after: the photo as it was opened under the finished
- * one (of several photos, one of them), a handle between them to drag (a slider underneath, so keys and
- * readers move it too). The first time most of it is in view the handle
+ * one (of several photos, one of them; with `sheets`, all of them side by
+ * side), a handle between them to drag (a slider underneath, so keys and
+ * readers move it too). Its own steps show whole, in the sample's shape;
+ * its own pair of one photo fills the frame the page gives it. The first time most of it is in view the handle
  * sweeps once to each side and back, unless it was touched first or motion
  * is reduced.
  */
 export function BeforeAfter({
   sample,
+  sheets = false,
   className,
 }: {
   sample: Sample;
+  /** The first and finished pictures, though it has its own pair of one photo. */
+  sheets?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -63,7 +68,8 @@ export function BeforeAfter({
     };
   }, []);
 
-  const { before, after } = compareImages(sample);
+  const { before, after } = compareImages(sample, sheets);
+  const steps = sheets || !sample.compare;
   return (
     <div
       ref={box}
@@ -71,9 +77,17 @@ export function BeforeAfter({
         touched.current = true;
       }}
       className={cn(
-        'relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-muted md:aspect-[16/10]',
+        'relative w-full overflow-hidden rounded-2xl bg-muted',
+        steps ? 'aspect-(--ratio)' : 'aspect-[4/3] md:aspect-[16/10]',
         className,
       )}
+      style={
+        steps
+          ? ({
+              '--ratio': `${sample.width} / ${sample.height}`,
+            } as CSSProperties)
+          : undefined
+      }
     >
       <Image
         src={after}

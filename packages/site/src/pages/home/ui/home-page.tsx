@@ -88,7 +88,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const t = translatorFor(locale);
   const ad = sampleById('product-ad') ?? SAMPLES[0];
   const house = sampleById('dusk-house') ?? SAMPLES[0];
-  const retouch = sampleById('beauty-retouch') ?? SAMPLES[0];
+  const crowd = sampleById('eiffel-crowd') ?? SAMPLES[0];
   const brand = sampleById('noodle-brand') ?? SAMPLES[0];
   const shop = sampleById('shop-listing') ?? SAMPLES[0];
   return (
@@ -222,13 +222,10 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             )}
           >
             <div className="site-rise relative grid gap-4 md:block">
-              <FeatureCaption t={t} locale={locale} sample={retouch} />
-              <BeforeAfter
-                sample={retouch}
-                className="rounded-3xl md:aspect-[16/9]"
-              />
+              <FeatureCaption t={t} locale={locale} sample={crowd} />
+              <BeforeAfter sample={crowd} className="rounded-3xl" />
             </div>
-            <SampleStrip samples={othersOf('photo', retouch)} />
+            <SampleStrip samples={othersOf('photo', crowd)} />
           </Chapter>
 
           <Chapter
@@ -259,12 +256,14 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               'Copy a look, match the light, lay them out together. Synced settings, done for you, and still yours to adjust.',
             )}
           >
-            <div className="site-rise relative grid gap-4 md:block">
-              <FeatureCaption t={t} locale={locale} sample={shop} />
-              <BeforeAfter
+            <div className="site-rise grid grid-cols-1 gap-6">
+              <FeatureCaption
+                t={t}
+                locale={locale}
                 sample={shop}
-                className="rounded-3xl md:aspect-[16/9]"
+                floating={false}
               />
+              <BeforeAfter sample={shop} sheets className="rounded-3xl" />
             </div>
             <SampleStrip samples={othersOf('photos', shop)} />
           </Chapter>

@@ -13,11 +13,16 @@ export const stepImage = (sample: Sample, index: number): string =>
 export const finalImage = (sample: Sample): string =>
   stepImage(sample, sample.steps.length - 1);
 
-/** One photo as it was and as it came out, the same photo at the same size. */
+/**
+ * One photo as it was and as it came out, the same photo at the same size.
+ * With `sheets` (or without its own pair), the first and the finished
+ * picture: of several photos, all of them side by side.
+ */
 export const compareImages = (
   sample: Sample,
+  sheets = false,
 ): { before: string; after: string } =>
-  sample.compare
+  sample.compare && !sheets
     ? {
         before: assetUrl(`photo/replays/${sample.id}/before.webp`),
         after: assetUrl(`photo/replays/${sample.id}/after.webp`),

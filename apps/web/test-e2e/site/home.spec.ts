@@ -315,3 +315,39 @@ test('the two ways’ pictures of the app follow the page’s theme', async ({
     expect(light, scheme).toBe(scheme === 'light');
   }
 });
+
+test('each chapter compares whole pictures, in their own shape', async ({
+  page,
+}) => {
+  await page.goto('/');
+  // Photos: the people cleared off the path, the tower whole.
+  const photos = page.getByRole('region', {
+    name: 'Retouch, relight, remove. Just ask.',
+  });
+  await expect(
+    photos.getByRole('img', { name: /, before$/ }).first(),
+  ).toHaveAttribute('src', /eiffel-crowd\/01\.webp/);
+  // Many photos: every shot, first on the table and then all matched.
+  const many = page.getByRole('region', {
+    name: 'One look across every shot.',
+  });
+  await expect(many.getByRole('img', { name: /, before$/ })).toHaveAttribute(
+    'src',
+    /shop-listing\/01\.webp/,
+  );
+  await expect(many.getByRole('img', { name: /, after$/ })).toHaveAttribute(
+    'src',
+    /shop-listing\/09\.webp/,
+  );
+  for (const [chapter, ratio] of [
+    [photos, 1080 / 720],
+    [many, 2160 / 720],
+  ] as const) {
+    const frame = await chapter
+      .getByRole('slider', { name: 'Before and after' })
+      .locator('..')
+      .boundingBox();
+    if (!frame) throw new Error('no frame');
+    expect(frame.width / frame.height).toBeCloseTo(ratio, 1);
+  }
+});
