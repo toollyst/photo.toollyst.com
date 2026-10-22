@@ -584,6 +584,11 @@ const CAPABILITIES: {
     names: ['"generate"', 'prompt', 'count'],
   },
   {
+    what: "Generate Image's Reference Image: open photos it follows",
+    tool: 'retouch',
+    names: ['references'],
+  },
+  {
     what: 'Content-Aware Fill or Move of the selection',
     tool: 'retouch',
     names: ['the selection'],

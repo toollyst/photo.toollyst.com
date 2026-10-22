@@ -206,5 +206,46 @@ test('fills the selection, the canvas or its new space with what the model makes
   await expect(
     generator.getByRole('button', { name: 'Stop the generator' }),
   ).toBeDisabled();
+
+  // Reference Image: another open photo, green, shown to the model (the
+  // stand-in answers with it), as it is now.
+  const wallId = (
+    (await agent.callTool('list_photos', {})).structuredContent as {
+      editing: string;
+    }
+  ).editing;
+  const green = (
+    await agent.callTool('new_canvas', {
+      width: 300,
+      height: 200,
+      background: '#20a040',
+    })
+  ).structuredContent as { photoId: string };
+  const followed = await agent.callTool(
+    'retouch',
+    generate({
+      photoId: wallId,
+      prompt: 'a sky like this',
+      references: [green.photoId],
+    }),
+  );
+  expect(followed.isError, JSON.stringify(followed.content)).toBeFalsy();
+  const like = (
+    await agent.callTool('sample', {
+      photoId: wallId,
+      points: [{ x: 0.5, y: 0.5 }],
+      size: null,
+      region: null,
+      upTo: null,
+    })
+  ).structuredContent as { samples: { hex: string }[] };
+  expect(like.samples[0].hex).toBe('#20a040');
+  const unknown = await agent.callTool(
+    'retouch',
+    generate({ photoId: wallId, prompt: 'x', references: ['nope'] }),
+  );
+  expect(JSON.stringify(unknown.content)).toContain(
+    'nope is not an open photo',
+  );
   await agent.close();
 });

@@ -117,14 +117,40 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
             .max(4)
             .nullish()
             .describe('generate: variations (1).'),
+          references: z
+            .array(z.string())
+            .max(4)
+            .nullish()
+            .describe(
+              'generate: open photos whose look and content it follows (Reference Image); not kept, give them again for more.',
+            ),
         })
         .describe('How and where.'),
       run: async (
-        { photoId, kind, strokes, box, by, stepId, plane, prompt, count },
+        {
+          photoId,
+          kind,
+          strokes,
+          box,
+          by,
+          stepId,
+          plane,
+          prompt,
+          count,
+          references,
+        },
         context,
       ) => {
         if (kind === 'generate') {
-          const { photo: view } = photoOf(deps, context, photoId);
+          const { photo: view, others } = photoOf(deps, context, photoId);
+          const missing = (references ?? []).find(
+            (id) => id !== view.id && !others.includes(id),
+          );
+          if (missing) {
+            throw new Error(
+              `${missing} is not an open photo: open_image it, then give its id.`,
+            );
+          }
           const ready = preparedOr(
             await generativeFillFlow(
               view.document,
@@ -133,6 +159,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
                 count: count ?? 1,
                 seed: Math.floor(Math.random() * 2 ** 31),
                 stepId: stepId ?? undefined,
+                references: references ?? undefined,
               },
               deps.ports(context, view.id),
             ),
