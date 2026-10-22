@@ -53,7 +53,7 @@ export {
   type ToolInfo,
   type ToolResult,
 } from './protocol';
-export { plainJsonSchema, undescribedFields } from './schema';
+export { plainJsonSchema, undescribedFields, withNulls } from './schema';
 export {
   type CallOutcome,
   type CallRecord,

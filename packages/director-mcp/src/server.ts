@@ -21,6 +21,7 @@ import {
   type ToolInfo,
   type ToolResult,
 } from './protocol';
+import { withNulls } from './schema';
 import {
   anySignal,
   CanceledError,
@@ -425,7 +426,7 @@ class Connection implements DirectorConnection {
         ),
       );
     }
-    const parsed = tool.input.safeParse(input);
+    const parsed = tool.input.safeParse(withNulls(tool.input, input));
     if (!parsed.success) {
       const issues = parsed.error.issues
         .map(

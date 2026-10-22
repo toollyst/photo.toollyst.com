@@ -99,25 +99,6 @@ const MAX_LOG_LINES = 40;
 const MAX_LOG_LINE = 400;
 const MAX_CHANGES = 40;
 
-/** A tool's input with the fields that may be null and were left out set to null. */
-function withNulls(found: Tool, args: JsonValue): JsonValue {
-  const input = found.input;
-  if (
-    !(input instanceof z.ZodObject) ||
-    typeof args !== 'object' ||
-    args === null ||
-    Array.isArray(args)
-  ) {
-    return args;
-  }
-  const filled: JsonObject = { ...args };
-  for (const [key, field] of Object.entries(input.shape)) {
-    if (key in filled) continue;
-    if ((field as z.ZodType).safeParse(null).success) filled[key] = null;
-  }
-  return filled;
-}
-
 /**
  * Ids as a script often passes them: the result of the call that made the
  * thing (`const c = await photo.newCanvas(…)`, then `photoId: c`) stands
@@ -277,14 +258,10 @@ export function createRunProvider(
           );
         }
         calls += 1;
-        const result = await context.call(
-          name,
-          withNulls(found, withIds(args ?? {})),
-          {
-            meta: { [RUN_META]: runId },
-            signal: stop.signal,
-          },
-        );
+        const result = await context.call(name, withIds(args ?? {}), {
+          meta: { [RUN_META]: runId },
+          signal: stop.signal,
+        });
         if (result.isError) {
           failed += 1;
           throw new Error(stopped ? STOPPED : textOf(result));

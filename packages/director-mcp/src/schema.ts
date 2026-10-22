@@ -183,3 +183,55 @@ export function undescribedFields(schema: JsonObject): string[] {
   walk(schema as Node, '');
   return [...new Set(missing)];
 }
+
+/** What a wrapper (optional, nullable, default, pipe) holds, or null. */
+function innerOf(schema: z.ZodType): z.ZodType | null {
+  if (
+    schema instanceof z.ZodOptional ||
+    schema instanceof z.ZodNullable ||
+    schema instanceof z.ZodDefault ||
+    schema instanceof z.ZodReadonly
+  ) {
+    return schema.unwrap() as z.ZodType;
+  }
+  if (schema instanceof z.ZodPipe) return schema.in as z.ZodType;
+  if (schema instanceof z.ZodLazy) return schema.unwrap() as z.ZodType;
+  return null;
+}
+
+/**
+ * A value with every field that takes null and was left out set to null,
+ * at any depth (a stroke's `from`). A listed schema says such a field must
+ * be given, for providers that want every field; a field that takes null
+ * may be left out all the same, as the lookups say (`from?`).
+ */
+export function withNulls(schema: z.ZodType, value: unknown): unknown {
+  const inner = innerOf(schema);
+  if (inner) return value === null ? value : withNulls(inner, value);
+  if (schema instanceof z.ZodArray && Array.isArray(value)) {
+    return value.map((each) => withNulls(schema.element as z.ZodType, each));
+  }
+  if (
+    schema instanceof z.ZodObject &&
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value)
+  ) {
+    const given = value as Record<string, unknown>;
+    const filled: Record<string, unknown> = { ...given };
+    for (const [key, field] of Object.entries(schema.shape)) {
+      const each = field as z.ZodType;
+      if (key in given) filled[key] = withNulls(each, given[key]);
+      else if (each.safeParse(null).success) filled[key] = null;
+    }
+    return filled;
+  }
+  if (schema instanceof z.ZodUnion && value !== null) {
+    // The first object it could be fills it; the union then checks it.
+    for (const option of schema.options as z.ZodType[]) {
+      const filled = withNulls(option, value);
+      if (option.safeParse(filled).success) return filled;
+    }
+  }
+  return value;
+}

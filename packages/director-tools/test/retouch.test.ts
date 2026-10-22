@@ -171,6 +171,26 @@ describe('retouching', () => {
     });
   });
 
+  test('a field that takes null may be left out, at any depth, as help says', async () => {
+    // As an agent wrote them in a script (bench, 2026-10-22): help shows
+    // `from?` and `color?`, and the calls failed for leaving them out.
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    const { data } = await call('run', {
+      code: `return await photo.retouch({ kind: "spot", strokes: [{ points: [0.3, 0.3], size: 2 }] });`,
+    });
+    expect(JSON.stringify(data)).not.toContain('error');
+    const [spot] = stepsOf(window);
+    expect(spot.toolId).toBe('layer:heal');
+    const changed = await call('run', {
+      code: `return await photo.setValues({ stepId: ${JSON.stringify(spot.id)}, values: { strokes: [{ points: [0.6, 0.6], size: 8, erase: false }] } });`,
+    });
+    expect(JSON.stringify(changed.data)).not.toContain('error');
+    expect(stepsOf(window)[0].values.strokes).toMatchObject([
+      { points: [0.6, 0.6], size: 8 },
+    ]);
+  });
+
   test('says what is missing or does not fit', async () => {
     const window = createMemoryWindow();
     const { call } = await connectAgent(window);

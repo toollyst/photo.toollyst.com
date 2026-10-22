@@ -2,6 +2,7 @@
 // checked against the engine layer's spec before anything is worked out:
 // what does not fit is said, field by field.
 
+import { withNulls } from '@photo/director-mcp';
 import { type AnyTool, type FormValues, propAt } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
@@ -43,7 +44,7 @@ export function checked(tool: AnyTool, values: FormValues | null): FormValues {
       continue;
     }
     if (value === null) continue;
-    const parsed = field.safeParse(value);
+    const parsed = field.safeParse(withNulls(field, value));
     if (parsed.success) out[key] = parsed.data;
     else {
       for (const issue of parsed.error.issues) {
@@ -84,7 +85,7 @@ export function checkedProps(
       problems.push(`- ${path}: this prop is set by the editor, not here.`);
       continue;
     }
-    const parsed = input.safeParse(value);
+    const parsed = input.safeParse(withNulls(input, value));
     if (parsed.success) out.push([path, parsed.data]);
     else {
       for (const issue of parsed.error.issues) {

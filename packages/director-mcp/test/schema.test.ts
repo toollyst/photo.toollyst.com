@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import type { JsonObject } from '../src/protocol';
 
-import { plainJsonSchema, undescribedFields } from '../src/schema';
+import { plainJsonSchema, undescribedFields, withNulls } from '../src/schema';
 
 describe('plainJsonSchema', () => {
   const Image = z
@@ -67,5 +67,38 @@ describe('plainJsonSchema', () => {
       }),
     );
     expect(undescribedFields(bare)).toEqual(['.a.x', '.list.y']);
+  });
+});
+
+describe('withNulls', () => {
+  test('sets a left-out field that takes null to null, at any depth', () => {
+    const stroke = z.object({
+      points: z.array(z.number()),
+      from: z.array(z.number()).nullable(),
+      brush: z
+        .object({ size: z.number(), soft: z.number().nullable() })
+        .nullable(),
+    });
+    const input = z.object({
+      kind: z.string(),
+      strokes: z.array(stroke).nullable(),
+      box: z.array(z.number()).nullable(),
+    });
+    const given = {
+      kind: 'spot',
+      strokes: [{ points: [0.3, 0.3] }, { points: [0], brush: { size: 2 } }],
+    };
+    expect(withNulls(input, given)).toEqual({
+      kind: 'spot',
+      strokes: [
+        { points: [0.3, 0.3], from: null, brush: null },
+        { points: [0], from: null, brush: { size: 2, soft: null } },
+      ],
+      box: null,
+    });
+    expect(input.safeParse(withNulls(input, given)).success).toBe(true);
+    // What must be given still must: only null is filled in.
+    expect(input.safeParse(withNulls(input, {})).success).toBe(false);
+    expect(withNulls(input, null)).toBeNull();
   });
 });
