@@ -242,8 +242,19 @@ function signature(tool: Tool, short = false): string {
   const all = argumentNames(tool);
   const names = short ? all.filter((name) => name !== 'photoId?') : all;
   const mark = names.length < all.length ? '*' : '';
-  return `${camel(tool.name)}${mark}(${names.length ? `{ ${names.join(', ')} }` : ''})`;
+  // Short: what must be given and the first few that may; help has the rest.
+  let optional = 0;
+  const shown = short
+    ? names.filter(
+        (name) => !name.endsWith('?') || ++optional <= SHORT_OPTIONAL,
+      )
+    : names;
+  const shortened = shown.length < names.length ? [...shown, '…'] : shown;
+  return `${camel(tool.name)}${mark}(${shortened.length ? `{ ${shortened.join(', ')} }` : ''})`;
 }
+
+/** How many optional arguments a method's line in the index names. */
+const SHORT_OPTIONAL = 3;
 
 /** What only some connections may call, said on the method. */
 const NEEDS: Record<string, string> = {
@@ -265,7 +276,7 @@ export function methodHelp(tool: Tool): string {
  */
 export function sdkIndex(tools: readonly Tool[]): string {
   return [
-    'In run, `photo` has a method per tool below: one object in (? optional), its JSON result out, errors thrown. photo.call(name, args) calls a tool by its snake_case name; * also takes photoId? (default: the photo being edited). Pictures and files come only from render_photo, export and capture_window called as tools.',
+    'In run, `photo` has a method per tool below: one object in (? optional, … more), its JSON result out, errors thrown. photo.call(name, args) calls a tool by its snake_case name; * also takes photoId? (default: the photo being edited). Pictures and files come only from render_photo, export and capture_window called as tools.',
     'help("<method>") gives its exact arguments; help("elements" | "layers") what can be added; help("layer:<kind>") the fields add_layer and set_values take, with defaults; help("<words>") searches all of it.',
     ...scriptTools(tools).map(
       (each) =>
