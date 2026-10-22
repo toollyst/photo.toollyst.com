@@ -1,9 +1,7 @@
+import { MAX_CANVAS } from '../../core/geometry';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { ANCHOR_OPTIONS } from '../options';
-
-/** The longest canvas side, in pixels. */
-export const MAX_CANVAS = 16384;
 
 export const canvas = defineLayer({
   kind: 'canvas',

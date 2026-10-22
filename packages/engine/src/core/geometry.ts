@@ -56,11 +56,14 @@ export function clampFreeRect(rect: Rect): Rect {
   };
 }
 
+/** The longest canvas side, in pixels. */
+export const MAX_CANVAS = 16384;
+
 /**
  * The thinnest a box may be, in parts of the image: a pixel of the largest
- * canvas (16 384), so a 1 px rule is drawn on any (RT-25).
+ * canvas, so a 1 px rule is drawn on any (RT-25).
  */
-export const MIN_PLACEMENT = 1 / 16384;
+export const MIN_PLACEMENT = 1 / MAX_CANVAS;
 
 /**
  * Keeps an overlay's box a sensible size, near the image, turned −180–180°.

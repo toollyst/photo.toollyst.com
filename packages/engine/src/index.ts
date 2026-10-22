@@ -265,6 +265,7 @@ export {
   clampRect,
   FULL_RECT,
   fitAspect,
+  MAX_CANVAS,
   MIN_PLACEMENT,
   parseAspect,
   pixelRect,
@@ -508,6 +509,7 @@ export {
   refitPlacement,
   SQUARE_CORNERS,
   squareToQuad,
+  unwarped,
   WARP_STYLES,
   type WarpStyle,
   warpPoint,
@@ -754,7 +756,6 @@ export {
   brushOf,
   threeDArtId,
 } from './layers/brushes';
-export { MAX_CANVAS } from './layers/canvas/spec';
 export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
 export {
   BLEND_MODES,
