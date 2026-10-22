@@ -182,4 +182,5 @@ export const editorForms: Messages = {
   Indents: '들여쓰기',
   'Space before': '단락 앞 공백',
   'Space after': '단락 뒤 공백',
+  Composer: '컴포저',
 };

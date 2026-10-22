@@ -589,6 +589,7 @@ const RUN_LABELS: [keyof RunStyle, string][] = [
   ['indentFirst', msg('Indents')],
   ['spaceBefore', msg('Space before')],
   ['spaceAfter', msg('Space after')],
+  ['composer', msg('Composer')],
   ...(
     [
       'hyphenate',
