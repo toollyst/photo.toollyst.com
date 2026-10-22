@@ -82,6 +82,10 @@ test('hovering Home’s cards and ways in moves nothing', async ({ page }) => {
   await editor(page);
   await topBar.getByRole('button', { name: 'Toollyst Photo' }).click();
   await expect(recent.getByRole('listitem')).toHaveCount(1);
+  // The site's wall of samples below drifts on its own; held still here.
+  await page.addStyleTag({
+    content: '.site-wall-row { animation-play-state: paused !important; }',
+  });
   await settle(page);
   const { problems } = await hoverEach(
     page,
