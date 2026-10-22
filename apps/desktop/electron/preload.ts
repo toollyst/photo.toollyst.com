@@ -61,6 +61,9 @@ const bridge: DesktopBridge = {
     generate: (task, request) =>
       ipcRenderer.invoke(CHANNELS.generator.generate, task, request),
     cancel: (task) => ipcRenderer.send(CHANNELS.generator.cancel, task),
+    status: () => ipcRenderer.invoke(CHANNELS.generator.status),
+    keepFor: (ms) => ipcRenderer.invoke(CHANNELS.generator.keepFor, ms),
+    stop: () => ipcRenderer.invoke(CHANNELS.generator.stop),
     onProgress(listener) {
       const handler = (_: unknown, task: number, done: number, total: number) =>
         listener(task, done, total);

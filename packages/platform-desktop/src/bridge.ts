@@ -4,6 +4,7 @@ import type {
   AppCommand,
   GenerateRequest,
   GeneratorModel,
+  GeneratorState,
   MenuItemWithKey,
   WindowPicture,
 } from '@photo/platform';
@@ -75,6 +76,9 @@ export type DesktopGenerator = {
   remove(model: GeneratorModel): Promise<void>;
   generate(task: number, request: GenerateRequest): Promise<Uint8Array[]>;
   cancel(task: number): void;
+  status(): Promise<GeneratorState>;
+  keepFor(ms: number): Promise<void>;
+  stop(): Promise<void>;
   onProgress(
     listener: (task: number, done: number, total: number) => void,
   ): () => void;

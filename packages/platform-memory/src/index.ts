@@ -21,7 +21,12 @@ import type {
   PhotoSources,
   Settings,
 } from '@photo/platform';
-import { byPath, inPickedFolder, openedFilesQueue } from '@photo/platform';
+import {
+  byPath,
+  GENERATOR_KEEP_MAX,
+  inPickedFolder,
+  openedFilesQueue,
+} from '@photo/platform';
 
 /** Settings kept in memory, for tests and for running without a platform. */
 export function createMemorySettings(): Settings {
@@ -481,6 +486,9 @@ export function createMemoryImageGenerator(
   const check = (signal?: AbortSignal) => {
     if (signal?.aborted) throw new Error('Stopped.');
   };
+  // "Up" from a picture made until stopped, unless kept for none.
+  let running = false;
+  let keepMs = 60_000;
   return {
     isKept: async (model: GeneratorModel) => kept.has(model.id),
     async download(model, onProgress, signal) {
@@ -499,10 +507,22 @@ export function createMemoryImageGenerator(
       if (!kept.has(request.model.id)) {
         throw new Error('The model is not on this device.');
       }
-      return Array.from({ length: request.count }, (_, index) => {
+      const made = Array.from({ length: request.count }, (_, index) => {
         onProgress?.(index + 1, request.count);
         return paint(request, index);
       });
+      running = keepMs > 0;
+      return made;
+    },
+    status: async () => ({ running, keepMs }),
+    async keepFor(ms) {
+      if (!Number.isInteger(ms) || ms < 0 || ms > GENERATOR_KEEP_MAX) {
+        throw new Error('Not a time the generator keeps.');
+      }
+      keepMs = ms;
+    },
+    stop: async () => {
+      running = false;
     },
   };
 }

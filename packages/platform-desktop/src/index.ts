@@ -81,6 +81,9 @@ export function createDesktopImageGenerator(
       task(onProgress, signal, (id) =>
         generator().generate(id, { ...request, model: plain(request.model) }),
       ),
+    status: () => generator().status(),
+    keepFor: (ms) => generator().keepFor(ms),
+    stop: () => generator().stop(),
   };
 }
 

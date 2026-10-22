@@ -362,6 +362,11 @@ function handleGenerator() {
   ipcMain.on(CHANNELS.generator.cancel, (_, task: number) =>
     tasks.get(task)?.abort(),
   );
+  ipcMain.handle(CHANNELS.generator.status, () => generator.status());
+  ipcMain.handle(CHANNELS.generator.keepFor, (_, ms: number) =>
+    generator.keepFor(ms),
+  );
+  ipcMain.handle(CHANNELS.generator.stop, () => generator.stop());
 }
 
 let main: BrowserWindow | null = null;

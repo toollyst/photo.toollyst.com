@@ -18,11 +18,13 @@ export type { AppCommand, AppMenu, MenuItemWithKey } from './app-menu';
 export type { DocumentFiles, DocumentPlace } from './document-files';
 export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
-export type {
-  GenerateRequest,
-  GeneratorFile,
-  GeneratorModel,
-  ImageGenerator,
+export {
+  GENERATOR_KEEP_MAX,
+  type GenerateRequest,
+  type GeneratorFile,
+  type GeneratorModel,
+  type GeneratorState,
+  type ImageGenerator,
 } from './image-generator';
 export type { InstalledFont, LocalFonts } from './local-fonts';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';

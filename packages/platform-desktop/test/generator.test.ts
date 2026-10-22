@@ -217,6 +217,15 @@ describe('the desktop generator', () => {
     delete process.env.SD_STAND_IN_LOG;
   });
 
+  it('keeps the time the person chose for the next time the app runs', async () => {
+    const { model, runtime, folder } = setUp('keep');
+    const first = createGeneratorHost({ folder, runtime, models: [model] });
+    expect(await first.status()).toEqual({ running: false, keepMs: 300_000 });
+    await first.keepFor(15 * 60_000);
+    const next = createGeneratorHost({ folder, runtime, models: [model] });
+    expect((await next.status()).keepMs).toBe(15 * 60_000);
+  });
+
   it('says why where there is no build for the system', async () => {
     const { model, folder } = setUp('none');
     const host = createGeneratorHost({

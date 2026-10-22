@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { GenerateRequest, GeneratorModel, ImageGenerator } from '../src';
+import {
+  GENERATOR_KEEP_MAX,
+  type GenerateRequest,
+  type GeneratorModel,
+  type ImageGenerator,
+} from '../src';
 
 /** A generator, the model it runs, and a picture (PNG) to fill in. */
 export type ImageGeneratorUnderTest = {
@@ -57,6 +62,27 @@ export function imageGeneratorContract(
       await generator.remove(model);
       expect(await generator.isKept(model)).toBe(false);
       await expect(generator.generate(request(under))).rejects.toThrow();
+    });
+
+    it('keeps its server up for the time set, and stops it when told', async () => {
+      const under = make();
+      const { generator, model } = under;
+      expect((await generator.status()).running).toBe(false);
+      await generator.download(model, () => undefined);
+      await generator.keepFor(5 * 60_000);
+      await generator.generate(request(under));
+      expect(await generator.status()).toEqual({
+        running: true,
+        keepMs: 5 * 60_000,
+      });
+      await generator.stop();
+      expect((await generator.status()).running).toBe(false);
+      // Kept for none: down as soon as it is done.
+      await generator.keepFor(0);
+      await generator.generate(request(under));
+      expect(await generator.status()).toEqual({ running: false, keepMs: 0 });
+      await expect(generator.keepFor(-1)).rejects.toThrow();
+      await expect(generator.keepFor(GENERATOR_KEEP_MAX + 1)).rejects.toThrow();
     });
 
     it('stops downloading when told', async () => {

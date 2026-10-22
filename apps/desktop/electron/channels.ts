@@ -38,6 +38,9 @@ export const CHANNELS = {
     generate: 'generator:generate',
     /** window → main: stop a task. */
     cancel: 'generator:cancel',
+    status: 'generator:status',
+    keepFor: 'generator:keep-for',
+    stop: 'generator:stop',
     /** main → window: a task's progress. */
     progress: 'generator:progress',
   },

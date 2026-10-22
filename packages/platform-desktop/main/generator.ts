@@ -3,10 +3,12 @@
 // and the model's files from their pinned URLs, each checked against its
 // SHA-256 and kept in the app's data folder; a download that stopped goes
 // on from where it was. The server starts on the first picture asked for,
-// on localhost only, with the model loaded, and stops a minute after it
-// has nothing to do: it holds gigabytes, and it has no key (any process on
-// this computer, or a page that can reach 127.0.0.1, could use it while it
-// is up; stable-diffusion.cpp's server takes no key or socket to bind).
+// on localhost only, with the model loaded, and stays up for the time the
+// person chose after its last picture (kept in the folder), so the next
+// one starts at once; they see it is up and stop it in Settings. While it
+// is up it holds gigabytes, and it has no key: any process on this
+// computer, or a page that can reach 127.0.0.1, could use it
+// (stable-diffusion.cpp's server takes no key or socket to bind).
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -15,6 +17,7 @@ import {
   mkdir,
   open,
   readdir,
+  readFile,
   rename,
   rm,
   stat,
@@ -24,11 +27,12 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve, sep } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 
-import type {
-  GenerateRequest,
-  GeneratorFile,
-  GeneratorModel,
-  ImageGenerator,
+import {
+  GENERATOR_KEEP_MAX,
+  type GenerateRequest,
+  type GeneratorFile,
+  type GeneratorModel,
+  type ImageGenerator,
 } from '@photo/platform';
 
 /** stable-diffusion.cpp's build for a system: a release's zip and its server. */
@@ -111,7 +115,7 @@ export type GeneratorHostOptions = {
   runtime: NativeRuntime | null;
   /** A server command in place of the build's (tests): nothing to download for it. */
   server?: ServerCommand;
-  /** How long the server stays up with nothing to do. */
+  /** How long the server stays up with nothing to do, until the person chooses (5 minutes). */
   idleMs?: number;
   /** How long to wait for the server to load the model. */
   startMs?: number;
@@ -126,9 +130,19 @@ const FLAGS: Record<NonNullable<GeneratorFile['role']>, string> = {
 /** The generator over the data folder; `stop()` ends its server (the app quits). */
 export function createGeneratorHost(
   options: GeneratorHostOptions,
-): ImageGenerator & { stop(): void } {
+): ImageGenerator {
   const folder = resolve(options.folder);
-  const idleMs = options.idleMs ?? 60_000;
+  const keepFile = join(folder, 'keep.json');
+  // The person's choice, read once from the folder.
+  let keepMs: Promise<number> = readFile(keepFile, 'utf8')
+    .then(
+      (text) => {
+        const ms = (JSON.parse(text) as { ms?: unknown }).ms;
+        return keepable(ms) ? ms : null;
+      },
+      () => null,
+    )
+    .then((ms) => ms ?? options.idleMs ?? 5 * 60_000);
   const startMs = options.startMs ?? 5 * 60_000;
   /** The pinned model by the id asked for. */
   const known = ({ id }: Pick<GeneratorModel, 'id'>): GeneratorModel => {
@@ -233,6 +247,15 @@ export function createGeneratorHost(
     idle = null;
     running?.child?.kill();
     running = null;
+  }
+
+  /** Nothing to do: down after the time kept, or at once. */
+  async function rest() {
+    const ms = await keepMs;
+    if (busy || !running) return;
+    if (idle) clearTimeout(idle);
+    idle = ms > 0 ? setTimeout(stop, ms) : null;
+    if (!ms) stop();
   }
 
   function serverFor(model: GeneratorModel): Promise<string> {
@@ -355,7 +378,7 @@ export function createGeneratorHost(
       return made;
     } finally {
       busy--;
-      if (!busy) idle = setTimeout(stop, idleMs);
+      if (!busy) await rest();
     }
   }
 
@@ -372,9 +395,22 @@ export function createGeneratorHost(
       }
     },
     generate,
-    stop,
+    status: async () => ({ running: running !== null, keepMs: await keepMs }),
+    async keepFor(ms) {
+      if (!keepable(ms)) throw new Error('Not a time the generator keeps.');
+      keepMs = Promise.resolve(ms);
+      await mkdir(folder, { recursive: true });
+      await writeFile(keepFile, JSON.stringify({ ms }));
+      if (!busy) await rest();
+    },
+    stop: async () => stop(),
   };
 }
+
+const keepable = (ms: unknown): ms is number =>
+  Number.isInteger(ms) &&
+  (ms as number) >= 0 &&
+  (ms as number) <= GENERATOR_KEEP_MAX;
 
 /** What a request may ask (it comes from the window): sizes the model makes, a few variations. */
 function checkRequest(request: GenerateRequest) {
@@ -533,7 +569,6 @@ async function fetchFile(
 
 /** Every file of a zip (stored or deflated), written under `into`. */
 export async function unzip(zip: string, into: string) {
-  const { readFile } = await import('node:fs/promises');
   const bytes = await readFile(zip);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   // The end of central directory record, read from the end.
