@@ -167,6 +167,40 @@ const leftOf = (align: TextPlan['align'], x: number, width: number) =>
   align === 'left' ? x : align === 'right' ? x - width : x - width / 2;
 
 /**
+ * Where a block filling its box (`box` wide and tall, at font size `px`)
+ * sits along it: by an Align asked for, at its start or its end
+ * (vertical type: its top or bottom), else in the middle (RT-24).
+ */
+function filledRect(
+  props: Props,
+  box: { width: number; height: number },
+  block: { width: number; height: number },
+  px: number,
+): Rect {
+  const pad = props.background === 'transparent' ? 0 : px * BOX_PAD;
+  const way =
+    props.align === 'left' || props.align === 'justify'
+      ? 'left'
+      : props.align === 'right' || props.align === 'justify-right'
+        ? 'right'
+        : 'center';
+  // Letter spacing comes after the last letter too: the ink ends that
+  // much before the block does.
+  const trail = isVertical(props)
+    ? 0
+    : (px * Number(props.letterSpacing ?? 0)) / 100;
+  const along = (room: number, size: number) =>
+    way === 'left'
+      ? -room / 2 + pad
+      : way === 'right'
+        ? room / 2 - pad - size + trail
+        : (trail - size) / 2;
+  return isVertical(props)
+    ? { x: -block.width / 2, y: along(box.height, block.height), ...block }
+    : { x: along(box.width, block.width), y: -block.height / 2, ...block };
+}
+
+/**
  * Vertical type: columns right to left from `right`, each from `top` and
  * lined up down `length` by `align` (left is the top, right the bottom).
  * Upright letters are centered in their column; sideways runs lie on it.
@@ -794,8 +828,7 @@ function planRich(
         );
       if (!(px > 0) || !Number.isFinite(px)) return null;
       layout = layoutAt(px, null, align);
-      const block = sizeOf(layout);
-      rect = { x: -block.width / 2, y: -block.height / 2, ...block };
+      rect = filledRect(props, box, sizeOf(layout), px);
     }
   } else {
     px = (short * Number(props.size)) / 100;
@@ -1222,12 +1255,7 @@ export function planText(
       px,
       align: auto('center'),
       lines,
-      rect: {
-        x: -block.width / 2,
-        y: -block.height / 2,
-        width: block.width,
-        height: block.height,
-      },
+      rect: filledRect(props, box, block, px),
     });
   }
 

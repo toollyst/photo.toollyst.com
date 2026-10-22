@@ -6,6 +6,7 @@ import {
   addLayer,
   box,
   call,
+  colorsAt,
   type Exported,
   exported,
   newCanvas,
@@ -531,4 +532,48 @@ test('change case and smart punctuation change the letters, a font swaps everywh
     replace: 'serif',
   });
   expect(await text()).toContain('"font":"serif"');
+});
+
+test('text filling a wide box lines up by its Align: left at the left, right at the right (RT-24)', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 100, '#ffffff');
+  // A box far wider than the word: its height sets the size.
+  const label = await addLayer(page, 'layer:text', {
+    text: 'LABEL',
+    color: '#000000',
+    position: 'free',
+    fit: 'fill',
+    align: 'left',
+    letterSpacing: 30,
+    placement: box(0.1, 0.4, 0.8, 0.2),
+  });
+  // Where the ink starts and ends across the box's middle row, in pixels.
+  const inkAcross = async () => {
+    const xs = Array.from({ length: 400 }, (_, x) => x);
+    const colors = await colorsAt(
+      page,
+      xs.flatMap((x): [number, number][] =>
+        [0.45, 0.5, 0.55].map((y): [number, number] => [(x + 0.5) / 400, y]),
+      ),
+    );
+    const inked = xs.filter((_, i) =>
+      colors.slice(i * 3, i * 3 + 3).some(([r]) => r < 128),
+    );
+    return [inked[0], inked[inked.length - 1]];
+  };
+  const [left] = await inkAcross();
+  // The box runs from 40 to 360 px.
+  expect(left).toBeGreaterThanOrEqual(39);
+  expect(left).toBeLessThanOrEqual(42);
+  await call(page, 'set_values', {
+    photoId: null,
+    stepId: label.stepId,
+    values: { align: 'right' },
+    props: null,
+  });
+  const [, right] = await inkAcross();
+  expect(right).toBeGreaterThanOrEqual(357);
+  expect(right).toBeLessThanOrEqual(360);
 });
