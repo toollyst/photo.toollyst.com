@@ -32,10 +32,11 @@ import { FolderIcon, SparklesIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import { callWords } from '../lib/call-words';
+import { sentWords } from '../lib/sent';
 import { shortName } from '../lib/words';
 import { latencyText } from '../model/agent-state';
 import { useAgents } from '../model/agents';
-import { useCallLog } from '../model/call-log';
+import { sentToday, useCallLog } from '../model/call-log';
 import { startConnect } from '../model/connect';
 import { useScene } from '../model/scene';
 import { MODES } from './connect-flow';
@@ -141,6 +142,23 @@ function Today({ agent }: { agent: PairedAgent }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * What this app gave the agent to read today, by rule of thumb: it counts
+ * against the person's AI plan, and the AI reads it all again each turn.
+ */
+function SentNote({ agent }: { agent: PairedAgent }) {
+  const sent = sentToday(
+    useCallLog((s) => s.sent),
+    agent.id,
+  );
+  if (!sent.tokens) return null;
+  return (
+    <SettingsNote>
+      {`Today this app gave ${shortName(agent.name)} ${sentWords(sent)} to read. The AI reads the conversation again on each turn, so a long session adds up on your plan; a new conversation starts small.`}
+    </SettingsNote>
   );
 }
 
@@ -314,6 +332,7 @@ function AgentSettings({ agent }: { agent: PairedAgent }) {
           <Today agent={agent} />
         </CollapsibleContent>
       </Collapsible>
+      <SentNote agent={agent} />
     </>
   );
 }

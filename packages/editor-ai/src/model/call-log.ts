@@ -6,6 +6,8 @@ import {
 } from '@photo/director-mcp';
 import { create } from 'zustand';
 
+import { sentOf } from '../lib/sent';
+
 /** One call of a tool, as kept: who, what and how it went. Never the photo. */
 export type LoggedCall = {
   at: number;
@@ -20,6 +22,11 @@ export type LoggedCall = {
   did: string | null;
   /** The script it was called from (`run`), or null. */
   run: string | null;
+  /**
+   * About what its result gave the AI to read (tokens) and how many
+   * pictures; 0 for a call from a script, whose result stays in the script.
+   */
+  sent: { tokens: number; pictures: number };
 };
 
 const KEEP = 200;
@@ -34,12 +41,22 @@ const didOf = (record: CallRecord) => {
     : null;
 };
 
-/** Every tool call made in this window, newest last (the last 200). */
+/** What an agent was given to read today: about how many tokens, and pictures. */
+export type SentToday = { day: number; tokens: number; pictures: number };
+
+const today = () => new Date().setHours(0, 0, 0, 0);
+
+/**
+ * Every tool call made in this window, newest last (the last 200), and
+ * what each agent was given to read today (every call, not only those).
+ */
 export const useCallLog = create<{
   calls: LoggedCall[];
+  sent: Record<string, SentToday>;
   record: (call: CallRecord) => LoggedCall;
 }>()((set) => ({
   calls: [],
+  sent: {},
   record: (record) => {
     const run = record.meta[RUN_META];
     const call: LoggedCall = {
@@ -51,8 +68,33 @@ export const useCallLog = create<{
       outcome: record.outcome,
       did: didOf(record),
       run: typeof run === 'string' ? run : null,
+      sent:
+        typeof run === 'string'
+          ? { tokens: 0, pictures: 0 }
+          : sentOf(record.result),
     };
-    set((state) => ({ calls: [...state.calls, call].slice(-KEEP) }));
+    set((state) => {
+      const day = today();
+      const was = state.sent[call.agentId];
+      const before = was?.day === day ? was : { day, tokens: 0, pictures: 0 };
+      return {
+        calls: [...state.calls, call].slice(-KEEP),
+        sent: {
+          ...state.sent,
+          [call.agentId]: {
+            day,
+            tokens: before.tokens + call.sent.tokens,
+            pictures: before.pictures + call.sent.pictures,
+          },
+        },
+      };
+    });
     return call;
   },
 }));
+
+/** What an agent was given to read today (none yet: zeros). */
+export function sentToday(sent: Record<string, SentToday>, agentId: string) {
+  const now = sent[agentId];
+  return now?.day === today() ? now : { day: today(), tokens: 0, pictures: 0 };
+}

@@ -35,6 +35,7 @@ const call = (tool: string, more: { did?: string; run?: string } = {}) => ({
   outcome: 'ok' as const,
   did: more.did ?? null,
   run: more.run ?? null,
+  sent: { tokens: 0, pictures: 0 },
 });
 
 beforeEach(() => {

@@ -403,6 +403,9 @@ importers:
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor
+      '@photo/engine':
+        specifier: workspace:*
+        version: link:../engine
       '@photo/platform':
         specifier: workspace:*
         version: link:../platform

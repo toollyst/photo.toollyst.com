@@ -118,6 +118,10 @@ test('Claude Code connects with the line Start with AI gives, and its suggestion
   // Connections says it is connected, and when it goes, that it was.
   const sheet = await openConnections(app, page);
   await expect(sheet).toContainText('Connected');
+  // And about how much it was given to read today, the two pictures too.
+  await expect(sheet).toContainText(
+    /Today this app gave Claude about [\d.]+k? tokens and 2 pictures to read/,
+  );
   expect(await agent.close()).toBe(204);
   await expect(sheet).toContainText('Last connected');
   await closeSettings(page);

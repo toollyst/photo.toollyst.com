@@ -12,8 +12,10 @@ import { cn } from '@photo/ui/lib/utils';
 import { DotOrb, type SceneStep } from '@photo/ui-scene';
 import { type ReactNode, useState } from 'react';
 
+import { sentWords } from '../lib/sent';
 import { changesText, shortName } from '../lib/words';
 import { latencyText, useAiState } from '../model/agent-state';
+import { sentToday, useCallLog } from '../model/call-log';
 import {
   openClaudeDesktop,
   showConnections,
@@ -108,6 +110,10 @@ export function DockOrb({ photoId }: { photoId: string }) {
   const app = agent?.name ?? 'Claude Desktop';
   const ai = shortName(app);
   const latency = latencyText(agent);
+  const sent = sentToday(
+    useCallLog((s) => s.sent),
+    agent?.id ?? '',
+  );
   const done = (action: () => void) => () => {
     setOpen(false);
     action();
@@ -156,6 +162,11 @@ export function DockOrb({ photoId }: { photoId: string }) {
             {`Ask in ${app}. It can see ${name} and ${DOES[agent?.mode ?? 'propose']}.`}
           </Text>
         )}
+        {sent.tokens ? (
+          <p className="m-0 font-mono text-[11px] text-faint [overflow-wrap:anywhere]">
+            {`Given ${ai} today: ${sentWords(sent)}`}
+          </p>
+        ) : null}
         <Acts>
           {waiting ? (
             <Button className={ACT} onClick={done(showScene)}>
