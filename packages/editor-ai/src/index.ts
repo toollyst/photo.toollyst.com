@@ -31,7 +31,7 @@ export { agentsPanel } from './panel';
 export function startAgents(): () => void {
   const host = agentHost();
   if (!host) return () => {};
-  return serveAgents(host, (agentId) =>
-    windowDirector().connect(agentCredential(agentId)),
+  return serveAgents(host, (agentId, notify) =>
+    windowDirector().connect(agentCredential(agentId), notify),
   );
 }

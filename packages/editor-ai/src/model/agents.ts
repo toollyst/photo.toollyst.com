@@ -1,4 +1,8 @@
-import type { DirectorConnection, JsonRpcMessage } from '@photo/director-mcp';
+import type {
+  DirectorConnection,
+  JsonRpcMessage,
+  JsonRpcNotification,
+} from '@photo/director-mcp';
 import type { AgentEndpoint, AgentHost, PairedAgent } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
@@ -75,7 +79,10 @@ export async function currentAgent(id: string) {
  */
 export function serveAgents(
   host: AgentHost,
-  connect: (agentId: string) => Promise<DirectorConnection>,
+  connect: (
+    agentId: string,
+    notify: (message: JsonRpcNotification) => void,
+  ) => Promise<DirectorConnection>,
 ): () => void {
   useAgents.setState({ host });
   const connections = new Map<string, DirectorConnection>();
@@ -85,8 +92,8 @@ export function serveAgents(
   const stopChanges = host.onChange(update);
   const stopShowing = host.onShowConnections(showConnections);
   const stopServing = host.serve({
-    async open(session, agentId) {
-      connections.set(session, await connect(agentId));
+    async open(session, agentId, notify) {
+      connections.set(session, await connect(agentId, notify));
       agentOf.set(session, agentId);
     },
     async message(session, message) {

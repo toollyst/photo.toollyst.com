@@ -19,7 +19,10 @@ const whoami = tool({
   scope: 'read',
   readOnly: true,
   input: z.object({}),
-  run: async (_, context) => textResult(context.caller.client.name),
+  run: async (_, context) => {
+    context.progress(1, 2, 'Halfway');
+    return textResult(context.caller.client.name);
+  },
 });
 
 let stop = () => {};
@@ -41,7 +44,9 @@ test('an agent’s session reaches the Director as that agent, until it is stopp
       };
     },
   });
-  stop = serveAgents(host, (agentId) => director.connect(agentId));
+  stop = serveAgents(host, (agentId, notify) =>
+    director.connect(agentId, notify),
+  );
   const { token } = await host.pair('Claude Code', 'ask');
   await expect.poll(() => useAgents.getState().agents.length).toBe(1);
 
@@ -57,9 +62,17 @@ test('an agent’s session reaches the Director as that agent, until it is stopp
     jsonrpc: '2.0',
     id: 2,
     method: 'tools/call',
-    params: { name: 'whoami', arguments: {} },
+    params: { name: 'whoami', arguments: {}, _meta: { progressToken: 'p' } },
   })) as { result: { content: { text: string }[] } };
   expect(answer.result.content[0]?.text).toBe('Claude Code');
+  // Its progress goes to its session while it runs.
+  expect(agent.notified).toEqual([
+    {
+      jsonrpc: '2.0',
+      method: 'notifications/progress',
+      params: { progressToken: 'p', progress: 1, total: 2, message: 'Halfway' },
+    },
+  ]);
   await expect.poll(() => useAgents.getState().agents[0]?.sessions).toBe(1);
   // The person watches it work: its turn began with the call, and the
   // call is over.

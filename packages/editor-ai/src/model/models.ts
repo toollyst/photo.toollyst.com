@@ -35,7 +35,23 @@ export const modelsDeps: ModelsDeps = {
     });
   },
   async manageModel(context, item, action) {
-    if (action === 'download') return downloadModel(item);
+    if (action === 'download') {
+      // How far it is, each percent once: the call's progress.
+      let told = -1;
+      const stop = useModelDownloads.subscribe(({ downloads }) => {
+        const download = downloads[item];
+        if (download?.status !== 'downloading') return;
+        const percent = Math.floor((download.received / download.total) * 100);
+        if (percent <= told) return;
+        told = percent;
+        context.progress(percent, 100, 'Downloading');
+      });
+      try {
+        return await downloadModel(item);
+      } finally {
+        stop();
+      }
+    }
     await (action === 'update' ? updateModel(item) : removeModel(item));
     // Not a change to a photo, so not proposed: the person is told.
     toast.add({
