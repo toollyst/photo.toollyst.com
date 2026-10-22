@@ -25,9 +25,9 @@ const ICONS: Record<SampleLayerKind, LucideIcon> = {
   adjust: SlidersHorizontalIcon,
 };
 
-/** A picture of the app's dark panels, beside the words about it. */
+/** A picture of the app's panels, in the page's theme, beside the words about it. */
 const PANEL =
-  'dark grid content-start gap-1 rounded-2xl border border-border bg-deep p-2 font-studio text-[13px] text-foreground shadow-[0_24px_60px_-28px_rgb(8_8_11/60%)]';
+  'grid content-start gap-1 rounded-2xl border border-border bg-deep p-2 font-studio text-[13px] text-foreground shadow-[0_24px_60px_-28px_rgb(8_8_11/22%)] dark:shadow-[0_24px_60px_-28px_rgb(8_8_11/60%)]';
 
 /** A setting's row, as All settings draws it: its name, then its value. */
 function Setting({
