@@ -227,15 +227,28 @@ export function changeTools(
           }
           const found = toolOf(step.toolId);
           const given = checked(found, values);
-          // A box set anew keeps its mirror, slant and bend (reshape changes them).
-          for (const [key, value] of Object.entries(given)) {
-            const old = step.values[key];
-            if (fieldSpec(found, key).type === 'transform' && old) {
-              given[key] = {
-                ...(value as Placement),
-                ...placementExtras(old as Placement),
-              };
-            }
+          // Another picture comes in without the old one's perspective
+          // and warp, fitted to its shape (RT-28).
+          const newPicture = Object.entries(given).some(
+            ([key, value]) =>
+              ['photos', 'asset'].includes(fieldSpec(found, key).type) &&
+              JSON.stringify(value) !== JSON.stringify(step.values[key]),
+          );
+          // A box set anew keeps its mirror, slant and bend (reshape changes
+          // them); what is given with it wins.
+          for (const key of Object.keys(found.fields)) {
+            if (fieldSpec(found, key).type !== 'transform') continue;
+            const old = step.values[key] as Placement | undefined;
+            const value = given[key] as Placement | undefined;
+            if (!old || (!value && !newPicture)) continue;
+            const box: Placement = {
+              ...(value ?? old),
+              ...placementExtras(old),
+              ...(value ?? {}),
+            };
+            if (newPicture && !value?.corners) delete box.corners;
+            if (newPicture && !value?.warp) delete box.warp;
+            given[key] = box;
           }
           const paths = checkedProps(found, props ?? {});
           const set = Object.keys(given).length

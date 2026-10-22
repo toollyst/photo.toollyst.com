@@ -927,6 +927,57 @@ describe('reshape and liquify', () => {
     expect(wrong.result.isError).toBe(true);
   });
 });
+describe('set_values on a bent picture (RT-28)', () => {
+  test('a box moved keeps its bend; another picture comes in unbent', async () => {
+    const window = createMemoryWindow(['beach.jpg', 'logo.png', 'sky.jpg']);
+    const { call } = await connect(window, 'auto');
+    const image = (
+      await call('add_layer', {
+        photoId: 'beach.jpg',
+        toolId: 'layer:image',
+        values: { photos: ['logo.png'], fit: 'stretch' },
+        layerId: null,
+      })
+    ).data.stepId as string;
+    const placement = async () =>
+      (
+        (await call('get_photo', { photoId: 'beach.jpg', detail: image }))
+          .data as unknown as { values: { placement: Record<string, unknown> } }
+      ).values.placement;
+    await call('reshape', {
+      photoId: 'beach.jpg',
+      ids: [image],
+      flip: 'horizontal',
+      skew: null,
+      corners: [0.3, 0.3, 0.7, 0.3, 0.8, 0.7, 0.2, 0.7],
+      warp: null,
+      plane: null,
+    });
+    expect((await placement()).corners).toBeDefined();
+    // The same picture moved keeps its perspective (reshape sets it).
+    await call('set_values', {
+      photoId: 'beach.jpg',
+      stepId: image,
+      values: {
+        placement: { x: 0.2, y: 0.2, width: 0.6, height: 0.4, rotation: 0 },
+      },
+    });
+    expect((await placement()).corners).toBeDefined();
+    // Another picture: its box comes without the old one's perspective,
+    // still mirrored.
+    await call('set_values', {
+      photoId: 'beach.jpg',
+      stepId: image,
+      values: {
+        photos: ['sky.jpg'],
+        placement: { x: 0.1, y: 0.1, width: 0.5, height: 0.5, rotation: 0 },
+      },
+    });
+    const swapped = await placement();
+    expect(swapped.corners).toBeUndefined();
+    expect(swapped.flipX).toBe(true);
+  });
+});
 
 describe('photos as documents', () => {
   test('starts a blank canvas, which becomes the one being edited', async () => {
