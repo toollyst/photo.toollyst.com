@@ -26,7 +26,7 @@ import {
   openConnections,
   openPhotos,
 } from '../test-e2e/fixtures';
-import { facesOf, listPhotos } from './app';
+import { checkPhoto, facesOf, listPhotos } from './app';
 import { runClaude } from './claude';
 import { resultsFolder, type TaskResult } from './report';
 import { TASKS } from './tasks';
@@ -145,6 +145,20 @@ for (const task of TASKS) {
       problems = [`checker: ${(error as Error).message}`];
     }
     if (!run.connected) problems.unshift('Claude Code never connected');
+    const read =
+      run.tokens.input + run.tokens.cacheCreation + run.tokens.cacheRead;
+    if (read > task.budget) {
+      problems.push(
+        `over budget: ${Math.round(read / 1000)}k input tokens, ${task.budget / 1000}k allowed`,
+      );
+    }
+
+    const findings = await Promise.all(
+      (await listPhotos(agent)).map(async ({ photoId }) => ({
+        photoId,
+        findings: (await checkPhoto(agent, photoId)).findings,
+      })),
+    ).catch(() => undefined);
 
     const result: TaskResult = {
       task: task.id,
@@ -152,6 +166,7 @@ for (const task of TASKS) {
       prompt,
       ok: problems.length === 0,
       problems,
+      findings,
       ...run,
       consoleErrors: [...consoleErrors],
     };

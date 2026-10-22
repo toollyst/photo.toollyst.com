@@ -57,6 +57,13 @@ export type Task = {
   setup?(context: TaskContext): Promise<void>;
   maxTurns?: number;
   timeoutMs?: number;
+  /**
+   * The most input tokens it may take (what the agent read, cached or not),
+   * or it is not done: a change that makes it read more shows here. About
+   * 1.5 times the middle of 2026-10-22's three runs (spots: its first, the
+   * others met a bug since fixed), so a run's own wobble passes.
+   */
+  budget: number;
   /** What is wrong with the result; [] when the task was done. */
   check(context: TaskContext): Promise<string[]>;
 };
@@ -181,6 +188,7 @@ const apart = (a: number[], b: number[]) =>
 
 const POSTER: Task = {
   id: 'poster',
+  budget: 80_000,
   title: 'Sale poster on a blank 1080×1350 canvas',
   prompt: () =>
     'Make a sale poster on a new blank 1080×1350 canvas: the title "SUMMER SALE", the subtitle "Up to 50% off everything", and a price badge that reads "$19.99". All text must fit and be easy to read.',
@@ -206,6 +214,7 @@ const POSTER: Task = {
 
 const THUMBNAIL: Task = {
   id: 'thumbnail',
+  budget: 120_000,
   title: 'YouTube thumbnail from a photo',
   photos: () => [
     scene('trip.png', 1920, 1080, {
@@ -235,6 +244,7 @@ const THUMBNAIL: Task = {
 
 const BATCH: Task = {
   id: 'batch-warm',
+  budget: 80_000,
   title: 'The same warm look on 5 photos',
   photos: coolScenes,
   prompt: () => 'Give all 5 open photos the same warm look.',
@@ -280,6 +290,7 @@ const BATCH: Task = {
 
 const LOGO: Task = {
   id: 'logo',
+  budget: 70_000,
   title: 'A logo of combined shapes',
   prompt: () =>
     'On a new 1024×1024 canvas, make a logo for "Nimbus": a cloud made by combining three overlapping circles into one single shape, with the word "Nimbus" under it.',
@@ -303,6 +314,7 @@ const OVERFLOW_TEXT =
 
 const FIX_TEXT: Task = {
   id: 'fix-text',
+  budget: 90_000,
   title: 'Fix the text that check finds overflowing',
   photos: () => [
     scene('shop.png', 1200, 800, {
@@ -348,6 +360,7 @@ const FIX_TEXT: Task = {
 
 const SVG: Task = {
   id: 'svg',
+  budget: 60_000,
   title: 'Design saved as SVG',
   prompt: ({ folder }) =>
     `On a new 800×800 canvas, draw a red circle and a blue square next to each other, then save the design as an SVG file at ${join(folder, 'design.svg')}.`,
@@ -366,6 +379,7 @@ const SVG: Task = {
 
 const FLYER: Task = {
   id: 'flyer',
+  budget: 110_000,
   title: 'An event flyer of 10+ layers',
   maxTurns: 60,
   timeoutMs: 15 * 60_000,
@@ -388,6 +402,7 @@ const FLYER: Task = {
 
 const TONE: Task = {
   id: 'tone',
+  budget: 70_000,
   title: 'Lift shadows, lower highlights',
   photos: () => [grayRamp('ramp.png', 1200, 800)],
   prompt: () =>
@@ -415,6 +430,7 @@ const TONE: Task = {
 
 const MERGE: Task = {
   id: 'merge',
+  budget: 70_000,
   title: 'Merge two layers into a Pixels layer',
   photos: () => [
     scene('park.png', 1000, 700, {
@@ -459,6 +475,7 @@ const CAPTION = 'Hello from the bench';
 
 const PROJECT: Task = {
   id: 'project',
+  budget: 90_000,
   title: 'Save a project file',
   photos: () => [
     scene('harbor.png', 1000, 700, {
@@ -510,6 +527,7 @@ const ONE_FACE: StandInFace[] = [{ x: 0.5, y: 0.45, size: 0.36 }];
 
 const FACE_SLIM: Task = {
   id: 'face-slim',
+  budget: 40_000,
   title: 'A face a little slimmer, asked in Korean',
   faces: ONE_FACE,
   photos: () => [portrait('selfie.png', 1000, ONE_FACE)],
@@ -535,6 +553,7 @@ const TWO_FACES: StandInFace[] = [
 
 const FACE_PICK: Task = {
   id: 'face-pick',
+  budget: 40_000,
   title: 'One of two faces: a smile and bigger eyes',
   faces: TWO_FACES,
   photos: () => [portrait('friends.png', 1000, TWO_FACES)],
@@ -556,6 +575,7 @@ const FACE_PICK: Task = {
 
 const SPOT_TASK: Task = {
   id: 'spots',
+  budget: 120_000,
   title: 'Clean dark spots off a wall',
   photos: () => [spottedWall('wall.png', 1400, 900)],
   prompt: () =>
@@ -585,6 +605,7 @@ const SPOT_TASK: Task = {
 
 const SHADOW_TASK: Task = {
   id: 'shadow',
+  budget: 110_000,
   title: 'Brighten only the shaded part',
   photos: () => [shadowedScene('field.png', 1400, 900)],
   prompt: () =>
@@ -623,6 +644,7 @@ const SHADOW_TASK: Task = {
 
 const FINISH_TASK: Task = {
   id: 'finish',
+  budget: 90_000,
   title: 'Warm it, caption it, save a JPEG',
   photos: () => coolScenes().slice(0, 1),
   prompt: ({ folder }) =>

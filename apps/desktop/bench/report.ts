@@ -13,6 +13,11 @@ export type TaskResult = ClaudeRun & {
   /** The checker found nothing wrong. */
   ok: boolean;
   problems: string[];
+  /**
+   * Every `check` finding on every open photo at the end, whatever the
+   * checker counts: a run can be judged again when the checker changes.
+   */
+  findings?: { photoId: string; findings: unknown[] }[];
   consoleErrors: string[];
 };
 
