@@ -2,7 +2,10 @@ import type { AreaJob } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
+  canvasSize,
+  EXPAND_WORDS,
   type GenerateJob,
+  generativeExpandFlow,
   generativeFillFlow,
   isFlowProblem,
   type PhotoDocument,
@@ -134,5 +137,66 @@ describe('generative fill', () => {
         { ...ports, generate: undefined },
       ),
     ).toEqual({ problem: 'no-generator' });
+  });
+});
+
+describe('generative expand', () => {
+  const frame = { width: 1000, height: 500 };
+
+  it('grows the canvas and fills the new space with a Generated layer on top, one undo', async () => {
+    const { ports, asked } = portsFor(['v-1']);
+    const flow = await generativeExpandFlow(
+      EMPTY,
+      { prompt: '', seed: 3, width: 1400, height: 500, anchor: 'left' },
+      ports,
+    );
+    if (isFlowProblem(flow)) throw new Error(flow.problem);
+    const edit = flow.make(EMPTY, []);
+    expect(edit?.label).toBe('Generative Expand');
+    const now = after(EMPTY, edit);
+    expect(canvasSize(now, frame)).toEqual({ width: 1400, height: 500 });
+    // The model sees the grown canvas, asked to continue it when given no words.
+    expect(asked[0].prompt).toBe(EXPAND_WORDS);
+    expect(
+      asked[0].under.steps.some((each) => each.toolId === 'layer:canvas'),
+    ).toBe(true);
+    const step = now.steps.find((each) => each.id === edit?.result);
+    expect(step?.toolId).toBe('layer:generated');
+    // Masked to all but the picture, which sits at the left, pulled in on its right.
+    expect(step?.values).toMatchObject({
+      mask: 'rect',
+      maskInvert: true,
+      prompt: EXPAND_WORDS,
+    });
+    const rect = step?.values.maskArea as { x: number; width: number };
+    expect(rect.x).toBe(0);
+    expect(rect.width).toBeLessThan(1000 / 1400);
+    expect(rect.width).toBeGreaterThan(0.6);
+    expect(now.area).toBeUndefined();
+    expect(flow.assets).toEqual(['v-1']);
+  });
+
+  it('takes the words given', async () => {
+    const { ports, asked } = portsFor();
+    await generativeExpandFlow(
+      EMPTY,
+      { prompt: ' a beach ', seed: 1, width: 1000, height: 800 },
+      ports,
+    );
+    expect(asked[0].prompt).toBe('a beach');
+  });
+
+  it('has nothing to do when the canvas does not grow', async () => {
+    const { ports, asked } = portsFor();
+    for (const size of [frame, { width: 800, height: 500 }]) {
+      expect(
+        await generativeExpandFlow(
+          EMPTY,
+          { prompt: '', seed: 1, ...size },
+          ports,
+        ),
+      ).toEqual({ problem: 'nothing' });
+    }
+    expect(asked).toEqual([]);
   });
 });

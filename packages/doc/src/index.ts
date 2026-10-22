@@ -426,9 +426,11 @@ export {
 } from './freehand';
 export {
   addVariants,
+  EXPAND_WORDS,
   GENERATED_TOOL,
   type GenerateInput,
   generatedName,
+  generativeExpandFlow,
   generativeFillFlow,
   pickVariant,
 } from './generative';

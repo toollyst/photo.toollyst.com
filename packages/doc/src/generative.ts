@@ -1,9 +1,11 @@
 import { getLayerSpec, type Rect } from '@photo/engine';
 
 import { areaJob, areaMaskFor, maskValues } from './area';
+import { canvasSize, resizeCanvas } from './artboards';
 import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
+import { chained, type Edit, settle } from './edit';
 import { editStepProps } from './edits';
+import { newSpace } from './expand';
 import type { Flow, PhotoPorts } from './flows';
 import { addLayer } from './layers';
 
@@ -130,6 +132,64 @@ export async function generativeFillFlow(
       ...made.variants,
       ...(mask?.kind === 'pixels' ? [mask.assetId] : []),
     ],
+  };
+}
+
+/** What Generative Expand asks of the model when it is given no words. */
+export const EXPAND_WORDS =
+  'Continue the scene into the empty border, seamlessly, adding nothing new.';
+
+/**
+ * Generative Expand: the canvas made `width` × `height` around the picture
+ * at `anchor` (its new space clear, a Canvas size layer) and the new space
+ * filled with what the device's model makes of the grown picture, as a
+ * Generated layer on top masked to it (Photoshop's), so it moves, paints
+ * and takes more variations by hand. One undo; the Generated step is the
+ * result. `nothing` when the canvas does not grow.
+ */
+export async function generativeExpandFlow(
+  photo: PhotoDocument,
+  input: GenerateInput & { width: number; height: number; anchor?: string },
+  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset' | 'generate'>,
+): Promise<Flow<string>> {
+  if (!ports.generate) return { problem: 'no-generator' };
+  const anchor = input.anchor ?? 'center';
+  const size = {
+    width: input.width,
+    height: input.height,
+    anchor,
+    color: 'transparent',
+  };
+  const resized = resizeCanvas(photo, ports.frame, size);
+  const space =
+    resized && newSpace(canvasSize(photo, ports.frame), resized.result, anchor);
+  if (!resized || !space) return { problem: 'nothing' };
+  const fill = await generativeFillFlow(
+    { ...settle(photo, resized), area: space },
+    {
+      prompt: input.prompt.trim() || EXPAND_WORDS,
+      seed: input.seed,
+      count: input.count,
+    },
+    { ...ports, frame: resized.result },
+  );
+  if ('problem' in fill) return fill;
+  return {
+    make: (now, others) => {
+      let made: string | undefined;
+      const edit = chained(now, [
+        (grown) => resizeCanvas(grown, ports.frame, size),
+        (grown) => {
+          const added = fill.make({ ...grown, area: space }, others);
+          made = added?.result;
+          return added;
+        },
+      ]);
+      return edit && made
+        ? { ...edit, label: 'Generative Expand', area: null, result: made }
+        : null;
+    },
+    assets: fill.assets,
   };
 }
 
