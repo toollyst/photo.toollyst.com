@@ -8,6 +8,7 @@ import {
   clearArea,
   clipTo,
   copyFlow,
+  cropToSelectionFlow,
   deleteChannel as deleteSaved,
   eraseFlow,
   featherArea,
@@ -246,6 +247,18 @@ export async function copySelection(
   if (!photo) return { done: false, reason: 'cannot' };
   return areaOutcome(
     commitFlow(photoId, await copyFlow(photo, from, photoPorts(photoId))),
+  );
+}
+
+/**
+ * Photoshop's Image › Crop: the canvas cut to the box round the selection,
+ * the layers kept on their pixels and the selection where it was. One undo.
+ */
+export async function cropToSelection(photoId: string): Promise<AreaOutcome> {
+  const photo = photoOf(photoId);
+  if (!photo) return { done: false, reason: 'cannot' };
+  return areaOutcome(
+    commitFlow(photoId, await cropToSelectionFlow(photo, photoPorts(photoId))),
   );
 }
 

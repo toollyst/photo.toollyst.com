@@ -10,6 +10,7 @@ import {
   type AreaJob,
   type AreaReport,
   combinePaths,
+  maskBounds,
   outlineText,
   PEOPLE_SIDE,
   renderEngine,
@@ -110,6 +111,30 @@ export function photoPorts(
       await computed();
       const report = await areaPixels(photoId, job);
       return report ? addAsset(report.blob) : null;
+    },
+    async areaBounds(job) {
+      await computed();
+      const report = await areaPixels(photoId, job);
+      if (!report) return null;
+      const mask = await createImageBitmap(report.blob);
+      try {
+        const canvas = new OffscreenCanvas(mask.width, mask.height);
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (!context) throw new Error('This device can’t draw a canvas.');
+        context.drawImage(mask, 0, 0);
+        const { data } = context.getImageData(0, 0, mask.width, mask.height);
+        const box = maskBounds(data, mask.width, mask.height);
+        return (
+          box && {
+            x: box.x / mask.width,
+            y: box.y / mask.height,
+            width: box.width / mask.width,
+            height: box.height / mask.height,
+          }
+        );
+      } finally {
+        mask.close();
+      }
     },
     async faces(on) {
       await computed();

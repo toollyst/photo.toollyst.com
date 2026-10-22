@@ -81,6 +81,7 @@ export {
   calculate,
   clipLayers,
   copySelection,
+  cropToSelection,
   deleteChannel,
   deleteInSelection,
   deselect,

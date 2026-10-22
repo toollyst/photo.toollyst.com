@@ -252,6 +252,7 @@ import { changeAppearance } from '../../../features/appearance';
 import {
   clipLayers,
   copySelection,
+  cropToSelection,
   deleteInSelection,
   deselect,
   featherSelection,
@@ -831,6 +832,7 @@ export type FeatureInputs = {
   /** Moved, scaled, turned or slanted, in the picture's pixels. */
   'transform-selection': AreaTransform;
   'invert-area': undefined;
+  'crop-to-selection': undefined;
   deselect: undefined;
   'record-measurements': undefined;
   align: { how: Alignment; options?: AlignOptions };
@@ -1564,6 +1566,7 @@ const RUNNERS: Runners = {
   'transform-selection': ({ photo }, transform) =>
     transformSelection(photo.id, transform),
   'invert-area': ({ photo }) => invertSelection(photo.id),
+  'crop-to-selection': ({ photo }) => cropToSelection(photo.id),
   deselect: ({ photo }) => deselect(photo.id),
   'record-measurements': ({ photo }) => measureSelection(photo.id),
   align: (context, { how, options }) => {
