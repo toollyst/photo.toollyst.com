@@ -348,6 +348,18 @@ export function createGeneratorHost(
       const base = await serverFor(model);
       const made: Uint8Array[] = [];
       const steps = 4;
+      const base64 = (png: Uint8Array) => Buffer.from(png).toString('base64');
+      // A mask over the picture: the job starts from the picture and keeps
+      // it outside the mask (white: remade whole), so only the selection
+      // changes; the picture is still a reference for what is made to fit.
+      const masked =
+        request.image && request.mask
+          ? {
+              init_image: base64(request.image),
+              mask_image: base64(request.mask),
+              strength: 1,
+            }
+          : {};
       for (let index = 0; index < request.count; index++) {
         made.push(
           await job(
@@ -361,7 +373,8 @@ export function createGeneratorHost(
               ref_images: [
                 ...(request.image ? [request.image] : []),
                 ...(request.references ?? []),
-              ].map((png) => Buffer.from(png).toString('base64')),
+              ].map(base64),
+              ...masked,
               sample_params: {
                 sample_steps: steps,
                 guidance: { txt_cfg: 1 },

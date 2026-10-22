@@ -217,6 +217,37 @@ describe('the desktop generator', () => {
     delete process.env.SD_STAND_IN_LOG;
   });
 
+  it('remakes only the masked part: the picture starts the job, the mask says where', async () => {
+    const { model, runtime, folder } = setUp('mask');
+    const log = join(folder, 'requests.log');
+    process.env.SD_STAND_IN_LOG = log;
+    const host = createGeneratorHost({ folder, runtime, models: [model] });
+    await host.download(model, () => undefined);
+    const mask = Uint8Array.from([...PNG, 1]);
+    await host.generate({
+      model,
+      prompt: 'a kite',
+      width: 512,
+      height: 512,
+      image: PNG,
+      mask,
+      seed: 7,
+      count: 1,
+    });
+    const [asked] = (await readFile(log, 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(asked).toMatchObject({
+      init_image: Buffer.from(PNG).toString('base64'),
+      mask_image: Buffer.from(mask).toString('base64'),
+      strength: 1,
+      ref_images: 1,
+    });
+    host.stop();
+    delete process.env.SD_STAND_IN_LOG;
+  });
+
   it('keeps the time the person chose for the next time the app runs', async () => {
     const { model, runtime, folder } = setUp('keep');
     const first = createGeneratorHost({ folder, runtime, models: [model] });
