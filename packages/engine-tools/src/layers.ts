@@ -314,6 +314,11 @@ const LOOKS: Partial<Record<string, Look>> = {
     icon: Grid3x3Icon,
     lead: (_values, t) => t('Kept as pixels'),
   },
+  generated: {
+    name: 'Generated',
+    icon: SparklesIcon,
+    lead: (_values, t) => t('Made from words'),
+  },
   shape: {
     name: 'Shape',
     icon: SquareIcon,

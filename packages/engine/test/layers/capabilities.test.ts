@@ -64,6 +64,7 @@ describe('capability flags', () => {
       'gradient-mesh',
       'image',
       'bitmap',
+      'generated',
       'video',
     ]);
     expect(kindsWith('retouch')).toEqual([
@@ -82,6 +83,7 @@ describe('capability flags', () => {
       'image',
       'instance',
       'symbols',
+      'generated',
       'path',
       'shape',
       'graph',

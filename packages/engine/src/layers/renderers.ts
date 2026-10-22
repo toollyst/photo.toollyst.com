@@ -43,6 +43,7 @@ import { renderFill } from './fill/render';
 import { renderFilter } from './filter/render';
 import { renderFraming } from './framing/render';
 import { renderGallery } from './gallery/render';
+import { renderGenerated } from './generated/render';
 import { renderGlitch } from './glitch/render';
 import { renderGradient } from './gradient/render';
 import { renderGradientMap } from './gradient-map/render';
@@ -224,6 +225,7 @@ export const renderers: {
   instance: renderInstance,
   symbols: renderSymbols,
   bitmap: renderBitmap,
+  generated: renderGenerated,
   video: renderVideo,
   path: renderPath,
   shape: renderShape,

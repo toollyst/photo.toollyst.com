@@ -251,6 +251,14 @@ export {
   normalizeFreeformPoints,
 } from './core/freeform-gradient';
 export {
+  GENERATE_SIDE,
+  generationRegion,
+  maskBounds,
+  matchToSurround,
+  type PixelBox,
+  workingSize,
+} from './core/generate-region';
+export {
   clamp,
   clampFreeRect,
   clampPlacement,
@@ -899,6 +907,7 @@ export {
   canRun,
   currentModel,
   FACE_LANDMARKER,
+  FLUX2_KLEIN_4B,
   LAMA,
   MODEL_ITEMS,
   MODEL_LICENSES,

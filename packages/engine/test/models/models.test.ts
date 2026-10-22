@@ -60,8 +60,15 @@ describe('the model catalog', () => {
       expect(item.models.length).toBeGreaterThan(0);
       expect(item.features.length).toBeGreaterThan(0);
       for (const model of item.models) expect(model.item).toBe(item.id);
-      // Every device runs some model of every item.
-      expect(item.models.some((model) => canRun(model, {}))).toBe(true);
+      // Every device runs some model of every item, but what only native
+      // code runs (the desktop app's generator).
+      const native = item.models.every((model) =>
+        model.needs?.includes('native'),
+      );
+      expect(item.models.some((model) => canRun(model, {}))).toBe(!native);
+      expect(item.models.some((model) => canRun(model, { native: true }))).toBe(
+        true,
+      );
     }
   });
 

@@ -27,12 +27,16 @@ export type ModelRunner =
   | 'mediapipe-face-landmarker'
   | 'mediapipe-pose-landmarker'
   | 'mediapipe-image-segmenter'
-  | 'onnx';
+  | 'onnx'
+  /** Native code the app runs beside the window (the desktop app's generator). */
+  | 'stable-diffusion-cpp';
 
 /** What a device may lack that a model needs. */
 export type ModelAbilities = {
   /** WebGPU with enough storage buffers for large graphs. */
   webgpu?: boolean;
+  /** Runs native code beside the window: the desktop app's generator. */
+  native?: boolean;
 };
 
 export type ModelFile = {
@@ -46,6 +50,8 @@ export type ModelFile = {
    * that holds them, and the name the graph gives that file.
    */
   externalData?: { file: number; path: string };
+  /** What the file is to a model native code runs (its diffusion model, text encoder, VAE). */
+  role?: 'diffusion' | 'text-encoder' | 'vae';
 };
 
 export type ModelEntry = {
@@ -191,6 +197,52 @@ export const LAMA: ModelEntry = {
       sha256:
         '1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6',
       bytes: 208_044_816,
+    },
+  ],
+};
+
+/**
+ * FLUX.2 [klein] 4B (Apache-2.0, Black Forest Labs): pictures from words
+ * and changes to a picture by words (its reference editing), run by
+ * stable-diffusion.cpp (MIT) natively, so only the desktop app has it.
+ * The diffusion model in GGUF Q4_0 (leejet's conversion, same license),
+ * its text encoder Qwen3 4B in GGUF Q4_K_M (Apache-2.0, unsloth's
+ * conversion) and its VAE from the model's own repository; about 5 GB.
+ * Four steps; about a minute for 512 × 512 on an Apple M1 Pro.
+ */
+export const FLUX2_KLEIN_4B: ModelEntry = {
+  id: 'flux2-klein-4b-q4-1',
+  item: 'generate',
+  model: 'FLUX.2 [klein] 4B (Q4_0)',
+  license: 'Apache-2.0',
+  licenseUrl:
+    'https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/blob/e7b7dc27f91deacad38e78976d1f2b499d76a294/LICENSE.md',
+  runner: 'stable-diffusion-cpp',
+  needs: ['native'],
+  files: [
+    {
+      name: 'flux-2-klein-4b-Q4_0.gguf',
+      url: 'https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/3b1f5a9dc3abb32238b053aeb3d823c30afdacbd/flux-2-klein-4b-Q4_0.gguf',
+      sha256:
+        'd1023499ef3f2f82ff7c50e6778495195c1b6cc34835741778868428111f9ff4',
+      bytes: 2_460_378_560,
+      role: 'diffusion',
+    },
+    {
+      name: 'Qwen3-4B-Q4_K_M.gguf',
+      url: 'https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf',
+      sha256:
+        'f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a',
+      bytes: 2_497_281_312,
+      role: 'text-encoder',
+    },
+    {
+      name: 'vae.safetensors',
+      url: 'https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc27f91deacad38e78976d1f2b499d76a294/vae/diffusion_pytorch_model.safetensors',
+      sha256:
+        'ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04',
+      bytes: 168_120_878,
+      role: 'vae',
     },
   ],
 };
@@ -492,6 +544,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Remove people and things, filling where they were',
     features: ['Remove Tool', 'Content-Aware Fill'],
     models: [LAMA],
+  },
+  {
+    id: 'generate',
+    name: 'Generate',
+    does: 'Make or change part of a picture from words',
+    features: ['Generative Fill', 'Generate Image', 'Generative Expand'],
+    models: [FLUX2_KLEIN_4B],
   },
   {
     id: 'upscale',
