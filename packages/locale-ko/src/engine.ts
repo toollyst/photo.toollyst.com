@@ -1233,9 +1233,20 @@ export const engine: Messages = {
 
   // paint
   Paint: '페인트',
-  'Brush strokes painted on the photo, each in its own color and softness. The eraser takes paint away.':
-    '사진 위에 칠한 브러시 획입니다. 획마다 색과 부드러움이 따로 있고, 지우개로 지웁니다.',
+  'Brush strokes painted on the photo, each in its own color and softness. The eraser takes paint away. With symmetry, each stroke is painted again mirrored or turned round a center.':
+    '사진 위에 칠한 브러시 획입니다. 획마다 색과 부드러움이 따로 있고, 지우개로 지웁니다. 대칭을 켜면 획마다 뒤집거나 중심을 돌며 다시 칠합니다.',
   Strokes: '획',
+  Symmetry: '대칭',
+  'Photoshop’s paint symmetry: each stroke painted again across the axes, or round the center.':
+    '포토샵의 칠하기 대칭입니다. 획마다 축 건너편이나 중심 둘레에 다시 칠합니다.',
+  'Dual axis': '두 축',
+  Diagonal: '대각선',
+  Mandala: '만다라',
+  'Axis angle': '축 각도',
+  'Degrees the axes are turned, clockwise.':
+    '축을 시계 방향으로 돌린 각도입니다.',
+  Segments: '조각 수',
+  'How many times round the center.': '중심 둘레에 몇 번 칠할지입니다.',
 
   // text
   'Writes text on the image: captions, memes, watermarks and date stamps. Uses fonts the device already has.':

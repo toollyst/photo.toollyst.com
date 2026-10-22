@@ -6,6 +6,8 @@ import {
   layStroke,
   paintedStroke,
 } from '../../brush/paint';
+import { type SymmetryKind, symmetricStrokes } from '../../core/symmetry';
+import type { Stroke } from '../../core/types';
 import { createCanvas } from '../../render/canvas';
 import { paintStrokes } from '../../render/mask-shapes';
 import { samplePicture } from '../../render/retouch';
@@ -19,9 +21,21 @@ export const renderPaint: LayerRenderer<typeof paint.props> = (
 ) => {
   const { width, height } = input;
   const [canvas, ctx] = createCanvas(width, height);
-  const { strokes } = props;
-  if (!strokes.some((stroke) => stroke.brush)) {
-    paintStrokes(ctx, strokes, width, height);
+  // Each stroke with its copies, which take its dabs' chances too.
+  const copies = symmetricStrokes(
+    props.strokes,
+    {
+      kind: props.symmetry as SymmetryKind,
+      x: props.symmetryX / 100,
+      y: props.symmetryY / 100,
+      angle: props.symmetryAngle,
+      segments: props.segments,
+    },
+    width,
+    height,
+  );
+  if (!props.strokes.some((stroke) => stroke.brush)) {
+    paintStrokes(ctx, copies.flat(), width, height);
     return canvas;
   }
   // What a mixer brush reads under the layer, drawn once when one asks.
@@ -40,8 +54,8 @@ export const renderPaint: LayerRenderer<typeof paint.props> = (
   // A dirty mixer brush carries its paint from stroke to stroke.
   let carried: Pickup | null = null;
   // Plain strokes as lines, a run at a time; brush strokes dab by dab.
-  let run: typeof strokes = [];
-  strokes.forEach((stroke, index) => {
+  let run: Stroke[] = [];
+  const lay = (stroke: Stroke, index: number) => {
     if (!stroke.brush) {
       run.push(stroke);
       return;
@@ -91,6 +105,9 @@ export const renderPaint: LayerRenderer<typeof paint.props> = (
       stroke.erase,
     );
     ctx.putImageData(image, painted.x, painted.y);
+  };
+  copies.forEach((each, index) => {
+    for (const stroke of each) lay(stroke, index);
   });
   if (run.length) paintStrokes(ctx, run, width, height);
   return canvas;

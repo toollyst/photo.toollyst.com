@@ -579,6 +579,14 @@ export {
   symbolism,
 } from './core/symbols';
 export {
+  MAX_SEGMENTS,
+  MIN_SEGMENTS,
+  SYMMETRY_KINDS,
+  type Symmetry,
+  type SymmetryKind,
+  symmetricStrokes,
+} from './core/symmetry';
+export {
   MOST_TAB_STOPS,
   parseTabStops,
   TAB_ALIGNS,
