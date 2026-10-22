@@ -32,6 +32,7 @@ export const renderPaint: LayerRenderer<typeof paint.props> = (
       y: props.symmetryY / 100,
       angle: props.symmetryAngle,
       segments: props.segments,
+      size: props.symmetrySize / 100,
     },
     width,
     height,

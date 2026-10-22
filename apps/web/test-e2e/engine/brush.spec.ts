@@ -319,6 +319,51 @@ test('paint symmetry paints each stroke again across the axes', async ({
   ).toEqual([RED, WHITE, RED, WHITE]);
 });
 
+test('paint symmetry mirrors across a circle and a wave', async ({ page }) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  // 20–30 px right of the middle, inside a circle of radius 50.
+  const pencil = await paint(page, [stroke([0.6, 0.5, 0.65, 0.5])], {
+    aliased: true,
+  });
+  await call(page, 'set_values', {
+    photoId: null,
+    stepId: pencil.stepId,
+    values: { symmetry: 'circle', symmetrySize: 25 },
+    props: null,
+  });
+  const RED = [255, 0, 0];
+  const WHITE = [255, 255, 255];
+  // Mirrored to 70–80 px out: outside the circle, nothing on it.
+  expect(
+    await colorsAt(page, [
+      [0.625, 0.5],
+      [0.875, 0.5],
+      [0.75, 0.5],
+      [0.375, 0.5],
+    ]),
+  ).toEqual([RED, RED, WHITE, WHITE]);
+  // A wave 80 px long and 20 px high across the middle: its crest at
+  // (120, 120); a stroke 10 px under it comes back 10 px over it.
+  await call(page, 'set_values', {
+    photoId: null,
+    stepId: pencil.stepId,
+    values: {
+      symmetry: 'wavy',
+      symmetrySize: 40,
+      strokes: [stroke([0.6, 0.64, 0.6, 0.66])],
+    },
+    props: null,
+  });
+  expect(
+    await colorsAt(page, [
+      [0.6, 0.65],
+      [0.6, 0.55],
+      [0.6, 0.6],
+    ]),
+  ).toEqual([RED, RED, WHITE]);
+});
+
 test('an auto-masked stroke stops at a color edge, as a mask and as paint', async ({
   page,
 }) => {

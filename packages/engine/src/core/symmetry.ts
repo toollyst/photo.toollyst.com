@@ -2,8 +2,9 @@ import type { Brush, Stroke } from './types';
 
 /*
  * Photoshop's paint symmetry: each stroke painted again mirrored across
- * axes or turned round a center, as the brush draws. The copies are made as
- * the layer is drawn, so a stroke changed changes its copies. Pure.
+ * axes or a curve (a circle, a wave, a spiral) or turned round a center, as
+ * the brush draws. The copies are made as the layer is drawn, so a stroke
+ * changed changes its copies. Pure.
  */
 
 export type SymmetryKind =
@@ -12,6 +13,9 @@ export type SymmetryKind =
   | 'horizontal'
   | 'dual'
   | 'diagonal'
+  | 'wavy'
+  | 'circle'
+  | 'spiral'
   | 'radial'
   | 'mandala';
 
@@ -21,13 +25,18 @@ export const SYMMETRY_KINDS: readonly SymmetryKind[] = [
   'horizontal',
   'dual',
   'diagonal',
+  'wavy',
+  'circle',
+  'spiral',
   'radial',
   'mandala',
 ];
 
 /**
  * Where the axes are: their center (0–1 of the picture), how far they are
- * turned (degrees, clockwise) and, radial and mandala, how many segments.
+ * turned (degrees, clockwise), radial and mandala, how many segments, and
+ * a curve's `size` (of the picture's shorter side): a circle's radius, a
+ * wave's length, the gap between a spiral's turns.
  */
 export type Symmetry = {
   kind: SymmetryKind;
@@ -35,10 +44,14 @@ export type Symmetry = {
   y: number;
   angle: number;
   segments: number;
+  size: number;
 };
 
-/** One copy: turned by `turn` degrees, or mirrored across the axis at `mirror` degrees (clockwise from across). */
-type Copy = { turn: number } | { mirror: number };
+/**
+ * One copy: turned by `turn` degrees, mirrored across the axis at `mirror`
+ * degrees (clockwise from across), or across the symmetry's curve.
+ */
+type Copy = { turn: number } | { mirror: number } | { curve: true };
 
 export const MIN_SEGMENTS = 2;
 export const MAX_SEGMENTS = 12;
@@ -64,6 +77,10 @@ function copiesOf({ kind, angle, segments }: Symmetry): Copy[] {
       return [{ turn: 0 }, { mirror: angle - 45 }];
     case 'radial':
       return Array.from({ length: n }, (_, k) => ({ turn: (k * 360) / n }));
+    case 'wavy':
+    case 'circle':
+    case 'spiral':
+      return [{ turn: 0 }, { curve: true }];
     case 'mandala':
       return Array.from({ length: n }, (_, k) => [
         { turn: (k * 360) / n },
@@ -77,7 +94,10 @@ function copiesOf({ kind, angle, segments }: Symmetry): Copy[] {
 const wrap = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
 
 /** The brush of a copy: its tip turned or mirrored with the stroke. */
-function brushOf(brush: Brush, copy: Copy): Brush {
+function brushOf(
+  brush: Brush,
+  copy: { turn: number } | { mirror: number },
+): Brush {
   const angle = brush.angle ?? 0;
   if ('turn' in copy) {
     // A tip that follows the stroke turns with it already.
@@ -88,6 +108,103 @@ function brushOf(brush: Brush, copy: Copy): Brush {
     ...brush,
     angle: wrap(brush.follow ? -angle : 2 * copy.mirror - angle),
     flipY: !brush.flipY,
+  };
+}
+
+/** Where a point (pixels) lands across a curve, and the curve's way there (degrees, clockwise from across). */
+type Across = (x: number, y: number) => [number, number, number];
+
+const degrees = (radians: number) => (radians * 180) / Math.PI;
+
+/**
+ * The mirror across the symmetry's curve, in pixels: a point goes to the
+ * other side of the nearest point on it, as far again.
+ */
+function curveMirror(
+  { kind, angle, size }: Symmetry,
+  cx: number,
+  cy: number,
+  short: number,
+): Across {
+  const t = (angle * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(t), Math.sin(t)];
+  const scale = Math.max(1, size * short);
+  // The curve's own frame: across its axis (u) and across that (v).
+  const local = (x: number, y: number) => [
+    cos * (x - cx) + sin * (y - cy),
+    -sin * (x - cx) + cos * (y - cy),
+  ];
+  const back = (
+    u: number,
+    v: number,
+    du: number,
+    dv: number,
+  ): [number, number, number] => [
+    cx + cos * u - sin * v,
+    cy + sin * u + cos * v,
+    degrees(Math.atan2(sin * du + cos * dv, cos * du - sin * dv)),
+  ];
+  const mirrored = (
+    [u, v]: number[],
+    [nu, nv, du, dv]: number[],
+  ): [number, number, number] => back(2 * nu - u, 2 * nv - v, du, dv);
+  if (kind === 'circle') {
+    return (x, y) => {
+      const [u, v] = local(x, y);
+      const r = Math.hypot(u, v);
+      if (r === 0) return back(scale, 0, 0, 1);
+      return mirrored([u, v], [(u / r) * scale, (v / r) * scale, -v, u]);
+    };
+  }
+  if (kind === 'wavy') {
+    // A sine a `scale` long and a quarter of that high.
+    const k = (2 * Math.PI) / scale;
+    const height = scale / 4;
+    const distance = (s: number, u: number, v: number) =>
+      (s - u) ** 2 + (height * Math.sin(k * s) - v) ** 2;
+    return (x, y) => {
+      const [u, v] = local(x, y);
+      // The nearest of a wave's length round it, then closer by halving.
+      let best = u;
+      for (let i = -16; i <= 16; i++) {
+        const s = u + (i / 32) * scale;
+        if (distance(s, u, v) < distance(best, u, v)) best = s;
+      }
+      for (let step = scale / 64; step > 1e-4; step /= 2) {
+        for (const s of [best - step, best + step]) {
+          if (distance(s, u, v) < distance(best, u, v)) best = s;
+        }
+      }
+      const slope = height * k * Math.cos(k * best);
+      return mirrored([u, v], [best, height * Math.sin(k * best), 1, slope]);
+    };
+  }
+  // An Archimedean spiral out from the center, a `scale` between its turns.
+  const b = scale / (2 * Math.PI);
+  const at = (q: number) => [b * q * Math.cos(q), b * q * Math.sin(q)];
+  const distance = (q: number, u: number, v: number) => {
+    const [su, sv] = at(q);
+    return (su - u) ** 2 + (sv - v) ** 2;
+  };
+  return (x, y) => {
+    const [u, v] = local(x, y);
+    const turn = (Math.atan2(v, u) + 2 * Math.PI) % (2 * Math.PI);
+    // The arm nearest along the line out from the center, then the nearest
+    // point round it.
+    const arm = Math.max(
+      0,
+      Math.round((Math.hypot(u, v) / b - turn) / (2 * Math.PI)),
+    );
+    let best = turn + 2 * Math.PI * arm;
+    for (let step = 0.5; step > 1e-5; step /= 2) {
+      for (const q of [best - step, best + step]) {
+        if (q >= 0 && distance(q, u, v) < distance(best, u, v)) best = q;
+      }
+    }
+    const [su, sv] = at(best);
+    const du = b * (Math.cos(best) - best * Math.sin(best));
+    const dv = b * (Math.sin(best) + best * Math.cos(best));
+    return mirrored([u, v], [su, sv, du, dv]);
   };
 }
 
@@ -105,7 +222,9 @@ export function symmetricStrokes(
   const copies = copiesOf(symmetry);
   const cx = symmetry.x * width;
   const cy = symmetry.y * height;
+  const across = curveMirror(symmetry, cx, cy, Math.min(width, height));
   const maps = copies.map((copy) => {
+    if ('curve' in copy) return [1, 0, 0, 1];
     if ('turn' in copy) {
       const t = (copy.turn * Math.PI) / 180;
       return [Math.cos(t), -Math.sin(t), Math.sin(t), Math.cos(t)];
@@ -116,6 +235,26 @@ export function symmetricStrokes(
   return strokes.map((stroke) =>
     copies.map((copy, index) => {
       if (index === 0 && 'turn' in copy && copy.turn === 0) return stroke;
+      if ('curve' in copy) {
+        const points = stroke.points.slice();
+        let way = 0;
+        for (let i = 0; i + 1 < points.length; i += 2) {
+          const [x, y, along] = across(
+            points[i] * width,
+            points[i + 1] * height,
+          );
+          if (i === 0) way = along;
+          points[i] = x / width;
+          points[i + 1] = y / height;
+        }
+        return {
+          ...stroke,
+          points,
+          ...(stroke.brush
+            ? { brush: brushOf(stroke.brush, { mirror: way }) }
+            : {}),
+        };
+      }
       const [a, b, c, d] = maps[index];
       const points = stroke.points.slice();
       for (let i = 0; i + 1 < points.length; i += 2) {

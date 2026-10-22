@@ -4,6 +4,10 @@ import { defineLayer } from '../define';
 
 const symmetric = (values: { symmetry?: unknown }) =>
   values.symmetry !== undefined && values.symmetry !== 'none';
+const curved = (values: { symmetry?: unknown }) =>
+  values.symmetry === 'wavy' ||
+  values.symmetry === 'circle' ||
+  values.symmetry === 'spiral';
 
 export const paint = defineLayer({
   kind: 'paint',
@@ -17,7 +21,7 @@ export const paint = defineLayer({
     strokes: prop.strokes({ label: 'Strokes', default: [] }),
     symmetry: prop.select({
       label: 'Symmetry',
-      hint: 'Photoshop’s paint symmetry: each stroke painted again across the axes, or round the center.',
+      hint: 'Photoshop’s paint symmetry: each stroke painted again across the axes or a curve, or round the center.',
       default: 'none',
       options: [
         { value: 'none', label: 'None' },
@@ -25,6 +29,9 @@ export const paint = defineLayer({
         { value: 'horizontal', label: 'Horizontal' },
         { value: 'dual', label: 'Dual axis' },
         { value: 'diagonal', label: 'Diagonal' },
+        { value: 'wavy', label: 'Wavy' },
+        { value: 'circle', label: 'Circle' },
+        { value: 'spiral', label: 'Spiral' },
         { value: 'radial', label: 'Radial' },
         { value: 'mandala', label: 'Mandala' },
       ],
@@ -66,6 +73,16 @@ export const paint = defineLayer({
       step: 1,
       visible: (values) =>
         values.symmetry === 'radial' || values.symmetry === 'mandala',
+    }),
+    symmetrySize: prop.number({
+      label: 'Curve size',
+      hint: 'The circle’s radius, the wave’s length or the gap between the spiral’s turns, in % of the shorter side.',
+      default: 25,
+      min: 1,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: curved,
     }),
   },
 });

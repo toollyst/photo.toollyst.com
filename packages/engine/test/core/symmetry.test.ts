@@ -13,7 +13,15 @@ const stroke: Stroke = {
 const at = (symmetry: Partial<Symmetry>, width = 200, height = 100) =>
   symmetricStrokes(
     [stroke],
-    { kind: 'none', x: 0.5, y: 0.5, angle: 0, segments: 6, ...symmetry },
+    {
+      kind: 'none',
+      x: 0.5,
+      y: 0.5,
+      angle: 0,
+      segments: 6,
+      size: 0.2,
+      ...symmetry,
+    },
     width,
     height,
   )[0].map((each) => each.points.map((n) => Math.round(n * 1000) / 1000));
@@ -55,14 +63,14 @@ describe('paint symmetry', () => {
   it('turns the tip with a turned copy and mirrors it with a mirrored one', () => {
     const [, turned] = symmetricStrokes(
       [stroke],
-      { kind: 'radial', x: 0.5, y: 0.5, angle: 0, segments: 4 },
+      { kind: 'radial', x: 0.5, y: 0.5, angle: 0, segments: 4, size: 0.2 },
       100,
       100,
     )[0];
     expect(turned.brush).toEqual({ angle: 120 });
     const [, mirrored] = symmetricStrokes(
       [stroke],
-      { kind: 'vertical', x: 0.5, y: 0.5, angle: 0, segments: 6 },
+      { kind: 'vertical', x: 0.5, y: 0.5, angle: 0, segments: 6, size: 0.2 },
       100,
       100,
     )[0];
@@ -71,10 +79,38 @@ describe('paint symmetry', () => {
     const following = { ...stroke, brush: { angle: 30, follow: true } };
     const [, along] = symmetricStrokes(
       [following],
-      { kind: 'vertical', x: 0.5, y: 0.5, angle: 0, segments: 6 },
+      { kind: 'vertical', x: 0.5, y: 0.5, angle: 0, segments: 6, size: 0.2 },
       100,
       100,
     )[0];
     expect(along.brush).toMatchObject({ angle: -30, flipY: true });
+  });
+
+  it('mirrors across a circle, a wave or a spiral: to the other side of the nearest point on it', () => {
+    const across = (kind: Symmetry['kind'], points: number[], size = 0.2) =>
+      symmetricStrokes(
+        [{ ...stroke, points }],
+        { kind, x: 0.5, y: 0.5, angle: 0, segments: 6, size },
+        100,
+        100,
+      )[0];
+    // A circle of radius 20 px: 10 and 15 px from the center go to 30 and 25.
+    const [, circle] = across('circle', [0.6, 0.5, 0.65, 0.5]);
+    circle.points.forEach((n, i) => {
+      expect(n).toBeCloseTo([0.8, 0.5, 0.75, 0.5][i], 3);
+    });
+    // A wave 40 px long, 10 px high, across the middle: its crest at
+    // (60, 60); 5 px past it comes back 5 px before it.
+    const [, wave] = across('wavy', [0.6, 0.65, 0.6, 0.64], 0.4);
+    wave.points.forEach((n, i) => {
+      expect(n).toBeCloseTo([0.6, 0.55, 0.6, 0.56][i], 2);
+    });
+    // The tip mirrored along the wave's crest, which runs across.
+    expect(wave.brush).toEqual({ angle: -30, flipY: true });
+    // A spiral 20 px a turn: 22 px right of the center is 2 px past its
+    // arm at 20, so about 2 px inside it.
+    const [, spiral] = across('spiral', [0.72, 0.5, 0.72, 0.5]);
+    expect(spiral.points[0]).toBeCloseTo(0.68, 2);
+    expect(spiral.points[1]).toBeCloseTo(0.5, 1);
   });
 });
