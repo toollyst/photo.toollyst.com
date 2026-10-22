@@ -158,7 +158,7 @@ export const SAMPLES: readonly Sample[] = [
     kind: 'photo',
     title: msg('A serum launch ad'),
     request: msg(
-      "Turn this plain shot of our serum bottle into the launch ad for the website: put our name on the blank label, give it warm late-afternoon window light, and add the headline. It has to be good enough to go live.",
+      'Turn this plain shot of our serum bottle into the launch ad for the website: put our name on the blank label, give it warm late-afternoon window light, and add the headline. It has to be good enough to go live.',
     ),
     width: 2160,
     height: 1440,
@@ -166,88 +166,88 @@ export const SAMPLES: readonly Sample[] = [
     compare: true,
     steps: [
       {
-        name: msg("Open the bottle"),
+        name: msg('Open the bottle'),
         say: msg(
-          "Opening your bottle: amber glass with a black dropper and a blank paper label, on a stone block against a flat beige wall.",
+          'Opening your bottle: amber glass with a black dropper and a blank paper label, on a stone block against a flat beige wall.',
         ),
-        tool: "open_file",
+        tool: 'open_file',
       },
       {
-        name: msg("Name on the label"),
+        name: msg('Name on the label'),
         say: msg(
-          "The label is blank, so I set your name on it: ATELIER 07 in a fine serif, the product in small spaced capitals, the size at the foot, all centered in the paper.",
+          'The label is blank, so I set your name on it: ATELIER 07 in a fine serif, the product in small spaced capitals, the size at the foot, all centered in the paper.',
         ),
-        tool: "add_layer · text",
+        tool: 'add_layer · text',
       },
       {
-        name: msg("A warmer, deeper room"),
+        name: msg('A warmer, deeper room'),
         say: msg(
-          "Now the room around it: a little darker, warmer and with more contrast, only behind the bottle, found by the subject model, so the product keeps its own light and color.",
+          'Now the room around it: a little darker, warmer and with more contrast, only behind the bottle, found by the subject model, so the product keeps its own light and color.',
         ),
-        tool: "add_layer · adjust",
+        tool: 'add_layer · adjust',
       },
       {
-        name: msg("Window light"),
+        name: msg('Window light'),
         say: msg(
-          "Sunlight through a window: a grid of warm panes and dark frames on a layer of its own, laid over the room in soft light so it warms the wall and the stone, and kept off the bottle by the same subject mask.",
+          'Sunlight through a window: a grid of warm panes and dark frames on a layer of its own, laid over the room in soft light so it warms the wall and the stone, and kept off the bottle by the same subject mask.',
         ),
-        tool: "add_layer · pattern, set_values",
+        tool: 'add_layer · pattern, set_values',
       },
       {
-        name: msg("Light at an angle"),
+        name: msg('Light at an angle'),
         say: msg(
           "Straight on, the grid looks printed. I turn the whole light layer in perspective, as a smart object, so the panes fall long and slanted from a window up on the left, its corners well past the picture's so the light never ends inside the frame.",
         ),
-        tool: "reshape",
+        tool: 'reshape',
       },
       {
-        name: msg("Soft shadows"),
+        name: msg('Soft shadows'),
         say: msg(
-          "Real window shadows are never razor sharp, so I blur everything on the light layer a little.",
+          'Real window shadows are never razor sharp, so I blur everything on the light layer a little.',
         ),
-        tool: "add_layer · blur",
+        tool: 'add_layer · blur',
       },
       {
-        name: msg("Falloff to the corners"),
+        name: msg('Falloff to the corners'),
         say: msg(
-          "A soft vignette lets the light fall off toward the corners, so the eye goes to the bottle first.",
+          'A soft vignette lets the light fall off toward the corners, so the eye goes to the bottle first.',
         ),
-        tool: "add_layer · vignette",
+        tool: 'add_layer · vignette',
       },
       {
-        name: msg("The headline"),
+        name: msg('The headline'),
         say: msg(
           "The headline goes in the open wall on the left, in the label's serif so the ad and the bottle speak with one voice.",
         ),
-        tool: "add_layer · text",
+        tool: 'add_layer · text',
       },
       {
-        name: msg("The product line"),
+        name: msg('The product line'),
         say: msg(
           "Under it, the product and size in small bold capitals, spaced wide like the label, lined up with the headline's left edge.",
         ),
-        tool: "add_layer · text",
+        tool: 'add_layer · text',
       },
       {
-        name: msg("Look: the copy sits in a shadow"),
+        name: msg('Look: the copy sits in a shadow'),
         say: msg(
           "Checked the ad by numbers: the headline reads at only 2.1 to 1 and the product line at 2.4, because a window frame's shadow runs through the copy. Rather than paint light behind the words, I slide the whole light layer up and to the right, so the copy sits in one clear pane and the frame's shadow falls between it and the bottle.",
         ),
-        tool: "set_values",
+        tool: 'set_values',
       },
       {
-        name: msg("Look: a rim round the dropper"),
+        name: msg('Look: a rim round the dropper'),
         say: msg(
           "Up close, the dropper's cap has a thin light rim: the subject model's edge runs a pixel or two outside the cap, so the room's darkening stops short and leaves a ring of the old, brighter wall. I make the darkening's mask a live one, everything but the subject, and refine its edge so it snaps to the cap's own edge in the photo.",
         ),
-        tool: "set_values",
+        tool: 'set_values',
       },
       {
-        name: msg("Final check"),
+        name: msg('Final check'),
         say: msg(
           "Checked it again: no text past its box or low on contrast, no rim round the bottle, and the label's ink reads crisp on the paper. The wall and stone glow warm in the window's light, the bottle keeps its own clean light, and the ad is ready for the site.",
         ),
-        tool: "check",
+        tool: 'check',
       },
     ],
   },
@@ -1290,8 +1290,8 @@ export const SAMPLES: readonly Sample[] = [
     request: msg(
       "We run a free summer concert at the old pier lighthouse. Make an A5 flyer for the print shop with this photo: the name big, the date, the line-up and the details in two columns, and a 'free entry' badge. They want a PDF/X-4 with 3 mm bleed.",
     ),
-    width: 770,
-    height: 1080,
+    width: 1540,
+    height: 2160,
     widest: 0.71,
     steps: [
       {
@@ -1311,14 +1311,14 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('The story in two columns'),
         say: msg(
-          'The copy as one story in Lora: it fills the left column and runs on into the right one (threaded text). The line-up gets an amber subhead and bold times, and each paragraph a little space before it.',
+          'The copy as one story in Lora: it fills the left column and runs on into the right one (threaded text). The line-up sits on a tab stop, so the acts line up after their bold times and a line that wraps hangs under its act.',
         ),
         tool: 'add_layer · text, shape, layer',
       },
       {
         name: msg('The badge'),
         say: msg(
-          "A round amber 'Free entry' badge across the gutter, with text wrap on: the lines of both columns step round it instead of running under it.",
+          "A round amber 'Free entry' badge on the photo, in the open water left of the pier, tilted a little like a sticker, so it leaves the type alone.",
         ),
         tool: 'add_layer · shape, text, layer',
       },
@@ -1330,18 +1330,18 @@ export const SAMPLES: readonly Sample[] = [
         tool: 'add_layer · shape, text, layer',
       },
       {
-        name: msg('Check it'),
+        name: msg('No word alone'),
         say: msg(
-          "Checked by its numbers: 76 letters of the story don't fit; the last lines are overset and would not print. Nothing else is wrong.",
+          "Looked at the columns: two paragraphs end on one word alone, 'lamp.' and 'crew.'. Their last words are set to No Break, so each takes its neighbours down to the last line with it.",
         ),
-        tool: 'check',
+        tool: 'text_style',
       },
       {
-        name: msg('Make it fit'),
+        name: msg('Check it'),
         say: msg(
-          'Leading a touch tighter (1.38) and both columns taken down to 4 mm above the band. The story now ends on its last line, and the check comes back clean.',
+          'Checked by its numbers: the whole story fits its two columns, nothing runs off the page or into the bleed, and the type reads clearly on its ground. Nothing to fix.',
         ),
-        tool: 'set_values',
+        tool: 'check',
       },
       {
         name: msg('PDF/X-4 for the printer'),
@@ -1502,60 +1502,60 @@ export const SAMPLES: readonly Sample[] = [
     kind: 'design',
     title: msg('A repeat pattern for takeout paper'),
     request: msg(
-      "Kettle & Knot needs a repeat pattern for its takeout paper and tote bags: little bowls of noodles, chopsticks, star anise, in our red, ink and kraft. Cream paper for the takeout, the colors reversed for the totes. The printer wants a seamless tile of each at 300 ppi.",
+      'Kettle & Knot needs a repeat pattern for its takeout paper and tote bags: little bowls of noodles, chopsticks, star anise, in our red, ink and kraft. Cream paper for the takeout, the colors reversed for the totes. The printer wants a seamless tile of each at 300 ppi.',
     ),
     width: 2160,
     height: 1045,
     widest: 2.07,
     steps: [
       {
-        name: msg("Two tiles"),
+        name: msg('Two tiles'),
         say: msg(
-          "Two 2400 px square pages with a gap between them, one per colorway; at 300 ppi each is an 8-inch tile.",
+          'Two 2400 px square pages with a gap between them, one per colorway; at 300 ppi each is an 8-inch tile.',
         ),
-        tool: "new_canvas",
+        tool: 'new_canvas',
       },
       {
-        name: msg("The motif"),
+        name: msg('The motif'),
         say: msg(
           "The motif, drawn in vector: two red bowls cut from circles, a big one and a small one turned the other way so the repeat doesn't march in rows, each with chopsticks lifting wavy noodles and a curl of steam, and star anise, scallion rings and dots spread round them. It all sits inside a 600 px square of the paper's color, so one repeat is exactly that square and nothing is cut at its edge.",
         ),
-        tool: "add_layer · board, shape, path, layer, combine_shapes …",
+        tool: 'add_layer · board, shape, path, layer, combine_shapes …',
       },
       {
-        name: msg("Reverse colorway"),
+        name: msg('Reverse colorway'),
         say: msg(
-          "For the totes, a copy on the second page with Recolor Artwork swapping red and cream: cream bowls on red, the ink and kraft kept.",
+          'For the totes, a copy on the second page with Recolor Artwork swapping red and cream: cream bowls on red, the ink and kraft kept.',
         ),
-        tool: "layer, transform, recolor",
+        tool: 'layer, transform, recolor',
       },
       {
-        name: msg("Make the patterns"),
+        name: msg('Make the patterns'),
         say: msg(
-          "Each motif becomes a pattern swatch and fills its page, tiled brick by row, half a tile along, so the big bowls never stack in columns. 2400 px holds four repeats across and four rows down, two full brick periods, so each page tiles seamlessly.",
+          'Each motif becomes a pattern swatch and fills its page, tiled brick by row, half a tile along, so the big bowls never stack in columns. 2400 px holds four repeats across and four rows down, two full brick periods, so each page tiles seamlessly.',
         ),
-        tool: "swatches, remove, add_layer · shape …",
+        tool: 'swatches, remove, add_layer · shape …',
       },
       {
-        name: msg("Name and resolution"),
+        name: msg('Name and resolution'),
         say: msg(
-          "Each page is named for its colorway and the document is set to 300 ppi, so the files say they are 8 inches square.",
+          'Each page is named for its colorway and the document is set to 300 ppi, so the files say they are 8 inches square.',
         ),
-        tool: "artboards, guides",
+        tool: 'artboards, guides',
       },
       {
-        name: msg("Check it"),
+        name: msg('Check it'),
         say: msg(
           "Checked by its numbers: no findings, and only the brand's red, cream, ink and kraft in the pages, with the grey of the gap between them.",
         ),
-        tool: "check",
+        tool: 'check',
       },
       {
-        name: msg("Tiles for the printer"),
+        name: msg('Tiles for the printer'),
         say: msg(
-          "One export gives both tiles, a 2400 × 2400 PNG per colorway at 300 ppi. Measured: each repeats pixel for pixel every 600 px across and 1200 px down, and its right edge runs on into its left, its bottom into its top, so it tiles with no seam at any size the printer runs.",
+          'One export gives both tiles, a 2400 × 2400 PNG per colorway at 300 ppi. Measured: each repeats pixel for pixel every 600 px across and 1200 px down, and its right edge runs on into its left, its bottom into its top, so it tiles with no seam at any size the printer runs.',
         ),
-        tool: "export",
+        tool: 'export',
       },
     ],
   },
@@ -1564,7 +1564,7 @@ export const SAMPLES: readonly Sample[] = [
     kind: 'photos',
     title: msg('Shop photos on white'),
     request: msg(
-      "I sell handmade mugs online as Hearth & Glaze. These are three phone shots on my table at home. The marketplace wants square photos on pure white, the product about 85% of the frame. Make all three match, and set it up so I can do the next batch myself.",
+      'I sell handmade mugs online as Hearth & Glaze. These are three phone shots on my table at home. The marketplace wants square photos on pure white, the product about 85% of the frame. Make all three match, and set it up so I can do the next batch myself.',
     ),
     width: 2160,
     height: 720,
@@ -1572,67 +1572,67 @@ export const SAMPLES: readonly Sample[] = [
     compare: true,
     steps: [
       {
-        name: msg("The shots"),
+        name: msg('The shots'),
         say: msg(
-          "The three mugs opened, and a line-up sheet beside them that shows each listing photo as it changes: wood tables, a plant, a wall, all at different sizes.",
+          'The three mugs opened, and a line-up sheet beside them that shows each listing photo as it changes: wood tables, a plant, a wall, all at different sizes.',
         ),
-        tool: "open_file, new_canvas, add_layer · image",
+        tool: 'open_file, new_canvas, add_layer · image',
       },
       {
-        name: msg("Record: start"),
+        name: msg('Record: start'),
         say: msg(
           "An action named 'Shop listing, white' starts recording on the speckled mug: every edit from here is kept as a step to play on the other photos and on the next batch.",
         ),
-        tool: "actions",
+        tool: 'actions',
       },
       {
-        name: msg("Onto white"),
+        name: msg('Onto white'),
         say: msg(
           "The on-device model finds the mug, looking again up close since it is small in the shot, and fills everything else with pure white. Its edge is snapped to the photo's own edges and cleaned of the old background, so the rim and handle come out clean; a soft contact shadow keeps it standing.",
         ),
-        tool: "add_layer · cutout",
+        tool: 'add_layer · cutout',
       },
       {
-        name: msg("Square, 85%"),
+        name: msg('Square, 85%'),
         say: msg(
-          "Center subject makes the frame a square around the mug with a 7.5% margin on every side, so the mug fills 85% of it, standing on the bottom margin so every mug sits on the same line.",
+          'Center subject makes the frame a square around the mug with a 7.5% margin on every side, so the mug fills 85% of it, standing on the bottom margin so every mug sits on the same line.',
         ),
-        tool: "add_layer · framing",
+        tool: 'add_layer · framing',
       },
       {
-        name: msg("Sharp at full size"),
+        name: msg('Sharp at full size'),
         say: msg(
           "Framed tight, this phone shot is only 955 px square. Upscale 2× runs on the device and draws real glaze and speckle detail, so the 2000 px listing isn't a blur.",
         ),
-        tool: "add_layer · upscale",
+        tool: 'add_layer · upscale',
       },
       {
-        name: msg("Keep the action"),
+        name: msg('Keep the action'),
         say: msg(
-          "Recording stopped: the action keeps three steps, Cutout, Center subject and Upscale, on this device for every batch to come.",
+          'Recording stopped: the action keeps three steps, Cutout, Center subject and Upscale, on this device for every batch to come.',
         ),
-        tool: "actions",
+        tool: 'actions',
       },
       {
-        name: msg("Play it on the rest"),
+        name: msg('Play it on the rest'),
         say: msg(
-          "The action played on the floral and the black mug, each one edit you can undo. The model finds each mug, so the same three steps fit three different photos.",
+          'The action played on the floral and the black mug, each one edit you can undo. The model finds each mug, so the same three steps fit three different photos.',
         ),
-        tool: "actions",
+        tool: 'actions',
       },
       {
-        name: msg("Check the white"),
+        name: msg('Check the white'),
         say: msg(
-          "Measured, not eyeballed: every corner and side of all three reads #ffffff, 255 255 255. Only the middle of the bottom edge reads 254, where the soft shadow under the mug fades out, which marketplaces allow.",
+          'Measured, not eyeballed: every corner and side of all three reads #ffffff, 255 255 255. Only the middle of the bottom edge reads 254, where the soft shadow under the mug fades out, which marketplaces allow.',
         ),
-        tool: "sample",
+        tool: 'sample',
       },
       {
-        name: msg("Listing files"),
+        name: msg('Listing files'),
         say: msg(
-          "Exported the three mugs the same way: 2000 × 2000 JPEG, sRGB, sharpened for screen, named hearth-glaze-01 to 03, in one ZIP.",
+          'Exported the three mugs the same way: 2000 × 2000 JPEG, sRGB, sharpened for screen, named hearth-glaze-01 to 03, in one ZIP.',
         ),
-        tool: "export_photos",
+        tool: 'export_photos',
       },
     ],
   },

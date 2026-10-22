@@ -373,10 +373,8 @@ export const site: Messages = {
   'The product line': '제품 줄',
   "Under it, the product and size in small bold capitals, spaced wide like the label, lined up with the headline's left edge.":
     '그 아래에 제품명과 용량을 작고 굵은 대문자로 라벨처럼 넓게 띄워 넣고, 헤드라인의 왼쪽 가장자리에 맞춥니다.',
-  'Look: the copy sits in a shadow':
-    '확인: 글이 그림자 속에 있음',
-  'Look: a rim round the dropper':
-    '확인: 스포이트 둘레의 테두리',
+  'Look: the copy sits in a shadow': '확인: 글이 그림자 속에 있음',
+  'Look: a rim round the dropper': '확인: 스포이트 둘레의 테두리',
   "Up close, the dropper's cap has a thin light rim: the subject model's edge runs a pixel or two outside the cap, so the room's darkening stops short and leaves a ring of the old, brighter wall. I make the darkening's mask a live one, everything but the subject, and refine its edge so it snaps to the cap's own edge in the photo.":
     '가까이 보면 스포이트 캡에 옅고 밝은 테두리가 있습니다. 피사체 모델의 경계가 캡보다 한두 픽셀 바깥을 지나서, 공간을 어둡게 한 것이 그 앞에서 멈추고 예전의 밝은 벽이 고리처럼 남았습니다. 어둡게 하는 마스크를 피사체를 뺀 전부인 살아 있는 마스크로 바꾸고, 가장자리를 다듬어 사진 속 캡의 경계에 맞춥니다.',
   "Checked the ad by numbers: the headline reads at only 2.1 to 1 and the product line at 2.4, because a window frame's shadow runs through the copy. Rather than paint light behind the words, I slide the whole light layer up and to the right, so the copy sits in one clear pane and the frame's shadow falls between it and the bottle.":
@@ -692,19 +690,19 @@ export const site: Messages = {
   'The name set big in Playfair Display, deep navy against the pale sky; a spaced kicker above it; the date, time and place in Montserrat capitals under the photo, with a short amber rule.':
     '이름은 Playfair Display로 크게, 옅은 하늘을 배경으로 짙은 남색으로 씁니다. 그 위에 넓게 띄운 작은 윗글을, 사진 아래에는 Montserrat 대문자로 날짜와 시간, 장소를 넣고 짧은 앰버색 선을 긋습니다.',
   'The story in two columns': '두 단의 본문',
-  'The copy as one story in Lora: it fills the left column and runs on into the right one (threaded text). The line-up gets an amber subhead and bold times, and each paragraph a little space before it.':
-    '본문은 Lora로 쓴 하나의 이야기로, 왼쪽 단을 채우고 오른쪽 단으로 이어집니다(연결된 텍스트). 출연진에는 앰버색 소제목과 굵은 시간을 주고, 단락마다 앞에 공백을 조금 둡니다.',
+  'The copy as one story in Lora: it fills the left column and runs on into the right one (threaded text). The line-up sits on a tab stop, so the acts line up after their bold times and a line that wraps hangs under its act.':
+    '본문은 Lora로 쓴 하나의 이야기로, 왼쪽 단을 채우고 오른쪽 단으로 이어집니다(연결된 텍스트). 출연진은 탭 정지에 맞춰 굵은 시간 뒤에 공연 이름이 한 줄로 서고, 줄이 넘치면 그 공연 이름 아래로 들어갑니다.',
   'The badge': '배지',
-  "A round amber 'Free entry' badge across the gutter, with text wrap on: the lines of both columns step round it instead of running under it.":
-    "단 사이 여백에 걸쳐 둥근 앰버색 'Free entry' 배지를 두고 텍스트 감싸기를 켭니다. 두 단의 줄이 배지 아래로 지나가지 않고 그 둘레를 돌아갑니다.",
+  "A round amber 'Free entry' badge on the photo, in the open water left of the pier, tilted a little like a sticker, so it leaves the type alone.":
+    "둥근 앰버색 'Free entry' 배지를 사진 위, 방파제 왼쪽의 빈 바다에 스티커처럼 살짝 기울여 둡니다. 그래서 글자를 가리지 않습니다.",
   'The foot': '하단',
   'A navy band out to the bleed at the foot, with the address and what to know in one line.':
     '하단에 도련까지 이어지는 남색 띠를 두고, 주소와 알아 둘 것을 한 줄에 넣습니다.',
-  "Checked by its numbers: 76 letters of the story don't fit; the last lines are overset and would not print. Nothing else is wrong.":
-    '숫자로 확인했습니다. 본문의 76글자가 들어가지 않아 마지막 줄들이 넘쳐서 인쇄되지 않습니다. 그 밖에는 문제가 없습니다.',
-  'Make it fit': '본문 맞추기',
-  'Leading a touch tighter (1.38) and both columns taken down to 4 mm above the band. The story now ends on its last line, and the check comes back clean.':
-    '행간을 조금 좁히고(1.38) 두 단을 띠 위 4 mm까지 내립니다. 이제 본문이 마지막 줄에서 끝나고, 확인에도 문제가 없습니다.',
+  "Looked at the columns: two paragraphs end on one word alone, 'lamp.' and 'crew.'. Their last words are set to No Break, so each takes its neighbours down to the last line with it.":
+    "두 단을 살펴보니 두 단락이 'lamp.'와 'crew.' 한 단어만 남긴 채 끝납니다. 마지막 단어들에 분리 안 함을 주어, 각 단어가 앞 단어들을 데리고 마지막 줄로 내려갑니다.",
+  'No word alone': '외톨이 단어 없애기',
+  'Checked by its numbers: the whole story fits its two columns, nothing runs off the page or into the bleed, and the type reads clearly on its ground. Nothing to fix.':
+    '숫자로 확인했습니다. 본문이 두 단에 모두 들어가고, 페이지 밖이나 재단 여백으로 나가는 것이 없으며, 글자가 바탕 위에서 또렷하게 읽힙니다. 고칠 것이 없습니다.',
   'PDF/X-4 for the printer': '인쇄소용 PDF/X-4',
   'Saved as PDF/X-4: the type and shapes as vectors, the photo as an image, sRGB with the output intent set, the trim box 3 mm inside the bleed.':
     'PDF/X-4로 저장했습니다. 글자와 도형은 벡터로, 사진은 그림으로 들어가고, sRGB에 출력 의도를 설정했으며, 재단 상자는 도련보다 3 mm 안쪽입니다.',
