@@ -40,6 +40,9 @@ import { camel, formLines, methodHelp, scriptTools, sdkIndex } from './sdk';
 /** The most a search says at once. */
 const MOST = 30;
 
+/** The most topics one call gives. */
+const SEVERAL = 4;
+
 const ZONE_WORDS = {
   canvas:
     'changes the canvas (crop, size, turn): it goes first, whatever is added after',
@@ -372,25 +375,102 @@ function layersHelp(): string {
   ].join('\n');
 }
 
+/** Words a search skips: they say nothing about which method or element. */
+const SKIP = new Set(
+  'a an and as at by do for from how i in into is it its me my of on or the this to with'.split(
+    ' ',
+  ),
+);
+
 /** Lowercase words of a topic, for a search. */
 const wordsOf = (text: string) =>
   text
     .toLowerCase()
     .split(/[^a-z0-9:]+/)
-    .filter((word) => word.length > 1);
+    .filter((word) => word.length > 1 && !SKIP.has(word));
+
+/** Whether a word in a text is the asked one, or the same word grown ("spot", "spots"). */
+const same = (word: string, asked: string) =>
+  word === asked ||
+  (asked.length >= 3 && word.startsWith(asked)) ||
+  (word.length >= 4 && asked.startsWith(word));
+
+type Searchable = {
+  line: string;
+  /** What `help` gives in full for it. */
+  id: string;
+  /** Its words: in its name, its title, what it says, most telling first. */
+  fields: readonly [string[], string[], string[]];
+};
 
 /** Everything a topic can name, a line each, for a search. */
-function searchable(tools: readonly Tool[]): { line: string; text: string }[] {
+function searchable(tools: readonly Tool[]): Searchable[] {
   return [
     ...scriptTools(tools).map((each) => ({
       line: `method photo.${camel(each.name)} — ${each.title}`,
-      text: `${each.name} ${camel(each.name)} ${each.title} ${each.description}`,
+      id: camel(each.name),
+      fields: [
+        wordsOf(`${each.name.replace(/_/g, ' ')} ${each.name}`),
+        wordsOf(each.title),
+        wordsOf(each.description),
+      ] as const,
     })),
     ...engineLayers().map(({ kind, label, description }) => ({
       line: `element layer:${kind} — ${label}: ${description}`,
-      text: `layer:${kind} ${kind} ${label} ${description}`,
+      id: `layer:${kind}`,
+      fields: [
+        wordsOf(`${kind.replace(/-/g, ' ')} layer:${kind}`),
+        wordsOf(label),
+        wordsOf(description),
+      ] as const,
     })),
   ];
+}
+
+/** Weight of a word found in a name, a title, or what it says. */
+const WEIGHTS = [3, 2, 1] as const;
+
+/**
+ * How well an entry answers the words: each word counts once, for the most
+ * telling place it is found.
+ */
+function scoreOf({ fields }: Searchable, words: string[]): number {
+  let score = 0;
+  for (const asked of words) {
+    const at = fields.findIndex((field) =>
+      field.some((word) => same(word, asked)),
+    );
+    if (at >= 0) score += WEIGHTS[at];
+  }
+  return score;
+}
+
+/** A best match this far ahead of the next is given in full with the list. */
+const CLEARLY = 1.5;
+
+/** Words, searched: the matches, and the best in full when it clearly is. */
+async function searchHelp(
+  asked: string,
+  context: ToolContext,
+): Promise<string> {
+  const words = wordsOf(asked);
+  const scored = searchable(context.tools())
+    .map((entry) => ({ entry, score: scoreOf(entry, words) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score);
+  if (!scored.length) {
+    return `Nothing is called or about "${asked}". help() lists the methods and the topics.`;
+  }
+  // Only what is near the best: a word in passing is no answer.
+  const [best, next] = scored;
+  const near = scored.filter(({ score }) => score * 2 >= best.score);
+  const list = [
+    `For "${asked}" (help("<id or method>") for one in full):`,
+    ...near.slice(0, MOST).map(({ entry }) => `  ${entry.line}`),
+    ...(near.length > MOST ? [`  … ${near.length - MOST} more`] : []),
+  ].join('\n');
+  if (next && best.score < next.score * CLEARLY) return list;
+  return `${list}\n\n${await topicHelp(best.entry.id, context)}`;
 }
 
 /** What a topic names: a method, an element, a list of them, or a search. */
@@ -401,6 +481,19 @@ async function topicHelp(
   const tools = context.tools();
   const asked = topic?.trim() ?? '';
   if (!asked) return sdkIndex(tools);
+  // Several at once, in one turn: "layer:text, layer:shape, newCanvas".
+  const several = asked.split(',').map((each) => each.trim());
+  if (several.length > 1 && several.every(Boolean)) {
+    const pages = await Promise.all(
+      several.slice(0, SEVERAL).map((each) => topicHelp(each, context)),
+    );
+    return [
+      ...pages,
+      ...(several.length > SEVERAL
+        ? [`Only the first ${SEVERAL} topics are given at once.`]
+        : []),
+    ].join('\n\n');
+  }
   const key = asked.toLowerCase();
 
   const method = scriptTools(tools).find(
@@ -484,25 +577,7 @@ async function topicHelp(
     getTool(asked) ?? (getLayerSpec(key) && getTool(`layer:${key}`));
   if (found) return elementHelp(found);
 
-  const words = wordsOf(asked);
-  const scored = searchable(tools)
-    .map((entry) => {
-      const text = entry.text.toLowerCase();
-      return {
-        entry,
-        score: words.filter((word) => text.includes(word)).length,
-      };
-    })
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score);
-  if (!scored.length) {
-    return `Nothing is called or about "${asked}". help() lists the methods and the topics.`;
-  }
-  return [
-    `For "${asked}" (help("<id or method>") for one in full):`,
-    ...scored.slice(0, MOST).map(({ entry }) => `  ${entry.line}`),
-    ...(scored.length > MOST ? [`  … ${scored.length - MOST} more`] : []),
-  ].join('\n');
+  return searchHelp(asked, context);
 }
 
 /** The `help` tool: everything else, asked for when it is needed. */
@@ -510,7 +585,7 @@ export const helpTool = tool({
   name: 'help',
   title: 'Look up a method, element or field',
   description:
-    'Short exact text on all the listed tools don’t show. help() lists run’s `photo` methods (every editor action); help("addLayer") a method’s arguments; help("elements" | "layers" | "masks" | "styles" | "strokes" | "faces") what can be added, how-tos; help("layer:text") the values an element takes, with defaults; other words search.',
+    'What the listed tools don’t show, briefly. help(): run’s `photo` methods (every action); help("addLayer"): a method’s arguments; help("elements" | "layers" | "masks" | "styles" | "faces"): what can be added, how-tos; help("layer:text"): an element’s values and defaults; other words search; several: help("layer:text, newCanvas").',
   scope: 'read',
   readOnly: true,
   input: z
