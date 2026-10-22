@@ -1,4 +1,9 @@
-import { FULL_PLACEMENT, type Placement } from '@photo/engine';
+import {
+  FULL_PLACEMENT,
+  NINE_SLICE_GUIDES,
+  type Placement,
+  type Rect,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument } from './document';
@@ -41,8 +46,8 @@ export function addInstance(
  * layer of its own in its place carrying the instance's placement,
  * opacity, blend and mask, so nothing moves. The copy is shown (an
  * instance draws its original hidden or not) and no longer follows the
- * original. One undo; the new layer's id. Null when it is no instance or
- * its original is gone.
+ * original. One undo; the new layer's id. Null when it is no instance, its
+ * original is gone or it scales by 9-slice guides (rasterize it instead).
  */
 export function breakInstance(
   photo: PhotoDocument,
@@ -52,6 +57,8 @@ export function breakInstance(
   const instance = photo.steps[index];
   const board = getTool(BOARD_TOOL);
   if (!instance || instance.toolId !== INSTANCE_TOOL || !board) return null;
+  // A layer has no 9-slice guides: its copy would scale as one picture.
+  if (instance.values.nineSlice === true) return null;
   const of = String(instance.values.of ?? '');
   const group = photo.groups[of];
   // As this instance draws it: its overrides kept in the copy.
@@ -104,5 +111,67 @@ export function breakInstance(
     },
     selection: { kind: 'group', groupId: boardId },
     result: boardId,
+  };
+}
+
+/**
+ * Illustrator's 9-slice scaling on the instance `stepId`: `guides` (the
+ * middle cell, 0–1 of the part of the original with something on it; the
+ * last ones or a quarter in when left out) keep its corners' size when it
+ * is scaled; null turns it off. One undo; null when it is no instance, the
+ * guides leave no cell or nothing changes.
+ */
+export function setNineSlice(
+  photo: PhotoDocument,
+  stepId: string,
+  guides: Rect | null | undefined,
+): Edit | null {
+  const step = photo.steps.find((each) => each.id === stepId);
+  if (!step || step.toolId !== INSTANCE_TOOL) return null;
+  const on = step.values.nineSlice === true;
+  const now = (step.values.slices as Rect | undefined) ?? NINE_SLICE_GUIDES;
+  if (guides === null) {
+    if (!on) return null;
+    return valuesEdit(photo, stepId, { nineSlice: false }, 'Release 9-slice');
+  }
+  const next = guides ?? now;
+  const inside = (start: number, size: number) =>
+    start >= 0 && size >= 0 && start + size <= 1;
+  if (!inside(next.x, next.width) || !inside(next.y, next.height)) return null;
+  const same =
+    next.x === now.x &&
+    next.y === now.y &&
+    next.width === now.width &&
+    next.height === now.height;
+  if (on && same) return null;
+  const slices = {
+    x: next.x,
+    y: next.y,
+    width: next.width,
+    height: next.height,
+  };
+  return valuesEdit(
+    photo,
+    stepId,
+    { nineSlice: true, slices },
+    '9-slice scaling',
+  );
+}
+
+function valuesEdit(
+  photo: PhotoDocument,
+  stepId: string,
+  values: Record<string, unknown>,
+  label: string,
+): Edit {
+  return {
+    label,
+    steps: photo.steps.map((step) =>
+      step.id === stepId
+        ? { ...step, values: { ...step.values, ...values } }
+        : step,
+    ),
+    selection: photo.selection,
+    result: undefined,
   };
 }

@@ -94,6 +94,9 @@ export const features: Messages = {
   'Area text under it flows around it, an offset off, or inside it.':
     '아래에 있는 영역 텍스트가 간격을 두고 이것을 돌아 흐르거나, 안으로 흐릅니다.',
   'Break link': '연결 끊기',
+  '9-slice scaling': '9분할 비율 조정',
+  'Guides that keep an instance’s corners their size when it is scaled: the edges stretch one way and the middle both.':
+    '인스턴스의 크기를 바꿔도 모서리는 그대로 두는 안내선입니다. 가장자리는 한 방향으로, 가운데는 두 방향으로 늘어납니다.',
   'Dynamic symbol': '동적 심볼',
   'Recolors parts of what an instance draws (fill, stroke, opacity, look) in that instance alone; the rest follows the original.':
     '인스턴스가 그리는 것의 부분(칠, 획, 불투명도, 모양새)을 그 인스턴스에서만 바꿉니다. 나머지는 원본을 따릅니다.',

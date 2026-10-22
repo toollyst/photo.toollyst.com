@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { addInstance, breakInstance, editStepProps, jobOf } from '../src';
+import {
+  addInstance,
+  breakInstance,
+  editStepProps,
+  jobOf,
+  setNineSlice,
+} from '../src';
 import { after, EMPTY, layered } from './fixtures';
 
 describe('addInstance', () => {
@@ -70,5 +76,38 @@ describe('breakInstance', () => {
     // The original stays, hidden.
     expect(done.groups[groupId].enabled).toBe(false);
     expect(breakInstance(done, star.id)).toBeNull();
+  });
+});
+
+describe('setNineSlice', () => {
+  it('turns 9-slice guides on, moves them and off; a broken one would scale whole', () => {
+    const made = layered(EMPTY, 'layer:shape', { values: { shape: 'star' } });
+    const star = made.id;
+    const groupId = made.photo.steps.find((s) => s.id === star)?.groupId;
+    if (!groupId) throw new Error('no layer');
+    const added = addInstance(made.photo, groupId);
+    const photo = after(made.photo, added);
+    const instance = added?.result as string;
+    const values = (doc: typeof photo) =>
+      doc.steps.find((s) => s.id === instance)?.values;
+    expect(setNineSlice(photo, star, undefined)).toBeNull();
+    const on = after(photo, setNineSlice(photo, instance, undefined));
+    expect(values(on)).toMatchObject({
+      nineSlice: true,
+      slices: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
+    });
+    expect(setNineSlice(on, instance, undefined)).toBeNull();
+    const guides = { x: 0.1, y: 0.2, width: 0.8, height: 0.6 };
+    const moved = after(on, setNineSlice(on, instance, guides));
+    expect(values(moved)?.slices).toEqual(guides);
+    // Past the drawn part, no cell is left.
+    expect(
+      setNineSlice(on, instance, { x: 0.5, y: 0, width: 0.6, height: 1 }),
+    ).toBeNull();
+    expect(breakInstance(moved, instance)).toBeNull();
+    const off = after(moved, setNineSlice(moved, instance, null));
+    expect(values(off)?.nineSlice).toBe(false);
+    expect(setNineSlice(off, instance, null)).toBeNull();
+    expect(breakInstance(off, instance)).not.toBeNull();
   });
 });

@@ -163,6 +163,7 @@ import {
   setKey,
   setLivePaintGap,
   setMeasure,
+  setNineSlice,
   setPassThrough,
   setPerspectiveGrid,
   setSliceScales,
@@ -213,6 +214,7 @@ import {
   type PathXY,
   type PersonPart,
   type PuppetMode,
+  type Rect,
   type SnapGrid,
   type Stroke,
   type SymbolismTool,
@@ -709,6 +711,8 @@ export type FeatureInputs = {
     | { part?: string; values: Record<string, unknown> }
     | { reset: true; part?: string };
   'break-instance': undefined;
+  /** The selected instance's 9-slice guides (0–1 of what it draws; left out: the last ones), or null to turn them off. */
+  'nine-slice': { guides?: Rect | null };
   /** The selected smart object or Pixels shows this picture file instead. */
   'replace-contents': { file: Blob; name?: string };
   /** The selected perspective warp's near upright, near level, or both kinds of edges made so. */
@@ -1299,6 +1303,11 @@ const RUNNERS: Runners = {
     const step = context.targets.layer?.stepId;
     if (!step) throw new Error('Select an instance first.');
     return edit(context.photo.id, (now) => breakInstance(now, step));
+  },
+  'nine-slice': (context, { guides }) => {
+    const step = context.targets.layer?.stepId;
+    if (!step) throw new Error('Select an instance first.');
+    return edit(context.photo.id, (now) => setNineSlice(now, step, guides));
   },
   'live-paint-bucket': (context, { at, fill, stroke }) => {
     const step = livePaintStepOf(context);

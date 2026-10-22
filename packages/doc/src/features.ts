@@ -884,6 +884,20 @@ const EDITS: readonly Feature[] = [
       ),
   },
   {
+    id: 'nine-slice',
+    name: '9-slice scaling',
+    description:
+      'Guides that keep an instance’s corners their size when it is scaled: the edges stretch one way and the middle both.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      photo.steps.some(
+        (step) => step.id === layer?.stepId && step.toolId === INSTANCE_TOOL,
+      ),
+  },
+
+  {
     id: 'straighten-warp',
     name: 'Straighten planes',
     description:

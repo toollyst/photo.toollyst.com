@@ -485,7 +485,12 @@ export {
   historyBrushFlow,
   statePicture,
 } from './history-brush';
-export { addInstance, breakInstance, INSTANCE_TOOL } from './instance';
+export {
+  addInstance,
+  breakInstance,
+  INSTANCE_TOOL,
+  setNineSlice,
+} from './instance';
 export { intertwineFlow } from './intertwine';
 export {
   aloneJobs,
