@@ -437,8 +437,8 @@ export const site: Messages = {
   'Opening your snapshot: a dusty track across badlands, a car small in the middle, a big pale sky over flat mesas.':
     '스냅 사진을 엽니다. 황무지를 가로지르는 먼지 낀 길, 가운데에 작게 보이는 차, 평평한 메사 위로 넓고 옅은 하늘입니다.',
   'A 16:9 frame': '16:9 화면',
-  'First a 16:9 frame, the shape of a screen, keeping the whole sky and cutting the foreground scrub so the car sits low in the picture.':
-    '먼저 스크린 모양인 16:9로 자릅니다. 하늘은 모두 남기고 앞쪽 덤불을 잘라, 차가 사진 아래쪽에 놓이게 합니다.',
+  'First a 16:9 frame, the shape of a screen: the empty top of the sky goes and the scrub below the track stays, so the car rides in the lower third with ground under it.':
+    '먼저 화면 모양인 16:9 틀을 잡습니다. 하늘의 빈 윗부분은 덜어 내고 길 아래 덤불은 남겨, 차가 아래쪽 3분의 1에서 땅을 딛고 달리게 합니다.',
   'Cinema bars': '시네마 띠',
   'Two black bars on one layer matte the frame down to 2.39:1, the widescreen of a feature film; the picture under them stays whole, so the bars can move later.':
     '한 레이어에 검은 띠 두 개를 두어 화면을 장편 영화의 와이드스크린인 2.39:1로 가립니다. 그 아래 사진은 온전히 남으므로 나중에 띠를 옮길 수 있습니다.',
@@ -446,15 +446,17 @@ export const site: Messages = {
   'Under the bars, a film grade: the bright sky pulled down and cooled so the clouds get weight, deeper blacks, warm sand in the midtones and highlights against teal shadows, and a little colour taken out, as on film stock.':
     '띠 아래에 영화 색 보정을 겁니다. 밝은 하늘을 낮추고 차갑게 해 구름에 무게를 주고, 검정은 더 깊게, 중간 톤과 하이라이트에는 따뜻한 모래색을, 섀도에는 청록을 두고, 필름처럼 색을 조금 뺍니다.',
   'Sun and grain': '해와 그레인',
-  'A low sun high in the corner flares across the lens with the long horizontal streak of an anamorphic cinema lens, and fine grain goes over the whole picture, as on 35 mm film. Both stay under the bars.':
-    '구석 높이 걸린 낮은 해가 아나모픽 시네마 렌즈 특유의 긴 가로 줄로 렌즈를 가로질러 번지고, 35 mm 필름처럼 고운 그레인이 사진 전체에 덮입니다. 둘 다 띠 아래에 있습니다.',
+  'A low sun high in the corner flares across the lens: a soft halo and the long horizontal streak of a cinema lens. Fine grain goes over the whole picture, as on 35 mm film. Both stay under the bars.':
+    '구석 높이 걸린 낮은 해가 렌즈에 플레어를 일으킵니다. 부드러운 빛무리와 시네마 렌즈 특유의 긴 가로 줄입니다. 사진 전체에는 35 mm 필름처럼 고운 그레인을 덮습니다. 둘 다 띠 아래에 있습니다.',
   'A low sun': '낮게 뜬 해',
   'The subtitle': '자막',
   'The subtitle goes in the lower bar, as a cinema print shows it: one short line in plain white, set small and centred so it reads at a glance without covering the picture.':
     '자막은 극장 상영본처럼 아래 띠에 들어갑니다. 짧은 한 줄을 평범한 흰색으로 작게 가운데에 두어, 사진을 가리지 않고 한눈에 읽히게 합니다.',
   'Check the frame': '화면 확인',
-  'A last look in numbers: the subtitle sits inside the bar and reads clearly on the black.':
-    '마지막으로 숫자로 봅니다. 자막은 띠 안에 있고 검정 위에서 또렷이 읽힙니다.',
+  'Checked by its numbers: the subtitle sits inside the bar and reads clearly on the black, and nothing is burnt to white. It flags rims along edges across the ground.':
+    '숫자로 확인했습니다. 자막은 띠 안에 있고 검정 위에서 또렷이 읽히며, 하얗게 날아간 곳도 없습니다. 다만 땅 전체의 가장자리를 따라 테두리가 있다고 짚습니다.',
+  'Zoomed in on the car and the scrub beside the snapshot as it came: the grade has made the brush darker and the sand warmer, as a film grade does, but no rim or fringe runs along any edge. Nothing to fix.':
+    '차와 덤불을 원래 사진과 나란히 확대해 봤습니다. 필름 그레이딩답게 덤불은 더 어둡고 모래는 더 따뜻해졌지만, 어느 가장자리에도 테두리나 번짐이 없습니다. 고칠 것이 없습니다.',
   "A noodle shop's identity": '국숫집 브랜드 아이덴티티',
   "We're opening a hand-pulled noodle shop in Seoul called Kettle & Knot. Make us a logo and a brand sheet: the mark, the name, a round badge for stamps and stickers, an app icon and our colors. The sign maker needs a vector file and the app needs its icons.":
     '서울에 Kettle & Knot라는 수타 국숫집을 열어요. 로고와 브랜드 시트를 만들어 주세요. 마크, 이름, 도장과 스티커에 쓸 둥근 배지, 앱 아이콘, 그리고 우리 색까지요. 간판 업체에는 벡터 파일이, 앱에는 아이콘이 필요해요.',

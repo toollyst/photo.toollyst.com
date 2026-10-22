@@ -390,9 +390,10 @@ export const SAMPLES: readonly Sample[] = [
     request: msg(
       'Make this road trip snapshot look like a still from a film: wide cinema frame, a real film grade, grain, and an English subtitle line from the scene.',
     ),
-    width: 1080,
-    height: 608,
+    width: 2160,
+    height: 1215,
     widest: 1.78,
+    compare: true,
     steps: [
       {
         name: msg('Open the snapshot'),
@@ -404,7 +405,7 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('A 16:9 frame'),
         say: msg(
-          'First a 16:9 frame, the shape of a screen, keeping the whole sky and cutting the foreground scrub so the car sits low in the picture.',
+          'First a 16:9 frame, the shape of a screen: the empty top of the sky goes and the scrub below the track stays, so the car rides in the lower third with ground under it.',
         ),
         tool: 'add_layer · crop',
       },
@@ -425,7 +426,7 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Sun and grain'),
         say: msg(
-          'A low sun high in the corner flares across the lens with the long horizontal streak of an anamorphic cinema lens, and fine grain goes over the whole picture, as on 35 mm film. Both stay under the bars.',
+          'A low sun high in the corner flares across the lens: a soft halo and the long horizontal streak of a cinema lens. Fine grain goes over the whole picture, as on 35 mm film. Both stay under the bars.',
         ),
         tool: 'add_layer · lens-flare, grain, move',
       },
@@ -439,9 +440,16 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Check the frame'),
         say: msg(
-          'A last look in numbers: the subtitle sits inside the bar and reads clearly on the black.',
+          'Checked by its numbers: the subtitle sits inside the bar and reads clearly on the black, and nothing is burnt to white. It flags rims along edges across the ground.',
         ),
         tool: 'check',
+      },
+      {
+        name: msg('Look closer'),
+        say: msg(
+          'Zoomed in on the car and the scrub beside the snapshot as it came: the grade has made the brush darker and the sand warmer, as a film grade does, but no rim or fringe runs along any edge. Nothing to fix.',
+        ),
+        tool: 'render_photo',
       },
     ],
   },
