@@ -49,7 +49,9 @@ createServer((request, response) => {
     });
     return;
   }
-  const found = /^\/sdcpp\/v1\/jobs\/([\w]+)(\/cancel)?$/.exec(request.url ?? '');
+  const found = /^\/sdcpp\/v1\/jobs\/([\w]+)(\/cancel)?$/.exec(
+    request.url ?? '',
+  );
   const job = found && jobs.get(found[1]);
   if (!job) return send(404, {});
   if (found[2]) {
