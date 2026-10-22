@@ -129,6 +129,11 @@ const CAPABILITIES: {
     tool: 'set_values',
     names: ['values', 'props'],
   },
+  {
+    what: 'Photoshop’s paint symmetry: a paint layer’s strokes mirrored or turned round a center (its symmetry)',
+    tool: 'set_values',
+    names: ['values', 'props'],
+  },
   { what: 'hide and show', tool: 'set_hidden', names: ['hidden'] },
   { what: 'remove', tool: 'remove' },
   { what: 'move up and down', tool: 'move', names: ['"up"', '"down"'] },

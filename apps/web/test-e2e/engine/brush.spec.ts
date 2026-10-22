@@ -270,3 +270,51 @@ test('a pattern’s texture cuts the paint, in its mode, and noise speckles a so
   expect(edge.some(([r]) => r < 40)).toBe(true);
   expect(edge.some(([r]) => r > 215)).toBe(true);
 });
+
+test('paint symmetry paints each stroke again across the axes', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const pencil = await paint(page, [stroke([0.1, 0.25, 0.3, 0.25])], {
+    aliased: true,
+  });
+  const corners: [number, number][] = [
+    [0.2, 0.25],
+    [0.8, 0.25],
+    [0.2, 0.75],
+    [0.8, 0.75],
+  ];
+  const RED = [255, 0, 0];
+  const WHITE = [255, 255, 255];
+  expect(await colorsAt(page, corners)).toEqual([RED, WHITE, WHITE, WHITE]);
+  await call(page, 'set_values', {
+    photoId: null,
+    stepId: pencil.stepId,
+    values: { symmetry: 'dual' },
+    props: null,
+  });
+  expect(await colorsAt(page, corners)).toEqual([RED, RED, RED, RED]);
+  // A stroke painted later is mirrored too; the center moved, so are all.
+  await paint(
+    page,
+    [stroke([0.45, 0.1, 0.45, 0.2])],
+    { aliased: true },
+    pencil.stepId as string,
+  );
+  await call(page, 'set_values', {
+    photoId: null,
+    stepId: pencil.stepId,
+    values: { symmetry: 'vertical', symmetryX: 40 },
+    props: null,
+  });
+  // Across x = 160: the first stroke (40–120) to 200–280, the second (180) to 140.
+  expect(
+    await colorsAt(page, [
+      [0.6, 0.25],
+      [0.8, 0.25],
+      [0.35, 0.15],
+      [0.2, 0.75],
+    ]),
+  ).toEqual([RED, WHITE, RED, WHITE]);
+});
