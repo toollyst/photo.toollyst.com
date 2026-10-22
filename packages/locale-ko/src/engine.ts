@@ -1341,6 +1341,9 @@ export const engine: Messages = {
     '줄을 나누는 방법입니다. 단일 행은 한 줄씩 채우고, 모든 행은 단락 전체의 줄바꿈을 함께 따져 줄 길이를 고르게 하고 하이픈을 줄입니다.',
   'Single-line': '단일 행',
   'Every-line': '모든 행',
+  'Roman hanging punctuation': '문장 부호 내어 걸기',
+  'Quotes, commas, periods, hyphens, dashes, colons and semicolons at a line’s edge hang past the margin, so the letters line up.':
+    '줄 끝의 따옴표, 쉼표, 마침표, 하이픈, 대시, 콜론, 세미콜론을 여백 밖으로 내어 글자의 가장자리를 맞춥니다.',
   Hyphenate: '하이픈 넣기',
   'Words break at the end of a line with a hyphen, where the language’s rules allow.':
     '줄 끝의 낱말을 그 언어의 규칙이 허락하는 곳에서 하이픈으로 나눕니다.',

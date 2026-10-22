@@ -104,6 +104,8 @@ export type ParagraphStyle = {
   /** Unjustified lines break a word only with more room left than this, % of the text size. */
   hyphenZone?: number;
   hyphenCapitalized?: boolean;
+  /** Photoshop's Roman Hanging Punctuation: quotes, commas, periods, hyphens, dashes, colons and semicolons hang past the margins. */
+  hangPunctuation?: boolean;
   /**
    * Photoshop's Justification: the room between words (% of a space), the
    * room added between letters (% of a space) and the letters' width (%),
@@ -129,6 +131,7 @@ export const PARAGRAPH_DEFAULTS = {
   hyphenLimit: 2,
   hyphenZone: 0,
   hyphenCapitalized: true,
+  hangPunctuation: false,
   wordSpacingMin: 80,
   wordSpacingDesired: 100,
   wordSpacingMax: 133,
@@ -240,6 +243,7 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   hyphenLimit: number(0, 25),
   hyphenZone: number(0, 1000),
   hyphenCapitalized: boolean,
+  hangPunctuation: boolean,
   wordSpacingMin: number(0, 1000),
   wordSpacingDesired: number(0, 1000),
   wordSpacingMax: number(0, 1000),

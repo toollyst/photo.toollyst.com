@@ -90,6 +90,8 @@ export type RichParagraphStyle = {
   tabs: TabStop[];
   /** Its lines broken all together for even lines (Every-line Composer), or each in turn. */
   everyLine: boolean;
+  /** Punctuation at a wrapped line's edges hangs past its margins (Roman Hanging Punctuation). */
+  hang: boolean;
   /** Words break with a hyphen, by these rules (and the layer's language). */
   hyphenate: boolean;
   hyphenRules: HyphenRules;
@@ -129,6 +131,7 @@ export const isRich = (props: Props) =>
     slanted(props) ||
     hyphenates(props) ||
     props.composer === 'every-line' ||
+    props.hangPunctuation === true ||
     spacedApart(props) ||
     String(props.text ?? '').includes('\t'));
 
@@ -222,6 +225,7 @@ function paragraphOf(props: Props, run: ParagraphStyle): RichParagraphStyle {
       at: stop.at / 100,
     })),
     everyLine: (run.composer ?? props.composer) === 'every-line',
+    hang: value('hangPunctuation') === true,
     hyphenate: value('hyphenate') === true,
     hyphenRules: {
       minWord: Number(value('hyphenMinWord')),
@@ -927,6 +931,19 @@ export function layoutRich(
           indentOf(line) + line.width + px * line.set.paragraph.indentRight,
       ),
     );
+  /** How far a line's first and last letters hang past its margins: punctuation that hangs. */
+  const hangsOf = (pieces: RichPiece[]): [number, number] => {
+    const drawn = pieces.filter((piece) => !piece.tab && piece.text);
+    const edge = (piece: RichPiece | undefined, at: 'first' | 'last') => {
+      if (!piece) return 0;
+      const letters = Array.from(piece.text);
+      const letter = at === 'first' ? letters[0] : letters[letters.length - 1];
+      return HANGING.has(letter)
+        ? measured({ text: letter, style: piece.style })
+        : 0;
+    };
+    return [edge(drawn[0], 'first'), edge(drawn[drawn.length - 1], 'last')];
+  };
   for (const line of placed) {
     const left = indentOf(line);
     const room =
@@ -934,6 +951,11 @@ export function layoutRich(
         ? along - left - px * line.set.paragraph.indentRight
         : line.room;
     const { paragraph } = line.set;
+    // Wrapped lines only: a line set alone has no margin to hang past.
+    const [before, after] =
+      paragraph.hang && wrap !== null && !vertical
+        ? hangsOf(line.pieces)
+        : [0, 0];
     const align = paragraph.align;
     const justified =
       align === 'justify-all' ||
@@ -946,7 +968,7 @@ export function layoutRich(
     ) {
       line.width = lay(
         line.pieces,
-        justifiedSpacing(line.pieces, room, paragraph, {
+        justifiedSpacing(line.pieces, room + before + after, paragraph, {
           blank: isBlank,
           measured,
           letters: (piece) =>
@@ -954,7 +976,7 @@ export function layoutRich(
           glyphs: (piece) => (vertical ? 0 : measured(piece)),
         }),
       );
-      line.start = left;
+      line.start = left - before;
       continue;
     }
     const extra = room - line.width;
@@ -972,7 +994,11 @@ export function layoutRich(
                 : align;
     line.start =
       left +
-      (lastAlign === 'right' ? extra : lastAlign === 'center' ? extra / 2 : 0);
+      (lastAlign === 'right'
+        ? extra + after
+        : lastAlign === 'center'
+          ? (extra + after - before) / 2
+          : -before);
   }
   const last = placed[placed.length - 1];
   // To the bottom of the last line's letters (vertical type: its column's left).
@@ -1000,6 +1026,9 @@ export function layoutRich(
     broken,
   };
 }
+
+/** What hangs past a margin at a line's edge: Photoshop's Roman Hanging Punctuation. */
+const HANGING = new Set(Array.from(`'"‘’“”,.-‐–—:;`));
 
 /** `pieces` split after `count` of their letters. */
 function splitAt(pieces: Span[], count: number): [Span[], Span[]] {

@@ -624,3 +624,46 @@ test('the Every-line Composer evens a paragraph’s lines where line by line lea
   await setValues(page, stepId as string, { composer: 'every-line' });
   expect(await at70()).toEqual([false, true, true]);
 });
+
+test('Roman hanging punctuation hangs an opening quote past the margin, the letters lining up', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffffff', 'hanging');
+  const { font } = (await call(page, 'open_image', {
+    name: 'Block Face.ttf',
+    mimeType: 'font/ttf',
+    data: blockFont().toString('base64'),
+    photoId: null,
+  })) as { font: string };
+  // Two lines in a 110 px box at 40 px: a quote, then block capitals.
+  const { stepId } = await addLayer(page, 'layer:text', {
+    text: '"AAAA BBBB AAAA',
+    font,
+    size: 5,
+    color: '#000000',
+    align: 'left',
+    position: 'free',
+    fit: 'wrap',
+    placement: box(0.1, 0.1, 0.275, 0.4),
+  });
+  /** Whether each line's letters are inked 3 px in from the margin, low in the line where a quote has none. */
+  const atMargin = async () => {
+    const column = (x: number) =>
+      Array.from({ length: 160 }, (_, i): [number, number] => [
+        x / 400,
+        (40 + i + 0.5) / 400,
+      ]);
+    const inked = (colors: number[][]) => colors.map(([r]) => r < 128);
+    const through = inked(await colorsAt(page, column(70)));
+    const margin = inked(await colorsAt(page, column(43)));
+    const tops: number[] = [];
+    through.forEach((ink, i) => {
+      if (ink && !through[i - 1]) tops.push(i);
+    });
+    return tops.map((top) => margin[top + 10]);
+  };
+  expect(await atMargin()).toEqual([false, true]);
+  await setValues(page, stepId as string, { hangPunctuation: true });
+  expect(await atMargin()).toEqual([true, true]);
+});

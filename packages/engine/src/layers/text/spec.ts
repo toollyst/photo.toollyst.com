@@ -272,6 +272,12 @@ export const text = defineLayer({
       ],
       visible: wrapped,
     }),
+    hangPunctuation: prop.boolean({
+      label: 'Roman hanging punctuation',
+      hint: 'Quotes, commas, periods, hyphens, dashes, colons and semicolons at a line’s edge hang past the margin, so the letters line up.',
+      default: P.hangPunctuation,
+      visible: wrapped,
+    }),
     hyphenate: prop.boolean({
       label: 'Hyphenate',
       hint: 'Words break at the end of a line with a hyphen, where the language’s rules allow.',
