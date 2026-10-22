@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -16,6 +16,21 @@ import {
 import { solidPhoto } from '@photo/test-assets';
 
 export { solidPhoto };
+
+/* ---------- folders a test makes ---------- */
+
+/** Folders made in the running test (a worker runs one test at a time). */
+const made: string[] = [];
+
+/**
+ * A new empty folder in the system's temporary folder, for the running
+ * test: removed after it when it passes, kept to look into when it fails.
+ */
+export function tempFolder(prefix: string): string {
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  made.push(folder);
+  return folder;
+}
 
 /* ---------- the app ---------- */
 
@@ -39,10 +54,26 @@ export const test = base.extend<{
   /** The app, launched once on `dataFolder`: Home. */
   page: Page;
   consoleErrors: string[];
+  /** Removes the test's folders (`tempFolder`) after the app has quit. */
+  folders: undefined;
 }>({
+  // Set up first, so torn down last: after every app on the folders quit.
+  folders: [
+    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from this pattern.
+    async ({}, use, testInfo) => {
+      made.length = 0;
+      await use(undefined);
+      const folders = made.splice(0);
+      if (testInfo.status !== testInfo.expectedStatus) return;
+      for (const folder of folders) {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    },
+    { auto: true },
+  ],
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from this pattern.
   dataFolder: async ({}, use) => {
-    await use(mkdtempSync(join(tmpdir(), 'photo-desktop-')));
+    await use(tempFolder('photo-desktop-'));
   },
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from this pattern.
   mcpPort: async ({}, use, testInfo) => {
@@ -164,7 +195,7 @@ export async function openPhotos(
   page: Page,
   files: ReturnType<typeof solidPhoto>[],
 ) {
-  const folder = mkdtempSync(join(tmpdir(), 'photo-picked-'));
+  const folder = tempFolder('photo-picked-');
   const paths = files.map(({ name, buffer }) => {
     const path = join(folder, name);
     writeFileSync(path, buffer);

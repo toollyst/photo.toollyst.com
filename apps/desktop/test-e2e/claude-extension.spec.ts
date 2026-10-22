@@ -1,6 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { DIRNAME } from '@photo/director-mcp-claude';
@@ -12,6 +11,7 @@ import {
   openPhotos,
   solidPhoto,
   startWithAi,
+  tempFolder,
   test,
 } from './fixtures';
 
@@ -70,8 +70,8 @@ test('Start with AI hands Claude Desktop an extension that reaches the app', asy
   launch,
   dataFolder,
 }) => {
-  const log = join(mkdtempSync(join(tmpdir(), 'photo-open-')), 'opened.txt');
-  const claudeApp = join(mkdtempSync(join(tmpdir(), 'apps-')), 'Claude.app');
+  const log = join(tempFolder('photo-open-'), 'opened.txt');
+  const claudeApp = join(tempFolder('apps-'), 'Claude.app');
   mkdirSync(claudeApp);
   const { app, page } = await launch({
     env: {
@@ -110,7 +110,7 @@ test('Start with AI hands Claude Desktop an extension that reaches the app', asy
   expect(file).toMatch(/Toollyst Photo\.mcpb$/);
 
   // Claude Desktop unpacks it and runs its server with node.
-  const folder = mkdtempSync(join(tmpdir(), 'photo-mcpb-'));
+  const folder = tempFolder('photo-mcpb-');
   execFileSync('unzip', ['-q', file, '-d', folder]);
   const manifest = JSON.parse(
     readFileSync(join(folder, 'manifest.json'), 'utf8'),

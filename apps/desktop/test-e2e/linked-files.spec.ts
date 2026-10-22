@@ -1,12 +1,10 @@
 import {
   existsSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { Page } from '@playwright/test';
@@ -18,6 +16,7 @@ import {
   photoName,
   quit,
   solidPhoto,
+  tempFolder,
   test,
 } from './fixtures';
 
@@ -32,7 +31,7 @@ const RED: [number, number, number] = [220, 30, 30];
 
 /** Writes test files to a folder, as files on the disk. */
 function onDisk(...files: { name: string; buffer: Buffer | string }[]) {
-  const folder = mkdtempSync(join(tmpdir(), 'photo-linked-'));
+  const folder = tempFolder('photo-linked-');
   return files.map(({ name, buffer }) => {
     const path = join(folder, name);
     writeFileSync(path, buffer);

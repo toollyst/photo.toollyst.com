@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -12,6 +11,7 @@ import {
   photoName,
   solidPhoto,
   standInPdfJs,
+  tempFolder,
   test,
 } from './fixtures';
 
@@ -25,7 +25,7 @@ const RED: [number, number, number] = [200, 40, 40];
 
 /** Writes test files to a folder, as files on the disk. */
 function onDisk(...files: { name: string; buffer: Buffer | string }[]) {
-  const folder = mkdtempSync(join(tmpdir(), 'photo-open-'));
+  const folder = tempFolder('photo-open-');
   return files.map(({ name, buffer }) => {
     const path = join(folder, name);
     writeFileSync(path, buffer);
@@ -144,10 +144,7 @@ test('Export › Project saves the photo with its layers where the person picks,
   await chooseInFileOpen(app, onDisk({ name: 'cool.cube', buffer: CUBE }));
   await expect(layerRows(page)).toHaveCount(2);
 
-  const file = join(
-    mkdtempSync(join(tmpdir(), 'photo-project-')),
-    'look.toollyst',
-  );
+  const file = join(tempFolder('photo-project-'), 'look.toollyst');
   await answerDialogs(app, { open: null, save: file });
   await page.getByRole('button', { name: 'Export' }).click();
   const panel = page.getByRole('dialog');
@@ -165,7 +162,7 @@ test('Export › Project saves the photo with its layers where the person picks,
 
   // Opened as the system hands it over, it is the photo with its layers.
   const again = await launch({
-    dataFolder: mkdtempSync(join(tmpdir(), 'photo-desktop-')),
+    dataFolder: tempFolder('photo-desktop-'),
     files: [file],
   });
   await expect(photoName(again.page)).toHaveText('look.png');
