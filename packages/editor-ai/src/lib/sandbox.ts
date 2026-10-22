@@ -62,7 +62,10 @@ const shut = () => {
     }, writable: false, configurable: false });
   }
 };
+let started = false;
 listen('message', async (event) => {
+  // Only what the editor sent: a script's own dispatchEvent is not trusted.
+  if (!event.isTrusted) return;
   const message = event.data;
   if (message.type === 'result' || message.type === 'failure') {
     const pending = waiting.get(message.id);
@@ -72,7 +75,9 @@ listen('message', async (event) => {
     else pending.reject(new Error(message.reason));
     return;
   }
-  if (message.type !== 'start') return;
+  // One script a worker: the code is made before the worker is shut.
+  if (message.type !== 'start' || started) return;
+  started = true;
   const photo = { call: (tool, args) => call(tool, args) };
   for (const [method, tool] of Object.entries(message.methods)) {
     photo[method] = (args) => call(tool, args);
@@ -101,15 +106,26 @@ listen('message', async (event) => {
 
 /**
  * Dynamic `import()` (or `import.meta`) would load code from anywhere: the
- * one way a script's own words reach out. The keyword, then only spaces and
- * comments before its `(` or `.` (a keyword can't be written escaped, and
- * code can't be made from strings); the word itself, as a tool's action or
- * in text, is no harm.
+ * one way a script's own words reach out. Comments (block, line, and the
+ * HTML-like `<!--` and `-->` scripts still take) and strings can hide where
+ * the keyword is, so the word is refused everywhere but where it can't be
+ * the keyword: quoted alone (`'import'`, an action's name) or a property
+ * (`.import`, not a spread's `...import`). A keyword can't be written escaped, and code can't be made
+ * from strings.
  */
-const IMPORT = /\bimport(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n\r\u2028\u2029]*)*[(.]/;
+const QUOTED = /^(['"`])import\1$/;
 
-/** Whether a script would load code: dynamic `import()` or `import.meta`. */
-export const loadsCode = (code: string) => IMPORT.test(code);
+/** Whether a script would load code: the word `import` where it could be the keyword. */
+export const loadsCode = (code: string) => {
+  for (const found of code.matchAll(/(?<![\w$])import(?![\w$])/g)) {
+    const at = found.index;
+    // A property, but not after a spread (`...import(…)` is the keyword).
+    if (code[at - 1] === '.' && code[at - 2] !== '.') continue;
+    if (QUOTED.test(code.slice(at - 1, at + 7))) continue;
+    return true;
+  }
+  return false;
+};
 
 /** Runs a script in a worker of its own, without network, as the `run` tool asks. */
 export const workerSandbox: RunDeps['sandbox'] = (job) =>
@@ -119,7 +135,7 @@ export const workerSandbox: RunDeps['sandbox'] = (job) =>
       resolve({
         logs,
         error:
-          'Scripts cannot import: they reach nothing but `photo` and `console`.',
+          "Scripts cannot import: they reach nothing but `photo` and `console`. The word import may be written only as a quoted 'import' (an action) or after a dot.",
       });
       return;
     }
