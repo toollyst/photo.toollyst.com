@@ -533,6 +533,12 @@ export {
   snapRect,
 } from './core/snap';
 export {
+  findSpots,
+  type Spot,
+  spotMap,
+  spotStep,
+} from './core/spots';
+export {
   BRUSH_BLENDS,
   BRUSH_TEXTURES,
   DUAL_BLENDS,
