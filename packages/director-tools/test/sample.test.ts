@@ -133,3 +133,44 @@ describe('sample', () => {
     );
   });
 });
+
+describe('spots', () => {
+  test('finds specks in even parts as points to heal, not a big shape', async () => {
+    const window = createMemoryWindow([]);
+    const { call } = await connectAgent(window, 'auto');
+    await call('new_canvas', {
+      width: 400,
+      height: 200,
+      background: '#c0c0c0',
+      name: null,
+      pages: null,
+      gap: null,
+    });
+    const dot = (x: number, y: number, width: number, height: number) =>
+      call('add_layer', {
+        photoId: null,
+        toolId: 'layer:shape',
+        values: {
+          shape: 'rect',
+          fill: '#808080',
+          placement: { x, y, width, height, rotation: 0 },
+        },
+        layerId: null,
+      });
+    await dot(0.25, 0.25, 0.01, 0.02);
+    await dot(0.75, 0.5, 0.01, 0.02);
+    await dot(0.4, 0.6, 0.3, 0.3);
+    const { data } = await call('spots', {
+      photoId: null,
+      sensitivity: null,
+      most: null,
+    });
+    const at = (data.spots as { at: { x: number; y: number } }[]).map(
+      ({ at }) => [Math.round(at.x * 100), Math.round(at.y * 100)],
+    );
+    expect(at.sort((a, b) => a[0] - b[0])).toEqual([
+      [26, 26],
+      [76, 51],
+    ]);
+  });
+});

@@ -371,6 +371,65 @@ test('spot healing takes a dot away on an even color', async ({ page }) => {
   );
 });
 
+test('spots finds the dust on an even color; healed, there is none left', async ({
+  page,
+}) => {
+  await canvas(page, '#808080', {
+    shape: 'ellipse',
+    fill: '#404040',
+    box: [0.29, 0.28, 0.01, 0.0133],
+  });
+  await callTool(
+    page,
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: {
+        shape: 'ellipse',
+        fill: '#404040',
+        placement: { x: 0.7, y: 0.6, width: 0.01, height: 0.0133, rotation: 0 },
+      },
+      layerId: null,
+    },
+    'auto',
+  );
+  const find = async () =>
+    (
+      await callTool(
+        page,
+        'spots',
+        { photoId: null, sensitivity: null, most: null },
+        'ask',
+      )
+    ).data.spots as { at: { x: number; y: number }; size: number }[];
+  const spots = await find();
+  // The two dots' middles, 4 px across.
+  const middles = [
+    [0.295, 0.2867],
+    [0.705, 0.6067],
+  ];
+  expect(spots).toHaveLength(2);
+  for (const [x, y] of middles) {
+    expect(
+      spots.some(
+        ({ at }) => Math.abs(at.x - x) < 0.006 && Math.abs(at.y - y) < 0.008,
+      ),
+      `a spot at ${x}, ${y}: ${JSON.stringify(spots)}`,
+    ).toBe(true);
+  }
+  // Each healed with a spot stroke a little wider than it.
+  await retouch(page, {
+    kind: 'spot',
+    strokes: spots.map(({ at, size }) => ({
+      points: [at.x, at.y],
+      size: size * 100 * 2,
+      from: null,
+    })),
+  });
+  expect(await find()).toEqual([]);
+});
+
 test('the healing brush matches the color around the stroke', async ({
   page,
 }) => {

@@ -461,6 +461,78 @@ test('a develop preset kept from one photo goes on another and a work in Recent,
   expect(listed.presets).toEqual([{ name: 'Warm', parts: ['white-balance'] }]);
 });
 
+test('a metadata preset is kept on the device and said of photos at once', async ({
+  page,
+}) => {
+  await start(page);
+  await call(page, 'metadata_presets', {
+    action: 'save',
+    name: 'Studio',
+    creator: 'Sangwon',
+    copyright: '© 2026 Sangwon',
+    keywords: ['studio'],
+  });
+  // Kept on the device: there after the page loads again.
+  await start(page);
+  const id = await openImage(page, photo('portrait.png'));
+  await call(page, 'set_metadata', {
+    ...NONE,
+    ids: [id],
+    keywords: ['portrait'],
+  });
+  const applied = await call(page, 'metadata_presets', {
+    action: 'apply',
+    name: 'Studio',
+    ids: [id],
+  });
+  expect(applied.changed).toEqual([id]);
+  const read = await call(page, 'get_metadata', { ids: [id] }, 'ask');
+  expect(read.photos).toEqual([
+    expect.objectContaining({
+      creator: 'Sangwon',
+      copyright: '© 2026 Sangwon',
+      keywords: ['portrait', 'studio'],
+    }),
+  ]);
+});
+
+test('the Keyword List finds a photo by what its keyword is under, and the export says the path', async ({
+  page,
+}) => {
+  await start(page);
+  await openImage(page, await jpegWithExif(page));
+  const id = String((await photos(page))[0].photoId);
+  await addLayer(page, 'layer:encode', { quality: 92 });
+  await call(page, 'set_metadata', { ...NONE, ids: [id], keywords: ['Paris'] });
+  const KEY = { parent: null, synonyms: null, private: null, rename: null };
+  await call(page, 'keywords', {
+    ...KEY,
+    action: 'set',
+    name: 'Paris',
+    parent: 'Europe',
+    synonyms: ['City of Light'],
+  });
+  await call(page, 'keywords', {
+    ...KEY,
+    action: 'set',
+    name: 'Europe',
+    parent: 'Places',
+  });
+  await expect.poll(() => found(page, { keywords: ['Places'] })).toEqual([id]);
+  const text = (await exported(page)).bytes.toString('utf8');
+  expect(text).toContain(
+    '<rdf:li>Places</rdf:li><rdf:li>Europe</rdf:li><rdf:li>Paris</rdf:li><rdf:li>City of Light</rdf:li>',
+  );
+  expect(text).toContain('<rdf:li>Places|Europe|Paris</rdf:li>');
+  // Listed: Paris, Europe and Places.
+  const listed = await call(page, 'keywords', {
+    ...KEY,
+    action: 'list',
+    name: null,
+  });
+  expect(listed.keywords).toHaveLength(3);
+});
+
 test('the exported file carries the title, creator and copyright, never the camera', async ({
   page,
 }) => {

@@ -25,15 +25,22 @@ import {
   INFO_TEXTS,
   type InfoChange,
   isSmart,
+  type KeywordChange,
+  type KeywordEntry,
+  keywordPath,
   type LibraryItem,
   MAX_KEYWORDS,
+  MAX_METADATA_PRESET_NAME,
   MAX_RATING,
   MAX_SNAPSHOT_NAME,
+  MAX_SYNONYMS,
   MAX_TEXT,
+  type MetadataPreset,
   nextSnapshotName,
   type PhotoFilter,
   type PhotoInfo,
   readFilter,
+  readMetadataPreset,
   removeCollection,
   removeSnapshot,
   renameCollection,
@@ -41,6 +48,8 @@ import {
   restoreSnapshot,
   setSmartFilter,
   takeSnapshot,
+  withMetadataPreset,
+  withoutMetadataPreset,
   withSnapshot,
 } from '@photo/doc';
 import type { Stroke } from '@photo/engine';
@@ -174,6 +183,7 @@ export const itemOf = (work: RecentWork): LibraryItem => ({
   info: work.info,
   file: work.file,
   ...(work.people ? { people: work.people } : {}),
+  ...(work.broader ? { broader: work.broader } : {}),
 });
 
 /** What is said about a photo, only what is set. */
@@ -530,6 +540,154 @@ export function libraryTools(
             ? await collectionOut(context, now)
             : { collectionId: id, removed: true },
         );
+      },
+    }),
+    tool({
+      name: 'metadata_presets',
+      title: 'Metadata presets',
+      description:
+        'Lightroom’s metadata presets: what is often said about photos (creator, copyright, a caption, keywords, stars, a label) kept by name. "list"; "save" keeps the fields given as `name` (in place of one by that name); "remove"; "apply" says it of `ids` (open photos or works in Recent, at once, no undo): its keywords added, the rest set. Returns the presets, or which photos changed.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          action: z
+            .enum(['list', 'save', 'remove', 'apply'])
+            .describe('What to do.'),
+          name: z
+            .string()
+            .min(1)
+            .max(MAX_METADATA_PRESET_NAME)
+            .nullish()
+            .describe('save, remove, apply: the preset.'),
+          ids: Ids.nullish().describe('apply: the photos.'),
+          rating: z.number().int().min(1).max(MAX_RATING).nullish(),
+          label: z.enum(COLOR_LABELS).nullish(),
+          keywords: z
+            .array(Keyword)
+            .max(MAX_KEYWORDS)
+            .nullish()
+            .describe('save: keywords it adds.'),
+          title: z.string().min(1).max(INFO_TEXTS.title).nullish(),
+          caption: z.string().min(1).max(INFO_TEXTS.caption).nullish(),
+          creator: z.string().min(1).max(INFO_TEXTS.creator).nullish(),
+          copyright: z.string().min(1).max(INFO_TEXTS.copyright).nullish(),
+        })
+        .describe('What to do; save takes the fields it says.'),
+      run: async ({ action, name, ids, ...fields }, context) => {
+        const presets = deps.metadataPresets(context);
+        const listed = (list: MetadataPreset[]) =>
+          jsonResult({
+            presets: list.map((each) => ({
+              name: each.name,
+              ...(each.change as JsonObject),
+            })),
+          });
+        if (action === 'list') return listed(presets);
+        if (!name) throw new Error(`${action} takes a name.`);
+        if (action === 'save') {
+          const preset = readMetadataPreset({ name, change: fields });
+          if (!preset) {
+            throw new Error(
+              'A preset says something: give creator, copyright, keywords …',
+            );
+          }
+          const next = withMetadataPreset(presets, preset);
+          if (!deps.keepMetadataPresets(context, next)) {
+            throw new Error('This device keeps no presets.');
+          }
+          return listed(next);
+        }
+        if (action === 'remove') {
+          const next = withoutMetadataPreset(presets, name);
+          if (!next) throw new Error(`There is no preset "${name}".`);
+          deps.keepMetadataPresets(context, next);
+          return listed(next);
+        }
+        const preset = presets.find(
+          (each) => each.name.toLowerCase() === name.trim().toLowerCase(),
+        );
+        if (!preset) throw new Error(`There is no preset "${name}".`);
+        if (!ids?.length) throw new Error('apply takes ids.');
+        const done = await deps.setInfo(context, ids, preset.change);
+        return jsonResult({
+          changed: done.changed,
+          ...(done.missing.length ? { missing: done.missing } : {}),
+        });
+      },
+    }),
+    tool({
+      name: 'keywords',
+      title: 'The Keyword List',
+      description:
+        'Lightroom’s Keyword List: keywords under others (Places › Europe › Paris), with synonyms, and private ones exports leave out. A photo keeps its own keywords (set_metadata); finding by a keyword (list_recent filter) finds the photos tagged with what is under it or a synonym, and an export writes the parents and synonyms too. "list"; "set" puts `name` under `parent` (made at the top if new; null to the top), sets `synonyms`, `private`, or renames it (`rename`, on the photos too); "remove" takes it out of the list, what was under it going under its parent (the photos keep the word). Returns the list as paths.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          action: z.enum(['list', 'set', 'remove']).describe('What to do.'),
+          name: z
+            .string()
+            .min(1)
+            .max(MAX_TEXT)
+            .nullish()
+            .describe('set, remove: the keyword.'),
+          parent: z
+            .string()
+            .min(1)
+            .max(MAX_TEXT)
+            .nullish()
+            .describe('set: what it goes under; "" for the top.'),
+          synonyms: z
+            .array(z.string().min(1).max(MAX_TEXT))
+            .max(MAX_SYNONYMS)
+            .nullish()
+            .describe('set: its synonyms, in place of any; [] for none.'),
+          private: z
+            .boolean()
+            .nullish()
+            .describe('set: true leaves it out of exported files.'),
+          rename: z
+            .string()
+            .min(1)
+            .max(MAX_TEXT)
+            .nullish()
+            .describe('set: its new name.'),
+        })
+        .describe('What to do.'),
+      run: async (input, context) => {
+        const listed = (list: KeywordEntry[]) => ({
+          keywords: list.map((each) => ({
+            path: keywordPath(list, each.name).join(' › '),
+            ...(each.synonyms ? { synonyms: each.synonyms } : {}),
+            ...(each.private ? { private: true } : {}),
+          })),
+        });
+        if (input.action === 'list') {
+          return jsonResult(listed(await deps.keywordList(context)));
+        }
+        const { name } = input;
+        if (!name) throw new Error(`${input.action} takes a name.`);
+        if (input.action === 'remove') {
+          const next = await deps.removeKeyword(context, name);
+          if (!next) throw new Error(`"${name}" is not in the Keyword List.`);
+          return jsonResult(listed(next));
+        }
+        const change: KeywordChange = {
+          ...(input.parent != null
+            ? { parent: input.parent.trim() ? input.parent : null }
+            : {}),
+          ...(input.synonyms != null ? { synonyms: input.synonyms } : {}),
+          ...(input.private != null ? { private: input.private } : {}),
+          ...(input.rename != null ? { rename: input.rename } : {}),
+        };
+        const next = await deps.setKeyword(context, name, change);
+        if (!next) {
+          throw new Error(
+            'Nothing changed: set so already, a parent under the keyword, or a name another keyword has.',
+          );
+        }
+        return jsonResult(listed(next));
       },
     }),
     tool({

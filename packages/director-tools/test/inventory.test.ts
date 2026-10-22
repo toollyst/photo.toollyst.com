@@ -1078,6 +1078,16 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'metadata presets: what is often said, kept by name and said of photos',
+    tool: 'metadata_presets',
+    names: ['"list"', '"save"', '"remove"', '"apply"', 'copyright'],
+  },
+  {
+    what: 'the Keyword List: keywords under others, synonyms, private ones',
+    tool: 'keywords',
+    names: ['"list"', '"set"', '"remove"', 'synonyms', 'private', 'rename'],
+  },
+  {
     what: 'snapshots to go back to',
     tool: 'snapshots',
     names: ['"list"', '"take"', '"restore"', '"paint"', '"rename"', '"remove"'],
@@ -1137,6 +1147,11 @@ const CAPABILITIES: {
     what: 'sample colors at points and read the histogram',
     tool: 'sample',
     names: ['points', 'size', 'region', 'upTo'],
+  },
+  {
+    what: 'find dust and specks to heal (Visualize Spots)',
+    tool: 'spots',
+    names: ['sensitivity', 'most'],
   },
   { what: 'how the editor stands', tool: 'get_workspace' },
   { what: 'show a photo or Home', tool: 'show', names: ['"photo"', '"home"'] },

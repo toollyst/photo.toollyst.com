@@ -13,6 +13,9 @@ import type {
   Edit,
   FileMetadata,
   InfoChange,
+  KeywordChange,
+  KeywordEntry,
+  MetadataPreset,
   PeopleIndex,
   PhotoAction,
   PhotoDocument,
@@ -193,6 +196,8 @@ export type RecentWork = {
   file: FileMetadata | null;
   /** Who is in it, as named in People view. */
   people?: string[];
+  /** What its keywords are under and their synonyms, as the Keyword List says. */
+  broader?: string[];
 };
 
 /** The works the person edited before, to find one and open it again. */
@@ -287,6 +292,26 @@ export type Library = {
     ids: string[] | null,
     faces: boolean,
   ): Promise<{ readings: Record<string, CullReading>; failed: string[] }>;
+  /** The metadata presets kept on the device; none when it keeps nothing. */
+  metadataPresets(context: ToolContext): MetadataPreset[];
+  /** Keeps them as given; false when the device keeps nothing. */
+  keepMetadataPresets(context: ToolContext, presets: MetadataPreset[]): boolean;
+  /** The Keyword List: keywords under others, their synonyms, which stay out of exports. */
+  keywordList(context: ToolContext): Promise<KeywordEntry[]>;
+  /**
+   * Puts a keyword in the list or changes it; a new name renames it on the
+   * photos that have it too. The list; null when nothing changes or it can't.
+   */
+  setKeyword(
+    context: ToolContext,
+    name: string,
+    change: KeywordChange,
+  ): Promise<KeywordEntry[] | null>;
+  /** Takes a keyword out of the list (the photos keep it); null when it isn't there. */
+  removeKeyword(
+    context: ToolContext,
+    name: string,
+  ): Promise<KeywordEntry[] | null>;
   /** An open photo's snapshots, oldest first. */
   snapshots(context: ToolContext, photoId: string): Snapshot[];
   /** Keeps an open photo's snapshots as given. */

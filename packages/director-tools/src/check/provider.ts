@@ -26,6 +26,7 @@ import {
 } from '@photo/doc';
 import {
   type AreaMeasure,
+  findSpots,
   placementOutline,
   plainText,
   type Rect,
@@ -155,6 +156,8 @@ function lightest(pixels: Pixels): JsonObject {
 
 /** Longer side a histogram is read at: enough for its numbers. */
 const HISTOGRAM_SIDE = 1024;
+/** The long side spots are looked for at: a speck of a few pixels still shows. */
+const SPOTS_SIDE = 2048;
 /** The most color samplers at once, as in Photoshop. */
 const MOST_SAMPLERS = 10;
 
@@ -509,6 +512,54 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
               }
             : {}),
           ...(area ? { histogram: histogram ?? { pixels: 0 } } : {}),
+        });
+      },
+    }),
+    tool({
+      name: 'spots',
+      title: 'Find spots',
+      description:
+        'Lightroom’s Visualize Spots: dust and specks in the even parts of the photo as it comes out (a sky, a wall, skin), the most standing out first: each one’s middle (0–1), its width (of the shorter side) and how far it stands out (lightness × 100). Fix each with retouch kind "spot": a stroke there a little wider than it.',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({
+        photoId: PhotoId,
+        sensitivity: z
+          .number()
+          .min(0)
+          .max(100)
+          .nullish()
+          .describe('0–100: higher finds fainter ones; null for 50.'),
+        most: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .nullish()
+          .describe('At most this many; null for 20.'),
+      }),
+      run: async ({ photoId, sensitivity, most }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const picture = await deps.pixels(
+          {
+            photoId: photo.id,
+            document: photo.document,
+            longestSide: SPOTS_SIDE,
+          },
+          context,
+        );
+        const spots = findSpots(picture, {
+          sensitivity: sensitivity ?? 50,
+          most: most ?? 20,
+        });
+        return jsonResult({
+          photoId: photo.id,
+          ...(photo.proposed ? { proposed: true } : {}),
+          spots: spots.map(({ x, y, size, contrast }) => ({
+            at: { x, y },
+            size,
+            contrast,
+          })),
         });
       },
     }),

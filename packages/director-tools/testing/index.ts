@@ -10,6 +10,7 @@ import {
   type BakePlan,
   type BookSettings,
   bookPages,
+  broaderKeywords,
   type Collection,
   changeActionCommand,
   changeInfo,
@@ -24,6 +25,8 @@ import {
   type FileMetadata,
   importSvgLayers,
   isStepOn,
+  type KeywordEntry,
+  type MetadataPreset,
   measuredInUnits,
   NO_INFO,
   NO_PEOPLE,
@@ -38,10 +41,13 @@ import {
   printPages,
   putFaces,
   recordCommands,
+  removeKeyword,
+  renameKeywordIn,
   type SlideshowSettings,
   type Snapshot,
   type SyncPart,
   setArtboards,
+  setKeyword,
   settle,
   slideshowLength,
   slideshowSlides,
@@ -286,6 +292,8 @@ export type MemoryWindow = DocumentDeps &
     files: Map<string, FileMetadata>;
     collections_: Collection[];
     stacks_: PhotoStack[];
+    keywords_: KeywordEntry[];
+    metadataPresets_: MetadataPreset[];
     people_: PeopleIndex;
     /** The faces the device's models find in each photo, by work id. */
     faces_: Record<string, { box: FaceBox; vector: number[] }[]>;
@@ -403,6 +411,8 @@ export function createMemoryWindow(
     files: new Map(),
     collections_: [],
     stacks_: [],
+    keywords_: [],
+    metadataPresets_: [],
     people_: NO_PEOPLE,
     faces_: {},
     culling_: {},
@@ -657,6 +667,32 @@ export function createMemoryWindow(
     async saveStacks(_context, stacks) {
       window.stacks_ = stacks;
     },
+    metadataPresets: () => structuredClone(window.metadataPresets_),
+    keepMetadataPresets(_context, presets) {
+      window.metadataPresets_ = structuredClone(presets);
+      return true;
+    },
+    keywordList: async () => window.keywords_,
+    async setKeyword(_context, name, change) {
+      const next = setKeyword(window.keywords_, name, change);
+      if (!next) return null;
+      window.keywords_ = next;
+      const to = change.rename;
+      if (to !== undefined) {
+        window.recent = window.recent.map((work) => {
+          const keywords = renameKeywordIn(work.info.keywords, name, to);
+          return keywords
+            ? { ...work, info: { ...work.info, keywords } }
+            : work;
+        });
+      }
+      return next;
+    },
+    async removeKeyword(_context, name) {
+      const next = removeKeyword(window.keywords_, name);
+      if (next) window.keywords_ = next;
+      return next;
+    },
     peopleIndex: async () => window.people_,
     async savePeopleIndex(_context, people) {
       window.people_ = people;
@@ -707,6 +743,7 @@ export function createMemoryWindow(
       return window.recent.map(({ lost: _, ...work }) => ({
         ...work,
         people: peopleIn(window.people_, work.id),
+        broader: broaderKeywords(window.keywords_, work.info.keywords),
         open: open.includes(work.id),
       }));
     },

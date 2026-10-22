@@ -413,6 +413,108 @@ describe('snapshots', () => {
   });
 });
 
+describe('metadata presets', () => {
+  test('keep what is often said by name and say it of photos', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const saved = await call('metadata_presets', {
+      action: 'save',
+      name: 'Studio',
+      creator: 'Sangwon',
+      copyright: '© 2026 Sangwon',
+      keywords: ['studio'],
+    });
+    expect(saved.data).toEqual({
+      presets: [
+        {
+          name: 'Studio',
+          creator: 'Sangwon',
+          copyright: '© 2026 Sangwon',
+          addKeywords: ['studio'],
+        },
+      ],
+    });
+    const applied = await call('metadata_presets', {
+      action: 'apply',
+      name: 'studio',
+      ids: ['beach.jpg', 'work-rooftop'],
+    });
+    expect(applied.data).toEqual({ changed: ['beach.jpg', 'work-rooftop'] });
+    expect(window.info.get('beach.jpg')).toMatchObject({
+      creator: 'Sangwon',
+      keywords: ['studio'],
+    });
+    // Added to what a photo has.
+    expect(
+      window.recent.find((work) => work.id === 'work-rooftop')?.info.keywords,
+    ).toEqual(['city', 'night', 'studio']);
+    const empty = await call('metadata_presets', {
+      action: 'save',
+      name: 'Nothing',
+    });
+    expect(empty.text).toContain('A preset says something');
+    const gone = await call('metadata_presets', {
+      action: 'remove',
+      name: 'Studio',
+    });
+    expect(gone.data).toEqual({ presets: [] });
+  });
+});
+
+describe('the Keyword List', () => {
+  test('puts keywords under others; list_recent finds by what is under and by synonyms', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const KEY = { parent: null, synonyms: null, private: null, rename: null };
+    const set = await call('keywords', {
+      ...KEY,
+      action: 'set',
+      name: 'night',
+      parent: 'Time of day',
+      synonyms: ['evening'],
+    });
+    expect(set.data).toEqual({
+      keywords: [
+        { path: 'Time of day › night', synonyms: ['evening'] },
+        { path: 'Time of day' },
+      ],
+    });
+    const find = async (filter: JsonObject) =>
+      workIds(
+        (await call('list_recent', { name: null, limit: null, filter })).data,
+      );
+    expect(await find({ keywords: ['time of day'] })).toEqual(['work-rooftop']);
+    expect(await find({ keywords: ['Evening'] })).toEqual(['work-rooftop']);
+    // Not under itself.
+    const loop = await call('keywords', {
+      ...KEY,
+      action: 'set',
+      name: 'Time of day',
+      parent: 'night',
+    });
+    expect(loop.text).toContain('Nothing changed');
+    // A new name is the photos' too.
+    await call('keywords', {
+      ...KEY,
+      action: 'set',
+      name: 'city',
+      rename: 'Urban',
+    });
+    expect(
+      window.recent.find((work) => work.id === 'work-rooftop')?.info.keywords,
+    ).toEqual(['Urban', 'night']);
+    const removed = await call('keywords', {
+      ...KEY,
+      action: 'remove',
+      name: 'Time of day',
+    });
+    expect(removed.data.keywords).toEqual([
+      { path: 'night', synonyms: ['evening'] },
+      { path: 'Urban' },
+    ]);
+  });
+});
+
 describe('virtual copies', () => {
   test('of an open photo open; of a kept work go to Recent', async () => {
     const window = createMemoryWindow();
