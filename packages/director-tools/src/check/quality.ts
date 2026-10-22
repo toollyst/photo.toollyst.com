@@ -37,6 +37,12 @@ const GROWN = 8;
 /** Halo pixels a block needs, and their least share of its edge pixels. */
 const HALO_PIXELS = 16;
 const HALO_SHARE = 0.08;
+/**
+ * And how many times more of them than the photo had there itself, at the
+ * contrast it has now: fine texture (ridges, wires, letters) sits off the
+ * line on its own, and a lift or a denoise reshapes it without making a rim.
+ */
+const HALO_OVER = 2;
 /** The photo's texture (mean |Laplacian| of L) below which there is none to lose. */
 const TEXTURE = 0.012;
 /** The least share of it left before a block counts as flattened. */
@@ -287,6 +293,7 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
   const edges = new Float32Array(columns * rows);
   const halos = new Float32Array(columns * rows);
   const off = new Float32Array(columns * rows);
+  const fringed = new Float32Array(columns * rows);
   const texture = new Float32Array(columns * rows * 2);
   const change = new Float32Array(columns * rows * 2);
   const counted = new Float32Array(columns * rows);
@@ -349,9 +356,11 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
       const before = Math.hypot(hx, hy);
       if (before < EDGE / 2) continue;
       edges[block] += 1;
+      const ds = offLine(was, width, height, x, y, hx / before, hy / before);
+      const sharper = Math.min(GROWN, Math.max(1, strength / before));
+      if (ds.off * sharper >= OFF) fringed[block] += 1;
       const d = offLine(now, width, height, x, y, gx / strength, gy / strength);
       if (d.off < OFF) continue;
-      const ds = offLine(was, width, height, x, y, hx / before, hy / before);
       // A fringe the photo had grows as its edge does: a dark photo lifted
       // brings up its own fringes with it, which are not new.
       const grown = ds.step > 0 ? Math.min(GROWN, d.step / ds.step) : 1;
@@ -365,7 +374,11 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
   const seamed = new Float32Array(columns * rows);
   for (let b = 0; b < columns * rows; b++) {
     if (seams[b] >= SEAM_PIXELS) seamed[b] = (seamChange[b] / seams[b]) * 100;
-    if (halos[b] >= HALO_PIXELS && halos[b] >= HALO_SHARE * edges[b]) {
+    if (
+      halos[b] >= HALO_PIXELS &&
+      halos[b] >= HALO_SHARE * edges[b] &&
+      halos[b] > HALO_OVER * fringed[b]
+    ) {
       halo[b] = (off[b] / halos[b]) * 100;
     }
     const n = counted[b];

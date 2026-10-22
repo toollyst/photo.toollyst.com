@@ -65,6 +65,35 @@ describe('quality', () => {
       lift([30, 22, 38]),
     );
     expect(qualityOf(lifted, night).halo).toEqual([]);
+    // A rim it did not have still is one.
+    const clean = edge([22, 30, 34], [4, 6, 9]);
+    const rimmed = edge(
+      lift([22, 30, 34]),
+      lift([4, 6, 9]),
+      3,
+      [200, 200, 210],
+    );
+    expect(qualityOf(rimmed, clean).halo).not.toEqual([]);
+  });
+
+  test('fine ridges the photo had, lifted and reshaped, are texture, not halos', () => {
+    // A corrugated shutter at night: a ridge every 4 pixels, faintly tinted.
+    const ridges = (profile: number[][]) =>
+      picture((x, y) => profile[(x + y) % 4]);
+    const night = ridges([
+      [10, 30, 28],
+      [24, 52, 46],
+      [40, 70, 66],
+      [18, 40, 36],
+    ]);
+    // Lifted out of the dark, with the ridges' shape changed (denoised, toned).
+    const lifted = ridges([
+      [30, 64, 58],
+      [70, 120, 104],
+      [96, 140, 136],
+      [36, 84, 70],
+    ]);
+    expect(qualityOf(lifted, night).halo).toEqual([]);
   });
 
   test('a slight overshoot of a crisp edge is not a halo; a rim past it is', () => {
