@@ -110,3 +110,61 @@ test('match color moves a photo toward its reference, follows the reference, and
     expect(Math.abs(value - before[c])).toBeLessThanOrEqual(2);
   });
 });
+
+test('match color counts only the parts asked of each photo, and neutralizes a cast', async ({
+  page,
+}) => {
+  await start(page);
+  // The reference: orange on the left, green on the right.
+  const reference = await newCanvas(page, 300, 200, '#c88250', 'Two halves');
+  await addLayer(
+    page,
+    'layer:shape',
+    { shape: 'rect', fill: '#3caa50', placement: box(0.5, 0, 0.5, 1) },
+    null,
+    reference,
+  );
+  // This photo: blue on the left, grey on the right.
+  const photo = await newCanvas(page, 300, 200, '#3c64a0', 'Blue and grey');
+  await addLayer(
+    page,
+    'layer:shape',
+    { shape: 'rect', fill: '#808080', placement: box(0.5, 0, 0.5, 1) },
+    null,
+    photo,
+  );
+  const left = { x: 0, y: 0, width: 0.5, height: 1 };
+  const right = { x: 0.5, y: 0, width: 0.5, height: 1 };
+  const stepId = (
+    await addLayer(
+      page,
+      'layer:match',
+      { photos: [reference], referenceArea: left, area: left, light: 100 },
+      null,
+      photo,
+    )
+  ).stepId as string;
+  // Only the orange counts, and only the blue: the blue becomes the orange.
+  const [blue] = await colorsAt(page, [[0.25, 0.5]], photo);
+  [200, 130, 80].forEach((value, c) => {
+    expect(Math.abs(blue[c] - value)).toBeLessThanOrEqual(6);
+  });
+  // Only the green counts: green it is.
+  await setValues(page, stepId, { referenceArea: right }, null, photo);
+  const [green] = await colorsAt(page, [[0.25, 0.5]], photo);
+  [60, 170, 80].forEach((value, c) => {
+    expect(Math.abs(green[c] - value)).toBeLessThanOrEqual(6);
+  });
+
+  // Neutralize, with no reference: an orange cast turns grey.
+  const cast = await newCanvas(page, 200, 200, '#c88250', 'Cast');
+  await addLayer(
+    page,
+    'layer:match',
+    { neutralize: true, keepWhites: false },
+    null,
+    cast,
+  );
+  const [grey] = await colorsAt(page, [[0.5, 0.5]], cast);
+  expect(Math.max(...grey) - Math.min(...grey)).toBeLessThanOrEqual(4);
+});

@@ -1,3 +1,4 @@
+import { FULL_RECT } from '../../core/geometry';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
@@ -14,6 +15,16 @@ export const match = defineLayer({
       default: [],
       max: 1,
       selfFirst: false,
+    }),
+    referenceArea: prop.rect({
+      label: 'Reference area',
+      hint: "Only the colors inside this part of the reference count, like its sky or a face's skin.",
+      default: FULL_RECT,
+    }),
+    area: prop.rect({
+      label: 'Measured area',
+      hint: 'Only the colors inside this frame count for this photo; the whole photo still changes with them.',
+      default: FULL_RECT,
     }),
     color: prop.number({
       label: 'Color',
@@ -38,5 +49,11 @@ export const match = defineLayer({
       hint: "White backgrounds and deep shadows stay as they are and don't count, so a product on white keeps its white.",
       default: true,
     }),
+    neutralize: prop.boolean({
+      label: 'Neutralize',
+      hint: 'Takes the color cast off, with or without a reference.',
+      default: false,
+    }),
   },
+  handles: { type: 'rect', prop: 'area' },
 });

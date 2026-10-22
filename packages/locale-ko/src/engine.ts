@@ -409,6 +409,15 @@ export const engine: Messages = {
     '기준 사진의 색을 얼마나 가져올지 정합니다.',
   "How much of the reference's brightness and contrast this photo takes.":
     '기준 사진의 밝기와 대비를 얼마나 가져올지 정합니다.',
+  'Reference area': '기준 영역',
+  "Only the colors inside this part of the reference count, like its sky or a face's skin.":
+    '기준 사진에서 이 부분의 색만 셉니다. 하늘이나 얼굴 피부처럼요.',
+  'Measured area': '잴 영역',
+  'Only the colors inside this frame count for this photo; the whole photo still changes with them.':
+    '이 사진에서는 프레임 안의 색만 셉니다. 바뀌는 것은 사진 전체입니다.',
+  Neutralize: '색조 중화',
+  'Takes the color cast off, with or without a reference.':
+    '기준 사진이 있든 없든 색이 한쪽으로 치우친 것을 없앱니다.',
   'Keep whites and blacks': '흰색과 검은색 유지',
   "White backgrounds and deep shadows stay as they are and don't count, so a product on white keeps its white.":
     '흰 배경과 깊은 그림자는 그대로 두고 계산에도 넣지 않아서, 흰 배경의 제품 사진은 배경이 흰색으로 남습니다.',
