@@ -59,6 +59,7 @@ import {
   STROKE_ALIGNS,
   TEXT_ALIGNS,
   TEXT_ALTERNATES,
+  TEXT_COMPOSERS,
   TEXT_FIGURES,
   TEXT_LIGATURES,
   TEXTURE_MODES,
@@ -458,6 +459,10 @@ export const ParagraphStyleInput = {
     .optional()
     .describe('Hyphens in a row; 0 any.'),
   hyphenZone: z.number().min(0).max(1000).optional().describe('% of size.'),
+  composer: z
+    .enum(TEXT_COMPOSERS)
+    .optional()
+    .describe('every-line: breaks weighed together, even lines.'),
   hyphenCapitalized: z
     .boolean()
     .optional()

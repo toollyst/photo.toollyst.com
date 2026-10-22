@@ -223,9 +223,11 @@ const FOLDS: Fold[] = [
       'hyphenCapitalized',
       'hyphenLanguage',
       'tabStops',
+      'composer',
     ],
-    names: 'wordSpacing…, letterSpacing…, glyphScaling…, hyphen…, tabStops',
-    what: 'justification, hyphenation, tab stops',
+    names:
+      'wordSpacing…, letterSpacing…, glyphScaling…, hyphen…, tabStops, composer',
+    what: 'justification, hyphenation, tab stops, composer',
     intro:
       'Text’s justification, hyphenation and tab stops (Photoshop’s Paragraph panel), on the layer or a paragraph (photo.textStyle):',
   },
