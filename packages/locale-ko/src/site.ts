@@ -377,12 +377,31 @@ export const site: Messages = {
   'Open the view': '풍경 열기',
   'Opening your photo: the tower behind a winter park, a gravel path across the lawn, and a handful of people walking along it.':
     '사진을 엽니다. 겨울 공원 너머의 탑, 잔디를 가로지르는 자갈길, 그 길을 걷는 사람 몇 명이 보입니다.',
-  'Find the walkers': '걷는 사람 찾기',
-  'The object model finds each walker from a box round them, and the pigeon on the path too. Here the red is what stays; I widen the selection a little so their shadows and soft edges go with them.':
-    '물체 모델이 사람마다 둘레에 그린 상자로 그 사람을 찾고, 길 위의 비둘기도 찾습니다. 여기서 빨간 곳이 남는 부분입니다. 그림자와 부드러운 가장자리까지 같이 지워지도록 선택을 조금 넓힙니다.',
+  'Find the people': '사람 찾기',
+  'The object model finds each person from a box round them: the walkers on the path, the pigeon, the one standing at the hedge and the two at the right edge. I widen the selection a little so their shadows and soft edges go with them.':
+    '물체 모델이 사람마다 둘레에 그린 상자로 그 사람을 찾습니다. 길 위의 사람들, 비둘기, 산울타리 옆에 선 사람, 오른쪽 끝의 두 사람입니다. 그림자와 부드러운 가장자리까지 같이 지워지도록 선택을 조금 넓힙니다.',
   'Take them away': '사람 지우기',
-  'The remove model fills each walker on its own, from the gravel, lawn and hedge right round them, so the path runs on unbroken. It is one layer: hide it and they are back.':
-    '지우기 모델이 사람마다 바로 둘레의 자갈, 잔디, 산울타리로 따로 채워, 길이 끊김 없이 이어집니다. 레이어 하나라서 숨기면 사람들이 다시 나타납니다.',
+  'The remove model fills each person on its own, from the gravel, lawn and hedge right round them. It is one layer: hide it and they are back.':
+    '지우기 모델이 사람마다 바로 둘레의 자갈, 잔디, 산울타리로 따로 채웁니다. 레이어 하나라서 숨기면 사람들이 다시 나타납니다.',
+  'Up close, the path, lawn and hedge are clean where every person stood. Above the hedge on the left, though, the street behind the three walkers is filled with a blur: smeared cars and pale streaks where their heads and shoulders were.':
+    '가까이 보니 사람이 서 있던 길, 잔디, 산울타리는 깨끗합니다. 그런데 왼쪽 산울타리 위, 세 사람 뒤의 길은 흐릿하게 채워졌습니다. 머리와 어깨가 있던 자리에 뭉개진 차와 옅은 줄이 남았습니다.',
+  'Bring the street back': '길 되살리기',
+  'The remove model left a busy street blurred, so Patch covers the smear behind the two women with the real street a little to the right: bollards, people on the bridge, bare trees.':
+    '지우기 모델은 붐비는 길을 흐리게 남겼으므로, 패치로 두 여자 뒤의 번진 곳을 조금 오른쪽의 실제 길로 덮습니다. 볼라드, 다리 위의 사람들, 앙상한 나무입니다.',
+  'Behind the man too': '남자 뒤도',
+  "The same where the man's head and shoulders were: Patch brings in the street just to the right, so the bollards run on behind the hedge.":
+    '남자의 머리와 어깨가 있던 곳도 같습니다. 패치가 바로 오른쪽의 길을 가져와 볼라드가 산울타리 뒤로 이어집니다.',
+  'Look at the right': '오른쪽 보기',
+  'Then the right side up close. The person at the hedge and the two at the edge are gone, but where the couple walked, the hedge has run onto the gravel, and pale streaks of them are left on the street behind.':
+    '이어서 오른쪽을 가까이 봅니다. 산울타리 옆의 사람과 끝의 두 사람은 사라졌지만, 두 사람이 걷던 곳은 산울타리가 자갈 위로 번졌고 뒤의 길에는 그들의 옅은 줄이 남았습니다.',
+  'Mend the path': '길 고치기',
+  'Here I clone by hand rather than fill again: gravel from under the hedge further right and from the lower path, so the hedge ends where it should and the path runs through.':
+    '여기서는 다시 채우지 않고 손으로 복제합니다. 더 오른쪽 산울타리 아래와 아래쪽 길의 자갈을 가져와, 산울타리가 제자리에서 끝나고 길이 이어집니다.',
+  'Clear the street behind': '뒤의 길 정리',
+  'The streaks on the street are cloned over with the empty road a little to the left, bare trees and all.':
+    '길의 줄은 조금 왼쪽의 빈 도로로, 앙상한 나무까지 그대로 복제해 덮습니다.',
+  'Up close once more, across the whole park: the street behind the hedge reads as street again, the hedge ends where the path goes through, and no one is left on the path or the lawn.':
+    '공원 전체를 한 번 더 가까이 봅니다. 산울타리 뒤의 길은 다시 길로 보이고, 산울타리는 길이 지나는 곳에서 끝나며, 길과 잔디에는 아무도 남지 않았습니다.',
   'Clear the haze': '안개 걷기',
   'The tower sits in a grey winter haze that flattens it. Dehaze takes the haze of distance out and a little clarity gives the ironwork back its edges, without touching the colours of the lawn.':
     '탑이 회색 겨울 안개에 묻혀 밋밋합니다. 안개 제거로 먼 거리의 뿌연 기운을 걷고, 부분 대비를 조금 올려 철골의 윤곽을 되살립니다. 잔디의 색은 건드리지 않습니다.',
@@ -392,8 +411,8 @@ export const site: Messages = {
   'Lead the eye': '시선 이끌기',
   'A soft vignette darkens the corners a little, so the eye runs up the empty path to the tower.':
     '부드러운 비네팅으로 모서리를 조금 어둡게 해, 시선이 빈 길을 따라 탑까지 올라가게 합니다.',
-  'A last look in numbers: no layer runs off the picture and the tones keep their detail, so the photo is ready for the campaign.':
-    '마지막으로 숫자로 확인했습니다. 그림 밖으로 나간 레이어가 없고 톤도 세부를 지키므로, 캠페인에 쓸 준비가 되었습니다.',
+  'A last look in numbers. It flags a mild halo on the tower and along the bridge; up close the ironwork has no bright rim against the sky, only the crisper edges the dehaze gave it, so I leave it. Nothing runs off the picture and the tones keep their detail.':
+    '마지막으로 숫자로 확인합니다. 탑과 다리를 따라 약한 헤일로를 짚었지만, 확대해 보니 철골과 하늘 사이에 밝은 테두리는 없고 안개 제거로 가장자리가 또렷해졌을 뿐이라 그대로 둡니다. 그림 밖으로 나간 것이 없고 톤도 세부를 지킵니다.',
   'A night alley, cleaned up': '깨끗해진 밤 골목',
   'This alley at night is our hero image for a travel campaign, but it came out dark and grainy. Rescue it: clean, bright enough to see the street, and the neon glowing like it did that night.':
     '밤의 이 골목은 여행 캠페인의 대표 이미지인데, 어둡고 노이즈가 많게 나왔어요. 살려 주세요. 깨끗하고, 거리가 보일 만큼 밝게, 네온은 그날 밤처럼 빛나게요.',

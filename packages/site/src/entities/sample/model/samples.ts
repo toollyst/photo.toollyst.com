@@ -258,8 +258,8 @@ export const SAMPLES: readonly Sample[] = [
     request: msg(
       'Our travel campaign needs this classic Eiffel Tower view, but people keep walking through the park. Clear them off the path so it reads as a quiet early morning, and keep the tower, the trees and the city behind exactly as they are.',
     ),
-    width: 1080,
-    height: 720,
+    width: 1600,
+    height: 1067,
     widest: 1.5,
     steps: [
       {
@@ -270,18 +270,67 @@ export const SAMPLES: readonly Sample[] = [
         tool: 'open_file',
       },
       {
-        name: msg('Find the walkers'),
+        name: msg('Find the people'),
         say: msg(
-          'The object model finds each walker from a box round them, and the pigeon on the path too. Here the red is what stays; I widen the selection a little so their shadows and soft edges go with them.',
+          'The object model finds each person from a box round them: the walkers on the path, the pigeon, the one standing at the hedge and the two at the right edge. I widen the selection a little so their shadows and soft edges go with them.',
         ),
         tool: 'select_area, selection',
       },
       {
         name: msg('Take them away'),
         say: msg(
-          'The remove model fills each walker on its own, from the gravel, lawn and hedge right round them, so the path runs on unbroken. It is one layer: hide it and they are back.',
+          'The remove model fills each person on its own, from the gravel, lawn and hedge right round them. It is one layer: hide it and they are back.',
         ),
         tool: 'retouch',
+      },
+      {
+        name: msg('Look closer'),
+        say: msg(
+          'Up close, the path, lawn and hedge are clean where every person stood. Above the hedge on the left, though, the street behind the three walkers is filled with a blur: smeared cars and pale streaks where their heads and shoulders were.',
+        ),
+        tool: 'render_photo',
+      },
+      {
+        name: msg('Bring the street back'),
+        say: msg(
+          'The remove model left a busy street blurred, so Patch covers the smear behind the two women with the real street a little to the right: bollards, people on the bridge, bare trees.',
+        ),
+        tool: 'retouch',
+      },
+      {
+        name: msg('Behind the man too'),
+        say: msg(
+          "The same where the man's head and shoulders were: Patch brings in the street just to the right, so the bollards run on behind the hedge.",
+        ),
+        tool: 'retouch',
+      },
+      {
+        name: msg('Look at the right'),
+        say: msg(
+          'Then the right side up close. The person at the hedge and the two at the edge are gone, but where the couple walked, the hedge has run onto the gravel, and pale streaks of them are left on the street behind.',
+        ),
+        tool: 'render_photo',
+      },
+      {
+        name: msg('Mend the path'),
+        say: msg(
+          'Here I clone by hand rather than fill again: gravel from under the hedge further right and from the lower path, so the hedge ends where it should and the path runs through.',
+        ),
+        tool: 'retouch',
+      },
+      {
+        name: msg('Clear the street behind'),
+        say: msg(
+          'The streaks on the street are cloned over with the empty road a little to the left, bare trees and all.',
+        ),
+        tool: 'retouch',
+      },
+      {
+        name: msg('Look again'),
+        say: msg(
+          'Up close once more, across the whole park: the street behind the hedge reads as street again, the hedge ends where the path goes through, and no one is left on the path or the lawn.',
+        ),
+        tool: 'render_photo',
       },
       {
         name: msg('Clear the haze'),
@@ -307,7 +356,7 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Check the result'),
         say: msg(
-          'A last look in numbers: no layer runs off the picture and the tones keep their detail, so the photo is ready for the campaign.',
+          'A last look in numbers. It flags a mild halo on the tower and along the bridge; up close the ironwork has no bright rim against the sky, only the crisper edges the dehaze gave it, so I leave it. Nothing runs off the picture and the tones keep their detail.',
         ),
         tool: 'check',
       },
