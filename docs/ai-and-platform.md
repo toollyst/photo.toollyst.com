@@ -129,6 +129,7 @@ editor의 proposal → 미리보기(renderDocument) → Accept = 편집 하나 (
 - A2 `packages/director-mcp-http`(localhost Streamable HTTP, 짝지은 에이전트의 bearer 토큰을 매번 확인, Origin·Host 검사, 토큰은 해시만), `AgentHost`(+ 계약), `packages/platform-desktop`, `packages/distribution-desktop`, `apps/desktop`(Electron, `app://photo/`, `electron-updater`(공개 저장소 `toollyst/photo-desktop`), macOS universal dmg, 포트 17468), 시스템이 넘긴 파일 열기(`OpenedFiles`), CSP, 에디터의 화면 글은 호스트의 `words`. Electron E2E(짝짓기 → HTTP → 제안 → Accept, 모드 바꾸기·지우기(401), 웹 페이지 Origin 403).
 - **계획과 다른 것**: 모드는 처음 부를 때가 아니라 **짝지을 때** 고릅니다(처음 부를 때 물으면 에이전트의 연결 시간 제한 안에 사람이 답해야 함). 짝짓기에서 무엇이 어디로 가는지 먼저 보여 주는 것이 동의입니다.
 - Claude Desktop 확장(2026-10-08, `npx mcp-remote` 대신 .mcpb): `packages/director-mcp-claude`(MCPB 0.3, 의존성 없는 stdio↔HTTP 다리), Install in Claude Desktop(`AgentHost.installClaudeExtension`), `DIRECTOR_INSTRUCTIONS`, desktop E2E `claude-extension.spec.ts`. 실제 Claude Code로 붙여 제안까지 확인함.
+- 긴 호출의 진행(2026-10-22): 도구의 `context.progress`(생성은 생성기의 단계, `manage_model` download는 받은 %)가 그 호출의 진행으로 에이전트에 갑니다. 창의 Director는 세션마다 `notify`(`AgentSessions.open`의 세 번째 인자)로 보내고, desktop은 IPC `agents:notify`로 main에, main은 `sessionNotices`로 그 세션에서 도는 요청에 나눠 줍니다. `director-mcp-http`는 `progressToken`을 주고 `text/event-stream`을 받는 요청에, 첫 진행이 오면 SSE로 바꿔 진행과 마지막 답을 보냅니다(진행이 없으면 지금처럼 JSON). Claude Desktop 다리는 스트림 답을 오는 대로 넘깁니다. `run` 안의 호출의 진행은 그 실행의 진행이고, 줄지 않게(MCP 규칙) 앞보다 작으면 하나 더한 값입니다.
 - **남은 것**: macOS 서명·공증(Apple Developer ID 필요, 없으면 자동 업데이트도 안 됨), 첫 릴리스, Claude.app에 확장 설치해 확인, Windows.
 
 ## 7. 아직 정하지 않은 것

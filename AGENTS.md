@@ -86,7 +86,7 @@ packages/engine-tools    @photo/engine-tools   레이어를 단계로: 이름·�
 packages/doc @photo/doc 사진의 문서(단계·그룹·선택)를 읽고 고치는 순수 함수. 사람의 UI와 AI가 같이 씀
 packages/editor-*        @photo/editor-<화면>   화면 하나씩(home, beginner, ai). 에디터의 공개 API 위에 만듦
 packages/director-mcp        @photo/director-mcp        MCP 기계: 프로토콜, 서버(Caller와 scope), 같은 페이지의 클라이언트, 도구 정의, Zod → JSON Schema. 엔진도 사진도 모름
-packages/director-mcp-http   @photo/director-mcp-http   localhost의 MCP Streamable HTTP(세션, bearer 토큰, Origin·Host 검사)와 짝짓기(토큰은 해시만). Node 전용, director만 의존
+packages/director-mcp-http   @photo/director-mcp-http   localhost의 MCP Streamable HTTP(세션, bearer 토큰, Origin·Host 검사, 진행을 바란 호출은 진행과 답을 SSE로)와 짝짓기(토큰은 해시만). Node 전용, director만 의존
 packages/director-mcp-claude @photo/director-mcp-claude Claude Desktop 확장(.mcpb) 만들기와 그 안의 stdio↔HTTP 다리(의존성 없음, Node 18+, 세션이 끝나면(404) 다시 initialize, 앱이 꺼져 있으면 initialize를 직접 답하고 앱이 켜지면 tools/list_changed). Node 전용, 아무 패키지도 import하지 않음. desktop 빌드가 다리를 `dist/claude-extension.js`로 묶음
 packages/director-tools @photo/director-tools Director가 내놓는 것: document(읽기와 모든 편집), render, check(숫자로 보기). 창이 채우는 Deps를 받음
 packages/editor-ai @photo/editor-ai 창의 Director: provider를 스토어·제안 상태·렌더 워커에 묶음, 호출 기록, 테스트 빌드의 MCP 클라이언트
