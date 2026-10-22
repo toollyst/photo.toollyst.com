@@ -8,7 +8,7 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(얼굴·몸 다듬기
 
 ## cutout 레이어
 
-`cutout` 레이어는 모델 항목 `cutout`의 모델로 피사체를 찾습니다: WebGPU가 있으면 BiRefNet lite 1024(MIT, 115 MB), 없으면 U²-Netp 320(Apache-2.0, 4.6 MB). 모델은 기기의 모델 저장소가 처음 한 번 받아 해시를 확인해 두고(`shared/models`, 위 플랫폼의 `FileStore`), 레이어는 `onnxSession(item)`(`render/onnx.ts`)으로 모델 워커에서 돌립니다(ONNX Runtime Web은 jsDelivr에서, 파일은 모델 워커가 창에서 받음). 같은 입력의 마스크는 다시 계산하지 않습니다. 모델이 필요한 새 레이어도 같은 길(카탈로그 항목 + `onnxSession`)이고, E2E는 `standInOnnx`의 `MODELS`에 그 모델 id의 대역과 `keepModelFiles`로 둡니다.
+`cutout` 레이어는 모델 항목 `cutout`의 모델로 피사체를 찾습니다: WebGPU가 있으면 BiRefNet lite 1024(MIT, 115 MB), 없으면 U²-Netp 320(Apache-2.0, 4.6 MB). 모델은 기기의 모델 저장소가 처음 한 번 받아 해시를 확인해 두고(`shared/models`, 위 플랫폼의 `FileStore`), 레이어는 `onnxSession(item)`(`render/onnx.ts`)으로 모델 워커에서 돌립니다(ONNX Runtime Web은 jsDelivr에서, 파일은 모델 워커가 창에서 받음). 같은 입력의 마스크는 다시 계산하지 않습니다. 피사체가 모델이 본 작은 그림에서 작으면 그 상자 둘레를 다시 크게 보여 주어(`core/subject.ts`의 `lookAgainAt`) 가장자리를 더 많은 칸에서 찾고, 그 결과를 사진의 격자에 서서히 넣습니다. `refine`(짧은 변의 %, 0–3)이면 마스크의 가장자리를 사진에서 다시 찾고(가이드 필터: 사진이 평평한 곳은 마스크 그대로, 사진의 가장자리에는 붙음; 엷은 바탕 위 어두운 테두리도 끊기지 않음), `defringe`(px)면 가장자리 가까운 피사체 픽셀이 더 안쪽의 색을 받아 옛 배경의 테두리가 남지 않습니다. 모델이 필요한 새 레이어도 같은 길(카탈로그 항목 + `onnxSession`)이고, E2E는 `standInOnnx`의 `MODELS`에 그 모델 id의 대역과 `keepModelFiles`로 둡니다.
 
 ## 제품 사진(오픈마켓)
 
