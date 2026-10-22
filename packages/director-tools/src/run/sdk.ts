@@ -69,14 +69,29 @@ const range = (node: Node) => {
   return ` ${min ?? ''}..${max ?? ''}`;
 };
 
-/** A schema node as a short type: `number 0..100`, `"a"|"b"`, `{ x, y }[]`. */
-function typeText(given: Node, defs: Node): string {
+/** An object inside another whose type is longer than this is shown as `{ … }`: its description says it. */
+const NESTED_LONG = 160;
+
+const inner = (text: string) =>
+  text.length > NESTED_LONG && text.startsWith('{')
+    ? `{ … }${text.endsWith('[]') ? '[]' : ''}${text.endsWith(' | null') ? ' | null' : ''}`
+    : text;
+
+/** A list of choices longer than this shows its first `SHOWN`, and where the rest are. */
+const LONG_LIST = 16;
+const SHOWN = 8;
+
+/**
+ * A schema node as a short type: `number 0..100`, `"a"|"b"`, `{ x, y }[]`;
+ * `more`, where a long list of choices is said in full.
+ */
+function typeText(given: Node, defs: Node, more?: string): string {
   const node = resolve(given, defs);
   const options = node.anyOf ?? node.oneOf;
   if (Array.isArray(options)) {
     return options
       .filter(isNode)
-      .map((option) => typeText(option, defs))
+      .map((option) => typeText(option, defs, more))
       .join(' | ');
   }
   if (Array.isArray(node.type)) {
@@ -90,7 +105,12 @@ function typeText(given: Node, defs: Node): string {
     return typeof node.description === 'string' &&
       node.description.includes('One of:')
       ? 'enum'
-      : node.enum.map((value) => JSON.stringify(value)).join('|');
+      : more && node.enum.length > LONG_LIST
+        ? `${node.enum
+            .slice(0, SHOWN)
+            .map((value) => JSON.stringify(value))
+            .join('|')}|… ${node.enum.length - SHOWN} more: help("${more}")`
+        : node.enum.map((value) => JSON.stringify(value)).join('|');
   }
   switch (node.type) {
     case 'string':
@@ -122,7 +142,7 @@ function typeText(given: Node, defs: Node): string {
         .filter(([, child]) => isNode(child))
         .map(([key, child]) => {
           const optional = !required.has(key);
-          return `${key}${optional ? '?' : ''}: ${typeText(child as Node, defs)}`;
+          return `${key}${optional ? '?' : ''}: ${inner(typeText(child as Node, defs))}`;
         });
       return `{ ${fields.join(', ')} }`;
     }
@@ -146,6 +166,22 @@ function innerLines(node: Node, defs: Node, indent: string): string[] {
 }
 
 /**
+ * A description's "One of: …" with a long list of choices: its first
+ * `SHOWN`, and where the rest are.
+ */
+function shortChoices(description: string, more: string): string {
+  const found = /One of: (.*?)\.( Another [a-z]+ is taken too\.)?$/.exec(
+    description,
+  );
+  if (!found) return description;
+  const choices = found[1].split(/, (?=["\d-])/);
+  if (choices.length <= LONG_LIST) return description;
+  return `${description.slice(0, found.index)}One of ${choices.length}: ${choices
+    .slice(0, SHOWN)
+    .join(', ')}, … help("${more}").${found[2] ?? ''}`;
+}
+
+/**
  * An object schema's fields, a line each: `name?: type = default — what it
  * is`. A field that takes null may be left out (`?`); `defaults` adds what
  * a field starts as.
@@ -155,6 +191,7 @@ function fieldLines(
   defaults: Record<string, unknown> = {},
   indent = '  ',
   keep: (key: string) => boolean = () => true,
+  more?: (key: string) => string,
 ): string[] {
   const defs = isNode(schema.$defs) ? schema.$defs : {};
   const own = resolve(schema, defs);
@@ -168,10 +205,12 @@ function fieldLines(
     const shown = optional ? withoutNull(child, defs) : resolve(child, defs);
     const start =
       key in defaults ? ` = ${JSON.stringify(defaults[key] ?? null)}` : '';
-    const description =
-      typeof shown.description === 'string' ? ` — ${shown.description}` : '';
+    const said = typeof shown.description === 'string' ? shown.description : '';
+    const description = said
+      ? ` — ${more ? shortChoices(said, more(key)) : said}`
+      : '';
     return [
-      `${indent}${key}${optional ? '?' : ''}: ${typeText(shown, defs)}${start}${description}`,
+      `${indent}${key}${optional ? '?' : ''}: ${typeText(shown, defs, more?.(key))}${start}${description}`,
       ...innerLines(child, defs, `${indent}  `),
     ];
   });
@@ -242,9 +281,13 @@ const titled = (tool: Tool) =>
     ? ''
     : ` — ${tool.title}`;
 
-/** A Zod schema's fields as lines (an element's form). */
+/**
+ * A Zod schema's fields as lines (an element's form); `more`, the help
+ * topic that says a field's long list of choices in full.
+ */
 export const formLines = (
   schema: z.ZodType,
   defaults: Record<string, unknown>,
   keep?: (key: string) => boolean,
-) => fieldLines(plainJsonSchema(schema), defaults, '  ', keep);
+  more?: (key: string) => string,
+) => fieldLines(plainJsonSchema(schema), defaults, '  ', keep, more);

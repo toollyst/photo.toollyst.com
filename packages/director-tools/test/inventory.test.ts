@@ -1316,7 +1316,51 @@ describe('every engine layer', () => {
       '3d': await help('3d'),
       corners: await help('corners'),
       noise: await help('noise'),
-    };
+      paragraph: await help('paragraph'),
+      opentype: await help('opentype'),
+      'area-type': await help('area-type'),
+      'type-on-path': await help('type-on-path'),
+      vertical: await help('vertical'),
+      runs: await help('runs'),
+    } as Record<string, string>;
+    // Text's own folds (only its page): the paragraph, OpenType, area
+    // type, type on a path, vertical type and its ranges.
+    const textTopicOf = (key: string) =>
+      /^(wordSpacing|letterSpacing(Min|Desired|Max)|glyphScaling|hyphen)|^tabStops$/.test(
+        key,
+      )
+        ? 'paragraph'
+        : [
+              'ligatures',
+              'smallCaps',
+              'figures',
+              'alternates',
+              'variations',
+            ].includes(key)
+          ? 'opentype'
+          : key === 'frames' || key.startsWith('area')
+            ? 'area-type'
+            : ['pathStart', 'pathFlip', 'pathEffect', 'baselineShift'].includes(
+                  key,
+                )
+              ? 'type-on-path'
+              : ['upright', 'acrossDigits'].includes(key)
+                ? 'vertical'
+                : key === 'runs'
+                  ? 'runs'
+                  : null;
+    const textNamed = (key: string) =>
+      (
+        [
+          ['wordSpacing', 'wordSpacing…'],
+          ['letterSpacing', 'letterSpacing…'],
+          ['glyphScaling', 'glyphScaling…'],
+          ['hyphen', 'hyphen…'],
+          ['areaPath', '\\bareaPath\\b'],
+          ['area', 'area…'],
+          ['path', 'path…'],
+        ] as const
+      ).find(([start]) => key.startsWith(start))?.[1] ?? `\\b${key}\\b`;
     const CORNERS = new Set([
       'corners',
       'radiusTopLeft',
@@ -1387,6 +1431,14 @@ describe('every engine layer', () => {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);
       for (const key of Object.keys(toolFields(each))) {
+        const textTopic = each.id === 'layer:text' ? textTopicOf(key) : null;
+        if (textTopic) {
+          expect(said, `${each.id}.${key}`).toMatch(
+            new RegExp(`${textNamed(key)}[^\\n]*help\\("${textTopic}"\\)`),
+          );
+          expect(topics[textTopic], key).toContain(`  ${key}?: `);
+          continue;
+        }
         const topic = topicOf(key);
         if (topic) {
           const named =

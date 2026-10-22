@@ -27,10 +27,10 @@ export const LISTED_TOOLS = [
  */
 export const DIRECTOR_INSTRUCTIONS = [
   'Edits the photos and designs open in Toollyst Photo while a person watches; give each run say (one sentence to them), asked (their request) and steps (short names).',
-  'Start with list_photos, then get_photo for one photo’s layers (get_photo detail: a stepId gives its values). photoId null: the one being edited.',
-  'All else is a method of `photo` in a run script; many edits in one, only its result comes back. Common: photo.newCanvas({ width, height, background }); photo.addLayer({ toolId: "layer:text"|"layer:shape"|"layer:fill"|"layer:adjust"…, values: { text, color, position: "free", shape, fill, placement: { x, y, width, height, rotation } }, layerId }) gives { stepId, layerId }; photo.setValues({ stepId, values }); photo.combineShapes({ ids, op: "unite" }). Each layer is one engine layer, "layer:<kind>". Boxes are 0–1 of the photo.',
-  'Lay out with photo.arrange({ ids, how: "grid"|"row"|"column"|"circle"|"center" }) and photo.align({ ids, how }), not by computing them.',
+  'Start with list_photos; get_photo for a photo’s layers (detail: a stepId gives its values). photoId null: the one being edited.',
+  'All else is a method of `photo` in a run script: many edits in one, only its result comes back. Common: photo.newCanvas({ width, height, background }); photo.addLayer({ toolId: "layer:text"|"layer:shape"|"layer:fill"|"layer:adjust"…, values: { text, color, position: "free", shape, fill, placement: { x, y, width, height, rotation } }, layerId }) gives { stepId, layerId }; photo.setValues({ stepId, values }); photo.combineShapes({ ids, op: "unite" }); photo.retouch({ kind: "spot"|"remove"|"heal", strokes }); photo.saveFile({ path, saveFor: "original" }). Any layer works on part: values mask "rect", maskArea { x, y, width, height }. Boxes are 0–1.',
+  'Lay out with photo.arrange({ ids, how: "grid"|"row"|"column"|"circle"|"center" }) and photo.align({ ids, how }), not by computing.',
   'help() lists methods and topics; help("addLayer"), help("layer:text") or help("<words>") give exact arguments.',
-  'Modes: Suggest changes: edits wait for the person; Make changes: they apply, each undoable; Look only: nothing changes. A refused call says which.',
-  'Then check (text overflowing, clipped, overlapping, hard to read). render_photo the whole, then a region at a time (edges, windows, sky), fixing each there: selection refine in a box, brushed masks. export gives the file. Results carry ids: reuse them.',
+  'Modes: Suggest changes: edits wait for the person; Make changes: they apply, each undoable; Look only: nothing changes.',
+  'Then check (text overflowing, clipped, overlapping, hard to read). render_photo the whole, then a region at a time, fixing each there. export or save_file gives the file. Results carry ids: reuse them.',
 ].join('\n');

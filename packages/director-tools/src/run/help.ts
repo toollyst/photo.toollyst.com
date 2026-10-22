@@ -61,6 +61,8 @@ type Fold = {
   intro: string;
   /** How a layer's page names them, when listing them all is too long. */
   names?: string;
+  /** The one element it is part of (its id); none: any that takes the keys. */
+  of?: string;
 };
 
 const FOLDS: Fold[] = [
@@ -194,15 +196,95 @@ const FOLDS: Fold[] = [
     intro:
       'A shape’s or closed path’s gradient (fillStyle "gradient" or "radial") as Photoshop’s noise gradient: fillGradientType "noise" ("solid" runs through its colors; fill, fillEnd and fillStops are left alone), and:',
   },
+  {
+    topic: 'paragraph',
+    of: 'layer:text',
+    keys: [
+      'wordSpacingMin',
+      'wordSpacingDesired',
+      'wordSpacingMax',
+      'letterSpacingMin',
+      'letterSpacingDesired',
+      'letterSpacingMax',
+      'glyphScalingMin',
+      'glyphScalingDesired',
+      'glyphScalingMax',
+      'hyphenate',
+      'hyphenMinWord',
+      'hyphenAfterFirst',
+      'hyphenBeforeLast',
+      'hyphenLimit',
+      'hyphenZone',
+      'hyphenCapitalized',
+      'hyphenLanguage',
+      'tabStops',
+    ],
+    names: 'wordSpacing…, letterSpacing…, glyphScaling…, hyphen…, tabStops',
+    what: 'justification, hyphenation, tab stops',
+    intro:
+      'Text’s justification, hyphenation and tab stops (Photoshop’s Paragraph panel), on the layer or a paragraph (photo.textStyle):',
+  },
+  {
+    topic: 'opentype',
+    of: 'layer:text',
+    keys: ['ligatures', 'smallCaps', 'figures', 'alternates', 'variations'],
+    what: 'OpenType features, variable font axes',
+    intro:
+      'Text’s OpenType features and a variable font’s axes (fontAxes lists a font’s), on the layer or part of it (photo.textStyle):',
+  },
+  {
+    topic: 'area-type',
+    of: 'layer:text',
+    keys: [
+      'areaPath',
+      'frames',
+      'areaInset',
+      'areaRows',
+      'areaColumns',
+      'areaGutter',
+      'areaFlow',
+      'areaAlign',
+      'areaBaseline',
+      'areaBaselineMin',
+    ],
+    names: 'areaPath, frames, area…',
+    what: 'area type: a shape, threaded boxes, columns',
+    intro:
+      'Area type (Illustrator’s): wrapping text (position "free", fit "wrap") inside a shape (photo.layer action "in_shape" sets areaPath), on through more boxes (action "thread" sets frames), in rows and columns:',
+  },
+  {
+    topic: 'type-on-path',
+    of: 'layer:text',
+    keys: ['pathStart', 'pathFlip', 'pathEffect', 'baselineShift'],
+    names: 'path…, baselineShift',
+    what: 'type on a path',
+    intro:
+      'Text along its path (Illustrator’s Type on a Path; photo.layer action "on_path" puts it on a shape’s or path’s outline, setting path):',
+  },
+  {
+    topic: 'vertical',
+    of: 'layer:text',
+    keys: ['upright', 'acrossDigits'],
+    what: 'vertical type',
+    intro: 'Vertical text (orientation "vertical"):',
+  },
+  {
+    topic: 'runs',
+    of: 'layer:text',
+    keys: ['runs'],
+    what: 'styles on part of the text; photo.textStyle sets them',
+    intro:
+      'Styles on part of the text (Photoshop’s Character and Paragraph panels): photo.textStyle({ stepId, at, set }) picks letters by place or words and sets them; the runs it keeps:',
+  },
 ];
 
 /** A fold's values, from a layer that takes them. */
-function foldHelp({ topic, keys, intro }: Fold): string {
-  // The layer that takes the most of them (a symbol set takes a brush's
-  // artwork only); the first of those.
-  let taker: AnyTool | undefined;
-  let most = 0;
-  for (const { kind } of engineLayers()) {
+function foldHelp({ topic, keys, intro, of }: Fold): string {
+  // Its element, or the layer that takes the most of them (a symbol set
+  // takes a brush's artwork only); the first of those.
+  let taker: AnyTool | undefined = of ? getTool(of) : undefined;
+  let most = taker ? keys.length : 0;
+  for (const { kind } of taker ? [] : engineLayers()) {
     const each = getTool(`layer:${kind}`);
     if (!each) continue;
     const fields = toolFields(each);
@@ -219,13 +301,24 @@ function foldHelp({ topic, keys, intro }: Fold): string {
   ].join('\n');
 }
 
+/** One of an element's fields in full: a long list of choices, all of it. */
+function fieldHelp(found: AnyTool, key: string): string {
+  const { input, defaults } = elementDetail(found);
+  const lines = formLines(input, defaults, (each) => each === key);
+  return lines.length
+    ? [`${found.id}:`, ...lines].join('\n')
+    : `${found.id} takes no ${key}.`;
+}
+
 /** An element, with the fields it takes. */
 function elementHelp(found: AnyTool): string {
   const detail = elementDetail(found);
-  const folds = FOLDS.map((fold) => ({
-    ...fold,
-    named: fold.keys.filter((key) => key in detail.defaults),
-  })).filter((fold) => fold.named.length);
+  const folds = FOLDS.filter((fold) => !fold.of || fold.of === found.id)
+    .map((fold) => ({
+      ...fold,
+      named: fold.keys.filter((key) => key in detail.defaults),
+    }))
+    .filter((fold) => fold.named.length);
   const folded = new Set(folds.flatMap((fold) => fold.named));
   const lines = [
     `${found.id} — ${found.name}: ${found.description}`,
@@ -234,7 +327,12 @@ function elementHelp(found: AnyTool): string {
     Object.keys(detail.defaults).length
       ? 'values (left out: the default after = when added, as it was when set):'
       : 'It has no values to set.',
-    ...formLines(detail.input, detail.defaults, (key) => !folded.has(key)),
+    ...formLines(
+      detail.input,
+      detail.defaults,
+      (key) => !folded.has(key),
+      (key) => `${found.id}.${key}`,
+    ),
     ...folds.map(
       (fold) =>
         `  ${fold.names ?? fold.named.join(', ')}: ${fold.what}; help("${fold.topic}").`,
@@ -377,6 +475,11 @@ async function topicHelp(
     case 'bodies':
       return `${BODY_WORDS}\nThe body layer's values: help("layer:body").`;
   }
+  const fold = FOLDS.find((each) => each.topic === key.replace(/[\s_]+/g, '-'));
+  if (fold) return foldHelp(fold);
+  const field = /^(layer:[\w-]+)\.(\w+)$/.exec(asked);
+  const holder = field && getTool(field[1]);
+  if (holder && field) return fieldHelp(holder, field[2]);
   const found =
     getTool(asked) ?? (getLayerSpec(key) && getTool(`layer:${key}`));
   if (found) return elementHelp(found);

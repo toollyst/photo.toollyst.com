@@ -80,6 +80,17 @@ describe('what an agent reads', () => {
     // fill's middle and focal point, 4 600 before Puppet Warp's pins, 4 700
     // before live corners and the ellipse's pie.
     expect(await help('layer:shape')).toBeLessThan(4_800);
+    // The pages most tasks read, and read again on every turn after
+    // (bench 2026-10-22): text's was 17 305 with its paragraph, OpenType,
+    // area type, path, vertical and range values and its 55 fonts in
+    // full; now those are topics and a long list shows its first few.
+    expect(await help('layer:text')).toBeLessThan(6_000);
+    expect(await help('masks')).toBeLessThan(3_500);
+    expect(await help('layer:heal')).toBeLessThan(3_000);
+    // A long list of choices in full, asked for.
+    expect(
+      (await agent.call('help', { topic: 'layer:text.font' })).text,
+    ).toContain('g:Nanum Pen Script');
   });
 
   test('a poster in one script instead of six calls', async () => {
