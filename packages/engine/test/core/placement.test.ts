@@ -280,4 +280,23 @@ describe('placement: warp', () => {
     close(pictureMap(bent, image)(0.5, 0), a(0.5, 0), 2);
     expect(withWarp(bent, null, image).warp).toBeUndefined();
   });
+
+  it('comes off back to the box it grew from, and another replaces it', () => {
+    const near = (a: Placement, b: Placement) => {
+      for (const key of ['x', 'y', 'width', 'height', 'rotation'] as const) {
+        // The frame is kept to five places: well under a pixel.
+        expect(a[key]).toBeCloseTo(b[key], 4);
+      }
+    };
+    for (const from of [box, { ...box, rotation: 30, skewX: 10 }]) {
+      const once = withWarp(from, warpStyle('arc', -9), image);
+      const twice = withWarp(once, warpStyle('arc', -14), image);
+      // Kept and read back as a document does.
+      const read = { ...twice, warp: normalizeWarp(twice.warp) };
+      near(withWarp(read, null, image), from);
+      const fresh = withWarp(from, warpStyle('arc', -14), image);
+      near(twice, fresh);
+      expect(twice.warp?.points).toEqual(fresh.warp?.points);
+    }
+  });
 });

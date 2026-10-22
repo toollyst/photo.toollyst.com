@@ -95,9 +95,22 @@ export function normalizeWarp(value: unknown): WarpMesh | undefined {
   }
   const kept = points.map((n: number) => round5(limit(n, -4, 5)));
   const flat = identityWarp(c, r).points;
-  return kept.every((n, i) => Math.abs(n - flat[i]) < 1e-5)
-    ? undefined
-    : { columns: c, rows: r, points: kept };
+  if (kept.every((n, i) => Math.abs(n - flat[i]) < 1e-5)) return undefined;
+  const frame = warpFrame((value as Record<string, unknown>).frame);
+  return { columns: c, rows: r, points: kept, ...(frame ? { frame } : {}) };
+}
+
+function warpFrame(value: unknown): Rect | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { x, y, width, height } = value as Record<string, unknown>;
+  const numbers = [x, y, width, height];
+  if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    return undefined;
+  }
+  const [fx, fy, fw, fh] = (numbers as number[]).map((n) =>
+    round5(limit(n, -100, 100)),
+  );
+  return fw > 0 && fh > 0 ? { x: fx, y: fy, width: fw, height: fh } : undefined;
 }
 
 /**
@@ -548,6 +561,15 @@ export function refitPlacement(placement: Placement, image: Size): Placement {
   }
   const remap = (points: readonly number[]) =>
     points.map((n, i) => round5(i % 2 ? (n - top) / bh : (n - left) / bw));
+  // Where the box was, so the warp can come off again (a frame it had
+  // already, moved into the new box).
+  const was = placement.warp?.frame ?? { x: 0, y: 0, width: 1, height: 1 };
+  const frame = {
+    x: round5((was.x - left) / bw),
+    y: round5((was.y - top) / bh),
+    width: round5(was.width / bw),
+    height: round5(was.height / bh),
+  };
   // The new middle: the box's map works in pixels.
   const [a, b, c, d] = placementLinear(placement);
   const ox = (left + bw / 2 - 0.5) * placement.width * image.width;
@@ -567,7 +589,13 @@ export function refitPlacement(placement: Placement, image: Size): Placement {
     ...(placement.corners
       ? { corners: remap(placement.corners) }
       : placement.warp
-        ? { warp: { ...placement.warp, points: remap(placement.warp.points) } }
+        ? {
+            warp: {
+              ...placement.warp,
+              points: remap(placement.warp.points),
+              frame,
+            },
+          }
         : {}),
   };
 }
@@ -637,22 +665,47 @@ export function moveCorner(
   return withCorners(placement, corners, image);
 }
 
-/** A warp put on the box (in 0–1 of it), the box fitted to the bent picture. */
+/**
+ * The box a warp started from, the warp taken off: the box it grew from
+ * when it says (`WarpMesh.frame`), else the box as it is.
+ */
+export function unwarped(placement: Placement, image: Size): Placement {
+  const { warp, ...rest } = placement;
+  const frame = warp?.frame;
+  if (!frame) return rest;
+  // The box's map works in pixels, as `refitPlacement` does.
+  const [a, b, c, d] = placementLinear(placement);
+  const ox = (frame.x + frame.width / 2 - 0.5) * placement.width * image.width;
+  const oy =
+    (frame.y + frame.height / 2 - 0.5) * placement.height * image.height;
+  const width = placement.width * frame.width;
+  const height = placement.height * frame.height;
+  const cx =
+    placement.x + placement.width / 2 + (a * ox + c * oy) / image.width;
+  const cy =
+    placement.y + placement.height / 2 + (b * ox + d * oy) / image.height;
+  return {
+    ...rest,
+    x: cx - width / 2,
+    y: cy - height / 2,
+    width,
+    height,
+  };
+}
+
+/**
+ * A warp put on the box (in 0–1 of it as it was before any warp), the box
+ * fitted to the bent picture; null takes the warp off, the box back as it
+ * was. Another warp replaces the one there.
+ */
 export function withWarp(
   placement: Placement,
   warp: WarpMesh | null,
   image: Size,
 ): Placement {
-  if (!warp) {
-    const { warp: _gone, ...rest } = placement;
-    return rest;
-  }
-  const kept = normalizeWarp(warp);
-  if (!kept) {
-    const { warp: _gone, ...rest } = placement;
-    return rest;
-  }
-  return refitPlacement({ ...placement, warp: kept }, image);
+  const base = unwarped(placement, image);
+  const kept = warp ? normalizeWarp({ ...warp, frame: undefined }) : undefined;
+  return kept ? refitPlacement({ ...base, warp: kept }, image) : base;
 }
 
 /**

@@ -38,7 +38,16 @@ export type Placement = Rect & {
  * x, y pairs in 0–1 of the box. The picture's grid point at column i, row j
  * goes to point (i, j); between them it bends smoothly through the points.
  */
-export type WarpMesh = { columns: number; rows: number; points: number[] };
+export type WarpMesh = {
+  columns: number;
+  rows: number;
+  points: number[];
+  /**
+   * The box before the warp grew it to hold the bent picture, in 0–1 of
+   * the box now: taking the warp off, or putting another on, starts there.
+   */
+  frame?: Rect;
+};
 
 /**
  * A page of a design, as Illustrator's artboards: a named rectangle in
