@@ -231,6 +231,9 @@ export type Brush = {
    * a picture's paint instead of the round tip, its longer side the size.
    */
   tip?: string;
+  /** Brush Tip Shape's Flip X and Flip Y: the tip mirrored across, or up and down. */
+  flipX?: boolean;
+  flipY?: boolean;
   /** Shape dynamics: each dab flipped across, or up and down, at random. */
   flipXJitter?: boolean;
   flipYJitter?: boolean;

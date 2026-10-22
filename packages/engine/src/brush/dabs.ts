@@ -227,8 +227,12 @@ export function strokeDabs(
         ),
         alpha: clamp01(alpha),
         color: [rgb[0], rgb[1], rgb[2]],
-        ...(brush.flipXJitter && random() < 0.5 ? { flipX: true } : {}),
-        ...(brush.flipYJitter && random() < 0.5 ? { flipY: true } : {}),
+        ...(!!brush.flipX !== (!!brush.flipXJitter && random() < 0.5)
+          ? { flipX: true }
+          : {}),
+        ...(!!brush.flipY !== (!!brush.flipYJitter && random() < 0.5)
+          ? { flipY: true }
+          : {}),
       });
     }
     index++;

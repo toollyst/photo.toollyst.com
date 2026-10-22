@@ -686,6 +686,11 @@ export const BrushInput = z
       .boolean()
       .optional()
       .describe('Mixer: keeps what it picked up for the next stroke.'),
+    flipX: z
+      .boolean()
+      .optional()
+      .describe('The tip mirrored across (Brush Tip Shape’s Flip X).'),
+    flipY: z.boolean().optional().describe('The tip mirrored up and down.'),
     flipXJitter: z
       .boolean()
       .optional()

@@ -88,6 +88,8 @@ const BRUSH_FLAGS = [
   'mixer',
   'sampleAll',
   'dirty',
+  'flipX',
+  'flipY',
   'flipXJitter',
   'flipYJitter',
   'dual',
