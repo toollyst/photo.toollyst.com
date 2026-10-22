@@ -241,6 +241,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'transform-selection': 'selection',
   'invert-area': 'selection',
   'crop-to-selection': 'selection',
+  'history-brush': 'snapshots',
   deselect: 'selection',
   align: 'align',
   'transform-each': 'transform',

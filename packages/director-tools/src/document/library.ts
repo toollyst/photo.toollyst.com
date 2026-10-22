@@ -21,6 +21,7 @@ import {
   collectionItems,
   collectWorks,
   type FileMetadata,
+  historyBrushFlow,
   INFO_TEXTS,
   type InfoChange,
   isSmart,
@@ -42,10 +43,18 @@ import {
   takeSnapshot,
   withSnapshot,
 } from '@photo/doc';
+import type { Stroke } from '@photo/engine';
 import { z } from 'zod';
 
-import type { Editing, Library, RecentWork, RecentWorks } from './deps';
-import { editHelpers } from './hand-over';
+import { strokeInput } from '../schema';
+import type {
+  Editing,
+  Library,
+  RecentWork,
+  RecentWorks,
+  WindowPorts,
+} from './deps';
+import { editHelpers, preparedOr } from './hand-over';
 import { PhotoId, photoOf } from './target';
 
 const Day = z
@@ -210,7 +219,25 @@ const Text = (what: string, max: number) =>
     .nullable()
     .describe(`${what}; "" clears it, null leaves it.`);
 
-export function libraryTools(deps: Library & Editing & RecentWorks): Tool[] {
+/** Soft edges, as Photoshop's History Brush has by default. */
+const HISTORY_SOFT = 50;
+
+const HistoryStroke = strokeInput({
+  erase: z
+    .boolean()
+    .nullish()
+    .describe('True takes back what earlier strokes painted.'),
+  soft: z
+    .number()
+    .min(0)
+    .max(100)
+    .nullish()
+    .describe('How much the edge fades, 0 hard to 100 fully soft (50).'),
+}).describe('A stroke.');
+
+export function libraryTools(
+  deps: Library & Editing & RecentWorks & WindowPorts,
+): Tool[] {
   const { edit } = editHelpers(deps);
 
   /** The collection by id, or throws saying which there are. */
@@ -509,29 +536,35 @@ export function libraryTools(deps: Library & Editing & RecentWorks): Tool[] {
       name: 'snapshots',
       title: 'Snapshots of a photo',
       description:
-        'A photo’s snapshots, as Lightroom’s: its layers kept under a name to go back to. "list"; "take" one now (named "Snapshot N" unless a name is given); "restore" goes back to one as an edit (one undo; proposed when changes are proposed); "rename"; "remove". Returns the snapshots.',
+        'A photo’s snapshots, as Lightroom’s: its layers kept under a name to go back to. "list"; "take" one now (named "Snapshot N" unless a name is given); "restore" goes back to one as an edit (one undo; proposed when changes are proposed); "paint" is Photoshop’s History Brush: `strokes` paint back the picture as it was in one (or, with no snapshotId, as opened) on a layer on top, returning its stepId; "rename"; "remove". Returns the snapshots.',
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
           photoId: PhotoId,
           action: z
-            .enum(['list', 'take', 'restore', 'rename', 'remove'])
+            .enum(['list', 'take', 'restore', 'paint', 'rename', 'remove'])
             .describe('What to do.'),
           snapshotId: z
             .string()
             .min(1)
             .nullable()
-            .describe('restore, rename, remove: which, from list.'),
+            .describe(
+              'restore, paint, rename, remove: which, from list; paint with null: the photo as opened.',
+            ),
           name: z
             .string()
             .min(1)
             .max(MAX_SNAPSHOT_NAME)
             .nullable()
             .describe('take, rename: its name.'),
+          strokes: z
+            .array(HistoryStroke)
+            .nullish()
+            .describe('paint: where the History Brush goes.'),
         })
         .describe('Which photo, and what to do.'),
-      run: async ({ photoId, action, snapshotId, name }, context) => {
+      run: async ({ photoId, action, snapshotId, name, strokes }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const snapshots = deps.snapshots(context, photo.id);
         const listed = (list: typeof snapshots) =>
@@ -562,6 +595,26 @@ export function libraryTools(deps: Library & Editing & RecentWorks): Tool[] {
           });
         }
         const snapshot = snapshots.find((each) => each.id === snapshotId);
+        if (action === 'paint' && (snapshot || !snapshotId)) {
+          const given: Stroke[] = (strokes ?? []).map((stroke) => ({
+            erase: !!stroke.erase,
+            size: stroke.size,
+            points: stroke.points.slice(0, stroke.points.length & ~1),
+            soft: stroke.soft ?? HISTORY_SOFT,
+          }));
+          if (!given.length) throw new Error('paint takes strokes.');
+          const ready = preparedOr(
+            await historyBrushFlow(
+              photo.document,
+              { from: snapshot?.document ?? null, strokes: given },
+              deps.ports(context, photo.id),
+            ),
+            () => 'There is nothing to paint back.',
+          );
+          return edit(context, photo.id, ready.make, (_after, made) => ({
+            stepId: made.result,
+          }));
+        }
         if (!snapshot) {
           throw new Error(
             `There is no snapshot ${snapshotId}. "list" lists them.`,

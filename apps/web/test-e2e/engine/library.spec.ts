@@ -2,6 +2,7 @@ import { expect, jpegWithExif, photo, test } from '../fixtures';
 import {
   addLayer,
   call,
+  colorsAt,
   exported,
   newCanvas,
   openImage,
@@ -240,6 +241,49 @@ test('a snapshot to go back to, as one undo, kept when the work opens again', as
   ]);
   const read = await call(page, 'get_metadata', { ids: [id] }, 'ask');
   expect(read.photos).toEqual([expect.objectContaining({ rating: 2 })]);
+});
+
+test('the History Brush paints back a snapshot, or the photo as opened, only where it goes', async ({
+  page,
+}) => {
+  await start(page);
+  const id = await newCanvas(page, 200, 100);
+  const white = await call(page, 'snapshots', {
+    photoId: id,
+    action: 'take',
+    snapshotId: null,
+    name: 'White',
+  });
+  await addLayer(page, 'layer:fill', { color: '#ff0000' });
+  const across = { points: [0, 0.5, 1, 0.5], size: 20, soft: 0 };
+  await call(page, 'snapshots', {
+    photoId: id,
+    action: 'paint',
+    snapshotId: white.snapshotId,
+    name: null,
+    strokes: [across],
+  });
+  // White along the stroke, red where it did not go.
+  expect(
+    await colorsAt(page, [
+      [0.5, 0.5],
+      [0.5, 0.1],
+    ]),
+  ).toEqual([
+    [255, 255, 255],
+    [255, 0, 0],
+  ]);
+  // As opened, down the left: white there too, one undo for each.
+  await call(page, 'snapshots', {
+    photoId: id,
+    action: 'paint',
+    snapshotId: null,
+    name: null,
+    strokes: [{ points: [0.1, 0, 0.1, 1], size: 20, soft: 0 }],
+  });
+  expect(await colorsAt(page, [[0.1, 0.1]])).toEqual([[255, 255, 255]]);
+  await undo(page, id);
+  expect(await colorsAt(page, [[0.1, 0.1]])).toEqual([[255, 0, 0]]);
 });
 
 test('what is said about a closed work changes in Recent', async ({ page }) => {

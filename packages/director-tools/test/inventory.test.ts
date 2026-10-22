@@ -1079,7 +1079,7 @@ const CAPABILITIES: {
   {
     what: 'snapshots to go back to',
     tool: 'snapshots',
-    names: ['"list"', '"take"', '"restore"', '"rename"', '"remove"'],
+    names: ['"list"', '"take"', '"restore"', '"paint"', '"rename"', '"remove"'],
   },
   { what: 'a virtual copy of a photo', tool: 'virtual_copy' },
   {

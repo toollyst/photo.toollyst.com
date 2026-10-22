@@ -361,6 +361,56 @@ describe('snapshots', () => {
     });
     expect(gone.data.snapshots).toEqual([]);
   });
+
+  test('paint is the History Brush: a snapshot painted back on a layer on top', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const taken = await call('snapshots', {
+      photoId: null,
+      action: 'take',
+      snapshotId: null,
+      name: null,
+    });
+    await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:grain',
+      values: null,
+      layerId: null,
+    });
+    const none = await call('snapshots', {
+      photoId: null,
+      action: 'paint',
+      snapshotId: String(taken.data.snapshotId),
+      name: null,
+    });
+    expect(none.text).toBe('paint takes strokes.');
+    const painted = await call('snapshots', {
+      photoId: null,
+      action: 'paint',
+      snapshotId: String(taken.data.snapshotId),
+      name: null,
+      strokes: [{ points: [0.2, 0.5, 0.8, 0.5], size: 10 }],
+    });
+    expect(painted.data).toMatchObject({ changed: true });
+    expect(toolsOf(window, 'beach.jpg')).toEqual([
+      'layer:grain',
+      'layer:bitmap',
+    ]);
+    const layer = window.committed.get('beach.jpg')?.steps.at(-1);
+    expect(layer?.values).toMatchObject({
+      mask: 'brush',
+      maskStrokes: [{ erase: false, size: 10, soft: 50 }],
+    });
+    // As opened: no snapshot.
+    const opened = await call('snapshots', {
+      photoId: null,
+      action: 'paint',
+      snapshotId: null,
+      name: null,
+      strokes: [{ points: [0.5, 0.5], size: 5, erase: true }],
+    });
+    expect(opened.data.stepId).toBeTruthy();
+  });
 });
 
 describe('virtual copies', () => {
