@@ -256,109 +256,158 @@ export const SAMPLES: readonly Sample[] = [
     kind: 'photo',
     title: msg('The Eiffel Tower without the crowd'),
     request: msg(
-      'Our travel campaign needs this classic Eiffel Tower view, but people keep walking through the park. Clear them off the path so it reads as a quiet early morning, and keep the tower, the trees and the city behind exactly as they are.',
+      "Our travel campaign needs this classic Eiffel Tower view, but people keep walking through the park. Clear them off the path so it reads as a quiet early morning, and keep the tower, the trees and the city behind exactly as they are.",
     ),
     width: 1600,
     height: 1067,
     widest: 1.5,
     steps: [
       {
-        name: msg('Open the view'),
+        name: msg("Open the view"),
         say: msg(
-          'Opening your photo: the tower behind a winter park, a gravel path across the lawn, and a handful of people walking along it.',
+          "Opening your photo: the tower behind a winter park, a gravel path across the lawn, and a handful of people walking along it.",
         ),
-        tool: 'open_file',
+        tool: "open_file",
       },
       {
-        name: msg('Find the people'),
+        name: msg("Find the walkers on the left"),
         say: msg(
-          'The object model finds each person from a box round them: the walkers on the path, the pigeon, the one standing at the hedge and the two at the right edge. I widen the selection a little so their shadows and soft edges go with them.',
+          "The object model finds the two women and the man on the left path from a box round each. I widen the selection a little so their shadows and soft edges go too.",
         ),
-        tool: 'select_area, selection',
+        tool: "select_area, selection",
       },
       {
-        name: msg('Take them away'),
+        name: msg("Take them away"),
         say: msg(
-          'The remove model fills each person on its own, from the gravel, lawn and hedge right round them. It is one layer: hide it and they are back.',
+          "Generative Fill on the selection, asked to remove the three and keep everything else: it draws what was behind them, the hedge, the gravel and the street beyond, in the light around it.",
         ),
-        tool: 'retouch',
+        tool: "retouch",
       },
       {
-        name: msg('Look closer'),
+        name: msg("Find the couple on the right"),
         say: msg(
-          'Up close, the path, lawn and hedge are clean where every person stood. Above the hedge on the left, though, the street behind the three walkers is filled with a blur: smeared cars and pale streaks where their heads and shoulders were.',
+          "The same for the two walking on the right: a box round each, the selection widened a little.",
         ),
-        tool: 'render_photo',
+        tool: "select_area, selection",
       },
       {
-        name: msg('Bring the street back'),
+        name: msg("Take them away too"),
         say: msg(
-          'The remove model left a busy street blurred, so Patch covers the smear behind the two women with the real street a little to the right: bollards, people on the bridge, bare trees.',
+          "Generative Fill again, asked to remove the two: the hedge runs on, the gravel path is clear, and the white car they hid is whole again.",
         ),
-        tool: 'retouch',
+        tool: "retouch",
       },
       {
-        name: msg('Behind the man too'),
+        name: msg("Pick the cleaner one"),
         say: msg(
-          "The same where the man's head and shoulders were: Patch brings in the street just to the right, so the bollards run on behind the hedge.",
+          "Generative Fill made two variations. In the second the gravel meets the hedge more cleanly where the path turns, so I keep that one; the other stays in the layer.",
         ),
-        tool: 'retouch',
+        tool: "set_values",
       },
       {
-        name: msg('Look at the right'),
+        name: msg("Find the small ones"),
         say: msg(
-          'Then the right side up close. The person at the hedge and the two at the edge are gone, but where the couple walked, the hedge has run onto the gravel, and pale streaks of them are left on the street behind.',
+          "Two small ones are left: the pigeon on the path at the left and the one standing at the hedge on the right. The object model finds each from a box.",
         ),
-        tool: 'render_photo',
+        tool: "select_area, selection",
       },
       {
-        name: msg('Mend the path'),
+        name: msg("Remove them"),
         say: msg(
-          'Here I clone by hand rather than fill again: gravel from under the hedge further right and from the lower path, so the hedge ends where it should and the path runs through.',
+          "Small against plain gravel and hedge, so the remove model fills each from what is right round it.",
         ),
-        tool: 'retouch',
+        tool: "retouch",
       },
       {
-        name: msg('Clear the street behind'),
+        name: msg("Find the two at the edge"),
         say: msg(
-          'The streaks on the street are cloned over with the empty road a little to the left, bare trees and all.',
+          "Two more walk at the right edge, behind the trees. The object model finds them from a box.",
         ),
-        tool: 'retouch',
+        tool: "select_area, selection",
       },
       {
-        name: msg('Look again'),
+        name: msg("Take them away at the edge"),
         say: msg(
-          'Up close once more, across the whole park: the street behind the hedge reads as street again, the hedge ends where the path goes through, and no one is left on the path or the lawn.',
+          "At the edge there is little round them to fill from, so Generative Fill again, asked to remove the two: the pavement and the wall behind the trees come back.",
         ),
-        tool: 'render_photo',
+        tool: "retouch",
       },
       {
-        name: msg('Clear the haze'),
+        name: msg("Look closer"),
         say: msg(
-          'The tower sits in a grey winter haze that flattens it. Dehaze takes the haze of distance out and a little clarity gives the ironwork back its edges, without touching the colours of the lawn.',
+          "Up close on the left: the hedge, the gravel and the street behind are whole again, the lamp post and the bare tree the three hid included. One thing is left: a green sleeve and hand, raised with a phone, floating over the street by the white van; it was someone's arm reaching past them.",
         ),
-        tool: 'add_layer · presence',
+        tool: "render_photo",
       },
       {
-        name: msg('Early morning light'),
+        name: msg("Box the sleeve"),
         say: msg(
-          'For an early morning, the light gets warmer: gold in the highlights on the tower, the clouds and the lawn, and a cool blue kept in the shadows, as under a low sun.',
+          "A small box round the sleeve and the hand.",
         ),
-        tool: 'add_layer · color-grading',
+        tool: "select_area",
       },
       {
-        name: msg('Lead the eye'),
+        name: msg("Take the sleeve away"),
         say: msg(
-          'A soft vignette darkens the corners a little, so the eye runs up the empty path to the tower.',
+          "Generative Fill on the box, asked to remove the sleeve: the white car and the street behind it close up.",
         ),
-        tool: 'add_layer · vignette',
+        tool: "retouch",
       },
       {
-        name: msg('Check the result'),
+        name: msg("Look at the right"),
         say: msg(
-          'A last look in numbers. It flags a mild halo on the tower and along the bridge; up close the ironwork has no bright rim against the sky, only the crisper edges the dehaze gave it, so I leave it. Nothing runs off the picture and the tones keep their detail.',
+          "Close up on the right of the path: the car, the hedge and the gravel run on, but two dark smudges are left low on the path, where the couple's feet cast their shadows.",
         ),
-        tool: 'check',
+        tool: "render_photo",
+      },
+      {
+        name: msg("Stamp the shadows out"),
+        say: msg(
+          "Clone Stamp, three thin strokes along the smudges, copying the clean gravel a few pixels above them.",
+        ),
+        tool: "retouch",
+      },
+      {
+        name: msg("Stamp the left too"),
+        say: msg(
+          "The same on the left: a straight dark streak where the three walkers' shadows were, stamped over with the gravel just below it, and a dark speck by the tree at the right edge.",
+        ),
+        tool: "retouch",
+      },
+      {
+        name: msg("Look again"),
+        say: msg(
+          "The whole park once more, with no one left on the path and nothing left where they were.",
+        ),
+        tool: "render_photo",
+      },
+      {
+        name: msg("Clear the haze"),
+        say: msg(
+          "The tower sits in a grey winter haze that flattens it. Dehaze takes the haze of distance out and a little clarity gives the ironwork back its edges, without touching the colours of the lawn.",
+        ),
+        tool: "add_layer · presence",
+      },
+      {
+        name: msg("Early morning light"),
+        say: msg(
+          "For an early morning, the light gets warmer: gold in the highlights on the tower, the clouds and the lawn, and a cool blue kept in the shadows, as under a low sun.",
+        ),
+        tool: "add_layer · color-grading",
+      },
+      {
+        name: msg("Lead the eye"),
+        say: msg(
+          "A soft vignette darkens the corners a little, so the eye runs up the empty path to the tower.",
+        ),
+        tool: "add_layer · vignette",
+      },
+      {
+        name: msg("Check the result"),
+        say: msg(
+          "A last look in numbers. It flags a mild halo in three places, twice on the tower and once across the bridge; up close the ironwork has no bright rim against the sky, only the crisper edges the dehaze gave it, and the street where the man stood runs on clean, so I leave them. The tones keep their detail.",
+        ),
+        tool: "check",
       },
     ],
   },
