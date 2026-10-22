@@ -995,6 +995,7 @@ export {
   type RectProp,
   type SelectProp,
   type StopsProp,
+  type StrokeHolds,
   type StrokesProp,
   type TextProp,
   type TransformProp,

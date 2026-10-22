@@ -122,6 +122,36 @@ function withIds(args: JsonValue): JsonValue {
   );
 }
 
+/** Names a script uses for the same id: `remove` takes `id`, `set_values` `stepId`. */
+const SAME_ID = [['id', 'stepId']] as const;
+
+/**
+ * An id under the name the tool does not take, when the one it takes is
+ * missing: `photo.remove({ stepId })` is `photo.remove({ id })`.
+ */
+function withIdNames(found: Tool, args: JsonValue): JsonValue {
+  const input = found.input;
+  if (
+    !(input instanceof z.ZodObject) ||
+    typeof args !== 'object' ||
+    args === null ||
+    Array.isArray(args)
+  ) {
+    return args;
+  }
+  const takes = (key: string) => key in input.shape;
+  const named: JsonObject = { ...args };
+  for (const pair of SAME_ID) {
+    for (const [want, given] of [pair, [...pair].reverse()]) {
+      if (takes(want) && !takes(given) && !(want in named) && given in named) {
+        named[want] = named[given];
+        delete named[given];
+      }
+    }
+  }
+  return named;
+}
+
 /** What a call's result is to a script: its JSON, and what came besides. */
 function scriptValue(result: ToolResult): JsonValue {
   if (result.structuredContent) return result.structuredContent;
@@ -258,10 +288,14 @@ export function createRunProvider(
           );
         }
         calls += 1;
-        const result = await context.call(name, withIds(args ?? {}), {
-          meta: { [RUN_META]: runId },
-          signal: stop.signal,
-        });
+        const result = await context.call(
+          name,
+          withIdNames(found, withIds(args ?? {})),
+          {
+            meta: { [RUN_META]: runId },
+            signal: stop.signal,
+          },
+        );
         if (result.isError) {
           failed += 1;
           throw new Error(stopped ? STOPPED : textOf(result));

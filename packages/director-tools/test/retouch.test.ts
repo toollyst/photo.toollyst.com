@@ -191,6 +191,32 @@ describe('retouching', () => {
     ]);
   });
 
+  test('a clone set again keeps its source, and remove takes a stepId too', async () => {
+    // As an agent did it (bench, 2026-10-22): set_values on a clone's
+    // strokes dropped each stroke's source, so the clone copied from itself.
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    const { data } = await call(
+      'retouch',
+      retouch({
+        kind: 'clone',
+        strokes: [{ points: [0.3, 0.3], size: 6, from: [0.2, 0.3] }],
+      }),
+    );
+    await call('run', {
+      code: `await photo.setValues({ stepId: ${JSON.stringify(data.stepId)}, values: { strokes: [{ points: [0.3, 0.3], size: 10, from: [0.15, 0.3] }, { points: [0.5, 0.5], size: 4, from: { x: 0.4, y: 0.5 } }] } });`,
+    });
+    expect(stepsOf(window)[0].values.strokes).toEqual([
+      { erase: false, size: 10, points: [0.3, 0.3], from: { x: 0.15, y: 0.3 } },
+      { erase: false, size: 4, points: [0.5, 0.5], from: { x: 0.4, y: 0.5 } },
+    ]);
+    const removed = await call('run', {
+      code: `return await photo.remove({ stepId: ${JSON.stringify(data.stepId)} });`,
+    });
+    expect(JSON.stringify(removed.data)).not.toContain('error');
+    expect(stepsOf(window)).toEqual([]);
+  });
+
   test('says what is missing or does not fit', async () => {
     const window = createMemoryWindow();
     const { call } = await connectAgent(window);

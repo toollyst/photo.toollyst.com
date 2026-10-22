@@ -13,6 +13,7 @@ export const heal = defineLayer({
   props: {
     strokes: prop.strokes({
       label: 'Strokes',
+      holds: ['source'],
       hint: 'A stroke with a source copies its texture from there. Without one it finds a source nearby (spot healing).',
       default: [],
     }),

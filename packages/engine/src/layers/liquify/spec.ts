@@ -17,6 +17,7 @@ export const liquify = defineLayer({
   props: {
     strokes: prop.strokes({
       label: 'Strokes',
+      holds: ['warp'],
       hint: 'Each stroke pushes, swells, pinches, twirls or restores the picture.',
       default: [],
     }),

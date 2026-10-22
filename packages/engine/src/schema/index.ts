@@ -137,7 +137,16 @@ export type StrokesProp = Base<Stroke[]> & {
    * and reach far past a thin box (`BOX_REACH`).
    */
   inBox?: boolean;
+  /**
+   * What its strokes carry besides where they go: a copying brush's source
+   * (`from`, `fromTransform`), Liquify's way and strength (`mode`,
+   * `strength`). What a prop does not hold, nothing sets.
+   */
+  holds?: readonly StrokeHolds[];
 };
+
+/** What a kind of stroke may carry besides its points, size and color. */
+export type StrokeHolds = 'source' | 'warp';
 
 /** How far past its box (in its units) a box's strokes reach: a thin box's pins go well beyond it. */
 const BOX_REACH = [-50, 51] as const;

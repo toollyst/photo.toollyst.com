@@ -91,7 +91,8 @@ describe('what an agent reads', () => {
     // full; now those are topics and a long list shows its first few.
     expect(await help('layer:text')).toBeLessThan(5_800);
     expect(await help('masks')).toBeLessThan(3_500);
-    expect(await help('layer:heal')).toBeLessThan(3_000);
+    // Its strokes' source (from) is on it since set_values kept it.
+    expect(await help('layer:heal')).toBeLessThan(3_300);
     // A long list of choices in full, asked for.
     expect(
       (await agent.call('help', { topic: 'layer:text.font' })).text,

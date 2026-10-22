@@ -25,6 +25,7 @@ import {
   fieldSpec,
   LINE_CAPS,
   LINE_JOINS,
+  LIQUIFY_MODES,
   MAX_ALTERNATE,
   MAX_APPEARANCE,
   MAX_APPEARANCE_DASHES,
@@ -752,6 +753,58 @@ export const strokeInput = <T extends z.ZodRawShape>(extra: T) =>
   });
 
 /**
+ * What a copying brush's stroke holds (`StrokesProp.holds`): left out of
+ * the input, a clone set again would lose its source.
+ */
+const SOURCE_FIELDS = {
+  from: z
+    .union([
+      z.array(z.number()).length(2),
+      z.object({
+        x: z.number().describe('Across, 0–1.'),
+        y: z.number().describe('Down, 0–1.'),
+      }),
+    ])
+    .nullish()
+    .describe(
+      'x, y the first point copies from; heal without it finds its own.',
+    ),
+  fromTransform: z
+    .object({
+      width: z.number().min(-1000).max(1000).describe('Width, %.'),
+      height: z.number().min(-1000).max(1000).describe('Height, %.'),
+      angle: z.number().min(-360).max(360).describe('Turn, °.'),
+    })
+    .nullish()
+    .describe('The source scaled (%, − flips), turned (°).'),
+};
+
+/** What a Liquify stroke holds. */
+const WARP_FIELDS = {
+  mode: z.enum(LIQUIFY_MODES).nullish().describe('What the brush does.'),
+  strength: z
+    .number()
+    .min(1)
+    .max(100)
+    .nullish()
+    .describe('How strongly, 1–100.'),
+};
+
+/** A stroke as the engine keeps it: no nulls, `erase` false, `from` a point. */
+function strokeOut(value: Record<string, unknown>): Record<string, unknown> {
+  const { from, ...rest } = withoutNulls(value);
+  return {
+    ...rest,
+    erase: rest.erase ?? false,
+    ...(Array.isArray(from)
+      ? { from: { x: from[0], y: from[1] } }
+      : from
+        ? { from }
+        : {}),
+  };
+}
+
+/**
  * The Zod type of a prop's value, described, or null for the props an agent
  * does not set: an asset's pixels come from merging or rasterizing (the
  * `layer` tool), never typed.
@@ -962,7 +1015,10 @@ export function propInput(spec: PropSpec): z.ZodType | null {
           strokeInput({
             erase: z
               .boolean()
-              .describe('True takes away what earlier strokes painted.'),
+              .nullish()
+              .describe(
+                'True takes away what earlier strokes painted; left out, false.',
+              ),
             color: z
               .string()
               .regex(/^#[0-9a-fA-F]{6}$/)
@@ -982,8 +1038,10 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               .describe(
                 'Paint only: a brush (spacing, flow, jitter, texture …); null or left out for a plain round one.',
               ),
+            ...(spec.holds?.includes('source') ? SOURCE_FIELDS : {}),
+            ...(spec.holds?.includes('warp') ? WARP_FIELDS : {}),
           })
-            .transform(withoutNulls)
+            .transform(strokeOut)
             .describe('One brush stroke.'),
         )
         .max(300)

@@ -13,6 +13,7 @@ export const clone = defineLayer({
   props: {
     strokes: prop.strokes({
       label: 'Strokes',
+      holds: ['source'],
       hint: 'Each stroke copies from the point it was sampled at, keeping the same offset.',
       default: [],
     }),
