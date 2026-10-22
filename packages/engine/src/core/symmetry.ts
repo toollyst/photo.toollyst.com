@@ -16,6 +16,7 @@ export type SymmetryKind =
   | 'wavy'
   | 'circle'
   | 'spiral'
+  | 'parallel'
   | 'radial'
   | 'mandala';
 
@@ -28,6 +29,7 @@ export const SYMMETRY_KINDS: readonly SymmetryKind[] = [
   'wavy',
   'circle',
   'spiral',
+  'parallel',
   'radial',
   'mandala',
 ];
@@ -36,7 +38,8 @@ export const SYMMETRY_KINDS: readonly SymmetryKind[] = [
  * Where the axes are: their center (0–1 of the picture), how far they are
  * turned (degrees, clockwise), radial and mandala, how many segments, and
  * a curve's `size` (of the picture's shorter side): a circle's radius, a
- * wave's length, the gap between a spiral's turns.
+ * wave's length, the gap between a spiral's turns or between parallel
+ * lines.
  */
 export type Symmetry = {
   kind: SymmetryKind;
@@ -49,9 +52,10 @@ export type Symmetry = {
 
 /**
  * One copy: turned by `turn` degrees, mirrored across the axis at `mirror`
- * degrees (clockwise from across), or across the symmetry's curve.
+ * degrees (clockwise from across), or across the symmetry's curve (which
+ * of them: parallel lines are two).
  */
-type Copy = { turn: number } | { mirror: number } | { curve: true };
+type Copy = { turn: number } | { mirror: number } | { curve: number };
 
 export const MIN_SEGMENTS = 2;
 export const MAX_SEGMENTS = 12;
@@ -80,7 +84,10 @@ function copiesOf({ kind, angle, segments }: Symmetry): Copy[] {
     case 'wavy':
     case 'circle':
     case 'spiral':
-      return [{ turn: 0 }, { curve: true }];
+      return [{ turn: 0 }, { curve: 0 }];
+    // Three bands down the picture: the middle one's strokes into each side.
+    case 'parallel':
+      return [{ turn: 0 }, { curve: 0 }, { curve: 1 }];
     case 'mandala':
       return Array.from({ length: n }, (_, k) => [
         { turn: (k * 360) / n },
@@ -117,16 +124,19 @@ type Across = (x: number, y: number) => [number, number, number];
 const degrees = (radians: number) => (radians * 180) / Math.PI;
 
 /**
- * The mirror across the symmetry's curve, in pixels: a point goes to the
- * other side of the nearest point on it, as far again.
+ * The mirrors across the symmetry's curves, in pixels: a point goes to the
+ * other side of the nearest point on one, as far again. A wave and
+ * parallel lines run down the picture, as Vertical's axis.
  */
-function curveMirror(
+function curveMirrors(
   { kind, angle, size }: Symmetry,
   cx: number,
   cy: number,
   short: number,
-): Across {
-  const t = (angle * Math.PI) / 180;
+): Across[] {
+  const t =
+    ((angle + (kind === 'wavy' || kind === 'parallel' ? 90 : 0)) * Math.PI) /
+    180;
   const [cos, sin] = [Math.cos(t), Math.sin(t)];
   const scale = Math.max(1, size * short);
   // The curve's own frame: across its axis (u) and across that (v).
@@ -148,13 +158,22 @@ function curveMirror(
     [u, v]: number[],
     [nu, nv, du, dv]: number[],
   ): [number, number, number] => back(2 * nu - u, 2 * nv - v, du, dv);
-  if (kind === 'circle') {
-    return (x, y) => {
+  if (kind === 'parallel') {
+    // The left one first (its v is the way to the left).
+    return [scale / 2, -scale / 2].map((at) => (x: number, y: number) => {
       const [u, v] = local(x, y);
-      const r = Math.hypot(u, v);
-      if (r === 0) return back(scale, 0, 0, 1);
-      return mirrored([u, v], [(u / r) * scale, (v / r) * scale, -v, u]);
-    };
+      return mirrored([u, v], [u, at, 1, 0]);
+    });
+  }
+  if (kind === 'circle') {
+    return [
+      (x, y) => {
+        const [u, v] = local(x, y);
+        const r = Math.hypot(u, v);
+        if (r === 0) return back(scale, 0, 0, 1);
+        return mirrored([u, v], [(u / r) * scale, (v / r) * scale, -v, u]);
+      },
+    ];
   }
   if (kind === 'wavy') {
     // A sine a `scale` long and a quarter of that high.
@@ -162,22 +181,24 @@ function curveMirror(
     const height = scale / 4;
     const distance = (s: number, u: number, v: number) =>
       (s - u) ** 2 + (height * Math.sin(k * s) - v) ** 2;
-    return (x, y) => {
-      const [u, v] = local(x, y);
-      // The nearest of a wave's length round it, then closer by halving.
-      let best = u;
-      for (let i = -16; i <= 16; i++) {
-        const s = u + (i / 32) * scale;
-        if (distance(s, u, v) < distance(best, u, v)) best = s;
-      }
-      for (let step = scale / 64; step > 1e-4; step /= 2) {
-        for (const s of [best - step, best + step]) {
+    return [
+      (x, y) => {
+        const [u, v] = local(x, y);
+        // The nearest of a wave's length round it, then closer by halving.
+        let best = u;
+        for (let i = -16; i <= 16; i++) {
+          const s = u + (i / 32) * scale;
           if (distance(s, u, v) < distance(best, u, v)) best = s;
         }
-      }
-      const slope = height * k * Math.cos(k * best);
-      return mirrored([u, v], [best, height * Math.sin(k * best), 1, slope]);
-    };
+        for (let step = scale / 64; step > 1e-4; step /= 2) {
+          for (const s of [best - step, best + step]) {
+            if (distance(s, u, v) < distance(best, u, v)) best = s;
+          }
+        }
+        const slope = height * k * Math.cos(k * best);
+        return mirrored([u, v], [best, height * Math.sin(k * best), 1, slope]);
+      },
+    ];
   }
   // An Archimedean spiral out from the center, a `scale` between its turns.
   const b = scale / (2 * Math.PI);
@@ -186,26 +207,28 @@ function curveMirror(
     const [su, sv] = at(q);
     return (su - u) ** 2 + (sv - v) ** 2;
   };
-  return (x, y) => {
-    const [u, v] = local(x, y);
-    const turn = (Math.atan2(v, u) + 2 * Math.PI) % (2 * Math.PI);
-    // The arm nearest along the line out from the center, then the nearest
-    // point round it.
-    const arm = Math.max(
-      0,
-      Math.round((Math.hypot(u, v) / b - turn) / (2 * Math.PI)),
-    );
-    let best = turn + 2 * Math.PI * arm;
-    for (let step = 0.5; step > 1e-5; step /= 2) {
-      for (const q of [best - step, best + step]) {
-        if (q >= 0 && distance(q, u, v) < distance(best, u, v)) best = q;
+  return [
+    (x, y) => {
+      const [u, v] = local(x, y);
+      const turn = (Math.atan2(v, u) + 2 * Math.PI) % (2 * Math.PI);
+      // The arm nearest along the line out from the center, then the nearest
+      // point round it.
+      const arm = Math.max(
+        0,
+        Math.round((Math.hypot(u, v) / b - turn) / (2 * Math.PI)),
+      );
+      let best = turn + 2 * Math.PI * arm;
+      for (let step = 0.5; step > 1e-5; step /= 2) {
+        for (const q of [best - step, best + step]) {
+          if (q >= 0 && distance(q, u, v) < distance(best, u, v)) best = q;
+        }
       }
-    }
-    const [su, sv] = at(best);
-    const du = b * (Math.cos(best) - best * Math.sin(best));
-    const dv = b * (Math.sin(best) + best * Math.cos(best));
-    return mirrored([u, v], [su, sv, du, dv]);
-  };
+      const [su, sv] = at(best);
+      const du = b * (Math.cos(best) - best * Math.sin(best));
+      const dv = b * (Math.sin(best) + best * Math.cos(best));
+      return mirrored([u, v], [su, sv, du, dv]);
+    },
+  ];
 }
 
 /**
@@ -222,7 +245,7 @@ export function symmetricStrokes(
   const copies = copiesOf(symmetry);
   const cx = symmetry.x * width;
   const cy = symmetry.y * height;
-  const across = curveMirror(symmetry, cx, cy, Math.min(width, height));
+  const curves = curveMirrors(symmetry, cx, cy, Math.min(width, height));
   const maps = copies.map((copy) => {
     if ('curve' in copy) return [1, 0, 0, 1];
     if ('turn' in copy) {
@@ -239,7 +262,7 @@ export function symmetricStrokes(
         const points = stroke.points.slice();
         let way = 0;
         for (let i = 0; i + 1 < points.length; i += 2) {
-          const [x, y, along] = across(
+          const [x, y, along] = curves[copy.curve](
             points[i] * width,
             points[i + 1] * height,
           );

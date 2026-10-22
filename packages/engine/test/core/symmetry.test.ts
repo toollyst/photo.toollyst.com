@@ -99,14 +99,22 @@ describe('paint symmetry', () => {
     circle.points.forEach((n, i) => {
       expect(n).toBeCloseTo([0.8, 0.5, 0.75, 0.5][i], 3);
     });
-    // A wave 40 px long, 10 px high, across the middle: its crest at
-    // (60, 60); 5 px past it comes back 5 px before it.
-    const [, wave] = across('wavy', [0.6, 0.65, 0.6, 0.64], 0.4);
+    // A wave 40 px long, 10 px high, down the middle (Vertical's, wavy):
+    // its crest at (40, 60); 5 px left of it comes back 5 px right of it.
+    const [, wave] = across('wavy', [0.35, 0.6, 0.36, 0.6], 0.4);
     wave.points.forEach((n, i) => {
-      expect(n).toBeCloseTo([0.6, 0.55, 0.6, 0.56][i], 2);
+      expect(n).toBeCloseTo([0.45, 0.6, 0.44, 0.6][i], 2);
     });
-    // The tip mirrored along the wave's crest, which runs across.
-    expect(wave.brush).toEqual({ angle: -30, flipY: true });
+    // The tip mirrored along the wave's crest, which runs down.
+    expect(wave.brush).toEqual({ angle: 150, flipY: true });
+    // Parallel lines 20 px apart: into the band on each side.
+    const [, ...sides] = across('parallel', [0.45, 0.25, 0.47, 0.25]);
+    expect(
+      sides.map((each) => each.points.map((n) => Math.round(n * 1000) / 1000)),
+    ).toEqual([
+      [0.35, 0.25, 0.33, 0.25],
+      [0.75, 0.25, 0.73, 0.25],
+    ]);
     // A spiral 20 px a turn: 22 px right of the center is 2 px past its
     // arm at 20, so about 2 px inside it.
     const [, spiral] = across('spiral', [0.72, 0.5, 0.72, 0.5]);

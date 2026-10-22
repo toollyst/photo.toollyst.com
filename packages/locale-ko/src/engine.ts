@@ -1250,8 +1250,9 @@ export const engine: Messages = {
     '포토샵의 칠하기 대칭입니다. 획마다 축이나 곡선 건너편, 또는 중심 둘레에 다시 칠합니다.',
   Wavy: '물결',
   'Curve size': '곡선 크기',
-  'The circle’s radius, the wave’s length or the gap between the spiral’s turns, in % of the shorter side.':
-    '원의 반지름, 물결 한 번의 길이, 나선의 고리 사이 간격입니다. 짧은 변에 대한 %입니다.',
+  'Parallel lines': '평행선',
+  'The circle’s radius, the wave’s length, or the gap between the spiral’s turns or the parallel lines, in % of the shorter side.':
+    '원의 반지름, 물결 한 번의 길이, 나선의 고리 사이나 평행선 사이 간격입니다. 짧은 변에 대한 %입니다.',
   'Dual axis': '두 축',
   Diagonal: '대각선',
   Mandala: '만다라',

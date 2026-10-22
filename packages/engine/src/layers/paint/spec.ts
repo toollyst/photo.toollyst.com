@@ -7,7 +7,8 @@ const symmetric = (values: { symmetry?: unknown }) =>
 const curved = (values: { symmetry?: unknown }) =>
   values.symmetry === 'wavy' ||
   values.symmetry === 'circle' ||
-  values.symmetry === 'spiral';
+  values.symmetry === 'spiral' ||
+  values.symmetry === 'parallel';
 
 export const paint = defineLayer({
   kind: 'paint',
@@ -32,6 +33,7 @@ export const paint = defineLayer({
         { value: 'wavy', label: 'Wavy' },
         { value: 'circle', label: 'Circle' },
         { value: 'spiral', label: 'Spiral' },
+        { value: 'parallel', label: 'Parallel lines' },
         { value: 'radial', label: 'Radial' },
         { value: 'mandala', label: 'Mandala' },
       ],
@@ -76,7 +78,7 @@ export const paint = defineLayer({
     }),
     symmetrySize: prop.number({
       label: 'Curve size',
-      hint: 'The circle’s radius, the wave’s length or the gap between the spiral’s turns, in % of the shorter side.',
+      hint: 'The circle’s radius, the wave’s length, or the gap between the spiral’s turns or the parallel lines, in % of the shorter side.',
       default: 25,
       min: 1,
       max: 100,
