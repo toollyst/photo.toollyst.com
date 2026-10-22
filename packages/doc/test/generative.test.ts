@@ -5,6 +5,7 @@ import {
   canvasSize,
   EXPAND_WORDS,
   type GenerateJob,
+  generateBackgroundFlow,
   generativeExpandFlow,
   generativeFillFlow,
   isFlowProblem,
@@ -198,5 +199,36 @@ describe('generative expand', () => {
       ).toEqual({ problem: 'nothing' });
     }
     expect(asked).toEqual([]);
+  });
+});
+
+describe('generate background', () => {
+  it('makes all but the subject anew, masked to it, the selection there was let go', async () => {
+    const photo = selected(EMPTY);
+    const { ports, asked } = portsFor(['v-1']);
+    const flow = await generateBackgroundFlow(
+      photo,
+      { prompt: 'a beach', seed: 5 },
+      ports,
+    );
+    if (isFlowProblem(flow)) throw new Error(flow.problem);
+    // The model is shown where: the subject, inverted.
+    expect(asked[0].mask).toMatchObject({
+      invert: true,
+      parts: [{ shape: { kind: 'subject' } }],
+    });
+    const edit = flow.make(photo, []);
+    expect(edit?.label).toBe('Generate Background');
+    const now = after(photo, edit);
+    expect(now.area).toBeUndefined();
+    const step = now.steps.find((each) => each.id === edit?.result);
+    expect(step?.toolId).toBe('layer:generated');
+    // Drawn by the window as pixels, the inversion in them.
+    expect(step?.values).toMatchObject({
+      prompt: 'a beach',
+      mask: 'pixels',
+      maskImage: 'mask-asset',
+    });
+    expect(flow.assets).toEqual(['v-1', 'mask-asset']);
   });
 });

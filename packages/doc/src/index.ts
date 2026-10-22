@@ -429,6 +429,7 @@ export {
   EXPAND_WORDS,
   GENERATED_TOOL,
   type GenerateInput,
+  generateBackgroundFlow,
   generatedName,
   generativeExpandFlow,
   generativeFillFlow,

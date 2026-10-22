@@ -1,6 +1,6 @@
 import { getLayerSpec, type Rect } from '@photo/engine';
 
-import { areaJob, areaMaskFor, maskValues } from './area';
+import { areaJob, areaMaskFor, maskValues, selectArea } from './area';
 import { canvasSize, resizeCanvas } from './artboards';
 import type { PhotoDocument } from './document';
 import { chained, type Edit, settle } from './edit';
@@ -188,6 +188,36 @@ export async function generativeExpandFlow(
       return edit && made
         ? { ...edit, label: 'Generative Expand', area: null, result: made }
         : null;
+    },
+    assets: fill.assets,
+  };
+}
+
+/**
+ * Photoshop's Generate Background: everything but the subject (found by the
+ * device's subject model, as Select Subject) made anew from the words, as a
+ * Generated layer on top masked to it, so the subject stays as it is. The
+ * selection there was is let go; one undo, the Generated step the result.
+ */
+export async function generateBackgroundFlow(
+  photo: PhotoDocument,
+  input: Omit<GenerateInput, 'stepId'>,
+  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset' | 'generate'>,
+): Promise<Flow<string>> {
+  const picked = selectArea(photo, { kind: 'subject' });
+  const subject = picked && settle(photo, picked).area;
+  if (!subject) return { problem: 'nothing' };
+  const around = { ...subject, invert: true };
+  const fill = await generativeFillFlow(
+    { ...photo, area: around },
+    { prompt: input.prompt, seed: input.seed, count: input.count },
+    ports,
+  );
+  if ('problem' in fill) return fill;
+  return {
+    make: (now, others) => {
+      const edit = fill.make({ ...now, area: around }, others);
+      return edit && { ...edit, label: 'Generate Background' };
     },
     assets: fill.assets,
   };
