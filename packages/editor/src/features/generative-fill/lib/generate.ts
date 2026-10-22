@@ -1,5 +1,6 @@
 import {
   type Flow,
+  generateBackgroundFlow,
   generativeExpandFlow,
   generativeFillFlow,
   type PhotoDocument,
@@ -160,6 +161,27 @@ export function generativeExpand(
         ports,
       ),
     translate('The canvas doesn’t grow'),
+  );
+}
+
+/**
+ * Photoshop's Generate Background: all but the subject (the device's
+ * subject model finds it) made anew from the words, the subject kept as
+ * it is; a Generated layer on top, one undo. Its id, or null (a toast says why).
+ */
+export function generateBackground(
+  photoId: string,
+  { seed, ...request }: Omit<GenerativeFillRequest, 'stepId'>,
+): Promise<string | null> {
+  return generating(
+    photoId,
+    (photo, ports) =>
+      generateBackgroundFlow(
+        photo,
+        { ...request, seed: seed ?? newSeed() },
+        ports,
+      ),
+    translate('No subject found'),
   );
 }
 

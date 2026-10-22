@@ -270,6 +270,7 @@ export const editorShell: Messages = {
   'Download the Generate model first': '먼저 생성 모델을 받으세요',
   'Nothing to fill': '채울 곳이 없습니다',
   'The canvas doesn’t grow': '캔버스가 커지지 않습니다',
+  'No subject found': '피사체를 찾지 못했습니다',
   'It is about 5 GB. Get it in Settings › On this device.':
     '약 5 GB입니다. 설정 › 이 기기에서 받으세요.',
 };

@@ -1469,6 +1469,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'generate-background',
+    name: 'Generate background',
+    description:
+      'Makes everything but the subject anew from words with the device’s model, the subject kept as it is, on a layer of its own.',
+    on: 'photo',
+    group: 'retouch',
+    use: 'bar',
+  },
+  {
     id: 'generative-expand',
     name: 'Generative expand',
     description:

@@ -491,6 +491,9 @@ export const features: Messages = {
     '도형이나 글자에 칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있습니다.',
   'Generative fill': '생성형 채우기',
   'Generative expand': '생성형 확장',
+  'Generate background': '배경 생성',
+  'Makes everything but the subject anew from words with the device’s model, the subject kept as it is, on a layer of its own.':
+    '피사체는 그대로 두고 나머지를 이 기기의 모델이 말로 새로 만듭니다. 자기 레이어에 들어갑니다.',
   'Grows the canvas around the picture and fills the new space with what the device’s model makes, on a layer of its own.':
     '그림 둘레로 캔버스를 키우고, 새 자리를 이 기기의 모델이 만든 것으로 채웁니다. 자기 레이어에 들어갑니다.',
   'Fills the selection with what the device’s model makes from words, on a layer of its own; without a selection, a picture made from the words.':

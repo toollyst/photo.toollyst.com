@@ -232,6 +232,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'retouch-area': 'retouch',
   'generative-fill': 'retouch',
   'generative-expand': 'canvas_size',
+  'generate-background': 'retouch',
   'generated-variations': 'retouch',
   'delete-area': 'selection',
   'mask-from-area': 'selection',

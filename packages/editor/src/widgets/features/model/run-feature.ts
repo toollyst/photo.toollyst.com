@@ -329,6 +329,7 @@ import {
 import {
   type GenerativeExpandRequest,
   type GenerativeFillRequest,
+  generateBackground,
   generativeExpand,
   generativeFill,
   pickVariation,
@@ -809,6 +810,7 @@ export type FeatureInputs = {
   /** What to make in words, how many (1–4) and the seed. */
   'generative-fill': Omit<GenerativeFillRequest, 'stepId'>;
   'generative-expand': GenerativeExpandRequest;
+  'generate-background': Omit<GenerativeFillRequest, 'stepId'>;
   /** More variations (in words, or the layer's own), or the one to show (from 1). */
   'generated-variations':
     | (Omit<GenerativeFillRequest, 'stepId' | 'prompt'> & { prompt?: string })
@@ -1522,6 +1524,8 @@ const RUNNERS: Runners = {
   'retouch-area': ({ photo }, input) => retouchSelection(photo.id, input),
   'generative-fill': ({ photo }, input) => generativeFill(photo.id, input),
   'generative-expand': ({ photo }, input) => generativeExpand(photo.id, input),
+  'generate-background': ({ photo }, input) =>
+    generateBackground(photo.id, input),
   'generated-variations': (context, input) => {
     const step = context.targets.layer?.stepId;
     if (!step) throw new Error('Select a generated layer first.');

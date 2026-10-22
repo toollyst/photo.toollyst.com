@@ -71,7 +71,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
       name: 'retouch',
       title: 'Retouch',
       description:
-        "Retouches as a layer of strokes (0–1 units). clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it; dodge, burn, desaturate, saturate. generate: Generative Fill, the selection (or, with none, the canvas) made from `prompt` by the device's generate model (desktop app; manage_model downloads it) as a Generated layer of `count` variations; with stepId of one, more; set_values variant shows another. Returns its stepId.",
+        "Retouches as a layer of strokes (0–1 units). clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it; dodge, burn, desaturate, saturate. generate: Generative Fill, the selection (or, with none, the canvas) made from `prompt` by the device's generate model (desktop app; manage_model downloads it) as a Generated layer of `count` variations; with stepId of one, more; set_values variant shows another (Generate Background: select the subject, invert, generate). Returns its stepId.",
       scope: 'propose',
       readOnly: false,
       input: z
