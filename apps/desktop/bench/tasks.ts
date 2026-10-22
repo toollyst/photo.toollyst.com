@@ -21,7 +21,18 @@ import {
   measure,
   openFile,
 } from './app';
-import { coolScenes, grayRamp, type Photo, portrait, scene } from './photos';
+import {
+  coolScenes,
+  grayRamp,
+  type Photo,
+  portrait,
+  SHADOW_EDGE,
+  SPOT_SIZE,
+  SPOTS,
+  scene,
+  shadowedScene,
+  spottedWall,
+} from './photos';
 
 type TaskContext = {
   /** The bench's own MCP session with the app. */
@@ -122,6 +133,32 @@ async function firstPhoto(agent: HttpClient) {
 
 const filesIn = (folder: string, extension: string) =>
   readdirSync(folder).filter((name) => name.toLowerCase().endsWith(extension));
+
+/** The finished photo's mean color in a square at each point (0–1), `size` px wide. */
+async function colorsAt(
+  agent: HttpClient,
+  photoId: string,
+  points: { x: number; y: number }[],
+  size: number,
+): Promise<[number, number, number][]> {
+  const read = await agent.callTool('sample', {
+    photoId,
+    points,
+    size,
+    region: null,
+    upTo: null,
+  });
+  const { samples } = read.structuredContent as {
+    samples: { rgb?: [number, number, number] }[];
+  };
+  return samples.map((sample) => sample.rgb ?? [0, 0, 0]);
+}
+
+const light = ([r, g, b]: [number, number, number]) =>
+  0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+const apart = (a: number[], b: number[]) =>
+  Math.max(...a.map((value, i) => Math.abs(value - b[i])));
 
 /* ---------- the tasks ---------- */
 
@@ -500,6 +537,108 @@ const FACE_PICK: Task = {
   },
 };
 
+const SPOT_TASK: Task = {
+  id: 'spots',
+  title: 'Clean dark spots off a wall',
+  photos: () => [spottedWall('wall.png', 1400, 900)],
+  prompt: () =>
+    'There are a few dark spots on the wall in the open photo. Clean them up so the wall looks even, without changing anything else.',
+  async check({ agent }) {
+    const photoId = await firstPhoto(agent);
+    // Each spot against the wall just beside it, and the wall far from any.
+    const beside = SPOTS.map(({ x, y }) => ({ x: x + SPOT_SIZE * 1.5, y }));
+    const [spots, walls, far] = await Promise.all([
+      colorsAt(agent, photoId, SPOTS, 9),
+      colorsAt(agent, photoId, beside, 9),
+      colorsAt(agent, photoId, [{ x: 0.1, y: 0.85 }], 15),
+    ]);
+    return [
+      ...spots.flatMap((spot, i) =>
+        apart(spot, walls[i]) <= 14
+          ? []
+          : [`spot ${i + 1} still shows: ${spot} beside ${walls[i]}`],
+      ),
+      // The wall there was mix(top, bottom, 0.85).
+      ...(apart(far[0], [182, 174, 160]) <= 6
+        ? []
+        : [`the wall changed elsewhere: ${far[0]}`]),
+    ];
+  },
+};
+
+const SHADOW_TASK: Task = {
+  id: 'shadow',
+  title: 'Brighten only the shaded part',
+  photos: () => [shadowedScene('field.png', 1400, 900)],
+  prompt: () =>
+    'The left part of the open photo is in shadow. Brighten just that part so it matches the rest; leave the rest as it is.',
+  async check({ agent }) {
+    const photoId = await firstPhoto(agent);
+    const rows = [0.3, 0.8];
+    const left = rows.map((y) => ({ x: SHADOW_EDGE / 2, y }));
+    const right = rows.map((y) => ({ x: 0.75, y }));
+    const [shaded, lit] = await Promise.all([
+      colorsAt(agent, photoId, left, 31),
+      colorsAt(agent, photoId, right, 31),
+    ]);
+    // What the right side was: the scene itself (sky at 0.3, ground at 0.8).
+    const was: [number, number, number][] = [
+      [160, 198, 230],
+      [90, 125, 65],
+    ];
+    return [
+      ...shaded.flatMap((color, i) => {
+        const ratio = light(color) / light(was[i]);
+        return ratio >= 0.85 && ratio <= 1.15
+          ? []
+          : [
+              `the shade at y ${rows[i]} is ${Math.round(ratio * 100)}% of the light`,
+            ];
+      }),
+      ...lit.flatMap((color, i) =>
+        apart(color, was[i]) <= 8
+          ? []
+          : [`the lit part changed at y ${rows[i]}: ${color} (was ${was[i]})`],
+      ),
+    ];
+  },
+};
+
+const FINISH_TASK: Task = {
+  id: 'finish',
+  title: 'Warm it, caption it, save a JPEG',
+  photos: () => coolScenes().slice(0, 1),
+  prompt: ({ folder }) =>
+    `Make the open photo feel warmer, put the caption "Morning walk" in its lower left corner, and save it as a JPEG at ${join(folder, 'walk.jpg')}.`,
+  async check({ agent, page, folder, photos }) {
+    const problems: string[] = [];
+    const [file] = filesIn(folder, '.jpg');
+    if (!file) problems.push('no .jpg saved');
+    else {
+      const [original] = photos;
+      const before = await measure(page, {
+        mimeType: original.mimeType,
+        data: original.buffer.toString('base64'),
+      });
+      const after = await measure(page, {
+        mimeType: 'image/jpeg',
+        data: readFileSync(join(folder, file)).toString('base64'),
+      });
+      const warmth = (pixels: typeof before) => pixels.mean[0] - pixels.mean[2];
+      if (warmth(after) < warmth(before) + 5) {
+        problems.push(
+          `not warmer: R−B ${warmth(before).toFixed(1)} → ${warmth(after).toFixed(1)}`,
+        );
+      }
+    }
+    const photoId = await firstPhoto(agent);
+    const { items } = await itemsOf(agent, photoId);
+    problems.push(...missingTexts(items, ['Morning walk']));
+    problems.push(...layoutProblems(await checkPhoto(agent, photoId)));
+    return problems;
+  },
+};
+
 export const TASKS: Task[] = [
   POSTER,
   THUMBNAIL,
@@ -513,4 +652,7 @@ export const TASKS: Task[] = [
   PROJECT,
   FACE_SLIM,
   FACE_PICK,
+  SPOT_TASK,
+  SHADOW_TASK,
+  FINISH_TASK,
 ];

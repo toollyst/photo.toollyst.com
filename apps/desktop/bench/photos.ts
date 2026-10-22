@@ -141,3 +141,39 @@ export function portrait(
     return mix([200, 205, 215], [150, 160, 175], v);
   });
 }
+
+/** Where `spottedWall`'s spots are (0–1) and how wide (of the width). */
+export const SPOTS = [
+  { x: 0.28, y: 0.35 },
+  { x: 0.62, y: 0.58 },
+  { x: 0.8, y: 0.3 },
+];
+export const SPOT_SIZE = 0.025;
+
+/** A plain wall, light at the top to a little darker below, with dark spots on it. */
+export const spottedWall = (name: string, width: number, height: number) =>
+  png(name, width, height, (u, v) => {
+    for (const spot of SPOTS) {
+      const dx = (u - spot.x) * (width / height);
+      const dy = v - spot.y;
+      if (Math.hypot(dx, dy) < (SPOT_SIZE / 2) * (width / height)) {
+        return [62, 55, 50];
+      }
+    }
+    return mix([214, 206, 192], [176, 168, 154], v);
+  });
+
+/** Where `shadowedScene`'s shadow ends: everything left of it is darker. */
+export const SHADOW_EDGE = 0.4;
+
+/** A scene whose left part lies in shadow (half its light), the rest as it was. */
+export function shadowedScene(name: string, width: number, height: number) {
+  const lit = (v: number): Rgb =>
+    v < 0.6
+      ? mix([120, 170, 220], [200, 225, 240], v / 0.6)
+      : mix([110, 150, 80], [70, 100, 50], (v - 0.6) / 0.4);
+  return png(name, width, height, (u, v) => {
+    const color = lit(v);
+    return u < SHADOW_EDGE ? mix(color, [0, 0, 0], 0.5) : color;
+  });
+}
