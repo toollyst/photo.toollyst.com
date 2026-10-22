@@ -63,6 +63,13 @@ export type McpHttpOptions = {
   onLatency?(event: { agent: string; ms: number }): void;
   /** How often a session's stream is pinged, ms. Default 5000. */
   pingEvery?: number;
+  /**
+   * How long a call that takes a stream runs before its answer becomes one,
+   * and how often it then says it is still working, ms. Default 15 000:
+   * a client's wait for headers (Node's fetch: 300 s) never runs out on a
+   * slow call that asked for no progress (RT-27).
+   */
+  streamAfter?: number;
 };
 
 export type McpHttpServer = {
@@ -137,6 +144,7 @@ export async function startMcpHttpServer(
   options: McpHttpOptions,
 ): Promise<McpHttpServer> {
   const path = options.path ?? '/mcp';
+  const streamAfter = options.streamAfter ?? 15_000;
   const sessions = new Map<string, Session>();
   let port = options.port;
 
@@ -268,10 +276,20 @@ export async function startMcpHttpServer(
     });
     // Its progress, as it comes, when it asked for it and takes a stream.
     const token = progressTokenOf(message);
+    const takesStream = (request.headers.accept ?? '').includes(
+      'text/event-stream',
+    );
     let streaming = false;
+    const stream = () => {
+      if (streaming) return;
+      streaming = true;
+      response.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-store',
+      });
+    };
     const notify =
-      token !== undefined &&
-      (request.headers.accept ?? '').includes('text/event-stream')
+      token !== undefined && takesStream
         ? (notification: JsonRpcNotification) => {
             if (
               answered ||
@@ -280,17 +298,24 @@ export async function startMcpHttpServer(
             ) {
               return;
             }
-            if (!streaming) {
-              streaming = true;
-              response.writeHead(200, {
-                'Content-Type': 'text/event-stream',
-                'Cache-Control': 'no-store',
-              });
-            }
+            stream();
             response.write(event(notification));
           }
         : undefined;
-    const answer = await session.connection.handle(message, notify);
+    // A slow call's answer becomes a stream that says it is working, so the
+    // agent hears something before its wait for headers runs out.
+    const working = takesStream
+      ? setInterval(() => {
+          if (answered) return;
+          stream();
+          response.write(': working\n\n');
+        }, streamAfter)
+      : null;
+    const answer = await session.connection
+      .handle(message, notify)
+      .finally(() => {
+        if (working) clearInterval(working);
+      });
     answered = true;
     if (streaming) {
       response.end(answer ? event(answer) : undefined);

@@ -66,6 +66,17 @@ const slow = tool({
     ),
 });
 
+const late = tool({
+  name: 'late',
+  title: 'Late',
+  description: 'Answers after 300 ms, asking for no progress.',
+  scope: 'read',
+  readOnly: true,
+  input: z.object({}),
+  run: () =>
+    new Promise((done) => setTimeout(() => done(textResult('late')), 300)),
+});
+
 const steps = tool({
   name: 'steps',
   title: 'Steps',
@@ -87,14 +98,14 @@ afterEach(async () => {
 });
 
 /** The app's arrangement: pairings in main, the Director behind `connect`. */
-async function start() {
+async function start(streamAfter?: number) {
   const pairings = createPairings(memoryStorage());
   const canceled: unknown[] = [];
   const events: string[] = [];
   const director = new DirectorServer({
     name: 'toollyst-photo',
     version: '1.0.0',
-    providers: [{ name: 'test', tools: [echo, change, slow, steps] }],
+    providers: [{ name: 'test', tools: [echo, change, slow, late, steps] }],
     async authenticate(credential) {
       const pairing = pairings.get(String(credential));
       if (!pairing) throw new AuthError();
@@ -124,6 +135,7 @@ async function start() {
     onSession: ({ type, agent }) =>
       events.push(`${type}:${pairings.get(agent)?.name}`),
     onLatency: ({ ms }) => latencies.push(ms),
+    ...(streamAfter ? { streamAfter } : {}),
   });
   return { server: running, pairings, canceled, events, latencies };
 }
@@ -149,6 +161,7 @@ describe('the localhost endpoint', () => {
       'echo',
       'change',
       'slow',
+      'late',
       'steps',
     ]);
     const result = await client.callTool('echo', { text: 'hello' });
@@ -399,6 +412,75 @@ describe('the localhost endpoint', () => {
     );
     expect(plain.headers.get('content-type')).toBe('application/json');
     expect(plain.body?.result).toBeTruthy();
+  });
+
+  test('a slow call without progress sends its headers early and keeps saying it works (RT-27)', async () => {
+    const { server, pairings } = await start(50);
+    const { token } = pairings.add('Claude Code', 'ask');
+    const client = await connectHttp(server.url, token);
+    const began = performance.now();
+    const { headersAt, type, text } = await new Promise<{
+      headersAt: number;
+      type: string;
+      text: string;
+    }>((done, fail) => {
+      const call = httpRequest(
+        server.url,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Mcp-Session-Id': client.session,
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+          },
+        },
+        (response) => {
+          const headersAt = performance.now() - began;
+          let text = '';
+          response.on('data', (chunk) => {
+            text += chunk;
+          });
+          response.on('end', () =>
+            done({
+              headersAt,
+              type: String(response.headers['content-type']),
+              text,
+            }),
+          );
+        },
+      );
+      call.on('error', fail);
+      call.end(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7,
+          method: 'tools/call',
+          params: { name: 'late', arguments: {} },
+        }),
+      );
+    });
+    // Headers well before the 300 ms answer, then the answer on the stream.
+    expect(headersAt).toBeLessThan(250);
+    expect(type).toBe('text/event-stream');
+    expect(text).toContain(': working');
+    expect(text).toContain('"late"');
+    // Taking no stream, it waits and answers plainly.
+    const plain = await post(
+      server.url,
+      {
+        jsonrpc: '2.0',
+        id: 8,
+        method: 'tools/call',
+        params: { name: 'late', arguments: {} },
+      },
+      {
+        Authorization: `Bearer ${token}`,
+        'Mcp-Session-Id': client.session,
+        Accept: 'application/json',
+      },
+    );
+    expect(plain.headers.get('content-type')).toBe('application/json');
   });
 
   test('an agent that hangs up cancels its call', async () => {
