@@ -231,6 +231,8 @@ export function normalizeStroke(
     strength,
     pressure,
     brush,
+    autoMask,
+    sampleOnce,
   } = value as Record<string, unknown>;
   if (!Array.isArray(points) || !Number.isFinite(size)) return null;
   const xy = points
@@ -270,5 +272,11 @@ export function normalizeStroke(
       : {}),
     ...(pressed.length === pairs ? { pressure: pressed } : {}),
     ...(tip ? { brush: tip } : {}),
+    ...(Number.isFinite(autoMask)
+      ? { autoMask: clamp(autoMask as number, 1, 100) }
+      : {}),
+    ...(Number.isFinite(autoMask) && sampleOnce === true
+      ? { sampleOnce: true }
+      : {}),
   };
 }

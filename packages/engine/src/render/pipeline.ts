@@ -113,7 +113,8 @@ async function computeStep(
                 props as unknown as MaskValues,
                 current,
                 status,
-                sources,
+                // What a layer that draws something drew, alone.
+                spec.overlay ? { ...sources, own: out } : sources,
               )
             : null;
         if (mask && Number(props.maskDecontaminate) > 0) {
@@ -550,17 +551,15 @@ export async function computeBoard(
     buffer = { ...buffer, bitmap: placed };
   }
   const mask = await reading([buffer.bitmap], () =>
-    maskOf(
-      props as unknown as MaskValues,
-      base.bitmap,
-      work.status,
-      maskSources(
+    maskOf(props as unknown as MaskValues, base.bitmap, work.status, {
+      ...maskSources(
         base.bitmap,
         owned ? first : { ...first, clips: {} },
         work,
         scale,
       ),
-    ),
+      own: buffer.bitmap,
+    }),
   );
   let drawn = buffer.bitmap;
   let mixMask = mask;

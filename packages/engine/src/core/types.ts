@@ -90,6 +90,14 @@ export type Stroke = {
   /** A pen's pressure at each point, 0–1 (one for each x, y pair). */
   pressure?: number[];
   /**
+   * Paint and brush masks: reaches only what is like the color under the
+   * brush (Lightroom's Auto Mask, Photoshop's Background Eraser and Color
+   * Replacement), this far apart (ΔE, 1–100).
+   */
+  autoMask?: number;
+  /** With `autoMask`: compared with the color where the stroke began, not as it goes. */
+  sampleOnce?: boolean;
+  /**
    * Paint only: the brush, as Photoshop's Brush Settings. Left out, a plain
    * round brush draws the stroke as one line.
    */

@@ -6,8 +6,10 @@ import {
   layStroke,
   paintedStroke,
 } from '../../brush/paint';
+import type { Pixels } from '../../core/palette';
 import { type SymmetryKind, symmetricStrokes } from '../../core/symmetry';
 import type { Stroke } from '../../core/types';
+import { paintAutoStroke, weighPainted } from '../../render/auto-mask';
 import { createCanvas } from '../../render/canvas';
 import { paintStrokes } from '../../render/mask-shapes';
 import { samplePicture } from '../../render/retouch';
@@ -34,7 +36,11 @@ export const renderPaint: LayerRenderer<typeof paint.props> = (
     width,
     height,
   );
-  if (!props.strokes.some((stroke) => stroke.brush)) {
+  if (
+    !props.strokes.some(
+      (stroke) => stroke.brush || stroke.autoMask !== undefined,
+    )
+  ) {
     paintStrokes(ctx, copies.flat(), width, height);
     return canvas;
   }
@@ -51,17 +57,31 @@ export const renderPaint: LayerRenderer<typeof paint.props> = (
     }
     return below;
   };
+  // What strokes with an auto mask compare: the picture under the layer.
+  let seenPixels: Pixels | null = null;
+  const seen = (): Pixels => {
+    seenPixels ??= {
+      width,
+      height,
+      data: under().getImageData(0, 0, width, height).data,
+    };
+    return seenPixels;
+  };
   // A dirty mixer brush carries its paint from stroke to stroke.
   let carried: Pickup | null = null;
   // Plain strokes as lines, a run at a time; brush strokes dab by dab.
   let run: Stroke[] = [];
   const lay = (stroke: Stroke, index: number) => {
-    if (!stroke.brush) {
+    if (!stroke.brush && stroke.autoMask === undefined) {
       run.push(stroke);
       return;
     }
     if (run.length) paintStrokes(ctx, run, width, height);
     run = [];
+    if (!stroke.brush) {
+      paintAutoStroke(ctx, stroke, width, height, seen());
+      return;
+    }
     const { brush } = stroke;
     if (brush.mixer && !stroke.erase) {
       const dabs = strokeDabs(stroke, width, height, index + 1);
@@ -91,6 +111,9 @@ export const renderPaint: LayerRenderer<typeof paint.props> = (
     }
     const painted = paintedStroke(stroke, width, height, index + 1);
     if (!painted) return;
+    if (stroke.autoMask !== undefined) {
+      weighPainted(painted, stroke, width, height, seen());
+    }
     const image = ctx.getImageData(
       painted.x,
       painted.y,

@@ -4,13 +4,13 @@ import type { PathData } from '../core/vector-path';
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import { areaCanvas, liveAreaDraw } from './area';
+import { lazyPixels, paintMaskStrokes } from './auto-mask';
 import { createCanvas } from './canvas';
 import {
   fillBox,
   fillLinear,
   fillPath,
   invert,
-  paintStrokes,
   softenAndInvert,
 } from './mask-shapes';
 import type { AreaDraw } from './protocol';
@@ -48,6 +48,12 @@ export type MaskSources = {
    * the layer using it sees. The layer's own input otherwise.
    */
   seen?: ImageBitmap;
+  /**
+   * What a layer that draws something drew, alone: brush-mask strokes with
+   * an auto mask compare its colors (a Background Eraser on it). Left out,
+   * they compare what the layer changes.
+   */
+  own?: ImageBitmap;
 };
 
 const NO_SOURCES: MaskSources = {
@@ -123,7 +129,13 @@ export async function maskOf(
       });
       break;
     case 'brush':
-      paintStrokes(context, values.maskStrokes, width, height);
+      paintMaskStrokes(
+        context,
+        values.maskStrokes,
+        width,
+        height,
+        lazyPixels(sources.own ?? sources.seen ?? input),
+      );
       break;
     case 'path':
       context.fillStyle = '#000';
