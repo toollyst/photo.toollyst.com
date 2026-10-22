@@ -1,3 +1,5 @@
+import { pixelPng } from '@photo/test-assets';
+
 import { expect, test } from '../fixtures';
 import {
   addLayer,
@@ -5,6 +7,7 @@ import {
   call,
   colorsAt,
   newCanvas,
+  openImage,
   type Point,
   setValues,
   start,
@@ -46,6 +49,32 @@ test('noise reduction smooths grain and color speckle', async ({ page }) => {
   // At zero it leaves the picture as it was.
   await setValues(page, stepId as string, { luminance: 0, color: 0 });
   expect(await colorsAt(page, ROW)).toEqual(grainy);
+});
+
+test('Remove JPEG artifact evens out the steps between 8 × 8 blocks', async ({
+  page,
+}) => {
+  await start(page);
+  // Gray blocks a little apart, the grid 3 pixels in, as a cropped JPEG.
+  const level = (n: number) => 100 + (Math.floor((n + 5) / 8) % 3) * 6;
+  await openImage(page, {
+    name: 'blocky.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(96, 64, (x, y) => {
+      const value = level(x) + level(y) - 100;
+      return [value, value, value];
+    }),
+  });
+  // Either side of a block's left edge (x 11), half way down a block.
+  const at: Point[] = [10, 11].map((x) => [(x + 0.5) / 96, 20.5 / 64]);
+  const step = (colors: number[][]) => Math.abs(colors[1][0] - colors[0][0]);
+  expect(step(await colorsAt(page, at))).toBe(6);
+  await addLayer(page, 'layer:noise-reduction', {
+    luminance: 0,
+    color: 0,
+    jpeg: true,
+  });
+  expect(step(await colorsAt(page, at))).toBeLessThanOrEqual(2);
 });
 
 test('sharpening’s Detail holds back halos; Masking keeps to edges', async ({

@@ -33,5 +33,10 @@ export const noiseReduction = defineLayer({
       'Evens out larger blotches of color too.',
       50,
     ),
+    jpeg: prop.boolean({
+      label: 'Remove JPEG artifact',
+      hint: 'Evens out the steps a JPEG’s 8 × 8 blocks leave in smooth parts, keeping real edges.',
+      default: false,
+    }),
   },
 });

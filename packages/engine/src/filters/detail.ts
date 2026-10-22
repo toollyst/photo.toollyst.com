@@ -251,3 +251,109 @@ export function reduceNoise(
     data[i + 2] = b * 255 + 0.5;
   }
 }
+
+/*
+ * Photoshop's Reduce Noise › Remove JPEG Artifact: the steps a JPEG's 8 × 8
+ * blocks leave in smooth parts, evened out. Where the grid lies is read off
+ * the picture (a crop moves it), and only small steps on it are spread over
+ * the four pixels round them; a real edge, or texture beside the line,
+ * stays as it is.
+ */
+
+/** A JPEG's blocks are this many pixels across. */
+const BLOCK = 8;
+/** A step on the grid this big (0–255) is an edge of the picture, not of a block. */
+const EDGE_STEP = 28;
+/** Pixels either side changing this much are texture, not a flat block. */
+const TEXTURE_STEP = 10;
+
+const lumaAt = (data: Uint8ClampedArray, i: number) =>
+  0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+
+/**
+ * Where the block grid lies along one axis (0–7: the first pixel of a
+ * block), or null when the picture shows none: the offset whose lines step
+ * clearly more, on average, than the pixels between them.
+ */
+export function blockGridOffset(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  across: boolean,
+): number | null {
+  const along = across ? width : height;
+  const lines = across ? height : width;
+  if (along < BLOCK * 2) return null;
+  const sums = new Float64Array(BLOCK);
+  const counts = new Float64Array(BLOCK);
+  for (let line = 0; line < lines; line++) {
+    for (let at = 1; at < along; at++) {
+      const i = across ? (line * width + at) * 4 : (at * width + line) * 4;
+      const before = across ? i - 4 : i - width * 4;
+      sums[at % BLOCK] += Math.abs(lumaAt(data, i) - lumaAt(data, before));
+      counts[at % BLOCK] += 1;
+    }
+  }
+  const means = [...sums].map((sum, k) => sum / Math.max(1, counts[k]));
+  let best = 0;
+  for (let k = 1; k < BLOCK; k++) if (means[k] > means[best]) best = k;
+  const others =
+    means.reduce((sum, mean, k) => (k === best ? sum : sum + mean), 0) /
+    (BLOCK - 1);
+  // Clearly more than between them, and a step one can see at all.
+  return means[best] > 0.4 && means[best] > others * 1.3 + 0.1 ? best : null;
+}
+
+/** Evens out the block steps along one axis, in place. */
+function deblockAxis(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  across: boolean,
+  offset: number,
+) {
+  const along = across ? width : height;
+  const lines = across ? height : width;
+  const step = across ? 4 : width * 4;
+  for (let line = 0; line < lines; line++) {
+    for (let at = offset || BLOCK; at < along - 1; at += BLOCK) {
+      if (at < 2) continue;
+      const q0 = across ? (line * width + at) * 4 : (at * width + line) * 4;
+      const p0 = q0 - step;
+      const p1 = p0 - step;
+      const q1 = q0 + step;
+      const lp0 = lumaAt(data, p0);
+      const lq0 = lumaAt(data, q0);
+      if (Math.abs(lq0 - lp0) >= EDGE_STEP) continue;
+      if (
+        Math.abs(lumaAt(data, p1) - lp0) > TEXTURE_STEP ||
+        Math.abs(lumaAt(data, q1) - lq0) > TEXTURE_STEP
+      ) {
+        continue;
+      }
+      for (let c = 0; c < 3; c++) {
+        const d = data[q0 + c] - data[p0 + c];
+        // A ramp over p1 p0 | q0 q1: an eighth, three, five, seven eighths.
+        data[p1 + c] += d / 8;
+        data[p0 + c] += (3 * d) / 8;
+        data[q0 + c] -= (3 * d) / 8;
+        data[q1 + c] -= d / 8;
+      }
+    }
+  }
+}
+
+/**
+ * Remove JPEG Artifact: the 8 × 8 block steps in RGBA `data` evened out in
+ * place, across and then down, each where its grid is found; alpha kept.
+ */
+export function removeJpegArtifacts(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+) {
+  const across = blockGridOffset(data, width, height, true);
+  if (across !== null) deblockAxis(data, width, height, true, across);
+  const down = blockGridOffset(data, width, height, false);
+  if (down !== null) deblockAxis(data, width, height, false, down);
+}

@@ -820,6 +820,9 @@ export const engine: Messages = {
     '높이면 색이 그림의 가장자리를 벗어나지 않습니다.',
   'Color smoothness': '색상 매끄러움',
   'Evens out larger blotches of color too.': '더 큰 색 얼룩도 고르게 합니다.',
+  'Remove JPEG artifact': 'JPEG 흔적 제거',
+  'Evens out the steps a JPEG’s 8 × 8 blocks leave in smooth parts, keeping real edges.':
+    'JPEG의 8 × 8 블록이 매끈한 곳에 남긴 계단을 고르게 하고, 진짜 가장자리는 남깁니다.',
   Radius: '반경',
   'Small values sharpen fine detail; larger ones add punch. For Lens and Motion, the blur’s own size.':
     '작은 값은 미세한 디테일을 선명하게 하고, 큰 값은 힘을 더합니다. 렌즈와 동작은 그 흐림의 크기입니다.',

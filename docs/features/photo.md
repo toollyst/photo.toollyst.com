@@ -18,6 +18,8 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(리터치 레이어, 
 
 **세부**(라이트룸의 Detail 패널, 모델 없음; `filters/detail.ts`의 순수 함수): `sharpen` 레이어의 `detail`(100이 그대로의 언샤프 마스크, 낮추면 가장자리가 넘치는 양을 막아 후광을 누름)·`masking`(0은 모두, 높이면 그림 자신의 픽셀 차이가 큰 가장자리만, 샤픈 반경만큼 퍼뜨림). 포토샵의 고급 선명 효과(Smart Sharpen)도 같은 레이어: `remove`(gaussian은 언샤프 마스크, `lens`·`motion`(`angle`)은 그 흐림 모양(원판·선)으로 밝기를 Richardson–Lucy 8번 되돌린 차이를 언샤프 마스크의 길로 넣어 한계값·세부·마스킹이 그대로 걸림; 반경이 4 px를 넘으면 그만큼 줄인 사본에서 되돌려 키움; `filters/deblur.ts`의 `deblurCorrection`), `noise`(Reduce Noise: 더할 차이의 고운 입자를 고르게), `shadowFade`·`shadowTone`·`highlightFade`·`highlightTone`(어두운·밝은 영역을 덜, 그 둘레 밝기로). `noise-reduction` 레이어(Noise reduction): 광도(가이드 필터로 밝기를 그 자신을 따라 매끈하게, 세부가 문턱, 대비가 국소 대비를 되돌림)와 색상(YCbCr의 색 두 면을 밝기의 가장자리를 따라, 세부·매끄러움). 크기는 짧은 변의 비율이라 미리보기와 원본이 같음. 모델로 하는 것은 `denoise`.
 
+**JPEG 흔적 제거**(포토샵 Reduce Noise의 Remove JPEG Artifact, 2026-10-22): `noise-reduction` 레이어의 `jpeg`. `filters/detail.ts`의 `removeJpegArtifacts`가 가로·세로마다 8 × 8 격자의 자리를 그림에서 찾고(`blockGridOffset`: 격자 줄의 평균 계단이 그 사이보다 분명히 클 때만, 자른 사진의 어긋난 격자도), 그 줄의 작은 계단(밝기 28 아래)만 양쪽 두 픽셀에 걸쳐 고르게 폄(양쪽이 결이면 그대로). 격자가 없으면 그대로이고, 원본보다 작은 미리보기에는 8 px 격자가 남지 않아 거의 바뀌지 않음.
+
 ## 효과
 
 **효과**(라이트룸의 Effects 패널, 모델 없음): `vignette`의 `style`은 기본 `paint`(Paint Overlay: 검정·흰색 그라디언트를 얹음, 예전 그대로)와 `highlight`(Highlight Priority: 채널마다 선형 빛에서 스톱으로, 끝까지 3스톱; 어둡게 하면 날아간 하이라이트에도 톤이 생기고 밝게 하면 채널마다 잘려 밝은 색이 흰색 쪽으로)·`color`(Color Priority: 세 채널을 한 배율로, 밝게 할 때는 가장 밝은 채널이 흰색에 닿을 때까지만이라 색조·채도 그대로), `highlights`(어둡게 할 때 밝은 픽셀을 지킴, 중간 회색부터 흰색까지 smoothstep)이고 고리는 같은 `vignetteRing`(`adjust/vignette.ts`, 순수 함수). `grain`의 `roughness`(기본 0 = 예전의 고른 그레인)는 그레인 값의 일부를 세 알갱이 폭의 거친 노이즈에서 받아 뭉치게 하고 세기를 또 하나의 거친 노이즈로 오르내리게 함(`filters/grain.ts`의 `grainNoise`, 같은 시드는 같은 그레인).
