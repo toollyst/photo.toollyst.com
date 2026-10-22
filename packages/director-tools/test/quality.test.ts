@@ -58,7 +58,12 @@ describe('quality', () => {
     // The same, lifted out of the dark: every color some times brighter.
     const lift = (c: number[]) =>
       c.map((v) => 255 * Math.min(1, ((v / 255) ** 2.2 * 9) ** (1 / 2.2)));
-    const lifted = edge(lift([22, 30, 34]), lift([4, 6, 9]), 3, lift([30, 22, 38]));
+    const lifted = edge(
+      lift([22, 30, 34]),
+      lift([4, 6, 9]),
+      3,
+      lift([30, 22, 38]),
+    );
     expect(qualityOf(lifted, night).halo).toEqual([]);
   });
 

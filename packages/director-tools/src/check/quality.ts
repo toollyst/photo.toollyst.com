@@ -32,6 +32,8 @@ const OFF = 0.05;
  * edge's slight overshoot (a light sharpen) is not a halo.
  */
 const STEP_SHARE = 0.25;
+/** The most an edge's step growing (a dark photo lifted) excuses a fringe the photo had. */
+const GROWN = 8;
 /** Halo pixels a block needs, and their least share of its edge pixels. */
 const HALO_PIXELS = 16;
 const HALO_SHARE = 0.08;
@@ -101,7 +103,7 @@ function gradientAt(lab: Float32Array, width: number, x: number, y: number) {
 /**
  * How far (Oklab) the color at (x, y) is off the line between the colors
  * `reach` pixels either side of it along (nx, ny): the most of `SIDES`
- * that is off by `STEP_SHARE` of that step.
+ * that is off by `STEP_SHARE` of that step, and the step (0 when none is).
  */
 function offLine(
   { lab, seen }: Lab,
@@ -111,9 +113,10 @@ function offLine(
   y: number,
   nx: number,
   ny: number,
-): number {
+): { off: number; step: number } {
   const p = (y * width + x) * 3;
   let most = 0;
+  let step = 0;
   for (const reach of SIDES) {
     const ax = Math.round(x - nx * reach);
     const ay = Math.round(y - ny * reach);
@@ -140,9 +143,12 @@ function offLine(
     }
     const distance = Math.sqrt(off);
     if (distance < STEP_SHARE * Math.sqrt(span)) continue;
-    most = Math.max(most, distance);
+    if (distance > most) {
+      most = distance;
+      step = Math.sqrt(span);
+    }
   }
-  return most;
+  return { off: most, step };
 }
 
 const distance = (lab: Float32Array, p: number, other: Float32Array, q = p) =>
@@ -344,11 +350,14 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
       if (before < EDGE / 2) continue;
       edges[block] += 1;
       const d = offLine(now, width, height, x, y, gx / strength, gy / strength);
-      if (d < OFF) continue;
+      if (d.off < OFF) continue;
       const ds = offLine(was, width, height, x, y, hx / before, hy / before);
-      if (d - ds < OFF * 0.6) continue;
+      // A fringe the photo had grows as its edge does: a dark photo lifted
+      // brings up its own fringes with it, which are not new.
+      const grown = ds.step > 0 ? Math.min(GROWN, d.step / ds.step) : 1;
+      if (d.off - ds.off * Math.max(1, grown) < OFF * 0.6) continue;
       halos[block] += 1;
-      off[block] += d;
+      off[block] += d.off;
     }
   }
   const halo = new Float32Array(columns * rows);
