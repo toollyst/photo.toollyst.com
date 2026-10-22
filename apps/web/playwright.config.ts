@@ -8,7 +8,7 @@ const SITE_PORT = PORT + 1;
 /**
  * End-to-end tests run against the static export, like production.
  * Run `pnpm test:e2e` (it builds first). Two builds: the site as it ships
- * (`site`, `site-mobile`: test-e2e/site/), and a test build with the studio
+ * (`site`, `site-mobile`, `site-tablet`: test-e2e/site/), and a test build with the studio
  * around it for the editor and the engine (every other project). The
  * studio's Home as the Mac app shows it is apps/desktop/test-e2e's.
  */
@@ -52,6 +52,19 @@ export default defineConfig({
         baseURL: `http://localhost:${SITE_PORT}`,
       },
       testMatch: /site\/.*mobile\.spec\.ts/,
+    },
+    {
+      // The site on a tablet held upright, touch only.
+      name: 'site-tablet',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 820, height: 1180 },
+        deviceScaleFactor: 2,
+        hasTouch: true,
+        isMobile: true,
+        baseURL: `http://localhost:${SITE_PORT}`,
+      },
+      testMatch: /site\/.*tablet\.spec\.ts/,
     },
     {
       name: 'desktop',
