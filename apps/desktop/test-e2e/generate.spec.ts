@@ -46,7 +46,7 @@ const generate = (args: Record<string, unknown>) => ({
   ...args,
 });
 
-test('fills the selection, or the canvas, with what the model makes, as a layer of variations', async ({
+test('fills the selection, the canvas or its new space with what the model makes, as a layer of variations', async ({
   launch,
   dataFolder,
 }) => {
@@ -140,5 +140,27 @@ test('fills the selection, or the canvas, with what the model makes, as a layer 
   ).structuredContent as { values: { variants: number; variant: number } };
   expect(step.values.variants).toBe(3);
   expect(step.values.variant).toBe(2);
+
+  // Generative Expand: the canvas grows to the right, the new space made
+  // on a Generated layer masked to all but the picture.
+  const expanded = await agent.callTool('canvas_size', {
+    photoId: null,
+    width: 400,
+    height: 200,
+    reveal: null,
+    anchor: 'left',
+    color: null,
+    fill: 'generate',
+  });
+  expect(expanded.isError, JSON.stringify(expanded.content)).toBeFalsy();
+  const grown = expanded.structuredContent as {
+    stepId: string;
+    canvas: { width: number; height: number };
+  };
+  expect(grown.canvas).toEqual({ width: 400, height: 200 });
+  const outward = (
+    await agent.callTool('get_photo', { photoId: null, detail: grown.stepId })
+  ).structuredContent as { values: { mask: string; maskInvert: boolean } };
+  expect(outward.values).toMatchObject({ mask: 'rect', maskInvert: true });
   await agent.close();
 });
