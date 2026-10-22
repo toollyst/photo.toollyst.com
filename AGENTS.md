@@ -347,6 +347,7 @@ pnpm --filter @photo/desktop bench  # 토큰 벤치마크: Claude Code(claude -p
 - 새로고침 후 첫 화면이 최종 화면과 같아야 합니다. 깜빡임이나 레이아웃 튐도 버그로 봅니다.
 - 가장 좁은 레이아웃에서 라벨이 두 줄로 꺾이면 실패합니다(`apps/web/test-e2e/single-line.spec.ts`). 문구가 잘리면 실패합니다(`expectNoCutText`). hover, 선택, 추가로 항목이 덜컹거려도 실패합니다(`apps/web/test-e2e/layout-shift.spec.ts`의 `measureLayout`/`layoutChanges`). 새 행이나 컨트롤을 만들면 이 테스트가 지나가는지 확인합니다.
 - 버그를 고칠 때는 먼저 그 버그를 재현하는 테스트를 만들고, 고치기 전 코드에서 실패하는지 확인합니다.
+- **사진 하나에 맞춘 코드를 쓰지 않습니다**(사용자, 2026-10-21): 샘플이나 시험 사진을 통과시키려고 엔진·`doc`·`check`에 그 사진에 맞춘 규칙·상수를 넣지 않습니다. `check`가 짚은 것이 틀려 보이면 에이전트가 그 자리를 확대해 보고 레이어로 고치거나 본 것을 말하고, 코드는 빠진 능력을 일반적으로 더할 때만 바꿉니다.
 - 불안정한 테스트를 막기 위해 새 테스트는 `pnpm exec playwright test --repeat-each=3`으로 반복 실행해 봅니다.
 
 ## 커밋
