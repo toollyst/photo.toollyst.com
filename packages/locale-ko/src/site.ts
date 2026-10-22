@@ -411,19 +411,25 @@ export const site: Messages = {
   'Opening your shot: a narrow alley lit only by neon, most of it lost in the dark, the shadows full of grain.':
     '사진을 엽니다. 네온만 비추는 좁은 골목으로, 대부분이 어둠에 묻혀 있고 그림자에는 입자가 가득합니다.',
   'Clean the grain': '입자 걷어 내기',
-  'First the grain, before anything brightens it: the denoise model cleans the noise and the blocky compression out of the dark, keeping a little of the original grain so the street still looks like a photo.':
-    '밝게 하기 전에 먼저 입자부터 정리합니다. 노이즈 제거 모델이 어두운 곳의 노이즈와 압축 깍두기를 걷어 내되, 원래 입자를 조금 남겨 거리가 여전히 사진처럼 보이게 합니다.',
+  'First the grain, before anything brightens it: the denoise model takes the noise and the blocky compression out of the dark at 60%, so the rolled shutters and brick keep their texture and the street still looks like a photo.':
+    '밝게 하기 전에 먼저 입자부터 정리합니다. 노이즈 제거 모델이 어두운 곳의 노이즈와 압축 깍두기를 60%로 걷어 내어, 말린 셔터와 벽돌이 결을 지키고 거리가 여전히 사진처럼 보이게 합니다.',
   'Out of the dark': '어둠에서 꺼내기',
-  "Now the dark can come up: shadows lifted hard so the shutters, walls and pavement appear, the bright signs held back so they don't burn out, then the whole picture a stop brighter.":
-    '이제 어둠을 끌어올립니다. 셔터와 벽, 길바닥이 드러나도록 섀도를 크게 올리고, 밝은 간판은 날아가지 않게 눌러 둔 뒤, 사진 전체를 한 스톱 밝게 합니다.',
+  'Now the dark can come up: shadows lifted so the shutters, walls and pavement appear, the blacks held deep and the bright signs held back, then the whole picture a little brighter. Still a night.':
+    '이제 어둠을 끌어올립니다. 셔터와 벽, 길바닥이 드러나도록 섀도를 올리되 검정은 깊게, 밝은 간판은 눌러 두고, 사진 전체를 조금 밝게 합니다. 여전히 밤입니다.',
+  'The street and the right side': '길과 오른쪽',
+  'Looked again: the near pavement and the houses on the right were still sunk. A soft brush lifts their shadows by hand, only there, as a retoucher dodges.':
+    '다시 보니 가까운 길바닥과 오른쪽 집들이 아직 가라앉아 있습니다. 부드러운 브러시로 그곳의 섀도만 손으로 올립니다. 리터처가 닷지하듯이요.',
   'Make the neon glow': '네온 빛내기',
   'The neon should glow as it did on the night. A copy of the picture keeps only its brightest lights, blurred wide, and is screened back over the street: the signs bloom and spill colour onto the walls.':
     '네온은 그날 밤처럼 빛나야 합니다. 사진의 복사본에서 가장 밝은 빛만 남겨 넓게 흐리고, 거리 위에 스크린으로 다시 얹습니다. 간판이 번지며 벽에 색을 흘립니다.',
   'Night colour': '밤의 색',
-  "A colour grade for a night that still reads as night: blacks kept deep and blue-teal, the highlights pushed toward the neon's magenta, so the green and pink lights pull apart instead of muddying.":
-    '여전히 밤으로 보이는 컬러 그레이딩입니다. 검정은 깊은 청록으로 두고 하이라이트는 네온의 마젠타 쪽으로 밀어, 초록과 분홍 빛이 탁하게 섞이지 않고 서로 갈라지게 합니다.',
-  'A last look in numbers: the darkest parts still hold detail and nothing in the signs is burnt to white.':
-    '마지막으로 숫자로 봅니다. 가장 어두운 곳에도 디테일이 남아 있고, 간판의 어느 곳도 하얗게 날아가지 않았습니다.',
+  "A colour grade for a night that still reads as night: shadows a little deeper and blue-teal, the highlights pushed toward the neon's magenta, so the green and pink lights pull apart instead of muddying.":
+    '여전히 밤으로 보이는 컬러 그레이딩입니다. 섀도는 조금 더 깊은 청록으로, 하이라이트는 네온의 마젠타 쪽으로 밀어, 초록과 분홍 빛이 탁하게 섞이지 않고 서로 갈라지게 합니다.',
+  'Checked by its numbers: nothing is burnt to white and half the picture is still night-dark, as it should be. It flags rims along edges across much of the picture, most on the rolled shutter at the left and the balconies at the top right.':
+    '숫자로 확인했습니다. 하얗게 날아간 곳이 없고 사진의 절반은 밤답게 어둡습니다. 다만 사진 곳곳의 가장자리를 따라 테두리가 있다고 짚는데, 왼쪽의 말린 셔터와 오른쪽 위 발코니에 가장 많습니다.',
+  'Look closer': '가까이 보기',
+  "Zoomed in on the shutter and the balconies beside the photo as it came: what it counts are the shutter's own ridges, the wires and the sign's letters, brighter now. No new rim or fringe runs along any edge, so nothing to fix.":
+    '셔터와 발코니를 원래 사진과 나란히 확대해 봤습니다. 짚은 것은 셔터의 주름, 전선, 간판 글자가 밝아진 것입니다. 어느 가장자리에도 새 테두리나 번짐이 없으니 고칠 것이 없습니다.',
   'A film still from a road trip': '로드 트립의 영화 스틸',
   'Make this road trip snapshot look like a still from a film: wide cinema frame, a real film grade, grain, and an English subtitle line from the scene.':
     '이 로드 트립 스냅 사진을 영화의 한 장면처럼 만들어 주세요. 넓은 시네마 화면, 진짜 영화 같은 색 보정, 그레인, 그리고 그 장면의 영어 자막 한 줄도요.',

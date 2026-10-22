@@ -320,9 +320,10 @@ export const SAMPLES: readonly Sample[] = [
     request: msg(
       'This alley at night is our hero image for a travel campaign, but it came out dark and grainy. Rescue it: clean, bright enough to see the street, and the neon glowing like it did that night.',
     ),
-    width: 1080,
-    height: 720,
+    width: 2160,
+    height: 1440,
     widest: 1.5,
+    compare: true,
     steps: [
       {
         name: msg('Open the night shot'),
@@ -334,16 +335,23 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Clean the grain'),
         say: msg(
-          'First the grain, before anything brightens it: the denoise model cleans the noise and the blocky compression out of the dark, keeping a little of the original grain so the street still looks like a photo.',
+          'First the grain, before anything brightens it: the denoise model takes the noise and the blocky compression out of the dark at 60%, so the rolled shutters and brick keep their texture and the street still looks like a photo.',
         ),
         tool: 'add_layer · denoise',
       },
       {
         name: msg('Out of the dark'),
         say: msg(
-          "Now the dark can come up: shadows lifted hard so the shutters, walls and pavement appear, the bright signs held back so they don't burn out, then the whole picture a stop brighter.",
+          'Now the dark can come up: shadows lifted so the shutters, walls and pavement appear, the blacks held deep and the bright signs held back, then the whole picture a little brighter. Still a night.',
         ),
         tool: 'add_layer · tone, adjust',
+      },
+      {
+        name: msg('The street and the right side'),
+        say: msg(
+          'Looked again: the near pavement and the houses on the right were still sunk. A soft brush lifts their shadows by hand, only there, as a retoucher dodges.',
+        ),
+        tool: 'add_layer · tone',
       },
       {
         name: msg('Make the neon glow'),
@@ -355,16 +363,23 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Night colour'),
         say: msg(
-          "A colour grade for a night that still reads as night: blacks kept deep and blue-teal, the highlights pushed toward the neon's magenta, so the green and pink lights pull apart instead of muddying.",
+          "A colour grade for a night that still reads as night: shadows a little deeper and blue-teal, the highlights pushed toward the neon's magenta, so the green and pink lights pull apart instead of muddying.",
         ),
         tool: 'add_layer · color-grading',
       },
       {
         name: msg('Check the result'),
         say: msg(
-          'A last look in numbers: the darkest parts still hold detail and nothing in the signs is burnt to white.',
+          'Checked by its numbers: nothing is burnt to white and half the picture is still night-dark, as it should be. It flags rims along edges across much of the picture, most on the rolled shutter at the left and the balconies at the top right.',
         ),
         tool: 'check',
+      },
+      {
+        name: msg('Look closer'),
+        say: msg(
+          "Zoomed in on the shutter and the balconies beside the photo as it came: what it counts are the shutter's own ridges, the wires and the sign's letters, brighter now. No new rim or fringe runs along any edge, so nothing to fix.",
+        ),
+        tool: 'render_photo',
       },
     ],
   },
