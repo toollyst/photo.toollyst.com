@@ -1,12 +1,13 @@
 import { type KeptFile, keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { expect, stubFaceModel, test } from '../fixtures';
+import { callTool, expect, stubFaceModel, test } from '../fixtures';
 import {
   addLayer,
   box,
   call,
   colorsAt,
+  decode,
   near,
   newCanvas,
   start,
@@ -443,3 +444,78 @@ test('Select People takes the irises, the whites of the eyes and the teeth from 
   expect(near(mouth, [0x40, 0x18, 0x18], 12)).toBe(true);
   expect(near(skin, [0xc0, 0x80, 0x70], 12)).toBe(true);
 });
+
+for (const [width, height] of [
+  [1080, 8100],
+  [200, 1500],
+  [400, 300],
+]) {
+  test(`an object selected on an image layer masks it to that shape, ${width} × ${height} (RT-22)`, async ({
+    page,
+  }) => {
+    await standInMaskModels(page);
+    await keepModels(page, keptItem('objects'));
+    await start(page);
+    // The picture: green, cropped by a crop layer.
+    const picture = await newCanvas(page, 3000, 2000, '#00ff00');
+    await addLayer(page, 'layer:crop', {
+      area: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 },
+    });
+    await newCanvas(page, width, height, '#ffffff');
+    const image = await addLayer(page, 'layer:image', {
+      photos: [picture],
+      fit: 'contain',
+      placement: box(0.2, 0.2, 0.6, (0.6 * width) / height),
+    });
+    const xy = [0.2, 0.2, 0.8, 0.2 + (0.6 * width) / height];
+    await select(page, { kind: 'object', xy, layerId: image.stepId });
+    await call(page, 'selection', {
+      photoId: null,
+      action: 'mask',
+      ids: [image.stepId],
+      amount: null,
+      color: null,
+      refine: null,
+    });
+    const dy = (0.6 * width) / height;
+    // Down the middle of the ellipse: all green, no stripes.
+    const middle = await colorsAt(
+      page,
+      [0.3, 0.4, 0.5, 0.6, 0.7].map((t): [number, number] => [
+        0.5,
+        0.2 + dy * t,
+      ]),
+    );
+    for (const color of middle) expect(near(color, GREEN, 12)).toBe(true);
+    // Its corner, outside the ellipse, masked away.
+    const [corner] = await colorsAt(page, [[0.22, 0.2 + dy * 0.02]]);
+    expect(near(corner, WHITE, 12)).toBe(true);
+    // And as an agent looks at it, small.
+    const looked = await callTool(
+      page,
+      'render_photo',
+      { photoId: null, longestSide: null, region: null, channel: null },
+      'ask',
+    );
+    const [shown] = looked.content as unknown as {
+      data: string;
+      mimeType: string;
+    }[];
+    const { pixels } = await decode(
+      page,
+      { base64: shown.data, mimeType: shown.mimeType },
+      [
+        ...[0.3, 0.4, 0.5, 0.6, 0.7].map((t): [number, number] => [
+          0.5,
+          0.2 + dy * t,
+        ]),
+        [0.22, 0.2 + dy * 0.02],
+      ],
+    );
+    const small = pixels.map((pixel) => pixel.slice(0, 3));
+    for (const color of small.slice(0, 5)) {
+      expect(near(color, GREEN, 24)).toBe(true);
+    }
+    expect(near(small[5], WHITE, 24)).toBe(true);
+  });
+}
