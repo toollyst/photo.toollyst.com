@@ -14,6 +14,7 @@ import {
   clipSourceId,
   clipTo,
   copyFlow,
+  cropToSelectionFlow,
   deleteChannel,
   type Edit,
   eraseFlow,
@@ -568,7 +569,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
       name: 'selection',
       title: 'Edit the selection',
       description:
-        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine). These six only in `box` if given (refine a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
+        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine). These six only in `box` if given (refine a roof edge small, a tree line large), and on a layer’s live mask if `layer`; transform: Transform Selection, its edge not its pixels (transform); invert, deselect; crop: Image › Crop, the canvas cut to the box round it (layers stay); mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -581,6 +582,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               'transform',
               'invert',
               'deselect',
+              'crop',
               'mask',
               'fill',
               'stroke',
@@ -735,6 +737,15 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             return edit(context, photo.id, invertArea);
           case 'deselect':
             return edit(context, photo.id, clearArea);
+          case 'crop': {
+            const ready = preparedOr(
+              await cropToSelectionFlow(document, ports),
+              () => 'There is no selection, or it covers all of the canvas.',
+            );
+            return edit(context, photo.id, ready.make, (_after, made) => ({
+              stepId: made.result,
+            }));
+          }
           case 'mask': {
             if (!ids) throw new Error('Give the layers to mask (ids).');
             const ready = preparedOr(await maskFlow(document, ids, ports), say);

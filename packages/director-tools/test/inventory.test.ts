@@ -584,6 +584,11 @@ const CAPABILITIES: {
     names: ['"generate"', 'prompt', 'count'],
   },
   {
+    what: 'Image › Crop: the canvas cut to the selection',
+    tool: 'selection',
+    names: ['"crop"'],
+  },
+  {
     what: "Generate Image's Reference Image: open photos it follows",
     tool: 'retouch',
     names: ['references'],

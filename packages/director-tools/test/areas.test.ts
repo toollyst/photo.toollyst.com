@@ -274,6 +274,31 @@ describe('using the selection', () => {
     expect(window.areas[0].job.parts[0].shape.kind).toBe('subject');
   });
 
+  test('crops the canvas to the selection, the selection kept on what it was on', async () => {
+    const { window, call } = await setUp();
+    await expect(call('selection', { ...USE, action: 'crop' })).rejects.toThrow(
+      'There is no selection',
+    );
+    await call('select_area', {
+      ...SELECT,
+      kind: 'rect',
+      how: 'replace',
+      xy: [0.25, 0.5, 0.5, 0.25],
+    });
+    const cropped = await call('selection', { ...USE, action: 'crop' });
+    expect(cropped.data).toMatchObject({ changed: true, did: 'Crop' });
+    const now = documentOf(window);
+    const crop = now?.steps.find((step) => step.id === cropped.data.stepId);
+    expect(crop?.values).toMatchObject({
+      area: { x: 0.25, y: 0.5, width: 0.5, height: 0.25 },
+      aspect: 'free',
+    });
+    expect(now?.area?.parts[0].shape).toEqual({
+      kind: 'rect',
+      rect: { x: 0, y: 0, width: 1, height: 1 },
+    });
+  });
+
   test('selects the sky, people and their parts, an object and a range of depth', async () => {
     const { window, call } = await setUp();
     const select = (args: JsonObject) =>
