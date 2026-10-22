@@ -23,7 +23,7 @@ import { addAsset, forgetAssets, setAssetOrigin } from '../model/assets';
 import { photoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey } from './frame';
-import { generateForPhoto } from './generate';
+import { type GenerateProgress, generateForPhoto } from './generate';
 import { documentPixels } from './render-steps';
 
 /** The long side, in pixels, of the copy faces are looked for on. */
@@ -76,9 +76,13 @@ export async function areaPixels(
  * the render worker to draw pixels on the photo as it is computed now (and
  * to trace them), the face model on the picture under the layers (or on
  * the photo as opened). The editor's features and the agent's tools
- * (editor-ai) use the same.
+ * (editor-ai) use the same. `progress`: told how a slow port (the
+ * generator) is going.
  */
-export function photoPorts(photoId: string): PhotoPorts {
+export function photoPorts(
+  photoId: string,
+  { progress }: { progress?: GenerateProgress } = {},
+): PhotoPorts {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   const computed = () => usePhotoStore.getState().computePhoto(photoId);
@@ -138,7 +142,7 @@ export function photoPorts(photoId: string): PhotoPorts {
       return findPeople(bitmap);
     },
     // The app's generator (the desktop app's), when it has one.
-    generate: (job) => generateForPhoto(photoId, job),
+    generate: (job) => generateForPhoto(photoId, job, progress),
     async trace(job, settings) {
       await computed();
       // The worker traces the photo's pixels, so it must have it open.
