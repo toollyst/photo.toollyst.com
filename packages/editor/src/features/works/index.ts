@@ -9,6 +9,12 @@ export {
   saveDevelopPreset,
 } from './model/develop-presets';
 export {
+  broaderOf,
+  keywordList,
+  removeLibraryKeyword,
+  setLibraryKeyword,
+} from './model/keywords';
+export {
   changePhotoInfo,
   collectionPhotos,
   collectPhotos,
@@ -33,6 +39,14 @@ export {
   forgetWork,
   setWorksKept,
 } from './model/manage';
+export {
+  applyMetadataPreset,
+  keepMetadataPresets,
+  metadataPreset,
+  metadataPresets,
+  removeMetadataPreset,
+  saveMetadataPreset,
+} from './model/metadata-presets';
 export {
   findPeopleInPhotos,
   forgetPerson,

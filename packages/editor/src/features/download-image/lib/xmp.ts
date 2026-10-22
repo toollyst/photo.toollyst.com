@@ -1,11 +1,17 @@
-import type { PhotoInfo } from '@photo/doc';
+import {
+  exportedKeywords,
+  type KeywordEntry,
+  type PhotoInfo,
+} from '@photo/doc';
 
 import { crc32 } from '../../../shared/lib/zip';
 
 /*
  * What the person said about a photo, carried in the file it exports as
  * Lightroom does: title, caption, creator, copyright and keywords as XMP
- * (Dublin Core) in a JPEG's APP1 segment or a PNG's iTXt chunk. Only what
+ * (Dublin Core) in a JPEG's APP1 segment or a PNG's iTXt chunk, the
+ * keywords with what the Keyword List puts them under and their synonyms,
+ * and their paths as Lightroom's hierarchical subject. Only what
  * they wrote; never the camera, date or place (exports leave those out).
  * Other formats are saved as they are.
  */
@@ -20,27 +26,39 @@ const escapeXml = (text: string) =>
 const alt = (name: string, text: string) =>
   `<dc:${name}><rdf:Alt><rdf:li xml:lang="x-default">${escapeXml(text)}</rdf:li></rdf:Alt></dc:${name}>`;
 
-const list = (name: string, kind: 'Seq' | 'Bag', items: string[]) =>
-  `<dc:${name}><rdf:${kind}>${items
+const list = (
+  name: string,
+  kind: 'Seq' | 'Bag',
+  items: string[],
+  space = 'dc',
+) =>
+  `<${space}:${name}><rdf:${kind}>${items
     .map((item) => `<rdf:li>${escapeXml(item)}</rdf:li>`)
-    .join('')}</rdf:${kind}></dc:${name}>`;
+    .join('')}</rdf:${kind}></${space}:${name}>`;
 
 /** The XMP packet for what was said; null when nothing a file carries was. */
-export function xmpPacket(info: PhotoInfo | undefined): string | null {
+export function xmpPacket(
+  info: PhotoInfo | undefined,
+  keywordList: readonly KeywordEntry[] = [],
+): string | null {
   if (!info) return null;
+  const { subjects, paths } = exportedKeywords(keywordList, info.keywords);
   const parts = [
     info.title && alt('title', info.title),
     info.caption && alt('description', info.caption),
     info.creator && list('creator', 'Seq', [info.creator]),
     info.copyright && alt('rights', info.copyright),
-    info.keywords.length > 0 && list('subject', 'Bag', info.keywords),
+    subjects.length > 0 && list('subject', 'Bag', subjects),
+    paths.length > 0 && list('hierarchicalSubject', 'Bag', paths, 'lr'),
   ].filter(Boolean);
   if (!parts.length) return null;
   return [
     '<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>',
     '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
     '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">',
-    '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">',
+    `<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"${
+      paths.length ? ' xmlns:lr="http://ns.adobe.com/lightroom/1.0/"' : ''
+    }>`,
     ...parts,
     '</rdf:Description></rdf:RDF></x:xmpmeta>',
     '<?xpacket end="w"?>',
@@ -110,8 +128,9 @@ async function intoPng(
 export async function withInfo(
   blob: Blob,
   info: PhotoInfo | undefined,
+  keywordList: readonly KeywordEntry[] = [],
 ): Promise<Blob> {
-  const packet = xmpPacket(info);
+  const packet = xmpPacket(info, keywordList);
   if (!packet) return blob;
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const xmp = new TextEncoder().encode(packet);

@@ -72,8 +72,10 @@ import {
   type GuideLayout,
   getFeature,
   guidesFromLayers,
+  type InfoChange,
   importDataSets,
   isLiquifyStep,
+  type KeywordChange,
   LIQUIFY_TOOL,
   type LibraryKind,
   type LineToolInput,
@@ -352,6 +354,7 @@ import {
 import { reshapeBody } from '../../../features/reshape-body';
 import { reshapeFace } from '../../../features/reshape-face';
 import { historyBrush } from '../../../features/snapshots';
+import { photoSpots } from '../../../features/spots';
 import {
   autoPhotoSettings,
   matchTotalExposures,
@@ -359,6 +362,7 @@ import {
 } from '../../../features/sync-settings';
 import { transformAgain } from '../../../features/transform-again';
 import {
+  applyMetadataPreset,
   applyPresetTo,
   cullLibraryPhotos,
   editCaptureTime,
@@ -367,9 +371,13 @@ import {
   mergePeoplePersons,
   nameFacesAs,
   removeDevelopPreset,
+  removeLibraryKeyword,
+  removeMetadataPreset,
   removePeopleFaces,
   renamePeoplePerson,
   saveDevelopPreset,
+  saveMetadataPreset,
+  setLibraryKeyword,
   unnamePeopleFaces,
 } from '../../../features/works';
 
@@ -512,6 +520,15 @@ export type FeatureInputs = {
     | { rename: { person: string; name: string } }
     | { merge: { from: string[]; into: string } }
     | { forget: string };
+  /** Lightroom's metadata presets: what is often said kept by name, taken away, or said of photos (this one with none). */
+  'metadata-presets':
+    | { save: { name: string; change: InfoChange } }
+    | { remove: string }
+    | { apply: { name: string; ids?: string[] } };
+  /** Lightroom's Keyword List: a keyword put under another, given synonyms, kept private or renamed; or taken out. */
+  'keyword-list':
+    | { set: { name: string; change: KeywordChange } }
+    | { remove: string };
   /** Lightroom's Edit Capture Time on photos (this one with none), in order. */
   'capture-time': { ids?: string[]; change: CaptureTimeChange };
   /** Camera RAW's settings; what is left out stays. */
@@ -843,6 +860,8 @@ export type FeatureInputs = {
   'invert-area': undefined;
   'crop-to-selection': undefined;
   'history-brush': { snapshotId?: string; strokes: Stroke[] };
+  /** Lightroom's Visualize Spots: the specks in even parts, at a sensitivity 0–100 (50). */
+  'visualize-spots': { sensitivity?: number; most?: number } | undefined;
   deselect: undefined;
   'record-measurements': undefined;
   align: { how: Alignment; options?: AlignOptions };
@@ -1073,6 +1092,17 @@ const RUNNERS: Runners = {
     }
     return forgetPerson(input.forget);
   },
+  'metadata-presets': ({ photo }, input) => {
+    if ('save' in input) {
+      return saveMetadataPreset(input.save.name, input.save.change);
+    }
+    if ('remove' in input) return removeMetadataPreset(input.remove);
+    return applyMetadataPreset(input.apply.name, input.apply.ids ?? [photo.id]);
+  },
+  'keyword-list': (_target, input) =>
+    'set' in input
+      ? setLibraryKeyword(input.set.name, input.set.change)
+      : removeLibraryKeyword(input.remove),
   'capture-time': ({ photo }, { ids, change }) =>
     editCaptureTime(ids ?? [photo.id], change),
   'camera-raw': ({ photo }, input) => developRawPhoto(photo.id, input),
@@ -1582,6 +1612,7 @@ const RUNNERS: Runners = {
   'invert-area': ({ photo }) => invertSelection(photo.id),
   'crop-to-selection': ({ photo }) => cropToSelection(photo.id),
   'history-brush': ({ photo }, input) => historyBrush(photo.id, input),
+  'visualize-spots': ({ photo }, input) => photoSpots(photo.id, input),
   deselect: ({ photo }) => deselect(photo.id),
   'record-measurements': ({ photo }) => measureSelection(photo.id),
   align: (context, { how, options }) => {

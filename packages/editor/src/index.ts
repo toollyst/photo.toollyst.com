@@ -274,6 +274,7 @@ export {
   restorePhotoSnapshot,
   takePhotoSnapshot,
 } from './features/snapshots';
+export { photoSpots, spotView } from './features/spots';
 export {
   KnobForm,
   ToolForm,
@@ -306,8 +307,10 @@ export {
 // file's metadata, finding photos, collections, stacks, virtual copies,
 // settings synced into works that aren't open, People view. No screen yet.
 export {
+  applyMetadataPreset,
   applyPresetTo,
   autoStackPhotos,
+  broaderOf,
   changePhotoInfo,
   collectionPhotos,
   collectPhotos,
@@ -323,11 +326,15 @@ export {
   geotagPhotos,
   keepCollections,
   keepDevelopPresets,
+  keepMetadataPresets,
   keepPeople,
   keepStacks,
+  keywordList,
   type LibraryPhoto,
   labelPhotos,
   libraryPhotos,
+  metadataPreset,
+  metadataPresets,
   moveToStackTop,
   noteEditedBy,
   peopleByPhoto,
@@ -339,7 +346,11 @@ export {
   readForCulling,
   removeCollection,
   removeFromStack,
+  removeLibraryKeyword,
+  removeMetadataPreset,
   renameCollection,
+  saveMetadataPreset,
+  setLibraryKeyword,
   setSmartCollection,
   stackedPhotos,
   stackPhotos,

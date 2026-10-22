@@ -50,6 +50,31 @@ describe('what was said, in the exported file', () => {
     expect(readFileMetadata(png)).toEqual(said);
   });
 
+  it('says the parents and synonyms the Keyword List gives, and the paths', async () => {
+    const list = [
+      { name: 'Paris', parent: 'Europe', synonyms: ['City of Light'] },
+      { name: 'Europe' },
+      { name: 'Family', private: true },
+    ];
+    const info = { ...NO_INFO, keywords: ['Paris', 'Family'] };
+    const packet = xmpPacket(info, list) ?? '';
+    expect(packet).toContain(
+      '<dc:subject><rdf:Bag><rdf:li>Europe</rdf:li><rdf:li>Paris</rdf:li><rdf:li>City of Light</rdf:li></rdf:Bag></dc:subject>',
+    );
+    expect(packet).toContain(
+      '<lr:hierarchicalSubject><rdf:Bag><rdf:li>Europe|Paris</rdf:li></rdf:Bag></lr:hierarchicalSubject>',
+    );
+    expect(packet).toContain('xmlns:lr="http://ns.adobe.com/lightroom/1.0/"');
+    const jpeg = await withInfo(
+      new Blob([JPEG], { type: 'image/jpeg' }),
+      info,
+      list,
+    );
+    expect(readFileMetadata(await bytesOf(jpeg))).toEqual({
+      keywords: ['Europe', 'Paris', 'City of Light'],
+    });
+  });
+
   it('leaves a file as it is when nothing a file carries was said', async () => {
     const blob = new Blob([JPEG], { type: 'image/jpeg' });
     expect(await withInfo(blob, { ...NO_INFO, rating: 3 })).toBe(blob);

@@ -1,6 +1,7 @@
 import { animationOf, timelineOf } from '@photo/doc';
 import { pdfxFor, renderEngine, withDensity } from '@photo/engine';
 import { outputOf, projectFile, usePhotoStore } from '../../../entities/photo';
+import { loadKeywordList } from '../../../entities/work';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
 import { createZip } from '../../../shared/lib/zip';
@@ -182,9 +183,10 @@ export async function exportedFile(
   }
   // What the person said about it goes in each file (XMP), as Lightroom
   // does, and its resolution, as Photoshop's Image Size.
+  const keywordList = await loadKeywordList();
   const finished = async (blob: Blob) =>
     withResolution(
-      await withInfo(blob, latest.photo.info),
+      await withInfo(blob, latest.photo.info, keywordList),
       latest.photo.layout?.ppi,
     );
   const tiles = latest.results?.tiles ?? [];

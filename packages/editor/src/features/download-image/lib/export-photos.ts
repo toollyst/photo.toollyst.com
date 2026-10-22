@@ -29,7 +29,7 @@ import {
   renderStepsFiles,
   usePhotoStore,
 } from '../../../entities/photo';
-import { readWorkRecordOf } from '../../../entities/work';
+import { loadKeywordList, readWorkRecordOf } from '../../../entities/work';
 import { translate } from '../../../shared/i18n';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
@@ -201,6 +201,7 @@ async function filesOf(
         await withInfo(
           await withProfile(file.blob, exportColorSpace(each, own), each.ppi),
           exportedInfo(photo.info, each.metadata),
+          await loadKeywordList(),
         ),
         each.ppi,
       );

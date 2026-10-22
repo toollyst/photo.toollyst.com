@@ -1,8 +1,10 @@
 import {
   type Collection,
+  type KeywordEntry,
   type PeopleIndex,
   type PhotoStack,
   readCollections,
+  readKeywordList,
   readPeople,
   readSnapshots,
   readStacks,
@@ -150,6 +152,20 @@ export const readWorkStacks = async (): Promise<PhotoStack[]> =>
 
 export const writeWorkStacks = (stacks: readonly PhotoStack[]) =>
   files().write(STACKS, JSON.stringify(stacks));
+
+/*
+ * The Keyword List (Lightroom's): keywords under others, their synonyms,
+ * and which stay out of exports; the photos keep their own words:
+ *   library/keywords.json
+ */
+
+const KEYWORDS = 'library/keywords.json';
+
+export const readWorkKeywords = async (): Promise<KeywordEntry[]> =>
+  readKeywordList(await readJson(KEYWORDS));
+
+export const writeWorkKeywords = (list: readonly KeywordEntry[]) =>
+  files().write(KEYWORDS, JSON.stringify(list));
 
 /*
  * People (Lightroom's People view): the faces found in the photos, by work

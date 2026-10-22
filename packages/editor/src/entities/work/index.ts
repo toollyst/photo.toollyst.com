@@ -26,6 +26,11 @@ export {
   saveCollections,
   useCollectionsStore,
 } from './model/collections';
+export {
+  loadKeywordList,
+  saveKeywordList,
+  useKeywordListStore,
+} from './model/keywords';
 export { loadPeople, savePeople, usePeopleStore } from './model/people';
 export { loadStacks, saveStacks, useStacksStore } from './model/stacks';
 export {

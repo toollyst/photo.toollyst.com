@@ -1,5 +1,6 @@
 import {
   addCollection,
+  broaderKeywords,
   type CaptureTimeChange,
   type Collection,
   type ColorLabel,
@@ -35,6 +36,7 @@ import {
 } from '../../../entities/photo';
 import {
   loadCollections,
+  loadKeywordList,
   loadPeople,
   loadWorks,
   putWork,
@@ -123,8 +125,13 @@ export async function libraryPhotos(): Promise<LibraryPhoto[]> {
     )),
   ];
   const people = await loadPeople();
+  const keywords = await loadKeywordList();
   return listed
-    .map((item) => ({ ...item, people: peopleIn(people, item.id) }))
+    .map((item) => ({
+      ...item,
+      people: peopleIn(people, item.id),
+      broader: broaderKeywords(keywords, item.info.keywords),
+    }))
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
