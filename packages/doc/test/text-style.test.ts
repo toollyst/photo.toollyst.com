@@ -7,6 +7,7 @@ import {
   setTabStops,
   styleParagraphs,
   styleText,
+  touchType,
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
 
@@ -103,5 +104,56 @@ describe('styles on parts of a text', () => {
     expect(runsOf(more, id)).toEqual([{ start: 5, end: 11, underline: true }]);
     // Not a text step: nothing.
     expect(editText(photo, 'nope', 0, 0, 'x')).toBe(null);
+  });
+});
+
+describe('Touch Type', () => {
+  const { photo, id } = layered(EMPTY, 'layer:text', {
+    values: { text: 'Sale', position: 'free' },
+  });
+
+  test('moves, scales and turns one letter, adding to what it has', () => {
+    const once = touchType(photo, id, 1, {
+      move: { x: 10, y: -5 },
+      scale: 150,
+      rotate: 30,
+    });
+    expect(once?.label).toBe('Touch Type');
+    const touched = after(photo, once);
+    expect(runsOf(touched, id)).toEqual([
+      {
+        start: 1,
+        end: 2,
+        nudge: 10,
+        baselineShift: -5,
+        scale: 150,
+        rotation: 30,
+      },
+    ]);
+    // Again: the move adds, the scale multiplies, the turn stays within a half turn.
+    const twice = after(
+      touched,
+      touchType(touched, id, 1, {
+        move: { x: 10, y: 0 },
+        scale: 200,
+        rotate: 170,
+      }),
+    );
+    expect(runsOf(twice, id)).toEqual([
+      {
+        start: 1,
+        end: 2,
+        nudge: 20,
+        baselineShift: -5,
+        scale: 300,
+        rotation: -160,
+      },
+    ]);
+  });
+
+  test('does nothing past the text, or when nothing changes', () => {
+    expect(touchType(photo, id, 4, { rotate: 10 })).toBe(null);
+    expect(touchType(photo, id, 0, { rotate: 0 })).toBe(null);
+    expect(touchType(photo, 'none', 0, { rotate: 10 })).toBe(null);
   });
 });

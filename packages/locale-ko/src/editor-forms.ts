@@ -171,6 +171,7 @@ export const editorForms: Messages = {
   'Faux italic': '가짜 기울임꼴',
   'Superscript or subscript': '위·아래 첨자',
   'Character rotation': '문자 회전',
+  'Touch Type move': '문자 손질 이동',
   'No break': '분리 안 함',
   Ligatures: '합자',
   Figures: '숫자',

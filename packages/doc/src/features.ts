@@ -1125,6 +1125,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'touch-type',
+    name: 'Touch Type',
+    description:
+      'Moves, scales or turns one letter as if it were a shape, the letters after it staying where they are; the text stays text.',
+    on: 'text',
+    group: 'type',
+    use: 'stage',
+  },
+  {
     id: 'text-effects',
     name: 'Effects',
     description:

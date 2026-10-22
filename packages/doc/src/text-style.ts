@@ -145,6 +145,51 @@ export function styleText(
   return withValues(photo, step, { runs }, 'Character settings');
 }
 
+/**
+ * Illustrator's Touch Type on one letter: moved along the line and up
+ * (`move`, % of its size; the letters after it stay), scaled (`scale`, %
+ * of its size now) and turned (`rotate`, degrees counterclockwise), each
+ * added to what the letter has. Null when the step is not text, there is
+ * no such letter, or nothing changes.
+ */
+export function touchType(
+  photo: PhotoDocument,
+  stepId: string,
+  letter: number,
+  touch: { move?: { x: number; y: number }; scale?: number; rotate?: number },
+): Edit<true> | null {
+  const step = textStep(photo, stepId);
+  if (!step || letter < 0 || letter >= lettersOf(step).length) return null;
+  const own: CharacterStyle =
+    runsOf(step).find((run) => run.start <= letter && letter < run.end) ?? {};
+  const style: StyleChange<CharacterStyle> = {};
+  type Touched = 'nudge' | 'baselineShift' | 'scale' | 'rotation';
+  // Back at the layer's value, the setting comes off the letter.
+  const put = (key: Touched, base: number, value: number) => {
+    if (value !== (own[key] ?? base))
+      style[key] = value === base ? null : value;
+  };
+  if (touch.move) {
+    put('nudge', 0, (own.nudge ?? 0) + touch.move.x);
+    put('baselineShift', 0, (own.baselineShift ?? 0) + touch.move.y);
+  }
+  if (touch.scale !== undefined) {
+    put('scale', 100, ((own.scale ?? 100) * touch.scale) / 100);
+  }
+  if (touch.rotate !== undefined) {
+    // Within a half turn either way, as Illustrator shows it.
+    const turned = (own.rotation ?? 0) + touch.rotate;
+    put('rotation', 0, ((((turned + 180) % 360) + 360) % 360) - 180);
+  }
+  const edit = styleText(
+    photo,
+    stepId,
+    [{ start: letter, end: letter + 1 }],
+    style,
+  );
+  return edit && { ...edit, label: 'Touch Type' };
+}
+
 /** The letter ranges of a text's paragraphs, each with the line break after it. */
 function paragraphRanges(letters: string[]): { start: number; end: number }[] {
   const out: { start: number; end: number }[] = [];

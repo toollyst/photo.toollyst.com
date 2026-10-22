@@ -223,6 +223,9 @@ export const features: Messages = {
   'The same line with fewer points.': '같은 선을 더 적은 점으로 만듭니다.',
   'Every point smooth, the line flowing through them.':
     '모든 점을 부드럽게 하여 선이 매끄럽게 지나게 합니다.',
+  'Touch Type': '문자 손질',
+  'Moves, scales or turns one letter as if it were a shape, the letters after it staying where they are; the text stays text.':
+    '글자 하나를 도형처럼 옮기고 키우고 돌립니다. 뒤의 글자는 제자리에 있고 글자 레이어 그대로입니다.',
   'Tab stops': '탭 정지',
   Words: '낱말',
   'Find and replace': '찾기 및 바꾸기',

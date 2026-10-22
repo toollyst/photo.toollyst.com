@@ -577,6 +577,7 @@ const RUN_LABELS: [keyof RunStyle, string][] = [
   ['italic', msg('Faux italic')],
   ['script', msg('Superscript or subscript')],
   ['rotation', msg('Character rotation')],
+  ['nudge', msg('Touch Type move')],
   ['ligatures', msg('Ligatures')],
   ['figures', msg('Figures')],
   ['alternates', msg('Alternates')],

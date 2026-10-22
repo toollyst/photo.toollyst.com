@@ -181,6 +181,7 @@ import {
   type TransitionChange,
   type TrimMarks,
   threadText,
+  touchType,
   transformEach,
   unlinkGraphicStyle,
   unthreadText,
@@ -633,6 +634,13 @@ export type FeatureInputs = {
   };
   /** Tab stops (none takes them off), on the text or `paragraphs` of it (by number, from 0). */
   'tab-stops': { stops: TabStop[]; paragraphs?: number[] };
+  /** One letter (from 0) moved (% of its size, along and up), scaled (%) and turned (° counterclockwise). */
+  'touch-type': {
+    letter: number;
+    move?: { x: number; y: number };
+    scale?: number;
+    rotate?: number;
+  };
   'expand-appearance': undefined;
   /** Points across and down (4 by default), and a white highlight to the middle or the edges. */
   'create-gradient-mesh':
@@ -1306,6 +1314,10 @@ const RUNNERS: Runners = {
   'tab-stops': (context, { stops, paragraphs }) =>
     edit(context.photo.id, (now) =>
       setTabStops(now, stepOf(context, 'text'), stops, paragraphs),
+    ),
+  'touch-type': (context, { letter, ...touch }) =>
+    edit(context.photo.id, (now) =>
+      touchType(now, stepOf(context, 'text'), letter, touch),
     ),
   'text-effects': (context, change) =>
     changeEffects(context.photo.id, stepOf(context, 'text'), change),
