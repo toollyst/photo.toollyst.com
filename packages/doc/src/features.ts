@@ -1463,7 +1463,7 @@ const EDITS: readonly Feature[] = [
     id: 'generative-fill',
     name: 'Generative fill',
     description:
-      'Fills the selection with what the device’s model makes from words, on a layer of its own; without a selection, a picture made from the words.',
+      'Fills the selection with what the device’s model makes from words, on a layer of its own; without a selection, a picture made from the words. It can follow other open photos (Reference Image).',
     on: 'photo',
     group: 'retouch',
     use: 'bar',

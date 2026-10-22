@@ -496,8 +496,8 @@ export const features: Messages = {
     '피사체는 그대로 두고 나머지를 이 기기의 모델이 말로 새로 만듭니다. 자기 레이어에 들어갑니다.',
   'Grows the canvas around the picture and fills the new space with what the device’s model makes, on a layer of its own.':
     '그림 둘레로 캔버스를 키우고, 새 자리를 이 기기의 모델이 만든 것으로 채웁니다. 자기 레이어에 들어갑니다.',
-  'Fills the selection with what the device’s model makes from words, on a layer of its own; without a selection, a picture made from the words.':
-    '선택 영역을 이 기기의 모델이 말로 만든 것으로 채워 따로 레이어에 둡니다. 선택이 없으면 말로 그림을 만듭니다.',
+  'Fills the selection with what the device’s model makes from words, on a layer of its own; without a selection, a picture made from the words. It can follow other open photos (Reference Image).':
+    '선택 영역을 이 기기의 모델이 말로 만든 것으로 채워 따로 레이어에 둡니다. 선택이 없으면 말로 그림을 만듭니다. 다른 열린 사진을 참고하게 할 수 있습니다(참조 이미지).',
   'Makes more variations of a generated layer in the same place, or shows another one it has.':
     '생성된 레이어의 변형을 같은 자리에 더 만들거나, 가진 다른 변형을 보여 줍니다.',
 };

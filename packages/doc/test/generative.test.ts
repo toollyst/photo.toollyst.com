@@ -129,6 +129,34 @@ describe('generative fill', () => {
     expect(pickVariant(now, id, 4)).toBeNull();
   });
 
+  it('shows the model the reference photos given, each once and at most four, keeping none on the layer', async () => {
+    const { ports, asked } = portsFor();
+    const { edit, now } = await fill(
+      EMPTY,
+      {
+        prompt: 'a kite like this',
+        seed: 1,
+        references: ['p-1', 'p-2', 'p-1', '', 'p-3', 'p-4', 'p-5'],
+      },
+      ports,
+    );
+    expect(asked[0].references).toEqual(['p-1', 'p-2', 'p-3', 'p-4']);
+    const step = now.steps.find((each) => each.id === edit?.result);
+    expect(JSON.stringify(step?.values)).not.toContain('p-1');
+    // More variations: given again.
+    const more = portsFor(['v-3']);
+    await fill(
+      now,
+      { prompt: '', seed: 2, stepId: edit?.result, references: ['p-2'] },
+      more.ports,
+    );
+    expect(more.asked[0].references).toEqual(['p-2']);
+    // None given: none asked.
+    const plain = portsFor();
+    await fill(EMPTY, { prompt: 'x', seed: 1 }, plain.ports);
+    expect(plain.asked[0]).not.toHaveProperty('references');
+  });
+
   it('says so where the app has no generator', async () => {
     const { ports } = portsFor();
     expect(
@@ -177,14 +205,21 @@ describe('generative expand', () => {
     expect(flow.assets).toEqual(['v-1']);
   });
 
-  it('takes the words given', async () => {
+  it('takes the words and reference photos given', async () => {
     const { ports, asked } = portsFor();
     await generativeExpandFlow(
       EMPTY,
-      { prompt: ' a beach ', seed: 1, width: 1000, height: 800 },
+      {
+        prompt: ' a beach ',
+        seed: 1,
+        width: 1000,
+        height: 800,
+        references: ['p-1'],
+      },
       ports,
     );
     expect(asked[0].prompt).toBe('a beach');
+    expect(asked[0].references).toEqual(['p-1']);
   });
 
   it('has nothing to do when the canvas does not grow', async () => {
@@ -208,10 +243,11 @@ describe('generate background', () => {
     const { ports, asked } = portsFor(['v-1']);
     const flow = await generateBackgroundFlow(
       photo,
-      { prompt: 'a beach', seed: 5 },
+      { prompt: 'a beach', seed: 5, references: ['p-1'] },
       ports,
     );
     if (isFlowProblem(flow)) throw new Error(flow.problem);
+    expect(asked[0].references).toEqual(['p-1']);
     // The model is shown where: the subject, inverted.
     expect(asked[0].mask).toMatchObject({
       invert: true,

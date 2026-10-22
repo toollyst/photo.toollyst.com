@@ -34,6 +34,21 @@ export type GenerateInput = {
   count?: number;
   /** A Generated layer to make more variations of, in its own part and mask. */
   stepId?: string;
+  /**
+   * Photoshop's Reference Image: open photos (ids, up to 4) whose look and
+   * content what is made follows, shown to the model as they are now. Not
+   * kept on the layer (no copy of them): given again for more variations.
+   */
+  references?: readonly string[];
+};
+
+/** Most reference pictures the model is shown. */
+const MOST_REFERENCES = 4;
+
+/** The references a job takes: each once, the first few. */
+const referencesOf = (input: Pick<GenerateInput, 'references'>) => {
+  const ids = [...new Set((input.references ?? []).filter(Boolean))];
+  return ids.length ? { references: ids.slice(0, MOST_REFERENCES) } : {};
 };
 
 const placementOf = (box: Rect) => ({ ...box, rotation: 0 });
@@ -84,6 +99,7 @@ export async function generativeFillFlow(
       mask,
       under,
       box: placement,
+      ...referencesOf(input),
     });
     if ('problem' in made) return made;
     return {
@@ -100,6 +116,7 @@ export async function generativeFillFlow(
     seed: input.seed,
     mask: photo.area ? areaJob(photo) : null,
     under: photo,
+    ...referencesOf(input),
   });
   if ('problem' in made) return made;
   return {
@@ -170,6 +187,7 @@ export async function generativeExpandFlow(
       prompt: input.prompt.trim() || EXPAND_WORDS,
       seed: input.seed,
       count: input.count,
+      references: input.references,
     },
     { ...ports, frame: resized.result },
   );
@@ -210,7 +228,12 @@ export async function generateBackgroundFlow(
   const around = { ...subject, invert: true };
   const fill = await generativeFillFlow(
     { ...photo, area: around },
-    { prompt: input.prompt, seed: input.seed, count: input.count },
+    {
+      prompt: input.prompt,
+      seed: input.seed,
+      count: input.count,
+      references: input.references,
+    },
     ports,
   );
   if ('problem' in fill) return fill;

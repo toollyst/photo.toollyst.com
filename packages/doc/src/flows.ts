@@ -141,6 +141,8 @@ export type GenerateJob = {
   under: Pick<PhotoDocument, 'steps' | 'groups'>;
   /** The part (0–1 of the picture) to show it, when it is already set. */
   box?: Rect | null;
+  /** Open photos (ids) shown to the model as they are now, for what is made to follow. */
+  references?: readonly string[];
 };
 
 /** What the window made: the part (0–1 of the picture) and its variations (assets). */
