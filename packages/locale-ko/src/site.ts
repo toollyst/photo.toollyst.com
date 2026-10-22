@@ -239,29 +239,31 @@ export const site: Messages = {
   'Compared it closely: the biggest dust spot left a faint ring, and two small marks were still at the top. I go over them again with a wider brush.':
     '가까이 비교해 보니 가장 큰 먼지 자리에 옅은 테두리가 남았고, 위쪽에 작은 자국 두 개가 그대로입니다. 더 넓은 브러시로 다시 지웁니다.',
   'Grain cleaned up': '입자 정리',
-  "The scan is full of paper grain and JPEG blocks. The denoise model on this computer takes them out, at 75% so a little of the old print's texture stays.":
-    '스캔에 종이 입자와 JPEG 깍두기가 가득합니다. 이 컴퓨터의 노이즈 제거 모델로 걷어 내되, 옛 인화지의 질감이 조금 남도록 75%로 겁니다.',
+  "The scan is full of paper grain and JPEG blocks. The denoise model on this computer takes them out at 50%, so the print's own texture stays on her skin and in the folds of the dress.":
+    '스캔은 종이 입자와 JPEG 깍두기로 가득합니다. 이 컴퓨터의 노이즈 제거 모델이 50%로 걷어 내어, 아이의 피부와 드레스 주름에 인화지 본래의 결이 남게 합니다.',
   'Look: specks on her face': '확인: 얼굴의 티',
-  'With the grain gone, a few white specks show on her forehead and under her eye, and a dark mark on the wall. I heal them too, with a small brush so her skin keeps its shading.':
-    '입자가 사라지니 이마와 눈 아래의 하얀 티, 벽의 검은 자국이 드러납니다. 피부의 음영이 그대로 남도록 작은 브러시로 이것도 복구합니다.',
+  'With the grain gone, a few white specks show on her forehead, under her eye, on her cheek and on her nose, and a dark mark on the wall. I heal them too, with a small brush so her skin keeps its shading.':
+    '입자가 걷히자 이마, 눈 아래, 볼, 코에 흰 티 몇 개와 벽의 검은 자국 하나가 드러납니다. 이것도 작은 브러시로 복구해, 피부의 음영은 그대로 둡니다.',
   'Four times bigger': '4배로 키우기',
   'The print is only 521 × 746 px, too small to print. The upscale model on this computer makes it 4× (2084 × 2984 px), drawing real hair, lace and pearls instead of blur.':
     '사진이 521 × 746 px뿐이라 인쇄하기에는 너무 작습니다. 이 컴퓨터의 업스케일 모델로 4배(2084 × 2984 px)로 키우면서, 흐릿하게 늘리는 대신 머리카락과 레이스, 진주를 실제로 그려 냅니다.',
   'Faded contrast back': '바랜 대비 되살리기',
-  'The print has faded to a flat beige: no real black, no clean white. Auto tone measures the picture and sets the blacks, whites and contrast, leaving the white balance alone so the warm sepia stays.':
-    '사진이 밋밋한 베이지로 바래서 진짜 검정도, 깨끗한 흰색도 없습니다. 자동 톤이 그림을 재서 검정과 흰색, 대비를 맞추고, 화이트 밸런스는 건드리지 않아 따뜻한 세피아가 남습니다.',
+  'The print has faded to a flat beige: no real black, no clean white. Auto tone measures the picture and sets the exposure, blacks, whites and contrast, leaving the white balance alone so the warm sepia stays.':
+    '인화가 바래 평평한 베이지가 되었습니다. 진짜 검정도 깨끗한 흰색도 없습니다. 자동 톤이 사진을 재서 노출, 검정, 흰색, 대비를 정하고, 화이트 밸런스는 그대로 두어 따뜻한 세피아를 지킵니다.',
   'Look: too dark': '확인: 너무 어두움',
   'Looked at it: Auto counted the pale wall as too bright and pulled the whole print down, so her face went grey and the white dress dull. I ease the exposure back, from -28 to -8.':
     '살펴보니 자동 톤이 밝은 벽을 너무 밝다고 보고 사진 전체를 끌어내려, 얼굴은 잿빛이 되고 흰 드레스는 칙칙해졌습니다. 노출을 -28에서 -8로 되돌립니다.',
-  'Hair out of the black': '머리카락을 검정에서 꺼내기',
-  "Her hair is still one solid black. I lift the blacks from -55 to -25, so the strands and the ribbon's shadow come back while the print keeps its depth.":
-    '머리카락이 아직 한 덩어리 검정입니다. 검정을 -55에서 -25로 올려, 사진의 깊이는 지키면서 머리 결과 리본의 그림자를 되살립니다.',
+  'The dress and the hair': '드레스와 머리카락',
+  "Auto pushed the whites to +60, so the white dress went flat with no folds, and her hair is one solid black. I take the whites down to +15 and the highlights to -30 so the folds and the lace come back, and lift the blacks from -55 to -25 so the strands and the ribbon's shadow show while the print keeps its depth.":
+    '자동이 흰색을 +60까지 올려 흰 드레스가 주름 없이 납작해졌고, 머리카락은 한 덩어리의 검정입니다. 흰색을 +15, 하이라이트를 -30으로 내려 주름과 레이스를 되살리고, 검정을 -55에서 -25로 올려 머리카락 결과 리본의 그림자가 보이게 하되 사진의 깊이는 지킵니다.',
+  'The check flags edges at her ear, her mouth and her hand. Zoomed in beside the scan: the ear and mouth are just drawn crisper by the upscale, with no fringe, but the model left a pale blotch on the back of her hand that the print never had. I heal that one spot.':
+    '확인이 귀와 입, 손의 가장자리를 짚습니다. 스캔과 나란히 확대해 보니 귀와 입은 업스케일이 더 또렷하게 그렸을 뿐 번짐이 없지만, 손등에는 원래 인화에 없던 흐린 얼룩을 모델이 남겼습니다. 그 한 곳을 복구합니다.',
   'Look: specks in the shadows': '확인: 어두워진 티',
   'With the contrast back, eight small dark specks stand out on the wall and at the left edge. A last pass of spot healing on its own layer takes them out.':
     '대비가 돌아오자 벽과 왼쪽 가장자리에 작은 검은 티 여덟 개가 도드라집니다. 별도 레이어에서 마지막으로 스팟 복구해 없앱니다.',
   'Final check: ready to print': '마지막 확인: 인쇄 준비 완료',
-  'Checked it as an 8 × 10 inch print: 261 dpi, good enough to print, where the scan alone would have given 65. No specks are left, the contrast is back, and the sepia is still warm.':
-    '8 × 10인치 인쇄로 확인했습니다. 261 dpi로 인쇄하기에 충분하고, 스캔 그대로였다면 65 dpi였을 겁니다. 티는 남지 않았고, 대비는 돌아왔으며, 세피아는 여전히 따뜻합니다.',
+  'Checked it as an 8 × 10 inch print: 261 dpi, enough to print well, where the scan alone would have given 65. The edges it still names are the ear, mouth and hand looked at just now; the specks are gone, the contrast is back, and the sepia is still warm.':
+    '8 × 10인치 인화로 확인했습니다. 261 dpi로 인화하기에 충분하며, 스캔 그대로였다면 65 dpi였을 것입니다. 아직 짚는 가장자리는 방금 확대해 본 귀, 입, 손이고, 티는 사라졌고 대비는 돌아왔으며 세피아는 여전히 따뜻합니다.',
   'Cathedral panorama': '성당 파노라마',
   "Three overlapping shots of the cathedral in Gatchina, because it didn't fit in one. Stitch them into a single picture of the whole cathedral, from the steps to the crosses on the domes.":
     '가치나의 성당이 한 장에 다 들어오지 않아서 겹치게 세 장을 찍었어요. 계단부터 돔 위의 십자가까지, 성당 전체가 한 장에 담기게 이어 주세요.',

@@ -529,9 +529,10 @@ export const SAMPLES: readonly Sample[] = [
     request: msg(
       "An old portrait of a little girl, scanned with its card mount and the archive's colour chart. Restore it: just the photo, the dust and specks gone, the grain cleaned up, big enough to print, and the faded contrast back.",
     ),
-    width: 754,
-    height: 1080,
+    width: 1509,
+    height: 2160,
     widest: 0.7,
+    compare: true,
     steps: [
       {
         name: msg('Open the scan'),
@@ -564,14 +565,14 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Grain cleaned up'),
         say: msg(
-          "The scan is full of paper grain and JPEG blocks. The denoise model on this computer takes them out, at 75% so a little of the old print's texture stays.",
+          "The scan is full of paper grain and JPEG blocks. The denoise model on this computer takes them out at 50%, so the print's own texture stays on her skin and in the folds of the dress.",
         ),
         tool: 'add_layer · denoise',
       },
       {
         name: msg('Look: specks on her face'),
         say: msg(
-          'With the grain gone, a few white specks show on her forehead and under her eye, and a dark mark on the wall. I heal them too, with a small brush so her skin keeps its shading.',
+          'With the grain gone, a few white specks show on her forehead, under her eye, on her cheek and on her nose, and a dark mark on the wall. I heal them too, with a small brush so her skin keeps its shading.',
         ),
         tool: 'retouch',
       },
@@ -585,7 +586,7 @@ export const SAMPLES: readonly Sample[] = [
       {
         name: msg('Faded contrast back'),
         say: msg(
-          'The print has faded to a flat beige: no real black, no clean white. Auto tone measures the picture and sets the blacks, whites and contrast, leaving the white balance alone so the warm sepia stays.',
+          'The print has faded to a flat beige: no real black, no clean white. Auto tone measures the picture and sets the exposure, blacks, whites and contrast, leaving the white balance alone so the warm sepia stays.',
         ),
         tool: 'copy_to_all_photos',
       },
@@ -597,9 +598,9 @@ export const SAMPLES: readonly Sample[] = [
         tool: 'set_values',
       },
       {
-        name: msg('Hair out of the black'),
+        name: msg('The dress and the hair'),
         say: msg(
-          "Her hair is still one solid black. I lift the blacks from -55 to -25, so the strands and the ribbon's shadow come back while the print keeps its depth.",
+          "Auto pushed the whites to +60, so the white dress went flat with no folds, and her hair is one solid black. I take the whites down to +15 and the highlights to -30 so the folds and the lace come back, and lift the blacks from -55 to -25 so the strands and the ribbon's shadow show while the print keeps its depth.",
         ),
         tool: 'set_values',
       },
@@ -611,9 +612,16 @@ export const SAMPLES: readonly Sample[] = [
         tool: 'retouch',
       },
       {
+        name: msg('Look closer'),
+        say: msg(
+          'The check flags edges at her ear, her mouth and her hand. Zoomed in beside the scan: the ear and mouth are just drawn crisper by the upscale, with no fringe, but the model left a pale blotch on the back of her hand that the print never had. I heal that one spot.',
+        ),
+        tool: 'retouch',
+      },
+      {
         name: msg('Final check: ready to print'),
         say: msg(
-          'Checked it as an 8 × 10 inch print: 261 dpi, good enough to print, where the scan alone would have given 65. No specks are left, the contrast is back, and the sepia is still warm.',
+          'Checked it as an 8 × 10 inch print: 261 dpi, enough to print well, where the scan alone would have given 65. The edges it still names are the ear, mouth and hand looked at just now; the specks are gone, the contrast is back, and the sepia is still warm.',
         ),
         tool: 'check',
       },
