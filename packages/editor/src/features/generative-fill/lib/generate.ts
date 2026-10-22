@@ -27,6 +27,8 @@ export type GenerativeFillRequest = {
   seed?: number;
   /** A Generated layer to make more variations of. */
   stepId?: string;
+  /** Open photos (ids, up to 4) whose look and content it follows (Reference Image). */
+  references?: readonly string[];
 };
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -127,6 +129,7 @@ export function generativeFill(
           count: request.count,
           seed: request.seed ?? newSeed(),
           stepId: request.stepId,
+          references: request.references,
         },
         ports,
       ),

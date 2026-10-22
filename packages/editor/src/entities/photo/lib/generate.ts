@@ -67,6 +67,39 @@ const png = async (data: ImageData) => {
 
 const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 
+/**
+ * Reference Image: each open photo given as it is now, at the size the
+ * model works at, as a PNG. Throws for one that is not open.
+ */
+async function referencePictures(
+  ids: readonly string[],
+): Promise<Uint8Array[]> {
+  const pictures: Uint8Array[] = [];
+  for (const id of ids) {
+    const photo = usePhotoStore.getState().photos[id];
+    if (!photo) throw new Error(`There is no photo ${id} to follow.`);
+    await usePhotoStore.getState().computePhoto(id);
+    made += 1;
+    const picture = await createImageBitmap(
+      await renderDocument(`generate:${made}`, photo.source.blob, photo),
+    );
+    try {
+      const whole = { width: picture.width, height: picture.height };
+      const size = workingSize(whole);
+      const data = await partOf(
+        picture,
+        { x: 0, y: 0, ...whole },
+        size.width,
+        size.height,
+      );
+      pictures.push(await bytesOf(await png(data)));
+    } finally {
+      picture.close();
+    }
+  }
+  return pictures;
+}
+
 let told = false;
 
 /**
@@ -111,6 +144,7 @@ export async function generateForPhoto(
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   await usePhotoStore.getState().computePhoto(photoId);
+  const references = await referencePictures(job.references ?? []);
   made += 1;
   const picture = await createImageBitmap(
     await renderDocument(`generate:${made}`, photo.source.blob, job.under),
@@ -201,6 +235,7 @@ export async function generateForPhoto(
                 mask: await bytesOf(maskPng as Blob),
               }
             : {}),
+          ...(references.length ? { references } : {}),
           seed: job.seed,
           count: job.count,
         },
