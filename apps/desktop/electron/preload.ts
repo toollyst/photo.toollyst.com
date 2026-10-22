@@ -53,6 +53,23 @@ const bridge: DesktopBridge = {
     open: (path) => ipcRenderer.invoke(CHANNELS.photos.open, path),
     forget: (path) => ipcRenderer.invoke(CHANNELS.photos.forget, path),
   },
+  generator: {
+    isKept: (model) => ipcRenderer.invoke(CHANNELS.generator.isKept, model),
+    download: (task, model) =>
+      ipcRenderer.invoke(CHANNELS.generator.download, task, model),
+    remove: (model) => ipcRenderer.invoke(CHANNELS.generator.remove, model),
+    generate: (task, request) =>
+      ipcRenderer.invoke(CHANNELS.generator.generate, task, request),
+    cancel: (task) => ipcRenderer.send(CHANNELS.generator.cancel, task),
+    onProgress(listener) {
+      const handler = (_: unknown, task: number, done: number, total: number) =>
+        listener(task, done, total);
+      ipcRenderer.on(CHANNELS.generator.progress, handler);
+      return () => {
+        ipcRenderer.off(CHANNELS.generator.progress, handler);
+      };
+    },
+  },
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),
   writeClipboardImage: (png) =>
     ipcRenderer.invoke(CHANNELS.writeClipboardImage, png),

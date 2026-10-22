@@ -31,6 +31,16 @@ export const CHANNELS = {
   menuCommand: 'menu:command',
   /** window → main: the menu bar's keys, as the person bound them. */
   menuKeys: 'menu:keys',
+  generator: {
+    isKept: 'generator:is-kept',
+    download: 'generator:download',
+    remove: 'generator:remove',
+    generate: 'generator:generate',
+    /** window → main: stop a task. */
+    cancel: 'generator:cancel',
+    /** main → window: a task's progress. */
+    progress: 'generator:progress',
+  },
   agents: {
     endpoint: 'agents:endpoint',
     list: 'agents:list',
