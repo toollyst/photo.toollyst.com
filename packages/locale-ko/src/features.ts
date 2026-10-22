@@ -160,6 +160,12 @@ export const features: Messages = {
     '견본과 글자·그래픽 스타일을 이 기기에 두고, 한 사진에서 저장해 다른 사진에서 씁니다.',
   'Faces found in your photos on this device, named once and suggested in the others; find photos by who is in them.':
     '이 기기에서 사진 속 얼굴을 찾습니다. 한 번 이름을 붙이면 다른 사진에서도 제안하고, 누가 있는지로 사진을 찾습니다.',
+  'Metadata presets': '메타데이터 사전 설정',
+  'What you often say about photos (creator, copyright, keywords, a caption) kept by name and said of many photos at once.':
+    '사진에 자주 적는 것(만든 이, 저작권, 키워드, 캡션)을 이름으로 두고 여러 사진에 한 번에 적습니다.',
+  'Keyword list': '키워드 목록',
+  'Keywords under others, with synonyms; finding one finds the photos tagged with what is under it, and exports say the parents too, unless a keyword is private.':
+    '키워드를 다른 키워드 아래에 두고 동의어를 붙입니다. 키워드로 찾으면 그 아래 키워드의 사진도 나오고, 내보낼 때 부모 키워드도 넣습니다(비공개 키워드는 뺌).',
   Actions: '액션',
   'Edits recorded by name, as they are made or from the last undo steps, and played again on this photo or on many, open or in Recent (Batch).':
     '편집을 이름으로 기록합니다. 하면서 기록하거나 마지막 실행 취소 단계에서 가져오고, 이 사진이나 열린 사진·최근 작업 여러 장에 다시 재생합니다(일괄 처리).',
@@ -370,6 +376,9 @@ export const features: Messages = {
     '선택 영역의 내용이 아니라 가장자리를 옮기거나 크기를 바꾸거나 돌리거나 기울입니다.',
   'Invert selection': '선택 반전',
   'Selects everything but what is selected.': '선택한 곳 말고 모두 선택합니다.',
+  'Visualize spots': '얼룩 시각화',
+  'Shows dust and specks in the even parts of the photo, and where they are, to heal.':
+    '사진의 고른 부분에 있는 먼지와 얼룩을 보여 주고, 고칠 수 있게 그 자리를 알려 줍니다.',
   'History brush': '작업 내역 브러시',
   'Paints back the picture as it was in a snapshot, or as the photo was opened, on a layer of its own.':
     '스냅숏 때의 그림이나 처음 연 그림을 칠해서 되살립니다. 새 레이어에 그립니다.',

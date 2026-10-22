@@ -498,6 +498,20 @@ export {
   stepRefs,
   stepsAreHeavy,
 } from './jobs';
+export {
+  broaderKeywords,
+  exportedKeywords,
+  type KeywordChange,
+  type KeywordEntry,
+  keywordEntry,
+  keywordPath,
+  MAX_KEYWORD_LIST,
+  MAX_SYNONYMS,
+  readKeywordList,
+  removeKeyword,
+  renameKeywordIn,
+  setKeyword,
+} from './keywords';
 export { addLayer, nextLayerName, placePicture } from './layers';
 export {
   drawnAspect,
@@ -642,6 +656,14 @@ export {
   removeCount,
   straightenAlong,
 } from './measure';
+export {
+  MAX_METADATA_PRESET_NAME,
+  type MetadataPreset,
+  presetChange,
+  readMetadataPreset,
+  withMetadataPreset,
+  withoutMetadataPreset,
+} from './metadata-presets';
 export { MOCKUP_STRENGTH, makeMockup } from './mockup';
 export {
   changeOnPath,

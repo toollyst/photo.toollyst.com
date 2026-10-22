@@ -670,6 +670,24 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'metadata-presets',
+    name: 'Metadata presets',
+    description:
+      'What you often say about photos (creator, copyright, keywords, a caption) kept by name and said of many photos at once.',
+    on: 'photo',
+    group: 'library',
+    use: 'bar',
+  },
+  {
+    id: 'keyword-list',
+    name: 'Keyword list',
+    description:
+      'Keywords under others, with synonyms; finding one finds the photos tagged with what is under it, and exports say the parents too, unless a keyword is private.',
+    on: 'photo',
+    group: 'library',
+    use: 'bar',
+  },
+  {
     id: 'assisted-culling',
     name: 'Assisted culling',
     description:
@@ -1505,6 +1523,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
     applies: (photo, { layer }) =>
       stepOf(photo, layer?.stepId)?.toolId === GENERATED_TOOL,
+  },
+  {
+    id: 'visualize-spots',
+    name: 'Visualize spots',
+    description:
+      'Shows dust and specks in the even parts of the photo, and where they are, to heal.',
+    on: 'photo',
+    group: 'retouch',
+    use: 'stage',
   },
   {
     id: 'history-brush',

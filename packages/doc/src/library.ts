@@ -291,6 +291,8 @@ export type LibraryItem = {
   file: FileMetadata | null;
   /** Who is in it, as named in People view. */
   people?: string[];
+  /** What its keywords are under and their synonyms, as the Keyword List says (`broaderKeywords`). */
+  broader?: string[];
 };
 
 /**
@@ -432,9 +434,11 @@ function rulesOf(
   if (keywords?.length) {
     rules.push((item) => {
       const has = new Set(
-        [...item.info.keywords, ...(item.file?.keywords ?? [])].map((each) =>
-          each.toLowerCase(),
-        ),
+        [
+          ...item.info.keywords,
+          ...(item.file?.keywords ?? []),
+          ...(item.broader ?? []),
+        ].map((each) => each.toLowerCase()),
       );
       return keywords.every((each) =>
         has.has(cleanKeyword(each).toLowerCase()),
@@ -465,6 +469,7 @@ function rulesOf(
           shown.caption,
           ...item.info.keywords,
           ...(item.file?.keywords ?? []),
+          ...(item.broader ?? []),
           ...(item.people ?? []),
         ].join(' '),
         text,
