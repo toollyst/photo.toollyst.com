@@ -1498,6 +1498,15 @@ const EDITS: readonly Feature[] = [
       stepOf(photo, layer?.stepId)?.toolId === GENERATED_TOOL,
   },
   {
+    id: 'history-brush',
+    name: 'History brush',
+    description:
+      'Paints back the picture as it was in a snapshot, or as the photo was opened, on a layer of its own.',
+    on: 'photo',
+    group: 'retouch',
+    use: 'brush',
+  },
+  {
     id: 'retouch-area',
     name: 'Content-aware fill or move',
     description:

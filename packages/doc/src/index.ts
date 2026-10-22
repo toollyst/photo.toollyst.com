@@ -480,6 +480,11 @@ export {
   setMeasure,
   snapSceneOf,
 } from './guides';
+export {
+  type HistoryState,
+  historyBrushFlow,
+  statePicture,
+} from './history-brush';
 export { addInstance, breakInstance, INSTANCE_TOOL } from './instance';
 export { intertwineFlow } from './intertwine';
 export {
