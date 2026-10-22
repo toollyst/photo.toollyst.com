@@ -2,7 +2,9 @@
 // https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
 // An outside agent POSTs JSON-RPC messages to one endpoint; `initialize`
 // opens a session (`Mcp-Session-Id`) and every later message names it. Each
-// request answers with plain JSON. A session may also hold one event
+// request answers with plain JSON, unless it asked for progress
+// (`progressToken`) and takes an event stream: then, once progress comes,
+// the answer is a stream of it ending with the response. A session may also hold one event
 // stream open (GET): the endpoint pings over it to know how far the agent's
 // app is, and when the stream drops (the app quit, Claude Desktop closed)
 // the session ends with it, so the app never shows a gone agent as here.
@@ -25,13 +27,18 @@ import {
   ErrorCode,
   isRequest,
   type JsonRpcMessage,
+  type JsonRpcNotification,
   type JsonRpcResponse,
   SUPPORTED_VERSIONS,
 } from '@photo/director-mcp';
 
 /** One session's end of the Director: what `DirectorServer.connect` returns. */
 export type HttpConnection = {
-  handle(message: JsonRpcMessage): Promise<JsonRpcResponse | null>;
+  /** `notify`: told the session's notifications while this message is handled. */
+  handle(
+    message: JsonRpcMessage,
+    notify?: (message: JsonRpcNotification) => void,
+  ): Promise<JsonRpcResponse | null>;
   close(): void;
 };
 
@@ -96,6 +103,34 @@ class HttpError extends Error {
 }
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/**
+ * A session's notifications, passed to the requests running in it (each
+ * request's `notify`, while it runs): what an `HttpConnection` does with
+ * the notifications its Director sends.
+ */
+export function sessionNotices() {
+  const listeners = new Set<(message: JsonRpcNotification) => void>();
+  return {
+    /** What the session's Director sends. */
+    notify(message: JsonRpcNotification) {
+      for (const listener of listeners) listener(message);
+    },
+    /** Runs a request, `notify` told the session's notifications meanwhile. */
+    async during<T>(
+      notify: ((message: JsonRpcNotification) => void) | undefined,
+      run: () => Promise<T>,
+    ): Promise<T> {
+      if (!notify) return run();
+      listeners.add(notify);
+      try {
+        return await run();
+      } finally {
+        listeners.delete(notify);
+      }
+    },
+  };
+}
 
 /** Starts the endpoint on 127.0.0.1. Rejects when the port is taken. */
 export async function startMcpHttpServer(
@@ -231,8 +266,36 @@ export async function startMcpHttpServer(
         params: { requestId: message.id, reason: 'The client went away.' },
       });
     });
-    const answer = await session.connection.handle(message);
+    // Its progress, as it comes, when it asked for it and takes a stream.
+    const token = progressTokenOf(message);
+    let streaming = false;
+    const notify =
+      token !== undefined &&
+      (request.headers.accept ?? '').includes('text/event-stream')
+        ? (notification: JsonRpcNotification) => {
+            if (
+              answered ||
+              notification.method !== 'notifications/progress' ||
+              notification.params?.progressToken !== token
+            ) {
+              return;
+            }
+            if (!streaming) {
+              streaming = true;
+              response.writeHead(200, {
+                'Content-Type': 'text/event-stream',
+                'Cache-Control': 'no-store',
+              });
+            }
+            response.write(event(notification));
+          }
+        : undefined;
+    const answer = await session.connection.handle(message, notify);
     answered = true;
+    if (streaming) {
+      response.end(answer ? event(answer) : undefined);
+      return;
+    }
     if (answer === null) {
       // Canceled: MCP sends no response, but HTTP has to end.
       response.writeHead(204).end();
@@ -262,8 +325,7 @@ export async function startMcpHttpServer(
     const ping = () => {
       const pingId = `ping-${randomUUID()}`;
       session.ping = { id: pingId, at: performance.now() };
-      const message = { jsonrpc: '2.0', id: pingId, method: 'ping' };
-      response.write(`event: message\ndata: ${JSON.stringify(message)}\n\n`);
+      response.write(event({ jsonrpc: '2.0', id: pingId, method: 'ping' }));
     };
     ping();
     session.pinging = setInterval(ping, options.pingEvery ?? 5000);
@@ -363,6 +425,26 @@ export async function startMcpHttpServer(
 }
 
 class ParseError extends Error {}
+
+/** One message as an event of a stream. */
+const event = (message: unknown) =>
+  `event: message\ndata: ${JSON.stringify(message)}\n\n`;
+
+/** The progress token a request asks to be told about, if any. */
+function progressTokenOf(message: JsonRpcMessage): string | number | undefined {
+  const params = 'params' in message ? message.params : undefined;
+  const meta =
+    params && typeof params === 'object' && !Array.isArray(params)
+      ? (params as { _meta?: unknown })._meta
+      : undefined;
+  const token =
+    meta && typeof meta === 'object'
+      ? (meta as { progressToken?: unknown }).progressToken
+      : undefined;
+  return typeof token === 'string' || typeof token === 'number'
+    ? token
+    : undefined;
+}
 
 function parse(body: string): JsonRpcMessage {
   let value: unknown;

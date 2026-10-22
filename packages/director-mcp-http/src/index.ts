@@ -14,5 +14,6 @@ export {
   type HttpConnection,
   type McpHttpOptions,
   type McpHttpServer,
+  sessionNotices,
   startMcpHttpServer,
 } from './server';

@@ -12,7 +12,11 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
 import { createPairings, type PairingStorage } from '../src/pairings';
-import { type McpHttpServer, startMcpHttpServer } from '../src/server';
+import {
+  type McpHttpServer,
+  sessionNotices,
+  startMcpHttpServer,
+} from '../src/server';
 import { connectHttp, post } from '../testing';
 
 function memoryStorage(): PairingStorage & { text: string | null } {
@@ -62,6 +66,20 @@ const slow = tool({
     ),
 });
 
+const steps = tool({
+  name: 'steps',
+  title: 'Steps',
+  description: 'Reports two steps.',
+  scope: 'read',
+  readOnly: true,
+  input: z.object({}),
+  run: async (_, context) => {
+    context.progress(1, 2, 'Generating');
+    context.progress(2, 2, 'Generating');
+    return textResult('done');
+  },
+});
+
 let running: McpHttpServer | null = null;
 afterEach(async () => {
   await running?.close();
@@ -76,7 +94,7 @@ async function start() {
   const director = new DirectorServer({
     name: 'toollyst-photo',
     version: '1.0.0',
-    providers: [{ name: 'test', tools: [echo, change, slow] }],
+    providers: [{ name: 'test', tools: [echo, change, slow, steps] }],
     async authenticate(credential) {
       const pairing = pairings.get(String(credential));
       if (!pairing) throw new AuthError();
@@ -94,7 +112,15 @@ async function start() {
   running = await startMcpHttpServer({
     port: 0,
     authorize: (token) => pairings.authorize(token),
-    connect: (agent) => director.connect(agent),
+    async connect(agent) {
+      const notices = sessionNotices();
+      const connection = await director.connect(agent, notices.notify);
+      return {
+        handle: (message, notify) =>
+          notices.during(notify, () => connection.handle(message)),
+        close: () => connection.close(),
+      };
+    },
     onSession: ({ type, agent }) =>
       events.push(`${type}:${pairings.get(agent)?.name}`),
     onLatency: ({ ms }) => latencies.push(ms),
@@ -123,6 +149,7 @@ describe('the localhost endpoint', () => {
       'echo',
       'change',
       'slow',
+      'steps',
     ]);
     const result = await client.callTool('echo', { text: 'hello' });
     expect(result.content).toEqual([{ type: 'text', text: 'hello' }]);
@@ -322,6 +349,56 @@ describe('the localhost endpoint', () => {
       { Authorization: `Bearer ${token}`, 'Mcp-Session-Id': client.session },
     );
     expect(after.status).toBe(404);
+  });
+
+  test('a call that asks for progress gets it as it comes, then its answer, as a stream', async () => {
+    const { server, pairings } = await start();
+    const { token } = pairings.add('Claude Code', 'ask');
+    const client = await connectHttp(server.url, token);
+    const progress: unknown[] = [];
+    const result = await client.callTool(
+      'steps',
+      {},
+      { onProgress: (each) => progress.push(each) },
+    );
+    expect(result.content).toEqual([{ type: 'text', text: 'done' }]);
+    expect(progress).toEqual([
+      { progress: 1, total: 2, message: 'Generating' },
+      { progress: 2, total: 2, message: 'Generating' },
+    ]);
+    // The answer was a stream.
+    const reply = await post(
+      server.url,
+      {
+        jsonrpc: '2.0',
+        id: 9,
+        method: 'tools/call',
+        params: { name: 'steps', arguments: {}, _meta: { progressToken: 't' } },
+      },
+      {
+        Authorization: `Bearer ${token}`,
+        'Mcp-Session-Id': client.session,
+      },
+    );
+    expect(reply.headers.get('content-type')).toBe('text/event-stream');
+    expect(reply.notifications).toHaveLength(2);
+    // Without a token, or not taking a stream: plain JSON, no progress.
+    const plain = await post(
+      server.url,
+      {
+        jsonrpc: '2.0',
+        id: 10,
+        method: 'tools/call',
+        params: { name: 'steps', arguments: {}, _meta: { progressToken: 't' } },
+      },
+      {
+        Authorization: `Bearer ${token}`,
+        'Mcp-Session-Id': client.session,
+        Accept: 'application/json',
+      },
+    );
+    expect(plain.headers.get('content-type')).toBe('application/json');
+    expect(plain.body?.result).toBeTruthy();
   });
 
   test('an agent that hangs up cancels its call', async () => {
