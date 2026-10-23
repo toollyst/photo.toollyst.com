@@ -52,7 +52,15 @@ export function FloatingSheet({
     const before = document.activeElement as HTMLElement | null;
     ref.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      // A popup opened from it (a font search, a menu) closes on its own:
+      // it says so, or the key is pressed in it (it floats outside).
+      const inPopup =
+        event.target instanceof Element &&
+        !ref.current?.contains(event.target) &&
+        !!event.target.closest(
+          '[role="dialog"], [role="menu"], [role="listbox"]',
+        );
+      if (event.key === 'Escape' && !event.defaultPrevented && !inPopup) {
         event.preventDefault();
         close();
       }
