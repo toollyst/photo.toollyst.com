@@ -12,6 +12,7 @@ import {
 } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { Slider } from '@photo/ui/components/slider';
+import { HelpTip } from '@photo/ui-fields';
 import {
   CropIcon,
   EraserIcon,
@@ -38,16 +39,10 @@ function CutoutPanel({ photo }: { photo: Photo }) {
   const t = useT();
   const cut = photo.steps.find((step) => step.toolId === PHOTO_LAYERS.cutout);
   return (
-    <div className="grid grid-cols-1 gap-3">
-      <p className="text-[13px] text-muted-foreground">
-        {cut
-          ? t('The background is cleared.')
-          : t('Keeps the person and clears the background.')}
-      </p>
+    <div className="flex items-center gap-2">
       <Button
         size="sm"
         variant={cut ? 'secondary' : 'default'}
-        className="justify-self-start"
         onClick={() => {
           if (cut) {
             usePhotoStore
@@ -61,6 +56,11 @@ function CutoutPanel({ photo }: { photo: Photo }) {
         <ScissorsIcon />
         {cut ? t('Bring the background back') : t('Cut out the person')}
       </Button>
+      <HelpTip label={t('What Cut out does')}>
+        <p className="m-0">
+          {t('Keeps the person and clears the background.')}
+        </p>
+      </HelpTip>
     </div>
   );
 }
@@ -71,16 +71,20 @@ function ErasePanel({ photo }: { photo: Photo }) {
   const size = useBrush((s) => s.size);
   return (
     <div className="grid grid-cols-1 gap-3">
-      <p className="text-[13px] text-muted-foreground">
-        {t('Paint over what should go. The gap fills in from around it.')}
-      </p>
       <div className="grid grid-cols-1 gap-2">
-        <label
-          htmlFor={`${photo.id}-brush`}
-          className="text-[13px] whitespace-nowrap"
-        >
-          {t('Brush size')}
-        </label>
+        <div className="flex items-center gap-1.5">
+          <label
+            htmlFor={`${photo.id}-brush`}
+            className="text-[13px] whitespace-nowrap"
+          >
+            {t('Brush size')}
+          </label>
+          <HelpTip label={t('How Erase works')}>
+            <p className="m-0">
+              {t('Paint over what should go. The gap fills in from around it.')}
+            </p>
+          </HelpTip>
+        </div>
         <Slider
           id={`${photo.id}-brush`}
           aria-label={t('Brush size')}

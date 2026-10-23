@@ -45,7 +45,8 @@ export const editorBeginner: Messages = {
   'Cut out': '오려내기',
   'Keeps the person and clears the background.':
     '인물은 남기고 배경을 지웁니다.',
-  'The background is cleared.': '배경을 지웠습니다.',
+  'What Cut out does': '오려내기 설명',
+  'How Erase works': '지우기 설명',
   'Cut out the person': '인물 오려내기',
   'Bring the background back': '배경 되돌리기',
   'Paint over what should go. The gap fills in from around it.':

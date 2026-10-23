@@ -184,6 +184,7 @@ export const editorShell: Messages = {
   'Your work': '내 작업',
   Keys: '단축키',
   // Keys: the keymap, each command bound again by pressing.
+  'How to change a key': '키 바꾸는 법',
   'Click a key to change it, then press the new keys. {cancel} leaves it as it was, {clear} takes the key away.':
     '바꿀 단축키를 클릭하고 새 키를 누르세요. {cancel}는 그대로 두고, {clear}는 키를 없앱니다.',
   'Press keys': '키 입력',

@@ -8,7 +8,7 @@ import {
   PopoverDescription,
   PopoverTrigger,
 } from '@photo/ui/components/popover';
-import { IconButton } from '@photo/ui-fields';
+import { HelpTip, IconButton } from '@photo/ui-fields';
 import { RotateCcwIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -26,7 +26,7 @@ import {
   useKeymap,
 } from '../../../shared/keymap';
 import { cn } from '../../../shared/lib/utils';
-import { SettingsGroup, SettingsNote } from '../../../shared/settings';
+import { SettingsGroup } from '../../../shared/settings';
 
 /** A row's keys as chips, or None. */
 function Keys({ keys }: { keys: readonly string[] }) {
@@ -234,14 +234,16 @@ export function KeysPane() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <SettingsNote>
+        {/* How to bind: behind a ?, the keys themselves say enough. */}
+        <HelpTip label={t('How to change a key')}>
+          <p className="m-0">
             {t(
               'Click a key to change it, then press the new keys. {cancel} leaves it as it was, {clear} takes the key away.',
               { cancel: formatKey('escape'), clear: formatKey('backspace') },
             )}
-          </SettingsNote>
-        </div>
+          </p>
+        </HelpTip>
+        <span className="flex-1" />
         <Button
           variant="outline"
           size="sm"
