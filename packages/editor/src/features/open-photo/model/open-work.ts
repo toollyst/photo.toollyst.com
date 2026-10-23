@@ -95,9 +95,22 @@ const typed = (file: File, record: WorkRecord) =>
       })
     : file;
 
-/** The picture to open: a project file's photo, a HEIC photo as JPEG. */
-async function pictureOf(file: File): Promise<Blob> {
-  if (isProjectFile(file)) return (await unpackProject(file)).source.blob;
+/** Which of the other photos in its project file the work's photo is, if one. */
+const inProjectOf = (record: WorkRecord) =>
+  record.source.kind === 'file' ? record.source.inProject : undefined;
+
+/**
+ * The picture to open: a project file's photo (or the other photo in it
+ * `inProject` names), a HEIC photo as JPEG.
+ */
+async function pictureOf(file: File, inProject?: string): Promise<Blob> {
+  if (isProjectFile(file)) {
+    const project = await unpackProject(file);
+    if (!inProject) return project.source.blob;
+    const other = project.photos?.[inProject];
+    if (!other) throw new Error('The photo isn’t in that project file.');
+    return other.source.blob;
+  }
   if (isHeic(file)) return (await heicToJpeg(file)).blob;
   if (isRaw(file)) return (await rawToPng(file)).blob;
   if (isTiff(file)) return (await tiffToPng(file)).blob;
@@ -353,7 +366,7 @@ export async function openWork(
       const file = typed(found, record);
       const opening = await openOn(
         record,
-        await pictureOf(file),
+        await pictureOf(file, inProjectOf(record)),
         { kind: 'file', file, ref: source.ref },
         ask,
       );
@@ -388,10 +401,14 @@ async function openWorkOn(id: string, file: File): Promise<WorkOpening> {
   const record = await readWorkRecordOf(id);
   if (!record) return failed(null, new Error('gone'));
   try {
-    const opening = await openOn(record, await pictureOf(file), {
-      kind: 'file',
-      file,
-    });
+    const opening = await openOn(
+      record,
+      await pictureOf(file, inProjectOf(record)),
+      {
+        kind: 'file',
+        file,
+      },
+    );
     if ('opened' in opening) {
       const photo = usePhotoStore.getState().photos[opening.opened];
       if (photo) tellDifferences(record, photo.source, null);

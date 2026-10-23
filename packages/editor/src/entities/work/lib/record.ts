@@ -36,6 +36,9 @@ function readSource(value: unknown): WorkSource | null {
     size: orNull(value.size, isNumber),
     modified: orNull(value.modified, isNumber),
     ...(value.project === true ? { project: true } : {}),
+    ...(value.project === true && isString(value.inProject) && value.inProject
+      ? { inProject: value.inProject }
+      : {}),
   };
 }
 

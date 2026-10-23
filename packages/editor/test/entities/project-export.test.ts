@@ -115,4 +115,26 @@ describe('a project whose layers read other photos (RT-72)', () => {
       expect(store().photos[refs[0]]?.name).toBe(`${other}.png`);
     });
   }
+
+  it('names the layers that read a photo that isn’t open', async () => {
+    store().addPhotos([blank('alone')]);
+    usePhotoStore.setState((state) => ({
+      photos: {
+        ...state.photos,
+        alone: {
+          ...state.photos.alone,
+          steps: [
+            {
+              id: 's',
+              toolId: 'layer:image',
+              values: { photos: ['closed-long-ago'] },
+              enabled: true,
+            },
+          ],
+        },
+      },
+    }));
+    const made = await projectFile('alone');
+    expect(made.missing).toEqual([getTool('layer:image')?.name]);
+  });
 });

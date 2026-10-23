@@ -17,7 +17,9 @@ import type { AssetPart } from '../../../shared/lib/asset-part';
  * - `file`: a file the person has. `ref` finds it again on this device
  *   (null: it can't, so the person picks it again). Its name, type, size
  *   and time are as it was opened, to tell a changed or a different photo.
- *   `project`: the photo is inside that project file (.toollyst).
+ *   `project`: the photo is inside that project file (.toollyst);
+ *   `inProject`: it is one of the other photos the file carries, by its id
+ *   there, not the file's own.
  * - `canvas`: made by the app (a blank canvas, a drawing's or Photoshop
  *   file's clear canvas), so made again: one color, or clear (null).
  */
@@ -30,6 +32,7 @@ export type WorkSource =
       size: number | null;
       modified: number | null;
       project?: boolean;
+      inProject?: string;
     }
   | { kind: 'canvas'; background: string | null };
 

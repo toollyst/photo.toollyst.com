@@ -72,6 +72,14 @@ describe('work records', () => {
     expect(readWorkRecord(JSON.parse(JSON.stringify(RECORD)))).toEqual(RECORD);
   });
 
+  it('keep which of a project file’s other photos theirs is (RT-72)', () => {
+    const inside = {
+      ...RECORD,
+      source: { ...RECORD.source, project: true, inProject: 'logo' },
+    };
+    expect(readWorkRecord(inside)?.source).toEqual(inside.source);
+  });
+
   it('keep a canvas made by the app, with no file to find', () => {
     const canvas = { ...RECORD, source: { kind: 'canvas', background: null } };
     expect(readWorkRecord(canvas)?.source).toEqual({

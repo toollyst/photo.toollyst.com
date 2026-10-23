@@ -31,7 +31,7 @@ export async function saveProject(
             type: 'warning',
             title: translate('Project saved without some pixels'),
             description: translate(
-              'The files {names} drew from weren’t found, so they draw nothing in it.',
+              'What {names} drew from wasn’t open or found, so they draw nothing in it.',
               {
                 names: shortenMiddle(
                   missing.map((each) => translate(each)).join(', '),

@@ -190,6 +190,9 @@ async function sourceOf(
       size: file.size,
       modified: file.lastModified || null,
       ...(isProjectFile(file) ? { project: true } : {}),
+      ...(isProjectFile(file) && origin.inProject
+        ? { inProject: origin.inProject }
+        : {}),
     };
   }
   // Nobody said: as before, or picked again.

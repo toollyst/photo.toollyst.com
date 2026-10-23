@@ -20,14 +20,17 @@ import { extensionFor } from '../../../shared/lib/format';
 import { createZip, readZip } from '../../../shared/lib/zip';
 
 /*
- * A project file (.toollyst): one photo with every layer kept editable. A
- * ZIP of
- *   project.json      the manifest: format, version, name, the document,
- *                     what the person said about it, its snapshots
- *   source.<ext>      the photo as it was opened
- *   assets/<id>.png   kept pixels the layers draw (merged, rasterized)
+ * A project file (.toollyst): one photo with every layer kept editable, and
+ * the other photos its layers read (an image placed from one, a collage's,
+ * a PDF's pages …), each with its own layers. A ZIP of
+ *   project.json        the manifest: format, version, the photo's id, name,
+ *                       document, what the person said about it, its
+ *                       snapshots; the other photos the same way, by id
+ *   source.<ext>        the photo as it was opened
+ *   photos/<n>.<ext>    each other photo as it was opened
+ *   assets/<id>.png     kept pixels the layers draw (merged, rasterized)
  * Files are stored, not compressed: the pictures are compressed already.
- * The manifest's `version` is the file's layout; the document inside keeps
+ * The manifest's `version` is the file's layout; each document inside keeps
  * its own (doc's DOCUMENT_VERSION). Only this version's of each reads:
  * nothing was released before it.
  */
@@ -38,18 +41,15 @@ export const PROJECT_TYPE = 'application/vnd.toollyst.project+zip';
 const FORMAT = 'toollyst-photo-project';
 const MANIFEST = 'project.json';
 
-/** The layout of a project file this version writes. */
-export const PROJECT_VERSION = 1;
+/** The layout of a project file this version writes. 2: the photos its layers read go in. */
+export const PROJECT_VERSION = 2;
 
-type Manifest = {
-  format: typeof FORMAT;
-  version: number;
+/** A photo as the manifest keeps it; its picture is a file beside it. */
+type PhotoEntry = {
   name: string;
   createdAt: number;
   updatedAt: number;
   source: { file: string; type: string; width: number; height: number };
-  /** By asset id. */
-  assets: Record<string, { file: string; type: string }>;
   document: SavedDocument;
   /** What the person said about it (stars, keywords, title …); left out when nothing. */
   info?: PhotoInfo;
@@ -57,17 +57,36 @@ type Manifest = {
   snapshots?: SavedSnapshot[];
 };
 
-/** A photo as a project file holds it. */
-export type Project = {
+type Manifest = PhotoEntry & {
+  format: typeof FORMAT;
+  version: number;
+  /** The photo's id when it was saved: what the other photos' layers name it by. */
+  id?: string;
+  /** By asset id: every photo's in the file. */
+  assets: Record<string, { file: string; type: string }>;
+  /** The other photos its layers read, by their id when it was saved. */
+  photos?: Record<string, PhotoEntry>;
+};
+
+/** One photo of a project file. */
+export type ProjectPhoto = {
   name: string;
   createdAt: number;
   updatedAt: number;
   source: { blob: Blob; width: number; height: number };
   document: PhotoDocument;
-  /** The pixels its layers and snapshots draw, by asset id. */
-  assets: Map<string, Blob>;
   info?: PhotoInfo;
   snapshots?: Snapshot[];
+};
+
+/** A photo as a project file holds it, with the photos its layers read. */
+export type Project = ProjectPhoto & {
+  /** Its id when saved, when the other photos' layers may read it too. */
+  id?: string;
+  /** The pixels its and the other photos' layers and snapshots draw, by asset id. */
+  assets: Map<string, Blob>;
+  /** The other photos its layers read (and theirs read), by their id when saved. */
+  photos?: Record<string, ProjectPhoto>;
 };
 
 /** Whether a file is a project file, by its name (systems give it no type). */
@@ -78,22 +97,52 @@ export const isProjectFile = (file: File) =>
 export const projectName = (name: string) =>
   `${name.replace(/\.[^.]+$/, '') || 'photo'}${PROJECT_EXTENSION}`;
 
+/** The assets a photo of the file draws, its snapshots' too. */
+const drawnBy = (photo: ProjectPhoto) => [
+  ...documentAssets(photo.document),
+  ...snapshotAssets(photo.snapshots ?? []),
+];
+
+/** A photo's manifest entry, its picture at `file`. */
+function entryOf(photo: ProjectPhoto, file: string): PhotoEntry {
+  const snapshots = photo.snapshots ?? [];
+  return {
+    name: photo.name,
+    createdAt: photo.createdAt,
+    updatedAt: photo.updatedAt,
+    source: {
+      file,
+      type: photo.source.blob.type,
+      width: photo.source.width,
+      height: photo.source.height,
+    },
+    document: savedDocument(photo.document),
+    ...(photo.info && !isEmptyInfo(photo.info) ? { info: photo.info } : {}),
+    ...(snapshots.length ? { snapshots: savedSnapshots(snapshots) } : {}),
+  };
+}
+
 /**
- * Writes a project file. Only the assets the document and snapshots use go
+ * Writes a project file. Only the assets the documents and snapshots use go
  * in; one that isn't in `assets` (its file wasn't found when the work
  * opened) is left out, and its layers draw nothing until it is put back.
  */
 export async function packProject(project: Project): Promise<Blob> {
-  const { source, document } = project;
-  const sourceFile = `source.${extensionFor(source.blob.type)}`;
-  const assets: Manifest['assets'] = {};
+  const sourceFile = `source.${extensionFor(project.source.blob.type)}`;
   const files: { name: string; blob: Blob }[] = [
-    { name: sourceFile, blob: source.blob },
+    { name: sourceFile, blob: project.source.blob },
   ];
-  const snapshots = project.snapshots ?? [];
+  const others = Object.entries(project.photos ?? {});
+  const photos: Record<string, PhotoEntry> = {};
+  others.forEach(([id, photo], n) => {
+    const file = `photos/${n + 1}.${extensionFor(photo.source.blob.type)}`;
+    photos[id] = entryOf(photo, file);
+    files.push({ name: file, blob: photo.source.blob });
+  });
+  const assets: Manifest['assets'] = {};
   for (const id of new Set([
-    ...documentAssets(document),
-    ...snapshotAssets(snapshots),
+    ...drawnBy(project),
+    ...others.flatMap(([, photo]) => drawnBy(photo)),
   ])) {
     const blob = project.assets.get(id);
     if (!blob) continue;
@@ -104,21 +153,10 @@ export async function packProject(project: Project): Promise<Blob> {
   const manifest: Manifest = {
     format: FORMAT,
     version: PROJECT_VERSION,
-    name: project.name,
-    createdAt: project.createdAt,
-    updatedAt: project.updatedAt,
-    source: {
-      file: sourceFile,
-      type: source.blob.type,
-      width: source.width,
-      height: source.height,
-    },
+    ...(project.id ? { id: project.id } : {}),
+    ...entryOf(project, sourceFile),
     assets,
-    document: savedDocument(document),
-    ...(project.info && !isEmptyInfo(project.info)
-      ? { info: project.info }
-      : {}),
-    ...(snapshots.length ? { snapshots: savedSnapshots(snapshots) } : {}),
+    ...(others.length ? { photos } : {}),
   };
   // The manifest first, so a reader finds what it is right away.
   const zip = await createZip([
@@ -139,21 +177,57 @@ const DAMAGED = 'It is not a project file, or it is damaged.';
 /** The manifest, when it is this layout version's. */
 function readManifest(raw: unknown): Manifest {
   if (!isObject(raw) || raw.format !== FORMAT) throw new Error(DAMAGED);
-  const manifest = raw;
-  const version = Number(manifest.version);
+  const version = Number(raw.version);
   if (!Number.isInteger(version)) throw new Error(DAMAGED);
   if (version > PROJECT_VERSION) throw new Error(NEWER_VERSION);
   if (version < PROJECT_VERSION) throw new Error(OLDER_VERSION);
-  const { source, assets, name } = manifest;
+  if (
+    !isObject(raw.assets) ||
+    (raw.photos !== undefined && !isObject(raw.photos)) ||
+    (raw.id !== undefined && typeof raw.id !== 'string')
+  ) {
+    throw new Error(DAMAGED);
+  }
+  return raw as unknown as Manifest;
+}
+
+/** A photo of the file as its entry says, its picture read from `files`. */
+function readPhoto(raw: unknown, files: Map<string, Blob>): ProjectPhoto {
+  if (!isObject(raw)) throw new Error(DAMAGED);
+  const entry = raw as Partial<PhotoEntry>;
+  const { source, name } = entry;
   if (
     !isObject(source) ||
     typeof source.file !== 'string' ||
-    !isObject(assets) ||
     typeof name !== 'string'
   ) {
     throw new Error(DAMAGED);
   }
-  return manifest as unknown as Manifest;
+  let document: PhotoDocument;
+  let snapshots: Snapshot[];
+  try {
+    document = readDocument(entry.document);
+    snapshots = readSnapshots(entry.snapshots);
+  } catch (error) {
+    if (isOtherVersion(error)) throw error;
+    throw new Error(DAMAGED);
+  }
+  const picture = files.get(source.file);
+  if (!picture) throw new Error(DAMAGED);
+  const now = Date.now();
+  return {
+    name: name.slice(0, 120) || 'Untitled',
+    createdAt: Number(entry.createdAt) || now,
+    updatedAt: Number(entry.updatedAt) || now,
+    source: {
+      blob: new Blob([picture], { type: String(source.type ?? '') }),
+      width: Number(source.width) || 0,
+      height: Number(source.height) || 0,
+    },
+    document,
+    info: readInfo(entry.info),
+    snapshots,
+  };
 }
 
 /** Reads a project file. Throws saying why when it can't. */
@@ -167,36 +241,22 @@ export async function unpackProject(file: Blob): Promise<Project> {
     throw new Error(DAMAGED);
   }
   const manifest = readManifest(raw);
-  let document: PhotoDocument;
-  let snapshots: Snapshot[];
-  try {
-    document = readDocument(manifest.document);
-    snapshots = readSnapshots(manifest.snapshots);
-  } catch (error) {
-    if (isOtherVersion(error)) throw error;
-    throw new Error(DAMAGED);
+  const photo = readPhoto(manifest, files);
+  const photos: Record<string, ProjectPhoto> = {};
+  for (const [id, entry] of Object.entries(manifest.photos ?? {})) {
+    if (id === manifest.id) throw new Error(DAMAGED);
+    photos[id] = readPhoto(entry, files);
   }
-  const source = files.get(manifest.source.file);
-  if (!source) throw new Error(DAMAGED);
   const assets = new Map<string, Blob>();
   for (const [id, entry] of Object.entries(manifest.assets)) {
-    const blob = files.get(entry.file);
+    const blob = isObject(entry) ? files.get(String(entry.file)) : undefined;
     if (!blob) throw new Error(DAMAGED);
-    assets.set(id, new Blob([blob], { type: entry.type }));
+    assets.set(id, new Blob([blob], { type: String(entry.type ?? '') }));
   }
-  const now = Date.now();
   return {
-    name: manifest.name.slice(0, 120) || 'Untitled',
-    createdAt: Number(manifest.createdAt) || now,
-    updatedAt: Number(manifest.updatedAt) || now,
-    source: {
-      blob: new Blob([source], { type: manifest.source.type }),
-      width: Number(manifest.source.width) || 0,
-      height: Number(manifest.source.height) || 0,
-    },
-    document,
+    ...photo,
+    ...(manifest.id ? { id: manifest.id } : {}),
     assets,
-    info: readInfo(manifest.info),
-    snapshots,
+    ...(Object.keys(photos).length ? { photos } : {}),
   };
 }

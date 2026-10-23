@@ -1,6 +1,9 @@
 import {
   documentAssets,
   type PhotoDocument,
+  photosRead,
+  retargetPhotos,
+  type Step,
   snapshotAssets,
   stepAssets,
 } from '@photo/doc';
@@ -9,10 +12,16 @@ import { getTool } from '@photo/engine-tools';
 import type { DocumentPlace } from '@photo/platform';
 
 import { addAsset, assetBlob, setAssetOrigin } from '../model/assets';
+import { setPhotoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
-import type { FirstLook } from '../model/types';
+import type { FirstLook, Photo } from '../model/types';
 import { createPhoto } from './create-photo';
-import { packProject, projectName, unpackProject } from './project-format';
+import {
+  type ProjectPhoto,
+  packProject,
+  projectName,
+  unpackProject,
+} from './project-format';
 
 /** Where each open photo's project file was saved or opened, for ⌘S. */
 const places = new Map<string, DocumentPlace>();
@@ -24,20 +33,24 @@ export function rememberProjectPlace(photoId: string, place: DocumentPlace) {
   places.set(photoId, place);
 }
 
+/** The layers' names (a layer's, else its kind's) of the steps `which` picks. */
+const layerNames = (photo: PhotoDocument, which: (step: Step) => boolean) =>
+  photo.steps.filter(which).map((step) => {
+    const group = step.groupId ? photo.groups[step.groupId] : undefined;
+    return group?.board
+      ? group.name
+      : (getTool(step.toolId)?.name ?? step.toolId);
+  });
+
 /**
  * What draws an asset, by the name the person knows it by: the layers
  * whose pixels or font it is, else the saved selection or font file that
  * holds it, else a snapshot.
  */
-function namesOf(photo: PhotoDocument, asset: string): string[] {
-  const layers = photo.steps
-    .filter((step) => stepAssets([step]).includes(asset))
-    .map((step) => {
-      const group = step.groupId ? photo.groups[step.groupId] : undefined;
-      return group?.board
-        ? group.name
-        : (getTool(step.toolId)?.name ?? step.toolId);
-    });
+function assetNames(photo: PhotoDocument, asset: string): string[] {
+  const layers = layerNames(photo, (step) =>
+    stepAssets([step]).includes(asset),
+  );
   if (layers.length) return layers;
   const channel = photo.channels?.find((each) =>
     areaAssets(each.area).includes(asset),
@@ -47,48 +60,89 @@ function namesOf(photo: PhotoDocument, asset: string): string[] {
   return [font?.name ?? 'Snapshot'];
 }
 
+/** A photo of the store as a project file keeps it. */
+const projectPhoto = (photo: Photo): ProjectPhoto => ({
+  name: photo.name,
+  createdAt: photo.createdAt,
+  updatedAt: photo.updatedAt,
+  source: {
+    blob: photo.source.blob,
+    width: photo.source.width,
+    height: photo.source.height,
+  },
+  document: photo,
+  info: photo.info,
+  snapshots: photo.snapshots,
+});
+
+/** The photos a photo's layers and snapshots read, hidden ones' too. */
+const readBy = (photo: Photo) =>
+  photosRead([
+    ...photo.steps,
+    ...(photo.snapshots ?? []).flatMap((each) => each.document.steps),
+  ]);
+
 /**
- * A photo as a project file (.toollyst), with every layer kept editable.
- * Pixels that aren't here (a file not found when its work opened) are left
- * out: `missing` names what drew them.
+ * A photo as a project file (.toollyst), with every layer kept editable,
+ * and the open photos its layers read (and theirs read), with their layers:
+ * the person chose this copy (Export › Project). Pixels that aren't here (a
+ * file not found when its work opened) and photos read that aren't open
+ * are left out: `missing` names what drew them.
  */
 export async function projectFile(
   photoId: string,
 ): Promise<{ blob: Blob; name: string; missing: string[] }> {
-  const photo = usePhotoStore.getState().photos[photoId];
+  const { photos } = usePhotoStore.getState();
+  const photo = photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
-  const assets = new Map<string, Blob>();
   const missing = new Set<string>();
-  for (const id of new Set([
-    ...documentAssets(photo),
-    ...snapshotAssets(photo.snapshots ?? []),
-  ])) {
-    const blob = assetBlob(id);
-    if (blob) assets.set(id, blob);
-    else for (const name of namesOf(photo, id)) missing.add(name);
+  const others = new Map<string, Photo>();
+  const queue: [Photo, string][] = readBy(photo).map((id) => [photo, id]);
+  while (queue.length) {
+    const [by, id] = queue.shift() as [Photo, string];
+    if (id === photoId || others.has(id)) continue;
+    const other = photos[id];
+    if (!other) {
+      const names = layerNames(by, (step) => photosRead([step]).includes(id));
+      for (const name of names) missing.add(name);
+      continue;
+    }
+    others.set(id, other);
+    for (const next of readBy(other)) queue.push([other, next]);
+  }
+  const assets = new Map<string, Blob>();
+  for (const each of [photo, ...others.values()]) {
+    for (const id of new Set([
+      ...documentAssets(each),
+      ...snapshotAssets(each.snapshots ?? []),
+    ])) {
+      const blob = assetBlob(id);
+      if (blob) assets.set(id, blob);
+      else for (const name of assetNames(each, id)) missing.add(name);
+    }
   }
   const blob = await packProject({
-    name: photo.name,
-    createdAt: photo.createdAt,
-    updatedAt: photo.updatedAt,
-    source: {
-      blob: photo.source.blob,
-      width: photo.source.width,
-      height: photo.source.height,
-    },
-    document: photo,
+    ...projectPhoto(photo),
+    id: photoId,
     assets,
-    info: photo.info,
-    snapshots: photo.snapshots,
+    ...(others.size
+      ? {
+          photos: Object.fromEntries(
+            [...others].map(([id, other]) => [id, projectPhoto(other)]),
+          ),
+        }
+      : {}),
   });
   return { blob, name: projectName(photo.name), missing: [...missing] };
 }
 
 /**
- * Opens a project file as a photo with its layers, and shows it. Returns
- * the photo's id; throws saying why when the file doesn't open. `firstLook`
- * shows until its layers are calculated. `from`: the person's file it is,
- * where its work finds the layers' pixels again.
+ * Opens a project file as a photo with its layers, and shows it, with the
+ * photos its layers read (open, not shown) and the layers reading them.
+ * Returns the photo's id; throws saying why when the file doesn't open.
+ * `firstLook` shows until its layers are calculated. `from`: the person's
+ * file it is, where its work (and the other photos' works) find the
+ * layers' pixels and pictures again.
  */
 export async function openProject(
   file: Blob,
@@ -100,22 +154,42 @@ export async function openProject(
     addAsset(blob, id);
     if (from) setAssetOrigin(id, { file: from, part: { kind: 'project', id } });
   }
+  // Each photo opens under an id of its own; the layers read them by it.
+  const opened: [string, ProjectPhoto, Photo][] = [];
+  for (const [id, other] of Object.entries(project.photos ?? {})) {
+    const made = await createPhoto(other.source.blob, other.name);
+    opened.push([id, other, made.photo]);
+  }
   const { photo } = await createPhoto(project.source.blob, project.name);
-  const store = usePhotoStore.getState();
-  store.addPhotos(
-    [
-      {
-        ...photo,
-        ...project.document,
-        createdAt: project.createdAt,
-        updatedAt: project.updatedAt,
-        firstLook,
-        info: project.info,
-        snapshots: project.snapshots,
-      },
-    ],
-    { open: false },
+  const to: Record<string, string> = Object.fromEntries(
+    opened.map(([id, , made]) => [id, made.id]),
   );
+  if (project.id) to[project.id] = photo.id;
+  const placed = (made: Photo, kept: ProjectPhoto): Photo => ({
+    ...made,
+    ...retargetPhotos(kept.document, to),
+    createdAt: kept.createdAt,
+    updatedAt: kept.updatedAt,
+    info: kept.info,
+    snapshots: kept.snapshots?.map((each) => ({
+      ...each,
+      document: retargetPhotos(each.document, to),
+    })),
+  });
+  if (from) {
+    for (const [id, , made] of opened) {
+      setPhotoOrigin(made.id, { kind: 'file', file: from, inProject: id });
+    }
+  }
+  usePhotoStore
+    .getState()
+    .addPhotos(
+      [
+        ...opened.map(([, kept, made]) => placed(made, kept)),
+        { ...placed(photo, project), firstLook },
+      ],
+      { open: false },
+    );
   usePhotoStore.getState().openPhoto(photo.id);
   return photo.id;
 }
