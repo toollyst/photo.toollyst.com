@@ -27,6 +27,7 @@ import { gpuMirror } from './mirror/gpu';
 import { gpuMixer } from './mixer/gpu';
 import { gpuNoiseReduction } from './noise-reduction/gpu';
 import { gpuOffset } from './offset/gpu';
+import { gpuPerspectiveCrop } from './perspective-crop/gpu';
 import { gpuPhotoFilter } from './photo-filter/gpu';
 import { gpuPixelate } from './pixelate/gpu';
 import { gpuPosterize } from './posterize/gpu';
@@ -73,6 +74,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     mixer: gpuMixer as GpuRenderer<PropSchema>,
     'noise-reduction': gpuNoiseReduction as GpuRenderer<PropSchema>,
     offset: gpuOffset as GpuRenderer<PropSchema>,
+    'perspective-crop': gpuPerspectiveCrop as GpuRenderer<PropSchema>,
     'photo-filter': gpuPhotoFilter as GpuRenderer<PropSchema>,
     pixelate: gpuPixelate as GpuRenderer<PropSchema>,
     posterize: gpuPosterize as GpuRenderer<PropSchema>,
