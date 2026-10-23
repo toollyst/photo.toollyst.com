@@ -7,7 +7,6 @@ import {
   FeedbackButton,
   goHome,
   SettingsButton,
-  shortenMiddle,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -40,9 +39,11 @@ type TopBarProps = {
 
 /**
  * The editor's top bar: the studio's name (back Home), the photo's name in
- * the very middle, how fresh the last edit is, Export, Send feedback and
- * Settings. Taller for a finger; on a phone, only the studio's mark, Export
- * and the icons (the photo's name is over the photo).
+ * the middle, how fresh the last edit is, Export, Send feedback and
+ * Settings. The name is whole: centred while the sides leave room, else
+ * between them, wrapped, and scrolled when it outgrows the bar. Taller for
+ * a finger; on a phone, only the studio's mark, Export and the icons (the
+ * photo's name is over the photo).
  */
 export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
   const t = useT();
@@ -57,7 +58,9 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
           : ({ '--top-bar-inset': `${inset}px` } as React.CSSProperties)
       }
       className={cn(
-        'relative flex h-12 shrink-0 items-center gap-3.5 border-b pointer-coarse:h-13 bg-sidebar pr-3.5 pl-[calc(var(--top-bar-inset,0px)+16px)] font-studio text-[13px]',
+        // Two sides as wide as they need, sharing the rest evenly, so the
+        // name between them is centred whenever it can be.
+        'grid h-12 shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3.5 border-b pointer-coarse:h-13 bg-sidebar pr-3.5 pl-[calc(var(--top-bar-inset,0px)+16px)] font-studio text-[13px]',
         className,
       )}
     >
@@ -66,34 +69,32 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
         onClick={() => void goHome()}
         title={t('Home')}
         // A finger's size where the mark alone leads Home (a phone).
-        className="flex shrink-0 items-center gap-[9px] rounded-md font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
+        className="flex shrink-0 items-center gap-[9px] justify-self-start rounded-md font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
       >
         <AiMark />
         <span className="max-sm:hidden">{appConfig.name}</span>
       </button>
-      <span className="flex-1" />
-      {/*
-       * Exactly centered on the bar, whatever is on either side. One line
-       * that can't grow: a long name loses its middle, never its ends.
-       */}
+      {/* A name people give wraps anywhere and is never cut. */}
       <h1
         title={photo?.name}
-        className="pointer-events-none absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center font-normal whitespace-nowrap max-sm:hidden"
+        className="m-0 max-h-full min-w-0 overflow-y-auto text-center leading-4 font-normal [overflow-wrap:anywhere] scrollbar-none max-sm:hidden"
       >
-        {photo ? shortenMiddle(photo.name, 36) : null}
+        {photo?.name}
       </h1>
-      <span className="min-w-[17ch] text-right whitespace-nowrap text-muted-foreground max-sm:hidden">
-        {edited}
-      </span>
-      {actions}
-      {/*
-       * Feedback and Settings at the bar's very end: quiet icons past a
-       * divider, so Export stays the one button that stands out.
-       */}
-      <Separator orientation="vertical" className="my-3.5" />
-      <div className="-mx-1 flex gap-0.5">
-        <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
-        <SettingsButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
+      <div className="col-start-3 flex items-center justify-end gap-3.5 self-stretch">
+        <span className="min-w-[17ch] text-right whitespace-nowrap text-muted-foreground max-sm:hidden">
+          {edited}
+        </span>
+        {actions}
+        {/*
+         * Feedback and Settings at the bar's very end: quiet icons past a
+         * divider, so Export stays the one button that stands out.
+         */}
+        <Separator orientation="vertical" className="my-3.5" />
+        <div className="-mx-1 flex gap-0.5">
+          <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
+          <SettingsButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
+        </div>
       </div>
     </header>
   );

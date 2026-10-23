@@ -7,7 +7,6 @@ import {
   type Photo,
   ProposalPreview,
   StageHandles,
-  shortenMiddle,
   useDelayed,
   useNudgeKeys,
   usePhotoStore,
@@ -114,12 +113,18 @@ export function BeginnerStage({
           }}
           onDrop={onDrop}
         >
-          <p className="pointer-events-none absolute bottom-full left-0 mb-2.5 flex gap-2.5 text-xs whitespace-nowrap text-muted-foreground">
-            {shortenMiddle(photo.name, 40)}
+          {/*
+           * The whole name, wrapped within the photo's width; past the
+           * room over the photo (three lines, two on a phone) it scrolls.
+           */}
+          <p className="absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[45px] flex-wrap items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-none max-sm:max-h-[30px]">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {photo.name}
+            </span>
             {/* Its size once it is known, never the size of a step on the way. */}
             <span
               className={cn(
-                'font-mono text-[11px] text-faint',
+                'font-mono text-[11px] whitespace-nowrap text-faint',
                 edit.firstLooking && 'invisible',
               )}
             >

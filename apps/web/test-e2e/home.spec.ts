@@ -54,18 +54,17 @@ test('Home shows the question and the ways in, and nothing under Recent', async 
   expect(html).not.toContain('Are my photos uploaded?');
 });
 
-test('a photo opens from the picker, and the name shows whole or shortened in the top bar', async ({
+test('a photo opens from the picker, and its whole name shows in the top bar', async ({
   page,
 }) => {
   const { topBar, home } = ui(page);
   await page.goto('/');
   await openWithPicker(page, [photo(LONG_NAME, 640, 400)]);
   await expect(home).toBeHidden();
-  // A long name loses its middle, never its ends, and never spills.
+  // A long name is whole, wrapped where it must, and never spills.
   const title = topBar.getByRole('heading', { level: 1 });
   await expect(title).toHaveAttribute('title', LONG_NAME);
-  await expect(title).toContainText('IMG2026');
-  await expect(title).toContainText('…');
+  await expect(title).toHaveText(LONG_NAME);
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'editor with a long name');
 
