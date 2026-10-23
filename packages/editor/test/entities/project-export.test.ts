@@ -1,4 +1,5 @@
-import { insertStep } from '@photo/doc';
+import { insertStep, stepRefs } from '@photo/doc';
+import { layerSchema, layerSpecs } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -13,29 +14,37 @@ vi.mock('../../src/entities/photo/model/pipeline', () => ({
   schedulePipeline: () => {},
 }));
 
-const { usePhotoStore, projectFile, unpackProject, addAsset } = await import(
-  '../../src/entities/photo'
-);
+vi.mock('../../src/entities/photo/lib/create-photo', () => ({
+  createPhoto: async (_blob: Blob, name: string, id = crypto.randomUUID()) => ({
+    photo: { ...blank(id), name },
+  }),
+  discardPhoto: () => {},
+}));
 
-const blank = (id: string) => ({
-  id,
-  name: `${id}.png`,
-  source: {
-    blob: new Blob(['pixels'], { type: 'image/png' }),
-    url: '',
-    thumbUrl: '',
-    thumbBlob: new Blob(),
-    width: 10,
-    height: 10,
-    type: 'image/png',
-    size: 6,
-  },
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' as const },
-  createdAt: 1,
-  updatedAt: 1,
-});
+const { usePhotoStore, projectFile, unpackProject, addAsset, openProject } =
+  await import('../../src/entities/photo');
+
+function blank(id: string) {
+  return {
+    id,
+    name: `${id}.png`,
+    source: {
+      blob: new Blob(['pixels'], { type: 'image/png' }),
+      url: '',
+      thumbUrl: '',
+      thumbBlob: new Blob(),
+      width: 10,
+      height: 10,
+      type: 'image/png',
+      size: 6,
+    },
+    steps: [],
+    groups: {},
+    selection: { kind: 'output' as const },
+    createdAt: 1,
+    updatedAt: 1,
+  };
+}
 
 const store = () => usePhotoStore.getState();
 
@@ -61,4 +70,49 @@ describe('Export › Project', () => {
     expect([...read.assets.keys()]).toEqual(['here-1']);
     expect(read.document.steps).toHaveLength(2);
   });
+});
+
+/** Every layer kind that reads other photos, and the setting it reads them by. */
+const READERS = Object.values(layerSpecs).flatMap((spec) =>
+  Object.entries(layerSchema(spec))
+    .filter(([, prop]) => prop.type === 'photos')
+    .map(([key]) => ({ kind: spec.kind, key })),
+);
+
+describe('a project whose layers read other photos (RT-72)', () => {
+  it('has a layer of each kind that reads them', () => {
+    expect(READERS.length).toBeGreaterThanOrEqual(8);
+  });
+
+  for (const { kind, key } of READERS) {
+    it(`${kind}: opens with the photos it reads, its layers on them`, async () => {
+      const main = `main-${kind}`;
+      const other = `other-${kind}`;
+      store().addPhotos([blank(main), blank(other)]);
+      usePhotoStore.setState((state) => ({
+        photos: {
+          ...state.photos,
+          [main]: {
+            ...state.photos[main],
+            steps: [
+              {
+                id: 's',
+                toolId: `layer:${kind}`,
+                values: { [key]: [other] },
+                enabled: true,
+              },
+            ],
+          },
+        },
+      }));
+      const { blob } = await projectFile(main);
+      // Opened on another device: neither photo is open there.
+      store().removePhoto(main);
+      store().removePhoto(other);
+      const opened = await openProject(blob);
+      const refs = stepRefs(store().photos[opened]?.steps ?? []);
+      expect(refs).toHaveLength(1);
+      expect(store().photos[refs[0]]?.name).toBe(`${other}.png`);
+    });
+  }
 });
