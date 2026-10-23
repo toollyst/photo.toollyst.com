@@ -18,10 +18,21 @@ const listen = (channel: string, listener: () => void) => {
 // Menu commands that come before the editor listens (⌘N at launch) wait.
 const menuListeners = new Set<(command: AppCommand) => void>();
 const earlyCommands: AppCommand[] = [];
-ipcRenderer.on(CHANNELS.menuCommand, (_, command: AppCommand) => {
+const command = (command: AppCommand) => {
   if (!menuListeners.size) earlyCommands.push(command);
   for (const listener of menuListeners) listener(command);
-});
+};
+ipcRenderer.on(CHANNELS.menuCommand, (_, sent: AppCommand) => command(sent));
+
+// A Mac mouse's side buttons reach the page as buttons 3 and 4: Back and
+// Forward, as in a browser. (Windows and Linux hand them to the window as
+// app commands, which main turns into the same.)
+if (process.platform === 'darwin') {
+  window.addEventListener('mouseup', (event) => {
+    if (event.button === 3) command('back');
+    else if (event.button === 4) command('forward');
+  });
+}
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);

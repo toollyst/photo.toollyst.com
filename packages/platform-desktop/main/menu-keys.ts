@@ -53,6 +53,8 @@ const ITEMS: readonly MenuItemWithKey[] = [
   'open-photos',
   'new-canvas',
   'settings',
+  'back',
+  'forward',
 ];
 
 /**

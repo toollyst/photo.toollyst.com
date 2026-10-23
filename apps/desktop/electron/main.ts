@@ -346,6 +346,18 @@ function createWindow() {
   main.on('closed', () => {
     main = null;
   });
+  // Back and Forward from a trackpad's swipe between pages (macOS) and a
+  // mouse's side buttons (Windows, Linux), as the Go menu's.
+  const go = (command: 'back' | 'forward') =>
+    main?.webContents.send(CHANNELS.menuCommand, command);
+  main.on('swipe', (_, direction) => {
+    if (direction === 'left') go('back');
+    else if (direction === 'right') go('forward');
+  });
+  main.on('app-command', (_, command) => {
+    if (command === 'browser-backward') go('back');
+    else if (command === 'browser-forward') go('forward');
+  });
   const { webContents } = main;
   // The window stays on the app; links to anywhere else open in the browser.
   webContents.setWindowOpenHandler(({ url }) => {
@@ -377,6 +389,8 @@ let menuKeys: ReturnType<typeof menuAccelerators> = {
   'open-photos': 'CommandOrControl+O',
   'new-canvas': 'CommandOrControl+N',
   settings: 'CommandOrControl+,',
+  back: 'CommandOrControl+Left',
+  forward: 'CommandOrControl+Right',
 };
 
 function buildMenu(chooseFiles: () => void) {
@@ -470,6 +484,24 @@ function buildMenu(chooseFiles: () => void) {
                 accelerator: 'Alt+CommandOrControl+I',
               },
             ]),
+      ],
+    },
+    // Back and Forward through what the studio showed, as a browser's.
+    {
+      label: 'Go',
+      submenu: [
+        {
+          id: 'back',
+          label: 'Back',
+          accelerator: menuKeys.back,
+          click: () => main?.webContents.send(CHANNELS.menuCommand, 'back'),
+        },
+        {
+          id: 'forward',
+          label: 'Forward',
+          accelerator: menuKeys.forward,
+          click: () => main?.webContents.send(CHANNELS.menuCommand, 'forward'),
+        },
       ],
     },
     {

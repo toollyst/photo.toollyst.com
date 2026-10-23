@@ -49,8 +49,6 @@ const entryOf = (state: unknown): Entry =>
 let locale: Locale = 'en';
 /** Home's address: the page the studio is on (`/`, `/ko`). */
 let homeHref = '/';
-/** The photo the address last said, by photo id. */
-let _shown: string | null = null;
 /** An address is opening: the store doesn't show it yet, and that's fine. */
 let opening = false;
 /** Going back on purpose, already asked: the next Back leaves at once. */
@@ -75,10 +73,8 @@ const replace = (path: string, entry: Entry) =>
 function follow() {
   if (opening) return;
   const want = shownPath();
-  const { activeId } = usePhotoStore.getState();
   const at = readPhotoPath(here());
   if (want === null) {
-    _shown = null;
     // Home, or a photo closed: Home's address.
     if (at) push(homeHref, {});
     return;
@@ -91,7 +87,6 @@ function follow() {
       push(want, {});
     }
   }
-  _shown = activeId;
 }
 
 /** Opens what an address names. False when it can't: said in a toast. */
@@ -144,7 +139,6 @@ async function onPopState() {
   if (!activeId) return;
   if (wasLeaving || !homeRiskNow(activeId)) {
     usePhotoStore.getState().showStart();
-    _shown = null;
     return;
   }
   // Back can't be held: the photo's address again, while the person says.

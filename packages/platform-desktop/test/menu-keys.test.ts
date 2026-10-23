@@ -42,4 +42,16 @@ describe('the menu bar’s keys', () => {
     expect(menuAccelerators('nonsense', before)).toEqual(before);
     expect(menuAccelerators({ other: 'mod+q' }, before)).toEqual(before);
   });
+
+  it('take Back and Forward from the keymap too (RT-110)', () => {
+    expect(
+      menuAccelerators(
+        { back: 'mod+arrowleft', forward: 'shift+mod+]' },
+        { back: undefined, forward: undefined },
+      ),
+    ).toEqual({
+      back: 'CommandOrControl+Left',
+      forward: 'Shift+CommandOrControl+]',
+    });
+  });
 });

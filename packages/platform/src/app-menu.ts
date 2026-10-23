@@ -6,7 +6,10 @@ export type AppCommand =
   /** Opens the feedback form. */
   | 'feedback'
   /** Opens Settings. */
-  | 'settings';
+  | 'settings'
+  /** Back and Forward through what the studio showed (Home, photos). */
+  | 'back'
+  | 'forward';
 
 /**
  * The app's menu bar (the desktop app's app, File and Help menus): it asks the editor to
@@ -23,4 +26,9 @@ export interface AppMenu {
 }
 
 /** The menu's items that have a key. */
-export type MenuItemWithKey = 'open-photos' | 'new-canvas' | 'settings';
+export type MenuItemWithKey =
+  | 'open-photos'
+  | 'new-canvas'
+  | 'settings'
+  | 'back'
+  | 'forward';

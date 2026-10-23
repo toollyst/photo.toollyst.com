@@ -124,6 +124,7 @@ export const editorShell: Messages = {
 
   // The tour.
   Back: '이전',
+  Forward: '다음',
   Next: '다음',
   Done: '완료',
   'Open a photo': '사진 열기',

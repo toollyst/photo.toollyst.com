@@ -81,6 +81,9 @@ export function StudioShell({
         if (command === 'export-svg' && activeId) void downloadSvg(activeId);
         if (command === 'feedback') useFeedbackStore.getState().openFeedback();
         if (command === 'settings') openSettings();
+        // The studio's history, as a browser's Back and Forward move it.
+        if (command === 'back') window.history.back();
+        if (command === 'forward') window.history.forward();
       }),
     [],
   );

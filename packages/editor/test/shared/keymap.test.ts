@@ -304,11 +304,16 @@ describe('the keymap', () => {
       'open-photos': 'mod+o',
       'new-canvas': 'mod+n',
       settings: 'mod+,',
+      back: 'mod+arrowleft',
+      forward: 'mod+arrowright',
     });
     setBinding('photo.open', ['o']);
     expect(shown.at(-1)).toMatchObject({ 'open-photos': null });
     setBinding('photo.new-canvas', ['alt+n']);
     expect(shown.at(-1)).toMatchObject({ 'new-canvas': 'alt+n' });
+    // Back and Forward (RT-110): the person's own keys reach the menu too.
+    setBinding('app.back', ['shift+mod+b']);
+    expect(shown.at(-1)).toMatchObject({ back: 'shift+mod+b' });
     stop();
   });
 });

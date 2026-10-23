@@ -50,7 +50,9 @@ export function keyGroups(): KeyGroup[] {
       PHOTO_KEYS.newCanvas,
       PHOTO_KEYS.undo,
       PHOTO_KEYS.redo,
-      ...(appMenu() ? [PHOTO_KEYS.settings] : []),
+      ...(appMenu()
+        ? [PHOTO_KEYS.settings, PHOTO_KEYS.back, PHOTO_KEYS.forward]
+        : []),
     ],
   };
   const groups: { name: string; keys: KeyRow[] }[] = [];
@@ -229,6 +231,8 @@ const MENU: Record<MenuItemWithKey, string> = {
   'open-photos': PHOTO_KEYS.open.id,
   'new-canvas': PHOTO_KEYS.newCanvas.id,
   settings: PHOTO_KEYS.settings.id,
+  back: PHOTO_KEYS.back.id,
+  forward: PHOTO_KEYS.forward.id,
 };
 
 /**
