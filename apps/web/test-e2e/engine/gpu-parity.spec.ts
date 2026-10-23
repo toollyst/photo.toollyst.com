@@ -13,6 +13,8 @@ type Parity = {
   max?: number;
   mean?: number;
   over?: number;
+  /** Pixels the GPU keeps past sRGB, where the 8-bit one clips: not compared. */
+  outside?: number;
   error?: string;
 };
 
@@ -82,6 +84,7 @@ test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
         result.max,
         result.mean,
         result.over,
+        result.outside,
         result.error,
       ]),
     ),
@@ -90,6 +93,8 @@ test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
     expect.soft(result.error, kind).toBeUndefined();
     if (OLD_IS_WRONG[kind]) continue;
     expect.soft(result.max, kind).toBeLessThanOrEqual(1);
+    // Most of the picture is still compared.
+    expect.soft(result.outside ?? 0, kind).toBeLessThan(0.5);
   }
 });
 

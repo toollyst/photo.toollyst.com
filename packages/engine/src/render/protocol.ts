@@ -340,6 +340,8 @@ export type ParityResult = {
   mean: number;
   /** The share of channels more than a level apart. */
   over: number;
+  /** For a layer whose float result may leave sRGB: the share of pixels past it, left out. */
+  outside?: number;
 };
 
 /** One layer's time on a picture: each run's milliseconds, with the settings it ran with. */

@@ -111,6 +111,23 @@ const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
   },
 };
 
+/**
+ * Layers whose float result may leave sRGB where the 8-bit one clips (a
+ * saturation past HSL's 1, kept so it can come back: G2). Past sRGB the
+ * 8-bit result is clipped on purpose, so they are compared only where the
+ * GPU's pixel is inside sRGB; the share left out is `outside`.
+ */
+const LEAVES_SRGB = new Set(['hue']);
+
+/** Whether a pixel (straight RGB, 0–1) is past sRGB by more than half a level. */
+function pastSrgb(floats: Float32Array, at: number) {
+  for (let c = 0; c < 3; c++) {
+    const v = floats[at + c] * 255;
+    if (v < -0.5 || v > 255.5) return true;
+  }
+  return false;
+}
+
 /** Waits for drawing queued on `bitmap` by reading one of its pixels. */
 function settled(bitmap: ImageBitmap) {
   const [, context] = createCanvas(1, 1);
@@ -254,7 +271,14 @@ export async function parityLayer(
   let max = 0;
   let sum = 0;
   let over = 0;
+  let outside = 0;
+  const extended = LEAVES_SRGB.has(kind);
   for (let i = 0; i < bytes.length; i++) {
+    if (extended && i % 4 === 0 && pastSrgb(floats, i)) {
+      outside++;
+      i += 3;
+      continue;
+    }
     // Where neither shows anything, its color means nothing.
     const a = i - (i % 4) + 3;
     if (i !== a && bytes[a] === 0 && floats[a] * 255 < 0.5) continue;
@@ -270,6 +294,7 @@ export async function parityLayer(
     max: Math.round(max * 100) / 100,
     mean: Math.round((sum / bytes.length) * 1000) / 1000,
     over: over / bytes.length,
+    ...(extended ? { outside: outside / (bytes.length / 4) } : {}),
   };
 }
 
