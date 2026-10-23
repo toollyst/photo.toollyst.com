@@ -93,10 +93,6 @@ describe('saved selections', () => {
       ),
     );
     expect(read.channels).toEqual(kept.channels);
-    // A version 3 document, from before channels, reads as it was.
-    expect(readDocument({ ...savedDocument(EMPTY), version: 3 })).toEqual(
-      EMPTY,
-    );
   });
 });
 

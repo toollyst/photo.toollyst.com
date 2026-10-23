@@ -549,10 +549,10 @@ async function writeClosed(id: string) {
   await saveWork(gone.photo, gone.output, gone.origin);
 }
 
-/** A kept work as written: its record and its document, migrated. */
+/** A kept work as written: its record and its document. */
 export type KeptWork = { record: WorkRecord; document: PhotoDocument };
 
-/** Reads a kept work in its turn; null when there is none. Throws when its document is damaged or newer. */
+/** Reads a kept work in its turn; null when there is none. Throws when its document is damaged or of another version. */
 async function readKept(id: string): Promise<KeptWork | null> {
   await writeClosed(id);
   const record = written.get(id)?.record ?? (await readWorkRecordOf(id));

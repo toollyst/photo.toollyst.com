@@ -119,6 +119,8 @@ export const editorPhoto: Messages = {
   "Couldn't open {name}": '{name} 파일을 열지 못했습니다',
   'It was saved by a newer version of the app. Update the app to open it.':
     '더 새로운 버전의 앱에서 저장한 파일입니다. 앱을 업데이트한 뒤 여세요.',
+  "It was saved by an earlier version of the app, which this one doesn't read.":
+    '이전 버전의 앱에서 저장한 파일이라 이 버전에서는 읽지 못합니다.',
   'It is not a project file, or it is damaged.':
     '프로젝트 파일이 아니거나 손상되었습니다.',
   // features/open-photo: SVG files come in as layers (engine readSvg says what it leaves out).

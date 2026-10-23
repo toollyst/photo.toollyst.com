@@ -1,6 +1,9 @@
 import {
   documentAssets,
   isEmptyInfo,
+  isOtherVersion,
+  NEWER_VERSION,
+  OLDER_VERSION,
   type PhotoDocument,
   type PhotoInfo,
   readDocument,
@@ -25,8 +28,8 @@ import { createZip, readZip } from '../../../shared/lib/zip';
  *   assets/<id>.png   kept pixels the layers draw (merged, rasterized)
  * Files are stored, not compressed: the pictures are compressed already.
  * The manifest's `version` is the file's layout; the document inside keeps
- * its own (doc's DOCUMENT_VERSION), and each is migrated on
- * reading.
+ * its own (doc's DOCUMENT_VERSION). Only this version's of each reads:
+ * nothing was released before it.
  */
 
 export const PROJECT_EXTENSION = '.toollyst';
@@ -50,18 +53,9 @@ type Manifest = {
   document: SavedDocument;
   /** What the person said about it (stars, keywords, title …); left out when nothing. */
   info?: PhotoInfo;
-  /** Its snapshots; left out when none. Readers before them skip both. */
+  /** Its snapshots; left out when none. */
   snapshots?: SavedSnapshot[];
 };
-
-/**
- * Brings a manifest from the layout version it is keyed by to the next. Add
- * one whenever the layout changes, and bump PROJECT_VERSION.
- */
-const MANIFEST_MIGRATIONS: Record<
-  number,
-  (manifest: Record<string, unknown>) => Record<string, unknown>
-> = {};
 
 /** A photo as a project file holds it. */
 export type Project = {
@@ -138,23 +132,14 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const DAMAGED = 'It is not a project file, or it is damaged.';
 
-/** The manifest brought up to this layout version. */
-function migrateManifest(raw: unknown): Manifest {
+/** The manifest, when it is this layout version's. */
+function readManifest(raw: unknown): Manifest {
   if (!isObject(raw) || raw.format !== FORMAT) throw new Error(DAMAGED);
-  let manifest = raw;
-  let version = Number(manifest.version);
+  const manifest = raw;
+  const version = Number(manifest.version);
   if (!Number.isInteger(version)) throw new Error(DAMAGED);
-  if (version > PROJECT_VERSION) {
-    throw new Error(
-      'It was saved by a newer version of the app. Update the app to open it.',
-    );
-  }
-  while (version < PROJECT_VERSION) {
-    const migrate = MANIFEST_MIGRATIONS[version];
-    if (!migrate) throw new Error(DAMAGED);
-    manifest = migrate(manifest);
-    version += 1;
-  }
+  if (version > PROJECT_VERSION) throw new Error(NEWER_VERSION);
+  if (version < PROJECT_VERSION) throw new Error(OLDER_VERSION);
   const { source, assets, name } = manifest;
   if (
     !isObject(source) ||
@@ -177,16 +162,14 @@ export async function unpackProject(file: Blob): Promise<Project> {
   } catch {
     throw new Error(DAMAGED);
   }
-  const manifest = migrateManifest(raw);
+  const manifest = readManifest(raw);
   let document: PhotoDocument;
   let snapshots: Snapshot[];
   try {
     document = readDocument(manifest.document);
     snapshots = readSnapshots(manifest.snapshots);
   } catch (error) {
-    if (error instanceof Error && /newer version/.test(error.message)) {
-      throw error;
-    }
+    if (isOtherVersion(error)) throw error;
     throw new Error(DAMAGED);
   }
   const source = files.get(manifest.source.file);

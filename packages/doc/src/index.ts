@@ -1129,8 +1129,9 @@ export {
 } from './variables';
 export {
   DOCUMENT_VERSION,
-  MIGRATIONS,
-  type Migration,
+  isOtherVersion,
+  NEWER_VERSION,
+  OLDER_VERSION,
   readDocument,
   type SavedDocument,
   savedDocument,

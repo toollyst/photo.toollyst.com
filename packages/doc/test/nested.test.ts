@@ -411,10 +411,6 @@ describe('layers in layers', () => {
     const read = readDocument(broken);
     expect(read.groups[inner].parent).toBeUndefined();
     expect(read.groups[outer].parent).toBeUndefined();
-    // A document from before layers held layers reads as it was.
-    expect(readDocument({ ...kept, version: 4 }).groups[inner].parent).toBe(
-      outer,
-    );
   });
 
   it('writes a layer with layers in it as a group of a Photoshop file', () => {

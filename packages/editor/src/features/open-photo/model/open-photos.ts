@@ -38,6 +38,7 @@ import { isVideoFile } from '../../../shared/lib/video-frames';
 import { documents, photoSources } from '../../../shared/platform';
 import { heicToJpeg } from '../lib/heic';
 import { isTiff, tiffToPng } from '../lib/tiff';
+import { versionProblem } from '../lib/version-problem';
 import { openAudioFiles } from './open-audio';
 import { isFontFile, openFontFiles } from './open-font';
 import { isPdfFile, openPdfFiles } from './open-pdf';
@@ -167,11 +168,8 @@ async function openProjects(files: File[]): Promise<string[]> {
           name: shortenMiddle(file.name),
         }),
         description:
-          error instanceof Error && /newer version/.test(error.message)
-            ? translate(
-                'It was saved by a newer version of the app. Update the app to open it.',
-              )
-            : translate('It is not a project file, or it is damaged.'),
+          versionProblem(error) ??
+          translate('It is not a project file, or it is damaged.'),
       });
     }
   }

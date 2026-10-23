@@ -81,8 +81,8 @@ export const readWorkDocument = (id: string): Promise<unknown> =>
   readJson(`${dirOf(id)}/document.json`);
 
 /**
- * The kept snapshots, migrated as documents are; none when there are none.
- * Throws when a newer version of the app wrote them.
+ * The kept snapshots; none when there are none.
+ * Throws when another version of the app wrote them.
  */
 export const readWorkSnapshots = async (id: string): Promise<Snapshot[]> =>
   readSnapshots(await readJson(`${dirOf(id)}/snapshots.json`));

@@ -43,15 +43,12 @@ describe('font files', () => {
     expect(removeFontFile(unused, 'none')).toBeNull();
   });
 
-  test('travel with the document, and older documents have none', () => {
+  test('travel with the document', () => {
     const added = addFontFile(EMPTY, FACE);
     if (!added) throw new Error('not added');
     const held = after(EMPTY, added);
     const kept = JSON.parse(JSON.stringify(savedDocument(held)));
     expect(readDocument(kept).library?.fonts).toEqual(fontFilesOf(held));
-    expect(readDocument({ ...kept, version: 8 }).library?.fonts).toHaveLength(
-      1,
-    );
   });
 });
 

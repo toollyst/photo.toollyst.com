@@ -92,18 +92,11 @@ function readFileFacts(value: unknown): FileMetadata | null {
 
 /**
  * A kept work record as this version reads it, or null when it is not one
- * (damaged, or written by a newer version: skipped, never overwritten here).
- * Version 1 kept every asset with the work: it reads with nothing linked.
- * Before 3 nothing was said about it, its file unread, and it counts as
- * edited once it changed after it was made.
+ * (damaged, or written by another version: skipped, never overwritten
+ * here). Only this version's layout reads: nothing was released before it.
  */
 export function readWorkRecord(raw: unknown): WorkRecord | null {
-  if (
-    !isObject(raw) ||
-    !(raw.version === 1 || raw.version === 2 || raw.version === WORK_VERSION)
-  ) {
-    return null;
-  }
+  if (!isObject(raw) || raw.version !== WORK_VERSION) return null;
   const { id, name } = raw;
   const source = readSource(raw.source);
   if (!isString(id) || !id || !isString(name) || !source) return null;
@@ -128,10 +121,7 @@ export function readWorkRecord(raw: unknown): WorkRecord | null {
         : null,
     assets: Array.isArray(raw.assets) ? raw.assets.filter(isString) : [],
     linked: readLinks(raw.linked),
-    edited:
-      typeof raw.edited === 'boolean'
-        ? raw.edited
-        : number(raw.updatedAt, 0) > number(raw.createdAt, 0),
+    edited: raw.edited === true,
     info: readInfo(raw.info),
     file: readFileFacts(raw.file),
   };

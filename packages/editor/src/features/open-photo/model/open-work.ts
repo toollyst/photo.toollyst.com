@@ -31,6 +31,7 @@ import { photoSources } from '../../../shared/platform';
 import { heicToJpeg } from '../lib/heic';
 import { readLinkedParts } from '../lib/linked-parts';
 import { isTiff, tiffToPng } from '../lib/tiff';
+import { versionProblem } from '../lib/version-problem';
 import { blankCanvas } from './new-canvas';
 import { pickPhotoFiles } from './open-photos';
 
@@ -232,7 +233,7 @@ async function putOn(
   found: Map<string, Found>,
 ): Promise<string> {
   const document = readDocument(await readWorkDocument(record.id));
-  // Snapshots a newer app wrote stay as they are, unknown here.
+  // Snapshots another version of the app wrote stay as they are, unread.
   const snapshots = await readWorkSnapshots(record.id).catch(() => undefined);
   // The pixels first: the layers draw them as soon as the photo runs.
   for (const [id, { blob, origin: from }] of found) {
@@ -277,11 +278,7 @@ async function putOn(
 
 const failed = (record: { name: string } | null, error: unknown) => {
   const problem =
-    error instanceof Error && /newer version/.test(error.message)
-      ? translate(
-          'It was saved by a newer version of the app. Update the app to open it.',
-        )
-      : translate('Its settings are damaged.');
+    versionProblem(error) ?? translate('Its settings are damaged.');
   toast.add({
     type: 'error',
     title: translate("Couldn't open {name}", {

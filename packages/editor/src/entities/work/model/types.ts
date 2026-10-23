@@ -73,11 +73,7 @@ export type WorkRecord = {
   file: FileMetadata | null;
 };
 
-/**
- * The layout of a work's record this version writes. 2: assets from the
- * person's files are found there again (`linked`), never copied. 3: the
- * library's (`edited`, `info`, `file`).
- */
+/** The layout of a work's record this version writes, and the only one it reads. */
 export const WORK_VERSION = 3;
 
 /** A work as Home shows it. */

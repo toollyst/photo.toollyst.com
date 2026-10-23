@@ -173,7 +173,7 @@ describe('project files', () => {
     expect(read.info).toEqual(info);
     expect(read.snapshots?.map((each) => each.name)).toEqual(['Before']);
     expect([...read.assets.keys()]).toEqual(['asset-2']);
-    // A file from before them: nothing said, no snapshots.
+    // Nothing said, no snapshots: the file leaves both out.
     const plain = await unpackProject(await packProject(project()));
     expect(plain.info).toEqual(NO_INFO);
     expect(plain.snapshots).toEqual([]);
@@ -198,7 +198,7 @@ describe('project files', () => {
     ]);
   });
 
-  it('refuse a newer layout, other zips and missing pixels', async () => {
+  it('refuse another layout or version, other zips and missing pixels', async () => {
     const files = await readZip(await packProject(project()));
     const manifest = JSON.parse(
       (await files.get('project.json')?.text()) ?? '',
@@ -218,6 +218,19 @@ describe('project files', () => {
         await repack({ ...manifest, version: PROJECT_VERSION + 1 }),
       ),
     ).rejects.toThrow(/newer version/);
+    await expect(
+      unpackProject(
+        await repack({ ...manifest, version: PROJECT_VERSION - 1 }),
+      ),
+    ).rejects.toThrow(/earlier version/);
+    await expect(
+      unpackProject(
+        await repack({
+          ...manifest,
+          document: { ...manifest.document, version: DOCUMENT_VERSION - 1 },
+        }),
+      ),
+    ).rejects.toThrow(/earlier version/);
     await expect(
       unpackProject(await repack(manifest, 'assets/asset-1.png')),
     ).rejects.toThrow(/damaged/);
