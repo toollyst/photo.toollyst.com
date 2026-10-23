@@ -81,6 +81,7 @@
   | 무엇 | 바닥(PS·AI·LR 중 큰 것) | 지금 우리 | 어디 |
   | --- | --- | --- | --- |
   | 문서 크기 | 한 변 300,000 px(PSB) | 한 변 16384 px, 268 MP | `render/canvas.ts` |
+  | GPU 엔진의 그림 한 변 | 한 변 300,000 px(PSB) | **타일이 올 때까지** GPU 텍스처 한 변(`maxTextureDimension2D`, 이 Mac 16384 px). 넘는 그림(6000 px를 400%로 키우기 등)은 만들기 전에 "too large for the GPU engine yet" 오류로 단계에 보임(전에는 GPU가 거절한 텍스처가 로그만 남기고 투명하게 읽힘, RT-107). 16384는 우리 한계가 아니고 타일(G11)이 목표 | `render/gpu/picture.ts` `newPicture` |
   | 비트 수 | 8·16·32 | 8 | 이 계획 |
   | 되돌리기 | 1000단계(설정) | 고침: 1000. 단계마다 바뀐 부분만 새로 두고 나머지는 앞 단계와 나눠 씀(무거운 디자인 1000단계가 통째 사본 약 360 MB 대신 약 4.3 MB) | `editor`의 `entities/photo/model/store.ts` `UNDO_LIMIT`, `entities/photo/lib/share.ts` |
   | 대지 | 1000개 | 고침: 1000. 줄이 차면 다음 줄에 이어 놓음(전에는 한 줄이 찬 뒤 쪽마다 새 줄이라 수백 개에서 막힘) | 엔진 `layers/artboards/spec.ts` `MAX_ARTBOARDS`, `doc`의 `artboards.ts` |
