@@ -1,6 +1,7 @@
 import type { GpuRenderer } from '../render/gpu/renderer';
 import type { PropSchema } from '../schema';
 import type { LayerKind } from '.';
+import { gpuAdjust } from './adjust/gpu';
 import { gpuBalance } from './balance/gpu';
 import { gpuBlackWhite } from './black-white/gpu';
 import { gpuCalibration } from './calibration/gpu';
@@ -13,6 +14,7 @@ import { gpuEqualize } from './equalize/gpu';
 import { gpuExposure } from './exposure/gpu';
 import { gpuGradientMap } from './gradient-map/gpu';
 import { gpuLevels } from './levels/gpu';
+import { gpuLut } from './lut/gpu';
 import { gpuMixer } from './mixer/gpu';
 import { gpuPhotoFilter } from './photo-filter/gpu';
 import { gpuPosterize } from './posterize/gpu';
@@ -26,6 +28,7 @@ import { gpuThreshold } from './threshold/gpu';
  */
 export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
   {
+    adjust: gpuAdjust as GpuRenderer<PropSchema>,
     balance: gpuBalance as GpuRenderer<PropSchema>,
     'black-white': gpuBlackWhite as GpuRenderer<PropSchema>,
     calibration: gpuCalibration as GpuRenderer<PropSchema>,
@@ -38,6 +41,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     exposure: gpuExposure as GpuRenderer<PropSchema>,
     'gradient-map': gpuGradientMap as GpuRenderer<PropSchema>,
     levels: gpuLevels as GpuRenderer<PropSchema>,
+    lut: gpuLut as GpuRenderer<PropSchema>,
     mixer: gpuMixer as GpuRenderer<PropSchema>,
     'photo-filter': gpuPhotoFilter as GpuRenderer<PropSchema>,
     posterize: gpuPosterize as GpuRenderer<PropSchema>,

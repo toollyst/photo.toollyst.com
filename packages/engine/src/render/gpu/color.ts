@@ -53,6 +53,41 @@ fn rgb_of_hsl(hsl: vec3f) -> vec3f {
 }
 `;
 
+/**
+ * Oklab both ways, on linear sRGB (`core/color-space.ts`'s `oklabOf` and
+ * `linearOfOklab`); the cube root is odd, so colors outside sRGB go and
+ * come back.
+ */
+export const WGSL_OKLAB = /* wgsl */ `
+fn cube_root(x: f32) -> f32 {
+  // pow(0, y) is undefined in WGSL.
+  return select(sign(x) * pow(abs(x), 1.0 / 3.0), 0.0, x == 0.0);
+}
+fn oklab_of(c: vec3f) -> vec3f {
+  let l = cube_root(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b);
+  let m = cube_root(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b);
+  let s = cube_root(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b);
+  return vec3f(
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  );
+}
+fn linear_of_oklab(lab: vec3f) -> vec3f {
+  let l = pow3(lab.x + 0.3963377774 * lab.y + 0.2158037573 * lab.z);
+  let m = pow3(lab.x - 0.1055613458 * lab.y - 0.0638541728 * lab.z);
+  let s = pow3(lab.x - 0.0894841775 * lab.y - 1.291485548 * lab.z);
+  return vec3f(
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  );
+}
+fn pow3(x: f32) -> f32 {
+  return x * x * x;
+}
+`;
+
 /** The values a pass with `WGSL_MATRIX` declares: a 3×3 matrix, row by row. */
 export const MATRIX_VALUES = [
   'm0',

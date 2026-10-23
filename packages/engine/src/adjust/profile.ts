@@ -118,17 +118,44 @@ function hueWeight(hue: number, at: number, width: number): number {
   return d >= width ? 0 : 0.5 * (1 + Math.cos((Math.PI * d) / width));
 }
 
-/** The color function of a profile at `amount` (0–200), on linear sRGB. */
-function lookOf(profile: Profile, amount: number) {
+/**
+ * A profile at `amount` (0–200) as the numbers its color function uses:
+ * the curve's contrast, the chroma gain, the muted colors' boost, and each
+ * hue's changes already scaled by the amount (`HueChange`, all fields
+ * set); null when it changes nothing.
+ */
+export function profileLook(profile: Profile, amount: number) {
   if (profile === 'standard' || !(amount > 0)) return null;
   const look = LOOKS[profile];
   const t = Math.min(amount, 200) / 100;
-  const contrast = Math.max(
-    -MOST_CONTRAST,
-    Math.min(MOST_CONTRAST, look.contrast * t),
-  );
-  const chroma = Math.max(0, 1 + (look.chroma - 1) * t);
-  const muted = (look.muted ?? 0) * t;
+  return {
+    contrast: Math.max(
+      -MOST_CONTRAST,
+      Math.min(MOST_CONTRAST, look.contrast * t),
+    ),
+    chroma: look.mono
+      ? Math.max(0, 1 - t)
+      : Math.max(0, 1 + (look.chroma - 1) * t),
+    muted: look.mono ? 0 : (look.muted ?? 0) * t,
+    /** Black and white: the chroma gain is the same everywhere. */
+    mono: look.mono === true,
+    hues: (look.hues ?? []).map((change) => ({
+      at: change.at,
+      width: change.width,
+      chroma: (change.chroma ?? 0) * t,
+      light: (change.light ?? 0) * t,
+      turn: (change.turn ?? 0) * t,
+    })),
+  };
+}
+
+/** Where Oklab's middle gray is, the colorfulness that counts as full: the profile shader's constants. */
+export const PROFILE_CONSTANTS = { PIVOT, COLORFUL } as const;
+
+/** The color function of a profile at `amount` (0–200), on linear sRGB. */
+function lookOf(profile: Profile, amount: number) {
+  const look = profileLook(profile, amount);
+  if (!look) return null;
   const lab = [0, 0, 0];
   const out = [0, 0, 0];
   return (r: number, g: number, b: number): number[] => {
@@ -136,18 +163,17 @@ function lookOf(profile: Profile, amount: number) {
     let [L, A, B] = lab;
     const C = Math.hypot(A, B);
     let hue = (Math.atan2(B, A) * 180) / Math.PI;
-    let gain = chroma * (1 + muted * Math.max(0, 1 - C / 0.25));
+    let gain = look.chroma * (1 + look.muted * Math.max(0, 1 - C / 0.25));
     const colorful = Math.min(1, C / COLORFUL);
-    for (const change of look.hues ?? []) {
+    for (const change of look.hues) {
       const w = hueWeight(hue, change.at, change.width);
       if (!w) continue;
-      gain *= Math.max(0, 1 + (change.chroma ?? 0) * t * w);
-      L += (change.light ?? 0) * t * w * colorful;
-      hue += (change.turn ?? 0) * t * w;
+      if (!look.mono) gain *= Math.max(0, 1 + change.chroma * w);
+      L += change.light * w * colorful;
+      hue += change.turn * w;
     }
-    if (look.mono) gain = Math.max(0, 1 - t);
     L = Math.min(1, Math.max(0, L));
-    L += 4 * contrast * L * (1 - L) * (L - PIVOT);
+    L += 4 * look.contrast * L * (1 - L) * (L - PIVOT);
     const angle = (hue * Math.PI) / 180;
     linearOfOklab(
       L,

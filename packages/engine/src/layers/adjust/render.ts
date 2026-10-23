@@ -1,28 +1,17 @@
 import { applyProfile, type Profile } from '../../adjust/profile';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
+import { type AdjustSliders, adjustNumbers, slidersMove } from './sliders';
 import type { adjust } from './spec';
 
 /** Per-channel lookup tables for everything that works on one channel at a time. */
-function channelTables(props: {
-  exposure: number;
-  brightness: number;
-  contrast: number;
-  temperature: number;
-  tint: number;
-}) {
-  const gain = 2 ** (props.exposure / 50);
-  const lift = props.brightness * 1.02;
-  const c = props.contrast * 2.55;
-  const contrast = (259 * (c + 255)) / (255 * (259 - c));
-  const warm = props.temperature * 0.4;
-  const magenta = props.tint * 0.4;
+function channelTables(props: AdjustSliders) {
+  const { gain, lift, contrast, shift } = adjustNumbers(props);
   const tables = [
     new Uint8ClampedArray(256),
     new Uint8ClampedArray(256),
     new Uint8ClampedArray(256),
   ];
-  const shift = [warm, -magenta, -warm];
   for (let v = 0; v < 256; v++) {
     const base = contrast * (v * gain + lift - 128) + 128;
     for (let ch = 0; ch < 3; ch++) tables[ch][v] = base + shift[ch];
@@ -34,18 +23,9 @@ export const renderAdjust: LayerRenderer<typeof adjust.props> = (
   input,
   props,
 ) => {
-  const values = [
-    props.exposure,
-    props.brightness,
-    props.contrast,
-    props.saturation,
-    props.vibrance,
-    props.temperature,
-    props.tint,
-  ];
   const profile = props.profile as Profile;
   const profiled = profile !== 'standard' && props.profileAmount > 0;
-  const sliders = values.some((value) => value !== 0);
+  const sliders = slidersMove(props);
   if (!profiled && !sliders) return input;
 
   const [canvas, context] = createCanvas(input.width, input.height);
@@ -59,8 +39,7 @@ export const renderAdjust: LayerRenderer<typeof adjust.props> = (
     return canvas;
   }
   const [red, green, blue] = channelTables(props);
-  const saturation = 1 + props.saturation / 100;
-  const vibrance = props.vibrance / 100;
+  const { saturation, vibrance } = adjustNumbers(props);
   const colorful = saturation !== 1 || vibrance !== 0;
 
   for (let i = 0; i < data.length; i += 4) {
