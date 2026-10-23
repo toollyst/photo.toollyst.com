@@ -1,0 +1,119 @@
+import {
+  BOARD_TOOL,
+  type PhotoDocument,
+  type Step,
+  type StepGroup,
+  settle,
+} from '@photo/doc';
+import type { Photo, PhotoResults } from '@photo/editor';
+import { fastestOf, tenfoldBound } from '@photo/engine/testing';
+import { describe, expect, it } from 'vitest';
+
+import { stackRows } from '../src/widgets/layer-stack/lib/stack-rows';
+
+/*
+ * Illustrator's layer budget (the user, 2026-10-23): the stack lists a
+ * document of 30,000 layers in time that grows as its layers do. Timed on
+ * 3,000 layers and on 30,000, never a hundred times as long.
+ */
+
+/** `n` shapes, each on a layer of its own, the middle one picked. */
+function photoOf(n: number): Photo {
+  const steps: Step[] = [];
+  const groups: Record<string, StepGroup> = {};
+  for (let k = 0; k < n; k++) {
+    const id = `layer-${k}`;
+    groups[id] = { id, name: `Shape ${k}`, enabled: true, board: true };
+    steps.push(
+      {
+        id: `own-${k}`,
+        toolId: BOARD_TOOL,
+        values: {},
+        enabled: true,
+        groupId: id,
+      },
+      {
+        id: `shape-${k}`,
+        toolId: 'layer:shape',
+        values: { shape: 'rect' },
+        enabled: true,
+        groupId: id,
+      },
+    );
+  }
+  const raw: PhotoDocument = {
+    steps,
+    groups,
+    selection: { kind: 'step', stepId: `shape-${Math.floor(n / 2)}` },
+  };
+  return {
+    id: `photo-${n}`,
+    name: 'design.svg',
+    source: {
+      blob: new Blob(),
+      url: '',
+      thumbUrl: 'source',
+      thumbBlob: new Blob(),
+      width: 4000,
+      height: 3000,
+      type: 'image/png',
+      size: 0,
+    },
+    ...settle(raw, raw),
+    createdAt: 0,
+    updatedAt: 0,
+  } as Photo;
+}
+
+/** Results for every other step, as a run part way through gives them. */
+const resultsOf = (photo: Photo): PhotoResults => ({
+  steps: Object.fromEntries(
+    photo.steps
+      .filter((_, index) => index % 2)
+      .map((step) => [
+        step.id,
+        {
+          width: 1,
+          height: 1,
+          thumbUrl: `thumb-${step.id}`,
+          passthrough: false,
+          summary: '',
+          chain: step.id,
+        },
+      ]),
+  ),
+});
+
+describe('the layer stack of 30,000 layers', () => {
+  it('has a row for each, the picked one picked', { timeout: 300_000 }, () => {
+    const photo = photoOf(30_000);
+    const rows = stackRows(photo, resultsOf(photo));
+    // Every layer and the photo under them.
+    expect(rows).toHaveLength(30_001);
+    expect(rows.filter((row) => row.selected).map((row) => row.key)).toEqual([
+      'layer-15000',
+    ]);
+    expect(rows.at(-1)?.key).toBe('source');
+    expect(rows[0]?.key).toBe('layer-29999');
+    expect(rows[0]?.thumbUrl).toBe('thumb-shape-29999');
+  });
+
+  it('lists them in time that grows as they do', {
+    timeout: 300_000,
+  }, async () => {
+    const small = photoOf(3_000);
+    const large = photoOf(30_000);
+    const smallResults = resultsOf(small);
+    const largeResults = resultsOf(large);
+    const most = tenfoldBound(
+      await fastestOf(() => stackRows(small, smallResults)),
+    );
+    // And with no results yet, as when it opens.
+    expect(await fastestOf(() => stackRows(large, undefined))).toBeLessThan(
+      most,
+    );
+    expect(await fastestOf(() => stackRows(large, largeResults))).toBeLessThan(
+      most,
+    );
+  });
+});
