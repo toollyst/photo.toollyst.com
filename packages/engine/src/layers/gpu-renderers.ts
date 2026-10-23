@@ -8,6 +8,7 @@ import { gpuBlur } from './blur/gpu';
 import { gpuBorder } from './border/gpu';
 import { gpuCalibration } from './calibration/gpu';
 import { gpuCanvas } from './canvas/gpu';
+import { gpuCastShadow } from './cast-shadow/gpu';
 import { gpuChannelMixer } from './channel-mixer/gpu';
 import { gpuClouds } from './clouds/gpu';
 import { gpuCollage } from './collage/gpu';
@@ -84,6 +85,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     border: gpuBorder as GpuRenderer<PropSchema>,
     calibration: gpuCalibration as GpuRenderer<PropSchema>,
     canvas: gpuCanvas as GpuRenderer<PropSchema>,
+    'cast-shadow': gpuCastShadow as GpuRenderer<PropSchema>,
     'channel-mixer': gpuChannelMixer as GpuRenderer<PropSchema>,
     collage: gpuCollage as GpuRenderer<PropSchema>,
     clouds: gpuClouds as GpuRenderer<PropSchema>,

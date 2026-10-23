@@ -253,6 +253,16 @@ export type CastShadow = {
 };
 
 /**
+ * How a cast shadow falls: a point `h` pixels up the subject lands
+ * `h × along` across and `h × up` up from its foot. Under 0.1 up it lies
+ * flat along the foot and is not drawn.
+ */
+export function shadowFall({ angle, length }: CastShadow) {
+  const turn = (angle * Math.PI) / 180;
+  return { along: Math.cos(turn) * length, up: Math.sin(turn) * length };
+}
+
+/**
  * A cast shadow under `subject`, in place: its silhouette laid on the
  * ground from its lowest row, a point `h` pixels up landing `h × length`
  * along `angle`; softer and fainter the further it falls. The shadow goes
@@ -265,9 +275,7 @@ export function castShadow(
   height: number,
   shadow: CastShadow,
 ): void {
-  const turn = (shadow.angle * Math.PI) / 180;
-  const along = Math.cos(turn) * shadow.length;
-  const up = Math.sin(turn) * shadow.length;
+  const { along, up } = shadowFall(shadow);
   if (shadow.opacity <= 0 || Math.abs(up) < 0.1) return;
   const alpha = (x: number, y: number) =>
     x < 0 || y < 0 || x >= width || y >= height
