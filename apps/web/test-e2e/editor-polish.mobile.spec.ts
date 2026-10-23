@@ -8,6 +8,7 @@ import {
   ui,
 } from './fixtures';
 import {
+  expectFingerHit,
   expectFingerSized,
   homeWithRecent,
   LONG_HANGUL,
@@ -86,4 +87,21 @@ test('RT-89: a long Hangul name over the photo is whole and stays on the screen'
   ).toBeNull();
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'a long Hangul name on a phone');
+});
+
+test('RT-118: a HelpTip’s ? takes a finger 44 px around, drawn at its own size', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await ui(page).home.getByRole('button', { name: 'Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('tab', { name: /^Keys/ }).click();
+  const tip = settings.getByRole('button', { name: 'How to change a key' });
+  await expect(tip).toBeVisible();
+  // The icon keeps its 20 px, so nothing beside it moves; a finger gets 44.
+  const box = await tip.boundingBox();
+  expect(box && Math.round(box.width)).toBe(20);
+  await expectFingerHit(tip);
+  await tip.click();
+  await expect(page.getByText(/^Click a key to change it/)).toBeVisible();
 });

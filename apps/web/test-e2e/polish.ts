@@ -112,6 +112,35 @@ export async function expectFingerSized(controls: Record<string, Locator>) {
 }
 
 /**
+ * Fails when a finger can't press `control` anywhere within 44 × 44 px
+ * around its middle: a small icon may draw at its own size and take a
+ * finger by an invisible ring (HelpTip, RT-118). Each point is asked of
+ * the page as a tap would be (`elementFromPoint`).
+ */
+export async function expectFingerHit(control: Locator) {
+  const missed = await control.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+    const reach = 21.5;
+    const points: [number, number][] = [
+      [x - reach, y],
+      [x + reach, y],
+      [x, y - reach],
+      [x, y + reach],
+      [x - reach, y - reach],
+      [x + reach, y + reach],
+    ];
+    return points
+      .filter(([px, py]) => {
+        const hit = document.elementFromPoint(px, py);
+        return !(hit && (hit === el || el.contains(hit)));
+      })
+      .map(([px, py]) => `${Math.round(px - x)},${Math.round(py - y)}`);
+  });
+  expect(missed).toEqual([]);
+}
+
+/**
  * Null when a name in a box that scrolls (`scroller`) is whole to the eye:
  * all of it inside the box, or, when it outgrows the box, a scrollbar that
  * says there is more and scrolling that brings its first and last lines
