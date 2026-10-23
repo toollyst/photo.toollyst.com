@@ -488,6 +488,26 @@ test('a colored 16-bit ramp through a hard chain stays as float64 has it (G1)', 
   expect(step).toBeLessThanOrEqual(1.1 * meantStep);
 });
 
+test('a 33³ LUT on its own changes the picture as its table says (RT-93)', async ({
+  page,
+}) => {
+  // The chain above is expected to fail in the 8-bit engine, so a LUT that
+  // passed the picture through would hide in it: here the LUT alone, held
+  // in either engine. Its mix is affine, which trilinear lookup gives
+  // exactly at any grid; the 8-bit engine rounds what goes in, its table
+  // and what comes out, under two levels in all.
+  const row = await through(page, COLORED, [
+    ['layer:lut', { lut: { name: 'Mix', cube: cubeOf(LUT_MIX) } }],
+  ]);
+  const given = Array.from(
+    { length: WIDTH },
+    (_, x) => COLORED(x).map((v) => v / 65535) as Rgb,
+  );
+  expect(measured(row, given.map(LUT_MIX)).off).toBeLessThanOrEqual(2 / 255);
+  // And it did change it: the mix moves green 0.026 here.
+  expect(measured(row, given).off).toBeGreaterThan(0.02);
+});
+
 test('light, curves, levels and saturation pushed up come back down (G2)', async ({
   page,
 }) => {
