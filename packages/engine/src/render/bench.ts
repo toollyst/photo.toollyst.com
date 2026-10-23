@@ -1,7 +1,16 @@
 import { lookOf, type Profile } from '../adjust/profile';
 import { BLEND_MODES } from '../core/blend-modes';
-import { boxBlur } from '../core/box-blur';
 import { toLinear, toSrgb } from '../core/color-space';
+import {
+  motionBlur,
+  motionSteps,
+  spinBlur,
+  spinSteps,
+  zoomBlur,
+  zoomSteps,
+} from '../filters/blurs';
+import type { Planes } from '../filters/planes';
+import { oilPaint } from '../filters/stylize';
 import { getLayerSpec, type LayerKind } from '../layers';
 import {
   adjustNumbers,
@@ -15,12 +24,21 @@ import { layerStyle } from '../layers/style';
 import { guidedFilter } from '../retouch/guided-filter';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
+import {
+  EXACT_PICTURES,
+  exactBlur,
+  floatsOfPlanes,
+  planesOfFloats,
+} from './bench-exact';
 import { blendOver } from './blend';
 import { blurCanvas } from './blur';
 import { createCanvas } from './canvas';
 import { blendPictures } from './gpu/blend';
-import { blurPicture } from './gpu/blur';
+import { blurPicture, premultiplied } from './gpu/blur';
 import { gpuDevice } from './gpu/device';
+import { guidedPicture, selfGuidedPicture } from './gpu/guided';
+import { kuwaharaPicture } from './gpu/kuwahara';
+import { type PixelPass, runPixelPass } from './gpu/pass';
 import {
   closePicture,
   floatsOf,
@@ -397,31 +415,6 @@ async function parityBlend(
 }
 
 /**
- * The three box blurs `blurPicture` and `blurCanvas` both stand for, worked
- * out in floats at full size on premultiplied color: what both should give.
- * `floats` is straight RGBA, 0–1.
- */
-function exactBlur(
-  floats: Float32Array,
-  width: number,
-  height: number,
-  sigma: number,
-) {
-  const out = new Float32Array(floats.length);
-  for (let i = 0; i < floats.length; i += 4) {
-    const a = floats[i + 3];
-    for (let c = 0; c < 3; c++) out[i + c] = floats[i + c] * a;
-    out[i + 3] = a;
-  }
-  boxBlur(out, width, height, sigma);
-  for (let i = 0; i < out.length; i += 4) {
-    const a = out[i + 3];
-    for (let c = 0; c < 3; c++) out[i + c] = a > 0 ? out[i + c] / a : 0;
-  }
-  return out;
-}
-
-/**
  * GPU blurring and 8-bit blurring (`blurCanvas`) against the exact result,
  * at a few sizes, on an opaque photo and on a see-through layer: each
  * case's largest difference in levels of 255 (`gpu …`, `8-bit …`) and the
@@ -523,9 +516,19 @@ const EXACT: Record<
   },
 };
 
+/** `benchProps` with `given` over them, as the layer reads them. */
+function propsWith(kind: string, given: Record<string, unknown>) {
+  const spec = getLayerSpec(kind);
+  if (!spec) throw new Error(`Unknown layer "${kind}".`);
+  return normalizeProps(layerSchema(spec), {
+    ...benchProps(kind),
+    ...given,
+  }) as Record<string, unknown>;
+}
+
 /**
- * The GPU result of the layers in `EXACT` against their formulas in
- * floats, case by case (`kind n`), in levels of 255.
+ * The GPU result of the layers in `EXACT` and `EXACT_PICTURES` against
+ * their formulas in floats, case by case (`kind n`), in levels of 255.
  */
 async function exactLayers(
   width: number,
@@ -537,13 +540,8 @@ async function exactLayers(
   const out: Record<string, number> = {};
   try {
     for (const [kind, { cases, color }] of Object.entries(EXACT)) {
-      const spec = getLayerSpec(kind);
-      if (!spec) throw new Error(`Unknown layer "${kind}".`);
       for (const [n, given] of cases.entries()) {
-        const props = normalizeProps(layerSchema(spec), {
-          ...benchProps(kind),
-          ...given,
-        }) as Record<string, unknown>;
+        const props = propsWith(kind, given);
         const layer = gpuLayer(kind, props);
         if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
         const output = await layer(input, gpuContext(device));
@@ -556,6 +554,20 @@ async function exactLayers(
           exact[i + 3] = source[i + 3];
         }
         out[`${kind} ${n}`] = farthest(floats, exact);
+      }
+    }
+    for (const [kind, { cases, picture }] of Object.entries(EXACT_PICTURES)) {
+      for (const [n, given] of cases.entries()) {
+        const props = propsWith(kind, given);
+        const layer = gpuLayer(kind, props);
+        if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+        const output = await layer(input, gpuContext(device));
+        const floats = await floatsOf(device, output);
+        if (output !== input) closePicture(device, output);
+        out[`${kind} ${n}`] = farthest(
+          floats,
+          picture(props, source, width, height),
+        );
       }
     }
   } finally {
@@ -864,26 +876,6 @@ async function parityStyle(
     closePicture(device, photoPicture);
     closePicture(device, shapePicture);
     shape.close();
-  }
-  return out;
-}
-
-/** Straight RGBA floats (0–1) as premultiplied planes (0–255), and back. */
-function planesOfFloats(floats: Float32Array, width: number, height: number) {
-  const data = new Float32Array(floats.length);
-  for (let i = 0; i < data.length; i += 4) {
-    const a = floats[i + 3];
-    for (let c = 0; c < 3; c++) data[i + c] = floats[i + c] * 255 * a;
-    data[i + 3] = a * 255;
-  }
-  return { width, height, data };
-}
-function floatsOfPlanes({ data }: { data: Float32Array }) {
-  const out = new Float32Array(data.length);
-  for (let i = 0; i < data.length; i += 4) {
-    const a = data[i + 3];
-    out[i + 3] = a / 255;
-    if (a > 0) for (let c = 0; c < 3; c++) out[i + c] = data[i + c] / a;
   }
   return out;
 }

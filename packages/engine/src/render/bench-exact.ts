@@ -1,0 +1,394 @@
+import { applyPresence } from '../adjust/presence';
+import { boxBlur } from '../core/box-blur';
+import { rgbOfHex } from '../core/color-space';
+import {
+  averageBlur,
+  boxBlurPlanes,
+  motionBlur,
+  smartBlur,
+  spinBlur,
+  surfaceBlur,
+  zoomBlur,
+} from '../filters/blurs';
+import { sharpenPixels } from '../filters/detail';
+import type { Planes } from '../filters/planes';
+import { areaGains, endShift, toneWidth } from '../layers/tone/curves';
+import { CURVE_SAMPLES } from './gpu/tables';
+
+/*
+ * The layers that read neighbouring pixels, worked out exactly in floats
+ * on the CPU from the same pure functions the 8-bit engine uses: what the
+ * GPU engine must give where the 8-bit result is wrong
+ * (docs/high-bit-pipeline.md §7). Each takes the layer's settings and the
+ * picture as straight RGBA floats, 0–1, and gives the result the same way.
+ * Slow; for checks only.
+ */
+
+type Props = Record<string, unknown>;
+type Picture = (
+  props: Props,
+  source: Float32Array,
+  width: number,
+  height: number,
+) => Float32Array;
+
+const n = (props: Props, name: string) => Number(props[name]);
+
+/**
+ * The three box blurs `blurPicture` and `blurCanvas` both stand for,
+ * worked out in floats at full size on premultiplied color.
+ */
+export function exactBlur(
+  floats: Float32Array,
+  width: number,
+  height: number,
+  sigma: number,
+) {
+  const out = new Float32Array(floats.length);
+  for (let i = 0; i < floats.length; i += 4) {
+    const a = floats[i + 3];
+    for (let c = 0; c < 3; c++) out[i + c] = floats[i + c] * a;
+    out[i + 3] = a;
+  }
+  boxBlur(out, width, height, sigma);
+  for (let i = 0; i < out.length; i += 4) {
+    const a = out[i + 3];
+    for (let c = 0; c < 3; c++) out[i + c] = a > 0 ? out[i + c] / a : 0;
+  }
+  return out;
+}
+
+/** Straight RGBA floats (0–1) as premultiplied planes (0–255), and back. */
+export function planesOfFloats(
+  floats: Float32Array,
+  width: number,
+  height: number,
+): Planes {
+  const data = new Float32Array(floats.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const a = floats[i + 3];
+    for (let c = 0; c < 3; c++) data[i + c] = floats[i + c] * 255 * a;
+    data[i + 3] = a * 255;
+  }
+  return { width, height, data };
+}
+export function floatsOfPlanes({ data }: Planes): Float32Array {
+  const out = new Float32Array(data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    out[i + 3] = a / 255;
+    if (a > 0) for (let c = 0; c < 3; c++) out[i + c] = data[i + c] / a;
+  }
+  return out;
+}
+
+/** The picture's mean over each pixel of a `w` × `h` copy (premultiplied). */
+export function exactShrink(
+  source: Float32Array,
+  width: number,
+  height: number,
+  w: number,
+  h: number,
+): Float32Array {
+  const out = new Float32Array(w * h * 4);
+  const kx = width / w;
+  const ky = height / h;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const sum = [0, 0, 0, 0];
+      for (let sy = Math.floor(y * ky); sy < (y + 1) * ky; sy++) {
+        const cover = Math.min((y + 1) * ky, sy + 1) - Math.max(y * ky, sy);
+        for (let sx = Math.floor(x * kx); sx < (x + 1) * kx; sx++) {
+          const k =
+            cover * (Math.min((x + 1) * kx, sx + 1) - Math.max(x * kx, sx));
+          const i =
+            (Math.min(height - 1, sy) * width + Math.min(width - 1, sx)) * 4;
+          const a = source[i + 3];
+          for (let c = 0; c < 3; c++) sum[c] += source[i + c] * a * k;
+          sum[3] += a * k;
+        }
+      }
+      const o = (y * w + x) * 4;
+      const a = sum[3] / (kx * ky);
+      out[o + 3] = a;
+      for (let c = 0; c < 3; c++) {
+        out[o + c] = a > 0 ? sum[c] / (kx * ky) / a : 0;
+      }
+    }
+  }
+  return out;
+}
+
+const luma = (f: ArrayLike<number>, i: number) =>
+  0.2126 * f[i] + 0.7152 * f[i + 1] + 0.0722 * f[i + 2];
+
+const blur: Picture = (props, source, width, height) => {
+  const short = Math.min(width, height);
+  const radius = (short * n(props, 'radius')) / 100;
+  const cx = (width * n(props, 'centerX')) / 100;
+  const cy = (height * n(props, 'centerY')) / 100;
+  const planes = planesOfFloats(source, width, height);
+  switch (props.method) {
+    case 'box':
+      return floatsOfPlanes(boxBlurPlanes(planes, radius));
+    case 'motion':
+      return floatsOfPlanes(
+        motionBlur(
+          planes,
+          n(props, 'angle'),
+          (short * n(props, 'distance')) / 100,
+        ),
+      );
+    case 'spin':
+      return floatsOfPlanes(spinBlur(planes, cx, cy, n(props, 'spin')));
+    case 'zoom':
+      return floatsOfPlanes(
+        zoomBlur(planes, cx, cy, 1 + n(props, 'zoom') / 100),
+      );
+    case 'surface':
+      return floatsOfPlanes(surfaceBlur(planes, radius, n(props, 'edges')));
+    case 'smart':
+      return floatsOfPlanes(
+        smartBlur(
+          planes,
+          radius,
+          n(props, 'smartThreshold'),
+          props.smartQuality as 'low' | 'medium' | 'high',
+          props.smartMode as 'normal' | 'edges' | 'overlay',
+        ),
+      );
+    case 'average':
+      return floatsOfPlanes(averageBlur(planes));
+    default:
+      return exactBlur(source, width, height, radius);
+  }
+};
+
+const sharpen: Picture = (props, source, width, height) => {
+  const reach = n(props, 'radius');
+  const data = source.map((v) => v * 255);
+  const soft = exactBlur(source, width, height, reach).map((v) => v * 255);
+  sharpenPixels(data, soft, width, height, {
+    ...(props as unknown as Parameters<typeof sharpenPixels>[4]),
+    reach,
+  });
+  return data.map((v) => v / 255);
+};
+
+const sketch: Picture = (props, source, width, height) => {
+  const count = width * height;
+  const inverted = Float32Array.from(
+    { length: count },
+    (_, p) => 1 - luma(source, p * 4),
+  );
+  boxBlur(
+    inverted,
+    width,
+    height,
+    (Math.min(width, height) * n(props, 'detail')) / 100,
+    1,
+  );
+  const gamma = 1 + (n(props, 'darkness') / 100) * 2;
+  const out = new Float32Array(source.length);
+  for (let p = 0; p < count; p++) {
+    const i = p * 4;
+    const b = inverted[p];
+    const gray = luma(source, i);
+    const dodge = b >= 1 ? 1 : Math.min(1, gray / (1 - b));
+    const line = Math.sign(dodge) * Math.abs(dodge) ** gamma;
+    for (let c = 0; c < 3; c++) {
+      out[i + c] = props.color
+        ? 1 - (1 - source[i + c]) * (1 - line) * 0.9
+        : line;
+    }
+    out[i + 3] = source[i + 3];
+  }
+  return out;
+};
+
+const tone: Picture = (props, source, width, height) => {
+  const shadows = n(props, 'shadows') / 100;
+  const highlights = n(props, 'highlights') / 100;
+  const whites = n(props, 'whites') / 100;
+  const blacks = n(props, 'blacks') / 100;
+  const local = shadows !== 0 || highlights !== 0;
+  const area = exactBlur(
+    source,
+    width,
+    height,
+    (n(props, 'radius') / 100) * Math.max(width, height),
+  );
+  const gains = areaGains(
+    shadows,
+    highlights,
+    toneWidth(n(props, 'shadowsTone')),
+    toneWidth(n(props, 'highlightsTone')),
+    CURVE_SAMPLES,
+  );
+  const last = CURVE_SAMPLES - 1;
+  const out = new Float32Array(source.length);
+  for (let i = 0; i < source.length; i += 4) {
+    let rgb = [source[i], source[i + 1], source[i + 2]];
+    if (local) {
+      const at = Math.min(1, Math.max(0, luma(area, i))) * last;
+      const k = Math.min(last - 1, Math.floor(at));
+      const gain = gains[k] + (gains[k + 1] - gains[k]) * (at - k);
+      rgb = rgb.map((v) => v * gain);
+    }
+    if (whites || blacks) {
+      const l = luma(rgb, 0);
+      const shift = endShift(whites, blacks, Math.min(1, Math.max(0, l)));
+      const scaled = l > 0 ? Math.min(1, (l * 255) / 64) : 0;
+      const gain = scaled ? (l + shift) / l : 1;
+      rgb = rgb.map((v) => scaled * v * gain + (1 - scaled) * (v + shift));
+    }
+    out.set(rgb, i);
+    out[i + 3] = source[i + 3];
+  }
+  return out;
+};
+
+const presence: Picture = (props, source, width, height) => {
+  const data = source.map((v) => v * 255);
+  applyPresence(data, width, height, {
+    texture: n(props, 'texture'),
+    clarity: n(props, 'clarity'),
+    dehaze: n(props, 'dehaze'),
+  });
+  return data.map((v) => v / 255);
+};
+
+/** Mosaic: each block the mean of what it covers, in `levels` steps. */
+const pixelate: Picture = (props, source, width, height) => {
+  const block = Math.max(1, (Math.max(width, height) * n(props, 'size')) / 100);
+  const w = Math.max(1, Math.round(width / block));
+  const h = Math.max(1, Math.round(height / block));
+  const small = exactShrink(source, width, height, w, h);
+  const levels = n(props, 'levels');
+  const out = new Float32Array(source.length);
+  for (let y = 0; y < height; y++) {
+    const sy = Math.min(h - 1, Math.floor(((y + 0.5) * h) / height));
+    for (let x = 0; x < width; x++) {
+      const sx = Math.min(w - 1, Math.floor(((x + 0.5) * w) / width));
+      const c = Array.from(
+        small.subarray((sy * w + sx) * 4, (sy * w + sx) * 4 + 4),
+      );
+      if (levels >= 2) {
+        for (let k = 0; k < 3; k++) {
+          c[k] = Math.round(c[k] * (levels - 1)) / (levels - 1);
+        }
+      }
+      out.set(c, (y * width + x) * 4);
+    }
+  }
+  return out;
+};
+
+/** Halftone: the canvas's own loop over the turned grid, each dot drawn soft over its last pixel. */
+const halftone: Picture = (props, source, width, height) => {
+  const step = Math.max(2, (Math.min(width, height) * n(props, 'size')) / 100);
+  const sw = Math.ceil(width / step);
+  const sh = Math.ceil(height / step);
+  const small = exactShrink(source, width, height, sw, sh);
+  const c = n(props, 'contrast') * 2.55;
+  const factor = (259 * (c + 255)) / (255 * (259 - c));
+  const darkness = (x: number, y: number) => {
+    const sx = Math.min(sw - 1, Math.max(0, Math.floor(x / step)));
+    const sy = Math.min(sh - 1, Math.max(0, Math.floor(y / step)));
+    const l = luma(small, (sy * sw + sx) * 4) * 255;
+    return 1 - Math.min(255, Math.max(0, factor * (l - 128) + 128)) / 255;
+  };
+  const bare = new Float32Array(width * height).fill(1);
+  const theta = (n(props, 'angle') * Math.PI) / 180;
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  const reach = Math.hypot(width, height);
+  const most = (step / 2) * Math.SQRT2;
+  const count = Math.ceil(reach / step);
+  for (let j = 0; j < count; j++) {
+    for (let i = 0; i < count; i++) {
+      const u = -reach / 2 + i * step;
+      const v = -reach / 2 + j * step;
+      const x = width / 2 + u * cos - v * sin;
+      const y = height / 2 + u * sin + v * cos;
+      if (x < -step || y < -step || x > width + step || y > height + step) {
+        continue;
+      }
+      const r = most * Math.sqrt(darkness(x, y));
+      if (r < 0.3) continue;
+      const top = Math.max(0, Math.floor(y - r - 1));
+      const left = Math.max(0, Math.floor(x - r - 1));
+      for (let py = top; py < Math.min(height, y + r + 1); py++) {
+        for (let px = left; px < Math.min(width, x + r + 1); px++) {
+          const d = Math.hypot(px + 0.5 - x, py + 0.5 - y);
+          bare[py * width + px] *= 1 - Math.min(1, Math.max(0, r - d + 0.5));
+        }
+      }
+    }
+  }
+  const ink = rgbOfHex(String(props.ink)).map((v) => v / 255);
+  const paperColor = String(props.paper);
+  const paper =
+    paperColor === 'transparent'
+      ? [0, 0, 0, 0]
+      : [
+          ...rgbOfHex(paperColor).map((v) => v / 255),
+          paperColor.length === 9
+            ? Number.parseInt(paperColor.slice(7, 9), 16) / 255
+            : 1,
+        ];
+  const out = new Float32Array(source.length);
+  for (let p = 0; p < width * height; p++) {
+    const k = 1 - bare[p];
+    const a = k + paper[3] * (1 - k);
+    if (a <= 0) continue;
+    for (let ch = 0; ch < 3; ch++) {
+      out[p * 4 + ch] = (ink[ch] * k + paper[ch] * paper[3] * (1 - k)) / a;
+    }
+    out[p * 4 + 3] = a;
+  }
+  return out;
+};
+
+/**
+ * The neighbourhood layers' exact results and the settings tried over the
+ * bench's. Sharpen's are at Threshold 0: a threshold is a step, so a
+ * difference worth a few floats' noise there may flip it.
+ */
+export const EXACT_PICTURES: Record<
+  string,
+  { cases: Props[]; picture: Picture }
+> = {
+  blur: {
+    cases: [
+      {},
+      { method: 'box' },
+      { method: 'motion' },
+      { method: 'spin' },
+      { method: 'zoom' },
+      { method: 'surface' },
+      { method: 'smart' },
+      { method: 'average' },
+    ],
+    picture: blur,
+  },
+  halftone: { cases: [{}, { angle: 0, contrast: -40 }], picture: halftone },
+  pixelate: { cases: [{}, { levels: 0 }], picture: pixelate },
+  presence: {
+    cases: [{}, { dehaze: 0 }, { texture: 0, clarity: 0 }],
+    picture: presence,
+  },
+  sharpen: {
+    cases: [
+      { threshold: 0 },
+      { threshold: 0, masking: 0, noise: 0, shadowFade: 0, highlightFade: 0 },
+      { threshold: 0, detail: 100 },
+    ],
+    picture: sharpen,
+  },
+  sketch: { cases: [{}, { color: true }], picture: sketch },
+  tone: {
+    cases: [{}, { whites: 0, blacks: 0 }, { shadows: 0, highlights: 0 }],
+    picture: tone,
+  },
+};

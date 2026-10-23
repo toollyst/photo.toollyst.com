@@ -3,7 +3,8 @@
  * and bark, more or less of it), clarity (local contrast in the midtones,
  * without halos at edges) and dehaze (the haze of distance taken out, or
  * put in). All sizes are shares of the picture's short side, so a preview
- * and the full photo come out alike. Pure, on RGBA bytes in place.
+ * and the full photo come out alike. Pure, on RGBA bytes in place (or
+ * floats in the same 0–255 units, to work it out exactly).
  */
 
 import { boxBlur } from '../core/box-blur';
@@ -42,7 +43,10 @@ const luma = (r: number, g: number, b: number) =>
   (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 
 /** The picture's brightness as floats, 0–1. */
-function lumaPlane(data: Uint8ClampedArray, count: number): Float32Array {
+function lumaPlane(
+  data: Uint8ClampedArray | Float32Array,
+  count: number,
+): Float32Array {
   const plane = new Float32Array(count);
   for (let p = 0; p < count; p++) {
     const i = p * 4;
@@ -91,7 +95,7 @@ function detail(
 
 /** A copy of the picture `scale` times its size, nearest pixels: floats 0–1. */
 function shrunk(
-  data: Uint8ClampedArray,
+  data: Uint8ClampedArray | Float32Array,
   width: number,
   height: number,
   scale: number,
@@ -157,7 +161,7 @@ function minFilter(
  * picture's edges with the guided filter.
  */
 export function hazeOf(
-  data: Uint8ClampedArray,
+  data: Uint8ClampedArray | Float32Array,
   width: number,
   height: number,
   guide: Float32Array,
@@ -249,7 +253,7 @@ export const isNeutralPresence = (presence: Presence) =>
   !presence.texture && !presence.clarity && !presence.dehaze;
 
 export function applyPresence(
-  data: Uint8ClampedArray,
+  data: Uint8ClampedArray | Float32Array,
   width: number,
   height: number,
   presence: Presence,

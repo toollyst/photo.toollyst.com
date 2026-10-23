@@ -11,7 +11,8 @@ import { guidedFilter } from '../retouch/guided-filter';
  * picture's edges, luminance noise smoothed out of brightness with its
  * detail and contrast kept as asked. Smart Sharpen's Reduce Noise and
  * Shadows/Highlights fades hold the sharpening back where asked. Sizes are shares of the picture, so
- * a preview matches the full size. Pure, on RGBA bytes.
+ * a preview matches the full size. Pure, on RGBA bytes (sharpening also
+ * on floats in the same 0–255 units, to work it out exactly).
  */
 
 export type SharpenSettings = {
@@ -41,7 +42,7 @@ export type SharpenSettings = {
 const overshoot = (detail: number) =>
   detail >= 100 ? Number.POSITIVE_INFINITY : 6 + (detail / 100) ** 2 * 120;
 
-const gray = (data: Uint8ClampedArray, i: number) =>
+const gray = (data: Uint8ClampedArray | Float32Array, i: number) =>
   0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
 
 /**
@@ -50,7 +51,7 @@ const gray = (data: Uint8ClampedArray, i: number) =>
  * spread `reach` pixels so the sides of an edge are sharpened too.
  */
 function edgeMask(
-  data: Uint8ClampedArray,
+  data: Uint8ClampedArray | Float32Array,
   width: number,
   height: number,
   masking: number,
@@ -84,7 +85,7 @@ function edgeMask(
  * highlights' fades, 0–1, judged on the brightness round it (`reach`).
  */
 function toneShares(
-  data: Uint8ClampedArray,
+  data: Uint8ClampedArray | Float32Array,
   width: number,
   height: number,
   reach: number,
@@ -114,7 +115,7 @@ function toneShares(
 
 /** Sharpens RGBA `data` in place from its blurred copy `blurred` (bytes or floats). */
 export function sharpenPixels(
-  data: Uint8ClampedArray,
+  data: Uint8ClampedArray | Float32Array,
   blurred: Uint8ClampedArray | Float32Array,
   width: number,
   height: number,
