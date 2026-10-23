@@ -14,6 +14,9 @@ import {
 import { modelPath } from '../src/models/fetch';
 import { PERSON_LANDMARKS } from '../src/selection/people';
 
+/** The curve a `prop.curve` channel's points draw: float64 references (G1). */
+export { curveFunction } from '../src/core/curve';
+
 /** A face drawn as rings: centre and size as 0–1 of the photo; `closed`, its eyes shut. */
 export type StandInFace = {
   x: number;

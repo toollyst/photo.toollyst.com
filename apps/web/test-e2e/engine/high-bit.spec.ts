@@ -1,10 +1,10 @@
 import { inflateSync } from 'node:zlib';
+import { curveFunction } from '@photo/engine/testing';
 import { deepPng } from '@photo/test-assets';
 import { expect, test } from '../fixtures';
 import {
   addLayer,
   exported,
-  newCanvas,
   openImage,
   output,
   type Point,
@@ -13,10 +13,11 @@ import {
 
 /*
  * What the GPU engine's 32 bits keep that 8 bits lose
- * (docs/high-bit-pipeline.md §4): a smooth ramp pushed hard stays smooth
- * (G1), and light pushed past white comes back when brought down again
- * (G2), and a 16-bit file comes out as it went in, or dithered when saved
- * at 8 bits (G4). The 8-bit engine fails them all, so they are marked as
+ * (docs/high-bit-pipeline.md §4): a 16-bit ramp pushed hard through a
+ * chain stays within 1/4096 of the same chain worked out in float64, its
+ * steps no wider (G1); light pushed past white comes back when brought
+ * down again (G2); a 16-bit file comes out as it went in, or dithered when
+ * saved at 8 bits (G4). Each reads the saved 16-bit PNG back in Node. The 8-bit engine fails them all, so they are marked as
  * failing until the GPU engine replaces it; then the marks come off.
  */
 
@@ -26,63 +27,6 @@ const ROW: Point[] = Array.from({ length: WIDTH }, (_, x) => [
   (x + 0.5) / WIDTH,
   0.5,
 ]);
-
-/** A canvas with a left-to-right ramp between two grays. */
-async function ramp(
-  page: Parameters<typeof start>[0],
-  from: string,
-  to: string,
-) {
-  await start(page);
-  await newCanvas(page, WIDTH, 64, '#000000');
-  await addLayer(page, 'layer:gradient', {
-    from,
-    to,
-    reach: 100,
-    mix: 'source-over',
-  });
-}
-
-const greens = async (page: Parameters<typeof start>[0]) =>
-  (await output(page, ROW)).pixels.map((pixel) => pixel[1]);
-
-test('a dark ramp pushed three stops brighter stays smooth (G1)', async ({
-  page,
-}) => {
-  test.fail(true, 'The 8-bit engine bands; the GPU engine must not.');
-  await ramp(page, '#000000', '#1c1c1c');
-  await addLayer(page, 'layer:exposure', { exposure: 3 });
-  const row = await greens(page);
-  // It is a ramp still: from black to well above it.
-  expect(row[0]).toBeLessThan(8);
-  expect(row[WIDTH - 1]).toBeGreaterThan(60);
-  // No step between neighbours wider than two levels: 8 bits make ~8.
-  let widest = 0;
-  for (let x = 1; x < WIDTH; x++) {
-    widest = Math.max(widest, Math.abs(row[x] - row[x - 1]));
-  }
-  expect(widest).toBeLessThanOrEqual(2);
-});
-
-test('light pushed past white comes back when brought down (G2)', async ({
-  page,
-}) => {
-  test.fail(
-    true,
-    'The 8-bit engine clips between layers; the GPU engine must not.',
-  );
-  await ramp(page, '#606060', '#ffffff');
-  const before = await greens(page);
-  await addLayer(page, 'layer:exposure', { exposure: 2 });
-  await addLayer(page, 'layer:exposure', { exposure: -2 });
-  const after = await greens(page);
-  let worst = 0;
-  for (let x = 0; x < WIDTH; x++) {
-    worst = Math.max(worst, Math.abs(after[x] - before[x]));
-  }
-  // Within a level or two of where it was: 8 bits leave the light half gray.
-  expect(worst).toBeLessThanOrEqual(2);
-});
 
 /** A PNG read back in Node, each sample at 0–65535 whatever its depth. */
 function readPng(bytes: Buffer) {
@@ -209,4 +153,100 @@ test('a 16-bit ramp saved at 8 bits is dithered, not banded (G4)', async ({
     worst = Math.max(worst, Math.abs(saved - meant) / (WINDOW * RAMP_HEIGHT));
   }
   expect(worst).toBeLessThanOrEqual(0.2);
+});
+
+/** sRGB's curve both ways, odd round 0, in float64 as the engine means it. */
+const linearOf = (v: number) => {
+  const a = Math.abs(v);
+  return (
+    Math.sign(v) * (a <= 0.04045 ? a / 12.92 : ((a + 0.055) / 1.055) ** 2.4)
+  );
+};
+const encodedOf = (l: number) => {
+  const a = Math.abs(l);
+  return (
+    Math.sign(l) * (a <= 0.0031308 ? a * 12.92 : 1.055 * a ** (1 / 2.4) - 0.055)
+  );
+};
+/** `layer:exposure` of `stops` alone (no offset, gamma 1). */
+const exposed = (stops: number) => (v: number) =>
+  encodedOf(linearOf(v) * 2 ** stops);
+
+/** Opens `level`'s ramp, adds `layers`, and reads row 0 of the saved PNG, 0–1. */
+async function through(
+  page: Parameters<typeof start>[0],
+  level: (x: number) => number,
+  layers: [string, Record<string, unknown>][],
+) {
+  await deepRamp(page, level);
+  for (const [kind, values] of layers) await addLayer(page, kind, values);
+  const png = readPng((await exported(page)).bytes);
+  return Array.from({ length: WIDTH }, (_, x) => png.sample(x, 0, 1) / 65535);
+}
+
+/** The largest difference from `meant`, and the widest step of each. */
+function measured(saved: number[], meant: number[]) {
+  let off = 0;
+  let step = 0;
+  let meantStep = 0;
+  for (let x = 0; x < WIDTH; x++) {
+    off = Math.max(off, Math.abs(saved[x] - meant[x]));
+    if (!x) continue;
+    step = Math.max(step, Math.abs(saved[x] - saved[x - 1]));
+    meantStep = Math.max(meantStep, Math.abs(meant[x] - meant[x - 1]));
+  }
+  return { off, step, meantStep };
+}
+
+const STEEP = [0, 0, 0.3, 0.12, 0.55, 0.7, 1, 1];
+const STRAIGHT = [0, 0, 1, 1];
+/** `layer:levels` by hand: input 20–200 of 255, gamma 1.3, output 0–255. */
+const LEVELS = { auto: false, black: 20, white: 200, gamma: 1.3 };
+const levelled = (v: number) =>
+  Math.min(1, Math.max(0, (v * 255 - 20) / 180)) ** (1 / 1.3);
+
+test('a 16-bit ramp through a hard chain stays as float64 has it (G1)', async ({
+  page,
+}) => {
+  test.fail(true, 'The 8-bit engine bands; the GPU engine must not.');
+  // 2048 16-bit levels, sixteen 8-bit ones, that the curve and levels
+  // spread over sixty (0.36–0.59).
+  const level = (x: number) => 0x6000 + 2 * x;
+  const saved = await through(page, level, [
+    ['layer:exposure', { exposure: -3 }],
+    ['layer:exposure', { exposure: 3 }],
+    [
+      'layer:curve',
+      {
+        curve: { rgb: STEEP, red: STRAIGHT, green: STRAIGHT, blue: STRAIGHT },
+      },
+    ],
+    ['layer:levels', LEVELS],
+  ]);
+  const steep = curveFunction(STEEP);
+  const meant = Array.from({ length: WIDTH }, (_, x) =>
+    levelled(steep(exposed(3)(exposed(-3)(level(x) / 65535)))),
+  );
+  const { off, step, meantStep } = measured(saved, meant);
+  expect(off).toBeLessThanOrEqual(1 / 4096);
+  expect(step).toBeLessThanOrEqual(1.1 * meantStep);
+});
+
+test('light pushed past white comes back when brought down (G2)', async ({
+  page,
+}) => {
+  test.fail(
+    true,
+    'The 8-bit engine clips between layers; the GPU engine must not.',
+  );
+  // From mid gray to white, so three stops up is far past white.
+  const level = (x: number) => 0x6000 + Math.round((x * 0x9fff) / (WIDTH - 1));
+  const saved = await through(page, level, [
+    ['layer:exposure', { exposure: 3 }],
+    ['layer:exposure', { exposure: -3 }],
+    ['layer:levels', { auto: false, black: 0, white: 255, gamma: 2 }],
+    ['layer:levels', { auto: false, black: 0, white: 255, gamma: 0.5 }],
+  ]);
+  const meant = Array.from({ length: WIDTH }, (_, x) => level(x) / 65535);
+  expect(measured(saved, meant).off).toBeLessThanOrEqual(1 / 4096);
 });
