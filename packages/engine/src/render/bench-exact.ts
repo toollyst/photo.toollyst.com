@@ -11,10 +11,12 @@ import {
   zoomBlur,
 } from '../filters/blurs';
 import { sharpenPixels } from '../filters/detail';
+import { grainLevels } from '../filters/grain';
 import type { Planes } from '../filters/planes';
 import { areaGains, endShift, toneWidth } from '../layers/tone/curves';
 import { exactBlur } from './exact';
 import { CURVE_SAMPLES } from './gpu/tables';
+import { over } from './style-exact';
 
 /*
  * The layers that read neighbouring pixels, worked out exactly in floats
@@ -328,6 +330,44 @@ const halftone: Picture = (props, source, width, height) => {
 };
 
 /**
+ * Film grain: the seeded noise, one value a grain, read between grains
+ * (bilinear, pixel centres matched, edges held) at the picture's size and
+ * laid over it in Overlay at 0.6 × amount.
+ */
+const grain: Picture = (props, source, width, height) => {
+  const size = Math.max(Math.min(1, n(props, 'size')), n(props, 'size'));
+  const w = Math.ceil(width / size);
+  const h = Math.ceil(height / size);
+  const noise = grainLevels(w, h, props as Parameters<typeof grainLevels>[2]);
+  const grown = new Float32Array(width * height * 4);
+  const at = (v: number, last: number) => Math.min(last, Math.max(0, v));
+  for (let y = 0; y < height; y++) {
+    const fy = at(((y + 0.5) * h) / height - 0.5, h - 1);
+    const y0 = Math.floor(fy);
+    const y1 = Math.min(y0 + 1, h - 1);
+    const ky = fy - y0;
+    for (let x = 0; x < width; x++) {
+      const fx = at(((x + 0.5) * w) / width - 0.5, w - 1);
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(x0 + 1, w - 1);
+      const kx = fx - x0;
+      for (let c = 0; c < 4; c++) {
+        const v = (xx: number, yy: number) => noise[(yy * w + xx) * 4 + c];
+        const top = v(x0, y0) + (v(x1, y0) - v(x0, y0)) * kx;
+        const bottom = v(x0, y1) + (v(x1, y1) - v(x0, y1)) * kx;
+        grown[(y * width + x) * 4 + c] = top + (bottom - top) * ky;
+      }
+    }
+  }
+  return over(
+    { data: source, width, height },
+    { data: grown, width, height },
+    n(props, 'amount') * 0.6,
+    'overlay',
+  ).data;
+};
+
+/**
  * The neighbourhood layers' exact results and the settings tried over the
  * bench's. Sharpen's are at Threshold 0: a threshold is a step, so a
  * difference worth a few floats' noise there may flip it.
@@ -348,6 +388,10 @@ export const EXACT_PICTURES: Record<
       { method: 'average' },
     ],
     picture: blur,
+  },
+  grain: {
+    cases: [{}, { size: 1 }, { roughness: 60, color: true }],
+    picture: grain,
   },
   halftone: { cases: [{}, { angle: 0, contrast: -40 }], picture: halftone },
   pixelate: { cases: [{}, { levels: 0 }], picture: pixelate },

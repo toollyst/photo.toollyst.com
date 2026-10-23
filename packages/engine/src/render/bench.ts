@@ -101,11 +101,15 @@ function settled(bitmap: ImageBitmap) {
 }
 
 /** One step of just this layer, as the 8-bit engine computes it. */
-async function canvasStep(kind: string, input: ImageBitmap) {
+async function canvasStep(
+  kind: string,
+  input: ImageBitmap,
+  props: Record<string, unknown> = benchProps(kind),
+) {
   const step = {
     id: 'bench',
     enabled: true,
-    layers: [{ id: 'layer', kind, props: benchProps(kind) }],
+    layers: [{ id: 'layer', kind, props }],
   };
   return computeStep(input, step, NO_SETTINGS, () => {}, new Map(), 1, {
     clip: async () => null,
@@ -423,15 +427,19 @@ function propsWith(kind: string, given: Record<string, unknown>) {
 
 /**
  * The GPU result of the layers in `EXACT` and `EXACT_PICTURES` against
- * their formulas in floats, case by case (`kind n`), in levels of 255.
+ * their formulas in floats, case by case (`kind n`), in levels of 255;
+ * for `EXACT_PICTURES`, the 8-bit result too (`8-bit kind n`), to show
+ * how far off it is.
  */
 async function exactLayers(
   width: number,
   height: number,
 ): Promise<Record<string, number>> {
   const device = await gpuDevice();
-  const input = pictureOfBitmap(device, pictureOf(width, height));
+  const bitmap = pictureOf(width, height);
+  const input = pictureOfBitmap(device, bitmap);
   const source = await floatsOf(device, input);
+  const [, context] = createCanvas(width, height);
   const out: Record<string, number> = {};
   try {
     for (const [kind, { cases, color }] of Object.entries(EXACT)) {
@@ -459,9 +467,15 @@ async function exactLayers(
         const output = await layer(input, gpuContext(device));
         const floats = await floatsOf(device, output);
         if (output !== input) closePicture(device, output);
-        out[`${kind} ${n}`] = farthest(
-          floats,
-          picture(props, source, width, height),
+        const exact = picture(props, source, width, height);
+        out[`${kind} ${n}`] = farthest(floats, exact);
+        const done = await canvasStep(kind, bitmap, props);
+        context.clearRect(0, 0, width, height);
+        context.drawImage(done.bitmap, 0, 0);
+        if (done.bitmap !== bitmap) done.bitmap.close();
+        out[`8-bit ${kind} ${n}`] = apart(
+          context.getImageData(0, 0, width, height).data,
+          exact,
         );
       }
     }

@@ -26,6 +26,7 @@ const OLD_IS_WRONG: Record<string, string> = {
   adjust: 'clips each channel to a byte before saturation and vibrance',
   blur: 'blurs a shrunk copy for large sizes, rounds each pass, straight alpha',
   duotone: 'floors luma that lands just under a whole level',
+  grain: 'enlarges its noise by the canvas, not bilinear between grains',
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
   presence: 'rounds and clips the dehazed picture before texture and clarity',
@@ -67,7 +68,13 @@ test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
   expect(ported.length).toBeGreaterThan(0);
   console.log(
     JSON.stringify(
-      ported.map(([kind, result]) => [kind, result.max, result.error]),
+      ported.map(([kind, result]) => [
+        kind,
+        result.max,
+        result.mean,
+        result.over,
+        result.error,
+      ]),
     ),
   );
   for (const [kind, result] of ported) {
@@ -116,6 +123,7 @@ test('the GPU engine blurs as exactly as floats allow (G3)', async ({
 test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('exact-layers', 768, 512),
@@ -128,7 +136,9 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
       kind,
     ).toBeGreaterThan(1);
   }
+  // The 8-bit results (`8-bit …`) are only reported: how far off they are.
   for (const [layer, levels] of Object.entries(apart)) {
+    if (layer.startsWith('8-bit ')) continue;
     expect.soft(levels, layer).toBeLessThanOrEqual(255 / 4096);
   }
 });
