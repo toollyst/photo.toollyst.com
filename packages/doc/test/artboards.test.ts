@@ -145,7 +145,9 @@ describe('artboards', () => {
     ).toHaveLength(photo.steps.length);
     // Each add reads every page once: no work that grows with pages².
     expect(performance.now() - started).toBeLessThan(20_000);
-  });
+    // A thousand edits: past Vitest's 5 s on a busy machine, held to the
+    // bound above instead.
+  }, 30_000);
 
   it('lays out an N-page document in rows', () => {
     const { size, boards } = artboardGrid({ width: 1080, height: 1350 }, 3);
