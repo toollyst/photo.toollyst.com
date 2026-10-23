@@ -76,4 +76,29 @@ describe('Extrude', () => {
     });
     expect(at(out, 5, 52)).toEqual([200, 0, 0]);
   });
+
+  it('draws the same blocks on unrounded levels, only not rounded', () => {
+    // Shaded sides: an odd level × the light lands between levels.
+    const odd = halves();
+    for (let i = 0; i < odd.data.length; i++) {
+      if (odd.data[i] === 200) odd.data[i] = 201;
+    }
+    for (const type of ['blocks', 'pyramids'] as const) {
+      const settings = { ...SETTINGS, type, depthBy: 'random' as const };
+      const bytes = extrude(odd, settings);
+      const floats = extrude(
+        { ...odd, data: Float32Array.from(odd.data) },
+        settings,
+      );
+      expect(floats).toBeInstanceOf(Float32Array);
+      let apart = 0;
+      let between = 0;
+      for (let i = 0; i < bytes.length; i++) {
+        apart = Math.max(apart, Math.abs(floats[i] - bytes[i]));
+        if (!Number.isInteger(floats[i])) between++;
+      }
+      expect(apart).toBeLessThanOrEqual(0.5);
+      expect(between).toBeGreaterThan(0);
+    }
+  });
 });

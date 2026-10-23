@@ -45,6 +45,7 @@ import { gpuSelectiveColor } from './selective-color/gpu';
 import { gpuSharpen } from './sharpen/gpu';
 import { gpuShear } from './shear/gpu';
 import { gpuSketch } from './sketch/gpu';
+import { gpuStylize } from './stylize/gpu';
 import { gpuThreshold } from './threshold/gpu';
 import { gpuTone } from './tone/gpu';
 import { gpuTransform } from './transform/gpu';
@@ -103,6 +104,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     sharpen: gpuSharpen as GpuRenderer<PropSchema>,
     shear: gpuShear as GpuRenderer<PropSchema>,
     sketch: gpuSketch as GpuRenderer<PropSchema>,
+    stylize: gpuStylize as GpuRenderer<PropSchema>,
     threshold: gpuThreshold as GpuRenderer<PropSchema>,
     tone: gpuTone as GpuRenderer<PropSchema>,
     transform: gpuTransform as GpuRenderer<PropSchema>,

@@ -5,10 +5,12 @@ import { hash } from './hash';
  * pushed out toward a viewer above its middle as a block (its face the
  * tile, or the tile's color) or a pyramid, so tiles further out lean out
  * further and show the sides that face the middle. How high each one
- * rises is random, or follows its light. Pure, on RGBA bytes.
+ * rises is random, or follows its light. Pure, on RGBA levels (0–255):
+ * bytes, or floats that are not rounded (the GPU engine's bridge).
  */
 
-type Picture = { data: Uint8ClampedArray; width: number; height: number };
+type Levels = Uint8ClampedArray | Float32Array;
+type Picture<T extends Levels> = { data: T; width: number; height: number };
 type Rgb = [number, number, number];
 type Point = { x: number; y: number };
 
@@ -61,15 +63,18 @@ function fillPolygon(
 }
 
 /** `color` times `light`, into `out` at `q`. */
-function put(out: Uint8ClampedArray, q: number, color: Rgb, light: number) {
+function put(out: Levels, q: number, color: Rgb, light: number) {
   out[q] = color[0] * light;
   out[q + 1] = color[1] * light;
   out[q + 2] = color[2] * light;
 }
 
-export function extrude(p: Picture, s: ExtrudeSettings): Uint8ClampedArray {
+export function extrude<T extends Levels>(
+  p: Picture<T>,
+  s: ExtrudeSettings,
+): T {
   const { data, width, height } = p;
-  const out = Uint8ClampedArray.from(data);
+  const out = data.slice() as T;
   const size = Math.max(2, Math.round(s.size));
   const cx = width / 2;
   const cy = height / 2;
@@ -119,7 +124,7 @@ export function extrude(p: Picture, s: ExtrudeSettings): Uint8ClampedArray {
       Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy) -
         Math.hypot(a.x + a.w / 2 - cx, a.y + a.h / 2 - cy),
   );
-  const source = Uint8ClampedArray.from(data);
+  const source = data.slice();
   for (const tile of tiles) {
     const { x, y, w, h, color, rise } = tile;
     const base = [
