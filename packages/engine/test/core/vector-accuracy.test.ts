@@ -1130,15 +1130,31 @@ describe('G10: Outline Stroke', () => {
     ),
   ];
 
-  // Fails (ours, `joint` in stroke-outline): turning straight back, the
-  // round join's arc goes either way round by half a turn, and it goes
-  // inward, so the outline is 1,000 px² of the 1,079 (paper 0.12 lost
-  // more, to the loop's edges lying on each other).
-  it.fails('a line turning straight back on itself (a 180° turn), round', () => {
+  // Turning straight back, a round join's arc is half a turn either way;
+  // it went inward (1,000 px² of the 1,079) until `joint` took it round
+  // the outside, ahead.
+  it('a line turning straight back on itself (a 180° turn), round', () => {
     expectOutline(
       outlineStroke(lib, back, { width: 10, join: 'round', cap: 'round' }),
       { area: band(back, 10), tolerance: 1e-4, outsides: 1, holes: 0 },
     );
+  });
+
+  it('turning straight back, every join and end', () => {
+    // The band, its two ends and the join at the turn as each is drawn.
+    const disc = Math.PI * 25;
+    const ends = { butt: 0, round: disc / 2, square: 50 };
+    const turns = { round: disc / 2, miter: 0, bevel: 0 };
+    for (const join of ['round', 'miter', 'bevel'] as const) {
+      for (const cap of ['butt', 'round', 'square'] as const) {
+        expectOutline(outlineStroke(lib, back, { width: 10, join, cap }), {
+          area: 1_000 + ends[cap] + turns[join],
+          tolerance: 1e-4,
+          outsides: 1,
+          holes: 0,
+        });
+      }
+    }
   });
 
   // The stroke's one loop runs twice along the same edges here; paper 0.12

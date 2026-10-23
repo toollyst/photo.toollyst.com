@@ -212,7 +212,13 @@ function joint(
   }
   const join = style.join ?? 'miter';
   if (join === 'round') {
-    return arc(pivot, h, n0, Math.atan2(cross(n0, n1), dot(n0, n1)));
+    // Turning straight back, n1 is −n0 and either way round is half a
+    // turn: the outside is ahead, round through t0.
+    const sweep =
+      Math.abs(turn) < 1e-12
+        ? Math.PI * Math.sign(cross(n0, t0))
+        : Math.atan2(cross(n0, n1), dot(n0, n1));
+    return arc(pivot, h, n0, sweep);
   }
   if (join === 'miter') {
     const half = unit(add(n0, n1));
