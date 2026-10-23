@@ -112,7 +112,7 @@ export type PhotoPorts = {
     document: Pick<PhotoDocument, 'steps' | 'groups'>,
     longestSide: number,
   ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
-  /** RGBA bytes worked out here kept as an asset (a PNG); its id. */
+  /** RGBA bytes worked out here kept as an asset (a float TIFF); its id. */
   keep(picture: {
     width: number;
     height: number;

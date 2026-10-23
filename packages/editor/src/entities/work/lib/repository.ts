@@ -13,6 +13,7 @@ import {
   type SavedSnapshot,
   type Snapshot,
 } from '@photo/doc';
+import { FLOAT_TIFF_TYPE, isFloatTiff } from '@photo/engine';
 
 import { files } from '../../../shared/platform';
 import type { WorkRecord } from '../model/types';
@@ -96,7 +97,10 @@ export async function readWorkAsset(
   assetId: string,
 ): Promise<Blob | null> {
   const file = await files().read(`${dirOf(id)}/assets/${assetId}`);
-  return file ? new Blob([file], { type: 'image/png' }) : null;
+  if (!file) return null;
+  // The files keep no type: the pixels the app made are float TIFFs.
+  const type = (await isFloatTiff(file)) ? FLOAT_TIFF_TYPE : 'image/png';
+  return new Blob([file], { type });
 }
 
 /**
