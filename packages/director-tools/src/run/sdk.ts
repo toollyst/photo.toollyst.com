@@ -63,9 +63,9 @@ const withoutNull = (node: Node, defs: Node): Node => {
  * A bound as few characters as it takes: a tiny one (a pixel of the largest
  * canvas, 1/16384) in two digits, rounded into the range.
  */
-const bound = (n: number | undefined, up: boolean) => {
+const bound = (n: Node['minimum'], up: boolean) => {
   if (n === undefined) return '';
-  if (n === 0 || Math.abs(n) >= 0.001) return `${n}`;
+  if (typeof n !== 'number' || n === 0 || Math.abs(n) >= 0.001) return `${n}`;
   const unit = 10 ** (Math.floor(Math.log10(Math.abs(n))) - 1);
   return (Math[up ? 'ceil' : 'floor'](n / unit) * unit).toExponential(1);
 };
