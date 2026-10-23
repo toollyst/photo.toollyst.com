@@ -151,13 +151,20 @@ export const BRIGHT_CASES: Record<string, Case[]> = {
     { given: { shift: 120, saturation: 40 } },
     { given: { mode: 'colorize', color: 30, strength: 60 } },
   ],
+  // Automatic is on by default: these are the points set by hand.
   levels: [
-    { given: { white: 200 }, brightens: true, keepsHue: true },
+    { given: { auto: false, white: 200 }, brightens: true, keepsHue: true },
     {
-      given: { black: 30, gamma: 1.6, outputBlack: 20, outputWhite: 230 },
+      given: {
+        auto: false,
+        black: 30,
+        gamma: 1.6,
+        outputBlack: 20,
+        outputWhite: 230,
+      },
       keepsHue: true,
     },
-    { given: { gamma: 0.6 }, keepsHue: true },
+    { given: { auto: false, gamma: 0.6 }, keepsHue: true },
   ],
   lut: [{ given: {} }],
   mixer: [
