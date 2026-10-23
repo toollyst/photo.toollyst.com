@@ -1,4 +1,4 @@
-import { applyAffine, placementAffine } from '@photo/engine';
+import { applyAffine, type Placement, placementAffine } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -70,7 +70,7 @@ describe('transformOne', () => {
   it('keeps a slanted box’s reference point where it was (RT-50)', () => {
     const size = { width: 200, height: 100 };
     const slanted = { ...box, rotation: 30, skewX: 35 };
-    const pinned = (placed: typeof slanted) =>
+    const pinned = (placed: Placement) =>
       applyAffine(placementAffine(placed, size), 0, 1);
     for (const how of [
       { scaleX: 150, scaleY: 70, origin: [0, 1] as [number, number] },
@@ -127,9 +127,7 @@ describe('transformAgain', () => {
     const recipe = { kind: 'together', by: [0.05, 0] } as const;
     const edit = transformAgain(photo, ids, recipe);
     expect(edit?.result).toEqual(ids);
-    expect(boxes(after(photo, edit)).map((box) => box.x)).toEqual([
-      0.15000000000000002, 0.65,
-    ]);
+    expect(boxes(after(photo, edit)).map((box) => box.x)).toEqual([0.15, 0.65]);
   });
 
   it('repeats on a copy, leaving the original', () => {

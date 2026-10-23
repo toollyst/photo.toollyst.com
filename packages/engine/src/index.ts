@@ -97,7 +97,15 @@ export {
   type ConvertOptions,
   colorTransform,
 } from './color/transform';
-export { type Affine, applyAffine, invertAffine } from './core/affine';
+export {
+  type Affine,
+  applyAffine,
+  invertAffine,
+  multiplyAffine,
+  rotateAffine,
+  scaleAffine,
+  translateAffine,
+} from './core/affine';
 export {
   APPEARANCE_DASHES,
   APPEARANCE_PAINTS,
@@ -501,6 +509,7 @@ export {
   placementBounds,
   placementCss,
   placementExtras,
+  placementFromAffine,
   placementHits,
   placementLinear,
   placementOutline,
