@@ -33,9 +33,40 @@ import type { Pixels } from './palette';
 import type { Rect } from './types';
 
 /** A byte this high on every channel is blown out: it says nothing of the light. */
-const BLOWN = 250;
+export const BLOWN = 250;
 /** The share of a part's pixels, the lightest, read as its white. */
 const LIGHTEST = 0.1;
+
+/**
+ * The lightness (R + G + B bytes, 0–765) the lightest tenth of `count`
+ * pixels starts at, from their counts by lightness (766 of them).
+ */
+export function lightestFrom(histogram: ArrayLike<number>, count: number) {
+  let from = 765;
+  for (let seen = histogram[from]; seen < count * LIGHTEST; ) {
+    seen += histogram[--from];
+  }
+  return from;
+}
+
+/**
+ * The mean color, in linear light, of pixels counted by byte per channel
+ * (`red`, `green`, `blue`: 256 counts each, over `kept` pixels).
+ */
+export function meanOfCounts(
+  red: ArrayLike<number>,
+  green: ArrayLike<number>,
+  blue: ArrayLike<number>,
+  kept: number,
+): Rgb {
+  const sum: Rgb = [0, 0, 0];
+  for (let v = 0; v < 256; v++) {
+    sum[0] += red[v] * LINEAR_OF_BYTE[v];
+    sum[1] += green[v] * LINEAR_OF_BYTE[v];
+    sum[2] += blue[v] * LINEAR_OF_BYTE[v];
+  }
+  return [sum[0] / kept, sum[1] / kept, sum[2] / kept];
+}
 
 /**
  * The color of the white in `area` (0–1 of the picture), in linear light:
@@ -71,21 +102,17 @@ export function areaColor(pixels: Pixels, area: Rect): Rgb | null {
     count++;
   });
   if (!count) return null;
-  // The lightness the lightest tenth starts at.
-  let from = 765;
-  for (let seen = histogram[from]; seen < count * LIGHTEST; ) {
-    seen += histogram[--from];
-  }
-  const sum: Rgb = [0, 0, 0];
+  const from = lightestFrom(histogram, count);
+  const counts = [0, 1, 2].map(() => new Uint32Array(256));
   let kept = 0;
   read((i, lightness) => {
     if (lightness < from) return;
-    sum[0] += LINEAR_OF_BYTE[data[i]];
-    sum[1] += LINEAR_OF_BYTE[data[i + 1]];
-    sum[2] += LINEAR_OF_BYTE[data[i + 2]];
+    counts[0][data[i]]++;
+    counts[1][data[i + 1]]++;
+    counts[2][data[i + 2]]++;
     kept++;
   });
-  return [sum[0] / kept, sum[1] / kept, sum[2] / kept];
+  return meanOfCounts(counts[0], counts[1], counts[2], kept);
 }
 
 /** Darker than this (luminance), a part is mostly noise: left as it is. */

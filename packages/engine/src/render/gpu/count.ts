@@ -1,5 +1,5 @@
 import { BUFFER, MAP_READ } from './flags';
-import type { Picture } from './picture';
+import type { Picture, PictureBox } from './picture';
 
 /*
  * Worker only. A pass that counts the picture's pixels into bins (a
@@ -7,8 +7,10 @@ import type { Picture } from './picture';
  * `fn count(color: vec4f)`, calling `tally(bin)` for each bin it counts
  * in. `byte_of(v)` is a channel as an 8-bit picture holds it (clipped to
  * 0–1, rounded to the nearest level, as `bitmapOf` rounds), so counts of
- * levels match the 8-bit engine's. Each workgroup counts its share in its
- * own memory first, then adds it to the whole once.
+ * levels match the 8-bit engine's. A pass may count a part of the
+ * picture only (`box`) and read numbers (`values`, f32 fields as a
+ * `PixelPass` has them). Each workgroup counts its share in its own memory
+ * first, then adds it to the whole once.
  */
 
 export type CountPass = {
@@ -18,6 +20,8 @@ export type CountPass = {
   bins: number;
   /** WGSL: helpers and `fn count(color: vec4f)`. */
   code: string;
+  /** The `values` fields, all f32, in order. */
+  values?: readonly string[];
 };
 
 const WORKGROUP = 256;
@@ -25,9 +29,19 @@ const WORKGROUP = 256;
 const MOST_WORKGROUPS = 512;
 
 function shaderOf(pass: CountPass): string {
+  const values = pass.values ?? [];
+  const uniform = values.length
+    ? `struct Values {
+${values.map((name) => `  ${name}: f32,`).join('\n')}
+}
+@group(0) @binding(3) var<uniform> values: Values;`
+    : '';
   return /* wgsl */ `
+struct Box { x: u32, y: u32, width: u32, height: u32 }
 @group(0) @binding(0) var input: texture_2d<f32>;
 @group(0) @binding(1) var<storage, read_write> counts: array<atomic<u32>>;
+@group(0) @binding(2) var<uniform> box: Box;
+${uniform}
 var<workgroup> local: array<atomic<u32>, ${pass.bins}>;
 fn tally(bin: u32) {
   atomicAdd(&local[bin], 1u);
@@ -42,10 +56,11 @@ fn main(
   @builtin(workgroup_id) group: vec3u,
   @builtin(num_workgroups) groups: vec3u,
 ) {
-  let size = textureDimensions(input);
-  let total = size.x * size.y;
+  ${values.length ? '_ = values;' : ''}
+  let total = box.width * box.height;
   for (var p = group.x * ${WORKGROUP}u + index; p < total; p += groups.x * ${WORKGROUP}u) {
-    count(textureLoad(input, vec2u(p % size.x, p / size.x), 0));
+    let at = vec2u(box.x + p % box.width, box.y + p / box.width);
+    count(textureLoad(input, at, 0));
   }
   workgroupBarrier();
   for (var bin = index; bin < ${pass.bins}u; bin += ${WORKGROUP}u) {
@@ -80,11 +95,16 @@ function pipelineOf(device: GPUDevice, pass: CountPass): GPUComputePipeline {
   return pipeline;
 }
 
-/** The pass's counts over `input`, one per bin. */
+/**
+ * The pass's counts over `input` (or the part of it in `box`, whole pixels
+ * inside the picture), one per bin.
+ */
 export async function runCountPass(
   device: GPUDevice,
   pass: CountPass,
   input: Picture,
+  box: PictureBox = { x: 0, y: 0, width: input.width, height: input.height },
+  values: Record<string, number> = {},
 ): Promise<Uint32Array> {
   const bytes = pass.bins * 4;
   const counts = device.createBuffer({
@@ -95,6 +115,28 @@ export async function runCountPass(
     size: bytes,
     usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
   });
+  const bounds = device.createBuffer({
+    size: 16,
+    usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+  });
+  device.queue.writeBuffer(
+    bounds,
+    0,
+    new Uint32Array([box.x, box.y, box.width, box.height]),
+  );
+  const names = pass.values ?? [];
+  // A uniform struct of f32 is padded to 16 bytes.
+  const numbers = new Float32Array(Math.ceil(names.length / 4) * 4);
+  names.forEach((name, i) => {
+    numbers[i] = values[name];
+  });
+  const uniform = numbers.length
+    ? device.createBuffer({
+        size: numbers.byteLength,
+        usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+      })
+    : null;
+  if (uniform) device.queue.writeBuffer(uniform, 0, numbers);
   const pipeline = pipelineOf(device, pass);
   const encoder = device.createCommandEncoder({ label: pass.name });
   const compute = encoder.beginComputePass();
@@ -106,6 +148,8 @@ export async function runCountPass(
       entries: [
         { binding: 0, resource: input.texture.createView() },
         { binding: 1, resource: { buffer: counts } },
+        { binding: 2, resource: { buffer: bounds } },
+        ...(uniform ? [{ binding: 3, resource: { buffer: uniform } }] : []),
       ],
     }),
   );
@@ -114,7 +158,7 @@ export async function runCountPass(
       1,
       Math.min(
         MOST_WORKGROUPS,
-        Math.ceil((input.width * input.height) / WORKGROUP),
+        Math.ceil((box.width * box.height) / WORKGROUP),
       ),
     ),
   );
@@ -126,5 +170,7 @@ export async function runCountPass(
   read.unmap();
   read.destroy();
   counts.destroy();
+  bounds.destroy();
+  uniform?.destroy();
   return out;
 }
