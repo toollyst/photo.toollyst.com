@@ -50,7 +50,7 @@ const DEV_URL = testEnv('PHOTO_DESKTOP_DEV_URL');
 // Tests keep their data apart, and listen where no installed copy does.
 const USER_DATA = testEnv('PHOTO_DESKTOP_USER_DATA');
 if (USER_DATA) app.setPath('userData', USER_DATA);
-const port = Number(process.env.PHOTO_DESKTOP_MCP_PORT ?? MCP_PORT);
+const port = Number(testEnv('PHOTO_DESKTOP_MCP_PORT') ?? MCP_PORT);
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -546,7 +546,7 @@ function buildMenu(chooseFiles: () => void) {
 
 /** Updates from GitHub Releases, in a packaged app only. */
 async function checkForUpdates() {
-  if (!app.isPackaged || process.env.PHOTO_DESKTOP_NO_UPDATES) return;
+  if (!app.isPackaged || testEnv('PHOTO_DESKTOP_NO_UPDATES')) return;
   try {
     const { autoUpdater } = await import('electron-updater');
     await autoUpdater.checkForUpdatesAndNotify();
