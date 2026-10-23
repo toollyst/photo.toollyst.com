@@ -1,0 +1,213 @@
+import { deflate } from './deflate';
+import {
+  type FloatPicture,
+  type FloatTransfer,
+  floatSamples,
+  isOpaque,
+} from './float-picture';
+
+/*
+ * OpenEXR, the file Photoshop's 32 Bits/Channel and every HDR program
+ * exchange: one part of scan lines, the channels R, G, B (and A when any
+ * pixel is see-through) as half (16-bit) or full (32-bit) floats, not
+ * compressed or ZIP (16 lines a block, zlib after OpenEXR's byte split and
+ * predictor). OpenEXR holds linear light with color premultiplied by alpha
+ * and sRGB's (Rec. 709) primaries when it names none, so the picture's
+ * extended sRGB goes in linear and premultiplied, nothing cut. The header
+ * has the attributes every reader needs, and nothing else. Pure but for the
+ * platform's CompressionStream.
+ */
+
+export type ExrOptions = {
+  /** half (16-bit floats, the usual) or float (32-bit). half when not given. */
+  pixelType?: 'half' | 'float';
+  /** ZIP or none. ZIP when not given. */
+  compression?: 'zip' | 'none';
+  /** linear light (the default, what OpenEXR means) or the samples as given. */
+  transfer?: FloatTransfer;
+};
+
+/** Lines a ZIP block holds (OpenEXR's ZIP_COMPRESSION). */
+const ZIP_LINES = 16;
+
+const word = new Float32Array(1);
+const wordBits = new Uint32Array(word.buffer);
+
+/** A number as a half float's 16 bits, rounded to nearest even; too big is infinity. */
+export function halfOf(value: number): number {
+  word[0] = value;
+  const x = wordBits[0];
+  const sign = (x >>> 16) & 0x8000;
+  const exponent = (x >>> 23) & 255;
+  const mantissa = x & 0x7fffff;
+  if (exponent === 255) return sign | 0x7c00 | (mantissa ? 0x200 : 0);
+  const e = exponent - 112;
+  if (e >= 31) return sign | 0x7c00;
+  if (e <= 0) {
+    // Below half's smallest normal: a subnormal, or 0.
+    if (e < -10) return sign;
+    const full = mantissa | 0x800000;
+    const shift = 14 - e;
+    const rest = full & ((1 << shift) - 1);
+    const middle = 1 << (shift - 1);
+    let half = full >> shift;
+    if (rest > middle || (rest === middle && half & 1)) half++;
+    return sign | half;
+  }
+  let half = (e << 10) | (mantissa >> 13);
+  const rest = mantissa & 0x1fff;
+  // A carry rounds into the exponent, as it should (up to infinity).
+  if (rest > 0x1000 || (rest === 0x1000 && half & 1)) half++;
+  return sign | half;
+}
+
+/** Writes a header and its attributes, little-endian. */
+class Bytes {
+  private parts: number[] = [];
+  get length() {
+    return this.parts.length;
+  }
+  u8(...values: number[]) {
+    this.parts.push(...values);
+  }
+  i32(value: number) {
+    this.u8(value & 255, (value >> 8) & 255, (value >> 16) & 255, value >>> 24);
+  }
+  f32(value: number) {
+    word[0] = value;
+    this.i32(wordBits[0]);
+  }
+  text(value: string) {
+    for (const c of value) this.u8(c.charCodeAt(0));
+    this.u8(0);
+  }
+  attribute(name: string, type: string, write: (value: Bytes) => void) {
+    const value = new Bytes();
+    write(value);
+    this.text(name);
+    this.text(type);
+    this.i32(value.length);
+    this.u8(...value.parts);
+  }
+  bytes() {
+    return Uint8Array.from(this.parts);
+  }
+}
+
+/** OpenEXR's ZIP: the bytes split odd from even, each as the step from the one before (+128), then zlib. */
+async function zip(raw: Uint8Array): Promise<Uint8Array> {
+  const split = new Uint8Array(raw.length);
+  const half = (raw.length + 1) >> 1;
+  for (let i = 0; i < raw.length; i++) {
+    split[(i & 1 ? half : 0) + (i >> 1)] = raw[i];
+  }
+  for (let i = split.length - 1; i > 0; i--) {
+    split[i] = (split[i] - split[i - 1] + 128) & 255;
+  }
+  return deflate(split);
+}
+
+/** The float picture as an OpenEXR file. */
+export async function encodeExr(
+  picture: FloatPicture,
+  options: ExrOptions = {},
+): Promise<Uint8Array> {
+  const { width, height } = picture;
+  const { pixelType = 'half', compression = 'zip' } = options;
+  const floats = floatSamples(picture, options.transfer ?? 'linear');
+  const alpha = !isOpaque(picture);
+  // Channels in the order the file lists them: by name. Their offset in a pixel.
+  const channels: [string, number][] = alpha
+    ? [
+        ['A', 3],
+        ['B', 2],
+        ['G', 1],
+        ['R', 0],
+      ]
+    : [
+        ['B', 2],
+        ['G', 1],
+        ['R', 0],
+      ];
+  const size = pixelType === 'half' ? 2 : 4;
+  const lines = compression === 'zip' ? ZIP_LINES : 1;
+
+  const header = new Bytes();
+  header.u8(0x76, 0x2f, 0x31, 0x01); // 20000630
+  header.u8(2, 0, 0, 0); // version 2, one part of scan lines
+  header.attribute('channels', 'chlist', (v) => {
+    for (const [name] of channels) {
+      v.text(name);
+      v.i32(pixelType === 'half' ? 1 : 2);
+      v.u8(0, 0, 0, 0); // pLinear, reserved
+      v.i32(1);
+      v.i32(1);
+    }
+    v.u8(0);
+  });
+  header.attribute('compression', 'compression', (v) =>
+    v.u8(compression === 'zip' ? 3 : 0),
+  );
+  for (const name of ['dataWindow', 'displayWindow']) {
+    header.attribute(name, 'box2i', (v) => {
+      v.i32(0);
+      v.i32(0);
+      v.i32(width - 1);
+      v.i32(height - 1);
+    });
+  }
+  header.attribute('lineOrder', 'lineOrder', (v) => v.u8(0)); // increasing y
+  header.attribute('pixelAspectRatio', 'float', (v) => v.f32(1));
+  header.attribute('screenWindowCenter', 'v2f', (v) => {
+    v.f32(0);
+    v.f32(0);
+  });
+  header.attribute('screenWindowWidth', 'float', (v) => v.f32(1));
+  header.u8(0);
+  const head = header.bytes();
+
+  // Each block: its lines, each line a channel after another.
+  const blocks: Promise<Uint8Array>[] = [];
+  const rowBytes = width * channels.length * size;
+  for (let top = 0; top < height; top += lines) {
+    const count = Math.min(lines, height - top);
+    const raw = new Uint8Array(count * rowBytes);
+    const view = new DataView(raw.buffer);
+    for (let y = 0; y < count; y++) {
+      const from = (top + y) * width * 4;
+      channels.forEach(([, offset], k) => {
+        let at = y * rowBytes + k * width * size;
+        for (let x = 0; x < width; x++, at += size) {
+          const p = from + x * 4;
+          const a = alpha ? floats[p + 3] : 1;
+          // Premultiplied: color times alpha.
+          const v = offset === 3 ? a : floats[p + offset] * a;
+          if (size === 2) view.setUint16(at, halfOf(v), true);
+          else view.setFloat32(at, v, true);
+        }
+      });
+    }
+    blocks.push(
+      compression === 'zip'
+        ? zip(raw).then((packed) => (packed.length < raw.length ? packed : raw))
+        : Promise.resolve(raw),
+    );
+  }
+  const data = await Promise.all(blocks);
+
+  const tableAt = head.length;
+  let at = tableAt + data.length * 8;
+  const out = new Uint8Array(
+    at + data.reduce((sum, block) => sum + 8 + block.length, 0),
+  );
+  const view = new DataView(out.buffer);
+  out.set(head);
+  data.forEach((block, k) => {
+    view.setBigUint64(tableAt + k * 8, BigInt(at), true);
+    view.setInt32(at, k * lines, true);
+    view.setInt32(at + 4, block.length, true);
+    out.set(block, at + 8);
+    at += 8 + block.length;
+  });
+  return out;
+}
