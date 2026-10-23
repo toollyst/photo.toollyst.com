@@ -27,7 +27,11 @@ export function startDesktopDistribution({
     // works are in its data folder, and in-app leaving still asks.
     asksBeforeClosing: false,
     version: process.env.NEXT_PUBLIC_APP_VERSION || undefined,
-    // `pnpm dev`: the assets checkout (scripts/assets-server.mjs).
-    assets: process.env.NEXT_PUBLIC_ASSETS_URL || undefined,
+    // `pnpm dev`: the assets checkout (scripts/assets-server.mjs). Builds
+    // always use the pinned CDN tag, even if the variable leaks into one.
+    assets:
+      process.env.NODE_ENV === 'development'
+        ? process.env.NEXT_PUBLIC_ASSETS_URL || undefined
+        : undefined,
   });
 }
