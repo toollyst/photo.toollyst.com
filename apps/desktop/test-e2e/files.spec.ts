@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -325,5 +326,51 @@ test('a folder elsewhere comes in only when the person picks it', async ({
   // Asked each time (the answers' record starts again with them).
   expect(await dialogs.asked()).toEqual([
     'open: Claude Code wants to import a folder',
+  ]);
+});
+
+test('a folder picked for an import is read, never written without asking', async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  const { url, token } = await connectClaudeCode(page, 'Make changes');
+  const agent = await connectHttp(url, token);
+  const picked = mkdtempSync(join(tmpdir(), 'picked-'));
+  const original = solidPhoto('a.png', 60, 40, RED).buffer;
+  writeFileSync(join(picked, 'a.png'), original);
+  await answerDialogs(app, { open: [picked], save: null });
+  const imported = await agent.callTool('import_folder', {
+    path: picked,
+    subfolders: null,
+    preset: null,
+    amount: null,
+    addKeywords: null,
+    creator: null,
+    copyright: null,
+    rating: null,
+    duplicates: null,
+  });
+  expect(imported.isError, JSON.stringify(imported.content)).toBeFalsy();
+
+  const dialogs = await answerDialogs(app, { open: null, save: null });
+  // Its files open again without asking…
+  const opened = await agent.callTool('open_file', {
+    path: join(picked, 'a.png'),
+  });
+  expect(opened.isError, JSON.stringify(opened.content)).toBeFalsy();
+  // …but saving over one (the person's only copy) asks, and no is no.
+  const overwrite = await agent.callTool('save_file', {
+    photoId: null,
+    path: join(picked, 'a.png'),
+    saveFor: 'original',
+    format: null,
+  });
+  expect(overwrite.isError).toBe(true);
+  expect(JSON.stringify(overwrite.content)).toContain('did not allow');
+  expect(
+    readFileSync(join(picked, 'a.png')).equals(Buffer.from(original)),
+  ).toBe(true);
+  expect(await dialogs.asked()).toEqual([
+    'save: Claude Code wants to save a file',
   ]);
 });
