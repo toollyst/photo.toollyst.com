@@ -44,10 +44,10 @@ fn gray601_of(c: vec3f) -> f32 {
  * `lut3_at` reads a color table (`size` points per axis, RGB, red
  * fastest, as `core/lut.ts` keeps them) from `start`, blending the 8
  * points around the color as `applyLut` does; the table is defined over
- * 0–1, so colors past it take its edge.
+ * 0–1, so colors past it take its edge. Other passes that read a
+ * `table` of their own use the same (`WGSL_TABLE_READS`).
  */
-const WGSL_TABLE = /* wgsl */ `
-@group(0) @binding(3) var<storage, read> table: array<f32>;
+export const WGSL_TABLE_READS = /* wgsl */ `
 fn curve_at(v: f32, start: u32, count: u32) -> f32 {
   let last = f32(count - 1u);
   let at = v * last;
@@ -74,6 +74,10 @@ fn lut3_at(c: vec3f, start: u32, size: u32) -> vec3f {
   return mix(mix(c00, c10, f.g), mix(c01, c11, f.g), f.b);
 }
 `;
+
+const WGSL_TABLE = /* wgsl */ `
+@group(0) @binding(3) var<storage, read> table: array<f32>;
+${WGSL_TABLE_READS}`;
 
 export type PixelPass = {
   /** A name for errors and GPU debugging. */
