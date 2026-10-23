@@ -30,7 +30,7 @@ function sparseZip(dataSize: number, directory: Uint8Array): Blob {
       Math.max(0, from - dataSize),
       Math.max(0, to - dataSize),
     );
-    return new Blob([new Uint8Array(zeros), tail]);
+    return new Blob([new Uint8Array(zeros), tail.slice()]);
   };
   return { size, slice } as unknown as Blob;
 }
