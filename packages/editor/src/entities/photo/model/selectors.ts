@@ -69,6 +69,27 @@ export function rowThumbUrl(
   );
 }
 
+/**
+ * `rowThumbUrl` for every row of the photo at once: the thumbnails that
+ * reach each step worked out in one pass, so a stack of thousands of layers
+ * reads them in time linear in its steps.
+ */
+export function rowThumbs(
+  photo: Photo,
+  results: PhotoResults | undefined,
+): (row: StepRow) => string {
+  // `reaching[i]`: the thumbnail of `inputAt(photo, results, i)`, which
+  // is the closest step before with a result (its preview or not).
+  const reaching: string[] = [photo.source.thumbUrl];
+  photo.steps.forEach((step, i) => {
+    reaching.push(results?.steps[step.id]?.thumbUrl ?? reaching[i]);
+  });
+  return (row) =>
+    row.kind === 'group'
+      ? reaching[row.end + 1]
+      : (results?.steps[row.step.id]?.thumbUrl ?? reaching[row.index]);
+}
+
 export function outputOf(
   photo: Photo,
   results: PhotoResults | undefined,

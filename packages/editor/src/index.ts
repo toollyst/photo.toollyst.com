@@ -31,6 +31,7 @@ export {
   projectFile,
   renderDocument,
   renderSteps,
+  rowThumbs,
   rowThumbUrl,
   type Selection,
   setAutoSync,
