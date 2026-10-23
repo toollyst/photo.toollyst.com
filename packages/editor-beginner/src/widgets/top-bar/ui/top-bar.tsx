@@ -78,7 +78,7 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
       {/* A name people give wraps anywhere and is never cut. */}
       <h1
         title={photo?.name}
-        className="m-0 max-h-full min-w-0 overflow-y-auto text-center leading-4 font-normal [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent max-sm:hidden"
+        className="m-0 max-h-full min-w-0 overflow-y-auto text-center leading-snug font-normal [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent max-sm:hidden"
       >
         {photo?.name}
       </h1>
