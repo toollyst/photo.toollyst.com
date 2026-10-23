@@ -1,22 +1,36 @@
+import { MAX_LUT_3D } from '@photo/engine';
+
 /*
  * Files a tool's input made before its edit exists (a .cube file's text
  * read into a color table, RT-97): held here by asset id until the edit
  * that names them is handed to the window, which keeps them with it
- * (`Edit.assets`, `document/hand-over.ts`). A few at most: an input read
- * but never used is let go as newer ones come.
+ * (`Edit.assets`, `document/hand-over.ts`). Bounded by bytes, not count:
+ * a call reads one table, so as much as the largest one a file may hold
+ * (256³ floats, 201 MB) with its header; the newest is always held, and an
+ * input read but never used is let go, oldest first, as newer ones come.
  */
 
-const HELD = 8;
+/** The largest table's asset: its floats, and room for the header before them. */
+const HELD_BYTES = MAX_LUT_3D ** 3 * 3 * 4 + 64;
 const held = new Map<string, Blob>();
+let heldBytes = 0;
+
+function letGo(id: string) {
+  const blob = held.get(id);
+  if (!blob) return;
+  held.delete(id);
+  heldBytes -= blob.size;
+}
 
 /** Holds a file for the edit that will name it. */
 export function holdAsset(id: string, blob: Blob) {
-  held.delete(id);
+  letGo(id);
   held.set(id, blob);
-  while (held.size > HELD) {
+  heldBytes += blob.size;
+  while (heldBytes > HELD_BYTES && held.size > 1) {
     const oldest = held.keys().next().value;
     if (oldest === undefined) break;
-    held.delete(oldest);
+    letGo(oldest);
   }
 }
 
@@ -32,7 +46,7 @@ export function takeHeldAssets(ids: readonly string[]): Record<string, Blob> {
     const blob = held.get(id);
     if (!blob) continue;
     taken[id] = blob;
-    held.delete(id);
+    letGo(id);
   }
   return taken;
 }
