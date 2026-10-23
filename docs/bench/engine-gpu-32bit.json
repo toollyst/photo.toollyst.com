@@ -7,6 +7,182 @@
  "runs": 3,
  "layers": [
   {
+   "kind": "adjust",
+   "engine": "gpu",
+   "props": {
+    "profileAmount": 125,
+    "exposure": 25,
+    "brightness": 25,
+    "contrast": 25,
+    "saturation": 25,
+    "vibrance": 25,
+    "temperature": 25,
+    "tint": 25
+   },
+   "ms": [
+    7,
+    6,
+    6
+   ],
+   "passthrough": false,
+   "median": 6
+  },
+  {
+   "kind": "levels",
+   "engine": "gpu",
+   "props": {
+    "clip": 1.625,
+    "black": 62.5,
+    "white": 192.5,
+    "gamma": 3.2475,
+    "outputBlack": 63.75,
+    "outputWhite": 191.25
+   },
+   "ms": [
+    14,
+    11,
+    12
+   ],
+   "passthrough": false,
+   "median": 12
+  },
+  {
+   "kind": "curve",
+   "engine": "gpu",
+   "props": {
+    "highlights": 25,
+    "lights": 25,
+    "darks": 25,
+    "shadows": 25,
+    "splitShadows": 41.25,
+    "splitMidtones": 60,
+    "splitHighlights": 78.75
+   },
+   "ms": [
+    7,
+    7,
+    9
+   ],
+   "passthrough": false,
+   "median": 7
+  },
+  {
+   "kind": "lut",
+   "engine": "gpu",
+   "props": {},
+   "ms": [
+    0,
+    0,
+    0
+   ],
+   "passthrough": true,
+   "median": 0
+  },
+  {
+   "kind": "balance",
+   "engine": "gpu",
+   "props": {},
+   "ms": [
+    797,
+    794,
+    840
+   ],
+   "passthrough": false,
+   "median": 797
+  },
+  {
+   "kind": "mixer",
+   "engine": "gpu",
+   "props": {
+    "redHue": 25,
+    "redSaturation": 25,
+    "redLuminance": 25,
+    "orangeHue": 25,
+    "orangeSaturation": 25,
+    "orangeLuminance": 25,
+    "yellowHue": 25,
+    "yellowSaturation": 25,
+    "yellowLuminance": 25,
+    "greenHue": 25,
+    "greenSaturation": 25,
+    "greenLuminance": 25,
+    "aquaHue": 25,
+    "aquaSaturation": 25,
+    "aquaLuminance": 25,
+    "blueHue": 25,
+    "blueSaturation": 25,
+    "blueLuminance": 25,
+    "purpleHue": 25,
+    "purpleSaturation": 25,
+    "purpleLuminance": 25,
+    "magentaHue": 25,
+    "magentaSaturation": 25,
+    "magentaLuminance": 25
+   },
+   "ms": [
+    8,
+    8,
+    8
+   ],
+   "passthrough": false,
+   "median": 8
+  },
+  {
+   "kind": "color-grading",
+   "engine": "gpu",
+   "props": {
+    "shadowsHue": 90,
+    "shadowsSaturation": 25,
+    "shadowsLuminance": 25,
+    "midtonesHue": 90,
+    "midtonesSaturation": 25,
+    "midtonesLuminance": 25,
+    "highlightsHue": 90,
+    "highlightsSaturation": 25,
+    "highlightsLuminance": 25,
+    "globalHue": 90,
+    "globalSaturation": 25,
+    "globalLuminance": 25,
+    "blending": 62.5,
+    "balance": 25
+   },
+   "ms": [
+    6,
+    6,
+    6
+   ],
+   "passthrough": false,
+   "median": 6
+  },
+  {
+   "kind": "posterize",
+   "engine": "gpu",
+   "props": {
+    "levels": 66.75
+   },
+   "ms": [
+    7,
+    6,
+    7
+   ],
+   "passthrough": false,
+   "median": 7
+  },
+  {
+   "kind": "equalize",
+   "engine": "gpu",
+   "props": {
+    "amount": 75
+   },
+   "ms": [
+    13,
+    11,
+    11
+   ],
+   "passthrough": false,
+   "median": 11
+  },
+  {
    "kind": "exposure",
    "engine": "gpu",
    "props": {
@@ -16,6 +192,206 @@
    },
    "ms": [
     6,
+    6,
+    6
+   ],
+   "passthrough": false,
+   "median": 6
+  },
+  {
+   "kind": "threshold",
+   "engine": "gpu",
+   "props": {
+    "level": 159.75
+   },
+   "ms": [
+    6,
+    6,
+    6
+   ],
+   "passthrough": false,
+   "median": 6
+  },
+  {
+   "kind": "gradient-map",
+   "engine": "gpu",
+   "props": {
+    "roughness": 62.5,
+    "low1": 25,
+    "high1": 75,
+    "low2": 25,
+    "high2": 75,
+    "low3": 25,
+    "high3": 75,
+    "seed": 25000.5
+   },
+   "ms": [
+    7,
+    7,
+    6
+   ],
+   "passthrough": false,
+   "median": 7
+  },
+  {
+   "kind": "color-balance",
+   "engine": "gpu",
+   "props": {
+    "shadowsRed": 25,
+    "shadowsGreen": 25,
+    "shadowsBlue": 25,
+    "midtonesRed": 25,
+    "midtonesGreen": 25,
+    "midtonesBlue": 25,
+    "highlightsRed": 25,
+    "highlightsGreen": 25,
+    "highlightsBlue": 25
+   },
+   "ms": [
+    8,
+    6,
+    6
+   ],
+   "passthrough": false,
+   "median": 6
+  },
+  {
+   "kind": "photo-filter",
+   "engine": "gpu",
+   "props": {
+    "density": 43.75
+   },
+   "ms": [
+    6,
+    7,
+    6
+   ],
+   "passthrough": false,
+   "median": 6
+  },
+  {
+   "kind": "channel-mixer",
+   "engine": "gpu",
+   "props": {
+    "redRed": 125,
+    "redGreen": 50,
+    "redBlue": 50,
+    "redConstant": 50,
+    "greenRed": 50,
+    "greenGreen": 125,
+    "greenBlue": 50,
+    "greenConstant": 50,
+    "blueRed": 50,
+    "blueGreen": 50,
+    "blueBlue": 125,
+    "blueConstant": 50
+   },
+   "ms": [
+    6,
+    6,
+    6
+   ],
+   "passthrough": false,
+   "median": 6
+  },
+  {
+   "kind": "calibration",
+   "engine": "gpu",
+   "props": {
+    "shadowsTint": 25,
+    "redHue": 25,
+    "redSaturation": 25,
+    "greenHue": 25,
+    "greenSaturation": 25,
+    "blueHue": 25,
+    "blueSaturation": 25
+   },
+   "ms": [
+    7,
+    6,
+    6
+   ],
+   "passthrough": false,
+   "median": 6
+  },
+  {
+   "kind": "black-white",
+   "engine": "gpu",
+   "props": {
+    "reds": 105,
+    "yellows": 120,
+    "greens": 105,
+    "cyans": 120,
+    "blues": 90,
+    "magentas": 135,
+    "tintHue": 116.25,
+    "tintSaturation": 43.75
+   },
+   "ms": [
+    6,
+    7,
+    6
+   ],
+   "passthrough": false,
+   "median": 6
+  },
+  {
+   "kind": "selective-color",
+   "engine": "gpu",
+   "props": {
+    "redsCyan": 25,
+    "redsMagenta": 25,
+    "redsYellow": 25,
+    "redsBlack": 25,
+    "yellowsCyan": 25,
+    "yellowsMagenta": 25,
+    "yellowsYellow": 25,
+    "yellowsBlack": 25,
+    "greensCyan": 25,
+    "greensMagenta": 25,
+    "greensYellow": 25,
+    "greensBlack": 25,
+    "cyansCyan": 25,
+    "cyansMagenta": 25,
+    "cyansYellow": 25,
+    "cyansBlack": 25,
+    "bluesCyan": 25,
+    "bluesMagenta": 25,
+    "bluesYellow": 25,
+    "bluesBlack": 25,
+    "magentasCyan": 25,
+    "magentasMagenta": 25,
+    "magentasYellow": 25,
+    "magentasBlack": 25,
+    "whitesCyan": 25,
+    "whitesMagenta": 25,
+    "whitesYellow": 25,
+    "whitesBlack": 25,
+    "neutralsCyan": 25,
+    "neutralsMagenta": 25,
+    "neutralsYellow": 25,
+    "neutralsBlack": 25,
+    "blacksCyan": 25,
+    "blacksMagenta": 25,
+    "blacksYellow": 25,
+    "blacksBlack": 25
+   },
+   "ms": [
+    8,
+    12,
+    8
+   ],
+   "passthrough": false,
+   "median": 8
+  },
+  {
+   "kind": "duotone",
+   "engine": "gpu",
+   "props": {
+    "contrast": 25
+   },
+   "ms": [
+    7,
     6,
     6
    ],
