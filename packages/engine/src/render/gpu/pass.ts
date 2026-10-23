@@ -89,7 +89,8 @@ export type PixelPass = {
 const WORKGROUP = 16;
 
 function shaderOf(pass: PixelPass): string {
-  // A pass without values has no uniform: a layout made from the shader
+  // A pass without values has no uniform. One with values keeps it in the
+  // layout even if it reads none of them: a layout made from the shader
   // leaves out what it never reads.
   const uniform = pass.values.length
     ? `struct Values {
@@ -106,8 +107,7 @@ ${pass.table ? WGSL_TABLE : ''}
 ${pass.code}
 @compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
 fn main(@builtin(global_invocation_id) id: vec3u) {
-  // Keeps \`values\` in the layout when a pass reads none of them.
-  _ = values;
+  ${pass.values.length ? '_ = values;' : ''}
   let size = textureDimensions(input);
   if (id.x >= size.x || id.y >= size.y) { return; }
   textureStore(output, id.xy, pixel(textureLoad(input, id.xy, 0)));
