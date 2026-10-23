@@ -3,7 +3,13 @@
 // A connection authenticates once and every request on it is its Caller's.
 // Each tool needs a scope, and every call is recorded.
 import type { Caller, Scope } from './caller';
-import { OUTCOME_META, SCOPE_META, STRICT_META } from './meta';
+import {
+  EDIT_META,
+  OUTCOME_META,
+  RUN_META,
+  SCOPE_META,
+  STRICT_META,
+} from './meta';
 import {
   ErrorCode,
   isRequest,
@@ -117,6 +123,26 @@ const asObject = (value: unknown): JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as JsonObject)
     : {};
+
+/**
+ * The `_meta` keys this side sets (meta.ts). A client's request never
+ * carries them: `photo/run`, above all, is only a tool's own call's
+ * (`ToolContext.call`), and the window trusts it to merge a script's edits
+ * into one undo and count nothing it sent.
+ */
+const RESERVED_META = new Set<string>([
+  EDIT_META,
+  OUTCOME_META,
+  SCOPE_META,
+  STRICT_META,
+  RUN_META,
+]);
+
+/** A client's `_meta`, without the keys only this side may set. */
+const clientMeta = (value: unknown): JsonObject =>
+  Object.fromEntries(
+    Object.entries(asObject(value)).filter(([key]) => !RESERVED_META.has(key)),
+  ) as JsonObject;
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -341,7 +367,7 @@ class Connection implements DirectorConnection {
   } {
     const { signal, cancel } = cancellation();
     this.running.set(id, cancel);
-    const meta = asObject(params._meta);
+    const meta = clientMeta(params._meta);
     const token = meta.progressToken;
     // Progress only grows (MCP's rule), though the calls a script makes
     // each count from the start: one that does not is a step past the last.
