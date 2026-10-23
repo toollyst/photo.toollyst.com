@@ -7,6 +7,7 @@ import {
 } from '../../src/core/area';
 import type { Rect, Size } from '../../src/core/types';
 import { liveAreaDraw } from '../../src/render/area';
+import { depthSize } from '../../src/render/depth';
 import { depthRange, normalizeDepth } from '../../src/selection/depth';
 import {
   bestMask,
@@ -128,6 +129,40 @@ describe('Select Sky', () => {
     expect(clean[2 * W + 5]).toBe(1);
     expect(clean[14 * W + 10]).toBe(0);
     expect(clean[18 * W + 5]).toBe(1);
+  });
+
+  it('counts the picture’s top, not its grid’s, when the model saw it with room above (RT-36)', () => {
+    // A wide picture seen in a taller view: it covers rows 3–16 of the grid.
+    const W = 20;
+    const H = 20;
+    const sky = new Float32Array(W * H);
+    // A little sky along the picture's top edge (4 cells, about 1.4% of it) …
+    for (let x = 0; x < 4; x++) sky[3 * W + x] = 1;
+    // … and a bright patch as small well below it.
+    for (let x = 10; x < 14; x++) sky[10 * W + x] = 1;
+    const clean = cleanSky(sky, W, H, { top: 3, cells: W * 14 });
+    expect(clean[3 * W + 1]).toBe(1);
+    expect(clean[10 * W + 11]).toBe(0);
+  });
+});
+
+describe('Depth Range on a long picture (RT-36)', () => {
+  it('looks at a copy in the picture’s own shape, its cells square', () => {
+    for (const [width, height] of [
+      [1080, 8100],
+      [8100, 1080],
+      [6000, 1000],
+    ]) {
+      const copy = depthSize(width, height);
+      const across = width / copy.width;
+      const down = height / copy.height;
+      expect(Math.max(across, down) / Math.min(across, down)).toBeLessThan(1.1);
+      expect(Math.max(copy.width, copy.height)).toBeLessThanOrEqual(518 * 3);
+      expect(copy.width % 14).toBe(0);
+      expect(copy.height % 14).toBe(0);
+    }
+    // A photo is copied as before: 518 on its shorter side.
+    expect(depthSize(3000, 2000)).toEqual({ width: 784, height: 518 });
   });
 });
 

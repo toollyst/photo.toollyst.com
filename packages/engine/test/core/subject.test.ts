@@ -223,3 +223,64 @@ describe('a closer look at a small subject', () => {
     expect(at(0.05, 0.05)).toBeGreaterThan(0.9);
   });
 });
+
+describe('a subject seen in a view of a long picture (RT-36)', () => {
+  /** A size × size grid, `at` each cell. */
+  const filled = (size: number, at: (x: number, y: number) => number) => {
+    const data = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) data[y * size + x] = at(x, y);
+    }
+    return { size, data };
+  };
+
+  it('boxes the subject in the picture’s units, nothing past the picture', () => {
+    // A 100 × 400 picture seen in a 400 × 400 square: it is the grid's
+    // middle quarter across.
+    const view = { x: -1.5, y: 0, width: 4, height: 1 };
+    const grid = filled(8, (x, y) =>
+      (x === 3 && y >= 2 && y < 6) || x === 0 ? 1 : 0,
+    );
+    const box = subjectBox({ ...grid, view });
+    expect(box?.x).toBeCloseTo(0, 9);
+    expect(box?.width).toBeCloseTo(0.5, 9);
+    expect(box?.y).toBeCloseTo(0.25, 9);
+    expect(box?.height).toBeCloseTo(0.5, 9);
+  });
+
+  it('looks again at a subject the model saw small, though it spans the picture', () => {
+    // A 1080 × 8100 picture seen 4050 × 8100: a subject 0.9 of its width
+    // was a quarter of what the model saw.
+    const seenIn = { x: -1.375, y: 0, width: 3.75, height: 1 };
+    const box = { x: 0.05, y: 0.45, width: 0.9, height: 0.05 };
+    const crop = lookAgainAt(box, seenIn);
+    expect(crop).not.toBeNull();
+    if (!crop) return;
+    expect(crop.x).toBeGreaterThanOrEqual(0);
+    expect(crop.x + crop.width).toBeLessThanOrEqual(1);
+    expect(crop.y).toBeLessThan(0.45);
+    expect(crop.y + crop.height).toBeGreaterThan(0.5);
+  });
+
+  it('puts the closer look over the first look’s view', () => {
+    // A 1 × 2 picture seen in a square; the first look everywhere subject.
+    const view = { x: -0.5, y: 0, width: 2, height: 1 };
+    const first = { ...filled(8, () => 1), view };
+    // The closer look at the picture's middle (a square of it): its left half.
+    const crop = { x: 0, y: 0.25, width: 1, height: 0.5 };
+    const close = filled(8, (x) => (x < 4 ? 1 : 0));
+    const out = closerLook(first, close, crop);
+    expect(out.view).toEqual(view);
+    expect(out.size).toBe(16);
+    /** The grid at (u, v), 0–1 of the picture. */
+    const at = (u: number, v: number) => {
+      const x = Math.floor(((u - view.x) / view.width) * out.size);
+      const y = Math.floor(((v - view.y) / view.height) * out.size);
+      return out.data[y * out.size + x];
+    };
+    expect(at(0.25, 0.5)).toBeGreaterThan(0.9);
+    expect(at(0.75, 0.5)).toBeLessThan(0.1);
+    // Outside the closer look: the first look's.
+    expect(at(0.75, 0.1)).toBeGreaterThan(0.9);
+  });
+});

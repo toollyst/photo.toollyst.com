@@ -15,6 +15,7 @@ import {
   textOf,
 } from './agent';
 import { standInObjectModel } from './object-model';
+import { standInSubjectModel } from './subject-model';
 
 /*
  * Lightroom's AI masks (and Photoshop's Select Sky): the sky, people and
@@ -647,4 +648,49 @@ test('an object in an image layer’s live mask is found in what the layer draws
   const [movedKept, movedGone] = await colorsAt(page, halves(0.3, 0.3));
   expect(near(movedKept, RED_, 12)).toBe(true);
   expect(near(movedGone, WHITE, 12)).toBe(true);
+});
+
+test('the subject of a long canvas keeps its thin rows: the model never sees it squeezed (RT-36)', async ({
+  page,
+}) => {
+  // The subject model answers from what it is shown: the red cells of its
+  // square input.
+  await standInSubjectModel(page);
+  await keepModels(page, keptItem('cutout'));
+  await start(page);
+  // As reported: a 1080 × 8100 canvas. Across most of its width, a red
+  // block, then twelve 8 px rows, red and white in turn.
+  const [W, H] = [1080, 8100];
+  await newCanvas(page, W, H, '#ffffff');
+  const red = (y: number, height: number) =>
+    addLayer(page, 'layer:fill', {
+      color: '#c02020',
+      mask: 'rect',
+      maskArea: { x: 0.05, y: y / H, width: 0.9, height: height / H },
+      maskFeather: 0,
+    });
+  await red(3800, 200);
+  for (let row = 0; row < 12; row += 2) await red(4000 + row * 8, 8);
+  // The middle of every row, a quarter, half and three quarters across.
+  const points = Array.from({ length: 12 }, (_, row) =>
+    [0.25, 0.5, 0.75].map((x): [number, number] => [
+      x,
+      (4000 + row * 8 + 4) / H,
+    ]),
+  ).flat();
+  const isRed = (i: number) => Math.floor(i / 3) % 2 === 0;
+
+  // Select Subject, filled blue: the red rows, and only they.
+  await select(page, { kind: 'subject' });
+  await fill(page, '#0000ff');
+  const filled = await colorsAt(page, [[0.5, 3900 / H], ...points]);
+  expect(near(filled[0], BLUE, 12)).toBe(true);
+  const wrong = filled
+    .slice(1)
+    .flatMap((color, i) =>
+      near(color, isRed(i) ? BLUE : WHITE, 16)
+        ? []
+        : [{ row: Math.floor(i / 3), across: i % 3, color }],
+    );
+  expect(wrong).toEqual([]);
 });
