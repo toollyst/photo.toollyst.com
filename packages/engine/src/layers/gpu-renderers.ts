@@ -36,6 +36,7 @@ import { gpuSharpen } from './sharpen/gpu';
 import { gpuSketch } from './sketch/gpu';
 import { gpuThreshold } from './threshold/gpu';
 import { gpuTone } from './tone/gpu';
+import { gpuTrim } from './trim/gpu';
 import { gpuVignette } from './vignette/gpu';
 
 /*
@@ -80,5 +81,6 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     sketch: gpuSketch as GpuRenderer<PropSchema>,
     threshold: gpuThreshold as GpuRenderer<PropSchema>,
     tone: gpuTone as GpuRenderer<PropSchema>,
+    trim: gpuTrim as GpuRenderer<PropSchema>,
     vignette: gpuVignette as GpuRenderer<PropSchema>,
   };
