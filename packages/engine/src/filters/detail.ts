@@ -192,50 +192,27 @@ export function reduceNoise(
     cb[p] = b - y[p];
     cr[p] = r - y[p];
   }
-  const short = Math.min(width, height);
   let outY = y;
   let outCb = cb;
   let outCr = cr;
-  if (color > 0) {
-    // Color noise: the two color planes smoothed along the brightness's
-    // edges; less detail lets color cross softer edges.
-    const radius = Math.max(
-      1,
-      Math.round(short * (0.002 + (color / 100) * 0.01)),
-    );
-    const eps = 1e-4 + (1 - settings.colorDetail / 100) ** 2 * 0.02;
+  const plan = noisePlan(settings, width, height);
+  if (plan.color) {
+    const { radius, eps, wide, mix, share } = plan.color;
     let [fb, fr] = guidedFilter(y, [cb, cr], width, height, radius, eps);
-    // Smoothness: larger blotches evened out too.
-    const wide =
-      (settings.colorSmoothness / 100) * short * 0.01 * (color / 100);
     if (wide >= 0.3) {
       const sb = fb.slice();
       const sr = fr.slice();
       boxBlur(sb, width, height, wide, 1);
       boxBlur(sr, width, height, wide, 1);
-      const mix = settings.colorSmoothness / 200;
       fb = fb.map((v, p) => v + (sb[p] - v) * mix);
       fr = fr.map((v, p) => v + (sr[p] - v) * mix);
     }
-    const share = Math.min(1, color / 50);
     outCb = cb.map((v, p) => v + (fb[p] - v) * share);
     outCr = cr.map((v, p) => v + (fr[p] - v) * share);
   }
-  if (luminance > 0) {
-    // Luminance noise: brightness smoothed where it is flat; more detail
-    // keeps finer changes as edges.
-    const radius = Math.max(
-      1,
-      Math.round(short * (0.002 + (luminance / 100) * 0.01)),
-    );
-    const strength = luminance / 100;
-    const eps =
-      (0.001 + (1 - settings.luminanceDetail / 100) * 0.03) *
-      strength *
-      strength;
+  if (plan.luminance) {
+    const { radius, eps, back, share } = plan.luminance;
     const [smooth] = guidedFilter(y, [y], width, height, radius, eps);
-    const back = (settings.luminanceContrast / 100) * 0.6;
-    const share = Math.min(1, strength * 2);
     outY = y.map((v, p) => {
       const s = smooth[p] + (v - smooth[p]) * back;
       return v + (s - v) * share;
@@ -252,6 +229,60 @@ export function reduceNoise(
   }
 }
 
+/**
+ * Noise reduction's filters on a picture this big, as the settings ask:
+ * the color planes' guided filter (box radius, eps), how far larger
+ * blotches are evened out (a blur's sigma, below 0.3 none) and by how
+ * much, and how much of it is kept; the brightness's guided filter, how
+ * much local contrast comes back and how much is kept. Null where its
+ * amount is 0.
+ */
+export function noisePlan(
+  settings: NoiseSettings,
+  width: number,
+  height: number,
+) {
+  const short = Math.min(width, height);
+  const { color, luminance } = settings;
+  const strength = luminance / 100;
+  return {
+    // Color noise: the two color planes smoothed along the brightness's
+    // edges; less detail lets color cross softer edges, smoothness evens
+    // out larger blotches too.
+    color:
+      color > 0
+        ? {
+            radius: Math.max(
+              1,
+              Math.round(short * (0.002 + (color / 100) * 0.01)),
+            ),
+            eps: 1e-4 + (1 - settings.colorDetail / 100) ** 2 * 0.02,
+            wide:
+              (settings.colorSmoothness / 100) * short * 0.01 * (color / 100),
+            mix: settings.colorSmoothness / 200,
+            share: Math.min(1, color / 50),
+          }
+        : null,
+    // Luminance noise: brightness smoothed where it is flat; more detail
+    // keeps finer changes as edges.
+    luminance:
+      luminance > 0
+        ? {
+            radius: Math.max(
+              1,
+              Math.round(short * (0.002 + (luminance / 100) * 0.01)),
+            ),
+            eps:
+              (0.001 + (1 - settings.luminanceDetail / 100) * 0.03) *
+              strength *
+              strength,
+            back: (settings.luminanceContrast / 100) * 0.6,
+            share: Math.min(1, strength * 2),
+          }
+        : null,
+  };
+}
+
 /*
  * Photoshop's Reduce Noise › Remove JPEG Artifact: the steps a JPEG's 8 × 8
  * blocks leave in smooth parts, evened out. Where the grid lies is read off
@@ -261,11 +292,11 @@ export function reduceNoise(
  */
 
 /** A JPEG's blocks are this many pixels across. */
-const BLOCK = 8;
+export const BLOCK = 8;
 /** A step on the grid this big (0–255) is an edge of the picture, not of a block. */
-const EDGE_STEP = 28;
+export const EDGE_STEP = 28;
 /** Pixels either side changing this much are texture, not a flat block. */
-const TEXTURE_STEP = 10;
+export const TEXTURE_STEP = 10;
 
 const lumaAt = (data: Uint8ClampedArray, i: number) =>
   0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
@@ -285,16 +316,36 @@ export function blockGridOffset(
   const lines = across ? height : width;
   if (along < BLOCK * 2) return null;
   const sums = new Float64Array(BLOCK);
-  const counts = new Float64Array(BLOCK);
   for (let line = 0; line < lines; line++) {
     for (let at = 1; at < along; at++) {
       const i = across ? (line * width + at) * 4 : (at * width + line) * 4;
       const before = across ? i - 4 : i - width * 4;
       sums[at % BLOCK] += Math.abs(lumaAt(data, i) - lumaAt(data, before));
-      counts[at % BLOCK] += 1;
     }
   }
-  const means = [...sums].map((sum, k) => sum / Math.max(1, counts[k]));
+  return gridOffsetOf(sums, along, lines);
+}
+
+/**
+ * Where the block grid lies from the steps' sums (0–255 brightness, from
+ * each pixel to the one before it along the axis, summed by position mod
+ * 8), `along` pixels a line and `lines` lines; null when there is none.
+ */
+export function gridOffsetOf(
+  sums: ArrayLike<number>,
+  along: number,
+  lines: number,
+): number | null {
+  if (along < BLOCK * 2) return null;
+  // Steps at each position mod 8: from 1 to along − 1.
+  const counts = Array.from(
+    { length: BLOCK },
+    (_, k) => lines * (Math.floor((along - 1 - k) / BLOCK) + (k ? 1 : 0)),
+  );
+  const means = Array.from(
+    { length: BLOCK },
+    (_, k) => sums[k] / Math.max(1, counts[k]),
+  );
   let best = 0;
   for (let k = 1; k < BLOCK; k++) if (means[k] > means[best]) best = k;
   const others =
