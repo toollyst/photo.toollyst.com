@@ -1,3 +1,4 @@
+import { applyAffine, placementAffine } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -64,6 +65,23 @@ describe('transformOne', () => {
     const my = (turned.y + turned.height / 2) * 100;
     expect(mx).toBeCloseTo(40 - 5);
     expect(my).toBeCloseTo(20 + 20);
+  });
+
+  it('keeps a slanted box’s reference point where it was (RT-50)', () => {
+    const size = { width: 200, height: 100 };
+    const slanted = { ...box, rotation: 30, skewX: 35 };
+    const pinned = (placed: typeof slanted) =>
+      applyAffine(placementAffine(placed, size), 0, 1);
+    for (const how of [
+      { scaleX: 150, scaleY: 70, origin: [0, 1] as [number, number] },
+      { rotate: 40, origin: [0, 1] as [number, number] },
+    ]) {
+      const moved = transformOne(slanted, how, 1, size);
+      const [x, y] = pinned(moved);
+      const [wx, wy] = pinned(slanted);
+      expect(x).toBeCloseTo(wx, 1);
+      expect(y).toBeCloseTo(wy, 1);
+    }
   });
 
   it('mirrors across the reference point', () => {
