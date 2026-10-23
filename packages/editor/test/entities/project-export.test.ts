@@ -1,4 +1,5 @@
-import { insertStep, toolName } from '@photo/doc';
+import { insertStep } from '@photo/doc';
+import { getTool } from '@photo/engine-tools';
 import { describe, expect, it, vi } from 'vitest';
 
 /*
@@ -55,7 +56,7 @@ describe('Export › Project', () => {
     addBitmap('p1', 'here-1');
     addBitmap('p1', 'gone-1');
     const made = await projectFile('p1');
-    expect(made.missing).toEqual([toolName('layer:bitmap')]);
+    expect(made.missing).toEqual([getTool('layer:bitmap')?.name]);
     const read = await unpackProject(made.blob);
     expect([...read.assets.keys()]).toEqual(['here-1']);
     expect(read.document.steps).toHaveLength(2);

@@ -207,6 +207,9 @@ export const editorPhoto: Messages = {
     '한 레이어에 담을 수 있는 것보다 많은 마스크',
   // Project files (.toollyst).
   'Project saved': '프로젝트를 저장했습니다',
+  'Project saved without some pixels': '일부 픽셀 없이 프로젝트를 저장했습니다',
+  'The files {names} drew from weren’t found, so they draw nothing in it.':
+    '{names}의 원본 파일을 찾지 못해 프로젝트에서는 비어 보입니다.',
   'Couldn’t save the project': '프로젝트를 저장하지 못했습니다',
   'This HEIC photo couldn’t be converted. Check your connection, or try another photo.':
     '이 HEIC 사진을 변환하지 못했습니다. 연결 상태를 확인하거나 다른 사진으로 시도하세요.',

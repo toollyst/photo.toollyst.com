@@ -78,7 +78,11 @@ export const isProjectFile = (file: File) =>
 export const projectName = (name: string) =>
   `${name.replace(/\.[^.]+$/, '') || 'photo'}${PROJECT_EXTENSION}`;
 
-/** Writes a project file. Only the assets the document and snapshots use go in. */
+/**
+ * Writes a project file. Only the assets the document and snapshots use go
+ * in; one that isn't in `assets` (its file wasn't found when the work
+ * opened) is left out, and its layers draw nothing until it is put back.
+ */
 export async function packProject(project: Project): Promise<Blob> {
   const { source, document } = project;
   const sourceFile = `source.${extensionFor(source.blob.type)}`;
@@ -92,7 +96,7 @@ export async function packProject(project: Project): Promise<Blob> {
     ...snapshotAssets(snapshots),
   ])) {
     const blob = project.assets.get(id);
-    if (!blob) throw new Error('Some of its pixels are missing.');
+    if (!blob) continue;
     const file = `assets/${id}.png`;
     assets[id] = { file, type: blob.type || 'image/png' };
     files.push({ name: file, blob });
