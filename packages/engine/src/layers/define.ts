@@ -138,8 +138,20 @@ export const COMMON_PIXEL_PROPS = {
 export const isMaskable = (spec: LayerSpec) =>
   spec.role === 'pixel' && !('scope' in spec.props);
 
+/** Each spec's full schema, made once: every layer of a document reads it. */
+const schemas = new WeakMap<LayerSpec, PropSchema>();
+
 /** The full schema of a layer, including the common props its role adds. */
 export function layerSchema(spec: LayerSpec): PropSchema {
+  let schema = schemas.get(spec);
+  if (!schema) {
+    schema = fullSchema(spec);
+    schemas.set(spec, schema);
+  }
+  return schema;
+}
+
+function fullSchema(spec: LayerSpec): PropSchema {
   if (spec.role !== 'pixel') return spec.props;
   const common = spec.blendDefault
     ? {

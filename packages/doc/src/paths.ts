@@ -20,7 +20,13 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, mixValues, replaceStep, withoutSteps } from './edit';
 import { placePath } from './place';
-import { BOARD_TOOL, inGroup, isStepLocked, isStepOn, PATH_TOOL } from './read';
+import {
+  BOARD_TOOL,
+  groupChain,
+  isStepLocked,
+  isStepOn,
+  PATH_TOOL,
+} from './read';
 
 /*
  * Shapes and paths as outlines: a shape turned into a path (Convert to path),
@@ -96,6 +102,20 @@ export function pathValues(
   return { ...paint, ...mixValues(props), path, placement };
 }
 
+/** `convertToPath`'s path step for a shape step, in its place; null when it is no shape. */
+export function shapeAsPath(step: Step, frame: Size): Step | null {
+  if (!isShapeStep(step)) return null;
+  const outline = outlineOf(step, frame);
+  if (!outline) return null;
+  const { props, box, path } = outline;
+  const values = pathValues(props, path, box);
+  if (props.shape === 'line') {
+    // A line draws at least a hairline; the path only its outline.
+    values.strokeWidth = Math.max(Number(props.strokeWidth) || 0, 0.1);
+  }
+  return replaceStep(step, PATH_TOOL, values);
+}
+
 /**
  * Turns a shape into a path that draws the same: its outline with curves
  * for round corners and ellipses, in the same box, with the same fill,
@@ -107,16 +127,8 @@ export function convertToPath(
   frame: Size,
 ): Edit<string> | null {
   const step = photo.steps.find((each) => each.id === stepId);
-  if (!isShapeStep(step)) return null;
-  const outline = outlineOf(step, frame);
-  if (!outline) return null;
-  const { props, box, path } = outline;
-  const values = pathValues(props, path, box);
-  if (props.shape === 'line') {
-    // A line draws at least a hairline; the path only its outline.
-    values.strokeWidth = Math.max(Number(props.strokeWidth) || 0, 0.1);
-  }
-  const converted = replaceStep(step, PATH_TOOL, values);
+  const converted = step && shapeAsPath(step, frame);
+  if (!converted) return null;
   return {
     label: 'Convert to path',
     steps: photo.steps.map((each) => (each.id === stepId ? converted : each)),
@@ -157,10 +169,12 @@ export function named(photo: PhotoDocument, ids: readonly string[]): Step[] {
       wanted.add(step.groupId);
     }
   }
+  // Each step against the layers it is in, not against every id named:
+  // naming all of thousands of layers stays linear.
   return photo.steps.filter(
     (step) =>
       wanted.has(step.id) ||
-      [...wanted].some((id) => photo.groups[id] && inGroup(photo, step, id)),
+      groupChain(photo.groups, step.groupId).some((id) => wanted.has(id)),
   );
 }
 

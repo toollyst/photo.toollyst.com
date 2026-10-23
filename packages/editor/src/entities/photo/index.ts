@@ -69,6 +69,7 @@ export {
   inputAt,
   nodeOf,
   outputOf,
+  rowThumbs,
   rowThumbUrl,
 } from './model/selectors';
 export { usePhotoStore } from './model/store';

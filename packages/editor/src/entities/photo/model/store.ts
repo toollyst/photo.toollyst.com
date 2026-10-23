@@ -203,6 +203,16 @@ type PhotoActions = {
   undo: (photoId: string) => string | null;
   redo: (photoId: string) => string | null;
   setStepResult: (photoId: string, stepId: string, result: StepResult) => void;
+  /**
+   * Several steps' results at once, and their previews gone: a run of a
+   * document of thousands of layers reports each, and one change of the
+   * store for each would copy the results that many times.
+   */
+  setStepResults: (
+    photoId: string,
+    results: Record<string, StepResult>,
+    donePreviews: string[],
+  ) => void;
   /** `null` once the step's full-size result is in. */
   setStepPreview: (
     photoId: string,
@@ -233,12 +243,13 @@ const cloneSteps = (steps: Step[]): Step[] => structuredClone(steps);
 const snapshotOf = (
   photo: Photo,
   base?: PipelineSnapshot,
+  checked?: WeakSet<object>,
 ): PipelineSnapshot => ({
-  steps: share(photo.steps, base?.steps),
-  groups: share(photo.groups, base?.groups),
+  steps: share(photo.steps, base?.steps, checked),
+  groups: share(photo.groups, base?.groups, checked),
   selection: photo.selection,
-  ...(photo.area ? { area: share(photo.area, base?.area) } : {}),
-  ...share(keptOf(photo), keptOf(base ?? {})),
+  ...(photo.area ? { area: share(photo.area, base?.area, checked) } : {}),
+  ...share(keptOf(photo), keptOf(base ?? {}), checked),
 });
 
 function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
@@ -309,9 +320,12 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     if (!photo || !edit) return undefined;
     keepEditAssets(edit.assets);
     // The latest copy in the history: the photo as it was, most often.
+    // The copy after it finds the parts the edit kept already copied.
+    const checked = new WeakSet<object>();
     const before = snapshotOf(
       photo,
       undoStack[photoId]?.at(-1)?.after ?? redoStack[photoId]?.at(-1)?.before,
+      checked,
     );
     const updated: Photo = {
       ...photo,
@@ -322,7 +336,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       ...settleOn(photo, edit, photo.source),
       updatedAt: Date.now(),
     };
-    const after = snapshotOf(updated, before);
+    const after = snapshotOf(updated, before, checked);
     // The resolution sizes a PDF output's pages, so it draws again too.
     const stepsSame = samePicture(after, before);
     // Nothing changed (a field re-sending its value on blur): no undo entry,
@@ -759,6 +773,30 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
             [photoId]: {
               ...results,
               steps: { ...results.steps, [stepId]: result },
+            },
+          },
+        };
+      }),
+
+    setStepResults: (photoId, steps, donePreviews) =>
+      set((state) => {
+        const results = state.results[photoId] ?? EMPTY_RESULTS;
+        for (const stepId of Object.keys(steps)) {
+          const previous = results.steps[stepId];
+          if (previous) URL.revokeObjectURL(previous.thumbUrl);
+        }
+        let previews = results.previews;
+        if (previews && donePreviews.some((id) => previews?.[id])) {
+          previews = { ...previews };
+          for (const id of donePreviews) delete previews[id];
+        }
+        return {
+          results: {
+            ...state.results,
+            [photoId]: {
+              ...results,
+              steps: { ...results.steps, ...steps },
+              ...(previews ? { previews } : {}),
             },
           },
         };

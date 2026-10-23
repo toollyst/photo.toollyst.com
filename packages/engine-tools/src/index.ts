@@ -14,8 +14,15 @@ export const layerTools: readonly AnyTool[] = Object.keys(layerSpecs).flatMap(
   (kind) => manualLayerTool(kind) ?? [],
 );
 
+/** Each id's tool, once: settling a document of thousands of layers asks for each a few times. */
+const tools = new Map<string, AnyTool>();
+
 /** A step's layer (`layer:<kind>`), or nothing for any other id. */
 export function getTool(id: string): AnyTool | undefined {
+  const known = tools.get(id);
+  if (known) return known;
   const kind = layerKindOf(id);
-  return kind ? manualLayerTool(kind) : undefined;
+  const tool = kind ? manualLayerTool(kind) : undefined;
+  if (tool) tools.set(id, tool);
+  return tool;
 }

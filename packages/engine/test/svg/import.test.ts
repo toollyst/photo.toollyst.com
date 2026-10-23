@@ -12,6 +12,7 @@ import {
 } from '../../src/svg/import/read';
 import { parseColor, parseStyleSheet } from '../../src/svg/import/style';
 import { parseXml } from '../../src/svg/import/xml';
+import { fastestOf, tenfoldBound } from '../../testing/timing';
 import { flatten } from '../core/flatten';
 
 /** A logo as drawing programs write one: a doctype, a style sheet, groups, transforms. */
@@ -794,11 +795,57 @@ describe('a drawing that uses itself over and over', () => {
 
   it('stops at its budget and says what it left out', () => {
     const start = performance.now();
-    const drawing = readSvg(fanOut(10));
+    const drawing = readSvg(fanOut(10), { maxItems: 400 });
     expect(performance.now() - start).toBeLessThan(2000);
+    expect(drawing.groups.flatMap((group) => group.items)).toHaveLength(400);
+    expect(drawing.skipped.length).toBeGreaterThan(0);
+  });
+
+  it('reads no more than the 30,000 shapes a drawing may hold', {
+    timeout: 300_000,
+  }, () => {
+    // Read once each, as long as a drawing of that many takes (`a drawing
+    // of Illustrator's 30,000 layers`), not the ten billion it asks for.
+    const drawing = readSvg(fanOut(10));
     expect(
       drawing.groups.flatMap((group) => group.items).length,
     ).toBeLessThanOrEqual(MAX_SVG_ITEMS);
     expect(drawing.skipped.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a drawing of Illustrator’s 30,000 layers', () => {
+  /** `n` shapes, rectangles and paths, fifty to a group. */
+  const shapes = (n: number) => {
+    const parts: string[] = [];
+    for (let g = 0; g < n / 50; g++) {
+      parts.push(`<g id="g${g}">`);
+      for (let i = 0; i < 50; i++) {
+        const k = g * 50 + i;
+        const x = (k % 200) * 5;
+        const y = (Math.floor(k / 200) % 150) * 5;
+        parts.push(
+          k % 2
+            ? `<rect x="${x}" y="${y}" width="4" height="4" fill="#f00"/>`
+            : `<path d="M${x} ${y}l4 0l-2 4z" fill="#f80"/>`,
+        );
+      }
+      parts.push('</g>');
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="750">${parts.join('')}</svg>`;
+  };
+  it('comes in whole, in time that grows as the shapes do', {
+    timeout: 300_000,
+  }, async () => {
+    expect(MAX_SVG_ITEMS).toBeGreaterThanOrEqual(30_000);
+    const large = shapes(30_000);
+    const drawing = readSvg(large);
+    expect(drawing.groups.flatMap((group) => group.items)).toHaveLength(30_000);
+    expect(drawing.skipped).toEqual([]);
+    const small = shapes(3_000);
+    // Ten times the shapes: about ten times as long, never a hundred.
+    expect(await fastestOf(() => readSvg(large))).toBeLessThan(
+      tenfoldBound(await fastestOf(() => readSvg(small))),
+    );
   });
 });

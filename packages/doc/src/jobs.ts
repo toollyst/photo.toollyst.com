@@ -6,23 +6,22 @@ import {
   type LayerData,
   layerKindOf,
   layerReads,
-  materialize,
   photoRefs,
   type StepJob,
 } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { sameSteps } from './edit';
 import { BOARD_TOOL, boardPath, groupSteps, isStepOn, parentOf } from './read';
+import { stepLayers } from './step-layers';
 import { overriddenSteps } from './symbol-overrides';
 import { withWraps } from './text-wrap';
 
 /** Other photos these steps read, e.g. the photos in a collage. */
 export function stepRefs(steps: Step[]): string[] {
   return steps.flatMap((step) => {
-    const tool = step.enabled ? getTool(step.toolId) : undefined;
-    return tool ? photoRefs(materialize(tool, step)) : [];
+    const layers = step.enabled ? stepLayers(step) : null;
+    return layers ? photoRefs(layers) : [];
   });
 }
 
@@ -70,9 +69,9 @@ export function jobOf(
   seen: ReadonlySet<string> = new Set(),
   below?: string,
 ): StepJob {
-  const tool = getTool(step.toolId);
-  if (!tool) return { id: step.id, enabled: false, layers: [] };
-  const made = withResolution(photo, materialize(tool, step));
+  const drawn = stepLayers(step);
+  if (!drawn) return { id: step.id, enabled: false, layers: [] };
+  const made = withResolution(photo, drawn);
   // What its text wraps around, as the layers above it are now.
   const layers = photo.steps
     ? withWraps({ steps: photo.steps, groups: photo.groups }, step, made)

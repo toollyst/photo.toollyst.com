@@ -1,8 +1,8 @@
-import { readPath, splitPath, writePath } from '../core/path';
+import { splitPath } from '../core/path';
 import type { LayerData } from '../core/types';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
-import { normalizeProps, type PropSpec } from '../schema';
+import { normalizeProps, normalizeValue, type PropSpec } from '../schema';
 import type {
   AnyTool,
   BoundField,
@@ -51,55 +51,145 @@ export function fieldSpec(tool: AnyTool, key: string): PropSpec {
   return spec;
 }
 
-/** The layers exactly as the tool sets them up, before any field is applied. */
-function baseLayers(tool: AnyTool): LayerData[] {
-  return tool.layers.map((template) => {
+/**
+ * What materializing a tool takes, worked out once per tool: its layers as
+ * the tool sets them up (props normalized), its form's defaults, and where
+ * each bound field writes. A document of tens of thousands of layers
+ * materializes each of them; this keeps that to their own values.
+ */
+type Plan = {
+  layers: readonly {
+    id: string;
+    kind: string;
+    props: Readonly<Record<string, unknown>>;
+  }[];
+  defaults: Readonly<FormValues>;
+  /** Each bound field: its key, the layer it writes, and the prop. */
+  bound: readonly (readonly [key: string, layer: number, prop: string])[];
+  computed: readonly (readonly [key: string, field: ToolField])[];
+};
+
+const plans = new WeakMap<AnyTool, Plan>();
+
+/**
+ * A plan's values, frozen through: every layer it makes shares them, so
+ * whoever wants another value makes a new one.
+ */
+function frozen<T>(value: T): T {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    !ArrayBuffer.isView(value) &&
+    !Object.isFrozen(value)
+  ) {
+    Object.freeze(value);
+    for (const item of Object.values(value)) frozen(item);
+  }
+  return value;
+}
+
+function planOf(tool: AnyTool): Plan {
+  const known = plans.get(tool);
+  if (known) return known;
+  const layers = tool.layers.map((template) => {
     const { spec } = templateOf(tool, template.id);
+    const schema = layerSchema(spec);
     return {
       id: template.id,
       kind: template.kind,
-      props: normalizeProps(layerSchema(spec), template.props ?? {}),
+      // Twice: a default kept as written (a path's points) is rounded the
+      // second time, and then stays as it is.
+      props: normalizeProps(
+        schema,
+        normalizeProps(schema, template.props ?? {}),
+      ),
     };
   });
+  const defaults: FormValues = {};
+  const bound: [string, number, string][] = [];
+  const computed: [string, ToolField][] = [];
+  for (const [key, field] of Object.entries(tool.fields)) {
+    if (!isBound(field)) {
+      defaults[key] = field.prop.default;
+      computed.push([key, field]);
+      continue;
+    }
+    const [layerId, prop] = splitPath(field.bind);
+    const index = layers.findIndex((layer) => layer.id === layerId);
+    if (index < 0) {
+      throw new Error(`No layer "${layerId}" for path "${field.bind}"`);
+    }
+    defaults[key] = layers[index].props[prop];
+    bound.push([key, index, prop]);
+  }
+  const plan: Plan = {
+    layers: frozen(layers),
+    defaults: frozen(defaults),
+    bound,
+    computed,
+  };
+  plans.set(tool, plan);
+  return plan;
 }
 
 export function defaultValues(tool: AnyTool): FormValues {
-  const layers = baseLayers(tool);
-  const values: FormValues = {};
-  for (const [key, field] of Object.entries(tool.fields)) {
-    values[key] = isBound(field)
-      ? readPath(layers, field.bind)
-      : field.prop.default;
-  }
-  return values;
+  return { ...planOf(tool).defaults };
 }
 
 /** The full form of a request: its values over the tool's defaults. */
 export const valuesOf = (tool: AnyTool, request: ToolRequest): FormValues => ({
-  ...defaultValues(tool),
+  ...planOf(tool).defaults,
   ...request.values,
 });
 
-/** Turns a request into the layers the engine renders. */
+/**
+ * Turns a request into the layers the engine renders, every prop
+ * normalized by its spec: those the request, a computed field or an
+ * override sets, here; the rest are the tool's own, normalized once.
+ */
 export function materialize(tool: AnyTool, request: ToolRequest): LayerData[] {
-  const layers = baseLayers(tool);
-  const set = (path: string, value: unknown) => writePath(layers, path, value);
-  const values = valuesOf(tool, request);
-  const fields = Object.entries(tool.fields);
-  // Computed fields go second, so a preset can override what a bound field set.
-  for (const [key, field] of fields) {
-    if (isBound(field)) set(field.bind, values[key]);
+  const plan = planOf(tool);
+  const layers: LayerData[] = plan.layers.map((layer) => ({
+    id: layer.id,
+    kind: layer.kind,
+    props: { ...layer.props },
+  }));
+  /** Props set from outside the tool, by layer: normalized below. */
+  const touched = layers.map(() => new Set<string>());
+  const given = request.values ?? {};
+  const values = { ...plan.defaults, ...given };
+  for (const [key, index, prop] of plan.bound) {
+    layers[index].props[prop] = values[key];
+    if (Object.hasOwn(given, key)) touched[index].add(prop);
   }
-  for (const [key, field] of fields) {
+  const set = (path: string, value: unknown) => {
+    const [layerId, prop] = splitPath(path);
+    const index = layers.findIndex((layer) => layer.id === layerId);
+    if (index < 0) throw new Error(`No layer "${layerId}" for path "${path}"`);
+    layers[index].props[prop] = value;
+    touched[index].add(prop);
+  };
+  // Computed fields go second, so a preset can override what a bound field set.
+  for (const [key, field] of plan.computed) {
     if (!isBound(field)) field.apply(values[key], set, values);
   }
   for (const [path, value] of Object.entries(request.overrides ?? {})) {
     set(path, value);
   }
-  for (const layer of layers) {
+  layers.forEach((layer, index) => {
     const spec = getLayerSpec(layer.kind);
-    if (spec) layer.props = normalizeProps(layerSchema(spec), layer.props);
-  }
+    if (!spec) return;
+    const schema = layerSchema(spec);
+    for (const prop of touched[index]) {
+      const propSpec = schema[prop];
+      if (propSpec) {
+        layer.props[prop] = normalizeValue(propSpec, layer.props[prop]);
+      } else {
+        // Only the props its spec has.
+        delete layer.props[prop];
+      }
+    }
+  });
   return layers;
 }
 
