@@ -1,5 +1,3 @@
-import type { Page } from '@playwright/test';
-
 import { expect, test } from '../fixtures';
 import {
   addLayer,
@@ -7,6 +5,7 @@ import {
   colorsAt,
   openImage,
   photoOf,
+  standInLibRaw,
   start,
   undo,
 } from './agent';
@@ -19,34 +18,14 @@ import {
  * so it opens near white).
  */
 
-async function standInLibRaw(page: Page) {
-  await page
-    .context()
-    .route('https://cdn.jsdelivr.net/npm/libraw-wasm@*/**', (route) =>
-      route.fulfill({
-        contentType: 'text/javascript',
-        headers: { 'Access-Control-Allow-Origin': '*' },
-        body: `export default async function create() {
-  return {
-    LibRaw: class {
-      open() {}
-      imageData() {
-        const side = 40;
-        const data = new Uint16Array(side * side * 3);
-        for (let y = 0; y < side; y++) {
-          for (let x = 0; x < side; x++) {
-            const patch = (x === 20 || x === 21) && (y === 20 || y === 21);
-            data.fill(Math.round((patch ? 0.2 : 0.05) * 65535), (y * side + x) * 3, (y * side + x) * 3 + 3);
-          }
-        }
-        return { width: side, height: side, colors: 3, bits: 16, data };
-      }
-    },
-  };
-}`,
-      }),
-    );
-}
+/** The scene LibRaw's stand-in gives: 5% light, the patch at 20%. */
+const SIDE = 40;
+const SCENE = Array.from({ length: SIDE * SIDE }, (_, p) => {
+  const [x, y] = [p % SIDE, Math.floor(p / SIDE)];
+  const patch = (x === 20 || x === 21) && (y === 20 || y === 21);
+  const v = Math.round((patch ? 0.2 : 0.05) * 65535);
+  return [v, v, v];
+}).flat();
 
 /** The patch and the scene, in the finished picture. */
 const POINTS: [number, number][] = [
@@ -59,7 +38,7 @@ const linear = (byte: number) => ((byte / 255 + 0.055) / 1.055) ** 2.4;
 test('Camera RAW brings back from the camera data what the opened picture rolled off, and undo takes it back', async ({
   page,
 }) => {
-  await standInLibRaw(page);
+  await standInLibRaw(page, SIDE, SIDE, SCENE);
   await start(page);
   await openImage(page, {
     name: 'scene.arw',

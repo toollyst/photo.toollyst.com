@@ -57,6 +57,37 @@ export async function openImage(page: Page, file: TestFile) {
 }
 
 /**
+ * LibRaw from the CDN stood in for: whatever RAW file is opened, the camera
+ * gives `values`, 16-bit RGB row by row, `width` × `height`.
+ */
+export async function standInLibRaw(
+  page: Page,
+  width: number,
+  height: number,
+  values: readonly number[],
+) {
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/libraw-wasm@*/**', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: `export default async function create() {
+  return {
+    LibRaw: class {
+      open() {}
+      imageData() {
+        const data = Uint16Array.from(${JSON.stringify(values)});
+        return { width: ${width}, height: ${height}, colors: 3, bits: 16, data };
+      }
+    },
+  };
+}`,
+      }),
+    );
+}
+
+/**
  * Pastes files as if copied from another app: the way in for files no
  * tool opens (a .cube LUT). It goes to the page, not to a screen element.
  */
