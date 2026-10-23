@@ -972,6 +972,7 @@ export type {
   AreaReport,
   AreaShapeJob,
   BakeReport,
+  BenchResult,
   DocumentReport,
   FrameKey,
   NestedBoard,

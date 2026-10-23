@@ -73,7 +73,7 @@ export async function shownPixels(
   }
 }
 
-async function computeStep(
+export async function computeStep(
   input: ImageBitmap,
   step: StepJob,
   inherited: Settings,

@@ -15,6 +15,7 @@ import type {
   AreaJob,
   AreaReport,
   BakeReport,
+  BenchResult,
   EngineConfig,
   FrameKey,
   OutputReport,
@@ -321,6 +322,16 @@ export const renderEngine = {
       });
       postModels({ type: 'people', id, image }, [image]);
     });
+  },
+
+  /** How long one layer takes on a made-up picture of this size (the speed budget's bench). */
+  bench(
+    kind: string,
+    width: number,
+    height: number,
+    runs: number,
+  ): Promise<BenchResult> {
+    return ask((id) => ({ type: 'bench', id, kind, width, height, runs }));
   },
 
   /** The item's model was removed or updated: the workers let their copies go. */

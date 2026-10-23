@@ -306,7 +306,25 @@ export type WorkerRequest =
   | { type: 'font'; id: number; blob: Blob | null }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
-  | { type: 'drop'; photoId: string };
+  | { type: 'drop'; photoId: string }
+  /** Times one layer on a made-up picture (`BenchResult`); the speed budget's bench. */
+  | {
+      type: 'bench';
+      id: number;
+      kind: string;
+      width: number;
+      height: number;
+      runs: number;
+    };
+
+/** One layer's time on a picture: each run's milliseconds, with the settings it ran with. */
+export type BenchResult = {
+  kind: string;
+  props: Record<string, unknown>;
+  ms: number[];
+  /** The layer handed its input through: it had nothing to do. */
+  passthrough: boolean;
+};
 
 export type WorkerMessage =
   | { type: 'step'; photoId: string; revision: number; report: StepReport }
