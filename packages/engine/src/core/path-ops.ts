@@ -417,6 +417,42 @@ export function smoothPath(paper: Paper, path: PathData): PathData {
 /* ---------- the rest of the Pathfinder ---------- */
 
 /**
+ * How big a piece float noise can make out of `outlines`, in square pixels:
+ * a sliver about as wide as 2¹² steps of a double at their coordinates
+ * (2⁻⁴⁰ of the furthest of them from the origin) and as long as their
+ * bounds go round. Anything bigger is a piece of the shapes, however small
+ * they are or however far out they sit.
+ */
+function noiseArea(outlines: Outline[]): number {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const { path } of outlines) {
+    for (const { points } of path) {
+      for (const point of points) {
+        for (const at of [point, point.in, point.out]) {
+          if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y)) continue;
+          const { x, y } = at;
+          left = Math.min(left, x);
+          top = Math.min(top, y);
+          right = Math.max(right, x);
+          bottom = Math.max(bottom, y);
+        }
+      }
+    }
+  }
+  if (!(right >= left && bottom >= top)) return 0;
+  const furthest = Math.max(
+    Math.abs(left),
+    Math.abs(top),
+    Math.abs(right),
+    Math.abs(bottom),
+  );
+  return furthest * 2 ** -40 * 2 * (right - left + bottom - top);
+}
+
+/**
  * Pathfinder's ways that make pieces: Divide (every face, each in the color
  * of the one on top there), Trim (what shows of each), Merge (Trim, then
  * the same colors as one), Crop (what shows of those behind, inside the one
@@ -473,13 +509,17 @@ function islands(scope: PaperScope, item: PaperItem): PaperItem[] {
  * first, each with the index of the outline whose color it takes. For
  * Merge, `keys` say which have the same color (the same key). Divide,
  * Merge and Outline split pieces into their separate parts. Pieces smaller
- * than `minArea` square pixels are left out.
+ * than `minArea` square pixels are left out: by default the slivers float
+ * noise makes (`noiseArea`).
  */
 export function pathfinder(
   paper: Paper,
   op: PathfinderOp,
   outlines: Outline[],
-  { keys = [], minArea = 0.5 }: { keys?: string[]; minArea?: number } = {},
+  {
+    keys = [],
+    minArea = noiseArea(outlines),
+  }: { keys?: string[]; minArea?: number } = {},
 ): PathPiece[] {
   const scope = scopeOf(paper);
   const items = outlines.map((outline) => tidy(scope, outline));
@@ -579,7 +619,7 @@ export type ShapeBuild = {
 };
 
 /** The outlines divided where they overlap: each region, and the outline it comes from. */
-function regionsOf(paper: Paper, outlines: Outline[], minArea: number) {
+function regionsOf(paper: Paper, outlines: Outline[], minArea?: number) {
   const scope = scopeOf(paper);
   return pathfinder(paper, 'divide', outlines, { minArea }).map(
     ({ path, from }) => ({
@@ -628,7 +668,7 @@ export function shapeBuilder(
   paper: Paper,
   outlines: Outline[],
   { merge = [], erase = [] }: ShapeBuild,
-  { minArea = 0.5 }: { minArea?: number } = {},
+  { minArea }: { minArea?: number } = {},
 ): PathPiece[] {
   const regions = regionsOf(paper, outlines, minArea);
   for (const point of erase) {
@@ -650,7 +690,7 @@ export function shaperScribble(
   paper: Paper,
   outlines: Outline[],
   scribble: PathXY[],
-  { minArea = 0.5 }: { minArea?: number } = {},
+  { minArea }: { minArea?: number } = {},
 ): { used: number[]; pieces: PathPiece[] } | null {
   const scope = scopeOf(paper);
   const used = outlines.flatMap((outline, index) => {
@@ -733,21 +773,23 @@ function band(
  * Illustrator's Knife: each outline (pixels) cut along `line` (a drawn
  * line, the same units) into its separate pieces, each outside with its
  * holes. An outline the line doesn't cut through is one piece, as it was.
- * Pieces smaller than `minArea` square pixels are left out.
+ * Pieces smaller than `minArea` square pixels are left out: by default
+ * the slivers float noise makes of each outline (`noiseArea`).
  */
 export function knife(
   paper: Paper,
   outlines: Outline[],
   line: PathXY[],
-  { minArea = 0.5 }: { minArea?: number } = {},
+  { minArea }: { minArea?: number } = {},
 ): PathData[][] {
   const scope = scopeOf(paper);
   const cut = band(scope, line, KNIFE_GAP);
   return outlines.map((outline) => {
     const item = toPaper(scope, outline);
     if (!cut) return [outline.path];
+    const least = minArea ?? noiseArea([outline]);
     const parts = islands(scope, item.subtract(cut, NONE)).filter(
-      (part) => Math.abs(part.area) >= minArea,
+      (part) => Math.abs(part.area) >= least,
     );
     if (parts.length < 2) return [outline.path];
     return parts.map(fromPaper).filter((path) => path.length > 0);

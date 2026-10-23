@@ -1249,14 +1249,26 @@ describe('G10: the Pathfinder', () => {
     expect(areas(pieces).sort((x, y) => x - y)).toEqual([2_500, 7_500, 7_500]);
   });
 
-  // Fails: pieces under `minArea` (0.5 px², absolute) are left out, so
-  // shapes this small divide into nothing. Illustrator divides them.
-  it.fails('divide 0.01 px squares', () => {
+  it('divide 0.01 px squares', () => {
     const pieces = pathfinder(lib, 'divide', [
       rect(0, 0, 0.01, 0.01),
       rect(0.005, 0.005, 0.015, 0.015),
     ]);
     expect(pieces).toHaveLength(3);
+  });
+
+  it('a 300,000 px heptagon over itself turned 10⁻¹² rad: no slivers', () => {
+    const heptagon = (turn: number) =>
+      polygon(
+        Array.from({ length: 7 }, (_, i) => ({
+          x: 300_000 * Math.cos(turn + (i * 2 * Math.PI) / 7),
+          y: 300_000 * Math.sin(turn + (i * 2 * Math.PI) / 7),
+        })),
+      );
+    // Exact, paper leaves the overlap and three slivers under 10⁻¹⁷ px².
+    expect(
+      pathfinder(lib, 'divide', [heptagon(0.3), heptagon(0.3 + 1e-12)]),
+    ).toHaveLength(1);
   });
 });
 
@@ -1285,8 +1297,8 @@ describe('G10: Shape Builder', () => {
       expectOutline(path, { area: 7_500, outsides: 1 });
   });
 
-  // Fails: the regions come from Divide, whose `minArea` (0.5 px²) drops
-  // every region of shapes this small.
+  // Fails: a stroke merges only the regions its points are in, and from
+  // one of these to the other it crosses the overlap between them.
   it.fails('merging 0.01 px squares', () => {
     const pieces = shapeBuilder(
       lib,
@@ -1417,9 +1429,7 @@ describe('G10: the Knife', () => {
     }
   });
 
-  // Fails: a halved 1 px square makes two 0.49 px² pieces, under the
-  // absolute `minArea` of 0.5 px², so the knife leaves it uncut.
-  it.fails('a 1 px square through its middle', () => {
+  it('a 1 px square through its middle', () => {
     const [pieces] = knife(
       lib,
       [rect(0, 0, 1, 1)],
