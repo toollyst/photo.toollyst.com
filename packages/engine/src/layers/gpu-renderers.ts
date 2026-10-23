@@ -22,6 +22,7 @@ import { gpuLevels } from './levels/gpu';
 import { gpuLut } from './lut/gpu';
 import { gpuMirror } from './mirror/gpu';
 import { gpuMixer } from './mixer/gpu';
+import { gpuNoiseReduction } from './noise-reduction/gpu';
 import { gpuOffset } from './offset/gpu';
 import { gpuPhotoFilter } from './photo-filter/gpu';
 import { gpuPixelate } from './pixelate/gpu';
@@ -62,6 +63,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     lut: gpuLut as GpuRenderer<PropSchema>,
     mirror: gpuMirror as GpuRenderer<PropSchema>,
     mixer: gpuMixer as GpuRenderer<PropSchema>,
+    'noise-reduction': gpuNoiseReduction as GpuRenderer<PropSchema>,
     offset: gpuOffset as GpuRenderer<PropSchema>,
     'photo-filter': gpuPhotoFilter as GpuRenderer<PropSchema>,
     pixelate: gpuPixelate as GpuRenderer<PropSchema>,
