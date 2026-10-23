@@ -23,6 +23,7 @@ import { gpuGrain } from './grain/gpu';
 import { gpuHalftone } from './halftone/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuLevels } from './levels/gpu';
+import { gpuLiquify } from './liquify/gpu';
 import { gpuLut } from './lut/gpu';
 import { gpuMirror } from './mirror/gpu';
 import { gpuMixer } from './mixer/gpu';
@@ -74,6 +75,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     halftone: gpuHalftone as GpuRenderer<PropSchema>,
     'high-pass': gpuHighPass as GpuRenderer<PropSchema>,
     levels: gpuLevels as GpuRenderer<PropSchema>,
+    liquify: gpuLiquify as GpuRenderer<PropSchema>,
     lut: gpuLut as GpuRenderer<PropSchema>,
     mirror: gpuMirror as GpuRenderer<PropSchema>,
     mixer: gpuMixer as GpuRenderer<PropSchema>,
