@@ -54,7 +54,9 @@ test('pixels let go under a small memory budget are computed again when needed',
   page,
 }) => {
   test.slow();
-  // The smallest budget (192 MB); three 12 MP photos with a step each need 288 MB.
+  // A 256 MB device: a budget of 179 MB (70 %); three 12 MP photos with a
+  // step each need 288 MB. What goes past it is read back from the disk's
+  // scratch (or computed again).
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'deviceMemory', {
       get: () => 0.25,
