@@ -17,7 +17,9 @@ import { gpuGradientMap } from './gradient-map/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuLevels } from './levels/gpu';
 import { gpuLut } from './lut/gpu';
+import { gpuMirror } from './mirror/gpu';
 import { gpuMixer } from './mixer/gpu';
+import { gpuOffset } from './offset/gpu';
 import { gpuPhotoFilter } from './photo-filter/gpu';
 import { gpuPosterize } from './posterize/gpu';
 import { gpuPresence } from './presence/gpu';
@@ -50,7 +52,9 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'high-pass': gpuHighPass as GpuRenderer<PropSchema>,
     levels: gpuLevels as GpuRenderer<PropSchema>,
     lut: gpuLut as GpuRenderer<PropSchema>,
+    mirror: gpuMirror as GpuRenderer<PropSchema>,
     mixer: gpuMixer as GpuRenderer<PropSchema>,
+    offset: gpuOffset as GpuRenderer<PropSchema>,
     'photo-filter': gpuPhotoFilter as GpuRenderer<PropSchema>,
     posterize: gpuPosterize as GpuRenderer<PropSchema>,
     presence: gpuPresence as GpuRenderer<PropSchema>,
