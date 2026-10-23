@@ -27,7 +27,12 @@
     "typecheck": {
       "dependsOn": ["^typecheck"]
     },
-    "test": {},
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "test": {
+      "dependsOn": ["transit"]
+    },
     "test:e2e": {
       "dependsOn": ["build", "build:site"],
       "env": ["E2E_PORT", "CI", "PHOTO_DESKTOP_*", "BENCH", "BENCH_NAME", "BENCH_ENGINE"],
