@@ -763,6 +763,7 @@ export {
   type StraightenWay,
   straightenWarp,
 } from './perspective-warp';
+export { photosRead, retargetPhotos } from './photo-refs';
 export { placePath, turnedPlacement } from './place';
 export {
   DEFAULT_PRINT,

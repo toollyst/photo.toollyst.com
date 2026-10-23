@@ -1,7 +1,12 @@
 import { layerSchema, layerSpecs } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
-import { type PhotoDocument, retargetPhotos, stepRefs } from '../src';
+import {
+  type PhotoDocument,
+  photosRead,
+  retargetPhotos,
+  stepRefs,
+} from '../src';
 import { EMPTY } from './fixtures';
 
 /** Every layer kind that reads other photos, and the setting it reads them by. */
@@ -42,7 +47,10 @@ describe('the photos a document’s layers read (RT-72)', () => {
       };
       const moved = retargetPhotos(photo, { old: 'new' });
       expect(moved.steps[0].values[key]).toEqual(['new', 'kept']);
-      expect(stepRefs(moved.steps).sort()).toEqual(['kept', 'new']);
+      // What the layer draws reads the new one (some read only the first).
+      expect(stepRefs(moved.steps)).toContain('new');
+      expect(stepRefs(moved.steps)).not.toContain('old');
+      expect(photosRead(moved.steps).sort()).toEqual(['kept', 'new']);
       // Nothing to move: the document as it was.
       expect(retargetPhotos(photo, { other: 'x' })).toBe(photo);
     });
