@@ -1,3 +1,5 @@
+import { type BlendMode, isCanvasBlend } from '@photo/engine';
+
 /*
  * A Photoshop file (PSD) as the ag-psd library reads and writes it, the
  * part of it the import and the export use. The library itself is loaded
@@ -365,21 +367,32 @@ export type PsdFile = {
   linkedFiles?: PsdLinkedFile[];
 };
 
-/** The engine's blend modes (canvas composite operations) by Photoshop's name. */
-const FROM_PSD: Record<string, string> = {
+/** The engine's blend modes by Photoshop's name (all 27, RT-135). */
+const FROM_PSD: Record<string, BlendMode> = {
   normal: 'source-over',
   'pass through': 'source-over',
-  multiply: 'multiply',
-  screen: 'screen',
-  overlay: 'overlay',
+  dissolve: 'dissolve',
   darken: 'darken',
-  lighten: 'lighten',
-  'color dodge': 'color-dodge',
+  multiply: 'multiply',
   'color burn': 'color-burn',
-  'hard light': 'hard-light',
+  'linear burn': 'linear-burn',
+  'darker color': 'darker-color',
+  lighten: 'lighten',
+  screen: 'screen',
+  'color dodge': 'color-dodge',
+  'linear dodge': 'linear-dodge',
+  'lighter color': 'lighter-color',
+  overlay: 'overlay',
   'soft light': 'soft-light',
+  'hard light': 'hard-light',
+  'vivid light': 'vivid-light',
+  'linear light': 'linear-light',
+  'pin light': 'pin-light',
+  'hard mix': 'hard-mix',
   difference: 'difference',
   exclusion: 'exclusion',
+  subtract: 'subtract',
+  divide: 'divide',
   hue: 'hue',
   saturation: 'saturation',
   color: 'color',
@@ -387,8 +400,17 @@ const FROM_PSD: Record<string, string> = {
 };
 
 /** A Photoshop blend mode as the engine's; null for one it doesn't have. */
-export const blendFromPsd = (mode: string | undefined): string | null =>
+export const blendFromPsd = (mode: string | undefined): BlendMode | null =>
   mode === undefined ? 'source-over' : (FROM_PSD[mode] ?? null);
+
+/**
+ * As `blendFromPsd`, for what the canvas draws alone (a layer style's
+ * effects): null for a mode it doesn't have (`CANVAS_BLEND_MODES`).
+ */
+export function canvasBlendFromPsd(mode: string | undefined): string | null {
+  const blend = blendFromPsd(mode);
+  return isCanvasBlend(blend) ? blend : null;
+}
 
 /** The engine's blend mode as Photoshop's (each has one). */
 export function blendToPsd(blend: unknown): string {
