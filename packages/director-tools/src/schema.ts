@@ -921,8 +921,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             .object({
               x: unit(-16, 1, 'Left edge'),
               y: unit(-16, 1, 'Top edge'),
-              width: unit(0.001, 16, 'Width'),
-              height: unit(0.001, 16, 'Height'),
+              width: unit(MIN_PLACEMENT, 16, 'Width'),
+              height: unit(MIN_PLACEMENT, 16, 'Height'),
             })
             .describe(
               describe(spec, 'An area of the image; it may reach past it.'),
@@ -931,8 +931,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             .object({
               x: unit(0, 1, 'Left edge'),
               y: unit(0, 1, 'Top edge'),
-              width: unit(0.01, 1, 'Width'),
-              height: unit(0.01, 1, 'Height'),
+              width: unit(MIN_PLACEMENT, 1, 'Width'),
+              height: unit(MIN_PLACEMENT, 1, 'Height'),
             })
             .describe(describe(spec, 'An area of the image, kept inside it.'));
     case 'transform':

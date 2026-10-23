@@ -1,6 +1,6 @@
 import { CALC_BLENDS, type CalcBlend } from '../selection/calculations';
 import { type Affine, invertAffine } from './affine';
-import { clamp, clampRect } from './geometry';
+import { clamp, clampRect, MIN_PLACEMENT } from './geometry';
 import { MAX_STROKES, normalizeStroke } from './stroke';
 import type { Line, Rect, Stroke } from './types';
 import { normalizePath, type PathData } from './vector-path';
@@ -308,8 +308,8 @@ export function normalizeAreaShape(
             rect: {
               x: clamp(raw.rect.x, -2, 2),
               y: clamp(raw.rect.y, -2, 2),
-              width: clamp(raw.rect.width, 0.01, 4),
-              height: clamp(raw.rect.height, 0.01, 4),
+              width: clamp(raw.rect.width, MIN_PLACEMENT, 4),
+              height: clamp(raw.rect.height, MIN_PLACEMENT, 4),
             },
             feather: clamp(finite(raw.feather) ? raw.feather : 50, 0, 100),
           }

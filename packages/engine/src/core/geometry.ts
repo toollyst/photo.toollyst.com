@@ -26,8 +26,11 @@ export function fitAspect(rect: Rect, aspect: number, image: Size): Rect {
   };
 }
 
-/** Keeps a rect inside the image and at least `min` (0–1) on each side. */
-export function clampRect(rect: Rect, min = 0.01): Rect {
+/**
+ * Keeps a rect inside the image and at least `min` (0–1) on each side: by
+ * default a pixel of the largest canvas, as thin as Photoshop selects.
+ */
+export function clampRect(rect: Rect, min = MIN_PLACEMENT): Rect {
   const width = clamp(rect.width, min, 1);
   const height = clamp(rect.height, min, 1);
   return {

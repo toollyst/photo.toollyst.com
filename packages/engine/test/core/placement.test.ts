@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { applyAffine } from '../../src/core/affine';
-import { clampPlacement } from '../../src/core/geometry';
+import { normalizeAreaShape } from '../../src/core/area';
+import { clampPlacement, clampRect } from '../../src/core/geometry';
 import {
   applyHomography,
   cornersOnImage,
@@ -47,6 +48,24 @@ describe('placement: size', () => {
     // A box thinner than 1% of the image stays wholly on it at the edge.
     expect(clampPlacement({ ...rule, y: 1 }).y).toBeCloseTo(0.997);
     expect(clampPlacement({ ...rule, y: -1 }).y).toBe(0);
+  });
+});
+
+describe('rect: size', () => {
+  // A selection, a crop or a mask's rect as thin as Photoshop takes: a pixel.
+  const row = { x: 0.05, y: 0.5, width: 0.9, height: 8 / 8100 };
+  it('takes an 8 px row of an 8 100 px canvas, and at least a pixel of the largest', () => {
+    expect(clampRect(row)).toEqual(row);
+    expect(clampRect({ ...row, height: 0 }).height).toBe(1 / 16384);
+    expect(
+      normalizeValue(prop.rect({ label: 'Area', default: row }), row),
+    ).toEqual(row);
+  });
+  it('keeps a radial area as small', () => {
+    for (const kind of ['rect', 'ellipse', 'radial']) {
+      const area = normalizeAreaShape({ kind, rect: row, feather: 0 });
+      expect(area && 'rect' in area && area.rect.height).toBe(8 / 8100);
+    }
   });
 });
 
