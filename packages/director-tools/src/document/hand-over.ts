@@ -121,14 +121,27 @@ export function editHelpers(deps: Editing): EditHelpers {
   return { edit, added };
 }
 
+/** What the agent is told when the layers a flow read changed while the window worked. */
+export const CHANGED_MEANWHILE =
+  'The layers this works on changed while it was being worked out (another call, or the person). Nothing changed: read the photo again and try again.';
+
 /**
  * What a flow of doc prepared (an edit that needed the window
- * first), to hand over; throws its problem in the agent's words.
+ * first), to hand over; throws its problem in the agent's words, and
+ * throws when what it read changed before it is handed over.
  */
 export function preparedOr<R>(
   flow: Flow<R>,
   say: (problem: FlowProblem) => string,
 ): Prepared<R> {
   if (isFlowProblem(flow)) throw new Error(say(flow));
-  return flow;
+  const { still, make } = flow;
+  if (!still) return flow;
+  return {
+    ...flow,
+    make: (now, others) => {
+      if (!still(now)) throw new Error(CHANGED_MEANWHILE);
+      return make(now, others);
+    },
+  };
 }

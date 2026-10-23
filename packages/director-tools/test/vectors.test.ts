@@ -52,6 +52,52 @@ describe('text into shapes', () => {
     expect(path?.values.path).toHaveLength(4);
   });
 
+  test('says the text changed while its font loaded, and changes nothing', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const added = await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:text',
+      values: { text: 'Sale', font: 'g:Inter' },
+      layerId: null,
+    });
+    const ports = window.ports;
+    // The person makes it "Sold" while the font's files load.
+    window.ports = (context, photoId) => {
+      const given = ports(context, photoId);
+      return {
+        ...given,
+        outlineText: async (props, frame) => {
+          const now = window.committed.get(photoId);
+          if (now) {
+            window.committed.set(photoId, {
+              ...now,
+              steps: now.steps.map((step) =>
+                step.id === added.data.stepId
+                  ? { ...step, values: { ...step.values, text: 'Sold' } }
+                  : step,
+              ),
+            });
+          }
+          return given.outlineText(props, frame);
+        },
+      };
+    };
+    await expect(
+      call('layer', {
+        photoId: null,
+        id: added.data.stepId,
+        action: 'to_path',
+        name: null,
+        with: null,
+      }),
+    ).rejects.toThrow(/changed while it was being worked out/);
+    expect(stepOf(window, added.data.stepId)?.values.text).toBe('Sold');
+    expect(steps(window).some((step) => step.toolId === 'layer:path')).toBe(
+      false,
+    );
+  });
+
   test('says why text repeated across the photo can’t become shapes', async () => {
     const { call } = await connectAgent(createMemoryWindow(), 'auto');
     const added = await call('add_layer', {
