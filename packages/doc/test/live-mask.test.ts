@@ -83,19 +83,21 @@ describe('live masks', () => {
       logo.photo,
       maskShape(logo.photo, id, { kind: 'layer', id: logo.id }),
     );
-    const masked = () => one.steps.find((step) => step.id === id);
-    expect(Object.keys(jobOf(one, masked()!).clips ?? {})).toEqual([logo.id]);
+    const masked = one.steps.find((step) => step.id === id);
+    if (!masked) throw new Error('No masked step.');
+    expect(Object.keys(jobOf(one, masked).clips ?? {})).toEqual([logo.id]);
     const group = logo.photo.steps.find((step) => step.id === logo.id)
       ?.groupId as string;
     const gone = after(one, removeGroup(one, group));
     const step = gone.steps.find((each) => each.id === id);
+    if (!step) throw new Error('No masked step.');
     // The mask still names it (never quietly another mask), and the step
     // carries nothing for it: the worker's mask finds it missing.
     expect(liveMaskOf(gone, id)?.parts[0].shape).toEqual({
       kind: 'layer',
       id: logo.id,
     });
-    expect(jobOf(gone, step!).clips?.[logo.id]).toBeUndefined();
+    expect(jobOf(gone, step).clips?.[logo.id]).toBeUndefined();
   });
 
   it('keeps a mask inverted as a whole, whole, under what is added', () => {
