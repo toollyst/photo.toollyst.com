@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { type PathData, pathExtent } from '../../src/core/vector-path';
 import { recolorFunction } from '../../src/svg/import/filter';
 import { parsePathData, parseTransform } from '../../src/svg/import/geometry';
-import { readSvg, type SvgItem, type SvgPart } from '../../src/svg/import/read';
+import {
+  MAX_SVG_ITEMS,
+  readSvg,
+  type SvgItem,
+  type SvgPart,
+} from '../../src/svg/import/read';
 import { parseColor, parseStyleSheet } from '../../src/svg/import/style';
 import { parseXml } from '../../src/svg/import/xml';
 import { flatten } from '../core/flatten';
@@ -725,5 +730,33 @@ describe('filters', () => {
     expect(turned.drawing.skipped).toEqual([
       'filter effects other than blurs, shadows and color changes',
     ]);
+  });
+});
+
+describe('a drawing that uses itself over and over', () => {
+  /**
+   * `levels` groups, each drawing the one before it ten times with `<use>`:
+   * a few hundred bytes that ask for 10^levels shapes (RT-78).
+   */
+  const fanOut = (levels: number) => {
+    const defs = ['<rect id="g0" width="1" height="1"/>'];
+    for (let level = 1; level <= levels; level++) {
+      const uses = Array.from(
+        { length: 10 },
+        () => `<use href="#g${level - 1}"/>`,
+      ).join('');
+      defs.push(`<g id="g${level}">${uses}</g>`);
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs>${defs.join('')}</defs><use href="#g${levels}"/></svg>`;
+  };
+
+  it('stops at its budget and says what it left out', () => {
+    const start = performance.now();
+    const drawing = readSvg(fanOut(10));
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(
+      drawing.groups.flatMap((group) => group.items).length,
+    ).toBeLessThanOrEqual(MAX_SVG_ITEMS);
+    expect(drawing.skipped.length).toBeGreaterThan(0);
   });
 });
