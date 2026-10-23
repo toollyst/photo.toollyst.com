@@ -1,5 +1,6 @@
 import type { Area, AreaShape, Sampled } from '../core/area';
 import { areaMatrixPixels } from '../core/area-transform';
+import type { Rect } from '../core/types';
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import { calculate } from '../selection/calculations';
@@ -114,9 +115,13 @@ function canvasOf({ data, width, height }: Alpha): OffscreenCanvas {
   return canvas;
 }
 
+/** The whole picture, in its 0–1 units. */
+const WHOLE: Rect = { x: 0, y: 0, width: 1, height: 1 };
+
 /**
- * A grid over the picture (likelihoods 0–1, or bytes) as a mask canvas the
- * picture's size, smoothly scaled.
+ * A grid over the picture, or over the part of it `at` (0–1 units, it may
+ * reach past the edges), likelihoods 0–1 or bytes, as a mask canvas the
+ * picture's size, smoothly scaled; nothing outside `at`.
  */
 function gridCanvas(
   grid: {
@@ -126,6 +131,7 @@ function gridCanvas(
   },
   width: number,
   height: number,
+  at: Rect = WHOLE,
 ): OffscreenCanvas {
   const data =
     grid.data instanceof Uint8ClampedArray
@@ -134,7 +140,13 @@ function gridCanvas(
   const small = canvasOf({ data, width: grid.width, height: grid.height });
   const [canvas, context] = createCanvas(width, height);
   context.imageSmoothingQuality = 'high';
-  context.drawImage(small, 0, 0, width, height);
+  context.drawImage(
+    small,
+    at.x * width,
+    at.y * height,
+    at.width * width,
+    at.height * height,
+  );
   return canvas;
 }
 
@@ -187,7 +199,7 @@ async function shapeCanvas(
       const mask = await sampled(shape, picture, sources, (pixels) =>
         cachedObjectMask(pixels, shape.rect, shape.strokes, sources.status),
       );
-      return gridCanvas(mask, width, height);
+      return gridCanvas(mask, width, height, mask.view);
     }
     case 'depth': {
       const depth = await sampled(shape, picture, sources, (pixels) =>

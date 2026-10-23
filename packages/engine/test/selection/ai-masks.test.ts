@@ -5,8 +5,16 @@ import {
   normalizeArea,
   normalizeAreaShape,
 } from '../../src/core/area';
+import type { Rect, Size } from '../../src/core/types';
 import { depthRange, normalizeDepth } from '../../src/selection/depth';
-import { bestMask, maskInBox, strokePoints } from '../../src/selection/objects';
+import {
+  bestMask,
+  inView,
+  maskInBox,
+  objectView,
+  pointInView,
+  strokePoints,
+} from '../../src/selection/objects';
 import {
   PERSON_LANDMARKS,
   type PeopleFound,
@@ -125,6 +133,63 @@ describe('Select Objects', () => {
     });
     expect(mask[3 * 10 + 3]).toBeCloseTo(1, 3);
     expect(mask[8 * 10 + 8]).toBe(0);
+  });
+
+  /** A view's size in the picture's pixels. */
+  const pixels = (view: Rect, { width, height }: Size) => ({
+    width: view.width * width,
+    height: view.height * height,
+  });
+
+  it('looks at a square of the picture round the box, never a squeezed one (RT-22)', () => {
+    // As reported: a tall box (about 395 × 820 px) on a 1080 × 8100 canvas.
+    const long = { width: 1080, height: 8100 };
+    const box = { x: 0.3176, y: 0.1926, width: 0.3657, height: 0.1012 };
+    const view = objectView(box, long);
+    const seen = pixels(view, long);
+    // Square in pixels: the model's cells are as tall as they are wide.
+    expect(seen.width).toBeCloseTo(seen.height, 6);
+    // The box with room round its longer side, not the whole canvas.
+    expect(seen.height).toBeCloseTo(box.height * long.height * 1.5, 6);
+    // Wider than the canvas: centered across it; down it, round the box.
+    expect(view.x + view.width / 2).toBeCloseTo(0.5, 6);
+    expect(view.y + view.height / 2).toBeCloseTo(box.y + box.height / 2, 6);
+    // The box in the view's units, inside it.
+    const inside = inView(box, view);
+    expect(inside.x).toBeGreaterThan(0);
+    expect(inside.y).toBeCloseTo(1 / 6, 6);
+    expect(inside.x + inside.width).toBeLessThan(1);
+    expect(inside.height).toBeCloseTo(2 / 3, 6);
+    const foot = pointInView({ x: box.x, y: box.y + box.height }, view);
+    expect(foot.x).toBeCloseTo(inside.x, 9);
+    expect(foot.y).toBeCloseTo(inside.y + inside.height, 9);
+  });
+
+  it('keeps the square inside the picture where it fits, the whole picture for a large box', () => {
+    const photo = { width: 3000, height: 2000 };
+    const corner = objectView(
+      { x: 0.01, y: 0.9, width: 0.1, height: 0.08 },
+      photo,
+    );
+    const seen = pixels(corner, photo);
+    expect(seen.width).toBeCloseTo(450, 6);
+    expect(seen.height).toBeCloseTo(450, 6);
+    expect(corner.x).toBe(0);
+    expect(corner.y + corner.height).toBeCloseTo(1, 6);
+    // Most of the picture: all of it, centered in a square (letterboxed).
+    const whole = objectView(
+      { x: 0.1, y: 0.1, width: 0.6, height: 0.5 },
+      photo,
+    );
+    expect(whole).toEqual({ x: 0, y: -0.25, width: 1, height: 1.5 });
+    // A preview sees the same part of the picture.
+    const small = objectView(
+      { x: 0.01, y: 0.9, width: 0.1, height: 0.08 },
+      { width: 300, height: 200 },
+    );
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(small[key]).toBeCloseTo(corner[key], 9);
+    }
   });
 });
 
