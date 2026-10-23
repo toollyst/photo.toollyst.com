@@ -80,8 +80,9 @@ fn pixel(color: vec4f) -> vec4f {
   let shift = vec3f(values.shift0, values.shift1, values.shift2);
   c = values.contrast * (c * values.gain + values.lift - middle) + middle + shift;
   if (values.saturation != 1.0 || values.vibrance != 0.0) {
+    // slidColor: vibrance spares none from a spread of 1 on (RT-137).
     let spread = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-    let factor = values.saturation * (1.0 + values.vibrance * (1.0 - spread));
+    let factor = values.saturation * (1.0 + values.vibrance * max(0.0, 1.0 - spread));
     let luma = luma_of(c);
     c = luma + (c - luma) * factor;
   }
