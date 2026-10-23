@@ -73,8 +73,16 @@ export type ClaudeDesktopCheck = {
 
 /** Where agents connect, or why they can't. */
 export type AgentEndpoint =
-  | { url: string; error?: undefined }
-  | { url?: undefined; error: string };
+  | { url: string; error?: undefined; taken?: undefined }
+  | {
+      url?: undefined;
+      error: string;
+      /**
+       * Something else holds the port: an agent that sends its token
+       * there (Claude Code does, every call) gives it away.
+       */
+      taken?: boolean;
+    };
 
 /**
  * The window's side of the agents' sessions: the host opens one per agent

@@ -389,12 +389,20 @@ export function startAgents({
       changed();
     },
     (error: NodeJS.ErrnoException) => {
-      endpoint = {
-        error:
-          error.code === 'EADDRINUSE'
-            ? `port ${port} is in use. Quit the other copy of the app, or whatever else uses that port.`
-            : error.message,
-      };
+      const taken = error.code === 'EADDRINUSE';
+      endpoint = taken
+        ? {
+            error: `port ${port} is in use. Quit the other copy of the app, or whatever else uses that port.`,
+            taken,
+          }
+        : { error: error.message };
+      // Whatever holds the port hears the token of an agent that calls it
+      // (Claude Code sends it every call): said in the log and the window.
+      if (taken) {
+        console.warn(
+          `[agents] Port ${port} is held by something else: agents can't reach this app, and one that calls that port sends its token there.`,
+        );
+      }
       changed();
     },
   );

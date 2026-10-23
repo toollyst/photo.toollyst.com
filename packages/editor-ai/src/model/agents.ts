@@ -60,9 +60,21 @@ async function refresh(host: AgentHost) {
   for (const was of before) {
     if (!agents.some((agent) => agent.id === was.id)) agentRemoved(was.id);
   }
+  // Something else holds the port: an AI paired before sends it its token.
+  if (endpoint.taken && agents.length > 0 && !warnedTaken) {
+    warnedTaken = true;
+    toast.add({
+      title: 'AI apps can’t reach this app',
+      description:
+        'Something else on this computer holds the port they connect to. Quit it, or another copy of this app, and open this app again. If you don’t know what it is, remove your AI connections in Settings › AI and add them again.',
+    });
+  }
   useAgents.setState({ endpoint, agents });
   return agents;
 }
+
+/** Said once: the port was taken when this app started. */
+let warnedTaken = false;
 
 /** The agent as the host says now, asking it rather than the last answer. */
 export async function currentAgent(id: string) {
