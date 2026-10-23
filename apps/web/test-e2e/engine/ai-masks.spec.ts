@@ -642,7 +642,7 @@ test('an object in an image layer’s live mask is found in what the layer draws
   expect(near(gone, WHITE, 12)).toBe(true);
 
   // Moved, the mask is found again in what it draws now.
-  await setValues(page, image.stepId, {
+  await setValues(page, image.stepId as string, {
     placement: box(0.3, 0.3, 0.5, 0.5),
   });
   const [movedKept, movedGone] = await colorsAt(page, halves(0.3, 0.3));
