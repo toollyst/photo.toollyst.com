@@ -93,7 +93,8 @@ const DETAIL: PixelPass = {
   code: /* wgsl */ `
 fn pixel(color: vec4f) -> vec4f {
   let l = luma_of(color.rgb);
-  let midtones = 1.0 - (2.0 * l - 1.0) * (2.0 * l - 1.0);
+  // midtoneShare: none at black or white, nor past them.
+  let midtones = max(0.0, 1.0 - (2.0 * l - 1.0) * (2.0 * l - 1.0));
   let shift = values.clarity * (l - textureLoad(base, here, 0).r) * midtones
     + values.texture * (textureLoad(fine, here, 0).r - textureLoad(coarse, here, 0).r);
   return vec4f(color.rgb + shift, color.a);
