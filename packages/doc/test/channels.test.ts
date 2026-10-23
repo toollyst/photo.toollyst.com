@@ -41,6 +41,19 @@ describe('saved selections', () => {
     expect(loadChannel(cleared, 'channel-1', 'subtract')).toBeNull();
   });
 
+  it('keeps 53 by name, as many alpha channels as Photoshop gives an RGB photo', () => {
+    let photo = selected;
+    for (let i = 0; i < 53; i++) {
+      const saved = saveChannel(photo);
+      expect(saved, `channel ${i + 1}`).not.toBeNull();
+      photo = apply(photo, saved);
+    }
+    expect(photo.channels).toHaveLength(53);
+    expect(new Set(photo.channels?.map((channel) => channel.name)).size).toBe(
+      53,
+    );
+  });
+
   it('loads a channel into the selection and saves into a channel', () => {
     const kept = apply(selected, saveChannel(selected, { name: 'Box' }));
     const oval = apply(kept, selectArea(kept, { kind: 'ellipse', rect: OVAL }));

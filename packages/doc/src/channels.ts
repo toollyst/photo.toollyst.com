@@ -16,8 +16,11 @@ import type { Edit } from './edit';
  * into one, renamed and deleted. Each one undo.
  */
 
-/** The most selections a photo keeps by name. */
-export const MAX_CHANNELS = 50;
+/**
+ * The most selections a photo keeps by name: as many alpha channels as
+ * Photoshop gives an RGB photo (56 channels, 3 of them its colors).
+ */
+export const MAX_CHANNELS = 53;
 
 const LABELS: Record<AreaChange, string> = {
   replace: 'Load selection',
