@@ -227,7 +227,7 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
    - E2E의 `engine` 프로젝트도 WebGPU를 켭니다(지금은 GPU 시험만 `engine-gpu`에서 켬). 켜면 모델이 WebGPU용 모델을 고르고(누끼는 카탈로그의 첫 모델: 대역의 결과가 1 px 다름) Metal이 2D 캔버스를 그려, WebGPU 없이 쓴 시험(제품 사진, 3D 글자 색)이 달라집니다. 그 시험은 WebGPU 쪽의 결과로 다시 보고, WebGPU가 없는 길(웹의 wasm 모델)은 따로 남깁니다.
    - G1–G6·G8–G11 전체와 `pnpm verify`, 웹·desktop E2E 전체를 돌립니다.
 9. **P8 무거운 일은 서브 프로세스로**
-   - 플랫폼 인터페이스를 둡니다(`ModelRunner`, `PictureDecoder`). 생성형 채우기의 `ImageGenerator`가 desktop main이 띄운 `sd-server`를 쓰는 것과 같은 길입니다.
+   - 플랫폼 인터페이스를 둡니다(`ModelRunner`, `PictureDecoder`): 인터페이스는 `@photo/platform`에, desktop 구현은 main이 띄운 프로세스에 일을 넘깁니다.
    - 처음 구현은 desktop의 `utilityProcess`에서 지금의 JS·WASM(ONNX Runtime, LibRaw, libheif)을 그대로 돌립니다. 창과 렌더 워커는 그 일을 기다리느라 멈추지 않고, 그 프로세스가 죽어도 앱은 삽니다.
    - 웹은 지금처럼 워커의 WASM입니다.
    - 엔진은 바뀌지 않습니다: 모델은 늘 `onnxSession` 한 곳으로 부르므로 그 뒤의 실행기만 바뀝니다. 바이트는 MessagePort로 넘기고(transfer), 결과는 GPU 텍스처로 올립니다.

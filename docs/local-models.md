@@ -6,6 +6,7 @@ LLM(Claude)은 "무엇을, 어디를, 얼마나"를 정하는 데 강하고, 픽
 - **같은 문서는 어디서나 같은 결과입니다.** 어떤 모델을 쓰는지는 레이어의 값이라 문서에 남고, 플랫폼이 몰래 바꾸지 않습니다. 플랫폼마다 다른 것은 실행기와 가속(WebGPU, CoreML, DirectML, CUDA, CPU)뿐입니다. 그 기기에서 못 돌리는 모델이면 다른 모델로 대신하지 않고 "이 기기에서는 못 합니다/느립니다"라고 말합니다.
 - 무거운 모델(수백 MB–수 GB)은 desktop이 먼저입니다. 데이터 폴더에 둘 수 있고, 창과 다른 프로세스에서 그 OS의 GPU로 돕니다. 작은 모델(수 MB–수십 MB)은 지금의 `cutout`처럼 웹에서도 돕니다.
 - [desktop-strategy.md](desktop-strategy.md)의 원칙(모델은 "무엇을", 앱은 "어떻게"; 엔진 → 순수 편집 → 스키마 UI → 스키마 MCP)을 그대로 따릅니다.
+- **생성은 뺐습니다**(사용자, 2026-10-23: "생성이거 빼라 별로다"). 2026-10-22에 만든 것(생성형 채우기·변형·확장·배경 생성·참조 이미지, `generated` 레이어, 모델 항목 `generate`의 FLUX.2 klein 4B, stable-diffusion.cpp, 플랫폼의 `ImageGenerator`)은 코드에서 지웠습니다. 아래의 생성 모델·`generateFlow`·M4는 그때의 계획으로만 남깁니다. 지우기(LaMa)·누끼·얼굴·키우기·노이즈·색 입히기는 그대로입니다.
 
 ## 1. 세 가지 일, 세 가지 방식
 
@@ -50,7 +51,7 @@ LLM(Claude)은 "무엇을, 어디를, 얼마나"를 정하는 데 강하고, 픽
 | 흑백 → 색 | DDColor-tiny | DDColor-large(우리가 fp16 변환, 약 456 MB) | Apache-2.0, fp16 135 MB. 512에서 색(ab)만 만들고 원본 크기의 밝기(L)에 붙임. `ddcolor_artistic`은 "private data"라 쓰지 않음 |
 | 얼굴 복원 | RestoreFormer++ | RestoreFormer v1 | Apache-2.0. 이제 HF에 ONNX가 있음(fp16 가중치 147.5 MB, int8 74 MB). Face Landmarker의 5점으로 FFHQ 틀에 맞춰 512로 복원하고 되돌려 붙임. GFPGAN은 자기 LICENSE에 비상업 부품(StyleGAN2, DFDNet)이 있어 쓰지 않음 |
 
-### 생성
+### 생성 (지움, 2026-10-23)
 
 | 일 | 먼저 | 대신 | 라이선스(확인)·크기·속도 |
 | --- | --- | --- | --- |
@@ -138,8 +139,8 @@ SDXL Inpainting + Lightning/LCM(OpenRAIL++-M)도 상업 가능하지만 사용 �
 | --- | --- | --- | --- |
 | Lens Blur, Depth Blur | depth + cutout | MoGe-2 깊이 + BiRefNet 매트 | 새 `lens-blur` pixel 레이어(초점은 대상: 점이나 `subject`, 양은 짧은 변의 %, 조리개 날, 밝은 점 키우기). 깊이는 장면에 캐시하고 16비트 에셋으로 저장. 원본 크기로 guided filter 업샘플, 매트로 앞뒤를 나눠 흐려 후광 없음 |
 | Lighting Effects, 다시 비추기 | depth | MoGe-2 법선(정해진 계산: Lambert·Blinn-Phong) / klein 4B(생성) | 새 `relight` pixel 레이어(빛 방향·색·세기·주변광). 생성 쪽은 `generateFlow`. 허용되는 전용 모델 없음(IC-Light v1은 SD1.5 OpenRAIL, v2 비공개, LBM CC BY-NC) |
-| Generative Fill | generate | FLUX.2 klein 4B(stable-diffusion.cpp) | `generativeFillFlow`(2026-10-22): 창의 포트 `generate({ under, mask, box, prompt, seed, count })` → 변형마다 에셋 → 영역 선택의 마스크를 단 `generated` 레이어(변형을 모두 지님), Undo 하나 |
-| Generative Expand | generate | klein 4B | 캔버스 크기 단계 + 늘어난 테두리에 Generative Fill, 편집 하나 |
+| ~~Generative Fill~~ 지움(2026-10-23) | generate | FLUX.2 klein 4B(stable-diffusion.cpp) | `generativeFillFlow`(2026-10-22): 창의 포트 `generate({ under, mask, box, prompt, seed, count })` → 변형마다 에셋 → 영역 선택의 마스크를 단 `generated` 레이어(변형을 모두 지님), Undo 하나 |
+| ~~Generative Expand~~ 지움(2026-10-23) | generate | klein 4B | 캔버스 크기 단계 + 늘어난 테두리에 Generative Fill, 편집 하나 |
 | 배경 바꾸기 | cutout + generate | BiRefNet + klein 4B | 지우기는 지금의 `background` 마스크, 바꾸기는 피사체를 참고로 배경 생성 → 피사체 판을 위에 |
 | 참고 그림으로 생성, Landscape Mixer | generate | klein 4B(여러 그림 참고, 글로 고치기) | 다른 열린 사진을 `prop.photos`로 참고, 결과는 Strength(불투명도)가 있는 생성 레이어 |
 | 성인물 등 걸러내기 | safety | Freepik nsfw_image_detector(MIT, ONNX는 우리가) / AdamCodd ViT(Apache-2.0, ONNX 있음, 생성 그림에 약함) | 생성 결과마다. 열린 아동 학대물 분류기는 없음: klein의 안전 학습 + 이 필터 + 글 필터 |
@@ -153,7 +154,7 @@ SDXL Inpainting + Lightning/LCM(OpenRAIL++-M)도 상업 가능하지만 사용 �
 | Retype(글꼴 찾기), 사진 속 글자 | ocr + fonts | PP-OCRv6 small 검출 9.9 MB + 인식 21.2 MB(한글은 v6 사전에 없어 korean_PP-OCRv5_mobile_rec 13.4 MB), Storia font-classify(MIT, 64 MB, Google Fonts 약 1,681 패밀리) | `retypeFlow`: OCR 상자·글 → 줄마다 글꼴 후보 20개 → 우리 `planText`·`outlineText`로 그려 맞춰 보기(크기·굵기·자간) → `layer:text`(`g:<family>`) + 원래 글자 밑은 `contentAwareFill`, Undo 하나. 먼저 `GOOGLE_FONTS`(지금 약 33개)를 Google Fonts 메타데이터에서 굵기까지 만들어야 함. 공식 PaddleOCR JS는 고정 안 된 URL과 BSL-1.0 `clipper-lib`라 우리 파이프라인(약 300줄)을 씀 |
 | Generative Recolor | — | 모델 없음: Claude가 팔레트를 고르고 OKLab에서 대응 | 순수 `recolor` 편집: 스키마의 `prop.color`·`prop.stops`(스타일 색까지)를 다 걸어 OKLab 군집 → 밝기 순서로 새 팔레트 → `check` 대비. 그림 레이어는 `lutFromFunction`의 팔레트 LUT 레이어 |
 | Pencil, Blob Brush, 모양 알아보기 | — | 모델 없음: paper.js `simplify`(이미 CDN), perfect-freehand 1.2.3(MIT), 우리 기하 맞춤(`core/shape-fit.ts`) | Pencil → `layer:path`. Blob Brush → 윤곽 → `combinePaths`로 같은 색과 합침. 맞춤은 닫힘·모서리·최소 제곱 타원(Fitzgibbon)으로 `layer:shape`, 아니면 단순화한 경로 |
-| Generative Shape Fill | generate | klein 4B(+ BiRefNet으로 투명) | 도형 상자 비율로 생성해 Pixels, 경로에 클립(`clip`) |
+| ~~Generative Shape Fill~~ 지움(2026-10-23) | generate | klein 4B(+ BiRefNet으로 투명) | 도형 상자 비율로 생성해 Pixels, 경로에 클립(`clip`) |
 | Text to Pattern | generate | klein 4B + `--circular` | 이어지는 타일을 에셋으로. 엔진에 무늬 채우기가 없어 `fillStyle: 'pattern'`(에셋 id, 크기)을 더해야 함 |
 | AI Mockup(물건 사진에 그림 붙이기) | objects + depth | SAM 2.1(면 클릭) + MoGe-2 점·법선 | 면의 3D 점을 평면에 맞추면 `distortStep`의 `corners`, 굽은 면이면 `warpStep`의 `WarpMesh`(8×8까지). 음영은 면 밝기의 high-pass를 곱하기 레이어로 그림에 클립 |
 
@@ -238,7 +239,7 @@ background        subject의 반대
 - 몸(`body`: 다리 길이, 허리, 어깨)은 포즈 모델의 점으로 같은 방식입니다. 만들었습니다(2026-10-21): 항목 `bodies` = MediaPipe Pose Landmarker full(Apache-2.0, float16 v1, 9.4 MB, 커밋 대신 버전 경로 고정·sha256), 점 33개를 레이어에 두고 어깨·팔·허리·골반·다리 굵기(몸의 축이나 뼈를 가로질러, 가장자리 밖으로 서서히)와 다리 길이(골반 아래를 축을 따라 늘임). 사람 마스크는 쓰지 않음(점만으로 띠의 폭을 정함); 배경의 곧은 선이 가까우면 같이 휨.
 - 피부 보정(잡티는 지금의 `heal` 스팟, 피부 결은 `face:1.skin` 마스크의 부드럽게)도 대상 문법으로 이어집니다. 새 레이어가 아닙니다.
 
-### 생성: 굽기와 같은 길
+### 생성: 굽기와 같은 길 (지움, 2026-10-23)
 
 생성은 F1의 굽기(`bakeFlow`)와 같은 모양의 flow 하나(`generateFlow`)입니다. 문서를 읽고 → 창의 포트 `generate({ image, mask, prompt, seed, variants })`가 그리고 → 결과를 에셋으로 두고 → 마스크한 Pixels 레이어를 넣는 순수 편집(Undo 하나)입니다.
 
@@ -330,7 +331,7 @@ return { changed: r.measured, check: await photo.check({ photoId, only: ['reshap
 | M1 장면과 대상 | 얼굴·랜드마크·사람 마스크, 영역(하늘·머리카락·피부), 글로 찾기 + 클릭 분할, `get_scene`, 대상 문법, `scene` 마스크, `select_area`의 `target` | "하늘만 밝게", "왼쪽 사람 골라"가 한 호출 |
 | M2 얼굴 다듬기 | `face` 레이어, 말 → 손잡이 표와 눈금, `reshape_face`, `check` 항목, 벤치 작업 "얼굴 조금 작게" | 벤치에서 한두 호출로 자연스러운 결과 |
 | M3 지우기·고치기 | 모델 채우기(`inpaint`의 방식에 `model`), 조금 넓히기(캔버스 크기 레이어의 새 테두리를 모델 채우기; 많이는 M4), 키우기, 노이즈 없애기, 깊이로 배경 흐림, 몸 다듬기 | 큰 물체 지우기가 PatchMatch보다 나음(비교 그림) |
-| M4 생성 | FLUX.2 klein 4B를 stable-diffusion.cpp로 시험(Mac 16 GB의 Metal, Windows VRAM 8 GB GPU의 Vulkan·CUDA에서 512·768·1024 px의 시간과 최대 메모리), 생성 묶음(선택해서 받음, 메모리 확인), `generateFlow`, 후보(작게 만들고 고른 것만 원본 크기), 넓히기·배경 바꾸기 | 기준 기기(Mac 16 GB, Windows VRAM 8 GB)에서 1분 안에 후보 3장 |
+| ~~M4 생성~~ 지움(사용자, 2026-10-23) | FLUX.2 klein 4B를 stable-diffusion.cpp로 시험(Mac 16 GB의 Metal, Windows VRAM 8 GB GPU의 Vulkan·CUDA에서 512·768·1024 px의 시간과 최대 메모리), 생성 묶음(선택해서 받음, 메모리 확인), `generateFlow`, 후보(작게 만들고 고른 것만 원본 크기), 넓히기·배경 바꾸기 | 기준 기기(Mac 16 GB, Windows VRAM 8 GB)에서 1분 안에 후보 3장 |
 
 넣기 전에 정리할 것: 라이선스 고지(Apache NOTICE, CC-BY 출처, OpenRAIL 사용 제한을 사용자에게 전함)를 앱의 "모델" 목록과 `/desktop` 페이지에 두고, 법무 검토가 필요한 것(위 "피할 것"의 뒷부분)은 쓰기 전에 정합니다.
 
@@ -377,4 +378,4 @@ return { changed: r.measured, check: await photo.check({ photoId, only: ['reshap
 - **2026-10-21 Colorize**(포토샵의 뉴럴 필터, 기술만, 화면은 아직): 항목 `colorize` = DDColor tiny(코드·가중치 Apache-2.0 `piddnad/DDColor` 커밋 2adb63f, ONNX는 Edge Tools의 `edgetools/ddcolor` 커밋 고정·sha256, fp16 가중치·float32 입출력, 135 MB, WebGPU면 빠름). 모델은 512 × 512 회색(밝기 L만, OpenCV의 float Lab·D65)을 보고 색(a, b)만 답하고, 사진의 밝기는 원본 크기 그대로(`filters/colorize.ts`, 순수 함수; 미리보기도 같은 512 사본이라 같은 색). 마지막 두 답은 입력으로 기억. 레이어 값: 자동 색(끄면 사진의 원래 색), 초점(`prop.colorPoints`의 `whole`: 그림의 0–1, 퍼짐은 짧은 변의 %, 근처이고 밝기가 비슷한 곳을 그 색으로, 모델 없이도 손으로 칠함; 캔버스 크기가 바뀌면 같이 옮김), 채도, 시안/빨강·마젠타/초록·노랑/파랑, 색 얼룩 줄이기(모델 색을 흐림). 포토샵의 초점은 모델에 주는 힌트이고 DDColor에는 힌트 입력이 없어 모델 뒤에 칠함. 테스트: 엔진 Vitest(회색 입력, 밝기 그대로, 슬라이더, 초점의 밝기 경계, 얼룩 줄이기), E2E `engine/colorize.spec.ts`(대역: 회색만 받고 왼쪽 빨강·오른쪽 파랑).
 - **2026-10-21 골라내기 도움**(라이트룸의 Assisted Culling, 기술만, 화면은 아직): 새 모델 없음. 이미 있는 Face Landmarker의 점으로 눈이 뜬 정도(눈꺼풀 사이 ÷ 눈 너비, 0.14 아래면 감음), 가장자리의 흐림(합성 마무리의 `edgeBlur`, 눈 둘레, 얼굴이 없으면 사진 전체; 긴 변 1280에서 σ 2 px 넘으면 흐림)을 엔진 `layers/face/culling.ts`가 재고, `doc`의 `cullPhotos`가 빼 둘 사진과 이유를 정함(작은 얼굴은 보지 않음, 가장 선명한 얼굴이 초점). 에디터 `cullLibraryPhotos`(People처럼 Recent의 원본을 읽음, 거부 깃발은 고를 때만), MCP `cull`. E2E는 `engine/culling.spec.ts`(눈 감은 얼굴 대역 `closed`).
 - **아직**: 사람 마스크로 배경 지키기(지금은 얼굴 둘레의 고정 고리만), `get_scene`의 `main`, 대상 문법, `RenderContext.infer`와 desktop `utilityProcess` 실행기(지금 모델은 모두 엔진의 모델 워커: 얼굴은 한 번 찾고 점만 저장, 누끼·지우기·키우기·노이즈는 ONNX Runtime Web), 큰 구멍을 LaMa 결과에서 PatchMatch로 원본 해상도 질감, 웹·낮은 메모리용 MI-GAN, 모델 목록 화면(V2 디자인 보드 "On this device"), Samples의 얼굴 예시(얼굴 사진을 assets에 올려야 함), 벤치 작업 "얼굴 조금 작게".
-
+- **2026-10-23 생성을 지움**(사용자: "생성이거 빼라 별로다"): 엔진의 `generated` 레이어와 `prop.assets`, 모델 항목 `generate`(FLUX.2 klein 4B)와 `native` 실행 능력(`stable-diffusion-cpp`), `doc`의 `generative.ts`(`generativeFillFlow`·`generativeExpandFlow`·`generateBackgroundFlow`·변형)와 포트 `generate`, 기능 `generative-fill`·`generate-background`·`generative-expand`·`generated-variations`, 에디터의 `features/generative-fill`·설정의 생성기 칸, 플랫폼의 `ImageGenerator`(계약·메모리·desktop 구현, main의 sd-server와 IPC), MCP `retouch`의 `generate`·`canvas_size`의 `fill: "generate"`. 선택 영역의 상자를 재는 `maskBounds`는 `core/mask-bounds.ts`로 남김(자르기에 씀).
