@@ -98,9 +98,15 @@ export function faintTextContrasts(
 export async function expectFingerSized(controls: Record<string, Locator>) {
   const small: string[] = [];
   for (const [name, control] of Object.entries(controls)) {
-    for (const each of await control.all()) {
+    const all = await control.all();
+    // A control that isn't there is no pass.
+    if (!all.length) small.push(`${name} not found`);
+    for (const each of all) {
       const box = await each.boundingBox();
-      if (!box) continue;
+      if (!box) {
+        small.push(`${name} not shown`);
+        continue;
+      }
       if (box.width < 43.5 || box.height < 43.5) {
         small.push(
           `${name} ${Math.round(box.width)}×${Math.round(box.height)}`,
@@ -184,10 +190,8 @@ export async function homeWithRecent(page: Page, name: string) {
   await page.goto('/');
   await openWithPicker(page, [photo(name, 1600, 400)]);
   await page.keyboard.press('t');
-  // The studio's name, or on a phone only its mark (named Home).
-  await ui(page)
-    .topBar.getByRole('button', { name: /^(Toollyst Photo|Home)$/ })
-    .click();
+  // The studio's name; on a phone only its mark, named the same.
+  await ui(page).homeButton.click();
   await expect(ui(page).home).toBeVisible();
   return ui(page).recent.getByRole('button').first();
 }

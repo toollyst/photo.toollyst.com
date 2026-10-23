@@ -33,9 +33,11 @@ test('RT-64, RT-81: every button on the top bar, the dock and Home is 44 px for 
   await openWithPicker(page, [photo('photo.png', 640, 800)]);
   const { topBar, dock } = ui(page);
   await expectFingerSized({
-    // On a phone only the studio's mark leads Home: still a finger's size.
+    // On a phone only the studio's mark leads Home: still a finger's size,
+    // and still named the studio.
     'top bar › Home': topBar.getByRole('button', {
-      name: /^(Toollyst Photo|Home)$/,
+      name: 'Toollyst Photo',
+      exact: true,
     }),
     'top bar › Export': topBar.getByRole('button', { name: 'Export' }),
     'top bar › Send feedback': topBar.getByRole('button', {

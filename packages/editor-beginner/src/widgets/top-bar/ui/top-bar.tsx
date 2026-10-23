@@ -72,7 +72,8 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
         className="flex shrink-0 items-center gap-[9px] justify-self-start rounded-md font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
       >
         <AiMark />
-        <span className="max-sm:hidden">{appConfig.name}</span>
+        {/* On a phone the mark alone shows; it is still named the studio. */}
+        <span className="max-sm:sr-only">{appConfig.name}</span>
       </button>
       {/* A name people give wraps anywhere and is never cut. */}
       <h1
