@@ -188,6 +188,14 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
 5. **P4 픽셀 레이어**: 83종을 묶음으로 옮기고, 묶음마다 G3를 통과합니다.
    - 톤·색이 먼저입니다(G1·G2가 여기서 통과): adjust·tone·exposure·curve·levels·hue·balance·color-balance·color-grading·selective-color·channel-mixer·black-white·photo-filter·gradient-map·lut(17³ 표를 32비트 3D 텍스처로 삼선형 보간)·calibration·match·colorize·duotone·equalize·hdr-toning·presence·vignette·convert-profile.
    - 이어서 필터·블러·샤픈, 기하·리샘플(변형·원근·워프·유동화·렌즈 교정), 리터치(복제·힐·패치·닷지·번), 합성(스택·파노라마·이미지 적용), 모델을 쓰는 레이어 순입니다.
+   - 기하·휘기 묶음(2026-10-23): crop·canvas·border·trim·resize·transform·perspective-crop·shear·distort·perspective-warp·wide-angle·lens-correction·liquify·puppet·displace·content-aware-scale·collage가 GPU 렌더러를 가짐. 새 부품은 셋입니다.
+     - 자리 지도로 읽기(`gpu/remap.ts`의 `remappedPicture`): 출력 픽셀마다 읽을 자리. 가장자리는 투명(clear)·잡기(hold)·되풀이(wrap)이고, 곱한 알파로 쌍선형. 지도는 8비트 필터의 순수 함수가 그대로 만듭니다(`fieldMap`·`distortMap`·`shearCurve`·`straightening`·와이드 앵글과 원근 워프의 지도). 그래서 두 엔진이 같은 자리를 읽습니다.
+     - 정수 픽셀에 놓기(`gpu/frame.ts`): 배경색 위, 클립 모양의 알파로(크롭·캔버스 크기·테두리·Contain).
+     - 리사이즈의 필터(`gpu/resample-filter.ts`): `core/resample-filter.ts`와 같은 탭·절반 사슬·디테일 보존. 그 함수는 이제 바이트와 float를 모두 받습니다.
+     - 변형의 기울이기와 콜라주의 칸은 이미 있는 `mappedPicture`(바이큐빅)로 그립니다.
+     - `GpuContext`에 `photo(id)`(다른 열린 사진)와 `under`(아래 그림)가 생겼습니다. displace의 지도가 씁니다.
+     - 같이 고친 것: `triangleLod`가 돌리기만 한 삼각형의 넓이 반올림을 줄인 것으로 보아, 이웃 삼각형과 다른 필터(쌍선형·바이큐빅)로 읽어 가운데에 1 px 이음매가 생겼습니다(5.7단계, `test/render/gpu-resample.test.ts`).
+     - 아직: framing·upscale(모델), raw(디코더: P2).
 6. **P5 그리기 레이어**
    - 글자·도형·경로·채우기·그라디언트·메시 그라디언트·패턴·브러시·라이브 페인트를 옮깁니다. 모양은 래스터, 색과 섞기는 GPU입니다.
    - 브러시 자국을 GPU에서 찍어 큰 브러시도 빠르게 합니다.
@@ -275,6 +283,15 @@ GPU 렌더러가 옛 결과와 1단계 넘게 다른 레이어는 어느 쪽이 
   - **mirror**(옛 결과와 0단계): 옛 쪽은 뒤집은 반쪽을 원래 반쪽 **위에** 그려서(source-over), 투명한 그림에서는 원래 반쪽이 비쳐 대칭이 되지 않았습니다. GPU는 바꿔 넣습니다. 시험 그림은 불투명이라 G3에서는 같습니다.
   - **grain**(정확한 값과 0단계: 같은 시드의 노이즈를 float로, 알갱이 사이는 쌍선형, Overlay): 옛 쪽은 작은 노이즈 캔버스를 사진 크기로 늘릴 때 캔버스의 필터를 따르는데, 브라우저 안(Chromium, Metal)에서 정확한 값과 9.4단계(크기 1.5, 거칠기 60·색 9.3) 다르고 늘리지 않는 크기 1에서는 0.8단계입니다. CPU 캔버스는 8 px을 12 px로 늘릴 때 쌍선형 212.5 대신 223을 줍니다(GPU 캔버스는 212). 거칠기가 만드는 노이즈 값은 옛 쪽처럼 0–1 안으로 둡니다. Deno 하네스에서 잰 "옛 결과와 0.001"은 브라우저의 캔버스가 아니었습니다(2026-10-23, 레드팀 RT-34).
   - 옛 결과와 1단계 안: offset(0), glitch(0, 같은 시드의 띠), vignette(0.58).
+- 기하·휘기 레이어(2026-10-23). GPU 쪽은 같은 계산을 CPU에서 float로 한 값(`render/bench-exact-geometry.ts`, 레이어마다 두 가지 넘는 값)과 견줍니다. 아래 숫자는 모두 Deno + wgpu/Metal 하네스(384 × 512)이고 브라우저의 캔버스가 아닙니다. 옛 쪽이 캔버스로 그리는 곳(변형·콜라주·리사이즈의 high, 테두리·캔버스 크기)은 하네스에서 잴 수 없어 G3 실행이 찍습니다.
+  - 정확한 값과: crop·wide-angle·perspective-warp·border 0단계, resize·content-aware-scale 0.0001, lens-correction 0.0002, distort·liquify·puppet 0.004, collage 0.012, transform 0.018, perspective-crop 0.02, displace 0.036.
+  - 옛 결과와 0.5단계 안(같은 지도를 바이트로 한 번 반올림): shear·distort·wide-angle·perspective-warp·liquify·puppet·perspective-crop, 가운데로 두지 않은 displace, 디테일 보존 밖의 리사이즈 필터, 늘리지 않는 content-aware-scale.
+  - **resize**: 옛 쪽은 브라우저가 정하는 캔버스의 축소(`imageSmoothingQuality`)로 줄이고, 디테일 보존은 바이트로 반올림·자른 결과를 날카롭게 해 5.04단계 다릅니다. GPU는 같은 필터(`core/resample-filter.ts`)를 float로, high·medium·low는 바이큐빅·쌍선형으로 정했습니다(`SMOOTHING_FILTERS`).
+  - **transform**: 옛 쪽은 기울인 그림을 캔버스의 `drawImage`(high)로 그립니다. GPU는 원근·워프와 같은 그물(바이큐빅)이고 그 그리기의 float 값과 0.018단계 안입니다.
+  - **collage**: 옛 쪽은 칸마다 사진을 캔버스(high)로 줄여 그립니다. GPU는 같은 그물(바이큐빅)입니다.
+  - **content-aware-scale**: 이음매 깎기는 두 엔진이 같고(0단계, `filters/seam-carve.ts`가 float도 받음), 깎고 남은 만큼 늘리는 데서 옛 쪽은 캔버스(high), GPU는 바이큐빅 필터입니다.
+  - **lens-correction**(시험 값에서 4.62단계, 다른 값에서 10.6): 옛 쪽은 색수차의 띠(fringe)를 바이트에서 재고 8단계에서 딱 끊어, 그 언저리의 픽셀이 다른 쪽으로 넘어갑니다. 띠 제거를 끄면 0.575단계입니다. GPU는 같은 판정을 float에서 합니다.
+  - 시험 값에서는 보이지 않지만 옛 쪽이 틀린 곳: displace의 "가운데로"(Centered)는 옛 쪽이 지도를 바이트로 반올림하고 0–255로 잘라 135–178단계 다릅니다(GPU는 자르지 않고 −1–1로 옮김). displace와 perspective-crop은 옛 쪽이 곧은 알파로 섞어 투명한 가장자리의 숨은 색이 번집니다(GPU는 곱한 알파). displace의 지도에서 투명한 픽셀은 두 엔진 모두 검정(가운데)으로 읽습니다.
 - 원근·워프로 그리기(`render/resample.ts`의 `drawMesh`: 이미지·판의 원근과 워프, 휜 글자): 옛 쪽은 알파를 곱할 때(`premultiply`, 127을 더해 255로 나눔)와 절반 크기를 만들 때(`mipLevels`, 2를 더해 4로 나눔)마다 반 단계를 더한 다음 다시 반올림해 밝은 쪽으로 치우칩니다. 같은 그리기를 float로 한 값(`render/exact.ts`의 `exactMapped`)과 견주면(CPU에서 잼):
   - 알파 128인 회색 100이 같은 크기에서 102, 4배 줄이면 104로 나옵니다. 정확한 값은 100입니다(곱하면 50.2 → 옛 쪽 51).
   - 사진을 8배 줄이면 평균 1.5단계(최대 2.5) 밝고, 2배는 평균 0.5단계입니다.
