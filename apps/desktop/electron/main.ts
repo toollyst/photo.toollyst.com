@@ -11,6 +11,7 @@ import type { WindowPicture } from '@photo/platform';
 import {
   createDiskFiles,
   createDocumentWriter,
+  createMachineInfo,
   createPhotoKeeper,
   menuAccelerators,
   windowKey,
@@ -175,6 +176,9 @@ function handleBridge() {
   handle(CHANNELS.files.remove, (_, path: string) => files.remove(path));
   handle(CHANNELS.files.folders, (_, path: string) => files.folders(path));
   handle(CHANNELS.files.usage, () => files.usage());
+  const machine = createMachineInfo(app.getPath('userData'));
+  handle(CHANNELS.machine.memory, () => machine.memory());
+  handle(CHANNELS.machine.freeDisk, () => machine.freeDisk());
   handle(
     CHANNELS.saveFile,
     async (event, fileName: string, data: Uint8Array) => {

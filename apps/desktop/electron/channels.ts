@@ -10,6 +10,10 @@ export const CHANNELS = {
     folders: 'files:folders',
     usage: 'files:usage',
   },
+  machine: {
+    memory: 'machine:memory',
+    freeDisk: 'machine:free-disk',
+  },
   saveFile: 'save-file',
   saveDocument: 'save-document',
   opened: {

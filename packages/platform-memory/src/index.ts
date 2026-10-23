@@ -12,6 +12,7 @@ import type {
   FileStore,
   InstalledFont,
   LocalFonts,
+  Machine,
   OpenedFiles,
   PairedAgent,
   PhotoRef,
@@ -462,5 +463,23 @@ export function createMemoryLocalFonts(
     list: async () => installed.map(({ font }) => font),
     read: async (name) =>
       installed.find(({ font }) => font.name === name)?.file ?? null,
+  };
+}
+
+/**
+ * A machine with the memory and free disk it is given (none by default),
+ * for tests. It has no scratch folder: nothing here is a disk.
+ */
+export function createMemoryMachine({
+  memory = null,
+  freeDisk = null,
+}: {
+  memory?: number | null;
+  freeDisk?: number | null;
+} = {}): Machine {
+  return {
+    memory: async () => memory,
+    freeDisk: async () => freeDisk,
+    scratch: async () => null,
   };
 }

@@ -1,10 +1,13 @@
 import type { FileSaver } from '@photo/platform';
 import {
   documentFilesContract,
+  machineContract,
   photoSourcesContract,
 } from '@photo/platform/contract';
+import { expect, it } from 'vitest';
 
 import { createWebDocumentFiles } from '../src/document-files';
+import { createWebMachine } from '../src/machine';
 import {
   createWebPhotoSources,
   type FolderHandle,
@@ -131,4 +134,34 @@ photoSourcesContract('web', () => {
       if (entry) entry.allowed = false;
     },
   };
+});
+
+// The device over a stand-in for the browser's navigator: memory in GiB,
+// the storage estimate, and the private file system's root.
+machineContract('web', () =>
+  createWebMachine(() => ({
+    deviceMemory: 8,
+    storage: {
+      estimate: async () => ({ quota: 120 * 1024 ** 3, usage: 3 * 1024 ** 2 }),
+      getDirectory: async () =>
+        ({
+          kind: 'directory',
+          getDirectoryHandle: async (name: string) => ({
+            kind: 'directory',
+            name,
+          }),
+        }) as unknown as FileSystemDirectoryHandle,
+    },
+  })),
+);
+machineContract('web, telling nothing', () => createWebMachine(() => ({})));
+
+it('reads the memory and the free disk the browser tells', async () => {
+  const machine = createWebMachine(() => ({
+    deviceMemory: 0.5,
+    storage: { estimate: async () => ({ quota: 1000, usage: 400 }) },
+  }));
+  expect(await machine.memory()).toBe(1024 ** 3 / 2);
+  expect(await machine.freeDisk()).toBe(600);
+  expect(await machine.scratch()).toBeNull();
 });

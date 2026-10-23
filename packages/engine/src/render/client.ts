@@ -11,6 +11,7 @@ import type { PeopleFound } from '../selection/people';
 import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { PdfX } from './export/pdf-file';
+import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
 import type {
   AreaJob,
   AreaReport,
@@ -195,20 +196,32 @@ export function editableSize({ width, height }: Size): Size {
       };
 }
 
-/**
- * How many bytes of pixels the worker keeps, from the memory the device
- * reports (Chromium) or a guess: phones get far less than desktops.
- */
-function memoryBudget(): number {
+/** The machine as the editor's platform tells it (`provideMachine`). */
+export type EngineMachine = {
+  /** Bytes of RAM; null when the device can't tell. */
+  memory: number | null;
+  /** The share of it the engine keeps (a setting, 70 % by default). */
+  percent: number;
+  /** The app's folder for the disk's scratch, and the bytes it may fill. */
+  scratch: { folder: FileSystemDirectoryHandle; room: number } | null;
+};
+
+let machine: EngineMachine = {
+  memory: null,
+  percent: MEMORY_PERCENT,
+  scratch: null,
+};
+
+/** A guess when the device says nothing: phones have far less than desktops. */
+function guessedMemory(): number {
   const phone = isAppleMobile() || /Android|Mobi/.test(navigator.userAgent);
-  const reported = (navigator as { deviceMemory?: number }).deviceMemory;
-  const gigabytes = reported ?? (phone ? 2 : 8);
-  return Math.min(1024, Math.max(192, gigabytes * 128)) * MB;
+  return (phone ? 2 : 8) * 1024 * MB;
 }
 
 const deviceConfig = (): EngineConfig => ({
   canvas: deviceCanvasLimit(),
-  memory: memoryBudget(),
+  memory: memoryBudgetOf(machine.memory ?? guessedMemory(), machine.percent),
+  scratch: machine.scratch?.room ? machine.scratch : null,
 });
 
 function fail(error: Error) {
@@ -313,6 +326,16 @@ export const renderEngine = {
   provideFonts(source: FontSource | null) {
     fontSource = source;
     readLocalFontsWith(source);
+  },
+
+  /**
+   * The machine's memory, the share of it the engine keeps, and the disk's
+   * scratch (set by the editor from its platform): the worker's one memory
+   * budget, and where pixels past it go.
+   */
+  provideMachine(next: EngineMachine) {
+    machine = next;
+    worker?.postMessage({ type: 'config', config: deviceConfig() });
   },
 
   findPeople(image: ImageBitmap): Promise<PeopleFound> {

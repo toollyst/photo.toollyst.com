@@ -6,6 +6,7 @@ import type {
   FileSaver,
   FileStore,
   LocalFonts,
+  Machine,
   OpenedFiles,
   PhotoSources,
   Platform,
@@ -48,6 +49,9 @@ export const windowCapture = (): WindowCapture | null =>
 
 /** Outside agents over MCP; null where the distribution connects none (the web). */
 export const agentHost = (): AgentHost | null => get().agents ?? null;
+
+/** The device's memory and free disk (`roomOnDisk` of it is what may be filled), and the engine's scratch folder. */
+export const machine = (): Machine => get().machine;
 
 /** The fonts installed on the device; null where the device can't tell. */
 export const localFonts = (): LocalFonts | null => get().fonts ?? null;

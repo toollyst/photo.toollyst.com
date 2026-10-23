@@ -1,11 +1,12 @@
 import { mkdtempSync } from 'node:fs';
 import { readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
 
 import {
   documentFilesContract,
   fileStoreContract,
+  machineContract,
   openedFilesContract,
   photoSourcesContract,
 } from '@photo/platform/contract';
@@ -14,10 +15,12 @@ import { expect, it } from 'vitest';
 import {
   createDiskFiles,
   createDocumentWriter,
+  createMachineInfo,
   createPhotoKeeper,
 } from '../main';
 import {
   createDesktopFileStore,
+  createDesktopMachine,
   createDesktopPlatform,
   type DesktopBridge,
   type OpenedFile,
@@ -36,6 +39,18 @@ it('names nothing outside the data folder', async () => {
   await expect(files.read('../secret')).rejects.toThrow(/Not a path/);
   await expect(files.write('a/../../b', 'x')).rejects.toThrow(/Not a path/);
   await expect(files.remove('..')).rejects.toThrow(/Not a path/);
+});
+
+// The machine as main reads it (the IPC in between left out); no window
+// here, so no scratch folder.
+machineContract('desktop', () =>
+  createDesktopMachine(() => createMachineInfo(tmpdir())),
+);
+
+it('tells the real RAM and the free disk', async () => {
+  const machine = createDesktopMachine(() => createMachineInfo(tmpdir()));
+  expect(await machine.memory()).toBe(totalmem());
+  expect(await machine.freeDisk()).toBeGreaterThan(0);
 });
 
 // Files the app hands over, through a stand-in for the preload bridge that,

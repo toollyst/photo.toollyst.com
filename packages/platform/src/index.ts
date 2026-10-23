@@ -19,6 +19,7 @@ export type { DocumentFiles, DocumentPlace } from './document-files';
 export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
 export type { InstalledFont, LocalFonts } from './local-fonts';
+export { type Machine, roomOnDisk } from './machine';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
 export type { FoundPhoto, PhotoRef, PhotoSources } from './photo-sources';
 export { byPath, inPickedFolder } from './photo-sources';
@@ -36,6 +37,8 @@ export type Platform = {
   documents: import('./document-files').DocumentFiles;
   /** Where the person's photos are, to open a work's photo again without a copy. */
   photos: import('./photo-sources').PhotoSources;
+  /** The device's memory and free disk, and the engine's scratch folder. */
+  machine: import('./machine').Machine;
   /** Outside agents over MCP: only a distribution that connects them has one. */
   agents?: import('./agent-host').AgentHost;
   /** The app's own menu bar: only an app that has one (the desktop app). */

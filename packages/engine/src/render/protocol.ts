@@ -9,8 +9,16 @@ import type { PdfX } from './export/pdf-file';
 /** What the device allows, measured on the main thread and sent when the worker starts. */
 export type EngineConfig = {
   canvas: CanvasLimit;
-  /** Bytes of pixels the worker keeps before it lets the least recently used go. */
+  /**
+   * Bytes the worker keeps (its one budget: pixels, the GPU's pool and
+   * tables) before the least recently used go to the scratch or are let go.
+   */
   memory: number;
+  /**
+   * The disk's scratch: the app's folder for it and the bytes it may fill
+   * (`roomOnDisk`). Without one, pixels past the budget are let go.
+   */
+  scratch?: { folder: FileSystemDirectoryHandle; room: number } | null;
 };
 
 /** A photo as the engine opened it. */
