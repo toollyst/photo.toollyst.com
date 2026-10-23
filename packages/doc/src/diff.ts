@@ -28,8 +28,43 @@ export type DocumentDiff = {
   removedGroups: StepGroup[];
 };
 
-const same = (a: unknown, b: unknown) =>
-  a === b || JSON.stringify(a) === JSON.stringify(b);
+/**
+ * Whether two parts of a document hold the same data, as they would be
+ * kept (JSON): a field set to undefined is no field. Parts that are the
+ * same object are not looked into, so a copy that shares what did not
+ * change compares quickly.
+ */
+export function sameData(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (
+    typeof a !== 'object' ||
+    typeof b !== 'object' ||
+    a === null ||
+    b === null
+  ) {
+    return Number.isNaN(a) && Number.isNaN(b);
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+      return false;
+    for (let i = 0; i < a.length; i++) if (!sameData(a[i], b[i])) return false;
+    return true;
+  }
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  let count = 0;
+  for (const key in x) {
+    if (!Object.hasOwn(x, key) || x[key] === undefined) continue;
+    if (!Object.hasOwn(y, key) || !sameData(x[key], y[key])) return false;
+    count += 1;
+  }
+  for (const key in y) {
+    if (Object.hasOwn(y, key) && y[key] !== undefined) count -= 1;
+  }
+  return count === 0;
+}
+
+const same = sameData;
 
 const changedKeys = (
   before: Record<string, unknown> = {},

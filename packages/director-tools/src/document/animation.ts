@@ -19,7 +19,7 @@ import {
   setFrame,
   tweenFrames,
 } from '@photo/doc';
-import { MAX_DELAY, MAX_FRAMES, MIN_DELAY } from '@photo/engine';
+import { MAX_DELAY, MIN_DELAY } from '@photo/engine';
 import { z } from 'zod';
 
 import type { Editing } from './deps';
@@ -81,7 +81,6 @@ export function animationTools(deps: Editing): Tool[] {
             .number()
             .int()
             .min(0)
-            .max(MAX_FRAMES)
             .nullable()
             .describe(
               'add: where (the end when null); remove, move, set, tween: which frame.',
@@ -90,14 +89,12 @@ export function animationTools(deps: Editing): Tool[] {
             .number()
             .int()
             .min(0)
-            .max(MAX_FRAMES)
             .nullable()
             .describe('move: its new place; tween: the other frame.'),
           count: z
             .number()
             .int()
             .min(1)
-            .max(MAX_FRAMES)
             .nullable()
             .describe('tween: frames to make between.'),
           frame: z
@@ -167,7 +164,6 @@ export function animationTools(deps: Editing): Tool[] {
                 ...(delay !== null ? { delay } : {}),
               }),
             after,
-            { unchanged: `A photo holds at most ${MAX_FRAMES} frames.` },
           );
         }
         if (action === 'remove') {
@@ -195,7 +191,7 @@ export function animationTools(deps: Editing): Tool[] {
             photo.id,
             (now) => tweenFrames(now, from, other, count),
             after,
-            { unchanged: 'Nothing to tween: two frames, apart, with room.' },
+            { unchanged: 'Nothing to tween: two frames, apart.' },
           );
         }
         if (action === 'settings') {
