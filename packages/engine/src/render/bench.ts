@@ -125,15 +125,30 @@ async function canvasStep(
 
 /**
  * The layer's GPU renderer with its settings filled out (`benchProps` by
- * default), or null when it has none yet.
+ * default), or null when it has none yet. Its picture is laid over its
+ * input at its opacity and blend (an overlay layer's always), as the 8-bit
+ * step lays it; no mask.
  */
 function gpuLayer(kind: string, given = benchProps(kind)) {
   const render = gpuRenderers[kind as LayerKind];
   const spec = getLayerSpec(kind);
   if (!render || !spec) return null;
   const props = normalizeProps(layerSchema(spec), given);
-  return (input: Picture, context: GpuContext) =>
-    render(input, props as never, context);
+  return async (input: Picture, context: GpuContext) => {
+    const out = await render(input, props as never, context);
+    if (spec.role !== 'pixel' || out === input) return out;
+    const { device } = context;
+    const shown = blendPictures(
+      device,
+      input,
+      out,
+      Number(props.opacity),
+      String(props.blend),
+      spec.overlay,
+    );
+    if (shown !== out) closePicture(device, out);
+    return shown;
+  };
 }
 
 const gpuContext = (device: GPUDevice): GpuContext => ({
