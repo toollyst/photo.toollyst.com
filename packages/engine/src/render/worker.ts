@@ -1,7 +1,7 @@
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
-import { benchLayer } from './bench';
+import { benchLayer, parityLayer } from './bench';
 import { reading, scheduleSweep, setMemoryBudget } from './cache';
 import { setCanvasLimit } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
@@ -191,7 +191,12 @@ scope.onmessage = ({ data }) => {
       break;
     case 'bench':
       void reply(data.id, () =>
-        benchLayer(data.kind, data.width, data.height, data.runs),
+        benchLayer(data.kind, data.width, data.height, data.runs, data.engine),
+      );
+      break;
+    case 'parity':
+      void reply(data.id, () =>
+        parityLayer(data.kind, data.width, data.height),
       );
       break;
     case 'drop': {

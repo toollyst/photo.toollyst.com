@@ -315,11 +315,28 @@ export type WorkerRequest =
       width: number;
       height: number;
       runs: number;
-    };
+      engine: BenchEngine;
+    }
+  /** Compares one layer's GPU result with its 8-bit one (`ParityResult`). */
+  | { type: 'parity'; id: number; kind: string; width: number; height: number };
+
+/** The engine a bench times: today's 8-bit canvas one or the GPU one. */
+export type BenchEngine = 'canvas' | 'gpu';
+
+/** How far a layer's GPU result is from its 8-bit one, in levels of 255. */
+export type ParityResult = {
+  kind: string;
+  props: Record<string, unknown>;
+  max: number;
+  mean: number;
+  /** The share of channels more than a level apart. */
+  over: number;
+};
 
 /** One layer's time on a picture: each run's milliseconds, with the settings it ran with. */
 export type BenchResult = {
   kind: string;
+  engine: BenchEngine;
   props: Record<string, unknown>;
   ms: number[];
   /** The layer handed its input through: it had nothing to do. */

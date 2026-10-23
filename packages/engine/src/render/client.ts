@@ -15,10 +15,12 @@ import type {
   AreaJob,
   AreaReport,
   BakeReport,
+  BenchEngine,
   BenchResult,
   EngineConfig,
   FrameKey,
   OutputReport,
+  ParityResult,
   PreviewReport,
   SourceInfo,
   StepJob,
@@ -330,8 +332,22 @@ export const renderEngine = {
     width: number,
     height: number,
     runs: number,
+    engine: BenchEngine = 'canvas',
   ): Promise<BenchResult> {
-    return ask((id) => ({ type: 'bench', id, kind, width, height, runs }));
+    return ask((id) => ({
+      type: 'bench',
+      id,
+      kind,
+      width,
+      height,
+      runs,
+      engine,
+    }));
+  },
+
+  /** How far one layer's GPU result is from its 8-bit one (G3). */
+  parity(kind: string, width: number, height: number): Promise<ParityResult> {
+    return ask((id) => ({ type: 'parity', id, kind, width, height }));
   },
 
   /** The item's model was removed or updated: the workers let their copies go. */

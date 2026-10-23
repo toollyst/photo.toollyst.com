@@ -1,9 +1,19 @@
-import { getLayerSpec } from '../layers';
-import type { PropSchema } from '../schema';
+import { getLayerSpec, type LayerKind } from '../layers';
+import { layerSchema } from '../layers/define';
+import { gpuRenderers } from '../layers/gpu-renderers';
+import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
 import { createCanvas } from './canvas';
+import { gpuDevice } from './gpu/device';
+import {
+  closePicture,
+  floatsOf,
+  type Picture,
+  pictureOfBitmap,
+} from './gpu/picture';
+import type { GpuContext } from './gpu/renderer';
 import { computeStep } from './pipeline';
-import type { BenchResult } from './protocol';
+import type { BenchEngine, BenchResult, ParityResult } from './protocol';
 import { NO_SETTINGS } from './state';
 
 /*
@@ -11,7 +21,8 @@ import { NO_SETTINGS } from './state';
  * step computed as a run computes it (the layer, then its blend), on a
  * made-up photo, its own settings moved a quarter of the way from their
  * defaults so it has work to do. The engine's speed budget is measured with
- * it, the same way for every engine.
+ * it, the same way for every engine; `parityLayer` compares the GPU
+ * engine's result with the 8-bit one's (docs/high-bit-pipeline.md G3).
  */
 
 let picture: { key: string; bitmap: ImageBitmap } | null = null;
@@ -83,37 +94,117 @@ function settled(bitmap: ImageBitmap) {
   context.getImageData(0, 0, 1, 1);
 }
 
+/** One step of just this layer, as the 8-bit engine computes it. */
+async function canvasStep(kind: string, input: ImageBitmap) {
+  const step = {
+    id: 'bench',
+    enabled: true,
+    layers: [{ id: 'layer', kind, props: benchProps(kind) }],
+  };
+  return computeStep(input, step, NO_SETTINGS, () => {}, new Map(), 1, {
+    clip: async () => null,
+    asset: assetPixels,
+  });
+}
+
+/** The layer's GPU renderer and its settings filled out, or null when it has none yet. */
+function gpuLayer(kind: string) {
+  const render = gpuRenderers[kind as LayerKind];
+  const spec = getLayerSpec(kind);
+  if (!render || !spec) return null;
+  const props = normalizeProps(layerSchema(spec), benchProps(kind));
+  return (input: Picture, context: GpuContext) =>
+    render(input, props as never, context);
+}
+
+const gpuContext = (device: GPUDevice): GpuContext => ({
+  device,
+  scale: 1,
+  status: () => {},
+});
+
 export async function benchLayer(
   kind: string,
   width: number,
   height: number,
   runs: number,
+  engine: BenchEngine,
 ): Promise<BenchResult> {
   const props = benchProps(kind);
-  const input = pictureOf(width, height);
-  const step = {
-    id: 'bench',
-    enabled: true,
-    layers: [{ id: 'layer', kind, props }],
-  };
+  const bitmap = pictureOf(width, height);
   const ms: number[] = [];
   let passthrough = false;
+  if (engine === 'gpu') {
+    const layer = gpuLayer(kind);
+    if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+    const device = await gpuDevice();
+    const input = pictureOfBitmap(device, bitmap);
+    await device.queue.onSubmittedWorkDone();
+    try {
+      for (let run = -1; run < runs; run++) {
+        const start = performance.now();
+        const output = await layer(input, gpuContext(device));
+        await device.queue.onSubmittedWorkDone();
+        if (run >= 0) ms.push(performance.now() - start);
+        passthrough = output === input;
+        if (output !== input) closePicture(device, output);
+      }
+    } finally {
+      closePicture(device, input);
+    }
+    return { kind, engine, props, ms, passthrough };
+  }
   // The first run is not counted: it loads what the layer needs.
   for (let run = -1; run < runs; run++) {
     const start = performance.now();
-    const done = await computeStep(
-      input,
-      step,
-      NO_SETTINGS,
-      () => {},
-      new Map(),
-      1,
-      { clip: async () => null, asset: assetPixels },
-    );
+    const done = await canvasStep(kind, bitmap);
     settled(done.bitmap);
     if (run >= 0) ms.push(performance.now() - start);
     passthrough = done.passthrough;
-    if (done.bitmap !== input) done.bitmap.close();
+    if (done.bitmap !== bitmap) done.bitmap.close();
   }
-  return { kind, props, ms, passthrough };
+  return { kind, engine, props, ms, passthrough };
+}
+
+/**
+ * How far the GPU engine's result is from the 8-bit engine's for this
+ * layer, in levels of 255: the largest difference over the color channels
+ * and alpha, the mean, and the share of channels more than a level apart.
+ */
+export async function parityLayer(
+  kind: string,
+  width: number,
+  height: number,
+): Promise<ParityResult> {
+  const layer = gpuLayer(kind);
+  if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+  const bitmap = pictureOf(width, height);
+  const done = await canvasStep(kind, bitmap);
+  const [, context] = createCanvas(width, height);
+  context.drawImage(done.bitmap, 0, 0);
+  if (done.bitmap !== bitmap) done.bitmap.close();
+  const bytes = context.getImageData(0, 0, width, height).data;
+  const device = await gpuDevice();
+  const input = pictureOfBitmap(device, bitmap);
+  const output = await layer(input, gpuContext(device));
+  const floats = await floatsOf(device, output);
+  if (output !== input) closePicture(device, output);
+  closePicture(device, input);
+  let max = 0;
+  let sum = 0;
+  let over = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    const level = Math.min(255, Math.max(0, floats[i] * 255));
+    const apart = Math.abs(level - bytes[i]);
+    if (apart > max) max = apart;
+    sum += apart;
+    if (apart > 1) over++;
+  }
+  return {
+    kind,
+    props: benchProps(kind),
+    max: Math.round(max * 100) / 100,
+    mean: Math.round((sum / bytes.length) * 1000) / 1000,
+    over: over / bytes.length,
+  };
 }
