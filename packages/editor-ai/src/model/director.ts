@@ -232,6 +232,9 @@ const documentDeps: DocumentDeps = {
           ? {
               ...edit,
               key: `${run}:${runParts.get(run) ?? 0}`,
+              // A script waits on renders, checks and models between its
+              // edits: still one undo, however long it takes.
+              mergeAnyTime: true,
               label: `Changes by ${context.caller.client.name}`,
             }
           : alone,
