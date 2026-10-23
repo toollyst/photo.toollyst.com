@@ -262,7 +262,7 @@ export function CanvasPicker({
             transform: placementCss(shown.placement),
           }}
         >
-          <span className="absolute bottom-full left-0 mb-1 rounded-md bg-brand px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-brand-foreground">
+          <span className="absolute bottom-full left-0 mb-1 rounded-md bg-brand px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-brand-foreground">
             {t(shown.name)}
           </span>
         </span>

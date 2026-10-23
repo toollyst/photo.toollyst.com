@@ -169,13 +169,13 @@ function ExportPanel({
           <label
             key={id}
             className={cn(
-              'flex cursor-pointer items-center gap-3 rounded-[10px] px-2.5 py-2 hover:bg-accent',
+              'flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-accent',
               format === id && 'bg-accent',
             )}
           >
             <RadioGroupItem value={id} />
             <span className="grid min-w-0 flex-1 grid-cols-1">
-              <span className="text-[13px] font-medium whitespace-nowrap">
+              <span className="text-(length:--text-ui) font-medium whitespace-nowrap">
                 {t(name)}
               </span>
               <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
@@ -248,7 +248,7 @@ function ExportPanel({
 }
 
 /** Export on the top bar: taller for a finger. */
-const EXPORT_BUTTON = 'h-8 rounded-[9px] px-3.5 pointer-coarse:h-11';
+const EXPORT_BUTTON = 'h-8 rounded-lg px-3.5 pointer-coarse:h-11';
 
 /**
  * Export, from the top bar: a format (each with what it is for), a size,

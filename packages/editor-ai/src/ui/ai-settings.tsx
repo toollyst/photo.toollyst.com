@@ -134,11 +134,9 @@ function Today({ agent }: { agent: PairedAgent }) {
           key={index}
           className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5"
         >
-          <span className="font-mono text-[11px] text-faint">
-            {time(line.at)}
-          </span>
+          <span className="font-mono text-2xs text-faint">{time(line.at)}</span>
           <span className="[overflow-wrap:anywhere]">{line.what}</span>
-          <span className="font-mono text-[11px] text-faint">{line.tool}</span>
+          <span className="font-mono text-2xs text-faint">{line.tool}</span>
         </li>
       ))}
     </ul>
@@ -171,7 +169,7 @@ function RemoveAgent({ agent }: { agent: PairedAgent }) {
         render={
           <Button
             variant="link"
-            className="h-auto p-0 text-[13px] font-normal text-destructive underline-offset-3"
+            className="h-auto p-0 text-(length:--text-ui) font-normal text-destructive underline-offset-3"
           />
         }
       >
@@ -231,7 +229,7 @@ function AgentRow({
           size="sm"
           disabled={shown}
           aria-label={`Show ${agent.name}`}
-          className="h-7 px-2.5 text-[13px] font-normal text-muted-foreground disabled:opacity-100"
+          className="h-7 px-2.5 text-(length:--text-ui) font-normal text-muted-foreground disabled:opacity-100"
           onClick={onShow}
         >
           {shown ? 'Shown below' : 'Show'}
@@ -260,7 +258,7 @@ function AgentSettings({ agent }: { agent: PairedAgent }) {
             // biome-ignore lint/a11y/noLabelWithoutControl: the radio is inside
             <label
               key={option.mode}
-              className="flex min-h-[46px] cursor-pointer items-center gap-3 rounded-[10px] bg-foreground/[0.03] px-3 py-1.5 transition-colors hover:bg-foreground/[0.06] has-data-checked:bg-brand/12"
+              className="flex min-h-[46px] cursor-pointer items-center gap-3 rounded-lg bg-foreground/[0.03] px-3 py-1.5 transition-colors hover:bg-foreground/[0.06] has-data-checked:bg-brand/12"
             >
               <RadioGroupItem
                 value={option.mode}
@@ -293,7 +291,7 @@ function AgentSettings({ agent }: { agent: PairedAgent }) {
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 px-2.5 text-[13px] font-normal text-muted-foreground"
+              className="h-7 px-2.5 text-(length:--text-ui) font-normal text-muted-foreground"
               aria-label={`Stop letting ${agent.name} use ${folder}`}
               onClick={() => void host?.removeFolder(agent.id, folder)}
             >
@@ -304,7 +302,7 @@ function AgentSettings({ agent }: { agent: PairedAgent }) {
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 px-2.5 text-[13px] self-start font-normal text-brand"
+          className="h-7 px-2.5 text-(length:--text-ui) self-start font-normal text-brand"
           onClick={() => void host?.addFolder(agent.id)}
         >
           Add a folder…
@@ -319,7 +317,7 @@ function AgentSettings({ agent }: { agent: PairedAgent }) {
             render={
               <Button
                 variant="link"
-                className="h-auto p-0 text-[13px] font-normal text-muted-foreground underline-offset-3 hover:text-foreground"
+                className="h-auto p-0 text-(length:--text-ui) font-normal text-muted-foreground underline-offset-3 hover:text-foreground"
               />
             }
           >
@@ -353,7 +351,7 @@ function AiPane() {
         <span className="text-muted-foreground">No AI is connected.</span>
         <Button
           size="sm"
-          className="h-7 px-2.5 text-[13px]"
+          className="h-7 px-2.5 text-(length:--text-ui)"
           onClick={connectAnother}
         >
           Connect an AI…
@@ -375,7 +373,7 @@ function AiPane() {
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 px-2.5 text-[13px] self-start font-normal text-brand"
+          className="h-7 px-2.5 text-(length:--text-ui) self-start font-normal text-brand"
           onClick={connectAnother}
         >
           Connect another AI…
@@ -392,7 +390,7 @@ function AiBadge() {
     (s) => s.agents.filter((agent) => agent.sessions > 0).length,
   );
   return on ? (
-    <span className="text-[11px] whitespace-nowrap text-success">{`${on} on`}</span>
+    <span className="text-2xs whitespace-nowrap text-success">{`${on} on`}</span>
   ) : null;
 }
 

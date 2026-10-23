@@ -34,7 +34,7 @@ export function HomeHero() {
             What are we making?
           </h1>
           <Button
-            className="h-12 gap-2.5 rounded-full pr-6 pl-5 text-[15px]"
+            className="h-12 gap-2.5 rounded-full pr-6 pl-5 text-md"
             onClick={startWithAi}
           >
             <AiMark />

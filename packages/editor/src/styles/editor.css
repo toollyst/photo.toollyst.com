@@ -45,6 +45,10 @@
   --orb-blend: source-over;
   --water-quiet: oklch(0.4 0.02 285);
   --water-strength: 1.15;
+  /* Type sizes with no T-shirt name (see @theme below). */
+  --text-ui: 0.8125rem; /* 13 px: the studio's controls */
+  --text-title: 1.0625rem; /* 17 px: a dialog's title */
+  --text-headline: 1.375rem; /* 22 px: a big dialog's title */
 }
 
 .dark {
@@ -127,6 +131,16 @@
   --color-mark-2: var(--mark-2);
   --color-mark-3: var(--mark-3);
   --color-mark-4: var(--mark-4);
+  /*
+   * The studio's type sizes between Tailwind's (xs 12, sm 14, base 16):
+   * `text-2xs` (11 px: keys, counts, small captions) and `text-md` (15 px:
+   * headings in a panel). The sizes with no T-shirt name are variables in
+   * :root, used as `text-(length:--text-ui)`, so cn still reads them as
+   * sizes. No line height of their own: a text keeps its parent's or its
+   * leading-*. Never an arbitrary text-[Npx] in the editor's packages.
+   */
+  --text-2xs: 0.6875rem;
+  --text-md: 0.9375rem;
   --font-studio: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-display:
     'Bricolage Grotesque', 'Arial Black', ui-sans-serif, sans-serif;

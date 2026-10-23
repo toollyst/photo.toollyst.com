@@ -73,7 +73,7 @@ export function LayerStack({
       aria-label={t('Layers')}
       className={cn(
         GLASS,
-        'flex max-h-full flex-col gap-1 overflow-y-auto rounded-[14px] p-1.5 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
+        'flex max-h-full flex-col gap-1 overflow-y-auto rounded-xl p-1.5 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
         open ? 'w-[264px]' : 'w-14',
         className,
       )}
@@ -89,7 +89,7 @@ export function LayerStack({
           )
         }
         className={cn(
-          'size-8 shrink-0 rounded-[10px]',
+          'size-8 shrink-0 rounded-lg',
           open ? 'self-end' : 'self-center',
         )}
       />
@@ -102,7 +102,7 @@ export function LayerStack({
               aria-current={row.selected || undefined}
               data-depth={row.depth || undefined}
               className={cn(
-                'group/row flex h-11 items-center gap-2 rounded-[10px] px-1 text-[13px] text-muted-foreground',
+                'group/row flex h-11 items-center gap-2 rounded-lg px-1 text-(length:--text-ui) text-muted-foreground',
                 'hover:bg-accent aria-current:bg-accent aria-current:text-foreground',
                 // A layer in a layer sits in under it.
                 open && INDENT[Math.min(row.depth, INDENT.length - 1)],
@@ -113,7 +113,7 @@ export function LayerStack({
                 onClick={() => choose(row)}
                 aria-label={open ? undefined : name}
                 title={open ? undefined : name}
-                className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-[8px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span
                   className={cn(
@@ -162,7 +162,7 @@ export function LayerStack({
                         <LockOpenIcon className="size-3.5" />
                       )
                     }
-                    className="size-7 rounded-[8px]"
+                    className="size-7 rounded-md"
                   />
                   <IconButton
                     label={hidden ? t('Show') : t('Hide')}
@@ -174,7 +174,7 @@ export function LayerStack({
                         <EyeIcon className="size-3.5" />
                       )
                     }
-                    className="size-7 rounded-[8px]"
+                    className="size-7 rounded-md"
                   />
                 </span>
               ) : null}

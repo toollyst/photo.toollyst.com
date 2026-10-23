@@ -82,12 +82,12 @@ function WayIn({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-baseline gap-2 rounded-md text-[13px] whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:py-[13px]"
+      className="flex items-baseline gap-2 rounded-md text-(length:--text-ui) whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:py-[13px]"
     >
       {children}
       {/* A phone has no keys to press. */}
       {keys ? (
-        <span className="font-mono text-[11px] text-faint max-sm:hidden">
+        <span className="font-mono text-2xs text-faint max-sm:hidden">
           {keys}
         </span>
       ) : null}
@@ -215,7 +215,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
   );
 
   const count = (n: number | undefined) => (
-    <span className="inline-block min-w-[2ch] font-mono text-[11px] text-faint">
+    <span className="inline-block min-w-[2ch] font-mono text-2xs text-faint">
       {n ?? ''}
     </span>
   );
@@ -224,8 +224,8 @@ export function HomeScreen({ content }: { content: ReactNode }) {
     <div className="relative flex min-h-0 flex-1 flex-col bg-deep font-studio text-foreground">
       <HomeStyle />
       <div className="absolute top-2 right-3 z-20 flex gap-0.5">
-        <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
-        <SettingsButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
+        <FeedbackButton className="size-8 rounded-lg text-muted-foreground pointer-coarse:size-11" />
+        <SettingsButton className="size-8 rounded-lg text-muted-foreground pointer-coarse:size-11" />
       </div>
       <div
         ref={setScroller}
@@ -260,7 +260,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
         <div className="relative z-10 px-4 pb-16 sm:px-16">
           <div className="flex min-h-8 flex-wrap items-center gap-x-[18px] gap-y-1">
             {loading ? null : (
-              <h2 className="m-0 flex items-baseline gap-[7px] text-[15px] font-normal whitespace-nowrap">
+              <h2 className="m-0 flex items-baseline gap-[7px] text-md font-normal whitespace-nowrap">
                 {t('Recent')}
                 {count(works.length)}
               </h2>

@@ -75,7 +75,7 @@ function ErasePanel({ photo }: { photo: Photo }) {
         <div className="flex items-center gap-1.5">
           <label
             htmlFor={`${photo.id}-brush`}
-            className="text-[13px] whitespace-nowrap"
+            className="text-(length:--text-ui) whitespace-nowrap"
           >
             {t('Brush size')}
           </label>
@@ -184,7 +184,7 @@ function PhotoBar({ photo }: { photo: Photo }) {
       {Panel ? (
         <section
           aria-label={t(CHIPS.find((chip) => chip.id === panel)?.name ?? '')}
-          className={cn(GLASS, 'w-80 rounded-[14px] p-4 text-foreground')}
+          className={cn(GLASS, 'w-80 rounded-xl p-4 text-foreground')}
         >
           <Panel photo={photo} />
         </section>

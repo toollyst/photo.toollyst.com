@@ -36,7 +36,7 @@ export function SettingsGroup({
       aria-label={title}
       className={cn('flex flex-col gap-1.5', className)}
     >
-      <h4 className="m-0 font-mono text-[11px] font-normal tracking-[0.08em] whitespace-nowrap text-faint uppercase">
+      <h4 className="m-0 font-mono text-2xs font-normal tracking-[0.08em] whitespace-nowrap text-faint uppercase">
         {title}
       </h4>
       {children}
@@ -55,7 +55,7 @@ export function SettingsRow({
   return (
     <div
       className={cn(
-        'flex min-h-11 items-center gap-3 rounded-[10px] bg-foreground/[0.03] px-3 py-1.5',
+        'flex min-h-11 items-center gap-3 rounded-lg bg-foreground/[0.03] px-3 py-1.5',
         className,
       )}
     >

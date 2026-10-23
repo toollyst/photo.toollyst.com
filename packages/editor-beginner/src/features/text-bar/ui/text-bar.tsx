@@ -130,18 +130,18 @@ function FontPicker({
             if (!phone) setOpen(false);
           }}
           className={cn(
-            'flex h-[76px] flex-col items-center justify-center gap-1 rounded-[10px] text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-accent aria-selected:text-foreground',
+            'flex h-[76px] flex-col items-center justify-center gap-1 rounded-lg text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-accent aria-selected:text-foreground',
             phone &&
               'h-[66px] border border-border aria-selected:border-brand/55',
           )}
         >
           <span
-            className="text-[22px] whitespace-nowrap text-foreground"
+            className="text-(length:--text-headline) whitespace-nowrap text-foreground"
             style={{ fontFamily: fontFamilyOf(font), fontWeight: weight }}
           >
             {SAMPLE}
           </span>
-          <span className="text-[11px] whitespace-nowrap">{t(name)}</span>
+          <span className="text-2xs whitespace-nowrap">{t(name)}</span>
         </button>
       ))}
     </div>
@@ -193,7 +193,7 @@ function FontPicker({
       <PopoverContent
         side="top"
         sideOffset={10}
-        className="w-[420px] max-w-[calc(100vw-32px)] gap-0 rounded-[14px] p-2"
+        className="w-[420px] max-w-[calc(100vw-32px)] gap-0 rounded-xl p-2"
       >
         {list}
       </PopoverContent>
@@ -222,7 +222,7 @@ function TextBar({ photo, step }: { photo: Photo; step: Step }) {
         aria-label={t('Text')}
         value={String(values.text ?? '')}
         onChange={(event) => set('text', event.target.value)}
-        className="h-[34px] w-40 rounded-[10px] bg-accent text-[13px]"
+        className="h-[34px] w-40 rounded-lg bg-accent text-(length:--text-ui)"
       />
       <BarSeparator />
       <FontPicker

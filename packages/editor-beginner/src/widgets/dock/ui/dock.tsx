@@ -144,7 +144,7 @@ const TILE =
 
 /** The glass a popover over the dock is made of, rising from its icon. */
 const POP_GLASS =
-  'w-auto max-w-[calc(100vw-32px)] gap-0 overflow-visible rounded-[22px] bg-glass px-4 pt-3.5 pb-3 text-foreground shadow-2xl ring-1 ring-border backdrop-blur-[40px] backdrop-saturate-[1.8] data-open:duration-300 data-open:ease-[cubic-bezier(0.2,0.9,0.25,1.12)] data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none';
+  'w-auto max-w-[calc(100vw-32px)] gap-0 overflow-visible rounded-3xl bg-glass px-4 pt-3.5 pb-3 text-foreground shadow-2xl ring-1 ring-border backdrop-blur-[40px] backdrop-saturate-[1.8] data-open:duration-300 data-open:ease-[cubic-bezier(0.2,0.9,0.25,1.12)] data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none';
 
 /**
  * The popover's point, down to the icon it rises from: in the middle, or

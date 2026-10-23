@@ -60,7 +60,7 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
       className={cn(
         // Two sides as wide as they need, sharing the rest evenly, so the
         // name between them is centred whenever it can be.
-        'grid h-12 shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3.5 border-b pointer-coarse:h-13 bg-sidebar pr-3.5 pl-[calc(var(--top-bar-inset,0px)+16px)] font-studio text-[13px]',
+        'grid h-12 shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3.5 border-b pointer-coarse:h-13 bg-sidebar pr-3.5 pl-[calc(var(--top-bar-inset,0px)+16px)] font-studio text-(length:--text-ui)',
         className,
       )}
     >
@@ -92,8 +92,8 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
          */}
         <Separator orientation="vertical" className="my-3.5" />
         <div className="-mx-1 flex gap-0.5">
-          <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
-          <SettingsButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
+          <FeedbackButton className="size-8 rounded-lg text-muted-foreground pointer-coarse:size-11" />
+          <SettingsButton className="size-8 rounded-lg text-muted-foreground pointer-coarse:size-11" />
         </div>
       </div>
     </header>

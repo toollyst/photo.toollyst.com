@@ -129,7 +129,7 @@ function MoreSheet({ photo, step }: { photo: Photo; step: Step | null }) {
                   aria-label={t(label)}
                   title={t(label)}
                   onClick={() => align(photo, step, how)}
-                  className="h-11 rounded-[10px] px-0"
+                  className="h-11 rounded-lg px-0"
                 >
                   <Icon />
                 </Button>

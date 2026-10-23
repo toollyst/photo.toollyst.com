@@ -35,7 +35,7 @@ const fitIn = (ratio: number) =>
     : { width: Math.max(8, 22 * ratio), height: 22 };
 
 const BUTTON =
-  'flex size-[52px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl text-[11px] whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none';
+  'flex size-[52px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl text-2xs whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none';
 
 const signedDegrees = (value: number) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value)}°`;

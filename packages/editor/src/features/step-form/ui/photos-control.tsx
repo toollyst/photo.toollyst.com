@@ -61,7 +61,7 @@ export function PhotosControl({
       <ol className="grid grid-cols-1 gap-1.5">
         {selfFirst ? (
           <li className="flex min-h-8 items-center gap-2">
-            <span className="w-4 shrink-0 font-mono text-[11px] text-muted-foreground">
+            <span className="w-4 shrink-0 font-mono text-2xs text-muted-foreground">
               1
             </span>
             <Thumb src={active?.source.thumbUrl} />
@@ -82,7 +82,7 @@ export function PhotosControl({
               className="flex min-h-8 items-center gap-2"
             >
               {spec.max > 1 ? (
-                <span className="w-4 shrink-0 font-mono text-[11px] text-muted-foreground">
+                <span className="w-4 shrink-0 font-mono text-2xs text-muted-foreground">
                   {slot(index)}
                 </span>
               ) : null}

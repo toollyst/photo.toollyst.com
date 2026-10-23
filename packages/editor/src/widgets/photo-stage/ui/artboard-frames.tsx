@@ -33,7 +33,7 @@ export function ArtboardFrames({
             height: share(board.height, frame.height),
           }}
         >
-          <span className="absolute top-1.5 left-1.5 max-w-[calc(100%-0.75rem)] rounded-md bg-foreground/85 px-1.5 font-mono text-[11px] text-background [overflow-wrap:anywhere]">
+          <span className="absolute top-1.5 left-1.5 max-w-[calc(100%-0.75rem)] rounded-md bg-foreground/85 px-1.5 font-mono text-2xs text-background [overflow-wrap:anywhere]">
             {board.name}
           </span>
         </span>

@@ -120,7 +120,7 @@ export function ToolForm({ tool, request, idPrefix, onChange }: ToolFormProps) {
           aria-label={t(section.label)}
           className="col-span-2 grid grid-cols-subgrid gap-y-4 border-t pt-4 first:border-t-0 first:pt-0"
         >
-          <h3 className="col-span-2 text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
+          <h3 className="col-span-2 text-2xs font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
             {t(section.label)}
           </h3>
           {fields(section.keys)}

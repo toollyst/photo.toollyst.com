@@ -96,7 +96,7 @@ export function FloatingSheet({
           shortcut="Esc"
           onClick={onClose}
           icon={<XIcon className="size-4" />}
-          className="size-8 rounded-[10px]"
+          className="size-8 rounded-lg"
         />
       </header>
       {children}

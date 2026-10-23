@@ -30,7 +30,7 @@ export function AboutPane() {
       <div className="flex items-center gap-4">
         <AppMark />
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[17px] font-medium whitespace-nowrap">
+          <span className="text-(length:--text-title) font-medium whitespace-nowrap">
             {appConfig.name}
           </span>
           <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
@@ -42,7 +42,7 @@ export function AboutPane() {
       </div>
       <Button
         variant="ghost"
-        className="h-[42px] w-full justify-start gap-3 rounded-[10px] px-3 font-normal"
+        className="h-[42px] w-full justify-start gap-3 rounded-lg px-3 font-normal"
         onClick={() => {
           // One dialog at a time: the form takes Settings' place.
           closeSettings();

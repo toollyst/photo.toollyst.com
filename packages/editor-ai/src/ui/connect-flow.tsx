@@ -74,7 +74,7 @@ const EXAMPLE =
 const LOOK_AGAIN_MS = 3000;
 
 const QUIET_LINK =
-  'h-auto p-0 text-[13px] font-normal text-muted-foreground underline decoration-foreground/20 underline-offset-4 hover:text-foreground';
+  'h-auto p-0 text-(length:--text-ui) font-normal text-muted-foreground underline decoration-foreground/20 underline-offset-4 hover:text-foreground';
 
 /** The bottom row: a status on the left, the way back on the right. */
 function BottomRow({ status, back }: { status?: ReactNode; back: ReactNode }) {
@@ -136,7 +136,7 @@ function AppCard({
         {icon}
       </span>
       <span className="flex min-w-0 flex-col gap-[3px]">
-        <span className="text-[15px] font-medium whitespace-nowrap">
+        <span className="text-md font-medium whitespace-nowrap">
           {APP_NAMES[app]}
         </span>
         <span className="text-muted-foreground [overflow-wrap:anywhere]">
@@ -154,7 +154,7 @@ function Choose() {
   return (
     <UnderOrb>
       <Heading>Start with AI</Heading>
-      <DialogDescription className="m-0 mb-3 max-w-[50ch] text-center text-[15px] text-balance text-muted-foreground">
+      <DialogDescription className="m-0 mb-3 max-w-[50ch] text-center text-md text-balance text-muted-foreground">
         Tell your AI what you want. It does the work right here, and your photos
         stay on this computer.
       </DialogDescription>
@@ -215,7 +215,7 @@ function Find() {
         gridTop={0}
       />
       <WaterWords>
-        <DialogTitle className="m-0 text-[13px] font-normal text-faint">
+        <DialogTitle className="m-0 text-(length:--text-ui) font-normal text-faint">
           Claude Desktop
         </DialogTitle>
         {find !== 'unsupported' ? (
@@ -243,7 +243,7 @@ function Find() {
             </DialogDescription>
             <div className="mt-1.5 flex gap-2">
               <Button
-                className="h-9 rounded-[10px] px-4"
+                className="h-9 rounded-lg px-4"
                 render={
                   <a
                     href="https://claude.ai/download"
@@ -257,7 +257,7 @@ function Find() {
               </Button>
               <Button
                 variant="outline"
-                className="h-9 rounded-[10px] px-4"
+                className="h-9 rounded-lg px-4"
                 onClick={() => void findClaudeDesktop()}
               >
                 Check again
@@ -299,7 +299,7 @@ function Mode() {
     <>
       <UnderOrb>
         <Heading>When Claude edits your photo</Heading>
-        <DialogDescription className="m-0 mb-2.5 text-center text-[15px] text-muted-foreground">
+        <DialogDescription className="m-0 mb-2.5 text-center text-md text-muted-foreground">
           One choice before we connect. You can change it any time.
         </DialogDescription>
         <RadioGroup
@@ -313,7 +313,7 @@ function Mode() {
           {MODES.map((option) => (
             <FieldLabel
               key={option.mode}
-              className="rounded-[14px] border-border bg-foreground/[0.025] has-data-checked:border-brand/55 has-data-checked:bg-brand/15"
+              className="rounded-xl border-border bg-foreground/[0.025] has-data-checked:border-brand/55 has-data-checked:bg-brand/15"
             >
               <Field orientation="horizontal" className="gap-0 px-4 py-3.5">
                 <FieldContent className="gap-1.5">
@@ -335,7 +335,7 @@ function Mode() {
             this computer. Claude saves files only where you allow.
           </p>
           <Button
-            className="h-10 rounded-[10px] px-5"
+            className="h-10 rounded-lg px-5"
             disabled={busy}
             onClick={() => void connectAi()}
           >
@@ -492,7 +492,7 @@ export function ConnectFlow() {
     >
       <DialogContent
         showCloseButton={false}
-        className="top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none bg-deep p-0 font-studio text-[13px] text-foreground shadow-none ring-0 sm:max-w-none dark:ring-0"
+        className="top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none bg-deep p-0 font-studio text-(length:--text-ui) text-foreground shadow-none ring-0 sm:max-w-none dark:ring-0"
       >
         <OrbStage state={state} />
         {screen === 'choose' ? <Choose /> : null}

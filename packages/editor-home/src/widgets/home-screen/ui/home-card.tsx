@@ -50,7 +50,7 @@ export function HomeCard({
         </span>
       )}
       {badge ? (
-        <span className="absolute top-2.5 left-2.5 flex h-6 items-center gap-1.5 rounded-full bg-deep/60 pr-[9px] pl-[7px] text-[11px] whitespace-nowrap text-foreground backdrop-blur-md">
+        <span className="absolute top-2.5 left-2.5 flex h-6 items-center gap-1.5 rounded-full bg-deep/60 pr-[9px] pl-[7px] text-2xs whitespace-nowrap text-foreground backdrop-blur-md">
           {badge}
         </span>
       ) : null}

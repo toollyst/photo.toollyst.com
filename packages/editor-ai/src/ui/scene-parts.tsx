@@ -80,7 +80,7 @@ export function BigLine({
   return (
     <p
       className={cn(
-        'm-0 max-w-[640px] text-center text-[22px] leading-[1.35] font-light tracking-[-0.012em] [overflow-wrap:anywhere]',
+        'm-0 max-w-[640px] text-center text-(length:--text-headline) leading-[1.35] font-light tracking-[-0.012em] [overflow-wrap:anywhere]',
         tone === 'warm' && 'text-warning',
       )}
     >

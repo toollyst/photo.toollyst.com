@@ -70,7 +70,7 @@ export function GeneratorGroup() {
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 px-2.5 text-[13px] font-normal text-muted-foreground"
+          className="h-7 px-2.5 text-(length:--text-ui) font-normal text-muted-foreground"
           disabled={!state?.running}
           aria-label={t('Stop the generator')}
           onClick={() => void generator.stop().finally(again)}

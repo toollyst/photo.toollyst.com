@@ -467,7 +467,7 @@ export function TransformHandles({
       {readout ? (
         <span
           aria-hidden="true"
-          className="absolute z-10 rounded-md bg-foreground/85 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-background tabular-nums shadow-sm"
+          className="absolute z-10 rounded-md bg-foreground/85 px-1.5 py-0.5 font-mono text-2xs whitespace-nowrap text-background tabular-nums shadow-sm"
           style={{
             // Past the pointer, or before it near the far edges, so it stays on the stage.
             left: `${readout.at.x + (flipX ? -16 : 16)}px`,

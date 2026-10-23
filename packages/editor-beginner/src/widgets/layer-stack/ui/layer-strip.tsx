@@ -35,7 +35,7 @@ function Thumb({ row, size }: { row: StackRow; size: 'strip' | 'row' }) {
     <span
       className={cn(
         'relative shrink-0 overflow-hidden bg-checkerboard',
-        size === 'strip' ? 'size-9 rounded-[8px]' : 'size-10 rounded-[9px]',
+        size === 'strip' ? 'size-9 rounded-md' : 'size-10 rounded-lg',
         row.selected && 'shadow-[0_0_0_1.5px_var(--brand)]',
         hidden && 'opacity-40',
       )}
@@ -71,7 +71,7 @@ function Action({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'h-11 gap-1.5 rounded-[10px] px-2 text-[13px] whitespace-nowrap',
+        'h-11 gap-1.5 rounded-lg px-2 text-(length:--text-ui) whitespace-nowrap',
         destructive && 'text-destructive',
       )}
     >
@@ -115,7 +115,7 @@ export function LayerStrip({
         aria-label={t('Layers')}
         className={cn(
           GLASS,
-          'flex h-12 items-center gap-1.5 rounded-[14px] px-1.5',
+          'flex h-12 items-center gap-1.5 rounded-xl px-1.5',
           className,
         )}
       >
@@ -123,7 +123,7 @@ export function LayerStrip({
           label={t('Show layer names')}
           onClick={() => setOpen(true)}
           icon={<LayersIcon className="size-[17px]" />}
-          className="size-9 shrink-0 rounded-[9px] text-muted-foreground"
+          className="size-9 shrink-0 rounded-lg text-muted-foreground"
         />
         <span aria-hidden="true" className="h-[22px] w-px shrink-0 bg-border" />
         <ol className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto scrollbar-none">
@@ -135,14 +135,14 @@ export function LayerStrip({
                 aria-current={row.selected || undefined}
                 title={t(row.name)}
                 onClick={() => chooseRow(photo, row)}
-                className="flex rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Thumb row={row} size="strip" />
               </button>
             </li>
           ))}
         </ol>
-        <span className="shrink-0 pr-1.5 font-mono text-[11px] text-faint tabular-nums">
+        <span className="shrink-0 pr-1.5 font-mono text-2xs text-faint tabular-nums">
           {rows.length}
         </span>
       </nav>
@@ -159,7 +159,7 @@ export function LayerStrip({
                 <button
                   type="button"
                   onClick={() => chooseRow(photo, row)}
-                  className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-[10px] pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Thumb row={row} size="row" />
                   <span

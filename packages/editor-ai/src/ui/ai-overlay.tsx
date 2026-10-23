@@ -37,7 +37,7 @@ function HoldBefore() {
     <IconButton
       label="Hold to see the photo before"
       icon={<EyeIcon />}
-      className="size-9 rounded-[10px] border border-border bg-secondary"
+      className="size-9 rounded-lg border border-border bg-secondary"
       onPointerDown={() => setHolding(true)}
       onPointerUp={() => setHolding(false)}
       onPointerLeave={() => setHolding(false)}
@@ -90,7 +90,7 @@ function Scene({ photoId, shown }: { photoId: string; shown: boolean }) {
     <div
       data-ai-scene={review ? 'review' : working ? 'working' : 'hello'}
       className={cn(
-        'fixed inset-x-0 top-12 bottom-0 z-30 font-studio text-[13px] transition-opacity duration-500 motion-reduce:transition-none',
+        'fixed inset-x-0 top-12 bottom-0 z-30 font-studio text-(length:--text-ui) transition-opacity duration-500 motion-reduce:transition-none',
         shown ? 'opacity-100' : 'pointer-events-none opacity-0',
       )}
     >
@@ -157,13 +157,13 @@ function Scene({ photoId, shown }: { photoId: string; shown: boolean }) {
             <HoldBefore />
             <Button
               variant="outline"
-              className="h-9 rounded-[10px] px-4"
+              className="h-9 rounded-lg px-4"
               onClick={() => discardSuggestion(photoId)}
             >
               Discard
             </Button>
             <Button
-              className="h-9 rounded-[10px] px-4"
+              className="h-9 rounded-lg px-4"
               onClick={() => keepSuggestion(photoId)}
             >
               Keep all
@@ -183,14 +183,14 @@ function ClosedNotice({ by }: { by: string }) {
   return (
     <div
       role="status"
-      className="fixed bottom-[88px] left-1/2 z-30 flex h-12 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3.5 rounded-[14px] border border-warning/20 bg-popover/95 pr-2 pl-4 font-studio text-[13px] shadow-2xl"
+      className="fixed bottom-[88px] left-1/2 z-30 flex h-12 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3.5 rounded-xl border border-warning/20 bg-popover/95 pr-2 pl-4 font-studio text-(length:--text-ui) shadow-2xl"
     >
       <StatusDot tone="warn" />
       <span className="min-w-0 [overflow-wrap:anywhere]">
         {`${by} closed. Your photo and edits are safe here.`}
       </span>
       <Button
-        className="h-8 shrink-0 rounded-[9px] px-3"
+        className="h-8 shrink-0 rounded-lg px-3"
         onClick={() => void openClaudeDesktop()}
       >
         {`Open ${by}`}

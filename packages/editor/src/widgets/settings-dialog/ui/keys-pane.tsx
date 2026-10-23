@@ -148,7 +148,7 @@ function KeyRecorder({
       <PopoverContent
         side="bottom"
         align="end"
-        className="w-64 gap-3 rounded-2xl p-3 text-[13px]"
+        className="w-64 gap-3 rounded-2xl p-3 text-(length:--text-ui)"
       >
         {asking ? (
           <>
@@ -214,7 +214,7 @@ function KeyLine({ row }: { row: KeyRow }) {
           icon={<RotateCcwIcon className="size-3.5" />}
           disabled={!changed}
           onClick={() => id !== undefined && resetBinding(id)}
-          className={cn('size-7 rounded-[8px]', !changed && 'invisible')}
+          className={cn('size-7 rounded-md', !changed && 'invisible')}
         />
       </dd>
     </div>

@@ -48,7 +48,7 @@ export function DeviceBadge() {
   const received = running.reduce((sum, each) => sum + each.received, 0);
   const total = running.reduce((sum, each) => sum + each.total, 0);
   return (
-    <span className="font-mono text-[11px] text-brand tabular-nums">
+    <span className="font-mono text-2xs text-brand tabular-nums">
       {Math.floor((received / Math.max(1, total)) * 100)}%
     </span>
   );
@@ -81,7 +81,7 @@ function ModelAction({
             aria-label={t('Downloading the {name} model', { name })}
             className="[&_[data-slot=progress-track]]:h-1"
           />
-          <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+          <span className="font-mono text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
             {t('{received} of {total}', {
               received: formatBytes(download.received),
               total: formatBytes(download.total),
@@ -91,7 +91,7 @@ function ModelAction({
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 px-2.5 text-[13px] font-normal text-muted-foreground"
+          className="h-7 px-2.5 text-(length:--text-ui) font-normal text-muted-foreground"
           aria-label={t('Stop downloading the {name} model', { name })}
           onClick={() => cancelModelDownload(id)}
         >
@@ -105,7 +105,7 @@ function ModelAction({
       <Button
         variant="outline"
         size="sm"
-        className="h-7 px-2.5 text-[13px]"
+        className="h-7 px-2.5 text-(length:--text-ui)"
         aria-label={t('Update the {name} model', { name })}
         onClick={() => act(() => updateModel(id))}
       >
@@ -123,7 +123,7 @@ function ModelAction({
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 px-2.5 text-[13px] font-normal text-muted-foreground"
+          className="h-7 px-2.5 text-(length:--text-ui) font-normal text-muted-foreground"
           aria-label={t('Remove the {name} model', { name })}
           onClick={() => act(() => removeModel(id))}
         >
@@ -136,7 +136,7 @@ function ModelAction({
     <Button
       variant="outline"
       size="sm"
-      className="h-7 px-2.5 text-[13px]"
+      className="h-7 px-2.5 text-(length:--text-ui)"
       aria-label={t('Download the {name} model', { name })}
       onClick={() => act(() => downloadModel(id))}
     >
@@ -180,7 +180,7 @@ export function DevicePane() {
       <SettingsRow className="gap-3 rounded-xl p-3">
         <span
           aria-hidden
-          className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-foreground/5"
+          className="grid size-9 shrink-0 place-items-center rounded-lg bg-foreground/5"
         >
           <CpuIcon className="size-5 text-muted-foreground" />
         </span>
@@ -215,7 +215,7 @@ export function DevicePane() {
         {(states ?? []).map((state) => (
           <li
             key={state.item.id}
-            className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[10px] bg-foreground/[0.03] py-1.5 pr-1.5 pl-3 @md/settings:grid-cols-[minmax(0,1fr)_4.5rem_auto]"
+            className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg bg-foreground/[0.03] py-1.5 pr-1.5 pl-3 @md/settings:grid-cols-[minmax(0,1fr)_4.5rem_auto]"
           >
             <div className="flex min-w-0 flex-col gap-[3px]">
               <span className="[overflow-wrap:anywhere]">
@@ -225,7 +225,7 @@ export function DevicePane() {
                   {t(state.item.does)}
                 </span>
               </span>
-              <span className="font-mono text-[11px] text-faint [overflow-wrap:anywhere]">
+              <span className="font-mono text-2xs text-faint [overflow-wrap:anywhere]">
                 {`${state.current.model} · ${state.current.license}`}
               </span>
             </div>

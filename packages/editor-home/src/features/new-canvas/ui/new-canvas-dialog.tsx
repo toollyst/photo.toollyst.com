@@ -133,7 +133,7 @@ export function NewCanvasDialog() {
       <section className="grid min-w-0 gap-2.5" aria-labelledby={sizeHeading}>
         <h3
           id={sizeHeading}
-          className="font-mono text-[11px] tracking-[0.08em] whitespace-nowrap text-faint uppercase"
+          className="font-mono text-2xs tracking-[0.08em] whitespace-nowrap text-faint uppercase"
         >
           {t('Size')}
         </h3>
@@ -154,7 +154,7 @@ export function NewCanvasDialog() {
                 <span className="whitespace-nowrap">
                   {t(each.label, undefined, 'canvas-size')}
                 </span>
-                <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">
+                <span className="font-mono text-2xs whitespace-nowrap text-muted-foreground">
                   {formatDimensions(each.width, each.height)}
                 </span>
               </span>
@@ -167,7 +167,7 @@ export function NewCanvasDialog() {
             <SizeShape width={4} height={3} />
             <span className="grid min-w-0 gap-[3px]">
               <span className="whitespace-nowrap">{t('Custom')}</span>
-              <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">
+              <span className="font-mono text-2xs whitespace-nowrap text-muted-foreground">
                 {t('Any size')}
               </span>
             </span>
@@ -212,7 +212,7 @@ export function NewCanvasDialog() {
       <section className="grid min-w-0 gap-2.5" aria-labelledby={groundHeading}>
         <h3
           id={groundHeading}
-          className="font-mono text-[11px] tracking-[0.08em] whitespace-nowrap text-faint uppercase"
+          className="font-mono text-2xs tracking-[0.08em] whitespace-nowrap text-faint uppercase"
         >
           {t('Background')}
         </h3>
@@ -274,7 +274,7 @@ export function NewCanvasDialog() {
         <Button
           disabled={busy || problem !== null}
           onClick={() => void create()}
-          className="h-10 rounded-[10px] px-5 pointer-coarse:h-11"
+          className="h-10 rounded-lg px-5 pointer-coarse:h-11"
         >
           {t('Create')}
         </Button>
@@ -302,7 +302,7 @@ export function NewCanvasDialog() {
         className="gap-[22px] rounded-[20px] bg-popover/95 p-[26px] sm:max-w-[720px]"
       >
         <DialogHeader className="flex-row items-baseline gap-3">
-          <DialogTitle className="flex-1 text-[22px] font-normal tracking-[-0.01em] whitespace-nowrap">
+          <DialogTitle className="flex-1 text-(length:--text-headline) font-normal tracking-[-0.01em] whitespace-nowrap">
             {t('New canvas')}
           </DialogTitle>
           <DialogClose

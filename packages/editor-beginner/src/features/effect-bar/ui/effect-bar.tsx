@@ -37,12 +37,12 @@ function EffectBar({ photo, step }: { photo: Photo; step: Step }) {
       aria-label={t(tool.name)}
       className={cn(
         GLASS,
-        'flex w-80 flex-col gap-3 rounded-[14px] p-3 text-foreground',
+        'flex w-80 flex-col gap-3 rounded-xl p-3 text-foreground',
       )}
     >
       <header className="flex items-center gap-2">
         <Icon className="size-4 shrink-0 text-muted-foreground" />
-        <h2 className="min-w-0 flex-1 text-[13px] font-medium whitespace-nowrap">
+        <h2 className="min-w-0 flex-1 text-(length:--text-ui) font-medium whitespace-nowrap">
           {t(tool.name)}
         </h2>
         <MoreMenu photo={photo} step={step} />

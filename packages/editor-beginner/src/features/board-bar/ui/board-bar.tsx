@@ -29,7 +29,7 @@ function BoardBar({ photo, step }: { photo: Photo; step: Step }) {
   );
   return (
     <GlassBar label={t(group?.name ?? LAYER)}>
-      <span className="flex items-center gap-1.5 px-2 text-[13px] whitespace-nowrap">
+      <span className="flex items-center gap-1.5 px-2 text-(length:--text-ui) whitespace-nowrap">
         <LayersIcon className="size-4 text-muted-foreground" />
         {t(group?.name ?? LAYER)}
       </span>

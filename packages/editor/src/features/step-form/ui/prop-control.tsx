@@ -206,7 +206,7 @@ function RectControl({
           <span key={key} className="flex min-w-0 items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="w-3 shrink-0 font-mono text-[11px] text-muted-foreground"
+              className="w-3 shrink-0 font-mono text-2xs text-muted-foreground"
             >
               {letter}
             </span>
@@ -262,7 +262,7 @@ function TransformControl({
             <span key={key} className="flex min-w-0 items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className="w-3 shrink-0 font-mono text-[11px] text-muted-foreground"
+                className="w-3 shrink-0 font-mono text-2xs text-muted-foreground"
               >
                 {letter}
               </span>
@@ -322,7 +322,7 @@ function LineControl({
           <span key={key} className="flex min-w-0 items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="w-4 shrink-0 font-mono text-[11px] text-muted-foreground"
+              className="w-4 shrink-0 font-mono text-2xs text-muted-foreground"
             >
               {letter}
             </span>

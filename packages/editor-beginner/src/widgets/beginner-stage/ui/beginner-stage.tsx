@@ -124,7 +124,7 @@ export function BeginnerStage({
             {/* Its size once it is known, never the size of a step on the way. */}
             <span
               className={cn(
-                'font-mono text-[11px] whitespace-nowrap text-faint',
+                'font-mono text-2xs whitespace-nowrap text-faint',
                 edit.firstLooking && 'invisible',
               )}
             >

@@ -27,7 +27,7 @@ export function GlassBar({
       aria-label={label}
       className={cn(
         GLASS,
-        'flex items-center gap-0.5 rounded-[14px] p-[5px] text-foreground',
+        'flex items-center gap-0.5 rounded-xl p-[5px] text-foreground',
         className,
       )}
     >
@@ -56,7 +56,7 @@ export function BarTile({
     <IconButton
       aria-pressed={pressed}
       className={cn(
-        'size-[34px] rounded-[10px] text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground',
+        'size-[34px] rounded-lg text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground',
         className,
       )}
       {...props}
@@ -77,7 +77,7 @@ export function BarChip({
       variant="ghost"
       aria-pressed={pressed}
       className={cn(
-        'h-[34px] gap-1.5 rounded-[10px] px-2.5 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground',
+        'h-[34px] gap-1.5 rounded-lg px-2.5 text-(length:--text-ui) whitespace-nowrap text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground',
         className,
       )}
       {...props}

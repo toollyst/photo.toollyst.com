@@ -57,7 +57,7 @@ export function Ruler({
     <div className={cn('flex flex-col items-center gap-1', className)}>
       <span
         aria-hidden="true"
-        className="flex gap-1.5 text-[11px] tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase"
+        className="flex gap-1.5 text-2xs tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase"
       >
         {name}
         <span className="grid tracking-normal text-foreground tabular-nums">

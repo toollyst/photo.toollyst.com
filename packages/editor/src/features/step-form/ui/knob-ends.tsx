@@ -6,7 +6,7 @@ export function KnobEnds({ ends }: { ends: readonly [string, string] }) {
   return (
     <span
       aria-hidden="true"
-      className="-mt-0.5 flex justify-between gap-3 text-[11px] whitespace-nowrap text-muted-foreground"
+      className="-mt-0.5 flex justify-between gap-3 text-2xs whitespace-nowrap text-muted-foreground"
     >
       <span>{t(ends[0], undefined, 'slider-end')}</span>
       <span>{t(ends[1], undefined, 'slider-end')}</span>

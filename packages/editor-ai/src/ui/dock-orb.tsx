@@ -43,9 +43,7 @@ function Head({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
     <div className="flex items-center gap-2 whitespace-nowrap">
       {children}
       {aside ? (
-        <span className="ml-auto font-mono text-[11px] text-faint">
-          {aside}
-        </span>
+        <span className="ml-auto font-mono text-2xs text-faint">{aside}</span>
       ) : null}
     </div>
   );
@@ -63,7 +61,7 @@ function Acts({ children }: { children: ReactNode }) {
   return <div className="flex gap-1.5">{children}</div>;
 }
 
-const ACT = 'h-[30px] rounded-lg px-3 text-[13px]';
+const ACT = 'h-[30px] rounded-lg px-3 text-(length:--text-ui)';
 
 function StepList({ steps }: { steps: SceneStep[] }) {
   return (
@@ -163,7 +161,7 @@ export function DockOrb({ photoId }: { photoId: string }) {
           </Text>
         )}
         {sent.tokens ? (
-          <p className="m-0 font-mono text-[11px] text-faint [overflow-wrap:anywhere]">
+          <p className="m-0 font-mono text-2xs text-faint [overflow-wrap:anywhere]">
             {`Given ${ai} today: ${sentWords(sent)}`}
           </p>
         ) : null}
@@ -227,7 +225,7 @@ export function DockOrb({ photoId }: { photoId: string }) {
         aria-label={LABELS[state]}
         title={LABELS[state]}
         data-ai={state}
-        className="grid h-[38px] w-[42px] shrink-0 cursor-pointer place-items-center rounded-[10px] outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/30 data-[popup-open]:bg-accent"
+        className="grid h-[38px] w-[42px] shrink-0 cursor-pointer place-items-center rounded-lg outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/30 data-[popup-open]:bg-accent"
       >
         <DotOrb variant="small" size={32} state={state} />
       </PopoverTrigger>
@@ -236,7 +234,7 @@ export function DockOrb({ photoId }: { photoId: string }) {
         align="end"
         sideOffset={10}
         aria-label="AI"
-        className="w-[300px] gap-3 rounded-[14px] p-3.5 text-[13px]"
+        className="w-[300px] gap-3 rounded-xl p-3.5 text-(length:--text-ui)"
       >
         {body}
       </PopoverContent>
