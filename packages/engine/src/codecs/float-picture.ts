@@ -130,7 +130,7 @@ export function linearSrgbIcc(): Uint8Array {
     ...RGB_SPACES.srgb,
     name: 'sRGB IEC61966-2.1 (Linear RGB Profile)',
     shaper: {
-      primaries: RGB_SPACES.srgb.shaper.primaries,
+      primaries: RGB_SPACES.srgb.shaper?.primaries,
       curves: [straight, straight, straight],
     },
   });
