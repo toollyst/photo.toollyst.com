@@ -13,6 +13,14 @@
 export { PHOTO_FILTERS } from './adjust/channels';
 export { encodeApng } from './codecs/apng';
 export { densityOf, withDensity } from './codecs/density';
+export { bytesOfFloats, floatsOfBytes } from './codecs/float-picture';
+export {
+  FLOAT_TIFF_TYPE,
+  type FloatPixels,
+  isFloatTiff,
+  readFloatTiff,
+  writeFloatTiff,
+} from './codecs/float-tiff';
 export { encodeGif } from './codecs/gif';
 export { withIcc } from './codecs/icc-embed';
 export {
