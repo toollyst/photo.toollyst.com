@@ -64,6 +64,12 @@ export type Edit<Result = undefined> = {
   /** Edits with the same key close together merge into one undo entry. */
   key?: string;
   /**
+   * With `key`: merges into the last undo entry of that key however long
+   * ago it was made (a script's edits, one undo per part of a run). Any
+   * other entry in between still keeps them apart.
+   */
+  mergeAnyTime?: true;
+  /**
    * A value still being dragged or typed: shown on the next frame (as a
    * preview on large photos) and computed in full once it stops.
    */

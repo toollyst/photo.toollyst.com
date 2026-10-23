@@ -344,7 +344,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       const merge =
         edit.key !== undefined &&
         last?.key === edit.key &&
-        now - last.at < MERGE_WINDOW_MS;
+        (edit.mergeAnyTime || now - last.at < MERGE_WINDOW_MS);
       const undoStack = merge
         ? [...stack.slice(0, -1), { ...last, after, at: now }]
         : [
