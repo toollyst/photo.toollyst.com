@@ -6,7 +6,10 @@ import type { hue } from './spec';
 /*
  * Worker only. Hue on the GPU (`render.ts`): each color in HSL, its hue
  * turned and saturation scaled (or one hue and saturation for all, to
- * colorize), its lightness moved toward white or black, in floats.
+ * colorize), its lightness moved toward white or black, in floats. A
+ * saturation pushed past HSL's 1 is kept (a color past sRGB, in extended
+ * sRGB), so lowering it again brings the color back; the 8-bit renderer
+ * clips it there.
  */
 
 const HUE: PixelPass = {
@@ -18,7 +21,7 @@ fn pixel(color: vec4f) -> vec4f {
   var hsl = hsl_of(color.rgb);
   if (values.shifting == 1.0) {
     hsl.x = fract(hsl.x + values.turn + 1.0);
-    hsl.y = min(1.0, hsl.y * values.saturate);
+    hsl.y = hsl.y * values.saturate;
   } else {
     hsl = vec3f(values.tint, values.strength, hsl.z);
   }
