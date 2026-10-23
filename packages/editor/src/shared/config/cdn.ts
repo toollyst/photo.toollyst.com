@@ -34,6 +34,9 @@ export const cdnConfig = {
     module: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/+esm',
     worker:
       'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+    /** The worker runs from its text, so it is checked against this first. */
+    workerSha256:
+      'feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b',
   },
   /**
    * MediaPipe Tasks Vision (Apache-2.0), which runs the face landmark model:

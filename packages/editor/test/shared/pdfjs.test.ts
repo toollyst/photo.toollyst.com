@@ -1,11 +1,14 @@
-import { createHash } from 'node:crypto';
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { workerOf } from '../../src/shared/lib/pdfjs';
 
-const sha256 = (text: string) =>
-  createHash('sha256').update(text).digest('hex');
+const sha256 = async (text: string) =>
+  Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)),
+    ),
+    (byte) => byte.toString(16).padStart(2, '0'),
+  ).join('');
 
 describe("pdf.js's worker", () => {
   const started: string[] = [];
@@ -31,12 +34,15 @@ describe("pdf.js's worker", () => {
     const pinned = 'self.onmessage = () => {};';
     serve('self.onmessage = () => { steal(); };');
     await expect(
-      workerOf('https://cdn.example/pdf.worker.min.js', sha256(pinned)),
+      workerOf('https://cdn.example/pdf.worker.min.js', await sha256(pinned)),
     ).rejects.toThrow(/SHA-256/);
     expect(started).toEqual([]);
 
     serve(pinned);
-    await workerOf('https://cdn.example/pdf.worker.min.js', sha256(pinned));
+    await workerOf(
+      'https://cdn.example/pdf.worker.min.js',
+      await sha256(pinned),
+    );
     expect(started).toHaveLength(1);
   });
 });

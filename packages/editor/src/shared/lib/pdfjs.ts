@@ -39,16 +39,27 @@ export type PdfDocument = {
 
 let library: Promise<PdfJs> | null = null;
 
+const hex = (buffer: ArrayBuffer) =>
+  Array.from(new Uint8Array(buffer), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+
 /**
  * pdf.js's worker, started from its text: a page that is not on the web
  * (the desktop app's) can't start one from the CDN's address, and pdf.js
- * would fall back to parsing on the page, which it can't do here.
+ * would fall back to parsing on the page, which it can't do here. The text
+ * runs as code from a blob: address, which no CSP path pins, so it must be
+ * the file whose SHA-256 is `sha256`.
  */
-async function workerOf(url: string): Promise<Worker> {
+export async function workerOf(url: string, sha256: string): Promise<Worker> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`pdf.js's worker: ${response.status}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (hex(await crypto.subtle.digest('SHA-256', bytes)) !== sha256) {
+    throw new Error("pdf.js's worker is not the file it pins (SHA-256).");
+  }
   const source = URL.createObjectURL(
-    new Blob([await response.text()], { type: 'text/javascript' }),
+    new Blob([bytes], { type: 'text/javascript' }),
   );
   return new Worker(source);
 }
@@ -60,7 +71,7 @@ export function loadPdfJs(): Promise<PdfJs> {
       /* webpackIgnore: true */ /* turbopackIgnore: true */ cdnConfig.pdfjs
         .module
     ),
-    workerOf(cdnConfig.pdfjs.worker),
+    workerOf(cdnConfig.pdfjs.worker, cdnConfig.pdfjs.workerSha256),
   ]).then(
     ([module, worker]: [{ default?: PdfJs } & Partial<PdfJs>, Worker]) => {
       // The ES module build gives the library as its default export.
