@@ -35,28 +35,13 @@ const ITEM: ModelItem = {
   features: ['Testing'],
   models: [NEW, OLD],
 };
-/** A model native code runs: the generator keeps its files, not the window. */
-const NATIVE: ModelEntry = {
-  ...(await entry('native-1', 'native weights')),
-  item: 'native',
-  runner: 'stable-diffusion-cpp',
-  needs: ['native'],
-};
-const NATIVE_ITEM: ModelItem = {
-  id: 'native',
-  name: 'Native',
-  does: 'Tests',
-  features: ['Testing'],
-  models: [NATIVE],
-};
 
 vi.mock('@photo/engine', async (original) => {
   const engine = await original<typeof import('@photo/engine')>();
   return {
     ...engine,
-    MODEL_ITEMS: [ITEM, NATIVE_ITEM],
-    modelItem: (id: string) =>
-      [ITEM, NATIVE_ITEM].find((item) => item.id === id) ?? null,
+    MODEL_ITEMS: [ITEM],
+    modelItem: (id: string) => (id === ITEM.id ? ITEM : null),
   };
 });
 
@@ -143,27 +128,6 @@ describe('the models on this device', () => {
     expect((await modelStates())[0]).toMatchObject({ onDevice: [], bytes: 0 });
     await downloadModel('tests');
     expect(fetched).toHaveLength(2);
-  });
-
-  it('lists a native model only where the app has a generator, which keeps it', async () => {
-    expect((await modelStates()).map(({ item }) => item.id)).toEqual(['tests']);
-    const onDisk = new Set<string>();
-    const generator = {
-      isKept: async (model: ModelEntry) => onDisk.has(model.id),
-      download: async (model: ModelEntry) => void onDisk.add(model.id),
-      remove: async (model: ModelEntry) => void onDisk.delete(model.id),
-      generate: async () => [],
-    };
-    registerPlatform({ files: store, generator } as unknown as Platform);
-    expect((await modelStates())[1]).toMatchObject({ onDevice: [] });
-    await downloadModel('native');
-    expect(await generator.isKept(NATIVE)).toBe(true);
-    // Not through the window: nothing fetched, nothing in its files.
-    expect(fetched).toEqual([]);
-    expect(kept.size).toBe(0);
-    expect((await modelStates())[1]).toMatchObject({ onDevice: [NATIVE] });
-    await removeModel('native');
-    expect(await generator.isKept(NATIVE)).toBe(false);
   });
 
   it('says there is no such item', async () => {

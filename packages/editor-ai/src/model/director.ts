@@ -542,11 +542,7 @@ const documentDeps: DocumentDeps = {
   // The editor's own ports (paper.js, a font's files, the render worker):
   // drawn on the document the caller sees (with what it proposed); the
   // edit that uses what they make is applied as any other.
-  // The generator's steps are the call's progress.
-  ports: (context, photoId) =>
-    photoPorts(photoId, {
-      progress: (done, total) => context.progress(done, total, 'Generating'),
-    }),
+  ports: (_context, photoId) => photoPorts(photoId),
   // Auto Sync is the window's setting: the person is told when it changes.
   autoSync: () => autoSync(),
   setAutoSync(context, sync) {
