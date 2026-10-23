@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { applySvgFilter, readSvgFilter } from '../../src';
+import { svgFilterFloats } from '../../src/filters/svg-filter';
 
 const W = 20;
 const H = 10;
@@ -195,5 +196,36 @@ describe('SVG filters', () => {
     );
     expect(at(done, 3, 3)).toEqual([255, 255, 255, 255]);
     expect(at(done, 8, 3)).toEqual([0, 0, 0, 255]);
+  });
+
+  it('works on premultiplied floats too, unrounded, as the bytes round it', () => {
+    const markup =
+      '<feGaussianBlur stdDeviation="1.5"/><feColorMatrix type="saturate" values="0.4"/>';
+    const bytes = picture([200, 60, 30, 255], {
+      x: 4,
+      y: 2,
+      width: 8,
+      height: 5,
+    });
+    const floats = new Float32Array(bytes.length);
+    for (let i = 0; i < bytes.length; i += 4) {
+      const a = bytes[i + 3] / 255;
+      floats[i + 3] = a;
+      for (let c = 0; c < 3; c++) floats[i + c] = (bytes[i + c] / 255) * a;
+    }
+    const exact = svgFilterFloats(floats, W, H, markup, { scale: 1 });
+    expect(exact).not.toBeNull();
+    const rounded = run(bytes, markup);
+    for (let i = 0; i < rounded.length; i += 4) {
+      const a = exact?.[i + 3] ?? 0;
+      expect(rounded[i + 3]).toBe(Math.round(a * 255));
+      if (a <= 0) continue;
+      for (let c = 0; c < 3; c++) {
+        expect(rounded[i + c]).toBe(
+          Math.round(((exact?.[i + c] ?? 0) / a) * 255),
+        );
+      }
+    }
+    expect(svgFilterFloats(floats, W, H, '<g/>', { scale: 1 })).toBeNull();
   });
 });

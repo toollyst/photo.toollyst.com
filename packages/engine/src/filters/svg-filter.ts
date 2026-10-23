@@ -1119,6 +1119,32 @@ export function readSvgFilter(markup: string): XmlElement | null {
 }
 
 /**
+ * `source` (RGBA floats, `width` × `height`, color premultiplied, 0–1 in
+ * sRGB) with the SVG filter of `markup` on it, the same way: a new
+ * picture, or null when `markup` holds no filter.
+ */
+export function svgFilterFloats(
+  source: Float32Array,
+  width: number,
+  height: number,
+  markup: string,
+  space: FilterSpace,
+): Float32Array | null {
+  const filter = readSvgFilter(markup);
+  if (!filter || !(space.scale > 0)) return null;
+  return runFilter(
+    filter,
+    { data: source, linear: false },
+    { width, height },
+    {
+      scale: space.scale,
+      originX: space.originX ?? 0,
+      originY: space.originY ?? 0,
+    },
+  ).data;
+}
+
+/**
  * `pixels` (RGBA bytes, `width` × `height`) with the SVG filter of
  * `markup` on them; the same pixels when it holds no filter.
  */
@@ -1129,24 +1155,14 @@ export function applySvgFilter(
   markup: string,
   space: FilterSpace,
 ): Uint8ClampedArray {
-  const filter = readSvgFilter(markup);
-  if (!filter || !(space.scale > 0)) return pixels;
   const source = new Float32Array(pixels.length);
   for (let i = 0; i < pixels.length; i += 4) {
     const a = pixels[i + 3] / 255;
     source[i + 3] = a;
     for (let c = 0; c < 3; c++) source[i + c] = (pixels[i + c] / 255) * a;
   }
-  const result = runFilter(
-    filter,
-    { data: source, linear: false },
-    { width, height },
-    {
-      scale: space.scale,
-      originX: space.originX ?? 0,
-      originY: space.originY ?? 0,
-    },
-  ).data;
+  const result = svgFilterFloats(source, width, height, markup, space);
+  if (!result) return pixels;
   const out = new Uint8ClampedArray(pixels.length);
   for (let i = 0; i < out.length; i += 4) {
     const a = result[i + 3];
