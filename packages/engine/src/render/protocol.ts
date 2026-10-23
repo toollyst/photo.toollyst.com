@@ -56,9 +56,15 @@ export type StepJob = {
 /**
  * What Subject or Color looks at, when not the area's picture: a layer's
  * steps drawn alone (`jobs`), the photo's first steps (`under`), or, in a
- * layer's live mask, what that layer draws (`own`: `liveAreaDraw`).
+ * layer's live mask, what that layer draws (`own`) or another layer drawn
+ * alone as the step carries it (`clip`, its id: `liveAreaDraw`).
  */
-export type SampledJob = { jobs?: StepJob[]; under?: StepJob[]; own?: true };
+export type SampledJob = {
+  jobs?: StepJob[];
+  under?: StepJob[];
+  own?: true;
+  clip?: string;
+};
 
 /** A shape or change that looks at the picture, with what it looks at as steps. */
 type Looking<T> = T extends unknown
@@ -82,7 +88,8 @@ export type AreaShapeJob =
       tolerance: number;
       contiguous: boolean;
     } & SampledJob)
-  | { kind: 'layer'; jobs: StepJob[] }
+  /** A layer's shape: its steps drawn alone, or, in a live mask, the layer the step carries (`clip`). */
+  | { kind: 'layer'; jobs: StepJob[]; clip?: string }
   | {
       kind: 'calc';
       source: AreaDraw;

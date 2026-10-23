@@ -123,10 +123,12 @@ export async function computeStep(
                 props as unknown as MaskValues,
                 current,
                 status,
-                // What a layer that draws something drew, alone.
+                // What a layer that draws something drew, alone; whose
+                // mask it is, so a live area's shapes sampled from it
+                // don't read it as another layer.
                 spec.overlay
                   ? { ...sources, own: out, self: step.id }
-                  : sources,
+                  : { ...sources, self: step.id },
               )
             : null;
         if (mask && Number(props.maskDecontaminate) > 0) {

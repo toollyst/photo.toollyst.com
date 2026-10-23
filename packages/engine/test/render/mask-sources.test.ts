@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { gpuMaskOf } from '../../src/render/gpu/mask';
 import type { Picture } from '../../src/render/gpu/picture';
@@ -26,6 +26,17 @@ const values = (change: Partial<MaskValues>): MaskValues => ({
 });
 
 const size = { width: 4, height: 3 };
+
+/** A canvas that draws nothing: enough to reach what a mask reads. */
+class Blank {
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {}
+  getContext() {
+    return new Proxy({}, { get: () => () => {} });
+  }
+}
 const nothing = async () => null;
 const noPixels = (): Promise<ImageBitmap> => {
   throw new Error('not read');
@@ -63,4 +74,87 @@ describe('a mask whose source is missing', () => {
       ).rejects.toThrow(/missing/);
     });
   }
+});
+
+describe('a live area that reads another layer (RT-44)', () => {
+  beforeEach(() => vi.stubGlobal('OffscreenCanvas', Blank));
+  afterEach(() => vi.unstubAllGlobals());
+
+  const seen = {} as ImageBitmap;
+  const sources = { clip: nothing, asset: nothing, seen, self: 'me' };
+
+  it('draws a layer’s shape alone, an error when that layer is gone', async () => {
+    const area = {
+      parts: [{ op: 'add', shape: { kind: 'layer', id: 'gone' } }],
+      feather: 0,
+      invert: false,
+    };
+    await expect(
+      maskShape(
+        values({ mask: 'area', maskSelection: area as never }),
+        size,
+        noPixels,
+        () => {},
+        sources,
+      ),
+    ).rejects.toThrow(/missing/);
+  });
+
+  it('draws a layer’s shape alone on the GPU, an error when that layer is gone', async () => {
+    const area = {
+      parts: [{ op: 'add', shape: { kind: 'layer', id: 'gone' } }],
+      feather: 0,
+      invert: false,
+    };
+    await expect(
+      gpuMaskOf(
+        {} as GPUDevice,
+        values({ mask: 'area', maskSelection: area as never }),
+        { width: 4, height: 3 } as Picture,
+        () => {},
+        sources,
+      ),
+    ).rejects.toThrow(/missing/);
+  });
+
+  it('is an error when it has no area', async () => {
+    await expect(
+      maskShape(
+        values({ mask: 'area', maskSelection: null }),
+        size,
+        noPixels,
+        () => {},
+        sources,
+      ),
+    ).rejects.toThrow(/missing/);
+  });
+
+  it('looks at the layer a shape was sampled from, an error when it is gone', async () => {
+    const area = {
+      parts: [
+        {
+          op: 'add',
+          shape: {
+            kind: 'color',
+            x: 0.5,
+            y: 0.5,
+            tolerance: 10,
+            contiguous: false,
+            from: 'gone',
+          },
+        },
+      ],
+      feather: 0,
+      invert: false,
+    };
+    await expect(
+      maskShape(
+        values({ mask: 'area', maskSelection: area as never }),
+        size,
+        noPixels,
+        () => {},
+        sources,
+      ),
+    ).rejects.toThrow(/missing/);
+  });
 });

@@ -552,6 +552,36 @@ function modifyOf(raw: Record<string, unknown>): AreaModify | null {
   }
 }
 
+/**
+ * The layers an area draws (a layer's shape) or looks at (where a shape or
+ * change was sampled, `from`), earlier selections and calculations in it
+ * too: what a live mask of it reads (`layerReads`).
+ */
+export function areaLayerIds(area: Area | null | undefined): string[] {
+  if (!area) return [];
+  const from = (value: object) => {
+    const id = (value as Sampled).from;
+    return id ? [id] : [];
+  };
+  const ids = [
+    ...area.parts.flatMap(({ shape }) => {
+      switch (shape.kind) {
+        case 'layer':
+          return [shape.id];
+        case 'area':
+        case 'moved':
+          return areaLayerIds(shape.area);
+        case 'calc':
+          return [...areaLayerIds(shape.source), ...areaLayerIds(shape.onto)];
+        default:
+          return from(shape);
+      }
+    }),
+    ...(area.modify ?? []).flatMap(from),
+  ];
+  return [...new Set(ids)];
+}
+
 /** The assets an area draws, earlier selections and calculations in it too. */
 export function areaAssets(area: Area | null | undefined): string[] {
   if (!area) return [];

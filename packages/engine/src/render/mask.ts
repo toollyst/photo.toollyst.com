@@ -65,6 +65,7 @@ export type MaskSources = {
  */
 export const MISSING_LAYER = 'The layer this mask clips by is missing.';
 export const MISSING_PIXELS = 'This mask’s pixels are missing.';
+export const MISSING_AREA = 'This mask’s area is missing.';
 
 const NO_SOURCES: MaskSources = {
   clip: async () => null,
@@ -137,12 +138,14 @@ export async function maskShape(
     from = pixels;
   }
   // A live area: drawn over the layer's own input, as Lightroom's masks,
-  // its shapes sampled from the layer looking at what the layer draws.
+  // its shapes sampled from the layer looking at what the layer draws, and
+  // other layers drawn alone (`sources.clip`). One without shapes is an
+  // error, never a mask that shows the layer everywhere.
   const live =
     values.mask === 'area' && values.maskSelection
       ? liveAreaDraw(values.maskSelection, sources.self)
       : null;
-  if (values.mask === 'area' && !live) return null;
+  if (values.mask === 'area' && !live) throw new Error(MISSING_AREA);
   let [canvas, context] = createCanvas(width, height);
 
   switch (values.mask) {
@@ -172,6 +175,7 @@ export async function maskShape(
         layer: async () => null,
         under: (_jobs, use) => use(seen),
         own: sources.own,
+        clip: sources.clip,
         status,
       });
       break;
