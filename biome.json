@@ -139,7 +139,8 @@
                 "deniedGlobals": {
                   "localStorage": "The editor knows no browser storage: use settings() or files() from shared/platform.",
                   "sessionStorage": "The editor knows no browser storage: use settings() or files() from shared/platform.",
-                  "indexedDB": "The editor knows no browser storage: use settings() or files() from shared/platform."
+                  "indexedDB": "The editor knows no browser storage: use settings() or files() from shared/platform.",
+                  "caches": "The editor knows no browser storage: use settings() or files() from shared/platform."
                 }
               }
             }
@@ -406,7 +407,8 @@
                 "deniedGlobals": {
                   "localStorage": "The editor knows no browser storage: use settings() or files() from shared/platform.",
                   "sessionStorage": "The editor knows no browser storage: use settings() or files() from shared/platform.",
-                  "indexedDB": "The editor knows no browser storage: use settings() or files() from shared/platform."
+                  "indexedDB": "The editor knows no browser storage: use settings() or files() from shared/platform.",
+                  "caches": "The editor knows no browser storage: use settings() or files() from shared/platform."
                 }
               }
             }
@@ -792,6 +794,58 @@
                       "!**/shared/**"
                     ],
                     "message": "FSD layers import downward only (AGENTS.md): a widget imports its own segments (./, ../ui, ../model, ../lib) and features, entities, shared, never another widget or a page."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/editor-ai/src/lib/**",
+        "packages/editor-ai/src/model/**",
+        "packages/editor-ai/src/ui/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "A panel knows no router: links and images come from the host (@photo/editor/host)."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "A panel is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/editor-*", "@photo/editor-*/**"],
+                    "message": "Panels never import each other: what two panels share lives in @photo/editor, and a panel hands over through its workspace-layout functions."
+                  },
+                  {
+                    "group": [
+                      "@photo/platform-web",
+                      "@photo/platform-memory",
+                      "@photo/platform-desktop",
+                      "@photo/distribution-*",
+                      "@photo/site",
+                      "@photo/site/**"
+                    ],
+                    "message": "A panel builds on @photo/editor's public API; the distribution picks implementations and registers the panel."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../ui/**",
+                      "!../model/**",
+                      "!../lib/**"
+                    ],
+                    "message": "The AI panel is one slice (AGENTS.md): its segments import each other (./, ../ui, ../model, ../lib), never the panel's entry (panel.ts, index.ts) or anything above it."
                   }
                 ]
               }

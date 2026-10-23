@@ -11,7 +11,15 @@ or {
   `window.localStorage`,
   `window.sessionStorage`,
   `globalThis.localStorage`,
-  `globalThis.sessionStorage`
+  `globalThis.sessionStorage`,
+  `self.localStorage`,
+  `self.sessionStorage`,
+  `window.indexedDB`,
+  `self.indexedDB`,
+  `globalThis.indexedDB`,
+  `window.caches`,
+  `self.caches`,
+  `globalThis.caches`
 } as $use where {
-  register_diagnostic(span=$use, message="The editor knows no browser storage, share sheet or clipboard: use settings(), files(), saver() or clipboard() from shared/platform.", severity="error")
+  register_diagnostic(span=$use, message="The editor knows no browser storage, cache, share sheet or clipboard: use settings(), files(), saver() or clipboard() from shared/platform.", severity="error")
 }
