@@ -2,6 +2,7 @@
 
 import {
   cn,
+  PhoneSheet,
   type Photo,
   runLayerAction,
   usePhotoStore,
@@ -25,7 +26,6 @@ import type { ReactNode } from 'react';
 
 import { useBeginner } from '../../../shared/model/beginner';
 import { GLASS } from '../../../shared/ui/glass';
-import { PhoneSheet } from '../../../shared/ui/phone-sheet';
 import type { StackRow } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';
 

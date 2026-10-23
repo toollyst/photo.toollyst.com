@@ -432,6 +432,8 @@ export {
   SettingsRow,
   type SettingsSection,
 } from './shared/settings';
+// A sheet from the bottom of a phone, for what floats on a larger screen.
+export { PhoneSheet } from './shared/ui/phone-sheet';
 // What the photo offers now (doc's featuresFor) and running one by id.
 export {
   type FeatureId,

@@ -7,6 +7,7 @@ import {
   holdingLeave,
   type ImageFormat,
   msg,
+  PhoneSheet,
   SAVE_FOR,
   type SaveFor,
   saveProject,
@@ -31,8 +32,6 @@ import {
 } from '@photo/ui/components/toggle-group';
 import { CopyIcon, DownloadIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-
-import { PhoneSheet } from '../../../shared/ui/phone-sheet';
 
 type Format = ImageFormat | 'pdf' | 'psd' | 'project';
 

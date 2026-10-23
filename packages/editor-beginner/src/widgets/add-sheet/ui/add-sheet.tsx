@@ -1,6 +1,6 @@
 'use client';
 
-import { useIsPhone, useT } from '@photo/editor';
+import { PhoneSheet, useIsPhone, useT } from '@photo/editor';
 import { ensureFont, fontFamilyOf } from '@photo/engine';
 import {
   Tabs,
@@ -17,7 +17,6 @@ import {
 } from '../../../features/add-items';
 import { useBeginner } from '../../../shared/model/beginner';
 import { FloatingSheet } from '../../../shared/ui/floating-sheet';
-import { PhoneSheet } from '../../../shared/ui/phone-sheet';
 
 function Tile({ item, photoId }: { item: AddItem; photoId: string }) {
   const t = useT();

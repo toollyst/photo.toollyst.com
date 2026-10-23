@@ -1,9 +1,8 @@
 'use client';
 
-import { type Photo, useIsPhone } from '@photo/editor';
+import { PhoneSheet, type Photo, useIsPhone } from '@photo/editor';
 
 import { useBeginner } from '../../../shared/model/beginner';
-import { PhoneSheet } from '../../../shared/ui/phone-sheet';
 import { useSettingsForm } from './settings-form';
 
 /** On a phone, every setting of what is selected in a sheet from the bottom. */

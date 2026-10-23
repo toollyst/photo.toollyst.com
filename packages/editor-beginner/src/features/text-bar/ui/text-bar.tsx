@@ -10,6 +10,7 @@ import {
 import {
   cn,
   msg,
+  PhoneSheet,
   type Photo,
   useIsPhone,
   usePhotoStore,
@@ -34,7 +35,6 @@ import {
   Swatch,
 } from '../../../shared/ui/glass';
 import { MoreMenu } from '../../../shared/ui/more-menu';
-import { PhoneSheet } from '../../../shared/ui/phone-sheet';
 
 /** The six fonts to pick from, each shown with a word in it. */
 const FONTS = [

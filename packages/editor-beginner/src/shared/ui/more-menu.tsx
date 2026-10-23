@@ -6,6 +6,7 @@ import {
   LAYER_KEYS,
   layerFrame,
   msg,
+  PhoneSheet,
   type Photo,
   pictureAspect,
   runLayerAction,
@@ -44,7 +45,6 @@ import { type ReactNode, useState } from 'react';
 
 import { useBeginner } from '../model/beginner';
 import { BarTile } from './glass';
-import { PhoneSheet } from './phone-sheet';
 
 const ALIGN: {
   how: Alignment;
