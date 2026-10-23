@@ -1,5 +1,5 @@
 import { blendColors } from '../core/blend-modes';
-import { fieldAt } from '../core/gradient-field';
+import { fieldAt, type GradientField } from '../core/gradient-field';
 import { type NoiseGradient, noiseRamp } from '../core/noise-gradient';
 import {
   type GradientStop,
@@ -151,31 +151,27 @@ function fillOf(paint: Paint, width: number, height: number): Surface {
   return out;
 }
 
-/** A gradient over a `width` × `height` window across `box`. */
-function gradientPaint(
+/**
+ * A gradient over `field` on a `width` × `height` surface, each pixel
+ * center's place along it (`fieldAt`): its stops' colors mixed straight
+ * (`paintAt`), or a noise gradient's 256 colors (`ramp`) read between
+ * them; `reverse` runs it end to start. What the GPU's `gradientPicture`
+ * gives.
+ */
+export function exactGradient(
   width: number,
   height: number,
-  box: { x: number; y: number; width: number; height: number },
-  gradient: Pick<GradientStyle, 'style' | 'angle' | 'scale' | 'reverse'> & {
-    from: string;
-    to: string;
-    stops?: GradientStop[];
-    noise?: NoiseGradient;
-  },
+  field: GradientField,
+  colors: { stops: readonly GradientStop[] } | { ramp: Uint8ClampedArray },
+  reverse = false,
 ): Surface {
-  const field = styleGradientField(box, gradient);
-  const ramp = gradient.noise ? noiseRamp(gradient.noise) : null;
-  const stops = paintStopValues(
-    gradient.stops ?? [
-      { at: 0, color: gradient.from },
-      { at: 1, color: gradient.to },
-    ],
-  );
+  const ramp = 'ramp' in colors ? colors.ramp : null;
+  const stops = paintStopValues('stops' in colors ? colors.stops : []);
   const out = blank(width, height);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       let t = fieldAt(field, x + 0.5, y + 0.5);
-      if (gradient.reverse) t = 1 - t;
+      if (reverse) t = 1 - t;
       const at = (y * width + x) * 4;
       if (!ramp) {
         out.data.set(paintAt(stops, t), at);
@@ -194,28 +190,57 @@ function gradientPaint(
   return out;
 }
 
-/** A built-in pattern over a window, its tile mixed between texels by how much shows. */
-function patternPaint(
+/** A gradient over a `width` × `height` window across `box`. */
+function gradientPaint(
   width: number,
   height: number,
-  pattern: PatternName,
-  side: number,
-  angle: number,
-  origin: { x: number; y: number },
-  color: string,
-  background: string,
+  box: { x: number; y: number; width: number; height: number },
+  gradient: Pick<GradientStyle, 'style' | 'angle' | 'scale' | 'reverse'> & {
+    from: string;
+    to: string;
+    stops?: GradientStop[];
+    noise?: NoiseGradient;
+  },
 ): Surface {
-  const tile = patternTile(pattern, side, color, background);
-  const { a, b, c, d, e, f } = patternPlace(side, angle, origin, tile.width);
+  return exactGradient(
+    width,
+    height,
+    styleGradientField(box, gradient),
+    gradient.noise
+      ? { ramp: noiseRamp(gradient.noise) }
+      : {
+          stops: gradient.stops ?? [
+            { at: 0, color: gradient.from },
+            { at: 1, color: gradient.to },
+          ],
+        },
+    gradient.reverse,
+  );
+}
+
+/**
+ * `tile` (straight RGBA, 0–255 or 0–1 as `range` says) repeated over a
+ * `width` × `height` surface, each pixel center read from its `place` on
+ * the tile (`patternPlace`) between texels, mixed by how much shows: what
+ * the GPU's `patternPicture` gives.
+ */
+export function exactPattern(
+  width: number,
+  height: number,
+  tile: { width: number; height: number; data: ArrayLike<number> },
+  place: { a: number; b: number; c: number; d: number; e: number; f: number },
+  range = 255,
+): Surface {
+  const { a, b, c, d, e, f } = place;
   const texel = (i: number, j: number) => {
     const x = ((i % tile.width) + tile.width) % tile.width;
     const y = ((j % tile.height) + tile.height) % tile.height;
     const at = (y * tile.width + x) * 4;
-    const alpha = tile.data[at + 3] / 255;
+    const alpha = tile.data[at + 3] / range;
     return [
-      (tile.data[at] / 255) * alpha,
-      (tile.data[at + 1] / 255) * alpha,
-      (tile.data[at + 2] / 255) * alpha,
+      (tile.data[at] / range) * alpha,
+      (tile.data[at + 1] / range) * alpha,
+      (tile.data[at + 2] / range) * alpha,
       alpha,
     ];
   };
@@ -250,6 +275,26 @@ function patternPaint(
     }
   }
   return out;
+}
+
+/** A built-in pattern over a window, its tile mixed between texels by how much shows. */
+function patternPaint(
+  width: number,
+  height: number,
+  pattern: PatternName,
+  side: number,
+  angle: number,
+  origin: { x: number; y: number },
+  color: string,
+  background: string,
+): Surface {
+  const tile = patternTile(pattern, side, color, background);
+  return exactPattern(
+    width,
+    height,
+    tile,
+    patternPlace(side, angle, origin, tile.width),
+  );
 }
 
 /** The part of `surface` in `area`, or `surface` put in a bigger clear one at (`x`, `y`). */

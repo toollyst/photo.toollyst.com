@@ -8,6 +8,7 @@ import { blendPictures } from './blend';
 import { drawnBoxOf } from './bounds';
 import { compositePictures } from './composite';
 import { type GatherPass, runGatherPass, windowOf } from './gather';
+import { gradientPicture, patternPicture } from './paint';
 import { type PixelPass, runPixelPass } from './pass';
 import {
   closePicture,
@@ -15,7 +16,7 @@ import {
   type PictureBox,
   pictureOfFloats,
 } from './picture';
-import { styleMasks, WGSL_PAINT_AT } from './style-masks';
+import { styleMasks } from './style-masks';
 
 /*
  * Worker only. A layer's style on the GPU (`render/style.ts` draws it in 8
@@ -85,97 +86,6 @@ fn pixel(p: vec2i) -> vec4f {
 `,
 };
 
-/**
- * A gradient over the picture, sampled at pixel centers as `fieldAt` places
- * them (`shape`: 0 linear, 1 radial, 2 reflected, 3 angle, 4 diamond): its
- * colors from `count` stops in `table`, or a noise gradient's 256 (`ramp`),
- * read between them.
- */
-const GRADIENT: GatherPass = {
-  name: 'style gradient',
-  inputs: 0,
-  values: [
-    'shape',
-    'cx',
-    'cy',
-    'cos',
-    'sin',
-    'direction',
-    'length',
-    'reverse',
-    'count',
-    'ramp',
-  ],
-  table: true,
-  code: /* wgsl */ `
-${WGSL_PAINT_AT}
-const TWO_PI = 6.283185307179586;
-fn along(x: f32, y: f32) -> f32 {
-  let dx = x - values.cx;
-  let dy = y - values.cy;
-  let shape = u32(values.shape);
-  if (shape == 3u) {
-    let turn = atan2(dy, dx) - values.direction;
-    return ((turn % TWO_PI) + TWO_PI) % TWO_PI / TWO_PI;
-  }
-  let on = dx * values.cos + dy * values.sin;
-  let length = max(1e-6, values.length);
-  if (shape == 1u) { return min(1.0, sqrt(dx * dx + dy * dy) / length); }
-  if (shape == 0u) { return clamp((on / length + 1.0) / 2.0, 0.0, 1.0); }
-  if (shape == 2u) { return min(1.0, abs(on) / length); }
-  let across = -dx * values.sin + dy * values.cos;
-  return min(1.0, (abs(on) + abs(across)) / length);
-}
-fn pixel(p: vec2i) -> vec4f {
-  var t = along(f32(p.x) + 0.5, f32(p.y) + 0.5);
-  if (values.reverse > 0.5) { t = 1.0 - t; }
-  if (values.ramp < 0.5) { return paint_at(t, 0u, u32(values.count)); }
-  let at = t * 255.0;
-  let i = u32(min(254.0, floor(at)));
-  let f = at - f32(i);
-  let a = vec4f(table[i * 4u], table[i * 4u + 1u], table[i * 4u + 2u], table[i * 4u + 3u]);
-  let j = i + 1u;
-  let b = vec4f(table[j * 4u], table[j * 4u + 1u], table[j * 4u + 2u], table[j * 4u + 3u]);
-  return a + (b - a) * f;
-}
-`,
-};
-
-/**
- * A tile (input 0) repeated over the picture: each pixel center's place on
- * it (`a`…`f`, `patternPlace`), its four nearest texels mixed by how much
- * shows (as a canvas pattern is filtered).
- */
-const PATTERN: GatherPass = {
-  name: 'style pattern',
-  inputs: 1,
-  values: ['a', 'b', 'c', 'd', 'e', 'f'],
-  code: /* wgsl */ `
-fn texel(i: i32, j: i32) -> vec4f {
-  let size = vec2i(textureDimensions(input0));
-  let c = load0(vec2i(((i % size.x) + size.x) % size.x, ((j % size.y) + size.y) % size.y));
-  return vec4f(c.rgb * c.a, c.a);
-}
-fn pixel(p: vec2i) -> vec4f {
-  let x = f32(p.x) + 0.5;
-  let y = f32(p.y) + 0.5;
-  let u = values.a * x + values.c * y + values.e - 0.5;
-  let v = values.b * x + values.d * y + values.f - 0.5;
-  let i = floor(u);
-  let j = floor(v);
-  let fu = u - i;
-  let fv = v - j;
-  let x0 = i32(i);
-  let y0 = i32(j);
-  let top = mix(texel(x0, y0), texel(x0 + 1, y0), fu);
-  let bottom = mix(texel(x0, y0 + 1), texel(x0 + 1, y0 + 1), fu);
-  let c = mix(top, bottom, fv);
-  if (c.a <= 0.0) { return vec4f(0.0); }
-  return vec4f(c.rgb / c.a, c.a);
-}
-`,
-};
-
 /** Where nothing was drawn (`cover`, input 1, clear) nothing shows. */
 const COVERED: GatherPass = {
   name: 'style covered',
@@ -188,14 +98,6 @@ fn pixel(p: vec2i) -> vec4f {
 }
 `,
 };
-
-const SHAPES: readonly GradientStyle['style'][] = [
-  'linear',
-  'radial',
-  'reflected',
-  'angle',
-  'diamond',
-];
 
 type Window = PictureBox;
 
@@ -291,30 +193,22 @@ export async function styledPicture(
     },
   ) => {
     const field = styleGradientField(inArea, gradient);
-    const ramp = gradient.noise ? noiseRamp(gradient.noise) : null;
-    const table = ramp
-      ? Float32Array.from(ramp, (v) => v / 255)
-      : paintStopValues(
-          gradient.stops ?? [
-            { at: 0, color: gradient.from },
-            { at: 1, color: gradient.to },
-          ],
-        );
-    return sized(
-      GRADIENT,
-      {
-        shape: Math.max(0, SHAPES.indexOf(gradient.style)),
-        cx: field.cx,
-        cy: field.cy,
-        cos: Math.cos(field.direction),
-        sin: Math.sin(field.direction),
-        direction: field.direction,
-        length: field.length,
-        reverse: gradient.reverse ? 1 : 0,
-        count: ramp ? 256 : table.length / 5,
-        ramp: ramp ? 1 : 0,
-      },
-      table,
+    return keep(
+      gradientPicture(
+        device,
+        area.width,
+        area.height,
+        field,
+        gradient.noise
+          ? { ramp: noiseRamp(gradient.noise) }
+          : {
+              stops: gradient.stops ?? [
+                { at: 0, color: gradient.from },
+                { at: 1, color: gradient.to },
+              ],
+            },
+        gradient.reverse,
+      ),
     );
   };
   /** A built-in pattern over the window, from the picture's corner. */
@@ -341,14 +235,7 @@ export async function styledPicture(
       tile.width,
     );
     return keep(
-      runGatherPass(
-        device,
-        PATTERN,
-        [tilePicture],
-        area.width,
-        area.height,
-        place,
-      ),
+      patternPicture(device, tilePicture, place, area.width, area.height),
     );
   };
 
