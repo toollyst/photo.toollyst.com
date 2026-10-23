@@ -1,4 +1,3 @@
-export { migratePhotoHistory } from './lib/migrate-history';
 export { cullLibraryPhotos, readForCulling } from './model/culling';
 export {
   applyPresetTo,

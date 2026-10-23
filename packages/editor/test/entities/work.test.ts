@@ -1,8 +1,7 @@
-import { DOCUMENT_VERSION, NO_INFO, readDocument } from '@photo/doc';
+import { NO_INFO } from '@photo/doc';
 import { describe, expect, it } from 'vitest';
 
 import { workAssets, workRefs } from '../../src/entities/work/lib/assets';
-import { workFromHistory } from '../../src/entities/work/lib/from-history';
 import { byEdited, readWorkRecord } from '../../src/entities/work/lib/record';
 import { thumbSize } from '../../src/entities/work/lib/thumbnail';
 import { agoOf, editedText, whenText } from '../../src/entities/work/lib/when';
@@ -197,73 +196,6 @@ describe('what a work keeps of its assets', () => {
     expect(
       workRefs({ ...RECORD, source: { kind: 'canvas', background: null } }),
     ).toEqual(['ref-2']);
-  });
-});
-
-describe('the old photo history, as works', () => {
-  const meta = {
-    version: 2,
-    id: 'photo-1',
-    name: 'beach.jpg',
-    steps: [
-      {
-        id: 'step-1',
-        toolId: 'layer:adjust',
-        values: { brightness: 10 },
-        enabled: true,
-      },
-    ],
-    groups: {},
-    selection: { kind: 'step', stepId: 'step-1' },
-    createdAt: 10,
-    updatedAt: 20,
-    source: { type: 'image/jpeg', width: 4000, height: 2000 },
-    output: { type: 'image/jpeg', width: 4000, height: 2000 },
-    assets: ['asset-1'],
-  };
-
-  it('keeps the settings, and refers to the photo instead of a copy', () => {
-    const work = workFromHistory(meta);
-    expect(work?.record).toMatchObject({
-      id: 'photo-1',
-      name: 'beach.jpg',
-      createdAt: 10,
-      updatedAt: 20,
-      width: 4000,
-      height: 2000,
-      editedBy: null,
-      assets: ['asset-1'],
-      linked: {},
-      // Picked again when it opens: the history's copy is not kept.
-      source: { kind: 'file', ref: null, name: 'beach.jpg', size: null },
-      thumb: { width: 176, height: 88 },
-    });
-    expect(work?.thumbFile).toBe('output-thumb');
-    expect(work?.document.version).toBe(DOCUMENT_VERSION);
-    expect(readDocument(work?.document).steps).toEqual(meta.steps);
-    expect(readDocument(work?.document).selection).toEqual(meta.selection);
-  });
-
-  it('reads the first version, whose steps called their values params', () => {
-    const work = workFromHistory({
-      ...meta,
-      version: 1,
-      steps: [
-        { id: 'a', toolId: 'layer:blur', params: { amount: 3 }, enabled: true },
-      ],
-      output: null,
-    });
-    expect(work?.document.steps).toEqual([
-      { id: 'a', toolId: 'layer:blur', values: { amount: 3 }, enabled: true },
-    ]);
-    expect(work?.thumbFile).toBe('source-thumb');
-  });
-
-  it('skips what it can’t read', () => {
-    expect(workFromHistory(null)).toBeNull();
-    expect(workFromHistory({ ...meta, version: 3 })).toBeNull();
-    expect(workFromHistory({ ...meta, source: null })).toBeNull();
-    expect(workFromHistory({ ...meta, steps: [{ id: 1 }] })).toBeNull();
   });
 });
 

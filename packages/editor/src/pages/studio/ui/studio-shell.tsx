@@ -5,7 +5,6 @@ import { getTool } from '@photo/engine-tools';
 import { useEffect } from 'react';
 
 import { usePhotoStore } from '../../../entities/photo';
-import { loadWorks } from '../../../entities/work';
 import { downloadSvg } from '../../../features/download-image';
 import {
   FileDropArea,
@@ -22,7 +21,7 @@ import {
 } from '../../../features/send-feedback';
 import { importSwatches } from '../../../features/swatches';
 import { useUndoRedoShortcuts } from '../../../features/undo-redo';
-import { migratePhotoHistory, startWorkSync } from '../../../features/works';
+import { startWorkSync } from '../../../features/works';
 import { useT } from '../../../shared/i18n';
 import { startKeymap } from '../../../shared/keymap';
 import { cn } from '../../../shared/lib/utils';
@@ -92,12 +91,6 @@ export function StudioShell({
   useEffect(() => startCloseGuard(), []);
   // Each open photo's work is kept as it changes: Home's Recent.
   useEffect(() => startWorkSync(), []);
-  // The old photo history becomes works once, then Recent shows them.
-  useEffect(() => {
-    void migratePhotoHistory().then((made) => {
-      if (made) void loadWorks();
-    });
-  }, []);
 
   const activeId = usePhotoStore((s) => s.activeId);
 
