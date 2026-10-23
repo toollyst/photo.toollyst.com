@@ -35,6 +35,8 @@ export type TestClient = {
   ): Promise<BenchResult>;
   /** How far one layer's GPU result is from its 8-bit one (G3). */
   parity(kind: string, width: number, height: number): Promise<ParityResult>;
+  /** How far GPU blending is from 8-bit blending, case by case (G3). */
+  parityBlend(width: number, height: number): Promise<Record<string, number>>;
 };
 
 declare global {
@@ -74,5 +76,6 @@ export function installTestClient() {
     bench: (kind, width, height, runs, engine) =>
       renderEngine.bench(kind, width, height, runs, engine),
     parity: (kind, width, height) => renderEngine.parity(kind, width, height),
+    parityBlend: (width, height) => renderEngine.parityBlend(width, height),
   };
 }

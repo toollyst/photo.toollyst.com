@@ -20,6 +20,7 @@ type Hook = {
   __photoE2E: {
     layerKinds(): string[];
     parity(kind: string, width: number, height: number): Promise<Parity>;
+    parityBlend(width: number, height: number): Promise<Record<string, number>>;
   };
 };
 
@@ -45,5 +46,23 @@ test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
   for (const [kind, result] of ported) {
     expect(result.error, kind).toBeUndefined();
     expect(result.max, kind).toBeLessThanOrEqual(1);
+  }
+});
+
+test('the GPU engine blends layers as the 8-bit engine does (G3)', async ({
+  page,
+}) => {
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityBlend(512, 384),
+  );
+  // Every mode, at full and part opacity, masked or not, overlay or not,
+  // and the mask's path against the exact result at two opacities.
+  expect(Object.keys(apart)).toHaveLength(16 * 8 + 2);
+  for (const [blend, levels] of Object.entries(apart)) {
+    // Through a mask the 8-bit engine rounds three times (up to 2.6
+    // levels where little shows); there the exact result is the measure.
+    const masked = blend.includes(' masked') && !blend.startsWith('exact');
+    expect.soft(levels, blend).toBeLessThanOrEqual(masked ? 3 : 1);
   }
 });

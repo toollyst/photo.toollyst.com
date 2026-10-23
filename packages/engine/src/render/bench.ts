@@ -1,9 +1,12 @@
+import { BLEND_MODES } from '../core/blend-modes';
 import { getLayerSpec, type LayerKind } from '../layers';
 import { layerSchema } from '../layers/define';
 import { gpuRenderers } from '../layers/gpu-renderers';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
+import { blendOver } from './blend';
 import { createCanvas } from './canvas';
+import { blendPictures } from './gpu/blend';
 import { gpuDevice } from './gpu/device';
 import {
   closePicture,
@@ -207,4 +210,165 @@ export async function parityLayer(
     mean: Math.round((sum / bytes.length) * 1000) / 1000,
     over: over / bytes.length,
   };
+}
+
+/** A see-through layer for blending: colors across, alpha rising from the middle out. */
+function layerOf(width: number, height: number): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  const across = context.createLinearGradient(0, 0, width, 0);
+  across.addColorStop(0, '#ff2050');
+  across.addColorStop(0.5, '#30d0a0');
+  across.addColorStop(1, '#4060ff');
+  context.fillStyle = across;
+  context.fillRect(0, 0, width, height);
+  context.globalCompositeOperation = 'destination-in';
+  const reach = context.createRadialGradient(
+    width / 2,
+    height / 2,
+    0,
+    width / 2,
+    height / 2,
+    Math.max(width, height) / 2,
+  );
+  reach.addColorStop(0, 'rgb(0 0 0 / 0.2)');
+  reach.addColorStop(1, 'rgb(0 0 0 / 1)');
+  context.fillStyle = reach;
+  context.fillRect(0, 0, width, height);
+  return canvas.transferToImageBitmap();
+}
+
+/** A mask fading from hidden at the top to shown at the bottom. */
+function maskOf(width: number, height: number): OffscreenCanvas {
+  const [canvas, context] = createCanvas(width, height);
+  const down = context.createLinearGradient(0, 0, 0, height);
+  down.addColorStop(0, 'rgb(0 0 0 / 0)');
+  down.addColorStop(1, 'rgb(0 0 0 / 1)');
+  context.fillStyle = down;
+  context.fillRect(0, 0, width, height);
+  return canvas;
+}
+
+/** The largest difference, in levels of 255, between 8-bit RGBA and floats. */
+function apart(bytes: Uint8ClampedArray, floats: Float32Array) {
+  let max = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    // Where nothing shows, its color means nothing.
+    if (i % 4 !== 3 && bytes[i - (i % 4) + 3] === 0) continue;
+    const level = Math.min(255, Math.max(0, floats[i] * 255));
+    max = Math.max(max, Math.abs(level - bytes[i]));
+  }
+  return Math.round(max * 100) / 100;
+}
+
+/** The largest difference between two float pictures, in levels of 255. */
+function farthest(a: Float32Array, b: Float32Array) {
+  let max = 0;
+  for (let i = 0; i < a.length; i++) {
+    max = Math.max(max, Math.abs(a[i] - b[i]) * 255);
+  }
+  return Math.round(max * 100) / 100;
+}
+
+/**
+ * A Normal layer through a mask, worked out in floats from the same 8-bit
+ * pictures: what both engines should give. The 8-bit engine rounds three
+ * times on the way (the faded below, the masked layer, their sum), up to
+ * a few levels where little shows, so the mask is checked against this.
+ */
+function exactMasked(
+  below: ImageBitmap,
+  layer: ImageBitmap,
+  mask: OffscreenCanvas,
+  opacity: number,
+): Float32Array {
+  const { width, height } = below;
+  const read = (picture: ImageBitmap | OffscreenCanvas) => {
+    const [, context] = createCanvas(width, height);
+    context.drawImage(picture, 0, 0);
+    return context.getImageData(0, 0, width, height).data;
+  };
+  const b = read(below);
+  const l = read(layer);
+  const m = read(mask);
+  const out = new Float32Array(b.length);
+  for (let p = 0; p < b.length; p += 4) {
+    const k = (m[p + 3] / 255) * (opacity / 100);
+    const ba = (b[p + 3] / 255) * (1 - k);
+    const la = (l[p + 3] / 255) * k;
+    const a = ba + la;
+    for (let c = 0; c < 3; c++) {
+      out[p + c] =
+        a > 0 ? ((b[p + c] / 255) * ba + (l[p + c] / 255) * la) / a : 0;
+    }
+    out[p + 3] = a;
+  }
+  return out;
+}
+
+/**
+ * GPU blending against 8-bit blending (`blendOver`): every mode at full
+ * and part opacity, with and without a mask, as an overlay and not. Each
+ * case's largest difference in levels of 255; `exact masked …`, a Normal
+ * layer through the mask against the exact result.
+ */
+export async function parityBlend(
+  width: number,
+  height: number,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const below = pictureOf(width, height);
+  const layer = layerOf(width, height);
+  const mask = maskOf(width, height);
+  const belowPicture = pictureOfBitmap(device, below);
+  const layerPicture = pictureOfBitmap(device, layer);
+  const maskPicture = pictureOfBitmap(device, mask);
+  const [, context] = createCanvas(width, height);
+  const out: Record<string, number> = {};
+  try {
+    for (const { value: mode } of BLEND_MODES) {
+      for (const opacity of [100, 60]) {
+        for (const masked of [false, true]) {
+          for (const overlay of [false, true]) {
+            const copy = await createImageBitmap(layer);
+            const blended = blendOver(
+              below,
+              copy,
+              opacity,
+              mode,
+              overlay,
+              masked ? mask : null,
+            );
+            context.clearRect(0, 0, width, height);
+            context.drawImage(blended, 0, 0);
+            const bytes = context.getImageData(0, 0, width, height).data;
+            if (blended !== below) blended.close();
+            const result = blendPictures(
+              device,
+              belowPicture,
+              layerPicture,
+              opacity,
+              mode,
+              overlay,
+              masked ? maskPicture : null,
+            );
+            const floats = await floatsOf(device, result);
+            if (result !== layerPicture) closePicture(device, result);
+            out[
+              `${mode} ${opacity}${masked ? ' masked' : ''}${overlay ? ' overlay' : ''}`
+            ] = apart(bytes, floats);
+            if (masked && !overlay && mode === 'source-over') {
+              const exact = exactMasked(below, layer, mask, opacity);
+              out[`exact masked ${opacity}`] = farthest(exact, floats);
+            }
+          }
+        }
+      }
+    }
+  } finally {
+    for (const picture of [belowPicture, layerPicture, maskPicture]) {
+      closePicture(device, picture);
+    }
+    layer.close();
+  }
+  return out;
 }
