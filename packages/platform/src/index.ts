@@ -18,14 +18,6 @@ export type { AppCommand, AppMenu, MenuItemWithKey } from './app-menu';
 export type { DocumentFiles, DocumentPlace } from './document-files';
 export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
-export {
-  GENERATOR_KEEP_MAX,
-  type GenerateRequest,
-  type GeneratorFile,
-  type GeneratorModel,
-  type GeneratorState,
-  type ImageGenerator,
-} from './image-generator';
 export type { InstalledFont, LocalFonts } from './local-fonts';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
 export type { FoundPhoto, PhotoRef, PhotoSources } from './photo-sources';
@@ -52,6 +44,4 @@ export type Platform = {
   fonts?: import('./local-fonts').LocalFonts;
   /** A picture of the app's window: only an app that owns its window has one. */
   windowCapture?: import('./window-capture').WindowCapture;
-  /** Pictures made by a model on the device: only an app that runs native code. */
-  generator?: import('./image-generator').ImageGenerator;
 };

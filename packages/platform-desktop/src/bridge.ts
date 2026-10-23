@@ -2,9 +2,6 @@ import type {
   AgentFileData,
   AgentHost,
   AppCommand,
-  GenerateRequest,
-  GeneratorModel,
-  GeneratorState,
   MenuItemWithKey,
   WindowPicture,
 } from '@photo/platform';
@@ -52,8 +49,6 @@ export type DesktopBridge = {
   };
   /** Where the person's photos are on disk, to open them again. */
   photos: DesktopPhotos;
-  /** The picture generator the app runs (its downloads and its server). */
-  generator: DesktopGenerator;
   /**
    * Files the app was asked to open (File › Open, Finder, the Dock). The
    * app keeps them until the window listens.
@@ -63,25 +58,6 @@ export type DesktopBridge = {
   onMenuCommand(listener: (command: AppCommand) => void): () => void;
   /** The keys the menu bar's items show and answer, as the person bound them. */
   setMenuKeys(keys: Partial<Record<MenuItemWithKey, string | null>>): void;
-};
-
-/**
- * The generator in the main process: each download or picture asked for
- * by a number (`task`) the window picks, its progress sent back by it and
- * stopped by it.
- */
-export type DesktopGenerator = {
-  isKept(model: GeneratorModel): Promise<boolean>;
-  download(task: number, model: GeneratorModel): Promise<void>;
-  remove(model: GeneratorModel): Promise<void>;
-  generate(task: number, request: GenerateRequest): Promise<Uint8Array[]>;
-  cancel(task: number): void;
-  status(): Promise<GeneratorState>;
-  keepFor(ms: number): Promise<void>;
-  stop(): Promise<void>;
-  onProgress(
-    listener: (task: number, done: number, total: number) => void,
-  ): () => void;
 };
 
 /** A file as it crosses from the app to the window. */

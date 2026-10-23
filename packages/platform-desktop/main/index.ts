@@ -21,16 +21,6 @@ export {
   claudeDesktopPlaces,
   findClaudeDesktop,
 } from './claude-desktop';
-export {
-  createGeneratorHost,
-  type GeneratorHostOptions,
-  type NativeRuntime,
-  runtimeFor,
-  SD_CPP_RUNTIMES,
-  type ServerCommand,
-  unzip,
-} from './generator';
-export { GENERATOR_MODELS } from './generator-models';
 export { menuAccelerator, menuAccelerators } from './menu-keys';
 
 export function createDiskFiles(root: string): DesktopFiles {
