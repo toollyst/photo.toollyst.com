@@ -1,0 +1,26 @@
+{
+ "engine": "gpu",
+ "name": "gpu-32bit",
+ "date": "2026-10-23",
+ "browser": "chromium 153.0.8010.12",
+ "picture": "6000×4000",
+ "runs": 3,
+ "layers": [
+  {
+   "kind": "exposure",
+   "engine": "gpu",
+   "props": {
+    "exposure": 5,
+    "offset": 0.125,
+    "gamma": 3.2475
+   },
+   "ms": [
+    6,
+    6,
+    6
+   ],
+   "passthrough": false,
+   "median": 6
+  }
+ ]
+}

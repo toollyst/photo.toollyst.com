@@ -246,3 +246,6 @@ BENCH_NAME=gpu-32bit E2E_PORT=4187 pnpm test:e2e:bench   # 결과 파일 이름
   - 시간을 잰 81종의 중앙값이 레이어당 246 ms이고, 16 ms 안은 12종입니다.
   - 가장 느린 것: gallery 14.9초, median 13.8초, noise-reduction 10.4초, svg-filter 9.8초, presence 8.9초, sharpen 8.9초.
   - 35종은 다른 사진·에셋·모델·붓질이 있어야 일을 하므로 "nothing to do"입니다. 이것들은 그것을 채운 벤치로 따로 잽니다(P0의 남은 일).
+- **GPU 엔진**(`BENCH_ENGINE=gpu`, 결과 `engine-gpu-32bit.json`): GPU 렌더러가 있는 레이어만 잽니다. 옮길 때마다 다시 돌려 옛 엔진과 견줍니다.
+  - 첫 레이어 exposure: 24 MP에서 6 ms입니다(옛 엔진 158 ms).
+  - 패스마다 384 MB 텍스처를 새로 만들면 44 ms였고, 다 쓴 텍스처를 다시 쓰는 풀(`render/gpu/picture.ts`)로 6 ms가 되었습니다.
