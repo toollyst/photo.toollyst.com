@@ -29,6 +29,7 @@ import {
   type JsonRpcMessage,
   type JsonRpcNotification,
   type JsonRpcResponse,
+  type RequestId,
   SUPPORTED_VERSIONS,
 } from '@photo/director-mcp';
 
@@ -39,7 +40,13 @@ export type HttpConnection = {
     message: JsonRpcMessage,
     notify?: (message: JsonRpcNotification) => void,
   ): Promise<JsonRpcResponse | null>;
-  close(): void;
+  /**
+   * Ends the session: cancels what it is running or, `finish` (the agent
+   * hung up), lets that finish.
+   */
+  close(how?: 'cancel' | 'finish'): void;
+  /** The agent hung up on request `id`: it finishes, the window told. */
+  hangUp?(id: RequestId): void;
 };
 
 export type McpHttpOptions = {
@@ -148,13 +155,18 @@ export async function startMcpHttpServer(
   const sessions = new Map<string, Session>();
   let port = options.port;
 
-  const end = (id: string) => {
+  /**
+   * Ends a session. An agent that leaves (its stream closed, or DELETE)
+   * has what it asked for finished; one the person removed, or the app
+   * quitting, has it cancelled.
+   */
+  const end = (id: string, how: 'cancel' | 'finish' = 'cancel') => {
     const session = sessions.get(id);
     if (!session) return;
     sessions.delete(id);
     if (session.pinging) clearInterval(session.pinging);
     session.stream?.end();
-    session.connection.close();
+    session.connection.close(how);
     options.onSession?.({ type: 'close', agent: session.agent });
   };
 
@@ -264,15 +276,11 @@ export async function startMcpHttpServer(
       response.writeHead(202).end();
       return;
     }
-    // An agent that hangs up cancels what it asked for.
+    // An agent that hangs up does not cancel what it asked for (MCP: a
+    // disconnect is not a cancel; notifications/cancelled is): it finishes.
     let answered = false;
     response.on('close', () => {
-      if (answered) return;
-      void session.connection.handle({
-        jsonrpc: '2.0',
-        method: 'notifications/cancelled',
-        params: { requestId: message.id, reason: 'The client went away.' },
-      });
+      if (!answered) session.connection.hangUp?.(message.id);
     });
     // Its progress, as it comes, when it asked for it and takes a stream.
     const token = progressTokenOf(message);
@@ -360,14 +368,14 @@ export async function startMcpHttpServer(
       session.stream = undefined;
       if (session.pinging) clearInterval(session.pinging);
       session.pinging = undefined;
-      end(id);
+      end(id, 'finish');
     });
   };
 
   const remove = async (request: IncomingMessage, response: ServerResponse) => {
     const agent = await agentOf(request);
     const { id } = sessionOf(request, agent);
-    end(id);
+    end(id, 'finish');
     response.writeHead(204).end();
   };
 

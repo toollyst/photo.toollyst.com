@@ -101,6 +101,7 @@ afterEach(async () => {
 async function start(streamAfter?: number) {
   const pairings = createPairings(memoryStorage());
   const canceled: unknown[] = [];
+  const hungUp: string[] = [];
   const events: string[] = [];
   const director = new DirectorServer({
     name: 'toollyst-photo',
@@ -118,6 +119,7 @@ async function start(streamAfter?: number) {
     onCall: (record) => {
       if (record.outcome === 'canceled') canceled.push(record.tool);
     },
+    onHungUp: (call) => hungUp.push(`${call.tool}:${call.outcome}`),
   });
   const latencies: number[] = [];
   running = await startMcpHttpServer({
@@ -129,7 +131,8 @@ async function start(streamAfter?: number) {
       return {
         handle: (message, notify) =>
           notices.during(notify, () => connection.handle(message)),
-        close: () => connection.close(),
+        close: (how) => connection.close(how),
+        hangUp: (id) => connection.hangUp(id),
       };
     },
     onSession: ({ type, agent }) =>
@@ -137,7 +140,7 @@ async function start(streamAfter?: number) {
     onLatency: ({ ms }) => latencies.push(ms),
     ...(streamAfter ? { streamAfter } : {}),
   });
-  return { server: running, pairings, canceled, events, latencies };
+  return { server: running, pairings, canceled, hungUp, events, latencies };
 }
 
 const initialize = {
@@ -483,29 +486,97 @@ describe('the localhost endpoint', () => {
     expect(plain.headers.get('content-type')).toBe('application/json');
   });
 
-  test('an agent that hangs up cancels its call', async () => {
-    const { server, pairings, canceled } = await start();
-    const { token } = pairings.add('Claude Code', 'ask');
-    const client = await connectHttp(server.url, token);
-    const abort = new AbortController();
-    const call = fetch(server.url, {
+  /** A call's POST in a session, not waited on; `abort` hangs it up. */
+  const posted = (
+    url: string,
+    token: string,
+    session: string,
+    body: object,
+    abort = new AbortController(),
+  ) => ({
+    abort,
+    answer: fetch(url, {
       method: 'POST',
       signal: abort.signal,
       headers: {
         Authorization: `Bearer ${token}`,
-        'Mcp-Session-Id': client.session,
+        'Mcp-Session-Id': session,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 5,
-        method: 'tools/call',
-        params: { name: 'slow', arguments: {} },
-      }),
+      body: JSON.stringify({ jsonrpc: '2.0', ...body }),
+    }),
+  });
+  const pause = (ms: number) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
+  test('an agent that hangs up leaves its call to finish, and the window is told when it does', async () => {
+    const { server, pairings, canceled, hungUp } = await start();
+    const { token } = pairings.add('Claude Code', 'ask');
+    const client = await connectHttp(server.url, token);
+    const call = posted(server.url, token, client.session, {
+      id: 5,
+      method: 'tools/call',
+      params: { name: 'late', arguments: {} },
     });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    abort.abort();
-    await expect(call).rejects.toThrow();
+    await pause(50);
+    call.abort.abort();
+    await expect(call.answer).rejects.toThrow();
+    await expect.poll(() => hungUp).toEqual(['late:ok']);
+    expect(canceled).toEqual([]);
+  });
+
+  test('an agent that cancels its call cancels it', async () => {
+    const { server, pairings, canceled, hungUp } = await start();
+    const { token } = pairings.add('Claude Code', 'ask');
+    const client = await connectHttp(server.url, token);
+    const call = posted(server.url, token, client.session, {
+      id: 5,
+      method: 'tools/call',
+      params: { name: 'slow', arguments: {} },
+    });
+    await pause(50);
+    await posted(server.url, token, client.session, {
+      method: 'notifications/cancelled',
+      params: { requestId: 5 },
+    }).answer;
+    await expect.poll(() => canceled).toEqual(['slow']);
+    expect(hungUp).toEqual([]);
+    call.abort.abort();
+    await call.answer.catch(() => undefined);
+  });
+
+  test('an agent that ends its session leaves its calls to finish; a removed one’s are cut off', async () => {
+    const { server, pairings, canceled, hungUp } = await start();
+    const { token } = pairings.add('Claude Code', 'ask');
+    const client = await connectHttp(server.url, token);
+    const call = posted(server.url, token, client.session, {
+      id: 5,
+      method: 'tools/call',
+      params: { name: 'late', arguments: {} },
+    });
+    await pause(50);
+    await fetch(server.url, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Mcp-Session-Id': client.session,
+      },
+    });
+    await call.answer.catch(() => undefined);
+    await expect.poll(() => hungUp).toEqual(['late:ok']);
+    expect(canceled).toEqual([]);
+
+    // Removed: the person cut it off, so what it asked for stops.
+    const removed = pairings.add('Claude Desktop', 'ask');
+    const other = await connectHttp(server.url, removed.token);
+    const slow = posted(server.url, removed.token, other.session, {
+      id: 6,
+      method: 'tools/call',
+      params: { name: 'slow', arguments: {} },
+    });
+    await pause(50);
+    server.closeAgent(removed.pairing.id);
+    await slow.answer.catch(() => undefined);
     await expect.poll(() => canceled).toEqual(['slow']);
   });
 
