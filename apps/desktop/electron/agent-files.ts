@@ -76,14 +76,22 @@ export function createAgentFiles({
   };
 
   // Folders the person picked for an agent in the folder dialog: their
-  // files are read without asking until the app quits.
+  // files are read without asking until the app quits, never written
+  // (an import is not leave to save over the person's only copies).
   const granted = new Map<string, string[]>();
 
-  /** Whether `path` (already real) is inside one of the agent's folders. */
-  const allowed = async (agentId: string, real: string) => {
+  /**
+   * Whether `path` (already real) is inside one of the agent's folders: to
+   * write, only those the person gave it in Settings › AI.
+   */
+  const allowed = async (
+    agentId: string,
+    real: string,
+    { write = false }: { write?: boolean } = {},
+  ) => {
     for (const folder of [
       ...(folders[agentId] ?? []),
-      ...(granted.get(agentId) ?? []),
+      ...(write ? [] : (granted.get(agentId) ?? [])),
     ]) {
       const root = await realpath(folder).catch(() => null);
       if (root && inside(real, root)) return true;
@@ -231,7 +239,7 @@ export function createAgentFiles({
       const named = folder ? join(folder, basename(asked)) : null;
       // A file there may be a link elsewhere: where it writes is what counts.
       const real = named && (await realpath(named).catch(() => named));
-      if (real && (await allowed(agentId, real))) {
+      if (real && (await allowed(agentId, real, { write: true }))) {
         // Never through a link (one to nothing yet is left as it was named).
         const file = await open(
           real,
