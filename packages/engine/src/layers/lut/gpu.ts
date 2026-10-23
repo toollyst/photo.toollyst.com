@@ -1,4 +1,5 @@
 import type { LutTable } from '../../core/lut';
+import { assetTable } from '../../render/gpu/asset-tables';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { lut } from './spec';
@@ -57,8 +58,30 @@ function curvesOf(table: LutTable): Float32Array {
   return out;
 }
 
-// The 1D tables laid out for the GPU, by the table they came from.
-const curves = new WeakMap<LutTable, Float32Array>();
+/**
+ * The LUT's table on the GPU, laid out for its pass, with its range: put
+ * up once per asset and used again (`assetTable`), since a big .cube costs
+ * more to upload than the pass that reads it.
+ */
+const tableOn = (device: GPUDevice, asset: string) =>
+  assetTable(device, asset, async () => {
+    const table = await lutTableOf(asset);
+    return {
+      table: table.dimensions === 3 ? table.data : curvesOf(table),
+      info: {
+        pass: table.dimensions === 3 ? LUT_3D : LUT_1D,
+        values: {
+          r0: table.min[0],
+          g0: table.min[1],
+          b0: table.min[2],
+          r1: table.max[0],
+          g1: table.max[1],
+          b1: table.max[2],
+          size: table.size,
+        },
+      },
+    };
+  });
 
 export const gpuLut: GpuRenderer<typeof lut.props> = async (
   input,
@@ -66,23 +89,6 @@ export const gpuLut: GpuRenderer<typeof lut.props> = async (
   { device },
 ) => {
   if (!props.lut.asset) return input;
-  const table = await lutTableOf(props.lut.asset);
-  const values = {
-    r0: table.min[0],
-    g0: table.min[1],
-    b0: table.min[2],
-    r1: table.max[0],
-    g1: table.max[1],
-    b1: table.max[2],
-    size: table.size,
-  };
-  if (table.dimensions === 3) {
-    return runPixelPass(device, LUT_3D, input, values, table.data);
-  }
-  let laid = curves.get(table);
-  if (!laid) {
-    laid = curvesOf(table);
-    curves.set(table, laid);
-  }
-  return runPixelPass(device, LUT_1D, input, values, laid);
+  const { buffer, info } = await tableOn(device, props.lut.asset);
+  return runPixelPass(device, info.pass, input, info.values, { table: buffer });
 };
