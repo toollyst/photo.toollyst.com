@@ -1,3 +1,4 @@
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 
 import {
@@ -125,6 +126,7 @@ async function start(streamAfter?: number) {
   running = await startMcpHttpServer({
     port: 0,
     authorize: (token) => pairings.authorize(token),
+    prove: (key, nonce) => pairings.prove(key, nonce),
     async connect(agent) {
       const notices = sessionNotices();
       const connection = await director.connect(agent, notices.notify);
@@ -578,6 +580,37 @@ describe('the localhost endpoint', () => {
     server.closeAgent(removed.pairing.id);
     await slow.answer.catch(() => undefined);
     await expect.poll(() => canceled).toEqual(['slow']);
+  });
+
+  test('shows it knows a pairing before the pairing’s token is sent (RT-40)', async () => {
+    const { server, pairings } = await start();
+    const { token } = pairings.add('Claude Desktop', 'ask');
+    const sha256 = (text: string) =>
+      createHash('sha256').update(text).digest('hex');
+    const tokenHash = sha256(token);
+    const key = sha256(`toollyst-photo key id\n${tokenHash}`);
+    const nonce = randomBytes(32).toString('base64url');
+    const ask = (body: unknown, headers: Record<string, string> = {}) =>
+      fetch(`${server.url}/prove`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+      });
+
+    const answer = await ask({ key, nonce });
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({
+      proof: createHmac('sha256', tokenHash)
+        .update(`toollyst-photo server proof\n${nonce}`)
+        .digest('hex'),
+    });
+    // A key no pairing has, or a nonce too short to mean anything.
+    expect((await ask({ key: 'f'.repeat(64), nonce })).status).toBe(401);
+    expect((await ask({ key, nonce: 'x' })).status).toBe(400);
+    // Web pages are turned away here too.
+    expect(
+      (await ask({ key, nonce }, { Origin: 'https://example.com' })).status,
+    ).toBe(403);
   });
 
   test('a taken port is an error the app can show', async () => {
