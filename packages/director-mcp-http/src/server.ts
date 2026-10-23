@@ -12,7 +12,10 @@
 // Who may call: every request carries the bearer token of a paired agent,
 // checked each time, so revoking a pairing ends its sessions on their next
 // message. Only this machine can reach the port, and the Origin and Host
-// checks keep web pages out (DNS rebinding).
+// checks keep web pages out (DNS rebinding). Anything may listen on the
+// port while the app is closed, so a client we make (Claude Desktop's
+// extension) first asks the endpoint to show it is the app, at
+// `<path>/prove` (./proof), and only then sends its token.
 import { randomUUID } from 'node:crypto';
 import {
   createServer,
@@ -60,6 +63,12 @@ export type McpHttpOptions = {
    */
   authorize(token: string): string | null | Promise<string | null>;
   /**
+   * The answer to a client's challenge at `<path>/prove` (Pairings'
+   * `prove`): it shows the client this is the app before the client sends
+   * its token. Null when no pairing has that key. Without it, no answer.
+   */
+  prove?(key: string, nonce: string): string | null | Promise<string | null>;
+  /**
    * Opens a session for the pairing `agent` on the Director. Throws
    * `AuthError` to refuse it (answered as 401).
    */
@@ -95,6 +104,9 @@ export type McpHttpServer = {
  * brings a picture (16 MB, as base64 a third more).
  */
 const MAX_BODY = 24 * 1024 * 1024;
+
+/** A challenge is a key id and a nonce. */
+const MAX_CHALLENGE = 1024;
 
 type Session = {
   agent: string;
@@ -379,10 +391,52 @@ export async function startMcpHttpServer(
     response.writeHead(204).end();
   };
 
+  /**
+   * A client's challenge before it sends its token (RT-40): the answer
+   * only the app can give for its pairing (./proof). Nothing is opened.
+   */
+  const proveSelf = async (
+    request: IncomingMessage,
+    response: ServerResponse,
+  ) => {
+    if (!options.prove) throw new HttpError(404, 'Not found.');
+    if (request.method !== 'POST') {
+      throw new HttpError(405, 'Use POST.', { Allow: 'POST' });
+    }
+    let body: { key?: unknown; nonce?: unknown } = {};
+    try {
+      body = JSON.parse(await readBody(request, MAX_CHALLENGE)) ?? {};
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      throw new ParseError('The body is not JSON.');
+    }
+    const { key, nonce } = body;
+    if (
+      typeof key !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(key) ||
+      typeof nonce !== 'string' ||
+      nonce.length < 16 ||
+      nonce.length > 256
+    ) {
+      throw new HttpError(
+        400,
+        'Send {"key": <key id>, "nonce": <16–256 characters>}.',
+      );
+    }
+    const proof = await options.prove(key, nonce);
+    if (!proof) {
+      throw new HttpError(401, 'No pairing has this key. Pair again.');
+    }
+    json(response, 200, { proof });
+  };
+
   const serve = async (request: IncomingMessage, response: ServerResponse) => {
     try {
       checkPeer(request);
       const url = new URL(request.url ?? '/', 'http://localhost');
+      if (url.pathname === `${path}/prove`) {
+        return await proveSelf(request, response);
+      }
       if (url.pathname !== path) throw new HttpError(404, 'Not found.');
       switch (request.method) {
         case 'POST':
@@ -499,14 +553,14 @@ function parse(body: string): JsonRpcMessage {
   return value as JsonRpcMessage;
 }
 
-function readBody(request: IncomingMessage): Promise<string> {
+function readBody(request: IncomingMessage, limit = MAX_BODY): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
     request.on('data', (chunk: Buffer) => {
       size += chunk.length;
       // Past the limit the rest is read and dropped, so the answer still goes out.
-      if (size > MAX_BODY) {
+      if (size > limit) {
         reject(new HttpError(413, 'The message is too large.'));
         return;
       }
