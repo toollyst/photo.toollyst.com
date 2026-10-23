@@ -2,12 +2,15 @@ import { BUFFER } from './flags';
 import { newPicture, type Picture } from './picture';
 
 /*
- * Worker only. A pass that changes each pixel on its own (an adjustment):
- * WGSL for one pixel, `fn pixel(color: vec4f) -> vec4f`, run over the whole
- * picture into a new one. Its numbers come in `values` (a uniform of f32
- * fields, in the order given); a pass with `table` also reads an array of
- * f32 (curves, lookup tables) with `curve_at`. Pipelines are made once per
- * shader and device.
+ * Worker only. A pass that works out each pixel of a new picture: WGSL for
+ * one pixel, `fn pixel(color: vec4f) -> vec4f`, given the input's pixel at
+ * the same place (an adjustment), run over the whole picture into a new
+ * one. Its numbers come in `values` (a uniform of f32 fields, in the order
+ * given); a pass with `table` also reads an array of f32 (curves, lookup
+ * tables) with `curve_at`. A pass may read other pictures too (`pictures`,
+ * by name) and anywhere in them: `here` is the pixel being worked out,
+ * `sample_at` reads a picture between its pixels. Pipelines are made once
+ * per shader and device.
  */
 
 /**
@@ -79,6 +82,30 @@ const WGSL_TABLE = /* wgsl */ `
 @group(0) @binding(3) var<storage, read> table: array<f32>;
 ${WGSL_TABLE_READS}`;
 
+/**
+ * `sample_at`: a picture read between its pixels, `p` in pixels with each
+ * pixel's center at whole numbers (as `filters/planes.ts`'s `sampleInto`
+ * reads them), the four nearest pixels mixed, edges held. `load_at`: one
+ * pixel, a place past the edge reading the edge.
+ */
+export const WGSL_SAMPLE = /* wgsl */ `
+fn sample_at(t: texture_2d<f32>, p: vec2f) -> vec4f {
+  let last = vec2f(textureDimensions(t)) - 1.0;
+  let f = clamp(p, vec2f(0.0), last);
+  let i = floor(f);
+  let k = f - i;
+  let a = vec2u(i);
+  let b = vec2u(min(i + 1.0, last));
+  let top = mix(textureLoad(t, a, 0), textureLoad(t, vec2u(b.x, a.y), 0), k.x);
+  let bottom = mix(textureLoad(t, vec2u(a.x, b.y), 0), textureLoad(t, b, 0), k.x);
+  return mix(top, bottom, k.y);
+}
+fn load_at(t: texture_2d<f32>, p: vec2i) -> vec4f {
+  let last = vec2i(textureDimensions(t)) - 1;
+  return textureLoad(t, vec2u(clamp(p, vec2i(0), last)), 0);
+}
+`;
+
 export type PixelPass = {
   /** A name for errors and GPU debugging. */
   name: string;
@@ -88,9 +115,24 @@ export type PixelPass = {
   code: string;
   /** Reads `table` (an array of f32 given with each run) through `curve_at` or `lut3_at`. */
   table?: boolean;
+  /** Other pictures it reads, each a `texture_2d<f32>` of this name. */
+  pictures?: readonly string[];
+};
+
+/** What a run gives a pass besides its input and values. */
+export type PassInputs = {
+  /** The pass's `table`. */
+  table?: Float32Array;
+  /** The pass's `pictures`, by name. */
+  pictures?: Record<string, Picture>;
+  /** The new picture's size, when not the input's; `color` is then the input's nearest pixel. */
+  width?: number;
+  height?: number;
 };
 
 const WORKGROUP = 16;
+/** Where a pass's `pictures` are bound, one after another. */
+const FIRST_PICTURE = 4;
 
 function shaderOf(pass: PixelPass): string {
   // A pass without values has no uniform. One with values keeps it in the
@@ -102,19 +144,30 @@ ${pass.values.map((name) => `  ${name}: f32,`).join('\n')}
 }
 @group(0) @binding(2) var<uniform> values: Values;`
     : '';
+  const pictures = (pass.pictures ?? [])
+    .map(
+      (name, i) =>
+        `@group(0) @binding(${FIRST_PICTURE + i}) var ${name}: texture_2d<f32>;`,
+    )
+    .join('\n');
   return /* wgsl */ `
 @group(0) @binding(0) var input: texture_2d<f32>;
 @group(0) @binding(1) var output: texture_storage_2d<rgba32float, write>;
 ${uniform}
+${pictures}
+var<private> here: vec2u;
 ${WGSL_COLOR}
+${WGSL_SAMPLE}
 ${pass.table ? WGSL_TABLE : ''}
 ${pass.code}
 @compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
 fn main(@builtin(global_invocation_id) id: vec3u) {
   ${pass.values.length ? '_ = values;' : ''}
-  let size = textureDimensions(input);
+  let size = textureDimensions(output);
   if (id.x >= size.x || id.y >= size.y) { return; }
-  textureStore(output, id.xy, pixel(textureLoad(input, id.xy, 0)));
+  here = id.xy;
+  let nearest = min(id.xy, textureDimensions(input) - 1u);
+  textureStore(output, id.xy, pixel(textureLoad(input, nearest, 0)));
 }
 `;
 }
@@ -143,16 +196,31 @@ function pipelineOf(device: GPUDevice, pass: PixelPass): GPUComputePipeline {
   return pipeline;
 }
 
-/** `input` through the pass, as a new picture the same size. */
+/**
+ * `input` through the pass, as a new picture the same size (or the size
+ * given). `table` is the pass's table, or everything else it reads.
+ */
 export function runPixelPass(
   device: GPUDevice,
   pass: PixelPass,
   input: Picture,
   values: Record<string, number>,
-  table?: Float32Array,
+  inputs?: Float32Array | PassInputs,
 ): Picture {
+  const given: PassInputs =
+    inputs instanceof Float32Array ? { table: inputs } : (inputs ?? {});
+  const { table } = given;
   if (pass.table && !table) throw new Error(`${pass.name} needs its table.`);
-  const output = newPicture(device, input.width, input.height);
+  const pictures = (pass.pictures ?? []).map((name) => {
+    const picture = given.pictures?.[name];
+    if (!picture) throw new Error(`${pass.name} needs the picture "${name}".`);
+    return picture;
+  });
+  const output = newPicture(
+    device,
+    given.width ?? input.width,
+    given.height ?? input.height,
+  );
   // A uniform struct of f32 is padded to 16 bytes.
   const numbers = new Float32Array(Math.ceil(pass.values.length / 4) * 4);
   pass.values.forEach((name, i) => {
@@ -187,12 +255,16 @@ export function runPixelPass(
         ...(tableBuffer
           ? [{ binding: 3, resource: { buffer: tableBuffer } }]
           : []),
+        ...pictures.map((picture, i) => ({
+          binding: FIRST_PICTURE + i,
+          resource: picture.texture.createView(),
+        })),
       ],
     }),
   );
   compute.dispatchWorkgroups(
-    Math.ceil(input.width / WORKGROUP),
-    Math.ceil(input.height / WORKGROUP),
+    Math.ceil(output.width / WORKGROUP),
+    Math.ceil(output.height / WORKGROUP),
   );
   compute.end();
   device.queue.submit([encoder.finish()]);

@@ -146,6 +146,80 @@ function boxPass(
 }
 
 /**
+ * Box blurs one after another, each `radius` pixels round along rows then
+ * columns, on `picture`'s values as they are; a new picture.
+ */
+function boxPasses(
+  device: GPUDevice,
+  picture: Picture,
+  radii: readonly number[],
+): Picture {
+  const { width, height } = picture;
+  const across = newPicture(device, width, height);
+  const out = newPicture(device, width, height);
+  const encoder = device.createCommandEncoder({ label: 'box blurs' });
+  const uniforms: GPUBuffer[] = [];
+  radii.forEach((radius, i) => {
+    boxPass(device, encoder, i ? out : picture, across, radius, true, uniforms);
+    boxPass(device, encoder, across, out, radius, false, uniforms);
+  });
+  device.queue.submit([encoder.finish()]);
+  for (const uniform of uniforms) uniform.destroy();
+  closePicture(device, across);
+  return out;
+}
+
+/**
+ * Each value the mean of the box `radius` pixels round it, edges held
+ * (`core/box-blur.ts`'s `boxMean`), every channel as it is: planes of
+ * numbers (a guided filter's means). Under 1 the picture itself.
+ */
+export function boxMeanPicture(
+  device: GPUDevice,
+  picture: Picture,
+  radius: number,
+): Picture {
+  if (radius < 1) return picture;
+  return boxPasses(device, picture, [Math.round(radius)]);
+}
+
+/**
+ * `picture`'s values blurred like a Gaussian with `sigma` pixels, every
+ * channel as it is (`boxBlur` on floats): planes of numbers, a mask, a
+ * difference. Below 0.3 the picture itself.
+ */
+export function boxBlurPicture(
+  device: GPUDevice,
+  picture: Picture,
+  sigma: number,
+): Picture {
+  if (sigma < 0.3) return picture;
+  return boxPasses(
+    device,
+    picture,
+    boxSizesFor(sigma).map((size) => Math.max(0, (size - 1) / 2)),
+  );
+}
+
+/**
+ * `change` done on `picture`'s color premultiplied by its alpha, so a
+ * see-through pixel counts for as much as shows of it; straight color
+ * after. `picture` is left to the caller.
+ */
+export function premultiplied(
+  device: GPUDevice,
+  picture: Picture,
+  change: (colors: Picture) => Picture,
+): Picture {
+  const colors = runPixelPass(device, PREMULTIPLY, picture, {});
+  const changed = change(colors);
+  if (changed !== colors) closePicture(device, colors);
+  const out = runPixelPass(device, UNPREMULTIPLY, changed, {});
+  closePicture(device, changed);
+  return out;
+}
+
+/**
  * `picture` blurred like a Gaussian with `sigma` pixels, as a new picture;
  * below 0.3 it is returned as it is. `picture` is left to the caller.
  */
@@ -155,21 +229,7 @@ export function blurPicture(
   sigma: number,
 ): Picture {
   if (sigma < 0.3) return picture;
-  const { width, height } = picture;
-  let current = runPixelPass(device, PREMULTIPLY, picture, {});
-  let spare = newPicture(device, width, height);
-  const encoder = device.createCommandEncoder({ label: 'blur' });
-  const uniforms: GPUBuffer[] = [];
-  for (const size of boxSizesFor(sigma)) {
-    const radius = Math.max(0, (size - 1) / 2);
-    boxPass(device, encoder, current, spare, radius, true, uniforms);
-    boxPass(device, encoder, spare, current, radius, false, uniforms);
-  }
-  device.queue.submit([encoder.finish()]);
-  for (const uniform of uniforms) uniform.destroy();
-  closePicture(device, spare);
-  spare = current;
-  current = runPixelPass(device, UNPREMULTIPLY, spare, {});
-  closePicture(device, spare);
-  return current;
+  return premultiplied(device, picture, (colors) =>
+    boxBlurPicture(device, colors, sigma),
+  );
 }
