@@ -20,9 +20,16 @@ const LONG = SHORT * 3;
 /** Depth 0–100 on a `width` × `height` grid over the picture. */
 export type DepthMap = { width: number; height: number; data: Float32Array };
 
-/** The copy's size for a picture: SHORT on its shorter side, both multiples of PATCH. */
+/**
+ * The copy's size for a picture: SHORT on its shorter side, or LONG on its
+ * longer for a very long one, in its own shape either way (never squeezed:
+ * the model's cells stay square); both multiples of PATCH.
+ */
 export function depthSize(width: number, height: number) {
-  const scale = SHORT / Math.min(width, height);
+  const scale = Math.min(
+    SHORT / Math.min(width, height),
+    LONG / Math.max(width, height),
+  );
   const side = (length: number) =>
     Math.min(
       LONG,

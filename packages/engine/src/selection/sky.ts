@@ -12,12 +12,18 @@ const LONE_SKY = 0.02;
 
 /**
  * The sky's likelihood (0–1, `width` × `height`), with the parts that
- * neither reach the picture's top edge nor are large taken out.
+ * neither reach the picture's top edge nor are large taken out. On a grid
+ * over more than the picture (a model's view reaching past it), the
+ * picture's top is row `top`, and it covers `cells` of the grid.
  */
 export function cleanSky(
   sky: Float32Array,
   width: number,
   height: number,
+  {
+    top: edge = 0,
+    cells = width * height,
+  }: { top?: number; cells?: number } = {},
 ): Float32Array {
   const count = width * height;
   const part = new Int32Array(count).fill(-1);
@@ -35,7 +41,7 @@ export function cleanSky(
       size++;
       const x = at % width;
       const y = (at - x) / width;
-      if (y === 0) top = true;
+      if (y <= edge) top = true;
       for (const next of [
         x > 0 ? at - 1 : -1,
         x < width - 1 ? at + 1 : -1,
@@ -48,7 +54,7 @@ export function cleanSky(
         }
       }
     }
-    keep.push(top || size >= LONE_SKY * count);
+    keep.push(top || size >= LONE_SKY * cells);
   }
   // The soft edge round a kept part stays; round a dropped one it goes.
   const out = new Float32Array(count);

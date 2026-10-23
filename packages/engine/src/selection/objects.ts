@@ -1,4 +1,7 @@
+import { modelView } from '../core/model-view';
 import type { Rect, Size, Stroke } from '../core/types';
+
+export { inView, pointInView } from '../core/model-view';
 
 /*
  * Select Objects around a promptable model (SAM): where it looks (a square
@@ -22,46 +25,13 @@ type Point = { x: number; y: number };
  * Where the model looks for the thing in `box` (0–1 of a `size` picture):
  * a square of the picture's pixels round the box with room round it, inside
  * the picture where it fits, centered on it where it doesn't; the whole
- * picture, centered in a square, when that would take most of it. The
- * model's input is square: a picture squeezed into it is stretched (a long
- * one into a strip a few of its cells high, its mask then smeared across
- * rows), and a thing small in it is seen in few cells. In 0–1 units of the
- * picture; it may reach past its edges, where there is nothing.
+ * picture, centered in a square, when that would take most of it
+ * (`modelView`: SAM takes pictures padded to its square, never squeezed).
+ * In 0–1 units of the picture; it may reach past its edges, where there is
+ * nothing.
  */
-export function objectView(box: Rect, { width, height }: Size): Rect {
-  const long = Math.max(width, height);
-  const asked = Math.max(box.width * width, box.height * height, 1);
-  const whole = asked * (1 + 2 * CONTEXT) >= long * WHOLE;
-  const side = whole ? long : asked * (1 + 2 * CONTEXT);
-  const along = (start: number, length: number) =>
-    whole || side >= length
-      ? (length - side) / 2
-      : Math.min(length - side, Math.max(0, start));
-  const x = along((box.x + box.width / 2) * width - side / 2, width);
-  const y = along((box.y + box.height / 2) * height - side / 2, height);
-  return {
-    x: x / width,
-    y: y / height,
-    width: side / width,
-    height: side / height,
-  };
-}
-
-/** A box (0–1 of the picture) in 0–1 units of the `view` of it. */
-export function inView(box: Rect, view: Rect): Rect {
-  return {
-    x: (box.x - view.x) / view.width,
-    y: (box.y - view.y) / view.height,
-    width: box.width / view.width,
-    height: box.height / view.height,
-  };
-}
-
-/** A point (0–1 of the picture) in 0–1 units of the `view` of it. */
-export const pointInView = ({ x, y }: Point, view: Rect): Point => ({
-  x: (x - view.x) / view.width,
-  y: (y - view.y) / view.height,
-});
+export const objectView = (box: Rect, size: Size): Rect =>
+  modelView(box, size, { room: CONTEXT, whole: WHOLE });
 
 /** Points (0–1) spread evenly along brush strokes, at most MAX_POINTS. */
 export function strokePoints(strokes: readonly Stroke[] = []): Point[] {

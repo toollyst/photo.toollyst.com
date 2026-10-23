@@ -1,3 +1,5 @@
+import { FULL_RECT } from '../core/geometry';
+import { gridOverPicture, modelView } from '../core/model-view';
 import { modelById } from '../models/catalog';
 import { type PeopleFound, personPoints } from '../selection/people';
 import { faceLandmarks, type Segmenter, visionTasks } from './faces';
@@ -14,6 +16,12 @@ import type { FaceRuntime } from './protocol';
 
 /** The long side of the copy segmented; the grid it gives is that size. */
 const SEGMENT_SIDE = 512;
+/**
+ * The most the model's square input may stretch the copy: a long picture
+ * is segmented in a view widened round it (`modelView`), never squeezed
+ * into a strip, whatever the runner does to fit its input.
+ */
+const STRETCH = 2;
 /** Planes the segmentation gives (`PEOPLE_CLASSES`). */
 const CLASSES = 6;
 
@@ -37,7 +45,8 @@ async function load(runtime: FaceRuntime): Promise<Segmenter> {
 
 /**
  * The people in a picture (`PeopleFound`): the segmentation of a copy at
- * most SEGMENT_SIDE across, and the points of each face in the picture.
+ * most SEGMENT_SIDE across (of a view widened round a long picture, kept
+ * over the picture alone), and the points of each face in the picture.
  */
 export async function findPeople(
   image: ImageBitmap,
@@ -48,12 +57,23 @@ export async function findPeople(
     throw error;
   });
   const model = await segmenter;
-  const scale = Math.min(1, SEGMENT_SIDE / Math.max(image.width, image.height));
+  const view = modelView(FULL_RECT, image, { stretch: STRETCH });
+  const seenWidth = view.width * image.width;
+  const seenHeight = view.height * image.height;
+  const scale = Math.min(1, SEGMENT_SIDE / Math.max(seenWidth, seenHeight));
   const copy = new OffscreenCanvas(
-    Math.max(1, Math.round(image.width * scale)),
-    Math.max(1, Math.round(image.height * scale)),
+    Math.max(1, Math.round(seenWidth * scale)),
+    Math.max(1, Math.round(seenHeight * scale)),
   );
-  copy.getContext('2d')?.drawImage(image, 0, 0, copy.width, copy.height);
+  copy
+    .getContext('2d')
+    ?.drawImage(
+      image,
+      (-view.x / view.width) * copy.width,
+      (-view.y / view.height) * copy.height,
+      copy.width / view.width,
+      copy.height / view.height,
+    );
   const result = model.segment(copy);
   try {
     const masks = result.confidenceMasks ?? [];
@@ -64,7 +84,13 @@ export async function findPeople(
       classes.set(mask.getAsFloat32Array(), i * width * height);
     });
     const faces = (await faceLandmarks(image, runtime)).map(personPoints);
-    return { width, height, classes, faces };
+    const over = gridOverPicture(classes, CLASSES, width, height, view);
+    return {
+      width: over.width,
+      height: over.height,
+      classes: over.data,
+      faces,
+    };
   } finally {
     result.close();
     copy.width = 0;

@@ -9,7 +9,6 @@ import {
   pointInView,
   strokePoints,
 } from '../selection/objects';
-import { createCanvas } from './canvas';
 import { imagenetPlanes } from './model-input';
 import { onnxSession } from './onnx';
 
@@ -53,20 +52,6 @@ const failed = () => {
   );
 };
 
-/** The view of the picture (0–1 of it) drawn on the encoder's square, clear past its edges. */
-function viewPixels(input: ImageBitmap, view: Rect): OffscreenCanvas {
-  const [canvas, context] = createCanvas(SIDE, SIDE);
-  context.imageSmoothingQuality = 'high';
-  context.drawImage(
-    input,
-    (-view.x / view.width) * SIDE,
-    (-view.y / view.height) * SIDE,
-    SIDE / view.width,
-    SIDE / view.height,
-  );
-  return canvas;
-}
-
 async function embeddingsOf(
   input: ImageBitmap,
   view: Rect,
@@ -85,7 +70,7 @@ async function embeddingsOf(
   return session.run({
     [session.inputNames[0]]: new ort.Tensor(
       'float32',
-      imagenetPlanes(viewPixels(input, view), SIDE, SIDE),
+      imagenetPlanes(input, SIDE, SIDE, view, 'high'),
       [1, 3, SIDE, SIDE],
     ),
   });

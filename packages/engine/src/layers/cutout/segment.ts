@@ -1,7 +1,15 @@
-import { closerLook, lookAgainAt, subjectBox } from '../../core/subject';
+import { FULL_RECT } from '../../core/geometry';
+import { modelView } from '../../core/model-view';
+import {
+  closerLook,
+  lookAgainAt,
+  type SubjectGrid,
+  subjectBox,
+} from '../../core/subject';
+import type { Rect } from '../../core/types';
 import { BIREFNET_LITE, U2NETP } from '../../models/catalog';
 import { createCanvas } from '../../render/canvas';
-import { imagenetPlanes } from '../../render/model-input';
+import { imagenetPlanes, viewCanvas } from '../../render/model-input';
 import { onnxSession } from '../../render/onnx';
 import type { RenderContext } from '../define';
 
@@ -9,7 +17,11 @@ import type { RenderContext } from '../define';
  * Worker only. Finds the main subject with the cutout item's model, from the
  * device's model store: BiRefNet lite at 1024 px on WebGPU, else U²-Netp at
  * 320 px on the CPU (see the catalog). The runtime loads from a public CDN
- * the first time; the model is downloaded once and kept.
+ * the first time; the model is downloaded once and kept. Both were trained
+ * on photos squeezed to their square, so they see the photo whole, but a
+ * long one (a tall canvas) only in a view widened round it (`modelView`,
+ * STRETCH), never squeezed into a strip; then again closer round the
+ * subject when they saw it small.
  */
 
 /** How each cutout model sees the photo: its input size, and what it gives back. */
@@ -18,8 +30,14 @@ const RUNS: Record<string, { size: number; output: 'logits' | 'scores' }> = {
   [U2NETP.id]: { size: 320, output: 'scores' },
 };
 
-/** How likely each pixel belongs to the subject, 0–1, on a `size` × `size` grid. */
-export type SubjectMask = { size: number; data: Float32Array };
+/** The most the models' square stretches what they look at: as they were trained. */
+const STRETCH = 2;
+
+/**
+ * How likely each pixel belongs to the subject, 0–1, on a grid (`size`
+ * across, `rows` down) over the part of the picture the model looked at (`view`).
+ */
+export type SubjectMask = SubjectGrid & { data: Float32Array; view: Rect };
 
 /** How likely each pixel belongs to the subject. */
 async function subjectMask(
@@ -40,8 +58,12 @@ async function subjectMask(
   const { size } = run;
   status('Finding the subject…');
   const count = size * size;
-  const look = async (source: CanvasImageSource): Promise<SubjectMask> => {
-    const pixels = imagenetPlanes(source, size, size);
+  /** The model's look at `view` of `source` (0–1 of it). */
+  const look = async (
+    source: CanvasImageSource & { width: number; height: number },
+    view: Rect,
+  ): Promise<SubjectGrid & { data: Float32Array }> => {
+    const pixels = imagenetPlanes(source, size, size, view);
     const outputs = await session.run({
       [session.inputNames[0]]: new ort.Tensor('float32', pixels, [
         1,
@@ -66,28 +88,24 @@ async function subjectMask(
     }
     return { size, data: mask };
   };
-  const first = await look(input);
+  const view = modelView(FULL_RECT, input, { stretch: STRETCH });
+  const first = { ...(await look(input, view)), view };
   // A small subject was seen in few cells: show the model it again, closer.
   const box = subjectBox(first);
-  const crop = box && lookAgainAt(box);
+  const crop = box && lookAgainAt(box, first.view);
   if (!crop) return first;
-  const width = Math.max(1, Math.round(crop.width * input.width));
-  const height = Math.max(1, Math.round(crop.height * input.height));
-  const [part, context] = createCanvas(width, height);
-  context.drawImage(
+  // The part of the photo round it, at its own pixels first.
+  const closeView = modelView(crop, input, { stretch: STRETCH });
+  const part = viewCanvas(
     input,
-    crop.x * input.width,
-    crop.y * input.height,
-    crop.width * input.width,
-    crop.height * input.height,
-    0,
-    0,
-    width,
-    height,
+    Math.max(1, Math.round(closeView.width * input.width)),
+    Math.max(1, Math.round(closeView.height * input.height)),
+    closeView,
   );
-  const close = await look(part);
-  const both = closerLook(first, close, crop);
-  return { size: both.size, data: both.data as Float32Array };
+  const close = await look(part, FULL_RECT);
+  part.width = 0;
+  const both = closerLook(first, close, closeView, input);
+  return { ...both, data: both.data as Float32Array, view: first.view };
 }
 
 /** The model runs once per input, whichever layer asks: a cutout or a mask. */
@@ -108,19 +126,33 @@ export function cachedSubjectMask(
   return pending;
 }
 
-/** The subject mask scaled up to width × height, in the alpha of a canvas. */
+/**
+ * The subject mask (or another grid over a view of the picture) scaled up
+ * to width × height, in the alpha of a canvas; nothing past its view.
+ */
 export function maskCanvas(
-  { size, data }: SubjectMask,
+  {
+    size,
+    rows = size,
+    data,
+    view = FULL_RECT,
+  }: SubjectGrid & { data: Float32Array },
   width: number,
   height: number,
 ): OffscreenCanvas {
-  const [small, smallContext] = createCanvas(size, size);
-  const image = smallContext.createImageData(size, size);
+  const [small, smallContext] = createCanvas(size, rows);
+  const image = smallContext.createImageData(size, rows);
   for (let i = 0; i < data.length; i++) {
     image.data[i * 4 + 3] = Math.round(data[i] * 255);
   }
   smallContext.putImageData(image, 0, 0);
   const [canvas, context] = createCanvas(width, height);
-  context.drawImage(small, 0, 0, width, height);
+  context.drawImage(
+    small,
+    view.x * width,
+    view.y * height,
+    view.width * width,
+    view.height * height,
+  );
   return canvas;
 }

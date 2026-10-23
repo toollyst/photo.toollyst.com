@@ -1,3 +1,4 @@
+import { fromView, inView } from './model-view';
 import type { Rect, Size } from './types';
 
 /*
@@ -7,8 +8,21 @@ import type { Rect, Size } from './types';
  * layers draw with these.
  */
 
-/** How likely each cell belongs to the subject, 0–1, on a size × size grid over the image. */
-export type SubjectGrid = { size: number; data: ArrayLike<number> };
+/**
+ * How likely each cell belongs to the subject, 0–1, on a grid `size` cells
+ * across and `rows` down (`size` unless said) over the image, or over the
+ * part of it the model looked at (`view`, 0–1 of the image,
+ * `core/model-view.ts`; it may reach past the image's edges).
+ */
+export type SubjectGrid = {
+  size: number;
+  rows?: number;
+  data: ArrayLike<number>;
+  view?: Rect;
+};
+
+/** The whole image, in its 0–1 units. */
+const WHOLE: Rect = { x: 0, y: 0, width: 1, height: 1 };
 
 /** A cell counts as subject from this likelihood on. */
 const SUBJECT = 0.5;
@@ -31,16 +45,30 @@ function span(counts: Uint32Array, trim: number): [number, number] {
   return [first, last];
 }
 
+/** Whether a cell's middle (`at` of `size` along a view from `start`, `length` long) is over the image. */
+const overImage = (at: number, size: number, start: number, length: number) => {
+  const u = start + ((at + 0.5) / size) * length;
+  return u >= 0 && u <= 1;
+};
+
 /**
  * The box (0–1 of the image) around what is clearly subject, or null when
- * the grid finds none. A few stray cells at a side don't stretch it.
+ * the grid finds none. A few stray cells at a side don't stretch it; cells
+ * past the image's edges (in a view reaching past them) don't count.
  */
-export function subjectBox({ size, data }: SubjectGrid): Rect | null {
+export function subjectBox({
+  size,
+  rows: down = size,
+  data,
+  view = WHOLE,
+}: SubjectGrid): Rect | null {
   const columns = new Uint32Array(size);
-  const rows = new Uint32Array(size);
+  const rows = new Uint32Array(down);
   let total = 0;
-  for (let y = 0; y < size; y++) {
+  for (let y = 0; y < down; y++) {
+    if (!overImage(y, down, view.y, view.height)) continue;
     for (let x = 0; x < size; x++) {
+      if (!overImage(x, size, view.x, view.width)) continue;
       if (data[y * size + x] < SUBJECT) continue;
       columns[x]++;
       rows[y]++;
@@ -51,11 +79,24 @@ export function subjectBox({ size, data }: SubjectGrid): Rect | null {
   const trim = total * SPECKS;
   const [left, right] = span(columns, trim);
   const [top, bottom] = span(rows, trim);
+  const box = fromView(
+    {
+      x: left / size,
+      y: top / down,
+      width: (right + 1 - left) / size,
+      height: (bottom + 1 - top) / down,
+    },
+    view,
+  );
+  if (view === WHOLE) return box;
+  // Inside the image.
+  const x = Math.max(0, box.x);
+  const y = Math.max(0, box.y);
   return {
-    x: left / size,
-    y: top / size,
-    width: (right + 1 - left) / size,
-    height: (bottom + 1 - top) / size,
+    x,
+    y,
+    width: Math.min(1, box.x + box.width) - x,
+    height: Math.min(1, box.y + box.height) - y,
   };
 }
 
@@ -169,7 +210,7 @@ export function contactShadow(
   ];
 }
 
-/** A subject the model saw at more than this share of its input (its longer side) needs no closer look. */
+/** A subject the model saw at more than this share of what it looked at (its longer side) needs no closer look. */
 const SEEN_LARGE = 0.6;
 
 /** Room round the subject in a closer look, a share of its box each side. */
@@ -178,13 +219,16 @@ const ROOM = 0.12;
 /**
  * Where to show the model the photo again, closer (0–1 of the image): the
  * subject's box with room round it, inside the image; or null when the
- * model already saw the subject large. A model sees the whole photo squeezed
- * to its small input, so a small subject's edge was seen in few cells.
+ * model already saw the subject large in what it looked at (`seenIn`, the
+ * view of its first look; the whole image unless said). A model sees the
+ * whole photo at its small input, so a small subject's edge was seen in
+ * few cells.
  */
-export function lookAgainAt(box: Rect): Rect | null {
-  if (Math.max(box.width, box.height) > SEEN_LARGE) return null;
-  const padX = box.width * ROOM + 0.02;
-  const padY = box.height * ROOM + 0.02;
+export function lookAgainAt(box: Rect, seenIn: Rect = WHOLE): Rect | null {
+  const seen = inView(box, seenIn);
+  if (Math.max(seen.width, seen.height) > SEEN_LARGE) return null;
+  const padX = box.width * ROOM + 0.02 * seenIn.width;
+  const padY = box.height * ROOM + 0.02 * seenIn.height;
   const x = Math.max(0, box.x - padX);
   const y = Math.max(0, box.y - padY);
   return {
@@ -195,14 +239,18 @@ export function lookAgainAt(box: Rect): Rect | null {
   };
 }
 
-/** The grid's likelihood at (u, v), 0–1 of the image, between its cells. */
-function sampleGrid({ size, data }: SubjectGrid, u: number, v: number) {
+/** The grid's likelihood at (u, v), 0–1 of what it covers, between its cells. */
+function sampleGrid(
+  { size, rows = size, data }: SubjectGrid,
+  u: number,
+  v: number,
+) {
   const x = Math.min(size - 1, Math.max(0, u * size - 0.5));
-  const y = Math.min(size - 1, Math.max(0, v * size - 0.5));
+  const y = Math.min(rows - 1, Math.max(0, v * rows - 0.5));
   const x0 = Math.floor(x);
   const y0 = Math.floor(y);
   const x1 = Math.min(size - 1, x0 + 1);
-  const y1 = Math.min(size - 1, y0 + 1);
+  const y1 = Math.min(rows - 1, y0 + 1);
   const fx = x - x0;
   const fy = y - y0;
   const top = data[y0 * size + x0] * (1 - fx) + data[y0 * size + x1] * fx;
@@ -213,40 +261,59 @@ function sampleGrid({ size, data }: SubjectGrid, u: number, v: number) {
 /** How far into a closer look its crop fades in from a side inside the image, a share of the crop. */
 const FADE = 0.06;
 
-/** The finest grid a closer look is put on. */
+/** The finest grid a closer look is put on: this many cells across a square one, as many in all for another. */
 const MOST_CELLS = 2048;
 
 /**
- * One grid from the model's two looks: the `close` look (over `crop`, 0–1
- * of the image) inside its crop, fading in from its sides that lie inside
- * the image, and the `first` look everywhere else; fine enough that the
- * close look keeps its detail.
+ * One grid from the model's two looks, over what the first looked at (its
+ * `view`): the `close` look (over `crop`, 0–1 of the image; it may reach
+ * past its edges) inside its crop, fading in from its sides that lie
+ * inside the image, and the `first` look everywhere else; its cells as
+ * fine as the close look's and square in the image's pixels (`image`, its
+ * size; a square view unless given), so the close look keeps its detail
+ * on a long image too.
  */
 export function closerLook(
   first: SubjectGrid,
   close: SubjectGrid,
   crop: Rect,
+  image?: Size,
 ): SubjectGrid {
-  const size = Math.min(
-    MOST_CELLS,
-    Math.max(
-      first.size,
-      Math.ceil(close.size / Math.max(crop.width, crop.height)),
-    ),
+  const view = first.view ?? WHOLE;
+  // The view's sides in the image's pixels, its longer 1 (or a square).
+  const wide = image ? view.width * image.width : 1;
+  const tall = image ? view.height * image.height : 1;
+  const across = wide / Math.max(wide, tall);
+  const down = tall / Math.max(wide, tall);
+  // The close look's longer side in those units: its cells' longer side
+  // is that over its size.
+  const seen = Math.max(
+    (crop.width / view.width) * across,
+    (crop.height / view.height) * down,
   );
-  const data = new Float32Array(size * size);
+  let size = Math.max(first.size, Math.ceil((close.size * across) / seen));
+  let rows = Math.max(
+    first.rows ?? first.size,
+    Math.ceil((close.size * down) / seen),
+  );
+  const fit = MOST_CELLS / Math.sqrt(size * rows);
+  if (fit < 1) {
+    size = Math.max(1, Math.round(size * fit));
+    rows = Math.max(1, Math.round(rows * fit));
+  }
+  const data = new Float32Array(size * rows);
   const open = {
     left: crop.x > 0,
     top: crop.y > 0,
     right: crop.x + crop.width < 1,
     bottom: crop.y + crop.height < 1,
   };
-  for (let y = 0; y < size; y++) {
-    const v = (y + 0.5) / size;
-    const cv = (v - crop.y) / crop.height;
+  for (let y = 0; y < rows; y++) {
+    const v = (y + 0.5) / rows;
+    const cv = (view.y + v * view.height - crop.y) / crop.height;
     for (let x = 0; x < size; x++) {
       const u = (x + 0.5) / size;
-      const cu = (u - crop.x) / crop.width;
+      const cu = (view.x + u * view.width - crop.x) / crop.width;
       const base = sampleGrid(first, u, v);
       let weight = 0;
       if (cu >= 0 && cu <= 1 && cv >= 0 && cv <= 1) {
@@ -264,5 +331,10 @@ export function closerLook(
           : base;
     }
   }
-  return { size, data };
+  return {
+    size,
+    ...(rows === size ? {} : { rows }),
+    data,
+    ...(first.view ? { view } : {}),
+  };
 }
