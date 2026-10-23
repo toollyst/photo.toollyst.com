@@ -5,7 +5,13 @@ import {
   type ToolInfo,
   type ToolResult,
 } from '@photo/director-mcp';
-import { type BenchResult, layerSpecs, renderEngine } from '@photo/engine';
+import {
+  type BenchEngine,
+  type BenchResult,
+  layerSpecs,
+  type ParityResult,
+  renderEngine,
+} from '@photo/engine';
 
 import { type LoggedCall, useCallLog } from '../model/call-log';
 import { pageCredential, windowDirector } from '../model/director';
@@ -25,7 +31,10 @@ export type TestClient = {
     width: number,
     height: number,
     runs: number,
+    engine?: BenchEngine,
   ): Promise<BenchResult>;
+  /** How far one layer's GPU result is from its 8-bit one (G3). */
+  parity(kind: string, width: number, height: number): Promise<ParityResult>;
 };
 
 declare global {
@@ -62,7 +71,8 @@ export function installTestClient() {
     listTools: async () => (await clientFor('ask')).listTools(),
     calls: () => useCallLog.getState().calls,
     layerKinds: () => Object.keys(layerSpecs),
-    bench: (kind, width, height, runs) =>
-      renderEngine.bench(kind, width, height, runs),
+    bench: (kind, width, height, runs, engine) =>
+      renderEngine.bench(kind, width, height, runs, engine),
+    parity: (kind, width, height) => renderEngine.parity(kind, width, height),
   };
 }

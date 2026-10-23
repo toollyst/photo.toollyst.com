@@ -10,12 +10,15 @@ import { test } from '@playwright/test';
  * docs/bench, so the GPU engine is measured the same way against it.
  *
  *   pnpm test:e2e:bench               writes docs/bench/engine-<BENCH_NAME>.json
+ *   BENCH_ENGINE=gpu …                the GPU engine's layers (those it has)
  */
 
 const WIDTH = 6000;
 const HEIGHT = 4000;
 const RUNS = 3;
-const NAME = process.env.BENCH_NAME ?? 'canvas-8bit';
+const ENGINE = process.env.BENCH_ENGINE === 'gpu' ? 'gpu' : 'canvas';
+const NAME =
+  process.env.BENCH_NAME ?? (ENGINE === 'gpu' ? 'gpu-32bit' : 'canvas-8bit');
 
 type Result = {
   kind: string;
@@ -35,6 +38,7 @@ type Bench = {
       width: number,
       height: number,
       runs: number,
+      engine: string,
     ): Promise<Result>;
   };
 };
@@ -50,11 +54,11 @@ test('every layer on a 24 MP photo', async ({ page }) => {
   for (const kind of kinds) {
     const result = await Promise.race([
       page.evaluate(
-        ({ kind, width, height, runs }) =>
+        ({ kind, width, height, runs, engine }) =>
           (window as unknown as Bench).__photoE2E
-            .bench(kind, width, height, runs)
+            .bench(kind, width, height, runs, engine)
             .catch((error: unknown) => ({ kind, error: String(error) })),
-        { kind, width: WIDTH, height: HEIGHT, runs: RUNS },
+        { kind, width: WIDTH, height: HEIGHT, runs: RUNS, engine: ENGINE },
       ),
       page
         .waitForTimeout(120_000)
@@ -66,6 +70,8 @@ test('every layer on a 24 MP photo', async ({ page }) => {
       timed.median = Math.round(sorted[Math.floor(sorted.length / 2)]);
       timed.ms = timed.ms.map(Math.round);
     }
+    // The GPU engine is timed on the layers it has so far.
+    if (timed.error?.includes('no GPU renderer')) continue;
     results.push(timed);
     console.log(
       kind.padEnd(22),
@@ -83,7 +89,8 @@ test('every layer on a 24 MP photo', async ({ page }) => {
     join(__dirname, `../../../../docs/bench/engine-${NAME}.json`),
     `${JSON.stringify(
       {
-        engine: NAME,
+        engine: ENGINE,
+        name: NAME,
         date: new Date().toISOString().slice(0, 10),
         browser: `${browser?.browserType().name()} ${browser?.version()}`,
         picture: `${WIDTH}×${HEIGHT}`,

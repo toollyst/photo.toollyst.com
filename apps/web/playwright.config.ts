@@ -51,6 +51,11 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 800 },
+        // The GPU engine (docs/high-bit-pipeline.md): the Mac's GPU, or
+        // SwiftShader where there is none.
+        launchOptions: {
+          args: ['--enable-unsafe-webgpu', '--use-angle=metal'],
+        },
       },
       testMatch: /engine\/.*\.spec\.ts/,
     },
