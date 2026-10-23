@@ -30,6 +30,7 @@ import { gpuGradient } from './gradient/gpu';
 import { gpuGradientMap } from './gradient-map/gpu';
 import { gpuGrain } from './grain/gpu';
 import { gpuHalftone } from './halftone/gpu';
+import { gpuHdrToning } from './hdr-toning/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuHue } from './hue/gpu';
 import { gpuLensCorrection } from './lens-correction/gpu';
@@ -102,6 +103,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'gradient-map': gpuGradientMap as GpuRenderer<PropSchema>,
     grain: gpuGrain as GpuRenderer<PropSchema>,
     halftone: gpuHalftone as GpuRenderer<PropSchema>,
+    'hdr-toning': gpuHdrToning as GpuRenderer<PropSchema>,
     'high-pass': gpuHighPass as GpuRenderer<PropSchema>,
     'lens-correction': gpuLensCorrection as GpuRenderer<PropSchema>,
     hue: gpuHue as GpuRenderer<PropSchema>,
