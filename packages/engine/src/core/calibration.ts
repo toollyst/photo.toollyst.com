@@ -99,17 +99,28 @@ export function calibrationMatrix(settings: Calibration): Mat3 {
   return multiply(columns, diagonal(transform(back, [1, 1, 1])));
 }
 
-const isPlain = (settings: Calibration) =>
-  Object.values(settings).every((value) => !value);
+/** Whether the settings change nothing. */
+export const isNeutralCalibration = (settings: Calibration) =>
+  !settings.shadowsTint &&
+  !settings.redHue &&
+  !settings.redSaturation &&
+  !settings.greenHue &&
+  !settings.greenSaturation &&
+  !settings.blueHue &&
+  !settings.blueSaturation;
+
+/** How strong the shadows tint is in the darkest shadows (`calibratePixels`). */
+export const shadowsTintOf = (settings: Calibration) =>
+  (settings.shadowsTint / 100) * MAX_TINT;
 
 /** Calibrates RGBA bytes in place. */
 export function calibratePixels(
   data: Uint8ClampedArray,
   settings: Calibration,
 ): void {
-  if (isPlain(settings)) return;
+  if (isNeutralCalibration(settings)) return;
   const m = calibrationMatrix(settings);
-  const tint = (settings.shadowsTint / 100) * MAX_TINT;
+  const tint = shadowsTintOf(settings);
   const rgb = [0, 0, 0];
   for (let p = 0; p < data.length; p += 4) {
     const r = LINEAR_OF_BYTE[data[p]];

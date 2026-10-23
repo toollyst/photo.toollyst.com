@@ -148,8 +148,11 @@ export function blackWhite(
   }
 }
 
-/** A tint as offsets from gray that sum to no change in brightness. */
-function tintColor(hue: number, saturation: number): [number, number, number] {
+/** A tint as offsets from gray (0–255 units) that sum to no change in brightness. */
+export function tintColor(
+  hue: number,
+  saturation: number,
+): [number, number, number] {
   const h = (((hue % 360) + 360) % 360) / 60;
   const s = Math.max(0, Math.min(100, saturation)) / 100;
   const x = 1 - Math.abs((h % 2) - 1);
@@ -205,21 +208,31 @@ export function photoFilter(
   density: number,
   preserveLuminosity: boolean,
 ): void {
+  const gains = photoFilterGains(color, density, preserveLuminosity);
+  if (!gains) return;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = LINEAR_OF_BYTE[data[i]];
+    const g = LINEAR_OF_BYTE[data[i + 1]];
+    const b = LINEAR_OF_BYTE[data[i + 2]];
+    data[i] = byteOfLinear(r * gains[0]);
+    data[i + 1] = byteOfLinear(g * gains[1]);
+    data[i + 2] = byteOfLinear(b * gains[2]);
+  }
+}
+
+/** What the lens (`photoFilter`) multiplies each channel of the light by; null when it changes nothing. */
+export function photoFilterGains(
+  color: string,
+  density: number,
+  preserveLuminosity: boolean,
+): [number, number, number] | null {
   const d = Math.max(0, Math.min(100, density)) / 100;
-  if (!d) return;
+  if (!d) return null;
   const hex = Number.parseInt(color.slice(1, 7), 16);
   const lens = [hex >> 16, (hex >> 8) & 255, hex & 255].map(
     (v) => 1 - d + d * LINEAR_OF_BYTE[v],
   );
   const lensY = 0.2126 * lens[0] + 0.7152 * lens[1] + 0.0722 * lens[2];
-  for (let i = 0; i < data.length; i += 4) {
-    const r = LINEAR_OF_BYTE[data[i]];
-    const g = LINEAR_OF_BYTE[data[i + 1]];
-    const b = LINEAR_OF_BYTE[data[i + 2]];
-    let k = 1;
-    if (preserveLuminosity && lensY > 0) k = 1 / lensY;
-    data[i] = byteOfLinear(r * lens[0] * k);
-    data[i + 1] = byteOfLinear(g * lens[1] * k);
-    data[i + 2] = byteOfLinear(b * lens[2] * k);
-  }
+  const k = preserveLuminosity && lensY > 0 ? 1 / lensY : 1;
+  return [lens[0] * k, lens[1] * k, lens[2] * k];
 }
