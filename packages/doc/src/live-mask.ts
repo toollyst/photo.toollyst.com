@@ -22,14 +22,16 @@ import { BOARD_TOOL, groupSteps, isStepLocked } from './read';
  * 'area'`, its `maskSelection`) whose parts are added, taken away or
  * intersected: brush strokes, linear and radial gradients, shapes, color
  * and tone ranges, the subject. It stays shapes, never pixels: the worker
- * draws it from the picture under the layer whenever that changes. A
- * layer's shape can't be part of it (that needs the layer drawn alone).
- * Shapes and changes that look at the picture (the subject, an object, a
- * color …) look at what the layer draws when it draws something of its own
- * (`from` its step: Photoshop's Object Selection and Select Subject on the
- * current layer), else, or when asked (`sampleAll`, Photoshop's Sample All
- * Layers), at what shows under it; never at one other layer, which a mask
- * can't draw. One undo each.
+ * draws it from the picture under the layer whenever that changes. Shapes
+ * and changes that look at the picture (the subject, an object, a color …)
+ * look at what the layer draws when it draws something of its own (`from`
+ * its step: Photoshop's Object Selection and Select Subject on the current
+ * layer), else, or when asked (`sampleAll`, Photoshop's Sample All Layers),
+ * at what shows under it, or at one other layer when they name it. Another
+ * layer's shape, and what another layer draws, are that layer drawn alone
+ * whenever it changes (the worker's `MaskSources.clip`, RT-44): where
+ * Photoshop bakes a mask from a selection, this one follows, and can still
+ * be rasterized. A layer deleted later is the step's error. One undo each.
  */
 
 const LABELS: Record<AreaChange, string> = {
@@ -66,16 +68,21 @@ function drawsOwn(photo: PhotoDocument, step: Step): boolean {
   );
 }
 
+/** Whether `id` names a layer of the photo: a step, or a layer by its group id. */
+const isLayer = (photo: PhotoDocument, id: string) =>
+  photo.steps.some((each) => each.id === id) || !!photo.groups[id]?.board;
+
 /**
  * What a shape or change in `step`'s live mask looks at: the layer's own
- * drawing (`from` its step) when it names the layer, else what shows under
- * it; never where it was sampled (`upTo`) or another layer.
+ * drawing (`from` its step) when it names the layer, another layer as it
+ * names it, else what shows under it; never where it was sampled (`upTo`):
+ * it looks at what is there now. Null when it names a layer that isn't.
  */
 function liveSampled<T extends object>(
   photo: PhotoDocument,
   step: Step,
   value: T,
-): Omit<T, 'from' | 'upTo'> & { from?: string } {
+): (Omit<T, 'from' | 'upTo'> & { from?: string }) | null {
   const {
     from,
     upTo: _upTo,
@@ -84,19 +91,30 @@ function liveSampled<T extends object>(
     from?: string;
     upTo?: string;
   };
-  return from && maskStepOf(photo, from)?.id === step.id
-    ? { ...rest, from: step.id }
-    : rest;
+  if (!from) return rest;
+  if (maskStepOf(photo, from)?.id === step.id)
+    return { ...rest, from: step.id };
+  return isLayer(photo, from) ? { ...rest, from } : null;
 }
 
-/** A shape as a live mask keeps it (`liveSampled`); null when it can't be one. */
+/**
+ * A shape as a live mask keeps it (`liveSampled`); another layer's shape
+ * as it is. Null when it can't be one: the layer's own shape, a layer that
+ * isn't there.
+ */
 function liveShape(
   photo: PhotoDocument,
   step: Step,
   shape: AreaShape,
 ): AreaShape | null {
-  if (shape.kind === 'layer') return null;
-  return normalizeAreaShape(liveSampled(photo, step, shape));
+  if (shape.kind === 'layer') {
+    return isLayer(photo, shape.id) &&
+      maskStepOf(photo, shape.id)?.id !== step.id
+      ? shape
+      : null;
+  }
+  const live = liveSampled(photo, step, shape);
+  return live && normalizeAreaShape(live);
 }
 
 /**
@@ -255,7 +273,8 @@ export function modifyMask(
     photo,
     step,
     asked(photo, step, normal, false),
-  ) as AreaModify;
+  ) as AreaModify | null;
+  if (!live) return null;
   const whole =
     now.feather > 0 ||
     now.invert ||
@@ -276,8 +295,9 @@ export function modifyMask(
 /**
  * The selection as a layer's live mask, kept as its shapes (Photoshop's
  * mask from a selection is pixels; this one is worked out again as the
- * picture changes). Null without a selection, or when none of it can be
- * live (a layer's shape alone).
+ * picture and the layers it names change). Null without a selection, or
+ * when a part of it can't be live (the layer's own shape, a layer that
+ * isn't there): never a mask with a part left out.
  */
 export function liveMaskFromSelection(
   photo: PhotoDocument,
@@ -286,7 +306,8 @@ export function liveMaskFromSelection(
   const step = target(photo, id);
   if (!step || !photo.area) return null;
   const live = (area: Area): Area | null => {
-    const parts = area.parts.flatMap(({ op, shape }) => {
+    const parts: Area['parts'] = [];
+    for (const { op, shape } of area.parts) {
       const kept =
         shape.kind === 'area' || shape.kind === 'moved'
           ? (() => {
@@ -294,9 +315,20 @@ export function liveMaskFromSelection(
               return inner ? ({ ...shape, area: inner } as AreaShape) : null;
             })()
           : liveShape(photo, step, shape);
-      return kept ? [{ op, shape: kept }] : [];
+      if (!kept) return null;
+      parts.push({ op, shape: kept });
+    }
+    const modify: AreaModify[] = [];
+    for (const change of area.modify ?? []) {
+      const kept = liveSampled(photo, step, change) as AreaModify | null;
+      if (!kept) return null;
+      modify.push(kept);
+    }
+    return normalizeArea({
+      ...area,
+      parts,
+      ...(area.modify ? { modify } : {}),
     });
-    return normalizeArea({ ...area, parts });
   };
   const area = live(photo.area);
   return area ? withMask(photo, step, area, 'Mask from selection') : null;

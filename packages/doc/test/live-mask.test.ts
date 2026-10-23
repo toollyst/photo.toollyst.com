@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import {
   changeMaskPart,
   documentAssets,
+  jobOf,
   liveMaskFromSelection,
   liveMaskOf,
   maskShape,
   modifyMask,
+  removeGroup,
   resizeCanvas,
   selectArea,
 } from '../src';
@@ -57,11 +59,43 @@ describe('live masks', () => {
     expect(liveMaskOf(replaced, id)?.parts).toHaveLength(1);
   });
 
-  it('refuses a layer’s shape, a missing layer, and taking from no mask', () => {
+  it('keeps another layer’s shape, following it; refuses its own, one not there, a missing layer, and taking from no mask (RT-44)', () => {
     const { photo, id } = brighter;
+    const logo = layered(photo, 'layer:shape');
+    const one = after(
+      logo.photo,
+      maskShape(logo.photo, id, { kind: 'layer', id: logo.id }),
+    );
+    expect(liveMaskOf(one, id)?.parts[0].shape).toEqual({
+      kind: 'layer',
+      id: logo.id,
+    });
+    expect(maskShape(logo.photo, id, { kind: 'layer', id })).toBeNull();
     expect(maskShape(photo, id, { kind: 'layer', id: 'x' })).toBeNull();
     expect(maskShape(photo, 'nothing', RADIAL)).toBeNull();
     expect(maskShape(photo, id, RADIAL, 'subtract')).toBeNull();
+  });
+
+  it('names the layers it follows for the worker, and still names one deleted, so the step shows it is missing (RT-44)', () => {
+    const { photo, id } = brighter;
+    const logo = layered(photo, 'layer:shape');
+    const one = after(
+      logo.photo,
+      maskShape(logo.photo, id, { kind: 'layer', id: logo.id }),
+    );
+    const masked = () => one.steps.find((step) => step.id === id);
+    expect(Object.keys(jobOf(one, masked()!).clips ?? {})).toEqual([logo.id]);
+    const group = logo.photo.steps.find((step) => step.id === logo.id)
+      ?.groupId as string;
+    const gone = after(one, removeGroup(one, group));
+    const step = gone.steps.find((each) => each.id === id);
+    // The mask still names it (never quietly another mask), and the step
+    // carries nothing for it: the worker's mask finds it missing.
+    expect(liveMaskOf(gone, id)?.parts[0].shape).toEqual({
+      kind: 'layer',
+      id: logo.id,
+    });
+    expect(jobOf(gone, step!).clips?.[logo.id]).toBeUndefined();
   });
 
   it('keeps a mask inverted as a whole, whole, under what is added', () => {
@@ -198,19 +232,22 @@ describe('what a live mask’s shapes look at (RT-35)', () => {
     expect(shapesOf(named, id)).toEqual([{ kind: 'subject', from: id }]);
   });
 
-  it('all the layers under it when asked (Sample All Layers), never one other layer', () => {
+  it('all the layers under it when asked (Sample All Layers), or one other layer as it is now (RT-44)', () => {
     const { photo, id } = image;
     const all = after(
       photo,
       maskShape(photo, id, OBJECT, 'add', { sampleAll: true }),
     );
     expect(shapesOf(all, id)).toEqual([OBJECT]);
-    // Another layer alone can't be drawn for a mask: what shows under it.
+    // Another layer, drawn alone whenever it changes.
+    const sky = layered(photo, 'layer:shape');
     const other = after(
-      photo,
-      maskShape(photo, id, { ...OBJECT, from: 'elsewhere' }),
+      sky.photo,
+      maskShape(sky.photo, id, { ...OBJECT, from: sky.id }),
     );
-    expect(shapesOf(other, id)).toEqual([OBJECT]);
+    expect(shapesOf(other, id)).toEqual([{ ...OBJECT, from: sky.id }]);
+    // A layer that isn't there: refused.
+    expect(maskShape(photo, id, { ...OBJECT, from: 'elsewhere' })).toBeNull();
   });
 
   it('on an adjustment, which draws nothing of its own, what it changes', () => {
@@ -255,14 +292,32 @@ describe('what a live mask’s shapes look at (RT-35)', () => {
       photo,
       selectArea(photo, { kind: 'subject', from: id }),
     );
+    // Another layer's sky and shape stay that layer's, following it (RT-44:
+    // Photoshop bakes a mask from a selection; this one follows).
+    const logo = layered(selected, 'layer:shape');
     const both = after(
+      logo.photo,
+      selectArea(
+        logo.photo,
+        { kind: 'sky', from: logo.id, upTo: 'then' },
+        'add',
+      ),
+    );
+    const three = after(
+      both,
+      selectArea(both, { kind: 'layer', id: logo.id }, 'subtract'),
+    );
+    const masked = after(three, liveMaskFromSelection(three, id));
+    expect(shapesOf(masked, id)).toEqual([
+      { kind: 'subject', from: id },
+      { kind: 'sky', from: logo.id },
+      { kind: 'layer', id: logo.id },
+    ]);
+    // One naming a layer that isn't there makes no mask, never part of one.
+    const stale = after(
       selected,
       selectArea(selected, { kind: 'sky', from: 'elsewhere' }, 'add'),
     );
-    const masked = after(both, liveMaskFromSelection(both, id));
-    expect(shapesOf(masked, id)).toEqual([
-      { kind: 'subject', from: id },
-      { kind: 'sky' },
-    ]);
+    expect(liveMaskFromSelection(stale, id)).toBeNull();
   });
 });
