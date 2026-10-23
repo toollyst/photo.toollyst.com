@@ -12,6 +12,7 @@ import {
   type SaveFor,
   saveProject,
   translate,
+  useDelayed,
   useExportRequest,
   useIsPhone,
   usePhotoStore,
@@ -25,6 +26,7 @@ import {
   PopoverTrigger,
 } from '@photo/ui/components/popover';
 import { RadioGroup, RadioGroupItem } from '@photo/ui/components/radio-group';
+import { Spinner } from '@photo/ui/components/spinner';
 import { toast } from '@photo/ui/components/toast';
 import {
   ToggleGroup,
@@ -101,12 +103,15 @@ function ExportPanel({
   const t = useT();
   const [format, setFormat] = useState<Format>('image/jpeg');
   const [size, setSize] = useState<SaveFor>('original');
-  const [busy, setBusy] = useState(false);
+  // What is being made: the copy or the saved file.
+  const [busy, setBusy] = useState<'copy' | 'save' | null>(null);
+  // Said once it takes a while: a spinner where the button's icon is.
+  const slow = useDelayed(busy !== null);
   const weight = useWeight(photoId, format, size, open);
   const sized = isImage(format);
 
   const save = async () => {
-    setBusy(true);
+    setBusy('save');
     try {
       if (format === 'project') {
         const saved = await holdingLeave('export', () =>
@@ -127,12 +132,12 @@ function ExportPanel({
         description: translate('Try again.'),
       });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const copy = async () => {
-    setBusy(true);
+    setBusy('copy');
     try {
       await holdingLeave('export', async () => {
         const { blob } = await exportedFile(photoId, size, 'image/png');
@@ -147,12 +152,12 @@ function ExportPanel({
         description: translate('Save it instead.'),
       });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4">
+    <div aria-busy={busy !== null} className="grid grid-cols-1 gap-4">
       <RadioGroup
         aria-label={t('Format')}
         value={format}
@@ -215,14 +220,26 @@ function ExportPanel({
         <Button
           variant="secondary"
           className="flex-1"
-          disabled={busy || !sized}
+          disabled={busy !== null || !sized}
           onClick={() => void copy()}
         >
-          <CopyIcon />
+          {slow && busy === 'copy' ? (
+            <Spinner aria-hidden className="motion-reduce:animate-none" />
+          ) : (
+            <CopyIcon />
+          )}
           {t('Copy')}
         </Button>
-        <Button className="flex-1" disabled={busy} onClick={() => void save()}>
-          <DownloadIcon />
+        <Button
+          className="flex-1"
+          disabled={busy !== null}
+          onClick={() => void save()}
+        >
+          {slow && busy === 'save' ? (
+            <Spinner aria-hidden className="motion-reduce:animate-none" />
+          ) : (
+            <DownloadIcon />
+          )}
           {t('Save…')}
         </Button>
       </div>

@@ -192,7 +192,10 @@ export function BeginnerStage({
               role="status"
               className="pointer-events-none absolute top-1/2 left-1/2 z-10 m-0 flex -translate-1/2 items-center gap-2 rounded-full bg-glass px-3 py-1.5 text-xs whitespace-nowrap text-foreground shadow-lg ring-1 ring-border backdrop-blur-xl"
             >
-              <Spinner aria-hidden className="size-3.5" />
+              <Spinner
+                aria-hidden
+                className="size-3.5 motion-reduce:animate-none"
+              />
               {status ? t(status) : t('Recalculating…')}
             </p>
           ) : null}
