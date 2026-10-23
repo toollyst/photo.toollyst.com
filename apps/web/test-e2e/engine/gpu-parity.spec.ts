@@ -28,6 +28,7 @@ const OLD_IS_WRONG: Record<string, string> = {
   collage: "scales each photo by the canvas's own smoothing, not bicubic",
   'content-aware-scale':
     "stretches the carved picture by the canvas's smoothing",
+  colorize: 'clips the colors it moves past sRGB to bytes',
   duotone: 'floors luma that lands just under a whole level',
   filter: 'truncates its matrix to a byte and clips before the tones and mix',
   grain: 'enlarges its noise by the canvas, not bilinear between grains',

@@ -96,8 +96,20 @@ export function benchProps(kind: string): Record<string, unknown> {
     const far = value < prop.max ? prop.max : prop.min;
     props[name] = value + (far - value) * 0.25;
   }
-  return props;
+  return { ...props, ...BENCH_GIVEN[kind] };
 }
+
+/**
+ * Settings besides the numbers a layer is benched with: colorize by hand,
+ * as its model isn't in the bench (both engines run the same code round
+ * it).
+ */
+const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
+  colorize: {
+    auto: false,
+    points: [{ x: 0.3, y: 0.4, color: '#c03040', spread: 30 }],
+  },
+};
 
 /** Waits for drawing queued on `bitmap` by reading one of its pixels. */
 function settled(bitmap: ImageBitmap) {

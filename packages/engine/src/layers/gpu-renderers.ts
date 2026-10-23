@@ -14,6 +14,7 @@ import { gpuClouds } from './clouds/gpu';
 import { gpuCollage } from './collage/gpu';
 import { gpuColorBalance } from './color-balance/gpu';
 import { gpuColorGrading } from './color-grading/gpu';
+import { gpuColorize } from './colorize/gpu';
 import { gpuContentAwareScale } from './content-aware-scale/gpu';
 import { gpuConvertProfile } from './convert-profile/gpu';
 import { gpuCrop } from './crop/gpu';
@@ -94,6 +95,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'color-grading': gpuColorGrading as GpuRenderer<PropSchema>,
     'content-aware-scale': gpuContentAwareScale as GpuRenderer<PropSchema>,
     crop: gpuCrop as GpuRenderer<PropSchema>,
+    colorize: gpuColorize as GpuRenderer<PropSchema>,
     'convert-profile': gpuConvertProfile as GpuRenderer<PropSchema>,
     curve: gpuCurve as GpuRenderer<PropSchema>,
     displace: gpuDisplace as GpuRenderer<PropSchema>,

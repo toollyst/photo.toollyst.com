@@ -1,6 +1,6 @@
 import { applyPresence } from '../adjust/presence';
 import { boxBlur } from '../core/box-blur';
-import { rgbOfHex } from '../core/color-space';
+import { rgbOfHex, toLinear, toSrgb } from '../core/color-space';
 import { noiseRamp } from '../core/noise-gradient';
 import { type ColorStop, gradientStops } from '../core/paint-geometry';
 import { type PatternName, patternTile } from '../core/pattern';
@@ -14,6 +14,14 @@ import {
   surfaceBlur,
   zoomBlur,
 } from '../filters/blurs';
+import {
+  COLORIZE_SIDE,
+  type ColorizeSettings,
+  colorizeGrids,
+  colorizeLinear,
+  gridAt,
+  squeezed,
+} from '../filters/colorize';
 import { sharpenPixels } from '../filters/detail';
 import { grainLevels } from '../filters/grain';
 import type { Planes } from '../filters/planes';
@@ -496,6 +504,49 @@ const dodge: Picture = (props, source, width, height) => {
 };
 
 /**
+ * Colorize by hand (the model isn't in the bench; both engines run the
+ * same code round it): its grids from the luminance squeezed as the 8-bit
+ * layer squeezes it, each pixel colored in floats, unclipped.
+ */
+const colorize: Picture = (props, source, width, height) => {
+  const linear = (v: number) => Math.sign(v) * toLinear(Math.abs(v));
+  const encoded = (v: number) => Math.sign(v) * toSrgb(Math.abs(v));
+  const lum = new Float32Array(width * height);
+  for (let i = 0; i < lum.length; i++) {
+    lum[i] =
+      0.212671 * linear(source[i * 4]) +
+      0.71516 * linear(source[i * 4 + 1]) +
+      0.072169 * linear(source[i * 4 + 2]);
+  }
+  const grids = colorizeGrids(
+    squeezed(lum, width, height, COLORIZE_SIDE),
+    null,
+    props as unknown as ColorizeSettings,
+    width,
+    height,
+  );
+  const out = new Float32Array(source.length);
+  const rgb = [0, 0, 0];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      colorizeLinear(
+        linear(source[i * 4]),
+        linear(source[i * 4 + 1]),
+        linear(source[i * 4 + 2]),
+        lum[i],
+        gridAt(x, width),
+        gridAt(y, height),
+        grids,
+        rgb,
+      );
+      out.set([...rgb.map(encoded), source[i * 4 + 3]], i * 4);
+    }
+  }
+  return out;
+};
+
+/**
  * The neighbourhood layers' exact results and the settings tried over the
  * bench's. Sharpen's are at Threshold 0: a threshold is a step, so a
  * difference worth a few floats' noise there may flip it.
@@ -520,6 +571,22 @@ export const EXACT_PICTURES: Record<
   grain: {
     cases: [{}, { size: 1 }, { roughness: 60, color: true }],
     picture: grain,
+  },
+  colorize: {
+    // By hand: sliders past sRGB, focal points over the picture, gray.
+    cases: [
+      { auto: false, saturation: 30, cyanRed: 25 },
+      {
+        auto: false,
+        points: [
+          { x: 0.3, y: 0.3, color: '#c03040', spread: 30 },
+          { x: 0.7, y: 0.8, color: '#2060d0', spread: 50 },
+        ],
+        yellowBlue: -20,
+      },
+      { auto: false, saturation: -50, cyanRed: 0, magentaGreen: 0 },
+    ],
+    picture: colorize,
   },
   dodge: {
     // A dab and two strokes, soft and hard, one taking some back.
