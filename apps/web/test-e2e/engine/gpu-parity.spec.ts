@@ -24,6 +24,7 @@ type Parity = {
  */
 const OLD_IS_WRONG: Record<string, string> = {
   adjust: 'clips each channel to a byte before saturation and vibrance',
+  blur: 'blurs a shrunk copy for large sizes, rounds each pass, straight alpha',
   duotone: 'floors luma that lands just under a whole level',
 };
 

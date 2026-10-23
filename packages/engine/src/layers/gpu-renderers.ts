@@ -4,6 +4,7 @@ import type { LayerKind } from '.';
 import { gpuAdjust } from './adjust/gpu';
 import { gpuBalance } from './balance/gpu';
 import { gpuBlackWhite } from './black-white/gpu';
+import { gpuBlur } from './blur/gpu';
 import { gpuCalibration } from './calibration/gpu';
 import { gpuChannelMixer } from './channel-mixer/gpu';
 import { gpuColorBalance } from './color-balance/gpu';
@@ -31,6 +32,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     adjust: gpuAdjust as GpuRenderer<PropSchema>,
     balance: gpuBalance as GpuRenderer<PropSchema>,
     'black-white': gpuBlackWhite as GpuRenderer<PropSchema>,
+    blur: gpuBlur as GpuRenderer<PropSchema>,
     calibration: gpuCalibration as GpuRenderer<PropSchema>,
     'channel-mixer': gpuChannelMixer as GpuRenderer<PropSchema>,
     'color-balance': gpuColorBalance as GpuRenderer<PropSchema>,
