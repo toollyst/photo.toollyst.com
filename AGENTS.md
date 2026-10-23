@@ -142,7 +142,7 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
 기능은 계속 늘어나고(포토샵 + 일러스트레이터) 서로 맞물려야 하므로, **새 기능은 있는 조각을 조합해 만들고 같은 일을 두 번 쓰지 않습니다.** 코드를 쓰기 전에 그 일을 이미 하는 인터페이스·등록부를 찾고 그것을 넓힙니다.
 
 - **단일 책임**: 모듈 하나는 한 가지 일. 순수 계산(엔진 `core/`, `retouch/`, `doc`)과 부작용(워커, 스토어, 플랫폼)을 섞지 않습니다. 파일이 여러 일을 하게 되면 나눕니다.
-- **개방·폐쇄**: 종류가 늘어나는 것(레이어, 마스크, MCP 도구, 내보내기 형식, 플랫폼 기능)은 등록부나 종류마다의 정의로 늘리고, 여러 파일의 `switch`를 고치게 만들지 않습니다. 지금 있는 확장점: 레이어 spec·`renderers.ts`, `layerMenu`·`LOOKS`, provider와 `ToolContext.tools()`(새 도구는 `run`·`help`에 저절로), 레이어 spec의 능력(`vector`·`outline`·`picture`·`content`·`retouch`), `propInput`, `MIGRATIONS`, 패널 레지스트리.
+- **개방·폐쇄**: 종류가 늘어나는 것(레이어, 마스크, MCP 도구, 내보내기 형식, 플랫폼 기능)은 등록부나 종류마다의 정의로 늘리고, 여러 파일의 `switch`를 고치게 만들지 않습니다. 지금 있는 확장점: 레이어 spec·`renderers.ts`, `layerMenu`·`LOOKS`, provider와 `ToolContext.tools()`(새 도구는 `run`·`help`에 저절로), 레이어 spec의 능력(`vector`·`outline`·`picture`·`content`·`retouch`), `propInput`, 패널 레지스트리.
 - **리스코프 치환**: 같은 인터페이스의 구현은 바꿔 끼워도 같게 동작합니다(플랫폼 계약 테스트 `@photo/platform/contract`, 같은 `ShapeTracer`에 캔버스·`Path2D`·SVG가 같은 윤곽).
 - **인터페이스 분리**: 부르는 쪽이 쓰는 것만 받습니다(director-tools의 `Deps`는 도구 묶음마다: `PhotoAccess`·`Editing`·`WindowPorts` …, 플랫폼은 `Settings`·`FileStore`·`FileSaver`처럼 일마다).
 - **의존 역전**: 위는 아래의 구현이 아니라 인터페이스에 기댑니다(에디터 → 플랫폼 인터페이스, director-tools → 창이 채우는 `Deps`, 엔진 → `RenderContext`).
