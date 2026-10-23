@@ -226,3 +226,23 @@ BENCH_MODEL=sonnet pnpm --filter @photo/desktop bench        # 모델을 정해�
 - 처음에는 두 작업 모두 `help("faces")`(말 → 설정) 다음에 `help("reshapeFace")`(인자)를 따로 읽고, 얼굴 찾기와 고치기를 스크립트 둘로 했습니다. `help("faces")`의 첫 줄에 두 메서드의 꼴과 "한 번의 run으로", 끝에 예(오른쪽 사람 조금 갸름하게)를 두자 한 번 읽고 한 스크립트로 끝냈습니다.
 - `reshape_face`의 결과가 윤곽만 재서(`outlineMoves`) 미소는 "0%"로 나와, 모델이 "미소가 거의 안 보인다"고 했습니다. 결과를 윤곽·눈·입이 각각 얼마나 움직였는지로 바꾸고(`moves: "eyes 0.5%, mouth 1.5% of the face width"`, 엔진 `faceChange`), 안내에 "1%면 은은함, 3%면 뚜렷함"을 적었습니다. 미소(±100에서 입 너비 절반의 18% → 60%)와 눈 크기(25% → 40%)는 "조금"이 보이도록 키웠습니다.
 - 두 번째 실행에서 모델은 "slightly bigger eyes"를 "a touch"(15 × 0.8 = 12)로 읽고, `moves`의 0.5%를 보고 스스로 20으로 올렸습니다(스크립트 하나 더). 낱말 표에서 slightly·a bit·살짝을 "a little"(25)로 옮기고, 눈의 0.8배를 없앴습니다.
+
+# 엔진 속도 벤치
+
+렌더 엔진의 레이어마다 24 MP(6000×4000)에서 걸리는 시간을 잽니다. GPU 엔진의 속도 기준(G5)과 성능 예산을 지키는 데 쓰고([high-bit-pipeline.md](../high-bit-pipeline.md) §3), 일반 테스트에는 들어가지 않습니다.
+
+```bash
+E2E_PORT=4187 pnpm test:e2e:bench                        # 테스트 빌드 후 모든 레이어
+BENCH_NAME=gpu-32bit E2E_PORT=4187 pnpm test:e2e:bench   # 결과 파일 이름
+```
+
+- **어떻게 재나**
+  - 렌더 워커가 지어낸 사진 한 장(그라디언트·경계·결)에 레이어 하나를 실행처럼 돌립니다(`render/bench.ts`, 레이어 다음 섞기까지).
+  - 레이어 자신의 숫자 값은 기본값에서 끝 쪽으로 4분의 1 옮겨 할 일이 있게 합니다.
+  - 첫 번은 세지 않고(불러오기), 세 번의 중앙값을 씁니다.
+  - Playwright의 Chromium을 Metal GPU로 돌립니다(`bench` 프로젝트는 `BENCH`가 있을 때만 생김).
+- **결과**: `docs/bench/engine-<BENCH_NAME>.json`(기본 `canvas-8bit`)에 남기고 커밋합니다.
+- **기준선(옛 엔진, 2026-10-23, M1 Pro, Chromium 153)**
+  - 시간을 잰 81종의 중앙값이 레이어당 246 ms이고, 16 ms 안은 12종입니다.
+  - 가장 느린 것: gallery 14.9초, median 13.8초, noise-reduction 10.4초, svg-filter 9.8초, presence 8.9초, sharpen 8.9초.
+  - 35종은 다른 사진·에셋·모델·붓질이 있어야 일을 하므로 "nothing to do"입니다. 이것들은 그것을 채운 벤치로 따로 잽니다(P0의 남은 일).
