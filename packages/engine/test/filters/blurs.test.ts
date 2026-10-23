@@ -5,10 +5,14 @@ import {
   boxBlurPlanes,
   lensBlur,
   motionBlur,
+  motionSteps,
+  moved,
   smartBlur,
   spinBlur,
+  spinSteps,
   surfaceBlur,
   zoomBlur,
+  zoomSteps,
 } from '../../src/filters/blurs';
 import { fromPlanes, type Planes, toPlanes } from '../../src/filters/planes';
 
@@ -68,6 +72,30 @@ describe('blurs', () => {
     const zoomed = zoomBlur(toPlanes(data, SIZE, SIZE), C, C, 1.4);
     expect(red(zoomed, C + 15, C) + red(zoomed, C + 10, C)).toBeGreaterThan(5);
     expect(red(zoomed, C + 12, C + 4)).toBeLessThan(1);
+  });
+
+  it('a smear step reads its two copies the same way round', () => {
+    // Each step's copies lie either side of the pixel: moved one way and
+    // back the other, a point comes home.
+    for (const steps of [
+      motionSteps(30, 40),
+      spinSteps(SIZE, SIZE, C, C, 40),
+      zoomSteps(SIZE, SIZE, 5, 7, 1.4),
+    ]) {
+      expect(steps.length).toBeGreaterThan(1);
+      for (const step of steps) {
+        const [x, y] = moved(step, step.plus, 3, 11);
+        const back = moved(step, step.minus, x, y);
+        expect(back[0]).toBeCloseTo(3, 9);
+        expect(back[1]).toBeCloseTo(11, 9);
+      }
+    }
+    // A motion's taps double each step, the last half the length apart.
+    const motion = motionSteps(0, 16);
+    expect(motion.map((step) => step.plus.t[0] * 2)).toEqual([0.5, 1, 2, 4, 8]);
+    expect(motionSteps(0, 0.5)).toEqual([]);
+    expect(spinSteps(SIZE, SIZE, C, C, 0)).toEqual([]);
+    expect(zoomSteps(SIZE, SIZE, C, C, 1)).toEqual([]);
   });
 
   it('box blur averages a square', () => {

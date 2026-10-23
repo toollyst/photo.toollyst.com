@@ -31,6 +31,124 @@ export function boxBlurPlanes(planes: Planes, radius: number): Planes {
 }
 
 /**
+ * Where a pixel (x, y) reads one of its two copies: `a`·(x − cx, y − cy)
+ * + (cx, cy) + `t`, `a` a 2 × 2 matrix row by row.
+ */
+export type Move = { a: [number, number, number, number]; t: [number, number] };
+
+/** One doubling step of a smear: about (cx, cy), the copy each way. */
+export type SmearStep = { cx: number; cy: number; plus: Move; minus: Move };
+
+/** Where `move` takes (x, y) about (cx, cy). */
+export function moved(
+  { cx, cy }: SmearStep,
+  { a, t }: Move,
+  x: number,
+  y: number,
+): [number, number] {
+  const dx = x - cx;
+  const dy = y - cy;
+  return [cx + a[0] * dx + a[1] * dy + t[0], cy + a[2] * dx + a[3] * dy + t[1]];
+}
+
+/** The picture through the steps, each the mean of its two moved copies. */
+function smeared(planes: Planes, steps: readonly SmearStep[]): Planes {
+  return steps.reduce(
+    (out, step) =>
+      meanOfTwo(out, (x, y, s) =>
+        moved(step, s > 0 ? step.plus : step.minus, x, y),
+      ),
+    planes,
+  );
+}
+
+const STILL: Move['a'] = [1, 0, 0, 1];
+
+/**
+ * The steps of a smear along a line `length` pixels long at `angle`
+ * degrees (0 is across, counter-clockwise as Photoshop measures it): taps
+ * `length / 2^passes` apart, doubling each pass. None under a pixel.
+ */
+export function motionSteps(angle: number, length: number): SmearStep[] {
+  if (length < 1) return [];
+  const rad = (angle * Math.PI) / 180;
+  const ux = Math.cos(rad);
+  const uy = -Math.sin(rad);
+  const passes = passesFor(length);
+  let step = length / 2 ** passes;
+  const steps: SmearStep[] = [];
+  for (let p = 0; p < passes; p++) {
+    const half = step / 2;
+    steps.push({
+      cx: 0,
+      cy: 0,
+      plus: { a: STILL, t: [ux * half, uy * half] },
+      minus: { a: STILL, t: [-ux * half, -uy * half] },
+    });
+    step *= 2;
+  }
+  return steps;
+}
+
+/** The steps of a turn about (cx, cy) through `angle` degrees in all, both ways evenly. */
+export function spinSteps(
+  width: number,
+  height: number,
+  cx: number,
+  cy: number,
+  angle: number,
+): SmearStep[] {
+  const total = (Math.abs(angle) * Math.PI) / 180;
+  if (!total) return [];
+  const far = Math.hypot(Math.max(cx, width - cx), Math.max(cy, height - cy));
+  const passes = passesFor(far * total);
+  let step = total / 2 ** passes;
+  const steps: SmearStep[] = [];
+  for (let p = 0; p < passes; p++) {
+    const cos = Math.cos(step / 2);
+    const sin = Math.sin(step / 2);
+    steps.push({
+      cx,
+      cy,
+      plus: { a: [cos, -sin, sin, cos], t: [0, 0] },
+      minus: { a: [cos, sin, -sin, cos], t: [0, 0] },
+    });
+    step *= 2;
+  }
+  return steps;
+}
+
+/**
+ * The steps of a zoom toward (cx, cy): copies from `1/amount` to `amount`
+ * times the size, evenly in scale.
+ */
+export function zoomSteps(
+  width: number,
+  height: number,
+  cx: number,
+  cy: number,
+  amount: number,
+): SmearStep[] {
+  if (amount <= 1) return [];
+  const far = Math.hypot(Math.max(cx, width - cx), Math.max(cy, height - cy));
+  const total = Math.log(amount);
+  const passes = passesFor(far * (amount - 1));
+  let step = total / 2 ** passes;
+  const steps: SmearStep[] = [];
+  for (let p = 0; p < passes; p++) {
+    const grow = Math.exp(step / 2);
+    steps.push({
+      cx,
+      cy,
+      plus: { a: [grow, 0, 0, grow], t: [0, 0] },
+      minus: { a: [1 / grow, 0, 0, 1 / grow], t: [0, 0] },
+    });
+    step *= 2;
+  }
+  return steps;
+}
+
+/**
  * Smeared along a line `length` pixels long at `angle` degrees (0 is
  * across, counter-clockwise as Photoshop measures it).
  */
@@ -39,20 +157,7 @@ export function motionBlur(
   angle: number,
   length: number,
 ): Planes {
-  if (length < 1) return planes;
-  const rad = (angle * Math.PI) / 180;
-  const ux = Math.cos(rad);
-  const uy = -Math.sin(rad);
-  const passes = passesFor(length);
-  let out = planes;
-  // Taps `length / 2^passes` apart, doubling each pass.
-  let step = length / 2 ** passes;
-  for (let p = 0; p < passes; p++) {
-    const half = step / 2;
-    out = meanOfTwo(out, (x, y, s) => [x + s * ux * half, y + s * uy * half]);
-    step *= 2;
-  }
-  return out;
+  return smeared(planes, motionSteps(angle, length));
 }
 
 /** Turned about (cx, cy) through `angle` degrees in all, both ways evenly. */
@@ -62,24 +167,7 @@ export function spinBlur(
   cy: number,
   angle: number,
 ): Planes {
-  const total = (Math.abs(angle) * Math.PI) / 180;
-  if (!total) return planes;
-  const { width, height } = planes;
-  const far = Math.hypot(Math.max(cx, width - cx), Math.max(cy, height - cy));
-  const passes = passesFor(far * total);
-  let out = planes;
-  let step = total / 2 ** passes;
-  for (let p = 0; p < passes; p++) {
-    const cos = Math.cos(step / 2);
-    const sin = Math.sin(step / 2);
-    out = meanOfTwo(out, (x, y, s) => {
-      const dx = x - cx;
-      const dy = y - cy;
-      return [cx + dx * cos - s * dy * sin, cy + s * dx * sin + dy * cos];
-    });
-    step *= 2;
-  }
-  return out;
+  return smeared(planes, spinSteps(planes.width, planes.height, cx, cy, angle));
 }
 
 /**
@@ -92,22 +180,10 @@ export function zoomBlur(
   cy: number,
   amount: number,
 ): Planes {
-  if (amount <= 1) return planes;
-  const { width, height } = planes;
-  const far = Math.hypot(Math.max(cx, width - cx), Math.max(cy, height - cy));
-  const total = Math.log(amount);
-  const passes = passesFor(far * (amount - 1));
-  let out = planes;
-  let step = total / 2 ** passes;
-  for (let p = 0; p < passes; p++) {
-    const grow = Math.exp(step / 2);
-    out = meanOfTwo(out, (x, y, s) => {
-      const k = s > 0 ? grow : 1 / grow;
-      return [cx + (x - cx) * k, cy + (y - cy) * k];
-    });
-    step *= 2;
-  }
-  return out;
+  return smeared(
+    planes,
+    zoomSteps(planes.width, planes.height, cx, cy, amount),
+  );
 }
 
 /**
