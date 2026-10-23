@@ -622,10 +622,7 @@ describe('G10: paths that cross themselves', () => {
     });
   });
 
-  // Fails (ours, `toPaper`): a compound path of one child is reduced to
-  // the child by paper's booleans, and the even-odd rule, set on the
-  // compound only, is lost: the middle comes back filled.
-  it.fails('a pentagram, even-odd: its middle empty', () => {
+  it('a pentagram, even-odd: its middle empty', () => {
     const input = polygon(pentagram, 'evenodd');
     expectOutline(combine('unite', input, far), {
       area: filledArea(input.path, 'evenodd', 8_000) + 100,

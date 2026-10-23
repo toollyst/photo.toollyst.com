@@ -47,6 +47,7 @@ type PaperScope = {
   Path: new (options: {
     segments: number[][][];
     closed: boolean;
+    fillRule?: string;
     insert: false;
   }) => PaperPath;
   CompoundPath: new (options: {
@@ -91,6 +92,9 @@ function toPaper(scope: PaperScope, { path, fillRule }: Outline): PaperItem {
               relative(point.out, point),
             ]),
             closed: true,
+            // Each its own too: paper's booleans reduce a compound path of
+            // one child to the child, which keeps only its own fill rule.
+            fillRule,
             insert: false,
           }),
       ),
