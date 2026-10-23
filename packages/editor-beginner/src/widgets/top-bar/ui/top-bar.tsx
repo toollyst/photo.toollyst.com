@@ -41,9 +41,9 @@ type TopBarProps = {
  * The editor's top bar: the studio's name (back Home), the photo's name in
  * the middle, how fresh the last edit is, Export, Send feedback and
  * Settings. The name is whole: centred while the sides leave room, else
- * between them, wrapped, and scrolled when it outgrows the bar. Taller for
- * a finger; on a phone, only the studio's mark, Export and the icons (the
- * photo's name is over the photo).
+ * between them, wrapped, and scrolled (a thin scrollbar says so) when it
+ * outgrows the bar. Taller for a finger; on a phone, only the studio's
+ * mark, Export and the icons (the photo's name is over the photo).
  */
 export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
   const t = useT();
@@ -77,7 +77,7 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
       {/* A name people give wraps anywhere and is never cut. */}
       <h1
         title={photo?.name}
-        className="m-0 max-h-full min-w-0 overflow-y-auto text-center leading-4 font-normal [overflow-wrap:anywhere] scrollbar-none max-sm:hidden"
+        className="m-0 max-h-full min-w-0 overflow-y-auto text-center leading-4 font-normal [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent max-sm:hidden"
       >
         {photo?.name}
       </h1>

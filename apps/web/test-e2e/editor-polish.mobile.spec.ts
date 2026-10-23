@@ -7,7 +7,12 @@ import {
   test,
   ui,
 } from './fixtures';
-import { expectFingerSized, homeWithRecent, LONG_HANGUL } from './polish';
+import {
+  expectFingerSized,
+  homeWithRecent,
+  LONG_HANGUL,
+  nameReach,
+} from './polish';
 
 /*
  * The studio on a phone, held to the UI rules where a review found them
@@ -71,6 +76,14 @@ test('RT-89: a long Hangul name over the photo is whole and stays on the screen'
   await page.goto('/');
   await openWithPicker(page, [photo(LONG_HANGUL, 640, 800)]);
   await expect(ui(page).stage.getByText(LONG_HANGUL)).toBeVisible();
+  // Whole, or behind a scrollbar that says there is more (RT-85).
+  expect(
+    await nameReach(
+      ui(page)
+        .stage.locator('p')
+        .filter({ has: page.getByText(LONG_HANGUL) }),
+    ),
+  ).toBeNull();
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'a long Hangul name on a phone');
 });

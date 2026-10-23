@@ -111,6 +111,45 @@ export async function expectFingerSized(controls: Record<string, Locator>) {
   expect(small).toEqual([]);
 }
 
+/**
+ * Null when a name in a box that scrolls (`scroller`) is whole to the eye:
+ * all of it inside the box, or, when it outgrows the box, a scrollbar that
+ * says there is more and scrolling that brings its first and last lines
+ * into view. Else what is wrong. A box that scrolls with no scrollbar hides
+ * the rest of the name (RT-85, RT-92).
+ */
+export function nameReach(scroller: Locator): Promise<string | null> {
+  return scroller.evaluate((box) => {
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    const inView = (at: 'first' | 'last') => {
+      const rects = [...range.getClientRects()].filter((r) => r.height > 0);
+      const line = at === 'first' ? rects[0] : rects.at(-1);
+      const shown = box.getBoundingClientRect();
+      return (
+        !!line &&
+        line.top >= shown.top - 0.5 &&
+        line.bottom <= shown.bottom + 0.5
+      );
+    };
+    const before = box.scrollTop;
+    box.scrollTop = 0;
+    if (box.scrollHeight <= box.clientHeight + 0.5) {
+      return inView('first') && inView('last') ? null : 'cut by the box';
+    }
+    const style = getComputedStyle(box);
+    if (!/auto|scroll/.test(style.overflowY)) return 'cut by the box';
+    if (style.scrollbarWidth === 'none') return 'scrolls with no scrollbar';
+    const first = inView('first');
+    box.scrollTop = box.scrollHeight;
+    const last = inView('last');
+    box.scrollTop = before;
+    if (!first) return 'its first line never shows';
+    if (!last) return 'its last line never shows';
+    return null;
+  });
+}
+
 /** Home with one photo in Recent, as kept after an edit. */
 export async function homeWithRecent(page: Page, name: string) {
   await page.goto('/');

@@ -10,8 +10,8 @@ import type { ComponentProps, ReactNode } from 'react';
  * One card of Home's grid: the picture filling it, a badge in the corner
  * (samples), and its name and when, shown on hover or focus (always for a
  * finger, which has no hover). A long name never spills past the card: it
- * scrolls in it. The whole card is the button; while it opens, a spinner
- * sits over it.
+ * scrolls in it, with a thin scrollbar that says there is more. The whole
+ * card is the button; while it opens, a spinner sits over it.
  */
 export function HomeCard({
   picture,
@@ -56,7 +56,7 @@ export function HomeCard({
       ) : null}
       <span
         aria-hidden
-        className="absolute inset-x-0 bottom-0 flex max-h-full flex-col gap-0.5 overflow-y-auto bg-linear-to-t from-deep/85 to-transparent px-3.5 pt-9 pb-3 opacity-0 scrollbar-none transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100"
+        className="absolute inset-x-0 bottom-0 flex max-h-full flex-col gap-0.5 overflow-y-auto bg-linear-to-t from-deep/85 to-transparent px-3.5 pt-9 pb-3 opacity-0 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100"
       >
         <span className="[overflow-wrap:anywhere]">{name}</span>
         <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
