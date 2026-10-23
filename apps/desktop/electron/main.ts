@@ -107,28 +107,24 @@ const CSP = [
 ].join('; ');
 
 /**
- * What a page may ask of the device that the app never needs: the camera,
- * the microphone, the screen, where the computer is, notifications, MIDI.
- * Denied without asking, whatever page asks.
+ * What the window uses of the device: the fonts installed here (Local Font
+ * Access), full screen, and writing to the clipboard. Everything else a
+ * page may ask (the camera, the microphone, the screen, where the computer
+ * is, notifications, MIDI, reading the clipboard…) is denied without asking.
+ * A new device feature in the window adds its permission here.
  */
-const DENIED = new Set([
-  'media',
-  'display-capture',
-  'geolocation',
-  'notifications',
-  'midi',
-  'midiSysex',
-  'idle-detection',
-  'speaker-selection',
-  'mediaKeySystem',
+const ALLOWED = new Set([
+  'local-fonts',
+  'fullscreen',
+  'clipboard-sanitized-write',
 ]);
 
 function denyPermissions() {
   session.defaultSession.setPermissionRequestHandler(
-    (_contents, permission, grant) => grant(!DENIED.has(permission)),
+    (_contents, permission, grant) => grant(ALLOWED.has(permission)),
   );
-  session.defaultSession.setPermissionCheckHandler(
-    (_contents, permission) => !DENIED.has(permission),
+  session.defaultSession.setPermissionCheckHandler((_contents, permission) =>
+    ALLOWED.has(permission),
   );
 }
 
