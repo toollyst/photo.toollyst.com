@@ -21,6 +21,7 @@ import { gpuMixer } from './mixer/gpu';
 import { gpuPhotoFilter } from './photo-filter/gpu';
 import { gpuPosterize } from './posterize/gpu';
 import { gpuSelectiveColor } from './selective-color/gpu';
+import { gpuSharpen } from './sharpen/gpu';
 import { gpuThreshold } from './threshold/gpu';
 
 /*
@@ -50,5 +51,6 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'photo-filter': gpuPhotoFilter as GpuRenderer<PropSchema>,
     posterize: gpuPosterize as GpuRenderer<PropSchema>,
     'selective-color': gpuSelectiveColor as GpuRenderer<PropSchema>,
+    sharpen: gpuSharpen as GpuRenderer<PropSchema>,
     threshold: gpuThreshold as GpuRenderer<PropSchema>,
   };
