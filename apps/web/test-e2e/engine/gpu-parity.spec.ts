@@ -226,6 +226,89 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
   }
 });
 
+/** Every tone and color layer the GPU engine computes (docs/high-bit-pipeline.md §5). */
+const TONE_LAYERS = [
+  'adjust',
+  'balance',
+  'black-white',
+  'calibration',
+  'channel-mixer',
+  'color-balance',
+  'color-grading',
+  'colorize',
+  'convert-profile',
+  'curve',
+  'duotone',
+  'equalize',
+  'exposure',
+  'filter',
+  'gradient-map',
+  'hdr-toning',
+  'hue',
+  'levels',
+  'lut',
+  'mixer',
+  'photo-filter',
+  'point-color',
+  'posterize',
+  'presence',
+  'selective-color',
+  'threshold',
+  'tone',
+  'vignette',
+];
+
+test('tone and color layers keep light past white and colors past sRGB (G2)', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('bright-tones', 512, 384),
+  );
+  // Each layer in a few settings on a picture with light past white,
+  // shadows below black and colors past sRGB (HSL's ends exactly too):
+  // nothing NaN or infinite; a setting that raises every value never
+  // brings light past white down; a setting that keeps each pixel's
+  // channels in order never turns a hue toward its complement; and where
+  // the engine has the layer's float math on the CPU (the Vitest tests'),
+  // the GPU within 1/4096 of it (RT-127, RT-128, RT-132, RT-136, RT-137,
+  // RT-138).
+  console.log(JSON.stringify(apart));
+  const keys = Object.keys(apart);
+  for (const kind of TONE_LAYERS) {
+    expect
+      .soft(keys.filter((key) => key.startsWith(`${kind} `)).length, kind)
+      .toBeGreaterThan(0);
+  }
+  for (const kind of [
+    'adjust',
+    'calibration',
+    'hue',
+    'levels',
+    'selective-color',
+  ]) {
+    expect
+      .soft(
+        keys.filter((key) => key.startsWith(`exact bright ${kind} `)).length,
+        kind,
+      )
+      .toBeGreaterThan(1);
+  }
+  expect(
+    keys.filter((key) => key.endsWith(' darkened')).length,
+  ).toBeGreaterThan(8);
+  for (const [what, value] of Object.entries(apart)) {
+    if (what.endsWith(' nonfinite') || what.endsWith(' flipped')) {
+      expect.soft(value, what).toBe(0);
+    } else if (what.endsWith(' darkened')) {
+      expect.soft(value, what).toBeLessThanOrEqual(1e-4);
+    } else if (what.startsWith('exact bright ')) {
+      expect.soft(value, what).toBeLessThanOrEqual(255 / 4096);
+    }
+  }
+});
+
 test('the GPU engine draws layer styles as exactly as floats allow (G3)', async ({
   page,
 }) => {

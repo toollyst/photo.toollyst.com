@@ -21,15 +21,19 @@ const GRADING: PixelPass = {
   values: ['middle', 'e'],
   table: true,
   code: /* wgsl */ `
+// pow(0, e) is undefined in WGSL; here it is 0 (e is 1 or more).
+fn weight_pow(x: f32, e: f32) -> f32 {
+  return select(pow(x, e), 0.0, x <= 0.0);
+}
 fn pixel(color: vec4f) -> vec4f {
   let l = clamp(luma_of(color.rgb), 0.0, 1.0);
   // gradeWeights
   let middle = values.middle;
   let t = select(0.5 + 0.5 * (l - middle) / (1.0 - middle), 0.5 * l / middle, l < middle);
   let weights = vec4f(
-    pow(1.0 - t, values.e),
-    pow(4.0 * t * (1.0 - t), values.e / 2.0),
-    pow(t, values.e),
+    weight_pow(1.0 - t, values.e),
+    weight_pow(4.0 * t * (1.0 - t), values.e / 2.0),
+    weight_pow(t, values.e),
     1.0,
   );
   // Tints fade out at black and white, as they do in Lightroom.

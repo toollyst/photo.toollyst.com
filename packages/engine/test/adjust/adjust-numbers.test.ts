@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { profileLook } from '../../src/adjust/profile';
-import { adjustNumbers, slidersMove } from '../../src/layers/adjust/sliders';
+import {
+  adjustNumbers,
+  slidColor,
+  slidersMove,
+} from '../../src/layers/adjust/sliders';
+import { COLORS, darkened, finite, flipped, hueOf } from './past-white';
 
 /* The numbers both engines' Adjust layer works with. */
 
@@ -35,5 +40,36 @@ describe('the Adjust layer’s numbers', () => {
     // Black and white: no color anywhere at full amount.
     expect(profileLook('monochrome', 100)?.chroma).toBe(0);
     expect(profileLook('landscape', 200)?.hues[0].turn).toBeCloseTo(-8, 9);
+  });
+});
+
+describe('the Adjust layer’s sliders past white', () => {
+  it('never turn a color into its complement with Vibrance (RT-137)', () => {
+    const out = slidColor(
+      [3, 0.5, 0.5],
+      adjustNumbers({ ...STILL, vibrance: 100 }),
+    );
+    expect(out[0]).toBeGreaterThan(out[1]);
+    for (const vibrance of [-100, -40, 40, 100]) {
+      const numbers = adjustNumbers({ ...STILL, vibrance });
+      for (const color of COLORS) {
+        const result = slidColor(color, numbers);
+        expect(finite(result)).toBe(true);
+        expect(flipped(color, result)).toBe(false);
+        // Raising Vibrance never lowers saturation.
+        if (vibrance > 0) {
+          expect(hueOf(result).d).toBeGreaterThanOrEqual(hueOf(color).d - 1e-9);
+        }
+      }
+    }
+  });
+
+  it('never darken light past white with Exposure or Brightness up', () => {
+    for (const sliders of [{ exposure: 40 }, { brightness: 30 }]) {
+      const numbers = adjustNumbers({ ...STILL, ...sliders });
+      for (const color of COLORS) {
+        expect(darkened(color, slidColor(color, numbers))).toBe(0);
+      }
+    }
   });
 });

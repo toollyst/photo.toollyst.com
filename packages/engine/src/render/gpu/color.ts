@@ -20,20 +20,22 @@ export function rgbaOf(color: string): [number, number, number, number] {
 
 /**
  * HSL as the 8-bit adjustments work it out (`adjust/color-balance.ts`'s
- * `withLightness`, the Color Mixer's `channel`): `hsl_of` gives hue (0–1),
- * saturation and lightness, `rgb_of_hsl` turns them back; a hue past 0–1
- * goes round the wheel.
+ * `withLightness`, the Color Mixer's `channel`), held with its chroma
+ * (most − least) in place of its saturation so every color goes and comes
+ * back, past black and white too (`layers/hue/color.ts` mirrors it,
+ * RT-136): `hcl_of` gives hue (0–1), chroma and lightness, `rgb_of_hcl`
+ * turns them back (a hue past 0–1 goes round the wheel), `room_at` is
+ * HSL's room for chroma at a lightness (saturation × room is the chroma),
+ * and `chroma_at` the chroma when the lightness moves with the saturation
+ * kept (`chromaAt`).
  */
 export const WGSL_HSL = /* wgsl */ `
-fn hsl_of(c: vec3f) -> vec3f {
+fn hcl_of(c: vec3f) -> vec3f {
   let most = max(c.r, max(c.g, c.b));
   let least = min(c.r, min(c.g, c.b));
   let d = most - least;
   let l = (most + least) / 2.0;
   if (d == 0.0) { return vec3f(0.0, 0.0, l); }
-  let room = select(most + least, 2.0 - most - least, l > 0.5);
-  // Never 0 in 0–1; past it HSL has no saturation to give.
-  let s = select(d / room, 0.0, room == 0.0);
   var h: f32;
   if (most == c.r) {
     h = (c.g - c.b) / d + select(0.0, 6.0, c.g < c.b);
@@ -42,7 +44,7 @@ fn hsl_of(c: vec3f) -> vec3f {
   } else {
     h = (c.r - c.g) / d + 4.0;
   }
-  return vec3f(h / 6.0, s, l);
+  return vec3f(h / 6.0, d, l);
 }
 fn hsl_channel(p: f32, q: f32, t: f32) -> f32 {
   let u = t - floor(t);
@@ -51,16 +53,26 @@ fn hsl_channel(p: f32, q: f32, t: f32) -> f32 {
   if (u < 2.0 / 3.0) { return p + (q - p) * (2.0 / 3.0 - u) * 6.0; }
   return p;
 }
-fn rgb_of_hsl(hsl: vec3f) -> vec3f {
-  let s = hsl.y;
-  let l = hsl.z;
-  let q = select(l + s - l * s, l * (1.0 + s), l < 0.5);
-  let p = 2.0 * l - q;
+fn rgb_of_hcl(hcl: vec3f) -> vec3f {
+  let q = hcl.z + hcl.y / 2.0;
+  let p = hcl.z - hcl.y / 2.0;
   return vec3f(
-    hsl_channel(p, q, hsl.x + 1.0 / 3.0),
-    hsl_channel(p, q, hsl.x),
-    hsl_channel(p, q, hsl.x - 1.0 / 3.0),
+    hsl_channel(p, q, hcl.x + 1.0 / 3.0),
+    hsl_channel(p, q, hcl.x),
+    hsl_channel(p, q, hcl.x - 1.0 / 3.0),
   );
+}
+fn room_at(l: f32) -> f32 {
+  return max(0.0, 1.0 - abs(2.0 * l - 1.0));
+}
+// The room's part of the chroma goes with the room; the rest, past it, is
+// scaled by \`rest\`. The saturation's room is mirrored past black and white.
+fn chroma_at(d: f32, l: f32, to: f32, rest: f32) -> f32 {
+  let room = 1.0 - abs(2.0 * l - 1.0);
+  let reach = abs(room);
+  let saturation = select(select(0.0, 1.0, d > 0.0), min(d / reach, 1.0), reach > 0.0);
+  let held = max(0.0, room) * saturation;
+  return room_at(to) * saturation + (d - held) * rest;
 }
 `;
 

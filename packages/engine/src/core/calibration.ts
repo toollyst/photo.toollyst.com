@@ -113,6 +113,39 @@ export const isNeutralCalibration = (settings: Calibration) =>
 export const shadowsTintOf = (settings: Calibration) =>
   (settings.shadowsTint / 100) * MAX_TINT;
 
+/**
+ * How much of the shadows tint a light of luminance `y` takes: all at
+ * black (and below), none from white on. Past white `1 − ∛y` turns
+ * negative, and squared it would tint the brightest light again (on the
+ * GPU, a negative base to a power is NaN; RT-128).
+ */
+export const shadowShare = (y: number) =>
+  (1 - Math.cbrt(Math.min(1, Math.max(0, y)))) ** 2;
+
+/**
+ * One color in linear light (any number) calibrated, in floats: the
+ * primaries' matrix `m`, then the shadows `tint` (`shadowsTintOf`). What
+ * the GPU works out for each pixel; `out` is written and returned.
+ */
+export function calibratedLight(
+  [r, g, b]: readonly number[],
+  m: Mat3,
+  tint: number,
+  out: number[] = [0, 0, 0],
+): number[] {
+  out[0] = m[0] * r + m[1] * g + m[2] * b;
+  out[1] = m[3] * r + m[4] * g + m[5] * b;
+  out[2] = m[6] * r + m[7] * g + m[8] * b;
+  if (tint) {
+    // Most in the darkest, none in the lights: magenta takes green away.
+    const amount = tint * shadowShare(luminanceOf(out));
+    out[0] *= Math.exp(amount / 2);
+    out[1] *= Math.exp(-amount);
+    out[2] *= Math.exp(amount / 2);
+  }
+  return out;
+}
+
 /** Calibrates RGBA bytes in place. */
 export function calibratePixels(
   data: Uint8ClampedArray,
@@ -121,22 +154,13 @@ export function calibratePixels(
   if (isNeutralCalibration(settings)) return;
   const m = calibrationMatrix(settings);
   const tint = shadowsTintOf(settings);
+  const light = [0, 0, 0];
   const rgb = [0, 0, 0];
   for (let p = 0; p < data.length; p += 4) {
-    const r = LINEAR_OF_BYTE[data[p]];
-    const g = LINEAR_OF_BYTE[data[p + 1]];
-    const b = LINEAR_OF_BYTE[data[p + 2]];
-    rgb[0] = m[0] * r + m[1] * g + m[2] * b;
-    rgb[1] = m[3] * r + m[4] * g + m[5] * b;
-    rgb[2] = m[6] * r + m[7] * g + m[8] * b;
-    if (tint) {
-      // Most in the darkest, none in the lights: magenta takes green away.
-      const shadow = (1 - Math.cbrt(Math.max(0, luminanceOf(rgb)))) ** 2;
-      const amount = tint * shadow;
-      rgb[0] *= Math.exp(amount / 2);
-      rgb[1] *= Math.exp(-amount);
-      rgb[2] *= Math.exp(amount / 2);
-    }
+    light[0] = LINEAR_OF_BYTE[data[p]];
+    light[1] = LINEAR_OF_BYTE[data[p + 1]];
+    light[2] = LINEAR_OF_BYTE[data[p + 2]];
+    calibratedLight(light, m, tint, rgb);
     data[p] = byteOfLinear(rgb[0]);
     data[p + 1] = byteOfLinear(rgb[1]);
     data[p + 2] = byteOfLinear(rgb[2]);

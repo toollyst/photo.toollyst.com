@@ -31,7 +31,8 @@ fn encoded_of(l: f32) -> f32 {
   return sign(l) * v;
 }
 fn signed_pow(v: f32, p: f32) -> f32 {
-  return sign(v) * pow(abs(v), p);
+  // pow(0, p) is undefined in WGSL.
+  return select(sign(v) * pow(abs(v), p), 0.0, v == 0.0);
 }
 fn luma_of(c: vec3f) -> f32 {
   return dot(c, vec3f(0.2126, 0.7152, 0.0722));

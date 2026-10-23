@@ -423,10 +423,15 @@ const STRAIGHT = [0, 0, 1, 1];
 const curved = (rgb: number[]) => ({
   curve: { rgb, red: STRAIGHT, green: STRAIGHT, blue: STRAIGHT },
 });
-/** `layer:levels` by hand: input 20–200 of 255, gamma 1.3, output 0–255. */
+/**
+ * `layer:levels` by hand: input 20–200 of 255, gamma 1.3, output 0–255;
+ * nothing clipped past the input points (`levelCurve`, RT-127).
+ */
 const LEVELS = { auto: false, black: 20, white: 200, gamma: 1.3 };
-const levelled = (v: number) =>
-  Math.min(1, Math.max(0, (v * 255 - 20) / 180)) ** (1 / 1.3);
+const levelled = (v: number) => {
+  const t = (v * 255 - 20) / 180;
+  return t > 1 ? 1 + (t - 1) / 1.3 : Math.sign(t) * Math.abs(t) ** (1 / 1.3);
+};
 
 /** An affine color mix: trilinear lookup gives it exactly, so float64 knows the answer. */
 const LUT_MIX = ([r, g, b]: Rgb): Rgb => [
@@ -515,7 +520,9 @@ test('light, curves, levels and saturation pushed up come back down (G2)', async
     true,
     'The 8-bit engine clips and rounds between layers; the GPU engine must not.',
   );
-  // Bright, so three stops up is far past white.
+  // Bright, so three stops up is far past white (1.56–2.09), and every
+  // layer between the two exposures works on light past white (RT-138):
+  // before, they ran after the exposures had brought it back into 0–1.
   const bright = (x: number): Rgb => [
     0xa000 + 0x18 * x,
     0x9000 + 0x1c * x,
@@ -523,14 +530,22 @@ test('light, curves, levels and saturation pushed up come back down (G2)', async
   ];
   const row = await through(page, bright, [
     ['layer:exposure', { exposure: 3 }],
-    ['layer:exposure', { exposure: -3 }],
-    // Straight curves, so the second undoes the first exactly.
+    // Straight curves, so the second undoes the first exactly; past white
+    // each carries on along its line.
     ['layer:curve', curved([0, 0.2, 1, 1])],
     ['layer:curve', curved([0.2, 0, 1, 1])],
+    // Past white each goes on along its line at white (slopes 1/2 and 2).
     ['layer:levels', { auto: false, black: 0, white: 255, gamma: 2 }],
     ['layer:levels', { auto: false, black: 0, white: 255, gamma: 0.5 }],
+    // A white point brought down, then the output white: up and down.
+    ['layer:levels', { auto: false, black: 0, white: 200, gamma: 1 }],
+    [
+      'layer:levels',
+      { auto: false, black: 0, white: 255, gamma: 1, outputWhite: 200 },
+    ],
     ['layer:hue', { mode: 'shift', shift: 0, saturation: 25, lightness: 0 }],
     ['layer:hue', { mode: 'shift', shift: 0, saturation: -20, lightness: 0 }],
+    ['layer:exposure', { exposure: -3 }],
   ]);
   const meant = Array.from(
     { length: WIDTH },

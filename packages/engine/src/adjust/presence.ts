@@ -55,6 +55,13 @@ function lumaPlane(
   return plane;
 }
 
+/**
+ * How much of clarity a brightness `l` takes: all in the middle, none at
+ * black or white, nor past them (where `1 − (2l − 1)²` turns negative and
+ * would reverse clarity, many times over).
+ */
+export const midtoneShare = (l: number) => Math.max(0, 1 - (2 * l - 1) ** 2);
+
 /** Texture and clarity: a new brightness for each pixel. */
 function detail(
   plane: Float32Array,
@@ -78,8 +85,7 @@ function detail(
     const k = clarity / 100;
     for (let p = 0; p < out.length; p++) {
       const l = plane[p];
-      const midtones = 1 - (2 * l - 1) ** 2;
-      out[p] += k * (l - base[p]) * midtones;
+      out[p] += k * (l - base[p]) * midtoneShare(l);
     }
   }
   if (texture) {
