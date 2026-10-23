@@ -30,7 +30,7 @@ const COLORS: Record<number, number> = { 1: 1, 2: 1, 3: 3, 4: 4, 8: 1, 9: 3 };
 const NAMES = 1006;
 const UNICODE_NAMES = 1045;
 
-type Layout = {
+export type Layout = {
   big: boolean;
   channels: number;
   width: number;
@@ -41,13 +41,74 @@ type Layout = {
   resources: [number, number];
   /** Where the layers and masks section starts (at its length) and ends. */
   layers: [number, number];
+  /** Where the layer info starts (at its count of layers) and ends; null without layers. */
+  layerInfo: [number, number] | null;
   /** Layers counted negative: the first extra channel is transparency. */
   transparency: boolean;
   /** Where the image data starts (at its compression). */
   image: number;
 };
 
-function layoutOf(bytes: Uint8Array): Layout | null {
+/** Blocks of additional info whose length takes 8 bytes in a large document (PSB). */
+const LONG_BLOCKS = new Set([
+  'LMsk',
+  'Lr16',
+  'Lr32',
+  'Layr',
+  'Mt16',
+  'Mt32',
+  'Mtrn',
+  'Alph',
+  'FMsk',
+  'lnk2',
+  'FEid',
+  'FXid',
+  'PxSD',
+]);
+
+/**
+ * The layer info inside the layers and masks section (`start` at its
+ * length): its own part, or at 16 and 32 bits (whose own part is empty)
+ * the Lr16 / Lr32 block of the additional info after the global mask.
+ */
+function layerInfoOf(
+  bytes: Uint8Array,
+  start: number,
+  end: number,
+  big: boolean,
+): [number, number] | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const size = big ? 8 : 4;
+  const length = (at: number, wide: boolean) =>
+    wide ? Number(view.getBigUint64(at)) : view.getUint32(at);
+  if (start + size > end) return null;
+  const infoLength = length(start, big);
+  const data = start + size;
+  if (infoLength > 0) return [data, data + infoLength];
+  let at = data;
+  if (at + 4 > end) return null;
+  at += 4 + view.getUint32(at); // global layer mask info
+  while (at + 12 <= end) {
+    if (bytes[at] === 0) {
+      at++; // padding some files leave between blocks
+      continue;
+    }
+    const signature = view.getUint32(at);
+    if (signature !== 0x3842494d && signature !== 0x38423634) return null;
+    const key = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+    // 8B64, or a large document's long blocks: the length takes 8 bytes.
+    const wide = signature === 0x38423634 || (big && LONG_BLOCKS.has(key));
+    const blockLength = length(at + 8, wide);
+    const body = at + 8 + (wide ? 8 : 4);
+    if (key === 'Lr16' || key === 'Lr32' || key === 'Layr') {
+      return [body, body + blockLength];
+    }
+    at = body + blockLength + (blockLength & 1);
+  }
+  return null;
+}
+
+export function layoutOf(bytes: Uint8Array): Layout | null {
   if (bytes.length < 34) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(0) !== 0x38425053) return null; // 8BPS
@@ -62,16 +123,14 @@ function layoutOf(bytes: Uint8Array): Layout | null {
   const layersStart = at;
   const layersLength = big ? Number(view.getBigUint64(at)) : view.getUint32(at);
   const inside = at + (big ? 8 : 4);
-  let transparency = false;
-  if (layersLength > 0) {
-    const infoLength = big
-      ? Number(view.getBigUint64(inside))
-      : view.getUint32(inside);
-    const count = infoLength > 0 ? view.getInt16(inside + (big ? 8 : 4)) : 0;
-    transparency = count < 0;
-  }
   const image = inside + layersLength;
   if (image + 2 > bytes.length) return null;
+  const layerInfo =
+    layersLength > 0 ? layerInfoOf(bytes, inside, image, big) : null;
+  const transparency =
+    !!layerInfo &&
+    layerInfo[1] - layerInfo[0] >= 2 &&
+    view.getInt16(layerInfo[0]) < 0;
   return {
     big,
     channels: view.getUint16(12),
@@ -81,13 +140,17 @@ function layoutOf(bytes: Uint8Array): Layout | null {
     mode: view.getUint16(24),
     resources,
     layers: [layersStart, image],
+    layerInfo,
     transparency,
     image,
   };
 }
 
 /** The image resources' blocks: id, and where its data is. */
-function resourceBlocks(bytes: Uint8Array, [start, end]: [number, number]) {
+export function resourceBlocks(
+  bytes: Uint8Array,
+  [start, end]: [number, number],
+) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const blocks: { id: number; from: number; data: [number, number] }[] = [];
   let at = start;
@@ -136,53 +199,63 @@ function namesOf(bytes: Uint8Array, layout: Layout): string[] {
   return names;
 }
 
+/**
+ * Each row of each channel of the file's own picture, as stored (samples
+ * big-endian, `depth` bits): raw or PackBits. False when it can't be read
+ * (another compression, cut short).
+ */
+export function eachImageRow(
+  bytes: Uint8Array,
+  layout: Layout,
+  visit: (channel: number, y: number, row: Uint8Array) => void,
+): boolean {
+  const { width, height, channels, depth, big } = layout;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const rowBytes = (width * depth) / 8;
+  const compression = view.getUint16(layout.image);
+  let at = layout.image + 2;
+  if (compression === 0) {
+    if (at + channels * height * rowBytes > bytes.length) return false;
+    for (let c = 0; c < channels; c++) {
+      for (let y = 0; y < height; y++, at += rowBytes) {
+        visit(c, y, bytes.subarray(at, at + rowBytes));
+      }
+    }
+    return true;
+  }
+  if (compression !== 1) return false;
+  const countBytes = big ? 4 : 2;
+  const counts: number[] = [];
+  for (let k = 0; k < channels * height; k++, at += countBytes) {
+    if (at + countBytes > bytes.length) return false;
+    counts.push(big ? view.getUint32(at) : view.getUint16(at));
+  }
+  let row = 0;
+  for (let c = 0; c < channels; c++) {
+    for (let y = 0; y < height; y++) {
+      const length = counts[row++];
+      if (at + length > bytes.length) return false;
+      visit(c, y, packBitsDecode(bytes.subarray(at, at + length), rowBytes));
+      at += length;
+    }
+  }
+  return true;
+}
+
 /** Every channel of the file's own picture as 8-bit planes; null when it can't be read. */
 function planesOf(bytes: Uint8Array, layout: Layout): Uint8Array[] | null {
-  const { width, height, channels, depth, big } = layout;
+  const { width, height, channels, depth } = layout;
   if (depth !== 8 && depth !== 16) return null;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const step = depth / 8;
-  const rowBytes = width * step;
-  const compression = view.getUint16(layout.image);
-  const eight = (row: Uint8Array, plane: Uint8Array, y: number) => {
-    // 16 bits: the high byte, big-endian first.
-    for (let x = 0; x < width; x++) plane[y * width + x] = row[x * step];
-  };
   const planes = Array.from(
     { length: channels },
     () => new Uint8Array(width * height),
   );
-  let at = layout.image + 2;
-  if (compression === 0) {
-    if (at + channels * height * rowBytes > bytes.length) return null;
-    for (const plane of planes) {
-      for (let y = 0; y < height; y++, at += rowBytes) {
-        eight(bytes.subarray(at, at + rowBytes), plane, y);
-      }
-    }
-    return planes;
-  }
-  if (compression !== 1) return null;
-  const countBytes = big ? 4 : 2;
-  const counts: number[] = [];
-  for (let k = 0; k < channels * height; k++, at += countBytes) {
-    if (at + countBytes > bytes.length) return null;
-    counts.push(big ? view.getUint32(at) : view.getUint16(at));
-  }
-  let row = 0;
-  for (const plane of planes) {
-    for (let y = 0; y < height; y++) {
-      const length = counts[row++];
-      if (at + length > bytes.length) return null;
-      eight(
-        packBitsDecode(bytes.subarray(at, at + length), rowBytes),
-        plane,
-        y,
-      );
-      at += length;
-    }
-  }
-  return planes;
+  const read = eachImageRow(bytes, layout, (c, y, row) => {
+    // 16 bits: the high byte, big-endian first.
+    for (let x = 0; x < width; x++) planes[c][y * width + x] = row[x * step];
+  });
+  return read ? planes : null;
 }
 
 /**
