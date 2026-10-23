@@ -184,7 +184,7 @@ desktop을 "Claude로 다루는 포토샵 + 일러스트레이터 + 라이트룸
 - 단계가 끝나면 "한 날"에 날짜를 적고, 어느 차수에 넣었는지는 [releases.md](releases.md)에 적습니다.
 - §2c의 수준을 만드는 단계는 M0·M1, F7, M3, F8, M2, M4입니다(공개를 이것에 맞출지는 차수의 일, [releases.md](releases.md)).
 - PDF 가져오기와 이미지 추적은 다른 것에 기대지 않으므로, 쓰는 사람이 먼저 원하면 6–7 사이로 당길 수 있습니다.
-- 16비트와 CMYK는 렌더 파이프라인(`ImageBitmap`, 캔버스 8비트)을 바꾸는 큰 일이라 F11의 맨 끝에 둡니다. 16비트의 계획과 품질 기준은 [high-bit-pipeline.md](high-bit-pipeline.md)입니다(2026-10-23).
+- 16비트와 CMYK는 렌더 파이프라인(`ImageBitmap`, 캔버스 8비트)을 바꾸는 큰 일이라 F11의 맨 끝에 둡니다. 16비트는 WebGPU 32비트 엔진으로 한 번에 옮기는 일이 되었습니다(사용자, 2026-10-23): 계획과 품질 기준(출시 문턱)은 [high-bit-pipeline.md](high-bit-pipeline.md).
 
 ## 4. 단계마다 같은 끝
 
