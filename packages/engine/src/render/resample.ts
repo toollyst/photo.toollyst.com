@@ -91,7 +91,9 @@ export function mipLevels<P extends Raster>(base: P, most = 14): P[] {
  * How much a triangle of a mesh shrinks the picture, as a level of its
  * halves (0 when it does not shrink it, at most `top`): `area` is its
  * cross product in pixels where it lands, `uvArea` in 0–1 of the picture,
- * `base` the picture's size.
+ * `base` the picture's size. A triangle only turned or moved keeps its
+ * size: rounding in its areas doesn't count as shrinking (it would read
+ * that triangle bilinearly and its neighbour bicubically).
  */
 export function triangleLod(
   area: number,
@@ -100,8 +102,11 @@ export function triangleLod(
   top: number,
 ): number {
   const ratio = Math.abs(uvArea * base.width * base.height) / Math.abs(area);
-  return ratio > 1 ? Math.min(top, 0.5 * Math.log2(ratio)) : 0;
+  return ratio > 1 + SAME_SIZE ? Math.min(top, 0.5 * Math.log2(ratio)) : 0;
 }
+
+/** How far apart two areas may be from rounding alone (relative). */
+const SAME_SIZE = 1e-9;
 
 /** Catmull-Rom's weights for the four pixels round a point `t` (0–1) past the second. */
 export function cubicWeights(t: number): [number, number, number, number] {

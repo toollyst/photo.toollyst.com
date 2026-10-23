@@ -103,6 +103,17 @@ describe("the GPU's mesh", () => {
     expect(triangleLod(10000, 1, base, 5)).toBe(0);
   });
 
+  it('reads a triangle only turned at the picture itself, its areas rounded or not', () => {
+    // The picture's own triangle turned whole degrees: its area is the
+    // picture's, give or take the last bit of a double.
+    for (let degrees = 1; degrees < 360; degrees++) {
+      const t = (degrees * Math.PI) / 180;
+      const [bx, by] = [40 * Math.cos(t), 40 * Math.sin(t)];
+      const [cx, cy] = [-40 * Math.sin(t), 40 * Math.cos(t)];
+      expect(triangleLod(bx * cy - by * cx, 1, base, 5), `${degrees}°`).toBe(0);
+    }
+  });
+
   it('leaves out a triangle with no area', () => {
     expect(
       meshCorners(cell(0, 0, 10, 0, 20, 0, 30, 0), 1, 1, base, size, 5),
