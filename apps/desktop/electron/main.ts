@@ -27,7 +27,6 @@ import {
   ClipboardItem,
   clipboard,
   dialog,
-  ipcMain,
   Menu,
   type MenuItemConstructorOptions,
   net,
@@ -40,6 +39,7 @@ import { MCP_PORT, startAgents } from './agents';
 import { CHANNELS } from './channels';
 import { CSP } from './csp';
 import { HIDDEN } from './hidden';
+import { handle, listen, trustAddresses } from './ipc';
 import { PROJECT_EXTENSION, pathsIn, startOpenFiles } from './open-files';
 import { testEnv } from './test-env';
 
@@ -47,6 +47,12 @@ const SCHEME = 'app';
 const ORIGIN = `${SCHEME}://photo`;
 /** `pnpm dev`: the Next dev server instead of the build. */
 const DEV_URL = testEnv('PHOTO_DESKTOP_DEV_URL');
+/** The app's own addresses: its build, or the dev server. */
+const isOwn = (url: string) =>
+  url.startsWith(`${ORIGIN}/`) ||
+  (!!DEV_URL && (url === DEV_URL || url.startsWith(`${DEV_URL}/`)));
+// Only a window on them may message main (ipc.ts).
+trustAddresses(isOwn);
 
 // Tests keep their data apart, and listen where no installed copy does.
 const USER_DATA = testEnv('PHOTO_DESKTOP_USER_DATA');
@@ -168,19 +174,14 @@ const documents = createDocumentWriter({
 
 function handleBridge() {
   const files = createDiskFiles(join(app.getPath('userData'), 'files'));
-  ipcMain.handle(CHANNELS.files.read, (_, path: string) => files.read(path));
-  ipcMain.handle(
-    CHANNELS.files.write,
-    (_, path: string, data: Uint8Array | string) => files.write(path, data),
+  handle(CHANNELS.files.read, (_, path: string) => files.read(path));
+  handle(CHANNELS.files.write, (_, path: string, data: Uint8Array | string) =>
+    files.write(path, data),
   );
-  ipcMain.handle(CHANNELS.files.remove, (_, path: string) =>
-    files.remove(path),
-  );
-  ipcMain.handle(CHANNELS.files.folders, (_, path: string) =>
-    files.folders(path),
-  );
-  ipcMain.handle(CHANNELS.files.usage, () => files.usage());
-  ipcMain.handle(
+  handle(CHANNELS.files.remove, (_, path: string) => files.remove(path));
+  handle(CHANNELS.files.folders, (_, path: string) => files.folders(path));
+  handle(CHANNELS.files.usage, () => files.usage());
+  handle(
     CHANNELS.saveFile,
     async (event, fileName: string, data: Uint8Array) => {
       const owner = BrowserWindow.fromWebContents(event.sender);
@@ -195,7 +196,7 @@ function handleBridge() {
       return true;
     },
   );
-  ipcMain.handle(
+  handle(
     CHANNELS.saveDocument,
     (_, fileName: string, data: Uint8Array, path: string | null) =>
       documents.save(
@@ -204,21 +205,19 @@ function handleBridge() {
         typeof path === 'string' ? path : null,
       ),
   );
-  ipcMain.handle(
+  handle(
     CHANNELS.photos.remember,
     (_, path: string, how: 'picked' | 'opened') =>
       photos.remember(String(path), how === 'picked' ? 'picked' : 'opened'),
   );
-  ipcMain.handle(CHANNELS.photos.open, (_, path: string) =>
-    photos.open(String(path)),
-  );
-  ipcMain.handle(CHANNELS.photos.forget, (_, path: string) =>
+  handle(CHANNELS.photos.open, (_, path: string) => photos.open(String(path)));
+  handle(CHANNELS.photos.forget, (_, path: string) =>
     photos.forget(String(path)),
   );
-  ipcMain.handle(CHANNELS.writeClipboard, (_, text: string) => {
+  handle(CHANNELS.writeClipboard, (_, text: string) => {
     clipboard.writeText(String(text));
   });
-  ipcMain.handle(CHANNELS.writeClipboardImage, (_, png: Uint8Array) =>
+  handle(CHANNELS.writeClipboardImage, (_, png: Uint8Array) =>
     clipboard.write([
       new ClipboardItem({
         'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }),
@@ -227,7 +226,7 @@ function handleBridge() {
   );
   handleGenerator();
   // The window as the person sees it, for an agent that looks.
-  ipcMain.handle(
+  handle(
     CHANNELS.captureWindow,
     async (event, longestSide: number): Promise<WindowPicture> => {
       let image = await event.sender.capturePage();
@@ -296,34 +295,32 @@ function handleGenerator() {
       tasks.delete(task);
     }
   };
-  ipcMain.handle(CHANNELS.generator.isKept, (_, model: GeneratorModel) =>
+  handle(CHANNELS.generator.isKept, (_, model: GeneratorModel) =>
     generator.isKept(model),
   );
-  ipcMain.handle(
+  handle(
     CHANNELS.generator.download,
     (event, task: number, model: GeneratorModel) =>
       run(event, task, (onProgress, signal) =>
         generator.download(model, onProgress, signal),
       ),
   );
-  ipcMain.handle(CHANNELS.generator.remove, (_, model: GeneratorModel) =>
+  handle(CHANNELS.generator.remove, (_, model: GeneratorModel) =>
     generator.remove(model),
   );
-  ipcMain.handle(
+  handle(
     CHANNELS.generator.generate,
     (event, task: number, request: GenerateRequest) =>
       run(event, task, (onProgress, signal) =>
         generator.generate(request, onProgress, signal),
       ),
   );
-  ipcMain.on(CHANNELS.generator.cancel, (_, task: number) =>
+  listen(CHANNELS.generator.cancel, (_, task: number) =>
     tasks.get(task)?.abort(),
   );
-  ipcMain.handle(CHANNELS.generator.status, () => generator.status());
-  ipcMain.handle(CHANNELS.generator.keepFor, (_, ms: number) =>
-    generator.keepFor(ms),
-  );
-  ipcMain.handle(CHANNELS.generator.stop, () => generator.stop());
+  handle(CHANNELS.generator.status, () => generator.status());
+  handle(CHANNELS.generator.keepFor, (_, ms: number) => generator.keepFor(ms));
+  handle(CHANNELS.generator.stop, () => generator.stop());
 }
 
 let main: BrowserWindow | null = null;
@@ -351,8 +348,6 @@ function createWindow() {
   });
   const { webContents } = main;
   // The window stays on the app; links to anywhere else open in the browser.
-  const isOwn = (url: string) =>
-    url.startsWith(`${ORIGIN}/`) || (!!DEV_URL && url.startsWith(DEV_URL));
   webContents.setWindowOpenHandler(({ url }) => {
     openOutside(url);
     return { action: 'deny' };
@@ -561,7 +556,7 @@ if (!app.requestSingleInstanceLock()) {
     const chooseFiles = () => void openFiles.choose();
     buildMenu(chooseFiles);
     // The person bound the menu's keys again (Settings › Keys).
-    ipcMain.on(CHANNELS.menuKeys, (_, keys: unknown) => {
+    listen(CHANNELS.menuKeys, (_, keys: unknown) => {
       menuKeys = menuAccelerators(keys, menuKeys);
       buildMenu(chooseFiles);
     });

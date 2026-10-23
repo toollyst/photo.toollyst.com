@@ -33,7 +33,7 @@ import type {
   PairedAgent,
 } from '@photo/platform';
 import { findClaudeDesktop } from '@photo/platform-desktop/main';
-import { type BrowserWindow, ipcMain, type WebContents } from 'electron';
+import type { BrowserWindow, WebContents } from 'electron';
 
 import { createAgentFiles } from './agent-files';
 import {
@@ -42,6 +42,7 @@ import {
   type SessionCallBody,
   type SessionReply,
 } from './channels';
+import { handle, listen } from './ipc';
 import { testEnv } from './test-env';
 
 /** The port agents are told: fixed, so their setup keeps working. */
@@ -154,7 +155,9 @@ export function startAgents({
     });
   };
 
-  ipcMain.on(CHANNELS.agents.reply, (_, reply: SessionReply) => {
+  listen(CHANNELS.agents.reply, (event, reply: SessionReply) => {
+    // Only the window serving the sessions answers their calls.
+    if (event.sender !== window) return;
     const waiting = pending.get(reply.id);
     if (!waiting) return;
     pending.delete(reply.id);
@@ -175,7 +178,7 @@ export function startAgents({
     for (const pairing of pairings.list()) server?.closeAgent(pairing.id);
   };
 
-  ipcMain.on(CHANNELS.agents.serve, (event, serving: boolean) => {
+  listen(CHANNELS.agents.serve, (event, serving: boolean) => {
     if (!serving) {
       if (window === event.sender) forgetWindow();
       return;
@@ -190,9 +193,9 @@ export function startAgents({
     for (const ready of waiting) ready();
   });
 
-  ipcMain.handle(CHANNELS.agents.endpoint, () => endpoint);
-  ipcMain.handle(CHANNELS.agents.list, () => list());
-  ipcMain.handle(CHANNELS.agents.pair, (_, name: string, mode: AgentMode) => {
+  handle(CHANNELS.agents.endpoint, () => endpoint);
+  handle(CHANNELS.agents.list, () => list());
+  handle(CHANNELS.agents.pair, (_, name: string, mode: AgentMode) => {
     const { pairing, token } = pairings.add(
       String(name).slice(0, 60),
       modeOf(mode),
@@ -209,11 +212,11 @@ export function startAgents({
       token,
     };
   });
-  ipcMain.handle(CHANNELS.agents.setMode, (_, id: string, mode: AgentMode) => {
+  handle(CHANNELS.agents.setMode, (_, id: string, mode: AgentMode) => {
     pairings.setMode(id, modeOf(mode));
     changed();
   });
-  ipcMain.handle(CHANNELS.agents.unpair, (_, id: string) => {
+  handle(CHANNELS.agents.unpair, (_, id: string) => {
     pairings.remove(id);
     files.forget(id);
     rmSync(extensionFolder(id), { recursive: true, force: true });
@@ -221,31 +224,25 @@ export function startAgents({
     changed();
   });
 
-  ipcMain.handle(CHANNELS.agents.addFolder, async (_, id: string) => {
+  handle(CHANNELS.agents.addFolder, async (_, id: string) => {
     if (!pairings.get(id)) return null;
     const folder = await files.add(id);
     changed();
     return folder;
   });
-  ipcMain.handle(
-    CHANNELS.agents.removeFolder,
-    (_, id: string, folder: string) => {
-      files.remove(id, folder);
-      changed();
-    },
-  );
+  handle(CHANNELS.agents.removeFolder, (_, id: string, folder: string) => {
+    files.remove(id, folder);
+    changed();
+  });
   // The window asks on an agent's behalf; the agent must still be paired.
   const paired = (id: string) => {
     if (!pairings.get(id)) throw new Error('This agent is no longer paired.');
   };
-  ipcMain.handle(
-    CHANNELS.agents.openFile,
-    (_, agentId: string, path: string) => {
-      paired(agentId);
-      return files.open(agentId, String(path));
-    },
-  );
-  ipcMain.handle(
+  handle(CHANNELS.agents.openFile, (_, agentId: string, path: string) => {
+    paired(agentId);
+    return files.open(agentId, String(path));
+  });
+  handle(
     CHANNELS.agents.openFolder,
     (
       _,
@@ -260,7 +257,7 @@ export function startAgents({
       });
     },
   );
-  ipcMain.handle(
+  handle(
     CHANNELS.agents.saveFile,
     (_, agentId: string, path: string, data: Uint8Array) => {
       paired(agentId);
@@ -271,30 +268,27 @@ export function startAgents({
   // The token comes from the window, which shows it once; only a pairing's
   // token makes a file. The file stays in the data folder (Claude Desktop
   // reads it when the person clicks Install) and goes with the pairing.
-  ipcMain.handle(
-    CHANNELS.agents.installClaudeExtension,
-    async (_, token: string) => {
-      const agentId = pairings.authorize(String(token));
-      if (!agentId) throw new Error('No agent is paired with this token.');
-      if (!server) throw new Error(`Agents can't connect: ${endpoint.error}`);
-      const folder = extensionFolder(agentId);
-      mkdirSync(folder, { recursive: true, mode: 0o700 });
-      const file = join(folder, EXTENSION_FILE_NAME);
-      writeFileSync(
-        file,
-        buildClaudeExtension({
-          url: server.url,
-          token: String(token),
-          version: claudeExtension.version,
-          server: claudeExtension.server(),
-        }),
-        { mode: 0o600 },
-      );
-      const problem = await claudeExtension.open(file);
-      if (problem) throw new Error(problem);
-      changed();
-    },
-  );
+  handle(CHANNELS.agents.installClaudeExtension, async (_, token: string) => {
+    const agentId = pairings.authorize(String(token));
+    if (!agentId) throw new Error('No agent is paired with this token.');
+    if (!server) throw new Error(`Agents can't connect: ${endpoint.error}`);
+    const folder = extensionFolder(agentId);
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    const file = join(folder, EXTENSION_FILE_NAME);
+    writeFileSync(
+      file,
+      buildClaudeExtension({
+        url: server.url,
+        token: String(token),
+        version: claudeExtension.version,
+        server: claudeExtension.server(),
+      }),
+      { mode: 0o600 },
+    );
+    const problem = await claudeExtension.open(file);
+    if (problem) throw new Error(problem);
+    changed();
+  });
 
   // Claude Desktop on this Mac. Tests name where it is (or 'none').
   const claudeDesktop = () => {
@@ -305,11 +299,11 @@ export function startAgents({
         : { places: place && place !== 'none' ? [place] : [] },
     );
   };
-  ipcMain.handle(CHANNELS.agents.findClaudeDesktop, (): ClaudeDesktopCheck => {
+  handle(CHANNELS.agents.findClaudeDesktop, (): ClaudeDesktopCheck => {
     const { supported, installed } = claudeDesktop();
     return { supported, installed };
   });
-  ipcMain.handle(CHANNELS.agents.openClaudeDesktop, async () => {
+  handle(CHANNELS.agents.openClaudeDesktop, async () => {
     const { path } = claudeDesktop();
     if (!path) throw new Error('Claude Desktop is not installed.');
     const problem = await claudeExtension.open(path);
@@ -318,7 +312,7 @@ export function startAgents({
 
   /** Each session's notifications, as the window sends them. */
   const notices = new Map<string, ReturnType<typeof sessionNotices>>();
-  ipcMain.on(
+  listen(
     CHANNELS.agents.notify,
     (event, { session, message }: { session: string; message: unknown }) => {
       if (event.sender !== window) return;
