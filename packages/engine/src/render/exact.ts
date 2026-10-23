@@ -1,3 +1,4 @@
+import { boxBlur } from '../core/box-blur';
 import { drawMesh, type FloatPixels, mipLevels } from './resample';
 
 /*
@@ -83,6 +84,68 @@ export function exactFaded(
       out[p + c] = a > 0 ? (below[p + c] * ba + t) / a : 0;
     }
     out[p + 3] = a;
+  }
+  return out;
+}
+
+/**
+ * The three box blurs `blurPicture` and `blurCanvas` both stand for, worked
+ * out in floats at full size on premultiplied color: what both should give.
+ * `floats` is straight RGBA, 0–1.
+ */
+export function exactBlur(
+  floats: Float32Array,
+  width: number,
+  height: number,
+  sigma: number,
+) {
+  const out = new Float32Array(floats.length);
+  for (let i = 0; i < floats.length; i += 4) {
+    const a = floats[i + 3];
+    for (let c = 0; c < 3; c++) out[i + c] = floats[i + c] * a;
+    out[i + 3] = a;
+  }
+  boxBlur(out, width, height, sigma);
+  for (let i = 0; i < out.length; i += 4) {
+    const a = out[i + 3];
+    for (let c = 0; c < 3; c++) out[i + c] = a > 0 ? out[i + c] / a : 0;
+  }
+  return out;
+}
+
+/**
+ * A linear gradient mask's alpha (`fillLinear`): all in at the line's
+ * first point (pixels), none from its second on, measured at each
+ * pixel's middle; nothing at all when the points meet, as a canvas paints
+ * nothing.
+ */
+export function exactLinear(
+  width: number,
+  height: number,
+  line: { x1: number; y1: number; x2: number; y2: number },
+): Float32Array {
+  const out = new Float32Array(width * height * 4);
+  const dx = line.x2 - line.x1;
+  const dy = line.y2 - line.y1;
+  const length2 = dx * dx + dy * dy;
+  if (!length2) return out;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const t = ((x + 0.5 - line.x1) * dx + (y + 0.5 - line.y1) * dy) / length2;
+      out[(y * width + x) * 4 + 3] = 1 - Math.min(1, Math.max(0, t));
+    }
+  }
+  return out;
+}
+
+/** A picture's brightness as a mask's alpha (`luminanceAsAlpha`), from 0 to 1. */
+export function exactLuminance(picture: Float32Array): Float32Array {
+  const out = new Float32Array(picture.length);
+  for (let i = 0; i < picture.length; i += 4) {
+    const gray =
+      0.299 * picture[i] + 0.587 * picture[i + 1] + 0.114 * picture[i + 2];
+    out[i + 3] =
+      Math.min(1, Math.max(0, gray)) * Math.min(1, Math.max(0, picture[i + 3]));
   }
   return out;
 }

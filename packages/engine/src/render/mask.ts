@@ -80,8 +80,38 @@ export async function maskOf(
   status: RenderContext['status'],
   sources: MaskSources = NO_SOURCES,
 ): Promise<OffscreenCanvas | null> {
+  const shape = await maskShape(
+    values,
+    input,
+    async () => input,
+    status,
+    sources,
+  );
+  if (!shape) return null;
+  // A gradient is soft already; the others get the soft edge asked for.
+  return softenAndInvert(
+    shape,
+    values.mask === 'linear' ? 0 : values.maskFeather,
+    values.maskInvert,
+  );
+}
+
+/**
+ * The mask as drawn, before its soft edge and inversion (`maskOf` adds
+ * them; the GPU engine's `gpuMaskOf` adds them in floats): `size` big,
+ * `null` when the layer shows everywhere. What a subject, an area or a
+ * brush's auto mask looks at is `sources.seen` when given, `pixels()`
+ * otherwise.
+ */
+export async function maskShape(
+  values: MaskValues,
+  size: { width: number; height: number },
+  pixels: () => Promise<ImageBitmap>,
+  status: RenderContext['status'],
+  sources: MaskSources = NO_SOURCES,
+): Promise<OffscreenCanvas | null> {
   if (values.mask === 'none') return null;
-  const { width, height } = input;
+  const { width, height } = size;
   // What the mask draws from, when it reads something else.
   let from: ImageBitmap | null = null;
   if (values.mask === 'layer') {
@@ -113,7 +143,10 @@ export async function maskOf(
       break;
     case 'subject':
     case 'background': {
-      const mask = await cachedSubjectMask(sources.seen ?? input, status);
+      const mask = await cachedSubjectMask(
+        sources.seen ?? (await pixels()),
+        status,
+      );
       canvas = maskCanvas(mask, width, height);
       const own = canvas.getContext('2d');
       if (!own) throw new Error('Canvas is not available.');
@@ -121,20 +154,22 @@ export async function maskOf(
       if (values.mask === 'background') invert(context);
       break;
     }
-    case 'area':
-      canvas = await areaCanvas(live as AreaDraw, sources.seen ?? input, {
+    case 'area': {
+      const seen = sources.seen ?? (await pixels());
+      canvas = await areaCanvas(live as AreaDraw, seen, {
         layer: async () => null,
-        under: (_jobs, use) => use(sources.seen ?? input),
+        under: (_jobs, use) => use(seen),
         status,
       });
       break;
+    }
     case 'brush':
       paintMaskStrokes(
         context,
         values.maskStrokes,
         width,
         height,
-        lazyPixels(sources.own ?? sources.seen ?? input),
+        lazyPixels(sources.own ?? sources.seen ?? (await pixels())),
       );
       break;
     case 'path':
@@ -153,13 +188,7 @@ export async function maskOf(
       }
       break;
   }
-
-  // A gradient is soft already; the others get the soft edge asked for.
-  return softenAndInvert(
-    canvas,
-    values.mask === 'linear' ? 0 : values.maskFeather,
-    values.maskInvert,
-  );
+  return canvas;
 }
 
 /** Pixels with only what is inside the mask kept, as new pixels. */

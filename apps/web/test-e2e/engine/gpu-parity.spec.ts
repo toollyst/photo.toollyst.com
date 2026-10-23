@@ -196,3 +196,27 @@ test('the GPU engine fades and knocks out pictures exactly (G3)', async ({
     expect.soft(levels, mixed).toBeLessThanOrEqual(255 / 4096);
   }
 });
+
+test('the GPU engine makes masks as exactly as floats allow (G3)', async ({
+  page,
+}) => {
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('mask', 512, 384),
+  );
+  // Linear gradients, canvas-drawn shapes with their soft edge and
+  // inverted, a clipping layer's shape and brightness and a stretched
+  // pixel mask, by their alpha; and a layer kept inside a mask, as it
+  // shows. Against the exact mask in floats. The 8-bit side rounds its
+  // gradient and brightness and blurs a smaller copy for wide edges, so
+  // only its sharp inverted shape, exact on both sides, is held to a level.
+  console.log(JSON.stringify(apart));
+  expect(Object.keys(apart)).toHaveLength(13 * 2 + 2);
+  for (const [mask, levels] of Object.entries(apart)) {
+    if (mask === '8-bit rect sharp inverted') {
+      expect.soft(levels, mask).toBeLessThanOrEqual(1);
+    }
+    if (!mask.startsWith('gpu ')) continue;
+    expect.soft(levels, mask).toBeLessThanOrEqual(255 / 4096);
+  }
+});

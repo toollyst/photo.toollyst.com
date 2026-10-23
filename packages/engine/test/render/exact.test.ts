@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  exactFaded,
+  exactLinear,
+  exactLuminance,
+} from '../../src/render/exact';
+import { luminanceAsAlpha } from '../../src/render/mask';
+
+/*
+ * The exact results the GPU parts are checked against: worked out in
+ * floats, they must be what the 8-bit parts round.
+ */
+
+/** One RGBA pixel's floats. */
+const pixel = (...rgba: number[]) => Float32Array.from(rgba);
+
+describe('a linear gradient mask', () => {
+  const at = (mask: Float32Array, width: number, x: number, y: number) =>
+    mask[(y * width + x) * 4 + 3];
+
+  it('is all in before the first point and none past the second', () => {
+    const mask = exactLinear(10, 10, { x1: 0, y1: 2, x2: 0, y2: 8 });
+    expect(at(mask, 10, 3, 0)).toBe(1);
+    expect(at(mask, 10, 3, 9)).toBe(0);
+    // Each pixel measured at its middle.
+    expect(at(mask, 10, 3, 4)).toBeCloseTo(1 - 2.5 / 6, 6);
+  });
+
+  it('is nothing at all when its points meet, as a canvas paints nothing', () => {
+    const mask = exactLinear(4, 4, { x1: 2, y1: 2, x2: 2, y2: 2 });
+    expect(mask.every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe('brightness as a mask', () => {
+  it('is what luminanceAsAlpha rounds', () => {
+    const bytes = new Uint8ClampedArray([
+      200, 100, 50, 255, 10, 250, 30, 128, 255, 255, 255, 7,
+    ]);
+    const exact = exactLuminance(Float32Array.from(bytes, (v) => v / 255));
+    luminanceAsAlpha(bytes);
+    for (let i = 3; i < bytes.length; i += 4) {
+      expect(Math.abs(bytes[i] - exact[i] * 255)).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  it('shows fully past white and not at all below black', () => {
+    expect(exactLuminance(pixel(3, 2, 2.5, 1))[3]).toBe(1);
+    expect(exactLuminance(pixel(-0.5, -0.1, 0, 1))[3]).toBe(0);
+  });
+});
+
+describe('fading one picture into another', () => {
+  const below = pixel(1, 0, 0, 1);
+  const top = pixel(0, 0, 1, 0.5);
+
+  it('mixes in premultiplied color', () => {
+    const half = exactFaded(below, top, null, 50);
+    // Alpha: 1 × 0.5 + 0.5 × 0.5; blue: 0.25 of 0.75.
+    expect(half[3]).toBeCloseTo(0.75, 6);
+    expect(half[2]).toBeCloseTo(1 / 3, 6);
+    expect(half[0]).toBeCloseTo(2 / 3, 6);
+  });
+
+  it('cuts to clear without a top, by the mask', () => {
+    const cut = exactFaded(below, null, pixel(0, 0, 0, 0.25), 100);
+    expect(Array.from(cut)).toEqual([1, 0, 0, 0.75]);
+  });
+});

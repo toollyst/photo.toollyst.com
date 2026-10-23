@@ -24,13 +24,8 @@ import { layerStyle } from '../layers/style';
 import { guidedFilter } from '../retouch/guided-filter';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
-import {
-  EXACT_PICTURES,
-  exactBlur,
-  floatsOfPlanes,
-  planesOfFloats,
-} from './bench-exact';
-import { parityMix, parityPlacement } from './bench-parts';
+import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
+import { parityMask, parityMix, parityPlacement } from './bench-parts';
 import {
   apart,
   fadeMask,
@@ -41,7 +36,7 @@ import {
 import { blendOver } from './blend';
 import { blurCanvas } from './blur';
 import { createCanvas } from './canvas';
-import { exactFaded } from './exact';
+import { exactBlur, exactFaded } from './exact';
 import { blendPictures } from './gpu/blend';
 import { blurPicture, premultiplied } from './gpu/blur';
 import { gpuDevice } from './gpu/device';
@@ -1053,6 +1048,7 @@ const PARTS: Record<
   smear: paritySmear,
   placement: parityPlacement,
   mix: parityMix,
+  mask: parityMask,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */

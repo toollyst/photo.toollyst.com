@@ -1,0 +1,226 @@
+import type { RenderContext } from '../../layers/define';
+import { type MaskValues, maskShape } from '../mask';
+import { blurPicture } from './blur';
+import { type PixelPass, runPixelPass } from './pass';
+import {
+  bitmapOf,
+  closePicture,
+  type Picture,
+  pictureOfBitmap,
+} from './picture';
+import { stretchedPicture } from './resample';
+
+/*
+ * Worker only. A layer's mask on the GPU (`render/mask.ts`'s `maskOf`
+ * makes it in 8 bits): a picture the size of the layer's input whose
+ * alpha, in floats, is where the layer shows. Shapes (a box, an ellipse,
+ * a path, brush strokes, the subject, an area) are drawn by the same
+ * canvas code and taken up as they are; the gradient, the soft edge, the
+ * inversion and a layer's brightness are worked out here, unrounded.
+ */
+
+/** What masks that read something else draw from (`MaskSources`, on the GPU). */
+export type GpuMaskSources = {
+  /** The layer a clipping mask clips by, drawn alone at the input's size: the mask's to close. */
+  clip(id: string): Promise<Picture | null>;
+  /** A pixel mask's asset: kept by whoever gave it. */
+  asset(id: string): Promise<Picture | null>;
+  /** What a subject, an area or a brush's auto mask looks at, in 8 bits, when it is not the input. */
+  seen?: ImageBitmap;
+  /** What the layer drew alone, in 8 bits: what a brush's auto mask compares. */
+  own?: ImageBitmap;
+};
+
+const NO_SOURCES: GpuMaskSources = {
+  clip: async () => null,
+  asset: async () => null,
+};
+
+/** All in at the line's first point (pixels), fading out at its second; nothing when they meet (as a canvas paints nothing). */
+const LINEAR: PixelPass = {
+  name: 'mask: linear',
+  values: ['x1', 'y1', 'x2', 'y2'],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f {
+  let p = vec2f(here) + 0.5;
+  let a = vec2f(values.x1, values.y1);
+  let d = vec2f(values.x2, values.y2) - a;
+  let length2 = dot(d, d);
+  if (length2 == 0.0) { return vec4f(0.0); }
+  let t = clamp(dot(p - a, d) / length2, 0.0, 1.0);
+  return vec4f(0.0, 0.0, 0.0, 1.0 - t);
+}
+`,
+};
+
+/**
+ * A picture's brightness as its mask (`luminanceAsAlpha`): Photoshop's
+ * gray times its own alpha, so what is not drawn hides too. Brighter than
+ * white shows fully, below black not at all.
+ */
+const LUMINANCE: PixelPass = {
+  name: 'mask: luminance',
+  values: [],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f {
+  return vec4f(0.0, 0.0, 0.0, clamp(gray601_of(color.rgb), 0.0, 1.0) * clamp(color.a, 0.0, 1.0));
+}
+`,
+};
+
+/** Only the alpha: a picture's shape as a mask, in a copy of its own. */
+const ALPHA: PixelPass = {
+  name: 'mask: alpha',
+  values: [],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f { return vec4f(0.0, 0.0, 0.0, color.a); }
+`,
+};
+
+/** Clear where it was opaque and opaque where it was clear (`invert`). */
+const INVERT: PixelPass = {
+  name: 'mask: invert',
+  values: [],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f { return vec4f(0.0, 0.0, 0.0, 1.0 - color.a); }
+`,
+};
+
+/** Only what is inside the mask kept (`keepInside`). */
+const KEEP_INSIDE: PixelPass = {
+  name: 'keep inside',
+  values: [],
+  pictures: ['mask'],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f {
+  return vec4f(color.rgb, color.a * textureLoad(mask, here, 0).a);
+}
+`,
+};
+
+/** `picture` through a pass, the old one let go. */
+function then(device: GPUDevice, picture: Picture, pass: PixelPass): Picture {
+  const out = runPixelPass(device, pass, picture, {});
+  closePicture(device, picture);
+  return out;
+}
+
+const sameSize = (a: Picture, b: Picture) =>
+  a.width === b.width && a.height === b.height;
+
+/**
+ * The 8-bit view of each picture, made once: what the subject model and
+ * the shapes that look at pixels read (a model's input is 8 bits). The
+ * subject model runs once per view (`cachedSubjectMask`).
+ */
+const views = new WeakMap<Picture, Promise<ImageBitmap>>();
+
+function viewOf(device: GPUDevice, picture: Picture): Promise<ImageBitmap> {
+  let view = views.get(picture);
+  if (!view) {
+    view = bitmapOf(device, picture);
+    views.set(picture, view);
+    view.catch(() => views.delete(picture));
+  }
+  return view;
+}
+
+/** The mask before its soft edge and inversion; null when the layer shows everywhere. */
+async function shapeOf(
+  device: GPUDevice,
+  values: MaskValues,
+  input: Picture,
+  status: RenderContext['status'],
+  sources: GpuMaskSources,
+): Promise<Picture | null> {
+  const { width, height } = input;
+  switch (values.mask) {
+    case 'none':
+      return null;
+    case 'linear': {
+      const { x1, y1, x2, y2 } = values.maskLine;
+      return runPixelPass(device, LINEAR, input, {
+        x1: x1 * width,
+        y1: y1 * height,
+        x2: x2 * width,
+        y2: y2 * height,
+      });
+    }
+    case 'layer': {
+      const clip = values.maskLayer
+        ? await sources.clip(values.maskLayer)
+        : null;
+      if (!clip) return null;
+      // A clip is drawn for this mask alone.
+      let shape = clip;
+      if (!sameSize(clip, input)) {
+        shape = stretchedPicture(device, clip, input);
+        closePicture(device, clip);
+      }
+      return values.maskLuminance ? then(device, shape, LUMINANCE) : shape;
+    }
+    case 'pixels': {
+      const pixels = values.maskImage
+        ? await sources.asset(values.maskImage)
+        : null;
+      if (!pixels) return null;
+      // The asset is kept: the mask is a copy.
+      return sameSize(pixels, input)
+        ? runPixelPass(device, ALPHA, pixels, {})
+        : stretchedPicture(device, pixels, input);
+    }
+    default: {
+      const canvas = await maskShape(
+        values,
+        input,
+        () => viewOf(device, input),
+        status,
+        {
+          clip: async () => null,
+          asset: async () => null,
+          seen: sources.seen,
+          own: sources.own,
+        },
+      );
+      return canvas ? pictureOfBitmap(device, canvas) : null;
+    }
+  }
+}
+
+/**
+ * A layer's mask (`maskOf`, in floats): a new picture the input's size,
+ * its alpha where the layer shows; null when it shows everywhere. A
+ * gradient is soft already; the others get the soft edge asked for
+ * (`maskFeather`, % of the short side, blurred as `softenAndInvert`
+ * blurs), then the inversion.
+ */
+export async function gpuMaskOf(
+  device: GPUDevice,
+  values: MaskValues,
+  input: Picture,
+  status: RenderContext['status'],
+  sources: GpuMaskSources = NO_SOURCES,
+): Promise<Picture | null> {
+  let mask = await shapeOf(device, values, input, status, sources);
+  if (!mask) return null;
+  const feather = values.mask === 'linear' ? 0 : values.maskFeather;
+  if (feather > 0) {
+    const sigma = (Math.min(mask.width, mask.height) * feather) / 200;
+    const soft = blurPicture(device, mask, sigma);
+    if (soft !== mask) closePicture(device, mask);
+    mask = soft;
+  }
+  return values.maskInvert ? then(device, mask, INVERT) : mask;
+}
+
+/**
+ * `picture` with only what is inside `mask` (its alpha) kept
+ * (`keepInside`): a new picture; both are left to the caller.
+ */
+export function keepInsidePicture(
+  device: GPUDevice,
+  picture: Picture,
+  mask: Picture,
+): Picture {
+  return runPixelPass(device, KEEP_INSIDE, picture, {}, { pictures: { mask } });
+}

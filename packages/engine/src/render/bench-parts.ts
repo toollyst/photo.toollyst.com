@@ -1,6 +1,9 @@
 import { isDistorted, pictureMap } from '../core/placement';
 import type { Placement, Rect } from '../core/types';
+import { MASK_PROPS } from '../layers/mask';
+import { normalizeProps } from '../schema';
 import {
+  alphaApart,
   bytesOf,
   fadeMask,
   layerOf,
@@ -8,9 +11,16 @@ import {
   shownApart,
 } from './bench-pictures';
 import { knockedOut, mixedInto } from './blend';
-import { exactFaded, exactMapped } from './exact';
+import {
+  exactBlur,
+  exactFaded,
+  exactLinear,
+  exactLuminance,
+  exactMapped,
+} from './exact';
 import { knockedOutPicture, mixedPictures } from './gpu/blend';
 import { gpuDevice } from './gpu/device';
+import { gpuMaskOf, keepInsidePicture } from './gpu/mask';
 import {
   closePicture,
   floatsOf,
@@ -18,6 +28,7 @@ import {
   pictureOfBitmap,
 } from './gpu/picture';
 import { meshOf, partOfPicture, placedPicture } from './gpu/resample';
+import { keepInside, type MaskValues, maskOf, maskShape } from './mask';
 import { drawPlaced, partOf } from './placed';
 
 /*
@@ -279,6 +290,174 @@ export async function parityMix(
     }
   } finally {
     pictures.mask.close();
+    release(device, pictures, gpu);
+  }
+  return out;
+}
+
+/** A layer's mask settings: these, the rest as a new layer has them. */
+const maskValues = (values: Partial<MaskValues>) =>
+  normalizeProps(MASK_PROPS, values) as unknown as MaskValues;
+
+/** A mask's alpha inverted (`maskInvert`). */
+function inverted(mask: Float32Array) {
+  const out = new Float32Array(mask.length);
+  for (let i = 3; i < mask.length; i += 4) out[i] = 1 - mask[i];
+  return out;
+}
+
+/**
+ * A layer's mask made on the GPU (`gpuMaskOf`) against the exact one, by
+ * its alpha: linear gradients (worked out at each pixel's middle), shapes
+ * drawn by the canvas with their soft edge (the three box blurs in
+ * floats) and inverted, a clipping layer's shape and brightness, a pixel
+ * mask stretched to fit; and `keepInsidePicture` as it shows. The 8-bit
+ * side rounds its gradient and its brightness and blurs a smaller copy
+ * for wide edges, so it is only reported, except a sharp inverted shape,
+ * which both make exactly (`8-bit … sharp`).
+ */
+export async function parityMask(
+  width: number,
+  height: number,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  const assetSize = {
+    width: Math.round(width / 2),
+    height: Math.round(height / 3),
+  };
+  const pictures: Pictures = {
+    ...picturesOf(width, height),
+    mask: await createImageBitmap(fadeMask(width, height)),
+    asset: await createImageBitmap(fadeMask(assetSize.width, assetSize.height)),
+  };
+  const gpu = await uploaded(device, pictures);
+  const photo = gpu.opaque;
+  const layer = gpu['see-through'];
+  const status = () => {};
+  /** Both engines' masks for these settings, against `exact`. */
+  const compare = async (
+    name: string,
+    values: MaskValues,
+    exact: Float32Array,
+  ) => {
+    const mask = await gpuMaskOf(device, values, photo.picture, status, {
+      clip: async () => pictureOfBitmap(device, pictures['see-through']),
+      asset: async () => gpu.asset.picture,
+    });
+    if (!mask) throw new Error(`${name}: no mask.`);
+    out[`gpu ${name}`] = alphaApart(await floatsOf(device, mask), exact);
+    closePicture(device, mask);
+    const canvas = await maskOf(values, pictures.opaque, status, {
+      clip: async () => createImageBitmap(pictures['see-through']),
+      asset: async () => pictures.asset,
+    });
+    if (!canvas) throw new Error(`${name}: no 8-bit mask.`);
+    out[`8-bit ${name}`] = alphaApart(bytesOf(canvas), exact);
+  };
+  /** A shape as the canvas draws it, in floats. */
+  const shapeOf = async (values: MaskValues) => {
+    const canvas = await maskShape(
+      values,
+      pictures.opaque,
+      async () => pictures.opaque,
+      status,
+    );
+    if (!canvas) throw new Error('No shape.');
+    return Float32Array.from(bytesOf(canvas), (v) => v / 255);
+  };
+  const sigma = (feather: number) => (Math.min(width, height) * feather) / 200;
+  try {
+    const lines = {
+      down: { x1: 0.5, y1: 0, x2: 0.5, y2: 0.5 },
+      slanted: { x1: 0.1, y1: 0.2, x2: 0.8, y2: 0.9 },
+      meeting: { x1: 0.4, y1: 0.4, x2: 0.4, y2: 0.4 },
+    };
+    for (const [how, line] of Object.entries(lines)) {
+      for (const invert of [false, true]) {
+        const exact = exactLinear(width, height, {
+          x1: line.x1 * width,
+          y1: line.y1 * height,
+          x2: line.x2 * width,
+          y2: line.y2 * height,
+        });
+        await compare(
+          `linear ${how}${invert ? ' inverted' : ''}`,
+          maskValues({ mask: 'linear', maskLine: line, maskInvert: invert }),
+          invert ? inverted(exact) : exact,
+        );
+      }
+    }
+    const shapes: Record<string, Partial<MaskValues>> = {
+      'rect sharp inverted': {
+        mask: 'rect',
+        maskFeather: 0,
+        maskInvert: true,
+      },
+      'rect soft': { mask: 'rect', maskFeather: 5 },
+      'ellipse soft inverted': {
+        mask: 'ellipse',
+        maskArea: { x: 0.1, y: 0.3, width: 0.6, height: 0.5 },
+        maskFeather: 20,
+        maskInvert: true,
+      },
+      'path soft': { mask: 'path', maskFeather: 12 },
+    };
+    for (const [how, settings] of Object.entries(shapes)) {
+      const values = maskValues(settings);
+      const shape = await shapeOf(values);
+      const soft = exactBlur(shape, width, height, sigma(values.maskFeather));
+      await compare(how, values, values.maskInvert ? inverted(soft) : soft);
+    }
+    // A clipping layer: its shape, softened, and its brightness.
+    await compare(
+      'clip soft',
+      maskValues({ mask: 'layer', maskLayer: 'clip', maskFeather: 3 }),
+      exactBlur(layer.floats, width, height, sigma(3)),
+    );
+    await compare(
+      'clip brightness',
+      maskValues({
+        mask: 'layer',
+        maskLayer: 'clip',
+        maskLuminance: true,
+        maskFeather: 0,
+      }),
+      exactLuminance(layer.floats),
+    );
+    // A pixel mask another size, stretched to fit.
+    const mesh = meshOf(
+      (s, t) => [s * width, t * height],
+      { width, height },
+      null,
+    );
+    if (!mesh) throw new Error('No mesh.');
+    await compare(
+      'pixels stretched',
+      maskValues({ mask: 'pixels', maskImage: 'asset', maskFeather: 0 }),
+      exactMapped(
+        gpu.asset.floats,
+        assetSize.width,
+        assetSize.height,
+        mesh.points,
+        1,
+        { width, height },
+        false,
+      ),
+    );
+    // A layer with only what is inside a mask kept.
+    const exact = Float32Array.from(layer.floats);
+    for (let i = 3; i < exact.length; i += 4) exact[i] *= gpu.mask.floats[i];
+    const kept = keepInsidePicture(device, layer.picture, gpu.mask.picture);
+    out['gpu keep inside'] = shownApart(await floatsOf(device, kept), exact);
+    closePicture(device, kept);
+    out['8-bit keep inside'] = shownApart(
+      bytesOf(keepInside(pictures['see-through'], fadeMask(width, height))),
+      exact,
+    );
+  } finally {
+    pictures.mask.close();
+    pictures.asset.close();
     release(device, pictures, gpu);
   }
   return out;

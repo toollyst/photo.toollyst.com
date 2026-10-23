@@ -13,6 +13,7 @@ import {
 import { sharpenPixels } from '../filters/detail';
 import type { Planes } from '../filters/planes';
 import { areaGains, endShift, toneWidth } from '../layers/tone/curves';
+import { exactBlur } from './exact';
 import { CURVE_SAMPLES } from './gpu/tables';
 
 /*
@@ -33,30 +34,6 @@ type Picture = (
 ) => Float32Array;
 
 const n = (props: Props, name: string) => Number(props[name]);
-
-/**
- * The three box blurs `blurPicture` and `blurCanvas` both stand for,
- * worked out in floats at full size on premultiplied color.
- */
-export function exactBlur(
-  floats: Float32Array,
-  width: number,
-  height: number,
-  sigma: number,
-) {
-  const out = new Float32Array(floats.length);
-  for (let i = 0; i < floats.length; i += 4) {
-    const a = floats[i + 3];
-    for (let c = 0; c < 3; c++) out[i + c] = floats[i + c] * a;
-    out[i + 3] = a;
-  }
-  boxBlur(out, width, height, sigma);
-  for (let i = 0; i < out.length; i += 4) {
-    const a = out[i + 3];
-    for (let c = 0; c < 3; c++) out[i + c] = a > 0 ? out[i + c] / a : 0;
-  }
-  return out;
-}
 
 /** Straight RGBA floats (0–1) as premultiplied planes (0–255), and back. */
 export function planesOfFloats(

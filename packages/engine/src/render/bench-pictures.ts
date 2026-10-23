@@ -141,3 +141,19 @@ export function bytesOf(picture: ImageBitmap | OffscreenCanvas) {
   context.drawImage(picture, 0, 0);
   return context.getImageData(0, 0, width, height).data;
 }
+
+/**
+ * The largest difference between two masks' alpha, in levels of 255. `a`
+ * may be 8-bit RGBA; `b` is floats, 0–1.
+ */
+export function alphaApart(
+  a: Uint8ClampedArray | Float32Array,
+  b: Float32Array,
+) {
+  const scale = a instanceof Uint8ClampedArray ? 1 / 255 : 1;
+  let max = 0;
+  for (let i = 3; i < a.length; i += 4) {
+    max = Math.max(max, Math.abs(a[i] * scale - b[i]));
+  }
+  return Math.round(max * 25500) / 100;
+}
