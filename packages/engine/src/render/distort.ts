@@ -13,7 +13,7 @@ import {
 const CELL = 12;
 
 /** Where a map lays a picture's grid on an image: its points, and the part of the image it covers. */
-type Grid = {
+export type Grid = {
   points: Float64Array;
   cells: number;
   /** How long the longest side it lands on is, about, in pixels. */
@@ -30,7 +30,7 @@ type Grid = {
  * image it covers (a pixel more for the softened edge). Null when it lands
  * off the image.
  */
-function meshGrid(
+export function meshGrid(
   map: (s: number, t: number) => [number, number],
   image: Size,
   least: number,

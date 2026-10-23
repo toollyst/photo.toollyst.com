@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+
+import { exactMapped } from '../../src/render/exact';
+import { CORNER_FLOATS, meshCorners } from '../../src/render/gpu/mesh';
+import { halvesOf } from '../../src/render/gpu/resample';
+import {
+  cubicWeights,
+  drawMesh,
+  mipLevels,
+  premultiply,
+  triangleLod,
+} from '../../src/render/resample';
+
+/*
+ * The CPU pieces of the GPU's resampling: the triangles it draws, the
+ * picture's halves it reads, and the float drawing it is checked against.
+ */
+
+/** A grid of 2 × 2 points (one cell) at `corners`: top left, top right, bottom left, bottom right. */
+const cell = (...corners: number[]) => corners;
+
+/** The floats of triangle `t`'s corner `k` (0–2). */
+const cornerOf = (floats: Float32Array, t: number, k: number) =>
+  floats.subarray((t * 3 + k) * CORNER_FLOATS, (t * 3 + k + 1) * CORNER_FLOATS);
+
+/** Where a pixel point reads the picture, by the triangle's own map. */
+function readsAt(own: Float32Array, x: number, y: number) {
+  const [left, upper] = [own[5], own[6]];
+  const [u0, v0, dux, duy, dvx, dvy] = own.subarray(9, 15);
+  return [
+    u0 + dux * (x - left) + duy * (y - upper),
+    v0 + dvx * (x - left) + dvy * (y - upper),
+  ];
+}
+
+/** A side's distance from a pixel point, positive inside. */
+function sideAt(own: Float32Array, side: number, x: number, y: number) {
+  const [nx, ny, c] = own.subarray(15 + side * 3, 18 + side * 3);
+  return nx * (x - own[5]) + ny * (y - own[6]) + c;
+}
+
+describe("the GPU's mesh", () => {
+  const points = cell(10, 20, 50, 22, 12, 60, 49, 63);
+  const base = { width: 40, height: 40 };
+  const size = { width: 80, height: 80 };
+  const floats = meshCorners(points, 1, 1, base, size, 5);
+
+  it('draws each cell as two triangles, then again for the softened edge', () => {
+    expect(floats.length).toBe(4 * 3 * CORNER_FLOATS);
+    // First round in front of the second.
+    expect(cornerOf(floats, 0, 0)[2]).toBeLessThan(cornerOf(floats, 2, 0)[2]);
+    // How far past its sides each round reaches.
+    expect(cornerOf(floats, 0, 0)[4]).toBeLessThan(1e-3);
+    expect(cornerOf(floats, 2, 0)[4]).toBe(1);
+  });
+
+  it("carries the triangle's map: its corners read the picture's corners", () => {
+    const first = cornerOf(floats, 0, 0);
+    const [u, v] = readsAt(first, 50, 22);
+    expect(u).toBeCloseTo(1, 5);
+    expect(v).toBeCloseTo(0, 5);
+    const [u2, v2] = readsAt(first, 49, 63);
+    expect(u2).toBeCloseTo(1, 5);
+    expect(v2).toBeCloseTo(1, 5);
+  });
+
+  it('carries its sides: the corner across from each is its height away', () => {
+    const first = cornerOf(floats, 0, 0);
+    // Triangle (10, 20), (50, 22), (49, 63); side a is the one across from (10, 20).
+    expect(sideAt(first, 0, 50, 22)).toBeCloseTo(0, 4);
+    expect(sideAt(first, 0, 49, 63)).toBeCloseTo(0, 4);
+    expect(sideAt(first, 0, 10, 20)).toBeGreaterThan(30);
+    expect(sideAt(first, 1, 50, 22)).toBeGreaterThan(20);
+    expect(sideAt(first, 2, 49, 63)).toBeGreaterThan(30);
+  });
+
+  it('draws a softened edge triangle past each side by a pixel and a little', () => {
+    const fringe = [0, 1, 2].map((k) => cornerOf(floats, 2, k));
+    for (const corner of fringe) {
+      const distances = [0, 1, 2].map((s) =>
+        sideAt(fringe[0], s, corner[0], corner[1]),
+      );
+      // Each drawn corner is on two pushed-out sides.
+      expect(
+        distances.filter((d) => Math.abs(d + 1 + 1 / 16) < 1e-3),
+      ).toHaveLength(2);
+    }
+  });
+
+  it('reads each triangle at the level drawMesh reads it', () => {
+    // Shrunk four times each way: two levels down.
+    const small = meshCorners(
+      cell(0, 0, 10, 0, 0, 10, 10, 10),
+      1,
+      1,
+      base,
+      size,
+      5,
+    );
+    expect(cornerOf(small, 0, 0)[3]).toBeCloseTo(2, 5);
+    expect(triangleLod(100, 1, base, 5)).toBeCloseTo(2, 5);
+    // Enlarged: the picture itself.
+    expect(triangleLod(10000, 1, base, 5)).toBe(0);
+  });
+
+  it('leaves out a triangle with no area', () => {
+    expect(
+      meshCorners(cell(0, 0, 10, 0, 20, 0, 30, 0), 1, 1, base, size, 5),
+    ).toHaveLength(0);
+  });
+});
+
+describe("the picture's halves", () => {
+  it('rounds sides up, as mipLevels does', () => {
+    const levels = mipLevels({
+      data: new Uint8ClampedArray(13 * 5 * 4),
+      width: 13,
+      height: 5,
+    });
+    const halves = halvesOf(13, 5);
+    expect(halves.map(({ width, height }) => [width, height])).toEqual(
+      levels.map(({ width, height }) => [width, height]),
+    );
+    // One after another in one buffer.
+    expect(halves[1].offset).toBe(13 * 5);
+    expect(halves[2].offset).toBe(13 * 5 + 7 * 3);
+  });
+
+  it('averages floats without rounding', () => {
+    const data = Float32Array.from([1, 2, 3, 4], (v) => v / 255);
+    const rgba = new Float32Array(16);
+    for (let i = 0; i < 4; i++) rgba.fill(data[i], i * 4, i * 4 + 4);
+    const [, half] = mipLevels({ data: rgba, width: 2, height: 2 });
+    expect(half.data[0] * 255).toBeCloseTo(2.5, 5);
+  });
+});
+
+describe('drawing in floats', () => {
+  /** An opaque picture whose levels come from `color(x, y)`, in floats. */
+  function floats(
+    width: number,
+    height: number,
+    color: (x: number, y: number) => number,
+  ) {
+    const data = new Float32Array(width * height * 4);
+    for (let p = 0; p < width * height; p++) {
+      const v = color(p % width, Math.floor(p / width)) / 255;
+      data.set([v, v, v, 1], p * 4);
+    }
+    return data;
+  }
+
+  it('Catmull-Rom weights add up to one and keep a pixel as it is', () => {
+    for (const t of [0, 0.25, 0.5, 0.9]) {
+      const sum = cubicWeights(t).reduce((a, b) => a + b, 0);
+      expect(sum).toBeCloseTo(1, 10);
+    }
+    expect(cubicWeights(0)).toEqual([0, 1, 0, 0]);
+  });
+
+  it('draws a picture moved by whole pixels as it is, bicubic or not', () => {
+    const source = floats(8, 8, (x, y) => (x * 31 + y * 17) % 256);
+    for (const cubic of [false, true]) {
+      const out = exactMapped(
+        source,
+        8,
+        8,
+        cell(2, 1, 10, 1, 2, 9, 10, 9),
+        1,
+        { width: 12, height: 10 },
+        cubic,
+      );
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const i = ((y + 1) * 12 + x + 2) * 4;
+          expect(out[i] * 255).toBeCloseTo((x * 31 + y * 17) % 256, 3);
+          expect(out[i + 3]).toBeCloseTo(1, 6);
+        }
+      }
+    }
+  });
+
+  it('is what the 8-bit drawing rounds', () => {
+    // Enlarged, so only the picture itself is read.
+    const source = floats(16, 16, (x, y) => (x * 7 + y * 3) % 256);
+    const bytes = new Uint8ClampedArray(source.length);
+    for (let i = 0; i < source.length; i++)
+      bytes[i] = Math.round(source[i] * 255);
+    const points = cell(3.3, 2.1, 27.5, 5.2, 1.4, 30.8, 29.9, 28.4);
+    const size = { width: 32, height: 32 };
+    const exact = exactMapped(source, 16, 16, points, 1, size, false);
+    const dest = {
+      data: new Uint8ClampedArray(32 * 32 * 4),
+      width: 32,
+      height: 32,
+    };
+    drawMesh(
+      mipLevels(premultiply({ data: bytes, width: 16, height: 16 })),
+      dest,
+      points,
+      1,
+      1,
+    );
+    for (let i = 0; i < dest.data.length; i += 4) {
+      // Opaque inside: one rounding.
+      if (dest.data[i + 3] < 255) continue;
+      expect(Math.abs(dest.data[i] - exact[i] * 255)).toBeLessThanOrEqual(
+        0.5 + 1e-6,
+      );
+    }
+  });
+});

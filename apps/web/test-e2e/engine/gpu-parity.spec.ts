@@ -157,3 +157,23 @@ test('the GPU engine draws layer styles as exactly as floats allow (G3)', async 
     }
   }
 });
+
+test('the GPU engine places pictures as exactly as floats allow (G3)', async ({
+  page,
+}) => {
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('placement', 512, 384),
+  );
+  // Seven placements (moved, enlarged, shrunk, slanted, perspective, warp)
+  // and two parts, on an opaque photo and a see-through layer, against the
+  // same mesh drawn in floats, as they show. The 8-bit side draws with the
+  // canvas's own smoothing and shrinks a large picture before bending it,
+  // so its numbers are only reported.
+  console.log(JSON.stringify(apart));
+  expect(Object.keys(apart)).toHaveLength(9 * 2 * 2);
+  for (const [placed, levels] of Object.entries(apart)) {
+    if (!placed.startsWith('gpu ')) continue;
+    expect.soft(levels, placed).toBeLessThanOrEqual(255 / 4096);
+  }
+});

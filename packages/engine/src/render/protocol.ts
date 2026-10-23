@@ -319,7 +319,7 @@ export type WorkerRequest =
     }
   /** Compares one layer's GPU result with its 8-bit one (`ParityResult`). */
   | { type: 'parity'; id: number; kind: string; width: number; height: number }
-  /** Compares a GPU part (`PARTS`: blending, blurring) with the 8-bit one, case by case. */
+  /** Compares a GPU part (`PARTS` in `bench.ts`: blending, blurring, placing …) with the 8-bit one or the exact result, case by case. */
   | {
       type: 'parity-part';
       id: number;

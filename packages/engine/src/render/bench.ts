@@ -30,6 +30,14 @@ import {
   floatsOfPlanes,
   planesOfFloats,
 } from './bench-exact';
+import { parityPlacement } from './bench-parts';
+import {
+  apart,
+  fadeMask,
+  farthest,
+  layerOf,
+  pictureOf,
+} from './bench-pictures';
 import { blendOver } from './blend';
 import { blurCanvas } from './blur';
 import { createCanvas } from './canvas';
@@ -65,51 +73,6 @@ import { exactStyled, over } from './style-exact';
  * it, the same way for every engine; `parityLayer` compares the GPU
  * engine's result with the 8-bit one's (docs/high-bit-pipeline.md G3).
  */
-
-let picture: { key: string; bitmap: ImageBitmap } | null = null;
-
-/** A photo-like picture: soft gradients, hard edges and fine grain. */
-function pictureOf(width: number, height: number): ImageBitmap {
-  const key = `${width}x${height}`;
-  if (picture?.key === key) return picture.bitmap;
-  picture?.bitmap.close();
-  const [canvas, context] = createCanvas(width, height);
-  const sky = context.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, '#1d3b6e');
-  sky.addColorStop(0.55, '#f3c27a');
-  sky.addColorStop(1, '#2b2118');
-  context.fillStyle = sky;
-  context.fillRect(0, 0, width, height);
-  const sun = context.createRadialGradient(
-    width * 0.7,
-    height * 0.45,
-    0,
-    width * 0.7,
-    height * 0.45,
-    height * 0.4,
-  );
-  sun.addColorStop(0, 'rgb(255 244 214 / 0.9)');
-  sun.addColorStop(1, 'rgb(255 244 214 / 0)');
-  context.fillStyle = sun;
-  context.fillRect(0, 0, width, height);
-  context.fillStyle = '#3a5a40';
-  for (let i = 0; i < 24; i++) {
-    const x = ((i * 0.618) % 1) * width;
-    context.fillRect(x, height * 0.6, width / 40, height * 0.4);
-  }
-  const grain = context.getImageData(0, 0, width, height);
-  let seed = 1;
-  for (let i = 0; i < grain.data.length; i += 4) {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    const n = (seed % 9) - 4;
-    grain.data[i] += n;
-    grain.data[i + 1] += n;
-    grain.data[i + 2] += n;
-  }
-  context.putImageData(grain, 0, 0);
-  picture = { key, bitmap: canvas.transferToImageBitmap() };
-  return picture.bitmap;
-}
 
 /**
  * The layer's own settings moved a quarter of the way from their defaults,
@@ -253,63 +216,6 @@ export async function parityLayer(
   };
 }
 
-/** A see-through layer for blending: colors across, alpha rising from the middle out. */
-function layerOf(width: number, height: number): ImageBitmap {
-  const [canvas, context] = createCanvas(width, height);
-  const across = context.createLinearGradient(0, 0, width, 0);
-  across.addColorStop(0, '#ff2050');
-  across.addColorStop(0.5, '#30d0a0');
-  across.addColorStop(1, '#4060ff');
-  context.fillStyle = across;
-  context.fillRect(0, 0, width, height);
-  context.globalCompositeOperation = 'destination-in';
-  const reach = context.createRadialGradient(
-    width / 2,
-    height / 2,
-    0,
-    width / 2,
-    height / 2,
-    Math.max(width, height) / 2,
-  );
-  reach.addColorStop(0, 'rgb(0 0 0 / 0.2)');
-  reach.addColorStop(1, 'rgb(0 0 0 / 1)');
-  context.fillStyle = reach;
-  context.fillRect(0, 0, width, height);
-  return canvas.transferToImageBitmap();
-}
-
-/** A mask fading from hidden at the top to shown at the bottom. */
-function maskOf(width: number, height: number): OffscreenCanvas {
-  const [canvas, context] = createCanvas(width, height);
-  const down = context.createLinearGradient(0, 0, 0, height);
-  down.addColorStop(0, 'rgb(0 0 0 / 0)');
-  down.addColorStop(1, 'rgb(0 0 0 / 1)');
-  context.fillStyle = down;
-  context.fillRect(0, 0, width, height);
-  return canvas;
-}
-
-/** The largest difference, in levels of 255, between 8-bit RGBA and floats. */
-function apart(bytes: Uint8ClampedArray, floats: Float32Array) {
-  let max = 0;
-  for (let i = 0; i < bytes.length; i++) {
-    // Where nothing shows, its color means nothing.
-    if (i % 4 !== 3 && bytes[i - (i % 4) + 3] === 0) continue;
-    const level = Math.min(255, Math.max(0, floats[i] * 255));
-    max = Math.max(max, Math.abs(level - bytes[i]));
-  }
-  return Math.round(max * 100) / 100;
-}
-
-/** The largest difference between two float pictures, in levels of 255. */
-function farthest(a: Float32Array, b: Float32Array) {
-  let max = 0;
-  for (let i = 0; i < a.length; i++) {
-    max = Math.max(max, Math.abs(a[i] - b[i]) * 255);
-  }
-  return Math.round(max * 100) / 100;
-}
-
 /**
  * A Normal layer through a mask, worked out in floats from the same 8-bit
  * pictures: what both engines should give. The 8-bit engine rounds three
@@ -359,7 +265,7 @@ async function parityBlend(
   const device = await gpuDevice();
   const below = pictureOf(width, height);
   const layer = layerOf(width, height);
-  const mask = maskOf(width, height);
+  const mask = fadeMask(width, height);
   const belowPicture = pictureOfBitmap(device, below);
   const layerPicture = pictureOfBitmap(device, layer);
   const maskPicture = pictureOfBitmap(device, mask);
@@ -1157,6 +1063,7 @@ const PARTS: Record<
   region: parityRegion,
   shrink: parityShrink,
   smear: paritySmear,
+  placement: parityPlacement,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */

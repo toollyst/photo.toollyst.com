@@ -13,6 +13,15 @@
 /** RGBA pixels, row by row. */
 export type Pixels = { data: Uint8ClampedArray; width: number; height: number };
 
+/**
+ * RGBA in floats, row by row: the same drawing worked out without
+ * rounding, what the GPU engine's resampling (`render/gpu/resample.ts`)
+ * is checked against.
+ */
+export type FloatPixels = { data: Float32Array; width: number; height: number };
+
+type Raster = Pixels | FloatPixels;
+
 /** Multiplies color by alpha, in place. */
 export function premultiply(pixels: Pixels): Pixels {
   const { data } = pixels;
@@ -37,14 +46,21 @@ export function unpremultiply(data: Uint8ClampedArray) {
   }
 }
 
-/** The picture and its halves, down to one pixel (premultiplied in, premultiplied out). */
-export function mipLevels(base: Pixels, most = 14): Pixels[] {
+/**
+ * The picture and its halves, down to one pixel (premultiplied in,
+ * premultiplied out). Bytes are rounded half up; floats are not rounded.
+ */
+export function mipLevels<P extends Raster>(base: P, most = 14): P[] {
   const levels = [base];
-  let level = base;
+  let level: Raster = base;
+  const floats = base.data instanceof Float32Array;
+  const half = floats ? 0 : 2;
   while ((level.width > 1 || level.height > 1) && levels.length < most) {
     const width = Math.max(1, Math.ceil(level.width / 2));
     const height = Math.max(1, Math.ceil(level.height / 2));
-    const data = new Uint8ClampedArray(width * height * 4);
+    const data = floats
+      ? new Float32Array(width * height * 4)
+      : new Uint8ClampedArray(width * height * 4);
     const from = level.data;
     const w = level.width;
     const h = level.height;
@@ -61,19 +77,72 @@ export function mipLevels(base: Pixels, most = 14): Pixels[] {
         const o = (y * width + x) * 4;
         for (let k = 0; k < 4; k++) {
           data[o + k] =
-            (from[a + k] + from[b + k] + from[c + k] + from[d + k] + 2) / 4;
+            (from[a + k] + from[b + k] + from[c + k] + from[d + k] + half) / 4;
         }
       }
     }
-    level = { data, width, height };
-    levels.push(level);
+    level = { data, width, height } as P;
+    levels.push(level as P);
   }
   return levels;
 }
 
+/**
+ * How much a triangle of a mesh shrinks the picture, as a level of its
+ * halves (0 when it does not shrink it, at most `top`): `area` is its
+ * cross product in pixels where it lands, `uvArea` in 0–1 of the picture,
+ * `base` the picture's size.
+ */
+export function triangleLod(
+  area: number,
+  uvArea: number,
+  base: { width: number; height: number },
+  top: number,
+): number {
+  const ratio = Math.abs(uvArea * base.width * base.height) / Math.abs(area);
+  return ratio > 1 ? Math.min(top, 0.5 * Math.log2(ratio)) : 0;
+}
+
+/** Catmull-Rom's weights for the four pixels round a point `t` (0–1) past the second. */
+export function cubicWeights(t: number): [number, number, number, number] {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return [
+    -0.5 * t3 + t2 - 0.5 * t,
+    1.5 * t3 - 2.5 * t2 + 1,
+    -1.5 * t3 + 2 * t2 + 0.5 * t,
+    0.5 * t3 - 0.5 * t2,
+  ];
+}
+
+/** Adds the picture at (u, v) in 0–1, read bicubically (Catmull-Rom), clear outside. */
+function addCubic(level: Raster, u: number, v: number, out: Float64Array) {
+  const { data, width, height } = level;
+  const x = u * width - 0.5;
+  const y = v * height - 0.5;
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const wx = cubicWeights(x - x0);
+  const wy = cubicWeights(y - y0);
+  for (let j = 0; j < 4; j++) {
+    const ty = y0 - 1 + j;
+    if (ty < 0 || ty >= height) continue;
+    for (let i = 0; i < 4; i++) {
+      const tx = x0 - 1 + i;
+      if (tx < 0 || tx >= width) continue;
+      const w = wx[i] * wy[j];
+      const at = (ty * width + tx) * 4;
+      out[0] += data[at] * w;
+      out[1] += data[at + 1] * w;
+      out[2] += data[at + 2] * w;
+      out[3] += data[at + 3] * w;
+    }
+  }
+}
+
 /** Adds `weight` × the picture at (u, v) in 0–1, read bilinearly, clear outside. */
 function addSample(
-  level: Pixels,
+  level: Raster,
   u: number,
   v: number,
   weight: number,
@@ -105,14 +174,17 @@ function addSample(
  * (premultiplied, clear where nothing lands): `points` are where the
  * picture's grid lands in `dest`'s pixels, (columns + 1) × (rows + 1) of
  * them row by row, the picture's grid point (i, j) being (i / columns,
- * j / rows) of it. Each cell is two triangles, mapped straight.
+ * j / rows) of it. Each cell is two triangles, mapped straight. With
+ * `cubic`, where the picture is not shrunk it is read bicubically (as a
+ * canvas's high-quality drawing enlarges), otherwise bilinearly.
  */
-export function drawMesh(
-  levels: Pixels[],
-  dest: Pixels,
+export function drawMesh<P extends Raster>(
+  levels: P[],
+  dest: P,
   points: ArrayLike<number>,
   columns: number,
   rows: number,
+  cubic = false,
 ) {
   const { width, height, data } = dest;
   const written = new Uint8Array(width * height);
@@ -137,14 +209,12 @@ export function drawMesh(
   ) => {
     const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     if (Math.abs(area) < 1e-9) return;
-    // How much the triangle shrinks the picture: its level of detail.
-    const source = Math.abs(
-      ((bu - au) * (cv - av) - (bv - av) * (cu - au)) *
-        base.width *
-        base.height,
+    const lod = triangleLod(
+      area,
+      (bu - au) * (cv - av) - (bv - av) * (cu - au),
+      base,
+      top,
     );
-    const ratio = source / Math.abs(area);
-    const lod = ratio > 1 ? Math.min(top, 0.5 * Math.log2(ratio)) : 0;
     const l0 = Math.floor(lod);
     const l1 = Math.min(top, l0 + 1);
     const between = lod - l0;
@@ -176,8 +246,12 @@ export function drawMesh(
         const u = wa * au + wb * bu + wc * cu;
         const v = wa * av + wb * bv + wc * cv;
         acc.fill(0);
-        addSample(levels[l0], u, v, 1 - between, acc);
-        if (between > 0) addSample(levels[l1], u, v, between, acc);
+        if (cubic && lod === 0) {
+          addCubic(base, u, v, acc);
+        } else {
+          addSample(levels[l0], u, v, 1 - between, acc);
+          if (between > 0) addSample(levels[l1], u, v, between, acc);
+        }
         const o = index * 4;
         data[o] = acc[0];
         data[o + 1] = acc[1];
