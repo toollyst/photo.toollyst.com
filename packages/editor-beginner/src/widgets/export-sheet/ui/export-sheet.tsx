@@ -232,7 +232,7 @@ function ExportPanel({
 }
 
 /** Export on the top bar: taller for a finger. */
-const EXPORT_BUTTON = 'h-8 rounded-[9px] px-3.5 pointer-coarse:h-10';
+const EXPORT_BUTTON = 'h-8 rounded-[9px] px-3.5 pointer-coarse:h-11';
 
 /**
  * Export, from the top bar: a format (each with what it is for), a size,

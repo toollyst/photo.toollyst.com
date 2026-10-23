@@ -65,7 +65,8 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
         type="button"
         onClick={() => void goHome()}
         title={t('Home')}
-        className="flex shrink-0 items-center gap-[9px] rounded-md font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        // A finger's size where the mark alone leads Home (a phone).
+        className="flex shrink-0 items-center gap-[9px] rounded-md font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
       >
         <AiMark />
         <span className="max-sm:hidden">{appConfig.name}</span>
@@ -91,8 +92,8 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
        */}
       <Separator orientation="vertical" className="my-3.5" />
       <div className="-mx-1 flex gap-0.5">
-        <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-10" />
-        <SettingsButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-10" />
+        <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
+        <SettingsButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
       </div>
     </header>
   );

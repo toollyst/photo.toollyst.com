@@ -140,7 +140,7 @@ const POPS: Record<DockPop, ComponentType<{ photo: Photo }>> = {
 
 /** A tool's tile: taller for a finger, and on a phone a share of the width. */
 const TILE =
-  'size-[38px] pointer-coarse:h-11 pointer-coarse:w-10 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1';
+  'size-[38px] pointer-coarse:h-11 pointer-coarse:w-11 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1';
 
 /** The glass a popover over the dock is made of, rising from its icon. */
 const POP_GLASS =

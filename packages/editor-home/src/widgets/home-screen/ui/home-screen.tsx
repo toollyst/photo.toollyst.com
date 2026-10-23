@@ -203,8 +203,8 @@ export function HomeScreen({ content }: { content: ReactNode }) {
     <div className="relative flex min-h-0 flex-1 flex-col bg-deep font-studio text-foreground">
       <HomeStyle />
       <div className="absolute top-2 right-3 z-20 flex gap-0.5">
-        <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-10" />
-        <SettingsButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-10" />
+        <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
+        <SettingsButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-11" />
       </div>
       <div
         ref={setScroller}
