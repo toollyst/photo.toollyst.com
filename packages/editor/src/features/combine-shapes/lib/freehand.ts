@@ -23,6 +23,7 @@ import {
   commitFlow,
   type Photo,
   photoPorts,
+  toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
@@ -55,7 +56,9 @@ async function runFreehand<R>(
     });
     return false;
   }
-  return commitFlow(photoId, made).done;
+  const outcome = commitFlow(photoId, made);
+  toldChanged(outcome);
+  return outcome.done;
 }
 
 /** The Pencil: a hand-drawn line as a path fitted to smooth curves. */
