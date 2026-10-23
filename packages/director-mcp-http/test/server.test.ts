@@ -20,14 +20,21 @@ import {
 } from '../src/server';
 import { connectHttp, post } from '../testing';
 
-function memoryStorage(): PairingStorage & { text: string | null } {
+function memoryStorage(): PairingStorage & {
+  text: string | null;
+  aside: string[];
+} {
   return {
     text: null,
+    aside: [],
     read() {
       return this.text;
     },
     write(text) {
       this.text = text;
+    },
+    setAside() {
+      if (this.text !== null) this.aside.push(this.text);
     },
   };
 }
@@ -649,5 +656,24 @@ describe('pairings', () => {
     expect(createPairings(storage).list()).toEqual([]);
     storage.text = JSON.stringify([{ id: 'x', name: 'y', mode: 'root' }]);
     expect(createPairings(storage).list()).toEqual([]);
+  });
+
+  test('a damaged file is kept aside before anything is saved over it (RT-62)', () => {
+    const storage = memoryStorage();
+    storage.text = '{not json';
+    const pairings = createPairings(storage);
+    expect(storage.aside).toEqual(['{not json']);
+    pairings.add('Claude Code', 'ask');
+    expect(storage.aside).toEqual(['{not json']);
+    // One pairing that doesn't read: the file is kept aside, the rest stay.
+    const good = JSON.parse(storage.text ?? '[]');
+    storage.text = JSON.stringify([...good, { id: 'x', mode: 'root' }]);
+    const again = createPairings(storage);
+    expect(storage.aside).toHaveLength(2);
+    expect(again.list()).toHaveLength(1);
+    // A file that reads keeps nothing aside; none at all, neither.
+    createPairings(storage);
+    createPairings(memoryStorage());
+    expect(storage.aside).toHaveLength(2);
   });
 });
