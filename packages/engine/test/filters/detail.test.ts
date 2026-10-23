@@ -115,4 +115,15 @@ describe('noise reduction', () => {
     reduceNoise(kept, W, H, NONE);
     expect(kept).toEqual(noisy);
   });
+
+  it('leaves a flat picture as it was, not half a level brighter', () => {
+    // Every gray, odd ones too: the bytes round to the nearest level.
+    for (const level of [0, 1, 37, 101, 128, 201, 254, 255]) {
+      const flat = new Uint8ClampedArray(W * H * 4).fill(level);
+      for (let i = 3; i < flat.length; i += 4) flat[i] = 255;
+      const kept = flat.slice();
+      reduceNoise(kept, W, H, { ...NONE, color: 60, luminance: 60 });
+      expect(kept).toEqual(flat);
+    }
+  });
 });

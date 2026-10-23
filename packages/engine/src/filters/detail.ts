@@ -223,9 +223,10 @@ export function reduceNoise(
     const r = outCr[p] + outY[p];
     const b = outCb[p] + outY[p];
     const g = (outY[p] - 0.299 * r - 0.114 * b) / 0.587;
-    data[i] = r * 255 + 0.5;
-    data[i + 1] = g * 255 + 0.5;
-    data[i + 2] = b * 255 + 0.5;
+    // Uint8ClampedArray rounds to the nearest level by itself.
+    data[i] = r * 255;
+    data[i + 1] = g * 255;
+    data[i + 2] = b * 255;
   }
 }
 
