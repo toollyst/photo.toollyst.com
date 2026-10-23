@@ -1,4 +1,5 @@
 import { chunkBytes } from './apng';
+import { deflate } from './deflate';
 import { indexColors } from './gif';
 
 /*
@@ -17,13 +18,6 @@ export type Png8Options = {
 };
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
-
-async function zlib(bytes: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([bytes as BlobPart])
-    .stream()
-    .pipeThrough(new CompressionStream('deflate'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
 
 /** RGBA pixels as a palette PNG. */
 export async function encodePng8(
@@ -66,7 +60,7 @@ export async function encodePng8(
           ),
         ]
       : []),
-    chunkBytes('IDAT', await zlib(rows)),
+    chunkBytes('IDAT', await deflate(rows)),
     chunkBytes('IEND', new Uint8Array(0)),
   ];
   const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));

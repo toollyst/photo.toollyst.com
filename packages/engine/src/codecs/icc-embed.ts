@@ -101,14 +101,19 @@ export function zlibStored(data: Uint8Array): Uint8Array {
   return concat(blocks);
 }
 
-/** A PNG's bytes with `icc` as its iCCP chunk before its pixels; sRGB, gAMA and cHRM, which would contradict it, dropped. */
-function pngWithIcc(bytes: Bytes, icc: Uint8Array, name: string): Bytes {
-  if (!SIGNATURE.every((b, i) => bytes[i] === b)) return bytes;
+/** A PNG's iCCP chunk of `icc`, named `name` (printable Latin-1, at most 79 characters). */
+export function iccpChunk(icc: Uint8Array, name: string): Uint8Array {
   const label = latin1(name.slice(0, 79).replace(/[^\x20-\x7e]/g, '') || 'ICC');
-  const chunk = chunkBytes(
+  return chunkBytes(
     'iCCP',
     concat([label, Uint8Array.of(0, 0), zlibStored(icc)]),
   );
+}
+
+/** A PNG's bytes with `icc` as its iCCP chunk before its pixels; sRGB, gAMA and cHRM, which would contradict it, dropped. */
+function pngWithIcc(bytes: Bytes, icc: Uint8Array, name: string): Bytes {
+  if (!SIGNATURE.every((b, i) => bytes[i] === b)) return bytes;
+  const chunk = iccpChunk(icc, name);
   const parts: Uint8Array[] = [Uint8Array.from(SIGNATURE)];
   let placed = false;
   for (const { type, data } of pngChunks(bytes)) {

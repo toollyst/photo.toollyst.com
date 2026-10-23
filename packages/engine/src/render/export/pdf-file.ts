@@ -6,6 +6,8 @@
  * (`pdf/vectors.ts`) both write through it. Plain bytes, no canvas.
  */
 
+import { deflate } from '../../codecs/deflate';
+
 export type PdfImage = { jpeg: Uint8Array; width: number; height: number };
 
 /**
@@ -371,12 +373,7 @@ export function pdfCatalog(file: PdfFile, pagesId: number, pages: number[]) {
 }
 
 /** Bytes compressed as PDF's FlateDecode reads them (zlib). */
-export async function pdfDeflate(bytes: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([bytes as BlobPart])
-    .stream()
-    .pipeThrough(new CompressionStream('deflate'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
+export const pdfDeflate = deflate;
 
 /**
  * A press-ready PDF/X-1a:2003 of a picture separated for its press (CMYK
