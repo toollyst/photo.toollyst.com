@@ -6,13 +6,28 @@ import { createCanvas } from './canvas';
  * two results are.
  */
 
-let picture: { key: string; bitmap: ImageBitmap } | null = null;
+/** The pictures made last, by kind and size: a few, as a parity run reads a size and its half. */
+const made = new Map<string, ImageBitmap>();
+
+function kept(key: string, make: () => ImageBitmap): ImageBitmap {
+  const known = made.get(key);
+  if (known) return known;
+  const bitmap = make();
+  made.set(key, bitmap);
+  if (made.size > 4) {
+    const [oldest, picture] = made.entries().next().value ?? [];
+    if (oldest !== undefined) made.delete(oldest);
+    picture?.close();
+  }
+  return bitmap;
+}
 
 /** A photo-like picture: soft gradients, hard edges and fine grain. */
 export function pictureOf(width: number, height: number): ImageBitmap {
-  const key = `${width}x${height}`;
-  if (picture?.key === key) return picture.bitmap;
-  picture?.bitmap.close();
+  return kept(`photo ${width}x${height}`, () => photoOf(width, height));
+}
+
+function photoOf(width: number, height: number): ImageBitmap {
   const [canvas, context] = createCanvas(width, height);
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, '#1d3b6e');
@@ -47,8 +62,37 @@ export function pictureOf(width: number, height: number): ImageBitmap {
     grain.data[i + 2] += n;
   }
   context.putImageData(grain, 0, 0);
-  picture = { key, bitmap: canvas.transferToImageBitmap() };
-  return picture.bitmap;
+  return canvas.transferToImageBitmap();
+}
+
+/** The id the benches give another open photo (`otherPhotoOf`). */
+export const OTHER_PHOTO = 'bench-other';
+
+/**
+ * Another open photo, for the layers that read one (collage, displace): a
+ * different shape and size from the picture `width` × `height` (smaller,
+ * taller), diagonal colors and rings, so where it is read shows.
+ */
+export function otherPhotoOf(width: number, height: number): ImageBitmap {
+  const w = Math.max(1, Math.round(width * 0.55));
+  const h = Math.max(1, Math.round(height * 0.8));
+  return kept(`other ${w}x${h}`, () => {
+    const [canvas, context] = createCanvas(w, h);
+    const across = context.createLinearGradient(0, 0, w, h);
+    across.addColorStop(0, '#d04020');
+    across.addColorStop(0.5, '#e0d060');
+    across.addColorStop(1, '#2050a0');
+    context.fillStyle = across;
+    context.fillRect(0, 0, w, h);
+    context.lineWidth = Math.max(1, w / 60);
+    context.strokeStyle = '#102030';
+    for (let r = 1; r <= 5; r++) {
+      context.beginPath();
+      context.arc(w * 0.4, h * 0.55, (Math.min(w, h) * r) / 12, 0, Math.PI * 2);
+      context.stroke();
+    }
+    return canvas.transferToImageBitmap();
+  });
 }
 
 /** A see-through layer for blending: colors across, alpha rising from the middle out. */
@@ -87,22 +131,33 @@ export function fadeMask(width: number, height: number): OffscreenCanvas {
   return canvas;
 }
 
-/** The largest difference, in levels of 255, between 8-bit RGBA and floats. */
+/**
+ * The largest difference, in levels of 255, between 8-bit RGBA and floats.
+ * A NaN in `floats` is not compared (`farthest`).
+ */
 export function apart(bytes: Uint8ClampedArray, floats: Float32Array) {
   let max = 0;
   for (let i = 0; i < bytes.length; i++) {
     // Where nothing shows, its color means nothing.
     if (i % 4 !== 3 && bytes[i - (i % 4) + 3] === 0) continue;
+    if (Number.isNaN(floats[i])) continue;
     const level = Math.min(255, Math.max(0, floats[i] * 255));
     max = Math.max(max, Math.abs(level - bytes[i]));
   }
   return Math.round(max * 100) / 100;
 }
 
-/** The largest difference between two float pictures, in levels of 255. */
+/**
+ * The largest difference between two float pictures, in levels of 255. A
+ * NaN in `b`, the reference, is a value it doesn't hold (new content made
+ * from 8-bit bytes: each side rounds its own floats), not compared; a NaN
+ * in `a` is as far as can be.
+ */
 export function farthest(a: Float32Array, b: Float32Array) {
   let max = 0;
   for (let i = 0; i < a.length; i++) {
+    if (Number.isNaN(b[i])) continue;
+    if (Number.isNaN(a[i])) return Number.NaN;
     max = Math.max(max, Math.abs(a[i] - b[i]) * 255);
   }
   return Math.round(max * 100) / 100;

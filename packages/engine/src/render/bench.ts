@@ -30,7 +30,12 @@ import { guidedFilter } from '../retouch/guided-filter';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
-import { GEOMETRY_PICTURES } from './bench-exact-geometry';
+import {
+  exactTrim,
+  type Floats,
+  GEOMETRY_GIVEN,
+  GEOMETRY_PICTURES,
+} from './bench-exact-geometry';
 import {
   parityBlendIf,
   parityDecontaminate,
@@ -43,7 +48,10 @@ import {
   fadeMask,
   farthest,
   layerOf,
+  OTHER_PHOTO,
+  otherPhotoOf,
   pictureOf,
+  shownApart,
 } from './bench-pictures';
 import { blendOver } from './blend';
 import { blurCanvas } from './blur';
@@ -102,13 +110,17 @@ export function benchProps(kind: string): Record<string, unknown> {
 /**
  * Settings besides the numbers a layer is benched with: colorize by hand,
  * as its model isn't in the bench (both engines run the same code round
- * it).
+ * it); the other photo for the layers that read one; strokes, pins and
+ * planes for the layers that do nothing without them.
  */
 const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
   colorize: {
     auto: false,
     points: [{ x: 0.3, y: 0.4, color: '#c03040', spread: 30 }],
   },
+  collage: { photos: [OTHER_PHOTO] },
+  displace: { photos: [OTHER_PHOTO] },
+  ...GEOMETRY_GIVEN,
 };
 
 /**
@@ -135,18 +147,26 @@ function settled(bitmap: ImageBitmap) {
   context.getImageData(0, 0, 1, 1);
 }
 
-/** One step of just this layer, as the 8-bit engine computes it. */
+/**
+ * One step of just this layer, as the 8-bit engine computes it, at
+ * `scale` (below 1, a preview); the other photo open
+ * (`otherPhotoOf`, sized after the input).
+ */
 async function canvasStep(
   kind: string,
   input: ImageBitmap,
   props: Record<string, unknown> = benchProps(kind),
+  scale = 1,
 ) {
   const step = {
     id: 'bench',
     enabled: true,
     layers: [{ id: 'layer', kind, props }],
   };
-  return computeStep(input, step, NO_SETTINGS, () => {}, new Map(), 1, {
+  const others = new Map([
+    [OTHER_PHOTO, otherPhotoOf(input.width, input.height)],
+  ]);
+  return computeStep(input, step, NO_SETTINGS, () => {}, others, scale, {
     clip: async () => null,
     asset: assetPixels,
   });
@@ -180,14 +200,32 @@ function gpuLayer(kind: string, given = benchProps(kind)) {
   };
 }
 
-const gpuContext = (device: GPUDevice): GpuContext => ({
+/** As `canvasStep`'s: the other photo (`other`, uploaded), nothing under the layer. */
+const gpuContext = (
+  device: GPUDevice,
+  other: Picture | null = null,
+  scale = 1,
+): GpuContext => ({
   device,
-  scale: 1,
+  scale,
   status: () => {},
-  // As `canvasStep`'s: no other photos, nothing under the layer.
-  photo: () => null,
+  photo: (id) => (id === OTHER_PHOTO ? other : null),
   under: null,
 });
+
+/** The other photo for a picture `width` × `height`, on the GPU and as floats. */
+async function otherOn(device: GPUDevice, width: number, height: number) {
+  const picture = pictureOfBitmap(device, otherPhotoOf(width, height));
+  const floats: Floats = {
+    data: await floatsOf(device, picture),
+    width: picture.width,
+    height: picture.height,
+  };
+  return { picture, floats };
+}
+
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
 export async function benchLayer(
   kind: string,
@@ -205,11 +243,12 @@ export async function benchLayer(
     if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
     const device = await gpuDevice();
     const input = pictureOfBitmap(device, bitmap);
+    const other = pictureOfBitmap(device, otherPhotoOf(width, height));
     await device.queue.onSubmittedWorkDone();
     try {
       for (let run = -1; run < runs; run++) {
         const start = performance.now();
-        const output = await layer(input, gpuContext(device));
+        const output = await layer(input, gpuContext(device, other));
         await device.queue.onSubmittedWorkDone();
         if (run >= 0) ms.push(performance.now() - start);
         passthrough = output === input;
@@ -217,6 +256,7 @@ export async function benchLayer(
       }
     } finally {
       closePicture(device, input);
+      closePicture(device, other);
     }
     return { kind, engine, props, ms, passthrough };
   }
@@ -235,17 +275,58 @@ export async function benchLayer(
 /**
  * How far the GPU engine's result is from the 8-bit engine's for this
  * layer, in levels of 255: the largest difference over the color channels
- * and alpha, the mean, and the share of channels more than a level apart.
+ * and alpha, the mean, and the share of channels more than a level apart;
+ * at full size, and again as a preview (`half`: a picture half the size
+ * at scale 0.5). An error on one side is the result's `error`; both
+ * failing the same way leaves the layer `untested`, never a match.
  */
 export async function parityLayer(
   kind: string,
   width: number,
   height: number,
 ): Promise<ParityResult> {
+  if (!gpuLayer(kind)) throw new Error(`"${kind}" has no GPU renderer yet.`);
+  const full = await compared(kind, width, height, 1);
+  const half = await compared(
+    kind,
+    Math.max(1, Math.round(width / 2)),
+    Math.max(1, Math.round(height / 2)),
+    0.5,
+  );
+  const { error, untested, ...apartFull } = full;
+  return {
+    kind,
+    props: benchProps(kind),
+    ...apartFull,
+    ...(error || half.error
+      ? { error: error ?? `At half size: ${half.error}` }
+      : {}),
+    ...(untested || half.untested
+      ? { untested: untested ?? half.untested }
+      : {}),
+    half: {
+      max: half.max,
+      mean: half.mean,
+      over: half.over,
+      ...(half.outside === undefined ? {} : { outside: half.outside }),
+    },
+  };
+}
+
+type Compared = Omit<ParityResult, 'kind' | 'props' | 'half'>;
+
+/** One comparison of the layer's two results, on a picture `width` × `height` at `scale`. */
+async function compared(
+  kind: string,
+  width: number,
+  height: number,
+  scale: number,
+): Promise<Compared> {
+  const nothing = { max: Number.NaN, mean: Number.NaN, over: Number.NaN };
   const layer = gpuLayer(kind);
   if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
   const bitmap = pictureOf(width, height);
-  const done = await canvasStep(kind, bitmap);
+  const done = await canvasStep(kind, bitmap, benchProps(kind), scale);
   // A layer that changes the size is read at its own.
   const made = { width: done.bitmap.width, height: done.bitmap.height };
   const [, context] = createCanvas(made.width, made.height);
@@ -254,11 +335,27 @@ export async function parityLayer(
   const bytes = context.getImageData(0, 0, made.width, made.height).data;
   const device = await gpuDevice();
   const input = pictureOfBitmap(device, bitmap);
-  // A step that fails shows its input (`computeStep`): with nothing to
-  // work from (another photo, a model) both engines do.
-  const output = done.error
-    ? await Promise.resolve(layer(input, gpuContext(device))).catch(() => input)
-    : await layer(input, gpuContext(device));
+  const other = pictureOfBitmap(device, otherPhotoOf(width, height));
+  let output: Picture;
+  try {
+    output = await layer(input, gpuContext(device, other, scale));
+  } catch (error) {
+    closePicture(device, input);
+    closePicture(device, other);
+    const gpu = messageOf(error);
+    // Both failing alike compares nothing: the layer is untested.
+    if (done.error === gpu) return { ...nothing, untested: gpu };
+    return {
+      ...nothing,
+      error: done.error ? `8-bit: ${done.error}; GPU: ${gpu}` : `GPU: ${gpu}`,
+    };
+  }
+  closePicture(device, other);
+  if (done.error) {
+    if (output !== input) closePicture(device, output);
+    closePicture(device, input);
+    return { ...nothing, error: `8-bit: ${done.error}` };
+  }
   const size = { width: output.width, height: output.height };
   const floats = await floatsOf(device, output);
   if (output !== input) closePicture(device, output);
@@ -289,8 +386,6 @@ export async function parityLayer(
     if (apart > 1) over++;
   }
   return {
-    kind,
-    props: benchProps(kind),
     max: Math.round(max * 100) / 100,
     mean: Math.round((sum / bytes.length) * 1000) / 1000,
     over: over / bytes.length,
@@ -552,6 +647,25 @@ const EXACT: Record<
   },
 };
 
+/**
+ * Layers one after another, against the same chain worked out exactly
+ * (`GEOMETRY_PICTURES`, `exactTrim`), each layer's settings over the
+ * bench's: Trim after a Resize finds the same box on floats a resample
+ * left noise in (RT-106).
+ */
+const EXACT_CHAINS: Record<string, [string, Record<string, unknown>][]> = {
+  'trim after resize': [
+    ['transform', { angle: 7, edges: 'expand', background: 'transparent' }],
+    ['resize', { scale: 45, smoothing: 'bicubic' }],
+    ['trim', { by: 'clear' }],
+  ],
+  'trim after resize, one side': [
+    ['transform', { angle: -5, edges: 'expand', background: 'transparent' }],
+    ['resize', { scale: 70, smoothing: 'bicubic-sharper' }],
+    ['trim', { by: 'clear', top: false, left: false }],
+  ],
+};
+
 /** `benchProps` with `given` over them, as the layer reads them. */
 function propsWith(kind: string, given: Record<string, unknown>) {
   const spec = getLayerSpec(kind);
@@ -576,6 +690,8 @@ async function exactLayers(
   const bitmap = pictureOf(width, height);
   const input = pictureOfBitmap(device, bitmap);
   const source = await floatsOf(device, input);
+  const other = await otherOn(device, width, height);
+  const context = gpuContext(device, other.picture);
   const out: Record<string, number> = {};
   try {
     for (const [kind, { cases, color }] of Object.entries(EXACT)) {
@@ -583,7 +699,7 @@ async function exactLayers(
         const props = propsWith(kind, given);
         const layer = gpuLayer(kind, props);
         if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
-        const output = await layer(input, gpuContext(device));
+        const output = await layer(input, context);
         const floats = await floatsOf(device, output);
         if (output !== input) closePicture(device, output);
         const exact = new Float32Array(source.length);
@@ -601,10 +717,10 @@ async function exactLayers(
         const props = propsWith(kind, given);
         const layer = gpuLayer(kind, props);
         if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
-        const output = await layer(input, gpuContext(device));
+        const output = await layer(input, context);
         const floats = await floatsOf(device, output);
         if (output !== input) closePicture(device, output);
-        const exact = picture(props, source, width, height);
+        const exact = picture(props, source, width, height, other.floats);
         out[`${kind} ${n}`] =
           floats.length === exact.length ? farthest(floats, exact) : Number.NaN;
         const done = await canvasStep(kind, bitmap, props);
@@ -622,8 +738,43 @@ async function exactLayers(
           data.length === exact.length ? apart(data, exact) : Number.NaN;
       }
     }
+    const chained = { ...pictures, trim: { picture: exactTrim } };
+    for (const [name, chain] of Object.entries(EXACT_CHAINS)) {
+      let gpu = input;
+      let exact: Float32Array | null = source;
+      let size = { width, height };
+      for (const [kind, given] of chain) {
+        const props = propsWith(kind, given);
+        const layer = gpuLayer(kind, props);
+        if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+        const next = await layer(gpu, context);
+        if (gpu !== input && next !== gpu) closePicture(device, gpu);
+        gpu = next;
+        // Each exact step at the size it was given; a size the GPU
+        // doesn't match fails below.
+        exact =
+          exact && exact.length === size.width * size.height * 4
+            ? chained[kind as keyof typeof chained].picture(
+                props,
+                exact,
+                size.width,
+                size.height,
+                other.floats,
+              )
+            : null;
+        size = { width: gpu.width, height: gpu.height };
+      }
+      const floats = await floatsOf(device, gpu);
+      if (gpu !== input) closePicture(device, gpu);
+      // As they show: a resample leaves colors on pixels all but clear.
+      out[name] =
+        exact && floats.length === exact.length
+          ? shownApart(floats, exact)
+          : Number.NaN;
+    }
   } finally {
     closePicture(device, input);
+    closePicture(device, other.picture);
   }
   return out;
 }
