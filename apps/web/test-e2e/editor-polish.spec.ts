@@ -64,9 +64,10 @@ test('RT-63: a slow layer says what it is doing on the canvas, without moving an
     { photoId: null, toolId: 'layer:cutout', values: null, layerId: null },
     'auto',
   );
+  // The slow part is the runtime arriving: what the canvas says meanwhile.
   const status = editor
     .getByRole('status')
-    .filter({ hasText: 'Finding the subject…' });
+    .filter({ hasText: 'Loading the background remover…' });
   await expect(status).toBeVisible();
   // Over the photo, not in its flow: the photo stays where it was.
   expect(await boxOf(stage)).toEqual(before);
