@@ -35,33 +35,62 @@ const smooth = (low: number, high: number, x: number) => {
 export const movesColor = (point: PointColor) =>
   point.hue !== 0 || point.saturation !== 0 || point.lightness !== 0;
 
-/** The change as a function of an sRGB color (0–1 each), to bake into a table. */
-export function pointColorFunction(
-  point: PointColor,
-): (rgb: number[]) => number[] {
+/**
+ * The numbers the move works from: the picked color in Oklab, the range's
+ * inner and outer distance, the hue's turn in radians, and the
+ * saturation and lightness as shares (−1–1).
+ */
+export function pointColorNumbers(point: PointColor) {
   const target = [0, 0, 0];
   const [tr, tg, tb] = rgbOfHex(point.color);
   oklabOf(toLinear(tr / 255), toLinear(tg / 255), toLinear(tb / 255), target);
   const inner = 0.015 + (point.range / 100) * 0.1;
-  const outer = inner * 2 + 0.02;
-  const turn = (point.hue * Math.PI) / 180;
+  return {
+    target,
+    inner,
+    outer: inner * 2 + 0.02,
+    turn: (point.hue * Math.PI) / 180,
+    saturation: point.saturation / 100,
+    lightness: point.lightness / 100,
+  };
+}
+
+/**
+ * The move as a function of a color in linear light: the moved color in
+ * linear light, unclipped, or null where the color is out of range.
+ */
+export function pointColorMove(
+  point: PointColor,
+): (light: readonly number[]) => number[] | null {
+  const { target, inner, outer, turn, saturation, lightness } =
+    pointColorNumbers(point);
   const lab = [0, 0, 0];
-  const out = [0, 0, 0];
   return ([r, g, b]) => {
-    oklabOf(toLinear(r), toLinear(g), toLinear(b), lab);
+    oklabOf(r, g, b, lab);
     const dist = Math.hypot(
       (lab[0] - target[0]) * 0.5,
       lab[1] - target[1],
       lab[2] - target[2],
     );
     const w = 1 - smooth(inner, outer, dist);
-    if (w <= 0) return [r, g, b];
-    const chroma =
-      Math.hypot(lab[1], lab[2]) *
-      Math.max(0, 1 + (point.saturation / 100) * w);
+    if (w <= 0) return null;
+    const chroma = Math.hypot(lab[1], lab[2]) * Math.max(0, 1 + saturation * w);
     const hue = Math.atan2(lab[2], lab[1]) + turn * w;
-    const light = lab[0] + (point.lightness / 100) * 0.25 * w;
+    const light = lab[0] + lightness * 0.25 * w;
+    const out = [0, 0, 0];
     linearOfOklab(light, chroma * Math.cos(hue), chroma * Math.sin(hue), out);
+    return out;
+  };
+}
+
+/** The change as a function of an sRGB color (0–1 each), to bake into a table. */
+export function pointColorFunction(
+  point: PointColor,
+): (rgb: number[]) => number[] {
+  const move = pointColorMove(point);
+  return ([r, g, b]) => {
+    const out = move([toLinear(r), toLinear(g), toLinear(b)]);
+    if (!out) return [r, g, b];
     return out.map((v) => byteOfLinear(Math.min(1, Math.max(0, v))) / 255);
   };
 }

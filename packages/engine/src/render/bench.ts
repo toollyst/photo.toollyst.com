@@ -1,3 +1,4 @@
+import { type PointColor, pointColorMove } from '../adjust/point-color';
 import { lookOf, type Profile } from '../adjust/profile';
 import type { Intent } from '../color/icc';
 import type { RgbSpaceId } from '../color/profiles';
@@ -448,6 +449,18 @@ const EXACT: Record<
         props as Parameters<typeof duotoneNumbers>[0],
       );
       return (rgb) => duotoneColor(rgb, numbers);
+    },
+  },
+  'point-color': {
+    cases: [
+      {},
+      { color: '#3060c0', hue: -90, saturation: -100, range: 100 },
+      { color: '#40a040', lightness: -100, saturation: 100, range: 0 },
+    ],
+    color: (props) => {
+      const move = pointColorMove(props as PointColor);
+      const encoded = (v: number) => Math.sign(v) * toSrgb(Math.abs(v));
+      return (rgb) => move(rgb.map(toLinear))?.map(encoded) ?? [...rgb];
     },
   },
   filter: {

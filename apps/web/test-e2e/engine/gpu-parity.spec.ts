@@ -34,6 +34,7 @@ const OLD_IS_WRONG: Record<string, string> = {
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
+  'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
   presence: 'rounds and clips the dehazed picture before texture and clarity',
   resize: "scales by the canvas's own smoothing; rounds before keeping details",
   sharpen: 'sharpens from a blur of a shrunk copy past 4 px, rounded to bytes',

@@ -48,6 +48,7 @@ import { gpuPerspectiveCrop } from './perspective-crop/gpu';
 import { gpuPerspectiveWarp } from './perspective-warp/gpu';
 import { gpuPhotoFilter } from './photo-filter/gpu';
 import { gpuPixelate } from './pixelate/gpu';
+import { gpuPointColor } from './point-color/gpu';
 import { gpuPosterize } from './posterize/gpu';
 import { gpuPresence } from './presence/gpu';
 import { gpuPuppet } from './puppet/gpu';
@@ -119,6 +120,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     pattern: gpuPattern as GpuRenderer<PropSchema>,
     'photo-filter': gpuPhotoFilter as GpuRenderer<PropSchema>,
     pixelate: gpuPixelate as GpuRenderer<PropSchema>,
+    'point-color': gpuPointColor as GpuRenderer<PropSchema>,
     posterize: gpuPosterize as GpuRenderer<PropSchema>,
     presence: gpuPresence as GpuRenderer<PropSchema>,
     puppet: gpuPuppet as GpuRenderer<PropSchema>,
