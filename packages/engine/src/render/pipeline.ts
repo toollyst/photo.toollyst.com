@@ -48,7 +48,11 @@ import { styled } from './style';
  * step that actually changed.
  */
 
-/** Another photo's pixels, computed again if they were let go. `null` if it can't be. */
+/**
+ * Another photo's pixels, computed again if they were let go. `null` only
+ * when the photo is not open (or closes while it is read); any other
+ * failure is thrown, for the step reading it to show.
+ */
 export async function shownPixels(
   photoId: string,
 ): Promise<ImageBitmap | null> {
@@ -68,8 +72,9 @@ export async function shownPixels(
     });
     if (photo.final === final) final.bitmap = node.bitmap;
     return node.bitmap;
-  } catch {
-    return null;
+  } catch (error) {
+    if (photo.dropped || photos.get(photoId) !== photo) return null;
+    throw error;
   }
 }
 
@@ -233,10 +238,21 @@ export async function computeWith(
   const refs = step.enabled ? photoRefs(step.layers) : [];
   const others = new Map<string, ImageBitmap | null>();
   try {
-    for (const id of refs) {
-      const pixels = work.restoring ? photoPixels(id) : await shownPixels(id);
-      pin([pixels]);
-      others.set(id, pixels);
+    try {
+      for (const id of refs) {
+        const pixels = work.restoring ? photoPixels(id) : await shownPixels(id);
+        pin([pixels]);
+        others.set(id, pixels);
+      }
+    } catch (error) {
+      if (error === STALE) throw error;
+      // A photo it reads failed: the step shows why, as its own failure.
+      return {
+        bitmap: input.bitmap,
+        settings: input.settings,
+        passthrough: true,
+        error: message(error),
+      };
     }
     return await computeStep(
       input.bitmap,

@@ -83,6 +83,8 @@ export async function encodeDocument(
         : source.piece
           ? cutPiece(first, source.piece)
           : first;
+    // A photo closed since: left out, as every photo that combined it
+    // redraws without it. One that fails to compute throws (`shownPixels`).
     if (!bitmap) continue;
     // A piece cut out here is this page's own, let go once on the page.
     const cut = 'piece' in source && source.piece !== null;
