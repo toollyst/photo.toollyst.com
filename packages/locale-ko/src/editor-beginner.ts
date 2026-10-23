@@ -27,8 +27,8 @@ export const editorBeginner: Messages = {
   // features/text-bar
   'From the photo': '사진의 색',
   Bricolage: '브리콜라주',
-  Clean: '깔끔한',
-  Tall: '날씬한',
+  Clean: '고딕',
+  Tall: '장체',
   Hand: '손글씨',
   Plain: '기본',
   'Color {color}': '색 {color}',

@@ -321,10 +321,10 @@ export function ImageStage({
                   <ArrowLeftRightIcon className="size-4" />
                 </div>
               </div>
-              <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] text-white">
+              <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] whitespace-nowrap text-white">
                 {labels.before}
               </span>
-              <span className="pointer-events-none absolute top-2 right-2 rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] text-white">
+              <span className="pointer-events-none absolute top-2 right-2 rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] whitespace-nowrap text-white">
                 {labels.after}
               </span>
             </>

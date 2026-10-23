@@ -31,7 +31,9 @@ export async function setPrinterProfile(
     toast.add({
       type: 'error',
       title: translate('Couldn’t use the printer profile'),
-      description: error instanceof Error ? error.message : undefined,
+      // The engine's sentence, said in the page's language.
+      description:
+        error instanceof Error ? translate(error.message) : undefined,
       timeout: 6000,
     });
     return false;

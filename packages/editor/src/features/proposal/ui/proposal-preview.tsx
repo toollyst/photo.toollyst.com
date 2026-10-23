@@ -55,7 +55,7 @@ export function ProposalPreview({
           role="status"
           className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full border bg-background/90 px-2.5 py-1 text-xs font-medium whitespace-nowrap"
         >
-          <LoaderCircleIcon className="size-3.5 animate-spin" />
+          <LoaderCircleIcon className="size-3.5 animate-spin motion-reduce:animate-none" />
           {t('Updating the preview')}
         </p>
       ) : null}

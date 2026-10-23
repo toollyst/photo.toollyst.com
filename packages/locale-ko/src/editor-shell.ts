@@ -99,9 +99,9 @@ export const editorShell: Messages = {
   'Merging layers…': '레이어 병합 중…',
   'Rasterizing…': '래스터화 중…',
   'Stamping visible layers…': '보이는 레이어로 새 레이어 만드는 중…',
-  'Nothing to merge': '병합할 레이어 없음',
-  'Nothing to rasterize': '래스터화할 레이어 없음',
-  'Nothing to stamp': '새 레이어로 만들 것 없음',
+  'Nothing to merge': '병합할 레이어가 없습니다',
+  'Nothing to rasterize': '래스터화할 레이어가 없습니다',
+  'Nothing to stamp': '새 레이어로 만들 것이 없습니다',
   'The layers changed meanwhile. Try again.':
     '그사이 레이어가 바뀌었습니다. 다시 시도하세요.',
   'They draw nothing.': '그려지는 것이 없습니다.',
@@ -159,7 +159,7 @@ export const editorShell: Messages = {
   'The page, browser, language and window size, plus whether {device} can keep history. No photos, file names or personal data.':
     '페이지, 브라우저, 언어, 창 크기와 {device}가 기록을 보관할 수 있는지 여부입니다. 사진, 파일 이름, 개인 정보는 포함되지 않습니다.',
   'Nothing opened? Copy the message and send it to {email}.':
-    '아무것도 열리지 않았습니까? 메시지를 복사해 {email} 주소로 보내세요.',
+    '메일 앱이 열리지 않으면 메시지를 복사해 {email} 주소로 보내세요.',
   'Copy email address': '이메일 주소 복사',
   'Copy message': '메시지 복사',
   'Email address copied': '이메일 주소 복사됨',

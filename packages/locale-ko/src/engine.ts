@@ -1557,6 +1557,21 @@ export const engine: Messages = {
   'The gaps leave no room for photos.':
     '간격이 너무 커서 사진이 들어갈 자리가 없습니다.',
 
+  // color/icc-file.ts, color/press.ts: why a printer's profile can't be used
+  'This is not an ICC profile.': 'ICC 프로필이 아닙니다.',
+  'Device links and named color profiles are not supported.':
+    '장치 링크 프로필과 이름 있는 색 프로필은 지원하지 않습니다.',
+  'This profile has a curve it cannot read.':
+    '이 프로필에는 읽을 수 없는 곡선이 있습니다.',
+  'This profile is missing a primary.': '이 프로필에는 원색 값이 없습니다.',
+  'This profile is missing a curve.': '이 프로필에는 곡선이 없습니다.',
+  'This profile has nothing to convert colors with.':
+    '이 프로필에는 색을 변환할 정보가 없습니다.',
+  'A printer’s profile is RGB or CMYK.':
+    '프린터 프로필은 RGB나 CMYK여야 합니다.',
+  'An abstract profile is no printer’s.':
+    '추상 프로필은 프린터 프로필이 아닙니다.',
+
   // core/lut.ts: why a .cube file could not be read
   'This is not a .cube file: no LUT size.':
     '.cube 파일이 아닙니다. LUT 크기가 없습니다.',
