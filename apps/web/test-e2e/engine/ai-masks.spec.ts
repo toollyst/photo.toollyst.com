@@ -13,6 +13,7 @@ import {
   start,
   textOf,
 } from './agent';
+import { standInObjectModel } from './object-model';
 
 /*
  * Lightroom's AI masks (and Photoshop's Select Sky): the sky, people and
@@ -519,3 +520,78 @@ for (const [width, height] of [
     expect(near(small[5], WHITE, 24)).toBe(true);
   });
 }
+
+test('an object selected on a picture letterboxed in a tall box of a long canvas keeps its rows (RT-22)', async ({
+  page,
+}) => {
+  // The object model answers from what it is shown, at its own size: the
+  // red in the box, on a 256 × 256 grid over its square input.
+  await standInObjectModel(page);
+  await keepModels(page, keptItem('objects'));
+  await start(page);
+  // The picture: landscape, cropped to 1200 × 800, in twelve bars across
+  // its rows, red and blue in turn.
+  const picture = await newCanvas(page, 1500, 1000, '#c02020');
+  await addLayer(page, 'layer:crop', {
+    area: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 },
+  });
+  for (let bar = 1; bar < 12; bar += 2) {
+    await addLayer(page, 'layer:fill', {
+      color: '#2040c0',
+      mask: 'rect',
+      maskArea: { x: 0, y: bar / 12, width: 1, height: 1 / 12 },
+      maskFeather: 0,
+    });
+  }
+  // As reported: a 1080 × 8100 canvas, the picture in a tall box (about
+  // 395 × 820 px), whole, so it is letterboxed in it.
+  const [W, H] = [1080, 8100];
+  const place = { x: 0.3176, y: 0.1926, width: 0.3657, height: 0.1012 };
+  await newCanvas(page, W, H, '#ffffff');
+  const image = await addLayer(page, 'layer:image', {
+    photos: [picture],
+    fit: 'contain',
+    placement: box(place.x, place.y, place.width, place.height),
+  });
+  const scale = Math.min((place.width * W) / 1200, (place.height * H) / 800);
+  const left = place.x * W + (place.width * W - 1200 * scale) / 2;
+  const top = place.y * H + (place.height * H - 800 * scale) / 2;
+  const bar = (800 * scale) / 12;
+  // The middle of every bar, a quarter, half and three quarters across.
+  const points = Array.from({ length: 12 }, (_, k) =>
+    [0.25, 0.5, 0.75].map((across): [number, number] => [
+      (left + across * 1200 * scale) / W,
+      (top + (k + 0.5) * bar) / H,
+    ]),
+  ).flat();
+  const isRed = (i: number) => Math.floor(i / 3) % 2 === 0;
+  const unmasked = await colorsAt(page, points);
+  unmasked.forEach((color, i) => {
+    const bar = isRed(i) ? [0xc0, 0x20, 0x20] : [0x20, 0x40, 0xc0];
+    expect(near(color, bar, 12)).toBe(true);
+  });
+
+  // The object in the layer's box, made its mask.
+  await select(page, {
+    kind: 'object',
+    xy: [place.x, place.y, place.width, place.height],
+    layerId: image.stepId,
+  });
+  await call(page, 'selection', {
+    photoId: null,
+    action: 'mask',
+    ids: [image.stepId],
+    amount: null,
+    color: null,
+    refine: null,
+  });
+  const masked = await colorsAt(page, points);
+  // Pixel by pixel: the red rows as they were with no mask, the blue ones
+  // masked away to the canvas under them; no row smeared into the next.
+  const wrong = masked.flatMap((color, i) =>
+    near(color, isRed(i) ? unmasked[i] : WHITE, 10)
+      ? []
+      : [{ bar: Math.floor(i / 3), across: i % 3, color, was: unmasked[i] }],
+  );
+  expect(wrong).toEqual([]);
+});
