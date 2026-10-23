@@ -100,14 +100,21 @@ test('the GPU engine blends layers as the 8-bit engine does (G3)', async ({
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('blend', 512, 384),
   );
-  // Every mode, at full and part opacity, masked or not, overlay or not,
-  // and the mask's path against the exact result at two opacities.
-  expect(Object.keys(apart)).toHaveLength(16 * 8 + 2);
+  // Every mode, at full and part opacity, masked or not, overlay or not;
+  // and every mode through the mask, at both opacities, overlay or not,
+  // against the exact result in floats (`exact …`).
+  expect(Object.keys(apart)).toHaveLength(16 * 8 + 16 * 4);
   for (const [blend, levels] of Object.entries(apart)) {
     // Through a mask the 8-bit engine rounds three times (up to 2.6
-    // levels where little shows); there the exact result is the measure.
-    const masked = blend.includes(' masked') && !blend.startsWith('exact');
-    expect.soft(levels, blend).toBeLessThanOrEqual(masked ? 3 : 1);
+    // levels where little shows); there the exact result is the measure,
+    // held as every other GPU-against-exact check is.
+    if (blend.startsWith('exact ')) {
+      expect.soft(levels, blend).toBeLessThanOrEqual(255 / 4096);
+      continue;
+    }
+    expect
+      .soft(levels, blend)
+      .toBeLessThanOrEqual(blend.includes(' masked') ? 3 : 1);
   }
 });
 
