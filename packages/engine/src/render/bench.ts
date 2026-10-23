@@ -4,6 +4,7 @@ import type { Intent } from '../color/icc';
 import type { RgbSpaceId } from '../color/profiles';
 import { BLEND_MODES } from '../core/blend-modes';
 import { toLinear, toSrgb } from '../core/color-space';
+import { lutAsset, lutFromFunction } from '../core/lut';
 import {
   motionBlur,
   motionSteps,
@@ -28,7 +29,7 @@ import { gpuRenderers } from '../layers/gpu-renderers';
 import { layerStyle } from '../layers/style';
 import { guidedFilter } from '../retouch/guided-filter';
 import { normalizeProps, type PropSchema } from '../schema';
-import { assetPixels } from './assets';
+import { assetPixels, setAsset } from './assets';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
 import {
   exactTrim,
@@ -95,6 +96,8 @@ import { exactStyled, over } from './style-exact';
  * toward the far end; everything else (opacity, blend, mask) as it is.
  */
 export function benchProps(kind: string): Record<string, unknown> {
+  // The worker holds the bench's assets as it holds the editor's.
+  setAsset(BENCH_LUT.id, BENCH_LUT.blob);
   const spec = getLayerSpec(kind);
   if (!spec) throw new Error(`Unknown layer "${kind}".`);
   const props: Record<string, unknown> = {};
@@ -108,10 +111,27 @@ export function benchProps(kind: string): Record<string, unknown> {
 }
 
 /**
+ * A 33³ table (finer than the 17 points function-made tables take) that
+ * mixes the channels unevenly, so the LUT layer is benched and compared
+ * through a real lookup between its points, never the picture passed on.
+ */
+const BENCH_LUT = lutAsset(
+  lutFromFunction(
+    (r, g, b) => [
+      0.6 * r + 0.4 * g * g,
+      0.5 * g + 0.5 * r * b,
+      0.3 + 0.7 * b * b - 0.2 * r,
+    ],
+    33,
+  ),
+);
+
+/**
  * Settings besides the numbers a layer is benched with: colorize by hand,
  * as its model isn't in the bench (both engines run the same code round
- * it); the other photo for the layers that read one; strokes, pins and
- * planes for the layers that do nothing without them.
+ * it); the other photo for the layers that read one; a table for the
+ * LUT (`BENCH_LUT`); strokes, pins and planes for the layers that do
+ * nothing without them.
  */
 const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
   colorize: {
@@ -120,6 +140,7 @@ const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
   },
   collage: { photos: [OTHER_PHOTO] },
   displace: { photos: [OTHER_PHOTO] },
+  lut: { lut: { name: 'Mix', asset: BENCH_LUT.id } },
   ...GEOMETRY_GIVEN,
 };
 

@@ -1,3 +1,4 @@
+import { assetTableBytes, letGoAssetTables } from './gpu/asset-tables';
 import { assets, jobRefs, type PhotoState, photos } from './state';
 
 /*
@@ -138,7 +139,11 @@ export function trim() {
   const decoded = [...assets.values()].filter((asset) => asset.bitmap);
   let total =
     bytesOf(new Set(all.flatMap((photo) => [...held(photo)]))) +
-    bytesOf(decoded.map((asset) => asset.bitmap as ImageBitmap));
+    bytesOf(decoded.map((asset) => asset.bitmap as ImageBitmap)) +
+    assetTableBytes();
+  if (total <= memoryBudget) return;
+  // Tables on the GPU (a LUT's) first: read and put up again when asked.
+  total -= letGoAssetTables(total - memoryBudget);
   if (total <= memoryBudget) return;
   // Decoded assets first: decoding them again is quick.
   for (const asset of decoded.sort((a, b) => a.used - b.used)) {

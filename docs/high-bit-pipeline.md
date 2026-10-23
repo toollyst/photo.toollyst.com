@@ -83,7 +83,7 @@
   | 문서 크기 | 한 변 300,000 px(PSB) | 한 변 16384 px, 268 MP | `render/canvas.ts` |
   | GPU 엔진의 그림 한 변 | 한 변 300,000 px(PSB) | **타일이 올 때까지** GPU 텍스처 한 변(`maxTextureDimension2D`, 이 Mac 16384 px). 넘는 그림(6000 px를 400%로 키우기 등)은 만들기 전에 "too large for the GPU engine yet" 오류로 단계에 보임(전에는 GPU가 거절한 텍스처가 로그만 남기고 투명하게 읽힘, RT-107). 16384는 우리 한계가 아니고 타일(G11)이 목표 | `render/gpu/picture.ts` `newPicture` |
   | 비트 수 | 8·16·32 | 8 | 이 계획 |
-  | LUT 격자 | 256³(Adobe의 .cube) | 고침: 파일의 것, 256³까지, float32(1D는 65536점까지). 0–1 밖의 값과 DOMAIN_MIN/MAX 그대로, 단계는 표를 에셋으로 가리킴(전에는 17³ 바이트로 다시 샘플링해 잘림, RT-97). GPU는 표를 저장 버퍼 한 번에 올리므로 256³(약 200 MB)은 장치의 `maxStorageBufferBindingSize`를 넘으면 오류로 단계에 보임 | 엔진 `core/lut.ts` `MAX_LUT_3D`, `layers/lut/` |
+  | LUT 격자 | 256³(Adobe의 .cube) | 고침: 파일의 것, 256³까지, float32(1D는 65536점까지). 0–1 밖의 값과 DOMAIN_MIN/MAX 그대로, 단계는 표를 에셋으로 가리킴(전에는 17³ 바이트로 다시 샘플링해 잘림, RT-97). GPU는 표를 저장 버퍼 한 번에 올리므로 256³(약 200 MB)은 장치의 `maxStorageBufferBindingSize`를 넘으면 오류로 단계에 보임. **표는 GPU에 한 번 올려 두고 다시 씀**(사용자, 2026-10-23): 에셋 id(내용으로 지은 이름이라 같은 id는 같은 표)마다 장치마다 저장 버퍼 하나(`render/gpu/asset-tables.ts`의 `assetTable`), 에셋이 빠지거나 바뀔 때(`setAsset`)·장치를 잃을 때 놓고, 렌더 캐시의 메모리 예산(`cache.ts`의 `trim`, 따로 두지 않음)이 넘치면 오래 안 쓴 것부터 놓아 다음에 다시 올림 | 엔진 `core/lut.ts` `MAX_LUT_3D`, `layers/lut/` |
   | 되돌리기 | 1000단계(설정) | 고침: 1000. 단계마다 바뀐 부분만 새로 두고 나머지는 앞 단계와 나눠 씀(무거운 디자인 1000단계가 통째 사본 약 360 MB 대신 약 4.3 MB) | `editor`의 `entities/photo/model/store.ts` `UNDO_LIMIT`, `entities/photo/lib/share.ts` |
   | 대지 | 1000개 | 고침: 1000. 줄이 차면 다음 줄에 이어 놓음(전에는 한 줄이 찬 뒤 쪽마다 새 줄이라 수백 개에서 막힘) | 엔진 `layers/artboards/spec.ts` `MAX_ARTBOARDS`, `doc`의 `artboards.ts` |
   | 브러시 지름 | 1–5000 px | 고침: 짧은 변의 0.0001–500,000%(300,000 px 사진에서도 0.3 px, 1 px 사진에서도 5000 px). 저장한 값은 그대로 | 엔진 `core/stroke.ts` `STROKE_SIZE` |
