@@ -13,8 +13,13 @@
   --histogram-red: oklch(0.63 0.22 27);
   --histogram-green: oklch(0.65 0.18 145);
   --histogram-blue: oklch(0.55 0.2 260);
-  /* The studio's own tokens in light; `.dark` below sets the design's dark. */
-  --faint: oklch(0.6 0 0);
+  /*
+   * The studio's own tokens in light; `.dark` below sets the design's dark.
+   * Faint is text too (counts, keys, notes): 4.5:1 or more on the page and
+   * on a row's 3% tint. On white nothing lighter than muted text reads so,
+   * so in light it is as quiet as muted.
+   */
+  --faint: oklch(0.54 0 0);
   --deep: var(--background);
   --dot: oklch(0 0 0 / 8%);
   --glass: oklch(1 0 0 / 90%);
@@ -85,8 +90,8 @@
   --success: #7fe3b8;
   --warning: #f4c98b;
   --checker: #22212a;
-  /* Quieter than muted text: hints, counts, shortcut keys. */
-  --faint: #66647a;
+  /* Quieter than muted text (hints, counts, keys), still 4.5:1 on a row. */
+  --faint: #8a889e;
   /* Home and the AI screens sit on a deeper black than the editor. */
   --deep: #08080b;
   /* The editor's dot grid. */
