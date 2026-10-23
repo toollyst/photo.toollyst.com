@@ -41,10 +41,14 @@ test('the guard trusts only the app window’s top frame on its own address', ()
     type?: string;
     frame?: boolean;
   } = {}) => {
-    const mainFrame = { url };
-    const senderFrame = frame ? (top ? mainFrame : { url }) : null;
+    const mainFrame = { url, parent: null };
+    const senderFrame = frame
+      ? top
+        ? mainFrame
+        : { url, parent: mainFrame }
+      : null;
     return {
-      sender: { mainFrame, getType: () => type },
+      sender: { getType: () => type },
       senderFrame,
     } as unknown as Parameters<typeof trusted>[0];
   };

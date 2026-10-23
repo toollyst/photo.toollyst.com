@@ -8,9 +8,10 @@ import { readFile } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 
 import type { OpenedFile } from '@photo/platform-desktop';
-import { app, dialog, ipcMain, type WebContents } from 'electron';
+import { app, dialog, type WebContents } from 'electron';
 
 import { CHANNELS } from './channels';
+import { listen } from './ipc';
 
 /** A project file: a photo with its layers, as File › Save writes it. */
 export const PROJECT_EXTENSION = '.toollyst';
@@ -144,7 +145,7 @@ export function startOpenFiles({
     }, 150);
   };
 
-  ipcMain.on(CHANNELS.opened.listening, (event) => {
+  listen(CHANNELS.opened.listening, (event) => {
     listener = event.sender;
     event.sender.once('destroyed', () => {
       if (listener === event.sender) listener = null;
