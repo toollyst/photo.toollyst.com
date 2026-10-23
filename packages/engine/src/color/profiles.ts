@@ -21,12 +21,17 @@ import {
  * canvas's own space, the others are what a photo may come in or go out as.
  */
 
-type Xy = [number, number];
+export type Xy = [number, number];
 
 const xyz = ([x, y]: Xy, Y = 1) => [(x / y) * Y, Y, ((1 - x - y) / y) * Y];
 
 /** The primaries' XYZ, adapted to D50 by Bradford as ICC wants. */
-function primariesOf(red: Xy, green: Xy, blue: Xy, white: Xy): number[][] {
+export function primariesOf(
+  red: Xy,
+  green: Xy,
+  blue: Xy,
+  white: Xy,
+): number[][] {
   const columns = [red, green, blue].map((p) => xyz(p));
   const m = [0, 1, 2].flatMap((row) =>
     columns.map((c) => c[row]),
@@ -48,16 +53,17 @@ function primariesOf(red: Xy, green: Xy, blue: Xy, white: Xy): number[][] {
   );
 }
 
-const D65: Xy = [0.3127, 0.329];
+export const D65_XY: Xy = [0.3127, 0.329];
 const D50_XY: Xy = [0.3457, 0.3585];
 
-const SRGB_CURVE: Curve = {
+export const SRGB_CURVE: Curve = {
   kind: 'para',
   type: 3,
   params: [2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045],
 };
 
-const screen = (
+/** A screen's profile: its primaries (D50) and one tone curve for all three. */
+export const screen = (
   name: string,
   primaries: number[][],
   curve: Curve,
@@ -77,17 +83,17 @@ const screen = (
 export const RGB_SPACES = {
   srgb: screen(
     'sRGB IEC61966-2.1',
-    primariesOf([0.64, 0.33], [0.3, 0.6], [0.15, 0.06], D65),
+    primariesOf([0.64, 0.33], [0.3, 0.6], [0.15, 0.06], D65_XY),
     SRGB_CURVE,
   ),
   'display-p3': screen(
     'Display P3',
-    primariesOf([0.68, 0.32], [0.265, 0.69], [0.15, 0.06], D65),
+    primariesOf([0.68, 0.32], [0.265, 0.69], [0.15, 0.06], D65_XY),
     SRGB_CURVE,
   ),
   'adobe-rgb': screen(
     'Adobe RGB (1998) compatible',
-    primariesOf([0.64, 0.33], [0.21, 0.71], [0.15, 0.06], D65),
+    primariesOf([0.64, 0.33], [0.21, 0.71], [0.15, 0.06], D65_XY),
     { kind: 'gamma', gamma: 563 / 256 },
   ),
   'prophoto-rgb': screen(
