@@ -64,11 +64,11 @@ test('Start with AI offers Claude Desktop and Claude Code, and can wait', async 
     choose.getByRole('button', { name: /^Claude Code/ }),
   ).toBeVisible();
 
-  // 04: not on this Mac.
+  // 04: not on this computer.
   await choose.getByRole('button', { name: /^Claude Desktop/ }).click();
   const find = page.getByRole('dialog', { name: 'Claude Desktop' });
   await expect(
-    find.getByText('Claude Desktop isn’t on this Mac yet.'),
+    find.getByText('Claude Desktop isn’t on this computer yet.'),
   ).toBeVisible();
   await expect(find.getByRole('status')).toHaveText('Not found');
   await find.getByRole('button', { name: 'Back' }).click();

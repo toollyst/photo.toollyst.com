@@ -7,6 +7,7 @@ import {
   setAssetOrigin,
   usePhotoStore,
 } from '../../../entities/photo';
+import { deviceTitle } from '../../../shared/host';
 import { msg, translate } from '../../../shared/i18n';
 import { decodeAudio } from '../../../shared/lib/audio';
 import { shortenMiddle, stripExtension } from '../../../shared/lib/format';
@@ -69,7 +70,8 @@ export async function openAudioFiles(files: File[]) {
         type: 'error',
         title: translate("Couldn't open {name}", { name }),
         description: translate(
-          'This browser can’t play this sound. Try an MP3, M4A or WAV file.',
+          '{device} can’t play this sound. Try an MP3, M4A or WAV file.',
+          { device: translate(deviceTitle()) },
         ),
       });
     }

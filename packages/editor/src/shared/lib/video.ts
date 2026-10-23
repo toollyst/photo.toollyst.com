@@ -5,6 +5,9 @@ import {
   writeMp4,
 } from '@photo/engine';
 
+import { deviceTitle } from '../host';
+import { translate } from '../i18n';
+
 /*
  * A video made in the browser: each frame drawn on a canvas by the caller,
  * encoded by WebCodecs (H.264, or VP9 where it has no H.264) and written
@@ -22,7 +25,11 @@ async function pickCodec(
   quality: number,
 ): Promise<Codec> {
   if (typeof VideoEncoder === 'undefined') {
-    throw new Error('This browser can’t make videos.');
+    throw new Error(
+      translate('{device} can’t make videos.', {
+        device: translate(deviceTitle()),
+      }),
+    );
   }
   // Bits a pixel a frame, from 0.02 to 0.3.
   const bitrate = Math.round(
@@ -42,7 +49,11 @@ async function pickCodec(
     );
     if (support?.supported) return each;
   }
-  throw new Error('This browser can’t make videos of this size.');
+  throw new Error(
+    translate('{device} can’t make videos of this size.', {
+      device: translate(deviceTitle()),
+    }),
+  );
 }
 
 export type VideoPlan = {

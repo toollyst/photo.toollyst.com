@@ -156,7 +156,7 @@ function Choose() {
       <Heading>Start with AI</Heading>
       <DialogDescription className="m-0 mb-3 max-w-[50ch] text-center text-[15px] text-balance text-muted-foreground">
         Tell your AI what you want. It does the work right here, and your photos
-        stay on this Mac.
+        stay on this computer.
       </DialogDescription>
       <div className="grid w-full max-w-[600px] grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
         <AppCard
@@ -165,7 +165,7 @@ function Choose() {
           text={
             added
               ? 'Added already. Open it to talk.'
-              : 'The Claude app on your Mac'
+              : 'The Claude app on your computer'
           }
           onClick={() => {
             if (!added) return chooseApp('claude-desktop');
@@ -191,7 +191,7 @@ function Choose() {
   );
 }
 
-/** 04: is Claude Desktop on this Mac? Looks again by itself while missing. */
+/** 04: is Claude Desktop on this computer? Looks again by itself while missing. */
 function Find() {
   const find = useConnect((s) => s.find);
   useEffect(() => {
@@ -219,20 +219,24 @@ function Find() {
           Claude Desktop
         </DialogTitle>
         {find !== 'unsupported' ? (
-          <DoneLine>This Mac can run it</DoneLine>
+          <DoneLine>This computer can run it</DoneLine>
         ) : null}
         {looking ? (
           <BigLine>Looking for Claude Desktop…</BigLine>
         ) : find === 'unsupported' ? (
           <>
-            <BigLine tone="warm">This Mac can’t run Claude Desktop.</BigLine>
+            <BigLine tone="warm">
+              This computer can’t run Claude Desktop.
+            </BigLine>
             <DialogDescription className="m-0 max-w-[56ch] text-center leading-normal text-muted-foreground">
               It needs macOS 11 or later. You can still connect Claude Code.
             </DialogDescription>
           </>
         ) : (
           <>
-            <BigLine tone="warm">Claude Desktop isn’t on this Mac yet.</BigLine>
+            <BigLine tone="warm">
+              Claude Desktop isn’t on this computer yet.
+            </BigLine>
             <DialogDescription className="m-0 max-w-[56ch] text-center leading-normal text-muted-foreground">
               Install it, open it once and sign in. Then come back; we look
               again by ourselves.
@@ -267,7 +271,7 @@ function Find() {
           looking ? (
             <>
               <Spinner />
-              Checking this Mac
+              Checking this computer
             </>
           ) : (
             <span className="flex items-center gap-2 text-warning">
@@ -328,7 +332,7 @@ function Mode() {
         <div className="mt-3 flex w-full max-w-[720px] flex-wrap items-center gap-4">
           <p className="m-0 min-w-0 flex-1 basis-80 leading-normal text-faint">
             Only when Claude asks to look does a small copy of the photo leave
-            this Mac. Claude saves files only where you allow.
+            this computer. Claude saves files only where you allow.
           </p>
           <Button
             className="h-10 rounded-[10px] px-5"

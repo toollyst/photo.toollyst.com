@@ -177,7 +177,7 @@ test('Start with AI hands Claude Desktop an extension that reaches the app', asy
     .getByRole('status')
     .filter({ hasText: 'Claude Desktop closed.' });
   await expect(closed).toContainText('Your photo and edits are safe here.');
-  await expect(orb).toHaveAccessibleName('AI · Claude Desktop is closed');
+  await expect(orb).toHaveAccessibleName('AI · its app is closed');
   await closed.getByRole('button', { name: 'Open Claude Desktop' }).click();
   await expect.poll(opened).toEqual([file, claudeApp]);
 

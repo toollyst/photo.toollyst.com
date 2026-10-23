@@ -21,6 +21,7 @@ import { HelpTip, IconButton } from '@photo/ui-fields';
 import { CopyIcon, MailIcon } from 'lucide-react';
 import { useState } from 'react';
 import { appConfig } from '../../../shared/config/app';
+import { hostWords } from '../../../shared/host';
 import { msg, rich, translate, useT } from '../../../shared/i18n';
 import { clipboard } from '../../../shared/platform';
 import {
@@ -136,7 +137,8 @@ export function FeedbackDialog({ getAppDetails }: FeedbackDialogProps) {
             <HelpTip label={t('What browser details are included')}>
               <p>
                 {t(
-                  'The page, browser, language and window size, plus whether this browser can keep history. No photos, file names or personal data.',
+                  'The page, browser, language and window size, plus whether {device} can keep history. No photos, file names or personal data.',
+                  { device: t(hostWords().device) },
                 )}
               </p>
             </HelpTip>

@@ -89,7 +89,7 @@ export function BigLine({
   );
 }
 
-/** "✓ This Mac can run it": a step already behind. */
+/** "✓ This computer can run it": a step already behind. */
 export function DoneLine({ children }: { children: ReactNode }) {
   return (
     <span className="flex items-center gap-2.5 whitespace-nowrap text-muted-foreground opacity-60">

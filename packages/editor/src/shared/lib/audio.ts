@@ -1,5 +1,16 @@
 import type { Mp4Audio, Mp4AudioCodec, Mp4AudioFrame } from '@photo/engine';
 
+import { deviceTitle } from '../host';
+import { translate } from '../i18n';
+
+/** Why no sound can be made here: the device can't encode one. */
+const noSound = () =>
+  new Error(
+    translate('{device} can’t make the video’s sound.', {
+      device: translate(deviceTitle()),
+    }),
+  );
+
 /*
  * A video's sound, made in the browser: each sound decoded by Web Audio,
  * mixed where and as loud as the timeline says (an offline audio graph:
@@ -78,7 +89,7 @@ type Picked = { codec: Mp4AudioCodec; config: AudioEncoderConfig };
 /** The first codec this browser encodes: AAC, then Opus. */
 async function pickCodec(): Promise<Picked> {
   if (typeof AudioEncoder === 'undefined') {
-    throw new Error('This browser can’t make the video’s sound.');
+    throw noSound();
   }
   const common = { sampleRate: RATE, numberOfChannels: CHANNELS };
   const tries: Picked[] = [
@@ -94,7 +105,7 @@ async function pickCodec(): Promise<Picked> {
     );
     if (support?.supported) return each;
   }
-  throw new Error('This browser can’t make the video’s sound.');
+  throw noSound();
 }
 
 /** How many samples a frame of each codec plays when the encoder doesn't say. */

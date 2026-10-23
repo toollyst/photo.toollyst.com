@@ -57,13 +57,18 @@ export const editorPhoto: Messages = {
   '{count} files skipped': '파일 {count}개를 건너뛰었습니다',
   'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG, PSD, PDF, video or audio files.':
     'JPEG, PNG, WebP, AVIF, HEIC, TIFF, 카메라 RAW, SVG, PSD, PDF, 비디오, 오디오 파일을 여세요.',
-  'This browser can’t play this video. Try an MP4 or WebM file.':
-    '이 브라우저는 이 비디오를 재생할 수 없습니다. MP4나 WebM 파일로 해 보세요.',
+  '{device} can’t play this video. Try an MP4 or WebM file.':
+    '{device}는 이 비디오를 재생할 수 없습니다. MP4나 WebM 파일로 해 보세요.',
   Audio: '오디오',
   'Then drop {name} again to put its sound on the video.':
     '그런 다음 {name} 파일을 다시 놓으면 그 소리가 비디오에 들어갑니다.',
-  'This browser can’t play this sound. Try an MP3, M4A or WAV file.':
-    '이 브라우저는 이 소리를 재생할 수 없습니다. MP3, M4A, WAV 파일로 해 보세요.',
+  '{device} can’t play this sound. Try an MP3, M4A or WAV file.':
+    '{device}는 이 소리를 재생할 수 없습니다. MP3, M4A, WAV 파일로 해 보세요.',
+  '{device} can’t make videos.': '{device}는 비디오를 만들 수 없습니다.',
+  '{device} can’t make videos of this size.':
+    '{device}는 이 크기의 비디오를 만들 수 없습니다.',
+  '{device} can’t make the video’s sound.':
+    '{device}는 비디오의 소리를 만들 수 없습니다.',
   'Then drop {name} again to set its text in that font.':
     '그런 다음 {name} 파일을 다시 놓으면 그 글꼴로 글자를 쓸 수 있습니다.',
   'Added the font {name}': '{name} 글꼴을 더했습니다',

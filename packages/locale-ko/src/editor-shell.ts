@@ -156,8 +156,8 @@ export const editorShell: Messages = {
   Message: '메시지',
   'Include browser details': '브라우저 정보 포함',
   'What browser details are included': '포함되는 브라우저 정보',
-  'The page, browser, language and window size, plus whether this browser can keep history. No photos, file names or personal data.':
-    '페이지, 브라우저, 언어, 창 크기와 이 브라우저가 기록을 보관할 수 있는지 여부입니다. 사진, 파일 이름, 개인 정보는 포함되지 않습니다.',
+  'The page, browser, language and window size, plus whether {device} can keep history. No photos, file names or personal data.':
+    '페이지, 브라우저, 언어, 창 크기와 {device}가 기록을 보관할 수 있는지 여부입니다. 사진, 파일 이름, 개인 정보는 포함되지 않습니다.',
   'Nothing opened? Copy the message and send it to {email}.':
     '아무것도 열리지 않았습니까? 메시지를 복사해 {email} 주소로 보내세요.',
   'Copy email address': '이메일 주소 복사',

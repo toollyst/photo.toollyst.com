@@ -8,6 +8,7 @@ import {
   setAssetOrigin,
   usePhotoStore,
 } from '../../../entities/photo';
+import { deviceTitle } from '../../../shared/host';
 import { msg, translate } from '../../../shared/i18n';
 import { shortenMiddle, stripExtension } from '../../../shared/lib/format';
 import { framePng, readVideo } from '../../../shared/lib/video-frames';
@@ -86,7 +87,8 @@ export async function openVideoFiles(files: File[]): Promise<string[]> {
           name: shortenMiddle(file.name),
         }),
         description: translate(
-          'This browser can’t play this video. Try an MP4 or WebM file.',
+          '{device} can’t play this video. Try an MP4 or WebM file.',
+          { device: translate(deviceTitle()) },
         ),
       });
     }

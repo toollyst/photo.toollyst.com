@@ -28,7 +28,7 @@ const LABELS = {
   on: 'AI · connected',
   working: 'AI · working',
   off: 'AI · not connected',
-  closed: 'AI · Claude Desktop is closed',
+  closed: 'AI · its app is closed',
 } as const;
 
 /** What the agent does with this photo, in its mode. */
@@ -210,8 +210,7 @@ export function DockOrb({ photoId }: { photoId: string }) {
           No AI connected
         </Head>
         <Text>
-          Connect Claude Desktop, then ask it to edit this photo in your own
-          words.
+          Connect one, then ask it to edit this photo in your own words.
         </Text>
         <Acts>
           <Button className={ACT} onClick={done(startConnect)}>
