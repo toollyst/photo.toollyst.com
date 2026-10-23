@@ -16,7 +16,7 @@ export const cdnConfig = {
    * paper.js, for combining shapes (unite, subtract …) on their curves. The
    * jsDelivr ES module build of the core (no PaperScript), about 60 KB gzipped.
    */
-  paper: 'https://cdn.jsdelivr.net/npm/paper@0.12.18/dist/paper-core.js/+esm',
+  paper: 'https://cdn.jsdelivr.net/npm/paper@0.16.0/dist/paper-core.js/+esm',
   /**
    * ag-psd (MIT), which reads and writes Photoshop files: opening a .psd as
    * layers, saving a photo as one. The jsDelivr ES module build, about 80 KB

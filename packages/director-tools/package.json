@@ -22,6 +22,6 @@
   "devDependencies": {
     "@photo/config": "workspace:*",
     "@types/react": "^19.3.0",
-    "paper": "0.12.18"
+    "paper": "0.16.0"
   }
 }

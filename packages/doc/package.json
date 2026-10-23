@@ -19,6 +19,6 @@
     "@photo/config": "workspace:*",
     "@types/react": "^19.3.0",
     "ag-psd": "31.0.2",
-    "paper": "0.12.18"
+    "paper": "0.16.0"
   }
 }

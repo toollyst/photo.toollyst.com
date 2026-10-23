@@ -13,7 +13,7 @@ const CDN = 'https://cdn.jsdelivr.net';
 const PINNED = [
   '/npm/heic-to@1.5.2/dist/heic-to.min.js',
   '/npm/libraw-wasm@1.6.0/dist/index.js',
-  '/npm/paper@0.12.18/dist/paper-core.js/+esm',
+  '/npm/paper@0.16.0/dist/paper-core.js/+esm',
   '/npm/ag-psd@31.0.2/+esm',
   '/npm/pako@2.1.0/+esm',
   '/npm/base64-js@1.5.1/+esm',
@@ -27,7 +27,7 @@ const PINNED = [
 
 const ELSEWHERE = [
   '/gh/someone/anything@main/x.js',
-  '/npm/paper@0.12.19/dist/paper-core.js/+esm',
+  '/npm/paper@0.12.18/dist/paper-core.js/+esm',
   '/npm/left-pad@1.3.0/+esm',
 ];
 

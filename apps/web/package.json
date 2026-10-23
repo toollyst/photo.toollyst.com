@@ -31,7 +31,7 @@
     "ag-psd": "31.0.2",
     "babel-plugin-react-compiler": "1.0.0",
     "opentype.js": "2.0.0",
-    "paper": "0.12.18",
+    "paper": "0.16.0",
     "pdfjs-dist": "3.11.174",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2"

@@ -79,7 +79,7 @@ protocol.registerSchemesAsPrivileged([
 const SCRIPT_PACKAGES = [
   'heic-to@1.5.2',
   'libraw-wasm@1.6.0',
-  'paper@0.12.18',
+  'paper@0.16.0',
   'ag-psd@31.0.2',
   'pako@2.1.0',
   'base64-js@1.5.1',
