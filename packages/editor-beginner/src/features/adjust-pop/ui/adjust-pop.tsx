@@ -162,6 +162,7 @@ export function AdjustPop({ photo }: { photo: Photo }) {
         <Ruler
           name={t(setting.name)}
           valueText={signed(value)}
+          widest={signed(-100)}
           value={value}
           min={-100}
           max={100}

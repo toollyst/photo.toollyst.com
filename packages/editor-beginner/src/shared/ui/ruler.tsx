@@ -6,11 +6,14 @@ import { useRef } from 'react';
 /**
  * A value set by dragging a ruler under a fixed line, as in Photos: the
  * name and the value above it, the dot where the value changes nothing.
- * Arrows nudge it (Shift for ten), a double click puts it back.
+ * Arrows nudge it (Shift for ten), a double click puts it back. The value
+ * keeps the room of its widest (`widest`), so the name stays put as it
+ * changes.
  */
 export function Ruler({
   name,
   valueText,
+  widest,
   value,
   min,
   max,
@@ -24,6 +27,8 @@ export function Ruler({
 }: {
   name: string;
   valueText: string;
+  /** The widest the value is written (`−100`): the room it keeps. */
+  widest: string;
   value: number;
   min: number;
   max: number;
@@ -55,8 +60,9 @@ export function Ruler({
         className="flex gap-1.5 text-[11px] tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase"
       >
         {name}
-        <span className="tracking-normal text-foreground tabular-nums">
-          {valueText}
+        <span className="grid tracking-normal text-foreground tabular-nums">
+          <span className="invisible col-start-1 row-start-1">{widest}</span>
+          <span className="col-start-1 row-start-1">{valueText}</span>
         </span>
       </span>
       <div

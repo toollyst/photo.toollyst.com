@@ -169,6 +169,7 @@ export function CropPop({ photo }: { photo: Photo }) {
       <Ruler
         name={t('Straighten')}
         valueText={signedDegrees(angle)}
+        widest={signedDegrees(-44.8)}
         value={angle}
         min={-45}
         max={45}
