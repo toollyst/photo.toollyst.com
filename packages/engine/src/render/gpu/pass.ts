@@ -58,16 +58,18 @@ export type PixelPass = {
 const WORKGROUP = 16;
 
 function shaderOf(pass: PixelPass): string {
-  const fields = pass.values.length
-    ? pass.values.map((name) => `  ${name}: f32,`).join('\n')
-    : '  unused: f32,';
-  return /* wgsl */ `
-struct Values {
-${fields}
+  // A pass without values has no uniform: a layout made from the shader
+  // leaves out what it never reads.
+  const uniform = pass.values.length
+    ? `struct Values {
+${pass.values.map((name) => `  ${name}: f32,`).join('\n')}
 }
+@group(0) @binding(2) var<uniform> values: Values;`
+    : '';
+  return /* wgsl */ `
 @group(0) @binding(0) var input: texture_2d<f32>;
 @group(0) @binding(1) var output: texture_storage_2d<rgba32float, write>;
-@group(0) @binding(2) var<uniform> values: Values;
+${uniform}
 ${WGSL_COLOR}
 ${pass.table ? WGSL_TABLE : ''}
 ${pass.code}
@@ -115,17 +117,17 @@ export function runPixelPass(
   if (pass.table && !table) throw new Error(`${pass.name} needs its table.`);
   const output = newPicture(device, input.width, input.height);
   // A uniform struct of f32 is padded to 16 bytes.
-  const numbers = new Float32Array(
-    Math.max(4, Math.ceil(pass.values.length / 4) * 4),
-  );
+  const numbers = new Float32Array(Math.ceil(pass.values.length / 4) * 4);
   pass.values.forEach((name, i) => {
     numbers[i] = values[name];
   });
-  const uniform = device.createBuffer({
-    size: numbers.byteLength,
-    usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
-  });
-  device.queue.writeBuffer(uniform, 0, numbers);
+  const uniform = numbers.length
+    ? device.createBuffer({
+        size: numbers.byteLength,
+        usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+      })
+    : null;
+  if (uniform) device.queue.writeBuffer(uniform, 0, numbers);
   const tableBuffer = table
     ? device.createBuffer({
         size: Math.max(16, table.byteLength),
@@ -144,7 +146,7 @@ export function runPixelPass(
       entries: [
         { binding: 0, resource: input.texture.createView() },
         { binding: 1, resource: output.texture.createView() },
-        { binding: 2, resource: { buffer: uniform } },
+        ...(uniform ? [{ binding: 2, resource: { buffer: uniform } }] : []),
         ...(tableBuffer
           ? [{ binding: 3, resource: { buffer: tableBuffer } }]
           : []),
@@ -157,7 +159,7 @@ export function runPixelPass(
   );
   compute.end();
   device.queue.submit([encoder.finish()]);
-  uniform.destroy();
+  uniform?.destroy();
   tableBuffer?.destroy();
   return output;
 }

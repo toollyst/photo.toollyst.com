@@ -50,6 +50,11 @@ async function open(): Promise<GPUDevice> {
       maxTextureDimension2D: limits.maxTextureDimension2D,
     },
   });
+  // A pass the GPU refused (a shader or binding error) would otherwise
+  // leave its picture blank without a word.
+  opened.onuncapturederror = (event) => {
+    console.error(`GPU: ${event.error.message}`);
+  };
   const current = device;
   void opened.lost.then(() => {
     if (device === current) device = null;
