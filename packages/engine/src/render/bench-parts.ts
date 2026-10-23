@@ -1,3 +1,4 @@
+import { type BlendIf, FULL_RANGE } from '../core/blend-if';
 import { isDistorted, pictureMap } from '../core/placement';
 import type { Placement, Rect } from '../core/types';
 import { MASK_PROPS } from '../layers/mask';
@@ -10,8 +11,9 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
-import { knockedOut, mixedInto } from './blend';
+import { knockedOut, mixedInto, withBlendIf } from './blend';
 import {
+  exactBlendIf,
   exactBlur,
   exactFaded,
   exactLinear,
@@ -19,6 +21,7 @@ import {
   exactMapped,
 } from './exact';
 import { knockedOutPicture, mixedPictures } from './gpu/blend';
+import { blendIfPicture } from './gpu/blend-if';
 import { gpuDevice } from './gpu/device';
 import { gpuMaskOf, keepInsidePicture } from './gpu/mask';
 import {
@@ -458,6 +461,96 @@ export async function parityMask(
   } finally {
     pictures.mask.close();
     pictures.asset.close();
+    release(device, pictures, gpu);
+  }
+  return out;
+}
+
+/**
+ * Blend If on the GPU (`blendIfPicture`) against the exact weights, by
+ * the mask's alpha: a gray range on the layer, a red one under it, blue
+ * ranges on both with a black split set backward, a green one cut hard
+ * at whole levels; an opaque layer over
+ * itself, a see-through one over a photo, through a mask and not. The
+ * 8-bit side rounds each weight to a level, and reads a see-through
+ * layer's colors back from a canvas, so only the opaque case holds it to
+ * a level (`8-bit … opaque`).
+ */
+export async function parityBlendIf(
+  width: number,
+  height: number,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  const pictures: Pictures = {
+    ...picturesOf(width, height),
+    mask: await createImageBitmap(fadeMask(width, height)),
+  };
+  const gpu = await uploaded(device, pictures);
+  const settings: Record<string, BlendIf> = {
+    'gray self': {
+      channel: 'gray',
+      self: { black: 30, blackSplit: 90, whiteSplit: 200, white: 250 },
+      under: FULL_RANGE,
+    },
+    'red under': {
+      channel: 'red',
+      self: FULL_RANGE,
+      under: { black: 0, blackSplit: 0, whiteSplit: 120, white: 220 },
+    },
+    'blue both': {
+      channel: 'blue',
+      self: { black: 80, blackSplit: 20, whiteSplit: 255, white: 255 },
+      under: { black: 10, blackSplit: 60, whiteSplit: 180, white: 230 },
+    },
+    // Cut hard at whole levels: a byte on the cut falls on the same side.
+    'green hard': {
+      channel: 'green',
+      self: { black: 100, blackSplit: 100, whiteSplit: 180, white: 180 },
+      under: FULL_RANGE,
+    },
+  };
+  const cases = {
+    opaque: { layer: 'opaque', masked: false },
+    'see-through': { layer: 'see-through', masked: false },
+    'see-through masked': { layer: 'see-through', masked: true },
+  };
+  try {
+    for (const [how, setting] of Object.entries(settings)) {
+      for (const [name, { layer, masked }] of Object.entries(cases)) {
+        const exact = exactBlendIf(
+          masked ? gpu.mask.floats : null,
+          gpu[layer].floats,
+          gpu.opaque.floats,
+          setting,
+        );
+        const result = blendIfPicture(
+          device,
+          masked ? gpu.mask.picture : null,
+          gpu[layer].picture,
+          gpu.opaque.picture,
+          setting,
+        );
+        out[`gpu ${how} ${name}`] = alphaApart(
+          await floatsOf(device, result),
+          exact,
+        );
+        closePicture(device, result);
+        out[`8-bit ${how} ${name}`] = alphaApart(
+          bytesOf(
+            withBlendIf(
+              masked ? fadeMask(width, height) : null,
+              pictures[layer],
+              pictures.opaque,
+              setting,
+            ),
+          ),
+          exact,
+        );
+      }
+    }
+  } finally {
+    pictures.mask.close();
     release(device, pictures, gpu);
   }
   return out;

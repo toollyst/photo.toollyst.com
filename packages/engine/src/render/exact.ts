@@ -1,3 +1,4 @@
+import { type BlendIf, blendIfWeight } from '../core/blend-if';
 import { boxBlur } from '../core/box-blur';
 import { drawMesh, type FloatPixels, mipLevels } from './resample';
 
@@ -146,6 +147,31 @@ export function exactLuminance(picture: Float32Array): Float32Array {
       0.299 * picture[i] + 0.587 * picture[i + 1] + 0.114 * picture[i + 2];
     out[i + 3] =
       Math.min(1, Math.max(0, gray)) * Math.min(1, Math.max(0, picture[i + 3]));
+  }
+  return out;
+}
+
+/**
+ * A layer's Blend If folded into its mask (`withBlendIf`), unrounded: the
+ * mask's alpha (whole when null) times how much the layer's pixels and
+ * those under it let it show.
+ */
+export function exactBlendIf(
+  mask: ArrayLike<number> | null,
+  layer: ArrayLike<number>,
+  under: ArrayLike<number>,
+  settings: BlendIf,
+): Float32Array {
+  // In levels as the GPU works them out (in 32 bits): a value from a byte
+  // is that byte exactly, so a hard cut falls where the 8-bit one does.
+  const levels = (picture: ArrayLike<number>) =>
+    Float64Array.from(picture, (v) => Math.fround(v * 255));
+  const own = levels(layer);
+  const below = levels(under);
+  const out = new Float32Array(layer.length);
+  for (let i = 0; i < layer.length; i += 4) {
+    out[i + 3] =
+      blendIfWeight(own, below, i, settings) * (mask ? mask[i + 3] : 1);
   }
   return out;
 }

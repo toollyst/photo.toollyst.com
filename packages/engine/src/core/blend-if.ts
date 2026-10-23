@@ -50,7 +50,7 @@ export function rangeWeight(value: number, range: BlendIfRange): number {
 }
 
 const channelOf = (
-  data: Uint8ClampedArray,
+  data: ArrayLike<number>,
   i: number,
   channel: BlendIfChannel,
 ) =>
@@ -62,6 +62,24 @@ const channelOf = (
         ? data[i + 2]
         : 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
 
+/**
+ * How much (0–1) the layer shows where its pixel and the one under it
+ * start at `i` (RGBA, in levels: bytes, or floats × 255 unrounded).
+ */
+export function blendIfWeight(
+  layer: ArrayLike<number>,
+  under: ArrayLike<number>,
+  i: number,
+  settings: BlendIf,
+): number {
+  let w = 1;
+  if (!isFullRange(settings.self))
+    w *= rangeWeight(channelOf(layer, i, settings.channel), settings.self);
+  if (!isFullRange(settings.under))
+    w *= rangeWeight(channelOf(under, i, settings.channel), settings.under);
+  return w;
+}
+
 /** How much the layer shows at each pixel, one byte a pixel. */
 export function blendIfMask(
   layer: Uint8ClampedArray,
@@ -70,16 +88,8 @@ export function blendIfMask(
 ): Uint8ClampedArray {
   const count = layer.length / 4;
   const out = new Uint8ClampedArray(count);
-  const self = !isFullRange(settings.self);
-  const below = !isFullRange(settings.under);
   for (let p = 0; p < count; p++) {
-    const i = p * 4;
-    let w = 1;
-    if (self)
-      w *= rangeWeight(channelOf(layer, i, settings.channel), settings.self);
-    if (below)
-      w *= rangeWeight(channelOf(under, i, settings.channel), settings.under);
-    out[p] = Math.round(w * 255);
+    out[p] = Math.round(blendIfWeight(layer, under, p * 4, settings) * 255);
   }
   return out;
 }

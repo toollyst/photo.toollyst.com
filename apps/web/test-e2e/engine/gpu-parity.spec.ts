@@ -220,3 +220,24 @@ test('the GPU engine makes masks as exactly as floats allow (G3)', async ({
     expect.soft(levels, mask).toBeLessThanOrEqual(255 / 4096);
   }
 });
+
+test('the GPU engine works out Blend If unrounded (G3)', async ({ page }) => {
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('blend-if', 512, 384),
+  );
+  // Four ranges (one cut hard at whole levels) on an opaque layer over
+  // itself and a see-through one over a photo, through a mask and not,
+  // against the exact weights. The 8-bit side rounds each weight and
+  // reads a see-through layer back from a canvas; on the opaque layer it
+  // rounds once, so there it is held to a level.
+  console.log(JSON.stringify(apart));
+  expect(Object.keys(apart)).toHaveLength(4 * 3 * 2);
+  for (const [blendIf, levels] of Object.entries(apart)) {
+    if (blendIf.startsWith('8-bit ') && blendIf.endsWith(' opaque')) {
+      expect.soft(levels, blendIf).toBeLessThanOrEqual(1);
+    }
+    if (!blendIf.startsWith('gpu ')) continue;
+    expect.soft(levels, blendIf).toBeLessThanOrEqual(255 / 4096);
+  }
+});
