@@ -129,7 +129,7 @@ export async function exportedFile(
     | 'pdfx1a'
     | ImageFormat
     | null = null,
-): Promise<{ blob: Blob; name: string }> {
+): Promise<{ blob: Blob; name: string; missing?: string[] }> {
   if (format === 'svg' || format === 'pdf' || format === 'pdfx') {
     return vectorFileOf(photoId, format);
   }

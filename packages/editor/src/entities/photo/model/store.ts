@@ -36,7 +36,7 @@ import type { DocumentReport, FormValues, Size } from '@photo/engine';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 import { share } from '../lib/share';
-import { forgetAssets } from './assets';
+import { forgetAssets, keepEditAssets } from './assets';
 import { autoSync, setAutoSync } from './auto-sync';
 import { forgetOpened, noteOpened } from './opened';
 import { forgetPhotoOrigin } from './origins';
@@ -318,6 +318,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const { photos, undoStack, redoStack } = get();
     const photo = photos[photoId];
     if (!photo || !edit) return undefined;
+    keepEditAssets(edit.assets);
     // The latest copy in the history: the photo as it was, most often.
     // The copy after it finds the parts the edit kept already copied.
     const checked = new WeakSet<object>();
@@ -358,7 +359,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       const merge =
         edit.key !== undefined &&
         last?.key === edit.key &&
-        now - last.at < MERGE_WINDOW_MS;
+        (edit.mergeAnyTime || now - last.at < MERGE_WINDOW_MS);
       const undoStack = merge
         ? [...stack.slice(0, -1), { ...last, after, at: now }]
         : [

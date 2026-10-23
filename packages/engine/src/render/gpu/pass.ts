@@ -1,3 +1,4 @@
+import { checkTableFits, uploadTable } from './asset-tables';
 import { BUFFER } from './flags';
 import { newPicture, type Picture } from './picture';
 
@@ -113,7 +114,7 @@ export type PixelPass = {
   values: readonly string[];
   /** WGSL: helpers and `fn pixel(color: vec4f) -> vec4f`. */
   code: string;
-  /** Reads `table` (an array of f32 given with each run) through `curve_at` or `lut3_at`. */
+  /** Reads `table` (an array of f32 given with each run, or kept up: `assetTable`) through `curve_at` or `lut3_at`. */
   table?: boolean;
   /** Other pictures it reads, each a `texture_2d<f32>` of this name. */
   pictures?: readonly string[];
@@ -121,8 +122,8 @@ export type PixelPass = {
 
 /** What a run gives a pass besides its input and values. */
 export type PassInputs = {
-  /** The pass's `table`. */
-  table?: Float32Array;
+  /** The pass's `table`: its floats, or a buffer already up (`assetTable`), left to its keeper. */
+  table?: Float32Array | GPUBuffer;
   /** The pass's `pictures`, by name. */
   pictures?: Record<string, Picture>;
   /** The new picture's size, when not the input's; `color` is then the input's nearest pixel. */
@@ -211,6 +212,7 @@ export function runPixelPass(
     inputs instanceof Float32Array ? { table: inputs } : (inputs ?? {});
   const { table } = given;
   if (pass.table && !table) throw new Error(`${pass.name} needs its table.`);
+  if (table instanceof Float32Array) checkTableFits(device, table);
   const pictures = (pass.pictures ?? []).map((name) => {
     const picture = given.pictures?.[name];
     if (!picture) throw new Error(`${pass.name} needs the picture "${name}".`);
@@ -233,13 +235,10 @@ export function runPixelPass(
       })
     : null;
   if (uniform) device.queue.writeBuffer(uniform, 0, numbers);
-  const tableBuffer = table
-    ? device.createBuffer({
-        size: Math.max(16, table.byteLength),
-        usage: BUFFER.STORAGE | BUFFER.COPY_DST,
-      })
-    : null;
-  if (tableBuffer && table) device.queue.writeBuffer(tableBuffer, 0, table);
+  // Floats go up for this run only; a buffer given stays its keeper's.
+  const made =
+    table instanceof Float32Array ? uploadTable(device, table) : null;
+  const tableBuffer = table instanceof Float32Array ? made : (table ?? null);
   const pipeline = pipelineOf(device, pass);
   const encoder = device.createCommandEncoder({ label: pass.name });
   const compute = encoder.beginComputePass();
@@ -269,6 +268,6 @@ export function runPixelPass(
   compute.end();
   device.queue.submit([encoder.finish()]);
   uniform?.destroy();
-  tableBuffer?.destroy();
+  made?.destroy();
   return output;
 }

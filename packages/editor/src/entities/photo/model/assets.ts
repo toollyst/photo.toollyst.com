@@ -47,6 +47,13 @@ export function addAsset(blob: Blob, id: string = crypto.randomUUID()): string {
 /** An asset's file, or null when it is not here. */
 export const assetBlob = (id: string): Blob | null => blobs.get(id) ?? null;
 
+/** Keeps the files an edit brings (`Edit.assets`) that aren't here yet. */
+export function keepEditAssets(files: Record<string, Blob> | undefined) {
+  for (const [id, blob] of Object.entries(files ?? {})) {
+    if (!blobs.has(id)) addAsset(blob, id);
+  }
+}
+
 // Text in a font file the photo holds measures with it on this thread too.
 readFontFilesWith(assetBlob);
 

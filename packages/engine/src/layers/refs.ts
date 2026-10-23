@@ -1,4 +1,9 @@
-import { type Area, areaAssets, areaUsesModel } from '../core/area';
+import {
+  type Area,
+  areaAssets,
+  areaLayerIds,
+  areaUsesModel,
+} from '../core/area';
 import { patternArtId } from '../core/pattern-tiling';
 import type { LayerData } from '../core/types';
 import { brushArtIds, threeDArtId } from './brushes';
@@ -53,11 +58,13 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
       if (prop.type === 'asset' && typeof value === 'string' && value) {
         ids.add(value);
       }
-      if (prop.type === 'assets' && Array.isArray(value)) {
-        for (const id of value) if (typeof id === 'string' && id) ids.add(id);
-      }
       if (prop.type === 'area') {
         for (const id of areaAssets(value as Area | null)) ids.add(id);
+      }
+      // A LUT's table.
+      if (prop.type === 'lut') {
+        const asset = (value as { asset?: unknown } | null)?.asset;
+        if (typeof asset === 'string' && asset) ids.add(asset);
       }
       // Font files the photo holds: the layer's, and its letters' own.
       if (prop.type === 'select' && prop.preview === 'font') {
@@ -77,8 +84,9 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
 
 /**
  * Ids of the other layers of the photo this layer draws: the layer an
- * instance draws again, what a clipping mask clips by, a brush's artwork
- * and tiles. A step's job carries them (`StepJob.clips`).
+ * instance draws again, what a clipping mask clips by, the layers a live
+ * mask's area draws or looks at, a brush's artwork and tiles. A step's job
+ * carries them (`StepJob.clips`).
  */
 export function layerReads(layer: LayerData): string[] {
   const { props } = layer;
@@ -87,6 +95,9 @@ export function layerReads(layer: LayerData): string[] {
       ? [props.of]
       : [
           ...(props.mask === 'layer' ? [props.maskLayer] : []),
+          ...(props.mask === 'area'
+            ? areaLayerIds(props.maskSelection as Area | null)
+            : []),
           ...(getLayerSpec(layer.kind)?.props.brushType
             ? brushArtIds(props)
             : []),

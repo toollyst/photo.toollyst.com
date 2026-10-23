@@ -1,10 +1,11 @@
-import { type KeptFile, keptItem } from '@photo/engine/testing';
+import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import {
   addLayer,
   colorsAt,
+  keepModels,
   newCanvas,
   type Point,
   photoOf,
@@ -19,35 +20,6 @@ import {
  * known, kept on the device as a past download left it, so nothing
  * downloads; the exported pixels are checked.
  */
-
-/**
- * Puts model files where the editor keeps models (OPFS), as a past
- * download left them: zeros the right size, the model's id at the start
- * for the stand-in runtime. (As the fixtures' own, for this item.)
- */
-async function keepModels(page: Page, files: KeptFile[]) {
-  await page.addInitScript((files) => {
-    void (async () => {
-      for (const { path, bytes, model } of files) {
-        let folder = await navigator.storage.getDirectory();
-        for (const name of path.slice(0, -1)) {
-          folder = await folder.getDirectoryHandle(name, { create: true });
-        }
-        const file = await folder.getFileHandle(path[path.length - 1], {
-          create: true,
-        });
-        const writable = await file.createWritable();
-        await writable.truncate(bytes);
-        await writable.write({
-          type: 'write',
-          position: 0,
-          data: new TextEncoder().encode(model),
-        });
-        await writable.close();
-      }
-    })();
-  }, files);
-}
 
 /**
  * A stand-in for ONNX Runtime Web with the colorize model: it refuses a

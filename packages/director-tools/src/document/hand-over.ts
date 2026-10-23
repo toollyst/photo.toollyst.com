@@ -12,6 +12,7 @@ import {
 } from '@photo/director-mcp';
 import {
   diffDocuments,
+  documentAssets,
   type Edit,
   type Flow,
   type FlowProblem,
@@ -24,6 +25,7 @@ import {
   settle,
 } from '@photo/doc';
 
+import { takeHeldAssets } from '../assets';
 import type { Editing } from './deps';
 import { describeArea, describeDiff } from './describe';
 import { photoOf } from './target';
@@ -86,7 +88,12 @@ export function editHelpers(deps: Editing): EditHelpers {
     ) {
       return jsonResult({ changed: false, photoId: photo.id, note: unchanged });
     }
-    const taken = await deps.apply(context, photo.id, made);
+    // Files the input made (a .cube's table) go with the edit that names them.
+    const files = takeHeldAssets(documentAssets(after));
+    const handed = Object.keys(files).length
+      ? { ...made, assets: { ...made.assets, ...files } }
+      : made;
+    const taken = await deps.apply(context, photo.id, handed);
     return jsonResult(
       {
         changed: true,

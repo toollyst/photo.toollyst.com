@@ -24,7 +24,7 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(키보드와 선택, 
 
 ## 여러 개 함께
 
-**여러 개 함께**: ⇧·⌘-클릭이나 상자로 여러 개를 고르거나(`usePicked`), 판(레이어)을 고르면 캔버스에 그것들을 감싸는 상자 하나(`GroupHandles`)가 나옵니다. 고른 것 중 하나를 끌면 모두 옮겨지고(`CanvasPicker`의 `together`), 모서리는 상자 기준으로 모두의 위치와 크기를 바꾸고(비율 유지, Shift는 자유, Alt는 가운데 기준), 위 손잡이는 모두를 돌리고, 방향키는 모두를 옮깁니다. 편집은 `doc`의 `transformSteps(문서, ids, { from, to, rotation, size })` 하나이고 끌기 하나가 Undo 하나입니다(끌기 시작의 문서에서 계산해 쌓이지 않음). 고정 위치 글자는 Align처럼 움직이지 않습니다. 에이전트는 MCP `transform`(`to` 상자 또는 `by`·`scale`·`rotate`).
+**여러 개 함께**: ⇧·⌘-클릭이나 상자로 여러 개를 고르거나(`usePicked`), 판(레이어)을 고르면 캔버스에 그것들을 감싸는 상자 하나(`GroupHandles`)가 나옵니다. 고른 것 중 하나를 끌면 모두 옮겨지고(`CanvasPicker`의 `together`), 모서리는 상자 기준으로 모두의 위치와 크기를 바꾸고(비율 유지, Shift는 자유, Alt는 가운데 기준), 위 손잡이는 모두를 돌리고, 방향키는 모두를 옮깁니다. 편집은 `doc`의 `transformSteps(문서, ids, { from, to, rotation, size })` 하나이고 끌기 하나가 Undo 하나입니다(끌기 시작의 문서에서 계산해 쌓이지 않음). 상자마다 그룹의 아핀 변환(`groupAffine`)을 상자의 변환 뒤에 이어 붙이고 엔진의 `placementFromAffine`으로 상자(가운데·크기·회전·x 기울기·뒤집기)를 한 번 읽어 내므로, 돌린 상자를 한쪽으로만 늘리면 일러스트레이터처럼 기울어진 평행사변형이 됩니다(RT-108). Transform Each(`transformOne`)도 같은 길입니다. 고정 위치 글자는 Align처럼 움직이지 않습니다. 에이전트는 MCP `transform`(`to` 상자 또는 `by`·`scale`·`rotate`).
 
 ## 고정 위치 글자의 상자
 

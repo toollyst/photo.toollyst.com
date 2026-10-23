@@ -6,13 +6,28 @@ import { createCanvas } from './canvas';
  * two results are.
  */
 
-let picture: { key: string; bitmap: ImageBitmap } | null = null;
+/** The pictures made last, by kind and size: a few, as a parity run reads a size and its half. */
+const made = new Map<string, ImageBitmap>();
+
+function kept(key: string, make: () => ImageBitmap): ImageBitmap {
+  const known = made.get(key);
+  if (known) return known;
+  const bitmap = make();
+  made.set(key, bitmap);
+  if (made.size > 4) {
+    const [oldest, picture] = made.entries().next().value ?? [];
+    if (oldest !== undefined) made.delete(oldest);
+    picture?.close();
+  }
+  return bitmap;
+}
 
 /** A photo-like picture: soft gradients, hard edges and fine grain. */
 export function pictureOf(width: number, height: number): ImageBitmap {
-  const key = `${width}x${height}`;
-  if (picture?.key === key) return picture.bitmap;
-  picture?.bitmap.close();
+  return kept(`photo ${width}x${height}`, () => photoOf(width, height));
+}
+
+function photoOf(width: number, height: number): ImageBitmap {
   const [canvas, context] = createCanvas(width, height);
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, '#1d3b6e');
@@ -47,8 +62,37 @@ export function pictureOf(width: number, height: number): ImageBitmap {
     grain.data[i + 2] += n;
   }
   context.putImageData(grain, 0, 0);
-  picture = { key, bitmap: canvas.transferToImageBitmap() };
-  return picture.bitmap;
+  return canvas.transferToImageBitmap();
+}
+
+/** The id the benches give another open photo (`otherPhotoOf`). */
+export const OTHER_PHOTO = 'bench-other';
+
+/**
+ * Another open photo, for the layers that read one (collage, displace): a
+ * different shape and size from the picture `width` × `height` (smaller,
+ * taller), diagonal colors and rings, so where it is read shows.
+ */
+export function otherPhotoOf(width: number, height: number): ImageBitmap {
+  const w = Math.max(1, Math.round(width * 0.55));
+  const h = Math.max(1, Math.round(height * 0.8));
+  return kept(`other ${w}x${h}`, () => {
+    const [canvas, context] = createCanvas(w, h);
+    const across = context.createLinearGradient(0, 0, w, h);
+    across.addColorStop(0, '#d04020');
+    across.addColorStop(0.5, '#e0d060');
+    across.addColorStop(1, '#2050a0');
+    context.fillStyle = across;
+    context.fillRect(0, 0, w, h);
+    context.lineWidth = Math.max(1, w / 60);
+    context.strokeStyle = '#102030';
+    for (let r = 1; r <= 5; r++) {
+      context.beginPath();
+      context.arc(w * 0.4, h * 0.55, (Math.min(w, h) * r) / 12, 0, Math.PI * 2);
+      context.stroke();
+    }
+    return canvas.transferToImageBitmap();
+  });
 }
 
 /** A see-through layer for blending: colors across, alpha rising from the middle out. */
@@ -87,23 +131,89 @@ export function fadeMask(width: number, height: number): OffscreenCanvas {
   return canvas;
 }
 
-/** The largest difference, in levels of 255, between 8-bit RGBA and floats. */
-export function apart(bytes: Uint8ClampedArray, floats: Float32Array) {
+/**
+ * The largest difference, in levels of 255, between 8-bit RGBA and a GPU
+ * result. A NaN the GPU gives fails it (NaN), wherever it is (RT-47).
+ */
+export function apart(bytes: Uint8ClampedArray, gpu: Float32Array) {
+  for (const v of gpu) if (Number.isNaN(v)) return Number.NaN;
+  return bytesApart(bytes, gpu);
+}
+
+/**
+ * The largest difference, in levels of 255, between 8-bit RGBA and an
+ * exact reference in floats. A NaN in `exact` is a value it doesn't hold
+ * (`farthest`), not compared.
+ */
+export function apartFromExact(bytes: Uint8ClampedArray, exact: Float32Array) {
+  return bytesApart(bytes, exact);
+}
+
+function bytesApart(bytes: Uint8ClampedArray, floats: Float32Array) {
   let max = 0;
   for (let i = 0; i < bytes.length; i++) {
     // Where nothing shows, its color means nothing.
     if (i % 4 !== 3 && bytes[i - (i % 4) + 3] === 0) continue;
+    if (Number.isNaN(floats[i])) continue;
     const level = Math.min(255, Math.max(0, floats[i] * 255));
     max = Math.max(max, Math.abs(level - bytes[i]));
   }
   return Math.round(max * 100) / 100;
 }
 
-/** The largest difference between two float pictures, in levels of 255. */
-export function farthest(a: Float32Array, b: Float32Array) {
+const unit = (v: number) => Math.min(1, Math.max(0, v));
+
+/**
+ * How far a layer's GPU result is from its 8-bit one (G3), in levels of
+ * 255, as they show: each color times its alpha, and the alpha, the GPU's
+ * clipped to 0–1 as 8 bits hold it. The 8-bit result is a premultiplied
+ * canvas, so where little shows it holds its straight color only to
+ * 255 ÷ (2 × alpha) levels (at an alpha of 1 a color is 0 or 255): what
+ * it held is the color times its alpha byte, rounded (the straight color
+ * it gives back is that divided and rounded again), so the GPU's color is
+ * held by the same alpha byte and the alpha compared on its own. A color
+ * rounded to a byte and then held is within a level of the exact one so
+ * held, as an opaque one is within half: opaque pixels compare their
+ * colors as they are. The largest difference, the mean over every
+ * channel and the share more than a level apart; a NaN from the GPU fails
+ * it (NaN).
+ */
+export function layerApart(bytes: Uint8ClampedArray, gpu: Float32Array) {
   let max = 0;
-  for (let i = 0; i < a.length; i++) {
-    max = Math.max(max, Math.abs(a[i] - b[i]) * 255);
+  let sum = 0;
+  let over = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    if (Number.isNaN(gpu[i])) return { max: Number.NaN, mean: 0, over: 1 };
+    const a = i - (i % 4) + 3;
+    const apart =
+      i === a
+        ? Math.abs(unit(gpu[a]) * 255 - bytes[a])
+        : Math.abs(
+            unit(gpu[i]) * bytes[a] - Math.round((bytes[i] * bytes[a]) / 255),
+          );
+    if (apart > max) max = apart;
+    sum += apart;
+    if (apart > 1) over++;
+  }
+  return {
+    max: Math.round(max * 100) / 100,
+    mean: Math.round((sum / bytes.length) * 1000) / 1000,
+    over: over / bytes.length,
+  };
+}
+
+/**
+ * The largest difference between a GPU result and its exact reference, in
+ * levels of 255. A NaN in `reference` is a value it doesn't hold (new
+ * content made from 8-bit bytes: each side rounds its own floats), not
+ * compared; a NaN in `gpu` always fails it (NaN), wherever it is (RT-47).
+ */
+export function farthest(gpu: Float32Array, reference: Float32Array) {
+  let max = 0;
+  for (let i = 0; i < gpu.length; i++) {
+    if (Number.isNaN(gpu[i])) return Number.NaN;
+    if (Number.isNaN(reference[i])) continue;
+    max = Math.max(max, Math.abs(gpu[i] - reference[i]) * 255);
   }
   return Math.round(max * 100) / 100;
 }

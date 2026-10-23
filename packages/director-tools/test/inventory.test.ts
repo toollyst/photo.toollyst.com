@@ -596,19 +596,9 @@ const CAPABILITIES: {
     names: ['"patch"', '"move"', '"extend"', 'by'],
   },
   {
-    what: "Generative Fill and Generate Image by the device's model, with variations",
-    tool: 'retouch',
-    names: ['"generate"', 'prompt', 'count'],
-  },
-  {
     what: 'Image › Crop: the canvas cut to the selection',
     tool: 'selection',
     names: ['"crop"'],
-  },
-  {
-    what: "Generate Image's Reference Image: open photos it follows",
-    tool: 'retouch',
-    names: ['references'],
   },
   {
     what: 'Content-Aware Fill or Move of the selection',
@@ -1024,11 +1014,6 @@ const CAPABILITIES: {
     names: ['width', 'height', 'anchor', 'color', 'fill', '"texture"'],
   },
   {
-    what: "Generative Expand, the new space made by the device's model",
-    tool: 'canvas_size',
-    names: ['"generate"'],
-  },
-  {
     what: 'the canvas grown round every layer (Reveal All)',
     tool: 'canvas_size',
     names: ['reveal'],
@@ -1324,8 +1309,6 @@ describe('every engine layer', () => {
         if (each.id === 'layer:video' || each.id === 'layer:audio') continue;
         // A RAW's camera data, from its file (add_layer's layer:raw).
         if (each.id === 'layer:raw') continue;
-        // A generated layer's variations, from generating (retouch's generate).
-        if (each.id === 'layer:generated') continue;
         // A lens's profile, from the photo's file (copy_to_all_photos's lens_profile).
         if (key === 'profile' && each.id === 'layer:lens-correction') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
@@ -1335,9 +1318,7 @@ describe('every engine layer', () => {
       const spec = getLayerSpec(kind);
       if (!spec) continue;
       for (const [key, prop] of Object.entries(layerSchema(spec))) {
-        if (
-          ['asset', 'assets', 'landmarks', 'wraps', 'lens'].includes(prop.type)
-        ) {
+        if (['asset', 'landmarks', 'wraps', 'lens'].includes(prop.type)) {
           continue;
         }
         expect(propInput(prop), `${kind}.${key}`).not.toBeNull();

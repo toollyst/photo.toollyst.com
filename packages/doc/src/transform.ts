@@ -1,10 +1,17 @@
 import {
+  type Affine,
+  applyAffine,
   clampPlacement,
-  isDistorted,
+  multiplyAffine,
   type Placement,
+  placementAffine,
   placementBounds,
+  placementFromAffine,
   type Rect,
+  rotateAffine,
   type Size,
+  scaleAffine,
+  translateAffine,
 } from '@photo/engine';
 import { placedOf } from './align';
 import type { PhotoDocument } from './document';
@@ -30,28 +37,10 @@ const SQUARE: Size = { width: 1, height: 1 };
 
 /**
  * The upright bounds of a turned box, in 0–1 units of a frame of `size`:
- * of what it draws, when it is also slanted or bent.
+ * of what it draws, slanted or bent too (`placementBounds`).
  */
-export function turnedBounds(box: Placement, size: Size = SQUARE): Rect {
-  if (box.skewX || box.skewY || isDistorted(box)) {
-    return placementBounds(box, size);
-  }
-  const w = box.width * size.width;
-  const h = box.height * size.height;
-  const angle = (box.rotation * Math.PI) / 180;
-  const halfW =
-    (Math.abs(Math.cos(angle)) * w + Math.abs(Math.sin(angle)) * h) / 2;
-  const halfH =
-    (Math.abs(Math.sin(angle)) * w + Math.abs(Math.cos(angle)) * h) / 2;
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  return {
-    x: cx - halfW / size.width,
-    y: cy - halfH / size.height,
-    width: (halfW * 2) / size.width,
-    height: (halfH * 2) / size.height,
-  };
-}
+export const turnedBounds = (box: Placement, size: Size = SQUARE): Rect =>
+  placementBounds(box, size);
 
 /** The box around several rects; null for none. */
 export function unionOf(rects: readonly Rect[]): Rect | null {
@@ -77,41 +66,47 @@ export function placedBounds(
   );
 }
 
-/** Where one box goes when its group goes from `from` to `to` and turns. */
-export function transformBox(box: Placement, how: GroupTransform): Placement {
+/**
+ * The group's map in pixels of the frame: `from` onto `to`, then turned
+ * `rotation` degrees about the middle of `to`.
+ */
+export function groupAffine(how: GroupTransform): Affine {
   const { from, to, rotation = 0, size = SQUARE } = how;
+  const { width: W, height: H } = size;
   const sx = from.width > 0 ? to.width / from.width : 1;
   const sy = from.height > 0 ? to.height / from.height : 1;
-  const cx = to.x + (box.x + box.width / 2 - from.x) * sx;
-  const cy = to.y + (box.y + box.height / 2 - from.y) * sy;
-  // A turned box scaled more one way than the other: each side grows by
-  // how much the scale stretches its own direction.
-  const angle = (box.rotation * Math.PI) / 180;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const width = box.width * Math.hypot(sx * cos, sy * sin);
-  const height = box.height * Math.hypot(sx * sin, sy * cos);
-  let x = cx;
-  let y = cy;
-  if (rotation) {
-    // About the middle of `to`, in pixels, so the turn is a true turn.
-    const turn = (rotation * Math.PI) / 180;
-    const mx = to.x + to.width / 2;
-    const my = to.y + to.height / 2;
-    const dx = (cx - mx) * size.width;
-    const dy = (cy - my) * size.height;
-    x = mx + (dx * Math.cos(turn) - dy * Math.sin(turn)) / size.width;
-    y = my + (dx * Math.sin(turn) + dy * Math.cos(turn)) / size.height;
-  }
-  // Mirror, slant, corners and warp go with the box.
-  return clampPlacement({
-    ...box,
-    x: x - width / 2,
-    y: y - height / 2,
-    width,
-    height,
-    rotation: box.rotation + rotation,
-  });
+  const scaled = multiplyAffine(
+    translateAffine(to.x * W, to.y * H),
+    multiplyAffine(
+      scaleAffine(sx, sy),
+      translateAffine(-from.x * W, -from.y * H),
+    ),
+  );
+  if (!rotation) return scaled;
+  return multiplyAffine(
+    rotateAffine(
+      rotation,
+      (to.x + to.width / 2) * W,
+      (to.y + to.height / 2) * H,
+    ),
+    scaled,
+  );
+}
+
+/**
+ * Where one box goes when its group goes from `from` to `to` and turns:
+ * the box's map after the group's, read back as a box. A turned box
+ * scaled more one way than the other slants, as Illustrator's does; its
+ * mirror, perspective and warp go with it.
+ */
+export function transformBox(box: Placement, how: GroupTransform): Placement {
+  const size = how.size ?? SQUARE;
+  const moved = placementFromAffine(
+    multiplyAffine(groupAffine(how), placementAffine(box, size)),
+    size,
+    box,
+  );
+  return moved ? clampPlacement(moved) : box;
 }
 
 /**
@@ -121,22 +116,11 @@ export function transformBox(box: Placement, how: GroupTransform): Placement {
 export function groupMove(
   how: GroupTransform,
 ): (x: number, y: number) => [number, number] {
-  const { from, to, rotation = 0, size = SQUARE } = how;
-  const sx = from.width > 0 ? to.width / from.width : 1;
-  const sy = from.height > 0 ? to.height / from.height : 1;
-  const turn = (rotation * Math.PI) / 180;
-  const mx = to.x + to.width / 2;
-  const my = to.y + to.height / 2;
+  const { width: W, height: H } = how.size ?? SQUARE;
+  const map = groupAffine(how);
   return (px, py) => {
-    const x = to.x + (px - from.x) * sx;
-    const y = to.y + (py - from.y) * sy;
-    if (!rotation) return [x, y];
-    const dx = (x - mx) * size.width;
-    const dy = (y - my) * size.height;
-    return [
-      mx + (dx * Math.cos(turn) - dy * Math.sin(turn)) / size.width,
-      my + (dx * Math.sin(turn) + dy * Math.cos(turn)) / size.height,
-    ];
+    const [x, y] = applyAffine(map, px * W, py * H);
+    return [x / W, y / H];
   };
 }
 

@@ -1,10 +1,14 @@
 import {
+  applyAffine,
+  multiplyAffine,
   type PathData,
   type Placement,
   pathExtent,
   pathInto,
   type Rect,
+  rotateAffine,
   type Size,
+  translateAffine,
 } from '@photo/engine';
 
 /*
@@ -43,12 +47,15 @@ export function turnedPlacement(
     width,
     height,
   };
-  const mx = grown.x + width / 2;
-  const my = grown.y + height / 2;
-  const cos = Math.cos(turn.angle);
-  const sin = Math.sin(turn.angle);
-  const cx = turn.cx + mx * cos - my * sin;
-  const cy = turn.cy + mx * sin + my * cos;
+  // Its middle, turned and moved as the box is.
+  const [cx, cy] = applyAffine(
+    multiplyAffine(
+      translateAffine(turn.cx, turn.cy),
+      rotateAffine((turn.angle * 180) / Math.PI),
+    ),
+    grown.x + width / 2,
+    grown.y + height / 2,
+  );
   return {
     placement: {
       x: (cx - width / 2) / frame.width,

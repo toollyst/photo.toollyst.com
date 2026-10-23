@@ -153,17 +153,22 @@ export async function changePhotoInfo(
   const changed: string[] = [];
   const missing: string[] = [];
   for (const id of new Set(ids)) {
-    const photo = usePhotoStore.getState().photos[id];
-    if (photo) {
-      setPhotoInfo(id, changeInfo(photo.info ?? NO_INFO, change));
+    const onOpen = () => {
+      const photo = usePhotoStore.getState().photos[id];
+      if (photo) setPhotoInfo(id, changeInfo(photo.info ?? NO_INFO, change));
+    };
+    if (usePhotoStore.getState().photos[id]) {
+      onOpen();
       changed.push(id);
       continue;
     }
-    const record = await rewriteWork(id, (before) => ({
-      ...before,
-      info: changeInfo(before.info, change),
-    }));
-    (record ? changed : missing).push(id);
+    // In the work's turn: when it is opening, the open photo gets it.
+    const did = await rewriteWork(
+      id,
+      (before) => ({ ...before, info: changeInfo(before.info, change) }),
+      onOpen,
+    );
+    (did ? changed : missing).push(id);
   }
   return { changed, missing };
 }

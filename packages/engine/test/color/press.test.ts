@@ -67,8 +67,9 @@ describe('a printer’s own profile', () => {
     const a = proofLut(own);
     const b = proofLut(same);
     let worst = 0;
-    for (let i = 0; i < a.length; i++)
-      worst = Math.max(worst, Math.abs(a[i] - b[i]));
+    // In levels of 255, the tables in floats (RT-97).
+    for (let i = 0; i < a.data.length; i++)
+      worst = Math.max(worst, Math.abs(a.data[i] - b.data[i]) * 255);
     expect(worst).toBeLessThanOrEqual(4);
     // Unlike the default press.
     expect(cmykOf(own, 0, 0, 0)).not.toEqual(cmykOf(undefined, 0, 0, 0));

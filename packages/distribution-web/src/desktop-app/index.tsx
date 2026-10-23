@@ -30,14 +30,14 @@ function WebHomeHero() {
           <DotOrb state="off" />
         </div>
         <div className="home-fade flex flex-col items-center gap-5">
-          <p className="m-0 text-center text-[30px] font-light tracking-[-0.02em] [overflow-wrap:anywhere]">
+          <p className="m-0 text-center text-(length:--text-display) font-light tracking-[-0.02em] [overflow-wrap:anywhere]">
             {t('What are we making?')}
           </p>
           <Link
             href={`${path('/')}#app`}
             className={cn(
               buttonVariants(),
-              'h-12 gap-2.5 rounded-full pr-6 pl-5 text-[15px]',
+              'h-12 gap-2.5 rounded-full pr-6 pl-5 text-md',
             )}
           >
             <AiMark />

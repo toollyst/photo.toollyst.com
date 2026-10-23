@@ -242,151 +242,16 @@ describe('kept documents', () => {
     expect(readDocument(kept)).toEqual(photo);
   });
 
-  it('are brought up to date a version at a time', () => {
-    const old = {
-      version: 1,
-      layers: [{ id: 's', toolId: 'layer:text', values: {}, enabled: true }],
-      groups: {},
-      selection: { kind: 'step', stepId: 's' },
-    };
-    const read = readDocument(old, {
-      current: 2,
-      migrations: {
-        1: ({ layers, ...rest }) => ({ ...rest, steps: layers }),
-      },
-    });
-    expect(read.steps.map((step) => step.id)).toEqual(['s']);
-    expect(read.selection).toEqual({ kind: 'step', stepId: 's' });
-  });
-
-  it('keep the flat ends a shape’s outline had before ends could be chosen', () => {
-    const shape = (id: string, values: Record<string, unknown>) => ({
-      id,
-      toolId: 'layer:shape',
-      values,
-      enabled: true,
-    });
-    const read = readDocument({
-      version: 2,
-      steps: [
-        shape('box', { shape: 'rect', dash: 'dashed', strokeWidth: 1 }),
-        shape('line', { shape: 'line', strokeWidth: 1 }),
-        shape('set', { shape: 'star', cap: 'square' }),
-        { id: 'pen', toolId: 'layer:path', values: {}, enabled: true },
-      ],
-      groups: {},
-      selection: { kind: 'output' },
-    });
-    expect(read.steps.map((step) => step.values.cap)).toEqual([
-      'butt',
-      // A line's and a path's ends were round, as they start now.
-      undefined,
-      'square',
-      undefined,
-    ]);
-  });
-
-  it('keep the effects drawn normally that were before they had blend modes', () => {
-    const board = (id: string, values: Record<string, unknown>) => ({
-      id,
-      toolId: BOARD_TOOL,
-      values,
-      enabled: true,
-    });
-    const read = readDocument({
-      version: 6,
-      steps: [
-        board('old', { styleShadow: true, styleInnerGlow: true }),
-        board('off', { styleGlow: false }),
-        board('set', { styleShadow: true, styleShadowBlend: 'screen' }),
-      ],
-      groups: {},
-      selection: { kind: 'output' },
-      comps: [
-        {
-          id: 'c',
-          name: 'A',
-          visibility: {},
-          position: {},
-          appearance: { old: { styleGlow: true } },
-        },
-      ],
-      library: {
-        graphicStyles: [
-          { id: 'g', name: 'Glow', style: { styleInnerShadow: true } },
-        ],
-      },
-    });
-    const [old, off, set] = read.steps.map((step) => step.values);
-    expect(old).toMatchObject({
-      styleShadowBlend: 'source-over',
-      styleInnerGlowBlend: 'source-over',
-    });
-    expect(old.styleGlowBlend).toBeUndefined();
-    expect(off.styleGlowBlend).toBeUndefined();
-    expect(set.styleShadowBlend).toBe('screen');
-    expect(read.comps?.[0].appearance.old).toMatchObject({
-      styleGlowBlend: 'source-over',
-    });
-    expect(read.library?.graphicStyles?.[0].style).toMatchObject({
-      styleInnerShadowBlend: 'source-over',
-    });
-  });
-
-  it('keep sharp the polygons and stars that kept a radius from a rectangle', () => {
-    const shape = (id: string, values: Record<string, unknown>) => ({
-      id,
-      toolId: 'layer:shape',
-      values,
-      enabled: true,
-    });
-    const read = readDocument({
-      version: 9,
-      steps: [
-        shape('star', { shape: 'star', radius: 20 }),
-        shape('six', { shape: 'polygon', radius: 5 }),
-        shape('box', { shape: 'rect', radius: 20 }),
-      ],
-      groups: {},
-      selection: { kind: 'output' },
-    });
-    expect(read.steps.map((step) => step.values.radius)).toEqual([0, 0, 20]);
-  });
-
-  it('keep the lines of text justified before spaces could close', () => {
-    const text = (id: string, values: Record<string, unknown>) => ({
-      id,
-      toolId: 'layer:text',
-      values: { text: 'a b', ...values },
-      enabled: true,
-    });
-    const read = readDocument({
-      version: 10,
-      steps: [
-        text('justified', { align: 'justify' }),
-        text('a paragraph', {
-          align: 'left',
-          runs: [{ start: 0, end: 1, align: 'justify-all' }],
-        }),
-        text('left', { align: 'left' }),
-        text('set', { align: 'justify', wordSpacingMin: 90 }),
-      ],
-      groups: {},
-      selection: { kind: 'output' },
-    });
-    expect(read.steps.map((step) => step.values.wordSpacingMin)).toEqual([
-      100,
-      100,
-      undefined,
-      90,
-    ]);
-  });
-
-  it('refuse a newer version and damaged ones', () => {
+  it('refuse another version and damaged ones', () => {
     expect(() =>
       readDocument({ ...savedDocument(EMPTY), version: DOCUMENT_VERSION + 1 }),
     ).toThrow(/newer version/);
-    expect(() => readDocument({ version: 1, steps: 'no' })).toThrow(/damaged/);
+    expect(() =>
+      readDocument({ ...savedDocument(EMPTY), version: DOCUMENT_VERSION - 1 }),
+    ).toThrow(/earlier version/);
+    expect(() =>
+      readDocument({ version: DOCUMENT_VERSION, steps: 'no' }),
+    ).toThrow(/damaged/);
     expect(() => readDocument(null)).toThrow(/damaged/);
   });
 

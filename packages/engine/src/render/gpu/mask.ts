@@ -1,5 +1,10 @@
 import type { RenderContext } from '../../layers/define';
-import { type MaskValues, maskShape } from '../mask';
+import {
+  type MaskValues,
+  MISSING_LAYER,
+  MISSING_PIXELS,
+  maskShape,
+} from '../mask';
 import { blurPicture } from './blur';
 import { type PixelPass, runPixelPass } from './pass';
 import {
@@ -152,7 +157,7 @@ async function shapeOf(
       const clip = values.maskLayer
         ? await sources.clip(values.maskLayer)
         : null;
-      if (!clip) return null;
+      if (!clip) throw new Error(MISSING_LAYER);
       // A clip is drawn for this mask alone.
       let shape = clip;
       if (!sameSize(clip, input)) {
@@ -165,7 +170,7 @@ async function shapeOf(
       const pixels = values.maskImage
         ? await sources.asset(values.maskImage)
         : null;
-      if (!pixels) return null;
+      if (!pixels) throw new Error(MISSING_PIXELS);
       // The asset is kept: the mask is a copy.
       return sameSize(pixels, input)
         ? runPixelPass(device, ALPHA, pixels, {})
@@ -178,7 +183,17 @@ async function shapeOf(
         () => viewOf(device, input),
         status,
         {
-          clip: async () => null,
+          // Another layer a live area draws or looks at, in 8 bits as the
+          // area's other shapes are drawn.
+          clip: async (id) => {
+            const clip = await sources.clip(id);
+            if (!clip) return null;
+            try {
+              return await bitmapOf(device, clip);
+            } finally {
+              closePicture(device, clip);
+            }
+          },
           asset: async () => null,
           seen: sources.seen,
           own: sources.own,

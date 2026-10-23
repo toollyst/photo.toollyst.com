@@ -236,7 +236,16 @@ describe('snapshots', () => {
     const kept = JSON.parse(JSON.stringify(savedSnapshots(list)));
     expect(kept[0].document.version).toBeGreaterThan(0);
     expect(readSnapshots(kept)).toEqual(list);
-    expect(readSnapshots([{ id: 'x', document: { version: 1 } }])).toEqual([]);
+    expect(
+      readSnapshots([
+        { id: 'x', document: { ...kept[0].document, steps: 'no' } },
+      ]),
+    ).toEqual([]);
+    expect(() =>
+      readSnapshots([
+        { id: 'x', document: { ...kept[0].document, version: 1 } },
+      ]),
+    ).toThrow(/earlier version/);
     expect(() =>
       readSnapshots([
         { id: 'x', document: { ...kept[0].document, version: 999 } },

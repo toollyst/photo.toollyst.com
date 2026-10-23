@@ -60,7 +60,7 @@ export function NumberInput({
         }}
       />
       {unit ? (
-        <span className="pointer-events-none absolute right-2.5 font-mono text-[11px] text-muted-foreground">
+        <span className="pointer-events-none absolute right-2.5 font-mono text-2xs text-muted-foreground">
           {unit}
         </span>
       ) : null}

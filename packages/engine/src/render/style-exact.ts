@@ -51,14 +51,16 @@ const rgbOf = (color: string): [number, number, number] => {
 
 /**
  * `layer` over `below` at `opacity` (0–100) with the blend `mode`, as the
- * compositing spec has it (the canvas's source-over with its blends): a
- * new surface.
+ * compositing spec has it (the canvas's source-over with its blends),
+ * past 0–1 by `blendColors`'s rule (`clipped`, the 8-bit one): a new
+ * surface.
  */
 export function over(
   below: Surface,
   layer: Surface,
   opacity: number,
   mode: string,
+  clipped = false,
 ): Surface {
   const out = blank(below.width, below.height);
   const b = below.data;
@@ -71,6 +73,7 @@ export function over(
       mode,
       [b[i], b[i + 1], b[i + 2]],
       [s[i], s[i + 1], s[i + 2]],
+      clipped,
     );
     const a = sa + ba * (1 - sa);
     if (a <= 0) continue;

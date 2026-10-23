@@ -49,22 +49,37 @@ import { Masonry } from './masonry';
 /** Where Home was scrolled when a photo took its place: Home again starts there. */
 let left: number | null = null;
 
-/** Takes a work off Recent, and says that it did, or why it couldn't. */
+/**
+ * Takes a work off Recent, and says that it did (and when something it
+ * left on the device stayed), or why it couldn't.
+ */
 async function removeFromRecent(work: Work) {
   const name = shortenMiddle(work.name);
+  let whole: boolean;
   try {
-    await forgetWork(work.id);
-    toast.add({
-      type: 'success',
-      title: translate('Removed {name} from Recent', { name }),
-    });
+    whole = await forgetWork(work.id);
   } catch {
     toast.add({
       type: 'error',
       title: translate('Couldn’t remove {name} from Recent', { name }),
       description: translate('Try again.'),
     });
+    return;
   }
+  toast.add(
+    whole
+      ? {
+          type: 'success',
+          title: translate('Removed {name} from Recent', { name }),
+        }
+      : {
+          type: 'warning',
+          title: translate('Removed {name} from Recent', { name }),
+          description: translate(
+            'A collection or this device’s link to its file may still mention it.',
+          ),
+        },
+  );
 }
 
 /** One of the two ways in that need no AI: a word and its key. */
@@ -236,7 +251,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
             {placeFilled('home-hero') ? (
               <Place name="home-hero" />
             ) : (
-              <h1 className="home-fade m-0 text-center text-[30px] font-light tracking-[-0.02em] [overflow-wrap:anywhere]">
+              <h1 className="home-fade m-0 text-center text-(length:--text-display) font-light tracking-[-0.02em] [overflow-wrap:anywhere]">
                 {t('What are we making?')}
               </h1>
             )}

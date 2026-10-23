@@ -25,7 +25,7 @@ import { thumbnailOf } from './encode';
 import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
 import { drawPlaced, partOf } from './placed';
 import type { StepJob, StepReport } from './protocol';
-import { photoChain, photoPixels, sourceOf } from './sources';
+import { photoChain, sourceOf } from './sources';
 import {
   type Entry,
   jobRefs,
@@ -48,9 +48,16 @@ import { styled } from './style';
  * step that actually changed.
  */
 
-/** Another photo's pixels, computed again if they were let go. `null` if it can't be. */
+/**
+ * Another photo's pixels, computed again if they were let go, through the
+ * photos it reads in turn (`through`: the photos computed on the way, which
+ * it may not read back). `null` only when the photo is not open (or closes
+ * while it is read); any other failure is thrown, for the step reading it
+ * to show.
+ */
 export async function shownPixels(
   photoId: string,
+  through: ReadonlySet<string> = new Set(),
 ): Promise<ImageBitmap | null> {
   const photo = photos.get(photoId);
   if (!photo) return null;
@@ -60,16 +67,19 @@ export async function shownPixels(
     if (final.bitmap) return final.bitmap;
     const index = photo.chains.lastIndexOf(final.chain);
     if (index < 0) return await sourceOf(photo);
+    if (through.has(photoId)) {
+      throw new Error('These photos show each other in a circle.');
+    }
     const node = await pixelsAt(photo, index, {
       live: () => !photo.dropped,
       status: () => {},
-      // A photo read by another is never computed back through a third.
-      restoring: true,
+      restoring: new Set([...through, photoId]),
     });
     if (photo.final === final) final.bitmap = node.bitmap;
     return node.bitmap;
-  } catch {
-    return null;
+  } catch (error) {
+    if (photo.dropped || photos.get(photoId) !== photo) return null;
+    throw error;
   }
 }
 
@@ -113,10 +123,12 @@ export async function computeStep(
                 props as unknown as MaskValues,
                 current,
                 status,
-                // What a layer that draws something drew, alone.
+                // What a layer that draws something drew, alone; whose
+                // mask it is, so a live area's shapes sampled from it
+                // don't read it as another layer.
                 spec.overlay
                   ? { ...sources, own: out, self: step.id }
-                  : sources,
+                  : { ...sources, self: step.id },
               )
             : null;
         if (mask && Number(props.maskDecontaminate) > 0) {
@@ -233,10 +245,21 @@ export async function computeWith(
   const refs = step.enabled ? photoRefs(step.layers) : [];
   const others = new Map<string, ImageBitmap | null>();
   try {
-    for (const id of refs) {
-      const pixels = work.restoring ? photoPixels(id) : await shownPixels(id);
-      pin([pixels]);
-      others.set(id, pixels);
+    try {
+      for (const id of refs) {
+        const pixels = await shownPixels(id, work.restoring);
+        pin([pixels]);
+        others.set(id, pixels);
+      }
+    } catch (error) {
+      if (error === STALE) throw error;
+      // A photo it reads failed: the step shows why, as its own failure.
+      return {
+        bitmap: input.bitmap,
+        settings: input.settings,
+        passthrough: true,
+        error: message(error),
+      };
     }
     return await computeStep(
       input.bitmap,
@@ -552,18 +575,30 @@ export async function computeBoard(
     buffer.bitmap.close();
     buffer = { ...buffer, bitmap: placed };
   }
-  const mask = await reading([buffer.bitmap], () =>
-    maskOf(props as unknown as MaskValues, base.bitmap, work.status, {
-      ...maskSources(
-        base.bitmap,
-        owned ? first : { ...first, clips: {} },
-        work,
-        scale,
-      ),
-      own: buffer.bitmap,
-      self: first.id,
-    }),
-  );
+  let mask: OffscreenCanvas | null;
+  try {
+    mask = await reading([buffer.bitmap], () =>
+      maskOf(props as unknown as MaskValues, base.bitmap, work.status, {
+        ...maskSources(
+          base.bitmap,
+          owned ? first : { ...first, clips: {} },
+          work,
+          scale,
+        ),
+        own: buffer.bitmap,
+        self: first.id,
+      }),
+    );
+  } catch (failed) {
+    // As a step whose mask fails: the board shows its error, not itself.
+    buffer.bitmap.close();
+    return {
+      bitmap: base.bitmap,
+      settings: base.settings,
+      passthrough: true,
+      error: message(failed),
+    };
+  }
   let drawn = buffer.bitmap;
   let mixMask = mask;
   if (mask && Number(props.maskDecontaminate) > 0) {
@@ -689,7 +724,14 @@ async function computeAt(
   const input = await pixelsAt(photo, start - 1, work);
   const board = photo.jobs.slice(start, index + 1);
   const under = (at: number) => pixelsAt(photo, at - 1, work);
-  const placed: Work = { ...work, place: { jobs: photo.jobs, under } };
+  // A photo its steps read may not read it back (`shownPixels`): that would
+  // wait on this very step.
+  const id = [...photos].find(([, each]) => each === photo)?.[0];
+  const placed: Work = {
+    ...work,
+    place: { jobs: photo.jobs, under },
+    restoring: id ? new Set([...(work.restoring ?? []), id]) : work.restoring,
+  };
   return reading([input.bitmap], async () => {
     const computed = step.board
       ? await computePhotoBoard(input, board, photo.jobs, placed, 1, under)

@@ -119,13 +119,7 @@ export function drop(photo: PhotoState) {
   retire([...bitmaps]);
 }
 
-/** What another photo shows: its last result, else its source. May be `null` if let go. */
-export const photoPixels = (photoId: string): ImageBitmap | null => {
-  const photo = photos.get(photoId);
-  return photo?.final?.bitmap ?? photo?.source ?? null;
-};
-
-/** Identifies what `photoPixels` returns, so steps that read it rerun when it changes. */
+/** Identifies what another photo shows (`shownPixels`), so steps that read it rerun when it changes. */
 export const photoChain = (photoId: string): string => {
   const photo = photos.get(photoId);
   if (!photo) return `missing:${photoId}`;

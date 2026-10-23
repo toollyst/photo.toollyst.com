@@ -20,7 +20,6 @@ import {
 } from '../core/instance-overrides';
 import { type LensProfile, normalizeLensProfile } from '../core/lens-profile';
 import { type LivePaintMark, normalizeLivePaints } from '../core/live-paint';
-import { LUT_BYTES } from '../core/lut';
 import { type ColorStop, normalizeStops } from '../core/paint-geometry';
 import { normalizePenSamples, type PenSample } from '../core/pen-data';
 import { type FieldPin, normalizePins } from '../core/pins';
@@ -282,12 +281,6 @@ export type PhotosProp = Base<string[]> & {
 export type AssetProp = Base<string> & { type: 'asset' };
 
 /**
- * Several pixels kept apart (assets), by id: what a model made, one per
- * variation. Set by the editor, never typed.
- */
-export type AssetsProp = Base<string[]> & { type: 'assets'; max: number };
-
-/**
  * An area (`Area`: shapes added, taken away and intersected), kept as the
  * shapes it is made of, drawn when used: a live mask. Null for none.
  */
@@ -387,7 +380,6 @@ export type PropSpec =
   | TextProp
   | PhotosProp
   | AssetProp
-  | AssetsProp
   | AreaProp
   | LandmarksProp
   | LensProp
@@ -451,21 +443,19 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                                     ? string[]
                                                     : P extends AssetProp
                                                       ? string
-                                                      : P extends AssetsProp
-                                                        ? string[]
-                                                        : P extends AreaProp
-                                                          ? Area | null
-                                                          : P extends LandmarksProp
-                                                            ? number[]
-                                                            : P extends LensProp
-                                                              ? LensProfile | null
-                                                              : P extends ArtboardsProp
-                                                                ? Artboard[]
-                                                                : P extends PlacementsProp
-                                                                  ? Placement[]
-                                                                  : P extends WrapsProp
-                                                                    ? WrapObject[]
-                                                                    : never;
+                                                      : P extends AreaProp
+                                                        ? Area | null
+                                                        : P extends LandmarksProp
+                                                          ? number[]
+                                                          : P extends LensProp
+                                                            ? LensProfile | null
+                                                            : P extends ArtboardsProp
+                                                              ? Artboard[]
+                                                              : P extends PlacementsProp
+                                                                ? Placement[]
+                                                                : P extends WrapsProp
+                                                                  ? WrapObject[]
+                                                                  : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -575,10 +565,6 @@ export const prop = {
     type: 'asset',
     ...spec,
   }),
-  assets: (spec: Omit<AssetsProp, 'type'>): AssetsProp => ({
-    type: 'assets',
-    ...spec,
-  }),
   area: (spec: Omit<AreaProp, 'type'>): AreaProp => ({
     type: 'area',
     ...spec,
@@ -603,7 +589,6 @@ export const prop = {
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 /** An asset's id: letters, digits and dashes, as ids are made. */
 const ASSET_ID = /^[A-Za-z0-9-]{1,64}$/;
 
@@ -707,12 +692,10 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       );
     }
     case 'lut': {
-      const { name, data } = ((typeof value === 'object' && value) ||
+      const { name, asset } = ((typeof value === 'object' && value) ||
         {}) as Record<string, unknown>;
-      return typeof data === 'string' &&
-        data.length === Math.ceil(LUT_BYTES / 3) * 4 &&
-        BASE64.test(data)
-        ? { name: typeof name === 'string' ? name.slice(0, 120) : '', data }
+      return typeof asset === 'string' && asset && ASSET_ID.test(asset)
+        ? { name: typeof name === 'string' ? name.slice(0, 120) : '', asset }
         : spec.default;
     }
     case 'stops':
@@ -759,14 +742,6 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
     case 'asset':
       return typeof value === 'string' && ASSET_ID.test(value)
         ? value
-        : spec.default;
-    case 'assets':
-      return Array.isArray(value)
-        ? value
-            .filter(
-              (id): id is string => typeof id === 'string' && ASSET_ID.test(id),
-            )
-            .slice(0, spec.max)
         : spec.default;
     case 'area':
       return normalizeArea(value) ?? spec.default;

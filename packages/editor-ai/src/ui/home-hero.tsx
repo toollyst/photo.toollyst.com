@@ -30,7 +30,7 @@ export function HomeHero() {
           </div>
         )}
         <div className="home-fade flex flex-col items-center gap-5">
-          <h1 className="m-0 text-center text-[30px] font-light tracking-[-0.02em]">
+          <h1 className="m-0 text-center text-(length:--text-display) font-light tracking-[-0.02em]">
             What are we making?
           </h1>
           <Button

@@ -17,7 +17,6 @@ export { createPhoto, discardPhoto } from './lib/create-photo';
 export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { layerFrame, pictureAspect } from './lib/frame';
-export { type GenerateProgress, generateForPhoto } from './lib/generate';
 export { photoNamed } from './lib/photo-named';
 export {
   areaPixels,
@@ -55,6 +54,7 @@ export {
   assetBlob,
   assetOrigin,
   forgetAssets,
+  keepEditAssets,
   setAssetOrigin,
 } from './model/assets';
 export { autoSync, setAutoSync, useAutoSync } from './model/auto-sync';

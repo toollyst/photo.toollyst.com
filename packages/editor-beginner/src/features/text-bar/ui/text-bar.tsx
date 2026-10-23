@@ -59,7 +59,7 @@ const LOOK_NAMES: Record<TextLook, string> = {
 const LOOK_CLASS: Record<TextLook, string> = {
   plain: '',
   shadow: '[text-shadow:0_2px_4px_var(--background)]',
-  box: 'rounded-[5px] bg-background px-1',
+  box: 'rounded-sm bg-background px-1',
   glow: '[text-shadow:0_0_8px_var(--warning)]',
 };
 

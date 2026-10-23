@@ -102,7 +102,7 @@ export function CropPop({ photo }: { photo: Photo }) {
                 >
                   <span
                     className={cn(
-                      'rounded-[3px] border-[1.5px] border-current',
+                      'rounded-xs border-[1.5px] border-current',
                       id === 'free' && 'border-dashed',
                       on && 'bg-foreground/15',
                     )}

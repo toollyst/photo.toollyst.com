@@ -87,7 +87,7 @@ function valuesFor(spec: PropSpec): unknown[] {
     case 'photos':
       return [[], ['a'], ['a', 'b']];
     case 'lut':
-      return [{ name: 'Mine', data: 'AAAA' }];
+      return [{ name: 'Mine', asset: 'lut-mine' }];
     case 'curve':
       return [
         {

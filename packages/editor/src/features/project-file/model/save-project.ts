@@ -19,17 +19,34 @@ export async function saveProject(
   { as = false }: { as?: boolean } = {},
 ): Promise<boolean> {
   try {
-    const { blob, name } = await projectFile(photoId);
+    const { blob, name, missing } = await projectFile(photoId);
     const before = as ? null : projectPlace(photoId);
     const place = before ?? (await documents().saveAs(blob, name));
     if (!place) return false;
     if (before) await documents().save(before, blob);
     else rememberProjectPlace(photoId, place);
-    toast.add({
-      type: 'success',
-      title: translate('Project saved'),
-      description: shortenMiddle(place.name),
-    });
+    toast.add(
+      missing.length
+        ? {
+            type: 'warning',
+            title: translate('Project saved without some pixels'),
+            description: translate(
+              'What {names} drew from wasn’t open or found, so they draw nothing in it.',
+              {
+                names: shortenMiddle(
+                  missing.map((each) => translate(each)).join(', '),
+                  80,
+                ),
+              },
+            ),
+            timeout: 10000,
+          }
+        : {
+            type: 'success',
+            title: translate('Project saved'),
+            description: shortenMiddle(place.name),
+          },
+    );
     return true;
   } catch {
     toast.add({

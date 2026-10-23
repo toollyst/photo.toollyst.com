@@ -1,9 +1,10 @@
 import { plainJsonSchema, undescribedFields } from '@photo/director-mcp';
-import { prop } from '@photo/engine';
+import { prop, readLutFile } from '@photo/engine';
 import { layerTools } from '@photo/engine-tools';
 import { describe, expect, test } from 'vitest';
 
 import { propInput, toolFields, toolInput } from '../src';
+import { heldAsset } from '../src/assets';
 
 const schemaOf = (spec: Parameters<typeof propInput>[0]) => {
   const input = propInput(spec);
@@ -117,30 +118,37 @@ describe('a prop as an agent sets it', () => {
     ).toBe(false);
   });
 
-  test('a LUT is read from a .cube file’s text into the table a step keeps', () => {
+  test('a LUT is read from a .cube file’s text into its own table, kept as an asset (RT-97)', async () => {
     const lut = propInput(
-      prop.lut({ label: 'LUT', default: { name: '', data: '' } }),
+      prop.lut({ label: 'LUT', default: { name: '', asset: '' } }),
     );
     const cube = [
       'TITLE "Same"',
       'LUT_3D_SIZE 2',
       ...[
         '0 0 0',
-        '1 0 0',
+        '1.5 0 0',
         '0 1 0',
-        '1 1 0',
+        '1.5 1 0',
         '0 0 1',
-        '1 0 1',
+        '1.5 0 1',
         '0 1 1',
-        '1 1 1',
+        '1.5 1 1',
       ],
     ].join('\n');
     const read = lut?.parse({ name: '', cube }) as {
       name: string;
-      data: string;
+      asset: string;
     };
     expect(read.name).toBe('Same');
-    expect(read.data.length).toBeGreaterThan(10_000);
+    expect(Object.keys(read)).toEqual(['name', 'asset']);
+    // The table waits for the edit that uses it: the file's own grid, in
+    // floats, past 1 too.
+    const held = heldAsset(read.asset);
+    expect(held).toBeInstanceOf(Blob);
+    const table = readLutFile(await (held as Blob).arrayBuffer());
+    expect(table?.size).toBe(2);
+    expect(table?.data[3]).toBe(1.5);
     const wrong = lut?.safeParse({ name: 'x', cube: 'hello' });
     expect(wrong?.success).toBe(false);
     expect(JSON.stringify(wrong?.error?.issues)).toContain('.cube');

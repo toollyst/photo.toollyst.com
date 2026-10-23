@@ -199,7 +199,7 @@ export function LayerStrip({
                 aria-setsize={rows.length}
                 aria-posinset={index + 1}
                 style={{ transform: `translateY(${offset}px)` }}
-                className="absolute inset-x-0 top-0 flex h-14 items-center gap-1 rounded-[12px] pr-1 text-sm text-muted-foreground aria-current:bg-accent aria-current:text-foreground"
+                className="absolute inset-x-0 top-0 flex h-14 items-center gap-1 rounded-(--radius-sheet-row) pr-1 text-sm text-muted-foreground aria-current:bg-accent aria-current:text-foreground"
               >
                 <button
                   type="button"

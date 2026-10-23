@@ -119,8 +119,13 @@ export type Work = {
   report?: (report: StepReport) => void;
   /** Reports each preview computed for a step whose full-size result is out of date. */
   preview?: (report: PreviewReport) => void;
-  /** Computing let-go pixels for another photo: read linked photos as they are. */
-  restoring?: boolean;
+  /**
+   * The photos whose steps are being computed on the way here: the photo
+   * itself, and any computed back for another (its pixels let go). A photo
+   * a step reads is computed again as it was edited, never its file
+   * (`shownPixels`); one of these read again is a circle, an error (RT-46).
+   */
+  restoring?: ReadonlySet<string>;
   /**
    * Drawing layers alone on a clear picture (what a mask clips by): the
    * picture their own masks look at, as the layer using them sees it.

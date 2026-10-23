@@ -1,4 +1,5 @@
 import { retire, scheduleSweep } from './cache';
+import { forgetAssetTable } from './gpu/asset-tables';
 import { assets, tick } from './state';
 
 /*
@@ -45,6 +46,7 @@ export function setAsset(assetId: string, blob: Blob | null) {
   if (previous) {
     assets.delete(assetId);
     retire([previous.bitmap]);
+    forgetAssetTable(assetId);
   }
   if (blob) {
     assets.set(assetId, { blob, bitmap: null, decoding: null, used: tick() });

@@ -1,8 +1,8 @@
 // Every message the main process takes from a window comes through here
-// (RT-80): files, the clipboard, the generator, agents' pairings (an Auto
-// token) are for the app's own window only. A handler answers a message
-// only from a window's top frame on the app's own address; anything else
-// is refused (handle) or ignored (listen). test-e2e/ipc.spec.ts checks that
+// (RT-80): files, the clipboard, agents' pairings (an Auto token) are for
+// the app's own window only. A handler answers a message only from a
+// window's top frame on the app's own address; anything else is refused
+// (handle) or ignored (listen). test-e2e/ipc.spec.ts checks that
 // no other file registers a handler of its own.
 import {
   type IpcMainEvent,

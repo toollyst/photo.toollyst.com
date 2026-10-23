@@ -2,11 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import {
   closerLook,
+  closeTiles,
   contactShadow,
   frameAround,
   lookAgainAt,
+  MOST_TILES,
+  type SubjectGrid,
+  type SubjectLook,
+  seeSubject,
+  subjectAt,
   subjectBox,
 } from '../../src/core/subject';
+import type { Rect, Size } from '../../src/core/types';
 
 /** A size × size grid, 1 inside the cells [x0, x1) × [y0, y1). */
 function grid(size: number, x0: number, y0: number, x1: number, y1: number) {
@@ -270,12 +277,14 @@ describe('a subject seen in a view of a long picture (RT-36)', () => {
     const crop = { x: 0, y: 0.25, width: 1, height: 0.5 };
     const close = filled(8, (x) => (x < 4 ? 1 : 0));
     const out = closerLook(first, close, crop);
-    expect(out.view).toEqual(view);
-    expect(out.size).toBe(16);
+    // Over the part of the view on the picture: nothing is past its sides.
+    const over = { x: 0, y: 0, width: 1, height: 1 };
+    expect(out.view).toEqual(over);
+    expect(out.size).toBe(8);
     /** The grid at (u, v), 0–1 of the picture. */
     const at = (u: number, v: number) => {
-      const x = Math.floor(((u - view.x) / view.width) * out.size);
-      const y = Math.floor(((v - view.y) / view.height) * out.size);
+      const x = Math.floor(((u - over.x) / over.width) * out.size);
+      const y = Math.floor(((v - over.y) / over.height) * out.size);
       return out.data[y * out.size + x];
     };
     expect(at(0.25, 0.5)).toBeGreaterThan(0.9);
@@ -294,12 +303,288 @@ describe('a subject seen in a view of a long picture (RT-36)', () => {
     const close = filled(320, () => 1);
     const out = closerLook(first, close, crop, image);
     const rows = out.rows ?? out.size;
-    const across = (view.width * image.width) / out.size;
-    const down = (view.height * image.height) / rows;
+    const over = out.view ?? view;
+    const across = (over.width * image.width) / out.size;
+    const down = (over.height * image.height) / rows;
     expect(Math.max(across, down) / Math.min(across, down)).toBeLessThan(1.01);
     // As fine as the closer look's cells (1080 / 320 px), or as many as a
     // grid keeps.
     expect(Math.max(across, down)).toBeLessThan(3.4);
     expect(out.size * rows).toBeLessThanOrEqual(2048 * 2048);
+  });
+
+  it('spends its cells on the image, not on the view past its edges (RT-36)', () => {
+    // A 1080 × 8100 image seen 4050 × 8100 (three quarters past its sides);
+    // the large model's closer look at 1080 × 540 px of it.
+    const image = { width: 1080, height: 8100 };
+    const view = { x: -1.375, y: 0, width: 3.75, height: 1 };
+    const first = { ...filled(1024, () => 0), view };
+    const crop = { x: 0, y: 0.454, width: 1, height: 540 / 8100 };
+    const close = filled(1024, () => 1);
+    const out = closerLook(first, close, crop, image);
+    const rows = out.rows ?? out.size;
+    const at = out.view ?? view;
+    expect(at.x).toBeGreaterThanOrEqual(0);
+    expect(at.x + at.width).toBeLessThanOrEqual(1);
+    // Fine enough that an 8 px row is several cells tall.
+    const across = (at.width * image.width) / out.size;
+    const down = (at.height * image.height) / rows;
+    expect(Math.max(across, down)).toBeLessThan(1.6);
+    expect(out.size * rows).toBeLessThanOrEqual(2048 * 2048);
+  });
+});
+
+describe('a closer look in tiles, its cells about a pixel (RT-36)', () => {
+  /** The longer side of a tile's cells in the image's pixels, as the model sees it. */
+  const cellOf = (area: Rect, image: Size, size: number) =>
+    Math.max(area.width * image.width, area.height * image.height) / size;
+
+  it('needs none when one look sees about a pixel a cell', () => {
+    const image = { width: 4000, height: 3000 };
+    // 1200 × 900 px at the large model: 1.17 px cells.
+    const crop = { x: 0.3, y: 0.3, width: 0.3, height: 0.3 };
+    expect(closeTiles(crop, image, 1024)).toEqual([]);
+  });
+
+  it('splits a band of a long canvas so the small model sees it about a pixel a cell, in at most MOST_TILES runs', () => {
+    // The 1080 × 690 px band the closer look takes on a 1080 × 8100 canvas.
+    const image = { width: 1080, height: 8100 };
+    const crop = { x: 0, y: 0.444, width: 1, height: 690 / 8100 };
+    const tiles = closeTiles(crop, image, 320);
+    expect(tiles.length).toBeGreaterThan(1);
+    expect(tiles.length).toBeLessThanOrEqual(MOST_TILES);
+    for (const { area } of tiles) {
+      // Inside the crop, each far finer than one look's 3.4 px.
+      expect(area.x).toBeGreaterThanOrEqual(crop.x - 1e-9);
+      expect(area.y).toBeGreaterThanOrEqual(crop.y - 1e-9);
+      expect(area.x + area.width).toBeLessThanOrEqual(
+        crop.x + crop.width + 1e-9,
+      );
+      expect(area.y + area.height).toBeLessThanOrEqual(
+        crop.y + crop.height + 1e-9,
+      );
+      expect(cellOf(area, image, 320)).toBeLessThan(1.3);
+    }
+  });
+
+  it('takes the fewest tiles that reach about a pixel a cell', () => {
+    // 2000 × 1500 px at the large model: two or three tiles side by side
+    // still see 1.46 px a cell down, four (two by two) 1.04 px.
+    const image = { width: 4000, height: 3000 };
+    const crop = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+    const tiles = closeTiles(crop, image, 1024);
+    expect(tiles).toHaveLength(4);
+    for (const { area } of tiles) {
+      expect(cellOf(area, image, 1024)).toBeLessThanOrEqual(1.25);
+    }
+  });
+
+  it('never takes more than MOST_TILES, however large the crop', () => {
+    const image = { width: 20000, height: 15000 };
+    const crop = { x: 0.1, y: 0.1, width: 0.7, height: 0.7 };
+    const tiles = closeTiles(crop, image, 320);
+    expect(tiles.length).toBeGreaterThan(1);
+    expect(tiles.length).toBeLessThanOrEqual(MOST_TILES);
+  });
+
+  it('covers the crop inside the image, neighbours overlapping where they fade', () => {
+    // A crop reaching past the image's top: the tiles stay on the image.
+    const image = { width: 1080, height: 8100 };
+    const crop = { x: -0.1, y: -0.01, width: 1.2, height: 0.09 };
+    const tiles = closeTiles(crop, image, 320);
+    expect(tiles.length).toBeGreaterThan(1);
+    // Every point of the crop's part of the image is in a tile; their
+    // weights there come to 1, so no seam shows.
+    const weightAt = (u: number, v: number) =>
+      tiles.reduce((sum, { area, fade }) => {
+        const side = (d: number, f: number) =>
+          f > 0 ? Math.min(1, Math.max(0, d / f)) : d >= 0 ? 1 : 0;
+        return (
+          sum +
+          side(u - area.x, fade.left) *
+            side(area.x + area.width - u, fade.right) *
+            side(v - area.y, fade.top) *
+            side(area.y + area.height - v, fade.bottom)
+        );
+      }, 0);
+    for (let u = 0.001; u < 1; u += 0.013) {
+      for (let v = 0.0005; v < 0.08; v += 0.0011) {
+        expect(weightAt(u, v)).toBeCloseTo(1, 9);
+      }
+    }
+    for (const { area, fade } of tiles) {
+      expect(area.x).toBeGreaterThanOrEqual(0);
+      expect(area.y).toBeGreaterThanOrEqual(0);
+      // A side fades only where a neighbour takes over.
+      expect(fade.left > 0).toBe(area.x > 1e-9);
+      expect(fade.top > 0).toBe(area.y > 1e-9);
+    }
+  });
+
+  it('joins tiles that answer differently without a step, within what the look over all of them found', () => {
+    // A square image; the first look and the close one over all of it
+    // unsure (0.5) everywhere; two tiles side by side, the left answering
+    // 0, the right 1.
+    const filledGrid = (size: number, value: number) => ({
+      size,
+      data: new Float32Array(size * size).fill(value),
+    });
+    const image = { width: 1000, height: 1000 };
+    const crop = { x: 0, y: 0, width: 1, height: 1 };
+    const fade = 0.1;
+    const tiles = [
+      {
+        area: { x: 0, y: 0, width: 0.55, height: 1 },
+        fade: { left: 0, top: 0, right: fade, bottom: 0 },
+        view: { x: 0, y: 0, width: 0.55, height: 1 },
+        grid: filledGrid(16, 0),
+      },
+      {
+        area: { x: 0.45, y: 0, width: 0.55, height: 1 },
+        fade: { left: fade, top: 0, right: 0, bottom: 0 },
+        view: { x: 0.45, y: 0, width: 0.55, height: 1 },
+        grid: filledGrid(16, 1),
+      },
+    ];
+    const out = closerLook(
+      filledGrid(16, 0.5),
+      filledGrid(16, 0.5),
+      crop,
+      image,
+      tiles,
+    );
+    // Clamped to what the close look found round there: 0.5.
+    expect(subjectAt(out, 0.2, 0.5)).toBeCloseTo(0.5, 5);
+    const sure = closerLook(
+      filledGrid(16, 0.5),
+      // The close look unsure on the left, sure of the subject on the right.
+      {
+        size: 16,
+        data: Float32Array.from({ length: 256 }, (_, i) =>
+          i % 16 < 8 ? 0.5 : 1,
+        ),
+      },
+      crop,
+      image,
+      [
+        { ...tiles[0], grid: filledGrid(16, 0) },
+        // A tile seeing no subject where the look over all was sure of it.
+        { ...tiles[1], grid: filledGrid(16, 0) },
+      ],
+    );
+    expect(subjectAt(sure, 0.95, 0.5)).toBeGreaterThan(0.99);
+    // Across the overlap of two tiles seen about a pixel a cell, the mask
+    // changes by little from pixel to pixel (the close look found both
+    // round there).
+    const free = closerLook(
+      filledGrid(16, 0.5),
+      { size: 4, data: Float32Array.from({ length: 16 }, (_, i) => i % 2) },
+      crop,
+      image,
+      [
+        { ...tiles[0], grid: filledGrid(512, 0) },
+        { ...tiles[1], grid: filledGrid(512, 1) },
+      ],
+    );
+    expect(subjectAt(free, 0.2, 0.5)).toBeCloseTo(0, 5);
+    expect(subjectAt(free, 0.8, 0.5)).toBeCloseTo(1, 5);
+    let step = 0;
+    for (let x = 400; x < 600; x++) {
+      step = Math.max(
+        step,
+        Math.abs(
+          subjectAt(free, (x + 1.5) / 1000, 0.5) -
+            subjectAt(free, (x + 0.5) / 1000, 0.5),
+        ),
+      );
+    }
+    expect(step).toBeLessThan(0.05);
+  });
+});
+
+/**
+ * A stand-in for a subject model with a `size` square input, as the E2E
+ * one (test-e2e/engine/subject-model.ts): a cell is subject where what it
+ * is shown is red. Drawn down to its square, a cell is the average of the
+ * picture under it; standardised as ImageNet's, a mix of red (#c02020) and
+ * white reads red while its green is under the mean (0.456), so while red
+ * covers more than 62% of it. Past the picture there is nothing (clear:
+ * black). `seen.runs` counts its looks.
+ */
+function standInModel(image: Size, reds: Rect[], size: number) {
+  const overlap = (a0: number, a1: number, b0: number, b1: number) =>
+    Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+  const seen = { runs: 0 };
+  const look: SubjectLook = async (view) => {
+    seen.runs++;
+    const data = new Float32Array(size * size);
+    const across = (view.width * image.width) / size;
+    const down = (view.height * image.height) / size;
+    for (let y = 0; y < size; y++) {
+      const top = view.y * image.height + y * down;
+      for (let x = 0; x < size; x++) {
+        const left = view.x * image.width + x * across;
+        let red = 0;
+        for (const r of reds) {
+          red +=
+            overlap(left, left + across, r.x, r.x + r.width) *
+            overlap(top, top + down, r.y, r.y + r.height);
+        }
+        data[y * size + x] = red / (across * down) > 0.62 ? 1 : 0;
+      }
+    }
+    return { size, data };
+  };
+  return { look, seen };
+}
+
+describe('the subject of a long canvas, seen by either model (RT-36)', () => {
+  // As reported: a 1080 × 8100 canvas. Across most of its width, a red
+  // block, then twelve 8 px rows, red and white in turn.
+  const image = { width: 1080, height: 8100 };
+  const across = (y: number, height: number) => ({
+    x: 0.05 * image.width,
+    y,
+    width: 0.9 * image.width,
+    height,
+  });
+  const reds = [
+    across(3800, 200),
+    ...Array.from({ length: 6 }, (_, k) => across(4000 + k * 16, 8)),
+  ];
+
+  /** Rows whose middle four pixels, along them, are not all in (red) or all out (white). */
+  const wrongRows = (mask: SubjectGrid) =>
+    Array.from({ length: 12 }, (_, row) => {
+      let least = 1;
+      let most = 0;
+      for (let y = 4000 + row * 8 + 2; y < 4000 + row * 8 + 6; y++) {
+        for (let x = 0.1 * image.width; x < 0.9 * image.width; x += 7) {
+          const value = subjectAt(
+            mask,
+            (x + 0.5) / image.width,
+            (y + 0.5) / image.height,
+          );
+          least = Math.min(least, value);
+          most = Math.max(most, value);
+        }
+      }
+      return { row, least, most };
+    }).filter(({ row, least, most }) =>
+      row % 2 === 0 ? least < 0.97 : most > 0.03,
+    );
+
+  it('keeps every thin row with the small model: red rows in, white rows out', async () => {
+    const { look, seen } = standInModel(image, reds, 320);
+    const mask = await seeSubject(image, look, 2);
+    expect(wrongRows(mask)).toEqual([]);
+    expect(seen.runs).toBeLessThanOrEqual(8);
+  });
+
+  it('keeps them with the large model too, in fewer looks', async () => {
+    const { look, seen } = standInModel(image, reds, 1024);
+    const mask = await seeSubject(image, look, 2);
+    expect(wrongRows(mask)).toEqual([]);
+    expect(seen.runs).toBeLessThanOrEqual(4);
   });
 });

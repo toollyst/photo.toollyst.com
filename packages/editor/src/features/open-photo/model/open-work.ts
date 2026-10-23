@@ -16,6 +16,7 @@ import {
 } from '../../../entities/photo';
 import {
   type AssetLink,
+  inWorkTurn,
   readWorkAsset,
   readWorkDocument,
   readWorkRecordOf,
@@ -31,6 +32,7 @@ import { photoSources } from '../../../shared/platform';
 import { heicToJpeg } from '../lib/heic';
 import { readLinkedParts } from '../lib/linked-parts';
 import { isTiff, tiffToPng } from '../lib/tiff';
+import { versionProblem } from '../lib/version-problem';
 import { blankCanvas } from './new-canvas';
 import { pickPhotoFiles } from './open-photos';
 
@@ -93,9 +95,22 @@ const typed = (file: File, record: WorkRecord) =>
       })
     : file;
 
-/** The picture to open: a project file's photo, a HEIC photo as JPEG. */
-async function pictureOf(file: File): Promise<Blob> {
-  if (isProjectFile(file)) return (await unpackProject(file)).source.blob;
+/** Which of the other photos in its project file the work's photo is, if one. */
+const inProjectOf = (record: WorkRecord) =>
+  record.source.kind === 'file' ? record.source.inProject : undefined;
+
+/**
+ * The picture to open: a project file's photo (or the other photo in it
+ * `inProject` names), a HEIC photo as JPEG.
+ */
+async function pictureOf(file: File, inProject?: string): Promise<Blob> {
+  if (isProjectFile(file)) {
+    const project = await unpackProject(file);
+    if (!inProject) return project.source.blob;
+    const other = project.photos?.[inProject];
+    if (!other) throw new Error('The photo isn’t in that project file.');
+    return other.source.blob;
+  }
   if (isHeic(file)) return (await heicToJpeg(file)).blob;
   if (isRaw(file)) return (await rawToPng(file)).blob;
   if (isTiff(file)) return (await tiffToPng(file)).blob;
@@ -224,15 +239,35 @@ async function openOn(
   return { pick: 'pictures' };
 }
 
-/** Puts the work on `picture`, with its layers and their pixels. */
-async function putOn(
+/**
+ * Puts the work on `picture`, with its layers and their pixels: in the
+ * work's turn, as it is written then (a photo that just closed, what was
+ * said about it while it was opening), and in the store before anything
+ * else may write it.
+ */
+const putOn = (
+  asked: WorkRecord,
+  picture: Blob,
+  origin: PhotoOrigin,
+  found: Map<string, Found>,
+): Promise<string> =>
+  inWorkTurn(asked.id, async () => {
+    if (usePhotoStore.getState().photos[asked.id]) {
+      usePhotoStore.getState().openPhoto(asked.id);
+      return asked.id;
+    }
+    const record = (await readWorkRecordOf(asked.id)) ?? asked;
+    return putRecordOn(record, picture, origin, found);
+  });
+
+async function putRecordOn(
   record: WorkRecord,
   picture: Blob,
   origin: PhotoOrigin,
   found: Map<string, Found>,
 ): Promise<string> {
   const document = readDocument(await readWorkDocument(record.id));
-  // Snapshots a newer app wrote stay as they are, unknown here.
+  // Snapshots another version of the app wrote stay as they are, unread.
   const snapshots = await readWorkSnapshots(record.id).catch(() => undefined);
   // The pixels first: the layers draw them as soon as the photo runs.
   for (const [id, { blob, origin: from }] of found) {
@@ -277,11 +312,7 @@ async function putOn(
 
 const failed = (record: { name: string } | null, error: unknown) => {
   const problem =
-    error instanceof Error && /newer version/.test(error.message)
-      ? translate(
-          'It was saved by a newer version of the app. Update the app to open it.',
-        )
-      : translate('Its settings are damaged.');
+    versionProblem(error) ?? translate('Its settings are damaged.');
   toast.add({
     type: 'error',
     title: translate("Couldn't open {name}", {
@@ -306,7 +337,8 @@ export async function openWork(
     usePhotoStore.getState().openPhoto(id);
     return { opened: id };
   }
-  const record = await readWorkRecordOf(id);
+  // After what waits to be written of it (it just closed).
+  const record = await inWorkTurn(id, () => readWorkRecordOf(id));
   if (!record) {
     return failed(null, new Error('gone'));
   }
@@ -334,7 +366,7 @@ export async function openWork(
       const file = typed(found, record);
       const opening = await openOn(
         record,
-        await pictureOf(file),
+        await pictureOf(file, inProjectOf(record)),
         { kind: 'file', file, ref: source.ref },
         ask,
       );
@@ -369,10 +401,14 @@ async function openWorkOn(id: string, file: File): Promise<WorkOpening> {
   const record = await readWorkRecordOf(id);
   if (!record) return failed(null, new Error('gone'));
   try {
-    const opening = await openOn(record, await pictureOf(file), {
-      kind: 'file',
-      file,
-    });
+    const opening = await openOn(
+      record,
+      await pictureOf(file, inProjectOf(record)),
+      {
+        kind: 'file',
+        file,
+      },
+    );
     if ('opened' in opening) {
       const photo = usePhotoStore.getState().photos[opening.opened];
       if (photo) tellDifferences(record, photo.source, null);

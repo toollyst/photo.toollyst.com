@@ -118,37 +118,11 @@ export type PhotoPorts = {
     data: Uint8ClampedArray;
   }): Promise<string>;
   /**
-   * Generative Fill by the device's model: the picture `under` shows,
-   * changed by `prompt` where `mask` is (around it, in a part the window
-   * picks; `box`: this part), or made from the words alone over the whole
-   * picture without one. The variations as assets of the part they cover.
-   */
-  generate?(job: GenerateJob): Promise<GenerateMade | FlowProblem>;
-  /**
    * The camera data (linear pixels) of the RAW file the photo was opened
    * from, kept as an asset; null when it wasn't a RAW this device can read.
    */
   cameraData?(): Promise<string | null>;
 };
-
-/** What the window is asked to generate. */
-export type GenerateJob = {
-  prompt: string;
-  /** Variations, 1–4. */
-  count: number;
-  seed: number;
-  /** Where to make something new; null: the whole picture, from the words alone. */
-  mask: AreaJob | null;
-  /** What shows under it: the document the model is shown. */
-  under: Pick<PhotoDocument, 'steps' | 'groups'>;
-  /** The part (0–1 of the picture) to show it, when it is already set. */
-  box?: Rect | null;
-  /** Open photos (ids) shown to the model as they are now, for what is made to follow. */
-  references?: readonly string[];
-};
-
-/** What the window made: the part (0–1 of the picture) and its variations (assets). */
-export type GenerateMade = { box: Rect; variants: string[] };
 
 /** Why a flow has nothing to give. */
 export type FlowProblem =
@@ -170,10 +144,6 @@ export type FlowProblem =
   | { problem: 'too-detailed'; points: number }
   /** Camera RAW needs a photo opened from a camera RAW file. */
   | { problem: 'not-raw' }
-  /** Generating needs the app that runs the model (the desktop app). */
-  | { problem: 'no-generator' }
-  /** Generating needs its model on the device: download it first. */
-  | { problem: 'no-model' }
   /** The text's letters can't be outlines. */
   | OutlineProblem;
 

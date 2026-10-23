@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import {
   applyProfile,
+  lookOf,
   PROFILES,
   profileColor,
   profileTable,
 } from '../../src/adjust/profile';
-import { LINEAR_OF_BYTE, oklabOf } from '../../src/core/color-space';
+import {
+  LINEAR_OF_BYTE,
+  oklabOf,
+  toLinear,
+  toSrgb,
+} from '../../src/core/color-space';
 
 const chromaOf = ([r, g, b]: readonly number[]) => {
   const lab = [0, 0, 0];
@@ -109,6 +115,29 @@ describe('profiles', () => {
     const got = [...data.slice(0, 3), ...data.slice(4, 7)];
     for (let i = 0; i < 6; i++) {
       expect(Math.abs(got[i] - exact[i])).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('keeps its own function in floats, never rounded to bytes', () => {
+    // A smooth formula: the GPU works it out for each pixel, the 8-bit
+    // table holds it exactly at its points (the user, 2026-10-23).
+    for (const profile of PROFILES) {
+      const table = profileTable(profile, 140);
+      const look = lookOf(profile, 140);
+      if (!table || !look) continue;
+      const last = table.size - 1;
+      let worst = 0;
+      for (let i = 0; i < table.size ** 3; i++) {
+        const rgb = [i % table.size, Math.floor(i / table.size) % table.size]
+          .concat(Math.floor(i / table.size ** 2))
+          .map((v) => toLinear(v / last));
+        const want = look(rgb[0], rgb[1], rgb[2]).map(toSrgb);
+        for (let c = 0; c < 3; c++) {
+          worst = Math.max(worst, Math.abs(table.data[i * 3 + c] - want[c]));
+        }
+      }
+      // A float32's rounding, far under a level of 65535.
+      expect(worst, profile).toBeLessThan(1e-6);
     }
   });
 });

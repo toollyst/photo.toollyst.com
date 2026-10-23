@@ -25,6 +25,7 @@ export type Homography = number[];
 const limit = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 const round5 = (n: number) => Math.round(n * 1e5) / 1e5;
+const round12 = (n: number) => Math.round(n * 1e12) / 1e12;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 /** The corners of the box itself: no perspective. */
@@ -214,6 +215,64 @@ export function placementAffine(placement: Placement, image: Size): Affine {
   const C = c * h;
   const D = d * h;
   return [A, B, C, D, cx - (A + C) / 2, cy - (B + D) / 2];
+}
+
+/**
+ * The box whose map is `m` (`placementAffine`'s, from 0–1 of the box to
+ * pixels of `image`): its middle, sides, turn and a slant along x. Any map
+ * of a box is one: a scale more one way than the other of a turned box,
+ * or a slant along y, comes back as a turn and a slant along x. Where `m`
+ * mirrors, the box mirrors the way `like` does (across when `like` doesn't
+ * mirror one way); `like`'s perspective and warp, in the box's own units,
+ * stay. What every edit that moves, scales or turns boxes uses: compose the
+ * maps, read the box back once. Null when `m` flattens the box.
+ */
+export function placementFromAffine(
+  m: Affine,
+  image: Size,
+  like: Placement,
+): Placement | null {
+  const [A, B, C, D] = m;
+  const det = A * D - B * C;
+  const w = Math.hypot(A, B);
+  if (!w || Math.abs(det) < 1e-12) return null;
+  const flipX = !!like.flipX;
+  const flipY = !!like.flipY;
+  let fx = 1;
+  let fy = 1;
+  if (det < 0) {
+    if (flipY && !flipX) fy = -1;
+    else fx = -1;
+  } else if (flipX && flipY) {
+    fx = -1;
+    fy = -1;
+  }
+  // The first side is fx · w · (cos, sin); the second, turned back, is
+  // fy · h · (tan(slant), 1).
+  const angle = Math.atan2(fx * B, fx * A);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const p = cos * C + sin * D;
+  const q = -sin * C + cos * D;
+  const h = Math.abs(q);
+  const skewX = (Math.atan(p / q) * 180) / Math.PI;
+  const width = w / image.width;
+  const height = h / image.height;
+  const [cx, cy] = applyAffine(m, 0.5, 0.5);
+  // Floats' noise off (a millionth of a pixel on a 300,000 px side).
+  const out: Placement = {
+    x: round12(cx / image.width - width / 2),
+    y: round12(cy / image.height - height / 2),
+    width: round12(width),
+    height: round12(height),
+    rotation: round12((angle * 180) / Math.PI),
+  };
+  if (fx < 0) out.flipX = true;
+  if (fy < 0) out.flipY = true;
+  if (Math.abs(skewX) > 1e-9) out.skewX = round12(skewX);
+  if (like.corners) out.corners = like.corners;
+  if (like.warp) out.warp = like.warp;
+  return out;
 }
 
 /**

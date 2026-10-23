@@ -1,14 +1,12 @@
 import {
   DASH_KEYS,
-  encodeLut,
   type FormValues,
   GOOGLE_FONTS,
-  lutFromFunction,
   mapPath,
   type PathData,
   type PathXY,
   paintColor,
-  recolorFunction,
+  recolorMarkup,
   type Size,
   type SvgDrawing,
   type SvgFilter,
@@ -493,17 +491,19 @@ export function importSvgLayers(
     filter: SvgFilter | undefined,
     groupId: string,
   ): Step[] => {
-    // With transfer functions: a color table that bakes the steps.
+    // With transfer functions: the steps as an SVG filter, worked out
+    // pixel by pixel, never through a table (a discrete step stays crisp,
+    // a gamma exact; the user's decision, 2026-10-23).
     if (filter?.recolor) {
       return [
         {
           id: crypto.randomUUID(),
-          toolId: 'layer:lut',
+          toolId: 'layer:svg-filter',
           values: {
-            lut: {
-              name: 'SVG filter',
-              data: encodeLut(lutFromFunction(recolorFunction(filter.recolor))),
-            },
+            filter: recolorMarkup(filter.recolor),
+            unit: 1,
+            originX: 0,
+            originY: 0,
           },
           enabled: true,
           groupId,

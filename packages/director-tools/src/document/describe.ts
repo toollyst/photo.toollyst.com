@@ -96,8 +96,6 @@ function readable(
   if (type === 'lens') {
     return (value as { name?: string } | null)?.name ?? null;
   }
-  // A generated layer's variations: how many there are to pick from.
-  if (type === 'assets') return Array.isArray(value) ? value.length : 0;
   // A face's points are the model's, not for reading.
   if (type === 'landmarks') {
     return Array.isArray(value) && value.length ? 'found' : 'none';
@@ -113,12 +111,10 @@ function readable(
 function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
   const values = valuesOf(tool, step);
   const defaults = defaultValues(tool);
-  // Read, not set: the lens a profile is of (copy_to_all_photos's lens_profile
-  // puts it on), how many variations were generated (retouch's generate).
-  const lens = Object.keys(tool.fields).filter((key) => {
-    const { type } = fieldSpec(tool, key);
-    return (type === 'lens' || type === 'assets') && values[key];
-  });
+  // Read, not set: the lens a profile is of (copy_to_all_photos's lens_profile puts it on).
+  const lens = Object.keys(tool.fields).filter(
+    (key) => fieldSpec(tool, key).type === 'lens' && values[key],
+  );
   return Object.fromEntries(
     [...lens, ...Object.keys(toolFields(tool))].flatMap((key) => {
       const changed =

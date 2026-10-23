@@ -123,6 +123,32 @@ async function filled(
   return pictureOfFloats(device, width, height, floats);
 }
 
+/**
+ * The tilted picture in 8 bits that Fill finds its corners on (`filled`):
+ * the bench gives it to the exact fill, which is new content made from
+ * those bytes; null when the layer fills nothing.
+ */
+export async function fillBytesOf(
+  device: GPUDevice,
+  input: Picture,
+  props: Parameters<GpuRenderer<typeof transform.props>>[1],
+): Promise<Uint8ClampedArray | null> {
+  if (!props.angle || props.edges !== 'fill') return null;
+  const turn = turned(
+    device,
+    input,
+    Number(props.rotate),
+    props.flipH,
+    props.flipV,
+  );
+  const size = straightenedSize(turn, props.angle, 'fill');
+  const grown = tilted(device, turn, props.angle, size);
+  const bytes = await levelsOf(device, grown);
+  closePicture(device, grown);
+  if (turn !== input) closePicture(device, turn);
+  return bytes;
+}
+
 export const gpuTransform: GpuRenderer<typeof transform.props> = async (
   input,
   props,

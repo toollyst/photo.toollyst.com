@@ -16,7 +16,8 @@
     "lint": "biome check",
     "format": "biome check --write",
     "check:packages": "node scripts/check-packages.mjs && node --test scripts/check-packages.test.mjs",
-    "verify": "pnpm lint && pnpm check:packages && pnpm typecheck && pnpm test && pnpm build",
+    "check:assets": "node --test scripts/publish-assets-check.test.mjs",
+    "verify": "pnpm lint && pnpm check:packages && pnpm check:assets && pnpm typecheck && pnpm test && pnpm build",
     "assets:publish": "bash scripts/publish-assets.sh"
   },
   "devDependencies": {

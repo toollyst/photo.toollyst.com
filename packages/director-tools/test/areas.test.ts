@@ -514,6 +514,25 @@ describe('live masks', () => {
         mask: other.stepId,
       }),
     ).rejects.toThrow('took no part');
+    // Another layer's shape goes in, followed as that layer changes (RT-44).
+    const logo = await add('layer:shape', {});
+    await call('select_area', {
+      ...SELECT,
+      kind: 'layer',
+      how: 'subtract',
+      layerId: logo.stepId,
+      mask: stepId,
+    });
+    expect(
+      documentOf(window)?.steps.find((each) => each.id === stepId)?.values
+        .maskSelection,
+    ).toMatchObject({
+      parts: [
+        { op: 'add' },
+        { op: 'subtract' },
+        { op: 'subtract', shape: { kind: 'layer', id: logo.stepId } },
+      ],
+    });
     // The whole mask can be set too.
     await call('set_values', {
       photoId: null,

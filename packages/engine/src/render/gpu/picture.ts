@@ -49,6 +49,15 @@ export function newPicture(
     pooledBytes -= bytesOf(kept);
     return { texture: kept, width, height };
   }
+  // A texture the GPU refuses is only logged and reads back clear: say so
+  // instead. Until tiling lands the GPU's side is the limit
+  // (high-bit-pipeline.md §3), never ours to keep.
+  const side = device.limits.maxTextureDimension2D;
+  if (width > side || height > side) {
+    throw new Error(
+      `This picture is too large for the GPU engine yet: ${width} × ${height} px, over ${side} px a side.`,
+    );
+  }
   const texture = device.createTexture({
     size: [width, height],
     format: PICTURE_FORMAT,

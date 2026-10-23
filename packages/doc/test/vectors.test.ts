@@ -713,7 +713,7 @@ describe('importSvgLayers: masks and patterns', () => {
     expect(srgb?.linear).toBeUndefined();
   });
 
-  it('bakes transfer functions into a color table, a spread into the shadow, one color into an overlay', () => {
+  it('keeps transfer functions an SVG filter, a spread into the shadow, one color into an overlay', () => {
     const drawing = readSvg(`<svg width="100" height="100">
       <filter id="t" color-interpolation-filters="sRGB"><feComponentTransfer>
         <feFuncR type="table" tableValues="1 0"/><feFuncG type="table" tableValues="1 0"/><feFuncB type="table" tableValues="1 0"/>
@@ -730,12 +730,18 @@ describe('importSvgLayers: masks and patterns', () => {
     });
     if (!edit) throw new Error('nothing came in');
     const after = settle(EMPTY, edit);
-    const lut = after.steps.find((step) => step.toolId === 'layer:lut');
-    const data = (lut?.values.lut as { data: string } | undefined)?.data;
-    // Inverted: black (the table's first entry) comes out white.
-    expect(data?.slice(0, 4)).toBe('////');
+    // Worked out pixel by pixel, never through a table (a discrete step
+    // stays crisp, a gamma exact; the user's decision, 2026-10-23).
+    expect(after.steps.some((step) => step.toolId === 'layer:lut')).toBe(false);
+    const colors = after.steps.find(
+      (step) => step.toolId === 'layer:svg-filter',
+    );
+    expect(colors?.values).toMatchObject({ unit: 1, originX: 0, originY: 0 });
+    const markup = String(colors?.values.filter);
+    expect(markup).toContain('color-interpolation-filters="sRGB"');
+    expect(markup).toContain('<feFuncR type="table" tableValues="1 0"/>');
     const red = after.steps.find((step) => step.values.fill === '#ff0000');
-    expect(lut?.groupId).toBe(red?.groupId);
+    expect(colors?.groupId).toBe(red?.groupId);
     const shadow = after.steps.find((step) => step.values.styleShadow === true);
     // Grown 2 px, then fading over 2 more, twice as big: 4 % of 200 px, half solid.
     expect(shadow?.values).toMatchObject({

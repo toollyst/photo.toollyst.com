@@ -85,6 +85,15 @@ test('Claude Code connects with the line Start with AI gives, and its suggestion
   const review = page.getByRole('status').filter({ hasText: 'Suggested' });
   await expect(review).toHaveText('Suggested · 1 change');
   await expect(layerRows(page)).toHaveCount(1);
+  // The orb's words call the AI the AI, and name the app only where the
+  // person asks in it (RT-67).
+  await orb(page).click();
+  await expect(
+    page.getByText('The AI’s suggestion waits: 1 change.'),
+  ).toBeVisible();
+  await expect(page.getByText('Claude Code is connected')).toBeVisible();
+  await expect(page.getByText(/Claude’s|Claude is/)).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Discard' }).click();
   await expect(review).toBeHidden();
   await expect(layerRows(page)).toHaveCount(1);

@@ -97,7 +97,20 @@ export {
   type ConvertOptions,
   colorTransform,
 } from './color/transform';
-export { type Affine, applyAffine, invertAffine } from './core/affine';
+export {
+  COLOR_VIEW_FILE_TYPE,
+  type ColorShow,
+  colorViewAsset,
+} from './color/view';
+export {
+  type Affine,
+  applyAffine,
+  invertAffine,
+  multiplyAffine,
+  rotateAffine,
+  scaleAffine,
+  translateAffine,
+} from './core/affine';
 export {
   APPEARANCE_DASHES,
   APPEARANCE_PAINTS,
@@ -251,14 +264,6 @@ export {
   normalizeFreeformPoints,
 } from './core/freeform-gradient';
 export {
-  GENERATE_SIDE,
-  generationRegion,
-  maskBounds,
-  matchToSurround,
-  type PixelBox,
-  workingSize,
-} from './core/generate-region';
-export {
   clamp,
   clampFreeRect,
   clampPlacement,
@@ -339,13 +344,21 @@ export {
   strokedEdges,
 } from './core/live-paint';
 export {
-  encodeLut,
+  applyLut,
+  LUT_FILE_TYPE,
   LUT_GRID,
+  type LutTable,
+  lutAsset,
+  lutFileBytes,
   lutFromFunction,
+  MAX_LUT_1D,
+  MAX_LUT_3D,
   type ParsedLut,
   parseCube,
-  resampleLut,
+  readLutFile,
+  sampleLut,
 } from './core/lut';
+export { maskBounds } from './core/mask-bounds';
 export {
   type AreaMeasure,
   areaMeasure,
@@ -501,6 +514,7 @@ export {
   placementBounds,
   placementCss,
   placementExtras,
+  placementFromAffine,
   placementHits,
   placementLinear,
   placementOutline,
@@ -929,7 +943,6 @@ export {
   canRun,
   currentModel,
   FACE_LANDMARKER,
-  FLUX2_KLEIN_4B,
   LAMA,
   MODEL_ITEMS,
   MODEL_LICENSES,
@@ -1051,6 +1064,7 @@ export { CONTOURS, type ContourName, contourCurve } from './style/contour';
 export {
   type ColorStep,
   recolorFunction,
+  recolorMarkup,
   type SvgFilter,
   type SvgShadow,
   type TransferFunction,

@@ -1,7 +1,10 @@
-import { NO_PEOPLE, type PeopleIndex } from '@photo/doc';
+import type { PeopleIndex } from '@photo/doc';
 import { create } from 'zustand';
 
+import { translate } from '../../../shared/i18n';
+
 import { readWorkPeople, writeWorkPeople } from '../lib/repository';
+import { tellSetAside } from './set-aside';
 
 /**
  * The faces found in the photos and who they are, as kept on this device:
@@ -16,7 +19,9 @@ export const usePeopleStore = create<{ people: PeopleIndex | null }>()(() => ({
 export async function loadPeople(): Promise<PeopleIndex> {
   const known = usePeopleStore.getState().people;
   if (known) return known;
-  const people = await readWorkPeople().catch(() => NO_PEOPLE);
+  // A file that doesn't read is set aside; a device that can't read throws.
+  const { value: people, setAside } = await readWorkPeople();
+  tellSetAside(translate('Your people couldn’t be read'), setAside);
   usePeopleStore.setState({ people });
   return people;
 }

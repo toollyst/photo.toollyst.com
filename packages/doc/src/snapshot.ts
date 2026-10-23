@@ -1,14 +1,18 @@
 import { documentAssets } from './bake';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
-import { readDocument, type SavedDocument, savedDocument } from './version';
+import {
+  isOtherVersion,
+  readDocument,
+  type SavedDocument,
+  savedDocument,
+} from './version';
 
 /*
  * Snapshots, as Lightroom's: a named moment of a photo's document (its
  * layers and their values) the person can go back to. Going back is one
  * edit, so one undo takes it back again. Kept with the photo's work and in
- * its project file, each with its document's version, so old ones migrate
- * as documents do.
+ * its project file, each with its document's version.
  */
 
 export type Snapshot = {
@@ -125,9 +129,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * Kept snapshots read back, their documents migrated to this version.
- * Damaged ones are left out; one from a newer version of the app throws, as
- * its document would.
+ * Kept snapshots read back. Damaged ones are left out; one another version
+ * of the app wrote throws, as its document would.
  */
 export function readSnapshots(raw: unknown): Snapshot[] {
   if (!Array.isArray(raw)) return [];
@@ -137,9 +140,7 @@ export function readSnapshots(raw: unknown): Snapshot[] {
     try {
       document = readDocument(each.document);
     } catch (error) {
-      if (error instanceof Error && /newer version/.test(error.message)) {
-        throw error;
-      }
+      if (isOtherVersion(error)) throw error;
       return [];
     }
     return [

@@ -63,8 +63,23 @@ export type AreaSources = {
   ): Promise<T>;
   /** In a layer's live mask, what the layer draws, alone: kept by the caller. */
   own?: ImageBitmap;
+  /**
+   * In a layer's live mask, another layer drawn alone, as the step carries
+   * it (`MaskSources.clip`): the caller's to close; null when it is missing.
+   */
+  clip?(id: string): Promise<ImageBitmap | null>;
   status: RenderContext['status'];
 };
+
+/** A live mask that reads a layer it cannot find is the step's error, never a mask left out. */
+export const MISSING_AREA_LAYER = 'A layer this mask’s area reads is missing.';
+
+/** Another layer drawn alone for a live mask (`AreaSources.clip`): the caller's to close. */
+async function clipped(sources: AreaSources, id: string): Promise<ImageBitmap> {
+  const drawn = (await sources.clip?.(id)) ?? null;
+  if (!drawn) throw new Error(MISSING_AREA_LAYER);
+  return drawn;
+}
 
 /** Runs `use` on what a shape or change looks at (`SampledJob`). */
 async function sampled<T>(
@@ -75,7 +90,11 @@ async function sampled<T>(
 ): Promise<T> {
   if (shape.own && sources.own) return use(sources.own);
   if (shape.under) return sources.under(shape.under, use);
-  const alone = shape.jobs ? await sources.layer(shape.jobs) : null;
+  const alone = shape.clip
+    ? await clipped(sources, shape.clip)
+    : shape.jobs
+      ? await sources.layer(shape.jobs)
+      : null;
   try {
     return await use(alone ?? picture);
   } finally {
@@ -301,7 +320,9 @@ async function shapeCanvas(
       return canvas;
     }
     case 'layer': {
-      const drawn = await sources.layer(shape.jobs);
+      const drawn = shape.clip
+        ? await clipped(sources, shape.clip)
+        : await sources.layer(shape.jobs);
       if (drawn) {
         context.drawImage(drawn, 0, 0, width, height);
         drawn.close();
@@ -390,9 +411,11 @@ async function modified(
 /**
  * An area as a live mask draws it: what its shapes look at is the masked
  * layer's own input, or, where they were sampled from the masked layer
- * itself (`from` its step, `self`), what that layer draws (`own`); any
- * other place they were sampled goes. A layer's shape (which needs that
- * layer drawn alone) is left out. Null when nothing is left of it.
+ * itself (`from` its step, `self`), what that layer draws (`own`), or from
+ * another layer, that layer drawn alone as the step carries it (`clip`:
+ * `layerReads` names it); a layer's shape is that layer drawn alone too.
+ * Where they were sampled in the photo's first steps (`upTo`) goes: they
+ * look at what is under the layer now. Null when it has no shapes.
  */
 export function liveAreaDraw(area: Area, self?: string): AreaDraw | null {
   const parts = area.parts.flatMap(({ op, shape }) => {
@@ -411,19 +434,23 @@ export function liveAreaDraw(area: Area, self?: string): AreaDraw | null {
   };
 }
 
-/** A shape or change without where it was sampled; `own` when that was the masked layer. */
+/**
+ * A shape or change without where it was sampled: `own` when that was the
+ * masked layer, `clip` when another.
+ */
 function unsampled<T extends object>(
   value: T,
   self: string | undefined,
-): Omit<T, 'from' | 'upTo'> & { own?: true } {
+): Omit<T, 'from' | 'upTo'> & { own?: true; clip?: string } {
   const { from, upTo: _upTo, ...rest } = value as T & Sampled;
-  return self !== undefined && from === self ? { ...rest, own: true } : rest;
+  if (!from) return rest;
+  return from === self ? { ...rest, own: true } : { ...rest, clip: from };
 }
 
 function liveShape(shape: AreaShape, self?: string): AreaShapeJob | null {
   switch (shape.kind) {
     case 'layer':
-      return null;
+      return { kind: 'layer', jobs: [], clip: shape.id };
     case 'area': {
       const area = liveAreaDraw(shape.area, self);
       return area ? { kind: 'area', area } : null;

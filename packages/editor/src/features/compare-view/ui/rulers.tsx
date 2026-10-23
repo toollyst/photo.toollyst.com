@@ -101,7 +101,7 @@ export function Rulers({
     <div
       aria-hidden="true"
       data-testid="rulers"
-      className="pointer-events-none absolute inset-0 z-10 font-mono text-[9px] text-muted-foreground select-none"
+      className="pointer-events-none absolute inset-0 z-10 font-mono text-(length:--text-tick) text-muted-foreground select-none"
     >
       <svg
         aria-hidden="true"

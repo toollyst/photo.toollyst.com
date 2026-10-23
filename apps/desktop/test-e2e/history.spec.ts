@@ -34,6 +34,20 @@ const fromSystem = (
 
 const home = (page: Page) => page.getByRole('region', { name: 'Home' });
 
+/** Go › Back and Forward's keys on the menu, and whether the menu takes them. */
+const menuKeys = (app: ElectronApplication) =>
+  app.evaluate(({ Menu }) =>
+    ['back', 'forward'].map((id) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById(id);
+      return item?.accelerator
+        ? {
+            accelerator: item.accelerator,
+            registered: item.registerAccelerator,
+          }
+        : {};
+    }),
+  );
+
 test('Back and Forward move between Home and a photo, from the menu, the mouse and the trackpad', async ({
   launch,
 }) => {
@@ -46,13 +60,17 @@ test('Back and Forward move between Home and a photo, from the menu, the mouse a
   await page.getByRole('button', { name: 'Toollyst Photo' }).click();
   await expect(home(page)).toBeVisible();
 
-  // The keys are the keymap's, shown on the menu.
-  const keys = await app.evaluate(({ Menu }) =>
-    ['back', 'forward'].map(
-      (id) => Menu.getApplicationMenu()?.getMenuItemById(id)?.accelerator,
-    ),
+  // The keys are the keymap's, and the window's, not the menu's: a text
+  // field has them too (RT-110). The menu shows them where it can do so
+  // without taking them (not on a Mac).
+  expect(await menuKeys(app)).toEqual(
+    process.platform === 'darwin'
+      ? [{}, {}]
+      : [
+          { accelerator: 'CommandOrControl+Left', registered: false },
+          { accelerator: 'CommandOrControl+Right', registered: false },
+        ],
   );
-  expect(keys).toEqual(['CommandOrControl+Left', 'CommandOrControl+Right']);
 
   // Home scrolled down, then a photo opened from it.
   const scroller = page.locator('.home-scroll');
@@ -111,12 +129,44 @@ test('Back and Forward are in Settings › Keys, and a new key goes on the menu'
   await expect(keys).toContainText('Forward⌘→');
   await keys.getByRole('button', { name: /^Back / }).click();
   await page.keyboard.press('Meta+Shift+B');
+  await expect(keys).toContainText('Back⇧⌘B');
+  if (process.platform !== 'darwin') {
+    await expect
+      .poll(async () => (await menuKeys(app))[0])
+      .toEqual({ accelerator: 'Shift+CommandOrControl+B', registered: false });
+  }
+});
+
+test('⌘← in a text field moves the caret and stays on the photo; outside one it goes Back (RT-110)', async ({
+  launch,
+}) => {
+  const { page } = await launch();
+  await openPhotos(page, [solidPhoto('first.png', 600, 300, BLUE)]);
+  await page
+    .getByRole('toolbar', { name: 'Tools' })
+    .getByRole('button', { name: 'Text', exact: true })
+    .click();
+  const field = page
+    .getByRole('toolbar', { name: 'Text' })
+    .getByRole('textbox', { name: 'Text' });
+  await field.fill('Hello there');
+  await field.press('End');
+  await field.press('ControlOrMeta+ArrowLeft');
+  // The line's start on a Mac, the word's on Windows and Linux.
   await expect
-    .poll(() =>
-      app.evaluate(
-        ({ Menu }) =>
-          Menu.getApplicationMenu()?.getMenuItemById('back')?.accelerator,
-      ),
-    )
-    .toBe('Shift+CommandOrControl+B');
+    .poll(() => field.evaluate((el: HTMLInputElement) => el.selectionStart))
+    .toBeLessThan('Hello there'.length);
+  await field.press('ControlOrMeta+ArrowRight');
+  await expect
+    .poll(() => field.evaluate((el: HTMLInputElement) => el.selectionStart))
+    .toBe('Hello there'.length);
+  await expect(photoName(page)).toHaveText('first.png');
+  await expect(home(page)).toBeHidden();
+
+  // Out of the field, the same key goes Back, and its pair Forward.
+  await field.blur();
+  await page.keyboard.press('ControlOrMeta+ArrowLeft');
+  await expect(home(page)).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+ArrowRight');
+  await expect(photoName(page)).toHaveText('first.png');
 });

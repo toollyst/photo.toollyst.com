@@ -72,37 +72,20 @@ describe('work records', () => {
     expect(readWorkRecord(JSON.parse(JSON.stringify(RECORD)))).toEqual(RECORD);
   });
 
+  it('keep which of a project file’s other photos theirs is (RT-72)', () => {
+    const inside = {
+      ...RECORD,
+      source: { ...RECORD.source, project: true, inProject: 'logo' },
+    };
+    expect(readWorkRecord(inside)?.source).toEqual(inside.source);
+  });
+
   it('keep a canvas made by the app, with no file to find', () => {
     const canvas = { ...RECORD, source: { kind: 'canvas', background: null } };
     expect(readWorkRecord(canvas)?.source).toEqual({
       kind: 'canvas',
       background: null,
     });
-  });
-
-  it('read the first version, which kept every asset with the work', () => {
-    const { linked: _, edited: __, info: ___, file: ____, ...first } = RECORD;
-    expect(readWorkRecord({ ...first, version: 1 })).toEqual({
-      ...RECORD,
-      linked: {},
-      edited: true,
-      info: NO_INFO,
-      file: null,
-    });
-  });
-
-  it('read the second, before anything was said about a work', () => {
-    const { edited: _, info: __, file: ___, ...second } = RECORD;
-    expect(readWorkRecord({ ...second, version: 2 })).toEqual({
-      ...RECORD,
-      edited: true,
-      info: NO_INFO,
-      file: null,
-    });
-    // Never changed after it was made: nothing done to it yet.
-    expect(
-      readWorkRecord({ ...second, version: 2, updatedAt: 100 })?.edited,
-    ).toBe(false);
   });
 
   it('keep only what a file’s metadata is', () => {
@@ -128,9 +111,10 @@ describe('work records', () => {
     ).toEqual(['a', 'b', 'c']);
   });
 
-  it('are skipped when damaged or from a newer version', () => {
+  it('are skipped when damaged or from another version', () => {
     expect(readWorkRecord(null)).toBeNull();
     expect(readWorkRecord({ ...RECORD, version: WORK_VERSION + 1 })).toBeNull();
+    expect(readWorkRecord({ ...RECORD, version: WORK_VERSION - 1 })).toBeNull();
     expect(readWorkRecord({ ...RECORD, id: 3 })).toBeNull();
     expect(readWorkRecord({ ...RECORD, source: { kind: 'copy' } })).toBeNull();
   });
