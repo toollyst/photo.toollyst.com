@@ -9,8 +9,11 @@ import { SELECTIVE_INKS, type selectiveColor } from './spec';
 
 /*
  * Worker only. Selective Color on the GPU (`adjust/selective-color.ts`'s
- * `selectiveColor`). An ink change never takes a channel past black or
+ * `selectiveColorOf`). An ink change never takes a channel past black or
  * white, as Photoshop's stops it there; light already past them stays.
+ * Past 0–1 the colors' weights are shared out to add up to 1, relative
+ * ink is none past white, and absolute ink takes the same share of light
+ * past white as of white (RT-132).
  */
 
 /** Table: per color (`SELECTIVE_COLORS`) cyan, magenta, yellow and black, −1–1. */
@@ -38,11 +41,16 @@ fn weight_of(color: u32, c: vec3f) -> f32 {
 }
 fn pixel(color: vec4f) -> vec4f {
   let c = color.rgb;
+  var total = 0.0;
+  for (var k = 0u; k < 9u; k++) { total += weight_of(k, c); }
+  // The weights add up to 1 within 0–1; past it, shared out so they still do.
+  let whole = max(1.0, total);
   var out = c;
-  // Ink is 1 − value: more cyan takes red away.
-  let scale = select(vec3f(1.0), 1.0 - c, values.relative > 0.5);
+  // Ink is 1 − value: more cyan takes red away. Relative: none past white.
+  // Absolute: its share of light past white as of white.
+  let scale = select(max(vec3f(1.0), c), max(vec3f(0.0), 1.0 - c), values.relative > 0.5);
   for (var k = 0u; k < 9u; k++) {
-    let amount = weight_of(k, c);
+    let amount = weight_of(k, c) / whole;
     if (amount == 0.0) { continue; }
     let ink = vec3f(table[k * 4u], table[k * 4u + 1u], table[k * 4u + 2u]);
     let black = table[k * 4u + 3u];
