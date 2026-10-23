@@ -1,15 +1,19 @@
+import { colorViewProgram, WARNING_GRAY } from '../../color/view';
 import type { LutTable } from '../../core/lut';
 import { assetTable } from '../../render/gpu/asset-tables';
+import { WGSL_COLOR_PROGRAM } from '../../render/gpu/color-program';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { lut } from './spec';
-import { lutTableOf } from './table';
+import { lutSourceOf } from './table';
 
 /*
  * Worker only. A LUT on the GPU (`core/lut.ts`'s `sampleLut`, as the
  * 8-bit `applyLut` reads it): the file's own table in floats, read between
  * its points, the color taken in the table's range (DOMAIN_MIN/MAX); past
- * it, the table's edge. Nothing rounded or clipped on the way out.
+ * it, the table's edge. Nothing rounded or clipped on the way out. A
+ * color view's asset (the proof, the gamut warning) is worked out for
+ * each pixel instead (`PROOF`, `GAMUT`).
  */
 
 const RANGE = ['r0', 'g0', 'b0', 'r1', 'g1', 'b1', 'size'];
@@ -48,6 +52,42 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
+/**
+ * The proof (`color/view.ts`): the color program worked out for each
+ * pixel, the profiles' own tables read as `colorTransform` reads them, so
+ * nothing stands between it and the exact proof but float rounding (a
+ * 65³ grid of results read between its points was 3.3 levels off at
+ * worst; the user, 2026-10-23). Colors past 0–1 take the edge, as the
+ * profiles do.
+ */
+const PROOF: PixelPass = {
+  name: 'proof',
+  values: [],
+  table: true,
+  code: /* wgsl */ `${WGSL_COLOR_PROGRAM}
+fn pixel(color: vec4f) -> vec4f {
+  return vec4f(run_program(clamp(color.rgb, vec3f(0.0), vec3f(1.0))).rgb, color.a);
+}
+`,
+};
+
+/**
+ * The gamut warning: each pixel's own distance (ΔE) from what prints,
+ * worked out for it, then gray at the limit or more and the pixel as it
+ * is below it: the edge as crisp as the pixels, never a table's blend.
+ */
+const GAMUT: PixelPass = {
+  name: 'gamut warning',
+  values: ['limit'],
+  table: true,
+  code: /* wgsl */ `${WGSL_COLOR_PROGRAM}
+fn pixel(color: vec4f) -> vec4f {
+  let d = run_program(clamp(color.rgb, vec3f(0.0), vec3f(1.0))).x;
+  return select(color, vec4f(vec3f(${WARNING_GRAY}), color.a), d >= values.limit);
+}
+`,
+};
+
 /** A 1D table's points, red's curve, then green's, then blue's (`curve_at`). */
 function curvesOf(table: LutTable): Float32Array {
   const { size, data } = table;
@@ -65,7 +105,20 @@ function curvesOf(table: LutTable): Float32Array {
  */
 const tableOn = (device: GPUDevice, asset: string) =>
   assetTable(device, asset, async () => {
-    const table = await lutTableOf(asset);
+    const source = await lutSourceOf(asset);
+    if (source.view) {
+      // A color view: its program goes up, once per settings (the asset
+      // is named by them), in place of a table.
+      const { program, limit } = colorViewProgram(source.view);
+      return {
+        table: program,
+        info: {
+          pass: limit === null ? PROOF : GAMUT,
+          values: { limit: limit ?? 0 } as Record<string, number>,
+        },
+      };
+    }
+    const { table } = source;
     return {
       table: table.dimensions === 3 ? table.data : curvesOf(table),
       info: {

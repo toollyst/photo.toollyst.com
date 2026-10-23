@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { distanceProgram, proofProgram } from '../../src/color/settings';
+import { colorViewAsset } from '../../src/color/view';
 import { type LutTable, lutAsset, lutFromFunction } from '../../src/core/lut';
 import { gpuLut } from '../../src/layers/lut/gpu';
 import { setAsset } from '../../src/render/assets';
@@ -20,6 +22,7 @@ const STORAGE_LIMIT = 1024 ** 3;
 function deviceOf(limit = STORAGE_LIMIT) {
   const uploads: number[] = [];
   const destroyed: number[] = [];
+  const shaders: string[] = [];
   let made = 0;
   const pass = {
     setPipeline() {},
@@ -48,7 +51,10 @@ function deviceOf(limit = STORAGE_LIMIT) {
         },
       };
     },
-    createShaderModule: () => ({}),
+    createShaderModule: ({ label }: GPUShaderModuleDescriptor) => {
+      shaders.push(label ?? '');
+      return {};
+    },
     createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
     createBindGroup: () => ({}),
     createCommandEncoder: () => ({
@@ -66,7 +72,7 @@ function deviceOf(limit = STORAGE_LIMIT) {
       submit() {},
     },
   } as unknown as GPUDevice;
-  return { device, uploads, destroyed };
+  return { device, uploads, destroyed, shaders };
 }
 
 const input: Picture = {
@@ -170,5 +176,26 @@ describe('a LUT on the GPU', () => {
       /too large for the GPU engine/,
     );
     expect(uploads).toHaveLength(0);
+  });
+
+  it('works a color view out per pixel, its program up once per settings', async () => {
+    // The proof and the gamut warning (the user, 2026-10-23): no grid of
+    // results, the profiles' steps for each pixel, kept as a LUT is.
+    const { device, uploads, shaders } = deviceOf();
+    const proof = colorViewAsset({}, 'colors');
+    // Settings that resolve the same are the same view.
+    expect(colorViewAsset({ intent: 'relative' }, 'colors').id).toBe(proof.id);
+    const gamut = colorViewAsset({}, 'gamut');
+    expect(gamut.id).not.toBe(proof.id);
+    for (const { id, blob } of [proof, gamut]) {
+      setAsset(id, blob);
+      ids.push(id);
+    }
+    await run(device, proof.id);
+    await run(device, proof.id);
+    await run(device, gamut.id);
+    await run(device, gamut.id);
+    expect(uploads).toEqual([proofProgram().length, distanceProgram().length]);
+    expect(shaders).toEqual(['proof', 'gamut warning']);
   });
 });

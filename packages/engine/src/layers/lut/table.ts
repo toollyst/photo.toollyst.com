@@ -1,3 +1,8 @@
+import {
+  type ColorView,
+  colorViewTable,
+  readColorView,
+} from '../../color/view';
 import { type LutTable, readLutFile } from '../../core/lut';
 import { assetBytes } from '../../render/assets';
 
@@ -5,19 +10,46 @@ import { assetBytes } from '../../render/assets';
  * Worker only. A LUT layer's table, read from its asset: kept for the
  * last few assets, since a slider drag re-renders often with the same one
  * and an asset never changes. Missing or unreadable is the step's error,
- * never a layer that passes the picture on unchanged.
+ * never a layer that passes the picture on unchanged. The asset may be a
+ * color view instead (the proof, the gamut warning: `color/view.ts`),
+ * which the GPU works out for each pixel and the 8-bit engine reads as a
+ * table.
  */
 
-const kept = new Map<string, LutTable>();
+/** What a LUT layer's asset holds: a table, or a color view. */
+export type LutSource =
+  | { table: LutTable; view?: undefined }
+  | { view: ColorView; table?: undefined };
 
-export async function lutTableOf(asset: string): Promise<LutTable> {
-  const known = kept.get(asset);
+const sources = new Map<string, LutSource>();
+
+export async function lutSourceOf(asset: string): Promise<LutSource> {
+  const known = sources.get(asset);
   if (known) return known;
   const bytes = await assetBytes(asset);
   if (!bytes) throw new Error('This LUT’s table is missing.');
   const table = readLutFile(bytes);
-  if (!table) throw new Error('This LUT’s table can’t be read.');
-  if (kept.size >= 2) kept.delete(kept.keys().next().value ?? '');
-  kept.set(asset, table);
+  const view = table ? null : readColorView(bytes);
+  if (!table && !view) throw new Error('This LUT’s table can’t be read.');
+  const source: LutSource = table ? { table } : { view: view as ColorView };
+  if (sources.size >= 2) sources.delete(sources.keys().next().value ?? '');
+  sources.set(asset, source);
+  return source;
+}
+
+const viewTables = new Map<string, LutTable>();
+
+/** The table the 8-bit engine reads for a LUT layer's asset. */
+export async function lutTableOf(asset: string): Promise<LutTable> {
+  const source = await lutSourceOf(asset);
+  if (source.table) return source.table;
+  let table = viewTables.get(asset);
+  if (!table) {
+    table = colorViewTable(source.view);
+    if (viewTables.size >= 2) {
+      viewTables.delete(viewTables.keys().next().value ?? '');
+    }
+    viewTables.set(asset, table);
+  }
   return table;
 }
