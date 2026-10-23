@@ -14,6 +14,16 @@ export type GpuContext = {
   scale: number;
   /** Tells the user what a slow layer is doing. */
   status: (message: string) => void;
+  /**
+   * The latest result of another photo in the workspace, or null
+   * (`RenderContext.photo`). The caller keeps it: a layer only reads it.
+   */
+  photo: (photoId: string) => Picture | null;
+  /**
+   * On a layer (board), the picture under the layer; null elsewhere
+   * (`RenderContext.under`).
+   */
+  under: Picture | null;
 };
 
 export type GpuRenderer<S extends PropSchema> = (

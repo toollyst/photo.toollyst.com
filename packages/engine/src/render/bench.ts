@@ -134,6 +134,9 @@ const gpuContext = (device: GPUDevice): GpuContext => ({
   device,
   scale: 1,
   status: () => {},
+  // As `canvasStep`'s: no other photos, nothing under the layer.
+  photo: () => null,
+  under: null,
 });
 
 export async function benchLayer(
@@ -193,16 +196,28 @@ export async function parityLayer(
   if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
   const bitmap = pictureOf(width, height);
   const done = await canvasStep(kind, bitmap);
-  const [, context] = createCanvas(width, height);
+  // A layer that changes the size is read at its own.
+  const made = { width: done.bitmap.width, height: done.bitmap.height };
+  const [, context] = createCanvas(made.width, made.height);
   context.drawImage(done.bitmap, 0, 0);
   if (done.bitmap !== bitmap) done.bitmap.close();
-  const bytes = context.getImageData(0, 0, width, height).data;
+  const bytes = context.getImageData(0, 0, made.width, made.height).data;
   const device = await gpuDevice();
   const input = pictureOfBitmap(device, bitmap);
-  const output = await layer(input, gpuContext(device));
+  // A step that fails shows its input (`computeStep`): with nothing to
+  // work from (another photo, a model) both engines do.
+  const output = done.error
+    ? await Promise.resolve(layer(input, gpuContext(device))).catch(() => input)
+    : await layer(input, gpuContext(device));
+  const size = { width: output.width, height: output.height };
   const floats = await floatsOf(device, output);
   if (output !== input) closePicture(device, output);
   closePicture(device, input);
+  if (size.width !== made.width || size.height !== made.height) {
+    throw new Error(
+      `"${kind}" makes ${size.width}×${size.height} on the GPU, ${made.width}×${made.height} in 8 bits.`,
+    );
+  }
   let max = 0;
   let sum = 0;
   let over = 0;
@@ -439,7 +454,6 @@ async function exactLayers(
   const bitmap = pictureOf(width, height);
   const input = pictureOfBitmap(device, bitmap);
   const source = await floatsOf(device, input);
-  const [, context] = createCanvas(width, height);
   const out: Record<string, number> = {};
   try {
     for (const [kind, { cases, color }] of Object.entries(EXACT)) {
@@ -459,7 +473,8 @@ async function exactLayers(
         out[`${kind} ${n}`] = farthest(floats, exact);
       }
     }
-    for (const [kind, { cases, picture }] of Object.entries(EXACT_PICTURES)) {
+    const pictures = EXACT_PICTURES;
+    for (const [kind, { cases, picture }] of Object.entries(pictures)) {
       for (const [n, given] of cases.entries()) {
         const props = propsWith(kind, given);
         const layer = gpuLayer(kind, props);
@@ -468,15 +483,21 @@ async function exactLayers(
         const floats = await floatsOf(device, output);
         if (output !== input) closePicture(device, output);
         const exact = picture(props, source, width, height);
-        out[`${kind} ${n}`] = farthest(floats, exact);
+        out[`${kind} ${n}`] =
+          floats.length === exact.length ? farthest(floats, exact) : Number.NaN;
         const done = await canvasStep(kind, bitmap, props);
-        context.clearRect(0, 0, width, height);
-        context.drawImage(done.bitmap, 0, 0);
-        if (done.bitmap !== bitmap) done.bitmap.close();
-        out[`8-bit ${kind} ${n}`] = apart(
-          context.getImageData(0, 0, width, height).data,
-          exact,
+        // A layer that changes the size reads back at its own.
+        const [, made] = createCanvas(done.bitmap.width, done.bitmap.height);
+        made.drawImage(done.bitmap, 0, 0);
+        const { data } = made.getImageData(
+          0,
+          0,
+          made.canvas.width,
+          made.canvas.height,
         );
+        if (done.bitmap !== bitmap) done.bitmap.close();
+        out[`8-bit ${kind} ${n}`] =
+          data.length === exact.length ? apart(data, exact) : Number.NaN;
       }
     }
   } finally {
