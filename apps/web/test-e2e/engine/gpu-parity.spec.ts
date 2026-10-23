@@ -16,7 +16,17 @@ type Parity = {
   /** Pixels the GPU keeps past sRGB, where the 8-bit one clips: not compared. */
   outside?: number;
   error?: string;
+  /** Both engines failed alike: nothing was compared. */
+  untested?: string;
+  /** The same as a preview: half the size at scale 0.5. */
+  half?: { max: number; mean: number; over: number; outside?: number };
 };
+
+/**
+ * Layers the bench can't give what they need, so both engines fail alike
+ * and nothing is compared: why. Every other layer must compare.
+ */
+const UNTESTED: Record<string, string> = {};
 
 /**
  * Layers whose 8-bit result is wrong, so the GPU one differs from it on
@@ -61,7 +71,8 @@ type Hook = {
 test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  // Each layer twice: at full size and as a preview.
+  test.setTimeout(240_000);
   await start(page);
   const results = await page.evaluate(async () => {
     const hook = (window as unknown as Hook).__photoE2E;
@@ -85,16 +96,22 @@ test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
         result.mean,
         result.over,
         result.outside,
-        result.error,
+        result.half?.max,
+        result.error ?? result.untested,
       ]),
     ),
   );
   for (const [kind, result] of ported) {
     expect.soft(result.error, kind).toBeUndefined();
+    // Both failing alike is not a match (RT-105).
+    if (!UNTESTED[kind]) expect.soft(result.untested, kind).toBeUndefined();
     if (OLD_IS_WRONG[kind]) continue;
     expect.soft(result.max, kind).toBeLessThanOrEqual(1);
     // Most of the picture is still compared.
     expect.soft(result.outside ?? 0, kind).toBeLessThan(0.5);
+    // A preview (scale 0.5) matches too.
+    expect.soft(result.half?.max, `${kind} at half`).toBeLessThanOrEqual(1);
+    expect.soft(result.half?.outside ?? 0, kind).toBeLessThan(0.5);
   }
 });
 
@@ -157,6 +174,27 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
       kind,
     ).toBeGreaterThan(1);
   }
+  // So does every layer checked exactly (RT-105): liquify, puppet,
+  // perspective warp … with real strokes, pins and planes.
+  const settings = new Map<string, number>();
+  for (const key of Object.keys(apart)) {
+    const kind = key.match(/^(?!8-bit )(.+) \d+$/)?.[1];
+    if (kind) settings.set(kind, (settings.get(kind) ?? 0) + 1);
+  }
+  for (const [kind, count] of settings) {
+    expect.soft(count, kind).toBeGreaterThan(1);
+  }
+  // Each branch the GPU takes has its exact case (RT-104): Fill and crop
+  // and Fit with padding, Upright measured, corners filled, a collage and
+  // a Displace of two photos.
+  expect.soft(settings.get('resize') ?? 0).toBeGreaterThanOrEqual(10);
+  expect.soft(settings.get('lens-correction') ?? 0).toBeGreaterThanOrEqual(7);
+  expect.soft(settings.get('transform') ?? 0).toBeGreaterThanOrEqual(6);
+  expect.soft(settings.get('collage') ?? 0).toBeGreaterThanOrEqual(4);
+  expect.soft(settings.get('displace') ?? 0).toBeGreaterThanOrEqual(4);
+  // Trim after a Resize finds the same box on floats (RT-106).
+  expect(apart['trim after resize']).toBeDefined();
+  expect(apart['trim after resize, one side']).toBeDefined();
   // The 8-bit results (`8-bit …`) are only reported: how far off they are.
   for (const [layer, levels] of Object.entries(apart)) {
     if (layer.startsWith('8-bit ')) continue;
