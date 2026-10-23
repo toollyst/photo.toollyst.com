@@ -10,7 +10,11 @@ import { newPicture, type Picture } from './picture';
  * shader and device.
  */
 
-/** sRGB's curve both ways, extended: odd around 0, so out-of-gamut values keep their sign. */
+/**
+ * sRGB's curve both ways, extended: odd around 0, so out-of-gamut values
+ * keep their sign. And brightness two ways: Rec. 709 luma (`luma_of`) and
+ * Photoshop's gray (`gray601_of`, `adjust/tones.ts`).
+ */
 export const WGSL_COLOR = /* wgsl */ `
 fn linear_of(v: f32) -> f32 {
   let a = abs(v);
@@ -25,12 +29,22 @@ fn encoded_of(l: f32) -> f32 {
 fn signed_pow(v: f32, p: f32) -> f32 {
   return sign(v) * pow(abs(v), p);
 }
+fn luma_of(c: vec3f) -> f32 {
+  return dot(c, vec3f(0.2126, 0.7152, 0.0722));
+}
+fn gray601_of(c: vec3f) -> f32 {
+  return dot(c, vec3f(0.299, 0.587, 0.114));
+}
 `;
 
 /**
  * A curve sampled evenly over 0–1, `count` values from `start` in
  * `table`, read between samples; beyond 0–1 it carries on along its end
  * segments, so values brighter than white keep going instead of clipping.
+ * `lut3_at` reads a color table (`size` points per axis, RGB, red
+ * fastest, as `core/lut.ts` keeps them) from `start`, blending the 8
+ * points around the color as `applyLut` does; the table is defined over
+ * 0–1, so colors past it take its edge.
  */
 const WGSL_TABLE = /* wgsl */ `
 @group(0) @binding(3) var<storage, read> table: array<f32>;
@@ -42,6 +56,23 @@ fn curve_at(v: f32, start: u32, count: u32) -> f32 {
   let b = table[start + i + 1u];
   return a + (b - a) * (at - f32(i));
 }
+fn lut3_point(at: u32) -> vec3f {
+  return vec3f(table[at], table[at + 1u], table[at + 2u]);
+}
+fn lut3_at(c: vec3f, start: u32, size: u32) -> vec3f {
+  let last = f32(size - 1u);
+  let x = clamp(c, vec3f(0.0), vec3f(1.0)) * last;
+  let i = min(floor(x), vec3f(last - 1.0));
+  let f = x - i;
+  let g = size * 3u;
+  let b = size * size * 3u;
+  let o = start + (u32(i.b) * size * size + u32(i.g) * size + u32(i.r)) * 3u;
+  let c00 = mix(lut3_point(o), lut3_point(o + 3u), f.r);
+  let c10 = mix(lut3_point(o + g), lut3_point(o + g + 3u), f.r);
+  let c01 = mix(lut3_point(o + b), lut3_point(o + b + 3u), f.r);
+  let c11 = mix(lut3_point(o + b + g), lut3_point(o + b + g + 3u), f.r);
+  return mix(mix(c00, c10, f.g), mix(c01, c11, f.g), f.b);
+}
 `;
 
 export type PixelPass = {
@@ -51,7 +82,7 @@ export type PixelPass = {
   values: readonly string[];
   /** WGSL: helpers and `fn pixel(color: vec4f) -> vec4f`. */
   code: string;
-  /** Reads `table` (an array of f32 given with each run) through `curve_at`. */
+  /** Reads `table` (an array of f32 given with each run) through `curve_at` or `lut3_at`. */
   table?: boolean;
 };
 
@@ -75,6 +106,8 @@ ${pass.table ? WGSL_TABLE : ''}
 ${pass.code}
 @compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
 fn main(@builtin(global_invocation_id) id: vec3u) {
+  // Keeps \`values\` in the layout when a pass reads none of them.
+  _ = values;
   let size = textureDimensions(input);
   if (id.x >= size.x || id.y >= size.y) { return; }
   textureStore(output, id.xy, pixel(textureLoad(input, id.xy, 0)));

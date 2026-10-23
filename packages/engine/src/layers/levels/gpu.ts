@@ -1,0 +1,85 @@
+import { isNeutralLevels, levelsBounds } from '../../adjust/levels';
+import { type CountPass, runCountPass } from '../../render/gpu/count';
+import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
+import type { GpuRenderer } from '../../render/gpu/renderer';
+import type { levels } from './spec';
+
+/*
+ * Worker only. Levels on the GPU (`adjust/levels.ts`): automatic levels
+ * count the picture's 8-bit levels on the GPU as the 8-bit engine counts
+ * them, then every channel goes through its levels in floats.
+ */
+
+/** Red, green, blue and luma (`lumaLevel`) levels, 256 bins each. */
+const HISTOGRAMS: CountPass = {
+  name: 'levels histograms',
+  bins: 4 * 256,
+  code: /* wgsl */ `
+fn count(color: vec4f) {
+  let r = byte_of(color.r);
+  let g = byte_of(color.g);
+  let b = byte_of(color.b);
+  tally(r);
+  tally(256u + g);
+  tally(512u + b);
+  // lumaLevel: in whole numbers.
+  tally(768u + (2126u * r + 7152u * g + 722u * b) / 10000u);
+}
+`,
+};
+
+/** Mirrors `levelOf`, levels as 0–1. */
+const LEVELS: PixelPass = {
+  name: 'levels',
+  values: [
+    'from0',
+    'to0',
+    'from1',
+    'to1',
+    'from2',
+    'to2',
+    'low',
+    'high',
+    'power',
+  ],
+  code: /* wgsl */ `
+fn level(v: f32, black: f32, white: f32) -> f32 {
+  let t = clamp((v - black) / (white - black), 0.0, 1.0);
+  return values.low + (values.high - values.low) * pow(t, values.power);
+}
+fn pixel(color: vec4f) -> vec4f {
+  return vec4f(
+    level(color.r, values.from0, values.to0),
+    level(color.g, values.from1, values.to1),
+    level(color.b, values.from2, values.to2),
+    color.a,
+  );
+}
+`,
+};
+
+export const gpuLevels: GpuRenderer<typeof levels.props> = async (
+  input,
+  props,
+  { device },
+) => {
+  let histograms: Uint32Array[] | null = null;
+  if (props.auto) {
+    const counts = await runCountPass(device, HISTOGRAMS, input);
+    histograms = [0, 1, 2, 3].map((c) =>
+      counts.subarray(c * 256, c * 256 + 256),
+    );
+  }
+  const bounds = levelsBounds(props, histograms, input.width * input.height);
+  if (isNeutralLevels(bounds, props)) return input;
+  const values: Record<string, number> = {
+    low: props.outputBlack / 255,
+    high: props.outputWhite / 255,
+    power: 1 / props.gamma,
+  };
+  bounds.forEach(([from, to], c) => {
+    values[`from${c}`] = from / 255;
+    values[`to${c}`] = to / 255;
+  });
+  return runPixelPass(device, LEVELS, input, values);
+};

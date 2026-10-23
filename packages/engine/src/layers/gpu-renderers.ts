@@ -1,7 +1,9 @@
 import type { GpuRenderer } from '../render/gpu/renderer';
 import type { PropSchema } from '../schema';
 import type { LayerKind } from '.';
+import { gpuCurve } from './curve/gpu';
 import { gpuExposure } from './exposure/gpu';
+import { gpuLevels } from './levels/gpu';
 
 /*
  * Worker only. The layers the GPU engine computes so far. When every kind
@@ -10,5 +12,7 @@ import { gpuExposure } from './exposure/gpu';
  */
 export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
   {
+    curve: gpuCurve as GpuRenderer<PropSchema>,
     exposure: gpuExposure as GpuRenderer<PropSchema>,
+    levels: gpuLevels as GpuRenderer<PropSchema>,
   };

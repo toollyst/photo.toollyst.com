@@ -130,8 +130,15 @@ export type ParametricCurve = {
   splits: readonly [number, number, number];
 };
 
-/** The parametric curve as a lookup table from 0–255 to 0–255. */
-export function parametricTable(curve: ParametricCurve): Uint8ClampedArray {
+/**
+ * The parametric curve at `count` even steps over 0–1, unrounded. Each
+ * sample is held at least as high as the one before, so the curve never
+ * turns back.
+ */
+export function parametricSamples(
+  curve: ParametricCurve,
+  count: number,
+): Float64Array {
   const [a, b, c] = [...curve.splits]
     .map((s) => clamp(s / 100, 0.05, 0.95))
     .sort((x, y) => x - y);
@@ -141,10 +148,10 @@ export function parametricTable(curve: ParametricCurve): Uint8ClampedArray {
     [b, c, curve.lights],
     [c, 1, curve.highlights],
   ];
-  const table = new Uint8ClampedArray(256);
+  const samples = new Float64Array(count);
   let last = 0;
-  for (let v = 0; v < 256; v++) {
-    const x = v / 255;
+  for (let i = 0; i < count; i++) {
+    const x = i / (count - 1);
     let shift = 0;
     for (const [from, to, amount] of regions) {
       if (!amount) continue;
@@ -159,7 +166,18 @@ export function parametricTable(curve: ParametricCurve): Uint8ClampedArray {
     // Ends stay: the shift fades to nothing at black and white.
     const y = clamp(x + shift * Math.sqrt(Math.sin(Math.PI * x)), 0, 1);
     last = Math.max(last, y);
-    table[v] = Math.round(last * 255);
+    samples[i] = last;
   }
-  return table;
+  return samples;
 }
+
+/** The parametric curve as a lookup table from 0–255 to 0–255. */
+export function parametricTable(curve: ParametricCurve): Uint8ClampedArray {
+  return Uint8ClampedArray.from(parametricSamples(curve, 256), (y) =>
+    Math.round(y * 255),
+  );
+}
+
+/** Whether the parametric curve's sliders are all at 0. */
+export const isFlatParametric = (curve: ParametricCurve) =>
+  !curve.shadows && !curve.darks && !curve.lights && !curve.highlights;
