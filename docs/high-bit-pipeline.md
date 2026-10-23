@@ -84,6 +84,7 @@
   | GPU 엔진의 그림 한 변 | 한 변 300,000 px(PSB) | **타일이 올 때까지** GPU 텍스처 한 변(`maxTextureDimension2D`, 이 Mac 16384 px). 넘는 그림(6000 px를 400%로 키우기 등)은 만들기 전에 "too large for the GPU engine yet" 오류로 단계에 보임(전에는 GPU가 거절한 텍스처가 로그만 남기고 투명하게 읽힘, RT-107). 16384는 우리 한계가 아니고 타일(G11)이 목표 | `render/gpu/picture.ts` `newPicture` |
   | 비트 수 | 8·16·32 | 8 | 이 계획 |
   | LUT 격자 | 256³(Adobe의 .cube) | 고침: 파일의 것, 256³까지, float32(1D는 65536점까지). 0–1 밖의 값과 DOMAIN_MIN/MAX 그대로, 단계는 표를 에셋으로 가리킴(전에는 17³ 바이트로 다시 샘플링해 잘림, RT-97). GPU는 표를 저장 버퍼 한 번에 올리므로 256³(약 200 MB)은 장치의 `maxStorageBufferBindingSize`를 넘으면 오류로 단계에 보임. **표는 GPU에 한 번 올려 두고 다시 씀**(사용자, 2026-10-23): 에셋 id(내용으로 지은 이름이라 같은 id는 같은 표)마다 장치마다 저장 버퍼 하나(`render/gpu/asset-tables.ts`의 `assetTable`), 에셋이 빠지거나 바뀔 때(`setAsset`)·장치를 잃을 때 놓고, 렌더 캐시의 메모리 예산(`cache.ts`의 `trim`, 따로 두지 않음)이 넘치면 오래 안 쓴 것부터 놓아 다음에 다시 올림 | 엔진 `core/lut.ts` `MAX_LUT_3D`, `layers/lut/` |
+  | 메모리와 스크래치 디스크 | 포토샵: RAM의 70%(설정) + 스크래치 디스크 | **정함**(사용자, 2026-10-24: "포토샵처럼 RAM 70% + 디스크", RT-126). 전에는 예산이 둘이었음: 렌더 캐시는 8비트 때의 `min(1 GB, max(192 MB, GB × 128 MB))`(24 MP float 그림 두 장, 100 MP 하나(1.6 GB)는 혼자 넘음)이고, GPU 풀은 그 밖에 1 GiB를 따로 두고 비우지 않음. 이제 **예산 하나**: 기기 RAM의 70%(`memory-budget.ts`의 `memoryBudgetOf`, 비율은 설정 `toollyst:memory-percent`, 기본 70, 화면은 설정을 만들 때)에 렌더 캐시의 픽셀, GPU 풀(`gpu/picture.ts`, 따로 둔 상한 없음), GPU 표(`gpu/asset-tables.ts`)가 함께 들어감(`cache.ts`의 `trim`). 넘치면 풀 → 표 → 풀어 둔 에셋 → 오래 안 쓴 픽셀 순으로 비우고, 픽셀(원본의 디코드와 단계의 결과)은 버리지 않고 **스크래치 디스크**에 써 두었다가 필요하면 다시 읽음(다시 계산하지 않음). RAM은 플랫폼의 `Machine.memory`(desktop은 main의 `os.totalmem()`을 다리로, 웹은 `navigator.deviceMemory`(브라우저가 8 GB로 막음), 모르면 전처럼 폰 2 GB·그 밖 8 GB로 봄). 스크래치는 앱의 폴더(`Machine.scratch`: 창의 private file system의 `scratch`, desktop은 Electron이 앱 데이터 폴더에 둠)를 에디터가 엔진에 넘기고, 렌더 워커가 sync access handle로 바로 씀(`render/scratch.ts`, IPC·복사 없음). 형식은 머리말·압축 없는 날 바이트 한 그림 한 파일(지금은 캐시가 쥔 8비트 RGBA, 캐시가 GPU 그림을 쥐면(P7) 32비트 float 그대로; 시험은 float를 비트까지 같게 돌려받음). 워커가 시작할 때와 사진을 닫을 때·단계가 바뀔 때 지우고, 사람의 파일의 사본이 아니라 캐시임. 크기는 빈 디스크에서 여유(4 GiB와 10% 중 큰 것)를 뺀 만큼(`roomOnDisk`, 플랫폼의 `Machine.freeDisk`: desktop은 데이터 폴더의 `statfs`, 웹은 저장소 추정의 quota − usage), 자리가 없거나 쓰기가 실패하면 전처럼 놓고 다시 계산. 이 Mac의 디스크로 384 MB(24 MP float 한 장) 쓰기 약 0.4초·읽기 약 0.17초(Node `fs`로 잰 날 디스크, 앱의 OPFS는 E2E에서 잴 것) | 엔진 `render/cache.ts`·`render/scratch.ts`·`render/memory-budget.ts`, 플랫폼 `Machine` |
   | 되돌리기 | 1000단계(설정) | 고침: 1000. 단계마다 바뀐 부분만 새로 두고 나머지는 앞 단계와 나눠 씀(무거운 디자인 1000단계가 통째 사본 약 360 MB 대신 약 4.3 MB) | `editor`의 `entities/photo/model/store.ts` `UNDO_LIMIT`, `entities/photo/lib/share.ts` |
   | 대지 | 1000개 | 고침: 1000. 줄이 차면 다음 줄에 이어 놓음(전에는 한 줄이 찬 뒤 쪽마다 새 줄이라 수백 개에서 막힘) | 엔진 `layers/artboards/spec.ts` `MAX_ARTBOARDS`, `doc`의 `artboards.ts` |
   | 브러시 지름 | 1–5000 px | 고침: 짧은 변의 0.0001–500,000%(300,000 px 사진에서도 0.3 px, 1 px 사진에서도 5000 px). 저장한 값은 그대로 | 엔진 `core/stroke.ts` `STROKE_SIZE` |
@@ -170,7 +171,7 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
 | G9 | **색역 보존**: P3·Adobe RGB·ProPhoto 파일과 RAW의 sRGB 밖 색이 열고, 보정하고, 같은 색역으로 내보낸 뒤에도 남음(ΔE 1 이하) | 엔진 E2E(ICC가 든 시험 그림) |
 | G10 | **벡터 정확도**: 위의 깨지는 경우 모음이 모두 올바른 윤곽(넓이·점 수·위상)을 냄 | 엔진·`doc` Vitest와 엔진 E2E |
 | G11 | **한계**: 300,000 px 한 변의 문서를 만들고 편집·저장(프로젝트 .toollyst)·다시 열기가 됨, 문서마다 포토샵의 한계 목록을 시험 하나씩 | 엔진 E2E(큰 문서는 빈 캔버스와 조각 편집으로) |
-| G8 | **버팀**: 장치를 잃어도 다시 그림, 메모리 예산을 넘는 큰 사진·많은 사진도 동작, SwiftShader에서 같은 결과(1/4096 안) | 엔진 E2E(장치를 일부러 잃게 함), 어댑터 둘로 같은 시험 |
+| G8 | **버팀**: 장치를 잃어도 다시 그림, 메모리 예산(RAM의 70%, 렌더 캐시·GPU 풀·표를 함께, §3)을 넘는 큰 사진·많은 사진도 동작하고 넘친 픽셀은 스크래치 디스크에서 다시 계산 없이 같은 값으로 돌아옴, SwiftShader에서 같은 결과(1/4096 안) | 엔진 E2E(장치를 일부러 잃게 함, 예산을 작게 두고 여러 사진), 어댑터 둘로 같은 시험. Vitest(`test/render/cache-memory.test.ts`·`scratch.test.ts`·`memory-budget.test.ts`): 풀이 예산에 들고 가장 먼저 비워짐, 넘친 픽셀이 스크래치로 가서 비트까지 같게 돌아오고 다시 계산되지 않음, 예산은 주어진 RAM의 70%, 스크래치는 시작할 때와 사진을 닫을 때 비워짐 |
 
 ## 5. 단계
 
@@ -194,7 +195,7 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
      - 마스크(`gpu/mask.ts`의 `gpuMaskOf`·`keepInsidePicture`): 모양(사각형·타원·경로·브러시·피사체·영역)은 같은 캔버스 코드(`maskShape`)로 그려 올리고, 선형 그라디언트·부드러운 가장자리·뒤집기·클리핑 레이어의 밝기·늘린 픽셀 마스크는 float로. 옛 코드에 마스크 밀도는 없습니다.
      - 섞기(`gpu/blend.ts`의 `mixedPictures`·`knockedOutPicture`), blend-if(`gpu/blend-if.ts`), 색 오염 제거(`gpu/decontaminate.ts`: 손 닿는 거리마다 흐리고 가장 넓은 것부터 깔아 가장 가까운 것이 남음).
    - 이어서 만들 부품: 리샘플의 나머지(미리보기 사본, 썸네일: `mappedPicture`를 씀), 판의 빈 버퍼(지워진 그림), 화면으로 보내는 프레임(WebGPU 캔버스에서 `transferToImageBitmap`, CPU로 읽지 않음), 읽어 오기(`floatsOf` → 디더링 → 인코더, `check`·`sample`).
-   - 메모리 예산: 텍스처의 실제 바이트로 재고 오래 안 쓴 것부터 비움(`cache.ts`의 규칙 그대로).
+   - 메모리 예산: 텍스처의 실제 바이트로 재고 오래 안 쓴 것부터 비움(`cache.ts`의 규칙 그대로). 예산은 하나이고 RAM의 70%, 넘친 픽셀은 스크래치 디스크로(§3의 메모리 줄, RT-126): 됨(지금 캐시가 쥔 8비트 비트맵과 GPU 풀·표). P7에서 캐시가 `Picture`를 쥐면 스크래치에 쓰고 읽는 코덱(`cache.ts`의 `PixelCodec`)만 `floatsOf`·`pictureOfFloats`로 바꿈.
 3. **P2 들어오는 길**
    - 8비트 파일은 브라우저 디코드 → float로 올립니다.
    - 16비트 PNG(inflate는 `DecompressionStream`), TIFF 16·32, PSD 16·32는 직접 읽습니다.
@@ -252,7 +253,7 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
 ## 6. 위험
 
 - **메모리**
-  - 24 MP 한 장의 32비트 텍스처는 384 MB이고, 지금 8비트(96 MB)의 네 배입니다. 캐시는 예산을 넘으면 비우고 다시 계산하므로 동작은 같지만, 메모리가 적은 Mac(8 GB)에서는 다시 계산이 잦아집니다.
+  - 24 MP 한 장의 32비트 텍스처는 384 MB이고, 지금 8비트(96 MB)의 네 배입니다. 예산(RAM의 70%)을 넘은 픽셀은 스크래치 디스크로 가서 다시 계산 대신 읽어 오지만(§3), 메모리가 적은 Mac(8 GB)에서는 디스크를 오가는 일이 잦아집니다.
   - 그래서 모든 단계를 캐시하지 않고, 바뀔 만한 단계(고르고 있는 레이어 바로 아래)와 결과만 캐시합니다. GPU는 다시 계산이 빠르므로 이것으로 충분한지 G5·G8이 잽니다.
 - **GPU마다 조금 다른 결과**: 시험은 정확히 같은 값이 아니라 허용 오차(1/4096)로 봅니다.
 - **크기**: 텍스처 한 변이 16384라 그보다 큰 문서는 타일로 계산하고, 메모리에 들지 않는 문서는 타일을 디스크로 내보냅니다(§3, G11). 타일 경계에서 블러·왜곡처럼 이웃 픽셀을 읽는 레이어는 여유 테두리(apron)를 두고 계산해 이음매가 없어야 합니다(G3·G11이 큰 문서에서도 봄).
