@@ -35,6 +35,7 @@ import { gpuPhotoFilter } from './photo-filter/gpu';
 import { gpuPixelate } from './pixelate/gpu';
 import { gpuPosterize } from './posterize/gpu';
 import { gpuPresence } from './presence/gpu';
+import { gpuPuppet } from './puppet/gpu';
 import { gpuSelectiveColor } from './selective-color/gpu';
 import { gpuSharpen } from './sharpen/gpu';
 import { gpuShear } from './shear/gpu';
@@ -87,6 +88,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     pixelate: gpuPixelate as GpuRenderer<PropSchema>,
     posterize: gpuPosterize as GpuRenderer<PropSchema>,
     presence: gpuPresence as GpuRenderer<PropSchema>,
+    puppet: gpuPuppet as GpuRenderer<PropSchema>,
     'selective-color': gpuSelectiveColor as GpuRenderer<PropSchema>,
     sharpen: gpuSharpen as GpuRenderer<PropSchema>,
     shear: gpuShear as GpuRenderer<PropSchema>,
