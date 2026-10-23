@@ -6,6 +6,7 @@ import {
   editStepProps,
   fontFileOf,
   fontFilesOf,
+  type PhotoDocument,
   readDocument,
   removeFontFile,
   savedDocument,
@@ -37,10 +38,61 @@ describe('font files', () => {
     ]);
     if (!other) throw new Error('not changed');
     const unused = after(texted.photo, other);
-    expect(documentAssets(unused)).toEqual([]);
+    // No text is set in it, but the photo holds it: the work keeps it.
+    expect(documentAssets(unused)).toEqual(['face']);
     const removed = removeFontFile(unused, 'face');
     expect(removed && fontFilesOf(after(unused, removed))).toEqual([]);
     expect(removeFontFile(unused, 'none')).toBeNull();
+  });
+
+  test('a document keeps the pixels and fonts its library and comps use, not only its layers’ (RT-60)', () => {
+    const styled: PhotoDocument = {
+      ...EMPTY,
+      library: {
+        fonts: [{ id: 'held', name: 'Held', family: 'Held', style: '' }],
+        characterStyles: [
+          { id: 'c', name: 'Brand', style: { font: 'a:styled' } },
+        ],
+        graphicStyles: [
+          {
+            id: 'g',
+            name: 'Tiles',
+            style: {
+              fillStyle: 'pattern',
+              fillPattern: 'image',
+              fillPatternImage: 'tile',
+            },
+          },
+        ],
+      },
+      comps: [
+        {
+          id: 'comp',
+          name: 'Other look',
+          uses: { visibility: true, position: true, appearance: true },
+          visibility: {},
+          position: {},
+          appearance: { s: { font: 'a:comp-font' } },
+        },
+      ],
+    };
+    expect(documentAssets(styled).sort()).toEqual([
+      'comp-font',
+      'held',
+      'styled',
+      'tile',
+    ]);
+    // Held and set nowhere: it can go.
+    expect(removeFontFile(styled, 'held')).not.toBeNull();
+    // A character style is set in it: it stays.
+    const inStyle = {
+      ...styled,
+      library: {
+        ...styled.library,
+        fonts: [{ id: 'styled', name: 'S', family: 'S', style: '' }],
+      },
+    };
+    expect(removeFontFile(inStyle, 'styled')).toBeNull();
   });
 
   test('travel with the document', () => {
