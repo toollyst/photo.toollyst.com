@@ -2,9 +2,11 @@
 // "연결과 승인"). Pairing an agent makes a token, shown once in the line the
 // person pastes into the agent; only its hash is kept. Each pairing carries
 // how much that agent may do (its mode), changed or removed at any time.
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 import type { Mode } from '@photo/director-mcp';
+
+import { keyIdOf, proofOf, tokenHashOf } from './proof';
 
 export type Pairing = {
   id: string;
@@ -33,14 +35,19 @@ export type Pairings = {
   remove(id: string): void;
   /** The pairing a token belongs to, or null. */
   authorize(token: string): string | null;
+  /**
+   * The app's answer to `nonce` for the pairing a client names by `key`
+   * (./proof), so it knows the app before it sends the token; null when
+   * no pairing has that key.
+   */
+  prove(key: string, nonce: string): string | null;
   /** Notes that the pairing opened a session now. */
   seen(id: string): void;
 };
 
 const MODES: readonly Mode[] = ['ask', 'propose', 'auto'];
 
-const hash = (token: string) =>
-  createHash('sha256').update(token).digest('hex');
+const hash = tokenHashOf;
 
 function load(storage: PairingStorage): Kept[] {
   try {
@@ -96,6 +103,10 @@ export function createPairings(storage: PairingStorage): Pairings {
     authorize(token) {
       const tokenHash = hash(token);
       return kept.find((item) => item.tokenHash === tokenHash)?.id ?? null;
+    },
+    prove(key, nonce) {
+      const item = kept.find(({ tokenHash }) => keyIdOf(tokenHash) === key);
+      return item ? proofOf(item.tokenHash, nonce) : null;
     },
     seen: (id) => update(id, { lastSeenAt: Date.now() }),
   };

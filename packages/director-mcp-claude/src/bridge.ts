@@ -19,7 +19,14 @@
 // is still here: when Claude Desktop quits, the bridge goes, the stream
 // drops and the app ends the session. When the app goes (or ends the
 // session), the bridge looks for it again.
+//
+// The token goes only to the app: before each session the endpoint has to
+// answer a challenge for the pairing (./proof). Whatever else listens on the
+// port is taken for the app not being open, and never hears the token.
+import { randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline';
+
+import { challengeFor } from './proof';
 
 type Json = Record<string, unknown>;
 type Message = Json & { id?: string | number | null; method?: string };
@@ -51,6 +58,9 @@ export const NOT_PAIRED =
 const UNAVAILABLE = -32000;
 
 class Unreachable extends Error {}
+
+/** Something else answers on the app's port: as if the app were away. */
+class Impostor extends Unreachable {}
 
 class Refused extends Error {
   constructor(
@@ -177,7 +187,42 @@ export function startBridge(options: BridgeOptions): Promise<void> {
     return new Refused(response.status, message);
   };
 
+  /**
+   * Asks the endpoint to show it is the app (./proof) before the token
+   * goes to it; throws when it does not.
+   */
+  const verify = async () => {
+    const challenge = challengeFor(
+      token,
+      randomBytes(32).toString('base64url'),
+    );
+    let response: Response;
+    try {
+      response = await fetch(`${url}/prove`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(challenge.body),
+      });
+    } catch (error) {
+      session = null;
+      throw new Unreachable(String(error));
+    }
+    if (response.status === 401) throw new Refused(401, NOT_PAIRED);
+    let proof: unknown = null;
+    try {
+      proof = ((await response.json()) as { proof?: unknown }).proof;
+    } catch {}
+    if (!response.ok || !challenge.answers(proof)) {
+      session = null;
+      log(
+        `Something other than Toollyst Photo answers at ${url}: it could not show it is the app, so this extension's key was not sent to it.`,
+      );
+      throw new Impostor(`Not Toollyst Photo at ${url}.`);
+    }
+  };
+
   const open = async (): Promise<Session> => {
+    await verify();
     const response = await post(
       {
         jsonrpc: '2.0',

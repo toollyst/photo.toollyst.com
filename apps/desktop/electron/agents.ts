@@ -365,6 +365,8 @@ export function startAgents({
   const ready = startMcpHttpServer({
     port,
     authorize: (token) => pairings.authorize(token),
+    // Claude Desktop's extension asks this before it sends its token.
+    prove: (key, nonce) => pairings.prove(key, nonce),
     connect,
     onSession({ type, agent }) {
       const open = Math.max(
