@@ -7,7 +7,8 @@
  * CMYK (shown through its embedded profile) or with alpha, the pixels
  * side by side. Pure: bytes in, straight RGBA bytes out; or, for the
  * 32-bit engine, at full precision as floats, 32-bit floating point (and
- * its predictor) too.
+ * its predictor) too, and written from its float picture at 16 bits or
+ * 32-bit float (`encodeDeepTiff`).
  */
 
 import { inkToRgb } from '../color/separation';

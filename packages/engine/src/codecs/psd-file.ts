@@ -35,7 +35,7 @@ import { packBitsEncode } from './packbits';
  * Pure but for the platform's CompressionStream.
  */
 
-export type PsdLayerPixels = {
+export type PsdLayerToWrite = {
   /** The layer's name in the Layers panel. */
   name: string;
   /** Its pixels, its own size, straight alpha. */
@@ -56,7 +56,7 @@ export type PsdOptions = {
   /** Bits a channel. */
   depth: 8 | 16 | 32;
   /** Pixel layers, the bottom one first (the file's order). */
-  layers?: readonly PsdLayerPixels[];
+  layers?: readonly PsdLayerToWrite[];
   /** PSB, the large document format. On its own past 30,000 px a side. */
   big?: boolean;
   /** RLE or ZIP as Photoshop does (the default), or none. */
@@ -255,7 +255,7 @@ function pascal(w: Writer, name: string, multiple: number) {
 
 /** The layer records and their channels' data: the layer info, without its length. */
 async function layerInfo(
-  layers: readonly PsdLayerPixels[],
+  layers: readonly PsdLayerToWrite[],
   depth: 8 | 16 | 32,
   transfer: FloatTransfer,
   method: Method,
