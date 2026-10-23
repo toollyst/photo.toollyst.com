@@ -1,12 +1,20 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { DIRNAME } from '@photo/director-mcp-claude';
 
 import {
   closeSettings,
+  connectClaudeCode,
   expect,
+  leaveConnect,
   openConnections,
   openPhotos,
   solidPhoto,
@@ -204,4 +212,57 @@ test('Start with AI hands Claude Desktop an extension that reaches the app', asy
   await expect(sheet).toContainText('No AI is connected.');
   await closeSettings(page);
   await expect(orb).toHaveAccessibleName('AI · not connected');
+});
+
+test('the extension, with the token in it, leaves the disk once Install had its time (RT-62)', async ({
+  launch,
+}) => {
+  const log = join(tempFolder('photo-open-'), 'opened.txt');
+  const claudeApp = join(tempFolder('apps-'), 'Claude.app');
+  mkdirSync(claudeApp);
+  const { app, page } = await launch({
+    env: {
+      PHOTO_DESKTOP_OPEN_LOG: log,
+      PHOTO_DESKTOP_CLAUDE_APP: claudeApp,
+      PHOTO_DESKTOP_EXTENSION_KEPT_MS: '1500',
+    },
+  });
+  await startWithAi(page);
+  await page
+    .getByRole('dialog', { name: 'Start with AI' })
+    .getByRole('button', { name: /^Claude Desktop/ })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'When Claude edits your photo' })
+    .getByRole('button', { name: 'Connect Claude Desktop' })
+    .click();
+  await expect(page.getByText('Sent to Claude Desktop')).toBeVisible();
+  const file = readFileSync(log, 'utf8').trim().split('\n')[0] ?? '';
+  expect(file).toMatch(/\.mcpb$/);
+  // Its time ran out: gone, and Claude Desktop is still the agent's app.
+  await expect.poll(() => existsSync(file), { timeout: 15_000 }).toBe(false);
+  await leaveConnect(page);
+  const sheet = await openConnections(app, page, 'Claude Desktop');
+  await expect(sheet).toContainText('Claude Desktop');
+});
+
+test('a damaged pairings file is kept aside, never saved over (RT-62)', async ({
+  launch,
+  dataFolder,
+}) => {
+  mkdirSync(dataFolder, { recursive: true });
+  writeFileSync(join(dataFolder, 'agents.json'), '[{"half a');
+  const { page } = await launch();
+  // Pairing an agent writes the file again; the damaged one stays beside it.
+  await connectClaudeCode(page);
+  await expect
+    .poll(() => readFileSync(join(dataFolder, 'agents.json'), 'utf8'))
+    .toContain('Claude Code');
+  const aside = readdirSync(dataFolder).filter((name) =>
+    /^agents\.damaged-\d+\.json$/.test(name),
+  );
+  expect(aside).toHaveLength(1);
+  expect(readFileSync(join(dataFolder, aside[0] ?? ''), 'utf8')).toBe(
+    '[{"half a',
+  );
 });
