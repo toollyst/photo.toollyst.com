@@ -29,6 +29,38 @@ fn at(line: u32, i: u32) -> vec2u {
   return select(vec2u(line, i), vec2u(i, line), values.horizontal == 1u);
 }
 
+// A sum kept exactly, per channel: 32 bits of whole and 32 of fraction,
+// two's complement across (hi, lo). A value added and later taken off
+// leaves nothing behind, so the window's sum never drifts as it slides:
+// a small sum far along a line past large ones keeps its precision (a
+// soft edge's last traces, Decontaminate Colors' far colors). Integers,
+// because a compiler may rearrange float arithmetic that would keep it.
+struct Exact {
+  hi: vec4i,
+  lo: vec4u,
+}
+const FRACTION = 4294967296.0;
+fn exact_of(v: vec4f) -> Exact {
+  let whole = floor(v);
+  return Exact(vec4i(whole), vec4u((v - whole) * FRACTION));
+}
+fn plus(a: Exact, b: Exact) -> Exact {
+  let lo = a.lo + b.lo;
+  return Exact(a.hi + b.hi + select(vec4i(0), vec4i(1), lo < a.lo), lo);
+}
+fn minus(a: Exact, b: Exact) -> Exact {
+  let lo = a.lo - b.lo;
+  return Exact(a.hi - b.hi - select(vec4i(0), vec4i(1), a.lo < b.lo), lo);
+}
+fn float_of(a: Exact) -> vec4f {
+  // A negative sum is turned round first, so a small one keeps its precision.
+  let negative = a.hi < vec4i(0);
+  let hi = select(a.hi, ~a.hi + select(vec4i(0), vec4i(1), a.lo == vec4u(0u)), negative);
+  let lo = select(a.lo, ~a.lo + vec4u(1u), negative);
+  let size = vec4f(hi) + vec4f(lo) / FRACTION;
+  return select(size, -size, negative);
+}
+
 // One thread a piece of a line: the sum over the window at the piece's
 // start, then slid along it.
 @compute @workgroup_size(${WORKGROUP})
@@ -40,15 +72,18 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let last = i32(values.length) - 1;
   let end = min(start + values.piece, values.length);
   let scale = 1.0 / f32(r * 2 + 1);
-  var sum = vec4f(0.0);
+  var sum = Exact(vec4i(0), vec4u(0u));
   for (var k = i32(start) - r; k <= i32(start) + r; k++) {
-    sum += textureLoad(input, at(line, u32(clamp(k, 0, last))), 0);
+    sum = plus(sum, exact_of(textureLoad(input, at(line, u32(clamp(k, 0, last))), 0)));
   }
   for (var i = i32(start); i < i32(end); i++) {
-    textureStore(output, at(line, u32(i)), sum * scale);
+    textureStore(output, at(line, u32(i)), float_of(sum) * scale);
     let add = u32(min(i + r + 1, last));
     let drop = u32(max(i - r, 0));
-    sum += textureLoad(input, at(line, add), 0) - textureLoad(input, at(line, drop), 0);
+    sum = minus(
+      plus(sum, exact_of(textureLoad(input, at(line, add), 0))),
+      exact_of(textureLoad(input, at(line, drop), 0)),
+    );
   }
 }
 `;
