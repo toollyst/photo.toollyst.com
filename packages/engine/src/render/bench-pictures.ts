@@ -161,6 +161,47 @@ function bytesApart(bytes: Uint8ClampedArray, floats: Float32Array) {
   return Math.round(max * 100) / 100;
 }
 
+const unit = (v: number) => Math.min(1, Math.max(0, v));
+
+/**
+ * How far a layer's GPU result is from its 8-bit one (G3), in levels of
+ * 255, as they show: each color times its alpha, and the alpha, the GPU's
+ * clipped to 0–1 as 8 bits hold it. The 8-bit result is a premultiplied
+ * canvas, so where little shows it holds its straight color only to
+ * 255 ÷ (2 × alpha) levels (at an alpha of 1 a color is 0 or 255): what
+ * it held is the color times its alpha byte, rounded (the straight color
+ * it gives back is that divided and rounded again), so the GPU's color is
+ * held by the same alpha byte and the alpha compared on its own. A color
+ * rounded to a byte and then held is within a level of the exact one so
+ * held, as an opaque one is within half: opaque pixels compare their
+ * colors as they are. The largest difference, the mean over every
+ * channel and the share more than a level apart; a NaN from the GPU fails
+ * it (NaN).
+ */
+export function layerApart(bytes: Uint8ClampedArray, gpu: Float32Array) {
+  let max = 0;
+  let sum = 0;
+  let over = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    if (Number.isNaN(gpu[i])) return { max: Number.NaN, mean: 0, over: 1 };
+    const a = i - (i % 4) + 3;
+    const apart =
+      i === a
+        ? Math.abs(unit(gpu[a]) * 255 - bytes[a])
+        : Math.abs(
+            unit(gpu[i]) * bytes[a] - Math.round((bytes[i] * bytes[a]) / 255),
+          );
+    if (apart > max) max = apart;
+    sum += apart;
+    if (apart > 1) over++;
+  }
+  return {
+    max: Math.round(max * 100) / 100,
+    mean: Math.round((sum / bytes.length) * 1000) / 1000,
+    over: over / bytes.length,
+  };
+}
+
 /**
  * The largest difference between a GPU result and its exact reference, in
  * levels of 255. A NaN in `reference` is a value it doesn't hold (new

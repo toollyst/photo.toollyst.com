@@ -22,15 +22,21 @@ import {
 } from '../layers/adjust/sliders';
 import { convertRgb, rgbConversion } from '../layers/convert-profile/linear';
 import { layerSchema } from '../layers/define';
+import { displaceLights } from '../layers/displace/gpu';
 import { duotoneColor, duotoneNumbers } from '../layers/duotone/tone';
 import { LOOKS, lookColor } from '../layers/filter/looks';
 import { gpuRenderers } from '../layers/gpu-renderers';
+import { type HueSettings, hueColor } from '../layers/hue/color';
 import { layerStyle } from '../layers/style';
+import { fillBytesOf } from '../layers/transform/gpu';
 import { guidedFilter } from '../retouch/guided-filter';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
 import {
+  exactDisplacedBy,
+  exactDisplaceLights,
+  exactTransform,
   exactTrim,
   type Floats,
   GEOMETRY_GIVEN,
@@ -48,6 +54,7 @@ import {
   apartFromExact,
   fadeMask,
   farthest,
+  layerApart,
   layerOf,
   OTHER_PHOTO,
   otherPhotoOf,
@@ -124,23 +131,6 @@ const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
   displace: { photos: [OTHER_PHOTO] },
   ...GEOMETRY_GIVEN,
 };
-
-/**
- * Layers whose float result may leave sRGB where the 8-bit one clips (a
- * saturation past HSL's 1, kept so it can come back: G2). Past sRGB the
- * 8-bit result is clipped on purpose, so they are compared only where the
- * GPU's pixel is inside sRGB; the share left out is `outside`.
- */
-const LEAVES_SRGB = new Set(['hue']);
-
-/** Whether a pixel (straight RGB, 0–1) is past sRGB by more than half a level. */
-function pastSrgb(floats: Float32Array, at: number) {
-  for (let c = 0; c < 3; c++) {
-    const v = floats[at + c] * 255;
-    if (v < -0.5 || v > 255.5) return true;
-  }
-  return false;
-}
 
 /** Waits for drawing queued on `bitmap` by reading one of its pixels. */
 function settled(bitmap: ImageBitmap) {
@@ -306,12 +296,7 @@ export async function parityLayer(
     ...(untested || half.untested
       ? { untested: untested ?? half.untested }
       : {}),
-    half: {
-      max: half.max,
-      mean: half.mean,
-      over: half.over,
-      ...(half.outside === undefined ? {} : { outside: half.outside }),
-    },
+    half: { max: half.max, mean: half.mean, over: half.over },
   };
 }
 
@@ -367,32 +352,9 @@ async function compared(
       `"${kind}" makes ${size.width}×${size.height} on the GPU, ${made.width}×${made.height} in 8 bits.`,
     );
   }
-  let max = 0;
-  let sum = 0;
-  let over = 0;
-  let outside = 0;
-  const extended = LEAVES_SRGB.has(kind);
-  for (let i = 0; i < bytes.length; i++) {
-    if (extended && i % 4 === 0 && pastSrgb(floats, i)) {
-      outside++;
-      i += 3;
-      continue;
-    }
-    // Where neither shows anything, its color means nothing.
-    const a = i - (i % 4) + 3;
-    if (i !== a && bytes[a] === 0 && floats[a] * 255 < 0.5) continue;
-    const level = Math.min(255, Math.max(0, floats[i] * 255));
-    const apart = Math.abs(level - bytes[i]);
-    if (apart > max) max = apart;
-    sum += apart;
-    if (apart > 1) over++;
-  }
-  return {
-    max: Math.round(max * 100) / 100,
-    mean: Math.round((sum / bytes.length) * 1000) / 1000,
-    over: over / bytes.length,
-    ...(extended ? { outside: outside / (bytes.length / 4) } : {}),
-  };
+  // As they show (`layerApart`): a premultiplied canvas holds no color
+  // where little shows.
+  return layerApart(bytes, floats);
 }
 
 /**
@@ -699,6 +661,16 @@ const EXACT: Record<
       return (rgb) => move(rgb.map(toLinear))?.map(encoded) ?? [...rgb];
     },
   },
+  hue: {
+    cases: [
+      {},
+      // Saturation pushed past HSL's 1: colors past sRGB, kept.
+      { saturation: 100, shift: 40 },
+      { mode: 'colorize', color: 200, strength: 80, lightness: -30 },
+      { shift: -120, saturation: -50, lightness: 40 },
+    ],
+    color: (props) => (rgb) => hueColor(rgb, props as HueSettings),
+  },
   filter: {
     cases: [{}, { look: 'vintage' }, { look: 'noir' }, { look: 'sepia' }],
     color: (props) => {
@@ -744,106 +716,173 @@ function propsWith(kind: string, given: Record<string, unknown>) {
 }
 
 /**
- * The GPU result of the layers in `EXACT` and `EXACT_PICTURES` against
- * their formulas in floats, case by case (`kind n`), in levels of 255;
- * for `EXACT_PICTURES`, the 8-bit result too (`8-bit kind n`), to show
- * how far off it is.
+ * The GPU result of the layers in `EXACT`, `EXACT_PICTURES` and
+ * `GEOMETRY_PICTURES` against their formulas in floats, case by case
+ * (`kind n`), in levels of 255, and again as a preview: half the size at
+ * scale 0.5 (`kind n at half`); for the pictures, the 8-bit result too
+ * (`8-bit kind n`, at full size), to show how far off it is. Displace is
+ * measured in two parts (`displace map n`, its map smoothed and stretched;
+ * `displace n`, the move by the map the GPU made): at the bench's 257 % a
+ * level of the map moves a pixel 2.6 px, so a float's rounding in the map
+ * is a level at a hard edge of the picture, and the map is held on its
+ * own instead.
  */
 async function exactLayers(
   width: number,
   height: number,
 ): Promise<Record<string, number>> {
   const device = await gpuDevice();
-  const bitmap = pictureOf(width, height);
-  const input = pictureOfBitmap(device, bitmap);
-  const source = await floatsOf(device, input);
-  const other = await otherOn(device, width, height);
-  const context = gpuContext(device, other.picture);
   const out: Record<string, number> = {};
-  try {
-    for (const [kind, { cases, color }] of Object.entries(EXACT)) {
-      for (const [n, given] of cases.entries()) {
-        const props = propsWith(kind, given);
-        const layer = gpuLayer(kind, props);
-        if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
-        const output = await layer(input, context);
-        const floats = await floatsOf(device, output);
-        if (output !== input) closePicture(device, output);
-        const exact = new Float32Array(source.length);
-        const each = color(props);
-        for (let i = 0; i < source.length; i += 4) {
-          exact.set(each([source[i], source[i + 1], source[i + 2]]), i);
-          exact[i + 3] = source[i + 3];
+  for (const scale of [1, 0.5]) {
+    const w = Math.max(1, Math.round(width * scale));
+    const h = Math.max(1, Math.round(height * scale));
+    const at = scale === 1 ? '' : ' at half';
+    const bitmap = pictureOf(w, h);
+    const input = pictureOfBitmap(device, bitmap);
+    const source = await floatsOf(device, input);
+    const other = await otherOn(device, w, h);
+    const context = gpuContext(device, other.picture, scale);
+    try {
+      for (const [kind, { cases, color }] of Object.entries(EXACT)) {
+        for (const [n, given] of cases.entries()) {
+          const props = propsWith(kind, given);
+          const layer = gpuLayer(kind, props);
+          if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+          const output = await layer(input, context);
+          const floats = await floatsOf(device, output);
+          if (output !== input) closePicture(device, output);
+          const exact = new Float32Array(source.length);
+          const each = color(props);
+          for (let i = 0; i < source.length; i += 4) {
+            exact.set(each([source[i], source[i + 1], source[i + 2]]), i);
+            exact[i + 3] = source[i + 3];
+          }
+          out[`${kind} ${n}${at}`] = farthest(floats, exact);
         }
-        out[`${kind} ${n}`] = farthest(floats, exact);
       }
-    }
-    const pictures = { ...EXACT_PICTURES, ...GEOMETRY_PICTURES };
-    for (const [kind, { cases, picture }] of Object.entries(pictures)) {
-      for (const [n, given] of cases.entries()) {
-        const props = propsWith(kind, given);
-        const layer = gpuLayer(kind, props);
-        if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
-        const output = await layer(input, context);
-        const floats = await floatsOf(device, output);
-        if (output !== input) closePicture(device, output);
-        const exact = picture(props, source, width, height, other.floats);
-        out[`${kind} ${n}`] =
-          floats.length === exact.length ? farthest(floats, exact) : Number.NaN;
-        const done = await canvasStep(kind, bitmap, props);
-        // A layer that changes the size reads back at its own.
-        const [, made] = createCanvas(done.bitmap.width, done.bitmap.height);
-        made.drawImage(done.bitmap, 0, 0);
-        const { data } = made.getImageData(
-          0,
-          0,
-          made.canvas.width,
-          made.canvas.height,
-        );
-        if (done.bitmap !== bitmap) done.bitmap.close();
-        out[`8-bit ${kind} ${n}`] =
-          data.length === exact.length
-            ? apartFromExact(data, exact)
+      const pictures = { ...EXACT_PICTURES, ...GEOMETRY_PICTURES };
+      for (const [kind, entry] of Object.entries(pictures)) {
+        const { cases, picture } = entry;
+        // The picture the case works on: the bench's, or one made from it.
+        const given =
+          'input' in entry && entry.input ? entry.input(source, w, h) : null;
+        const start = given
+          ? pictureOfFloats(device, given.width, given.height, given.data)
+          : input;
+        const from = given ?? { data: source, width: w, height: h };
+        for (const [n, values] of cases.entries()) {
+          const props = propsWith(kind, values);
+          const layer = gpuLayer(kind, props);
+          if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+          const output = await layer(start, context);
+          const floats = await floatsOf(device, output);
+          if (output !== start) closePicture(device, output);
+          let exact: Float32Array;
+          if (kind === 'displace') {
+            const lights = await displaceLights(start, props as never, context);
+            out[`displace map ${n}${at}`] = farthest(
+              lights,
+              exactDisplaceLights(
+                props,
+                from.data,
+                from.width,
+                from.height,
+                other.floats,
+                scale,
+              ),
+            );
+            exact = exactDisplacedBy(
+              props,
+              from.data,
+              from.width,
+              from.height,
+              lights,
+              scale,
+            );
+          } else if (kind === 'transform') {
+            // Fill finds its corners on the GPU's tilt in bytes: the
+            // exact fill is found on the same (`filledTilt`).
+            exact = exactTransform(
+              props,
+              from.data,
+              from.width,
+              from.height,
+              await fillBytesOf(device, start, props as never),
+            );
+          } else {
+            exact = picture(
+              props,
+              from.data,
+              from.width,
+              from.height,
+              other.floats,
+              scale,
+            );
+          }
+          out[`${kind} ${n}${at}`] =
+            floats.length === exact.length
+              ? farthest(floats, exact)
+              : Number.NaN;
+          if (scale !== 1 || given) continue;
+          const done = await canvasStep(kind, bitmap, props);
+          // A layer that changes the size reads back at its own.
+          const [, made] = createCanvas(done.bitmap.width, done.bitmap.height);
+          made.drawImage(done.bitmap, 0, 0);
+          const { data } = made.getImageData(
+            0,
+            0,
+            made.canvas.width,
+            made.canvas.height,
+          );
+          if (done.bitmap !== bitmap) done.bitmap.close();
+          const whole = picture(props, source, w, h, other.floats, scale);
+          out[`8-bit ${kind} ${n}`] =
+            data.length === whole.length
+              ? apartFromExact(data, whole)
+              : Number.NaN;
+        }
+        if (start !== input) closePicture(device, start);
+      }
+      if (scale !== 1) continue;
+      const chained = { ...pictures, trim: { picture: exactTrim } };
+      for (const [name, chain] of Object.entries(EXACT_CHAINS)) {
+        let gpu = input;
+        let exact: Float32Array | null = source;
+        let size = { width: w, height: h };
+        for (const [kind, given] of chain) {
+          const props = propsWith(kind, given);
+          const layer = gpuLayer(kind, props);
+          if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+          const next = await layer(gpu, context);
+          if (gpu !== input && next !== gpu) closePicture(device, gpu);
+          gpu = next;
+          // Each exact step at the size it was given; a size the GPU
+          // doesn't match fails below.
+          exact =
+            exact && exact.length === size.width * size.height * 4
+              ? chained[kind as keyof typeof chained].picture(
+                  props,
+                  exact,
+                  size.width,
+                  size.height,
+                  other.floats,
+                  scale,
+                )
+              : null;
+          size = { width: gpu.width, height: gpu.height };
+        }
+        const floats = await floatsOf(device, gpu);
+        if (gpu !== input) closePicture(device, gpu);
+        // As they show: a resample leaves colors on pixels all but clear.
+        out[name] =
+          exact && floats.length === exact.length
+            ? shownApart(floats, exact)
             : Number.NaN;
       }
+    } finally {
+      closePicture(device, input);
+      closePicture(device, other.picture);
     }
-    const chained = { ...pictures, trim: { picture: exactTrim } };
-    for (const [name, chain] of Object.entries(EXACT_CHAINS)) {
-      let gpu = input;
-      let exact: Float32Array | null = source;
-      let size = { width, height };
-      for (const [kind, given] of chain) {
-        const props = propsWith(kind, given);
-        const layer = gpuLayer(kind, props);
-        if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
-        const next = await layer(gpu, context);
-        if (gpu !== input && next !== gpu) closePicture(device, gpu);
-        gpu = next;
-        // Each exact step at the size it was given; a size the GPU
-        // doesn't match fails below.
-        exact =
-          exact && exact.length === size.width * size.height * 4
-            ? chained[kind as keyof typeof chained].picture(
-                props,
-                exact,
-                size.width,
-                size.height,
-                other.floats,
-              )
-            : null;
-        size = { width: gpu.width, height: gpu.height };
-      }
-      const floats = await floatsOf(device, gpu);
-      if (gpu !== input) closePicture(device, gpu);
-      // As they show: a resample leaves colors on pixels all but clear.
-      out[name] =
-        exact && floats.length === exact.length
-          ? shownApart(floats, exact)
-          : Number.NaN;
-    }
-  } finally {
-    closePicture(device, input);
-    closePicture(device, other.picture);
   }
   return out;
 }

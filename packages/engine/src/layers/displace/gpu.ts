@@ -2,9 +2,11 @@ import { blurPicture } from '../../render/gpu/blur';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
 import { remappedPicture } from '../../render/gpu/remap';
-import type { GpuRenderer } from '../../render/gpu/renderer';
+import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
 import { stretchedPicture } from '../../render/gpu/resample';
 import type { displace } from './spec';
+
+type GpuProps = Parameters<GpuRenderer<typeof displace.props>>[1];
 
 /*
  * Worker only. Displace on the GPU (`render.ts`, `filters/displace.ts`):
@@ -29,11 +31,16 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-export const gpuDisplace: GpuRenderer<typeof displace.props> = async (
-  input,
-  props,
-  context,
-) => {
+/**
+ * The map's light as floats (straight RGBA, 0–1, `input`'s size): the
+ * picture under the layer or another photo, smoothed, then stretched to
+ * the picture or tiled at its own size (smaller in a preview).
+ */
+export async function displaceLights(
+  input: Picture,
+  props: GpuProps,
+  context: GpuContext,
+): Promise<Float32Array> {
   const { device, scale } = context;
   // Under a layer, the picture under it; elsewhere the input is it.
   const read =
@@ -66,6 +73,17 @@ export const gpuDisplace: GpuRenderer<typeof displace.props> = async (
   if (lights !== smooth) made.push(lights);
   const floats = await floatsOf(device, lights);
   for (const picture of made) closePicture(device, picture);
+  return floats;
+}
+
+export const gpuDisplace: GpuRenderer<typeof displace.props> = async (
+  input,
+  props,
+  context,
+) => {
+  const { device, scale } = context;
+  const { width, height } = input;
+  const floats = await displaceLights(input, props, context);
   // Where the map shows nothing (a byte's alpha of 0) it is black, as a
   // canvas holds it.
   for (let i = 0; i < floats.length; i += 4) {

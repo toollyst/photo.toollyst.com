@@ -340,14 +340,12 @@ export type ParityResult = {
   mean: number;
   /** The share of channels more than a level apart. */
   over: number;
-  /** For a layer whose float result may leave sRGB: the share of pixels past it, left out. */
-  outside?: number;
   /** Either engine failed where the other didn't, or both differently. */
   error?: string;
   /** Both engines failed alike, so nothing was compared: why. */
   untested?: string;
   /** The same as a preview: a picture half the size at scale 0.5. */
-  half?: Pick<ParityResult, 'max' | 'mean' | 'over' | 'outside'>;
+  half?: Pick<ParityResult, 'max' | 'mean' | 'over'>;
 };
 
 /** One layer's time on a picture: each run's milliseconds, with the settings it ran with. */
