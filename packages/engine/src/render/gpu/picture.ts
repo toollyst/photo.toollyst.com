@@ -127,13 +127,26 @@ export function pictureOfFloats(
   return picture;
 }
 
-/** The picture's RGBA floats, row by row, as it holds them. */
-export async function floatsOf(
+/** A part of a picture in pixels. */
+export type PictureBox = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+/**
+ * Reads the picture's RGBA floats in `box` (all of it by default) off the
+ * GPU and hands each row to `row` (its floats, its row index in `box`).
+ */
+async function readRows(
   device: GPUDevice,
   picture: Picture,
-): Promise<Float32Array> {
-  const { width, height } = picture;
-  // Rows are copied out 256-byte aligned, then packed.
+  box: PictureBox,
+  row: (floats: Float32Array, y: number) => void,
+) {
+  const { width, height } = box;
+  // Rows are copied out 256-byte aligned.
   const stride = Math.ceil((width * BYTES_PER_PIXEL) / 256) * 256;
   const buffer = device.createBuffer({
     size: stride * height,
@@ -141,25 +154,58 @@ export async function floatsOf(
   });
   const encoder = device.createCommandEncoder();
   encoder.copyTextureToBuffer(
-    { texture: picture.texture },
+    { texture: picture.texture, origin: [box.x, box.y] },
     { buffer, bytesPerRow: stride, rowsPerImage: height },
     [width, height],
   );
   device.queue.submit([encoder.finish()]);
   await buffer.mapAsync(MAP_READ);
   const rows = new Float32Array(buffer.getMappedRange());
-  const floats = new Float32Array(width * height * 4);
   const rowFloats = width * 4;
   const strideFloats = stride / 4;
   for (let y = 0; y < height; y++) {
-    floats.set(
-      rows.subarray(y * strideFloats, y * strideFloats + rowFloats),
-      y * rowFloats,
-    );
+    row(rows.subarray(y * strideFloats, y * strideFloats + rowFloats), y);
   }
   buffer.unmap();
   buffer.destroy();
+}
+
+const wholeOf = (picture: Picture): PictureBox => ({
+  x: 0,
+  y: 0,
+  width: picture.width,
+  height: picture.height,
+});
+
+/** The picture's RGBA floats, row by row, as it holds them. */
+export async function floatsOf(
+  device: GPUDevice,
+  picture: Picture,
+): Promise<Float32Array> {
+  const floats = new Float32Array(picture.width * picture.height * 4);
+  await readRows(device, picture, wholeOf(picture), (row, y) =>
+    floats.set(row, y * row.length),
+  );
   return floats;
+}
+
+/**
+ * The picture's RGBA in `box` (all of it by default) in 8 bits, clipped to
+ * 0–1 and rounded to the nearest level: what a canvas or an 8-bit file
+ * holds, and what the 8-bit engine's analyses read.
+ */
+export async function levelsOf(
+  device: GPUDevice,
+  picture: Picture,
+  box: PictureBox = wholeOf(picture),
+): Promise<Uint8ClampedArray<ArrayBuffer>> {
+  const bytes = new Uint8ClampedArray(box.width * box.height * 4);
+  await readRows(device, picture, box, (row, y) => {
+    const at = y * row.length;
+    // Uint8ClampedArray clamps and rounds to the nearest level.
+    for (let i = 0; i < row.length; i++) bytes[at + i] = row[i] * 255;
+  });
+  return bytes;
 }
 
 /** The picture in 8 bits, clipped to 0–1 (what a canvas or an 8-bit file holds). */
@@ -167,12 +213,12 @@ export async function bitmapOf(
   device: GPUDevice,
   picture: Picture,
 ): Promise<ImageBitmap> {
-  const floats = await floatsOf(device, picture);
-  const bytes = new Uint8ClampedArray(floats.length);
-  // Uint8ClampedArray clamps and rounds to the nearest level.
-  for (let i = 0; i < floats.length; i++) bytes[i] = floats[i] * 255;
   return createImageBitmap(
-    new ImageData(bytes, picture.width, picture.height),
+    new ImageData(
+      await levelsOf(device, picture),
+      picture.width,
+      picture.height,
+    ),
     { premultiplyAlpha: 'none' },
   );
 }
