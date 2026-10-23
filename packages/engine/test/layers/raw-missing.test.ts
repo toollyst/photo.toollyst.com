@@ -5,9 +5,9 @@ import { renderRaw } from '../../src/layers/raw/render';
 import { setAsset } from '../../src/render/assets';
 
 /*
- * RT-45: a Camera RAW step that names its camera data but cannot read it
- * is an error the step shows, never the 8-bit preview passed on as if it
- * were developed.
+ * RT-45: a Camera RAW step without camera data it can read, whether it
+ * names none or names data that is gone, is an error the step shows, never
+ * the 8-bit preview passed on as if it were developed.
  */
 
 const input = { width: 4, height: 3 } as ImageBitmap;
@@ -22,8 +22,10 @@ const props = {
 };
 
 describe('Camera RAW without its camera data', () => {
-  it('passes the picture on when it names no camera data', async () => {
-    await expect(renderRaw(input, props, context)).resolves.toBe(input);
+  it('is an error when it names no camera data', async () => {
+    await expect(renderRaw(input, props, context)).rejects.toThrow(
+      /camera data/i,
+    );
   });
 
   it('is an error when the camera data it names is missing', async () => {
