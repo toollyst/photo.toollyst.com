@@ -294,3 +294,29 @@ describe('SVG filters', () => {
     }
   });
 });
+
+describe('an SVG filter past 0–1 (RT-124)', () => {
+  it('gives back values above 1 and below 0 through linear light and back', () => {
+    // Straight colors past sRGB (a highlight after +3 stops, a P3 green),
+    // premultiplied, at full and half alpha.
+    const straight = [
+      [2.4, 1.3, 0.5, 1],
+      [-0.2, 1.1, -0.05, 1],
+      [3, -0.4, 0.8, 0.5],
+    ];
+    const source = Float32Array.from(
+      straight.flatMap(([r, g, b, a]) => [r * a, g * a, b * a, a]),
+    );
+    const out = svgFilterFloats(
+      source,
+      3,
+      1,
+      '<filter><feOffset dx="0" dy="0"/></filter>',
+      { scale: 1 },
+    );
+    expect(out).not.toBeNull();
+    for (let i = 0; i < source.length; i++) {
+      expect(out?.[i], `value ${i}`).toBeCloseTo(source[i], 5);
+    }
+  });
+});

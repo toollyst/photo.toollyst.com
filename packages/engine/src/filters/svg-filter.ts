@@ -25,15 +25,28 @@ type Image = { data: Float32Array; linear: boolean };
 
 type Size = { width: number; height: number };
 
-const toLight = (v: number) =>
-  v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-const toEncoded = (v: number) =>
-  v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
+/**
+ * sRGB's curve both ways, odd round 0 and the formula on past 1, as the
+ * GPU's bridge has it (`render/gpu/planes.ts`, `WGSL_COLOR`): nothing past
+ * 0–1 is clipped (RT-124).
+ */
+const toLight = (v: number) => {
+  const a = Math.abs(v);
+  return (
+    Math.sign(v) * (a <= 0.04045 ? a / 12.92 : ((a + 0.055) / 1.055) ** 2.4)
+  );
+};
+const toEncoded = (v: number) => {
+  const a = Math.abs(v);
+  return (
+    Math.sign(v) * (a <= 0.0031308 ? a * 12.92 : 1.055 * a ** (1 / 2.4) - 0.055)
+  );
+};
 
 /**
  * `image` in linear light or sRGB, each value worked out on its own (no
  * table to round it to: a step a transfer decides then falls where the
- * pixel's own value puts it).
+ * pixel's own value puts it), past 0–1 too.
  */
 function inSpace(image: Image, linear: boolean): Image {
   if (image.linear === linear) return image;
@@ -45,7 +58,7 @@ function inSpace(image: Image, linear: boolean): Image {
     data[i + 3] = a;
     if (a <= 0) continue;
     for (let c = 0; c < 3; c++) {
-      data[i + c] = convert(Math.min(1, Math.max(0, from[i + c] / a))) * a;
+      data[i + c] = convert(from[i + c] / a) * a;
     }
   }
   return { data, linear };

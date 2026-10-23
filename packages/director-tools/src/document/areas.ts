@@ -391,7 +391,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .min(1)
             .nullable()
             .describe(
-              'A layer (stepId or layerId): into its live mask, as Lightroom’s masks, instead of the selection; redrawn as the picture under it changes. Not layer. Subject, object, color … look at what the layer draws when it draws something (text, an image), else at what shows under it.',
+              'A layer (stepId or layerId): into its live mask, as Lightroom’s masks, instead of the selection; redrawn as the picture under it and the layers it names change. Subject, object, color … look at layerId if given, else what the layer draws when it draws something (text, an image), else what shows under it.',
             ),
           sampleAll: z
             .boolean()
@@ -435,7 +435,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
           });
           if (!made) {
             throw new Error(
-              `${mask} took no part: a layer that takes a mask, a shape other than layer, and add or replace when it has no live mask.`,
+              `${mask} took no part: a layer that takes a mask, layers named that exist (not its own), and add or replace when it has no live mask.`,
             );
           }
           return made;

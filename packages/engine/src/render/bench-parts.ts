@@ -478,8 +478,9 @@ export async function parityMask(
  * The 8-bit side rounds each weight to a level, and reads a see-through
  * layer's colors back from a canvas, so only the opaque case holds it to
  * a level (`8-bit … opaque`). Again with both pictures past 0–255 (as
- * after an exposure up, colors below 0 too), where an end at its far
- * point is open (RT-122): the GPU alone (`gpu … bright`).
+ * after an exposure up, colors below 0 too), where an end with both
+ * points at the far end is open and a split one fades on past it
+ * (RT-122): the GPU alone (`gpu … bright`).
  */
 export async function parityBlendIf(
   width: number,
@@ -520,14 +521,26 @@ export async function parityBlendIf(
       self: FULL_RANGE,
       under: { black: 40, blackSplit: 80, whiteSplit: 255, white: 255 },
     },
+    // A split end whose far point is at the end: a fade that runs on past
+    // it, never open (nothing past white shows, as nothing at 255 does).
+    'gray self fades to white': {
+      channel: 'gray',
+      self: { black: 0, blackSplit: 0, whiteSplit: 200, white: 255 },
+      under: FULL_RANGE,
+    },
+    'gray under fades from black': {
+      channel: 'gray',
+      self: FULL_RANGE,
+      under: { black: 0, blackSplit: 50, whiteSplit: 255, white: 255 },
+    },
   };
-  // Past 0–255: the photo × 2.5 − 0.2 (light past white, shadows below
-  // 0) under the see-through layer × 1.6.
+  // Past 0–255: the photo × 2.5 − 0.4 (light past white, shadows below
+  // 0) under the see-through layer × 2.2 − 0.1 (its gray crossing white).
   const past = (floats: Float32Array, gain: number, lift: number) =>
     floats.map((v, i) => (i % 4 === 3 ? v : v * gain + lift));
   for (const [name, from, gain, lift] of [
-    ['bright under', 'opaque', 2.5, -0.2],
-    ['bright layer', 'see-through', 1.6, 0],
+    ['bright under', 'opaque', 2.5, -0.4],
+    ['bright layer', 'see-through', 2.2, -0.1],
   ] as const) {
     const floats = past(gpu[from].floats, gain, lift);
     gpu[name] = {
