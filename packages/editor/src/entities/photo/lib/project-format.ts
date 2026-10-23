@@ -17,7 +17,7 @@ import {
   snapshotAssets,
 } from '@photo/doc';
 import { extensionFor } from '../../../shared/lib/format';
-import { createZip, readZip } from '../../../shared/lib/zip';
+import { createZip, listZip, readZip } from '../../../shared/lib/zip';
 
 /*
  * A project file (.toollyst): one photo with every layer kept editable, and
@@ -173,6 +173,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const DAMAGED = 'It is not a project file, or it is damaged.';
+const NO_ROOM = 'There isn’t room on the disk to open this project.';
 
 /** The manifest, when it is this layout version's. */
 function readManifest(raw: unknown): Manifest {
@@ -242,15 +243,32 @@ function filesNamed(raw: unknown, named = new Set<string>()): Set<string> {
   return named;
 }
 
-/** Reads a project file. Throws saying why when it can't. */
-export async function unpackProject(file: Blob): Promise<Project> {
+/**
+ * Reads a project file. Throws saying why when it can't, and when what it
+ * says it unpacks to is more than `room` bytes (the disk's).
+ */
+export async function unpackProject(
+  file: Blob,
+  room = Number.POSITIVE_INFINITY,
+): Promise<Project> {
   let files: Map<string, Blob>;
   let raw: unknown;
+  let named: Set<string>;
+  let needs = 0;
   try {
     const listed = await readZip(file, (name) => name === MANIFEST);
     raw = JSON.parse((await listed.get(MANIFEST)?.text()) ?? '');
     // Only the files the manifest names are unpacked.
-    const named = filesNamed(raw);
+    named = filesNamed(raw);
+    for (const entry of await listZip(file)) {
+      if (named.has(entry.name)) needs += entry.unpacked;
+    }
+  } catch {
+    throw new Error(DAMAGED);
+  }
+  // What it says it unpacks to must fit before anything is unpacked.
+  if (needs > room) throw new Error(NO_ROOM);
+  try {
     files = await readZip(file, (name) => named.has(name));
   } catch {
     throw new Error(DAMAGED);

@@ -49,3 +49,14 @@ export function provideMachineToEngine(): Promise<void> {
   });
   return given;
 }
+
+/**
+ * Bytes a file may unpack onto the disk: the room past the margin the
+ * system keeps, or no limit where the device can't tell.
+ */
+export async function roomForFiles(): Promise<number> {
+  const free = await Promise.resolve()
+    .then(() => machine().freeDisk())
+    .catch(() => null);
+  return free === null ? Number.POSITIVE_INFINITY : roomOnDisk(free);
+}

@@ -17,6 +17,7 @@ export { createPhoto, discardPhoto } from './lib/create-photo';
 export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { layerFrame, pictureAspect } from './lib/frame';
+export { roomForFiles } from './lib/machine';
 export { photoNamed } from './lib/photo-named';
 export {
   areaPixels,

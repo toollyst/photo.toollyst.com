@@ -255,3 +255,18 @@ describe('project files', () => {
     expect(isProjectFile(new File([''], 'trip.zip'))).toBe(false);
   });
 });
+
+describe('the disk a project needs (RT-130)', () => {
+  it('opens when what it unpacks fits the room on the disk', async () => {
+    const file = await packProject(project());
+    const read = await unpackProject(file, 1024 ** 2);
+    expect(read.document).toEqual(DOCUMENT);
+  });
+
+  it('says there isn’t room, before unpacking, when it would not fit', async () => {
+    const file = await packProject(project());
+    await expect(unpackProject(file, 10)).rejects.toThrow(
+      'There isn’t room on the disk to open this project.',
+    );
+  });
+});

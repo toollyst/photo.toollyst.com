@@ -9,6 +9,7 @@ import {
   createPhoto,
   isProjectFile,
   type PhotoOrigin,
+  roomForFiles,
   setAssetOrigin,
   setPhotoOrigin,
   unpackProject,
@@ -105,7 +106,7 @@ const inProjectOf = (record: WorkRecord) =>
  */
 async function pictureOf(file: File, inProject?: string): Promise<Blob> {
   if (isProjectFile(file)) {
-    const project = await unpackProject(file);
+    const project = await unpackProject(file, await roomForFiles());
     if (!inProject) return project.source.blob;
     const other = project.photos?.[inProject];
     if (!other) throw new Error('The photo isn’t in that project file.');

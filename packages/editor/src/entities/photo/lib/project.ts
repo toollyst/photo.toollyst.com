@@ -16,6 +16,7 @@ import { setPhotoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
 import type { FirstLook, Photo } from '../model/types';
 import { createPhoto } from './create-photo';
+import { roomForFiles } from './machine';
 import {
   type ProjectPhoto,
   packProject,
@@ -148,7 +149,7 @@ export async function openProject(
   file: Blob,
   { firstLook, from }: { firstLook?: FirstLook; from?: File } = {},
 ): Promise<string> {
-  const project = await unpackProject(file);
+  const project = await unpackProject(file, await roomForFiles());
   // The pixels first: the layers draw them as soon as the photo runs.
   for (const [id, blob] of project.assets) {
     addAsset(blob, id);
