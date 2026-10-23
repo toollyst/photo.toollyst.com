@@ -7,7 +7,8 @@ import type { levels } from './spec';
 /*
  * Worker only. Levels on the GPU (`adjust/levels.ts`): automatic levels
  * count the picture's 8-bit levels on the GPU as the 8-bit engine counts
- * them, then every channel goes through its levels in floats.
+ * them, then every channel goes through its levels in floats, past the
+ * input points too (`levelCurve`).
  */
 
 /** Red, green, blue and luma (`lumaLevel`) levels, 256 bins each. */
@@ -28,7 +29,7 @@ fn count(color: vec4f) {
 `,
 };
 
-/** Mirrors `levelOf`, levels as 0–1. */
+/** Mirrors `levelOf` (`levelCurve`), levels as 0–1, nothing clipped. */
 const LEVELS: PixelPass = {
   name: 'levels',
   values: [
@@ -43,9 +44,14 @@ const LEVELS: PixelPass = {
     'power',
   ],
   code: /* wgsl */ `
+fn level_curve(t: f32) -> f32 {
+  if (t > 1.0) { return 1.0 + values.power * (t - 1.0); }
+  // Odd round black; pow(0, y) is undefined in WGSL.
+  return select(sign(t) * pow(abs(t), values.power), 0.0, t == 0.0);
+}
 fn level(v: f32, black: f32, white: f32) -> f32 {
-  let t = clamp((v - black) / (white - black), 0.0, 1.0);
-  return values.low + (values.high - values.low) * pow(t, values.power);
+  let t = (v - black) / (white - black);
+  return values.low + (values.high - values.low) * level_curve(t);
 }
 fn pixel(color: vec4f) -> vec4f {
   return vec4f(
