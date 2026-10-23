@@ -337,3 +337,27 @@ test('the GPU engine decontaminates colors as exactly as floats allow (G3)', asy
     expect.soft(levels, cleaned).toBeLessThanOrEqual(255 / 4096);
   }
 });
+
+test('the GPU engine proofs and warns of the gamut as the profiles do (G3)', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('color-view', 512, 384),
+  );
+  // Random colors through the proof and the gamut warning, each worked
+  // out per pixel from the profiles (the user, 2026-10-23), against the
+  // exact transforms: the proof within a level everywhere and far less
+  // almost everywhere, the warning crisp at the limit.
+  console.log(JSON.stringify(apart));
+  for (const [what, value] of Object.entries(apart)) {
+    if (what.startsWith('proof max')) {
+      expect.soft(value, what).toBeLessThanOrEqual(1);
+    } else if (what.startsWith('proof p99')) {
+      expect.soft(value, what).toBeLessThanOrEqual(0.05);
+    } else if (what.startsWith('gamut wrong')) {
+      expect.soft(value, what).toBe(0);
+    }
+  }
+});

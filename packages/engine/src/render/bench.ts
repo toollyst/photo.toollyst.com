@@ -30,6 +30,7 @@ import { layerStyle } from '../layers/style';
 import { guidedFilter } from '../retouch/guided-filter';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels, setAsset } from './assets';
+import { parityColorView } from './bench-color-view';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
 import {
   exactTrim,
@@ -1386,6 +1387,7 @@ const PARTS: Record<
   mask: parityMask,
   'blend-if': parityBlendIf,
   decontaminate: parityDecontaminate,
+  'color-view': parityColorView,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */
