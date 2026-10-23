@@ -38,6 +38,7 @@ import {
 
 import { MCP_PORT, startAgents } from './agents';
 import { CHANNELS } from './channels';
+import { CSP } from './csp';
 import { HIDDEN } from './hidden';
 import { PROJECT_EXTENSION, pathsIn, startOpenFiles } from './open-files';
 import { testEnv } from './test-env';
@@ -65,46 +66,6 @@ protocol.registerSchemesAsPrivileged([
     },
   },
 ]);
-
-/**
- * What the window may load: its own build, and the public CDNs the editor
- * loads heavy code from (AGENTS.md: fonts, decoders, models).
- * Inline scripts are Next's and the boot scripts'; WASM runs the decoders,
- * and the HEIC decoder (libheif, emscripten) also evaluates strings. The
- * window has no Node and runs only this build and those pinned files.
- * Code comes only from the packages and versions below (a module's `+esm`
- * imports included); data from the CDNs is checked against its SHA-256
- * where it is read. A new CDN script, or a new version, adds its path here.
- */
-const SCRIPT_PACKAGES = [
-  'heic-to@1.5.2',
-  'libraw-wasm@1.6.0',
-  'paper@0.16.0',
-  'ag-psd@31.0.2',
-  'pako@2.1.0',
-  'base64-js@1.5.1',
-  'pdfjs-dist@3.11.174',
-  '@mediapipe/tasks-vision@1.1.0',
-  'onnxruntime-web@1.30.0',
-  'opentype.js@2.0.0',
-  'nspell@2.1.5',
-  'is-buffer@2.0.5',
-].map((name) => `https://cdn.jsdelivr.net/npm/${name}/`);
-
-const CSP = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' ${SCRIPT_PACKAGES.join(' ')}`,
-  "worker-src 'self' blob:",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://cdn.jsdelivr.net",
-  "media-src 'self' data: blob:",
-  "connect-src 'self' data: blob: https://cdn.jsdelivr.net https://storage.googleapis.com/mediapipe-models/ https://huggingface.co https://*.huggingface.co https://*.hf.co https://fonts.googleapis.com https://fonts.gstatic.com",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'none'",
-  "frame-ancestors 'none'",
-].join('; ');
 
 /**
  * What the window uses of the device: the fonts installed here (Local Font
