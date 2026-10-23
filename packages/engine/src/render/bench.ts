@@ -25,6 +25,7 @@ import { guidedFilter } from '../retouch/guided-filter';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
+import { GEOMETRY_PICTURES } from './bench-exact-geometry';
 import {
   parityBlendIf,
   parityDecontaminate,
@@ -473,7 +474,7 @@ async function exactLayers(
         out[`${kind} ${n}`] = farthest(floats, exact);
       }
     }
-    const pictures = EXACT_PICTURES;
+    const pictures = { ...EXACT_PICTURES, ...GEOMETRY_PICTURES };
     for (const [kind, { cases, picture }] of Object.entries(pictures)) {
       for (const [n, given] of cases.entries()) {
         const props = propsWith(kind, given);
