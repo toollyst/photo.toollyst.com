@@ -35,7 +35,14 @@
     },
     "test:e2e": {
       "dependsOn": ["build", "build:site"],
-      "env": ["E2E_PORT", "CI", "PHOTO_DESKTOP_*", "BENCH", "BENCH_NAME", "BENCH_ENGINE"],
+      "env": [
+        "E2E_PORT",
+        "CI",
+        "PHOTO_DESKTOP_*",
+        "BENCH",
+        "BENCH_NAME",
+        "BENCH_ENGINE"
+      ],
       "outputs": ["test-results/**", "playwright-report/**"]
     }
   }

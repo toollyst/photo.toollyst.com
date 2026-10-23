@@ -1,2077 +1,1613 @@
 {
- "engine": "canvas-8bit",
- "date": "2026-10-23",
- "browser": "chromium 153.0.8010.12",
- "picture": "6000×4000",
- "runs": 3,
- "layers": [
-  {
-   "kind": "crop",
-   "props": {},
-   "ms": [
-    16,
-    14,
-    13
-   ],
-   "passthrough": false,
-   "median": 14
-  },
-  {
-   "kind": "trim",
-   "props": {},
-   "ms": [
-    185,
-    166,
-    165
-   ],
-   "passthrough": true,
-   "median": 166
-  },
-  {
-   "kind": "content-aware-scale",
-   "props": {
-    "width": 150,
-    "height": 150,
-    "amount": 75
-   },
-   "ms": [
-    3074,
-    2646,
-    2475
-   ],
-   "passthrough": false,
-   "median": 2646
-  },
-  {
-   "kind": "transform",
-   "props": {
-    "angle": 11.25
-   },
-   "ms": [
-    7,
-    7,
-    6
-   ],
-   "passthrough": false,
-   "median": 7
-  },
-  {
-   "kind": "resize",
-   "props": {
-    "scale": 137.5,
-    "width": 4906,
-    "height": 4906,
-    "longest": 5632,
-    "reduceNoise": 25
-   },
-   "ms": [
-    71,
-    71,
-    69
-   ],
-   "passthrough": false,
-   "median": 71
-  },
-  {
-   "kind": "upscale",
-   "props": {},
-   "ms": [
-    1,
-    3,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "canvas",
-   "props": {
-    "width": 4906,
-    "height": 4906
-   },
-   "ms": [
-    10,
-    9,
-    9
-   ],
-   "passthrough": false,
-   "median": 9
-  },
-  {
-   "kind": "raw",
-   "props": {
-    "exposure": 1.25,
-    "highlights": 25,
-    "temperature": 25,
-    "tint": 25
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "border",
-   "props": {
-    "size": 16.25,
-    "bottom": 15,
-    "radius": 12.5
-   },
-   "ms": [
-    28,
-    22,
-    21
-   ],
-   "passthrough": false,
-   "median": 22
-  },
-  {
-   "kind": "framing",
-   "props": {
-    "margin": 15.625
-   },
-   "ms": [
-    1,
-    4,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "collage",
-   "props": {
-    "width": 3800,
-    "gap": 3.625,
-    "padding": 6,
-    "radius": 12.5
-   },
-   "ms": [
-    8,
-    8,
-    7
-   ],
-   "passthrough": false,
-   "median": 8
-  },
-  {
-   "kind": "board",
-   "props": {
-    "styleFill": 75,
-    "styleShadowOpacity": 70,
-    "styleShadowAngle": 135,
-    "styleShadowDistance": 5.75,
-    "styleShadowSize": 6.125,
-    "styleShadowSpread": 25,
-    "styleShadowNoise": 25,
-    "styleGlowOpacity": 81.25,
-    "styleGlowSize": 6.5,
-    "styleGlowSpread": 25,
-    "styleGlowNoise": 25,
-    "styleGlowRange": 62.5,
-    "styleGlowJitter": 25,
-    "styleInnerShadowOpacity": 81.25,
-    "styleInnerShadowAngle": 135,
-    "styleInnerShadowDistance": 5.375,
-    "styleInnerShadowSize": 5.75,
-    "styleInnerShadowChoke": 25,
-    "styleInnerShadowNoise": 25,
-    "styleInnerGlowOpacity": 81.25,
-    "styleInnerGlowSize": 6.125,
-    "styleInnerGlowChoke": 25,
-    "styleInnerGlowNoise": 25,
-    "styleInnerGlowRange": 62.5,
-    "styleInnerGlowJitter": 25,
-    "styleStrokeWidth": 2.95,
-    "styleStrokeOpacity": 75,
-    "styleStrokeGradientAngle": 112.5,
-    "styleStrokePatternSize": 14,
-    "styleOverlayOpacity": 75,
-    "styleGradientRoughness": 62.5,
-    "styleGradientLow1": 25,
-    "styleGradientHigh1": 75,
-    "styleGradientLow2": 25,
-    "styleGradientHigh2": 75,
-    "styleGradientLow3": 25,
-    "styleGradientHigh3": 75,
-    "styleGradientSeed": 25000.5,
-    "styleGradientAngle": 112.5,
-    "styleGradientScale": 112.5,
-    "styleGradientOpacity": 75,
-    "stylePatternSize": 28.75,
-    "stylePatternAngle": 45,
-    "stylePatternOpacity": 75,
-    "styleSatinOpacity": 62.5,
-    "styleSatinAngle": 59.25,
-    "styleSatinDistance": 6.5,
-    "styleSatinSize": 6.5,
-    "styleBevelDepth": 325,
-    "styleBevelSize": 5.75,
-    "styleBevelSoften": 2.5,
-    "styleBevelAngle": 135,
-    "styleBevelAltitude": 45,
-    "styleBevelHighlightOpacity": 81.25,
-    "styleBevelShadowOpacity": 81.25,
-    "styleBlendIfSelfBlack": 63.75,
-    "styleBlendIfSelfBlackFade": 63.75,
-    "styleBlendIfSelfWhiteFade": 191.25,
-    "styleBlendIfSelfWhite": 191.25,
-    "styleBlendIfUnderBlack": 63.75,
-    "styleBlendIfUnderBlackFade": 63.75,
-    "styleBlendIfUnderWhiteFade": 191.25,
-    "styleBlendIfUnderWhite": 191.25
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "adjust",
-   "props": {
-    "profileAmount": 125,
-    "exposure": 25,
-    "brightness": 25,
-    "contrast": 25,
-    "saturation": 25,
-    "vibrance": 25,
-    "temperature": 25,
-    "tint": 25
-   },
-   "ms": [
-    251,
-    249,
-    248
-   ],
-   "passthrough": false,
-   "median": 249
-  },
-  {
-   "kind": "tone",
-   "props": {
-    "highlights": 25,
-    "shadows": 25,
-    "shadowsTone": 62.5,
-    "highlightsTone": 62.5,
-    "radius": 3.4000000000000004,
-    "whites": 25,
-    "blacks": 25
-   },
-   "ms": [
-    591,
-    608,
-    606
-   ],
-   "passthrough": false,
-   "median": 606
-  },
-  {
-   "kind": "presence",
-   "props": {
-    "texture": 25,
-    "clarity": 25,
-    "dehaze": 25
-   },
-   "ms": [
-    9529,
-    8634,
-    8882
-   ],
-   "passthrough": false,
-   "median": 8882
-  },
-  {
-   "kind": "levels",
-   "props": {
-    "clip": 1.625,
-    "black": 62.5,
-    "white": 192.5,
-    "gamma": 3.2475,
-    "outputBlack": 63.75,
-    "outputWhite": 191.25
-   },
-   "ms": [
-    247,
-    246,
-    242
-   ],
-   "passthrough": false,
-   "median": 246
-  },
-  {
-   "kind": "curve",
-   "props": {
-    "highlights": 25,
-    "lights": 25,
-    "darks": 25,
-    "shadows": 25,
-    "splitShadows": 41.25,
-    "splitMidtones": 60,
-    "splitHighlights": 78.75
-   },
-   "ms": [
-    161,
-    152,
-    147
-   ],
-   "passthrough": false,
-   "median": 152
-  },
-  {
-   "kind": "lut",
-   "props": {},
-   "ms": [
-    11,
-    10,
-    11
-   ],
-   "passthrough": false,
-   "median": 11
-  },
-  {
-   "kind": "balance",
-   "props": {},
-   "ms": [
-    1006,
-    879,
-    890
-   ],
-   "passthrough": false,
-   "median": 890
-  },
-  {
-   "kind": "match",
-   "props": {
-    "color": 75,
-    "light": 62.5
-   },
-   "ms": [
-    11,
-    10,
-    11
-   ],
-   "passthrough": false,
-   "median": 11
-  },
-  {
-   "kind": "hue",
-   "props": {
-    "shift": 45,
-    "color": 112.5,
-    "saturation": 25,
-    "strength": 58.75,
-    "lightness": 25
-   },
-   "ms": [
-    1030,
-    1023,
-    1003
-   ],
-   "passthrough": false,
-   "median": 1023
-  },
-  {
-   "kind": "mixer",
-   "props": {
-    "redHue": 25,
-    "redSaturation": 25,
-    "redLuminance": 25,
-    "orangeHue": 25,
-    "orangeSaturation": 25,
-    "orangeLuminance": 25,
-    "yellowHue": 25,
-    "yellowSaturation": 25,
-    "yellowLuminance": 25,
-    "greenHue": 25,
-    "greenSaturation": 25,
-    "greenLuminance": 25,
-    "aquaHue": 25,
-    "aquaSaturation": 25,
-    "aquaLuminance": 25,
-    "blueHue": 25,
-    "blueSaturation": 25,
-    "blueLuminance": 25,
-    "purpleHue": 25,
-    "purpleSaturation": 25,
-    "purpleLuminance": 25,
-    "magentaHue": 25,
-    "magentaSaturation": 25,
-    "magentaLuminance": 25
-   },
-   "ms": [
-    637,
-    649,
-    631
-   ],
-   "passthrough": false,
-   "median": 637
-  },
-  {
-   "kind": "color-grading",
-   "props": {
-    "shadowsHue": 90,
-    "shadowsSaturation": 25,
-    "shadowsLuminance": 25,
-    "midtonesHue": 90,
-    "midtonesSaturation": 25,
-    "midtonesLuminance": 25,
-    "highlightsHue": 90,
-    "highlightsSaturation": 25,
-    "highlightsLuminance": 25,
-    "globalHue": 90,
-    "globalSaturation": 25,
-    "globalLuminance": 25,
-    "blending": 62.5,
-    "balance": 25
-   },
-   "ms": [
-    2216,
-    2381,
-    2233
-   ],
-   "passthrough": false,
-   "median": 2233
-  },
-  {
-   "kind": "posterize",
-   "props": {
-    "levels": 66.75
-   },
-   "ms": [
-    155,
-    164,
-    153
-   ],
-   "passthrough": false,
-   "median": 155
-  },
-  {
-   "kind": "deinterlace",
-   "props": {},
-   "ms": [
-    202,
-    230,
-    232
-   ],
-   "passthrough": false,
-   "median": 230
-  },
-  {
-   "kind": "ntsc",
-   "props": {},
-   "ms": [
-    521,
-    556,
-    591
-   ],
-   "passthrough": false,
-   "median": 556
-  },
-  {
-   "kind": "matting",
-   "props": {
-    "width": 50.75
-   },
-   "ms": [
-    450,
-    492,
-    882
-   ],
-   "passthrough": false,
-   "median": 492
-  },
-  {
-   "kind": "equalize",
-   "props": {
-    "amount": 75
-   },
-   "ms": [
-    284,
-    312,
-    266
-   ],
-   "passthrough": false,
-   "median": 284
-  },
-  {
-   "kind": "exposure",
-   "props": {
-    "exposure": 5,
-    "offset": 0.125,
-    "gamma": 3.2475
-   },
-   "ms": [
-    151,
-    158,
-    159
-   ],
-   "passthrough": false,
-   "median": 158
-  },
-  {
-   "kind": "hdr-toning",
-   "props": {
-    "radius": 7.25,
-    "strength": 62.5,
-    "gamma": 1.025,
-    "exposure": 1.25,
-    "detail": 97.5,
-    "shadow": 25,
-    "highlight": 25
-   },
-   "ms": [
-    4072,
-    3747,
-    3688
-   ],
-   "passthrough": false,
-   "median": 3747
-  },
-  {
-   "kind": "puppet",
-   "props": {
-    "reach": 1.25
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "perspective-warp",
-   "props": {},
-   "ms": [
-    3,
-    2,
-    2
-   ],
-   "passthrough": true,
-   "median": 2
-  },
-  {
-   "kind": "wide-angle",
-   "props": {
-    "focal": 23.75,
-    "scale": 125
-   },
-   "ms": [
-    1614,
-    1644,
-    1742
-   ],
-   "passthrough": false,
-   "median": 1644
-  },
-  {
-   "kind": "red-eye",
-   "props": {
-    "pupil": 62.5,
-    "darken": 62.5
-   },
-   "ms": [
-    248,
-    250,
-    227
-   ],
-   "passthrough": false,
-   "median": 248
-  },
-  {
-   "kind": "threshold",
-   "props": {
-    "level": 159.75
-   },
-   "ms": [
-    133,
-    136,
-    140
-   ],
-   "passthrough": false,
-   "median": 136
-  },
-  {
-   "kind": "gradient-map",
-   "props": {
-    "roughness": 62.5,
-    "low1": 25,
-    "high1": 75,
-    "low2": 25,
-    "high2": 75,
-    "low3": 25,
-    "high3": 75,
-    "seed": 25000.5
-   },
-   "ms": [
-    359,
-    349,
-    350
-   ],
-   "passthrough": false,
-   "median": 350
-  },
-  {
-   "kind": "gradient-mesh",
-   "props": {},
-   "ms": [
-    926,
-    913,
-    995
-   ],
-   "passthrough": false,
-   "median": 926
-  },
-  {
-   "kind": "live-paint",
-   "props": {
-    "edgeWidth": 2.7249999999999996,
-    "gap": 1.25
-   },
-   "ms": [
-    22,
-    19,
-    20
-   ],
-   "passthrough": false,
-   "median": 20
-  },
-  {
-   "kind": "color-balance",
-   "props": {
-    "shadowsRed": 25,
-    "shadowsGreen": 25,
-    "shadowsBlue": 25,
-    "midtonesRed": 25,
-    "midtonesGreen": 25,
-    "midtonesBlue": 25,
-    "highlightsRed": 25,
-    "highlightsGreen": 25,
-    "highlightsBlue": 25
-   },
-   "ms": [
-    4318,
-    4290,
-    4292
-   ],
-   "passthrough": false,
-   "median": 4292
-  },
-  {
-   "kind": "photo-filter",
-   "props": {
-    "density": 43.75
-   },
-   "ms": [
-    357,
-    355,
-    356
-   ],
-   "passthrough": false,
-   "median": 356
-  },
-  {
-   "kind": "channel-mixer",
-   "props": {
-    "redRed": 125,
-    "redGreen": 50,
-    "redBlue": 50,
-    "redConstant": 50,
-    "greenRed": 50,
-    "greenGreen": 125,
-    "greenBlue": 50,
-    "greenConstant": 50,
-    "blueRed": 50,
-    "blueGreen": 50,
-    "blueBlue": 125,
-    "blueConstant": 50
-   },
-   "ms": [
-    227,
-    228,
-    236
-   ],
-   "passthrough": false,
-   "median": 228
-  },
-  {
-   "kind": "apply-image",
-   "props": {},
-   "ms": [
-    23,
-    20,
-    18
-   ],
-   "passthrough": false,
-   "median": 20
-  },
-  {
-   "kind": "calibration",
-   "props": {
-    "shadowsTint": 25,
-    "redHue": 25,
-    "redSaturation": 25,
-    "greenHue": 25,
-    "greenSaturation": 25,
-    "blueHue": 25,
-    "blueSaturation": 25
-   },
-   "ms": [
-    1477,
-    1466,
-    1468
-   ],
-   "passthrough": false,
-   "median": 1468
-  },
-  {
-   "kind": "convert-profile",
-   "props": {},
-   "ms": [
-    3,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "displace",
-   "props": {
-    "smooth": 12.5,
-    "horizontal": 257.25,
-    "vertical": 257.25
-   },
-   "ms": [
-    3,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "offset",
-   "props": {
-    "horizontal": 62.5,
-    "vertical": 62.5
-   },
-   "ms": [
-    815,
-    810,
-    851
-   ],
-   "passthrough": false,
-   "median": 815
-  },
-  {
-   "kind": "shear",
-   "props": {
-    "top": 25,
-    "middle": 40,
-    "bottom": 25
-   },
-   "ms": [
-    775,
-    846,
-    780
-   ],
-   "passthrough": false,
-   "median": 780
-  },
-  {
-   "kind": "custom",
-   "props": {
-    "scale": 2500.5,
-    "offset": 2499.75
-   },
-   "ms": [
-    2668,
-    2626,
-    2756
-   ],
-   "passthrough": false,
-   "median": 2668
-  },
-  {
-   "kind": "black-white",
-   "props": {
-    "reds": 105,
-    "yellows": 120,
-    "greens": 105,
-    "cyans": 120,
-    "blues": 90,
-    "magentas": 135,
-    "tintHue": 116.25,
-    "tintSaturation": 43.75
-   },
-   "ms": [
-    1693,
-    1704,
-    1718
-   ],
-   "passthrough": false,
-   "median": 1704
-  },
-  {
-   "kind": "selective-color",
-   "props": {
-    "redsCyan": 25,
-    "redsMagenta": 25,
-    "redsYellow": 25,
-    "redsBlack": 25,
-    "yellowsCyan": 25,
-    "yellowsMagenta": 25,
-    "yellowsYellow": 25,
-    "yellowsBlack": 25,
-    "greensCyan": 25,
-    "greensMagenta": 25,
-    "greensYellow": 25,
-    "greensBlack": 25,
-    "cyansCyan": 25,
-    "cyansMagenta": 25,
-    "cyansYellow": 25,
-    "cyansBlack": 25,
-    "bluesCyan": 25,
-    "bluesMagenta": 25,
-    "bluesYellow": 25,
-    "bluesBlack": 25,
-    "magentasCyan": 25,
-    "magentasMagenta": 25,
-    "magentasYellow": 25,
-    "magentasBlack": 25,
-    "whitesCyan": 25,
-    "whitesMagenta": 25,
-    "whitesYellow": 25,
-    "whitesBlack": 25,
-    "neutralsCyan": 25,
-    "neutralsMagenta": 25,
-    "neutralsYellow": 25,
-    "neutralsBlack": 25,
-    "blacksCyan": 25,
-    "blacksMagenta": 25,
-    "blacksYellow": 25,
-    "blacksBlack": 25
-   },
-   "ms": [
-    5288,
-    5190,
-    5180
-   ],
-   "passthrough": false,
-   "median": 5190
-  },
-  {
-   "kind": "filter",
-   "props": {
-    "amount": 75
-   },
-   "ms": [
-    293,
-    317,
-    280
-   ],
-   "passthrough": false,
-   "median": 293
-  },
-  {
-   "kind": "duotone",
-   "props": {
-    "contrast": 25
-   },
-   "ms": [
-    166,
-    164,
-    188
-   ],
-   "passthrough": false,
-   "median": 166
-  },
-  {
-   "kind": "gradient",
-   "props": {
-    "roughness": 62.5,
-    "low1": 25,
-    "high1": 75,
-    "low2": 25,
-    "high2": 75,
-    "low3": 25,
-    "high3": 75,
-    "seed": 25000.5,
-    "angle": 157.5,
-    "x": 25,
-    "y": 25,
-    "reach": 90
-   },
-   "ms": [
-    18,
-    16,
-    13
-   ],
-   "passthrough": false,
-   "median": 16
-  },
-  {
-   "kind": "fill",
-   "props": {},
-   "ms": [
-    17,
-    18,
-    17
-   ],
-   "passthrough": false,
-   "median": 17
-  },
-  {
-   "kind": "blur",
-   "props": {
-    "radius": 3.625,
-    "angle": 45,
-    "distance": 9.75,
-    "spin": 30,
-    "zoom": 40,
-    "centerX": 62.5,
-    "centerY": 62.5,
-    "focus": 36.25,
-    "fade": 40,
-    "stretch": 175,
-    "edges": 75,
-    "focalDepth": 25,
-    "depthRange": 36.25,
-    "depthFade": 47.5,
-    "curvature": 25,
-    "rotation": 90,
-    "highlights": 25,
-    "highlightLevel": 236.25,
-    "smartThreshold": 43.75,
-    "feather": 7.5
-   },
-   "ms": [
-    42,
-    42,
-    43
-   ],
-   "passthrough": false,
-   "median": 42
-  },
-  {
-   "kind": "lens-correction",
-   "props": {
-    "profileDistortion": 125,
-    "profileVignetting": 125,
-    "distortion": 25,
-    "vertical": 25,
-    "horizontal": 25,
-    "rotate": 11.25,
-    "aspect": 25,
-    "scale": 112.5,
-    "offsetX": 25,
-    "offsetY": 25,
-    "fringeRed": 25,
-    "fringeBlue": 25,
-    "purple": 25,
-    "green": 25,
-    "vignette": 25,
-    "midpoint": 62.5
-   },
-   "ms": [
-    3844,
-    3959,
-    3833
-   ],
-   "passthrough": false,
-   "median": 3844
-  },
-  {
-   "kind": "distort",
-   "props": {
-    "amount": 62.5,
-    "angle": 287.25,
-    "waves": 13.75,
-    "height": 6.125
-   },
-   "ms": [
-    2120,
-    2140,
-    2111
-   ],
-   "passthrough": false,
-   "median": 2120
-  },
-  {
-   "kind": "stylize",
-   "props": {
-    "tiles": 32.25,
-    "offset": 32.25,
-    "level": 159.75,
-    "angle": 146.25,
-    "height": 4.75,
-    "amount": 200,
-    "brush": 10.5,
-    "blockSize": 86.25,
-    "depth": 86.25
-   },
-   "ms": [
-    306,
-    310,
-    314
-   ],
-   "passthrough": false,
-   "median": 310
-  },
-  {
-   "kind": "svg-filter",
-   "props": {
-    "unit": 25.75,
-    "originX": 25000,
-    "originY": 25000
-   },
-   "ms": [
-    9897,
-    9822,
-    9691
-   ],
-   "passthrough": false,
-   "median": 9822
-  },
-  {
-   "kind": "gallery",
-   "props": {
-    "size": 10.5,
-    "detail": 6.25,
-    "strength": 62.5,
-    "angle": 78.75
-   },
-   "ms": [
-    14916,
-    14933,
-    15981
-   ],
-   "passthrough": false,
-   "median": 14933
-  },
-  {
-   "kind": "animation",
-   "props": {
-    "loop": 25
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "timeline",
-   "props": {
-    "duration": 153.75,
-    "quality": 85
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "audio",
-   "props": {
-    "inPoint": 9000,
-    "length": 9000,
-    "volume": 125
-   },
-   "ms": [
-    1,
-    2,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "median",
-   "props": {
-    "radius": 11.5,
-    "threshold": 78.75
-   },
-   "ms": [
-    13695,
-    13944,
-    13762
-   ],
-   "passthrough": false,
-   "median": 13762
-  },
-  {
-   "kind": "clouds",
-   "props": {
-    "size": 68.75,
-    "detail": 7,
-    "roughness": 62.5,
-    "seed": 2500.5
-   },
-   "ms": [
-    2115,
-    2199,
-    2186
-   ],
-   "passthrough": false,
-   "median": 2186
-  },
-  {
-   "kind": "lens-flare",
-   "props": {
-    "x": 47.5,
-    "y": 47.5,
-    "brightness": 150
-   },
-   "ms": [
-    4436,
-    4525,
-    4594
-   ],
-   "passthrough": false,
-   "median": 4525
-  },
-  {
-   "kind": "decontaminate",
-   "props": {
-    "amount": 75
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "light-wrap",
-   "props": {
-    "amount": 62.5,
-    "width": 4,
-    "softness": 7.25
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "harmonize",
-   "props": {
-    "strength": 62.5,
-    "brightness": 12.5,
-    "saturation": 12.5,
-    "cyanRed": 12.5,
-    "magentaGreen": 12.5,
-    "yellowBlue": 12.5
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "cast-shadow",
-   "props": {
-    "angle": 90,
-    "length": 120,
-    "softness": 6.5,
-    "darkness": 70,
-    "fade": 77.5
-   },
-   "ms": [
-    1,
-    2,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "match-grain",
-   "props": {
-    "amount": 75,
-    "seed": 2505
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "match-focus",
-   "props": {
-    "amount": 75
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "lighting",
-   "props": {
-    "x": 47.5,
-    "y": 40,
-    "toX": 62.5,
-    "toY": 66.25,
-    "spread": 48.5,
-    "intensity": 125,
-    "ambience": 25,
-    "height": 25
-   },
-   "ms": [
-    1360,
-    1333,
-    1381
-   ],
-   "passthrough": false,
-   "median": 1360
-  },
-  {
-   "kind": "panorama",
-   "props": {
-    "boundaryWarp": 25
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "pattern",
-   "props": {
-    "size": 32.5,
-    "scale": 325,
-    "angle": 45,
-    "offsetX": 25,
-    "offsetY": 25
-   },
-   "ms": [
-    68,
-    65,
-    70
-   ],
-   "passthrough": false,
-   "median": 68
-  },
-  {
-   "kind": "perspective-crop",
-   "props": {},
-   "ms": [
-    1274,
-    1790,
-    1305
-   ],
-   "passthrough": false,
-   "median": 1305
-  },
-  {
-   "kind": "stack",
-   "props": {},
-   "ms": [
-    3,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "high-pass",
-   "props": {
-    "radius": 27.25
-   },
-   "ms": [
-    4626,
-    4558,
-    4338
-   ],
-   "passthrough": false,
-   "median": 4558
-  },
-  {
-   "kind": "cutout",
-   "props": {
-    "blur": 4,
-    "edge": 62.5,
-    "refine": 0.75,
-    "defringe": 12.5,
-    "shadow": 25,
-    "shadowSize": 117.5,
-    "shadowSoftness": 62.5
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "clone",
-   "props": {},
-   "ms": [
-    18,
-    19,
-    17
-   ],
-   "passthrough": false,
-   "median": 18
-  },
-  {
-   "kind": "heal",
-   "props": {},
-   "ms": [
-    17,
-    18,
-    18
-   ],
-   "passthrough": false,
-   "median": 18
-  },
-  {
-   "kind": "inpaint",
-   "props": {
-    "around": 3,
-    "seed": 25.5
-   },
-   "ms": [
-    17,
-    18,
-    18
-   ],
-   "passthrough": false,
-   "median": 18
-  },
-  {
-   "kind": "patch",
-   "props": {
-    "byX": 57.5,
-    "byY": 50,
-    "seed": 25.5
-   },
-   "ms": [
-    19,
-    18,
-    18
-   ],
-   "passthrough": false,
-   "median": 18
-  },
-  {
-   "kind": "dodge",
-   "props": {
-    "exposure": 62.5
-   },
-   "ms": [
-    20,
-    19,
-    19
-   ],
-   "passthrough": false,
-   "median": 19
-  },
-  {
-   "kind": "denoise",
-   "props": {
-    "strength": 75
-   },
-   "ms": [
-    65,
-    76,
-    112
-   ],
-   "passthrough": true,
-   "median": 76
-  },
-  {
-   "kind": "colorize",
-   "props": {
-    "saturation": 12.5,
-    "cyanRed": 12.5,
-    "magentaGreen": 12.5,
-    "yellowBlue": 12.5,
-    "artifacts": 25
-   },
-   "ms": [
-    176,
-    188,
-    176
-   ],
-   "passthrough": true,
-   "median": 176
-  },
-  {
-   "kind": "body",
-   "props": {
-    "shoulders": 25,
-    "arms": 25,
-    "waist": 25,
-    "hips": 25,
-    "thighs": 25,
-    "legs": 25
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "sharpen",
-   "props": {
-    "angle": 45,
-    "amount": 135,
-    "radius": 5.75,
-    "threshold": 18,
-    "detail": 75,
-    "masking": 25,
-    "noise": 25,
-    "shadowFade": 25,
-    "shadowTone": 62.5,
-    "highlightFade": 25,
-    "highlightTone": 62.5
-   },
-   "ms": [
-    8798,
-    8902,
-    8869
-   ],
-   "passthrough": false,
-   "median": 8869
-  },
-  {
-   "kind": "noise-reduction",
-   "props": {
-    "luminance": 25,
-    "luminanceDetail": 62.5,
-    "luminanceContrast": 25,
-    "color": 43.75,
-    "colorDetail": 62.5,
-    "colorSmoothness": 62.5
-   },
-   "ms": [
-    10370,
-    10669,
-    10406
-   ],
-   "passthrough": false,
-   "median": 10406
-  },
-  {
-   "kind": "point-color",
-   "props": {
-    "hue": 45,
-    "saturation": 25,
-    "lightness": 25,
-    "range": 62.5
-   },
-   "ms": [
-    1161,
-    1149,
-    1138
-   ],
-   "passthrough": false,
-   "median": 1149
-  },
-  {
-   "kind": "pixelate",
-   "props": {
-    "size": 4.5,
-    "levels": 4,
-    "feather": 7.5
-   },
-   "ms": [
-    11,
-    10,
-    12
-   ],
-   "passthrough": false,
-   "median": 11
-  },
-  {
-   "kind": "halftone",
-   "props": {
-    "size": 2.4,
-    "angle": 56.25,
-    "contrast": 40
-   },
-   "ms": [
-    15,
-    12,
-    11
-   ],
-   "passthrough": false,
-   "median": 12
-  },
-  {
-   "kind": "sketch",
-   "props": {
-    "detail": 1.2,
-    "darkness": 55
-   },
-   "ms": [
-    730,
-    716,
-    720
-   ],
-   "passthrough": false,
-   "median": 720
-  },
-  {
-   "kind": "glitch",
-   "props": {
-    "split": 1.85,
-    "slices": 16,
-    "tear": 6,
-    "scanlines": 43.75,
-    "seed": 2502
-   },
-   "ms": [
-    215,
-    213,
-    220
-   ],
-   "passthrough": false,
-   "median": 215
-  },
-  {
-   "kind": "mirror",
-   "props": {},
-   "ms": [
-    10,
-    10,
-    9
-   ],
-   "passthrough": false,
-   "median": 10
-  },
-  {
-   "kind": "repeat",
-   "props": {
-    "count": 31,
-    "x": 87.5,
-    "y": 87.5,
-    "columns": 14.75,
-    "rows": 14.75,
-    "gapX": 26.5,
-    "gapY": 26.5,
-    "axis": 112.5
-   },
-   "ms": [
-    154,
-    156,
-    154
-   ],
-   "passthrough": false,
-   "median": 154
-  },
-  {
-   "kind": "liquify",
-   "props": {},
-   "ms": [
-    3,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "face",
-   "props": {
-    "width": 25,
-    "jawline": 25,
-    "chin": 25,
-    "forehead": 25,
-    "head": 25,
-    "eyeSize": 25,
-    "eyeDistance": 25,
-    "smile": 25,
-    "mouthWidth": 25,
-    "skin": 25,
-    "texture": 75
-   },
-   "ms": [
-    1,
-    2,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "grain",
-   "props": {
-    "amount": 47.5,
-    "size": 2.625,
-    "roughness": 25,
-    "seed": 2505
-   },
-   "ms": [
-    166,
-    186,
-    187
-   ],
-   "passthrough": false,
-   "median": 186
-  },
-  {
-   "kind": "vignette",
-   "props": {
-    "amount": 58.75,
-    "size": 62.5,
-    "softness": 70,
-    "roundness": 25,
-    "highlights": 25
-   },
-   "ms": [
-    14,
-    12,
-    12
-   ],
-   "passthrough": false,
-   "median": 12
-  },
-  {
-   "kind": "image",
-   "props": {},
-   "ms": [
-    17,
-    16,
-    16
-   ],
-   "passthrough": false,
-   "median": 16
-  },
-  {
-   "kind": "instance",
-   "props": {},
-   "ms": [
-    1,
-    2,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "symbols",
-   "props": {},
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "bitmap",
-   "props": {},
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "generated",
-   "props": {
-    "variant": 3.75,
-    "seed": 536870912.5
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "video",
-   "props": {
-    "inPoint": 9000,
-    "length": 9000,
-    "speed": 175,
-    "volume": 125
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "path",
-   "props": {
-    "fillAngle": 157.5,
-    "fillGradientRoughness": 62.5,
-    "fillGradientLow1": 25,
-    "fillGradientHigh1": 75,
-    "fillGradientLow2": 25,
-    "fillGradientHigh2": 75,
-    "fillGradientLow3": 25,
-    "fillGradientHigh3": 75,
-    "fillGradientSeed": 25000.5,
-    "fillCenterX": 87.5,
-    "fillCenterY": 87.5,
-    "fillRadius": 175,
-    "fillFocusX": 24.75,
-    "fillFocusY": 24.75,
-    "fillPatternGapX": 100,
-    "fillPatternGapY": 100,
-    "fillPatternSize": 28.75,
-    "fillPatternAngle": 45,
-    "strokeWidth": 2.5,
-    "dash1": 6.5,
-    "gap1": 5.75,
-    "dash2": 5,
-    "gap2": 5,
-    "dash3": 5,
-    "gap3": 5,
-    "miterLimit": 132.5,
-    "arrowSize": 200,
-    "arrowEndSize": 125,
-    "strokeGradientAngle": 90,
-    "brushAngle": 78.75,
-    "brushRoundness": 51.25,
-    "brushAngleVary": 45,
-    "brushRoundnessVary": 25,
-    "brushSizeVary": 25,
-    "brushSize": 325,
-    "brushSpacing": 325,
-    "brushSpacingVary": 250,
-    "brushScatter": 250,
-    "brushScatterVary": 250,
-    "brushRotation": 45,
-    "brushRotationVary": 45,
-    "brushGuideStart": 43.75,
-    "brushGuideEnd": 81.25,
-    "brushTileSpacing": 250,
-    "brushBristleLength": 150,
-    "brushDensity": 62.5,
-    "brushThickness": 62.5,
-    "brushPaint": 81.25,
-    "brushStiffness": 62.5,
-    "brushSeed": 2500.5,
-    "warpBend": 62.5,
-    "warpHorizontal": 25,
-    "warpVertical": 25,
-    "threeDDepth": 32.5,
-    "threeDVolume": 62.5,
-    "threeDTwist": 90,
-    "threeDTaper": 75.25,
-    "threeDBevelWidth": 14.75,
-    "threeDBevelHeight": 27.25,
-    "threeDArtScale": 175,
-    "threeDArtX": 25,
-    "threeDArtY": 25,
-    "threeDRevolve": 270.25,
-    "threeDOffset": 25,
-    "threeDRotateX": 31.5,
-    "threeDRotateY": 25.5,
-    "threeDRotateZ": 51,
-    "threeDPerspective": 40,
-    "threeDLightAngle": 11.25,
-    "threeDLightHeight": 56.25,
-    "threeDIntensity": 75,
-    "threeDAmbient": 55,
-    "threeDHighlight": 47.5
-   },
-   "ms": [
-    17,
-    19,
-    18
-   ],
-   "passthrough": false,
-   "median": 18
-  },
-  {
-   "kind": "shape",
-   "props": {
-    "points": 28.75,
-    "depth": 60,
-    "fillAngle": 157.5,
-    "fillGradientRoughness": 62.5,
-    "fillGradientLow1": 25,
-    "fillGradientHigh1": 75,
-    "fillGradientLow2": 25,
-    "fillGradientHigh2": 75,
-    "fillGradientLow3": 25,
-    "fillGradientHigh3": 75,
-    "fillGradientSeed": 25000.5,
-    "fillCenterX": 87.5,
-    "fillCenterY": 87.5,
-    "fillRadius": 175,
-    "fillFocusX": 24.75,
-    "fillFocusY": 24.75,
-    "fillPatternGapX": 100,
-    "fillPatternGapY": 100,
-    "fillPatternSize": 28.75,
-    "fillPatternAngle": 45,
-    "strokeWidth": 2.5,
-    "dash1": 6.5,
-    "gap1": 5.75,
-    "dash2": 5,
-    "gap2": 5,
-    "dash3": 5,
-    "gap3": 5,
-    "miterLimit": 132.5,
-    "arrowSize": 200,
-    "arrowEndSize": 125,
-    "strokeGradientAngle": 90,
-    "brushAngle": 78.75,
-    "brushRoundness": 51.25,
-    "brushAngleVary": 45,
-    "brushRoundnessVary": 25,
-    "brushSizeVary": 25,
-    "brushSize": 325,
-    "brushSpacing": 325,
-    "brushSpacingVary": 250,
-    "brushScatter": 250,
-    "brushScatterVary": 250,
-    "brushRotation": 45,
-    "brushRotationVary": 45,
-    "brushGuideStart": 43.75,
-    "brushGuideEnd": 81.25,
-    "brushTileSpacing": 250,
-    "brushBristleLength": 150,
-    "brushDensity": 62.5,
-    "brushThickness": 62.5,
-    "brushPaint": 81.25,
-    "brushStiffness": 62.5,
-    "brushSeed": 2500.5,
-    "radius": 12.5,
-    "radiusTopLeft": 12.5,
-    "radiusTopRight": 12.5,
-    "radiusBottomRight": 12.5,
-    "radiusBottomLeft": 12.5,
-    "pieStart": 90,
-    "pieEnd": 270,
-    "warpBend": 62.5,
-    "warpHorizontal": 25,
-    "warpVertical": 25,
-    "threeDDepth": 32.5,
-    "threeDVolume": 62.5,
-    "threeDTwist": 90,
-    "threeDTaper": 75.25,
-    "threeDBevelWidth": 14.75,
-    "threeDBevelHeight": 27.25,
-    "threeDArtScale": 175,
-    "threeDArtX": 25,
-    "threeDArtY": 25,
-    "threeDRevolve": 270.25,
-    "threeDOffset": 25,
-    "threeDRotateX": 31.5,
-    "threeDRotateY": 25.5,
-    "threeDRotateZ": 51,
-    "threeDPerspective": 40,
-    "threeDLightAngle": 11.25,
-    "threeDLightHeight": 56.25,
-    "threeDIntensity": 75,
-    "threeDAmbient": 55,
-    "threeDHighlight": 47.5
-   },
-   "ms": [
-    18,
-    20,
-    19
-   ],
-   "passthrough": false,
-   "median": 19
-  },
-  {
-   "kind": "graph",
-   "props": {
-    "axisMin": 250000000,
-    "axisMax": 250000075,
-    "divisions": 8.75,
-    "columnWidth": 92.5,
-    "clusterWidth": 85,
-    "lineWidth": 1.85,
-    "fontSize": 6.75,
-    "outlineWidth": 1.05
-   },
-   "ms": [
-    18,
-    19,
-    19
-   ],
-   "passthrough": false,
-   "median": 19
-  },
-  {
-   "kind": "dimension",
-   "props": {
-    "offset": 17,
-    "ppi": 654,
-    "scale": 25000.75,
-    "precision": 1,
-    "lineWidth": 1.475,
-    "endSize": 4,
-    "fontSize": 7.25
-   },
-   "ms": [
-    18,
-    18,
-    19
-   ],
-   "passthrough": false,
-   "median": 18
-  },
-  {
-   "kind": "paint",
-   "props": {
-    "symmetryX": 62.5,
-    "symmetryY": 62.5,
-    "symmetryAngle": 45,
-    "segments": 7.5,
-    "symmetrySize": 43.75
-   },
-   "ms": [
-    22,
-    16,
-    18
-   ],
-   "passthrough": false,
-   "median": 18
-  },
-  {
-   "kind": "text",
-   "props": {
-    "size": 16,
-    "hyphenMinWord": 10,
-    "hyphenAfterFirst": 5.25,
-    "hyphenBeforeLast": 5.25,
-    "hyphenLimit": 7.75,
-    "hyphenZone": 250,
-    "wordSpacingMin": 310,
-    "wordSpacingDesired": 325,
-    "wordSpacingMax": 349.75,
-    "letterSpacingMin": 125,
-    "letterSpacingDesired": 125,
-    "letterSpacingMax": 125,
-    "glyphScalingMin": 125,
-    "glyphScalingDesired": 125,
-    "glyphScalingMax": 125,
-    "lineHeight": 1.65,
-    "letterSpacing": 15,
-    "acrossDigits": 1,
-    "areaColumns": 5.75,
-    "areaRows": 5.75,
-    "areaGutter": 612.5,
-    "areaInset": 500,
-    "areaBaselineMin": 500,
-    "pathStart": 25,
-    "baselineShift": 25,
-    "warpBend": 62.5,
-    "warpHorizontal": 25,
-    "warpVertical": 25,
-    "margin": 15,
-    "outlineWidth": 19,
-    "angle": 0,
-    "gap": 160
-   },
-   "ms": [
-    18,
-    19,
-    19
-   ],
-   "passthrough": false,
-   "median": 19
-  },
-  {
-   "kind": "split",
-   "props": {
-    "columns": 4.75,
-    "rows": 3.25
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "artboards",
-   "props": {},
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "pdf",
-   "props": {
-    "quality": 88.75,
-    "ppi": 2500
-   },
-   "ms": [
-    1,
-    1,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  },
-  {
-   "kind": "encode",
-   "props": {
-    "colors": 192.5,
-    "quality": 86.5,
-    "targetKB": 12650
-   },
-   "ms": [
-    1,
-    2,
-    1
-   ],
-   "passthrough": true,
-   "median": 1
-  }
- ]
+  "engine": "canvas-8bit",
+  "date": "2026-10-23",
+  "browser": "chromium 153.0.8010.12",
+  "picture": "6000×4000",
+  "runs": 3,
+  "layers": [
+    {
+      "kind": "crop",
+      "props": {},
+      "ms": [16, 14, 13],
+      "passthrough": false,
+      "median": 14
+    },
+    {
+      "kind": "trim",
+      "props": {},
+      "ms": [185, 166, 165],
+      "passthrough": true,
+      "median": 166
+    },
+    {
+      "kind": "content-aware-scale",
+      "props": {
+        "width": 150,
+        "height": 150,
+        "amount": 75
+      },
+      "ms": [3074, 2646, 2475],
+      "passthrough": false,
+      "median": 2646
+    },
+    {
+      "kind": "transform",
+      "props": {
+        "angle": 11.25
+      },
+      "ms": [7, 7, 6],
+      "passthrough": false,
+      "median": 7
+    },
+    {
+      "kind": "resize",
+      "props": {
+        "scale": 137.5,
+        "width": 4906,
+        "height": 4906,
+        "longest": 5632,
+        "reduceNoise": 25
+      },
+      "ms": [71, 71, 69],
+      "passthrough": false,
+      "median": 71
+    },
+    {
+      "kind": "upscale",
+      "props": {},
+      "ms": [1, 3, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "canvas",
+      "props": {
+        "width": 4906,
+        "height": 4906
+      },
+      "ms": [10, 9, 9],
+      "passthrough": false,
+      "median": 9
+    },
+    {
+      "kind": "raw",
+      "props": {
+        "exposure": 1.25,
+        "highlights": 25,
+        "temperature": 25,
+        "tint": 25
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "border",
+      "props": {
+        "size": 16.25,
+        "bottom": 15,
+        "radius": 12.5
+      },
+      "ms": [28, 22, 21],
+      "passthrough": false,
+      "median": 22
+    },
+    {
+      "kind": "framing",
+      "props": {
+        "margin": 15.625
+      },
+      "ms": [1, 4, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "collage",
+      "props": {
+        "width": 3800,
+        "gap": 3.625,
+        "padding": 6,
+        "radius": 12.5
+      },
+      "ms": [8, 8, 7],
+      "passthrough": false,
+      "median": 8
+    },
+    {
+      "kind": "board",
+      "props": {
+        "styleFill": 75,
+        "styleShadowOpacity": 70,
+        "styleShadowAngle": 135,
+        "styleShadowDistance": 5.75,
+        "styleShadowSize": 6.125,
+        "styleShadowSpread": 25,
+        "styleShadowNoise": 25,
+        "styleGlowOpacity": 81.25,
+        "styleGlowSize": 6.5,
+        "styleGlowSpread": 25,
+        "styleGlowNoise": 25,
+        "styleGlowRange": 62.5,
+        "styleGlowJitter": 25,
+        "styleInnerShadowOpacity": 81.25,
+        "styleInnerShadowAngle": 135,
+        "styleInnerShadowDistance": 5.375,
+        "styleInnerShadowSize": 5.75,
+        "styleInnerShadowChoke": 25,
+        "styleInnerShadowNoise": 25,
+        "styleInnerGlowOpacity": 81.25,
+        "styleInnerGlowSize": 6.125,
+        "styleInnerGlowChoke": 25,
+        "styleInnerGlowNoise": 25,
+        "styleInnerGlowRange": 62.5,
+        "styleInnerGlowJitter": 25,
+        "styleStrokeWidth": 2.95,
+        "styleStrokeOpacity": 75,
+        "styleStrokeGradientAngle": 112.5,
+        "styleStrokePatternSize": 14,
+        "styleOverlayOpacity": 75,
+        "styleGradientRoughness": 62.5,
+        "styleGradientLow1": 25,
+        "styleGradientHigh1": 75,
+        "styleGradientLow2": 25,
+        "styleGradientHigh2": 75,
+        "styleGradientLow3": 25,
+        "styleGradientHigh3": 75,
+        "styleGradientSeed": 25000.5,
+        "styleGradientAngle": 112.5,
+        "styleGradientScale": 112.5,
+        "styleGradientOpacity": 75,
+        "stylePatternSize": 28.75,
+        "stylePatternAngle": 45,
+        "stylePatternOpacity": 75,
+        "styleSatinOpacity": 62.5,
+        "styleSatinAngle": 59.25,
+        "styleSatinDistance": 6.5,
+        "styleSatinSize": 6.5,
+        "styleBevelDepth": 325,
+        "styleBevelSize": 5.75,
+        "styleBevelSoften": 2.5,
+        "styleBevelAngle": 135,
+        "styleBevelAltitude": 45,
+        "styleBevelHighlightOpacity": 81.25,
+        "styleBevelShadowOpacity": 81.25,
+        "styleBlendIfSelfBlack": 63.75,
+        "styleBlendIfSelfBlackFade": 63.75,
+        "styleBlendIfSelfWhiteFade": 191.25,
+        "styleBlendIfSelfWhite": 191.25,
+        "styleBlendIfUnderBlack": 63.75,
+        "styleBlendIfUnderBlackFade": 63.75,
+        "styleBlendIfUnderWhiteFade": 191.25,
+        "styleBlendIfUnderWhite": 191.25
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "adjust",
+      "props": {
+        "profileAmount": 125,
+        "exposure": 25,
+        "brightness": 25,
+        "contrast": 25,
+        "saturation": 25,
+        "vibrance": 25,
+        "temperature": 25,
+        "tint": 25
+      },
+      "ms": [251, 249, 248],
+      "passthrough": false,
+      "median": 249
+    },
+    {
+      "kind": "tone",
+      "props": {
+        "highlights": 25,
+        "shadows": 25,
+        "shadowsTone": 62.5,
+        "highlightsTone": 62.5,
+        "radius": 3.4000000000000004,
+        "whites": 25,
+        "blacks": 25
+      },
+      "ms": [591, 608, 606],
+      "passthrough": false,
+      "median": 606
+    },
+    {
+      "kind": "presence",
+      "props": {
+        "texture": 25,
+        "clarity": 25,
+        "dehaze": 25
+      },
+      "ms": [9529, 8634, 8882],
+      "passthrough": false,
+      "median": 8882
+    },
+    {
+      "kind": "levels",
+      "props": {
+        "clip": 1.625,
+        "black": 62.5,
+        "white": 192.5,
+        "gamma": 3.2475,
+        "outputBlack": 63.75,
+        "outputWhite": 191.25
+      },
+      "ms": [247, 246, 242],
+      "passthrough": false,
+      "median": 246
+    },
+    {
+      "kind": "curve",
+      "props": {
+        "highlights": 25,
+        "lights": 25,
+        "darks": 25,
+        "shadows": 25,
+        "splitShadows": 41.25,
+        "splitMidtones": 60,
+        "splitHighlights": 78.75
+      },
+      "ms": [161, 152, 147],
+      "passthrough": false,
+      "median": 152
+    },
+    {
+      "kind": "lut",
+      "props": {},
+      "ms": [11, 10, 11],
+      "passthrough": false,
+      "median": 11
+    },
+    {
+      "kind": "balance",
+      "props": {},
+      "ms": [1006, 879, 890],
+      "passthrough": false,
+      "median": 890
+    },
+    {
+      "kind": "match",
+      "props": {
+        "color": 75,
+        "light": 62.5
+      },
+      "ms": [11, 10, 11],
+      "passthrough": false,
+      "median": 11
+    },
+    {
+      "kind": "hue",
+      "props": {
+        "shift": 45,
+        "color": 112.5,
+        "saturation": 25,
+        "strength": 58.75,
+        "lightness": 25
+      },
+      "ms": [1030, 1023, 1003],
+      "passthrough": false,
+      "median": 1023
+    },
+    {
+      "kind": "mixer",
+      "props": {
+        "redHue": 25,
+        "redSaturation": 25,
+        "redLuminance": 25,
+        "orangeHue": 25,
+        "orangeSaturation": 25,
+        "orangeLuminance": 25,
+        "yellowHue": 25,
+        "yellowSaturation": 25,
+        "yellowLuminance": 25,
+        "greenHue": 25,
+        "greenSaturation": 25,
+        "greenLuminance": 25,
+        "aquaHue": 25,
+        "aquaSaturation": 25,
+        "aquaLuminance": 25,
+        "blueHue": 25,
+        "blueSaturation": 25,
+        "blueLuminance": 25,
+        "purpleHue": 25,
+        "purpleSaturation": 25,
+        "purpleLuminance": 25,
+        "magentaHue": 25,
+        "magentaSaturation": 25,
+        "magentaLuminance": 25
+      },
+      "ms": [637, 649, 631],
+      "passthrough": false,
+      "median": 637
+    },
+    {
+      "kind": "color-grading",
+      "props": {
+        "shadowsHue": 90,
+        "shadowsSaturation": 25,
+        "shadowsLuminance": 25,
+        "midtonesHue": 90,
+        "midtonesSaturation": 25,
+        "midtonesLuminance": 25,
+        "highlightsHue": 90,
+        "highlightsSaturation": 25,
+        "highlightsLuminance": 25,
+        "globalHue": 90,
+        "globalSaturation": 25,
+        "globalLuminance": 25,
+        "blending": 62.5,
+        "balance": 25
+      },
+      "ms": [2216, 2381, 2233],
+      "passthrough": false,
+      "median": 2233
+    },
+    {
+      "kind": "posterize",
+      "props": {
+        "levels": 66.75
+      },
+      "ms": [155, 164, 153],
+      "passthrough": false,
+      "median": 155
+    },
+    {
+      "kind": "deinterlace",
+      "props": {},
+      "ms": [202, 230, 232],
+      "passthrough": false,
+      "median": 230
+    },
+    {
+      "kind": "ntsc",
+      "props": {},
+      "ms": [521, 556, 591],
+      "passthrough": false,
+      "median": 556
+    },
+    {
+      "kind": "matting",
+      "props": {
+        "width": 50.75
+      },
+      "ms": [450, 492, 882],
+      "passthrough": false,
+      "median": 492
+    },
+    {
+      "kind": "equalize",
+      "props": {
+        "amount": 75
+      },
+      "ms": [284, 312, 266],
+      "passthrough": false,
+      "median": 284
+    },
+    {
+      "kind": "exposure",
+      "props": {
+        "exposure": 5,
+        "offset": 0.125,
+        "gamma": 3.2475
+      },
+      "ms": [151, 158, 159],
+      "passthrough": false,
+      "median": 158
+    },
+    {
+      "kind": "hdr-toning",
+      "props": {
+        "radius": 7.25,
+        "strength": 62.5,
+        "gamma": 1.025,
+        "exposure": 1.25,
+        "detail": 97.5,
+        "shadow": 25,
+        "highlight": 25
+      },
+      "ms": [4072, 3747, 3688],
+      "passthrough": false,
+      "median": 3747
+    },
+    {
+      "kind": "puppet",
+      "props": {
+        "reach": 1.25
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "perspective-warp",
+      "props": {},
+      "ms": [3, 2, 2],
+      "passthrough": true,
+      "median": 2
+    },
+    {
+      "kind": "wide-angle",
+      "props": {
+        "focal": 23.75,
+        "scale": 125
+      },
+      "ms": [1614, 1644, 1742],
+      "passthrough": false,
+      "median": 1644
+    },
+    {
+      "kind": "red-eye",
+      "props": {
+        "pupil": 62.5,
+        "darken": 62.5
+      },
+      "ms": [248, 250, 227],
+      "passthrough": false,
+      "median": 248
+    },
+    {
+      "kind": "threshold",
+      "props": {
+        "level": 159.75
+      },
+      "ms": [133, 136, 140],
+      "passthrough": false,
+      "median": 136
+    },
+    {
+      "kind": "gradient-map",
+      "props": {
+        "roughness": 62.5,
+        "low1": 25,
+        "high1": 75,
+        "low2": 25,
+        "high2": 75,
+        "low3": 25,
+        "high3": 75,
+        "seed": 25000.5
+      },
+      "ms": [359, 349, 350],
+      "passthrough": false,
+      "median": 350
+    },
+    {
+      "kind": "gradient-mesh",
+      "props": {},
+      "ms": [926, 913, 995],
+      "passthrough": false,
+      "median": 926
+    },
+    {
+      "kind": "live-paint",
+      "props": {
+        "edgeWidth": 2.7249999999999996,
+        "gap": 1.25
+      },
+      "ms": [22, 19, 20],
+      "passthrough": false,
+      "median": 20
+    },
+    {
+      "kind": "color-balance",
+      "props": {
+        "shadowsRed": 25,
+        "shadowsGreen": 25,
+        "shadowsBlue": 25,
+        "midtonesRed": 25,
+        "midtonesGreen": 25,
+        "midtonesBlue": 25,
+        "highlightsRed": 25,
+        "highlightsGreen": 25,
+        "highlightsBlue": 25
+      },
+      "ms": [4318, 4290, 4292],
+      "passthrough": false,
+      "median": 4292
+    },
+    {
+      "kind": "photo-filter",
+      "props": {
+        "density": 43.75
+      },
+      "ms": [357, 355, 356],
+      "passthrough": false,
+      "median": 356
+    },
+    {
+      "kind": "channel-mixer",
+      "props": {
+        "redRed": 125,
+        "redGreen": 50,
+        "redBlue": 50,
+        "redConstant": 50,
+        "greenRed": 50,
+        "greenGreen": 125,
+        "greenBlue": 50,
+        "greenConstant": 50,
+        "blueRed": 50,
+        "blueGreen": 50,
+        "blueBlue": 125,
+        "blueConstant": 50
+      },
+      "ms": [227, 228, 236],
+      "passthrough": false,
+      "median": 228
+    },
+    {
+      "kind": "apply-image",
+      "props": {},
+      "ms": [23, 20, 18],
+      "passthrough": false,
+      "median": 20
+    },
+    {
+      "kind": "calibration",
+      "props": {
+        "shadowsTint": 25,
+        "redHue": 25,
+        "redSaturation": 25,
+        "greenHue": 25,
+        "greenSaturation": 25,
+        "blueHue": 25,
+        "blueSaturation": 25
+      },
+      "ms": [1477, 1466, 1468],
+      "passthrough": false,
+      "median": 1468
+    },
+    {
+      "kind": "convert-profile",
+      "props": {},
+      "ms": [3, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "displace",
+      "props": {
+        "smooth": 12.5,
+        "horizontal": 257.25,
+        "vertical": 257.25
+      },
+      "ms": [3, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "offset",
+      "props": {
+        "horizontal": 62.5,
+        "vertical": 62.5
+      },
+      "ms": [815, 810, 851],
+      "passthrough": false,
+      "median": 815
+    },
+    {
+      "kind": "shear",
+      "props": {
+        "top": 25,
+        "middle": 40,
+        "bottom": 25
+      },
+      "ms": [775, 846, 780],
+      "passthrough": false,
+      "median": 780
+    },
+    {
+      "kind": "custom",
+      "props": {
+        "scale": 2500.5,
+        "offset": 2499.75
+      },
+      "ms": [2668, 2626, 2756],
+      "passthrough": false,
+      "median": 2668
+    },
+    {
+      "kind": "black-white",
+      "props": {
+        "reds": 105,
+        "yellows": 120,
+        "greens": 105,
+        "cyans": 120,
+        "blues": 90,
+        "magentas": 135,
+        "tintHue": 116.25,
+        "tintSaturation": 43.75
+      },
+      "ms": [1693, 1704, 1718],
+      "passthrough": false,
+      "median": 1704
+    },
+    {
+      "kind": "selective-color",
+      "props": {
+        "redsCyan": 25,
+        "redsMagenta": 25,
+        "redsYellow": 25,
+        "redsBlack": 25,
+        "yellowsCyan": 25,
+        "yellowsMagenta": 25,
+        "yellowsYellow": 25,
+        "yellowsBlack": 25,
+        "greensCyan": 25,
+        "greensMagenta": 25,
+        "greensYellow": 25,
+        "greensBlack": 25,
+        "cyansCyan": 25,
+        "cyansMagenta": 25,
+        "cyansYellow": 25,
+        "cyansBlack": 25,
+        "bluesCyan": 25,
+        "bluesMagenta": 25,
+        "bluesYellow": 25,
+        "bluesBlack": 25,
+        "magentasCyan": 25,
+        "magentasMagenta": 25,
+        "magentasYellow": 25,
+        "magentasBlack": 25,
+        "whitesCyan": 25,
+        "whitesMagenta": 25,
+        "whitesYellow": 25,
+        "whitesBlack": 25,
+        "neutralsCyan": 25,
+        "neutralsMagenta": 25,
+        "neutralsYellow": 25,
+        "neutralsBlack": 25,
+        "blacksCyan": 25,
+        "blacksMagenta": 25,
+        "blacksYellow": 25,
+        "blacksBlack": 25
+      },
+      "ms": [5288, 5190, 5180],
+      "passthrough": false,
+      "median": 5190
+    },
+    {
+      "kind": "filter",
+      "props": {
+        "amount": 75
+      },
+      "ms": [293, 317, 280],
+      "passthrough": false,
+      "median": 293
+    },
+    {
+      "kind": "duotone",
+      "props": {
+        "contrast": 25
+      },
+      "ms": [166, 164, 188],
+      "passthrough": false,
+      "median": 166
+    },
+    {
+      "kind": "gradient",
+      "props": {
+        "roughness": 62.5,
+        "low1": 25,
+        "high1": 75,
+        "low2": 25,
+        "high2": 75,
+        "low3": 25,
+        "high3": 75,
+        "seed": 25000.5,
+        "angle": 157.5,
+        "x": 25,
+        "y": 25,
+        "reach": 90
+      },
+      "ms": [18, 16, 13],
+      "passthrough": false,
+      "median": 16
+    },
+    {
+      "kind": "fill",
+      "props": {},
+      "ms": [17, 18, 17],
+      "passthrough": false,
+      "median": 17
+    },
+    {
+      "kind": "blur",
+      "props": {
+        "radius": 3.625,
+        "angle": 45,
+        "distance": 9.75,
+        "spin": 30,
+        "zoom": 40,
+        "centerX": 62.5,
+        "centerY": 62.5,
+        "focus": 36.25,
+        "fade": 40,
+        "stretch": 175,
+        "edges": 75,
+        "focalDepth": 25,
+        "depthRange": 36.25,
+        "depthFade": 47.5,
+        "curvature": 25,
+        "rotation": 90,
+        "highlights": 25,
+        "highlightLevel": 236.25,
+        "smartThreshold": 43.75,
+        "feather": 7.5
+      },
+      "ms": [42, 42, 43],
+      "passthrough": false,
+      "median": 42
+    },
+    {
+      "kind": "lens-correction",
+      "props": {
+        "profileDistortion": 125,
+        "profileVignetting": 125,
+        "distortion": 25,
+        "vertical": 25,
+        "horizontal": 25,
+        "rotate": 11.25,
+        "aspect": 25,
+        "scale": 112.5,
+        "offsetX": 25,
+        "offsetY": 25,
+        "fringeRed": 25,
+        "fringeBlue": 25,
+        "purple": 25,
+        "green": 25,
+        "vignette": 25,
+        "midpoint": 62.5
+      },
+      "ms": [3844, 3959, 3833],
+      "passthrough": false,
+      "median": 3844
+    },
+    {
+      "kind": "distort",
+      "props": {
+        "amount": 62.5,
+        "angle": 287.25,
+        "waves": 13.75,
+        "height": 6.125
+      },
+      "ms": [2120, 2140, 2111],
+      "passthrough": false,
+      "median": 2120
+    },
+    {
+      "kind": "stylize",
+      "props": {
+        "tiles": 32.25,
+        "offset": 32.25,
+        "level": 159.75,
+        "angle": 146.25,
+        "height": 4.75,
+        "amount": 200,
+        "brush": 10.5,
+        "blockSize": 86.25,
+        "depth": 86.25
+      },
+      "ms": [306, 310, 314],
+      "passthrough": false,
+      "median": 310
+    },
+    {
+      "kind": "svg-filter",
+      "props": {
+        "unit": 25.75,
+        "originX": 25000,
+        "originY": 25000
+      },
+      "ms": [9897, 9822, 9691],
+      "passthrough": false,
+      "median": 9822
+    },
+    {
+      "kind": "gallery",
+      "props": {
+        "size": 10.5,
+        "detail": 6.25,
+        "strength": 62.5,
+        "angle": 78.75
+      },
+      "ms": [14916, 14933, 15981],
+      "passthrough": false,
+      "median": 14933
+    },
+    {
+      "kind": "animation",
+      "props": {
+        "loop": 25
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "timeline",
+      "props": {
+        "duration": 153.75,
+        "quality": 85
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "audio",
+      "props": {
+        "inPoint": 9000,
+        "length": 9000,
+        "volume": 125
+      },
+      "ms": [1, 2, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "median",
+      "props": {
+        "radius": 11.5,
+        "threshold": 78.75
+      },
+      "ms": [13695, 13944, 13762],
+      "passthrough": false,
+      "median": 13762
+    },
+    {
+      "kind": "clouds",
+      "props": {
+        "size": 68.75,
+        "detail": 7,
+        "roughness": 62.5,
+        "seed": 2500.5
+      },
+      "ms": [2115, 2199, 2186],
+      "passthrough": false,
+      "median": 2186
+    },
+    {
+      "kind": "lens-flare",
+      "props": {
+        "x": 47.5,
+        "y": 47.5,
+        "brightness": 150
+      },
+      "ms": [4436, 4525, 4594],
+      "passthrough": false,
+      "median": 4525
+    },
+    {
+      "kind": "decontaminate",
+      "props": {
+        "amount": 75
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "light-wrap",
+      "props": {
+        "amount": 62.5,
+        "width": 4,
+        "softness": 7.25
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "harmonize",
+      "props": {
+        "strength": 62.5,
+        "brightness": 12.5,
+        "saturation": 12.5,
+        "cyanRed": 12.5,
+        "magentaGreen": 12.5,
+        "yellowBlue": 12.5
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "cast-shadow",
+      "props": {
+        "angle": 90,
+        "length": 120,
+        "softness": 6.5,
+        "darkness": 70,
+        "fade": 77.5
+      },
+      "ms": [1, 2, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "match-grain",
+      "props": {
+        "amount": 75,
+        "seed": 2505
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "match-focus",
+      "props": {
+        "amount": 75
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "lighting",
+      "props": {
+        "x": 47.5,
+        "y": 40,
+        "toX": 62.5,
+        "toY": 66.25,
+        "spread": 48.5,
+        "intensity": 125,
+        "ambience": 25,
+        "height": 25
+      },
+      "ms": [1360, 1333, 1381],
+      "passthrough": false,
+      "median": 1360
+    },
+    {
+      "kind": "panorama",
+      "props": {
+        "boundaryWarp": 25
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "pattern",
+      "props": {
+        "size": 32.5,
+        "scale": 325,
+        "angle": 45,
+        "offsetX": 25,
+        "offsetY": 25
+      },
+      "ms": [68, 65, 70],
+      "passthrough": false,
+      "median": 68
+    },
+    {
+      "kind": "perspective-crop",
+      "props": {},
+      "ms": [1274, 1790, 1305],
+      "passthrough": false,
+      "median": 1305
+    },
+    {
+      "kind": "stack",
+      "props": {},
+      "ms": [3, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "high-pass",
+      "props": {
+        "radius": 27.25
+      },
+      "ms": [4626, 4558, 4338],
+      "passthrough": false,
+      "median": 4558
+    },
+    {
+      "kind": "cutout",
+      "props": {
+        "blur": 4,
+        "edge": 62.5,
+        "refine": 0.75,
+        "defringe": 12.5,
+        "shadow": 25,
+        "shadowSize": 117.5,
+        "shadowSoftness": 62.5
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "clone",
+      "props": {},
+      "ms": [18, 19, 17],
+      "passthrough": false,
+      "median": 18
+    },
+    {
+      "kind": "heal",
+      "props": {},
+      "ms": [17, 18, 18],
+      "passthrough": false,
+      "median": 18
+    },
+    {
+      "kind": "inpaint",
+      "props": {
+        "around": 3,
+        "seed": 25.5
+      },
+      "ms": [17, 18, 18],
+      "passthrough": false,
+      "median": 18
+    },
+    {
+      "kind": "patch",
+      "props": {
+        "byX": 57.5,
+        "byY": 50,
+        "seed": 25.5
+      },
+      "ms": [19, 18, 18],
+      "passthrough": false,
+      "median": 18
+    },
+    {
+      "kind": "dodge",
+      "props": {
+        "exposure": 62.5
+      },
+      "ms": [20, 19, 19],
+      "passthrough": false,
+      "median": 19
+    },
+    {
+      "kind": "denoise",
+      "props": {
+        "strength": 75
+      },
+      "ms": [65, 76, 112],
+      "passthrough": true,
+      "median": 76
+    },
+    {
+      "kind": "colorize",
+      "props": {
+        "saturation": 12.5,
+        "cyanRed": 12.5,
+        "magentaGreen": 12.5,
+        "yellowBlue": 12.5,
+        "artifacts": 25
+      },
+      "ms": [176, 188, 176],
+      "passthrough": true,
+      "median": 176
+    },
+    {
+      "kind": "body",
+      "props": {
+        "shoulders": 25,
+        "arms": 25,
+        "waist": 25,
+        "hips": 25,
+        "thighs": 25,
+        "legs": 25
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "sharpen",
+      "props": {
+        "angle": 45,
+        "amount": 135,
+        "radius": 5.75,
+        "threshold": 18,
+        "detail": 75,
+        "masking": 25,
+        "noise": 25,
+        "shadowFade": 25,
+        "shadowTone": 62.5,
+        "highlightFade": 25,
+        "highlightTone": 62.5
+      },
+      "ms": [8798, 8902, 8869],
+      "passthrough": false,
+      "median": 8869
+    },
+    {
+      "kind": "noise-reduction",
+      "props": {
+        "luminance": 25,
+        "luminanceDetail": 62.5,
+        "luminanceContrast": 25,
+        "color": 43.75,
+        "colorDetail": 62.5,
+        "colorSmoothness": 62.5
+      },
+      "ms": [10370, 10669, 10406],
+      "passthrough": false,
+      "median": 10406
+    },
+    {
+      "kind": "point-color",
+      "props": {
+        "hue": 45,
+        "saturation": 25,
+        "lightness": 25,
+        "range": 62.5
+      },
+      "ms": [1161, 1149, 1138],
+      "passthrough": false,
+      "median": 1149
+    },
+    {
+      "kind": "pixelate",
+      "props": {
+        "size": 4.5,
+        "levels": 4,
+        "feather": 7.5
+      },
+      "ms": [11, 10, 12],
+      "passthrough": false,
+      "median": 11
+    },
+    {
+      "kind": "halftone",
+      "props": {
+        "size": 2.4,
+        "angle": 56.25,
+        "contrast": 40
+      },
+      "ms": [15, 12, 11],
+      "passthrough": false,
+      "median": 12
+    },
+    {
+      "kind": "sketch",
+      "props": {
+        "detail": 1.2,
+        "darkness": 55
+      },
+      "ms": [730, 716, 720],
+      "passthrough": false,
+      "median": 720
+    },
+    {
+      "kind": "glitch",
+      "props": {
+        "split": 1.85,
+        "slices": 16,
+        "tear": 6,
+        "scanlines": 43.75,
+        "seed": 2502
+      },
+      "ms": [215, 213, 220],
+      "passthrough": false,
+      "median": 215
+    },
+    {
+      "kind": "mirror",
+      "props": {},
+      "ms": [10, 10, 9],
+      "passthrough": false,
+      "median": 10
+    },
+    {
+      "kind": "repeat",
+      "props": {
+        "count": 31,
+        "x": 87.5,
+        "y": 87.5,
+        "columns": 14.75,
+        "rows": 14.75,
+        "gapX": 26.5,
+        "gapY": 26.5,
+        "axis": 112.5
+      },
+      "ms": [154, 156, 154],
+      "passthrough": false,
+      "median": 154
+    },
+    {
+      "kind": "liquify",
+      "props": {},
+      "ms": [3, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "face",
+      "props": {
+        "width": 25,
+        "jawline": 25,
+        "chin": 25,
+        "forehead": 25,
+        "head": 25,
+        "eyeSize": 25,
+        "eyeDistance": 25,
+        "smile": 25,
+        "mouthWidth": 25,
+        "skin": 25,
+        "texture": 75
+      },
+      "ms": [1, 2, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "grain",
+      "props": {
+        "amount": 47.5,
+        "size": 2.625,
+        "roughness": 25,
+        "seed": 2505
+      },
+      "ms": [166, 186, 187],
+      "passthrough": false,
+      "median": 186
+    },
+    {
+      "kind": "vignette",
+      "props": {
+        "amount": 58.75,
+        "size": 62.5,
+        "softness": 70,
+        "roundness": 25,
+        "highlights": 25
+      },
+      "ms": [14, 12, 12],
+      "passthrough": false,
+      "median": 12
+    },
+    {
+      "kind": "image",
+      "props": {},
+      "ms": [17, 16, 16],
+      "passthrough": false,
+      "median": 16
+    },
+    {
+      "kind": "instance",
+      "props": {},
+      "ms": [1, 2, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "symbols",
+      "props": {},
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "bitmap",
+      "props": {},
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "generated",
+      "props": {
+        "variant": 3.75,
+        "seed": 536870912.5
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "video",
+      "props": {
+        "inPoint": 9000,
+        "length": 9000,
+        "speed": 175,
+        "volume": 125
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "path",
+      "props": {
+        "fillAngle": 157.5,
+        "fillGradientRoughness": 62.5,
+        "fillGradientLow1": 25,
+        "fillGradientHigh1": 75,
+        "fillGradientLow2": 25,
+        "fillGradientHigh2": 75,
+        "fillGradientLow3": 25,
+        "fillGradientHigh3": 75,
+        "fillGradientSeed": 25000.5,
+        "fillCenterX": 87.5,
+        "fillCenterY": 87.5,
+        "fillRadius": 175,
+        "fillFocusX": 24.75,
+        "fillFocusY": 24.75,
+        "fillPatternGapX": 100,
+        "fillPatternGapY": 100,
+        "fillPatternSize": 28.75,
+        "fillPatternAngle": 45,
+        "strokeWidth": 2.5,
+        "dash1": 6.5,
+        "gap1": 5.75,
+        "dash2": 5,
+        "gap2": 5,
+        "dash3": 5,
+        "gap3": 5,
+        "miterLimit": 132.5,
+        "arrowSize": 200,
+        "arrowEndSize": 125,
+        "strokeGradientAngle": 90,
+        "brushAngle": 78.75,
+        "brushRoundness": 51.25,
+        "brushAngleVary": 45,
+        "brushRoundnessVary": 25,
+        "brushSizeVary": 25,
+        "brushSize": 325,
+        "brushSpacing": 325,
+        "brushSpacingVary": 250,
+        "brushScatter": 250,
+        "brushScatterVary": 250,
+        "brushRotation": 45,
+        "brushRotationVary": 45,
+        "brushGuideStart": 43.75,
+        "brushGuideEnd": 81.25,
+        "brushTileSpacing": 250,
+        "brushBristleLength": 150,
+        "brushDensity": 62.5,
+        "brushThickness": 62.5,
+        "brushPaint": 81.25,
+        "brushStiffness": 62.5,
+        "brushSeed": 2500.5,
+        "warpBend": 62.5,
+        "warpHorizontal": 25,
+        "warpVertical": 25,
+        "threeDDepth": 32.5,
+        "threeDVolume": 62.5,
+        "threeDTwist": 90,
+        "threeDTaper": 75.25,
+        "threeDBevelWidth": 14.75,
+        "threeDBevelHeight": 27.25,
+        "threeDArtScale": 175,
+        "threeDArtX": 25,
+        "threeDArtY": 25,
+        "threeDRevolve": 270.25,
+        "threeDOffset": 25,
+        "threeDRotateX": 31.5,
+        "threeDRotateY": 25.5,
+        "threeDRotateZ": 51,
+        "threeDPerspective": 40,
+        "threeDLightAngle": 11.25,
+        "threeDLightHeight": 56.25,
+        "threeDIntensity": 75,
+        "threeDAmbient": 55,
+        "threeDHighlight": 47.5
+      },
+      "ms": [17, 19, 18],
+      "passthrough": false,
+      "median": 18
+    },
+    {
+      "kind": "shape",
+      "props": {
+        "points": 28.75,
+        "depth": 60,
+        "fillAngle": 157.5,
+        "fillGradientRoughness": 62.5,
+        "fillGradientLow1": 25,
+        "fillGradientHigh1": 75,
+        "fillGradientLow2": 25,
+        "fillGradientHigh2": 75,
+        "fillGradientLow3": 25,
+        "fillGradientHigh3": 75,
+        "fillGradientSeed": 25000.5,
+        "fillCenterX": 87.5,
+        "fillCenterY": 87.5,
+        "fillRadius": 175,
+        "fillFocusX": 24.75,
+        "fillFocusY": 24.75,
+        "fillPatternGapX": 100,
+        "fillPatternGapY": 100,
+        "fillPatternSize": 28.75,
+        "fillPatternAngle": 45,
+        "strokeWidth": 2.5,
+        "dash1": 6.5,
+        "gap1": 5.75,
+        "dash2": 5,
+        "gap2": 5,
+        "dash3": 5,
+        "gap3": 5,
+        "miterLimit": 132.5,
+        "arrowSize": 200,
+        "arrowEndSize": 125,
+        "strokeGradientAngle": 90,
+        "brushAngle": 78.75,
+        "brushRoundness": 51.25,
+        "brushAngleVary": 45,
+        "brushRoundnessVary": 25,
+        "brushSizeVary": 25,
+        "brushSize": 325,
+        "brushSpacing": 325,
+        "brushSpacingVary": 250,
+        "brushScatter": 250,
+        "brushScatterVary": 250,
+        "brushRotation": 45,
+        "brushRotationVary": 45,
+        "brushGuideStart": 43.75,
+        "brushGuideEnd": 81.25,
+        "brushTileSpacing": 250,
+        "brushBristleLength": 150,
+        "brushDensity": 62.5,
+        "brushThickness": 62.5,
+        "brushPaint": 81.25,
+        "brushStiffness": 62.5,
+        "brushSeed": 2500.5,
+        "radius": 12.5,
+        "radiusTopLeft": 12.5,
+        "radiusTopRight": 12.5,
+        "radiusBottomRight": 12.5,
+        "radiusBottomLeft": 12.5,
+        "pieStart": 90,
+        "pieEnd": 270,
+        "warpBend": 62.5,
+        "warpHorizontal": 25,
+        "warpVertical": 25,
+        "threeDDepth": 32.5,
+        "threeDVolume": 62.5,
+        "threeDTwist": 90,
+        "threeDTaper": 75.25,
+        "threeDBevelWidth": 14.75,
+        "threeDBevelHeight": 27.25,
+        "threeDArtScale": 175,
+        "threeDArtX": 25,
+        "threeDArtY": 25,
+        "threeDRevolve": 270.25,
+        "threeDOffset": 25,
+        "threeDRotateX": 31.5,
+        "threeDRotateY": 25.5,
+        "threeDRotateZ": 51,
+        "threeDPerspective": 40,
+        "threeDLightAngle": 11.25,
+        "threeDLightHeight": 56.25,
+        "threeDIntensity": 75,
+        "threeDAmbient": 55,
+        "threeDHighlight": 47.5
+      },
+      "ms": [18, 20, 19],
+      "passthrough": false,
+      "median": 19
+    },
+    {
+      "kind": "graph",
+      "props": {
+        "axisMin": 250000000,
+        "axisMax": 250000075,
+        "divisions": 8.75,
+        "columnWidth": 92.5,
+        "clusterWidth": 85,
+        "lineWidth": 1.85,
+        "fontSize": 6.75,
+        "outlineWidth": 1.05
+      },
+      "ms": [18, 19, 19],
+      "passthrough": false,
+      "median": 19
+    },
+    {
+      "kind": "dimension",
+      "props": {
+        "offset": 17,
+        "ppi": 654,
+        "scale": 25000.75,
+        "precision": 1,
+        "lineWidth": 1.475,
+        "endSize": 4,
+        "fontSize": 7.25
+      },
+      "ms": [18, 18, 19],
+      "passthrough": false,
+      "median": 18
+    },
+    {
+      "kind": "paint",
+      "props": {
+        "symmetryX": 62.5,
+        "symmetryY": 62.5,
+        "symmetryAngle": 45,
+        "segments": 7.5,
+        "symmetrySize": 43.75
+      },
+      "ms": [22, 16, 18],
+      "passthrough": false,
+      "median": 18
+    },
+    {
+      "kind": "text",
+      "props": {
+        "size": 16,
+        "hyphenMinWord": 10,
+        "hyphenAfterFirst": 5.25,
+        "hyphenBeforeLast": 5.25,
+        "hyphenLimit": 7.75,
+        "hyphenZone": 250,
+        "wordSpacingMin": 310,
+        "wordSpacingDesired": 325,
+        "wordSpacingMax": 349.75,
+        "letterSpacingMin": 125,
+        "letterSpacingDesired": 125,
+        "letterSpacingMax": 125,
+        "glyphScalingMin": 125,
+        "glyphScalingDesired": 125,
+        "glyphScalingMax": 125,
+        "lineHeight": 1.65,
+        "letterSpacing": 15,
+        "acrossDigits": 1,
+        "areaColumns": 5.75,
+        "areaRows": 5.75,
+        "areaGutter": 612.5,
+        "areaInset": 500,
+        "areaBaselineMin": 500,
+        "pathStart": 25,
+        "baselineShift": 25,
+        "warpBend": 62.5,
+        "warpHorizontal": 25,
+        "warpVertical": 25,
+        "margin": 15,
+        "outlineWidth": 19,
+        "angle": 0,
+        "gap": 160
+      },
+      "ms": [18, 19, 19],
+      "passthrough": false,
+      "median": 19
+    },
+    {
+      "kind": "split",
+      "props": {
+        "columns": 4.75,
+        "rows": 3.25
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "artboards",
+      "props": {},
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "pdf",
+      "props": {
+        "quality": 88.75,
+        "ppi": 2500
+      },
+      "ms": [1, 1, 1],
+      "passthrough": true,
+      "median": 1
+    },
+    {
+      "kind": "encode",
+      "props": {
+        "colors": 192.5,
+        "quality": 86.5,
+        "targetKB": 12650
+      },
+      "ms": [1, 2, 1],
+      "passthrough": true,
+      "median": 1
+    }
+  ]
 }
