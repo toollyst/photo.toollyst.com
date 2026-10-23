@@ -83,6 +83,7 @@
   | 문서 크기 | 한 변 300,000 px(PSB) | 한 변 16384 px, 268 MP | `render/canvas.ts` |
   | GPU 엔진의 그림 한 변 | 한 변 300,000 px(PSB) | **타일이 올 때까지** GPU 텍스처 한 변(`maxTextureDimension2D`, 이 Mac 16384 px). 넘는 그림(6000 px를 400%로 키우기 등)은 만들기 전에 "too large for the GPU engine yet" 오류로 단계에 보임(전에는 GPU가 거절한 텍스처가 로그만 남기고 투명하게 읽힘, RT-107). 16384는 우리 한계가 아니고 타일(G11)이 목표 | `render/gpu/picture.ts` `newPicture` |
   | 비트 수 | 8·16·32 | 8 | 이 계획 |
+  | LUT 격자 | 256³(Adobe의 .cube) | 고침: 파일의 것, 256³까지, float32(1D는 65536점까지). 0–1 밖의 값과 DOMAIN_MIN/MAX 그대로, 단계는 표를 에셋으로 가리킴(전에는 17³ 바이트로 다시 샘플링해 잘림, RT-97). GPU는 표를 저장 버퍼 한 번에 올리므로 256³(약 200 MB)은 장치의 `maxStorageBufferBindingSize`를 넘으면 오류로 단계에 보임 | 엔진 `core/lut.ts` `MAX_LUT_3D`, `layers/lut/` |
   | 되돌리기 | 1000단계(설정) | 고침: 1000. 단계마다 바뀐 부분만 새로 두고 나머지는 앞 단계와 나눠 씀(무거운 디자인 1000단계가 통째 사본 약 360 MB 대신 약 4.3 MB) | `editor`의 `entities/photo/model/store.ts` `UNDO_LIMIT`, `entities/photo/lib/share.ts` |
   | 대지 | 1000개 | 고침: 1000. 줄이 차면 다음 줄에 이어 놓음(전에는 한 줄이 찬 뒤 쪽마다 새 줄이라 수백 개에서 막힘) | 엔진 `layers/artboards/spec.ts` `MAX_ARTBOARDS`, `doc`의 `artboards.ts` |
   | 브러시 지름 | 1–5000 px | 고침: 짧은 변의 0.0001–500,000%(300,000 px 사진에서도 0.3 px, 1 px 사진에서도 5000 px). 저장한 값은 그대로 | 엔진 `core/stroke.ts` `STROKE_SIZE` |
@@ -203,7 +204,7 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
 4. **P3 섞기의 바닥**
    - 블렌드 모드 전부, 불투명도, 마스크(페더·밀도·벡터·브러시), 클리핑, blend-if, 녹아웃, 레이어 스타일(그림자·광선·획·오버레이)을 옮깁니다.
 5. **P4 픽셀 레이어**: 83종을 묶음으로 옮기고, 묶음마다 G3를 통과합니다.
-   - 톤·색이 먼저입니다(G1·G2가 여기서 통과): adjust·tone·exposure·curve·levels·hue·balance·color-balance·color-grading·selective-color·channel-mixer·black-white·photo-filter·gradient-map·lut(17³ 표를 32비트 3D 텍스처로 삼선형 보간)·calibration·match·colorize·duotone·equalize·hdr-toning·presence·vignette·convert-profile.
+   - 톤·색이 먼저입니다(G1·G2가 여기서 통과): adjust·tone·exposure·curve·levels·hue·balance·color-balance·color-grading·selective-color·channel-mixer·black-white·photo-filter·gradient-map·lut(파일의 격자 그대로 float32 표를 삼선형 보간, RT-97)·calibration·match·colorize·duotone·equalize·hdr-toning·presence·vignette·convert-profile.
    - 이어서 필터·블러·샤픈, 기하·리샘플(변형·원근·워프·유동화·렌즈 교정), 리터치(복제·힐·패치·닷지·번), 합성(스택·파노라마·이미지 적용), 모델을 쓰는 레이어 순입니다.
    - 기하·휘기 묶음(2026-10-23): crop·canvas·border·trim·resize·transform·perspective-crop·shear·distort·perspective-warp·wide-angle·lens-correction·liquify·puppet·displace·content-aware-scale·collage가 GPU 렌더러를 가짐. 새 부품은 셋입니다.
      - 자리 지도로 읽기(`gpu/remap.ts`의 `remappedPicture`): 출력 픽셀마다 읽을 자리. 가장자리는 투명(clear)·잡기(hold)·되풀이(wrap)이고, 곱한 알파로 쌍선형. 지도는 8비트 필터의 순수 함수가 그대로 만듭니다(`fieldMap`·`distortMap`·`shearCurve`·`straightening`·와이드 앵글과 원근 워프의 지도). 그래서 두 엔진이 같은 자리를 읽습니다.

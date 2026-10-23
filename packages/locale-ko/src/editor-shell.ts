@@ -6,7 +6,7 @@ export const editorShell: Messages = {
   'this browser': '이 브라우저',
   'This browser': '이 브라우저',
   'this tab': '이 탭',
-  'The file is over 40 MB.': '파일이 40 MB를 넘습니다.',
+  'The file is over 1 GB.': '파일이 1 GB를 넘습니다.',
 
   // The studio (release 1).
   Home: '홈',

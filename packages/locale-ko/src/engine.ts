@@ -387,8 +387,8 @@ export const engine: Messages = {
   'Recolors the photo through a color lookup table from a .cube file, the format video and photo apps export looks in.':
     '.cube 파일의 색 조회 테이블로 사진의 색을 바꿉니다. 영상·사진 앱이 색감을 내보낼 때 쓰는 형식입니다.',
   'LUT file': 'LUT 파일',
-  'A .cube file, 3D or 1D. Big tables are resampled to 17 points per side, a common LUT size.':
-    '3D 또는 1D .cube 파일입니다. 큰 테이블은 흔히 쓰는 LUT 크기인 한 변 17점으로 다시 샘플링합니다.',
+  'A .cube file, 3D or 1D, kept as it is: its own points (up to 256 a side) and colors, nothing rounded.':
+    '3D 또는 1D .cube 파일을 그대로 둡니다. 파일의 점(한 변 256점까지)과 색을 반올림하지 않습니다.',
 
   // balance
   'White balance': '화이트 밸런스',

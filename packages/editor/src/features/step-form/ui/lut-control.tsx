@@ -6,6 +6,7 @@ import { toast } from '@photo/ui/components/toast';
 import { IconButton } from '@photo/ui-fields';
 import { FileUpIcon, XIcon } from 'lucide-react';
 import { useRef } from 'react';
+import { addAsset } from '../../../entities/photo';
 import { translate, useT } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { lutFromFile } from '../../../shared/lib/lut-file';
@@ -24,12 +25,12 @@ export function LutControl({
 }) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
-  const loaded = value.data !== '';
+  const loaded = value.asset !== '';
 
   const load = async (file: File | undefined) => {
     if (!file) return;
     try {
-      onChange(await lutFromFile(file));
+      onChange(await lutFromFile(file, addAsset));
     } catch (error) {
       toast.add({
         type: 'error',

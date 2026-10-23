@@ -36,7 +36,7 @@ import type { DocumentReport, FormValues, Size } from '@photo/engine';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 import { share } from '../lib/share';
-import { forgetAssets } from './assets';
+import { forgetAssets, keepEditAssets } from './assets';
 import { autoSync, setAutoSync } from './auto-sync';
 import { forgetOpened, noteOpened } from './opened';
 import { forgetPhotoOrigin } from './origins';
@@ -307,6 +307,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const { photos, undoStack, redoStack } = get();
     const photo = photos[photoId];
     if (!photo || !edit) return undefined;
+    keepEditAssets(edit.assets);
     // The latest copy in the history: the photo as it was, most often.
     const before = snapshotOf(
       photo,

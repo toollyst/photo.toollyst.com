@@ -17,7 +17,7 @@ import {
   oklabOf,
   toLinear,
 } from '../core/color-space';
-import { applyLut, lutFromFunction } from '../core/lut';
+import { applyLut, type LutTable, lutFromFunction } from '../core/lut';
 
 export const PROFILES = [
   'standard',
@@ -201,16 +201,16 @@ export function profileColor(
   return [byteOfLinear(x), byteOfLinear(y), byteOfLinear(z)];
 }
 
-const tables = new Map<string, Uint8Array>();
+const tables = new Map<string, LutTable>();
 
 /**
- * A profile at `amount` as a stored-grid color table (`applyLut`); null when
+ * A profile at `amount` as a color table (`applyLut`); null when
  * it changes nothing. A slider drag re-renders often with the same one.
  */
 export function profileTable(
   profile: Profile,
   amount: number,
-): Uint8Array | null {
+): LutTable | null {
   const key = `${profile}:${amount}`;
   const known = tables.get(key);
   if (known) return known;

@@ -55,8 +55,22 @@ describe('parseCube', () => {
 
   it('reads Adobe’s largest table, 256 points a side', () => {
     expect(MAX_LUT_3D).toBe(256);
-    const lut = parseCube(cube(256, (r, g, b) => [r, g, b]));
+    // 16.7 million lines: given as the file's bytes (a string of a real
+    // one is near the longest a string may be), one line over and over.
+    const head = new TextEncoder().encode('LUT_3D_SIZE 256\n');
+    const line = new TextEncoder().encode('0.25 1.5 -0.125\n');
+    const bytes = new Uint8Array(head.length + line.length * 256 ** 3);
+    bytes.set(head);
+    bytes.set(line, head.length);
+    for (let filled = line.length; filled < bytes.length - head.length; ) {
+      const more = Math.min(filled, bytes.length - head.length - filled);
+      bytes.copyWithin(head.length + filled, head.length, head.length + more);
+      filled += more;
+    }
+    const lut = parseCube(bytes);
     expect(lut.size).toBe(256);
+    expect(lut.data.length).toBe(256 ** 3 * 3);
+    expect([...lut.data.slice(-3)]).toEqual([0.25, 1.5, -0.125]);
     expect(() =>
       parseCube(
         cube(2, (r, g, b) => [r, g, b]).replace(
@@ -65,7 +79,7 @@ describe('parseCube', () => {
         ),
       ),
     ).toThrow(/257/);
-  });
+  }, 60_000);
 
   it('keeps the input range the file says', () => {
     const lut = parseCube(

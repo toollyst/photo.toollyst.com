@@ -21,11 +21,11 @@ import {
   type DualBlend,
   EFFECT_FIELDS,
   type EffectField,
-  encodeLut,
   fieldSpec,
   LINE_CAPS,
   LINE_JOINS,
   LIQUIFY_MODES,
+  lutAsset,
   MAX_ALTERNATE,
   MAX_APPEARANCE,
   MAX_APPEARANCE_DASHES,
@@ -55,7 +55,6 @@ import {
   PATTERNS,
   type PropSpec,
   parseCube,
-  resampleLut,
   STROKE_ALIGNS,
   STROKE_SIZE,
   TEXT_ALIGNS,
@@ -69,6 +68,8 @@ import {
   WIDTH_PROFILES,
 } from '@photo/engine';
 import { z } from 'zod';
+
+import { holdAsset } from './assets';
 
 const Seconds = z.number().min(0).max(MAX_DURATION);
 
@@ -1116,10 +1117,11 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .transform(({ name, cube }, check) => {
           try {
             const parsed = parseCube(cube);
-            return {
-              name: name || parsed.title,
-              data: encodeLut(resampleLut(parsed)),
-            };
+            // The file's own table, in floats, held for the edit that
+            // names it (`assets.ts`).
+            const { id, blob } = lutAsset(parsed);
+            holdAsset(id, blob);
+            return { name: name || parsed.title, asset: id };
           } catch (error) {
             check.addIssue({
               code: 'custom',
@@ -1131,7 +1133,7 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .describe(
           describe(
             spec,
-            'A color look from a .cube file’s text; kept as a 17-point table.',
+            'A color look from a .cube file’s text; kept as the file’s own table.',
           ),
         );
     case 'stops':

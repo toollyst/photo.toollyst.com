@@ -59,6 +59,11 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
       if (prop.type === 'area') {
         for (const id of areaAssets(value as Area | null)) ids.add(id);
       }
+      // A LUT's table.
+      if (prop.type === 'lut') {
+        const asset = (value as { asset?: unknown } | null)?.asset;
+        if (typeof asset === 'string' && asset) ids.add(asset);
+      }
       // Font files the photo holds: the layer's, and its letters' own.
       if (prop.type === 'select' && prop.preview === 'font') {
         const font = fileFontAsset(value);

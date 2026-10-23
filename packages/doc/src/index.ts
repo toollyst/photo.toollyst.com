@@ -812,10 +812,12 @@ export {
   maskAlpha,
   type PsdBox,
   type PsdLayers,
+  type PsdLut,
   type PsdPicture,
   pixelsBox,
   psdFont,
   psdLayers,
+  psdLutBytes,
   psdPixels,
 } from './psd-import';
 export { type PsdShape, shapeToPsd } from './psd-shape';

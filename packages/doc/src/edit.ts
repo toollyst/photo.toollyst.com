@@ -74,6 +74,12 @@ export type Edit<Result = undefined> = {
    * preview on large photos) and computed in full once it stops.
    */
   live?: boolean;
+  /**
+   * Files its steps name that it made itself (a color table worked out
+   * from a filter), by asset id: whoever holds the document keeps them
+   * before it applies the edit.
+   */
+  assets?: Record<string, Blob>;
   /** What the caller wanted to know, e.g. the id of the step added. */
   result: Result;
   /**

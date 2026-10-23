@@ -20,7 +20,6 @@ import {
 } from '../core/instance-overrides';
 import { type LensProfile, normalizeLensProfile } from '../core/lens-profile';
 import { type LivePaintMark, normalizeLivePaints } from '../core/live-paint';
-import { LUT_BYTES } from '../core/lut';
 import { type ColorStop, normalizeStops } from '../core/paint-geometry';
 import { normalizePenSamples, type PenSample } from '../core/pen-data';
 import { type FieldPin, normalizePins } from '../core/pins';
@@ -603,7 +602,6 @@ export const prop = {
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 /** An asset's id: letters, digits and dashes, as ids are made. */
 const ASSET_ID = /^[A-Za-z0-9-]{1,64}$/;
 
@@ -707,12 +705,10 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       );
     }
     case 'lut': {
-      const { name, data } = ((typeof value === 'object' && value) ||
+      const { name, asset } = ((typeof value === 'object' && value) ||
         {}) as Record<string, unknown>;
-      return typeof data === 'string' &&
-        data.length === Math.ceil(LUT_BYTES / 3) * 4 &&
-        BASE64.test(data)
-        ? { name: typeof name === 'string' ? name.slice(0, 120) : '', data }
+      return typeof asset === 'string' && asset && ASSET_ID.test(asset)
+        ? { name: typeof name === 'string' ? name.slice(0, 120) : '', asset }
         : spec.default;
     }
     case 'stops':

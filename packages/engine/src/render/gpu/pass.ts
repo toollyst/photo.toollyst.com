@@ -211,6 +211,12 @@ export function runPixelPass(
     inputs instanceof Float32Array ? { table: inputs } : (inputs ?? {});
   const { table } = given;
   if (pass.table && !table) throw new Error(`${pass.name} needs its table.`);
+  // A buffer the GPU refuses is only logged and reads as zeros: say so.
+  if (table && table.byteLength > device.limits.maxStorageBufferBindingSize) {
+    throw new Error(
+      `This table is too large for the GPU engine yet: ${Math.ceil(table.byteLength / 2 ** 20)} MB, over the GPU's ${Math.floor(device.limits.maxStorageBufferBindingSize / 2 ** 20)} MB.`,
+    );
+  }
   const pictures = (pass.pictures ?? []).map((name) => {
     const picture = given.pictures?.[name];
     if (!picture) throw new Error(`${pass.name} needs the picture "${name}".`);

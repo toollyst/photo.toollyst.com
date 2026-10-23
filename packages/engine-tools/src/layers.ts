@@ -368,8 +368,8 @@ const LOOKS: Partial<Record<string, Look>> = {
     name: 'LUT',
     icon: FileSlidersIcon,
     lead: (values, t) => {
-      const { name, data } = values.lut as Lut;
-      return data ? fitName(name, 'LUT', 8) : t('No LUT yet');
+      const { name, asset } = values.lut as Lut;
+      return asset ? fitName(name, 'LUT', 8) : t('No LUT yet');
     },
   },
   hue: { name: 'Hue & saturation', icon: RainbowIcon },

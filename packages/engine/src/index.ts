@@ -347,12 +347,19 @@ export {
   strokedEdges,
 } from './core/live-paint';
 export {
-  encodeLut,
+  applyLut,
+  LUT_FILE_TYPE,
   LUT_GRID,
+  type LutTable,
+  lutAsset,
+  lutFileBytes,
   lutFromFunction,
+  MAX_LUT_1D,
+  MAX_LUT_3D,
   type ParsedLut,
   parseCube,
-  resampleLut,
+  readLutFile,
+  sampleLut,
 } from './core/lut';
 export {
   type AreaMeasure,

@@ -5,14 +5,15 @@ import {
   type PsdPicture,
   type PsdPixels,
   type PsdSmart,
+  psdLutBytes,
 } from '@photo/doc';
-import type { PsdPlanes, Size } from '@photo/engine';
+import { LUT_FILE_TYPE, type PsdPlanes, type Size } from '@photo/engine';
 
 import type { AgPsd } from '../../../shared/lib/ag-psd';
 
 /*
  * The pixels of a Photoshop file as PNG files, for the assets its layers
- * draw (see doc `psdPixels`).
+ * draw (see doc `psdPixels`), and its color lookups' tables.
  */
 
 /** Bytes drawn at `at` on a clear picture `size`, after `background` (alpha 0–255) everywhere. */
@@ -42,7 +43,8 @@ function png(
  * A picture `psdPixels` listed, as a PNG file: a layer's in its box, a
  * mask over the whole file, the file a smart object holds (its own
  * picture: a picture's bytes, a Photoshop file's composite, read with
- * `library`). Null for a smart object's file that doesn't read.
+ * `library`), a color lookup's table (`LUT_FILE_TYPE`). Null for a smart
+ * object's file or a .cube that doesn't read.
  */
 export async function pictureFile(
   psd: PsdFile,
@@ -50,6 +52,12 @@ export async function pictureFile(
   library: AgPsd,
 ): Promise<Blob | null> {
   if (picture.kind === 'smart') return smartFile(picture.smart, library);
+  if (picture.kind === 'lut') {
+    const bytes = psdLutBytes(picture);
+    return bytes
+      ? new Blob([bytes as Uint8Array<ArrayBuffer>], { type: LUT_FILE_TYPE })
+      : null;
+  }
   if (picture.kind === 'layer') {
     const { layer, box } = picture;
     const pixels = layer.imageData as PsdPixels;

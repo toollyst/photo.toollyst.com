@@ -7,6 +7,7 @@ import {
 import { byPath, inPickedFolder } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import {
+  addAsset,
   createPhoto,
   isProjectFile,
   openProject,
@@ -77,7 +78,7 @@ async function openLuts(files: File[]) {
       continue;
     }
     try {
-      lutHandler(await lutFromFile(file));
+      lutHandler(await lutFromFile(file, addAsset));
     } catch (error) {
       toast.add({
         type: 'error',

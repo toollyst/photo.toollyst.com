@@ -55,6 +55,7 @@ export {
   assetBlob,
   assetOrigin,
   forgetAssets,
+  keepEditAssets,
   setAssetOrigin,
 } from './model/assets';
 export { autoSync, setAutoSync, useAutoSync } from './model/auto-sync';

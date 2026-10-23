@@ -1,8 +1,8 @@
 import {
   DASH_KEYS,
-  encodeLut,
   type FormValues,
   GOOGLE_FONTS,
+  lutAsset,
   lutFromFunction,
   mapPath,
   type PathData,
@@ -236,6 +236,8 @@ export function importSvgLayers(
   const ox = (frame.width - drawing.width * scale) / 2;
   const oy = (frame.height - drawing.height * scale) / 2;
   const short = Math.min(frame.width, frame.height);
+  // Tables the filters bake, kept as assets the edit brings (RT-97).
+  const tables: Record<string, Blob> = {};
   const at = (p: PathXY): PathXY => ({
     x: p.x * scale + ox,
     y: p.y * scale + oy,
@@ -495,16 +497,15 @@ export function importSvgLayers(
   ): Step[] => {
     // With transfer functions: a color table that bakes the steps.
     if (filter?.recolor) {
+      const { id, blob } = lutAsset(
+        lutFromFunction(recolorFunction(filter.recolor)),
+      );
+      tables[id] = blob;
       return [
         {
           id: crypto.randomUUID(),
           toolId: 'layer:lut',
-          values: {
-            lut: {
-              name: 'SVG filter',
-              data: encodeLut(lutFromFunction(recolorFunction(filter.recolor))),
-            },
-          },
+          values: { lut: { name: 'SVG filter', asset: id } },
           enabled: true,
           groupId,
         },
@@ -679,6 +680,7 @@ export function importSvgLayers(
     steps: [...photo.steps, ...swatchSteps, ...added],
     groups,
     selection: { kind: 'group', groupId: layerIds[layerIds.length - 1] },
+    ...(Object.keys(tables).length ? { assets: tables } : {}),
     result: {
       layerIds,
       stepIds: [...swatchSteps, ...added]

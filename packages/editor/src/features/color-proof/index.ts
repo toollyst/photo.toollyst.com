@@ -1,9 +1,11 @@
 import {
   type ColorSettings,
-  encodeLut,
   gamutLut,
+  lutAsset,
   proofLut,
 } from '@photo/engine';
+
+import { addAsset, assetBlob } from '../../entities/photo';
 
 /**
  * A step that shows a picture as it prints (Photoshop's Proof Colors) or
@@ -15,13 +17,16 @@ export function proofStep(
   color: ColorSettings | undefined,
   show: 'colors' | 'gamut',
 ) {
+  // The table is an asset named by what it holds: the same settings make
+  // the same one, kept once.
+  const { id, blob } = lutAsset(
+    (show === 'gamut' ? gamutLut : proofLut)(color),
+  );
+  if (!assetBlob(id)) addAsset(blob, id);
   return {
     toolId: 'layer:lut',
     values: {
-      lut: {
-        name: show === 'gamut' ? 'Gamut warning' : 'Proof',
-        data: encodeLut((show === 'gamut' ? gamutLut : proofLut)(color)),
-      },
+      lut: { name: show === 'gamut' ? 'Gamut warning' : 'Proof', asset: id },
     },
   };
 }

@@ -6,7 +6,11 @@ import {
   settleOn,
 } from '@photo/doc';
 import { create } from 'zustand';
-import { photoDocument, usePhotoStore } from '../../../entities/photo';
+import {
+  keepEditAssets,
+  photoDocument,
+  usePhotoStore,
+} from '../../../entities/photo';
 
 /*
  * Changes an agent drafted and the person has not accepted yet. A proposal
@@ -49,6 +53,8 @@ export const useProposalStore = create<ProposalState>()((set, get) => ({
   propose: (photoId, by, edit) => {
     const photo = usePhotoStore.getState().photos[photoId];
     if (!photo) return;
+    // Files it brings (a .cube's table) are kept for its preview too.
+    keepEditAssets(edit.assets);
     const pending = get().proposals[photoId];
     // A proposal stands on the photo while what it changed is as it was
     // drafted on, brought onto what the person changed meanwhile; once the

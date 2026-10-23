@@ -1,5 +1,5 @@
 import { labOfXyz } from '../core/color-space';
-import { lutFromFunction } from '../core/lut';
+import { type LutTable, lutFromFunction } from '../core/lut';
 import { type ColorProfile, INTENTS, type Intent } from './icc';
 import {
   type BlackGeneration,
@@ -162,7 +162,7 @@ function conversions(settings: ColorSettings | undefined): Made {
 }
 
 /** How the picture prints, shown on screen: a table for the LUT layer. */
-export function proofLut(settings?: ColorSettings): Uint8Array {
+export function proofLut(settings?: ColorSettings): LutTable {
   const { proof } = conversions(settings);
   return lutFromFunction((r, g, b) => proof([r, g, b]));
 }
@@ -194,7 +194,7 @@ function distanceTable(settings: ColorSettings | undefined): BakedRgb {
 }
 
 /** Each color out of gamut as Photoshop's gray warning; the rest as it is. */
-export function gamutLut(settings?: ColorSettings): Uint8Array {
+export function gamutLut(settings?: ColorSettings): LutTable {
   const table = distanceTable(settings);
   const out = [0];
   return lutFromFunction((r, g, b) => {

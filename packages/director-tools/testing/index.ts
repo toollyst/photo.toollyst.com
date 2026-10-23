@@ -209,6 +209,8 @@ export type MemoryWindow = DocumentDeps &
     drafts: Map<string, PhotoDocument>;
     /** Every edit taken, in order. */
     taken: { photoId: string; label: string }[];
+    /** Files the edits brought (`Edit.assets`), kept as the window keeps them. */
+    assets: Map<string, Blob>;
     rendered: {
       photoId: string;
       longestSide: number;
@@ -361,6 +363,7 @@ export function createMemoryWindow(
     committed,
     drafts,
     taken: [],
+    assets: new Map(),
     rendered: [],
     canvases,
     exported: [],
@@ -904,6 +907,9 @@ export function createMemoryWindow(
       const now = drafts.get(photoId) ?? committed.get(photoId) ?? EMPTY;
       const after = settle(now, edit);
       window.taken.push({ photoId, label: edit.label });
+      for (const [id, blob] of Object.entries(edit.assets ?? {})) {
+        window.assets.set(id, blob);
+      }
       if (context.caller.scopes.includes('write')) {
         const history = historyOf(photoId);
         history.past.push(now);
