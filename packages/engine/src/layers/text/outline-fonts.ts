@@ -103,8 +103,14 @@ export function parseUnicodeRange(value: string): [number, number][] {
  * The faces of a CSS file at `base`: each one's WOFF (or else TrueType or
  * OpenType) file, and its unicode-range. WOFF2-only faces are left out:
  * opentype.js can't read them.
+ *
+ * Only files beside the CSS, in its package at its pinned version: they
+ * are not checked by SHA-256 like the engine's other CDN data, since any
+ * Google family can be asked for, each in many letter ranges (AGENTS.md,
+ * RT-54), so the version in the address is what pins them.
  */
 export function parseFaceRules(css: string, base: string): FaceRule[] {
+  const folder = new URL('./', base).href;
   const rules: FaceRule[] = [];
   for (const [, block] of css.matchAll(/@font-face\s*{([^}]*)}/g)) {
     const sources = [
@@ -116,9 +122,11 @@ export function parseFaceRules(css: string, base: string): FaceRule[] {
       ['woff', 'truetype', 'opentype'].includes(format.toLowerCase()),
     );
     if (!readable) continue;
+    const url = new URL(readable[1], base).href;
+    if (!url.startsWith(folder)) continue;
     const range = /unicode-range:\s*([^;]+);?/i.exec(block)?.[1];
     rules.push({
-      url: new URL(readable[1], base).href,
+      url,
       ranges: range ? parseUnicodeRange(range) : null,
     });
   }
