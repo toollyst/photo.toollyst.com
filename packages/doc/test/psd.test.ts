@@ -323,6 +323,38 @@ describe('psdLayers', () => {
     expect(made.groups[clipped].name).toBe('Clipped');
   });
 
+  it('keeps a .cube color lookup as an asset its layer names (RT-97)', () => {
+    const cube = [
+      'LUT_3D_SIZE 2',
+      ...[0, 1].flatMap((b) =>
+        [0, 1].flatMap((g) => [0, 1].map((r) => `${1 - r} ${1 - g} ${1 - b}`)),
+      ),
+    ].join('\n');
+    const psd: PsdFile = {
+      width: 100,
+      height: 100,
+      children: [
+        {
+          name: 'Negative',
+          adjustment: {
+            type: 'color lookup',
+            lutFormat: 'cube',
+            lut3DFileName: 'Negative.cube',
+            lut3DFileData: new TextEncoder().encode(cube),
+          },
+        },
+      ],
+    };
+    expect(psdPixels(psd).map((picture) => picture.key)).toEqual(['0:lut']);
+    const made = imported(psd);
+    const lut = made.steps.find((step) => step.toolId === 'layer:lut');
+    expect(lut?.values.lut).toEqual({
+      name: 'Negative.cube',
+      asset: 'asset-0:lut',
+    });
+    expect(made.skipped).toEqual([]);
+  });
+
   it('says what does not come in', () => {
     const psd: PsdFile = {
       width: 100,
