@@ -5,8 +5,9 @@ import { newPicture, type Picture } from './picture';
  * Worker only. A pass that changes each pixel on its own (an adjustment):
  * WGSL for one pixel, `fn pixel(color: vec4f) -> vec4f`, run over the whole
  * picture into a new one. Its numbers come in `values` (a uniform of f32
- * fields, in the order given). Pipelines are made once per shader and
- * device.
+ * fields, in the order given); a pass with `table` also reads an array of
+ * f32 (curves, lookup tables) with `curve_at`. Pipelines are made once per
+ * shader and device.
  */
 
 /** sRGB's curve both ways, extended: odd around 0, so out-of-gamut values keep their sign. */
@@ -26,6 +27,23 @@ fn signed_pow(v: f32, p: f32) -> f32 {
 }
 `;
 
+/**
+ * A curve sampled evenly over 0–1, `count` values from `start` in
+ * `table`, read between samples; beyond 0–1 it carries on along its end
+ * segments, so values brighter than white keep going instead of clipping.
+ */
+const WGSL_TABLE = /* wgsl */ `
+@group(0) @binding(3) var<storage, read> table: array<f32>;
+fn curve_at(v: f32, start: u32, count: u32) -> f32 {
+  let last = f32(count - 1u);
+  let at = v * last;
+  let i = u32(clamp(floor(at), 0.0, last - 1.0));
+  let a = table[start + i];
+  let b = table[start + i + 1u];
+  return a + (b - a) * (at - f32(i));
+}
+`;
+
 export type PixelPass = {
   /** A name for errors and GPU debugging. */
   name: string;
@@ -33,6 +51,8 @@ export type PixelPass = {
   values: readonly string[];
   /** WGSL: helpers and `fn pixel(color: vec4f) -> vec4f`. */
   code: string;
+  /** Reads `table` (an array of f32 given with each run) through `curve_at`. */
+  table?: boolean;
 };
 
 const WORKGROUP = 16;
@@ -49,6 +69,7 @@ ${fields}
 @group(0) @binding(1) var output: texture_storage_2d<rgba32float, write>;
 @group(0) @binding(2) var<uniform> values: Values;
 ${WGSL_COLOR}
+${pass.table ? WGSL_TABLE : ''}
 ${pass.code}
 @compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
 fn main(@builtin(global_invocation_id) id: vec3u) {
@@ -89,7 +110,9 @@ export function runPixelPass(
   pass: PixelPass,
   input: Picture,
   values: Record<string, number>,
+  table?: Float32Array,
 ): Picture {
+  if (pass.table && !table) throw new Error(`${pass.name} needs its table.`);
   const output = newPicture(device, input.width, input.height);
   // A uniform struct of f32 is padded to 16 bytes.
   const numbers = new Float32Array(
@@ -103,6 +126,13 @@ export function runPixelPass(
     usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
   });
   device.queue.writeBuffer(uniform, 0, numbers);
+  const tableBuffer = table
+    ? device.createBuffer({
+        size: Math.max(16, table.byteLength),
+        usage: BUFFER.STORAGE | BUFFER.COPY_DST,
+      })
+    : null;
+  if (tableBuffer && table) device.queue.writeBuffer(tableBuffer, 0, table);
   const pipeline = pipelineOf(device, pass);
   const encoder = device.createCommandEncoder({ label: pass.name });
   const compute = encoder.beginComputePass();
@@ -115,6 +145,9 @@ export function runPixelPass(
         { binding: 0, resource: input.texture.createView() },
         { binding: 1, resource: output.texture.createView() },
         { binding: 2, resource: { buffer: uniform } },
+        ...(tableBuffer
+          ? [{ binding: 3, resource: { buffer: tableBuffer } }]
+          : []),
       ],
     }),
   );
@@ -125,5 +158,6 @@ export function runPixelPass(
   compute.end();
   device.queue.submit([encoder.finish()]);
   uniform.destroy();
+  tableBuffer?.destroy();
   return output;
 }
