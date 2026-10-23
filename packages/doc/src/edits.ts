@@ -327,15 +327,15 @@ export function groupIntoBoard(
     (group) => group.board && wanted.has(group.id),
   );
   // Only the outermost layers picked: what is in them goes with them.
-  const outer = boards.filter(
-    (group) =>
-      !boards.some(
-        (other) =>
-          other.id !== group.id && groupWithin(photo, group.id, other.id),
-      ),
+  const boardIds = new Set(boards.map((group) => group.id));
+  const outer = boards.filter((group) =>
+    groupChain(photo.groups, group.id)
+      .slice(1)
+      .every((id) => !boardIds.has(id)),
   );
+  const outerIds = new Set(outer.map((group) => group.id));
   const inPicked = (step: Step) =>
-    outer.some((group) => inGroup(photo, step, group.id));
+    groupChain(photo.groups, step.groupId).some((id) => outerIds.has(id));
   const picked = new Set(
     photo.steps
       .filter(

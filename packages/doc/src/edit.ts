@@ -6,6 +6,7 @@ import {
   type FormValues,
   fieldSpec,
   MASK_PROPS,
+  sameData,
   stableStringify,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -251,9 +252,7 @@ export const sameArea = (
 export const sameSteps = (
   a: Pick<PhotoDocument, 'steps' | 'groups'>,
   b: Pick<PhotoDocument, 'steps' | 'groups'>,
-) =>
-  stableStringify(a.steps) === stableStringify(b.steps) &&
-  stableStringify(a.groups) === stableStringify(b.groups);
+) => sameData(a.steps, b.steps) && sameData(a.groups, b.groups);
 
 /**
  * Moves an insert position out of the middle of a group, to the group's end

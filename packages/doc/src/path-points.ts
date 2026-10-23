@@ -31,7 +31,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, withoutSteps } from './edit';
 import { LIVE_PAINT_TOOL } from './live-paint';
-import { convertToPath, isShapeStep } from './paths';
+import { convertToPath, isShapeStep, shapeAsPath } from './paths';
 import { placePath } from './place';
 import { isStepLocked, isStepOn, PATH_TOOL } from './read';
 import { pathFits } from './text-path';
@@ -53,11 +53,18 @@ export function pathStepOf(
   livePaint = false,
 ): { step: Step; path: PathData; placement: Placement } | null {
   const step = photo.steps.find((each) => each.id === stepId);
+  return step ? pathOf(step, livePaint) : null;
+}
+
+/** `pathStepOf` for a step in hand. */
+function pathOf(
+  step: Step,
+  livePaint = false,
+): { step: Step; path: PathData; placement: Placement } | null {
   const ok =
-    step?.toolId === PATH_TOOL ||
-    (livePaint && step?.toolId === LIVE_PAINT_TOOL);
-  const tool = ok && step ? getTool(step.toolId) : undefined;
-  if (!step || !tool) return null;
+    step.toolId === PATH_TOOL || (livePaint && step.toolId === LIVE_PAINT_TOOL);
+  const tool = ok ? getTool(step.toolId) : undefined;
+  if (!tool) return null;
   const [layer] = materialize(tool, step);
   if (!layer) return null;
   return {
@@ -387,11 +394,12 @@ export type PathDrag = {
 
 /** The path layers a hand tool works on: shown and unlocked, or `ids` of them. */
 function handPaths(photo: PhotoDocument, ids?: readonly string[] | null) {
+  const wanted = ids ? new Set(ids) : null;
   return photo.steps.flatMap((step) => {
     if (step.toolId !== PATH_TOOL) return [];
-    if (ids ? !ids.includes(step.id) : !isStepOn(photo, step)) return [];
+    if (wanted ? !wanted.has(step.id) : !isStepOn(photo, step)) return [];
     if (isStepLocked(photo, step)) return [];
-    const found = pathStepOf(photo, step.id);
+    const found = pathOf(step);
     return found ? [found] : [];
   });
 }
@@ -456,7 +464,7 @@ function alongPaths(
     const values = changed.get(step.id);
     return values ? { ...step, values: { ...step.values, ...values } } : step;
   });
-  const kept = [...changed.keys()].filter((id) => !gone.includes(id));
+  const kept = [...changed].flatMap(([id, values]) => (values ? [id] : []));
   return {
     label,
     steps: withoutSteps({ ...photo, steps }, gone),
@@ -524,18 +532,23 @@ export function liquifyPaths(
   const { points, short } = dragPixels({ points: given, size }, frame);
   const radius = (Math.max(0.05, size) / 100) * short * 0.5;
   // The shapes as paths first; those the brush misses go back as they were.
-  let working = photo;
+  const wanted = ids ? new Set(ids) : null;
+  /** The path each shape became, by the shape's id. */
+  const paths = new Map<string, Step>();
+  /** The shape each path was, by the path's id. */
   const shapes = new Map<string, Step>();
   for (const step of photo.steps) {
     if (!isShapeStep(step) || isStepLocked(photo, step)) continue;
-    if (ids ? !ids.includes(step.id) : !isStepOn(photo, step)) continue;
-    const made = convertToPath(working, step.id, frame);
-    if (!made) continue;
-    working = { ...working, steps: made.steps };
-    shapes.set(made.result, step);
+    if (wanted ? !wanted.has(step.id) : !isStepOn(photo, step)) continue;
+    const path = shapeAsPath(step, frame);
+    if (!path) continue;
+    paths.set(step.id, path);
+    shapes.set(path.id, step);
   }
-  const newId = (id: string) =>
-    [...shapes].find(([, step]) => step.id === id)?.[0] ?? id;
+  const working = paths.size
+    ? { ...photo, steps: photo.steps.map((step) => paths.get(step.id) ?? step) }
+    : photo;
+  const newId = (id: string) => paths.get(id)?.id ?? id;
   const made = alongPaths(working, frame, ids?.map(newId), 'Liquify', (path) =>
     liquifyPathAlong(path, points, { ...options, radius }),
   );
