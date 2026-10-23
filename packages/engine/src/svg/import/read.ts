@@ -208,8 +208,11 @@ export type SvgDrawing = {
 /** The longest filter an SVG filter layer holds. */
 const MAX_FILTER_MARKUP = 20000;
 
-/** More than this many items in one file is more than the editor's layers hold well. */
-export const MAX_SVG_ITEMS = 400;
+/**
+ * The most items one file brings in: a document holds Illustrator's 30,000
+ * layers (the user, 2026-10-23), so a drawing that large comes in whole.
+ */
+export const MAX_SVG_ITEMS = 30_000;
 
 /**
  * Elements read per item allowed, `<use>` copies included: a file of a
@@ -851,6 +854,12 @@ class Reader {
     own = true,
   ) {
     if (NOT_DRAWN.has(element.name)) return;
+    // Full: nothing more comes in, so the rest is not read (a drawing that
+    // uses itself over and over would ask for billions of shapes).
+    if (this.count >= this.maxItems) {
+      this.dropped++;
+      return;
+    }
     if (++this.visits > this.maxItems * VISITS_PER_ITEM) {
       this.skip('the rest of a drawing that repeats itself too many times');
       return;
