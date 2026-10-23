@@ -282,12 +282,6 @@ export type PhotosProp = Base<string[]> & {
 export type AssetProp = Base<string> & { type: 'asset' };
 
 /**
- * Several pixels kept apart (assets), by id: what a model made, one per
- * variation. Set by the editor, never typed.
- */
-export type AssetsProp = Base<string[]> & { type: 'assets'; max: number };
-
-/**
  * An area (`Area`: shapes added, taken away and intersected), kept as the
  * shapes it is made of, drawn when used: a live mask. Null for none.
  */
@@ -387,7 +381,6 @@ export type PropSpec =
   | TextProp
   | PhotosProp
   | AssetProp
-  | AssetsProp
   | AreaProp
   | LandmarksProp
   | LensProp
@@ -451,21 +444,19 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                                     ? string[]
                                                     : P extends AssetProp
                                                       ? string
-                                                      : P extends AssetsProp
-                                                        ? string[]
-                                                        : P extends AreaProp
-                                                          ? Area | null
-                                                          : P extends LandmarksProp
-                                                            ? number[]
-                                                            : P extends LensProp
-                                                              ? LensProfile | null
-                                                              : P extends ArtboardsProp
-                                                                ? Artboard[]
-                                                                : P extends PlacementsProp
-                                                                  ? Placement[]
-                                                                  : P extends WrapsProp
-                                                                    ? WrapObject[]
-                                                                    : never;
+                                                      : P extends AreaProp
+                                                        ? Area | null
+                                                        : P extends LandmarksProp
+                                                          ? number[]
+                                                          : P extends LensProp
+                                                            ? LensProfile | null
+                                                            : P extends ArtboardsProp
+                                                              ? Artboard[]
+                                                              : P extends PlacementsProp
+                                                                ? Placement[]
+                                                                : P extends WrapsProp
+                                                                  ? WrapObject[]
+                                                                  : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -573,10 +564,6 @@ export const prop = {
   }),
   asset: (spec: Omit<AssetProp, 'type'>): AssetProp => ({
     type: 'asset',
-    ...spec,
-  }),
-  assets: (spec: Omit<AssetsProp, 'type'>): AssetsProp => ({
-    type: 'assets',
     ...spec,
   }),
   area: (spec: Omit<AreaProp, 'type'>): AreaProp => ({
@@ -759,14 +746,6 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
     case 'asset':
       return typeof value === 'string' && ASSET_ID.test(value)
         ? value
-        : spec.default;
-    case 'assets':
-      return Array.isArray(value)
-        ? value
-            .filter(
-              (id): id is string => typeof id === 'string' && ASSET_ID.test(id),
-            )
-            .slice(0, spec.max)
         : spec.default;
     case 'area':
       return normalizeArea(value) ?? spec.default;

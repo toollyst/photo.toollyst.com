@@ -53,9 +53,6 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
       if (prop.type === 'asset' && typeof value === 'string' && value) {
         ids.add(value);
       }
-      if (prop.type === 'assets' && Array.isArray(value)) {
-        for (const id of value) if (typeof id === 'string' && id) ids.add(id);
-      }
       if (prop.type === 'area') {
         for (const id of areaAssets(value as Area | null)) ids.add(id);
       }
