@@ -1,3 +1,6 @@
+// A leaf, exported on its own (`@photo/engine/translate`) for pages that say
+// texts but draw nothing (the site): it imports nothing.
+
 /** Values put into a text's `{name}` places. */
 export type TextVars = Readonly<Record<string, string | number>>;
 

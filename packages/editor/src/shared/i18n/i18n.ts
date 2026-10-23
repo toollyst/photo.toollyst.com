@@ -1,4 +1,10 @@
-import { fillText, type TextVars, type Translate } from '@photo/engine';
+// The engine's leaf, not its root: the site's pages say texts through this
+// module, and the root would bring every layer into them (RT-51).
+import {
+  fillText,
+  type TextVars,
+  type Translate,
+} from '@photo/engine/translate';
 
 // Languages. The editor is written in English: a text is its own key, said
 // through `t('Download')`, and a language is a set of the same texts in
