@@ -90,7 +90,13 @@ export type AgentSessions = {
     notify: (message: unknown) => void,
   ): Promise<void>;
   message(session: string, message: unknown): Promise<unknown>;
-  close(session: string): void;
+  /**
+   * Ends a session: cancels what it is running or, `finish` (the agent
+   * hung up), lets that finish.
+   */
+  close(session: string, how?: 'cancel' | 'finish'): void;
+  /** The agent hung up on request `request` of a session: it finishes, the person told. */
+  hangUp(session: string, request: string | number): void;
 };
 
 /**

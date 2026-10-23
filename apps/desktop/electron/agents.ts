@@ -348,9 +348,16 @@ export function startAgents({
               message,
             })) as JsonRpcResponse | null,
         ),
-      close: () => {
+      close: (how) => {
         notices.delete(session);
-        if (window) void call({ type: 'close', session }).catch(() => {});
+        if (window) {
+          void call({ type: 'close', session, how }).catch(() => {});
+        }
+      },
+      hangUp: (request) => {
+        if (window) {
+          void call({ type: 'hang-up', session, request }).catch(() => {});
+        }
       },
     };
   };

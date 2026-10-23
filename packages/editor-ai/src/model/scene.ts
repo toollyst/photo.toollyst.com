@@ -37,6 +37,8 @@ export type Turn = {
   changed: number;
   /** Each photo's undo depth when the turn began. */
   undoFrom: Record<string, number>;
+  /** It hung up on a call, which finished all the same. */
+  away: boolean;
   ended: boolean;
 };
 
@@ -120,6 +122,7 @@ export function beginCall(agentId: string, by: string) {
       busy: 1,
       changed: 0,
       undoFrom: undoDepths(),
+      away: false,
       ended: false,
     },
     // A new turn is shown, over whatever photo is open.
@@ -150,6 +153,13 @@ export function noteCall(call: LoggedCall) {
         ? steps
         : [...steps, { name, tool: call.tool, state: 'done' }],
   }));
+}
+
+/** The agent hung up on a call that finished all the same: its turn's end says so. */
+export function noteHungUp(agentId: string) {
+  const { turn } = useScene.getState();
+  if (turn && !turn.ended && turn.agentId === agentId)
+    update(() => ({ away: true }));
 }
 
 /** What a script tells the window it does (the run tool's narration). */
@@ -234,7 +244,9 @@ function finishTurn() {
   const count = Math.max(turn.changed, 1);
   toast.add({
     type: 'success',
-    title: `${turn.by} made ${changes(count)}`,
+    title: turn.away
+      ? `${turn.by} went away, but made ${changes(count)}`
+      : `${turn.by} made ${changes(count)}`,
     actionProps: {
       children: 'Undo',
       onClick: () => {

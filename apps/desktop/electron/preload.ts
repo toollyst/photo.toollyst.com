@@ -133,7 +133,9 @@ const bridge: DesktopBridge = {
                 )
               : call.type === 'message'
                 ? await sessions.message(call.session, call.message)
-                : sessions.close(call.session);
+                : call.type === 'hang-up'
+                  ? sessions.hangUp(call.session, call.request)
+                  : sessions.close(call.session, call.how);
           reply = { id: call.id, ok: true, value: value ?? null };
         } catch (error) {
           reply = {

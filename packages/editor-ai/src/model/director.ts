@@ -116,7 +116,13 @@ import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
 import { filesDeps } from './files';
 import { modelsDeps } from './models';
-import { lastEdit, noteAgentEdit, noteCall, sceneNarrator } from './scene';
+import {
+  lastEdit,
+  noteAgentEdit,
+  noteCall,
+  noteHungUp,
+  sceneNarrator,
+} from './scene';
 import { workspaceDeps } from './workspace';
 
 /** The person at this device. There is no sign-in; every caller acts for them. */
@@ -638,6 +644,11 @@ export function windowDirector(): DirectorServer {
       };
     },
     onCall: (record) => noteCall(useCallLog.getState().record(record)),
+    // A hang-up is not a cancel: what the agent asked for is done, and
+    // the turn's end says it went away.
+    onHungUp: ({ caller, outcome }) => {
+      if (outcome === 'ok') noteHungUp(caller.client.id);
+    },
   });
   return server;
 }

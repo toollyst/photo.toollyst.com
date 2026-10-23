@@ -80,7 +80,8 @@ export const CHANNELS = {
 export type SessionCall =
   | { id: number; type: 'open'; session: string; agentId: string }
   | { id: number; type: 'message'; session: string; message: unknown }
-  | { id: number; type: 'close'; session: string };
+  | { id: number; type: 'close'; session: string; how?: 'cancel' | 'finish' }
+  | { id: number; type: 'hang-up'; session: string; request: string | number };
 
 /** A call before it has its id. */
 export type SessionCallBody = SessionCall extends infer Call

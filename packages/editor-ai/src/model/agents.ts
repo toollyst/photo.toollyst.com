@@ -115,10 +115,13 @@ export function serveAgents(
         endCall();
       }
     },
-    close(session) {
-      connections.get(session)?.close();
+    close(session, how) {
+      connections.get(session)?.close(how);
       connections.delete(session);
       agentOf.delete(session);
+    },
+    hangUp(session, request) {
+      connections.get(session)?.hangUp(request);
     },
   });
   return () => {

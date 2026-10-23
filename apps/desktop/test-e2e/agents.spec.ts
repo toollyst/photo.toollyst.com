@@ -171,6 +171,49 @@ test('what the AI may do changes at once, and removing it cuts it off', async ({
   await expect(orb(page)).toHaveAccessibleName('AI · not connected');
 });
 
+test('an agent that hangs up mid-call has its change finished, and the person told it went away', async ({
+  launch,
+}) => {
+  const { page } = await launch();
+  await openPhotos(page, [solidPhoto('red.png', 80, 60, RED)]);
+  const { url, token } = await connectClaudeCode(page, 'Make changes');
+  const agent = await connectHttp(url, token);
+  // A script that works a moment before it adds a layer; the agent hangs
+  // up while it does (a disconnect is not a cancel).
+  const hangUp = new AbortController();
+  const call = fetch(url, {
+    method: 'POST',
+    signal: hangUp.signal,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Mcp-Session-Id': agent.session,
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 9,
+      method: 'tools/call',
+      params: {
+        name: 'run',
+        arguments: {
+          code: `const end = Date.now() + 1500;
+while (Date.now() < end) {}
+await photo.addLayer(${JSON.stringify(INVERT)});`,
+          timeoutSeconds: null,
+        },
+      },
+    }),
+  });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  hangUp.abort();
+  await call.catch(() => undefined);
+  await expect(layerRows(page)).toHaveCount(2);
+  await expect(
+    page.getByText('Claude Code went away, but made 1 change'),
+  ).toBeVisible();
+});
+
 test('pairings and works survive a restart', async ({ launch, dataFolder }) => {
   const first = await launch();
   await openPhotos(first.page, [solidPhoto('kept.png', 80, 60, RED)]);
