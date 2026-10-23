@@ -2,8 +2,8 @@ import { renderEngine, type Size } from '@photo/engine';
 import { createImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 import { provideModelsToEngine } from '../../../shared/models';
 import { localFonts } from '../../../shared/platform';
-
 import type { Photo } from '../model/types';
+import { provideMachineToEngine } from './machine';
 
 export type CreatedPhoto = {
   photo: Photo;
@@ -22,6 +22,8 @@ export async function createPhoto(
   /** Its id when it has one already: a work opened again keeps its own. */
   id: string = crypto.randomUUID(),
 ): Promise<CreatedPhoto> {
+  // The machine's memory (the engine's one budget) and the disk's scratch.
+  void provideMachineToEngine();
   // Its layers may need a model (the subject, …): the worker asks the store.
   provideModelsToEngine();
   // Text in an installed font reads it from the device, by its name.

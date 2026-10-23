@@ -1,0 +1,51 @@
+import { MEMORY_PERCENT, renderEngine } from '@photo/engine';
+import { roomOnDisk } from '@photo/platform';
+
+import { machine, settings } from '../../../shared/platform';
+
+/**
+ * The share of the machine's memory the engine keeps (70 % unless the
+ * person sets another; the setting's screen comes with Settings later).
+ */
+export const MEMORY_SETTING = 'toollyst:memory-percent';
+
+/** The share set, or 70 when nothing (or not a share) is. */
+export function memoryPercent(): number {
+  let kept: string | null = null;
+  try {
+    kept = settings().get(MEMORY_SETTING);
+  } catch {
+    // Storage the browser refuses: the default.
+  }
+  const percent = Number(kept);
+  return kept !== null && percent > 0 && percent <= 100
+    ? percent
+    : MEMORY_PERCENT;
+}
+
+let given: Promise<void> | null = null;
+
+/**
+ * Tells the engine the machine it runs on, once: its memory and the share
+ * of it to keep (the one budget), and the scratch folder with the room
+ * the disk has for it, where pixels past the budget go.
+ */
+export function provideMachineToEngine(): Promise<void> {
+  given ??= (async () => {
+    const device = machine();
+    const [memory, free, folder] = await Promise.all([
+      device.memory().catch(() => null),
+      device.freeDisk().catch(() => null),
+      device.scratch().catch(() => null),
+    ]);
+    const room = roomOnDisk(free);
+    renderEngine.provideMachine({
+      memory,
+      percent: memoryPercent(),
+      scratch: folder && room > 0 ? { folder, room } : null,
+    });
+  })().catch(() => {
+    // A platform that can't tell: the engine keeps its guess.
+  });
+  return given;
+}
