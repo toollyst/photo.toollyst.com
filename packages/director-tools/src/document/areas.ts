@@ -391,11 +391,18 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .min(1)
             .nullable()
             .describe(
-              'A layer (stepId or layerId): into its live mask, as Lightroom’s masks, instead of the selection; redrawn as the picture under it changes. Not layer.',
+              'A layer (stepId or layerId): into its live mask, as Lightroom’s masks, instead of the selection; redrawn as the picture under it changes. Not layer. Subject, object, color … look at what the layer draws when it draws something (text, an image), else at what shows under it.',
+            ),
+          sampleAll: z
+            .boolean()
+            .nullable()
+            .optional()
+            .describe(
+              'With mask: Photoshop’s Sample All Layers, look at what shows under the layer, not what it draws.',
             ),
         })
         .describe('The shape, and how it combines.'),
-      run: async ({ photoId, how, mask, ...input }, context) => {
+      run: async ({ photoId, how, mask, sampleAll, ...input }, context) => {
         if (input.kind === 'magnetic') {
           if (mask) throw new Error('A live mask takes no magnetic shape.');
           const { photo } = photoOf(deps, context, photoId);
@@ -423,7 +430,9 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
         return edit(context, photoId, (photo): Edit<unknown> | null => {
           const shape = shapeOf(input);
           if (!mask) return selectArea(photo, shape, how);
-          const made = maskShape(photo, mask, shape, how);
+          const made = maskShape(photo, mask, shape, how, {
+            sampleAll: sampleAll ?? false,
+          });
           if (!made) {
             throw new Error(
               `${mask} took no part: a layer that takes a mask, a shape other than layer, and add or replace when it has no live mask.`,

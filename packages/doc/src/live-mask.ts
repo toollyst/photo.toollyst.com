@@ -11,10 +11,11 @@ import {
 } from '@photo/engine';
 
 import type { AreaChange } from './area';
+import { drawsOnTop } from './bake';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
-import { isStepLocked } from './read';
+import { BOARD_TOOL, groupSteps, isStepLocked } from './read';
 
 /*
  * Lightroom's masks as edits: a layer's mask made of an area (`mask:
@@ -22,8 +23,13 @@ import { isStepLocked } from './read';
  * intersected: brush strokes, linear and radial gradients, shapes, color
  * and tone ranges, the subject. It stays shapes, never pixels: the worker
  * draws it from the picture under the layer whenever that changes. A
- * layer's shape can't be part of it (that needs the layer drawn alone), and
- * shapes that look at the picture look at the layer's own. One undo each.
+ * layer's shape can't be part of it (that needs the layer drawn alone).
+ * Shapes and changes that look at the picture (the subject, an object, a
+ * color …) look at what the layer draws when it draws something of its own
+ * (`from` its step: Photoshop's Object Selection and Select Subject on the
+ * current layer), else, or when asked (`sampleAll`, Photoshop's Sample All
+ * Layers), at what shows under it; never at one other layer, which a mask
+ * can't draw. One undo each.
  */
 
 const LABELS: Record<AreaChange, string> = {
@@ -44,18 +50,70 @@ export function liveMaskOf(
     : null;
 }
 
-/** A shape as a live mask keeps it: not where it was sampled; null when it can't be one. */
-function liveShape(shape: AreaShape): AreaShape | null {
-  if (shape.kind === 'layer') return null;
+/**
+ * Whether a layer draws something of its own for its mask to look at: a
+ * thing (text, an image …), or a layer with things on it.
+ */
+function drawsOwn(photo: PhotoDocument, step: Step): boolean {
+  if (step.toolId !== BOARD_TOOL) return drawsOnTop(step);
+  const group = step.groupId ? photo.groups[step.groupId] : undefined;
+  return (
+    !!group?.board &&
+    !group.adjusts &&
+    groupSteps(photo, group.id).some(
+      (each) => each.id !== step.id && drawsOnTop(each),
+    )
+  );
+}
+
+/**
+ * What a shape or change in `step`'s live mask looks at: the layer's own
+ * drawing (`from` its step) when it names the layer, else what shows under
+ * it; never where it was sampled (`upTo`) or another layer.
+ */
+function liveSampled<T extends object>(
+  photo: PhotoDocument,
+  step: Step,
+  value: T,
+): Omit<T, 'from' | 'upTo'> & { from?: string } {
   const {
-    from: _from,
+    from,
     upTo: _upTo,
     ...rest
-  } = shape as AreaShape & {
+  } = value as T & {
     from?: string;
     upTo?: string;
   };
-  return normalizeAreaShape(rest);
+  return from && maskStepOf(photo, from)?.id === step.id
+    ? { ...rest, from: step.id }
+    : rest;
+}
+
+/** A shape as a live mask keeps it (`liveSampled`); null when it can't be one. */
+function liveShape(
+  photo: PhotoDocument,
+  step: Step,
+  shape: AreaShape,
+): AreaShape | null {
+  if (shape.kind === 'layer') return null;
+  return normalizeAreaShape(liveSampled(photo, step, shape));
+}
+
+/**
+ * A shape or change given for `step`'s mask, looking at what the layer
+ * draws unless it says (`from`), or `sampleAll` asks for what shows under it.
+ */
+function asked<T extends object>(
+  photo: PhotoDocument,
+  step: Step,
+  value: T,
+  sampleAll: boolean,
+): T {
+  const { from, ...rest } = value as T & { from?: string };
+  if (sampleAll) return rest as T;
+  return from === undefined && drawsOwn(photo, step)
+    ? ({ ...rest, from: step.id } as T)
+    : value;
 }
 
 /** The step's values with `area` as its live mask, or none. */
@@ -95,18 +153,22 @@ function target(photo: PhotoDocument, id: string): Step | null {
  * A shape put into a layer's live mask: in place of it (`replace`), or
  * added, taken away or intersected with what it has (a mask of another
  * kind is replaced). A mask softened or inverted as a whole is kept whole
- * inside, so the shape works on what showed. Null when it can't (no such
- * layer, a layer's shape, taking from or intersecting with no mask). The
- * result is the masked step's id.
+ * inside, so the shape works on what showed. What it looks at: what the
+ * layer draws, unless it says or `sampleAll` (see above). Null when it
+ * can't (no such layer, a layer's shape, taking from or intersecting with
+ * no mask). The result is the masked step's id.
  */
 export function maskShape(
   photo: PhotoDocument,
   id: string,
   shape: AreaShape,
   change: AreaChange = 'add',
+  { sampleAll = false }: { sampleAll?: boolean } = {},
 ): Edit<string> | null {
   const step = target(photo, id);
-  const normal = liveShape(shape);
+  const normal = step
+    ? liveShape(photo, step, asked(photo, step, shape, sampleAll))
+    : null;
   if (!step || !normal) return null;
   const now = liveMaskOf(photo, step.id);
   if (!now && change !== 'replace' && change !== 'add') return null;
@@ -144,7 +206,9 @@ export function changeMaskPart(
   if (!step || !now?.parts[index]) return null;
   const parts = [...now.parts];
   if (change) {
-    const shape = change.shape ? liveShape(change.shape) : parts[index].shape;
+    const shape = change.shape
+      ? liveShape(photo, step, change.shape)
+      : parts[index].shape;
     if (!shape) return null;
     parts[index] = { op: change.op ?? parts[index].op, shape };
   } else parts.splice(index, 1);
@@ -175,8 +239,8 @@ const MODIFY_LABELS: Record<AreaModify['kind'], string> = {
  * `within` a box, only there: the edge along a roof refined with a small
  * radius, along a tree line with a large one. A mask already softened or
  * inverted (or changed as often as a mask keeps) is kept whole inside the
- * changed one. What the change looks at
- * is the layer's own picture. Null without a live mask.
+ * changed one. What the change looks at is what the layer draws, or what
+ * shows under it (see above). Null without a live mask.
  */
 export function modifyMask(
   photo: PhotoDocument,
@@ -187,14 +251,11 @@ export function modifyMask(
   const now = step ? liveMaskOf(photo, step.id) : null;
   const normal = normalizeAreaModify(change);
   if (!step || !now || !normal) return null;
-  const {
-    from: _from,
-    upTo: _upTo,
-    ...live
-  } = normal as AreaModify & {
-    from?: string;
-    upTo?: string;
-  };
+  const live = liveSampled(
+    photo,
+    step,
+    asked(photo, step, normal, false),
+  ) as AreaModify;
   const whole =
     now.feather > 0 ||
     now.invert ||
@@ -232,7 +293,7 @@ export function liveMaskFromSelection(
               const inner = live(shape.area);
               return inner ? ({ ...shape, area: inner } as AreaShape) : null;
             })()
-          : liveShape(shape);
+          : liveShape(photo, step, shape);
       return kept ? [{ op, shape: kept }] : [];
     });
     return normalizeArea({ ...area, parts });

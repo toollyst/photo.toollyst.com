@@ -851,8 +851,8 @@ export type FeatureInputs = {
   'delete-area': undefined;
   'mask-from-area': undefined;
   /** A part put in the selected layer's live mask, a part changed or taken out (null), or the selection as it. */
-  'live-mask':
-    | { shape: AreaShape; change?: AreaChange }
+  'live-mask': /** `sampleAll`: what shows under the layer, not what it draws (Photoshop's Sample All Layers). */
+    | { shape: AreaShape; change?: AreaChange; sampleAll?: boolean }
     | { part: number; change: { op?: AreaOp; shape?: AreaShape } | null }
     /** Changed as a whole (refined, expanded …), `within` a box if it says. */
     | { modify: AreaModify }
@@ -1605,7 +1605,9 @@ const RUNNERS: Runners = {
     const id = layerOf(context);
     return edit(context.photo.id, (now) =>
       'shape' in input
-        ? maskShape(now, id, input.shape, input.change)
+        ? maskShape(now, id, input.shape, input.change, {
+            sampleAll: input.sampleAll,
+          })
         : 'part' in input
           ? changeMaskPart(now, id, input.part, input.change)
           : 'modify' in input

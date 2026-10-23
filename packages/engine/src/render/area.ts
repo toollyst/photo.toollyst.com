@@ -61,6 +61,8 @@ export type AreaSources = {
     jobs: StepJob[],
     use: (pixels: ImageBitmap) => Promise<T>,
   ): Promise<T>;
+  /** In a layer's live mask, what the layer draws, alone: kept by the caller. */
+  own?: ImageBitmap;
   status: RenderContext['status'];
 };
 
@@ -71,6 +73,7 @@ async function sampled<T>(
   sources: AreaSources,
   use: (pixels: ImageBitmap) => Promise<T>,
 ): Promise<T> {
+  if (shape.own && sources.own) return use(sources.own);
   if (shape.under) return sources.under(shape.under, use);
   const alone = shape.jobs ? await sources.layer(shape.jobs) : null;
   try {
@@ -386,18 +389,19 @@ async function modified(
 
 /**
  * An area as a live mask draws it: what its shapes look at is the masked
- * layer's own input, so where they were sampled goes; a layer's shape
- * (which needs that layer drawn alone) is left out. Null when nothing is
- * left of it.
+ * layer's own input, or, where they were sampled from the masked layer
+ * itself (`from` its step, `self`), what that layer draws (`own`); any
+ * other place they were sampled goes. A layer's shape (which needs that
+ * layer drawn alone) is left out. Null when nothing is left of it.
  */
-export function liveAreaDraw(area: Area): AreaDraw | null {
+export function liveAreaDraw(area: Area, self?: string): AreaDraw | null {
   const parts = area.parts.flatMap(({ op, shape }) => {
-    const job = liveShape(shape);
+    const job = liveShape(shape, self);
     return job ? [{ op, shape: job }] : [];
   });
   if (!parts.length) return null;
   const modify = (area.modify ?? []).map(
-    (change) => unsampled(change) as AreaModifyJob,
+    (change) => unsampled(change, self) as AreaModifyJob,
   );
   return {
     parts,
@@ -407,31 +411,34 @@ export function liveAreaDraw(area: Area): AreaDraw | null {
   };
 }
 
-/** A shape or change without where it was sampled. */
-function unsampled<T extends object>(value: T): Omit<T, 'from' | 'upTo'> {
-  const { from: _from, upTo: _upTo, ...rest } = value as T & Sampled;
-  return rest;
+/** A shape or change without where it was sampled; `own` when that was the masked layer. */
+function unsampled<T extends object>(
+  value: T,
+  self: string | undefined,
+): Omit<T, 'from' | 'upTo'> & { own?: true } {
+  const { from, upTo: _upTo, ...rest } = value as T & Sampled;
+  return self !== undefined && from === self ? { ...rest, own: true } : rest;
 }
 
-function liveShape(shape: AreaShape): AreaShapeJob | null {
+function liveShape(shape: AreaShape, self?: string): AreaShapeJob | null {
   switch (shape.kind) {
     case 'layer':
       return null;
     case 'area': {
-      const area = liveAreaDraw(shape.area);
+      const area = liveAreaDraw(shape.area, self);
       return area ? { kind: 'area', area } : null;
     }
     case 'moved': {
-      const area = liveAreaDraw(shape.area);
+      const area = liveAreaDraw(shape.area, self);
       return area ? { kind: 'moved', area, matrix: shape.matrix } : null;
     }
     case 'calc': {
-      const source = liveAreaDraw(shape.source);
-      const onto = liveAreaDraw(shape.onto);
+      const source = liveAreaDraw(shape.source, self);
+      const onto = liveAreaDraw(shape.onto, self);
       return source && onto ? { ...shape, source, onto } : null;
     }
     default:
-      return unsampled(shape) as AreaShapeJob;
+      return unsampled(shape, self) as AreaShapeJob;
   }
 }
 

@@ -480,6 +480,7 @@ const CAPABILITIES: {
       '"iris"',
       '"lips"',
       '"teeth"',
+      'sampleAll',
     ],
   },
   {

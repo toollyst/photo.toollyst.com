@@ -114,7 +114,9 @@ export async function computeStep(
                 current,
                 status,
                 // What a layer that draws something drew, alone.
-                spec.overlay ? { ...sources, own: out } : sources,
+                spec.overlay
+                  ? { ...sources, own: out, self: step.id }
+                  : sources,
               )
             : null;
         if (mask && Number(props.maskDecontaminate) > 0) {
@@ -559,6 +561,7 @@ export async function computeBoard(
         scale,
       ),
       own: buffer.bitmap,
+      self: first.id,
     }),
   );
   let drawn = buffer.bitmap;

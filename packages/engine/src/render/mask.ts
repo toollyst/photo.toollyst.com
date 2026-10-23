@@ -50,10 +50,13 @@ export type MaskSources = {
   seen?: ImageBitmap;
   /**
    * What a layer that draws something drew, alone: brush-mask strokes with
-   * an auto mask compare its colors (a Background Eraser on it). Left out,
-   * they compare what the layer changes.
+   * an auto mask compare its colors (a Background Eraser on it), and a live
+   * area's shapes sampled from the layer itself (`self`) look at it. Left
+   * out, they look at what the layer changes.
    */
   own?: ImageBitmap;
+  /** The masked layer's step id: what a live area's shapes name when they look at `own`. */
+  self?: string;
 };
 
 const NO_SOURCES: MaskSources = {
@@ -101,7 +104,8 @@ export async function maskOf(
  * them; the GPU engine's `gpuMaskOf` adds them in floats): `size` big,
  * `null` when the layer shows everywhere. What a subject, an area or a
  * brush's auto mask looks at is `sources.seen` when given, `pixels()`
- * otherwise.
+ * otherwise (or what the layer drew, `sources.own`, for a brush's auto
+ * mask and an area's shapes sampled from the layer).
  */
 export async function maskShape(
   values: MaskValues,
@@ -125,10 +129,11 @@ export async function maskShape(
     if (!pixels) return null;
     from = pixels;
   }
-  // A live area: drawn over the layer's own input, as Lightroom's masks.
+  // A live area: drawn over the layer's own input, as Lightroom's masks,
+  // its shapes sampled from the layer looking at what the layer draws.
   const live =
     values.mask === 'area' && values.maskSelection
-      ? liveAreaDraw(values.maskSelection)
+      ? liveAreaDraw(values.maskSelection, sources.self)
       : null;
   if (values.mask === 'area' && !live) return null;
   let [canvas, context] = createCanvas(width, height);
@@ -159,6 +164,7 @@ export async function maskShape(
       canvas = await areaCanvas(live as AreaDraw, seen, {
         layer: async () => null,
         under: (_jobs, use) => use(seen),
+        own: sources.own,
         status,
       });
       break;

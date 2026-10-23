@@ -27,8 +27,10 @@ export type GpuMaskSources = {
   asset(id: string): Promise<Picture | null>;
   /** What a subject, an area or a brush's auto mask looks at, in 8 bits, when it is not the input. */
   seen?: ImageBitmap;
-  /** What the layer drew alone, in 8 bits: what a brush's auto mask compares. */
+  /** What the layer drew alone, in 8 bits: what a brush's auto mask compares, and a live area's shapes sampled from the layer (`self`) look at. */
   own?: ImageBitmap;
+  /** The masked layer's step id (`MaskSources.self`). */
+  self?: string;
 };
 
 const NO_SOURCES: GpuMaskSources = {
@@ -180,6 +182,7 @@ async function shapeOf(
           asset: async () => null,
           seen: sources.seen,
           own: sources.own,
+          self: sources.self,
         },
       );
       return canvas ? pictureOfBitmap(device, canvas) : null;
