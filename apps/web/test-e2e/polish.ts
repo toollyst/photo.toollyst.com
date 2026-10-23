@@ -1,0 +1,125 @@
+import type { Locator, Page } from '@playwright/test';
+
+import { expect, openWithPicker, photo, ui } from './fixtures';
+
+/*
+ * Helpers for the UI rules the review held the screens to (editor-polish
+ * specs): how quiet text reads against what is behind it, how big a
+ * finger's target is, and Home with a card in Recent.
+ */
+
+/** A name in Hangul as long as a camera's, two Latin letters wide each. */
+export const LONG_HANGUL = `${'가나다라마바사아자차카타파하'.repeat(3)}.png`;
+
+/**
+ * Every visible text set in the quiet colour (`text-faint`) and its contrast
+ * with what is behind it (WCAG's ratio). The background is the element's
+ * own and its ancestors' colours laid over each other, up to the first that
+ * is opaque; a picture behind (dots, gradients) is left out.
+ */
+export function faintTextContrasts(
+  page: Page,
+): Promise<{ text: string; ratio: number }[]> {
+  return page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('no canvas');
+    /** Any CSS colour (oklch too) as sRGB 0–255 and alpha 0–1. */
+    const rgba = (color: string): [number, number, number, number] => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = '#000';
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const over = (
+      top: [number, number, number, number],
+      under: [number, number, number],
+    ): [number, number, number] => [
+      top[0] * top[3] + under[0] * (1 - top[3]),
+      top[1] * top[3] + under[1] * (1 - top[3]),
+      top[2] * top[3] + under[2] * (1 - top[3]),
+    ];
+    const luminance = ([r, g, b]: [number, number, number]) => {
+      const [lr, lg, lb] = [r, g, b].map((v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+    };
+    const behind = (el: Element): [number, number, number] => {
+      const layers: [number, number, number, number][] = [];
+      for (let at: Element | null = el; at; at = at.parentElement) {
+        const color = rgba(getComputedStyle(at).backgroundColor);
+        if (color[3] > 0) layers.push(color);
+        if (color[3] >= 0.999) break;
+      }
+      let under: [number, number, number] = [255, 255, 255];
+      const last = layers.at(-1);
+      if (last && last[3] >= 0.999) {
+        under = [last[0], last[1], last[2]];
+        layers.pop();
+      }
+      for (const layer of layers.reverse()) under = over(layer, under);
+      return under;
+    };
+    const out: { text: string; ratio: number }[] = [];
+    for (const el of document.querySelectorAll('.text-faint')) {
+      const own = [...el.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.textContent?.trim() ?? '')
+        .join(' ')
+        .trim();
+      if (!own || !el.getClientRects().length) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || Number(style.opacity) === 0) {
+        continue;
+      }
+      const background = behind(el);
+      const ink = over(rgba(style.color), background);
+      const [a, b] = [luminance(ink), luminance(background)];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      out.push({
+        text: own.slice(0, 40),
+        ratio: Math.round(ratio * 100) / 100,
+      });
+    }
+    return out;
+  });
+}
+
+/**
+ * Fails when a control a finger presses is less than 44 × 44 px (Apple's
+ * and WCAG 2.5.5's target), naming each one that is.
+ */
+export async function expectFingerSized(controls: Record<string, Locator>) {
+  const small: string[] = [];
+  for (const [name, control] of Object.entries(controls)) {
+    for (const each of await control.all()) {
+      const box = await each.boundingBox();
+      if (!box) continue;
+      if (box.width < 43.5 || box.height < 43.5) {
+        small.push(
+          `${name} ${Math.round(box.width)}×${Math.round(box.height)}`,
+        );
+      }
+    }
+  }
+  expect(small).toEqual([]);
+}
+
+/** Home with one photo in Recent, as kept after an edit. */
+export async function homeWithRecent(page: Page, name: string) {
+  await page.goto('/');
+  await openWithPicker(page, [photo(name, 1600, 400)]);
+  await page.keyboard.press('t');
+  // The studio's name, or on a phone only its mark (named Home).
+  await ui(page)
+    .topBar.getByRole('button', { name: /^(Toollyst Photo|Home)$/ })
+    .click();
+  await expect(ui(page).home).toBeVisible();
+  return ui(page).recent.getByRole('button').first();
+}
