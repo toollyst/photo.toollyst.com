@@ -72,6 +72,8 @@ export async function startApp(port = 0, kept: Kept = { text: null }) {
     write: (next) => {
       kept.text = next;
     },
+    // A damaged file kept aside: nothing to keep in memory.
+    setAside: () => {},
   });
   const events: string[] = [];
   const latencies: number[] = [];
