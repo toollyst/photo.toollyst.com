@@ -38,6 +38,8 @@
     ".claude",
     "electron",
     "scripts",
-    "test-e2e"
+    "test",
+    "test-e2e",
+    "vitest.config.ts"
   ]
 }
