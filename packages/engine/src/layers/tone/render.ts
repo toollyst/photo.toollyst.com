@@ -1,6 +1,7 @@
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
+import { areaGains, endShift, toneWidth } from './curves';
 import type { tone } from './spec';
 
 /** The long side of the brightness map shadows and highlights are judged by. */
@@ -9,49 +10,11 @@ const MAP_SIDE = 256;
 const luma = (r: number, g: number, b: number) =>
   0.2126 * r + 0.7152 * g + 0.0722 * b;
 
-/**
- * Gain for each brightness of the area around a pixel (0–255). Shadows move
- * dark areas and highlights bright ones, so a pixel keeps its contrast with
- * its neighbours. The curve always rises: a darker area never ends up
- * brighter than a lighter one.
- */
-function areaGains(
-  shadows: number,
-  highlights: number,
-  shadowsWidth = 0.6,
-  highlightsWidth = 0.6,
-): Float32Array {
-  // The largest strengths that keep the curve's slope at 1/4 or more at the
-  // usual width of 0.6; other widths are held to that slope below.
-  const lift = shadows > 0 ? 2 : 0.75;
-  const pull = 0.375;
-  const gains = new Float32Array(256);
-  let last = 0;
-  for (let v = 0; v < 256; v++) {
-    const b = Math.max(v / 255, 0.02);
-    const dark = Math.max(0, 1 - b / shadowsWidth) ** 2;
-    const bright =
-      Math.max(0, (b - (1 - highlightsWidth)) / highlightsWidth) ** 2;
-    const target = Math.max(
-      v === 0 ? 0 : last + 0.25 / 255,
-      b + shadows * lift * b * dark + highlights * pull * 0.6 * bright,
-    );
-    last = target;
-    gains[v] = target / b;
-  }
-  return gains;
-}
-
-/** A Tone slider (0–100, 50 the usual) as the share of tones it reaches. */
-const toneWidth = (tone: number) => 0.2 + (tone / 100) * 0.8;
-
 /** How much each brightness (0–255) moves for whites and blacks, in 0–255 units. */
 function endShifts(whites: number, blacks: number): Float32Array {
   const shifts = new Float32Array(256);
-  for (let v = 0; v < 256; v++) {
-    const l = v / 255;
-    shifts[v] = (whites * 0.3 * l ** 3 + blacks * 0.3 * (1 - l) ** 3) * 255;
-  }
+  for (let v = 0; v < 256; v++)
+    shifts[v] = endShift(whites, blacks, v / 255) * 255;
   return shifts;
 }
 

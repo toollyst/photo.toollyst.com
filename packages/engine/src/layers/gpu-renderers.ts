@@ -24,6 +24,7 @@ import { gpuSelectiveColor } from './selective-color/gpu';
 import { gpuSharpen } from './sharpen/gpu';
 import { gpuSketch } from './sketch/gpu';
 import { gpuThreshold } from './threshold/gpu';
+import { gpuTone } from './tone/gpu';
 
 /*
  * Worker only. The layers the GPU engine computes so far. When every kind
@@ -55,4 +56,5 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     sharpen: gpuSharpen as GpuRenderer<PropSchema>,
     sketch: gpuSketch as GpuRenderer<PropSchema>,
     threshold: gpuThreshold as GpuRenderer<PropSchema>,
+    tone: gpuTone as GpuRenderer<PropSchema>,
   };
