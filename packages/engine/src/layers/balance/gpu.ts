@@ -78,7 +78,9 @@ export const gpuBalance: GpuRenderer<typeof balance.props> = async (
   const count = histogram.reduce((sum, n) => sum + n, 0);
   if (!count) return input;
   const from = lightestFrom(histogram, count);
-  const counts = await runCountPass(device, LIGHTEST, input, box, { start: from });
+  const counts = await runCountPass(device, LIGHTEST, input, box, {
+    start: from,
+  });
   const red = counts.subarray(0, 256);
   const kept = red.reduce((sum, n) => sum + n, 0);
   const white = meanOfCounts(
