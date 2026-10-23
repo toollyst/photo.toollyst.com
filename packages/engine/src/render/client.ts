@@ -350,9 +350,13 @@ export const renderEngine = {
     return ask((id) => ({ type: 'parity', id, kind, width, height }));
   },
 
-  /** How far GPU blending is from 8-bit blending, case by case (G3). */
-  parityBlend(width: number, height: number): Promise<Record<string, number>> {
-    return ask((id) => ({ type: 'parity-blend', id, width, height }));
+  /** How far a GPU part (blend, blur) is from the 8-bit one, case by case (G3). */
+  parityPart(
+    part: string,
+    width: number,
+    height: number,
+  ): Promise<Record<string, number>> {
+    return ask((id) => ({ type: 'parity-part', id, part, width, height }));
   },
 
   /** The item's model was removed or updated: the workers let their copies go. */

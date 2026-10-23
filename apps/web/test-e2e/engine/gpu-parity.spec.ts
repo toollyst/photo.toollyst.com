@@ -20,7 +20,11 @@ type Hook = {
   __photoE2E: {
     layerKinds(): string[];
     parity(kind: string, width: number, height: number): Promise<Parity>;
-    parityBlend(width: number, height: number): Promise<Record<string, number>>;
+    parityPart(
+      part: string,
+      width: number,
+      height: number,
+    ): Promise<Record<string, number>>;
   };
 };
 
@@ -54,7 +58,7 @@ test('the GPU engine blends layers as the 8-bit engine does (G3)', async ({
 }) => {
   await start(page);
   const apart = await page.evaluate(() =>
-    (window as unknown as Hook).__photoE2E.parityBlend(512, 384),
+    (window as unknown as Hook).__photoE2E.parityPart('blend', 512, 384),
   );
   // Every mode, at full and part opacity, masked or not, overlay or not,
   // and the mask's path against the exact result at two opacities.
@@ -64,5 +68,23 @@ test('the GPU engine blends layers as the 8-bit engine does (G3)', async ({
     // levels where little shows); there the exact result is the measure.
     const masked = blend.includes(' masked') && !blend.startsWith('exact');
     expect.soft(levels, blend).toBeLessThanOrEqual(masked ? 3 : 1);
+  }
+});
+
+test('the GPU engine blurs as exactly as floats allow (G3)', async ({
+  page,
+}) => {
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('blur', 1536, 1024),
+  );
+  // Against the exact three box blurs on premultiplied color. The 8-bit
+  // blur rounds each pass, shrinks a copy for large sizes and blurs a
+  // see-through edge's hidden color in (docs/high-bit-pipeline.md §7),
+  // so its numbers are only reported.
+  console.log(JSON.stringify(apart));
+  for (const [blur, levels] of Object.entries(apart)) {
+    if (!blur.startsWith('gpu ')) continue;
+    expect.soft(levels, blur).toBeLessThanOrEqual(255 / 4096);
   }
 });

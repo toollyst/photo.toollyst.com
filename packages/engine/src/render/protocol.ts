@@ -319,8 +319,14 @@ export type WorkerRequest =
     }
   /** Compares one layer's GPU result with its 8-bit one (`ParityResult`). */
   | { type: 'parity'; id: number; kind: string; width: number; height: number }
-  /** Compares GPU blending with 8-bit blending, every mode and case. */
-  | { type: 'parity-blend'; id: number; width: number; height: number };
+  /** Compares a GPU part (`PARTS`: blending, blurring) with the 8-bit one, case by case. */
+  | {
+      type: 'parity-part';
+      id: number;
+      part: string;
+      width: number;
+      height: number;
+    };
 
 /** The engine a bench times: today's 8-bit canvas one or the GPU one. */
 export type BenchEngine = 'canvas' | 'gpu';

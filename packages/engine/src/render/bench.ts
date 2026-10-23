@@ -1,12 +1,15 @@
 import { BLEND_MODES } from '../core/blend-modes';
+import { boxBlur } from '../core/box-blur';
 import { getLayerSpec, type LayerKind } from '../layers';
 import { layerSchema } from '../layers/define';
 import { gpuRenderers } from '../layers/gpu-renderers';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
 import { blendOver } from './blend';
+import { blurCanvas } from './blur';
 import { createCanvas } from './canvas';
 import { blendPictures } from './gpu/blend';
+import { blurPicture } from './gpu/blur';
 import { gpuDevice } from './gpu/device';
 import {
   closePicture,
@@ -311,7 +314,7 @@ function exactMasked(
  * case's largest difference in levels of 255; `exact masked …`, a Normal
  * layer through the mask against the exact result.
  */
-export async function parityBlend(
+async function parityBlend(
   width: number,
   height: number,
 ): Promise<Record<string, number>> {
@@ -371,4 +374,95 @@ export async function parityBlend(
     layer.close();
   }
   return out;
+}
+
+/**
+ * The three box blurs `blurPicture` and `blurCanvas` both stand for, worked
+ * out in floats at full size on premultiplied color: what both should give.
+ * `floats` is straight RGBA, 0–1.
+ */
+function exactBlur(
+  floats: Float32Array,
+  width: number,
+  height: number,
+  sigma: number,
+) {
+  const out = new Float32Array(floats.length);
+  for (let i = 0; i < floats.length; i += 4) {
+    const a = floats[i + 3];
+    for (let c = 0; c < 3; c++) out[i + c] = floats[i + c] * a;
+    out[i + 3] = a;
+  }
+  boxBlur(out, width, height, sigma);
+  for (let i = 0; i < out.length; i += 4) {
+    const a = out[i + 3];
+    for (let c = 0; c < 3; c++) out[i + c] = a > 0 ? out[i + c] / a : 0;
+  }
+  return out;
+}
+
+/**
+ * GPU blurring and 8-bit blurring (`blurCanvas`) against the exact result,
+ * at a few sizes, on an opaque photo and on a see-through layer: each
+ * case's largest difference in levels of 255 (`gpu …`, `8-bit …`) and the
+ * GPU's time at this size (`ms …`).
+ */
+async function parityBlur(
+  width: number,
+  height: number,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  const pictures = {
+    opaque: pictureOf(width, height),
+    'see-through': layerOf(width, height),
+  };
+  const [, context] = createCanvas(width, height);
+  const read = (picture: ImageBitmap | OffscreenCanvas) => {
+    context.clearRect(0, 0, width, height);
+    context.drawImage(picture, 0, 0);
+    return context.getImageData(0, 0, width, height).data;
+  };
+  for (const [name, bitmap] of Object.entries(pictures)) {
+    const picture = pictureOfBitmap(device, bitmap);
+    // The input exactly as the GPU holds it.
+    const source = await floatsOf(device, picture);
+    for (const sigma of [0.5, 2, 4, 12, 60]) {
+      const exact = exactBlur(source, width, height, sigma);
+      out[`8-bit ${name} ${sigma}`] = apart(
+        read(blurCanvas(bitmap, sigma)),
+        exact,
+      );
+      // Timed the second time, when its pictures come from the pool.
+      closePicture(device, blurPicture(device, picture, sigma));
+      await device.queue.onSubmittedWorkDone();
+      const start = performance.now();
+      const result = blurPicture(device, picture, sigma);
+      await device.queue.onSubmittedWorkDone();
+      out[`ms ${name} ${sigma}`] = Math.round(performance.now() - start);
+      const floats = await floatsOf(device, result);
+      if (result !== picture) closePicture(device, result);
+      out[`gpu ${name} ${sigma}`] = farthest(floats, exact);
+    }
+    closePicture(device, picture);
+  }
+  pictures['see-through'].close();
+  return out;
+}
+
+/** The GPU parts compared with their 8-bit counterparts, by name. */
+const PARTS: Record<
+  string,
+  (width: number, height: number) => Promise<Record<string, number>>
+> = { blend: parityBlend, blur: parityBlur };
+
+/** How far a GPU part is from its 8-bit counterpart, case by case (G3). */
+export function parityPart(
+  part: string,
+  width: number,
+  height: number,
+): Promise<Record<string, number>> {
+  const compare = PARTS[part];
+  if (!compare) throw new Error(`No GPU part "${part}".`);
+  return compare(width, height);
 }

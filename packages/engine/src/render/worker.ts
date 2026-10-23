@@ -1,7 +1,7 @@
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
-import { benchLayer, parityBlend, parityLayer } from './bench';
+import { benchLayer, parityLayer, parityPart } from './bench';
 import { reading, scheduleSweep, setMemoryBudget } from './cache';
 import { setCanvasLimit } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
@@ -199,8 +199,8 @@ scope.onmessage = ({ data }) => {
         parityLayer(data.kind, data.width, data.height),
       );
       break;
-    case 'parity-blend':
-      void reply(data.id, () => parityBlend(data.width, data.height));
+    case 'parity-part':
+      void reply(data.id, () => parityPart(data.part, data.width, data.height));
       break;
     case 'drop': {
       const photo = photos.get(data.photoId);
