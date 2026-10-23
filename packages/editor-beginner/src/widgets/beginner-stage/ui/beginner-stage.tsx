@@ -8,6 +8,7 @@ import {
   ProposalPreview,
   StageHandles,
   shortenMiddle,
+  useDelayed,
   useNudgeKeys,
   usePhotoStore,
   usePicked,
@@ -15,6 +16,7 @@ import {
   useT,
 } from '@photo/editor';
 import type { Stroke } from '@photo/engine';
+import { Spinner } from '@photo/ui/components/spinner';
 
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { useBeginner } from '../../../shared/model/beginner';
@@ -50,6 +52,9 @@ export function BeginnerStage({
   const popped = useBeginner((s) => !!s.pop);
   const strokes = useBeginner((s) => s.erase);
   const computing = usePhotoStore((s) => !!s.computing[photo.id]);
+  // What a slow layer says it is doing; shown only once it takes a while.
+  const status = usePhotoStore((s) => s.status[photo.id]);
+  const slow = useDelayed(computing);
   const edit = useStageEdit(photo, { lab: false, whole: true });
   useNudgeKeys(photo, edit, true);
   const erasing = panel === 'erase';
@@ -176,6 +181,16 @@ export function BeginnerStage({
             photoId={photo.id}
             pictureClassName="absolute inset-0"
           />
+          {/* Over the photo, out of the flow: nothing moves when it shows. */}
+          {slow ? (
+            <p
+              role="status"
+              className="pointer-events-none absolute top-1/2 left-1/2 z-10 m-0 flex -translate-1/2 items-center gap-2 rounded-full bg-glass px-3 py-1.5 text-xs whitespace-nowrap text-foreground shadow-lg ring-1 ring-border backdrop-blur-xl"
+            >
+              <Spinner aria-hidden className="size-3.5" />
+              {status ? t(status) : t('Recalculating…')}
+            </p>
+          ) : null}
         </section>
       }
     >

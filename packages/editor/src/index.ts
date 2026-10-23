@@ -395,6 +395,7 @@ export {
   formatDimensions,
   shortenMiddle,
 } from './shared/lib/format';
+export { useDelayed } from './shared/lib/hooks/use-delayed';
 export { useIsPhone } from './shared/lib/hooks/use-phone';
 export { isSupportedImage } from './shared/lib/image';
 export {

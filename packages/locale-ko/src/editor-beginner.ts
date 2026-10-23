@@ -85,6 +85,9 @@ export const editorBeginner: Messages = {
   'Save it instead.': '대신 저장하세요.',
   'Couldn’t export the photo': '사진을 내보내지 못했습니다',
 
+  // widgets/beginner-stage
+  'Recalculating…': '다시 계산하는 중…',
+
   // widgets/all-settings
 
   // pages/beginner-editor
