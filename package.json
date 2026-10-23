@@ -9,7 +9,7 @@
     "test": "turbo run test",
     "test:affected": "turbo run test --affected",
     "test:e2e": "NEXT_PUBLIC_ADS_ENABLED=false NEXT_PUBLIC_ANALYTICS_ENABLED=false NEXT_PUBLIC_E2E=true turbo run test:e2e",
-    "test:e2e:engine": "pnpm test:e2e --filter=@photo/web -- --project=engine",
+    "test:e2e:engine": "pnpm test:e2e --filter=@photo/web -- --project=engine --project=engine-gpu",
     "test:e2e:screens": "pnpm test:e2e --filter=@photo/web -- --project=desktop --project=mobile --project=tablet",
     "test:e2e:bench": "BENCH=1 pnpm test:e2e --filter=@photo/web -- --project=bench",
     "test:e2e:site": "pnpm test:e2e --filter=@photo/web -- --project=site --project=site-mobile --project=site-tablet",
