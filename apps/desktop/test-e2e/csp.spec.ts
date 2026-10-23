@@ -1,29 +1,85 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+import { CONNECT_PATHS, CSP, SCRIPT_PACKAGES } from '../electron/csp';
 import { expect, test } from './fixtures';
 
 /*
  * The window runs code only from the CDN packages it pins, at their
- * versions (main.ts's SCRIPT_PACKAGES): each of those loads; anything else
- * on the same CDN (another version, anyone's GitHub files) is refused.
- * The CDN is a stand-in here, every module an empty one.
+ * versions (electron/csp.ts's SCRIPT_PACKAGES): each of those loads;
+ * anything else on the same CDN (another version, anyone's GitHub files)
+ * is refused. The CDN is a stand-in here, every module an empty one.
  */
 
 const CDN = 'https://cdn.jsdelivr.net';
 
+/**
+ * Every CDN address the editor and the engine name (cdnConfig, and each
+ * layer's own: ONNX Runtime, opentype.js, nspell and its dictionaries,
+ * Fontsource, vtracer, hyphenation, lensfun …), read from their sources,
+ * so the list here is never a copy (RT-100). A template's address is its
+ * part before the first `${`.
+ */
+function cdnAddresses(): string[] {
+  const found = new Set<string>();
+  const read = (folder: string) => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const path = join(folder, entry.name);
+      if (entry.isDirectory()) read(path);
+      else if (/\.tsx?$/.test(entry.name)) {
+        for (const [url] of readFileSync(path, 'utf8').matchAll(
+          /https:\/\/cdn\.jsdelivr\.net\/[^'"`\s$]*/g,
+        )) {
+          found.add(url);
+        }
+      }
+    }
+  };
+  for (const name of ['@photo/editor', '@photo/engine']) {
+    read(dirname(require.resolve(name)));
+  }
+  return [...found].sort();
+}
+
+/** An address the window runs as code (import, a worker's script). */
+const isCode = (url: string) => /(\.m?js|\/\+esm)$/.test(url);
+
+const under = (url: string, paths: readonly string[]) =>
+  paths.some((path) =>
+    path.endsWith('/') ? url.startsWith(path) : url === path,
+  );
+
+test('every CDN address the editor and engine use is in the policy, and no more', () => {
+  const addresses = cdnAddresses();
+  expect(addresses.length).toBeGreaterThan(10);
+  // Code only from the pinned packages; data from those and the pinned paths.
+  expect(
+    addresses.filter((url) => isCode(url) && !under(url, SCRIPT_PACKAGES)),
+  ).toEqual([]);
+  expect(
+    addresses.filter(
+      (url) => !under(url, [...SCRIPT_PACKAGES, ...CONNECT_PATHS]),
+    ),
+  ).toEqual([]);
+  // Each data path is one something uses (RT-102: not the whole CDN).
+  expect(
+    CONNECT_PATHS.filter(
+      (path) => !addresses.some((url) => under(url, [path])),
+    ),
+  ).toEqual([]);
+  const connect = /connect-src ([^;]*)/.exec(CSP)?.[1].split(' ') ?? [];
+  expect(connect).not.toContain(CDN);
+  expect(connect).toEqual(
+    expect.arrayContaining([...SCRIPT_PACKAGES, ...CONNECT_PATHS]),
+  );
+});
+
 /** A module from each package the editor and the engine load code from. */
 const PINNED = [
-  '/npm/heic-to@1.5.2/dist/heic-to.min.js',
-  '/npm/libraw-wasm@1.6.0/dist/index.js',
-  '/npm/paper@0.16.0/dist/paper-core.js/+esm',
-  '/npm/ag-psd@31.0.2/+esm',
-  '/npm/pako@2.1.0/+esm',
-  '/npm/base64-js@1.5.1/+esm',
-  '/npm/pdfjs-dist@3.11.174/+esm',
-  '/npm/@mediapipe/tasks-vision@1.1.0/vision_bundle.mjs',
-  '/npm/onnxruntime-web@1.30.0/dist/ort.wasm.min.mjs',
-  '/npm/opentype.js@2.0.0/dist/opentype.min.mjs',
-  '/npm/nspell@2.1.5/+esm',
-  '/npm/is-buffer@2.0.5/+esm',
-];
+  ...cdnAddresses().filter(isCode),
+  // What their modules import in turn (`+esm`), each package once.
+  ...SCRIPT_PACKAGES.map((path) => `${path}+esm`),
+].map((url) => url.slice(CDN.length));
 
 const ELSEWHERE = [
   '/gh/someone/anything@main/x.js',
