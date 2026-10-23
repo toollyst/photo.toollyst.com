@@ -199,12 +199,12 @@ fn faded(b: vec4f, t: vec4f, k: f32) -> vec4f {
   return vec4f((b.rgb * b.a * (1.0 - k) + t.rgb * t.a * k) / a, a);
 }
 
-// The full-size pixels under this one along a side: [from, to).
+// The full-size pixels under this one along a side: [first, past).
 fn under_span(at: u32) -> vec2i {
   let k = values.per_pixel;
-  let from = i32(ceil(f32(at) * k - 0.5));
-  let to = i32(ceil((f32(at) + 1.0) * k - 0.5));
-  if (to > from) { return vec2i(from, to); }
+  let first = i32(ceil(f32(at) * k - 0.5));
+  let past = i32(ceil((f32(at) + 1.0) * k - 0.5));
+  if (past > first) { return vec2i(first, past); }
   // A picture larger than full size: the one its middle is on.
   let middle = i32(floor((f32(at) + 0.5) * k));
   return vec2i(middle, middle + 1);
