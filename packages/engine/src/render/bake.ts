@@ -1,6 +1,8 @@
+import { floatsOfBytes } from '../codecs/float-picture';
+import { writeFloatTiff } from '../codecs/float-tiff';
 import { areaCanvas, isEmptyMask } from './area';
 import { reading } from './cache';
-import { cropToDrawn } from './drawn';
+import { cutToDrawn } from './drawn';
 import { keepInside } from './mask';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type { AreaJob, AreaReport, BakeReport, StepJob } from './protocol';
@@ -10,7 +12,9 @@ import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
 /*
  * Worker only. Steps drawn into pixels of their own (the `bake` request:
  * merge, rasterize, stamp, a copy of a selection) and area selections drawn
- * as masks (the `area` request), at full size. A trace (`trace.ts`) reads
+ * as masks (the `area` request), at full size, each as an asset's file: a
+ * float TIFF of their pixels (RT-129; the 8-bit engine's bytes as floats
+ * until the GPU engine hands its own over, P7). A trace (`trace.ts`) reads
  * its picture the same way (`underOf`).
  */
 
@@ -47,12 +51,22 @@ export async function underOf(
 /** The share of the frame the smallest cut takes, so its box never grows. */
 const MIN_CUT = 0.01;
 
-/** The pixels cut to what is drawn on them, as a PNG; null when nothing is. */
+/** A canvas's pixels as an asset's file: a float TIFF. */
+function pixelFile(canvas: OffscreenCanvas): Promise<Blob> {
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('This device can’t draw a canvas.');
+  const { width, height } = canvas;
+  const { data } = context.getImageData(0, 0, width, height);
+  return writeFloatTiff({ width, height, data: floatsOfBytes(data) });
+}
+
+/** The pixels cut to what is drawn on them, as an asset's file; null when nothing is. */
 async function cutOut(bitmap: ImageBitmap): Promise<BakeReport | null> {
   // The box of a layer is never under 1% of the frame: a smaller cut gets a
   // clear margin rather than being stretched.
-  const cut = await cropToDrawn(bitmap, MIN_CUT);
-  return cut && { blob: cut.png, ...cut.box, frame: cut.frame };
+  const cut = cutToDrawn(bitmap, MIN_CUT);
+  if (!cut) return null;
+  return { blob: await pixelFile(cut.canvas), ...cut.box, frame: cut.frame };
 }
 
 /**
@@ -88,7 +102,7 @@ async function areaMask(
   }
 }
 
-/** An area as a PNG mask over its whole picture (the `area` request). */
+/** An area as a mask over its whole picture, an asset's file (the `area` request). */
 export async function areaFile(
   photo: PhotoState,
   area: AreaJob,
@@ -97,7 +111,7 @@ export async function areaFile(
   const mask = await areaMask(photo, area, work);
   if (isEmptyMask(mask)) return null;
   return {
-    blob: await mask.convertToBlob({ type: 'image/png' }),
+    blob: await pixelFile(mask),
     frame: { width: mask.width, height: mask.height },
   };
 }
