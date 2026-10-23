@@ -9,7 +9,7 @@ AGENTS.md에는 규칙만 두고(사용자, 2026-10-22), 기능마다의 자세�
 - [canvas.md](canvas.md): 키보드와 선택, 안내선·격자·붙기·단위·해상도, 측정, 분할 영역과 에셋, 확대·이동, 여러 개 함께, 고정 위치 글자의 상자
 - [selection.md](selection.md): 영역 선택, AI 마스크, 저장한 선택(알파 채널), 레이어 구성, 변수와 데이터 세트, 채널 계산
 - [photo.md](photo.md): 리터치 레이어, 조정 레이어, SVG 필터·필터·응용 광각·렌즈 교정, 세부, 효과, 매팅, 적목 현상, Camera RAW, 카메라 보정, 프로필, 색 맞추기, 합성 마무리, 색 관리, 이미지 적용, 사진 합치기·파노라마·자동 정렬·혼합
-- [models.md](models.md): 얼굴·몸 다듬기, 누끼(cutout), 제품 사진(framing), 업스케일, 노이즈 제거, 색 입히기, 생성형 채우기·확장
+- [models.md](models.md): 얼굴·몸 다듬기, 누끼(cutout), 제품 사진(framing), 업스케일, 노이즈 제거, 색 입히기
 - [automation.md](automation.md): 액션과 일괄 처리, 여러 장 맞추기(노출·자동 동기화·Auto·현상 사전 설정)
 - [motion.md](motion.md): 프레임 애니메이션, 비디오 타임라인, 비디오 클립, 오디오, 클립 속도, 전환
 - [library.md](library.md): 작업(works)과 Recent, 가져오기, 라이트룸의 라이브러리, 동기화·스냅숏

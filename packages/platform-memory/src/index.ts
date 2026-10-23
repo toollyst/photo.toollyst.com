@@ -10,9 +10,6 @@ import type {
   DocumentPlace,
   FileSaver,
   FileStore,
-  GenerateRequest,
-  GeneratorModel,
-  ImageGenerator,
   InstalledFont,
   LocalFonts,
   OpenedFiles,
@@ -21,12 +18,7 @@ import type {
   PhotoSources,
   Settings,
 } from '@photo/platform';
-import {
-  byPath,
-  GENERATOR_KEEP_MAX,
-  inPickedFolder,
-  openedFilesQueue,
-} from '@photo/platform';
+import { byPath, inPickedFolder, openedFilesQueue } from '@photo/platform';
 
 /** Settings kept in memory, for tests and for running without a platform. */
 export function createMemorySettings(): Settings {
@@ -470,63 +462,5 @@ export function createMemoryLocalFonts(
     list: async () => installed.map(({ font }) => font),
     read: async (name) =>
       installed.find(({ font }) => font.name === name)?.file ?? null,
-  };
-}
-
-/**
- * A generator kept in memory, for tests: its model "downloads" at once
- * and `paint` makes each variation (by default, the picture given, as it
- * was).
- */
-export function createMemoryImageGenerator(
-  paint: (request: GenerateRequest, index: number) => Uint8Array = (
-    request,
-  ) => {
-    if (!request.image) throw new Error('Nothing to paint from.');
-    return request.image;
-  },
-): ImageGenerator {
-  const kept = new Set<string>();
-  const check = (signal?: AbortSignal) => {
-    if (signal?.aborted) throw new Error('Stopped.');
-  };
-  // "Up" from a picture made until stopped, unless kept for none.
-  let running = false;
-  let keepMs = 60_000;
-  return {
-    isKept: async (model: GeneratorModel) => kept.has(model.id),
-    async download(model, onProgress, signal) {
-      check(signal);
-      let received = 0;
-      const total = model.files.reduce((sum, file) => sum + file.bytes, 0);
-      for (const file of model.files) {
-        received += file.bytes;
-        onProgress(received, total);
-      }
-      kept.add(model.id);
-    },
-    remove: async (model) => void kept.delete(model.id),
-    async generate(request, onProgress, signal) {
-      check(signal);
-      if (!kept.has(request.model.id)) {
-        throw new Error('The model is not on this device.');
-      }
-      const made = Array.from({ length: request.count }, (_, index) => {
-        onProgress?.(index + 1, request.count);
-        return paint(request, index);
-      });
-      running = keepMs > 0;
-      return made;
-    },
-    status: async () => ({ running, keepMs }),
-    async keepFor(ms) {
-      if (!Number.isInteger(ms) || ms < 0 || ms > GENERATOR_KEEP_MAX) {
-        throw new Error('Not a time the generator keeps.');
-      }
-      keepMs = ms;
-    },
-    stop: async () => {
-      running = false;
-    },
   };
 }

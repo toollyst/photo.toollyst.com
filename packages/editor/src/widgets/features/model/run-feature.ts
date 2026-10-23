@@ -332,14 +332,6 @@ import {
   replaceFontIn,
   replaceInPhoto,
 } from '../../../features/find-text';
-import {
-  type GenerativeExpandRequest,
-  type GenerativeFillRequest,
-  generateBackground,
-  generativeExpand,
-  generativeFill,
-  pickVariation,
-} from '../../../features/generative-fill';
 import { tracePhoto } from '../../../features/image-trace';
 import { applyLensProfile } from '../../../features/lens-profile';
 import {
@@ -838,14 +830,6 @@ export type FeatureInputs = {
   /** A band `width` pixels wide along the selection's edge (Edit › Stroke). */
   'stroke-area': { width: number; color: string; location?: StrokeLocation };
   'retouch-area': AreaRetouch;
-  /** What to make in words, how many (1–4) and the seed. */
-  'generative-fill': Omit<GenerativeFillRequest, 'stepId'>;
-  'generative-expand': GenerativeExpandRequest;
-  'generate-background': Omit<GenerativeFillRequest, 'stepId'>;
-  /** More variations (in words, or the layer's own), or the one to show (from 1). */
-  'generated-variations':
-    | (Omit<GenerativeFillRequest, 'stepId' | 'prompt'> & { prompt?: string })
-    | { pick: number };
   /** Another open photo's sky in place of this one's, as Photoshop's dialog sets it. */
   'sky-replacement': SkyReplacement;
   'delete-area': undefined;
@@ -1577,21 +1561,6 @@ const RUNNERS: Runners = {
   'fill-area': ({ photo }, input) => fillSelection(photo.id, input),
   'stroke-area': ({ photo }, input) => strokeSelection(photo.id, input),
   'retouch-area': ({ photo }, input) => retouchSelection(photo.id, input),
-  'generative-fill': ({ photo }, input) => generativeFill(photo.id, input),
-  'generative-expand': ({ photo }, input) => generativeExpand(photo.id, input),
-  'generate-background': ({ photo }, input) =>
-    generateBackground(photo.id, input),
-  'generated-variations': (context, input) => {
-    const step = context.targets.layer?.stepId;
-    if (!step) throw new Error('Select a generated layer first.');
-    return 'pick' in input
-      ? pickVariation(context.photo.id, step, input.pick)
-      : generativeFill(context.photo.id, {
-          ...input,
-          prompt: input.prompt ?? '',
-          stepId: step,
-        });
-  },
   'sky-replacement': ({ photo }, input) =>
     edit(photo.id, (now) => replaceSky(now, input)),
   'delete-area': (context) => {

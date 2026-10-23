@@ -15,7 +15,7 @@ import {
 import { create } from 'zustand';
 
 import { cdnConfig } from '../config/cdn';
-import { files, imageGenerator } from '../platform';
+import { files } from '../platform';
 
 /*
  * The models on this device: each downloaded once into the platform's files
@@ -56,13 +56,7 @@ export type ModelState = {
   bytes: number;
 };
 
-/** A model native code runs: its files are the generator's, not the window's. */
-const isNative = (model: ModelEntry) => model.runner === 'stable-diffusion-cpp';
-
 async function isKept(model: ModelEntry): Promise<boolean> {
-  if (isNative(model)) {
-    return (await imageGenerator()?.isKept(model)) ?? false;
-  }
   const found = await Promise.all(
     model.files.map(async (file) => {
       const kept = await files()
@@ -74,14 +68,11 @@ async function isKept(model: ModelEntry): Promise<boolean> {
   return found.every(Boolean);
 }
 
-let webgpu: Promise<boolean> | null = null;
+let abilities: Promise<ModelAbilities> | null = null;
 
-/**
- * What this device can run: WebGPU with room for large graphs (the worker
- * checks the same), and native code where the app has a generator.
- */
-export async function deviceAbilities(): Promise<ModelAbilities> {
-  webgpu ??= (async () => {
+/** What this device can run: WebGPU with room for large graphs (the worker checks the same). */
+export function deviceAbilities(): Promise<ModelAbilities> {
+  abilities ??= (async () => {
     const gpu = (
       navigator as {
         gpu?: {
@@ -92,20 +83,18 @@ export async function deviceAbilities(): Promise<ModelAbilities> {
       }
     ).gpu;
     const adapter = await gpu?.requestAdapter().catch(() => null);
-    return (adapter?.limits.maxStorageBuffersPerShaderStage ?? 0) >= 8;
+    return {
+      webgpu: (adapter?.limits.maxStorageBuffersPerShaderStage ?? 0) >= 8,
+    };
   })();
-  return { webgpu: await webgpu, native: imageGenerator() !== null };
+  return abilities;
 }
 
 /** Every item's state on this device, in list order. */
 export async function modelStates(): Promise<ModelState[]> {
   const can = await deviceAbilities();
-  // An item no model of runs here (the generator, on the web) isn't listed.
-  const runs = MODEL_ITEMS.filter((item) =>
-    item.models.some((model) => canRun(model, can)),
-  );
   return Promise.all(
-    runs.map(async (item) => {
+    MODEL_ITEMS.map(async (item) => {
       const onDevice: ModelEntry[] = [];
       for (const model of item.models) {
         if (await isKept(model)) onDevice.push(model);
@@ -135,18 +124,6 @@ function download(model: ModelEntry): Promise<Uint8Array[]> {
   const total = modelBytes(model);
   const loading = (async () => {
     const bytes: Uint8Array[] = [];
-    const generator = imageGenerator();
-    if (isNative(model)) {
-      if (!generator) throw new Error('This app runs no native models.');
-      // Gigabytes, kept by the app on disk: never read into the window.
-      await generator.download(
-        model,
-        (received) =>
-          note(model.item, { status: 'downloading', received, total }),
-        stop.signal,
-      );
-      return bytes;
-    }
     let before = 0;
     for (const file of model.files) {
       bytes.push(
@@ -217,19 +194,6 @@ export async function modelFor(
   return { model, bytes: await download(model) };
 }
 
-/**
- * The model of an item native code runs (the generator's), when it is on
- * this device: the current one, else an earlier one kept until updated.
- * Null when none is here (nothing downloads for it in the middle of an edit).
- */
-export async function keptNativeModel(id: string): Promise<ModelEntry | null> {
-  const item = itemOf(id);
-  for (const model of item.models) {
-    if (isNative(model) && (await isKept(model))) return model;
-  }
-  return null;
-}
-
 /** Downloads an item's current model, if it is not on this device yet. */
 export async function downloadModel(id: string): Promise<void> {
   await download(currentModel(itemOf(id), await deviceAbilities()));
@@ -241,8 +205,7 @@ export async function updateModel(id: string): Promise<void> {
   const current = currentModel(item, await deviceAbilities());
   await download(current);
   for (const earlier of item.models.slice(item.models.indexOf(current) + 1)) {
-    if (isNative(earlier)) await imageGenerator()?.remove(earlier);
-    else await files().remove(`${modelFolder(item.id)}/${earlier.id}`);
+    await files().remove(`${modelFolder(item.id)}/${earlier.id}`);
   }
   renderEngine.forgetModel(item.id);
 }
@@ -251,9 +214,6 @@ export async function updateModel(id: string): Promise<void> {
 export async function removeModel(id: string): Promise<void> {
   const item = itemOf(id);
   pending.get(item.id)?.stop.abort();
-  for (const model of item.models.filter(isNative)) {
-    await imageGenerator()?.remove(model);
-  }
   await files().remove(modelFolder(item.id));
   note(item.id, null);
   renderEngine.forgetModel(item.id);

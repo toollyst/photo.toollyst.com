@@ -5,7 +5,6 @@ import type {
   DocumentFiles,
   FileSaver,
   FileStore,
-  ImageGenerator,
   LocalFonts,
   OpenedFiles,
   PhotoSources,
@@ -52,7 +51,3 @@ export const agentHost = (): AgentHost | null => get().agents ?? null;
 
 /** The fonts installed on the device; null where the device can't tell. */
 export const localFonts = (): LocalFonts | null => get().fonts ?? null;
-
-/** The device's picture generator; null where the app runs no native code. */
-export const imageGenerator = (): ImageGenerator | null =>
-  get().generator ?? null;

@@ -13,7 +13,6 @@ import {
   editArtboard,
   expandCanvas,
   fitArtboard,
-  generativeExpandFlow,
   type PhotoDocument,
   removeArtboard,
   resizeCanvas,
@@ -27,9 +26,9 @@ import {
 } from '@photo/engine';
 import { z } from 'zod';
 
-import type { Editing, WindowPorts } from './deps';
+import type { Editing } from './deps';
 import { pagesOf } from './describe';
-import { editHelpers, preparedOr } from './hand-over';
+import { editHelpers } from './hand-over';
 import { PhotoId, photoOf } from './target';
 
 /** A page's rect, as a change gives it: what is there is set, the rest kept. */
@@ -57,7 +56,7 @@ const anchors = ANCHOR_OPTIONS.map((option) => option.value) as [
   ...(typeof ANCHOR_OPTIONS)[number]['value'][],
 ];
 
-export function artboardTools(deps: Editing & WindowPorts): Tool[] {
+export function artboardTools(deps: Editing): Tool[] {
   const { edit } = editHelpers(deps);
   return [
     tool({
@@ -188,10 +187,10 @@ export function artboardTools(deps: Editing & WindowPorts): Tool[] {
             'The new space: #rrggbb or "transparent"; null for white, or as the last canvas size had it.',
           ),
           fill: z
-            .enum(['texture', 'model', 'generate'])
+            .enum(['texture', 'model'])
             .nullable()
             .describe(
-              'Fill the new space from the picture (Content-Aware Crop; "model" is the erase model) on a content-aware fill layer; "generate" is Generative Expand, made by the device\'s generate model (desktop app) as a Generated layer on top (retouch generate with its stepId and a prompt makes more); null for color.',
+              'Fill the new space from the picture (Content-Aware Crop; "model" is the erase model, as Generative Expand) on a content-aware fill layer; null for color.',
             ),
         })
         .describe('Which photo, and the canvas’s new size.'),
@@ -203,34 +202,6 @@ export function artboardTools(deps: Editing & WindowPorts): Tool[] {
         const { frame } = photo;
         if (!reveal && (width === null || height === null)) {
           throw new Error('canvas_size needs width and height, or reveal.');
-        }
-        if (fill === 'generate') {
-          if (reveal || width === null || height === null) {
-            throw new Error('fill "generate" needs width and height.');
-          }
-          const ready = preparedOr(
-            await generativeExpandFlow(
-              photo.document,
-              {
-                prompt: '',
-                seed: Math.floor(Math.random() * 2 ** 31),
-                width,
-                height,
-                ...(anchor ? { anchor } : {}),
-              },
-              deps.ports(context, photo.id),
-            ),
-            ({ problem }) =>
-              problem === 'no-generator'
-                ? 'Generating runs in the desktop app only.'
-                : problem === 'no-model'
-                  ? 'The generate model is not on this device: manage_model download "generate" (about 5 GB) first.'
-                  : 'Nothing to make: the canvas does not grow.',
-          );
-          return edit(context, photo.id, ready.make, (after, made) => ({
-            stepId: made.result,
-            ...pagesOf(after, frame),
-          }));
         }
         return edit(
           context,

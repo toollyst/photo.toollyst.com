@@ -2889,14 +2889,4 @@ export const engine: Messages = {
   'Text position': '글자 위치',
   Above: '위',
   Below: '아래',
-  Generated: '생성됨',
-  'What a model on this device made from words, as Generative Fill does: pick a variation, move it, paint its mask.':
-    '이 기기의 모델이 말로 만든 것입니다(생성형 채우기). 변형을 고르고, 옮기고, 마스크를 칠할 수 있습니다.',
-  Prompt: '프롬프트',
-  'The words it was made from.': '만들 때 쓴 말입니다.',
-  Variations: '변형',
-  'Which of the variations made shows, counting from 1.':
-    '만든 변형 중 보이는 것, 1부터 셉니다.',
-  'Where its randomness started: the same words and seed make the same picture.':
-    '무작위의 시작점입니다. 같은 말과 시드는 같은 그림을 만듭니다.',
 };
