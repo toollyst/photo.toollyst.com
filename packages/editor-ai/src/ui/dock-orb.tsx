@@ -13,7 +13,7 @@ import { DotOrb, type SceneStep } from '@photo/ui-scene';
 import { type ReactNode, useState } from 'react';
 
 import { sentWords } from '../lib/sent';
-import { changesText, shortName } from '../lib/words';
+import { changesText } from '../lib/words';
 import { latencyText, useAiState } from '../model/agent-state';
 import { sentToday, useCallLog } from '../model/call-log';
 import {
@@ -97,7 +97,9 @@ function StepList({ steps }: { steps: SceneStep[] }) {
 /**
  * The AI at the dock's end (`dock-end`): its orb (connected, working, not
  * connected, Claude Desktop closed) and, on a click, what it is doing and
- * the one thing to do next. Never named: the orb is the AI.
+ * the one thing to do next. Never named: the orb is the AI, so the words
+ * say "the AI" for it, and name its app only where the person acts in it
+ * (ask there, open it).
  */
 export function DockOrb({ photoId }: { photoId: string }) {
   const { state, agent } = useAiState();
@@ -105,8 +107,6 @@ export function DockOrb({ photoId }: { photoId: string }) {
   const name = usePhotoStore((s) => s.photos[photoId]?.name ?? 'this photo');
   const turn = useScene((s) => s.turn);
   const waiting = useProposalStore((s) => s.proposals[photoId]);
-  const app = agent?.name ?? 'Claude Desktop';
-  const ai = shortName(app);
   const latency = latencyText(agent);
   const sent = sentToday(
     useCallLog((s) => s.sent),
@@ -125,7 +125,7 @@ export function DockOrb({ photoId }: { photoId: string }) {
     body = (
       <>
         <Head aside={turn?.told ? `${finished} of ${steps.length}` : null}>
-          {`${ai} is working`}
+          The AI is working
         </Head>
         {steps.length ? <StepList steps={steps} /> : null}
         <Acts>
@@ -144,7 +144,8 @@ export function DockOrb({ photoId }: { photoId: string }) {
         </Acts>
       </>
     );
-  } else if (state === 'on') {
+  } else if (state === 'on' && agent) {
+    const app = agent.name;
     body = (
       <>
         <Head aside={latency}>
@@ -153,16 +154,16 @@ export function DockOrb({ photoId }: { photoId: string }) {
         </Head>
         {waiting ? (
           <Text>
-            {`${ai}’s suggestion waits: ${changesText(waiting.labels.length)}.`}
+            {`The AI’s suggestion waits: ${changesText(waiting.labels.length)}.`}
           </Text>
         ) : (
           <Text>
-            {`Ask in ${app}. It can see ${name} and ${DOES[agent?.mode ?? 'propose']}.`}
+            {`Ask in ${app}. It can see ${name} and ${DOES[agent.mode]}.`}
           </Text>
         )}
         {sent.tokens ? (
           <p className="m-0 font-mono text-2xs text-faint [overflow-wrap:anywhere]">
-            {`Given ${ai} today: ${sentWords(sent)}`}
+            {`Given the AI today: ${sentWords(sent)}`}
           </p>
         ) : null}
         <Acts>
@@ -177,7 +178,9 @@ export function DockOrb({ photoId }: { photoId: string }) {
         </Acts>
       </>
     );
-  } else if (state === 'closed') {
+  } else if (state === 'closed' && agent) {
+    // Its app is closed: the one to open is the one it was paired in.
+    const app = agent.name;
     body = (
       <>
         <Head>
