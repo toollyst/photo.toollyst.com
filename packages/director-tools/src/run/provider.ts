@@ -50,6 +50,8 @@ export type SandboxOutcome = {
   value?: JsonValue;
   /** What it logged, one string per `console.*` call. */
   logs: string[];
+  /** The lines past what the sandbox keeps, only counted. */
+  logsLeftOut?: number;
   /** Why it failed, when it threw or could not start. */
   error?: string;
   /** It ran past its time and was stopped. */
@@ -347,8 +349,9 @@ export function createRunProvider(
       const logs = outcome.logs
         .slice(0, MAX_LOG_LINES)
         .map((line) => cut(line, MAX_LOG_LINE));
-      if (outcome.logs.length > MAX_LOG_LINES) {
-        logs.push(`… ${outcome.logs.length - MAX_LOG_LINES} more lines`);
+      const logged = outcome.logs.length + (outcome.logsLeftOut ?? 0);
+      if (logged > MAX_LOG_LINES) {
+        logs.push(`… ${logged - MAX_LOG_LINES} more lines`);
       }
       const value = outcome.value === undefined ? null : outcome.value;
       const json = JSON.stringify(value);
