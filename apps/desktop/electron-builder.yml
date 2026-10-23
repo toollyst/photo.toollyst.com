@@ -75,6 +75,18 @@ mac:
 # (siteConfig.desktopDownload).
 dmg:
   artifactName: Toollyst-Photo.dmg
+# Windows (`pnpm package:win`): one installer for Intel and Arm PCs, the
+# file types above (the installer registers them), the same releases. The
+# icon is build/icon.png. Unsigned until a code-signing certificate is set
+# up (signtoolOptions or azureSignOptions here), so it looks for no updates
+# (scripts/signed.mjs).
+win:
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+# A fixed name, as the dmg's, for a download link once the site offers it.
+nsis:
+  artifactName: Toollyst-Photo-Setup.exe
 # The source repository is private; releases go to a public one, so anyone
 # can download and the updater can read them without a token.
 publish:
