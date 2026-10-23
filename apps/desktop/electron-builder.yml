@@ -11,6 +11,20 @@ files:
   - dist/**
   - out/**
   - package.json
+# Electron's fuses, flipped in the packaged binary before it is signed
+# (electron-builder runs @electron/fuses): the installed app is no Node
+# runtime for anyone (ELECTRON_RUN_AS_NODE, NODE_OPTIONS and --inspect are
+# ignored), and loads its code only from app.asar, checked against the hash
+# in Info.plist. Tests and `pnpm dev` run the unpacked build, unfused.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  # Unsigned for now (mac.identity: null): flipping changes the binary, so it
+  # is signed ad hoc again, or Apple silicon refuses to open it.
+  resetAdHocDarwinSignature: true
 # Finder's "Open With" lists the app for photos, its projects, SVG drawings,
 # Photoshop files, PDFs, Illustrator files and .cube looks (electron/open-files.ts opens them).
 fileAssociations:
