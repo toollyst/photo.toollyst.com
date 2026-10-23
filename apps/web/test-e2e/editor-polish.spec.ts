@@ -254,3 +254,29 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(found.filter((each) => each.ratio < 4.5)).toEqual([]);
   });
 }
+
+test('RT-113: ⌘Z and ⇧⌘Z leave the photo alone behind a modal dialog', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('photo.png', 640, 400)]);
+  const { topBar, layerRows } = ui(page);
+  await page.keyboard.press('t');
+  await expect(layerRows).toHaveCount(2);
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await topBar.getByRole('button', { name: 'Settings' }).click();
+  await expect(settings).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(layerRows).toHaveCount(2);
+  // With nothing over it, the keys are the photo's again.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(layerRows).toHaveCount(1);
+  await topBar.getByRole('button', { name: 'Settings' }).click();
+  await expect(settings).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(layerRows).toHaveCount(1);
+});
