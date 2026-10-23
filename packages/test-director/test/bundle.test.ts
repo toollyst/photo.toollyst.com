@@ -115,6 +115,8 @@ function speak(child: ChildProcess) {
 }
 
 describe('the .mcpb file', () => {
+  // It bundles the bridge, unzips it and starts it with Node: a few
+  // seconds alone, and past vitest's 5 s when the machine is loaded.
   test('is a zip of a valid manifest and the bridge, which Claude can run', async () => {
     const app = await startApp();
     cleanup.push(() => app.server.close());
@@ -188,7 +190,7 @@ describe('the .mcpb file', () => {
     child.stdin?.end();
     expect(await exited).toBe(0);
     expect(app.events).toEqual(['open', 'close']);
-  });
+  }, 30_000);
 
   test('is the same file for the same pairing', () => {
     const options = {
