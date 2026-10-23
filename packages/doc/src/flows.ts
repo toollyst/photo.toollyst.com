@@ -49,6 +49,7 @@ import {
 import { brushTipRender, saveBrush } from './brushes';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
+import { guarded } from './flow-reads';
 import {
   convertToPath,
   isShapeStep,
@@ -155,6 +156,11 @@ export type FlowProblem =
 export type Prepared<R> = {
   make: (now: PhotoDocument, others: string[]) => Edit<R> | null;
   assets: string[];
+  /**
+   * Whether what the flow read (`guarded`) is as it was in `now`; when not,
+   * `make` makes nothing of it. Absent: it read nothing that can go stale.
+   */
+  still?: (now: PhotoDocument) => boolean;
 };
 
 export type Flow<R> = Prepared<R> | FlowProblem;
@@ -185,7 +191,9 @@ export async function combineFlow(
   if (stepIds.length < 2) return { problem: 'too-few', count: stepIds.length };
   const path = await ports.combine(op, outlines);
   if (!path.length) return { problem: 'empty' };
-  return prepared((now) => replaceWithPath(now, { stepIds, path, frame, op }));
+  return guarded(photo, { steps: stepIds }, (now) =>
+    replaceWithPath(now, { stepIds, path, frame, op }),
+  );
 }
 
 /**
@@ -203,7 +211,12 @@ export async function toPathFlow(
     const outline = await ports.outlineText(props, frame);
     if (isOutlineProblem(outline)) return outline;
     if (!pathFits(outline.path)) return { problem: 'too-long' };
-    return prepared((now) => convertTextToPath(now, stepId, outline, frame));
+    // The letters' layout: the text, and what it wraps round.
+    return guarded(
+      photo,
+      { steps: [stepId], also: (now) => textStepProps(now, stepId) },
+      (now) => convertTextToPath(now, stepId, outline, frame),
+    );
   }
   const step = photo.steps.find((each) => each.id === stepId);
   if (!isShapeStep(step)) return { problem: 'nothing' };
@@ -220,7 +233,12 @@ export async function bakeFlow(
   if (!plan) return { problem: 'nothing' };
   const baked = await ports.bake(plan);
   if (!baked) return { problem: 'empty' };
-  return prepared((now) => bakeLayers(now, bake, baked), [baked.assetId]);
+  return guarded(
+    photo,
+    { also: (now) => bakePlan(now, bake) },
+    (now) => bakeLayers(now, bake, baked),
+    [baked.assetId],
+  );
 }
 
 /** The selection as the mask of layers `ids`. The steps masked are the result. */

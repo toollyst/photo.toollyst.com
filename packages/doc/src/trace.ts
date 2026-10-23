@@ -13,6 +13,7 @@ import {
 import { visibleJobs } from './area';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { aloneJobs } from './jobs';
 import { importSvgLayers } from './svg-import';
@@ -172,5 +173,11 @@ export async function traceFlow(
     return { problem: 'too-detailed', points };
   }
   const { frame } = ports;
-  return { make: (now) => addTrace(now, drawing, frame), assets: [] };
+  // A new layer on top: what shows may change meanwhile, the layer traced
+  // alone (`from`) and the frame it is fitted to may not.
+  return guarded(
+    photo,
+    { also: (now) => (from ? aloneJobs(now, from) : null) },
+    (now) => addTrace(now, drawing, frame),
+  );
 }
