@@ -153,7 +153,7 @@ export function profileLook(profile: Profile, amount: number) {
 export const PROFILE_CONSTANTS = { PIVOT, COLORFUL } as const;
 
 /** The color function of a profile at `amount` (0–200), on linear sRGB. */
-function lookOf(profile: Profile, amount: number) {
+export function lookOf(profile: Profile, amount: number) {
   const look = profileLook(profile, amount);
   if (!look) return null;
   const lab = [0, 0, 0];

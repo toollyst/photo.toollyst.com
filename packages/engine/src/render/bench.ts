@@ -1,7 +1,15 @@
+import { lookOf, type Profile } from '../adjust/profile';
 import { BLEND_MODES } from '../core/blend-modes';
 import { boxBlur } from '../core/box-blur';
+import { toLinear, toSrgb } from '../core/color-space';
 import { getLayerSpec, type LayerKind } from '../layers';
+import {
+  adjustNumbers,
+  slidColor,
+  slidersMove,
+} from '../layers/adjust/sliders';
 import { layerSchema } from '../layers/define';
+import { duotoneColor, duotoneNumbers } from '../layers/duotone/tone';
 import { gpuRenderers } from '../layers/gpu-renderers';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
@@ -113,12 +121,15 @@ async function canvasStep(kind: string, input: ImageBitmap) {
   });
 }
 
-/** The layer's GPU renderer and its settings filled out, or null when it has none yet. */
-function gpuLayer(kind: string) {
+/**
+ * The layer's GPU renderer with its settings filled out (`benchProps` by
+ * default), or null when it has none yet.
+ */
+function gpuLayer(kind: string, given = benchProps(kind)) {
   const render = gpuRenderers[kind as LayerKind];
   const spec = getLayerSpec(kind);
   if (!render || !spec) return null;
-  const props = normalizeProps(layerSchema(spec), benchProps(kind));
+  const props = normalizeProps(layerSchema(spec), given);
   return (input: Picture, context: GpuContext) =>
     render(input, props as never, context);
 }
@@ -450,11 +461,105 @@ async function parityBlur(
   return out;
 }
 
+type Color = (rgb: readonly number[]) => number[];
+
+/**
+ * Layers checked against their own formulas worked out in floats, where
+ * the 8-bit result is wrong (docs/high-bit-pipeline.md §7): the color
+ * function for a layer's settings, and the cases tried over `benchProps`.
+ */
+const EXACT: Record<
+  string,
+  {
+    cases: Record<string, unknown>[];
+    color(props: Record<string, unknown>): Color;
+  }
+> = {
+  adjust: {
+    cases: [
+      {},
+      { profile: 'vivid', profileAmount: 125 },
+      { profile: 'portrait', profileAmount: 200, exposure: 0 },
+      // Light pushed past white, then saturated: nothing clipped between.
+      { exposure: 80, contrast: 40, saturation: 60, vibrance: 50 },
+    ],
+    color: (props) => {
+      const look = lookOf(
+        props.profile as Profile,
+        Number(props.profileAmount),
+      );
+      const sliders = props as Parameters<typeof slidersMove>[0];
+      const numbers = slidersMove(sliders) ? adjustNumbers(sliders) : null;
+      return (rgb) => {
+        let color = rgb;
+        if (look) {
+          color = look(
+            toLinear(rgb[0]),
+            toLinear(rgb[1]),
+            toLinear(rgb[2]),
+          ).map(toSrgb);
+        }
+        return numbers ? slidColor(color, numbers) : [...color];
+      };
+    },
+  },
+  duotone: {
+    cases: [{}, { contrast: 70 }, { contrast: -50 }],
+    color: (props) => {
+      const numbers = duotoneNumbers(
+        props as Parameters<typeof duotoneNumbers>[0],
+      );
+      return (rgb) => duotoneColor(rgb, numbers);
+    },
+  },
+};
+
+/**
+ * The GPU result of the layers in `EXACT` against their formulas in
+ * floats, case by case (`kind n`), in levels of 255.
+ */
+async function exactLayers(
+  width: number,
+  height: number,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const input = pictureOfBitmap(device, pictureOf(width, height));
+  const source = await floatsOf(device, input);
+  const out: Record<string, number> = {};
+  try {
+    for (const [kind, { cases, color }] of Object.entries(EXACT)) {
+      const spec = getLayerSpec(kind);
+      if (!spec) throw new Error(`Unknown layer "${kind}".`);
+      for (const [n, given] of cases.entries()) {
+        const props = normalizeProps(layerSchema(spec), {
+          ...benchProps(kind),
+          ...given,
+        }) as Record<string, unknown>;
+        const layer = gpuLayer(kind, props);
+        if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+        const output = await layer(input, gpuContext(device));
+        const floats = await floatsOf(device, output);
+        if (output !== input) closePicture(device, output);
+        const exact = new Float32Array(source.length);
+        const each = color(props);
+        for (let i = 0; i < source.length; i += 4) {
+          exact.set(each([source[i], source[i + 1], source[i + 2]]), i);
+          exact[i + 3] = source[i + 3];
+        }
+        out[`${kind} ${n}`] = farthest(floats, exact);
+      }
+    }
+  } finally {
+    closePicture(device, input);
+  }
+  return out;
+}
+
 /** The GPU parts compared with their 8-bit counterparts, by name. */
 const PARTS: Record<
   string,
   (width: number, height: number) => Promise<Record<string, number>>
-> = { blend: parityBlend, blur: parityBlur };
+> = { blend: parityBlend, blur: parityBlur, 'exact-layers': exactLayers };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */
 export function parityPart(

@@ -19,7 +19,8 @@ type Parity = {
 /**
  * Layers whose 8-bit result is wrong, so the GPU one differs from it on
  * purpose: why, with the evidence, in docs/high-bit-pipeline.md §7 ("옛
- * 엔진이 틀린 곳", "where the old engine is wrong"). They must still compute without error.
+ * 엔진이 틀린 곳", "where the old engine is wrong"). They are measured
+ * against their own formulas worked out in floats instead (the test below).
  */
 const OLD_IS_WRONG: Record<string, string> = {
   adjust: 'clips each channel to a byte before saturation and vibrance',
@@ -102,5 +103,25 @@ test('the GPU engine blurs as exactly as floats allow (G3)', async ({
   for (const [blur, levels] of Object.entries(apart)) {
     if (!blur.startsWith('gpu ')) continue;
     expect.soft(levels, blur).toBeLessThanOrEqual(255 / 4096);
+  }
+});
+
+test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', async ({
+  page,
+}) => {
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('exact-layers', 768, 512),
+  );
+  console.log(JSON.stringify(apart));
+  // Every exempted layer has its exact check, in more than one setting.
+  for (const kind of Object.keys(OLD_IS_WRONG)) {
+    expect(
+      Object.keys(apart).filter((key) => key.startsWith(`${kind} `)).length,
+      kind,
+    ).toBeGreaterThan(1);
+  }
+  for (const [layer, levels] of Object.entries(apart)) {
+    expect.soft(levels, layer).toBeLessThanOrEqual(255 / 4096);
   }
 });

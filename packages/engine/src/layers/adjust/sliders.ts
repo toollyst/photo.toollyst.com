@@ -42,3 +42,33 @@ export function adjustNumbers(props: AdjustSliders) {
     vibrance: props.vibrance / 100,
   };
 }
+
+/**
+ * One color (sRGB values, 0–1, any number) through the sliders' numbers
+ * (`adjustNumbers`), in floats, nothing clipped: what the GPU computes for
+ * each pixel, and the exact result its check compares it with.
+ */
+export function slidColor(
+  [r, g, b]: readonly number[],
+  numbers: ReturnType<typeof adjustNumbers>,
+): [number, number, number] {
+  const middle = 128 / 255;
+  const lift = numbers.lift / 255;
+  const moved = [r, g, b].map(
+    (v, i) =>
+      numbers.contrast * (v * numbers.gain + lift - middle) +
+      middle +
+      numbers.shift[i] / 255,
+  );
+  if (numbers.saturation === 1 && numbers.vibrance === 0) {
+    return moved as [number, number, number];
+  }
+  const spread = Math.max(...moved) - Math.min(...moved);
+  const factor = numbers.saturation * (1 + numbers.vibrance * (1 - spread));
+  const luma = 0.2126 * moved[0] + 0.7152 * moved[1] + 0.0722 * moved[2];
+  return moved.map((v) => luma + (v - luma) * factor) as [
+    number,
+    number,
+    number,
+  ];
+}

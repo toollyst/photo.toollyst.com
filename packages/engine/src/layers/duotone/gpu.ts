@@ -1,7 +1,7 @@
-import { rgbOfHex } from '../../core/color-space';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { duotone } from './spec';
+import { duotoneNumbers } from './tone';
 
 /*
  * Worker only. Duotone on the GPU (`render.ts`): each pixel's luma, its
@@ -28,15 +28,13 @@ export const gpuDuotone: GpuRenderer<typeof duotone.props> = (
   props,
   { device },
 ) => {
-  const c = props.contrast * 2.55;
-  const values: Record<string, number> = {
-    contrast: (259 * (c + 255)) / (255 * (259 - c)),
-  };
-  rgbOfHex(props.shadows).forEach((v, i) => {
-    values[`dark${i}`] = v / 255;
+  const numbers = duotoneNumbers(props);
+  const values: Record<string, number> = { contrast: numbers.contrast };
+  numbers.dark.forEach((v, i) => {
+    values[`dark${i}`] = v;
   });
-  rgbOfHex(props.highlights).forEach((v, i) => {
-    values[`light${i}`] = v / 255;
+  numbers.light.forEach((v, i) => {
+    values[`light${i}`] = v;
   });
   return runPixelPass(device, DUOTONE, input, values);
 };
