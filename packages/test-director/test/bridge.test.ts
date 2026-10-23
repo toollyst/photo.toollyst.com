@@ -5,6 +5,7 @@ import {
   freePort,
   INSTRUCTIONS,
   type Kept,
+  proofFor,
   release,
   startApp,
   stdioClient,
@@ -210,6 +211,12 @@ describe('the stdio bridge', () => {
         body += chunk;
       });
       request.on('end', () => {
+        // It shows it knows the pairing, as the app does.
+        if (request.url === '/mcp/prove') {
+          response.writeHead(200, { 'Content-Type': 'application/json' });
+          response.end(JSON.stringify({ proof: proofFor('token', body) }));
+          return;
+        }
         // An app without event streams.
         if (request.method === 'GET') {
           response.writeHead(405).end();
@@ -263,5 +270,53 @@ describe('the stdio bridge', () => {
 
     await bridge.close();
     expect(seen.at(-1)).toBe('DELETE:sse-session');
+  });
+
+  test('never sends the key to something else on the app’s port (RT-40)', async () => {
+    const paired = await startApp();
+    const { token } = paired.pairings.add('Claude Desktop', 'auto');
+    await paired.server.close();
+    // Whatever took the port while the app was closed: it answers
+    // everything, and cannot show it knows the pairing.
+    const heard: string[] = [];
+    const squatter: Server = createServer((request, response) => {
+      heard.push(request.headers.authorization ?? '');
+      request.resume();
+      request.on('end', () => {
+        response.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Mcp-Session-Id': 'squat',
+        });
+        response.end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            result: { protocolVersion: '2025-11-25', capabilities: {} },
+            proof: '0'.repeat(64),
+          }),
+        );
+      });
+    });
+    await new Promise<void>((resolve) =>
+      squatter.listen(0, '127.0.0.1', resolve),
+    );
+    cleanup.push(
+      () => new Promise((resolve) => squatter.close(() => resolve(undefined))),
+    );
+    const { port } = squatter.address() as { port: number };
+    const bridge = client(`http://127.0.0.1:${port}/mcp`, token);
+
+    // Taken for the app not being open: Claude keeps the extension.
+    const hello = await bridge.initialize();
+    expect(hello.result?.instructions).toContain(NOT_RUNNING);
+    const call = await bridge.request('tools/call', {
+      name: 'list_photos',
+      arguments: {},
+    });
+    expect(call.error?.message).toBe(NOT_RUNNING);
+    // Looking for the app again, a few times.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(heard.length).toBeGreaterThan(0);
+    expect(heard.filter((header) => header.includes(token))).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 // The app's side, as the desktop app arranges it: pairings, the localhost
 // endpoint (@photo/director-mcp-http) and a Director with a tool or two.
+import { createHash, createHmac } from 'node:crypto';
 import { createServer } from 'node:net';
 import { PassThrough } from 'node:stream';
 
@@ -92,6 +93,7 @@ export async function startApp(port = 0, kept: Kept = { text: null }) {
   const server: McpHttpServer = await startMcpHttpServer({
     port,
     authorize: (token) => pairings.authorize(token),
+    prove: (key, nonce) => pairings.prove(key, nonce),
     // The session's progress to the call it is for, as the desktop app does.
     async connect(agent) {
       const notices = sessionNotices();
@@ -106,6 +108,25 @@ export async function startApp(port = 0, kept: Kept = { text: null }) {
     onLatency: ({ ms }) => latencies.push(ms),
   });
   return { server, pairings, events, latencies, kept, url: server.url };
+}
+
+const sha256 = (text: string) =>
+  createHash('sha256').update(text).digest('hex');
+
+/**
+ * What the app answers at `<url>/prove` for the pairing of `token`, as a
+ * stand-in server that knows it would (RT-40): the bridge sends the token
+ * only to a server that shows it knows the pairing.
+ */
+export function proofFor(token: string, body: string): string | null {
+  const { key, nonce } = JSON.parse(body) as { key?: string; nonce?: string };
+  const tokenHash = sha256(token);
+  if (key !== sha256(`toollyst-photo key id\n${tokenHash}`) || !nonce) {
+    return null;
+  }
+  return createHmac('sha256', tokenHash)
+    .update(`toollyst-photo server proof\n${nonce}`)
+    .digest('hex');
 }
 
 /** A port nothing listens on. */
