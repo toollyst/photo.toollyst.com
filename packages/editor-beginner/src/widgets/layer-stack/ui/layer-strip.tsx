@@ -28,6 +28,13 @@ import { useBeginner } from '../../../shared/model/beginner';
 import { GLASS } from '../../../shared/ui/glass';
 import type { StackRow } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';
+import { useRowWindow } from './use-row-window';
+
+/** A thumbnail of the strip (`size-9`), the room between them, and a row of the sheet (`h-14`) and between rows, in px. */
+const THUMB = 36;
+const THUMB_GAP = 6;
+const SHEET_ROW = 56;
+const SHEET_GAP = 2;
 
 function Thumb({ row, size }: { row: StackRow; size: 'strip' | 'row' }) {
   const hidden = row.hide && !row.hide.enabled;
@@ -99,7 +106,22 @@ export function LayerStrip({
   const t = useT();
   const open = useBeginner((s) => s.stackOpen);
   const setOpen = useBeginner((s) => s.setStackOpen);
-  const selected = rows.find((row) => row.selected);
+  const at = rows.findIndex((row) => row.selected);
+  const selected = rows[at];
+  // Only the thumbnails and rows near the screen are mounted.
+  const strip = useRowWindow({
+    count: rows.length,
+    size: THUMB,
+    gap: THUMB_GAP,
+    keep: at,
+    horizontal: true,
+  });
+  const sheet = useRowWindow({
+    count: open ? rows.length : 0,
+    size: SHEET_ROW,
+    gap: SHEET_GAP,
+    keep: at,
+  });
   const hidden = !!selected?.hide && !selected.hide.enabled;
   // On the selected row, as the stack's right-click does: the whole layer.
   const onRow = (then: () => void) => {
@@ -126,35 +148,58 @@ export function LayerStrip({
           className="size-9 shrink-0 rounded-lg text-muted-foreground"
         />
         <span aria-hidden="true" className="h-[22px] w-px shrink-0 bg-border" />
-        <ol className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto scrollbar-none">
-          {rows.map((row) => (
-            <li key={row.key} className="shrink-0">
-              <button
-                type="button"
-                aria-label={t(row.name)}
-                aria-current={row.selected || undefined}
-                title={t(row.name)}
-                onClick={() => chooseRow(photo, row)}
-                className="flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <ol
+          ref={strip.ref}
+          className="relative h-9 min-w-0 flex-1 overflow-x-auto scrollbar-none"
+        >
+          <li aria-hidden="true" style={{ width: strip.length }} />
+          {strip.rows.map(({ index, offset }) => {
+            const row = rows[index];
+            if (!row) return null;
+            return (
+              <li
+                key={row.key}
+                aria-setsize={rows.length}
+                aria-posinset={index + 1}
+                className="absolute top-0 left-0"
+                style={{ transform: `translateX(${offset}px)` }}
               >
-                <Thumb row={row} size="strip" />
-              </button>
-            </li>
-          ))}
+                <button
+                  type="button"
+                  aria-label={t(row.name)}
+                  aria-current={row.selected || undefined}
+                  title={t(row.name)}
+                  onClick={() => chooseRow(photo, row)}
+                  className="flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Thumb row={row} size="strip" />
+                </button>
+              </li>
+            );
+          })}
         </ol>
         <span className="shrink-0 pr-1.5 font-mono text-2xs text-faint tabular-nums">
           {rows.length}
         </span>
       </nav>
       <PhoneSheet title={t('Layers')} open={open} onOpenChange={setOpen}>
-        <ol className="grid grid-cols-1 gap-0.5">
-          {rows.map((row) => {
+        <ol
+          ref={sheet.ref}
+          className="relative"
+          style={{ height: sheet.length }}
+        >
+          {sheet.rows.map(({ index, offset }) => {
+            const row = rows[index];
+            if (!row) return null;
             const off = row.hide && !row.hide.enabled;
             return (
               <li
                 key={row.key}
                 aria-current={row.selected || undefined}
-                className="flex h-14 items-center gap-1 rounded-[12px] pr-1 text-sm text-muted-foreground aria-current:bg-accent aria-current:text-foreground"
+                aria-setsize={rows.length}
+                aria-posinset={index + 1}
+                style={{ transform: `translateY(${offset}px)` }}
+                className="absolute inset-x-0 top-0 flex h-14 items-center gap-1 rounded-[12px] pr-1 text-sm text-muted-foreground aria-current:bg-accent aria-current:text-foreground"
               >
                 <button
                   type="button"
