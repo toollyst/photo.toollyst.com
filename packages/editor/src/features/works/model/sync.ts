@@ -27,6 +27,7 @@ import {
   putWork,
   readWorkDocument,
   readWorkRecordOf,
+  readWorkSnapshots,
   WORK_VERSION,
   type WorkRecord,
   type WorkSource,
@@ -610,11 +611,26 @@ export function rewriteKeptDocument(
     const made = await change(kept);
     if (!made) return false;
     const before = kept.record;
+    // What the document and its snapshots draw now, as saving does: what
+    // they no longer draw goes. Snapshots that don't read keep all.
+    const snapshots = await readWorkSnapshots(id).catch(() => null);
+    const used = new Set([
+      ...documentAssets(made.document),
+      ...(snapshots
+        ? snapshotAssets(snapshots)
+        : [...before.assets, ...Object.keys(before.linked)]),
+    ]);
+    const { assets, linked } = workAssets({
+      used: [...used],
+      linkOf: (asset) => made.linked[asset] ?? null,
+      has: (asset) => made.assets.has(asset),
+      before,
+    });
     const record: WorkRecord = {
       ...before,
       updatedAt: Date.now(),
-      assets: [...new Set([...before.assets, ...made.assets.keys()])],
-      linked: { ...before.linked, ...made.linked },
+      assets,
+      linked,
       edited: made.document.steps.length > 0,
     };
     await writeWork({
@@ -623,6 +639,8 @@ export function rewriteKeptDocument(
       assets: made.assets,
       kept: before.assets,
     });
+    const now = new Set(workRefs(record));
+    void forgetUnusedRefs(workRefs(before).filter((ref) => !now.has(ref)));
     const last = written.get(id);
     if (last) written.set(id, { ...last, record, updatedAt: record.updatedAt });
     putWork(record);
