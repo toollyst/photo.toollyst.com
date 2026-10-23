@@ -274,33 +274,41 @@ export async function parityLayer(
 }
 
 /**
- * A Normal layer through a mask, worked out in floats from the same 8-bit
- * pictures: what both engines should give. The 8-bit engine rounds three
- * times on the way (the faded below, the masked layer, their sum), up to
- * a few levels where little shows, so the mask is checked against this.
+ * A layer through a mask, worked out in floats from the pictures as the
+ * GPU holds them (straight RGBA, 0–1): what both engines should give
+ * (`blendOver`'s rules). The layer composited over `below` in full with
+ * its mode (an overlay's always), then faded into `below` by the mask's
+ * alpha × opacity. The 8-bit engine rounds three times on the way (the
+ * faded below, the masked layer, their sum), up to a few levels where
+ * little shows, so the mask is checked against this.
  */
 function exactMasked(
-  below: ImageBitmap,
-  layer: ImageBitmap,
-  mask: OffscreenCanvas,
+  below: Float32Array,
+  layer: Float32Array,
+  mask: Float32Array,
+  width: number,
+  height: number,
   opacity: number,
+  mode: string,
+  overlay: boolean,
 ): Float32Array {
-  const { width, height } = below;
-  const read = (picture: ImageBitmap | OffscreenCanvas) => {
-    const [, context] = createCanvas(width, height);
-    context.drawImage(picture, 0, 0);
-    return context.getImageData(0, 0, width, height).data;
-  };
-  const level = (picture: ImageBitmap | OffscreenCanvas) =>
-    Float32Array.from(read(picture), (v) => v / 255);
-  return exactFaded(level(below), level(layer), level(mask), opacity);
+  const top =
+    overlay || mode !== 'source-over'
+      ? over(
+          { data: below, width, height },
+          { data: layer, width, height },
+          100,
+          mode,
+        ).data
+      : layer;
+  return exactFaded(below, top, mask, opacity);
 }
 
 /**
  * GPU blending against 8-bit blending (`blendOver`): every mode at full
  * and part opacity, with and without a mask, as an overlay and not. Each
- * case's largest difference in levels of 255; `exact masked …`, a Normal
- * layer through the mask against the exact result.
+ * case's largest difference in levels of 255; `exact …`, every mode
+ * through the mask against the exact result.
  */
 async function parityBlend(
   width: number,
@@ -316,6 +324,12 @@ async function parityBlend(
   const [, context] = createCanvas(width, height);
   const out: Record<string, number> = {};
   try {
+    // The inputs exactly as the GPU holds them.
+    const [belowFloats, layerFloats, maskFloats] = await Promise.all(
+      [belowPicture, layerPicture, maskPicture].map((picture) =>
+        floatsOf(device, picture),
+      ),
+    );
     for (const { value: mode } of BLEND_MODES) {
       for (const opacity of [100, 60]) {
         for (const masked of [false, true]) {
@@ -344,12 +358,20 @@ async function parityBlend(
             );
             const floats = await floatsOf(device, result);
             if (result !== layerPicture) closePicture(device, result);
-            out[
-              `${mode} ${opacity}${masked ? ' masked' : ''}${overlay ? ' overlay' : ''}`
-            ] = apart(bytes, floats);
-            if (masked && !overlay && mode === 'source-over') {
-              const exact = exactMasked(below, layer, mask, opacity);
-              out[`exact masked ${opacity}`] = farthest(exact, floats);
+            const name = `${mode} ${opacity}${masked ? ' masked' : ''}${overlay ? ' overlay' : ''}`;
+            out[name] = apart(bytes, floats);
+            if (masked) {
+              const exact = exactMasked(
+                belowFloats,
+                layerFloats,
+                maskFloats,
+                width,
+                height,
+                opacity,
+                mode,
+                overlay,
+              );
+              out[`exact ${name}`] = farthest(exact, floats);
             }
           }
         }
