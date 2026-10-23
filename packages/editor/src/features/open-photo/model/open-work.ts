@@ -16,6 +16,7 @@ import {
 } from '../../../entities/photo';
 import {
   type AssetLink,
+  inWorkTurn,
   readWorkAsset,
   readWorkDocument,
   readWorkRecordOf,
@@ -225,8 +226,28 @@ async function openOn(
   return { pick: 'pictures' };
 }
 
-/** Puts the work on `picture`, with its layers and their pixels. */
-async function putOn(
+/**
+ * Puts the work on `picture`, with its layers and their pixels: in the
+ * work's turn, as it is written then (a photo that just closed, what was
+ * said about it while it was opening), and in the store before anything
+ * else may write it.
+ */
+const putOn = (
+  asked: WorkRecord,
+  picture: Blob,
+  origin: PhotoOrigin,
+  found: Map<string, Found>,
+): Promise<string> =>
+  inWorkTurn(asked.id, async () => {
+    if (usePhotoStore.getState().photos[asked.id]) {
+      usePhotoStore.getState().openPhoto(asked.id);
+      return asked.id;
+    }
+    const record = (await readWorkRecordOf(asked.id)) ?? asked;
+    return putRecordOn(record, picture, origin, found);
+  });
+
+async function putRecordOn(
   record: WorkRecord,
   picture: Blob,
   origin: PhotoOrigin,
@@ -303,7 +324,8 @@ export async function openWork(
     usePhotoStore.getState().openPhoto(id);
     return { opened: id };
   }
-  const record = await readWorkRecordOf(id);
+  // After what waits to be written of it (it just closed).
+  const record = await inWorkTurn(id, () => readWorkRecordOf(id));
   if (!record) {
     return failed(null, new Error('gone'));
   }

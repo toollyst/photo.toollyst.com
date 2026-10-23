@@ -90,24 +90,33 @@ export async function syncWorkSettings(
     if (id === from) continue;
     const sync = (target: PhotoDocument) =>
       syncSettings(target, source.document, parts, source.name);
-    const { photos, edit } = usePhotoStore.getState();
-    if (photos[id]) {
+    const onOpen = () => {
       let did = false;
-      edit(id, (target) => {
+      usePhotoStore.getState().edit(id, (target) => {
         const made = sync(target);
         did = made !== null;
         return made;
       });
-      if (did) changed.push(id);
+      return did;
+    };
+    if (usePhotoStore.getState().photos[id]) {
+      if (onOpen()) changed.push(id);
       continue;
     }
     const did = worksKept()
-      ? await rewriteKeptDocument(id, async ({ record, document }) => {
-          const made = sync(document);
-          if (!made) return null;
-          const next = settleOn(document, made, record);
-          return { document: next, ...(await carried(record, next, source)) };
-        }).catch(() => null)
+      ? await rewriteKeptDocument(
+          id,
+          async ({ record, document }) => {
+            const made = sync(document);
+            if (!made) return null;
+            const next = settleOn(document, made, record);
+            return {
+              document: next,
+              ...(await carried(record, next, source)),
+            };
+          },
+          onOpen,
+        ).catch(() => null)
       : null;
     if (did === null) missing.push(id);
     else if (did) changed.push(id);
@@ -129,27 +138,32 @@ export async function editWorks<Result>(
   const results: Record<string, Result> = {};
   const missing: string[] = [];
   for (const id of new Set(ids)) {
-    const { photos, edit } = usePhotoStore.getState();
-    if (photos[id]) {
-      let made: Edit<Result> | null = null;
-      edit(id, (target) => {
+    let made: Edit<Result> | null = null;
+    const onOpen = () => {
+      usePhotoStore.getState().edit(id, (target) => {
         made = make(target);
         return made;
       });
-      if (made) results[id] = (made as Edit<Result>).result;
+      return made !== null;
+    };
+    if (usePhotoStore.getState().photos[id]) {
+      if (onOpen() && made) results[id] = (made as Edit<Result>).result;
       continue;
     }
-    let made: Edit<Result> | null = null;
     const did = worksKept()
-      ? await rewriteKeptDocument(id, async ({ record, document }) => {
-          made = make(document);
-          if (!made) return null;
-          return {
-            document: settleOn(document, made, record),
-            linked: {},
-            assets: new Map(),
-          };
-        }).catch(() => null)
+      ? await rewriteKeptDocument(
+          id,
+          async ({ record, document }) => {
+            made = make(document);
+            if (!made) return null;
+            return {
+              document: settleOn(document, made, record),
+              linked: {},
+              assets: new Map(),
+            };
+          },
+          onOpen,
+        ).catch(() => null)
       : null;
     if (did === null) missing.push(id);
     else if (did && made) results[id] = (made as Edit<Result>).result;

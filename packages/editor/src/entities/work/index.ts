@@ -42,6 +42,7 @@ export {
   useWorksStore,
   worksKept,
 } from './model/store';
+export { inWorkTurn } from './model/turns';
 export {
   type AssetLink,
   WORK_VERSION,

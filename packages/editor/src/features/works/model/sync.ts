@@ -23,6 +23,7 @@ import {
 } from '../../../entities/photo';
 import {
   type AssetLink,
+  inWorkTurn as inTurn,
   putWork,
   readWorkDocument,
   readWorkRecordOf,
@@ -110,23 +111,6 @@ const sameSource = (a: WorkSource, b: WorkSource) =>
   a.name === b.name &&
   a.size === b.size &&
   a.modified === b.modified;
-
-/**
- * Works written one at a time each: a save and a change of what is said
- * about it never cross (the last one written wins with both).
- */
-const turns = new Map<string, Promise<unknown>>();
-
-export function inTurn<T>(id: string, run: () => Promise<T>): Promise<T> {
-  const before = turns.get(id) ?? Promise.resolve();
-  const next = before.then(run, run);
-  const done = next.catch(() => undefined);
-  turns.set(id, done);
-  void done.then(() => {
-    if (turns.get(id) === done) turns.delete(id);
-  });
-  return next;
-}
 
 /** The device's reference to each of the person's files, asked once per file. */
 const refs = new WeakMap<File, Promise<string | null>>();
@@ -327,6 +311,31 @@ async function saveWork(
   putWork(record, thumb?.blob);
 }
 
+/** Says once (until a save works again) that a work couldn't be saved. */
+function tellNotSaved() {
+  if (toldError) return;
+  toldError = true;
+  toast.add({
+    type: 'error',
+    title: translate('Couldn’t save your work'),
+    description: translate(
+      '{device} may be out of space. Your photo is still open.',
+      { device: translate(deviceTitle()) },
+    ),
+  });
+}
+
+/**
+ * A photo that closed is written in its work's turn at once, so whoever
+ * reads the work next (opening it again, settings synced into it) reads
+ * what it was when it closed.
+ */
+function saveClosed(id: string) {
+  void inTurn(id, () => writeClosed(id)).then(() => {
+    toldError = false;
+  }, tellNotSaved);
+}
+
 async function flush() {
   if (flushing) return schedule();
   flushing = true;
@@ -372,17 +381,7 @@ async function flush() {
         toldError = false;
       } catch {
         if (!gone) setWorkSaving(id, 'error');
-        if (!toldError) {
-          toldError = true;
-          toast.add({
-            type: 'error',
-            title: translate('Couldn’t save your work'),
-            description: translate(
-              '{device} may be out of space. Your photo is still open.',
-              { device: translate(deviceTitle()) },
-            ),
-          });
-        }
+        tellNotSaved();
       }
     }
   } finally {
@@ -401,7 +400,16 @@ export function startWorkSync(): () => void {
     let changed = false;
     for (const photo of Object.values(state.photos)) {
       const before = prev.photos[photo.id];
-      if (before?.steps !== photo.steps) captureAssets(photo);
+      if (
+        before?.steps !== photo.steps ||
+        before.channels !== photo.channels ||
+        before.library !== photo.library ||
+        before.comps !== photo.comps ||
+        before.area !== photo.area ||
+        before.snapshots !== photo.snapshots
+      ) {
+        captureAssets(photo);
+      }
       if (
         !before ||
         before.updatedAt !== photo.updatedAt ||
@@ -418,13 +426,15 @@ export function startWorkSync(): () => void {
     }
     for (const [id, photo] of Object.entries(prev.photos)) {
       if (state.photos[id] || forgotten.has(id)) continue;
+      // Its pixels, before closing lets them go.
+      captureAssets(photo);
       closed.set(id, {
         photo,
         output: outputOf(photo, prev.results[id]),
         origin: photoOrigin(id),
       });
       dirty.add(id);
-      changed = true;
+      saveClosed(id);
     }
     if (changed) schedule();
   });
@@ -517,16 +527,23 @@ export function resetWorkSync() {
 /**
  * Changes a kept work's record in its turn (what is said about a work that
  * isn't open), and what is about to be saved of it when it just closed.
- * Returns the record written; null when there is no such work.
+ * When its photo opened by the time the turn comes, `ifOpen` changes the
+ * open photo instead (its next save writes it). Returns whether it
+ * changed; false when there is no such work.
  */
 export function rewriteWork(
   id: string,
   change: (record: WorkRecord) => WorkRecord,
-): Promise<WorkRecord | null> {
+  ifOpen: () => void,
+): Promise<boolean> {
   return inTurn(id, async () => {
+    if (usePhotoStore.getState().photos[id]) {
+      ifOpen();
+      return true;
+    }
     const last = written.get(id);
     const before = last?.record ?? (await readWorkRecordOf(id));
-    if (!before || forgotten.has(id)) return null;
+    if (!before || forgotten.has(id)) return false;
     const record = change(before);
     await writeWork({ record, assets: new Map(), kept: before.assets });
     if (last) written.set(id, { ...last, record });
@@ -535,7 +552,7 @@ export function rewriteWork(
       closed.set(id, { ...gone, photo: { ...gone.photo, info: record.info } });
     }
     putWork(record);
-    return record;
+    return true;
   });
 }
 
@@ -572,8 +589,10 @@ export const readKeptWork = (id: string): Promise<KeptWork | null> =>
  * synced into it): `change` gives the document to keep and the assets it
  * newly draws, as links to the person's files or as pixels no file has;
  * null leaves the work as it was. Not an edit: no undo. Its thumbnail stays
- * until it opens again (the photo isn't read to draw it). Returns whether
- * it changed; null when there is no such work.
+ * until it opens again (the photo isn't read to draw it). When its photo
+ * opened by the time the turn comes, `ifOpen` changes the open photo
+ * instead (as an edit). Returns whether it changed; null when there is no
+ * such work.
  */
 export function rewriteKeptDocument(
   id: string,
@@ -582,8 +601,10 @@ export function rewriteKeptDocument(
     linked: Record<string, AssetLink>;
     assets: Map<string, Blob>;
   } | null>,
+  ifOpen: () => boolean,
 ): Promise<boolean | null> {
   return inTurn(id, async () => {
+    if (usePhotoStore.getState().photos[id]) return ifOpen();
     const kept = await readKept(id);
     if (!kept) return null;
     const made = await change(kept);
