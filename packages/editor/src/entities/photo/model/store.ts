@@ -35,7 +35,7 @@ import {
 import type { DocumentReport, FormValues, Size } from '@photo/engine';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
-
+import { share } from '../lib/share';
 import { forgetAssets } from './assets';
 import { autoSync, setAutoSync } from './auto-sync';
 import { forgetOpened, noteOpened } from './opened';
@@ -54,7 +54,8 @@ import type {
   TileAsset,
 } from './types';
 
-const UNDO_LIMIT = 100;
+/** As many undo steps as Photoshop's History keeps at most. */
+const UNDO_LIMIT = 1000;
 /** Slider drags and typing on the same step merge into one undo entry. */
 const MERGE_WINDOW_MS = 1500;
 /** Edits are shown on the next frame, as a preview on large photos. */
@@ -225,12 +226,19 @@ export type PhotoStore = PhotoState & PhotoActions;
 
 const cloneSteps = (steps: Step[]): Step[] => structuredClone(steps);
 
-const snapshotOf = (photo: Photo): PipelineSnapshot => ({
-  steps: cloneSteps(photo.steps),
-  groups: structuredClone(photo.groups),
+/**
+ * A copy of a photo's document for the undo history, sharing every part
+ * that equals the same part of `base` (the copy before it).
+ */
+const snapshotOf = (
+  photo: Photo,
+  base?: PipelineSnapshot,
+): PipelineSnapshot => ({
+  steps: share(photo.steps, base?.steps),
+  groups: share(photo.groups, base?.groups),
   selection: photo.selection,
-  ...(photo.area ? { area: structuredClone(photo.area) } : {}),
-  ...structuredClone(keptOf(photo)),
+  ...(photo.area ? { area: share(photo.area, base?.area) } : {}),
+  ...share(keptOf(photo), keptOf(base ?? {})),
 });
 
 function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
@@ -296,9 +304,14 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     photoId: string,
     edit: Edit<Result> | null,
   ): Result | undefined => {
-    const photo = get().photos[photoId];
+    const { photos, undoStack, redoStack } = get();
+    const photo = photos[photoId];
     if (!photo || !edit) return undefined;
-    const before = snapshotOf(photo);
+    // The latest copy in the history: the photo as it was, most often.
+    const before = snapshotOf(
+      photo,
+      undoStack[photoId]?.at(-1)?.after ?? redoStack[photoId]?.at(-1)?.before,
+    );
     const updated: Photo = {
       ...photo,
       // What the edit leaves holds them, or they go.
@@ -308,7 +321,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       ...settleOn(photo, edit, photo.source),
       updatedAt: Date.now(),
     };
-    const after = snapshotOf(updated);
+    const after = snapshotOf(updated, before);
     // The resolution sizes a PDF output's pages, so it draws again too.
     const stepsSame = samePicture(after, before);
     // Nothing changed (a field re-sending its value on blur): no undo entry,
