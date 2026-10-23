@@ -18,7 +18,6 @@ import { isBendable } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { photoFields } from './edit';
 import { canFrame, frameOf } from './frames';
-import { GENERATED_TOOL } from './generative';
 import { takesGraphicStyle } from './graphic-style';
 import { INSTANCE_TOOL } from './instance';
 import {
@@ -170,7 +169,7 @@ const NOT_ALONE = new Set(['board']);
  * (Canvas size, the artboards) or reading the photo's file (Camera RAW),
  * not put on as they are.
  */
-const BY_EDIT = new Set(['canvas', 'artboards', 'raw', 'generated']);
+const BY_EDIT = new Set(['canvas', 'artboards', 'raw']);
 
 /** An engine layer as a feature: put on the photo, its settings shown. */
 function layerFeature(kind: string): Feature | null {
@@ -1499,44 +1498,6 @@ const EDITS: readonly Feature[] = [
     on: 'area',
     group: 'area',
     use: 'bar',
-  },
-  {
-    id: 'generative-fill',
-    name: 'Generative fill',
-    description:
-      'Fills the selection with what the device’s model makes from words, on a layer of its own; without a selection, a picture made from the words. It can follow other open photos (Reference Image).',
-    on: 'photo',
-    group: 'retouch',
-    use: 'bar',
-  },
-  {
-    id: 'generate-background',
-    name: 'Generate background',
-    description:
-      'Makes everything but the subject anew from words with the device’s model, the subject kept as it is, on a layer of its own.',
-    on: 'photo',
-    group: 'retouch',
-    use: 'bar',
-  },
-  {
-    id: 'generative-expand',
-    name: 'Generative expand',
-    description:
-      'Grows the canvas around the picture and fills the new space with what the device’s model makes, on a layer of its own.',
-    on: 'photo',
-    group: 'canvas',
-    use: 'bar',
-  },
-  {
-    id: 'generated-variations',
-    name: 'Variations',
-    description:
-      'Makes more variations of a generated layer in the same place, or shows another one it has.',
-    on: 'layer',
-    group: 'layer',
-    use: 'bar',
-    applies: (photo, { layer }) =>
-      stepOf(photo, layer?.stepId)?.toolId === GENERATED_TOOL,
   },
   {
     id: 'visualize-spots',
