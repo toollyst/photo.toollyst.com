@@ -48,6 +48,9 @@ test('Claude Code connects with the line Start with AI gives, and its suggestion
   await expect(orb(page)).toHaveAccessibleName('AI · not connected');
   const { url, token, command, waiting } = await connectClaudeCode(page);
   expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
+  // Its key shows only while the person asks (another AI may picture the
+  // window); Copy still gives the whole line.
+  await expect(waiting.getByText(/^claude mcp add/)).not.toContainText(token);
   await waiting.getByRole('button', { name: 'Copy' }).click();
   await expect(page.getByText('Copied the setup')).toBeVisible();
   expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(
