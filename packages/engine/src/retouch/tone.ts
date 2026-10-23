@@ -16,12 +16,13 @@ export function rangeWeight(range: ToneRange, l: number): number {
 }
 
 /**
- * Applies the tool at `strength` (0–1) to RGBA `data`, in place. At full
- * strength, dodge takes the tones in range halfway to white, burn halfway
- * to black, and the sponge all the way to gray or twice as colorful.
+ * Applies the tool at `strength` (0–1) to RGBA `data` (levels, 0–255:
+ * bytes, or unrounded floats), in place. At full strength, dodge takes
+ * the tones in range halfway to white, burn halfway to black, and the
+ * sponge all the way to gray or twice as colorful.
  */
 export function toneBrush(
-  data: Uint8ClampedArray,
+  data: Uint8ClampedArray | Float32Array,
   mode: ToneMode,
   range: ToneRange,
   strength: number,

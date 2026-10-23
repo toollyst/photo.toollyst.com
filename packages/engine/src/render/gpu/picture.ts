@@ -191,6 +191,27 @@ export async function floatsOf(
 }
 
 /**
+ * `part` copied into `picture` with its corner at (`x`, `y`): for a
+ * picture its maker is still building (a layer painting stroke by
+ * stroke), never one handed in.
+ */
+export function copyInto(
+  device: GPUDevice,
+  part: Picture,
+  picture: Picture,
+  x: number,
+  y: number,
+) {
+  const encoder = device.createCommandEncoder({ label: 'copy into' });
+  encoder.copyTextureToTexture(
+    { texture: part.texture },
+    { texture: picture.texture, origin: [x, y] },
+    [part.width, part.height],
+  );
+  device.queue.submit([encoder.finish()]);
+}
+
+/**
  * A copy of `picture` with `box` of it replaced by RGBA floats (row by
  * row, straight alpha, `box`'s size): a part worked out on the CPU put
  * back. A new picture; `picture` is left to the caller.

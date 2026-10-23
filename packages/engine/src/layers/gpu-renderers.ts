@@ -21,6 +21,7 @@ import { gpuCurve } from './curve/gpu';
 import { gpuDeinterlace } from './deinterlace/gpu';
 import { gpuDisplace } from './displace/gpu';
 import { gpuDistort } from './distort/gpu';
+import { gpuDodge } from './dodge/gpu';
 import { gpuDuotone } from './duotone/gpu';
 import { gpuEqualize } from './equalize/gpu';
 import { gpuExposure } from './exposure/gpu';
@@ -98,6 +99,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     displace: gpuDisplace as GpuRenderer<PropSchema>,
     distort: gpuDistort as GpuRenderer<PropSchema>,
     deinterlace: gpuDeinterlace as GpuRenderer<PropSchema>,
+    dodge: gpuDodge as GpuRenderer<PropSchema>,
     duotone: gpuDuotone as GpuRenderer<PropSchema>,
     equalize: gpuEqualize as GpuRenderer<PropSchema>,
     exposure: gpuExposure as GpuRenderer<PropSchema>,

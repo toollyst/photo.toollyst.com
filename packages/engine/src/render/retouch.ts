@@ -56,6 +56,27 @@ export function alphaOf(canvas: OffscreenCanvas, threshold = 0): Uint8Array {
   return inside;
 }
 
+/**
+ * A stroke's brush over a `width` × `height` picture, in `box` of it, as
+ * the alpha of a canvas the box's size. Both engines paint through it.
+ */
+export function strokeCoverage(
+  stroke: Stroke,
+  box: PixelBox,
+  width: number,
+  height: number,
+): OffscreenCanvas {
+  const [canvas, ctx] = createCanvas(box.width, box.height);
+  ctx.translate(-box.x, -box.y);
+  paintStrokes(
+    ctx,
+    [{ ...stroke, erase: false, color: '#000' }],
+    width,
+    height,
+  );
+  return canvas;
+}
+
 export const moved = (box: PixelBox, by: { dx: number; dy: number }) => ({
   ...box,
   x: box.x + by.dx,
@@ -118,15 +139,7 @@ export class Retouch {
 
   /** The stroke's brush in `box`, as the alpha of a canvas the box's size. */
   coverage(stroke: Stroke, box: PixelBox): OffscreenCanvas {
-    const [canvas, ctx] = createCanvas(box.width, box.height);
-    ctx.translate(-box.x, -box.y);
-    paintStrokes(
-      ctx,
-      [{ ...stroke, erase: false, color: '#000' }],
-      this.width,
-      this.height,
-    );
-    return canvas;
+    return strokeCoverage(stroke, box, this.width, this.height);
   }
 
   /** Paints `pixels` (the box's size) through the brush. */

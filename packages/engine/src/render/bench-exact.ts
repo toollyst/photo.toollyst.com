@@ -4,6 +4,7 @@ import { rgbOfHex } from '../core/color-space';
 import { noiseRamp } from '../core/noise-gradient';
 import { type ColorStop, gradientStops } from '../core/paint-geometry';
 import { type PatternName, patternTile } from '../core/pattern';
+import type { Stroke } from '../core/types';
 import {
   averageBlur,
   boxBlurPlanes,
@@ -19,9 +20,13 @@ import type { Planes } from '../filters/planes';
 import { gradientLayerField } from '../layers/gradient/field';
 import { noiseGradientOf } from '../layers/noise-gradient';
 import { areaGains, endShift, toneWidth } from '../layers/tone/curves';
+import { clipBox } from '../retouch/pixels';
+import { strokeBounds } from '../retouch/strokes';
+import { type ToneMode, type ToneRange, toneBrush } from '../retouch/tone';
 import { patternPlace } from '../style/paint';
 import { exactBlur } from './exact';
 import { CURVE_SAMPLES } from './gpu/tables';
+import { strokeCoverage } from './retouch';
 import { exactGradient, exactPattern, over } from './style-exact';
 
 /*
@@ -425,6 +430,71 @@ const pattern: Picture = (props, _source, width, height) => {
   return exactPattern(width, height, tile, place).data;
 };
 
+/** Straight RGBA `top` over `bottom`, at `t` and `b` in them. */
+function overAt(
+  top: ArrayLike<number>,
+  t: number,
+  bottom: ArrayLike<number>,
+  b: number,
+) {
+  const ta = top[t + 3];
+  const a = ta + bottom[b + 3] * (1 - ta);
+  if (a <= 0) return [0, 0, 0, 0];
+  const out = [0, 0, 0, a];
+  for (let c = 0; c < 3; c++) {
+    out[c] = (top[t + c] * ta + bottom[b + c] * bottom[b + 3] * (1 - ta)) / a;
+  }
+  return out;
+}
+
+/**
+ * Dodge, burn and sponge: stroke by stroke onto a clear layer, each
+ * reading what shows as the strokes before it left it and painting the
+ * toned colors through its brush (drawn by the same canvas code), the
+ * layer laid over the picture.
+ */
+const dodge: Picture = (props, source, width, height) => {
+  const painted = new Float32Array(source.length);
+  const toned = new Float32Array(4);
+  for (const stroke of props.strokes as Stroke[]) {
+    const box = clipBox(strokeBounds(stroke, width, height), width, height);
+    if (!box) continue;
+    const brush = strokeCoverage(stroke, box, width, height)
+      .getContext('2d')
+      ?.getImageData(0, 0, box.width, box.height).data;
+    if (!brush) continue;
+    for (let y = 0; y < box.height; y++) {
+      for (let x = 0; x < box.width; x++) {
+        const c = brush[(y * box.width + x) * 4 + 3] / 255;
+        const i = ((y + box.y) * width + x + box.x) * 4;
+        if (stroke.erase) {
+          painted[i + 3] *= 1 - c;
+          continue;
+        }
+        const read = overAt(painted, i, source, i);
+        toned.set(read.map((v, k) => (k < 3 ? v * 255 : v)));
+        toneBrush(
+          toned,
+          props.mode as ToneMode,
+          props.range as ToneRange,
+          n(props, 'exposure') / 100,
+        );
+        const patch = [
+          toned[0] / 255,
+          toned[1] / 255,
+          toned[2] / 255,
+          read[3] * c,
+        ];
+        painted.set(overAt(patch, 0, painted, i), i);
+      }
+    }
+  }
+  const out = new Float32Array(source.length);
+  for (let i = 0; i < out.length; i += 4)
+    out.set(overAt(painted, i, source, i), i);
+  return out;
+};
+
 /**
  * The neighbourhood layers' exact results and the settings tried over the
  * bench's. Sharpen's are at Threshold 0: a threshold is a step, so a
@@ -450,6 +520,37 @@ export const EXACT_PICTURES: Record<
   grain: {
     cases: [{}, { size: 1 }, { roughness: 60, color: true }],
     picture: grain,
+  },
+  dodge: {
+    // A dab and two strokes, soft and hard, one taking some back.
+    cases: [
+      {
+        strokes: [
+          { erase: false, size: 20, soft: 60, points: [0.3, 0.4] },
+          {
+            erase: false,
+            size: 8,
+            soft: 0,
+            points: [0.1, 0.2, 0.6, 0.7, 0.9, 0.3],
+          },
+          { erase: true, size: 6, soft: 50, points: [0.2, 0.8, 0.8, 0.2] },
+        ],
+      },
+      {
+        mode: 'saturate',
+        range: 'shadows',
+        strokes: [
+          { erase: false, size: 30, soft: 100, points: [0.5, 0.5, 0.7, 0.6] },
+          {
+            erase: false,
+            size: 30,
+            soft: 100,
+            points: [0.55, 0.5, 0.75, 0.65],
+          },
+        ],
+      },
+    ],
+    picture: dodge,
   },
   gradient: {
     cases: [
