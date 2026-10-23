@@ -381,6 +381,46 @@ export function recolorFunction(
   };
 }
 
+/** A transfer function as an `feFuncX`'s attributes. */
+function transferAttributes(fn: TransferFunction): string {
+  switch (fn.type) {
+    case 'identity':
+      return 'type="identity"';
+    case 'linear':
+      return `type="linear" slope="${fn.slope}" intercept="${fn.intercept}"`;
+    case 'gamma':
+      return `type="gamma" amplitude="${fn.amplitude}" exponent="${fn.exponent}" offset="${fn.offset}"`;
+    default:
+      return `type="${fn.type}" tableValues="${fn.values.join(' ')}"`;
+  }
+}
+
+/**
+ * A chain's change of colors (`recolorFunction`) as an SVG filter's
+ * markup, each step in its own space, for an SVG filter layer: worked out
+ * pixel by pixel, never through a table (a discrete step stays crisp, a
+ * gamma exact; the user's decision, 2026-10-23).
+ */
+export function recolorMarkup(steps: readonly ColorStep[]): string {
+  const primitives = steps.map((step) => {
+    const space = `color-interpolation-filters="${step.linear ? 'linearRGB' : 'sRGB'}"`;
+    if ('matrix' in step) {
+      const m = step.matrix;
+      const rows = [0, 1, 2].map(
+        (row) =>
+          `${m[row * 4]} ${m[row * 4 + 1]} ${m[row * 4 + 2]} 0 ${m[row * 4 + 3]}`,
+      );
+      return `  <feColorMatrix type="matrix" ${space} values="${rows.join('  ')}  0 0 0 1 0"/>`;
+    }
+    const funcs = (['R', 'G', 'B'] as const).map(
+      (channel, c) =>
+        `    <feFunc${channel} ${transferAttributes(step.transfer[c])}/>`,
+    );
+    return `  <feComponentTransfer ${space}>\n${funcs.join('\n')}\n  </feComponentTransfer>`;
+  });
+  return `<filter>\n${primitives.join('\n')}\n</filter>`;
+}
+
 /**
  * A filter that only changes colors (color matrices and transfer
  * functions one after another from what is drawn), with a blur after them

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { type PathData, pathExtent } from '../../src/core/vector-path';
-import { recolorFunction } from '../../src/svg/import/filter';
+import { svgFilterFloats } from '../../src/filters/svg-filter';
+import { recolorFunction, recolorMarkup } from '../../src/svg/import/filter';
 import { parsePathData, parseTransform } from '../../src/svg/import/geometry';
 import {
   MAX_SVG_ITEMS,
@@ -665,6 +666,47 @@ describe('filters', () => {
       <rect width="50" height="50" filter="url(#a)"/>
     </svg>`);
     expect(alpha.part.filter?.svg?.markup).toContain('feFuncA');
+  });
+
+  it('writes a chain of color steps as an SVG filter that does what they do', () => {
+    const { part } = only(`<svg width="100" height="100">
+      <filter id="c">
+        <feColorMatrix type="saturate" values="0.3"/>
+        <feComponentTransfer color-interpolation-filters="sRGB">
+          <feFuncR type="discrete" tableValues="0 0.4 1"/>
+          <feFuncG type="gamma" amplitude="1.2" exponent="0.7" offset="-0.05"/>
+          <feFuncB type="table" tableValues="0.1 0.9 0.2"/>
+        </feComponentTransfer>
+        <feComponentTransfer><feFuncG type="linear" slope="0.8" intercept="0.1"/></feComponentTransfer>
+      </filter>
+      <rect width="50" height="50" filter="url(#c)"/>
+    </svg>`);
+    const steps = part?.filter?.recolor ?? [];
+    expect(steps).toHaveLength(3);
+    const n = 17 ** 3;
+    const source = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      source.set([(i % 17) / 16, (Math.floor(i / 17) % 17) / 16], i * 4);
+      source[i * 4 + 2] = Math.floor(i / 289) / 16;
+      source[i * 4 + 3] = 1;
+    }
+    const done = svgFilterFloats(source, n, 1, recolorMarkup(steps), {
+      scale: 1,
+    });
+    if (!done) throw new Error('no filter');
+    const recolor = recolorFunction(steps);
+    let most = 0;
+    for (let i = 0; i < n; i++) {
+      const meant = recolor(
+        source[i * 4],
+        source[i * 4 + 1],
+        source[i * 4 + 2],
+      );
+      for (let c = 0; c < 3; c++) {
+        most = Math.max(most, Math.abs(done[i * 4 + c] - meant[c]));
+      }
+    }
+    expect(most).toBeLessThan(1e-5);
   });
 
   it('reads a shadow’s spread and a fill of one color', () => {
