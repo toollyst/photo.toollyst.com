@@ -85,6 +85,7 @@ export const ALLOWED = {
   // the agents' host in its tests.
   'editor-ai': [
     'editor',
+    'engine',
     'director-mcp',
     'director-tools',
     'platform',
