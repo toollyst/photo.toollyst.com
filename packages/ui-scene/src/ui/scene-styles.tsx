@@ -27,7 +27,8 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) {
   .ui-scene-rise, .ui-scene-word { animation: none; }
   .ui-scene-leave { display: none; }
-  .ui-scene-glow-working { animation-duration: 3s; }
+  /* Working still shows: a steady, full glow instead of a pulse. */
+  .ui-scene-glow-working { animation: none; opacity: 1; scale: 1.05; }
 }
 `;
 
