@@ -27,6 +27,7 @@ const OLD_IS_WRONG: Record<string, string> = {
   blur: 'blurs a shrunk copy for large sizes, rounds each pass, straight alpha',
   duotone: 'floors luma that lands just under a whole level',
   sharpen: 'sharpens from a blur of a shrunk copy past 4 px, rounded to bytes',
+  sketch: 'dodges by a byte-rounded gray and a blur of a shrunk copy',
 };
 
 type Hook = {
