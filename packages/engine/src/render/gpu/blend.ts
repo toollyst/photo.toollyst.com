@@ -6,8 +6,17 @@ import { newPicture, type Picture } from './picture';
  * Worker only. How a layer's picture goes over what is under it, on the
  * GPU (`render/blend.ts` does it in 8 bits): the layer composited with its
  * blend mode (the compositing spec's formulas, which the canvas and
- * Photoshop share), at its opacity, through its mask. Nothing is clipped:
- * the blend formulas run on the values as they are.
+ * Photoshop share), at its opacity, through its mask. Past 0–1 (the
+ * user's decision, 2026-10-23, RT-121), as Photoshop splits them: Normal,
+ * Multiply, Darken, Lighten, Difference, Hue, Saturation, Color and
+ * Luminosity (the modes it runs at 32 bits) run on the values as they
+ * are, nothing clipped; for the last four the color clip keeps only its
+ * clip toward 0, which keeps the hue's order, never one above 1, which
+ * would turn a bright color round. Screen, Overlay, Color Dodge, Color
+ * Burn, Hard Light, Soft Light and Exclusion mix their inputs as they are
+ * in 0–1 (Photoshop's 16 bits); what goes in and out of the mix, the
+ * opacity and the mask stay float. `core/blend-modes.ts`'s
+ * `blendColors` is the same rule on the CPU.
  */
 
 const WGSL = /* wgsl */ `
@@ -29,11 +38,9 @@ fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.3, 0.59, 0.11)); }
 fn clip_color(c: vec3f) -> vec3f {
   let l = lum(c);
   let n = min(c.r, min(c.g, c.b));
-  let x = max(c.r, max(c.g, c.b));
-  var out = c;
-  if (n < 0.0) { out = l + (out - l) * l / (l - n); }
-  if (x > 1.0) { out = l + (out - l) * (1.0 - l) / (x - l); }
-  return out;
+  if (n >= 0.0) { return c; }
+  // Toward 0 only; a luminosity at or below 0 leaves its gray.
+  return l + (c - l) * select(0.0, l / (l - n), l > 0.0);
 }
 fn set_lum(c: vec3f, l: f32) -> vec3f { return clip_color(c + (l - lum(c))); }
 fn sat(c: vec3f) -> f32 { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
@@ -63,7 +70,14 @@ fn soft_light(b: f32, s: f32) -> f32 {
   let d = select(sqrt(b), ((16.0 * b - 12.0) * b + 4.0) * b, b <= 0.25);
   return b + (2.0 * s - 1.0) * (d - b);
 }
-fn separable(mode: u32, b: f32, s: f32) -> f32 {
+// Modes past Normal … Lighten, Difference: their inputs in 0–1.
+fn separable(mode: u32, b_in: f32, s_in: f32) -> f32 {
+  var b = b_in;
+  var s = s_in;
+  if (mode != 0u && mode != 1u && mode != 4u && mode != 5u && mode != 10u) {
+    b = clamp(b, 0.0, 1.0);
+    s = clamp(s, 0.0, 1.0);
+  }
   switch mode {
     case 1u: { return b * s; }
     case 2u: { return b + s - b * s; }

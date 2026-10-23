@@ -122,18 +122,26 @@ test('the GPU engine blends layers as the 8-bit engine does (G3)', async ({
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('blend', 512, 384),
   );
-  // Every mode, at full and part opacity, masked or not, overlay or not;
-  // and every mode through the mask, at both opacities, overlay or not,
-  // against the exact result in floats (`exact …`).
-  expect(Object.keys(apart)).toHaveLength(16 * 8 + 16 * 4);
+  // Every mode, at full and part opacity, masked or not, overlay or not:
+  // against the 8-bit engine, against the exact result in floats
+  // (`exact …`) and the same on inputs past 0–1 (`exact bright …`); for
+  // Hue, Saturation, Color and Luminosity the 8-bit result against the
+  // exact one by the 8-bit rule too (`8-bit rule …`).
+  expect(Object.keys(apart)).toHaveLength(16 * 8 * 3 + 4 * 8);
   for (const [blend, levels] of Object.entries(apart)) {
-    // Through a mask the 8-bit engine rounds three times (up to 2.6
-    // levels where little shows); there the exact result is the measure,
-    // held as every other GPU-against-exact check is.
     if (blend.startsWith('exact ')) {
       expect.soft(levels, blend).toBeLessThanOrEqual(255 / 4096);
       continue;
     }
+    // Hue, Saturation, Color and Luminosity keep a result past 1 that the
+    // 8-bit engine clips toward the color's luminosity (Photoshop's 32
+    // bits against its 8 and 16; the user's decision, 2026-10-23, RT-121,
+    // docs/high-bit-pipeline.md §7). There the 8-bit engine is held to
+    // the exact result by its own rule, and the GPU to the exact one by
+    // the float rule above; the two rules differ only by that clip.
+    if (/^(hue|saturation|color|luminosity) /.test(blend)) continue;
+    // Through a mask the 8-bit engine rounds three times (up to 2.6
+    // levels where little shows); there the exact result is the measure.
     expect
       .soft(levels, blend)
       .toBeLessThanOrEqual(blend.includes(' masked') ? 3 : 1);

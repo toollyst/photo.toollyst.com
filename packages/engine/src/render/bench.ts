@@ -69,6 +69,7 @@ import {
   floatsOf,
   type Picture,
   pictureOfBitmap,
+  pictureOfFloats,
 } from './gpu/picture';
 import { regionPicture } from './gpu/region';
 import type { GpuContext } from './gpu/renderer';
@@ -395,41 +396,68 @@ async function compared(
 }
 
 /**
- * A layer through a mask, worked out in floats from the pictures as the
- * GPU holds them (straight RGBA, 0–1): what both engines should give
- * (`blendOver`'s rules). The layer composited over `below` in full with
- * its mode (an overlay's always), then faded into `below` by the mask's
- * alpha × opacity. The 8-bit engine rounds three times on the way (the
- * faded below, the masked layer, their sum), up to a few levels where
- * little shows, so the mask is checked against this.
+ * A layer over `below`, worked out in floats from the pictures as the GPU
+ * holds them (straight RGBA, 0–1): what both engines should give
+ * (`blendOver`'s rules), past 0–1 by `blendColors`'s rule (`clipped`, the
+ * 8-bit one). Without a mask the layer is composited over `below` at its
+ * opacity with its mode (a full-strength Normal layer not an overlay
+ * replaces it). Through a mask it is composited in full (an overlay's
+ * always), then faded into `below` by the mask's alpha × opacity; the
+ * 8-bit engine rounds three times on the way there (the faded below, the
+ * masked layer, their sum), up to a few levels where little shows, so the
+ * mask is checked against this.
  */
-function exactMasked(
+function exactBlended(
   below: Float32Array,
   layer: Float32Array,
-  mask: Float32Array,
+  mask: Float32Array | null,
   width: number,
   height: number,
   opacity: number,
   mode: string,
   overlay: boolean,
+  clipped = false,
 ): Float32Array {
-  const top =
-    overlay || mode !== 'source-over'
-      ? over(
-          { data: below, width, height },
-          { data: layer, width, height },
-          100,
-          mode,
-        ).data
-      : layer;
+  const composited = (amount: number) =>
+    over(
+      { data: below, width, height },
+      { data: layer, width, height },
+      amount,
+      mode,
+      clipped,
+    ).data;
+  if (!mask) {
+    if (!overlay && opacity >= 100 && mode === 'source-over') return layer;
+    return composited(opacity);
+  }
+  const top = overlay || mode !== 'source-over' ? composited(100) : layer;
   return exactFaded(below, top, mask, opacity);
+}
+
+/**
+ * The modes whose result may pass 1 where the 8-bit engine (Photoshop's 8
+ * and 16 bits) clips it toward the color's luminosity (RT-121).
+ */
+const CLIPPED_ABOVE_ONE = new Set(['hue', 'saturation', 'color', 'luminosity']);
+
+/** `floats` with each channel times `gain`, plus `lift`; alpha as it is. */
+function brightened(floats: Float32Array, gain: number, lift: number) {
+  const out = Float32Array.from(floats);
+  for (let i = 0; i < out.length; i++) {
+    if (i % 4 !== 3) out[i] = out[i] * gain + lift;
+  }
+  return out;
 }
 
 /**
  * GPU blending against 8-bit blending (`blendOver`): every mode at full
  * and part opacity, with and without a mask, as an overlay and not. Each
- * case's largest difference in levels of 255; `exact …`, every mode
- * through the mask against the exact result.
+ * case's largest difference in levels of 255 (`mode …`); against the exact
+ * result in floats (`exact …`); the same on inputs past 0–1, a photo
+ * brighter than white with colors below 0 under a layer past white
+ * (`exact bright …`); and for the modes whose float result passes 1 where
+ * the 8-bit one clips, the 8-bit result against the exact one by its own
+ * rule (`8-bit rule …`), so the clip is the only difference.
  */
 async function parityBlend(
   width: number,
@@ -444,6 +472,7 @@ async function parityBlend(
   const maskPicture = pictureOfBitmap(device, mask);
   const [, context] = createCanvas(width, height);
   const out: Record<string, number> = {};
+  const made: Picture[] = [];
   try {
     // The inputs exactly as the GPU holds them.
     const [belowFloats, layerFloats, maskFloats] = await Promise.all(
@@ -451,6 +480,22 @@ async function parityBlend(
         floatsOf(device, picture),
       ),
     );
+    // Past 0–1: as after an exposure up, and a layer brighter than white.
+    const brightBelow = brightened(belowFloats, 2.5, -0.2);
+    const brightLayer = brightened(layerFloats, 1.6, 0);
+    const brightBelowPicture = pictureOfFloats(
+      device,
+      width,
+      height,
+      brightBelow,
+    );
+    const brightLayerPicture = pictureOfFloats(
+      device,
+      width,
+      height,
+      brightLayer,
+    );
+    made.push(brightBelowPicture, brightLayerPicture);
     for (const { value: mode } of BLEND_MODES) {
       for (const opacity of [100, 60]) {
         for (const masked of [false, true]) {
@@ -468,38 +513,59 @@ async function parityBlend(
             context.drawImage(blended, 0, 0);
             const bytes = context.getImageData(0, 0, width, height).data;
             if (blended !== below) blended.close();
-            const result = blendPictures(
-              device,
-              belowPicture,
-              layerPicture,
-              opacity,
-              mode,
-              overlay,
-              masked ? maskPicture : null,
-            );
-            const floats = await floatsOf(device, result);
-            if (result !== layerPicture) closePicture(device, result);
-            const name = `${mode} ${opacity}${masked ? ' masked' : ''}${overlay ? ' overlay' : ''}`;
-            out[name] = apart(bytes, floats);
-            if (masked) {
-              const exact = exactMasked(
-                belowFloats,
-                layerFloats,
-                maskFloats,
+            const gpu = async (from: Picture, top: Picture) => {
+              const result = blendPictures(
+                device,
+                from,
+                top,
+                opacity,
+                mode,
+                overlay,
+                masked ? maskPicture : null,
+              );
+              const floats = await floatsOf(device, result);
+              if (result !== top) closePicture(device, result);
+              return floats;
+            };
+            const exact = (
+              from: Float32Array,
+              top: Float32Array,
+              clipped = false,
+            ) =>
+              exactBlended(
+                from,
+                top,
+                masked ? maskFloats : null,
                 width,
                 height,
                 opacity,
                 mode,
                 overlay,
+                clipped,
               );
-              out[`exact ${name}`] = farthest(floats, exact);
+            const floats = await gpu(belowPicture, layerPicture);
+            const name = `${mode} ${opacity}${masked ? ' masked' : ''}${overlay ? ' overlay' : ''}`;
+            out[name] = apart(bytes, floats);
+            out[`exact ${name}`] = farthest(
+              floats,
+              exact(belowFloats, layerFloats),
+            );
+            out[`exact bright ${name}`] = farthest(
+              await gpu(brightBelowPicture, brightLayerPicture),
+              exact(brightBelow, brightLayer),
+            );
+            if (CLIPPED_ABOVE_ONE.has(mode)) {
+              out[`8-bit rule ${name}`] = apartFromExact(
+                bytes,
+                exact(belowFloats, layerFloats, true),
+              );
             }
           }
         }
       }
     }
   } finally {
-    for (const picture of [belowPicture, layerPicture, maskPicture]) {
+    for (const picture of [belowPicture, layerPicture, maskPicture, ...made]) {
       closePicture(device, picture);
     }
     layer.close();
