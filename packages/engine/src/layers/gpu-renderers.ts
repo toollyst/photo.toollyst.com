@@ -43,6 +43,7 @@ import { gpuTone } from './tone/gpu';
 import { gpuTransform } from './transform/gpu';
 import { gpuTrim } from './trim/gpu';
 import { gpuVignette } from './vignette/gpu';
+import { gpuWideAngle } from './wide-angle/gpu';
 
 /*
  * Worker only. The layers the GPU engine computes so far. When every kind
@@ -93,4 +94,5 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     transform: gpuTransform as GpuRenderer<PropSchema>,
     trim: gpuTrim as GpuRenderer<PropSchema>,
     vignette: gpuVignette as GpuRenderer<PropSchema>,
+    'wide-angle': gpuWideAngle as GpuRenderer<PropSchema>,
   };
