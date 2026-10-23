@@ -197,12 +197,30 @@ export async function createZip(entries: ZipEntry[]): Promise<Blob> {
   );
 }
 
-/** Deflated files (method 8), as other apps write them, through the platform's own inflater. */
-async function inflate(data: Blob): Promise<Blob> {
+/** The most deflate packs into a byte: a run of one value, 258 bytes a code. */
+const MOST_DEFLATED = 1032;
+
+/**
+ * Deflated files (method 8), as other apps write them, through the
+ * platform's own inflater: stopped as soon as one unpacks past the size
+ * its ZIP says (a deflate bomb), and refused unless it is that size.
+ */
+async function inflate(data: Blob, size: number): Promise<Blob> {
+  let seen = 0;
+  const counted = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, out) {
+      seen += chunk.byteLength;
+      if (seen > size) throw damaged();
+      out.enqueue(chunk);
+    },
+  });
   const stream = data
     .stream()
-    .pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Response(stream).blob();
+    .pipeThrough(new DecompressionStream('deflate-raw'))
+    .pipeThrough(counted);
+  const file = await new Response(stream).blob();
+  if (file.size !== size) throw damaged();
+  return file;
 }
 
 /** A file as the ZIP's directory lists it. */
@@ -212,6 +230,8 @@ export type ZipListing = {
   crc: number;
   /** Its size in the ZIP. */
   packed: number;
+  /** Its size unpacked, as the directory says. */
+  unpacked: number;
   /** Where its local header starts. */
   offset: number;
 };
@@ -303,20 +323,32 @@ export async function listZip(zip: Blob): Promise<ZipListing[]> {
       extra += 4 + length;
     }
     at = extraEnd + comment;
-    listed.push({ name, method, crc, packed, offset });
+    listed.push({ name, method, crc, packed, unpacked, offset });
   }
   return listed;
 }
 
 /**
- * The files in a ZIP, by name: stored ones, and deflated ones as other apps
- * write them. Each is checked against its CRC. Throws when it isn't a ZIP
- * this reads.
+ * The files in a ZIP, by name (those `wanted`, all unless said): stored
+ * ones, and deflated ones as other apps write them. Each is checked against
+ * its CRC and the size its directory says, so none unpacks past it. Throws
+ * when it isn't a ZIP this reads.
  */
-export async function readZip(zip: Blob): Promise<Map<string, Blob>> {
+export async function readZip(
+  zip: Blob,
+  wanted: (name: string) => boolean = () => true,
+): Promise<Map<string, Blob>> {
   const files = new Map<string, Blob>();
-  for (const { name, method, crc, packed, offset } of await listZip(zip)) {
-    if (name.endsWith('/')) continue;
+  for (const { name, method, crc, packed, unpacked, offset } of await listZip(
+    zip,
+  )) {
+    if (name.endsWith('/') || !wanted(name)) continue;
+    // Stored is as packed; deflate never packs past its most.
+    if (
+      method === 0 ? unpacked !== packed : unpacked > packed * MOST_DEFLATED
+    ) {
+      throw damaged();
+    }
     const local = new DataView(
       await zip.slice(offset, offset + 30).arrayBuffer(),
     );
@@ -327,7 +359,7 @@ export async function readZip(zip: Blob): Promise<Map<string, Blob>> {
       offset + 30 + local.getUint16(26, true) + local.getUint16(28, true);
     const data = zip.slice(from, from + packed);
     const file =
-      method === 0 ? data : method === 8 ? await inflate(data) : null;
+      method === 0 ? data : method === 8 ? await inflate(data, unpacked) : null;
     if (!file)
       throw new Error('This ZIP file is packed in a way not read here.');
     if ((await crc32(file)) !== crc) throw damaged();

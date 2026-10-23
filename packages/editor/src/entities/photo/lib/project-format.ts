@@ -230,13 +230,28 @@ function readPhoto(raw: unknown, files: Map<string, Blob>): ProjectPhoto {
   };
 }
 
+/** Every file a manifest names (each `file` in it). */
+function filesNamed(raw: unknown, named = new Set<string>()): Set<string> {
+  if (Array.isArray(raw)) for (const item of raw) filesNamed(item, named);
+  else if (isObject(raw)) {
+    for (const [key, value] of Object.entries(raw)) {
+      if (key === 'file' && typeof value === 'string') named.add(value);
+      else filesNamed(value, named);
+    }
+  }
+  return named;
+}
+
 /** Reads a project file. Throws saying why when it can't. */
 export async function unpackProject(file: Blob): Promise<Project> {
   let files: Map<string, Blob>;
   let raw: unknown;
   try {
-    files = await readZip(file);
-    raw = JSON.parse((await files.get(MANIFEST)?.text()) ?? '');
+    const listed = await readZip(file, (name) => name === MANIFEST);
+    raw = JSON.parse((await listed.get(MANIFEST)?.text()) ?? '');
+    // Only the files the manifest names are unpacked.
+    const named = filesNamed(raw);
+    files = await readZip(file, (name) => named.has(name));
   } catch {
     throw new Error(DAMAGED);
   }

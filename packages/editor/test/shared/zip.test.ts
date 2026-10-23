@@ -104,3 +104,68 @@ describe('ZIP64 (RT-116)', () => {
     expect(view.getUint16(4, true)).toBe(20);
   });
 });
+
+/**
+ * A ZIP of one deflated file, `data`, whose headers say it unpacks to
+ * `declared` bytes (its true size unless said): a deflate bomb lies or
+ * declares a size no deflate can reach.
+ */
+async function deflatedZip(
+  name: string,
+  data: Uint8Array,
+  declared = data.length,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const packed = new Uint8Array(
+    await new Response(
+      new Blob([data.slice()])
+        .stream()
+        .pipeThrough(new CompressionStream('deflate-raw')),
+    ).arrayBuffer(),
+  );
+  const zip = new Uint8Array(
+    await (
+      await createZip([{ name, blob: new Blob([data.slice()]) }])
+    ).arrayBuffer(),
+  );
+  const start = 30 + new DataView(zip.buffer).getUint16(26, true);
+  const rest = zip.slice(start + data.length);
+  const out = new Uint8Array(start + packed.length + rest.length);
+  out.set(zip.slice(0, start));
+  out.set(packed, start);
+  out.set(rest, start + packed.length);
+  const view = new DataView(out.buffer);
+  const central = start + packed.length;
+  view.setUint16(8, 8, true);
+  view.setUint32(18, packed.length, true);
+  view.setUint32(22, declared, true);
+  view.setUint16(central + 10, 8, true);
+  view.setUint32(central + 20, packed.length, true);
+  view.setUint32(central + 24, declared, true);
+  view.setUint32(out.length - 22 + 16, central, true);
+  return out;
+}
+
+describe('deflate bombs (RT-130)', () => {
+  const zeros = new Uint8Array(8 * 1024 ** 2);
+
+  it('reads a deflated file that is the size it says', async () => {
+    const files = await readZip(new Blob([await deflatedZip('z.bin', zeros)]));
+    expect(files.get('z.bin')?.size).toBe(zeros.length);
+  });
+
+  it('stops a file that unpacks past the size it says', async () => {
+    const zip = await deflatedZip('z.bin', zeros, 1000);
+    await expect(readZip(new Blob([zip]))).rejects.toThrow(/damaged/);
+  });
+
+  it('refuses a size no deflate reaches from its packed bytes', async () => {
+    const zip = await deflatedZip('z.bin', new Uint8Array(100), 0xfffffffe);
+    await expect(readZip(new Blob([zip]))).rejects.toThrow(/damaged/);
+  });
+
+  it('unpacks only the files asked for', async () => {
+    const zip = await deflatedZip('bomb.bin', zeros, 1000);
+    const files = await readZip(new Blob([zip]), () => false);
+    expect(files.size).toBe(0);
+  });
+});
