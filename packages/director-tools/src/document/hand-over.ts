@@ -66,6 +66,13 @@ export function editHelpers(deps: Editing): EditHelpers {
     more = () => ({}),
     { unchanged = UNCHANGED, area = false } = {},
   ) => {
+    // The one door to the window's edits: a tool that also reads (scope
+    // 'read') never lets a caller that may only look draft anything.
+    if (!context.caller.scopes.includes('propose')) {
+      throw new Error(
+        'Not allowed: editing needs permission to propose changes (Propose or Auto), which this connection does not have.',
+      );
+    }
     const { photo, others } = photoOf(deps, context, photoId);
     const before = photo.document;
     const made = make(before, others);
