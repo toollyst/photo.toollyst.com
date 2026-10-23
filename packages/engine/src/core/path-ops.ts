@@ -29,6 +29,7 @@ type PaperItem = {
   area: number;
   interiorPoint: PaperXY;
   contains(point: PaperXY): boolean;
+  getIntersections(other: PaperItem): { point: PaperXY }[];
   unite(other: PaperItem, options: BooleanOptions): PaperItem;
   subtract(other: PaperItem, options: BooleanOptions): PaperItem;
   intersect(other: PaperItem, options: BooleanOptions): PaperItem;
@@ -632,16 +633,47 @@ function regionsOf(paper: Paper, outlines: Outline[], minArea?: number) {
 
 type Region = ReturnType<typeof regionsOf>[number];
 
-/** The regions a line's points are in, each once, in the order it touches them. */
-const regionsOn = (regions: Region[], line: PathXY[]) => [
-  ...new Set(
-    line
-      .map((point) =>
-        regions.findIndex(({ item, gone }) => !gone && item.contains(point)),
-      )
-      .filter((hit) => hit >= 0),
-  ),
-];
+/**
+ * Where along the line from `a` to `b` (0 to 1) it may go from one region
+ * into another: its ends and where it crosses an edge of one.
+ */
+function stopsOn(scope: PaperScope, regions: Region[], a: PathXY, b: PathXY) {
+  const stops = [0, 1];
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  if (!(length > 0)) return stops;
+  const line = paperPath(scope, [a, b], false);
+  for (const { item, gone } of regions) {
+    if (gone) continue;
+    for (const { point } of line.getIntersections(item)) {
+      stops.push(((point.x - a.x) * dx + (point.y - a.y) * dy) / length);
+    }
+  }
+  return stops.sort((x, y) => x - y);
+}
+
+/**
+ * The regions a line passes through, each once, in the order it touches
+ * them: at its points, and between them wherever it crosses into one.
+ */
+function regionsOn(scope: PaperScope, regions: Region[], line: PathXY[]) {
+  const at = (point: PathXY) =>
+    regions.findIndex(({ item, gone }) => !gone && item.contains(point));
+  const hits = line.slice(0, 1).map(at);
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1];
+    const b = line[i];
+    const along = (t: number) =>
+      at({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    const stops = stopsOn(scope, regions, a, b);
+    // Between two stops the line is in one region or none: ask midway.
+    for (let k = 1; k < stops.length; k++) {
+      hits.push(along((stops[k - 1] + stops[k]) / 2), along(stops[k]));
+    }
+  }
+  return [...new Set(hits.filter((hit) => hit >= 0))];
+}
 
 /** The regions `hits` made one, as the first of them. */
 function mergeRegions(regions: Region[], [first, ...rest]: number[]) {
@@ -670,12 +702,15 @@ export function shapeBuilder(
   { merge = [], erase = [] }: ShapeBuild,
   { minArea }: { minArea?: number } = {},
 ): PathPiece[] {
+  const scope = scopeOf(paper);
   const regions = regionsOf(paper, outlines, minArea);
   for (const point of erase) {
-    const [hit] = regionsOn(regions, [point]);
+    const [hit] = regionsOn(scope, regions, [point]);
     if (hit !== undefined) regions[hit].gone = true;
   }
-  for (const stroke of merge) mergeRegions(regions, regionsOn(regions, stroke));
+  for (const stroke of merge) {
+    mergeRegions(regions, regionsOn(scope, regions, stroke));
+  }
   return regionPieces(regions);
 }
 
@@ -703,7 +738,7 @@ export function shaperScribble(
     used.map((index) => outlines[index]),
     minArea,
   );
-  const hits = regionsOn(regions, scribble);
+  const hits = regionsOn(scope, regions, scribble);
   if (!hits.length) return null;
   if (hits.length === 1) regions[hits[0]].gone = true;
   else mergeRegions(regions, hits);

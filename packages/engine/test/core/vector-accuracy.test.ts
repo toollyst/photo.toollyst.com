@@ -1297,9 +1297,20 @@ describe('G10: Shape Builder', () => {
       expectOutline(path, { area: 7_500, outsides: 1 });
   });
 
-  // Fails: a stroke merges only the regions its points are in, and from
-  // one of these to the other it crosses the overlap between them.
-  it.fails('merging 0.01 px squares', () => {
+  it('a stroke merges the regions between its points too', () => {
+    const pieces = shapeBuilder(lib, [a, b], {
+      merge: [
+        [
+          { x: 25, y: 25 },
+          { x: 125, y: 125 },
+        ],
+      ],
+    });
+    expect(pieces).toHaveLength(1);
+    expectOutline(pieces[0].path, { area: 17_500, outsides: 1, holes: 0 });
+  });
+
+  it('merging 0.01 px squares', () => {
     const pieces = shapeBuilder(
       lib,
       [rect(0, 0, 0.01, 0.01), rect(0.005, 0.005, 0.015, 0.015)],
