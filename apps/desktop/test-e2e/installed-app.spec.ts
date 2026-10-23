@@ -28,3 +28,23 @@ test('the installed app reads no test variables: each goes through testEnv (RT-4
     );
   expect(read).toEqual([]);
 });
+
+test('the packaged app is fused: no Node switches, code only from its checked asar (RT-41)', () => {
+  const config = readFileSync(
+    join(__dirname, '..', 'electron-builder.yml'),
+    'utf8',
+  );
+  const fuses = /^electronFuses:\n((?:[ \t]+.*\n?|#.*\n?)+)/m.exec(config)?.[1];
+  const set = Object.fromEntries(
+    [...(fuses ?? '').matchAll(/^\s+(\w+):\s*(true|false)\s*$/gm)].map(
+      (found) => [found[1], found[2] === 'true'],
+    ),
+  );
+  expect(set).toMatchObject({
+    runAsNode: false,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: false,
+    onlyLoadAppFromAsar: true,
+    enableEmbeddedAsarIntegrityValidation: true,
+  });
+});
