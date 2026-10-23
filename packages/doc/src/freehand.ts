@@ -16,6 +16,7 @@ import {
 
 import type { PhotoDocument } from './document';
 import { type Edit, withoutSteps } from './edit';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { addLayer } from './layers';
 import { replaceWithPieces } from './path-ops';
@@ -311,24 +312,22 @@ async function scribbleFlow(
     path,
     from: stepIds[from],
   }));
-  return {
-    make: (now): Edit<string[]> | null =>
-      pieces.length
-        ? replaceWithPieces(now, {
-            stepIds: used,
-            pieces,
-            frame,
-            op: 'divide',
-            label: 'Shaper',
-          })
-        : {
-            label: 'Shaper',
-            steps: withoutSteps(now, used),
-            selection: now.selection,
-            result: [],
-          },
-    assets: [],
-  };
+  return guarded(photo, { steps: used }, (now): Edit<string[]> | null =>
+    pieces.length
+      ? replaceWithPieces(now, {
+          stepIds: used,
+          pieces,
+          frame,
+          op: 'divide',
+          label: 'Shaper',
+        })
+      : {
+          label: 'Shaper',
+          steps: withoutSteps(now, used),
+          selection: now.selection,
+          result: [],
+        },
+  );
 }
 
 /** A painted stroke's outline (pixels): round ends and corners. */
@@ -406,11 +405,9 @@ export async function blobBrushFlow(
     ]);
     if (!path.length) return { problem: 'empty' };
     const stepIds = touched.map((each) => each.id);
-    return {
-      make: (now) =>
-        replaceWithPath(now, { stepIds, path, frame, op: 'unite' }),
-      assets: [],
-    };
+    return guarded(photo, { steps: stepIds }, (now) =>
+      replaceWithPath(now, { stepIds, path, frame, op: 'unite' }),
+    );
   }
   const values = {
     ...placedValues(blob.path, frame),
@@ -458,8 +455,10 @@ export async function eraseShapesFlow(
       : [],
   );
   if (!cut.length) return { problem: 'empty' };
-  return {
-    make: (now): Edit<string[]> | null => {
+  return guarded(
+    photo,
+    { steps: cut.map(({ id }) => id) },
+    (now): Edit<string[]> | null => {
       let steps = now.steps;
       const changed: string[] = [];
       for (const { id, path } of cut) {
@@ -486,6 +485,5 @@ export async function eraseShapesFlow(
         result: changed,
       };
     },
-    assets: [],
-  };
+  );
 }

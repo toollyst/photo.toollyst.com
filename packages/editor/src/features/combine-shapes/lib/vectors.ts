@@ -24,6 +24,7 @@ import {
   layerFrame,
   type Photo,
   photoPorts,
+  toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
@@ -104,6 +105,7 @@ export async function convertTextToShapes(
     await toPathFlow(photo, id, photoPorts(photoId)),
   );
   if (outcome.done) return true;
+  if (toldChanged(outcome)) return false;
   const why = outcome.problem;
   if (why.problem === 'too-long') {
     toast.add({

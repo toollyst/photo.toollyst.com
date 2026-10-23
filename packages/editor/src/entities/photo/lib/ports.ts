@@ -15,7 +15,9 @@ import {
   PEOPLE_SIDE,
   renderEngine,
 } from '@photo/engine';
+import { toast } from '@photo/ui/components/toast';
 
+import { translate } from '../../../shared/i18n';
 import { isRaw } from '../../../shared/lib/image';
 import { loadPaper } from '../../../shared/lib/paper';
 import { rawCameraData } from '../../../shared/lib/raw';
@@ -200,4 +202,18 @@ export function commitFlow<R>(photoId: string, flow: Flow<R>): FlowOutcome<R> {
   if (result !== undefined) return { done: true, result };
   forgetAssets(flow.assets);
   return { done: false, problem: { problem: 'changed' } };
+}
+
+/**
+ * Tells the person a flow's edit did not happen because the layers it
+ * read changed while the window worked (paper.js or a font loading):
+ * true when that is why.
+ */
+export function toldChanged<R>(outcome: FlowOutcome<R>): boolean {
+  if (outcome.done || outcome.problem.problem !== 'changed') return false;
+  toast.add({
+    title: translate('Nothing changed'),
+    description: translate('The layers changed meanwhile. Try again.'),
+  });
+  return true;
 }

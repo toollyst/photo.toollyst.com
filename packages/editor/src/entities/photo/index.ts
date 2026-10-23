@@ -23,6 +23,7 @@ export {
   commitFlow,
   type FlowOutcome,
   photoPorts,
+  toldChanged,
 } from './lib/ports';
 export {
   openProject,

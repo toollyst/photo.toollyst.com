@@ -24,6 +24,7 @@ import {
 import { fillsOnly } from './appearance';
 import type { PhotoDocument, Step } from './document';
 import { chained, type Edit, replaceStep, withoutSteps } from './edit';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { expandAppearance, isBanded, NO_LIVE_EFFECTS } from './live-effects';
 import {
@@ -161,10 +162,9 @@ export async function outlineStrokeFlow(
   const outline = layerStrokeOutline(await ports.paper(), kind, props, frame);
   if (!outline?.length) return { problem: 'empty' };
   if (!pathFits(outline)) return { problem: 'too-long' };
-  return {
-    make: (now) => outlineStrokeEdit(now, stepId, outline, frame),
-    assets: [],
-  };
+  return guarded(photo, { steps: [stepId] }, (now) =>
+    outlineStrokeEdit(now, stepId, outline, frame),
+  );
 }
 
 /* ---------- Offset Path ---------- */
@@ -244,7 +244,9 @@ export async function offsetFlow(
   );
   if (!path.length) return { problem: 'empty' };
   if (!pathFits(path)) return { problem: 'too-long' };
-  return { make: (now) => offsetEdit(now, stepId, path, frame), assets: [] };
+  return guarded(photo, { steps: [stepId] }, (now) =>
+    offsetEdit(now, stepId, path, frame),
+  );
 }
 
 /* ---------- Simplify and Smooth ---------- */
@@ -324,10 +326,9 @@ export async function simplifyFlow(
     simplifyPath(paper, each, { tolerance: pixels, corner }),
   );
   if (!path?.length) return { problem: 'empty' };
-  return {
-    make: (now) => reshapedPath(now, stepId, path, 'Simplify path'),
-    assets: [],
-  };
+  return guarded(photo, { steps: [stepId] }, (now) =>
+    reshapedPath(now, stepId, path, 'Simplify path'),
+  );
 }
 
 /** Smooth: a shape or path made smooth through every point. The path's id is the result. */
@@ -343,10 +344,9 @@ export async function smoothFlow(
     smoothPath(paper, each),
   );
   if (!path?.length) return { problem: 'empty' };
-  return {
-    make: (now) => reshapedPath(now, stepId, path, 'Smooth path'),
-    assets: [],
-  };
+  return guarded(photo, { steps: [stepId] }, (now) =>
+    reshapedPath(now, stepId, path, 'Smooth path'),
+  );
 }
 
 /* ---------- the rest of the Pathfinder ---------- */
@@ -494,10 +494,9 @@ export async function pathfinderFlow(
     path,
     from: stepIds[from],
   }));
-  return {
-    make: (now) => replaceWithPieces(now, { stepIds, pieces: made, frame, op }),
-    assets: [],
-  };
+  return guarded(photo, { steps: stepIds }, (now) =>
+    replaceWithPieces(now, { stepIds, pieces: made, frame, op }),
+  );
 }
 
 /**
@@ -526,17 +525,15 @@ export async function shapeBuilderFlow(
   });
   if (!pieces.length) return { problem: 'empty' };
   const made = pieces.map(({ path, from }) => ({ path, from: stepIds[from] }));
-  return {
-    make: (now) =>
-      replaceWithPieces(now, {
-        stepIds,
-        pieces: made,
-        frame,
-        op: 'divide',
-        label: 'Shape builder',
-      }),
-    assets: [],
-  };
+  return guarded(photo, { steps: stepIds }, (now) =>
+    replaceWithPieces(now, {
+      stepIds,
+      pieces: made,
+      frame,
+      op: 'divide',
+      label: 'Shape builder',
+    }),
+  );
 }
 
 /**
@@ -570,24 +567,21 @@ export async function knifeFlow(
     cuts[i].length > 1 ? [{ stepId, pieces: cuts[i] }] : [],
   );
   if (!cut.length) return { problem: 'nothing' };
-  return {
-    make: (now) => {
-      const made: string[] = [];
-      const edit = chained(
-        now,
-        cut.map(({ stepId, pieces }) => (current: PhotoDocument) => {
-          const replaced = replaceWithPieces(current, {
-            stepIds: [stepId],
-            pieces: pieces.map((path) => ({ path, from: stepId })),
-            frame,
-            op: 'divide',
-          });
-          if (replaced) made.push(...replaced.result);
-          return replaced;
-        }),
-      );
-      return edit && { ...edit, label: 'Knife', result: made };
-    },
-    assets: [],
-  };
+  return guarded(photo, { steps: cut.map(({ stepId }) => stepId) }, (now) => {
+    const made: string[] = [];
+    const edit = chained(
+      now,
+      cut.map(({ stepId, pieces }) => (current: PhotoDocument) => {
+        const replaced = replaceWithPieces(current, {
+          stepIds: [stepId],
+          pieces: pieces.map((path) => ({ path, from: stepId })),
+          frame,
+          op: 'divide',
+        });
+        if (replaced) made.push(...replaced.result);
+        return replaced;
+      }),
+    );
+    return edit && { ...edit, label: 'Knife', result: made };
+  });
 }

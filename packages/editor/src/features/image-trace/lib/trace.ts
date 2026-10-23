@@ -6,7 +6,12 @@ import {
 } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
-import { commitFlow, photoPorts, usePhotoStore } from '../../../entities/photo';
+import {
+  commitFlow,
+  photoPorts,
+  toldChanged,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 
 /**
@@ -37,6 +42,7 @@ export async function tracePhoto(
   }
   const outcome = commitFlow(photoId, flow);
   if (outcome.done) return outcome.result;
+  if (toldChanged(outcome)) return null;
   const why = outcome.problem.problem;
   toast.add(
     why === 'too-detailed'
