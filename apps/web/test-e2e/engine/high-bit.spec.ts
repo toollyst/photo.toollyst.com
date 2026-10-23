@@ -113,7 +113,7 @@ const exposed = (stops: number) => (v: number) =>
 
 /**
  * The photo's saved file read back with our decoders: its bits a sample,
- * and the green of row `y`, sRGB-encoded 0–1 (32-bit files are linear).
+ * and its rows, sRGB-encoded 0–1 (32-bit files are linear).
  */
 async function saved(page: Page) {
   const file = await exported(page);
@@ -127,11 +127,18 @@ async function saved(page: Page) {
           ? readPsdComposite(bytes)
           : null;
   if (!picture) throw new Error(`Not read here: ${file.mimeType}`);
-  const row = (y: number) =>
-    Array.from({ length: WIDTH }, (_, x) => {
-      const v = picture.data[(y * picture.width + x) * 4 + 1];
-      return picture.linear ? encodedOf(v) : v;
-    });
+  const at = (y: number, x: number, c: number) => {
+    const v = picture.data[(y * picture.width + x) * 4 + c];
+    return picture.linear ? encodedOf(v) : v;
+  };
+  /** Row `y`'s green, or each of `channels` at every pixel. */
+  function row(y: number): number[];
+  function row(y: number, channels: number[]): number[][];
+  function row(y: number, channels?: number[]) {
+    return Array.from({ length: WIDTH }, (_, x) =>
+      channels ? channels.map((c) => at(y, x, c)) : at(y, x, 1),
+    );
+  }
   return { file, bits: picture.bits, row };
 }
 
@@ -293,80 +300,198 @@ for (const eight of EIGHT_BIT) {
   });
 }
 
-/** Opens `level`'s ramp, adds `layers`, and reads row 0 of the saved file. */
+type Rgb = [number, number, number];
+
+/**
+ * A colored 16-bit ramp: red, green and blue climbing or falling at
+ * different slopes, so every column is a different color of middling
+ * saturation.
+ */
+const COLORED = (x: number): Rgb => [
+  0x6000 + 2 * x,
+  0x4800 + 3 * x,
+  0x8000 - 3 * x,
+];
+
+/** Opens `color`'s 16-bit ramp, adds `layers`, and reads row 0 of the saved file, 0–1. */
 async function through(
   page: Page,
-  level: (x: number) => number,
+  color: (x: number) => Rgb,
   layers: [string, Record<string, unknown>][],
 ) {
-  await deepRamp(page, level);
+  await start(page);
+  await openImage(page, {
+    name: 'ramp-16.png',
+    mimeType: 'image/png',
+    buffer: deepPng(WIDTH, HEIGHT, color),
+  });
   for (const [kind, values] of layers) await addLayer(page, kind, values);
-  return (await saved(page)).row(0);
+  const file = await saved(page);
+  const row = file.row(0, [0, 1, 2]);
+  return Array.from({ length: WIDTH }, (_, x) => row[x] as Rgb);
 }
 
-/** The largest difference from `meant`, and the widest step of each. */
-function measured(row: number[], meant: number[]) {
+/** The largest difference from `meant`, and the widest step of each, over the three channels. */
+function measured(row: Rgb[], meant: Rgb[]) {
   let off = 0;
   let step = 0;
   let meantStep = 0;
   for (let x = 0; x < WIDTH; x++) {
-    off = Math.max(off, Math.abs(row[x] - meant[x]));
-    if (!x) continue;
-    step = Math.max(step, Math.abs(row[x] - row[x - 1]));
-    meantStep = Math.max(meantStep, Math.abs(meant[x] - meant[x - 1]));
+    for (let c = 0; c < 3; c++) {
+      off = Math.max(off, Math.abs(row[x][c] - meant[x][c]));
+      if (!x) continue;
+      step = Math.max(step, Math.abs(row[x][c] - row[x - 1][c]));
+      meantStep = Math.max(meantStep, Math.abs(meant[x][c] - meant[x - 1][c]));
+    }
   }
   return { off, step, meantStep };
 }
 
+/** HSL both ways as the engine has it (`WGSL_HSL`), in float64. */
+function hslOf([r, g, b]: Rgb): Rgb {
+  const most = Math.max(r, g, b);
+  const least = Math.min(r, g, b);
+  const d = most - least;
+  const l = (most + least) / 2;
+  if (d === 0) return [0, 0, l];
+  const room = l > 0.5 ? 2 - most - least : most + least;
+  const s = room === 0 ? 0 : d / room;
+  const h =
+    most === r
+      ? (g - b) / d + (g < b ? 6 : 0)
+      : most === g
+        ? (b - r) / d + 2
+        : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+function rgbOfHsl([h, s, l]: Rgb): Rgb {
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const channel = (t: number) => {
+    const u = t - Math.floor(t);
+    if (u < 1 / 6) return p + (q - p) * 6 * u;
+    if (u < 0.5) return q;
+    if (u < 2 / 3) return p + (q - p) * (2 / 3 - u) * 6;
+    return p;
+  };
+  return [channel(h + 1 / 3), channel(h), channel(h - 1 / 3)];
+}
+
+const perChannel =
+  (f: (v: number) => number) =>
+  ([r, g, b]: Rgb): Rgb => [f(r), f(g), f(b)];
+
+/** `layer:hue` shifting: hue turned `turn` degrees, saturation times `times`. */
+const hued =
+  (turn: number, times: number) =>
+  (color: Rgb): Rgb => {
+    const [h, s, l] = hslOf(color);
+    return rgbOfHsl([
+      (((h + turn / 360 + 1) % 1) + 1) % 1,
+      Math.min(1, s * times),
+      l,
+    ]);
+  };
+
+/** `layer:color-balance` midtones only (`weights_of`), keeping each pixel's lightness as its default does. */
+const balanced =
+  (shift: Rgb) =>
+  (c: Rgb): Rgb => {
+    const l = (Math.max(...c) + Math.min(...c)) / 2;
+    const a = 0.25;
+    const b = 0.333;
+    const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+    const w =
+      clamp01((l - b) / a + 0.5) * clamp01((l + b - 1) / -a + 0.5) * 0.7;
+    const out = c.map((v, i) =>
+      Math.min(Math.max(v, 1), Math.max(Math.min(v, 0), v + shift[i] * w)),
+    ) as Rgb;
+    const [h, sat] = hslOf(out);
+    return rgbOfHsl([h, sat, l]);
+  };
+
+/** `layer:gradient-map` between two colors, by Photoshop's gray. */
+const mapped =
+  (from: Rgb, to: Rgb) =>
+  ([r, g, b]: Rgb): Rgb => {
+    const gray = Math.min(1, Math.max(0, 0.299 * r + 0.587 * g + 0.114 * b));
+    return from.map((v, i) => (v + (to[i] - v) * gray) / 255) as Rgb;
+  };
+
 const STEEP = [0, 0, 0.3, 0.12, 0.55, 0.7, 1, 1];
 const STRAIGHT = [0, 0, 1, 1];
+const curved = (rgb: number[]) => ({
+  curve: { rgb, red: STRAIGHT, green: STRAIGHT, blue: STRAIGHT },
+});
 /** `layer:levels` by hand: input 20–200 of 255, gamma 1.3, output 0–255. */
 const LEVELS = { auto: false, black: 20, white: 200, gamma: 1.3 };
 const levelled = (v: number) =>
   Math.min(1, Math.max(0, (v * 255 - 20) / 180)) ** (1 / 1.3);
 
-test('a 16-bit ramp through a hard chain stays as float64 has it (G1)', async ({
+test('a colored 16-bit ramp through a hard chain stays as float64 has it (G1)', async ({
   page,
 }) => {
   test.fail(true, 'The 8-bit engine bands; the GPU engine must not.');
-  // 2048 16-bit levels, sixteen 8-bit ones, that the curve and levels
-  // spread over sixty (0.36–0.59).
-  const level = (x: number) => 0x6000 + 2 * x;
-  const row = await through(page, level, [
+  // Every layer G1 names but the LUT, which joins with its float32 asset
+  // (RT-97): exposure down and up, a steep curve, levels, hue and
+  // saturation, color balance, then a gradient map.
+  const row = await through(page, COLORED, [
     ['layer:exposure', { exposure: -3 }],
     ['layer:exposure', { exposure: 3 }],
-    [
-      'layer:curve',
-      {
-        curve: { rgb: STEEP, red: STRAIGHT, green: STRAIGHT, blue: STRAIGHT },
-      },
-    ],
+    ['layer:curve', curved(STEEP)],
     ['layer:levels', LEVELS],
+    ['layer:hue', { mode: 'shift', shift: 30, saturation: 20, lightness: 0 }],
+    ['layer:color-balance', { midtonesRed: 30, midtonesBlue: -20 }],
+    ['layer:gradient-map', { from: '#202060', to: '#f0c040' }],
   ]);
   const steep = curveFunction(STEEP);
+  const chain = [
+    perChannel(exposed(-3)),
+    perChannel(exposed(3)),
+    perChannel(steep),
+    perChannel(levelled),
+    hued(30, 1.2),
+    balanced([0.3, 0, -0.2]),
+    mapped([0x20, 0x20, 0x60], [0xf0, 0xc0, 0x40]),
+  ];
   const meant = Array.from({ length: WIDTH }, (_, x) =>
-    levelled(steep(exposed(3)(exposed(-3)(level(x) / 65535)))),
+    chain.reduce(
+      (color, step) => step(color),
+      COLORED(x).map((v) => v / 65535) as Rgb,
+    ),
   );
   const { off, step, meantStep } = measured(row, meant);
   expect(off).toBeLessThanOrEqual(1 / 4096);
   expect(step).toBeLessThanOrEqual(1.1 * meantStep);
 });
 
-test('light pushed past white comes back when brought down (G2)', async ({
+test('light, curves, levels and saturation pushed up come back down (G2)', async ({
   page,
 }) => {
   test.fail(
     true,
-    'The 8-bit engine clips between layers; the GPU engine must not.',
+    'The 8-bit engine clips and rounds between layers; the GPU engine must not.',
   );
-  // From mid gray to white, so three stops up is far past white.
-  const level = (x: number) => 0x6000 + Math.round((x * 0x9fff) / (WIDTH - 1));
-  const row = await through(page, level, [
+  // Bright, so three stops up is far past white.
+  const bright = (x: number): Rgb => [
+    0xa000 + 0x18 * x,
+    0x9000 + 0x1c * x,
+    0xb000 + 0x10 * x,
+  ];
+  const row = await through(page, bright, [
     ['layer:exposure', { exposure: 3 }],
     ['layer:exposure', { exposure: -3 }],
+    // Straight curves, so the second undoes the first exactly.
+    ['layer:curve', curved([0, 0.2, 1, 1])],
+    ['layer:curve', curved([0.2, 0, 1, 1])],
     ['layer:levels', { auto: false, black: 0, white: 255, gamma: 2 }],
     ['layer:levels', { auto: false, black: 0, white: 255, gamma: 0.5 }],
+    ['layer:hue', { mode: 'shift', shift: 0, saturation: 25, lightness: 0 }],
+    ['layer:hue', { mode: 'shift', shift: 0, saturation: -20, lightness: 0 }],
   ]);
-  const meant = Array.from({ length: WIDTH }, (_, x) => level(x) / 65535);
+  const meant = Array.from(
+    { length: WIDTH },
+    (_, x) => bright(x).map((v) => v / 65535) as Rgb,
+  );
   expect(measured(row, meant).off).toBeLessThanOrEqual(1 / 4096);
 });
