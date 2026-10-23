@@ -428,13 +428,34 @@ const LEVELS = { auto: false, black: 20, white: 200, gamma: 1.3 };
 const levelled = (v: number) =>
   Math.min(1, Math.max(0, (v * 255 - 20) / 180)) ** (1 / 1.3);
 
+/** An affine color mix: trilinear lookup gives it exactly, so float64 knows the answer. */
+const LUT_MIX = ([r, g, b]: Rgb): Rgb => [
+  0.8 * r + 0.15 * g + 0.05,
+  0.1 * r + 0.85 * g + 0.03,
+  0.05 * g + 0.9 * b + 0.02,
+];
+
+/** `LUT_MIX` as a 33³ .cube, finer than the 17³ the 8-bit engine resamples to. */
+function cubeOf(mix: (color: Rgb) => Rgb, size = 33) {
+  const lines = [`LUT_3D_SIZE ${size}`];
+  for (let b = 0; b < size; b++) {
+    for (let g = 0; g < size; g++) {
+      for (let r = 0; r < size; r++) {
+        const out = mix([r / (size - 1), g / (size - 1), b / (size - 1)]);
+        lines.push(out.map((v) => v.toFixed(7)).join(' '));
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
 test('a colored 16-bit ramp through a hard chain stays as float64 has it (G1)', async ({
   page,
 }) => {
   test.fail(true, 'The 8-bit engine bands; the GPU engine must not.');
-  // Every layer G1 names but the LUT, which joins with its float32 asset
-  // (RT-97): exposure down and up, a steep curve, levels, hue and
-  // saturation, color balance, then a gradient map.
+  // Every layer G1 names: exposure down and up, a steep curve, levels, hue
+  // and saturation, color balance, a 33³ LUT (its float32 asset, RT-97),
+  // then a gradient map.
   const row = await through(page, COLORED, [
     ['layer:exposure', { exposure: -3 }],
     ['layer:exposure', { exposure: 3 }],
@@ -442,6 +463,7 @@ test('a colored 16-bit ramp through a hard chain stays as float64 has it (G1)', 
     ['layer:levels', LEVELS],
     ['layer:hue', { mode: 'shift', shift: 30, saturation: 20, lightness: 0 }],
     ['layer:color-balance', { midtonesRed: 30, midtonesBlue: -20 }],
+    ['layer:lut', { lut: { name: 'Mix', cube: cubeOf(LUT_MIX) } }],
     ['layer:gradient-map', { from: '#202060', to: '#f0c040' }],
   ]);
   const steep = curveFunction(STEEP);
@@ -452,6 +474,7 @@ test('a colored 16-bit ramp through a hard chain stays as float64 has it (G1)', 
     perChannel(levelled),
     hued(30, 1.2),
     balanced([0.3, 0, -0.2]),
+    LUT_MIX,
     mapped([0x20, 0x20, 0x60], [0xf0, 0xc0, 0x40]),
   ];
   const meant = Array.from({ length: WIDTH }, (_, x) =>
