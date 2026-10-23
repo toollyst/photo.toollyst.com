@@ -36,6 +36,19 @@ describe('decontaminate colors', () => {
     expect(at(rgba, 55, 50)[3]).toBe(255);
   });
 
+  it('works levels in floats unrounded, what the bytes round', () => {
+    const { rgba, mask } = cutOut();
+    const levels = Float32Array.from(rgba);
+    decontaminate(rgba, mask, S, S, 70);
+    decontaminate(levels, mask, S, S, 70);
+    let fractional = false;
+    for (let i = 0; i < rgba.length; i++) {
+      expect(Math.abs(rgba[i] - levels[i])).toBeLessThanOrEqual(0.5);
+      if (levels[i] % 1) fractional = true;
+    }
+    expect(fractional).toBe(true);
+  });
+
   it('leaves it all as it was at 0', () => {
     const { rgba, mask } = cutOut();
     const before = rgba.slice();

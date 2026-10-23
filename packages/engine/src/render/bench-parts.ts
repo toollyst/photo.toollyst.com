@@ -11,10 +11,11 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
-import { knockedOut, mixedInto, withBlendIf } from './blend';
+import { decontaminated, knockedOut, mixedInto, withBlendIf } from './blend';
 import {
   exactBlendIf,
   exactBlur,
+  exactDecontaminated,
   exactFaded,
   exactLinear,
   exactLuminance,
@@ -22,6 +23,7 @@ import {
 } from './exact';
 import { knockedOutPicture, mixedPictures } from './gpu/blend';
 import { blendIfPicture } from './gpu/blend-if';
+import { decontaminatedPicture } from './gpu/decontaminate';
 import { gpuDevice } from './gpu/device';
 import { gpuMaskOf, keepInsidePicture } from './gpu/mask';
 import {
@@ -545,6 +547,66 @@ export async function parityBlendIf(
               setting,
             ),
           ),
+          exact,
+        );
+      }
+    }
+  } finally {
+    pictures.mask.close();
+    release(device, pictures, gpu);
+  }
+  return out;
+}
+
+/**
+ * Decontaminate Colors on the GPU (`decontaminatedPicture`) against the
+ * same steps in floats (`decontaminate` on unrounded levels), as they
+ * show: an opaque photo and a see-through layer through a soft ellipse,
+ * in full and part way. The 8-bit side reads a see-through layer back
+ * from a canvas, so only on the opaque photo, where it rounds once, is it
+ * held to a level (`8-bit … opaque`).
+ */
+export async function parityDecontaminate(
+  width: number,
+  height: number,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  const values = maskValues({
+    mask: 'ellipse',
+    maskArea: { x: 0.15, y: 0.1, width: 0.6, height: 0.75 },
+    maskFeather: 8,
+  });
+  const soft = await maskOf(values, pictureOf(width, height), () => {});
+  if (!soft) throw new Error('No mask.');
+  const pictures: Pictures = {
+    ...picturesOf(width, height),
+    mask: await createImageBitmap(soft),
+  };
+  const gpu = await uploaded(device, pictures);
+  try {
+    for (const name of ['opaque', 'see-through']) {
+      for (const amount of [100, 40]) {
+        const exact = exactDecontaminated(
+          gpu[name].floats,
+          gpu.mask.floats,
+          width,
+          height,
+          amount,
+        );
+        const result = decontaminatedPicture(
+          device,
+          gpu[name].picture,
+          gpu.mask.picture,
+          amount,
+        );
+        out[`gpu ${amount} ${name}`] = shownApart(
+          await floatsOf(device, result),
+          exact,
+        );
+        if (result !== gpu[name].picture) closePicture(device, result);
+        out[`8-bit ${amount} ${name}`] = shownApart(
+          bytesOf(decontaminated(pictures[name], soft, amount)),
           exact,
         );
       }

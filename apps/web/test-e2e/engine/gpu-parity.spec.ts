@@ -241,3 +241,30 @@ test('the GPU engine works out Blend If unrounded (G3)', async ({ page }) => {
     expect.soft(levels, blendIf).toBeLessThanOrEqual(255 / 4096);
   }
 });
+
+test('the GPU engine decontaminates colors as exactly as floats allow (G3)', async ({
+  page,
+}) => {
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart(
+      'decontaminate',
+      512,
+      384,
+    ),
+  );
+  // An opaque photo and a see-through layer through a soft ellipse, in
+  // full and part way, against the same steps on unrounded levels, as
+  // they show. The 8-bit side rounds once on the opaque photo, so there
+  // it is held to a level; on the see-through layer it reads colors back
+  // from a canvas, so it is only reported.
+  console.log(JSON.stringify(apart));
+  expect(Object.keys(apart)).toHaveLength(2 * 2 * 2);
+  for (const [cleaned, levels] of Object.entries(apart)) {
+    if (cleaned.startsWith('8-bit ') && cleaned.endsWith(' opaque')) {
+      expect.soft(levels, cleaned).toBeLessThanOrEqual(1);
+    }
+    if (!cleaned.startsWith('gpu ')) continue;
+    expect.soft(levels, cleaned).toBeLessThanOrEqual(255 / 4096);
+  }
+});

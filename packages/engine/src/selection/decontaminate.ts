@@ -9,22 +9,26 @@ import { boxBlur } from '../core/box-blur';
  */
 
 /** The first reach the colors are fetched from, % of the picture's shorter side. */
-const FIRST_REACH = 1;
+export const FIRST_REACH = 1;
 /** The farthest, for a wide soft edge. */
-const LAST_REACH = 32;
-/** How much of the mask counts as fully shown. */
-const INSIDE = 250;
+export const LAST_REACH = 32;
+/** How much of the mask (in levels) counts as fully shown. */
+export const INSIDE = 250;
+/** How much weight a reach must find for its colors to count. */
+export const LEAST_WEIGHT = 1e-4;
 
 /**
  * `rgba` (straight, not premultiplied) recolored in place where `mask`
- * (one byte a pixel, 255 shown) is between none and all: toward the mean
+ * (one level a pixel, 255 shown) is between none and all: toward the mean
  * color of the nearest pixels the mask shows fully, `amount` (0–100) of
  * the way times how little shows. Nearest: fetched from a small reach,
  * then from twice as far for what found none. Its alpha is left as it is.
+ * Bytes are rounded; levels in floats (the exact result the GPU's
+ * `decontaminatedPicture` is checked against) are not.
  */
 export function decontaminate(
-  rgba: Uint8ClampedArray,
-  mask: Uint8ClampedArray,
+  rgba: Uint8ClampedArray | Float32Array,
+  mask: ArrayLike<number>,
   width: number,
   height: number,
   amount: number,
@@ -58,7 +62,7 @@ export function decontaminate(
     const still: number[] = [];
     for (const p of left) {
       const weight = sums[p * 4 + 3];
-      if (weight < 1e-4) {
+      if (weight < LEAST_WEIGHT) {
         still.push(p);
         continue;
       }

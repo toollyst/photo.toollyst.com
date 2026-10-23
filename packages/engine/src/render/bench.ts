@@ -27,6 +27,7 @@ import { assetPixels } from './assets';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
 import {
   parityBlendIf,
+  parityDecontaminate,
   parityMask,
   parityMix,
   parityPlacement,
@@ -1055,6 +1056,7 @@ const PARTS: Record<
   mix: parityMix,
   mask: parityMask,
   'blend-if': parityBlendIf,
+  decontaminate: parityDecontaminate,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */

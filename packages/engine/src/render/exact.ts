@@ -1,5 +1,6 @@
 import { type BlendIf, blendIfWeight } from '../core/blend-if';
 import { boxBlur } from '../core/box-blur';
+import { decontaminate } from '../selection/decontaminate';
 import { drawMesh, type FloatPixels, mipLevels } from './resample';
 
 /*
@@ -174,4 +175,26 @@ export function exactBlendIf(
       blendIfWeight(own, below, i, settings) * (mask ? mask[i + 3] : 1);
   }
   return out;
+}
+
+/**
+ * A layer's colors along its mask's soft edge taken from those fully
+ * inside (`decontaminated`), unrounded: `decontaminate` on levels in
+ * floats. `mask` holds the mask in its alpha.
+ */
+export function exactDecontaminated(
+  layer: ArrayLike<number>,
+  mask: ArrayLike<number>,
+  width: number,
+  height: number,
+  amount: number,
+): Float32Array {
+  const levels = Float32Array.from(layer, (v) => v * 255);
+  const shown = new Float32Array(width * height);
+  // A mask from bytes is those bytes exactly.
+  for (let p = 0; p < shown.length; p++) {
+    shown[p] = Math.fround(mask[p * 4 + 3] * 255);
+  }
+  decontaminate(levels, shown, width, height, amount);
+  return Float32Array.from(levels, (v) => v / 255);
 }
