@@ -96,6 +96,8 @@
   | GPU 그림 한 변 | 문서 크기와 같음 | 기기의 `maxTextureDimension2D`(이 Mac 16384) | `render/gpu/picture.ts`. 타일 전까지는 넘으면 말하고 멈춤(RT-107) |
   | PDF·.ai 열기 | 대지 1000개 | 20쪽 | `editor`의 `features/open-photo` `open-pdf.ts` |
   | 열 수 있는 파일 크기 | PSB 4 EB | 512 MB, 넘으면 말 없이 빠짐 | desktop `electron/open-files.ts`·`agent-files.ts` `MAX_BYTES` |
+  | 사각형·원·방사형 영역의 가장 작은 크기 | 1 px | 고침: 가장 큰 캔버스의 1 px(1/16384), 전에는 그림의 1%(8100 px 캔버스에서 81 px) | 엔진 `core/geometry.ts` `clampRect`, `core/area.ts`, MCP 스키마(b62505fc) |
+  | SVG 열기·놓기의 모양 | 정해 둔 한계 없음(일러스트레이터, 수만 개) | 400개, 넘는 것은 빠지고 `skipped`에 말함 | 엔진 `svg/import/read.ts` `MAX_SVG_ITEMS`. 모양 하나가 레이어 하나라, 올리려면 레이어가 많은 문서의 성능(레이어 스택, 편집, 저장)을 먼저 봐야 함: 성능 예산이라 사용자에게 물음 |
   | 영역 선택의 조각·다듬기 | 정해 둔 한계 없음 | 40조각·20번, 넘으면 오래된 것을 말 없이 버림 | 엔진 `core/area.ts` `MAX_AREA_PARTS`·`MAX_AREA_MODIFY` |
   | 액션의 명령 | 정해 둔 한계 없음 | 200, 넘으면 말 없이 자름 | `doc`의 `actions.ts` `MAX_ACTION_COMMANDS` |
   | 스냅숏 | 정해 둔 한계 없음(라이트룸) | 50 | `doc`의 `snapshot.ts` `MAX_SNAPSHOTS` |
