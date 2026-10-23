@@ -1,4 +1,4 @@
-import { type BlendMode, isBlendMode } from './blend-modes';
+import { type CanvasBlend, isCanvasBlend } from './blend-modes';
 import { clamp } from './geometry';
 import {
   type ColorStop,
@@ -78,7 +78,7 @@ export type AppearanceEntry = {
   angle: number;
   /** 0–100. */
   opacity: number;
-  blend: BlendMode;
+  blend: CanvasBlend;
   /** A stroke's width, % of the unit. */
   width: number;
   /** On a closed outline: over its edge, inside or outside it. */
@@ -184,7 +184,7 @@ export function resolveEntry(value: unknown): AppearanceEntry | null {
     stops: Array.isArray(raw.stops) ? normalizeStops(raw.stops) : [],
     angle: numberOr(raw.angle, d.angle, 0, 360),
     opacity: numberOr(raw.opacity, d.opacity, 0, 100),
-    blend: isBlendMode(raw.blend) ? raw.blend : d.blend,
+    blend: isCanvasBlend(raw.blend) ? raw.blend : d.blend,
     width: length('width', d.width),
     align: oneOf(STROKE_ALIGNS, raw.align, d.align),
     dash: oneOf(APPEARANCE_DASHES, raw.dash, d.dash),

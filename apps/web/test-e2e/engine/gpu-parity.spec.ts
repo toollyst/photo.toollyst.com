@@ -121,12 +121,15 @@ test('the GPU engine blends layers as the 8-bit engine does (G3)', async ({
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('blend', 512, 384),
   );
-  // Every mode, at full and part opacity, masked or not, overlay or not:
-  // against the 8-bit engine, against the exact result in floats
-  // (`exact …`) and the same on inputs past 0–1 (`exact bright …`); for
+  // Every mode of Photoshop's 27, at full and part opacity, masked or
+  // not, overlay or not: against the exact result in floats (`exact …`)
+  // and the same on inputs past 0–1 (`exact bright …`); the canvas's 16
+  // against the 8-bit engine too (it refuses the other 11, RT-135); for
   // Hue, Saturation, Color and Luminosity the 8-bit result against the
-  // exact one by the 8-bit rule too (`8-bit rule …`).
-  expect(Object.keys(apart)).toHaveLength(16 * 8 * 3 + 4 * 8);
+  // exact one by the 8-bit rule too (`8-bit rule …`); and Dissolve on a
+  // preview at half size against the full-size pattern made smaller
+  // (`exact dissolve … at half`).
+  expect(Object.keys(apart)).toHaveLength(27 * 8 * 2 + 16 * 8 + 4 * 8 + 2);
   for (const [blend, levels] of Object.entries(apart)) {
     if (blend.startsWith('exact ')) {
       expect.soft(levels, blend).toBeLessThanOrEqual(255 / 4096);

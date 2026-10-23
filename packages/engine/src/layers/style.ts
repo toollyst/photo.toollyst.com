@@ -20,7 +20,7 @@ import type {
   SatinStyle,
 } from '../style/bevel';
 import { CONTOURS } from '../style/contour';
-import { BLEND_MODES } from './define';
+import { CANVAS_BLEND_MODES } from './define';
 import {
   gradientTypeOf,
   noiseGradientOf,
@@ -125,7 +125,12 @@ const blendOf = (
   defaultValue: string,
   visible: (values: Record<string, unknown>) => boolean,
 ) =>
-  prop.select({ label, default: defaultValue, options: BLEND_MODES, visible });
+  prop.select({
+    label,
+    default: defaultValue,
+    options: CANVAS_BLEND_MODES,
+    visible,
+  });
 
 const CONTOUR_LABELS: Record<(typeof CONTOURS)[number], string> = {
   linear: 'Linear',
@@ -540,7 +545,7 @@ export const STYLE_PROPS = {
   styleOverlayBlend: prop.select({
     label: 'Overlay blend',
     default: 'source-over',
-    options: BLEND_MODES,
+    options: CANVAS_BLEND_MODES,
     visible: overlay,
   }),
 
@@ -603,7 +608,7 @@ export const STYLE_PROPS = {
   styleGradientBlend: prop.select({
     label: 'Gradient blend',
     default: 'source-over',
-    options: BLEND_MODES,
+    options: CANVAS_BLEND_MODES,
     visible: gradient,
   }),
 
@@ -654,7 +659,7 @@ export const STYLE_PROPS = {
   stylePatternBlend: prop.select({
     label: 'Pattern blend',
     default: 'source-over',
-    options: BLEND_MODES,
+    options: CANVAS_BLEND_MODES,
     visible: pattern,
   }),
 
@@ -672,7 +677,7 @@ export const STYLE_PROPS = {
   styleSatinBlend: prop.select({
     label: 'Satin blend',
     default: 'multiply',
-    options: BLEND_MODES,
+    options: CANVAS_BLEND_MODES,
     visible: satin,
   }),
   styleSatinAngle: prop.number({

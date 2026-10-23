@@ -113,3 +113,29 @@ test('an opacity mask shows a layer as much as another is light', async ({
   const [left] = await colorsAt(page, [[0.02, 0.5]]);
   expect(near(left, [255, 0, 0])).toBe(true);
 });
+
+test('the 8-bit engine says it lacks a mode only the GPU engine has, not drawing it as Normal (RT-135)', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 100, 100, '#ffffff');
+  const red = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0, 0, 1, 1),
+  });
+  await setValues(page, red.stepId as string, { blend: 'linear-burn' });
+  // Not drawn at all: as Normal it would be red.
+  expect((await colorsAt(page, [[0.5, 0.5]]))[0]).toEqual([255, 255, 255]);
+  const { failed } = await call(page, 'get_photo', {
+    photoId: null,
+    detail: null,
+  });
+  expect(failed).toEqual([
+    {
+      stepId: red.stepId,
+      error:
+        'Linear burn blends only in the 32-bit engine, which isn’t on yet.',
+    },
+  ]);
+});

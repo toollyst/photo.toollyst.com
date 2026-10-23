@@ -1,4 +1,4 @@
-import type { BlendMode } from '../core/blend-modes';
+import type { CanvasBlend } from '../core/blend-modes';
 import type { Bristle } from '../core/bristle';
 import type { Fill } from '../core/paint-geometry';
 import type { AlongMap, BrushColorize } from '../core/path-brushes';
@@ -129,7 +129,7 @@ export type BrushPainting =
  */
 export type VectorMix = {
   opacity: number;
-  blend: BlendMode;
+  blend: CanvasBlend;
   dx: number;
   dy: number;
 };

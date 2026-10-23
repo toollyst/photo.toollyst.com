@@ -1,3 +1,4 @@
+import { notOnCanvas } from '../core/blend-modes';
 import { hashString, stableStringify } from '../core/hash';
 import { movesPicture } from '../core/placement';
 import type { Placement, Rect } from '../core/types';
@@ -560,6 +561,18 @@ export async function computeBoard(
     spec ? layerSchema(spec) : {},
     own?.kind === 'board' ? own.props : {},
   );
+  const refused = notOnCanvas(String(props.blend));
+  if (refused) {
+    // A mode only the GPU engine has: the board shows its error, not
+    // itself drawn as Normal (RT-135).
+    buffer.bitmap.close();
+    return {
+      bitmap: base.bitmap,
+      settings: base.settings,
+      passthrough: true,
+      error: refused,
+    };
+  }
   // Moved, scaled or bent as one picture (a smart object's transform):
   // the part of it its `source` names, into its box.
   const placement = props.placement as Placement;
