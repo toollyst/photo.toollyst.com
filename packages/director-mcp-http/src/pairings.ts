@@ -22,8 +22,12 @@ type Kept = Pairing & { tokenHash: string };
 
 /** Where the pairings are kept: a file in the app's data folder. */
 export type PairingStorage = {
+  /** The file's text; null when there is none. Throws when it can't be read. */
   read(): string | null;
+  /** Replaces the file whole (never half written). */
   write(text: string): void;
+  /** Keeps a copy of the file as it is beside it, before it is written over. */
+  setAside(): void;
 };
 
 export type Pairings = {
@@ -49,26 +53,47 @@ const MODES: readonly Mode[] = ['ask', 'propose', 'auto'];
 
 const hash = tokenHashOf;
 
-function load(storage: PairingStorage): Kept[] {
+const isKept = (item: unknown): item is Kept => {
+  const each = item as Partial<Kept> | null;
+  return (
+    typeof each?.id === 'string' &&
+    typeof each.name === 'string' &&
+    typeof each.tokenHash === 'string' &&
+    MODES.includes(each.mode as Mode)
+  );
+};
+
+/** The pairings kept, and whether the file didn't read whole (damaged). */
+function load(storage: PairingStorage): { kept: Kept[]; damaged: boolean } {
   try {
-    const value: unknown = JSON.parse(storage.read() ?? '[]');
-    if (!Array.isArray(value)) return [];
-    return value.filter(
-      (item): item is Kept =>
-        typeof item?.id === 'string' &&
-        typeof item.name === 'string' &&
-        typeof item.tokenHash === 'string' &&
-        MODES.includes(item.mode),
-    );
+    const text = storage.read();
+    if (text === null) return { kept: [], damaged: false };
+    const value: unknown = JSON.parse(text);
+    if (!Array.isArray(value)) return { kept: [], damaged: true };
+    const kept = value.filter(isKept);
+    return { kept, damaged: kept.length < value.length };
   } catch {
     // A damaged file pairs nothing: agents pair again.
-    return [];
+    return { kept: [], damaged: true };
   }
 }
 
 export function createPairings(storage: PairingStorage): Pairings {
-  let kept = load(storage);
-  const save = () => storage.write(JSON.stringify(kept, null, 2));
+  const loaded = load(storage);
+  let kept = loaded.kept;
+  // A damaged file is kept aside before anything is written over it; one
+  // that can't be is never written over (pairings last until the app quits).
+  let writable = true;
+  if (loaded.damaged) {
+    try {
+      storage.setAside();
+    } catch {
+      writable = false;
+    }
+  }
+  const save = () => {
+    if (writable) storage.write(JSON.stringify(kept, null, 2));
+  };
   const shown = ({ tokenHash: _, ...pairing }: Kept): Pairing => pairing;
   const update = (id: string, change: Partial<Kept>) => {
     kept = kept.map((item) => (item.id === id ? { ...item, ...change } : item));

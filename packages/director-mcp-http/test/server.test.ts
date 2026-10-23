@@ -671,6 +671,7 @@ describe('pairings', () => {
     const again = createPairings(storage);
     expect(storage.aside).toHaveLength(2);
     expect(again.list()).toHaveLength(1);
+    again.setMode(again.list()[0]?.id ?? '', 'auto');
     // A file that reads keeps nothing aside; none at all, neither.
     createPairings(storage);
     createPairings(memoryStorage());
