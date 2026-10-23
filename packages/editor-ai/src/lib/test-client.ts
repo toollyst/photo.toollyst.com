@@ -5,6 +5,7 @@ import {
   type ToolInfo,
   type ToolResult,
 } from '@photo/director-mcp';
+import { type BenchResult, layerSpecs, renderEngine } from '@photo/engine';
 
 import { type LoggedCall, useCallLog } from '../model/call-log';
 import { pageCredential, windowDirector } from '../model/director';
@@ -16,6 +17,15 @@ export type TestClient = {
   listTools(): Promise<ToolInfo[]>;
   /** Every call made in this window so far. */
   calls(): LoggedCall[];
+  /** Every engine layer's kind. */
+  layerKinds(): string[];
+  /** How long one layer takes on a made-up picture (the speed budget's bench). */
+  bench(
+    kind: string,
+    width: number,
+    height: number,
+    runs: number,
+  ): Promise<BenchResult>;
 };
 
 declare global {
@@ -51,5 +61,8 @@ export function installTestClient() {
       (await clientFor(mode)).callTool(name, args),
     listTools: async () => (await clientFor('ask')).listTools(),
     calls: () => useCallLog.getState().calls,
+    layerKinds: () => Object.keys(layerSpecs),
+    bench: (kind, width, height, runs) =>
+      renderEngine.bench(kind, width, height, runs),
   };
 }

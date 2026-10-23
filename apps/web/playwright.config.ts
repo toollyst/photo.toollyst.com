@@ -23,6 +23,27 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
+    // The speed budget's bench, only when asked (`pnpm test:e2e:bench`):
+    // the engine on the GPU, as the desktop app runs it.
+    ...(process.env.BENCH
+      ? [
+          {
+            name: 'bench',
+            use: {
+              ...devices['Desktop Chrome'],
+              viewport: { width: 1280, height: 800 },
+              launchOptions: {
+                args: [
+                  '--use-angle=metal',
+                  '--enable-unsafe-webgpu',
+                  '--ignore-gpu-blocklist',
+                ],
+              },
+            },
+            testMatch: /bench\/.*\.spec\.ts/,
+          },
+        ]
+      : []),
     {
       // The engine as an agent drives it: no screen element, so a change
       // to the screens alone doesn't need these (`pnpm test:e2e:screens`).
@@ -72,7 +93,12 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 800 },
       },
-      testIgnore: [/engine\//, /site\//, /(mobile|tablet)\.spec\.ts/],
+      testIgnore: [
+        /engine\//,
+        /site\//,
+        /bench\//,
+        /(mobile|tablet)\.spec\.ts/,
+      ],
     },
     {
       name: 'mobile',

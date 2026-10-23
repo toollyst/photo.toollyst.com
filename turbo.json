@@ -32,7 +32,7 @@
     "test": {},
     "test:e2e": {
       "dependsOn": ["build", "build:site"],
-      "env": ["E2E_PORT", "CI", "PHOTO_DESKTOP_*"],
+      "env": ["E2E_PORT", "CI", "PHOTO_DESKTOP_*", "BENCH", "BENCH_NAME"],
       "outputs": ["test-results/**", "playwright-report/**"]
     }
   }
