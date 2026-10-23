@@ -156,7 +156,7 @@ export function zipParts(
     // The ZIP64 end of central directory record, then its locator.
     const record = new DataView(new ArrayBuffer(56));
     record.setUint32(0, 0x06064b50, true);
-    record.setBigUint64(4, 44n, true); // the size of what follows
+    record.setBigUint64(4, BigInt(44), true); // the size of what follows
     record.setUint16(12, 45, true);
     record.setUint16(14, 45, true);
     record.setBigUint64(24, BigInt(count), true);
