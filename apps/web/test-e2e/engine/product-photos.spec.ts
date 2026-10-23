@@ -1,3 +1,4 @@
+import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import { expect, solidPhoto, stubCutoutModel, test } from '../fixtures';
@@ -5,11 +6,13 @@ import {
   addLayer,
   call,
   colorsAt,
+  keepModels,
   near,
   openImage,
   output,
   start,
 } from './agent';
+import { standInSubjectModel } from './subject-model';
 
 /*
  * Product photos for a marketplace: the subject framed with an even margin,
@@ -82,7 +85,11 @@ test('the subject is centred in a square with the margin on every side', async (
 });
 
 test('a low subject stands on the bottom margin', async ({ page }) => {
-  await stubCutoutModel(page);
+  // A 4:1 photo: the model sees it in a view and again closer round the
+  // subject, so it answers from what it is shown (the red cells), as the
+  // real one does, not by the half of each view.
+  await standInSubjectModel(page);
+  await keepModels(page, keptItem('cutout'));
   await start(page);
   await halves(page, 400, 100);
   // A 200 × 100 px subject in a 250 px square: 25 px on the sides.
