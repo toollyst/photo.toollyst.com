@@ -84,6 +84,36 @@ export function pixelPng(
   ]);
 }
 
+/** A 16-bit PNG whose every pixel `color` gives, 0–65535 per channel. */
+export function deepPng(
+  width: number,
+  height: number,
+  color: (x: number, y: number) => readonly [number, number, number],
+) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 16;
+  header[9] = 2;
+  const stride = 1 + width * 6;
+  const pixels = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [r, g, b] = color(x, y);
+      const at = y * stride + 1 + x * 6;
+      pixels.writeUInt16BE(r, at);
+      pixels.writeUInt16BE(g, at + 2);
+      pixels.writeUInt16BE(b, at + 4);
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixels)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
 export type TestFile = { name: string; mimeType: string; buffer: Buffer };
 
 export const photo = (
