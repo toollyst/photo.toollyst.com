@@ -45,18 +45,28 @@ export function tintOffsets(hue: number): [number, number, number] {
   return [rgb[0] - y, rgb[1] - y, rgb[2] - y];
 }
 
+/**
+ * Where the middle of the tones is (`middle`, 0–1) and how narrow the
+ * ranges are (`e`, the power of their ramps), from blending and balance.
+ */
+export function gradeShape(blending: number, balance: number) {
+  return {
+    // Balance moves the middle of the tones; the rest is measured from it.
+    middle: 0.5 - (Math.max(-100, Math.min(100, balance)) / 100) * 0.35,
+    // Narrow ranges at 0 blending, wide and overlapping at 100.
+    e: 1 + 3 * (1 - Math.max(0, Math.min(100, blending)) / 100),
+  };
+}
+
 /** How much a pixel of brightness `l` (0–1) is in each range. */
 export function gradeWeights(
   l: number,
   blending: number,
   balance: number,
 ): { shadows: number; midtones: number; highlights: number } {
-  // Balance moves the middle of the tones; the rest is measured from it.
-  const middle = 0.5 - (Math.max(-100, Math.min(100, balance)) / 100) * 0.35;
+  const { middle, e } = gradeShape(blending, balance);
   const t =
     l < middle ? (0.5 * l) / middle : 0.5 + (0.5 * (l - middle)) / (1 - middle);
-  // Narrow ranges at 0 blending, wide and overlapping at 100.
-  const e = 1 + 3 * (1 - Math.max(0, Math.min(100, blending)) / 100);
   return {
     shadows: (1 - t) ** e,
     midtones: (4 * t * (1 - t)) ** (e / 2),
@@ -72,21 +82,32 @@ export const isNeutralGrading = (grading: ColorGrading) =>
   isPlain(grading.highlights) &&
   isPlain(grading.global);
 
-export function colorGrading(
-  data: Uint8ClampedArray,
-  grading: ColorGrading,
-): void {
-  if (isNeutralGrading(grading)) return;
-  const ranges = [
+/**
+ * Shadows, midtones, highlights and global: each one's tint (offsets per
+ * channel) and brightness change, as shares of white.
+ */
+export function gradeRanges(grading: ColorGrading) {
+  return [
     grading.shadows,
     grading.midtones,
     grading.highlights,
     grading.global,
   ].map((grade) => ({
     tint: tintOffsets(grade.hue).map(
-      (v) => v * (grade.saturation / 100) * TINT_REACH * 255,
+      (v) => v * (grade.saturation / 100) * TINT_REACH,
     ),
-    light: (grade.luminance / 100) * LIGHT_REACH * 255,
+    light: (grade.luminance / 100) * LIGHT_REACH,
+  }));
+}
+
+export function colorGrading(
+  data: Uint8ClampedArray,
+  grading: ColorGrading,
+): void {
+  if (isNeutralGrading(grading)) return;
+  const ranges = gradeRanges(grading).map(({ tint, light }) => ({
+    tint: tint.map((v) => v * 255),
+    light: light * 255,
   }));
   for (let i = 0; i < data.length; i += 4) {
     const l =

@@ -20,7 +20,9 @@ fn hsl_of(c: vec3f) -> vec3f {
   let d = most - least;
   let l = (most + least) / 2.0;
   if (d == 0.0) { return vec3f(0.0, 0.0, l); }
-  let s = select(d / (most + least), d / (2.0 - most - least), l > 0.5);
+  let room = select(most + least, 2.0 - most - least, l > 0.5);
+  // Never 0 in 0–1; past it HSL has no saturation to give.
+  let s = select(d / room, 0.0, room == 0.0);
   var h: f32;
   if (most == c.r) {
     h = (c.g - c.b) / d + select(0.0, 6.0, c.g < c.b);

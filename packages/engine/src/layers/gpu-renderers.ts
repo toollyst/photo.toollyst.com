@@ -5,14 +5,18 @@ import { gpuBalance } from './balance/gpu';
 import { gpuBlackWhite } from './black-white/gpu';
 import { gpuCalibration } from './calibration/gpu';
 import { gpuChannelMixer } from './channel-mixer/gpu';
+import { gpuColorBalance } from './color-balance/gpu';
+import { gpuColorGrading } from './color-grading/gpu';
 import { gpuCurve } from './curve/gpu';
 import { gpuDuotone } from './duotone/gpu';
 import { gpuEqualize } from './equalize/gpu';
 import { gpuExposure } from './exposure/gpu';
 import { gpuGradientMap } from './gradient-map/gpu';
 import { gpuLevels } from './levels/gpu';
+import { gpuMixer } from './mixer/gpu';
 import { gpuPhotoFilter } from './photo-filter/gpu';
 import { gpuPosterize } from './posterize/gpu';
+import { gpuSelectiveColor } from './selective-color/gpu';
 import { gpuThreshold } from './threshold/gpu';
 
 /*
@@ -26,13 +30,17 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'black-white': gpuBlackWhite as GpuRenderer<PropSchema>,
     calibration: gpuCalibration as GpuRenderer<PropSchema>,
     'channel-mixer': gpuChannelMixer as GpuRenderer<PropSchema>,
+    'color-balance': gpuColorBalance as GpuRenderer<PropSchema>,
+    'color-grading': gpuColorGrading as GpuRenderer<PropSchema>,
     curve: gpuCurve as GpuRenderer<PropSchema>,
     duotone: gpuDuotone as GpuRenderer<PropSchema>,
     equalize: gpuEqualize as GpuRenderer<PropSchema>,
     exposure: gpuExposure as GpuRenderer<PropSchema>,
     'gradient-map': gpuGradientMap as GpuRenderer<PropSchema>,
     levels: gpuLevels as GpuRenderer<PropSchema>,
+    mixer: gpuMixer as GpuRenderer<PropSchema>,
     'photo-filter': gpuPhotoFilter as GpuRenderer<PropSchema>,
     posterize: gpuPosterize as GpuRenderer<PropSchema>,
+    'selective-color': gpuSelectiveColor as GpuRenderer<PropSchema>,
     threshold: gpuThreshold as GpuRenderer<PropSchema>,
   };

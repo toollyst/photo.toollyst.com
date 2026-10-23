@@ -1,42 +1,21 @@
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
-import { MIXER_BANDS, mixer } from './spec';
+import { bandsAt, isNeutralMixer } from './bands';
+import type { mixer } from './spec';
 
 /** Steps around the color wheel the band tables are sampled at. */
 const BINS = 720;
-/** How far a hue slider at ±100 turns its color, in degrees. */
-const MAX_TURN = 30;
-/** How much a luminance slider at ±100 changes brightness. */
-const MAX_LIGHT = 0.6;
 
-type Props = Parameters<LayerRenderer<typeof mixer.props>>[1];
-
-/**
- * Hue turn (0–1 of the wheel), saturation and luminance change for each hue.
- * Between two band centers the settings blend smoothly, so no edge shows
- * where one band ends.
- */
-function bandTables(props: Props) {
+/** Hue turn (0–1 of the wheel), saturation and luminance change for each bin of hue. */
+function bandTables(props: Parameters<LayerRenderer<typeof mixer.props>>[1]) {
   const turn = new Float32Array(BINS);
   const saturate = new Float32Array(BINS);
   const light = new Float32Array(BINS);
-  const count = MIXER_BANDS.length;
   for (let bin = 0; bin < BINS; bin++) {
-    const hue = (bin / BINS) * 360;
-    let i = count - 1;
-    while (i > 0 && MIXER_BANDS[i].hue > hue) i--;
-    const from = MIXER_BANDS[i];
-    const to = MIXER_BANDS[(i + 1) % count];
-    const span = (to.hue - from.hue + 360) % 360;
-    const t = ((hue - from.hue + 360) % 360) / span;
-    const w = t * t * (3 - 2 * t);
-    const mix = (channel: 'Hue' | 'Saturation' | 'Luminance') =>
-      (props[`${from.id}${channel}`] * (1 - w) +
-        props[`${to.id}${channel}`] * w) /
-      100;
-    turn[bin] = (mix('Hue') * MAX_TURN) / 360;
-    saturate[bin] = mix('Saturation');
-    light[bin] = mix('Luminance') * MAX_LIGHT;
+    const band = bandsAt(props, (bin / BINS) * 360);
+    turn[bin] = band.turn;
+    saturate[bin] = band.saturate;
+    light[bin] = band.light;
   }
   return { turn, saturate, light };
 }
@@ -56,8 +35,7 @@ export const renderMixer: LayerRenderer<typeof mixer.props> = (
   input,
   props,
 ) => {
-  const keys = Object.keys(mixer.props) as (keyof typeof mixer.props)[];
-  if (keys.every((key) => !props[key])) return input;
+  if (isNeutralMixer(props)) return input;
 
   const [canvas, context] = createCanvas(input.width, input.height);
   context.drawImage(input, 0, 0);
