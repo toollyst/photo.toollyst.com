@@ -198,7 +198,7 @@ describe('project files', () => {
     ]);
   });
 
-  it('refuse another layout or version, other zips and missing pixels', async () => {
+  it('refuse another layout or version, and other zips', async () => {
     const files = await readZip(await packProject(project()));
     const manifest = JSON.parse(
       (await files.get('project.json')?.text()) ?? '',
@@ -239,8 +239,13 @@ describe('project files', () => {
         await createZip([{ name: 'a.txt', blob: new Blob(['a']) }]),
       ),
     ).rejects.toThrow(/not a project file/);
+  });
+
+  it('pack what pixels there are when some aren’t here (RT-74)', async () => {
     const missing = { ...project(), assets: new Map() };
-    await expect(packProject(missing)).rejects.toThrow(/missing/);
+    const read = await unpackProject(await packProject(missing));
+    expect(read.document).toEqual(DOCUMENT);
+    expect([...read.assets.keys()]).toEqual([]);
   });
 
   it('are named for the photo and known by their name', () => {
