@@ -8,13 +8,15 @@
 #
 # Steps, each skipped when already done, so it is safe to run again:
 #   1. create the public GitHub repository if it doesn't exist
-#   2. commit any changed files and push main
+#   2. list the changed files and refuse junk, files outside the folders the
+#      site reads and photos missing from CREDITS.md (also in a dry run;
+#      scripts/publish-assets-check.mjs), then commit them and push main
 #   3. tag the commit with the next version (v1, v2, …) and push the tag
 #   4. set that tag in packages/editor/src/shared/config/cdn.ts
 #   5. check that jsDelivr serves every file under photo/
 #
 # The assets checkout sits next to this project (../assets); set ASSETS_DIR to
-# use another one. Needs git, gh (logged in) and curl.
+# use another one. Needs git, gh (logged in), curl, perl and node.
 
 set -euo pipefail
 
@@ -38,7 +40,7 @@ fail() {
   exit 1
 }
 
-for tool in git gh curl perl; do
+for tool in git gh curl perl node; do
   command -v "$tool" >/dev/null || fail "Missing $tool."
 done
 [[ -d "$ASSETS_DIR/.git" ]] || fail "No assets checkout at $ASSETS_DIR (set ASSETS_DIR)."
@@ -60,7 +62,12 @@ step '2. Commit and push main'
 changed=false
 if [[ -n "$(git status --porcelain)" ]]; then
   changed=true
-  git status --short
+  # Every file the commit carries, checked first (RT-115): no junk, nothing
+  # outside the folders the site reads, no photo missing from CREDITS.md.
+  echo '  files to publish:'
+  git status --porcelain=v1 -z --untracked-files=all --no-renames |
+    node "$ROOT/scripts/publish-assets-check.mjs" CREDITS.md ||
+    fail 'Nothing was published. Fix the files above, then run this again.'
   run git add -A
   run git commit -m 'chore: update assets'
 else
