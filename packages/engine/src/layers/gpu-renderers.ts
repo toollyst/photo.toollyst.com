@@ -6,6 +6,7 @@ import { gpuBalance } from './balance/gpu';
 import { gpuBlackWhite } from './black-white/gpu';
 import { gpuBlur } from './blur/gpu';
 import { gpuCalibration } from './calibration/gpu';
+import { gpuCanvas } from './canvas/gpu';
 import { gpuChannelMixer } from './channel-mixer/gpu';
 import { gpuColorBalance } from './color-balance/gpu';
 import { gpuColorGrading } from './color-grading/gpu';
@@ -48,6 +49,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'black-white': gpuBlackWhite as GpuRenderer<PropSchema>,
     blur: gpuBlur as GpuRenderer<PropSchema>,
     calibration: gpuCalibration as GpuRenderer<PropSchema>,
+    canvas: gpuCanvas as GpuRenderer<PropSchema>,
     'channel-mixer': gpuChannelMixer as GpuRenderer<PropSchema>,
     'color-balance': gpuColorBalance as GpuRenderer<PropSchema>,
     'color-grading': gpuColorGrading as GpuRenderer<PropSchema>,
