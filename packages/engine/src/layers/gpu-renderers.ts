@@ -13,6 +13,7 @@ import { gpuCurve } from './curve/gpu';
 import { gpuDuotone } from './duotone/gpu';
 import { gpuEqualize } from './equalize/gpu';
 import { gpuExposure } from './exposure/gpu';
+import { gpuGlitch } from './glitch/gpu';
 import { gpuGradientMap } from './gradient-map/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuLevels } from './levels/gpu';
@@ -48,6 +49,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     duotone: gpuDuotone as GpuRenderer<PropSchema>,
     equalize: gpuEqualize as GpuRenderer<PropSchema>,
     exposure: gpuExposure as GpuRenderer<PropSchema>,
+    glitch: gpuGlitch as GpuRenderer<PropSchema>,
     'gradient-map': gpuGradientMap as GpuRenderer<PropSchema>,
     'high-pass': gpuHighPass as GpuRenderer<PropSchema>,
     levels: gpuLevels as GpuRenderer<PropSchema>,
