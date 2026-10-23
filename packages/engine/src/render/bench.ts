@@ -33,6 +33,7 @@ import { fillBytesOf } from '../layers/transform/gpu';
 import { guidedFilter } from '../retouch/guided-filter';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels, setAsset } from './assets';
+import { parityBright } from './bench-bright';
 import { parityColorView } from './bench-color-view';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
 import {
@@ -726,6 +727,28 @@ const EXACT_CHAINS: Record<string, [string, Record<string, unknown>][]> = {
     ['trim', { by: 'clear', top: false, left: false }],
   ],
 };
+
+/**
+ * A layer's defaults with what the bench gives it (`BENCH_GIVEN`) and
+ * `given` over them, as the layer reads them.
+ */
+function defaultsWith(kind: string, given: Record<string, unknown>) {
+  setAsset(BENCH_LUT.id, BENCH_LUT.blob);
+  const spec = getLayerSpec(kind);
+  if (!spec) throw new Error(`Unknown layer "${kind}".`);
+  return normalizeProps(layerSchema(spec), {
+    ...BENCH_GIVEN[kind],
+    ...given,
+  }) as Record<string, unknown>;
+}
+
+/** The tone and color layers past 0–1 (`bench-bright.ts`), at their defaults with each case over them. */
+const parityBrightTones = (width: number, height: number) =>
+  parityBright(width, height, {
+    layer: (kind, given) => gpuLayer(kind, defaultsWith(kind, given)),
+    props: defaultsWith,
+    context: (device) => gpuContext(device),
+  });
 
 /** `benchProps` with `given` over them, as the layer reads them. */
 function propsWith(kind: string, given: Record<string, unknown>) {
@@ -1484,6 +1507,7 @@ const PARTS: Record<
   blend: parityBlend,
   blur: parityBlur,
   'exact-layers': exactLayers,
+  'bright-tones': parityBrightTones,
   style: parityStyle,
   guided: parityGuided,
   kuwahara: parityKuwahara,
