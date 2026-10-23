@@ -38,7 +38,7 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
      - `app/layout.tsx` `<head>`의 Google Fonts `<link>`(preconnect 포함)로 불러옵니다.
      - font-family는 `packages/ui/src/styles/globals.css`의 `@theme inline`에 정의합니다.
      - 폰트를 추가할 때는 같은 URL에 family를 추가하고, 필요한 weight만 요청합니다.
-   - **무거운 코드(WASM, AI 모델, 디코더)는 번들에 넣지 않고 공개 CDN(jsDelivr, Hugging Face)에서 필요할 때 불러옵니다.** 버전이나 커밋을 URL에 고정하고, `import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)`로 불러옵니다. 앱 쪽 URL은 `packages/editor/src/shared/config/cdn.ts`, 엔진 레이어의 URL은 그 레이어 폴더에 둡니다.
+   - **무거운 코드(WASM, AI 모델, 디코더)는 번들에 넣지 않고 공개 CDN(jsDelivr, Hugging Face)에서 필요할 때 불러옵니다.** 버전이나 커밋을 URL에 고정하고, `import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)`로 불러옵니다. 앱 쪽 URL은 `packages/editor/src/shared/config/cdn.ts`, 엔진 레이어의 URL은 그 레이어 폴더에 둡니다. `fetch`로 받는 CDN 파일(모델, 사전, vtracer, 하이픈, 렌즈, pdf.js 워커)은 읽는 곳이 SHA-256을 확인합니다. 예외는 글자를 윤곽으로 만들 때의 Fontsource 글꼴 하나입니다: 어떤 Google 글꼴이든 고를 수 있어 파일(가족 × 굵기 × 기울임 × 글자 범위)을 미리 적을 수 없고, 코드가 아니라 opentype.js가 읽는 데이터라서, 버전을 고정한 그 패키지 폴더의 파일만 받습니다(`parseFaceRules`, RT-54).
    - **우리 이미지(공유 이미지 등)는 공개 저장소 `toollyst/assets`에 올리고 jsDelivr(`cdnConfig.assets`, 태그 고정)로 불러옵니다.** 이 저장소는 프로젝트 옆 `../assets`에 체크아웃합니다. 파일을 바꾸거나 추가한 뒤 `pnpm assets:publish`를 실행하면 저장소 생성, 커밋과 push, 다음 태그(`v2`…), `cdnConfig.assets`의 태그 변경, jsDelivr 확인까지 한 번에 합니다(`--dry-run`으로 미리 보기). 바뀐 `cdn.ts`는 커밋한 뒤 배포합니다. 사진 출처는 그 저장소의 `CREDITS.md`에 적습니다. 개발 중에는(웹·desktop의 `pnpm dev`) `scripts/assets-server.mjs`가 그 체크아웃을 빈 포트로 서빙하고 `NEXT_PUBLIC_ASSETS_URL`로 넘기고 배포판이 그것을 호스트의 `assets`(`registerHost`)로 에디터에 주므로, 올리기 전의 파일이 바로 보입니다. 빌드와 배포는 늘 CDN 태그입니다.
 
 ## 아키텍처: FSD (Feature-Sliced Design)
