@@ -283,6 +283,18 @@ describe('outline font files', () => {
     expect(rulesFor(rules, 'Hi λ')).toHaveLength(2);
     expect(parseUnicodeRange('U+4??')).toEqual([[0x400, 0x4ff]]);
   });
+
+  // RT-54: the files can't be pinned by hash (any Google family, each in
+  // many letter ranges), so they come only from the pinned package.
+  it('takes no face from outside the family’s pinned package', () => {
+    const css = `
+@font-face { src: url(https://elsewhere.example/x.woff) format('woff'); }
+@font-face { src: url(../../inter@5.2.0/files/old.woff) format('woff'); }
+@font-face { src: url(./files/ok.woff) format('woff'); }`;
+    expect(parseFaceRules(css, base).map((rule) => rule.url)).toEqual([
+      'https://cdn.jsdelivr.net/npm/@fontsource/inter@5.3.0/files/ok.woff',
+    ]);
+  });
 });
 
 describe('text in SVG', () => {
