@@ -26,8 +26,12 @@ export function startWebDistribution({
     Image,
     useNavigate,
     locales: LOCALES,
-    // `pnpm dev`: the assets checkout (scripts/assets-server.mjs).
-    assets: process.env.NEXT_PUBLIC_ASSETS_URL || undefined,
+    // `pnpm dev`: the assets checkout (scripts/assets-server.mjs). Builds
+    // always use the pinned CDN tag, even if the variable leaks into one.
+    assets:
+      process.env.NODE_ENV === 'development'
+        ? process.env.NEXT_PUBLIC_ASSETS_URL || undefined
+        : undefined,
   });
   setScript(Script);
 }
