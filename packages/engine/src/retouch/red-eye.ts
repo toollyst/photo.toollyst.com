@@ -9,7 +9,8 @@ import { boxBlur } from '../core/box-blur';
  * of its box; it is grown by `pupil`. Red is taken down to the green and
  * blue there, keeping the highlight, then darkened by `darken`; a pet's
  * shine has nothing of the pupil left in it, so it is filled dark, with a
- * catchlight put back when asked. Straight RGBA bytes, changed in place.
+ * catchlight put back when asked. Straight RGBA levels (0–255), changed
+ * in place: bytes, or floats that are not rounded (the GPU engine's).
  * Pure.
  */
 
@@ -46,20 +47,54 @@ function redness(r: number, g: number, b: number): number {
 
 type Box = { x: number; y: number; width: number; height: number };
 
+/** RGBA levels, 0–255: bytes, or floats. */
+type Levels = Uint8ClampedArray | Float32Array;
+
+/** The whole pixels of `area` (pixels) inside a `width` × `height` picture. */
+export function redEyeBounds(width: number, height: number, area: Box): Box {
+  const x = Math.max(0, Math.floor(area.x));
+  const y = Math.max(0, Math.floor(area.y));
+  return {
+    x,
+    y,
+    width: Math.max(0, Math.min(width, Math.ceil(area.x + area.width)) - x),
+    height: Math.max(0, Math.min(height, Math.ceil(area.y + area.height)) - y),
+  };
+}
+
 /** Fixes the red eyes in `area` (pixels); how many it found. */
 export function fixRedEye(
-  data: Uint8ClampedArray,
+  data: Levels,
   width: number,
   height: number,
   area: Box,
+  settings: RedEyeSettings,
+): number {
+  return fixRedEyeIn(
+    data,
+    width,
+    redEyeBounds(width, height, area),
+    Math.min(width, height),
+    settings,
+  );
+}
+
+/**
+ * Fixes the red eyes in `bounds` (whole pixels) of `data`, rows `width`
+ * pixels long; `shortSide` is the whole picture's, which a pupil is
+ * small next to. `data` may hold the area alone (`bounds` at 0, 0).
+ */
+export function fixRedEyeIn(
+  data: Levels,
+  width: number,
+  bounds: Box,
+  shortSide: number,
   { pupil, darken, kind = 'red', catchlight = false }: RedEyeSettings,
 ): number {
-  const x0 = Math.max(0, Math.floor(area.x));
-  const y0 = Math.max(0, Math.floor(area.y));
-  const x1 = Math.min(width, Math.ceil(area.x + area.width));
-  const y1 = Math.min(height, Math.ceil(area.y + area.height));
-  const w = x1 - x0;
-  const h = y1 - y0;
+  const x0 = bounds.x;
+  const y0 = bounds.y;
+  const w = bounds.width;
+  const h = bounds.height;
   if (w < 2 || h < 2) return 0;
   const pet = kind === 'pet';
   let spotness = redness;
@@ -89,7 +124,6 @@ export function fixRedEye(
   const keep = new Float32Array(w * h);
   const stack: number[] = [];
   let found = 0;
-  const shortSide = Math.min(width, height);
   for (let start = 0; start < w * h; start++) {
     if (red[start] < 0.35 || label[start] >= 0) continue;
     const patch: number[] = [];

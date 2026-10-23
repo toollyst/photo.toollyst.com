@@ -177,16 +177,45 @@ const wholeOf = (picture: Picture): PictureBox => ({
   height: picture.height,
 });
 
-/** The picture's RGBA floats, row by row, as it holds them. */
+/** The picture's RGBA floats in `box` (all of it by default), row by row, as it holds them. */
 export async function floatsOf(
   device: GPUDevice,
   picture: Picture,
+  box: PictureBox = wholeOf(picture),
 ): Promise<Float32Array> {
-  const floats = new Float32Array(picture.width * picture.height * 4);
-  await readRows(device, picture, wholeOf(picture), (row, y) =>
+  const floats = new Float32Array(box.width * box.height * 4);
+  await readRows(device, picture, box, (row, y) =>
     floats.set(row, y * row.length),
   );
   return floats;
+}
+
+/**
+ * A copy of `picture` with `box` of it replaced by RGBA floats (row by
+ * row, straight alpha, `box`'s size): a part worked out on the CPU put
+ * back. A new picture; `picture` is left to the caller.
+ */
+export function withPart(
+  device: GPUDevice,
+  picture: Picture,
+  box: PictureBox,
+  data: Float32Array,
+): Picture {
+  const out = newPicture(device, picture.width, picture.height);
+  const encoder = device.createCommandEncoder({ label: 'with part' });
+  encoder.copyTextureToTexture(
+    { texture: picture.texture },
+    { texture: out.texture },
+    [picture.width, picture.height],
+  );
+  device.queue.submit([encoder.finish()]);
+  device.queue.writeTexture(
+    { texture: out.texture, origin: [box.x, box.y] },
+    data,
+    { bytesPerRow: box.width * BYTES_PER_PIXEL, rowsPerImage: box.height },
+    [box.width, box.height],
+  );
+  return out;
 }
 
 /**
