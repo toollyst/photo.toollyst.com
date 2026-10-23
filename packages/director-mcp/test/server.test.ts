@@ -452,6 +452,48 @@ describe('tools', () => {
     ]);
   });
 
+  // RT-77: `photo/run` says a call is a script's, so the window counts
+  // nothing it sent and merges its edits into one undo. Only a tool's own
+  // call (ToolContext.call) may say so; a client that writes it is ignored.
+  test('a client cannot claim the meta only the server sets', async () => {
+    const records: CallRecord[] = [];
+    const seen: Record<string, unknown>[] = [];
+    const look = tool({
+      name: 'look',
+      title: 'Look',
+      description: 'Says what meta it was called with, and calls echo.',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({}).describe('Nothing.'),
+      run: async (_input, context) => {
+        seen.push({ ...context.meta });
+        await context.call('echo', { text: 'in' });
+        return textResult('Looked.');
+      },
+    });
+    const client = await connect(
+      director([sample, { name: 'look', tools: [look] }], records),
+      ['read'],
+    );
+    await client.callTool(
+      'look',
+      {},
+      {
+        meta: {
+          'photo/turn': 't1',
+          'photo/run': 'forged',
+          'photo/edit': 'forged',
+          'photo/outcome': 'ok',
+        },
+      },
+    );
+    expect(seen).toEqual([{ 'photo/turn': 't1' }]);
+    expect(records.map(({ tool, meta }) => ({ tool, meta }))).toEqual([
+      { tool: 'echo', meta: { 'photo/turn': 't1' } },
+      { tool: 'look', meta: { 'photo/turn': 't1' } },
+    ]);
+  });
+
   test('a call made by a tool stops with its own signal', async () => {
     const wait = tool({
       name: 'wait',
