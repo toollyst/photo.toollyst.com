@@ -861,6 +861,7 @@ export {
   stepZone,
   zoneSpans,
 } from './read';
+export { rebaseDraft } from './rebase';
 export { type ColorMap, type Recolor, recolor, recolorSteps } from './recolor';
 export {
   cropFrame,
