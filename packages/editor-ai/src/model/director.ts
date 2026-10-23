@@ -473,8 +473,14 @@ const documentDeps: DocumentDeps = {
     return done;
   },
   snapshots: (_context, photoId) => photoSnapshots(photoId),
-  saveSnapshots(_context, photoId, snapshots) {
+  saveSnapshots(context, photoId, snapshots) {
     keepPhotoSnapshots(photoId, snapshots);
+    toast.add({
+      title: `${context.caller.client.name} changed the snapshots`,
+      description: shortenMiddle(
+        usePhotoStore.getState().photos[photoId]?.name ?? '',
+      ),
+    });
   },
   async virtualCopy(context, id) {
     const open = Boolean(usePhotoStore.getState().photos[id]);

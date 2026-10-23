@@ -694,7 +694,7 @@ export function libraryTools(
       name: 'snapshots',
       title: 'Snapshots of a photo',
       description:
-        'A photo’s snapshots, as Lightroom’s: its layers kept under a name to go back to. "list"; "take" one now (named "Snapshot N" unless a name is given); "restore" goes back to one as an edit (one undo; proposed when changes are proposed); "paint" is Photoshop’s History Brush: `strokes` paint back the picture as it was in one (or, with no snapshotId, as opened) on a layer on top, returning its stepId; "rename"; "remove". Returns the snapshots.',
+        'A photo’s snapshots, as Lightroom’s: its layers kept under a name to go back to. "list"; "take" one now (named "Snapshot N" unless a name is given); "restore" goes back to one as an edit (one undo; proposed when changes are proposed); "paint" is Photoshop’s History Brush: `strokes` paint back the picture as it was in one (or, with no snapshotId, as opened) on a layer on top, returning its stepId; "rename" and "remove" (direct changes only). Returns the snapshots.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -785,6 +785,12 @@ export function libraryTools(
             (now) => restoreSnapshot(now, snapshot),
             () => ({ snapshotId: snapshot.id }),
             { unchanged: 'The layers are the snapshot’s already.' },
+          );
+        }
+        // Renaming or removing one is at once, with no undo.
+        if (!context.caller.scopes.includes('write')) {
+          throw new Error(
+            `To ${action} a snapshot takes permission to make changes directly; suggest it to the person instead.`,
           );
         }
         if (action === 'rename' && !name)
