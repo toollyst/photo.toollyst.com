@@ -9,7 +9,9 @@ import type { hue } from './spec';
  * colorize), its lightness moved toward white or black, in floats. A
  * saturation pushed past HSL's 1 is kept (a color past sRGB, in extended
  * sRGB), so lowering it again brings the color back; the 8-bit renderer
- * clips it there.
+ * clips it there. Past black and white HSL keeps its chroma, so no color
+ * is lost or flipped, and raising Lightness never lowers light past white
+ * (`color.ts`'s `hueColor`, RT-136).
  */
 
 const HUE: PixelPass = {
@@ -18,16 +20,21 @@ const HUE: PixelPass = {
   code: /* wgsl */ `
 ${WGSL_HSL}
 fn pixel(color: vec4f) -> vec4f {
-  var hsl = hsl_of(color.rgb);
+  var hcl = hcl_of(color.rgb);
   if (values.shifting == 1.0) {
-    hsl.x = fract(hsl.x + values.turn + 1.0);
-    hsl.y = hsl.y * values.saturate;
+    hcl.x = fract(hcl.x + values.turn + 1.0);
+    hcl.y = hcl.y * values.saturate;
   } else {
-    hsl = vec3f(values.tint, values.strength, hsl.z);
+    hcl = vec3f(values.tint, values.strength * room_at(hcl.z), hcl.z);
   }
-  let l = hsl.z;
-  hsl.z = select(l * (1.0 + values.light), l + (1.0 - l) * values.light, values.light >= 0.0);
-  return vec4f(rgb_of_hsl(hsl), color.a);
+  let c = rgb_of_hcl(hcl);
+  let light = values.light;
+  if (light == 0.0) { return vec4f(c, color.a); }
+  let l = hcl.z;
+  let to = select(l * (1.0 + light), l + (1.0 - l) * light, light > 0.0);
+  let moved = rgb_of_hcl(vec3f(hcl.x, chroma_at(hcl.y, l, to, 1.0 - abs(light)), to));
+  // Raising Lightness never lowers a value, lowering it never raises one.
+  return vec4f(select(min(moved, c), max(moved, c), light > 0.0), color.a);
 }
 `,
 };

@@ -29,15 +29,15 @@ fn pixel(color: vec4f) -> vec4f {
   let t = saturate((d - 0.02) / 0.2);
   let colorful = t * t * (3.0 - 2.0 * t);
   if (colorful == 0.0) { return color; }
-  let hsl = hsl_of(c);
-  let turned = curve_at(hsl.x, 0u, ${N}u) * colorful;
+  let hcl = hcl_of(c);
+  let turned = curve_at(hcl.x, 0u, ${N}u) * colorful;
   var n = c;
-  if (turned != 0.0) { n = rgb_of_hsl(vec3f(hsl.x + turned, hsl.y, hsl.z)); }
+  if (turned != 0.0) { n = rgb_of_hcl(vec3f(hcl.x + turned, hcl.y, hcl.z)); }
   // Saturation scales the distance from gray, so faint tints stay faint.
   let y = luma_of(n);
-  let chroma = max(0.0, 1.0 + curve_at(hsl.x, ${N}u, ${N}u) * colorful);
+  let chroma = max(0.0, 1.0 + curve_at(hcl.x, ${N}u, ${N}u) * colorful);
   // Brightness changes by scaling, so the new color keeps its hue.
-  let gain = 1.0 + curve_at(hsl.x, ${2 * N}u, ${N}u) * colorful;
+  let gain = 1.0 + curve_at(hcl.x, ${2 * N}u, ${N}u) * colorful;
   return vec4f((y + (n - y) * chroma) * gain, color.a);
 }
 `,
