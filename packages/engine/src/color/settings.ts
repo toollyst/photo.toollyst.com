@@ -9,7 +9,14 @@ import {
 } from './ink';
 import { keptPress, type PressProfile } from './press';
 import { srgbProfile } from './profiles';
-import { type BakedRgb, bakeRgb, colorTransform, readBaked } from './transform';
+import { colorProgram } from './program';
+import {
+  type BakedRgb,
+  bakeRgb,
+  type ConvertOptions,
+  colorTransform,
+  readBaked,
+} from './transform';
 
 /*
  * A document's color management: the press it is separated for (a Custom
@@ -141,34 +148,74 @@ function pressOf(settings: ColorSettings | undefined): ColorProfile {
 export const colorKey = (settings: ColorSettings | undefined) =>
   `${JSON.stringify(resolveColor(settings))}|${pressKey(settings)}`;
 
-function conversions(settings: ColorSettings | undefined): Made {
+/** How a proof converts: to the press as the settings say, then back as the proof shows it. */
+function proofWays(settings: ColorSettings | undefined) {
   const resolved = resolveColor(settings);
+  const there: ConvertOptions = {
+    intent: resolved.intent,
+    blackPoint: resolved.blackPoint,
+  };
+  const back: ConvertOptions = {
+    intent: resolved.proof.paper ? 'absolute' : 'relative',
+    blackPoint: !resolved.proof.ink,
+  };
+  return { there, back };
+}
+
+function conversions(settings: ColorSettings | undefined): Made {
   const key = colorKey(settings);
   let m = made.get(key);
   if (m) return m;
   const press = pressOf(settings);
   const screen = srgbProfile();
-  const toPress = colorTransform(screen, press, {
-    intent: resolved.intent,
-    blackPoint: resolved.blackPoint,
-  });
-  const back = colorTransform(press, screen, {
-    intent: resolved.proof.paper ? 'absolute' : 'relative',
-    blackPoint: !resolved.proof.ink,
-  });
+  const ways = proofWays(settings);
+  const toPress = colorTransform(screen, press, ways.there);
+  const back = colorTransform(press, screen, ways.back);
   m = { toPress, proof: (rgb) => back(toPress(rgb)) };
   made.set(key, m);
   return m;
 }
 
-/** How the picture prints, shown on screen: a table for the LUT layer. */
+/** How the picture prints, shown on screen: a table for the 8-bit LUT layer. */
 export function proofLut(settings?: ColorSettings): LutTable {
   const { proof } = conversions(settings);
   return lutFromFunction((r, g, b) => proof([r, g, b]));
 }
 
+/**
+ * How the picture prints, shown on screen, as the steps the GPU takes for
+ * each pixel (`colorProgram`): the proof's own conversions, read from the
+ * profiles' own tables, nothing worked out into a grid first.
+ */
+export function proofProgram(settings?: ColorSettings): Float32Array {
+  const press = pressOf(settings);
+  const screen = srgbProfile();
+  const ways = proofWays(settings);
+  return colorProgram(3, (steps) => {
+    steps.convert(screen, press, ways.there);
+    steps.convert(press, screen, ways.back);
+  });
+}
+
 /** How far (ΔE) colors this far or more are from what prints count as out of gamut, as Photoshop's warning marks them. */
 export const GAMUT_LIMIT = 4;
+
+/**
+ * How far a color moves (CIELAB ΔE) on its way to the press and back,
+ * colorimetrically, as the steps the GPU takes for each pixel: the warning
+ * marks each pixel by its own distance, so its edge is never smeared.
+ */
+export function distanceProgram(settings?: ColorSettings): Float32Array {
+  const press = pressOf(settings);
+  const screen = srgbProfile();
+  return colorProgram(1, (steps) => {
+    steps.toPcs(screen, 'relative');
+    steps.saveLab();
+    steps.fromPcs(press, 'relative');
+    steps.toPcs(press, 'relative');
+    steps.distance();
+  });
+}
 
 /** How far a color moves (CIELAB ΔE) on its way to the press and back, colorimetrically. */
 function distanceTable(settings: ColorSettings | undefined): BakedRgb {

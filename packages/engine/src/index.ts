@@ -98,6 +98,11 @@ export {
   colorTransform,
 } from './color/transform';
 export {
+  COLOR_VIEW_FILE_TYPE,
+  type ColorShow,
+  colorViewAsset,
+} from './color/view';
+export {
   type Affine,
   applyAffine,
   invertAffine,

@@ -218,7 +218,7 @@ export function runPipe(pipe: Pipe, input: ArrayLike<number>): number[] {
 }
 
 /** XYZ as 16-bit tables code it: 1 + 32767/32768 at the top. */
-const XYZ_TOP = 65535 / 32768;
+export const XYZ_TOP = 65535 / 32768;
 
 /** PCS XYZ from a pipe's 0–1 PCS side. */
 export function pcsOfCoded(
@@ -252,7 +252,7 @@ export function codedOfPcs(
 }
 
 /** The table for an intent: ICC's fallbacks when a profile has only some. */
-function tableFor(
+export function tableFor(
   spec: ProfileSpec,
   direction: 'A2B' | 'B2A',
   intent: Intent,
