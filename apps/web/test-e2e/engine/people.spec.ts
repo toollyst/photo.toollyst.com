@@ -1,8 +1,8 @@
-import { type KeptFile, keptItem } from '@photo/engine/testing';
+import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import { expect, stubFaceModel, test } from '../fixtures';
-import { call, newCanvas, start } from './agent';
+import { call, keepModels, newCanvas, start } from './agent';
 
 /*
  * Lightroom's People view, as an agent uses it: faces found in the open
@@ -13,31 +13,6 @@ import { call, newCanvas, start } from './agent';
  * in the middle, and a face's vector is the mean color of the square it is
  * set in, so photos of one color are one person.
  */
-
-/** Puts model files where the editor keeps models (OPFS), as ai-masks.spec does. */
-async function keepModels(page: Page, files: KeptFile[]) {
-  await page.addInitScript((files) => {
-    void (async () => {
-      for (const { path, bytes, model } of files) {
-        let folder = await navigator.storage.getDirectory();
-        for (const name of path.slice(0, -1)) {
-          folder = await folder.getDirectoryHandle(name, { create: true });
-        }
-        const file = await folder.getFileHandle(path[path.length - 1], {
-          create: true,
-        });
-        const writable = await file.createWritable();
-        await writable.truncate(bytes);
-        await writable.write({
-          type: 'write',
-          position: 0,
-          data: new TextEncoder().encode(model),
-        });
-        await writable.close();
-      }
-    })();
-  }, files);
-}
 
 /** ONNX Runtime Web with the face recognition model: a face's mean color as its vector. */
 async function standInRecognition(page: Page) {
