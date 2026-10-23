@@ -40,6 +40,7 @@ import { gpuLightWrap } from './light-wrap/gpu';
 import { gpuLighting } from './lighting/gpu';
 import { gpuLiquify } from './liquify/gpu';
 import { gpuLut } from './lut/gpu';
+import { gpuMedian } from './median/gpu';
 import { gpuMirror } from './mirror/gpu';
 import { gpuMixer } from './mixer/gpu';
 import { gpuNoiseReduction } from './noise-reduction/gpu';
@@ -115,6 +116,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'light-wrap': gpuLightWrap as GpuRenderer<PropSchema>,
     lighting: gpuLighting as GpuRenderer<PropSchema>,
     lut: gpuLut as GpuRenderer<PropSchema>,
+    median: gpuMedian as GpuRenderer<PropSchema>,
     mirror: gpuMirror as GpuRenderer<PropSchema>,
     mixer: gpuMixer as GpuRenderer<PropSchema>,
     'noise-reduction': gpuNoiseReduction as GpuRenderer<PropSchema>,

@@ -235,7 +235,7 @@ export function dustAndScratches(
 }
 
 /** Edges stronger than this (Sobel on brightness, 0–255 a step) stay sharp in Despeckle. */
-const SPECKLE_EDGE = 40;
+export const SPECKLE_EDGE = 40;
 
 /**
  * Photoshop's Despeckle: finds the edges (where brightness changes
