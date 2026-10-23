@@ -36,7 +36,18 @@ function sameBytes(a: ArrayBufferView, b: ArrayBufferView): boolean {
   return true;
 }
 
-function shareArray(next: unknown[], previous: unknown): unknown[] {
+/**
+ * Parts already copied in this pass of copies (`share`'s `checked`): one
+ * edit's copy of the photo before it and after it reach the same parts,
+ * and nothing changes them in between, so the second finds them at once.
+ */
+type Checked = WeakSet<object> | undefined;
+
+function shareArray(
+  next: unknown[],
+  previous: unknown,
+  checked: Checked,
+): unknown[] {
   const before = Array.isArray(previous) ? previous : [];
   let byId: Map<string | undefined, unknown> | undefined;
   let same = before.length === next.length;
@@ -55,7 +66,7 @@ function shareArray(next: unknown[], previous: unknown): unknown[] {
       byId ??= new Map(before.map((each) => [idOf(each), each]));
       match = byId.get(id);
     }
-    const copy = share(item, match);
+    const copy = share(item, match, checked);
     if (copy !== before[i]) same = false;
     out[i] = copy;
   }
@@ -65,6 +76,7 @@ function shareArray(next: unknown[], previous: unknown): unknown[] {
 function shareObject(
   next: Record<string, unknown>,
   previous: unknown,
+  checked: Checked,
 ): Record<string, unknown> {
   const before =
     typeof previous === 'object' &&
@@ -78,7 +90,7 @@ function shareObject(
   const out: Record<string, unknown> = {};
   for (const key of keys) {
     const had = before && Object.hasOwn(before, key);
-    const copy = share(next[key], had ? before[key] : undefined);
+    const copy = share(next[key], had ? before[key] : undefined, checked);
     if (!had || copy !== before[key]) same = false;
     out[key] = copy;
   }
@@ -89,24 +101,28 @@ function shareObject(
  * A deep copy of `next`, as `structuredClone` makes it, except that every
  * part equal to the same part of `previous` (an earlier copy), or to the
  * copy last made of that part, is that copy itself. All of `previous` when
- * nothing differs.
+ * nothing differs. Copies made with the same `checked` trust each other's
+ * work: a part copied once is that copy again, unchecked (for copies made
+ * one after another, with nothing changing the parts in between).
  */
-export function share<T>(next: T, previous: unknown): T {
+export function share<T>(next: T, previous: unknown, checked?: Checked): T {
   if (typeof next !== 'object' || next === null) {
     return (Object.is(next, previous) ? previous : next) as T;
   }
-  const copy = copyOf(next, copies.get(next) ?? previous);
+  if (checked?.has(next)) return copies.get(next) as T;
+  const copy = copyOf(next, copies.get(next) ?? previous, checked);
   copies.set(next, copy);
+  checked?.add(next);
   return copy as T;
 }
 
-function copyOf(next: object, previous: unknown): unknown {
-  if (Array.isArray(next)) return shareArray(next, previous);
+function copyOf(next: object, previous: unknown, checked: Checked): unknown {
+  if (Array.isArray(next)) return shareArray(next, previous, checked);
   if (ArrayBuffer.isView(next)) {
     return ArrayBuffer.isView(previous) && sameBytes(next, previous)
       ? previous
       : structuredClone(next);
   }
-  if (isPlain(next)) return shareObject(next, previous);
+  if (isPlain(next)) return shareObject(next, previous, checked);
   return structuredClone(next);
 }

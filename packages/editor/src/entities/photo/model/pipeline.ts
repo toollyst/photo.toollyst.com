@@ -1,4 +1,4 @@
-import { jobsOf, stepRefs } from '@photo/doc';
+import { jobsOf, type Step, stepRefs } from '@photo/doc';
 import { type OutputReport, renderEngine } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
@@ -6,7 +6,7 @@ import { createImageAsset } from '../../../shared/lib/image';
 import { stepSummary } from '../lib/step-summary';
 
 import { usePhotoStore } from './store';
-import type { TileAsset } from './types';
+import type { StepResult, TileAsset } from './types';
 
 /*
  * Sends a photo's steps to the render worker and keeps the store in step with
@@ -22,6 +22,68 @@ const settles = new Map<string, number>();
 const causes = new Map<string, Set<string>>();
 
 const UNAVAILABLE = msg('This tool is not available.');
+
+/**
+ * Step results come in one by one, every step of a run: they go into the
+ * store together, at most this often, so a document of thousands of layers
+ * changes the store a few times a run, not once a layer.
+ */
+const RESULTS_EVERY_MS = 50;
+
+type Pending = {
+  steps: Record<string, StepResult>;
+  /** Steps whose full-size result is in: their previews go. */
+  previews: Set<string>;
+  timer: ReturnType<typeof setTimeout>;
+};
+const pending = new Map<string, Pending>();
+
+/** Puts the photo's waiting results in the store. */
+function flushResults(photoId: string) {
+  const waiting = pending.get(photoId);
+  if (!waiting) return;
+  clearTimeout(waiting.timer);
+  pending.delete(photoId);
+  usePhotoStore
+    .getState()
+    .setStepResults(photoId, waiting.steps, [...waiting.previews]);
+}
+
+/** Forgets the photo's waiting results (a newer run replaces them). */
+function dropResults(photoId: string) {
+  const waiting = pending.get(photoId);
+  if (!waiting) return;
+  clearTimeout(waiting.timer);
+  pending.delete(photoId);
+  for (const result of Object.values(waiting.steps)) {
+    URL.revokeObjectURL(result.thumbUrl);
+  }
+}
+
+function waitingFor(photoId: string): Pending {
+  let waiting = pending.get(photoId);
+  if (!waiting) {
+    waiting = {
+      steps: {},
+      previews: new Set(),
+      timer: setTimeout(() => flushResults(photoId), RESULTS_EVERY_MS),
+    };
+    pending.set(photoId, waiting);
+  }
+  return waiting;
+}
+
+/** A photo's steps by id, made once per steps list: the worker reports every step of a run. */
+const stepsById = new WeakMap<Step[], Map<string, Step>>();
+const stepById = (steps: Step[] | undefined, id: string) => {
+  if (!steps) return undefined;
+  let byId = stepsById.get(steps);
+  if (!byId) {
+    byId = new Map(steps.map((step) => [step.id, step]));
+    stepsById.set(steps, byId);
+  }
+  return byId.get(id);
+};
 
 export function schedulePipeline(
   photoId: string,
@@ -69,6 +131,7 @@ export function cancelPipeline(photoId: string) {
   runs.delete(photoId);
   causes.delete(photoId);
   settles.delete(photoId);
+  dropResults(photoId);
   renderEngine.close(photoId);
 }
 
@@ -78,6 +141,8 @@ async function run(photoId: string) {
   if (!photo) return;
   const token = (runs.get(photoId) ?? 0) + 1;
   runs.set(photoId, token);
+  // What the last run reported is in before this one starts.
+  flushResults(photoId);
   const current = () => runs.get(photoId) === token;
 
   const via = causes.get(photoId) ?? new Set<string>();
@@ -111,14 +176,15 @@ async function run(photoId: string) {
         },
         onStep: (report) => {
           if (!current()) return;
+          const waiting = waitingFor(photoId);
           if (store().results[photoId]?.previews?.[report.stepId]) {
-            store().setStepPreview(photoId, report.stepId, null);
+            waiting.previews.add(report.stepId);
           }
-          const step = store().photos[photoId]?.steps.find(
-            (s) => s.id === report.stepId,
-          );
+          const step = stepById(store().photos[photoId]?.steps, report.stepId);
           const tool = step ? getTool(step.toolId) : undefined;
-          const previous = store().results[photoId]?.steps[report.stepId];
+          const queued = waiting.steps[report.stepId];
+          const previous =
+            queued ?? store().results[photoId]?.steps[report.stepId];
           const summary =
             step && tool
               ? stepSummary(tool, step, (id) => id in store().photos, translate)
@@ -129,7 +195,8 @@ async function run(photoId: string) {
           ) {
             return;
           }
-          store().setStepResult(photoId, report.stepId, {
+          if (queued) URL.revokeObjectURL(queued.thumbUrl);
+          waiting.steps[report.stepId] = {
             width: report.width,
             height: report.height,
             thumbUrl: URL.createObjectURL(report.thumb),
@@ -137,7 +204,7 @@ async function run(photoId: string) {
             summary,
             error: tool ? report.error : translate(UNAVAILABLE),
             chain: report.chain,
-          });
+          };
         },
         onOutput: (report) => {
           output = report;
@@ -148,7 +215,9 @@ async function run(photoId: string) {
       },
       { settle },
     );
+    // A newer run flushed what this one reported, and waits with its own.
     if (result === 'stale' || !current()) return;
+    flushResults(photoId);
     const report = output as OutputReport | null;
     const asset =
       report?.blob && report.thumb
@@ -181,6 +250,7 @@ async function run(photoId: string) {
     }
   } catch (error) {
     if (!current()) return;
+    flushResults(photoId);
     store().setOutputNote(
       photoId,
       error instanceof Error
