@@ -20,6 +20,7 @@ import {
   GENERATOR_MODELS,
   menuAccelerators,
   runtimeFor,
+  windowKey,
 } from '@photo/platform-desktop/main';
 import {
   app,
@@ -486,20 +487,21 @@ function buildMenu(chooseFiles: () => void) {
             ]),
       ],
     },
-    // Back and Forward through what the studio showed, as a browser's.
+    // Back and Forward through what the studio showed, as a browser's. Their
+    // keys (⌘← ⌘→) are a text field's too: the window takes them outside one.
     {
       label: 'Go',
       submenu: [
         {
           id: 'back',
           label: 'Back',
-          accelerator: menuKeys.back,
+          ...windowKey(menuKeys.back, process.platform),
           click: () => main?.webContents.send(CHANNELS.menuCommand, 'back'),
         },
         {
           id: 'forward',
           label: 'Forward',
-          accelerator: menuKeys.forward,
+          ...windowKey(menuKeys.forward, process.platform),
           click: () => main?.webContents.send(CHANNELS.menuCommand, 'forward'),
         },
       ],

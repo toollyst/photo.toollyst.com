@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { menuAccelerator, menuAccelerators } from '../main/menu-keys';
+import {
+  menuAccelerator,
+  menuAccelerators,
+  windowKey,
+} from '../main/menu-keys';
 
 describe('the menu bar’s keys', () => {
   it('are the keymap’s bindings as accelerators', () => {
@@ -53,5 +57,17 @@ describe('the menu bar’s keys', () => {
       back: 'CommandOrControl+Left',
       forward: 'Shift+CommandOrControl+]',
     });
+  });
+
+  it('show Back and Forward’s key but leave it to the window, so a text field keeps ⌘← (RT-110)', () => {
+    for (const platform of ['win32', 'linux'] as const) {
+      expect(windowKey('CommandOrControl+Left', platform)).toEqual({
+        accelerator: 'CommandOrControl+Left',
+        registerAccelerator: false,
+      });
+    }
+    // A Mac's menu takes every key it shows.
+    expect(windowKey('CommandOrControl+Left', 'darwin')).toEqual({});
+    expect(windowKey(undefined, 'win32')).toEqual({});
   });
 });

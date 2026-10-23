@@ -2,6 +2,7 @@ import type { Platform, Settings } from '@photo/platform';
 import { ImageIcon } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { historyStep } from '../../src/pages/studio/lib/history-keys';
 import {
   bindingOf,
   formatBinding,
@@ -224,6 +225,24 @@ describe('the keymap', () => {
     expect(keyLabel('tool.adjust')).toBeUndefined();
     expect(keyReleases(press(' '), 'view.hand')).toBe(true);
     expect(keyReleases(press('h'), 'view.hand')).toBe(false);
+  });
+
+  it('goes Back and Forward by their keys, but not from a text field (RT-110)', () => {
+    const left = press('ArrowLeft', { meta: true });
+    const right = press('ArrowRight', { meta: true });
+    const free = { typing: false, modal: false };
+    expect(historyStep(left, free)).toBe('back');
+    expect(historyStep(right, free)).toBe('forward');
+    // ⌘← is the line's start in a text field, and a dialog keeps its keys.
+    expect(historyStep(left, { typing: true, modal: false })).toBeNull();
+    expect(historyStep(right, { typing: false, modal: true })).toBeNull();
+    expect(historyStep(press('ArrowLeft'), free)).toBeNull();
+    // The person's own key.
+    setBinding('app.back', ['shift+mod+b']);
+    expect(historyStep(left, free)).toBeNull();
+    expect(historyStep(press('B', { meta: true, shift: true }), free)).toBe(
+      'back',
+    );
   });
 
   it('binds a command again, keeps it, and resets it', () => {

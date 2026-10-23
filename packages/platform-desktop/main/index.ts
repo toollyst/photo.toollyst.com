@@ -41,7 +41,7 @@ export {
   unzip,
 } from './generator';
 export { GENERATOR_MODELS } from './generator-models';
-export { menuAccelerator, menuAccelerators } from './menu-keys';
+export { menuAccelerator, menuAccelerators, windowKey } from './menu-keys';
 
 export function createDiskFiles(root: string): DesktopFiles {
   const base = resolve(root);
