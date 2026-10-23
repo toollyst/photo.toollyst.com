@@ -322,7 +322,7 @@ export function PathHandles({
             <span
               className={cn(
                 'block size-3 border-2 border-brand bg-white shadow-sm ring-brand group-focus-visible:ring-2',
-                point.in || point.out ? 'rounded-full' : 'rounded-[2px]',
+                point.in || point.out ? 'rounded-full' : 'rounded-xs',
               )}
             />
           </button>

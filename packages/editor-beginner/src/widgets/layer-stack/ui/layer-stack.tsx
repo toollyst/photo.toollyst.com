@@ -117,7 +117,7 @@ export function LayerStack({
               >
                 <span
                   className={cn(
-                    'relative size-9 shrink-0 overflow-hidden rounded-[7px] bg-checkerboard',
+                    'relative size-9 shrink-0 overflow-hidden rounded-md bg-checkerboard',
                     row.selected && 'shadow-[0_0_0_1.5px_var(--brand)]',
                     hidden && 'opacity-40',
                   )}

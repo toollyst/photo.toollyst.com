@@ -154,7 +154,7 @@ export function LayerStrip({
               <li
                 key={row.key}
                 aria-current={row.selected || undefined}
-                className="flex h-14 items-center gap-1 rounded-[12px] pr-1 text-sm text-muted-foreground aria-current:bg-accent aria-current:text-foreground"
+                className="flex h-14 items-center gap-1 rounded-(--radius-sheet-row) pr-1 text-sm text-muted-foreground aria-current:bg-accent aria-current:text-foreground"
               >
                 <button
                   type="button"

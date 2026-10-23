@@ -105,7 +105,7 @@ function UnderOrb({ children }: { children: ReactNode }) {
 
 function Heading({ children }: { children: ReactNode }) {
   return (
-    <DialogTitle className="m-0 text-center text-[30px] font-light tracking-[-0.02em]">
+    <DialogTitle className="m-0 text-center text-(length:--text-display) font-light tracking-[-0.02em]">
       {children}
     </DialogTitle>
   );

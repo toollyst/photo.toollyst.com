@@ -41,7 +41,7 @@ export function SettingsDialog() {
     <Dialog open={open} onOpenChange={(next) => !next && closeSettings()}>
       <DialogContent
         showCloseButton={false}
-        className="h-[min(620px,calc(100dvh-2rem))] w-[900px] max-sm:h-[calc(100dvh-2rem)] gap-0 overflow-hidden rounded-[20px] bg-popover/95 p-0 font-studio text-(length:--text-ui) backdrop-blur-xl sm:max-w-[min(900px,calc(100%-2rem))]"
+        className="h-[min(620px,calc(100dvh-2rem))] w-[900px] max-sm:h-[calc(100dvh-2rem)] gap-0 overflow-hidden rounded-(--radius-dialog) bg-popover/95 p-0 font-studio text-(length:--text-ui) backdrop-blur-xl sm:max-w-[min(900px,calc(100%-2rem))]"
       >
         <Tabs
           orientation="vertical"

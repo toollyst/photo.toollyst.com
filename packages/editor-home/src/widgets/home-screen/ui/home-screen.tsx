@@ -251,7 +251,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
             {placeFilled('home-hero') ? (
               <Place name="home-hero" />
             ) : (
-              <h1 className="home-fade m-0 text-center text-[30px] font-light tracking-[-0.02em] [overflow-wrap:anywhere]">
+              <h1 className="home-fade m-0 text-center text-(length:--text-display) font-light tracking-[-0.02em] [overflow-wrap:anywhere]">
                 {t('What are we making?')}
               </h1>
             )}

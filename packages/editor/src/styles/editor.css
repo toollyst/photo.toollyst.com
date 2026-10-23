@@ -49,6 +49,14 @@
   --text-ui: 0.8125rem; /* 13 px: the studio's controls */
   --text-title: 1.0625rem; /* 17 px: a dialog's title */
   --text-headline: 1.375rem; /* 22 px: a big dialog's title */
+  --text-display: 1.875rem; /* 30 px: Home's and the AI's big line */
+  --text-tick: 0.5625rem; /* 9 px: the rulers' numbers */
+  /*
+   * Radii between the theme's steps (lg 10, xl 14, 2xl 18, 3xl 22), used as
+   * `rounded-(--radius-…)` so cn still reads them as radii.
+   */
+  --radius-sheet-row: 0.75rem; /* 12 px: a row in a phone's sheet */
+  --radius-dialog: 1.25rem; /* 20 px: Settings and New canvas */
 }
 
 .dark {

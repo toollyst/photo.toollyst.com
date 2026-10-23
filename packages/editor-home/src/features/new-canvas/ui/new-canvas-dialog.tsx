@@ -57,7 +57,7 @@ function SizeShape({ width, height }: { width: number; height: number }) {
   return (
     <span aria-hidden className="grid size-[30px] shrink-0 place-items-center">
       <span
-        className="rounded-[2px] border-[1.5px] border-muted-foreground"
+        className="rounded-xs border-[1.5px] border-muted-foreground"
         style={{ width: width * scale, height: height * scale }}
       />
     </span>
@@ -299,7 +299,7 @@ export function NewCanvasDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
         showCloseButton={false}
-        className="gap-[22px] rounded-[20px] bg-popover/95 p-[26px] sm:max-w-[720px]"
+        className="gap-[22px] rounded-(--radius-dialog) bg-popover/95 p-[26px] sm:max-w-[720px]"
       >
         <DialogHeader className="flex-row items-baseline gap-3">
           <DialogTitle className="flex-1 text-(length:--text-headline) font-normal tracking-[-0.01em] whitespace-nowrap">
