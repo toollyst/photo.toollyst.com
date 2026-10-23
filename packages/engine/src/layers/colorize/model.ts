@@ -24,11 +24,14 @@ function keyOf(input: Float32Array): string {
 }
 
 /** The model's colors (a, then b) for a picture. */
-export function colorsOf(
-  picture: Pixels,
+export const colorsOf = (picture: Pixels, status: RenderContext['status']) =>
+  colorsOfInput(colorizeInput(picture), status);
+
+/** The model's colors (a, then b) for what it is given (`colorizeInputOf`). */
+export function colorsOfInput(
+  input: Float32Array,
   status: RenderContext['status'],
 ): Promise<Float32Array> {
-  const input = colorizeInput(picture);
   const key = keyOf(input);
   const found = kept.find((each) => each.key === key);
   if (found) return found.ab;

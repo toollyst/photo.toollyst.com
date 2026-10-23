@@ -86,7 +86,7 @@ function luminances({ data, width, height }: Pixels): Float32Array {
  * A plane of `width` × `height` at `side` × `side`: the mean of the pixels
  * each cell covers, or read between pixels when the picture is smaller.
  */
-function squeezed(
+export function squeezed(
   plane: Float32Array,
   width: number,
   height: number,
@@ -160,13 +160,14 @@ function sampled(
  * (0–1), three planes of 512 × 512.
  */
 export function colorizeInput(picture: Pixels): Float32Array {
-  const side = COLORIZE_SIDE;
-  const small = squeezed(
-    luminances(picture),
-    picture.width,
-    picture.height,
-    side,
+  return colorizeInputOf(
+    squeezed(luminances(picture), picture.width, picture.height, COLORIZE_SIDE),
   );
+}
+
+/** What the model is given, from the luminance at 512 × 512 (`squeezed`). */
+export function colorizeInputOf(small: Float32Array): Float32Array {
+  const side = COLORIZE_SIDE;
   const out = new Float32Array(3 * side * side);
   for (let i = 0; i < small.length; i++) {
     const gray = byteOfLinear(small[i]) / 255;
@@ -269,6 +270,101 @@ export const colorizesNothing = (settings: ColorizeSettings) =>
   !settings.yellowBlue;
 
 /**
+ * What colors each pixel, from the luminance at 512 × 512 (`squeezed`)
+ * and the model's colors (`ab`, two planes of 512 × 512, when `auto`): the
+ * model's colors smoothed as asked, the focal points' grid, and the
+ * sliders' saturation and move in a and b. Both engines color through it.
+ */
+export type ColorizeGrids = {
+  /** The model's a and b, two values a cell; null to keep the picture's own. */
+  model: Float32Array | null;
+  focal: { weight: Float32Array; ab: Float32Array } | null;
+  saturation: number;
+  moveA: number;
+  moveB: number;
+};
+
+export function colorizeGrids(
+  small: Float32Array,
+  ab: Float32Array | null,
+  settings: ColorizeSettings,
+  width: number,
+  height: number,
+): ColorizeGrids {
+  const side = COLORIZE_SIDE;
+  const plane = side * side;
+  let model: Float32Array | null = null;
+  if (settings.auto && ab) {
+    model = new Float32Array(2 * plane);
+    for (let i = 0; i < plane; i++) {
+      model[i * 2] = ab[i];
+      model[i * 2 + 1] = ab[plane + i];
+    }
+    boxBlur(model, side, side, (settings.artifacts / 100) * 6, 2);
+  }
+  const light = Float32Array.from(small, lightOf);
+  const focal = focalGrid(settings.points, light, width, height, side);
+  const shift = (amount: number, [a, b]: readonly [number, number]) => [
+    (amount / 50) * SHIFT * a,
+    (amount / 50) * SHIFT * b,
+  ];
+  const red = shift(settings.cyanRed, TOWARD.red);
+  const green = shift(settings.magentaGreen, TOWARD.green);
+  const blue = shift(settings.yellowBlue, TOWARD.blue);
+  return {
+    model,
+    focal,
+    saturation: 1 + settings.saturation / 50,
+    moveA: red[0] + green[0] + blue[0],
+    moveB: red[1] + green[1] + blue[1],
+  };
+}
+
+/**
+ * One pixel colored, into `out`: linear `r`, `g`, `b` in, its luminance
+ * `lum`, at (`gx`, `gy`) on the grids; linear out, unclipped.
+ */
+export function colorizeLinear(
+  r: number,
+  g: number,
+  b: number,
+  lum: number,
+  gx: number,
+  gy: number,
+  grids: ColorizeGrids,
+  out: number[],
+) {
+  const side = COLORIZE_SIDE;
+  const { model, focal } = grids;
+  let a: number;
+  let bb: number;
+  if (model) {
+    a = sampled(model, side, side, gx, gy, 2, 0);
+    bb = sampled(model, side, side, gx, gy, 2, 1);
+  } else {
+    abOf(r, g, b, out);
+    [a, bb] = out;
+  }
+  if (focal) {
+    const w = sampled(focal.weight, side, side, gx, gy);
+    if (w > 0) {
+      a += (sampled(focal.ab, side, side, gx, gy, 2, 0) - a) * w;
+      bb += (sampled(focal.ab, side, side, gx, gy, 2, 1) - bb) * w;
+    }
+  }
+  linearOfLab(
+    lightOf(lum),
+    a * grids.saturation + grids.moveA,
+    bb * grids.saturation + grids.moveB,
+    out,
+  );
+}
+
+/** Where a pixel's center falls on the 512 grids, along a side of `size`. */
+export const gridAt = (at: number, size: number) =>
+  ((at + 0.5) / size) * COLORIZE_SIDE - 0.5;
+
+/**
  * The picture colored: its own lightness, the model's colors (`ab`, two
  * planes of 512 × 512, when `auto`) or its own, the focal points' over
  * them, then the sliders. Alpha as it was.
@@ -279,66 +375,28 @@ export function colorizePixels(
   settings: ColorizeSettings,
 ): Pixels {
   const { width, height, data } = picture;
-  const side = COLORIZE_SIDE;
-  const plane = side * side;
-  // The model's planes, two values a cell, smoothed as asked.
-  let model: Float32Array | null = null;
-  if (settings.auto && ab) {
-    model = new Float32Array(2 * plane);
-    for (let i = 0; i < plane; i++) {
-      model[i * 2] = ab[i];
-      model[i * 2 + 1] = ab[plane + i];
-    }
-    boxBlur(model, side, side, (settings.artifacts / 100) * 6, 2);
-  }
   const lum = luminances(picture);
-  const light = squeezed(lum, width, height, side);
-  for (let i = 0; i < light.length; i++) light[i] = lightOf(light[i]);
-  const focal = focalGrid(settings.points, light, width, height, side);
-  const saturation = 1 + settings.saturation / 50;
-  const shift = (amount: number, [a, b]: readonly [number, number]) => [
-    (amount / 50) * SHIFT * a,
-    (amount / 50) * SHIFT * b,
-  ];
-  const red = shift(settings.cyanRed, TOWARD.red);
-  const green = shift(settings.magentaGreen, TOWARD.green);
-  const blue = shift(settings.yellowBlue, TOWARD.blue);
-  const moveA = red[0] + green[0] + blue[0];
-  const moveB = red[1] + green[1] + blue[1];
-
+  const grids = colorizeGrids(
+    squeezed(lum, width, height, COLORIZE_SIDE),
+    ab,
+    settings,
+    width,
+    height,
+  );
   const out = new Uint8ClampedArray(data.length);
-  const own = [0, 0];
   const rgb = [0, 0, 0];
   for (let y = 0; y < height; y++) {
-    const gy = ((y + 0.5) / height) * side - 0.5;
+    const gy = gridAt(y, height);
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
-      const gx = ((x + 0.5) / width) * side - 0.5;
-      let a: number;
-      let b: number;
-      if (model) {
-        a = sampled(model, side, side, gx, gy, 2, 0);
-        b = sampled(model, side, side, gx, gy, 2, 1);
-      } else {
-        abOf(
-          LINEAR_OF_BYTE[data[i * 4]],
-          LINEAR_OF_BYTE[data[i * 4 + 1]],
-          LINEAR_OF_BYTE[data[i * 4 + 2]],
-          own,
-        );
-        [a, b] = own;
-      }
-      if (focal) {
-        const w = sampled(focal.weight, side, side, gx, gy);
-        if (w > 0) {
-          a += (sampled(focal.ab, side, side, gx, gy, 2, 0) - a) * w;
-          b += (sampled(focal.ab, side, side, gx, gy, 2, 1) - b) * w;
-        }
-      }
-      linearOfLab(
-        lightOf(lum[i]),
-        a * saturation + moveA,
-        b * saturation + moveB,
+      colorizeLinear(
+        LINEAR_OF_BYTE[data[i * 4]],
+        LINEAR_OF_BYTE[data[i * 4 + 1]],
+        LINEAR_OF_BYTE[data[i * 4 + 2]],
+        lum[i],
+        gridAt(x, width),
+        gy,
+        grids,
         rgb,
       );
       out[i * 4] = byteOfLinear(rgb[0]);
