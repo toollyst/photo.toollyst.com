@@ -24,6 +24,8 @@ export type GpuContext = {
    * (`RenderContext.under`).
    */
   under: Picture | null;
+  /** Pixels kept apart from the steps (an asset), decoded (`RenderContext.asset`). */
+  asset?: (assetId: string) => Promise<ImageBitmap | null>;
 };
 
 export type GpuRenderer<S extends PropSchema> = (

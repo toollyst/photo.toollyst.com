@@ -3,6 +3,7 @@ import { boxBlur } from '../core/box-blur';
 import { rgbOfHex } from '../core/color-space';
 import { noiseRamp } from '../core/noise-gradient';
 import { type ColorStop, gradientStops } from '../core/paint-geometry';
+import { type PatternName, patternTile } from '../core/pattern';
 import {
   averageBlur,
   boxBlurPlanes,
@@ -18,9 +19,10 @@ import type { Planes } from '../filters/planes';
 import { gradientLayerField } from '../layers/gradient/field';
 import { noiseGradientOf } from '../layers/noise-gradient';
 import { areaGains, endShift, toneWidth } from '../layers/tone/curves';
+import { patternPlace } from '../style/paint';
 import { exactBlur } from './exact';
 import { CURVE_SAMPLES } from './gpu/tables';
-import { exactGradient, over } from './style-exact';
+import { exactGradient, exactPattern, over } from './style-exact';
 
 /*
  * The layers that read neighbouring pixels, worked out exactly in floats
@@ -400,6 +402,30 @@ const gradient: Picture = (props, source, width, height) => {
 };
 
 /**
+ * Pattern fill (an overlay: the layer alone): its tile read between texels
+ * where the canvas pattern's transform puts each pixel.
+ */
+const pattern: Picture = (props, _source, width, height) => {
+  const side = (Math.min(width, height) * n(props, 'size')) / 100;
+  const tile = patternTile(
+    props.pattern as PatternName,
+    side,
+    String(props.color),
+    String(props.background),
+  );
+  const place = patternPlace(
+    side,
+    n(props, 'angle'),
+    {
+      x: (n(props, 'offsetX') / 100) * side,
+      y: ((n(props, 'offsetY') / 100) * side * tile.height) / tile.width,
+    },
+    tile.width,
+  );
+  return exactPattern(width, height, tile, place).data;
+};
+
+/**
  * The neighbourhood layers' exact results and the settings tried over the
  * bench's. Sharpen's are at Threshold 0: a threshold is a step, so a
  * difference worth a few floats' noise there may flip it.
@@ -450,6 +476,22 @@ export const EXACT_PICTURES: Record<
     picture: gradient,
   },
   halftone: { cases: [{}, { angle: 0, contrast: -40 }], picture: halftone },
+  pattern: {
+    // Opaque patterns: the reference is the layer alone, the 8-bit step
+    // lays it over the input.
+    cases: [
+      {},
+      { pattern: 'dots', angle: 0, offsetX: 0, offsetY: 0 },
+      {
+        pattern: 'waves',
+        angle: 30,
+        size: 7,
+        color: '#d03030',
+        background: '#204080',
+      },
+    ],
+    picture: pattern,
+  },
   pixelate: { cases: [{}, { levels: 0 }], picture: pixelate },
   presence: {
     cases: [{}, { dehaze: 0 }, { texture: 0, clarity: 0 }],
