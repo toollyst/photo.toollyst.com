@@ -265,8 +265,9 @@ const FADE = 0.06;
 const MOST_CELLS = 2048;
 
 /**
- * One grid from the model's two looks, over what the first looked at (its
- * `view`): the `close` look (over `crop`, 0–1 of the image; it may reach
+ * One grid from the model's two looks, over the part of the image the
+ * first looked at (its `view` inside the image: no cells past its edges,
+ * where there is nothing): the `close` look (over `crop`, 0–1 of the image; it may reach
  * past its edges) inside its crop, fading in from its sides that lie
  * inside the image, and the `first` look everywhere else; its cells as
  * fine as the close look's and square in the image's pixels (`image`, its
@@ -279,8 +280,17 @@ export function closerLook(
   crop: Rect,
   image?: Size,
 ): SubjectGrid {
-  const view = first.view ?? WHOLE;
-  // The view's sides in the image's pixels, its longer 1 (or a square).
+  const seenIn = first.view ?? WHOLE;
+  // The grid covers what the first look saw of the image.
+  const left = Math.max(0, seenIn.x);
+  const top = Math.max(0, seenIn.y);
+  const view = {
+    x: left,
+    y: top,
+    width: Math.min(1, seenIn.x + seenIn.width) - left,
+    height: Math.min(1, seenIn.y + seenIn.height) - top,
+  };
+  // Its sides in the image's pixels, its longer 1 (or a square).
   const wide = image ? view.width * image.width : 1;
   const tall = image ? view.height * image.height : 1;
   const across = wide / Math.max(wide, tall);
@@ -291,15 +301,19 @@ export function closerLook(
     (crop.width / view.width) * across,
     (crop.height / view.height) * down,
   );
-  let size = Math.max(first.size, Math.ceil((close.size * across) / seen));
+  // At least as fine as the first look over it.
+  let size = Math.max(
+    Math.ceil((first.size * view.width) / seenIn.width),
+    Math.ceil((close.size * across) / seen),
+  );
   let rows = Math.max(
-    first.rows ?? first.size,
+    Math.ceil(((first.rows ?? first.size) * view.height) / seenIn.height),
     Math.ceil((close.size * down) / seen),
   );
   const fit = MOST_CELLS / Math.sqrt(size * rows);
   if (fit < 1) {
-    size = Math.max(1, Math.round(size * fit));
-    rows = Math.max(1, Math.round(rows * fit));
+    size = Math.max(1, Math.floor(size * fit));
+    rows = Math.max(1, Math.floor(rows * fit));
   }
   const data = new Float32Array(size * rows);
   const open = {
@@ -314,7 +328,11 @@ export function closerLook(
     for (let x = 0; x < size; x++) {
       const u = (x + 0.5) / size;
       const cu = (view.x + u * view.width - crop.x) / crop.width;
-      const base = sampleGrid(first, u, v);
+      const base = sampleGrid(
+        first,
+        (view.x + u * view.width - seenIn.x) / seenIn.width,
+        (view.y + v * view.height - seenIn.y) / seenIn.height,
+      );
       let weight = 0;
       if (cu >= 0 && cu <= 1 && cv >= 0 && cv <= 1) {
         const near = Math.min(

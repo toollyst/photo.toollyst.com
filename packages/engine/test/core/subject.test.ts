@@ -270,12 +270,14 @@ describe('a subject seen in a view of a long picture (RT-36)', () => {
     const crop = { x: 0, y: 0.25, width: 1, height: 0.5 };
     const close = filled(8, (x) => (x < 4 ? 1 : 0));
     const out = closerLook(first, close, crop);
-    expect(out.view).toEqual(view);
-    expect(out.size).toBe(16);
+    // Over the part of the view on the picture: nothing is past its sides.
+    const over = { x: 0, y: 0, width: 1, height: 1 };
+    expect(out.view).toEqual(over);
+    expect(out.size).toBe(8);
     /** The grid at (u, v), 0–1 of the picture. */
     const at = (u: number, v: number) => {
-      const x = Math.floor(((u - view.x) / view.width) * out.size);
-      const y = Math.floor(((v - view.y) / view.height) * out.size);
+      const x = Math.floor(((u - over.x) / over.width) * out.size);
+      const y = Math.floor(((v - over.y) / over.height) * out.size);
       return out.data[y * out.size + x];
     };
     expect(at(0.25, 0.5)).toBeGreaterThan(0.9);
@@ -294,12 +296,33 @@ describe('a subject seen in a view of a long picture (RT-36)', () => {
     const close = filled(320, () => 1);
     const out = closerLook(first, close, crop, image);
     const rows = out.rows ?? out.size;
-    const across = (view.width * image.width) / out.size;
-    const down = (view.height * image.height) / rows;
+    const over = out.view ?? view;
+    const across = (over.width * image.width) / out.size;
+    const down = (over.height * image.height) / rows;
     expect(Math.max(across, down) / Math.min(across, down)).toBeLessThan(1.01);
     // As fine as the closer look's cells (1080 / 320 px), or as many as a
     // grid keeps.
     expect(Math.max(across, down)).toBeLessThan(3.4);
+    expect(out.size * rows).toBeLessThanOrEqual(2048 * 2048);
+  });
+
+  it('spends its cells on the image, not on the view past its edges (RT-36)', () => {
+    // A 1080 × 8100 image seen 4050 × 8100 (three quarters past its sides);
+    // the large model's closer look at 1080 × 540 px of it.
+    const image = { width: 1080, height: 8100 };
+    const view = { x: -1.375, y: 0, width: 3.75, height: 1 };
+    const first = { ...filled(1024, () => 0), view };
+    const crop = { x: 0, y: 0.454, width: 1, height: 540 / 8100 };
+    const close = filled(1024, () => 1);
+    const out = closerLook(first, close, crop, image);
+    const rows = out.rows ?? out.size;
+    const at = out.view ?? view;
+    expect(at.x).toBeGreaterThanOrEqual(0);
+    expect(at.x + at.width).toBeLessThanOrEqual(1);
+    // Fine enough that an 8 px row is several cells tall.
+    const across = (at.width * image.width) / out.size;
+    const down = (at.height * image.height) / rows;
+    expect(Math.max(across, down)).toBeLessThan(1.6);
     expect(out.size * rows).toBeLessThanOrEqual(2048 * 2048);
   });
 });

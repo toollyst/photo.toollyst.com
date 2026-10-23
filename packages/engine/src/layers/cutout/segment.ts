@@ -105,7 +105,11 @@ async function subjectMask(
   const close = await look(part, FULL_RECT);
   part.width = 0;
   const both = closerLook(first, close, closeView, input);
-  return { ...both, data: both.data as Float32Array, view: first.view };
+  return {
+    ...both,
+    data: both.data as Float32Array,
+    view: both.view ?? first.view,
+  };
 }
 
 /** The model runs once per input, whichever layer asks: a cutout or a mask. */
