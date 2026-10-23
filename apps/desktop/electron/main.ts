@@ -7,19 +7,12 @@ import { writeFile } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import type {
-  GenerateRequest,
-  GeneratorModel,
-  WindowPicture,
-} from '@photo/platform';
+import type { WindowPicture } from '@photo/platform';
 import {
   createDiskFiles,
   createDocumentWriter,
-  createGeneratorHost,
   createPhotoKeeper,
-  GENERATOR_MODELS,
   menuAccelerators,
-  runtimeFor,
 } from '@photo/platform-desktop/main';
 import {
   app,
@@ -224,7 +217,6 @@ function handleBridge() {
       }),
     ]),
   );
-  handleGenerator();
   // The window as the person sees it, for an agent that looks.
   handle(
     CHANNELS.captureWindow,
@@ -248,79 +240,6 @@ function handleBridge() {
       };
     },
   );
-}
-
-/**
- * The picture generator: stable-diffusion.cpp and its model in the data
- * folder, its server started when a picture is asked for.
- * PHOTO_DESKTOP_SD_SERVER (tests): a stand-in server script run by the
- * app's own Node in place of the downloaded build.
- */
-const SD_SERVER = testEnv('PHOTO_DESKTOP_SD_SERVER');
-const generator = createGeneratorHost({
-  folder: join(app.getPath('userData'), 'generator'),
-  models: GENERATOR_MODELS,
-  runtime: runtimeFor(),
-  ...(SD_SERVER
-    ? {
-        server: {
-          command: process.execPath,
-          args: [SD_SERVER],
-          env: { ELECTRON_RUN_AS_NODE: '1' },
-        },
-      }
-    : {}),
-});
-app.on('will-quit', () => generator.stop());
-
-function handleGenerator() {
-  const tasks = new Map<number, AbortController>();
-  const run = async <T>(
-    event: Electron.IpcMainInvokeEvent,
-    task: number,
-    work: (
-      onProgress: (done: number, total: number) => void,
-      signal: AbortSignal,
-    ) => Promise<T>,
-  ) => {
-    const stop = new AbortController();
-    tasks.set(task, stop);
-    try {
-      return await work((done, total) => {
-        if (!event.sender.isDestroyed()) {
-          event.sender.send(CHANNELS.generator.progress, task, done, total);
-        }
-      }, stop.signal);
-    } finally {
-      tasks.delete(task);
-    }
-  };
-  handle(CHANNELS.generator.isKept, (_, model: GeneratorModel) =>
-    generator.isKept(model),
-  );
-  handle(
-    CHANNELS.generator.download,
-    (event, task: number, model: GeneratorModel) =>
-      run(event, task, (onProgress, signal) =>
-        generator.download(model, onProgress, signal),
-      ),
-  );
-  handle(CHANNELS.generator.remove, (_, model: GeneratorModel) =>
-    generator.remove(model),
-  );
-  handle(
-    CHANNELS.generator.generate,
-    (event, task: number, request: GenerateRequest) =>
-      run(event, task, (onProgress, signal) =>
-        generator.generate(request, onProgress, signal),
-      ),
-  );
-  listen(CHANNELS.generator.cancel, (_, task: number) =>
-    tasks.get(task)?.abort(),
-  );
-  handle(CHANNELS.generator.status, () => generator.status());
-  handle(CHANNELS.generator.keepFor, (_, ms: number) => generator.keepFor(ms));
-  handle(CHANNELS.generator.stop, () => generator.stop());
 }
 
 let main: BrowserWindow | null = null;

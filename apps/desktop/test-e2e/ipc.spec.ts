@@ -10,7 +10,7 @@ import { trusted } from '../electron/ipc';
  * handler is registered through electron/ipc.ts, whose guard takes a
  * message only from a window's top frame on the app's own address. A frame
  * inside it, a page it navigated away to, or any other web contents gets
- * nothing: not a file, not a pairing (an Auto token), not the generator.
+ * nothing: not a file, not a pairing (an Auto token).
  */
 
 const ELECTRON = join(__dirname, '..', 'electron');
