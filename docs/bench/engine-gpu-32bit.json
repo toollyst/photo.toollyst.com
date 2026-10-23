@@ -21,11 +21,11 @@
    },
    "ms": [
     7,
-    6,
+    8,
     6
    ],
    "passthrough": false,
-   "median": 6
+   "median": 7
   },
   {
    "kind": "levels",
@@ -39,12 +39,12 @@
     "outputWhite": 191.25
    },
    "ms": [
-    14,
-    11,
-    12
+    26,
+    16,
+    18
    ],
    "passthrough": false,
-   "median": 12
+   "median": 18
   },
   {
    "kind": "curve",
@@ -59,12 +59,12 @@
     "splitHighlights": 78.75
    },
    "ms": [
-    7,
-    7,
-    9
+    13,
+    21,
+    11
    ],
    "passthrough": false,
-   "median": 7
+   "median": 13
   },
   {
    "kind": "lut",
@@ -83,12 +83,12 @@
    "engine": "gpu",
    "props": {},
    "ms": [
-    797,
-    794,
-    840
+    29,
+    20,
+    24
    ],
    "passthrough": false,
-   "median": 797
+   "median": 24
   },
   {
    "kind": "mixer",
@@ -120,12 +120,12 @@
     "magentaLuminance": 25
    },
    "ms": [
+    13,
     8,
-    8,
-    8
+    9
    ],
    "passthrough": false,
-   "median": 8
+   "median": 9
   },
   {
    "kind": "color-grading",
@@ -147,12 +147,12 @@
     "balance": 25
    },
    "ms": [
-    6,
-    6,
+    10,
+    7,
     6
    ],
    "passthrough": false,
-   "median": 6
+   "median": 7
   },
   {
    "kind": "posterize",
@@ -161,7 +161,7 @@
     "levels": 66.75
    },
    "ms": [
-    7,
+    11,
     6,
     7
    ],
@@ -175,12 +175,12 @@
     "amount": 75
    },
    "ms": [
+    17,
     13,
-    11,
     11
    ],
    "passthrough": false,
-   "median": 11
+   "median": 13
   },
   {
    "kind": "exposure",
@@ -191,12 +191,12 @@
     "gamma": 3.2475
    },
    "ms": [
-    6,
-    6,
+    10,
+    9,
     6
    ],
    "passthrough": false,
-   "median": 6
+   "median": 9
   },
   {
    "kind": "threshold",
@@ -205,7 +205,7 @@
     "level": 159.75
    },
    "ms": [
-    6,
+    11,
     6,
     6
    ],
@@ -226,9 +226,9 @@
     "seed": 25000.5
    },
    "ms": [
+    12,
     7,
-    7,
-    6
+    7
    ],
    "passthrough": false,
    "median": 7
@@ -248,12 +248,12 @@
     "highlightsBlue": 25
    },
    "ms": [
-    8,
-    6,
+    11,
+    7,
     6
    ],
    "passthrough": false,
-   "median": 6
+   "median": 7
   },
   {
    "kind": "photo-filter",
@@ -263,7 +263,7 @@
    },
    "ms": [
     6,
-    7,
+    6,
     6
    ],
    "passthrough": false,
@@ -287,12 +287,12 @@
     "blueConstant": 50
    },
    "ms": [
+    9,
     6,
-    6,
-    6
+    7
    ],
    "passthrough": false,
-   "median": 6
+   "median": 7
   },
   {
    "kind": "calibration",
@@ -307,12 +307,12 @@
     "blueSaturation": 25
    },
    "ms": [
-    7,
-    6,
+    11,
+    8,
     6
    ],
    "passthrough": false,
-   "median": 6
+   "median": 8
   },
   {
    "kind": "black-white",
@@ -328,8 +328,8 @@
     "tintSaturation": 43.75
    },
    "ms": [
+    12,
     6,
-    7,
     6
    ],
    "passthrough": false,
@@ -377,9 +377,9 @@
     "blacksBlack": 25
    },
    "ms": [
+    13,
     8,
-    12,
-    8
+    7
    ],
    "passthrough": false,
    "median": 8
@@ -391,8 +391,8 @@
     "contrast": 25
    },
    "ms": [
-    7,
     6,
+    7,
     6
    ],
    "passthrough": false,
