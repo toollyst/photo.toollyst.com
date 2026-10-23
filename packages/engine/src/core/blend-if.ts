@@ -3,6 +3,14 @@
  * pixels, and the pixels under it, are in a range of a channel. Each range
  * has a black and a white end, each split to fade in over the gap between
  * its halves. Pure: from RGBA bytes to how much the layer shows (0–255).
+ *
+ * Past 0–255 (floats; RT-122, after the user's decisions of 2026-10-23:
+ * values past white are kept, and a slider at its far end means no
+ * limit): a white end whose upper point is at 255 is open above, so a
+ * value past white counts as inside it; a black end whose lower point is
+ * at 0 is open below, so a value under 0 counts as inside it. An end
+ * moved in keeps its limit there too. The GPU (`render/gpu/blend-if.ts`)
+ * has the same rule.
  */
 
 export const BLEND_IF_CHANNELS = ['gray', 'red', 'green', 'blue'] as const;
@@ -41,6 +49,9 @@ export function rangeWeight(value: number, range: BlendIfRange): number {
   const blackFull = Math.max(range.black, range.blackSplit);
   const whiteFull = Math.min(range.white, range.whiteSplit);
   const white = Math.max(range.white, range.whiteSplit);
+  // An end at its far point is open past it.
+  if (value > 255 && white >= 255) return 1;
+  if (value < 0 && black <= 0) return 1;
   let w = 1;
   if (value < black) return 0;
   if (value < blackFull) w = (value - black) / (blackFull - black);

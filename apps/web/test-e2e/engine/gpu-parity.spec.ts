@@ -303,13 +303,16 @@ test('the GPU engine works out Blend If unrounded (G3)', async ({ page }) => {
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('blend-if', 512, 384),
   );
-  // Four ranges (one cut hard at whole levels) on an opaque layer over
-  // itself and a see-through one over a photo, through a mask and not,
-  // against the exact weights. The 8-bit side rounds each weight and
+  // Five ranges (one cut hard at whole levels, one with only the black
+  // end moved) on an opaque layer over itself and a see-through one over
+  // a photo, through a mask and not, against the exact weights; and the
+  // see-through ones again past 0–255, where an end at its far point is
+  // open (`gpu … bright`, RT-122). The 8-bit side rounds each weight and
   // reads a see-through layer back from a canvas; on the opaque layer it
   // rounds once, so there it is held to a level.
   console.log(JSON.stringify(apart));
-  expect(Object.keys(apart)).toHaveLength(4 * 3 * 2);
+  expect(Object.keys(apart)).toHaveLength(5 * (3 * 2 + 2));
+  expect(apart['gpu gray under black bright']).toBeDefined();
   for (const [blendIf, levels] of Object.entries(apart)) {
     if (blendIf.startsWith('8-bit ') && blendIf.endsWith(' opaque')) {
       expect.soft(levels, blendIf).toBeLessThanOrEqual(1);
