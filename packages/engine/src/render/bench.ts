@@ -12,6 +12,7 @@ import { layerSchema } from '../layers/define';
 import { duotoneColor, duotoneNumbers } from '../layers/duotone/tone';
 import { gpuRenderers } from '../layers/gpu-renderers';
 import { layerStyle } from '../layers/style';
+import { guidedFilter } from '../retouch/guided-filter';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
 import { blendOver } from './blend';
@@ -26,10 +27,14 @@ import {
   type Picture,
   pictureOfBitmap,
 } from './gpu/picture';
+import { regionPicture } from './gpu/region';
 import type { GpuContext } from './gpu/renderer';
+import { shrinkPicture } from './gpu/resample';
+import { smearPicture } from './gpu/smear';
 import { styledPicture } from './gpu/style';
 import { computeStep } from './pipeline';
 import type { BenchEngine, BenchResult, ParityResult } from './protocol';
+import { withinRegion } from './region';
 import { NO_SETTINGS } from './state';
 import { styled } from './style';
 import { exactStyled, over } from './style-exact';
@@ -863,6 +868,289 @@ async function parityStyle(
   return out;
 }
 
+/** Straight RGBA floats (0–1) as premultiplied planes (0–255), and back. */
+function planesOfFloats(floats: Float32Array, width: number, height: number) {
+  const data = new Float32Array(floats.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const a = floats[i + 3];
+    for (let c = 0; c < 3; c++) data[i + c] = floats[i + c] * 255 * a;
+    data[i + 3] = a * 255;
+  }
+  return { width, height, data };
+}
+function floatsOfPlanes({ data }: { data: Float32Array }) {
+  const out = new Float32Array(data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    out[i + 3] = a / 255;
+    if (a > 0) for (let c = 0; c < 3; c++) out[i + c] = data[i + c] / a;
+  }
+  return out;
+}
+
+/** The two test pictures on the GPU and as the GPU holds them, for `compare`. */
+async function eachPicture(
+  width: number,
+  height: number,
+  compare: (
+    name: string,
+    picture: Picture,
+    source: Float32Array,
+    bitmap: ImageBitmap,
+  ) => Promise<void>,
+) {
+  const device = await gpuDevice();
+  const pictures = {
+    opaque: pictureOf(width, height),
+    'see-through': layerOf(width, height),
+  };
+  for (const [name, bitmap] of Object.entries(pictures)) {
+    const picture = pictureOfBitmap(device, bitmap);
+    await compare(name, picture, await floatsOf(device, picture), bitmap);
+    closePicture(device, picture);
+  }
+  pictures['see-through'].close();
+}
+
+/** A GPU result's floats, the picture let go unless it is `kept`. */
+async function readOut(device: GPUDevice, result: Picture, kept: Picture) {
+  const floats = await floatsOf(device, result);
+  if (result !== kept) closePicture(device, result);
+  return floats;
+}
+
+/**
+ * The GPU smear (motion, spin, zoom) against `filters/blurs.ts`'s, which
+ * the 8-bit engine runs in floats on the same premultiplied planes.
+ */
+async function paritySmear(width: number, height: number) {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  const short = Math.min(width, height);
+  const [cx, cy] = [width * 0.4, height * 0.6];
+  const smears = {
+    motion: {
+      steps: motionSteps(30, short * 0.05),
+      cpu: (p: Planes) => motionBlur(p, 30, short * 0.05),
+    },
+    spin: {
+      steps: spinSteps(width, height, cx, cy, 12),
+      cpu: (p: Planes) => spinBlur(p, cx, cy, 12),
+    },
+    zoom: {
+      steps: zoomSteps(width, height, cx, cy, 1.25),
+      cpu: (p: Planes) => zoomBlur(p, cx, cy, 1.25),
+    },
+  };
+  await eachPicture(width, height, async (name, picture, source) => {
+    for (const [kind, { steps, cpu }] of Object.entries(smears)) {
+      const exact = floatsOfPlanes(cpu(planesOfFloats(source, width, height)));
+      const result = premultiplied(device, picture, (colors) =>
+        smearPicture(device, colors, steps),
+      );
+      out[`gpu ${name} ${kind}`] = farthest(
+        await readOut(device, result, picture),
+        exact,
+      );
+    }
+  });
+  return out;
+}
+
+/** The picture's color in red, green and blue, its brightness in alpha. */
+const GUIDED_PLANES: PixelPass = {
+  name: 'bench guided planes',
+  values: [],
+  code: 'fn pixel(c: vec4f) -> vec4f { return vec4f(c.rgb, luma_of(c.rgb)); }',
+};
+
+/**
+ * The GPU guided filter against `retouch/guided-filter.ts`: the color
+ * guided by its brightness, and each channel by itself, at a few sizes.
+ */
+async function parityGuided(width: number, height: number) {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  await eachPicture(width, height, async (name, picture, source) => {
+    const count = width * height;
+    const channels = [0, 1, 2].map((c) =>
+      Float32Array.from({ length: count }, (_, p) => source[p * 4 + c]),
+    );
+    const guide = Float32Array.from(
+      { length: count },
+      (_, p) =>
+        0.2126 * channels[0][p] +
+        0.7152 * channels[1][p] +
+        0.0722 * channels[2][p],
+    );
+    const planes = runPixelPass(device, GUIDED_PLANES, picture, {});
+    for (const [radius, eps] of [
+      [2, 0.001],
+      [12, 0.01],
+    ]) {
+      const gray = guidedFilter(guide, channels, width, height, radius, eps);
+      const floats = await readOut(
+        device,
+        guidedPicture(device, planes, radius, [eps, eps, eps]),
+        planes,
+      );
+      const self = channels.map(
+        (plane) => guidedFilter(plane, [plane], width, height, radius, eps)[0],
+      );
+      const selfFloats = await readOut(
+        device,
+        selfGuidedPicture(device, picture, radius, eps),
+        picture,
+      );
+      let apartGray = 0;
+      let apartSelf = 0;
+      for (let p = 0; p < count; p++) {
+        for (let c = 0; c < 3; c++) {
+          apartGray = Math.max(
+            apartGray,
+            Math.abs(floats[p * 4 + c] - gray[c][p]) * 255,
+          );
+          apartSelf = Math.max(
+            apartSelf,
+            Math.abs(selfFloats[p * 4 + c] - self[c][p]) * 255,
+          );
+        }
+      }
+      out[`gpu ${name} gray ${radius}`] = Math.round(apartGray * 100) / 100;
+      out[`gpu ${name} self ${radius}`] = Math.round(apartSelf * 100) / 100;
+    }
+    closePicture(device, planes);
+  });
+  return out;
+}
+
+/**
+ * The GPU's area shrink against the exact mean of what each pixel covers
+ * (premultiplied), and the 8-bit engine's scaled canvas against it too.
+ */
+async function parityShrink(width: number, height: number) {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  await eachPicture(width, height, async (name, picture, source, bitmap) => {
+    for (const factor of [2, 7.3]) {
+      const w = Math.max(1, Math.round(width / factor));
+      const h = Math.max(1, Math.round(height / factor));
+      const exact = new Float32Array(w * h * 4);
+      const kx = width / w;
+      const ky = height / h;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const sum = [0, 0, 0, 0];
+          for (let sy = Math.floor(y * ky); sy < (y + 1) * ky; sy++) {
+            const cover = Math.min((y + 1) * ky, sy + 1) - Math.max(y * ky, sy);
+            for (let sx = Math.floor(x * kx); sx < (x + 1) * kx; sx++) {
+              const k =
+                cover * (Math.min((x + 1) * kx, sx + 1) - Math.max(x * kx, sx));
+              const i =
+                (Math.min(height - 1, sy) * width + Math.min(width - 1, sx)) *
+                4;
+              const a = source[i + 3];
+              for (let c = 0; c < 3; c++) sum[c] += source[i + c] * a * k;
+              sum[3] += a * k;
+            }
+          }
+          const o = (y * w + x) * 4;
+          const a = sum[3] / (kx * ky);
+          exact[o + 3] = a;
+          for (let c = 0; c < 3; c++) {
+            exact[o + c] = a > 0 ? sum[c] / (kx * ky) / a : 0;
+          }
+        }
+      }
+      const [canvas, context] = createCanvas(w, h);
+      context.drawImage(bitmap, 0, 0, w, h);
+      out[`8-bit ${name} ${factor}`] = apart(
+        context.getImageData(0, 0, w, h).data,
+        exact,
+      );
+      canvas.width = 0;
+      const floats = await readOut(
+        device,
+        shrinkPicture(device, picture, w, h),
+        picture,
+      );
+      out[`gpu ${name} ${factor}`] = farthest(floats, exact);
+    }
+  });
+  return out;
+}
+
+/** The GPU Kuwahara against the 8-bit engine's (`oilPaint`), largest and mean. */
+async function parityKuwahara(width: number, height: number) {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  await eachPicture(width, height, async (name, picture, _source, bitmap) => {
+    const [, context] = createCanvas(width, height);
+    context.drawImage(bitmap, 0, 0);
+    const data = context.getImageData(0, 0, width, height).data;
+    for (const radius of [2, 6]) {
+      const bytes = oilPaint({ data, width, height }, radius);
+      const floats = await readOut(
+        device,
+        kuwaharaPicture(device, picture, radius),
+        picture,
+      );
+      out[`8-bit ${name} ${radius}`] = apart(bytes, floats);
+      let sum = 0;
+      for (let i = 0; i < bytes.length; i++) {
+        sum += Math.abs(Math.min(255, Math.max(0, floats[i] * 255)) - bytes[i]);
+      }
+      out[`8-bit mean ${name} ${radius}`] =
+        Math.round((sum / bytes.length) * 1000) / 1000;
+    }
+  });
+  return out;
+}
+
+/**
+ * A layer kept to a frame on the GPU against the 8-bit engine's
+ * (`withinRegion`): inside and outside a rectangle and an ellipse, with and
+ * without a soft edge. They differ at the frame's edge, where each draws
+ * its own anti-aliasing and the canvas its shadow.
+ */
+async function parityRegion(width: number, height: number) {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  const below = pictureOf(width, height);
+  const layer = layerOf(width, height);
+  const belowPicture = pictureOfBitmap(device, below);
+  const layerPicture = pictureOfBitmap(device, layer);
+  const [, context] = createCanvas(width, height);
+  for (const scope of ['inside', 'outside']) {
+    for (const shape of ['rect', 'ellipse']) {
+      for (const feather of [0, 4]) {
+        const region = {
+          scope,
+          shape,
+          feather,
+          area: { x: 0.21, y: 0.33, width: 0.43, height: 0.38 },
+        };
+        const kept = withinRegion(below, layer, region);
+        context.clearRect(0, 0, width, height);
+        context.drawImage(kept, 0, 0);
+        const floats = await readOut(
+          device,
+          regionPicture(device, belowPicture, layerPicture, region),
+          layerPicture,
+        );
+        out[`8-bit ${scope} ${shape} ${feather}`] = apart(
+          context.getImageData(0, 0, width, height).data,
+          floats,
+        );
+      }
+    }
+  }
+  closePicture(device, belowPicture);
+  closePicture(device, layerPicture);
+  layer.close();
+  return out;
+}
+
 /** The GPU parts compared with their 8-bit counterparts, by name. */
 const PARTS: Record<
   string,
@@ -872,6 +1160,11 @@ const PARTS: Record<
   blur: parityBlur,
   'exact-layers': exactLayers,
   style: parityStyle,
+  guided: parityGuided,
+  kuwahara: parityKuwahara,
+  region: parityRegion,
+  shrink: parityShrink,
+  smear: paritySmear,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */
