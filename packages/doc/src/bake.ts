@@ -29,6 +29,7 @@ import {
   stepZone,
   zoneSpans,
 } from './read';
+import { stepLayers } from './step-layers';
 
 /*
  * Baking: layers drawn into pixels of their own (an asset), as Photoshop's
@@ -76,9 +77,7 @@ export type Baked = {
 export function stepAssets(steps: Step[]): string[] {
   const ids = new Set<string>();
   for (const step of steps) {
-    const tool = getTool(step.toolId);
-    if (!tool) continue;
-    for (const id of assetRefs(materialize(tool, step))) ids.add(id);
+    for (const id of assetRefs(stepLayers(step) ?? [])) ids.add(id);
   }
   return [...ids];
 }
