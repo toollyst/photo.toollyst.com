@@ -36,6 +36,7 @@ import { gpuHue } from './hue/gpu';
 import { gpuLensCorrection } from './lens-correction/gpu';
 import { gpuLensFlare } from './lens-flare/gpu';
 import { gpuLevels } from './levels/gpu';
+import { gpuLightWrap } from './light-wrap/gpu';
 import { gpuLighting } from './lighting/gpu';
 import { gpuLiquify } from './liquify/gpu';
 import { gpuLut } from './lut/gpu';
@@ -111,6 +112,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'lens-flare': gpuLensFlare as GpuRenderer<PropSchema>,
     levels: gpuLevels as GpuRenderer<PropSchema>,
     liquify: gpuLiquify as GpuRenderer<PropSchema>,
+    'light-wrap': gpuLightWrap as GpuRenderer<PropSchema>,
     lighting: gpuLighting as GpuRenderer<PropSchema>,
     lut: gpuLut as GpuRenderer<PropSchema>,
     mirror: gpuMirror as GpuRenderer<PropSchema>,
