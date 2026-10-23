@@ -5,10 +5,17 @@
  * read from strips or tiles, either byte order, uncompressed, LZW,
  * PackBits or Deflate (the caller inflates), 8 or 16 bits, gray, RGB,
  * CMYK (shown through its embedded profile) or with alpha, the pixels
- * side by side. Pure: bytes in, straight RGBA bytes out.
+ * side by side. Pure: bytes in, straight RGBA bytes out; or, for the
+ * 32-bit engine, at full precision as floats, 32-bit floating point (and
+ * its predictor) too.
  */
 
 import { inkToRgb } from '../color/separation';
+import {
+  type FloatPicture,
+  inflate as platformInflate,
+  undoFloatPredictor,
+} from './float-picture';
 import { packBitsDecode } from './packbits';
 
 export type Rgba = { data: Uint8ClampedArray; width: number; height: number };
@@ -385,11 +392,30 @@ function readDirectory(view: DataView, little: boolean, at: number) {
   return tags;
 }
 
-/** The first picture in a TIFF file. */
-export async function decodeTiff(
+/** A TIFF's first picture as its samples, before they become colors. */
+type Samples = {
+  width: number;
+  height: number;
+  /** Samples a pixel. */
+  samples: number;
+  bits: number;
+  float: boolean;
+  photometric: number;
+  tags: Map<number, Entry>;
+  /** width × height × samples values, side by side: the file's integers, or floats. */
+  values: Uint8Array | Uint16Array | Float32Array;
+};
+
+/**
+ * The first picture's samples: 8 or 16 bits, and with `floats` also 32-bit
+ * floating point (SampleFormat 3), from strips or tiles, with the
+ * horizontal or floating-point predictor undone.
+ */
+async function readSamples(
   file: Uint8Array,
-  inflate?: Inflate,
-): Promise<Rgba> {
+  inflate: Inflate | undefined,
+  floats: boolean,
+): Promise<Samples> {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   const order = view.getUint16(0, false);
   if (order !== 0x4949 && order !== 0x4d4d) throw new Error('Not a TIFF file.');
@@ -406,15 +432,17 @@ export async function decodeTiff(
   const compression = one(TAG.compression, 1);
   const photometric = one(TAG.photometric, samples >= 3 ? 2 : 1);
   const predictor = one(TAG.predictor, 1);
+  const float = one(TAG.sampleFormat, 1) === 3;
   if (one(TAG.planar, 1) !== 1) {
     throw new Error(
       'This TIFF keeps its colors apart (planar), which can’t be read yet.',
     );
   }
-  if (bits !== 8 && bits !== 16) {
+  const floatsRead = floats && float && bits === 32;
+  if (!floatsRead && bits !== 8 && bits !== 16) {
     throw new Error(`A ${bits}-bit TIFF can’t be read yet.`);
   }
-  if (one(TAG.sampleFormat, 1) === 3) {
+  if (!floatsRead && float) {
     throw new Error('A floating-point TIFF can’t be read yet.');
   }
   const bytesPer = bits / 8;
@@ -427,14 +455,18 @@ export async function decodeTiff(
     tags.get(tiled ? TAG.tileOffsets : TAG.stripOffsets)?.values ?? [];
   const counts = tags.get(tiled ? TAG.tileBytes : TAG.stripBytes)?.values ?? [];
   const across = tiled ? Math.ceil(width / pieceWidth) : 1;
-  const out = new Uint8ClampedArray(width * height * 4);
-  // Ink, four bytes a pixel, shown through the profile once all is read.
-  const ink =
-    photometric === 5 && samples >= 4
-      ? new Uint8Array(width * height * 4)
-      : null;
-  const rowBytes = pieceWidth * samples * bytesPer;
+  const size = width * height * samples;
+  const values = float
+    ? new Float32Array(size)
+    : bits === 16
+      ? new Uint16Array(size)
+      : new Uint8Array(size);
+  const rowSamples = pieceWidth * samples;
+  const rowBytes = rowSamples * bytesPer;
   const pieceBytes = rowBytes * pieceHeight;
+  const row = new Uint16Array(rowSamples);
+  const floatRow = new Uint8Array(float ? rowBytes : 0);
+  const floatView = new DataView(floatRow.buffer);
   for (let k = 0; k < offsets.length; k++) {
     const raw = file.subarray(offsets[k], offsets[k] + (counts[k] ?? 0));
     let bytes: Uint8Array;
@@ -452,9 +484,21 @@ export async function decodeTiff(
     const px = tiled ? (k % across) * pieceWidth : 0;
     const py = tiled ? Math.floor(k / across) * pieceHeight : k * pieceHeight;
     const rows = Math.min(pieceHeight, height - py);
+    const columns = Math.min(pieceWidth, width - px);
     for (let y = 0; y < rows; y++) {
-      const row = new Uint16Array(pieceWidth * samples);
-      for (let i = 0; i < pieceWidth * samples; i++) {
+      const to = ((py + y) * width + px) * samples;
+      if (float) {
+        floatRow.fill(0);
+        floatRow.set(bytes.subarray(y * rowBytes, (y + 1) * rowBytes));
+        // The predictor leaves each value big-endian, whatever the file's order.
+        if (predictor === 3) undoFloatPredictor(floatRow, bytesPer, samples);
+        const little32 = little && predictor !== 3;
+        for (let i = 0; i < columns * samples; i++) {
+          values[to + i] = floatView.getFloat32(i * 4, little32);
+        }
+        continue;
+      }
+      for (let i = 0; i < rowSamples; i++) {
         const at = y * rowBytes + i * bytesPer;
         row[i] =
           bytesPer === 1
@@ -466,37 +510,105 @@ export async function decodeTiff(
           row[i] = (row[i] + row[i - samples]) & (bytesPer === 1 ? 255 : 65535);
         }
       }
-      for (let x = 0; x < pieceWidth && px + x < width; x++) {
-        const to = ((py + y) * width + px + x) * 4;
-        const v = (c: number) => {
-          const value = row[x * samples + c];
-          return bytesPer === 1 ? value : value >> 8;
-        };
-        if (ink) {
-          const p = (to >> 2) * 4;
-          ink[p] = v(0);
-          ink[p + 1] = v(1);
-          ink[p + 2] = v(2);
-          ink[p + 3] = v(3);
-          out[to + 3] = samples >= 5 ? v(4) : 255;
-        } else if (samples >= 3 && photometric === 2) {
-          out[to] = v(0);
-          out[to + 1] = v(1);
-          out[to + 2] = v(2);
-          out[to + 3] = samples >= 4 ? v(3) : 255;
-        } else {
-          const gray = photometric === 0 ? 255 - v(0) : v(0);
-          out[to] = gray;
-          out[to + 1] = gray;
-          out[to + 2] = gray;
-          out[to + 3] = samples >= 2 ? v(1) : 255;
-        }
-      }
+      values.set(row.subarray(0, columns * samples), to);
     }
   }
-  if (ink) {
-    const profile = tags.get(TAG.icc)?.values;
-    inkToRgb(ink, out, profile && Uint8Array.from(profile));
+  return { width, height, samples, bits, float, photometric, tags, values };
+}
+
+const profileOf = (tags: Map<number, Entry>) => {
+  const profile = tags.get(TAG.icc)?.values;
+  return profile && Uint8Array.from(profile);
+};
+
+/** The first picture in a TIFF file, 8 bits a sample. */
+export async function decodeTiff(
+  file: Uint8Array,
+  inflate?: Inflate,
+): Promise<Rgba> {
+  const { width, height, samples, bits, photometric, tags, values } =
+    await readSamples(file, inflate, false);
+  const out = new Uint8ClampedArray(width * height * 4);
+  // Ink, four bytes a pixel, shown through the profile once all is read.
+  const ink =
+    photometric === 5 && samples >= 4
+      ? new Uint8Array(width * height * 4)
+      : null;
+  for (let p = 0; p < width * height; p++) {
+    const to = p * 4;
+    const v = (c: number) => {
+      const value = values[p * samples + c];
+      return bits === 8 ? value : value >> 8;
+    };
+    if (ink) {
+      ink[to] = v(0);
+      ink[to + 1] = v(1);
+      ink[to + 2] = v(2);
+      ink[to + 3] = v(3);
+      out[to + 3] = samples >= 5 ? v(4) : 255;
+    } else if (samples >= 3 && photometric === 2) {
+      out[to] = v(0);
+      out[to + 1] = v(1);
+      out[to + 2] = v(2);
+      out[to + 3] = samples >= 4 ? v(3) : 255;
+    } else {
+      const gray = photometric === 0 ? 255 - v(0) : v(0);
+      out[to] = gray;
+      out[to + 1] = gray;
+      out[to + 2] = gray;
+      out[to + 3] = samples >= 2 ? v(1) : 255;
+    }
   }
+  if (ink) inkToRgb(ink, out, profileOf(tags));
   return { data: out, width, height };
+}
+
+/**
+ * The first picture in a TIFF file at its full precision, for the 32-bit
+ * engine: 8- and 16-bit integers and 32-bit floats, gray or RGB, with or
+ * without alpha (premultiplied alpha undone), its ICC profile kept. Floats
+ * are linear light, as Photoshop and others write them.
+ */
+export async function decodeTiffFloat(
+  file: Uint8Array,
+  inflate: Inflate = platformInflate,
+): Promise<FloatPicture> {
+  const { width, height, samples, bits, float, photometric, tags, values } =
+    await readSamples(file, inflate, true);
+  if (photometric === 5) {
+    throw new Error('A CMYK TIFF can’t be read at full precision yet.');
+  }
+  const color = photometric === 2;
+  if (photometric > 2 || (color && samples < 3)) {
+    throw new Error('This TIFF’s colors can’t be read at full precision yet.');
+  }
+  const scale = float ? 1 : 1 / (2 ** bits - 1);
+  const alpha = color ? 3 : 1;
+  const hasAlpha = samples > alpha;
+  // ExtraSamples 1: the colors were multiplied by alpha.
+  const associated = hasAlpha && tags.get(TAG.extraSamples)?.values[0] === 1;
+  const data = new Float32Array(width * height * 4);
+  for (let p = 0; p < width * height; p++) {
+    const from = p * samples;
+    const to = p * 4;
+    const a = hasAlpha ? values[from + alpha] * scale : 1;
+    const over = associated && a > 0 ? 1 / a : 1;
+    if (color) {
+      data[to] = values[from] * scale * over;
+      data[to + 1] = values[from + 1] * scale * over;
+      data[to + 2] = values[from + 2] * scale * over;
+    } else {
+      const v = values[from] * scale;
+      const gray = (photometric === 0 ? 1 - v : v) * over;
+      data[to] = gray;
+      data[to + 1] = gray;
+      data[to + 2] = gray;
+    }
+    data[to + 3] = a;
+  }
+  const picture: FloatPicture = { width, height, data, bits };
+  const profile = profileOf(tags);
+  if (profile) picture.profile = profile;
+  if (float) picture.linear = true;
+  return picture;
 }
