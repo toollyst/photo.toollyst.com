@@ -622,24 +622,20 @@ describe('G10: paths that cross themselves', () => {
     });
   });
 
-  it('a pentagram, even-odd: its middle empty', () => {
+  // Fails (paper.js 0.16): the filled star comes back as its five points,
+  // triangles touching at their tips, instead of one star round a pentagon
+  // hole (0.12). Both fill the same, but as separate parts the star splits
+  // into five where parts are taken apart (Divide, selection). Which form
+  // Illustrator gives is not checked yet (docs/high-bit-pipeline.md G10).
+  it.fails('a pentagram, even-odd: its middle empty', () => {
     const input = polygon(pentagram, 'evenodd');
-    const result = combine('unite', input, far);
-    expectOutline(result, {
+    expectOutline(combine('unite', input, far), {
       area: filledArea(input.path, 'evenodd', 8_000) + 100,
       tolerance: 1e-4,
+      holes: 1,
       inside: [{ x: 100, y: 30 }],
       outside: [{ x: 100, y: 105 }],
     });
-    // Two forms fill the same, by either rule: the star round a pentagon
-    // hole (paper 0.12), or its five points as triangles touching at
-    // their tips (0.16). Either will do here; as separate parts, the
-    // triangles split into five where parts are taken apart (Divide).
-    const { outsides, holes } = measure(result);
-    expect([
-      [2, 1],
-      [6, 0],
-    ]).toContainEqual([outsides, holes]);
   });
 
   // A path that runs round the same square twice (winding 2): paper 0.12
