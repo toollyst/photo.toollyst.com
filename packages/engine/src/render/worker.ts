@@ -1,7 +1,6 @@
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
-import { benchLayer, parityLayer, parityPart } from './bench';
 import { reading, scheduleSweep, setMemoryBudget } from './cache';
 import { setCanvasLimit } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
@@ -14,6 +13,9 @@ import { run } from './run';
 import { drop, openPhoto } from './sources';
 import { assets, message, type PhotoState, photos, STALE } from './state';
 import { traceSvg } from './trace';
+
+/** The bench and parity checks, loaded only when a test or the bench asks. */
+const bench = () => import('./bench');
 
 /*
  * The render worker. It owns every photo's pixels: the decoded source and the
@@ -190,17 +192,25 @@ scope.onmessage = ({ data }) => {
       photos.get(data.photoId)?.wake?.();
       break;
     case 'bench':
-      void reply(data.id, () =>
-        benchLayer(data.kind, data.width, data.height, data.runs, data.engine),
+      void reply(data.id, async () =>
+        (await bench()).benchLayer(
+          data.kind,
+          data.width,
+          data.height,
+          data.runs,
+          data.engine,
+        ),
       );
       break;
     case 'parity':
-      void reply(data.id, () =>
-        parityLayer(data.kind, data.width, data.height),
+      void reply(data.id, async () =>
+        (await bench()).parityLayer(data.kind, data.width, data.height),
       );
       break;
     case 'parity-part':
-      void reply(data.id, () => parityPart(data.part, data.width, data.height));
+      void reply(data.id, async () =>
+        (await bench()).parityPart(data.part, data.width, data.height),
+      );
       break;
     case 'drop': {
       const photo = photos.get(data.photoId);
