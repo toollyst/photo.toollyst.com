@@ -15,6 +15,7 @@ import { gpuEqualize } from './equalize/gpu';
 import { gpuExposure } from './exposure/gpu';
 import { gpuGlitch } from './glitch/gpu';
 import { gpuGradientMap } from './gradient-map/gpu';
+import { gpuGrain } from './grain/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuLevels } from './levels/gpu';
 import { gpuLut } from './lut/gpu';
@@ -52,6 +53,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     exposure: gpuExposure as GpuRenderer<PropSchema>,
     glitch: gpuGlitch as GpuRenderer<PropSchema>,
     'gradient-map': gpuGradientMap as GpuRenderer<PropSchema>,
+    grain: gpuGrain as GpuRenderer<PropSchema>,
     'high-pass': gpuHighPass as GpuRenderer<PropSchema>,
     levels: gpuLevels as GpuRenderer<PropSchema>,
     lut: gpuLut as GpuRenderer<PropSchema>,

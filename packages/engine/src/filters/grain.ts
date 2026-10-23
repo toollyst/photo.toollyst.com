@@ -46,9 +46,21 @@ function coarseNoise(width: number, height: number, seed: number) {
 export function grainNoise(
   width: number,
   height: number,
-  { color, roughness, seed }: GrainNoise,
+  noise: GrainNoise,
 ): Uint8ClampedArray {
-  const data = new Uint8ClampedArray(width * height * 4);
+  return Uint8ClampedArray.from(
+    grainLevels(width, height, noise),
+    (v) => v * 255,
+  );
+}
+
+/** The noise as RGBA floats, 0–1, gray round 0.5, opaque. */
+export function grainLevels(
+  width: number,
+  height: number,
+  { color, roughness, seed }: GrainNoise,
+): Float32Array {
+  const data = new Float32Array(width * height * 4);
   const next = seededRandom(seed);
   const rough = Math.min(1, Math.max(0, roughness / 100));
   const clumps = rough > 0 ? coarseNoise(width, height, seed + 7919) : null;
@@ -68,10 +80,12 @@ export function grainNoise(
           ((values[c] - 0.5) * (1 - 0.4 * rough) + clump * 1.2 * rough) * swing;
       }
     }
-    data[i] = values[0] * 255;
-    data[i + 1] = values[1] * 255;
-    data[i + 2] = values[2] * 255;
-    data[i + 3] = 255;
+    // A grain is a level of a picture: rough grain clumps up to black
+    // and white, no further.
+    data[i] = Math.min(1, Math.max(0, values[0]));
+    data[i + 1] = Math.min(1, Math.max(0, values[1]));
+    data[i + 2] = Math.min(1, Math.max(0, values[2]));
+    data[i + 3] = 1;
   }
   return data;
 }
