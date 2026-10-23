@@ -11,9 +11,16 @@
  */
 
 import { inkToRgb } from '../color/separation';
+import { deflate } from './deflate';
 import {
   type FloatPicture,
+  type FloatTransfer,
+  floatSamples,
+  isOpaque,
+  linearSrgbIcc,
   inflate as platformInflate,
+  predictFloatRow,
+  sample16,
   undoFloatPredictor,
 } from './float-picture';
 import { packBitsDecode } from './packbits';
@@ -183,6 +190,23 @@ type Raster = {
   alpha: boolean;
 };
 
+/** A TIFF's pixels ready to write: the strips already made, and how. */
+type Strips = {
+  width: number;
+  height: number;
+  samples: number;
+  /** Bits a sample: 8 or 16 unsigned, 32 float. */
+  bits: 8 | 16 | 32;
+  /** 1 none, 5 LZW, 8 Deflate. */
+  compression: 1 | 5 | 8;
+  /** 1 none, 2 horizontal differences, 3 floating point. */
+  predictor: 1 | 2 | 3;
+  photometric: 2 | 5;
+  alpha: boolean;
+  rowsPerStrip: number;
+  strips: Uint8Array[];
+};
+
 /** A TIFF of the raster: one strip set, LZW with the horizontal predictor, at `dpi`, its ICC profile embedded when given. */
 function writeTiff(raster: Raster, dpi: number, icc?: Uint8Array): Uint8Array {
   const { data, width, height, stride, samples, photometric, alpha } = raster;
@@ -204,7 +228,28 @@ function writeTiff(raster: Raster, dpi: number, icc?: Uint8Array): Uint8Array {
     }
     strips.push(lzwEncode(raw));
   }
-  // Header, then the strips, then the directory and its values.
+  return tiffFile(
+    {
+      width,
+      height,
+      samples,
+      bits: 8,
+      compression: 5,
+      predictor: 2,
+      photometric,
+      alpha,
+      rowsPerStrip,
+      strips,
+    },
+    dpi,
+    icc,
+  );
+}
+
+/** The file around strips made: header, the strips, then the directory and its values. */
+function tiffFile(made: Strips, dpi: number, icc?: Uint8Array): Uint8Array {
+  const { width, height, samples, bits, photometric, alpha } = made;
+  const { compression, predictor, rowsPerStrip, strips } = made;
   const entries: [number, number, number, number[] | Uint8Array][] = [];
   const header = 8;
   let offset = header;
@@ -217,8 +262,8 @@ function writeTiff(raster: Raster, dpi: number, icc?: Uint8Array): Uint8Array {
   // [tag, type (3 short, 4 long, 5 rational, 7 bytes), count, values]
   entries.push([TAG.width, 4, 1, [width]]);
   entries.push([TAG.height, 4, 1, [height]]);
-  entries.push([TAG.bits, 3, samples, new Array(samples).fill(8)]);
-  entries.push([TAG.compression, 3, 1, [5]]);
+  entries.push([TAG.bits, 3, samples, new Array(samples).fill(bits)]);
+  entries.push([TAG.compression, 3, 1, [compression]]);
   entries.push([TAG.photometric, 3, 1, [photometric]]);
   entries.push([TAG.stripOffsets, 4, strips.length, stripOffsets]);
   entries.push([TAG.samples, 3, 1, [samples]]);
@@ -233,9 +278,19 @@ function writeTiff(raster: Raster, dpi: number, icc?: Uint8Array): Uint8Array {
   entries.push([TAG.yResolution, 5, 1, [dpi, 1]]);
   entries.push([TAG.planar, 3, 1, [1]]);
   entries.push([TAG.resolutionUnit, 3, 1, [2]]);
-  entries.push([TAG.predictor, 3, 1, [2]]);
+  entries.push([TAG.predictor, 3, 1, [predictor]]);
   if (photometric === 5) entries.push([TAG.inkSet, 3, 1, [1]]);
   if (alpha) entries.push([TAG.extraSamples, 3, 1, [2]]);
+  if (bits > 8) {
+    // 1 unsigned integers, 3 IEEE floats.
+    const format = bits === 32 ? 3 : 1;
+    entries.push([
+      TAG.sampleFormat,
+      3,
+      samples,
+      new Array(samples).fill(format),
+    ]);
+  }
   if (icc) entries.push([TAG.icc, 7, icc.length, icc]);
   const directory = offset;
   const directorySize = 2 + entries.length * 12 + 4;
@@ -339,6 +394,116 @@ export function encodeCmykTiff(
   }
   return writeTiff(
     { data, width, height, stride: 5, samples: 5, photometric: 5, alpha: true },
+    dpi,
+    icc,
+  );
+}
+
+export type DeepTiffOptions = {
+  /** 16: unsigned, each sample cut to 0–1; 32: IEEE floats, nothing cut. */
+  bits: 16 | 32;
+  /** Deflate (Photoshop's "ZIP", with its predictor) or none. Deflate when not given. */
+  compression?: 'deflate' | 'none';
+  dpi?: number;
+  /**
+   * The ICC profile the samples are in. At 32 bits with `linear` samples,
+   * a linear sRGB profile when not given (one given must be linear too).
+   */
+  icc?: Uint8Array;
+  /** At 32 bits: linear light (the default) or the samples as given. */
+  transfer?: FloatTransfer;
+};
+
+/** Each row of `samples` a pixel, from the float picture's four, as `bits` little-endian samples. */
+function deepRows(
+  picture: FloatPicture,
+  floats: Float32Array,
+  samples: number,
+  bits: 16 | 32,
+  predict: boolean,
+  top: number,
+  rows: number,
+): Uint8Array {
+  const { width } = picture;
+  const count = width * samples;
+  const out = new Uint8Array(rows * count * (bits / 8));
+  const row = new Float32Array(count);
+  const words = new Uint32Array(row.buffer);
+  for (let y = 0; y < rows; y++) {
+    const from = (top + y) * width * 4;
+    for (let x = 0; x < width; x++) {
+      for (let c = 0; c < samples; c++) {
+        row[x * samples + c] = floats[from + x * 4 + c];
+      }
+    }
+    const at = y * count * (bits / 8);
+    if (bits === 16) {
+      for (let i = 0; i < count; i++) {
+        const v = sample16(row[i]);
+        // Predictor 2: each sample as the step from the one a pixel before.
+        const written =
+          predict && i >= samples
+            ? (v - sample16(row[i - samples])) & 65535
+            : v;
+        out[at + i * 2] = written & 255;
+        out[at + i * 2 + 1] = written >> 8;
+      }
+    } else if (predict) {
+      predictFloatRow(row, out.subarray(at, at + count * 4), samples);
+    } else {
+      for (let i = 0; i < count; i++) {
+        const w = words[i];
+        out[at + i * 4] = w & 255;
+        out[at + i * 4 + 1] = (w >>> 8) & 255;
+        out[at + i * 4 + 2] = (w >>> 16) & 255;
+        out[at + i * 4 + 3] = w >>> 24;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * A TIFF of the float picture at 16 or 32 bits a sample, as Photoshop
+ * saves a 16 or 32 Bits/Channel document: RGB, or RGBA (unassociated
+ * alpha) when any pixel is see-through; Deflate with the horizontal
+ * predictor (16) or the floating-point one (32), or not compressed.
+ */
+export async function encodeDeepTiff(
+  picture: FloatPicture,
+  options: DeepTiffOptions,
+): Promise<Uint8Array> {
+  const { width, height } = picture;
+  const { bits, compression = 'deflate', dpi = 72 } = options;
+  const transfer = bits === 32 ? (options.transfer ?? 'linear') : 'as-given';
+  const icc =
+    options.icc ?? (transfer === 'linear' ? linearSrgbIcc() : undefined);
+  const alpha = !isOpaque(picture);
+  const samples = alpha ? 4 : 3;
+  const floats = floatSamples(picture, transfer);
+  const deflated = compression === 'deflate';
+  // About 256 KB a strip before compression.
+  const rowBytes = width * samples * (bits / 8);
+  const rowsPerStrip = Math.max(1, Math.floor(262144 / rowBytes));
+  const strips: Promise<Uint8Array>[] = [];
+  for (let top = 0; top < height; top += rowsPerStrip) {
+    const rows = Math.min(rowsPerStrip, height - top);
+    const raw = deepRows(picture, floats, samples, bits, deflated, top, rows);
+    strips.push(deflated ? deflate(raw) : Promise.resolve(raw));
+  }
+  return tiffFile(
+    {
+      width,
+      height,
+      samples,
+      bits,
+      compression: deflated ? 8 : 1,
+      predictor: deflated ? (bits === 32 ? 3 : 2) : 1,
+      photometric: 2,
+      alpha,
+      rowsPerStrip,
+      strips: await Promise.all(strips),
+    },
     dpi,
     icc,
   );
