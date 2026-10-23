@@ -223,6 +223,9 @@ export async function parityLayer(
   let sum = 0;
   let over = 0;
   for (let i = 0; i < bytes.length; i++) {
+    // Where neither shows anything, its color means nothing.
+    const a = i - (i % 4) + 3;
+    if (i !== a && bytes[a] === 0 && floats[a] * 255 < 0.5) continue;
     const level = Math.min(255, Math.max(0, floats[i] * 255));
     const apart = Math.abs(level - bytes[i]);
     if (apart > max) max = apart;
