@@ -11,6 +11,7 @@ import { gpuCanvas } from './canvas/gpu';
 import { gpuChannelMixer } from './channel-mixer/gpu';
 import { gpuColorBalance } from './color-balance/gpu';
 import { gpuColorGrading } from './color-grading/gpu';
+import { gpuContentAwareScale } from './content-aware-scale/gpu';
 import { gpuCrop } from './crop/gpu';
 import { gpuCurve } from './curve/gpu';
 import { gpuDisplace } from './displace/gpu';
@@ -66,6 +67,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'channel-mixer': gpuChannelMixer as GpuRenderer<PropSchema>,
     'color-balance': gpuColorBalance as GpuRenderer<PropSchema>,
     'color-grading': gpuColorGrading as GpuRenderer<PropSchema>,
+    'content-aware-scale': gpuContentAwareScale as GpuRenderer<PropSchema>,
     crop: gpuCrop as GpuRenderer<PropSchema>,
     curve: gpuCurve as GpuRenderer<PropSchema>,
     displace: gpuDisplace as GpuRenderer<PropSchema>,
