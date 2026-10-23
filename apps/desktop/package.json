@@ -9,6 +9,7 @@
     "build": "next build && node scripts/build-electron.mjs",
     "start": "electron .",
     "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p electron",
+    "test": "vitest run",
     "test:e2e": "playwright test",
     "bench": "turbo run build --filter=@photo/desktop && playwright test -c bench/playwright.config.ts",
     "package": "pnpm build && electron-builder --mac --publish never",

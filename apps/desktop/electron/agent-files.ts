@@ -13,12 +13,13 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, extname, isAbsolute, join, sep } from 'node:path';
+import nodePath, { basename, dirname, extname, join } from 'node:path';
 
 import type { AgentFileData, AgentFolder } from '@photo/platform';
 import { byPath, inPickedFolder } from '@photo/platform';
 import { type BrowserWindow, dialog } from 'electron';
 
+import { absolutePath, insidePath } from './agent-paths';
 import { HIDDEN } from './hidden';
 
 /** Larger than any photo the editor takes; never read into memory. */
@@ -36,20 +37,11 @@ const TYPES: Record<string, string> = {
 };
 
 /** "~/Pictures/a.jpg" → "/Users/me/Pictures/a.jpg"; a relative path is refused. */
-function absolute(path: string): string {
-  const expanded =
-    path === '~' || path.startsWith('~/')
-      ? join(homedir(), path.slice(1))
-      : path;
-  if (!isAbsolute(expanded)) {
-    throw new Error(`Give a full path (from / or ~): ${path}`);
-  }
-  return expanded;
-}
+const absolute = (path: string) =>
+  absolutePath(path, { home: homedir(), paths: nodePath });
 
 const inside = (child: string, parent: string) =>
-  child === parent ||
-  child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
+  insidePath(child, parent, nodePath);
 
 export function createAgentFiles({
   dataFolder,
