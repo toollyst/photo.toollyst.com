@@ -161,6 +161,44 @@ const ANAMORPHIC = [0.72, 0.88, 1];
 const HALO_SPLIT = [0.06, 0, -0.06];
 
 /**
+ * A flare's parts over a `width` × `height` picture, in pixels: the
+ * light's place, its color in linear light, each ghost's center, radius
+ * (a share of the short side) and strength, and the lens's halo and
+ * streak. Both engines draw the flare from these.
+ */
+export function flareParts(
+  width: number,
+  height: number,
+  settings: FlareSettings,
+) {
+  const lx = settings.x * width;
+  const ly = settings.y * height;
+  const cx = width / 2;
+  const cy = height / 2;
+  const anamorphic = settings.lens === 'movie';
+  return {
+    short: Math.min(width, height),
+    diagonal: Math.hypot(width, height),
+    lx,
+    ly,
+    power: settings.brightness / 100,
+    color: settings.color.map((c) => LINEAR_OF_BYTE[Math.round(c)]),
+    ghosts: GHOSTS[settings.lens].map(([along, radius, strength]) => ({
+      x: cx + (lx - cx) * along,
+      y: cy + (ly - cy) * along,
+      radius,
+      strength,
+    })),
+    stretch: GHOST_STRETCH[settings.lens],
+    anamorphic,
+    /** The streak and ghosts' cast per channel. */
+    cast: anamorphic ? ANAMORPHIC : [1, 1, 1],
+    halo: anamorphic ? 0 : settings.lens === 'prime105' ? 0.06 : 0.1,
+    haloSplit: HALO_SPLIT,
+  };
+}
+
+/**
  * A lens flare added as light: a glow, a halo split into its colors, ghosts;
  * a movie prime (anamorphic) has no halo but a long cool streak, and oval
  * ghosts.
@@ -171,18 +209,18 @@ export function lensFlare(
   height: number,
   settings: FlareSettings,
 ): void {
-  const short = Math.min(width, height);
-  const diagonal = Math.hypot(width, height);
-  const lx = settings.x * width;
-  const ly = settings.y * height;
-  const cx = width / 2;
-  const cy = height / 2;
-  const power = settings.brightness / 100;
-  const color = settings.color.map((c) => LINEAR_OF_BYTE[Math.round(c)]);
-  const ghosts = GHOSTS[settings.lens];
-  const stretch = GHOST_STRETCH[settings.lens];
-  const anamorphic = settings.lens === 'movie';
-  const halo = anamorphic ? 0 : settings.lens === 'prime105' ? 0.06 : 0.1;
+  const {
+    short,
+    diagonal,
+    lx,
+    ly,
+    power,
+    color,
+    ghosts,
+    stretch,
+    anamorphic,
+    halo,
+  } = flareParts(width, height, settings);
   const light = [0, 0, 0];
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -201,9 +239,7 @@ export function lensFlare(
           0.4 * Math.exp(-((across / 0.004) ** 2)) * Math.exp(-along / 0.25) +
           0.08 * Math.exp(-((across / 0.02) ** 2)) * Math.exp(-along / 0.35);
       }
-      for (const [along, radius, strength] of ghosts) {
-        const gx = cx + (lx - cx) * along;
-        const gy = cy + (ly - cy) * along;
+      for (const { x: gx, y: gy, radius, strength } of ghosts) {
         const g = Math.hypot((x - gx) / stretch, y - gy) / short;
         // A disc with a soft rim.
         cast +=
