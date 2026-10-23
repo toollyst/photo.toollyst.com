@@ -20,8 +20,9 @@ import {
 import { RadioGroup, RadioGroupItem } from '@photo/ui/components/radio-group';
 import { toast } from '@photo/ui/components/toast';
 import { cn } from '@photo/ui/lib/utils';
+import { IconButton } from '@photo/ui-fields';
 import { DotWater } from '@photo/ui-scene';
-import { MonitorIcon, TerminalIcon } from 'lucide-react';
+import { EyeIcon, EyeOffIcon, MonitorIcon, TerminalIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
 
 import { latencyText, useAiState } from '../model/agent-state';
@@ -34,7 +35,9 @@ import {
   closeConnect,
   connectAi,
   findClaudeDesktop,
+  maskedCommand,
   openClaudeDesktop,
+  revealKey,
   useConnect,
 } from '../model/connect';
 import {
@@ -363,12 +366,18 @@ async function copy(text: string, what: string) {
 /** A line to copy: the example request, or Claude Code's setup. */
 function CopyBox({
   text,
+  shown = text,
   what,
   mono,
+  more,
 }: {
   text: string;
+  /** What shows, when not all of `text` should (a key as dots). */
+  shown?: string;
   what: string;
   mono?: boolean;
+  /** A button before Copy. */
+  more?: ReactNode;
 }) {
   return (
     <div className="mt-1 flex max-w-[min(720px,100%)] min-w-0 items-center gap-3 rounded-xl border border-border bg-deep/70 py-2 pr-2 pl-3.5 [text-shadow:none]">
@@ -378,8 +387,9 @@ function CopyBox({
           mono && 'font-mono text-xs',
         )}
       >
-        {mono ? text : `“${text}”`}
+        {mono ? shown : `“${shown}”`}
       </span>
+      {more}
       <Button
         variant="outline"
         className="h-[30px] shrink-0 rounded-lg px-3"
@@ -399,6 +409,7 @@ function Waiting() {
   const app = useConnect((s) => s.app);
   const agentId = useConnect((s) => s.agentId);
   const command = useConnect((s) => s.command);
+  const revealed = useConnect((s) => s.revealed);
   const agent = useAgents((s) =>
     s.agents.find((candidate) => candidate.id === agentId),
   );
@@ -437,7 +448,23 @@ function Waiting() {
           </BigLine>
         </DialogTitle>
         {command && !connected ? (
-          <CopyBox text={command} what="the setup" mono />
+          // The key shows as dots (another AI may picture the window);
+          // Copy gives the whole line, Show the key for the person.
+          <CopyBox
+            text={command}
+            shown={revealed ? command : maskedCommand(command)}
+            what="the setup"
+            mono
+            more={
+              <IconButton
+                label={revealed ? 'Hide the key' : 'Show the key'}
+                icon={revealed ? <EyeOffIcon /> : <EyeIcon />}
+                className="shrink-0"
+                aria-pressed={revealed}
+                onClick={() => revealKey(!revealed)}
+              />
+            }
+          />
         ) : (
           <CopyBox text={EXAMPLE} what="the example" />
         )}

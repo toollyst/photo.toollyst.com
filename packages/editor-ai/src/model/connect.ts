@@ -34,6 +34,8 @@ type ConnectState = {
   agentId: string | null;
   /** Claude Code's line to paste, with its token (shown this once). */
   command: string | null;
+  /** The line's key shows in clear: the person asked to see it. */
+  revealed: boolean;
   busy: boolean;
 };
 
@@ -44,6 +46,7 @@ export const useConnect = create<ConnectState>()(() => ({
   mode: 'propose',
   agentId: null,
   command: null,
+  revealed: false,
   busy: false,
 }));
 
@@ -53,12 +56,31 @@ export const startConnect = () =>
     screen: 'choose',
     agentId: null,
     command: null,
+    revealed: false,
     busy: false,
   });
 
 /** Leaves the flow; the token of a Claude Code setup is not kept. */
 export const closeConnect = () =>
-  useConnect.setState({ screen: null, command: null, busy: false });
+  useConnect.setState({
+    screen: null,
+    command: null,
+    revealed: false,
+    busy: false,
+  });
+
+/** Shows or hides the key in Claude Code's line (06). */
+export const revealKey = (revealed: boolean) =>
+  useConnect.setState({ revealed });
+
+/**
+ * Whether a pairing's key shows in the window now: no agent may picture
+ * the window then (another one would read it).
+ */
+export const keyShowing = () => {
+  const { screen, command, revealed } = useConnect.getState();
+  return screen === 'waiting' && command !== null && revealed;
+};
 
 /** Seen long enough to read "Looking for Claude Desktop…". */
 const LOOK_MS = 700;
@@ -107,6 +129,13 @@ export function backConnect() {
 const claudeCodeCommand = (url: string, token: string) =>
   `claude mcp add --scope user --transport http toollyst-photo ${url} --header "Authorization: Bearer ${token}"`;
 
+/** Claude Code's line as it shows: its key as dots, as long (no jump on Show). */
+export const maskedCommand = (command: string) =>
+  command.replace(
+    /(Bearer )([^"\s]+)/,
+    (_, bearer: string, key: string) => bearer + '•'.repeat(key.length),
+  );
+
 /**
  * Connect (05): pairs the AI with what it may do. Claude Desktop is handed
  * its extension, and asks to install it; Claude Code gets its line to
@@ -129,6 +158,7 @@ export async function connectAi() {
       useConnect.setState({
         agentId: agent.id,
         command: claudeCodeCommand(endpoint.url, token),
+        revealed: false,
       });
     }
     useConnect.setState({ screen: 'waiting' });

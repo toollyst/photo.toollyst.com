@@ -274,7 +274,15 @@ export async function connectClaudeCode(
     name: 'Run this in a terminal, then say hello to Claude.',
   });
   await expect(waiting).toBeVisible();
-  const command = await waiting.getByText(/^claude mcp add/).innerText();
+  // Its key shows as dots until the person asks to see it; hidden again
+  // after (as an agent may not picture the window while it shows).
+  const show = waiting.getByRole('button', { name: 'Show the key' });
+  await show.click();
+  const line = waiting.getByText(/^claude mcp add/);
+  await expect(line).not.toContainText('•');
+  const command = await line.innerText();
+  await waiting.getByRole('button', { name: 'Hide the key' }).click();
+  await expect(show).toBeVisible();
   const [, url, token] =
     /--transport http toollyst-photo (\S+) --header "Authorization: Bearer (\S+)"/.exec(
       command,

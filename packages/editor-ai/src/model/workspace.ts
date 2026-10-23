@@ -3,6 +3,7 @@ import { usePhotoStore, usePicked } from '@photo/editor';
 import { windowCapture } from '@photo/editor/platform';
 
 import { base64OfBytes } from '../lib/render';
+import { keyShowing } from './connect';
 
 /**
  * What the window gives the workspace provider: what shows, moved with the
@@ -38,6 +39,11 @@ export function workspaceDeps(photos: WorkspaceDeps['photos']): WorkspaceDeps {
     ...(capture
       ? {
           async capture() {
+            if (keyShowing()) {
+              throw new Error(
+                'The window shows a connection’s key right now, so it is not pictured. Try again once the person has hidden it or left Start with AI.',
+              );
+            }
             const picture = await capture.capture(1600);
             return {
               data: base64OfBytes(picture.data),
