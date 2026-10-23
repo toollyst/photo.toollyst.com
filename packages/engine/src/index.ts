@@ -280,7 +280,7 @@ export {
   normalizeColorMesh,
 } from './core/gradient-mesh';
 export { parseTable } from './core/graph-data';
-export { stableStringify } from './core/hash';
+export { sameData, stableStringify } from './core/hash';
 export {
   type InstanceOverride,
   MAX_INSTANCE_OVERRIDES,
