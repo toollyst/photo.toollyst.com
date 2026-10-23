@@ -29,7 +29,8 @@ import {
  * G10, vector accuracy (docs/high-bit-pipeline.md §3 "벡터 정확도", §4):
  * the cases that break shape combining, the Pathfinder, Outline Stroke,
  * Offset Path, Simplify, Smooth, Shape Builder and the Knife, run on the
- * real operations with the real paper.js (the version the CDN pins). Each
+ * real operations with the real paper.js (0.16.0, the version the CDN
+ * pins). Each
  * asserts what Illustrator gives: the area (worked out here, analytically
  * or on scanlines that don't use paper), the pieces and holes, points in
  * and out, no NaN. The ones we fail are `it.fails`, each with why.
@@ -342,11 +343,10 @@ describe('G10: coincident edges and identical shapes', () => {
 });
 
 describe('G10: which way the parts wind', () => {
-  // Fails (paper.js): Exclude gives what only one covers with each part
-  // winding as its own shape's part of the fold did, so a part beside
-  // another may wind against it. Filled, either rule, it is right; read
-  // by winding (as `islands` tells holes from parts) it is a hole.
-  it.fails('exclude winds every part the same way', () => {
+  // Paper 0.12 traced Exclude's parts without reorienting them, so a part
+  // beside another could wind against it and read as a hole (as
+  // `islands` tells them); 0.15 reorients them (paper #2064).
+  it('exclude winds every part the same way', () => {
     const result = combine(
       'exclude',
       rect(0, 0, 100, 100),
@@ -480,19 +480,19 @@ describe('G10: very small and very large', () => {
     expectOutline(combine('exclude', a, b), { area: 10_000, outsides: 2 });
   });
 
-  // Fails: from y ≈ 16,400 px on (2^14 = 16,384; 16,000 passes, 16,500
-  // fails), paper.js misses horizontal edges lying on each other: unite
-  // gives back the first square alone (area 10,000), exclude both whole
-  // (20,000). Any size; x alone far out is fine. Inside paper's booleans.
-  it.fails('in-line edges out at y = 300,000 px', () => {
+  // From y ≈ 16,400 px on, edges lying on each other have bounds that
+  // only touch, and paper 0.12's strict bounds checks (> and <) never
+  // intersected them: unite gave the first square alone, exclude both
+  // whole. 0.15 lets touching bounds meet (paper #1940, #1882).
+  it('in-line edges out at y = 300,000 px', () => {
     const [a, b] = sideBySide(0, 300_000, 100);
     expectOutline(combine('unite', a, b), { area: 15_000, outsides: 1 });
     expectOutline(combine('exclude', a, b), { area: 10_000, outsides: 2 });
   });
 
-  // Fails: the same, for shapes big enough that their own bottom edges
-  // reach past y ≈ 16,400 px: unite gives 2·w² (both whole), not 1.5·w².
-  it.fails('in-line edges of 20,000 px squares at the origin', () => {
+  // The same, for shapes big enough that their own bottom edges reach
+  // past y ≈ 16,400 px (paper 0.12's unite gave 2·w², both whole).
+  it('in-line edges of 20,000 px squares at the origin', () => {
     const [a, b] = sideBySide(0, 0, 20_000);
     expectOutline(combine('unite', a, b), {
       area: 1.5 * 20_000 ** 2,
@@ -624,19 +624,28 @@ describe('G10: paths that cross themselves', () => {
 
   it('a pentagram, even-odd: its middle empty', () => {
     const input = polygon(pentagram, 'evenodd');
-    expectOutline(combine('unite', input, far), {
+    const result = combine('unite', input, far);
+    expectOutline(result, {
       area: filledArea(input.path, 'evenodd', 8_000) + 100,
       tolerance: 1e-4,
-      holes: 1,
       inside: [{ x: 100, y: 30 }],
       outside: [{ x: 100, y: 105 }],
     });
+    // Two forms fill the same, by either rule: the star round a pentagon
+    // hole (paper 0.12), or its five points as triangles touching at
+    // their tips (0.16). Either will do here; as separate parts, the
+    // triangles split into five where parts are taken apart (Divide).
+    const { outsides, holes } = measure(result);
+    expect([
+      [2, 1],
+      [6, 0],
+    ]).toContainEqual([outsides, holes]);
   });
 
-  // Fails (paper.js): a path that runs round the same square twice
-  // (winding 2) vanishes nonzero; paper drops edges lying on edges of the
-  // same path. Even-odd (empty) is right.
-  it.fails('a square wound twice: filled nonzero, empty even-odd', () => {
+  // A path that runs round the same square twice (winding 2): paper 0.12
+  // dropped edges lying on edges of the same path, so it vanished
+  // nonzero; 0.16's rewrite of the booleans keeps them.
+  it('a square wound twice: filled nonzero, empty even-odd', () => {
     const twice = [
       { x: 0, y: 0 },
       { x: 100, y: 0 },
@@ -1121,9 +1130,10 @@ describe('G10: Outline Stroke', () => {
     ),
   ];
 
-  // Fails (ours, `strokeLoops`): a stretch is one loop, and where it runs
-  // back over itself the way back winds against the way out, so filled
-  // nonzero they cancel: 579 px² of the 1079, the part from 50 to 100 gone.
+  // Fails (ours, `joint` in stroke-outline): turning straight back, the
+  // round join's arc goes either way round by half a turn, and it goes
+  // inward, so the outline is 1,000 px² of the 1,079 (paper 0.12 lost
+  // more, to the loop's edges lying on each other).
   it.fails('a line turning straight back on itself (a 180° turn), round', () => {
     expectOutline(
       outlineStroke(lib, back, { width: 10, join: 'round', cap: 'round' }),
@@ -1131,8 +1141,10 @@ describe('G10: Outline Stroke', () => {
     );
   });
 
-  // Fails as the round one does.
-  it.fails('a line turning straight back on itself, sharp join past its limit', () => {
+  // The stroke's one loop runs twice along the same edges here; paper 0.12
+  // dropped edges lying on edges of the same path (as for the square wound
+  // twice) and lost the part from 50 to 100. 0.16 keeps them.
+  it('a line turning straight back on itself, sharp join past its limit', () => {
     // Past the limit a sharp join bevels: at a full turn, flat.
     expectOutline(
       outlineStroke(lib, back, { width: 10, join: 'miter', cap: 'butt' }),
