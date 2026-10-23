@@ -4,6 +4,7 @@ import type { GlowStyle, GradientStyle, LayerStyle } from '../layers/style';
 import type { Alpha } from '../style/alpha';
 import { bevelMasks, satinMask } from '../style/bevel';
 import {
+  blendsUnder,
   dropShadowMask,
   glowPixels,
   innerGlowMask,
@@ -14,6 +15,7 @@ import {
   styleReach,
   within,
 } from '../style/effects';
+import { styleGradientField } from '../style/paint';
 import { createCanvas } from './canvas';
 import { drawnBox } from './drawn';
 import { fieldCanvas, rampCanvas, rampOf } from './gradient-field';
@@ -113,16 +115,7 @@ function gradientPaint(
   ) {
     // Drawn once over the canvas, from the box's middle: a noise
     // gradient's ramp in every style, angle and diamond in its colors.
-    const field = {
-      shape: gradient.style,
-      cx,
-      cy,
-      direction: Math.atan2(dy, dx),
-      length:
-        gradient.style === 'linear' || gradient.style === 'reflected'
-          ? half
-          : diagonal * scale,
-    };
+    const field = styleGradientField(box, gradient);
     const { width, height } = context.canvas;
     let canvas: OffscreenCanvas;
     if (gradient.noise) {
@@ -222,30 +215,6 @@ function keepCovered(out: OffscreenCanvas, cover: OffscreenCanvas) {
     if (covered[i] === 0) pixels.data[i] = 0;
   }
   context.putImageData(pixels, 0, 0);
-}
-
-/** Whether any effect drawn over what is under the layer mixes other than normally. */
-function blendsUnder(style: LayerStyle): boolean {
-  const faded = (style.fill ?? 100) < 100;
-  const blends = [
-    style.dropShadow?.blend,
-    style.outerGlow?.blend,
-    style.stroke?.blend,
-    style.bevel?.highlightBlend,
-    style.bevel?.shadowBlend,
-    // A faded content's inside effects mix with what shows through it.
-    ...(faded
-      ? [
-          style.innerShadow?.blend,
-          style.innerGlow?.blend,
-          style.satin?.blend,
-          style.colorOverlay?.blend,
-          style.gradientOverlay?.blend,
-          style.patternOverlay?.blend,
-        ]
-      : []),
-  ];
-  return blends.some((blend) => blend !== undefined && blend !== 'source-over');
 }
 
 /**

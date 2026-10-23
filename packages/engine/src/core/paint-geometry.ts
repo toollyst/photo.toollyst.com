@@ -178,6 +178,54 @@ export function paintStops(
   });
 }
 
+/**
+ * A gradient's stops as numbers (`paintStops`), five a stop: where it is
+ * (0–1), then its straight red, green, blue and alpha, 0–1. What a GPU
+ * pass reads the gradient from, and `paintAt` too.
+ */
+export function paintStopValues(stops: readonly GradientStop[]): Float32Array {
+  const painted = paintStops(stops);
+  const values = new Float32Array(painted.length * 5);
+  painted.forEach((stop, i) => {
+    const [r, g, b] = channels(stop.color);
+    values.set([stop.at, r / 255, g / 255, b / 255, stop.alpha], i * 5);
+  });
+  return values;
+}
+
+/**
+ * A gradient's straight RGBA (0–1) `at` 0–1 along it, from
+ * `paintStopValues`: its stops' colors and alphas mixed straight, as the
+ * canvas mixes them; the first stop's before it, the last's after.
+ */
+export function paintAt(
+  values: Float32Array,
+  at: number,
+): [number, number, number, number] {
+  const count = values.length / 5;
+  let after = 0;
+  while (after < count && values[after * 5] <= at) after++;
+  const stop = (i: number) =>
+    [1, 2, 3, 4].map((k) => values[i * 5 + k]) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+  if (after === 0) return stop(0);
+  if (after === count) return stop(count - 1);
+  const a = stop(after - 1);
+  const b = stop(after);
+  const from = values[(after - 1) * 5];
+  const t = (at - from) / (values[after * 5] - from);
+  return [0, 1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * t) as [
+    number,
+    number,
+    number,
+    number,
+  ];
+}
+
 /** What fills a w×h box. */
 export type Fill =
   | { type: 'none' }

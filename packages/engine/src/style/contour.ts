@@ -1,4 +1,4 @@
-import type { Alpha } from './alpha';
+import { type Alpha, blankLike, isFloat, type Levels } from './alpha';
 
 /*
  * Photoshop's contours: a curve a layer style effect's fade goes through,
@@ -57,14 +57,26 @@ const CURVES: Record<ContourName, (t: number) => number> = {
 export const contourCurve = (name: string): ((t: number) => number) =>
   CURVES[name as ContourName] ?? CURVES.linear;
 
-/** `alpha` through the contour `name`: as it is for linear. */
-export function contoured(alpha: Alpha, name: string): Alpha {
+/**
+ * `alpha` through the contour `name`: as it is for linear. Bytes go
+ * through a table of the 256 levels; floats through the curve itself.
+ */
+export function contoured<D extends Levels>(
+  alpha: Alpha<D>,
+  name: string,
+): Alpha<D> {
   if (!(name in CURVES) || name === 'linear') return alpha;
   const curve = contourCurve(name);
+  const data = blankLike(alpha.data, alpha.data.length);
+  if (isFloat(alpha.data)) {
+    for (let p = 0; p < data.length; p++) {
+      data[p] = clamp(curve(alpha.data[p] / 255)) * 255;
+    }
+    return { ...alpha, data };
+  }
   const table = new Uint8ClampedArray(256);
   for (let v = 0; v < 256; v++)
     table[v] = Math.round(clamp(curve(v / 255)) * 255);
-  const data = new Uint8ClampedArray(alpha.data.length);
   for (let p = 0; p < data.length; p++) data[p] = table[alpha.data[p]];
   return { ...alpha, data };
 }

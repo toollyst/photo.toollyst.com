@@ -1,4 +1,12 @@
-import { type Alpha, blur, distanceToShape, invert, shift } from './alpha';
+import {
+  type Alpha,
+  blankLike,
+  blur,
+  distanceToShape,
+  invert,
+  type Levels,
+  shift,
+} from './alpha';
 import { contourCurve } from './contour';
 
 /*
@@ -64,7 +72,7 @@ const smoothstep = (t: number) => {
  * edge itself.
  */
 function heightField(
-  alpha: Alpha,
+  alpha: Alpha<Levels>,
   style: BevelStyle,
   size: number,
 ): Float32Array {
@@ -78,7 +86,7 @@ function heightField(
     const reach = both ? size / 2 : size;
     for (let p = 0; p < count; p++) {
       // Signed: up into the shape, down away from it.
-      const d = alpha.data[p] >= 128 ? inside[p] : -outside[p];
+      const d = alpha.data[p] >= 127.5 ? inside[p] : -outside[p];
       const h = outer
         ? 1 + Math.min(0, d) / reach
         : both
@@ -108,11 +116,11 @@ function heightField(
 }
 
 /** Where a bevel lights its shape (highlight) and shades it (shadow), and where it shows. */
-export function bevelMasks(
-  alpha: Alpha,
+export function bevelMasks<D extends Levels>(
+  alpha: Alpha<D>,
   style: BevelStyle,
   unit: number,
-): { highlight: Alpha; shadow: Alpha } {
+): { highlight: Alpha<D>; shadow: Alpha<D> } {
   const { width, height: rows } = alpha;
   const size = Math.max(1, style.size * unit);
   const field = heightField(alpha, style, size);
@@ -133,8 +141,8 @@ export function bevelMasks(
   const ly = -Math.sin(angle) * Math.cos(altitude);
   const lz = Math.sin(altitude);
   const flat = gloss(lz);
-  const highlight = new Uint8ClampedArray(width * rows);
-  const shadow = new Uint8ClampedArray(width * rows);
+  const highlight = blankLike(alpha.data, width * rows);
+  const shadow = blankLike(alpha.data, width * rows);
   const at = (x: number, y: number) =>
     field[
       Math.min(rows - 1, Math.max(0, y)) * width +
@@ -176,11 +184,11 @@ export function bevelMasks(
  * Satin: the shape set off both ways along `angle` and blurred, where the
  * two differ, inside the shape: the sheen of folded cloth.
  */
-export function satinMask(
-  alpha: Alpha,
+export function satinMask<D extends Levels>(
+  alpha: Alpha<D>,
   satin: SatinStyle,
   unit: number,
-): Alpha {
+): Alpha<D> {
   const radians = (satin.angle * Math.PI) / 180;
   const d = satin.distance * unit;
   const dx = Math.cos(radians) * d;
@@ -189,7 +197,7 @@ export function satinMask(
   const a = blur(shift(alpha, dx, dy), sigma);
   const b = blur(shift(alpha, -dx, -dy), sigma);
   const curve = satin.contour ? contourCurve(satin.contour) : null;
-  const data = new Uint8ClampedArray(alpha.data.length);
+  const data = blankLike(alpha.data, alpha.data.length);
   for (let p = 0; p < data.length; p++) {
     let v = Math.abs(a.data[p] - b.data[p]);
     if (curve) v = Math.max(0, Math.min(1, curve(v / 255))) * 255;

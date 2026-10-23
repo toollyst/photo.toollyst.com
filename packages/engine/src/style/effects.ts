@@ -6,10 +6,13 @@ import type {
 } from '../layers/style';
 import {
   type Alpha,
+  blankLike,
   blur,
   distanceToShape,
   grow,
   invert,
+  isFloat,
+  type Levels,
   shift,
   shrink,
 } from './alpha';
@@ -18,7 +21,8 @@ import { contoured } from './contour';
 /*
  * Where each layer style effect shows, as alpha from what the layer draws
  * (Photoshop's model): plain arithmetic, the worker colors and stacks them
- * (`render/style.ts`). Lengths come in % of the picture's shorter side and
+ * (`render/style.ts`). On bytes, or on floats for the exact result the GPU
+ * engine's (`render/gpu/style.ts`) is measured against. Lengths come in % of the picture's shorter side and
  * `unit` is its pixels per %, so a preview matches the full-size result.
  */
 
@@ -39,13 +43,13 @@ export function lightOffset(angle: number, distance: number) {
  * clear): grown by its spread's share of the size, the rest blurred away,
  * set off from the light. `fill` is what comes in from outside the picture.
  */
-function cast(
-  alpha: Alpha,
+function cast<D extends Levels>(
+  alpha: Alpha<D>,
   effect: Pick<ShadowStyle, 'size' | 'spread'> &
     Partial<Pick<ShadowStyle, 'angle' | 'distance'>>,
   unit: number,
   fill: number,
-): Alpha {
+): Alpha<D> {
   const size = effect.size * unit;
   const solid = (size * effect.spread) / 100;
   // A Gaussian fades out at about two sigmas: the size is where it ends.
@@ -56,8 +60,8 @@ function cast(
 }
 
 /** A drop shadow under what `alpha` draws, through its contour. */
-export const dropShadowMask = (
-  alpha: Alpha,
+export const dropShadowMask = <D extends Levels>(
+  alpha: Alpha<D>,
   shadow: ShadowStyle,
   unit: number,
 ) => contoured(cast(alpha, shadow, unit, 0), shadow.contour);
@@ -67,21 +71,22 @@ export const dropShadowMask = (
  * the shape (`alpha`), then fading straight out by distance, so it keeps
  * the shape's corners; at least as covered as `alpha`.
  */
-function precise(
-  alpha: Alpha,
+function precise<D extends Levels>(
+  alpha: Alpha<D>,
   { size, spread }: Pick<GlowStyle, 'size' | 'spread'>,
   unit: number,
-): Alpha {
+): Alpha<D> {
   const reach = size * unit;
   const solid = (reach * spread) / 100;
   const distance = distanceToShape(alpha);
-  const data = new Uint8ClampedArray(alpha.data.length);
+  const data = blankLike(alpha.data, alpha.data.length);
+  const round = isFloat(data) ? (v: number) => v : Math.round;
   for (let p = 0; p < data.length; p++) {
     // The shape's own edge pixel is half covered, as it is drawn.
     const d = Math.max(0, distance[p] - 0.5);
     const fade =
       d <= solid ? 1 : Math.max(0, 1 - (d - solid) / (reach - solid));
-    data[p] = Math.max(alpha.data[p], Math.round(fade * 255));
+    data[p] = Math.max(alpha.data[p], round(fade * 255));
   }
   return { ...alpha, data };
 }
@@ -91,16 +96,22 @@ function precise(
  * the contour shapes. Lower keeps it full further out and fades it late;
  * higher spreads it, fainter.
  */
-export function ranged(mask: Alpha, range = 50): Alpha {
+export function ranged<D extends Levels>(mask: Alpha<D>, range = 50): Alpha<D> {
   if (range === 50) return mask;
   const k = 50 / Math.max(1, Math.min(100, range));
-  const data = new Uint8ClampedArray(mask.data.length);
-  for (let p = 0; p < data.length; p++) data[p] = mask.data[p] * k;
+  const data = blankLike(mask.data, mask.data.length);
+  for (let p = 0; p < data.length; p++) {
+    data[p] = Math.min(255, mask.data[p] * k);
+  }
   return { ...mask, data };
 }
 
 /** An outer glow around what `alpha` draws, through its range and contour. */
-export const outerGlowMask = (alpha: Alpha, glow: GlowStyle, unit: number) =>
+export const outerGlowMask = <D extends Levels>(
+  alpha: Alpha<D>,
+  glow: GlowStyle,
+  unit: number,
+) =>
   contoured(
     ranged(
       glow.precise
@@ -116,8 +127,8 @@ export const outerGlowMask = (alpha: Alpha, glow: GlowStyle, unit: number) =>
  * the choke). Shown only where the shape is (the worker draws it on the
  * shape).
  */
-export const innerShadowMask = (
-  alpha: Alpha,
+export const innerShadowMask = <D extends Levels>(
+  alpha: Alpha<D>,
   shadow: ShadowStyle,
   unit: number,
 ) => contoured(cast(invert(alpha), shadow, unit, 255), shadow.contour);
@@ -127,11 +138,11 @@ export const innerShadowMask = (
  * (`source` center) out from the middle, the edges dark; its spread is
  * the choke.
  */
-export function innerGlowMask(
-  alpha: Alpha,
+export function innerGlowMask<D extends Levels>(
+  alpha: Alpha<D>,
   glow: GlowStyle,
   unit: number,
-): Alpha {
+): Alpha<D> {
   const clear = invert(alpha);
   const edge = glow.precise
     ? precise(clear, glow, unit)
@@ -147,15 +158,15 @@ export function innerGlowMask(
  * pixel keeps a share chosen by where it is in the picture (`x`, `y` its
  * window's corner), so the same picture specks the same.
  */
-export function speckled(
-  mask: Alpha,
+export function speckled<D extends Levels>(
+  mask: Alpha<D>,
   amount: number,
   x: number,
   y: number,
-): Alpha {
+): Alpha<D> {
   if (amount <= 0) return mask;
   const share = Math.min(100, amount) / 100;
-  const data = new Uint8ClampedArray(mask.data.length);
+  const data = blankLike(mask.data, mask.data.length);
   for (let row = 0; row < mask.height; row++) {
     for (let column = 0; column < mask.width; column++) {
       const p = row * mask.width + column;
@@ -167,21 +178,28 @@ export function speckled(
 }
 
 /**
- * A glow of `mask` in a gradient's colors (Photoshop's glow gradient): RGBA,
- * each pixel the color of `ramp` (256 straight RGBA colors, the glow's edge
- * first) as far along it as the glow has faded, its colors scattered by
- * `jitter` 0–100 (by where it is in the picture, `x`, `y` its window's
- * corner). The ramp's see-through end fades it; where the glow ends it
- * ends, softly.
+ * A gradient's colors along it: 256 straight RGBA colors (the nearest
+ * taken), or its straight RGBA (0–255) at any place 0–1 along it.
  */
-export function glowPixels(
-  mask: Alpha,
-  ramp: Uint8ClampedArray,
+export type Ramp =
+  | Uint8ClampedArray
+  | ((along: number) => readonly [number, number, number, number]);
+
+/**
+ * A glow of `mask` in a gradient's colors (Photoshop's glow gradient): RGBA,
+ * each pixel the color of `ramp` (the glow's edge first) as far along it as
+ * the glow has faded, its colors scattered by `jitter` 0–100 (by where it
+ * is in the picture, `x`, `y` its window's corner). The ramp's see-through
+ * end fades it; where the glow ends it ends, softly.
+ */
+export function glowPixels<D extends Levels>(
+  mask: Alpha<D>,
+  ramp: Ramp,
   jitter: number,
   x: number,
   y: number,
-): Uint8ClampedArray {
-  const out = new Uint8ClampedArray(mask.data.length * 4);
+): D {
+  const out = blankLike(mask.data, mask.data.length * 4);
   const scatter = Math.min(100, Math.max(0, jitter)) / 100;
   for (let row = 0; row < mask.height; row++) {
     for (let column = 0; column < mask.width; column++) {
@@ -193,8 +211,17 @@ export function glowPixels(
         // Another hash than the noise's, so the two do not line up.
         along += scatter * (dither(column + x, row + y + 0x5bd1) - 0.5);
       }
-      const from = Math.round(Math.max(0, Math.min(1, along)) * 255) * 4;
+      const t = Math.max(0, Math.min(1, along));
       const to = p * 4;
+      if (typeof ramp === 'function') {
+        const [r, g, b, a] = ramp(t);
+        out[to] = r;
+        out[to + 1] = g;
+        out[to + 2] = b;
+        out[to + 3] = a * Math.min(1, value / 8);
+        continue;
+      }
+      const from = Math.round(t * 255) * 4;
       out[to] = ramp[from];
       out[to + 1] = ramp[from + 1];
       out[to + 2] = ramp[from + 2];
@@ -213,10 +240,15 @@ function dither(x: number, y: number): number {
 }
 
 /** `mask` only where `alpha` is: for an effect drawn with a blend that would reach past the shape. */
-export function within(mask: Alpha, alpha: Alpha): Alpha {
-  const data = new Uint8ClampedArray(mask.data.length);
+export function within<D extends Levels>(
+  mask: Alpha<D>,
+  alpha: Alpha<D>,
+): Alpha<D> {
+  const data = blankLike(mask.data, mask.data.length);
+  // Bytes round half up; floats keep all of it.
+  const half = isFloat(data) ? 0 : 127;
   for (let p = 0; p < data.length; p++) {
-    data[p] = (mask.data[p] * alpha.data[p] + 127) / 255;
+    data[p] = (mask.data[p] * alpha.data[p] + half) / 255;
   }
   return { ...mask, data };
 }
@@ -226,12 +258,12 @@ export function within(mask: Alpha, alpha: Alpha): Alpha {
  * `inside` drawn on the shape (all of it but the shape shrunk). Center
  * strokes take half of each.
  */
-export function strokeMasks(
-  alpha: Alpha,
+export function strokeMasks<D extends Levels>(
+  alpha: Alpha<D>,
   width: number,
   position: StrokePosition,
   unit: number,
-): { outside: Alpha | null; inside: Alpha | null } {
+): { outside: Alpha<D> | null; inside: Alpha<D> | null } {
   const px = width * unit;
   const out = position === 'outside' ? px : position === 'center' ? px / 2 : 0;
   const into = position === 'inside' ? px : position === 'center' ? px / 2 : 0;
@@ -262,4 +294,28 @@ export function styleReach(style: LayerStyle, unit: number): number {
   // Inner effects need only the clear just around the shape; and the
   // edge's own pixel.
   return Math.ceil(reach) + 3;
+}
+
+/** Whether any effect drawn over what is under the layer mixes other than normally. */
+export function blendsUnder(style: LayerStyle): boolean {
+  const faded = (style.fill ?? 100) < 100;
+  const blends = [
+    style.dropShadow?.blend,
+    style.outerGlow?.blend,
+    style.stroke?.blend,
+    style.bevel?.highlightBlend,
+    style.bevel?.shadowBlend,
+    // A faded content's inside effects mix with what shows through it.
+    ...(faded
+      ? [
+          style.innerShadow?.blend,
+          style.innerGlow?.blend,
+          style.satin?.blend,
+          style.colorOverlay?.blend,
+          style.gradientOverlay?.blend,
+          style.patternOverlay?.blend,
+        ]
+      : []),
+  ];
+  return blends.some((blend) => blend !== undefined && blend !== 'source-over');
 }

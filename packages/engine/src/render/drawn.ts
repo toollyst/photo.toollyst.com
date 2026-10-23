@@ -22,12 +22,12 @@ function atLeast(from: number, size: number, least: number, total: number) {
 }
 
 /**
- * The box around every pixel of `data` (RGBA, `width` × `height`) that is
- * not fully clear; null when none is. A box under `least` (a share of each
+ * The box around every pixel of `data` (RGBA, `width` × `height`, bytes or
+ * floats) that is not fully clear; null when none is. A box under `least` (a share of each
  * side, 0–1) grows to it around what is drawn, staying inside the picture.
  */
 export function drawnBox(
-  data: Uint8ClampedArray,
+  data: ArrayLike<number>,
   width: number,
   height: number,
   least = 0,
