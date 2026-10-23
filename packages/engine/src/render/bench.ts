@@ -19,6 +19,7 @@ import {
 } from '../layers/adjust/sliders';
 import { layerSchema } from '../layers/define';
 import { duotoneColor, duotoneNumbers } from '../layers/duotone/tone';
+import { LOOKS, lookColor } from '../layers/filter/looks';
 import { gpuRenderers } from '../layers/gpu-renderers';
 import { layerStyle } from '../layers/style';
 import { guidedFilter } from '../retouch/guided-filter';
@@ -430,6 +431,19 @@ const EXACT: Record<
         props as Parameters<typeof duotoneNumbers>[0],
       );
       return (rgb) => duotoneColor(rgb, numbers);
+    },
+  },
+  filter: {
+    cases: [{}, { look: 'vintage' }, { look: 'noir' }, { look: 'sepia' }],
+    color: (props) => {
+      const look = LOOKS[String(props.look)];
+      const mix = Number(props.amount) / 100;
+      return (rgb) =>
+        lookColor(
+          look,
+          rgb.map((v) => v * 255),
+          mix,
+        ).map((v) => v / 255);
     },
   },
 };

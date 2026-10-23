@@ -29,6 +29,7 @@ const OLD_IS_WRONG: Record<string, string> = {
   'content-aware-scale':
     "stretches the carved picture by the canvas's smoothing",
   duotone: 'floors luma that lands just under a whole level',
+  filter: 'truncates its matrix to a byte and clips before the tones and mix',
   grain: 'enlarges its noise by the canvas, not bilinear between grains',
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
