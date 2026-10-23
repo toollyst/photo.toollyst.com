@@ -14,14 +14,17 @@ import {
 
 import type { DesktopBridge } from './bridge';
 import { createDesktopLocalFonts } from './local-fonts';
+import { createDesktopMachine } from './machine';
 
 export type {
   DesktopBridge,
   DesktopFiles,
+  DesktopMachine,
   DesktopPhotos,
   DiskPhoto,
   OpenedFile,
 } from './bridge';
+export { createDesktopMachine };
 
 /**
  * Settings in the window's localStorage, as on the web: the boot scripts read
@@ -168,6 +171,7 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     windowCapture: {
       capture: (longestSide) => bridge().captureWindow(longestSide),
     },
+    machine: createDesktopMachine(() => bridge().machine),
     fonts: createDesktopLocalFonts(),
     agents: {
       endpoint: () => bridge().agents.endpoint(),

@@ -31,6 +31,7 @@ export {
   claudeDesktopPlaces,
   findClaudeDesktop,
 } from './claude-desktop';
+export { createMachineInfo } from './machine';
 export { menuAccelerator, menuAccelerators, windowKey } from './menu-keys';
 
 export function createDiskFiles(root: string): DesktopFiles {

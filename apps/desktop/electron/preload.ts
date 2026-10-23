@@ -45,6 +45,10 @@ const bridge: DesktopBridge = {
     folders: (path) => ipcRenderer.invoke(CHANNELS.files.folders, path),
     usage: () => ipcRenderer.invoke(CHANNELS.files.usage),
   },
+  machine: {
+    memory: () => ipcRenderer.invoke(CHANNELS.machine.memory),
+    freeDisk: () => ipcRenderer.invoke(CHANNELS.machine.freeDisk),
+  },
   saveFile: (fileName, data) =>
     ipcRenderer.invoke(CHANNELS.saveFile, fileName, data),
   saveDocument: (fileName, data, path) =>

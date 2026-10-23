@@ -10,6 +10,7 @@ export {
 } from './document-files';
 export { fileStoreContract } from './file-store';
 export { localFontsContract } from './local-fonts';
+export { machineContract } from './machine';
 export {
   type OpenedFilesUnderTest,
   openedFilesContract,

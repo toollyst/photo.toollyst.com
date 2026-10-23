@@ -4,6 +4,7 @@ import {
   documentFilesContract,
   fileStoreContract,
   localFontsContract,
+  machineContract,
   openedFilesContract,
   photoSourcesContract,
   settingsContract,
@@ -15,6 +16,7 @@ import {
   createMemoryDocumentFiles,
   createMemoryFileStore,
   createMemoryLocalFonts,
+  createMemoryMachine,
   createMemoryOpenedFiles,
   createMemoryPhotoSources,
   createMemorySettings,
@@ -28,3 +30,7 @@ documentFilesContract('memory', createMemoryDocumentFiles);
 photoSourcesContract('memory', createMemoryPhotoSources);
 clipboardContract('memory', createMemoryClipboard);
 localFontsContract('memory', createMemoryLocalFonts);
+machineContract('memory', () =>
+  createMemoryMachine({ memory: 16 * 1024 ** 3, freeDisk: 200 * 1024 ** 3 }),
+);
+machineContract('memory, telling nothing', () => createMemoryMachine());
