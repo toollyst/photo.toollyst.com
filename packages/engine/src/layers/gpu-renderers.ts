@@ -23,6 +23,7 @@ import { gpuMirror } from './mirror/gpu';
 import { gpuMixer } from './mixer/gpu';
 import { gpuOffset } from './offset/gpu';
 import { gpuPhotoFilter } from './photo-filter/gpu';
+import { gpuPixelate } from './pixelate/gpu';
 import { gpuPosterize } from './posterize/gpu';
 import { gpuPresence } from './presence/gpu';
 import { gpuSelectiveColor } from './selective-color/gpu';
@@ -61,6 +62,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     mixer: gpuMixer as GpuRenderer<PropSchema>,
     offset: gpuOffset as GpuRenderer<PropSchema>,
     'photo-filter': gpuPhotoFilter as GpuRenderer<PropSchema>,
+    pixelate: gpuPixelate as GpuRenderer<PropSchema>,
     posterize: gpuPosterize as GpuRenderer<PropSchema>,
     presence: gpuPresence as GpuRenderer<PropSchema>,
     'selective-color': gpuSelectiveColor as GpuRenderer<PropSchema>,
