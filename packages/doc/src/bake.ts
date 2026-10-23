@@ -5,6 +5,7 @@ import {
   type FormValues,
   getLayerSpec,
   layerKindOf,
+  layerSpecs,
   materialize,
   type Placement,
   type StepJob,
@@ -84,18 +85,42 @@ export function stepAssets(steps: Step[]): string[] {
 }
 
 /**
- * Every asset a document uses: its steps', and the pixels its selection
- * and saved channels hold.
+ * The assets a look's values use (a font file, a pattern's picture),
+ * whichever layer it goes on: every kind's settings read them.
+ */
+const lookAssets = (values: Record<string, unknown>): string[] =>
+  assetRefs(
+    Object.values(layerSpecs).map((spec) => ({
+      id: 'look',
+      kind: spec.kind,
+      props: values,
+    })),
+  );
+
+/**
+ * Every asset a document uses: its steps', the pixels its selection and
+ * saved channels hold, the font files it holds, and those its named styles
+ * and layer comps set.
  */
 export function documentAssets(
   photo: Pick<PhotoDocument, 'steps'> &
-    Partial<Pick<PhotoDocument, 'area' | 'channels'>>,
+    Partial<Pick<PhotoDocument, 'area' | 'channels' | 'library' | 'comps'>>,
 ): string[] {
+  const { library, comps } = photo;
   return [
     ...new Set([
       ...stepAssets(photo.steps),
       ...areaAssets(photo.area),
       ...(photo.channels ?? []).flatMap((channel) => areaAssets(channel.area)),
+      ...(library?.fonts ?? []).map((font) => font.id),
+      ...[
+        ...(library?.characterStyles ?? []),
+        ...(library?.paragraphStyles ?? []),
+        ...(library?.graphicStyles ?? []),
+      ].flatMap((named) => lookAssets(named.style)),
+      ...(comps ?? []).flatMap((comp) =>
+        Object.values(comp.appearance).flatMap(lookAssets),
+      ),
     ]),
   ];
 }

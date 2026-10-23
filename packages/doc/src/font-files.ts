@@ -66,7 +66,16 @@ export function addFontFile(
 export function removeFontFile(photo: PhotoDocument, id: string): Edit | null {
   const fonts = fontFilesOf(photo);
   if (!fonts.some((each) => each.id === id)) return null;
-  if (documentAssets(photo).includes(id)) return null;
+  // Set on text, in a style or a comp (holding it alone isn't a use).
+  const others = fonts.filter((each) => each.id !== id);
+  if (
+    documentAssets({
+      ...photo,
+      library: { ...photo.library, fonts: others },
+    }).includes(id)
+  ) {
+    return null;
+  }
   return {
     label: 'Remove font',
     steps: photo.steps,
