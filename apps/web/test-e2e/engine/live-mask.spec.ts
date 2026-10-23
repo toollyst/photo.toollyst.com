@@ -93,7 +93,7 @@ test('a brightening shows on the dark tones only, less a radial gradient, and fo
 
 /**
  * A black picture, white on its top half, a layer of green shown by a live
- * mask (the white it finds under it), and red everywhere that one does not
+ * mask (the white it finds under it: Sample All), and red everywhere that one does not
  * show, on top: green on the top half, red on the bottom.
  */
 async function greenOverRed(page: Page) {
@@ -113,6 +113,8 @@ async function greenOverRed(page: Page) {
     xy: [0.5, 0.25],
     tolerance: 10,
     mask: board.stepId,
+    // What shows under the green, not the green it draws (RT-35).
+    sampleAll: true,
   });
   // Red everywhere that layer does not show (as Sky Replacement lights the
   // ground): its mask is worked out on the picture, not on a clear one.
@@ -163,6 +165,7 @@ test('a layer clipped by one with a live mask reads it on the picture under that
     xy: [80, 100],
     tolerance: 0,
     mask: green.stepId,
+    sampleAll: true,
   });
   const [top, bottom] = await colorsAt(page, [
     [0.5, 0.25],
