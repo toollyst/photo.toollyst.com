@@ -552,18 +552,30 @@ export async function computeBoard(
     buffer.bitmap.close();
     buffer = { ...buffer, bitmap: placed };
   }
-  const mask = await reading([buffer.bitmap], () =>
-    maskOf(props as unknown as MaskValues, base.bitmap, work.status, {
-      ...maskSources(
-        base.bitmap,
-        owned ? first : { ...first, clips: {} },
-        work,
-        scale,
-      ),
-      own: buffer.bitmap,
-      self: first.id,
-    }),
-  );
+  let mask: OffscreenCanvas | null;
+  try {
+    mask = await reading([buffer.bitmap], () =>
+      maskOf(props as unknown as MaskValues, base.bitmap, work.status, {
+        ...maskSources(
+          base.bitmap,
+          owned ? first : { ...first, clips: {} },
+          work,
+          scale,
+        ),
+        own: buffer.bitmap,
+        self: first.id,
+      }),
+    );
+  } catch (failed) {
+    // As a step whose mask fails: the board shows its error, not itself.
+    buffer.bitmap.close();
+    return {
+      bitmap: base.bitmap,
+      settings: base.settings,
+      passthrough: true,
+      error: message(failed),
+    };
+  }
   let drawn = buffer.bitmap;
   let mixMask = mask;
   if (mask && Number(props.maskDecontaminate) > 0) {

@@ -37,7 +37,7 @@ export type MaskValues = {
 /**
  * What masks that read something else draw from: a clipping mask the layer
  * it clips by (drawn alone, the input's size, the caller's to close), a
- * pixel mask an asset. Null when it is missing: the layer then shows.
+ * pixel mask an asset. Null when it is missing: the step then fails.
  */
 export type MaskSources = {
   clip(id: string): Promise<ImageBitmap | null>;
@@ -58,6 +58,13 @@ export type MaskSources = {
   /** The masked layer's step id: what a live area's shapes name when they look at `own`. */
   self?: string;
 };
+
+/**
+ * A mask that reads something it cannot find is the step's error, never a
+ * mask that shows the layer everywhere (`gpuMaskOf` says the same).
+ */
+export const MISSING_LAYER = 'The layer this mask clips by is missing.';
+export const MISSING_PIXELS = 'This mask’s pixels are missing.';
 
 const NO_SOURCES: MaskSources = {
   clip: async () => null,
@@ -120,13 +127,13 @@ export async function maskShape(
   let from: ImageBitmap | null = null;
   if (values.mask === 'layer') {
     from = values.maskLayer ? await sources.clip(values.maskLayer) : null;
-    if (!from) return null;
+    if (!from) throw new Error(MISSING_LAYER);
   }
   if (values.mask === 'pixels') {
     const pixels = values.maskImage
       ? await sources.asset(values.maskImage)
       : null;
-    if (!pixels) return null;
+    if (!pixels) throw new Error(MISSING_PIXELS);
     from = pixels;
   }
   // A live area: drawn over the layer's own input, as Lightroom's masks,
