@@ -1,4 +1,5 @@
 import { leaveStacks, withoutWorks } from '@photo/doc';
+import { toast } from '@photo/ui/components/toast';
 
 import { usePhotoStore } from '../../../entities/photo';
 import {
@@ -6,7 +7,9 @@ import {
   listWorkRecords,
   loadCollections,
   loadStacks,
+  loadWorks,
   readWorkRecordOf,
+  removeAllWorkFiles,
   removeWorkFiles,
   saveCollections,
   saveStacks,
@@ -14,6 +17,8 @@ import {
   useWorksStore,
   workRefs,
 } from '../../../entities/work';
+import { hostWords } from '../../../shared/host';
+import { translate } from '../../../shared/i18n';
 import { forgetUnusedRefs } from './refs';
 import { markForgotten, resetWorkSync, saveOpenWorks } from './sync';
 
@@ -51,7 +56,9 @@ async function leaveCollections(ids: string[]) {
 
 /**
  * Keeps works on this device, or stops: turning them off forgets every
- * kept work (open photos stay open).
+ * kept work and the library about them (open photos stay open). Throws
+ * when the device won't remember the setting (then nothing is removed) or
+ * can't remove the works.
  */
 export async function setWorksKept(on: boolean) {
   setWorksSetting(on);
@@ -60,14 +67,31 @@ export async function setWorksKept(on: boolean) {
     return;
   }
   resetWorkSync();
-  const refs: string[] = [];
-  const gone: string[] = [];
-  for (const record of await listWorkRecords().catch(() => [])) {
-    refs.push(...workRefs(record));
-    gone.push(record.id);
-    await removeWorkFiles(record.id);
-  }
+  const refs = (await listWorkRecords().catch(() => [])).flatMap(workRefs);
+  await removeAllWorkFiles();
   useWorksStore.setState({ works: [] });
-  await leaveCollections(gone);
   await forgetUnusedRefs(refs);
+}
+
+/**
+ * `setWorksKept` for a switch: says so when it didn't happen. Resolves to
+ * whether works are now kept as asked.
+ */
+export async function turnRecent(on: boolean): Promise<boolean> {
+  try {
+    await setWorksKept(on);
+    return true;
+  } catch {
+    void loadWorks().catch(() => {});
+    toast.add({
+      type: 'error',
+      title: on
+        ? translate('Couldn’t turn on Recent')
+        : translate('Couldn’t turn off Recent'),
+      description: translate('{device} didn’t let it change. Try again.', {
+        device: translate(hostWords().device),
+      }),
+    });
+    return false;
+  }
 }

@@ -11,7 +11,7 @@ import {
 } from '@photo/ui/components/alert-dialog';
 import { Button } from '@photo/ui/components/button';
 
-import { setWorksKept } from '../../../features/works';
+import { turnRecent } from '../../../features/works';
 import { hostWords } from '../../../shared/host';
 import { useT } from '../../../shared/i18n';
 import { requestExport } from '../../../shared/lib/export-request';
@@ -70,8 +70,8 @@ export function LeaveDialog() {
           {notKept ? (
             <Button
               onClick={() => {
-                void setWorksKept(true);
-                answerLeave(true);
+                // Leaves only once the work is kept: else it stays to say so.
+                void turnRecent(true).then(answerLeave);
               }}
             >
               {t('Turn on Recent')}

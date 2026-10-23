@@ -25,14 +25,13 @@ export function worksKept(): boolean {
   }
 }
 
-/** Keeps works on this device, or stops (the setting only). */
+/**
+ * Keeps works on this device, or stops (the setting only). Throws when the
+ * device refuses to remember it: works would be kept again next time.
+ */
 export function setWorksSetting(on: boolean) {
-  try {
-    if (on) settings().remove(SETTING);
-    else settings().set(SETTING, 'off');
-  } catch {
-    // The device refuses to remember: on again next time.
-  }
+  if (on) settings().remove(SETTING);
+  else settings().set(SETTING, 'off');
 }
 
 const workOf = (record: WorkRecord, thumbUrl: string | null): Work => ({

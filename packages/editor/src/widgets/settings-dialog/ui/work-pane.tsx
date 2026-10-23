@@ -14,7 +14,7 @@ import { Switch } from '@photo/ui/components/switch';
 import { useEffect, useState } from 'react';
 
 import { loadWorks, useWorksStore, worksKept } from '../../../entities/work';
-import { setWorksKept } from '../../../features/works';
+import { turnRecent } from '../../../features/works';
 import { hostWords } from '../../../shared/host';
 import { useT } from '../../../shared/i18n';
 import { SettingsRow } from '../../../shared/settings';
@@ -34,7 +34,9 @@ function KeepWork() {
   const count = works?.length ?? 0;
   const turn = (on: boolean) => {
     setKept(on);
-    void setWorksKept(on);
+    void turnRecent(on).then((done) => {
+      if (!done) setKept(worksKept());
+    });
   };
   return (
     <SettingsRow className="py-2">

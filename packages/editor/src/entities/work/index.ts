@@ -11,6 +11,7 @@ export {
   readWorkSnapshots,
   readWorkStacks,
   readWorkThumb,
+  removeAllWorkFiles,
   removeWorkFiles,
   writeWork,
   writeWorkCollections,

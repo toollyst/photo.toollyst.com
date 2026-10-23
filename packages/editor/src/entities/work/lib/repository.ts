@@ -145,13 +145,24 @@ export async function writeWork({
 
 export const removeWorkFiles = (id: string) => files().remove(dirOf(id));
 
+/**
+ * Every kept work and the library about them (collections, stacks,
+ * keywords, people's faces), whole: what a work that can't be read left
+ * goes too. Throws when the device can't remove them.
+ */
+export async function removeAllWorkFiles() {
+  await files().remove(ROOT);
+  await files().remove(LIBRARY);
+}
+
 /*
  * Collections (Lightroom's): which works go together, by id, kept apart
  * from the works (a work is in any number of them):
  *   library/collections.json
  */
 
-const COLLECTIONS = 'library/collections.json';
+const LIBRARY = 'library';
+const COLLECTIONS = `${LIBRARY}/collections.json`;
 
 export const readWorkCollections = async (): Promise<Collection[]> =>
   readCollections(await readJson(COLLECTIONS));
@@ -165,7 +176,7 @@ export const writeWorkCollections = (collections: readonly Collection[]) =>
  *   library/stacks.json
  */
 
-const STACKS = 'library/stacks.json';
+const STACKS = `${LIBRARY}/stacks.json`;
 
 export const readWorkStacks = async (): Promise<PhotoStack[]> =>
   readStacks(await readJson(STACKS));
@@ -179,7 +190,7 @@ export const writeWorkStacks = (stacks: readonly PhotoStack[]) =>
  *   library/keywords.json
  */
 
-const KEYWORDS = 'library/keywords.json';
+const KEYWORDS = `${LIBRARY}/keywords.json`;
 
 export const readWorkKeywords = async (): Promise<KeywordEntry[]> =>
   readKeywordList(await readJson(KEYWORDS));
@@ -193,7 +204,7 @@ export const writeWorkKeywords = (list: readonly KeywordEntry[]) =>
  *   library/people.json
  */
 
-const PEOPLE = 'library/people.json';
+const PEOPLE = `${LIBRARY}/people.json`;
 
 export const readWorkPeople = async (): Promise<PeopleIndex> =>
   readPeople(await readJson(PEOPLE));

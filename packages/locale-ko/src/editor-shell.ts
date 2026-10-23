@@ -223,6 +223,9 @@ export const editorShell: Messages = {
   '1 work': '작업 1개',
   '{count} works': '작업 {count}개',
   'Keep my work in Recent': '최근 항목에 작업 보관',
+  'Couldn’t turn on Recent': '최근 항목을 켜지 못했습니다',
+  'Couldn’t turn off Recent': '최근 항목을 끄지 못했습니다',
+  '{device} didn’t let it change. Try again.': '{device}에서 바꾸지 못했습니다. 다시 해 보세요.',
   'Layers and a small picture, on {device}. Never a copy of your photo: it opens from where it is.':
     '레이어와 작은 그림을 {device}에 둡니다. 사진의 사본은 두지 않고, 사진은 있던 자리에서 엽니다.',
   'Stop keeping your work?': '작업 보관을 끌까요?',

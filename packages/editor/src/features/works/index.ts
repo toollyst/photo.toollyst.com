@@ -38,6 +38,7 @@ export {
 export {
   forgetWork,
   setWorksKept,
+  turnRecent,
 } from './model/manage';
 export {
   applyMetadataPreset,
