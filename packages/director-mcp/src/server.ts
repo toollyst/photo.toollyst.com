@@ -2,7 +2,7 @@
 // §5). One per window; it does not know how messages travel.
 // A connection authenticates once and every request on it is its Caller's.
 // Each tool needs a scope, and every call is recorded.
-import type { Caller } from './caller';
+import type { Caller, Scope } from './caller';
 import { OUTCOME_META, SCOPE_META, STRICT_META } from './meta';
 import {
   ErrorCode,
@@ -74,6 +74,17 @@ export type DirectorOptions = {
   listed?: readonly string[] | null;
   /** Called after every tool call, with how it went. */
   onCall?(record: CallRecord): void;
+  /**
+   * Called when a call finishes whose agent hung up on it (its answer
+   * goes nowhere): a hang-up is not a cancel (MCP's rule), so what it
+   * asked for is done, and the person is told.
+   */
+  onHungUp?(call: {
+    caller: Caller;
+    tool: string;
+    scope: Scope;
+    outcome: CallOutcome;
+  }): void;
 };
 
 /** One authenticated connection to the director. */
@@ -84,8 +95,13 @@ export interface DirectorConnection {
    * request, or null for a notification or a canceled request.
    */
   handle(message: JsonRpcMessage): Promise<JsonRpcResponse | null>;
-  /** Cancels what is running and refuses further messages. */
-  close(): void;
+  /** The agent hung up on request `id`: it finishes, told by `onHungUp`. */
+  hangUp(id: RequestId): void;
+  /**
+   * Refuses further messages, and cancels what is running or, `finish`
+   * (the agent hung up), lets it finish as `hangUp` does.
+   */
+  close(how?: 'cancel' | 'finish'): void;
 }
 
 class RpcError extends Error {
@@ -162,6 +178,8 @@ class Connection implements DirectorConnection {
   private initialized = false;
   private closed = false;
   private readonly running = new Map<RequestId, (reason: unknown) => void>();
+  /** Requests whose agent hung up: they finish, and say so. */
+  private readonly away = new Set<RequestId>();
 
   constructor(
     private readonly server: DirectorServer,
@@ -170,8 +188,16 @@ class Connection implements DirectorConnection {
     private readonly notify: (message: JsonRpcNotification) => void,
   ) {}
 
-  close() {
+  hangUp(id: RequestId) {
+    if (this.running.has(id)) this.away.add(id);
+  }
+
+  close(how: 'cancel' | 'finish' = 'cancel') {
     this.closed = true;
+    if (how === 'finish') {
+      for (const id of this.running.keys()) this.away.add(id);
+      return;
+    }
     for (const cancel of this.running.values()) cancel(new CanceledError());
     this.running.clear();
   }
@@ -363,8 +389,18 @@ class Connection implements DirectorConnection {
     const input = (params.arguments ?? {}) as JsonValue;
     const context = this.context(id, params);
     try {
-      return (await this.invoke(tool, input, context)) as JsonObject | null;
+      const result = await this.invoke(tool, input, context);
+      if (result && this.away.has(id)) {
+        this.options.onHungUp?.({
+          caller: this.caller,
+          tool: tool.name,
+          scope: tool.scope,
+          outcome: result._meta?.[OUTCOME_META] as CallOutcome,
+        });
+      }
+      return result as JsonObject | null;
     } finally {
+      this.away.delete(id);
       context.done();
     }
   }

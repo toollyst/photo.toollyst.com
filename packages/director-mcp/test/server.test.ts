@@ -511,6 +511,71 @@ describe('tools', () => {
   });
 });
 
+describe('an agent that hangs up', () => {
+  test('leaves its calls to finish, each told when it does; closed so, the connection takes no more', async () => {
+    const hungUp: unknown[] = [];
+    const finish: (() => void)[] = [];
+    const held = tool({
+      name: 'held',
+      title: 'Held',
+      description: 'Finishes when the test lets it.',
+      scope: 'write',
+      readOnly: false,
+      input: z.object({}).describe('Nothing.'),
+      run: () =>
+        new Promise((done) => finish.push(() => done(textResult('done')))),
+    });
+    const server = new DirectorServer({
+      name: 'photo-director',
+      version: '1.0.0',
+      providers: [{ name: 'h', tools: [held] }],
+      authenticate: async () => callerWith(['read', 'write']),
+      onHungUp: (call) => hungUp.push(call),
+    });
+    const connection = await server.connect('x');
+    await connection.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-06-18', capabilities: {} },
+    });
+    await connection.handle({
+      jsonrpc: '2.0',
+      method: 'notifications/initialized',
+    });
+    const callOf = (id: number) =>
+      connection.handle({
+        jsonrpc: '2.0',
+        id,
+        method: 'tools/call',
+        params: { name: 'held', arguments: {} },
+      });
+    // Its request's answer went nowhere: the call still finishes.
+    const first = callOf(7);
+    await Promise.resolve();
+    connection.hangUp(7);
+    finish[0]();
+    expect(await first).toMatchObject({
+      id: 7,
+      result: { content: [{ text: 'done' }] },
+    });
+    expect(hungUp).toMatchObject([
+      { tool: 'held', scope: 'write', outcome: 'ok' },
+    ]);
+    // Its session ended: what runs finishes, nothing more is taken.
+    const second = callOf(8);
+    await Promise.resolve();
+    connection.close('finish');
+    finish[1]();
+    expect(await second).toMatchObject({
+      id: 8,
+      result: { content: [{ text: 'done' }] },
+    });
+    expect(hungUp).toHaveLength(2);
+    expect(await callOf(9)).toMatchObject({ error: { code: -32600 } });
+  });
+});
+
 describe('resources', () => {
   test('are listed and read, from fixed URIs and templates', async () => {
     const client = await connect(director([sample]), ['read']);
