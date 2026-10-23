@@ -13,9 +13,9 @@ import {
   APPEARANCE_PAINTS,
   APPEARANCE_TYPES,
   AREA_OPS,
-  BLEND_MODES,
   BRUSH_BLENDS,
   BRUSH_TEXTURES,
+  CANVAS_BLEND_MODES,
   CURVE_CHANNELS,
   DUAL_BLENDS,
   type DualBlend,
@@ -248,7 +248,9 @@ export const AppearanceEntryInput = z
       ),
     opacity: percent('0–100; default 100.'),
     blend: z
-      .enum(BLEND_MODES.map((mode) => mode.value) as [string, ...string[]])
+      .enum(
+        CANVAS_BLEND_MODES.map((mode) => mode.value) as [string, ...string[]],
+      )
       .optional()
       .describe(
         'How it mixes with what the object draws under it; default "source-over" (normal).',

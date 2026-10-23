@@ -179,7 +179,11 @@ export {
   FULL_RANGE,
   isFullRange,
 } from './core/blend-if';
-export { type BlendMode, isBlendMode } from './core/blend-modes';
+export {
+  type BlendMode,
+  isBlendMode,
+  isCanvasBlend,
+} from './core/blend-modes';
 export {
   BRISTLE_SHAPES,
   type BristleShape,
@@ -775,6 +779,7 @@ export {
 export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
 export {
   BLEND_MODES,
+  CANVAS_BLEND_MODES,
   COMMON_PIXEL_PROPS,
   isMaskable,
   isWrapping,

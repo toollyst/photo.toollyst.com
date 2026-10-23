@@ -23,8 +23,8 @@ type GradientOverlayKind = NonNullable<LayerStyle['gradientOverlay']>['style'];
 
 import type { GlobalLight } from './global-light';
 import {
-  blendFromPsd,
   blendToPsd,
+  canvasBlendFromPsd,
   colorFromPsd,
   colorToPsd,
   type PsdBevel,
@@ -155,7 +155,7 @@ export function styleFromPsd(
     colorFromPsd(value) ?? fallback;
   /** An effect's blend mode, `own` (Photoshop's for it) when the file says none. */
   const blendOf = (mode: string | undefined, own = 'normal') => {
-    const blend = blendFromPsd(mode ?? own);
+    const blend = canvasBlendFromPsd(mode ?? own);
     if (!blend) skip('blend modes of layer styles (as Normal)');
     return blend ?? 'source-over';
   };
@@ -242,7 +242,7 @@ export function styleFromPsd(
   }
   const fill = first(effects.solidFill, skip);
   if (fill) {
-    const blend = blendFromPsd(fill.blendMode);
+    const blend = canvasBlendFromPsd(fill.blendMode);
     if (!blend) skip('blend modes of layer styles (as Normal)');
     style.colorOverlay = {
       color: color(fill.color, '#ff0000'),
@@ -252,7 +252,7 @@ export function styleFromPsd(
   }
   const gradient = first(effects.gradientOverlay, skip);
   if (gradient) {
-    const blend = blendFromPsd(gradient.blendMode);
+    const blend = canvasBlendFromPsd(gradient.blendMode);
     if (!blend) skip('blend modes of layer styles (as Normal)');
     const file = gradient.gradient;
     const noise = file?.type === 'noise' ? noiseGradientFromPsd(file) : null;
@@ -288,7 +288,7 @@ export function styleFromPsd(
   }
   const satin = on(effects.satin);
   if (satin) {
-    const blend = blendFromPsd(satin.blendMode);
+    const blend = canvasBlendFromPsd(satin.blendMode);
     if (!blend) skip('blend modes of layer styles (as Normal)');
     style.satin = {
       color: color(satin.color, '#000000'),

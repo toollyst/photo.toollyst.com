@@ -1,4 +1,5 @@
 import {
+  BLEND_MODES,
   cornersOnImage,
   FULL_PLACEMENT,
   identityWarp,
@@ -13,6 +14,7 @@ import {
   BOARD_TOOL,
   blendFromPsd,
   blendToPsd,
+  canvasBlendFromPsd,
   eightBit,
   importPsdLayers,
   insertStep,
@@ -83,6 +85,21 @@ const assetsFor = (psd: PsdFile) =>
 
 const imported = (psd: PsdFile) =>
   psdLayers(psd, { name: 'poster', assets: assetsFor(psd) });
+
+/** Photoshop's modes past the canvas's 16, by its name: ours. */
+const OTHER_ELEVEN = {
+  dissolve: 'dissolve',
+  'linear burn': 'linear-burn',
+  'darker color': 'darker-color',
+  'linear dodge': 'linear-dodge',
+  'lighter color': 'lighter-color',
+  'vivid light': 'vivid-light',
+  'linear light': 'linear-light',
+  'pin light': 'pin-light',
+  'hard mix': 'hard-mix',
+  subtract: 'subtract',
+  divide: 'divide',
+};
 
 const TEXT = {
   text: 'Hello\rworld',
@@ -368,7 +385,8 @@ describe('psdLayers', () => {
           'Grain',
           { left: 0, top: 0, width: 100, height: 100 },
           {
-            blendMode: 'linear burn',
+            // A brush texture's mode ag-psd knows; no layer has it.
+            blendMode: 'height',
             effects: { patternOverlay: {} },
           },
         ),
@@ -898,9 +916,68 @@ describe('fonts and blends', () => {
     expect(blendFromPsd('color dodge')).toBe('color-dodge');
     expect(blendFromPsd('pass through')).toBe('source-over');
     expect(blendFromPsd(undefined)).toBe('source-over');
-    expect(blendFromPsd('dissolve')).toBeNull();
+    expect(blendFromPsd('height')).toBeNull();
     expect(blendToPsd('source-over')).toBe('normal');
     expect(blendToPsd('soft-light')).toBe('soft light');
+  });
+
+  it('names all 27 of Photoshop’s blend modes both ways (RT-135)', () => {
+    for (const [psd, ours] of Object.entries(OTHER_ELEVEN)) {
+      expect(blendFromPsd(psd), psd).toBe(ours);
+      expect(blendToPsd(ours), ours).toBe(psd);
+    }
+    for (const { value } of BLEND_MODES) {
+      expect(blendFromPsd(blendToPsd(value)), value).toBe(value);
+    }
+    // What the canvas draws alone (a layer style's effect) has its 16.
+    expect(canvasBlendFromPsd('linear burn')).toBeNull();
+    expect(canvasBlendFromPsd('screen')).toBe('screen');
+    expect(canvasBlendFromPsd(undefined)).toBe('source-over');
+  });
+
+  it('opens a layer in each of the other eleven modes in its mode', () => {
+    const psd: PsdFile = {
+      width: 100,
+      height: 100,
+      children: Object.keys(OTHER_ELEVEN).map((mode) =>
+        pixelLayer(
+          mode,
+          { left: 0, top: 0, width: 10, height: 10 },
+          { blendMode: mode as PsdLayer['blendMode'] },
+        ),
+      ),
+    };
+    // As ag-psd writes the file and reads it back: its keys ('lbrn' …).
+    const file = readPsd(writePsdUint8Array(psd as never), {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as unknown as PsdFile;
+    for (const each of [psd, file]) {
+      const made = imported(each);
+      expect(made.skipped).toEqual([]);
+      // A layer at the top mixes as its board.
+      const blends = made.steps
+        .filter((step) => step.toolId === BOARD_TOOL)
+        .map((step) => step.values.blend);
+      expect(blends).toEqual(Object.values(OTHER_ELEVEN));
+    }
+  });
+
+  it('keeps a layer style effect in a mode the canvas lacks as Normal, and says so', () => {
+    const psd: PsdFile = {
+      width: 100,
+      height: 100,
+      children: [
+        pixelLayer('Shadowed', { left: 0, top: 0, width: 10, height: 10 }, {
+          effects: {
+            dropShadow: [{ enabled: true, blendMode: 'linear burn' }],
+          },
+        } as Partial<PsdLayer>),
+      ],
+    };
+    const made = imported(psd);
+    expect(made.skipped).toContain('blend modes of layer styles (as Normal)');
+    expect(JSON.stringify(made.steps)).not.toContain('linear-burn');
   });
 });
 

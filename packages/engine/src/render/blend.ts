@@ -1,4 +1,5 @@
 import { type BlendIf, blendIfMask } from '../core/blend-if';
+import { canvasBlend } from '../core/blend-modes';
 import { decontaminate } from '../selection/decontaminate';
 import { createCanvas, toBitmap, withPixels } from './canvas';
 
@@ -8,16 +9,19 @@ import { createCanvas, toBitmap, withPixels } from './canvas';
 
 /**
  * Mixes a pixel layer's result over its input with the layer's opacity, blend
- * mode and mask (alpha: where the layer shows).
+ * mode and mask (alpha: where the layer shows). A mode the canvas doesn't
+ * have throws (`canvasBlend`): the layer shows its error, not itself drawn
+ * as Normal; those modes blend on the GPU engine (RT-135).
  */
 export function blendOver(
   below: ImageBitmap,
   layer: ImageBitmap,
   opacity: number,
-  blend: string,
+  mode: string,
   overlay = false,
   mask: OffscreenCanvas | null = null,
 ): ImageBitmap {
+  const blend = canvasBlend(mode);
   // A full-strength normal layer replaces what's below, unless it only holds
   // an overlay, which always goes over its input.
   if (!overlay && !mask && opacity >= 100 && blend === 'source-over') {
@@ -28,7 +32,7 @@ export function blendOver(
   context.drawImage(below, 0, 0);
   if (!mask) {
     context.globalAlpha = opacity / 100;
-    context.globalCompositeOperation = blend as GlobalCompositeOperation;
+    context.globalCompositeOperation = blend;
     context.drawImage(layer, 0, 0, width, height);
     layer.close();
     return canvas.transferToImageBitmap();
@@ -39,7 +43,7 @@ export function blendOver(
   if (overlay || blend !== 'source-over') {
     const [full, fullContext] = createCanvas(width, height);
     fullContext.drawImage(below, 0, 0);
-    fullContext.globalCompositeOperation = blend as GlobalCompositeOperation;
+    fullContext.globalCompositeOperation = blend;
     fullContext.drawImage(layer, 0, 0, width, height);
     blended = full;
   }

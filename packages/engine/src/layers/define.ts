@@ -1,4 +1,4 @@
-import { BLEND_MODES } from '../core/blend-modes';
+import { BLEND_MODES, CANVAS_BLEND_MODES } from '../core/blend-modes';
 import type { Artboard, OutputSettings, Placement, Size } from '../core/types';
 import { type PropSchema, type PropsOf, prop } from '../schema';
 import type { BrushArt } from './brushes';
@@ -114,7 +114,7 @@ export const defineLayer = <
   spec: T & LayerSpec<S>,
 ): T => spec;
 
-export { BLEND_MODES };
+export { BLEND_MODES, CANVAS_BLEND_MODES };
 
 /** Props every pixel layer has: how its result mixes with what is under it. */
 export const COMMON_PIXEL_PROPS = {

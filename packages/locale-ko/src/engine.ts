@@ -69,6 +69,17 @@ export const engine: Messages = {
   Difference: '차이',
   Exclusion: '제외',
   Luminosity: '광도',
+  Dissolve: '디졸브',
+  'Linear burn': '선형 번',
+  'Darker color': '어두운 색상',
+  'Linear dodge (add)': '선형 닷지(추가)',
+  'Lighter color': '밝은 색상',
+  'Vivid light': '선명한 라이트',
+  'Linear light': '선형 라이트',
+  'Pin light': '핀 라이트',
+  'Hard mix': '하드 혼합',
+  Subtract: '빼기',
+  Divide: '나누기',
 
   // layers/mask.ts
   Mask: '마스크',

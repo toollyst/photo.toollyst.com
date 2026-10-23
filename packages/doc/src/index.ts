@@ -776,6 +776,7 @@ export {
 export {
   blendFromPsd,
   blendToPsd,
+  canvasBlendFromPsd,
   type PsdEffects,
   type PsdFile,
   type PsdLayer,
