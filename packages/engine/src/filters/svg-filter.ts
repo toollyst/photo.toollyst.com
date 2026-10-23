@@ -11,6 +11,7 @@
  * and feTile passes its input on. Pure, no canvas.
  */
 
+import { type BlendMode, SEPARABLE_BLENDS } from '../core/blend-modes';
 import { boxSizesFor } from '../core/box-blur';
 import { type TransferFunction, transferAt } from '../svg/import/filter';
 import { parseColor } from '../svg/import/style';
@@ -354,32 +355,10 @@ export function turbulenceAt(
 /** The lattice of a seed, as turbulence makes it. */
 export const turbulenceLattice = (seed: number) => lattice(seed);
 
-/* Blending, as the Compositing and Blending specification has it. */
-
-const SEPARABLE: Record<string, (b: number, s: number) => number> = {
-  normal: (_b, s) => s,
-  multiply: (b, s) => b * s,
-  screen: (b, s) => b + s - b * s,
-  overlay: (b, s) => hardLight(s, b),
-  darken: (b, s) => Math.min(b, s),
-  lighten: (b, s) => Math.max(b, s),
-  'color-dodge': (b, s) =>
-    b === 0 ? 0 : s >= 1 ? 1 : Math.min(1, b / (1 - s)),
-  'color-burn': (b, s) =>
-    b >= 1 ? 1 : s <= 0 ? 0 : 1 - Math.min(1, (1 - b) / s),
-  'hard-light': (b, s) => hardLight(b, s),
-  'soft-light': (b, s) => {
-    if (s <= 0.5) return b - (1 - 2 * s) * b * (1 - b);
-    const d = b <= 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b);
-    return b + (2 * s - 1) * (d - b);
-  },
-  difference: (b, s) => Math.abs(b - s),
-  exclusion: (b, s) => b + s - 2 * b * s,
-};
-
-function hardLight(b: number, s: number) {
-  return s <= 0.5 ? b * 2 * s : SEPARABLE.screen(b, 2 * s - 1);
-}
+/** An feBlend mode's formula (SVG's names; one without a formula here is normal). */
+const separableBlend = (mode = 'normal') =>
+  SEPARABLE_BLENDS[mode === 'normal' ? 'source-over' : (mode as BlendMode)] ??
+  ((_b: number, s: number) => s);
 
 /** A primitive's inputs and results while a filter runs. */
 type Run = {
@@ -997,7 +976,7 @@ function runFilter(
       case 'feBlend': {
         const top = first();
         const under = second();
-        const mode = SEPARABLE[a.mode ?? 'normal'] ?? SEPARABLE.normal;
+        const mode = separableBlend(a.mode);
         data = new Float32Array(top.length);
         for (let i = 0; i < top.length; i += 4) {
           const as = top[i + 3];
