@@ -304,3 +304,26 @@ test('Start with AI says so when the port is taken', async ({
     blocker.close();
   }
 });
+
+test('with an AI paired, something else on the port is said at once (RT-40)', async ({
+  launch,
+  mcpPort,
+}) => {
+  const first = await launch();
+  await connectClaudeCode(first.page);
+  await leaveConnect(first.page);
+  await quit(first.app);
+  const blocker = createServer();
+  await new Promise<void>((resolve) =>
+    blocker.listen(mcpPort, '127.0.0.1', resolve),
+  );
+  try {
+    const { page } = await launch();
+    await expect(page.getByText('AI apps can’t reach this app')).toBeVisible();
+    await expect(
+      page.getByText('remove your AI connections', { exact: false }),
+    ).toBeVisible();
+  } finally {
+    blocker.close();
+  }
+});
