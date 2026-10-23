@@ -3,6 +3,7 @@ import {
   DOCUMENT_VERSION,
   NO_INFO,
   type PhotoDocument,
+  snapshotLayers,
   takeSnapshot,
 } from '@photo/doc';
 import { describe, expect, it } from 'vitest';
@@ -148,31 +149,40 @@ describe('project files', () => {
       keywords: ['beach'],
       copyright: '© 2026',
     };
-    const snapshot = takeSnapshot(DOCUMENT, 'Before', 7, 'snap-1');
+    // asset-2 is drawn only by the older snapshot: it goes in too.
+    const before: PhotoDocument = {
+      ...DOCUMENT,
+      steps: DOCUMENT.steps.map((step) =>
+        step.id === 'pixels'
+          ? { ...step, values: { ...step.values, asset: 'asset-2' } }
+          : step,
+      ),
+    };
+    const snapshots = takeSnapshot(
+      takeSnapshot([], before, 'Before', 7, 'snap-1'),
+      DOCUMENT,
+      'After',
+      8,
+      'snap-2',
+    );
     const read = await unpackProject(
       await packProject({
         ...project(),
-        // asset-2 is drawn only by the snapshot: it goes in too.
         document: { ...DOCUMENT, steps: [DOCUMENT.steps[2]] },
-        snapshots: [
-          {
-            ...snapshot,
-            document: {
-              ...snapshot.document,
-              steps: snapshot.document.steps.map((step) =>
-                step.id === 'pixels'
-                  ? { ...step, values: { ...step.values, asset: 'asset-2' } }
-                  : step,
-              ),
-            },
-          },
-        ],
+        snapshots,
         info,
       }),
     );
     expect(read.info).toEqual(info);
-    expect(read.snapshots?.map((each) => each.name)).toEqual(['Before']);
-    expect([...read.assets.keys()]).toEqual(['asset-2']);
+    expect(read.snapshots?.map((each) => each.name)).toEqual([
+      'Before',
+      'After',
+    ]);
+    expect(snapshotLayers(read.snapshots ?? [], 'snap-1')).toEqual({
+      steps: before.steps,
+      groups: before.groups,
+    });
+    expect([...read.assets.keys()].sort()).toEqual(['asset-1', 'asset-2']);
     // A file from before them: nothing said, no snapshots.
     const plain = await unpackProject(await packProject(project()));
     expect(plain.info).toEqual(NO_INFO);

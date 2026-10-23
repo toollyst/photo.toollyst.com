@@ -930,8 +930,8 @@ export {
   type TitleSlide,
 } from './slideshow';
 export {
+  type LayersChange,
   MAX_SNAPSHOT_NAME,
-  MAX_SNAPSHOTS,
   nextSnapshotName,
   readSnapshots,
   removeSnapshot,
@@ -939,10 +939,13 @@ export {
   restoreSnapshot,
   type SavedSnapshot,
   type Snapshot,
+  type SnapshotLayers,
+  type StepPatch,
   savedSnapshots,
   snapshotAssets,
+  snapshotLayerCounts,
+  snapshotLayers,
   takeSnapshot,
-  withSnapshot,
 } from './snapshot';
 export {
   autoStack,

@@ -362,6 +362,50 @@ describe('snapshots', () => {
     expect(gone.data.snapshots).toEqual([]);
   });
 
+  test('have no cap: each goes back exactly, and removing one keeps the rest', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const ids: string[] = [];
+    for (let n = 0; n < 120; n++) {
+      if (n % 2 === 0) {
+        await call('add_layer', {
+          photoId: null,
+          toolId: 'layer:grain',
+          values: null,
+          layerId: null,
+        });
+      }
+      const taken = await call('snapshots', {
+        photoId: null,
+        action: 'take',
+        snapshotId: null,
+        name: null,
+      });
+      ids.push(String(taken.data.snapshotId));
+    }
+    const gone = await call('snapshots', {
+      photoId: null,
+      action: 'remove',
+      snapshotId: ids[50],
+      name: null,
+    });
+    const listed = gone.data.snapshots as { name: string; layers: number }[];
+    expect(listed).toHaveLength(119);
+    expect(listed[0]).toMatchObject({ name: 'Snapshot 1', layers: 1 });
+    expect(listed[118]).toMatchObject({ name: 'Snapshot 120', layers: 60 });
+    const back = await call('snapshots', {
+      photoId: null,
+      action: 'restore',
+      snapshotId: ids[2],
+      name: null,
+    });
+    expect(back.data).toMatchObject({ changed: true });
+    expect(toolsOf(window, 'beach.jpg')).toEqual([
+      'layer:grain',
+      'layer:grain',
+    ]);
+  }, 60_000);
+
   test('paint is the History Brush: a snapshot painted back on a layer on top', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window, 'auto');

@@ -53,14 +53,13 @@ export function sameData(a: unknown, b: unknown): boolean {
   const x = a as Record<string, unknown>;
   const y = b as Record<string, unknown>;
   let count = 0;
-  for (const key in x) {
-    if (!Object.hasOwn(x, key) || x[key] === undefined) continue;
-    if (!Object.hasOwn(y, key) || !sameData(x[key], y[key])) return false;
+  for (const key of Object.keys(x)) {
+    const value = x[key];
+    if (value === undefined) continue;
+    if (!sameData(value, y[key]) || !Object.hasOwn(y, key)) return false;
     count += 1;
   }
-  for (const key in y) {
-    if (Object.hasOwn(y, key) && y[key] !== undefined) count -= 1;
-  }
+  for (const key of Object.keys(y)) if (y[key] !== undefined) count -= 1;
   return count === 0;
 }
 

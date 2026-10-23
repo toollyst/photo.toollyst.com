@@ -47,10 +47,11 @@ import {
   renameSnapshot,
   restoreSnapshot,
   setSmartFilter,
+  snapshotLayerCounts,
+  snapshotLayers,
   takeSnapshot,
   withMetadataPreset,
   withoutMetadataPreset,
-  withSnapshot,
 } from '@photo/doc';
 import type { Stroke } from '@photo/engine';
 import { z } from 'zod';
@@ -725,13 +726,15 @@ export function libraryTools(
       run: async ({ photoId, action, snapshotId, name, strokes }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const snapshots = deps.snapshots(context, photo.id);
-        const listed = (list: typeof snapshots) =>
-          list.map((each) => ({
+        const listed = (list: typeof snapshots) => {
+          const layers = snapshotLayerCounts(list);
+          return list.map((each, i) => ({
             snapshotId: each.id,
             name: each.name,
             taken: new Date(each.at).toISOString().slice(0, 16),
-            layers: each.document.steps.length,
+            layers: layers[i],
           }));
+        };
         if (action === 'list') {
           return jsonResult({
             photoId: photo.id,
@@ -739,16 +742,16 @@ export function libraryTools(
           });
         }
         if (action === 'take') {
-          const snapshot = takeSnapshot(
+          const next = takeSnapshot(
+            snapshots,
             photo.document,
             name ?? nextSnapshotName(snapshots),
             Date.now(),
           );
-          const next = withSnapshot(snapshots, snapshot);
           deps.saveSnapshots(context, photo.id, next);
           return jsonResult({
             photoId: photo.id,
-            snapshotId: snapshot.id,
+            snapshotId: next[next.length - 1].id,
             snapshots: listed(next),
           });
         }
@@ -764,7 +767,10 @@ export function libraryTools(
           const ready = preparedOr(
             await historyBrushFlow(
               photo.document,
-              { from: snapshot?.document ?? null, strokes: given },
+              {
+                from: snapshot ? snapshotLayers(snapshots, snapshot.id) : null,
+                strokes: given,
+              },
               deps.ports(context, photo.id),
             ),
             () => 'There is nothing to paint back.',
@@ -782,7 +788,7 @@ export function libraryTools(
           return edit(
             context,
             photo.id,
-            (now) => restoreSnapshot(now, snapshot),
+            (now) => restoreSnapshot(now, snapshots, snapshot.id),
             () => ({ snapshotId: snapshot.id }),
             { unchanged: 'The layers are the snapshot’s already.' },
           );
