@@ -283,4 +283,23 @@ describe('a subject seen in a view of a long picture (RT-36)', () => {
     // Outside the closer look: the first look's.
     expect(at(0.75, 0.1)).toBeGreaterThan(0.9);
   });
+
+  it('keeps the closer look’s cells, square in the image’s pixels, over a long view', () => {
+    // A 1080 × 8100 image seen 4050 × 8100; the closer look at a band
+    // across it, 1080 × 695 px.
+    const image = { width: 1080, height: 8100 };
+    const view = { x: -1.375, y: 0, width: 3.75, height: 1 };
+    const first = { ...filled(320, () => 0), view };
+    const crop = { x: 0, y: 0.4446, width: 1, height: 695 / 8100 };
+    const close = filled(320, () => 1);
+    const out = closerLook(first, close, crop, image);
+    const rows = out.rows ?? out.size;
+    const across = (view.width * image.width) / out.size;
+    const down = (view.height * image.height) / rows;
+    expect(Math.max(across, down) / Math.min(across, down)).toBeLessThan(1.01);
+    // As fine as the closer look's cells (1080 / 320 px), or as many as a
+    // grid keeps.
+    expect(Math.max(across, down)).toBeLessThan(3.4);
+    expect(out.size * rows).toBeLessThanOrEqual(2048 * 2048);
+  });
 });
