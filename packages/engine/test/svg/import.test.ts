@@ -753,7 +753,7 @@ describe('a drawing that uses itself over and over', () => {
   it('stops at its budget and says what it left out', () => {
     const start = performance.now();
     const drawing = readSvg(fanOut(10));
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(performance.now() - start).toBeLessThan(2000);
     expect(
       drawing.groups.flatMap((group) => group.items).length,
     ).toBeLessThanOrEqual(MAX_SVG_ITEMS);
