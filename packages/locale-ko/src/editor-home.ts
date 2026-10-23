@@ -96,7 +96,7 @@ export const editorHome: Messages = {
   // Home (widgets/home-screen).
   'What are we making?': '무엇을 만들까요?',
   Recent: '최근',
-  'Edited with {agent} · {when}': '{agent}로 편집 · {when}',
+  'Edited with {agent} · {when}': '편집: {agent} · {when}',
   '{name}, {when}': '{name}, {when}',
   'Remove from Recent': '최근에서 지우기',
   // No particle after {name}: a name ends in any letter, Hangul or Latin.
