@@ -1,4 +1,6 @@
 import { lookOf, type Profile } from '../adjust/profile';
+import type { Intent } from '../color/icc';
+import type { RgbSpaceId } from '../color/profiles';
 import { BLEND_MODES } from '../core/blend-modes';
 import { toLinear, toSrgb } from '../core/color-space';
 import {
@@ -17,6 +19,7 @@ import {
   slidColor,
   slidersMove,
 } from '../layers/adjust/sliders';
+import { convertRgb, rgbConversion } from '../layers/convert-profile/linear';
 import { layerSchema } from '../layers/define';
 import { duotoneColor, duotoneNumbers } from '../layers/duotone/tone';
 import { LOOKS, lookColor } from '../layers/filter/looks';
@@ -422,6 +425,20 @@ const EXACT: Record<
         }
         return numbers ? slidColor(color, numbers) : [...color];
       };
+    },
+  },
+  'convert-profile': {
+    cases: [
+      { space: 'adobe-rgb' },
+      { space: 'prophoto-rgb' },
+      { space: 'display-p3', intent: 'absolute', blackPoint: false },
+    ],
+    color: (props) => {
+      const conversion = rgbConversion(
+        props.space as RgbSpaceId,
+        props.intent as Intent,
+      );
+      return (rgb) => convertRgb(conversion, rgb);
     },
   },
   duotone: {
