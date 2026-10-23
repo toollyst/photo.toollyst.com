@@ -89,11 +89,12 @@ describe('the shapes', () => {
     });
     if (!area) throw new Error('No area.');
     const drawn = liveAreaDraw(area, 'me');
-    // The layer's own drawing (`own`), not one layer or the photo's first
-    // steps: a mask can't draw those.
+    // The layer's own drawing (`own`); another layer drawn alone, as a
+    // clipping mask draws it (`clip`, RT-44); never the photo's first
+    // steps, but what shows under the layer.
     expect(drawn?.parts.map((part) => part.shape)).toEqual([
       { kind: 'object', rect, own: true },
-      { kind: 'subject' },
+      { kind: 'subject', clip: 'other' },
       {
         kind: 'area',
         area: {
@@ -104,11 +105,28 @@ describe('the shapes', () => {
       },
     ]);
     expect(drawn?.modify).toEqual([{ kind: 'grow', tolerance: 20, own: true }]);
-    // A mask that doesn't say whose it is looks at what the layer sees.
+    // A mask that doesn't say whose it is reads the layer each was
+    // sampled from, drawn alone.
     expect(liveAreaDraw(area)?.parts[0].shape).toEqual({
       kind: 'object',
       rect,
+      clip: 'me',
     });
+  });
+
+  it('in a layer’s live mask, keeps a layer’s shape, drawn alone (RT-44)', () => {
+    const area = normalizeArea({
+      parts: [
+        { op: 'add', shape: { kind: 'layer', id: 'logo' } },
+        { op: 'subtract', shape: { kind: 'layer', id: 'type' } },
+      ],
+    });
+    if (!area) throw new Error('No area.');
+    // Not left out, which left nothing and showed the layer everywhere.
+    expect(liveAreaDraw(area, 'me')?.parts).toEqual([
+      { op: 'add', shape: { kind: 'layer', jobs: [], clip: 'logo' } },
+      { op: 'subtract', shape: { kind: 'layer', jobs: [], clip: 'type' } },
+    ]);
   });
 });
 

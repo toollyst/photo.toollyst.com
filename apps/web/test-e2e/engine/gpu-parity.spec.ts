@@ -4,8 +4,10 @@ import { start } from './agent';
 /*
  * G3 (docs/high-bit-pipeline.md): every layer the GPU engine computes gives
  * what the 8-bit engine gives on an 8-bit picture, within a level of 255
- * (the 8-bit engine rounds once per table, the GPU engine not at all). A
- * layer joins this test by having a GPU renderer.
+ * (the 8-bit engine rounds once per table, the GPU engine not at all), as
+ * they show: each color times its alpha, as the 8-bit engine's
+ * premultiplied canvas holds it (where little shows it holds no straight
+ * color). A layer joins this test by having a GPU renderer.
  */
 
 type Parity = {
@@ -13,13 +15,11 @@ type Parity = {
   max?: number;
   mean?: number;
   over?: number;
-  /** Pixels the GPU keeps past sRGB, where the 8-bit one clips: not compared. */
-  outside?: number;
   error?: string;
   /** Both engines failed alike: nothing was compared. */
   untested?: string;
   /** The same as a preview: half the size at scale 0.5. */
-  half?: { max: number; mean: number; over: number; outside?: number };
+  half?: { max: number; mean: number; over: number };
 };
 
 /**
@@ -41,10 +41,13 @@ const OLD_IS_WRONG: Record<string, string> = {
   'content-aware-scale':
     "stretches the carved picture by the canvas's smoothing",
   colorize: 'clips the colors it moves past sRGB to bytes',
+  displace:
+    'rounds and clips its smoothed, stretched map to bytes; a level moves 2.6 px',
   duotone: 'floors luma that lands just under a whole level',
   filter: 'truncates its matrix to a byte and clips before the tones and mix',
   grain: 'enlarges its noise by the canvas, not bilinear between grains',
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
+  hue: "clips a saturation pushed past HSL's 1 to bytes",
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
   'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
@@ -95,7 +98,6 @@ test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
         result.max,
         result.mean,
         result.over,
-        result.outside,
         result.half?.max,
         result.error ?? result.untested,
       ]),
@@ -107,11 +109,8 @@ test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
     if (!UNTESTED[kind]) expect.soft(result.untested, kind).toBeUndefined();
     if (OLD_IS_WRONG[kind]) continue;
     expect.soft(result.max, kind).toBeLessThanOrEqual(1);
-    // Most of the picture is still compared.
-    expect.soft(result.outside ?? 0, kind).toBeLessThan(0.5);
     // A preview (scale 0.5) matches too.
     expect.soft(result.half?.max, `${kind} at half`).toBeLessThanOrEqual(1);
-    expect.soft(result.half?.outside ?? 0, kind).toBeLessThan(0.5);
   }
 });
 
@@ -122,18 +121,26 @@ test('the GPU engine blends layers as the 8-bit engine does (G3)', async ({
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('blend', 512, 384),
   );
-  // Every mode, at full and part opacity, masked or not, overlay or not;
-  // and every mode through the mask, at both opacities, overlay or not,
-  // against the exact result in floats (`exact …`).
-  expect(Object.keys(apart)).toHaveLength(16 * 8 + 16 * 4);
+  // Every mode, at full and part opacity, masked or not, overlay or not:
+  // against the 8-bit engine, against the exact result in floats
+  // (`exact …`) and the same on inputs past 0–1 (`exact bright …`); for
+  // Hue, Saturation, Color and Luminosity the 8-bit result against the
+  // exact one by the 8-bit rule too (`8-bit rule …`).
+  expect(Object.keys(apart)).toHaveLength(16 * 8 * 3 + 4 * 8);
   for (const [blend, levels] of Object.entries(apart)) {
-    // Through a mask the 8-bit engine rounds three times (up to 2.6
-    // levels where little shows); there the exact result is the measure,
-    // held as every other GPU-against-exact check is.
     if (blend.startsWith('exact ')) {
       expect.soft(levels, blend).toBeLessThanOrEqual(255 / 4096);
       continue;
     }
+    // Hue, Saturation, Color and Luminosity keep a result past 1 that the
+    // 8-bit engine clips toward the color's luminosity (Photoshop's 32
+    // bits against its 8 and 16; the user's decision, 2026-10-23, RT-121,
+    // docs/high-bit-pipeline.md §7). There the 8-bit engine is held to
+    // the exact result by its own rule, and the GPU to the exact one by
+    // the float rule above; the two rules differ only by that clip.
+    if (/^(hue|saturation|color|luminosity) /.test(blend)) continue;
+    // Through a mask the 8-bit engine rounds three times (up to 2.6
+    // levels where little shows); there the exact result is the measure.
     expect
       .soft(levels, blend)
       .toBeLessThanOrEqual(blend.includes(' masked') ? 3 : 1);
@@ -161,17 +168,26 @@ test('the GPU engine blurs as exactly as floats allow (G3)', async ({
 test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  // Each case twice: at full size and as a preview.
+  test.setTimeout(240_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('exact-layers', 768, 512),
   );
   console.log(JSON.stringify(apart));
-  // Every exempted layer has its exact check, in more than one setting.
+  // Every exempted layer has its exact check, in more than one setting,
+  // and again as a preview (`… at half`: half the size at scale 0.5,
+  // held below as the full size is; RT-105).
   for (const kind of Object.keys(OLD_IS_WRONG)) {
+    const keys = Object.keys(apart);
     expect(
-      Object.keys(apart).filter((key) => key.startsWith(`${kind} `)).length,
+      keys.filter((key) => new RegExp(`^${kind} \\d+$`).test(key)).length,
       kind,
+    ).toBeGreaterThan(1);
+    expect(
+      keys.filter((key) => new RegExp(`^${kind} \\d+ at half$`).test(key))
+        .length,
+      `${kind} at half`,
     ).toBeGreaterThan(1);
   }
   // So does every layer checked exactly (RT-105): liquify, puppet,
@@ -192,6 +208,11 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
   expect.soft(settings.get('transform') ?? 0).toBeGreaterThanOrEqual(6);
   expect.soft(settings.get('collage') ?? 0).toBeGreaterThanOrEqual(4);
   expect.soft(settings.get('displace') ?? 0).toBeGreaterThanOrEqual(4);
+  // Displace's map on its own (a level of it moves a pixel 2.6 px).
+  expect.soft(settings.get('displace map') ?? 0).toBeGreaterThanOrEqual(4);
+  // Canvas Size and Trim on their own (RT-105).
+  expect.soft(settings.get('canvas') ?? 0).toBeGreaterThanOrEqual(3);
+  expect.soft(settings.get('trim') ?? 0).toBeGreaterThanOrEqual(3);
   // Trim after a Resize finds the same box on floats (RT-106).
   expect(apart['trim after resize']).toBeDefined();
   expect(apart['trim after resize, one side']).toBeDefined();
@@ -295,13 +316,16 @@ test('the GPU engine works out Blend If unrounded (G3)', async ({ page }) => {
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('blend-if', 512, 384),
   );
-  // Four ranges (one cut hard at whole levels) on an opaque layer over
-  // itself and a see-through one over a photo, through a mask and not,
-  // against the exact weights. The 8-bit side rounds each weight and
+  // Five ranges (one cut hard at whole levels, one with only the black
+  // end moved) on an opaque layer over itself and a see-through one over
+  // a photo, through a mask and not, against the exact weights; and the
+  // see-through ones again past 0–255, where an end at its far point is
+  // open (`gpu … bright`, RT-122). The 8-bit side rounds each weight and
   // reads a see-through layer back from a canvas; on the opaque layer it
   // rounds once, so there it is held to a level.
   console.log(JSON.stringify(apart));
-  expect(Object.keys(apart)).toHaveLength(4 * 3 * 2);
+  expect(Object.keys(apart)).toHaveLength(5 * (3 * 2 + 2));
+  expect(apart['gpu gray under black bright']).toBeDefined();
   for (const [blendIf, levels] of Object.entries(apart)) {
     if (blendIf.startsWith('8-bit ') && blendIf.endsWith(' opaque')) {
       expect.soft(levels, blendIf).toBeLessThanOrEqual(1);

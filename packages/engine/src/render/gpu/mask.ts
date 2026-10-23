@@ -183,7 +183,17 @@ async function shapeOf(
         () => viewOf(device, input),
         status,
         {
-          clip: async () => null,
+          // Another layer a live area draws or looks at, in 8 bits as the
+          // area's other shapes are drawn.
+          clip: async (id) => {
+            const clip = await sources.clip(id);
+            if (!clip) return null;
+            try {
+              return await bitmapOf(device, clip);
+            } finally {
+              closePicture(device, clip);
+            }
+          },
           asset: async () => null,
           seen: sources.seen,
           own: sources.own,

@@ -25,28 +25,28 @@ type Image = { data: Float32Array; linear: boolean };
 
 type Size = { width: number; height: number };
 
-const LUT_SIZE = 4096;
-const LINEAR = new Float32Array(LUT_SIZE + 1);
-const SRGB = new Float32Array(LUT_SIZE + 1);
-for (let i = 0; i <= LUT_SIZE; i++) {
-  const v = i / LUT_SIZE;
-  LINEAR[i] = v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  SRGB[i] = v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
-}
-const through = (lut: Float32Array, v: number) =>
-  lut[Math.round(Math.min(1, Math.max(0, v)) * LUT_SIZE)];
+const toLight = (v: number) =>
+  v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+const toEncoded = (v: number) =>
+  v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
 
-/** `image` in linear light or sRGB. */
+/**
+ * `image` in linear light or sRGB, each value worked out on its own (no
+ * table to round it to: a step a transfer decides then falls where the
+ * pixel's own value puts it).
+ */
 function inSpace(image: Image, linear: boolean): Image {
   if (image.linear === linear) return image;
-  const lut = linear ? LINEAR : SRGB;
+  const convert = linear ? toLight : toEncoded;
   const from = image.data;
   const data = new Float32Array(from.length);
   for (let i = 0; i < from.length; i += 4) {
     const a = from[i + 3];
     data[i + 3] = a;
     if (a <= 0) continue;
-    for (let c = 0; c < 3; c++) data[i + c] = through(lut, from[i + c] / a) * a;
+    for (let c = 0; c < 3; c++) {
+      data[i + c] = convert(Math.min(1, Math.max(0, from[i + c] / a))) * a;
+    }
   }
   return { data, linear };
 }
@@ -100,7 +100,7 @@ function colorOf(
   return [
     ...[0, 2, 4].map((at) => {
       const v = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-      return (linear ? through(LINEAR, v) : v) * a;
+      return (linear ? toLight(v) : v) * a;
     }),
     a,
   ] as [number, number, number, number];

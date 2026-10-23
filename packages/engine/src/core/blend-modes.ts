@@ -45,10 +45,31 @@ export const pdfBlend = (mode: BlendMode) =>
 /*
  * The modes' formulas, as the Compositing and Blending specification has
  * them (the canvas and Photoshop share them): the mix B(backdrop, source)
- * of two straight colors, 0–1, unclipped. The GPU's blend pass has the
- * same in WGSL (`render/gpu/blend.ts`); these work out exact results on
- * the CPU.
+ * of two straight colors. The GPU's blend pass has the same in WGSL
+ * (`render/gpu/blend.ts`); these work out exact results on the CPU.
+ *
+ * Past 0–1 (the user's decision, 2026-10-23, RT-121), as Photoshop splits
+ * them: the modes it runs at 32 bits (`FLOAT_BLENDS`) run on the values as
+ * they are, nothing clipped; for Hue, Saturation, Color and Luminosity the
+ * color clip keeps only its clip toward 0 (which keeps the hue's order),
+ * never one above 1, which would turn a bright color round. Every other
+ * mode mixes its inputs as they are in 0–1, as Photoshop's 16 bits do;
+ * the rest of the stack stays float. `clipped` is the 8-bit and 16-bit
+ * rule instead: the spec's color clip both ways (the canvas's).
  */
+
+/** The modes that run on floats as they are, as Photoshop's 32 bits allow them. */
+export const FLOAT_BLENDS: ReadonlySet<string> = new Set([
+  'source-over',
+  'multiply',
+  'darken',
+  'lighten',
+  'difference',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity',
+]);
 
 const hardLight = (b: number, s: number) =>
   s <= 0.5 ? b * 2 * s : b + (2 * s - 1) - b * (2 * s - 1);
@@ -81,25 +102,30 @@ export type Rgb = readonly [number, number, number];
 
 const lum = ([r, g, b]: Rgb) => 0.3 * r + 0.59 * g + 0.11 * b;
 
-function clipColor(c: Rgb): Rgb {
+/**
+ * The spec's color clip: toward 0 (a luminosity at or below 0 leaves its
+ * gray), and when `clipped`, below 1 too (the 8-bit rule); neither ever
+ * turns the color's order round.
+ */
+function clipColor(c: Rgb, clipped: boolean): Rgb {
   const l = lum(c);
   const n = Math.min(...c);
   const x = Math.max(...c);
   let [r, g, b] = c;
   if (n < 0) {
-    const k = l / (l - n);
+    const k = l > 0 ? l / (l - n) : 0;
     [r, g, b] = [l + (r - l) * k, l + (g - l) * k, l + (b - l) * k];
   }
-  if (x > 1) {
+  if (clipped && x > 1) {
     const k = (1 - l) / (x - l);
     [r, g, b] = [l + (r - l) * k, l + (g - l) * k, l + (b - l) * k];
   }
   return [r, g, b];
 }
 
-function setLum(c: Rgb, l: number): Rgb {
+function setLum(c: Rgb, l: number, clipped: boolean): Rgb {
   const d = l - lum(c);
-  return clipColor([c[0] + d, c[1] + d, c[2] + d]);
+  return clipColor([c[0] + d, c[1] + d, c[2] + d], clipped);
 }
 
 const sat = (c: Rgb) => Math.max(...c) - Math.min(...c);
@@ -112,19 +138,37 @@ function setSat(c: Rgb, s: number): Rgb {
   return [(c[0] - n) * k, (c[1] - n) * k, (c[2] - n) * k];
 }
 
-/** B(backdrop, source): the mode's mix of two straight colors, 0–1 (Normal for one it doesn't know). */
-export function blendColors(mode: string, b: Rgb, s: Rgb): Rgb {
+const unit = (v: number) => Math.min(1, Math.max(0, v));
+
+/**
+ * B(backdrop, source): the mode's mix of two straight colors (Normal for
+ * one it doesn't know), past 0–1 by the rule above; `clipped`, the 8-bit
+ * rule (the canvas's).
+ */
+export function blendColors(
+  mode: string,
+  b: Rgb,
+  s: Rgb,
+  clipped = false,
+): Rgb {
   switch (mode) {
     case 'hue':
-      return setLum(setSat(s, sat(b)), lum(b));
+      return setLum(setSat(s, sat(b)), lum(b), clipped);
     case 'saturation':
-      return setLum(setSat(b, sat(s)), lum(b));
+      return setLum(setSat(b, sat(s)), lum(b), clipped);
     case 'color':
-      return setLum(s, lum(b));
+      return setLum(s, lum(b), clipped);
     case 'luminosity':
-      return setLum(b, lum(s));
+      return setLum(b, lum(s), clipped);
   }
   const f = SEPARABLE_BLENDS[mode as BlendMode];
   if (!f) return s;
+  if (!FLOAT_BLENDS.has(mode)) {
+    return [
+      f(unit(b[0]), unit(s[0])),
+      f(unit(b[1]), unit(s[1])),
+      f(unit(b[2]), unit(s[2])),
+    ];
+  }
   return [f(b[0], s[0]), f(b[1], s[1]), f(b[2], s[2])];
 }

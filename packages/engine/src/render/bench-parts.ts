@@ -31,6 +31,7 @@ import {
   floatsOf,
   type Picture,
   pictureOfBitmap,
+  pictureOfFloats,
 } from './gpu/picture';
 import { meshOf, partOfPicture, placedPicture } from './gpu/resample';
 import { keepInside, type MaskValues, maskOf, maskShape } from './mask';
@@ -472,11 +473,13 @@ export async function parityMask(
  * Blend If on the GPU (`blendIfPicture`) against the exact weights, by
  * the mask's alpha: a gray range on the layer, a red one under it, blue
  * ranges on both with a black split set backward, a green one cut hard
- * at whole levels; an opaque layer over
- * itself, a see-through one over a photo, through a mask and not. The
- * 8-bit side rounds each weight to a level, and reads a see-through
+ * at whole levels, only the black end moved under it; an opaque layer
+ * over itself, a see-through one over a photo, through a mask and not.
+ * The 8-bit side rounds each weight to a level, and reads a see-through
  * layer's colors back from a canvas, so only the opaque case holds it to
- * a level (`8-bit … opaque`).
+ * a level (`8-bit … opaque`). Again with both pictures past 0–255 (as
+ * after an exposure up, colors below 0 too), where an end at its far
+ * point is open (RT-122): the GPU alone (`gpu … bright`).
  */
 export async function parityBlendIf(
   width: number,
@@ -511,7 +514,27 @@ export async function parityBlendIf(
       self: { black: 100, blackSplit: 100, whiteSplit: 180, white: 180 },
       under: FULL_RANGE,
     },
+    // Only Underlying's black end moved: its white end stays open above.
+    'gray under black': {
+      channel: 'gray',
+      self: FULL_RANGE,
+      under: { black: 40, blackSplit: 80, whiteSplit: 255, white: 255 },
+    },
   };
+  // Past 0–255: the photo × 2.5 − 0.2 (light past white, shadows below
+  // 0) under the see-through layer × 1.6.
+  const past = (floats: Float32Array, gain: number, lift: number) =>
+    floats.map((v, i) => (i % 4 === 3 ? v : v * gain + lift));
+  for (const [name, from, gain, lift] of [
+    ['bright under', 'opaque', 2.5, -0.2],
+    ['bright layer', 'see-through', 1.6, 0],
+  ] as const) {
+    const floats = past(gpu[from].floats, gain, lift);
+    gpu[name] = {
+      picture: pictureOfFloats(device, width, height, floats),
+      floats,
+    };
+  }
   const cases = {
     opaque: { layer: 'opaque', masked: false },
     'see-through': { layer: 'see-through', masked: false },
@@ -538,6 +561,26 @@ export async function parityBlendIf(
           exact,
         );
         closePicture(device, result);
+        if (name !== 'opaque') {
+          const bright = blendIfPicture(
+            device,
+            masked ? gpu.mask.picture : null,
+            gpu['bright layer'].picture,
+            gpu['bright under'].picture,
+            setting,
+          );
+          out[`gpu ${how} ${name.replace('see-through', 'bright')}`] =
+            alphaApart(
+              await floatsOf(device, bright),
+              exactBlendIf(
+                masked ? gpu.mask.floats : null,
+                gpu['bright layer'].floats,
+                gpu['bright under'].floats,
+                setting,
+              ),
+            );
+          closePicture(device, bright);
+        }
         out[`8-bit ${how} ${name}`] = alphaApart(
           bytesOf(
             withBlendIf(

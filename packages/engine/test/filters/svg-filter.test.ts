@@ -228,4 +228,69 @@ describe('SVG filters', () => {
     }
     expect(svgFilterFloats(floats, W, H, '<g/>', { scale: 1 })).toBeNull();
   });
+
+  /** A ramp of `n` opaque grays 0–1, as premultiplied floats one row high. */
+  const ramp = (n: number) => {
+    const data = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      data.fill(i / (n - 1), i * 4, i * 4 + 3);
+      data[i * 4 + 3] = 1;
+    }
+    return data;
+  };
+  const linearOf = (v: number) =>
+    v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  const srgbOf = (v: number) =>
+    v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
+  const transfer = (fn: string) =>
+    `<feComponentTransfer><feFuncR ${fn}/><feFuncG ${fn}/><feFuncB ${fn}/></feComponentTransfer>`;
+
+  it('posterizes crisply: each pixel decided on its own, in linear light', () => {
+    const n = 4001;
+    const steps = [0, 0.25, 0.5, 0.75, 1];
+    const done = svgFilterFloats(
+      ramp(n),
+      n,
+      1,
+      transfer(`type="discrete" tableValues="${steps.join(' ')}"`),
+      { scale: 1 },
+    );
+    if (!done) throw new Error('no filter');
+    const shown = steps.map(srgbOf);
+    let most = 0;
+    for (let i = 0; i < n; i++) {
+      const lin = linearOf(i / (n - 1));
+      // One of the steps, and the one the pixel's own value picks.
+      const meant =
+        shown[Math.min(steps.length - 1, Math.floor(lin * steps.length))];
+      for (let c = 0; c < 3; c++) {
+        most = Math.max(most, Math.abs(done[i * 4 + c] - meant));
+      }
+    }
+    expect(most).toBeLessThan(1e-6);
+  });
+
+  it('works a gamma out exactly, in linear light and in sRGB', () => {
+    const n = 4001;
+    const gamma = 'type="gamma" amplitude="1.1" exponent="2.2" offset="0.01"';
+    const curve = (v: number) => Math.min(1, 1.1 * v ** 2.2 + 0.01);
+    for (const space of ['linearRGB', 'sRGB']) {
+      const done = svgFilterFloats(
+        ramp(n),
+        n,
+        1,
+        `<filter color-interpolation-filters="${space}">${transfer(gamma)}</filter>`,
+        { scale: 1 },
+      );
+      if (!done) throw new Error('no filter');
+      let most = 0;
+      for (let i = 0; i < n; i++) {
+        const v = i / (n - 1);
+        const meant = space === 'sRGB' ? curve(v) : srgbOf(curve(linearOf(v)));
+        most = Math.max(most, Math.abs(done[i * 4] - meant));
+      }
+      // Float rounding only: far under a 4096th of a level.
+      expect(most, space).toBeLessThan(1e-5);
+    }
+  });
 });

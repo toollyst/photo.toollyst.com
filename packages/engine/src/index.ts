@@ -1064,6 +1064,7 @@ export { CONTOURS, type ContourName, contourCurve } from './style/contour';
 export {
   type ColorStep,
   recolorFunction,
+  recolorMarkup,
   type SvgFilter,
   type SvgShadow,
   type TransferFunction,

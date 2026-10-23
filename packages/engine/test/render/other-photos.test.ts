@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-
-import { shownPixels } from '../../src/render/pipeline';
-import { type PhotoState, photos } from '../../src/render/state';
+import { computeWith, shownPixels } from '../../src/render/pipeline';
+import type { StepJob } from '../../src/render/protocol';
+import { NO_SETTINGS, type PhotoState, photos } from '../../src/render/state';
 
 /*
  * RT-46: another photo a step reads (an image layer, a PDF's pages) that
@@ -51,5 +51,66 @@ describe('reading another photo', () => {
     const photo = failing('closing', new Error('This photo is not open.'));
     photo.dropped = true;
     await expect(shownPixels('closing')).resolves.toBeNull();
+  });
+});
+
+/**
+ * An open photo that was edited (its last result, `edited`, let go) and
+ * whose edit fails to compute again with `error`; its file decodes.
+ */
+function editedAndLetGo(id: string, error: Error): PhotoState {
+  const computing = Promise.reject(error);
+  computing.catch(() => {});
+  const photo = {
+    blob: new Blob(),
+    sourceType: 'image/png',
+    // Its file, unedited.
+    source: { width: 4, height: 3 } as ImageBitmap,
+    decoding: null,
+    size: { width: 4, height: 3 },
+    proxy: null,
+    steps: new Map(),
+    jobs: [{ id: 'edit', enabled: true, layers: [] }],
+    chains: ['edited'],
+    reports: new Map(),
+    computing: new Map([['edited', computing]]),
+    final: { chain: 'edited', bitmap: null },
+    output: null,
+    queue: Promise.resolve(),
+    used: 0,
+    dropped: false,
+  } as unknown as PhotoState;
+  photos.set(id, photo);
+  return photo;
+}
+
+/** A step showing photo `id` (an image layer). */
+const showing = (id: string): StepJob => ({
+  id: 'image',
+  enabled: true,
+  layers: [{ id: 'layer', kind: 'image', props: { photos: [id] } }],
+});
+
+const input = {
+  bitmap: { width: 4, height: 3 } as ImageBitmap,
+  settings: NO_SETTINGS,
+};
+
+describe('reading another photo while computing one back for a third', () => {
+  it('reads it as it was edited, computed again, never its file', async () => {
+    editedAndLetGo('c', new Error('C failed to compute.'));
+    // Photo b, computed back for another photo, shows c.
+    const done = await computeWith(
+      input,
+      showing('c'),
+      { live: () => true, status: () => {}, restoring: new Set(['b']) },
+      1,
+    );
+    expect(done.error).toMatch(/C failed to compute/);
+  });
+
+  it('is an error when photos show each other in a circle', async () => {
+    editedAndLetGo('c', new Error('C failed to compute.'));
+    await expect(shownPixels('c', new Set(['c']))).rejects.toThrow(/circle/);
   });
 });

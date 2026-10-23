@@ -7,7 +7,7 @@ import {
   normalizeArea,
   normalizeAreaModify,
 } from '../../src/core/area';
-import { assetRefs, isHeavyLayer } from '../../src/layers/refs';
+import { assetRefs, isHeavyLayer, layerReads } from '../../src/layers/refs';
 import { selectColor } from '../../src/render/select-color';
 import { normalizeValue, prop } from '../../src/schema';
 
@@ -267,6 +267,37 @@ describe('gradients in an area, and an area as a live mask', () => {
       ),
     ).toBe(false);
     expect(assetRefs([layer(subject)])).toEqual(['asset-1']);
+  });
+
+  it('as a live mask, names the layers it draws or samples, for the step to carry (RT-44)', () => {
+    const maskSelection = normalizeArea({
+      parts: [
+        { op: 'add', shape: { kind: 'layer', id: 'logo' } },
+        {
+          op: 'subtract',
+          shape: {
+            kind: 'area',
+            area: { parts: [{ shape: { kind: 'subject', from: 'photo' } }] },
+          },
+        },
+      ],
+      modify: [{ kind: 'grow', tolerance: 10, from: 'sky' }],
+    });
+    expect(
+      layerReads({
+        id: 'a',
+        kind: 'adjust',
+        props: { mask: 'area', maskSelection },
+      }),
+    ).toEqual(['logo', 'photo', 'sky']);
+    // Not when the area isn't its mask.
+    expect(
+      layerReads({
+        id: 'a',
+        kind: 'adjust',
+        props: { mask: 'none', maskSelection },
+      }),
+    ).toEqual([]);
   });
 
   it('is kept as an area prop, null when nothing of it reads', () => {
