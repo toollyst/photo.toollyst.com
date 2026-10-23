@@ -1,6 +1,7 @@
 export { workAssets, workRefs } from './lib/assets';
 export { workFromHistory } from './lib/from-history';
 export {
+  keptWorkRefs,
   listWorkRecords,
   readWorkAsset,
   readWorkCollections,

@@ -15,6 +15,7 @@ import {
 
 import { files } from '../../../shared/platform';
 import type { WorkRecord } from '../model/types';
+import { workRefs } from './assets';
 import { byEdited, readWorkRecord } from './record';
 
 /*
@@ -49,6 +50,25 @@ export async function listWorkRecords(): Promise<WorkRecord[]> {
     if (record?.id === id) records.push(record);
   }
   return records.sort(byEdited);
+}
+
+/**
+ * Every reference the kept works hold to the person's files, or null when
+ * a work can't be read (damaged, written by a newer app, the store
+ * failing): then no one can tell which references are still in use.
+ */
+export async function keptWorkRefs(): Promise<Set<string> | null> {
+  try {
+    const refs = new Set<string>();
+    for (const id of await files().folders(ROOT)) {
+      const record = readWorkRecord(await readJson(`${dirOf(id)}/work.json`));
+      if (record?.id !== id) return null;
+      for (const ref of workRefs(record)) refs.add(ref);
+    }
+    return refs;
+  } catch {
+    return null;
+  }
 }
 
 export async function readWorkRecordOf(id: string): Promise<WorkRecord | null> {

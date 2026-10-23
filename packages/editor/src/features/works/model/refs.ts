@@ -5,7 +5,7 @@ import {
   photoOrigin,
   usePhotoStore,
 } from '../../../entities/photo';
-import { listWorkRecords, workRefs } from '../../../entities/work';
+import { keptWorkRefs } from '../../../entities/work';
 import { photoSources } from '../../../shared/platform';
 
 /*
@@ -33,10 +33,11 @@ function heldRefs(): Set<string> {
 export async function forgetUnusedRefs(refs: Iterable<string | null>) {
   const asked = new Set([...refs].filter((ref): ref is string => !!ref));
   if (!asked.size) return;
+  const kept = await keptWorkRefs();
+  // A work that can't be read may still need any of them: keep them all.
+  if (!kept) return;
   const used = heldRefs();
-  for (const record of (await listWorkRecords().catch(() => null)) ?? []) {
-    for (const ref of workRefs(record)) used.add(ref);
-  }
+  for (const ref of kept) used.add(ref);
   for (const ref of asked) {
     if (used.has(ref)) continue;
     await photoSources()
