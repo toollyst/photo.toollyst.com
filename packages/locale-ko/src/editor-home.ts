@@ -92,6 +92,8 @@ export const editorHome: Messages = {
   'Edited with {agent} · {when}': '{agent}로 편집 · {when}',
   '{name}, {when}': '{name}, {when}',
   'Remove from Recent': '최근에서 지우기',
+  'Removed {name} from Recent': '{name}을 최근에서 지웠습니다',
+  'Couldn’t remove {name} from Recent': '{name}을 최근에서 지우지 못했습니다',
   'Nothing here yet': '아직 아무것도 없습니다',
   'Open a photo or start a new canvas above.':
     '위에서 사진을 열거나 새 캔버스를 시작하세요.',

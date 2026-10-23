@@ -13,6 +13,8 @@ import {
   Place,
   placeFilled,
   SettingsButton,
+  shortenMiddle,
+  translate,
   useKeyLabels,
   useT,
   useWorksStore,
@@ -31,6 +33,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@photo/ui/components/empty';
+import { toast } from '@photo/ui/components/toast';
 import {
   type ReactNode,
   useEffect,
@@ -45,6 +48,24 @@ import { Masonry } from './masonry';
 
 /** Where Home was scrolled when a photo took its place: Home again starts there. */
 let left: number | null = null;
+
+/** Takes a work off Recent, and says that it did, or why it couldn't. */
+async function removeFromRecent(work: Work) {
+  const name = shortenMiddle(work.name);
+  try {
+    await forgetWork(work.id);
+    toast.add({
+      type: 'success',
+      title: translate('Removed {name} from Recent', { name }),
+    });
+  } catch {
+    toast.add({
+      type: 'error',
+      title: translate('Couldn’t remove {name} from Recent', { name }),
+      description: translate('Try again.'),
+    });
+  }
+}
 
 /** One of the two ways in that need no AI: a word and its key. */
 function WayIn({
@@ -162,7 +183,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
           />
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <ContextMenuItem onClick={() => void forgetWork(work.id)}>
+          <ContextMenuItem onClick={() => void removeFromRecent(work)}>
             {t('Remove from Recent')}
           </ContextMenuItem>
         </ContextMenuContent>
