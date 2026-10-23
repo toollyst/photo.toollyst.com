@@ -211,6 +211,14 @@ const MAX_FILTER_MARKUP = 20000;
 /** More than this many items in one file is more than the editor's layers hold well. */
 export const MAX_SVG_ITEMS = 400;
 
+/**
+ * Elements read per item allowed, `<use>` copies included: a file of a
+ * few hundred bytes can use a group that uses a group … ten times each,
+ * asking for billions, and stopping only at `maxItems` would still walk
+ * them all.
+ */
+const VISITS_PER_ITEM = 20;
+
 const STYLE_PROPS = [
   'fill',
   'fill-opacity',
@@ -321,6 +329,8 @@ class Reader {
   readonly groups: SvgGroup[] = [];
   private count = 0;
   private dropped = 0;
+  /** Elements walked so far, each `<use>` copy again. */
+  private visits = 0;
   private using = new Set<XmlElement>();
   /** Drawing a mask's (or a pattern's) own content: no mask in it. */
   private within = false;
@@ -841,6 +851,10 @@ class Reader {
     own = true,
   ) {
     if (NOT_DRAWN.has(element.name)) return;
+    if (++this.visits > this.maxItems * VISITS_PER_ITEM) {
+      this.skip('the rest of a drawing that repeats itself too many times');
+      return;
+    }
     const style = this.styleOf(element, parent.style);
     if (style.display === 'none') return;
     const matrix = multiplyAffine(
