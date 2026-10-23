@@ -99,8 +99,11 @@ export const editorHome: Messages = {
   'Edited with {agent} · {when}': '{agent}로 편집 · {when}',
   '{name}, {when}': '{name}, {when}',
   'Remove from Recent': '최근에서 지우기',
-  'Removed {name} from Recent': '{name}을 최근에서 지웠습니다',
-  'Couldn’t remove {name} from Recent': '{name}을 최근에서 지우지 못했습니다',
+  // No particle after {name}: a name ends in any letter, Hangul or Latin.
+  'Removed {name} from Recent': '{name}: 최근에서 지웠습니다',
+  'Couldn’t remove {name} from Recent': '{name}: 최근에서 지우지 못했습니다',
+  'A collection or this device’s link to its file may still mention it.':
+    '모음이나 이 기기의 파일 연결에 아직 남아 있을 수 있습니다.',
   'Nothing here yet': '아직 아무것도 없습니다',
   'Open a photo or start a new canvas above.':
     '위에서 사진을 열거나 새 캔버스를 시작하세요.',
