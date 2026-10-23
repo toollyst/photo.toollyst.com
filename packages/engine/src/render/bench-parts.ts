@@ -1,7 +1,15 @@
 import { isDistorted, pictureMap } from '../core/placement';
 import type { Placement, Rect } from '../core/types';
-import { bytesOf, layerOf, pictureOf, shownApart } from './bench-pictures';
-import { exactMapped } from './exact';
+import {
+  bytesOf,
+  fadeMask,
+  layerOf,
+  pictureOf,
+  shownApart,
+} from './bench-pictures';
+import { knockedOut, mixedInto } from './blend';
+import { exactFaded, exactMapped } from './exact';
+import { knockedOutPicture, mixedPictures } from './gpu/blend';
 import { gpuDevice } from './gpu/device';
 import {
   closePicture,
@@ -172,6 +180,105 @@ export async function parityPlacement(
       }
     }
   } finally {
+    release(device, pictures, gpu);
+  }
+  return out;
+}
+
+/**
+ * Fading one picture into another (`mixedPictures`, a board's layers
+ * into the picture under them) and cutting a knockout layer's shape down
+ * to its ground (`knockedOutPicture`), against the exact result: at full
+ * and part opacity, through a mask and not; to a ground and to clear. The
+ * 8-bit side rounds each of its canvas steps, so it is only reported.
+ */
+export async function parityMix(
+  width: number,
+  height: number,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  const pictures: Pictures = {
+    ...picturesOf(width, height),
+    mask: await createImageBitmap(fadeMask(width, height)),
+  };
+  const gpu = await uploaded(device, pictures);
+  const below = gpu.opaque;
+  const above = gpu['see-through'];
+  const mask = gpu.mask;
+  const read = async (result: Picture) => {
+    const floats = await floatsOf(device, result);
+    closePicture(device, result);
+    return floats;
+  };
+  try {
+    for (const opacity of [100, 60]) {
+      for (const masked of [false, true]) {
+        const name = `mixed ${opacity}${masked ? ' masked' : ''}`;
+        const exact = exactFaded(
+          below.floats,
+          above.floats,
+          masked ? mask.floats : null,
+          opacity,
+        );
+        out[`gpu ${name}`] = shownApart(
+          await read(
+            mixedPictures(
+              device,
+              below.picture,
+              above.picture,
+              opacity,
+              masked ? mask.picture : null,
+            ),
+          ),
+          exact,
+        );
+        const canvasMask = masked ? fadeMask(width, height) : null;
+        out[`8-bit ${name}`] = shownApart(
+          bytesOf(
+            mixedInto(
+              pictures.opaque,
+              await createImageBitmap(pictures['see-through']),
+              opacity,
+              canvasMask,
+            ),
+          ),
+          exact,
+        );
+      }
+    }
+    for (const ground of [true, false]) {
+      const name = `knocked out ${ground ? 'to the ground' : 'to clear'}`;
+      const exact = exactFaded(
+        below.floats,
+        ground ? mask.floats : null,
+        above.floats,
+        100,
+      );
+      out[`gpu ${name}`] = shownApart(
+        await read(
+          knockedOutPicture(
+            device,
+            below.picture,
+            ground ? mask.picture : null,
+            above.picture,
+          ),
+        ),
+        exact,
+      );
+      out[`8-bit ${name}`] = shownApart(
+        bytesOf(
+          knockedOut(
+            pictures.opaque,
+            ground ? pictures.mask : null,
+            pictures['see-through'],
+          ),
+        ),
+        exact,
+      );
+    }
+  } finally {
+    pictures.mask.close();
     release(device, pictures, gpu);
   }
   return out;

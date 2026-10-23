@@ -14,8 +14,10 @@ const WGSL = /* wgsl */ `
 struct Values {
   mode: u32,
   opacity: f32,
+  // 0 no mask, 1 the mask picture, 2 a whole mask (fade by opacity alone).
   masked: u32,
-  composite: u32,
+  // What is faded in: 0 the layer, 1 the layer composited over below, 2 clear.
+  top: u32,
 }
 @group(0) @binding(0) var below: texture_2d<f32>;
 @group(0) @binding(1) var layer: texture_2d<f32>;
@@ -120,8 +122,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     textureStore(output, id.xy, over(b, s, values.opacity));
     return;
   }
-  let k = textureLoad(mask, id.xy, 0).a * values.opacity;
-  let top = select(s, over(b, s, 1.0), values.composite == 1u);
+  let k = select(1.0, textureLoad(mask, id.xy, 0).a, values.masked == 1u) * values.opacity;
+  var top = s;
+  if (values.top == 1u) { top = over(b, s, 1.0); }
+  if (values.top == 2u) { top = vec4f(0.0); }
   textureStore(output, id.xy, faded(b, top, k));
 }
 `;
@@ -146,35 +150,28 @@ function pipelineOf(device: GPUDevice): GPUComputePipeline {
   return pipeline;
 }
 
-/**
- * A pixel layer's picture over its input (`render/blend.ts`'s `blendOver`,
- * the same rules): with its opacity (0–100), blend mode and mask (a picture
- * whose alpha is where the layer shows). A full-strength Normal layer
- * replaces what's below, unless it only holds an overlay, which always goes
- * over its input. A new picture; `below` and `layer` are left to the caller,
- * unless `layer` itself is returned.
- */
-export function blendPictures(
+type Run = {
+  /** Index in `BLEND_MODES`. */
+  mode: number;
+  /** 0–1. */
+  opacity: number;
+  masked: 0 | 1 | 2;
+  top: 0 | 1 | 2;
+};
+
+/** One run of the blend shader into a new picture the size of `below`. */
+function runBlend(
   device: GPUDevice,
   below: Picture,
   layer: Picture,
-  opacity: number,
-  blend: string,
-  overlay = false,
-  mask: Picture | null = null,
+  mask: Picture | null,
+  run: Run,
 ): Picture {
-  if (!overlay && !mask && opacity >= 100 && blend === 'source-over') {
-    return layer;
-  }
-  const mode = Math.max(0, MODES.indexOf(blend));
   const output = newPicture(device, below.width, below.height);
   const numbers = new ArrayBuffer(16);
-  new Uint32Array(numbers, 0, 1)[0] = mode;
-  new Float32Array(numbers, 4, 1)[0] = opacity / 100;
-  new Uint32Array(numbers, 8, 2).set([
-    mask ? 1 : 0,
-    overlay || blend !== 'source-over' ? 1 : 0,
-  ]);
+  new Uint32Array(numbers, 0, 1)[0] = run.mode;
+  new Float32Array(numbers, 4, 1)[0] = run.opacity;
+  new Uint32Array(numbers, 8, 2).set([run.masked, run.top]);
   const uniform = device.createBuffer({
     size: 16,
     usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
@@ -206,4 +203,72 @@ export function blendPictures(
   device.queue.submit([encoder.finish()]);
   uniform.destroy();
   return output;
+}
+
+/**
+ * A pixel layer's picture over its input (`render/blend.ts`'s `blendOver`,
+ * the same rules): with its opacity (0–100), blend mode and mask (a picture
+ * whose alpha is where the layer shows). A full-strength Normal layer
+ * replaces what's below, unless it only holds an overlay, which always goes
+ * over its input. A new picture; `below` and `layer` are left to the caller,
+ * unless `layer` itself is returned.
+ */
+export function blendPictures(
+  device: GPUDevice,
+  below: Picture,
+  layer: Picture,
+  opacity: number,
+  blend: string,
+  overlay = false,
+  mask: Picture | null = null,
+): Picture {
+  if (!overlay && !mask && opacity >= 100 && blend === 'source-over') {
+    return layer;
+  }
+  return runBlend(device, below, layer, mask, {
+    mode: Math.max(0, MODES.indexOf(blend)),
+    opacity: opacity / 100,
+    masked: mask ? 1 : 0,
+    top: overlay || blend !== 'source-over' ? 1 : 0,
+  });
+}
+
+/**
+ * `below` × (1 − m) + `above` × m in premultiplied color, m the mask's
+ * alpha (whole when null) × opacity (0–100): one picture faded into
+ * another, clear parts and all (`render/blend.ts`'s `mixedInto`). A new
+ * picture; both are left to the caller.
+ */
+export function mixedPictures(
+  device: GPUDevice,
+  below: Picture,
+  above: Picture,
+  opacity: number,
+  mask: Picture | null,
+): Picture {
+  return runBlend(device, below, above, mask, {
+    mode: 0,
+    opacity: opacity / 100,
+    masked: mask ? 1 : 2,
+    top: 0,
+  });
+}
+
+/**
+ * `below` with what `region` covers (its alpha) cut away down to `floor`
+ * (clear when null): where a knockout layer draws (`render/blend.ts`'s
+ * `knockedOut`). A new picture; the others are left to the caller.
+ */
+export function knockedOutPicture(
+  device: GPUDevice,
+  below: Picture,
+  floor: Picture | null,
+  region: Picture,
+): Picture {
+  return runBlend(device, below, floor ?? below, region, {
+    mode: 0,
+    opacity: 1,
+    masked: 1,
+    top: floor ? 0 : 2,
+  });
 }

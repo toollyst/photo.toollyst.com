@@ -59,3 +59,30 @@ export function exactMapped(
   }
   return out;
 }
+
+/**
+ * `below` × (1 − k) + `top` × k in premultiplied color, k the alpha of
+ * `mask` (whole when null) × `opacity` (0–100): one picture faded into
+ * another, as a masked Normal layer, `mixedInto` and `knockedOut` mix
+ * them. `top` null is clear.
+ */
+export function exactFaded(
+  below: ArrayLike<number>,
+  top: ArrayLike<number> | null,
+  mask: ArrayLike<number> | null,
+  opacity: number,
+): Float32Array {
+  const out = new Float32Array(below.length);
+  for (let p = 0; p < below.length; p += 4) {
+    const k = (mask ? mask[p + 3] : 1) * (opacity / 100);
+    const ba = below[p + 3] * (1 - k);
+    const ta = top ? top[p + 3] * k : 0;
+    const a = ba + ta;
+    for (let c = 0; c < 3; c++) {
+      const t = top ? top[p + c] * ta : 0;
+      out[p + c] = a > 0 ? (below[p + c] * ba + t) / a : 0;
+    }
+    out[p + 3] = a;
+  }
+  return out;
+}

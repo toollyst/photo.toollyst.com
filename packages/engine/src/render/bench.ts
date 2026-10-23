@@ -30,7 +30,7 @@ import {
   floatsOfPlanes,
   planesOfFloats,
 } from './bench-exact';
-import { parityPlacement } from './bench-parts';
+import { parityMix, parityPlacement } from './bench-parts';
 import {
   apart,
   fadeMask,
@@ -41,6 +41,7 @@ import {
 import { blendOver } from './blend';
 import { blurCanvas } from './blur';
 import { createCanvas } from './canvas';
+import { exactFaded } from './exact';
 import { blendPictures } from './gpu/blend';
 import { blurPicture, premultiplied } from './gpu/blur';
 import { gpuDevice } from './gpu/device';
@@ -234,22 +235,9 @@ function exactMasked(
     context.drawImage(picture, 0, 0);
     return context.getImageData(0, 0, width, height).data;
   };
-  const b = read(below);
-  const l = read(layer);
-  const m = read(mask);
-  const out = new Float32Array(b.length);
-  for (let p = 0; p < b.length; p += 4) {
-    const k = (m[p + 3] / 255) * (opacity / 100);
-    const ba = (b[p + 3] / 255) * (1 - k);
-    const la = (l[p + 3] / 255) * k;
-    const a = ba + la;
-    for (let c = 0; c < 3; c++) {
-      out[p + c] =
-        a > 0 ? ((b[p + c] / 255) * ba + (l[p + c] / 255) * la) / a : 0;
-    }
-    out[p + 3] = a;
-  }
-  return out;
+  const level = (picture: ImageBitmap | OffscreenCanvas) =>
+    Float32Array.from(read(picture), (v) => v / 255);
+  return exactFaded(level(below), level(layer), level(mask), opacity);
 }
 
 /**
@@ -1064,6 +1052,7 @@ const PARTS: Record<
   shrink: parityShrink,
   smear: paritySmear,
   placement: parityPlacement,
+  mix: parityMix,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */

@@ -177,3 +177,22 @@ test('the GPU engine places pictures as exactly as floats allow (G3)', async ({
     expect.soft(levels, placed).toBeLessThanOrEqual(255 / 4096);
   }
 });
+
+test('the GPU engine fades and knocks out pictures exactly (G3)', async ({
+  page,
+}) => {
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('mix', 512, 384),
+  );
+  // A picture faded into another at two opacities, through a mask and
+  // not, and a knockout cut to its ground and to clear, against the exact
+  // result as they show. The 8-bit side rounds each canvas step (up to a
+  // few levels where little shows), so its numbers are only reported.
+  console.log(JSON.stringify(apart));
+  expect(Object.keys(apart)).toHaveLength(6 * 2);
+  for (const [mixed, levels] of Object.entries(apart)) {
+    if (!mixed.startsWith('gpu ')) continue;
+    expect.soft(levels, mixed).toBeLessThanOrEqual(255 / 4096);
+  }
+});
