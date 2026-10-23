@@ -5,15 +5,26 @@ import { describe, expect, test } from 'vitest';
 
 import { loadsCode, WORKER } from '../src/lib/sandbox';
 
+/** What the worker posts to the editor. */
+type Posted = {
+  type: string;
+  id?: number;
+  line?: string;
+  value?: unknown;
+  error?: string;
+  logsLeftOut?: number;
+};
+
 /**
  * The worker's source run as a worker's global scope would run it (a
- * context of its own), a script started in it; what it posted.
+ * context of its own), a script started in it: what it posts, and a way to
+ * answer it as the editor does.
  */
-async function runInWorker(code: string) {
-  const posted: { type: string; value?: unknown; error?: string }[] = [];
+function startInWorker(code: string) {
+  const posted: Posted[] = [];
   const listeners: ((event: unknown) => void)[] = [];
   const scope: Record<string, unknown> = {
-    postMessage: (message: (typeof posted)[number]) => posted.push(message),
+    postMessage: (message: Posted) => posted.push(message),
     addEventListener: (_: string, listen: (event: unknown) => void) =>
       listeners.push(listen),
     setTimeout,
@@ -22,13 +33,19 @@ async function runInWorker(code: string) {
   scope.self = scope;
   const context = createContext(scope);
   runInContext(WORKER, context);
-  for (const listen of listeners) {
-    listen({
-      isTrusted: true,
-      data: { type: 'start', code, methods: {} },
-    });
-  }
-  await new Promise((done) => setTimeout(done, 20));
+  const send = (data: unknown) => {
+    for (const listen of listeners) listen({ isTrusted: true, data });
+  };
+  send({ type: 'start', code, methods: {} });
+  return { posted, send };
+}
+
+const settle = () => new Promise((done) => setTimeout(done, 20));
+
+/** A script run to its end in the worker: what it said when done. */
+async function runInWorker(code: string) {
+  const { posted } = startInWorker(code);
+  await settle();
   return posted.find((message) => message.type === 'done');
 }
 
@@ -95,5 +112,44 @@ describe('the worker a script runs in', () => {
       'return await (async () => {}).constructor("return 1")()',
     );
     expect(done?.error).toMatch('cannot make code from strings');
+  });
+});
+
+// RT-79: `run` is open at scope read, so what one script can make the
+// editor hold is bounded in the worker, before anything is posted.
+describe('what a script can ask of the editor', () => {
+  test('its log is kept to a number of lines and a length each', async () => {
+    const { posted } = startInWorker(
+      "for (let i = 0; i < 10000; i++) console.log('x'.repeat(100000)); return 1;",
+    );
+    await settle();
+    const lines = posted.filter((message) => message.type === 'log');
+    expect(lines.length).toBeLessThanOrEqual(100);
+    expect(
+      Math.max(...lines.map((message) => message.line?.length ?? 0)),
+    ).toBeLessThanOrEqual(1000);
+    expect(posted.find((message) => message.type === 'done')).toMatchObject({
+      value: 1,
+      logsLeftOut: 10000 - lines.length,
+    });
+  });
+
+  test('it waits for a few calls at a time, however many it makes', async () => {
+    const { posted, send } = startInWorker(
+      "return (await Promise.all(Array.from({ length: 50 }, (_, i) => photo.call('echo', { i })))).length;",
+    );
+    await settle();
+    const calls = () => posted.filter((message) => message.type === 'call');
+    expect(calls()).toHaveLength(8);
+    // Each answer lets the next one go.
+    for (let answered = 0; answered < 50; answered++) {
+      const { id } = calls()[answered];
+      send({ type: 'result', id, value: null });
+      await settle();
+      expect(calls()).toHaveLength(Math.min(50, answered + 9));
+    }
+    expect(posted.find((message) => message.type === 'done')).toMatchObject({
+      value: 50,
+    });
   });
 });
