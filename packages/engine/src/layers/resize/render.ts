@@ -1,35 +1,13 @@
 import {
-  RESAMPLE_METHODS,
   type ResampleMethod,
   resamplePixels,
 } from '../../core/resample-filter';
-import type { Size } from '../../core/types';
 import { createCanvas, fillBackground } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
-import { type ResizeProps, type resize, resizeTarget } from './spec';
+import { type resize, resizeFilter, resizePlan, resizeTargetAt } from './spec';
 
 type Source = ImageBitmap | OffscreenCanvas;
 type Box = { x: number; y: number; width: number; height: number };
-
-/**
- * The filter `smoothing` names (Automatic: Preserve Details when enlarging,
- * Bicubic Sharper when reducing); null for the canvas's own smoothing.
- */
-function filterOf(
-  smoothing: string,
-  area: Box,
-  width: number,
-  height: number,
-): ResampleMethod | null {
-  if (smoothing === 'automatic') {
-    return width * height > area.width * area.height
-      ? 'preserve-details'
-      : 'bicubic-sharper';
-  }
-  return (RESAMPLE_METHODS as readonly string[]).includes(smoothing)
-    ? (smoothing as ResampleMethod)
-    : null;
-}
 
 /** `area` of the source made `width`×`height` by a resampling filter. */
 function filterArea(
@@ -88,7 +66,7 @@ function scaleArea(
   smoothing: string,
   reduceNoise = 0,
 ): OffscreenCanvas {
-  const filter = filterOf(smoothing, area, width, height);
+  const filter = resizeFilter(smoothing, area, width, height);
   if (filter) {
     return filterArea(source, area, width, height, filter, reduceNoise);
   }
@@ -131,89 +109,25 @@ function scaleArea(
   return canvas;
 }
 
-/** The target for this input. Pixel sizes are for the full-size image, so a preview scales them. */
-function targetOf(input: Size, props: ResizeProps, scale: number) {
-  if (scale === 1) return resizeTarget(input, props);
-  const full = resizeTarget(
-    { width: input.width / scale, height: input.height / scale },
-    props,
-  );
-  return (
-    full && {
-      width: Math.max(1, Math.round(full.width * scale)),
-      height: Math.max(1, Math.round(full.height * scale)),
-    }
-  );
-}
-
 export const renderResize: LayerRenderer<typeof resize.props> = (
   input,
   props,
-  { scale: pixelScale },
+  { scale },
 ) => {
-  const target = targetOf(input, props, pixelScale);
+  const target = resizeTargetAt(input, props, scale);
   if (!target) return input;
-  const full = { x: 0, y: 0, width: input.width, height: input.height };
-  if (props.mode !== 'exact' || props.fill === 'stretch') {
-    return scaleArea(
-      input,
-      full,
-      target.width,
-      target.height,
-      props.smoothing,
-      props.reduceNoise,
-    );
-  }
-
-  const inputRatio = input.width / input.height;
-  const targetRatio = target.width / target.height;
-
-  if (props.fill === 'cover') {
-    const area =
-      inputRatio > targetRatio
-        ? {
-            width: input.height * targetRatio,
-            height: input.height,
-            x: (input.width - input.height * targetRatio) / 2,
-            y: 0,
-          }
-        : {
-            width: input.width,
-            height: input.width / targetRatio,
-            x: 0,
-            y: (input.height - input.width / targetRatio) / 2,
-          };
-    return scaleArea(
-      input,
-      area,
-      target.width,
-      target.height,
-      props.smoothing,
-      props.reduceNoise,
-    );
-  }
-
-  // contain: scale to fit, then centre on the padding color.
-  const scale = Math.min(
-    target.width / input.width,
-    target.height / input.height,
-  );
-  const w = Math.max(1, Math.round(input.width * scale));
-  const h = Math.max(1, Math.round(input.height * scale));
+  const plan = resizePlan(input, target, props);
   const scaled = scaleArea(
     input,
-    full,
-    w,
-    h,
+    plan.area,
+    plan.width,
+    plan.height,
     props.smoothing,
     props.reduceNoise,
   );
-  const [canvas, context] = createCanvas(target.width, target.height);
+  if (!plan.canvas) return scaled;
+  const [canvas, context] = createCanvas(plan.canvas.width, plan.canvas.height);
   fillBackground(context, props.background);
-  context.drawImage(
-    scaled,
-    Math.round((target.width - w) / 2),
-    Math.round((target.height - h) / 2),
-  );
+  context.drawImage(scaled, plan.canvas.x, plan.canvas.y);
   return canvas;
 };

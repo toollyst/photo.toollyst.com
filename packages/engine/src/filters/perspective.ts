@@ -15,6 +15,23 @@ export type Quad = [
   [number, number],
 ];
 
+type Edge = { x1: number; y1: number; x2: number; y2: number };
+
+/** The corners (top left, top right, bottom right, bottom left) of a top and a bottom edge (0–1) on a `width` × `height` picture, in pixels. */
+export function quadOf(
+  top: Edge,
+  bottom: Edge,
+  width: number,
+  height: number,
+): Quad {
+  return [
+    [top.x1 * width, top.y1 * height],
+    [top.x2 * width, top.y2 * height],
+    [bottom.x2 * width, bottom.y2 * height],
+    [bottom.x1 * width, bottom.y1 * height],
+  ];
+}
+
 /** The size the corners (top left, top right, bottom right, bottom left) straighten to: their edges' average lengths. */
 export function straightSize(quad: Quad): { width: number; height: number } {
   const length = (a: [number, number], b: [number, number]) =>
@@ -26,13 +43,30 @@ export function straightSize(quad: Quad): { width: number; height: number } {
   };
 }
 
-/** The part of `source` inside `quad` (pixels), straightened to `width` × `height`. */
-export function perspectiveCrop(
-  source: Pixels,
+/**
+ * The size a Perspective Crop makes: the corners' own (`straightSize`),
+ * or with a set `ratio` (width / height) that shape keeping their area.
+ */
+export function straightenedSize(
   quad: Quad,
-  width: number,
-  height: number,
-): Pixels | null {
+  ratio: number,
+): { width: number; height: number } {
+  const natural = straightSize(quad);
+  if (!ratio) return natural;
+  const area = natural.width * natural.height;
+  return {
+    width: Math.max(1, Math.round(Math.sqrt(area * ratio))),
+    height: Math.max(1, Math.round(Math.sqrt(area / ratio))),
+  };
+}
+
+/**
+ * How a `width` × `height` straightened picture reads `quad`: the
+ * homography from its pixels to the picture's (null when the corners make
+ * no shape) and the samples a side each pixel averages, more where many
+ * of the picture's pixels fall in one.
+ */
+export function straightening(quad: Quad, width: number, height: number) {
   const corners: [number, number][] = [
     [0, 0],
     [width, 0],
@@ -47,13 +81,25 @@ export function perspectiveCrop(
       by: quad[k][1],
     })),
   );
-  if (!h) return null;
-  const out = new Uint8ClampedArray(width * height * 4);
-  const { data, width: sw, height: sh } = source;
-  // Samples a side: more where many source pixels fall in one.
   const natural = straightSize(quad);
   const along = Math.max(natural.width / width, natural.height / height);
-  const n = Math.max(1, Math.min(4, Math.ceil(along)));
+  return { h, samples: Math.max(1, Math.min(4, Math.ceil(along))) };
+}
+
+/**
+ * The part of `source` inside `quad` (pixels), straightened to `width` ×
+ * `height`. Bytes, or floats (0–255) where nothing is to be rounded.
+ */
+export function perspectiveCrop<
+  T extends Pixels | { data: Float32Array; width: number; height: number },
+>(source: T, quad: Quad, width: number, height: number): T | null {
+  const { h, samples: n } = straightening(quad, width, height);
+  if (!h) return null;
+  const out =
+    source.data instanceof Float32Array
+      ? new Float32Array(width * height * 4)
+      : new Uint8ClampedArray(width * height * 4);
+  const { data, width: sw, height: sh } = source;
   const sum = new Float64Array(4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -90,5 +136,5 @@ export function perspectiveCrop(
       for (let c = 0; c < 4; c++) out[at + c] = sum[c] / count;
     }
   }
-  return { data: out, width, height };
+  return { data: out, width, height } as T;
 }

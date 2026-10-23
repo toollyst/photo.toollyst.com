@@ -8,7 +8,7 @@ import {
 import { fromPlanes, toPlanes } from '../../filters/planes';
 import { withPixels } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
-import type { lensCorrection } from './spec';
+import { guideLines, type lensCorrection } from './spec';
 
 export const renderLensCorrection: LayerRenderer<
   typeof lensCorrection.props
@@ -20,18 +20,7 @@ export const renderLensCorrection: LayerRenderer<
         ? null
         : upright === 'guided'
           ? guidedUpright(
-              props.guides.flatMap(({ points }) =>
-                points.length >= 4
-                  ? [
-                      [
-                        points[0],
-                        points[1],
-                        points[points.length - 2],
-                        points[points.length - 1],
-                      ] as const,
-                    ]
-                  : [],
-              ),
+              guideLines(props.guides),
               width,
               height,
               props.distortion,

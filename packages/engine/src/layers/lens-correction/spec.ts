@@ -1,3 +1,4 @@
+import type { Stroke } from '../../core/types';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
@@ -137,3 +138,21 @@ export const lensCorrection = defineLayer({
     }),
   },
 });
+
+/** Upright's guides as lines: each traced guide's first and last points. */
+export function guideLines(
+  guides: readonly Stroke[],
+): (readonly [number, number, number, number])[] {
+  return guides.flatMap(({ points }) =>
+    points.length >= 4
+      ? [
+          [
+            points[0],
+            points[1],
+            points[points.length - 2],
+            points[points.length - 1],
+          ] as const,
+        ]
+      : [],
+  );
+}

@@ -450,12 +450,13 @@ export function wideAngleMap(
 
 /**
  * The picture read through a map (pixel x, y for each pixel of `out`),
- * bilinearly and weighed by alpha; clear past its edges.
+ * bilinearly and weighed by alpha; clear past its edges. Bytes, or
+ * floats (0–255) where nothing is to be rounded.
  */
 export function remapPixels(
-  source: Pixels,
+  source: Pixels | { data: Float32Array; width: number; height: number },
   map: Float32Array,
-  out: Uint8ClampedArray,
+  out: Uint8ClampedArray | Float32Array,
 ) {
   const { data, width, height } = source;
   for (let i = 0, o = 0; o < out.length; i += 2, o += 4) {

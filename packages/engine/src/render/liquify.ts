@@ -1,5 +1,5 @@
 import type { Stroke } from '../core/types';
-import type { Pixels } from './resample';
+import type { FloatPixels, Pixels } from './resample';
 
 /*
  * Liquify: brush strokes that move the picture instead of painting on it.
@@ -269,33 +269,79 @@ export function liquifyField(
 }
 
 /**
- * The picture read through a field, into `out` (same size): each pixel
- * shows the picture where the field says, read bilinearly, alpha weighted,
- * edges held. Pixels the strokes never reached are copied.
+ * How a `width` × `height` picture reads through a field: the pixels the
+ * strokes may have moved (`left`–`right`, `top`–`bottom`, inclusive), and
+ * where one of them reads the picture (pixels, centers at whole numbers,
+ * held within it), or null where it doesn't move.
  */
-export function displacePixels(
-  source: Pixels,
-  field: LiquifyField,
-  out: Uint8ClampedArray,
-) {
-  const { data, width, height } = source;
-  out.set(data);
+function fieldReader(field: LiquifyField, width: number, height: number) {
   const kx = field.width / width;
   const ky = field.height / height;
   const [l, t, r, b] = field.touched;
-  const left = Math.max(0, Math.floor(l / kx) - 1);
-  const right = Math.min(width - 1, Math.ceil((r + 1) / kx) + 1);
-  const top = Math.max(0, Math.floor(t / ky) - 1);
-  const bottom = Math.min(height - 1, Math.ceil((b + 1) / ky) + 1);
-  for (let y = top; y <= bottom; y++) {
-    for (let x = left; x <= right; x++) {
+  return {
+    left: Math.max(0, Math.floor(l / kx) - 1),
+    right: Math.min(width - 1, Math.ceil((r + 1) / kx) + 1),
+    top: Math.max(0, Math.floor(t / ky) - 1),
+    bottom: Math.min(height - 1, Math.ceil((b + 1) / ky) + 1),
+    at(x: number, y: number): [number, number] | null {
       const fx = (x + 0.5) * kx;
       const fy = (y + 0.5) * ky;
       const ddx = read(field.dx, field.width, field.height, fx, fy) / kx;
       const ddy = read(field.dy, field.width, field.height, fx, fy) / ky;
-      if (Math.abs(ddx) < 1e-3 && Math.abs(ddy) < 1e-3) continue;
-      const sx = Math.min(width - 1, Math.max(0, x + ddx));
-      const sy = Math.min(height - 1, Math.max(0, y + ddy));
+      if (Math.abs(ddx) < 1e-3 && Math.abs(ddy) < 1e-3) return null;
+      return [
+        Math.min(width - 1, Math.max(0, x + ddx)),
+        Math.min(height - 1, Math.max(0, y + ddy)),
+      ];
+    },
+  };
+}
+
+/**
+ * Where each pixel of a `width` × `height` picture reads it through the
+ * field, as `displacePixels` reads: x, y pairs row by row (pixels, centers
+ * at whole numbers), `keep` as the x where a pixel stays as it is.
+ */
+export function fieldMap(
+  field: LiquifyField,
+  width: number,
+  height: number,
+  keep: number,
+): Float32Array {
+  const map = new Float32Array(width * height * 2);
+  for (let i = 0; i < map.length; i += 2) map[i] = keep;
+  const { left, top, right, bottom, at } = fieldReader(field, width, height);
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      const from = at(x, y);
+      if (!from) continue;
+      const o = (y * width + x) * 2;
+      map[o] = from[0];
+      map[o + 1] = from[1];
+    }
+  }
+  return map;
+}
+
+/**
+ * The picture read through a field, into `out` (same size): each pixel
+ * shows the picture where the field says, read bilinearly, alpha weighted,
+ * edges held. Pixels the strokes never reached are copied. Bytes, or
+ * floats (0–255) where nothing is to be rounded.
+ */
+export function displacePixels(
+  source: Pixels | FloatPixels,
+  field: LiquifyField,
+  out: Uint8ClampedArray | Float32Array,
+) {
+  const { data, width, height } = source;
+  out.set(data);
+  const { left, top, right, bottom, at } = fieldReader(field, width, height);
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      const from = at(x, y);
+      if (!from) continue;
+      const [sx, sy] = from;
       const x0 = Math.floor(sx);
       const y0 = Math.floor(sy);
       const x1 = Math.min(width - 1, x0 + 1);

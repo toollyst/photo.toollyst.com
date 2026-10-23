@@ -1,7 +1,7 @@
 import { createCanvas, fillBackground } from '../../render/canvas';
 import { fillEdges } from '../../stack/fill-edges';
 import type { LayerRenderer } from '../define';
-import type { transform } from './spec';
+import { straightenedSize, type transform, turnedSize } from './spec';
 
 type Source = ImageBitmap | OffscreenCanvas;
 
@@ -12,9 +12,7 @@ function turn(
   flipV: boolean,
 ): Source {
   if (!degrees && !flipH && !flipV) return input;
-  const sideways = degrees === 90 || degrees === 270;
-  const width = sideways ? input.height : input.width;
-  const height = sideways ? input.width : input.height;
+  const { width, height } = turnedSize(input, degrees);
   const [canvas, context] = createCanvas(width, height);
   context.translate(width / 2, height / 2);
   context.rotate((degrees * Math.PI) / 180);
@@ -29,25 +27,12 @@ function straighten(
   edges: string,
   background: string,
 ): OffscreenCanvas {
-  const theta = (degrees * Math.PI) / 180;
-  const cos = Math.abs(Math.cos(theta));
-  const sin = Math.abs(Math.sin(theta));
   const { width: w, height: h } = input;
-  let width: number;
-  let height: number;
-  if (edges !== 'crop') {
-    width = w * cos + h * sin;
-    height = w * sin + h * cos;
-  } else {
-    // The largest upright rect with the same shape inside the tilted image.
-    const scale = Math.min(w / (w * cos + h * sin), h / (w * sin + h * cos));
-    width = w * scale;
-    height = h * scale;
-  }
+  const { width, height } = straightenedSize(input, degrees, edges);
   const [canvas, context] = createCanvas(width, height);
   if (edges === 'expand') fillBackground(context, background);
   context.translate(canvas.width / 2, canvas.height / 2);
-  context.rotate(theta);
+  context.rotate((degrees * Math.PI) / 180);
   context.drawImage(input, -w / 2, -h / 2);
   return canvas;
 }

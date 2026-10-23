@@ -128,6 +128,30 @@ function mapOf(
   }
 }
 
+/**
+ * Where each pixel of a `width` × `height` picture reads it, as `distort`
+ * reads: x, y pairs row by row (pixels, centers at whole numbers), `keep`
+ * as the x where a pixel stays as it is.
+ */
+export function distortMap(
+  width: number,
+  height: number,
+  settings: DistortSettings,
+  keep: number,
+): Float32Array {
+  const map = mapOf(width, height, settings);
+  const out = new Float32Array(width * height * 2);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const from = map(x, y);
+      const o = (y * width + x) * 2;
+      out[o] = from ? from[0] : keep;
+      out[o + 1] = from ? from[1] : 0;
+    }
+  }
+  return out;
+}
+
 export function distort(planes: Planes, settings: DistortSettings): Planes {
   const { width, height } = planes;
   const map = mapOf(width, height, settings);

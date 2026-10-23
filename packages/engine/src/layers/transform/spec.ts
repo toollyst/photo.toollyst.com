@@ -1,3 +1,4 @@
+import type { Size } from '../../core/types';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
@@ -52,3 +53,65 @@ export const transform = defineLayer({
     }),
   },
 });
+
+/** The canvas a quarter turn of `degrees` makes. */
+export function turnedSize(input: Size, degrees: number): Size {
+  const sideways = degrees === 90 || degrees === 270;
+  return sideways
+    ? { width: input.height, height: input.width }
+    : { width: input.width, height: input.height };
+}
+
+/**
+ * The canvas a tilt of `degrees` makes, in whole pixels: the turned
+ * picture's upright box, or with `crop` edges the largest upright box of
+ * the picture's shape inside it.
+ */
+export function straightenedSize(
+  input: Size,
+  degrees: number,
+  edges: string,
+): Size {
+  const theta = (degrees * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(theta));
+  const sin = Math.abs(Math.sin(theta));
+  const { width: w, height: h } = input;
+  let width: number;
+  let height: number;
+  if (edges !== 'crop') {
+    width = w * cos + h * sin;
+    height = w * sin + h * cos;
+  } else {
+    const scale = Math.min(w / (w * cos + h * sin), h / (w * sin + h * cos));
+    width = w * scale;
+    height = h * scale;
+  }
+  return {
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height)),
+  };
+}
+
+/**
+ * Where a point of a `input` picture (0–1 across and down) lands when it
+ * is turned `degrees` round its middle into the middle of a `size`
+ * canvas, in that canvas's pixels.
+ */
+export function tiltMap(
+  input: Size,
+  degrees: number,
+  size: Size,
+): (s: number, t: number) => [number, number] {
+  const theta = (degrees * Math.PI) / 180;
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  const { width: w, height: h } = input;
+  return (s, t) => {
+    const x = s * w - w / 2;
+    const y = t * h - h / 2;
+    return [
+      size.width / 2 + x * cos - y * sin,
+      size.height / 2 + x * sin + y * cos,
+    ];
+  };
+}

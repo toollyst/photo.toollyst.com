@@ -1,5 +1,15 @@
 import type { Pixels } from '../stack/panorama';
 
+/** RGBA floats, 0–255, straight: a picture not rounded to bytes. */
+type Floats = { data: Float32Array; width: number; height: number };
+type Raster = Pixels | Floats;
+
+/** An array like `pixels`'s (bytes or floats), `length` long. */
+const like = <T extends Raster>(pixels: T, length: number): T['data'] =>
+  pixels.data instanceof Float32Array
+    ? new Float32Array(length)
+    : new Uint8ClampedArray(length);
+
 /*
  * Photoshop's Content-Aware Scale: a picture made narrower (or wider) by
  * taking out (or doubling) the paths of least importance from top to
@@ -8,7 +18,7 @@ import type { Pixels } from '../stack/panorama';
  * out leaves the fewest new edges). The seams are found on a small copy,
  * as the order each pixel would go in; the full picture takes out, row by
  * row, the pixels that would go first. Heights go the same way, turned.
- * Pure.
+ * Pure: bytes, or floats (0–255) where nothing is to be rounded.
  */
 
 /** Never taken out: a rank past every seam. */
@@ -94,17 +104,17 @@ export function seamOrder(
  * pixels `rank` (found on a smaller copy, `rankWidth` × `rankHeight`) says
  * go first.
  */
-export function carveRows(
-  pixels: Pixels,
+export function carveRows<T extends Raster>(
+  pixels: T,
   rank: Int32Array,
   rankWidth: number,
   rankHeight: number,
   width: number,
-): Pixels {
+): T {
   const { data, width: w, height: h } = pixels;
   const change = w - width;
   const need = Math.abs(change);
-  const out = new Uint8ClampedArray(width * h * 4);
+  const out = like(pixels, width * h * 4);
   const ranks = new Int32Array(w);
   const chosen = new Uint8Array(w);
   for (let y = 0; y < h; y++) {
@@ -156,12 +166,13 @@ export function carveRows(
       }
     }
   }
-  return { data: out, width, height: h };
+  return { data: out, width, height: h } as T;
 }
 
 /** The picture turned on its diagonal: rows become columns. */
-export function transposed({ data, width, height }: Pixels): Pixels {
-  const out = new Uint8ClampedArray(data.length);
+export function transposed<T extends Raster>(pixels: T): T {
+  const { data, width, height } = pixels;
+  const out = like(pixels, data.length);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const from = (y * width + x) * 4;
@@ -172,11 +183,11 @@ export function transposed({ data, width, height }: Pixels): Pixels {
       out[to + 3] = data[from + 3];
     }
   }
-  return { data: out, width: height, height: width };
+  return { data: out, width: height, height: width } as T;
 }
 
 /** A small gray copy of `pixels`, `width` × `height`, by box averaging. */
-export function grayCopy(pixels: Pixels, width: number, height: number) {
+export function grayCopy(pixels: Raster, width: number, height: number) {
   const out = new Float32Array(width * height);
   const { data, width: w, height: h } = pixels;
   for (let y = 0; y < height; y++) {
@@ -206,12 +217,12 @@ const WORK = 480;
  * small copy to 0–1 a pixel) kept whole. More than half again as wide or
  * tall is past what doubled seams can carry; the caller scales the rest.
  */
-export function contentAwareScale(
-  pixels: Pixels,
+export function contentAwareScale<T extends Raster>(
+  pixels: T,
   width: number,
   height: number,
   protect?: (small: Pixels) => Float32Array,
-): Pixels {
+): T {
   let out = pixels;
   for (const turn of [false, true]) {
     const target = turn ? height : width;
@@ -238,8 +249,8 @@ export function contentAwareScale(
   return out;
 }
 
-/** A small RGBA copy, by nearest pixels: enough to tell skin. */
-function smallCopy(pixels: Pixels, width: number, height: number): Pixels {
+/** A small RGBA copy in bytes, by nearest pixels: enough to tell skin. */
+function smallCopy(pixels: Raster, width: number, height: number): Pixels {
   const out = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) {
     const sy = Math.min(

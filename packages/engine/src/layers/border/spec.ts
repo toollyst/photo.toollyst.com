@@ -1,4 +1,6 @@
-import { prop } from '../../schema';
+import { parseAspect } from '../../core/geometry';
+import type { Size } from '../../core/types';
+import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';
 import { FIXED_ASPECT_OPTIONS } from '../options';
 
@@ -59,3 +61,43 @@ export const border = defineLayer({
     }),
   },
 });
+
+/**
+ * Where a border puts a `input` picture: the new canvas's size, the
+ * picture's top left in it (whole pixels) and its corners' radius
+ * (pixels). Null when it changes nothing.
+ */
+export function borderLayout(
+  input: Size,
+  props: PropsOf<typeof border.props>,
+): {
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  radius: number;
+} | null {
+  const short = Math.min(input.width, input.height);
+  const pad = Math.round((short * props.size) / 100);
+  const bottom =
+    props.mode === 'even' ? Math.round((short * props.bottom) / 100) : 0;
+  let width = input.width + pad * 2;
+  let height = input.height + pad * 2 + bottom;
+  if (props.mode === 'aspect') {
+    const aspect = parseAspect(props.aspect);
+    if (aspect > 0) {
+      if (width / height < aspect) width = Math.round(height * aspect);
+      else height = Math.round(width / aspect);
+    }
+  }
+  if (width === input.width && height === input.height && !props.radius) {
+    return null;
+  }
+  return {
+    width,
+    height,
+    x: Math.round((width - input.width) / 2),
+    y: Math.round((height - bottom - input.height) / 2),
+    radius: (Math.min(width, height) * props.radius) / 100,
+  };
+}

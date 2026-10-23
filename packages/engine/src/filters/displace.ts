@@ -7,7 +7,11 @@
  * Pure, on RGBA bytes; bilinear reads.
  */
 
-type Picture = { data: Uint8ClampedArray; width: number; height: number };
+type Picture = {
+  data: Uint8ClampedArray | Float32Array;
+  width: number;
+  height: number;
+};
 
 export const DISPLACE_EDGES = ['wrap', 'repeat'] as const;
 export const OFFSET_EDGES = ['wrap', 'repeat', 'transparent'] as const;
@@ -27,7 +31,7 @@ function read(
   x: number,
   y: number,
   edge: EdgeMode,
-  out: Uint8ClampedArray,
+  out: Uint8ClampedArray | Float32Array,
   q: number,
 ) {
   const fx = fold(x, p.width, edge);
@@ -59,16 +63,21 @@ function read(
  * `p` displaced by `map` (the same size): each pixel read from where the
  * map's red (across) and green (down) send it, `horizontal` and
  * `vertical` % of Photoshop's scale, times `scale` (a smaller copy's).
+ * Bytes, or floats (0–255) where nothing is to be rounded.
  */
-export function displace(
-  p: Picture,
+export function displace<T extends Picture['data']>(
+  p: Picture & { data: T },
   map: Picture,
   horizontal: number,
   vertical: number,
   edge: 'wrap' | 'repeat',
   scale = 1,
-): Uint8ClampedArray {
-  const out = new Uint8ClampedArray(p.data.length);
+): T {
+  const out = (
+    p.data instanceof Float32Array
+      ? new Float32Array(p.data.length)
+      : new Uint8ClampedArray(p.data.length)
+  ) as T;
   const kx = (horizontal / 100) * scale;
   const ky = (vertical / 100) * scale;
   for (let y = 0; y < p.height; y++) {
@@ -101,6 +110,22 @@ export function offsetPixels(
     }
   }
   return out;
+}
+
+/**
+ * How far Shear moves each row across, in pixels of a `width` wide
+ * picture: the parabola through `top`, `middle` and `bottom` (% of the
+ * width), `t` 0 at the top to 1 at the bottom.
+ */
+export function shearCurve(
+  top: number,
+  middle: number,
+  bottom: number,
+  width: number,
+): (t: number) => number {
+  const [a, b, c] = [top, middle, bottom].map((share) => (share / 100) * width);
+  return (t) =>
+    a * (2 * t - 1) * (t - 1) + b * 4 * t * (1 - t) + c * t * (2 * t - 1);
 }
 
 /**

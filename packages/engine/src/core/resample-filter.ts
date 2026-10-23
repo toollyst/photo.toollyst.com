@@ -5,7 +5,8 @@
  * enlarging: a sharp Lanczos filter with its edges' contrast kept, and its
  * Reduce Noise). Each pass is separable, in premultiplied light so clear
  * pixels don't darken edges; a reduction past half halves exactly first.
- * Pure: RGBA bytes in, RGBA bytes out.
+ * Pure: RGBA bytes in, RGBA bytes out; or floats (0–255) in and out,
+ * nothing rounded and colors not clipped, for an exact reference.
  */
 
 /** How pixels are made at a new size, Photoshop's names. */
@@ -24,6 +25,17 @@ export type RgbaPixels = {
   width: number;
   height: number;
 };
+
+/** RGBA floats, 0–255, straight: a picture not rounded to bytes. */
+export type RgbaFloats = { data: Float32Array; width: number; height: number };
+
+type Raster = RgbaPixels | RgbaFloats;
+
+/** An array like `data` (bytes or floats), `length` long. */
+const like = <T extends Raster>(pixels: T, length: number): T['data'] =>
+  pixels.data instanceof Float32Array
+    ? new Float32Array(length)
+    : new Uint8ClampedArray(length);
 
 /** A filter: its weight at a distance (in source pixels at scale 1), and how far it reaches. */
 type Kernel = { weight: (x: number) => number; support: number };
@@ -82,7 +94,33 @@ const KERNELS: Record<Exclude<ResampleMethod, 'nearest'>, Kernel> = {
 };
 
 /** One axis's taps: for each output place, where the taps start and their weights. */
-type Taps = { start: Int32Array; count: number; weights: Float32Array };
+export type Taps = { start: Int32Array; count: number; weights: Float32Array };
+
+/** The taps `method` reads `from` pixels with to make `to` (not Nearest Neighbor). */
+export const filterTaps = (
+  from: number,
+  to: number,
+  method: Exclude<ResampleMethod, 'nearest'>,
+): Taps => tapsOf(from, to, KERNELS[method]);
+
+/** Whether a picture `width` × `height` halves exactly once more on its way to `w` × `h`. */
+export const halvesFirst = (
+  width: number,
+  height: number,
+  w: number,
+  h: number,
+) => width >= w * 4 && height >= h * 4;
+
+/**
+ * How much Preserve Details pushes each pixel from its 3 × 3 binomial
+ * blur: more than 0 sharpens, less softens.
+ */
+export function preserveAmount(enlarged: boolean, reduceNoise: number) {
+  return (
+    (enlarged ? 0.6 : 0.25) * (1 - reduceNoise / 100) -
+    (reduceNoise / 100) * 0.5
+  );
+}
 
 function tapsOf(from: number, to: number, kernel: Kernel): Taps {
   const scale = to / from;
@@ -110,11 +148,12 @@ function tapsOf(from: number, to: number, kernel: Kernel): Taps {
 }
 
 /** Exactly half each way, each pixel the mean of four in premultiplied light (an odd edge kept). */
-function halve(pixels: RgbaPixels): RgbaPixels {
+function halve<T extends Raster>(pixels: T): T {
   const { data, width, height } = pixels;
   const w = Math.max(1, Math.floor(width / 2));
   const h = Math.max(1, Math.floor(height / 2));
-  const out = new Uint8ClampedArray(w * h * 4);
+  const out = like(pixels, w * h * 4);
+  const round = out instanceof Float32Array ? (v: number) => v : Math.round;
   for (let y = 0; y < h; y++) {
     const y0 = Math.min(height - 1, y * 2) * width;
     const y1 = Math.min(height - 1, y * 2 + 1) * width;
@@ -134,20 +173,20 @@ function halve(pixels: RgbaPixels): RgbaPixels {
         b += data[i + 2] * alpha;
       }
       const o = (y * w + x) * 4;
-      out[o + 3] = Math.round(a / 4);
+      out[o + 3] = round(a / 4);
       if (a > 0) {
-        out[o] = Math.round(r / a);
-        out[o + 1] = Math.round(g / a);
-        out[o + 2] = Math.round(b / a);
+        out[o] = round(r / a);
+        out[o + 1] = round(g / a);
+        out[o + 2] = round(b / a);
       }
     }
   }
-  return { data: out, width: w, height: h };
+  return { data: out, width: w, height: h } as T;
 }
 
 /** A source row filtered across: premultiplied floats (0–1), `taps.length` wide. */
 function across(
-  { data, width }: RgbaPixels,
+  { data, width }: Raster,
   y: number,
   to: number,
   taps: Taps,
@@ -179,8 +218,12 @@ function across(
 }
 
 /** Nearest Neighbor: each new pixel the source pixel its middle falls in. */
-function nearest(pixels: RgbaPixels, width: number, height: number) {
-  const data = new Uint8ClampedArray(width * height * 4);
+function nearest<T extends Raster>(
+  pixels: T,
+  width: number,
+  height: number,
+): T {
+  const data = like(pixels, width * height * 4);
   const fx = pixels.width / width;
   const fy = pixels.height / height;
   for (let y = 0; y < height; y++) {
@@ -191,15 +234,17 @@ function nearest(pixels: RgbaPixels, width: number, height: number) {
       data.set(pixels.data.subarray(from, from + 4), (y * width + x) * 4);
     }
   }
-  return { data, width, height };
+  return { data, width, height } as T;
 }
 
 /**
  * Each pixel pushed from its 3 × 3 binomial blur by `amount` (more than 0
- * sharpens, less softens), row by row in place.
+ * sharpens, less softens), row by row in place; floats keep their colors
+ * past 0–255, their alpha within it.
  */
-function unsharp(pixels: RgbaPixels, amount: number) {
+function unsharp(pixels: Raster, amount: number) {
   const { data, width, height } = pixels;
+  const float = data instanceof Float32Array;
   const stride = width * 4;
   let above = data.slice(0, stride);
   let here = data.slice(0, stride);
@@ -222,7 +267,9 @@ function unsharp(pixels: RgbaPixels, amount: number) {
             2 * below[c + k] +
             below[r + k]) /
           16;
-        data[y * stride + c + k] = here[c + k] + (here[c + k] - blur) * amount;
+        const v = here[c + k] + (here[c + k] - blur) * amount;
+        data[y * stride + c + k] =
+          float && k === 3 ? Math.min(255, Math.max(0, v)) : v;
       }
     }
     above = here;
@@ -236,24 +283,23 @@ function unsharp(pixels: RgbaPixels, amount: number) {
  * (0–100) rises, where noise would grow with it. Row by row: what it holds
  * beyond the two pictures is a few filtered rows.
  */
-export function resamplePixels(
-  pixels: RgbaPixels,
+export function resamplePixels<T extends Raster>(
+  pixels: T,
   width: number,
   height: number,
   method: ResampleMethod,
   reduceNoise = 0,
-): RgbaPixels {
+): T {
   const w = Math.max(1, Math.round(width));
   const h = Math.max(1, Math.round(height));
   if (method === 'nearest') return nearest(pixels, w, h);
   let source = pixels;
   // Far reductions halve exactly first: the filter then reaches less far.
-  while (source.width >= w * 4 && source.height >= h * 4) {
+  while (halvesFirst(source.width, source.height, w, h)) {
     source = halve(source);
   }
-  const kernel = KERNELS[method];
-  const xTaps = tapsOf(source.width, w, kernel);
-  const yTaps = tapsOf(source.height, h, kernel);
+  const xTaps = filterTaps(source.width, w, method);
+  const yTaps = filterTaps(source.height, h, method);
   const rows = new Map<number, Float32Array>();
   const rowAt = (y: number) => {
     const clamped = Math.min(source.height - 1, Math.max(0, y));
@@ -264,7 +310,8 @@ export function resamplePixels(
     }
     return row;
   };
-  const data = new Uint8ClampedArray(w * h * 4);
+  const data = like(pixels, w * h * 4);
+  const float = data instanceof Float32Array;
   const { start, count, weights } = yTaps;
   const sum = new Float32Array(w * 4);
   for (let y = 0; y < h; y++) {
@@ -282,23 +329,24 @@ export function resamplePixels(
     for (let x = 0; x < w; x++) {
       const o = (y * w + x) * 4;
       const a = Math.min(1, Math.max(0, sum[x * 4 + 3]));
-      data[o + 3] = Math.round(a * 255);
+      data[o + 3] = float ? a * 255 : Math.round(a * 255);
       if (a <= 0) continue;
       for (let c = 0; c < 3; c++) {
-        data[o + c] = Math.round(
-          Math.min(1, Math.max(0, sum[x * 4 + c] / a)) * 255,
-        );
+        const v = sum[x * 4 + c] / a;
+        data[o + c] = float
+          ? v * 255
+          : Math.round(Math.min(1, Math.max(0, v)) * 255);
       }
     }
   }
-  const made = { data, width: w, height: h };
+  const made = { data, width: w, height: h } as T;
   if (method === 'preserve-details') {
-    const enlarged = w * h > source.width * source.height;
     // The detail an enlargement softened, given back as much as noise
     // allows; then the noise smoothed as asked.
-    const amount =
-      (enlarged ? 0.6 : 0.25) * (1 - reduceNoise / 100) -
-      (reduceNoise / 100) * 0.5;
+    const amount = preserveAmount(
+      w * h > source.width * source.height,
+      reduceNoise,
+    );
     if (amount !== 0) unsharp(made, amount);
   }
   return made;

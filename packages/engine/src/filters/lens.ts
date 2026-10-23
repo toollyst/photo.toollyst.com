@@ -478,10 +478,10 @@ export function lensCorrect(
 /**
  * Purple and green fringes cleared: a pixel whose hue is in the fringe's
  * range, beside a hard edge, loses its color by `purple` or `green`
- * (0–100). On bytes, in place.
+ * (0–100). On bytes, or floats (0–255) unrounded; in place.
  */
 export function defringe(
-  data: Uint8ClampedArray,
+  data: Uint8ClampedArray | Float32Array,
   width: number,
   height: number,
   purple: number,

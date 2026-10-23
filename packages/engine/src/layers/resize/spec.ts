@@ -1,3 +1,7 @@
+import {
+  RESAMPLE_METHODS,
+  type ResampleMethod,
+} from '../../core/resample-filter';
 import type { Size } from '../../core/types';
 import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';
@@ -148,4 +152,116 @@ export function resizeTarget(input: Size, props: ResizeProps): Size | null {
     height: Math.max(1, Math.round(h * scale)),
   };
   return size.width === w && size.height === h ? null : size;
+}
+
+/** The target for this input; pixel sizes are the full-size image's, so a preview (`scale` below 1) scales them. */
+export function resizeTargetAt(
+  input: Size,
+  props: ResizeProps,
+  scale: number,
+): Size | null {
+  if (scale === 1) return resizeTarget(input, props);
+  const full = resizeTarget(
+    { width: input.width / scale, height: input.height / scale },
+    props,
+  );
+  return (
+    full && {
+      width: Math.max(1, Math.round(full.width * scale)),
+      height: Math.max(1, Math.round(full.height * scale)),
+    }
+  );
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/**
+ * How a resize makes `target` of `input`: the part of the input (`area`,
+ * pixels) scaled to `width` × `height`, and with Contain the canvas that
+ * part is centered on (`canvas`: its size and where the part goes).
+ */
+export type ResizePlan = {
+  area: Box;
+  width: number;
+  height: number;
+  canvas?: Box;
+};
+
+export function resizePlan(
+  input: Size,
+  target: Size,
+  props: ResizeProps,
+): ResizePlan {
+  const full = { x: 0, y: 0, width: input.width, height: input.height };
+  if (props.mode !== 'exact' || props.fill === 'stretch') {
+    return { area: full, ...target };
+  }
+  const inputRatio = input.width / input.height;
+  const targetRatio = target.width / target.height;
+  if (props.fill === 'cover') {
+    const area =
+      inputRatio > targetRatio
+        ? {
+            width: input.height * targetRatio,
+            height: input.height,
+            x: (input.width - input.height * targetRatio) / 2,
+            y: 0,
+          }
+        : {
+            width: input.width,
+            height: input.width / targetRatio,
+            x: 0,
+            y: (input.height - input.width / targetRatio) / 2,
+          };
+    return { area, ...target };
+  }
+  // Contain: scaled to fit, then centered on the padding color.
+  const scale = Math.min(
+    target.width / input.width,
+    target.height / input.height,
+  );
+  const width = Math.max(1, Math.round(input.width * scale));
+  const height = Math.max(1, Math.round(input.height * scale));
+  return {
+    area: full,
+    width,
+    height,
+    canvas: {
+      ...target,
+      x: Math.round((target.width - width) / 2),
+      y: Math.round((target.height - height) / 2),
+    },
+  };
+}
+
+/**
+ * The filter the canvas's own smoothing stands for on the GPU, which the
+ * 8-bit engine leaves to the browser: Smooth is Bicubic (Catmull-Rom, as
+ * a canvas's high-quality drawing reads), Balanced and Fast Bilinear.
+ */
+export const SMOOTHING_FILTERS: Record<string, ResampleMethod> = {
+  high: 'bicubic',
+  medium: 'bilinear',
+  low: 'bilinear',
+};
+
+/**
+ * The filter `smoothing` names for making `area` `width` × `height`
+ * (Automatic: Preserve Details when enlarging, Bicubic Sharper when
+ * reducing); null for the canvas's own smoothing.
+ */
+export function resizeFilter(
+  smoothing: string,
+  area: Box,
+  width: number,
+  height: number,
+): ResampleMethod | null {
+  if (smoothing === 'automatic') {
+    return width * height > area.width * area.height
+      ? 'preserve-details'
+      : 'bicubic-sharper';
+  }
+  return (RESAMPLE_METHODS as readonly string[]).includes(smoothing)
+    ? (smoothing as ResampleMethod)
+    : null;
 }

@@ -1,8 +1,8 @@
 import { parseAspect } from '../../core/geometry';
 import {
   perspectiveCrop,
-  type Quad,
-  straightSize,
+  quadOf,
+  straightenedSize,
 } from '../../filters/perspective';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
@@ -13,27 +13,8 @@ export const renderPerspectiveCrop: LayerRenderer<typeof spec.props> = (
   { top, bottom, aspect },
 ) => {
   const { width, height } = input;
-  const quad: Quad = [
-    [top.x1 * width, top.y1 * height],
-    [top.x2 * width, top.y2 * height],
-    [bottom.x2 * width, bottom.y2 * height],
-    [bottom.x1 * width, bottom.y1 * height],
-  ];
-  const natural = straightSize(quad);
-  const ratio = parseAspect(aspect);
-  // A set ratio keeps the corners' area.
-  const size = ratio
-    ? {
-        width: Math.max(
-          1,
-          Math.round(Math.sqrt(natural.width * natural.height * ratio)),
-        ),
-        height: Math.max(
-          1,
-          Math.round(Math.sqrt((natural.width * natural.height) / ratio)),
-        ),
-      }
-    : natural;
+  const quad = quadOf(top, bottom, width, height);
+  const size = straightenedSize(quad, parseAspect(aspect));
   const [, context] = createCanvas(width, height);
   context.drawImage(input, 0, 0);
   const source = context.getImageData(0, 0, width, height);

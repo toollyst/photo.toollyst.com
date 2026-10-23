@@ -1,4 +1,8 @@
-import { prop } from '../../schema';
+import type {
+  WideAngleCorrection,
+  WideAngleSettings,
+} from '../../filters/wide-angle';
+import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';
 
 const traced = (label: string, hint: string) =>
@@ -58,3 +62,17 @@ export const wideAngle = defineLayer({
     ),
   },
 });
+
+/** The layer's values as `filters/wide-angle.ts` reads them. */
+export function wideAngleSettings(
+  props: PropsOf<typeof wideAngle.props>,
+): WideAngleSettings {
+  return {
+    correction: String(props.correction) as WideAngleCorrection,
+    focal: props.focal,
+    scale: props.scale,
+    lines: props.lines,
+    horizontals: props.horizontals,
+    verticals: props.verticals,
+  };
+}
