@@ -12,8 +12,19 @@ import type { RunDeps, SandboxOutcome } from '@photo/director-tools';
  */
 
 /**
+ * What one script may make the editor hold (RT-79: `run` is open at scope
+ * read): the lines of its log kept and the length of each (the `run` tool
+ * shows fewer, shorter ones), and the calls the editor works on at once.
+ * The worker keeps to them before it posts; the editor checks them again.
+ */
+const LOG_LINES = 100;
+const LOG_LINE = 1000;
+const IN_FLIGHT = 8;
+
+/**
  * The worker, as source: no bundling, nothing imported. It must not use
- * template literals (it is one itself). All of it is in a function, so a
+ * template literals (it is one itself); the limits above come in through
+ * `${}`. All of it is in a function, so a
  * script (made in the worker's global scope) sees none of its names: not
  * the AsyncFunction it was made with, nor the way to post or to listen.
  */
@@ -23,22 +34,49 @@ export const WORKER = `
 const post = self.postMessage.bind(self);
 const listen = self.addEventListener.bind(self);
 const json = (value) => JSON.parse(JSON.stringify(value === undefined ? null : value));
-const say = (...values) => post({ type: 'log', line: values.map((value) => {
-  if (typeof value === 'string') return value;
-  if (value instanceof Error) return value.name + ': ' + value.message;
-  try { return JSON.stringify(value); } catch { return String(value); }
-}).join(' ') });
+// What one script may make the editor hold: so many lines, so long each;
+// the rest is only counted.
+const LOG_LINES = ${LOG_LINES};
+const LOG_LINE = ${LOG_LINE};
+let logged = 0;
+let leftOut = 0;
+const say = (...values) => {
+  if (logged >= LOG_LINES) { leftOut++; return; }
+  logged++;
+  post({ type: 'log', line: values.map((value) => {
+    if (typeof value === 'string') return value.slice(0, LOG_LINE);
+    if (value instanceof Error) return value.name + ': ' + value.message;
+    try { return JSON.stringify(value); } catch { return String(value); }
+  }).join(' ').slice(0, LOG_LINE) });
+};
+const finish = (outcome) =>
+  post(leftOut ? Object.assign(outcome, { logsLeftOut: leftOut }) : outcome);
+// Calls the editor works on at once; the rest wait here, in the worker.
+const IN_FLIGHT = ${IN_FLIGHT};
 const waiting = new Map();
+const queued = [];
 let next = 0;
-const call = (tool, args) => new Promise((resolve, reject) => {
-  const id = ++next;
-  waiting.set(id, { resolve, reject });
-  try {
-    post({ type: 'call', id, tool, args: json(args === undefined ? {} : args) });
-  } catch (error) {
-    waiting.delete(id);
-    reject(new Error('The arguments of ' + tool + ' are not JSON.'));
+const send = () => {
+  while (waiting.size < IN_FLIGHT && queued.length) {
+    const { tool, args, resolve, reject } = queued.shift();
+    const id = ++next;
+    const done = (settle) => (value) => {
+      waiting.delete(id);
+      settle(value);
+      send();
+    };
+    waiting.set(id, { resolve: done(resolve), reject: done(reject) });
+    try {
+      post({ type: 'call', id, tool, args: json(args === undefined ? {} : args) });
+    } catch (error) {
+      waiting.delete(id);
+      reject(new Error('The arguments of ' + tool + ' are not JSON.'));
+    }
   }
+};
+const call = (tool, args) => new Promise((resolve, reject) => {
+  queued.push({ tool, args, resolve, reject });
+  send();
 });
 const AsyncFunction = (async () => {}).constructor;
 const shut = () => {
@@ -100,9 +138,9 @@ listen('message', async (event) => {
     let out;
     try { out = value === undefined ? undefined : json(value); }
     catch { throw new Error('The script returned something that is not JSON.'); }
-    post({ type: 'done', value: out });
+    finish({ type: 'done', value: out });
   } catch (error) {
-    post({ type: 'done', error: error instanceof Error ? error.message : String(error) });
+    finish({ type: 'done', error: error instanceof Error ? error.message : String(error) });
   }
 });
 })();
@@ -149,12 +187,18 @@ export const workerSandbox: RunDeps['sandbox'] = (job) =>
     const worker = new Worker(url, { name: 'agent script' });
     URL.revokeObjectURL(url);
     let ended = false;
+    let leftOut = 0;
+    let inFlight = 0;
     const end = (outcome: Omit<SandboxOutcome, 'logs'>) => {
       if (ended) return;
       ended = true;
       clearTimeout(timer);
       worker.terminate();
-      resolve({ logs, ...outcome });
+      resolve({
+        logs,
+        ...outcome,
+        ...(leftOut ? { logsLeftOut: leftOut } : {}),
+      });
     };
     const timer = setTimeout(
       () =>
@@ -174,35 +218,49 @@ export const workerSandbox: RunDeps['sandbox'] = (job) =>
         event: MessageEvent<
           | { type: 'log'; line: string }
           | { type: 'call'; id: number; tool: string; args: JsonValue }
-          | { type: 'done'; value?: JsonValue; error?: string }
+          | {
+              type: 'done';
+              value?: JsonValue;
+              error?: string;
+              logsLeftOut?: number;
+            }
         >,
       ) => {
         const message = event.data;
         if (ended) return;
         switch (message.type) {
           case 'log':
-            logs.push(String(message.line));
+            if (logs.length < LOG_LINES) {
+              logs.push(String(message.line).slice(0, LOG_LINE));
+            } else leftOut++;
             return;
-          case 'call':
-            job.call(message.tool, message.args).then(
-              (value) => {
-                if (!ended) {
-                  worker.postMessage({ type: 'result', id: message.id, value });
-                }
-              },
-              (error: unknown) => {
-                if (!ended) {
-                  worker.postMessage({
+          case 'call': {
+            const answer = (reply: object) => {
+              if (!ended) {
+                worker.postMessage({ ...reply, id: message.id });
+              }
+            };
+            if (inFlight >= IN_FLIGHT) {
+              answer({ type: 'failure', reason: 'Too many calls at once.' });
+              return;
+            }
+            inFlight++;
+            job
+              .call(message.tool, message.args)
+              .then(
+                (value) => answer({ type: 'result', value }),
+                (error: unknown) =>
+                  answer({
                     type: 'failure',
-                    id: message.id,
                     reason:
                       error instanceof Error ? error.message : String(error),
-                  });
-                }
-              },
-            );
+                  }),
+              )
+              .finally(() => inFlight--);
             return;
-          case 'done':
+          }
+          case 'done': {
+            leftOut += Math.max(0, Number(message.logsLeftOut) || 0);
             end(
               message.error === undefined
                 ? message.value === undefined
@@ -210,6 +268,7 @@ export const workerSandbox: RunDeps['sandbox'] = (job) =>
                   : { value: message.value }
                 : { error: message.error },
             );
+          }
         }
       },
     );
