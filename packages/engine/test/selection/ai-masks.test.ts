@@ -6,6 +6,7 @@ import {
   normalizeAreaShape,
 } from '../../src/core/area';
 import type { Rect, Size } from '../../src/core/types';
+import { liveAreaDraw } from '../../src/render/area';
 import { depthRange, normalizeDepth } from '../../src/selection/depth';
 import {
   bestMask,
@@ -65,6 +66,48 @@ describe('the shapes', () => {
         areaUsesModel(normalizeArea({ parts: [{ shape: { kind } }] })),
       ).toBe(true);
     }
+  });
+
+  it('in a layer’s live mask, look at what the layer draws where sampled from it (RT-35)', () => {
+    const rect = { x: 0.2, y: 0.2, width: 0.4, height: 0.4 };
+    const area = normalizeArea({
+      parts: [
+        { op: 'add', shape: { kind: 'object', rect, from: 'me' } },
+        { op: 'add', shape: { kind: 'subject', from: 'other', upTo: 's9' } },
+        {
+          op: 'subtract',
+          shape: {
+            kind: 'area',
+            area: {
+              parts: [{ op: 'add', shape: { kind: 'sky', from: 'me' } }],
+            },
+          },
+        },
+      ],
+      modify: [{ kind: 'grow', tolerance: 20, from: 'me' }],
+    });
+    if (!area) throw new Error('No area.');
+    const drawn = liveAreaDraw(area, 'me');
+    // The layer's own drawing (`own`), not one layer or the photo's first
+    // steps: a mask can't draw those.
+    expect(drawn?.parts.map((part) => part.shape)).toEqual([
+      { kind: 'object', rect, own: true },
+      { kind: 'subject' },
+      {
+        kind: 'area',
+        area: {
+          parts: [{ op: 'add', shape: { kind: 'sky', own: true } }],
+          feather: 0,
+          invert: false,
+        },
+      },
+    ]);
+    expect(drawn?.modify).toEqual([{ kind: 'grow', tolerance: 20, own: true }]);
+    // A mask that doesn't say whose it is looks at what the layer sees.
+    expect(liveAreaDraw(area)?.parts[0].shape).toEqual({
+      kind: 'object',
+      rect,
+    });
   });
 });
 

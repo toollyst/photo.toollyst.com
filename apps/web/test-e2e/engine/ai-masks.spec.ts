@@ -10,6 +10,7 @@ import {
   decode,
   near,
   newCanvas,
+  setValues,
   start,
   textOf,
 } from './agent';
@@ -594,4 +595,56 @@ test('an object selected on a picture letterboxed in a tall box of a long canvas
       : [{ bar: Math.floor(i / 3), across: i % 3, color, was: unmasked[i] }],
   );
   expect(wrong).toEqual([]);
+});
+
+test('an object in an image layer’s live mask is found in what the layer draws, and follows the picture (RT-35)', async ({
+  page,
+}) => {
+  // The object model answers from what it is shown: the red in the box.
+  await standInObjectModel(page);
+  await keepModels(page, keptItem('objects'));
+  await start(page);
+  // The picture: red, its right half blue.
+  const picture = await newCanvas(page, 200, 200, '#c02020');
+  await addLayer(page, 'layer:fill', {
+    color: '#2040c0',
+    mask: 'rect',
+    maskArea: { x: 0.5, y: 0, width: 0.5, height: 1 },
+    maskFeather: 0,
+  });
+  // On a blank white canvas, nothing under it.
+  await newCanvas(page, 400, 400, '#ffffff');
+  const image = await addLayer(page, 'layer:image', {
+    photos: [picture],
+    placement: box(0.25, 0.25, 0.5, 0.5),
+  });
+  /** The middle of the picture's red and blue halves, placed at x, y. */
+  const halves = (x: number, y: number): [number, number][] => [
+    [x + 0.125, y + 0.25],
+    [x + 0.375, y + 0.25],
+  ];
+  const RED_ = [0xc0, 0x20, 0x20];
+  const BLUE_ = [0x20, 0x40, 0xc0];
+  const [red, blue] = await colorsAt(page, halves(0.25, 0.25));
+  expect(near(red, RED_, 12)).toBe(true);
+  expect(near(blue, BLUE_, 12)).toBe(true);
+
+  // Its live mask: the object in a box round it, as Photoshop's Object
+  // Selection finds it on the current layer.
+  await select(page, {
+    kind: 'object',
+    xy: [0.2, 0.2, 0.6, 0.6],
+    mask: image.stepId,
+  });
+  const [kept, gone] = await colorsAt(page, halves(0.25, 0.25));
+  expect(near(kept, RED_, 12)).toBe(true);
+  expect(near(gone, WHITE, 12)).toBe(true);
+
+  // Moved, the mask is found again in what it draws now.
+  await setValues(page, image.stepId, {
+    placement: box(0.3, 0.3, 0.5, 0.5),
+  });
+  const [movedKept, movedGone] = await colorsAt(page, halves(0.3, 0.3));
+  expect(near(movedKept, RED_, 12)).toBe(true);
+  expect(near(movedGone, WHITE, 12)).toBe(true);
 });

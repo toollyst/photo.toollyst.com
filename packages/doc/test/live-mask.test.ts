@@ -178,3 +178,91 @@ describe('live masks', () => {
     });
   });
 });
+
+describe('what a live mask’s shapes look at (RT-35)', () => {
+  const BOX = { x: 0.2, y: 0.2, width: 0.5, height: 0.5 };
+  const OBJECT: AreaShape = { kind: 'object', rect: BOX };
+  const image = layered(EMPTY, 'layer:image');
+  const shapesOf = (photo: Parameters<typeof liveMaskOf>[0], id: string) =>
+    liveMaskOf(photo, id)?.parts.map((part) => part.shape);
+
+  it('on a layer that draws something, what it draws: Photoshop’s current layer', () => {
+    const { photo, id } = image;
+    const one = after(photo, maskShape(photo, id, OBJECT));
+    expect(shapesOf(one, id)).toEqual([{ ...OBJECT, from: id }]);
+    // Named as the layer itself: the same.
+    const named = after(
+      photo,
+      maskShape(photo, id, { kind: 'subject', from: id }),
+    );
+    expect(shapesOf(named, id)).toEqual([{ kind: 'subject', from: id }]);
+  });
+
+  it('all the layers under it when asked (Sample All Layers), never one other layer', () => {
+    const { photo, id } = image;
+    const all = after(
+      photo,
+      maskShape(photo, id, OBJECT, 'add', { sampleAll: true }),
+    );
+    expect(shapesOf(all, id)).toEqual([OBJECT]);
+    // Another layer alone can't be drawn for a mask: what shows under it.
+    const other = after(
+      photo,
+      maskShape(photo, id, { ...OBJECT, from: 'elsewhere' }),
+    );
+    expect(shapesOf(other, id)).toEqual([OBJECT]);
+  });
+
+  it('on an adjustment, which draws nothing of its own, what it changes', () => {
+    const { photo, id } = layered(EMPTY, 'layer:adjust', {
+      values: { exposure: 1 },
+    });
+    const one = after(photo, maskShape(photo, id, OBJECT));
+    expect(shapesOf(one, id)).toEqual([OBJECT]);
+  });
+
+  it('on a layer with things on it, what they draw, named by its board’s step', () => {
+    const { photo } = image;
+    const board = photo.steps.find((step) => step.toolId === 'layer:board');
+    const groupId = board?.groupId as string;
+    const one = after(photo, maskShape(photo, groupId, { kind: 'subject' }));
+    expect(shapesOf(one, groupId)).toEqual([
+      { kind: 'subject', from: board?.id },
+    ]);
+    // A layer with nothing on it draws nothing: what shows under it.
+    const lone = layered(EMPTY, 'layer:board');
+    const bare = after(
+      lone.photo,
+      maskShape(lone.photo, lone.id, { kind: 'subject' }),
+    );
+    expect(shapesOf(bare, lone.id)).toEqual([{ kind: 'subject' }]);
+  });
+
+  it('keeps what a part looks at when it changes, and the selection’s when sampled from the layer', () => {
+    const { photo, id } = image;
+    const one = after(photo, maskShape(photo, id, OBJECT));
+    const moved = { ...BOX, x: 0.3 };
+    const two = after(
+      one,
+      changeMaskPart(one, id, 0, {
+        shape: { kind: 'object', rect: moved, from: id },
+      }),
+    );
+    expect(shapesOf(two, id)).toEqual([
+      { kind: 'object', rect: moved, from: id },
+    ]);
+    const selected = after(
+      photo,
+      selectArea(photo, { kind: 'subject', from: id }),
+    );
+    const both = after(
+      selected,
+      selectArea(selected, { kind: 'sky', from: 'elsewhere' }, 'add'),
+    );
+    const masked = after(both, liveMaskFromSelection(both, id));
+    expect(shapesOf(masked, id)).toEqual([
+      { kind: 'subject', from: id },
+      { kind: 'sky' },
+    ]);
+  });
+});
