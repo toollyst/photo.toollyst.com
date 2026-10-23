@@ -98,7 +98,7 @@ function Scene({ photoId, shown }: { photoId: string; shown: boolean }) {
         type="button"
         aria-label="Back to the dock"
         tabIndex={shown ? 0 : -1}
-        className="absolute inset-0 cursor-default bg-[linear-gradient(to_top,color-mix(in_oklab,var(--deep)_94%,transparent)_0%,color-mix(in_oklab,var(--deep)_86%,transparent)_22%,color-mix(in_oklab,var(--deep)_55%,transparent)_38%,transparent_54%)] outline-none"
+        className="absolute inset-0 cursor-default bg-[linear-gradient(to_top,color-mix(in_oklab,var(--deep)_94%,transparent)_0%,color-mix(in_oklab,var(--deep)_86%,transparent)_22%,color-mix(in_oklab,var(--deep)_55%,transparent)_38%,transparent_54%)] outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
         onClick={hideScene}
       />
       <DotWater
