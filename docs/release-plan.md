@@ -141,6 +141,7 @@
 3. **S2 샘플과 웹**: §4의 5–6과 19–21, 웹의 폰 배치·라이트·광고·SEO 자리·한국어.
 4. **S3 테스트와 문서**: E2E 정리(아래), AGENTS.md를 새 구조로, `HANDOFF.md`, bench 다시 재기.
 5. **S4 내놓기**: desktop 서명·공증과 첫 릴리스(Apple Developer ID 필요), `siteConfig.desktopDownload.mac`, 웹 배포(Vercel Root Directory `apps/web`). 단, 1·2차는 공개 배포가 아닙니다(사용자, 2026-10-08): desktop의 서명·업데이트·공개 릴리스는 3차([releases.md](releases.md), [roadmap.md](roadmap.md) §2d D0).
+   - 내놓기 전 확인: 자동 업데이트는 서명한 빌드에서만 켜집니다(RT-101). `apps/desktop/electron-builder.yml`의 `mac.identity`를 채우고(`null`이 아님) Windows를 내놓으면 `win`의 `signtoolOptions`(또는 `azureSignOptions`)도 채워야 `scripts/signed.mjs`가 업데이트를 켭니다. 첫 서명 릴리스에서 업데이트 확인과 실패 기록(main의 `checkForUpdates`, 콘솔)을 실제로 봅니다.
 
 ### E2E
 

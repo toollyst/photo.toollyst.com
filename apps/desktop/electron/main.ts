@@ -501,14 +501,25 @@ function buildMenu(chooseFiles: () => void) {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-/** Updates from GitHub Releases, in a packaged app only. */
+/**
+ * Whether electron-builder signs this build (scripts/signed.mjs, baked in
+ * by build-electron.mjs). An unsigned app would install whatever a release
+ * says, so it never looks for updates (RT-101).
+ */
+declare const __SIGNED_BUILD__: boolean;
+
+/** Updates from GitHub Releases, in a signed, packaged app only. */
 async function checkForUpdates() {
-  if (!app.isPackaged || testEnv('PHOTO_DESKTOP_NO_UPDATES')) return;
+  if (!__SIGNED_BUILD__ || !app.isPackaged) return;
+  if (testEnv('PHOTO_DESKTOP_NO_UPDATES')) return;
   try {
     const { autoUpdater } = await import('electron-updater');
+    autoUpdater.logger = console;
     await autoUpdater.checkForUpdatesAndNotify();
-  } catch {
-    // Offline, or no release yet: the next start tries again.
+  } catch (error) {
+    // Offline, or no release yet: the next start tries again. Said, so a
+    // broken update (a bad signature, a missing file) is seen.
+    console.error('Looking for updates failed:', error);
   }
 }
 
