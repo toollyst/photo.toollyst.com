@@ -132,10 +132,24 @@ export function fadeMask(width: number, height: number): OffscreenCanvas {
 }
 
 /**
- * The largest difference, in levels of 255, between 8-bit RGBA and floats.
- * A NaN in `floats` is not compared (`farthest`).
+ * The largest difference, in levels of 255, between 8-bit RGBA and a GPU
+ * result. A NaN the GPU gives fails it (NaN), wherever it is (RT-47).
  */
-export function apart(bytes: Uint8ClampedArray, floats: Float32Array) {
+export function apart(bytes: Uint8ClampedArray, gpu: Float32Array) {
+  for (const v of gpu) if (Number.isNaN(v)) return Number.NaN;
+  return bytesApart(bytes, gpu);
+}
+
+/**
+ * The largest difference, in levels of 255, between 8-bit RGBA and an
+ * exact reference in floats. A NaN in `exact` is a value it doesn't hold
+ * (`farthest`), not compared.
+ */
+export function apartFromExact(bytes: Uint8ClampedArray, exact: Float32Array) {
+  return bytesApart(bytes, exact);
+}
+
+function bytesApart(bytes: Uint8ClampedArray, floats: Float32Array) {
   let max = 0;
   for (let i = 0; i < bytes.length; i++) {
     // Where nothing shows, its color means nothing.
@@ -148,17 +162,17 @@ export function apart(bytes: Uint8ClampedArray, floats: Float32Array) {
 }
 
 /**
- * The largest difference between two float pictures, in levels of 255. A
- * NaN in `b`, the reference, is a value it doesn't hold (new content made
- * from 8-bit bytes: each side rounds its own floats), not compared; a NaN
- * in `a` is as far as can be.
+ * The largest difference between a GPU result and its exact reference, in
+ * levels of 255. A NaN in `reference` is a value it doesn't hold (new
+ * content made from 8-bit bytes: each side rounds its own floats), not
+ * compared; a NaN in `gpu` always fails it (NaN), wherever it is (RT-47).
  */
-export function farthest(a: Float32Array, b: Float32Array) {
+export function farthest(gpu: Float32Array, reference: Float32Array) {
   let max = 0;
-  for (let i = 0; i < a.length; i++) {
-    if (Number.isNaN(b[i])) continue;
-    if (Number.isNaN(a[i])) return Number.NaN;
-    max = Math.max(max, Math.abs(a[i] - b[i]) * 255);
+  for (let i = 0; i < gpu.length; i++) {
+    if (Number.isNaN(gpu[i])) return Number.NaN;
+    if (Number.isNaN(reference[i])) continue;
+    max = Math.max(max, Math.abs(gpu[i] - reference[i]) * 255);
   }
   return Math.round(max * 100) / 100;
 }

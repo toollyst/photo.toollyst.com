@@ -45,6 +45,7 @@ import {
 } from './bench-parts';
 import {
   apart,
+  apartFromExact,
   fadeMask,
   farthest,
   layerOf,
@@ -491,7 +492,7 @@ async function parityBlend(
                 mode,
                 overlay,
               );
-              out[`exact ${name}`] = farthest(exact, floats);
+              out[`exact ${name}`] = farthest(floats, exact);
             }
           }
         }
@@ -534,7 +535,7 @@ async function parityBlur(
     const source = await floatsOf(device, picture);
     for (const sigma of [0.5, 2, 4, 12, 60]) {
       const exact = exactBlur(source, width, height, sigma);
-      out[`8-bit ${name} ${sigma}`] = apart(
+      out[`8-bit ${name} ${sigma}`] = apartFromExact(
         read(blurCanvas(bitmap, sigma)),
         exact,
       );
@@ -735,7 +736,9 @@ async function exactLayers(
         );
         if (done.bitmap !== bitmap) done.bitmap.close();
         out[`8-bit ${kind} ${n}`] =
-          data.length === exact.length ? apart(data, exact) : Number.NaN;
+          data.length === exact.length
+            ? apartFromExact(data, exact)
+            : Number.NaN;
       }
     }
     const chained = { ...pictures, trim: { picture: exactTrim } };
@@ -1070,7 +1073,7 @@ async function parityStyle(
         'source-over',
       ).data;
       out[`gpu ${name}`] = farthest(floats, exact);
-      out[`8-bit ${name}`] = apart(bytes, exact);
+      out[`8-bit ${name}`] = apartFromExact(bytes, exact);
       if (STYLE_EXACT_IN_8_BITS.includes(name)) {
         out[`gpu to 8-bit ${name}`] = apart(bytes, floats);
       }
@@ -1259,7 +1262,7 @@ async function parityShrink(width: number, height: number) {
       }
       const [canvas, context] = createCanvas(w, h);
       context.drawImage(bitmap, 0, 0, w, h);
-      out[`8-bit ${name} ${factor}`] = apart(
+      out[`8-bit ${name} ${factor}`] = apartFromExact(
         context.getImageData(0, 0, w, h).data,
         exact,
       );
