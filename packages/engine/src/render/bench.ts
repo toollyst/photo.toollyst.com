@@ -11,6 +11,7 @@ import {
 import { layerSchema } from '../layers/define';
 import { duotoneColor, duotoneNumbers } from '../layers/duotone/tone';
 import { gpuRenderers } from '../layers/gpu-renderers';
+import { layerStyle } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
 import { blendOver } from './blend';
@@ -26,9 +27,12 @@ import {
   pictureOfBitmap,
 } from './gpu/picture';
 import type { GpuContext } from './gpu/renderer';
+import { styledPicture } from './gpu/style';
 import { computeStep } from './pipeline';
 import type { BenchEngine, BenchResult, ParityResult } from './protocol';
 import { NO_SETTINGS } from './state';
+import { styled } from './style';
+import { exactStyled, over } from './style-exact';
 
 /*
  * Worker only. How long one layer takes on a picture of a given size: the
@@ -555,11 +559,320 @@ async function exactLayers(
   return out;
 }
 
+/**
+ * A see-through shape layer for styles: a rounded box with a hole in it,
+ * colors across, 90 % opaque, its edges smooth.
+ */
+function shapeOf(width: number, height: number): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  const across = context.createLinearGradient(0, 0, width, 0);
+  across.addColorStop(0, '#ff2050');
+  across.addColorStop(1, '#3060ff');
+  context.fillStyle = across;
+  context.globalAlpha = 0.9;
+  const short = Math.min(width, height);
+  context.beginPath();
+  context.roundRect(
+    width * 0.2,
+    height * 0.24,
+    width * 0.6,
+    height * 0.52,
+    short * 0.08,
+  );
+  context.moveTo(width * 0.62 + short * 0.08, height * 0.5);
+  context.arc(width * 0.62, height * 0.5, short * 0.08, 0, Math.PI * 2);
+  context.fill('evenodd');
+  return canvas.transferToImageBitmap();
+}
+
+/**
+ * Layer styles for `parityStyle`, as a layer's values: each effect alone,
+ * with its options, and a few together. Sizes are % of the shorter side;
+ * the pattern overlay's 6.25 % repeats every 24 pixels at 512 × 384, so
+ * the canvas copies its tile unscaled.
+ */
+const STYLE_CASES: Record<string, Record<string, unknown>> = {
+  'drop shadow': { styleShadow: true },
+  'drop shadow spread, cone, noise': {
+    styleShadow: true,
+    styleShadowBlend: 'source-over',
+    styleShadowSpread: 30,
+    styleShadowContour: 'cone',
+    styleShadowNoise: 20,
+    styleShadowSize: 4,
+    styleShadowDistance: 3,
+  },
+  'drop shadow not knocked out, fill 40': {
+    styleShadow: true,
+    styleShadowKnockout: false,
+    styleFill: 40,
+    styleShadowBlend: 'source-over',
+  },
+  'outer glow': { styleGlow: true },
+  'outer glow precise, range': {
+    styleGlow: true,
+    styleGlowTechnique: 'precise',
+    styleGlowRange: 30,
+    styleGlowSize: 4,
+    styleGlowSpread: 20,
+    styleGlowBlend: 'source-over',
+  },
+  'outer glow gradient, jitter, noise': {
+    styleGlow: true,
+    styleGlowFill: 'gradient',
+    styleGlowStops: [{ at: 40, color: '#ff8800' }],
+    styleGlowJitter: 20,
+    styleGlowNoise: 10,
+    styleGlowSize: 4,
+    styleGlowBlend: 'source-over',
+  },
+  'inner shadow': { styleInnerShadow: true },
+  'inner shadow choke, ring': {
+    styleInnerShadow: true,
+    styleInnerShadowChoke: 25,
+    styleInnerShadowContour: 'ring',
+    styleInnerShadowSize: 3,
+    styleInnerShadowBlend: 'source-over',
+  },
+  'inner glow': { styleInnerGlow: true },
+  'inner glow from the center, precise': {
+    styleInnerGlow: true,
+    styleInnerGlowSource: 'center',
+    styleInnerGlowTechnique: 'precise',
+    styleInnerGlowSize: 3,
+    styleInnerGlowBlend: 'source-over',
+  },
+  'stroke outside': { styleStroke: true },
+  'stroke inside': {
+    styleStroke: true,
+    styleStrokePosition: 'inside',
+    styleStrokeWidth: 1.5,
+    styleStrokeColor: '#ffee00',
+  },
+  'stroke center, multiply': {
+    styleStroke: true,
+    styleStrokePosition: 'center',
+    styleStrokeWidth: 2,
+    styleStrokeBlend: 'multiply',
+    styleStrokeColor: '#20a040',
+  },
+  'stroke gradient': {
+    styleStroke: true,
+    styleStrokeWidth: 2,
+    styleStrokeFill: 'gradient',
+    styleStrokeGradientAngle: 30,
+  },
+  'stroke pattern': {
+    styleStroke: true,
+    styleStrokeWidth: 2.5,
+    styleStrokeFill: 'pattern',
+    styleStrokePatternSize: 3,
+  },
+  'color overlay': { styleOverlay: true },
+  'color overlay 60': { styleOverlay: true, styleOverlayOpacity: 60 },
+  'color overlay hard light': {
+    styleOverlay: true,
+    styleOverlayBlend: 'hard-light',
+    styleOverlayColor: '#30c0ff',
+  },
+  'gradient overlay': { styleGradient: true, styleGradientOpacity: 80 },
+  'gradient radial, reversed': {
+    styleGradient: true,
+    styleGradientStyle: 'radial',
+    styleGradientReverse: true,
+    styleGradientScale: 70,
+  },
+  'gradient angle, stops': {
+    styleGradient: true,
+    styleGradientStyle: 'angle',
+    styleGradientStops: [
+      { at: 30, color: '#ff0000' },
+      { at: 60, color: 'transparent' },
+    ],
+    styleGradientAngle: 45,
+  },
+  'gradient diamond, overlay': {
+    styleGradient: true,
+    styleGradientStyle: 'diamond',
+    styleGradientBlend: 'overlay',
+  },
+  'gradient reflected': {
+    styleGradient: true,
+    styleGradientStyle: 'reflected',
+    styleGradientAngle: 10,
+  },
+  'gradient noise': { styleGradient: true, styleGradientType: 'noise' },
+  'pattern overlay': { stylePattern: true, stylePatternSize: 6.25 },
+  'pattern overlay turned': {
+    stylePattern: true,
+    stylePatternAngle: 30,
+    stylePatternName: 'checker',
+    stylePatternBackground: '#ffffff',
+    stylePatternOpacity: 70,
+  },
+  satin: { styleSatin: true },
+  'satin gaussian, not inverted': {
+    styleSatin: true,
+    styleSatinInvert: false,
+    styleSatinContour: 'gaussian',
+    styleSatinBlend: 'source-over',
+  },
+  'bevel inner, smooth': { styleBevel: true, styleBevelSize: 3 },
+  'bevel outer, chisel': {
+    styleBevel: true,
+    styleBevelKind: 'outer',
+    styleBevelTechnique: 'chisel',
+    styleBevelSize: 3,
+  },
+  'emboss softened, gloss, contour': {
+    styleBevel: true,
+    styleBevelKind: 'emboss',
+    styleBevelSize: 4,
+    styleBevelSoften: 1,
+    styleBevelGloss: 'cone',
+    styleBevelContour: 'gaussian',
+  },
+  'pillow emboss down, deep': {
+    styleBevel: true,
+    styleBevelKind: 'pillow',
+    styleBevelDown: true,
+    styleBevelSize: 3,
+    styleBevelDepth: 250,
+  },
+  'fill 40: shadow, stroke, inner shadow': {
+    styleFill: 40,
+    styleShadow: true,
+    styleStroke: true,
+    styleStrokePosition: 'center',
+    styleInnerShadow: true,
+  },
+  'fill 30: overlay multiply, satin, inner glow': {
+    styleFill: 30,
+    styleOverlay: true,
+    styleOverlayBlend: 'multiply',
+    styleSatin: true,
+    styleInnerGlow: true,
+  },
+  'blends with what is under: dodge shadow, luminosity glow': {
+    styleShadow: true,
+    styleShadowBlend: 'color-dodge',
+    styleShadowColor: '#ffaa00',
+    styleGlow: true,
+    styleGlowBlend: 'luminosity',
+  },
+  'every effect': {
+    styleShadow: true,
+    styleGlow: true,
+    styleInnerShadow: true,
+    styleInnerGlow: true,
+    styleStroke: true,
+    styleOverlay: true,
+    styleOverlayOpacity: 30,
+    styleGradient: true,
+    styleGradientOpacity: 40,
+    stylePattern: true,
+    stylePatternOpacity: 30,
+    styleSatin: true,
+    styleBevel: true,
+  },
+};
+
+/**
+ * Cases the 8-bit engine works out with a single rounding of its own (a
+ * solid color painted on the content), so the GPU matches it to a level.
+ */
+const STYLE_EXACT_IN_8_BITS = ['color overlay'];
+
+/**
+ * GPU layer styles (`styledPicture`) and 8-bit ones (`styled`) against the
+ * exact result (`exactStyled`, floats on the CPU), each style on a
+ * see-through shape layer over a photo, the photo under it as its
+ * backdrop, compared once the layer is on the photo: each case's largest
+ * difference in levels of 255 (`gpu …`, `8-bit …`), and the GPU against
+ * the 8-bit engine (`gpu to 8-bit …`) where that rounds once. The 8-bit
+ * engine rounds each of its masks' steps (six box blur passes, the
+ * contour's table) and every canvas it draws on, so the exact result is
+ * the measure.
+ */
+async function parityStyle(
+  width: number,
+  height: number,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const photo = pictureOf(width, height);
+  const shape = shapeOf(width, height);
+  const photoPicture = pictureOfBitmap(device, photo);
+  const shapePicture = pictureOfBitmap(device, shape);
+  // The inputs exactly as the GPU holds them.
+  const photoSurface = {
+    data: await floatsOf(device, photoPicture),
+    width,
+    height,
+  };
+  const shapeSurface = {
+    data: await floatsOf(device, shapePicture),
+    width,
+    height,
+  };
+  const [, context] = createCanvas(width, height);
+  const out: Record<string, number> = {};
+  try {
+    for (const [name, values] of Object.entries(STYLE_CASES)) {
+      const style = layerStyle(values);
+      if (!style) throw new Error(`"${name}" draws no style.`);
+      const old = styled(await createImageBitmap(shape), style, photo);
+      const blended = blendOver(photo, old, 100, 'source-over', true);
+      context.clearRect(0, 0, width, height);
+      context.drawImage(blended, 0, 0);
+      const bytes = context.getImageData(0, 0, width, height).data;
+      blended.close();
+      const result = await styledPicture(
+        device,
+        shapePicture,
+        style,
+        photoPicture,
+      );
+      const onPhoto = blendPictures(
+        device,
+        photoPicture,
+        result,
+        100,
+        'source-over',
+        true,
+      );
+      const floats = await floatsOf(device, onPhoto);
+      if (result !== shapePicture) closePicture(device, result);
+      closePicture(device, onPhoto);
+      const exact = over(
+        photoSurface,
+        exactStyled(shapeSurface, style, photoSurface),
+        100,
+        'source-over',
+      ).data;
+      out[`gpu ${name}`] = farthest(floats, exact);
+      out[`8-bit ${name}`] = apart(bytes, exact);
+      if (STYLE_EXACT_IN_8_BITS.includes(name)) {
+        out[`gpu to 8-bit ${name}`] = apart(bytes, floats);
+      }
+    }
+  } finally {
+    closePicture(device, photoPicture);
+    closePicture(device, shapePicture);
+    shape.close();
+  }
+  return out;
+}
+
 /** The GPU parts compared with their 8-bit counterparts, by name. */
 const PARTS: Record<
   string,
   (width: number, height: number) => Promise<Record<string, number>>
-> = { blend: parityBlend, blur: parityBlur, 'exact-layers': exactLayers };
+> = {
+  blend: parityBlend,
+  blur: parityBlur,
+  'exact-layers': exactLayers,
+  style: parityStyle,
+};
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */
 export function parityPart(

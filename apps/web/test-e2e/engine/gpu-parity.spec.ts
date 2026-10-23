@@ -125,3 +125,28 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
     expect.soft(levels, layer).toBeLessThanOrEqual(255 / 4096);
   }
 });
+
+test('the GPU engine draws layer styles as exactly as floats allow (G3)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('style', 512, 384),
+  );
+  // Each effect alone and a few together, on a see-through shape over a
+  // photo. Against the exact result (the same steps in floats on the
+  // CPU); the 8-bit engine rounds each step of its masks and every canvas
+  // it draws on, so its numbers are only reported, except where it rounds
+  // once (a solid overlay), where the GPU is within a level of it.
+  console.log(JSON.stringify(apart));
+  const gpu = Object.keys(apart).filter((key) => key.startsWith('gpu '));
+  expect(gpu.length).toBeGreaterThan(30);
+  for (const [style, levels] of Object.entries(apart)) {
+    if (style.startsWith('gpu to 8-bit ')) {
+      expect.soft(levels, style).toBeLessThanOrEqual(1);
+    } else if (style.startsWith('gpu ')) {
+      expect.soft(levels, style).toBeLessThanOrEqual(255 / 4096);
+    }
+  }
+});
