@@ -11,11 +11,12 @@ import type { Picture } from './picture';
  * `withBlendIf`, `core/blend-if.ts`'s `blendIfWeight`): how much a layer
  * shows by its own pixels and the ones under it, worked out at each pixel
  * unrounded and folded into its mask. Ranges are in levels (0–255), as
- * the layer keeps them. Past 0–255 (RT-122): a white end whose upper
- * point is at 255 is open above (a value past white counts as inside it),
- * a black end whose lower point is at 0 open below (a value under 0
- * counts as inside it); an end moved in keeps its limit there too, as
- * `core/blend-if.ts`'s `rangeWeight` has it.
+ * the layer keeps them. Past 0–255 (RT-122): a white end with both
+ * points at 255 is open above (a value past white counts as inside it), a
+ * black end with both points at 0 open below (a value under 0 counts as
+ * inside it); an end with a point moved in keeps its limit, a fade to the
+ * far end running on past it, as `core/blend-if.ts`'s `rangeWeight` has
+ * it.
  */
 
 const VALUES = [
@@ -39,9 +40,10 @@ fn range_weight(v: f32, black_end: f32, black_split: f32, white_split: f32, whit
   let black_full = max(black_end, black_split);
   let white_full = min(white_end, white_split);
   let white = max(white_end, white_split);
-  // An end at its far point is open past it.
-  if (v > 255.0 && white >= 255.0) { return 1.0; }
-  if (v < 0.0 && black <= 0.0) { return 1.0; }
+  // An end with both points at the far end is open past it; a split one
+  // fades on past it (below).
+  if (v > 255.0 && white_full >= 255.0) { return 1.0; }
+  if (v < 0.0 && black_full <= 0.0) { return 1.0; }
   var w = 1.0;
   if (v < black) { return 0.0; }
   if (v < black_full) { w = (v - black) / (black_full - black); }
