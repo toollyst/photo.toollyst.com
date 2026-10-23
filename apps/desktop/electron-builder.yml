@@ -11,6 +11,9 @@ files:
   - dist/**
   - out/**
   - package.json
+  # Source maps stay on this machine, for debugging the unpacked build: the
+  # installed app carries no map (nor the source inside one).
+  - '!**/*.map'
 # Electron's fuses, flipped in the packaged binary before it is signed
 # (electron-builder runs @electron/fuses): the installed app is no Node
 # runtime for anyone (ELECTRON_RUN_AS_NODE, NODE_OPTIONS and --inspect are
