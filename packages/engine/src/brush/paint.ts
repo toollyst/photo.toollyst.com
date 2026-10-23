@@ -1,3 +1,4 @@
+import { channelBlend } from '../core/blend-modes';
 import { boxBlur } from '../core/box-blur';
 import { decodeTip, type Tip, tipAt } from '../core/brush-tip';
 import { patternTile } from '../core/pattern';
@@ -157,19 +158,14 @@ export function textured(
     case 'darken':
       return Math.min(c, 1 - cut);
     case 'overlay':
-      f = c <= 0.5 ? 2 * c * t : 1 - 2 * (1 - c) * (1 - t);
-      break;
     case 'color-dodge':
-      f = t >= 1 ? 1 : Math.min(1, c / (1 - t));
-      break;
     case 'color-burn':
-      f = t <= 0 ? 0 : Math.max(0, 1 - (1 - c) / t);
-      break;
     case 'linear-burn':
-      f = Math.max(0, c + t - 1);
+      f = channelBlend(mode)(c, t);
       break;
     case 'hard-mix':
-      f = c > 0 && c + t >= 1 ? 1 : 0;
+      // No paint where the tip doesn't reach.
+      f = c > 0 ? channelBlend(mode)(c, t) : 0;
       break;
     case 'height':
       f = clamp01((c + t - 1) * 10);
@@ -254,11 +250,12 @@ export function dabsBox(
 
 /** How a dual brush's second marks (`b`) meet the tip's cover (`a`), 0–1. */
 const DUAL: Record<DualBlend, (a: number, b: number) => number> = {
-  multiply: (a, b) => a * b,
-  darken: Math.min,
-  'color-burn': (a, b) => (b <= 0 ? 0 : Math.max(0, 1 - (1 - a) / b)),
-  'linear-burn': (a, b) => Math.max(0, a + b - 1),
-  'hard-mix': (a, b) => (a + b >= 1 ? 1 : 0),
+  multiply: channelBlend('multiply'),
+  darken: channelBlend('darken'),
+  // No paint where the second tip leaves none.
+  'color-burn': (a, b) => (b <= 0 ? 0 : channelBlend('color-burn')(a, b)),
+  'linear-burn': channelBlend('linear-burn'),
+  'hard-mix': channelBlend('hard-mix'),
 };
 
 /**
@@ -434,11 +431,11 @@ const BLENDS: Record<
   Exclude<BrushBlend, 'normal' | 'behind'>,
   (b: number, s: number) => number
 > = {
-  multiply: (b, s) => b * s,
-  screen: (b, s) => b + s - b * s,
-  overlay: (b, s) => (b <= 0.5 ? 2 * b * s : 1 - 2 * (1 - b) * (1 - s)),
-  darken: Math.min,
-  lighten: Math.max,
+  multiply: channelBlend('multiply'),
+  screen: channelBlend('screen'),
+  overlay: channelBlend('overlay'),
+  darken: channelBlend('darken'),
+  lighten: channelBlend('lighten'),
 };
 
 /**

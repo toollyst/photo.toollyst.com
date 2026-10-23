@@ -1,3 +1,5 @@
+import { channelBlend } from '../core/blend-modes';
+
 /*
  * Photoshop's Calculations: one gray mask (a source) blended onto another
  * (the base) by a blending mode at an opacity, as the two channels become
@@ -20,39 +22,25 @@ export const CALC_BLENDS = [
 ] as const;
 export type CalcBlend = (typeof CALC_BLENDS)[number];
 
-/** `s` (the source) blended onto `b` (the base), both 0–1. */
-function blended(blend: CalcBlend, s: number, b: number): number {
-  switch (blend) {
-    case 'normal':
-      return s;
-    case 'multiply':
-      return s * b;
-    case 'screen':
-      return 1 - (1 - s) * (1 - b);
-    case 'overlay':
-      return b < 0.5 ? 2 * s * b : 1 - 2 * (1 - s) * (1 - b);
-    case 'hard-light':
-      return s < 0.5 ? 2 * s * b : 1 - 2 * (1 - s) * (1 - b);
-    case 'soft-light': {
-      // As the W3C compositing spec has it.
-      if (s <= 0.5) return b - (1 - 2 * s) * b * (1 - b);
-      const d = b <= 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b);
-      return b + (2 * s - 1) * (d - b);
-    }
-    case 'darken':
-      return Math.min(s, b);
-    case 'lighten':
-      return Math.max(s, b);
-    case 'difference':
-      return Math.abs(s - b);
-    case 'exclusion':
-      return s + b - 2 * s * b;
-    case 'add':
-      return Math.min(1, s + b);
-    case 'subtract':
-      return Math.max(0, b - s);
-  }
-}
+/** The layers' formula for each (`core/blend-modes.ts`): Add is Linear Dodge. */
+const FORMULA = {
+  normal: channelBlend('source-over'),
+  multiply: channelBlend('multiply'),
+  screen: channelBlend('screen'),
+  overlay: channelBlend('overlay'),
+  'soft-light': channelBlend('soft-light'),
+  'hard-light': channelBlend('hard-light'),
+  darken: channelBlend('darken'),
+  lighten: channelBlend('lighten'),
+  difference: channelBlend('difference'),
+  exclusion: channelBlend('exclusion'),
+  add: channelBlend('linear-dodge'),
+  subtract: channelBlend('subtract'),
+} satisfies Record<CalcBlend, (b: number, s: number) => number>;
+
+/** `s` (the source) blended onto `b` (the base), both 0–1; 0–1 out. */
+const blended = (blend: CalcBlend, s: number, b: number) =>
+  Math.min(1, Math.max(0, FORMULA[blend](b, s)));
 
 /**
  * `source` blended onto `base` by `blend` at `opacity` (0–100), as a new
