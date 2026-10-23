@@ -657,9 +657,7 @@ describe('G10: paths that cross themselves', () => {
     });
   });
 
-  // Fails (paper.js): one cubic crossing itself is split where it crosses,
-  // but its loop (1,684 of 9,367 px²) is dropped, by either fill rule.
-  it.fails('a curve looping over itself (one cubic, closed)', () => {
+  it('a curve looping over itself (one cubic, closed)', () => {
     const loop: Outline = {
       path: [
         {
@@ -680,6 +678,26 @@ describe('G10: paths that cross themselves', () => {
         tolerance: 1e-4,
       });
     }
+  });
+
+  it('a curve from one point back to it (one point, closed)', () => {
+    const drop: Outline = {
+      path: [
+        {
+          closed: true,
+          points: [
+            { x: 0, y: 0, in: { x: -100, y: 200 }, out: { x: 100, y: 200 } },
+          ],
+        },
+      ],
+      fillRule: 'nonzero',
+    };
+    // Its area, integrated along the curve: 6,000 px².
+    expectOutline(combine('unite', drop, far), {
+      area: 6_000 + 100,
+      tolerance: 1e-4,
+      outsides: 2,
+    });
   });
 });
 

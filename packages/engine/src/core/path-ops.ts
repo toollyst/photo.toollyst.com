@@ -79,11 +79,23 @@ function scopeOf(paper: Paper): PaperScope {
 const relative = (handle: PathXY | null | undefined, point: PathXY) =>
   handle ? [handle.x - point.x, handle.y - point.y] : [0, 0];
 
+/**
+ * Whether a subpath, closed, goes round anything: two points or more, or
+ * one with a handle (a curve looping from it back to itself).
+ */
+const goesRound = (points: PathPoint[]) =>
+  points.length > 1 ||
+  points.some((point) =>
+    [point.in, point.out].some(
+      (handle) => handle && (handle.x !== point.x || handle.y !== point.y),
+    ),
+  );
+
 function toPaper(scope: PaperScope, { path, fillRule }: Outline): PaperItem {
   return new scope.CompoundPath({
     // Filled, every subpath closes, as the canvas fills an open one.
     children: path
-      .filter((subpath) => subpath.points.length > 1)
+      .filter((subpath) => goesRound(subpath.points))
       .map(
         ({ points }) =>
           new scope.Path({
@@ -111,7 +123,12 @@ function fromPaper(item: PaperItem): PathData {
   const paths = item.children ?? [item];
   return paths.flatMap((path) => {
     const segments = path.segments ?? [];
-    if (segments.length < 2) return [];
+    // One segment is a loop when closed and curved; else a dot.
+    const loop =
+      segments.length === 1 &&
+      path.closed !== false &&
+      (hasHandle(segments[0].handleIn) || hasHandle(segments[0].handleOut));
+    if (segments.length < 2 && !loop) return [];
     const points = segments.map(({ point, handleIn, handleOut }): PathPoint => {
       const at = { x: point.x, y: point.y };
       return {
