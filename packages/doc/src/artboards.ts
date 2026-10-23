@@ -317,7 +317,13 @@ function nextPlace(
   gap: number,
 ): { x: number; y: number } | null {
   const last = boards[boards.length - 1];
-  const right = Math.max(...boards.map((board) => board.x + board.width));
+  // The right of the last page's row: once a row is full, the pages go on
+  // in the row under it, not each in a row of its own.
+  const row = boards.filter(
+    (board) =>
+      board.y < last.y + last.height && board.y + board.height > last.y,
+  );
+  const right = Math.max(...row.map((board) => board.x + board.width));
   const x = right + gap;
   if (x + size.width <= MAX_CANVAS) return { x, y: last.y };
   const bottom = Math.max(...boards.map((board) => board.y + board.height));

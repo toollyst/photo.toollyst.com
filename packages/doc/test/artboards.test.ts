@@ -1,4 +1,4 @@
-import { valuesOf } from '@photo/engine';
+import { MAX_ARTBOARDS, valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { describe, expect, it } from 'vitest';
 
@@ -121,6 +121,32 @@ describe('artboards', () => {
     expect(editArtboard(renamed, 5, { name: 'X' })).toBeNull();
   });
 
+  it('holds 1000 pages, as Illustrator does, added one by one and listed', () => {
+    const page = { width: 100, height: 100 };
+    let photo = EMPTY;
+    const started = performance.now();
+    for (let n = 1; n < MAX_ARTBOARDS; n++) {
+      photo = after(photo, addArtboard(photo, page, { gap: 10 }));
+    }
+    const boards = artboardsOf(photo)?.boards ?? [];
+    expect(MAX_ARTBOARDS).toBe(1000);
+    expect(boards).toHaveLength(1000);
+    expect(new Set(boards.map((board) => board.name)).size).toBe(1000);
+    expect(boards.at(-1)?.name).toBe('Artboard 1000');
+    // Rows under each other on the canvas, none overlapping.
+    expect(canvasSize(photo, page).width).toBeLessThanOrEqual(16384);
+    expect(artboardAt(boards, { ...boards[999], width: 1, height: 1 })).toBe(
+      999,
+    );
+    // The 1001st does not fit; changing one still does.
+    expect(addArtboard(photo, page)).toBeNull();
+    expect(
+      after(photo, editArtboard(photo, 999, { name: 'Last' })).steps,
+    ).toHaveLength(photo.steps.length);
+    // Each add reads every page once: no work that grows with pages².
+    expect(performance.now() - started).toBeLessThan(20_000);
+  });
+
   it('lays out an N-page document in rows', () => {
     const { size, boards } = artboardGrid({ width: 1080, height: 1350 }, 3);
     expect(size).toEqual({ width: 3440, height: 1350 });
@@ -128,6 +154,9 @@ describe('artboards', () => {
     const many = artboardGrid({ width: 1080, height: 1080 }, 20, 20);
     expect(many.size.width).toBeLessThanOrEqual(16384);
     expect(many.boards.at(-1)?.y).toBe(1100);
+    const most = artboardGrid({ width: 100, height: 100 }, MAX_ARTBOARDS, 10);
+    expect(most.boards).toHaveLength(1000);
+    expect(most.size.width).toBeLessThanOrEqual(16384);
   });
 
   it('says which page a box is on', () => {

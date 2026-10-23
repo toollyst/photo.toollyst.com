@@ -1,8 +1,8 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
-/** The most artboards a design holds. */
-export const MAX_ARTBOARDS = 50;
+/** The most artboards a design holds: as many as Illustrator allows. */
+export const MAX_ARTBOARDS = 1000;
 
 export const artboards = defineLayer({
   kind: 'artboards',

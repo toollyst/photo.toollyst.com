@@ -83,7 +83,7 @@
   | 문서 크기 | 한 변 300,000 px(PSB) | 한 변 16384 px, 268 MP | `render/canvas.ts` |
   | 비트 수 | 8·16·32 | 8 | 이 계획 |
   | 되돌리기 | 1000단계(설정) | 고침: 1000. 단계마다 바뀐 부분만 새로 두고 나머지는 앞 단계와 나눠 씀(무거운 디자인 1000단계가 통째 사본 약 360 MB 대신 약 4.3 MB) | `editor`의 `entities/photo/model/store.ts` `UNDO_LIMIT`, `entities/photo/lib/share.ts` |
-  | 대지 | 1000개 | 50 | 엔진 `layers/artboards/spec.ts` `MAX_ARTBOARDS` |
+  | 대지 | 1000개 | 고침: 1000. 줄이 차면 다음 줄에 이어 놓음(전에는 한 줄이 찬 뒤 쪽마다 새 줄이라 수백 개에서 막힘) | 엔진 `layers/artboards/spec.ts` `MAX_ARTBOARDS`, `doc`의 `artboards.ts` |
   | 브러시 지름 | 1–5000 px | 짧은 변의 0.1–100%(24 MP면 4–4000 px) | 엔진 `core/stroke.ts` |
   | 레이어 | 약 8000개 | 정해 둔 한계 없음(시험 없음) | G11에서 시험 |
   | 알파 채널(저장한 선택) | 53개 | 확인 안 함 | G11에서 시험 |
