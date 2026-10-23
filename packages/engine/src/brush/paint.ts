@@ -1,6 +1,7 @@
 import { boxBlur } from '../core/box-blur';
 import { decodeTip, type Tip, tipAt } from '../core/brush-tip';
 import { patternTile } from '../core/pattern';
+import { STROKE_SIZE } from '../core/stroke';
 import type {
   Brush,
   BrushBlend,
@@ -275,7 +276,10 @@ function dualMarks(
   const brush = stroke.brush ?? {};
   const second: Stroke = {
     ...stroke,
-    size: Math.max(0.01, (stroke.size * (brush.dualSize ?? 50)) / 100),
+    size: Math.max(
+      STROKE_SIZE.min,
+      (stroke.size * (brush.dualSize ?? 50)) / 100,
+    ),
     soft: 0,
     brush: {
       spacing: brush.dualSpacing ?? 25,

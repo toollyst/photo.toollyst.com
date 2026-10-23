@@ -231,7 +231,8 @@ export function liquifyField(
   for (const stroke of strokes) {
     const mode = stroke.mode ?? 'push';
     const k = (stroke.strength ?? 50) / 100;
-    const radius = Math.max(1, ((stroke.size / 100) * short) / 2);
+    // As small as a pixel across, as Photoshop's smallest brush.
+    const radius = Math.max(0.5, ((stroke.size / 100) * short) / 2);
     const spacing = Math.max(0.5, radius / 4);
     const { points } = stroke;
     // The last dab, and how far along the stroke it was.

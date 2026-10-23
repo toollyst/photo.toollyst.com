@@ -553,6 +553,7 @@ export {
   MAX_POINTS as MAX_STROKE_POINTS,
   normalizeBrush,
   normalizeStroke,
+  STROKE_SIZE,
   TEXTURE_MODES,
 } from './core/stroke';
 export {

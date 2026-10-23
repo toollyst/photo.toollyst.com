@@ -30,6 +30,14 @@ const isPoint = (value: unknown): value is { x: number; y: number } =>
 export const MAX_STROKES = 300;
 export const MAX_POINTS = 4000;
 
+/**
+ * A stroke's width, in % of the picture's shorter side, at least and at
+ * most: under 1 px on the largest picture (0.3 px of a 300,000 px side)
+ * and 5000 px even on a 1 px one, so the brush is never smaller than
+ * Photoshop's (1–5000 px) on any picture.
+ */
+export const STROKE_SIZE = { min: 0.0001, max: 500_000 } as const;
+
 /** What a liquify stroke can do (`LiquifyMode`). */
 export const LIQUIFY_MODES: readonly LiquifyMode[] = [
   'push',
@@ -250,7 +258,7 @@ export function normalizeStroke(
   const tip = normalizeBrush(brush);
   return {
     erase: erase === true,
-    size: clamp(size as number, 0.1, 100),
+    size: clamp(size as number, STROKE_SIZE.min, STROKE_SIZE.max),
     points: xy.length % 2 ? xy.slice(0, -1) : xy,
     ...(typeof color === 'string' && HEX.test(color) ? { color } : {}),
     ...(Number.isFinite(soft) && (soft as number) > 0

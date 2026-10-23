@@ -57,6 +57,7 @@ import {
   parseCube,
   resampleLut,
   STROKE_ALIGNS,
+  STROKE_SIZE,
   TEXT_ALIGNS,
   TEXT_ALTERNATES,
   TEXT_COMPOSERS,
@@ -768,8 +769,8 @@ export const strokeInput = <T extends z.ZodRawShape>(extra: T) =>
       ),
     size: z
       .number()
-      .min(0.1)
-      .max(100)
+      .min(STROKE_SIZE.min)
+      .max(STROKE_SIZE.max)
       .describe('Brush width, in % of the picture’s shorter side.'),
     ...extra,
   });
