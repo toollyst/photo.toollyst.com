@@ -9,6 +9,7 @@ import { gpuCalibration } from './calibration/gpu';
 import { gpuChannelMixer } from './channel-mixer/gpu';
 import { gpuColorBalance } from './color-balance/gpu';
 import { gpuColorGrading } from './color-grading/gpu';
+import { gpuCrop } from './crop/gpu';
 import { gpuCurve } from './curve/gpu';
 import { gpuDuotone } from './duotone/gpu';
 import { gpuEqualize } from './equalize/gpu';
@@ -50,6 +51,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'channel-mixer': gpuChannelMixer as GpuRenderer<PropSchema>,
     'color-balance': gpuColorBalance as GpuRenderer<PropSchema>,
     'color-grading': gpuColorGrading as GpuRenderer<PropSchema>,
+    crop: gpuCrop as GpuRenderer<PropSchema>,
     curve: gpuCurve as GpuRenderer<PropSchema>,
     duotone: gpuDuotone as GpuRenderer<PropSchema>,
     equalize: gpuEqualize as GpuRenderer<PropSchema>,
