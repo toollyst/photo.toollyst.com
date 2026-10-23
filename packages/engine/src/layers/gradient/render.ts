@@ -1,4 +1,4 @@
-import { type GradientField, isFieldShape } from '../../core/gradient-field';
+import { isFieldShape } from '../../core/gradient-field';
 import { noiseRamp } from '../../core/noise-gradient';
 import { gradientStops } from '../../core/paint-geometry';
 import { createCanvas } from '../../render/canvas';
@@ -6,6 +6,7 @@ import { fieldCanvas, rampCanvas } from '../../render/gradient-field';
 import type { LayerRenderer } from '../define';
 import { noiseGradientOf } from '../noise-gradient';
 import { withStops } from '../paint';
+import { gradientLayerField } from './field';
 import type { gradient } from './spec';
 
 export const renderGradient: LayerRenderer<typeof gradient.props> = (
@@ -15,72 +16,29 @@ export const renderGradient: LayerRenderer<typeof gradient.props> = (
   const { width, height } = input;
   const [canvas, context] = createCanvas(width, height);
   context.drawImage(input, 0, 0);
-  const reach = props.reach / 100;
   const stops = gradientStops(props.from, props.stops, props.to);
   context.globalCompositeOperation = props.mix as GlobalCompositeOperation;
+  const field = gradientLayerField(props, width, height);
   const noise = noiseGradientOf(props);
   if (noise) {
     // Photoshop's Noise gradient: its colors a ramp, every shape a field.
-    const middle = props.shape === 'linear' || props.shape === 'reflected';
-    const diagonal = Math.hypot(width, height);
-    const ramp = noiseRamp(noise);
-    const field = rampCanvas(
-      width,
-      height,
-      {
-        shape: props.shape as GradientField['shape'],
-        cx: middle ? width / 2 : (width * props.x) / 100,
-        cy: middle ? height / 2 : (height * props.y) / 100,
-        direction: ((props.angle - 90) * Math.PI) / 180,
-        length: middle ? (diagonal / 2) * reach : diagonal * reach,
-      },
-      ramp,
-    );
-    context.drawImage(field, 0, 0);
+    context.drawImage(rampCanvas(width, height, field, noiseRamp(noise)), 0, 0);
     return canvas;
   }
   if (isFieldShape(props.shape)) {
     // Angle and diamond from the center, reflected through the middle.
-    const middle = props.shape === 'reflected';
-    const field = fieldCanvas(
-      width,
-      height,
-      {
-        shape: props.shape,
-        cx: middle ? width / 2 : (width * props.x) / 100,
-        cy: middle ? height / 2 : (height * props.y) / 100,
-        direction: ((props.angle - 90) * Math.PI) / 180,
-        length: Math.hypot(width, height) * (middle ? reach / 2 : reach),
-      },
-      stops,
-    );
-    context.drawImage(field, 0, 0);
+    context.drawImage(fieldCanvas(width, height, field, stops), 0, 0);
     return canvas;
   }
+  const { cx, cy, length } = field;
   let paint: CanvasGradient;
   if (props.shape === 'radial') {
-    const x = (width * props.x) / 100;
-    const y = (height * props.y) / 100;
-    paint = context.createRadialGradient(
-      x,
-      y,
-      0,
-      x,
-      y,
-      Math.hypot(width, height) * reach,
-    );
+    paint = context.createRadialGradient(cx, cy, 0, cx, cy, length);
   } else {
     // Along the angle, through the middle, over `reach` of the diagonal.
-    const theta = ((props.angle - 90) * Math.PI) / 180;
-    const half = (Math.hypot(width, height) / 2) * reach;
-    const dx = Math.cos(theta) * half;
-    const dy = Math.sin(theta) * half;
-    paint = context.createLinearGradient(
-      width / 2 - dx,
-      height / 2 - dy,
-      width / 2 + dx,
-      height / 2 + dy,
-    );
+    const dx = Math.cos(field.direction) * length;
+    const dy = Math.sin(field.direction) * length;
+    paint = context.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
   }
   withStops(paint, stops);
   context.fillStyle = paint;

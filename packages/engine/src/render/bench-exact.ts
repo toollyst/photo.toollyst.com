@@ -1,6 +1,8 @@
 import { applyPresence } from '../adjust/presence';
 import { boxBlur } from '../core/box-blur';
 import { rgbOfHex } from '../core/color-space';
+import { noiseRamp } from '../core/noise-gradient';
+import { type ColorStop, gradientStops } from '../core/paint-geometry';
 import {
   averageBlur,
   boxBlurPlanes,
@@ -13,10 +15,12 @@ import {
 import { sharpenPixels } from '../filters/detail';
 import { grainLevels } from '../filters/grain';
 import type { Planes } from '../filters/planes';
+import { gradientLayerField } from '../layers/gradient/field';
+import { noiseGradientOf } from '../layers/noise-gradient';
 import { areaGains, endShift, toneWidth } from '../layers/tone/curves';
 import { exactBlur } from './exact';
 import { CURVE_SAMPLES } from './gpu/tables';
-import { over } from './style-exact';
+import { exactGradient, over } from './style-exact';
 
 /*
  * The layers that read neighbouring pixels, worked out exactly in floats
@@ -368,6 +372,34 @@ const grain: Picture = (props, source, width, height) => {
 };
 
 /**
+ * Gradient fill: its field's colors mixed straight between the stops (a
+ * noise gradient's 256 read between), over the picture with its Mix.
+ */
+const gradient: Picture = (props, source, width, height) => {
+  const noise = noiseGradientOf(props);
+  const paint = exactGradient(
+    width,
+    height,
+    gradientLayerField(
+      props as Parameters<typeof gradientLayerField>[0],
+      width,
+      height,
+    ),
+    noise
+      ? { ramp: noiseRamp(noise) }
+      : {
+          stops: gradientStops(
+            String(props.from),
+            props.stops as ColorStop[],
+            String(props.to),
+          ),
+        },
+  );
+  return over({ data: source, width, height }, paint, 100, String(props.mix))
+    .data;
+};
+
+/**
  * The neighbourhood layers' exact results and the settings tried over the
  * bench's. Sharpen's are at Threshold 0: a threshold is a step, so a
  * difference worth a few floats' noise there may flip it.
@@ -392,6 +424,30 @@ export const EXACT_PICTURES: Record<
   grain: {
     cases: [{}, { size: 1 }, { roughness: 60, color: true }],
     picture: grain,
+  },
+  gradient: {
+    cases: [
+      {},
+      { shape: 'radial', x: 30, y: 40, to: '#2040ff', mix: 'multiply' },
+      {
+        shape: 'diamond',
+        x: 60,
+        y: 30,
+        mix: 'overlay',
+        stops: [
+          { at: 40, color: '#30ff60' },
+          { at: 70, color: 'transparent' },
+        ],
+      },
+      {
+        gradientType: 'noise',
+        shape: 'angle',
+        x: 50,
+        y: 50,
+        mix: 'source-over',
+      },
+    ],
+    picture: gradient,
   },
   halftone: { cases: [{}, { angle: 0, contrast: -40 }], picture: halftone },
   pixelate: { cases: [{}, { levels: 0 }], picture: pixelate },
