@@ -291,31 +291,17 @@ export type LightingSettings = {
 };
 
 /**
- * Lighting effects: a lamp over the picture, its surface raised by its
- * brightness (a bump map), lit with Lambert's law. Ambience is the light
- * that is everywhere.
+ * The lamp over a `width` × `height` picture, in pixels: its place and
+ * height, where a spot aims and its cone, a point's reach, an infinite
+ * light's direction, and the light everywhere. Both engines light from
+ * these.
  */
-export function lighting(
-  data: Uint8ClampedArray,
+export function lightingParts(
   width: number,
   height: number,
   settings: LightingSettings,
-): void {
+) {
   const short = Math.min(width, height);
-  const lumaOf = new Float32Array(width * height);
-  for (let p = 0; p < lumaOf.length; p++) {
-    lumaOf[p] =
-      (0.299 * data[p * 4] +
-        0.587 * data[p * 4 + 1] +
-        0.114 * data[p * 4 + 2]) /
-      255;
-  }
-  const bump = (settings.height / 100) * 6;
-  const lumaAt = (x: number, y: number) =>
-    lumaOf[
-      Math.min(height - 1, Math.max(0, y)) * width +
-        Math.min(width - 1, Math.max(0, x))
-    ];
   const lx = settings.x * width;
   const ly = settings.y * height;
   // The lamp stands half the short side above the picture.
@@ -338,9 +324,48 @@ export function lighting(
     // From the lamp's side of the picture, 45° up.
     return [(dx / flat) * s, (dy / flat) * s, s];
   })();
-  const ambient = 0.5 + settings.ambience / 200;
-  const power = settings.intensity / 100;
-  const color = settings.color.map((c) => c / 255);
+  return {
+    /** How far the brightness raises the surface. */
+    bump: (settings.height / 100) * 6,
+    lx,
+    ly,
+    lz,
+    aim,
+    cone,
+    reach,
+    sun,
+    ambient: 0.5 + settings.ambience / 200,
+    power: settings.intensity / 100,
+    color: settings.color.map((c) => c / 255),
+  };
+}
+
+/**
+ * Lighting effects: a lamp over the picture, its surface raised by its
+ * brightness (a bump map), lit with Lambert's law. Ambience is the light
+ * that is everywhere.
+ */
+export function lighting(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  settings: LightingSettings,
+): void {
+  const lumaOf = new Float32Array(width * height);
+  for (let p = 0; p < lumaOf.length; p++) {
+    lumaOf[p] =
+      (0.299 * data[p * 4] +
+        0.587 * data[p * 4 + 1] +
+        0.114 * data[p * 4 + 2]) /
+      255;
+  }
+  const lumaAt = (x: number, y: number) =>
+    lumaOf[
+      Math.min(height - 1, Math.max(0, y)) * width +
+        Math.min(width - 1, Math.max(0, x))
+    ];
+  const { bump, lx, ly, lz, aim, cone, reach, sun, ambient, power, color } =
+    lightingParts(width, height, settings);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       // The surface's normal from its slope.
