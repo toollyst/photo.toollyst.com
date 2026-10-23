@@ -7,6 +7,7 @@ import type {
   StepJob,
   StepReport,
 } from './protocol';
+import type { Spill } from './scratch';
 
 /*
  * Worker only. What the render worker holds: every open photo's pixels (the
@@ -38,6 +39,8 @@ export type Entry = {
   settings: Settings;
   report: StepReport;
   used: number;
+  /** The pixels on the disk's scratch, read back when they were let go. */
+  spill?: Spill | null;
 };
 
 /** A step computed on the preview copy. */
@@ -55,6 +58,8 @@ export type PhotoState = {
   original?: Size;
   /** The decoded source; `null` until decoded or once let go. */
   source: ImageBitmap | null;
+  /** The decoded source on the disk's scratch, read back instead of decoding again. */
+  sourceSpill?: Spill | null;
   decoding: Promise<ImageBitmap> | null;
   /** The source's size, known once it is decoded. */
   size: Size | null;

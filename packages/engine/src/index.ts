@@ -965,6 +965,7 @@ export {
   U2NETP,
 } from './models';
 export {
+  type EngineMachine,
   editableSize,
   type FontSource,
   type ModelSource,
@@ -979,6 +980,7 @@ export {
   writeCmykPdf,
   writePdf,
 } from './render/export/pdf-file';
+export { MEMORY_PERCENT } from './render/memory-budget';
 export type {
   AreaDraw,
   AreaJob,

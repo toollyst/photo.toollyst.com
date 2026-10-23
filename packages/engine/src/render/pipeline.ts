@@ -18,7 +18,15 @@ import {
   mixedInto,
   withBlendIf,
 } from './blend';
-import { pin, reading, retire, scheduleSweep, unpin } from './cache';
+import {
+  forgetSpill,
+  pin,
+  reading,
+  retire,
+  scheduleSweep,
+  unpin,
+  unspill,
+} from './cache';
 import { createCanvas, toBitmap } from './canvas';
 import { cutToDrawn } from './drawn';
 import { thumbnailOf } from './encode';
@@ -210,7 +218,10 @@ export function pixelsAt(
   }
   let job = photo.computing.get(chain);
   if (!job) {
-    const started = computeAt(photo, index, step, chain, work);
+    const started =
+      entry?.chain === chain && entry.spill
+        ? restoreAt(photo, index, step, chain, entry, work)
+        : computeAt(photo, index, step, chain, work);
     const forget = () => {
       if (photo.computing.get(chain) === started) {
         photo.computing.delete(chain);
@@ -712,6 +723,37 @@ function remember(photo: PhotoState, report: StepReport) {
   }
 }
 
+/**
+ * A step's pixels read back from the disk's scratch, where they went when
+ * they were let go; computed again when they can't be read.
+ */
+async function restoreAt(
+  photo: PhotoState,
+  index: number,
+  step: StepJob,
+  chain: string,
+  entry: Entry,
+  work: Work,
+): Promise<Node> {
+  const bitmap = await unspill(entry.spill);
+  if (!bitmap) {
+    forgetSpill(entry.spill);
+    entry.spill = null;
+    return computeAt(photo, index, step, chain, work);
+  }
+  if (photo.steps.get(step.id) === entry && !photo.dropped) {
+    entry.bitmap = bitmap;
+    entry.used = tick();
+    // It counts again: something else may go now.
+    scheduleSweep();
+  } else {
+    // The step changed meanwhile: these pixels are this read's alone.
+    retire([bitmap]);
+  }
+  if (!work.live()) throw STALE;
+  return { bitmap, settings: entry.settings };
+}
+
 async function computeAt(
   photo: PhotoState,
   index: number,
@@ -765,6 +807,7 @@ async function computeAt(
       used: tick(),
     };
     if (previous?.bitmap) retire([previous.bitmap]);
+    forgetSpill(previous?.spill);
     photo.steps.set(step.id, next);
     remember(photo, report);
     // Keep memory in check between the steps of a long run.

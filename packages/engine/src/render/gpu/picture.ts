@@ -21,13 +21,15 @@ const BYTES_PER_PIXEL = 16;
 /**
  * Pictures let go, kept to be used again by the next picture of their
  * size: making a 384 MB texture (24 MP) and clearing it costs more than the
- * pass that fills it. Kept up to `POOL_BYTES`, the least recently let go
- * leaving first.
+ * pass that fills it. They count in the engine's one memory budget, and
+ * are the first thing let go when it is short (`cache.ts`'s `trim`), the
+ * least recently let go first.
  */
 const pool = new Map<GPUDevice, Map<string, GPUTexture[]>>();
 let pooled: { device: GPUDevice; key: string; texture: GPUTexture }[] = [];
 let pooledBytes = 0;
-const POOL_BYTES = 1024 ** 3;
+/** Told when the pool grows, to check the budget. */
+let onPooled: (() => void) | null = null;
 
 const keyOf = (width: number, height: number) => `${width}x${height}`;
 const bytesOf = (texture: GPUTexture) =>
@@ -71,7 +73,7 @@ export function newPicture(
   return { texture, width, height };
 }
 
-/** Lets the picture go: kept for the next picture of its size, or freed. */
+/** Lets the picture go: kept for the next picture of its size. */
 export function closePicture(device: GPUDevice, picture: Picture) {
   const { texture, width, height } = picture;
   let sizes = pool.get(device);
@@ -85,17 +87,39 @@ export function closePicture(device: GPUDevice, picture: Picture) {
   sizes.set(key, list);
   pooled.push({ device, key, texture });
   pooledBytes += bytesOf(texture);
-  while (pooledBytes > POOL_BYTES && pooled.length) {
+  onPooled?.();
+}
+
+/** Runs `listener` whenever a picture joins the pool. */
+export function whenPooled(listener: () => void) {
+  onPooled = listener;
+}
+
+/** Bytes of pictures kept in the pool. */
+export function pooledPictureBytes(): number {
+  return pooledBytes;
+}
+
+/**
+ * Frees kept pictures, the least recently let go first, until `bytes` are
+ * freed (memory is short); returns how many were.
+ */
+export function letGoPooledPictures(bytes: number): number {
+  let freed = 0;
+  while (freed < bytes && pooled.length) {
     const oldest = pooled.shift();
     if (!oldest) break;
     const same = pool.get(oldest.device)?.get(oldest.key);
     same?.splice(same.indexOf(oldest.texture), 1);
-    pooledBytes -= bytesOf(oldest.texture);
+    const size = bytesOf(oldest.texture);
+    pooledBytes -= size;
+    freed += size;
     oldest.texture.destroy();
   }
+  return freed;
 }
 
-/** Frees every kept picture (memory is short, or the device is gone). */
+/** Frees every kept picture (the device is gone). */
 export function emptyPool() {
   for (const { texture } of pooled) texture.destroy();
   pool.clear();

@@ -1,20 +1,113 @@
+import { createCanvas } from './canvas';
 import { assetTableBytes, letGoAssetTables } from './gpu/asset-tables';
-import { assets, jobRefs, type PhotoState, photos } from './state';
+import {
+  letGoPooledPictures,
+  pooledPictureBytes,
+  whenPooled,
+} from './gpu/picture';
+import type { Scratch, Spill } from './scratch';
+import { assets, type Entry, jobRefs, type PhotoState, photos } from './state';
 
 /*
  * Worker only. Pixels are a cache, not the truth: the source file and the
- * steps are. When the pixels kept pass the memory budget, the least recently
- * used are let go and computed again if they are needed. Bitmaps are only
- * ever closed from a task of their own (see `scheduleSweep`), and work that
- * awaits while reading one pins it, so nothing is closed while it is being
- * read.
+ * steps are. One memory budget holds everything the worker keeps (the
+ * user, 2026-10-24): the cached pixels, the GPU's pool of pictures and its
+ * tables. Past it, the pool goes first, then the tables and decoded
+ * assets, then the least recently used pixels, which go to the disk's
+ * scratch when there is one (`scratch.ts`) and are read back from there,
+ * else are computed again when needed. Bitmaps are only ever closed from a
+ * task of their own (see `scheduleSweep`), and work that awaits while
+ * reading one pins it, so nothing is closed while it is being read.
  */
 
-/** Pixel bytes to keep; the client sets it from the device's memory. */
+/** Bytes to keep; the client sets it from the machine's memory (`memoryBudgetOf`). */
 let memoryBudget = 1024 * 1024 * 1024;
 
 export function setMemoryBudget(bytes: number) {
   memoryBudget = bytes;
+  scheduleSweep();
+}
+
+// A picture let go on the GPU joins the pool: it counts too.
+whenPooled(() => scheduleSweep());
+
+/* ---------- the scratch ---------- */
+
+/** How cached pixels become the scratch's bytes and come back as they were. */
+export type PixelCodec = {
+  bytes(bitmap: ImageBitmap): Promise<ArrayBufferView>;
+  bitmap(
+    width: number,
+    height: number,
+    data: ArrayBuffer,
+  ): Promise<ImageBitmap>;
+};
+
+/**
+ * An 8-bit bitmap's RGBA bytes. A bitmap is kept premultiplied, and
+ * reading it out and making it again premultiplies the same bytes back.
+ */
+const BITMAP_PIXELS: PixelCodec = {
+  async bytes(bitmap) {
+    const [, context] = createCanvas(bitmap.width, bitmap.height);
+    context.drawImage(bitmap, 0, 0);
+    return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+  },
+  bitmap: (width, height, data) =>
+    createImageBitmap(
+      new ImageData(new Uint8ClampedArray(data), width, height),
+    ),
+};
+
+let scratch: Scratch | null = null;
+let codec = BITMAP_PIXELS;
+
+/** Where pixels past the budget go (none: they are let go), and how they are written. */
+export function useScratch(next: Scratch | null, pixels = BITMAP_PIXELS) {
+  scratch = next;
+  codec = pixels;
+}
+
+/** Writes `bitmap` to the scratch, keeping it open until it is written; null without one. */
+function spill(bitmap: ImageBitmap): Spill | null {
+  const to = scratch;
+  if (!to) return null;
+  pin([bitmap]);
+  const name = codec
+    .bytes(bitmap)
+    .then((data) => to.write(data))
+    .catch(() => null)
+    .finally(() => unpin([bitmap]));
+  return { scratch: to, width: bitmap.width, height: bitmap.height, name };
+}
+
+/** The pixels read back from the scratch; null when they never got there or can't be read. */
+export async function unspill(
+  spilled: Spill | null | undefined,
+): Promise<ImageBitmap | null> {
+  const name = await spilled?.name;
+  if (!spilled || !name) return null;
+  try {
+    const data = await spilled.scratch.read(name);
+    return await codec.bitmap(spilled.width, spilled.height, data);
+  } catch {
+    return null;
+  }
+}
+
+/** Removes pixels from the scratch: what they were the pixels of changed or closed. */
+export function forgetSpill(spilled: Spill | null | undefined) {
+  if (!spilled) return;
+  void spilled.name.then((name) => {
+    if (name) spilled.scratch.remove(name);
+  });
+}
+
+/** Removes every file a photo has on the scratch (it closes). */
+export function forgetSpills(photo: PhotoState) {
+  forgetSpill(photo.sourceSpill);
+  photo.sourceSpill = null;
+  for (const entry of photo.steps.values()) forgetSpill(entry.spill);
 }
 
 /* ---------- pins and sweeping ---------- */
@@ -130,9 +223,11 @@ function linked(): Set<PhotoState> {
 }
 
 /**
- * Lets go of pixels until the budget holds: first whole photos, least
- * recently used first, then previews, then in-between steps. The newest photo's source and
- * result stay, and so does every result another photo reads.
+ * Lets go until the budget holds: the GPU's pool, its tables and the
+ * decoded assets first, then whole photos, least recently used first, then
+ * previews, then in-between steps. The newest photo's source and result
+ * stay, and so does every result another photo reads. A source's and a
+ * step's pixels go to the scratch when there is one.
  */
 export function trim() {
   const all = [...photos.values()];
@@ -140,9 +235,13 @@ export function trim() {
   let total =
     bytesOf(new Set(all.flatMap((photo) => [...held(photo)]))) +
     bytesOf(decoded.map((asset) => asset.bitmap as ImageBitmap)) +
-    assetTableBytes();
+    assetTableBytes() +
+    pooledPictureBytes();
   if (total <= memoryBudget) return;
-  // Tables on the GPU (a LUT's) first: read and put up again when asked.
+  // Pictures the GPU keeps only to make the next one sooner go first.
+  total -= letGoPooledPictures(total - memoryBudget);
+  if (total <= memoryBudget) return;
+  // Then tables on the GPU (a LUT's): read and put up again when asked.
   total -= letGoAssetTables(total - memoryBudget);
   if (total <= memoryBudget) return;
   // Decoded assets first: decoding them again is quick.
@@ -162,6 +261,7 @@ export function trim() {
     const bitmaps = held(photo);
     if (!bitmaps.size) continue;
     total -= bytesOf(bitmaps);
+    spillPhoto(photo);
     photo.source = null;
     photo.proxy = null;
     for (const entry of photo.steps.values()) entry.bitmap = null;
@@ -188,6 +288,29 @@ export function trim() {
       continue;
     }
     total -= bytesOf([bitmap]);
+    // A step's pixels to the disk; a preview is quicker to compute again.
+    if (isStep(entry)) entry.spill ??= spill(bitmap);
     retire([bitmap]);
+  }
+}
+
+const isStep = (entry: { bitmap: ImageBitmap | null }): entry is Entry =>
+  'report' in entry;
+
+/**
+ * A photo's source and steps written to the scratch as it is let go, each
+ * picture once (a step that passed its input through shares its pixels)
+ * and only when it is not there already (read back since, unchanged).
+ */
+function spillPhoto(photo: PhotoState) {
+  const written = new Set<ImageBitmap>();
+  if (photo.source) {
+    written.add(photo.source);
+    photo.sourceSpill ??= spill(photo.source);
+  }
+  for (const entry of photo.steps.values()) {
+    if (!entry.bitmap || written.has(entry.bitmap)) continue;
+    written.add(entry.bitmap);
+    entry.spill ??= spill(entry.bitmap);
   }
 }

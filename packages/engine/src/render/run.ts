@@ -1,4 +1,4 @@
-import { reading, retire } from './cache';
+import { forgetSpill, reading, retire } from './cache';
 import { encodeOutput } from './export/output';
 import { chainsOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
@@ -41,12 +41,17 @@ export async function run(
   photo.jobs = steps;
   photo.chains = chains;
   const ids = new Set(steps.map((step) => step.id));
-  for (const map of [photo.steps, photo.previews]) {
-    for (const [id, entry] of map) {
-      if (ids.has(id)) continue;
-      map.delete(id);
-      retire([entry.bitmap]);
-    }
+  for (const [id, entry] of photo.previews) {
+    if (ids.has(id)) continue;
+    photo.previews.delete(id);
+    retire([entry.bitmap]);
+  }
+  // A step gone goes from the disk's scratch too.
+  for (const [id, entry] of photo.steps) {
+    if (ids.has(id)) continue;
+    photo.steps.delete(id);
+    retire([entry.bitmap]);
+    forgetSpill(entry.spill);
   }
   // Steps that didn't change report right away; the rest as they finish.
   // Ones computed before (an undo) report as they were.
