@@ -1,0 +1,506 @@
+import { blendColors } from '../core/blend-modes';
+import { fieldAt } from '../core/gradient-field';
+import { type NoiseGradient, noiseRamp } from '../core/noise-gradient';
+import {
+  type GradientStop,
+  paintAt,
+  paintStopValues,
+} from '../core/paint-geometry';
+import { type PatternName, patternTile } from '../core/pattern';
+import type { GlowStyle, GradientStyle, LayerStyle } from '../layers/style';
+import type { Alpha } from '../style/alpha';
+import { bevelMasks, satinMask } from '../style/bevel';
+import {
+  blendsUnder,
+  dropShadowMask,
+  glowPixels,
+  innerGlowMask,
+  innerShadowMask,
+  outerGlowMask,
+  speckled,
+  strokeMasks,
+  styleReach,
+  within,
+} from '../style/effects';
+import { patternPlace, styleGradientField } from '../style/paint';
+import { drawnBox } from './drawn';
+
+/*
+ * A layer's style worked out exactly, in floats on the CPU: the same
+ * effects (`style/effects.ts`, `style/bevel.ts` on floats) stacked in the
+ * same order by the same rules as `render/style.ts`, nothing rounded. What
+ * the GPU's `styledPicture` should give, and what the 8-bit engine's
+ * rounding is measured from (`bench.ts`). Plain arithmetic, slow.
+ */
+
+/** Straight RGBA, 0–1, row by row. */
+export type Surface = { data: Float32Array; width: number; height: number };
+
+type Mask = Alpha<Float32Array>;
+
+const blank = (width: number, height: number): Surface => ({
+  data: new Float32Array(width * height * 4),
+  width,
+  height,
+});
+
+const rgbOf = (color: string): [number, number, number] => {
+  const n = Number.parseInt(color.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+};
+
+/**
+ * `layer` over `below` at `opacity` (0–100) with the blend `mode`, as the
+ * compositing spec has it (the canvas's source-over with its blends): a
+ * new surface.
+ */
+export function over(
+  below: Surface,
+  layer: Surface,
+  opacity: number,
+  mode: string,
+): Surface {
+  const out = blank(below.width, below.height);
+  const b = below.data;
+  const s = layer.data;
+  const k = opacity / 100;
+  for (let i = 0; i < b.length; i += 4) {
+    const sa = s[i + 3] * k;
+    const ba = b[i + 3];
+    const mixed = blendColors(
+      mode,
+      [b[i], b[i + 1], b[i + 2]],
+      [s[i], s[i + 1], s[i + 2]],
+    );
+    const a = sa + ba * (1 - sa);
+    if (a <= 0) continue;
+    for (let c = 0; c < 3; c++) {
+      const cs = (1 - ba) * s[i + c] + ba * mixed[c];
+      out.data[i + c] = (sa * cs + ba * b[i + c] * (1 - sa)) / a;
+    }
+    out.data[i + 3] = a;
+  }
+  return out;
+}
+
+type Op = 'source-atop' | 'destination-in' | 'destination-out';
+
+/** A canvas's other Porter–Duff operations, `source` at `opacity`. */
+function composite(
+  dest: Surface,
+  source: Surface,
+  op: Op,
+  opacity = 100,
+): Surface {
+  const out = blank(dest.width, dest.height);
+  const d = dest.data;
+  const s = source.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const sa = (s[i + 3] * opacity) / 100;
+    const da = d[i + 3];
+    if (op === 'source-atop') {
+      if (da <= 0) continue;
+      for (let c = 0; c < 3; c++) {
+        out.data[i + c] = s[i + c] * sa + d[i + c] * (1 - sa);
+      }
+      out.data[i + 3] = da;
+      continue;
+    }
+    const a = da * (op === 'destination-in' ? sa : 1 - sa);
+    if (a <= 0) continue;
+    out.data.set([d[i], d[i + 1], d[i + 2], a], i);
+  }
+  return out;
+}
+
+/** A paint over the window: a color, or a surface (a gradient or a pattern). */
+type Paint = string | Surface;
+
+function colored(mask: Mask, color: string): Surface {
+  const out = blank(mask.width, mask.height);
+  const [r, g, b] = rgbOf(color);
+  for (let p = 0; p < mask.data.length; p++) {
+    out.data.set([r, g, b, mask.data[p] / 255], p * 4);
+  }
+  return out;
+}
+
+function painted(mask: Mask, paint: Paint): Surface {
+  if (typeof paint === 'string') return colored(mask, paint);
+  const out = blank(mask.width, mask.height);
+  for (let p = 0; p < mask.data.length; p++) {
+    const at = p * 4;
+    out.data.set(
+      [
+        paint.data[at],
+        paint.data[at + 1],
+        paint.data[at + 2],
+        (paint.data[at + 3] * mask.data[p]) / 255,
+      ],
+      at,
+    );
+  }
+  return out;
+}
+
+function fillOf(paint: Paint, width: number, height: number): Surface {
+  if (typeof paint !== 'string') return paint;
+  const out = blank(width, height);
+  const [r, g, b] = rgbOf(paint);
+  for (let i = 0; i < out.data.length; i += 4) out.data.set([r, g, b, 1], i);
+  return out;
+}
+
+/** A gradient over a `width` × `height` window across `box`. */
+function gradientPaint(
+  width: number,
+  height: number,
+  box: { x: number; y: number; width: number; height: number },
+  gradient: Pick<GradientStyle, 'style' | 'angle' | 'scale' | 'reverse'> & {
+    from: string;
+    to: string;
+    stops?: GradientStop[];
+    noise?: NoiseGradient;
+  },
+): Surface {
+  const field = styleGradientField(box, gradient);
+  const ramp = gradient.noise ? noiseRamp(gradient.noise) : null;
+  const stops = paintStopValues(
+    gradient.stops ?? [
+      { at: 0, color: gradient.from },
+      { at: 1, color: gradient.to },
+    ],
+  );
+  const out = blank(width, height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let t = fieldAt(field, x + 0.5, y + 0.5);
+      if (gradient.reverse) t = 1 - t;
+      const at = (y * width + x) * 4;
+      if (!ramp) {
+        out.data.set(paintAt(stops, t), at);
+        continue;
+      }
+      // A noise gradient's 256 colors, read between them.
+      const place = t * 255;
+      const i = Math.min(254, Math.floor(place));
+      const f = place - i;
+      for (let c = 0; c < 4; c++) {
+        const a = ramp[i * 4 + c];
+        out.data[at + c] = (a + (ramp[(i + 1) * 4 + c] - a) * f) / 255;
+      }
+    }
+  }
+  return out;
+}
+
+/** A built-in pattern over a window, its tile mixed between texels by how much shows. */
+function patternPaint(
+  width: number,
+  height: number,
+  pattern: PatternName,
+  side: number,
+  angle: number,
+  origin: { x: number; y: number },
+  color: string,
+  background: string,
+): Surface {
+  const tile = patternTile(pattern, side, color, background);
+  const { a, b, c, d, e, f } = patternPlace(side, angle, origin, tile.width);
+  const texel = (i: number, j: number) => {
+    const x = ((i % tile.width) + tile.width) % tile.width;
+    const y = ((j % tile.height) + tile.height) % tile.height;
+    const at = (y * tile.width + x) * 4;
+    const alpha = tile.data[at + 3] / 255;
+    return [
+      (tile.data[at] / 255) * alpha,
+      (tile.data[at + 1] / 255) * alpha,
+      (tile.data[at + 2] / 255) * alpha,
+      alpha,
+    ];
+  };
+  const out = blank(width, height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const u = a * (x + 0.5) + c * (y + 0.5) + e - 0.5;
+      const v = b * (x + 0.5) + d * (y + 0.5) + f - 0.5;
+      const i = Math.floor(u);
+      const j = Math.floor(v);
+      const fu = u - i;
+      const fv = v - j;
+      const t00 = texel(i, j);
+      const t10 = texel(i + 1, j);
+      const t01 = texel(i, j + 1);
+      const t11 = texel(i + 1, j + 1);
+      const mixed = t00.map((_, k) => {
+        const top = t00[k] + (t10[k] - t00[k]) * fu;
+        const bottom = t01[k] + (t11[k] - t01[k]) * fu;
+        return top + (bottom - top) * fv;
+      });
+      if (mixed[3] <= 0) continue;
+      out.data.set(
+        [
+          mixed[0] / mixed[3],
+          mixed[1] / mixed[3],
+          mixed[2] / mixed[3],
+          mixed[3],
+        ],
+        (y * width + x) * 4,
+      );
+    }
+  }
+  return out;
+}
+
+/** The part of `surface` in `area`, or `surface` put in a bigger clear one at (`x`, `y`). */
+function windowOf(
+  surface: Surface,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): Surface {
+  const out = blank(width, height);
+  for (let row = 0; row < height; row++) {
+    const from = row + y;
+    if (from < 0 || from >= surface.height) continue;
+    for (let column = 0; column < width; column++) {
+      const across = column + x;
+      if (across < 0 || across >= surface.width) continue;
+      const at = (from * surface.width + across) * 4;
+      out.data.set(
+        surface.data.subarray(at, at + 4),
+        (row * width + column) * 4,
+      );
+    }
+  }
+  return out;
+}
+
+/**
+ * `drawn` (a layer's content on a clear picture) with `style` drawn from
+ * it, exactly: `render/style.ts`'s `styled` in floats. As it is when
+ * nothing is drawn.
+ */
+export function exactStyled(
+  drawn: Surface,
+  style: LayerStyle,
+  backdrop: Surface | null = null,
+): Surface {
+  const { width, height } = drawn;
+  const box = drawnBox(drawn.data, width, height);
+  if (!box) return drawn;
+  const unit = Math.min(width, height) / 100;
+  const reach = styleReach(style, unit);
+  const x = Math.max(0, box.x - reach);
+  const y = Math.max(0, box.y - reach);
+  const area = {
+    x,
+    y,
+    width: Math.min(width, box.x + box.width + reach) - x,
+    height: Math.min(height, box.y + box.height + reach) - y,
+  };
+  const inArea = { ...box, x: box.x - area.x, y: box.y - area.y };
+  let content = windowOf(drawn, area.x, area.y, area.width, area.height);
+  const alpha: Mask = {
+    data: new Float32Array(area.width * area.height),
+    width: area.width,
+    height: area.height,
+  };
+  for (let p = 0; p < alpha.data.length; p++) {
+    alpha.data[p] = content.data[p * 4 + 3] * 255;
+  }
+  const under = backdrop && blendsUnder(style) ? backdrop : null;
+  let out = under
+    ? windowOf(under, area.x, area.y, area.width, area.height)
+    : blank(area.width, area.height);
+  let cover = under ? blank(area.width, area.height) : null;
+  const put = (source: Surface, opacity: number, mode: string) => {
+    out = over(out, source, opacity, mode);
+    if (cover) cover = over(cover, source, 100, 'source-over');
+  };
+  const { dropShadow, outerGlow, innerShadow, innerGlow, stroke } = style;
+  const specks = (mask: Mask, noise = 0) =>
+    speckled(mask, noise, area.x, area.y);
+  const glowing = (mask: Mask, glow: GlowStyle): Surface => {
+    if (!glow.gradient) return colored(specks(mask, glow.noise), glow.color);
+    const stops = paintStopValues(glow.gradient);
+    const pixels = glowPixels(
+      mask,
+      (t) => paintAt(stops, t).map((v) => v * 255) as never,
+      glow.jitter ?? 0,
+      area.x,
+      area.y,
+    );
+    if (glow.noise) {
+      const shown = new Float32Array(mask.data.length);
+      for (let p = 0; p < shown.length; p++) shown[p] = pixels[p * 4 + 3];
+      const kept = specks({ ...mask, data: shown }, glow.noise).data;
+      for (let p = 0; p < kept.length; p++) pixels[p * 4 + 3] = kept[p];
+    }
+    return {
+      data: pixels.map((v) => v / 255),
+      width: mask.width,
+      height: mask.height,
+    };
+  };
+  const fill = style.fill ?? 100;
+  const shape = fill < 100 ? colored(alpha, '#000000') : null;
+  const strokes = stroke
+    ? strokeMasks(alpha, stroke.width, stroke.position, unit)
+    : null;
+  const caster = strokes?.outside ?? alpha;
+  const outside = (source: Surface) =>
+    shape ? composite(source, shape, 'destination-out') : source;
+  if (dropShadow) {
+    const shadow = colored(
+      specks(dropShadowMask(caster, dropShadow, unit), dropShadow.noise),
+      dropShadow.color,
+    );
+    put(
+      dropShadow.knockout === false ? shadow : outside(shadow),
+      dropShadow.opacity,
+      dropShadow.blend,
+    );
+  }
+  if (outerGlow) {
+    put(
+      outside(glowing(outerGlowMask(caster, outerGlow, unit), outerGlow)),
+      outerGlow.opacity,
+      outerGlow.blend,
+    );
+  }
+  let strokePaint: Paint = stroke?.color ?? '';
+  if (stroke?.gradient) {
+    strokePaint = gradientPaint(area.width, area.height, inArea, {
+      ...stroke.gradient,
+      scale: 100,
+      reverse: false,
+    });
+  } else if (stroke?.pattern) {
+    strokePaint = patternPaint(
+      area.width,
+      area.height,
+      stroke.pattern.pattern,
+      Math.max(0.5, stroke.pattern.size * unit),
+      0,
+      { x: -area.x, y: -area.y },
+      stroke.color,
+      stroke.pattern.background,
+    );
+  }
+  if (stroke && strokes?.outside) {
+    put(
+      outside(painted(strokes.outside, strokePaint)),
+      stroke.opacity,
+      stroke.blend,
+    );
+  }
+  if (shape) put(content, fill, 'source-over');
+  const inside = (
+    mask: Mask,
+    paint: Paint | ((mask: Mask) => Surface),
+    opacity: number,
+    mode: string,
+  ) => {
+    const paintOf = (each: Mask) =>
+      typeof paint === 'function' ? paint(each) : painted(each, paint);
+    if (!shape && mode === 'source-over') {
+      content = composite(content, paintOf(mask), 'source-atop', opacity);
+    } else if (shape) {
+      put(paintOf(within(mask, alpha)), opacity, mode);
+    } else {
+      content = over(content, paintOf(within(mask, alpha)), opacity, mode);
+    }
+  };
+  const overlay = (paint: Paint, opacity: number, mode: string) => {
+    const filled = fillOf(paint, area.width, area.height);
+    if (shape) put(composite(filled, shape, 'destination-in'), opacity, mode);
+    else if (mode === 'source-over') {
+      content = composite(content, filled, 'source-atop', opacity);
+    } else {
+      content = composite(
+        over(content, filled, opacity, mode),
+        content,
+        'destination-in',
+      );
+    }
+  };
+  if (style.patternOverlay) {
+    const { patternOverlay } = style;
+    overlay(
+      patternPaint(
+        area.width,
+        area.height,
+        patternOverlay.pattern,
+        Math.max(0.5, patternOverlay.size * unit),
+        patternOverlay.angle,
+        { x: -area.x, y: -area.y },
+        patternOverlay.color,
+        patternOverlay.background,
+      ),
+      patternOverlay.opacity,
+      patternOverlay.blend,
+    );
+  }
+  if (style.gradientOverlay) {
+    const { gradientOverlay } = style;
+    overlay(
+      gradientPaint(area.width, area.height, inArea, gradientOverlay),
+      gradientOverlay.opacity,
+      gradientOverlay.blend,
+    );
+  }
+  if (style.colorOverlay) {
+    const { colorOverlay } = style;
+    overlay(colorOverlay.color, colorOverlay.opacity, colorOverlay.blend);
+  }
+  if (style.satin) {
+    const { satin } = style;
+    const sheen = colored(satinMask(alpha, satin, unit), satin.color);
+    if (shape) put(sheen, satin.opacity, satin.blend);
+    else if (satin.blend === 'source-over') {
+      content = composite(content, sheen, 'source-atop', satin.opacity);
+    } else content = over(content, sheen, satin.opacity, satin.blend);
+  }
+  if (innerGlow) {
+    inside(
+      innerGlowMask(alpha, innerGlow, unit),
+      (mask) => glowing(mask, innerGlow),
+      innerGlow.opacity,
+      innerGlow.blend,
+    );
+  }
+  if (innerShadow) {
+    inside(
+      specks(innerShadowMask(alpha, innerShadow, unit), innerShadow.noise),
+      innerShadow.color,
+      innerShadow.opacity,
+      innerShadow.blend,
+    );
+  }
+  if (stroke && strokes?.inside) {
+    inside(strokes.inside, strokePaint, stroke.opacity, stroke.blend);
+  }
+  if (!shape) put(content, 100, 'source-over');
+  if (style.bevel) {
+    const { bevel } = style;
+    const { highlight, shadow } = bevelMasks(alpha, bevel, unit);
+    put(
+      colored(highlight, bevel.highlightColor),
+      bevel.highlightOpacity,
+      bevel.highlightBlend,
+    );
+    put(
+      colored(shadow, bevel.shadowColor),
+      bevel.shadowOpacity,
+      bevel.shadowBlend,
+    );
+  }
+  if (cover) {
+    for (let i = 3; i < cover.data.length; i += 4) {
+      if (cover.data[i] <= 0) out.data[i] = 0;
+    }
+  }
+  return windowOf(out, -area.x, -area.y, width, height);
+}
