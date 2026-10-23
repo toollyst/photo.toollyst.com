@@ -39,8 +39,32 @@ export function threshold(data: Uint8ClampedArray, level: number): void {
  * histogram together (pixels that are fully transparent left out), so the
  * darkest level present goes to black, the brightest to white and those
  * between spread as evenly as the picture's own levels allow; mixed with
- * the picture by `amount` (0–1).
+ * the picture by `amount` (0–1). `counts` holds how many times each level
+ * (0–255) appears, over the three channels. What each level becomes,
+ * unrounded (0–255); null when it changes nothing.
  */
+export function equalizeLevels(
+  counts: ArrayLike<number>,
+  amount: number,
+): Float64Array | null {
+  if (amount <= 0) return null;
+  let total = 0;
+  for (let v = 0; v < 256; v++) total += counts[v];
+  let low = 0;
+  while (low < 255 && counts[low] === 0) low++;
+  const below = counts[low];
+  if (total <= below) return null;
+  const levels = new Float64Array(256);
+  let running = 0;
+  for (let v = 0; v < 256; v++) {
+    running += counts[v];
+    const even = Math.max(0, ((running - below) / (total - below)) * 255);
+    levels[v] = v + (even - v) * amount;
+  }
+  return levels;
+}
+
+/** Equalize (`equalizeLevels`) on RGBA bytes, in place. */
 export function equalize(data: Uint8ClampedArray, amount: number): void {
   if (amount <= 0) return;
   const counts = new Float64Array(256);
@@ -50,19 +74,10 @@ export function equalize(data: Uint8ClampedArray, amount: number): void {
     counts[data[i + 1]]++;
     counts[data[i + 2]]++;
   }
-  let total = 0;
-  for (const count of counts) total += count;
-  let low = 0;
-  while (low < 255 && counts[low] === 0) low++;
-  const below = counts[low];
-  if (total <= below) return;
-  const table = new Uint8ClampedArray(256);
-  let running = 0;
-  for (let v = 0; v < 256; v++) {
-    running += counts[v];
-    const even = Math.max(0, ((running - below) / (total - below)) * 255);
-    table[v] = v + (even - v) * amount + 0.5;
-  }
+  const levels = equalizeLevels(counts, amount);
+  if (!levels) return;
+  // Uint8ClampedArray rounds to the nearest level.
+  const table = Uint8ClampedArray.from(levels);
   for (let i = 0; i < data.length; i += 4) {
     data[i] = table[data[i]];
     data[i + 1] = table[data[i + 1]];

@@ -79,13 +79,8 @@ const channels = (hex: string) => {
   return [value >> 16, (value >> 8) & 255, value & 255];
 };
 
-/**
- * A gradient's color `at` 0–1 of the way along its stops (`gradientStops`),
- * mixed evenly between the two either side; a see-through one gives way
- * to the other, as the canvas mixes them. `transparent` where neither
- * shows.
- */
-export function colorAt(stops: readonly GradientStop[], at: number): string {
+/** One of the stops' own colors at `at`, or the two either side mixed (0–255 channels, unrounded). */
+function mixAt(stops: readonly GradientStop[], at: number): string | number[] {
   const after = stops.findIndex((stop) => stop.at > at);
   if (after <= 0) {
     return (after === 0 ? stops[0] : stops[stops.length - 1])?.color ?? '';
@@ -98,13 +93,31 @@ export function colorAt(stops: readonly GradientStop[], at: number): string {
   const t = (at - a.at) / (b.at - a.at);
   const from = channels(a.color);
   const to = channels(b.color);
-  return `#${from
-    .map((channel, i) =>
-      Math.round(channel + (to[i] - channel) * t)
-        .toString(16)
-        .padStart(2, '0'),
-    )
+  return from.map((channel, i) => channel + (to[i] - channel) * t);
+}
+
+/**
+ * A gradient's color `at` 0–1 of the way along its stops (`gradientStops`),
+ * mixed evenly between the two either side; a see-through one gives way
+ * to the other, as the canvas mixes them. `transparent` where neither
+ * shows.
+ */
+export function colorAt(stops: readonly GradientStop[], at: number): string {
+  const mixed = mixAt(stops, at);
+  if (typeof mixed === 'string') return mixed;
+  return `#${mixed
+    .map((channel) => Math.round(channel).toString(16).padStart(2, '0'))
     .join('')}`;
+}
+
+/** `colorAt` as 0–255 channels, unrounded (its color without alpha); null where nothing shows. */
+export function channelsAt(
+  stops: readonly GradientStop[],
+  at: number,
+): number[] | null {
+  const mixed = mixAt(stops, at);
+  if (typeof mixed !== 'string') return mixed;
+  return mixed && mixed !== 'transparent' ? channels(mixed) : null;
 }
 
 /**
