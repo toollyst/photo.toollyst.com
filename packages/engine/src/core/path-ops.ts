@@ -333,17 +333,47 @@ function isCorner(subpath: Subpath, index: number, angle: number) {
 /** A paper path's segments as our points (handles absolute). */
 const pointsOf = (path: PaperPath) => fromPaper(path)[0]?.points ?? [];
 
-/** A path flattened, then fitted with as few curves as stay within `tolerance` (paper's simplify). */
-function fitted(
+/** An open run flattened, then fitted with as few curves as stay within `tolerance` (paper's simplify). */
+function fitted(scope: PaperScope, points: PathPoint[], tolerance: number) {
+  const path = paperPath(scope, points, false);
+  path.flatten(tolerance / 4);
+  // Paper's error is the squared distance to the points it fits.
+  path.simplify(tolerance * tolerance);
+  return pointsOf(path);
+}
+
+/**
+ * A closed run with no corners, fitted: as an open run from its first
+ * point round to it again (paper's own closed fit strays at the seam,
+ * 0.16 too), the seam then made smooth, its handles in one line.
+ */
+function fittedRound(
   scope: PaperScope,
   points: PathPoint[],
-  closed: boolean,
   tolerance: number,
 ) {
-  const path = paperPath(scope, points, closed);
-  path.flatten(Math.max(tolerance / 4, 0.01));
-  path.simplify(tolerance);
-  return pointsOf(path);
+  const made = fitted(scope, [...points, points[0]], tolerance);
+  const end = made.pop();
+  const seam = made[0];
+  if (!end || !seam) return made;
+  const before = end.in ?? end;
+  const after = seam.out ?? seam;
+  const way = { x: after.x - before.x, y: after.y - before.y };
+  const length = Math.hypot(way.x, way.y);
+  if (!(length > 0)) return made;
+  const along = (handle: PathXY | null | undefined, sign: number) => {
+    const reach = handle ? Math.hypot(handle.x - seam.x, handle.y - seam.y) : 0;
+    return {
+      x: seam.x + (sign * way.x * reach) / length,
+      y: seam.y + (sign * way.y * reach) / length,
+    };
+  };
+  made[0] = {
+    ...seam,
+    ...(end.in ? { in: along(end.in, -1) } : {}),
+    ...(seam.out ? { out: along(seam.out, 1) } : {}),
+  };
+  return made;
 }
 
 /** A point without its handle on one side. */
@@ -352,20 +382,47 @@ const without = (point: PathPoint, side: 'in' | 'out'): PathPoint => {
   return kept;
 };
 
+/** How far a subpath reaches across, its handles too: the longer side of its bounds. */
+function sizeOf({ points }: Subpath): number {
+  const all = points.flatMap((point) =>
+    [point, point.in, point.out].filter((at): at is PathXY => !!at),
+  );
+  const xs = all.map(({ x }) => x);
+  const ys = all.map(({ y }) => y);
+  return Math.max(
+    Math.max(...xs) - Math.min(...xs),
+    Math.max(...ys) - Math.min(...ys),
+  );
+}
+
+/**
+ * The finest a subpath is fitted, a millionth of its size: finer than
+ * anyone sees at any size, and few enough points to flatten it into.
+ */
+const FINEST = 1e-6;
+
 /** One subpath simplified (see `simplifyPath`). */
 function simplifySubpath(
   scope: PaperScope,
   subpath: Subpath,
-  tolerance: number,
+  asked: number,
   corner: number,
 ): Subpath {
   const { points, closed } = subpath;
   if (points.length < 3) return subpath;
+  const size = sizeOf(subpath);
+  if (!(size > 0) || !Number.isFinite(size)) return subpath;
+  const tolerance = Math.max(asked, size * FINEST);
   const corners = points
     .map((_, index) => index)
     .filter((index) => isCorner(subpath, index, corner));
   if (!corners.length) {
-    return { closed, points: fitted(scope, points, closed, tolerance) };
+    return {
+      closed,
+      points: closed
+        ? fittedRound(scope, points, tolerance)
+        : fitted(scope, points, tolerance),
+    };
   }
   // Runs from corner to corner (round past the end of a closed one); an
   // open one's ends are corners already.
@@ -382,7 +439,7 @@ function simplifySubpath(
     // A corner keeps its handle on the other side to itself.
     run[0] = without(run[0], 'in');
     run[run.length - 1] = without(run[run.length - 1], 'out');
-    const made = fitted(scope, run, false, tolerance);
+    const made = fitted(scope, run, tolerance);
     if (!out.length) out.push(...made);
     else {
       // The run starts where the last ended: one point, its handles both sides.
@@ -403,8 +460,8 @@ function simplifySubpath(
 /**
  * A path (pixels) with fewer points, as Illustrator's Simplify: each run
  * between corners (points turning more than `corner` degrees) refitted with
- * as few curves as stay within `tolerance` pixels of it; the corners stay
- * put.
+ * as few curves as stay within `tolerance` pixels of it (at least a
+ * millionth of the subpath's size); the corners stay put.
  */
 export function simplifyPath(
   paper: Paper,
@@ -413,7 +470,7 @@ export function simplifyPath(
 ): PathData {
   const scope = scopeOf(paper);
   return path.map((subpath) =>
-    simplifySubpath(scope, subpath, Math.max(tolerance, 0.01), corner),
+    simplifySubpath(scope, subpath, tolerance, corner),
   );
 }
 

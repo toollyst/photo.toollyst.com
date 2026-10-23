@@ -1526,11 +1526,12 @@ describe('G10: Simplify and Smooth', () => {
     expect(measure(result).points).toBe(4);
   });
 
-  // Fails: a closed path with no corners is fitted as one closed run
-  // (paper's simplify), whose curve over the seam (the first point) strays
-  // 4.45 px from the circle for the 0.5 px asked. Open, or between
-  // corners, it stays within (0.48 px).
-  it.fails('a 360-gon of radius 100: a few curves within the tolerance', () => {
+  // Paper's simplify of a closed path (0.12 and 0.16 alike) fits from the
+  // last point round to the second and cuts the ends off, so the closing
+  // curve has handles from two fits: 4.45 px off at the seam for 0.5 px
+  // asked. We fit it as an open run from the first point round to it, and
+  // make the seam smooth.
+  it('a 360-gon of radius 100: a few curves within the tolerance', () => {
     const result = simplifyPath(lib, [ring(regular(0, 0, 100, 360))], {
       tolerance: 0.5,
     });
@@ -1551,8 +1552,7 @@ describe('G10: Simplify and Smooth', () => {
     expect(offCircle(result, 0, 0, 100)).toBeLessThanOrEqual(0.5);
   });
 
-  // Fails as above, by the same 4.45 px: not the coordinates.
-  it.fails('the same out at 300,000 px', () => {
+  it('the same out at 300,000 px', () => {
     const result = simplifyPath(
       lib,
       [ring(regular(300_000, 300_000, 100, 360))],
@@ -1564,15 +1564,37 @@ describe('G10: Simplify and Smooth', () => {
     expect(offCircle(result, 300_000, 300_000, 100)).toBeLessThanOrEqual(0.5);
   });
 
-  // Fails: nothing comes back. The tolerance is floored at 0.01 px and the
-  // points flattened at 0.01 px first, then paper's simplify of a path
-  // that small leaves no segments (and `pointsOf` drops a path under two).
-  it.fails('a 64-gon of radius 0.05 px within 0.001 px', () => {
+  // Nothing came back while the tolerance had a floor of 0.01 px, and
+  // paper's error is squared (0.001 asked let it stray 0.03 px): now the
+  // floor is a millionth of the path's size and we ask paper for 0.001².
+  it('a 64-gon of radius 0.05 px within 0.001 px', () => {
     const result = simplifyPath(lib, [ring(regular(0, 0, 0.05, 64))], {
       tolerance: 0.001,
     });
     expect(result[0].points.length).toBeGreaterThan(3);
     expect(offCircle(result, 0, 0, 0.05)).toBeLessThanOrEqual(0.0012);
+  });
+
+  it('an open half of it within 0.001 px, as the same 1,000 times bigger', () => {
+    const half = (r: number, tolerance: number) =>
+      simplifyPath(lib, [ring(regular(0, 0, r, 64).slice(0, 32), false)], {
+        tolerance,
+      });
+    const small = half(0.05, 0.001);
+    expect(small[0].points.length).toBeGreaterThan(2);
+    expect(offCircle(small, 0, 0, 0.05)).toBeLessThanOrEqual(0.001);
+    expect(small[0].points.length).toBe(half(50, 1)[0].points.length);
+  });
+
+  it('within the tolerance asked, not its square root', () => {
+    // A 0.1 px tolerance on a 100 px half circle: paper's own error is
+    // squared, so asked as it is, it would stray up to 0.32 px.
+    const result = simplifyPath(
+      lib,
+      [ring(regular(0, 0, 100, 360).slice(0, 180), false)],
+      { tolerance: 0.1 },
+    );
+    expect(offCircle(result, 0, 0, 100)).toBeLessThanOrEqual(0.1);
   });
 
   it('smooth passes through every point it had', () => {
