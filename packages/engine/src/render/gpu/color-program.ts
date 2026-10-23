@@ -42,6 +42,22 @@ fn program_curve(at: u32, x: f32) -> f32 {
   return select(c * x + f, power + e, x >= d);
 }
 
+// program.ts's extendedIn: mirrored below 0, the formula on above 1, a table along its last step.
+fn program_extended(at: u32, x: f32) -> f32 {
+  let along = abs(x);
+  var y: f32;
+  let count = u32(table[at + 2u]);
+  if (table[at] == 2.0 && count > 1u && along > 1.0) {
+    let start = u32(table[at + 1u]);
+    let last = table[start + count - 1u];
+    let slope = (last - table[start + count - 2u]) * f32(count - 1u);
+    y = last + (along - 1.0) * slope;
+  } else {
+    y = program_curve(at, along);
+  }
+  return select(y, -y, x < 0.0);
+}
+
 fn program_clut(at: u32, v: vec4f) -> vec4f {
   let inputs = u32(table[at + 1u]);
   let outputs = u32(table[at + 2u]);
@@ -104,6 +120,12 @@ fn run_program(rgb: vec3f) -> vec4f {
       let n = u32(table[at + 1u]);
       for (var i = 0u; i < n; i++) {
         v[i] = program_curve(at + 2u + i * 9u, clamp(v[i], 0.0, 1.0));
+      }
+      at += 2u + n * 9u;
+    } else if (op == 10.0) {
+      let n = u32(table[at + 1u]);
+      for (var i = 0u; i < n; i++) {
+        v[i] = program_extended(at + 2u + i * 9u, v[i]);
       }
       at += 2u + n * 9u;
     } else if (op == 2.0) {

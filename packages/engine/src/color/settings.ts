@@ -192,7 +192,10 @@ export function proofProgram(settings?: ColorSettings): Float32Array {
   const screen = srgbProfile();
   const ways = proofWays(settings);
   return colorProgram(3, (steps) => {
-    steps.convert(screen, press, ways.there);
+    // From the pixel as it is, past sRGB too (RT-123), into the press.
+    steps.fromWorkingSpace();
+    steps.map(screen, press, ways.there);
+    steps.fromPcs(press, ways.there.intent);
     steps.convert(press, screen, ways.back);
   });
 }
@@ -207,9 +210,10 @@ export const GAMUT_LIMIT = 4;
  */
 export function distanceProgram(settings?: ColorSettings): Float32Array {
   const press = pressOf(settings);
-  const screen = srgbProfile();
   return colorProgram(1, (steps) => {
-    steps.toPcs(screen, 'relative');
+    // The pixel as it is, past sRGB too (RT-123): a P3 color the press
+    // can't print is marked, not judged as its sRGB edge.
+    steps.fromWorkingSpace();
     steps.saveLab();
     steps.fromPcs(press, 'relative');
     steps.toPcs(press, 'relative');

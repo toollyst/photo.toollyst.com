@@ -57,8 +57,9 @@ fn pixel(color: vec4f) -> vec4f {
  * pixel, the profiles' own tables read as `colorTransform` reads them, so
  * nothing stands between it and the exact proof but float rounding (a
  * 65³ grid of results read between its points was 3.3 levels off at
- * worst; the user, 2026-10-23). Colors past 0–1 take the edge, as the
- * profiles do.
+ * worst; the user, 2026-10-23). The pixel goes in as it is, past sRGB
+ * too (`fromWorkingSpace`, RT-123); the press's tables then hold it to
+ * their own domain, as a CMM does.
  */
 const PROOF: PixelPass = {
   name: 'proof',
@@ -66,7 +67,7 @@ const PROOF: PixelPass = {
   table: true,
   code: /* wgsl */ `${WGSL_COLOR_PROGRAM}
 fn pixel(color: vec4f) -> vec4f {
-  return vec4f(run_program(clamp(color.rgb, vec3f(0.0), vec3f(1.0))).rgb, color.a);
+  return vec4f(run_program(color.rgb).rgb, color.a);
 }
 `,
 };
@@ -82,7 +83,7 @@ const GAMUT: PixelPass = {
   table: true,
   code: /* wgsl */ `${WGSL_COLOR_PROGRAM}
 fn pixel(color: vec4f) -> vec4f {
-  let d = run_program(clamp(color.rgb, vec3f(0.0), vec3f(1.0))).x;
+  let d = run_program(color.rgb).x;
   return select(color, vec4f(vec3f(${WARNING_GRAY}), color.a), d >= values.limit);
 }
 `,

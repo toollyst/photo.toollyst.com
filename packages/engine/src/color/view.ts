@@ -97,15 +97,15 @@ export function colorViewProgram(view: ColorView): {
 export const WARNING_GRAY = 0.5;
 
 /**
- * A color (0–1 each) as the GPU shows it through a view (`colorViewProgram`),
- * worked out on the CPU the same way: for tests and the bench.
+ * A working-space color (any number) as the GPU shows it through a view
+ * (`colorViewProgram`), worked out on the CPU the same way: for tests and
+ * the bench. Never clipped to sRGB on the way in.
  */
 export function viewedColor(
   { program, limit }: ReturnType<typeof colorViewProgram>,
   rgb: readonly number[],
 ): number[] {
-  const clamped = rgb.map((v) => Math.min(1, Math.max(0, v)));
-  const out = runProgram(program, clamped[0], clamped[1], clamped[2]);
+  const out = runProgram(program, rgb[0], rgb[1], rgb[2]);
   if (limit === null) return out.slice(0, 3);
   return out[0] >= limit
     ? [WARNING_GRAY, WARNING_GRAY, WARNING_GRAY]

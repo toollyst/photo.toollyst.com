@@ -8,6 +8,7 @@ import {
   tableFor,
   XYZ_TOP,
 } from './icc';
+import { srgbProfile } from './profiles';
 import { type ConvertOptions, pcsMapping } from './transform';
 
 /*
@@ -43,6 +44,12 @@ export const OP = {
   saveLab: 8,
   /** The PCS XYZ's ΔE (CIE76) from the Lab kept, as the one channel. */
   distance: 9,
+  /**
+   * n curves for any number, as the working space carries them
+   * (`extendedCurve`): mirrored below 0, the formula on above 1 (a table
+   * along its last step). `CURVE_FLOATS` each.
+   */
+  extended: 10,
 } as const;
 
 /** Floats per curve: its kind, then its numbers. */
@@ -62,6 +69,14 @@ export type ProgramSteps = {
   fromPcs(profile: ColorProfile, intent: Intent): void;
   /** Device values of one profile to another's, as `colorTransform`. */
   convert(from: ColorProfile, to: ColorProfile, options: ConvertOptions): void;
+  /**
+   * A working-space color (extended sRGB: any number) to PCS XYZ, never
+   * clipped to sRGB first: a P3 or ProPhoto color, or light brighter than
+   * white, comes into the next profile as what it is.
+   */
+  fromWorkingSpace(): void;
+  /** PCS XYZ from one profile's side to another's, as `colorTransform` moves it between them. */
+  map(from: ColorProfile, to: ColorProfile, options: ConvertOptions): void;
   /** Keeps the PCS color now, for `distance`. */
   saveLab(): void;
   /** How far (ΔE) the PCS color now is from the one kept. */
@@ -69,8 +84,8 @@ export type ProgramSteps = {
 };
 
 /**
- * A program giving `outputs` channels (3, or 1 for a distance) from RGB
- * (0–1), written by `write`.
+ * A program giving `outputs` channels (3, or 1 for a distance) from RGB,
+ * written by `write`.
  */
 export function colorProgram(
   outputs: number,
@@ -80,8 +95,8 @@ export function colorProgram(
   /** Tables after the ops: where each op says it starts, filled in at the end. */
   const tables: { at: number; data: ArrayLike<number> }[] = [];
 
-  const curves = (list: readonly Curve[]) => {
-    ops.push(OP.curves, list.length);
+  const curves = (list: readonly Curve[], op: number = OP.curves) => {
+    ops.push(op, list.length);
     for (const curve of list) {
       const numbers = new Array<number>(CURVE_FLOATS).fill(0);
       if (curve.kind === 'gamma') {
@@ -177,9 +192,17 @@ export function colorProgram(
     },
     convert(from, to, options) {
       steps.toPcs(from, options.intent);
+      steps.map(from, to, options);
+      steps.fromPcs(to, options.intent);
+    },
+    fromWorkingSpace() {
+      const shaper = shaperOf(srgbProfile());
+      curves(shaper.curves, OP.extended);
+      matrix(shaper.forward);
+    },
+    map(from, to, options) {
       const mapping = pcsMapping(from, to, options);
       if (mapping) ops.push(OP.mapping, ...mapping.scale, ...mapping.offset);
-      steps.fromPcs(to, options.intent);
     },
     saveLab() {
       ops.push(OP.saveLab);
@@ -235,6 +258,22 @@ function curveIn(program: Float32Array, at: number, x: number): number {
   }
 }
 
+/** A curve's value at any `x`, as `extendedCurve` carries it on. */
+function extendedIn(program: Float32Array, at: number, x: number): number {
+  const along = Math.abs(x);
+  let y: number;
+  const count = program[at + 2];
+  if (program[at] === KIND.table && count > 1 && along > 1) {
+    const start = program[at + 1];
+    const last = program[start + count - 1];
+    const slope = (last - program[start + count - 2]) * (count - 1);
+    y = last + (along - 1) * slope;
+  } else {
+    y = curveIn(program, at, along);
+  }
+  return x < 0 ? -y : y;
+}
+
 /** A color table's outputs between the points around `v`, as `clutAt`. */
 function clutIn(program: Float32Array, at: number, v: number[]) {
   const inputs = program[at + 1];
@@ -283,8 +322,8 @@ function labOf(v: number[]): number[] {
 }
 
 /**
- * A program's channels for an RGB color (0–1 each), into `out`: what the
- * shader works out for the pixel, in doubles.
+ * A program's channels for an RGB color (any number), into `out`: what
+ * the shader works out for the pixel, in doubles.
  */
 export function runProgram(
   program: Float32Array,
@@ -303,6 +342,12 @@ export function runProgram(
       const n = program[at + 1];
       for (let i = 0; i < n; i++) {
         v[i] = curveIn(program, at + 2 + i * CURVE_FLOATS, clamp01(v[i]));
+      }
+      at += 2 + n * CURVE_FLOATS;
+    } else if (op === OP.extended) {
+      const n = program[at + 1];
+      for (let i = 0; i < n; i++) {
+        v[i] = extendedIn(program, at + 2 + i * CURVE_FLOATS, v[i]);
       }
       at += 2 + n * CURVE_FLOATS;
     } else if (op === OP.matrix) {
