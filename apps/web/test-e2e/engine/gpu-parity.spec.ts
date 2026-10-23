@@ -16,6 +16,16 @@ type Parity = {
   error?: string;
 };
 
+/**
+ * Layers whose 8-bit result is wrong, so the GPU one differs from it on
+ * purpose: why, with the evidence, in docs/high-bit-pipeline.md §7 ("옛
+ * 엔진이 틀린 곳", "where the old engine is wrong"). They must still compute without error.
+ */
+const OLD_IS_WRONG: Record<string, string> = {
+  adjust: 'clips each channel to a byte before saturation and vibrance',
+  duotone: 'floors luma that lands just under a whole level',
+};
+
 type Hook = {
   __photoE2E: {
     layerKinds(): string[];
@@ -47,9 +57,15 @@ test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
     ([, result]) => !result.error?.includes('no GPU renderer'),
   );
   expect(ported.length).toBeGreaterThan(0);
+  console.log(
+    JSON.stringify(
+      ported.map(([kind, result]) => [kind, result.max, result.error]),
+    ),
+  );
   for (const [kind, result] of ported) {
-    expect(result.error, kind).toBeUndefined();
-    expect(result.max, kind).toBeLessThanOrEqual(1);
+    expect.soft(result.error, kind).toBeUndefined();
+    if (OLD_IS_WRONG[kind]) continue;
+    expect.soft(result.max, kind).toBeLessThanOrEqual(1);
   }
 });
 
