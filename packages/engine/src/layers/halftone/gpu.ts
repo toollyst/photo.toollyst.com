@@ -1,4 +1,4 @@
-import { rgbOfHex } from '../../core/color-space';
+import { rgbaOf } from '../../render/gpu/color';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
@@ -73,17 +73,6 @@ fn pixel(color: vec4f) -> vec4f {
 }
 `,
 };
-
-/** A color setting as RGBA, 0–1: `#rrggbb`, `#rrggbbaa` or `transparent`. */
-function rgbaOf(color: string): [number, number, number, number] {
-  if (color === 'transparent') return [0, 0, 0, 0];
-  const [r, g, b] = rgbOfHex(color).map((v) => v / 255);
-  const alpha =
-    color.length === 9
-      ? (Number.parseInt(color.slice(7, 9), 16) || 0) / 255
-      : 1;
-  return [r, g, b, alpha];
-}
 
 export const gpuHalftone: GpuRenderer<typeof halftone.props> = (
   input,

@@ -1,4 +1,4 @@
-import type { Mat3 } from '../../core/color-space';
+import { type Mat3, rgbOfHex } from '../../core/color-space';
 import type { PixelPass } from './pass';
 
 /*
@@ -6,6 +6,17 @@ import type { PixelPass } from './pass';
  * sRGB curve and the tables): HSL both ways, and a 3×3 matrix in the
  * pass's values. A pass puts the block it uses into its `code`.
  */
+
+/** A color setting as RGBA, 0–1: `#rrggbb`, `#rrggbbaa` or `transparent`. */
+export function rgbaOf(color: string): [number, number, number, number] {
+  if (color === 'transparent') return [0, 0, 0, 0];
+  const [r, g, b] = rgbOfHex(color).map((v) => v / 255);
+  const alpha =
+    color.length === 9
+      ? (Number.parseInt(color.slice(7, 9), 16) || 0) / 255
+      : 1;
+  return [r, g, b, alpha];
+}
 
 /**
  * HSL as the 8-bit adjustments work it out (`adjust/color-balance.ts`'s
