@@ -26,6 +26,7 @@ const OLD_IS_WRONG: Record<string, string> = {
   adjust: 'clips each channel to a byte before saturation and vibrance',
   blur: 'blurs a shrunk copy for large sizes, rounds each pass, straight alpha',
   duotone: 'floors luma that lands just under a whole level',
+  presence: 'rounds and clips the dehazed picture before texture and clarity',
   sharpen: 'sharpens from a blur of a shrunk copy past 4 px, rounded to bytes',
   sketch: 'dodges by a byte-rounded gray and a blur of a shrunk copy',
   tone: 'judges areas on a 256 px copy, gains rounded to 256 levels',

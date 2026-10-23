@@ -21,7 +21,22 @@ const TEXTURE_COARSE = 0.006;
 const HAZE_SIDE = 512;
 const HAZE_PATCH = 0.012;
 /** The least light dehaze lets through, so the haziest parts don't blow up. */
-const MIN_TRANSMISSION = 0.1;
+export const MIN_TRANSMISSION = 0.1;
+/** The guided filter's eps for clarity's large shapes. */
+export const CLARITY_EPS = 0.01;
+
+/**
+ * Texture and clarity's sizes on a picture this big: clarity's box (the
+ * guided filter's radius) and texture's two blurs (sigmas), in pixels.
+ */
+export function presenceSizes(width: number, height: number) {
+  const short = Math.min(width, height);
+  return {
+    clarity: Math.max(2, Math.round(short * CLARITY_REACH)),
+    fine: Math.max(0.5, short * TEXTURE_FINE),
+    coarse: Math.max(1.5, short * TEXTURE_COARSE),
+  };
+}
 
 const luma = (r: number, g: number, b: number) =>
   (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
@@ -43,13 +58,19 @@ function detail(
   height: number,
   { texture, clarity }: Presence,
 ): Float32Array {
-  const short = Math.min(width, height);
+  const sizes = presenceSizes(width, height);
   const out = Float32Array.from(plane);
   if (clarity) {
-    const radius = Math.max(2, Math.round(short * CLARITY_REACH));
     // The large shapes, kept sharp at their edges: what is left is local
     // contrast, and boosting it leaves no halo round a skyline.
-    const [base] = guidedFilter(plane, [plane], width, height, radius, 0.01);
+    const [base] = guidedFilter(
+      plane,
+      [plane],
+      width,
+      height,
+      sizes.clarity,
+      CLARITY_EPS,
+    );
     const k = clarity / 100;
     for (let p = 0; p < out.length; p++) {
       const l = plane[p];
@@ -60,8 +81,8 @@ function detail(
   if (texture) {
     const fine = Float32Array.from(plane);
     const coarse = Float32Array.from(plane);
-    boxBlur(fine, width, height, Math.max(0.5, short * TEXTURE_FINE), 1);
-    boxBlur(coarse, width, height, Math.max(1.5, short * TEXTURE_COARSE), 1);
+    boxBlur(fine, width, height, sizes.fine, 1);
+    boxBlur(coarse, width, height, sizes.coarse, 1);
     const k = texture / 100;
     for (let p = 0; p < out.length; p++) out[p] += k * (fine[p] - coarse[p]);
   }
@@ -141,8 +162,56 @@ export function hazeOf(
   height: number,
   guide: Float32Array,
 ): { air: [number, number, number]; haze: Float32Array } {
-  const scale = Math.min(1, HAZE_SIDE / Math.max(width, height));
+  const scale = hazeScale(width, height);
   const { rgb, w, h } = shrunk(data, width, height, scale);
+  const { air, haze } = smallHaze(rgb, w, h);
+  // Back to full size (bilinear), then onto the picture's edges.
+  const full = new Float32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const fy = Math.min(h - 1, Math.max(0, (y + 0.5) * scale - 0.5));
+    const y0 = Math.floor(fy);
+    const y1 = Math.min(h - 1, y0 + 1);
+    const ty = fy - y0;
+    for (let x = 0; x < width; x++) {
+      const fx = Math.min(w - 1, Math.max(0, (x + 0.5) * scale - 0.5));
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(w - 1, x0 + 1);
+      const tx = fx - x0;
+      const top = haze[y0 * w + x0] * (1 - tx) + haze[y0 * w + x1] * tx;
+      const bottom = haze[y1 * w + x0] * (1 - tx) + haze[y1 * w + x1] * tx;
+      full[y * width + x] = top * (1 - ty) + bottom * ty;
+    }
+  }
+  const [refined] = guidedFilter(
+    guide,
+    [full],
+    width,
+    height,
+    hazeRadius(width, height),
+    HAZE_EPS,
+  );
+  return { air, haze: refined };
+}
+
+/** The share of the picture's size dehaze measures haze on. */
+export const hazeScale = (width: number, height: number) =>
+  Math.min(1, HAZE_SIDE / Math.max(width, height));
+
+/** The guided filter's box that lays the haze onto the picture's edges, and its eps. */
+export const hazeRadius = (width: number, height: number) =>
+  Math.max(2, Math.round(Math.min(width, height) * HAZE_PATCH * 2));
+export const HAZE_EPS = 0.001;
+
+/**
+ * The air's color and the haze of each pixel of a small copy (`rgb`, 0–1
+ * floats, 3 a pixel, `w` × `h`): what `hazeOf` measures before laying it
+ * onto the full picture.
+ */
+export function smallHaze(
+  rgb: Float32Array,
+  w: number,
+  h: number,
+): { air: [number, number, number]; haze: Float32Array } {
   const count = w * h;
   const dark = new Float32Array(count);
   for (let p = 0; p < count; p++) {
@@ -172,30 +241,7 @@ export function hazeOf(
       rgb[p * 3 + 2] / Math.max(air[2], 1e-3),
     );
   }
-  const haze = minFilter(norm, w, h, patch);
-  // Back to full size (bilinear), then onto the picture's edges.
-  const full = new Float32Array(width * height);
-  for (let y = 0; y < height; y++) {
-    const fy = Math.min(h - 1, Math.max(0, (y + 0.5) * scale - 0.5));
-    const y0 = Math.floor(fy);
-    const y1 = Math.min(h - 1, y0 + 1);
-    const ty = fy - y0;
-    for (let x = 0; x < width; x++) {
-      const fx = Math.min(w - 1, Math.max(0, (x + 0.5) * scale - 0.5));
-      const x0 = Math.floor(fx);
-      const x1 = Math.min(w - 1, x0 + 1);
-      const tx = fx - x0;
-      const top = haze[y0 * w + x0] * (1 - tx) + haze[y0 * w + x1] * tx;
-      const bottom = haze[y1 * w + x0] * (1 - tx) + haze[y1 * w + x1] * tx;
-      full[y * width + x] = top * (1 - ty) + bottom * ty;
-    }
-  }
-  const radius = Math.max(
-    2,
-    Math.round(Math.min(width, height) * HAZE_PATCH * 2),
-  );
-  const [refined] = guidedFilter(guide, [full], width, height, radius, 0.001);
-  return { air, haze: refined };
+  return { air, haze: minFilter(norm, w, h, patch) };
 }
 
 /** Whether nothing changes. */
