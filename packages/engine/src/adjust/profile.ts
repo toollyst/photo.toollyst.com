@@ -2,8 +2,10 @@
  * Profiles, as Lightroom's (Adobe Color, Vivid, Portrait, Landscape …): a
  * starting look under every slider of the photo's Basic settings. Ours, made
  * here in code, not Adobe's: each is a few numbers (a tone curve's
- * contrast, how much more or less color, changes by hue), turned into a
- * color table (`lutFromFunction`) the Adjust layer runs before its sliders.
+ * contrast, how much more or less color, changes by hue), run by the
+ * Adjust layer before its sliders: the GPU engine works the formula out
+ * for each pixel (`layers/adjust/gpu.ts`), the 8-bit one reads a color
+ * table of it (`lutFromFunction`) holding the formula's floats.
  * The work is in Oklab, on light as it is (linear sRGB), so a change of
  * color never brightens or darkens a pixel and white stays white. Amount
  * scales the look's numbers: 0 is none, 100 as made, 200 twice as much.
@@ -16,6 +18,7 @@ import {
   linearOfOklab,
   oklabOf,
   toLinear,
+  toSrgb,
 } from '../core/color-space';
 import { applyLut, type LutTable, lutFromFunction } from '../core/lut';
 
@@ -216,10 +219,10 @@ export function profileTable(
   if (known) return known;
   const color = lookOf(profile, amount);
   if (!color) return null;
+  // Floats, as the function gives them: nothing rounded to bytes here (the
+  // user, 2026-10-23); the 8-bit engine rounds once, as it writes a pixel.
   const table = lutFromFunction((r, g, b) =>
-    color(toLinear(r), toLinear(g), toLinear(b)).map(
-      (v) => byteOfLinear(v) / 255,
-    ),
+    color(toLinear(r), toLinear(g), toLinear(b)).map(toSrgb),
   );
   if (tables.size >= 8) tables.delete(tables.keys().next().value ?? '');
   tables.set(key, table);
