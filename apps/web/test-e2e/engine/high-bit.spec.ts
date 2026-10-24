@@ -1,13 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import {
+  chromaAt,
   curveFunction,
   decodePngFloat,
   decodeTiffFloat,
   encodeDeepTiff,
   encodePsd,
   type FloatPicture,
+  hclOf,
+  hueColor,
   readPsdComposite,
+  rgbOfHcl,
 } from '@photo/engine/testing';
 import { deepPng } from '@photo/test-assets';
 import { expect, stubAgPsd, type TestFile, test } from '../fixtures';
@@ -347,53 +351,31 @@ function measured(row: Rgb[], meant: Rgb[]) {
   return { off, step, meantStep };
 }
 
-/** HSL both ways as the engine has it (`WGSL_HSL`), in float64. */
-function hslOf([r, g, b]: Rgb): Rgb {
-  const most = Math.max(r, g, b);
-  const least = Math.min(r, g, b);
-  const d = most - least;
-  const l = (most + least) / 2;
-  if (d === 0) return [0, 0, l];
-  const room = l > 0.5 ? 2 - most - least : most + least;
-  const s = room === 0 ? 0 : d / room;
-  const h =
-    most === r
-      ? (g - b) / d + (g < b ? 6 : 0)
-      : most === g
-        ? (b - r) / d + 2
-        : (r - g) / d + 4;
-  return [h / 6, s, l];
-}
-function rgbOfHsl([h, s, l]: Rgb): Rgb {
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  const channel = (t: number) => {
-    const u = t - Math.floor(t);
-    if (u < 1 / 6) return p + (q - p) * 6 * u;
-    if (u < 0.5) return q;
-    if (u < 2 / 3) return p + (q - p) * (2 / 3 - u) * 6;
-    return p;
-  };
-  return [channel(h + 1 / 3), channel(h), channel(h - 1 / 3)];
-}
-
 const perChannel =
   (f: (v: number) => number) =>
   ([r, g, b]: Rgb): Rgb => [f(r), f(g), f(b)];
 
-/** `layer:hue` shifting: hue turned `turn` degrees, saturation times `times`. */
+/**
+ * `layer:hue` shifting: the engine's own float math (`layers/hue/color.ts`,
+ * the shader's), which keeps a saturation pushed past HSL's 1.
+ */
 const hued =
-  (turn: number, times: number) =>
-  (color: Rgb): Rgb => {
-    const [h, s, l] = hslOf(color);
-    return rgbOfHsl([
-      (((h + turn / 360 + 1) % 1) + 1) % 1,
-      Math.min(1, s * times),
-      l,
-    ]);
-  };
+  (turn: number, saturation: number) =>
+  (color: Rgb): Rgb =>
+    hueColor(color, {
+      mode: 'shift',
+      shift: turn,
+      saturation,
+      color: 0,
+      strength: 0,
+      lightness: 0,
+    }) as Rgb;
 
-/** `layer:color-balance` midtones only (`weights_of`), keeping each pixel's lightness as its default does. */
+/**
+ * `layer:color-balance` midtones only (`weights_of`), keeping each pixel's
+ * lightness as its default does, with the engine's HSL (`WGSL_HSL`): chroma
+ * past HSL's room kept as it is.
+ */
 const balanced =
   (shift: Rgb) =>
   (c: Rgb): Rgb => {
@@ -406,8 +388,8 @@ const balanced =
     const out = c.map((v, i) =>
       Math.min(Math.max(v, 1), Math.max(Math.min(v, 0), v + shift[i] * w)),
     ) as Rgb;
-    const [h, sat] = hslOf(out);
-    return rgbOfHsl([h, sat, l]);
+    const [h, d, now] = hclOf(out[0], out[1], out[2]);
+    return rgbOfHcl(h, chromaAt(d, now, l, 1), l) as Rgb;
   };
 
 /** `layer:gradient-map` between two colors, by Photoshop's gray. */
@@ -477,7 +459,7 @@ test('a colored 16-bit ramp through a hard chain stays as float64 has it (G1)', 
     perChannel(exposed(3)),
     perChannel(steep),
     perChannel(levelled),
-    hued(30, 1.2),
+    hued(30, 20),
     balanced([0.3, 0, -0.2]),
     LUT_MIX,
     mapped([0x20, 0x20, 0x60], [0xf0, 0xc0, 0x40]),
