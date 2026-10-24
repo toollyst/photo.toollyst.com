@@ -141,6 +141,18 @@ describe('snapshots', () => {
         (each) => each.id,
       ),
     ).toEqual(['b']);
+    // A change that makes a step a document would refuse, or leaves the
+    // layers out of order, is damaged too: never restored (RT-142).
+    const id = kept[1].layers.steps[0].id;
+    for (const change of [
+      { edits: { [id]: { set: { toolId: 7, enabled: 'x' } } } },
+      { edits: { [id]: { unset: ['toolId', 'enabled'] } } },
+      { after: { [id]: id } },
+    ]) {
+      expect(
+        readSnapshots([{ ...kept[0], change }, kept[1]]).map((each) => each.id),
+      ).toEqual(['b']);
+    }
     // Another version of the app wrote them: they throw, as its document would.
     expect(() =>
       readSnapshots([
