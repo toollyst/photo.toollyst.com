@@ -1,11 +1,8 @@
 import {
-  encodeLut,
   type FormValues,
   hsbOf,
   noiseGradientValues,
   PHOTO_FILTERS,
-  parseCube,
-  resampleLut,
   rgbOfLab,
 } from '@photo/engine';
 
@@ -293,6 +290,7 @@ const one = (kind: string, values: FormValues): AdjustmentLayer[] => [
 export function adjustmentFromPsd(
   adjustment: PsdAdjustment,
   skip: (phrase: string) => void,
+  lut?: string,
 ): AdjustmentLayer[] | null {
   const a = adjustment;
   switch (a.type) {
@@ -390,18 +388,15 @@ export function adjustmentFromPsd(
       return one('channel-mixer', values);
     }
     case 'color lookup': {
-      if (a.lutFormat === 'cube' && a.lut3DFileData?.length) {
-        try {
-          const text = new TextDecoder().decode(a.lut3DFileData);
-          return one('lut', {
-            lut: {
-              name: a.lut3DFileName || a.name || 'Color lookup',
-              data: encodeLut(resampleLut(parseCube(text))),
-            },
-          });
-        } catch {
-          // Said below, as one that can't come in.
-        }
+      // Its table is the asset the window kept (`psdPixels`, `psdLutBytes`);
+      // without it (a file that doesn't read) it is said, never a blank look.
+      if (a.lutFormat === 'cube' && a.lut3DFileData?.length && lut) {
+        return one('lut', {
+          lut: {
+            name: a.lut3DFileName || a.name || 'Color lookup',
+            asset: lut,
+          },
+        });
       }
       skip('color lookups other than .cube files');
       return null;

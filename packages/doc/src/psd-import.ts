@@ -6,9 +6,11 @@ import {
   GLOBAL_LIGHT_VALUES,
   GOOGLE_FONTS,
   hasItalics,
+  lutFileBytes,
   type PathData,
   type PathXY,
   type Placement,
+  parseCube,
   reverseSubpath,
   type Size,
   type Subpath,
@@ -65,11 +67,30 @@ import { pointTextValues, weightFor } from './svg-import';
 /** A layer's place in the file: indexes from the top level, `0/2/1`. */
 type Key = string;
 
-/** The pixels an import keeps as assets, by key: a layer's own, and a layer mask's. */
+/**
+ * What an import keeps as assets, by key: a layer's pixels, a layer
+ * mask's, a smart object's, and a color lookup's .cube table.
+ */
 export type PsdPicture =
   | { key: Key; kind: 'layer'; layer: PsdLayer; box: PsdBox }
   | { key: Key; kind: 'mask'; mask: PsdMask }
-  | { key: Key; kind: 'smart'; smart: PsdSmart };
+  | { key: Key; kind: 'smart'; smart: PsdSmart }
+  | PsdLut;
+
+/** A color lookup's .cube file, kept as its table (`psdLutBytes`). */
+export type PsdLut = { key: Key; kind: 'lut'; name: string; cube: Uint8Array };
+
+/**
+ * A color lookup's table as an asset's bytes (`LUT_FILE_TYPE`): the
+ * file's own grid in floats (RT-97); null when the file doesn't read.
+ */
+export function psdLutBytes(picture: PsdLut): Uint8Array | null {
+  try {
+    return lutFileBytes(parseCube(picture.cube));
+  } catch {
+    return null;
+  }
+}
 
 /** A box in pixels of the file. */
 export type PsdBox = { x: number; y: number; width: number; height: number };
@@ -130,6 +151,19 @@ export function psdPixels(psd: PsdFile): PsdPicture[] {
     const smart = smartObjectOf(layer, psd.linkedFiles, () => {});
     // Its pixels too: the way back when its file doesn't read.
     if (smart) pictures.push({ key: `${key}:smart`, kind: 'smart', smart });
+    const lookup = layer.adjustment as PsdAdjustment | undefined;
+    if (
+      lookup?.type === 'color lookup' &&
+      lookup.lutFormat === 'cube' &&
+      lookup.lut3DFileData?.length
+    ) {
+      pictures.push({
+        key: `${key}:lut`,
+        kind: 'lut',
+        name: lookup.lut3DFileName || lookup.name || 'Color lookup',
+        cube: lookup.lut3DFileData,
+      });
+    }
     if (layer.children || layer.adjustment || !layer.imageData) continue;
     if (isShapeLayer(layer) || isFillLayer(layer)) continue;
     if (layer.text && 'values' in textOf(layer.text, layer, file)) continue;
@@ -692,7 +726,12 @@ export function psdLayers(
           }),
         ].filter((step): step is Step => !!step)
       : layer.adjustment
-        ? adjustmentsOf(layer.adjustment as PsdAdjustment, made.groupId, inner)
+        ? adjustmentsOf(
+            layer.adjustment as PsdAdjustment,
+            made.groupId,
+            inner,
+            assets[`${key}:lut`],
+          )
         : [contentOf(layer, key, made.groupId, inner)].filter(
             (step): step is Step => !!step,
           );
@@ -708,8 +747,9 @@ export function psdLayers(
     adjustment: PsdAdjustment,
     groupId: string,
     mask: FormValues | undefined,
+    lut: string | undefined,
   ): Step[] =>
-    (adjustmentFromPsd(adjustment, skip) ?? []).flatMap(
+    (adjustmentFromPsd(adjustment, skip, lut) ?? []).flatMap(
       ({ toolId, values }) => {
         const tool = getTool(toolId);
         return tool

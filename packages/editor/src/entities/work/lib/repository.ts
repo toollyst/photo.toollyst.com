@@ -1,6 +1,7 @@
 import {
   type Collection,
   type KeywordEntry,
+  NO_PEOPLE,
   type PeopleIndex,
   type PhotoStack,
   readCollections,
@@ -12,6 +13,7 @@ import {
   type SavedSnapshot,
   type Snapshot,
 } from '@photo/doc';
+import { FLOAT_TIFF_TYPE, isFloatTiff } from '@photo/engine';
 
 import { files } from '../../../shared/platform';
 import type { WorkRecord } from '../model/types';
@@ -81,8 +83,8 @@ export const readWorkDocument = (id: string): Promise<unknown> =>
   readJson(`${dirOf(id)}/document.json`);
 
 /**
- * The kept snapshots, migrated as documents are; none when there are none.
- * Throws when a newer version of the app wrote them.
+ * The kept snapshots; none when there are none.
+ * Throws when another version of the app wrote them.
  */
 export const readWorkSnapshots = async (id: string): Promise<Snapshot[]> =>
   readSnapshots(await readJson(`${dirOf(id)}/snapshots.json`));
@@ -95,7 +97,10 @@ export async function readWorkAsset(
   assetId: string,
 ): Promise<Blob | null> {
   const file = await files().read(`${dirOf(id)}/assets/${assetId}`);
-  return file ? new Blob([file], { type: 'image/png' }) : null;
+  if (!file) return null;
+  // The files keep no type: the pixels the app made are float TIFFs.
+  const type = (await isFloatTiff(file)) ? FLOAT_TIFF_TYPE : 'image/png';
+  return new Blob([file], { type });
 }
 
 /**
@@ -162,10 +167,46 @@ export async function removeAllWorkFiles() {
  */
 
 const LIBRARY = 'library';
+
+/** A library file as read, and where one that didn't read was set aside. */
+export type LibraryRead<T> = { value: T; setAside: string | null };
+
+/**
+ * Reads a library file: `empty` when there is none. One that doesn't read
+ * (not JSON, or not the shape `is` expects) is never written over: it is
+ * kept beside it under another name, and the list starts again. Throws
+ * when the device can't read or set it aside, so nothing saves over it.
+ */
+async function readLibraryFile<T>(
+  path: string,
+  is: (raw: unknown) => boolean,
+  read: (raw: unknown) => T,
+  empty: T,
+): Promise<LibraryRead<T>> {
+  const file = await files().read(path);
+  if (!file) return { value: empty, setAside: null };
+  const text = await file.text();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    raw = undefined;
+  }
+  if (raw !== undefined && is(raw)) return { value: read(raw), setAside: null };
+  const aside = path.replace(/\.json$/, `.unreadable-${Date.now()}.json`);
+  await files().write(aside, text);
+  await files().remove(path);
+  return { value: empty, setAside: aside };
+}
+
+const isList = (raw: unknown) => Array.isArray(raw);
+const isRecord = (raw: unknown) =>
+  typeof raw === 'object' && raw !== null && !Array.isArray(raw);
+
 const COLLECTIONS = `${LIBRARY}/collections.json`;
 
-export const readWorkCollections = async (): Promise<Collection[]> =>
-  readCollections(await readJson(COLLECTIONS));
+export const readWorkCollections = (): Promise<LibraryRead<Collection[]>> =>
+  readLibraryFile(COLLECTIONS, isList, readCollections, []);
 
 export const writeWorkCollections = (collections: readonly Collection[]) =>
   files().write(COLLECTIONS, JSON.stringify(collections));
@@ -178,8 +219,8 @@ export const writeWorkCollections = (collections: readonly Collection[]) =>
 
 const STACKS = `${LIBRARY}/stacks.json`;
 
-export const readWorkStacks = async (): Promise<PhotoStack[]> =>
-  readStacks(await readJson(STACKS));
+export const readWorkStacks = (): Promise<LibraryRead<PhotoStack[]>> =>
+  readLibraryFile(STACKS, isList, readStacks, []);
 
 export const writeWorkStacks = (stacks: readonly PhotoStack[]) =>
   files().write(STACKS, JSON.stringify(stacks));
@@ -192,8 +233,8 @@ export const writeWorkStacks = (stacks: readonly PhotoStack[]) =>
 
 const KEYWORDS = `${LIBRARY}/keywords.json`;
 
-export const readWorkKeywords = async (): Promise<KeywordEntry[]> =>
-  readKeywordList(await readJson(KEYWORDS));
+export const readWorkKeywords = (): Promise<LibraryRead<KeywordEntry[]>> =>
+  readLibraryFile(KEYWORDS, isList, readKeywordList, []);
 
 export const writeWorkKeywords = (list: readonly KeywordEntry[]) =>
   files().write(KEYWORDS, JSON.stringify(list));
@@ -206,8 +247,8 @@ export const writeWorkKeywords = (list: readonly KeywordEntry[]) =>
 
 const PEOPLE = `${LIBRARY}/people.json`;
 
-export const readWorkPeople = async (): Promise<PeopleIndex> =>
-  readPeople(await readJson(PEOPLE));
+export const readWorkPeople = (): Promise<LibraryRead<PeopleIndex>> =>
+  readLibraryFile(PEOPLE, isRecord, readPeople, NO_PEOPLE);
 
 export const writeWorkPeople = (people: PeopleIndex) =>
   files().write(PEOPLE, JSON.stringify(people));

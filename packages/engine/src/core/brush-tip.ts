@@ -1,10 +1,8 @@
-import { encodeLut } from './lut';
-
 /*
  * A sampled brush tip (Photoshop's Define Brush Preset): a small grayscale
  * picture of how much paint each spot of the tip lays, kept in the brush's
  * value as text ("<width>x<height>:<base64>"), so a stroke draws the same
- * on any device and with Undo, as a LUT is kept. Pure.
+ * on any device and with Undo. Pure.
  */
 
 /** The longest side a sampled tip keeps. */
@@ -15,9 +13,24 @@ export type Tip = { width: number; height: number; data: Uint8Array };
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const TIP = /^(\d{1,3})x(\d{1,3}):([A-Za-z0-9+/]+={0,2})$/;
 
+/** Bytes as base64, without relying on btoa (not in every worker runtime). */
+function base64Of(bytes: Uint8Array): string {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n =
+      (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    text +=
+      B64[(n >> 18) & 63] +
+      B64[(n >> 12) & 63] +
+      (i + 1 < bytes.length ? B64[(n >> 6) & 63] : '=') +
+      (i + 2 < bytes.length ? B64[n & 63] : '=');
+  }
+  return text;
+}
+
 /** A tip as kept text. */
 export const encodeTip = ({ width, height, data }: Tip) =>
-  `${width}x${height}:${encodeLut(data)}`;
+  `${width}x${height}:${base64Of(data)}`;
 
 const decoded = new Map<string, Tip | null>();
 

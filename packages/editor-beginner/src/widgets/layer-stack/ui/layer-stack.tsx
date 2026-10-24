@@ -38,6 +38,11 @@ import { GLASS } from '../../../shared/ui/glass';
 import { stackRows } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';
 import { LayerStrip } from './layer-strip';
+import { useRowWindow } from './use-row-window';
+
+/** A row's height (`h-11`) and the room between rows, in px. */
+const ROW = 44;
+const ROW_GAP = 2;
 
 /** How far a layer in a layer sits in, by how many layers it is in. */
 const INDENT = ['', 'ms-3', 'ms-6', 'ms-9'];
@@ -46,8 +51,9 @@ const INDENT = ['', 'ms-3', 'ms-6', 'ms-9'];
  * The photo's layers, floating over the left of the stage: a thumbnail
  * each (56 px), or with their names (264 px: the longest look's name fits
  * beside the row's buttons). Newest on top, the photo at
- * the bottom. A right-click offers what the layer keys do. On a phone, a
- * strip over the dock (`LayerStrip`).
+ * the bottom. A right-click offers what the layer keys do. Only the rows
+ * near the screen are mounted (`useRowWindow`), so thousands of layers
+ * list at once. On a phone, a strip over the dock (`LayerStrip`).
  */
 export function LayerStack({
   photo,
@@ -63,6 +69,12 @@ export function LayerStack({
   const setOpen = useBeginner((s) => s.setStackOpen);
   const phone = useIsPhone();
   const rows = stackRows(photo, results);
+  const shown = useRowWindow({
+    count: phone ? 0 : rows.length,
+    size: ROW,
+    gap: ROW_GAP,
+    keep: rows.findIndex((row) => row.selected),
+  });
   if (phone) {
     return <LayerStrip photo={photo} rows={rows} className={className} />;
   }
@@ -93,8 +105,21 @@ export function LayerStack({
           open ? 'self-end' : 'self-center',
         )}
       />
-      <ol className="grid grid-cols-1 gap-0.5">
-        {rows.map((row) => {
+      <ol
+        ref={shown.ref}
+        className="relative shrink-0"
+        style={{ height: shown.length }}
+      >
+        {shown.rows.map(({ index, offset }) => {
+          const row = rows[index];
+          if (!row) return null;
+          // Only the rows near the screen are there: each in its place.
+          const place = {
+            'aria-setsize': rows.length,
+            'aria-posinset': index + 1,
+            className: 'absolute inset-x-0 top-0',
+            style: { transform: `translateY(${offset}px)` },
+          };
           const name = t(row.name);
           const hidden = row.hide && !row.hide.enabled;
           const item = (
@@ -117,7 +142,7 @@ export function LayerStack({
               >
                 <span
                   className={cn(
-                    'relative size-9 shrink-0 overflow-hidden rounded-[7px] bg-checkerboard',
+                    'relative size-9 shrink-0 overflow-hidden rounded-md bg-checkerboard',
                     row.selected && 'shadow-[0_0_0_1.5px_var(--brand)]',
                     hidden && 'opacity-40',
                   )}
@@ -180,10 +205,16 @@ export function LayerStack({
               ) : null}
             </div>
           );
-          if (!row.hide || !row.lock) return <li key={row.key}>{item}</li>;
+          if (!row.hide || !row.lock) {
+            return (
+              <li key={row.key} {...place}>
+                {item}
+              </li>
+            );
+          }
           const { hide, lock } = row;
           return (
-            <li key={row.key}>
+            <li key={row.key} {...place}>
               <ContextMenu
                 onOpenChange={(next) => {
                   // The menu acts on the selection: the row right-clicked.

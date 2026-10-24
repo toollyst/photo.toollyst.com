@@ -1,6 +1,7 @@
 import { toLinear, toSrgb } from '../core/color-space';
 import { fitAspect, parseAspect, pixelRect } from '../core/geometry';
 import { resamplePixels } from '../core/resample-filter';
+import { type TrimBy, trimBoxOfFloats } from '../core/trim';
 import type { Stroke } from '../core/types';
 import { displace as displaceLevels } from '../filters/displace';
 import { distort as distortPlanes } from '../filters/distort';
@@ -8,6 +9,7 @@ import {
   defringe,
   guidedUpright,
   lensCorrect,
+  measureLines,
   type Upright,
 } from '../filters/lens';
 import {
@@ -23,7 +25,9 @@ import { borderLayout } from '../layers/border/spec';
 import { collagePlan, PLACEHOLDER } from '../layers/collage/plan';
 import { seamPlan, skinOf } from '../layers/content-aware-scale/plan';
 import { guideLines } from '../layers/lens-correction/spec';
+import { anchorShare } from '../layers/options';
 import {
+  type ResizePlan,
   type ResizeProps,
   resizeFilter,
   resizePlan,
@@ -36,6 +40,7 @@ import {
   turnedSize,
 } from '../layers/transform/spec';
 import { wideAngleSettings } from '../layers/wide-angle/spec';
+import { fillEdges } from '../stack/fill-edges';
 import { createCanvas } from './canvas';
 import { exactBlur, exactMapped } from './exact';
 import { meshOf } from './gpu/resample';
@@ -48,16 +53,23 @@ import { displacePixels, liquifyField } from './liquify';
  * (nothing rounded): what the GPU engine must give where the 8-bit result
  * is rounded or left to the canvas (docs/high-bit-pipeline.md §7). As
  * `bench-exact.ts`'s: the layer's settings and the picture as straight
- * RGBA floats (0–1) in, the result the same way out, at its own size.
- * Slow; for checks only.
+ * RGBA floats (0–1) in, the result the same way out, at its own size;
+ * `other` is another open photo (`bench-pictures.ts`'s `otherPhotoOf`),
+ * for the layers that read one; `scale` is a preview's (below 1: the
+ * picture that much smaller, sizes in pixels with it). A NaN in a result
+ * is a value it doesn't hold (`farthest`). Slow; for checks only.
  */
 
 type Props = Record<string, unknown>;
+/** A picture as straight RGBA floats, 0–1, and its size. */
+export type Floats = { data: Float32Array; width: number; height: number };
 type Picture = (
   props: Props,
   source: Float32Array,
   width: number,
   height: number,
+  other: Floats,
+  scale: number,
 ) => Float32Array;
 
 /** Straight floats 0–1 as levels 0–255, unrounded, and back. */
@@ -189,21 +201,26 @@ const border: Picture = (props, source, width, height) => {
   return out;
 };
 
-/** The collage of this photo alone (no other photos open): each cell through its rounded shape. */
-const collage: Picture = (props, source, width, height) => {
+/** The collage of this photo and the others it names (the bench's one other photo): each cell through its rounded shape. */
+const collage: Picture = (props, source, width, height, other, scale) => {
+  const images: Floats[] = [
+    { data: source, width, height },
+    ...(props.photos as string[]).map(() => other),
+  ];
   const plan = collagePlan(
-    [{ width, height }],
+    images,
     props as Parameters<typeof collagePlan>[1],
-    1,
+    scale,
   );
   const size = {
     width: Math.max(1, Math.round(plan.width)),
     height: Math.max(1, Math.round(plan.height)),
   };
   let out = solid(size.width, size.height, rgbaOf(String(props.background)));
-  for (const { box, radius, drawn } of plan.cells) {
+  for (const { box, radius, drawn, image } of plan.cells) {
     let top: Float32Array;
-    if (drawn) {
+    const picture = image === null ? null : images[image];
+    if (picture && drawn) {
       const mesh = meshOf(
         (s, t) => [drawn.x + s * drawn.w, drawn.y + t * drawn.h],
         size,
@@ -211,9 +228,9 @@ const collage: Picture = (props, source, width, height) => {
       );
       top = mesh
         ? exactMapped(
-            source,
-            width,
-            height,
+            picture.data,
+            picture.width,
+            picture.height,
             mesh.points,
             mesh.cells,
             size,
@@ -246,24 +263,139 @@ const crop: Picture = (props, source, width, height) => {
   return out;
 };
 
-const resize: Picture = (props, source, width, height) => {
+/**
+ * The part of a picture in `area` (pixels, reaching past it where it
+ * likes: that part is clear), at its own pixels, read between them as the
+ * GPU's `partOfPicture` reads it.
+ */
+function partOf(
+  source: Float32Array,
+  width: number,
+  height: number,
+  area: ResizePlan['area'],
+): Floats {
+  const size = {
+    width: Math.max(1, Math.round(area.width)),
+    height: Math.max(1, Math.round(area.height)),
+  };
+  const mesh = meshOf(
+    (s, t) => [s * width - area.x, t * height - area.y],
+    size,
+    null,
+  );
+  const data = mesh
+    ? exactMapped(source, width, height, mesh.points, mesh.cells, size, false)
+    : new Float32Array(size.width * size.height * 4);
+  return { data, ...size };
+}
+
+/**
+ * Pixelated: the pixel of `area` nearest each new pixel's middle, edges
+ * held. A middle that falls on the line between two pixels (12.8 + 12.5 ×
+ * 1.536 is 32) is either one as the GPU's float32 rounds it, so there the
+ * reference is NaN.
+ */
+function nearestOf(
+  source: Float32Array,
+  width: number,
+  height: number,
+  { area, width: w, height: h }: ResizePlan,
+) {
+  const out = new Float32Array(w * h * 4);
+  const kx = area.width / w;
+  const ky = area.height / h;
+  const onLine = (v: number, size: number) => {
+    const line = Math.round(v);
+    return line > 0 && line < size && Math.abs(v - line) < 1e-4;
+  };
+  for (let y = 0; y < h; y++) {
+    const v = area.y + (y + 0.5) * ky;
+    const sy = Math.min(height - 1, Math.max(0, Math.floor(v)));
+    for (let x = 0; x < w; x++) {
+      const u = area.x + (x + 0.5) * kx;
+      if (onLine(v, height) || onLine(u, width)) {
+        out.fill(Number.NaN, (y * w + x) * 4, (y * w + x) * 4 + 4);
+        continue;
+      }
+      const sx = Math.min(width - 1, Math.max(0, Math.floor(u)));
+      const from = (sy * width + sx) * 4;
+      out.set(source.subarray(from, from + 4), (y * w + x) * 4);
+    }
+  }
+  return out;
+}
+
+/** `top` (`width` × `height`) at `at` on a `size` canvas over `background`, unscaled. */
+function framed(
+  top: Float32Array,
+  width: number,
+  height: number,
+  { x, y, ...size }: { x: number; y: number; width: number; height: number },
+  background: number[],
+) {
+  const placed = new Float32Array(size.width * size.height * 4);
+  for (let row = 0; row < height; row++) {
+    const to = row + y;
+    if (to < 0 || to >= size.height) continue;
+    for (let col = 0; col < width; col++) {
+      const across = col + x;
+      if (across < 0 || across >= size.width) continue;
+      const from = (row * width + col) * 4;
+      placed.set(top.subarray(from, from + 4), (to * size.width + across) * 4);
+    }
+  }
+  return overThrough(
+    solid(size.width, size.height, background),
+    placed,
+    solid(size.width, size.height, [1, 1, 1, 1]),
+  );
+}
+
+/**
+ * Resize as the plan says (`resizePlan`): the part Fill and crop keeps
+ * (read between pixels where it starts inside one), through the filter;
+ * Fit with padding put on the padding color.
+ */
+const resize: Picture = (props, source, width, height, _other, scale) => {
   const input = { width, height };
   const p = props as ResizeProps;
-  const target = resizeTargetAt(input, p, 1);
+  const target = resizeTargetAt(input, p, scale);
   if (!target) return source;
   const plan = resizePlan(input, target, p);
+  const { area } = plan;
+  const whole =
+    area.x === 0 &&
+    area.y === 0 &&
+    area.width === width &&
+    area.height === height;
   const method =
-    resizeFilter(p.smoothing, plan.area, plan.width, plan.height) ??
+    resizeFilter(p.smoothing, area, plan.width, plan.height) ??
     SMOOTHING_FILTERS[p.smoothing] ??
-    'nearest';
-  return unit(
-    resamplePixels(
-      { data: levels(source), width, height },
-      plan.width,
-      plan.height,
-      method,
-      p.reduceNoise,
-    ).data,
+    (whole ? 'nearest' : null);
+  let out: Float32Array;
+  if (method) {
+    const part = whole
+      ? { data: source, width, height }
+      : partOf(source, width, height, area);
+    out = unit(
+      resamplePixels(
+        { data: levels(part.data), width: part.width, height: part.height },
+        plan.width,
+        plan.height,
+        method,
+        p.reduceNoise,
+      ).data,
+    );
+  } else {
+    out = nearestOf(source, width, height, plan);
+  }
+  if (!plan.canvas) return out;
+  return framed(
+    out,
+    plan.width,
+    plan.height,
+    plan.canvas,
+    rgbaOf(String(p.background)),
   );
 };
 
@@ -294,8 +426,69 @@ function turned(
   return { data: out, ...size };
 }
 
-/** Rotate, flip and straighten (Crop or Expand), as the GPU draws a tilt: `drawMesh` bicubic. */
-const transform: Picture = (props, source, width, height) => {
+/** Alpha under which a tilted corner pixel is outside the picture, to fill (`transform/gpu.ts`). */
+const OUTSIDE = 250 / 255;
+
+/**
+ * A tilt grown with its corners filled from the picture: where a white
+ * sheet tilted the same way doesn't reach, `fillEdges` on the tilted
+ * picture's bytes (`bytes`: the GPU's, given; else this tilt's own,
+ * rounded). The fill is new content made from those bytes, a search over
+ * them that a level's difference anywhere may send elsewhere, so the
+ * exact fill is found on the very bytes the GPU found it on: its colors
+ * and alpha are then held as the rest, the tilt in floats, is.
+ */
+function filledTilt(
+  turn: { data: Float32Array; width: number; height: number },
+  angle: number,
+  given: Uint8ClampedArray | null = null,
+) {
+  const size = tiltedSize(turn, angle, 'fill');
+  const mesh = meshOf(tiltMap(turn, angle, size), size, null);
+  const tilt = (data: Float32Array) =>
+    mesh
+      ? exactMapped(
+          data,
+          turn.width,
+          turn.height,
+          mesh.points,
+          mesh.cells,
+          size,
+          true,
+        )
+      : new Float32Array(size.width * size.height * 4);
+  const grown = tilt(turn.data);
+  const sheet = tilt(solid(turn.width, turn.height, [1, 1, 1, 1]));
+  const hole = new Uint8Array(size.width * size.height);
+  for (let p = 0; p < hole.length; p++) {
+    hole[p] = sheet[p * 4 + 3] < OUTSIDE ? 1 : 0;
+  }
+  const bytes = given ?? Uint8ClampedArray.from(grown, (v) => v * 255);
+  const fill = fillEdges({ ...size, data: bytes }, hole).data;
+  for (let p = 0; p < hole.length; p++) {
+    // On the line between filled and kept, either side may fall either way.
+    if (Math.abs(sheet[p * 4 + 3] - OUTSIDE) < 1e-4) {
+      grown.fill(Number.NaN, p * 4, p * 4 + 4);
+      continue;
+    }
+    if (!hole[p]) continue;
+    for (let c = 0; c < 4; c++) grown[p * 4 + c] = fill[p * 4 + c] / 255;
+  }
+  return grown;
+}
+
+/**
+ * Rotate, flip and straighten (Crop, Expand or fill), as the GPU draws a
+ * tilt: `drawMesh` bicubic; the corners filled from `fillBytes` when given
+ * (`filledTilt`).
+ */
+export function exactTransform(
+  props: Props,
+  source: Float32Array,
+  width: number,
+  height: number,
+  fillBytes: Uint8ClampedArray | null = null,
+): Float32Array {
   const turn = turned(
     source,
     width,
@@ -306,6 +499,7 @@ const transform: Picture = (props, source, width, height) => {
   );
   const angle = Number(props.angle);
   if (!angle) return turn.data;
+  if (props.edges === 'fill') return filledTilt(turn, angle, fillBytes);
   const size = tiltedSize(turn, angle, String(props.edges));
   const mesh = meshOf(tiltMap(turn, angle, size), size, null);
   const out = mesh
@@ -333,7 +527,7 @@ const transform: Picture = (props, source, width, height) => {
     out[i + 3] = 1;
   }
   return out;
-};
+}
 
 /** A picture read through a map of pixels' corners, clear past its edges (`remapPixels`). */
 function remapped(
@@ -416,12 +610,56 @@ const puppet: Picture = (props, source, width, height) =>
     ),
   );
 
-/** Displace by the picture itself (the layer's own input, as under no layer), stretched to it. */
-const displace: Picture = (props, source, width, height) => {
-  const smooth = Number(props.smooth);
-  const map = levels(
-    smooth > 0 ? exactBlur(source, width, height, smooth) : source,
-  );
+/**
+ * Displace's map: the picture itself (the layer's own input, as under no
+ * layer) or another photo, smoothed and stretched to the picture as the
+ * GPU stretches it (read between pixels).
+ */
+export function exactDisplaceLights(
+  props: Props,
+  source: Float32Array,
+  width: number,
+  height: number,
+  other: Floats,
+  scale: number,
+): Float32Array {
+  if (props.fit === 'tile') throw new Error('No exact Displace by a tile yet.');
+  const read = props.from === 'under' ? { data: source, width, height } : other;
+  const smooth = Number(props.smooth) * scale;
+  const smoothed =
+    smooth > 0
+      ? exactBlur(read.data, read.width, read.height, smooth)
+      : read.data;
+  if (read.width === width && read.height === height) return smoothed;
+  const size = { width, height };
+  const mesh = meshOf((s, t) => [s * width, t * height], size, null);
+  return mesh
+    ? exactMapped(
+        smoothed,
+        read.width,
+        read.height,
+        mesh.points,
+        mesh.cells,
+        size,
+        false,
+      )
+    : new Float32Array(width * height * 4);
+}
+
+/**
+ * The picture displaced by a map's light (`lights`, straight RGBA floats
+ * at its size): black where the map shows nothing, as a canvas holds it;
+ * centered so its red and green average middle gray when asked.
+ */
+export function exactDisplacedBy(
+  props: Props,
+  source: Float32Array,
+  width: number,
+  height: number,
+  lights: Float32Array,
+  scale: number,
+): Float32Array {
+  const map = levels(lights);
   // Where the map shows nothing it is black, as a canvas holds it.
   for (let i = 0; i < map.length; i += 4) {
     if (map[i + 3] < 0.5) map.fill(0, i, i + 3);
@@ -447,21 +685,40 @@ const displace: Picture = (props, source, width, height) => {
       Number(props.horizontal),
       Number(props.vertical),
       props.edges === 'wrap' ? 'wrap' : 'repeat',
+      scale,
     ),
   );
-};
+}
 
+/** Displace, its map and the move both exact. */
+const displace: Picture = (props, source, width, height, other, scale) =>
+  exactDisplacedBy(
+    props,
+    source,
+    width,
+    height,
+    exactDisplaceLights(props, source, width, height, other, scale),
+    scale,
+  );
+
+/** Lens Correction; Upright measured as both engines measure it, on the picture's bytes. */
 const lensCorrection: Picture = (props, source, width, height) => {
   const upright = props.upright as Upright;
   const measured =
-    upright === 'guided'
-      ? guidedUpright(
-          guideLines(props.guides as Stroke[]),
-          width,
-          height,
-          Number(props.distortion),
-        )
-      : null;
+    upright === 'off'
+      ? null
+      : upright === 'guided'
+        ? guidedUpright(
+            guideLines(props.guides as Stroke[]),
+            width,
+            height,
+            Number(props.distortion),
+          )
+        : measureLines(
+            Uint8ClampedArray.from(source, (v) => v * 255),
+            width,
+            height,
+          );
   const corrected = floatsOfPlanes(
     lensCorrect(
       { width, height, data: planesOf(source, true) },
@@ -515,6 +772,48 @@ const contentAwareScale: Picture = (props, source, width, height) => {
   );
 };
 
+/**
+ * Trim, the box found on the floats as the GPU finds it (within half a
+ * level of 255 is the same, `trimBoxOfFloats`), the picture cut to it.
+ */
+export const exactTrim: Picture = (props, source, width, height) => {
+  const box = trimBoxOfFloats(
+    source.slice(),
+    width,
+    height,
+    props.by as TrimBy,
+    props as Parameters<typeof trimBoxOfFloats>[4],
+  );
+  if (!box) return source;
+  return framed(
+    source,
+    width,
+    height,
+    { ...box, x: -box.x, y: -box.y },
+    [0, 0, 0, 0],
+  );
+};
+
+/** Canvas Size: the picture at its anchor, unscaled, on a canvas of the size asked over its color. */
+const canvasSize: Picture = (props, source, width, height, _other, scale) => {
+  const w = Math.max(1, Math.round(Number(props.width) * scale));
+  const h = Math.max(1, Math.round(Number(props.height) * scale));
+  if (w === width && h === height) return source;
+  const share = anchorShare(String(props.anchor));
+  return framed(
+    source,
+    width,
+    height,
+    {
+      x: Math.round((w - width) * share.x),
+      y: Math.round((h - height) * share.y),
+      width: w,
+      height: h,
+    },
+    rgbaOf(String(props.color)),
+  );
+};
+
 /** A stroke of points (0–1), as the layers' strokes hold them. */
 const stroke = (points: number[], more: Partial<Stroke> = {}): Stroke => ({
   erase: false,
@@ -526,18 +825,82 @@ const stroke = (points: number[], more: Partial<Stroke> = {}): Stroke => ({
 /** A plane on the picture and where its corners went. */
 const plane = [stroke([0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9])];
 const warped = [stroke([0.15, 0.05, 0.85, 0.2, 0.95, 0.8, 0.05, 0.95])];
+/** Two planes side by side, bent apart. */
+const planes = [
+  stroke([0.05, 0.1, 0.5, 0.1, 0.5, 0.9, 0.05, 0.9]),
+  stroke([0.5, 0.1, 0.95, 0.1, 0.95, 0.9, 0.5, 0.9]),
+];
+const bent = [
+  stroke([0.02, 0.15, 0.5, 0.05, 0.5, 0.95, 0.02, 0.85]),
+  stroke([0.5, 0.05, 0.9, 0.2, 0.98, 0.8, 0.5, 0.95]),
+];
+
+/**
+ * The strokes, pins and planes the main parity gives the layers that do
+ * nothing without them (`bench.ts`'s `BENCH_GIVEN`).
+ */
+export const GEOMETRY_GIVEN: Record<string, Props> = {
+  liquify: {
+    strokes: [
+      stroke([0.3, 0.4, 0.45, 0.45, 0.6, 0.5], { mode: 'push', strength: 60 }),
+    ],
+  },
+  puppet: {
+    pins: [
+      stroke([0.2, 0.2]),
+      stroke([0.8, 0.8]),
+      stroke([0.5, 0.5, 0.6, 0.4]),
+    ],
+  },
+  'perspective-warp': { planes: plane, warped },
+};
 
 /** Settings tried over the bench's, and the exact result for them. */
 export const GEOMETRY_PICTURES: Record<
   string,
-  { cases: Props[]; picture: Picture }
+  {
+    cases: Props[];
+    picture: Picture;
+    /** The picture the cases work on, made from the bench's (`width` × `height`): the bench's when left out. */
+    input?: (source: Float32Array, width: number, height: number) => Floats;
+  }
 > = {
+  canvas: {
+    cases: [
+      { width: 900, height: 700, anchor: 'top-left', color: '#204060' },
+      // Cut on one side, grown on the other, over a see-through color.
+      { width: 1000, height: 400, anchor: 'bottom-right', color: '#ff000080' },
+      { width: 500, height: 600, anchor: 'center', color: 'transparent' },
+    ],
+    picture: canvasSize,
+  },
+  trim: {
+    cases: [
+      { by: 'clear' },
+      { by: 'top-left', bottom: false },
+      { by: 'bottom-right', left: false, top: false },
+    ],
+    picture: exactTrim,
+    // The photo with a clear border of a different width on each side.
+    input: (source, width, height) => ({
+      data: framed(
+        source,
+        width,
+        height,
+        { x: 13, y: 7, width: width + 13 + 29, height: height + 7 + 3 },
+        [0, 0, 0, 0],
+      ),
+      width: width + 13 + 29,
+      height: height + 7 + 3,
+    }),
+  },
   border: {
     cases: [{}, { mode: 'aspect', aspect: '4:5', radius: 0, color: '#203040' }],
     picture: border,
   },
   collage: {
     cases: [
+      { width: 900, photos: [] },
       { width: 900 },
       { layout: 'join-row', width: 1000, radius: 0 },
       { layout: 'big-left', fit: 'contain', width: 800, cell: 'photo' },
@@ -567,6 +930,32 @@ export const GEOMETRY_PICTURES: Record<
       { scale: 45, smoothing: 'automatic' },
       { scale: 210, smoothing: 'pixelated' },
       { scale: 20, smoothing: 'low' },
+      // Fill and crop: a part starting inside a pixel, through a filter
+      // and the nearest pixel.
+      { mode: 'exact', width: 300, height: 250, fill: 'cover' },
+      {
+        mode: 'exact',
+        width: 500,
+        height: 300,
+        fill: 'cover',
+        smoothing: 'pixelated',
+      },
+      // Fit with padding, on a color and on a see-through one.
+      {
+        mode: 'exact',
+        width: 400,
+        height: 400,
+        fill: 'contain',
+        background: '#204060',
+      },
+      {
+        mode: 'exact',
+        width: 900,
+        height: 500,
+        fill: 'contain',
+        background: '#ff000080',
+        smoothing: 'bicubic',
+      },
     ],
     picture: resize,
   },
@@ -576,15 +965,21 @@ export const GEOMETRY_PICTURES: Record<
       { angle: -7, edges: 'expand', background: '#ffffff' },
       { rotate: 90, flipH: true, angle: 0 },
       { rotate: 270, flipV: true, angle: 3 },
+      { angle: 9, edges: 'fill' },
+      { rotate: 90, angle: -4, edges: 'fill' },
     ],
-    picture: transform,
+    picture: (props, source, width, height) =>
+      exactTransform(props, source, width, height),
   },
   'wide-angle': {
     cases: [{}, { correction: 'perspective', scale: 80 }],
     picture: wideAngle,
   },
   'perspective-warp': {
-    cases: [{ planes: plane, warped }],
+    cases: [
+      { planes: plane, warped },
+      { planes, warped: bent },
+    ],
     picture: perspectiveWarp,
   },
   distort: {
@@ -619,6 +1014,16 @@ export const GEOMETRY_PICTURES: Record<
           stroke([0.5, 0.5, 0.6, 0.4]),
         ],
       },
+      {
+        mode: 'rigid',
+        reach: 2,
+        pins: [
+          stroke([0.1, 0.5]),
+          stroke([0.9, 0.5, 0.85, 0.35]),
+          stroke([0.5, 0.2, 0.45, 0.3]),
+          stroke([0.5, 0.85]),
+        ],
+      },
     ],
     picture: puppet,
   },
@@ -626,11 +1031,36 @@ export const GEOMETRY_PICTURES: Record<
     cases: [
       { from: 'under' },
       { from: 'under', centered: true, edges: 'wrap', smooth: 0 },
+      // Another photo, smaller: smoothed, then stretched to the picture.
+      { from: 'photo' },
+      { from: 'photo', centered: true, smooth: 0, horizontal: -30 },
     ],
     picture: displace,
   },
   'lens-correction': {
-    cases: [{}, { purple: 80, green: 0, distortion: -30, rotate: 0 }],
+    cases: [
+      {},
+      { purple: 80, green: 0, distortion: -30, rotate: 0 },
+      // Upright measured from the picture, each way.
+      { upright: 'auto' },
+      { upright: 'level', purple: 0, green: 0 },
+      { upright: 'vertical', purple: 0, green: 0 },
+      { upright: 'full', purple: 0, green: 0, constrain: true },
+      // A lens's profile: its distortion, color fringes and vignetting.
+      {
+        profile: {
+          name: 'Bench lens',
+          distortion: [0.012, -0.03, 0.004, 0],
+          red: [1.0004, 0, 0],
+          blue: [0.9996, 0, 0],
+          vignetting: [-0.35, 0.08, -0.01],
+        },
+        profileDistortion: 100,
+        profileVignetting: 100,
+        purple: 0,
+        green: 0,
+      },
+    ],
     picture: lensCorrection,
   },
   'perspective-crop': {

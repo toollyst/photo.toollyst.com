@@ -4,6 +4,7 @@ import {
   fieldSpec,
   materialize,
   type Placement,
+  placementExtras,
   type Size,
   stableStringify,
   unwarped,
@@ -327,15 +328,15 @@ export function groupIntoBoard(
     (group) => group.board && wanted.has(group.id),
   );
   // Only the outermost layers picked: what is in them goes with them.
-  const outer = boards.filter(
-    (group) =>
-      !boards.some(
-        (other) =>
-          other.id !== group.id && groupWithin(photo, group.id, other.id),
-      ),
+  const boardIds = new Set(boards.map((group) => group.id));
+  const outer = boards.filter((group) =>
+    groupChain(photo.groups, group.id)
+      .slice(1)
+      .every((id) => !boardIds.has(id)),
   );
+  const outerIds = new Set(outer.map((group) => group.id));
   const inPicked = (step: Step) =>
-    outer.some((group) => inGroup(photo, step, group.id));
+    groupChain(photo.groups, step.groupId).some((id) => outerIds.has(id));
   const picked = new Set(
     photo.steps
       .filter(
@@ -750,7 +751,12 @@ function boxValues(step: Step, next: Step, frame?: Size): Step {
   return placeBox(next, after.path, before.box, after.box, frame);
 }
 
-/** Replaces a step's form values, as the tool form edits them. */
+/**
+ * Replaces a step's form values, as the tool form edits them (and an
+ * agent's `set_values`). A box set anew keeps its mirror, slant and bend
+ * unless it says them (`reshape` changes them); another picture then
+ * comes in unbent.
+ */
 export function updateStepValues(
   photo: PhotoDocument,
   stepId: string,
@@ -761,7 +767,10 @@ export function updateStepValues(
   if (!step) return null;
   const next = boxValues(
     step,
-    { ...step, values: unbentForNewPicture(step, values, frame) },
+    {
+      ...step,
+      values: unbentForNewPicture(step, withExtras(step, values), frame),
+    },
     frame,
   );
   return {
@@ -772,6 +781,26 @@ export function updateStepValues(
     live: true,
     result: undefined,
   };
+}
+
+/** Each box set anew with the old box's mirror, slant and bend under it. */
+function withExtras(step: Step, values: FormValues): FormValues {
+  const tool = getTool(step.toolId);
+  if (!tool) return values;
+  let out = values;
+  for (const key of Object.keys(tool.fields)) {
+    const old = step.values[key];
+    if (fieldSpec(tool, key).type !== 'transform' || !old) continue;
+    if (!values[key] || values[key] === old) continue;
+    out = {
+      ...out,
+      [key]: {
+        ...placementExtras(old as Placement),
+        ...(values[key] as Placement),
+      },
+    };
+  }
+  return out;
 }
 
 /**

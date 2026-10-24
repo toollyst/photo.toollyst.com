@@ -9,11 +9,8 @@ export {
   documentFilesContract,
 } from './document-files';
 export { fileStoreContract } from './file-store';
-export {
-  type ImageGeneratorUnderTest,
-  imageGeneratorContract,
-} from './image-generator';
 export { localFontsContract } from './local-fonts';
+export { machineContract } from './machine';
 export {
   type OpenedFilesUnderTest,
   openedFilesContract,

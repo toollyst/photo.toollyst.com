@@ -75,23 +75,46 @@ const changedKeys = (
 
 /**
  * The fewest steps to call moved: those outside the longest run that kept
- * its order (a step dragged past two others moved; they did not).
+ * its order (a step dragged past two others moved; they did not). Of runs
+ * as long, the one that ends first, each step after the first one before
+ * it that it can follow. In n log n (patience sorting), so a document of
+ * tens of thousands of layers diffs at once.
  */
 function movedOf(before: Step[], after: Step[]): Step[] {
   const rank = new Map(before.map((step, index) => [step.id, index]));
   const kept = after.filter((step) => rank.has(step.id));
   const ranks = kept.map((step) => rank.get(step.id) ?? 0);
-  const length = ranks.map(() => 1);
   const previous = ranks.map(() => -1);
+  // `piles[k]`: the steps whose longest run ending at them is k + 1 long,
+  // in order; their ranks only go down, so a pile's last is its lowest.
+  const piles: number[][] = [];
+  let end = -1;
   for (let i = 0; i < ranks.length; i += 1) {
-    for (let j = 0; j < i; j += 1) {
-      if (ranks[j] < ranks[i] && length[j] + 1 > length[i]) {
-        length[i] = length[j] + 1;
-        previous[i] = j;
-      }
+    const rank = ranks[i];
+    let low = 0;
+    let high = piles.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (ranks[piles[mid][piles[mid].length - 1]] < rank) low = mid + 1;
+      else high = mid;
     }
+    if (low > 0) {
+      // The first step of the pile below that this one can follow.
+      const pile = piles[low - 1];
+      let a = 0;
+      let b = pile.length - 1;
+      while (a < b) {
+        const mid = (a + b) >> 1;
+        if (ranks[pile[mid]] < rank) b = mid;
+        else a = mid + 1;
+      }
+      previous[i] = pile[a];
+    }
+    if (low === piles.length) {
+      piles.push([i]);
+      end = i;
+    } else piles[low].push(i);
   }
-  let end = length.indexOf(Math.max(0, ...length));
   const inOrder = new Set<number>();
   while (end >= 0) {
     inOrder.add(end);

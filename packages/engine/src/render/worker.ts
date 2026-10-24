@@ -1,15 +1,16 @@
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
-import { reading, scheduleSweep, setMemoryBudget } from './cache';
+import { reading, scheduleSweep, setMemoryBudget, useScratch } from './cache';
 import { setCanvasLimit } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
 import { encodeSvg } from './export/svg';
 import { encodeVectorPdf } from './export/vector-pdf';
 import { copyOf, frameOf } from './frames';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
-import type { WorkerMessage, WorkerRequest } from './protocol';
+import type { EngineConfig, WorkerMessage, WorkerRequest } from './protocol';
 import { run } from './run';
+import { openScratch, type Scratch } from './scratch';
 import { drop, openPhoto } from './sources';
 import { assets, message, type PhotoState, photos, STALE } from './state';
 import { traceSvg } from './trace';
@@ -73,6 +74,25 @@ async function reply(id: number, work: () => Promise<unknown>) {
   }
 }
 
+/** The disk's scratch, opened (and emptied) once, the first time the window gives its folder. */
+let scratch: Promise<Scratch | null> | null = null;
+
+function startScratch(config: EngineConfig['scratch']) {
+  if (!config) return;
+  if (scratch) {
+    void scratch.then((open) => open?.setRoom(config.room));
+    return;
+  }
+  scratch = openScratch(config.folder, config.room).then(
+    (open) => {
+      useScratch(open);
+      return open;
+    },
+    // A folder the worker can't use: pixels past the budget are let go.
+    () => null,
+  );
+}
+
 function photoFor(photoId: string): PhotoState {
   const photo = photos.get(photoId);
   if (!photo) throw new Error('This photo is not open.');
@@ -84,6 +104,7 @@ scope.onmessage = ({ data }) => {
     case 'config':
       setCanvasLimit(data.config.canvas);
       setMemoryBudget(data.config.memory);
+      startScratch(data.config.scratch);
       break;
     case 'open': {
       const info = openPhoto(data.photoId, data.blob);

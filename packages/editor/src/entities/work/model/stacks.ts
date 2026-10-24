@@ -1,7 +1,10 @@
 import type { PhotoStack } from '@photo/doc';
 import { create } from 'zustand';
 
+import { translate } from '../../../shared/i18n';
+
 import { readWorkStacks, writeWorkStacks } from '../lib/repository';
+import { tellSetAside } from './set-aside';
 
 /**
  * The stacks of works, as kept on this device: null until read. Changed
@@ -15,7 +18,9 @@ export const useStacksStore = create<{ stacks: PhotoStack[] | null }>()(() => ({
 export async function loadStacks(): Promise<PhotoStack[]> {
   const known = useStacksStore.getState().stacks;
   if (known) return known;
-  const stacks = await readWorkStacks().catch(() => []);
+  // A file that doesn't read is set aside; a device that can't read throws.
+  const { value: stacks, setAside } = await readWorkStacks();
+  tellSetAside(translate('Your stacks couldn’t be read'), setAside);
   useStacksStore.setState({ stacks });
   return stacks;
 }

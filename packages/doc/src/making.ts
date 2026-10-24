@@ -55,7 +55,7 @@ const text = (value: unknown) =>
     : undefined;
 
 /**
- * Reads a kept making, each document migrated to this version. Returns null
+ * Reads a kept making, each document of this version. Returns null
  * for anything that isn't one: a sample without it still opens.
  */
 export function readMaking(kept: unknown): Making | null {

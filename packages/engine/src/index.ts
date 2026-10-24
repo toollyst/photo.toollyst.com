@@ -13,6 +13,14 @@
 export { PHOTO_FILTERS } from './adjust/channels';
 export { encodeApng } from './codecs/apng';
 export { densityOf, withDensity } from './codecs/density';
+export { bytesOfFloats, floatsOfBytes } from './codecs/float-picture';
+export {
+  FLOAT_TIFF_TYPE,
+  type FloatPixels,
+  isFloatTiff,
+  readFloatTiff,
+  writeFloatTiff,
+} from './codecs/float-tiff';
 export { encodeGif } from './codecs/gif';
 export { withIcc } from './codecs/icc-embed';
 export {
@@ -97,7 +105,20 @@ export {
   type ConvertOptions,
   colorTransform,
 } from './color/transform';
-export { type Affine, applyAffine, invertAffine } from './core/affine';
+export {
+  COLOR_VIEW_FILE_TYPE,
+  type ColorShow,
+  colorViewAsset,
+} from './color/view';
+export {
+  type Affine,
+  applyAffine,
+  invertAffine,
+  multiplyAffine,
+  rotateAffine,
+  scaleAffine,
+  translateAffine,
+} from './core/affine';
 export {
   APPEARANCE_DASHES,
   APPEARANCE_PAINTS,
@@ -166,7 +187,11 @@ export {
   FULL_RANGE,
   isFullRange,
 } from './core/blend-if';
-export { type BlendMode, isBlendMode } from './core/blend-modes';
+export {
+  type BlendMode,
+  isBlendMode,
+  isCanvasBlend,
+} from './core/blend-modes';
 export {
   BRISTLE_SHAPES,
   type BristleShape,
@@ -249,14 +274,6 @@ export {
   normalizeFreeformPoints,
 } from './core/freeform-gradient';
 export {
-  GENERATE_SIDE,
-  generationRegion,
-  maskBounds,
-  matchToSurround,
-  type PixelBox,
-  workingSize,
-} from './core/generate-region';
-export {
   clamp,
   clampFreeRect,
   clampPlacement,
@@ -278,7 +295,7 @@ export {
   normalizeColorMesh,
 } from './core/gradient-mesh';
 export { parseTable } from './core/graph-data';
-export { stableStringify } from './core/hash';
+export { sameData, stableStringify } from './core/hash';
 export {
   type InstanceOverride,
   MAX_INSTANCE_OVERRIDES,
@@ -337,13 +354,21 @@ export {
   strokedEdges,
 } from './core/live-paint';
 export {
-  encodeLut,
+  applyLut,
+  LUT_FILE_TYPE,
   LUT_GRID,
+  type LutTable,
+  lutAsset,
+  lutFileBytes,
   lutFromFunction,
+  MAX_LUT_1D,
+  MAX_LUT_3D,
   type ParsedLut,
   parseCube,
-  resampleLut,
+  readLutFile,
+  sampleLut,
 } from './core/lut';
+export { maskBounds } from './core/mask-bounds';
 export {
   type AreaMeasure,
   areaMeasure,
@@ -499,6 +524,7 @@ export {
   placementBounds,
   placementCss,
   placementExtras,
+  placementFromAffine,
   placementHits,
   placementLinear,
   placementOutline,
@@ -759,6 +785,7 @@ export {
 export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
 export {
   BLEND_MODES,
+  CANVAS_BLEND_MODES,
   COMMON_PIXEL_PROPS,
   isMaskable,
   isWrapping,
@@ -927,7 +954,6 @@ export {
   canRun,
   currentModel,
   FACE_LANDMARKER,
-  FLUX2_KLEIN_4B,
   LAMA,
   MODEL_ITEMS,
   MODEL_LICENSES,
@@ -950,6 +976,7 @@ export {
   U2NETP,
 } from './models';
 export {
+  type EngineMachine,
   editableSize,
   type FontSource,
   type ModelSource,
@@ -964,6 +991,7 @@ export {
   writeCmykPdf,
   writePdf,
 } from './render/export/pdf-file';
+export { MEMORY_PERCENT } from './render/memory-budget';
 export type {
   AreaDraw,
   AreaJob,
@@ -1049,6 +1077,7 @@ export { CONTOURS, type ContourName, contourCurve } from './style/contour';
 export {
   type ColorStep,
   recolorFunction,
+  recolorMarkup,
   type SvgFilter,
   type SvgShadow,
   type TransferFunction,

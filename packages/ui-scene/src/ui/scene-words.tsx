@@ -171,7 +171,7 @@ export function SceneWords({
       ref={box}
       aria-live="polite"
       className={cn(
-        'flex flex-col items-center justify-end gap-2.5 overflow-hidden text-[13px] text-foreground',
+        'flex flex-col items-center justify-end gap-2.5 overflow-hidden text-(length:--text-ui) text-foreground',
         '[mask-image:linear-gradient(to_bottom,transparent_0%,#000_16%)]',
         SHADOW,
         className,
@@ -210,7 +210,7 @@ export function SceneWords({
                 {step.name}
               </span>
               {step.tool ? (
-                <span className="shrink-0 font-mono text-[11px] text-faint">
+                <span className="shrink-0 font-mono text-2xs text-faint">
                   {step.tool}
                 </span>
               ) : null}

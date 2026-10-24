@@ -1,9 +1,16 @@
 import {
+  applyAffine,
   clampPlacement,
   flipPlacement,
+  multiplyAffine,
   type Placement,
+  placementAffine,
+  placementFromAffine,
+  rotateAffine,
   type Size,
+  scaleAffine,
   seededRandom,
+  translateAffine,
 } from '@photo/engine';
 
 import { placedBox, placedOf } from './align';
@@ -62,42 +69,25 @@ export function transformOne(
   const sy = 1 + ((how.scaleY ?? 100) / 100 - 1) * share;
   const turn = (how.rotate ?? 0) * share;
   const [ox, oy] = how.origin ?? [0.5, 0.5];
-  // In pixels, in the box's own turned axes.
-  const angle = (box.rotation * Math.PI) / 180;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const w = box.width * W;
-  const h = box.height * H;
-  const cx = (box.x + box.width / 2) * W;
-  const cy = (box.y + box.height / 2) * H;
-  const dx = (ox - 0.5) * w;
-  const dy = (oy - 0.5) * h;
-  const px = cx + dx * cos - dy * sin;
-  const py = cy + dx * sin + dy * cos;
-  // The middle, from the reference point, scaled along the box's axes.
-  const lx = -dx * sx;
-  const ly = -dy * sy;
-  let mx = px + lx * cos - ly * sin;
-  let my = py + lx * sin + ly * cos;
-  if (turn) {
-    const t = (turn * Math.PI) / 180;
-    const rx = mx - px;
-    const ry = my - py;
-    mx = px + rx * Math.cos(t) - ry * Math.sin(t);
-    my = py + rx * Math.sin(t) + ry * Math.cos(t);
-  }
-  mx += (how.moveX ?? 0) * share * W;
-  my += (how.moveY ?? 0) * share * H;
-  const width = (w * Math.abs(sx)) / W;
-  const height = (h * Math.abs(sy)) / H;
-  let next: Placement = {
-    ...box,
-    x: mx / W - width / 2,
-    y: my / H - height / 2,
-    width,
-    height,
-    rotation: box.rotation + turn,
-  };
+  // Scaled along the box's own sides about the reference point (in the
+  // box's units), turned about where that point is, then moved: one map.
+  const own = placementAffine(box, size);
+  const [px, py] = applyAffine(own, ox, oy);
+  const scaled = multiplyAffine(
+    own,
+    multiplyAffine(
+      translateAffine(ox, oy),
+      multiplyAffine(
+        scaleAffine(Math.abs(sx), Math.abs(sy)),
+        translateAffine(-ox, -oy),
+      ),
+    ),
+  );
+  const map = multiplyAffine(
+    translateAffine((how.moveX ?? 0) * share * W, (how.moveY ?? 0) * share * H),
+    multiplyAffine(rotateAffine(turn, px, py), scaled),
+  );
+  let next = placementFromAffine(map, size, box) ?? box;
   // Mirrored across the reference point, moved with the item.
   const ax = (px + (how.moveX ?? 0) * share * W) / W;
   const ay = (py + (how.moveY ?? 0) * share * H) / H;

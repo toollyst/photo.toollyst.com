@@ -1,15 +1,30 @@
 import type { Size } from '@photo/engine';
 
-/** A PNG the worker drew as RGBA bytes, unpremultiplied, on a picture of `size`. */
+import { pixelFileData } from '../../../shared/lib/pixel-file';
+
+/** Pixels the worker drew (a float TIFF) as RGBA bytes, unpremultiplied, at `at` on a clear picture of `size`. */
 export async function pixelsOf(blob: Blob, size: Size, at = { x: 0, y: 0 }) {
-  const bitmap = await createImageBitmap(blob, {
-    premultiplyAlpha: 'none',
-    colorSpaceConversion: 'none',
-  });
-  const canvas = new OffscreenCanvas(size.width, size.height);
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('This device can’t draw a canvas.');
-  context.drawImage(bitmap, at.x, at.y);
-  bitmap.close();
-  return context.getImageData(0, 0, size.width, size.height);
+  const drawn = await pixelFileData(blob);
+  if (
+    drawn.width === size.width &&
+    drawn.height === size.height &&
+    !at.x &&
+    !at.y
+  ) {
+    return drawn;
+  }
+  const out = new ImageData(size.width, size.height);
+  // Only the part of the drawing on the picture.
+  const left = Math.max(0, at.x);
+  const right = Math.min(size.width, at.x + drawn.width);
+  const top = Math.max(0, at.y);
+  const bottom = Math.min(size.height, at.y + drawn.height);
+  for (let y = top; right > left && y < bottom; y++) {
+    const from = ((y - at.y) * drawn.width + (left - at.x)) * 4;
+    out.data.set(
+      drawn.data.subarray(from, from + (right - left) * 4),
+      (y * size.width + left) * 4,
+    );
+  }
+  return out;
 }

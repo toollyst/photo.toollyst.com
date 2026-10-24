@@ -2,6 +2,7 @@ import { measuredInUnits, zoneSpans } from '@photo/doc';
 import { type AreaMeasure, areaMeasure } from '@photo/engine';
 
 import { documentPixels, usePhotoStore } from '../../../entities/photo';
+import { pixelFileData } from '../../../shared/lib/pixel-file';
 import { selectionMask } from './area';
 
 /**
@@ -16,14 +17,7 @@ export async function measureSelection(
   const report = await selectionMask(photoId);
   const photo = usePhotoStore.getState().photos[photoId];
   if (!report || !photo) return null;
-  const bitmap = await createImageBitmap(report.blob);
-  const { width, height } = bitmap;
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('No 2D canvas to measure on.');
-  context.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  const drawn = context.getImageData(0, 0, width, height).data;
+  const { width, height, data: drawn } = await pixelFileData(report.blob);
   const alpha = new Uint8Array(width * height);
   for (let p = 0; p < alpha.length; p++) alpha[p] = drawn[p * 4 + 3];
   // The picture as it shows, export settings left out, at the mask's size.

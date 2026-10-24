@@ -115,9 +115,10 @@ export function BeginnerStage({
         >
           {/*
            * The whole name, wrapped within the photo's width; past the
-           * room over the photo (three lines, two on a phone) it scrolls.
+           * room over the photo (three lines, two on a phone) it scrolls,
+           * with a thin scrollbar that says there is more.
            */}
-          <p className="absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[45px] flex-wrap items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-none max-sm:max-h-[30px]">
+          <p className="absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[3lh] flex-wrap items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent max-sm:max-h-[2lh]">
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {photo.name}
             </span>

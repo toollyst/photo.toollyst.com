@@ -7,24 +7,24 @@
 import {
   type DocumentPlace,
   type FileStore,
-  type GeneratorModel,
-  type ImageGenerator,
   openedFilesQueue,
   type Platform,
   type Settings,
 } from '@photo/platform';
 
-import type { DesktopBridge, DesktopGenerator } from './bridge';
+import type { DesktopBridge } from './bridge';
 import { createDesktopLocalFonts } from './local-fonts';
+import { createDesktopMachine } from './machine';
 
 export type {
   DesktopBridge,
   DesktopFiles,
-  DesktopGenerator,
+  DesktopMachine,
   DesktopPhotos,
   DiskPhoto,
   OpenedFile,
 } from './bridge';
+export { createDesktopMachine };
 
 /**
  * Settings in the window's localStorage, as on the web: the boot scripts read
@@ -37,61 +37,6 @@ function createDesktopSettings(): Settings {
     remove: (key) => localStorage.removeItem(key),
   };
 }
-
-/**
- * The generator in the app's main process: each call a task of its own,
- * its progress heard back and its stop sent over.
- */
-export function createDesktopImageGenerator(
-  generator: () => DesktopGenerator,
-): ImageGenerator {
-  let next = 0;
-  const listeners = new Map<number, (done: number, total: number) => void>();
-  // Heard once, for as long as the window is open.
-  let listening = false;
-  const task = async <T>(
-    onProgress: ((done: number, total: number) => void) | undefined,
-    signal: AbortSignal | undefined,
-    run: (task: number) => Promise<T>,
-  ): Promise<T> => {
-    if (signal?.aborted) throw new Error('Stopped.');
-    if (!listening) {
-      listening = true;
-      generator().onProgress((id, done, total) =>
-        listeners.get(id)?.(done, total),
-      );
-    }
-    const id = ++next;
-    if (onProgress) listeners.set(id, onProgress);
-    const stop = () => generator().cancel(id);
-    signal?.addEventListener('abort', stop);
-    try {
-      return await run(id);
-    } finally {
-      listeners.delete(id);
-      signal?.removeEventListener('abort', stop);
-    }
-  };
-  return {
-    isKept: (model) => generator().isKept(plain(model)),
-    download: (model, onProgress, signal) =>
-      task(onProgress, signal, (id) => generator().download(id, plain(model))),
-    remove: (model) => generator().remove(plain(model)),
-    generate: (request, onProgress, signal) =>
-      task(onProgress, signal, (id) =>
-        generator().generate(id, { ...request, model: plain(request.model) }),
-      ),
-    status: () => generator().status(),
-    keepFor: (ms) => generator().keepFor(ms),
-    stop: () => generator().stop(),
-  };
-}
-
-/** A model as it crosses to the app: its id only (the app pins its files). */
-const plain = (model: GeneratorModel): GeneratorModel => ({
-  id: model.id,
-  files: [],
-});
 
 const bytes = async (data: Blob | string) =>
   typeof data === 'string' ? data : new Uint8Array(await data.arrayBuffer());
@@ -226,8 +171,8 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     windowCapture: {
       capture: (longestSide) => bridge().captureWindow(longestSide),
     },
+    machine: createDesktopMachine(() => bridge().machine),
     fonts: createDesktopLocalFonts(),
-    generator: createDesktopImageGenerator(() => bridge().generator),
     agents: {
       endpoint: () => bridge().agents.endpoint(),
       agents: () => bridge().agents.agents(),

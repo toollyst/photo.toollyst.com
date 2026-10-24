@@ -1,5 +1,5 @@
 import { prop } from '../../schema';
-import { BLEND_MODES, defineLayer } from '../define';
+import { CANVAS_BLEND_MODES, defineLayer } from '../define';
 import {
   gradientTypeProp,
   noiseGradientProps,
@@ -90,7 +90,7 @@ export const gradient = defineLayer({
       label: 'Mix',
       hint: 'How the gradient mixes with the photo. Screen lightens, multiply darkens.',
       default: 'screen',
-      options: BLEND_MODES,
+      options: CANVAS_BLEND_MODES,
     }),
   },
 });

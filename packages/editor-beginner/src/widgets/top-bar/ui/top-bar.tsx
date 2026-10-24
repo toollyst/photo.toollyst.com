@@ -41,9 +41,9 @@ type TopBarProps = {
  * The editor's top bar: the studio's name (back Home), the photo's name in
  * the middle, how fresh the last edit is, Export, Send feedback and
  * Settings. The name is whole: centred while the sides leave room, else
- * between them, wrapped, and scrolled when it outgrows the bar. Taller for
- * a finger; on a phone, only the studio's mark, Export and the icons (the
- * photo's name is over the photo).
+ * between them, wrapped, and scrolled (a thin scrollbar says so) when it
+ * outgrows the bar. Taller for a finger; on a phone, only the studio's
+ * mark, Export and the icons (the photo's name is over the photo).
  */
 export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
   const t = useT();
@@ -72,12 +72,13 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
         className="flex shrink-0 items-center gap-[9px] justify-self-start rounded-md font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
       >
         <AiMark />
-        <span className="max-sm:hidden">{appConfig.name}</span>
+        {/* On a phone the mark alone shows; it is still named the studio. */}
+        <span className="max-sm:sr-only">{appConfig.name}</span>
       </button>
       {/* A name people give wraps anywhere and is never cut. */}
       <h1
         title={photo?.name}
-        className="m-0 max-h-full min-w-0 overflow-y-auto text-center leading-4 font-normal [overflow-wrap:anywhere] scrollbar-none max-sm:hidden"
+        className="m-0 max-h-full min-w-0 overflow-y-auto text-center leading-snug font-normal [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent max-sm:hidden"
       >
         {photo?.name}
       </h1>

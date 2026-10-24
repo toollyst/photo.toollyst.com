@@ -128,6 +128,8 @@ export type ExportedFile = {
   /** Base64, without a data: prefix. */
   data: string;
   bytes: number;
+  /** What drew pixels left out of the file (a project's, from files not found). */
+  missing?: string[];
 };
 
 /** The largest file handed back in a result, in bytes. */
@@ -339,6 +341,9 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
                 name: file.name,
                 mimeType: file.mimeType,
                 bytes: file.bytes,
+                ...(file.missing?.length
+                  ? { missingPixels: file.missing }
+                  : {}),
               }),
             },
           ],

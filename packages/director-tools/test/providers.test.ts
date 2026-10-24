@@ -341,8 +341,15 @@ describe('editing as a proposal', () => {
       layerId: null,
     });
     expect(look.result.isError).toBeFalsy();
-    // The table is named, never spelled out.
+    // The table is named, never spelled out; it goes to the window with
+    // the edit, as the asset the step names (RT-97).
     expect(look.text.length).toBeLessThan(600);
+    const lutStep = window.committed
+      .get('beach.jpg')
+      ?.steps.find((step) => step.toolId === 'layer:lut');
+    const asset = (lutStep?.values.lut as { asset?: string } | undefined)
+      ?.asset;
+    expect(asset && window.assets.get(asset)).toBeInstanceOf(Blob);
     const read = (await call('get_photo', { photoId: null, detail: 'layers' }))
       .text;
     expect(read).toContain('"lut":{"name":"Same"}');

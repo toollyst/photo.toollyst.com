@@ -29,7 +29,8 @@ fn pixel(color: vec4f) -> vec4f {
   if (values.whites != 0.0 || values.blacks != 0.0) {
     let l = luma_of(rgb);
     let t = clamp(l, 0.0, 1.0);
-    let shift = values.whites * 0.3 * t * t * t + values.blacks * 0.3 * pow(1.0 - t, 3.0);
+    let u = 1.0 - t;
+    let shift = values.whites * 0.3 * t * t * t + values.blacks * 0.3 * u * u * u;
     // Scale bright pixels to keep their color; shift dark ones evenly so
     // their noise isn't multiplied. Both move brightness by shift.
     let scaled = select(0.0, min(1.0, l * 255.0 / 64.0), l > 0.0);

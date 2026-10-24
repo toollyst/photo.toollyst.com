@@ -6,7 +6,7 @@ export const editorShell: Messages = {
   'this browser': '이 브라우저',
   'This browser': '이 브라우저',
   'this tab': '이 탭',
-  'The file is over 40 MB.': '파일이 40 MB를 넘습니다.',
+  'The file is over 1 GB.': '파일이 1 GB를 넘습니다.',
 
   // The studio (release 1).
   Home: '홈',
@@ -265,35 +265,5 @@ export const editorShell: Messages = {
   'Select what is near or far': '가까운 곳이나 먼 곳 선택',
   'Who is who': '같은 사람 찾기',
   'Find the same person across your photos': '여러 사진에서 같은 사람 찾기',
-  Generate: '생성',
-  'Make or change part of a picture from words':
-    '말로 그림의 일부를 만들거나 바꾸기',
-  'Generating…': '생성하는 중…',
-  'Generating… {percent}%': '생성하는 중… {percent}%',
-  'Couldn’t generate': '생성하지 못했습니다',
   'The model stopped. Try again.': '모델이 멈췄습니다. 다시 해 보세요.',
-  'Generating needs the desktop app': '생성은 데스크톱 앱에서만 됩니다',
-  'Download the Generate model first': '먼저 생성 모델을 받으세요',
-  'Nothing to fill': '채울 곳이 없습니다',
-  'The canvas doesn’t grow': '캔버스가 커지지 않습니다',
-  'No subject found': '피사체를 찾지 못했습니다',
-  'It is about 5 GB. Get it in Settings › On this device.':
-    '약 5 GB입니다. 설정 › 이 기기에서 받으세요.',
-  Generator: '생성기',
-  Stop: '끄기',
-  'Ready: the next picture starts at once':
-    '준비됨: 다음 그림을 바로 시작합니다',
-  'Off: it starts with the next picture': '꺼짐: 다음 그림을 만들 때 켜집니다',
-  'Stop the generator': '생성기 끄기',
-  'Keep ready after a picture': '그림을 만든 뒤 준비해 둘 시간',
-  'Until it is done': '끝나면 바로 끔',
-  '1 minute': '1분',
-  '5 minutes': '5분',
-  '15 minutes': '15분',
-  '1 hour': '1시간',
-  'While it is ready it holds the model in memory, and other programs on this computer can reach it. Nothing leaves the computer.':
-    '준비된 동안에는 모델이 메모리에 있고, 이 컴퓨터의 다른 프로그램도 생성기에 닿을 수 있습니다. 컴퓨터 밖으로 나가는 것은 없습니다.',
-  'The generator stays ready for {time}': '생성기를 {time} 동안 준비해 둡니다',
-  'Other programs on this computer can reach it while it is ready.':
-    '준비된 동안에는 이 컴퓨터의 다른 프로그램도 생성기에 닿을 수 있습니다.',
 };

@@ -20,6 +20,7 @@ import {
   layerFrame,
   type Photo,
   photoPorts,
+  toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
@@ -110,6 +111,7 @@ async function combineWith(
     return false;
   }
   const outcome = commitFlow(photoId, flow);
+  if (toldChanged(outcome)) return false;
   if (!outcome.done) {
     toast.add({
       title: translate('Nothing would be left of the shapes'),

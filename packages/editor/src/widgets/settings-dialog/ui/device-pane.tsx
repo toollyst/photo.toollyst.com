@@ -21,7 +21,6 @@ import {
   useModelDownloads,
 } from '../../../shared/models';
 import { SettingsRow } from '../../../shared/settings';
-import { GeneratorGroup } from './generator-group';
 
 /** Runs a model action; a failure is said, not thrown. */
 async function run(action: () => Promise<void>) {
@@ -148,7 +147,7 @@ function ModelAction({
 /**
  * On this device: the models the app runs here, each to download, cancel,
  * update or remove, what it does, its name, license and size, and how much
- * room they take; and the picture generator's server, where the app has one.
+ * room they take.
  */
 export function DevicePane() {
   const t = useT();
@@ -241,7 +240,6 @@ export function DevicePane() {
           </li>
         ))}
       </ul>
-      <GeneratorGroup />
     </>
   );
 }

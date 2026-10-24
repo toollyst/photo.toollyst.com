@@ -38,6 +38,13 @@ export const editorHome: Messages = {
   '{name} was saved again since you edited it. Your layers are on it as it is now.':
     '편집한 뒤 {name}이 다시 저장되었습니다. 레이어를 지금의 사진 위에 올렸습니다.',
   'Its settings are damaged.': '설정이 손상되었습니다.',
+  // A library file that doesn't read (entities/work).
+  'Your collections couldn’t be read': '모음을 읽지 못했습니다',
+  'Your stacks couldn’t be read': '스택을 읽지 못했습니다',
+  'Your Keyword List couldn’t be read': '키워드 목록을 읽지 못했습니다',
+  'Your people couldn’t be read': '인물 정보를 읽지 못했습니다',
+  'The file was kept as {name} in the library folder, and a new one starts.':
+    '기존 파일은 library 폴더에 {name}(으)로 남겨 두고 새로 시작합니다.',
   'Pick the photo again': '사진 다시 고르기',
   '{name} isn’t where it was. Pick it again, and your layers go back on it.':
     '{name}이 있던 자리에 없습니다. 다시 고르면 레이어가 그 위에 돌아갑니다.',
@@ -89,11 +96,14 @@ export const editorHome: Messages = {
   // Home (widgets/home-screen).
   'What are we making?': '무엇을 만들까요?',
   Recent: '최근',
-  'Edited with {agent} · {when}': '{agent}로 편집 · {when}',
+  'Edited with {agent} · {when}': '편집: {agent} · {when}',
   '{name}, {when}': '{name}, {when}',
   'Remove from Recent': '최근에서 지우기',
-  'Removed {name} from Recent': '{name}을 최근에서 지웠습니다',
-  'Couldn’t remove {name} from Recent': '{name}을 최근에서 지우지 못했습니다',
+  // No particle after {name}: a name ends in any letter, Hangul or Latin.
+  'Removed {name} from Recent': '{name}: 최근에서 지웠습니다',
+  'Couldn’t remove {name} from Recent': '{name}: 최근에서 지우지 못했습니다',
+  'A collection or this device’s link to its file may still mention it.':
+    '모음이나 이 기기의 파일 연결에 아직 남아 있을 수 있습니다.',
   'Nothing here yet': '아직 아무것도 없습니다',
   'Open a photo or start a new canvas above.':
     '위에서 사진을 열거나 새 캔버스를 시작하세요.',

@@ -26,9 +26,11 @@ import { markForgotten, resetWorkSync, saveOpenWorks } from './sync';
  * Takes a work off this device: its settings, assets and thumbnail, and the
  * device's references to its photo and files, unless another work refers to
  * them (the files themselves stay where they are). Closes it first when it
- * is open.
+ * is open. Throws when the work itself can't be removed: then it stays in
+ * Recent. Once it is gone, resolves to whether the rest went too: false when
+ * its collections, its stack or the references couldn't be tidied after it.
  */
-export async function forgetWork(id: string) {
+export async function forgetWork(id: string): Promise<boolean> {
   markForgotten(id);
   if (usePhotoStore.getState().photos[id]) {
     usePhotoStore.getState().removePhoto(id);
@@ -36,22 +38,36 @@ export async function forgetWork(id: string) {
   const record = await readWorkRecordOf(id);
   await removeWorkFiles(id);
   dropWork(id);
-  await leaveCollections([id]);
-  if (record) await forgetUnusedRefs(workRefs(record));
+  try {
+    const left = await leaveCollections([id]);
+    if (record) await forgetUnusedRefs(workRefs(record));
+    return left;
+  } catch {
+    // The device failed us after the work went: it is gone all the same.
+    return false;
+  }
 }
 
-/** Forgotten works leave the collections and the stack they were in. */
-async function leaveCollections(ids: string[]) {
+/**
+ * Forgotten works leave the collections and the stack they were in;
+ * whether they did. Throws when the device can't read them.
+ */
+async function leaveCollections(ids: string[]): Promise<boolean> {
+  let saved = true;
+  const failed = () => {
+    saved = false;
+  };
   const collections = await loadCollections();
   const next = withoutWorks(collections, ids);
   if (next.some((each, i) => each !== collections[i])) {
-    await saveCollections(next).catch(() => undefined);
+    await saveCollections(next).catch(failed);
   }
   const stacks = await loadStacks();
   const left = leaveStacks(stacks, ids);
   if (JSON.stringify(left) !== JSON.stringify(stacks)) {
-    await saveStacks(left).catch(() => undefined);
+    await saveStacks(left).catch(failed);
   }
+  return saved;
 }
 
 /**

@@ -43,7 +43,6 @@ import { fill } from './fill/spec';
 import { filter } from './filter/spec';
 import { framing } from './framing/spec';
 import { gallery } from './gallery/spec';
-import { generated } from './generated/spec';
 import { glitch } from './glitch/spec';
 import { gradient } from './gradient/spec';
 import { gradientMap } from './gradient-map/spec';
@@ -227,7 +226,6 @@ export const layerSpecs = {
   instance,
   symbols,
   bitmap,
-  generated,
   video,
   path,
   shape,

@@ -80,7 +80,7 @@ export function cutToDrawn(bitmap: ImageBitmap, least = 0) {
   return { canvas: cut, context: cutContext, box, frame };
 }
 
-/** `cutToDrawn` as a PNG (baked layers, an SVG's see-through pictures). */
+/** `cutToDrawn` as a PNG (an SVG's see-through pictures). */
 export async function cropToDrawn(
   bitmap: ImageBitmap,
   least = 0,

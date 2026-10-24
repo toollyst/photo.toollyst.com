@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { type PathData, pathExtent } from '../../src/core/vector-path';
-import { recolorFunction } from '../../src/svg/import/filter';
+import { svgFilterFloats } from '../../src/filters/svg-filter';
+import { recolorFunction, recolorMarkup } from '../../src/svg/import/filter';
 import { parsePathData, parseTransform } from '../../src/svg/import/geometry';
 import {
   MAX_SVG_ITEMS,
@@ -11,6 +12,7 @@ import {
 } from '../../src/svg/import/read';
 import { parseColor, parseStyleSheet } from '../../src/svg/import/style';
 import { parseXml } from '../../src/svg/import/xml';
+import { fastestOf, tenfoldBound } from '../../testing/timing';
 import { flatten } from '../core/flatten';
 
 /** A logo as drawing programs write one: a doctype, a style sheet, groups, transforms. */
@@ -667,6 +669,47 @@ describe('filters', () => {
     expect(alpha.part.filter?.svg?.markup).toContain('feFuncA');
   });
 
+  it('writes a chain of color steps as an SVG filter that does what they do', () => {
+    const { part } = only(`<svg width="100" height="100">
+      <filter id="c">
+        <feColorMatrix type="saturate" values="0.3"/>
+        <feComponentTransfer color-interpolation-filters="sRGB">
+          <feFuncR type="discrete" tableValues="0 0.4 1"/>
+          <feFuncG type="gamma" amplitude="1.2" exponent="0.7" offset="-0.05"/>
+          <feFuncB type="table" tableValues="0.1 0.9 0.2"/>
+        </feComponentTransfer>
+        <feComponentTransfer><feFuncG type="linear" slope="0.8" intercept="0.1"/></feComponentTransfer>
+      </filter>
+      <rect width="50" height="50" filter="url(#c)"/>
+    </svg>`);
+    const steps = part?.filter?.recolor ?? [];
+    expect(steps).toHaveLength(3);
+    const n = 17 ** 3;
+    const source = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      source.set([(i % 17) / 16, (Math.floor(i / 17) % 17) / 16], i * 4);
+      source[i * 4 + 2] = Math.floor(i / 289) / 16;
+      source[i * 4 + 3] = 1;
+    }
+    const done = svgFilterFloats(source, n, 1, recolorMarkup(steps), {
+      scale: 1,
+    });
+    if (!done) throw new Error('no filter');
+    const recolor = recolorFunction(steps);
+    let most = 0;
+    for (let i = 0; i < n; i++) {
+      const meant = recolor(
+        source[i * 4],
+        source[i * 4 + 1],
+        source[i * 4 + 2],
+      );
+      for (let c = 0; c < 3; c++) {
+        most = Math.max(most, Math.abs(done[i * 4 + c] - meant[c]));
+      }
+    }
+    expect(most).toBeLessThan(1e-5);
+  });
+
   it('reads a shadow’s spread and a fill of one color', () => {
     const { drawing } = only(`<svg width="100" height="100">
       <filter id="f" color-interpolation-filters="sRGB">
@@ -752,11 +795,57 @@ describe('a drawing that uses itself over and over', () => {
 
   it('stops at its budget and says what it left out', () => {
     const start = performance.now();
-    const drawing = readSvg(fanOut(10));
+    const drawing = readSvg(fanOut(10), { maxItems: 400 });
     expect(performance.now() - start).toBeLessThan(2000);
+    expect(drawing.groups.flatMap((group) => group.items)).toHaveLength(400);
+    expect(drawing.skipped.length).toBeGreaterThan(0);
+  });
+
+  it('reads no more than the 30,000 shapes a drawing may hold', {
+    timeout: 300_000,
+  }, () => {
+    // Read once each, as long as a drawing of that many takes (`a drawing
+    // of Illustrator's 30,000 layers`), not the ten billion it asks for.
+    const drawing = readSvg(fanOut(10));
     expect(
       drawing.groups.flatMap((group) => group.items).length,
     ).toBeLessThanOrEqual(MAX_SVG_ITEMS);
     expect(drawing.skipped.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a drawing of Illustrator’s 30,000 layers', () => {
+  /** `n` shapes, rectangles and paths, fifty to a group. */
+  const shapes = (n: number) => {
+    const parts: string[] = [];
+    for (let g = 0; g < n / 50; g++) {
+      parts.push(`<g id="g${g}">`);
+      for (let i = 0; i < 50; i++) {
+        const k = g * 50 + i;
+        const x = (k % 200) * 5;
+        const y = (Math.floor(k / 200) % 150) * 5;
+        parts.push(
+          k % 2
+            ? `<rect x="${x}" y="${y}" width="4" height="4" fill="#f00"/>`
+            : `<path d="M${x} ${y}l4 0l-2 4z" fill="#f80"/>`,
+        );
+      }
+      parts.push('</g>');
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="750">${parts.join('')}</svg>`;
+  };
+  it('comes in whole, in time that grows as the shapes do', {
+    timeout: 300_000,
+  }, async () => {
+    expect(MAX_SVG_ITEMS).toBeGreaterThanOrEqual(30_000);
+    const large = shapes(30_000);
+    const drawing = readSvg(large);
+    expect(drawing.groups.flatMap((group) => group.items)).toHaveLength(30_000);
+    expect(drawing.skipped).toEqual([]);
+    const small = shapes(3_000);
+    // Ten times the shapes: about ten times as long, never a hundred.
+    expect(await fastestOf(() => readSvg(large))).toBeLessThan(
+      tenfoldBound(await fastestOf(() => readSvg(small))),
+    );
   });
 });

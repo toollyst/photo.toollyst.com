@@ -6,6 +6,7 @@ import {
   type FormValues,
   fieldSpec,
   MASK_PROPS,
+  sameData,
   stableStringify,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -64,10 +65,22 @@ export type Edit<Result = undefined> = {
   /** Edits with the same key close together merge into one undo entry. */
   key?: string;
   /**
+   * With `key`: merges into the last undo entry of that key however long
+   * ago it was made (a script's edits, one undo per part of a run). Any
+   * other entry in between still keeps them apart.
+   */
+  mergeAnyTime?: true;
+  /**
    * A value still being dragged or typed: shown on the next frame (as a
    * preview on large photos) and computed in full once it stops.
    */
   live?: boolean;
+  /**
+   * Files its steps name that it made itself (a color table worked out
+   * from a filter), by asset id: whoever holds the document keeps them
+   * before it applies the edit.
+   */
+  assets?: Record<string, Blob>;
   /** What the caller wanted to know, e.g. the id of the step added. */
   result: Result;
   /**
@@ -251,9 +264,7 @@ export const sameArea = (
 export const sameSteps = (
   a: Pick<PhotoDocument, 'steps' | 'groups'>,
   b: Pick<PhotoDocument, 'steps' | 'groups'>,
-) =>
-  stableStringify(a.steps) === stableStringify(b.steps) &&
-  stableStringify(a.groups) === stableStringify(b.groups);
+) => sameData(a.steps, b.steps) && sameData(a.groups, b.groups);
 
 /**
  * Moves an insert position out of the middle of a group, to the group's end

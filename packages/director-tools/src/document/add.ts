@@ -238,7 +238,7 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
               horizontal: z.number().min(0).max(100).optional(),
               vertical: z.number().min(0).max(100).optional(),
               seed: z.number().int().optional(),
-              ids: z.array(z.string().min(1)).min(1).max(100).optional(),
+              ids: z.array(z.string().min(1)).min(1).optional(),
             })
             .nullish()
             .describe(

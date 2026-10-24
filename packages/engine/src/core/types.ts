@@ -298,10 +298,11 @@ export type CurveChannel = 'rgb' | 'red' | 'green' | 'blue';
 export type Curve = Record<CurveChannel, number[]>;
 
 /**
- * A color lookup table loaded from a file: its name and the table on the
- * stored grid as base64 (`core/lut.ts`). Empty `data` is no table.
+ * A color lookup table loaded from a file: its name and the asset that
+ * holds the table, the file's own grid in floats (`core/lut.ts`'s
+ * `lutAsset`). An empty `asset` is no table.
  */
-export type Lut = { name: string; data: string };
+export type Lut = { name: string; asset: string };
 
 /**
  * One overlay on the canvas: an engine layer kind with its full set of props.

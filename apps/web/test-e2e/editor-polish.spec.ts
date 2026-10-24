@@ -14,7 +14,12 @@ import {
   test,
   ui,
 } from './fixtures';
-import { faintTextContrasts, homeWithRecent, LONG_HANGUL } from './polish';
+import {
+  faintTextContrasts,
+  homeWithRecent,
+  LONG_HANGUL,
+  nameReach,
+} from './polish';
 
 /*
  * The editor and Home, held to the UI rules (AGENTS.md › UI/UX 원칙) where a
@@ -59,9 +64,10 @@ test('RT-63: a slow layer says what it is doing on the canvas, without moving an
     { photoId: null, toolId: 'layer:cutout', values: null, layerId: null },
     'auto',
   );
+  // The slow part is the runtime arriving: what the canvas says meanwhile.
   const status = editor
     .getByRole('status')
-    .filter({ hasText: 'Finding the subject…' });
+    .filter({ hasText: 'Loading the background remover…' });
   await expect(status).toBeVisible();
   // Over the photo, not in its flow: the photo stays where it was.
   expect(await boxOf(stage)).toEqual(before);
@@ -177,6 +183,13 @@ test('RT-85: a long Hangul name is whole on the top bar and over the photo, at t
     if (!(await neighbour.isVisible())) continue;
     expect(overlaps(name, await boxOf(neighbour))).toBe(false);
   }
+  // Whole, or behind a scrollbar that says there is more.
+  expect(await nameReach(title)).toBeNull();
+  expect(
+    await nameReach(
+      stage.locator('p').filter({ has: page.getByText(LONG_HANGUL) }),
+    ),
+  ).toBeNull();
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'a long Hangul name');
 });
@@ -188,19 +201,11 @@ test('RT-92: a long name on Home’s shortest card is never cut', async ({
   const card = await homeWithRecent(page, LONG_NAME);
   await card.hover();
   await settle(page);
-  const cut = await card.evaluate((button) => {
-    const caption = [
-      ...button.querySelectorAll(':scope > span[aria-hidden]'),
-    ].find((span) => span.textContent?.includes('IMG2026'));
-    if (!caption) return 'no caption';
-    const box = button.getBoundingClientRect();
-    const own = caption.getBoundingClientRect();
-    const scrolls = /auto|scroll/.test(getComputedStyle(caption).overflowY);
-    return own.top >= box.top - 0.5 || scrolls
-      ? null
-      : `${Math.round(box.top - own.top)}px over the card`;
+  // Its name and when, whole or behind a scrollbar that says there is more.
+  const caption = card.locator(':scope > span[aria-hidden]').filter({
+    hasText: 'IMG2026',
   });
-  expect(cut).toBeNull();
+  expect(await nameReach(caption)).toBeNull();
 });
 
 test('RT-66: Remove from Recent says it is done', async ({ page }) => {

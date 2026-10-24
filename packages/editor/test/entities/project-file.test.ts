@@ -6,6 +6,7 @@ import {
   snapshotLayers,
   takeSnapshot,
 } from '@photo/doc';
+import { FLOAT_TIFF_TYPE, readFloatTiff, writeFloatTiff } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -183,7 +184,7 @@ describe('project files', () => {
       groups: before.groups,
     });
     expect([...read.assets.keys()].sort()).toEqual(['asset-1', 'asset-2']);
-    // A file from before them: nothing said, no snapshots.
+    // Nothing said, no snapshots: the file leaves both out.
     const plain = await unpackProject(await packProject(project()));
     expect(plain.info).toEqual(NO_INFO);
     expect(plain.snapshots).toEqual([]);
@@ -208,7 +209,7 @@ describe('project files', () => {
     ]);
   });
 
-  it('refuse a newer layout, other zips and missing pixels', async () => {
+  it('refuse another layout or version, and other zips', async () => {
     const files = await readZip(await packProject(project()));
     const manifest = JSON.parse(
       (await files.get('project.json')?.text()) ?? '',
@@ -229,6 +230,19 @@ describe('project files', () => {
       ),
     ).rejects.toThrow(/newer version/);
     await expect(
+      unpackProject(
+        await repack({ ...manifest, version: PROJECT_VERSION - 1 }),
+      ),
+    ).rejects.toThrow(/earlier version/);
+    await expect(
+      unpackProject(
+        await repack({
+          ...manifest,
+          document: { ...manifest.document, version: DOCUMENT_VERSION - 1 },
+        }),
+      ),
+    ).rejects.toThrow(/earlier version/);
+    await expect(
       unpackProject(await repack(manifest, 'assets/asset-1.png')),
     ).rejects.toThrow(/damaged/);
     await expect(
@@ -236,8 +250,38 @@ describe('project files', () => {
         await createZip([{ name: 'a.txt', blob: new Blob(['a']) }]),
       ),
     ).rejects.toThrow(/not a project file/);
+  });
+
+  it('keep the pixels the app made as their float TIFF, byte for byte (RT-129)', async () => {
+    const data = Float32Array.of(0.25, -0.5, 2, 1, Number.NaN, -0, 1e-40, 0.5);
+    const tiff = await writeFloatTiff({ width: 2, height: 1, data });
+    // A work's files keep no type: the bytes say what it is.
+    const untyped = new Blob([tiff]);
+    const packed = await packProject({
+      ...project(),
+      assets: new Map([['asset-1', untyped]]),
+    });
+    const files = await readZip(packed);
+    expect([...files.keys()]).toContain('assets/asset-1.tif');
+    expect(
+      new Uint8Array(
+        (await files.get('assets/asset-1.tif')?.arrayBuffer()) ?? [],
+      ),
+    ).toEqual(new Uint8Array(await tiff.arrayBuffer()));
+    const read = await unpackProject(packed);
+    const asset = read.assets.get('asset-1');
+    expect(asset?.type).toBe(FLOAT_TIFF_TYPE);
+    const back = await readFloatTiff(asset as Blob);
+    expect(new Uint32Array(back.data.buffer)).toEqual(
+      new Uint32Array(data.buffer),
+    );
+  });
+
+  it('pack what pixels there are when some aren’t here (RT-74)', async () => {
     const missing = { ...project(), assets: new Map() };
-    await expect(packProject(missing)).rejects.toThrow(/missing/);
+    const read = await unpackProject(await packProject(missing));
+    expect(read.document).toEqual(DOCUMENT);
+    expect([...read.assets.keys()]).toEqual([]);
   });
 
   it('are named for the photo and known by their name', () => {
@@ -245,5 +289,20 @@ describe('project files', () => {
     expect(projectName('notes')).toBe('notes.toollyst');
     expect(isProjectFile(new File([''], 'Trip.TOOLLYST'))).toBe(true);
     expect(isProjectFile(new File([''], 'trip.zip'))).toBe(false);
+  });
+});
+
+describe('the disk a project needs (RT-130)', () => {
+  it('opens when what it unpacks fits the room on the disk', async () => {
+    const file = await packProject(project());
+    const read = await unpackProject(file, 1024 ** 2);
+    expect(read.document).toEqual(DOCUMENT);
+  });
+
+  it('says there isn’t room, before unpacking, when it would not fit', async () => {
+    const file = await packProject(project());
+    await expect(unpackProject(file, 10)).rejects.toThrow(
+      'There isn’t room on the disk to open this project.',
+    );
   });
 });

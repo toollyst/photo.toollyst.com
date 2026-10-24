@@ -8,12 +8,14 @@ import {
   proofLut,
   resolveColor,
 } from '../../src/color/settings';
-import { decodeLut } from '../../src/core/lut';
+import type { LutTable } from '../../src/core/lut';
 
-/** A stored table's color at a grid point (17 per axis, red fastest). */
-const at = (lut: Uint8Array, r: number, g: number, b: number) => {
+/** A table's color at a grid point (17 per axis, red fastest), in levels. */
+const at = (lut: LutTable, r: number, g: number, b: number) => {
   const i = ((b * 17 + g) * 17 + r) * 3;
-  return [lut[i], lut[i + 1], lut[i + 2]];
+  return [lut.data[i], lut.data[i + 1], lut.data[i + 2]].map((v) =>
+    Math.round(v * 255),
+  );
 };
 
 describe('color settings', () => {
@@ -54,7 +56,8 @@ describe('color settings', () => {
     expect(at(lut, 0, 0, 16)).toEqual([128, 128, 128]);
     expect(at(lut, 8, 8, 8)).toEqual([128, 128, 128]); // the gray itself
     expect(at(lut, 12, 10, 9)).toEqual([191, 159, 143]);
-    expect(decodeLut('nonsense')).toBeNull();
+    // Floats, as every table is kept (RT-97).
+    expect(lut.data).toBeInstanceOf(Float32Array);
   });
 
   test('a color has its ink, as the Info panel says it', () => {

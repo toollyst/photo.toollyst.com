@@ -1,4 +1,4 @@
-import { type KeptFile, keptItem } from '@photo/engine/testing';
+import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import { callTool, expect, stubFaceModel, test } from '../fixtures';
@@ -8,6 +8,7 @@ import {
   call,
   colorsAt,
   decode,
+  keepModels,
   near,
   newCanvas,
   setValues,
@@ -30,35 +31,6 @@ const WHITE = [255, 255, 255];
 const RED = [255, 0, 0];
 const GREEN = [0, 255, 0];
 const BLUE = [0, 0, 255];
-
-/**
- * Puts model files where the editor keeps models (OPFS), as a past
- * download left them: zeros the right size, the model's id at the start
- * for the stand-in runtime. (As the fixtures' own, for these items.)
- */
-async function keepModels(page: Page, files: KeptFile[]) {
-  await page.addInitScript((files) => {
-    void (async () => {
-      for (const { path, bytes, model } of files) {
-        let folder = await navigator.storage.getDirectory();
-        for (const name of path.slice(0, -1)) {
-          folder = await folder.getDirectoryHandle(name, { create: true });
-        }
-        const file = await folder.getFileHandle(path[path.length - 1], {
-          create: true,
-        });
-        const writable = await file.createWritable();
-        await writable.truncate(bytes);
-        await writable.write({
-          type: 'write',
-          position: 0,
-          data: new TextEncoder().encode(model),
-        });
-        await writable.close();
-      }
-    })();
-  }, files);
-}
 
 /**
  * A stand-in for ONNX Runtime Web with the sky, depth and object models:

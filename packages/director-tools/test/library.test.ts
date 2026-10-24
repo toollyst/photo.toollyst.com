@@ -406,6 +406,36 @@ describe('snapshots', () => {
     ]);
   }, 60_000);
 
+  test('suggesting changes never renames or removes one: that is for direct changes (RT-119)', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'propose');
+    const taken = await call('snapshots', {
+      photoId: null,
+      action: 'take',
+      snapshotId: null,
+      name: 'Kept',
+    });
+    const snapshotId = String(taken.data.snapshotId);
+    for (const action of ['rename', 'remove']) {
+      const refused = await call('snapshots', {
+        photoId: null,
+        action,
+        snapshotId,
+        name: 'Other',
+      });
+      expect(refused.result.isError).toBe(true);
+    }
+    const listed = await call('snapshots', {
+      photoId: null,
+      action: 'list',
+      snapshotId: null,
+      name: null,
+    });
+    expect(listed.data.snapshots).toEqual([
+      expect.objectContaining({ snapshotId, name: 'Kept' }),
+    ]);
+  });
+
   test('paint is the History Brush: a snapshot painted back on a layer on top', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window, 'auto');

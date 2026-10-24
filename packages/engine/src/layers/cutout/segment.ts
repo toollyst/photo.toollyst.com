@@ -1,15 +1,9 @@
 import { FULL_RECT } from '../../core/geometry';
-import { modelView } from '../../core/model-view';
-import {
-  closerLook,
-  lookAgainAt,
-  type SubjectGrid,
-  subjectBox,
-} from '../../core/subject';
+import { type SubjectGrid, seeSubject } from '../../core/subject';
 import type { Rect } from '../../core/types';
 import { BIREFNET_LITE, U2NETP } from '../../models/catalog';
 import { createCanvas } from '../../render/canvas';
-import { imagenetPlanes, viewCanvas } from '../../render/model-input';
+import { imagenetPlanes } from '../../render/model-input';
 import { onnxSession } from '../../render/onnx';
 import type { RenderContext } from '../define';
 
@@ -21,7 +15,8 @@ import type { RenderContext } from '../define';
  * on photos squeezed to their square, so they see the photo whole, but a
  * long one (a tall canvas) only in a view widened round it (`modelView`,
  * STRETCH), never squeezed into a strip; then again closer round the
- * subject when they saw it small.
+ * subject when they saw it small, in tiles while their cells there are
+ * still coarser than about a pixel (`seeSubject`).
  */
 
 /** How each cutout model sees the photo: its input size, and what it gives back. */
@@ -58,12 +53,11 @@ async function subjectMask(
   const { size } = run;
   status('Finding the subject…');
   const count = size * size;
-  /** The model's look at `view` of `source` (0–1 of it). */
-  const look = async (
-    source: CanvasImageSource & { width: number; height: number },
-    view: Rect,
-  ): Promise<SubjectGrid & { data: Float32Array }> => {
-    const pixels = imagenetPlanes(source, size, size, view);
+  /** The scores' least and their range in each look (U²-Netp): a tile's are stretched as the look round it. */
+  const scales = new WeakMap<SubjectGrid, { min: number; range: number }>();
+  /** The model's look at `view` of the input (0–1 of it). */
+  const look = async (view: Rect, like?: SubjectGrid): Promise<SubjectGrid> => {
+    const pixels = imagenetPlanes(input, size, size, view);
     const outputs = await session.run({
       [session.inputNames[0]]: new ort.Tensor('float32', pixels, [
         1,
@@ -74,38 +68,29 @@ async function subjectMask(
     });
     const raw = outputs[session.outputNames[0]].data;
     const mask = new Float32Array(count);
+    const grid = { size, data: mask };
     if (run.output === 'logits') {
       for (let i = 0; i < count; i++) mask[i] = 1 / (1 + Math.exp(-raw[i]));
-    } else {
+      return grid;
+    }
+    let scale = like && scales.get(like);
+    if (!scale) {
       let min = Number.POSITIVE_INFINITY;
       let max = Number.NEGATIVE_INFINITY;
       for (let i = 0; i < count; i++) {
         min = Math.min(min, raw[i]);
         max = Math.max(max, raw[i]);
       }
-      const range = max - min || 1;
-      for (let i = 0; i < count; i++) mask[i] = (raw[i] - min) / range;
+      scale = { min, range: max - min || 1 };
     }
-    return { size, data: mask };
+    scales.set(grid, scale);
+    for (let i = 0; i < count; i++) {
+      mask[i] = Math.min(1, Math.max(0, (raw[i] - scale.min) / scale.range));
+    }
+    return grid;
   };
-  const view = modelView(FULL_RECT, input, { stretch: STRETCH });
-  const first = { ...(await look(input, view)), view };
-  // A small subject was seen in few cells: show the model it again, closer.
-  const box = subjectBox(first);
-  const crop = box && lookAgainAt(box, first.view);
-  if (!crop) return first;
-  // The part of the photo round it, at its own pixels first.
-  const closeView = modelView(crop, input, { stretch: STRETCH });
-  const part = viewCanvas(
-    input,
-    Math.max(1, Math.round(closeView.width * input.width)),
-    Math.max(1, Math.round(closeView.height * input.height)),
-    closeView,
-  );
-  const close = await look(part, FULL_RECT);
-  part.width = 0;
-  const both = closerLook(first, close, closeView, input);
-  return { ...both, data: both.data as Float32Array, view: first.view };
+  const mask = await seeSubject(input, look, STRETCH);
+  return { ...mask, data: mask.data as Float32Array };
 }
 
 /** The model runs once per input, whichever layer asks: a cutout or a mask. */
@@ -126,26 +111,29 @@ export function cachedSubjectMask(
   return pending;
 }
 
-/**
- * The subject mask (or another grid over a view of the picture) scaled up
- * to width × height, in the alpha of a canvas; nothing past its view.
- */
-export function maskCanvas(
-  {
-    size,
-    rows = size,
-    data,
-    view = FULL_RECT,
-  }: SubjectGrid & { data: Float32Array },
-  width: number,
-  height: number,
-): OffscreenCanvas {
+/** Cells as the alpha of a `size` × `rows` canvas. */
+function cellsCanvas(size: number, rows: number, data: ArrayLike<number>) {
   const [small, smallContext] = createCanvas(size, rows);
   const image = smallContext.createImageData(size, rows);
-  for (let i = 0; i < data.length; i++) {
+  for (let i = 0; i < size * rows; i++) {
     image.data[i * 4 + 3] = Math.round(data[i] * 255);
   }
   smallContext.putImageData(image, 0, 0);
+  return small;
+}
+
+/**
+ * The subject mask (or another grid over a view of the picture) scaled up
+ * to width × height, in the alpha of a canvas; nothing past its view. Its
+ * finer `detail` decides over the whole pixels inside its own part (a
+ * part pixel at its edge keeps the grid's, which is the same there).
+ */
+export function maskCanvas(
+  { size, rows = size, data, view = FULL_RECT, detail }: SubjectGrid,
+  width: number,
+  height: number,
+): OffscreenCanvas {
+  const small = cellsCanvas(size, rows, data);
   const [canvas, context] = createCanvas(width, height);
   context.drawImage(
     small,
@@ -154,5 +142,30 @@ export function maskCanvas(
     view.width * width,
     view.height * height,
   );
+  small.width = 0;
+  if (!detail) return canvas;
+  const { area } = detail;
+  const left = Math.ceil(area.x * width);
+  const top = Math.ceil(area.y * height);
+  const right = Math.floor((area.x + area.width) * width);
+  const bottom = Math.floor((area.y + area.height) * height);
+  if (right <= left || bottom <= top) return canvas;
+  const fine = cellsCanvas(detail.size, detail.rows, detail.data);
+  // Those pixels in its cells.
+  const across = detail.size / (area.width * width);
+  const down = detail.rows / (area.height * height);
+  context.clearRect(left, top, right - left, bottom - top);
+  context.drawImage(
+    fine,
+    (left - area.x * width) * across,
+    (top - area.y * height) * down,
+    (right - left) * across,
+    (bottom - top) * down,
+    left,
+    top,
+    right - left,
+    bottom - top,
+  );
+  fine.width = 0;
   return canvas;
 }

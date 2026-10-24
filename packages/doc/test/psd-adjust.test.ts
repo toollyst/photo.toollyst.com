@@ -1,4 +1,4 @@
-import { curveFunction } from '@photo/engine';
+import { curveFunction, readLutFile } from '@photo/engine';
 import { initializeCanvas, readPsd, writePsdUint8Array } from 'ag-psd';
 import { describe, expect, it } from 'vitest';
 
@@ -8,6 +8,7 @@ import {
   adjustmentToPsd,
   levelsCurve,
 } from '../src/psd-adjust';
+import { psdLutBytes } from '../src/psd-import';
 
 /*
  * Photoshop's adjustment layers (as ag-psd reads them) as the adjustment
@@ -15,8 +16,10 @@ import {
  */
 
 const said: string[] = [];
-const from = (adjustment: Parameters<typeof adjustmentFromPsd>[0]) =>
-  adjustmentFromPsd(adjustment, (phrase) => said.push(phrase));
+const from = (
+  adjustment: Parameters<typeof adjustmentFromPsd>[0],
+  lut?: string,
+) => adjustmentFromPsd(adjustment, (phrase) => said.push(phrase), lut);
 
 const LEVELS = {
   shadowInput: 0,
@@ -348,28 +351,43 @@ describe('the other adjustments', () => {
     });
   });
 
-  it('reads a .cube color lookup, and says what it can’t', () => {
+  it('reads a .cube color lookup as its own table, kept as an asset (RT-97), and says what it can’t', () => {
     const cube = [
       'LUT_3D_SIZE 2',
       ...[0, 1].flatMap((b) =>
         [0, 1].flatMap((g) => [0, 1].map((r) => `${1 - r} ${1 - g} ${1 - b}`)),
       ),
     ].join('\n');
-    const [lookup] =
-      from({
-        type: 'color lookup',
-        lutFormat: 'cube',
-        lut3DFileName: 'Negative.cube',
-        lut3DFileData: new TextEncoder().encode(cube),
-      }) ?? [];
-    const { name, data } = lookup.values.lut as { name: string; data: string };
-    expect(name).toBe('Negative.cube');
-    // The first cell (black) maps to white: three 255 bytes, `////`.
-    expect(data.startsWith('////')).toBe(true);
+    const adjustment = {
+      type: 'color lookup',
+      lutFormat: 'cube',
+      lut3DFileName: 'Negative.cube',
+      lut3DFileData: new TextEncoder().encode(cube),
+    };
+    // The window keeps the file's table first (`psdPixels` lists it):
+    // its own 2-point grid in floats, black to white.
+    const table = readLutFile(
+      psdLutBytes({
+        key: '0:lut',
+        kind: 'lut',
+        name: 'Negative.cube',
+        cube: adjustment.lut3DFileData,
+      }) ?? new Uint8Array(),
+    );
+    expect(table?.size).toBe(2);
+    expect([...(table?.data.slice(0, 3) ?? [])]).toEqual([1, 1, 1]);
+    const [lookup] = from(adjustment, 'lut-asset') ?? [];
+    expect(lookup.values.lut).toEqual({
+      name: 'Negative.cube',
+      asset: 'lut-asset',
+    });
     said.length = 0;
-    expect(from({ type: 'color lookup', lutFormat: 'look' })).toBeNull();
+    // Its table not kept (the file did not read): said, never a blank look.
+    expect(from(adjustment)).toBeNull();
+    expect(from({ type: 'color lookup', lutFormat: 'look' }, 'x')).toBeNull();
     expect(from({ type: 'something new' })).toBeNull();
     expect(said).toEqual([
+      'color lookups other than .cube files',
       'color lookups other than .cube files',
       'adjustment layers of kinds this app doesn’t have',
     ]);

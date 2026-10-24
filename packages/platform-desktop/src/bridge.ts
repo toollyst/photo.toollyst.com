@@ -2,9 +2,6 @@ import type {
   AgentFileData,
   AgentHost,
   AppCommand,
-  GenerateRequest,
-  GeneratorModel,
-  GeneratorState,
   MenuItemWithKey,
   WindowPicture,
 } from '@photo/platform';
@@ -22,6 +19,14 @@ export type DesktopFiles = {
   usage(): Promise<number>;
 };
 
+/** The machine as the app's main process reads it. */
+export type DesktopMachine = {
+  /** Bytes of RAM. */
+  memory(): Promise<number>;
+  /** Bytes free on the disk that holds the app's data folder. */
+  freeDisk(): Promise<number>;
+};
+
 /**
  * What the desktop app's preload script puts on `window.photoDesktop`: the
  * few things the window may ask of the app, each one an IPC call. The
@@ -29,6 +34,7 @@ export type DesktopFiles = {
  */
 export type DesktopBridge = {
   files: DesktopFiles;
+  machine: DesktopMachine;
   /** Opens the save dialog and writes the file there; false when canceled. */
   saveFile(fileName: string, data: Uint8Array): Promise<boolean>;
   /**
@@ -52,8 +58,6 @@ export type DesktopBridge = {
   };
   /** Where the person's photos are on disk, to open them again. */
   photos: DesktopPhotos;
-  /** The picture generator the app runs (its downloads and its server). */
-  generator: DesktopGenerator;
   /**
    * Files the app was asked to open (File › Open, Finder, the Dock). The
    * app keeps them until the window listens.
@@ -63,25 +67,6 @@ export type DesktopBridge = {
   onMenuCommand(listener: (command: AppCommand) => void): () => void;
   /** The keys the menu bar's items show and answer, as the person bound them. */
   setMenuKeys(keys: Partial<Record<MenuItemWithKey, string | null>>): void;
-};
-
-/**
- * The generator in the main process: each download or picture asked for
- * by a number (`task`) the window picks, its progress sent back by it and
- * stopped by it.
- */
-export type DesktopGenerator = {
-  isKept(model: GeneratorModel): Promise<boolean>;
-  download(task: number, model: GeneratorModel): Promise<void>;
-  remove(model: GeneratorModel): Promise<void>;
-  generate(task: number, request: GenerateRequest): Promise<Uint8Array[]>;
-  cancel(task: number): void;
-  status(): Promise<GeneratorState>;
-  keepFor(ms: number): Promise<void>;
-  stop(): Promise<void>;
-  onProgress(
-    listener: (task: number, done: number, total: number) => void,
-  ): () => void;
 };
 
 /** A file as it crosses from the app to the window. */

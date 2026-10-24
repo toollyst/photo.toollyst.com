@@ -1,18 +1,23 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  mapSnapshotSteps,
   nextSnapshotName,
   type PhotoDocument,
+  photosRead,
   readSnapshots,
   removeSnapshot,
   renameSnapshot,
   restoreSnapshot,
+  retargetPhotos,
+  retargetStep,
   type Snapshot,
   type Step,
   savedSnapshots,
   snapshotAssets,
   snapshotLayerCounts,
   snapshotLayers,
+  snapshotSteps,
   takeSnapshot,
 } from '../src';
 import { add, after, EMPTY } from './fixtures';
@@ -121,7 +126,11 @@ describe('snapshots', () => {
     ]);
     expect(snapshotLayers(read, 'a')).toEqual(layersOf(photo));
     expect(snapshotLayers(read, 'b')).toEqual(snapshotLayers(list, 'b'));
-    expect(readSnapshots([{ id: 'x', layers: { version: 1 } }])).toEqual([]);
+    expect(
+      readSnapshots([
+        { ...kept[1], layers: { ...kept[1].layers, steps: 'no' } },
+      ]),
+    ).toEqual([]);
     // A snapshot kept whole, as before they kept only what differs: gone.
     expect(
       readSnapshots([{ id: 'x', name: 'x', at: 1, document: kept[1].layers }]),
@@ -132,44 +141,48 @@ describe('snapshots', () => {
         (each) => each.id,
       ),
     ).toEqual(['b']);
+    // Another version of the app wrote them: they throw, as its document would.
     expect(() =>
       readSnapshots([
         { ...kept[1], layers: { ...kept[1].layers, version: 999 } },
       ]),
     ).toThrow(/newer version/);
+    expect(() =>
+      readSnapshots([
+        kept[0],
+        { ...kept[1], layers: { ...kept[1].layers, version: 1 } },
+      ]),
+    ).toThrow(/earlier version/);
   });
 
-  it('kept by an older version are migrated, each as its document would be', () => {
-    const photo = developed();
-    let list = takeSnapshot([], photo, 'One', 1, 'a');
-    const grained = add(photo, 'layer:grain');
-    list = takeSnapshot(list, grained, 'Two', 2, 'b');
-    const kept = JSON.parse(JSON.stringify(savedSnapshots(list)));
-    const version = kept.at(-1).layers.version;
-    // A version before: its steps were named `tool`.
-    const old = {
-      ...kept[1],
-      layers: { ...kept[1].layers, version: version - 1 },
-    };
-    const read = readSnapshots([kept[0], old], {
-      current: version,
-      migrations: {
-        [version - 1]: (document) => ({
-          ...document,
-          steps: (document.steps as Step[]).map((step) => ({
-            ...step,
-            values: { ...step.values, migrated: true },
-          })),
-        }),
-      },
+  it('name the photos their layers read, and point at them anew, each kept as what differs', () => {
+    const image = (photos: string[], opacity = 100): Step => ({
+      id: 'img',
+      toolId: 'layer:image',
+      enabled: true,
+      values: { photos, opacity },
     });
-    const marked = (each: PhotoDocument) =>
-      each.steps.map((step) => ({
-        ...step,
-        values: { ...step.values, migrated: true },
-      }));
-    expect(snapshotLayers(read, 'a')?.steps).toEqual(marked(photo));
-    expect(snapshotLayers(read, 'b')?.steps).toEqual(marked(grained));
+    const at = (steps: Step[]): PhotoDocument => ({ ...EMPTY, steps });
+    const documents = [
+      at([image(['old'])]),
+      at([image(['old'], 50)]),
+      at([image(['kept'], 50), shape('s', 1)]),
+      at([image(['old', 'kept'], 20)]),
+    ];
+    let list: Snapshot[] = [];
+    for (const [n, document] of documents.entries()) {
+      list = takeSnapshot(list, document, `n${n}`, n, `n${n}`);
+    }
+    expect(photosRead(snapshotSteps(list)).sort()).toEqual(['kept', 'old']);
+    const moved = mapSnapshotSteps(list, (step) =>
+      retargetStep(step, { old: 'new' }),
+    );
+    for (const [n, document] of documents.entries()) {
+      expect(snapshotLayers(moved, `n${n}`)).toEqual(
+        layersOf(retargetPhotos(document, { old: 'new' })),
+      );
+    }
+    expect(photosRead(snapshotSteps(moved)).sort()).toEqual(['kept', 'new']);
   });
 
   it('name the assets their layers draw', () => {

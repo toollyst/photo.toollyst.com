@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type Calibration,
+  calibratedLight,
   calibratePixels,
   calibrationMatrix,
+  shadowShare,
+  shadowsTintOf,
 } from '../../src/core/calibration';
 import { transform } from '../../src/core/color-space';
+import { COLORS, finite } from '../adjust/past-white';
 
 const PLAIN: Calibration = {
   shadowsTint: 0,
@@ -76,5 +80,33 @@ describe('calibration', () => {
     const dark = calibrated([40, 40, 40], { shadowsTint: 100 });
     const light = calibrated([200, 200, 200], { shadowsTint: 100 });
     expect(dark[0] - dark[1]).toBeGreaterThan(light[0] - light[1]);
+  });
+
+  it('tints none from white on, light past white too (RT-128)', () => {
+    expect(shadowShare(0)).toBe(1);
+    expect(shadowShare(-2)).toBe(1);
+    expect(shadowShare(1)).toBe(0);
+    // Past white `1 − ∛y` is negative: squared, it tinted the brightest
+    // light again (on the GPU a negative base to a power is NaN).
+    expect(shadowShare(8)).toBe(0);
+    expect(shadowShare(27)).toBe(0);
+  });
+
+  it('calibrates light past white in floats, never NaN (RT-128)', () => {
+    const settings = {
+      ...PLAIN,
+      shadowsTint: 80,
+      redHue: 40,
+      blueSaturation: -60,
+    };
+    const m = calibrationMatrix(settings);
+    const tint = shadowsTintOf(settings);
+    for (const color of COLORS) {
+      expect(finite(calibratedLight(color, m, tint))).toBe(true);
+    }
+    // A bright gray: no tint there, and the primaries keep gray gray.
+    for (const v of calibratedLight([4, 4, 4], m, tint)) {
+      expect(v).toBeCloseTo(4, 6);
+    }
   });
 });

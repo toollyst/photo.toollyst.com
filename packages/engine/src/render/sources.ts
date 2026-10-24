@@ -1,4 +1,11 @@
-import { held, reading, retire } from './cache';
+import {
+  forgetSpill,
+  forgetSpills,
+  held,
+  reading,
+  retire,
+  unspill,
+} from './cache';
 import { createCanvas, fitScale, scaledCopy } from './canvas';
 import { thumbnailOf } from './encode';
 import type { SourceInfo } from './protocol';
@@ -25,10 +32,19 @@ async function decode(photo: PhotoState): Promise<ImageBitmap> {
   }
 }
 
-/** The decoded source, decoding it again if it was let go. */
+/** The source read back from the disk's scratch, else decoded again. */
+async function restore(photo: PhotoState): Promise<ImageBitmap> {
+  const kept = photo.sourceSpill ? await unspill(photo.sourceSpill) : null;
+  if (kept) return kept;
+  forgetSpill(photo.sourceSpill);
+  photo.sourceSpill = null;
+  return decode(photo);
+}
+
+/** The decoded source, read back or decoded again if it was let go. */
 export function sourceOf(photo: PhotoState): Promise<ImageBitmap> {
   if (photo.source) return Promise.resolve(photo.source);
-  photo.decoding ??= decode(photo).then(
+  photo.decoding ??= restore(photo).then(
     (bitmap) => {
       photo.decoding = null;
       if (photo.dropped) {
@@ -110,6 +126,8 @@ export function drop(photo: PhotoState) {
   photo.dropped = true;
   photo.revision = -1;
   const bitmaps = held(photo);
+  // Its pixels on the disk's scratch go with it.
+  forgetSpills(photo);
   photo.source = null;
   photo.proxy = null;
   photo.steps.clear();
@@ -119,13 +137,7 @@ export function drop(photo: PhotoState) {
   retire([...bitmaps]);
 }
 
-/** What another photo shows: its last result, else its source. May be `null` if let go. */
-export const photoPixels = (photoId: string): ImageBitmap | null => {
-  const photo = photos.get(photoId);
-  return photo?.final?.bitmap ?? photo?.source ?? null;
-};
-
-/** Identifies what `photoPixels` returns, so steps that read it rerun when it changes. */
+/** Identifies what another photo shows (`shownPixels`), so steps that read it rerun when it changes. */
 export const photoChain = (photoId: string): string => {
   const photo = photos.get(photoId);
   if (!photo) return `missing:${photoId}`;

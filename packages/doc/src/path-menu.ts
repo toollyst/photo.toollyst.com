@@ -2,6 +2,7 @@ import { combinePaths, type PathData, type Size } from '@photo/engine';
 
 import type { PhotoDocument, Step } from './document';
 import { chained, type Edit, withoutSteps } from './edit';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { addGuides } from './guides';
 import { replaceWithPieces } from './path-ops';
@@ -237,8 +238,10 @@ export async function divideBelowFlow(
       : [];
   });
   if (!cuts.length) return { problem: 'nothing' };
-  return {
-    make: (now) => {
+  return guarded(
+    photo,
+    { steps: [cutterId, ...cuts.map(({ stepId }) => stepId)] },
+    (now) => {
       const made: string[] = [];
       const edit = chained(now, [
         ...cuts.map(({ stepId, pieces }) => (current: PhotoDocument) => {
@@ -260,6 +263,5 @@ export async function divideBelowFlow(
       ]);
       return edit && { ...edit, label: 'Divide objects below', result: made };
     },
-    assets: [],
-  };
+  );
 }

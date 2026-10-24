@@ -127,8 +127,9 @@ export function withObjectsOnPath(
   let steps = after.steps;
   const kept: ObjectsOnPath[] = [];
   let changed = false;
+  // The steps by id, made again only when placing changed them.
+  let now = new Map(steps.map((step) => [step.id, step]));
   for (const on of all) {
-    const now = new Map(steps.map((step) => [step.id, step]));
     if (!now.has(on.path) || on.ids.some((id) => !now.has(id))) {
       changed = true;
       continue;
@@ -141,6 +142,7 @@ export function withObjectsOnPath(
       changed = true;
       continue;
     }
+    if (made !== steps) now = new Map(made.map((step) => [step.id, step]));
     steps = made;
     kept.push(on);
   }

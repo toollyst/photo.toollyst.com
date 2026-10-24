@@ -215,25 +215,25 @@ export function withLiveBlends(
   const prior = new Map(before.steps.map((step) => [step.id, step]));
   const was = new Map(blendsOf(before).map((blend) => [blend.id, blend]));
   let steps = after.steps;
-  const ids = () => new Set(steps.map((step) => step.id));
+  // The steps by id, made again only when a blend remade them: one pass for
+  // all the blends of a document of thousands of layers.
+  let byId = new Map(steps.map((step) => [step.id, step]));
   const kept: LiveBlend[] = [];
   let changed = false;
   for (const blend of blends) {
-    const present = ids();
     const whole =
-      present.has(blend.from) &&
-      present.has(blend.to) &&
-      blend.steps.every((id) => present.has(id)) &&
-      (!blend.spine || present.has(blend.spine));
+      byId.has(blend.from) &&
+      byId.has(blend.to) &&
+      blend.steps.every((id) => byId.has(id)) &&
+      (!blend.spine || byId.has(blend.spine));
     if (!whole) {
       changed = true;
       continue;
     }
-    const now = steps;
     const touched =
       was.get(blend.id) !== blend ||
       [blend.from, blend.to, blend.spine].some(
-        (id) => id && prior.get(id) !== now.find((step) => step.id === id),
+        (id) => id && prior.get(id) !== byId.get(id),
       );
     if (!touched) {
       kept.push(blend);
@@ -245,6 +245,9 @@ export function withLiveBlends(
       continue;
     }
     changed ||= made.steps !== steps || made.blend !== blend;
+    if (made.steps !== steps) {
+      byId = new Map(made.steps.map((step) => [step.id, step]));
+    }
     steps = made.steps;
     kept.push(made.blend);
   }

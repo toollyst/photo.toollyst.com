@@ -14,7 +14,11 @@ type HelpTipProps = {
   className?: string;
 };
 
-/** A `?` icon that explains something on hover or click, so the UI can stay quiet. */
+/**
+ * A `?` icon that explains something on hover or click, so the UI can stay
+ * quiet. For a finger it is 44 px to press, by an invisible ring around the
+ * 20 px icon, so its neighbours stay where they are.
+ */
 export function HelpTip({ label, children, className }: HelpTipProps) {
   return (
     <Popover>
@@ -23,7 +27,7 @@ export function HelpTip({ label, children, className }: HelpTipProps) {
         delay={150}
         aria-label={label}
         className={cn(
-          'inline-grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground outline-none hover:text-brand focus-visible:text-brand focus-visible:ring-2 focus-visible:ring-ring/40',
+          'relative inline-grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground outline-none hover:text-brand focus-visible:text-brand focus-visible:ring-2 focus-visible:ring-ring/40 pointer-coarse:after:absolute pointer-coarse:after:-inset-3',
           className,
         )}
       >

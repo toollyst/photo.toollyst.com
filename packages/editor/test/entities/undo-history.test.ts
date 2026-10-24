@@ -1,5 +1,4 @@
 import { editStepProp, insertStep } from '@photo/doc';
-import { lutFromFunction } from '@photo/engine';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { share } from '../../src/entities/photo/lib/share';
 
@@ -89,8 +88,10 @@ function heavyDesign(id: string) {
   const words = Array.from({ length: 4 }, () => add('layer:text'));
   const lut = add('layer:lut');
   const paint = add('layer:paint');
-  const table = lutFromFunction((r, g, b) => [b, g, r]);
-  store().edit(id, (doc) => editStepProp(doc, lut, 'layer.lut', table));
+  // A LUT's table is an asset the step names (RT-97).
+  store().edit(id, (doc) =>
+    editStepProp(doc, lut, 'layer.lut', { name: 'Swap', asset: 'lut-swap' }),
+  );
   store().edit(id, (doc) =>
     editStepProp(
       doc,
@@ -99,7 +100,7 @@ function heavyDesign(id: string) {
       Array.from({ length: 20 }, (_, i) => stroke(i)),
     ),
   );
-  return { shapes, words, lut, paint, table };
+  return { shapes, words, lut, paint };
 }
 
 describe('undo history', () => {

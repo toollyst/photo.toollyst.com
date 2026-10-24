@@ -63,8 +63,12 @@ export function slidColor(
   if (numbers.saturation === 1 && numbers.vibrance === 0) {
     return moved as [number, number, number];
   }
+  // Vibrance spares colors by how colorful they are already, none from a
+  // spread of 1 on: past sRGB `1 − spread` would turn negative and flip
+  // the colors (RT-137).
   const spread = Math.max(...moved) - Math.min(...moved);
-  const factor = numbers.saturation * (1 + numbers.vibrance * (1 - spread));
+  const spare = Math.max(0, 1 - spread);
+  const factor = numbers.saturation * (1 + numbers.vibrance * spare);
   const luma = 0.2126 * moved[0] + 0.7152 * moved[1] + 0.0722 * moved[2];
   return moved.map((v) => luma + (v - luma) * factor) as [
     number,

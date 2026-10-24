@@ -69,6 +69,17 @@ export const engine: Messages = {
   Difference: '차이',
   Exclusion: '제외',
   Luminosity: '광도',
+  Dissolve: '디졸브',
+  'Linear burn': '선형 번',
+  'Darker color': '어두운 색상',
+  'Linear dodge (add)': '선형 닷지(추가)',
+  'Lighter color': '밝은 색상',
+  'Vivid light': '선명한 라이트',
+  'Linear light': '선형 라이트',
+  'Pin light': '핀 라이트',
+  'Hard mix': '하드 혼합',
+  Subtract: '빼기',
+  Divide: '나누기',
 
   // layers/mask.ts
   Mask: '마스크',
@@ -387,8 +398,8 @@ export const engine: Messages = {
   'Recolors the photo through a color lookup table from a .cube file, the format video and photo apps export looks in.':
     '.cube 파일의 색 조회 테이블로 사진의 색을 바꿉니다. 영상·사진 앱이 색감을 내보낼 때 쓰는 형식입니다.',
   'LUT file': 'LUT 파일',
-  'A .cube file, 3D or 1D. Big tables are resampled to 17 points per side, a common LUT size.':
-    '3D 또는 1D .cube 파일입니다. 큰 테이블은 흔히 쓰는 LUT 크기인 한 변 17점으로 다시 샘플링합니다.',
+  'A .cube file, 3D or 1D, kept as it is: its own points (up to 256 a side) and colors, nothing rounded.':
+    '3D 또는 1D .cube 파일을 그대로 둡니다. 파일의 점(한 변 256점까지)과 색을 반올림하지 않습니다.',
 
   // balance
   'White balance': '화이트 밸런스',
@@ -2889,14 +2900,4 @@ export const engine: Messages = {
   'Text position': '글자 위치',
   Above: '위',
   Below: '아래',
-  Generated: '생성됨',
-  'What a model on this device made from words, as Generative Fill does: pick a variation, move it, paint its mask.':
-    '이 기기의 모델이 말로 만든 것입니다(생성형 채우기). 변형을 고르고, 옮기고, 마스크를 칠할 수 있습니다.',
-  Prompt: '프롬프트',
-  'The words it was made from.': '만들 때 쓴 말입니다.',
-  Variations: '변형',
-  'Which of the variations made shows, counting from 1.':
-    '만든 변형 중 보이는 것, 1부터 셉니다.',
-  'Where its randomness started: the same words and seed make the same picture.':
-    '무작위의 시작점입니다. 같은 말과 시드는 같은 그림을 만듭니다.',
 };

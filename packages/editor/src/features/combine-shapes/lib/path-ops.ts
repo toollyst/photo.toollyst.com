@@ -22,6 +22,7 @@ import {
   layerFrame,
   type Photo,
   photoPorts,
+  toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
@@ -69,6 +70,7 @@ export async function runPathFlow<R>(
   }
   const outcome = commitFlow(photoId, made);
   if (outcome.done) return true;
+  if (toldChanged(outcome)) return false;
   const { problem } = outcome.problem;
   if (problem === 'empty') {
     toast.add({

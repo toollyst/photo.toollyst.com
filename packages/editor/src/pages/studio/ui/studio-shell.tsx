@@ -30,6 +30,7 @@ import { appMenu, opened } from '../../../shared/platform';
 import { openSettings } from '../../../shared/settings';
 import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
 import { SettingsDialog } from '../../../widgets/settings-dialog';
+import { useHistoryKeys } from '../lib/history-keys';
 import { startStudioPaths } from '../model/navigation';
 
 /** A dropped or pasted LUT goes on the photo being edited, as a layer. */
@@ -67,6 +68,8 @@ export function StudioShell({
   useEffect(() => startKeymap(), []);
   usePastePhotos();
   useUndoRedoShortcuts();
+  // Back and Forward by their keys, outside text fields (the desktop app).
+  useHistoryKeys();
   useEffect(() => handleLutFiles(putLut), []);
   useEffect(() => handleSwatchFiles(putSwatches), []);
   // Photos the system hands over (the desktop app's File › Open and Finder,

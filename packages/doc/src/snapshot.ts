@@ -3,10 +3,9 @@ import { sameData } from './diff';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import type { Edit } from './edit';
 import {
-  DOCUMENT_VERSION,
   isGroup,
+  isOtherVersion,
   isStep,
-  type Migration,
   readDocument,
   type SavedDocument,
   savedDocument,
@@ -505,23 +504,80 @@ export function restoreSnapshot(
   };
 }
 
-/** The assets the snapshots' layers draw: kept with the work while they are. */
-export function snapshotAssets(snapshots: readonly Snapshot[]): string[] {
+/**
+ * Every step any snapshot's layers hold, each as it is there, once: the
+ * newest's, and those each change makes (the rest are a newer one's).
+ */
+export function snapshotSteps(snapshots: readonly Snapshot[]): Step[] {
   const newest = snapshots.at(-1)?.layers;
   if (!newest) return [];
-  const ids = new Set(stepAssets(newest.steps));
+  const steps = [...newest.steps];
   const state = stateOf(newest);
   for (let i = snapshots.length - 2; i >= 0; i--) {
     const change = snapshots[i].change;
     if (!change || !apply(state, change)) break;
-    // Only the steps the change made: the rest are a newer one's.
-    const made = [
+    for (const id of [
       ...Object.keys(change.steps ?? {}),
       ...Object.keys(change.edits ?? {}),
-    ].flatMap((each) => state.steps.get(each) ?? []);
-    for (const asset of stepAssets(made)) ids.add(asset);
+    ]) {
+      const step = state.steps.get(id);
+      if (step) steps.push(step);
+    }
   }
-  return [...ids];
+  return steps;
+}
+
+/** The assets the snapshots' layers draw: kept with the work while they are. */
+export const snapshotAssets = (snapshots: readonly Snapshot[]): string[] =>
+  stepAssets(snapshotSteps(snapshots));
+
+/**
+ * The snapshots with `map` made to every step of every one's layers (a
+ * step it leaves as it is stays): what each keeps stays only what differs.
+ */
+export function mapSnapshotSteps(
+  snapshots: readonly Snapshot[],
+  map: (step: Step) => Step,
+): Snapshot[] {
+  const last = snapshots.length - 1;
+  const newest = snapshots[last]?.layers;
+  if (!newest) return [...snapshots];
+  const out = [...snapshots];
+  out[last] = {
+    ...snapshots[last],
+    layers: { ...newest, steps: newest.steps.map(map) },
+  };
+  const state = stateOf(newest);
+  for (let i = last - 1; i >= 0; i--) {
+    const change = snapshots[i].change;
+    if (!change) break;
+    const bases = new Map(
+      Object.keys(change.edits ?? {}).map((id) => [id, state.steps.get(id)]),
+    );
+    if (!apply(state, change)) break;
+    const edits: Record<string, StepPatch> = {};
+    for (const [id, patch] of entriesOf(change.edits)) {
+      const base = bases.get(id);
+      const step = state.steps.get(id);
+      if (!base || !step) continue;
+      const [from, to] = [map(base), map(step)];
+      const next = from === base && to === step ? patch : patchOf(from, to);
+      if (next) edits[id] = next;
+    }
+    out[i] = {
+      ...snapshots[i],
+      change: compact({
+        steps: Object.fromEntries(
+          entriesOf(change.steps).map(([id, step]) => [id, map(step)]),
+        ),
+        edits,
+        gone: change.gone ?? [],
+        after: change.after ?? {},
+        groups: change.groups ?? {},
+      }),
+    };
+  }
+  return out;
 }
 
 /** Snapshots as kept: the newest's layers as a document with this version. */
@@ -545,12 +601,8 @@ const isPatch = (value: unknown): value is StepPatch =>
   (value.values === undefined || isObject(value.values)) &&
   (value.unsetValues === undefined || isStrings(value.unsetValues));
 
-/**
- * A kept change, checked; null when it is damaged. `strict` checks its
- * steps and layers as this version keeps them (an older version's are
- * checked once made whole and brought up to it).
- */
-function readChange(value: unknown, strict: boolean): LayersChange | null {
+/** A kept change, checked; null when it is damaged. */
+function readChange(value: unknown): LayersChange | null {
   if (!isObject(value)) return null;
   const { steps, edits, gone, after, groups } = value;
   const change: LayersChange = {};
@@ -558,9 +610,7 @@ function readChange(value: unknown, strict: boolean): LayersChange | null {
     if (
       !isObject(steps) ||
       !Object.entries(steps).every(
-        ([id, step]) =>
-          (strict ? isStep(step) : isObject(step)) &&
-          (step as { id?: unknown }).id === id,
+        ([id, step]) => isStep(step) && (step as { id?: unknown }).id === id,
       )
     ) {
       return null;
@@ -592,8 +642,7 @@ function readChange(value: unknown, strict: boolean): LayersChange | null {
       !Object.entries(groups).every(
         ([id, group]) =>
           group === null ||
-          ((strict ? isGroup(group) : isObject(group)) &&
-            (group as { id?: unknown }).id === id),
+          (isGroup(group) && (group as { id?: unknown }).id === id),
       )
     ) {
       return null;
@@ -612,80 +661,32 @@ const infoOf = (entry: Record<string, unknown>) => ({
 const isEntry = (value: unknown): value is Record<string, unknown> =>
   isObject(value) && typeof value.id === 'string' && value.id !== '';
 
-/** Kept layers in an older version's shape, with an id on each step. */
-const rawLayersOf = (value: Record<string, unknown>): SnapshotLayers | null =>
-  Array.isArray(value.steps) &&
-  value.steps.every((step) => isObject(step) && typeof step.id === 'string') &&
-  isObject(value.groups)
-    ? {
-        steps: value.steps as Step[],
-        groups: value.groups as SnapshotLayers['groups'],
-      }
-    : null;
-
 /**
- * Kept snapshots read back, at this document version. Those an older
- * version kept are made whole, migrated as their documents would be, and
- * kept again as what differs. One whose change is damaged is left out with
+ * Kept snapshots read back. One whose change is damaged is left out with
  * every older one (they are reached through it); the newest's document
- * from a newer version of the app throws, as a document would. Snapshots
+ * from another version of the app throws, as a document would. Snapshots
  * kept whole each (before they kept what differs) are not read.
  */
-export function readSnapshots(
-  raw: unknown,
-  options: { migrations?: Record<number, Migration>; current?: number } = {},
-): Snapshot[] {
+export function readSnapshots(raw: unknown): Snapshot[] {
   if (!Array.isArray(raw)) return [];
   const last = raw.at(-1);
   if (!isEntry(last) || !isObject(last.layers)) return [];
   let newest: PhotoDocument;
   try {
-    newest = readDocument(last.layers, options);
+    newest = readDocument(last.layers);
   } catch (error) {
-    if (error instanceof Error && /newer version/.test(error.message)) {
-      throw error;
-    }
+    if (isOtherVersion(error)) throw error;
     return [];
   }
   const layers = { steps: newest.steps, groups: newest.groups };
   // Newest first, while they read.
   const read: Snapshot[] = [{ ...infoOf(last), layers }];
-  if (last.layers.version === (options.current ?? DOCUMENT_VERSION)) {
-    const state = stateOf(layers);
-    for (let i = raw.length - 2; i >= 0; i--) {
-      const entry = raw[i];
-      const change = isEntry(entry) ? readChange(entry.change, true) : null;
-      if (!change || !apply(state, change)) break;
-      read.push({ ...infoOf(entry), change });
-    }
-    return read.reverse();
-  }
-  // An older version's: each made whole in its shape, then brought up.
-  const kept = rawLayersOf(last.layers);
-  if (!kept) return read;
-  const state = stateOf(kept);
-  let next = layers;
+  const state = stateOf(layers);
   for (let i = raw.length - 2; i >= 0; i--) {
     const entry = raw[i];
-    const change = isEntry(entry) ? readChange(entry.change, false) : null;
-    const whole = change && apply(state, change) ? layersOf(state) : null;
-    if (!whole || !isEntry(entry)) break;
-    let document: PhotoDocument;
-    try {
-      document = readDocument(
-        {
-          ...whole,
-          selection: { kind: 'output' },
-          version: last.layers.version,
-        },
-        options,
-      );
-    } catch {
-      break;
-    }
-    const own = { steps: document.steps, groups: document.groups };
-    read.push({ ...infoOf(entry), change: changeOf(next, own) });
-    next = own;
+    const change = isEntry(entry) ? readChange(entry.change) : null;
+    if (!change || !apply(state, change)) break;
+    read.push({ ...infoOf(entry), change });
   }
   return read.reverse();
 }

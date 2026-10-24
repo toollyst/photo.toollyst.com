@@ -1,3 +1,4 @@
+import { type Placement, placementOutline } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -160,6 +161,53 @@ describe('transformSteps', () => {
     ).toBeNull();
     expect(transformSteps(photo, [], { from: frame, to: frame })).toBeNull();
   });
+});
+
+/** A polygon's area. */
+const area = (points: [number, number][]) =>
+  Math.abs(
+    points.reduce((sum, [x, y], i) => {
+      const [nx, ny] = points[(i + 1) % points.length];
+      return sum + x * ny - nx * y;
+    }, 0),
+  ) / 2;
+
+describe('transformBox, a turned box scaled one way (RT-108)', () => {
+  const size = { width: 300, height: 200 };
+  const square = (rotation: number, more: Partial<Placement> = {}) => ({
+    x: 0.4,
+    y: 0.35,
+    width: 0.1,
+    height: 0.15,
+    rotation,
+    ...more,
+  });
+
+  for (const box of [
+    square(45),
+    square(30, { skewX: 20 }),
+    square(-70, { flipX: true }),
+  ]) {
+    it(`lands where the group's map takes it: ${JSON.stringify(box)}`, () => {
+      const from = turnedBounds(box, size);
+      const to = { ...from, width: from.width * 2 };
+      const moved = transformBox(box, { from, to, size });
+      // Each corner where the group's scale takes it, in pixels.
+      const want = placementOutline(box, size).map(([x, y]) => [
+        (to.x + (x / size.width - from.x) * 2) * size.width,
+        y,
+      ]);
+      placementOutline(moved, size).forEach(([x, y], i) => {
+        expect(x).toBeCloseTo(want[i][0], 0);
+        expect(y).toBeCloseTo(want[i][1], 0);
+      });
+      // Twice as wide one way: twice the area, the sheared box Illustrator
+      // makes, not a turned box grown both ways (1.58 × 1.58 at 45°).
+      expect(
+        area(placementOutline(moved, size)) / area(placementOutline(box, size)),
+      ).toBeCloseTo(2, 2);
+    });
+  }
 });
 
 describe('a locked layer', () => {

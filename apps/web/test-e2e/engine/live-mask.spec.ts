@@ -91,6 +91,36 @@ test('a brightening shows on the dark tones only, less a radial gradient, and fo
   expect(now[0]).toBeGreaterThan(0x30 + 40);
 });
 
+test('a live mask made of a layer’s shape shows only where that layer draws (RT-44)', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 100, '#404040');
+  const light = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#c0c0c0',
+    placement: box(0.5, 0, 0.5, 1),
+  });
+  const { stepId } = await addLayer(page, 'layer:fill', { color: '#ff0000' });
+  // The light layer's shape, drawn alone: not left out (which showed the
+  // red everywhere).
+  await setValues(page, stepId as string, {
+    mask: 'area',
+    maskSelection: {
+      parts: [{ op: 'add', shape: { kind: 'layer', id: light.stepId } }],
+      feather: 0,
+      invert: false,
+    },
+  });
+  const [left, right] = await colorsAt(page, [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ]);
+  expect(Math.abs(left[0] - DARK)).toBeLessThan(4);
+  expect(right[0]).toBeGreaterThan(250);
+  expect(right[1]).toBeLessThan(5);
+});
+
 /**
  * A black picture, white on its top half, a layer of green shown by a live
  * mask (the white it finds under it: Sample All), and red everywhere that one does not

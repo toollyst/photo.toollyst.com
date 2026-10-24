@@ -41,10 +41,11 @@ fn pixel(color: vec4f) -> vec4f {
     vec3f(values.midtonesRed, values.midtonesGreen, values.midtonesBlue) * w.y +
     vec3f(values.highlightsRed, values.highlightsGreen, values.highlightsBlue) * w.z;
   var out = clamp(c + shift, min(c, vec3f(0.0)), max(c, vec3f(1.0)));
-  // withLightness: its hue and saturation, the pixel's lightness.
+  // withLightness: its hue and saturation, the pixel's lightness; chroma
+  // past HSL's room kept as it is.
   if (values.preserve > 0.5) {
-    let hsl = hsl_of(out);
-    out = rgb_of_hsl(vec3f(hsl.x, hsl.y, l));
+    let hcl = hcl_of(out);
+    out = rgb_of_hcl(vec3f(hcl.x, chroma_at(hcl.y, hcl.z, l, 1.0), l));
   }
   return vec4f(out, color.a);
 }

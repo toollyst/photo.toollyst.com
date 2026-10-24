@@ -42,8 +42,9 @@ import { exactGradient, exactPattern, over } from './style-exact';
  * on the CPU from the same pure functions the 8-bit engine uses: what the
  * GPU engine must give where the 8-bit result is wrong
  * (docs/high-bit-pipeline.md §7). Each takes the layer's settings and the
- * picture as straight RGBA floats, 0–1, and gives the result the same way.
- * Slow; for checks only.
+ * picture as straight RGBA floats, 0–1, and gives the result the same way;
+ * `scale` is a preview's (below 1: the picture that much smaller, sizes in
+ * pixels with it). Slow; for checks only.
  */
 
 type Props = Record<string, unknown>;
@@ -52,6 +53,8 @@ type Picture = (
   source: Float32Array,
   width: number,
   height: number,
+  other: unknown,
+  scale: number,
 ) => Float32Array;
 
 const n = (props: Props, name: string) => Number(props[name]);
@@ -162,8 +165,8 @@ const blur: Picture = (props, source, width, height) => {
   }
 };
 
-const sharpen: Picture = (props, source, width, height) => {
-  const reach = n(props, 'radius');
+const sharpen: Picture = (props, source, width, height, _other, scale) => {
+  const reach = n(props, 'radius') * scale;
   const data = source.map((v) => v * 255);
   const soft = exactBlur(source, width, height, reach).map((v) => v * 255);
   sharpenPixels(data, soft, width, height, {
@@ -353,8 +356,11 @@ const halftone: Picture = (props, source, width, height) => {
  * (bilinear, pixel centres matched, edges held) at the picture's size and
  * laid over it in Overlay at 0.6 × amount.
  */
-const grain: Picture = (props, source, width, height) => {
-  const size = Math.max(Math.min(1, n(props, 'size')), n(props, 'size'));
+const grain: Picture = (props, source, width, height, _other, scale) => {
+  const size = Math.max(
+    Math.min(1, n(props, 'size')),
+    n(props, 'size') * scale,
+  );
   const w = Math.ceil(width / size);
   const h = Math.ceil(height / size);
   const noise = grainLevels(w, h, props as Parameters<typeof grainLevels>[2]);

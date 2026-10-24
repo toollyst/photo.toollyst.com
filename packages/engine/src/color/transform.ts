@@ -33,32 +33,48 @@ export function blackOf(profile: ColorProfile, intent: Intent): number {
   );
 }
 
+/**
+ * How PCS XYZ moves between two profiles, each channel scaled then offset:
+ * absolute colorimetric keeps the source's paper white, black point
+ * compensation maps one black onto the other; null when it stays.
+ */
+export function pcsMapping(
+  from: ColorProfile,
+  to: ColorProfile,
+  { intent, blackPoint = false }: ConvertOptions,
+): { scale: number[]; offset: number[] } | null {
+  if (intent === 'absolute') {
+    return {
+      scale: D50.map(
+        (d, i) => (from.spec.white[i] / d) * (d / to.spec.white[i]),
+      ),
+      offset: [0, 0, 0],
+    };
+  }
+  if (!blackPoint) return null;
+  const bs = blackOf(from, intent);
+  const bd = blackOf(to, intent);
+  if (Math.abs(bs - bd) < 1e-4 || bs >= 1) return null;
+  const scale = (1 - bd) / (1 - bs);
+  return {
+    scale: [scale, scale, scale],
+    offset: D50.map((d) => (bd - bs * scale) * d),
+  };
+}
+
 /** A conversion of device values (0–1) from one profile to another. */
 export function colorTransform(
   from: ColorProfile,
   to: ColorProfile,
-  { intent, blackPoint = false }: ConvertOptions,
+  options: ConvertOptions,
 ): (device: ArrayLike<number>) => number[] {
-  const toPcs = from.toPcs(intent);
-  const fromPcs = to.fromPcs(intent);
-  if (intent === 'absolute') {
-    const a = from.spec.white.map((w, i) => w / D50[i]);
-    const b = to.spec.white.map((w, i) => D50[i] / w);
-    return (device) => {
-      const xyz = toPcs(device);
-      return fromPcs(xyz.map((v, i) => v * a[i] * b[i]));
-    };
-  }
-  if (!blackPoint) return (device) => fromPcs(toPcs(device));
-  const bs = blackOf(from, intent);
-  const bd = blackOf(to, intent);
-  if (Math.abs(bs - bd) < 1e-4 || bs >= 1)
-    return (device) => fromPcs(toPcs(device));
-  const scale = (1 - bd) / (1 - bs);
-  return (device) => {
-    const xyz = toPcs(device);
-    return fromPcs(xyz.map((v, i) => (v - bs * D50[i]) * scale + bd * D50[i]));
-  };
+  const toPcs = from.toPcs(options.intent);
+  const fromPcs = to.fromPcs(options.intent);
+  const mapping = pcsMapping(from, to, options);
+  if (!mapping) return (device) => fromPcs(toPcs(device));
+  const { scale, offset } = mapping;
+  return (device) =>
+    fromPcs(toPcs(device).map((v, i) => v * scale[i] + offset[i]));
 }
 
 /** A conversion over RGB input baked into a `size`³ table of 3-channel results, red slowest. */

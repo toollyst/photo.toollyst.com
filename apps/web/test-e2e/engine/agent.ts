@@ -1,3 +1,4 @@
+import type { KeptFile } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import { callTool, expect, type TestFile } from '../fixtures';
@@ -612,4 +613,34 @@ export function loudness(
     },
     { base64, windows },
   );
+}
+
+/**
+ * Puts model files where the editor keeps models (OPFS), as a past
+ * download left them: zeros the right size, the model's id at the start
+ * for the stand-in runtime. (As the
+ * fixtures' own, for these items.)
+ */
+export async function keepModels(page: Page, files: KeptFile[]) {
+  await page.addInitScript((files) => {
+    void (async () => {
+      for (const { path, bytes, model } of files) {
+        let folder = await navigator.storage.getDirectory();
+        for (const name of path.slice(0, -1)) {
+          folder = await folder.getDirectoryHandle(name, { create: true });
+        }
+        const file = await folder.getFileHandle(path[path.length - 1], {
+          create: true,
+        });
+        const writable = await file.createWritable();
+        await writable.truncate(bytes);
+        await writable.write({
+          type: 'write',
+          position: 0,
+          data: new TextEncoder().encode(model),
+        });
+        await writable.close();
+      }
+    })();
+  }, files);
 }

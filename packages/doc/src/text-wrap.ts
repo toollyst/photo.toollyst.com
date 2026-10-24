@@ -3,14 +3,13 @@ import {
   isWrapping,
   type LayerData,
   layerKindOf,
-  materialize,
   type WrapObject,
 } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { isStepLocked, isStepOn } from './read';
+import { stepLayers } from './step-layers';
 
 /*
  * Illustrator's Text Wrap: a shape, picture or text with Text wrap on
@@ -32,8 +31,7 @@ export function wrapsFor(
   if (at < 0) return [];
   return photo.steps.slice(at + 1).flatMap((above): WrapObject[] => {
     if (above.values.textWrap !== true || !isStepOn(photo, above)) return [];
-    const tool = getTool(above.toolId);
-    const [layer] = tool ? materialize(tool, above) : [];
+    const [layer] = stepLayers(above) ?? [];
     if (layer?.props.textWrap !== true) return [];
     return [
       {

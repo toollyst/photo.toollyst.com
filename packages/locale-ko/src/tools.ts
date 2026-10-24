@@ -277,5 +277,4 @@ export const tools: Messages = {
   Graph: '그래프',
   '1 face painted': '칠한 면 1개',
   '{count} faces painted': '칠한 면 {count}개',
-  'Made from words': '말로 만듦',
 };

@@ -32,7 +32,6 @@ import {
   toggleStep,
   updateStepValues,
 } from '@photo/doc';
-import { fieldSpec, type Placement, placementExtras } from '@photo/engine';
 import { z } from 'zod';
 
 import type {
@@ -226,18 +225,9 @@ export function changeTools(
             );
           }
           const found = toolOf(step.toolId);
+          // A box set anew keeps its mirror, slant and bend, and another
+          // picture comes in unbent: doc's updateStepValues, as for a person.
           const given = checked(found, values);
-          // A box set anew keeps its mirror, slant and bend (reshape changes
-          // them); another picture comes in unbent (doc's updateStepValues).
-          for (const [key, value] of Object.entries(given)) {
-            const old = step.values[key];
-            if (fieldSpec(found, key).type === 'transform' && old) {
-              given[key] = {
-                ...placementExtras(old as Placement),
-                ...(value as Placement),
-              };
-            }
-          }
           const paths = checkedProps(found, props ?? {});
           const set = Object.keys(given).length
             ? updateStepValues(

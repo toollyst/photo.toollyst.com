@@ -84,7 +84,7 @@ function SheetRow({
       variant="ghost"
       onClick={onClick}
       className={cn(
-        'h-12 w-full justify-start gap-3 rounded-[12px] px-3 text-sm font-normal whitespace-nowrap',
+        'h-12 w-full justify-start gap-3 rounded-(--radius-sheet-row) px-3 text-sm font-normal whitespace-nowrap',
         destructive && 'text-destructive',
       )}
     >

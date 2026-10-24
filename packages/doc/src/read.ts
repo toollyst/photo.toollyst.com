@@ -262,19 +262,38 @@ export function boardsFirst(
   steps: Step[],
   groups: Record<string, StepGroup>,
 ): Step[] {
-  const out = [...steps];
-  const boards = Object.values(groups)
-    .filter((group) => group.board)
-    .map((group) => ({ id: group.id, depth: groupDepth({ groups }, group.id) }))
-    .sort((a, b) => a.depth - b.depth);
-  for (const { id } of boards) {
-    const first = out.findIndex((step) => inGroup({ groups }, step, id));
-    const own = out.findIndex(
-      (step) => step.groupId === id && step.toolId === BOARD_TOOL,
-    );
-    if (first < 0 || own <= first) continue;
-    const [step] = out.splice(own, 1);
-    out.splice(first, 0, step);
+  // Each board's own step (its first, when it has several) goes where the
+  // first thing on the board, or on a board inside it, is: one pass, so a
+  // document of thousands of layers settles in time linear in its steps.
+  const own = new Map<string, Step>();
+  for (const step of steps) {
+    const id = step.groupId;
+    if (step.toolId === BOARD_TOOL && id && groups[id]?.board && !own.has(id)) {
+      own.set(id, step);
+    }
+  }
+  if (!own.size) return [...steps];
+  const started = new Set<string>();
+  const moved = new Set<Step>();
+  const out: Step[] = [];
+  for (const step of steps) {
+    // Already put where its board starts.
+    if (moved.has(step)) continue;
+    if (step.groupId && groups[step.groupId]) {
+      // The boards it is on, outermost first, each started by its own step.
+      const chain = groupChain(groups, step.groupId);
+      for (let i = chain.length - 1; i >= 0; i--) {
+        const id = chain[i];
+        if (started.has(id) || !groups[id]?.board) continue;
+        started.add(id);
+        const first = own.get(id);
+        if (first && first !== step) {
+          out.push(first);
+          moved.add(first);
+        }
+      }
+    }
+    out.push(step);
   }
   return out;
 }

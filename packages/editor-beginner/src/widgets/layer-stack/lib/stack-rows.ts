@@ -1,10 +1,10 @@
+import { groupChain } from '@photo/doc';
 import {
   BOARD_TOOL,
-  groupSpan,
   msg,
   type Photo,
   type PhotoResults,
-  rowThumbUrl,
+  rowThumbs,
   type Selection,
   stepRows,
   zoneSpans,
@@ -46,6 +46,24 @@ export function stackRows(
   results: PhotoResults | undefined,
 ): StackRow[] {
   const current = selectionKey(photo.selection);
+  const thumbOf = rowThumbs(photo, results);
+  // In one pass over the steps, so thousands of layers list in linear time:
+  // where each layer starts and ends (`groupSpan`), its own step, and the
+  // layer the selected step is on.
+  const spans = new Map<string, { start: number; end: number }>();
+  const owns = new Map<string, string>();
+  let selectedOn: string | undefined;
+  photo.steps.forEach((step, index) => {
+    if (step.id === current) selectedOn = step.groupId;
+    if (step.toolId === BOARD_TOOL && step.groupId && !owns.has(step.groupId)) {
+      owns.set(step.groupId, step.id);
+    }
+    for (const id of groupChain(photo.groups, step.groupId)) {
+      const span = spans.get(id);
+      if (!span) spans.set(id, { start: index, end: index });
+      else if (span.end === index - 1) span.end = index;
+    }
+  });
   /** Rows bottom first, from steps `[from, to)` seen from layer `within`. */
   const rowsOf = (
     from: number,
@@ -62,7 +80,7 @@ export function stackRows(
           {
             key: step.id,
             name: getTool(step.toolId)?.name ?? msg('Layer'),
-            thumbUrl: rowThumbUrl(photo, results, row),
+            thumbUrl: thumbOf(row),
             select: { kind: 'step', stepId: step.id },
             selected: current === step.id,
             hide: { enabled: step.enabled, index },
@@ -73,16 +91,10 @@ export function stackRows(
       }
       const { group } = row;
       // A layer is listed once, where it starts.
-      const span = groupSpan(photo, group.id);
+      const span = spans.get(group.id);
       if (span?.start !== row.start) return [];
-      const own = group.board
-        ? photo.steps.find(
-            (step) => step.groupId === group.id && step.toolId === BOARD_TOOL,
-          )
-        : undefined;
-      const inside = photo.steps.some(
-        (step) => step.id === current && step.groupId === group.id,
-      );
+      const own = group.board ? owns.get(group.id) : undefined;
+      const inside = selectedOn === group.id;
       // The layers in it, under it (bottom first, so before it).
       const inner = own
         ? rowsOf(span.start + 1, span.end + 1, group.id, depth + 1)
@@ -92,9 +104,9 @@ export function stackRows(
         {
           key: group.id,
           name: group.name,
-          thumbUrl: rowThumbUrl(photo, results, row),
+          thumbUrl: thumbOf(row),
           select: own
-            ? { kind: 'step', stepId: own.id }
+            ? { kind: 'step', stepId: own }
             : { kind: 'group', groupId: group.id },
           selected: current === group.id || inside,
           hide: { enabled: group.enabled, groupId: group.id },

@@ -314,11 +314,6 @@ const LOOKS: Partial<Record<string, Look>> = {
     icon: Grid3x3Icon,
     lead: (_values, t) => t('Kept as pixels'),
   },
-  generated: {
-    name: 'Generated',
-    icon: SparklesIcon,
-    lead: (_values, t) => t('Made from words'),
-  },
   shape: {
     name: 'Shape',
     icon: SquareIcon,
@@ -368,8 +363,8 @@ const LOOKS: Partial<Record<string, Look>> = {
     name: 'LUT',
     icon: FileSlidersIcon,
     lead: (values, t) => {
-      const { name, data } = values.lut as Lut;
-      return data ? fitName(name, 'LUT', 8) : t('No LUT yet');
+      const { name, asset } = values.lut as Lut;
+      return asset ? fitName(name, 'LUT', 8) : t('No LUT yet');
     },
   },
   hue: { name: 'Hue & saturation', icon: RainbowIcon },

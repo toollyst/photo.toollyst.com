@@ -337,10 +337,6 @@ describe('named text styles', () => {
       ],
       characterStyles: photo.library?.characterStyles,
     });
-    // A version 5 document, from before, reads as it was.
-    expect(readDocument({ ...savedDocument(EMPTY), version: 5 })).toEqual(
-      EMPTY,
-    );
   });
 });
 

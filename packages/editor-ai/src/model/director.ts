@@ -232,6 +232,9 @@ const documentDeps: DocumentDeps = {
           ? {
               ...edit,
               key: `${run}:${runParts.get(run) ?? 0}`,
+              // A script waits on renders, checks and models between its
+              // edits: still one undo, however long it takes.
+              mergeAnyTime: true,
               label: `Changes by ${context.caller.client.name}`,
             }
           : alone,
@@ -470,8 +473,14 @@ const documentDeps: DocumentDeps = {
     return done;
   },
   snapshots: (_context, photoId) => photoSnapshots(photoId),
-  saveSnapshots(_context, photoId, snapshots) {
+  saveSnapshots(context, photoId, snapshots) {
     keepPhotoSnapshots(photoId, snapshots);
+    toast.add({
+      title: `${context.caller.client.name} changed the snapshots`,
+      description: shortenMiddle(
+        usePhotoStore.getState().photos[photoId]?.name ?? '',
+      ),
+    });
   },
   async virtualCopy(context, id) {
     const open = Boolean(usePhotoStore.getState().photos[id]);
@@ -542,11 +551,7 @@ const documentDeps: DocumentDeps = {
   // The editor's own ports (paper.js, a font's files, the render worker):
   // drawn on the document the caller sees (with what it proposed); the
   // edit that uses what they make is applied as any other.
-  // The generator's steps are the call's progress.
-  ports: (context, photoId) =>
-    photoPorts(photoId, {
-      progress: (done, total) => context.progress(done, total, 'Generating'),
-    }),
+  ports: (_context, photoId) => photoPorts(photoId),
   // Auto Sync is the window's setting: the person is told when it changes.
   autoSync: () => autoSync(),
   setAutoSync(context, sync) {

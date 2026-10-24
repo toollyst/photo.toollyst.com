@@ -1,7 +1,10 @@
 import type { Collection } from '@photo/doc';
 import { create } from 'zustand';
 
+import { translate } from '../../../shared/i18n';
+
 import { readWorkCollections, writeWorkCollections } from '../lib/repository';
+import { tellSetAside } from './set-aside';
 
 /**
  * The collections of works, as kept on this device: null until read.
@@ -15,7 +18,9 @@ export const useCollectionsStore = create<{
 export async function loadCollections(): Promise<Collection[]> {
   const known = useCollectionsStore.getState().collections;
   if (known) return known;
-  const collections = await readWorkCollections().catch(() => []);
+  // A file that doesn't read is set aside; a device that can't read throws.
+  const { value: collections, setAside } = await readWorkCollections();
+  tellSetAside(translate('Your collections couldn’t be read'), setAside);
   useCollectionsStore.setState({ collections });
   return collections;
 }

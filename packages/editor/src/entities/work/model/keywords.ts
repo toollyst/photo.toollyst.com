@@ -1,7 +1,10 @@
 import type { KeywordEntry } from '@photo/doc';
 import { create } from 'zustand';
 
+import { translate } from '../../../shared/i18n';
+
 import { readWorkKeywords, writeWorkKeywords } from '../lib/repository';
+import { tellSetAside } from './set-aside';
 
 /**
  * The Keyword List, as kept on this device: null until read. Changed only
@@ -15,7 +18,9 @@ export const useKeywordListStore = create<{ list: KeywordEntry[] | null }>()(
 export async function loadKeywordList(): Promise<KeywordEntry[]> {
   const known = useKeywordListStore.getState().list;
   if (known) return known;
-  const list = await readWorkKeywords().catch(() => []);
+  // A file that doesn't read is set aside; a device that can't read throws.
+  const { value: list, setAside } = await readWorkKeywords();
+  tellSetAside(translate('Your Keyword List couldn’t be read'), setAside);
   useKeywordListStore.setState({ list });
   return list;
 }

@@ -1,3 +1,4 @@
+import { applyAffine, type Placement, placementAffine } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -66,6 +67,23 @@ describe('transformOne', () => {
     expect(my).toBeCloseTo(20 + 20);
   });
 
+  it('keeps a slanted box’s reference point where it was (RT-50)', () => {
+    const size = { width: 200, height: 100 };
+    const slanted = { ...box, rotation: 30, skewX: 35 };
+    const pinned = (placed: Placement) =>
+      applyAffine(placementAffine(placed, size), 0, 1);
+    for (const how of [
+      { scaleX: 150, scaleY: 70, origin: [0, 1] as [number, number] },
+      { rotate: 40, origin: [0, 1] as [number, number] },
+    ]) {
+      const moved = transformOne(slanted, how, 1, size);
+      const [x, y] = pinned(moved);
+      const [wx, wy] = pinned(slanted);
+      expect(x).toBeCloseTo(wx, 1);
+      expect(y).toBeCloseTo(wy, 1);
+    }
+  });
+
   it('mirrors across the reference point', () => {
     const flipped = transformOne(box, { flipX: true, origin: [0, 0.5] });
     expect(flipped.flipX).toBe(true);
@@ -109,9 +127,7 @@ describe('transformAgain', () => {
     const recipe = { kind: 'together', by: [0.05, 0] } as const;
     const edit = transformAgain(photo, ids, recipe);
     expect(edit?.result).toEqual(ids);
-    expect(boxes(after(photo, edit)).map((box) => box.x)).toEqual([
-      0.15000000000000002, 0.65,
-    ]);
+    expect(boxes(after(photo, edit)).map((box) => box.x)).toEqual([0.15, 0.65]);
   });
 
   it('repeats on a copy, leaving the original', () => {

@@ -119,6 +119,10 @@ export const editorPhoto: Messages = {
   "Couldn't open {name}": '{name} 파일을 열지 못했습니다',
   'It was saved by a newer version of the app. Update the app to open it.':
     '더 새로운 버전의 앱에서 저장한 파일입니다. 앱을 업데이트한 뒤 여세요.',
+  "It was saved by an earlier version of the app, which this one doesn't read.":
+    '이전 버전의 앱에서 저장한 파일이라 이 버전에서는 읽지 못합니다.',
+  'There isn’t room on the disk to open this project.':
+    '디스크에 이 프로젝트를 열 자리가 없습니다.',
   'It is not a project file, or it is damaged.':
     '프로젝트 파일이 아니거나 손상되었습니다.',
   // features/open-photo: SVG files come in as layers (engine readSvg says what it leaves out).
@@ -205,6 +209,9 @@ export const editorPhoto: Messages = {
     '한 레이어에 담을 수 있는 것보다 많은 마스크',
   // Project files (.toollyst).
   'Project saved': '프로젝트를 저장했습니다',
+  'Project saved without some pixels': '일부 픽셀 없이 프로젝트를 저장했습니다',
+  'What {names} drew from wasn’t open or found, so they draw nothing in it.':
+    '{names}이(가) 읽는 사진이나 파일이 열려 있지 않거나 없어서 프로젝트에서는 비어 보입니다.',
   'Couldn’t save the project': '프로젝트를 저장하지 못했습니다',
   'This HEIC photo couldn’t be converted. Check your connection, or try another photo.':
     '이 HEIC 사진을 변환하지 못했습니다. 연결 상태를 확인하거나 다른 사진으로 시도하세요.',

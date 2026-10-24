@@ -12,6 +12,7 @@ import {
 import type { PhotoDocument, Step } from './document';
 import { type Edit, withoutSteps } from './edit';
 import { insertStep } from './edits';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { INSTANCE_TOOL } from './instance';
 import { propsOf } from './paths';
@@ -68,18 +69,16 @@ export async function intertwineFlow(
   );
   const undone = copies[held[held.length - 1]];
   if (undone) {
-    return {
-      make: (now) =>
-        now.steps.some((step) => step.id === undone.id)
-          ? {
-              label: 'Intertwine',
-              steps: withoutSteps(now, [undone.id]),
-              selection: now.selection,
-              result: null,
-            }
-          : null,
-      assets: [],
-    };
+    return guarded(photo, { steps: [undone.id] }, (now) =>
+      now.steps.some((step) => step.id === undone.id)
+        ? {
+            label: 'Intertwine',
+            steps: withoutSteps(now, [undone.id]),
+            selection: now.selection,
+            result: null,
+          }
+        : null,
+    );
   }
   const wanted = ids ? new Set(ids) : null;
   const drawn: { step: Step; outline: Outline }[] = [];
@@ -108,8 +107,10 @@ export async function intertwineFlow(
     x: each.x / frame.width,
     y: each.y / frame.height,
   }));
-  return {
-    make: (now): Edit<string | null> | null => {
+  return guarded(
+    photo,
+    { steps: [under.step.id, over.step.id] },
+    (now): Edit<string | null> | null => {
       const index = now.steps.findIndex((step) => step.id === over.step.id);
       const above = now.steps[index];
       if (!above || !now.steps.some((step) => step.id === under.step.id)) {
@@ -129,6 +130,5 @@ export async function intertwineFlow(
       });
       return made && { ...made, label: 'Intertwine' };
     },
-    assets: [],
-  };
+  );
 }

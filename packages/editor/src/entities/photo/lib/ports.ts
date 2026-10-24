@@ -15,16 +15,18 @@ import {
   PEOPLE_SIDE,
   renderEngine,
 } from '@photo/engine';
+import { toast } from '@photo/ui/components/toast';
 
+import { translate } from '../../../shared/i18n';
 import { isRaw } from '../../../shared/lib/image';
 import { loadPaper } from '../../../shared/lib/paper';
+import { pixelFileData, pixelFileOf } from '../../../shared/lib/pixel-file';
 import { rawCameraData } from '../../../shared/lib/raw';
 import { findBodies, findFaces, findPeople } from '../../../shared/models';
 import { addAsset, forgetAssets, setAssetOrigin } from '../model/assets';
 import { photoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey } from './frame';
-import { type GenerateProgress, generateForPhoto } from './generate';
 import { documentPixels } from './render-steps';
 
 /** The long side, in pixels, of the copy faces are looked for on. */
@@ -59,7 +61,7 @@ async function bakePixels(
   };
 }
 
-/** An area drawn as a mask over its picture (PNG) in the render worker. */
+/** An area drawn as a mask over its picture (a float TIFF) in the render worker. */
 export async function areaPixels(
   photoId: string,
   job: AreaJob,
@@ -77,13 +79,9 @@ export async function areaPixels(
  * the render worker to draw pixels on the photo as it is computed now (and
  * to trace them), the face model on the picture under the layers (or on
  * the photo as opened). The editor's features and the agent's tools
- * (editor-ai) use the same. `progress`: told how a slow port (the
- * generator) is going.
+ * (editor-ai) use the same.
  */
-export function photoPorts(
-  photoId: string,
-  { progress }: { progress?: GenerateProgress } = {},
-): PhotoPorts {
+export function photoPorts(photoId: string): PhotoPorts {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   const computed = () => usePhotoStore.getState().computePhoto(photoId);
@@ -116,25 +114,16 @@ export function photoPorts(
       await computed();
       const report = await areaPixels(photoId, job);
       if (!report) return null;
-      const mask = await createImageBitmap(report.blob);
-      try {
-        const canvas = new OffscreenCanvas(mask.width, mask.height);
-        const context = canvas.getContext('2d', { willReadFrequently: true });
-        if (!context) throw new Error('This device can’t draw a canvas.');
-        context.drawImage(mask, 0, 0);
-        const { data } = context.getImageData(0, 0, mask.width, mask.height);
-        const box = maskBounds(data, mask.width, mask.height);
-        return (
-          box && {
-            x: box.x / mask.width,
-            y: box.y / mask.height,
-            width: box.width / mask.width,
-            height: box.height / mask.height,
-          }
-        );
-      } finally {
-        mask.close();
-      }
+      const mask = await pixelFileData(report.blob);
+      const box = maskBounds(mask.data, mask.width, mask.height);
+      return (
+        box && {
+          x: box.x / mask.width,
+          y: box.y / mask.height,
+          width: box.width / mask.width,
+          height: box.height / mask.height,
+        }
+      );
     },
     async faces(on) {
       await computed();
@@ -166,25 +155,13 @@ export function photoPorts(
       });
       return findPeople(bitmap);
     },
-    // The app's generator (the desktop app's), when it has one.
-    generate: (job) => generateForPhoto(photoId, job, progress),
     async trace(job, settings) {
       await computed();
       // The worker traces the photo's pixels, so it must have it open.
       void renderEngine.open(photoId, photo.source.blob);
       return renderEngine.trace(photoId, job, settings);
     },
-    async keep({ width, height, data }) {
-      const canvas = new OffscreenCanvas(width, height);
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('This device can’t draw a canvas.');
-      context.putImageData(
-        new ImageData(new Uint8ClampedArray(data), width, height),
-        0,
-        0,
-      );
-      return addAsset(await canvas.convertToBlob({ type: 'image/png' }));
-    },
+    keep: async (picture) => addAsset(await pixelFileOf(picture)),
     // Drawn apart from the photo: a version of it, nothing about it changed.
     pixels: (document, longestSide) =>
       documentPixels(photo.source.blob, document, longestSide),
@@ -207,4 +184,18 @@ export function commitFlow<R>(photoId: string, flow: Flow<R>): FlowOutcome<R> {
   if (result !== undefined) return { done: true, result };
   forgetAssets(flow.assets);
   return { done: false, problem: { problem: 'changed' } };
+}
+
+/**
+ * Tells the person a flow's edit did not happen because the layers it
+ * read changed while the window worked (paper.js or a font loading):
+ * true when that is why.
+ */
+export function toldChanged<R>(outcome: FlowOutcome<R>): boolean {
+  if (outcome.done || outcome.problem.problem !== 'changed') return false;
+  toast.add({
+    title: translate('Nothing changed'),
+    description: translate('The layers changed meanwhile. Try again.'),
+  });
+  return true;
 }

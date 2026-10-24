@@ -3,8 +3,10 @@
 // the window, whose Director answers them. The window serves sessions once
 // it has started; until then a new session waits for it a little.
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -32,7 +34,10 @@ import type {
   ClaudeDesktopCheck,
   PairedAgent,
 } from '@photo/platform';
-import { findClaudeDesktop } from '@photo/platform-desktop/main';
+import {
+  findClaudeDesktop,
+  writeWholeSync,
+} from '@photo/platform-desktop/main';
 import type { BrowserWindow, WebContents } from 'electron';
 
 import { createAgentFiles } from './agent-files';
@@ -50,6 +55,15 @@ export const MCP_PORT = 17468;
 
 /** How long a new session waits for the window to be ready. */
 const WINDOW_WAIT = 15_000;
+
+/**
+ * How long a Claude Desktop extension made for an agent (the token in it)
+ * stays on the disk: time to click Install there, which copies it.
+ */
+const EXTENSION_KEPT_MS = 15 * 60_000;
+
+/** The note in an agent's extension folder that one was made for Claude Desktop. */
+const MADE_NOTE = 'claude-desktop';
 
 type Pending = {
   resolve: (value: unknown) => void;
@@ -88,13 +102,16 @@ export function startAgents({
     read() {
       try {
         return readFileSync(file, 'utf8');
-      } catch {
-        return null;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+        throw error;
       }
     },
-    write(text) {
-      mkdirSync(dataFolder, { recursive: true });
-      writeFileSync(file, text, { mode: 0o600 });
+    // Whole or not at all: beside it, on the disk, then swapped in.
+    write: (text) => writeWholeSync(file, text, 0o600),
+    // A damaged file is kept beside it (only the owner reads it).
+    setAside() {
+      copyFileSync(file, join(dataFolder, `agents.damaged-${Date.now()}.json`));
     },
   });
   const sessions = new Map<string, number>();
@@ -117,17 +134,31 @@ export function startAgents({
 
   const changed = () => window?.send(CHANNELS.agents.changed);
 
-  /** Where an agent's Claude Desktop extension is kept, until it is removed. */
+  /**
+   * An agent's Claude Desktop folder: the note that its extension was made
+   * (kept until the pairing is removed), and the extension itself only
+   * while the person may still click Install (it holds the token).
+   */
   const extensionFolder = (id: string) => join(dataFolder, 'extensions', id);
+  const madeFor = (id: string) => join(extensionFolder(id), MADE_NOTE);
+  const extensionsRoot = join(dataFolder, 'extensions');
+  // Extensions a quit app left behind (their time ran out with it) go now.
+  for (const id of existsSync(extensionsRoot)
+    ? readdirSync(extensionsRoot)
+    : []) {
+    rmSync(join(extensionsRoot, id, EXTENSION_FILE_NAME), { force: true });
+  }
+  /** How long a made extension (and the token in it) stays on the disk. */
+  const extensionKept =
+    Number(testEnv('PHOTO_DESKTOP_EXTENSION_KEPT_MS')) || EXTENSION_KEPT_MS;
+  const extensionTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   const list = (): PairedAgent[] =>
     pairings.list().map((pairing) => ({
       ...pairing,
       sessions: sessions.get(pairing.id) ?? 0,
       // An agent its Claude Desktop extension was made for runs there.
-      app: existsSync(join(extensionFolder(pairing.id), EXTENSION_FILE_NAME))
-        ? 'claude-desktop'
-        : null,
+      app: existsSync(madeFor(pairing.id)) ? 'claude-desktop' : null,
       latency: latencies.get(pairing.id) ?? null,
       folders: files.folders(pairing.id),
     }));
@@ -219,6 +250,8 @@ export function startAgents({
   handle(CHANNELS.agents.unpair, (_, id: string) => {
     pairings.remove(id);
     files.forget(id);
+    clearTimeout(extensionTimers.get(id));
+    extensionTimers.delete(id);
     rmSync(extensionFolder(id), { recursive: true, force: true });
     server?.closeAgent(id);
     changed();
@@ -266,15 +299,26 @@ export function startAgents({
   );
 
   // The token comes from the window, which shows it once; only a pairing's
-  // token makes a file. The file stays in the data folder (Claude Desktop
-  // reads it when the person clicks Install) and goes with the pairing.
+  // token makes a file. The file holds the token in plain text, so it stays
+  // in the data folder only as long as the person may click Install in
+  // Claude Desktop (which copies it then); clicking the app's button again
+  // makes it again while the window still shows the token. It goes with
+  // the pairing too, and when the app starts again.
   handle(CHANNELS.agents.installClaudeExtension, async (_, token: string) => {
     const agentId = pairings.authorize(String(token));
     if (!agentId) throw new Error('No agent is paired with this token.');
     if (!server) throw new Error(`Agents can't connect: ${endpoint.error}`);
     const folder = extensionFolder(agentId);
     mkdirSync(folder, { recursive: true, mode: 0o700 });
+    writeFileSync(madeFor(agentId), '', { mode: 0o600 });
     const file = join(folder, EXTENSION_FILE_NAME);
+    clearTimeout(extensionTimers.get(agentId));
+    const timer = setTimeout(() => {
+      extensionTimers.delete(agentId);
+      rmSync(file, { force: true });
+    }, extensionKept);
+    timer.unref();
+    extensionTimers.set(agentId, timer);
     writeFileSync(
       file,
       buildClaudeExtension({

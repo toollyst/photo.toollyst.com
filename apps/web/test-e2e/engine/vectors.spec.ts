@@ -474,6 +474,8 @@ test('an SVG file’s transfer functions, shadow spread and one-color fill come 
   // The shadow reaches out solid, then fades.
   expect(Math.max(...grown)).toBeLessThan(60);
   expect(beyond).toEqual([255, 255, 255]);
+  // The transfer stays the file's own filter, worked out per pixel.
   const layers = JSON.stringify(await photoOf(page, null, 'layers'));
-  expect(layers).toContain('layer:lut');
+  expect(layers).toContain('layer:svg-filter');
+  expect(layers).not.toContain('layer:lut');
 });

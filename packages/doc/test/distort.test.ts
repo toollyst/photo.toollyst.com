@@ -297,6 +297,57 @@ describe('another picture in a bent box (RT-28)', () => {
   });
 });
 
+describe('a box set anew through updateStepValues (RT-49)', () => {
+  const step = (document: PhotoDocument, id: string) =>
+    document.steps.find((each) => each.id === id) as Step;
+  const set = (document: PhotoDocument, id: string, values: object) =>
+    after(
+      document,
+      updateStepValues(
+        document,
+        id,
+        { ...step(document, id).values, ...values },
+        FRAME,
+      ),
+    );
+
+  it('keeps its mirror, slant and bend, as a person’s and an agent’s edits do', () => {
+    const photo = placed(EMPTY, 'layer:shape', {
+      ...box(0.1),
+      flipX: true,
+      skewX: 20,
+    });
+    const id = idOf(photo, 'layer:shape');
+    // The box as an agent gives it: x, y, size and turn alone.
+    const moved = boxOf(set(photo, id, { placement: box(0.4) }), id);
+    expect(moved).toMatchObject({ x: 0.4, flipX: true, skewX: 20 });
+    // Said again, the mirror and slant go.
+    const plain = boxOf(
+      set(photo, id, { placement: { ...box(0.4), flipX: false, skewX: 0 } }),
+      id,
+    );
+    expect(plain.flipX).toBeFalsy();
+    expect(plain.skewX ?? 0).toBe(0);
+  });
+
+  it('keeps a bend with the same picture, drops it with another', () => {
+    const photo = placed(EMPTY, 'layer:image', box(0.2, 0.2, 0.4));
+    const id = idOf(photo, 'layer:image');
+    const warped = after(
+      photo,
+      warpStep(photo, id, warpStyle('arc', 60), FRAME),
+    );
+    const moved = boxOf(set(warped, id, { placement: box(0.3) }), id);
+    expect(moved.warp).toBeDefined();
+    expect(moved.x).toBe(0.3);
+    const swapped = boxOf(
+      set(warped, id, { placement: box(0.3), photos: ['another'] }),
+      id,
+    );
+    expect(swapped.warp).toBeUndefined();
+  });
+});
+
 describe('addLiquifyStrokes', () => {
   it('adds strokes to a liquify layer, after the ones it has', () => {
     const photo = after(

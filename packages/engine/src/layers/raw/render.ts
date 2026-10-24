@@ -29,9 +29,14 @@ export const renderRaw: LayerRenderer<typeof raw.props> = async (
   props,
   context,
 ) => {
-  if (!props.linear) return input;
+  // Never the 8-bit picture passed on as if it were developed.
+  if (!props.linear) {
+    throw new Error(
+      'This Camera RAW layer has no camera data: it develops only a photo opened from a RAW file.',
+    );
+  }
   const pixels = await pixelsOf(props.linear);
-  if (!pixels) return input;
+  if (!pixels) throw new Error('This RAW’s camera data is missing.');
   context.status('Developing the RAW…');
   const bytes = developRaw(pixels, props, input);
   const [output, canvas] = createCanvas(input.width, input.height);

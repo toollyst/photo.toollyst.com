@@ -49,6 +49,7 @@ import {
 import { brushTipRender, saveBrush } from './brushes';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
+import { guarded } from './flow-reads';
 import {
   convertToPath,
   isShapeStep,
@@ -111,44 +112,18 @@ export type PhotoPorts = {
     document: Pick<PhotoDocument, 'steps' | 'groups'>,
     longestSide: number,
   ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
-  /** RGBA bytes worked out here kept as an asset (a PNG); its id. */
+  /** RGBA bytes worked out here kept as an asset (a float TIFF); its id. */
   keep(picture: {
     width: number;
     height: number;
     data: Uint8ClampedArray;
   }): Promise<string>;
   /**
-   * Generative Fill by the device's model: the picture `under` shows,
-   * changed by `prompt` where `mask` is (around it, in a part the window
-   * picks; `box`: this part), or made from the words alone over the whole
-   * picture without one. The variations as assets of the part they cover.
-   */
-  generate?(job: GenerateJob): Promise<GenerateMade | FlowProblem>;
-  /**
    * The camera data (linear pixels) of the RAW file the photo was opened
    * from, kept as an asset; null when it wasn't a RAW this device can read.
    */
   cameraData?(): Promise<string | null>;
 };
-
-/** What the window is asked to generate. */
-export type GenerateJob = {
-  prompt: string;
-  /** Variations, 1–4. */
-  count: number;
-  seed: number;
-  /** Where to make something new; null: the whole picture, from the words alone. */
-  mask: AreaJob | null;
-  /** What shows under it: the document the model is shown. */
-  under: Pick<PhotoDocument, 'steps' | 'groups'>;
-  /** The part (0–1 of the picture) to show it, when it is already set. */
-  box?: Rect | null;
-  /** Open photos (ids) shown to the model as they are now, for what is made to follow. */
-  references?: readonly string[];
-};
-
-/** What the window made: the part (0–1 of the picture) and its variations (assets). */
-export type GenerateMade = { box: Rect; variants: string[] };
 
 /** Why a flow has nothing to give. */
 export type FlowProblem =
@@ -170,10 +145,6 @@ export type FlowProblem =
   | { problem: 'too-detailed'; points: number }
   /** Camera RAW needs a photo opened from a camera RAW file. */
   | { problem: 'not-raw' }
-  /** Generating needs the app that runs the model (the desktop app). */
-  | { problem: 'no-generator' }
-  /** Generating needs its model on the device: download it first. */
-  | { problem: 'no-model' }
   /** The text's letters can't be outlines. */
   | OutlineProblem;
 
@@ -185,6 +156,11 @@ export type FlowProblem =
 export type Prepared<R> = {
   make: (now: PhotoDocument, others: string[]) => Edit<R> | null;
   assets: string[];
+  /**
+   * Whether what the flow read (`guarded`) is as it was in `now`; when not,
+   * `make` makes nothing of it. Absent: it read nothing that can go stale.
+   */
+  still?: (now: PhotoDocument) => boolean;
 };
 
 export type Flow<R> = Prepared<R> | FlowProblem;
@@ -215,7 +191,9 @@ export async function combineFlow(
   if (stepIds.length < 2) return { problem: 'too-few', count: stepIds.length };
   const path = await ports.combine(op, outlines);
   if (!path.length) return { problem: 'empty' };
-  return prepared((now) => replaceWithPath(now, { stepIds, path, frame, op }));
+  return guarded(photo, { steps: stepIds }, (now) =>
+    replaceWithPath(now, { stepIds, path, frame, op }),
+  );
 }
 
 /**
@@ -233,7 +211,12 @@ export async function toPathFlow(
     const outline = await ports.outlineText(props, frame);
     if (isOutlineProblem(outline)) return outline;
     if (!pathFits(outline.path)) return { problem: 'too-long' };
-    return prepared((now) => convertTextToPath(now, stepId, outline, frame));
+    // The letters' layout: the text, and what it wraps round.
+    return guarded(
+      photo,
+      { steps: [stepId], also: (now) => textStepProps(now, stepId) },
+      (now) => convertTextToPath(now, stepId, outline, frame),
+    );
   }
   const step = photo.steps.find((each) => each.id === stepId);
   if (!isShapeStep(step)) return { problem: 'nothing' };
@@ -250,7 +233,12 @@ export async function bakeFlow(
   if (!plan) return { problem: 'nothing' };
   const baked = await ports.bake(plan);
   if (!baked) return { problem: 'empty' };
-  return prepared((now) => bakeLayers(now, bake, baked), [baked.assetId]);
+  return guarded(
+    photo,
+    { also: (now) => bakePlan(now, bake) },
+    (now) => bakeLayers(now, bake, baked),
+    [baked.assetId],
+  );
 }
 
 /** The selection as the mask of layers `ids`. The steps masked are the result. */

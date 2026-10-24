@@ -1,4 +1,4 @@
-import { BLEND_MODES } from '../core/blend-modes';
+import { BLEND_MODES, CANVAS_BLEND_MODES } from '../core/blend-modes';
 import type { Artboard, OutputSettings, Placement, Size } from '../core/types';
 import { type PropSchema, type PropsOf, prop } from '../schema';
 import type { BrushArt } from './brushes';
@@ -114,7 +114,7 @@ export const defineLayer = <
   spec: T & LayerSpec<S>,
 ): T => spec;
 
-export { BLEND_MODES };
+export { BLEND_MODES, CANVAS_BLEND_MODES };
 
 /** Props every pixel layer has: how its result mixes with what is under it. */
 export const COMMON_PIXEL_PROPS = {
@@ -138,8 +138,20 @@ export const COMMON_PIXEL_PROPS = {
 export const isMaskable = (spec: LayerSpec) =>
   spec.role === 'pixel' && !('scope' in spec.props);
 
+/** Each spec's full schema, made once: every layer of a document reads it. */
+const schemas = new WeakMap<LayerSpec, PropSchema>();
+
 /** The full schema of a layer, including the common props its role adds. */
 export function layerSchema(spec: LayerSpec): PropSchema {
+  let schema = schemas.get(spec);
+  if (!schema) {
+    schema = fullSchema(spec);
+    schemas.set(spec, schema);
+  }
+  return schema;
+}
+
+function fullSchema(spec: LayerSpec): PropSchema {
   if (spec.role !== 'pixel') return spec.props;
   const common = spec.blendDefault
     ? {

@@ -7,11 +7,13 @@ import type { PhotoRef } from '@photo/platform';
  *   before it was converted, a project file whose photo is inside). `ref`
  *   is the device's reference to it once remembered, null when the device
  *   can't find it again (a pasted picture), unset until asked.
+ *   `inProject`: one of the other photos a project file carries (the
+ *   photos its layers read), by its id in the file.
  * - `canvas`: made by the app, so made again: a blank canvas of one color
  *   (`background`), or clear (null) as drawings and Photoshop files open.
  */
 export type PhotoOrigin =
-  | { kind: 'file'; file: File; ref?: PhotoRef | null }
+  | { kind: 'file'; file: File; ref?: PhotoRef | null; inProject?: string }
   | { kind: 'canvas'; background: string | null };
 
 const origins = new Map<string, PhotoOrigin>();

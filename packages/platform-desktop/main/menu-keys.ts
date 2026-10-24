@@ -74,3 +74,17 @@ export function menuAccelerators(
   }
   return next;
 }
+
+/**
+ * A menu item's key that a text field has too (⌘← goes to the line's
+ * start): the menu shows it but doesn't take it, and the window acts on it
+ * outside text fields, as on its other keys. A Mac's menu takes every key
+ * it shows, so there the item shows none (Settings › Keys still does).
+ */
+export function windowKey(
+  accelerator: string | undefined,
+  platform: string,
+): { accelerator?: string; registerAccelerator?: false } {
+  if (!accelerator || platform === 'darwin') return {};
+  return { accelerator, registerAccelerator: false };
+}

@@ -7,6 +7,7 @@ import type {
   StepJob,
   StepReport,
 } from './protocol';
+import type { Spill } from './scratch';
 
 /*
  * Worker only. What the render worker holds: every open photo's pixels (the
@@ -38,6 +39,8 @@ export type Entry = {
   settings: Settings;
   report: StepReport;
   used: number;
+  /** The pixels on the disk's scratch, read back when they were let go. */
+  spill?: Spill | null;
 };
 
 /** A step computed on the preview copy. */
@@ -55,6 +58,8 @@ export type PhotoState = {
   original?: Size;
   /** The decoded source; `null` until decoded or once let go. */
   source: ImageBitmap | null;
+  /** The decoded source on the disk's scratch, read back instead of decoding again. */
+  sourceSpill?: Spill | null;
   decoding: Promise<ImageBitmap> | null;
   /** The source's size, known once it is decoded. */
   size: Size | null;
@@ -119,8 +124,13 @@ export type Work = {
   report?: (report: StepReport) => void;
   /** Reports each preview computed for a step whose full-size result is out of date. */
   preview?: (report: PreviewReport) => void;
-  /** Computing let-go pixels for another photo: read linked photos as they are. */
-  restoring?: boolean;
+  /**
+   * The photos whose steps are being computed on the way here: the photo
+   * itself, and any computed back for another (its pixels let go). A photo
+   * a step reads is computed again as it was edited, never its file
+   * (`shownPixels`); one of these read again is a circle, an error (RT-46).
+   */
+  restoring?: ReadonlySet<string>;
   /**
    * Drawing layers alone on a clear picture (what a mask clips by): the
    * picture their own masks look at, as the layer using them sees it.

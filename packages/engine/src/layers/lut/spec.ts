@@ -1,7 +1,7 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
-export const NO_LUT = { name: '', data: '' };
+export const NO_LUT = { name: '', asset: '' };
 
 export const lut = defineLayer({
   kind: 'lut',
@@ -12,7 +12,7 @@ export const lut = defineLayer({
   props: {
     lut: prop.lut({
       label: 'LUT file',
-      hint: 'A .cube file, 3D or 1D. Big tables are resampled to 17 points per side, a common LUT size.',
+      hint: 'A .cube file, 3D or 1D, kept as it is: its own points (up to 256 a side) and colors, nothing rounded.',
       default: NO_LUT,
     }),
   },

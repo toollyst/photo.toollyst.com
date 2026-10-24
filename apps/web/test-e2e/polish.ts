@@ -98,9 +98,15 @@ export function faintTextContrasts(
 export async function expectFingerSized(controls: Record<string, Locator>) {
   const small: string[] = [];
   for (const [name, control] of Object.entries(controls)) {
-    for (const each of await control.all()) {
+    const all = await control.all();
+    // A control that isn't there is no pass.
+    if (!all.length) small.push(`${name} not found`);
+    for (const each of all) {
       const box = await each.boundingBox();
-      if (!box) continue;
+      if (!box) {
+        small.push(`${name} not shown`);
+        continue;
+      }
       if (box.width < 43.5 || box.height < 43.5) {
         small.push(
           `${name} ${Math.round(box.width)}×${Math.round(box.height)}`,
@@ -111,15 +117,81 @@ export async function expectFingerSized(controls: Record<string, Locator>) {
   expect(small).toEqual([]);
 }
 
+/**
+ * Fails when a finger can't press `control` anywhere within 44 × 44 px
+ * around its middle: a small icon may draw at its own size and take a
+ * finger by an invisible ring (HelpTip, RT-118). Each point is asked of
+ * the page as a tap would be (`elementFromPoint`).
+ */
+export async function expectFingerHit(control: Locator) {
+  const missed = await control.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+    const reach = 21.5;
+    const points: [number, number][] = [
+      [x - reach, y],
+      [x + reach, y],
+      [x, y - reach],
+      [x, y + reach],
+      [x - reach, y - reach],
+      [x + reach, y + reach],
+    ];
+    return points
+      .filter(([px, py]) => {
+        const hit = document.elementFromPoint(px, py);
+        return !(hit && (hit === el || el.contains(hit)));
+      })
+      .map(([px, py]) => `${Math.round(px - x)},${Math.round(py - y)}`);
+  });
+  expect(missed).toEqual([]);
+}
+
+/**
+ * Null when a name in a box that scrolls (`scroller`) is whole to the eye:
+ * all of it inside the box, or, when it outgrows the box, a scrollbar that
+ * says there is more and scrolling that brings its first and last lines
+ * into view. Else what is wrong. A box that scrolls with no scrollbar hides
+ * the rest of the name (RT-85, RT-92).
+ */
+export function nameReach(scroller: Locator): Promise<string | null> {
+  return scroller.evaluate((box) => {
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    const inView = (at: 'first' | 'last') => {
+      const rects = [...range.getClientRects()].filter((r) => r.height > 0);
+      const line = at === 'first' ? rects[0] : rects.at(-1);
+      const shown = box.getBoundingClientRect();
+      return (
+        !!line &&
+        line.top >= shown.top - 0.5 &&
+        line.bottom <= shown.bottom + 0.5
+      );
+    };
+    const before = box.scrollTop;
+    box.scrollTop = 0;
+    if (box.scrollHeight <= box.clientHeight + 0.5) {
+      return inView('first') && inView('last') ? null : 'cut by the box';
+    }
+    const style = getComputedStyle(box);
+    if (!/auto|scroll/.test(style.overflowY)) return 'cut by the box';
+    if (style.scrollbarWidth === 'none') return 'scrolls with no scrollbar';
+    const first = inView('first');
+    box.scrollTop = box.scrollHeight;
+    const last = inView('last');
+    box.scrollTop = before;
+    if (!first) return 'its first line never shows';
+    if (!last) return 'its last line never shows';
+    return null;
+  });
+}
+
 /** Home with one photo in Recent, as kept after an edit. */
 export async function homeWithRecent(page: Page, name: string) {
   await page.goto('/');
   await openWithPicker(page, [photo(name, 1600, 400)]);
   await page.keyboard.press('t');
-  // The studio's name, or on a phone only its mark (named Home).
-  await ui(page)
-    .topBar.getByRole('button', { name: /^(Toollyst Photo|Home)$/ })
-    .click();
+  // The studio's name; on a phone only its mark, named the same.
+  await ui(page).homeButton.click();
   await expect(ui(page).home).toBeVisible();
   return ui(page).recent.getByRole('button').first();
 }

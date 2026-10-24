@@ -385,8 +385,6 @@ export {
   type Flow,
   type FlowProblem,
   fillFlow,
-  type GenerateJob,
-  type GenerateMade,
   isFlowProblem,
   maskFlow,
   type PhotoPorts,
@@ -425,17 +423,6 @@ export {
   type ShaperInput,
   shaperFlow,
 } from './freehand';
-export {
-  addVariants,
-  EXPAND_WORDS,
-  GENERATED_TOOL,
-  type GenerateInput,
-  generateBackgroundFlow,
-  generatedName,
-  generativeExpandFlow,
-  generativeFillFlow,
-  pickVariant,
-} from './generative';
 export {
   geotagItems,
   MAX_TRACK_POINTS,
@@ -763,6 +750,7 @@ export {
   type StraightenWay,
   straightenWarp,
 } from './perspective-warp';
+export { photosRead, retargetPhotos, retargetStep } from './photo-refs';
 export { placePath, turnedPlacement } from './place';
 export {
   DEFAULT_PRINT,
@@ -788,6 +776,7 @@ export {
 export {
   blendFromPsd,
   blendToPsd,
+  canvasBlendFromPsd,
   type PsdEffects,
   type PsdFile,
   type PsdLayer,
@@ -811,10 +800,12 @@ export {
   maskAlpha,
   type PsdBox,
   type PsdLayers,
+  type PsdLut,
   type PsdPicture,
   pixelsBox,
   psdFont,
   psdLayers,
+  psdLutBytes,
   psdPixels,
 } from './psd-import';
 export { type PsdShape, shapeToPsd } from './psd-shape';
@@ -860,6 +851,7 @@ export {
   stepZone,
   zoneSpans,
 } from './read';
+export { rebaseDraft } from './rebase';
 export { type ColorMap, type Recolor, recolor, recolorSteps } from './recolor';
 export {
   cropFrame,
@@ -932,6 +924,7 @@ export {
 export {
   type LayersChange,
   MAX_SNAPSHOT_NAME,
+  mapSnapshotSteps,
   nextSnapshotName,
   readSnapshots,
   removeSnapshot,
@@ -945,6 +938,7 @@ export {
   snapshotAssets,
   snapshotLayerCounts,
   snapshotLayers,
+  snapshotSteps,
   takeSnapshot,
 } from './snapshot';
 export {
@@ -1132,8 +1126,9 @@ export {
 } from './variables';
 export {
   DOCUMENT_VERSION,
-  MIGRATIONS,
-  type Migration,
+  isOtherVersion,
+  NEWER_VERSION,
+  OLDER_VERSION,
   readDocument,
   type SavedDocument,
   savedDocument,
