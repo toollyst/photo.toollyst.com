@@ -19,6 +19,7 @@ export {
   type FloatPixels,
   isFloatTiff,
   readFloatTiff,
+  rgbaBytesOf,
   writeFloatTiff,
 } from './codecs/float-tiff';
 export { encodeGif } from './codecs/gif';
