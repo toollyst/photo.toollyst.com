@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { expandAppearance, MAX_EXPANDED_FACES, setThreeD } from '../src';
+import { expandAppearance, setThreeD } from '../src';
 import { add, after, EMPTY } from './fixtures';
 
 describe('3D', () => {
@@ -96,13 +96,14 @@ describe('Expand Appearance of 3D', () => {
     expect(expandAppearance(photo, shape.id, frame)?.result).toHaveLength(1);
   });
 
-  it('expands a revolved box (a cylinder), and keeps a sphere of too many faces 3D', () => {
+  it('expands a revolved box (a cylinder), and a sphere of every face it has', () => {
     const box = made({ threeD: 'revolve' });
     const edit = expandAppearance(box.photo, box.shape.id, frame);
     expect(edit?.result.length).toBeGreaterThan(48);
-    expect(edit?.result.length).toBeLessThanOrEqual(MAX_EXPANDED_FACES);
+    // Illustrator expands any 3D object; there is no face count past which it stays 3D.
     const sphere = made({ shape: 'ellipse', threeD: 'revolve' });
-    expect(expandAppearance(sphere.photo, sphere.shape.id, frame)).toBeNull();
+    const faces = expandAppearance(sphere.photo, sphere.shape.id, frame);
+    expect(faces?.result.length).toBeGreaterThan(1200);
   });
 
   it('keeps Map Art as paths over the faces, clipped to the front', () => {

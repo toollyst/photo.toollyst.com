@@ -21,9 +21,6 @@ import { editText } from './text-style';
  * photo's id or name) and draws a set without keeping it.
  */
 
-export const MAX_VARIABLES = 100;
-export const MAX_DATA_SETS = 1000;
-
 const listOf = (photo: PhotoDocument) => photo.variables?.list ?? [];
 const setsOf = (photo: PhotoDocument) => photo.variables?.sets ?? [];
 
@@ -42,13 +39,18 @@ const layerExists = (photo: PhotoDocument, id: string) =>
   !!stepOf(photo, id) || !!photo.groups[id];
 
 /** A name not yet taken (ignoring case): as given, or with a number after it. */
-function freeName(taken: readonly { name: string }[], wanted: string) {
-  const names = new Set(taken.map((each) => each.name.toLowerCase()));
-  if (!names.has(wanted.toLowerCase())) return wanted;
-  for (let n = 2; ; n++) {
-    const name = `${wanted} ${n}`;
-    if (!names.has(name.toLowerCase())) return name;
-  }
+function freeName(
+  taken: readonly { name: string }[] | Set<string>,
+  wanted: string,
+) {
+  const names =
+    taken instanceof Set
+      ? taken
+      : new Set(taken.map((each) => each.name.toLowerCase()));
+  let name = wanted;
+  for (let n = 2; names.has(name.toLowerCase()); n++) name = `${wanted} ${n}`;
+  names.add(name.toLowerCase());
+  return name;
 }
 
 const withVariables = (
@@ -96,7 +98,6 @@ export function defineVariable(
   given: { layer: string; kind: VariableKind; name?: string },
 ): Edit<string> | null {
   const list = listOf(photo);
-  if (list.length >= MAX_VARIABLES) return null;
   if (!layerExists(photo, given.layer)) return null;
   const step = stepOf(photo, given.layer);
   if (photo.groups[given.layer] && given.kind !== 'visibility') return null;
@@ -236,7 +237,7 @@ export function addDataSet(
   given: { name?: string; values?: Record<string, unknown> } = {},
 ): Edit<string> | null {
   const sets = setsOf(photo);
-  if (sets.length >= MAX_DATA_SETS || !listOf(photo).length) return null;
+  if (!listOf(photo).length) return null;
   const now: Record<string, string | boolean> = {};
   for (const variable of listOf(photo)) {
     const value = currentValue(photo, variable);
@@ -332,24 +333,21 @@ export function importDataSets(
   const [names, ...rows] = parseTable(text);
   if (!names || !rows.length || !listOf(photo).length) return null;
   const kept = replace ? [] : setsOf(photo);
-  const room = MAX_DATA_SETS - kept.length;
   const unknown = names.filter((name) => !variableOf(photo, name));
+  // Each column's variable found once, not again for every row.
+  const columns = names.map((name) => (name ? variableOf(photo, name) : null));
+  const taken = new Set(kept.map((each) => each.name.toLowerCase()));
   const made: DataSet[] = [];
-  for (const row of rows.slice(0, Math.max(0, room))) {
-    const { values } = valuesOf(
-      photo,
-      Object.fromEntries(
-        names.flatMap((name, i) =>
-          name && i < row.length ? [[name, row[i]]] : [],
-        ),
-      ),
-    );
+  for (const row of rows) {
+    const values: Record<string, string | boolean> = {};
+    for (const [i, variable] of columns.entries()) {
+      if (!variable || i >= row.length) continue;
+      const value = valueFor(variable.kind, row[i]);
+      if (value !== null) values[variable.id] = value;
+    }
     made.push({
       id: crypto.randomUUID(),
-      name: freeName(
-        [...kept, ...made],
-        `Data Set ${kept.length + made.length + 1}`,
-      ),
+      name: freeName(taken, `Data Set ${kept.length + made.length + 1}`),
       values,
     });
   }

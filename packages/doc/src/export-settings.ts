@@ -97,9 +97,6 @@ export type ScreenScale = {
   format: ExportFormat;
 };
 
-/** The most sizes one Export for Screens makes. */
-export const MAX_SCREEN_SCALES = 10;
-
 /** Export for Screens' usual sets. */
 export const SCREEN_SCALE_SETS: Readonly<
   Record<'ios' | 'android' | 'web', readonly ScreenScale[]>
@@ -369,14 +366,11 @@ export function normalizeExportSettings(
 /** Export for Screens' sizes as given, cleaned; null for none. */
 function screensOf(value: unknown): ScreenScale[] | null {
   if (!Array.isArray(value)) return null;
-  const scales = value
-    .filter(isObject)
-    .slice(0, MAX_SCREEN_SCALES)
-    .map((each) => ({
-      scale: num(each.scale, 1, 0.1, 10),
-      suffix: text(each.suffix, '', 40) ?? '',
-      format: oneOf(FORMATS, each.format, 'png' as ExportFormat),
-    }));
+  const scales = value.filter(isObject).map((each) => ({
+    scale: num(each.scale, 1, 0.1, 10),
+    suffix: text(each.suffix, '', 40) ?? '',
+    format: oneOf(FORMATS, each.format, 'png' as ExportFormat),
+  }));
   return scales.length ? scales : null;
 }
 

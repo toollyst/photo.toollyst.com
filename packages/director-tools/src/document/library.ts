@@ -29,11 +29,9 @@ import {
   type KeywordEntry,
   keywordPath,
   type LibraryItem,
-  MAX_KEYWORDS,
   MAX_METADATA_PRESET_NAME,
   MAX_RATING,
   MAX_SNAPSHOT_NAME,
-  MAX_SYNONYMS,
   MAX_TEXT,
   type MetadataPreset,
   nextSnapshotName,
@@ -311,17 +309,14 @@ export function libraryTools(
             .describe('A color label; none takes it off; null leaves it.'),
           keywords: z
             .array(Keyword)
-            .max(MAX_KEYWORDS)
             .nullable()
             .describe('Every keyword, in place of theirs; null leaves them.'),
           addKeywords: z
             .array(Keyword)
-            .max(MAX_KEYWORDS)
             .nullable()
             .describe('Keywords to add to theirs.'),
           removeKeywords: z
             .array(Keyword)
-            .max(MAX_KEYWORDS)
             .nullable()
             .describe('Keywords to take off (ignoring case).'),
           title: Text('A title', INFO_TEXTS.title),
@@ -565,7 +560,6 @@ export function libraryTools(
           label: z.enum(COLOR_LABELS).nullish(),
           keywords: z
             .array(Keyword)
-            .max(MAX_KEYWORDS)
             .nullish()
             .describe('save: keywords it adds.'),
           title: z.string().min(1).max(INFO_TEXTS.title).nullish(),
@@ -640,7 +634,6 @@ export function libraryTools(
             .describe('set: what it goes under; "" for the top.'),
           synonyms: z
             .array(z.string().min(1).max(MAX_TEXT))
-            .max(MAX_SYNONYMS)
             .nullish()
             .describe('set: its synonyms, in place of any; [] for none.'),
           private: z

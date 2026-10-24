@@ -50,8 +50,6 @@ export const DEFAULT_WEB_GALLERY: WebGallerySettings = {
   quality: 85,
 };
 
-export const MAX_GALLERY_PHOTOS = 500;
-
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -170,7 +168,7 @@ export function webGalleryPages(
   settings: WebGallerySettings,
   photos: readonly GalleryPhoto[],
 ): GalleryPage[] {
-  const shown = photos.slice(0, MAX_GALLERY_PHOTOS);
+  const shown = photos;
   if (!shown.length) return [];
   const title = html(settings.title);
   const head = (name: string, root: string) =>

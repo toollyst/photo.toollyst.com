@@ -13,9 +13,6 @@ import { type GeoPoint, type LibraryItem, takenOf } from './library';
 /** A point of a track: where, and when (ms since 1970, UTC). */
 export type TrackPoint = GeoPoint & { at: number };
 
-/** The most points kept from one file. */
-export const MAX_TRACK_POINTS = 200_000;
-
 /** A gap longer than this in a track is time it was off, not a line, in ms. */
 export const TRACK_GAP = 30 * 60_000;
 
@@ -24,7 +21,8 @@ const attribute = (tag: string, name: string) =>
 
 /**
  * A GPX file's timed points (track and route points), oldest first;
- * points with no time or place are left out.
+ * points with no time or place are left out. Every point is kept
+ * (Lightroom stops at 50,000): placing a photo is a binary search.
  */
 export function readTrack(gpx: string): TrackPoint[] {
   const points: TrackPoint[] = [];
@@ -43,7 +41,6 @@ export function readTrack(gpx: string): TrackPoint[] {
       continue;
     }
     points.push({ latitude, longitude, at });
-    if (points.length >= MAX_TRACK_POINTS) break;
   }
   return points.sort((a, b) => a.at - b.at);
 }

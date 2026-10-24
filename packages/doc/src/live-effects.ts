@@ -557,17 +557,14 @@ function mappedArtSteps(
   );
 }
 
-/** The most faces a 3D object expands into: past it, it stays 3D. */
-export const MAX_EXPANDED_FACES = 1200;
-
 /**
  * Expand Appearance of a 3D object (Illustrator's Object › Expand
  * Appearance on 3D and Materials): each face a plain path in its lit
  * color, back to front, edged a hair in its own color as it draws so
  * faces meet with no seam, with the object's opacity, blend and mask, and
  * its Map Art's pieces over them, clipped to the front. A path keeps its
- * id for the first face. Null when there are no faces, more than
- * `MAX_EXPANDED_FACES`, or Map Art it can't keep as paths (a picture).
+ * id for the first face, however many faces there are. Null when there
+ * are none, or Map Art it can't keep as paths (a picture).
  */
 function expandThreeD(
   photo: PhotoDocument,
@@ -581,11 +578,7 @@ function expandThreeD(
     { width: box.width * frame.width, height: box.height * frame.height },
     frame,
   );
-  if (
-    !faces.length ||
-    faces.length > MAX_EXPANDED_FACES ||
-    !faces.every((face) => pathFits(face.path))
-  ) {
+  if (!faces.length || !faces.every((face) => pathFits(face.path))) {
     return null;
   }
   const short = Math.min(frame.width, frame.height) || 1;

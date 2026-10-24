@@ -162,8 +162,9 @@ describe('live blends', () => {
       spacing: { kind: 'distance', every: 10 },
       frame: FRAME,
     });
-    // 255 apart in red and blue: a hundred steps; ~1130 px at 100 a step.
-    expect(smooth?.result).toHaveLength(100);
+    // ~1130 px apart: a step every 4 px (more than a level of red and
+    // blue each), no longer stopped at 100; ~1130 px at 100 a step.
+    expect(smooth?.result).toHaveLength(283);
     expect(near?.result).toHaveLength(10);
   });
 

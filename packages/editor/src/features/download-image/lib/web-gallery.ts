@@ -1,6 +1,5 @@
 import {
   type GalleryPhoto,
-  MAX_GALLERY_PHOTOS,
   normalizeWebGallerySettings,
   type WebGallerySettings,
   webGalleryExports,
@@ -40,7 +39,7 @@ export async function galleryPhotos(
 ): Promise<{ blob: Blob; name: string; photos: number; files: number }> {
   if (!photoIds.length) throw new Error('No photos for a gallery.');
   const settings = normalizeWebGallerySettings(given);
-  const ids = photoIds.slice(0, MAX_GALLERY_PHOTOS);
+  const ids = photoIds;
   const made = webGalleryExports(settings);
   const large = await exportEntries(ids, made.large);
   const thumbs = await exportEntries(ids, made.thumb);

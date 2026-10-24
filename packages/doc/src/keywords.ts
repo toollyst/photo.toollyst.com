@@ -19,23 +19,45 @@ export type KeywordEntry = {
   private?: boolean;
 };
 
-/** The most keywords the list keeps. */
-export const MAX_KEYWORD_LIST = 5000;
-/** The most synonyms of one keyword. */
-export const MAX_SYNONYMS = 20;
-
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 const keyOf = (name: string) => cleanKeyword(name).toLowerCase();
 
-/** The entry named so, ignoring case. */
+/** Each list's entries by name (lower case, the first of a name), made once. */
+const indexes = new WeakMap<
+  readonly KeywordEntry[],
+  { length: number; at: Map<string, number> }
+>();
+
+function indexOf(list: readonly KeywordEntry[]) {
+  const index = { length: list.length, at: new Map<string, number>() };
+  for (const [at, each] of list.entries()) {
+    const key = each.name.toLowerCase();
+    if (!index.at.has(key)) index.at.set(key, at);
+  }
+  indexes.set(list, index);
+  return index;
+}
+
+/**
+ * The entry named so, ignoring case. Looked up in an index of the list,
+ * so finding every keyword of every photo stays linear in the list's
+ * size; the index is made again when what it found is not there any more.
+ */
 export const keywordEntry = (
   list: readonly KeywordEntry[],
   name: string,
 ): KeywordEntry | undefined => {
   const key = keyOf(name);
-  return list.find((each) => each.name.toLowerCase() === key);
+  const fits = (at: number | undefined) =>
+    at === undefined || list[at]?.name.toLowerCase() === key;
+  let index = indexes.get(list);
+  if (!index || index.length !== list.length || !fits(index.at.get(key))) {
+    index = indexOf(list);
+  }
+  const at = index.at.get(key);
+  return at === undefined ? undefined : list[at];
 };
 
 /** The keyword and what it is under, the top first: [Places, Europe, Paris]. */
@@ -61,16 +83,22 @@ function tidy(list: readonly KeywordEntry[]): KeywordEntry[] {
   const seen = new Set<string>();
   for (const each of list) {
     const key = each.name.toLowerCase();
-    if (seen.has(key) || out.length >= MAX_KEYWORD_LIST) continue;
+    if (seen.has(key)) continue;
     seen.add(key);
     out.push(each);
   }
+  // By name once: every entry's parent is found without a scan.
+  const named = new Map(out.map((each, at) => [each.name.toLowerCase(), at]));
+  const entryOf = (name: string) => {
+    const at = named.get(keyOf(name));
+    return at === undefined ? undefined : out[at];
+  };
   // Each in turn, against the ones before as already fixed: of a loop,
   // the first is put at the top and the rest keep their parents.
   out.forEach((each, at) => {
     if (!each.parent) return;
     const { parent, ...rest } = each;
-    const above = keywordEntry(out, parent);
+    const above = entryOf(parent);
     out[at] = rest;
     if (!above) return;
     // Walking up from the parent must not come back to it.
@@ -79,7 +107,7 @@ function tidy(list: readonly KeywordEntry[]): KeywordEntry[] {
     while (up && !walked.has(up.name.toLowerCase())) {
       if (up.name.toLowerCase() === each.name.toLowerCase()) return;
       walked.add(up.name.toLowerCase());
-      up = up.parent ? keywordEntry(out, up.parent) : undefined;
+      up = up.parent ? entryOf(up.parent) : undefined;
     }
     out[at] = { ...rest, parent: above.name };
   });
@@ -99,7 +127,7 @@ export function readKeywordList(raw: unknown): KeywordEntry[] {
       const synonyms = Array.isArray(each.synonyms)
         ? uniqueKeywords(
             each.synonyms.filter((s): s is string => typeof s === 'string'),
-          ).slice(0, MAX_SYNONYMS)
+          )
         : [];
       return [
         {
@@ -174,10 +202,7 @@ export function setKeyword(
     }
   }
   if (change.synonyms !== undefined) {
-    const synonyms = uniqueKeywords(change.synonyms ?? []).slice(
-      0,
-      MAX_SYNONYMS,
-    );
+    const synonyms = uniqueKeywords(change.synonyms ?? []);
     if (synonyms.length) entry.synonyms = synonyms;
     else delete entry.synonyms;
   }

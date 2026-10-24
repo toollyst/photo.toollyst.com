@@ -195,9 +195,6 @@ const ANCHORS: readonly Anchor[] = [
   'bottom-right',
 ];
 
-/** The most cells a page holds, and the most pages one print makes. */
-export const MAX_PRINT_CELLS = 100;
-export const MAX_PRINT_PAGES = 200;
 /** The longest side a page may be, in pixels. */
 const MAX_PAGE_SIDE = 16384;
 
@@ -305,15 +302,12 @@ export function normalizePrintSettings(
       y: length(spacing.y, base.spacing.y),
     },
     cells: Array.isArray(given.cells)
-      ? given.cells
-          .filter(isObject)
-          .slice(0, MAX_PRINT_CELLS)
-          .map((cell) => ({
-            x: length(cell.x, 0),
-            y: length(cell.y, 0),
-            width: length(cell.width, 1, 0.01),
-            height: length(cell.height, 1, 0.01),
-          }))
+      ? given.cells.filter(isObject).map((cell) => ({
+          x: length(cell.x, 0),
+          y: length(cell.y, 0),
+          width: length(cell.width, 1, 0.01),
+          height: length(cell.height, 1, 0.01),
+        }))
       : base.cells,
     repeat: typeof given.repeat === 'boolean' ? given.repeat : base.repeat,
     fit: oneOf(['fit', 'fill'] as const, given.fit, base.fit),
@@ -661,7 +655,8 @@ export function printPages(
   const count = settings.repeat
     ? photos.length
     : Math.ceil(photos.length / cells.length);
-  const total = Math.min(MAX_PRINT_PAGES, count);
+  // As many pages as the photos fill (Lightroom adds pages as needed).
+  const total = count;
   const sharpen = sharpening({ sharpen: settings.sharpen, ppi: page.ppi });
   const pages: PrintPage[] = [];
   for (let p = 0; p < total; p++) {
