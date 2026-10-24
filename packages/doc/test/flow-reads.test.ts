@@ -1,4 +1,5 @@
 import {
+  type AreaShape,
   combinePaths,
   type Outline,
   type Paper,
@@ -9,18 +10,47 @@ import paper from 'paper/dist/paper-core.js';
 import { describe, expect, it } from 'vitest';
 
 import {
+  ADJUST_TOOL,
+  areaRetouchFlow,
+  autoAlignFlow,
+  autoBlendFlow,
+  autoSettingsFlow,
+  type BakePlan,
+  BITMAP_TOOL,
+  blobBrushFlow,
+  bodyFlow,
+  cameraRawFlow,
+  clearArea,
   combineFlow,
+  copyFlow,
+  cropToSelectionFlow,
+  defineBrushFlow,
+  eraseFlow,
   type Flow,
+  faceFlow,
+  featherArea,
+  fillFlow,
+  historyBrushFlow,
   intertwineFlow,
   isFlowProblem,
+  magneticLassoFlow,
+  magneticPenFlow,
+  maskFlow,
+  matchExposureFlow,
   type PhotoDocument,
   type Prepared,
   pathfinderFlow,
+  patternFlow,
+  pencilFlow,
+  photoLight,
+  selectArea,
+  setAutoValues,
   simplifyFlow,
+  strokeSelectionFlow,
   toPathFlow,
   traceFlow,
 } from '../src';
-import { EMPTY, layered } from './fixtures';
+import { after, bodyAt, EMPTY, faceAt, layered } from './fixtures';
 
 /*
  * A flow reads the document, waits on the window (paper.js, a font's
@@ -57,7 +87,35 @@ const ports = {
   outlineText: async () => LETTERS,
   trace: async () =>
     '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500"><path d="M10 10 H500 V400 H10 Z" fill="#ff0000"/></svg>',
+  bake: async (plan: BakePlan) => ({
+    assetId: 'baked',
+    placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+    plan,
+  }),
+  maskAsset: async () => 'mask',
+  areaBounds: async () => ({ x: 0.1, y: 0.1, width: 0.4, height: 0.5 }),
+  faces: async () => [faceAt(0.5, 0.5)],
+  bodies: async () => [bodyAt(0.5, 0.1, 0.8)],
+  pixels: async () => disc(),
+  keep: async () => 'kept',
+  cameraData: async () => 'linear',
 };
+
+/** A dark disc on white, 32 px: a picture with edges, a tip, light to measure. */
+function disc() {
+  const S = 32;
+  const data = new Uint8ClampedArray(S * S * 4);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const inside = Math.hypot(x - 15.5, y - 15.5) < 9;
+      data.set(
+        inside ? [30, 40, 50, 255] : [240, 235, 230, 255],
+        (y * S + x) * 4,
+      );
+    }
+  }
+  return { width: S, height: S, data };
+}
 
 const square = (photo: PhotoDocument, x: number) =>
   layered(photo, 'layer:shape', {
@@ -224,5 +282,374 @@ describe('a flow’s edit of a document that changed meanwhile', () => {
       shown.make(withValues(one.photo, one.id, { fill: '#00ff00' }), []),
     ).not.toBeNull();
     expect(shown.make(cropped(one.photo), [])).toBeNull();
+  });
+});
+
+/* ---------- the flows that wait on the render worker or a model ---------- */
+
+/**
+ * A flow's edit is made of the document as it was, and of ones changed
+ * only where it did not read (`fine`); of ones changed where it read
+ * (`stale`), nothing, and `still` says so.
+ */
+function expectReads<R>(
+  flow: Prepared<R>,
+  photo: PhotoDocument,
+  {
+    stale,
+    fine = {},
+  }: {
+    stale: Record<string, PhotoDocument>;
+    fine?: Record<string, PhotoDocument>;
+  },
+) {
+  expect(flow.make(photo, []), 'as it was').not.toBeNull();
+  expect(flow.still?.(photo) ?? true, 'as it was').toBe(true);
+  for (const [name, now] of Object.entries(stale)) {
+    expect(flow.still?.(now), name).toBe(false);
+    expect(flow.make(now, []), name).toBeNull();
+  }
+  for (const [name, now] of Object.entries(fine)) {
+    expect(flow.still?.(now) ?? true, name).toBe(true);
+    expect(flow.make(now, []), name).not.toBeNull();
+  }
+}
+
+const RECT: AreaShape = {
+  kind: 'rect',
+  rect: { x: 0.1, y: 0.1, width: 0.4, height: 0.5 },
+};
+const OTHER: AreaShape = {
+  kind: 'rect',
+  rect: { x: 0.4, y: 0.2, width: 0.3, height: 0.3 },
+};
+
+const selected = (
+  photo: PhotoDocument,
+  shape: AreaShape,
+  change: 'replace' | 'add' = 'replace',
+) => after(photo, selectArea(photo, shape, change));
+
+/** Two rectangles selected: an outline the window combines (paper.js). */
+const outlined = (photo: PhotoDocument) =>
+  selected(selected(photo, RECT), OTHER, 'add');
+
+/** The selection's changes the person may make meanwhile, and a crop. */
+const selectionChanged = (photo: PhotoDocument) => ({
+  reselected: selected(photo, {
+    kind: 'rect',
+    rect: { x: 0, y: 0, width: 0.3, height: 0.3 },
+  }),
+  deselected: after(photo, clearArea(photo)),
+  feathered: after(photo, featherArea(photo, 5)),
+  cropped: cropped(photo),
+});
+
+/** A layer on top the flow never read. */
+const unrelated = (photo: PhotoDocument) => square(photo, 0.7).photo;
+
+const PLACED = { x: 0, y: 0, width: 1, height: 1, rotation: 0 };
+
+/** A Pixels layer over a shape, the rectangle selected. */
+function pixelsLayer() {
+  const under = square(EMPTY, 0.1);
+  const pixels = layered(under.photo, BITMAP_TOOL, {
+    values: { asset: 'pixels', placement: PLACED },
+  });
+  return { photo: selected(pixels.photo, RECT), id: pixels.id };
+}
+
+/** `photo` with step `id` moved. */
+const moved = (photo: PhotoDocument, id: string) =>
+  withValues(photo, id, {
+    placement: { x: 0.3, y: 0.1, width: 0.5, height: 0.5, rotation: 0 },
+  });
+
+/** `photo` with step `id` moved, hidden, locked and deleted. */
+const touched = (photo: PhotoDocument, id: string) => ({
+  moved: moved(photo, id),
+  hidden: withStep(photo, id, { enabled: false }),
+  locked: withStep(photo, id, { locked: true }),
+  deleted: withoutStep(photo, id),
+});
+
+describe('a pixel or selection flow’s edit of a document that changed meanwhile', () => {
+  it('mask: the selection as it was, not the one made since', async () => {
+    const one = square(EMPTY, 0.1);
+    const photo = outlined(one.photo);
+    const flow = await preparedOf(maskFlow(photo, [one.id], ports));
+    expectReads(flow, photo, {
+      stale: selectionChanged(photo),
+      // The layer masked is not read: moved, it takes the mask as well.
+      fine: { unrelated: unrelated(photo), target: moved(photo, one.id) },
+    });
+  });
+
+  it('mask drawn by the worker: the layer its selection looked at, not what shows', async () => {
+    const one = square(EMPTY, 0.1);
+    const photo = selected(one.photo, { kind: 'subject', from: one.id });
+    const flow = await preparedOf(maskFlow(photo, [one.id], ports));
+    expect(flow.assets).toEqual(['mask']);
+    expectReads(flow, photo, {
+      stale: { ...selectionChanged(photo), looked: moved(photo, one.id) },
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('fill: the selection as it was', async () => {
+    const photo = outlined(square(EMPTY, 0.1).photo);
+    const flow = await preparedOf(fillFlow(photo, '#00ff00', ports));
+    expectReads(flow, photo, {
+      stale: selectionChanged(photo),
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('Edit › Stroke: the selection its band is of', async () => {
+    const photo = selected(square(EMPTY, 0.1).photo, RECT);
+    const flow = await preparedOf(
+      strokeSelectionFlow(photo, { width: 10, color: '#000000' }, ports),
+    );
+    expectReads(flow, photo, {
+      stale: selectionChanged(photo),
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('content-aware fill of the selection: the selection as it was', async () => {
+    const photo = outlined(square(EMPTY, 0.1).photo);
+    const flow = await preparedOf(
+      areaRetouchFlow(photo, { kind: 'fill', fill: 'texture' }, ports),
+    );
+    expectReads(flow, photo, {
+      stale: selectionChanged(photo),
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('delete in the selection: the Pixels layer and the selection as they were', async () => {
+    const { photo, id } = pixelsLayer();
+    const flow = await preparedOf(eraseFlow(photo, id, ports));
+    expectReads(flow, photo, {
+      stale: { ...touched(photo, id), ...selectionChanged(photo) },
+      // What shows over it is not what it deletes from.
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('copy one layer in the selection: that layer and the selection as they were', async () => {
+    const { photo, id } = pixelsLayer();
+    const flow = await preparedOf(copyFlow(photo, id, ports));
+    // Drawn alone, it is copied hidden or locked all the same.
+    const { moved: shifted, deleted } = touched(photo, id);
+    expectReads(flow, photo, {
+      stale: { shifted, deleted, ...selectionChanged(photo) },
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('define pattern of one layer: that layer as it was', async () => {
+    const { photo, id } = pixelsLayer();
+    const flow = await preparedOf(patternFlow(photo, { from: id }, ports));
+    expectReads(flow, photo, {
+      stale: {
+        moved: moved(photo, id),
+        reselected: selectionChanged(photo).reselected,
+      },
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('define a brush: the layer alone as it was; of what shows, the selection', async () => {
+    const { photo, id } = pixelsLayer();
+    const alone = await preparedOf(
+      defineBrushFlow(photo, { from: id, name: 'Dot' }, ports),
+    );
+    expectReads(alone, photo, {
+      stale: { moved: moved(photo, id), cropped: cropped(photo) },
+      fine: {
+        unrelated: unrelated(photo),
+        reselected: selectionChanged(photo).reselected,
+      },
+    });
+    const shown = await preparedOf(
+      defineBrushFlow(photo, { name: 'Dot' }, ports),
+    );
+    expectReads(shown, photo, {
+      stale: selectionChanged(photo),
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('crop to the selection: the selection whose box was measured', async () => {
+    const photo = selected(square(EMPTY, 0.1).photo, RECT);
+    const flow = await preparedOf(cropToSelectionFlow(photo, ports));
+    expectReads(flow, photo, {
+      stale: selectionChanged(photo),
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('faces and bodies: found on the picture the layers draw on, as it was', async () => {
+    const photo = square(EMPTY, 0.1).photo;
+    const face = await preparedOf(
+      faceFlow(photo, { face: 1, set: { eyeSize: 20 } }, ports),
+    );
+    expectReads(face, photo, {
+      stale: { cropped: cropped(photo) },
+      fine: { unrelated: unrelated(photo) },
+    });
+    const body = await preparedOf(
+      bodyFlow(photo, { body: 1, set: { waist: -20 } }, ports),
+    );
+    expectReads(body, photo, {
+      stale: { cropped: cropped(photo) },
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('Camera RAW: the photo developed as it was', async () => {
+    const photo = square(EMPTY, 0.1).photo;
+    const flow = await preparedOf(cameraRawFlow(photo, ports, { exposure: 1 }));
+    expectReads(flow, photo, {
+      stale: { cropped: cropped(photo) },
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('History Brush: the state drawn on the canvas as it was', async () => {
+    const photo = square(EMPTY, 0.1).photo;
+    const flow = await preparedOf(
+      historyBrushFlow(
+        photo,
+        {
+          from: null,
+          strokes: [
+            { erase: false, size: 5, soft: 0, points: [0.2, 0.2, 0.4, 0.4] },
+          ],
+        },
+        ports,
+      ),
+    );
+    expectReads(flow, photo, {
+      stale: { cropped: cropped(photo) },
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('Magnetic Lasso and Pen along one layer: that layer as it was', async () => {
+    const { photo, id } = pixelsLayer();
+    const points = [
+      { x: 0.3, y: 0.3 },
+      { x: 0.7, y: 0.3 },
+      { x: 0.7, y: 0.7 },
+      { x: 0.3, y: 0.7 },
+    ];
+    const lasso = await preparedOf(
+      magneticLassoFlow(photo, { points, from: id }, ports),
+    );
+    expectReads(lasso, photo, {
+      stale: { moved: moved(photo, id), cropped: cropped(photo) },
+      fine: { unrelated: unrelated(photo) },
+    });
+    const pen = await preparedOf(
+      magneticPenFlow(
+        photo,
+        { points, from: id, color: '#000000', stroke: 1 },
+        ports,
+      ),
+    );
+    expectReads(pen, photo, {
+      stale: { moved: moved(photo, id), cropped: cropped(photo) },
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('Pencil and Blob Brush: drawn on the canvas as it was', async () => {
+    const photo = square(EMPTY, 0.1).photo;
+    const line = [
+      { x: 0.6, y: 0.6 },
+      { x: 0.7, y: 0.65 },
+      { x: 0.8, y: 0.7 },
+    ];
+    const pencil = await preparedOf(
+      pencilFlow(photo, { points: line, color: '#000000', width: 1 }, ports),
+    );
+    expectReads(pencil, photo, {
+      stale: { cropped: cropped(photo) },
+      fine: { unrelated: unrelated(photo) },
+    });
+    const blob = await preparedOf(
+      blobBrushFlow(photo, { points: line, color: '#0000ff', size: 2 }, ports),
+    );
+    expectReads(blob, photo, {
+      stale: { cropped: cropped(photo) },
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('Auto-Align and Auto-Blend: the layers as they were drawn', async () => {
+    const first = layered(EMPTY, BITMAP_TOOL, {
+      values: { asset: 'shot-1', placement: PLACED },
+    });
+    const second = layered(first.photo, BITMAP_TOOL, {
+      values: { asset: 'shot-2', placement: PLACED },
+    });
+    const photo = second.photo;
+    const ids = [first.id, second.id];
+    const align = await preparedOf(autoAlignFlow(photo, ids, ports));
+    // The same picture twice may line up already, with no edit to make;
+    // what it read is as it was all the same.
+    expect(align.still?.(photo)).toBe(true);
+    expect(align.still?.(unrelated(photo))).toBe(true);
+    for (const [name, now] of Object.entries({
+      ...touched(photo, second.id),
+      cropped: cropped(photo),
+    })) {
+      expect(align.still?.(now), name).toBe(false);
+      expect(align.make(now, []), name).toBeNull();
+    }
+    const blend = await preparedOf(autoBlendFlow(photo, ids, ports));
+    expectReads(blend, photo, {
+      stale: {
+        ...touched(photo, first.id),
+        redrawn: withValues(photo, second.id, { asset: 'shot-3' }),
+      },
+      fine: { unrelated: unrelated(photo) },
+    });
+  });
+
+  it('Auto and Match Total Exposure: the photo’s own settings as they were measured', async () => {
+    const photo = square(EMPTY, 0.1).photo;
+    const own = after(photo, setAutoValues(photo, { temperature: 30 }));
+    const auto = await preparedOf(autoSettingsFlow(photo, ports));
+    expectReads(auto, photo, {
+      stale: { adjusted: own, cropped: cropped(photo) },
+      fine: { unrelated: unrelated(photo) },
+    });
+    // A picture as bright as its exposure, matched to a brighter one.
+    const lit = {
+      pixels: async (document: Pick<PhotoDocument, 'steps'>) => {
+        const adjust = document.steps.find(
+          (step) => step.toolId === ADJUST_TOOL,
+        );
+        const exposure = Number(adjust?.values.exposure ?? 0);
+        const level = Math.min(250, 40 * 2 ** (exposure / 50));
+        const data = new Uint8ClampedArray(16 * 4);
+        for (let i = 0; i < 16; i++)
+          data.set([level, level, level, 255], i * 4);
+        return { width: 4, height: 4, data };
+      },
+    };
+    const light = await photoLight(
+      after(photo, setAutoValues(photo, { exposure: 40 })),
+      lit,
+    );
+    if (light === null) throw new Error('nothing shows');
+    const match = await preparedOf(matchExposureFlow(photo, light, lit));
+    expectReads(match, photo, {
+      stale: { adjusted: own, cropped: cropped(photo) },
+      fine: { unrelated: unrelated(photo) },
+    });
   });
 });

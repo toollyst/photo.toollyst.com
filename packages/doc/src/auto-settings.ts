@@ -19,6 +19,7 @@ import {
   ownIndex,
   ownSettings,
 } from './exposure';
+import { guarded } from './flow-reads';
 import type { FlowProblem, Prepared } from './flows';
 
 /*
@@ -192,9 +193,11 @@ export async function autoSettingsFlow(
     const toned = parts.includes('tone') ? await measure(values) : last;
     Object.assign(values, autoWhiteBalance(toned ?? last));
   }
+  // Measured on the photo's own settings as they were.
   return {
     values,
-    assets: [],
-    make: (now, others) => setAutoValues(now, values, others),
+    ...guarded(photo, { also: ownSettings }, (now, others) =>
+      setAutoValues(now, values, others),
+    ),
   };
 }

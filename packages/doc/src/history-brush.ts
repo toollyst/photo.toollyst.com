@@ -3,6 +3,7 @@ import type { Stroke } from '@photo/engine';
 import { BITMAP_TOOL } from './bake';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { jobOf } from './jobs';
 import { addLayer } from './layers';
@@ -54,8 +55,11 @@ export async function historyBrushFlow(
     clear: false,
   });
   if (!baked) return { problem: 'empty' };
-  return {
-    make: (now, others): Edit<string> | null => {
+  // The state drawn on the canvas as it was (`statePicture`).
+  return guarded(
+    photo,
+    {},
+    (now, others): Edit<string> | null => {
       const added = addLayer(
         { ...now, selection: { kind: 'output' } },
         {
@@ -72,6 +76,6 @@ export async function historyBrushFlow(
       );
       return added && { ...added, label: 'History Brush' };
     },
-    assets: [baked.assetId],
-  };
+    [baked.assetId],
+  );
 }

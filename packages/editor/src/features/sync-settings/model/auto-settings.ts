@@ -5,7 +5,12 @@ import {
   isFlowProblem,
 } from '@photo/doc';
 
-import { commitFlow, photoPorts, usePhotoStore } from '../../../entities/photo';
+import {
+  commitFlow,
+  photoPorts,
+  toldChanged,
+  usePhotoStore,
+} from '../../../entities/photo';
 
 /*
  * Lightroom's Auto, on one photo or several (as Auto synced: each measured
@@ -31,12 +36,15 @@ export async function autoPhotoSettings(
   parts?: readonly AutoPart[],
 ): Promise<AutoResult[]> {
   const results: AutoResult[] = [];
+  // Said once, however many changed while they were measured.
+  let told = false;
   for (const id of new Set(photoIds)) {
     const photo = usePhotoStore.getState().photos[id];
     if (!photo) continue;
     const flow = await autoSettingsFlow(photo, photoPorts(id), parts);
     if (isFlowProblem(flow)) continue;
     const outcome = commitFlow(id, flow);
+    if (!told) told = toldChanged(outcome);
     results.push({ photoId: id, values: flow.values, changed: outcome.done });
   }
   return results;

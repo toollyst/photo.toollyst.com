@@ -777,6 +777,55 @@ describe('syncing settings', () => {
     expect(refused.text).toContain('white-balance and tone');
   });
 
+  test('Auto leaves out a photo whose own settings changed while it was measured', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg']);
+    window.canvases.set('a.jpg', { width: 400, height: 300, color: '#303030' });
+    window.canvases.set('b.jpg', { width: 400, height: 300, color: '#303030' });
+    const ports = window.ports;
+    let touched = false;
+    // The person brightens b.jpg by hand while the window measures it.
+    window.ports = (context, photoId) => {
+      const given = ports(context, photoId);
+      return {
+        ...given,
+        pixels: async (document, side) => {
+          const now = window.committed.get(photoId);
+          if (photoId === 'b.jpg' && now && !touched) {
+            touched = true;
+            window.committed.set(photoId, {
+              ...now,
+              steps: [
+                {
+                  id: 'by-hand',
+                  enabled: true,
+                  toolId: 'layer:adjust',
+                  values: { exposure: 30 },
+                },
+                ...now.steps,
+              ],
+            });
+          }
+          return given.pixels(document, side);
+        },
+      };
+    };
+    const { call } = await connect(window, 'auto');
+    const { data } = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: ['a.jpg', 'b.jpg'],
+      action: 'auto',
+    });
+    const [dark, changed] = data.photos as unknown as JsonObject[];
+    expect(dark).toMatchObject({ photoId: 'a.jpg', changed: true });
+    expect(changed).toEqual({
+      photoId: 'b.jpg',
+      skipped: expect.stringContaining('changed while it was being worked out'),
+    });
+    expect(window.committed.get('b.jpg')?.steps).toEqual([
+      expect.objectContaining({ id: 'by-hand', values: { exposure: 30 } }),
+    ]);
+  });
+
   test('turns auto sync on and off; on takes permission to change photos', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg']);
     const proposing = await connect(window);

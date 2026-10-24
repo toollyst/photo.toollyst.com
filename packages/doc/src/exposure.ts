@@ -8,6 +8,7 @@ import {
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { ownStep, setToolProp } from './edits';
+import { guarded } from './flow-reads';
 import type { FlowProblem, PhotoPorts, Prepared } from './flows';
 import { stepZone, zoneSpans } from './read';
 
@@ -144,12 +145,12 @@ export async function matchExposureFlow(
     exposure: best.exposure,
     off: Math.round((best.light - light) * 100) / 100,
   };
+  // Measured on the photo's own settings as they were.
   return {
     matched,
-    assets: [],
-    make: (now, others) => {
+    ...guarded(photo, { also: ownSettings }, (now, others) => {
       const made = setExposure(now, best.exposure, others);
       return made && { ...made, result: matched };
-    },
+    }),
   };
 }

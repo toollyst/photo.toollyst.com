@@ -5,7 +5,12 @@ import {
   photoLight,
 } from '@photo/doc';
 
-import { commitFlow, photoPorts, usePhotoStore } from '../../../entities/photo';
+import {
+  commitFlow,
+  photoPorts,
+  toldChanged,
+  usePhotoStore,
+} from '../../../entities/photo';
 
 /*
  * Match Total Exposures, as Lightroom's: other open photos' exposure set so
@@ -35,12 +40,15 @@ export async function matchTotalExposures(
   const light = await photoLight(reference, photoPorts(fromId));
   if (light === null) return [];
   const matches: ExposureMatch[] = [];
+  // Said once, however many changed while they were measured.
+  let told = false;
   for (const id of new Set(toIds)) {
     const photo = usePhotoStore.getState().photos[id];
     if (id === fromId || !photo) continue;
     const flow = await matchExposureFlow(photo, light, photoPorts(id));
     if (isFlowProblem(flow)) continue;
     const outcome = commitFlow(id, flow);
+    if (!told) told = toldChanged(outcome);
     matches.push({ photoId: id, ...flow.matched, changed: outcome.done });
   }
   return matches;

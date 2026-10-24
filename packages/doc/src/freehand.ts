@@ -111,7 +111,7 @@ const placedValues = (path: PathData, frame: Size) => placePath(path, frame);
  * closed). The path's id is the result.
  */
 export async function pencilFlow(
-  _photo: PhotoDocument,
+  photo: PhotoDocument,
   input: PencilInput,
   ports: Pick<PhotoPorts, 'frame' | 'paper'>,
 ): Promise<Flow<string>> {
@@ -150,11 +150,10 @@ export async function pencilFlow(
     join: 'round',
     ...(pen.length ? { brushPen: pen } : {}),
   };
-  return {
-    make: (now, others) =>
-      addLayer(now, { toolId: PATH_TOOL, values, name: 'Pencil' }, others),
-    assets: [],
-  };
+  // Drawn in pixels of the canvas as it was.
+  return guarded(photo, {}, (now, others) =>
+    addLayer(now, { toolId: PATH_TOOL, values, name: 'Pencil' }, others),
+  );
 }
 
 /**
@@ -416,11 +415,10 @@ export async function blobBrushFlow(
     strokeWidth: 0,
     fillRule: 'nonzero',
   };
-  return {
-    make: (now, others) =>
-      addLayer(now, { toolId: PATH_TOOL, values, name: 'Blob' }, others),
-    assets: [],
-  };
+  // Drawn in pixels of the canvas as it was.
+  return guarded(photo, {}, (now, others) =>
+    addLayer(now, { toolId: PATH_TOOL, values, name: 'Blob' }, others),
+  );
 }
 
 /**

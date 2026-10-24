@@ -72,6 +72,7 @@ describe('reshapeBody', () => {
 describe('bodyFlow', () => {
   it('reshapes the body asked for, from the bodies the window finds', async () => {
     const flow = await bodyFlow(
+      EMPTY,
       { body: 2, set: { shoulders: 15 } },
       { bodies: async () => [RIGHT, LEFT] },
     );
@@ -83,6 +84,7 @@ describe('bodyFlow', () => {
   it('says how many bodies there are when there is no such body', async () => {
     expect(
       await bodyFlow(
+        EMPTY,
         { body: 2, set: { waist: -10 } },
         { bodies: async () => [LEFT] },
       ),

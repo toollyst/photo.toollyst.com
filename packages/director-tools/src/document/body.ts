@@ -82,6 +82,7 @@ export function bodyTools(deps: Editing & WindowPorts): Tool[] {
       run: async ({ photoId, body, set, by }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const flow = await bodyFlow(
+          photo.document,
           { body, set, by },
           deps.ports(context, photo.id),
         );

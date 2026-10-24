@@ -1,8 +1,9 @@
 import type { Rect, Size } from '@photo/engine';
-import { areaJob } from './area';
+import { areaJob, areaReads } from './area';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { editStepProps, insertStep } from './edits';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { isStepOn, zoneSpans } from './read';
 import { reframeArea } from './reframe';
@@ -108,9 +109,8 @@ export async function cropToSelectionFlow(
   if (!bounds) return { problem: 'nothing' };
   const { frame } = ports;
   if (!cropToRect(photo, frame, bounds, [])) return { problem: 'nothing' };
-  return {
-    make: (now, others) =>
-      now.area ? cropToRect(now, frame, bounds, others) : null,
-    assets: [],
-  };
+  // The box measured is of the selection as it was.
+  return guarded(photo, { also: (now) => areaReads(now) }, (now, others) =>
+    cropToRect(now, frame, bounds, others),
+  );
 }

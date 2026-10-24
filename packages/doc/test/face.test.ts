@@ -142,6 +142,7 @@ describe('reshapeFace', () => {
 describe('faceFlow', () => {
   it('reshapes the face asked for, from the faces the window finds', async () => {
     const flow = await faceFlow(
+      EMPTY,
       { face: 2, set: { eyeSize: 20 } },
       {
         faces: async () => [RIGHT, LEFT],
@@ -155,6 +156,7 @@ describe('faceFlow', () => {
   it('says how many faces there are when there is no such face', async () => {
     expect(
       await faceFlow(
+        EMPTY,
         { face: 3, set: { width: -10 } },
         {
           faces: async () => [LEFT],
