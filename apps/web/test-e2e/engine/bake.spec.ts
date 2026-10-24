@@ -171,6 +171,10 @@ test('a project file opens again with every layer, still editable', async ({
     mimeType: '',
     buffer: Buffer.from(file.resource?.blob ?? '', 'base64'),
   };
+  // The merged pixels go in as their float TIFF, stored as they are
+  // (RT-129): its name, and a TIFF's first bytes.
+  expect(project.buffer.toString('latin1')).toMatch(/assets\/[\w-]+\.tif/);
+  expect(project.buffer.includes(Buffer.from([0x49, 0x49, 42, 0]))).toBe(true);
   // Pasted from another app, it opens with its layers.
   await pasteFile(page, project);
   expect(await layersOf(page)).toHaveLength(layersBefore.length);

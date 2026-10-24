@@ -16,6 +16,7 @@ import {
   savedSnapshots,
   snapshotAssets,
 } from '@photo/doc';
+import { FLOAT_TIFF_TYPE, isFloatTiff } from '@photo/engine';
 import { extensionFor } from '../../../shared/lib/format';
 import { createZip, listZip, readZip } from '../../../shared/lib/zip';
 
@@ -28,7 +29,8 @@ import { createZip, listZip, readZip } from '../../../shared/lib/zip';
  *                       snapshots; the other photos the same way, by id
  *   source.<ext>        the photo as it was opened
  *   photos/<n>.<ext>    each other photo as it was opened
- *   assets/<id>.png     kept pixels the layers draw (merged, rasterized)
+ *   assets/<id>.<ext>   kept pixels the layers draw: the app's (merged,
+ *                       rasterized …) as float TIFFs (.tif), as they are
  * Files are stored, not compressed: the pictures are compressed already.
  * The manifest's `version` is the file's layout; each document inside keeps
  * its own (doc's DOCUMENT_VERSION). Only this version's of each reads:
@@ -146,8 +148,12 @@ export async function packProject(project: Project): Promise<Blob> {
   ])) {
     const blob = project.assets.get(id);
     if (!blob) continue;
-    const file = `assets/${id}.png`;
-    assets[id] = { file, type: blob.type || 'image/png' };
+    // The bytes as they are; the pixels the app made are float TIFFs.
+    const type = (await isFloatTiff(blob))
+      ? FLOAT_TIFF_TYPE
+      : blob.type || 'image/png';
+    const file = `assets/${id}.${extensionFor(type)}`;
+    assets[id] = { file, type };
     files.push({ name: file, blob });
   }
   const manifest: Manifest = {

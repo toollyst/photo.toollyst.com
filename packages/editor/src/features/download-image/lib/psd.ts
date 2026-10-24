@@ -53,12 +53,14 @@ async function cutOut(
   report: BakeReport,
   crop: { x: number; y: number; width: number; height: number },
 ): Promise<Uint8Array> {
-  const picture = await createImageBitmap(report.blob);
+  const pixels = await pixelsOf(report.blob, crop, {
+    x: report.x - crop.x,
+    y: report.y - crop.y,
+  });
   const canvas = new OffscreenCanvas(crop.width, crop.height);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('This device can’t draw a canvas.');
-  context.drawImage(picture, report.x - crop.x, report.y - crop.y);
-  picture.close();
+  context.putImageData(pixels, 0, 0);
   const blob = await canvas.convertToBlob({ type: 'image/png' });
   return new Uint8Array(await blob.arrayBuffer());
 }

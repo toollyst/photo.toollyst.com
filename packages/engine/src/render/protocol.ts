@@ -151,7 +151,7 @@ export type AreaJob = AreaDraw & { under: StepJob[] };
  */
 export type TraceJob = { under: StepJob[]; jobs?: StepJob[] };
 
-/** An area drawn as a mask over its whole picture: opaque where it is. */
+/** An area drawn as a mask over its whole picture, opaque where it is: a float TIFF (`codecs/float-tiff.ts`). */
 export type AreaReport = { blob: Blob; frame: Size };
 
 export type StepReport = {
@@ -212,7 +212,8 @@ export type PreviewReport = {
 
 /**
  * Steps drawn into pixels of their own (merge, rasterize, stamp): the
- * picture cut to what they drew, as a PNG, and where it sits on the frame.
+ * picture cut to what they drew, as a float TIFF (`codecs/float-tiff.ts`,
+ * what an asset's file is), and where it sits on the frame.
  */
 export type BakeReport = {
   blob: Blob;
@@ -297,7 +298,7 @@ export type WorkerRequest =
       area?: AreaJob;
     }
   /**
-   * Draws an area selection over its whole picture, as a PNG mask, and
+   * Draws an area selection over its whole picture, as a mask, and
    * replies with an AreaReport, or null when the area is empty.
    */
   | { type: 'area'; id: number; photoId: string; area: AreaJob }

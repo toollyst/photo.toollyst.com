@@ -571,8 +571,9 @@ export const renderEngine = {
     })),
 
   /**
-   * Draws an area selection as a mask over its whole picture (a PNG, opaque
-   * where the area is), after the run in progress. Null when it is empty.
+   * Draws an area selection as a mask over its whole picture (a float
+   * TIFF, opaque where the area is), after the run in progress. Null when
+   * it is empty.
    */
   area: (photoId: string, area: AreaJob) =>
     ask<AreaReport | null>((id) => ({ type: 'area', id, photoId, area })),

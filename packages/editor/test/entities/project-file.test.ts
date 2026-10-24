@@ -5,6 +5,7 @@ import {
   type PhotoDocument,
   takeSnapshot,
 } from '@photo/doc';
+import { FLOAT_TIFF_TYPE, readFloatTiff, writeFloatTiff } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -239,6 +240,31 @@ describe('project files', () => {
         await createZip([{ name: 'a.txt', blob: new Blob(['a']) }]),
       ),
     ).rejects.toThrow(/not a project file/);
+  });
+
+  it('keep the pixels the app made as their float TIFF, byte for byte (RT-129)', async () => {
+    const data = Float32Array.of(0.25, -0.5, 2, 1, Number.NaN, -0, 1e-40, 0.5);
+    const tiff = await writeFloatTiff({ width: 2, height: 1, data });
+    // A work's files keep no type: the bytes say what it is.
+    const untyped = new Blob([tiff]);
+    const packed = await packProject({
+      ...project(),
+      assets: new Map([['asset-1', untyped]]),
+    });
+    const files = await readZip(packed);
+    expect([...files.keys()]).toContain('assets/asset-1.tif');
+    expect(
+      new Uint8Array(
+        (await files.get('assets/asset-1.tif')?.arrayBuffer()) ?? [],
+      ),
+    ).toEqual(new Uint8Array(await tiff.arrayBuffer()));
+    const read = await unpackProject(packed);
+    const asset = read.assets.get('asset-1');
+    expect(asset?.type).toBe(FLOAT_TIFF_TYPE);
+    const back = await readFloatTiff(asset as Blob);
+    expect(new Uint32Array(back.data.buffer)).toEqual(
+      new Uint32Array(data.buffer),
+    );
   });
 
   it('pack what pixels there are when some aren’t here (RT-74)', async () => {
