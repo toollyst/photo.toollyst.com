@@ -750,7 +750,7 @@ export {
   type StraightenWay,
   straightenWarp,
 } from './perspective-warp';
-export { photosRead, retargetPhotos } from './photo-refs';
+export { photosRead, retargetPhotos, retargetStep } from './photo-refs';
 export { placePath, turnedPlacement } from './place';
 export {
   DEFAULT_PRINT,
@@ -922,8 +922,9 @@ export {
   type TitleSlide,
 } from './slideshow';
 export {
+  type LayersChange,
   MAX_SNAPSHOT_NAME,
-  MAX_SNAPSHOTS,
+  mapSnapshotSteps,
   nextSnapshotName,
   readSnapshots,
   removeSnapshot,
@@ -931,10 +932,14 @@ export {
   restoreSnapshot,
   type SavedSnapshot,
   type Snapshot,
+  type SnapshotLayers,
+  type StepPatch,
   savedSnapshots,
   snapshotAssets,
+  snapshotLayerCounts,
+  snapshotLayers,
+  snapshotSteps,
   takeSnapshot,
-  withSnapshot,
 } from './snapshot';
 export {
   autoStack,

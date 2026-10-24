@@ -5,8 +5,8 @@ import {
   renameSnapshot,
   restoreSnapshot,
   type Snapshot,
+  snapshotLayers,
   takeSnapshot,
-  withSnapshot,
 } from '@photo/doc';
 import type { Stroke } from '@photo/engine';
 
@@ -41,13 +41,14 @@ export function takePhotoSnapshot(
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) return null;
   const snapshots = photoSnapshots(photoId);
-  const snapshot = takeSnapshot(
+  const next = takeSnapshot(
+    snapshots,
     photo,
     name?.trim() || nextSnapshotName(snapshots),
     Date.now(),
   );
-  setPhotoSnapshots(photoId, withSnapshot(snapshots, snapshot));
-  return snapshot;
+  setPhotoSnapshots(photoId, next);
+  return next[next.length - 1];
 }
 
 /**
@@ -59,13 +60,11 @@ export function restorePhotoSnapshot(
   snapshotId: string,
 ): boolean {
   const photo = usePhotoStore.getState().photos[photoId];
-  const snapshot = photoSnapshots(photoId).find(
-    (each) => each.id === snapshotId,
-  );
-  if (!photo || !snapshot || !restoreSnapshot(photo, snapshot)) return false;
+  const snapshots = photoSnapshots(photoId);
+  if (!photo || !restoreSnapshot(photo, snapshots, snapshotId)) return false;
   usePhotoStore
     .getState()
-    .edit(photoId, (now) => restoreSnapshot(now, snapshot));
+    .edit(photoId, (now) => restoreSnapshot(now, snapshots, snapshotId));
   return true;
 }
 
@@ -102,18 +101,14 @@ export async function historyBrush(
   { snapshotId, strokes }: { snapshotId?: string; strokes: Stroke[] },
 ): Promise<FlowOutcome<string>> {
   const photo = usePhotoStore.getState().photos[photoId];
-  const snapshot = snapshotId
-    ? photoSnapshots(photoId).find((each) => each.id === snapshotId)
-    : undefined;
-  if (!photo || (snapshotId && !snapshot))
+  const from = snapshotId
+    ? snapshotLayers(photoSnapshots(photoId), snapshotId)
+    : null;
+  if (!photo || (snapshotId && !from))
     return { done: false, problem: { problem: 'nothing' } };
   const outcome = commitFlow(
     photoId,
-    await historyBrushFlow(
-      photo,
-      { from: snapshot?.document ?? null, strokes },
-      photoPorts(photoId),
-    ),
+    await historyBrushFlow(photo, { from, strokes }, photoPorts(photoId)),
   );
   toldChanged(outcome);
   return outcome;

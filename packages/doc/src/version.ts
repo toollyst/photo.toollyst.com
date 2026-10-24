@@ -455,14 +455,16 @@ function channelsOf(kept: unknown): SavedChannel[] {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isStep = (value: unknown): value is Step =>
+/** Whether a kept value is a step, as this version keeps them. */
+export const isStep = (value: unknown): value is Step =>
   isObject(value) &&
   typeof value.id === 'string' &&
   typeof value.toolId === 'string' &&
   isObject(value.values) &&
   typeof value.enabled === 'boolean';
 
-const isGroup = (value: unknown): value is StepGroup =>
+/** Whether a kept value is a layer (group), as this version keeps them. */
+export const isGroup = (value: unknown): value is StepGroup =>
   isObject(value) &&
   typeof value.id === 'string' &&
   typeof value.name === 'string' &&

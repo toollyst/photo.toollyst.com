@@ -265,8 +265,6 @@ export {
   type AnimationFrame,
   type FrameChange,
   MAX_DELAY,
-  MAX_FRAME_CHANGES,
-  MAX_FRAMES,
   MIN_DELAY,
 } from './core/frames';
 export {
