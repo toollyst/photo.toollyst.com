@@ -29,23 +29,27 @@ import { fontsOf } from './rich';
 import type { text } from './spec';
 import { textBox } from './vector';
 
-type Props = Parameters<LayerRenderer<typeof text.props>>[1];
+export type Props = Parameters<LayerRenderer<typeof text.props>>[1];
 
-type Drawn = Pick<TextPlan, 'lines' | 'pieces' | 'styles' | 'rules'>;
+export type Drawn = Pick<TextPlan, 'lines' | 'pieces' | 'styles' | 'rules'>;
 
 /**
  * Draws every line or piece of text with `paint`, each from its own place,
  * then its underlines and strikethroughs with `bar`. Styled pieces set
- * their own font first, and their own color when `own`.
+ * their own font first, and their own color when `own`. With `only`, just
+ * the lines, pieces and bars of the styles it keeps (plain lines have
+ * none: `undefined`).
  */
-function eachText(
+export function eachText(
   context: OffscreenCanvasRenderingContext2D,
   plan: Drawn,
   paint: (text: string, x: number, y: number) => void,
   bar: (x: number, y: number, width: number, height: number) => void,
   own: boolean,
+  only?: (style: number | undefined) => boolean,
 ) {
   if (!plan.pieces) {
+    if (only && !only(undefined)) return;
     for (const line of plan.lines) paint(line.text, line.x, line.y);
     return;
   }
@@ -64,6 +68,7 @@ function eachText(
     }
   };
   for (const piece of plan.pieces) {
+    if (only && !only(piece.s)) continue;
     style(piece.s);
     context.save();
     const [a, b, c, d] = piece.m;
@@ -72,6 +77,7 @@ function eachText(
     context.restore();
   }
   for (const rule of plan.rules ?? []) {
+    if (only && !only(rule.s)) continue;
     style(rule.s);
     bar(rule.x, rule.y, rule.width, rule.height);
   }
@@ -153,7 +159,7 @@ function drawPlan(
 }
 
 /** From the plan's units to the image's: the box's mirror, slant and turn. */
-function planToImage(plan: TextPlan, props: Props) {
+export function planToImage(plan: TextPlan, props: Props) {
   const [a, b, c, d] =
     props.position === 'free'
       ? placementLinear(props.placement as Placement)
