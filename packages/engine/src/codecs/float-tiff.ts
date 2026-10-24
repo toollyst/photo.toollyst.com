@@ -1,5 +1,5 @@
 import { deflate, inflateAtMost } from './deflate';
-import { bytesOfFloats, floatRowWords, predictFloatRow } from './float-picture';
+import { bytesOfFloats, floatRowWords, predictFloatRow } from './float-rows';
 
 /*
  * The pixels the app makes and keeps (an asset: merged, rasterized or
