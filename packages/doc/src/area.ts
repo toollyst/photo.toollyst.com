@@ -23,7 +23,6 @@ import {
   type StepJob,
   type Stroke,
   shapePath,
-  stableStringify,
   transformArea,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -381,6 +380,26 @@ export function areaJob(
   return area ? { ...drawOf(photo, area), under: visibleJobs(photo) } : null;
 }
 
+/*
+ * What a flow that uses an area read, for its guard (`guarded`): the
+ * selection, and what the area's shapes look at (a layer alone, the
+ * picture as it showed when they were selected). Not what shows under it
+ * now: as for Image Trace, that may change meanwhile.
+ */
+
+/** What using `area` (the selection's when not given) reads of `photo`. */
+export const areaReads = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
+  area: Area | undefined = photo.area,
+) => ({
+  selection: photo.area ?? null,
+  drawn: area ? drawOf(photo, area) : null,
+});
+
+/** What a bake of `plan` reads: all of it but what its area sits on (`areaReads`). */
+export const planReads = (plan: BakePlan | null) =>
+  plan?.area ? { ...plan, area: { ...plan.area, under: [] } } : plan;
+
 /* ---------- as a vector path ---------- */
 
 /** Outlines combined by paper.js (the window loads it; tests use node's). */
@@ -731,9 +750,6 @@ export function fillArea(
   return made && { ...made, label: 'Fill selection' };
 }
 
-const samePlan = (a: BakePlan | null, b: BakePlan) =>
-  !!a && stableStringify(a) === stableStringify(b);
-
 /**
  * What the worker bakes to delete the selection from a Pixels layer: its
  * pixels alone, keeping only what is outside the area. Null without an
@@ -757,21 +773,15 @@ export function erasePlan(
 
 /**
  * Deletes the selection from a Pixels layer: its pixels become what the
- * worker baked from `plan` (`baked`), moved and mixed as they were; with
- * nothing left (`baked` null) the layer's pixels go. One undo; the result
- * is the Pixels step's id, or null when it went. Null (no edit) when the
- * photo changed since the plan was made.
+ * worker baked from `erasePlan` (`baked`), moved and mixed as they were;
+ * with nothing left (`baked` null) the layer's pixels go. One undo; the
+ * result is the Pixels step's id, or null when it went. Of the photo the
+ * plan was made of (`eraseFlow` guards it).
  */
 export function eraseInArea(
   photo: PhotoDocument,
-  {
-    stepId,
-    plan,
-    baked,
-  }: { stepId: string; plan: BakePlan; baked: Baked | null },
+  { stepId, baked }: { stepId: string; baked: Baked | null },
 ): Edit<string | null> | null {
-  if (!samePlan(erasePlan(photo, stepId), plan)) return null;
-  if (baked && !samePlan(baked.plan, plan)) return null;
   const label = 'Delete in selection';
   if (!baked) {
     return {
@@ -877,14 +887,13 @@ function after(
 /**
  * Puts the copied selection (`baked` from `copyPlan(photo, from)`) on a new
  * layer of its own: above `from`'s layer, or on top of the layers. One
- * undo; the result is the new Pixels step's id. Null when the photo changed
- * since the plan was made.
+ * undo; the result is the new Pixels step's id. Of the photo the plan was
+ * made of (`copyFlow` guards it).
  */
 export function copyArea(
   photo: PhotoDocument,
   { from, baked }: { from?: string; baked: Baked },
 ): Edit<string> | null {
-  if (!samePlan(copyPlan(photo, from), baked.plan)) return null;
   const board = getTool(BOARD_TOOL);
   const bitmap = getTool(BITMAP_TOOL);
   if (!board || !bitmap) return null;
@@ -922,13 +931,13 @@ export function copyArea(
  * (Photoshop's Define Pattern): the picture of the pattern fill `into`, or
  * of a new pattern fill layer above `from`'s layer (on top of the layers
  * without). One undo; the result is the pattern fill's step id. Null when
- * the photo changed since the plan was made, or `into` is no pattern fill.
+ * `into` is no pattern fill. Of the photo the plan was made of
+ * (`patternFlow` guards it).
  */
 export function definePattern(
   photo: PhotoDocument,
   { from, baked, into }: { from?: string; baked: Baked; into?: string },
 ): Edit<string> | null {
-  if (!samePlan(patternPlan(photo, from), baked.plan)) return null;
   const picture = { pattern: 'image', image: baked.assetId };
   if (into) {
     const step = photo.steps.find((each) => each.id === into);

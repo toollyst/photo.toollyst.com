@@ -6,7 +6,9 @@ import {
 
 import { type AreaChange, selectArea } from './area';
 import type { PhotoDocument } from './document';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
+import { aloneJobs } from './jobs';
 import { addLayer } from './layers';
 import { placePath } from './place';
 import { PATH_TOOL } from './read';
@@ -86,6 +88,15 @@ async function edgeLine(
 }
 
 /**
+ * What the edges were found on, for the guard: the layer alone (`from`) as
+ * it was; of what shows, only its frame, as Image Trace (what shows may
+ * change meanwhile).
+ */
+const edgesRead = (from: string | undefined) => ({
+  also: (now: PhotoDocument) => (from ? aloneJobs(now, from) : null),
+});
+
+/**
  * The Magnetic Lasso's selection: nothing when fewer than three points are
  * given or `from` is no layer.
  */
@@ -98,10 +109,9 @@ export async function magneticLassoFlow(
   if (!outline) return { problem: 'nothing' };
   if (outline.length < 3) return { problem: 'empty' };
   const path = [{ closed: true, points: outline }];
-  return {
-    make: (now) => selectArea(now, { kind: 'lasso', path }, change),
-    assets: [],
-  };
+  return guarded(photo, edgesRead(input.from), (now) =>
+    selectArea(now, { kind: 'lasso', path }, change),
+  );
 }
 
 export type MagneticPenInput = Omit<MagneticLassoInput, 'change'> & {
@@ -160,13 +170,7 @@ export async function magneticPenFlow(
     stroke: color,
     strokeWidth: Math.max(0.05, stroke),
   };
-  return {
-    make: (now, others) =>
-      addLayer(
-        now,
-        { toolId: PATH_TOOL, values, name: 'Magnetic pen' },
-        others,
-      ),
-    assets: [],
-  };
+  return guarded(photo, edgesRead(input.from), (now, others) =>
+    addLayer(now, { toolId: PATH_TOOL, values, name: 'Magnetic pen' }, others),
+  );
 }

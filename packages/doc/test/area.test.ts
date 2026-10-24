@@ -408,7 +408,6 @@ describe('using an area', () => {
       photo,
       eraseInArea(photo, {
         stepId,
-        plan,
         baked: { assetId: 'asset-1', placement: BAKED_PLACEMENT, plan },
       }),
     );
@@ -419,16 +418,11 @@ describe('using an area', () => {
       placement: BAKED_PLACEMENT,
     });
     // Nothing left: the pixels go.
-    const gone = apply(
-      photo,
-      eraseInArea(photo, { stepId, plan, baked: null }),
-    );
+    const gone = apply(photo, eraseInArea(photo, { stepId, baked: null }));
     expect(gone.steps.some((step) => step.id === stepId)).toBe(false);
-    // Only Pixels layers, and only on the photo the plan was made on.
+    // Only Pixels layers (eraseFlow makes nothing of a photo changed since).
     const text = photo.steps.find((step) => step.toolId === 'layer:text');
     expect(erasePlan(photo, text?.id ?? '')).toBeNull();
-    const moved = apply(photo, selectArea(photo, RIGHT));
-    expect(eraseInArea(moved, { stepId, plan, baked: null })).toBeNull();
   });
 
   it('copies what shows, or one layer, to a new layer above it', () => {

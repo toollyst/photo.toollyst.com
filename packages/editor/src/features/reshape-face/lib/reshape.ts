@@ -1,7 +1,12 @@
 import { type FaceSettings, type Flow, faceFlow } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
-import { commitFlow, photoPorts, usePhotoStore } from '../../../entities/photo';
+import {
+  commitFlow,
+  photoPorts,
+  toldChanged,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 
 /**
@@ -23,7 +28,7 @@ export async function reshapeFace(
   if (!before) return null;
   let flow: Flow<string>;
   try {
-    flow = await faceFlow(change, photoPorts(photoId));
+    flow = await faceFlow(before, change, photoPorts(photoId));
   } catch {
     toast.add({
       type: 'error',
@@ -36,6 +41,7 @@ export async function reshapeFace(
   }
   const outcome = commitFlow(photoId, flow);
   if (outcome.done) return outcome.result;
+  if (toldChanged(outcome)) return null;
   const why = outcome.problem;
   toast.add(
     why.problem === 'no-face'
