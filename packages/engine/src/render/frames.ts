@@ -1,4 +1,5 @@
 import { scaledCopy } from './canvas';
+import { fitSide } from './copy-sizes';
 import { pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
 import { sourceOf } from './sources';
@@ -43,13 +44,9 @@ export async function frameOf(
 
 /** A copy to hand to the main thread, scaled down to `maxSide` if it is larger. */
 export function copyOf(bitmap: ImageBitmap, maxSide = 0): Promise<ImageBitmap> {
-  const scale = maxSide ? maxSide / Math.max(bitmap.width, bitmap.height) : 1;
-  if (scale >= 1) return createImageBitmap(bitmap);
-  return Promise.resolve(
-    scaledCopy(
-      bitmap,
-      Math.max(1, Math.round(bitmap.width * scale)),
-      Math.max(1, Math.round(bitmap.height * scale)),
-    ),
-  );
+  const { width, height } = fitSide(bitmap, maxSide);
+  if (width === bitmap.width && height === bitmap.height) {
+    return createImageBitmap(bitmap);
+  }
+  return Promise.resolve(scaledCopy(bitmap, width, height));
 }

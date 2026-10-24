@@ -1,6 +1,7 @@
 import type { Size } from '../core/types';
 import { reading, retire, scheduleSweep } from './cache';
 import { scaledCopy } from './canvas';
+import { previewScaleOf, scaledSize } from './copy-sizes';
 import { boardStart, computePhotoBoard, computeWith } from './pipeline';
 import { sourceOf } from './sources';
 import {
@@ -19,16 +20,9 @@ import {
  * full size.
  */
 
-/** Previews are computed on a copy this many pixels on the long side. */
-const PREVIEW_SIDE = 2048;
-/** Photos up to this long side are quick enough to preview at full size. */
-const PREVIEW_FROM = 2560;
-
 /** How much smaller previews are than the photo; 1 when it is small enough to preview as it is. */
 export function previewScale(photo: PhotoState): number {
-  if (!photo.size) return 1;
-  const side = Math.max(photo.size.width, photo.size.height);
-  return side > PREVIEW_FROM ? PREVIEW_SIDE / side : 1;
+  return photo.size ? previewScaleOf(photo.size) : 1;
 }
 
 /** The source scaled down for previews, made again if it was let go. */
@@ -36,12 +30,8 @@ async function proxyOf(photo: PhotoState): Promise<ImageBitmap> {
   if (photo.proxy) return photo.proxy;
   const source = await sourceOf(photo);
   if (!photo.proxy) {
-    const scale = previewScale(photo);
-    photo.proxy = scaledCopy(
-      source,
-      Math.max(1, Math.round(source.width * scale)),
-      Math.max(1, Math.round(source.height * scale)),
-    );
+    const { width, height } = scaledSize(source, previewScale(photo));
+    photo.proxy = scaledCopy(source, width, height);
   }
   return photo.proxy;
 }
