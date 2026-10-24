@@ -17,17 +17,25 @@ import { brushCover, dabReach } from './paint';
 /** What a mixer brush carries from the canvas: its color (straight, 0–1) and how much (0–1). */
 export type Pickup = { color: [number, number, number]; amount: number };
 
-/** Straight RGBA bytes over a box of the picture: the layer's, and under it. */
+/**
+ * Straight RGBA over a box of the picture, the layer's and under it:
+ * bytes (0–255, the 8-bit engine's, rounded as each dab is laid) or
+ * floats (0–1 and past, the GPU engine's, nothing rounded).
+ */
 export type MixTarget = {
   x: number;
   y: number;
   width: number;
   height: number;
   /** The layer's own pixels in the box: read and painted. */
-  layer: Uint8ClampedArray;
+  layer: Uint8ClampedArray | Float32Array;
   /** What is under the layer in the box, read with `sampleAll`; null to read the layer alone. */
-  under: Uint8ClampedArray | null;
+  under: Uint8ClampedArray | Float32Array | null;
 };
+
+/** What a pixel's full value is: 255 in bytes, 1 in floats. */
+const fullOf = (pixels: Uint8ClampedArray | Float32Array) =>
+  pixels instanceof Float32Array ? 1 : 255;
 
 /** Tips the brush travels while what it picked up is half replaced by the canvas. */
 const HALF_LIFE = 1;
@@ -54,6 +62,11 @@ export function mixDabs(
   const { sampled, cover: coverOf } = brushCover(brush, stroke);
   const opacity = (brush.opacity ?? 100) / 100;
   const { layer, under, width } = target;
+  const full = fullOf(layer);
+  const fullUnder = under ? fullOf(under) : 1;
+  // Bytes are rounded as they are written; floats are kept as they are.
+  const put =
+    full === 255 ? (v: number) => Math.round(v * 255) : (v: number) => v;
   let pickup = carried
     ? { color: [...carried.color] as Pickup['color'], amount: carried.amount }
     : null;
@@ -89,15 +102,15 @@ export function mixDabs(
           const c = cover(x, y);
           if (c <= 0) continue;
           const i = at(x, y);
-          const al = layer[i + 3] / 255;
-          const au = under ? (under[i + 3] / 255) * (1 - al) : 0;
+          const al = layer[i + 3] / full;
+          const au = under ? (under[i + 3] / fullUnder) * (1 - al) : 0;
           weight += c;
           alpha += c * (al + au);
           for (let k = 0; k < 3; k++) {
             sum[k] +=
               c *
-              ((layer[i + k] / 255) * al +
-                (under ? (under[i + k] / 255) * au : 0));
+              ((layer[i + k] / full) * al +
+                (under ? (under[i + k] / fullUnder) * au : 0));
           }
         }
       }
@@ -139,15 +152,15 @@ export function mixDabs(
         if (c <= 0) continue;
         const a = c * strength;
         const i = at(x, y);
-        const ab = layer[i + 3] / 255;
+        const ab = layer[i + 3] / full;
         const out = a + ab * (1 - a);
         if (out <= 0) continue;
         for (let k = 0; k < 3; k++) {
-          layer[i + k] = Math.round(
-            ((color[k] * a + (layer[i + k] / 255) * ab * (1 - a)) / out) * 255,
+          layer[i + k] = put(
+            (color[k] * a + (layer[i + k] / full) * ab * (1 - a)) / out,
           );
         }
-        layer[i + 3] = Math.round(out * 255);
+        layer[i + 3] = put(out);
       }
     }
   }
