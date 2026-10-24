@@ -86,7 +86,7 @@ const psdFile = (name = 'poster.psd'): TestFile => ({
           top: 20,
           right: 170,
           bottom: 60,
-          blendMode: 'dissolve',
+          blendMode: 'normal',
           imageData: solid(50, 40, GREEN),
           mask: {
             left: 120,
@@ -138,8 +138,9 @@ test('opening a Photoshop file makes a canvas with its layers', async ({
     })
   ).data;
   expect(asked.count).toBeGreaterThan(0);
-  // What did not come in, a blend mode, is said to the agent too.
-  expect((opened.skipped as string[]).join(' ')).toMatch(/blend/i);
+  // Every part of it comes in (all 27 blend modes do, RT-135; their
+  // names both ways are psd.test.ts's): nothing is said to be left out.
+  expect(opened.skipped).toBeUndefined();
   const read = await layers(page);
   for (const name of ['Back', 'Badge', 'Glow']) {
     expect(read).toContain(`"name":"${name}"`);
