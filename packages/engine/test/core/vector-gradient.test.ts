@@ -36,7 +36,7 @@ const radial = (more: Partial<Radial> = {}): Radial => ({
 });
 
 /** Where along the gradient a point of the drawing's own space lands, drawn through `m`. */
-function at(fill: Fill, m: Affine, x: number, y: number) {
+function at(fill: Linear | Radial, m: Affine, x: number, y: number) {
   const plane = gradientPlane(fill, m);
   if (!plane) throw new Error('No plane.');
   const [px, py] = applyAffine(m, x, y);
@@ -65,9 +65,10 @@ describe('a linear gradient drawn through a transform', () => {
     // Across the line from (-50,-20) to (70,40): along (−60, 120)/… .
     const across = { x: -60, y: 120 };
     for (const k of [-1, 0, 0.3, 2]) {
-      expect(
-        at(fill, m, 10 + across.x * k, 10 + across.y * k),
-      ).toBeCloseTo(0.5, 10);
+      expect(at(fill, m, 10 + across.x * k, 10 + across.y * k)).toBeCloseTo(
+        0.5,
+        10,
+      );
     }
     expect(at(fill, m, -50, -20)).toBeCloseTo(0, 10);
     expect(at(fill, m, 70, 40)).toBeCloseTo(1, 10);
@@ -78,9 +79,7 @@ describe('a linear gradient drawn through a transform', () => {
   });
 
   it('paints nothing through a transform that flattens the plane', () => {
-    expect(
-      gradientPlane(linear(0, 0, 10, 0), [1, 0, 2, 0, 0, 0]),
-    ).toBeNull();
+    expect(gradientPlane(linear(0, 0, 10, 0), [1, 0, 2, 0, 0, 0])).toBeNull();
   });
 });
 

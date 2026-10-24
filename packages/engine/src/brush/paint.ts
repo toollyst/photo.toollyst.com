@@ -491,3 +491,54 @@ export function layStroke(
     }
   }
 }
+
+/**
+ * `layStroke` on straight RGBA floats (0–1, free to go past it): the same
+ * rules, nothing rounded or clipped. What the GPU engine's strokes give
+ * (`render/gpu/drawing.ts`).
+ */
+export function layStrokeOnFloats(
+  pixels: Float32Array,
+  width: number,
+  painted: Painted,
+  blend: BrushBlend = 'normal',
+  erase = false,
+) {
+  const { data } = painted;
+  const mix = blend === 'normal' || blend === 'behind' ? null : BLENDS[blend];
+  for (let y = 0; y < painted.height; y++) {
+    for (let x = 0; x < painted.width; x++) {
+      const from = (y * painted.width + x) * 4;
+      const as = data[from + 3];
+      if (as <= 1e-4) continue;
+      const at = ((painted.y + y) * width + painted.x + x) * 4;
+      const ab = pixels[at + 3];
+      if (erase) {
+        pixels[at + 3] = ab * (1 - Math.min(1, as));
+        continue;
+      }
+      let out: number;
+      const color = [0, 0, 0];
+      if (blend === 'behind') {
+        out = ab + as * (1 - ab);
+        for (let c = 0; c < 3; c++) {
+          color[c] = pixels[at + c] * ab + data[from + c] * (1 - ab);
+        }
+      } else {
+        out = as + ab * (1 - as);
+        for (let c = 0; c < 3; c++) {
+          const cb = pixels[at + c];
+          let cs = data[from + c];
+          if (mix) {
+            const straight = cs / as;
+            cs = as * ((1 - ab) * straight + ab * mix(cb, straight));
+          }
+          color[c] = cs + cb * ab * (1 - as);
+        }
+      }
+      if (out <= 0) continue;
+      for (let c = 0; c < 3; c++) pixels[at + c] = color[c] / out;
+      pixels[at + 3] = out;
+    }
+  }
+}

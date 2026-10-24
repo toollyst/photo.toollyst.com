@@ -58,7 +58,12 @@ export function gradientPlane(
       -(dx * fill.x1 + dy * fill.y1) / length,
       (dy * fill.x1 - dx * fill.y1) / length,
     ];
-    return { kind: 'linear', toPlane: multiplyAffine(along, back), fx: 0, fy: 0 };
+    return {
+      kind: 'linear',
+      toPlane: multiplyAffine(along, back),
+      fx: 0,
+      fy: 0,
+    };
   }
   // As `fillWith` draws it: moved to its middle, a circle of radius 1
   // stretched to the ellipse.
