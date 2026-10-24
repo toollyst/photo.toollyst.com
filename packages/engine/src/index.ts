@@ -19,6 +19,7 @@ export {
   type FloatPixels,
   isFloatTiff,
   readFloatTiff,
+  rgbaBytesOf,
   writeFloatTiff,
 } from './codecs/float-tiff';
 export { encodeGif } from './codecs/gif';
@@ -262,8 +263,6 @@ export {
   type AnimationFrame,
   type FrameChange,
   MAX_DELAY,
-  MAX_FRAME_CHANGES,
-  MAX_FRAMES,
   MIN_DELAY,
 } from './core/frames';
 export {

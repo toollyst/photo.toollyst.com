@@ -34,6 +34,26 @@ export const photosRead = (steps: readonly Step[]): string[] => [
 ];
 
 /**
+ * The step reading the photos `to` names in place of those it reads (by
+ * id); the same step when none changes.
+ */
+export function retargetStep(
+  step: Step,
+  to: Readonly<Record<string, string>>,
+): Step {
+  let values = step.values;
+  for (const key of photoKeys(step)) {
+    const value = values[key];
+    if (!Array.isArray(value) || !value.some((id) => id in to)) continue;
+    values = {
+      ...values,
+      [key]: value.map((id) => (typeof id === 'string' && to[id]) || id),
+    };
+  }
+  return values === step.values ? step : { ...step, values };
+}
+
+/**
  * The document with its layers reading the photos `to` names in place of
  * those they read (by id); the others as they were. The same document when
  * none changes.
@@ -44,18 +64,9 @@ export function retargetPhotos(
 ): PhotoDocument {
   let changed = false;
   const steps = document.steps.map((step) => {
-    let values = step.values;
-    for (const key of photoKeys(step)) {
-      const value = values[key];
-      if (!Array.isArray(value) || !value.some((id) => id in to)) continue;
-      values = {
-        ...values,
-        [key]: value.map((id) => (typeof id === 'string' && to[id]) || id),
-      };
-    }
-    if (values === step.values) return step;
-    changed = true;
-    return { ...step, values };
+    const next = retargetStep(step, to);
+    if (next !== step) changed = true;
+    return next;
   });
   return changed ? { ...document, steps } : document;
 }

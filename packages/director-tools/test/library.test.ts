@@ -362,6 +362,97 @@ describe('snapshots', () => {
     expect(gone.data.snapshots).toEqual([]);
   });
 
+  test('have no cap: each goes back exactly, and removing one keeps the rest', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const ids: string[] = [];
+    for (let n = 0; n < 120; n++) {
+      if (n % 2 === 0) {
+        await call('add_layer', {
+          photoId: null,
+          toolId: 'layer:grain',
+          values: null,
+          layerId: null,
+        });
+      }
+      const taken = await call('snapshots', {
+        photoId: null,
+        action: 'take',
+        snapshotId: null,
+        name: null,
+      });
+      ids.push(String(taken.data.snapshotId));
+    }
+    // Past 50, a call says only what it touched, and how many there are.
+    const taken = await call('snapshots', {
+      photoId: null,
+      action: 'rename',
+      snapshotId: ids[119],
+      name: 'Last',
+    });
+    expect(taken.data).toMatchObject({
+      count: 120,
+      snapshots: [{ snapshotId: ids[119], name: 'Last', layers: 60 }],
+    });
+    const gone = await call('snapshots', {
+      photoId: null,
+      action: 'remove',
+      snapshotId: ids[50],
+      name: null,
+    });
+    expect(gone.data).toEqual({
+      photoId: 'beach.jpg',
+      count: 119,
+      snapshots: [],
+    });
+    // "list" pages them.
+    const first = await call('snapshots', {
+      photoId: null,
+      action: 'list',
+      snapshotId: null,
+      name: null,
+    });
+    const page = first.data.snapshots as { name: string; layers: number }[];
+    expect(page).toHaveLength(50);
+    expect(page[0]).toMatchObject({ name: 'Snapshot 1', layers: 1 });
+    expect(first.data).toMatchObject({ count: 119, next: ids[49] });
+    const rest = await call('snapshots', {
+      photoId: null,
+      action: 'list',
+      snapshotId: null,
+      name: null,
+      after: ids[49],
+      limit: 100,
+    });
+    const listed = rest.data.snapshots as { name: string; layers: number }[];
+    expect(listed).toHaveLength(69);
+    expect(listed[0]).toMatchObject({ name: 'Snapshot 52', layers: 26 });
+    expect(listed[68]).toMatchObject({ name: 'Last', layers: 60 });
+    expect(rest.data.next).toBeNull();
+    // A page after one that isn't there is said, never page 1 again (RT-141).
+    const lost = await call('snapshots', {
+      photoId: null,
+      action: 'list',
+      snapshotId: null,
+      name: null,
+      after: ids[50],
+      limit: null,
+    });
+    expect(lost.result.isError).toBe(true);
+    expect(lost.text).toMatch(/no snapshot/i);
+    const back = await call('snapshots', {
+      photoId: null,
+      action: 'restore',
+      snapshotId: ids[2],
+      name: null,
+    });
+    expect(back.data).toMatchObject({ changed: true });
+    expect(toolsOf(window, 'beach.jpg')).toEqual([
+      'layer:grain',
+      'layer:grain',
+    ]);
+  }, 60_000);
+
   test('suggesting changes never renames or removes one: that is for direct changes (RT-119)', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window, 'propose');
@@ -775,6 +866,55 @@ describe('syncing settings', () => {
       action: 'auto',
     });
     expect(refused.text).toContain('white-balance and tone');
+  });
+
+  test('Auto leaves out a photo whose own settings changed while it was measured', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg']);
+    window.canvases.set('a.jpg', { width: 400, height: 300, color: '#303030' });
+    window.canvases.set('b.jpg', { width: 400, height: 300, color: '#303030' });
+    const ports = window.ports;
+    let touched = false;
+    // The person brightens b.jpg by hand while the window measures it.
+    window.ports = (context, photoId) => {
+      const given = ports(context, photoId);
+      return {
+        ...given,
+        pixels: async (document, side) => {
+          const now = window.committed.get(photoId);
+          if (photoId === 'b.jpg' && now && !touched) {
+            touched = true;
+            window.committed.set(photoId, {
+              ...now,
+              steps: [
+                {
+                  id: 'by-hand',
+                  enabled: true,
+                  toolId: 'layer:adjust',
+                  values: { exposure: 30 },
+                },
+                ...now.steps,
+              ],
+            });
+          }
+          return given.pixels(document, side);
+        },
+      };
+    };
+    const { call } = await connect(window, 'auto');
+    const { data } = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: ['a.jpg', 'b.jpg'],
+      action: 'auto',
+    });
+    const [dark, changed] = data.photos as unknown as JsonObject[];
+    expect(dark).toMatchObject({ photoId: 'a.jpg', changed: true });
+    expect(changed).toEqual({
+      photoId: 'b.jpg',
+      skipped: expect.stringContaining('changed while it was being worked out'),
+    });
+    expect(window.committed.get('b.jpg')?.steps).toEqual([
+      expect.objectContaining({ id: 'by-hand', values: { exposure: 30 } }),
+    ]);
   });
 
   test('turns auto sync on and off; on takes permission to change photos', async () => {

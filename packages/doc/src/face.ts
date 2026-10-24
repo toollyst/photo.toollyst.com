@@ -11,6 +11,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { insertStep } from './edits';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { stepZone } from './read';
 
@@ -183,9 +184,11 @@ export type FacePorts = Pick<PhotoPorts, 'faces'>;
 
 /**
  * Finds the faces (the window's model) and reshapes face number `face`
- * (1 is the leftmost) or smooths its skin. The result is the face layer's id.
+ * (1 is the leftmost) or smooths its skin. The result is the face layer's
+ * id; nothing when the picture the faces were found on changed meanwhile.
  */
 export async function faceFlow(
+  photo: PhotoDocument,
   change: {
     face: number;
     set?: Partial<FaceSettings>;
@@ -196,9 +199,8 @@ export async function faceFlow(
   const faces = orderFaces(await ports.faces());
   const face = faces[change.face - 1];
   if (!face) return { problem: 'no-face', count: faces.length };
-  return {
-    make: (now, others) =>
-      reshapeFace(now, { face, set: change.set, by: change.by }, others),
-    assets: [],
-  };
+  // Found on the picture the layers draw on: its frame is what it read.
+  return guarded(photo, {}, (now, others) =>
+    reshapeFace(now, { face, set: change.set, by: change.by }, others),
+  );
 }

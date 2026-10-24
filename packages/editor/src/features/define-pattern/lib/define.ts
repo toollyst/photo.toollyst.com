@@ -4,6 +4,7 @@ import {
   commitFlow,
   type FlowOutcome,
   photoPorts,
+  toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 
@@ -18,9 +19,11 @@ export async function definePattern(
   { from, into }: { from?: string; into?: string } = {},
 ): Promise<FlowOutcome<string>> {
   const photo = usePhotoStore.getState().photos[photoId];
-  if (!photo) return { done: false, problem: { problem: 'changed' } };
-  return commitFlow(
+  if (!photo) return { done: false, problem: { problem: 'nothing' } };
+  const outcome = commitFlow(
     photoId,
     await patternFlow(photo, { from, into }, photoPorts(photoId)),
   );
+  toldChanged(outcome);
+  return outcome;
 }

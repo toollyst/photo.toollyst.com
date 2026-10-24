@@ -34,8 +34,6 @@ import {
   MAX_CURVE_POINTS,
   MAX_DELAY,
   MAX_DURATION,
-  MAX_FRAME_CHANGES,
-  MAX_FRAMES,
   MAX_FREEFORM_POINTS,
   MAX_PEN_SAMPLES,
   MAX_PINS,
@@ -1185,11 +1183,9 @@ export function propInput(spec: PropSpec): z.ZodType | null {
                     .describe('Its opacity here; null as it is.'),
                 }),
               )
-              .max(MAX_FRAME_CHANGES)
               .describe('How layers differ from the document in this frame.'),
           }),
         )
-        .max(MAX_FRAMES)
         .describe(describe(spec, 'In order; each frame’s changes.'));
     case 'tracks':
       return z.array(TrackInput).describe(describe(spec, 'One a layer.'));

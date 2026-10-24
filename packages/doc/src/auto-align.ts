@@ -11,7 +11,9 @@ import { maskValues } from './area';
 import { distortStep, isBendable, pictureBox } from './distort';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
+import { aloneJobs } from './jobs';
 import { BOARD_TOOL, isStepOn, zoneSpans } from './read';
 import { sliceRender } from './slices';
 
@@ -102,6 +104,15 @@ function picturesOf(photo: PhotoDocument, ids: readonly string[]): string[] {
 }
 
 /**
+ * What aligning or blending `layers` read, for the guard: each drawn alone,
+ * and whether it shows and is locked.
+ */
+const picturesRead = (photo: PhotoDocument, layers: readonly string[]) => ({
+  steps: layers.map((id) => stepFor(photo, id)?.id ?? id),
+  also: (now: PhotoDocument) => layers.map((id) => aloneJobs(now, id)),
+});
+
+/**
  * Auto-Align Layers: `ids` (images, Pixels, or layers moved as one
  * picture; shown and not locked) lined up on `reference` (one of them; the
  * bottom one when not given). Each that the aligner finds against it is
@@ -152,10 +163,9 @@ export async function autoAlignFlow(
     const back = inverse(toMoving);
     if (back) moves.set(id, back);
   }
-  return {
-    make: (now) => alignEdit(now, moves, ports.frame),
-    assets: [],
-  };
+  return guarded(photo, picturesRead(photo, layers), (now) =>
+    alignEdit(now, moves, ports.frame),
+  );
 }
 
 /** A step whose box's corners are its own again: the box alone. */
@@ -237,8 +247,10 @@ export async function autoBlendFlow(
     for (let p = 0; p < mask.length; p++) data[p * 4 + 3] = mask[p];
     assets.push(await ports.keep({ width, height, data }));
   }
-  return {
-    make: (now) => {
+  return guarded(
+    photo,
+    picturesRead(photo, layers),
+    (now) => {
       const masked = new Map(
         layers.map((id, i) => [stepFor(now, id)?.id ?? '', assets[i]]),
       );
@@ -262,5 +274,5 @@ export async function autoBlendFlow(
       };
     },
     assets,
-  };
+  );
 }

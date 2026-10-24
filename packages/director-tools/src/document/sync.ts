@@ -12,6 +12,7 @@ import {
   autoSettingsFlow,
   isFlowProblem,
   matchExposureFlow,
+  type Prepared,
   photoLight,
   type SyncPart,
   setLensProfile,
@@ -24,7 +25,7 @@ import type {
   PhotoView,
   WindowPorts,
 } from './deps';
-import type { HandOver } from './hand-over';
+import { CHANGED_MEANWHILE, type HandOver } from './hand-over';
 import { photoOf } from './target';
 
 /** What `copy_to_all_photos` does: copy (the default), or keep photos alike. */
@@ -85,6 +86,10 @@ export async function matchExposures(
       results.push({ photoId: id, skipped: NOTHING_TO_MEASURE });
       continue;
     }
+    if (changedMeanwhile(deps, context, id, ready)) {
+      results.push({ photoId: id, skipped: CHANGED_MEANWHILE });
+      continue;
+    }
     const { from, exposure, off } = ready.matched;
     results.push({
       photoId: id,
@@ -102,12 +107,26 @@ export async function matchExposures(
 const NOTHING_TO_MEASURE = 'It shows nothing to measure.';
 
 /**
+ * Whether photo `id`'s settings, as measured for `ready`, changed while
+ * the window drew it: that photo is left out, the rest go on.
+ */
+const changedMeanwhile = (
+  deps: Editing,
+  context: ToolContext,
+  id: string,
+  ready: Prepared<unknown>,
+) => ready.still?.(photoOf(deps, context, id).photo.document) === false;
+
+/**
  * What each photo got, those left out among them; an error when every one
- * was, so a clear canvas open beside them never stops the rest.
+ * showed nothing, so a clear canvas open beside them never stops the rest.
  */
 function measured(results: JsonObject[]): JsonObject[] {
   const [first] = results;
-  if (first && results.every((result) => result.skipped)) {
+  if (
+    first &&
+    results.every((result) => result.skipped === NOTHING_TO_MEASURE)
+  ) {
     throw new Error(
       results.length === 1
         ? `Photo ${first.photoId} shows nothing to measure.`
@@ -144,6 +163,10 @@ export async function autoSettings(
     );
     if (isFlowProblem(ready)) {
       results.push({ photoId: id, skipped: NOTHING_TO_MEASURE });
+      continue;
+    }
+    if (changedMeanwhile(deps, context, id, ready)) {
+      results.push({ photoId: id, skipped: CHANGED_MEANWHILE });
       continue;
     }
     results.push({

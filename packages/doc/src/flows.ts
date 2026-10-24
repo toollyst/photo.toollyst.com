@@ -6,6 +6,7 @@
 // window. Written once, for both.
 
 import {
+  type Area,
   type AreaJob,
   type Brush,
   encodeTip,
@@ -25,8 +26,10 @@ import {
 
 import {
   type AreaFill,
+  type AreaMask,
   areaFillFor,
   areaMaskFor,
+  areaReads,
   type Combine,
   copyArea,
   copyPlan,
@@ -36,6 +39,7 @@ import {
   fillArea,
   maskWithArea,
   patternPlan,
+  planReads,
   type StrokeLocation,
   strokeBand,
 } from './area';
@@ -50,6 +54,7 @@ import { brushTipRender, saveBrush } from './brushes';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { guarded } from './flow-reads';
+import { aloneJobs } from './jobs';
 import {
   convertToPath,
   isShapeStep,
@@ -241,6 +246,21 @@ export async function bakeFlow(
   );
 }
 
+/**
+ * What a flow made of the selection (`mask`, of `area`) makes of the
+ * document as it is by then: nothing when the selection, or what its
+ * shapes look at, changed meanwhile (`areaReads`).
+ */
+const ofArea = <R>(
+  photo: PhotoDocument,
+  area: Area | undefined,
+  mask: AreaMask,
+  make: Prepared<R>['make'],
+): Prepared<R> =>
+  guarded(photo, { also: (now) => areaReads(now, area) }, make, [
+    mask.kind === 'pixels' ? mask.assetId : null,
+  ]);
+
 /** The selection as the mask of layers `ids`. The steps masked are the result. */
 export async function maskFlow(
   photo: PhotoDocument,
@@ -249,9 +269,8 @@ export async function maskFlow(
 ): Promise<Flow<string[]>> {
   const mask = await areaMaskFor(photo, ports);
   if (!mask) return { problem: 'nothing' };
-  return prepared(
-    (now) => maskWithArea(now, { ids, mask }),
-    [mask.kind === 'pixels' ? mask.assetId : null],
+  return ofArea(photo, photo.area, mask, (now) =>
+    maskWithArea(now, { ids, mask }),
   );
 }
 
@@ -279,29 +298,34 @@ export async function areaRetouchFlow(
 ): Promise<Flow<string>> {
   const mask = await areaMaskFor(photo, ports);
   if (!mask) return { problem: 'nothing' };
-  return prepared(
-    (now, others) =>
-      use.kind === 'fill'
-        ? contentAwareFill(now, mask, others, { fill: use.fill })
-        : patchArea(now, mask, use, others),
-    [mask.kind === 'pixels' ? mask.assetId : null],
+  return ofArea(photo, photo.area, mask, (now, others) =>
+    use.kind === 'fill'
+      ? contentAwareFill(now, mask, others, { fill: use.fill })
+      : patchArea(now, mask, use, others),
+  );
+}
+
+/** `area` (of the selection) filled on a new layer on top. */
+async function fillOf(
+  photo: PhotoDocument,
+  area: Area | undefined,
+  fill: string | AreaFill,
+  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>,
+): Promise<Flow<string>> {
+  const mask = await areaFillFor({ ...photo, area }, ports);
+  if (!mask) return { problem: 'nothing' };
+  const contents = typeof fill === 'string' ? { color: fill } : fill;
+  return ofArea(photo, area, mask, (now, others) =>
+    fillArea(now, { ...contents, mask }, others),
   );
 }
 
 /** The selection filled with a color (or `fill`: a pattern, its mode and opacity) on a new layer on top. The new step is the result. */
-export async function fillFlow(
+export const fillFlow = (
   photo: PhotoDocument,
   fill: string | AreaFill,
   ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>,
-): Promise<Flow<string>> {
-  const mask = await areaFillFor(photo, ports);
-  if (!mask) return { problem: 'nothing' };
-  const contents = typeof fill === 'string' ? { color: fill } : fill;
-  return prepared(
-    (now, others) => fillArea(now, { ...contents, mask }, others),
-    [mask.kind === 'pixels' ? mask.assetId : null],
-  );
-}
+): Promise<Flow<string>> => fillOf(photo, photo.area, fill, ports);
 
 /**
  * Photoshop's Edit › Stroke: a band `width` pixels wide along the
@@ -321,7 +345,7 @@ export async function strokeSelectionFlow(
   if (!photo.area || !(width > 0) || !(short > 0))
     return { problem: 'nothing' };
   const band = strokeBand(photo.area, (width / short) * 100, location);
-  const made = await fillFlow({ ...photo, area: band }, color, ports);
+  const made = await fillOf(photo, band, color, ports);
   if ('problem' in made) return made;
   return {
     ...made,
@@ -344,8 +368,10 @@ export async function eraseFlow(
   const plan = erasePlan(photo, stepId);
   if (!plan) return { problem: 'nothing' };
   const baked = await ports.bake(plan);
-  return prepared(
-    (now) => eraseInArea(now, { stepId, plan, baked }),
+  return guarded(
+    photo,
+    { steps: [stepId], also: (now) => planReads(erasePlan(now, stepId)) },
+    (now) => eraseInArea(now, { stepId, baked }),
     [baked?.assetId],
   );
 }
@@ -360,7 +386,12 @@ export async function copyFlow(
   if (!plan) return { problem: 'nothing' };
   const baked = await ports.bake(plan);
   if (!baked) return { problem: 'empty' };
-  return prepared((now) => copyArea(now, { from, baked }), [baked.assetId]);
+  return guarded(
+    photo,
+    { also: (now) => planReads(copyPlan(now, from)) },
+    (now) => copyArea(now, { from, baked }),
+    [baked.assetId],
+  );
 }
 
 /** The long side the picture a brush tip is made of is drawn at. */
@@ -381,11 +412,15 @@ export async function defineBrushFlow(
   if (!render) return { problem: 'nothing' };
   const tip = tipFromPixels(await ports.pixels(render, TIP_DRAWN));
   if (!tip) return { problem: 'empty' };
-  return prepared((now) =>
-    saveBrush(now, {
-      name,
-      brush: { spacing: 25, ...brush, tip: encodeTip(tip) },
-    }),
+  // The layer alone, or the selection what shows is cut to.
+  return guarded(
+    photo,
+    { also: (now) => (from ? aloneJobs(now, from) : areaReads(now)) },
+    (now) =>
+      saveBrush(now, {
+        name,
+        brush: { spacing: 25, ...brush, tip: encodeTip(tip) },
+      }),
   );
 }
 
@@ -402,7 +437,9 @@ export async function patternFlow(
   if (!plan) return { problem: 'nothing' };
   const baked = await ports.bake(plan);
   if (!baked) return { problem: 'empty' };
-  return prepared(
+  return guarded(
+    photo,
+    { also: (now) => planReads(patternPlan(now, from)) },
     (now) => definePattern(now, { from, into, baked }),
     [baked.assetId],
   );

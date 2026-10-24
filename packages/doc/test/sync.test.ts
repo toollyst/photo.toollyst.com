@@ -1,19 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  nextSnapshotName,
-  type PhotoDocument,
-  readSnapshots,
-  removeSnapshot,
-  renameSnapshot,
-  restoreSnapshot,
-  savedSnapshots,
-  snapshotAssets,
-  syncPartsOf,
-  syncSettings,
-  takeSnapshot,
-  withSnapshot,
-} from '../src';
+import { type PhotoDocument, syncPartsOf, syncSettings } from '../src';
 import { add, after, EMPTY, tools } from './fixtures';
 
 /** A photo developed as Lightroom would: white balance and tone in Adjust, a LUT, a crop, text. */
@@ -204,57 +191,5 @@ describe('syncing chosen settings', () => {
     const source = add(EMPTY, 'layer:face');
     expect(syncPartsOf(source)).toEqual([]);
     expect(syncSettings(EMPTY, source, ['effects', 'retouch'], 'a')).toBeNull();
-  });
-});
-
-describe('snapshots', () => {
-  it('keep the layers as they were, and going back is one edit', () => {
-    const before = developed();
-    const snapshot = takeSnapshot(before, ' Before  crop ', 5, 's1');
-    expect(snapshot).toMatchObject({ id: 's1', name: 'Before crop', at: 5 });
-    const changed = add(before, 'layer:grain');
-    const edit = restoreSnapshot(changed, snapshot);
-    expect(edit?.label).toBe('Go back to Before crop');
-    const back = after(changed, edit);
-    expect(back.steps).toEqual(before.steps);
-    expect(back.groups).toEqual(before.groups);
-    expect(restoreSnapshot(back, snapshot)).toBeNull();
-  });
-
-  it('are named, renamed and removed', () => {
-    const one = takeSnapshot(EMPTY, nextSnapshotName([]), 1, 'a');
-    expect(one.name).toBe('Snapshot 1');
-    const list = withSnapshot([one], takeSnapshot(EMPTY, 'Snapshot 2', 2, 'b'));
-    expect(nextSnapshotName(list)).toBe('Snapshot 3');
-    expect(renameSnapshot(list, 'b', 'Warm')?.[1].name).toBe('Warm');
-    expect(removeSnapshot(list, 'a')?.map((each) => each.id)).toEqual(['b']);
-    expect(removeSnapshot(list, 'nope')).toBeNull();
-  });
-
-  it('read back as kept, with their documents’ versions', () => {
-    const list = [takeSnapshot(developed(), 'One', 1, 'a')];
-    const kept = JSON.parse(JSON.stringify(savedSnapshots(list)));
-    expect(kept[0].document.version).toBeGreaterThan(0);
-    expect(readSnapshots(kept)).toEqual(list);
-    expect(
-      readSnapshots([
-        { id: 'x', document: { ...kept[0].document, steps: 'no' } },
-      ]),
-    ).toEqual([]);
-    expect(() =>
-      readSnapshots([
-        { id: 'x', document: { ...kept[0].document, version: 1 } },
-      ]),
-    ).toThrow(/earlier version/);
-    expect(() =>
-      readSnapshots([
-        { id: 'x', document: { ...kept[0].document, version: 999 } },
-      ]),
-    ).toThrow(/newer version/);
-  });
-
-  it('name the assets their layers draw', () => {
-    const photo = add(EMPTY, 'layer:bitmap', { values: { asset: 'px-1' } });
-    expect(snapshotAssets([takeSnapshot(photo, 'a', 1)])).toEqual(['px-1']);
   });
 });

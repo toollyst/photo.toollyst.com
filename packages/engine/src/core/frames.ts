@@ -22,8 +22,6 @@ export type AnimationFrame = {
   changes: FrameChange[];
 };
 
-export const MAX_FRAMES = 200;
-export const MAX_FRAME_CHANGES = 100;
 /** GIF counts in hundredths of a second: 10 ms is the shortest it keeps. */
 export const MIN_DELAY = 10;
 export const MAX_DELAY = 60_000;
@@ -47,23 +45,46 @@ function cleanChange(value: unknown): FrameChange | null {
   return change;
 }
 
-/** Frames as the prop keeps them: delays in range, one change a layer. */
+/**
+ * Each frame as kept, by the frame given and by itself: a frame already
+ * cleaned is not cleaned again, so an edit of one frame of thousands
+ * copies none of the others. Frames are never changed in place; an edit
+ * makes a new one.
+ */
+const cleaned = new WeakMap<object, AnimationFrame>();
+
+/**
+ * Frames as the prop keeps them: delays in range, one change a layer. As
+ * many as there are; the same array when every frame is kept as it is.
+ */
 export function normalizeFrames(value: readonly unknown[]): AnimationFrame[] {
-  return value.slice(0, MAX_FRAMES).flatMap((item) => {
-    if (!item || typeof item !== 'object') return [];
+  let same = true;
+  const frames = value.flatMap((item) => {
+    if (!item || typeof item !== 'object') {
+      same = false;
+      return [];
+    }
+    const known = cleaned.get(item);
+    if (known) {
+      if (known !== item) same = false;
+      return [known];
+    }
+    same = false;
     const { delay, changes } = item as Record<string, unknown>;
     const byId = new Map<string, FrameChange>();
     for (const each of Array.isArray(changes) ? changes : []) {
       const change = cleanChange(each);
       if (change) byId.set(change.id, { ...byId.get(change.id), ...change });
     }
-    return [
-      {
-        delay: Math.round(
-          Math.min(MAX_DELAY, Math.max(MIN_DELAY, finite(delay) ? delay : 500)),
-        ),
-        changes: [...byId.values()].slice(0, MAX_FRAME_CHANGES),
-      },
-    ];
+    const frame: AnimationFrame = {
+      delay: Math.round(
+        Math.min(MAX_DELAY, Math.max(MIN_DELAY, finite(delay) ? delay : 500)),
+      ),
+      changes: [...byId.values()],
+    };
+    cleaned.set(item, frame);
+    cleaned.set(frame, frame);
+    return [frame];
   });
+  return same ? (value as AnimationFrame[]) : frames;
 }

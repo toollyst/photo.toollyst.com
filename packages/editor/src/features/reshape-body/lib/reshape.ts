@@ -2,7 +2,12 @@ import { bodyFlow, type Flow } from '@photo/doc';
 import type { BodyShape } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
-import { commitFlow, photoPorts, usePhotoStore } from '../../../entities/photo';
+import {
+  commitFlow,
+  photoPorts,
+  toldChanged,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 
 /**
@@ -24,7 +29,7 @@ export async function reshapeBody(
   if (!before) return null;
   let flow: Flow<string>;
   try {
-    flow = await bodyFlow(change, photoPorts(photoId));
+    flow = await bodyFlow(before, change, photoPorts(photoId));
   } catch {
     toast.add({
       type: 'error',
@@ -37,6 +42,7 @@ export async function reshapeBody(
   }
   const outcome = commitFlow(photoId, flow);
   if (outcome.done) return outcome.result;
+  if (toldChanged(outcome)) return null;
   const why = outcome.problem;
   toast.add(
     why.problem === 'no-body'

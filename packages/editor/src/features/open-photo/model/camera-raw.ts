@@ -4,6 +4,7 @@ import {
   commitFlow,
   type FlowOutcome,
   photoPorts,
+  toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 
@@ -24,8 +25,10 @@ export async function developRawPhoto(
 ): Promise<FlowOutcome<string>> {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) return { done: false, problem: { problem: 'nothing' } };
-  return commitFlow(
+  const outcome = commitFlow(
     photoId,
     await cameraRawFlow(photo, photoPorts(photoId), settings),
   );
+  toldChanged(outcome);
+  return outcome;
 }

@@ -4,6 +4,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, toolStep } from './edit';
 import { editStepProps } from './edits';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 
 /*
@@ -77,8 +78,8 @@ export async function cameraRawFlow(
   }
   const linear = (await ports.cameraData?.()) ?? null;
   if (!linear) return { problem: 'not-raw' };
-  return {
-    make: (now) => developRawEdit(now, linear, settings),
-    assets: [linear],
-  };
+  // Without a Camera RAW step, and the canvas steps it goes before.
+  return guarded(photo, {}, (now) => developRawEdit(now, linear, settings), [
+    linear,
+  ]);
 }

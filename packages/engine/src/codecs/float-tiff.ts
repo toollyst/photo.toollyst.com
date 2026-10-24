@@ -1,31 +1,53 @@
 import { deflate, inflateAtMost } from './deflate';
-import { floatRowWords, predictFloatRow } from './float-picture';
+import { bytesOfFloats, floatRowWords, predictFloatRow } from './float-rows';
 
 /*
  * The pixels the app makes and keeps (an asset: merged, rasterized or
  * stamped layers, a selection's mask …) as a file, at the 32-bit engine's
- * precision (RT-129): a TIFF of 32-bit IEEE floats, RGBA with straight
- * (unassociated) alpha (SampleFormat 3, ExtraSamples 2), the
+ * precision (RT-129): a TIFF of 32-bit IEEE floats (SampleFormat 3), the
  * floating-point predictor (Predictor 3) and Deflate, in 256 × 256 tiles,
- * as Photoshop and libtiff write and read one. Every float comes back bit
- * for bit: values past 0–1, −0, infinities, NaNs with their payloads (the
- * bits are moved as words, never as numbers). A file past 4 GiB is a
- * BigTIFF. Written to a Blob made of its tiles, and read a tile at a time
- * from one, so neither holds the file whole; a tile never inflates past
- * its size. Pure but for the platform's Deflate.
+ * as Photoshop and libtiff write and read one. A picture is RGBA with
+ * straight (unassociated) alpha (ExtraSamples 2); a mask, which means one
+ * number a pixel, is that one sample alone (BlackIsZero, RT-140). Every
+ * float comes back bit for bit: values past 0–1, −0, infinities, NaNs with
+ * their payloads (the bits are moved as words, never as numbers). A file
+ * past 4 GiB is a BigTIFF. Written to a Blob made of its tiles, and read a
+ * tile at a time from one, so neither holds the file whole; a tile never
+ * inflates past its size. Pure but for the platform's Deflate.
+ *
+ * The work is cut into bands, a row of tiles each (`deflateBand`,
+ * `inflateBand`), so the file workers (`file-worker/`) can share it out:
+ * every band's bytes are the same whoever makes them, and
+ * `assembleFloatTiff` puts the file together around them.
  */
 
 /** The type of the file: a TIFF. */
 export const FLOAT_TIFF_TYPE = 'image/tiff';
 
-/** Four floats a pixel, RGBA, row by row, alpha straight. */
-export type FloatPixels = { width: number; height: number; data: Float32Array };
+/** Floats a pixel: RGBA (alpha straight), or one, a mask's. */
+export type FloatSamples = 1 | 4;
 
-/** A side of a tile, in pixels (a multiple of 16, as TIFF asks). */
-const TILE = 256;
-const SAMPLES = 4;
-/** Bytes a pixel: four 32-bit floats. */
-const PIXEL = SAMPLES * 4;
+/**
+ * A picture's floats, pixel by pixel, row by row: four a pixel, RGBA with
+ * alpha straight, unless `samples` says one (a mask).
+ */
+export type FloatPixels = {
+  width: number;
+  height: number;
+  data: Float32Array;
+  samples?: FloatSamples;
+};
+
+/** What a file holds before its pixels: its size and floats a pixel. */
+export type FloatShape = {
+  width: number;
+  height: number;
+  samples: FloatSamples;
+};
+
+/** A side of a tile, in pixels (a multiple of 16, as TIFF asks), and the rows of a band. */
+export const FLOAT_TIFF_TILE = 256;
+const TILE = FLOAT_TIFF_TILE;
 /** Tiles deflated or inflated at once. */
 const AT_ONCE = 8;
 
@@ -55,6 +77,10 @@ const LONG = 4;
 const LONG8 = 16;
 const SIZE: Record<number, number> = { [SHORT]: 2, [LONG]: 4, [LONG8]: 8 };
 
+/** Photometric interpretation: one sample, 0 black (a mask); RGB. */
+const GRAY = 1;
+const RGB = 2;
+
 const DAMAGED = 'This pixel file is damaged.';
 
 /** Runs `work` on each of `count` things, `AT_ONCE` at a time, in order. */
@@ -75,65 +101,83 @@ async function inTurn<T>(
 
 /* ---------- writing ---------- */
 
+/** The rows of each band of a picture `height` tall: a row of tiles each, top first. */
+export function floatTiffBandRows(height: number): number[] {
+  return Array.from({ length: Math.ceil(height / TILE) }, (_, k) =>
+    Math.min(TILE, height - k * TILE),
+  );
+}
+
 /**
  * One tile's bytes before Deflate: each row's floats as their bits in
  * planes, each byte the step from the one a pixel before (Predictor 3).
- * Past the picture's edge the tile is zeros.
+ * Past the picture's edge the tile is zeros. `words` are the band's.
  */
 function tileOf(
   words: Uint32Array,
   width: number,
-  height: number,
+  rows: number,
+  samples: number,
   left: number,
-  top: number,
 ): Uint8Array {
-  const out = new Uint8Array(TILE * TILE * PIXEL);
-  const rowWords = new Uint32Array(TILE * SAMPLES);
+  const pixel = samples * 4;
+  const out = new Uint8Array(TILE * TILE * pixel);
+  const rowWords = new Uint32Array(TILE * samples);
   // The same words seen as floats: `predictFloatRow` reads their bits.
   const row = new Float32Array(rowWords.buffer);
   const columns = Math.min(TILE, width - left);
-  const rows = Math.min(TILE, height - top);
-  const rowBytes = TILE * PIXEL;
+  const rowBytes = TILE * pixel;
   for (let y = 0; y < rows; y++) {
-    const from = ((top + y) * width + left) * SAMPLES;
-    rowWords.set(words.subarray(from, from + columns * SAMPLES));
+    const from = (y * width + left) * samples;
+    rowWords.set(words.subarray(from, from + columns * samples));
     predictFloatRow(
       row,
       out.subarray(y * rowBytes, (y + 1) * rowBytes),
-      SAMPLES,
+      samples,
     );
   }
   return out;
 }
 
+/**
+ * One band's tiles as they go in the file, left to right: predicted and
+ * deflated. `band` is the band's `rows` rows of floats, `width` × `samples`
+ * a row; the bytes are the same on any thread.
+ */
+export async function deflateBand(
+  band: Float32Array,
+  width: number,
+  rows: number,
+  samples: FloatSamples,
+): Promise<Uint8Array[]> {
+  if (band.length !== width * rows * samples || !width || !rows) {
+    throw new Error('These are not the pixels of a band that size.');
+  }
+  const words = new Uint32Array(band.buffer, band.byteOffset, band.length);
+  return inTurn(Math.ceil(width / TILE), (k) =>
+    deflate(tileOf(words, width, rows, samples, k * TILE)),
+  );
+}
+
 type Entry = { tag: number; type: number; values: number[] };
 
 /**
- * The picture as a float TIFF (see above). `big` writes a BigTIFF even when
- * a classic one would hold it (one past 4 GiB always is).
+ * The file around its tiles, deflated (`deflateBand`), band by band, left
+ * to right: the header, the tiles and the directory. `big` writes a BigTIFF
+ * even when a classic one would hold it (one past 4 GiB always is).
  */
-export async function writeFloatTiff(
-  picture: FloatPixels,
+export function assembleFloatTiff(
+  shape: FloatShape,
+  tiles: Uint8Array[],
   options: { big?: boolean } = {},
-): Promise<Blob> {
-  const { width, height, data } = picture;
-  if (data.length !== width * height * SAMPLES || !width || !height) {
-    throw new Error('These are not the pixels of a picture that size.');
+): Blob {
+  const { width, height, samples } = shape;
+  if (
+    tiles.length !== Math.ceil(width / TILE) * Math.ceil(height / TILE) ||
+    !tiles.length
+  ) {
+    throw new Error('These are not the tiles of a picture that size.');
   }
-  const words = new Uint32Array(data.buffer, data.byteOffset, data.length);
-  const across = Math.ceil(width / TILE);
-  const down = Math.ceil(height / TILE);
-  const tiles = await inTurn(across * down, (k) =>
-    deflate(
-      tileOf(
-        words,
-        width,
-        height,
-        (k % across) * TILE,
-        Math.floor(k / across) * TILE,
-      ),
-    ),
-  );
   const tilesBytes = tiles.reduce(
     (sum, t) => sum + t.length + (t.length & 1),
     0,
@@ -149,15 +193,15 @@ export async function writeFloatTiff(
     at += tile.length + (tile.length & 1);
   }
   const offsetType = big ? LONG8 : LONG;
+  const each = (value: number) => Array.from({ length: samples }, () => value);
   const entries: Entry[] = [
     { tag: TAG.width, type: LONG, values: [width] },
     { tag: TAG.height, type: LONG, values: [height] },
-    { tag: TAG.bits, type: SHORT, values: [32, 32, 32, 32] },
+    { tag: TAG.bits, type: SHORT, values: each(32) },
     // Adobe's Deflate (zlib).
     { tag: TAG.compression, type: SHORT, values: [8] },
-    // RGB.
-    { tag: TAG.photometric, type: SHORT, values: [2] },
-    { tag: TAG.samples, type: SHORT, values: [SAMPLES] },
+    { tag: TAG.photometric, type: SHORT, values: [samples === 1 ? GRAY : RGB] },
+    { tag: TAG.samples, type: SHORT, values: [samples] },
     // The samples of a pixel side by side.
     { tag: TAG.planar, type: SHORT, values: [1] },
     // The floating-point predictor.
@@ -170,10 +214,12 @@ export async function writeFloatTiff(
       type: offsetType,
       values: tiles.map((t) => t.length),
     },
-    // Alpha, not multiplied into the colors.
-    { tag: TAG.extraSamples, type: SHORT, values: [2] },
+    // Alpha, not multiplied into the colors (a mask has none).
+    ...(samples === 4
+      ? [{ tag: TAG.extraSamples, type: SHORT, values: [2] }]
+      : []),
     // IEEE floats.
-    { tag: TAG.sampleFormat, type: SHORT, values: [3, 3, 3, 3] },
+    { tag: TAG.sampleFormat, type: SHORT, values: each(3) },
   ];
   const directory = directoryOf(entries, at, big);
   const head = new Uint8Array(header);
@@ -195,6 +241,41 @@ export async function writeFloatTiff(
   }
   parts.push(directory);
   return new Blob(parts, { type: FLOAT_TIFF_TYPE });
+}
+
+/** The floats a pixel of a picture: four unless it says one. */
+const samplesOf = (picture: FloatPixels): FloatSamples => picture.samples ?? 4;
+
+/**
+ * The picture as a float TIFF (see above), on this thread: the render
+ * worker hands its pixels to the file workers instead (`render/files.ts`),
+ * which make the same bytes. `big` writes a BigTIFF even when a classic
+ * one would hold it (one past 4 GiB always is).
+ */
+export async function writeFloatTiff(
+  picture: FloatPixels,
+  options: { big?: boolean } = {},
+): Promise<Blob> {
+  const { width, height, data } = picture;
+  const samples = samplesOf(picture);
+  if (data.length !== width * height * samples || !width || !height) {
+    throw new Error('These are not the pixels of a picture that size.');
+  }
+  const tiles: Uint8Array[] = [];
+  let top = 0;
+  for (const rows of floatTiffBandRows(height)) {
+    const from = top * width * samples;
+    tiles.push(
+      ...(await deflateBand(
+        data.subarray(from, from + rows * width * samples),
+        width,
+        rows,
+        samples,
+      )),
+    );
+    top += rows;
+  }
+  return assembleFloatTiff({ width, height, samples }, tiles, options);
 }
 
 /** The directory at `at`, the values that don't fit in their entries after it. */
@@ -267,20 +348,43 @@ async function bytesAt(
 }
 
 /**
- * A float TIFF's pixels (see above), every bit as written. Reads what this
- * writes, and what libtiff makes of it: either byte order, tiles or
- * strips, Deflate or none, Predictor 3 or none, classic or BigTIFF.
+ * How a float TIFF holds its pixels, read from its directory: what
+ * `inflateBand` needs to read a band of it, on any thread.
+ */
+export type FloatTiffLayout = FloatShape & {
+  little: boolean;
+  /** 1 none, 8 Deflate. */
+  compression: number;
+  /** 1 none, 3 floating point. */
+  predictor: number;
+  /** Tiles, or strips (a piece as wide as the picture). */
+  tiled: boolean;
+  pieceWidth: number;
+  pieceHeight: number;
+  /** Pieces across. */
+  across: number;
+  offsets: number[];
+  counts: number[];
+};
+
+/** A band of a file to read: its rows and the pieces (tiles, or a strip) that hold them. */
+export type FloatTiffBand = { top: number; rows: number; pieces: number[] };
+
+/**
+ * A float TIFF's layout (see above). Reads what this writes, and what
+ * libtiff makes of it: either byte order, tiles or strips, Deflate or
+ * none, Predictor 3 or none, classic or BigTIFF, RGBA or one sample.
  * Throws "damaged" for anything else.
  */
-export async function readFloatTiff(file: Blob): Promise<FloatPixels> {
+export async function floatTiffLayout(file: Blob): Promise<FloatTiffLayout> {
   try {
-    return await readPixels(file);
+    return await layoutOf(file);
   } catch {
     throw new Error(DAMAGED);
   }
 }
 
-async function readPixels(file: Blob): Promise<FloatPixels> {
+async function layoutOf(file: Blob): Promise<FloatTiffLayout> {
   const head = await bytesAt(file, 0, Math.min(16, file.size));
   if (head.length < 8) throw new Error(DAMAGED);
   const view = new DataView(head.buffer);
@@ -305,17 +409,18 @@ async function readPixels(file: Blob): Promise<FloatPixels> {
   };
   const width = one(TAG.width);
   const height = one(TAG.height);
+  const samples = one(TAG.samples);
   const compression = one(TAG.compression, 1);
   const predictor = one(TAG.predictor, 1);
   if (
     !width ||
     !height ||
-    one(TAG.samples) !== SAMPLES ||
-    one(TAG.photometric) !== 2 ||
+    (samples !== 1 && samples !== 4) ||
+    one(TAG.photometric) !== (samples === 1 ? GRAY : RGB) ||
     one(TAG.planar, 1) !== 1 ||
-    values(TAG.bits).length !== SAMPLES ||
+    values(TAG.bits).length !== samples ||
     values(TAG.bits).some((bits) => bits !== 32) ||
-    values(TAG.sampleFormat).length !== SAMPLES ||
+    values(TAG.sampleFormat).length !== samples ||
     values(TAG.sampleFormat).some((format) => format !== 3) ||
     (compression !== 1 && compression !== 8) ||
     (predictor !== 1 && predictor !== 3)
@@ -335,40 +440,130 @@ async function readPixels(file: Blob): Promise<FloatPixels> {
   if (offsets.length !== count || counts.length !== count) {
     throw new Error(DAMAGED);
   }
-  const data = new Float32Array(width * height * SAMPLES);
-  const words = new Uint32Array(data.buffer);
-  const rowBytes = pieceWidth * PIXEL;
-  await inTurn(count, async (k) => {
-    const left = tiled ? (k % across) * pieceWidth : 0;
-    const top = tiled ? Math.floor(k / across) * pieceHeight : k * pieceHeight;
-    // A tile is whole past the edge; a strip ends with the picture.
-    const rows = tiled ? pieceHeight : Math.min(pieceHeight, height - top);
-    const expected = rows * rowBytes;
-    const stored = await bytesAt(file, offsets[k], counts[k]);
-    const bytes =
-      compression === 8 ? await inflateAtMost(stored, expected) : stored;
-    if (bytes.length < expected) throw new Error(DAMAGED);
-    const columns = Math.min(pieceWidth, width - left);
-    for (let y = 0; y < Math.min(rows, height - top); y++) {
-      // The bytes are this reader's own: worked on in place.
-      const row = bytes.subarray(y * rowBytes, (y + 1) * rowBytes);
-      const to = ((top + y) * width + left) * SAMPLES;
-      if (predictor === 3) {
-        floatRowWords(row, SAMPLES, words, to, columns * SAMPLES);
-        continue;
-      }
-      for (let i = 0; i < columns * SAMPLES; i++) {
-        const b = i * 4;
-        words[to + i] = little
-          ? (row[b + 3] << 24) | (row[b + 2] << 16) | (row[b + 1] << 8) | row[b]
-          : (row[b] << 24) |
-            (row[b + 1] << 16) |
-            (row[b + 2] << 8) |
-            row[b + 3];
-      }
+  return {
+    width,
+    height,
+    samples,
+    little,
+    compression,
+    predictor,
+    tiled,
+    pieceWidth,
+    pieceHeight,
+    across,
+    offsets,
+    counts,
+  };
+}
+
+/** The bands of a file, top first: a row of tiles each, or a strip. */
+export function floatTiffBands(layout: FloatTiffLayout): FloatTiffBand[] {
+  const { height, pieceHeight, across } = layout;
+  return Array.from({ length: Math.ceil(height / pieceHeight) }, (_, k) => ({
+    top: k * pieceHeight,
+    rows: Math.min(pieceHeight, height - k * pieceHeight),
+    pieces: Array.from({ length: across }, (_, i) => k * across + i),
+  }));
+}
+
+/**
+ * A band's floats, every bit as written: its rows, `width` × `samples` a
+ * row. Into `into` from `at` when given (the whole picture's words), else
+ * a band of its own. Throws "damaged" when the file is.
+ */
+export async function inflateBand(
+  file: Blob,
+  layout: FloatTiffLayout,
+  band: FloatTiffBand,
+  into?: { words: Uint32Array; at: number },
+): Promise<Float32Array> {
+  const length = layout.width * band.rows * layout.samples;
+  const words = into?.words ?? new Uint32Array(length);
+  const at = into?.at ?? 0;
+  try {
+    await inTurn(band.pieces.length, (i) =>
+      inflatePiece(file, layout, band, band.pieces[i], words, at),
+    );
+  } catch {
+    throw new Error(DAMAGED);
+  }
+  return new Float32Array(words.buffer, words.byteOffset + at * 4, length);
+}
+
+/** One piece of a band into the band's words, which start at `at`. */
+async function inflatePiece(
+  file: Blob,
+  layout: FloatTiffLayout,
+  band: FloatTiffBand,
+  k: number,
+  words: Uint32Array,
+  at: number,
+) {
+  const { width, samples, little, compression, predictor, pieceWidth } = layout;
+  const pixel = samples * 4;
+  const left = layout.tiled ? (k % layout.across) * pieceWidth : 0;
+  // A tile is whole past the edge; a strip ends with the picture.
+  const rows = layout.tiled ? layout.pieceHeight : band.rows;
+  const rowBytes = pieceWidth * pixel;
+  const expected = rows * rowBytes;
+  const stored = await bytesAt(file, layout.offsets[k], layout.counts[k]);
+  const bytes =
+    compression === 8 ? await inflateAtMost(stored, expected) : stored;
+  if (bytes.length < expected) throw new Error(DAMAGED);
+  const columns = Math.min(pieceWidth, width - left);
+  for (let y = 0; y < band.rows; y++) {
+    // The bytes are this reader's own: worked on in place.
+    const row = bytes.subarray(y * rowBytes, (y + 1) * rowBytes);
+    const to = at + (y * width + left) * samples;
+    if (predictor === 3) {
+      floatRowWords(row, samples, words, to, columns * samples);
+      continue;
     }
-  });
-  return { width, height, data };
+    for (let i = 0; i < columns * samples; i++) {
+      const b = i * 4;
+      words[to + i] = little
+        ? (row[b + 3] << 24) | (row[b + 2] << 16) | (row[b + 1] << 8) | row[b]
+        : (row[b] << 24) | (row[b + 1] << 16) | (row[b + 2] << 8) | row[b + 3];
+    }
+  }
+}
+
+/**
+ * A float TIFF's pixels (see above), every bit as written, on this
+ * thread: RGBA, or one sample (`samples`: a mask). The render worker has
+ * the file workers read them instead (`render/files.ts`). Throws
+ * "damaged" for a file this can't read.
+ */
+export async function readFloatTiff(
+  file: Blob,
+): Promise<FloatPixels & { samples: FloatSamples }> {
+  const layout = await floatTiffLayout(file);
+  const { width, height, samples } = layout;
+  const data = new Float32Array(width * height * samples);
+  const words = new Uint32Array(data.buffer);
+  for (const band of floatTiffBands(layout)) {
+    await inflateBand(file, layout, band, {
+      words,
+      at: band.top * width * samples,
+    });
+  }
+  return { width, height, samples, data };
+}
+
+/**
+ * The 8-bit engine's RGBA bytes of a picture's floats, each rounded to the
+ * nearest byte, cut to 0–1 (`bytesOfFloats`); a mask's one sample is the
+ * alpha, over black, as its canvas drew it.
+ */
+export function rgbaBytesOf(
+  picture: FloatPixels,
+): Uint8ClampedArray<ArrayBuffer> {
+  const { data } = picture;
+  if (samplesOf(picture) === 4) return bytesOfFloats(data);
+  const out = new Uint8ClampedArray(data.length * 4);
+  // A clamped array cuts, rounds (half to even) and makes NaN 0 itself.
+  for (let p = 0; p < data.length; p++) out[p * 4 + 3] = data[p] * 255;
+  return out;
 }
 
 /** The directory at `at`: each tag's values (SHORT, LONG and LONG8 ones). */

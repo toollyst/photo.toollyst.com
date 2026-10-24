@@ -1,10 +1,13 @@
 import {
   documentAssets,
+  mapSnapshotSteps,
   type PhotoDocument,
   photosRead,
   retargetPhotos,
+  retargetStep,
   type Step,
   snapshotAssets,
+  snapshotSteps,
   stepAssets,
 } from '@photo/doc';
 import { areaAssets } from '@photo/engine';
@@ -78,10 +81,7 @@ const projectPhoto = (photo: Photo): ProjectPhoto => ({
 
 /** The photos a photo's layers and snapshots read, hidden ones' too. */
 const readBy = (photo: Photo) =>
-  photosRead([
-    ...photo.steps,
-    ...(photo.snapshots ?? []).flatMap((each) => each.document.steps),
-  ]);
+  photosRead([...photo.steps, ...snapshotSteps(photo.snapshots ?? [])]);
 
 /**
  * A photo as a project file (.toollyst), with every layer kept editable,
@@ -172,10 +172,9 @@ export async function openProject(
     createdAt: kept.createdAt,
     updatedAt: kept.updatedAt,
     info: kept.info,
-    snapshots: kept.snapshots?.map((each) => ({
-      ...each,
-      document: retargetPhotos(each.document, to),
-    })),
+    snapshots:
+      kept.snapshots &&
+      mapSnapshotSteps(kept.snapshots, (step) => retargetStep(step, to)),
   });
   if (from) {
     for (const [id, , made] of opened) {

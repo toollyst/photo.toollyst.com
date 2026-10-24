@@ -366,6 +366,49 @@ describe('using the selection', () => {
     });
   });
 
+  test('says the selection changed while its mask was drawn, and masks nothing', async () => {
+    const { window, call, add } = await setUp();
+    const text = await add('layer:text');
+    await call('select_area', { ...SELECT, kind: 'subject', how: 'replace' });
+    const ports = window.ports;
+    // The person selects a box instead while the worker draws the subject.
+    window.ports = (context, photoId) => {
+      const given = ports(context, photoId);
+      return {
+        ...given,
+        maskAsset: async (job) => {
+          const now = window.committed.get(photoId);
+          if (now) {
+            window.committed.set(photoId, {
+              ...now,
+              area: {
+                parts: [
+                  {
+                    op: 'add',
+                    shape: {
+                      kind: 'rect',
+                      rect: { x: 0, y: 0, width: 0.5, height: 0.5 },
+                    },
+                  },
+                ],
+                feather: 0,
+                invert: false,
+              },
+            });
+          }
+          return given.maskAsset(job);
+        },
+      };
+    };
+    await expect(
+      call('selection', { ...USE, action: 'mask', ids: [text.layerId] }),
+    ).rejects.toThrow(/changed while it was being worked out/);
+    const own = documentOf(window)?.steps.find(
+      (step) => step.groupId === text.layerId && step.toolId === BOARD_TOOL,
+    );
+    expect(own?.values.mask).not.toBe('pixels');
+  });
+
   test('deletes it from Pixels, and copies it to a new layer', async () => {
     const { window, call, add } = await setUp();
     const shape = await add('layer:shape', { fill: '#ff0000' });

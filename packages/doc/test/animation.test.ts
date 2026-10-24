@@ -152,3 +152,72 @@ describe('frame animation', () => {
     expect(setAnimation(saved, { format: 'apng', loop: 3 })).toBeNull();
   });
 });
+
+describe('frames by the thousand', () => {
+  const COUNT = 5_000;
+
+  it('are added, changed, moved, tweened and removed quickly, never copying the frames an edit leaves', () => {
+    const { photo, id, layer } = scene();
+    const started = performance.now();
+    let doc = photo;
+    for (let n = 1; n < COUNT; n++) {
+      const added = addFrame(doc, { delay: 100 + (n % 50) });
+      expect(added?.result).toBe(n);
+      doc = after(doc, added);
+    }
+    const addedIn = performance.now() - started;
+    const frames = () => animationOf(doc)?.animation.frames ?? [];
+    expect(frames()).toHaveLength(COUNT);
+
+    const editStarted = performance.now();
+    const before = frames();
+    doc = after(
+      doc,
+      setFrame(doc, 4_000, { changes: [{ id, dx: 0.25, opacity: 40 }] }),
+    );
+    // Only the changed frame is new; the rest are the same frames.
+    const now = frames();
+    expect(now[4_000].changes).toEqual([{ id, dx: 0.25, opacity: 40 }]);
+    expect(now.filter((frame, i) => frame !== before[i])).toEqual([now[4_000]]);
+    doc = after(doc, moveFrame(doc, 4_000, 10));
+    expect(frames()[10].changes).toEqual([{ id, dx: 0.25, opacity: 40 }]);
+    const tween = tweenFrames(doc, 9, 10, 2_000);
+    expect(tween?.result).toHaveLength(2_000);
+    doc = after(doc, tween);
+    expect(frames()).toHaveLength(COUNT + 2_000);
+    expect(frames()[1_010].changes[0]).toMatchObject({ id });
+    for (let i = 0; i < 100; i++) doc = after(doc, removeFrame(doc, 3_000));
+    expect(frames()).toHaveLength(COUNT + 1_900);
+    doc = after(doc, setAnimation(doc, { loop: 2 }));
+    // Every frame can be shown.
+    for (let i = 0; i < frames().length; i += 97) {
+      frameDocument(doc, i);
+      framePlan(doc, i);
+    }
+    expect(frameDocument(doc, 2_010).groups[layer]).toBeDefined();
+    const editedIn = performance.now() - editStarted;
+
+    // Generous for a loaded machine (the frames kept as they are, above, is
+    // the sharp check), and a cap would stop at the count.
+    expect(addedIn).toBeLessThan(60_000);
+    expect(editedIn).toBeLessThan(15_000);
+  }, 180_000);
+
+  it('keep a change for every layer a frame changes, however many', () => {
+    let { photo } = scene();
+    const ids: string[] = [];
+    for (let n = 0; n < 150; n++) {
+      const made = layered(photo, 'layer:shape', { values: { shape: 'rect' } });
+      photo = made.photo;
+      ids.push(made.id);
+    }
+    const two = after(photo, addFrame(photo));
+    const hidden = after(
+      two,
+      setFrame(two, 1, {
+        changes: ids.map((each) => ({ id: each, hidden: true })),
+      }),
+    );
+    expect(animationOf(hidden)?.animation.frames[1].changes).toHaveLength(150);
+  }, 30_000);
+});

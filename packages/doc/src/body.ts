@@ -11,6 +11,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { insertStep } from './edits';
+import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { stepZone } from './read';
 
@@ -167,9 +168,11 @@ export type BodyPorts = Pick<PhotoPorts, 'bodies'>;
 
 /**
  * Finds the bodies (the window's model) and reshapes body number `body`
- * (1 is the leftmost). The result is the body layer's id.
+ * (1 is the leftmost). The result is the body layer's id; nothing when the
+ * picture the bodies were found on changed meanwhile.
  */
 export async function bodyFlow(
+  photo: PhotoDocument,
   change: {
     body: number;
     set?: Partial<BodyShape>;
@@ -180,9 +183,8 @@ export async function bodyFlow(
   const bodies = orderBodies(await ports.bodies());
   const body = bodies[change.body - 1];
   if (!body) return { problem: 'no-body', count: bodies.length };
-  return {
-    make: (now, others) =>
-      reshapeBody(now, { body, set: change.set, by: change.by }, others),
-    assets: [],
-  };
+  // Found on the picture the layers draw on: its frame is what it read.
+  return guarded(photo, {}, (now, others) =>
+    reshapeBody(now, { body, set: change.set, by: change.by }, others),
+  );
 }

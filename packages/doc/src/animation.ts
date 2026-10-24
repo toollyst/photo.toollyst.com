@@ -3,13 +3,13 @@ import {
   type FrameChange,
   getLayerSpec,
   layerKindOf,
-  MAX_FRAMES,
   normalizeValue,
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { BakePlan } from './bake';
+import { sameData } from './diff';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, toolStep } from './edit';
 import { jobOf } from './jobs';
@@ -96,7 +96,7 @@ export function setAnimation(
     ),
   };
   if (step) {
-    if (JSON.stringify(values) === JSON.stringify(before) && step.enabled) {
+    if (sameData(values, before) && step.enabled) {
       return null;
     }
     return {
@@ -132,7 +132,7 @@ const framesNow = (photo: PhotoDocument) =>
  * A new frame at `at` (the end by default): a copy of frame `from` (the
  * one before it), or the document as it is. The first frame added to a
  * photo with none comes after a frame of the document as it is, as a new
- * Photoshop timeline starts. Its index; null when frames are full.
+ * Photoshop timeline starts. Its index.
  */
 export function addFrame(
   photo: PhotoDocument,
@@ -142,7 +142,6 @@ export function addFrame(
   const start = frames.length
     ? frames
     : [{ delay: delay ?? DEFAULT_DELAY, changes: [] }];
-  if (start.length >= MAX_FRAMES) return null;
   const place = Math.max(0, Math.min(start.length, at ?? start.length));
   const copy = start[from ?? place - 1];
   const frame: AnimationFrame = {
@@ -253,7 +252,7 @@ export function tweenFrames(
   const frames = framesNow(photo);
   const a = frames[from];
   const b = frames[to];
-  const many = Math.min(Math.round(count), MAX_FRAMES - frames.length);
+  const many = Math.round(count);
   if (!a || !b || from === to || many < 1) return null;
   const changeOf = (frame: AnimationFrame, id: string) =>
     frame.changes.find((change) => change.id === id);
@@ -266,31 +265,44 @@ export function tweenFrames(
     const step = photo.steps.find((each) => each.id === id);
     return group ? !group.enabled : step ? !step.enabled : false;
   };
+  // Each layer's two ends, read once for all the frames between.
+  const ends = ids.map((id) => {
+    const ca = changeOf(a, id);
+    const cb = changeOf(b, id);
+    const base = opacityOf(photo, id);
+    const hiddenA = isHidden(ca, id);
+    const hiddenB = isHidden(cb, id);
+    const hidden =
+      hiddenA && hiddenB
+        ? true
+        : hiddenA !== hiddenB || ca?.hidden === false || cb?.hidden === false
+          ? false
+          : undefined;
+    return {
+      id,
+      base,
+      hidden,
+      opacityA: hiddenA ? 0 : (ca?.opacity ?? base),
+      opacityB: hiddenB ? 0 : (cb?.opacity ?? base),
+      dxA: ca?.dx ?? 0,
+      dxB: cb?.dx ?? 0,
+      dyA: ca?.dy ?? 0,
+      dyB: cb?.dy ?? 0,
+    };
+  });
   const made: AnimationFrame[] = [];
   for (let k = 1; k <= many; k++) {
     const t = k / (many + 1);
     const changes: FrameChange[] = [];
-    for (const id of ids) {
-      const ca = changeOf(a, id);
-      const cb = changeOf(b, id);
-      const base = opacityOf(photo, id);
-      const hiddenA = isHidden(ca, id);
-      const hiddenB = isHidden(cb, id);
-      const opacityA = hiddenA ? 0 : (ca?.opacity ?? base);
-      const opacityB = hiddenB ? 0 : (cb?.opacity ?? base);
-      const change: FrameChange = { id };
-      if (hiddenA && hiddenB) change.hidden = true;
-      else if (
-        hiddenA !== hiddenB ||
-        ca?.hidden === false ||
-        cb?.hidden === false
-      ) {
-        change.hidden = false;
+    for (const end of ends) {
+      const change: FrameChange = { id: end.id };
+      if (end.hidden !== undefined) change.hidden = end.hidden;
+      const opacity = end.opacityA + (end.opacityB - end.opacityA) * t;
+      if (Math.abs(opacity - end.base) > 0.5) {
+        change.opacity = Math.round(opacity);
       }
-      const opacity = opacityA + (opacityB - opacityA) * t;
-      if (Math.abs(opacity - base) > 0.5) change.opacity = Math.round(opacity);
-      const dx = (ca?.dx ?? 0) + ((cb?.dx ?? 0) - (ca?.dx ?? 0)) * t;
-      const dy = (ca?.dy ?? 0) + ((cb?.dy ?? 0) - (ca?.dy ?? 0)) * t;
+      const dx = end.dxA + (end.dxB - end.dxA) * t;
+      const dy = end.dyA + (end.dyB - end.dyA) * t;
       if (dx) change.dx = Math.round(dx * 10000) / 10000;
       if (dy) change.dy = Math.round(dy * 10000) / 10000;
       if (Object.keys(change).length > 1) changes.push(change);
