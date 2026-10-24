@@ -383,16 +383,52 @@ describe('snapshots', () => {
       });
       ids.push(String(taken.data.snapshotId));
     }
+    // Past 50, a call says only what it touched, and how many there are.
+    const taken = await call('snapshots', {
+      photoId: null,
+      action: 'rename',
+      snapshotId: ids[119],
+      name: 'Last',
+    });
+    expect(taken.data).toMatchObject({
+      count: 120,
+      snapshots: [{ snapshotId: ids[119], name: 'Last', layers: 60 }],
+    });
     const gone = await call('snapshots', {
       photoId: null,
       action: 'remove',
       snapshotId: ids[50],
       name: null,
     });
-    const listed = gone.data.snapshots as { name: string; layers: number }[];
-    expect(listed).toHaveLength(119);
-    expect(listed[0]).toMatchObject({ name: 'Snapshot 1', layers: 1 });
-    expect(listed[118]).toMatchObject({ name: 'Snapshot 120', layers: 60 });
+    expect(gone.data).toEqual({
+      photoId: 'beach.jpg',
+      count: 119,
+      snapshots: [],
+    });
+    // "list" pages them.
+    const first = await call('snapshots', {
+      photoId: null,
+      action: 'list',
+      snapshotId: null,
+      name: null,
+    });
+    const page = first.data.snapshots as { name: string; layers: number }[];
+    expect(page).toHaveLength(50);
+    expect(page[0]).toMatchObject({ name: 'Snapshot 1', layers: 1 });
+    expect(first.data).toMatchObject({ count: 119, next: ids[49] });
+    const rest = await call('snapshots', {
+      photoId: null,
+      action: 'list',
+      snapshotId: null,
+      name: null,
+      after: ids[49],
+      limit: 100,
+    });
+    const listed = rest.data.snapshots as { name: string; layers: number }[];
+    expect(listed).toHaveLength(69);
+    expect(listed[0]).toMatchObject({ name: 'Snapshot 52', layers: 26 });
+    expect(listed[68]).toMatchObject({ name: 'Last', layers: 60 });
+    expect(rest.data.next).toBeNull();
     const back = await call('snapshots', {
       photoId: null,
       action: 'restore',

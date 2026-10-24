@@ -695,7 +695,7 @@ export function libraryTools(
       name: 'snapshots',
       title: 'Snapshots of a photo',
       description:
-        'A photo’s snapshots, as Lightroom’s: its layers kept under a name to go back to. "list"; "take" one now (named "Snapshot N" unless a name is given); "restore" goes back to one as an edit (one undo; proposed when changes are proposed); "paint" is Photoshop’s History Brush: `strokes` paint back the picture as it was in one (or, with no snapshotId, as opened) on a layer on top, returning its stepId; "rename" and "remove" (direct changes only). Returns the snapshots.',
+        'A photo’s snapshots, as Lightroom’s: its layers kept under a name to go back to. "list"; "take" one now (named "Snapshot N" unless a name is given); "restore" goes back to one as an edit (one undo; proposed when changes are proposed); "paint" is Photoshop’s History Brush: `strokes` paint back the picture as it was in one (or, with no snapshotId, as opened) on a layer on top, returning its stepId; "rename" and "remove" (direct changes only). Returns the snapshots; past 50, only those it touched, with `count` ("list" pages them after `after`, `limit` of them).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -721,24 +721,63 @@ export function libraryTools(
             .array(HistoryStroke)
             .nullish()
             .describe('paint: where the History Brush goes.'),
+          after: z
+            .string()
+            .min(1)
+            .nullish()
+            .describe('list: those after this snapshotId.'),
+          limit: z.number().int().min(1).nullish().describe('list: how many.'),
         })
         .describe('Which photo, and what to do.'),
-      run: async ({ photoId, action, snapshotId, name, strokes }, context) => {
+      run: async (
+        { photoId, action, snapshotId, name, strokes, after, limit },
+        context,
+      ) => {
         const { photo } = photoOf(deps, context, photoId);
         const snapshots = deps.snapshots(context, photo.id);
-        const listed = (list: typeof snapshots) => {
+        // All of them when few; past that, those touched or a page, and
+        // how many there are (and the id to list after, for more).
+        const listed = (
+          list: typeof snapshots,
+          touched: string[] = [],
+          paged = false,
+        ): JsonObject => {
           const layers = snapshotLayerCounts(list);
-          return list.map((each, i) => ({
+          const out = (each: (typeof list)[number], i: number) => ({
             snapshotId: each.id,
             name: each.name,
             taken: new Date(each.at).toISOString().slice(0, 16),
             layers: layers[i],
-          }));
+          });
+          if (!paged && list.length <= 50) return { snapshots: list.map(out) };
+          if (!paged) {
+            return {
+              count: list.length,
+              snapshots: list
+                .map(out)
+                .filter((each) => touched.includes(each.snapshotId)),
+            };
+          }
+          const from = after
+            ? list.findIndex((each) => each.id === after) + 1
+            : 0;
+          const end = Math.min(list.length, from + (limit ?? 50));
+          return {
+            count: list.length,
+            snapshots: list
+              .slice(from, end)
+              .map((each, i) => out(each, from + i)),
+            next: end < list.length ? list[end - 1].id : null,
+          };
         };
         if (action === 'list') {
           return jsonResult({
             photoId: photo.id,
-            snapshots: listed(snapshots),
+            ...listed(
+              snapshots,
+              [],
+              !!after || !!limit || snapshots.length > 50,
+            ),
           });
         }
         if (action === 'take') {
@@ -749,10 +788,11 @@ export function libraryTools(
             Date.now(),
           );
           deps.saveSnapshots(context, photo.id, next);
+          const taken = next[next.length - 1].id;
           return jsonResult({
             photoId: photo.id,
-            snapshotId: next[next.length - 1].id,
-            snapshots: listed(next),
+            snapshotId: taken,
+            ...listed(next, [taken]),
           });
         }
         const snapshot = snapshots.find((each) => each.id === snapshotId);
@@ -806,7 +846,10 @@ export function libraryTools(
             ? renameSnapshot(snapshots, snapshot.id, name ?? '')
             : removeSnapshot(snapshots, snapshot.id);
         if (next) deps.saveSnapshots(context, photo.id, next);
-        return jsonResult({ photoId: photo.id, snapshots: listed(next ?? []) });
+        return jsonResult({
+          photoId: photo.id,
+          ...listed(next ?? [], action === 'rename' ? [snapshot.id] : []),
+        });
       },
     }),
     tool({
