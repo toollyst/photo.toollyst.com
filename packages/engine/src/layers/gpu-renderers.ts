@@ -49,6 +49,7 @@ import { gpuMixer } from './mixer/gpu';
 import { gpuNoiseReduction } from './noise-reduction/gpu';
 import { gpuNtsc } from './ntsc/gpu';
 import { gpuOffset } from './offset/gpu';
+import { gpuPath } from './path/gpu';
 import { gpuPattern } from './pattern/gpu';
 import { gpuPerspectiveCrop } from './perspective-crop/gpu';
 import { gpuPerspectiveWarp } from './perspective-warp/gpu';
@@ -61,6 +62,7 @@ import { gpuPuppet } from './puppet/gpu';
 import { gpuRedEye } from './red-eye/gpu';
 import { gpuResize } from './resize/gpu';
 import { gpuSelectiveColor } from './selective-color/gpu';
+import { gpuShape } from './shape/gpu';
 import { gpuSharpen } from './sharpen/gpu';
 import { gpuShear } from './shear/gpu';
 import { gpuSketch } from './sketch/gpu';
@@ -130,6 +132,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     offset: gpuOffset as GpuRenderer<PropSchema>,
     'perspective-crop': gpuPerspectiveCrop as GpuRenderer<PropSchema>,
     'perspective-warp': gpuPerspectiveWarp as GpuRenderer<PropSchema>,
+    path: gpuPath as GpuRenderer<PropSchema>,
     pattern: gpuPattern as GpuRenderer<PropSchema>,
     'photo-filter': gpuPhotoFilter as GpuRenderer<PropSchema>,
     pixelate: gpuPixelate as GpuRenderer<PropSchema>,
@@ -140,6 +143,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     resize: gpuResize as GpuRenderer<PropSchema>,
     'red-eye': gpuRedEye as GpuRenderer<PropSchema>,
     'selective-color': gpuSelectiveColor as GpuRenderer<PropSchema>,
+    shape: gpuShape as GpuRenderer<PropSchema>,
     sharpen: gpuSharpen as GpuRenderer<PropSchema>,
     shear: gpuShear as GpuRenderer<PropSchema>,
     sketch: gpuSketch as GpuRenderer<PropSchema>,

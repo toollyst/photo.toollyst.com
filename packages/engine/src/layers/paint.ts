@@ -112,7 +112,7 @@ export function fillWith(
 const FREEFORM_SIDE = 256;
 
 /** Fills the current path with a freeform gradient: its colors worked out small, stretched over the box. */
-function fillFreeform(
+export function fillFreeform(
   ctx: Ctx,
   fill: Extract<Fill, { type: 'freeform' }>,
   rule: CanvasFillRule,
@@ -145,7 +145,7 @@ function fillFreeform(
  * over `background`: the artwork (its outlines, or its picture) at each
  * place the tiling puts it (`core/pattern-tiling.ts`).
  */
-function artTile(
+export function artTile(
   artwork: PatternArtwork,
   tiling: PatternTiling,
   side: number,
@@ -209,7 +209,7 @@ type ArtworkMark = {
 };
 
 /** Sets how a stroke `width` pixels wide draws: its color, dashes, ends and corners. */
-function strokeStyle(ctx: Ctx, stroke: VectorStroke, width: number) {
+export function strokeStyle(ctx: Ctx, stroke: VectorStroke, width: number) {
   ctx.strokeStyle = stroke.color;
   ctx.lineWidth = width;
   ctx.setLineDash(stroke.dashes ?? []);
