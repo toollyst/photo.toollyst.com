@@ -73,6 +73,19 @@ export interface DrawSink {
   painted(painted: Painted, blend: BrushBlend, erase: boolean): void;
   /** What `draw` draws, on its own, laid on at `opacity` (0–1) by `blend`. */
   group(opacity: number, blend: BlendMode, draw: () => void): void;
+  /**
+   * What `draw` draws on a clear `width` × `height` picture of its own,
+   * laid on through `map` (0–1 of it to the picture's pixels) in a mesh of
+   * at least `least` cells a side, as a picture is bent
+   * (`render/distort.ts`'s `drawMapped`): warped text.
+   */
+  mapped(
+    width: number,
+    height: number,
+    draw: Drawing,
+    map: (s: number, t: number) => [number, number],
+    least: number,
+  ): void;
 }
 
 /** What a drawing layer draws, said to a sink, its coverage drawn on the canvas it is given. */
@@ -110,14 +123,17 @@ export class CoverCanvas {
    * What `draw` draws through `transform` (from its own space to the
    * picture's pixels, as a canvas transform), in the part `box` of the
    * picture (all of it when null), on a clear canvas; null when that
-   * part is off the picture. Read it before the next one.
+   * part is off the picture. With `reach`, as far as that past the
+   * picture's edges too: what a blur draws in from beyond them. Read it
+   * before the next one.
    */
   draw(
     box: Box | null,
     transform: Affine,
     draw: (context: OffscreenCanvasRenderingContext2D) => void,
+    reach = 0,
   ): Coverage | null {
-    const part = clipped(box, this.width, this.height);
+    const part = clipped(box, this.width, this.height, reach);
     if (!part) return null;
     const context = this.contextFor(part.width, part.height);
     context.setTransform(1, 0, 0, 1, 0, 0);
@@ -149,20 +165,26 @@ export class CoverCanvas {
   }
 }
 
-/** `box` (whole pixels out from it) cut to the picture, or null when nothing is left. */
+/**
+ * `box` (whole pixels out from it) cut to the picture, `reach` pixels
+ * past its edges allowed; null when nothing is left.
+ */
 export function clipped(
   box: Box | null,
   width: number,
   height: number,
+  reach = 0,
 ): Box | null {
-  if (!box) return { x: 0, y: 0, width, height };
+  const r = Math.ceil(reach);
+  const whole = { x: -r, y: -r, width: width + r * 2, height: height + r * 2 };
+  if (!box) return whole;
   if (![box.x, box.y, box.width, box.height].every(Number.isFinite)) {
-    return { x: 0, y: 0, width, height };
+    return whole;
   }
-  const x0 = Math.max(0, Math.floor(box.x));
-  const y0 = Math.max(0, Math.floor(box.y));
-  const x1 = Math.min(width, Math.ceil(box.x + box.width));
-  const y1 = Math.min(height, Math.ceil(box.y + box.height));
+  const x0 = Math.max(-r, Math.floor(box.x));
+  const y0 = Math.max(-r, Math.floor(box.y));
+  const x1 = Math.min(width + r, Math.ceil(box.x + box.width));
+  const y1 = Math.min(height + r, Math.ceil(box.y + box.height));
   if (x1 <= x0 || y1 <= y0) return null;
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }

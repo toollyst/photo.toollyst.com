@@ -11,6 +11,8 @@ import {
   type DrawPaint,
   type DrawSink,
 } from './drawing';
+import { exactMapped } from './exact';
+import { meshOf } from './gpu/resample';
 import { exactPattern, over } from './style-exact';
 
 /*
@@ -107,6 +109,7 @@ export class ExactDrawing implements DrawSink {
       const sa = s[3] * alpha[p];
       const x = cover.x + (p % cover.width);
       const y = cover.y + Math.floor(p / cover.width);
+      if (x < 0 || y < 0 || x >= this.width || y >= this.height) continue;
       const at = (y * this.width + x) * 4;
       const da = out[at + 3];
       const a = sa + da * (1 - sa);
@@ -131,6 +134,7 @@ export class ExactDrawing implements DrawSink {
     for (let p = 0; p < alpha.length; p++) {
       const x = cover.x + (p % cover.width);
       const y = cover.y + Math.floor(p / cover.width);
+      if (x < 0 || y < 0 || x >= this.width || y >= this.height) continue;
       const at = (y * this.width + x) * 4;
       const left = out[at + 3] * (1 - alpha[p]);
       if (left <= 0) out.fill(0, at, at + 4);
@@ -152,6 +156,37 @@ export class ExactDrawing implements DrawSink {
 
   painted(painted: Painted, blend: BrushBlend, erase: boolean) {
     layStrokeOnFloats(this.top, this.width, painted, blend, erase);
+  }
+
+  mapped(
+    width: number,
+    height: number,
+    draw: Drawing,
+    map: (s: number, t: number) => [number, number],
+    least: number,
+  ) {
+    const size = { width: this.width, height: this.height };
+    const flat = exactDrawn(width, height, draw);
+    const mesh = meshOf(map, size, least);
+    if (!mesh) return;
+    const bent = exactMapped(
+      flat,
+      width,
+      height,
+      mesh.points,
+      mesh.cells,
+      size,
+      false,
+    );
+    const under = this.drawn.pop() as Floats;
+    this.drawn.push(
+      over(
+        { data: under, ...size },
+        { data: bent, ...size },
+        100,
+        'source-over',
+      ).data,
+    );
   }
 
   group(opacity: number, blend: BlendMode, draw: () => void) {

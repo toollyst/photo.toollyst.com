@@ -21,6 +21,7 @@ import {
   pictureOfBitmap,
   pictureOfFloats,
 } from './picture';
+import { mappedPicture } from './resample';
 
 /*
  * Worker only. A drawing layer's things laid on in floats on the GPU
@@ -40,19 +41,21 @@ const CLEAR: GatherPass = {
 };
 
 /**
- * What is drawn (input 0) with a coverage (input 1, its alpha, the part
- * at `ox`, `oy`) painted on: `mode` 0 a color (`r` … `a`), 1 the paint in
- * input 2 (the part's size), 2 taken away, 3 the coverage's own colors.
- * Straight color, source-over, unclipped.
+ * What is drawn (input 0) with a coverage (input 1, its alpha) painted on
+ * the part at `ox`, `oy`, read from (`sx`, `sy`) of the coverage on:
+ * `mode` 0 a color (`r` … `a`), 1 the paint in input 2 (the coverage's
+ * size), 2 taken away, 3 the coverage's own colors. Straight color,
+ * source-over, unclipped.
  */
 const LAY: GatherPass = {
   name: 'drawing lay',
   inputs: 3,
-  values: ['ox', 'oy', 'mode', 'r', 'g', 'b', 'a'],
+  values: ['ox', 'oy', 'sx', 'sy', 'mode', 'r', 'g', 'b', 'a'],
   code: /* wgsl */ `
 fn pixel(p: vec2i) -> vec4f {
   let d = load0(p + vec2i(i32(values.ox), i32(values.oy)));
-  let cover = load1(p);
+  let q = p + vec2i(i32(values.sx), i32(values.sy));
+  let cover = load1(q);
   let mode = u32(values.mode);
   if (mode == 2u) {
     let left = d.a * (1.0 - cover.a);
@@ -60,7 +63,7 @@ fn pixel(p: vec2i) -> vec4f {
     return vec4f(d.rgb, left);
   }
   var s = vec4f(values.r, values.g, values.b, values.a);
-  if (mode == 1u) { s = load2(p); }
+  if (mode == 1u) { s = load2(q); }
   if (mode == 3u) { s = vec4f(cover.rgb, 1.0); }
   let sa = s.a * cover.a;
   let a = sa + d.a * (1.0 - sa);
@@ -83,13 +86,14 @@ const BRUSH_BLENDS: readonly BrushBlend[] = [
 
 /**
  * What is drawn (input 0) with a brush stroke's paint (input 1,
- * premultiplied, the part at `ox`, `oy`) put on by `blend`, or taking
- * away (`erase`): `layStroke`'s rules, in floats.
+ * premultiplied, read from (`sx`, `sy`) of it on) put on the part at
+ * `ox`, `oy` by `blend`, or taking away (`erase`): `layStroke`'s rules,
+ * in floats.
  */
 const STROKE: GatherPass = {
   name: 'drawing stroke',
   inputs: 2,
-  values: ['ox', 'oy', 'blend', 'erase'],
+  values: ['ox', 'oy', 'sx', 'sy', 'blend', 'erase'],
   code: /* wgsl */ `
 fn mixed(cb: f32, cs: f32, mode: u32) -> f32 {
   switch (mode) {
@@ -105,7 +109,7 @@ fn mixed(cb: f32, cs: f32, mode: u32) -> f32 {
 }
 fn pixel(p: vec2i) -> vec4f {
   let d = load0(p + vec2i(i32(values.ox), i32(values.oy)));
-  let s = load1(p);
+  let s = load1(p + vec2i(i32(values.sx), i32(values.sy)));
   let sa = s.a;
   if (sa <= 1e-4) { return d; }
   let ab = d.a;
@@ -220,23 +224,32 @@ export class GpuDrawing implements DrawSink {
     return out;
   }
 
-  /** The part `box` of the picture, worked out by `pass` from what is drawn there, put back in place. */
+  /**
+   * The part of the picture `box` (which may reach past its edges) is on,
+   * worked out by `pass` from what is drawn there and `inputs` (each
+   * `box`'s size), put back in place.
+   */
   private lay(
-    cover: Box,
+    box: Box,
     pass: GatherPass,
     inputs: Picture[],
     values: Record<string, number>,
   ) {
     const { device } = this;
+    const x0 = Math.max(0, box.x);
+    const y0 = Math.max(0, box.y);
+    const x1 = Math.min(this.width, box.x + box.width);
+    const y1 = Math.min(this.height, box.y + box.height);
+    if (x1 <= x0 || y1 <= y0) return;
     const part = runGatherPass(
       device,
       pass,
       [this.top, ...inputs],
-      cover.width,
-      cover.height,
-      { ox: cover.x, oy: cover.y, ...values },
+      x1 - x0,
+      y1 - y0,
+      { ox: x0, oy: y0, sx: x0 - box.x, sy: y0 - box.y, ...values },
     );
-    copyInto(device, part, this.top, cover.x, cover.y);
+    copyInto(device, part, this.top, x0, y0);
     closePicture(device, part);
   }
 
@@ -289,6 +302,30 @@ export class GpuDrawing implements DrawSink {
       blend: Math.max(0, BRUSH_BLENDS.indexOf(blend)),
       erase: erase ? 1 : 0,
     });
+  }
+
+  mapped(
+    width: number,
+    height: number,
+    draw: Drawing,
+    map: (s: number, t: number) => [number, number],
+    least: number,
+  ) {
+    const { device } = this;
+    const flat = drawnPicture(device, width, height, draw);
+    const bent = mappedPicture(
+      device,
+      flat,
+      map,
+      { width: this.width, height: this.height },
+      least,
+    );
+    closePicture(device, flat);
+    const under = this.drawn.pop() as Picture;
+    const shown = blendPictures(device, under, bent, 100, 'source-over', true);
+    if (shown !== under) closePicture(device, under);
+    if (shown !== bent) closePicture(device, bent);
+    this.drawn.push(shown);
   }
 
   group(opacity: number, blend: BlendMode, draw: () => void) {
