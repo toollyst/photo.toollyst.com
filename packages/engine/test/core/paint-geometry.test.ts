@@ -6,7 +6,6 @@ import {
   fillOf,
   gradientLine,
   gradientStops,
-  MAX_STOPS,
   normalizeStops,
   paintStops,
   stopsAsEnds,
@@ -143,11 +142,12 @@ describe('paint geometry', () => {
       { at: 0, color: '#ff0000' },
       { at: 100, color: 'transparent' },
     ]);
-    const many = Array.from({ length: 30 }, (_, i) => ({
-      at: i,
+    // Every stop is kept: Photoshop and Illustrator have no small limit.
+    const many = Array.from({ length: 300 }, (_, i) => ({
+      at: i / 3,
       color: '#ffffff',
     }));
-    expect(normalizeStops(many)).toHaveLength(MAX_STOPS);
+    expect(normalizeStops(many)).toHaveLength(300);
     // The prop: none is the default, a two-color gradient.
     const spec = prop.stops({ label: 'Stops', default: [] });
     expect(normalizeValue(spec, undefined)).toEqual([]);

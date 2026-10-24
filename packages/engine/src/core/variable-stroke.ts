@@ -25,7 +25,6 @@ export type WidthProfile = (typeof WIDTH_PROFILES)[number];
 /** A width point: at a place along the line (%), a share of its width (%). */
 export type WidthPoint = { at: number; width: number };
 
-export const MAX_WIDTH_POINTS = 32;
 /** The widest a width point may make the line: five times as wide. */
 export const MAX_WIDTH_SHARE = 500;
 
@@ -88,8 +87,7 @@ export function normalizeWidthPoints(value: readonly unknown[]): WidthPoint[] {
           ]
         : [];
     })
-    .sort((a, b) => a.at - b.at)
-    .slice(0, MAX_WIDTH_POINTS);
+    .sort((a, b) => a.at - b.at);
 }
 
 /** Whether a profile draws the line other than at one width. */

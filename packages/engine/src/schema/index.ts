@@ -319,7 +319,8 @@ export type ArtboardsProp = Base<Artboard[]> & {
  */
 export type PlacementsProp = Base<Placement[]> & {
   type: 'placements';
-  max: number;
+  /** As many as given when left out. */
+  max?: number;
 };
 
 /**

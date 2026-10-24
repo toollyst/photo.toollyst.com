@@ -70,8 +70,14 @@ const contourId = (name: string | undefined) =>
  */
 export const WGSL_PAINT_AT = /* wgsl */ `
 fn paint_at(at: f32, start: u32, count: u32) -> vec4f {
+  // How many stops are at or before at (they are sorted): a binary
+  // search, so a gradient of any number of stops costs a pixel little.
   var after = 0u;
-  while (after < count && table[start + after * 5u] <= at) { after++; }
+  var past = count;
+  while (after < past) {
+    let middle = (after + past) / 2u;
+    if (table[start + middle * 5u] <= at) { after = middle + 1u; } else { past = middle; }
+  }
   let first = start + 1u;
   if (after == 0u) {
     return vec4f(table[first], table[first + 1u], table[first + 2u], table[first + 3u]);

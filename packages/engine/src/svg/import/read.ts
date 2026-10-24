@@ -10,7 +10,6 @@ import {
 import {
   type ColorStop,
   type GradientStop,
-  MAX_STOPS,
   stopsAsEnds,
 } from '../../core/paint-geometry';
 import type { PathData, PathXY } from '../../core/vector-path';
@@ -446,12 +445,6 @@ class Reader {
       const gradient =
         target.name === 'linearGradient' || target.name === 'radialGradient';
       const colors = stopsAsEnds(stops);
-      if (
-        gradient &&
-        stops.filter((stop) => stop.at > 0 && stop.at < 1).length > MAX_STOPS
-      ) {
-        this.skip('gradients with more than 16 colors (some are left out)');
-      }
       const box =
         (target.attrs.gradientUnits ?? 'objectBoundingBox') ===
         'objectBoundingBox';

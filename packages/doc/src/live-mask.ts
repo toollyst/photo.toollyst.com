@@ -3,8 +3,6 @@ import {
   type AreaModify,
   type AreaOp,
   type AreaShape,
-  MAX_AREA_MODIFY,
-  MAX_AREA_PARTS,
   normalizeArea,
   normalizeAreaModify,
   normalizeAreaShape,
@@ -192,12 +190,7 @@ export function maskShape(
   if (!now && change !== 'replace' && change !== 'add') return null;
   let parts: Area['parts'];
   if (!now || change === 'replace') parts = [{ op: 'add', shape: normal }];
-  else if (
-    now.feather > 0 ||
-    now.invert ||
-    now.modify?.length ||
-    now.parts.length >= MAX_AREA_PARTS
-  ) {
+  else if (now.feather > 0 || now.invert || now.modify?.length) {
     parts = [
       { op: 'add', shape: { kind: 'area', area: now } },
       { op: change, shape: normal },
@@ -275,10 +268,7 @@ export function modifyMask(
     asked(photo, step, normal, false),
   ) as AreaModify | null;
   if (!live) return null;
-  const whole =
-    now.feather > 0 ||
-    now.invert ||
-    (now.modify?.length ?? 0) >= MAX_AREA_MODIFY;
+  const whole = now.feather > 0 || now.invert;
   const area = normalizeArea(
     whole
       ? {

@@ -22,10 +22,6 @@ export type GraphTable = {
   decimals?: number[];
 };
 
-/** Enough for any graph a person reads, bounded for drawing. */
-export const MAX_GRAPH_ROWS = 100;
-export const MAX_GRAPH_SERIES = 24;
-
 type Cell = { text: string; quoted: boolean };
 
 /** The separator a sheet's first line uses: tab, then comma, then semicolon. */
@@ -127,11 +123,11 @@ export function parseGraphData(text: string): GraphTable {
     body.some((row) => row.length > 1 && isWord(row[0])) ||
     (header && isWord(first[0]) && body.some((row) => isWord(row[0])));
   const skip = named ? 1 : 0;
-  const width = Math.min(
-    MAX_GRAPH_SERIES,
-    Math.max(0, ...rows.map((row) => row.length - skip)),
-  );
-  const kept = body.slice(0, MAX_GRAPH_ROWS);
+  // Every row and column (Illustrator's graph data has no limit); a loop,
+  // not a spread, so a long sheet doesn't overflow the call stack.
+  let width = 0;
+  for (const row of rows) width = Math.max(width, row.length - skip);
+  const kept = body;
   const numberCell = (row: Cell[], i: number) => {
     const cell = row[i + skip];
     return cell && !cell.quoted && cellNumber(cell.text, separator) !== null
@@ -150,15 +146,14 @@ export function parseGraphData(text: string): GraphTable {
         return cell && !cell.quoted ? cellNumber(cell.text, separator) : null;
       }),
     ),
-    decimals: Array.from({ length: width }, (_, i) =>
-      Math.max(
-        0,
-        ...kept.map((row) => {
-          const cell = numberCell(row, i);
-          return cell ? typedDecimals(cell.text) : 0;
-        }),
-      ),
-    ),
+    decimals: Array.from({ length: width }, (_, i) => {
+      let most = 0;
+      for (const row of kept) {
+        const cell = numberCell(row, i);
+        if (cell) most = Math.max(most, typedDecimals(cell.text));
+      }
+      return most;
+    }),
   };
 }
 

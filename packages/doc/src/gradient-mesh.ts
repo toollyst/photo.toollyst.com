@@ -4,7 +4,6 @@ import {
   flatColorMesh,
   getLayerSpec,
   layerKindOf,
-  MAX_MESH_LINES,
   MIN_MESH_LINES,
   normalizeColorMesh,
   rgbOfHex,
@@ -61,7 +60,7 @@ export function highlightedMesh(
 }
 
 const lines = (n: number | undefined, fallback: number) =>
-  Math.round(Math.min(MAX_MESH_LINES, Math.max(MIN_MESH_LINES, n ?? fallback)));
+  Math.round(Math.max(MIN_MESH_LINES, n ?? fallback));
 
 /**
  * Create Gradient Mesh on the shape or path `stepId`: a mesh of `columns`

@@ -93,8 +93,8 @@ export function distortTools(deps: Editing): Tool[] {
                 .describe('Style amount; null for 50.'),
               mesh: z
                 .object({
-                  columns: z.number().int().min(2).max(8).describe('Across.'),
-                  rows: z.number().int().min(2).max(8).describe('Down.'),
+                  columns: z.number().int().min(2).describe('Across.'),
+                  rows: z.number().int().min(2).describe('Down.'),
                   points: z
                     .array(z.number())
                     .describe(

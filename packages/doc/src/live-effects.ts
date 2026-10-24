@@ -16,7 +16,6 @@ import {
   layerKindOf,
   layerMappedArt,
   liveBoxOutline,
-  MAX_EFFECTS,
   mapPath,
   materialize,
   normalizeEffects,
@@ -151,7 +150,6 @@ export function editEffects(
     Array.isArray(found.layer.props.effects) ? found.layer.props.effects : [],
   );
   const made = changeList(list, change, {
-    max: MAX_EFFECTS,
     make: (values, over) =>
       normalizeEffects([{ ...over, ...values }])[0] ?? null,
     full: (effect) => effect,

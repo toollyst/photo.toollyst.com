@@ -170,10 +170,6 @@ export type RunLinks = {
 export type RunStyle = CharacterStyle & ParagraphStyle & RunLinks;
 export type TextRun = RunStyle & { start: number; end: number };
 
-export const MAX_RUNS = 200;
-/** As far into a text as a run reaches. */
-const MAX_END = 10_000;
-
 const number = (min: number, max: number) => (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value)
     ? Math.round(Math.min(max, Math.max(min, value)) * 100) / 100
@@ -332,28 +328,33 @@ export function normalizeRuns(value: readonly unknown[]): TextRun[] {
     if (!item || typeof item !== 'object') continue;
     const { start, end } = item as Record<string, unknown>;
     if (typeof start !== 'number' || typeof end !== 'number') continue;
-    const from = Math.max(0, Math.min(MAX_END, Math.round(start)));
-    const to = Math.max(0, Math.min(MAX_END, Math.round(end)));
+    const from = Math.max(0, Math.round(start));
+    const to = Math.max(0, Math.round(end));
     if (!(to > from)) continue;
     given.push({ ...runStyle(item), start: from, end: to });
   }
   const cuts = [...new Set(given.flatMap((run) => [run.start, run.end]))].sort(
     (a, b) => a - b,
   );
-  const out: TextRun[] = [];
-  for (let i = 0; i + 1 < cuts.length; i++) {
-    const start = cuts[i];
-    const end = cuts[i + 1];
-    let style: RunStyle = {};
-    for (const run of given) {
-      if (run.start <= start && run.end >= end) {
-        const { start: _s, end: _e, ...own } = run;
-        style = { ...style, ...own };
-      }
+  // Each piece between cuts takes the styles of the runs over it, in the
+  // order given: each run laid on the pieces it covers (found by where it
+  // starts), so runs that don't overlap cost a run each, however many.
+  const at = new Map(cuts.map((cut, i) => [cut, i]));
+  const styles: RunStyle[] = cuts.slice(1).map(() => ({}));
+  for (const run of given) {
+    const { start: _s, end: _e, ...own } = run;
+    const last = at.get(run.end) ?? 0;
+    for (let i = at.get(run.start) ?? 0; i < last; i++) {
+      styles[i] = { ...styles[i], ...own };
     }
-    if (Object.keys(style).length) out.push({ ...style, start, end });
   }
-  return joined(out).slice(0, MAX_RUNS);
+  const out: TextRun[] = [];
+  for (const [i, style] of styles.entries()) {
+    if (Object.keys(style).length) {
+      out.push({ ...style, start: cuts[i], end: cuts[i + 1] });
+    }
+  }
+  return joined(out);
 }
 
 /**

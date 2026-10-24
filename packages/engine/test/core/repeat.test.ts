@@ -59,9 +59,9 @@ describe('repeatMaps', () => {
     expect(near(applyAffine(across, 20, 15), [20, 85])).toBe(true);
   });
 
-  it('draws no more than 400 copies', () => {
+  it('draws every copy its settings ask for: a 50 × 50 grid is 2500 (was cut at 400)', () => {
     expect(
       repeatMaps({ ...BASE, mode: 'grid', columns: 50, rows: 50 }, SIZE, BOX),
-    ).toHaveLength(400);
+    ).toHaveLength(2500);
   });
 });

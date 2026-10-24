@@ -538,9 +538,6 @@ export const EFFECT_FIELDS: Record<
   },
 };
 
-/** How many effects one outline takes. */
-export const MAX_EFFECTS = 16;
-
 const limit = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -586,10 +583,9 @@ function normalizeEffect(raw: unknown): VectorEffect | null {
   return effect as VectorEffect;
 }
 
-/** A stored or given list of effects made valid, in order. */
+/** A stored or given list of effects made valid, in order; as many as given. */
 export function normalizeEffects(value: readonly unknown[]): VectorEffect[] {
   return value
-    .slice(0, MAX_EFFECTS)
     .map(normalizeEffect)
     .filter((effect): effect is VectorEffect => effect !== null);
 }

@@ -138,8 +138,6 @@ export const editorPhoto: Messages = {
     '클리핑 패스 안의 클리핑 패스(안쪽 것만 남김)',
   'radial gradients off the middle (drawn from the middle)':
     '가운데를 벗어난 방사형 그라디언트(가운데에서 시작)',
-  'gradients with more than 16 colors (some are left out)':
-    '16가지 색이 넘는 그라디언트(일부 색은 빠짐)',
   'linked pictures (only pictures inside the file come in)':
     '링크된 그림(파일 안의 그림만 가져옴)',
   'SVG pictures inside the file': '파일 안의 SVG 그림',

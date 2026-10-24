@@ -33,9 +33,21 @@ export const SQUARE_CORNERS: readonly number[] = [0, 0, 1, 0, 1, 1, 0, 1];
 
 /** How far a box may slant, in degrees either way. */
 export const MAX_SKEW = 80;
-/** Fewest and most points of a warp mesh, across or down. */
+/**
+ * Fewest points of a warp mesh, across or down. There is no most:
+ * Photoshop's custom warp grid goes to 50 and its split lines on with no
+ * limit, Illustrator's envelope mesh to about 50 × 50.
+ */
 export const MIN_WARP_POINTS = 2;
-export const MAX_WARP_POINTS = 8;
+
+/**
+ * How many cells a side a warped picture is drawn in, at least: 16, or
+ * two a span of a finer mesh, so every point of it bends the picture
+ * (drawing at most 512 a side: past it a mesh is drawn smoothly between
+ * its points, never cut).
+ */
+export const warpCells = (warp: WarpMesh) =>
+  Math.min(512, Math.max(16, 2 * (Math.max(warp.columns, warp.rows) - 1)));
 
 /** Whether a box draws its picture bent: perspective corners or a warp. */
 export const isDistorted = (placement: Placement) =>
@@ -87,8 +99,6 @@ export function normalizeWarp(value: unknown): WarpMesh | undefined {
   if (
     c < MIN_WARP_POINTS ||
     r < MIN_WARP_POINTS ||
-    c > MAX_WARP_POINTS ||
-    r > MAX_WARP_POINTS ||
     points.length !== c * r * 2 ||
     !points.every((n) => typeof n === 'number' && Number.isFinite(n))
   ) {
@@ -514,7 +524,7 @@ export function pictureMap(
 export function placementOutline(
   placement: Placement,
   image: Size,
-  perSide = placement.warp ? 12 : 1,
+  perSide = placement.warp ? Math.max(12, warpCells(placement.warp)) : 1,
 ): [number, number][] {
   const map = pictureMap(placement, image);
   const out: [number, number][] = [];
@@ -597,7 +607,7 @@ export function refitPlacement(placement: Placement, image: Size): Placement {
   let top = Infinity;
   let right = -Infinity;
   let bottom = -Infinity;
-  const steps = placement.warp ? 16 : 1;
+  const steps = placement.warp ? warpCells(placement.warp) : 1;
   for (let k = 0; k <= steps; k++) {
     const f = k / steps;
     for (const [u, v] of [local(f, 0), local(f, 1), local(0, f), local(1, f)]) {
