@@ -20,6 +20,7 @@ import {
   rgbOfHcl,
 } from '../layers/hue/color';
 import { SELECTIVE_INKS } from '../layers/selective-color/spec';
+import { endsColor } from '../layers/tone/curves';
 import { farthest, pictureOf } from './bench-pictures';
 import { gpuDevice } from './gpu/device';
 import {
@@ -195,6 +196,7 @@ export const BRIGHT_CASES: Record<string, Case[]> = {
     { given: { whites: 60 }, brightens: true, keepsHue: true },
     { given: { shadows: 50, highlights: -50 }, keepsHue: true },
     { given: { blacks: -40 }, keepsHue: true },
+    { given: { blacks: -100 }, keepsHue: true },
   ],
   vignette: [
     {
@@ -230,6 +232,16 @@ const MIRRORS: Record<
     return (rgb) => calibratedLight(rgb.map(linearOf), m, tint).map(encodedOf);
   },
   hue: (props) => (rgb) => hueColor(rgb, props as HueSettings),
+  // Whites and blacks alone: shadows and highlights read the area around.
+  tone: (props) =>
+    props.shadows || props.highlights
+      ? null
+      : (rgb) =>
+          endsColor(
+            rgb,
+            Number(props.whites) / 100,
+            Number(props.blacks) / 100,
+          ),
   levels: (props) => {
     const settings = props as LevelsSettings;
     if (settings.auto) return null;

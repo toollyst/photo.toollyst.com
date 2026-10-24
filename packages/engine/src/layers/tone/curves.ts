@@ -46,3 +46,37 @@ export const toneWidth = (tone: number) => 0.2 + (tone / 100) * 0.8;
 /** How far whites and blacks move a brightness `l` (0–1), in 0–1 units. */
 export const endShift = (whites: number, blacks: number, l: number) =>
   whites * 0.3 * l ** 3 + blacks * 0.3 * (1 - l) ** 3;
+
+/** Brightness as whites and blacks read it (Rec. 709 luma). */
+export const lumaOf = (r: number, g: number, b: number) =>
+  0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/**
+ * Whites and blacks on one channel `c` of a color of luma `l`, moved by
+ * `shift` (in the units of both). A bright color is scaled, keeping its
+ * hue; a dark one, below `dark`, is shifted evenly too, so its noise isn't
+ * multiplied. Both move the luma by `shift`, and of the channel's distance
+ * from the luma `keep` is left: the same for every color darker than
+ * `dark`, a luma below black too, so a color past sRGB doesn't jump as its
+ * luma crosses 0. At Blacks near −100 the darkest colors' share went below
+ * 0 and turned them toward their complement (seen once a later layer
+ * lifts them out of black); it stops at 0 there, a gray of the new luma.
+ */
+export function endsChannel(c: number, l: number, shift: number, dark: number) {
+  const keep = Math.max(0, 1 + shift / Math.max(l, dark));
+  return keep * (c - l) + l + shift;
+}
+
+/**
+ * Whites and blacks (−1–1 each) on a color in floats, 0–1 and past it, as
+ * the GPU works them out (`gpu.ts`).
+ */
+export function endsColor(
+  rgb: readonly number[],
+  whites: number,
+  blacks: number,
+): number[] {
+  const l = lumaOf(rgb[0], rgb[1], rgb[2]);
+  const shift = endShift(whites, blacks, Math.min(1, Math.max(0, l)));
+  return [0, 1, 2].map((c) => endsChannel(rgb[c], l, shift, 64 / 255));
+}

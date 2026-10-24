@@ -31,11 +31,11 @@ fn pixel(color: vec4f) -> vec4f {
     let t = clamp(l, 0.0, 1.0);
     let u = 1.0 - t;
     let shift = values.whites * 0.3 * t * t * t + values.blacks * 0.3 * u * u * u;
-    // Scale bright pixels to keep their color; shift dark ones evenly so
-    // their noise isn't multiplied. Both move brightness by shift.
-    let scaled = select(0.0, min(1.0, l * 255.0 / 64.0), l > 0.0);
-    let gain = select(1.0, (l + shift) / l, scaled > 0.0);
-    rgb = scaled * rgb * gain + (1.0 - scaled) * (rgb + shift);
+    // curves.ts's endsChannel: scale bright pixels to keep their color;
+    // shift dark ones evenly so their noise isn't multiplied. Both move
+    // brightness by shift. The share of the color kept never goes below 0.
+    let keep = max(0.0, 1.0 + shift / max(l, 64.0 / 255.0));
+    rgb = keep * (rgb - l) + l + shift;
   }
   return vec4f(rgb, color.a);
 }
