@@ -429,6 +429,17 @@ describe('snapshots', () => {
     expect(listed[0]).toMatchObject({ name: 'Snapshot 52', layers: 26 });
     expect(listed[68]).toMatchObject({ name: 'Last', layers: 60 });
     expect(rest.data.next).toBeNull();
+    // A page after one that isn't there is said, never page 1 again (RT-141).
+    const lost = await call('snapshots', {
+      photoId: null,
+      action: 'list',
+      snapshotId: null,
+      name: null,
+      after: ids[50],
+      limit: null,
+    });
+    expect(lost.result.isError).toBe(true);
+    expect(lost.text).toMatch(/no snapshot/i);
     const back = await call('snapshots', {
       photoId: null,
       action: 'restore',
