@@ -3,6 +3,7 @@ import type { PropSchema } from '../schema';
 import type { LayerKind } from '.';
 import { gpuAdjust } from './adjust/gpu';
 import { gpuBalance } from './balance/gpu';
+import { gpuBitmap } from './bitmap/gpu';
 import { gpuBlackWhite } from './black-white/gpu';
 import { gpuBlur } from './blur/gpu';
 import { gpuBorder } from './border/gpu';
@@ -36,6 +37,7 @@ import { gpuHalftone } from './halftone/gpu';
 import { gpuHdrToning } from './hdr-toning/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuHue } from './hue/gpu';
+import { gpuImage } from './image/gpu';
 import { gpuLensCorrection } from './lens-correction/gpu';
 import { gpuLensFlare } from './lens-flare/gpu';
 import { gpuLevels } from './levels/gpu';
@@ -84,6 +86,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
   {
     adjust: gpuAdjust as GpuRenderer<PropSchema>,
     balance: gpuBalance as GpuRenderer<PropSchema>,
+    bitmap: gpuBitmap as GpuRenderer<PropSchema>,
     'black-white': gpuBlackWhite as GpuRenderer<PropSchema>,
     blur: gpuBlur as GpuRenderer<PropSchema>,
     border: gpuBorder as GpuRenderer<PropSchema>,
@@ -118,6 +121,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'high-pass': gpuHighPass as GpuRenderer<PropSchema>,
     'lens-correction': gpuLensCorrection as GpuRenderer<PropSchema>,
     hue: gpuHue as GpuRenderer<PropSchema>,
+    image: gpuImage as GpuRenderer<PropSchema>,
     'lens-flare': gpuLensFlare as GpuRenderer<PropSchema>,
     levels: gpuLevels as GpuRenderer<PropSchema>,
     liquify: gpuLiquify as GpuRenderer<PropSchema>,
