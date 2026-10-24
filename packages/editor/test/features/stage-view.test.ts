@@ -102,6 +102,8 @@ describe('the stage view', () => {
     expect(nextZoom(1, 1)).toBe(1.5);
     expect(nextZoom(1, -1)).toBe(0.6667);
     expect(nextZoom(0.7, 1)).toBe(1);
-    expect(nextZoom(32, 1)).toBe(32);
+    // On past 3,200% to Photoshop's 12,800%, and no further.
+    expect(nextZoom(32, 1)).toBe(48);
+    expect(nextZoom(128, 1)).toBe(128);
   });
 });
