@@ -46,8 +46,9 @@ var<workgroup> local: array<atomic<u32>, ${pass.bins}>;
 fn tally(bin: u32) {
   atomicAdd(&local[bin], 1u);
 }
+// The nearest 8-bit level, halves up as Math.round (WGSL's round goes to even).
 fn byte_of(v: f32) -> u32 {
-  return u32(round(clamp(v, 0.0, 1.0) * 255.0));
+  return u32(floor(clamp(v, 0.0, 1.0) * 255.0 + 0.5));
 }
 ${pass.code}
 @compute @workgroup_size(${WORKGROUP})

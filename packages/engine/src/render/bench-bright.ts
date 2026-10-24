@@ -233,7 +233,10 @@ const encodedOf = (v: number) => Math.sign(v) * toSrgb(Math.abs(v));
 
 /** The 8-bit levels of red, green and blue together, as the GPU counts them (`layers/equalize/gpu.ts`). */
 function levelCounts(from: Float32Array) {
-  const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
+  // In 32-bit floats, as the shader's floor(v × 255 + 0.5).
+  const f = Math.fround;
+  const byte = (v: number) =>
+    Math.floor(f(f(f(Math.min(1, Math.max(0, v))) * 255) + 0.5));
   const counts = new Float64Array(256);
   for (let i = 0; i < from.length; i += 4) {
     if (byte(from[i + 3]) === 0) continue;
