@@ -24,6 +24,7 @@ import {
   readTrack,
   recordCommands,
   saveToLibrary,
+  selectArea,
   setKeyword,
   setSliceScales,
   sliceScalesOf,
@@ -308,4 +309,26 @@ describe('blends and actions', () => {
       readActions([{ id: 'a', name: 'Many', commands }])[0].commands,
     ).toHaveLength(250);
   });
+});
+
+describe('a selection (no limit; was 40 parts, then nested and, eight deep, dropped)', () => {
+  it('keeps every part added, side by side, in one flat list', () => {
+    let photo = EMPTY;
+    for (let i = 0; i < 400; i++) {
+      const rect = {
+        kind: 'rect' as const,
+        rect: {
+          x: (i % 20) / 20,
+          y: Math.floor(i / 20) / 20,
+          width: 0.02,
+          height: 0.02,
+        },
+      };
+      photo = after(photo, selectArea(photo, rect, 'add'));
+    }
+    expect(photo.area?.parts).toHaveLength(400);
+    expect(photo.area?.parts.every((part) => part.shape.kind === 'rect')).toBe(
+      true,
+    );
+  }, 120_000);
 });
