@@ -7,8 +7,12 @@ import { describe, expect, it } from 'vitest';
 import { deflate } from '../../src/codecs/deflate';
 import { bytesOfFloats, floatsOfBytes } from '../../src/codecs/float-picture';
 import {
+  assembleFloatTiff,
+  deflateBand,
+  floatTiffBandRows,
   isFloatTiff,
   readFloatTiff,
+  rgbaBytesOf,
   writeFloatTiff,
 } from '../../src/codecs/float-tiff';
 import { decodeTiffFloat } from '../../src/codecs/tiff';
@@ -63,6 +67,15 @@ function firstDifference(a: Float32Array, b: Float32Array): number {
   const y = new Uint32Array(b.buffer, b.byteOffset, b.length);
   for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return i;
   return -1;
+}
+
+/** Whether two files are the same bytes. */
+async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
+  const x = new Uint8Array(await a.arrayBuffer());
+  const y = new Uint8Array(await b.arrayBuffer());
+  if (x.length !== y.length) return false;
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+  return true;
 }
 
 /** The first directory's tags of a little-endian classic TIFF: their first values. */
@@ -267,5 +280,132 @@ describe('float TIFF', () => {
     expect([
       ...bytesOfFloats(Float32Array.of(-0.5, 1.5, Number.NaN, 0.4 / 255)),
     ]).toEqual([0, 255, 0, 0]);
+  });
+
+  it('writes the same bytes band by band, as the file workers do', async () => {
+    for (const samples of [4, 1] as const) {
+      const width = 300;
+      const height = 520;
+      const data = awkward(width, height).subarray(0, width * height * samples);
+      const whole = await writeFloatTiff({ width, height, data, samples });
+      // Each band a buffer of its own, deflated apart, then put together.
+      const tiles: Uint8Array[] = [];
+      let top = 0;
+      for (const rows of floatTiffBandRows(height)) {
+        const band = data.slice(
+          top * width * samples,
+          (top + rows) * width * samples,
+        );
+        tiles.push(...(await deflateBand(band, width, rows, samples)));
+        top += rows;
+      }
+      const parts = assembleFloatTiff({ width, height, samples }, tiles);
+      expect(await sameBytes(parts, whole)).toBe(true);
+    }
+  });
+});
+
+describe('a mask as a float TIFF', () => {
+  it('is one 32-bit float a pixel, gray, floating-point predictor, Deflate, no alpha', async () => {
+    const tags = await tagsOf(
+      await writeFloatTiff({
+        width: 300,
+        height: 20,
+        data: awkward(300, 20).subarray(0, 300 * 20),
+        samples: 1,
+      }),
+    );
+    expect(tags.get(258)).toEqual([32]); // bits a sample
+    expect(tags.get(259)).toEqual([8]); // Deflate
+    expect(tags.get(262)).toEqual([1]); // 0 is black
+    expect(tags.get(277)).toEqual([1]); // samples a pixel
+    expect(tags.get(317)).toEqual([3]); // floating-point predictor
+    expect(tags.get(322)).toEqual([256]); // tile width
+    expect(tags.get(338)).toBeUndefined(); // no extra samples
+    expect(tags.get(339)).toEqual([3]); // IEEE floats
+  });
+
+  it('gives back every float bit for bit: NaN, −0, past 0–1', async () => {
+    for (const [width, height] of [
+      [1, 1],
+      [4, 4],
+      [300, 257],
+      [513, 3],
+    ]) {
+      const data = awkward(width, height).slice(0, width * height);
+      const blob = await writeFloatTiff({ width, height, data, samples: 1 });
+      const back = await readFloatTiff(blob);
+      expect([back.width, back.height, back.samples]).toEqual([
+        width,
+        height,
+        1,
+      ]);
+      expect(firstDifference(back.data, data)).toBe(-1);
+    }
+  });
+
+  it('is four times smaller than the same mask as RGBA', async () => {
+    const width = 512;
+    const height = 512;
+    const alpha = new Float32Array(width * height);
+    const rgba = new Float32Array(width * height * 4);
+    for (let p = 0; p < alpha.length; p++) {
+      const x = p % width;
+      const y = Math.floor(p / width);
+      // A soft disc.
+      const d = Math.hypot(x - 256, y - 256);
+      alpha[p] = Math.min(1, Math.max(0, (200 - d) / 40));
+      rgba[p * 4 + 3] = alpha[p];
+    }
+    const one = await writeFloatTiff({
+      width,
+      height,
+      data: alpha,
+      samples: 1,
+    });
+    const four = await writeFloatTiff({ width, height, data: rgba });
+    expect(one.size).toBeLessThan(four.size);
+  });
+
+  it('draws as the alpha it was, over black', async () => {
+    const bytes = Uint8ClampedArray.from({ length: 256 }, (_, i) => i);
+    const blob = await writeFloatTiff({
+      width: 16,
+      height: 16,
+      data: floatsOfBytes(bytes),
+      samples: 1,
+    });
+    const rgba = rgbaBytesOf(await readFloatTiff(blob));
+    expect(rgba).toHaveLength(256 * 4);
+    for (let p = 0; p < 256; p++) {
+      expect([...rgba.subarray(p * 4, p * 4 + 4)]).toEqual([0, 0, 0, p]);
+    }
+  });
+
+  it.skipIf(!tiffcp)('reads the same in libtiff, bit for bit', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'float-mask-'));
+    try {
+      const width = 300;
+      const height = 260;
+      const data = awkward(width, height).slice(0, width * height);
+      const name = join(folder, 'mask.tif');
+      const plain = join(folder, 'plain.tif');
+      writeFileSync(
+        name,
+        new Uint8Array(
+          await (
+            await writeFloatTiff({ width, height, data, samples: 1 })
+          ).arrayBuffer(),
+        ),
+      );
+      execFileSync(tiffcp as string, ['-c', 'none', '-s', name, plain]);
+      const back = await readFloatTiff(
+        new Blob([new Uint8Array(readFileSync(plain))]),
+      );
+      expect(back.samples).toBe(1);
+      expect(firstDifference(back.data, data)).toBe(-1);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });
