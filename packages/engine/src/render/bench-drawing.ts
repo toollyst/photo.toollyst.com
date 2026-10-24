@@ -1,0 +1,462 @@
+import { isDistorted, pictureMap } from '../core/placement';
+import type { Size } from '../core/types';
+import { getLayerSpec } from '../layers';
+import { layerSchema } from '../layers/define';
+import { boxCover, fittedMap } from '../layers/image/gpu';
+import { pathDrawing } from '../layers/path/gpu';
+import { shapeDrawing } from '../layers/shape/gpu';
+import { normalizeProps } from '../schema';
+import { assetPixels, setAsset } from './assets';
+import { bmpOf } from './bench-bmp';
+import type { Floats } from './bench-exact-geometry';
+import {
+  layerApart,
+  OTHER_PHOTO,
+  otherPhotoOf,
+  pictureOf,
+  shownApart,
+} from './bench-pictures';
+import { createCanvas } from './canvas';
+import type { Drawing } from './drawing';
+import { exactDrawn } from './drawing-exact';
+import { exactMapped } from './exact';
+import { gpuDevice } from './gpu/device';
+import { closePicture, floatsOf, pictureOfBitmap } from './gpu/picture';
+import type { GpuContext } from './gpu/renderer';
+import { meshOf } from './gpu/resample';
+import { over } from './style-exact';
+
+/*
+ * Worker only. The drawing layers (docs/high-bit-pipeline.md P5) in the
+ * benches: the Pixels layer's pixels (an asset the worker holds), what the
+ * pictures' layers give worked out exactly (`DRAWING_PICTURES`, for
+ * `exact-layers`), and the shapes', paths', text's and brushes' cases
+ * compared three ways (`parityDrawing`, the part `drawing`): the GPU
+ * against the same drawing laid on exactly in floats (`drawing-exact.ts`,
+ * the same coverage), and the GPU against the 8-bit engine.
+ */
+
+type Props = Record<string, unknown>;
+
+/** The id of the bench's Pixels layer's pixels. */
+export const BENCH_PIXELS = 'bench-pixels';
+
+let pixels: { blob: Blob; floats: Floats } | null = null;
+
+/**
+ * The bench's Pixels layer's pixels: another photo (`otherPhotoOf`), as
+ * a picture file the worker decodes as it decodes any asset, and as the
+ * straight floats it holds.
+ */
+function benchPixels() {
+  if (!pixels) {
+    const bitmap = otherPhotoOf(640, 500);
+    const { width, height } = bitmap;
+    const [, context] = createCanvas(width, height);
+    context.drawImage(bitmap, 0, 0);
+    const { data } = context.getImageData(0, 0, width, height);
+    pixels = {
+      blob: new Blob([bmpOf(width, height, data)], { type: 'image/bmp' }),
+      floats: {
+        data: Float32Array.from(data, (v) => v / 255),
+        width,
+        height,
+      },
+    };
+  }
+  return pixels;
+}
+
+/** Lets the worker hold what a layer is benched with: the Pixels layer's pixels. */
+export function holdDrawingAssets(kind: string) {
+  if (kind === 'bitmap') setAsset(BENCH_PIXELS, benchPixels().blob);
+}
+
+/** Settings the drawing layers are benched with, besides their numbers. */
+export const DRAWING_GIVEN: Record<string, Props> = {
+  bitmap: {
+    asset: BENCH_PIXELS,
+    placement: { x: 0.12, y: 0.1, width: 0.5, height: 0.7, rotation: 11 },
+  },
+  image: { photos: [OTHER_PHOTO] },
+};
+
+/** A picture as its parity case works it out: the layer's settings, the picture, its size, another photo. */
+type Exact = (
+  props: Props,
+  source: Float32Array,
+  width: number,
+  height: number,
+  other: Floats,
+) => Float32Array;
+
+/** `top` (straight floats) over `source`, as the engine lays an overlay layer: its opacity and blend. */
+function laidOver(
+  props: Props,
+  source: Float32Array,
+  top: Float32Array,
+  size: Size,
+) {
+  return over(
+    { data: source, ...size },
+    { data: top, ...size },
+    Number(props.opacity),
+    String(props.blend),
+  ).data;
+}
+
+/** A picture placed as `placedPicture` places it, through the same mesh in floats. */
+function placedExactly(
+  picture: Floats,
+  map: (s: number, t: number) => [number, number],
+  size: Size,
+  least: number | null,
+) {
+  const mesh = meshOf(map, size, least);
+  if (!mesh) return new Float32Array(size.width * size.height * 4);
+  return exactMapped(
+    picture.data,
+    picture.width,
+    picture.height,
+    mesh.points,
+    mesh.cells,
+    size,
+    least === null,
+  );
+}
+
+const bitmapExact: Exact = (props, source, width, height) => {
+  const size = { width, height };
+  const placement = props.placement as Parameters<typeof pictureMap>[0];
+  const { floats } = benchPixels();
+  const distorted = isDistorted(placement);
+  const top = placedExactly(
+    floats,
+    pictureMap(placement, size),
+    size,
+    distorted ? (placement.warp ? 16 : 4) : null,
+  );
+  return laidOver(props, source, top, size);
+};
+
+const imageExact: Exact = (props, source, width, height, other) => {
+  const size = { width, height };
+  const placement = props.placement as Parameters<typeof pictureMap>[0];
+  if (isDistorted(placement)) {
+    const warp = placement.warp ? 16 : 4;
+    const top = placedExactly(other, pictureMap(placement, size), size, warp);
+    return laidOver(props, source, top, size);
+  }
+  const top = placedExactly(
+    other,
+    fittedMap(placement, size, other, props.fit as 'contain'),
+    size,
+    null,
+  );
+  if (props.fit === 'cover') {
+    const cover = boxCover(placement, size);
+    const context = cover?.canvas.getContext('2d');
+    const alpha = context?.getImageData(0, 0, width, height).data;
+    for (let i = 3; i < top.length; i += 4) {
+      top[i] *= alpha ? alpha[i] / 255 : 0;
+    }
+  }
+  return laidOver(props, source, top, size);
+};
+
+/** A box most cases move: turned, a part past the edge. */
+const MOVED = { x: 0.15, y: 0.2, width: 0.55, height: 0.5, rotation: 14 };
+
+/**
+ * The pictures' layers worked out exactly (`bench.ts`'s `exact-layers`):
+ * placed through the same mesh in floats, cut to their box as the canvas
+ * clips. The 8-bit engine draws them by the canvas's own smoothing, so
+ * it is only reported.
+ */
+export const DRAWING_PICTURES: Record<
+  string,
+  { cases: Props[]; picture: Exact }
+> = {
+  bitmap: {
+    cases: [
+      {},
+      // Just merged: at its own size, on whole pixels.
+      {
+        // On `exact-layers`' 768 × 512 picture.
+        placement: {
+          x: 37 / 768,
+          y: 21 / 512,
+          width: 352 / 768,
+          height: 400 / 512,
+          rotation: 0,
+        },
+      },
+      { placement: { ...MOVED, x: -0.2, width: 1.3, height: 1.4, skewX: 12 } },
+      { placement: { ...MOVED, width: 0.2, height: 0.15, flipX: true } },
+      { placement: { ...MOVED, corners: [0.1, 0, 0.9, 0.2, 1, 1, 0, 0.8] } },
+    ],
+    picture: bitmapExact,
+  },
+  image: {
+    cases: [
+      {},
+      { placement: MOVED, fit: 'cover' },
+      { placement: { ...MOVED, skewY: 10, flipY: true }, fit: 'stretch' },
+      { placement: { ...MOVED, width: 1.4, height: 1.2, x: -0.3 } },
+      { placement: { ...MOVED, corners: [0, 0.1, 1, 0, 0.8, 1, 0.1, 0.9] } },
+    ],
+    picture: imageExact,
+  },
+};
+
+/** What each drawing layer draws, said to a sink (its `gpu.ts`'s own). */
+const DRAWINGS: Record<
+  string,
+  (
+    image: Size,
+    props: never,
+    context: Pick<GpuContext, 'art' | 'asset'>,
+  ) => Promise<Drawing>
+> = {
+  shape: shapeDrawing,
+  path: pathDrawing,
+};
+
+/** A square with a square hole in it (as 0–1 of the box), and a curve across. */
+const HOLED = [
+  {
+    closed: true,
+    points: [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+      { x: 0, y: 1 },
+    ],
+  },
+  {
+    closed: true,
+    points: [
+      { x: 0.25, y: 0.25 },
+      { x: 0.75, y: 0.25 },
+      { x: 0.75, y: 0.75 },
+      { x: 0.25, y: 0.75 },
+    ],
+  },
+];
+const OPEN = [
+  {
+    closed: false,
+    points: [
+      { x: 0, y: 0.8 },
+      { x: 0.4, y: 0.1, in: { x: 0.1, y: 0.1 }, out: { x: 0.7, y: 0.1 } },
+      { x: 1, y: 0.9 },
+    ],
+  },
+];
+
+/**
+ * The drawing layers' cases, by name (`kind …`): their settings over the
+ * defaults. Each is drawn by both engines and exactly.
+ */
+export const DRAWING_CASES: Record<string, [string, Props]> = {
+  'shape rect': ['shape', {}],
+  'shape ellipse outlined': [
+    'shape',
+    { shape: 'ellipse', fill: '#e03050', strokeWidth: 2, stroke: '#203080' },
+  ],
+  'shape star see-through, turned, slanted': [
+    'shape',
+    {
+      shape: 'star',
+      fill: '#30a0ff99',
+      placement: { ...MOVED, skewX: 15 },
+    },
+  ],
+  'shape rounded, dashed outside': [
+    'shape',
+    {
+      radius: 20,
+      strokeWidth: 3,
+      strokeAlign: 'outside',
+      dash: 'dashed',
+      stroke: '#ffcc00',
+      fill: '#4060a0',
+    },
+  ],
+  'shape polygon, outline inside': [
+    'shape',
+    {
+      shape: 'polygon',
+      points: 7,
+      strokeWidth: 4,
+      strokeAlign: 'inside',
+      stroke: '#00a060',
+      fill: '#202020',
+      placement: { ...MOVED, flipX: true },
+    },
+  ],
+  'shape line': ['shape', { shape: 'line', strokeWidth: 2, stroke: '#a02080' }],
+  'shape linear gradient': [
+    'shape',
+    {
+      fillStyle: 'gradient',
+      fill: '#ff2040',
+      fillEnd: '#2040ff',
+      fillAngle: 30,
+      placement: MOVED,
+    },
+  ],
+  'shape radial gradient, focus, stops': [
+    'shape',
+    {
+      shape: 'ellipse',
+      fillStyle: 'radial',
+      fill: '#102060',
+      fillEnd: '#f0f0ff',
+      fillStops: [{ at: 40, color: '#ffee00' }],
+      fillCenterX: 40,
+      fillFocusX: 45,
+      fillFocusY: -30,
+      placement: { ...MOVED, skewY: 12 },
+    },
+  ],
+  'shape gradient, see-through stop': [
+    'shape',
+    {
+      fillStyle: 'gradient',
+      fill: '#30c060',
+      fillEnd: 'transparent',
+      fillAngle: 120,
+    },
+  ],
+  'shape pattern': [
+    'shape',
+    {
+      fillStyle: 'pattern',
+      fillPattern: 'checker',
+      fill: '#203040',
+      fillPatternBackground: '#f0e0d0',
+      fillPatternSize: 6.25,
+      fillPatternAngle: 20,
+      placement: MOVED,
+    },
+  ],
+  'shape gradient outline': [
+    'shape',
+    {
+      shape: 'ellipse',
+      strokeWidth: 3,
+      stroke: '#ff8000',
+      strokeGradient: 'within',
+      strokeGradientEnd: '#8000ff',
+      fill: 'transparent',
+    },
+  ],
+  'shape appearance: moved multiply outline, fill behind': [
+    'shape',
+    {
+      shape: 'star',
+      fill: '#f0c040',
+      appearance: [
+        {
+          type: 'stroke',
+          color: '#c02060',
+          width: 3,
+          opacity: 70,
+          blend: 'multiply',
+          x: 2,
+          y: 1,
+        },
+        { type: 'fill', color: '#2080ff', opacity: 50, behind: true, x: -3 },
+      ],
+    },
+  ],
+  'path leaf': ['path', {}],
+  'path leaf outlined, flipped, turned': [
+    'path',
+    {
+      strokeWidth: 2,
+      stroke: '#103020',
+      fill: '#80c040',
+      placement: {
+        x: 0.3,
+        y: 0.2,
+        width: 0.35,
+        height: 0.55,
+        rotation: -15,
+        flipX: true,
+      },
+    },
+  ],
+  'path holes even-odd': ['path', { path: HOLED, fill: '#c03030' }],
+  'path holes filled all': [
+    'path',
+    { path: HOLED, fill: '#3030c0', fillRule: 'nonzero' },
+  ],
+  'path open, dotted': [
+    'path',
+    {
+      path: OPEN,
+      fill: 'transparent',
+      strokeWidth: 1.5,
+      stroke: '#ffffff',
+      dash: 'dotted',
+    },
+  ],
+};
+
+/** A layer's settings: `given` over its defaults. */
+function propsOf(kind: string, given: Props): Props {
+  const spec = getLayerSpec(kind);
+  if (!spec) throw new Error(`Unknown layer "${kind}".`);
+  return normalizeProps(layerSchema(spec), given) as Props;
+}
+
+/** What the bench gives a step and a GPU renderer, from `bench.ts`. */
+export type DrawingBench = {
+  /** The layer's 8-bit result on `bitmap`, as a canvas holds it (straight bytes). */
+  eightBit(
+    kind: string,
+    bitmap: ImageBitmap,
+    props: Props,
+  ): Promise<Uint8ClampedArray>;
+  /** The layer's GPU result on `input` (laid on as its step lays it), as floats. */
+  gpu(kind: string, input: ImageBitmap, props: Props): Promise<Float32Array>;
+};
+
+/**
+ * Each drawing case (`DRAWING_CASES`), in levels of 255: `gpu …` the GPU
+ * against the same drawing laid on exactly (the same coverage, floats on
+ * the CPU), `8-bit …` the 8-bit engine against the GPU, as they show.
+ */
+export async function parityDrawing(
+  bench: DrawingBench,
+  width: number,
+  height: number,
+): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  const bitmap = pictureOf(width, height);
+  const device = await gpuDevice();
+  const input = pictureOfBitmap(device, bitmap);
+  const source = await floatsOf(device, input);
+  closePicture(device, input);
+  const size = { width, height };
+  for (const [name, [kind, given]] of Object.entries(DRAWING_CASES)) {
+    const props = propsOf(kind, given);
+    const floats = await bench.gpu(kind, bitmap, props);
+    const draw = DRAWINGS[kind];
+    if (draw) {
+      const drawing = await draw(size, props as never, { asset: assetPixels });
+      const exact = laidOver(
+        props,
+        source,
+        exactDrawn(width, height, drawing),
+        size,
+      );
+      out[`gpu ${name}`] = shownApart(floats, exact);
+    }
+    const bytes = await bench.eightBit(kind, bitmap, props);
+    out[`8-bit ${name}`] = layerApart(bytes, floats).max;
+  }
+  return out;
+}

@@ -36,6 +36,7 @@ const UNTESTED: Record<string, string> = {};
  */
 const OLD_IS_WRONG: Record<string, string> = {
   adjust: 'clips each channel to a byte before saturation and vibrance',
+  bitmap: "places moved pixels by the canvas's own smoothing, not bicubic",
   blur: 'blurs a shrunk copy for large sizes, rounds each pass, straight alpha',
   collage: "scales each photo by the canvas's own smoothing, not bicubic",
   'content-aware-scale':
@@ -48,6 +49,7 @@ const OLD_IS_WRONG: Record<string, string> = {
   grain: 'enlarges its noise by the canvas, not bilinear between grains',
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
   hue: "clips a saturation pushed past HSL's 1 to bytes",
+  image: "places the photo by the canvas's own smoothing, not bicubic",
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
   'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
@@ -308,6 +310,31 @@ test('tone and color layers keep light past white and colors past sRGB (G2)', as
       expect.soft(value, what).toBeLessThanOrEqual(1e-4);
     } else if (what.startsWith('exact bright ')) {
       expect.soft(value, what).toBeLessThanOrEqual(255 / 4096);
+    }
+  }
+});
+
+test('the GPU engine draws shapes and paths as the 8-bit engine does (G3)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('drawing', 512, 384),
+  );
+  // Each case's coverage rasterised as the canvas draws it, its paint
+  // (colors, drawn gradients, patterns) and laying on in floats
+  // (docs/high-bit-pipeline.md P5): against the same coverage laid on
+  // exactly in floats (`gpu …`), and against the 8-bit engine, as they
+  // show (`8-bit …`), which rounds once where it paints.
+  console.log(JSON.stringify(apart));
+  const cases = Object.keys(apart).filter((key) => key.startsWith('8-bit '));
+  expect(cases.length).toBeGreaterThan(15);
+  for (const [drawn, levels] of Object.entries(apart)) {
+    if (drawn.startsWith('gpu ')) {
+      expect.soft(levels, drawn).toBeLessThanOrEqual(255 / 4096);
+    } else {
+      expect.soft(levels, drawn).toBeLessThanOrEqual(1);
     }
   }
 });
