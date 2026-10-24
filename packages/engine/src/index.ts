@@ -726,8 +726,6 @@ export {
 export {
   boxToImage,
   imageToBox,
-  MAX_POINTS,
-  MAX_SUBPATHS,
   mapPath,
   mapPoint,
   normalizePath,

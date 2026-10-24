@@ -9,6 +9,7 @@ import {
   normalizeEffects,
   normalizeInstanceOverrides,
   normalizeLivePaints,
+  normalizePath,
   normalizeRuns,
   normalizeSymbols,
   normalizeValue,
@@ -180,5 +181,29 @@ describe('counts with no limit', () => {
     });
     expect(area?.parts).toHaveLength(100);
     expect(area?.modify).toHaveLength(50);
+  });
+
+  it('keeps every point and subpath of a path, past Illustrator’s 32,000 (were 16,000 and 1000)', () => {
+    const ring = (i: number) => ({
+      closed: true,
+      points: Array.from({ length: 20 }, (_, k) => ({
+        x: (i % 50) / 50 + Math.cos(k) / 200,
+        y: Math.floor(i / 50) / 50 + Math.sin(k) / 200,
+      })),
+    });
+    const many = normalizePath(
+      Array.from({ length: 5_000 }, (_, i) => ring(i)),
+    );
+    expect(many).toHaveLength(5_000);
+    const long = normalizePath([
+      {
+        closed: false,
+        points: Array.from({ length: 100_000 }, (_, k) => ({
+          x: k / 100_000,
+          y: 0.5,
+        })),
+      },
+    ]);
+    expect(long?.[0].points).toHaveLength(100_000);
   });
 });

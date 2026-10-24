@@ -1056,6 +1056,7 @@ export {
 export {
   addTrace,
   drawingPoints,
+  JOINED_SUBPATHS,
   joinColors,
   MAX_TRACE_POINTS,
   TRACE_ITEMS,
