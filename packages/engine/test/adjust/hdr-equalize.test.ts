@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { hdrToning } from '../../src/adjust/hdr-toning';
-import { equalize } from '../../src/adjust/tones';
+import { equalize, equalizedOf, equalizeLevels } from '../../src/adjust/tones';
 
 const gray = (values: number[]) =>
   Uint8ClampedArray.from(values.flatMap((v) => [v, v, v, 255]));
@@ -30,6 +30,57 @@ describe('equalize', () => {
     expect(level(data, 0)).toBe(0);
     expect(level(data, 2)).toBe(255);
     expect(data[15]).toBe(0);
+  });
+});
+
+describe('equalize in floats', () => {
+  /** Counts of a picture of `levels` (each once per channel), light past white counted as white. */
+  const countsOf = (values: number[]) => {
+    const counts = new Float64Array(256);
+    for (const v of values)
+      counts[Math.round(Math.min(1, Math.max(0, v)) * 255)] += 3;
+    return counts;
+  };
+  const PICTURES = [
+    // No level near white: the table is flat at its top.
+    Array.from({ length: 64 }, (_, k) => (100 + (k % 16)) / 255),
+    // A third of it past white: the table's last step is steep.
+    [
+      ...Array.from({ length: 40 }, (_, k) => (60 + k) / 255),
+      ...Array(20).fill(2.5),
+    ],
+    // Below black and past white both.
+    [-0.4, -0.1, 0.05, 0.3, 0.31, 0.6, 0.9, 1.4, 3],
+  ];
+  const PAST = [-2, -0.5, -0.01, 1.001, 1.01, 1.2, 2, 4, 16];
+
+  it('carries light past white and below black straight on, in order', () => {
+    for (const values of PICTURES) {
+      for (const amount of [1, 0.5]) {
+        const levels = equalizeLevels(countsOf(values), amount);
+        expect(levels).not.toBeNull();
+        const at = (v: number) => equalizedOf(levels as Float64Array, v);
+        // The ends stay put, and past them each value keeps its distance.
+        expect(at(0)).toBeCloseTo(0, 12);
+        expect(at(1)).toBeCloseTo(1, 12);
+        for (const v of PAST) expect(at(v)).toBeCloseTo(v, 12);
+        // Never falling, from below black to far past white.
+        let before = -Infinity;
+        for (let v = -1; v <= 3; v += 1 / 512) {
+          expect(at(v)).toBeGreaterThanOrEqual(before - 1e-12);
+          before = at(v);
+        }
+      }
+    }
+  });
+
+  it('reads between the levels within 0–1, as the 8-bit table rounds them', () => {
+    const levels = equalizeLevels(countsOf(PICTURES[0]), 1) as Float64Array;
+    for (let v = 0; v < 256; v++) {
+      expect(equalizedOf(levels, v / 255)).toBeCloseTo(levels[v] / 255, 12);
+    }
+    const half = equalizedOf(levels, 100.5 / 255);
+    expect(half).toBeCloseTo((levels[100] + levels[101]) / 2 / 255, 12);
   });
 });
 

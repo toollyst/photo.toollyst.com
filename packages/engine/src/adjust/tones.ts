@@ -64,6 +64,25 @@ export function equalizeLevels(
   return levels;
 }
 
+/**
+ * What a value in floats (0–1, and past it) becomes under `levels`
+ * (`equalizeLevels`), read between levels, as the GPU reads them
+ * (`layers/equalize/gpu.ts`). Past white and below black it goes straight
+ * on from the table's end, keeping its distance from it: the table's last
+ * step is one level's count (light past white is counted as white), flat
+ * where no level reaches it and steep where much light is past white, so
+ * carried on it would flatten that light or blow it up. The ends stay put
+ * (black is 0 and white 1 at any amount), so the light past them keeps
+ * its value, in order and rising.
+ */
+export function equalizedOf(levels: ArrayLike<number>, v: number): number {
+  if (v > 1) return levels[255] / 255 + (v - 1);
+  if (v < 0) return levels[0] / 255 + v;
+  const at = v * 255;
+  const i = Math.min(254, Math.max(0, Math.floor(at)));
+  return (levels[i] + (levels[i + 1] - levels[i]) * (at - i)) / 255;
+}
+
 /** Equalize (`equalizeLevels`) on RGBA bytes, in place. */
 export function equalize(data: Uint8ClampedArray, amount: number): void {
   if (amount <= 0) return;

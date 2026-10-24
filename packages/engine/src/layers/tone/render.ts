@@ -1,14 +1,17 @@
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
-import { areaGains, endShift, toneWidth } from './curves';
+import {
+  areaGains,
+  endShift,
+  endsChannel,
+  lumaOf as luma,
+  toneWidth,
+} from './curves';
 import type { tone } from './spec';
 
 /** The long side of the brightness map shadows and highlights are judged by. */
 const MAP_SIDE = 256;
-
-const luma = (r: number, g: number, b: number) =>
-  0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /** How much each brightness (0–255) moves for whites and blacks, in 0–255 units. */
 function endShifts(whites: number, blacks: number): Float32Array {
@@ -97,13 +100,9 @@ export const renderTone: LayerRenderer<typeof tone.props> = (input, props) => {
       if (ends) {
         const l = luma(r, g, b);
         const shift = shifts[Math.min(255, Math.max(0, Math.round(l)))];
-        // Scale bright pixels to keep their color; shift dark ones evenly so
-        // their noise isn't multiplied. Both move brightness by `shift`.
-        const scaled = l > 0 ? Math.min(1, l / 64) : 0;
-        const gain = scaled ? (l + shift) / l : 1;
-        r = scaled * r * gain + (1 - scaled) * (r + shift);
-        g = scaled * g * gain + (1 - scaled) * (g + shift);
-        b = scaled * b * gain + (1 - scaled) * (b + shift);
+        r = endsChannel(r, l, shift, 64);
+        g = endsChannel(g, l, shift, 64);
+        b = endsChannel(b, l, shift, 64);
       }
       data[i] = r;
       data[i + 1] = g;

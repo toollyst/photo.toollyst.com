@@ -1,10 +1,12 @@
 import { type LevelsSettings, levelOf, levelsBounds } from '../adjust/levels';
+import { type PointColor, pointColorMove } from '../adjust/point-color';
 import {
   type InkShift,
   SELECTIVE_COLORS,
   selectiveColorOf,
   selectiveShifts,
 } from '../adjust/selective-color';
+import { equalizedOf, equalizeLevels } from '../adjust/tones';
 import {
   type Calibration,
   calibratedLight,
@@ -20,6 +22,7 @@ import {
   rgbOfHcl,
 } from '../layers/hue/color';
 import { SELECTIVE_INKS } from '../layers/selective-color/spec';
+import { endsColor } from '../layers/tone/curves';
 import { farthest, pictureOf } from './bench-pictures';
 import { gpuDevice } from './gpu/device';
 import {
@@ -126,7 +129,11 @@ export const BRIGHT_CASES: Record<string, Case[]> = {
     { given: curves([0, 0.1, 1, 0.9], [0, 0, 0.5, 0.6, 1, 1]) },
   ],
   duotone: [{ given: {} }, { given: { contrast: 60 } }],
-  equalize: [{ given: { amount: 100 } }, { given: { amount: 50 } }],
+  // Light past white is counted as white and carried straight on.
+  equalize: [
+    { given: { amount: 100 }, brightens: true },
+    { given: { amount: 50 }, brightens: true },
+  ],
   exposure: [
     { given: { exposure: 1.5 }, brightens: true, keepsHue: true },
     { given: { exposure: -2, offset: 0.02, gamma: 1.3 }, keepsHue: true },
@@ -178,6 +185,16 @@ export const BRIGHT_CASES: Record<string, Case[]> = {
   'point-color': [
     { given: { color: '#3060c0', hue: -90, saturation: -100, range: 100 } },
     { given: { color: '#40a040', lightness: -100, saturation: 100 } },
+    // A gray picked: the gray rows are in range, with no hue to turn.
+    {
+      given: {
+        color: '#808080',
+        hue: 90,
+        saturation: 60,
+        lightness: 30,
+        range: 100,
+      },
+    },
   ],
   posterize: [{ given: { levels: 4 } }, { given: { levels: 12 } }],
   presence: [
@@ -195,6 +212,7 @@ export const BRIGHT_CASES: Record<string, Case[]> = {
     { given: { whites: 60 }, brightens: true, keepsHue: true },
     { given: { shadows: 50, highlights: -50 }, keepsHue: true },
     { given: { blacks: -40 }, keepsHue: true },
+    { given: { blacks: -100 }, keepsHue: true },
   ],
   vignette: [
     {
@@ -213,10 +231,21 @@ type Color = (rgb: readonly number[]) => number[];
 const linearOf = (v: number) => Math.sign(v) * toLinear(Math.abs(v));
 const encodedOf = (v: number) => Math.sign(v) * toSrgb(Math.abs(v));
 
-/** The CPU's float math for a layer's settings, where the engine has it. */
+/** The 8-bit levels of red, green and blue together, as the GPU counts them (`layers/equalize/gpu.ts`). */
+function levelCounts(from: Float32Array) {
+  const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
+  const counts = new Float64Array(256);
+  for (let i = 0; i < from.length; i += 4) {
+    if (byte(from[i + 3]) === 0) continue;
+    for (let c = 0; c < 3; c++) counts[byte(from[i + c])]++;
+  }
+  return counts;
+}
+
+/** The CPU's float math for a layer's settings on the picture `from`, where the engine has it. */
 const MIRRORS: Record<
   string,
-  (props: Record<string, unknown>) => Color | null
+  (props: Record<string, unknown>, from: Float32Array) => Color | null
 > = {
   adjust: (props) => {
     if (props.profile !== 'standard') return null;
@@ -230,6 +259,28 @@ const MIRRORS: Record<
     return (rgb) => calibratedLight(rgb.map(linearOf), m, tint).map(encodedOf);
   },
   hue: (props) => (rgb) => hueColor(rgb, props as HueSettings),
+  equalize: (props, from) => {
+    const levels = equalizeLevels(
+      levelCounts(from),
+      Number(props.amount) / 100,
+    );
+    return (rgb) =>
+      levels ? rgb.map((v) => equalizedOf(levels, v)) : [...rgb];
+  },
+  'point-color': (props) => {
+    const move = pointColorMove(props as PointColor);
+    return (rgb) => move(rgb.map(linearOf))?.map(encodedOf) ?? [...rgb];
+  },
+  // Whites and blacks alone: shadows and highlights read the area around.
+  tone: (props) =>
+    props.shadows || props.highlights
+      ? null
+      : (rgb) =>
+          endsColor(
+            rgb,
+            Number(props.whites) / 100,
+            Number(props.blacks) / 100,
+          ),
   levels: (props) => {
     const settings = props as LevelsSettings;
     if (settings.auto) return null;
@@ -256,8 +307,8 @@ const MIRRORS: Record<
  * The picture past 0–1: on the left the bench's photo stretched to −0.6–2.6
  * (light past white, shadows below black, its colors as they were); on the
  * right colors round the wheel, lightness from below black to past white
- * down the rows (every 16th row on white's end exactly) and chroma up to
- * 2.2, many past sRGB.
+ * down the rows (every 16th row on white's end exactly, and every 16th
+ * from the 8th gray) and chroma up to 2.2, many past sRGB.
  */
 function brightPicture(photo: Float32Array, width: number, height: number) {
   const data = new Float32Array(width * height * 4);
@@ -269,7 +320,7 @@ function brightPicture(photo: Float32Array, width: number, height: number) {
       if (x < half) {
         for (let c = 0; c < 3; c++) data[i + c] = photo[i + c] * 3.2 - 0.6;
       } else {
-        const d = (((x * 7 + y * 3) % 37) / 36) * 2.2;
+        const d = y % 16 === 8 ? 0 : (((x * 7 + y * 3) % 37) / 36) * 2.2;
         data.set(rgbOfHcl((x - half) / (width - half), d, l), i);
       }
       data[i + 3] = 1;
@@ -326,7 +377,7 @@ export async function parityBright(
         out[`${kind} ${n} nonfinite`] = nonfinite;
         if (entry.brightens) out[`${kind} ${n} darkened`] = darkened;
         if (entry.keepsHue) out[`${kind} ${n} flipped`] = flipped;
-        const mirror = MIRRORS[kind]?.(layers.props(kind, entry.given));
+        const mirror = MIRRORS[kind]?.(layers.props(kind, entry.given), from);
         if (!mirror) continue;
         const exact = new Float32Array(from.length);
         for (let i = 0; i < from.length; i += 4) {

@@ -74,8 +74,10 @@ export function pointColorMove(
     );
     const w = 1 - smooth(inner, outer, dist);
     if (w <= 0) return null;
-    const chroma = Math.hypot(lab[1], lab[2]) * Math.max(0, 1 + saturation * w);
-    const hue = Math.atan2(lab[2], lab[1]) + turn * w;
+    const held = Math.hypot(lab[1], lab[2]);
+    const chroma = held * Math.max(0, 1 + saturation * w);
+    // A gray has no hue to turn (the shader's atan2(0, 0) is undefined).
+    const hue = (held === 0 ? 0 : Math.atan2(lab[2], lab[1])) + turn * w;
     const light = lab[0] + lightness * 0.25 * w;
     const out = [0, 0, 0];
     linearOfOklab(light, chroma * Math.cos(hue), chroma * Math.sin(hue), out);

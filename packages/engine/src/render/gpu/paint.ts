@@ -50,7 +50,8 @@ fn along(x: f32, y: f32) -> f32 {
   let dy = y - values.cy;
   let shape = u32(values.shape);
   if (shape == 3u) {
-    let turn = atan2(dy, dx) - values.direction;
+    // At the center, 0 as Math.atan2 gives; WGSL leaves atan2(0, 0) undefined.
+    let turn = select(atan2(dy, dx), 0.0, dx == 0.0 && dy == 0.0) - values.direction;
     return ((turn % TWO_PI) + TWO_PI) % TWO_PI / TWO_PI;
   }
   let on = dx * values.cos + dy * values.sin;

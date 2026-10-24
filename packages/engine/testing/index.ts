@@ -22,6 +22,13 @@ export { readPsdComposite } from '../src/codecs/psd-float';
 export { decodeTiffFloat, encodeDeepTiff } from '../src/codecs/tiff';
 /** The curve a `prop.curve` channel's points draw: float64 references (G1). */
 export { curveFunction } from '../src/core/curve';
+/** Hue's float math and the HSL it shares with Color Balance: float64 references (G1). */
+export {
+  chromaAt,
+  hclOf,
+  hueColor,
+  rgbOfHcl,
+} from '../src/layers/hue/color';
 
 /** A face drawn as rings: centre and size as 0–1 of the photo; `closed`, its eyes shut. */
 export type StandInFace = {
