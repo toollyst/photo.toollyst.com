@@ -194,14 +194,19 @@ export type FlowOutcome<R> =
 
 /**
  * Commits what a flow prepared, made of the photo as it is now: one undo.
- * When it does not happen, the assets kept for it are let go.
+ * When it does not happen, the assets kept for it are let go: `changed`
+ * when what it read changed meanwhile (its `still`), else `nothing`.
  */
 export function commitFlow<R>(photoId: string, flow: Flow<R>): FlowOutcome<R> {
   if (isFlowProblem(flow)) return { done: false, problem: flow };
-  const result = usePhotoStore.getState().edit(photoId, flow.make);
+  let stale = false;
+  const result = usePhotoStore.getState().edit(photoId, (now, others) => {
+    stale = flow.still?.(now) === false;
+    return flow.make(now, others);
+  });
   if (result !== undefined) return { done: true, result };
   forgetAssets(flow.assets);
-  return { done: false, problem: { problem: 'changed' } };
+  return { done: false, problem: { problem: stale ? 'changed' : 'nothing' } };
 }
 
 /**

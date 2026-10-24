@@ -5,6 +5,7 @@ import {
   commitFlow,
   type FlowOutcome,
   photoPorts,
+  toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 
@@ -19,11 +20,13 @@ export async function autoAlignLayers(
   reference?: string,
 ): Promise<FlowOutcome<string[]>> {
   const photo = usePhotoStore.getState().photos[photoId];
-  if (!photo) return { done: false, problem: { problem: 'changed' } };
-  return commitFlow(
+  if (!photo) return { done: false, problem: { problem: 'nothing' } };
+  const outcome = commitFlow(
     photoId,
     await autoAlignFlow(photo, ids, photoPorts(photoId), { reference }),
   );
+  toldChanged(outcome);
+  return outcome;
 }
 
 /**
@@ -38,9 +41,11 @@ export async function autoBlendLayers(
   method: AutoBlendMethod = 'panorama',
 ): Promise<FlowOutcome<string[]>> {
   const photo = usePhotoStore.getState().photos[photoId];
-  if (!photo) return { done: false, problem: { problem: 'changed' } };
-  return commitFlow(
+  if (!photo) return { done: false, problem: { problem: 'nothing' } };
+  const outcome = commitFlow(
     photoId,
     await autoBlendFlow(photo, ids, photoPorts(photoId), { method }),
   );
+  toldChanged(outcome);
+  return outcome;
 }

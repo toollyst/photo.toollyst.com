@@ -40,6 +40,7 @@ import {
   type FlowOutcome,
   type Photo,
   photoPorts,
+  toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 
@@ -130,6 +131,7 @@ export async function maskFromSelection(
     photoId,
     await maskFlow(photo, ids, photoPorts(photoId)),
   );
+  toldChanged(outcome);
   return outcome.done ? outcome.result : null;
 }
 
@@ -149,6 +151,7 @@ export async function fillSelection(
     photoId,
     await fillFlow(photo, fill, photoPorts(photoId)),
   );
+  toldChanged(outcome);
   return outcome.done ? outcome.result : null;
 }
 
@@ -167,6 +170,7 @@ export async function strokeSelection(
     photoId,
     await strokeSelectionFlow(photo, stroke, photoPorts(photoId)),
   );
+  toldChanged(outcome);
   return outcome.done ? outcome.result : null;
 }
 
@@ -185,6 +189,7 @@ export async function retouchSelection(
     photoId,
     await areaRetouchFlow(photo, use, photoPorts(photoId)),
   );
+  toldChanged(outcome);
   return outcome.done ? outcome.result : null;
 }
 
@@ -199,10 +204,12 @@ export async function magneticLasso(
 ): Promise<boolean> {
   const photo = photoOf(photoId);
   if (!photo) return false;
-  return commitFlow(
+  const outcome = commitFlow(
     photoId,
     await magneticLassoFlow(photo, input, photoPorts(photoId)),
-  ).done;
+  );
+  toldChanged(outcome);
+  return outcome.done;
 }
 
 /** How using the selection with pixels went. */
@@ -213,6 +220,7 @@ export type AreaOutcome =
 
 const areaOutcome = (outcome: FlowOutcome<string | null>): AreaOutcome => {
   if (outcome.done) return { done: true, stepId: outcome.result };
+  toldChanged(outcome);
   const { problem } = outcome.problem;
   return {
     done: false,

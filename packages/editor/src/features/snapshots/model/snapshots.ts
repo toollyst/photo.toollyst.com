@@ -15,6 +15,7 @@ import {
   type FlowOutcome,
   photoPorts,
   setPhotoSnapshots,
+  toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 
@@ -106,7 +107,7 @@ export async function historyBrush(
     : undefined;
   if (!photo || (snapshotId && !snapshot))
     return { done: false, problem: { problem: 'nothing' } };
-  return commitFlow(
+  const outcome = commitFlow(
     photoId,
     await historyBrushFlow(
       photo,
@@ -114,4 +115,6 @@ export async function historyBrush(
       photoPorts(photoId),
     ),
   );
+  toldChanged(outcome);
+  return outcome;
 }

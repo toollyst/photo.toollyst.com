@@ -5,6 +5,7 @@ import {
   commitFlow,
   type FlowOutcome,
   photoPorts,
+  toldChanged,
   usePhotoStore,
 } from '../../../entities/photo';
 
@@ -26,11 +27,13 @@ export async function defineBrush(
   options: { from?: string; name?: string; brush?: Brush } = {},
 ): Promise<FlowOutcome<string>> {
   const photo = store().photos[photoId];
-  if (!photo) return { done: false, problem: { problem: 'changed' } };
-  return commitFlow(
+  if (!photo) return { done: false, problem: { problem: 'nothing' } };
+  const outcome = commitFlow(
     photoId,
     await defineBrushFlow(photo, options, photoPorts(photoId)),
   );
+  toldChanged(outcome);
+  return outcome;
 }
 
 /** A brush kept by name, or the one with `id` changed; its id, or null. */
