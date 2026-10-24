@@ -44,16 +44,40 @@ const Change = z.object({
   opacity: z.number().min(0).max(100).nullable().describe('Its opacity here.'),
 });
 
-/** The frames as an agent reads them. */
-const framesOut = (photo: PhotoDocument): JsonObject => {
+/** Frames this many or fewer are said whole; past it, only some. */
+const WHOLE = 50;
+
+/**
+ * The frames as an agent reads them: all of them when there are few. Past
+ * that, only those an edit `touched`, or a page (`from`, `count`) with the
+ * index of the `next`; `count` says how many there are.
+ */
+const framesOut = (
+  photo: PhotoDocument,
+  pick: { touched?: number[]; from?: number; count?: number } = {},
+): JsonObject => {
   const found = animationOf(photo);
   if (!found) return { frames: [] };
   const { frames, loop, format, dither } = found.animation;
+  const paged = pick.from !== undefined || pick.count !== undefined;
+  let shown = frames.map((_, index) => index);
+  let next: number | null = null;
+  if (paged || frames.length > WHOLE) {
+    if (pick.touched && !paged) {
+      shown = pick.touched.filter((index) => frames[index]);
+    } else {
+      const from = Math.max(0, pick.from ?? 0);
+      const end = Math.min(frames.length, from + (pick.count ?? WHOLE));
+      shown = shown.slice(from, end);
+      next = end < frames.length ? end : null;
+    }
+  }
   return {
-    frames: frames.map((frame, index) => ({
+    ...(shown.length < frames.length ? { count: frames.length, next } : {}),
+    frames: shown.map((index) => ({
       index,
-      delay: frame.delay,
-      changes: frame.changes.map((change) => ({ ...change })),
+      delay: frames[index].delay,
+      changes: frames[index].changes.map((change) => ({ ...change })),
     })),
     loop,
     format,
@@ -68,7 +92,7 @@ export function animationTools(deps: Editing): Tool[] {
       name: 'animation',
       title: 'Animation',
       description:
-        'Photoshop’s frame animation: frames that each show for a delay (ms) and differ from the document by layers hidden, shown, moved (0–1 of the picture) or faded. "list"; "add" a copy of the frame before `index` (the first add starts with the document as frame 0); "remove", "move" (`index` to `to`); "set" a frame’s delay and changes (null leaves a field as it is; `clear` ids take a layer’s changes away); "tween" `count` frames between `index` and `to`; "settings": loop (0 forever), format, dither. export saves it. Returns the frames.',
+        'Photoshop’s frame animation: frames that each show for a delay (ms) and differ from the document by layers hidden, shown, moved (0–1 of the picture) or faded. "list"; "add" a copy of the frame before `index` (the first add starts with the document as frame 0); "remove", "move" (`index` to `to`); "set" a frame’s delay and changes (null leaves a field as it is; `clear` ids take a layer’s changes away); "tween" `count` frames between `index` and `to`; "settings": loop (0 forever), format, dither. export saves it. Returns the frames; past 50, only those it touched, with `count` ("list" pages them from `index`, `count` of them).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -83,7 +107,7 @@ export function animationTools(deps: Editing): Tool[] {
             .min(0)
             .nullable()
             .describe(
-              'add: where (the end when null); remove, move, set, tween: which frame.',
+              'add: where (the end when null); remove, move, set, tween: which frame; list: the first listed.',
             ),
           to: z
             .number()
@@ -96,7 +120,7 @@ export function animationTools(deps: Editing): Tool[] {
             .int()
             .min(1)
             .nullable()
-            .describe('tween: frames to make between.'),
+            .describe('tween: frames to make between; list: how many.'),
           frame: z
             .object({
               delay: z
@@ -143,11 +167,19 @@ export function animationTools(deps: Editing): Tool[] {
         const { action, index, to } = input;
         const delay = input.frame?.delay ?? null;
         const settings = input.settings;
-        const after = (now: PhotoDocument) => framesOut(now);
+        // What an edit returns: the frames it touched, when there are many.
+        const touching =
+          (touched: (now: PhotoDocument, result: unknown) => number[]) =>
+          (now: PhotoDocument, made: { result: unknown }) =>
+            framesOut(now, { touched: touched(now, made.result) });
+        const after = touching(() => []);
         if (action === 'list') {
           return jsonResult({
             photoId: photo.id,
-            ...framesOut(photo.document),
+            ...framesOut(photo.document, {
+              ...(index !== null ? { from: index } : {}),
+              ...(input.count !== null ? { count: input.count } : {}),
+            }),
           });
         }
         const need = (value: number | null, what: string) => {
@@ -163,7 +195,7 @@ export function animationTools(deps: Editing): Tool[] {
                 ...(index !== null ? { at: index } : {}),
                 ...(delay !== null ? { delay } : {}),
               }),
-            after,
+            touching((_, result) => [result as number]),
           );
         }
         if (action === 'remove') {
@@ -179,7 +211,15 @@ export function animationTools(deps: Editing): Tool[] {
             context,
             photo.id,
             (now) => moveFrame(now, from, place),
-            after,
+            touching((now) => [
+              Math.max(
+                0,
+                Math.min(
+                  (animationOf(now)?.animation.frames.length ?? 1) - 1,
+                  place,
+                ),
+              ),
+            ]),
           );
         }
         if (action === 'tween') {
@@ -190,7 +230,7 @@ export function animationTools(deps: Editing): Tool[] {
             context,
             photo.id,
             (now) => tweenFrames(now, from, other, count),
-            after,
+            touching((_, result) => result as number[]),
             { unchanged: 'Nothing to tween: two frames, apart.' },
           );
         }
@@ -230,7 +270,7 @@ export function animationTools(deps: Editing): Tool[] {
               ...(delay !== null ? { delay } : {}),
               changes,
             }),
-          after,
+          touching(() => [at]),
           { unchanged: `No change, or no frame ${at}. "list" lists them.` },
         );
       },

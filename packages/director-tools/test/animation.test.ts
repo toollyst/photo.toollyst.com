@@ -1,5 +1,5 @@
 // Photoshop's frame animation as a tool: as many frames as the person
-// makes, memory the only limit.
+// makes, memory the only limit, and past 50 the results say only some.
 
 import { describe, expect, test } from 'vitest';
 
@@ -16,7 +16,7 @@ const NONE = {
 };
 
 describe('animation', () => {
-  test('has no cap on frames, their place or how many are tweened', async () => {
+  test('has no cap on frames, their place or how many are tweened, and says only what it touched past 50', async () => {
     const window = createMemoryWindow();
     const { call } = await connectAgent(window, 'auto');
     const { stepId } = (
@@ -27,14 +27,16 @@ describe('animation', () => {
         layerId: null,
       })
     ).data;
-    let made = 0;
+    let added: { count?: number; frames: { index: number }[] } = {
+      frames: [],
+    };
     for (let n = 0; n < 250; n++) {
-      made = (
-        (await call('animation', { ...NONE, action: 'add' })).data
-          .frames as unknown[]
-      ).length;
+      added = (await call('animation', { ...NONE, action: 'add' }))
+        .data as typeof added;
     }
-    expect(made).toBe(251);
+    // Past 50, an edit says only the frames it touched, and how many there are.
+    expect(added.count).toBe(251);
+    expect(added.frames.map((frame) => frame.index)).toEqual([250]);
     await call('animation', {
       ...NONE,
       action: 'set',
@@ -54,8 +56,23 @@ describe('animation', () => {
       to: 240,
       count: 300,
     });
-    const frames = tweened.data.frames as { changes: { dx?: number }[] }[];
-    expect(frames).toHaveLength(551);
-    expect(frames[390].changes[0].dx).toBeCloseTo(0.25, 2);
+    expect(tweened.data.count).toBe(551);
+    expect((tweened.data.frames as unknown[]).length).toBe(300);
+    // "list" pages them by index and count.
+    const page = await call('animation', {
+      ...NONE,
+      action: 'list',
+      index: 390,
+      count: 2,
+    });
+    const frames = page.data.frames as {
+      index: number;
+      changes: { dx?: number }[];
+    }[];
+    expect(frames.map((frame) => frame.index)).toEqual([390, 391]);
+    expect(frames[0].changes[0].dx).toBeCloseTo(0.25, 2);
+    expect(page.data).toMatchObject({ count: 551, next: 392 });
+    const first = await call('animation', { ...NONE, action: 'list' });
+    expect((first.data.frames as unknown[]).length).toBe(50);
   }, 60_000);
 });
