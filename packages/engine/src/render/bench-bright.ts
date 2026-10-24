@@ -6,6 +6,7 @@ import {
   selectiveColorOf,
   selectiveShifts,
 } from '../adjust/selective-color';
+import { equalizedOf, equalizeLevels } from '../adjust/tones';
 import {
   type Calibration,
   calibratedLight,
@@ -128,7 +129,11 @@ export const BRIGHT_CASES: Record<string, Case[]> = {
     { given: curves([0, 0.1, 1, 0.9], [0, 0, 0.5, 0.6, 1, 1]) },
   ],
   duotone: [{ given: {} }, { given: { contrast: 60 } }],
-  equalize: [{ given: { amount: 100 } }, { given: { amount: 50 } }],
+  // Light past white is counted as white and carried straight on.
+  equalize: [
+    { given: { amount: 100 }, brightens: true },
+    { given: { amount: 50 }, brightens: true },
+  ],
   exposure: [
     { given: { exposure: 1.5 }, brightens: true, keepsHue: true },
     { given: { exposure: -2, offset: 0.02, gamma: 1.3 }, keepsHue: true },
@@ -226,10 +231,21 @@ type Color = (rgb: readonly number[]) => number[];
 const linearOf = (v: number) => Math.sign(v) * toLinear(Math.abs(v));
 const encodedOf = (v: number) => Math.sign(v) * toSrgb(Math.abs(v));
 
-/** The CPU's float math for a layer's settings, where the engine has it. */
+/** The 8-bit levels of red, green and blue together, as the GPU counts them (`layers/equalize/gpu.ts`). */
+function levelCounts(from: Float32Array) {
+  const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
+  const counts = new Float64Array(256);
+  for (let i = 0; i < from.length; i += 4) {
+    if (byte(from[i + 3]) === 0) continue;
+    for (let c = 0; c < 3; c++) counts[byte(from[i + c])]++;
+  }
+  return counts;
+}
+
+/** The CPU's float math for a layer's settings on the picture `from`, where the engine has it. */
 const MIRRORS: Record<
   string,
-  (props: Record<string, unknown>) => Color | null
+  (props: Record<string, unknown>, from: Float32Array) => Color | null
 > = {
   adjust: (props) => {
     if (props.profile !== 'standard') return null;
@@ -243,6 +259,14 @@ const MIRRORS: Record<
     return (rgb) => calibratedLight(rgb.map(linearOf), m, tint).map(encodedOf);
   },
   hue: (props) => (rgb) => hueColor(rgb, props as HueSettings),
+  equalize: (props, from) => {
+    const levels = equalizeLevels(
+      levelCounts(from),
+      Number(props.amount) / 100,
+    );
+    return (rgb) =>
+      levels ? rgb.map((v) => equalizedOf(levels, v)) : [...rgb];
+  },
   'point-color': (props) => {
     const move = pointColorMove(props as PointColor);
     return (rgb) => move(rgb.map(linearOf))?.map(encodedOf) ?? [...rgb];
@@ -353,7 +377,7 @@ export async function parityBright(
         out[`${kind} ${n} nonfinite`] = nonfinite;
         if (entry.brightens) out[`${kind} ${n} darkened`] = darkened;
         if (entry.keepsHue) out[`${kind} ${n} flipped`] = flipped;
-        const mirror = MIRRORS[kind]?.(layers.props(kind, entry.given));
+        const mirror = MIRRORS[kind]?.(layers.props(kind, entry.given), from);
         if (!mirror) continue;
         const exact = new Float32Array(from.length);
         for (let i = 0; i < from.length; i += 4) {

@@ -8,7 +8,8 @@ import type { equalize } from './spec';
  * Worker only. Equalize on the GPU (`adjust/tones.ts`'s `equalizeLevels`):
  * the picture's 8-bit levels counted on the GPU as the 8-bit engine counts
  * them, then each channel through the table that spreads them, read
- * between levels.
+ * between levels, and past white and below black straight on from its
+ * ends (`equalizedOf`).
  */
 
 /** Each level over red, green and blue together, transparent pixels left out. */
@@ -30,13 +31,15 @@ const EQUALIZE: PixelPass = {
   values: [],
   table: true,
   code: /* wgsl */ `
+// tones.ts's equalizedOf: past white and below black, straight on from
+// the table's end.
+fn equalized(v: f32) -> f32 {
+  if (v > 1.0) { return table[255] + (v - 1.0); }
+  if (v < 0.0) { return table[0] + v; }
+  return curve_at(v, 0u, 256u);
+}
 fn pixel(color: vec4f) -> vec4f {
-  return vec4f(
-    curve_at(color.r, 0u, 256u),
-    curve_at(color.g, 0u, 256u),
-    curve_at(color.b, 0u, 256u),
-    color.a,
-  );
+  return vec4f(equalized(color.r), equalized(color.g), equalized(color.b), color.a);
 }
 `,
 };
