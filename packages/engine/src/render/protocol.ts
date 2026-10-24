@@ -306,6 +306,10 @@ export type WorkerRequest =
   | { type: 'model-port'; port: MessagePort }
   /** The model worker stopped: what was asked of it fails. */
   | { type: 'models-lost' }
+  /** The answer to `file-ports`: a port to each file worker. */
+  | { type: 'file-ports'; ports: MessagePort[] }
+  /** A file worker stopped: what was asked of them fails. */
+  | { type: 'files-lost' }
   /** Drops an item's model (removed or updated): the next use asks again. */
   | { type: 'forget-model'; item: string }
   /**
@@ -391,5 +395,11 @@ export type WorkerMessage =
    * has not yet, and answers with a `model-port` request.
    */
   | { type: 'model-port' }
+  /**
+   * Pixels are to be written or read as a file: the main thread starts the
+   * file workers, if it has not yet, and answers with a `file-ports`
+   * request.
+   */
+  | { type: 'file-ports' }
   /** Text needs an installed font: the main thread answers with its bytes. */
   | { type: 'font'; id: number; name: string };

@@ -1,10 +1,10 @@
 import type {
-  ModelPortReply,
   ModelPortRequest,
   OpenedModel,
   TensorData,
 } from '../model-worker/protocol';
 import type { PeopleFound } from '../selection/people';
+import { GivenPorts } from './given-ports';
 import type { WorkerMessage } from './protocol';
 
 /*
@@ -39,16 +39,16 @@ type Loaded = {
   model: string;
 };
 
-type Waiting = {
-  resolve: (value: unknown) => void;
-  reject: (error: Error) => void;
-};
-
 let post: ((message: WorkerMessage) => void) | null = null;
-let port: Promise<MessagePort> | null = null;
-let givePort: ((port: MessagePort) => void) | null = null;
-let nextId = 1;
-const waiting = new Map<number, Waiting>();
+/** The port to the model worker, asked of the main thread on first use. */
+const models = new GivenPorts<ModelPortRequest>(
+  () => {
+    post?.({ type: 'model-port' });
+    return Boolean(post);
+  },
+  'The model stopped. Try again.',
+  'Models are not available here.',
+);
 /** What each item's graph takes, by `<item>#<file>`. */
 const sessions = new Map<string, Promise<Loaded>>();
 
@@ -59,50 +59,21 @@ export function connectModels(send: (message: WorkerMessage) => void) {
 
 /** The main thread's answer to `model-port`: the port to the model worker. */
 export function modelPort(given: MessagePort) {
-  given.onmessage = ({ data }: MessageEvent<ModelPortReply>) => {
-    const asked = waiting.get(data.id);
-    if (!asked) return;
-    waiting.delete(data.id);
-    if (data.error !== undefined) asked.reject(new Error(data.error));
-    else asked.resolve(data.value);
-  };
-  givePort?.(given);
-  givePort = null;
+  models.given([given]);
 }
 
 /** The model worker stopped: what was asked of it fails, the next use starts it again. */
 export function modelsLost() {
-  port = null;
-  givePort = null;
   sessions.clear();
-  const error = new Error('The model stopped. Try again.');
-  for (const asked of waiting.values()) asked.reject(error);
-  waiting.clear();
+  models.lost();
 }
 
-function ask<T>(
+async function ask<T>(
   request: (id: number) => ModelPortRequest,
   transfer: Transferable[] = [],
 ): Promise<T> {
-  if (!port) {
-    if (!post)
-      return Promise.reject(new Error('Models are not available here.'));
-    port = new Promise<MessagePort>((resolve) => {
-      givePort = resolve;
-    });
-    post({ type: 'model-port' });
-  }
-  return port.then(
-    (open) =>
-      new Promise<T>((resolve, reject) => {
-        const id = nextId++;
-        waiting.set(id, {
-          resolve: resolve as (value: unknown) => void,
-          reject,
-        });
-        open.postMessage(request(id), transfer);
-      }),
-  );
+  const [port] = await models.get();
+  return models.ask<T>(port, request, transfer);
 }
 
 /** Which model the item runs with on this device, by id. */
