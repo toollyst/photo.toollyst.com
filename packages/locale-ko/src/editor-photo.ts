@@ -76,8 +76,6 @@ export const editorPhoto: Messages = {
     '이제 이 사진의 글자에 이 글꼴을 쓸 수 있습니다.',
   'This file isn’t a font this app can draw. Try a TTF, OTF or WOFF file.':
     '이 앱이 그릴 수 있는 글꼴 파일이 아닙니다. TTF, OTF, WOFF 파일로 해 보세요.',
-  'Opened the first {count} pages of {name}':
-    '{name}의 처음 {count}쪽을 열었습니다',
   'It is not a PDF file, it is locked, or it is damaged. The first PDF needs a connection.':
     'PDF 파일이 아니거나, 잠겨 있거나, 손상되었습니다. 처음 여는 PDF는 인터넷 연결이 필요합니다.',
   'Save it in Illustrator with Create PDF Compatible File on. The first one needs a connection.':
