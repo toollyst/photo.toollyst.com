@@ -5,6 +5,7 @@ import { layerSchema } from '../layers/define';
 import { boxCover, fittedMap } from '../layers/image/gpu';
 import { pathDrawing } from '../layers/path/gpu';
 import { shapeDrawing } from '../layers/shape/gpu';
+import { textDrawing } from '../layers/text/gpu';
 import { normalizeProps } from '../schema';
 import { assetPixels, setAsset } from './assets';
 import { bmpOf } from './bench-bmp';
@@ -220,6 +221,7 @@ const DRAWINGS: Record<
 > = {
   shape: shapeDrawing,
   path: pathDrawing,
+  text: async (image, props) => (await textDrawing(image, props)) ?? (() => {}),
 };
 
 /** A square with a square hole in it (as 0–1 of the box), and a curve across. */
@@ -402,6 +404,70 @@ export const DRAWING_CASES: Record<string, [string, Props]> = {
       stroke: '#ffffff',
       dash: 'dotted',
     },
+  ],
+  'text plain': ['text', {}],
+  'text anywhere, turned, see-through': [
+    'text',
+    {
+      position: 'free',
+      placement: { ...MOVED, height: 0.2 },
+      color: '#30a0ff99',
+    },
+  ],
+  'text two lines, outlined, box behind': [
+    'text',
+    {
+      text: 'Two lines\nof text',
+      position: 'center',
+      outline: '#203040',
+      outlineWidth: 10,
+      background: '#f0c04080',
+    },
+  ],
+  'text styled ranges, underlined': [
+    'text',
+    {
+      position: 'top',
+      runs: [
+        { start: 0, end: 4, color: '#ff4060', underline: true },
+        { start: 5, end: 9, scale: 70, color: '#40ff80' },
+      ],
+    },
+  ],
+  'text vertical': [
+    'text',
+    { text: 'Ab 12', orientation: 'vertical', position: 'left' },
+  ],
+  'text gradient and moved multiply outline': [
+    'text',
+    {
+      position: 'center',
+      size: 14,
+      appearance: [
+        {
+          type: 'fill',
+          paint: 'linear',
+          color: '#ff2040',
+          end: '#2040ff',
+          angle: 20,
+        },
+        {
+          type: 'stroke',
+          color: '#102030',
+          width: 6,
+          opacity: 70,
+          blend: 'multiply',
+          x: 3,
+          y: 2,
+        },
+      ],
+    },
+  ],
+  'text repeated': ['text', { repeat: true, size: 5, color: '#ffffff80' }],
+  'text shadow': ['text', { shadow: true, position: 'center', size: 12 }],
+  'text warped arc': [
+    'text',
+    { warp: 'arc', warpBend: 40, position: 'center', size: 12 },
   ],
 };
 

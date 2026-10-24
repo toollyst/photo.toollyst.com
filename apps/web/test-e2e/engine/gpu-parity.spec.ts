@@ -314,7 +314,18 @@ test('tone and color layers keep light past white and colors past sRGB (G2)', as
   }
 });
 
-test('the GPU engine draws shapes and paths as the 8-bit engine does (G3)', async ({
+/**
+ * Drawing cases the 8-bit engine draws otherwise (docs/high-bit-pipeline.md
+ * §7), held only to the exact drawing; their 8-bit numbers are reported.
+ */
+const DRAWN_OTHERWISE: Record<string, string> = {
+  'text shadow':
+    "the canvas's own shadow blur, cast under each call, so a later line's falls on earlier letters",
+  'text warped arc':
+    'bends the text through 8-bit premultiplied halves, rounding as it goes',
+};
+
+test('the GPU engine draws shapes, paths and text as the 8-bit engine does (G3)', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -329,11 +340,14 @@ test('the GPU engine draws shapes and paths as the 8-bit engine does (G3)', asyn
   // show (`8-bit …`), which rounds once where it paints.
   console.log(JSON.stringify(apart));
   const cases = Object.keys(apart).filter((key) => key.startsWith('8-bit '));
-  expect(cases.length).toBeGreaterThan(15);
+  expect(cases.length).toBeGreaterThan(25);
+  for (const name of Object.keys(DRAWN_OTHERWISE)) {
+    expect(apart[`gpu ${name}`], name).toBeDefined();
+  }
   for (const [drawn, levels] of Object.entries(apart)) {
     if (drawn.startsWith('gpu ')) {
       expect.soft(levels, drawn).toBeLessThanOrEqual(255 / 4096);
-    } else {
+    } else if (!DRAWN_OTHERWISE[drawn.slice('8-bit '.length)]) {
       expect.soft(levels, drawn).toBeLessThanOrEqual(1);
     }
   }
