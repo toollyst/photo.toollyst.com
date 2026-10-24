@@ -169,7 +169,14 @@ function receiveModels(data: ModelWorkerMessage) {
 
 /** Gives the render worker a port to the model worker, which starts now. */
 function connectModelPort() {
-  const [port] = modelPool.ports();
+  let port: MessagePort;
+  try {
+    [port] = modelPool.ports();
+  } catch {
+    // It didn't start: what the render worker asked fails, never waits.
+    worker?.postMessage({ type: 'models-lost' });
+    return;
+  }
   worker?.postMessage({ type: 'model-port', port }, [port]);
 }
 
@@ -193,7 +200,14 @@ const filePool = new WorkerPool({
 
 /** Gives the render worker a port to each file worker, which start now. */
 function connectFilePorts() {
-  const ports = filePool.ports();
+  let ports: MessagePort[];
+  try {
+    ports = filePool.ports();
+  } catch {
+    // They didn't start: what the render worker asked fails, never waits.
+    worker?.postMessage({ type: 'files-lost' });
+    return;
+  }
   worker?.postMessage({ type: 'file-ports', ports }, ports);
 }
 
