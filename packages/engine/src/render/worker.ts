@@ -6,6 +6,7 @@ import { setCanvasLimit } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
 import { encodeSvg } from './export/svg';
 import { encodeVectorPdf } from './export/vector-pdf';
+import { connectFiles, filePorts, filesLost } from './files';
 import { copyOf, frameOf } from './frames';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import type { EngineConfig, WorkerMessage, WorkerRequest } from './protocol';
@@ -28,8 +29,9 @@ const bench = () => import('./bench');
  * pixels go under memory pressure, `cache.ts`; decoding, `sources.ts` and
  * `assets.ts`; computing steps, `pipeline.ts` (and `previews.ts` for large
  * photos); runs, `run.ts`; files, `export/`; baking and areas, `bake.ts`;
- * models, run in the model worker over a port, `onnx.ts`; Image Trace,
- * `trace.ts`.
+ * models, run in the model worker over a port, `onnx.ts`; pixel files,
+ * written and read by the file workers over ports, `files.ts`; Image
+ * Trace, `trace.ts`.
  */
 
 const scope = self as unknown as {
@@ -39,6 +41,7 @@ const scope = self as unknown as {
 
 const post = (msg: WorkerMessage) => scope.postMessage(msg);
 connectModels(post);
+connectFiles(post);
 // Text in a font file the photo holds draws from its asset.
 readFontFilesWith((assetId) => assets.get(assetId)?.blob ?? null);
 // An installed font comes from the window, which reads the device.
@@ -193,6 +196,12 @@ scope.onmessage = ({ data }) => {
       break;
     case 'models-lost':
       modelsLost();
+      break;
+    case 'file-ports':
+      filePorts(data.ports);
+      break;
+    case 'files-lost':
+      filesLost();
       break;
     case 'forget-model':
       forgetSessions(data.item);
