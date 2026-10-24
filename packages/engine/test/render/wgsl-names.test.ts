@@ -92,3 +92,34 @@ describe('WGSL names', () => {
     ).toEqual(expect.arrayContaining(['from', 'set']));
   });
 });
+
+/** The lines of `shader` that call `atan2` with no `select` choosing for (0, 0). */
+const unguardedAtan2 = (shader: string) =>
+  shader
+    .split('\n')
+    .map((line) => line.replace(/\/\/.*/, ''))
+    .filter((line) => /\batan2\s*\(/.test(line) && !/\bselect\s*\(/.test(line));
+
+describe('WGSL atan2', () => {
+  // WGSL leaves atan2(0, 0) undefined (Metal gives 0, others may not),
+  // where JavaScript's Math.atan2 gives 0: a gray's hue, the pixel at an
+  // angle gradient's center. Each call chooses for it, as Math.atan2 does.
+  it('is never asked for the angle of (0, 0)', () => {
+    const wrong: string[] = [];
+    for (const path of sources(SRC)) {
+      for (const shader of shaders(readFileSync(path, 'utf8'))) {
+        for (const line of unguardedAtan2(shader)) {
+          wrong.push(`${relative(SRC, path)}: ${line.trim()}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('catches an unguarded call', () => {
+    expect(unguardedAtan2('let h = atan2(lab.z, lab.y);')).toHaveLength(1);
+    expect(
+      unguardedAtan2('let h = select(atan2(y, x), 0.0, x == 0.0 && y == 0.0);'),
+    ).toEqual([]);
+  });
+});

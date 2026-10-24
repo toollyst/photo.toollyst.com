@@ -286,6 +286,7 @@ test('tone and color layers keep light past white and colors past sRGB (G2)', as
     'calibration',
     'hue',
     'levels',
+    'point-color',
     'selective-color',
     'tone',
   ]) {

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { movesColor, pointColorFunction } from '../../src/adjust/point-color';
+import {
+  movesColor,
+  pointColorFunction,
+  pointColorMove,
+} from '../../src/adjust/point-color';
 
 const ORANGE = [200 / 255, 100 / 255, 50 / 255];
 const BLUE = [40 / 255, 80 / 255, 200 / 255];
@@ -34,6 +38,25 @@ describe('pointColorFunction', () => {
     // Gray has no color to take out: only rounded to a byte.
     f(GRAY).forEach((v, i) => {
       expect(v).toBeCloseTo(GRAY[i], 2);
+    });
+  });
+
+  it('gives a gray none of a change of hue or saturation, as the shader does', () => {
+    // A gray picked, so grays are in range: they stay gray, lightened.
+    const gray = { ...point, color: '#808080', hue: 90, saturation: 60 };
+    const move = pointColorMove({ ...gray, lightness: 30 });
+    // Linear light, all within the range of the picked gray.
+    for (const v of [0.05, 0.1, 0.2, 0.4]) {
+      const out = move([v, v, v]);
+      expect(out).not.toBeNull();
+      const [r, g, b] = out as number[];
+      expect(Math.abs(r - g) + Math.abs(g - b)).toBeLessThan(1e-6);
+    }
+    // Lightness still moves it; hue and saturation alone leave it be.
+    const [lit] = move([0.2, 0.2, 0.2]) as number[];
+    expect(lit).toBeGreaterThan(0.2);
+    (pointColorMove(gray)([0.2, 0.2, 0.2]) as number[]).forEach((v) => {
+      expect(v).toBeCloseTo(0.2, 6);
     });
   });
 

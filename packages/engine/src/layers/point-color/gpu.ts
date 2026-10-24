@@ -31,8 +31,10 @@ fn pixel(color: vec4f) -> vec4f {
   let apart = (lab - vec3f(values.tl, values.ta, values.tb)) * vec3f(0.5, 1.0, 1.0);
   let w = 1.0 - smoothstep(values.inner, values.outer, length(apart));
   if (w <= 0.0) { return color; }
-  let chroma = length(lab.yz) * max(0.0, 1.0 + values.saturation * w);
-  let hue = atan2(lab.z, lab.y) + values.turn * w;
+  let held = length(lab.yz);
+  let chroma = held * max(0.0, 1.0 + values.saturation * w);
+  // A gray has no hue to turn; WGSL leaves atan2(0, 0) undefined.
+  let hue = select(atan2(lab.z, lab.y), 0.0, held == 0.0) + values.turn * w;
   let light = lab.x + values.lightness * 0.25 * w;
   let out = linear_of_oklab(vec3f(light, chroma * cos(hue), chroma * sin(hue)));
   return vec4f(encoded_of(out.r), encoded_of(out.g), encoded_of(out.b), color.a);

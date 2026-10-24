@@ -1,4 +1,5 @@
 import { type LevelsSettings, levelOf, levelsBounds } from '../adjust/levels';
+import { type PointColor, pointColorMove } from '../adjust/point-color';
 import {
   type InkShift,
   SELECTIVE_COLORS,
@@ -179,6 +180,16 @@ export const BRIGHT_CASES: Record<string, Case[]> = {
   'point-color': [
     { given: { color: '#3060c0', hue: -90, saturation: -100, range: 100 } },
     { given: { color: '#40a040', lightness: -100, saturation: 100 } },
+    // A gray picked: the gray rows are in range, with no hue to turn.
+    {
+      given: {
+        color: '#808080',
+        hue: 90,
+        saturation: 60,
+        lightness: 30,
+        range: 100,
+      },
+    },
   ],
   posterize: [{ given: { levels: 4 } }, { given: { levels: 12 } }],
   presence: [
@@ -232,6 +243,10 @@ const MIRRORS: Record<
     return (rgb) => calibratedLight(rgb.map(linearOf), m, tint).map(encodedOf);
   },
   hue: (props) => (rgb) => hueColor(rgb, props as HueSettings),
+  'point-color': (props) => {
+    const move = pointColorMove(props as PointColor);
+    return (rgb) => move(rgb.map(linearOf))?.map(encodedOf) ?? [...rgb];
+  },
   // Whites and blacks alone: shadows and highlights read the area around.
   tone: (props) =>
     props.shadows || props.highlights
@@ -268,8 +283,8 @@ const MIRRORS: Record<
  * The picture past 0–1: on the left the bench's photo stretched to −0.6–2.6
  * (light past white, shadows below black, its colors as they were); on the
  * right colors round the wheel, lightness from below black to past white
- * down the rows (every 16th row on white's end exactly) and chroma up to
- * 2.2, many past sRGB.
+ * down the rows (every 16th row on white's end exactly, and every 16th
+ * from the 8th gray) and chroma up to 2.2, many past sRGB.
  */
 function brightPicture(photo: Float32Array, width: number, height: number) {
   const data = new Float32Array(width * height * 4);
@@ -281,7 +296,7 @@ function brightPicture(photo: Float32Array, width: number, height: number) {
       if (x < half) {
         for (let c = 0; c < 3; c++) data[i + c] = photo[i + c] * 3.2 - 0.6;
       } else {
-        const d = (((x * 7 + y * 3) % 37) / 36) * 2.2;
+        const d = y % 16 === 8 ? 0 : (((x * 7 + y * 3) % 37) / 36) * 2.2;
         data.set(rgbOfHcl((x - half) / (width - half), d, l), i);
       }
       data[i + 3] = 1;
