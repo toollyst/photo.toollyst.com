@@ -1,25 +1,18 @@
-import { Worker as NodeWorker } from 'node:worker_threads';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import {
   type FloatSamples,
   readFloatTiff,
   writeFloatTiff,
 } from '../../src/codecs/float-tiff';
-import {
-  connectFiles,
-  filePorts,
-  filesLost,
-  readPixelFile,
-  writePixelFile,
-} from '../../src/render/files';
-import { fileWorkerCount, WorkerPool } from '../../src/render/worker-pool';
+import { readPixelFile, writePixelFile } from '../../src/render/files';
+import { fileWorkerCount } from '../../src/render/worker-pool';
+import { fileThreads } from './file-threads';
 
 /*
  * The pixel files the render worker keeps are deflated and inflated by the
- * file workers (RT-140), here Node threads running the file worker's own
- * `serveFiles` (file-thread.mjs), started and stopped by the same pool the
- * window uses. The render worker's side only hands floats over and puts
+ * file workers (RT-140), here Node threads (`file-threads.ts`). The render
+ * worker's side only hands floats over and puts
  * the file together: on this thread nothing deflates or inflates, which
  * the stand-in Deflate below counts.
  */
@@ -40,55 +33,11 @@ vi.mock('../../src/codecs/deflate', async (original) => {
   };
 });
 
-/** A Node thread running the file worker, as a window's Worker. */
-function fileThread(): Worker {
-  const thread = new NodeWorker(new URL('./file-thread.mjs', import.meta.url));
-  const worker = {
-    onmessage: null as ((event: { data: unknown }) => void) | null,
-    onerror: null as ((event: { message: string }) => void) | null,
-    postMessage: (message: unknown, transfer?: Transferable[]) =>
-      thread.postMessage(message, transfer),
-    terminate: () => {
-      void thread.terminate();
-    },
-  };
-  thread.on('message', (data) => worker.onmessage?.({ data }));
-  thread.on('error', (error) => worker.onerror?.({ message: error.message }));
-  return worker as unknown as Worker;
-}
-
 const THREADS = 3;
-/** Threads that said they were ready, waited on. */
-const readies: (() => void)[] = [];
-const pool = new WorkerPool({
-  size: () => THREADS,
-  start: fileThread,
-  receive: () => readies.shift()?.(),
-  // As the window does: the render worker hears they stopped.
-  lost: () => filesLost(),
-  stopped: 'Saving the pixels stopped.',
-});
-/** Times the render worker asked for ports, and every port it was given. */
-let asked = 0;
-const given: MessagePort[] = [];
+const threads = fileThreads(THREADS);
+const { pool } = threads;
 
-beforeAll(() => {
-  connectFiles((message) => {
-    if (message.type !== 'file-ports') return;
-    asked++;
-    // The window answers later, as a message.
-    setTimeout(() => {
-      const ports = pool.ports();
-      given.push(...ports);
-      filePorts(ports);
-    });
-  });
-});
-
-afterAll(() => {
-  pool.fail(new Error('Done.'));
-  for (const port of given) port.close();
-});
+afterAll(() => threads.close());
 
 /** Floats whose bits are every awkward case, then noise of any bits. */
 function awkward(length: number): Float32Array {
@@ -187,19 +136,14 @@ describe('the file workers', () => {
   });
 
   it('fail what was asked when one dies, and start again for the next', async () => {
-    const before = asked;
-    // Each thread's next band kills it; each says it heard.
-    await Promise.all(
-      pool.running.map(
-        (worker) =>
-          new Promise<void>((resolve) => {
-            readies.push(resolve);
-            worker.postMessage({ type: 'crash' });
-            worker.postMessage({ type: 'ready' });
-          }),
-      ),
-    );
     const data = awkward(300 * 300 * 4);
+    // Running, then each thread's next band kills it.
+    await writePixelFile(
+      { width: 300, height: 300, samples: 4 },
+      bandsOf(data, 300, 4),
+    );
+    const before = threads.asked();
+    await threads.tellAll({ type: 'crash' });
     await expect(
       writePixelFile(
         { width: 300, height: 300, samples: 4 },
@@ -212,7 +156,7 @@ describe('the file workers', () => {
       { width: 300, height: 300, samples: 4 },
       bandsOf(data, 300, 4),
     );
-    expect(asked).toBe(before + 1);
+    expect(threads.asked()).toBe(before + 1);
     expect(pool.running).toHaveLength(THREADS);
     expect(sameBits((await readPixelFile(file)).data, data)).toBe(true);
   });
