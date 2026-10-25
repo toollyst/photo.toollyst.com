@@ -51,6 +51,8 @@ const OLD_IS_WRONG: Record<string, string> = {
   hue: "clips a saturation pushed past HSL's 1 to bytes",
   image: "places the photo by the canvas's own smoothing, not bicubic",
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
+  paint:
+    "lays brush strokes on bytes, and holds a soft stroke's blurred color premultiplied in them",
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
   'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
   presence: 'rounds and clips the dehazed picture before texture and clarity',
@@ -325,6 +327,39 @@ const DRAWN_OTHERWISE: Record<string, string> = {
     'bends the text through 8-bit premultiplied halves, rounding as it goes',
   'paint mixer brush':
     'rounds each dab to bytes, and the next dab picks up the rounding',
+  // Chrome's canvas dithers a gradient (a level's noise, a row against
+  // the next): the GPU paints it smooth, as worked out.
+  'shape linear gradient': 'dithers the gradient',
+  'shape radial gradient, focus, stops': 'dithers the gradient',
+  'shape gradient, see-through stop': 'dithers the gradient, its alpha too',
+  'shape gradient outline':
+    'dithers the gradient, on a canvas of its own laid on again in bytes',
+  'text gradient and moved multiply outline':
+    'dithers the gradient; the outline on a canvas of its own, laid on at 70 % in bytes',
+  // Where something is see-through, the 8-bit engine's canvases hold its
+  // color premultiplied in bytes, rounded again as each is laid on.
+  'shape line':
+    "rounds an edge pixel's premultiplied color and its alpha each from the coverage, then again laid on",
+  'shape rounded, dashed outside':
+    'draws the outline outside on a canvas of its own, laid on the layer, then the picture: three roundings',
+  'shape appearance: moved multiply outline, fill behind':
+    'lays each entry from a canvas of its own in bytes, at its opacity and blend',
+  'text two lines, outlined, box behind':
+    'holds the half see-through box premultiplied in bytes under the letters',
+  'paint plain lines, soft, a dot, see-through, erasing':
+    "blurs each soft line's color premultiplied in bytes, its alpha cut down, and erases in bytes",
+  'paint round brush, jittered': 'lays the strokes on bytes (`layStroke`)',
+  'paint brush blends and eraser': 'lays the strokes on bytes (`layStroke`)',
+  'paint sampled tip, hard edged': 'lays the strokes on bytes (`layStroke`)',
+  'paint textured, noisy, dual tip, wet edges':
+    'lays the strokes on bytes (`layStroke`)',
+  'paint radial symmetry': 'lays the strokes on bytes (`layStroke`)',
+  // Chrome's GPU canvas draws an edge pixel by its samples; its CPU canvas
+  // and the GPU engine read the paint at the pixel's middle.
+  'shape pattern':
+    "reads the pattern where an edge pixel's covered samples are, not at its middle",
+  'path leaf outlined, flipped, turned':
+    "rasterises the outline's sharp tip by the canvas's size: one pixel 1.0 covered, the coverage canvas 0.75, the true area 0.63",
 };
 
 test('the GPU engine draws shapes, paths, text and brush strokes as the 8-bit engine does (G3)', async ({

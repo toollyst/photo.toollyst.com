@@ -945,7 +945,7 @@ async function exactLayers(
               await fillBytesOf(device, start, props as never),
             );
           } else {
-            exact = picture(
+            exact = await picture(
               props,
               from.data,
               from.width,
@@ -970,7 +970,7 @@ async function exactLayers(
             made.canvas.height,
           );
           if (done.bitmap !== bitmap) done.bitmap.close();
-          const whole = picture(props, source, w, h, other.floats, scale);
+          const whole = await picture(props, source, w, h, other.floats, scale);
           out[`8-bit ${kind} ${n}`] =
             data.length === whole.length
               ? apartFromExact(data, whole)
@@ -995,7 +995,7 @@ async function exactLayers(
           // doesn't match fails below.
           exact =
             exact && exact.length === size.width * size.height * 4
-              ? chained[kind as keyof typeof chained].picture(
+              ? await chained[kind as keyof typeof chained].picture(
                   props,
                   exact,
                   size.width,
