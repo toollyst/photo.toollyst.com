@@ -57,6 +57,17 @@ describe('subjectBox', () => {
     });
   });
 
+  it('keeps a straight edge on a fine grid: a full row is the subject, not a speck', () => {
+    // BiRefNet's 1024 cells: an edge row is under 0.1% of a tall subject,
+    // and was cut off (a box 2 rows short, its contact shadow gone).
+    expect(subjectBox(grid(1024, 0, 0, 512, 1024))).toEqual({
+      x: 0,
+      y: 0,
+      width: 0.5,
+      height: 1,
+    });
+  });
+
   it('is null when nothing is subject', () => {
     expect(subjectBox({ size: 4, data: new Float32Array(16) })).toBeNull();
   });

@@ -41,17 +41,30 @@ const SUBJECT = 0.5;
 /** Specks at a side, together less than this share of the subject, are not its edge. */
 const SPECKS = 0.001;
 
-/** The first and last index whose running total passes `trim` from each end. */
+/**
+ * A row (or column) with at least this share of the fullest one’s cells
+ * is the subject, never a speck: on a fine grid (1024 cells) a straight
+ * edge's row is under `SPECKS` of a tall subject.
+ */
+const SOLID = 0.05;
+
+/**
+ * The first and last index whose running total passes `trim` from each
+ * end, or that is solid (`SOLID` of the fullest).
+ */
 function span(counts: Uint32Array, trim: number): [number, number] {
+  let most = 0;
+  for (const count of counts) most = Math.max(most, count);
+  const solid = Math.max(1, most * SOLID);
   let first = 0;
   for (let sum = 0; first < counts.length; first++) {
     sum += counts[first];
-    if (sum > trim) break;
+    if (sum > trim || counts[first] >= solid) break;
   }
   let last = counts.length - 1;
   for (let sum = 0; last > first; last--) {
     sum += counts[last];
-    if (sum > trim) break;
+    if (sum > trim || counts[last] >= solid) break;
   }
   return [first, last];
 }
