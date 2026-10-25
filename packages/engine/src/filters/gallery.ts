@@ -280,7 +280,7 @@ function strokes(
 }
 
 /** Where each pixel sits in a texture, 0–255 high. */
-function textureHeight(
+export function textureHeight(
   kind: GallerySettings['texture'],
   width: number,
   height: number,
@@ -547,24 +547,9 @@ function made<T extends Levels>(
     }
     case 'halftone-pattern': {
       const light = lumaOf(p);
-      const cell = size * 2;
-      const ink = light.map((l, q) => {
-        const x = q % width;
-        const y = Math.floor(q / width);
-        let pattern: number;
-        if (s.halftone === 'line')
-          pattern = 0.5 + 0.5 * Math.sin((2 * Math.PI * y) / cell);
-        else if (s.halftone === 'circle') {
-          const r = Math.hypot(x - width / 2, y - height / 2);
-          pattern = 0.5 + 0.5 * Math.sin((2 * Math.PI * r) / cell);
-        } else {
-          const dx = (x % cell) / cell - 0.5;
-          const dy = (y % cell) / cell - 0.5;
-          pattern = Math.min(1, Math.hypot(dx, dy) * Math.SQRT2);
-        }
-        const dark = clamp01((255 - level(l)) / 255 + (k - 0.5) * 0.5);
-        return dark > pattern ? 1 : 0;
-      });
+      const ink = light.map((l, q) =>
+        halftoneInk(s, q % width, Math.floor(q / width), width, height, l),
+      );
       return twoTone(p, ink, s);
     }
     case 'photocopy': {
@@ -647,17 +632,15 @@ function made<T extends Levels>(
       const tile = size * (effect === 'patchwork' ? 2 : 3);
       const source =
         effect === 'patchwork' ? crystallizeSquares(p, tile) : p.data;
-      const bevel = new Float32Array(width * height);
-      for (let q = 0; q < bevel.length; q++) {
-        const x = (q % width) % tile;
-        const y = Math.floor(q / width) % tile;
-        const edge = Math.min(x, y, tile - 1 - x, tile - 1 - y);
-        bevel[q] =
-          edge < Math.max(1, tile * 0.08) ? 0 : 128 + Math.min(127, edge * 20);
-      }
       return lit(
         { data: source, width, height },
-        shade(bevel, width, height, s.angle, 0.5 + s.detail * 0.3 * (0.5 + k)),
+        shade(
+          bevelHeight(width, height, tile),
+          width,
+          height,
+          s.angle,
+          0.5 + s.detail * 0.3 * (0.5 + k),
+        ),
       );
     }
     case 'stained-glass': {
@@ -908,6 +891,45 @@ function made<T extends Levels>(
       return displacedBy(p, ripples, size * k * 0.4);
     }
   }
+}
+
+/** Halftone Pattern's ink at (x, y), its light `l` (`lumaOf`'s): 1 where the dark is over the pattern. */
+export function halftoneInk(
+  s: GallerySettings,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  l: number,
+) {
+  const cell = Math.max(1, s.size) * 2;
+  const k = s.strength / 100;
+  let pattern: number;
+  if (s.halftone === 'line')
+    pattern = 0.5 + 0.5 * Math.sin((2 * Math.PI * y) / cell);
+  else if (s.halftone === 'circle') {
+    const r = Math.hypot(x - width / 2, y - height / 2);
+    pattern = 0.5 + 0.5 * Math.sin((2 * Math.PI * r) / cell);
+  } else {
+    const dx = (x % cell) / cell - 0.5;
+    const dy = (y % cell) / cell - 0.5;
+    pattern = Math.min(1, Math.hypot(dx, dy) * Math.SQRT2);
+  }
+  const dark = clamp01((255 - level(l)) / 255 + (k - 0.5) * 0.5);
+  return dark > pattern ? 1 : 0;
+}
+
+/** Tiles `tile` pixels across, each beveled: 0 at its grout, up to 255 inside. */
+export function bevelHeight(width: number, height: number, tile: number) {
+  const bevel = new Float32Array(width * height);
+  for (let q = 0; q < bevel.length; q++) {
+    const x = (q % width) % tile;
+    const y = Math.floor(q / width) % tile;
+    const edge = Math.min(x, y, tile - 1 - x, tile - 1 - y);
+    bevel[q] =
+      edge < Math.max(1, tile * 0.08) ? 0 : 128 + Math.min(127, edge * 20);
+  }
+  return bevel;
 }
 
 /** Each square `tile` pixels across filled with its mean color. */

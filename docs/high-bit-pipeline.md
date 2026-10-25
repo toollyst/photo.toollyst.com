@@ -277,7 +277,7 @@
   | 슬라이더를 놓은 뒤(원본 크기) | 24 MP | 같은 일을 원본 크기로, 프레임은 긴 변 2560 px | (사용자가 정함: 위 G5 줄) |
   | 내보내기 | 24 MP | 8비트 JPEG(품질 92), 16비트 TIFF. 파일 크기와 알림(8비트 엔진은 16비트를 쓰지 못한다고 말함)도 | (사용자가 정함: 위 G5 줄) |
   | GPU 메모리 | 체인, 24 MP | 텍스처 풀을 비운 뒤 체인을 한 번: 동시에 든 텍스처·버퍼의 가장 큰 바이트, 만든 수, 끝난 뒤 풀(`render/bench-memory.ts`, 장치의 `createTexture`·`createBuffer`를 그동안만 감쌈) | (사용자가 정함: 위 G5 줄) |
-  | 필터 갤러리의 CPU float 다리(46개) 대 8비트 | 24 MP | 효과 47개마다 두 엔진(Paper Cutout은 이미 GPU 패스). GPU 쪽이 8비트보다 느린 효과는 WGSL 패스가 필요함(G5) | 효과마다 1초 이하 |
+  | 필터 갤러리 47개 대 8비트 | 24 MP | 효과 47개마다 두 엔진. 2026-10-25부터 모두 WGSL 패스(§5 gallery). Dawn(이 Mac, Vitest)으로 잰 값: 대부분 0.01–0.26초, 붓질 무늬를 쓰는 것(크로스해치·목탄·분필과 목탄·스프레이 획·물 종이·색연필)은 빠른 길 전에 0.27–1.1초 | 효과마다 1초 이하 |
 
 ## 4. 품질 기준 (출시 문턱)
 
@@ -460,7 +460,7 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
      - gallery(2026-10-25, 포토샵보다 낫게: 포토샵의 필터 갤러리는 8비트 전용): 효과 47개가 모두 float로 돕니다. 반올림하지 않고 하양 위·검정 아래의 빛을 지닙니다(G1·G2). 8비트 엔진의 결과는 그대로입니다.
        - 한 함수, 두 엔진: `filters/gallery.ts`의 `galleryEffect`가 레벨(`filters/levels.ts`의 `Levels`: 바이트, 또는 같은 0–255의 float)을 받아 그 종류로 돌려줍니다. 8비트 엔진은 바이트라 단계마다 담을 때 반올림하고, GPU 엔진은 float라 같은 수식에서 반올림만 빠집니다(`fillMeshFloats`·`convolveInto`처럼). 효과가 부르는 것도 float를 받습니다: 가장자리·유화·순위 필터·확산(`filters/stylize.ts`), 결정화(`filters/pixelate.ts`), 모션 블러의 평면(`filters/planes.ts`의 `toPlanes`·`fromPlanes`, 선형 빛은 바이트만), 변위(이미 받음). 순위 필터의 float는 창을 차례로 놓아 정확하지만 느립니다(시험용: GPU는 `rankPicture`).
        - float에서 정한 것(바이트에서는 같은 값: 고치기 전후 47개 효과 × 설정 넷 × 그림 둘의 바이트가 같음을 확인): 빛에서 셈하는 무게(잉크, 광선, 광택, 가장자리의 세기, 변위 지도)는 바이트처럼 0–255 안에서 읽어 하양 위의 빛은 하양으로 셉니다(예: 필름 그레인의 1 − l²이 하양 위에서 커지지 않음, 사이 효과의 음수 거듭제곱이 NaN이 되지 않음). 하양 쪽으로 들어 올리는 것(`lifted`: 광택·강조된 가장자리·문지르기·물 종이·빛나는 가장자리·어두운 획)은 하양 위의 빛을 끌어내리지 않습니다. 빛을 곱하는 무게(`lit`의 부조·질감)는 0 아래로 가지 않습니다. 변위 지도는 0–255 안이고 반올림하지 않습니다. 붓질 무늬(`strokes`)는 그림이 아니라 질감이라 두 엔진 모두 바이트로 만듭니다.
-       - GPU 렌더러(`layers/gallery/gpu.ts`): 오려내기(Paper Cutout)는 패스입니다: 중앙값(`rankPicture`) 뒤 포스터라이즈(`layers/posterize/gpu.ts`의 `posterizedPicture`, 같은 패스를 같이 씀). 나머지는 CPU의 float 다리입니다: 그림을 float로 읽어(×255) 같은 함수에 넣고 입력의 알파로 올립니다(돌출·SVG 필터처럼). 24 MP에서 중간 값이 float라 바이트의 네 배 메모리를 씁니다.
+       - GPU 렌더러(`layers/gallery/gpu.ts`, 2026-10-25 G5): 효과 47개가 모두 WGSL 패스입니다(전에는 오려내기 밖 46개가 CPU의 float 다리). 효과마다 조각을 잇는 레시피(`RECIPES`, 모든 효과를 요구해 빠뜨리면 컴파일러가 말함)이고, 조각은 `layers/gallery/gpu-parts.ts`의 `GalleryWork`입니다: 빛(`lumaOf`), 블러, 유화(`kuwaharaLevels`), 포스터라이즈, 가장자리, 번짐(`smeared`), 붓질 무늬(`strokes`), 노이즈, 질감(`texture`), 정사각·셀 평균(`squares`·`cellMeans`), 셀 주인(`owners`). 오려내기는 전처럼 중앙값(`rankPicture`) 뒤 `posterizedPicture`입니다. 결과는 float 함수와 같습니다: 시험 그림 셋(벤치 그림 원래 크기·반 크기, 하양 위 그림)에서 47개 모두 가장 큰 차이 0.0026단계(기준 255/4096 = 0.062). 값이 이어지는 곳(빛을 곱함, 섞음)은 f32로 충분하지만, 결정(포스터라이즈의 단계, 문턱, 셀의 주인, 바이트로 반올림하는 붓질 무늬, 확산의 자리)은 CPU의 double이 정하는 대로 해야 해서 아래 §7 "CPU의 double이 정하는 곳"의 네 길을 씁니다. CPU 다리(`onCpu`)는 하프톤에서 CPU에 남긴 픽셀이 2¹⁸개를 넘을 때만 남습니다(시험 그림에서는 일어나지 않음). 그림마다 384 MB(24 MP)인 번짐의 단계는 다음 단계를 큐에 넣으면 바로 놓습니다(전에는 끝까지 쥐어 크로스해치가 2.7초, 놓은 뒤 0.42초).
        - 시험: Vitest(`test/filters/gallery.test.ts`: 모든 효과가 float·알파·NaN 없음, 하양 위 그림에서도; 한 번 담는 효과 22개는 바이트 = float의 반올림; 잉크·종이만 그리는 효과 밖은 하양 위의 빛이 결과에 닿음(자른 그림과 다름); 하양 위를 하양으로 셈과 들어 올림이 끌어내리지 않음. `test/filters/stylize.test.ts`: 가장자리·유화·확산의 float가 바이트의 반올림 전, 순위 필터는 바이트와 같고 하양 위 값을 지님). E2E: `exact-layers`의 gallery 다섯(수채화 = 벤치 값, 오려내기, 드라이 브러시, 유리, 어두운 획; 원래 크기·반 크기)이 float 함수(`bench-exact.ts`의 `exactGallery`)와 1/4096 안, `bright-tones`의 gallery 다섯(수채화·필름 그레인·질감·바다 물결은 `exactGallery`와 1/4096, 오려내기는 NaN만: 포스터라이즈가 중앙값의 1/16단계 칸을 한 단계로 키움).
      - dimension·graph·live-paint·symbols: 표시(`drawMarks`)의 덮음을 캔버스로, 칠을 float로(path처럼). 글꼴의 윤곽을 못 얻은 글자(기기 글꼴)는 캔버스가 그 글꼴로 쓴 덮음에 색을 float로(text처럼).
      - gradient-mesh: 삼각형을 float로 채우고(`core/gradient-mesh.ts`의 `fillMeshFloats`, 바이트 쪽과 같은 함수에서 반올림만 뺌: Vitest) 같은 경로의 덮음 안만 남긴 뒤 그림처럼 놓음(`placedPicture`).
@@ -470,7 +470,7 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
      - 벤치가 다른 레이어를 줌(`bench-pictures.ts`의 `BENCH_LAYER`·`benchLayerOf`: 8비트 단계의 `clip`, GPU 컨텍스트의 `layer`·`art`). 그래서 instance(그 레이어를 옮기고 돌려 다시 그림)·symbols(세 사본, 하나는 색조와 70 %)·video(Pixels의 프레임)가 둘 다 같이 실패하지 않고 견줍니다. 이 셋의 G3 골든은 오류로 기록되어 있어 **`layers.json`을 다시 기록해야 합니다**(설정이 바뀌어 `stale`; instance·repeat·video는 `OLD_IS_WRONG`이 되어 빠지고 symbols는 새로 들어감).
      - 정확한 값(`exact-layers`): instance 다섯 가지(옮기고 돌림, 뒤집고 기울임, 원근, 9-slice 둘)와 repeat 넷(돌리는 원, 서 있는 원, 격자, 거울; 가운데 일부만 그린 레이어 위)은 `bench-exact-copies.ts`, video 셋은 Pixels와 같은 `bitmapExact`, custom 셋(벤치 값은 모두 하양을 넘김: 날카롭게, 5 × 5 부드럽게 + 오프셋, 0–1을 양쪽으로 넘는 엠보스)은 `bench-exact.ts`. repeat·instance는 투명한 위에 사본을 얹으므로 보이는 값(`shownApart`)으로 견줍니다.
      - 숫자는 아직 재지 않았습니다(이 묶음은 하네스 없이 만듦: 메인 세션의 E2E가 찍음).
-     - 남은 것: gallery의 오려내기 밖 46개 효과를 GPU 패스로(지금은 CPU의 float 다리: 빠르기는 G5, 메모리는 24 MP에서 봄), raw(P2·P7), 판(배선), 0–1 밖에서 이 묶음의 G2(gallery 밖은 `bench-bright.ts`에 넣지 않음). gallery가 `OLD_IS_WRONG`이 되어 G3 골든 `layers.json`의 gallery 둘(원래 크기·반 크기)은 다시 기록할 때 빠집니다(그 전에는 골든 검사가 1단계 넘게 다르다고 말함).
+     - 남은 것: gallery의 24 MP 시간을 이 Mac의 Chrome에서 확인(Dawn으로 잰 값은 §3 "G5 벤치"), raw(P2·P7), 판(배선), 0–1 밖에서 이 묶음의 G2(gallery 밖은 `bench-bright.ts`에 넣지 않음). gallery가 `OLD_IS_WRONG`이 되어 G3 골든 `layers.json`의 gallery 둘(원래 크기·반 크기)은 다시 기록할 때 빠집니다(그 전에는 골든 검사가 1단계 넘게 다르다고 말함).
 9. **P8 무거운 일은 서브 프로세스로**
    - 플랫폼 인터페이스를 둡니다(`ModelRunner`, `PictureDecoder`): 인터페이스는 `@photo/platform`에, desktop 구현은 main이 띄운 프로세스에 일을 넘깁니다.
    - 처음 구현은 desktop의 `utilityProcess`에서 지금의 JS·WASM(ONNX Runtime, LibRaw, libheif)을 그대로 돌립니다. 창과 렌더 워커는 그 일을 기다리느라 멈추지 않고, 그 프로세스가 죽어도 앱은 삽니다.
@@ -514,6 +514,17 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
    - 견주는 것은 보이는 값입니다(`bench-pictures.ts`의 `layerApart`): 색은 옛 캔버스가 지닌 알파 바이트를 곱한 값, 알파는 따로. 옛 결과는 곱한 알파의 캔버스라 알파가 낮은 곳에서 곧은 색을 255 ÷ (2 × 알파) 단계로만 지닙니다(알파 1에서 색은 0이나 255). 곧은 색끼리 견주던 때 perspective-warp(121.6단계)와 svg-filter(116.5)가 알파 1–2/255인 픽셀에서만 실패했습니다(바이트 (255, 255, 0, 1), GPU (239, 192, 124, 1.09)). 캔버스가 지닌 값은 색 바이트 × 알파 바이트를 반올림한 것이라, 바이트로 반올림한 색을 그렇게 지닌 값은 정확한 값과 1단계 안입니다(불투명한 픽셀은 예전과 같이 반 단계).
    - 벤치(`BENCH_ENGINE=gpu`)로 24 MP 시간을 재 `docs/bench/engine-gpu-32bit.json`에 남깁니다. 옛 엔진보다 느리면 안 됩니다(G5).
    - 차이가 1단계를 넘으면 어느 쪽이 맞는지 포토샵의 수식으로 보고, 옛 쪽이 틀렸으면 그 사실과 근거를 이 문서에 적습니다. 기준을 느슨하게 하지 않습니다.
+
+### CPU의 double이 정하는 곳(필터 갤러리에서, 2026-10-25)
+
+f32 패스는 값이 이어지는 곳에서는 float 함수와 1/4096 안이지만, CPU가 double로 정하는 결정이 하나라도 뒤집히면 그 픽셀이 수십 단계 다릅니다(f32 Kuwahara는 픽셀 1000개쯤에서 10단계: 상자의 평균·분산 비교가 double). 기준을 느슨하게 하지 않고 같은 결정을 내리는 길이 넷 있습니다. 앞의 것이 싸므로 그 순서로 고릅니다.
+
+1. **열·행의 표**: 결정이 x만, y만의 함수이거나 그 둘로 나뉘면 CPU가 열마다·행마다 한 번 계산해 `table`로 넘깁니다(`layers/gallery/gpu-tables.ts`, Vitest가 CPU 함수와 비트로 견줌). 번짐의 읽는 자리와 몫(`smearTable`), 직물의 코사인과 반 사인의 부호(`textureTable`), 벽돌·타일의 줄눈(높이가 줄눈까지의 거리에 따라 커지므로 열의 값과 행의 값 중 작은 것 = CPU의 값, `bevelTable`), 포스터라이즈의 단계가 바뀌는 float(`posterizeTable`). 셀의 점(`cellSeeds`)과 열·행의 격자 칸도 표입니다.
+2. **소프트 double**(`render/gpu/f64.ts`): 정수 워드로 한 IEEE double(더하기·빼기·곱하기·나누기·비교·변환, JavaScript와 무작위 100만 개에서 비트로 같음). 24 MP에서 연산 하나에 1.6 ms쯤이라 픽셀마다 몇 개까지만 씁니다: 빛(`gray601_d`), 분산 비교, 확산의 자리(`Math.round(x + j)`: 합이 픽셀의 크기에서 반올림하므로 j만으로는 다를 수 있음), 하양 위 노이즈의 펼침.
+3. **빠른 길과 의심**: 정확한 정수 계산이나 f32로 먼저 하고, 그 값과 CPU 값의 오차 한계 안에 결정의 경계(float의 반올림 중간점, 두 거리의 차)가 있을 때만 소프트 double로 다시 합니다. 붓질 무늬의 번짐은 2⁻⁵⁶ 고정소수(64비트)로 읽어 오차 2⁻³⁷ 아래라 중간점이 2⁻³⁶ 안에 없으면 그 float이고(100만 읽기에 하나쯤 다시; 소프트 double만으로는 24 MP 단계마다 58 ms였음, 빠른 길의 시간은 Chrome 벤치로 잼), 셀의 주인은 f32 거리에서 가까운 둘이 2⁻¹⁸ 안일 때만 다시 셉니다.
+4. **CPU에 남김**(`render/gpu/doubts.ts`): GPU가 같게 할 수 없는 함수(V8의 `Math.hypot`·`Math.sin`)는 f32로 정하고, 경계에 가까운 픽셀만 빨강을 음수로 표시해 목록(원자 카운터, 한 번 읽어 옴)으로 받아 CPU의 그 함수(`halftoneInk`)가 정하고, 마지막 패스가 그 답을 찾아 읽습니다(하프톤의 점·원).
+
+합은 정확하게 합니다: 상자 평균·블러(`render/gpu/exact-box.ts`, 정수 64비트 + 소수 32비트의 합, 몫은 double; `core/box-blur.ts`와 비트로 같음), 그림의 범위(`render/gpu/range.ts`). WGSL에서 안 되는 이름(`move`, `patch`, `from`, `read`)과, 쓰지 않는 입력은 'auto' 레이아웃에서 빠지므로 `_ = load0(p);`로 읽는 것도 여기서 배웠습니다.
 
 ### 옛 엔진이 틀린 곳
 

@@ -14,11 +14,8 @@ import { oilPaint } from './stylize';
 
 type Picture = LevelPicture<Uint8ClampedArray>;
 
-/**
- * Each pixel's nearest cell point (seeds jittered on a grid `cell` pixels
- * apart): its cell (`owner`) and how far it is from the point.
- */
-export function cells(width: number, height: number, cell: number) {
+/** The cell points `cells` places: jittered on a grid `cell` pixels apart, x then y. */
+export function cellSeeds(width: number, height: number, cell: number) {
   const size = Math.max(2, cell);
   const columns = Math.ceil(width / size) + 1;
   const rows = Math.ceil(height / size) + 1;
@@ -30,6 +27,15 @@ export function cells(width: number, height: number, cell: number) {
       seeds[k + 1] = (j + hash(i, j, 2)) * size;
     }
   }
+  return { size, columns, rows, seeds };
+}
+
+/**
+ * Each pixel's nearest cell point (seeds jittered on a grid `cell` pixels
+ * apart): its cell (`owner`) and how far it is from the point.
+ */
+export function cells(width: number, height: number, cell: number) {
+  const { size, columns, rows, seeds } = cellSeeds(width, height, cell);
   const owner = new Int32Array(width * height);
   const distance = new Float32Array(width * height);
   for (let y = 0; y < height; y++) {
