@@ -19,6 +19,7 @@ export const renderEncode: LayerRenderer<typeof encode.props> = (
     png8: props.png8,
     colors: props.colors,
     dither: props.dither,
+    depth: props.depth,
   };
   return input;
 };

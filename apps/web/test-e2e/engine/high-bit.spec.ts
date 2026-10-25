@@ -13,7 +13,7 @@ import {
   readPsdComposite,
   rgbOfHcl,
 } from '@photo/engine/testing';
-import { deepPng } from '@photo/test-assets';
+import { deepPng, pixelPng } from '@photo/test-assets';
 import { expect, stubAgPsd, type TestFile, test } from '../fixtures';
 import {
   addLayer,
@@ -119,8 +119,8 @@ const exposed = (stops: number) => (v: number) =>
  * The photo's saved file read back with our decoders: its bits a sample,
  * and its rows, sRGB-encoded 0–1 (32-bit files are linear).
  */
-async function saved(page: Page) {
-  const file = await exported(page);
+async function saved(page: Page, bits?: 8 | 16 | 32) {
+  const file = await exported(page, { bits });
   const bytes = new Uint8Array(file.bytes);
   const picture =
     file.mimeType === 'image/png'
@@ -229,25 +229,30 @@ test('a 16-bit RAW develops into a 16-bit file, its fine steps kept (G4)', async
   expect(new Set(row).size).toBeGreaterThan(4 * (span * 255 + 1));
 });
 
-/** Saved through the output layer's `depth` (P6 adds it), read back. */
+/** Saved through the output layer's `depth` (P6), read back. */
 const DEEP_OUTPUTS = [
-  { name: '16-bit TIFF', bits: 16, within: 1 / 65535 },
+  { name: '16-bit PNG', type: 'image/png', bits: 16, within: 1 / 65535 },
+  { name: '16-bit TIFF', type: 'image/tiff', bits: 16, within: 1 / 65535 },
   // The floats as the engine has them: only float32's own rounding.
-  { name: '32-bit TIFF', bits: 32, within: 1e-6 },
+  { name: '32-bit TIFF', type: 'image/tiff', bits: 32, within: 1e-6 },
 ] as const;
 
 for (const out of DEEP_OUTPUTS) {
   test(`a 16-bit picture saved as a ${out.name} keeps its levels (G4)`, async ({
     page,
   }, testInfo) => {
-    test.fail(true, 'The 8-bit engine saves TIFF at 8 bits.');
+    test.fail(
+      true,
+      'The 8-bit engine opens the ramp at 8 bits; the file holds those.',
+    );
     await deepRamp(page, FINE);
     await upAndDown(page);
     await addLayer(page, 'layer:encode', {
-      format: 'image/tiff',
+      format: out.type,
       depth: out.bits,
     });
     const file = await saved(page);
+    expect(file.file.mimeType).toBe(out.type);
     expect(file.bits).toBe(out.bits);
     expect(worstOff(file, (x) => FINE(x) / 65535)).toBeLessThanOrEqual(
       out.within,
@@ -255,6 +260,93 @@ for (const out of DEEP_OUTPUTS) {
     expect(sipsBits(file.file, testInfo) ?? out.bits).toBe(out.bits);
   });
 }
+
+/** Every 8-bit level across, four columns each: an 8-bit PNG's. */
+const EIGHT_LEVELS = (x: number) => Math.floor((x * 256) / WIDTH);
+
+/** Opens the 8-bit ramp. Its output layer still makes the file anew. */
+async function eightBitRamp(page: Page) {
+  await start(page);
+  await openImage(page, {
+    name: 'ramp-8.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(WIDTH, HEIGHT, (x) => {
+      const level = EIGHT_LEVELS(x);
+      return [level, level, level];
+    }),
+  });
+}
+
+/**
+ * Every saved sample is the 8-bit level it was: b × 257 of 65535 at 16
+ * bits, the float at 32, up to float32's rounding as our decoders read it.
+ */
+const expectLevels = (file: Awaited<ReturnType<typeof saved>>) =>
+  expect(worstOff(file, (x) => EIGHT_LEVELS(x) / 255)).toBeLessThanOrEqual(
+    1e-6,
+  );
+
+// P6: the files are what the output layer asks for, holding the 8-bit
+// engine's levels now and the 32-bit engine's at P7 (the marks above).
+const AT_DEPTH = [
+  ...DEEP_OUTPUTS.map((out) => ({ ...out, depth: out.bits })),
+  { name: 'TIFF at Auto', type: 'image/tiff', bits: 8, depth: 'auto' },
+  { name: 'PNG at Auto', type: 'image/png', bits: 8, depth: 'auto' },
+  { name: '8-bit TIFF', type: 'image/tiff', bits: 8, depth: 8 },
+] as const;
+
+for (const out of AT_DEPTH) {
+  test(`an 8-bit picture saved as a ${out.name} holds its levels at ${out.bits} bits (P6)`, async ({
+    page,
+  }, testInfo) => {
+    await eightBitRamp(page);
+    await addLayer(page, 'layer:encode', {
+      format: out.type,
+      depth: out.depth,
+    });
+    const file = await saved(page);
+    expect(file.file.mimeType).toBe(out.type);
+    expect(file.bits).toBe(out.bits);
+    expectLevels(file);
+    expect(sipsBits(file.file, testInfo) ?? out.bits).toBe(out.bits);
+  });
+}
+
+test('a PNG asked for 32 bits is 16, the most it holds (P6)', async ({
+  page,
+}) => {
+  await eightBitRamp(page);
+  await addLayer(page, 'layer:encode', { format: 'image/png', depth: 32 });
+  const file = await saved(page);
+  expect(file.file.mimeType).toBe('image/png');
+  expect(file.bits).toBe(16);
+  expectLevels(file);
+});
+
+test('export at 8, 16 or 32 bits: in its format when that holds them, else TIFF (P6)', async ({
+  page,
+}) => {
+  await eightBitRamp(page);
+  // No output layer: saved as the PNG it came from.
+  for (const [bits, type] of [
+    [16, 'image/png'],
+    [32, 'image/tiff'],
+    [8, 'image/png'],
+  ] as const) {
+    const file = await saved(page, bits);
+    expect(file.file.mimeType).toBe(type);
+    expect(file.bits).toBe(bits);
+    expectLevels(file);
+  }
+  // A photo saving a JPEG: made again from its layers, not from the JPEG.
+  await addLayer(page, 'layer:encode', { format: 'image/jpeg', quality: 40 });
+  const deep = await saved(page, 16);
+  expect(deep.file.mimeType).toBe('image/tiff');
+  expect(deep.bits).toBe(16);
+  expectLevels(deep);
+  // What Download saves is still the JPEG.
+  expect((await exported(page)).mimeType).toBe('image/jpeg');
+});
 
 /** Every 8-bit file the app saves, from the output layer's settings. */
 const EIGHT_BIT = [

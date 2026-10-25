@@ -15,7 +15,7 @@ export function readTools(deps: PhotoAccess): Tool[] {
       name: 'list_photos',
       title: 'Look at the open photos',
       description:
-        'The open photos in order: id, file name, size in pixels, how many steps each has, which one the person is editing, and whether it holds changes proposed and not accepted yet. Start here.',
+        'The open photos in order: id, file name, size in pixels, step count, which one the person is editing, and whether it has proposals not yet accepted. Start here.',
       scope: 'read',
       readOnly: true,
       input: z.object({}).describe('Nothing.'),

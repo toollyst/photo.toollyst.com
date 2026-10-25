@@ -116,6 +116,7 @@ export {
   documentAssets,
   stepAssets,
 } from './bake';
+export { bitsRender } from './bits-render';
 export { blendSteps, blendValue, MAX_BLEND_STEPS } from './blend';
 export {
   BODY_DEFAULTS,

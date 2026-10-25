@@ -1,5 +1,5 @@
 import { chunkBytes } from './apng';
-import { deflate } from './deflate';
+import { type Deflate, deflate } from './deflate';
 import { type FloatPicture, isOpaque, sample16 } from './float-picture';
 import { iccpChunk } from './icc-embed';
 
@@ -11,7 +11,8 @@ import { iccpChunk } from './icc-embed';
  * are sRGB's, which is what a PNG without one means). Every row is filtered
  * with Paeth, which suits photos and smooth art best of PNG's five, then
  * the whole deflated (zlib) into IDAT chunks of at most 1 MB. Pure but for
- * the platform's CompressionStream.
+ * the platform's CompressionStream, here or where `pack` runs it (the
+ * render worker's file workers).
  */
 
 export type Png16Options = {
@@ -60,10 +61,11 @@ function filteredRows(picture: FloatPicture, channels: number): Uint8Array {
   return out;
 }
 
-/** The float picture as a 16-bit PNG. */
+/** The float picture as a 16-bit PNG, its one zlib stream made by `pack`. */
 export async function encodePng16(
   picture: FloatPicture,
   options: Png16Options = {},
+  pack: Deflate = deflate,
 ): Promise<Uint8Array> {
   const { width, height } = picture;
   const channels = isOpaque(picture) ? 3 : 4;
@@ -73,7 +75,7 @@ export async function encodePng16(
   view.setUint32(4, height);
   // 16 bits a sample, color type 2 (RGB) or 6 (RGBA); deflate, filters, no interlace.
   header.set([16, channels === 4 ? 6 : 2, 0, 0, 0], 8);
-  const compressed = await deflate(filteredRows(picture, channels));
+  const compressed = await pack(filteredRows(picture, channels));
   const parts: Uint8Array[] = [
     Uint8Array.from(SIGNATURE),
     chunkBytes('IHDR', header),

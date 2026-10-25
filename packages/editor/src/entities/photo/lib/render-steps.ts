@@ -104,6 +104,27 @@ export type RenderedFile = {
   note?: string;
 };
 
+/** Every file a render made: each artboard's (or split tile's) on its own, or the one file. */
+const filesOf = (made: OutputReport | null, source: Blob): RenderedFile[] => {
+  const note = made?.note ? { note: made.note } : {};
+  return made?.tiles.length
+    ? made.tiles.map(({ blob, width, height, name }) => ({
+        blob,
+        width,
+        height,
+        ...(name ? { name } : {}),
+        ...note,
+      }))
+    : [
+        {
+          blob: fileOf(made, source),
+          width: made?.width ?? 0,
+          height: made?.height ?? 0,
+          ...note,
+        },
+      ];
+};
+
 /**
  * Runs layers as `renderSteps` does and returns every file they make:
  * each artboard's (or split tile's) on its own, or the one file, with
@@ -118,25 +139,7 @@ export const renderStepsFiles = (
     key,
     source,
     () => jobsOfSteps(key, steps),
-    (made): RenderedFile[] => {
-      const note = made?.note ? { note: made.note } : {};
-      return made?.tiles.length
-        ? made.tiles.map(({ blob, width, height, name }) => ({
-            blob,
-            width,
-            height,
-            ...(name ? { name } : {}),
-            ...note,
-          }))
-        : [
-            {
-              blob: fileOf(made, source),
-              width: made?.width ?? 0,
-              height: made?.height ?? 0,
-              ...note,
-            },
-          ];
-    },
+    (made) => filesOf(made, source),
   );
 
 /**
@@ -199,4 +202,24 @@ export async function documentPixels(
   } finally {
     small.close();
   }
+}
+
+/**
+ * Runs a whole document as `renderDocument` does and returns every file
+ * it makes, as `renderStepsFiles` does.
+ */
+export async function renderDocumentFiles(
+  key: string,
+  source: Blob,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+): Promise<RenderedFile[]> {
+  for (const id of stepRefs(document.steps)) {
+    await usePhotoStore.getState().computePhoto(id);
+  }
+  return queued(
+    key,
+    source,
+    () => jobsOf(document),
+    (made) => filesOf(made, source),
+  );
 }

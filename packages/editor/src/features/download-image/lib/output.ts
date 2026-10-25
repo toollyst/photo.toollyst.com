@@ -1,6 +1,12 @@
-import { animationOf, artboardsOf, timelineOf } from '@photo/doc';
+import { animationOf, artboardsOf, bitsRender, timelineOf } from '@photo/doc';
 import { pdfxFor, renderEngine, withDensity } from '@photo/engine';
-import { outputOf, projectFile, usePhotoStore } from '../../../entities/photo';
+import {
+  outputOf,
+  type Photo,
+  projectFile,
+  renderDocumentFiles,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { loadKeywordList } from '../../../entities/work';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
@@ -16,7 +22,12 @@ import { cmykFile, cmykPdfFile } from './cmyk';
 import { compFiles } from './comps';
 import { dataSetFiles } from './data-sets';
 import { psdFile } from './psd';
-import { type ImageFormat, madeFileFor, type SaveFor } from './save-for';
+import {
+  bitsSettingsFor,
+  type ImageFormat,
+  madeFileFor,
+  type SaveFor,
+} from './save-for';
 import { sliceFiles } from './slices';
 import { swatchFile } from './swatches';
 import { pieceFileName, tileFileName } from './tiles';
@@ -30,6 +41,19 @@ async function withResolution(blob: Blob, ppi: number | undefined) {
   }
   const bytes = new Uint8Array(await blob.arrayBuffer());
   return new Blob([withDensity(bytes, blob.type, ppi)], { type: blob.type });
+}
+
+/**
+ * Puts what the person said about the photo in a file (XMP), as Lightroom
+ * does, and its resolution, as Photoshop's Image Size.
+ */
+async function finisherOf(photo: Photo) {
+  const keywordList = await loadKeywordList();
+  return async (blob: Blob) =>
+    withResolution(
+      await withInfo(blob, photo.info, keywordList),
+      photo.layout?.ppi,
+    );
 }
 
 /**
@@ -88,6 +112,71 @@ async function vectorFileOf(
   return { blob, name: `${base}.zip` };
 }
 
+/** Bits a sample an image file can be asked for. */
+export type FileBits = 8 | 16 | 32;
+
+let bitsRuns = 0;
+
+/**
+ * The photo's image at `bits` a sample, made again from its layers (doc's
+ * `bitsRender`): its own file in its format when that holds them, else
+ * TIFF; its artboards' or split's files as a ZIP, at full size as
+ * Download saves them. Not a video, an animation or a PDF: those are
+ * not images of a bit depth.
+ */
+async function filesAtBits(
+  latest: NonNullable<Awaited<ReturnType<typeof latestResults>>>,
+  saveFor: SaveFor,
+  bits: FileBits,
+  finished: (blob: Blob) => Promise<Blob>,
+): Promise<{ blob: Blob; name: string }> {
+  const { photo, results } = latest;
+  const not = timelineOf(photo)
+    ? 'its video'
+    : animationOf(photo)
+      ? 'its animation'
+      : results?.document
+        ? 'a PDF'
+        : null;
+  if (not) {
+    throw new Error(`This photo saves ${not}; bits is for image files.`);
+  }
+  const pieces = Boolean(results?.tiles?.length);
+  const { own, resize } = bitsSettingsFor(photo, pieces ? 'original' : saveFor);
+  bitsRuns += 1;
+  const files = await renderDocumentFiles(
+    `bits:${bitsRuns}`,
+    photo.source.blob,
+    bitsRender(photo, bits, {
+      own,
+      sourceType: photo.source.blob.type,
+      ...(resize ? { resize } : {}),
+    }),
+  );
+  const base = stripExtension(photo.name);
+  const named = (index: number) =>
+    pieces
+      ? pieceFileName(
+          base,
+          index,
+          extensionFor(files[index].blob.type),
+          files[index].name,
+        )
+      : `${base}-output.${extensionFor(files[index].blob.type)}`;
+  if (files.length === 1) {
+    return { blob: await finished(files[0].blob), name: named(0) };
+  }
+  const blob = await createZip(
+    await Promise.all(
+      files.map(async (file, index) => ({
+        name: named(index),
+        blob: await finished(file.blob),
+      })),
+    ),
+  );
+  return { blob, name: `${base}.zip` };
+}
+
 /** Saves the photo as an SVG file, or a ZIP of one per artboard. */
 export async function downloadSvg(photoId: string) {
   const { blob, name } = await holdingLeave('export', () =>
@@ -111,11 +200,12 @@ export async function downloadSvg(photoId: string) {
  * CMYK TIFF separated for its color settings' press, with `pdfx` the
  * vector PDF as PDF/X-4 for that press (Illustrator's preset), with
  * `pdfx1a` the image flattened and separated as PDF/X-1a; with an image type
- * (`image/png`…) the image in that format. For an agent that asks for the
- * result, and the export sheet. `smaller` says why the file came out
- * smaller than asked, when it did (a size limit that shrank it, a PDF/X
- * page past 200 inches, a video larger than the encoder makes): the caller
- * tells the person and the agent, never in silence.
+ * (`image/png`…) the image in that format. With `bits` (no `format`),
+ * its image files at that many bits a sample (`filesAtBits`). For an agent
+ * that asks for the result, and the export sheet. `smaller` says why the
+ * file came out smaller than asked, when it did (a size limit that shrank
+ * it, a PDF/X page past 200 inches, a video larger than the encoder
+ * makes): the caller tells the person and the agent, never in silence.
  */
 export async function exportedFile(
   photoId: string,
@@ -137,12 +227,16 @@ export async function exportedFile(
     | 'pdfx1a'
     | ImageFormat
     | null = null,
+  bits?: FileBits,
 ): Promise<{
   blob: Blob;
   name: string;
   missing?: string[];
   smaller?: Smaller;
 }> {
+  if (bits !== undefined && format) {
+    throw new Error('bits is for the image file: leave format null.');
+  }
   if (format === 'svg' || format === 'pdf' || format === 'pdfx') {
     const file = await vectorFileOf(photoId, format);
     const smaller = format === 'pdfx' ? pdfxSmallerOf(photoId) : undefined;
@@ -165,6 +259,9 @@ export async function exportedFile(
   }
   const latest = await latestResults(photoId);
   if (!latest) throw new Error('This photo is not open.');
+  if (bits !== undefined) {
+    return filesAtBits(latest, saveFor, bits, await finisherOf(latest.photo));
+  }
   // A photo with a video timeline saves its video, and one with frames its
   // animation, as Photoshop's does.
   if (!format && timelineOf(latest.photo)) return timelineFile(photoId);
@@ -203,14 +300,7 @@ export async function exportedFile(
       ...said,
     };
   }
-  // What the person said about it goes in each file (XMP), as Lightroom
-  // does, and its resolution, as Photoshop's Image Size.
-  const keywordList = await loadKeywordList();
-  const finished = async (blob: Blob) =>
-    withResolution(
-      await withInfo(blob, latest.photo.info, keywordList),
-      latest.photo.layout?.ppi,
-    );
+  const finished = await finisherOf(latest.photo);
   const tiles = latest.results?.tiles ?? [];
   // One artboard is the file on its own.
   if (tiles.length === 1) {

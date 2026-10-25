@@ -52,6 +52,7 @@ export {
   type LayerRun,
   type RenderedFile,
   renderDocument,
+  renderDocumentFiles,
   renderSteps,
   renderStepsFiles,
 } from './lib/render-steps';

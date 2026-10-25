@@ -146,11 +146,13 @@ export const exportForAgent: RenderDeps['exportFile'] = async (
   photoId,
   saveFor,
   format,
+  bits,
 ) => {
   const { blob, name, missing, smaller } = await exportedFile(
     photoId,
     saveFor,
     format,
+    bits,
   );
   return {
     name,

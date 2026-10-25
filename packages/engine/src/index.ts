@@ -776,6 +776,13 @@ export {
   type SplitSettings,
 } from './layers/define';
 export {
+  DEFAULT_OUTPUT,
+  mostBitsOf,
+  type OutputDepth,
+  outputBitsOf,
+  outputTypeOf,
+} from './layers/encode/spec';
+export {
   CULL_SIDE,
   type CullReading,
   cullReading,

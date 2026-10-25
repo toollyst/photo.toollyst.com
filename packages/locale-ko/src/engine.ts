@@ -1555,6 +1555,12 @@ export const engine: Messages = {
   'JPEG has no transparency, so transparent areas get this color.':
     'JPEG에는 투명도가 없어서 투명한 부분은 이 색으로 채워집니다.',
   'PNG-8': 'PNG-8',
+  'Bit depth': '비트 수',
+  'Bits a color sample. Auto keeps the original’s. PNG holds 8 or 16, TIFF 8, 16 or 32 (floating point, nothing cut), other formats 8.':
+    '색 샘플 하나의 비트 수입니다. 자동은 원본을 따릅니다. PNG는 8·16, TIFF는 8·16·32(부동소수점, 잘리지 않음), 다른 형식은 8입니다.',
+  '8 bits': '8비트',
+  '16 bits': '16비트',
+  '32 bits': '32비트',
   Colors: '색 수',
   'At most 256 colors: smaller for flat art, logos and icons.':
     '최대 256색입니다. 단색 그림, 로고, 아이콘이 더 작아집니다.',

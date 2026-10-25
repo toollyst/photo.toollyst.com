@@ -263,9 +263,12 @@ export async function exported(
     photoId = null,
     saveFor = 'original',
     format = null,
+    bits,
   }: {
     photoId?: string | null;
     saveFor?: 'original' | 'instagram' | 'small';
+    /** The image at this many bits a sample. */
+    bits?: 8 | 16 | 32;
     format?:
       | 'svg'
       | 'pdf'
@@ -287,7 +290,7 @@ export async function exported(
   const result = await callTool(
     page,
     'export',
-    { photoId, saveFor, format },
+    { photoId, saveFor, format, ...(bits ? { bits } : {}) },
     'ask',
   );
   if (result.isError) throw new Error(`export failed: ${result.text}`);

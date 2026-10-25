@@ -333,4 +333,6 @@ export type OutputSettings = {
   colors?: number;
   /** GIF and PNG-8: mix palette colors for shades the palette lacks. */
   dither?: boolean;
+  /** Bits a sample (PNG 8–16, TIFF 8–32); `auto` (the source's) when not given. */
+  depth?: 'auto' | 8 | 16 | 32;
 };

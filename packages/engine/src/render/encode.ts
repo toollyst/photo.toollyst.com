@@ -1,22 +1,14 @@
+import { type DeepFile, deepFileOf, encodeDeepFile } from '../codecs/deep-file';
+import { floatsOfBytes } from '../codecs/float-picture';
 import { encodeGif } from '../codecs/gif';
 import { encodePng8 } from '../codecs/png8';
 import { encodeTiff } from '../codecs/tiff';
 import type { OutputSettings } from '../core/types';
+import { outputBitsOf, outputTypeOf } from '../layers/encode/spec';
 import { createCanvas } from './canvas';
 import { thumbnailSizeOf } from './copy-sizes';
 import { deflateOnFiles } from './files';
 
-/**
- * Formats "Same as original" keeps. Not GIF: an edited photo in 256 colors
- * is a loss to choose (a GIF source saves as PNG).
- */
-const ENCODABLE = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/avif',
-  'image/tiff',
-];
 const LOSSY = ['image/jpeg', 'image/webp', 'image/avif'];
 const SEARCH_STEPS = 7;
 const SHRINK_ATTEMPTS = 6;
@@ -34,13 +26,7 @@ const LABELS: Record<string, string> = {
   'image/gif': 'GIF',
 };
 
-export const DEFAULT_OUTPUT: OutputSettings = {
-  format: 'keep',
-  quality: 92,
-  targetKB: 0,
-  shrink: false,
-  matte: '#ffffff',
-};
+export { DEFAULT_OUTPUT } from '../layers/encode/spec';
 
 export type Encoded = {
   blob: Blob;
@@ -71,16 +57,18 @@ function draw(
 type Indexing = Pick<OutputSettings, 'png8' | 'colors' | 'dither'>;
 
 /**
- * The canvas as a file: TIFF, GIF and PNG-8 by our own writers, the rest
- * as the browser encodes them.
+ * The canvas as a file: TIFF, GIF, PNG-8 and the 16- and 32-bit files
+ * (`deep`) by our own writers, the rest as the browser encodes them.
  */
 async function toBlob(
   canvas: OffscreenCanvas,
   type: string,
   quality: number,
   indexing: Indexing = {},
+  deep: DeepFile | null = null,
 ): Promise<Blob> {
   const ours =
+    deep ||
     type === 'image/tiff' ||
     type === 'image/gif' ||
     (type === 'image/png' && indexing.png8);
@@ -88,6 +76,13 @@ async function toBlob(
   if (context) {
     const { width, height } = canvas;
     const { data } = context.getImageData(0, 0, width, height);
+    if (deep) {
+      // The 8-bit engine's bytes / 255 until the 32-bit engine hands its
+      // floats over; deflated by the file workers, strips at once.
+      const picture = { width, height, data: floatsOfBytes(data) };
+      const file = await encodeDeepFile(picture, deep, deflateOnFiles);
+      return new Blob([file as BlobPart], { type });
+    }
     const palette = {
       colors: indexing.colors ?? 256,
       dither: indexing.dither ?? false,
@@ -115,15 +110,16 @@ export async function encodeBitmap(
   settings: OutputSettings,
   sourceType: string,
 ): Promise<Encoded> {
-  const type =
-    settings.format !== 'keep'
-      ? settings.format
-      : ENCODABLE.includes(sourceType)
-        ? sourceType
-        : 'image/png';
-  const result = await encodeAs(bitmap, settings, type);
+  const type = outputTypeOf(settings.format, sourceType);
+  const { bits, cut } = outputBitsOf(type, settings.depth, settings.png8);
+  const result = await encodeAs(bitmap, settings, type, deepFileOf(type, bits));
   if (result.blob.type !== type) {
     result.note = `This browser can’t save ${LABELS[type] ?? type}, so the output is ${LABELS[result.blob.type] ?? result.blob.type}.`;
+  } else if (cut && type === 'image/png') {
+    // Only PNG, whose depth is offered: it holds 16 bits, PNG-8 8. The
+    // other files are 8 bits whatever the hidden depth says.
+    const name = settings.png8 ? 'PNG-8' : 'PNG';
+    result.note = `${name} holds at most ${bits} bits a sample, so the output is ${bits}-bit.`;
   }
   return result;
 }
@@ -162,13 +158,14 @@ async function encodeAs(
   bitmap: ImageBitmap,
   settings: OutputSettings,
   type: string,
+  deep: DeepFile | null,
 ): Promise<Encoded> {
   // Decimal KB: fits forms and file browsers that count either way.
   const target = settings.targetKB * 1000;
   if (!target) {
     const canvas = draw(bitmap, 1, type, settings.matte);
     return {
-      blob: await toBlob(canvas, type, settings.quality, settings),
+      blob: await toBlob(canvas, type, settings.quality, settings, deep),
       width: canvas.width,
       height: canvas.height,
     };
@@ -186,7 +183,7 @@ async function encodeAs(
   for (let attempt = 0; attempt < SHRINK_ATTEMPTS; attempt++) {
     const canvas = draw(bitmap, scale, type, settings.matte);
     at = async (quality) => ({
-      blob: await toBlob(canvas, type, quality, settings),
+      blob: await toBlob(canvas, type, quality, settings, deep),
       width: canvas.width,
       height: canvas.height,
     });

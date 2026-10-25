@@ -12,7 +12,7 @@
  */
 
 import { inkToRgb } from '../color/separation';
-import { deflate, inflateAtMost } from './deflate';
+import { type Deflate, deflate, inflateAtMost } from './deflate';
 import {
   type FloatPicture,
   type FloatTransfer,
@@ -476,11 +476,13 @@ function deepRows(
  * A TIFF of the float picture at 16 or 32 bits a sample, as Photoshop
  * saves a 16 or 32 Bits/Channel document: RGB, or RGBA (unassociated
  * alpha) when any pixel is see-through; Deflate with the horizontal
- * predictor (16) or the floating-point one (32), or not compressed.
+ * predictor (16) or the floating-point one (32), or not compressed. Each
+ * strip is deflated by `pack`: here, or on other threads, strips at once.
  */
 export async function encodeDeepTiff(
   picture: FloatPicture,
   options: DeepTiffOptions,
+  pack: Deflate = deflate,
 ): Promise<Uint8Array> {
   const { width, height } = picture;
   const { bits, compression = 'deflate', dpi = 72 } = options;
@@ -498,7 +500,7 @@ export async function encodeDeepTiff(
   for (let top = 0; top < height; top += rowsPerStrip) {
     const rows = Math.min(rowsPerStrip, height - top);
     const raw = deepRows(picture, floats, samples, bits, deflated, top, rows);
-    strips.push(deflated ? deflate(raw) : Promise.resolve(raw));
+    strips.push(deflated ? pack(raw) : Promise.resolve(raw));
   }
   return tiffFile(
     {
