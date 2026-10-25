@@ -1,6 +1,7 @@
 import { fitSide } from '../copy-sizes';
 import { scaledPicture } from './copies';
-import { BUFFER } from './flags';
+import { isSoftwareDevice } from './device';
+import { BUFFER, MAP_READ, TEXTURE } from './flags';
 import { closePicture, type Picture } from './picture';
 import { WGSL_DITHER } from './readout';
 
@@ -59,10 +60,13 @@ type Screen = {
   canvas: OffscreenCanvas;
   context: GPUCanvasContext;
   hdr: boolean | null;
-  pipelines: Map<GPUTextureFormat, GPURenderPipeline>;
 };
 
 const screens = new WeakMap<GPUDevice, Screen>();
+const pipelines = new WeakMap<
+  GPUDevice,
+  Map<GPUTextureFormat, GPURenderPipeline>
+>();
 
 const formatOf = (hdr: boolean): GPUTextureFormat =>
   hdr ? 'rgba16float' : 'rgba8unorm';
@@ -73,14 +77,19 @@ function screenOf(device: GPUDevice): Screen {
   const canvas = new OffscreenCanvas(1, 1);
   const context = canvas.getContext('webgpu') as GPUCanvasContext | null;
   if (!context) throw new Error('WebGPU can’t draw frames here.');
-  const screen: Screen = { canvas, context, hdr: null, pipelines: new Map() };
+  const screen: Screen = { canvas, context, hdr: null };
   screens.set(device, screen);
   return screen;
 }
 
-function pipelineOf(device: GPUDevice, screen: Screen, hdr: boolean) {
+function pipelineOf(device: GPUDevice, hdr: boolean) {
   const format = formatOf(hdr);
-  let pipeline = screen.pipelines.get(format);
+  let made = pipelines.get(device);
+  if (!made) {
+    made = new Map();
+    pipelines.set(device, made);
+  }
+  let pipeline = made.get(format);
   if (!pipeline) {
     const module = device.createShaderModule({
       label: 'screen frame',
@@ -93,15 +102,72 @@ function pipelineOf(device: GPUDevice, screen: Screen, hdr: boolean) {
       fragment: { module, entryPoint: 'shade', targets: [{ format }] },
       primitive: { topology: 'triangle-list' },
     });
-    screen.pipelines.set(format, pipeline);
+    made.set(format, pipeline);
   }
   return pipeline;
+}
+
+/** The frame pass: `shown` drawn into `target`, clipped and dithered for SDR; its uniform, to destroy once submitted. */
+function drawFrame(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  target: GPUTextureView,
+  shown: Picture,
+  hdr: boolean,
+): GPUBuffer {
+  const pipeline = pipelineOf(device, hdr);
+  const uniform = device.createBuffer({
+    size: 16,
+    usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+  });
+  device.queue.writeBuffer(uniform, 0, new Uint32Array([hdr ? 1 : 0, 0, 0, 0]));
+  const pass = encoder.beginRenderPass({
+    colorAttachments: [
+      {
+        view: target,
+        clearValue: { r: 0, g: 0, b: 0, a: 0 },
+        loadOp: 'clear',
+        storeOp: 'store',
+      },
+    ],
+  });
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(
+    0,
+    device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: shown.texture.createView() },
+        { binding: 1, resource: { buffer: uniform } },
+      ],
+    }),
+  );
+  pass.draw(3);
+  pass.end();
+  return uniform;
 }
 
 /**
  * The picture as a frame for the screen, shrunk to `maxSide` on its long
  * side when larger (0: as it is). The caller owns (and closes) the
- * bitmap; `picture` is left to it.
+ * bitmap; `picture` is left to it. Handed over from the screen's canvas
+ * (`screenFrameOf`), but on the software adapter, whose WebGPU canvas
+ * loses the device (`readFrame`).
+ */
+export function screenFrame(
+  device: GPUDevice,
+  picture: Picture,
+  maxSide = 0,
+  hdr = SCREEN_HDR,
+): Promise<ImageBitmap> {
+  return isSoftwareDevice(device)
+    ? readFrame(device, picture, maxSide)
+    : Promise.resolve(screenFrameOf(device, picture, maxSide, hdr));
+}
+
+/**
+ * The frame drawn into the screen's canvas and handed over, never read
+ * back: for a device whose canvas presents (`screenFrame` chooses).
  */
 export function screenFrameOf(
   device: GPUDevice,
@@ -126,38 +192,80 @@ export function screenFrameOf(
     });
     screen.hdr = hdr;
   }
-  const pipeline = pipelineOf(device, screen, hdr);
-  const uniform = device.createBuffer({
-    size: 16,
-    usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
-  });
-  device.queue.writeBuffer(uniform, 0, new Uint32Array([hdr ? 1 : 0, 0, 0, 0]));
   const encoder = device.createCommandEncoder({ label: 'screen frame' });
-  const pass = encoder.beginRenderPass({
-    colorAttachments: [
-      {
-        view: context.getCurrentTexture().createView(),
-        clearValue: { r: 0, g: 0, b: 0, a: 0 },
-        loadOp: 'clear',
-        storeOp: 'store',
-      },
-    ],
-  });
-  pass.setPipeline(pipeline);
-  pass.setBindGroup(
-    0,
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: shown.texture.createView() },
-        { binding: 1, resource: { buffer: uniform } },
-      ],
-    }),
+  const uniform = drawFrame(
+    device,
+    encoder,
+    context.getCurrentTexture().createView(),
+    shown,
+    hdr,
   );
-  pass.draw(3);
-  pass.end();
   device.queue.submit([encoder.finish()]);
   uniform.destroy();
   if (shrunk) closePicture(device, shown);
   return canvas.transferToImageBitmap();
+}
+
+/**
+ * The frame pass drawn into a texture of its own and read back, for the
+ * software adapter (SwiftShader): it computes on the CPU, so reading back
+ * costs what the canvas would, and its WebGPU canvas loses the device
+ * (Chromium: "A valid external Instance reference no longer exists").
+ * The canvas's frame exactly: its premultiplied, dithered levels, given
+ * to the bitmap straight, which premultiplies them back to those levels
+ * (a level each way rounds within half a level of the same).
+ */
+async function readFrame(
+  device: GPUDevice,
+  picture: Picture,
+  maxSide: number,
+): Promise<ImageBitmap> {
+  const size = fitSide(picture, maxSide);
+  const shrunk = size.width !== picture.width || size.height !== picture.height;
+  const shown = shrunk ? scaledPicture(device, picture, size) : picture;
+  const { width, height } = size;
+  const target = device.createTexture({
+    label: 'screen frame',
+    size: { width, height },
+    format: formatOf(false),
+    usage: TEXTURE.RENDER_ATTACHMENT | TEXTURE.COPY_SRC,
+  });
+  // A copy's rows are whole multiples of 256 bytes.
+  const stride = Math.ceil((width * 4) / 256) * 256;
+  const buffer = device.createBuffer({
+    size: stride * height,
+    usage: BUFFER.MAP_READ | BUFFER.COPY_DST,
+  });
+  const encoder = device.createCommandEncoder({ label: 'screen frame' });
+  const uniform = drawFrame(device, encoder, target.createView(), shown, false);
+  encoder.copyTextureToBuffer(
+    { texture: target },
+    { buffer, bytesPerRow: stride, rowsPerImage: height },
+    { width, height },
+  );
+  device.queue.submit([encoder.finish()]);
+  uniform.destroy();
+  target.destroy();
+  if (shrunk) closePicture(device, shown);
+  try {
+    await buffer.mapAsync(MAP_READ);
+    const rows = new Uint8Array(buffer.getMappedRange());
+    const straight = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const from = y * stride + x * 4;
+        const to = (y * width + x) * 4;
+        const a = rows[from + 3];
+        straight[to + 3] = a;
+        if (!a) continue;
+        for (let c = 0; c < 3; c++) {
+          straight[to + c] = Math.round((rows[from + c] * 255) / a);
+        }
+      }
+    }
+    buffer.unmap();
+    return await createImageBitmap(new ImageData(straight, width, height));
+  } finally {
+    buffer.destroy();
+  }
 }

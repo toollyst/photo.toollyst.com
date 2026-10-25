@@ -1,5 +1,5 @@
 import { gpuDevice } from './gpu/device';
-import { screenFrameOf } from './gpu/screen';
+import { screenFrame } from './gpu/screen';
 import { pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
 import { sourceOf } from './sources';
@@ -50,7 +50,8 @@ export async function frameOf(
 /**
  * A frame to hand to the main thread, shrunk to `maxSide` on its long side
  * if it is larger: drawn by the GPU onto the screen's canvas and handed
- * over, never read back (`screenFrameOf`).
+ * over, never read back (`screenFrame`; read back on the software
+ * adapter, whose canvas loses the device).
  */
 export async function copyOf(
   surface: Surface,
@@ -58,5 +59,5 @@ export async function copyOf(
 ): Promise<ImageBitmap> {
   const device = await gpuDevice();
   onDevice(surface, device);
-  return screenFrameOf(device, pictureOf(surface), maxSide);
+  return screenFrame(device, pictureOf(surface), maxSide);
 }

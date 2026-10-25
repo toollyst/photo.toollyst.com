@@ -38,7 +38,7 @@ import {
   floatPictureOf,
   measuredFloatsOf,
 } from './gpu/readout';
-import { screenFrameOf } from './gpu/screen';
+import { screenFrame } from './gpu/screen';
 
 /*
  * Worker only. The GPU parts a picture leaves the engine's steps by,
@@ -326,7 +326,7 @@ export async function parityFrame(
   const out: Record<string, number> = {};
   const side = Math.round(Math.max(width, height) * 0.4);
   await eachPicture(width, height, async (name, picture, floats, bitmap) => {
-    const frame = screenFrameOf(device, picture);
+    const frame = await screenFrame(device, picture);
     const held = await premultipliedOf(device, frame);
     frame.close();
     out[`gpu frame ${name}`] = levelsApart(held, shownOnScreen(floats));
@@ -341,7 +341,7 @@ export async function parityFrame(
       device,
       scaledPicture(device, picture, to),
     );
-    const sideFrame = screenFrameOf(device, picture, side);
+    const sideFrame = await screenFrame(device, picture, side);
     out[`frame size ${name}`] =
       sideFrame.width === to.width && sideFrame.height === to.height ? 1 : 0;
     out[`gpu frame at side ${name}`] = levelsApart(
@@ -357,7 +357,7 @@ export async function parityFrame(
     old.close();
     const bright = brightened(floats);
     const brightPicture = pictureOfFloats(device, width, height, bright);
-    const brightFrame = screenFrameOf(device, brightPicture);
+    const brightFrame = await screenFrame(device, brightPicture);
     out[`gpu frame past white ${name}`] = levelsApart(
       await premultipliedOf(device, brightFrame),
       shownOnScreen(bright),

@@ -21,6 +21,11 @@ let device: Promise<GPUDevice> | null = null;
 const lostListeners = new Set<(lost: GPUDevice) => void>();
 /** Devices lost: anything still holding their textures holds nothing. */
 const lostDevices = new WeakSet<GPUDevice>();
+/** Devices on the software adapter (SwiftShader), which computes on the CPU. */
+const softwareDevices = new WeakSet<GPUDevice>();
+
+/** Whether `of` is on the software adapter (`isSoftware`). */
+export const isSoftwareDevice = (of: GPUDevice) => softwareDevices.has(of);
 
 /** Why the engine runs slower than it could (the software adapter); told once. */
 export type DeviceNotice = 'software';
@@ -148,9 +153,12 @@ async function open(): Promise<GPUDevice> {
       maxTextureDimension2D: limits.maxTextureDimension2D,
     },
   });
-  if (isSoftware(adapter) && !noticed) {
-    noticed = true;
-    noticeListener?.('software');
+  if (isSoftware(adapter)) {
+    softwareDevices.add(opened);
+    if (!noticed) {
+      noticed = true;
+      noticeListener?.('software');
+    }
   }
   // A pass the GPU refused (a shader or binding error) would otherwise
   // leave its picture blank without a word.

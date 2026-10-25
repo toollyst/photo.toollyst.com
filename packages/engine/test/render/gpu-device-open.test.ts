@@ -58,12 +58,17 @@ describe('opening the GPU device', () => {
           options?.forceFallbackAdapter ? software : null,
       },
     });
-    const { gpuDevice, onDeviceNotice } = await import(
-      '../../src/render/gpu/device'
-    );
+    const { deviceWasLost, gpuDevice, isSoftwareDevice, onDeviceNotice } =
+      await import('../../src/render/gpu/device');
     const notices: string[] = [];
     onDeviceNotice((notice) => notices.push(notice));
-    expect(await gpuDevice()).toBe(software.device);
+    const opened = await gpuDevice();
+    expect(opened).toBe(software.device);
+    expect(isSoftwareDevice(opened as GPUDevice)).toBe(true);
+    expect(notices).toEqual(['software']);
+    // Lost and opened again on the software adapter: not said again.
+    deviceWasLost(opened as GPUDevice);
+    await gpuDevice();
     expect(notices).toEqual(['software']);
   });
 
