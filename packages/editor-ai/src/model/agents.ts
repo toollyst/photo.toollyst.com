@@ -1,7 +1,9 @@
 import type {
+  Caller,
   DirectorConnection,
   JsonRpcMessage,
   JsonRpcNotification,
+  ToolContext,
 } from '@photo/director-mcp';
 import type { AgentEndpoint, AgentHost, PairedAgent } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
@@ -75,6 +77,29 @@ async function refresh(host: AgentHost) {
 
 /** Said once: the port was taken when this app started. */
 let warnedTaken = false;
+
+/** The callers that are paired agents (not this page's own). */
+const agentCallers = new WeakSet<Caller>();
+
+/** Marks a caller as the paired agent its client id names. */
+export function agentCaller(caller: Caller): Caller {
+  agentCallers.add(caller);
+  return caller;
+}
+
+/**
+ * Whether the caller is told where photos were taken (RT-172): a paired
+ * agent as the person set it in Settings › AI now, so a change applies
+ * from its next call (one no longer paired is not); this page's own
+ * callers are.
+ */
+export function sharesLocation({ caller }: ToolContext): boolean {
+  if (!agentCallers.has(caller)) return true;
+  const agent = useAgents
+    .getState()
+    .agents.find((each) => each.id === caller.client.id);
+  return agent?.shareLocation ?? false;
+}
 
 /** The agent as the host says now, asking it rather than the last answer. */
 export async function currentAgent(id: string) {
