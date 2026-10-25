@@ -504,17 +504,28 @@ export class PdfVectors {
       : `${this.resources.name('XObject', this.form(drawn, pageBounds(image)))} Do`;
     const pagesId = this.file.reserve();
     const pageIds = pages.map((rect) => {
-      const scale = photoPageScale(rect.width, rect.height, this.ppi);
-      const width = rect.width * scale;
-      const height = rect.height * scale;
-      // Picture pixels, y down, onto the page's points, y up, with the
+      const scale = photoPageScale(
+        rect.width,
+        rect.height,
+        this.ppi,
+        !!this.file.pdfx,
+      );
+      // A page past 200 inches counts in a larger unit, so it keeps its size.
+      const { unit, entry } = this.file.pageSpace(
+        rect.width * scale,
+        rect.height * scale,
+      );
+      const each = scale / unit;
+      const width = rect.width * each;
+      const height = rect.height * each;
+      // Picture pixels, y down, onto the page's units, y up, with the
       // rect's top left at the page's.
       const move =
         rect.x || rect.y ? ` 1 0 0 1 ${n(-rect.x)} ${n(-rect.y)} cm` : '';
-      const content = `q ${fine(scale)} 0 0 ${fine(-scale)} 0 ${n(height)} cm${move}\n${shown}\nQ`;
+      const content = `q ${fine(each)} 0 0 ${fine(-each)} 0 ${n(height)} cm${move}\n${shown}\nQ`;
       const contentId = this.file.add('', PdfFile.content(content));
       return this.file.add(
-        `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(width)} ${n(height)}]${this.file.pageBoxes(width, height, scale)} /Group << /S /Transparency /CS ${this.file.rgbSpace()} >> /Resources ${this.resources.id} 0 R /Contents ${contentId} 0 R`,
+        `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(width)} ${n(height)}]${entry}${this.file.pageBoxes(width, height, each)} /Group << /S /Transparency /CS ${this.file.rgbSpace()} >> /Resources ${this.resources.id} 0 R /Contents ${contentId} 0 R`,
       );
     });
     this.resources.write();

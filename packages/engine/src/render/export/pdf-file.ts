@@ -60,18 +60,44 @@ export const pdfNumber = (value: number, digits = 2) =>
 
 /** "Same as photo" pages are 96 pixels to the inch, as screens show them. */
 const PHOTO_SCALE = 0.75;
-/** The largest page PDF readers accept, in points. */
-const MAX_SIDE = 14400;
+/**
+ * The largest page side PDF readers take, in the page's units: 14,400
+ * (200 inches at the default unit of a point). A larger page counts in a
+ * larger unit (`pageUnit`); PDF/X has no such unit, so its pages stay
+ * within 200 inches (`photoPageScale`'s `pdfx`).
+ */
+export const PDF_MAX_PAGE_SIDE = 14400;
 
 /**
  * Points per pixel for a page the size of a `width` × `height` picture: at
- * its resolution (`ppi`) when it has one, as printed, else as screens show it.
+ * its resolution (`ppi`) when it has one, as printed, else as screens show
+ * it. Its true size however large (`pageUnit` keeps it in reach), except
+ * for PDF/X (`pdfx`), whose page is at most 14,400 points a side: then the
+ * scale is less, and the caller says the page came out smaller.
  */
-export const photoPageScale = (width: number, height: number, ppi?: number) =>
-  Math.min(
-    ppi && ppi > 0 ? 72 / ppi : PHOTO_SCALE,
-    MAX_SIDE / Math.max(width, height, 1),
-  );
+export function photoPageScale(
+  width: number,
+  height: number,
+  ppi?: number,
+  pdfx = false,
+): number {
+  const scale = ppi && ppi > 0 ? 72 / ppi : PHOTO_SCALE;
+  return pdfx
+    ? Math.min(scale, PDF_MAX_PAGE_SIDE / Math.max(width, height, 1))
+    : scale;
+}
+
+/**
+ * How many points a page's unit is (PDF 1.6's UserUnit), for a page
+ * `width` × `height` points: 1 up to 14,400 points a side, else as many as
+ * keep its sides in reach, so a 300-inch banner is 300 inches. Acrobat
+ * reads it; a reader that does not shows the page smaller, all of it.
+ */
+export function pageUnit(width: number, height: number): number {
+  const over = Math.max(width, height) / PDF_MAX_PAGE_SIDE;
+  // Up to four decimals, as written: rounded up, so the sides stay in reach.
+  return over > 1 ? Math.ceil(over * 10000) / 10000 : 1;
+}
 
 /** A string as PDF writes it: escaped, or UTF-16 in hex past ASCII. */
 export function pdfText(text: string): string {
@@ -127,6 +153,8 @@ export class PdfFile {
   private readonly objects: (Uint8Array[] | undefined)[] = [];
   private count = 0;
   private rgbProfile = 0;
+  /** A page counts in a unit larger than a point (PDF 1.6). */
+  private largeUnit = false;
 
   /** With `pdfx`, the file is PDF/X-4 for that press. */
   constructor(readonly pdfx?: PdfX) {}
@@ -157,6 +185,19 @@ export class PdfFile {
     );
     if (!bleed) return ` /TrimBox [0 0 ${n(width)} ${n(height)}]`;
     return ` /TrimBox [${n(bleed)} ${n(bleed)} ${n(width - bleed)} ${n(height - bleed)}] /BleedBox [0 0 ${n(width)} ${n(height)}]`;
+  }
+
+  /**
+   * A page `width` × `height` points: the unit it counts in (`pageUnit`;
+   * always a point for PDF/X, whose pages `photoPageScale` keeps in reach)
+   * and what its dictionary adds for it. Its boxes and content are in that
+   * unit: divide points by it.
+   */
+  pageSpace(width: number, height: number): { unit: number; entry: string } {
+    const unit = this.pdfx ? 1 : pageUnit(width, height);
+    if (unit === 1) return { unit, entry: '' };
+    this.largeUnit = true;
+    return { unit, entry: ` /UserUnit ${pdfNumber(unit, 4)}` };
   }
 
   /** What the catalog adds for PDF/X: the output intent and the XMP. */
@@ -234,7 +275,7 @@ export class PdfFile {
     // Header, with a binary comment so tools treat the file as binary.
     push(
       encoder.encode(
-        `%PDF-${pdfx && pdfx.version !== 'X-1a' ? '1.6' : '1.4'}\n%âãÏÓ\n`,
+        `%PDF-${(pdfx && pdfx.version !== 'X-1a') || this.largeUnit ? '1.6' : '1.4'}\n%âãÏÓ\n`,
       ),
     );
     for (let id = 1; id <= this.count; id++) {
@@ -391,9 +432,12 @@ export async function writeCmykPdf(
 ): Promise<Blob> {
   const file = new PdfFile({ ...pdfx, version: 'X-1a' });
   const n = (value: number) => pdfNumber(value);
-  const scale = Math.min(
-    72 / (ppi > 0 ? ppi : 72),
-    MAX_SIDE / Math.max(image.width, image.height, 1),
+  // PDF/X-1a has no larger unit: a page past 200 inches is drawn smaller.
+  const scale = photoPageScale(
+    image.width,
+    image.height,
+    ppi > 0 ? ppi : 72,
+    true,
   );
   const width = image.width * scale;
   const height = image.height * scale;
@@ -430,14 +474,17 @@ export function writePdf(
       colorSpace: 'DeviceRGB',
       bytes: image.jpeg,
     });
+    // A page past 200 inches counts in a larger unit, so it keeps its size.
+    const { unit, entry } = file.pageSpace(place.pageWidth, place.pageHeight);
+    const u = (value: number) => n(value / unit);
     const content = file.add(
       '',
       PdfFile.content(
-        `q ${n(place.width)} 0 0 ${n(place.height)} ${n(place.x)} ${n(place.y)} cm /Im Do Q`,
+        `q ${u(place.width)} 0 0 ${u(place.height)} ${u(place.x)} ${u(place.y)} cm /Im Do Q`,
       ),
     );
     return file.add(
-      `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(place.pageWidth)} ${n(place.pageHeight)}] /Resources << /XObject << /Im ${imageId} 0 R >> >> /Contents ${content} 0 R`,
+      `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${u(place.pageWidth)} ${u(place.pageHeight)}]${entry} /Resources << /XObject << /Im ${imageId} 0 R >> >> /Contents ${content} 0 R`,
     );
   });
   return file.blob(pdfCatalog(file, pagesId, pageIds));
