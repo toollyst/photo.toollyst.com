@@ -12,6 +12,8 @@
     "test:e2e:engine": "pnpm test:e2e --filter=@photo/web -- --project=engine --project=engine-gpu",
     "test:e2e:screens": "pnpm test:e2e --filter=@photo/web -- --project=desktop --project=mobile --project=tablet",
     "test:e2e:bench": "BENCH=1 pnpm test:e2e --filter=@photo/web -- --project=bench",
+    "test:e2e:swiftshader": "SWIFTSHADER=1 pnpm test:e2e --filter=@photo/web -- --project=engine-gpu-swiftshader",
+    "test:e2e:g3-record": "G3_RECORD=1 pnpm test:e2e --filter=@photo/web --force -- --project=engine-gpu engine/gpu-golden.spec.ts",
     "test:e2e:site": "pnpm test:e2e --filter=@photo/web -- --project=site --project=site-mobile --project=site-tablet",
     "lint": "biome check",
     "format": "biome check --write",

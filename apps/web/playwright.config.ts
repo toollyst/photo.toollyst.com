@@ -71,6 +71,29 @@ export default defineConfig({
       },
       testMatch: /engine\/gpu-.*\.spec\.ts/,
     },
+    // The same GPU engine on SwiftShader (G8: the same results, within
+    // 1/4096, where there is no GPU), only when asked (`pnpm
+    // test:e2e:swiftshader`, it is slow): WebGPU without `--use-angle=metal`
+    // takes Chromium's fallback adapter, which computes on the CPU, so each
+    // test has `gpuSlowdown` times its time. The goldens are left out: the
+    // 2D canvas that draws their pictures draws otherwise here.
+    ...(process.env.SWIFTSHADER
+      ? [
+          {
+            name: 'engine-gpu-swiftshader',
+            use: {
+              ...devices['Desktop Chrome'],
+              viewport: { width: 1280, height: 800 },
+              launchOptions: {
+                args: ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader'],
+              },
+            },
+            metadata: { adapter: 'swiftshader', gpuSlowdown: 8 },
+            timeout: 8 * 30_000,
+            testMatch: /engine\/gpu-(parity|device)\.spec\.ts/,
+          },
+        ]
+      : []),
     {
       // The site as the web ships it: no studio.
       name: 'site',

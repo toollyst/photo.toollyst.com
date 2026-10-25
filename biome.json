@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!public"]
+    "includes": ["**", "!public", "!apps/web/test-e2e/engine/goldens"]
   },
   "formatter": {
     "enabled": true,
