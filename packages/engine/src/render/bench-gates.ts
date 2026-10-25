@@ -15,11 +15,15 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
+import { reading } from './cache';
 import { bytesHash, type Golden, goldenApart, goldenOf } from './golden';
 import { gpuDevice } from './gpu/device';
 import { closePicture, floatsOf, pictureOfBitmap } from './gpu/picture';
-import { computeStep } from './pipeline';
-import { NO_SETTINGS } from './state';
+import { computeStep, pixelsAt } from './pipeline';
+import { exactSteps } from './scene-exact';
+import { sourceOf } from './sources';
+import { NO_SETTINGS, photos } from './state';
+import { pictureOf as surfacePicture } from './surface';
 
 /*
  * Worker only. The release gates' hooks that outlive the 8-bit engine
@@ -30,6 +34,8 @@ import { NO_SETTINGS } from './state';
  *   the 8-bit engine.
  * - The pipeline against the GPU layer (`pipeline-parity`): the real step
  *   (`computeStep`) against `gpuLayer`, which must be the same.
+ * - A scene's pipeline against its steps worked out exactly
+ *   (`scene-exact`, `scene-exact.ts`), where its golden is wrong.
  * - G8: losing the GPU device on purpose (`lose-device`), the GPU engine
  *   computing the same again on a new one (`device-loss`), and which
  *   adapter the engine runs on (`adapter`).
@@ -437,10 +443,34 @@ async function adapter() {
   };
 }
 
+/**
+ * An open photo's result, as the pipeline computes it, against its steps
+ * worked out exactly from its source (`exactSteps`), as they show: in
+ * levels of 255, the farthest apart.
+ */
+async function sceneExact({ photoId }: { photoId: string }) {
+  const photo = photos.get(photoId);
+  if (!photo) throw new Error(`No photo "${photoId}" in the engine.`);
+  const work = { live: () => !photo.dropped, status: () => {} };
+  const device = await gpuDevice();
+  const node = await pixelsAt(photo, photo.jobs.length - 1, work);
+  const result = await reading([node.surface], () =>
+    floatsOf(device, surfacePicture(node.surface)),
+  );
+  const source = await sourceOf(photo);
+  const floats = await reading([source], () =>
+    floatsOf(device, surfacePicture(source)),
+  );
+  const size = { width: source.width, height: source.height };
+  const exact = await exactSteps(floats, photo.jobs, size);
+  return { apart: shownApart(result, exact) };
+}
+
 const GATES: Record<string, (input: never) => Promise<unknown>> = {
   'golden-record': goldenRecord,
   'golden-check': goldenCheck,
   'pipeline-parity': pipelineParity,
+  'scene-exact': sceneExact,
   'lose-device': loseDevice,
   'device-loss': deviceLoss,
   adapter,

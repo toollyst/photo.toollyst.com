@@ -26,6 +26,7 @@ import {
   gate,
   gpuTimeout,
   OLD_IS_WRONG,
+  SCENES_OLD_IS_WRONG,
   startWithModels,
 } from './gpu-gates';
 
@@ -44,7 +45,9 @@ import {
  * - `scenes.json`: boards, masks, clipping, knockout, Blend If and layer
  *   styles built as an agent builds them and saved at 16 bits, through the
  *   whole pipeline (whichever engine it runs): today the 8-bit engine
- *   against itself, after P7 the GPU one against it.
+ *   against itself, after P7 the GPU one against it; but those whose golden
+ *   is wrong (`SCENES_OLD_IS_WRONG`), held to their steps worked out
+ *   exactly instead (`scene-exact`).
  * Recorded once, while the 8-bit engine runs, on the Mac's GPU:
  *   pnpm test:e2e:g3-record  (G3_RECORD=1, the engine-gpu project)
  * then the files are committed. A golden whose settings or bench picture
@@ -260,20 +263,36 @@ test.describe('checking', () => {
         }),
       };
     });
+    // Where a scene is more than a level off its golden, to work out its
+    // exact value there.
+    for (const check of checks) {
+      if ((check.max ?? 0) <= 1) continue;
+      test.info().annotations.push({
+        type: 'golden apart',
+        description: JSON.stringify([check.name, check.max, check.worst]),
+      });
+    }
     console.log(
       JSON.stringify(
         checks.map((check) => [check.name, check.max, check.cells]),
       ),
     );
-    // Where a scene is more than a level off, to work out its exact value.
-    console.log(
-      JSON.stringify(
-        checks
-          .filter((check) => (check.max ?? 0) > 1)
-          .map((check) => [check.name, check.worst]),
-      ),
-    );
-    expectWithin(checks);
+    // Those whose golden is wrong: the pipeline against their steps worked
+    // out exactly, as its parts are held to theirs.
+    for (const [name, why] of Object.entries(SCENES_OLD_IS_WRONG)) {
+      expect(made[name], `${name} is a scene`).toBeDefined();
+      const { apart } = await gate<{ apart: number }>(page, 'scene-exact', {
+        photoId: made[name].photoId,
+      });
+      test.info().annotations.push({
+        type: 'exact',
+        description: `${name}: ${apart} levels from exact (the 8-bit engine ${why})`,
+      });
+      expect
+        .soft(apart, `${name} against its exact result`)
+        .toBeLessThanOrEqual(255 / 4096);
+    }
+    expectWithin(checks.filter((check) => !SCENES_OLD_IS_WRONG[check.name]));
   });
 });
 
@@ -514,6 +533,7 @@ const SCENES: Record<string, Build> = {
 };
 
 type Made = {
+  photoId: string;
   width: number;
   height: number;
   floats: Float32Array;
@@ -534,6 +554,7 @@ async function scenes(page: Page): Promise<Record<string, Made>> {
         : await decodePngFloat(bytes);
     expect(picture.bits, name).toBe(16);
     out[name] = {
+      photoId,
       width: picture.width,
       height: picture.height,
       floats: picture.data,

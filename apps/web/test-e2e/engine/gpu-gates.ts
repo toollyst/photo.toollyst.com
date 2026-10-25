@@ -249,3 +249,23 @@ export const DRAWN_OTHERWISE: Record<string, string> = {
   'shape freeform, 300 close points':
     'loses what lies between points about 9 px apart: a 256 grid cell is 1.8 px of the box, and the field read between cells is 134.6 levels off on 11 % of it',
 };
+
+/**
+ * G3 scenes whose 8-bit golden is wrong (docs/high-bit-pipeline.md §7):
+ * held to their steps worked out exactly in floats instead (`scene-exact`,
+ * the parts each held to their own exact results), within 1/4096 as the
+ * parts are; how far the golden is off is reported. The golden is as far
+ * from the exact result as from the GPU's, in each.
+ */
+export const SCENES_OLD_IS_WRONG: Record<string, string> = {
+  'masks: a soft ellipse and a linear gradient':
+    "clips Exposure's light past white before its mask mixes it (34.7 levels; 2.5 with it clipped first), feathers the mask by the canvas's blur (1.6 with that mask too), and works Hue on bytes",
+  'an adjustment inside a board, boards nested':
+    "holds the board's see-through edge premultiplied in bytes, then Exposure brightens the rounding 2.3 times (1.26 levels)",
+  'clipping by shape and by brightness':
+    'dithers the gradients (as its drawing cases do), and the brightness mask is read from them in bytes (1.37 levels)',
+  'Blend If, faded':
+    'rounds how much shows to a byte and mixes in premultiplied bytes (1.01 levels; the GPU is the exact weight, (180 − 101.62) / 120, to 0.01)',
+  'a layer style: stroke, soft shadow, glow, bevel':
+    'rounds each step of its effects’ masks and every canvas it draws them on, as its style cases do (3.66 levels)',
+};
