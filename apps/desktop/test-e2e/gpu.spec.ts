@@ -6,6 +6,15 @@ import { expect, openPhotos, solidPhoto, test } from './fixtures';
  * refused (the user, 2026-10-25; RT-169). On the app's own switches
  * (`electron/gpu.ts`), not a test runner's: Chromium gives the software
  * adapter only when the app asks for it.
+ *
+ * `PHOTO_DESKTOP_SOFTWARE_GPU` makes SwiftShader the only adapter
+ * (`use-webgpu-adapter=swiftshader`), so the GPU request already gets it.
+ * No Chromium switch makes that request come back empty while the
+ * fallback one still answers (probed on Electron 44: `disable-gpu` turns
+ * both off, every `use-webgpu-adapter` value answers both or neither), so
+ * the path a GPU-less machine takes (none for the GPU, then the fallback
+ * adapter, noted as software) is the engine's Vitest
+ * (`gpu-device-open.test.ts`).
  */
 
 test('the app’s own switches give the engine the software adapter', async ({

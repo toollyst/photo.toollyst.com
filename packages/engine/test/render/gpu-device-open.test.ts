@@ -52,10 +52,15 @@ describe('opening the GPU device', () => {
 
   it('takes the software adapter when there is no GPU, and says so once', async () => {
     const software = adapter(true);
+    const asked: GPURequestAdapterOptions[] = [];
     vi.stubGlobal('navigator', {
       gpu: {
-        requestAdapter: async (options?: { forceFallbackAdapter?: boolean }) =>
-          options?.forceFallbackAdapter ? software : null,
+        // As Chromium answers with no GPU: none for the GPU, SwiftShader
+        // for the fallback adapter.
+        requestAdapter: async (options: GPURequestAdapterOptions) => {
+          asked.push(options);
+          return options.forceFallbackAdapter ? software : null;
+        },
       },
     });
     const { deviceWasLost, gpuDevice, isSoftwareDevice, onDeviceNotice } =
@@ -63,12 +68,34 @@ describe('opening the GPU device', () => {
     const notices: string[] = [];
     onDeviceNotice((notice) => notices.push(notice));
     const opened = await gpuDevice();
+    expect(asked).toEqual([
+      { powerPreference: 'high-performance' },
+      { forceFallbackAdapter: true },
+    ]);
     expect(opened).toBe(software.device);
     expect(isSoftwareDevice(opened as GPUDevice)).toBe(true);
     expect(notices).toEqual(['software']);
     // Lost and opened again on the software adapter: not said again.
     deviceWasLost(opened as GPUDevice);
     await gpuDevice();
+    expect(notices).toEqual(['software']);
+  });
+
+  it('knows SwiftShader by its architecture where the adapter doesn’t say it is the fallback', async () => {
+    const software = adapter();
+    Object.assign(software.info, { architecture: 'swiftshader' });
+    vi.stubGlobal('navigator', {
+      gpu: {
+        requestAdapter: async (options: GPURequestAdapterOptions) =>
+          options.forceFallbackAdapter ? software : null,
+      },
+    });
+    const { gpuDevice, isSoftwareDevice, onDeviceNotice } = await import(
+      '../../src/render/gpu/device'
+    );
+    const notices: string[] = [];
+    onDeviceNotice((notice) => notices.push(notice));
+    expect(isSoftwareDevice((await gpuDevice()) as GPUDevice)).toBe(true);
     expect(notices).toEqual(['software']);
   });
 
