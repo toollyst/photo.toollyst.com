@@ -6,6 +6,15 @@ const PORT = Number(process.env.E2E_PORT ?? 4173);
 const SITE_PORT = PORT + 1;
 
 /**
+ * The engine computes on WebGPU (docs/high-bit-pipeline.md, P7): every
+ * project that opens a photo turns it on, on the Mac's GPU. Without
+ * `--use-angle=metal` Chromium takes the software adapter (SwiftShader).
+ */
+const WEBGPU = {
+  launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=metal'] },
+};
+
+/**
  * End-to-end tests run against the static export, like production.
  * Run `pnpm test:e2e` (it builds first). Two builds: the site as it ships
  * (`site`, `site-mobile`, `site-tablet`: test-e2e/site/), and a test build with the studio
@@ -51,23 +60,20 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 800 },
+        ...WEBGPU,
       },
       testMatch: /engine\/.*\.spec\.ts/,
       testIgnore: /engine\/gpu-.*\.spec\.ts/,
     },
     {
-      // The GPU engine (docs/high-bit-pipeline.md) against the 8-bit one,
-      // on the Mac's GPU. Apart from the other engine specs: with WebGPU
-      // on, the models pick their WebGPU builds and Metal draws the 2D
-      // canvases, so those specs would no longer test what they were
-      // written for.
+      // The GPU engine's gates (docs/high-bit-pipeline.md §4): its layers
+      // against the 8-bit engine's frozen goldens and exact values, the
+      // pipeline against its layers, a lost device, on the Mac's GPU.
       name: 'engine-gpu',
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 800 },
-        launchOptions: {
-          args: ['--enable-unsafe-webgpu', '--use-angle=metal'],
-        },
+        ...WEBGPU,
       },
       testMatch: /engine\/gpu-.*\.spec\.ts/,
     },
@@ -132,6 +138,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 800 },
+        ...WEBGPU,
       },
       testIgnore: [
         /engine\//,
@@ -142,7 +149,7 @@ export default defineConfig({
     },
     {
       name: 'mobile',
-      use: { ...devices['Pixel 7'], browserName: 'chromium' },
+      use: { ...devices['Pixel 7'], browserName: 'chromium', ...WEBGPU },
       testMatch: /mobile\.spec\.ts/,
       testIgnore: /site\//,
     },
@@ -155,6 +162,7 @@ export default defineConfig({
         deviceScaleFactor: 2,
         hasTouch: true,
         isMobile: true,
+        ...WEBGPU,
       },
       testMatch: /tablet\.spec\.ts/,
       testIgnore: /site\//,

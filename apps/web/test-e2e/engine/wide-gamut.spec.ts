@@ -16,10 +16,9 @@ import { addLayer, openImage, start } from './agent';
  * Adobe RGB or ProPhoto file are kept when it is opened, edited and saved
  * in the same space: within ΔE 1 of what the file held. The files are made
  * in code, 16 bits a channel, each space's profile written by the engine's
- * own ICC writer and embedded (iCCP). The 8-bit engine brings every file
- * into sRGB's bytes, so the colors past it are clipped when it opens them:
- * those tests fail until P2 opens files into the 32-bit working space and
- * P7 carries it to the file, and are marked so; then the marks come off.
+ * own ICC writer and embedded (iCCP). The 8-bit engine brought every file
+ * into sRGB's bytes and clipped the colors past it; the GPU engine (P7)
+ * opens files into the 32-bit working space and carries it to the file.
  */
 
 const SPACES: RgbSpaceId[] = ['display-p3', 'adobe-rgb', 'prophoto-rgb'];
@@ -174,10 +173,6 @@ for (const space of SPACES) {
   test(`a ${space} file's colors past sRGB stay through opening, editing and saving in ${space} (G9)`, async ({
     page,
   }) => {
-    test.fail(
-      true,
-      'The 8-bit engine opens every file into sRGB bytes, clipping the colors past it (until P2 and P7).',
-    );
     await start(page);
     const file = wideFile(space);
     const source = patchColors(

@@ -18,9 +18,9 @@ import { gate, gpuTimeout } from './gpu-gates';
  * restarted, the machine slept) loses nothing. The engine opens a new one
  * and computes what the old one held again from the layers, to the same
  * values. The test hook destroys the render worker's device
- * (`bench-gates.ts`'s `lose-device`). Until P7 the photo's pipeline draws
- * in 8 bits and holds nothing on the GPU, so the photo test asks little of
- * it then; from P7 on, its cache holds GPU pictures, and this is the gate.
+ * (`bench-gates.ts`'s `lose-device`). The photo's cache holds GPU
+ * pictures (P7): every one goes with the device, and comes back from the
+ * scratch or computed again.
  * And the engine runs on the adapter its project asks for: the Mac's GPU,
  * or SwiftShader (`engine-gpu-swiftshader`, the same results computed on
  * the CPU).

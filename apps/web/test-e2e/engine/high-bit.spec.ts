@@ -37,9 +37,9 @@ import {
  * its 16 bits, a 16- or 32-bit TIFF or OpenEXR holds them, and an 8-bit
  * file is dithered,
  * not banded (G4). Saved files are read back with our own decoders, and
- * by macOS `sips` where it is. The 8-bit engine fails them all, so they
- * are marked as failing until the GPU engine replaces it; then the marks
- * come off.
+ * by macOS `sips` where it is. The 8-bit engine failed them all; the GPU
+ * engine (P7) runs them. RAW stays marked until the raw layer has a GPU
+ * renderer.
  */
 
 type Page = Parameters<typeof start>[0];
@@ -212,7 +212,6 @@ for (const input of INPUTS) {
   test(`a 16-bit ${input.name} edited saves the 16 bits it opened with (G4)`, async ({
     page,
   }, testInfo) => {
-    test.fail(true, 'The 8-bit engine opens and saves 8 bits.');
     await deepRamp(page, FINE, input);
     await upAndDown(page);
     const file = await saved(page);
@@ -268,10 +267,6 @@ for (const out of DEEP_OUTPUTS) {
   test(`a 16-bit picture saved as a ${out.name} keeps its levels (G4)`, async ({
     page,
   }, testInfo) => {
-    test.fail(
-      true,
-      'The 8-bit engine opens the ramp at 8 bits; the file holds those.',
-    );
     await deepRamp(page, FINE);
     await upAndDown(page);
     await addLayer(page, 'layer:encode', {
@@ -550,7 +545,6 @@ for (const eight of EIGHT_BIT) {
   test(`a 16-bit ramp saved as 8-bit ${eight.name} is dithered, not banded (G4)`, async ({
     page,
   }) => {
-    test.fail(true, 'The 8-bit engine rounds; the GPU engine must dither.');
     // Eight 8-bit levels across the width: rounded, runs of 128 pixels.
     const level = (x: number) => 0x4000 + (x * 8 * 257) / WIDTH;
     await deepRamp(page, level);
@@ -720,7 +714,6 @@ function cubeOf(mix: (color: Rgb) => Rgb, size = 33) {
 test('a colored 16-bit ramp through a hard chain stays as float64 has it (G1)', async ({
   page,
 }) => {
-  test.fail(true, 'The 8-bit engine bands; the GPU engine must not.');
   // Every layer G1 names: exposure down and up, a steep curve, levels, hue
   // and saturation, color balance, a 33³ LUT (its float32 asset, RT-97),
   // then a gradient map.
@@ -779,10 +772,6 @@ test('a 33³ LUT on its own changes the picture as its table says (RT-93)', asyn
 test('light, curves, levels and saturation pushed up come back down (G2)', async ({
   page,
 }) => {
-  test.fail(
-    true,
-    'The 8-bit engine clips and rounds between layers; the GPU engine must not.',
-  );
   // Bright, so three stops up is far past white (1.56–2.09), and every
   // layer between the two exposures works on light past white (RT-138):
   // before, they ran after the exposures had brought it back into 0–1.

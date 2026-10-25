@@ -7,10 +7,7 @@ import { gate, gpuTimeout, startWithModels } from './gpu-gates';
  * the renderer, laid over its input through its mask at its opacity and
  * blend), as they show, at full size and as a preview (half, scale 0.5).
  * The step is the real one (`computeStep`, `bench-gates.ts`'s
- * `pipeline-parity`). Until the pipeline holds GPU pictures it is the
- * 8-bit engine's, a level or so off, so this fails and is marked so; once
- * the pipeline is wired to the GPU engine it passes, and the mark comes
- * off.
+ * `pipeline-parity`), the pipeline wired to the GPU engine (P7).
  */
 
 type PipelineParity = { max?: number; half?: number; error?: string };
@@ -18,10 +15,6 @@ type PipelineParity = { max?: number; half?: number; error?: string };
 test('the pipeline gives what the GPU layer gives, layer by layer (P7)', async ({
   page,
 }) => {
-  test.fail(
-    true,
-    'The pipeline computes in 8 bits until it is wired to the GPU engine (P7).',
-  );
   gpuTimeout(600_000);
   await startWithModels(page);
   const results = await gate<Record<string, PipelineParity>>(
