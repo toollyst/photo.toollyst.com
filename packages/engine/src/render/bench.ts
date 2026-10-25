@@ -27,7 +27,7 @@ import {
   slidersMove,
 } from '../layers/adjust/sliders';
 import { convertRgb, rgbConversion } from '../layers/convert-profile/linear';
-import { layerSchema } from '../layers/define';
+import { isMaskable, layerSchema } from '../layers/define';
 import { displaceLights } from '../layers/displace/gpu';
 import { duotoneColor, duotoneNumbers } from '../layers/duotone/tone';
 import { LOOKS, lookColor } from '../layers/filter/looks';
@@ -65,6 +65,7 @@ import {
   GEOMETRY_PICTURES,
 } from './bench-exact-geometry';
 import { exactMerges, parityMerge } from './bench-merge';
+import { exactModels, MODEL_GIVEN, parityModels } from './bench-models';
 import {
   parityBlendIf,
   parityDecontaminate,
@@ -92,9 +93,11 @@ import { createCanvas } from './canvas';
 import { exactBlur, exactFaded, exactShrunk } from './exact';
 import { blendPictures } from './gpu/blend';
 import { blurPicture, premultiplied } from './gpu/blur';
+import { decontaminatedPicture } from './gpu/decontaminate';
 import { gpuDevice } from './gpu/device';
 import { guidedPicture, selfGuidedPicture } from './gpu/guided';
 import { kuwaharaPicture } from './gpu/kuwahara';
+import { layerMaskOf } from './gpu/mask';
 import { type PixelPass, runPixelPass } from './gpu/pass';
 import {
   closePicture,
@@ -108,6 +111,7 @@ import type { GpuContext } from './gpu/renderer';
 import { shrinkPicture } from './gpu/resample';
 import { smearPicture } from './gpu/smear';
 import { styledPicture } from './gpu/style';
+import type { MaskValues } from './mask';
 import { computeStep } from './pipeline';
 import type { BenchEngine, BenchResult, ParityResult } from './protocol';
 import { withinRegion } from './region';
@@ -164,7 +168,8 @@ const BENCH_LUT = lutAsset(
  * Settings besides the numbers a layer is benched with: colorize by hand,
  * as its model isn't in the bench (both engines run the same code round
  * it); the other photo for the layers that read one; a table for the
- * LUT (`BENCH_LUT`); strokes, pins and planes for the layers that do
+ * LUT (`BENCH_LUT`); strokes, pins, planes, a face's and a body's points,
+ * an area to fill and a soft edge to clean along for the layers that do
  * nothing without them.
  */
 const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
@@ -178,6 +183,7 @@ const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
   lut: { lut: { name: 'Mix', asset: BENCH_LUT.id } },
   ...GEOMETRY_GIVEN,
   ...DRAWING_GIVEN,
+  ...MODEL_GIVEN,
 };
 
 /** Waits for drawing queued on `bitmap` by reading one of its pixels. */
@@ -216,7 +222,9 @@ async function canvasStep(
  * The layer's GPU renderer with its settings filled out (`benchProps` by
  * default), or null when it has none yet. Its picture is laid over its
  * input at its opacity and blend (an overlay layer's always), as the 8-bit
- * step lays it; no mask.
+ * step lays it: through its mask when it has one and doesn't read its own
+ * (no clipping layer), its colors cleaned along the mask's soft edge when
+ * asked (`maskDecontaminate`).
  */
 function gpuLayer(kind: string, given = benchProps(kind)) {
   const render = gpuRenderers[kind as LayerKind];
@@ -224,9 +232,29 @@ function gpuLayer(kind: string, given = benchProps(kind)) {
   if (!render || !spec) return null;
   const props = normalizeProps(layerSchema(spec), given);
   return async (input: Picture, context: GpuContext) => {
-    const out = await render(input, props as never, context);
+    let out = await render(input, props as never, context);
     if (spec.role !== 'pixel' || out === input) return out;
     const { device } = context;
+    const mask =
+      isMaskable(spec) && !spec.ownMask
+        ? await layerMaskOf(
+            device,
+            props as unknown as MaskValues,
+            input,
+            context.status,
+            context.asset,
+          )
+        : null;
+    if (mask && Number(props.maskDecontaminate) > 0) {
+      const clean = decontaminatedPicture(
+        device,
+        out,
+        mask,
+        Number(props.maskDecontaminate),
+      );
+      if (clean !== out) closePicture(device, out);
+      out = clean;
+    }
     const shown = blendPictures(
       device,
       input,
@@ -234,7 +262,9 @@ function gpuLayer(kind: string, given = benchProps(kind)) {
       Number(props.opacity),
       String(props.blend),
       spec.overlay,
+      mask,
     );
+    if (mask) closePicture(device, mask);
     if (shown !== out) closePicture(device, out);
     return shown;
   };
@@ -852,6 +882,8 @@ const parityRetouches = (width: number, height: number) =>
   parityRetouch(width, height, COMPOSITE_LAYERS);
 const parityMerges = (width: number, height: number) =>
   parityMerge(width, height, COMPOSITE_LAYERS);
+const parityModelLayers = (width: number, height: number) =>
+  parityModels(width, height, COMPOSITE_LAYERS);
 
 /** `benchProps` with `given` over them, as the layer reads them. */
 function propsWith(kind: string, given: Record<string, unknown>) {
@@ -874,9 +906,10 @@ function propsWith(kind: string, given: Record<string, unknown>) {
  * level of the map moves a pixel 2.6 px, so a float's rounding in the map
  * is a level at a hard edge of the picture, and the map is held on its
  * own instead. The layers that put one picture with another, the
- * retouching layers that copy and the layers that merge shots are
- * measured by `bench-composite.ts`, `bench-retouch.ts` and
- * `bench-merge.ts` (`exactComposites`, `exactRetouches`, `exactMerges`).
+ * retouching layers that copy, the layers that merge shots and the layers
+ * that use the device's models are measured by `bench-composite.ts`,
+ * `bench-retouch.ts`, `bench-merge.ts` and `bench-models.ts`
+ * (`exactComposites`, `exactRetouches`, `exactMerges`, `exactModels`).
  */
 async function exactLayers(
   width: number,
@@ -1045,6 +1078,8 @@ async function exactLayers(
   Object.assign(out, await exactRetouches(width, height, COMPOSITE_LAYERS));
   // And the layers that merge shots.
   Object.assign(out, await exactMerges(width, height, COMPOSITE_LAYERS));
+  // And the layers that use the device's models, over their stand-ins.
+  Object.assign(out, await exactModels(width, height, COMPOSITE_LAYERS));
   return out;
 }
 
@@ -1638,6 +1673,7 @@ const PARTS: Record<
   composite: parityComposites,
   retouch: parityRetouches,
   merge: parityMerges,
+  models: parityModelLayers,
   drawing: (width, height) => parityDrawing(DRAWING_BENCH, width, height),
   copies: parityCopies,
   empty: parityEmpty,

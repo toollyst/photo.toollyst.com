@@ -3,7 +3,6 @@ import type { AreaModify, AreaOp, AreaShape } from '../core/area';
 import type { LayerData, Size } from '../core/types';
 import type { PixelBox } from '../retouch/pixels';
 import type { CalcBlend } from '../selection/calculations';
-import type { TraceSettings } from '../trace/settings';
 import type { CanvasLimit } from './canvas';
 import type { PdfX } from './export/pdf-file';
 
@@ -367,16 +366,11 @@ export type WorkerRequest =
   /** Drops an item's model (removed or updated): the next use asks again. */
   | { type: 'forget-model'; item: string }
   /**
-   * Traces a picture (`job`) into vector shapes with VTracer, after the run
-   * in progress, and replies with the SVG file's text.
+   * The picture a trace looks at (`job`), after the run in progress:
+   * replies with its RGBA bytes (`PixelBytes`, handed over), which the
+   * window hands the trace worker.
    */
-  | {
-      type: 'trace';
-      id: number;
-      photoId: string;
-      job: TraceJob;
-      settings: TraceSettings;
-    }
+  | { type: 'trace-picture'; id: number; photoId: string; job: TraceJob }
   /** An installed font's bytes the worker asked for (`font`); null when the device has none. */
   | { type: 'font'; id: number; blob: Blob | null }
   /** Stops waiting to settle and computes at full size now. */
@@ -444,7 +438,7 @@ export type WorkerMessage =
       report: PreviewReport;
     }
   | { type: 'reply'; id: number; value?: unknown; error?: string }
-  /** What a slow request (a trace) is doing, before its reply. */
+  /** What a slow request (a trace's picture) is doing, before its reply. */
   | { type: 'progress'; id: number; message: string }
   /**
    * A layer needs a model: the main thread starts the model worker, if it

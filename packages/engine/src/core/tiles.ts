@@ -1,4 +1,9 @@
-import { blankPixels, type PixelBox, type Pixels } from '../retouch/pixels';
+import {
+  blankPixels,
+  type LevelPixels,
+  type PixelBox,
+  type Pixels,
+} from '../retouch/pixels';
 
 /*
  * A picture run through a model in tiles, on plain RGBA arrays (no canvas,
@@ -41,6 +46,23 @@ export type TileModel = (
 export type TileSink = {
   read(box: PixelBox): Pixels;
   write(pixels: Pixels, x: number, y: number): void;
+};
+
+/**
+ * Where unrounded tiles go: each laid with its corner at (`x`, `y`) over
+ * what is there, faded in across the `left` columns and `top` rows the
+ * tiles before it cover (`blendTile`'s ramps). Only colors (levels,
+ * 0–255, opaque): the result's alpha is the sink's owner's to give it
+ * (`withAlpha` over the whole of it).
+ */
+export type LevelTileSink = {
+  lay(
+    tile: LevelPixels,
+    x: number,
+    y: number,
+    left: number,
+    top: number,
+  ): void | Promise<void>;
 };
 
 /** Where tiles `tile` long start along a side, overlapping by at least `overlap`. */
@@ -115,33 +137,49 @@ function tilePlanes(picture: Pixels, box: PixelBox): Float32Array {
 
 /**
  * What the model drew (RGB planes, about 0–1, `stride` wide and `rows` high)
- * as opaque pixels: the `width` × `height` at its top left.
+ * as opaque pixels: the `width` × `height` at its top left. Bytes, or
+ * levels (`levels`) kept unrounded, clipped to 0–255 as bytes are: past
+ * that is the model overshooting, not the picture's light.
  */
 function planePixels(
   planes: ArrayLike<number>,
   width: number,
   height: number,
-  stride = width,
-  rows = height,
-): Pixels {
+  stride: number,
+  rows: number,
+  levels: boolean,
+): Pixels | LevelPixels {
   const plane = stride * rows;
-  const data = new Uint8ClampedArray(width * height * 4);
+  const data = levels
+    ? new Float32Array(width * height * 4)
+    : new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const from = y * stride + x;
       const to = (y * width + x) * 4;
-      for (let c = 0; c < 3; c++) data[to + c] = planes[c * plane + from] * 255;
+      for (let c = 0; c < 3; c++) {
+        data[to + c] = Math.min(
+          255,
+          Math.max(0, planes[c * plane + from] * 255),
+        );
+      }
       data[to + 3] = 255;
     }
   }
-  return { width, height, data };
+  return { width, height, data } as Pixels | LevelPixels;
 }
 
+/** An array of `length` of the kind `data` is: bytes round, levels don't. */
+const likeData = <T extends Uint8ClampedArray | Float32Array>(
+  data: T,
+  length: number,
+): T => new (data.constructor as new (length: number) => T)(length);
+
 /** Half the size: each pixel the average of the four it covers. */
-export function halve(pixels: Pixels): Pixels {
+export function halve<T extends Pixels | LevelPixels>(pixels: T): T {
   const width = Math.floor(pixels.width / 2);
   const height = Math.floor(pixels.height / 2);
-  const data = new Uint8ClampedArray(width * height * 4);
+  const data = likeData(pixels.data, width * height * 4);
   const row = pixels.width * 4;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -156,7 +194,7 @@ export function halve(pixels: Pixels): Pixels {
       }
     }
   }
-  return { width, height, data };
+  return { width, height, data } as T;
 }
 
 /** Whether any pixel is less than opaque. */
@@ -166,15 +204,16 @@ function hasTransparency({ data }: Pixels): boolean {
 }
 
 /**
- * Gives an upscaled tile the picture's transparency, scaled smoothly
- * (bilinear): the model draws colors only.
+ * Gives an upscaled tile (`box` of the picture, `factor` times larger) the
+ * picture's transparency, scaled smoothly (bilinear, edges held): the
+ * model draws colors only. In place; the tile.
  */
-function withAlpha(
-  tile: Pixels,
-  picture: Pixels,
-  box: PixelBox,
+export function withAlpha<T extends Pixels | LevelPixels>(
+  tile: T,
+  picture: Pixels | LevelPixels,
+  box: { x: number; y: number },
   factor: number,
-): Pixels {
+): T {
   const alpha = (x: number, y: number) =>
     picture.data[
       (Math.min(picture.height - 1, Math.max(0, y)) * picture.width +
@@ -206,14 +245,14 @@ const ramp = (at: number, length: number) =>
  * A tile faded in over what is `under` it: across its first `left` columns
  * and `top` rows (where the tiles before it are) from them to it.
  */
-export function blendTile(
-  tile: Pixels,
-  under: Pixels | null,
+export function blendTile<T extends Pixels | LevelPixels>(
+  tile: T,
+  under: T | null,
   left: number,
   top: number,
-): Pixels {
+): T {
   if (!under || (!left && !top)) return tile;
-  const data = new Uint8ClampedArray(tile.data);
+  const data = tile.data.slice();
   const rows = Math.min(tile.height, Math.max(top, 0));
   for (let y = 0; y < tile.height; y++) {
     const wy = ramp(y, top);
@@ -227,22 +266,24 @@ export function blendTile(
       }
     }
   }
-  return { width: tile.width, height: tile.height, data };
+  return { width: tile.width, height: tile.height, data } as T;
 }
 
 /**
  * Runs `picture` through `model` tile by tile into `sink` (the result's
- * size, empty), telling `progress` the share done before each tile.
+ * size, empty), telling `progress` the share done before each tile. A
+ * `LevelTileSink` is given each tile unrounded and lays it itself.
  */
 export async function runTiles(
   picture: Pixels,
   plan: TilePlan,
   model: TileModel,
-  sink: TileSink,
+  sink: TileSink | LevelTileSink,
   progress: (done: number) => void = () => {},
 ): Promise<void> {
   const { factor, scale } = plan;
-  const clear = hasTransparency(picture);
+  const levels = 'lay' in sink;
+  const clear = !levels && hasTransparency(picture);
   const tiles = tilesOf(picture.width, picture.height, plan.tile, plan.overlap);
   for (const [index, tile] of tiles.entries()) {
     progress(index / tiles.length);
@@ -260,18 +301,24 @@ export async function runTiles(
       tile.height * scale,
       seen.width * scale,
       seen.height * scale,
+      levels,
     );
     if (scale === factor * 2) pixels = halve(pixels);
-    if (clear) pixels = withAlpha(pixels, picture, tile, factor);
     const x = tile.x * factor;
     const y = tile.y * factor;
     const left = tile.left * factor;
     const top = tile.top * factor;
+    if (levels) {
+      await sink.lay(pixels as LevelPixels, x, y, left, top);
+      continue;
+    }
+    let bytes = pixels as Pixels;
+    if (clear) bytes = withAlpha(bytes, picture, tile, factor);
     const under =
       left || top
-        ? sink.read({ x, y, width: pixels.width, height: pixels.height })
+        ? sink.read({ x, y, width: bytes.width, height: bytes.height })
         : null;
-    sink.write(blendTile(pixels, under, left, top), x, y);
+    sink.write(blendTile(bytes, under, left, top), x, y);
   }
   progress(1);
 }
@@ -299,6 +346,48 @@ export function pixelSink(
       for (let row = 0; row < tile.height; row++) {
         pixels.data.set(
           tile.data.subarray(row * tile.width * 4, (row + 1) * tile.width * 4),
+          ((y + row) * width + x) * 4,
+        );
+      }
+    },
+  };
+}
+
+/**
+ * A sink over unrounded levels, `width` × `height`, clear: tiles laid as
+ * `pixelSink` writes them, nothing rounded (the GPU engine's reference).
+ */
+export function levelSink(
+  width: number,
+  height: number,
+): LevelTileSink & { pixels: LevelPixels } {
+  const pixels: LevelPixels = {
+    width,
+    height,
+    data: new Float32Array(width * height * 4),
+  };
+  const read = (box: PixelBox): LevelPixels => {
+    const data = new Float32Array(box.width * box.height * 4);
+    for (let y = 0; y < box.height; y++) {
+      const from = ((box.y + y) * width + box.x) * 4;
+      data.set(
+        pixels.data.subarray(from, from + box.width * 4),
+        y * box.width * 4,
+      );
+    }
+    return { width: box.width, height: box.height, data };
+  };
+  return {
+    pixels,
+    lay: (tile, x, y, left, top) => {
+      const under =
+        left || top
+          ? read({ x, y, width: tile.width, height: tile.height })
+          : null;
+      const laid = blendTile(tile, under, left, top);
+      for (let row = 0; row < laid.height; row++) {
+        pixels.data.set(
+          laid.data.subarray(row * laid.width * 4, (row + 1) * laid.width * 4),
           ((y + row) * width + x) * 4,
         );
       }

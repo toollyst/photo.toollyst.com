@@ -1,4 +1,9 @@
-import { pixelSink, runTiles } from '../../core/tiles';
+import {
+  type LevelTileSink,
+  pixelSink,
+  runTiles,
+  type TileSink,
+} from '../../core/tiles';
 import { onnxSession } from '../../render/onnx';
 import type { Pixels } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
@@ -26,6 +31,21 @@ export async function denoisePixels(
   picture: Pixels,
   status: RenderContext['status'],
 ): Promise<Pixels> {
+  const sink = pixelSink(picture.width, picture.height);
+  await denoiseInto(picture, sink, status);
+  return sink.pixels;
+}
+
+/**
+ * The picture with its noise taken out, into `sink` (its size, empty):
+ * bytes (`TileSink`), or each tile as the model drew it (`LevelTileSink`,
+ * the GPU engine's), colors only.
+ */
+export async function denoiseInto(
+  picture: Pixels,
+  sink: TileSink | LevelTileSink,
+  status: RenderContext['status'],
+): Promise<void> {
   const { ort, session } = await onnxSession(
     'denoise',
     status,
@@ -38,7 +58,6 @@ export async function denoisePixels(
   status('Reducing noise…');
   const [input] = session.inputNames;
   const [output] = session.outputNames;
-  const sink = pixelSink(picture.width, picture.height);
   await runTiles(
     picture,
     { tile: TILE, overlap: OVERLAP, scale: 1, factor: 1, fixed: true },
@@ -50,5 +69,4 @@ export async function denoisePixels(
     },
     sink,
   );
-  return sink.pixels;
 }

@@ -23,7 +23,7 @@ import { run } from './run';
 import { openScratch, type Scratch } from './scratch';
 import { drop, openPhoto } from './sources';
 import { assets, message, type PhotoState, photos, STALE } from './state';
-import { traceSvg } from './trace';
+import { tracePicture } from './trace';
 
 /** The bench and parity checks, loaded only when a test or the bench asks. */
 const bench = () => import('./bench');
@@ -40,8 +40,8 @@ const bench = () => import('./bench');
  * photos); runs, `run.ts`; files, `export/`; baking and areas, `bake.ts`;
  * models, run in the model worker over a port, `onnx.ts`; pixel files,
  * written and read by the file workers over ports, and every other
- * Deflate on a file (the window's TIFFs, ZIPs and PDFs), `files.ts`; Image
- * Trace, `trace.ts`.
+ * Deflate on a file (the window's TIFFs, ZIPs and PDFs), `files.ts`; the
+ * picture Image Trace looks at, `trace.ts` (the trace worker traces it).
  */
 
 const scope = self as unknown as {
@@ -249,15 +249,19 @@ scope.onmessage = ({ data }) => {
     case 'forget-model':
       forgetSessions(data.item);
       break;
-    case 'trace':
-      void reply(data.id, async () => {
-        const photo = photoFor(data.photoId);
-        // After the run in progress, so its pixels can be used.
-        await photo.queue;
-        return traceSvg(photo, data.job, data.settings, (message) =>
-          scope.postMessage({ type: 'progress', id: data.id, message }),
-        );
-      });
+    case 'trace-picture':
+      void reply(
+        data.id,
+        async () => {
+          const photo = photoFor(data.photoId);
+          // After the run in progress, so its pixels can be used.
+          await photo.queue;
+          return tracePicture(photo, data.job, (message) =>
+            scope.postMessage({ type: 'progress', id: data.id, message }),
+          );
+        },
+        (value) => [(value as { data: Uint8ClampedArray }).data.buffer],
+      );
       break;
     case 'font':
       fontAsks.get(data.id)?.(data.blob);

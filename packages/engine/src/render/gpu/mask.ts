@@ -6,10 +6,13 @@ import {
   maskShape,
 } from '../mask';
 import { blurPicture } from './blur';
+import { drawnBoxOf } from './bounds';
+import { modelViewOf } from './model-input';
 import { type PixelPass, runPixelPass } from './pass';
 import {
   bitmapOf,
   closePicture,
+  floatsOf,
   type Picture,
   pictureOfBitmap,
 } from './picture';
@@ -115,23 +118,6 @@ function then(device: GPUDevice, picture: Picture, pass: PixelPass): Picture {
 const sameSize = (a: Picture, b: Picture) =>
   a.width === b.width && a.height === b.height;
 
-/**
- * The 8-bit view of each picture, made once: what the subject model and
- * the shapes that look at pixels read (a model's input is 8 bits). The
- * subject model runs once per view (`cachedSubjectMask`).
- */
-const views = new WeakMap<Picture, Promise<ImageBitmap>>();
-
-function viewOf(device: GPUDevice, picture: Picture): Promise<ImageBitmap> {
-  let view = views.get(picture);
-  if (!view) {
-    view = bitmapOf(device, picture);
-    views.set(picture, view);
-    view.catch(() => views.delete(picture));
-  }
-  return view;
-}
-
 /** The mask before its soft edge and inversion; null when the layer shows everywhere. */
 async function shapeOf(
   device: GPUDevice,
@@ -180,7 +166,7 @@ async function shapeOf(
       const canvas = await maskShape(
         values,
         input,
-        () => viewOf(device, input),
+        () => modelViewOf(device, input),
         status,
         {
           // Another layer a live area draws or looks at, in 8 bits as the
@@ -229,6 +215,54 @@ export async function gpuMaskOf(
     mask = soft;
   }
   return values.maskInvert ? then(device, mask, INVERT) : mask;
+}
+
+/**
+ * The mask of a layer that reads its own (an area to patch or fill, an
+ * edge to clean: `layerMaskOf` as the 8-bit renderers ask `maskOf`), a
+ * pixel mask's asset from the worker's (`asset`, an 8-bit bitmap); no
+ * clipping layer. Null when the layer shows everywhere.
+ */
+export async function layerMaskOf(
+  device: GPUDevice,
+  values: MaskValues,
+  input: Picture,
+  status: RenderContext['status'],
+  asset?: (id: string) => Promise<ImageBitmap | null>,
+): Promise<Picture | null> {
+  const assets: Picture[] = [];
+  try {
+    return await gpuMaskOf(device, values, input, status, {
+      clip: async () => null,
+      asset: async (id) => {
+        const bitmap = asset ? await asset(id) : null;
+        const picture = bitmap && pictureOfBitmap(device, bitmap);
+        if (picture) assets.push(picture);
+        return picture;
+      },
+    });
+  } finally {
+    for (const picture of assets) closePicture(device, picture);
+  }
+}
+
+/** A mask's alpha (0–255, unrounded) over the whole picture, read only where it is drawn. */
+export async function maskAlphaOf(
+  device: GPUDevice,
+  mask: Picture,
+): Promise<Float32Array> {
+  const { width, height } = mask;
+  const area = new Float32Array(width * height);
+  const box = await drawnBoxOf(device, mask);
+  if (!box) return area;
+  const floats = await floatsOf(device, mask, box);
+  for (let y = 0; y < box.height; y++) {
+    for (let x = 0; x < box.width; x++) {
+      area[(y + box.y) * width + x + box.x] =
+        floats[(y * box.width + x) * 4 + 3] * 255;
+    }
+  }
+  return area;
 }
 
 /**

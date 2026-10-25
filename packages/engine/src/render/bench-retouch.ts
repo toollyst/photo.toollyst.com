@@ -200,7 +200,7 @@ function over(
  * reference: what shows (what was painted over the picture) read in a box
  * or along a plane (`readAt`), and parts painted through an alpha.
  */
-class LevelCanvas {
+export class LevelCanvas {
   readonly painted: Float32Array;
 
   constructor(
