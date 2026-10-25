@@ -33,6 +33,7 @@ import {
 import { MCP_PORT, startAgents } from './agents';
 import { CHANNELS } from './channels';
 import { CSP } from './csp';
+import { chooseGpu } from './gpu';
 import { HIDDEN } from './hidden';
 import { handle, listen, trustAddresses } from './ipc';
 import { PROJECT_EXTENSION, pathsIn, startOpenFiles } from './open-files';
@@ -53,6 +54,8 @@ trustAddresses(isOwn);
 const USER_DATA = testEnv('PHOTO_DESKTOP_USER_DATA');
 if (USER_DATA) app.setPath('userData', USER_DATA);
 const port = Number(testEnv('PHOTO_DESKTOP_MCP_PORT') ?? MCP_PORT);
+// Before ready: the switches that give the engine a GPU, SwiftShader too.
+chooseGpu();
 
 protocol.registerSchemesAsPrivileged([
   {
