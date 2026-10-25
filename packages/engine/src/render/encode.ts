@@ -115,10 +115,11 @@ export async function encodeBitmap(
   const result = await encodeAs(bitmap, settings, type, deepFileOf(type, bits));
   if (result.blob.type !== type) {
     result.note = `This browser can’t save ${LABELS[type] ?? type}, so the output is ${LABELS[result.blob.type] ?? result.blob.type}.`;
-  } else if (cut && type === 'image/png') {
-    // Only PNG, whose depth is offered: it holds 16 bits, PNG-8 8. The
-    // other files are 8 bits whatever the hidden depth says.
-    const name = settings.png8 ? 'PNG-8' : 'PNG';
+  } else if (cut) {
+    // More bits than the file holds (PNG 16, PNG-8 and the others 8): said,
+    // never cut in silence, also where the depth isn't offered.
+    const name =
+      type === 'image/png' && settings.png8 ? 'PNG-8' : (LABELS[type] ?? type);
     result.note = `${name} holds at most ${bits} bits a sample, so the output is ${bits}-bit.`;
   }
   return result;

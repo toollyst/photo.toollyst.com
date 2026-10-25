@@ -14,7 +14,7 @@ import {
   rgbOfHcl,
 } from '@photo/engine/testing';
 import { deepPng, pixelPng } from '@photo/test-assets';
-import { expect, stubAgPsd, type TestFile, test } from '../fixtures';
+import { callTool, expect, stubAgPsd, type TestFile, test } from '../fixtures';
 import {
   addLayer,
   exported,
@@ -321,6 +321,21 @@ test('a PNG asked for 32 bits is 16, the most it holds (P6)', async ({
   expect(file.file.mimeType).toBe('image/png');
   expect(file.bits).toBe(16);
   expectLevels(file);
+});
+
+test('a JPEG asked for 16 bits is 8 and says so (P6)', async ({ page }) => {
+  await eightBitRamp(page);
+  await addLayer(page, 'layer:encode', { format: 'image/jpeg', depth: 16 });
+  const result = await callTool(
+    page,
+    'export',
+    { photoId: null, saveFor: 'original', format: null },
+    'ask',
+  );
+  expect(result.isError, result.text).toBeFalsy();
+  expect(result.text).toContain(
+    'JPEG holds at most 8 bits a sample, so the output is 8-bit.',
+  );
 });
 
 test('export at 8, 16 or 32 bits: in its format when that holds them, else TIFF (P6)', async ({
