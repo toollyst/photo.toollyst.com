@@ -14,7 +14,10 @@ import type {
 
 /*
  * Brush strokes as they are stored (masks, retouching, liquify, painted
- * selections): made valid and bounded.
+ * selections): made valid. Every stroke and every point is kept (RT-139,
+ * the user, 2026-10-25): Photoshop paints pixels and has no count, so a
+ * layer keeps all its strokes as values, and the render worker draws
+ * only a new one over what the earlier ones drew (`render/stroke-cache.ts`).
  */
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -25,10 +28,6 @@ const isPoint = (value: unknown): value is { x: number; y: number } =>
   value !== null &&
   Number.isFinite((value as Record<string, unknown>).x) &&
   Number.isFinite((value as Record<string, unknown>).y);
-
-/** Brush strokes kept per step, and points per stroke. Enough for real masks, bounded for storage. */
-export const MAX_STROKES = 300;
-export const MAX_POINTS = 4000;
 
 /**
  * A stroke's width, in % of the picture's shorter side, at least and at
@@ -245,7 +244,6 @@ export function normalizeStroke(
   } = value as Record<string, unknown>;
   if (!Array.isArray(points) || !Number.isFinite(size)) return null;
   const xy = points
-    .slice(0, MAX_POINTS * 2)
     .filter((n): n is number => Number.isFinite(n))
     .map((n) => round4(clamp(n, low, high)));
   if (xy.length < 2) return null;

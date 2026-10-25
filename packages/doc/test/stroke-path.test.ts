@@ -63,4 +63,14 @@ describe('stroke path', () => {
     ).toBeNull();
     expect(strokePath(made, { ids: ['nothing'] }, FRAME)).toBeNull();
   });
+
+  it('keeps a point every quarter brush along a long outline (was cut at 4000)', () => {
+    const [stroke] = pathStrokes(
+      line.photo,
+      { ids: [line.id], size: 0.05 },
+      { width: 40_000, height: 40_000 },
+    );
+    // 5 px apart, round 80,000 px.
+    expect(stroke.points.length / 2).toBeGreaterThan(15_000);
+  });
 });
