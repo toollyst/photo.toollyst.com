@@ -19,7 +19,6 @@ import {
   refineRadius,
   shadowCoverage,
 } from '../layers/cutout/edge';
-import { cachedSubjectMask } from '../layers/cutout/segment';
 import { denoiseInto } from '../layers/denoise/model';
 import { faceField } from '../layers/face/field';
 import { FACE_POINT_COUNT, faceParts } from '../layers/face/points';
@@ -53,7 +52,7 @@ import { exactBlur, exactDecontaminated } from './exact';
 import { rgbaOf } from './gpu/color';
 import { gpuDevice } from './gpu/device';
 import { layerMaskOf, maskAlphaOf } from './gpu/mask';
-import { modelViewOf } from './gpu/model-input';
+import { subjectMaskOf } from './gpu/model-input';
 import {
   closePicture,
   floatsOf,
@@ -298,9 +297,9 @@ type From = {
   scale: number;
 };
 
-/** The subject model's grid for the input, as both engines get it (the model's answer is kept by its 8-bit view). */
-const gridOf = async ({ device, input }: From): Promise<SubjectGrid> =>
-  cachedSubjectMask(await modelViewOf(device, input), () => {});
+/** The subject model's grid for the input, as both engines get it (the model's answer is kept by the picture). */
+const gridOf = ({ device, input }: From): Promise<SubjectGrid> =>
+  subjectMaskOf(device, input, () => {});
 
 /** Defringe in floats (`filters/matting.ts`): within `reach` of the clear, the colors of those farther in. */
 function exactDefringe(

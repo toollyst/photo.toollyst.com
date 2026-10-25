@@ -1,7 +1,11 @@
 import type { Area } from '../core/area';
 import type { Line, Rect, Stroke } from '../core/types';
 import type { PathData } from '../core/vector-path';
-import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
+import {
+  cachedSubjectMask,
+  maskCanvas,
+  type SubjectMask,
+} from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import { areaCanvas, liveAreaDraw } from './area';
 import { lazyPixels, paintMaskStrokes } from './auto-mask';
@@ -59,6 +63,12 @@ export type MaskSources = {
   own?: ImageBitmap;
   /** The masked layer's step id: what a live area's shapes name when they look at `own`. */
   self?: string;
+  /**
+   * The subject model's answer for the layer's input, when the caller
+   * keeps it without its pixels (the GPU engine, by its picture:
+   * `subjectMaskOf`); `seen` or `pixels()` is looked at otherwise.
+   */
+  subject?: () => Promise<SubjectMask>;
 };
 
 /**
@@ -160,10 +170,9 @@ export async function maskShape(
       break;
     case 'subject':
     case 'background': {
-      const mask = await cachedSubjectMask(
-        sources.seen ?? (await pixels()),
-        status,
-      );
+      const mask = sources.subject
+        ? await sources.subject()
+        : await cachedSubjectMask(sources.seen ?? (await pixels()), status);
       canvas = maskCanvas(mask, width, height);
       const own = canvas.getContext('2d');
       if (!own) throw new Error('Canvas is not available.');

@@ -5,6 +5,7 @@ import {
   type PeopleFound,
   splitPeople,
 } from '../selection/people';
+import { answerKey } from './model-answers';
 import { findPeopleAt } from './onnx';
 
 /*
@@ -35,18 +36,19 @@ async function peopleIn(
   return { found, people: splitPeople(found) };
 }
 
-const seen = new WeakMap<ImageBitmap, Promise<PeopleSeen>>();
+const seen = new WeakMap<object, Promise<PeopleSeen>>();
 
 /** The people in a picture, remembered for this input. */
 export function cachedPeople(
   input: ImageBitmap,
   status: RenderContext['status'],
 ): Promise<PeopleSeen> {
-  let pending = seen.get(input);
+  const key = answerKey(input);
+  let pending = seen.get(key);
   if (!pending) {
     pending = peopleIn(input, status);
-    seen.set(input, pending);
-    pending.catch(() => seen.delete(input));
+    seen.set(key, pending);
+    pending.catch(() => seen.delete(key));
   }
   return pending;
 }

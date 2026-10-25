@@ -1,6 +1,7 @@
 import type { RenderContext } from '../layers/define';
 import { DEPTH_ANYTHING_V2_SMALL } from '../models/catalog';
 import { normalizeDepth } from '../selection/depth';
+import { answerKey } from './model-answers';
 import { imagenetPlanes } from './model-input';
 import { onnxSession } from './onnx';
 
@@ -71,18 +72,19 @@ async function depthMap(
   };
 }
 
-const maps = new WeakMap<ImageBitmap, Promise<DepthMap>>();
+const maps = new WeakMap<object, Promise<DepthMap>>();
 
 /** The picture's depth, remembered for this input. */
 export function cachedDepth(
   input: ImageBitmap,
   status: RenderContext['status'],
 ): Promise<DepthMap> {
-  let pending = maps.get(input);
+  const key = answerKey(input);
+  let pending = maps.get(key);
   if (!pending) {
     pending = depthMap(input, status);
-    maps.set(input, pending);
-    pending.catch(() => maps.delete(input));
+    maps.set(key, pending);
+    pending.catch(() => maps.delete(key));
   }
   return pending;
 }

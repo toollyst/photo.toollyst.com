@@ -4,6 +4,7 @@ import type { SubjectMask } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import { SKYSEG } from '../models/catalog';
 import { cleanSky } from '../selection/sky';
+import { answerKey } from './model-answers';
 import { imagenetPlanes } from './model-input';
 import { onnxSession } from './onnx';
 
@@ -60,18 +61,19 @@ async function skyMask(
   };
 }
 
-const masks = new WeakMap<ImageBitmap, Promise<SubjectMask>>();
+const masks = new WeakMap<object, Promise<SubjectMask>>();
 
 /** The sky's likelihood on a square grid, remembered for this input. */
 export function cachedSkyMask(
   input: ImageBitmap,
   status: RenderContext['status'],
 ): Promise<SubjectMask> {
-  let pending = masks.get(input);
+  const key = answerKey(input);
+  let pending = masks.get(key);
   if (!pending) {
     pending = skyMask(input, status);
-    masks.set(input, pending);
-    pending.catch(() => masks.delete(input));
+    masks.set(key, pending);
+    pending.catch(() => masks.delete(key));
   }
   return pending;
 }
