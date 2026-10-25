@@ -26,7 +26,13 @@ export type FilesDeps = PhotoAccess & {
   openFile(
     context: ToolContext,
     path: string,
-  ): Promise<{ photoId: string; path: string; pages?: string[] }>;
+  ): Promise<{
+    photoId: string;
+    path: string;
+    pages?: string[];
+    /** Set when the file is larger than this device edits: what it opened at. */
+    openedSmaller?: string;
+  }>;
   /**
    * Lists the folder's photos through the app (its subfolders' too when
    * `subfolders`) and brings each into Recent, read one at a time.
@@ -46,7 +52,12 @@ export type FilesDeps = PhotoAccess & {
     path: string,
     saveFor: 'original' | 'instagram' | 'small',
     format: FileFormat,
-  ): Promise<{ path: string; bytes: number }>;
+  ): Promise<{
+    path: string;
+    bytes: number;
+    /** Set when the file isn't quite as asked, and how. */
+    note?: string;
+  }>;
 };
 
 const Path = z

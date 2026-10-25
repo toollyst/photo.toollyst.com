@@ -20,6 +20,7 @@ import {
   EXPORT_PRESETS,
   type ExportPreset,
   type ExportSettings,
+  exportSizing,
   exposureOf,
   type FaceBox,
   type FileMetadata,
@@ -301,6 +302,11 @@ export type MemoryWindow = DocumentDeps &
     renamed: Record<string, string>;
     /** Steps that failed to draw on each photo, by id, and why. */
     errors: Map<string, Record<string, string>>;
+    /**
+     * Photos that opened smaller than their files, and what the window says
+     * of it: a picture whose name starts "huge" opens so.
+     */
+    openedSmaller: Map<string, string>;
     /** What is said about each open photo; unset is nothing. */
     info: Map<string, PhotoInfo>;
     /** What each open photo's file says, by photo. */
@@ -373,6 +379,7 @@ export function createMemoryWindow(
   let learned: string[] = [];
   const window: MemoryWindow = {
     errors: new Map(),
+    openedSmaller: new Map(),
     committed,
     drafts,
     taken: [],
@@ -861,6 +868,9 @@ export function createMemoryWindow(
           ...(window.errors.has(name)
             ? { errors: window.errors.get(name) }
             : {}),
+          ...(window.openedSmaller.has(name)
+            ? { openedSmaller: window.openedSmaller.get(name) }
+            : {}),
         }),
       ),
     }),
@@ -905,10 +915,19 @@ export function createMemoryWindow(
       open.push(name);
       committed.set(name, EMPTY);
       window.activeId = name;
+      // One larger than the device edits opens smaller, and says so.
+      if (name.startsWith('huge')) {
+        canvases.set(name, { width: 16384, height: 10923, color: '#808080' });
+        window.openedSmaller.set(
+          name,
+          'The file is 30000 × 20000 px, larger than this device edits yet: it opened at 16384 × 10923 px, and saves at that size.',
+        );
+      }
+      const smaller = window.openedSmaller.get(name);
       // A layered file says what it couldn't bring, as a real one may.
       return mimeType === 'image/vnd.adobe.photoshop'
         ? { photoId: name, skipped: ['Adjustment layers'] }
-        : { photoId: name };
+        : { photoId: name, ...(smaller ? { openedSmaller: smaller } : {}) };
     },
     async duplicatePhoto(_context, photoId) {
       const id = `${photoId} copy`;
@@ -1082,13 +1101,22 @@ export function createMemoryWindow(
     },
     async exportPhotos(_context, photoIds, settings, save) {
       window.exportedWith.push({ photoIds, settings, save });
-      const files = photoIds.map((photoId, index) => ({
-        photoId,
-        name: `${photoId}-${index + 1}.jpg`,
-        width: 100,
-        height: 75,
-        bytes: 6,
-      }));
+      const files = photoIds.map((photoId, index) => {
+        // Each photo its size as opened, sized as Export sizes it.
+        const { width = 1600, height = 1200 } = canvases.get(photoId) ?? {};
+        const { size, asked } = exportSizing(settings, { width, height });
+        return {
+          photoId,
+          name: `${photoId}-${index + 1}.jpg`,
+          ...size,
+          bytes: 6,
+          ...(asked
+            ? {
+                note: `Asked ${asked.width} × ${asked.height} px: made ${size.width} × ${size.height} px, as large as a canvas makes yet (16384 px a side).`,
+              }
+            : {}),
+        };
+      });
       return {
         name: files.length === 1 ? files[0].name : 'photos.zip',
         mimeType: files.length === 1 ? 'image/jpeg' : 'application/zip',

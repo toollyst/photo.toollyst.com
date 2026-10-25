@@ -24,6 +24,11 @@ export type ExportedPhotoFile = {
   width: number;
   height: number;
   bytes: number;
+  /**
+   * Set when the file isn't quite as asked, and how: smaller (larger than
+   * a canvas makes yet), or what the size limit did.
+   */
+  note?: string;
 };
 
 export type ExportDeps = PhotoAccess & {
@@ -84,8 +89,8 @@ const Settings = z
     height: nullable(z.number().positive(), 'Box height'),
     long: nullable(z.number().positive(), 'Long edge'),
     short: nullable(z.number().positive(), 'Short edge'),
-    megapixels: nullable(z.number().positive().max(250), 'Megapixels'),
-    percent: nullable(z.number().min(1).max(400), 'Percent of full size'),
+    megapixels: nullable(z.number().positive(), 'Megapixels'),
+    percent: nullable(z.number().min(1), 'Percent of full size'),
     unit: nullable(
       z.enum(['px', 'in', 'cm', 'mm']),
       'Unit of the sizes, at ppi',

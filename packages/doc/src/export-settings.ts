@@ -1,6 +1,7 @@
 import {
   ANCHOR_OPTIONS,
   type FormValues,
+  MAX_CANVAS,
   RGB_SPACE_IDS,
   type RgbSpaceId,
   toPixels,
@@ -270,21 +271,34 @@ const num = (value: unknown, fallback: number, min: number, max: number) =>
 const text = (value: unknown, fallback: string | null, max: number) =>
   typeof value === 'string' ? value.slice(0, max) : fallback;
 
-/** The largest side a size may ask for, in pixels. */
-const MAX_SIDE = 16384;
+/**
+ * The largest size a setting may ask for: Photoshop's largest document
+ * (PSB, 300,000 px a side), so nothing asked is cut on the way in. What a
+ * canvas makes today is less (`exportSizing` says so when it is).
+ */
+const MAX_ASKED_SIDE = 300_000;
+/** The same in inches, centimetres or millimetres, at any resolution. */
+const MAX_ASKED_LENGTH = 300_000;
+const MAX_ASKED_MEGAPIXELS = (MAX_ASKED_SIDE * MAX_ASKED_SIDE) / 1e6;
+const MAX_ASKED_PERCENT = 100_000;
 
 function sizeOf(value: unknown, base: ExportSize): ExportSize {
   const given = isObject(value) ? value : {};
   const unit = oneOf(UNITS, given.unit, base.unit);
-  const max = unit === 'px' ? MAX_SIDE : 1000;
+  const max = unit === 'px' ? MAX_ASKED_SIDE : MAX_ASKED_LENGTH;
   return {
     fit: oneOf(FITS, given.fit, base.fit),
     width: num(given.width, base.width, 0.01, max),
     height: num(given.height, base.height, 0.01, max),
     long: num(given.long, base.long, 0.01, max),
     short: num(given.short, base.short, 0.01, max),
-    megapixels: num(given.megapixels, base.megapixels, 0.01, 250),
-    percent: num(given.percent, base.percent, 1, 400),
+    megapixels: num(
+      given.megapixels,
+      base.megapixels,
+      0.01,
+      MAX_ASKED_MEGAPIXELS,
+    ),
+    percent: num(given.percent, base.percent, 1, MAX_ASKED_PERCENT),
     unit,
     enlarge: typeof given.enlarge === 'boolean' ? given.enlarge : base.enlarge,
   };
@@ -407,6 +421,19 @@ type Size = { width: number; height: number };
  * shape kept, never larger unless `enlarge`.
  */
 export function exportSize(settings: ExportSettings, photo: Size): Size {
+  return exportSizing(settings, photo).size;
+}
+
+/**
+ * The size a photo exports at (`exportSize`), and `asked`, the size the
+ * settings asked for, when it is larger than a canvas makes yet
+ * (MAX_CANVAS a side, until the engine draws in tiles): then the file is
+ * the largest a canvas makes, its shape kept, and the caller says so.
+ */
+export function exportSizing(
+  settings: ExportSettings,
+  photo: Size,
+): { size: Size; asked?: Size } {
   const { size, ppi } = settings;
   const px = (value: number) => toPixels(value, size.unit, ppi) ?? value;
   const { width, height } = photo;
@@ -415,7 +442,7 @@ export function exportSize(settings: ExportSettings, photo: Size): Size {
   let scale = 1;
   switch (size.fit) {
     case 'none':
-      return photo;
+      return fitted(photo, 1);
     case 'box':
       scale = Math.min(px(size.width) / width, px(size.height) / height);
       break;
@@ -438,11 +465,40 @@ export function exportSize(settings: ExportSettings, photo: Size): Size {
       break;
   }
   if (!size.enlarge) scale = Math.min(1, scale);
-  scale = Math.min(scale, MAX_SIDE / long);
-  return {
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
-  };
+  return fitted(photo, scale);
+}
+
+/** `photo` scaled by `scale`, kept inside a canvas; with the size asked when it was not. */
+function fitted(photo: Size, scale: number): { size: Size; asked?: Size } {
+  const at = (by: number) => ({
+    width: Math.max(1, Math.round(photo.width * by)),
+    height: Math.max(1, Math.round(photo.height * by)),
+  });
+  const most = MAX_CANVAS / Math.max(photo.width, photo.height);
+  return scale > most
+    ? { size: at(most), asked: at(scale) }
+    : { size: at(scale) };
+}
+
+/**
+ * Artboards (boxes in the photo's pixels) on its export `to` pixels big:
+ * scaled as the picture was, across and down, so each still frames its
+ * part when the export came out smaller than asked (`exportSizing`).
+ */
+export function exportedBoards<T extends Size & { x: number; y: number }>(
+  boards: readonly T[],
+  photo: Size,
+  to: Size,
+): T[] {
+  const across = to.width / photo.width;
+  const down = to.height / photo.height;
+  return boards.map((board) => ({
+    ...board,
+    x: Math.round(board.x * across),
+    y: Math.round(board.y * down),
+    width: Math.max(1, Math.round(board.width * across)),
+    height: Math.max(1, Math.round(board.height * down)),
+  }));
 }
 
 /** Output sharpening, as Lightroom's: for a screen at its pixels, for paper at its resolution. */

@@ -30,6 +30,8 @@ export type BookDeps = PhotoAccess & {
     data: string;
     bytes: number;
     pages: number;
+    /** Set when the file came out smaller than asked, and why. */
+    smaller?: string;
   }>;
 };
 
@@ -209,6 +211,7 @@ export const bookTools = (deps: BookDeps) => [
               mimeType: file.mimeType,
               bytes: file.bytes,
               pages: file.pages,
+              ...(file.smaller ? { smaller: file.smaller } : {}),
             }),
           },
         ],

@@ -89,6 +89,19 @@ export const editorPhoto: Messages = {
   'Exporting {count} photos…': '사진 {count}장 내보내는 중…',
   '1 file exported': '파일 1개를 내보냈습니다',
   '{count} files exported': '파일 {count}개를 내보냈습니다',
+  'A file is as large as {device} makes one for now, {most} px a side: smaller than asked.':
+    '파일 하나는 지금 {device}에서 만들 수 있는 가장 큰 크기(한 변 {most} px)라 요청보다 작습니다.',
+  '{count} files are as large as {device} makes one for now, {most} px a side: smaller than asked.':
+    '파일 {count}개는 지금 {device}에서 만들 수 있는 가장 큰 크기(한 변 {most} px)라 요청보다 작습니다.',
+  // shared/lib/smaller
+  'A PDF/X page is at most {most} inches a side, so this {askedWidth} × {askedHeight} in page is drawn at {width} × {height} in. Its pixels are all there; a plain PDF keeps its size.':
+    'PDF/X 쪽은 한 변이 최대 {most}인치라서 {askedWidth} × {askedHeight}인치 쪽을 {width} × {height}인치로 그렸습니다. 픽셀은 모두 그대로이고, 일반 PDF는 원래 크기를 지킵니다.',
+  'The video is {width} × {height} px: {device} makes videos up to that size, not the {askedWidth} × {askedHeight} px asked.':
+    '비디오는 {width} × {height} px입니다. {device}에서는 이 크기까지 만들 수 있어 요청한 {askedWidth} × {askedHeight} px보다 작습니다.',
+  'The pages are at {ppi} ppi, not the {asked} ppi asked: a page is at most {most} px a side for now, so its paper size is kept.':
+    '쪽은 요청한 {asked} ppi가 아니라 {ppi} ppi입니다. 지금은 쪽의 한 변이 최대 {most} px라서 종이 크기를 지켰습니다.',
+  'The canvas is {width} × {height} px, as large as one is for now, not the {askedWidth} × {askedHeight} px asked.':
+    '캔버스는 지금 만들 수 있는 가장 큰 {width} × {height} px입니다. 요청한 {askedWidth} × {askedHeight} px보다 작습니다.',
   'Couldn’t export the photos': '사진을 내보내지 못했습니다',
   'Saving the slices…': '분할 영역 저장 중…',
   'Couldn’t save the slices': '분할 영역을 저장하지 못했습니다',

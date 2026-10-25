@@ -1,9 +1,14 @@
-import { animationOf, timelineOf } from '@photo/doc';
+import { animationOf, artboardsOf, timelineOf } from '@photo/doc';
 import { pdfxFor, renderEngine, withDensity } from '@photo/engine';
 import { outputOf, projectFile, usePhotoStore } from '../../../entities/photo';
 import { loadKeywordList } from '../../../entities/work';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
+import {
+  fileLayerSaid,
+  pdfxPageSmaller,
+  type Smaller,
+} from '../../../shared/lib/smaller';
 import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { animationFile } from './animation';
@@ -11,7 +16,7 @@ import { cmykFile, cmykPdfFile } from './cmyk';
 import { compFiles } from './comps';
 import { dataSetFiles } from './data-sets';
 import { psdFile } from './psd';
-import { fileFor, type ImageFormat, type SaveFor } from './save-for';
+import { type ImageFormat, madeFileFor, type SaveFor } from './save-for';
 import { sliceFiles } from './slices';
 import { swatchFile } from './swatches';
 import { pieceFileName, tileFileName } from './tiles';
@@ -107,7 +112,10 @@ export async function downloadSvg(photoId: string) {
  * vector PDF as PDF/X-4 for that press (Illustrator's preset), with
  * `pdfx1a` the image flattened and separated as PDF/X-1a; with an image type
  * (`image/png`…) the image in that format. For an agent that asks for the
- * result, and the export sheet.
+ * result, and the export sheet. `smaller` says why the file came out
+ * smaller than asked, when it did (a size limit that shrank it, a PDF/X
+ * page past 200 inches, a video larger than the encoder makes): the caller
+ * tells the person and the agent, never in silence.
  */
 export async function exportedFile(
   photoId: string,
@@ -129,9 +137,16 @@ export async function exportedFile(
     | 'pdfx1a'
     | ImageFormat
     | null = null,
-): Promise<{ blob: Blob; name: string; missing?: string[] }> {
+): Promise<{
+  blob: Blob;
+  name: string;
+  missing?: string[];
+  smaller?: Smaller;
+}> {
   if (format === 'svg' || format === 'pdf' || format === 'pdfx') {
-    return vectorFileOf(photoId, format);
+    const file = await vectorFileOf(photoId, format);
+    const smaller = format === 'pdfx' ? pdfxSmallerOf(photoId) : undefined;
+    return smaller ? { ...file, smaller } : file;
   }
   if (format === 'project') return projectFile(photoId);
   if (format === 'comps') return compFiles(photoId);
@@ -163,22 +178,29 @@ export async function exportedFile(
     };
   }
   if (format === 'pdfx1a') {
-    const output = outputOf(latest.photo, latest.results).blob;
+    const output = outputOf(latest.photo, latest.results);
+    const smaller = pdfxPageSmaller(output, latest.photo.layout?.ppi ?? 72);
     return {
       blob: await cmykPdfFile(
         latest.photo,
-        output,
+        output.blob,
         saveFor,
         latest.photo.info?.title || base,
       ),
       name: `${base}-x1a.pdf`,
+      ...(smaller ? { smaller } : {}),
     };
   }
+  // What the photo's file layer said of its output (a size limit …).
+  const said = latest.results?.note
+    ? { smaller: fileLayerSaid(latest.results.note) }
+    : {};
   const document = latest.results?.document;
   if (document) {
     return {
       blob: document.blob,
       name: `${base}.${extensionFor(document.blob.type)}`,
+      ...said,
     };
   }
   // What the person said about it goes in each file (XMP), as Lightroom
@@ -195,6 +217,7 @@ export async function exportedFile(
     return {
       blob: await finished(tiles[0].blob),
       name: tileFileName(base, 0, tiles[0]),
+      ...said,
     };
   }
   if (tiles.length > 1) {
@@ -206,11 +229,42 @@ export async function exportedFile(
         })),
       ),
     );
-    return { blob, name: `${base}.zip` };
+    return { blob, name: `${base}.zip`, ...said };
   }
   const output = outputOf(latest.photo, latest.results).blob;
-  const blob = await finished(
-    await fileFor(latest.photo, output, saveFor, format ?? undefined),
+  const made = await madeFileFor(
+    latest.photo,
+    output,
+    saveFor,
+    format ?? undefined,
   );
-  return { blob, name: `${base}-output.${extensionFor(blob.type)}` };
+  const blob = await finished(made.blob);
+  return {
+    blob,
+    name: `${base}-output.${extensionFor(blob.type)}`,
+    // Made again here, its own note; the output itself, the output's.
+    ...(made.note
+      ? { smaller: fileLayerSaid(made.note) }
+      : made.blob === output
+        ? said
+        : {}),
+  };
+}
+
+/**
+ * A photo's PDF/X when a page of it (an artboard, or the picture) is past
+ * the 200 inches a side PDF/X holds, and drawn smaller.
+ */
+function pdfxSmallerOf(photoId: string): Smaller | undefined {
+  const { photos, results } = usePhotoStore.getState();
+  const photo = photos[photoId];
+  if (!photo) return undefined;
+  const pages = artboardsOf(photo)?.boards ?? [
+    outputOf(photo, results[photoId]),
+  ];
+  for (const page of pages) {
+    const smaller = pdfxPageSmaller(page, photo.layout?.ppi);
+    if (smaller) return smaller;
+  }
+  return undefined;
 }

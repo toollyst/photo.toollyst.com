@@ -28,6 +28,7 @@ import {
   attachToPlane,
   type BlobInput,
   breakInstance,
+  type CanvasSize,
   type CaptureTimeChange,
   type CleanUpParts,
   type ColorChange,
@@ -226,7 +227,7 @@ import {
   type WarpStyle,
   warpStyle,
 } from '@photo/engine';
-
+import { toast } from '@photo/ui/components/toast';
 import {
   layerFrame,
   type Photo,
@@ -375,6 +376,8 @@ import {
   unnamePeopleFaces,
 } from '../../../features/works';
 
+import { translate } from '../../../shared/i18n';
+import { canvasSmaller } from '../../../shared/lib/smaller';
 import { playActionOn } from './play-action';
 
 /*
@@ -939,6 +942,19 @@ const edit = (
   make: Parameters<ReturnType<typeof usePhotoStore.getState>['edit']>[1],
 ) => usePhotoStore.getState().edit(photoId, make);
 
+/** A canvas's new size, the person told when it is less than asked (past a canvas's largest). */
+function toldCanvas(made: CanvasSize | undefined) {
+  if (made?.asked) {
+    toast.add({
+      type: 'info',
+      title: translate('Canvas size'),
+      description: canvasSmaller(made.asked, made).said,
+      timeout: 8000,
+    });
+  }
+  return made;
+}
+
 /** The selected layer's id an edit takes, said when there is none. */
 function layerOf({ targets }: Context): string {
   if (!targets.layer) throw new Error('Select a layer first.');
@@ -990,10 +1006,14 @@ const RUNNERS: Runners = {
   face: ({ photo }, change) => reshapeFace(photo.id, change),
   body: ({ photo }, change) => reshapeBody(photo.id, change),
   'canvas-size': ({ photo }, { fill, ...size }) =>
-    edit(photo.id, (now, others) =>
-      fill
-        ? expandCanvas(now, layerFrame(now), { ...size, fill }, others)
-        : resizeCanvas(now, layerFrame(now), size),
+    toldCanvas(
+      usePhotoStore
+        .getState()
+        .edit(photo.id, (now, others) =>
+          fill
+            ? expandCanvas(now, layerFrame(now), { ...size, fill }, others)
+            : resizeCanvas(now, layerFrame(now), size),
+        ),
     ),
   'add-artboard': ({ photo }, input) =>
     edit(photo.id, (now) => addArtboard(now, layerFrame(now), input)),
@@ -1002,7 +1022,11 @@ const RUNNERS: Runners = {
   'remove-artboard': ({ photo }, { which }) =>
     edit(photo.id, (now) => removeArtboard(now, which)),
   'reveal-all': ({ photo }, input) =>
-    edit(photo.id, (now) => revealAll(now, layerFrame(now), input?.color)),
+    toldCanvas(
+      usePhotoStore
+        .getState()
+        .edit(photo.id, (now) => revealAll(now, layerFrame(now), input?.color)),
+    ),
   'fit-artboard': ({ photo }, { which, ids }) =>
     edit(photo.id, (now) => fitArtboard(now, layerFrame(now), which, ids)),
   straighten: ({ photo }, { from, to }) =>

@@ -1,3 +1,5 @@
+import { MAX_CANVAS } from '@photo/engine';
+
 import {
   type Anchor,
   anchorCell,
@@ -128,8 +130,13 @@ export const SLIDESHOW_TEMPLATES: readonly SlideshowTemplate[] = [
   }),
 ];
 
-/** The longest side a slide may be: 4K. */
-const MAX_SIDE = 3840;
+/**
+ * The longest side a slide may be: what a canvas makes yet (MAX_CANVAS,
+ * until the engine draws in tiles). Past 4K, a video comes out as large
+ * as the device's encoder makes one, and says so (Lightroom's goes to
+ * 1080p).
+ */
+const MAX_SIDE = MAX_CANVAS;
 
 const ANCHORS: readonly Anchor[] = [
   'top-left',

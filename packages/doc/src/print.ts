@@ -1,4 +1,4 @@
-import type { Size } from '@photo/engine';
+import { MAX_CANVAS, type Size } from '@photo/engine';
 
 import {
   type Anchor,
@@ -195,8 +195,11 @@ const ANCHORS: readonly Anchor[] = [
   'bottom-right',
 ];
 
-/** The longest side a page may be, in pixels. */
-const MAX_PAGE_SIDE = 16384;
+/**
+ * The longest side a page may be, in pixels: what a canvas makes yet
+ * (MAX_CANVAS a side, until the engine draws in tiles).
+ */
+const MAX_PAGE_SIDE = MAX_CANVAS;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -372,19 +375,32 @@ export type PrintPage = {
   steps: ExportStep[];
   /** Where each photo went, and which (an index into the photos). */
   slots: PrintSlot[];
+  /**
+   * The resolution the settings asked for, when the page at it is larger
+   * than a canvas makes yet and was drawn at a lower one (`printPageSize`):
+   * the caller says so. Left out when the page is at the asked resolution.
+   */
+  askedPpi?: number;
 };
 
-/** The page's size in pixels, kept inside what a canvas holds (the resolution lowered if need be). */
-export function printPageSize(settings: PrintSettings): Size & { ppi: number } {
+/**
+ * The page's size in pixels, kept inside what a canvas holds: the
+ * resolution lowered if need be, and then `asked` is the one the settings
+ * asked for, to say so.
+ */
+export function printPageSize(
+  settings: PrintSettings,
+): Size & { ppi: number; asked?: number } {
   const inches = INCH[settings.page.unit];
   const long =
     Math.max(settings.page.width, settings.page.height) * inches * settings.ppi;
-  const ppi =
-    long > MAX_PAGE_SIDE ? (settings.ppi * MAX_PAGE_SIDE) / long : settings.ppi;
+  const lowered = long > MAX_PAGE_SIDE;
+  const ppi = lowered ? (settings.ppi * MAX_PAGE_SIDE) / long : settings.ppi;
   return {
     width: Math.max(1, Math.round(settings.page.width * inches * ppi)),
     height: Math.max(1, Math.round(settings.page.height * inches * ppi)),
     ppi,
+    ...(lowered ? { asked: settings.ppi } : {}),
   };
 }
 
@@ -780,6 +796,7 @@ export function printPages(
       background: settings.background,
       steps,
       slots,
+      ...(page.asked ? { askedPpi: page.asked } : {}),
     });
   }
   return pages;

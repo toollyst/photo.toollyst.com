@@ -965,9 +965,11 @@ export {
   renderEngine,
 } from './render/client';
 export {
+  PDF_MAX_PAGE_SIDE,
   type PdfImage,
   type PdfPlacement,
   type PdfX,
+  photoPageScale,
   writeCmykPdf,
   writePdf,
 } from './render/export/pdf-file';

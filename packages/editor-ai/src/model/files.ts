@@ -9,6 +9,12 @@ import {
 import type { AgentHost } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 
+import {
+  importedForAgent,
+  importedSmallerWords,
+  smallerOf,
+} from '../lib/opened-smaller';
+
 /**
  * What the window gives the files provider: the app's host reads and
  * writes (its folders, or the person's choice in a dialog); the editor
@@ -34,6 +40,7 @@ export function filesDeps(
         photoId,
         path: file.path,
         ...(opened.length > 1 ? { pages: opened } : {}),
+        ...smallerOf(photoId),
       };
     },
     async importFolder(context, path, subfolders, options) {
@@ -50,25 +57,36 @@ export function filesDeps(
       if (done.imported.length) {
         toast.add({
           title: `${context.caller.client.name} imported ${done.imported.length === 1 ? 'a photo' : `${done.imported.length} photos`}`,
-          description: shortenMiddle(folder),
+          description: [
+            shortenMiddle(folder),
+            importedSmallerWords(done.imported),
+          ]
+            .filter(Boolean)
+            .join(' '),
         });
       }
       return {
         folder,
-        imported: done.imported.map(({ id, name }) => ({ workId: id, name })),
+        imported: importedForAgent(done.imported),
         duplicates: done.duplicates,
         failed: done.failed,
       };
     },
     async saveFile(context, photoId, path, saveFor, format) {
-      const { blob } = await exportedFile(photoId, saveFor, format);
+      const { blob, smaller } = await exportedFile(photoId, saveFor, format);
       const data = new Uint8Array(await blob.arrayBuffer());
       const written = await host.saveFile(context.caller.client.id, path, data);
       toast.add({
         title: `${context.caller.client.name} saved a file`,
-        description: shortenMiddle(written),
+        description: [shortenMiddle(written), smaller?.note ?? '']
+          .filter(Boolean)
+          .join(' '),
       });
-      return { path: written, bytes: data.length };
+      return {
+        path: written,
+        bytes: data.length,
+        ...(smaller ? { note: smaller.note } : {}),
+      };
     },
   };
 }

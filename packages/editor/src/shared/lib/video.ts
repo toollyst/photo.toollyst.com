@@ -7,6 +7,7 @@ import {
 
 import { deviceTitle } from '../host';
 import { translate } from '../i18n';
+import { videoCodecs, videoSizes } from './video-codecs';
 
 /*
  * A video made in the browser: each frame drawn on a canvas by the caller,
@@ -15,15 +16,9 @@ import { translate } from '../i18n';
  * Lightroom's slideshow and the video timeline both make theirs here.
  */
 
-type Codec = { codec: Mp4Codec; config: VideoEncoderConfig };
+type Codec = { codec: Mp4Codec; level: number; config: VideoEncoderConfig };
 
-/** The first codec this browser encodes at the size: H.264, then VP9. */
-async function pickCodec(
-  width: number,
-  height: number,
-  fps: number,
-  quality: number,
-): Promise<Codec> {
+function needEncoder() {
   if (typeof VideoEncoder === 'undefined') {
     throw new Error(
       translate('{device} can’t make videos.', {
@@ -31,23 +26,65 @@ async function pickCodec(
       }),
     );
   }
+}
+
+/**
+ * The first codec this browser encodes at the size: H.264, then VP9, each
+ * at the level the size needs (`videoCodecs`); null when none takes it.
+ */
+async function codecAt(
+  width: number,
+  height: number,
+  fps: number,
+  quality: number,
+): Promise<Codec | null> {
+  needEncoder();
   // Bits a pixel a frame, from 0.02 to 0.3.
   const bitrate = Math.round(
     width * height * fps * (0.02 + (0.28 * quality) / 100),
   );
   const common = { width, height, framerate: fps, bitrate };
-  const tries: Codec[] = [
-    {
-      codec: 'avc',
-      config: { ...common, codec: 'avc1.640033', avc: { format: 'avc' } },
-    },
-    { codec: 'vp9', config: { ...common, codec: 'vp09.00.50.08' } },
-  ];
-  for (const each of tries) {
-    const support = await VideoEncoder.isConfigSupported(each.config).catch(
+  for (const { codec, name, level } of videoCodecs({ width, height }, fps)) {
+    const config: VideoEncoderConfig =
+      codec === 'avc'
+        ? { ...common, codec: name, avc: { format: 'avc' } }
+        : { ...common, codec: name };
+    const support = await VideoEncoder.isConfigSupported(config).catch(
       () => null,
     );
-    if (support?.supported) return each;
+    if (support?.supported) return { codec, level, config };
+  }
+  return null;
+}
+
+async function pickCodec(
+  width: number,
+  height: number,
+  fps: number,
+  quality: number,
+): Promise<Codec> {
+  const codec = await codecAt(width, height, fps, quality);
+  if (codec) return codec;
+  throw new Error(
+    translate('{device} can’t make videos of this size.', {
+      device: translate(deviceTitle()),
+    }),
+  );
+}
+
+/**
+ * The size a video asked at `asked` is made at: its own (even) when this
+ * device's encoder takes it, else the largest it does, in its shape
+ * (`videoSizes`); the caller says when it is smaller. Throws when the
+ * device makes no video at all.
+ */
+export async function videoSizeFor(
+  asked: { width: number; height: number },
+  fps: number,
+  quality: number,
+): Promise<{ width: number; height: number }> {
+  for (const size of videoSizes(asked)) {
+    if (await codecAt(size.width, size.height, fps, quality)) return size;
   }
   throw new Error(
     translate('{device} can’t make videos of this size.', {
@@ -130,7 +167,7 @@ export async function encodeVideo(plan: VideoPlan): Promise<Blob> {
       height,
       fps,
       description,
-      vp9: { profile: 0, level: 50 },
+      vp9: { profile: 0, level: picked.level },
       frames,
     },
     plan.audio,

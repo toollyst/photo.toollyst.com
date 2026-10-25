@@ -206,6 +206,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
           skipped,
           stepId,
           font,
+          openedSmaller,
         } = await deps.openImage(context, {
           name: fileName,
           mimeType,
@@ -219,6 +220,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
           ...(font ? { font } : {}),
           ...(pages && pages.length > 1 ? { pages } : {}),
           ...(skipped?.length ? { skipped } : {}),
+          ...(openedSmaller ? { openedSmaller } : {}),
         });
       },
     }),

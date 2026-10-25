@@ -216,13 +216,22 @@ export function growCanvas(
 }
 
 /**
+ * A canvas's new size, and `asked`, the size asked for, when it is larger
+ * than a canvas holds yet (MAX_CANVAS a side, until the engine draws in
+ * tiles) and the canvas was made as large as one does: the caller says so.
+ */
+export type CanvasSize = Size & { asked?: Size };
+
+/**
  * Canvas size (Photoshop's): the canvas made `width` × `height` pixels
  * without scaling the picture, which stays at `anchor` (the middle when
  * left out); the new space takes `color` ("transparent" leaves it clear).
  * What is on the canvas keeps its pixels, and the artboards and the
  * selected area move with the picture. `frame` is the picture the layers
  * draw on, as last drawn. The result is the canvas's size; null when it
- * already is that size or the anchor is none of `ANCHOR_OPTIONS`.
+ * already is that size or the anchor is none of `ANCHOR_OPTIONS`. Past
+ * MAX_CANVAS a side the canvas is MAX_CANVAS, and the result's `asked`
+ * says what was asked.
  */
 export function resizeCanvas(
   photo: PhotoDocument,
@@ -233,11 +242,13 @@ export function resizeCanvas(
     anchor = 'center',
     color,
   }: { width: number; height: number; anchor?: string; color?: string },
-): Edit<Size> | null {
+): Edit<CanvasSize> | null {
   if (!isAnchor(anchor)) return null;
   const from = canvasSize(photo, frame);
-  const side = (n: number) => Math.min(MAX_CANVAS, Math.max(1, Math.round(n)));
-  const to = { width: side(width), height: side(height) };
+  const whole = (n: number) => Math.max(1, Math.round(n));
+  const asked = { width: whole(width), height: whole(height) };
+  const side = (n: number) => Math.min(MAX_CANVAS, n);
+  const to = { width: side(asked.width), height: side(asked.height) };
   if (to.width === from.width && to.height === from.height) return null;
   const change = canvasChange(photo, from, to, anchor, color);
   if (!change) return null;
@@ -254,7 +265,10 @@ export function resizeCanvas(
     photo.layout?.slices?.length
       ? { layout: shiftedLayout(photo.layout ?? {}, change.at) }
       : {}),
-    result: to,
+    result:
+      to.width === asked.width && to.height === asked.height
+        ? to
+        : { ...to, asked },
   };
 }
 

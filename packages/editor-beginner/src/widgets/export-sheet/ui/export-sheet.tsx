@@ -120,10 +120,19 @@ function ExportPanel({
         if (saved) onDone();
         return;
       }
-      const { blob, name } = await holdingLeave('export', () =>
+      const { blob, name, smaller } = await holdingLeave('export', () =>
         exportedFile(photoId, sized ? size : 'original', format),
       );
       saver().save(blob, name);
+      // A file not quite as asked is never a surprise.
+      if (smaller) {
+        toast.add({
+          type: 'info',
+          title: translate('Saved, not quite as asked'),
+          description: smaller.said,
+          timeout: 8000,
+        });
+      }
       onDone();
     } catch {
       toast.add({

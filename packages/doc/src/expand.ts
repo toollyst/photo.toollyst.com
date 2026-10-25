@@ -1,6 +1,6 @@
 import { type Area, anchorShare, type Size } from '@photo/engine';
 
-import { canvasSize, resizeCanvas } from './artboards';
+import { type CanvasSize, canvasSize, resizeCanvas } from './artboards';
 import type { PhotoDocument } from './document';
 import { chained, type Edit } from './edit';
 import { contentAwareFill, FILL_FEATHER } from './retouch';
@@ -87,7 +87,7 @@ export function expandCanvas(
     fill = 'texture',
   }: { width: number; height: number; anchor?: string; fill?: ExpandFill },
   others: string[],
-): Edit | null {
+): Edit<CanvasSize> | null {
   const resized = resizeCanvas(photo, frame, {
     width,
     height,
@@ -97,7 +97,7 @@ export function expandCanvas(
   if (!resized) return null;
   const space = newSpace(canvasSize(photo, frame), resized.result, anchor);
   const rect = space?.parts[0].shape;
-  return chained(photo, [
+  const made = chained(photo, [
     () => resized,
     (now) =>
       rect?.kind === 'rect'
@@ -115,4 +115,6 @@ export function expandCanvas(
           )
         : null,
   ]);
+  // The canvas's size, saying what was asked when it is less.
+  return made && { ...made, result: resized.result };
 }

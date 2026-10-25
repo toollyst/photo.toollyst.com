@@ -37,6 +37,11 @@ export type PhotoView = {
   width: number;
   height: number;
   /**
+   * Set when the file is larger than this device edits yet, and it opened
+   * smaller: its own size, and that it saves at the size it opened at.
+   */
+  openedSmaller?: string;
+  /**
    * The picture its layers draw on, in pixels: the file after its crops and
    * resizes. A box's shape (round corners, an arrow's head) depends on it.
    */
@@ -134,6 +139,8 @@ export type PhotoOpening = {
     stepId?: string;
     /** A font file's value for text (`a:<id>`). */
     font?: string;
+    /** Set when the file is larger than this device edits: what it opened at. */
+    openedSmaller?: string;
   }>;
   /** Opens a copy of a photo with its layers; returns the copy's id. */
   duplicatePhoto(context: ToolContext, photoId: string): Promise<string>;
@@ -219,7 +226,14 @@ export type RecentWorks = {
   openRecent(
     context: ToolContext,
     workId: string,
-  ): Promise<{ photoId: string } | { waiting: string }>;
+  ): Promise<
+    | {
+        photoId: string;
+        /** Set when its file is larger than this device edits: what it opened at. */
+        openedSmaller?: string;
+      }
+    | { waiting: string }
+  >;
   /**
    * Lightroom's Import: photos the agent brings (base64) into Recent as
    * works, none opened, a develop preset (by name, `amount` %) and what is
@@ -237,7 +251,8 @@ export type RecentWorks = {
       duplicates?: boolean;
     },
   ): Promise<{
-    imported: { workId: string; name: string }[];
+    /** `openedSmaller` when its file is larger than this device edits. */
+    imported: { workId: string; name: string; openedSmaller?: string }[];
     duplicates: string[];
     failed: string[];
   }>;

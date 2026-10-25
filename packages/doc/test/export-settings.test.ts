@@ -5,9 +5,11 @@ import {
   EXPORT_PRESETS,
   exportColorSpace,
   exportExtension,
+  exportedBoards,
   exportedInfo,
   exportFileName,
   exportSize,
+  exportSizing,
   exportSteps,
   NO_INFO,
   normalizeExportSettings,
@@ -70,6 +72,44 @@ describe('export settings', () => {
     expect(exportSize(bigger, WIDE)).toEqual(WIDE);
     const grow = settings({ size: { fit: 'long', long: 9000, enlarge: true } });
     expect(exportSize(grow, WIDE)).toEqual({ width: 9000, height: 6000 });
+  });
+
+  it('keeps a size asked past a canvas, and says what it really gets', () => {
+    // Asked for 30,000 px: the setting keeps it (Photoshop's PSB is the floor).
+    const huge = settings({
+      size: { fit: 'long', long: 30000, enlarge: true },
+    });
+    expect(huge.size.long).toBe(30000);
+    expect(settings({ size: { megapixels: 600 } }).size.megapixels).toBe(600);
+    expect(settings({ size: { percent: 1000 } }).size.percent).toBe(1000);
+    expect(settings({ size: { unit: 'in', long: 2270 } }).size.long).toBe(2270);
+    // The file is as large as a canvas makes, and says it was asked more.
+    expect(exportSizing(huge, WIDE)).toEqual({
+      size: { width: 16384, height: 10923 },
+      asked: { width: 30000, height: 20000 },
+    });
+    expect(exportSize(huge, WIDE)).toEqual({ width: 16384, height: 10923 });
+    // Within a canvas, nothing to say.
+    expect(exportSizing(settings({}), WIDE)).toEqual({ size: WIDE });
+  });
+
+  it('scales artboards with the picture as it came out, not as asked', () => {
+    const boards = [{ name: 'A', x: 2000, y: 1000, width: 2000, height: 2000 }];
+    // Asked ×10 (Export for Screens): 60,000 px, made 16,384.
+    const [run] = screenRuns(
+      settings({ screens: [{ scale: 10, suffix: '@10x', format: 'png' }] }),
+    );
+    const { size } = exportSizing(run.settings, WIDE);
+    expect(size.width).toBe(16384);
+    const [board] = exportedBoards(boards, WIDE, size);
+    expect(board.x + board.width).toBeLessThanOrEqual(size.width);
+    expect(board).toEqual({
+      name: 'A',
+      x: Math.round(2000 * (16384 / 6000)),
+      y: Math.round(1000 * (size.height / 4000)),
+      width: Math.round(2000 * (16384 / 6000)),
+      height: Math.round(2000 * (size.height / 4000)),
+    });
   });
 
   it('converts to another color space last, only where the file can say so', () => {
