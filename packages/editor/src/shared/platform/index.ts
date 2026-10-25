@@ -1,3 +1,4 @@
+import { fittedFileName } from '@photo/doc';
 import type {
   AgentHost,
   AppMenu,
@@ -32,10 +33,36 @@ function get(): Platform {
 
 export const settings = (): Settings => get().settings;
 export const files = (): FileStore => get().files;
-export const saver = (): FileSaver => get().saver;
+/** Saving and sharing, each file's name fitting every system (RT-163). */
+export const saver = (): FileSaver => {
+  const saving = get().saver;
+  return {
+    save: (data, fileName) => saving.save(data, fittedFileName(fileName)),
+    canShare: (files) => saving.canShare(files.map(fitted)),
+    share: (files) => saving.share(files.map(fitted)),
+  };
+};
+
+/** The file, renamed to fit when its name is too long. */
+function fitted(file: File): File {
+  const name = fittedFileName(file.name);
+  return name === file.name
+    ? file
+    : new File([file], name, {
+        type: file.type,
+        lastModified: file.lastModified,
+      });
+}
 export const clipboard = (): Clipboard => get().clipboard;
 /** Documents (project files) kept where the person picks, saved there again. */
-export const documents = (): DocumentFiles => get().documents;
+export const documents = (): DocumentFiles => {
+  const kept = get().documents;
+  return {
+    saveAs: (data, fileName) => kept.saveAs(data, fittedFileName(fileName)),
+    save: (place, data) => kept.save(place, data),
+    placeOf: (file) => kept.placeOf(file),
+  };
+};
 /** Files the system asks the editor to open. */
 export const opened = (): OpenedFiles => get().opened;
 /** Where the person's photos are, to open a work's photo again (never a copy). */

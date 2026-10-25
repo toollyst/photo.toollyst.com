@@ -1,3 +1,5 @@
+import { cutToBytes, FILE_NAME_BYTES, fitFileName } from '@photo/doc';
+
 import { extensionFor } from '../../../shared/lib/format';
 import type { ImageAsset } from '../../../shared/lib/image';
 
@@ -12,7 +14,13 @@ export const pieceFileName = (
   name?: string,
 ) => {
   const label = name?.replace(/[\\/:*?"<>|]+/g, '-').trim();
-  return `${baseName}-${String(index + 1).padStart(2, '0')}${label ? `-${label}` : ''}.${extension}`;
+  // Cut to fit by bytes (RT-163): the piece's name to at most half, then
+  // the photo's; the number and extension stay whole.
+  const named = label ? `-${cutToBytes(label, FILE_NAME_BYTES / 2)}` : '';
+  return fitFileName(
+    baseName,
+    `-${String(index + 1).padStart(2, '0')}${named}.${extension}`,
+  );
 };
 
 /** A tile's (or an artboard's) file name, by `pieceFileName`. */

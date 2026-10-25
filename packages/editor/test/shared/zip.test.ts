@@ -183,3 +183,30 @@ describe('deflate bombs (RT-130)', () => {
     expect(files.size).toBe(0);
   });
 });
+
+describe('entry names every system extracts (RT-163)', () => {
+  const bytes = (text: string) => new TextEncoder().encode(text).length;
+  const long = `${'가족과 함께한 해질녘 '.repeat(30)}`;
+
+  it('fits each long name by its middle, numbered pieces kept apart', async () => {
+    const { pieceFileName } = await import(
+      '../../src/features/download-image/lib/tiles'
+    );
+    const names = [0, 1].map((index) =>
+      pieceFileName(long, index, 'png', `Back ${'side '.repeat(80)}`),
+    );
+    const zip = await createZip([
+      ...names.map((name) => ({ name, blob: new Blob(['a']) })),
+      { name: `folder/${long}-03.jpg`, blob: new Blob(['b']) },
+    ]);
+    const listed = (await listZip(zip)).map((file) => file.name);
+    expect(new Set(listed).size).toBe(3);
+    for (const name of listed)
+      for (const part of name.split('/'))
+        expect(bytes(part)).toBeLessThanOrEqual(240);
+    expect(listed[0]).toMatch(/-01-Back side .*\.png$/);
+    expect(listed[1]).toMatch(/-02-Back side .*\.png$/);
+    expect(listed[2].startsWith('folder/가족과')).toBe(true);
+    expect(listed[2].endsWith('-03.jpg')).toBe(true);
+  });
+});

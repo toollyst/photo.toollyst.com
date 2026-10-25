@@ -2,6 +2,7 @@ import {
   ARTBOARDS_TOOL,
   animationOf,
   artboardsOf,
+  cutToBytes,
   type ExportSettings,
   exportExtension,
   exportedBoards,
@@ -9,6 +10,8 @@ import {
   exportFileName,
   exportSizing,
   exportSteps,
+  FILE_NAME_BYTES,
+  fitFileName,
   type NameFacts,
   screenRuns,
   timelineOf,
@@ -67,10 +70,11 @@ function today() {
 }
 
 /** "name.jpg", then "name-2.jpg" when two files would share a name. */
-function unique(used: Set<string>, base: string, extension: string) {
-  let name = `${base}.${extension}`;
+function unique(used: Set<string>, base: string, extension: string, keep = '') {
+  // Cut to fit by bytes, what tells the files apart kept (RT-163).
+  let name = fitFileName(base, `${keep}.${extension}`);
   for (let n = 2; used.has(name.toLowerCase()); n++) {
-    name = `${base}-${n}.${extension}`;
+    name = fitFileName(base, `${keep}-${n}.${extension}`);
   }
   used.add(name.toLowerCase());
   return name;
@@ -199,12 +203,17 @@ async function filesOf(
       const width = file.width || size.width;
       const height = file.height || size.height;
       const base = exportFileName(each.naming, facts(width, height), index);
-      const board = made.length > 1 ? `-${file.name ?? k + 1}` : '';
+      // An artboard's name takes at most half the file's name (RT-163).
+      const board =
+        made.length > 1
+          ? `-${cutToBytes(String(file.name ?? k + 1), FILE_NAME_BYTES / 2)}`
+          : '';
       files.push({
         name: unique(
           used,
-          `${base}${board}${suffix}`,
+          base,
           exportExtension(extensionFor(blob.type), each.naming),
+          `${board}${suffix}`,
         ),
         blob,
         photoId,

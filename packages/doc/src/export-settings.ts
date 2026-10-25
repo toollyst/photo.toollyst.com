@@ -757,9 +757,9 @@ export function exportFileName(
   const safe = printable(made)
     .replace(UNSAFE, '-')
     .replace(/\s+/g, ' ')
-    .replace(/^[\s.-]+|[\s.]+$/g, '')
-    .slice(0, 180);
-  return safe || facts.name.replace(UNSAFE, '-') || 'Photo';
+    .replace(/^[\s.-]+|[\s.]+$/g, '');
+  // Whole here; the file is cut to fit by bytes when it is named (RT-163).
+  return safe || printable(facts.name).replace(UNSAFE, '-') || 'Photo';
 }
 
 /**

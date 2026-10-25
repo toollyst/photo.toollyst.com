@@ -1,4 +1,4 @@
-import { applyComp, settle } from '@photo/doc';
+import { applyComp, fitFileName, settle } from '@photo/doc';
 
 import { renderDocument, usePhotoStore } from '../../../entities/photo';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
@@ -32,5 +32,8 @@ export async function compFiles(
       blob,
     });
   }
-  return { blob: await createZip(files), name: `${base}-comps.zip` };
+  return {
+    blob: await createZip(files),
+    name: fitFileName(base, '-comps.zip'),
+  };
 }

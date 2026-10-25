@@ -1,5 +1,6 @@
 import {
   ARTBOARDS_TOOL,
+  fitFileName,
   type Slice,
   sliceEncode,
   slicePieces,
@@ -74,9 +75,10 @@ async function drawnOn(
 /** "Logo@2x.png", then "Logo@2x-2.png" when two would share a name. */
 function unique(used: Set<string>, base: string, extension: string) {
   const clean = base.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'slice';
-  let name = `${clean}.${extension}`;
+  // Cut to fit by bytes, the number and extension kept (RT-163).
+  let name = fitFileName(clean, `.${extension}`);
   for (let n = 2; used.has(name.toLowerCase()); n++) {
-    name = `${clean}-${n}.${extension}`;
+    name = fitFileName(clean, `-${n}.${extension}`);
   }
   used.add(name.toLowerCase());
   return name;
@@ -188,7 +190,7 @@ export async function sliceFiles(
   }
   return {
     blob: await createZip(entries.map(({ name, blob }) => ({ name, blob }))),
-    name: `${stripExtension(photo.name)}-slices.zip`,
+    name: fitFileName(stripExtension(photo.name), '-slices.zip'),
     files,
   };
 }

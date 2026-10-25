@@ -1,4 +1,4 @@
-import { applyDataSet, settle } from '@photo/doc';
+import { applyDataSet, fitFileName, settle } from '@photo/doc';
 
 import {
   photoNamed,
@@ -43,5 +43,8 @@ export async function dataSetFiles(
       blob,
     });
   }
-  return { blob: await createZip(files), name: `${base}-data-sets.zip` };
+  return {
+    blob: await createZip(files),
+    name: fitFileName(base, '-data-sets.zip'),
+  };
 }

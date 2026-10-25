@@ -1,3 +1,4 @@
+import { fittedFileName } from '@photo/doc';
 import { renderEngine } from '@photo/engine';
 
 /*
@@ -106,7 +107,13 @@ export function zipParts(
   let offset = 0;
 
   for (const file of files) {
-    const name = encoder.encode(file.name);
+    // Each part of the path fits a file system's name (RT-163).
+    const name = encoder.encode(
+      file.name.split('/').map(fittedFileName).join('/'),
+    );
+    // The name's length is two bytes: past them the archive would be broken.
+    if (name.length > 0xffff)
+      throw new Error('A file’s path is too long for a ZIP.');
     const { size, crc } = file;
     const big = size >= MAX32;
 
