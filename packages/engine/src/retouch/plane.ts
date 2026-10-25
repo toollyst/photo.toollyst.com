@@ -220,7 +220,7 @@ export function readAt(
 
 /** The middle of an alpha (0–255) over a `width`-wide picture, weighed by it; null when clear. */
 export function alphaMiddle(
-  alpha: Uint8Array,
+  alpha: Uint8Array | Float32Array,
   width: number,
 ): PixelPoint | null {
   let sum = 0;
@@ -236,14 +236,21 @@ export function alphaMiddle(
   return sum ? [sx / sum, sy / sum] : null;
 }
 
-/** An alpha (0–255) moved by `mover`: each pixel takes it from where it comes from, read between pixels. */
-export function movedAlpha(
-  alpha: Uint8Array,
+/**
+ * An alpha (0–255) moved by `mover`: each pixel takes it from where it
+ * comes from, read between pixels. Bytes are rounded; floats (the GPU
+ * engine's mask) are not.
+ */
+export function movedAlpha<T extends Uint8Array | Float32Array>(
+  alpha: T,
   width: number,
   height: number,
   mover: (point: PixelPoint) => PixelPoint,
-): Uint8Array {
-  const out = new Uint8Array(alpha.length);
+): T {
+  const out = new (alpha.constructor as new (length: number) => T)(
+    alpha.length,
+  );
+  const round = alpha instanceof Float32Array ? (v: number) => v : Math.round;
   const at = (x: number, y: number) =>
     x < 0 || y < 0 || x >= width || y >= height ? 0 : alpha[y * width + x];
   for (let y = 0; y < height; y++) {
@@ -256,7 +263,7 @@ export function movedAlpha(
       const y0 = Math.floor(fy);
       const u = fx - x0;
       const v = fy - y0;
-      out[y * width + x] = Math.round(
+      out[y * width + x] = round(
         at(x0, y0) * (1 - u) * (1 - v) +
           at(x0 + 1, y0) * u * (1 - v) +
           at(x0, y0 + 1) * (1 - u) * v +
