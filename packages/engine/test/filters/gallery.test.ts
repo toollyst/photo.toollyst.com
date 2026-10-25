@@ -157,3 +157,141 @@ describe('Filter Gallery', () => {
     expect(at(out, 44, 16)[0]).toBeGreaterThan(140);
   });
 });
+
+describe('Filter Gallery on floats (the GPU engine)', () => {
+  const floats = (p: ReturnType<typeof scene>) => ({
+    ...p,
+    data: Float32Array.from(p.data),
+  });
+  /** The scene's colors stretched past white and below black. */
+  function bright() {
+    const p = floats(scene());
+    for (let i = 0; i < p.data.length; i++) {
+      if (i % 4 !== 3) p.data[i] = p.data[i] * 2.4 - 60;
+    }
+    return p;
+  }
+  /**
+   * Effects that store into bytes once (or only whole levels after): their
+   * bytes are their floats rounded. The others round a stage first (the
+   * oil paint, each blur pass, the edges, a smear, a displacement map), so
+   * their floats are nearer the formula than their bytes.
+   */
+  const ONE_STORE: GalleryEffect[] = [
+    'cutout',
+    'film-grain',
+    'plastic-wrap',
+    'angled-strokes',
+    'spatter',
+    'bas-relief',
+    'chalk-charcoal',
+    'chrome',
+    'conte-crayon',
+    'graphic-pen',
+    'halftone-pattern',
+    'note-paper',
+    'photocopy',
+    'plaster',
+    'reticulation',
+    'stamp',
+    'torn-edges',
+    'craquelure',
+    'grain',
+    'mosaic-tiles',
+    'stained-glass',
+    'texturizer',
+  ];
+  /** Effects drawn in the ink and paper (or gray) only: none of the picture's colors. */
+  const INK_ONLY: GalleryEffect[] = [
+    'bas-relief',
+    'chalk-charcoal',
+    'charcoal',
+    'chrome',
+    'conte-crayon',
+    'graphic-pen',
+    'halftone-pattern',
+    'note-paper',
+    'photocopy',
+    'plaster',
+    'reticulation',
+    'stamp',
+    'torn-edges',
+  ];
+
+  it.each(ALL)('%s gives floats, its alpha, nothing NaN', (effect) => {
+    for (const p of [floats(scene()), bright()]) {
+      const out = galleryEffect(p, effect, SETTINGS);
+      expect(out).toBeInstanceOf(Float32Array);
+      expect(out.every(Number.isFinite)).toBe(true);
+      for (let q = 3; q < out.length; q += 4) expect(out[q]).toBe(p.data[q]);
+    }
+  });
+
+  it.each(ONE_STORE)('%s: the bytes are the floats rounded', (effect) => {
+    const out = galleryEffect(floats(scene()), effect, SETTINGS);
+    expect(Uint8ClampedArray.from(out)).toEqual(
+      galleryEffect(scene(), effect, SETTINGS),
+    );
+  });
+
+  it.each(ALL.filter((effect) => !INK_ONLY.includes(effect)))(
+    '%s sees light past white and below black, unclipped',
+    (effect) => {
+      const p = bright();
+      const clipped = {
+        ...p,
+        data: p.data.map((v) => Math.min(255, Math.max(0, v))),
+      };
+      expect(galleryEffect(p, effect, SETTINGS)).not.toEqual(
+        galleryEffect(clipped, effect, SETTINGS),
+      );
+    },
+  );
+
+  it('keeps light past white (Paper Cutout, Film Grain, Grain, Texturizer)', () => {
+    for (const effect of [
+      'cutout',
+      'film-grain',
+      'grain',
+      'texturizer',
+    ] as const) {
+      const out = galleryEffect(bright(), effect, SETTINGS);
+      let most = 0;
+      for (let i = 0; i < out.length; i++) {
+        if (i % 4 !== 3) most = Math.max(most, out[i]);
+      }
+      expect(most, effect).toBeGreaterThan(400);
+    }
+  });
+
+  it('weighs light past white as white, and lifts no light down', () => {
+    // A flat picture twice as light as white.
+    const flat = (v: number) => ({
+      width: W,
+      height: H,
+      data: Float32Array.from({ length: W * H * 4 }, (_, i) =>
+        i % 4 === 3 ? 255 : v,
+      ),
+    });
+    // Film Grain's grain fades out at white and stays out past it: the
+    // light only glows (detail 5: 30 levels), never by a noise times
+    // 1 − l² that grows past white.
+    const grain = galleryEffect(flat(510), 'film-grain', SETTINGS);
+    expect(new Set(grain.filter((_, i) => i % 4 !== 3))).toEqual(
+      new Set([510 + 30]),
+    );
+    // Accented Edges lifts the edges toward white: past white beside a
+    // black half, the edge stays where it is.
+    const half = flat(510);
+    for (let q = 0; q < W * H; q++) {
+      if (q % W < W / 2) half.data.fill(0, q * 4, q * 4 + 3);
+    }
+    const lifted = galleryEffect(half, 'accented-edges', {
+      ...SETTINGS,
+      strength: 0,
+    });
+    for (let q = 0; q < W * H; q++) {
+      if (q % W >= W / 2) expect(lifted[q * 4]).toBe(510);
+    }
+  });
+});

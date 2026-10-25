@@ -1,61 +1,54 @@
-import { type GalleryEffect, galleryEffect } from '../../filters/gallery';
-import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
+import {
+  cutoutOf,
+  type GalleryEffect,
+  galleryEffect,
+} from '../../filters/gallery';
 import {
   closePicture,
-  levelsOf,
+  floatsOf,
   pictureOfFloats,
 } from '../../render/gpu/picture';
+import { rankPicture } from '../../render/gpu/rank';
 import type { GpuRenderer } from '../../render/gpu/renderer';
+import { posterizedPicture } from '../posterize/gpu';
 import { gallerySettings } from './settings';
 import type { gallery } from './spec';
 
 /*
- * Worker only. The Filter Gallery on the GPU engine (`render.ts`): its
- * forty-odd effects are byte-made (`filters/gallery.ts`, on oil paint,
- * rank filters, edges and displacement that take bytes), so the picture
- * is read in 8 bits, changed by the same function, and put back, its
- * alpha kept in floats. A bridge, as Photoshop's Filter Gallery is 8-bit
- * only: light past white is clipped here until the effects take floats
- * (docs/high-bit-pipeline.md §7).
+ * Worker only. The Filter Gallery on the GPU engine (`render.ts`), in
+ * floats: nothing rounded, light past white and below black kept
+ * (Photoshop's Filter Gallery is 8-bit only). Paper Cutout is passes: the
+ * median (`rankPicture`: exact on whole levels, within half a sixteenth
+ * of a level on any floats) posterized. The other effects run on the CPU
+ * in floats: the picture read off the GPU as levels (0–255), changed by
+ * the same function the 8-bit engine uses (`filters/gallery.ts`, which
+ * rounds only where it stores into bytes), and put back with the input's
+ * own alpha. A bridge until each has passes of its own (the picture
+ * crosses twice, and the CPU holds it in floats).
  */
-
-/** The effect's colors with the input's own alpha, unrounded. */
-const WITH_ALPHA: PixelPass = {
-  name: 'gallery: alpha',
-  values: [],
-  pictures: ['made'],
-  code: /* wgsl */ `
-fn pixel(color: vec4f) -> vec4f {
-  return vec4f(textureLoad(made, here, 0).rgb, color.a);
-}
-`,
-};
 
 export const gpuGallery: GpuRenderer<typeof gallery.props> = async (
   input,
   props,
   { device, scale },
 ) => {
+  const effect = props.effect as GalleryEffect;
+  const settings = gallerySettings(props, scale);
+  if (effect === 'cutout') {
+    const { radius, levels } = cutoutOf(settings);
+    const median = await rankPicture(device, input, radius, 0.5);
+    const out = posterizedPicture(device, median, levels);
+    closePicture(device, median);
+    return out;
+  }
   const { width, height } = input;
-  const bytes = await levelsOf(device, input);
-  const out = galleryEffect(
-    { data: bytes, width, height },
-    props.effect as GalleryEffect,
-    gallerySettings(props, scale),
-  );
-  // A plain loop: `Float32Array.from` with a map is slow on a big picture.
-  const floats = new Float32Array(out.length);
-  for (let i = 0; i < out.length; i++) floats[i] = out[i] / 255;
-  const made = pictureOfFloats(device, width, height, floats);
-  const shown = runPixelPass(
-    device,
-    WITH_ALPHA,
-    input,
-    {},
-    {
-      pictures: { made },
-    },
-  );
-  closePicture(device, made);
-  return shown;
+  const floats = await floatsOf(device, input);
+  // Plain loops: `map` is slow on a big picture.
+  const levels = new Float32Array(floats.length);
+  for (let i = 0; i < floats.length; i++) levels[i] = floats[i] * 255;
+  const out = galleryEffect({ data: levels, width, height }, effect, settings);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = i % 4 === 3 ? floats[i] : out[i] / 255;
+  }
+  return pictureOfFloats(device, width, height, out);
 };

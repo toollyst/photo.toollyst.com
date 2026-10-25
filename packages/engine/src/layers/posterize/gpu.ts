@@ -1,4 +1,5 @@
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
+import type { Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { posterize } from './spec';
 
@@ -22,11 +23,20 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
+/** `picture`'s colors each to the nearest of `levels` (2 or more) even steps; a new picture. */
+export const posterizedPicture = (
+  device: GPUDevice,
+  picture: Picture,
+  levels: number,
+) => runPixelPass(device, POSTERIZE, picture, { steps: levels - 1 });
+
 export const gpuPosterize: GpuRenderer<typeof posterize.props> = (
   input,
   props,
   { device },
 ) =>
-  runPixelPass(device, POSTERIZE, input, {
-    steps: Math.max(2, Math.min(255, Math.round(props.levels))) - 1,
-  });
+  posterizedPicture(
+    device,
+    input,
+    Math.max(2, Math.min(255, Math.round(props.levels))),
+  );
