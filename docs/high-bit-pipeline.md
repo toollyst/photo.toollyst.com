@@ -356,7 +356,7 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
    - 톤·색이 먼저입니다(G1·G2가 여기서 통과): adjust·tone·exposure·curve·levels·hue·balance·color-balance·color-grading·selective-color·channel-mixer·black-white·photo-filter·gradient-map·lut(파일의 격자 그대로 float32 표를 삼선형 보간, RT-97)·calibration·match·colorize·duotone·equalize·hdr-toning·presence·vignette·convert-profile.
    - 이어서 필터·블러·샤픈, 기하·리샘플(변형·원근·워프·유동화·렌즈 교정), 리터치(복제·힐·패치·닷지·번), 합성(스택·파노라마·이미지 적용), 모델을 쓰는 레이어 순입니다.
    - 기하·휘기 묶음(2026-10-23): crop·canvas·border·trim·resize·transform·perspective-crop·shear·distort·perspective-warp·wide-angle·lens-correction·liquify·puppet·displace·content-aware-scale·collage가 GPU 렌더러를 가짐. 새 부품은 셋입니다.
-     - 자리 지도로 읽기(`gpu/remap.ts`의 `remappedPicture`): 출력 픽셀마다 읽을 자리. 가장자리는 투명(clear)·잡기(hold)·되풀이(wrap)이고, 곱한 알파로 쌍선형. 지도는 8비트 필터의 순수 함수가 그대로 만듭니다(`fieldMap`·`distortMap`·`shearCurve`·`straightening`·와이드 앵글과 원근 워프의 지도). 그래서 두 엔진이 같은 자리를 읽습니다.
+     - 자리 지도로 읽기(`gpu/remap.ts`의 `remappedPicture`): 출력 픽셀마다 읽을 자리. 가장자리는 투명(clear)·잡기(hold)·되풀이(wrap)이고, 곱한 알파로 쌍선형. 지도는 8비트 필터의 순수 함수가 그대로 만듭니다(`fieldMap`·`shearCurve`·`straightening`). 그래서 두 엔진이 같은 자리를 읽습니다. 지도를 CPU에서 만들어 올리는 것이 일의 대부분인 레이어(24 MP의 지도는 190 MB)는 패스가 픽셀마다 같은 식으로 자리를 계산하고 같은 방법으로 읽습니다(`remappedByPass`, G5: distort·wide-angle·perspective-warp·puppet·liquify, 아래 "기하·휘기 레이어").
      - 정수 픽셀에 놓기(`gpu/frame.ts`): 배경색 위, 클립 모양의 알파로(크롭·캔버스 크기·테두리·Contain).
      - 리사이즈의 필터(`gpu/resample-filter.ts`): `core/resample-filter.ts`와 같은 탭·절반 사슬·디테일 보존. 그 함수는 이제 바이트와 float를 모두 받습니다.
      - 변형의 기울이기와 콜라주의 칸은 이미 있는 `mappedPicture`(바이큐빅)로 그립니다.
@@ -560,7 +560,16 @@ GPU 렌더러가 옛 결과와 1단계 넘게 다른 레이어는 어느 쪽이 
   - **grain**(정확한 값과 0단계: 같은 시드의 노이즈를 float로, 알갱이 사이는 쌍선형, Overlay): 옛 쪽은 작은 노이즈 캔버스를 사진 크기로 늘릴 때 캔버스의 필터를 따르는데, 브라우저 안(Chromium, Metal)에서 정확한 값과 9.4단계(크기 1.5, 거칠기 60·색 9.3) 다르고 늘리지 않는 크기 1에서는 0.8단계입니다. CPU 캔버스는 8 px을 12 px로 늘릴 때 쌍선형 212.5 대신 223을 줍니다(GPU 캔버스는 212). 거칠기가 만드는 노이즈 값은 옛 쪽처럼 0–1 안으로 둡니다. Deno 하네스에서 잰 "옛 결과와 0.001"은 브라우저의 캔버스가 아니었습니다(2026-10-23, 레드팀 RT-34).
   - 옛 결과와 1단계 안: offset(0), glitch(0, 같은 시드의 띠), vignette(0.58).
 - 기하·휘기 레이어(2026-10-23). GPU 쪽은 같은 계산을 CPU에서 float로 한 값(`render/bench-exact-geometry.ts`, 레이어마다 두 가지 넘는 값)과 견줍니다. 아래 숫자는 모두 Deno + wgpu/Metal 하네스(384 × 512)이고 브라우저의 캔버스가 아닙니다. 옛 쪽이 캔버스로 그리는 곳(변형·콜라주·리사이즈의 high, 테두리·캔버스 크기)은 하네스에서 잴 수 없어 G3 실행이 찍습니다.
-  - 정확한 값과: crop·wide-angle·perspective-warp·border 0단계, resize·content-aware-scale 0.0001, lens-correction 0.0002, distort·liquify·puppet 0.004, collage 0.012, transform 0.018, perspective-crop 0.02, displace 0.036.
+  - 정확한 값과: crop·border 0단계, resize·content-aware-scale 0.0001, collage 0.012, transform 0.018, perspective-crop 0.02, displace 0.036. 자리를 GPU에서 계산하게 된 레이어(아래 G5)는 768 × 512와 반 크기에서 liquify 0.003, puppet 0.006(더 해 본 세 가지에서 0.017), distort 0.015(물결·소용돌이 등 여덟 가지를 더해 가장 큰 것이 소용돌이 −720°의 0.028), wide-angle 0.021, perspective-warp 0.031, lens-correction 0.037(일곱 가지).
+  - G5(2026-10-25, 모든 레이어 24 MP 1초 이하): distort·wide-angle·perspective-warp·puppet·lens-correction(그리고 liquify)은 지도를 CPU에서 만들어 올리는 것이 시간의 대부분이었습니다. 이제 레이어마다 패스가 픽셀마다 같은 식을 계산합니다(`gpu/remap.ts`의 `remappedByPass`). 자리를 CPU의 double만큼 가까이 두려고:
+    - 사인·코사인·아크탄젠트는 `gpu/trig.ts`(Cephes의 단정밀도 다항식, 각도는 바퀴 단위)입니다. GPU의 빠른 내장 함수는 2⁻¹¹까지 틀릴 수 있어 4,000 px 그림에서 0.1 px이 됩니다.
+    - distort의 물결 위상은 정수로(`gpu/phase.ts`), 타원의 안팎과 1 − r²은 64비트 정수로 셉니다. 그래서 테두리 옆 픽셀(구형화의 기울기가 가장 가파른 곳)이 같은 쪽에 떨어집니다.
+    - 원근 워프는 줄마다 면의 변이 넘는 픽셀 수를 CPU의 double로 세어(`quadRowCounts`) 변 옆의 픽셀이 같은 면을 고르고, 원근은 그림 가운데로 옮겨 작은 수로 계산합니다.
+    - 퍼펫의 이동 최소 제곱은 장의 칸마다 패스에서, 핀의 자리에서 그 칸의 자리를 뺀 작은 수로 계산합니다(`layers/puppet/gpu.ts`). 유동화·퍼펫의 장은 그림으로 올려 픽셀마다 읽습니다(`gpu/field.ts`).
+    - 렌즈 교정은 패스 하나입니다: `lensPlan`의 숫자(constrain의 줌까지), 빛에서 곱한 알파로 읽기, 색수차 띠, 비네팅. Upright는 읽는 격자의 픽셀만 8비트로 가져옵니다(`measureStep`; 전에는 24 MP 전체).
+    - 크기와 상관없는 계산은 CPU에 남습니다: 와이드 앵글의 선 휘기 격자, 원근 워프의 원근, 렌즈의 줌, 유동화의 획이 만드는 장.
+    - wgpu/Metal 하네스의 24 MP: distort 1.1초 → 15 ms, wide-angle 1.1초 → 25–110 ms, perspective-warp 2.9초 → 11 ms, puppet 1.5초 → 11 ms, lens-correction 6.0초 → 40–270 ms, liquify 30–90 ms.
+    - Full Spherical은 돌린 극 둘레 몇 픽셀에서 float의 위도 오차(1e-7 rad)가 경도로 커져 0.002 px까지 다르게 읽습니다(벤치 그림에서 0.076단계, 벤치의 시험 값에는 없음). 픽셀 가운데의 각도부터 float라 이보다 줄이려면 두 배 정밀도가 필요합니다.
   - 옛 결과와 0.5단계 안(같은 지도를 바이트로 한 번 반올림): shear·distort·wide-angle·perspective-warp·liquify·puppet·perspective-crop, 가운데로 두지 않은 displace, 디테일 보존 밖의 리사이즈 필터, 늘리지 않는 content-aware-scale.
   - **resize**: 옛 쪽은 브라우저가 정하는 캔버스의 축소(`imageSmoothingQuality`)로 줄이고, 디테일 보존은 바이트로 반올림·자른 결과를 날카롭게 해 5.04단계 다릅니다. GPU는 같은 필터(`core/resample-filter.ts`)를 float로, high·medium·low는 바이큐빅·쌍선형으로 정했습니다(`SMOOTHING_FILTERS`).
   - **transform**: 옛 쪽은 기울인 그림을 캔버스의 `drawImage`(high)로 그립니다. GPU는 원근·워프와 같은 그물(바이큐빅)이고 그 그리기의 float 값과 0.018단계 안입니다.
