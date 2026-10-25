@@ -110,7 +110,7 @@ test('writing a large bake’s file holds up no other photo', async ({
 
   // And the bake finishes, a Pixels layer.
   const result = await bake;
-  expect(result.isError, result.text).toBe(false);
+  expect(result.isError, result.text).toBeFalsy();
   const layers = (await photoOf(page, big, 'layers')).layers;
   expect(JSON.stringify(layers)).toContain('layer:bitmap');
 });
@@ -135,8 +135,10 @@ test('a selection’s mask is written off the render worker too', async ({
   await call(page, 'select_area', {
     photoId: big,
     how: 'replace',
-    kind: 'ellipse',
-    xy: [0.5, 0.5, 0.5, 0.5],
+    // By color: no outline holds it, so its mask is pixels, a file (one
+    // rectangle or ellipse would mask as itself and write none).
+    kind: 'color',
+    xy: [0.75, 0.75],
     tolerance: null,
     contiguous: null,
     layerId: null,
@@ -180,6 +182,6 @@ test('a selection’s mask is written off the render worker too', async ({
   expect(masked).toBe(false);
 
   const result = await mask;
-  expect(result.isError, result.text).toBe(false);
+  expect(result.isError, result.text).toBeFalsy();
   expect(result.data).toMatchObject({ did: 'Mask from selection' });
 });

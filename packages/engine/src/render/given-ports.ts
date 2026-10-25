@@ -17,7 +17,8 @@ type Waiting = {
 
 export class GivenPorts<Request> {
   private ports: Promise<MessagePort[]> | null = null;
-  private give: ((ports: MessagePort[]) => void) | null = null;
+  /** The question for the ports still waiting on the main thread's answer. */
+  private give: Waiting | null = null;
   private nextId = 1;
   private readonly waiting = new Map<number, Waiting>();
 
@@ -43,15 +44,17 @@ export class GivenPorts<Request> {
         else asked.resolve(data.value);
       };
     }
-    this.give?.(ports);
+    this.give?.resolve(ports);
     this.give = null;
   }
 
   /** The workers stopped: what was asked of them fails, the next use asks again. */
   lost() {
+    const error = new Error(this.stopped);
+    // Not answered yet: it fails too, and is not kept for the next use.
+    this.give?.reject(error);
     this.ports = null;
     this.give = null;
-    const error = new Error(this.stopped);
     for (const asked of this.waiting.values()) asked.reject(error);
     this.waiting.clear();
   }
@@ -59,8 +62,8 @@ export class GivenPorts<Request> {
   /** The ports, asked for on first use. */
   get(): Promise<MessagePort[]> {
     if (!this.ports) {
-      const ports = new Promise<MessagePort[]>((resolve) => {
-        this.give = resolve;
+      const ports = new Promise<MessagePort[]>((resolve, reject) => {
+        this.give = { resolve: resolve as (value: unknown) => void, reject };
       });
       if (!this.askForPorts()) {
         this.give = null;
