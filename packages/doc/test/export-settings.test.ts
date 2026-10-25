@@ -122,11 +122,16 @@ describe('export settings', () => {
       'layer:encode',
     ]);
     expect(steps.at(-2)?.values).toEqual({ space: 'adobe-rgb' });
+    // The file layer embeds that space's profile where it writes the file.
+    expect(steps.at(-1)?.values).toMatchObject({ profile: 'adobe-rgb' });
     // WebP can't say it: sRGB.
     const webp = settings({ format: 'webp', colorSpace: 'adobe-rgb' });
     expect(exportColorSpace(webp)).toBe(null);
     expect(exportSteps(webp, WIDE).map((step) => step.toolId)).not.toContain(
       'layer:convert-profile',
+    );
+    expect(exportSteps(webp, WIDE).at(-1)?.values).not.toHaveProperty(
+      'profile',
     );
     // The photo's own format: as its encode chose.
     const keep = settings({ format: 'keep', colorSpace: 'display-p3' });
@@ -137,6 +142,46 @@ describe('export settings', () => {
     expect(
       normalizeExportSettings({}, old as typeof DEFAULT_EXPORT).colorSpace,
     ).toBe('srgb');
+  });
+
+  it('writes the file at the bit depth asked, Auto as the photo’s own file has it', () => {
+    expect(DEFAULT_EXPORT.bits).toBe('auto');
+    expect(settings({ bits: 16 }).bits).toBe(16);
+    expect(settings({ bits: 32 }).bits).toBe(32);
+    // Not a depth: the base's.
+    expect(settings({ bits: 12 }).bits).toBe('auto');
+    expect(settings({ bits: '16' }).bits).toBe('auto');
+    expect(
+      normalizeExportSettings({ format: 'png' }, settings({ bits: 16 })).bits,
+    ).toBe(16);
+    // A preset saved before bit depths reads as Auto.
+    const { bits: _, ...old } = DEFAULT_EXPORT;
+    expect(normalizeExportSettings({}, old as typeof DEFAULT_EXPORT).bits).toBe(
+      'auto',
+    );
+    const fileOf = (value: unknown, own?: Record<string, unknown>) =>
+      exportSteps(settings(value), WIDE, { own: own ?? null }).at(-1)?.values;
+    expect(fileOf({ format: 'tiff', bits: 32 })).toMatchObject({
+      format: 'image/tiff',
+      depth: 32,
+    });
+    expect(fileOf({ format: 'png', bits: 16 })).toMatchObject({ depth: 16 });
+    // A format holding fewer is asked all the same: the file layer writes
+    // its most and says so.
+    expect(fileOf({ format: 'jpeg', bits: 16 })).toMatchObject({ depth: 16 });
+    expect(fileOf({ format: 'tiff' })).not.toHaveProperty('depth');
+    // Same as the photo chose: its depth at Auto, the one asked otherwise.
+    const own = { format: 'image/png', depth: 16 };
+    expect(fileOf({ format: 'keep' }, own)).toMatchObject({ depth: 16 });
+    expect(fileOf({ format: 'keep', bits: 8 }, own)).toMatchObject({
+      depth: 8,
+    });
+    // Every scale of Export for Screens at the same depth.
+    for (const run of screenRuns(
+      settings({ bits: 16, screens: SCREEN_SCALE_SETS.ios }),
+    )) {
+      expect(run.settings.bits).toBe(16);
+    }
   });
 
   it('reads inches and centimetres at the resolution', () => {

@@ -11,7 +11,7 @@ import type { FileMetadata, PhotoInfo } from './library';
 
 /*
  * Lightroom's Export dialog as settings: the file (format, quality, a size
- * limit, its color space), its size (a box, the long or short edge, megapixels, a share; in
+ * limit, its color space and bit depth), its size (a box, the long or short edge, megapixels, a share; in
  * pixels, inches or centimetres at a resolution), output sharpening for
  * screen or paper, which of what the person wrote goes in the file, a
  * watermark (text, or another open photo such as a logo), and how the
@@ -24,6 +24,12 @@ import type { FileMetadata, PhotoInfo } from './library';
  */
 
 export type ExportFormat = 'keep' | 'jpeg' | 'png' | 'webp' | 'avif' | 'tiff';
+
+/**
+ * Bits a sample, as Lightroom's Bit Depth: 8, 16 (PNG, TIFF) or 32 (TIFF,
+ * floating point); `auto` the output layer's Auto (the original's).
+ */
+export type ExportBits = 'auto' | 8 | 16 | 32;
 
 /** How the size is chosen, as Lightroom's Image Sizing. */
 export type ExportFit =
@@ -135,6 +141,11 @@ export type ExportSettings = {
    * (Lightroom's Color Space): JPEG, PNG and TIFF; the others stay sRGB.
    */
   colorSpace: RgbSpaceId;
+  /**
+   * Bits a sample. A format that holds fewer (JPEG, WebP, AVIF 8; PNG 16)
+   * is written at its most, and its file says so.
+   */
+  bits: ExportBits;
   sharpen: { for: SharpenFor; amount: SharpenAmount };
   metadata: ExportMetadata;
   watermark: Watermark | null;
@@ -176,6 +187,7 @@ export const DEFAULT_EXPORT: ExportSettings = {
   },
   ppi: 72,
   colorSpace: 'srgb',
+  bits: 'auto',
   sharpen: { for: 'none', amount: 'standard' },
   metadata: 'all',
   watermark: null,
@@ -246,6 +258,7 @@ const FITS: readonly ExportFit[] = [
   'megapixels',
   'percent',
 ];
+const BITS: readonly ExportBits[] = ['auto', 8, 16, 32];
 const UNITS: readonly ExportUnit[] = ['px', 'in', 'cm', 'mm'];
 const SHARPEN_FOR: readonly SharpenFor[] = [
   'none',
@@ -352,6 +365,7 @@ export function normalizeExportSettings(
       given.colorSpace,
       base.colorSpace ?? 'srgb',
     ),
+    bits: oneOf(BITS, given.bits, base.bits ?? 'auto'),
     sharpen: {
       for: oneOf(SHARPEN_FOR, sharpen.for, base.sharpen.for),
       amount: oneOf(AMOUNTS, sharpen.amount, base.sharpen.amount),
@@ -652,8 +666,8 @@ export function exportSteps(
   const space = exportColorSpace(settings, own);
   if (space) steps.push({ toolId: 'layer:convert-profile', values: { space } });
   const lossy = settings.format !== 'png' && settings.format !== 'tiff';
-  const file: FormValues =
-    settings.format === 'keep'
+  const file: FormValues = {
+    ...(settings.format === 'keep'
       ? {
           mode: 'quality',
           ...(own ?? { format: 'image/jpeg', quality: settings.quality }),
@@ -662,7 +676,12 @@ export function exportSteps(
           mode: 'quality',
           format: EXPORT_MIME[settings.format],
           quality: settings.quality,
-        };
+        }),
+    // Auto: as the photo's own file has it, else the original's.
+    ...(settings.bits !== 'auto' ? { depth: settings.bits } : {}),
+    // The file says the space the numbers were put in.
+    ...(space ? { profile: space } : {}),
+  };
   steps.push({
     toolId: 'layer:encode',
     values:
