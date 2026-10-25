@@ -84,15 +84,29 @@ export function thumbnailPicture(
 ): Picture {
   const small = scaledPicture(device, picture, thumbnailSizeOf(picture));
   if (!matte) return small;
+  const out = mattedPicture(device, small, matte);
+  closePicture(device, small);
+  return out;
+}
+
+/**
+ * The picture over `matte` (`#rrggbb`), opaque: what a JPEG output fills
+ * behind transparency, put in floats before the picture leaves for 8
+ * bits. A new picture; `picture` is left to the caller.
+ */
+export function mattedPicture(
+  device: GPUDevice,
+  picture: Picture,
+  matte: string,
+): Picture {
   const [r, g, b] = rgbOfHex(matte);
-  const ground = emptyPicture(device, small.width, small.height, [
+  const ground = emptyPicture(device, picture.width, picture.height, [
     r / 255,
     g / 255,
     b / 255,
     1,
   ]);
-  const out = blendPictures(device, ground, small, 100, 'source-over', true);
+  const out = blendPictures(device, ground, picture, 100, 'source-over', true);
   closePicture(device, ground);
-  closePicture(device, small);
   return out;
 }
