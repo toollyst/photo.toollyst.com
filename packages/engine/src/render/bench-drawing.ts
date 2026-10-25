@@ -1,8 +1,10 @@
+import { encodeTip } from '../core/brush-tip';
 import { isDistorted, pictureMap } from '../core/placement';
-import type { Size } from '../core/types';
+import type { Size, Stroke } from '../core/types';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
 import { boxCover, fittedMap } from '../layers/image/gpu';
+import { painting } from '../layers/paint/gpu';
 import { pathDrawing } from '../layers/path/gpu';
 import { shapeDrawing } from '../layers/shape/gpu';
 import { textDrawing } from '../layers/text/gpu';
@@ -18,8 +20,8 @@ import {
   shownApart,
 } from './bench-pictures';
 import { createCanvas } from './canvas';
-import type { Drawing } from './drawing';
-import { exactDrawn } from './drawing-exact';
+import { CoverCanvas, type DrawSink } from './drawing';
+import { ExactDrawing } from './drawing-exact';
 import { exactMapped } from './exact';
 import { gpuDevice } from './gpu/device';
 import { closePicture, floatsOf, pictureOfBitmap } from './gpu/picture';
@@ -80,7 +82,51 @@ export const DRAWING_GIVEN: Record<string, Props> = {
     placement: { x: 0.12, y: 0.1, width: 0.5, height: 0.7, rotation: 11 },
   },
   image: { photos: [OTHER_PHOTO] },
+  paint: {
+    strokes: [
+      {
+        erase: false,
+        size: 6,
+        soft: 50,
+        color: '#e04020',
+        points: [0.1, 0.2, 0.5, 0.7, 0.9, 0.3],
+      },
+      {
+        erase: false,
+        size: 10,
+        color: '#2060ff',
+        points: [0.2, 0.8, 0.8, 0.15],
+        brush: { hardness: 40, spacing: 10, opacity: 80 },
+      },
+    ],
+  },
 };
+
+/** A small sampled tip: a ring, darker toward its middle line. */
+const RING_TIP = encodeTip({
+  width: 11,
+  height: 9,
+  data: Uint8Array.from({ length: 99 }, (_, i) => {
+    const d = Math.hypot((i % 11) - 5, Math.floor(i / 11) - 4);
+    return Math.round(255 * Math.max(0, 1 - Math.abs(d - 3) / 1.5));
+  }),
+});
+
+/** A stroke across the picture: 0–1 points, a size in % of its shorter side. */
+const across = (
+  points: number[],
+  size: number,
+  color: string,
+  more: Partial<Stroke> = {},
+): Stroke => ({ erase: false, size, color, points, ...more });
+
+/** Two strokes under the ones a case is about, for them to blend with, take away or pick up. */
+const UNDER: Stroke[] = [
+  across([0.05, 0.3, 0.95, 0.45], 14, '#f0c020'),
+  across([0.3, 0.05, 0.6, 0.95], 10, '#20a060cc', {
+    brush: { hardness: 70, spacing: 15 },
+  }),
+];
 
 /** A picture as its parity case works it out: the layer's settings, the picture, its size, another photo. */
 type Exact = (
@@ -210,18 +256,26 @@ export const DRAWING_PICTURES: Record<
   },
 };
 
-/** What each drawing layer draws, said to a sink (its `gpu.ts`'s own). */
+/** What a drawing layer draws to a sink; a paint layer may read back what it has drawn. */
+type Drawn = (sink: DrawSink, cover: CoverCanvas) => void | Promise<void>;
+
+/**
+ * What each drawing layer draws, said to a sink (its `gpu.ts`'s own);
+ * `under` gives what is under the layer, straight floats.
+ */
 const DRAWINGS: Record<
   string,
   (
     image: Size,
     props: never,
     context: Pick<GpuContext, 'art' | 'asset'>,
-  ) => Promise<Drawing>
+    under: () => Promise<Float32Array>,
+  ) => Promise<Drawn>
 > = {
   shape: shapeDrawing,
   path: pathDrawing,
   text: async (image, props) => (await textDrawing(image, props)) ?? (() => {}),
+  paint: async (image, props, _, under) => painting(image, props, under),
 };
 
 /** A square with a square hole in it (as 0–1 of the box), and a curve across. */
@@ -465,6 +519,120 @@ export const DRAWING_CASES: Record<string, [string, Props]> = {
   ],
   'text repeated': ['text', { repeat: true, size: 5, color: '#ffffff80' }],
   'text shadow': ['text', { shadow: true, position: 'center', size: 12 }],
+  'paint plain lines, soft, a dot, see-through, erasing': [
+    'paint',
+    {
+      strokes: [
+        across([0.1, 0.2, 0.4, 0.8, 0.9, 0.6], 4, '#ff3060'),
+        across([0.15, 0.85, 0.85, 0.1], 9, '#3080ff99', { soft: 70 }),
+        across([0.6, 0.4], 12, '#20e0a0', { soft: 30 }),
+        across([0.05, 0.5, 0.95, 0.5], 5, '#000000', {
+          erase: true,
+          soft: 40,
+        }),
+      ],
+    },
+  ],
+  'paint round brush, jittered': [
+    'paint',
+    {
+      strokes: [
+        across([0.1, 0.3, 0.5, 0.75, 0.9, 0.2], 8, '#c03080', {
+          brush: {
+            hardness: 30,
+            spacing: 8,
+            sizeJitter: 40,
+            scatter: 30,
+            roundness: 45,
+            angle: 30,
+            opacity: 70,
+          },
+        }),
+      ],
+    },
+  ],
+  'paint brush blends and eraser': [
+    'paint',
+    {
+      strokes: [
+        ...UNDER,
+        across([0.1, 0.6, 0.9, 0.2], 8, '#3050ff', {
+          brush: { blend: 'multiply', hardness: 50, spacing: 10 },
+        }),
+        across([0.1, 0.2, 0.9, 0.7], 8, '#ff8040', {
+          brush: { blend: 'screen', hardness: 20, spacing: 5 },
+        }),
+        across([0.2, 0.9, 0.8, 0.85], 12, '#8040ff', {
+          brush: { blend: 'behind', spacing: 20 },
+        }),
+        across([0.5, 0.1, 0.45, 0.9], 6, '#000000', {
+          erase: true,
+          brush: { hardness: 60, spacing: 10, opacity: 60 },
+        }),
+      ],
+    },
+  ],
+  'paint sampled tip, hard edged': [
+    'paint',
+    {
+      strokes: [
+        across([0.1, 0.5, 0.9, 0.4], 12, '#204080', {
+          brush: { tip: RING_TIP, spacing: 30, angle: 20, roundness: 70 },
+        }),
+        across([0.2, 0.2, 0.7, 0.9], 6, '#e02020', {
+          brush: { aliased: true, spacing: 12 },
+        }),
+      ],
+    },
+  ],
+  'paint textured, noisy, dual tip, wet edges': [
+    'paint',
+    {
+      strokes: [
+        across([0.1, 0.25, 0.9, 0.3], 10, '#305020', {
+          brush: { texture: 'paper', textureDepth: 70, noise: true },
+        }),
+        across([0.1, 0.7, 0.9, 0.75], 10, '#803020', {
+          brush: { dual: true, dualSize: 40, wetEdges: true },
+        }),
+      ],
+    },
+  ],
+  'paint mixer brush': [
+    'paint',
+    {
+      strokes: [
+        ...UNDER,
+        across([0.1, 0.4, 0.9, 0.35], 10, '#2040ff', {
+          brush: { mixer: true, wet: 70, load: 40, mix: 60, spacing: 10 },
+        }),
+      ],
+    },
+  ],
+  'paint auto mask': [
+    'paint',
+    {
+      strokes: [
+        across([0.1, 0.5, 0.9, 0.5], 16, '#ff00ff', { autoMask: 40 }),
+        across([0.3, 0.2, 0.6, 0.8], 12, '#00ffff', {
+          autoMask: 30,
+          brush: { spacing: 10 },
+        }),
+      ],
+    },
+  ],
+  'paint radial symmetry': [
+    'paint',
+    {
+      symmetry: 'radial',
+      segments: 5,
+      strokes: [
+        across([0.55, 0.45, 0.8, 0.3], 5, '#ffe000', {
+          brush: { hardness: 50, spacing: 10, scatter: 20 },
+        }),
+      ],
+    },
+  ],
   'text warped arc': [
     'text',
     { warp: 'arc', warpBend: 40, position: 'center', size: 12 },
@@ -512,13 +680,15 @@ export async function parityDrawing(
     const floats = await bench.gpu(kind, bitmap, props);
     const draw = DRAWINGS[kind];
     if (draw) {
-      const drawing = await draw(size, props as never, { asset: assetPixels });
-      const exact = laidOver(
-        props,
-        source,
-        exactDrawn(width, height, drawing),
+      const drawing = await draw(
         size,
+        props as never,
+        { asset: assetPixels },
+        async () => source,
       );
+      const sink = new ExactDrawing(width, height);
+      await drawing(sink, new CoverCanvas(width, height));
+      const exact = laidOver(props, source, sink.finish(), size);
       out[`gpu ${name}`] = shownApart(floats, exact);
     }
     const bytes = await bench.eightBit(kind, bitmap, props);

@@ -323,9 +323,11 @@ const DRAWN_OTHERWISE: Record<string, string> = {
     "the canvas's own shadow blur, cast under each call, so a later line's falls on earlier letters",
   'text warped arc':
     'bends the text through 8-bit premultiplied halves, rounding as it goes',
+  'paint mixer brush':
+    'rounds each dab to bytes, and the next dab picks up the rounding',
 };
 
-test('the GPU engine draws shapes, paths and text as the 8-bit engine does (G3)', async ({
+test('the GPU engine draws shapes, paths, text and brush strokes as the 8-bit engine does (G3)', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -340,7 +342,7 @@ test('the GPU engine draws shapes, paths and text as the 8-bit engine does (G3)'
   // show (`8-bit …`), which rounds once where it paints.
   console.log(JSON.stringify(apart));
   const cases = Object.keys(apart).filter((key) => key.startsWith('8-bit '));
-  expect(cases.length).toBeGreaterThan(25);
+  expect(cases.length).toBeGreaterThan(33);
   for (const name of Object.keys(DRAWN_OTHERWISE)) {
     expect(apart[`gpu ${name}`], name).toBeDefined();
   }
