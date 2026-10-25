@@ -1,4 +1,12 @@
-import { expect, test } from '../fixtures';
+import type { Page } from '@playwright/test';
+import {
+  expect,
+  stubCutoutModel,
+  stubDenoiseModel,
+  stubEraseModel,
+  stubUpscaleModel,
+  test,
+} from '../fixtures';
 import { start } from './agent';
 
 /*
@@ -44,16 +52,23 @@ const OLD_IS_WRONG: Record<string, string> = {
   'content-aware-scale':
     "stretches the carved picture by the canvas's smoothing",
   colorize: 'clips the colors it moves past sRGB to bytes',
+  cutout:
+    "rounds the model's grid to bytes and stretches it by the canvas's smoothing; blurs the shadow by a shrunk copy",
+  denoise:
+    'rounds each tile to bytes, then their overlaps again, up to 2 levels',
   displace:
     'rounds and clips its smoothed, stretched map to bytes; a level moves 2.6 px',
   duotone: 'floors luma that lands just under a whole level',
   filter: 'truncates its matrix to a byte and clips before the tones and mix',
+  framing: 'draws the photo a fraction of a pixel over, smoothed by the canvas',
   grain: 'enlarges its noise by the canvas, not bilinear between grains',
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
   harmonize: 'clips the matched colors to bytes before its sliders',
   heal: 'clips the healed patch to bytes before painting it through the brush',
   hue: "clips a saturation pushed past HSL's 1 to bytes",
   image: "places the photo by the canvas's own smoothing, not bicubic",
+  inpaint:
+    "fills on bytes; sizes Remove's 512 px square by the canvas's smoothing, not bicubic",
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
   match: "counts colors on a copy the canvas's smoothing samples",
   paint:
@@ -69,7 +84,22 @@ const OLD_IS_WRONG: Record<string, string> = {
   stack: "sizes shots of another size by the canvas's own smoothing",
   tone: 'judges areas on a 256 px copy, gains rounded to 256 levels',
   transform: "tilts by the canvas's own smoothing, not bicubic",
+  upscale:
+    "rounds the model's tiles to bytes; a preview by the canvas's smoothing, not bicubic",
 };
+
+/**
+ * The stand-ins for the models the model layers run (no CDN): the subject
+ * is the picture's left half, Remove fills with the mean color round the
+ * hole, the upscaler copies each pixel, the denoiser takes a 5×5 mean.
+ * Both engines run the same one, so what is round the model is compared.
+ */
+async function standInModels(page: Page) {
+  await stubCutoutModel(page);
+  await stubEraseModel(page);
+  await stubUpscaleModel(page);
+  await stubDenoiseModel(page);
+}
 
 type Hook = {
   __photoE2E: {
@@ -86,8 +116,10 @@ type Hook = {
 test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
   page,
 }) => {
-  // Each layer twice: at full size and as a preview.
-  test.setTimeout(240_000);
+  // Each layer twice: at full size and as a preview, the model layers
+  // over their stand-ins.
+  test.setTimeout(360_000);
+  await standInModels(page);
   await start(page);
   const results = await page.evaluate(async () => {
     const hook = (window as unknown as Hook).__photoE2E;
@@ -183,8 +215,10 @@ test('the GPU engine blurs as exactly as floats allow (G3)', async ({
 test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', async ({
   page,
 }) => {
-  // Each case twice: at full size and as a preview.
-  test.setTimeout(240_000);
+  // Each case twice: at full size and as a preview, the model layers over
+  // their stand-ins.
+  test.setTimeout(360_000);
+  await standInModels(page);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('exact-layers', 768, 512),
@@ -786,6 +820,60 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
       expect.soft(value, what).toBeGreaterThan(255);
     } else if (what.startsWith('exact bright ')) {
       expect.soft(value, what).toBeLessThanOrEqual(255 / 4096);
+    }
+  }
+});
+
+test('the GPU engine runs the model layers round the same models (G2, G3)', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await standInModels(page);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('models', 512, 384),
+  );
+  // Cutout, center subject, upscale, reduce noise, Content-Aware Fill and
+  // Remove, Decontaminate Colors, Matting, face and body, each in several
+  // settings. Each is held to the same steps worked out in floats round
+  // what the model gave in `exact-layers`; against the 8-bit step to a
+  // level, but where the 8-bit engine is wrong (`OLD_IS_WRONG`), where it
+  // is only reported. On the picture past 0–1: no NaN, and the light past
+  // white kept. Every case changes the picture.
+  console.log(JSON.stringify(apart));
+  const kinds = [
+    'cutout',
+    'framing',
+    'upscale',
+    'denoise',
+    'inpaint',
+    'decontaminate',
+    'matting',
+    'face',
+    'body',
+  ];
+  for (const kind of kinds) {
+    expect(
+      Object.keys(apart).filter((key) =>
+        new RegExp(`^8-bit ${kind} \\d+$`).test(key),
+      ).length,
+      kind,
+    ).toBeGreaterThan(1);
+  }
+  for (const [what, value] of Object.entries(apart)) {
+    if (what.startsWith('changed ')) {
+      expect.soft(value, what).toBeGreaterThan(0);
+    } else if (what.startsWith('8-bit ')) {
+      const kind = what.slice('8-bit '.length).replace(/ \d+$/, '');
+      if (OLD_IS_WRONG[kind]) {
+        expect.soft(Number.isNaN(value), what).toBe(false);
+      } else {
+        expect.soft(value, what).toBeLessThanOrEqual(1);
+      }
+    } else if (what.endsWith(' nonfinite')) {
+      expect.soft(value, what).toBe(0);
+    } else if (what.endsWith(' most')) {
+      expect.soft(value, what).toBeGreaterThan(255);
     }
   }
 });
