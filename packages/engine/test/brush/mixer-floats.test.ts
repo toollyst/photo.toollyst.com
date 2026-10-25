@@ -38,7 +38,10 @@ describe('the mixer brush on floats', () => {
   for (const [name, brush] of [
     ['dry', { wet: 0, load: 30 }],
     ['wet', { wet: 80, load: 40, mix: 60 }],
-    ['all canvas, reading under', { wet: 100, load: 0, mix: 100, sampleAll: true }],
+    [
+      'all canvas, reading under',
+      { wet: 100, load: 0, mix: 100, sampleAll: true },
+    ],
   ] as const) {
     it(`follows the bytes' rule unrounded: ${name}`, () => {
       const stroke = line(brush);
@@ -47,7 +50,11 @@ describe('the mixer brush on floats', () => {
       const floats = Float32Array.from(bytes, (v) => v / 255);
       const under = new Uint8ClampedArray(S * S * 4).fill(255);
       const box = { x: 0, y: 0, width: S, height: S };
-      const pickedBytes = mixDabs({ ...box, layer: bytes, under }, dabs, stroke);
+      const pickedBytes = mixDabs(
+        { ...box, layer: bytes, under },
+        dabs,
+        stroke,
+      );
       const pickedFloats = mixDabs(
         {
           ...box,
@@ -65,7 +72,10 @@ describe('the mixer brush on floats', () => {
       // levels at most along the whole stroke.
       expect(far).toBeLessThan(3);
       expect(far).toBeGreaterThan(0);
-      expect(pickedFloats?.amount ?? 0).toBeCloseTo(pickedBytes?.amount ?? 0, 2);
+      expect(pickedFloats?.amount ?? 0).toBeCloseTo(
+        pickedBytes?.amount ?? 0,
+        2,
+      );
     });
   }
 
