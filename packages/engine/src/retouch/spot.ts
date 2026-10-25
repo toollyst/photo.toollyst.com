@@ -1,4 +1,4 @@
-import { boundsOf, type Pixels } from './pixels';
+import { boundsOf, type LevelPixels, type Pixels } from './pixels';
 
 /*
  * Spot healing chooses its own source: of the places around the spot, the
@@ -65,7 +65,7 @@ function sampled(count: number, pick: (i: number) => boolean): Int32Array {
  * brush diameter in pixels. Null when no place nearby fits.
  */
 export function spotOffset(
-  picture: Pixels,
+  picture: Pixels | LevelPixels,
   hole: Uint8Array,
   brush: number,
 ): { dx: number; dy: number } | null {

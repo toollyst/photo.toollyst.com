@@ -1,4 +1,4 @@
-import { largestBox, type Pixels } from './panorama';
+import { largestBox, likeData, type StitchPixels } from './panorama';
 
 /*
  * Lightroom's Boundary Warp: a stitched panorama's ragged edge bent out to
@@ -24,13 +24,13 @@ type Line = {
   at: (line: number, k: number) => number;
 };
 
-const columns = ({ width, height }: Pixels): Line => ({
+const columns = ({ width, height }: StitchPixels): Line => ({
   count: width,
   length: height,
   at: (line, k) => (k * width + line) * 4,
 });
 
-const rows = ({ width, height }: Pixels): Line => ({
+const rows = ({ width, height }: StitchPixels): Line => ({
   count: height,
   length: width,
   at: (line, k) => (line * width + k) * 4,
@@ -68,7 +68,7 @@ function mean(values: Float64Array, radius: number) {
  * outside it; slivers take their neighbours'. Null when no line is more
  * than a sliver.
  */
-function edges(data: Uint8ClampedArray, line: Line) {
+function edges(data: ArrayLike<number>, line: Line) {
   const start = new Float64Array(line.count);
   const end = new Float64Array(line.count);
   const valid = new Uint8Array(line.count);
@@ -109,11 +109,15 @@ function edges(data: Uint8ClampedArray, line: Line) {
 }
 
 /** Each line of `pixels` stretched so its picture runs `amount` of the way to both ends. */
-function stretch(pixels: Pixels, line: Line, amount: number): Pixels {
+function stretch<T extends StitchPixels>(
+  pixels: T,
+  line: Line,
+  amount: number,
+): T {
   const { data } = pixels;
   const found = edges(data, line);
   if (!found) return pixels;
-  const out = new Uint8ClampedArray(data.length);
+  const out = likeData(pixels, data.length);
   const last = line.length - 1;
   for (let i = 0; i < line.count; i++) {
     const a = found.start[i];
@@ -138,14 +142,17 @@ function stretch(pixels: Pixels, line: Line, amount: number): Pixels {
       out[to + 3] = alpha;
     }
   }
-  return { data: out, width: pixels.width, height: pixels.height };
+  return { data: out, width: pixels.width, height: pixels.height } as T;
 }
 
 /**
  * The panorama with its edge warped `amount` (0–1) of the way out to its
  * rectangle: columns, then rows. 1 leaves little or no clear.
  */
-export function boundaryWarp(pixels: Pixels, amount: number): Pixels {
+export function boundaryWarp<T extends StitchPixels>(
+  pixels: T,
+  amount: number,
+): T {
   const k = Math.max(0, Math.min(1, amount));
   if (k <= 0) return pixels;
   const tall = stretch(pixels, columns(pixels), k);
@@ -156,7 +163,7 @@ export function boundaryWarp(pixels: Pixels, amount: number): Pixels {
 const GRID = 512;
 
 /** `pixels` cropped to the largest box its picture fills: none of the clear left. */
-export function cropToFilled(pixels: Pixels): Pixels {
+export function cropToFilled<T extends StitchPixels>(pixels: T): T {
   const { data, width, height } = pixels;
   const g = Math.min(1, GRID / Math.max(width, height));
   const gw = Math.max(1, Math.floor(width * g));
@@ -183,10 +190,10 @@ export function cropToFilled(pixels: Pixels): Pixels {
     Math.min(height - y0, Math.floor((cells.y + cells.height) / g) - y0),
   );
   if (x0 === 0 && y0 === 0 && w === width && h === height) return pixels;
-  const out = new Uint8ClampedArray(w * h * 4);
+  const out = likeData(pixels, w * h * 4);
   for (let y = 0; y < h; y++) {
     const from = ((y0 + y) * width + x0) * 4;
     out.set(data.subarray(from, from + w * 4), y * w * 4);
   }
-  return { data: out, width: w, height: h };
+  return { data: out, width: w, height: h } as T;
 }

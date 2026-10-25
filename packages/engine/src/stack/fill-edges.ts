@@ -1,5 +1,5 @@
 import { inpaint } from '../retouch/patch-match';
-import type { Pixels } from './panorama';
+import type { StitchPixels } from './panorama';
 
 /*
  * Lightroom's Fill Edges: the clear a stitched panorama leaves round its
@@ -15,7 +15,10 @@ const CLEAR = 128;
  * `pixels` with its clear filled from the rest and every pixel opaque; or,
  * given `hole` (1 where to fill), only there and opaque there.
  */
-export function fillEdges(pixels: Pixels, given?: Uint8Array): Pixels {
+export function fillEdges<T extends StitchPixels>(
+  pixels: T,
+  given?: Uint8Array,
+): T {
   const { data, width, height } = pixels;
   const hole = given ?? new Uint8Array(width * height);
   let holes = 0;

@@ -117,4 +117,39 @@ describe('a picture shrunk by area', () => {
       [0, 0, 0, 0],
     );
   });
+  it('shrinks a part, `box`, by the mean of what each pixel covers in it', () => {
+    // A 6 × 4 picture of different grays, the part (1, 1) 4 × 2 to 2 × 1:
+    // each new pixel the mean of a 2 × 2 square of it.
+    const gray = (x: number, y: number) => (x + y * 6) / 24;
+    const data = new Float32Array(6 * 4 * 4);
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 6; x++)
+        data.set([gray(x, y), 0, 0, 1], (y * 6 + x) * 4);
+    }
+    const box = { x: 1, y: 1, width: 4, height: 2 };
+    const out = exactShrunk(data, 6, 4, 2, 1, box);
+    const mean = (x: number) =>
+      (gray(x, 1) + gray(x + 1, 1) + gray(x, 2) + gray(x + 1, 2)) / 4;
+    expect(out[0]).toBeCloseTo(mean(1), 6);
+    expect(out[4]).toBeCloseTo(mean(3), 6);
+    // The whole picture as its box is the picture shrunk.
+    expect([
+      ...exactShrunk(data, 6, 4, 3, 2, { x: 0, y: 0, width: 6, height: 4 }),
+    ]).toEqual([...exactShrunk(data, 6, 4, 3, 2)]);
+  });
+
+  it('counts the parts of pixels a box with uneven edges covers', () => {
+    // Across 0, 0.25, 0.5, 1; the box from 0.5 to 2.5: half of the first,
+    // the second, half of the third.
+    const out = exactShrunk(
+      pixel(0, 0, 0, 1, 0.25, 0, 0, 1, 0.5, 0, 0, 1, 1, 0, 0, 1),
+      4,
+      1,
+      1,
+      1,
+      { x: 0.5, y: 0, width: 2, height: 1 },
+    );
+    expect(out[0]).toBeCloseTo((0 * 0.5 + 0.25 + 0.5 * 0.5) / 2, 6);
+    expect(out[3]).toBeCloseTo(1, 6);
+  });
 });

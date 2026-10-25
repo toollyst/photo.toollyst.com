@@ -1,11 +1,13 @@
 import { boxBlur } from '../core/box-blur';
-import { type ColorStats, colorStats, matchColors } from '../core/color-match';
 import {
-  byteOfLinear,
-  LINEAR_OF_BYTE,
-  linearOfOklab,
-  oklabOf,
-} from '../core/color-space';
+  type ColorStats,
+  colorStats,
+  type Levels,
+  levelsOfLight,
+  lightOfLevels,
+  matchColors,
+} from '../core/color-match';
+import { linearOfOklab, oklabOf } from '../core/color-space';
 
 /*
  * A cut-out made to sit in a new background, no model: light wrap (the
@@ -17,8 +19,23 @@ import {
  * on the ground) and harmonization (Photoshop's Harmonization: the
  * subject's colors and light moved toward the background's). Plain
  * arithmetic on RGBA bytes: the subject is what a layer holds so far, the
- * background the picture under the layer.
+ * background the picture under the layer. Grain, focus and harmonization
+ * also take the GPU engine's floats in levels (0–255, unrounded, past
+ * either end), and leave them unrounded.
  */
+
+/** A level as `data` holds it: a byte rounded (and clipped), a float as it is. */
+const putOf = (data: Levels) =>
+  data instanceof Float32Array ? (v: number) => v : Math.round;
+
+/** An empty array of `data`'s kind. */
+const sameKind = (data: Levels, length: number): Levels =>
+  data instanceof Float32Array
+    ? new Float32Array(length)
+    : new Uint8ClampedArray(length);
+
+/** A pixel's alpha shows it whole, as a byte rounds it (255). */
+const SOLID = 254.5;
 
 export type LightWrap = {
   /** How far in from the subject's edge it reaches, pixels. */
@@ -84,21 +101,24 @@ const QUARTER = 0.318639;
  * its σ in levels, from Immerkær's mask (a Laplacian blind to slopes, its
  * weights' squares summing to 36), by its lower quarter so edges and
  * texture count little. Only where `solid` (the 3 × 3 round each pixel
- * fully opaque), every other pixel each way. 0 with too few.
+ * fully opaque), every other pixel each way. 0 with too few. Bytes are
+ * counted into whole levels; floats (levels, unrounded) are sorted for
+ * the same quarter (`noiseOfSizes`).
  */
 export function noiseLevel(
-  data: Uint8ClampedArray,
+  data: Levels,
   width: number,
   height: number,
   channel: number,
 ): number {
-  const sizes = new Uint32Array(4081);
+  const counts = data instanceof Float32Array ? null : new Uint32Array(4081);
+  const floats: number[] = [];
   let total = 0;
   const at = (x: number, y: number) => data[(y * width + x) * 4 + channel];
   const solid = (x: number, y: number) => {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
-        if (data[((y + dy) * width + x + dx) * 4 + 3] < 255) return false;
+        if (data[((y + dy) * width + x + dx) * 4 + 3] < SOLID) return false;
       }
     }
     return true;
@@ -114,17 +134,30 @@ export function noiseLevel(
           2 * (at(x, y - 1) + at(x - 1, y) + at(x + 1, y) + at(x, y + 1)) +
           4 * at(x, y),
       );
-      sizes[size]++;
+      if (counts) counts[size]++;
+      else floats.push(size);
       total++;
     }
   }
+  if (!counts) return noiseOfSizes(Float64Array.from(floats));
   if (total < 64) return 0;
   let seen = 0;
-  for (let size = 0; size < sizes.length; size++) {
-    seen += sizes[size];
+  for (let size = 0; size < counts.length; size++) {
+    seen += counts[size];
     if (seen >= total / 4) return size / 6 / QUARTER;
   }
   return 0;
+}
+
+/**
+ * `noiseLevel` from its mask's sizes (levels) at the pixels it reads: the
+ * smallest size a quarter of them reach, as a σ. 0 with too few. Sorts
+ * `sizes` in place.
+ */
+export function noiseOfSizes(sizes: Float64Array | Float32Array): number {
+  if (sizes.length < 64) return 0;
+  sizes.sort();
+  return sizes[Math.ceil(sizes.length / 4) - 1] / 6 / QUARTER;
 }
 
 /**
@@ -171,17 +204,48 @@ function gaussian(x: number, y: number, salt: number): number {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
+/** What grain matching does to a channel: adds grain of a σ (levels), or mixes in its 3 × 3 mean. */
+export type GrainMove = { add: number } | { soften: number } | null;
+
 /**
- * Grain matching on `subject` in place, channel by channel: where it is
- * cleaner than `background`, grain added (the same for a seed and a place
- * every time) to the background's σ; where it is noisier, a little of the
- * mean round each pixel (of its opaque neighbors) mixed in to bring it
- * down, as `noiseLevel` reads it. `amount` 0–1 of the way. Its σs
+ * What grain matching does to each channel (red, green, blue), from the
+ * subject's σs and the background's (`noiseLevel`), `amount` 0–1 of the
+ * way: where it is cleaner, grain added to the background's σ; where it
+ * is noisier, enough of the mean round each pixel to bring it down, as
+ * `noiseLevel` reads it. Null where it does nothing.
+ */
+export function grainMoves(
+  own: readonly number[],
+  theirs: readonly number[],
+  amount: number,
+): GrainMove[] {
+  return [0, 1, 2].map((c) => {
+    const mine = own[c];
+    const target = theirs[c];
+    if (amount <= 0 || (!(mine > 0) && !(target > 0))) return null;
+    if (target > mine) {
+      const add = Math.sqrt(target * target - mine * mine) * amount;
+      return add < 0.05 ? null : { add };
+    }
+    if (!(mine > 0)) return null;
+    const soften = softening(target / mine) * amount;
+    return soften < 1e-3 ? null : { soften };
+  });
+}
+
+/** The grain grain matching adds to channel `c` at (x, y), for a seed: a standard normal number. */
+export const grainAt = (x: number, y: number, seed: number, c: number) =>
+  gaussian(x, y, seed * 31 + c);
+
+/**
+ * Grain matching on `subject` in place, channel by channel
+ * (`grainMoves`): grain the same for a seed and a place every time, or a
+ * little of the mean round each pixel (of its opaque neighbors). Its σs
  * before, red, green and blue, and the background's.
  */
 export function matchGrain(
-  subject: Uint8ClampedArray,
-  background: Uint8ClampedArray,
+  subject: Levels,
+  background: Levels,
   width: number,
   height: number,
   { amount, seed }: { amount: number; seed: number },
@@ -190,51 +254,40 @@ export function matchGrain(
   const theirs = [0, 1, 2].map((c) => noiseLevel(background, width, height, c));
   if (amount <= 0) return { subject: own, background: theirs };
   const source = subject.slice();
-  for (let c = 0; c < 3; c++) {
-    const mine = own[c];
-    const target = theirs[c];
-    if (!(mine > 0) && !(target > 0)) continue;
-    if (target > mine) {
-      const add = Math.sqrt(target * target - mine * mine) * amount;
-      if (add < 0.05) continue;
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          const i = (y * width + x) * 4;
-          if (source[i + 3] === 0) continue;
-          subject[i + c] = Math.round(
-            source[i + c] + add * gaussian(x, y, seed * 31 + c),
+  const put = putOf(subject);
+  grainMoves(own, theirs, amount).forEach((move, c) => {
+    if (!move) return;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        if (source[i + 3] === 0) continue;
+        if ('add' in move) {
+          subject[i + c] = put(
+            source[i + c] + move.add * grainAt(x, y, seed, c),
           );
+          continue;
         }
-      }
-    } else if (mine > 0) {
-      const t = softening(target / mine) * amount;
-      if (t < 1e-3) continue;
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          const i = (y * width + x) * 4;
-          if (source[i + 3] === 0) continue;
-          let sum = 0;
-          let weight = 0;
-          for (let dy = -1; dy <= 1; dy++) {
-            const ny = y + dy;
-            if (ny < 0 || ny >= height) continue;
-            for (let dx = -1; dx <= 1; dx++) {
-              const nx = x + dx;
-              if (nx < 0 || nx >= width) continue;
-              const j = (ny * width + nx) * 4;
-              const a = source[j + 3];
-              sum += source[j + c] * a;
-              weight += a;
-            }
+        let sum = 0;
+        let weight = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= height) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            if (nx < 0 || nx >= width) continue;
+            const j = (ny * width + nx) * 4;
+            const a = source[j + 3];
+            sum += source[j + c] * a;
+            weight += a;
           }
-          const mean = sum / weight;
-          subject[i + c] = Math.round(
-            source[i + c] + (mean - source[i + c]) * t,
-          );
         }
+        const mean = sum / weight;
+        subject[i + c] = put(
+          source[i + c] + (mean - source[i + c]) * move.soften,
+        );
       }
     }
-  }
+  });
   return { subject: own, background: theirs };
 }
 
@@ -473,7 +526,7 @@ function blurAt(
  * as the first read, where the reading is steadiest.
  */
 export function edgeBlur(
-  data: Uint8ClampedArray,
+  data: Levels,
   width: number,
   height: number,
   use: (i: number, reach: number) => boolean = () => true,
@@ -488,60 +541,52 @@ export function edgeBlur(
   return blurAt(light, width, height, use, Math.min(16, Math.max(1.5, first)));
 }
 
+/** A box in whole pixels: its first and last column and row. */
+export type DrawnBox = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
 /**
- * Focus matching on `subject` in place: reads the blur of its edges
- * (well inside it, clear of its outline) and of the background's round
- * it, and blurs it, outline too, by what the background has more,
- * × `amount` (0–1). Returns that blur, σ in pixels: 0 when the subject is
- * as soft already, or either has too few edges to read.
+ * Where focus matching reads both pictures: the subject's box (`drawn`)
+ * and round it as far again as half its size, inside the picture.
  */
-export function matchFocus(
-  subject: Uint8ClampedArray,
-  background: Uint8ClampedArray,
-  width: number,
-  height: number,
+export function focusArea(drawn: DrawnBox, width: number, height: number) {
+  const { left, top, right, bottom } = drawn;
+  const margin = Math.ceil(Math.max(right - left, bottom - top) / 2) + 8;
+  const x = Math.max(0, left - margin);
+  const y = Math.max(0, top - margin);
+  return {
+    x,
+    y,
+    width: Math.min(width, right + margin + 1) - x,
+    height: Math.min(height, bottom + margin + 1) - y,
+  };
+}
+
+/**
+ * How much focus matching blurs the subject, σ in pixels, from both
+ * pictures' pixels in its `focusArea` (`w` × `h`): the blur of the
+ * subject's edges (well inside it, clear of its outline) and of the
+ * background's round it, what the background has more, × `amount` (0–1).
+ * 0 when the subject is as soft already, or either has too few edges.
+ */
+export function focusBlur(
+  own: Levels,
+  background: Levels,
+  w: number,
+  h: number,
   amount: number,
 ): number {
   if (amount <= 0) return 0;
-  // The subject's box, and round it as far again as half its size.
-  let left = width;
-  let top = height;
-  let right = -1;
-  let bottom = -1;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (subject[(y * width + x) * 4 + 3] === 0) continue;
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y);
-    }
-  }
-  if (right < 0) return 0;
-  const margin = Math.ceil(Math.max(right - left, bottom - top) / 2) + 8;
-  const crop = {
-    x: Math.max(0, left - margin),
-    y: Math.max(0, top - margin),
-    right: Math.min(width, right + margin + 1),
-    bottom: Math.min(height, bottom + margin + 1),
-  };
-  const w = crop.right - crop.x;
-  const h = crop.bottom - crop.y;
-  const part = (from: Uint8ClampedArray) => {
-    const out = new Uint8ClampedArray(w * h * 4);
-    for (let y = 0; y < h; y++) {
-      const start = ((crop.y + y) * width + crop.x) * 4;
-      out.set(from.subarray(start, start + w * 4), y * w * 4);
-    }
-    return out;
-  };
-  const own = part(subject);
   // Opaque all round: a running count of opaque pixels to ask boxes of.
   const solid = new Uint32Array((w + 1) * (h + 1));
   for (let y = 0; y < h; y++) {
     let row = 0;
     for (let x = 0; x < w; x++) {
-      row += own[(y * w + x) * 4 + 3] === 255 ? 1 : 0;
+      row += own[(y * w + x) * 4 + 3] >= SOLID ? 1 : 0;
       solid[(y + 1) * (w + 1) + x + 1] = solid[y * (w + 1) + x + 1] + row;
     }
   }
@@ -559,13 +604,65 @@ export function matchFocus(
       solid[y0 * (w + 1) + x0];
     return count === (x1 - x0) * (y1 - y0);
   };
-  const theirs = edgeBlur(part(background), w, h);
+  const theirs = edgeBlur(background, w, h);
   const mine = edgeBlur(own, w, h, inside);
   if (theirs === null || mine === null || theirs <= mine) return 0;
   const sigma = Math.sqrt(theirs * theirs - mine * mine) * amount;
-  if (sigma < 0.3) return 0;
+  return sigma < 0.3 ? 0 : sigma;
+}
+
+/** How far past the subject's box a focus blur of `sigma` reaches, pixels. */
+export const focusSpread = (sigma: number) => Math.ceil(sigma * 3) + 2;
+
+/** Alpha (0–1) below which a focus-blurred pixel is clear. */
+export const FOCUS_FAINT = 1 / 512;
+
+/**
+ * Focus matching on `subject` in place (`focusBlur`): blurred, outline
+ * too, premultiplied, over its box and as far as the blur reaches.
+ * Returns that blur, σ in pixels: 0 when it does nothing.
+ */
+export function matchFocus(
+  subject: Levels,
+  background: Levels,
+  width: number,
+  height: number,
+  amount: number,
+): number {
+  if (amount <= 0) return 0;
+  let left = width;
+  let top = height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (subject[(y * width + x) * 4 + 3] === 0) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  if (right < 0) return 0;
+  const crop = focusArea({ left, top, right, bottom }, width, height);
+  const part = (from: Levels) => {
+    const out = sameKind(from, crop.width * crop.height * 4);
+    for (let y = 0; y < crop.height; y++) {
+      const start = ((crop.y + y) * width + crop.x) * 4;
+      out.set(from.subarray(start, start + crop.width * 4), y * crop.width * 4);
+    }
+    return out;
+  };
+  const sigma = focusBlur(
+    part(subject),
+    part(background),
+    crop.width,
+    crop.height,
+    amount,
+  );
+  if (!sigma) return 0;
   // Blurred premultiplied, over the box and as far as the blur reaches.
-  const spread = Math.ceil(sigma * 3) + 2;
+  const spread = focusSpread(sigma);
   const bx = Math.max(0, left - spread);
   const by = Math.max(0, top - spread);
   const bw = Math.min(width, right + spread + 1) - bx;
@@ -583,19 +680,20 @@ export function matchFocus(
     }
   }
   boxBlur(plane, bw, bh, sigma, 4);
+  const put = putOf(subject);
   for (let y = 0; y < bh; y++) {
     for (let x = 0; x < bw; x++) {
       const to = ((by + y) * width + bx + x) * 4;
       const from = (y * bw + x) * 4;
       const a = plane[from + 3];
-      if (a < 1 / 512) {
+      if (a < FOCUS_FAINT) {
         subject[to + 3] = 0;
         continue;
       }
-      subject[to] = Math.round(plane[from] / a);
-      subject[to + 1] = Math.round(plane[from + 1] / a);
-      subject[to + 2] = Math.round(plane[from + 2] / a);
-      subject[to + 3] = Math.round(a * 255);
+      subject[to] = put(plane[from] / a);
+      subject[to + 1] = put(plane[from + 1] / a);
+      subject[to + 2] = put(plane[from + 2] / a);
+      subject[to + 3] = put(a * 255);
     }
   }
   return sigma;
@@ -622,8 +720,8 @@ export type Harmonize = {
  * has too little to count.
  */
 export function harmonyStats(
-  subject: Uint8ClampedArray,
-  background: Uint8ClampedArray,
+  subject: Levels,
+  background: Levels,
   width: number,
   height: number,
 ): { own: ColorStats; reference: ColorStats } | null {
@@ -651,13 +749,47 @@ const TOWARD = (() => {
 const COLOR_SHIFT = 0.06;
 const LIGHT_SHIFT = 0.1;
 
+/** What harmonization's sliders do in Oklab: L moved, a and b scaled then moved. */
+export type HarmonySliders = {
+  moveL: number;
+  scale: number;
+  moveA: number;
+  moveB: number;
+};
+
+/** The sliders' move, or null when they are all at 0. */
+export function harmonySliders(settings: Harmonize): HarmonySliders | null {
+  const { brightness, saturation, cyanRed, magentaGreen, yellowBlue } =
+    settings;
+  if (!brightness && !saturation && !cyanRed && !magentaGreen && !yellowBlue) {
+    return null;
+  }
+  return {
+    moveL: (brightness / 50) * LIGHT_SHIFT,
+    scale: 1 + saturation / 50,
+    moveA:
+      ((cyanRed * TOWARD.red[0] +
+        magentaGreen * TOWARD.green[0] +
+        yellowBlue * TOWARD.blue[0]) /
+        50) *
+      COLOR_SHIFT,
+    moveB:
+      ((cyanRed * TOWARD.red[1] +
+        magentaGreen * TOWARD.green[1] +
+        yellowBlue * TOWARD.blue[1]) /
+        50) *
+      COLOR_SHIFT,
+  };
+}
+
 /**
  * Harmonization on `subject` in place: its colors and light moved toward
  * the background's numbers by `strength` (Match Color's transfer), then
- * the sliders. Its coverage stays as it is.
+ * the sliders (`harmonySliders`). Its coverage stays as it is. Bytes are
+ * rounded and clipped after each; floats (levels) never.
  */
 export function harmonize(
-  subject: Uint8ClampedArray,
+  subject: Levels,
   stats: { own: ColorStats; reference: ColorStats } | null,
   settings: Harmonize,
 ) {
@@ -668,33 +800,19 @@ export function harmonize(
       ignoreExtremes: false,
     });
   }
-  const { brightness, saturation, cyanRed, magentaGreen, yellowBlue } =
-    settings;
-  if (!brightness && !saturation && !cyanRed && !magentaGreen && !yellowBlue) {
-    return;
-  }
-  const scale = 1 + saturation / 50;
-  const moveA =
-    ((cyanRed * TOWARD.red[0] +
-      magentaGreen * TOWARD.green[0] +
-      yellowBlue * TOWARD.blue[0]) /
-      50) *
-    COLOR_SHIFT;
-  const moveB =
-    ((cyanRed * TOWARD.red[1] +
-      magentaGreen * TOWARD.green[1] +
-      yellowBlue * TOWARD.blue[1]) /
-      50) *
-    COLOR_SHIFT;
-  const moveL = (brightness / 50) * LIGHT_SHIFT;
+  const sliders = harmonySliders(settings);
+  if (!sliders) return;
+  const { moveL, scale, moveA, moveB } = sliders;
+  const light = lightOfLevels(subject);
+  const level = levelsOfLight(subject);
   const lab = [0, 0, 0];
   const rgb = [0, 0, 0];
   for (let i = 0; i < subject.length; i += 4) {
     if (!subject[i + 3]) continue;
     oklabOf(
-      LINEAR_OF_BYTE[subject[i]],
-      LINEAR_OF_BYTE[subject[i + 1]],
-      LINEAR_OF_BYTE[subject[i + 2]],
+      light(subject[i]),
+      light(subject[i + 1]),
+      light(subject[i + 2]),
       lab,
     );
     linearOfOklab(
@@ -703,8 +821,8 @@ export function harmonize(
       lab[2] * scale + moveB,
       rgb,
     );
-    subject[i] = byteOfLinear(rgb[0]);
-    subject[i + 1] = byteOfLinear(rgb[1]);
-    subject[i + 2] = byteOfLinear(rgb[2]);
+    subject[i] = level(rgb[0]);
+    subject[i + 1] = level(rgb[1]);
+    subject[i + 2] = level(rgb[2]);
   }
 }

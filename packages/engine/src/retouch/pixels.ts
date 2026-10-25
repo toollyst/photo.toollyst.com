@@ -12,6 +12,16 @@ export type Pixels = {
   data: Uint8ClampedArray;
 };
 
+/**
+ * RGBA levels (0–255) as floats, row by row, straight alpha: a box of the
+ * GPU engine's picture, not rounded to bytes nor clipped to them.
+ */
+export type LevelPixels = {
+  width: number;
+  height: number;
+  data: Float32Array;
+};
+
 /** A box in whole pixels. */
 export type PixelBox = { x: number; y: number; width: number; height: number };
 

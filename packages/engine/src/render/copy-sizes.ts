@@ -40,7 +40,10 @@ export function thumbnailSizeOf(size: Size): Size {
 /** `size` shrunk to `side` on its long side when larger (0: as it is), as a frame for the screen is. */
 export function fitSide(size: Size, side: number): Size {
   const scale = side ? side / Math.max(size.width, size.height) : 1;
-  return scale >= 1 ? { ...size } : scaledSize(size, scale);
+  // Read, not spread: an ImageBitmap's sides are getters on its prototype.
+  return scale >= 1
+    ? { width: size.width, height: size.height }
+    : scaledSize(size, scale);
 }
 
 /**

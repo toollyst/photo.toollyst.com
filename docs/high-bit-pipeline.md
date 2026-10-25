@@ -150,7 +150,7 @@
   - 파일 워커(`packages/engine/src/file-worker`)는 코어 수 − 2개(1–8, `fileWorkerCount`). 처음 쓸 때 창이 띄우고 모델 워커와 같은 길로 포트를 하나씩 넘김(창의 `render/worker-pool.ts`의 `WorkerPool`, 렌더 워커의 `render/given-ports.ts`의 `GivenPorts`; 모델 워커도 이제 이 둘을 씀).
   - 그림은 타일 한 줄(256 행)씩 띠로 나눠 워커마다 돌아가며 맡김. 워커가 예측과 Deflate(읽기는 풀기와 예측 되돌리기)를 하고, 렌더 워커는 띠의 float를 넘기기만 하고(transfer, 복사 없음, 캔버스에서 띠마다 `getImageData`) 돌아온 타일로 파일을 묶음(`render/files.ts`의 `writePixelFile`·`readPixelFile`). 렌더 워커 쪽은 Deflate를 부르지 않음(시험).
   - 같은 입력이면 한 스레드의 `writeFloatTiff`와 바이트까지 같음(시험: RGBA와 마스크). 워커가 죽으면 물은 것이 실패하고 다음에 다시 띄움.
-  - 잰 값(2026-10-24, Node 24 `worker_threads`에서 엔진의 같은 `serveFiles`, 스레드 8개, 부하 평균 65–100의 10코어 M1 Pro라 벽시계는 흔들림; `FILE_SPEED=1`로 `packages/engine/test/render/files-speed.test.ts`). CPU는 프로세스 전체, "렌더 스레드"는 넘기고 묶는 쪽이 쓴 CPU:
+  - 잰 값(2026-10-24, Node 24 `worker_threads`에서 엔진의 같은 `serveFiles`, 스레드 8개, 부하 평균 65–100의 10코어 M1 Pro라 벽시계는 흔들림; `FILE_SPEED=1 pnpm --filter @photo/engine exec vitest run test/render/files-speed.test.ts`로 바로 돌림: turbo는 이름을 적지 않은 환경 변수를 넘기지 않아 `pnpm test`로는 늘 건너뜀). CPU는 프로세스 전체, "렌더 스레드"는 넘기고 묶는 쪽이 쓴 CPU:
 
     | 24 MP | 날 float | 파일 | 쓰기 CPU(한 스레드 → 풀) | 쓰기 벽시계 | 읽기 CPU | 읽기 벽시계 | 풀일 때 렌더 스레드(쓰기·읽기) |
     | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -279,12 +279,12 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
      - 섞기(`gpu/blend.ts`의 `mixedPictures`·`knockedOutPicture`), blend-if(`gpu/blend-if.ts`), 색 오염 제거(`gpu/decontaminate.ts`: 손 닿는 거리마다 흐리고 가장 넓은 것부터 깔아 가장 가까운 것이 남음).
    - 나가는 부품(2026-10-25, parity 부품 `copies`·`empty`·`frame`·`readout`, `bench-copies.ts`; 숫자는 Deno + wgpu/Metal 하네스의 512 × 384, 브라우저 숫자는 `gpu-parity.spec.ts`가 찍음): 됨.
      - 크기는 한 곳(`render/copy-sizes.ts`): 미리보기(긴 변 2560 px 넘으면 2048 px), 썸네일(176 px 안, 키우지 않음), 한 변에 맞춘 프레임, 에이전트가 재는 부분(가장자리를 정수 픽셀로). 옛 엔진(`previews.ts`·`encode.ts`·`frames.ts`)도 여기서 가져와 두 엔진의 사본 크기가 같습니다.
-     - 작은 사본(`gpu/copies.ts`의 `scaledPicture`·`previewPicture`·`thumbnailPicture`, 매트 위 썸네일): `mappedPicture`로 그림. 같은 그리기를 float로 한 값과 0.0018단계 안, 2600 × 1950의 실제 미리보기는 0.0067단계 안. 옛 쪽(캔버스의 축소)은 숫자만 남김.
-     - **고를 것(사용자)**: `mappedPicture`는 절반 사슬을 삼선형으로 읽으므로 정확히 절반일 때만 칸의 평균이고(0.0004단계), 그 사이 배율에서는 더 흐립니다. 칸의 정확한 평균(`shrinkPicture`, 이미 있음)과 견주면 사진 같은 그림에서 35단계(단단한 가장자리), 24 MP 줄무늬에서 미리보기 최대 67·평균 9.4단계, 썸네일 최대 9.8·평균 0.29단계 다릅니다. 24 MP에서 미리보기 173 ms 대 59 ms, 썸네일 110 ms 대 53 ms이고, 사슬은 그때 512 MB 버퍼를 잡습니다(평균은 중간 그림 131 MB). 옛 엔진의 캔버스 축소(Chromium high)는 절반 사슬 쪽에 가깝다고 보지만 브라우저에서만 잽니다(`copies`의 `8-bit …`·`area …`). 지금은 계획대로 `mappedPicture`이고, 바꾸면 `scaledPicture`의 한 줄입니다.
+     - 작은 사본(`gpu/copies.ts`의 `scaledPicture`·`previewPicture`·`thumbnailPicture`, 매트 위 썸네일, 한 변에 맞춘 부분): 줄이면 칸의 정확한 평균(`shrinkPicture`: 가로 다음 세로, 부분(`box`)은 그 자리에서 시작하고 가장자리가 정수 픽셀이 아니어도 걸친 만큼 셈), 키우면 `mappedPicture`(바이큐빅). 시험은 같은 평균을 float로 한 값(`exact.ts`의 `exactShrunk`, 부분도)과 255/4096 안(`copies`의 `gpu …`, 브라우저에서 잼). 옛 쪽(캔버스의 축소)은 숫자만 남김.
+     - **정함(2026-10-25, 가장 좋은 품질)**: 미리보기·썸네일·한 변에 맞춘 부분은 줄일 때 칸의 정확한 평균. 전의 `mappedPicture`는 절반 사슬을 삼선형으로 읽어 정확히 절반일 때만 칸의 평균이고(0.0004단계) 그 사이 배율에서는 더 흐려, 칸의 평균과 사진 같은 그림에서 35단계(단단한 가장자리), 24 MP 줄무늬에서 미리보기 최대 67·평균 9.4단계, 썸네일 최대 9.8·평균 0.29단계 달랐습니다. 24 MP에서 미리보기 173 ms가 59 ms로, 썸네일 110 ms가 53 ms로, 잡는 버퍼는 사슬의 512 MB가 중간 그림 131 MB로 줄어듭니다(하네스 숫자).
      - 판의 빈 그림(`gpu/empty.ts`의 `emptyPicture`): 풀에서 같은 크기의 텍스처를 받아(다른 그림을 담았던 것) 렌더 패스의 clear로 전부 지움. 투명, 또는 한 색(작업 공간 extended sRGB의 곧은 RGBA, 0–1 밖도). 정확히 0단계. 그림은 색 공간이 하나(작업 공간)라 색 공간 인자는 두지 않았습니다.
      - 화면의 프레임(`gpu/screen.ts`의 `screenFrameOf`): 워커의 OffscreenCanvas(WebGPU, `rgba8unorm`, premultiplied)에 그리고 `transferToImageBitmap`으로 넘김, CPU로 읽지 않음. 옛 `copyOf`처럼 `ImageBitmap`을 주므로 무대의 이중 버퍼는 그대로입니다. SDR이라 하양 위는 여기서만 자르고, 파일과 같은 문턱으로 premultiplied 값을 디더링해 화면에도 띠가 없습니다(불투명한 프레임은 8비트 파일의 바이트와 같음, 0단계). 정확한 값(자르고 곱한 것)과 1단계 안(하네스의 가짜 캔버스로 텍스처를 읽어 잼: 0.999). HDR(`toneMapping: 'extended'`, `rgba16float`, 디더 없음)은 `SCREEN_HDR` 뒤에 있고 꺼져 있음(P9).
      - 읽어 오기(`gpu/readout.ts`): 8비트는 GPU에서 디더링한 바이트(`ditheredLevelsOf`·`ditheredBitmapOf`, 읽는 바이트가 float의 4분의 1), 16·32비트는 float 그대로(`floatPictureOf`; 16비트 쓰기는 `sample16`으로 반올림, 디더 없음: 65536단계 모두 그대로 돌아옴, 0), 에이전트는 float(`measuredFloatsOf`: 제 픽셀이면 그대로라 하양 위·음수도 말함(2.19, −0.143 그대로), 한 변에 맞추면 `scaledPicture`; `check`·`sample`을 여기에 잇는 것은 P7), 썸네일 PNG(`thumbnailFileOf`).
-     - 디더: R2 수열(`codecs/dither.ts`, 픽셀 자리에 묶인 ordered dither)을 32비트 정수로 계산해 GPU와 CPU가 같은 문턱(`ditherThreshold`)이고, 합을 32비트 float로 반올림해 같은 바이트(`ditherLevel`). 부분·타일만 디더링해도 전체에서의 바이트(`dither8`의 `origin`). GPU 결과는 `dither8`과 불투명 그림에서 0바이트, 반투명 1바이트, 하양 위 2바이트가 1단계 다름(곱하고 더하기를 하나로 합친 곳). 정확한 값과 1단계 안. CPU `dither8`은 24 MP에서 약 1.2초(전에는 약 0.8초: 정수 문턱과 float 반올림 때문, GPU가 내보내기를 맡는 P7 전까지 PSD 8비트만 씀).
+     - 디더: R2 수열(`codecs/dither.ts`, 픽셀 자리에 묶인 ordered dither)을 32비트 정수로 계산해 GPU와 CPU가 같은 문턱(`ditherThreshold`, 위 12비트)이고, 단계도 정수로 냄(`ditherLevelOfBits`, RT-146): float의 비트에서 가수 × 255를 지수만큼 밀어 v·255를 2⁻¹² 단계로 반올림하고 문턱을 더한 정수부. 전에는 float 합 b + t가 t가 1에 가까우면 b + 1로 올라가, 아무도 고치지 않은 8비트 픽셀이 바뀜(6000 × 4000의 b = 200에서 183 px이 201). 이제 정확한 8비트 값은 모든 문턱에서 그대로이고(float로 7걸음 안이면 그 값), GPU와 `dither8`이 어떤 그림에서도 같은 바이트(곱하고 더하기를 합치는 GPU도). 띠의 숫자는 그대로(아래). 부분·타일만 디더링해도 전체에서의 바이트(`dither8`의 `origin`). 정확한 값과 1단계 안. CPU `dither8`은 24 MP에서 약 1.2초(전에는 약 0.8초: 정수 문턱과 float 반올림 때문, GPU가 내보내기를 맡는 P7 전까지 PSD 8비트만 씀).
      - 띠(`render/banding.ts`, 하늘 같은 16비트 램프: 4096 px에 13단계): 반올림(`levelsOf`)은 한 값이 322 px 이어지고 64 px 평균이 0.40단계(16 px 0.476) 벗어남. 디더링(GPU)은 64 px 평균 0.047단계(16 px 0.189), 한 값이 69 px 이어지는 것은 참값이 정수 단계에 놓인 곳뿐.
      - 24 MP(하네스): 디더링해 읽기 374 ms, float 읽기 3.3초(wgpu의 읽기라 브라우저에서 다시 잼).
    - 메모리 예산: 텍스처의 실제 바이트로 재고 오래 안 쓴 것부터 비움(`cache.ts`의 규칙 그대로). 예산은 하나이고 RAM의 70%, 넘친 픽셀은 스크래치 디스크로(§3의 메모리 줄, RT-126): 됨(지금 캐시가 쥔 8비트 비트맵과 GPU 풀·표). P7에서 캐시가 `Picture`를 쥐면 스크래치에 쓰고 읽는 코덱(`cache.ts`의 `PixelCodec`)만 `floatsOf`·`pictureOfFloats`로 바꿈.
@@ -309,6 +309,15 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
      - 같이 고친 것: `triangleLod`가 돌리기만 한 삼각형의 넓이 반올림을 줄인 것으로 보아, 이웃 삼각형과 다른 필터(쌍선형·바이큐빅)로 읽어 가운데에 1 px 이음매가 생겼습니다(5.7단계, `test/render/gpu-resample.test.ts`).
      - 아직: framing·upscale(모델), raw(디코더: P2).
    - 셋째 묶음(2026-10-23, 숫자는 Deno + wgpu/Metal 하네스의 512 × 1024 parity 그림, 불투명·알파; 24 MP 시간도 하네스): fill(0), gradient·pattern(정확한 값과 0.001·0.015단계, 아래), clouds(0.51, 24 MP 32 ms, 섬유 60–180 ms), hue(정확한 값과, 아래; 20 ms), colorize(정확한 값과 0.005단계, 아래; 100–290 ms), convert-profile·point-color·filter(정확한 값과 0.0001·0.011·0.0001단계, 아래; 20–65 ms), deinterlace(0.5, 26–57 ms), ntsc(0.5, 21 ms), median(0, 위 순위 필터), stylize(엠보스·가장자리·바람·돌출 0.5, 솔라리즈·확산·타일·윤곽 0, 유화는 아래; 20–90 ms, 유화 0.4–1초, 돌출 1.4–1.7초), svg-filter(0.5, CPU 다리), lighting(0.5, 20–36 ms), lens-flare(0.58, 21–25 ms), dodge(정확한 값과 0.0002단계, 하네스는 붓 모양을 해석식으로 그려 붓 둘레의 계산만 봄), hdr-toning(0.58, 0.55–0.8초), red-eye(0.5, 반사광이 있는 동물 눈 0.89; 눈 영역만 CPU에서), light-wrap(0.5, 15–20 ms), cast-shadow(0.5, 16–19 ms).
+   - 리터치·합성 묶음(2026-10-25; 숫자는 브라우저(Chromium, Metal) 하네스의 `parityPart`, 512 × 384, 정확한 값은 768 × 512와 반 크기): clone·heal·patch·apply-image·match·harmonize·match-grain·match-focus·stack·panorama가 GPU 렌더러를 가짐.
+     - 새 부품은 둘입니다. 색 맞추기(`gpu/color-match.ts`: 색을 셀 면적 평균 사본(`countedLevels`, 긴 변 256 px까지, 0–255 단계)과 Lab 옮기기(`WGSL_MATCH`의 `matched_lab`·`matched`, `matchValues`)): 색 맞추기와 조화가 같은 통계와 같은 옮기기를 쓰는데 그것을 하는 부품이 없었습니다. 붓질마다 칠하는 판(`gpu/retouch.ts`의 `GpuRetouch`: 상자 읽기, 자리 지도로 읽기, 붓의 덮임, 칠하기·지우기): 닷지가 렌더러 안에서 하던 붓질을 복제·힐·패치가 같이 써야 했습니다.
+     - 넓힌 부품: `shrinkPicture`가 그림의 일부(`area`, 픽셀 사이도)를 줄이고, `resample-filter.ts`의 `sizedPicture`는 옛 쪽 캔버스가 크기를 맞추는 자리에서 포토샵의 바이큐빅으로(같은 크기면 그 그림 그대로; 이미지 적용·초점 맞추기·그레인 맞추기·스택·파노라마), `picture.ts`의 `pictureOfLevels`는 0–255 단계의 float에서 그림을 만듭니다.
+     - 풀이(스택의 정렬·노출 합성·초점 쌓기·중앙값, 파노라마의 특징점·자리·이음매·노출 맞춤·경계 휘기·가장자리 채우기, 힐의 포아송, 패치의 PatchMatch, 색 통계)는 CPU float 다리입니다: 옛 쪽과 같은 순수 함수가 바이트 대신 반올림하지 않은 단계(`LevelPixels`·`StitchPixels`)를 받고, 중간에 바이트로 반올림하지 않습니다. 같이 고친 것: 피라미드 섞기(`stack/merge.ts`의 `pyramidBlend`)가 0–1로 자르던 것을 입력의 범위로 둡니다(하양 위의 빛이 남음, 0–1 안의 입력은 그대로).
+     - 정확한 값과(`exact-layers`, 같은 수식·붓질·풀이를 CPU에서 float로): 모든 경우 0단계, 원래 크기와 반 크기(apply-image 4, match 3, harmonize 3, match-grain 3, match-focus 2, clone 4, heal 3, patch 4, stack 6, panorama 5가지).
+     - 옛 결과와(`composite`·`retouch`·`merge`): match-grain 0.79–0.82, match-focus 0.98–0.99, stack 같은 크기의 샷 0–0.5, panorama 같은 높이의 샷 0. 1단계를 넘는 곳(apply-image 4.35, match 2.68, harmonize 4.95, clone 1.43, heal 22.06, patch 10.92, 작은 샷의 stack 56·panorama 255)은 아래 §7.
+     - 0–1 밖(`bench-bright.ts`의 그림): NaN·무한 0. apply-image·match·harmonize는 같은 수식을 float로 한 값과 0.03단계 안이고(float 엔진의 반올림이 결과를 정하는 색 0.074% 아래는 빼고 봄, §7), stack·panorama는 하양 위의 빛이 그대로 남고(가장 밝은 값 879–918단계, 입력의 3.6배) CPU의 같은 풀이와 0단계입니다.
+     - `exact-layers`는 768 × 512에서 이 묶음과 그리기 레이어까지 94초(시험의 시간 제한 240초).
+     - 아직 정하지 않은 예산(사용자에게 물음): 스택·파노라마의 CPU 다리는 샷 전체를 float로 읽습니다(픽셀당 16 B, 옛 쪽 4 B: 24 MP 샷 하나에 384 MB, 스택은 RGB로 288 MB씩 지님). 파노라마는 옛 쪽과 같게 결과를 캔버스 한도(`fitScale`)에 맞춰 줄입니다.
 6. **P5 그리기 레이어**
    - 글자·도형·경로·채우기·그라디언트·메시 그라디언트·패턴·브러시·라이브 페인트를 옮깁니다. 모양은 래스터, 색과 섞기는 GPU입니다.
    - 브러시 자국을 GPU에서 찍어 큰 브러시도 빠르게 합니다.
@@ -453,6 +462,16 @@ GPU 렌더러가 옛 결과와 1단계 넘게 다른 레이어는 어느 쪽이 
   - **혼합 브러시**: 옛 쪽은 자국마다 바이트로 반올림하고 다음 자국이 그 반올림을 집어 올립니다.
   - 그 밖(도형·경로·글자·보통 획·붓·자동 마스크·대칭, 34가지)은 옛 결과와 1단계 안이어야 합니다. 반투명한 색의 글자가 겹치는 곳은 GPU가 한 덮음으로 얹어(겹친 글자가 두 번 칠해지지 않음, 포토샵처럼) 옛 쪽과 다를 수 있습니다.
 - 마스크의 부드러운 가장자리: 옛 쪽은 블러와 같은 `blurCanvas`라 시그마 4를 넘으면 작은 사본을 흐려 키웁니다(위의 블러). GPU는 마스크도 `blurPicture`로 흐립니다.
+- 리터치·합성 묶음(2026-10-25). 숫자는 브라우저(Chromium, Metal) 하네스의 512 × 384이고, GPU 쪽은 모두 같은 수식·붓질·풀이를 CPU에서 float로 한 값과 0단계입니다(원래·반 크기). 시험 그림은 두 엔진이 같은 색에서 시작하도록 바이트(`getImageData`)로 만듭니다(비트맵의 반투명 가장자리는 GPU 쪽에 바이트가 아닌 곧은 색이 남음).
+  - **apply-image**(다른 사진을 늘릴 때 4.35단계, 이 사진의 채널은 0–0.91): 옛 쪽은 다른 사진을 캔버스의 smoothing으로 늘립니다. GPU는 포토샵의 바이큐빅(`sizedPicture`)입니다. 늘림을 `stretchedPicture`로 하면 가장자리가 흐려 40단계 달랐습니다. collage·resize와 같은 이유입니다.
+  - **match**(2.68단계, 다른 두 값 0.55·0.62): 옛 쪽은 색을 셀 사본을 캔버스로 줄여 만들어(칸의 평균이 아니라 몇 픽셀을 읽음) 통계가 다릅니다. GPU는 면적 평균입니다. 캔버스 사본의 수식을 흉내 내면 옛 결과와 0.57단계라 차이는 사본에서 옵니다. 바이큐빅 사본은 4.91단계로 더 멀어 고르지 않았습니다.
+  - **harmonize**(4.95단계, 다른 두 값 0.83·0.84): 옛 쪽은 맞춘 색을 슬라이더 전에 바이트로 자릅니다. 그 자르기를 흉내 내면 1.35단계입니다. GPU는 Oklab에서 맞추고 밀어 사이에 RGB를 거치지 않습니다(거치면 0–1 밖에서 1.59단계 흔들림).
+  - 0–1 밖 색 레이어의 정확한 값(apply-image·match·harmonize, `exact bright …`): 하양 훨씬 위나 sRGB 밖의 색은 Oklab의 원뿔 하나가 0에 가까워 세제곱근이 가파르므로, float64 수식 자체가 입력을 3e-7 옮기면 0.14·1.03단계 움직입니다. 그래서 입력의 채널마다 float 엔진의 반올림(±16 ULP, WGSL `pow`가 허락하는 오차)만큼 옮겨 결과가 기준의 절반(1/8192)보다 움직이는 색은 어느 float 엔진도 쥘 수 없는 값으로 보고 견주지 않습니다(`steadyExact`, 그 몫 `… unsteady`가 0.1% 아래인지 시험이 봄; 지금 0.074% 아래). 기준(255/4096)은 그대로이고 나머지 색은 0.03단계 안입니다. 픽셀화 리사이즈의 경계(float 반올림이 픽셀을 정함)와 같은 방식입니다.
+  - **clone**(1.26–1.43단계): 옛 쪽은 복사하고 칠한 것을 캔버스마다 바이트로 반올림해 붓질이 겹치면 쌓입니다. 차이는 반올림뿐이고 1.4단계라, 넣을지는 G3 숫자를 보고 다시 볼 수 있습니다(지금 `OLD_IS_WRONG`).
+  - **heal**(22.06·11.13단계, 다른 값 1.36): 옛 쪽은 힐한 패치를 하양 위에서 바이트로 자른 뒤 붓으로 칠합니다. GPU는 284단계까지 남깁니다(G2).
+  - **patch**(2.63–10.92단계): 옛 쪽은 영역의 부드러운 가장자리를 8비트 블러로 만들어 마스크가 4–5.4 알파 단계 다르고, 채우기의 찾기(PatchMatch)가 바이트에서 다른 길로 갑니다. 힐한 값도 heal처럼 자릅니다.
+  - **stack**(G3 표 53.5단계, 반 크기 110.6; 같은 크기의 샷 0–0.5, 3/4 크기의 샷 56): 옛 쪽은 크기가 다른 샷을 캔버스의 smoothing으로 맞춥니다. GPU는 바이큐빅이고, 맞춘 샷이 다르니 정렬도 조금 다릅니다.
+  - **panorama**(같은 높이의 샷 0단계, 3/4 높이의 샷 255단계: 평균 0.56, 10%의 픽셀이 1단계 넘음): 옛 쪽은 높이가 다른 샷을 캔버스로 맞춥니다. 캔버스로 맞춘 샷을 GPU의 float 길에 넣으면 옛 결과와 0.5단계이므로 차이는 맞추기에서 옵니다(바이큐빅과 캔버스는 가장자리에서 25.6단계). 그 차이가 찾은 자리를 0.06 px(배율 0.0009) 옮겨 단단한 가장자리에서 크게 다릅니다. 어느 쪽 자리도 참 자리(307 px, 배율 1)에 더 가깝지 않습니다(캔버스 306.14 px·0.9899, 바이큐빅 306.08 px·0.9890). G3 표의 기본값에는 다른 샷이 없어 두 엔진 모두 사진을 그대로 두므로(0단계) 파노라마는 `merge` 시험이 봅니다.
 
 ### G1·G2 시험이 짚은 GPU 쪽 할 일
 

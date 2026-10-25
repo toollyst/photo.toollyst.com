@@ -37,22 +37,61 @@ export const DITHER_ACROSS = Math.round(0.7548776662466927 * 2 ** 32);
 /** 1 / plastic number², the step down, in 2⁻³². */
 export const DITHER_DOWN = Math.round(0.5698402909980532 * 2 ** 32);
 
-/** The threshold at pixel (x, y): 0–1, a whole number of 2⁻²⁴ (a 32-bit float holds it exactly). */
+/*
+ * The level is worked out in whole numbers, not floats (RT-146): the
+ * sample times 255 in 2⁻¹² of a level, rounded, plus the threshold's top
+ * 12 bits, then the whole part. A float sum b + t rounds up to b + 1 when
+ * t is within a float step of 1, so an exact level (an 8-bit pixel nobody
+ * edited) became the one above at a few pixels in a million; whole
+ * numbers can't, and an exact level stays itself at every threshold, as
+ * Photoshop leaves an unedited 8-bit pixel. The sample's product is taken
+ * from its float's bits (its 24-bit mantissa times 255, shifted by its
+ * exponent), so the GPU's shader (u32 arithmetic, `gpu/readout.ts`) gets
+ * the very same byte without depending on how it rounds or fuses float
+ * steps. 2⁻¹² of a level: a sample within 7 float steps of a level (a
+ * texture's own reading of b / 255) is that level, and the dither still
+ * mixes the levels around any value to within 1/8192 of a level.
+ */
+
+/** The fraction of a level the level is worked out in: 2⁻¹². */
+export const DITHER_BITS = 12;
+
+/** The threshold at pixel (x, y): 0–1, a whole number of 2⁻¹² (`DITHER_BITS`). */
 export function ditherThreshold(x: number, y: number): number {
   const at =
     (DITHER_START + Math.imul(x, DITHER_ACROSS) + Math.imul(y, DITHER_DOWN)) >>>
     0;
-  return (at >>> 8) / 2 ** 24;
+  return (at >>> (32 - DITHER_BITS)) / 2 ** DITHER_BITS;
 }
 
 /**
- * A sample's 8-bit level at threshold `t`: 0 below 0 (and NaN), 255 from 1
- * on, else floor(v·255 + t) with each step rounded to a 32-bit float as the
- * GPU works it out, so both give the same byte.
+ * A sample's 8-bit level from its float's bits (`bits`, as a Uint32Array
+ * over the floats holds them) at threshold `step` (0 to 2¹² − 1): 0 at 0,
+ * below it and NaN, 255 from 1 on, else the whole part of v·255 rounded
+ * to 2⁻¹² plus the threshold.
+ */
+export function ditherLevelOfBits(bits: number, step: number): number {
+  // 0 and below (the sign bit set), and NaN: 0. From 1.0 (0x3f800000) on: 255.
+  if (bits === 0 || bits > 0x7f800000) return 0;
+  if (bits >= 0x3f800000) return 255;
+  // v·255·2¹² = mantissa·255 / 2^shift; mantissa·255 < 2³².
+  const product = ((bits & 0x7fffff) | 0x800000) * 255;
+  const shift = 150 - DITHER_BITS - (bits >>> 23);
+  // Rounded half up: the bit below the whole part, added to it.
+  const half = shift <= 32 ? product >>> (shift - 1) : 0;
+  return ((half >>> 1) + (half & 1) + step) >>> DITHER_BITS;
+}
+
+const floatOf = new Float32Array(1);
+const bitsOf = new Uint32Array(floatOf.buffer);
+
+/**
+ * A sample's 8-bit level at threshold `t` (0–1, as `ditherThreshold`
+ * gives it): `ditherLevelOfBits` of `v` as a 32-bit float.
  */
 export function ditherLevel(v: number, t: number): number {
-  // Below 1, v·255 + t stays below 256 (t < 1), so the floor is a byte.
-  return v > 0 ? (v < 1 ? Math.fround(Math.fround(v * 255) + t) | 0 : 255) : 0;
+  floatOf[0] = v;
+  return ditherLevelOfBits(bitsOf[0], Math.floor(t * 2 ** DITHER_BITS));
 }
 
 /**
@@ -65,6 +104,7 @@ export function dither8(
   origin: { x: number; y: number } = { x: 0, y: 0 },
 ): Uint8ClampedArray {
   const { data, width, height } = picture;
+  const bits = new Uint32Array(data.buffer, data.byteOffset, data.length);
   const out = new Uint8ClampedArray(width * height * 4);
   // Written as plain bytes: the values are whole and in range already.
   const bytes = new Uint8Array(out.buffer);
@@ -77,12 +117,12 @@ export function dither8(
         Math.imul(origin.y + y, DITHER_DOWN)) >>>
       0;
     for (let i = y * width * 4; i < end; i += 4) {
-      const t = (at >>> 8) / 2 ** 24;
+      const step = at >>> (32 - DITHER_BITS);
       at = (at + DITHER_ACROSS) >>> 0;
-      bytes[i] = ditherLevel(data[i], t);
-      bytes[i + 1] = ditherLevel(data[i + 1], t);
-      bytes[i + 2] = ditherLevel(data[i + 2], t);
-      bytes[i + 3] = ditherLevel(data[i + 3], t);
+      bytes[i] = ditherLevelOfBits(bits[i], step);
+      bytes[i + 1] = ditherLevelOfBits(bits[i + 1], step);
+      bytes[i + 2] = ditherLevelOfBits(bits[i + 2], step);
+      bytes[i + 3] = ditherLevelOfBits(bits[i + 3], step);
     }
   }
   return out;

@@ -64,8 +64,9 @@ export function exactMapped(
 }
 
 /**
- * `source` (straight RGBA floats, `width` × `height`) at `w` × `h` (no
- * larger), each new pixel the mean of the old pixels its rectangle
+ * `box` of `source` (straight RGBA floats, `width` × `height`; all of it
+ * by default, its edges anywhere, not only on whole pixels) at `w` × `h`
+ * (no larger), each new pixel the mean of the old pixels its rectangle
  * covers, parts of pixels counted by how much it covers them, on
  * premultiplied color: what `shrinkPicture` gives, and what a copy drawn
  * smaller stands for. Values past 0–1 are kept.
@@ -76,20 +77,31 @@ export function exactShrunk(
   height: number,
   w: number,
   h: number,
+  box: { x: number; y: number; width: number; height: number } = {
+    x: 0,
+    y: 0,
+    width,
+    height,
+  },
 ): Float32Array {
   const exact = new Float32Array(w * h * 4);
-  const kx = width / w;
-  const ky = height / h;
+  const kx = box.width / w;
+  const ky = box.height / h;
   for (let y = 0; y < h; y++) {
+    const top = box.y + y * ky;
+    const bottom = top + ky;
     for (let x = 0; x < w; x++) {
+      const left = box.x + x * kx;
+      const right = left + kx;
       const sum = [0, 0, 0, 0];
-      for (let sy = Math.floor(y * ky); sy < (y + 1) * ky; sy++) {
-        const cover = Math.min((y + 1) * ky, sy + 1) - Math.max(y * ky, sy);
-        for (let sx = Math.floor(x * kx); sx < (x + 1) * kx; sx++) {
-          const k =
-            cover * (Math.min((x + 1) * kx, sx + 1) - Math.max(x * kx, sx));
+      for (let sy = Math.floor(top); sy < bottom; sy++) {
+        const cover = Math.min(bottom, sy + 1) - Math.max(top, sy);
+        for (let sx = Math.floor(left); sx < right; sx++) {
+          const k = cover * (Math.min(right, sx + 1) - Math.max(left, sx));
           const i =
-            (Math.min(height - 1, sy) * width + Math.min(width - 1, sx)) * 4;
+            (Math.min(height - 1, Math.max(0, sy)) * width +
+              Math.min(width - 1, Math.max(0, sx))) *
+            4;
           const a = source[i + 3];
           for (let c = 0; c < 3; c++) sum[c] += source[i + c] * a * k;
           sum[3] += a * k;
