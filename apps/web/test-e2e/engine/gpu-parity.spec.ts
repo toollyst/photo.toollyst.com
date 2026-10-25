@@ -496,15 +496,16 @@ test('the GPU engine separates for the press, shows ink and converts profiles as
     (window as unknown as Hook).__photoE2E.parityPart('ink', 512, 384),
   );
   // Random colors, in sRGB, past it and far past it (light at 4.5 times
-  // white), through the press's separation, ink shown and Convert to
-  // Profile, each worked out per pixel from the profiles in floats (P6),
+  // white), through the press's separation, ink shown, Convert to
+  // Profile and a file's RGB profile made of tables into the working
+  // space, each worked out per pixel from the profiles in floats (P6),
   // against the CPU's color engine: within 1/4096 everywhere, nothing
   // NaN, the 8-bit ink each byte the exact ink's floor or ceiling, and
   // the press's colors past sRGB kept.
   console.log(JSON.stringify(apart));
   expect(
     Object.keys(apart).filter((what) => what.includes(' max ')),
-  ).toHaveLength(3 * 3 * 2 + 3 * 3 + 2);
+  ).toHaveLength(3 * 3 * 2 + 3 * 3 + 2 + 1);
   for (const [what, value] of Object.entries(apart)) {
     if (what.includes(' nonfinite ')) {
       expect.soft(value, what).toBe(0);

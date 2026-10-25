@@ -1,3 +1,6 @@
+import { type PixelPass, runPixelPass } from './pass';
+import type { Picture } from './picture';
+
 /*
  * Worker only. A color program (`color/program.ts`) run for each pixel: the
  * same ops, read from the pass's `table`, as `runProgram` takes them on the
@@ -197,3 +200,26 @@ fn run_program4(start: vec4f) -> vec4f {
   return v;
 }
 `;
+
+/**
+ * A pass running a three-channel program (in its `table`) on each pixel's
+ * color, its alpha kept: the proof, a file's table profile into the
+ * working space.
+ */
+export const PROGRAM_PASS: PixelPass = {
+  name: 'color program',
+  values: [],
+  table: true,
+  code: /* wgsl */ `${WGSL_COLOR_PROGRAM}
+fn pixel(color: vec4f) -> vec4f {
+  return vec4f(run_program(color.rgb).rgb, color.a);
+}
+`,
+};
+
+/** `picture` through a three-channel color program, its alpha kept: a new picture. */
+export const programPicture = (
+  device: GPUDevice,
+  picture: Picture,
+  program: Float32Array,
+): Picture => runPixelPass(device, PROGRAM_PASS, picture, {}, program);

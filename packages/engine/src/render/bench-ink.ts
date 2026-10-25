@@ -1,4 +1,4 @@
-import { colorProfile, type Intent } from '../color/icc';
+import { colorProfile, type Intent, type ProfileSpec } from '../color/icc';
 import { readIcc, writeIcc } from '../color/icc-file';
 import { CMYK_DEFAULT, cmykProfile } from '../color/ink';
 import {
@@ -14,9 +14,14 @@ import {
   resolveColor,
 } from '../color/settings';
 import { pcsMapping } from '../color/transform';
-import { extendedCurve, fromWorkingSpace } from '../color/working-space';
-import { inverse, type Mat3, transform } from '../core/color-space';
+import {
+  extendedCurve,
+  fromWorkingSpace,
+  workingSpaceProgram,
+} from '../color/working-space';
+import { inverse, type Mat3, toLinear, transform } from '../core/color-space';
 import { gpuConvertProfile } from '../layers/convert-profile/gpu';
+import { programPicture } from './gpu/color-program';
 import { gpuDevice } from './gpu/device';
 import { inkLevelsOf, inkPictureOf, shownInkPicture } from './gpu/ink';
 import { closePicture, floatsOf, pictureOfFloats } from './gpu/picture';
@@ -35,6 +40,8 @@ import { NO_SETTINGS } from './state';
  *   profile into the working space against the exact transform, unclipped.
  * - Convert to Profile (`gpuConvertProfile`) against the color engine's
  *   own float conversion out of the working space (`fromWorkingSpace`).
+ * - A file's RGB profile made of tables into the working space
+ *   (`workingSpaceProgram`) against its exact conversion, unclipped.
  * Each the largest difference in levels of 255 (`… max …`), how many
  * values came out NaN or infinite (`… nonfinite …`), and how long it took
  * at the size given (`… ms …`).
@@ -62,6 +69,38 @@ const OWN_PROFILE = writeIcc({
   ...cmykProfile({ ...CMYK_DEFAULT, blackGeneration: 'light' }).spec,
   name: 'Light black',
 });
+
+/** Display P3 bent a little, kept in a 9³ color table of PCS XYZ: a file's RGB profile made of tables. */
+function tableProfile(): ProfileSpec {
+  const p3 = RGB_SPACES['display-p3'];
+  const primaries = p3.shaper?.primaries ?? [];
+  const top = 65535 / 32768;
+  const grid = 9;
+  const data = new Float32Array(grid ** 3 * 3);
+  let k = 0;
+  for (let r = 0; r < grid; r++)
+    for (let g = 0; g < grid; g++)
+      for (let b = 0; b < grid; b++) {
+        const light = [r, g, b].map((v) => toLinear(v / (grid - 1)) ** 1.1);
+        for (let row = 0; row < 3; row++) {
+          let xyz = 0;
+          for (let i = 0; i < 3; i++) xyz += primaries[i][row] * light[i];
+          data[k++] = xyz / top;
+        }
+      }
+  return {
+    ...p3,
+    name: 'P3 bent, as a table',
+    shaper: undefined,
+    tables: {
+      A2B0: {
+        direction: 'AToB',
+        clut: { grid: [grid, grid, grid], outputs: 3, data },
+        pcsCoding: 'v4',
+      },
+    },
+  };
+}
 
 const CONVERSIONS: [RgbSpaceId, Intent][] = [
   ['adobe-rgb', 'relative'],
@@ -231,5 +270,26 @@ export async function parityInk(
     out[`shown past sRGB ${name}`] = below;
   }
   closePicture(device, inkPicture);
+
+  // A file's table profile: random device values (0–1, as a file holds them).
+  const spec = tableProfile();
+  const program = workingSpaceProgram(spec);
+  if (!program) throw new Error('A table profile has a program.');
+  const device01 = randoms(count, 0, 1, 23);
+  const opened = pictureOfFloats(device, width, height, device01);
+  const inWorking = await timed('opened', () =>
+    programPicture(device, opened, program),
+  );
+  const floats = await floatsOf(device, inWorking);
+  closePicture(device, inWorking);
+  closePicture(device, opened);
+  const toPcs = colorProfile(spec).toPcs('relative');
+  const ofOpened = apart(
+    floats,
+    (p) => workingOfXyz(toPcs(device01.subarray(p * 4, p * 4 + 3))),
+    3,
+  );
+  out['opened max table profile'] = ofOpened.most;
+  out['opened nonfinite table profile'] = ofOpened.nonfinite;
   return out;
 }
