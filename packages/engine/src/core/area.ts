@@ -342,9 +342,9 @@ export function normalizeAreaShape(
         ? (raw.select as RangePreset)
         : 'sampled';
       const colors = Array.isArray(raw.colors)
-        ? raw.colors
-            .filter((c): c is string => typeof c === 'string' && HEX.test(c))
-            .slice(0, 16)
+        ? raw.colors.filter(
+            (c): c is string => typeof c === 'string' && HEX.test(c),
+          )
         : [];
       if (select === 'sampled' && !colors.length) return null;
       return {

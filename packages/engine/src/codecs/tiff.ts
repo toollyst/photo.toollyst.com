@@ -12,7 +12,7 @@
  */
 
 import { inkToRgb } from '../color/separation';
-import { deflate } from './deflate';
+import { deflate, inflateAtMost } from './deflate';
 import {
   type FloatPicture,
   type FloatTransfer,
@@ -26,10 +26,18 @@ import {
 } from './float-picture';
 import { packBitsDecode } from './packbits';
 
+/** The platform's inflate, held to `most` bytes when given. */
+const boundedInflate: Inflate = (bytes, most) =>
+  most === undefined ? platformInflate(bytes) : inflateAtMost(bytes, most);
+
 export type Rgba = { data: Uint8ClampedArray; width: number; height: number };
 
-/** Inflates zlib bytes (Deflate-compressed TIFF): the caller's, e.g. DecompressionStream. */
-export type Inflate = (bytes: Uint8Array) => Promise<Uint8Array>;
+/**
+ * Inflates zlib bytes (Deflate-compressed TIFF): the caller's, e.g.
+ * DecompressionStream. Never past `most` bytes when given (what the piece
+ * holds: a few KB can't swell to gigabytes); throws past it.
+ */
+export type Inflate = (bytes: Uint8Array, most?: number) => Promise<Uint8Array>;
 
 const TAG = {
   width: 256,
@@ -653,7 +661,7 @@ async function readSamples(
       started < offsets.length &&
       started <= k + INFLATE_AHEAD
     ) {
-      const piece = inflate(rawOf(started));
+      const piece = inflate(rawOf(started), pieceBytes);
       // Read in turn below; one that fails before its turn waits for it.
       piece.catch(() => {});
       inflating.set(started++, piece);
@@ -765,7 +773,7 @@ export async function decodeTiff(
  */
 export async function decodeTiffFloat(
   file: Uint8Array,
-  inflate: Inflate = platformInflate,
+  inflate: Inflate = boundedInflate,
 ): Promise<FloatPicture> {
   const { width, height, samples, bits, float, photometric, tags, values } =
     await readSamples(file, inflate, true);

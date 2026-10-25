@@ -188,6 +188,75 @@ export function filteredPicture(
   return source;
 }
 
+/** `taps` for output places `from` to `to` only, their starts still in the whole source. */
+const tapsPart = (taps: Taps, from: number, to: number): Taps => ({
+  start: taps.start.subarray(from, to),
+  count: taps.count,
+  weights: taps.weights.subarray(from * taps.count, to * taps.count),
+});
+
+/**
+ * Parts (`boxes`) of `picture` at `width` × `height` as `sizedPicture`
+ * makes it, each handed to `each` (then let go): the same taps for the
+ * same pixels, so the parts put together are that picture exactly, and
+ * none of them is larger than its box. For a size past what one texture
+ * holds (a shot sized up for a panorama).
+ */
+export async function sizedParts(
+  device: GPUDevice,
+  picture: Picture,
+  width: number,
+  height: number,
+  boxes: { x: number; y: number; width: number; height: number }[],
+  each: (part: Picture, box: (typeof boxes)[number]) => Promise<void>,
+) {
+  let source = picture;
+  while (halvesFirst(source.width, source.height, width, height)) {
+    const half = runPixelPass(
+      device,
+      HALVE,
+      source,
+      {},
+      {
+        width: Math.max(1, Math.floor(source.width / 2)),
+        height: Math.max(1, Math.floor(source.height / 2)),
+      },
+    );
+    if (source !== picture) closePicture(device, source);
+    source = half;
+  }
+  const across = filterTaps(source.width, width, 'bicubic');
+  const down = filterTaps(source.height, height, 'bicubic');
+  try {
+    for (const box of boxes) {
+      const columns = tapsPart(across, box.x, box.x + box.width);
+      const rows = tapsPart(down, box.y, box.y + box.height);
+      const wide = runPixelPass(
+        device,
+        ACROSS,
+        source,
+        { to: box.width, count: columns.count },
+        { table: tableOf(columns), width: box.width, height: source.height },
+      );
+      const part = runPixelPass(
+        device,
+        DOWN,
+        wide,
+        { to: box.height, count: rows.count },
+        { table: tableOf(rows), width: box.width, height: box.height },
+      );
+      closePicture(device, wide);
+      try {
+        await each(part, box);
+      } finally {
+        closePicture(device, part);
+      }
+    }
+  } finally {
+    if (source !== picture) closePicture(device, source);
+  }
+}
+
 /**
  * `picture` at `width` × `height` as the 8-bit engine's canvas draws one
  * to a size (its high-quality smoothing, Resize's `SMOOTHING_FILTERS`:

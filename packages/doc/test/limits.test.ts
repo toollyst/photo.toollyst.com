@@ -4,17 +4,21 @@ import {
   addDataSet,
   addGuides,
   addSlice,
+  BOOK_LAYOUTS,
   blendSteps,
   bookPages,
   broaderKeywords,
   DEFAULT_SLIDESHOW,
   DEFAULT_WEB_GALLERY,
+  dataSetOf,
   defineVariable,
   type GalleryPhoto,
   importDataSets,
   keywordPath,
   normalizeBookSettings,
   normalizePrintSettings,
+  normalizeSlideshowSettings,
+  normalizeWebGallerySettings,
   type PhotoDocument,
   type PrintPhoto,
   printPages,
@@ -331,4 +335,62 @@ describe('a selection (no limit; was 40 parts, then nested and, eight deep, drop
       true,
     );
   }, 120_000);
+});
+
+describe('words and turns as Lightroom keeps them (no limit; were cut in silence, RT-152)', () => {
+  const long = (n: number) => 'word '.repeat(n / 5);
+
+  it('a book keeps every layout in turn and every page’s words', () => {
+    const names = BOOK_LAYOUTS.map((layout) => layout.name);
+    const layouts = Array.from(
+      { length: 120 },
+      (_, i) => names[i % names.length],
+    );
+    const words = long(10_000);
+    const book = normalizeBookSettings({
+      layouts,
+      texts: [{ page: 1, text: words }],
+      cover: { title: long(1_000) },
+    });
+    expect(book.layouts).toEqual(layouts);
+    expect(book.texts[0].text).toBe(words);
+    expect(book.cover?.title).toHaveLength(1_000);
+  });
+
+  it('a print, a slideshow and a web gallery keep their words', () => {
+    const words = long(1_000);
+    expect(
+      normalizePrintSettings({ caption: { text: words } }).caption?.text,
+    ).toBe(words);
+    const texts = Array.from({ length: 30 }, (_, i) => ({
+      text: `${words}${i}`,
+    }));
+    const slideshow = normalizeSlideshowSettings({
+      texts,
+      intro: { text: words },
+    });
+    expect(slideshow.texts).toHaveLength(30);
+    expect(slideshow.texts[29].text).toBe(`${words}29`);
+    expect(slideshow.intro?.text).toBe(words);
+    const gallery = normalizeWebGallerySettings({
+      title: words,
+      description: long(5_000),
+      caption: words,
+    });
+    expect([gallery.title, gallery.caption]).toEqual([words, words]);
+    expect(gallery.description).toHaveLength(5_000);
+  });
+
+  it('a text variable keeps all its words', () => {
+    let photo: PhotoDocument = EMPTY;
+    const text = layered(photo, 'layer:text', { values: { text: 'a' } });
+    photo = after(
+      text.photo,
+      defineVariable(text.photo, { layer: text.id, kind: 'text', name: 'v' }),
+    );
+    const id = photo.variables?.list?.[0]?.id as string;
+    const words = long(50_000);
+    const made = addDataSet(photo, { name: 'Long', values: { [id]: words } });
+    expect(dataSetOf(after(photo, made), 'Long')?.values[id]).toBe(words);
+  });
 });

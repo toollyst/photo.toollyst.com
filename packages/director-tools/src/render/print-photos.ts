@@ -41,7 +41,6 @@ const Words = z
   .object({
     text: z
       .string()
-      .max(200)
       .describe(
         'Words, or a template: {name} {n} {title} {caption} {date} {taken} {camera}',
       ),
@@ -119,10 +118,7 @@ const Settings = z
     caption: Words.optional().describe('Under each photo (Photo Info).'),
     plate: z
       .object({
-        text: z
-          .string()
-          .max(200)
-          .describe('Words, or a template as captions have.'),
+        text: z.string().describe('Words, or a template as captions have.'),
         size: z.number().min(4).max(144).nullable().describe('Points.'),
         color: z.string().nullable().describe('#rrggbb.'),
         ...typeStyle,

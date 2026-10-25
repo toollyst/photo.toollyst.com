@@ -5,6 +5,7 @@ import {
   pooledPictureBytes,
   whenPooled,
 } from './gpu/picture';
+import { memoryBudget as budgetNow, keepMemoryBudget } from './memory-budget';
 import type { Scratch, Spill } from './scratch';
 import { assets, type Entry, jobRefs, type PhotoState, photos } from './state';
 import {
@@ -28,10 +29,8 @@ import {
  */
 
 /** Bytes to keep; the client sets it from the machine's memory (`memoryBudgetOf`). */
-let memoryBudget = 1024 * 1024 * 1024;
-
 export function setMemoryBudget(bytes: number) {
-  memoryBudget = bytes;
+  keepMemoryBudget(bytes);
   scheduleSweep();
 }
 
@@ -240,6 +239,7 @@ function linked(): Set<PhotoState> {
  * step's pixels go to the scratch when there is one.
  */
 export function trim() {
+  const memoryBudget = budgetNow();
   const all = [...photos.values()];
   const decoded = [...assets.values()].filter((asset) => asset.bitmap);
   let total =

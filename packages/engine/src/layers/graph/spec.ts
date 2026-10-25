@@ -63,7 +63,7 @@ export const graph = defineLayer({
       hint: 'A table, as a spreadsheet copies it (tabs, commas or semicolons): the first row names the series, the first column the categories. Quoted cells are names. A scatter takes two columns per series, x then y; a pie is drawn for each row.',
       default: ',2025,2026\nQ1,12,15\nQ2,18,21\nQ3,9,14\nQ4,22,26',
       multiline: true,
-      maxLength: 8000,
+      maxLength: Number.POSITIVE_INFINITY,
     }),
     placement: prop.transform({
       label: 'Placement',
@@ -74,7 +74,7 @@ export const graph = defineLayer({
       label: 'Series colors',
       hint: 'Hex colors for the series in turn, e.g. #3b6fd4 #e8833a. Empty: the graph’s own colors.',
       default: '',
-      maxLength: 400,
+      maxLength: Number.POSITIVE_INFINITY,
     }),
     legend: prop.select({
       label: 'Legend',
@@ -94,14 +94,14 @@ export const graph = defineLayer({
       label: 'Prefix',
       hint: 'Written before the numbers of the value axis and the values, e.g. $.',
       default: '',
-      maxLength: 12,
+      maxLength: Number.POSITIVE_INFINITY,
       visible: (values) => values.graph !== 'pie',
     }),
     suffix: prop.text({
       label: 'Suffix',
       hint: 'Written after the numbers of the value axis and the values, e.g. %.',
       default: '',
-      maxLength: 12,
+      maxLength: Number.POSITIVE_INFINITY,
       visible: (values) => values.graph !== 'pie',
     }),
     axisAuto: prop.boolean({

@@ -371,7 +371,6 @@ export const CharacterStyleInput = {
     ),
   variations: z
     .string()
-    .max(200)
     .optional()
     .describe(
       'A variable font’s axes, as the layer’s: ""wght" 650, "wdth" 80" (font_axes).',

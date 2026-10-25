@@ -132,14 +132,18 @@ export async function inflateOnFiles(
   }));
 }
 
-/** A zlib stream's bytes, inflated by a file worker (an `Inflate`'s, for a file's pieces). */
-async function inflatedBytes(file: Blob): Promise<Uint8Array> {
+/**
+ * A zlib stream's bytes, inflated by a file worker (an `Inflate`'s, for a
+ * file's pieces), never past `most` bytes when given (RT-151).
+ */
+async function inflatedBytes(file: Blob, most?: number): Promise<Uint8Array> {
   const port = await nextPort();
   const bytes = await files.ask<Uint8Array | null>(port, (id) => ({
     id,
     type: 'unpack',
     file,
     raw: false,
+    ...(most === undefined ? {} : { most }),
     bytes: true,
   }));
   if (!bytes) throw new Error('It inflates past its size.');
@@ -173,11 +177,12 @@ export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
 export async function tiffBytesOf(file: Blob): Promise<PixelBytes> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   // A piece is a stretch of the file: a slice of the file goes, not a copy.
-  const inflate = (piece: Uint8Array) =>
+  const inflate = (piece: Uint8Array, most?: number) =>
     inflatedBytes(
       piece.buffer === bytes.buffer
         ? file.slice(piece.byteOffset, piece.byteOffset + piece.byteLength)
         : new Blob([piece as BlobPart]),
+      most,
     );
   const { width, height, data } = await decodeTiff(bytes, inflate);
   return { width, height, data: data as Uint8ClampedArray<ArrayBuffer> };

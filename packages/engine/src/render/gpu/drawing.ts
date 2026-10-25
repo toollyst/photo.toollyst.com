@@ -19,7 +19,7 @@ import { blendPictures } from './blend';
 import { boxBlurPicture } from './blur';
 import { dabsPicture } from './dabs';
 import { type GatherPass, runGatherPass } from './gather';
-import { patternPicture, planePicture } from './paint';
+import { freeformPicture, patternPicture, planePicture } from './paint';
 import {
   closePicture,
   copyInto,
@@ -214,6 +214,17 @@ export class GpuDrawing implements DrawSink {
         cover.y,
         paint.plane,
         paint.stops,
+      );
+    }
+    if (paint.type === 'freeform') {
+      return freeformPicture(
+        device,
+        cover.width,
+        cover.height,
+        cover.x,
+        cover.y,
+        paint.place,
+        paint.sources,
       );
     }
     const tile = pictureOfBitmap(device, paint.tile);

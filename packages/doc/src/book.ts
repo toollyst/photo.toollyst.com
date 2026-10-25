@@ -218,7 +218,7 @@ export function normalizeBookSettings(
     margin: num(given.margin, base.margin, 0, 10),
     background: color(given.background, base.background),
     fit: given.fit === 'fill' || given.fit === 'fit' ? given.fit : base.fit,
-    layouts: layouts.length ? layouts.slice(0, 50) : ['one'],
+    layouts: layouts.length ? layouts : ['one'],
     cover:
       cover === null
         ? null
@@ -244,7 +244,7 @@ export function normalizeBookSettings(
           .map((text) => ({
             ...typeStyleOf(text),
             page: Math.round(num(text.page, 1, 0, Number.MAX_SAFE_INTEGER)),
-            text: (text.text as string).slice(0, 2000),
+            text: text.text as string,
             position: (['top', 'middle', 'bottom'] as const).includes(
               text.position as BookText['position'],
             )
@@ -294,10 +294,7 @@ function coverOf(
       : base?.size;
   return {
     ...typeStyleOf(value, base ?? {}),
-    title:
-      typeof value.title === 'string'
-        ? value.title.slice(0, 200)
-        : (base?.title ?? ''),
+    title: typeof value.title === 'string' ? value.title : (base?.title ?? ''),
     color: color(value.color, base?.color ?? '#ffffff'),
     ...(size !== undefined ? { size } : {}),
     at: num(value.at, base?.at ?? COVER_AT, 0, 1),

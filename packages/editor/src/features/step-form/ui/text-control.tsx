@@ -34,7 +34,9 @@ export function TextControl({ id, spec, value, onChange }: TextControlProps) {
         onChange={(event) => onChange(event.target.value)}
         className={cn(
           fieldClass,
-          'field-sizing-content min-h-16 resize-none py-2',
+          // Grows with what it holds up to 40% of the screen, then
+          // scrolls inside: a pasted sheet of any length (RT-153).
+          'field-sizing-content min-h-16 max-h-[40vh] resize-none overflow-y-auto py-2 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
         )}
       />
     );
