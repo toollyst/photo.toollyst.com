@@ -40,13 +40,42 @@ const GRID_SIDE = 256;
 
 type Point = [number, number];
 
-/** The lens: from the picture to the straight lens's result and back, in pixels. */
-function lensOf(settings: WideAngleSettings, width: number, height: number) {
+/**
+ * The lens's numbers: its middle (pixels), how big the result is drawn
+ * and, for a fisheye, its focal length in pixels (`f`) and the scale its
+ * straightened rays are drawn at (`k`): a pixel `r` from the middle of
+ * the result reads `f atan(r / k / f)` from the middle of the picture.
+ */
+export type WideAngleLens = {
+  cx: number;
+  cy: number;
+  scale: number;
+  fisheye: { f: number; k: number } | null;
+};
+
+export function wideAngleLens(
+  settings: WideAngleSettings,
+  width: number,
+  height: number,
+): WideAngleLens {
   const cx = width / 2;
   const cy = height / 2;
   const scale = Math.max(0.05, settings.scale / 100);
-  const radius = Math.hypot(cx, cy);
   if (settings.correction !== 'fisheye') {
+    return { cx, cy, scale, fisheye: null };
+  }
+  const radius = Math.hypot(cx, cy);
+  const f = (Math.max(1, settings.focal) / HALF_DIAGONAL_MM) * radius;
+  // At 100% the middle of each short side stays where it was.
+  const reference = Math.min(Math.min(cx, cy), f * WIDEST * 0.9);
+  const k = (reference / (f * Math.tan(reference / f))) * scale;
+  return { cx, cy, scale, fisheye: { f, k } };
+}
+
+/** The lens: from the picture to the straight lens's result and back, in pixels. */
+function lensOf(settings: WideAngleSettings, width: number, height: number) {
+  const { cx, cy, scale, fisheye } = wideAngleLens(settings, width, height);
+  if (!fisheye) {
     return {
       forward: ([x, y]: Point): Point | null => [
         cx + (x - cx) * scale,
@@ -58,10 +87,7 @@ function lensOf(settings: WideAngleSettings, width: number, height: number) {
       ],
     };
   }
-  const f = (Math.max(1, settings.focal) / HALF_DIAGONAL_MM) * radius;
-  // At 100% the middle of each short side stays where it was.
-  const reference = Math.min(Math.min(cx, cy), f * WIDEST * 0.9);
-  const k = (reference / (f * Math.tan(reference / f))) * scale;
+  const { f, k } = fisheye;
   return {
     forward: ([x, y]: Point): Point | null => {
       const r = Math.hypot(x - cx, y - cy);
@@ -380,6 +406,42 @@ export function isPlainWideAngle(settings: WideAngleSettings) {
 }
 
 /**
+ * The bend the traced lines make (not for Full Spherical): on a coarse
+ * grid read between its cells, smooth away from the pins and the same
+ * grid whatever the picture's size; for each grid point (`gw` × `gh`,
+ * corners on the picture's corners) how far, x then y in pixels, the
+ * result's point moves before the lens is undone. Null when nothing is
+ * traced or nothing moves.
+ */
+export function wideAngleBend(
+  settings: WideAngleSettings,
+  width: number,
+  height: number,
+): { grid: Float32Array; gw: number; gh: number } | null {
+  const { forward } = lensOf(settings, width, height);
+  const pins = pinsOf(settings, width, height, forward);
+  if (!pins) return null;
+  const gw = Math.max(
+    2,
+    Math.round((GRID_SIDE * width) / Math.max(width, height)),
+  );
+  const gh = Math.max(
+    2,
+    Math.round((GRID_SIDE * height) / Math.max(width, height)),
+  );
+  const grid = new Float32Array(gw * gh * 2);
+  for (let j = 0; j < gh; j++) {
+    for (let i = 0; i < gw; i++) {
+      const v: Point = [(i / (gw - 1)) * width, (j / (gh - 1)) * height];
+      const [sx, sy] = pinnedPoint(v, pins.to, pins.at, 'rigid');
+      grid[(j * gw + i) * 2] = sx - v[0];
+      grid[(j * gw + i) * 2 + 1] = sy - v[1];
+    }
+  }
+  return { grid, gw, gh };
+}
+
+/**
  * Where each pixel of a `width` × `height` result reads the picture, in
  * pixels (x, y pairs, row by row; NaN where it shows nothing).
  */
@@ -391,30 +453,11 @@ export function wideAngleMap(
   if (settings.correction === 'spherical') {
     return sphericalMap(settings, width, height);
   }
-  const { forward, back } = lensOf(settings, width, height);
-  const pins = pinsOf(settings, width, height, forward);
-  // The bend, on a coarse grid read between its cells: smooth away from
-  // the pins, and the same grid whatever the picture's size.
-  let grid: Float32Array | null = null;
-  const gw = Math.max(
-    2,
-    Math.round((GRID_SIDE * width) / Math.max(width, height)),
-  );
-  const gh = Math.max(
-    2,
-    Math.round((GRID_SIDE * height) / Math.max(width, height)),
-  );
-  if (pins) {
-    grid = new Float32Array(gw * gh * 2);
-    for (let j = 0; j < gh; j++) {
-      for (let i = 0; i < gw; i++) {
-        const v: Point = [(i / (gw - 1)) * width, (j / (gh - 1)) * height];
-        const [sx, sy] = pinnedPoint(v, pins.to, pins.at, 'rigid');
-        grid[(j * gw + i) * 2] = sx - v[0];
-        grid[(j * gw + i) * 2 + 1] = sy - v[1];
-      }
-    }
-  }
+  const { back } = lensOf(settings, width, height);
+  const bend = wideAngleBend(settings, width, height);
+  const grid = bend?.grid;
+  const gw = bend?.gw ?? 2;
+  const gh = bend?.gh ?? 2;
   const out = new Float32Array(width * height * 2);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
