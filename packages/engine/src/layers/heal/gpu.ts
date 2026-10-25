@@ -4,14 +4,14 @@ import {
   pictureOfLevels,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { GpuRetouch } from '../../render/gpu/retouch';
+import { gpuRetouching } from '../../render/gpu/retouch';
 import { alphaOf, moved } from '../../render/retouch';
 import { healPatch } from '../../retouch/membrane';
 import { clipBox } from '../../retouch/pixels';
 import { spotOffset } from '../../retouch/spot';
 import { brushPixels } from '../../retouch/strokes';
 import { EDGE, FAINT, SEARCH } from './render';
-import type { heal } from './spec';
+import { heal } from './spec';
 
 /*
  * Worker only. The healing brush on the GPU (`render.ts`): what a stroke
@@ -27,9 +27,16 @@ export const gpuHeal: GpuRenderer<typeof heal.props> = async (
   { device, under },
 ) => {
   const { width, height } = input;
-  const retouch = new GpuRetouch(device, input, props.sample, under);
+  const { retouch, strokes, keep } = gpuRetouching(
+    'heal',
+    heal.props,
+    props,
+    device,
+    input,
+    under,
+  );
   const plane = { top: props.planeTop, bottom: props.planeBottom };
-  for (const stroke of props.strokes) {
+  for (const stroke of strokes) {
     const box = retouch.boxOf(stroke, EDGE);
     if (!box) continue;
     const brush = retouch.coverage(stroke, box);
@@ -81,5 +88,6 @@ export const gpuHeal: GpuRenderer<typeof heal.props> = async (
       closePicture(device, brush.picture);
     }
   }
+  keep();
   return retouch.painted;
 };

@@ -1,21 +1,13 @@
+import { keepPicture, resumedPicture } from '../../render/gpu/kept-strokes';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import {
   closePicture,
   copyInto,
-  copyOfPicture,
-  type Picture,
-  pictureBytes,
   pictureOfBitmap,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { strokeCoverage } from '../../render/retouch';
-import {
-  drawnSoFar,
-  keepDrawn,
-  pictureKey,
-  settingsKey,
-  strokeKeys,
-} from '../../render/stroke-cache';
+import { pictureKey, settingsKey, strokeKeys } from '../../render/stroke-cache';
 import { clipBox } from '../../retouch/pixels';
 import { strokeBounds } from '../../retouch/strokes';
 import { dodge } from './spec';
@@ -104,10 +96,8 @@ export const gpuDodge: GpuRenderer<typeof dodge.props> = (
     `gpu dodge ${width}x${height} ${settingsKey(dodge.props, props, 'strokes')} ${pictureKey(input)} ${all ? pictureKey(under) : ''}`,
     props.strokes,
   );
-  const start = drawnSoFar<Picture>(keys);
-  const painted = start
-    ? copyOfPicture(device, start.value)
-    : runPixelPass(device, CLEAR, input, {});
+  const start = resumedPicture(device, keys);
+  const painted = start?.picture ?? runPixelPass(device, CLEAR, input, {});
   for (const stroke of props.strokes.slice(start?.done ?? 0)) {
     const box = clipBox(strokeBounds(stroke, width, height), width, height);
     if (!box) continue;
@@ -140,11 +130,6 @@ export const gpuDodge: GpuRenderer<typeof dodge.props> = (
     copyInto(device, part, painted, box.x, box.y);
     closePicture(device, part);
   }
-  if (props.strokes.length > (start?.done ?? 0)) {
-    const kept = copyOfPicture(device, painted);
-    keepDrawn(keys, start?.done ?? null, kept, pictureBytes(kept), (picture) =>
-      closePicture(device, picture),
-    );
-  }
+  keepPicture(device, keys, start?.done ?? null, painted);
   return painted;
 };
