@@ -41,6 +41,24 @@ const EVEN_COLOR_SPREAD = 40;
 const luma = (r: number, g: number, b: number) =>
   0.299 * r + 0.587 * g + 0.114 * b;
 
+/**
+ * The grid's cell for each pixel of `box` across (`columns`) and down
+ * (`rows`): the cell a pixel's sum goes to.
+ */
+export function gridCells(box: PixelBox, grid: SkinArea['grid']) {
+  const kx = grid.width / box.width;
+  const ky = grid.height / box.height;
+  const columns = new Int32Array(box.width);
+  for (let x = 0; x < box.width; x++) {
+    columns[x] = Math.min(grid.width - 1, Math.floor(x * kx));
+  }
+  const rows = new Int32Array(box.height);
+  for (let y = 0; y < box.height; y++) {
+    rows[y] = Math.min(grid.height - 1, Math.floor(y * ky));
+  }
+  return { columns, rows };
+}
+
 /** The picture in `box` averaged down onto the grid, as R, G and B planes. */
 function onGrid(
   pixels: Pixels | LevelPixels,
@@ -50,15 +68,10 @@ function onGrid(
   const count = grid.width * grid.height;
   const planes = [0, 1, 2].map(() => new Float32Array(count));
   const seen = new Float32Array(count);
-  const kx = grid.width / box.width;
-  const ky = grid.height / box.height;
-  const column = new Int32Array(box.width);
-  for (let x = 0; x < box.width; x++) {
-    column[x] = Math.min(grid.width - 1, Math.floor(x * kx));
-  }
+  const { columns: column, rows } = gridCells(box, grid);
   const { data } = pixels;
   for (let y = 0; y < box.height; y++) {
-    const row = Math.min(grid.height - 1, Math.floor(y * ky)) * grid.width;
+    const row = rows[y] * grid.width;
     const from = ((box.y + y) * pixels.width + box.x) * 4;
     for (let x = 0; x < box.width; x++) {
       const cell = row + column[x];
@@ -77,7 +90,7 @@ function onGrid(
 }
 
 /** Where pixels `0…length − 1` fall between the grid's cells: the cell before, the one after, and how far along. */
-function spans(length: number, cells: number) {
+export function spans(length: number, cells: number) {
   const k = cells / length;
   const before = new Int32Array(length);
   const after = new Int32Array(length);
@@ -92,7 +105,7 @@ function spans(length: number, cells: number) {
 }
 
 /** Floats a cell keeps for the last step: the mask, the change to the low band (RGB) and the low band (RGB). */
-const KEPT = 7;
+export const KEPT = 7;
 
 /**
  * Smooths the skin of `area` in `pixels`, in place: the low band evened out
@@ -105,11 +118,23 @@ export function smoothSkin(
   area: SkinArea,
   { smooth, texture }: SkinSettings,
 ): void {
-  const { box, grid, mask, size } = area;
   if (smooth <= 0) return;
+  const low = onGrid(pixels, area.box, area.grid);
+  applySkin(pixels, area, skinChanges(low, area, smooth), texture);
+}
+
+/**
+ * What each cell of the grid does (`KEPT` floats each): from the low band
+ * on the grid (the box averaged down onto it, R, G and B planes, blurred
+ * here in place), its evened change at `smooth`.
+ */
+export function skinChanges(
+  low: Float32Array[],
+  { box, grid, mask, size }: SkinArea,
+  smooth: number,
+): Float32Array {
   const cell = box.width / grid.width;
   // The low band on the grid (the grid is finer than the split, so it holds it).
-  const low = onGrid(pixels, box, grid);
   for (const plane of low) {
     boxBlur(plane, grid.width, grid.height, (SPLIT * size) / cell, 1);
   }
@@ -144,8 +169,20 @@ export function smoothSkin(
     kept[at + 3] = db;
     for (let c = 0; c < 3; c++) kept[at + 4 + c] = low[c][i];
   }
-  // At full size: each pixel takes the evened low band and loses
-  // 1 − `texture` of its high band (itself less the low band).
+  return kept;
+}
+
+/**
+ * At full size: each pixel of the box takes the evened low band (`kept`,
+ * read between the grid's cells) and loses 1 − `texture` of its high band
+ * (itself less the low band).
+ */
+function applySkin(
+  pixels: Pixels | LevelPixels,
+  { box, grid }: SkinArea,
+  kept: Float32Array,
+  texture: number,
+) {
   const columns = spans(box.width, grid.width);
   const rows = spans(box.height, grid.height);
   const lose = texture - 1;

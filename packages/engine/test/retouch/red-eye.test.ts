@@ -1,6 +1,122 @@
 import { describe, expect, it } from 'vitest';
 
-import { fixRedEye } from '../../src/retouch/red-eye';
+import {
+  fixRedEye,
+  fixRedEyeIn,
+  redEyeReadBox,
+  SPOT_LEAST,
+} from '../../src/retouch/red-eye';
+
+describe('red eye on a part of the area', () => {
+  /** Levels (floats) of noisy skin with red pupils of `sizes` px at `at`, a red scarf below. */
+  function photo(
+    width: number,
+    height: number,
+    pupils: [number, number, number][],
+  ) {
+    const data = new Float32Array(width * height * 4);
+    let seed = 3;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        const n = ((seed % 1000) / 1000 - 0.5) * 6;
+        let rgb = [220 + n, 170 + n, 140 + n];
+        for (const [cx, cy, r] of pupils) {
+          const d = Math.hypot(x - cx, y - cy);
+          if (d < r) rgb = [190 + n * 3, 35 + n, 40 + n];
+          if (d < r / 4) rgb = [250, 250, 250];
+        }
+        if (y > height * 0.9) rgb = [205 + n, 25, 30];
+        data.set([...rgb, 255], (y * width + x) * 4);
+      }
+    }
+    return data;
+  }
+
+  /** The box of pixels that could be a spot, as the GPU looks for them (a little wider than the CPU's test). */
+  function spotsOf(
+    data: Float32Array,
+    width: number,
+    bounds: { x: number; y: number; width: number; height: number },
+  ) {
+    let box: { x: number; y: number; width: number; height: number } | null =
+      null;
+    for (let y = bounds.y; y < bounds.y + bounds.height; y++) {
+      for (let x = bounds.x; x < bounds.x + bounds.width; x++) {
+        const p = (y * width + x) * 4;
+        const [r, g, b] = [data[p], data[p + 1], data[p + 2]];
+        const rest = (g + b) / 2;
+        if (r < SPOT_LEAST.red - 0.01 || r < rest * SPOT_LEAST.over - 0.01)
+          continue;
+        if ((r - rest) / Math.max(1, r) < SPOT_LEAST.grow * 0.6 - 1e-3)
+          continue;
+        const right = Math.max(box ? box.x + box.width : 0, x + 1);
+        const bottom = Math.max(box ? box.y + box.height : 0, y + 1);
+        const left = Math.min(box?.x ?? x, x);
+        const top = Math.min(box?.y ?? y, y);
+        box = { x: left, y: top, width: right - left, height: bottom - top };
+      }
+    }
+    return box;
+  }
+
+  it('finds and changes the same pixels as on the whole area', () => {
+    const [width, height] = [420, 300];
+    for (const pupils of [
+      [
+        [120, 110, 7],
+        [200, 112, 7],
+      ],
+      // At the area's edge, and a pupil as wide as one may be.
+      [
+        [22, 40, 6],
+        [300, 150, 16],
+      ],
+    ] as [number, number, number][][]) {
+      const source = photo(width, height, pupils);
+      const bounds = { x: 15, y: 20, width: 380, height: 240 };
+      const settings = { pupil: 100, darken: 70 };
+      const whole = Float32Array.from(source);
+      const found = fixRedEyeIn(whole, width, bounds, height, settings);
+      expect(found).toBe(pupils.length);
+      const spots = spotsOf(source, width, bounds);
+      if (!spots) throw new Error('no spots');
+      const box = redEyeReadBox(bounds, spots, height);
+      expect(box.width * box.height).toBeLessThan(bounds.width * bounds.height);
+      const part = new Float32Array(box.width * box.height * 4);
+      for (let y = 0; y < box.height; y++) {
+        const from = ((box.y + y) * width + box.x) * 4;
+        part.set(
+          source.subarray(from, from + box.width * 4),
+          y * box.width * 4,
+        );
+      }
+      expect(
+        fixRedEyeIn(
+          part,
+          box.width,
+          { x: 0, y: 0, width: box.width, height: box.height },
+          height,
+          settings,
+        ),
+      ).toBe(found);
+      // Put back, it is the whole area's fix to the bit.
+      const put = Float32Array.from(source);
+      for (let y = 0; y < box.height; y++) {
+        const to = ((box.y + y) * width + box.x) * 4;
+        put.set(part.subarray(y * box.width * 4, (y + 1) * box.width * 4), to);
+      }
+      let apart = 0;
+      let changed = 0;
+      for (let i = 0; i < put.length; i++) {
+        if (put[i] !== whole[i]) apart++;
+        if (whole[i] !== source[i]) changed++;
+      }
+      expect(changed).toBeGreaterThan(100);
+      expect(apart).toBe(0);
+    }
+  });
+});
 
 const S = 80;
 

@@ -99,6 +99,9 @@ export function decontaminatedPicture(
   return current;
 }
 
+/** The alpha under which Defringe takes a pixel as clear: it would round to no level. */
+export const DEFRINGE_CLEAR = 0.5 / 255;
+
 /** 1 where the picture is clear (its alpha would round to no level, as `defringe`'s byte under 1), else 0. */
 const CLEAR_PASS: PixelPass = {
   name: 'defringe: clear',
@@ -141,7 +144,7 @@ export function defringedPicture(
   reach: number,
 ): Picture {
   const clear = runPixelPass(device, CLEAR_PASS, picture, {
-    clear: 0.5 / 255,
+    clear: DEFRINGE_CLEAR,
   });
   const near = boxMeanPicture(device, clear, Math.max(1, Math.round(reach)));
   const mask = runPixelPass(

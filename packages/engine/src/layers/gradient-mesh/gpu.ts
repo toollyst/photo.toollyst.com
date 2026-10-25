@@ -2,6 +2,7 @@ import { placementBox } from '../../core/geometry';
 import { fillMeshFloats, meshTriangles } from '../../core/gradient-mesh';
 import { createCanvas } from '../../render/canvas';
 import { keepInsidePicture } from '../../render/gpu/mask';
+import { meshFillPicture } from '../../render/gpu/mesh-fill';
 import {
   closePicture,
   pictureOfBitmap,
@@ -14,8 +15,9 @@ import type { gradientMesh } from './spec';
 
 /*
  * Worker only. A gradient mesh on the GPU (`render.ts`): its triangles
- * filled in floats, unrounded (`fillMeshFloats`), into a picture its box's
- * size; kept inside its edge as the canvas covers it (the same path, its
+ * filled in floats, unrounded, into a picture its box's size, on the GPU
+ * (`meshFillPicture`; on the CPU, `fillMeshFloats`, for a mesh it can't
+ * take); kept inside its edge as the canvas covers it (the same path, its
  * coverage in 8 bits); then placed in its box as a picture is
  * (`placedPicture`). An overlay.
  */
@@ -29,12 +31,14 @@ export const gpuGradientMesh: GpuRenderer<typeof gradientMesh.props> = (
   const width = Math.max(1, Math.round(box.width));
   const height = Math.max(1, Math.round(box.height));
   const triangles = meshTriangles(props.mesh, width, height);
-  const filled = pictureOfFloats(
-    device,
-    width,
-    height,
-    fillMeshFloats(triangles, width, height),
-  );
+  const filled =
+    meshFillPicture(device, triangles, width, height) ??
+    pictureOfFloats(
+      device,
+      width,
+      height,
+      fillMeshFloats(triangles, width, height),
+    );
   const [canvas, context] = createCanvas(width, height);
   context.fillStyle = '#ffffff';
   context.fill(meshEdge(triangles), 'nonzero');
