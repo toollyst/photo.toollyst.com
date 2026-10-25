@@ -16,7 +16,8 @@ import { toWorkingSpace } from '../../src/color/working-space';
  * what our writer makes (half and float, ZIP, ZIPS, none), files made here
  * by the spec for what it doesn't (RLE, gray, named layers, primaries,
  * lines bottom first, a data window off the origin, other channels in the
- * way), and macOS's own writer when this machine has it.
+ * way), and macOS's own writer when this machine has it. The other
+ * compressions, tiles and parts: exr-compressions.test.ts.
  */
 
 /** HDR: colors from below 0 to 4, and alpha (or none). */
@@ -354,10 +355,11 @@ describe('reading OpenEXR', () => {
     await expect(
       decodeExr(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8)),
     ).rejects.toThrow('Not an OpenEXR');
+    // Marked tiled with no tiles described.
     const tiled = plain.slice();
     tiled[5] |= 0x02;
-    await expect(decodeExr(tiled)).rejects.toThrow('tiled');
-    const piz = exrFile([{ name: 'Y', type: 1, value: () => 1 }], {
+    await expect(decodeExr(tiled)).rejects.toThrow('tiles');
+    const dwa = exrFile([{ name: 'Y', type: 1, value: () => 1 }], {
       width: 2,
       height: 2,
       compression: 0,
@@ -365,10 +367,10 @@ describe('reading OpenEXR', () => {
     // The compression attribute's one byte, after its name, type and size.
     const at =
       new TextDecoder('latin1')
-        .decode(piz)
+        .decode(dwa)
         .indexOf('compression\0compression\0') + 28;
-    piz[at] = 4;
-    await expect(decodeExr(piz)).rejects.toThrow('PIZ');
+    dwa[at] = 9;
+    await expect(decodeExr(dwa)).rejects.toThrow('DWAB');
     const zipped = await encodeExr(picture(64, 16, false), {
       compression: 'zip',
     });

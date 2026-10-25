@@ -91,6 +91,7 @@ import { gpuPointColor } from './point-color/gpu';
 import { gpuPosterize } from './posterize/gpu';
 import { gpuPresence } from './presence/gpu';
 import { gpuPuppet } from './puppet/gpu';
+import { gpuRaw } from './raw/gpu';
 import { gpuRedEye } from './red-eye/gpu';
 import { gpuRepeat } from './repeat/gpu';
 import { gpuResize } from './resize/gpu';
@@ -123,12 +124,10 @@ import { gpuWideAngle } from './wide-angle/gpu';
  */
 
 /**
- * Kinds without a GPU renderer yet, and why: Camera RAW develops on the GPU
- * with the decoders (P2, P7); a board is the pipeline's own work (its
- * layers drawn on a clear picture), not a renderer's.
+ * Kinds without a GPU renderer, and why: a board is the pipeline's own work
+ * (its layers drawn on a clear picture), not a renderer's.
  */
 export const NOT_ON_GPU_YET = {
-  raw: 'develops from the camera data with the decoders (P2, P7)',
   board: "is the pipeline's own work: its layers, drawn on a clear picture",
 } as const;
 
@@ -215,6 +214,7 @@ const byKind: {
   posterize: gpuPosterize,
   presence: gpuPresence,
   puppet: gpuPuppet,
+  raw: gpuRaw,
   resize: gpuResize,
   'red-eye': gpuRedEye,
   'selective-color': gpuSelectiveColor,

@@ -53,6 +53,8 @@ export type OpenedBytes = {
   height: number;
   data: Uint8ClampedArray<ArrayBuffer>;
   bits: number;
+  /** What of the file the picture leaves out, in plain words (`FloatPicture.skipped`). */
+  skipped?: string[];
 };
 
 /** A float picture in the working space, as the 8-bit engine's bytes. */
@@ -63,6 +65,7 @@ export function engineBytesOf(picture: FloatPicture): OpenedBytes {
     height,
     data: bytesOfFloats(toWorkingSpace(picture).data),
     bits: picture.bits ?? 32,
+    ...(picture.skipped ? { skipped: picture.skipped } : {}),
   };
 }
 

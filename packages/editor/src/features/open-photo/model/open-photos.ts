@@ -41,7 +41,7 @@ import { openAudioFiles } from './open-audio';
 import { isFontFile, openFontFiles } from './open-font';
 import { isPdfFile, openPdfFiles } from './open-pdf';
 import { isPsdFile, openPsdFiles } from './open-psd';
-import { isSvgFile, openSvgFiles } from './open-svg';
+import { announceSkipped, isSvgFile, openSvgFiles } from './open-svg';
 import { openVideoFiles } from './open-video';
 
 /** How long opening may take before it says so. */
@@ -330,7 +330,12 @@ export async function readPhotoFile(
   file: File,
   name = file.name,
 ): Promise<{ photo: Photo; original?: Size }> {
-  const converted: { blob: Blob; original?: Size; bits?: number } = isHeic(file)
+  const converted: {
+    blob: Blob;
+    original?: Size;
+    bits?: number;
+    skipped?: string[];
+  } = isHeic(file)
     ? await heicToJpeg(file)
     : isRaw(file)
       ? await rawToPng(file)
@@ -348,6 +353,7 @@ export async function readPhotoFile(
       bits: converted.bits,
     },
   );
+  announceSkipped(name, converted.skipped ?? []);
   return { photo, ...(original ? { original } : {}) };
 }
 

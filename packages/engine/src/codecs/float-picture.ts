@@ -47,6 +47,8 @@ export type FloatPicture = {
    * curve, as 32-bit (float) files keep them.
    */
   linear?: boolean;
+  /** What the file holds that the picture leaves out, in plain words (English, shown translated). */
+  skipped?: string[];
 };
 
 /** zlib bytes inflated by the platform (DecompressionStream: a window, a worker and Node have it). */
