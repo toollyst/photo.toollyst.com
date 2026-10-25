@@ -24,9 +24,6 @@ export type ColorStop = { at: number; color: string };
 /** A gradient's color `at` 0–1 of the way along it, ends included. */
 export type GradientStop = { at: number; color: string };
 
-/** Colors a gradient may have between its ends: 16 in all. */
-export const MAX_STOPS = 14;
-
 const HEX = /^#[0-9a-f]{6}$/i;
 
 const isStop = (value: unknown): value is ColorStop => {
@@ -41,19 +38,16 @@ const isStop = (value: unknown): value is ColorStop => {
 
 /**
  * Stops as they are kept: valid ones only, `at` within 0–100 to a tenth,
- * colors in lower case, at most `MAX_STOPS`. Their order stays as given
+ * colors in lower case, as many as given. Their order stays as given
  * (a list being edited does not jump about); a gradient sorts them when
  * drawn (`gradientStops`).
  */
 export function normalizeStops(value: unknown): ColorStop[] {
   if (!Array.isArray(value)) return [];
-  return value
-    .filter(isStop)
-    .slice(0, MAX_STOPS)
-    .map((stop) => ({
-      at: Math.round(Math.min(100, Math.max(0, stop.at)) * 10) / 10,
-      color: stop.color.toLowerCase(),
-    }));
+  return value.filter(isStop).map((stop) => ({
+    at: Math.round(Math.min(100, Math.max(0, stop.at)) * 10) / 10,
+    color: stop.color.toLowerCase(),
+  }));
 }
 
 /**

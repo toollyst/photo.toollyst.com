@@ -1,14 +1,10 @@
-import {
-  MAX_SUBPATHS,
-  readSvg,
-  type TraceJob,
-  type TraceSettings,
-} from '@photo/engine';
+import { readSvg, type TraceJob, type TraceSettings } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
   BOARD_TOOL,
   isFlowProblem,
+  JOINED_SUBPATHS,
   joinColors,
   MAX_TRACE_POINTS,
   type PhotoDocument,
@@ -96,12 +92,12 @@ describe('joinColors', () => {
   });
 
   it('starts another path of the color when one would hold too much', () => {
-    const drawing = readSvg(squares(MAX_SUBPATHS + 10), { maxItems: 5000 });
+    const drawing = readSvg(squares(JOINED_SUBPATHS + 10), { maxItems: 5000 });
     expect(drawing.skipped).toEqual([]);
     const items = joinColors(drawing).groups[0].items;
     expect(
       items.map((item) => (item.type === 'path' ? item.path.length : 0)),
-    ).toEqual([MAX_SUBPATHS, 10]);
+    ).toEqual([JOINED_SUBPATHS, 10]);
   });
 });
 

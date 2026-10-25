@@ -3,7 +3,6 @@ import {
   type AppearanceType,
   editRequest,
   getLayerSpec,
-  MAX_APPEARANCE,
   materialize,
   normalizeAppearance,
   resolveEntry,
@@ -91,7 +90,6 @@ export function editAppearance(
   if (!step || !found) return null;
   const list = normalizeAppearance(found.layer.props.appearance);
   const made = changeList(list, change, {
-    max: MAX_APPEARANCE,
     make: kept,
     full: (entry) => resolveEntry(entry) as AppearanceEntry,
   });

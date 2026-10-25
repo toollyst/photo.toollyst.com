@@ -5,7 +5,6 @@ import {
   colorAt,
   type GradientStop,
   gradientStops,
-  MAX_STOPS,
 } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
 import { IconButton, NumberInput } from '@photo/ui-fields';
@@ -139,7 +138,6 @@ export function StopsControl({
         variant="outline"
         size="sm"
         className="justify-self-start"
-        disabled={value.length >= MAX_STOPS}
         onClick={add}
       >
         <PlusIcon />

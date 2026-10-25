@@ -10,7 +10,6 @@ import {
   type AreaTransform,
   type FormValues,
   isVectorArea,
-  MAX_AREA_PARTS,
   mapPath,
   normalizeArea,
   normalizeAreaModify,
@@ -133,12 +132,7 @@ export function selectArea(
   if (!now && change !== 'replace' && change !== 'add') return null;
   let parts: Area['parts'];
   if (!now || change === 'replace') parts = [{ op: 'add', shape: normal }];
-  else if (
-    now.feather > 0 ||
-    now.invert ||
-    now.modify?.length ||
-    now.parts.length >= MAX_AREA_PARTS
-  ) {
+  else if (now.feather > 0 || now.invert || now.modify?.length) {
     parts = [
       { op: 'add', shape: { kind: 'area', area: now } },
       { op: change, shape: normal },

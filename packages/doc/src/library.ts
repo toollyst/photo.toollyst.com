@@ -26,7 +26,6 @@ export const MAX_RATING = 5;
 /** The longest keyword, title, creator, copyright; a caption may be longer. */
 export const MAX_TEXT = 200;
 export const MAX_CAPTION = 2000;
-export const MAX_KEYWORDS = 100;
 
 /**
  * What the person says about a photo, kept with its work (Lightroom's
@@ -132,7 +131,7 @@ const clean = (text: string, max: number) =>
 /** A keyword as kept: one line, trimmed. Empty when there is nothing to keep. */
 export const cleanKeyword = (keyword: string) => clean(keyword, MAX_TEXT);
 
-/** Keywords each once (ignoring case), in order, none empty. */
+/** Keywords each once (ignoring case), in order, none empty; as many as given. */
 export function uniqueKeywords(keywords: readonly string[]): string[] {
   const seen = new Set<string>();
   const kept: string[] = [];
@@ -143,7 +142,7 @@ export function uniqueKeywords(keywords: readonly string[]): string[] {
     seen.add(key);
     kept.push(keyword);
   }
-  return kept.slice(0, MAX_KEYWORDS);
+  return kept;
 }
 
 const textOf = (value: unknown, max: number) => {

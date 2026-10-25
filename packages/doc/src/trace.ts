@@ -1,6 +1,4 @@
 import {
-  MAX_POINTS,
-  MAX_SUBPATHS,
   type PathData,
   readSvg,
   type SvgDrawing,
@@ -42,8 +40,15 @@ export const TRACE_NAME = 'Image trace';
 /** The most shapes read from a trace's file, before they are joined by color. */
 export const TRACE_ITEMS = 20000;
 
-/** The most points a trace keeps: three full paths, so the document stays light. */
-export const MAX_TRACE_POINTS = 3 * MAX_POINTS;
+/**
+ * How many subpaths and points one color's joined path takes before the
+ * next of that color starts: a size to edit, nothing left out.
+ */
+export const JOINED_SUBPATHS = 1000;
+const JOINED_POINTS = 16_000;
+
+/** The most points a trace keeps, so the document stays light: past it, it says so. */
+export const MAX_TRACE_POINTS = 3 * JOINED_POINTS;
 
 /**
  * What a trace looks at: the picture as it shows (before export settings),
@@ -113,8 +118,8 @@ export function joinColors(drawing: SvgDrawing): SvgDrawing {
         const now = open.get(key);
         if (
           now &&
-          now.path.length + item.path.length <= MAX_SUBPATHS &&
-          pointsOf(now.path) + pointsOf(item.path) <= MAX_POINTS
+          now.path.length + item.path.length <= JOINED_SUBPATHS &&
+          pointsOf(now.path) + pointsOf(item.path) <= JOINED_POINTS
         ) {
           now.path = [...now.path, ...item.path];
           continue;

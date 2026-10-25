@@ -13,7 +13,8 @@ import { PATH_TOOL } from './read';
  * paths when their points line up.
  */
 
-export const MAX_BLEND_STEPS = 100;
+/** Illustrator's most Specified Steps. */
+export const MAX_BLEND_STEPS = 1000;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -127,8 +128,8 @@ export function blendable(
 /**
  * `count` steps between `from` and `to` (Illustrator's Blend, specified
  * steps), just above `from` on its layer. One undo; the new steps' ids.
- * Null when the two can't blend: a text and a shape, or outlines whose
- * points don't line up.
+ * Null when the two can't blend (a text and a shape, or outlines whose
+ * points don't line up) or `count` is past Illustrator's most, 1000.
  */
 export function blendSteps(
   photo: PhotoDocument,
@@ -145,7 +146,8 @@ export function blendSteps(
   const both = blendable(a, b, frame);
   const tool = both && getTool(both.toolId);
   if (!both || !tool) return null;
-  const n = Math.max(1, Math.min(MAX_BLEND_STEPS, Math.round(count)));
+  if (Math.round(count) > MAX_BLEND_STEPS) return null;
+  const n = Math.max(1, Math.round(count));
   const made = Array.from({ length: n }, (_, i) =>
     toolStep(
       tool,

@@ -26,14 +26,12 @@ export type SymbolInstance = {
   tintAmount?: number;
 };
 
-export const MAX_SYMBOLS = 1000;
-
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
 const clamp = (n: number, low: number, high: number) =>
   Math.min(high, Math.max(low, n));
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** Instances as the prop keeps them: in range, at most `MAX_SYMBOLS`. */
+/** Instances as the prop keeps them: in range, as many as given. */
 export function normalizeSymbols(value: readonly unknown[]): SymbolInstance[] {
   const out: SymbolInstance[] = [];
   for (const item of value) {
@@ -66,7 +64,6 @@ export function normalizeSymbols(value: readonly unknown[]): SymbolInstance[] {
       instance.tintAmount = Math.round(clamp(amount, 0, 100));
     }
     out.push(instance);
-    if (out.length === MAX_SYMBOLS) break;
   }
   return out;
 }
@@ -160,7 +157,7 @@ export type SprayOptions = {
 /**
  * The Symbol Sprayer: copies laid along a stroke, scattered within its
  * brush, `density` of them a brush's width apart, after the ones there
- * (up to `MAX_SYMBOLS`).
+ * (as many as the stroke lays).
  */
 export function spraySymbols(
   instances: readonly SymbolInstance[],
@@ -176,7 +173,6 @@ export function spraySymbols(
   const vary = clamp(options.sizeVary ?? 0, 0, 100) / 100;
   const turn = clamp(options.rotationVary ?? 0, 0, 180);
   const place = (at: { x: number; y: number }, heading: number) => {
-    if (out.length >= MAX_SYMBOLS) return;
     const angle = next() * Math.PI * 2;
     const far = Math.sqrt(next()) * radius * 0.8;
     const x = at.x + Math.cos(angle) * far;

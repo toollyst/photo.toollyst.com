@@ -4,13 +4,16 @@
 // then, and while it starts, they wait here. Files that arrive together go
 // together, so the last one of them is the photo that shows.
 import { existsSync, statSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { totalmem } from 'node:os';
 import { basename, extname } from 'node:path';
 
 import type { OpenedFile } from '@photo/platform-desktop';
 import { app, dialog, type WebContents } from 'electron';
 
 import { CHANNELS } from './channels';
+import { fileFits } from './file-size';
+import { HIDDEN } from './hidden';
 import { listen } from './ipc';
 
 /** A project file: a photo with its layers, as File › Save writes it. */
@@ -64,14 +67,11 @@ const TYPES: Record<string, string> = {
 
 export const OPENABLE = Object.keys(TYPES).map((ext) => ext.slice(1));
 
-/** Larger than any photo the editor can take; never read into memory. */
-const MAX_BYTES = 512 * 1024 * 1024;
-
+/** A file of a kind the editor opens. Its size is weighed when it is read (`fileFits`). */
 const isOpenable = (path: string) => {
   if (!(extname(path).toLowerCase() in TYPES)) return false;
   try {
-    const info = statSync(path);
-    return info.isFile() && info.size <= MAX_BYTES;
+    return statSync(path).isFile();
   } catch {
     return false;
   }
@@ -109,9 +109,19 @@ export function startOpenFiles({
   };
 
   const read = async (paths: string[]) => {
+    const problems: string[] = [];
     const files = await Promise.all(
       paths.filter(isOpenable).map(async (path): Promise<OpenedFile | null> => {
         try {
+          const fit = fileFits(
+            basename(path),
+            (await stat(path)).size,
+            totalmem(),
+          );
+          if (!fit.fits) {
+            problems.push(fit.why);
+            return null;
+          }
           const extension = extname(path).toLowerCase();
           const project = extension === PROJECT_EXTENSION;
           if (project) allowDocument(path);
@@ -124,11 +134,23 @@ export function startOpenFiles({
             ...(project ? { document: true } : {}),
           };
         } catch {
+          problems.push(`${basename(path)} couldn’t be read.`);
           return null;
         }
       }),
     );
     send(files.filter((file): file is OpenedFile => file !== null));
+    // Never left out without a word (the hidden test app shows no dialogs).
+    if (problems.length && !HIDDEN) {
+      void dialog.showMessageBox({
+        type: 'warning',
+        message:
+          problems.length > 1
+            ? `${problems.length} files couldn’t be opened`
+            : 'The file couldn’t be opened',
+        detail: problems.join('\n'),
+      });
+    }
   };
 
   /** Asks to open `paths`; ones that arrive within a moment go together. */

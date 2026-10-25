@@ -22,10 +22,6 @@ export type Subpath = { closed: boolean; points: PathPoint[] };
 
 export type PathData = Subpath[];
 
-/** Enough for real artwork (an imported logo, a heading as letters), bounded for storage. */
-export const MAX_SUBPATHS = 1000;
-export const MAX_POINTS = 16000;
-
 const round5 = (n: number) => Math.round(n * 100000) / 100000;
 const finite = (n: unknown): n is number =>
   typeof n === 'number' && Number.isFinite(n);
@@ -39,17 +35,20 @@ function xy(value: unknown): PathXY | null {
   return { x: keep(x), y: keep(y) };
 }
 
-/** A stored or given path, made valid: null when nothing in it is. */
+/**
+ * A stored or given path, made valid: null when nothing in it is. Every
+ * subpath and point is kept (Illustrator stops at 32,000 points a path;
+ * we have no limit).
+ */
 export function normalizePath(value: unknown): PathData | null {
   if (!Array.isArray(value)) return null;
-  let budget = MAX_POINTS;
   const subpaths: PathData = [];
-  for (const raw of value.slice(0, MAX_SUBPATHS)) {
+  for (const raw of value) {
     if (typeof raw !== 'object' || raw === null) continue;
     const { closed, points } = raw as Record<string, unknown>;
     if (!Array.isArray(points)) continue;
     const kept: PathPoint[] = [];
-    for (const point of points.slice(0, budget)) {
+    for (const point of points) {
       const at = xy(point);
       if (!at) continue;
       const { in: handleIn, out: handleOut } = point as Record<string, unknown>;
@@ -61,7 +60,6 @@ export function normalizePath(value: unknown): PathData | null {
         ...(outXY ? { out: outXY } : {}),
       });
     }
-    budget -= kept.length;
     if (kept.length) subpaths.push({ closed: closed === true, points: kept });
   }
   return subpaths.length ? subpaths : null;

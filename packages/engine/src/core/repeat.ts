@@ -37,8 +37,12 @@ export type RepeatSettings = {
   axis: number;
 };
 
-/** The most copies drawn at once. */
-export const MAX_COPIES = 400;
+/**
+ * The most copies drawn at once: every copy the settings can ask for (a
+ * 50 × 50 grid; around a circle, 100, Illustrator's most), so none is
+ * ever left out (was 400, which cut a grid past 20 × 20).
+ */
+export const MAX_COPIES = 50 * 50;
 
 /** The artwork's box, in pixels. */
 export type Box = { x: number; y: number; width: number; height: number };

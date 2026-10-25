@@ -38,7 +38,6 @@ import {
   knifeFlow,
   liveBlendOf,
   MAX_BLEND_STEPS,
-  MAX_EXPANDED_FACES,
   makeCompoundPath,
   makeLiveBlend,
   makeLivePaint,
@@ -530,7 +529,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             (now) => expandAppearance(now, stepId, photo.frame),
             (_after, made) => ({ stepIds: made.result }),
             {
-              unchanged: `Nothing to expand: ${stepId} has no live effects, warp, brush that draws vectors or 3D of at most ${MAX_EXPANDED_FACES} faces.`,
+              unchanged: `Nothing to expand: ${stepId} has no live effects, warp, brush that draws vectors or 3D.`,
             },
           );
         }

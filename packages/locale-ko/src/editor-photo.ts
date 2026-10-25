@@ -76,8 +76,6 @@ export const editorPhoto: Messages = {
     '이제 이 사진의 글자에 이 글꼴을 쓸 수 있습니다.',
   'This file isn’t a font this app can draw. Try a TTF, OTF or WOFF file.':
     '이 앱이 그릴 수 있는 글꼴 파일이 아닙니다. TTF, OTF, WOFF 파일로 해 보세요.',
-  'Opened the first {count} pages of {name}':
-    '{name}의 처음 {count}쪽을 열었습니다',
   'It is not a PDF file, it is locked, or it is damaged. The first PDF needs a connection.':
     'PDF 파일이 아니거나, 잠겨 있거나, 손상되었습니다. 처음 여는 PDF는 인터넷 연결이 필요합니다.',
   'Save it in Illustrator with Create PDF Compatible File on. The first one needs a connection.':
@@ -140,8 +138,6 @@ export const editorPhoto: Messages = {
     '클리핑 패스 안의 클리핑 패스(안쪽 것만 남김)',
   'radial gradients off the middle (drawn from the middle)':
     '가운데를 벗어난 방사형 그라디언트(가운데에서 시작)',
-  'gradients with more than 16 colors (some are left out)':
-    '16가지 색이 넘는 그라디언트(일부 색은 빠짐)',
   'linked pictures (only pictures inside the file come in)':
     '링크된 그림(파일 안의 그림만 가져옴)',
   'SVG pictures inside the file': '파일 안의 SVG 그림',

@@ -1,4 +1,4 @@
-import { isDistorted, pictureMap } from '../../core/placement';
+import { isDistorted, pictureMap, warpCells } from '../../core/placement';
 import type { Placement, Rect, Size } from '../../core/types';
 import { meshGrid } from '../distort';
 import { BUFFER, TEXTURE } from './flags';
@@ -504,7 +504,13 @@ export function placedPicture(
   if (!isDistorted(placement)) {
     return mappedPicture(device, picture, map, image, null, 'bicubic');
   }
-  return mappedPicture(device, picture, map, image, placement.warp ? 16 : 4);
+  return mappedPicture(
+    device,
+    picture,
+    map,
+    image,
+    placement.warp ? warpCells(placement.warp) : 4,
+  );
 }
 
 /**

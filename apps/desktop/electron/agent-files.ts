@@ -12,7 +12,7 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { homedir, totalmem } from 'node:os';
 import nodePath, { basename, dirname, extname, join } from 'node:path';
 
 import type { AgentFileData, AgentFolder } from '@photo/platform';
@@ -20,10 +20,8 @@ import { byPath, inPickedFolder } from '@photo/platform';
 import { type BrowserWindow, dialog } from 'electron';
 
 import { absolutePath, insidePath } from './agent-paths';
+import { fileFits } from './file-size';
 import { HIDDEN } from './hidden';
-
-/** Larger than any photo the editor takes; never read into memory. */
-const MAX_READ = 512 * 1024 * 1024;
 
 const TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -104,7 +102,8 @@ export function createAgentFiles({
   const read = async (path: string): Promise<AgentFileData> => {
     const info = await stat(path);
     if (!info.isFile()) throw new Error(`${path} is not a file.`);
-    if (info.size > MAX_READ) throw new Error(`${path} is too large to open.`);
+    const fit = fileFits(path, info.size, totalmem());
+    if (!fit.fits) throw new Error(fit.why);
     allowPhoto(path);
     return {
       path,

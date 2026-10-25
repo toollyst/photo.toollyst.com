@@ -57,8 +57,6 @@ export const APPEARANCE_DASHES = [
 ] as const;
 export type AppearanceDash = (typeof APPEARANCE_DASHES)[number];
 
-/** The most entries one object keeps. */
-export const MAX_APPEARANCE = 20;
 /** The longest a width, dash or move may be, in % of the layer's unit. */
 export const MAX_APPEARANCE_LENGTH = 100;
 /** Custom dashes: three dash and gap pairs. */
@@ -224,15 +222,14 @@ export function storedEntry(entry: AppearanceEntry): StoredEntry {
 }
 
 /**
- * An appearance as a layer keeps it: valid entries only (at most
- * `MAX_APPEARANCE`), each its type and what differs from the defaults.
+ * An appearance as a layer keeps it: valid entries only (as many as
+ * given), each its type and what differs from the defaults.
  */
 export function normalizeAppearance(value: unknown): StoredEntry[] {
   if (!Array.isArray(value)) return [];
   return value
     .map(resolveEntry)
     .filter((entry): entry is AppearanceEntry => entry !== null)
-    .slice(0, MAX_APPEARANCE)
     .map(storedEntry);
 }
 

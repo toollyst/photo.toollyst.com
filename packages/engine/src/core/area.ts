@@ -247,14 +247,10 @@ export const isVectorArea = (area: Area): boolean =>
       : VECTOR_AREA_KINDS.includes(shape.kind),
   );
 
-/** Enough to combine by hand, bounded for storage. */
-export const MAX_AREA_PARTS = 40;
 /** Earlier selections inside each other, at most. */
 const MAX_AREA_DEPTH = 8;
 export const MAX_AREA_FEATHER = 50;
 export const DEFAULT_TOLERANCE = 32;
-/** Changes kept on one selection, at most. */
-export const MAX_AREA_MODIFY = 20;
 /** The most Modify's changes move an edge, in % of the shorter side. */
 export const MAX_AREA_RESHAPE = 25;
 
@@ -640,7 +636,7 @@ export function normalizeArea(value: unknown, depth = 0): Area | null {
   const { parts, feather, invert, modify } = value as Record<string, unknown>;
   if (!Array.isArray(parts)) return null;
   const kept: AreaPart[] = [];
-  for (const part of parts.slice(-MAX_AREA_PARTS)) {
+  for (const part of parts) {
     if (typeof part !== 'object' || part === null) continue;
     const { op, shape } = part as Record<string, unknown>;
     const normal = normalizeAreaShape(shape, depth);
@@ -653,7 +649,6 @@ export function normalizeArea(value: unknown, depth = 0): Area | null {
   if (!kept.length) return null;
   const changes = Array.isArray(modify)
     ? modify
-        .slice(-MAX_AREA_MODIFY)
         .map(normalizeAreaModify)
         .filter((change): change is AreaModify => change !== null)
     : [];

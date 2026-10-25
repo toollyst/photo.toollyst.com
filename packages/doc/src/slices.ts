@@ -5,7 +5,6 @@ import type { Edit } from './edit';
 import {
   EXPORT_MIME,
   type ExportFormat,
-  MAX_SCREEN_SCALES,
   type ScreenScale,
 } from './export-settings';
 import { withLayout } from './guides';
@@ -19,9 +18,6 @@ import { groupChain, inGroup, zoneSpans } from './read';
  * 1x, 2x … each with its suffix). Kept in the layout, never drawn in the
  * picture; a box moves with the canvas as guides do. Each change one undo.
  */
-
-/** The most slices a photo keeps. */
-export const MAX_SLICES = 100;
 
 /** Saved once, at its size, as a PNG, when no sizes are set. */
 export const DEFAULT_SLICE_SCALES: readonly ScreenScale[] = [
@@ -37,10 +33,13 @@ const layoutOf = (photo: Pick<PhotoDocument, 'layout'>): DocumentLayout =>
 const isLayer = (photo: PhotoDocument, id: string) =>
   !!photo.groups[id] || photo.steps.some((step) => step.id === id);
 
-/** The photo's slices whose layers are still there. */
+/** The photo's slices whose layers are still there; as many as it has. */
 export function slicesOf(photo: PhotoDocument): Slice[] {
-  return (layoutOf(photo).slices ?? []).filter(
-    (slice) => !slice.of || isLayer(photo, slice.of),
+  const slices = layoutOf(photo).slices ?? [];
+  if (!slices.some((slice) => slice.of)) return slices;
+  const steps = new Set(photo.steps.map((step) => step.id));
+  return slices.filter(
+    (slice) => !slice.of || !!photo.groups[slice.of] || steps.has(slice.of),
   );
 }
 
@@ -67,12 +66,19 @@ const wholeBox = (box: Box): Box => {
 
 const cleanName = (name: string | undefined) => name?.trim().slice(0, 80);
 
-/** "Slice n", the first n no slice is called. */
-function nextName(slices: readonly Slice[]) {
+/**
+ * Names "Slice n", each the first n no slice is called: the names taken so
+ * far, and the n to look from (never back, so naming many stays linear).
+ */
+function namer(slices: readonly Slice[]) {
   const names = new Set(slices.map((slice) => slice.name));
   let n = 1;
-  while (names.has(`Slice ${n}`)) n++;
-  return `Slice ${n}`;
+  return () => {
+    while (names.has(`Slice ${n}`)) n++;
+    const name = `Slice ${n}`;
+    names.add(name);
+    return name;
+  };
 }
 
 /** A layer's name: its own, or the layer a step is on. */
@@ -95,14 +101,13 @@ export type SliceInput = {
 
 /**
  * A new slice: a box, or a layer's (named after it unless named); its id.
- * Null for neither, a layer that isn't there, or too many.
+ * Null for neither, or a layer that isn't there. No count limit.
  */
 export function addSlice(
   photo: PhotoDocument,
   input: SliceInput,
 ): Edit<string> | null {
   const slices = slicesOf(photo);
-  if (slices.length >= MAX_SLICES) return null;
   if (input.of ? !isLayer(photo, input.of) : !input.box) return null;
   const id = crypto.randomUUID();
   const slice: Slice = {
@@ -110,7 +115,7 @@ export function addSlice(
     name:
       cleanName(input.name) ||
       (input.of && layerName(photo, input.of)) ||
-      nextName(slices),
+      namer(slices)(),
     ...(input.of
       ? { of: input.of, ...(input.alone ? { alone: true } : {}) }
       : { box: wholeBox(input.box as Box) }),
@@ -157,10 +162,9 @@ export function removeSlices(
   ids?: readonly string[],
 ): Edit<number> | null {
   const slices = slicesOf(photo);
+  const gone = new Set(ids);
   const kept = ids
-    ? slices.filter(
-        (slice) => !ids.some((id) => id === slice.id || id === slice.name),
-      )
+    ? slices.filter((slice) => !gone.has(slice.id) && !gone.has(slice.name))
     : [];
   if (kept.length === slices.length) return null;
   return withLayout(
@@ -197,12 +201,13 @@ export function slicesFromGuides(
   const xs = cuts('x', frame.width);
   const ys = cuts('y', frame.height);
   const kept = slicesOf(photo).filter((slice) => slice.of);
+  const nextName = namer(kept);
   const made: Slice[] = [];
   for (let row = 0; row < ys.length - 1; row++) {
     for (let column = 0; column < xs.length - 1; column++) {
       made.push({
         id: crypto.randomUUID(),
-        name: nextName([...kept, ...made]),
+        name: nextName(),
         box: {
           x: xs[column],
           y: ys[row],
@@ -212,11 +217,10 @@ export function slicesFromGuides(
       });
     }
   }
-  const all = [...kept, ...made].slice(0, MAX_SLICES);
   return withLayout(
     photo,
     'Slices from guides',
-    withSlices(photo, all),
+    withSlices(photo, [...kept, ...made]),
     made.length,
   );
 }
@@ -229,7 +233,6 @@ export function setSliceScales(
   const { sliceScales: _old, ...rest } = layoutOf(photo);
   const clean = (scales ?? [])
     .filter((each) => Number.isFinite(each.scale) && each.scale > 0)
-    .slice(0, MAX_SCREEN_SCALES)
     .map((each) => ({
       scale: Math.min(4, Math.max(0.1, each.scale)),
       suffix: each.suffix.trim().slice(0, 40),

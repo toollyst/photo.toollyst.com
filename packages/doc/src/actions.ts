@@ -83,9 +83,6 @@ export type PhotoAction = {
   commands: ActionCommand[];
 };
 
-/** The most commands one action holds. */
-export const MAX_ACTION_COMMANDS = 200;
-
 const same = (a: unknown, b: unknown) =>
   stableStringify(a ?? null) === stableStringify(b ?? null);
 
@@ -323,12 +320,10 @@ export function recordCommands(
   }[],
 ): ActionCommand[] {
   const known = new Set<string>();
-  return entries
-    .flatMap(
-      (entry) =>
-        recordCommand(entry.before, entry.after, entry.label, known) ?? [],
-    )
-    .slice(0, MAX_ACTION_COMMANDS);
+  return entries.flatMap(
+    (entry) =>
+      recordCommand(entry.before, entry.after, entry.label, known) ?? [],
+  );
 }
 
 /* Playing */
@@ -581,8 +576,7 @@ export function readActions(kept: unknown): PhotoAction[] {
         (command): command is ActionCommand =>
           isObject(command) && typeof command.label === 'string',
       )
-      .map((command) => ({ ...command, on: command.on !== false }))
-      .slice(0, MAX_ACTION_COMMANDS);
+      .map((command) => ({ ...command, on: command.on !== false }));
     return [{ id: item.id, name: item.name, commands }];
   });
 }

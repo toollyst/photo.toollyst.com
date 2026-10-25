@@ -27,7 +27,6 @@ import {
   LIQUIFY_MODES,
   lutAsset,
   MAX_ALTERNATE,
-  MAX_APPEARANCE,
   MAX_APPEARANCE_DASHES,
   MAX_APPEARANCE_LENGTH,
   MAX_ARTBOARD_NAME,
@@ -35,18 +34,9 @@ import {
   MAX_CURVE_POINTS,
   MAX_DELAY,
   MAX_DURATION,
-  MAX_EFFECTS,
   MAX_FREEFORM_POINTS,
-  MAX_INSTANCE_OVERRIDES,
-  MAX_KEYS,
-  MAX_LIVE_PAINTS,
   MAX_PEN_SAMPLES,
   MAX_PINS,
-  MAX_RUNS,
-  MAX_STOPS,
-  MAX_SYMBOLS,
-  MAX_TRACKS,
-  MAX_WIDTH_POINTS,
   MAX_WIDTH_SHARE,
   MIN_DELAY,
   MIN_PLACEMENT,
@@ -71,18 +61,16 @@ import { holdAsset } from './assets';
 
 const Seconds = z.number().min(0).max(MAX_DURATION);
 
-const Keys = z
-  .array(
-    z.object({
-      t: Seconds.describe('Seconds.'),
-      value: z.number().describe('Its value then.'),
-      ease: z
-        .enum(['linear', 'smooth', 'hold'])
-        .nullable()
-        .describe('On to the next key; null straight.'),
-    }),
-  )
-  .max(MAX_KEYS);
+const Keys = z.array(
+  z.object({
+    t: Seconds.describe('Seconds.'),
+    value: z.number().describe('Its value then.'),
+    ease: z
+      .enum(['linear', 'smooth', 'hold'])
+      .nullable()
+      .describe('On to the next key; null straight.'),
+  }),
+);
 
 /** A track's keyframes, by channel. */
 export const TrackKeysInput = z.object({
@@ -233,7 +221,6 @@ export const AppearanceEntryInput = z
           color: PaintColor.describe('#rrggbb or "transparent".'),
         }),
       )
-      .max(MAX_STOPS)
       .optional()
       .describe('A gradient’s colors between its ends.'),
     angle: z
@@ -294,7 +281,6 @@ export const AppearanceEntryInput = z
             .describe('Its width there, in % of the width.'),
         }),
       )
-      .max(MAX_WIDTH_POINTS)
       .optional()
       .describe('Width points.'),
     x: length('Moved across', -MAX_APPEARANCE_LENGTH),
@@ -306,7 +292,6 @@ export const AppearanceEntryInput = z
     hidden: z.boolean().optional().describe('Not drawn; kept.'),
     effects: z
       .array(EffectInput)
-      .max(MAX_EFFECTS)
       .optional()
       .describe(
         'Live effects on this one only, in order, after the object’s; lengths in % of the unit. Not on text.',
@@ -1147,7 +1132,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               .describe('#rrggbb or "transparent".'),
           }),
         )
-        .max(MAX_STOPS)
         .describe(
           describe(spec, '[] for two colors. Sorted by place when drawn.'),
         );
@@ -1163,7 +1147,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               .describe('Its width there, in % of the width.'),
           }),
         )
-        .max(MAX_WIDTH_POINTS)
         .describe(describe(spec, '[] for one width.'));
     case 'frames':
       return z
@@ -1205,14 +1188,10 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         )
         .describe(describe(spec, 'In order; each frame’s changes.'));
     case 'tracks':
-      return z
-        .array(TrackInput)
-        .max(MAX_TRACKS)
-        .describe(describe(spec, 'One a layer.'));
+      return z.array(TrackInput).describe(describe(spec, 'One a layer.'));
     case 'appearance':
       return z
         .array(AppearanceEntryInput)
-        .max(MAX_APPEARANCE)
         .describe(
           describe(
             spec,
@@ -1222,13 +1201,12 @@ export function propInput(spec: PropSpec): z.ZodType | null {
     case 'effects':
       return z
         .array(EffectInput)
-        .max(MAX_EFFECTS)
         .describe(describe(spec, 'In order; [] for none.'));
     case 'mesh':
       return z
         .object({
-          columns: z.number().int().min(2).max(8).describe('Across.'),
-          rows: z.number().int().min(2).max(8).describe('Down.'),
+          columns: z.number().int().min(2).describe('Across.'),
+          rows: z.number().int().min(2).describe('Down.'),
           points: z
             .array(z.number())
             .describe('x, y per point, rows from top left, 0–1 of the box.'),
@@ -1237,8 +1215,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
     case 'colorMesh':
       return z
         .object({
-          columns: z.number().int().min(2).max(16).describe('Points across.'),
-          rows: z.number().int().min(2).max(16).describe('Points down.'),
+          columns: z.number().int().min(2).describe('Points across.'),
+          rows: z.number().int().min(2).describe('Points down.'),
           points: z
             .array(z.number())
             .describe('x, y per point, rows from top left, 0–1 of the box.'),
@@ -1312,7 +1290,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             swatch: z.string().optional().describe('The swatch it follows.'),
           }),
         )
-        .max(MAX_RUNS)
         .describe(
           describe(
             spec,
@@ -1341,7 +1318,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               : {}),
           }),
         )
-        .max(MAX_LIVE_PAINTS)
         .describe(
           describe(
             spec,
@@ -1400,7 +1376,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               ),
           }),
         )
-        .max(MAX_INSTANCE_OVERRIDES)
         .describe(
           describe(
             spec,
@@ -1450,7 +1425,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               .describe('0–100.'),
           }),
         )
-        .max(MAX_SYMBOLS)
         .describe(describe(spec, 'paint with symbols sprays and pushes them.'));
     case 'artboards':
       return z
@@ -1492,7 +1466,7 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             rotation: z.number().min(-180).max(180).describe('Degrees.'),
           }),
         )
-        .max(spec.max)
+        .max(spec.max ?? Number.MAX_SAFE_INTEGER)
         .describe(describe(spec, 'Boxes on the image, in order.'));
     case 'area':
       return z
