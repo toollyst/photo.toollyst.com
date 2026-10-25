@@ -7,7 +7,7 @@ import {
 } from '../mask';
 import { blurPicture } from './blur';
 import { drawnBoxOf } from './bounds';
-import { modelViewOf } from './model-input';
+import { modelViewOf, subjectMaskOf } from './model-input';
 import { type PixelPass, runPixelPass } from './pass';
 import {
   bitmapOf,
@@ -163,30 +163,47 @@ async function shapeOf(
         : stretchedPicture(device, pixels, input);
     }
     default: {
-      const canvas = await maskShape(
-        values,
-        input,
-        () => modelViewOf(device, input),
-        status,
-        {
-          // Another layer a live area draws or looks at, in 8 bits as the
-          // area's other shapes are drawn.
-          clip: async (id) => {
-            const clip = await sources.clip(id);
-            if (!clip) return null;
-            try {
-              return await bitmapOf(device, clip);
-            } finally {
-              closePicture(device, clip);
-            }
+      // The input in 8 bits, read only if a shape looks at its pixels (an
+      // area, a brush's auto mask) and let go with this mask (RT-155).
+      let view: Promise<ImageBitmap> | undefined;
+      try {
+        const canvas = await maskShape(
+          values,
+          input,
+          () => {
+            view ??= modelViewOf(device, input);
+            return view;
           },
-          asset: async () => null,
-          seen: sources.seen,
-          own: sources.own,
-          self: sources.self,
-        },
-      );
-      return canvas ? pictureOfBitmap(device, canvas) : null;
+          status,
+          {
+            // Another layer a live area draws or looks at, in 8 bits as the
+            // area's other shapes are drawn.
+            clip: async (id) => {
+              const clip = await sources.clip(id);
+              if (!clip) return null;
+              try {
+                return await bitmapOf(device, clip);
+              } finally {
+                closePicture(device, clip);
+              }
+            },
+            asset: async () => null,
+            seen: sources.seen,
+            own: sources.own,
+            self: sources.self,
+            // The subject's answer is kept by the picture: nothing read.
+            subject: sources.seen
+              ? undefined
+              : () => subjectMaskOf(device, input, status),
+          },
+        );
+        return canvas ? pictureOfBitmap(device, canvas) : null;
+      } finally {
+        view?.then(
+          (bitmap) => bitmap.close(),
+          () => {},
+        );
+      }
     }
   }
 }

@@ -7,6 +7,7 @@ import {
 import type { Rect } from '../../core/types';
 import { BIREFNET_LITE, U2NETP } from '../../models/catalog';
 import { createCanvas } from '../../render/canvas';
+import { answerKey } from '../../render/model-answers';
 import { imagenetPlanes } from '../../render/model-input';
 import { onnxSession } from '../../render/onnx';
 import type { RenderContext } from '../define';
@@ -98,22 +99,27 @@ async function subjectMask(
 }
 
 /** The model runs once per input, whichever layer asks: a cutout or a mask. */
-const masks = new WeakMap<ImageBitmap, Promise<SubjectMask>>();
+const masks = new WeakMap<object, Promise<SubjectMask>>();
 
-/** `subjectMask`, remembered for this input. */
+/** `subjectMask`, remembered for this input (or the picture it shows: `answerKey`). */
 export function cachedSubjectMask(
   input: ImageBitmap,
   status: RenderContext['status'],
 ): Promise<SubjectMask> {
-  let pending = masks.get(input);
+  const key = answerKey(input);
+  let pending = masks.get(key);
   if (!pending) {
     pending = subjectMask(input, status);
-    masks.set(input, pending);
+    masks.set(key, pending);
     // A failed attempt shouldn't stick to this input.
-    pending.catch(() => masks.delete(input));
+    pending.catch(() => masks.delete(key));
   }
   return pending;
 }
+
+/** The answer `cachedSubjectMask` keeps for this picture, if the model has looked at it. */
+export const keptSubjectMask = (picture: object) =>
+  masks.get(answerKey(picture));
 
 /** Cells as the alpha of a `size` × `rows` canvas. */
 function cellsCanvas(size: number, rows: number, data: ArrayLike<number>) {

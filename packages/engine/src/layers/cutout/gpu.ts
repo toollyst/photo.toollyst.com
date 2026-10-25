@@ -5,7 +5,7 @@ import { rgbaOf } from '../../render/gpu/color';
 import { defringedPicture } from '../../render/gpu/decontaminate';
 import { emptyPicture } from '../../render/gpu/empty';
 import { guidedPicture } from '../../render/gpu/guided';
-import { modelViewOf } from '../../render/gpu/model-input';
+import { subjectMaskOf } from '../../render/gpu/model-input';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import {
   closePicture,
@@ -21,12 +21,11 @@ import {
   refineRadius,
   shadowCoverage,
 } from './edge';
-import { cachedSubjectMask } from './segment';
 import type { cutout } from './spec';
 
 /*
  * Worker only. Cutout on the GPU (`render.ts`): the subject model sees the
- * picture in 8 bits (`modelViewOf`), its grid is read over the picture in
+ * picture in 8 bits (`subjectMaskOf`), its grid is read over the picture in
  * floats (`subjectPicture`), and the edge, the cut, Defringe, the shadow
  * and the background are worked out in floats from there, nothing rounded
  * between. The subject keeps the picture's colors past 0–1.
@@ -197,10 +196,7 @@ export const gpuCutout: GpuRenderer<typeof cutout.props> = async (
   { device, status, scale },
 ) => {
   // Changing the background or edges reuses the model's mask.
-  const grid = await cachedSubjectMask(
-    await modelViewOf(device, input),
-    status,
-  );
+  const grid = await subjectMaskOf(device, input, status);
   const { width, height } = input;
   // The model's grid over the photo, then its edge shaped at full size.
   let mask = subjectPicture(device, grid, input);

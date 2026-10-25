@@ -2,9 +2,8 @@ import { FULL_RECT, parseAspect } from '../../core/geometry';
 import { frameAround, subjectBox } from '../../core/subject';
 import { rgbaOf } from '../../render/gpu/color';
 import { framedPicture } from '../../render/gpu/frame';
-import { modelViewOf } from '../../render/gpu/model-input';
+import { subjectMaskOf } from '../../render/gpu/model-input';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { cachedSubjectMask } from '../cutout/segment';
 import type { framing } from './spec';
 
 /*
@@ -21,10 +20,7 @@ export const gpuFraming: GpuRenderer<typeof framing.props> = async (
   props,
   { device, status },
 ) => {
-  const mask = await cachedSubjectMask(
-    await modelViewOf(device, input),
-    status,
-  );
+  const mask = await subjectMaskOf(device, input, status);
   const box = subjectBox(mask) ?? FULL_RECT;
   const frame = frameAround(input, box, {
     aspect: parseAspect(props.aspect),

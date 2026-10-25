@@ -9,6 +9,7 @@ import {
   pointInView,
   strokePoints,
 } from '../selection/objects';
+import { answerKey } from './model-answers';
 import { imagenetPlanes } from './model-input';
 import { onnxSession } from './onnx';
 
@@ -76,18 +77,18 @@ async function embeddingsOf(
   });
 }
 
-const looked = new WeakMap<ImageBitmap, Map<string, Promise<Embeddings>>>();
-const found = new WeakMap<ImageBitmap, Map<string, Promise<ObjectMask>>>();
+const looked = new WeakMap<object, Map<string, Promise<Embeddings>>>();
+const found = new WeakMap<object, Map<string, Promise<ObjectMask>>>();
 
 function cachedEmbeddings(
   input: ImageBitmap,
   view: Rect,
   status: RenderContext['status'],
 ): Promise<Embeddings> {
-  let views = looked.get(input);
+  let views = looked.get(answerKey(input));
   if (!views) {
     views = new Map();
-    looked.set(input, views);
+    looked.set(answerKey(input), views);
   }
   const key = JSON.stringify(view);
   let pending = views.get(key);
@@ -171,10 +172,10 @@ export function cachedObjectMask(
   strokes: readonly Stroke[] | undefined,
   status: RenderContext['status'],
 ): Promise<ObjectMask> {
-  let asked = found.get(input);
+  let asked = found.get(answerKey(input));
   if (!asked) {
     asked = new Map();
-    found.set(input, asked);
+    found.set(answerKey(input), asked);
   }
   const key = JSON.stringify([rect, strokes ?? []]);
   let pending = asked.get(key);
