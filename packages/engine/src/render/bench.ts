@@ -40,6 +40,7 @@ import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels, setAsset } from './assets';
 import { parityBright } from './bench-bright';
 import { parityColorView } from './bench-color-view';
+import { exactComposites, parityComposite } from './bench-composite';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
 import {
   exactDisplacedBy,
@@ -818,6 +819,15 @@ const parityBrightTones = (width: number, height: number) =>
     context: (device) => gpuContext(device),
   });
 
+/** The layers that put one picture with another (`bench-composite.ts`), at their defaults with each case over them. */
+const COMPOSITE_LAYERS = {
+  layer: (kind: string, given: Record<string, unknown>) =>
+    gpuLayer(kind, defaultsWith(kind, given)),
+  props: defaultsWith,
+};
+const parityComposites = (width: number, height: number) =>
+  parityComposite(width, height, COMPOSITE_LAYERS);
+
 /** `benchProps` with `given` over them, as the layer reads them. */
 function propsWith(kind: string, given: Record<string, unknown>) {
   const spec = getLayerSpec(kind);
@@ -838,7 +848,8 @@ function propsWith(kind: string, given: Record<string, unknown>) {
  * `displace n`, the move by the map the GPU made): at the bench's 257 % a
  * level of the map moves a pixel 2.6 px, so a float's rounding in the map
  * is a level at a hard edge of the picture, and the map is held on its
- * own instead.
+ * own instead. The layers that put one picture with another are measured
+ * by `bench-composite.ts` (`exactComposites`).
  */
 async function exactLayers(
   width: number,
@@ -997,6 +1008,8 @@ async function exactLayers(
       closePicture(device, other.picture);
     }
   }
+  // The layers that put one picture with another, over what is under them.
+  Object.assign(out, await exactComposites(width, height, COMPOSITE_LAYERS));
   return out;
 }
 
@@ -1588,6 +1601,7 @@ const PARTS: Record<
   'blend-if': parityBlendIf,
   decontaminate: parityDecontaminate,
   'color-view': parityColorView,
+  composite: parityComposites,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */

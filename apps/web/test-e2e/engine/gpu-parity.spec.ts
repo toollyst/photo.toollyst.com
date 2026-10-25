@@ -36,6 +36,7 @@ const UNTESTED: Record<string, string> = {};
  */
 const OLD_IS_WRONG: Record<string, string> = {
   adjust: 'clips each channel to a byte before saturation and vibrance',
+  'apply-image': "stretches another photo by the canvas's own smoothing",
   blur: 'blurs a shrunk copy for large sizes, rounds each pass, straight alpha',
   collage: "scales each photo by the canvas's own smoothing, not bicubic",
   'content-aware-scale':
@@ -47,8 +48,10 @@ const OLD_IS_WRONG: Record<string, string> = {
   filter: 'truncates its matrix to a byte and clips before the tones and mix',
   grain: 'enlarges its noise by the canvas, not bilinear between grains',
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
+  harmonize: 'clips the matched colors to bytes before its sliders',
   hue: "clips a saturation pushed past HSL's 1 to bytes",
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
+  match: "counts colors on a copy the canvas's smoothing samples",
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
   'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
   presence: 'rounds and clips the dehazed picture before texture and clarity',
@@ -474,6 +477,60 @@ test('the GPU engine proofs and warns of the gamut as the profiles do (G3)', asy
       expect.soft(value, what).toBeLessThanOrEqual(0.05);
     } else if (what.startsWith('gamut wrong')) {
       expect.soft(value, what).toBe(0);
+    }
+  }
+});
+
+test('the GPU engine puts one picture with another as floats allow (G2, G3)', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('composite', 512, 384),
+  );
+  // Apply Image, Match Color, Harmonize, Match Grain and Match Focus, on
+  // the photo or a cut-out of it over a background, against the 8-bit
+  // step as they show (their exact checks are in `exact-layers`): held to
+  // a level where the old engine is right, only reported where it is
+  // wrong (`OLD_IS_WRONG`). The color layers again on a picture past 0–1
+  // (`bench-bright.ts`'s): no NaN, and the GPU against the same formula
+  // in floats, leaving out the few colors a float engine's own rounding
+  // moves past half the gate (`… unsteady`, far past sRGB, where Oklab's
+  // cube root is steep).
+  console.log(JSON.stringify(apart));
+  for (const kind of [
+    'apply-image',
+    'match',
+    'harmonize',
+    'match-grain',
+    'match-focus',
+  ]) {
+    expect(
+      Object.keys(apart).filter((key) =>
+        new RegExp(`^8-bit ${kind} \\d+$`).test(key),
+      ).length,
+      kind,
+    ).toBeGreaterThan(1);
+  }
+  for (const kind of ['apply-image', 'match', 'harmonize']) {
+    expect(
+      Object.keys(apart).filter((key) =>
+        new RegExp(`^exact bright ${kind} \\d+$`).test(key),
+      ).length,
+      kind,
+    ).toBeGreaterThan(1);
+  }
+  for (const [what, value] of Object.entries(apart)) {
+    const kind = what.match(/^8-bit (.+) \d+$/)?.[1];
+    if (kind) {
+      if (!OLD_IS_WRONG[kind]) expect.soft(value, what).toBeLessThanOrEqual(1);
+    } else if (what.endsWith(' nonfinite')) {
+      expect.soft(value, what).toBe(0);
+    } else if (what.endsWith(' unsteady')) {
+      expect.soft(value, what).toBeLessThanOrEqual(0.001);
+    } else if (what.startsWith('exact bright ')) {
+      expect.soft(value, what).toBeLessThanOrEqual(255 / 4096);
     }
   }
 });
