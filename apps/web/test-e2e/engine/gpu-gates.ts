@@ -82,7 +82,7 @@ export const OLD_IS_WRONG: Record<string, string> = {
   hue: "clips a saturation pushed past HSL's 1 to bytes",
   image: "places the photo by the canvas's own smoothing, not bicubic",
   inpaint:
-    "fills on bytes; sizes Remove's 512 px square by the canvas's smoothing, not bicubic",
+    "fills texture by the sequential fill on bytes, where the GPU fills by the parallel one (another fill, as good: `retouch/patch-match-parallel.ts`); sizes Remove's 512 px square by the canvas's smoothing, not bicubic",
   instance: "places the copy by the canvas's own smoothing, not bicubic",
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
   match: "counts colors on a copy the canvas's smoothing samples",
