@@ -35,6 +35,8 @@ import type {
 } from './protocol';
 import { selectColor } from './select-color';
 import { cachedSkyMask } from './sky';
+import { strokeKeys } from './stroke-cache';
+import { keepCanvas, resumedCanvas } from './stroke-canvas';
 
 /*
  * Worker only. An area selection drawn as a mask over its picture: each
@@ -196,9 +198,19 @@ async function shapeCanvas(
     case 'radial':
       fillRadial(context, shape.rect, shape.feather, width, height);
       return canvas;
-    case 'paint':
-      paintStrokes(context, shape.strokes, width, height);
-      return canvas;
+    case 'paint': {
+      // Painted stroke by stroke over what the strokes before painted.
+      const keys = strokeKeys(`area paint ${width}x${height}`, shape.strokes);
+      const start = resumedCanvas<null>(keys, width, height);
+      paintStrokes(
+        start.context,
+        shape.strokes.slice(start.done),
+        width,
+        height,
+      );
+      await keepCanvas(keys, start.from, start.canvas, null);
+      return start.canvas;
+    }
     case 'pixels': {
       // Kept with the asset: drawn, never closed.
       const pixels = await assetPixels(shape.asset);

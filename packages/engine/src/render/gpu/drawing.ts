@@ -23,6 +23,7 @@ import { patternPicture, planePicture } from './paint';
 import {
   closePicture,
   copyInto,
+  copyOfPicture,
   floatsOf,
   newPicture,
   type Picture,
@@ -170,12 +171,16 @@ export class GpuDrawing implements DrawSink {
   /** What is drawn so far, the innermost group last. */
   private readonly drawn: Picture[];
 
+  /** With `from`, drawing goes on over a copy of it (a paint layer's strokes so far). */
   constructor(
     private readonly device: GPUDevice,
     readonly width: number,
     readonly height: number,
+    from?: Picture,
   ) {
-    this.drawn = [clearPicture(device, width, height)];
+    this.drawn = [
+      from ? copyOfPicture(device, from) : clearPicture(device, width, height),
+    ];
   }
 
   private get top(): Picture {

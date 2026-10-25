@@ -19,10 +19,18 @@ import {
 } from '../../render/drawing';
 import { blendPictures } from '../../render/gpu/blend';
 import { GpuDrawing } from '../../render/gpu/drawing';
-import { closePicture, floatsOf } from '../../render/gpu/picture';
+import {
+  closePicture,
+  copyOfPicture,
+  floatsOf,
+  type Picture,
+  pictureBytes,
+} from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { paintStrokes } from '../../render/mask-shapes';
+import { drawnSoFar, keepDrawn } from '../../render/stroke-cache';
 import type { PropsOf } from '../../schema';
+import { paintKeys } from './keys';
 import type { paint } from './spec';
 
 /*
@@ -35,7 +43,8 @@ import type { paint } from './spec';
  * tips, textures, patterns, wet edges, auto masks), and put on by its
  * blend; a mixer brush reads the wet paint back and mixes it in floats
  * (`mixDabs`). Nothing is rounded to 8 bits but a stroke's coverage. An
- * overlay: the engine lays it over the picture.
+ * overlay: the engine lays it over the picture. What the earlier strokes
+ * laid is kept (`render/stroke-cache.ts`): a new stroke lays only itself.
  */
 
 type Props = PropsOf<typeof paint.props>;
@@ -132,6 +141,11 @@ function autoStroke(
   else sink.paint(drawn, { type: 'color', rgba: rgbaOfColor(color) });
 }
 
+/** How far a paint layer's strokes are laid: how many, and the paint a dirty mixer brush carries on. */
+export type PaintedSoFar = { done: number; carried: Pickup | null };
+
+export const NOTHING_PAINTED: PaintedSoFar = { done: 0, carried: null };
+
 /**
  * What a paint layer lays on a `image`-sized picture, as `renderPaint`
  * lays it; `under` gives what is under the layer (straight floats, the
@@ -142,22 +156,43 @@ export function painting(
   props: Props,
   under: () => Promise<Float32Array>,
 ): Painting {
+  const lay = paintingFrom(image, props, under);
+  return async (sink, cover) => {
+    await lay(sink, cover, NOTHING_PAINTED);
+  };
+}
+
+/**
+ * `painting`, from a run of strokes already laid on the sink (`from`) on:
+ * how far they are laid once all are.
+ */
+export function paintingFrom(
+  image: Size,
+  props: Props,
+  under: () => Promise<Float32Array>,
+): (
+  sink: DrawSink,
+  cover: CoverCanvas,
+  from: PaintedSoFar,
+) => Promise<PaintedSoFar> {
   const { width, height } = image;
   // Each stroke with its copies, which take its dabs' chances too.
-  const copies = symmetricStrokes(
-    props.strokes,
-    {
-      kind: props.symmetry as SymmetryKind,
-      x: props.symmetryX / 100,
-      y: props.symmetryY / 100,
-      angle: props.symmetryAngle,
-      segments: props.segments,
-      size: props.symmetrySize / 100,
-    },
-    width,
-    height,
-  );
-  return async (sink, cover) => {
+  const copiesOf = (strokes: readonly Stroke[]) =>
+    symmetricStrokes(
+      strokes,
+      {
+        kind: props.symmetry as SymmetryKind,
+        x: props.symmetryX / 100,
+        y: props.symmetryY / 100,
+        angle: props.symmetryAngle,
+        segments: props.segments,
+        size: props.symmetrySize / 100,
+      },
+      width,
+      height,
+    );
+  return async (sink, cover, from) => {
+    const copies = copiesOf(props.strokes.slice(from.done));
     let below: Float32Array | null = null;
     const read = async () => {
       below ??= await under();
@@ -169,10 +204,10 @@ export function painting(
       return seenPixels;
     };
     // A dirty mixer brush carries its paint from stroke to stroke.
-    let carried: Pickup | null = null;
-    for (const [index, each] of copies.entries()) {
+    let carried: Pickup | null = from.carried;
+    for (const [at, each] of copies.entries()) {
       for (const stroke of each) {
-        const seed = index + 1;
+        const seed = from.done + at + 1;
         if (!stroke.brush) {
           if (stroke.autoMask === undefined) {
             plainStroke(sink, cover, stroke, image);
@@ -212,6 +247,7 @@ export function painting(
         sink.painted(painted, brush.blend ?? 'normal', stroke.erase);
       }
     }
+    return { done: props.strokes.length, carried };
   };
 }
 
@@ -232,12 +268,36 @@ export const gpuPaint: GpuRenderer<typeof paint.props> = async (
     if (shown !== input && shown !== context.under) closePicture(device, shown);
     return floats;
   };
-  const sink = new GpuDrawing(device, width, height);
+  // The longest run of the strokes already laid, drawn over (RT-139).
+  const keys = paintKeys('gpu', props, input, input, context.under);
+  const start = drawnSoFar<KeptPaint>(keys);
+  const sink = new GpuDrawing(device, width, height, start?.value.picture);
+  let laid: PaintedSoFar;
   try {
-    await painting(input, props, under)(sink, new CoverCanvas(width, height));
+    laid = await paintingFrom(input, props, under)(
+      sink,
+      new CoverCanvas(width, height),
+      start
+        ? { done: start.done, carried: start.value.carried }
+        : NOTHING_PAINTED,
+    );
   } catch (error) {
     sink.discard();
     throw error;
   }
-  return sink.finish();
+  const out = sink.finish();
+  if (laid.done > (start?.done ?? 0)) {
+    const picture = copyOfPicture(device, out);
+    keepDrawn<KeptPaint>(
+      keys,
+      start?.done ?? null,
+      { picture, carried: laid.carried },
+      pictureBytes(picture),
+      (kept) => closePicture(device, kept.picture),
+    );
+  }
+  return out;
 };
+
+/** What the GPU keeps of a run of strokes laid: the picture, and the paint carried on. */
+type KeptPaint = { picture: Picture; carried: Pickup | null };
