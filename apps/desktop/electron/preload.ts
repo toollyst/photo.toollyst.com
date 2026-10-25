@@ -48,6 +48,32 @@ ipcRenderer.on(CHANNELS.closing.ask, (_, id: number, closing: Closing) => {
   );
 });
 
+// First thing, the window asks for a WebGPU adapter: the GPU, then the
+// software one. Main waits for the answer before it shows the window or
+// gives it files, and relaunches onto SwiftShader when there is none
+// (gpu.ts, RT-169).
+void (async () => {
+  type Adapter = { info?: { isFallbackAdapter?: boolean } } | null;
+  const gpu = (
+    navigator as Navigator & {
+      gpu?: { requestAdapter(options: object): Promise<Adapter> };
+    }
+  ).gpu;
+  const ask = (options: object) =>
+    gpu ? gpu.requestAdapter(options).catch(() => null) : null;
+  const adapter =
+    (await ask({ powerPreference: 'high-performance' })) ??
+    (await ask({ forceFallbackAdapter: true }));
+  ipcRenderer.send(
+    CHANNELS.gpu.found,
+    !adapter
+      ? 'none'
+      : adapter.info?.isFallbackAdapter
+        ? 'software'
+        : 'hardware',
+  );
+})();
+
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 

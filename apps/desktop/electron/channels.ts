@@ -35,6 +35,10 @@ export const CHANNELS = {
   menuCommand: 'menu:command',
   /** window → main: the menu bar's keys, as the person bound them. */
   menuKeys: 'menu:keys',
+  gpu: {
+    /** window → main: what its first ask for a WebGPU adapter found (gpu.ts). */
+    found: 'gpu:found',
+  },
   closing: {
     /** main → window: the app is about to close the window or quit; may it? */
     ask: 'closing:ask',

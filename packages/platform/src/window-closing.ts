@@ -1,5 +1,8 @@
-/** What the app is about to do: close its window, or quit. */
-export type Closing = 'close' | 'quit';
+/**
+ * What the app is about to do: close its window, quit, or quit and start
+ * again (onto the GPU's software adapter, when the window found none).
+ */
+export type Closing = 'close' | 'quit' | 'restart';
 
 /**
  * The app asks the editor before its window closes or it quits, and waits:

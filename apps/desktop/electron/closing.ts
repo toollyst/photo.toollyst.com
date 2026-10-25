@@ -2,6 +2,7 @@
 // the editor writes what waits to be kept and, when closing would still
 // lose something (Recent off, a proposal, an export that runs …), asks the
 // person in its leave dialog, as a browser's "Leave site?" does on the web.
+import type { Closing } from '@photo/platform';
 import { app, type BrowserWindow } from 'electron';
 
 import { CHANNELS } from './channels';
@@ -35,7 +36,7 @@ export function startClosing(window: () => BrowserWindow | null) {
   const mayGo = new WeakSet<BrowserWindow>();
 
   /** Whether the window may go: what the editor says, once at a time. */
-  function ask(win: BrowserWindow, closing: 'close' | 'quit') {
+  function ask(win: BrowserWindow, closing: Closing) {
     if (asking) return asking;
     const id = ++next;
     asking = new Promise<boolean>((resolve) => {
@@ -77,6 +78,17 @@ export function startClosing(window: () => BrowserWindow | null) {
   });
 
   return {
+    /**
+     * Before the app starts again (onto the GPU's software adapter,
+     * gpu.ts): whether it may, asked as quitting is. True with no window.
+     */
+    async restart(): Promise<boolean> {
+      const win = window();
+      if (!win || win.isDestroyed()) return true;
+      const go = await ask(win, 'restart');
+      if (go) mayGo.add(win);
+      return go;
+    },
     watch(win: BrowserWindow) {
       win.on('close', (event) => {
         if (mayGo.has(win)) return;

@@ -34,7 +34,7 @@ import { MCP_PORT, startAgents } from './agents';
 import { CHANNELS } from './channels';
 import { startClosing } from './closing';
 import { CSP } from './csp';
-import { chooseGpu } from './gpu';
+import { chooseGpu, startGpu } from './gpu';
 import { HIDDEN } from './hidden';
 import { handle, listen, trustAddresses } from './ipc';
 import { PROJECT_EXTENSION, pathsIn, startOpenFiles } from './open-files';
@@ -55,8 +55,12 @@ trustAddresses(isOwn);
 const USER_DATA = testEnv('PHOTO_DESKTOP_USER_DATA');
 if (USER_DATA) app.setPath('userData', USER_DATA);
 const port = Number(testEnv('PHOTO_DESKTOP_MCP_PORT') ?? MCP_PORT);
-// Before ready: the switches that give the engine a GPU, SwiftShader too.
-chooseGpu();
+// Before ready: the GPU first, or SwiftShader when this machine has none
+// the engine can use (gpu.ts).
+const gpuStart = chooseGpu();
+/** Settles once the window's engine is known to run here: then it shows and gets files. */
+let gpuDecided: Promise<void> | null = null;
+let gpuReady = false;
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -272,7 +276,14 @@ function createWindow() {
       backgroundThrottling: !HIDDEN,
     },
   });
-  if (!HIDDEN) main.once('ready-to-show', () => main?.show());
+  // Shown once it has drawn and its engine is known to run here (gpu.ts).
+  const win = main;
+  const drawn = new Promise<void>((resolve) =>
+    win.once('ready-to-show', () => resolve()),
+  );
+  void Promise.all([drawn, gpuDecided]).then(() => {
+    if (!HIDDEN && !win.isDestroyed()) win.show();
+  });
   closing?.watch(main);
   main.on('closed', () => {
     main = null;
@@ -309,7 +320,8 @@ function showWindow() {
     createWindow();
     return;
   }
-  if (HIDDEN) return;
+  // It shows on its own once the GPU is known (createWindow).
+  if (HIDDEN || !gpuReady) return;
   if (main.isMinimized()) main.restore();
   main.show();
   main.focus();
@@ -518,6 +530,15 @@ if (!app.requestSingleInstanceLock()) {
     serveBuild();
     handleBridge();
     closing = startClosing(() => main);
+    gpuDecided = startGpu({
+      start: gpuStart,
+      window: () => main,
+      restart: () => closing?.restart() ?? Promise.resolve(true),
+      waiting: openFiles.waiting,
+    }).then(() => {
+      gpuReady = true;
+      openFiles.release();
+    });
     const chooseFiles = () => void openFiles.choose();
     buildMenu(chooseFiles);
     // The person bound the menu's keys again (Settings › Keys).

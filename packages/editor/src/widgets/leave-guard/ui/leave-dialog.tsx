@@ -13,7 +13,7 @@ import { Button } from '@photo/ui/components/button';
 
 import { usePhotoStore } from '../../../entities/photo';
 import { turnRecent, worksWritten } from '../../../features/works';
-import { hostWords } from '../../../shared/host';
+import { deviceTitle, hostWords } from '../../../shared/host';
 import { msg, useT } from '../../../shared/i18n';
 import { requestExport } from '../../../shared/lib/export-request';
 import { answerLeave, useLeaveQuestion } from '../model/ask';
@@ -92,6 +92,12 @@ export function LeaveDialog() {
           <AlertDialogDescription className="[overflow-wrap:anywhere]">
             {closing
               ? [
+                  asking?.closing === 'restart'
+                    ? t(
+                        '{device} has no GPU the editor can use, so the app starts again to draw on the processor.',
+                        { device: t(deviceTitle()) },
+                      )
+                    : null,
                   t(closing.why, { name: name ?? t('this photo') }),
                   asking?.others === 1
                     ? t('One more photo would lose something too.')
@@ -119,11 +125,13 @@ export function LeaveDialog() {
             className="sm:mr-auto"
             onClick={() => answerLeave(true)}
           >
-            {asking?.closing === 'quit'
-              ? t('Quit anyway')
-              : asking?.closing === 'close'
-                ? t('Close anyway')
-                : t('Leave anyway')}
+            {asking?.closing === 'restart'
+              ? t('Restart anyway')
+              : asking?.closing === 'quit'
+                ? t('Quit anyway')
+                : asking?.closing === 'close'
+                  ? t('Close anyway')
+                  : t('Leave anyway')}
           </Button>
           <AlertDialogCancel>{t('Stay')}</AlertDialogCancel>
           {asking?.photoId && asking.risk !== 'proposal' ? (

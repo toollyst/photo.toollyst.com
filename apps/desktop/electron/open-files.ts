@@ -59,14 +59,23 @@ export function startOpenFiles({
   let kept: OpenedFile[][] = [];
   let gathering: string[] = [];
   let timer: NodeJS.Timeout | null = null;
+  // Until the app knows the window's engine can run here (gpu.ts), files
+  // wait: a relaunch takes their paths along instead.
+  let held = true;
+  const asked: string[] = [];
 
   const send = (files: OpenedFile[]) => {
     if (!files.length) return;
-    if (listener && !listener.isDestroyed()) {
+    if (!held && listener && !listener.isDestroyed()) {
       listener.send(CHANNELS.opened.files, files);
     } else {
       kept.push(files);
     }
+  };
+  const sendKept = () => {
+    const waiting = kept;
+    kept = [];
+    for (const files of waiting) send(files);
   };
 
   const read = async (paths: string[]) => {
@@ -117,6 +126,7 @@ export function startOpenFiles({
   /** Asks to open `paths`; ones that arrive within a moment go together. */
   const open = (paths: string[]) => {
     if (!paths.length) return;
+    if (held) asked.push(...paths);
     gathering.push(...paths);
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
@@ -133,9 +143,7 @@ export function startOpenFiles({
     event.sender.once('destroyed', () => {
       if (listener === event.sender) listener = null;
     });
-    const waiting = kept;
-    kept = [];
-    for (const files of waiting) send(files);
+    sendKept();
   });
 
   // macOS: Finder and the Dock, also before the app is ready.
@@ -146,6 +154,13 @@ export function startOpenFiles({
 
   return {
     open,
+    /** The files asked to open while held: what a relaunch takes along. */
+    waiting: () => (held ? [...new Set(asked)] : []),
+    /** The window may have its files now. */
+    release() {
+      held = false;
+      sendKept();
+    },
     /** File › Open: the system's file dialog. */
     async choose() {
       const { canceled, filePaths } = await dialog.showOpenDialog({

@@ -101,6 +101,9 @@ export const editorHome: Messages = {
   'this photo': '이 사진',
   'Quit anyway': '그냥 끝내기',
   'Close anyway': '그냥 닫기',
+  'Restart anyway': '그냥 다시 시작',
+  '{device} has no GPU the editor can use, so the app starts again to draw on the processor.':
+    '{device}에는 편집기가 쓸 수 있는 GPU가 없어, 앱을 다시 시작해 프로세서로 그립니다.',
   'One more photo would lose something too.':
     '다른 사진 한 장도 잃는 것이 있습니다.',
   '{count} more photos would lose something too.':
