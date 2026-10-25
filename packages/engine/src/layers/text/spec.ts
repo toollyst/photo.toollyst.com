@@ -230,7 +230,7 @@ export const text = defineLayer({
       label: 'Variable font axes',
       hint: 'A variable font’s axes, as "wght" 650, "wdth" 80: weight, width, slant, optical size or its own. Needs a font file or an installed font that varies.',
       default: '',
-      maxLength: 200,
+      maxLength: Number.POSITIVE_INFINITY,
       placeholder: '"wght" 650, "wdth" 80',
     }),
     align: prop.select({
@@ -258,7 +258,7 @@ export const text = defineLayer({
       label: 'Tab stops',
       hint: 'Where a tab takes the letters after it, each a place (% of the font size from where lines start), left, center, right or decimal, and what fills the room before it: "300 left; 600 decimal; 900 right leader .". Past the last, a stop every three font sizes.',
       default: '',
-      maxLength: 400,
+      maxLength: Number.POSITIVE_INFINITY,
       visible: single,
     }),
     composer: prop.select({
