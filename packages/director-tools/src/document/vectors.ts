@@ -62,7 +62,6 @@ import {
 } from '@photo/doc';
 import {
   LINE_JOINS,
-  MAX_TRACE_COLORS,
   MIN_TRACE_COLORS,
   PATH_OPS,
   PATHFINDER_OPS,
@@ -176,6 +175,9 @@ export async function bringSvg(
     }),
   );
 }
+
+/** The most paths a trace's reply lists one by one; past it, it counts them. */
+const TRACE_LISTED = 24;
 
 export function vectorTools(deps: Editing & WindowPorts): Tool[] {
   const { edit, added } = editHelpers(deps);
@@ -583,7 +585,6 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             .number()
             .int()
             .min(MIN_TRACE_COLORS)
-            .max(MAX_TRACE_COLORS)
             .nullable()
             .describe(
               'The most colors; null for 6 (logo) or 16 (photo). Not for sketch.',
@@ -610,28 +611,42 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             deps.ports(context, photo.id),
           ),
           (problem) =>
-            problem.problem === 'too-detailed'
-              ? `Too detailed: ${problem.points} points. ${
-                  preset === 'photo'
-                    ? 'Use fewer colors or the logo preset, or smooth'
-                    : preset === 'logo'
-                      ? 'Use fewer colors, or smooth'
-                      : 'Smooth'
-                } the picture first (layer:median, or layer:blur) so its grain is not traced.`
-              : problem.problem === 'nothing'
-                ? `There is no layer ${from}.`
-                : 'Nothing was traced: the picture is empty there.',
+            problem.problem === 'nothing'
+              ? `There is no layer ${from}.`
+              : 'Nothing was traced: the picture is empty there.',
         );
-        return edit(context, photo.id, ready.make, (after, made) => ({
-          layerId: made.result.layerId,
-          // Which path is which color, e.g. to remove a white ground.
-          paths: made.result.stepIds.map((stepId) => ({
-            stepId,
-            fill: String(
-              after.steps.find((step) => step.id === stepId)?.values.fill,
-            ),
-          })),
-        }));
+        return edit(
+          context,
+          photo.id,
+          ready.make,
+          (after, made) => {
+            const { layerId, stepIds, skipped } = made.result;
+            const fillOf = (stepId: string) =>
+              String(
+                after.steps.find((step) => step.id === stepId)?.values.fill,
+              );
+            return {
+              layerId,
+              // Which path is which color, e.g. to remove a white ground; a
+              // trace of many is counted, its paths read with get_photo.
+              ...(stepIds.length <= TRACE_LISTED
+                ? {
+                    paths: stepIds.map((stepId) => ({
+                      stepId,
+                      fill: fillOf(stepId),
+                    })),
+                  }
+                : {
+                    pathCount: stepIds.length,
+                    colors: new Set(stepIds.map(fillOf)).size,
+                    paths:
+                      'get_photo lists them, a line each; select with same "fill" picks every path of one color.',
+                  }),
+              ...(skipped.length ? { skipped } : {}),
+            };
+          },
+          { addedSaid: true },
+        );
       },
     }),
     tool({

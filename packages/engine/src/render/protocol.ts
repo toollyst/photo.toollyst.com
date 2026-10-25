@@ -416,6 +416,8 @@ export type WorkerMessage =
       report: PreviewReport;
     }
   | { type: 'reply'; id: number; value?: unknown; error?: string }
+  /** What a slow request (a trace) is doing, before its reply. */
+  | { type: 'progress'; id: number; message: string }
   /**
    * A layer needs a model: the main thread starts the model worker, if it
    * has not yet, and answers with a `model-port` request.

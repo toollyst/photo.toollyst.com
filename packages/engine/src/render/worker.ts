@@ -231,7 +231,9 @@ scope.onmessage = ({ data }) => {
         const photo = photoFor(data.photoId);
         // After the run in progress, so its pixels can be used.
         await photo.queue;
-        return traceSvg(photo, data.job, data.settings);
+        return traceSvg(photo, data.job, data.settings, (message) =>
+          scope.postMessage({ type: 'progress', id: data.id, message }),
+        );
       });
       break;
     case 'font':

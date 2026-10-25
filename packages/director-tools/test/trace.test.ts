@@ -49,6 +49,33 @@ describe('trace', () => {
     expect(made.text.length).toBeLessThan(1500);
   });
 
+  test('counts the paths of a trace of many, and takes any number of colors', async () => {
+    const window = createMemoryWindow();
+    // Two hundred colors, a square each.
+    const squares = Array.from({ length: 200 }, (_, i) => {
+      const x = (i % 20) * 10;
+      const y = Math.floor(i / 20) * 10;
+      const color = `#${(i * 997).toString(16).padStart(6, '0').slice(-6)}`;
+      return `<path d="M${x},${y}L${x + 9},${y}L${x + 9},${y + 9}Z" fill="${color}"/>`;
+    });
+    window.tracedSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">${squares.join('')}</svg>`;
+    const { call } = await connectAgent(window);
+    const made = await call('trace', {
+      photoId: null,
+      preset: 'photo',
+      colors: 200,
+      from: null,
+    });
+    expect(window.traced[0].settings).toEqual({ preset: 'photo', colors: 200 });
+    expect(made.data).toMatchObject({ pathCount: 200, colors: 200 });
+    const paths = (documentOf(window)?.steps ?? []).filter(
+      (step) => step.toolId === 'layer:path',
+    );
+    expect(paths).toHaveLength(200);
+    // Counted, not listed: what the agent reads stays short.
+    expect(made.text.length).toBeLessThan(1500);
+  });
+
   test('traces one layer alone', async () => {
     const window = createMemoryWindow();
     const { call } = await connectAgent(window, 'auto');

@@ -61,6 +61,34 @@ async function bakePixels(
   };
 }
 
+/** How long a trace runs before a toast says what it is doing. */
+const SLOW_TRACE_MS = 400;
+
+/**
+ * A picture traced in the render worker (`renderEngine.trace`), at its own
+ * size: one that takes a while shows a toast of what it is doing (the
+ * worker's words), gone when it is done.
+ */
+async function tracePixels(
+  photoId: string,
+  ...[job, settings]: Parameters<PhotoPorts['trace']>
+): Promise<string> {
+  let doing = translate('Tracing the image…');
+  let busy: ReturnType<typeof toast.add> | null = null;
+  const slow = setTimeout(() => {
+    busy = toast.add({ type: 'loading', title: doing, timeout: 0 });
+  }, SLOW_TRACE_MS);
+  try {
+    return await renderEngine.trace(photoId, job, settings, (message) => {
+      doing = translate(message);
+      if (busy) toast.update(busy, { title: doing });
+    });
+  } finally {
+    clearTimeout(slow);
+    if (busy) toast.close(busy);
+  }
+}
+
 /** An area drawn as a mask over its picture (a float TIFF) in the render worker. */
 export async function areaPixels(
   photoId: string,
@@ -159,7 +187,7 @@ export function photoPorts(photoId: string): PhotoPorts {
       await computed();
       // The worker traces the photo's pixels, so it must have it open.
       void renderEngine.open(photoId, photo.source.blob);
-      return renderEngine.trace(photoId, job, settings);
+      return tracePixels(photoId, job, settings);
     },
     keep: async (picture) => addAsset(await pixelFileOf(picture)),
     // Drawn apart from the photo: a version of it, nothing about it changed.

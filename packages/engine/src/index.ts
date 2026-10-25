@@ -1106,11 +1106,9 @@ export {
   valuesOf,
 } from './tool/materialize';
 export {
-  MAX_TRACE_COLORS,
   MIN_TRACE_COLORS,
   TRACE_COLORS,
   TRACE_PRESETS,
-  TRACE_SIDE,
   type TracePreset,
   type TraceSettings,
 } from './trace/settings';

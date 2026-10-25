@@ -582,6 +582,8 @@ export const engine: Messages = {
   'How much more depth the blur takes to reach its strength.':
     '흐림이 세기에 닿기까지 더 걸리는 깊이입니다.',
   'Blurring by depth…': '깊이로 흐리는 중…',
+  'Finding the colors…': '색을 찾는 중…',
+  'Tracing the shapes…': '모양을 추적하는 중…',
   'Blurring between the pins…': '핀 사이를 흐리는 중…',
   Distance: '거리',
   'The direction things moved in; a sharp band’s or zone’s turn.':

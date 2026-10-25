@@ -31,14 +31,15 @@ export type TraceRequest = TraceSettings & {
   from?: string;
 };
 
-/** What a trace added: its layer (a board) and the paths on it. */
-export type Traced = { layerId: string; stepIds: string[] };
+/**
+ * What a trace added: its layer (a board) and the paths on it, and what of
+ * the traced file did not come in, in plain words (nothing, for a file the
+ * tracer wrote; said, never left out in silence).
+ */
+export type Traced = { layerId: string; stepIds: string[]; skipped: string[] };
 
 /** The name of a trace's layer. */
 export const TRACE_NAME = 'Image trace';
-
-/** The most shapes read from a trace's file, before they are joined by color. */
-export const TRACE_ITEMS = 20000;
 
 /**
  * How many subpaths and points one color's joined path takes before the
@@ -46,9 +47,6 @@ export const TRACE_ITEMS = 20000;
  */
 export const JOINED_SUBPATHS = 1000;
 const JOINED_POINTS = 16_000;
-
-/** The most points a trace keeps, so the document stays light: past it, it says so. */
-export const MAX_TRACE_POINTS = 3 * JOINED_POINTS;
 
 /**
  * What a trace looks at: the picture as it shows (before export settings),
@@ -107,25 +105,33 @@ export function joinColors(drawing: SvgDrawing): SvgDrawing {
     ...drawing,
     groups: drawing.groups.map((group) => {
       const items: SvgPart[] = [];
-      /** Each color's path still being filled. */
-      const open = new Map<string, PathItem>();
+      /** Each color's path still being filled, and its points. */
+      const open = new Map<string, { path: PathItem; points: number }>();
       for (const item of group.items) {
         const key = fillKey(item);
         if (!key || item.type !== 'path') {
           items.push(item);
           continue;
         }
+        const points = pointsOf(item.path);
         const now = open.get(key);
         if (
           now &&
-          now.path.length + item.path.length <= JOINED_SUBPATHS &&
-          pointsOf(now.path) + pointsOf(item.path) <= JOINED_POINTS
+          now.path.path.length + item.path.length <= JOINED_SUBPATHS &&
+          now.points + points <= JOINED_POINTS
         ) {
-          now.path = [...now.path, ...item.path];
+          // Added to in place (the path is the join's own), so a trace of
+          // many shapes joins in time that grows with them.
+          now.path.path.push(...item.path);
+          now.points += points;
           continue;
         }
-        const joined: PathItem = { ...item, fillRule: 'evenodd' };
-        open.set(key, joined);
+        const joined: PathItem = {
+          ...item,
+          path: [...item.path],
+          fillRule: 'evenodd',
+        };
+        open.set(key, { path: joined, points });
         items.push(joined);
       }
       return { ...group, items };
@@ -153,7 +159,11 @@ export function addTrace(
   return {
     ...edit,
     label: TRACE_NAME,
-    result: { layerId: edit.result.layerIds[0], stepIds: edit.result.stepIds },
+    result: {
+      layerId: edit.result.layerIds[0],
+      stepIds: edit.result.stepIds,
+      skipped: drawing.skipped,
+    },
   };
 }
 
@@ -171,12 +181,9 @@ export async function traceFlow(
   const job = traceJob(photo, from);
   if (!job) return { problem: 'nothing' };
   const svg = await ports.trace(job, settings);
-  const drawing = readSvg(svg, { maxItems: TRACE_ITEMS });
-  const points = drawingPoints(drawing);
-  if (!points) return { problem: 'empty' };
-  if (drawing.skipped.length || points > MAX_TRACE_POINTS) {
-    return { problem: 'too-detailed', points };
-  }
+  // Every shape and point: a trace has no most (Illustrator's has none).
+  const drawing = readSvg(svg, { maxItems: Number.POSITIVE_INFINITY });
+  if (!drawingPoints(drawing)) return { problem: 'empty' };
   const { frame } = ports;
   // A new layer on top: what shows may change meanwhile, the layer traced
   // alone (`from`) and the frame it is fitted to may not.
