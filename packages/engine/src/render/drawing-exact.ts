@@ -29,6 +29,20 @@ import { exactPattern, over } from './style-exact';
 /** Straight RGBA floats, 0–1 and past, `width` × `height`. */
 type Floats = Float32Array;
 
+/**
+ * A canvas pixel's straight color (0–1) as the GPU takes it up
+ * (`copyExternalImageToTexture`): the premultiplied byte the canvas holds
+ * divided by its alpha byte, unrounded. `getImageData` gives the straight
+ * byte rounded from it (`straight`); with `alpha` at most 255 that
+ * rounding moves it under half a level, so multiplying back and rounding
+ * finds the held byte again. Read as the straight byte instead, a
+ * see-through pixel is up to half a level × its alpha off.
+ */
+export function straightAsHeld(straight: number, alpha: number): number {
+  if (alpha <= 0) return 0;
+  return Math.round((straight * alpha) / 255) / alpha;
+}
+
 export class ExactDrawing implements DrawSink {
   private readonly drawn: Floats[];
 
@@ -159,12 +173,15 @@ export class ExactDrawing implements DrawSink {
     const bytes = this.bytesOf(cover);
     const alpha = new Float32Array(cover.width * cover.height);
     for (let p = 0; p < alpha.length; p++) alpha[p] = bytes[p * 4 + 3] / 255;
-    this.lay(cover, alpha, (p) => [
-      bytes[p * 4] / 255,
-      bytes[p * 4 + 1] / 255,
-      bytes[p * 4 + 2] / 255,
-      1,
-    ]);
+    this.lay(cover, alpha, (p) => {
+      const a = bytes[p * 4 + 3];
+      return [
+        straightAsHeld(bytes[p * 4], a),
+        straightAsHeld(bytes[p * 4 + 1], a),
+        straightAsHeld(bytes[p * 4 + 2], a),
+        1,
+      ];
+    });
   }
 
   painted(painted: Painted, blend: BrushBlend, erase: boolean) {
