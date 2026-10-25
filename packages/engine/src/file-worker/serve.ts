@@ -1,3 +1,4 @@
+import { deflate, inflateFile } from '../codecs/deflate';
 import { deflateBand, inflateBand } from '../codecs/float-tiff';
 import type { PortReply } from '../render/given-ports';
 import type { FilePortRequest } from './protocol';
@@ -29,9 +30,19 @@ export function serveFiles(port: MessagePort, beforeDeflate?: () => void) {
           { id: data.id, value: tiles },
           tiles.map((tile) => tile.buffer),
         );
-      } else {
+      } else if (data.type === 'inflate') {
         const floats = await inflateBand(data.file, data.layout, data.band);
         reply({ id: data.id, value: floats }, [floats.buffer]);
+      } else if (data.type === 'unpack') {
+        const file = await inflateFile(data.file, data.raw, data.most);
+        if (!file || !data.bytes) reply({ id: data.id, value: file });
+        else {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          reply({ id: data.id, value: bytes }, [bytes.buffer]);
+        }
+      } else {
+        const packed = await deflate(data.bytes);
+        reply({ id: data.id, value: packed }, [packed.buffer]);
       }
     } catch (error) {
       reply({ id: data.id, error: message(error) });

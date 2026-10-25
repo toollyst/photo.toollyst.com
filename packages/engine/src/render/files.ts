@@ -8,6 +8,7 @@ import {
   floatTiffLayout,
   rgbaBytesOf,
 } from '../codecs/float-tiff';
+import { decodeTiff } from '../codecs/tiff';
 import type { FilePortRequest } from '../file-worker/protocol';
 import { GivenPorts } from './given-ports';
 import type { PixelBytes, WorkerMessage } from './protocol';
@@ -20,6 +21,8 @@ import type { PixelBytes, WorkerMessage } from './protocol';
  * floats are only handed over (transferred, never copied) and the file put
  * together around the tiles that come back; nothing here deflates or
  * inflates. The bytes are the single-thread writer's (`writeFloatTiff`).
+ * The other Deflate on files of any size goes to them too: the person's
+ * TIFFs and ZIPs the window opens, the PNGs and PDFs this worker writes.
  */
 
 let post: ((message: WorkerMessage) => void) | null = null;
@@ -99,6 +102,85 @@ export async function readPixelFile(
     }),
   );
   return { width, height, samples, data };
+}
+
+/** Turns round the file workers, for questions that come one at a time. */
+let turn = 0;
+
+async function nextPort(): Promise<MessagePort> {
+  const ports = await files.get();
+  return ports[turn++ % ports.length];
+}
+
+/**
+ * A Deflate stream inflated by a file worker: zlib, or raw Deflate (a
+ * ZIP's file) when `raw`; null as soon as it inflates past `most` bytes.
+ * One stream is one worker's: it can't be cut in pieces.
+ */
+export async function inflateOnFiles(
+  file: Blob,
+  options: { raw?: boolean; most?: number } = {},
+): Promise<Blob | null> {
+  const port = await nextPort();
+  return files.ask<Blob | null>(port, (id) => ({
+    id,
+    type: 'unpack',
+    file,
+    raw: options.raw ?? false,
+    ...(options.most === undefined ? {} : { most: options.most }),
+    bytes: false,
+  }));
+}
+
+/** A zlib stream's bytes, inflated by a file worker (an `Inflate`'s, for a file's pieces). */
+async function inflatedBytes(file: Blob): Promise<Uint8Array> {
+  const port = await nextPort();
+  const bytes = await files.ask<Uint8Array | null>(port, (id) => ({
+    id,
+    type: 'unpack',
+    file,
+    raw: false,
+    bytes: true,
+  }));
+  if (!bytes) throw new Error('It inflates past its size.');
+  return bytes;
+}
+
+/**
+ * Bytes compressed as zlib by a file worker, the very bytes `deflate`
+ * makes: a `Deflate` for a picture's one stream (a PNG's, a PDF's), which
+ * would hold this worker seconds. Bytes that are their buffer's own are
+ * handed over (the caller's are emptied); others are copied first.
+ */
+export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
+  const own =
+    bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+      ? (bytes as Uint8Array<ArrayBuffer>)
+      : bytes.slice();
+  const port = await nextPort();
+  return files.ask<Uint8Array>(
+    port,
+    (id) => ({ id, type: 'pack', bytes: own }),
+    [own.buffer],
+  );
+}
+
+/**
+ * The first picture of a TIFF the person opens, 8 bits a sample, its
+ * Deflate strips or tiles each inflated by a file worker, as many at once
+ * as the workers take: none here, none on the window.
+ */
+export async function tiffBytesOf(file: Blob): Promise<PixelBytes> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  // A piece is a stretch of the file: a slice of the file goes, not a copy.
+  const inflate = (piece: Uint8Array) =>
+    inflatedBytes(
+      piece.buffer === bytes.buffer
+        ? file.slice(piece.byteOffset, piece.byteOffset + piece.byteLength)
+        : new Blob([piece as BlobPart]),
+    );
+  const { width, height, data } = await decodeTiff(bytes, inflate);
+  return { width, height, data: data as Uint8ClampedArray<ArrayBuffer> };
 }
 
 /**
