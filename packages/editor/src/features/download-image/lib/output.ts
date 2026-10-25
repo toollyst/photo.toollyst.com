@@ -34,9 +34,9 @@ import { pieceFileName, tileFileName } from './tiles';
 import { timelineFile } from './timeline';
 import { withInfo } from './xmp';
 
-/** A JPEG or PNG saying it is `ppi` pixels an inch; the file as it was otherwise. */
+/** A JPEG, PNG or TIFF saying it is `ppi` pixels an inch; the file as it was otherwise. */
 async function withResolution(blob: Blob, ppi: number | undefined) {
-  if (!ppi || (blob.type !== 'image/jpeg' && blob.type !== 'image/png')) {
+  if (!ppi || !['image/jpeg', 'image/png', 'image/tiff'].includes(blob.type)) {
     return blob;
   }
   const bytes = new Uint8Array(await blob.arrayBuffer());

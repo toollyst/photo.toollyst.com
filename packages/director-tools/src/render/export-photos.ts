@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import type { PhotoAccess } from '../document/deps';
 import { photoOf } from '../document/target';
+import { FILE_BITS } from './bits';
 
 /** One file of an export. */
 export type ExportedPhotoFile = {
@@ -104,6 +105,13 @@ const Settings = z
       z.enum(['srgb', 'display-p3', 'adobe-rgb', 'prophoto-rgb']),
       'Color space, its profile embedded (JPEG, PNG, TIFF)',
     ),
+    bits: z
+      .literal(FILE_BITS)
+      .nullable()
+      .optional()
+      .describe(
+        'Bits a sample: PNG holds 16, TIFF 32 (float); a format holding fewer is written at its most, its file’s note says so; null keeps the preset’s (Auto: the original’s).',
+      ),
     sharpen: nullable(
       z.enum(['none', 'screen', 'matte', 'glossy']),
       'Output sharpening for',
@@ -209,6 +217,7 @@ function settingsFrom(base: ExportSettings, input: SettingsInput | null) {
       },
       ...(given.ppi ? { ppi: given.ppi } : {}),
       ...(given.colorSpace ? { colorSpace: given.colorSpace } : {}),
+      ...(given.bits ? { bits: given.bits } : {}),
       sharpen: {
         for: given.sharpen ?? base.sharpen.for,
         amount: given.sharpenAmount ?? base.sharpen.amount,

@@ -3,7 +3,6 @@ import {
   animationOf,
   artboardsOf,
   type ExportSettings,
-  exportColorSpace,
   exportExtension,
   exportedBoards,
   exportedInfo,
@@ -14,17 +13,7 @@ import {
   screenRuns,
   timelineOf,
 } from '@photo/doc';
-import {
-  decodeTiff,
-  encodeTiff,
-  MAX_CANVAS,
-  RGB_SPACES,
-  type RgbSpaceId,
-  type Size,
-  withDensity,
-  withIcc,
-  writeIcc,
-} from '@photo/engine';
+import { MAX_CANVAS, type Size, withDensity } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -47,7 +36,8 @@ import { withInfo } from './xmp';
 /*
  * Lightroom's Export: several photos at once, each made from its finished
  * picture with the same settings (doc's `exportSteps`: size, output
- * sharpening, a watermark, the file), named from a template, what the
+ * sharpening, a watermark, the file at its bit depth and in its color
+ * space, the profile embedded as it is written), named from a template, what the
  * person wrote carried as asked, and the resolution written in. A photo
  * whose output is a PDF, its artboards' files or an animation gives those
  * as they are, named the same way. With Export for Screens, each photo
@@ -86,23 +76,17 @@ function unique(used: Set<string>, base: string, extension: string) {
   return name;
 }
 
+/**
+ * A JPEG, PNG or TIFF saying it is `ppi` pixels an inch, at its own depth
+ * (a TIFF's strips untouched). The file layer has already embedded the
+ * profile of the space its numbers are in.
+ */
 async function withResolution(blob: Blob, ppi: number) {
-  if (blob.type !== 'image/jpeg' && blob.type !== 'image/png') return blob;
+  if (!['image/jpeg', 'image/png', 'image/tiff'].includes(blob.type)) {
+    return blob;
+  }
   const bytes = new Uint8Array(await blob.arrayBuffer());
   return new Blob([withDensity(bytes, blob.type, ppi)], { type: blob.type });
-}
-
-/** A file whose numbers are in `space`, saying so: its profile embedded (a TIFF written again with it, at `ppi`). */
-async function withProfile(blob: Blob, space: RgbSpaceId | null, ppi: number) {
-  if (!space) return blob;
-  const profile = RGB_SPACES[space];
-  const icc = writeIcc(profile);
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  const tagged =
-    blob.type === 'image/tiff'
-      ? encodeTiff(await decodeTiff(bytes), ppi, icc)
-      : withIcc(bytes, blob.type, icc, profile.name);
-  return new Blob([tagged as BlobPart], { type: blob.type });
 }
 
 let runs = 0;
@@ -206,7 +190,7 @@ async function filesOf(
     for (const [k, file] of made.entries()) {
       const blob = await withResolution(
         await withInfo(
-          await withProfile(file.blob, exportColorSpace(each, own), each.ppi),
+          file.blob,
           exportedInfo(photo.info, each.metadata),
           await loadKeywordList(),
         ),

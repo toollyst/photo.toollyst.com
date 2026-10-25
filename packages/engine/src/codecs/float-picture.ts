@@ -1,6 +1,6 @@
 import type { ProfileSpec } from '../color/icc';
 import { writeIcc } from '../color/icc-file';
-import { RGB_SPACES } from '../color/profiles';
+import { RGB_SPACES, type RgbSpaceId } from '../color/profiles';
 
 // Rows of floats as files hold them, kept apart for the file workers.
 export {
@@ -125,22 +125,33 @@ export function floatSamples(
   return out;
 }
 
-let linearIcc: Uint8Array | null = null;
+const linearIccs = new Map<RgbSpaceId, Uint8Array>();
 
 /**
- * sRGB's primaries with a straight (gamma 1) tone curve, the profile
- * Photoshop gives a 32-bit sRGB document: what a 32-bit TIFF or PSD of
+ * An RGB space's primaries with a straight (gamma 1) tone curve, the
+ * profile Photoshop gives a 32-bit document in that space: what a 32-bit
+ * TIFF or PSD of linear samples in it embeds.
+ */
+export function linearIccOf(space: RgbSpaceId): Uint8Array {
+  let made = linearIccs.get(space);
+  if (!made) {
+    const straight = { kind: 'gamma', gamma: 1 } as const;
+    const spec = RGB_SPACES[space];
+    made = writeIcc({
+      ...spec,
+      name: `${spec.name} (Linear RGB Profile)`,
+      shaper: {
+        primaries: spec.shaper?.primaries,
+        curves: [straight, straight, straight],
+      },
+    });
+    linearIccs.set(space, made);
+  }
+  return made;
+}
+
+/**
+ * sRGB's linear profile (`linearIccOf`): what a 32-bit TIFF or PSD of
  * linear samples embeds when the caller gives none.
  */
-export function linearSrgbIcc(): Uint8Array {
-  const straight = { kind: 'gamma', gamma: 1 } as const;
-  linearIcc ??= writeIcc({
-    ...RGB_SPACES.srgb,
-    name: 'sRGB IEC61966-2.1 (Linear RGB Profile)',
-    shaper: {
-      primaries: RGB_SPACES.srgb.shaper?.primaries,
-      curves: [straight, straight, straight],
-    },
-  });
-  return linearIcc;
-}
+export const linearSrgbIcc = (): Uint8Array => linearIccOf('srgb');

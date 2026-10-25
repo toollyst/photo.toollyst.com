@@ -1,3 +1,10 @@
+import {
+  decodePngFloat,
+  decodeTiffFloat,
+  densityOf,
+  linearIccOf,
+  spaceProfile,
+} from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import { callTool, expect, test } from '../fixtures';
@@ -23,6 +30,7 @@ const SETTINGS: Record<string, unknown> = {
   enlarge: null,
   ppi: null,
   colorSpace: null,
+  bits: null,
   sharpen: null,
   sharpenAmount: null,
   metadata: null,
@@ -46,7 +54,13 @@ type Made = {
   name: string;
   mimeType: string;
   bytes: Buffer;
-  files: { photoId: string; name: string; width: number; height: number }[];
+  files: {
+    photoId: string;
+    name: string;
+    width: number;
+    height: number;
+    note?: string;
+  }[];
 };
 
 /** export_photos as a tool: its file and what it says about it. */
@@ -300,6 +314,77 @@ test('photos come out in another color space, its profile in the file', async ({
   // sRGB stays as it was: no profile.
   const plain = await exportPhotos(page, { settings: { format: 'png' } });
   expect(plain.bytes.includes(Buffer.from('iCCP'))).toBe(false);
+});
+
+test('a TIFF in another color space keeps its bit depth, its profile and resolution in it', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 40, 30, '#ff0000', 'Red');
+  const adobe = spaceProfile('adobe-rgb')?.icc;
+  if (!adobe) throw new Error('no Adobe RGB profile');
+  for (const bits of [8, 16, 32] as const) {
+    const made = await exportPhotos(page, {
+      settings: { format: 'tiff', colorSpace: 'adobe-rgb', bits, ppi: 300 },
+    });
+    expect(made.mimeType).toBe('image/tiff');
+    const bytes = new Uint8Array(made.bytes);
+    const read = await decodeTiffFloat(bytes);
+    expect(read.bits).toBe(bits);
+    // At 32 bits, linear light in Adobe RGB's primaries.
+    expect(Buffer.from(read.profile ?? [])).toEqual(
+      Buffer.from(bits === 32 ? linearIccOf('adobe-rgb') : adobe),
+    );
+    expect(densityOf(bytes)).toBe(300);
+    // sRGB red is (219, 0, 0) in Adobe RGB's numbers.
+    const red = bits === 32 ? read.data[0] ** (256 / 563) : read.data[0];
+    expect(Math.abs(red * 255 - 219)).toBeLessThanOrEqual(3);
+    expect(read.data[1]).toBeLessThanOrEqual(0.01);
+  }
+});
+
+test('photos come out at a bit depth; a format holding fewer says so', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 40, 30, '#ff0000', 'Red');
+  const png = await exportPhotos(page, {
+    settings: { format: 'png', bits: 16 },
+  });
+  expect((await decodePngFloat(new Uint8Array(png.bytes))).bits).toBe(16);
+  expect(png.files[0].note).toBeUndefined();
+  const tiff = await exportPhotos(page, {
+    settings: { format: 'tiff', bits: 32 },
+  });
+  const float = await decodeTiffFloat(new Uint8Array(tiff.bytes));
+  expect(float).toMatchObject({ bits: 32, linear: true });
+  expect(float.data[0]).toBeCloseTo(1, 5);
+  // Asked for more than the format holds: its most, and said.
+  const wide = await exportPhotos(page, {
+    settings: { format: 'png', bits: 32 },
+  });
+  expect((await decodePngFloat(new Uint8Array(wide.bytes))).bits).toBe(16);
+  expect(wide.files[0].note).toContain(
+    'PNG holds at most 16 bits a sample, so the output is 16-bit.',
+  );
+  const jpeg = await exportPhotos(page, {
+    settings: { format: 'jpeg', bits: 16 },
+  });
+  expect(jpeg.mimeType).toBe('image/jpeg');
+  expect(jpeg.files[0].note).toContain(
+    'JPEG holds at most 8 bits a sample, so the output is 8-bit.',
+  );
+  // A preset keeps the depth.
+  await call(page, 'export_presets', {
+    action: 'save',
+    name: 'Deep print',
+    from: 'For print',
+    settings: { ...SETTINGS, bits: 16 },
+  });
+  const kept = await exportPhotos(page, { preset: 'deep print' });
+  expect(kept.mimeType).toBe('image/tiff');
+  expect((await decodeTiffFloat(new Uint8Array(kept.bytes))).bits).toBe(16);
+  expect(densityOf(new Uint8Array(kept.bytes))).toBe(300);
 });
 
 test('Export for Screens: every scale, and each artboard on its own', async ({

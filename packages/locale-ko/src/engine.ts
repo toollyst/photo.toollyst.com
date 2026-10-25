@@ -1561,6 +1561,9 @@ export const engine: Messages = {
   '8 bits': '8비트',
   '16 bits': '16비트',
   '32 bits': '32비트',
+  'Embedded profile': '포함할 프로파일',
+  'The RGB space the numbers are in, its profile embedded in a JPEG, PNG or TIFF (none for sRGB); a 32-bit TIFF holds its linear light. Convert to profile puts the numbers in it; Export’s color space sets both.':
+    '숫자가 속한 RGB 공간입니다. JPEG·PNG·TIFF에 그 프로파일을 넣습니다(sRGB는 넣지 않음). 32비트 TIFF는 그 공간의 선형 빛을 담습니다. 숫자는 프로파일로 변환이 바꾸고, 내보내기의 색 공간은 둘 다 정합니다.',
   Colors: '색 수',
   'At most 256 colors: smaller for flat art, logos and icons.':
     '최대 256색입니다. 단색 그림, 로고, 아이콘이 더 작아집니다.',

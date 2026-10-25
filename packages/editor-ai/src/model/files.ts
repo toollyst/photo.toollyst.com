@@ -72,8 +72,13 @@ export function filesDeps(
         failed: done.failed,
       };
     },
-    async saveFile(context, photoId, path, saveFor, format) {
-      const { blob, smaller } = await exportedFile(photoId, saveFor, format);
+    async saveFile(context, photoId, path, saveFor, format, bits) {
+      const { blob, smaller } = await exportedFile(
+        photoId,
+        saveFor,
+        format,
+        bits,
+      );
       const data = new Uint8Array(await blob.arrayBuffer());
       const written = await host.saveFile(context.caller.client.id, path, data);
       toast.add({

@@ -1348,8 +1348,10 @@ describe('files on the computer', () => {
               failed: [],
             };
           },
-          async saveFile(_context, photoId, path, saveFor, format) {
-            asked.push(`save ${photoId} ${path} ${saveFor} ${format}`);
+          async saveFile(_context, photoId, path, saveFor, format, bits) {
+            asked.push(
+              `save ${photoId} ${path} ${saveFor} ${format}${bits ? ` ${bits} bits` : ''}`,
+            );
             return { path, bytes: 10 };
           },
         }),
@@ -1381,6 +1383,21 @@ describe('files on the computer', () => {
       saveFor: 'original',
       format: 'svg',
     });
+    await client.callTool('save_file', {
+      photoId: null,
+      path: '~/out.tif',
+      saveFor: 'original',
+      format: null,
+      bits: 16,
+    });
+    const refusedBits = await client.callTool('save_file', {
+      photoId: null,
+      path: '~/out.tif',
+      saveFor: 'original',
+      format: null,
+      bits: 12,
+    });
+    expect(refusedBits.isError).toBe(true);
     const imported = await client.callTool('import_folder', {
       path: '~/Trip',
       subfolders: null,
@@ -1402,6 +1419,7 @@ describe('files on the computer', () => {
       'open /outside/b.jpg',
       'save beach.jpg ~/out.jpg small null',
       'save beach.jpg ~/out.svg original svg',
+      'save beach.jpg ~/out.tif original null 16 bits',
       'import ~/Trip true {"preset":"Warm","info":{"addKeywords":["trip"]}}',
     ]);
   });

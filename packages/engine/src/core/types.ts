@@ -335,4 +335,9 @@ export type OutputSettings = {
   dither?: boolean;
   /** Bits a sample (PNG 8–16, TIFF 8–32); `auto` (the source's) when not given. */
   depth?: 'auto' | 8 | 16 | 32;
+  /**
+   * The RGB space the numbers are in (an `RGB_SPACES` id), its profile
+   * embedded in a JPEG, PNG or TIFF; sRGB (no profile) when not given.
+   */
+  profile?: string;
 };

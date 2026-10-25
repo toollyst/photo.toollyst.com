@@ -1,8 +1,10 @@
 import { type DeepFile, deepFileOf, encodeDeepFile } from '../codecs/deep-file';
 import { floatsOfBytes } from '../codecs/float-picture';
 import { encodeGif } from '../codecs/gif';
+import { spaceProfile, withIcc } from '../codecs/icc-embed';
 import { encodePng8 } from '../codecs/png8';
 import { encodeTiff } from '../codecs/tiff';
+import type { RgbSpaceId } from '../color/profiles';
 import type { OutputSettings } from '../core/types';
 import { outputBitsOf, outputTypeOf } from '../layers/encode/spec';
 import { createCanvas } from './canvas';
@@ -53,25 +55,43 @@ function draw(
   return canvas;
 }
 
-/** How a palette file (GIF, PNG-8) is made: its colors and dithering. */
-type Indexing = Pick<OutputSettings, 'png8' | 'colors' | 'dither'>;
+/**
+ * How a file is made past its type: a palette file's (GIF, PNG-8) colors
+ * and dithering, and the space its numbers are in.
+ */
+type Making = Pick<OutputSettings, 'png8' | 'colors' | 'dither' | 'profile'>;
+
+/** A file's bytes with the profile of the space its numbers are in, where its type carries one. */
+async function tagged(blob: Blob, space: RgbSpaceId): Promise<Blob> {
+  const own = spaceProfile(space);
+  if (!own || (blob.type !== 'image/jpeg' && blob.type !== 'image/png')) {
+    return blob;
+  }
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return new Blob([withIcc(bytes, blob.type, own.icc, own.name)], {
+    type: blob.type,
+  });
+}
 
 /**
  * The canvas as a file: TIFF, GIF, PNG-8 and the 16- and 32-bit files
- * (`deep`) by our own writers, the rest as the browser encodes them.
+ * (`deep`) by our own writers, the rest as the browser encodes them; the
+ * profile of the space its numbers are in embedded where it is written
+ * (so a size limit counts it too).
  */
 async function toBlob(
   canvas: OffscreenCanvas,
   type: string,
   quality: number,
-  indexing: Indexing = {},
+  making: Making = {},
   deep: DeepFile | null = null,
 ): Promise<Blob> {
+  const space = (making.profile ?? 'srgb') as RgbSpaceId;
   const ours =
     deep ||
     type === 'image/tiff' ||
     type === 'image/gif' ||
-    (type === 'image/png' && indexing.png8);
+    (type === 'image/png' && making.png8);
   const context = ours ? canvas.getContext('2d') : null;
   if (context) {
     const { width, height } = canvas;
@@ -80,16 +100,16 @@ async function toBlob(
       // The 8-bit engine's bytes / 255 until the 32-bit engine hands its
       // floats over; deflated by the file workers, strips at once.
       const picture = { width, height, data: floatsOfBytes(data) };
-      const file = await encodeDeepFile(picture, deep, deflateOnFiles);
+      const file = await encodeDeepFile(picture, deep, deflateOnFiles, space);
       return new Blob([file as BlobPart], { type });
     }
     const palette = {
-      colors: indexing.colors ?? 256,
-      dither: indexing.dither ?? false,
+      colors: making.colors ?? 256,
+      dither: making.dither ?? false,
     };
     const file =
       type === 'image/tiff'
-        ? encodeTiff({ data, width, height })
+        ? encodeTiff({ data, width, height }, 72, spaceProfile(space)?.icc)
         : type === 'image/gif'
           ? encodeGif([{ data, width, height, delay: 0 }], {
               loop: 0,
@@ -97,9 +117,12 @@ async function toBlob(
             })
           : // The rows' one stream, deflated by a file worker.
             await encodePng8({ data, width, height }, palette, deflateOnFiles);
-    return new Blob([file as BlobPart], { type });
+    return tagged(new Blob([file as BlobPart], { type }), space);
   }
-  return canvas.convertToBlob({ type, quality: quality / 100 });
+  return tagged(
+    await canvas.convertToBlob({ type, quality: quality / 100 }),
+    space,
+  );
 }
 
 const kb = (bytes: number) => `${Math.ceil(bytes / 1000)} KB`;

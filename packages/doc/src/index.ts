@@ -298,6 +298,7 @@ export {
   DEFAULT_WATERMARK,
   EXPORT_MIME,
   EXPORT_PRESETS,
+  type ExportBits,
   type ExportFit,
   type ExportFormat,
   type ExportMetadata,

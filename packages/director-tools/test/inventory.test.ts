@@ -788,6 +788,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Lightroom’s Export at 8, 16 or 32 bits a sample, kept by presets',
+    tool: 'export_photos',
+    names: ['bits'],
+  },
+  {
     what: 'Illustrator’s Make Pattern: a swatch of artwork, tiled grid, brick or hex; or a picture',
     tool: 'swatches',
     names: [
@@ -1182,6 +1187,12 @@ const CAPABILITIES: {
     what: 'save the finished file on the computer',
     tool: 'save_file',
     names: ['path', '"svg"', '"pdf"', '"project"', '"psd"'],
+    desktop: true,
+  },
+  {
+    what: 'save the finished image on the computer at 8, 16 or 32 bits',
+    tool: 'save_file',
+    names: ['bits'],
     desktop: true,
   },
 ];

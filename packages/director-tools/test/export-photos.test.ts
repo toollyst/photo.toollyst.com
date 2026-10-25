@@ -18,6 +18,7 @@ const NONE = {
   enlarge: null,
   ppi: null,
   colorSpace: null,
+  bits: null,
   sharpen: null,
   sharpenAmount: null,
   metadata: null,
@@ -81,6 +82,55 @@ describe('export with settings', () => {
     const [file] = data.files;
     expect(file).toMatchObject({ width: 16384, height: 12288 });
     expect(file.note).toContain('Asked 30000 × 22500 px');
+  });
+
+  test('at a bit depth, kept by a preset', async () => {
+    const window = createMemoryWindow(['a.jpg']);
+    const { call, attempt } = await connectAgent(window, 'propose');
+    await call('export_photos', {
+      photoIds: null,
+      preset: 'for print',
+      settings: { ...NONE, bits: 16 },
+      save: null,
+    });
+    expect(window.exportedWith[0].settings).toMatchObject({
+      format: 'tiff',
+      bits: 16,
+    });
+    // Not given: the preset's, Auto.
+    await call('export_photos', {
+      photoIds: null,
+      preset: null,
+      settings: NONE,
+      save: null,
+    });
+    expect(window.exportedWith[1].settings.bits).toBe('auto');
+    // Only the depths the output layer has.
+    const odd = await attempt('export_photos', {
+      photoIds: null,
+      preset: null,
+      settings: { ...NONE, bits: 12 },
+      save: null,
+    });
+    expect(odd.result.isError).toBe(true);
+    const saved = await call('export_presets', {
+      action: 'save',
+      name: 'Deep TIFF',
+      from: 'For print',
+      settings: { ...NONE, bits: 32 },
+    });
+    expect(
+      saved.data.presets.find(
+        (preset: { name: string }) => preset.name === 'Deep TIFF',
+      ).settings,
+    ).toMatchObject({ format: 'tiff', bits: 32 });
+    await call('export_photos', {
+      photoIds: null,
+      preset: 'deep tiff',
+      settings: null,
+      save: null,
+    });
+    expect(window.exportedWith[2].settings.bits).toBe(32);
   });
 
   test('an unknown preset or photo is refused, saying what there is', async () => {
