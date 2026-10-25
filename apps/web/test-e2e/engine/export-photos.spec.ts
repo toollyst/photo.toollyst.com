@@ -200,6 +200,59 @@ test('a picture watermark is another open photo, in its corner, its shape kept',
   expect(near(shot.pixels[3], RED, 2)).toBe(true);
 });
 
+test('a preset keeps its picture watermark’s logo: the photo closed, it still marks', async ({
+  page,
+}) => {
+  await start(page);
+  const photo = await newCanvas(page, 400, 400, '#ff0000', 'Card');
+  const logo = await newCanvas(page, 200, 100, '#00ff00', 'Logo');
+  const saved = await call(page, 'export_presets', {
+    action: 'save',
+    name: 'Signed',
+    from: null,
+    settings: {
+      ...SETTINGS,
+      format: 'png',
+      watermark: {
+        ...WATERMARK,
+        picture: logo,
+        size: 50,
+        inset: 0,
+        anchor: 'top-left',
+        opacity: 100,
+      },
+    },
+  });
+  const signed = (
+    saved.presets as {
+      name: string;
+      settings: { watermark: Record<string, unknown> };
+    }[]
+  ).find((preset) => preset.name === 'Signed');
+  // The kept logo, not the photo's id.
+  expect(signed?.settings.watermark).toMatchObject({
+    picture: null,
+    logo: { width: 200, height: 100 },
+  });
+
+  await call(page, 'close_photo', { photoId: logo });
+  const made = await exportPhotos(page, {
+    photoIds: [photo],
+    preset: 'Signed',
+  });
+  const shot = await picture(page, made.bytes, 'image/png', [
+    [0.1, 0.1],
+    [0.4, 0.2],
+    [0.1, 0.4],
+    [0.9, 0.9],
+  ]);
+  // 200 × 100 of the 400 × 400 photo, at the top left, as when it was open.
+  expect(near(shot.pixels[0], GREEN, 2)).toBe(true);
+  expect(near(shot.pixels[1], GREEN, 2)).toBe(true);
+  expect(near(shot.pixels[2], RED, 2)).toBe(true);
+  expect(near(shot.pixels[3], RED, 2)).toBe(true);
+});
+
 test('what the person wrote goes in as asked; a preset kept and used', async ({
   page,
 }) => {
