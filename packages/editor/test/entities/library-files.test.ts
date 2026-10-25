@@ -1,3 +1,4 @@
+import type { Collection } from '@photo/doc';
 import type { FileStore, Platform } from '@photo/platform';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -34,28 +35,29 @@ const LISTS = [
   {
     file: 'library/collections.json',
     load: work.loadCollections,
-    save: () => work.saveCollections([]),
+    save: () => work.changeKeptCollections(() => []),
     reset: () => work.useCollectionsStore.setState({ collections: null }),
     empty: [],
   },
   {
     file: 'library/stacks.json',
     load: work.loadStacks,
-    save: () => work.saveStacks([]),
+    save: () => work.changeKeptStacks(() => []),
     reset: () => work.useStacksStore.setState({ stacks: null }),
     empty: [],
   },
   {
     file: 'library/keywords.json',
     load: work.loadKeywordList,
-    save: () => work.saveKeywordList([]),
+    save: () => work.changeKeptKeywordList(() => []),
     reset: () => work.useKeywordListStore.setState({ list: null }),
     empty: [],
   },
   {
     file: 'library/people.json',
     load: work.loadPeople,
-    save: () => work.savePeople({ people: [], faces: {}, scanned: {} }),
+    save: () =>
+      work.changeKeptPeople(() => ({ people: [], faces: {}, scanned: {} })),
     reset: () => work.usePeopleStore.setState({ people: null }),
     empty: undefined,
   },
@@ -97,4 +99,61 @@ describe('library files (RT-73)', () => {
       expect(made.files.get(list.file)).toBe(kept);
     });
   }
+});
+
+describe('two changes of a library list at once (RT-171)', () => {
+  beforeEach(() => {
+    registerPlatform({ files: memoryFiles().store } as unknown as Platform);
+    for (const list of LISTS) list.reset();
+  });
+
+  const collection = (id: string): Collection => ({ id, name: id, works: [] });
+
+  it('keeps both, each from what the other kept, before and after the file is read', async () => {
+    await Promise.all([
+      work.changeKeptCollections((now) => [...now, collection('a')]),
+      work.changeKeptCollections((now) => [...now, collection('b')]),
+    ]);
+    await Promise.all([
+      work.changeKeptCollections((now) => [...now, collection('c')]),
+      work.changeKeptCollections((now) => [...now, collection('d')]),
+    ]);
+    expect((await work.loadCollections()).map((each) => each.id)).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+    ]);
+    // A change that fails keeps nothing and lets the next one go on.
+    await expect(
+      work.changeKeptCollections(() => {
+        throw new Error('no');
+      }),
+    ).rejects.toThrow('no');
+    expect(await work.changeKeptCollections(() => null)).toBeNull();
+    expect(await work.loadCollections()).toHaveLength(4);
+  });
+
+  it('keeps two stacks and two names made at once', async () => {
+    await Promise.all([
+      work.changeKeptStacks((now) => [
+        ...now,
+        { id: 's1', works: ['w1', 'w2'], expanded: false },
+      ]),
+      work.changeKeptStacks((now) => [
+        ...now,
+        { id: 's2', works: ['w3', 'w4'], expanded: false },
+      ]),
+      work.changeKeptKeywordList((now) => [...now, { name: 'dog' }]),
+      work.changeKeptKeywordList((now) => [...now, { name: 'cat' }]),
+    ]);
+    expect((await work.loadStacks()).map((each) => each.id)).toEqual([
+      's1',
+      's2',
+    ]);
+    expect((await work.loadKeywordList()).map((each) => each.name)).toEqual([
+      'dog',
+      'cat',
+    ]);
+  });
 });

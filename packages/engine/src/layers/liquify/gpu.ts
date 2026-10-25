@@ -1,11 +1,11 @@
-import { KEEP, remappedPicture } from '../../render/gpu/remap';
+import { fieldRemappedPicture } from '../../render/gpu/field';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { fieldMap, liquifyField } from '../../render/liquify';
+import { liquifyField } from '../../render/liquify';
 import type { liquify } from './spec';
 
 /*
- * Worker only. Liquify on the GPU (`render.ts`): the strokes' field read
- * as `displacePixels` reads it (`fieldMap`), the picture through it in
+ * Worker only. Liquify on the GPU (`render.ts`): the strokes' field, read
+ * as `displacePixels` reads it (`field.ts`), the picture through it in
  * floats.
  */
 
@@ -17,10 +17,5 @@ export const gpuLiquify: GpuRenderer<typeof liquify.props> = (
   const { width, height } = input;
   const field = liquifyField(props.strokes, width, height);
   if (!field) return input;
-  return remappedPicture(
-    device,
-    input,
-    fieldMap(field, width, height, KEEP),
-    'hold',
-  );
+  return fieldRemappedPicture(device, input, field);
 };

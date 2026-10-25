@@ -481,46 +481,52 @@ export function libraryTools(
         })
         .describe('The action and what it needs.'),
       run: async ({ action, collectionId, name, workIds, filter }, context) => {
-        const collections = await deps.collections(context);
-        let next: Collection[] | null;
         let id = collectionId;
-        if (action === 'create') {
-          if (!name) throw new Error('create takes a name.');
-          const made = addCollection(
-            collections,
-            name,
-            filter ? { smart: filterOf(filter) } : { works: workIds ?? [] },
-          );
-          next = made.collections;
-          id = made.id;
-        } else {
-          const collection = collectionOf(collections, collectionId);
-          if (action === 'rename') {
-            if (!name) throw new Error('rename takes a name.');
-            next = renameCollection(collections, collection.id, name);
-          } else if (action === 'remove') {
-            next = removeCollection(collections, collection.id);
-          } else if (action === 'set_filter') {
-            if (!filter) throw new Error('set_filter takes a filter.');
-            next = setSmartFilter(collections, collection.id, filterOf(filter));
-            if (!next) throw new Error(`${collection.name} isn’t smart.`);
-          } else {
-            if (!workIds?.length) throw new Error(`${action} takes workIds.`);
-            next = collectWorks(
+        const next = await deps.changeCollections(context, (collections) => {
+          let changed: Collection[] | null;
+          if (action === 'create') {
+            if (!name) throw new Error('create takes a name.');
+            const made = addCollection(
               collections,
-              collection.id,
-              workIds,
-              action === 'take_out',
+              name,
+              filter ? { smart: filterOf(filter) } : { works: workIds ?? [] },
             );
-            if (!next) {
-              throw new Error(
-                `${collection.name} is smart: its filter decides what is in it.`,
+            changed = made.collections;
+            id = made.id;
+          } else {
+            const collection = collectionOf(collections, collectionId);
+            if (action === 'rename') {
+              if (!name) throw new Error('rename takes a name.');
+              changed = renameCollection(collections, collection.id, name);
+            } else if (action === 'remove') {
+              changed = removeCollection(collections, collection.id);
+            } else if (action === 'set_filter') {
+              if (!filter) throw new Error('set_filter takes a filter.');
+              changed = setSmartFilter(
+                collections,
+                collection.id,
+                filterOf(filter),
               );
+              if (!changed) throw new Error(`${collection.name} isn’t smart.`);
+            } else {
+              if (!workIds?.length) throw new Error(`${action} takes workIds.`);
+              changed = collectWorks(
+                collections,
+                collection.id,
+                workIds,
+                action === 'take_out',
+              );
+              if (!changed) {
+                throw new Error(
+                  `${collection.name} is smart: its filter decides what is in it.`,
+                );
+              }
             }
           }
-        }
+          if (!changed) throw new Error('Nothing to do.');
+          return changed;
+        });
         if (!next) throw new Error('Nothing to do.');
-        await deps.saveCollections(context, next);
         const now = next.find((each) => each.id === id);
         return jsonResult(
           now

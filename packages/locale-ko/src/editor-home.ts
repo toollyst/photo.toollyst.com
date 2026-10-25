@@ -101,6 +101,10 @@ export const editorHome: Messages = {
   'this photo': '이 사진',
   'Quit anyway': '그냥 끝내기',
   'Close anyway': '그냥 닫기',
+  'One more photo would lose something too.':
+    '다른 사진 한 장도 잃는 것이 있습니다.',
+  '{count} more photos would lose something too.':
+    '다른 사진 {count}장도 잃는 것이 있습니다.',
 
   // New canvas (features/new-canvas).
   'Any size': '원하는 크기',

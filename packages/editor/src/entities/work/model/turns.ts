@@ -16,3 +16,23 @@ export function inWorkTurn<T>(id: string, run: () => Promise<T>): Promise<T> {
   });
   return next;
 }
+
+/**
+ * A change of a list kept in one file (the collections, the stacks, the
+ * Keyword List, the people), in that file's turn: it reads what the change
+ * before it kept, so two changes at once both stay (RT-171). `change`
+ * returns the list to keep, or null for nothing to change; that is
+ * returned.
+ */
+export const keptChange =
+  <T>(
+    file: string,
+    load: () => Promise<T>,
+    save: (value: T) => Promise<void>,
+  ) =>
+  (change: (now: T) => T | null): Promise<T | null> =>
+    inWorkTurn(`list:${file}`, async () => {
+      const next = change(await load());
+      if (next !== null) await save(next);
+      return next;
+    });

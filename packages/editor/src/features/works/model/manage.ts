@@ -3,16 +3,14 @@ import { toast } from '@photo/ui/components/toast';
 
 import { usePhotoStore } from '../../../entities/photo';
 import {
+  changeKeptCollections,
+  changeKeptStacks,
   dropWork,
   listWorkRecords,
-  loadCollections,
-  loadStacks,
   loadWorks,
   readWorkRecordOf,
   removeAllWorkFiles,
   removeWorkFiles,
-  saveCollections,
-  saveStacks,
   setWorksSetting,
   useWorksStore,
   workRefs,
@@ -50,23 +48,21 @@ export async function forgetWork(id: string): Promise<boolean> {
 
 /**
  * Forgotten works leave the collections and the stack they were in;
- * whether they did. Throws when the device can't read them.
+ * whether they did.
  */
 async function leaveCollections(ids: string[]): Promise<boolean> {
   let saved = true;
   const failed = () => {
     saved = false;
   };
-  const collections = await loadCollections();
-  const next = withoutWorks(collections, ids);
-  if (next.some((each, i) => each !== collections[i])) {
-    await saveCollections(next).catch(failed);
-  }
-  const stacks = await loadStacks();
-  const left = leaveStacks(stacks, ids);
-  if (JSON.stringify(left) !== JSON.stringify(stacks)) {
-    await saveStacks(left).catch(failed);
-  }
+  await changeKeptCollections((collections) => {
+    const next = withoutWorks(collections, ids);
+    return next.some((each, i) => each !== collections[i]) ? next : null;
+  }).catch(failed);
+  await changeKeptStacks((stacks) => {
+    const left = leaveStacks(stacks, ids);
+    return JSON.stringify(left) !== JSON.stringify(stacks) ? left : null;
+  }).catch(failed);
   return saved;
 }
 

@@ -799,12 +799,16 @@ export function createMemoryWindow(
         : null;
     },
     collections: async () => window.collections_,
-    async saveCollections(_context, collections) {
-      window.collections_ = collections;
+    async changeCollections(_context, change) {
+      const next = change(window.collections_);
+      if (next) window.collections_ = next;
+      return next;
     },
     stacks: async () => window.stacks_,
-    async saveStacks(_context, stacks) {
-      window.stacks_ = stacks;
+    async changeStacks(_context, change) {
+      const next = change(window.stacks_);
+      if (next) window.stacks_ = next;
+      return next;
     },
     metadataPresets: () => structuredClone(window.metadataPresets_),
     keepMetadataPresets(_context, presets) {
@@ -833,8 +837,10 @@ export function createMemoryWindow(
       return next;
     },
     peopleIndex: async () => window.people_,
-    async savePeopleIndex(_context, people) {
-      window.people_ = people;
+    async changePeopleIndex(_context, change) {
+      const next = change(window.people_);
+      if (next) window.people_ = next;
+      return next;
     },
     async scanPeople(_context, ids, again) {
       const scanned: string[] = [];

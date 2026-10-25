@@ -5,10 +5,11 @@ import { translate } from '../../../shared/i18n';
 
 import { readWorkKeywords, writeWorkKeywords } from '../lib/repository';
 import { tellSetAside } from './set-aside';
+import { keptChange } from './turns';
 
 /**
  * The Keyword List, as kept on this device: null until read. Changed only
- * through `saveKeywordList`, so the list and the file agree.
+ * through `changeKeptKeywordList`, so the list and the file agree.
  */
 export const useKeywordListStore = create<{ list: KeywordEntry[] | null }>()(
   () => ({ list: null }),
@@ -26,7 +27,14 @@ export async function loadKeywordList(): Promise<KeywordEntry[]> {
 }
 
 /** Keeps the Keyword List as it now is. */
-export async function saveKeywordList(list: KeywordEntry[]) {
+async function saveKeywordList(list: KeywordEntry[]) {
   useKeywordListStore.setState({ list });
   await writeWorkKeywords(list);
 }
+
+/** Changes the keywords in their turn, from what was kept last (`keptChange`). */
+export const changeKeptKeywordList = keptChange(
+  'keywords',
+  loadKeywordList,
+  saveKeywordList,
+);

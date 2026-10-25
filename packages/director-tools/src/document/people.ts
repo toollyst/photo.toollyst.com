@@ -140,46 +140,50 @@ export function peopleTools(deps: Library): Tool[] {
             ...peopleOut(await deps.peopleIndex(context)),
           });
         }
-        const index = await deps.peopleIndex(context);
         const refs: FaceRef[] = (faces ?? []).map((face) => ({
           work: face.workId,
           face: face.faceId,
         }));
         const person = personIds?.[0] ?? '';
-        let next: PeopleIndex | null = null;
         let named: { personId: string; name: string } | null = null;
-        switch (action) {
-          case 'name': {
-            const done = nameFaces(index, refs, name ?? '');
-            if (done) {
-              next = done.index;
-              named = { personId: done.person.id, name: done.person.name };
+        const next = await deps.changePeopleIndex(context, (now) => {
+          let changed: PeopleIndex | null = null;
+          switch (action) {
+            case 'name': {
+              const done = nameFaces(now, refs, name ?? '');
+              if (done) {
+                changed = done.index;
+                named = { personId: done.person.id, name: done.person.name };
+              }
+              break;
             }
-            break;
+            case 'unname':
+              changed = unnameFaces(now, refs);
+              break;
+            case 'remove':
+              changed = removeFaces(now, refs);
+              break;
+            case 'rename':
+              changed = renamePerson(now, person, name ?? '');
+              break;
+            case 'merge':
+              changed = mergePeople(now, personIds?.slice(1) ?? [], person);
+              break;
+            case 'forget':
+              changed = removePerson(now, person);
+              break;
           }
-          case 'unname':
-            next = unnameFaces(index, refs);
-            break;
-          case 'remove':
-            next = removeFaces(index, refs);
-            break;
-          case 'rename':
-            next = renamePerson(index, person, name ?? '');
-            break;
-          case 'merge':
-            next = mergePeople(index, personIds?.slice(1) ?? [], person);
-            break;
-          case 'forget':
-            next = removePerson(index, person);
-            break;
-        }
-        if (!next) {
-          throw new Error(
-            `Nothing to ${action}: give faces (workId and faceId from "list" or "photo"), a name, or personIds that are there.`,
-          );
-        }
-        await deps.savePeopleIndex(context, next);
-        return jsonResult({ ...(named ?? {}), ...peopleOut(next) });
+          if (!changed) {
+            throw new Error(
+              `Nothing to ${action}: give faces (workId and faceId from "list" or "photo"), a name, or personIds that are there.`,
+            );
+          }
+          return changed;
+        });
+        return jsonResult({
+          ...(named ?? {}),
+          ...peopleOut(next ?? (await deps.peopleIndex(context))),
+        });
       },
     }),
   ];

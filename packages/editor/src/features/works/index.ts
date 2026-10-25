@@ -14,6 +14,7 @@ export {
   setLibraryKeyword,
 } from './model/keywords';
 export {
+  changePhotoCollections,
   changePhotoInfo,
   collectionPhotos,
   collectPhotos,
@@ -22,7 +23,6 @@ export {
   findPhotos,
   flagPhotos,
   geotagPhotos,
-  keepCollections,
   type LibraryPhoto,
   labelPhotos,
   libraryPhotos,
@@ -48,9 +48,9 @@ export {
   saveMetadataPreset,
 } from './model/metadata-presets';
 export {
+  changePhotoPeople,
   findPeopleInPhotos,
   forgetPerson,
-  keepPeople,
   mergePeoplePersons,
   nameFacesAs,
   peopleByPhoto,
@@ -63,8 +63,8 @@ export { useWorkSaving } from './model/save-state';
 export { editWorks, syncWorkSettings } from './model/settings';
 export {
   autoStackPhotos,
+  changePhotoStacks,
   expandPhotoStack,
-  keepStacks,
   moveToStackTop,
   photoStacks,
   removeFromStack,
