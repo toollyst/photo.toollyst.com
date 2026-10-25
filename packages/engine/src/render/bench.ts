@@ -51,6 +51,7 @@ import {
   GEOMETRY_GIVEN,
   GEOMETRY_PICTURES,
 } from './bench-exact-geometry';
+import { exactMerges, parityMerge } from './bench-merge';
 import {
   parityBlendIf,
   parityDecontaminate,
@@ -158,6 +159,7 @@ const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
   },
   collage: { photos: [OTHER_PHOTO] },
   displace: { photos: [OTHER_PHOTO] },
+  stack: { photos: [OTHER_PHOTO] },
   lut: { lut: { name: 'Mix', asset: BENCH_LUT.id } },
   ...GEOMETRY_GIVEN,
 };
@@ -830,6 +832,8 @@ const parityComposites = (width: number, height: number) =>
   parityComposite(width, height, COMPOSITE_LAYERS);
 const parityRetouches = (width: number, height: number) =>
   parityRetouch(width, height, COMPOSITE_LAYERS);
+const parityMerges = (width: number, height: number) =>
+  parityMerge(width, height, COMPOSITE_LAYERS);
 
 /** `benchProps` with `given` over them, as the layer reads them. */
 function propsWith(kind: string, given: Record<string, unknown>) {
@@ -851,9 +855,10 @@ function propsWith(kind: string, given: Record<string, unknown>) {
  * `displace n`, the move by the map the GPU made): at the bench's 257 % a
  * level of the map moves a pixel 2.6 px, so a float's rounding in the map
  * is a level at a hard edge of the picture, and the map is held on its
- * own instead. The layers that put one picture with another and the
- * retouching layers that copy are measured by `bench-composite.ts` and
- * `bench-retouch.ts` (`exactComposites`, `exactRetouches`).
+ * own instead. The layers that put one picture with another, the
+ * retouching layers that copy and the layers that merge shots are
+ * measured by `bench-composite.ts`, `bench-retouch.ts` and
+ * `bench-merge.ts` (`exactComposites`, `exactRetouches`, `exactMerges`).
  */
 async function exactLayers(
   width: number,
@@ -1016,6 +1021,8 @@ async function exactLayers(
   Object.assign(out, await exactComposites(width, height, COMPOSITE_LAYERS));
   // And the retouching layers that copy, with real strokes and areas.
   Object.assign(out, await exactRetouches(width, height, COMPOSITE_LAYERS));
+  // And the layers that merge shots.
+  Object.assign(out, await exactMerges(width, height, COMPOSITE_LAYERS));
   return out;
 }
 
@@ -1609,6 +1616,7 @@ const PARTS: Record<
   'color-view': parityColorView,
   composite: parityComposites,
   retouch: parityRetouches,
+  merge: parityMerges,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */

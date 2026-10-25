@@ -55,12 +55,14 @@ const OLD_IS_WRONG: Record<string, string> = {
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
   match: "counts colors on a copy the canvas's smoothing samples",
   patch: 'heals clipped to bytes, feathers by the 8-bit blur, fills on bytes',
+  panorama: "sizes shots of another height by the canvas's smoothing",
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
   'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
   presence: 'rounds and clips the dehazed picture before texture and clarity',
   resize: "scales by the canvas's own smoothing; rounds before keeping details",
   sharpen: 'sharpens from a blur of a shrunk copy past 4 px, rounded to bytes',
   sketch: 'dodges by a byte-rounded gray and a blur of a shrunk copy',
+  stack: "sizes shots of another size by the canvas's own smoothing",
   tone: 'judges areas on a 256 px copy, gains rounded to 256 levels',
   transform: "tilts by the canvas's own smoothing, not bicubic",
 };
@@ -566,6 +568,46 @@ test('the GPU engine retouches with real strokes and areas (G3)', async ({
       expect.soft(value, what).toBeGreaterThan(0);
     } else {
       expect.soft(Number.isNaN(value), what).toBe(false);
+    }
+  }
+});
+
+test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('merge', 512, 384),
+  );
+  // Merge photos (HDR, focus, median, mean, lighten) and Panorama (blended,
+  // cut sharp and cropped, boundary warp, filled edges), this photo with
+  // another shot of it. Shots of the same size are held to a level of the
+  // 8-bit step; a smaller shot the 8-bit engine sizes by the canvas's own
+  // smoothing, not bicubic, so there it is only reported (`8-bit sized …`,
+  // `OLD_IS_WRONG`; its exact check is in `exact-layers`). The shots past
+  // 0–1 again: no NaN, light past white kept, and the GPU against the same
+  // solvers in floats.
+  console.log(JSON.stringify(apart));
+  for (const kind of ['stack', 'panorama']) {
+    expect(
+      Object.keys(apart).filter((key) =>
+        new RegExp(`^8-bit ${kind} \\d+$`).test(key),
+      ).length,
+      kind,
+    ).toBeGreaterThan(2);
+  }
+  for (const [what, value] of Object.entries(apart)) {
+    if (what.startsWith('8-bit sized ')) {
+      expect.soft(Number.isNaN(value), what).toBe(false);
+    } else if (what.startsWith('8-bit ')) {
+      expect.soft(value, what).toBeLessThanOrEqual(1);
+    } else if (what.endsWith(' nonfinite')) {
+      expect.soft(value, what).toBe(0);
+    } else if (what.endsWith(' most')) {
+      expect.soft(value, what).toBeGreaterThan(255);
+    } else if (what.startsWith('exact bright ')) {
+      expect.soft(value, what).toBeLessThanOrEqual(255 / 4096);
     }
   }
 });
