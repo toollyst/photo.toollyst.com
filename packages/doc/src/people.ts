@@ -35,16 +35,14 @@ export const NO_PEOPLE: PeopleIndex = { people: [], faces: {}, scanned: {} };
 /** A face, by its photo and its id there. */
 export type FaceRef = { work: string; face: string };
 
-export const MAX_PERSON_NAME = 80;
-
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-const cleanName = (name: string) =>
-  name.replace(/\s+/g, ' ').trim().slice(0, MAX_PERSON_NAME);
+/** A person's name, as long as given (Lightroom has no limit; RT-139, was 80). */
+const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim();
 
 function readBox(raw: unknown): FaceBox | null {
   if (!isObject(raw)) return null;

@@ -67,11 +67,20 @@ type Base<T> = {
 export type NumberProp = Base<number> & {
   type: 'number';
   min: number;
+  /** The most it keeps; `Infinity`: no most (`sliderMax` then ends the slider). */
   max: number;
   step?: number;
   unit?: string;
   /** Pairs the number input with a slider. */
   slider?: boolean;
+  /**
+   * Where the slider ends when the value goes further (`max`): a typed
+   * value past it is kept, as Photoshop's fields take more than their
+   * sliders show.
+   */
+  sliderMax?: number;
+  /** Where the slider starts when the value goes further down (`min`). */
+  sliderMin?: number;
   /**
    * A length in % of a side of the picture the layer draws on (the shorter,
    * the longer, or the width), so it keeps its pixels when the canvas
@@ -612,8 +621,6 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
 /** The largest artboard side and how far one may sit from the canvas, in pixels. */
 export const MAX_ARTBOARD_SIDE = 16384;
-/** How long an artboard's name may be. */
-export const MAX_ARTBOARD_NAME = 60;
 
 function normalizeArtboard(value: unknown, index: number): Artboard | null {
   if (!isRect(value)) return null;
@@ -626,7 +633,7 @@ function normalizeArtboard(value: unknown, index: number): Artboard | null {
   return {
     name:
       typeof name === 'string' && name.trim()
-        ? name.trim().slice(0, MAX_ARTBOARD_NAME)
+        ? name.trim()
         : `Artboard ${index + 1}`,
     x: place(x),
     y: place(y),
@@ -696,7 +703,7 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       const { name, asset } = ((typeof value === 'object' && value) ||
         {}) as Record<string, unknown>;
       return typeof asset === 'string' && asset && ASSET_ID.test(asset)
-        ? { name: typeof name === 'string' ? name.slice(0, 120) : '', asset }
+        ? { name: typeof name === 'string' ? name : '', asset }
         : spec.default;
     }
     case 'stops':

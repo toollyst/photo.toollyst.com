@@ -158,7 +158,7 @@ export function addCountGroup(
   const id = crypto.randomUUID();
   const group: CountGroup = {
     id,
-    name: given.name?.trim().slice(0, 80) || `Count Group ${counts.length + 1}`,
+    name: given.name?.trim() || `Count Group ${counts.length + 1}`,
     color: given.color ?? COUNT_COLORS[counts.length % COUNT_COLORS.length],
     visible: true,
     marker: 4,
@@ -277,9 +277,7 @@ export function changeCountGroup(
         each === target
           ? {
               ...each,
-              ...(change.name?.trim()
-                ? { name: change.name.trim().slice(0, 80) }
-                : {}),
+              ...(change.name?.trim() ? { name: change.name.trim() } : {}),
               ...(change.color ? { color: change.color } : {}),
               ...(change.visible === undefined
                 ? {}

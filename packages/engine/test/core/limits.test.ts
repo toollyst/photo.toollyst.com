@@ -14,12 +14,15 @@ import {
   normalizeSymbols,
   normalizeValue,
   normalizeWarp,
+  prop,
   warpCells,
 } from '../../src';
 import { normalizeAreaShape } from '../../src/core/area';
+import { transformArea } from '../../src/core/area-transform';
 import { meshTriangles } from '../../src/core/gradient-mesh';
 import { parseGraphData } from '../../src/core/graph-data';
 import { patternTiles, scatterCopies } from '../../src/core/path-brushes';
+import { repeatMaps } from '../../src/core/repeat';
 import { normalizeStroke } from '../../src/core/stroke';
 import { MAX_DURATION, normalizeTracks } from '../../src/core/timeline';
 import { normalizeWidthPoints } from '../../src/core/variable-stroke';
@@ -336,5 +339,172 @@ describe('what is pasted as text', () => {
     });
     const shape = area?.parts[0].shape as { colors?: string[] };
     expect(shape.colors).toEqual(colors);
+  });
+});
+
+describe('names as long as given (no limit; were cut at 60 and 120, RT-139)', () => {
+  const name = `A ${'very '.repeat(100)}long name`;
+
+  it('an artboard and a LUT keep theirs', () => {
+    const boards = getLayerSpec('artboards')?.props.boards;
+    const lut = getLayerSpec('lut')?.props.lut;
+    if (!boards || !lut) throw new Error('no artboards or LUT');
+    const [board] = normalizeValue(boards, [
+      { name, x: 0, y: 0, width: 100, height: 100 },
+    ]) as { name: string }[];
+    expect(board.name).toBe(name);
+    expect(normalizeValue(lut, { name, asset: 'a1' })).toEqual({
+      name,
+      asset: 'a1',
+    });
+  });
+});
+
+describe('value ranges at least Photoshop’s and Illustrator’s (RT-139)', () => {
+  const spec = (kind: string, prop: string) => {
+    const found = getLayerSpec(kind)?.props[prop];
+    if (!found) throw new Error(`no ${kind}.${prop}`);
+    return found;
+  };
+
+  it('sets a text’s size from 0.001% of the shorter side with no most (was 1–40%)', () => {
+    // Photoshop 0.01–1296 pt, Illustrator 0.1–1296 pt: at any resolution,
+    // so against the picture neither has an end.
+    const size = spec('text', 'size');
+    expect(normalizeValue(size, 0.001)).toBe(0.001);
+    expect(normalizeValue(size, 2_000)).toBe(2_000);
+    // The slider still runs where it did; a typed value goes past it.
+    expect(size.type === 'number' && [size.sliderMin, size.sliderMax]).toEqual([
+      1, 40,
+    ]);
+    const tracking = spec('text', 'letterSpacing');
+    expect(
+      tracking.type === 'number' && [tracking.sliderMin, tracking.sliderMax],
+    ).toEqual([-10, 60]);
+  });
+
+  it('sets a graph’s, a dimension’s and a run’s type at any size, tracking −100–1000% (were 1–15%, 0.5–20%, 10–1000%, −10–60%)', () => {
+    // Photoshop's and Illustrator's tracking is −1000–10,000 thousandths
+    // of an em.
+    expect(normalizeValue(spec('graph', 'fontSize'), 0.001)).toBe(0.001);
+    expect(normalizeValue(spec('graph', 'fontSize'), 500)).toBe(500);
+    expect(normalizeValue(spec('dimension', 'fontSize'), 500)).toBe(500);
+    const tracking = spec('text', 'letterSpacing');
+    expect(normalizeValue(tracking, -100)).toBe(-100);
+    expect(normalizeValue(tracking, 1_000)).toBe(1_000);
+    expect(normalizeValue(tracking, 2_000)).toBe(1_000);
+    const [run] = normalizeRuns([
+      { start: 0, end: 1, scale: 0.01, letterSpacing: 1_000 },
+    ]);
+    expect([run.scale, run.letterSpacing]).toEqual([0.01, 1_000]);
+    const [large] = normalizeRuns([{ start: 0, end: 1, scale: 50_000 }]);
+    expect(large.scale).toBe(50_000);
+  });
+
+  it('repeats in a grid of any rows and columns (was 50 × 50)', () => {
+    expect(normalizeValue(spec('repeat', 'rows'), 200)).toBe(200);
+    expect(normalizeValue(spec('repeat', 'columns'), 120)).toBe(120);
+    expect(
+      repeatMaps(
+        {
+          mode: 'grid',
+          count: 8,
+          x: 50,
+          y: 50,
+          turn: true,
+          columns: 120,
+          rows: 200,
+          gapX: 0,
+          gapY: 0,
+          stagger: 'none',
+          axis: 90,
+        },
+        { width: 1000, height: 1000 },
+        { x: 0, y: 0, width: 10, height: 10 },
+      ),
+    ).toHaveLength(24_000);
+  });
+
+  it('makes any number of Transform effect copies (was 50)', () => {
+    const [effect] = normalizeEffects([{ type: 'transform', copies: 500 }]);
+    expect((effect as { copies: number }).copies).toBe(500);
+  });
+
+  it('slants a box and a selection to 89.99°, never to 90 (were 80 and 85)', () => {
+    const box = { x: 0, y: 0, width: 0.5, height: 0.5, rotation: 0 };
+    const placement = prop.transform({ label: 'Placement', default: box });
+    expect(normalizeValue(placement, { ...box, skewX: 89.99 })).toEqual({
+      ...box,
+      skewX: 89.99,
+    });
+    expect(normalizeValue(placement, { ...box, skewY: -120 })).toEqual({
+      ...box,
+      skewY: -89.99,
+    });
+    const area = normalizeArea({
+      parts: [
+        {
+          op: 'add',
+          shape: {
+            kind: 'rect',
+            rect: { x: 0, y: 0, width: 0.5, height: 0.5 },
+          },
+        },
+      ],
+    });
+    if (!area) throw new Error('no area');
+    const frame = { width: 100, height: 100 };
+    expect(transformArea(area, { skewX: 89.9 }, frame)).not.toBeNull();
+    expect(transformArea(area, { skewX: 90 }, frame)).toBeNull();
+  });
+
+  it('keeps a selection softened inside another at any depth (was 8)', () => {
+    let area = normalizeArea({
+      parts: [
+        {
+          op: 'add',
+          shape: { kind: 'rect', rect: { x: 0, y: 0, width: 1, height: 1 } },
+        },
+      ],
+      feather: 1,
+    });
+    for (let i = 0; i < 40; i++) {
+      area = normalizeArea({
+        parts: [
+          { op: 'add', shape: { kind: 'area', area } },
+          {
+            op: 'add',
+            shape: {
+              kind: 'rect',
+              rect: { x: i / 100, y: 0, width: 0.01, height: 0.01 },
+            },
+          },
+        ],
+        feather: 1,
+      });
+    }
+    let depth = 0;
+    let at = area;
+    while (at?.parts[0].shape.kind === 'area') {
+      at = at.parts[0].shape.area;
+      depth++;
+    }
+    expect(depth).toBe(40);
+  });
+
+  it('keeps a moved selection’s map whole, past 10^4 (a steep slant, scaled)', () => {
+    const inner = normalizeArea({
+      parts: [
+        {
+          op: 'add',
+          shape: { kind: 'rect', rect: { x: 0, y: 0, width: 1, height: 1 } },
+        },
+      ],
+    });
+    const matrix = [10, 0, 57_290, 10, 0, 0];
+    const area = normalizeArea({
+      parts: [{ op: 'add', shape: { kind: 'moved', area: inner, matrix } }],
+    });
+    expect(area?.parts[0].shape).toMatchObject({ kind: 'moved', matrix });
   });
 });

@@ -66,10 +66,8 @@ export type SavedSnapshot = Omit<Snapshot, 'layers'> & {
   layers?: SavedDocument;
 };
 
-export const MAX_SNAPSHOT_NAME = 80;
-
-const nameOf = (name: string) =>
-  name.replace(/\s+/g, ' ').trim().slice(0, MAX_SNAPSHOT_NAME) || 'Snapshot';
+/** A snapshot's name, as long as given (Lightroom has no limit; RT-139, was 80). */
+const nameOf = (name: string) => name.replace(/\s+/g, ' ').trim() || 'Snapshot';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

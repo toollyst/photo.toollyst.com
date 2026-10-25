@@ -1,7 +1,6 @@
 export {
   actionFromHistory,
   changeAction,
-  MAX_ACTION_NAME,
   playOnPhoto,
   removeAction,
   savedAction,

@@ -256,19 +256,21 @@ export function copySteps(from: PhotoDocument, name: string): Edit {
   };
 }
 
-/** Names a group, e.g. a layer. Typing in a row merges into one undo. */
+/**
+ * Names a group, e.g. a layer, as long as given (Photoshop has no limit;
+ * RT-139, was 80). Typing in a row merges into one undo.
+ */
 export function renameGroup(
   photo: PhotoDocument,
   groupId: string,
   name: string,
 ): Edit | null {
   const group = photo.groups[groupId];
-  const clean = name.slice(0, 80);
-  if (!group || group.name === clean) return null;
+  if (!group || group.name === name) return null;
   return {
     label: `Rename ${group.name}`,
     steps: photo.steps,
-    groups: { ...photo.groups, [groupId]: { ...group, name: clean } },
+    groups: { ...photo.groups, [groupId]: { ...group, name } },
     selection: photo.selection,
     key: `name:${groupId}`,
     result: undefined,

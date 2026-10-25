@@ -142,6 +142,15 @@ describe('actions kept on the device (RT-156)', () => {
     expect(await removeAction(second?.id ?? '')).toBe(false);
   });
 
+  it('keeps a name as long as given, made or renamed (RT-139; was 80)', async () => {
+    withPhoto([brushed(3)]);
+    const long = `An ${'action with a long name '.repeat(20)}`.trim();
+    const made = await actionFromHistory('p', 1, long);
+    expect(made?.name).toBe(long);
+    const renamed = await changeAction(made?.id ?? '', { name: `${long}!` });
+    expect((await savedAction(renamed?.id ?? ''))?.name).toBe(`${long}!`);
+  });
+
   it('says why it could not keep one, and keeps the recording to stop again', async () => {
     withPhoto([]);
     expect(startRecording('p', 'Look')).toBe(true);

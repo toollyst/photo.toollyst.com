@@ -5,6 +5,7 @@
 import { type ToolContext, tool } from '@photo/director-mcp';
 import {
   DEFAULT_PRINT,
+  LEAST_TYPE_SIZE,
   normalizePrintSettings,
   PRINT_TEMPLATES,
   type PrintSettings,
@@ -46,7 +47,11 @@ const Words = z
       .describe(
         'Words, or a template: {name} {n} {title} {caption} {date} {taken} {camera}',
       ),
-    size: z.number().min(4).max(144).nullable().describe('Points; null: 9.'),
+    size: z
+      .number()
+      .min(LEAST_TYPE_SIZE)
+      .nullable()
+      .describe('Points; null: 9.'),
     color: z.string().nullable().describe('#rrggbb; null: black.'),
     ...typeStyle,
   })
@@ -82,8 +87,8 @@ const Settings = z
       .enum(['grid', 'cells'])
       .nullable()
       .describe('grid: rows × columns; cells: the cells given.'),
-    rows: z.number().int().min(1).max(20).nullable(),
-    columns: z.number().int().min(1).max(20).nullable(),
+    rows: z.number().int().min(1).nullable(),
+    columns: z.number().int().min(1).nullable(),
     spacing: z
       .object({ x: z.number().min(0), y: z.number().min(0) })
       .nullable()
@@ -120,7 +125,7 @@ const Settings = z
     plate: z
       .object({
         text: z.string().describe('Words, or a template as captions have.'),
-        size: z.number().min(4).max(144).nullable().describe('Points.'),
+        size: z.number().min(LEAST_TYPE_SIZE).nullable().describe('Points.'),
         color: z.string().nullable().describe('#rrggbb.'),
         ...typeStyle,
         anchor: z

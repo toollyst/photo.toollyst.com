@@ -165,13 +165,18 @@ export const text = defineLayer({
       hint: "The font's own italics; slanted when it has none.",
       default: false,
     }),
+    // Photoshop takes 0.01–1296 pt, Illustrator 0.1–1296 pt, at any
+    // resolution: against the picture, no end either way (RT-139). The
+    // least draws 3 px on a 300,000 px side.
     size: prop.number({
       of: 'short',
       label: 'Size',
       hint: 'A share of the shorter side of the image.',
       default: 8,
-      min: 1,
-      max: 40,
+      min: 0.001,
+      max: Number.POSITIVE_INFINITY,
+      sliderMin: 1,
+      sliderMax: 40,
       step: 0.5,
       unit: '%',
       slider: true,
@@ -395,12 +400,16 @@ export const text = defineLayer({
       unit: '×',
       slider: true,
     }),
+    // Photoshop's and Illustrator's tracking: −1000–10,000 thousandths of
+    // an em (RT-139; was −10–60). The slider runs −10–60 as it did.
     letterSpacing: prop.number({
       label: 'Letter spacing',
       hint: 'Room between letters, as a share of the font size.',
       default: 0,
-      min: -10,
-      max: 60,
+      min: -100,
+      max: 1000,
+      sliderMin: -10,
+      sliderMax: 60,
       step: 1,
       unit: '%',
       slider: true,

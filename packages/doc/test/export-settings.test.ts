@@ -343,12 +343,12 @@ describe('Export for Screens', () => {
     const settings = normalizeExportSettings({
       screens: [
         { scale: 2, suffix: '@2x', format: 'webp' },
-        { scale: 99, suffix: 5, format: 'gif' },
+        { scale: 2_000, suffix: 5, format: 'gif' },
       ],
     });
     expect(settings.screens).toEqual([
       { scale: 2, suffix: '@2x', format: 'webp' },
-      { scale: 10, suffix: '', format: 'png' },
+      { scale: 1_000, suffix: '', format: 'png' },
     ]);
     expect(normalizeExportSettings({ screens: [] }).screens).toBeNull();
   });

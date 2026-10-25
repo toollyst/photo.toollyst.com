@@ -38,9 +38,6 @@ export type DevelopPreset = {
 
 const ADJUST = 'layer:adjust';
 
-/** The longest a preset's name may be. */
-export const MAX_DEVELOP_PRESET_NAME = 60;
-
 const isPart = (part: unknown): part is SyncPart =>
   (PRESET_PARTS as readonly unknown[]).includes(part);
 
@@ -56,7 +53,7 @@ export function developPresetOf(
     group,
   }: { name: string; parts?: readonly SyncPart[]; group?: string },
 ): DevelopPreset | null {
-  const clean = name.trim().slice(0, MAX_DEVELOP_PRESET_NAME);
+  const clean = name.trim();
   const chosen = (parts ?? PRESET_PARTS).filter(isPart);
   if (!clean || !chosen.length) return null;
   const wanted = new Set<SyncPart>(chosen);
@@ -95,7 +92,7 @@ export function readDevelopPreset(kept: unknown): DevelopPreset | null {
   const chosen = PRESET_PARTS.filter((part) => parts.includes(part));
   if (!chosen.length) return null;
   return {
-    name: name.trim().slice(0, MAX_DEVELOP_PRESET_NAME),
+    name: name.trim(),
     ...(typeof group === 'string' && group.trim()
       ? { group: group.trim() }
       : {}),

@@ -89,10 +89,16 @@ function NumberSlider({
   return (
     <Slider
       aria-label={t(spec.label)}
-      // One value in an array: the slider draws a thumb per value.
-      value={[value]}
-      min={spec.min}
-      max={spec.max}
+      // One value in an array: the slider draws a thumb per value. A typed
+      // value past the slider's ends keeps it at the end.
+      value={[
+        Math.max(
+          spec.sliderMin ?? spec.min,
+          Math.min(value, spec.sliderMax ?? spec.max),
+        ),
+      ]}
+      min={spec.sliderMin ?? spec.min}
+      max={spec.sliderMax ?? spec.max}
       step={spec.step ?? 1}
       onValueChange={(next) => onChange(Array.isArray(next) ? next[0] : next)}
       className="col-span-2"

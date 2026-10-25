@@ -208,7 +208,6 @@ export {
   applyDevelopPreset,
   type DevelopPreset,
   developPresetOf,
-  MAX_DEVELOP_PRESET_NAME,
   PRESET_PARTS,
   readDevelopPreset,
 } from './develop-presets';
@@ -317,6 +316,8 @@ export {
   exportSize,
   exportSizing,
   exportSteps,
+  LEAST_SCREEN_SCALE,
+  MOST_SCREEN_SCALE,
   type NameFacts,
   normalizeExportSettings,
   SCREEN_SCALE_SETS,
@@ -551,7 +552,6 @@ export {
   isSmart,
   type LibraryItem,
   MAX_CAPTION,
-  MAX_COLLECTION_NAME,
   MAX_RATING,
   MAX_TEXT,
   matchesFilter,
@@ -649,7 +649,6 @@ export {
   straightenAlong,
 } from './measure';
 export {
-  MAX_METADATA_PRESET_NAME,
   type MetadataPreset,
   presetChange,
   readMetadataPreset,
@@ -718,7 +717,6 @@ export {
   type FaceBox,
   type FaceRef,
   keepWorks,
-  MAX_PERSON_NAME,
   mergePeople,
   NO_PEOPLE,
   nameFaces,
@@ -753,6 +751,9 @@ export { photosRead, retargetPhotos, retargetStep } from './photo-refs';
 export { placePath, turnedPlacement } from './place';
 export {
   DEFAULT_PRINT,
+  LEAST_TRACKING,
+  LEAST_TYPE_SIZE,
+  MOST_TRACKING,
   normalizePrintSettings,
   PRINT_TEMPLATES,
   type PrintCell,
@@ -923,7 +924,6 @@ export {
 } from './slideshow';
 export {
   type LayersChange,
-  MAX_SNAPSHOT_NAME,
   mapSnapshotSteps,
   nextSnapshotName,
   readSnapshots,

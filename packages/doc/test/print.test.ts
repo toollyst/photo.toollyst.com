@@ -256,14 +256,14 @@ describe('printPages', () => {
 describe('normalizePrintSettings', () => {
   it('keeps numbers in range and falls back on what it can’t read', () => {
     const made = normalizePrintSettings({
-      rows: 99,
+      rows: 0,
       ppi: 5,
       fit: 'stretch',
       caption: { text: '   ' },
       border: { width: 3 },
       plate: { text: 'Me', anchor: 'nowhere' },
     });
-    expect(made.rows).toBe(20);
+    expect(made.rows).toBe(1);
     expect(made.ppi).toBe(36);
     expect(made.fit).toBe('fit');
     expect(made.caption).toBeNull();

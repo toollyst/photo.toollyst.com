@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addCountGroup,
   addDataSet,
   addGuides,
   addSlice,
@@ -12,10 +13,12 @@ import {
   DEFAULT_WEB_GALLERY,
   dataSetOf,
   defineVariable,
+  developPresetOf,
   type GalleryPhoto,
   importDataSets,
   keywordPath,
   normalizeBookSettings,
+  normalizeExportSettings,
   normalizePrintSettings,
   normalizeSlideshowSettings,
   normalizeWebGallerySettings,
@@ -23,10 +26,15 @@ import {
   type PrintPhoto,
   printPages,
   readActions,
+  readCollections,
+  readDevelopPreset,
   readKeywordList,
   readLibrary,
+  readMetadataPreset,
+  readPeople,
   readTrack,
   recordCommands,
+  renameGroup,
   saveToLibrary,
   selectArea,
   setKeyword,
@@ -35,6 +43,7 @@ import {
   slicesFromGuides,
   slicesOf,
   slideshowSlides,
+  takeSnapshot,
   uniqueKeywords,
   webGalleryPages,
 } from '../src';
@@ -335,6 +344,111 @@ describe('a selection (no limit; was 40 parts, then nested and, eight deep, drop
       true,
     );
   }, 120_000);
+});
+
+describe('ranges at least Lightroom’s, Photoshop’s and Illustrator’s (RT-139)', () => {
+  it('prints a grid of any rows and columns (was 20 × 20)', () => {
+    const grid = normalizePrintSettings({
+      rows: 40,
+      columns: 30,
+      margins: { top: 0, right: 0, bottom: 0, left: 0 },
+      spacing: { x: 0, y: 0 },
+    });
+    expect([grid.rows, grid.columns]).toEqual([40, 30]);
+    const [page] = printPages(grid, printPhotos(1_200));
+    expect(page.slots).toHaveLength(1_200);
+  });
+
+  it('lays a web gallery out in any number of columns (was 1–10)', () => {
+    const gallery = normalizeWebGallerySettings({ columns: 24 });
+    expect(gallery.columns).toBe(24);
+  });
+
+  it('exports for screens at 0.01× to 1000×, as far as the size in % goes (was 0.1–10)', () => {
+    const settings = normalizeExportSettings({
+      screens: [
+        { scale: 0.01, suffix: '@tiny', format: 'png' },
+        { scale: 1000, suffix: '@1000x', format: 'png' },
+      ],
+    });
+    expect(settings.screens?.map((each) => each.scale)).toEqual([0.01, 1000]);
+  });
+
+  it('sets type from Photoshop’s 0.01 pt with no most, tracking −100–1000% (were 4–144 and 4–400 pt, 0.5–30%, 1–40%, −10–60%)', () => {
+    const print = normalizePrintSettings({
+      caption: { text: '{name}', size: 2_000, tracking: 1_000 },
+      plate: { text: 'Studio', size: 0.01, tracking: -100 },
+    });
+    expect([print.caption?.size, print.caption?.tracking]).toEqual([
+      2_000, 1_000,
+    ]);
+    expect([print.plate?.size, print.plate?.tracking]).toEqual([0.01, -100]);
+    const book = normalizeBookSettings({
+      texts: [{ page: 1, text: 'Words', size: 0.01 }],
+      cover: { title: 'Title', size: 2_000 },
+    });
+    expect([book.texts[0].size, book.cover?.size]).toEqual([0.01, 2_000]);
+    const slideshow = normalizeSlideshowSettings({
+      texts: [
+        { text: 'small', size: 0.001 },
+        { text: 'large', size: 200 },
+      ],
+    });
+    expect(slideshow.texts.map((text) => text.size)).toEqual([0.001, 200]);
+    const watermark = normalizeExportSettings({
+      watermark: { text: '©', size: 80 },
+    }).watermark;
+    expect(watermark?.size).toBe(80);
+    // A picture is as wide as the photo at most: past it, nothing more shows.
+    expect(
+      normalizeExportSettings({ watermark: { picture: 'logo', size: 150 } })
+        .watermark?.size,
+    ).toBe(100);
+  });
+});
+
+describe('names as long as given (Photoshop, Illustrator, Lightroom: no limit; were cut at 60 and 80 in silence, RT-139)', () => {
+  const name = `A ${'very '.repeat(100)}long name`;
+
+  it('a layer, a slice, a variable, a data set and a count group keep theirs', () => {
+    const text = layered(EMPTY, 'layer:text');
+    const layerId =
+      text.photo.steps.find((step) => step.id === text.id)?.groupId ?? '';
+    const renamed = renameGroup(text.photo, layerId, name);
+    expect(renamed?.groups?.[layerId].name).toBe(name);
+    const sliced = after(
+      EMPTY,
+      addSlice(EMPTY, { box: { x: 0, y: 0, width: 10, height: 10 }, name }),
+    );
+    expect(slicesOf(sliced)[0].name).toBe(name);
+    let photo = after(
+      text.photo,
+      defineVariable(text.photo, { layer: text.id, kind: 'text', name }),
+    );
+    expect(photo.variables?.list?.[0].name).toBe(name);
+    photo = after(photo, addDataSet(photo, { name }));
+    expect(dataSetOf(photo, name)?.name).toBe(name);
+    const counted = after(EMPTY, addCountGroup(EMPTY, { name }));
+    expect(counted.layout?.counts?.at(-1)?.name).toBe(name);
+  });
+
+  it('a snapshot, a person, a collection and the presets keep theirs', () => {
+    expect(takeSnapshot([], EMPTY, name, 1, 's1')[0].name).toBe(name);
+    const people = readPeople({
+      people: [{ id: 'p1', name }],
+      faces: {},
+    });
+    expect(people.people[0]?.name).toBe(name);
+    expect(readCollections([{ id: 'c1', name, works: [] }])[0].name).toBe(name);
+    expect(readMetadataPreset({ name, change: { rating: 3 } })?.name).toBe(
+      name,
+    );
+    const preset = developPresetOf(EMPTY, { name, parts: ['tone'] });
+    expect(preset?.name).toBe(name);
+    expect(readDevelopPreset(JSON.parse(JSON.stringify(preset)))?.name).toBe(
+      name,
+    );
+  });
 });
 
 describe('words and turns as Lightroom keeps them (no limit; were cut in silence, RT-152)', () => {

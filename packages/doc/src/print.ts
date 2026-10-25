@@ -217,6 +217,18 @@ const color = (value: unknown, fallback: string) =>
     ? value.toLowerCase()
     : fallback;
 
+/**
+ * Tracking, % of the size: Photoshop's and Illustrator's −1000–10,000
+ * thousandths of an em (RT-139; was −10–60).
+ */
+export const LEAST_TRACKING = -100;
+export const MOST_TRACKING = 1000;
+/**
+ * The smallest type, in points: Photoshop's 0.01 (Illustrator's is 0.1).
+ * Type has no most (Photoshop's 1296 pt is short of a 100-inch page).
+ */
+export const LEAST_TYPE_SIZE = 0.01;
+
 /** A type style as given on top of `base`: what neither says is left out. */
 export function typeStyleOf(
   value: Record<string, unknown>,
@@ -233,7 +245,7 @@ export function typeStyleOf(
   const italic = typeof value.italic === 'boolean' ? value.italic : base.italic;
   const tracking =
     typeof value.tracking === 'number' && Number.isFinite(value.tracking)
-      ? Math.min(60, Math.max(-10, value.tracking))
+      ? Math.min(MOST_TRACKING, Math.max(LEAST_TRACKING, value.tracking))
       : base.tracking;
   return {
     ...(font !== undefined ? { font } : {}),
@@ -256,7 +268,7 @@ export function textOf(
   return {
     ...typeStyleOf(value, from),
     text,
-    size: num(value.size, from.size, 4, 144),
+    size: num(value.size, from.size, LEAST_TYPE_SIZE, Number.POSITIVE_INFINITY),
     color: color(value.color, from.color),
   };
 }
@@ -297,8 +309,12 @@ export function normalizePrintSettings(
       left: length(margins.left, base.margins.left),
     },
     layout: oneOf(['grid', 'cells'] as const, given.layout, base.layout),
-    rows: Math.round(num(given.rows, base.rows, 1, 20)),
-    columns: Math.round(num(given.columns, base.columns, 1, 20)),
+    // Any rows and columns (RT-139; was 20 × 20): Lightroom's cells are
+    // "as many as you want"; past what the page holds there are none.
+    rows: Math.round(num(given.rows, base.rows, 1, Number.POSITIVE_INFINITY)),
+    columns: Math.round(
+      num(given.columns, base.columns, 1, Number.POSITIVE_INFINITY),
+    ),
     spacing: {
       x: length(spacing.x, base.spacing.x),
       y: length(spacing.y, base.spacing.y),

@@ -207,8 +207,11 @@ export const graph = defineLayer({
       label: 'Text size',
       hint: 'A share of the graph’s shorter side.',
       default: 4,
-      min: 1,
-      max: 15,
+      // Any size, as type (RT-139; was 1–15); the slider runs 1–15.
+      min: 0.001,
+      max: Number.POSITIVE_INFINITY,
+      sliderMin: 1,
+      sliderMax: 15,
       step: 0.5,
       unit: '%',
       slider: true,

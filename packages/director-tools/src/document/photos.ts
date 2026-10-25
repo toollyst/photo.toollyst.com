@@ -249,7 +249,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
       input: z
         .object({
           photoId: PhotoId,
-          name: z.string().min(1).max(120).describe('The new name.'),
+          name: z.string().min(1).describe('The new name.'),
         })
         .describe('Which photo, and its name.'),
       run: async ({ photoId, name }, context) => {

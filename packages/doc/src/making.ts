@@ -34,10 +34,6 @@ export type SavedMaking = Omit<Making, 'steps'> & {
   steps: (Omit<MakingStep, 'document'> & { document: SavedDocument })[];
 };
 
-/** The longest texts kept, so a damaged or hostile file stays small. */
-const MAX_TEXT = 400;
-const MAX_STEPS = 200;
-
 export const savedMaking = (making: Making): SavedMaking => ({
   ...making,
   steps: making.steps.map((step) => ({
@@ -49,20 +45,20 @@ export const savedMaking = (making: Making): SavedMaking => ({
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** A text as it was written, whole (RT-139; was cut at 400 letters). */
 const text = (value: unknown) =>
-  typeof value === 'string' && value.trim()
-    ? value.trim().slice(0, MAX_TEXT)
-    : undefined;
+  typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
 /**
- * Reads a kept making, each document of this version. Returns null
- * for anything that isn't one: a sample without it still opens.
+ * Reads a kept making, each document of this version, every step of it
+ * (RT-139; past 200 they went without a word). Returns null for anything
+ * that isn't one: a sample without it still opens.
  */
 export function readMaking(kept: unknown): Making | null {
   if (!isObject(kept) || (kept.by !== 'ai' && kept.by !== 'hand')) return null;
   if (!Array.isArray(kept.steps)) return null;
   const steps: MakingStep[] = [];
-  for (const raw of kept.steps.slice(0, MAX_STEPS)) {
+  for (const raw of kept.steps) {
     if (!isObject(raw)) return null;
     const label = text(raw.label);
     if (!label) return null;

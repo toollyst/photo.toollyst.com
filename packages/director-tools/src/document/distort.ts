@@ -22,6 +22,7 @@ import {
 } from '@photo/doc';
 import {
   LIQUIFY_MODES,
+  MAX_SKEW,
   materialize,
   PERSPECTIVE_PLANES,
   type Stroke,
@@ -70,7 +71,7 @@ export function distortTools(deps: Editing): Tool[] {
             .nullable()
             .describe('Mirror them as one.'),
           skew: z
-            .array(z.number().min(-80).max(80))
+            .array(z.number().min(-MAX_SKEW).max(MAX_SKEW))
             .length(2)
             .nullable()
             .describe('Slant each, [x°, y°]; [0, 0] is none.'),

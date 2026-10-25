@@ -109,10 +109,7 @@ export function defineVariable(
   const id = crypto.randomUUID();
   const variable: DocumentVariable = {
     id,
-    name: freeName(
-      list,
-      given.name?.trim().slice(0, 80) || `variable${list.length + 1}`,
-    ),
+    name: freeName(list, given.name?.trim() || `variable${list.length + 1}`),
     kind: given.kind,
     layer: given.layer,
   };
@@ -134,7 +131,7 @@ export function renameVariable(
 ): Edit<true> | null {
   const list = listOf(photo);
   const variable = variableOf(photo, id);
-  const wanted = name.trim().slice(0, 80);
+  const wanted = name.trim();
   if (!variable || !wanted || wanted === variable.name) return null;
   const others = list.filter((each) => each.id !== variable.id);
   const next = { ...variable, name: freeName(others, wanted) };
@@ -246,10 +243,7 @@ export function addDataSet(
   const id = crypto.randomUUID();
   const set: DataSet = {
     id,
-    name: freeName(
-      sets,
-      given.name?.trim().slice(0, 80) || `Data Set ${sets.length + 1}`,
-    ),
+    name: freeName(sets, given.name?.trim() || `Data Set ${sets.length + 1}`),
     values: { ...now, ...valuesOf(photo, given.values ?? {}).values },
   };
   return {
@@ -271,7 +265,7 @@ export function changeDataSet(
   const set = dataSetOf(photo, id);
   if (!set) return null;
   const sets = setsOf(photo);
-  const wanted = change.name?.trim().slice(0, 80);
+  const wanted = change.name?.trim();
   const next: DataSet = {
     ...set,
     ...(wanted && wanted !== set.name

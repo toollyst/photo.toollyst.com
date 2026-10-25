@@ -37,7 +37,7 @@ export function measureTools(deps: Editing): Tool[] {
         group: z.string().nullable(),
         points: z.array(Point).nullable(),
         number: z.number().int().min(1).nullable(),
-        name: z.string().max(80).nullable(),
+        name: z.string().nullable(),
         color: z.string().nullable(),
         visible: z.boolean().nullable(),
         marker: z.number().nullable(),

@@ -141,6 +141,13 @@ describe('zip', () => {
 });
 
 describe('project files', () => {
+  it('keep a photo’s name as long as it is (RT-139; was cut at 120)', async () => {
+    noStreams();
+    const name = `${'a long name '.repeat(30)}.jpg`;
+    const read = await unpackProject(await packProject({ ...project(), name }));
+    expect(read.name).toBe(name);
+  });
+
   it('give back the photo, every layer and the pixels its layers draw', async () => {
     // Saved and opened with no Deflate on the window.
     noStreams();

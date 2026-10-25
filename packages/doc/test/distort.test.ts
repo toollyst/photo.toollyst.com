@@ -90,7 +90,7 @@ describe('skewSteps', () => {
     const slanted = after(photo, skewSteps(photo, [id], { x: 20 }));
     expect(boxOf(slanted, id)).toEqual({ ...box(0.3), skewX: 20 });
     const both = after(slanted, skewSteps(slanted, [id], { y: -100 }));
-    expect(boxOf(both, id)).toMatchObject({ skewX: 20, skewY: -80 });
+    expect(boxOf(both, id)).toMatchObject({ skewX: 20, skewY: -89.99 });
     const plain = after(both, skewSteps(both, [id], { x: 0, y: 0 }));
     expect(boxOf(plain, id)).toEqual(box(0.3));
     expect(skewSteps(plain, [id], { x: 0 })).toBeNull();

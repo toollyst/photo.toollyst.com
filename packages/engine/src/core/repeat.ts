@@ -37,13 +37,6 @@ export type RepeatSettings = {
   axis: number;
 };
 
-/**
- * The most copies drawn at once: every copy the settings can ask for (a
- * 50 × 50 grid; around a circle, 100, Illustrator's most), so none is
- * ever left out (was 400, which cut a grid past 20 × 20).
- */
-export const MAX_COPIES = 50 * 50;
-
 /** The artwork's box, in pixels. */
 export type Box = { x: number; y: number; width: number; height: number };
 
@@ -70,7 +63,9 @@ export function repeatMaps(
     return [IDENTITY_AFFINE, flip];
   }
   if (settings.mode === 'radial') {
-    const count = Math.max(1, Math.min(MAX_COPIES, Math.round(settings.count)));
+    // Every copy asked for: around a circle up to 100 (Illustrator's most,
+    // the prop's), in a grid as many rows and columns as asked (RT-139).
+    const count = Math.max(1, Math.round(settings.count));
     const middle: [number, number] = [
       box.x + box.width / 2,
       box.y + box.height / 2,
@@ -87,10 +82,7 @@ export function repeatMaps(
   const stepX = box.width + settings.gapX * unit;
   const stepY = box.height + settings.gapY * unit;
   const columns = Math.max(1, Math.round(settings.columns));
-  const rows = Math.max(
-    1,
-    Math.min(Math.round(settings.rows), Math.floor(MAX_COPIES / columns)),
-  );
+  const rows = Math.max(1, Math.round(settings.rows));
   const maps: Affine[] = [];
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {

@@ -244,8 +244,6 @@ export const isVectorArea = (area: Area): boolean =>
       : VECTOR_AREA_KINDS.includes(shape.kind),
   );
 
-/** Earlier selections inside each other, at most. */
-const MAX_AREA_DEPTH = 8;
 export const MAX_AREA_FEATHER = 50;
 export const DEFAULT_TOLERANCE = 32;
 /** The most Modify's changes move an edge, in % of the shorter side. */
@@ -264,11 +262,12 @@ const isRect = (value: unknown): value is Rect =>
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 64;
 
-/** A stored or given shape, made valid; null when it can't be. */
-export function normalizeAreaShape(
-  value: unknown,
-  depth = 0,
-): AreaShape | null {
+/**
+ * A stored or given shape, made valid; null when it can't be. Selections
+ * kept inside it are kept at any depth (RT-139; was 8, past which the
+ * oldest went without a word).
+ */
+export function normalizeAreaShape(value: unknown): AreaShape | null {
   if (typeof value !== 'object' || value === null) return null;
   const raw = value as Record<string, unknown>;
   const sampled = {
@@ -415,13 +414,11 @@ export function normalizeAreaShape(
         : { kind: 'paint', strokes };
     }
     case 'area': {
-      if (depth >= MAX_AREA_DEPTH) return null;
-      const area = normalizeArea(raw.area, depth + 1);
+      const area = normalizeArea(raw.area);
       return area ? { kind: 'area', area } : null;
     }
     case 'moved': {
-      if (depth >= MAX_AREA_DEPTH) return null;
-      const area = normalizeArea(raw.area, depth + 1);
+      const area = normalizeArea(raw.area);
       const matrix = raw.matrix;
       if (
         !area ||
@@ -431,13 +428,14 @@ export function normalizeAreaShape(
       ) {
         return null;
       }
-      const kept = matrix.map((n) => clamp(n, -1e4, 1e4)) as Affine;
+      // Kept as it is (a slant near 90° on a 10× scale reaches past 10^4;
+      // RT-139): any map that can be undone.
+      const kept = matrix as Affine;
       return invertAffine(kept) ? { kind: 'moved', area, matrix: kept } : null;
     }
     case 'calc': {
-      if (depth >= MAX_AREA_DEPTH) return null;
-      const source = normalizeArea(raw.source, depth + 1);
-      const onto = normalizeArea(raw.onto, depth + 1);
+      const source = normalizeArea(raw.source);
+      const onto = normalizeArea(raw.onto);
       if (!source || !onto) return null;
       const opacity = Number(raw.opacity);
       return {
@@ -625,7 +623,7 @@ export function areaUsesModel(area: Area | null | undefined): boolean {
 }
 
 /** A stored or given area, made valid: null when nothing in it is. */
-export function normalizeArea(value: unknown, depth = 0): Area | null {
+export function normalizeArea(value: unknown): Area | null {
   if (typeof value !== 'object' || value === null) return null;
   const { parts, feather, invert, modify } = value as Record<string, unknown>;
   if (!Array.isArray(parts)) return null;
@@ -633,7 +631,7 @@ export function normalizeArea(value: unknown, depth = 0): Area | null {
   for (const part of parts) {
     if (typeof part !== 'object' || part === null) continue;
     const { op, shape } = part as Record<string, unknown>;
-    const normal = normalizeAreaShape(shape, depth);
+    const normal = normalizeAreaShape(shape);
     if (!normal) continue;
     kept.push({
       op: AREA_OPS.includes(op as AreaOp) ? (op as AreaOp) : 'add',

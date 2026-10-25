@@ -73,39 +73,34 @@ function mostsOf(schema: Node, at: string, found: string[]) {
   return found;
 }
 
+/** What `schema` finds wrong with `value` at the keys `at` matches. */
+const wrongAt = (schema: z.ZodType, value: unknown, at: RegExp) => {
+  const parsed = schema.safeParse(value);
+  if (parsed.success) return [];
+  return parsed.error.issues
+    .filter((issue) => issue.path.some((key) => at.test(String(key))))
+    .map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+};
+
 const json = (schema: z.ZodType) =>
   z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Node;
 
 /**
  * The mosts that stay: each the editor's own, so a longer one would be
- * cut there without a word. Names and words the document trims (`doc`,
- * the editor's store), the transfer of a .cube file (as of an image), and
- * an element's values from the engine's own specs (layers below).
+ * cut there without a word. Words the document trims (`doc`'s export
+ * settings), and an element's values from the engine's own specs (layers
+ * below). Names have none (RT-139: a layer's, an action's, a preset's, a
+ * photo's … were 60, 80 and 120).
  */
 const KEPT = [
-  'actions.name: 80 letters', // editor MAX_ACTION_NAME
-  'artboards.name: 60 letters', // engine MAX_ARTBOARD_NAME
   'artboards.rect: 4 items', // [width, height] or [x, y, width, height]
-  'collection.filter.people[]: 80 letters', // doc MAX_PERSON_NAME
-  'collection.name: 80 letters', // doc MAX_COLLECTION_NAME
-  'copy_to_all_photos.preset.name: 60 letters', // doc MAX_DEVELOP_PRESET_NAME
-  'count.name: 80 letters', // doc measure: a count group's name
   'export_photos.settings.names: 200 letters', // doc export-settings
   'export_photos.settings.screens[].suffix: 40 letters',
   'export_photos.settings.watermark.text: 120 letters',
-  'export_presets.name: 60 letters', // editor MAX_PRESET_NAME
   'export_presets.settings.names: 200 letters', // doc export-settings
   'export_presets.settings.screens[].suffix: 40 letters',
   'export_presets.settings.watermark.text: 120 letters',
-  'layer.name: 80 letters', // doc renameGroup
-  'list_recent.filter.people[]: 80 letters', // doc MAX_PERSON_NAME
-  'metadata_presets.name: 60 letters', // doc MAX_METADATA_PRESET_NAME
-  'people.name: 80 letters', // doc MAX_PERSON_NAME
-  'rename_photo.name: 120 letters', // editor store renamePhoto
-  'slices.name: 80 letters', // doc slices
   'slices.scales[].suffix: 40 letters',
-  'snapshots.name: 80 letters', // doc MAX_SNAPSHOT_NAME
-  'variables.name: 80 letters', // doc variables
 ];
 
 describe('a tool’s input', () => {
@@ -116,7 +111,7 @@ describe('a tool’s input', () => {
     const own = (most: string) =>
       // A keyword, a title, a caption, a creator and a copyright as the
       // document keeps them (doc MAX_TEXT, INFO_TEXTS); a font's name as
-      // print keeps it; a look's name as the engine keeps it.
+      // print keeps it.
       /\b(keywords|addKeywords|removeKeywords|synonyms)\[\]: 200 letters$/.test(
         most,
       ) ||
@@ -124,8 +119,7 @@ describe('a tool’s input', () => {
         most.startsWith('keywords.')) ||
       /\.(title|creator|copyright): 200 letters$/.test(most) ||
       /\.caption: 2000 letters$/.test(most) ||
-      /\bfont: 200 letters$/.test(most) ||
-      /\.lut\.name: 120 letters$/.test(most);
+      /\bfont: 200 letters$/.test(most);
     expect(found.filter((most) => !own(most)).sort()).toEqual([...KEPT].sort());
   });
 
@@ -256,5 +250,100 @@ describe('a call past an old most', () => {
         grid: { every: 10, subdivisions: 101 },
       }),
     ).toEqual([]);
+  });
+
+  test('takes values past the old ranges: text size, grid repeat, Transform copies, skew', () => {
+    // Photoshop's and Illustrator's ranges are the floor (RT-139).
+    const element = (id: string) => {
+      const found = layerTools.find((tool) => tool.id === id);
+      if (!found) throw new Error(id);
+      return toolInput(found);
+    };
+    const input = (name: string) => {
+      const found = tools.find((tool) => tool.name === name);
+      if (!found) throw new Error(name);
+      return found.input;
+    };
+    // A text from 0.001% of the shorter side, as large as asked (was 1–40).
+    expect(wrongAt(element('layer:text'), { size: 0.001 }, /^size$/)).toEqual(
+      [],
+    );
+    expect(wrongAt(element('layer:text'), { size: 2_000 }, /^size$/)).toEqual(
+      [],
+    );
+    // Tracking −100–1000% (was −10–60), a run at any size (was 10–1000%).
+    expect(
+      wrongAt(
+        element('layer:text'),
+        { letterSpacing: 1_000 },
+        /^letterSpacing$/,
+      ),
+    ).toEqual([]);
+    expect(
+      wrongAt(
+        input('text_style'),
+        { style: { scale: 50_000, letterSpacing: -100 } },
+        /^(scale|letterSpacing)$/,
+      ),
+    ).toEqual([]);
+    // A grid repeat of any rows and columns (was 50 × 50).
+    expect(
+      wrongAt(
+        element('layer:repeat'),
+        { rows: 200, columns: 120 },
+        /^(rows|columns)$/,
+      ),
+    ).toEqual([]);
+    // Any number of Transform effect copies (was 50).
+    const effects = layerTools
+      .map((tool) => (toolInput(tool) as z.ZodObject).shape.effects)
+      .find(Boolean);
+    if (!effects) throw new Error('no element with live effects');
+    expect(
+      wrongAt(effects, [{ type: 'transform', copies: 500 }], /^copies$/),
+    ).toEqual([]);
+    // A slant to 89.99°, never 90 (was 80).
+    expect(
+      wrongAt(input('reshape'), { skew: [89.99, -89.99] }, /^skew$/),
+    ).toEqual([]);
+    expect(wrongAt(input('reshape'), { skew: [90, 0] }, /^skew$/)).not.toEqual(
+      [],
+    );
+  });
+
+  test('takes Lightroom’s print, book, slideshow and web past the old ranges', () => {
+    // A print grid of any rows and columns (was 20 × 20), type from 0.01 pt
+    // with no most (was 4–144) and tracking −100–1000% (was −10–60).
+    const settings = (name: string) => {
+      const found = tools.find((tool) => tool.name === name);
+      if (!found) throw new Error(name);
+      const shape = (found.input as z.ZodObject).shape.settings;
+      return (shape as z.ZodNullable<z.ZodObject>).unwrap();
+    };
+    const words = { text: 'w', color: null, size: 2_000, tracking: 1_000 };
+    const all = /^(rows|columns|size|tracking)$/;
+    expect(
+      wrongAt(
+        settings('print_photos').partial(),
+        { rows: 40, columns: 30, caption: { ...words, size: 0.01 } },
+        all,
+      ),
+    ).toEqual([]);
+    expect(
+      wrongAt(
+        settings('book_photos').partial(),
+        { caption: { ...words, size: 0.01 } },
+        all,
+      ),
+    ).toEqual([]);
+    expect(
+      wrongAt(
+        settings('slideshow_photos').partial(),
+        { texts: [{ ...words, size: 200, anchor: null }] },
+        all,
+      ),
+    ).toEqual([]);
+    // A web gallery in any number of columns (was 1–10).
+    expect(wrongAt(settings('web_gallery'), { columns: 24 }, all)).toEqual([]);
   });
 });

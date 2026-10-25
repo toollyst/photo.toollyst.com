@@ -18,12 +18,7 @@ import {
   resizeCanvas,
   revealAll,
 } from '@photo/doc';
-import {
-  ANCHOR_OPTIONS,
-  type Artboard,
-  MAX_ARTBOARD_NAME,
-  MAX_CANVAS,
-} from '@photo/engine';
+import { ANCHOR_OPTIONS, type Artboard, MAX_CANVAS } from '@photo/engine';
 import { z } from 'zod';
 
 import type { Editing } from './deps';
@@ -81,7 +76,6 @@ export function artboardTools(deps: Editing): Tool[] {
           name: z
             .string()
             .min(1)
-            .max(MAX_ARTBOARD_NAME)
             .nullable()
             .describe('add, change: its name; null for "Artboard N" or as is.'),
           rect: z

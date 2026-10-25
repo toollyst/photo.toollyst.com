@@ -29,7 +29,6 @@ import {
   MAX_ALTERNATE,
   MAX_APPEARANCE_DASHES,
   MAX_APPEARANCE_LENGTH,
-  MAX_ARTBOARD_NAME,
   MAX_ARTBOARD_SIDE,
   MAX_CURVE_POINTS,
   MAX_DELAY,
@@ -170,7 +169,9 @@ function effectField(field: EffectField): z.ZodType {
       .optional()
       .describe(about);
   }
-  const number = z.number().min(field.min).max(field.max);
+  const least = z.number().min(field.min);
+  // No most (Infinity): as many as asked.
+  const number = Number.isFinite(field.max) ? least.max(field.max) : least;
   return (field.whole ? number.int() : number).optional().describe(about);
 }
 
@@ -311,15 +312,14 @@ export const CharacterStyleInput = {
     .describe('400 regular, 700 bold, 900 black.'),
   scale: z
     .number()
-    .min(10)
-    .max(1000)
+    .min(0.01)
     .optional()
     .describe('Its size, % of the layer’s.'),
   color: z.string().optional().describe('#rrggbb.'),
   letterSpacing: z
     .number()
-    .min(-10)
-    .max(60)
+    .min(-100)
+    .max(1000)
     .optional()
     .describe('Tracking, % of its size.'),
   baselineShift: z
@@ -835,17 +835,20 @@ function strokeOut(value: Record<string, unknown>): Record<string, unknown> {
  */
 export function propInput(spec: PropSpec): z.ZodType | null {
   switch (spec.type) {
-    case 'number':
-      return z
-        .number()
-        .min(spec.min)
-        .max(spec.max)
-        .describe(
-          describe(
-            spec,
-            `${spec.min} to ${spec.max}${spec.unit ? ` ${spec.unit}` : ''}.`,
-          ),
-        );
+    case 'number': {
+      const unit = spec.unit ? ` ${spec.unit}` : '';
+      // No most (Infinity): from its least on, as far as asked.
+      return Number.isFinite(spec.max)
+        ? z
+            .number()
+            .min(spec.min)
+            .max(spec.max)
+            .describe(describe(spec, `${spec.min} to ${spec.max}${unit}.`))
+        : z
+            .number()
+            .min(spec.min)
+            .describe(describe(spec, `${spec.min}${unit} or more.`));
+    }
     case 'boolean':
       return z.boolean().describe(describe(spec));
     case 'select': {
@@ -1082,7 +1085,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .object({
           name: z
             .string()
-            .max(120)
             .describe('A name for the look, as the person will read it.'),
           cube: z
             .string()
@@ -1422,7 +1424,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             name: z
               .string()
               .min(1)
-              .max(MAX_ARTBOARD_NAME)
               .describe('The page’s name, also its file’s.'),
             x: z.number().int().describe('Left, in pixels of the canvas.'),
             y: z.number().int().describe('Top, in pixels of the canvas.'),

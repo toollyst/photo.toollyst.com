@@ -46,7 +46,7 @@ export function sliceTools(deps: Editing): Tool[] {
         photoId: PhotoId,
         action: z.enum(['add', 'change', 'remove', 'from_guides', 'scales']),
         id: z.string().nullable(),
-        name: z.string().max(80).nullable(),
+        name: z.string().nullable(),
         box: Box.nullable(),
         of: z.string().nullable(),
         alone: z.boolean().nullable(),

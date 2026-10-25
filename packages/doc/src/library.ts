@@ -594,10 +594,9 @@ export type Collection =
   | { id: string; name: string; works: string[] }
   | { id: string; name: string; smart: PhotoFilter };
 
-export const MAX_COLLECTION_NAME = 80;
-
+/** A collection's name, as long as given (Lightroom has no limit; RT-139, was 80). */
 const collectionName = (name: string) =>
-  clean(name, MAX_COLLECTION_NAME) || 'Collection';
+  clean(name, Number.POSITIVE_INFINITY) || 'Collection';
 
 /** Collections as kept, read back; damaged ones are left out. */
 export function readCollections(raw: unknown): Collection[] {

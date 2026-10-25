@@ -30,9 +30,6 @@ import { files } from '../../../shared/platform';
 const ROOT = 'actions';
 const dirOf = (id: string) => `${ROOT}/${id}`;
 
-/** The longest an action's name may be. */
-export const MAX_ACTION_NAME = 80;
-
 type About = ActionSummary & { made: number };
 
 const readJson = async (path: string): Promise<unknown> => {
@@ -120,7 +117,8 @@ async function saveAction(
   if (!commands.length) return null;
   const action: PhotoAction = {
     id: crypto.randomUUID(),
-    name: name.trim().slice(0, MAX_ACTION_NAME) || 'Action',
+    // As long as given (Photoshop has no limit; RT-139, was cut at 80).
+    name: name.trim() || 'Action',
     commands,
   };
   lastMade = Math.max(Date.now(), lastMade + 1);
@@ -209,7 +207,7 @@ export async function changeAction(
     next = changeActionCommand(action, index, rest);
   }
   if (next && change.name?.trim()) {
-    next = { ...next, name: change.name.trim().slice(0, MAX_ACTION_NAME) };
+    next = { ...next, name: change.name.trim() };
   }
   if (!next || next === action) return null;
   await keep(next, about.made, action);

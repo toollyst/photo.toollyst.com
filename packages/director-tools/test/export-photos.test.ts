@@ -133,6 +133,45 @@ describe('export with settings', () => {
     expect(window.exportedWith[2].settings.bits).toBe(32);
   });
 
+  test('words of any size, screens to 1000×; a picture past the photo’s width refused, not cut (RT-139)', async () => {
+    const window = createMemoryWindow(['a.jpg', 'logo.png']);
+    const { call, attempt } = await connectAgent(window, 'ask');
+    const mark = {
+      text: '© Ana',
+      picture: null,
+      color: null,
+      opacity: null,
+      size: 80,
+      anchor: null,
+      inset: null,
+    };
+    await call('export_photos', {
+      photoIds: ['a.jpg'],
+      preset: null,
+      settings: {
+        ...NONE,
+        watermark: mark,
+        screens: [{ scale: 1000, suffix: '@1000x', format: 'png' }],
+      },
+      save: null,
+    });
+    expect(window.exportedWith[0].settings).toMatchObject({
+      watermark: { text: '© Ana', size: 80 },
+      screens: [{ scale: 1000, suffix: '@1000x' }],
+    });
+    const wide = await attempt('export_photos', {
+      photoIds: ['a.jpg'],
+      preset: null,
+      settings: {
+        ...NONE,
+        watermark: { ...mark, text: null, picture: 'logo.png', size: 150 },
+      },
+      save: null,
+    });
+    expect(wide.result.isError).toBe(true);
+    expect(wide.text).toContain('1–100%');
+  });
+
   test('an unknown preset or photo is refused, saying what there is', async () => {
     const { attempt } = await connectAgent(
       createMemoryWindow(['a.jpg']),

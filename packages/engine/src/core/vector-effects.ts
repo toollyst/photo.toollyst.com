@@ -218,6 +218,7 @@ export type EffectField =
   | {
       kind: 'number';
       min: number;
+      /** The most it keeps; `Infinity`: no most. */
       max: number;
       default: number;
       /** Whole numbers only. */
@@ -376,10 +377,11 @@ export const EFFECT_FIELDS: Record<
       default: 0,
       about: 'Turned clockwise, degrees.',
     },
+    // Illustrator's Transform effect states no most (RT-139).
     copies: {
       kind: 'number',
       min: 0,
-      max: 50,
+      max: Number.POSITIVE_INFINITY,
       default: 0,
       whole: true,
       about: 'Copies, each transformed once more.',

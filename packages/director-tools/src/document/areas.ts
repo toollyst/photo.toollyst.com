@@ -45,6 +45,7 @@ import {
   BLEND_MODES,
   CALC_BLENDS,
   getLayerSpec,
+  MAX_SKEW,
   normalizeAreaShape,
   PATTERNS,
   PERSON_PARTS,
@@ -662,8 +663,8 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               scaleX: z.number().min(-1000).max(1000).optional(),
               scaleY: z.number().min(-1000).max(1000).optional(),
               rotate: z.number().min(-360).max(360).optional(),
-              skewX: z.number().min(-80).max(80).optional(),
-              skewY: z.number().min(-80).max(80).optional(),
+              skewX: z.number().min(-MAX_SKEW).max(MAX_SKEW).optional(),
+              skewY: z.number().min(-MAX_SKEW).max(MAX_SKEW).optional(),
               origin: z
                 .object({ x: z.number(), y: z.number() })
                 .optional()

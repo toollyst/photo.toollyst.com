@@ -151,7 +151,9 @@ export function benchProps(kind: string): Record<string, unknown> {
   for (const [name, prop] of Object.entries(spec.props as PropSchema)) {
     if (prop.type !== 'number') continue;
     const value = prop.default;
-    const far = value < prop.max ? prop.max : prop.min;
+    // A value with no most is benched as far as its slider goes.
+    const most = prop.sliderMax ?? prop.max;
+    const far = value < most ? most : (prop.sliderMin ?? prop.min);
     props[name] = value + (far - value) * 0.25;
   }
   return { ...props, ...BENCH_GIVEN[kind] };
