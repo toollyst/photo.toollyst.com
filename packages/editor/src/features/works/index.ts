@@ -78,4 +78,5 @@ export {
   noteEditedBy,
   startWorkSync,
   workPending,
+  worksWritten,
 } from './model/sync';

@@ -171,6 +171,9 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     windowCapture: {
       capture: (longestSide) => bridge().captureWindow(longestSide),
     },
+    closing: {
+      answer: (asker) => bridge().onClosing(asker),
+    },
     machine: createDesktopMachine(() => bridge().machine),
     fonts: createDesktopLocalFonts(),
     agents: {

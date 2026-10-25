@@ -521,6 +521,23 @@ export function flushWorks() {
   if (dirty.size) schedule(0);
 }
 
+/**
+ * Writes what waits now and waits until every work is written, or until
+ * `within` ms have gone by. True when nothing waits any more.
+ */
+export async function worksWritten(within = 10_000): Promise<boolean> {
+  flushWorks();
+  const until = Date.now() + within;
+  const waiting = () =>
+    Object.keys(usePhotoStore.getState().photos).some(workPending) ||
+    closed.size > 0;
+  while (waiting()) {
+    if (Date.now() >= until) return false;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return true;
+}
+
 /** Works turned off: what was written is no longer known here. */
 export function resetWorkSync() {
   written.clear();
