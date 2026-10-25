@@ -144,7 +144,6 @@ export function distortTools(deps: Editing): Tool[] {
                       .describe('Where it goes; = from holds.'),
                   }),
                 )
-                .max(32)
                 .describe('[] takes the pins off.'),
               mode: z
                 .enum(['rigid', 'normal', 'distort'])
@@ -389,7 +388,6 @@ export function distortTools(deps: Editing): Tool[] {
               }).describe('One stroke.'),
             )
             .min(1)
-            .max(50)
             .describe('In order.'),
         })
         .describe('Layer and strokes.'),

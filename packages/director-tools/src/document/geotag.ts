@@ -20,11 +20,7 @@ export function geotagTools(deps: Library & RecentWorks): Tool[] {
       readOnly: false,
       input: z
         .object({
-          gpx: z
-            .string()
-            .min(1)
-            .max(20_000_000)
-            .describe('The GPX file’s text.'),
+          gpx: z.string().min(1).describe('The GPX file’s text.'),
           offsetMinutes: z
             .number()
             .int()
@@ -36,7 +32,6 @@ export function geotagTools(deps: Library & RecentWorks): Tool[] {
             ),
           workIds: z
             .array(z.string().min(1))
-            .max(5000)
             .nullable()
             .describe('Only these; null for every work.'),
           replace: z

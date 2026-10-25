@@ -53,7 +53,7 @@ export function variableTools(deps: Editing): Tool[] {
           .record(z.string(), z.union([z.string(), z.boolean()]))
           .nullable()
           .describe('By variable name or id.'),
-        text: z.string().max(200_000).nullable().describe('import: the sheet.'),
+        text: z.string().nullable().describe('import: the sheet.'),
         replace: z.boolean().nullable(),
       }),
       run: async (input, context) => {

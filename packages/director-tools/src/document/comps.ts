@@ -31,8 +31,8 @@ export function compTools(deps: Editing): Tool[] {
         photoId: PhotoId,
         action: z.enum(['save', 'apply', 'update', 'change', 'remove']),
         id: z.string().nullable(),
-        name: z.string().max(80).nullable(),
-        comment: z.string().max(400).nullable(),
+        name: z.string().nullable(),
+        comment: z.string().nullable(),
         uses: z
           .object({
             visibility: z.boolean().optional(),

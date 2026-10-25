@@ -358,7 +358,6 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             ),
           colors: z
             .array(z.string().regex(/^#[0-9a-fA-F]{6}$/))
-            .max(16)
             .nullable()
             .describe('range sampled: the colors to select.'),
           strokes: z
@@ -460,7 +459,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .min(1)
             .nullable()
             .describe('The channel; for save, one to save into (null: new).'),
-          name: z.string().min(1).max(80).nullable().describe('save, rename.'),
+          name: z.string().min(1).nullable().describe('save, rename.'),
           how: z
             .enum(['replace', 'add', 'subtract', 'intersect'])
             .nullable()
@@ -527,7 +526,6 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
           name: z
             .string()
             .min(1)
-            .max(80)
             .nullable()
             .describe('The new channel’s (null: the next Alpha).'),
         })

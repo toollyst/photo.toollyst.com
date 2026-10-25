@@ -71,7 +71,6 @@ export const webGalleryTools = (deps: WebGalleryDeps) => [
         photoIds: z
           .array(z.string())
           .min(1)
-          .max(500)
           .nullable()
           .describe('The open photos, in order; null: every open photo.'),
         settings: Settings.nullable(),

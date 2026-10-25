@@ -597,7 +597,6 @@ export const helpTool = tool({
     .object({
       topic: z
         .string()
-        .max(200)
         .nullable()
         .describe(
           'A method, an id, a list’s name, or words; null for the methods.',

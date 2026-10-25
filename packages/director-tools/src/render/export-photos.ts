@@ -152,15 +152,13 @@ const Settings = z
     screens: z
       .union([
         z.enum(['ios', 'android', 'web']),
-        z
-          .array(
-            z.object({
-              scale: z.number().min(0.1).max(10).describe('Of full size.'),
-              suffix: z.string().max(40).describe('After the name: "@2x".'),
-              format: z.enum(['jpeg', 'png', 'webp', 'avif', 'tiff']),
-            }),
-          )
-          .max(10),
+        z.array(
+          z.object({
+            scale: z.number().min(0.1).max(10).describe('Of full size.'),
+            suffix: z.string().max(40).describe('After the name: "@2x".'),
+            format: z.enum(['jpeg', 'png', 'webp', 'avif', 'tiff']),
+          }),
+        ),
       ])
       .nullable()
       .optional()
@@ -276,7 +274,6 @@ export const exportTools = (deps: ExportDeps) => [
         photoIds: z
           .array(z.string())
           .min(1)
-          .max(200)
           .nullable()
           .describe('The open photos, in order; null: every open photo.'),
         preset: z.string().nullable().describe('A preset’s name, or null.'),

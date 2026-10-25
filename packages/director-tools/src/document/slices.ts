@@ -50,8 +50,8 @@ export function sliceTools(deps: Editing): Tool[] {
         box: Box.nullable(),
         of: z.string().nullable(),
         alone: z.boolean().nullable(),
-        ids: z.array(z.string()).max(100).nullable(),
-        scales: z.array(Scale).max(10).nullable(),
+        ids: z.array(z.string()).nullable(),
+        scales: z.array(Scale).nullable(),
       }),
       run: async (input, context) => {
         const { photo } = photoOf(deps, context, input.photoId);

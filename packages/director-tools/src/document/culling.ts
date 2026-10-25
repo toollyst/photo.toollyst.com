@@ -21,7 +21,6 @@ export function cullingTools(deps: Library): Tool[] {
         .object({
           workIds: z
             .array(z.string().min(1))
-            .max(500)
             .nullable()
             .describe('Photos (work ids, list_recent); null: all.'),
           eyes: z

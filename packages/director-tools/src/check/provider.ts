@@ -158,8 +158,6 @@ function lightest(pixels: Pixels): JsonObject {
 const HISTOGRAM_SIDE = 1024;
 /** The long side spots are looked for at: a speck of a few pixels still shows. */
 const SPOTS_SIDE = 2048;
-/** The most color samplers at once, as in Photoshop. */
-const MOST_SAMPLERS = 10;
 
 const Unit = (what: string) =>
   z.number().min(0).max(1).describe(`${what}, 0–1.`);
@@ -435,9 +433,8 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
         points: z
           .array(z.object({ x: Unit('Left'), y: Unit('Top') }))
           .min(1)
-          .max(MOST_SAMPLERS)
           .nullable()
-          .describe(`Up to ${MOST_SAMPLERS} points, 0–1 of the picture.`),
+          .describe('Points, 0–1 of the picture.'),
         size: z
           .number()
           .int()

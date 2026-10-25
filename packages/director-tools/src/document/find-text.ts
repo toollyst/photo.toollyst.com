@@ -68,8 +68,8 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
           'fonts',
           'replace_font',
         ]),
-        find: z.string().max(200).nullable().describe('What to find.'),
-        replace: z.string().max(2000).nullable().describe('What it becomes.'),
+        find: z.string().nullable().describe('What to find.'),
+        replace: z.string().nullable().describe('What it becomes.'),
         matchCase: z.boolean().nullable().describe('Case counts (false).'),
         wholeWord: z
           .boolean()
@@ -77,14 +77,13 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
           .describe('Only as a word of its own (false).'),
         stepIds: z
           .array(z.string())
-          .max(200)
           .nullable()
           .describe('Replace only in these text layers.'),
         language: z
           .enum(LANGUAGES)
           .nullable()
           .describe('The dictionary: "en-us" when null.'),
-        words: z.array(z.string().max(100)).max(200).nullable(),
+        words: z.array(z.string()).nullable(),
         to: z
           .enum(['upper', 'lower', 'title', 'sentence'])
           .nullable()

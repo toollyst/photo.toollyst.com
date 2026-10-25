@@ -291,7 +291,6 @@ export function placeTools(deps: Editing & WindowPorts): Tool[] {
             .number()
             .int()
             .min(1)
-            .max(50)
             .nullable()
             .describe('grid: columns; null: as square as it goes.'),
           align: z
