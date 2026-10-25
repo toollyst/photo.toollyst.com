@@ -17,6 +17,7 @@ import { deepPng, pixelPng } from '@photo/test-assets';
 import { callTool, expect, stubAgPsd, type TestFile, test } from '../fixtures';
 import {
   addLayer,
+  type Exported,
   exported,
   openImage,
   output,
@@ -120,7 +121,11 @@ const exposed = (stops: number) => (v: number) =>
  * and its rows, sRGB-encoded 0–1 (32-bit files are linear).
  */
 async function saved(page: Page, bits?: 8 | 16 | 32) {
-  const file = await exported(page, { bits });
+  return readBack(await exported(page, { bits }));
+}
+
+/** A file read back as `saved` reads the photo's. */
+async function readBack(file: Pick<Exported, 'name' | 'mimeType' | 'bytes'>) {
   const bytes = new Uint8Array(file.bytes);
   const picture =
     file.mimeType === 'image/png'
@@ -361,6 +366,76 @@ test('export at 8, 16 or 32 bits: in its format when that holds them, else TIFF 
   expectLevels(deep);
   // What Download saves is still the JPEG.
   expect((await exported(page)).mimeType).toBe('image/jpeg');
+});
+
+/** export_photos' settings: every one the preset's but `given`. */
+const exportSettings = (given: Record<string, unknown>) => ({
+  ...Object.fromEntries(
+    [
+      'format',
+      'quality',
+      'limitKB',
+      'fit',
+      'width',
+      'height',
+      'long',
+      'short',
+      'megapixels',
+      'percent',
+      'unit',
+      'enlarge',
+      'ppi',
+      'colorSpace',
+      'bits',
+      'sharpen',
+      'sharpenAmount',
+      'metadata',
+      'watermark',
+      'noWatermark',
+      'names',
+      'start',
+    ].map((name) => [name, null]),
+  ),
+  ...given,
+});
+
+test('Lightroom’s Export at 16 or 32 bits holds every level, in another color space too (P6)', async ({
+  page,
+}) => {
+  await eightBitRamp(page);
+  for (const [format, bits, colorSpace] of [
+    ['png', 16, null],
+    ['tiff', 16, null],
+    ['tiff', 32, null],
+    // A profile put in no longer writes the TIFF again at 8 bits.
+    ['tiff', 16, 'display-p3'],
+  ] as const) {
+    const result = await callTool(
+      page,
+      'export_photos',
+      {
+        photoIds: null,
+        preset: null,
+        settings: exportSettings({ format, bits, colorSpace }),
+        save: null,
+      },
+      'ask',
+    );
+    expect(result.isError, result.text).toBeFalsy();
+    const [file] = result.content as unknown as {
+      resource: { mimeType: string; blob: string };
+    }[];
+    const back = await readBack({
+      name: `ramp.${format}`,
+      mimeType: file.resource.mimeType,
+      bytes: Buffer.from(file.resource.blob, 'base64'),
+    });
+    expect(back.bits).toBe(bits);
+    // Display P3 has sRGB's curve and a gray ramp the same numbers in it.
+    expect(worstOff(back, (x) => EIGHT_LEVELS(x) / 255)).toBeLessThanOrEqual(
+      colorSpace ? 2 / 255 : 1e-6,
+    );
+  }
 });
 
 /** Every 8-bit file the app saves, from the output layer's settings. */

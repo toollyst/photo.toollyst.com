@@ -15,7 +15,10 @@ import { modelPath } from '../src/models/fetch';
 import { PERSON_LANDMARKS } from '../src/selection/people';
 
 /** Our full-precision writers and readers: files in and out at 16 and 32 bits (G4). */
-export type { FloatPicture } from '../src/codecs/float-picture';
+export { densityOf } from '../src/codecs/density';
+export { type FloatPicture, linearIccOf } from '../src/codecs/float-picture';
+/** The profile a file in an RGB space embeds: what an export in it must carry. */
+export { spaceProfile } from '../src/codecs/icc-embed';
 export { decodePngFloat } from '../src/codecs/png-float';
 export { encodePsd } from '../src/codecs/psd-file';
 export { readPsdComposite } from '../src/codecs/psd-float';
