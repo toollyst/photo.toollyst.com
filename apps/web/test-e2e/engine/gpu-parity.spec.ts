@@ -36,8 +36,10 @@ const UNTESTED: Record<string, string> = {};
  */
 const OLD_IS_WRONG: Record<string, string> = {
   adjust: 'clips each channel to a byte before saturation and vibrance',
+  'apply-image': "stretches another photo by the canvas's own smoothing",
   bitmap: "places moved pixels by the canvas's own smoothing, not bicubic",
   blur: 'blurs a shrunk copy for large sizes, rounds each pass, straight alpha',
+  clone: 'rounds what it copies and paints to bytes at each canvas, 1.4 levels',
   collage: "scales each photo by the canvas's own smoothing, not bicubic",
   'content-aware-scale':
     "stretches the carved picture by the canvas's smoothing",
@@ -48,17 +50,23 @@ const OLD_IS_WRONG: Record<string, string> = {
   filter: 'truncates its matrix to a byte and clips before the tones and mix',
   grain: 'enlarges its noise by the canvas, not bilinear between grains',
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
+  harmonize: 'clips the matched colors to bytes before its sliders',
+  heal: 'clips the healed patch to bytes before painting it through the brush',
   hue: "clips a saturation pushed past HSL's 1 to bytes",
   image: "places the photo by the canvas's own smoothing, not bicubic",
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
+  match: "counts colors on a copy the canvas's smoothing samples",
   paint:
     "lays brush strokes on bytes, and holds a soft stroke's blurred color premultiplied in them",
+  panorama: "sizes shots of another height by the canvas's smoothing",
+  patch: 'heals clipped to bytes, feathers by the 8-bit blur, fills on bytes',
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
   'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
   presence: 'rounds and clips the dehazed picture before texture and clarity',
   resize: "scales by the canvas's own smoothing; rounds before keeping details",
   sharpen: 'sharpens from a blur of a shrunk copy past 4 px, rounded to bytes',
   sketch: 'dodges by a byte-rounded gray and a blur of a shrunk copy',
+  stack: "sizes shots of another size by the canvas's own smoothing",
   tone: 'judges areas on a 256 px copy, gains rounded to 256 levels',
   transform: "tilts by the canvas's own smoothing, not bicubic",
 };
@@ -654,4 +662,130 @@ test('the GPU engine reads pictures back dithered, unbanded and at 16 bits (P1)'
   expect.soft(apart['banding rounded worst mean 64']).toBeGreaterThan(0.35);
   expect.soft(apart['banding dithered worst mean 64']).toBeLessThan(0.05);
   expect.soft(apart['16-bit levels off']).toBe(0);
+});
+
+test('the GPU engine puts one picture with another as floats allow (G2, G3)', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('composite', 512, 384),
+  );
+  // Apply Image, Match Color, Harmonize, Match Grain and Match Focus, on
+  // the photo or a cut-out of it over a background, against the 8-bit
+  // step as they show (their exact checks are in `exact-layers`): held to
+  // a level where the old engine is right, only reported where it is
+  // wrong (`OLD_IS_WRONG`). The color layers again on a picture past 0–1
+  // (`bench-bright.ts`'s): no NaN, and the GPU against the same formula
+  // in floats, leaving out the few colors a float engine's own rounding
+  // moves past half the gate (`… unsteady`, far past sRGB, where Oklab's
+  // cube root is steep).
+  console.log(JSON.stringify(apart));
+  for (const kind of [
+    'apply-image',
+    'match',
+    'harmonize',
+    'match-grain',
+    'match-focus',
+  ]) {
+    expect(
+      Object.keys(apart).filter((key) =>
+        new RegExp(`^8-bit ${kind} \\d+$`).test(key),
+      ).length,
+      kind,
+    ).toBeGreaterThan(1);
+  }
+  for (const kind of ['apply-image', 'match', 'harmonize']) {
+    expect(
+      Object.keys(apart).filter((key) =>
+        new RegExp(`^exact bright ${kind} \\d+$`).test(key),
+      ).length,
+      kind,
+    ).toBeGreaterThan(1);
+  }
+  for (const [what, value] of Object.entries(apart)) {
+    const kind = what.match(/^8-bit (.+) \d+$/)?.[1];
+    if (kind) {
+      if (!OLD_IS_WRONG[kind]) expect.soft(value, what).toBeLessThanOrEqual(1);
+    } else if (what.endsWith(' nonfinite')) {
+      expect.soft(value, what).toBe(0);
+    } else if (what.endsWith(' unsteady')) {
+      expect.soft(value, what).toBeLessThanOrEqual(0.001);
+    } else if (what.startsWith('exact bright ')) {
+      expect.soft(value, what).toBeLessThanOrEqual(255 / 4096);
+    }
+  }
+});
+
+test('the GPU engine retouches with real strokes and areas (G3)', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('retouch', 512, 384),
+  );
+  // The clone stamp, the healing brush and Patch, shifted, along a plane,
+  // through the Clone Source transform, spot healing, strokes taken back,
+  // a cut-out sampling what is under it, moved and copied areas. Each is
+  // held to its strokes worked out in floats in `exact-layers`; the 8-bit
+  // results are only reported (`OLD_IS_WRONG`), never NaN, and every case
+  // changes the picture.
+  console.log(JSON.stringify(apart));
+  for (const kind of ['clone', 'heal', 'patch']) {
+    expect(
+      Object.keys(apart).filter((key) =>
+        new RegExp(`^8-bit ${kind} \\d+$`).test(key),
+      ).length,
+      kind,
+    ).toBeGreaterThan(2);
+  }
+  for (const [what, value] of Object.entries(apart)) {
+    if (what.startsWith('changed ')) {
+      expect.soft(value, what).toBeGreaterThan(0);
+    } else {
+      expect.soft(Number.isNaN(value), what).toBe(false);
+    }
+  }
+});
+
+test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('merge', 512, 384),
+  );
+  // Merge photos (HDR, focus, median, mean, lighten) and Panorama (blended,
+  // cut sharp and cropped, boundary warp, filled edges), this photo with
+  // another shot of it. Shots of the same size are held to a level of the
+  // 8-bit step; a smaller shot the 8-bit engine sizes by the canvas's own
+  // smoothing, not bicubic, so there it is only reported (`8-bit sized …`,
+  // `OLD_IS_WRONG`; its exact check is in `exact-layers`). The shots past
+  // 0–1 again: no NaN, light past white kept, and the GPU against the same
+  // solvers in floats.
+  console.log(JSON.stringify(apart));
+  for (const kind of ['stack', 'panorama']) {
+    expect(
+      Object.keys(apart).filter((key) =>
+        new RegExp(`^8-bit ${kind} \\d+$`).test(key),
+      ).length,
+      kind,
+    ).toBeGreaterThan(2);
+  }
+  for (const [what, value] of Object.entries(apart)) {
+    if (what.startsWith('8-bit sized ')) {
+      expect.soft(Number.isNaN(value), what).toBe(false);
+    } else if (what.startsWith('8-bit ')) {
+      expect.soft(value, what).toBeLessThanOrEqual(1);
+    } else if (what.endsWith(' nonfinite')) {
+      expect.soft(value, what).toBe(0);
+    } else if (what.endsWith(' most')) {
+      expect.soft(value, what).toBeGreaterThan(255);
+    } else if (what.startsWith('exact bright ')) {
+      expect.soft(value, what).toBeLessThanOrEqual(255 / 4096);
+    }
+  }
 });

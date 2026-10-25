@@ -1,0 +1,546 @@
+import { boxBlur } from '../core/box-blur';
+import { resamplePixels } from '../core/resample-filter';
+import type { LayerKind } from '../layers';
+import { gpuRenderers } from '../layers/gpu-renderers';
+import { MATCH_SIDE } from '../layers/panorama/render';
+import { ALIGN_SIDE, scaled } from '../layers/stack/render';
+import { alignAffine, IDENTITY, warpLayer } from '../stack/align';
+import { boundaryWarp, cropToFilled } from '../stack/boundary-warp';
+import { fillEdges } from '../stack/fill-edges';
+import {
+  exposureFusion,
+  focusStack,
+  grayOf as grayOfLayer,
+  type StackMode,
+  stackPixels,
+} from '../stack/merge';
+import {
+  grayOf,
+  type PanoramaLayout,
+  panoramaBounds,
+  planPanorama,
+  scalePlan,
+  stitch,
+} from '../stack/panorama';
+import type { Layer } from '../stack/pyramid';
+import { brightPicture } from './bench-bright';
+import {
+  type CompositeLayers,
+  eightBit,
+  pictureOfBytes,
+} from './bench-composite';
+import {
+  farthest,
+  layerApart,
+  OTHER_PHOTO,
+  pictureOf,
+  shownApart,
+} from './bench-pictures';
+import { createCanvas, fitScale } from './canvas';
+import { gpuDevice } from './gpu/device';
+import {
+  closePicture,
+  floatsOf,
+  type Picture,
+  pictureOfFloats,
+} from './gpu/picture';
+import type { GpuContext } from './gpu/renderer';
+
+/*
+ * Worker only. The layers that merge shots (Merge photos, Panorama;
+ * docs/high-bit-pipeline.md §5 P4): each in a few settings, this photo
+ * with one other shot of it (moved and darker, blurred, or the scene
+ * further along; at this size, or smaller: `… small`). `exactMerges`: the GPU result
+ * against the same solvers (`stack/`) run on the CPU on the shots'
+ * floats, sized by Photoshop's bicubic (`resamplePixels`) as the GPU
+ * sizes them (`kind n`, and as a preview `kind n at half`), for
+ * `bench.ts`'s `exactLayers`. `parityMerge`: the step against the 8-bit
+ * step as they show (`8-bit kind n`, G3; `8-bit sized kind n` where the
+ * other shot is smaller, which the 8-bit engine sizes by the canvas's own
+ * smoothing, not bicubic), and on shots past 0–1: none NaN
+ * (`bright kind n nonfinite`), light past white kept (`bright kind n
+ * most`, the brightest level) and the GPU against the CPU there (`exact
+ * bright kind n`).
+ */
+
+type Props = Record<string, unknown>;
+
+/** A shot as straight RGBA floats, 0–1, row by row. */
+type Floats = { data: Float32Array; width: number; height: number };
+
+type Shot = 'moved' | 'moved small' | 'blurred' | 'along' | 'along small';
+
+type Case = { kind: 'stack' | 'panorama'; other: Shot; given: Props };
+
+const CASES: Case[] = [
+  { kind: 'stack', other: 'moved', given: { mode: 'hdr' } },
+  { kind: 'stack', other: 'moved', given: { mode: 'median' } },
+  { kind: 'stack', other: 'blurred', given: { mode: 'focus', align: false } },
+  { kind: 'stack', other: 'moved', given: { mode: 'mean', align: false } },
+  { kind: 'stack', other: 'moved', given: { mode: 'lighten' } },
+  { kind: 'stack', other: 'moved small', given: { mode: 'mean' } },
+  { kind: 'panorama', other: 'along', given: {} },
+  { kind: 'panorama', other: 'along', given: { blend: false, crop: true } },
+  { kind: 'panorama', other: 'along small', given: {} },
+  { kind: 'panorama', other: 'along', given: { boundaryWarp: 100 } },
+  { kind: 'panorama', other: 'along', given: { fillEdges: true } },
+];
+
+/**
+ * The wide scene a panorama's shots are cut from: 1.6 photos across, the
+ * bench's photo with boxes all over it (corners to match the shots on),
+ * the same every run. The caller closes it.
+ */
+function sceneOf(width: number, height: number): ImageBitmap {
+  const w = Math.round(width * 1.6);
+  const [canvas, context] = createCanvas(w, height);
+  context.drawImage(pictureOf(w, height), 0, 0);
+  let seed = 11;
+  const next = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  const side = Math.max(4, height / 12);
+  for (let k = 0; k < (w * height) / 900; k++) {
+    const v = Math.round(30 + next() * 200);
+    context.fillStyle = `rgb(${v} ${Math.round(v * (0.6 + next() * 0.6))} ${Math.round(255 - v * next())})`;
+    context.fillRect(
+      Math.floor(next() * w),
+      Math.floor(next() * height),
+      Math.ceil(2 + next() * side),
+      Math.ceil(2 + next() * side),
+    );
+  }
+  return canvas.transferToImageBitmap();
+}
+
+/** `bitmap`'s part from `x`, `width` × its height, drawn at `w` × `h`. */
+function cutOf(
+  bitmap: ImageBitmap,
+  x: number,
+  width: number,
+  w = width,
+  h = bitmap.height,
+): ImageBitmap {
+  const [canvas, context] = createCanvas(w, h);
+  context.drawImage(bitmap, x, 0, width, bitmap.height, 0, 0, w, h);
+  return canvas.transferToImageBitmap();
+}
+
+/**
+ * The shots each case merges, `width` × `height` this photo: for Merge
+ * photos the bench's photo, and it moved 3 px across and 2 down (its own
+ * edge under it) and darker, or blurred; for Panorama the scene's first
+ * photo's width, and its last, at this height or at three quarters of it.
+ */
+function shotsOf(width: number, height: number) {
+  // A copy of the bench's kept photo: the scene's own may push it out.
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(pictureOf(width, height), 0, 0);
+  const photo = canvas.transferToImageBitmap();
+  context.drawImage(photo, 0, 0);
+  context.drawImage(photo, 3, 2);
+  const moved = context.getImageData(0, 0, width, height);
+  for (let i = 0; i < moved.data.length; i++) {
+    if (i % 4 !== 3) moved.data[i] *= 0.55;
+  }
+  context.putImageData(moved, 0, 0);
+  const movedShot = canvas.transferToImageBitmap();
+  const [smaller, small] = createCanvas(
+    Math.round(width * 0.75),
+    Math.round(height * 0.75),
+  );
+  small.drawImage(movedShot, 0, 0, smaller.width, smaller.height);
+  context.drawImage(photo, 0, 0);
+  const soft = context.getImageData(0, 0, width, height);
+  boxBlur(soft.data, width, height, 2);
+  context.putImageData(soft, 0, 0);
+  const blurred = canvas.transferToImageBitmap();
+  const scene = sceneOf(width, height);
+  const start = scene.width - width;
+  const bitmaps = {
+    photo,
+    first: cutOf(scene, 0, width),
+    moved: movedShot,
+    'moved small': smaller.transferToImageBitmap(),
+    blurred,
+    along: cutOf(scene, start, width),
+    'along small': cutOf(
+      scene,
+      start,
+      width,
+      Math.round(width * 0.75),
+      Math.round(height * 0.75),
+    ),
+  };
+  scene.close();
+  const close = () => {
+    for (const bitmap of Object.values(bitmaps)) bitmap.close();
+  };
+  return { bitmaps, close };
+}
+
+/** `shot` at `w` × `h` as the GPU sizes it: Photoshop's bicubic, or itself. */
+function sizedOf(shot: Floats, w: number, h: number): Floats {
+  return shot.width === w && shot.height === h
+    ? shot
+    : resamplePixels(shot, w, h, 'bicubic');
+}
+
+/** `shot` at `w` × `h` as RGB floats. */
+function layerOf(shot: Floats, w: number, h: number): Layer {
+  const { data } = sizedOf(shot, w, h);
+  const out = new Float32Array(w * h * 3);
+  for (let p = 0; p < w * h; p++) {
+    out[p * 3] = data[p * 4];
+    out[p * 3 + 1] = data[p * 4 + 1];
+    out[p * 3 + 2] = data[p * 4 + 2];
+  }
+  return { width: w, height: h, channels: 3, data: out };
+}
+
+/** `shot` at `w` × `h` as levels. */
+function levelsOf(shot: Floats, w: number, h: number): Floats {
+  const sized = sizedOf(shot, w, h);
+  return { ...sized, data: sized.data.map((v) => v * 255) };
+}
+
+/** Merge photos worked out on the CPU, as the GPU layer runs it. */
+function exactStack(props: Props, input: Floats, other: Floats): Float32Array {
+  const { width, height } = input;
+  const images = [layerOf(input, width, height)];
+  const covered: Uint8Array[] = [new Uint8Array(width * height).fill(1)];
+  const small = Math.min(1, ALIGN_SIDE / Math.max(width, height));
+  const sw = Math.max(8, Math.round(width * small));
+  const sh = Math.max(8, Math.round(height * small));
+  const image = layerOf(other, width, height);
+  if (props.align) {
+    const warp = alignAffine(
+      grayOfLayer(layerOf(input, sw, sh)),
+      grayOfLayer(layerOf(other, sw, sh)),
+      sw,
+      sh,
+    );
+    const lined = warpLayer(
+      image,
+      warp === IDENTITY ? warp : scaled(warp, width / sw),
+    );
+    images.push(lined.image);
+    covered.push(lined.covered);
+  } else {
+    images.push(image);
+    covered.push(covered[0]);
+  }
+  const mode = String(props.mode);
+  const merged =
+    mode === 'hdr'
+      ? exposureFusion(images, covered)
+      : mode === 'focus'
+        ? focusStack(images, covered)
+        : stackPixels(images, mode as StackMode, covered);
+  const out = new Float32Array(width * height * 4);
+  for (let p = 0; p < width * height; p++) {
+    out.set(merged.data.subarray(p * 3, p * 3 + 3), p * 4);
+    out[p * 4 + 3] = 1;
+  }
+  return out;
+}
+
+/** Panorama worked out on the CPU, as the GPU layer runs it; with its size. */
+function exactPanorama(
+  props: Props,
+  input: Floats,
+  other: Floats,
+  scale: number,
+): Floats {
+  const shots = [input, other].map((shot) => ({
+    shot,
+    width: Math.round((shot.width * input.height) / shot.height),
+    height: input.height,
+  }));
+  const widest = Math.max(input.height, ...shots.map(({ width }) => width));
+  const small = Math.min(1, MATCH_SIDE / widest);
+  const plan = planPanorama(
+    shots.map(({ shot, width, height }) =>
+      grayOf(
+        levelsOf(
+          shot,
+          Math.max(8, Math.round(width * small)),
+          Math.max(8, Math.round(height * small)),
+        ),
+      ),
+    ),
+    String(props.layout) as PanoramaLayout,
+  );
+  const full = scalePlan(plan, 1 / small);
+  const { minX, minY, maxX, maxY } = panoramaBounds(full);
+  const fit = fitScale((maxX - minX) / scale, (maxY - minY) / scale);
+  const warp = Number(props.boundaryWarp) / 100;
+  let out = stitch(
+    shots.map(({ shot, width, height }) => levelsOf(shot, width, height)),
+    full,
+    {
+      scale: fit,
+      blend: Boolean(props.blend),
+      crop: Boolean(props.crop) && !warp && !props.fillEdges,
+    },
+  );
+  if (warp) out = boundaryWarp(out, warp);
+  if (props.fillEdges) out = fillEdges(out);
+  else if (props.crop && warp) out = cropToFilled(out);
+  return { ...out, data: out.data.map((v) => v / 255) };
+}
+
+/** A case's exact result, worked out from its shots' floats. */
+function exactOf(
+  { kind }: Case,
+  props: Props,
+  input: Floats,
+  other: Floats,
+  scale: number,
+): Floats {
+  return kind === 'stack'
+    ? { ...input, data: exactStack(props, input, other) }
+    : exactPanorama(props, input, other, scale);
+}
+
+/** A picture's floats with its size. */
+async function floatsWith(
+  device: GPUDevice,
+  picture: Picture,
+): Promise<Floats> {
+  return {
+    data: await floatsOf(device, picture),
+    width: picture.width,
+    height: picture.height,
+  };
+}
+
+const contextOf = (
+  device: GPUDevice,
+  other: Picture,
+  scale: number,
+): GpuContext => ({
+  device,
+  scale,
+  status: () => {},
+  photo: (id) => (id === OTHER_PHOTO ? other : null),
+  under: null,
+});
+
+/** `case`'s GPU picture for `input` and `other`, as floats with its size. */
+async function rendered(
+  device: GPUDevice,
+  entry: Case,
+  props: Props,
+  input: Picture,
+  other: Picture,
+  scale: number,
+): Promise<Floats> {
+  const render = gpuRenderers[entry.kind as LayerKind];
+  if (!render) throw new Error(`"${entry.kind}" has no GPU renderer yet.`);
+  const made = await render(
+    input,
+    props as never,
+    contextOf(device, other, scale),
+  );
+  const out = await floatsWith(device, made);
+  if (made !== input) closePicture(device, made);
+  return out;
+}
+
+/** The two pictures differ in size: a size each case has to agree on. */
+const sizeApart = (a: Floats, b: Floats) =>
+  a.width !== b.width || a.height !== b.height;
+
+/**
+ * Each case's GPU picture against the solvers run on the CPU on its
+ * shots' floats, as they show, at full size (`kind n`) and as a preview
+ * (`kind n at half`: half the size at scale 0.5), in levels of 255; a
+ * size apart is a NaN.
+ */
+export async function exactMerges(
+  width: number,
+  height: number,
+  layers: CompositeLayers,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  for (const scale of [1, 0.5]) {
+    const w = Math.max(1, Math.round(width * scale));
+    const h = Math.max(1, Math.round(height * scale));
+    const at = scale === 1 ? '' : ' at half';
+    const { bitmaps, close } = shotsOf(w, h);
+    const pictures = Object.fromEntries(
+      Object.entries(bitmaps).map(([name, b]) => [
+        name,
+        pictureOfBytes(device, b),
+      ]),
+    ) as Record<keyof typeof bitmaps, Picture>;
+    try {
+      const counts = { stack: 0, panorama: 0 };
+      for (const entry of CASES) {
+        const n = counts[entry.kind]++;
+        const props = layers.props(entry.kind, {
+          photos: [OTHER_PHOTO],
+          ...entry.given,
+        });
+        const input = pictures[entry.kind === 'stack' ? 'photo' : 'first'];
+        const other = pictures[entry.other];
+        const gpu = await rendered(device, entry, props, input, other, scale);
+        const exact = exactOf(
+          entry,
+          props,
+          await floatsWith(device, input),
+          await floatsWith(device, other),
+          scale,
+        );
+        out[`${entry.kind} ${n}${at}`] = sizeApart(gpu, exact)
+          ? Number.NaN
+          : shownApart(gpu.data, exact.data);
+      }
+    } finally {
+      for (const picture of Object.values(pictures))
+        closePicture(device, picture);
+      close();
+    }
+  }
+  return out;
+}
+
+/** `floats` past 0–1 (`brightPicture`), on the GPU, with its floats. */
+function brightOf(device: GPUDevice, floats: Floats) {
+  const data = brightPicture(floats.data, floats.width, floats.height);
+  return {
+    picture: pictureOfFloats(device, floats.width, floats.height, data),
+    floats: { ...floats, data },
+  };
+}
+
+/**
+ * Each case's step against the 8-bit step as they show (`8-bit kind n`,
+ * G3, or `8-bit sized kind n`; a size apart is a NaN); and on its shots past 0–1 (the panorama's
+ * cut from the scene past 0–1): none NaN (`bright kind n nonfinite`), the
+ * brightest level kept (`bright kind n most`) and the GPU against the CPU
+ * (`exact bright kind n`).
+ */
+export async function parityMerge(
+  width: number,
+  height: number,
+  layers: CompositeLayers,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const { bitmaps, close } = shotsOf(width, height);
+  const pictures = Object.fromEntries(
+    Object.entries(bitmaps).map(([name, b]) => [
+      name,
+      pictureOfBytes(device, b),
+    ]),
+  ) as Record<keyof typeof bitmaps, Picture>;
+  // The scene past 0–1, cut as the shots are.
+  const sceneBitmap = sceneOf(width, height);
+  const scene = pictureOfBytes(device, sceneBitmap);
+  sceneBitmap.close();
+  const lit = brightOf(device, await floatsWith(device, scene));
+  closePicture(device, scene);
+  const cut = (x: number, w: number): Floats => {
+    const data = new Float32Array(w * height * 4);
+    for (let y = 0; y < height; y++) {
+      const from = (y * lit.floats.width + x) * 4;
+      data.set(lit.floats.data.subarray(from, from + w * 4), y * w * 4);
+    }
+    return { data, width: w, height };
+  };
+  const brightShots: Record<string, Floats> = {
+    photo: brightOf(device, await floatsWith(device, pictures.photo)).floats,
+    first: cut(0, width),
+    along: cut(lit.floats.width - width, width),
+  };
+  for (const shot of ['moved', 'blurred'] as const) {
+    brightShots[shot] = brightOf(
+      device,
+      await floatsWith(device, pictures[shot]),
+    ).floats;
+  }
+  for (const shot of ['moved', 'along'] as const) {
+    brightShots[`${shot} small`] = resamplePixels(
+      brightShots[shot],
+      Math.round(width * 0.75),
+      Math.round(height * 0.75),
+      'bicubic',
+    );
+  }
+  closePicture(device, lit.picture);
+  const out: Record<string, number> = {};
+  try {
+    const counts = { stack: 0, panorama: 0 };
+    for (const entry of CASES) {
+      const n = counts[entry.kind]++;
+      const given = { photos: [OTHER_PHOTO], ...entry.given };
+      const props = layers.props(entry.kind, given);
+      const from = entry.kind === 'stack' ? 'photo' : 'first';
+      const layer = layers.layer(entry.kind, given);
+      if (!layer) throw new Error(`"${entry.kind}" has no GPU renderer yet.`);
+      const shown = await layer(
+        pictures[from],
+        contextOf(device, pictures[entry.other], 1),
+      );
+      const gpu = await floatsWith(device, shown);
+      if (shown !== pictures[from]) closePicture(device, shown);
+      const bytes = await eightBit(
+        entry.kind,
+        props,
+        bitmaps[from],
+        bitmaps[entry.other],
+        null,
+      );
+      // Shots of another size the 8-bit engine sizes by the canvas's smoothing.
+      const sized = entry.other.endsWith(' small') ? 'sized ' : '';
+      out[`8-bit ${sized}${entry.kind} ${n}`] =
+        bytes.length === gpu.data.length
+          ? layerApart(bytes, gpu.data).max
+          : Number.NaN;
+      const input = brightShots[from];
+      const other = brightShots[entry.other];
+      const inputPicture = pictureOfFloats(
+        device,
+        input.width,
+        input.height,
+        input.data,
+      );
+      const otherPicture = pictureOfFloats(
+        device,
+        other.width,
+        other.height,
+        other.data,
+      );
+      const bright = await rendered(
+        device,
+        entry,
+        props,
+        inputPicture,
+        otherPicture,
+        1,
+      );
+      closePicture(device, inputPicture);
+      closePicture(device, otherPicture);
+      out[`bright ${entry.kind} ${n} nonfinite`] = bright.data.filter(
+        (v) => !Number.isFinite(v),
+      ).length;
+      let most = 0;
+      for (let i = 0; i < bright.data.length; i++) {
+        if (i % 4 !== 3) most = Math.max(most, bright.data[i]);
+      }
+      out[`bright ${entry.kind} ${n} most`] = Math.round(most * 25500) / 100;
+      const exact = exactOf(entry, props, input, other, 1);
+      out[`exact bright ${entry.kind} ${n}`] = sizeApart(bright, exact)
+        ? Number.NaN
+        : farthest(bright.data, exact.data);
+    }
+  } finally {
+    for (const picture of Object.values(pictures))
+      closePicture(device, picture);
+    close();
+  }
+  return out;
+}

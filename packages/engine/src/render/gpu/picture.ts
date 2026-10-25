@@ -160,6 +160,15 @@ export function pictureOfFloats(
   return picture;
 }
 
+/** A picture of levels (0–255, straight, unrounded: what the CPU parts work on) on the GPU. */
+export function pictureOfLevels(
+  device: GPUDevice,
+  pixels: { width: number; height: number; data: Float32Array },
+): Picture {
+  const floats = pixels.data.map((v) => v / 255);
+  return pictureOfFloats(device, pixels.width, pixels.height, floats);
+}
+
 /** A part of a picture in pixels. */
 export type PictureBox = {
   x: number;

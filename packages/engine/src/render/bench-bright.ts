@@ -313,7 +313,11 @@ const MIRRORS: Record<
  * down the rows (every 16th row on white's end exactly, and every 16th
  * from the 8th gray) and chroma up to 2.2, many past sRGB.
  */
-function brightPicture(photo: Float32Array, width: number, height: number) {
+export function brightPicture(
+  photo: Float32Array,
+  width: number,
+  height: number,
+) {
   const data = new Float32Array(width * height * 4);
   const half = Math.floor(width / 2);
   for (let y = 0; y < height; y++) {

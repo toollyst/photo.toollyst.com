@@ -260,3 +260,37 @@ describe('stitching', () => {
     expect(out.width).toBeGreaterThan(300);
   });
 });
+
+describe('stitching the GPU engine’s levels', () => {
+  it('stitches levels as bytes, unrounded and past white', () => {
+    const all = scene(400, 200);
+    const a = cut(all, 400, 0, 260, 200);
+    const b = cut(all, 400, 140, 260, 200, 0.85);
+    const plan = planPanorama([a, b], 'perspective');
+    const levels = (gray: typeof a, by = 1) => {
+      const bytes = pixelsOf(gray);
+      return {
+        width: bytes.width,
+        height: bytes.height,
+        data: Float32Array.from(bytes.data, (v, i) =>
+          i % 4 === 3 ? v : v * by,
+        ),
+      };
+    };
+    const bytes = stitch([pixelsOf(a), pixelsOf(b)], plan);
+    const floats = stitch([levels(a), levels(b)], plan);
+    expect(floats.data).toBeInstanceOf(Float32Array);
+    let apart = 0;
+    for (let i = 0; i < bytes.data.length; i++) {
+      apart = Math.max(apart, Math.abs(bytes.data[i] - floats.data[i]));
+    }
+    expect(apart).toBeLessThanOrEqual(0.5);
+    // Twice as bright: past white, not clipped.
+    const bright = stitch([levels(a, 2), levels(b, 2)], plan);
+    let most = 0;
+    for (let i = 0; i < bright.data.length; i++) {
+      if (i % 4 !== 3) most = Math.max(most, bright.data[i]);
+    }
+    expect(most).toBeGreaterThan(300);
+  });
+});

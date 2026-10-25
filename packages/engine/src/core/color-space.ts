@@ -30,6 +30,16 @@ export const toLinear = (value: number) =>
 export const toSrgb = (value: number) =>
   value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
 
+/**
+ * Both curves extended past 0–1, odd round 0 (WGSL's `linear_of` and
+ * `encoded_of`): light brighter than white and colors outside sRGB keep
+ * going, signs kept.
+ */
+export const toLinearSigned = (value: number) =>
+  Math.sign(value) * toLinear(Math.abs(value));
+export const toSrgbSigned = (value: number) =>
+  Math.sign(value) * toSrgb(Math.abs(value));
+
 /** Each sRGB byte in linear light. */
 export const LINEAR_OF_BYTE = Float32Array.from({ length: 256 }, (_, v) =>
   toLinear(v / 255),

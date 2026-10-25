@@ -7,11 +7,11 @@ import type { LayerRenderer } from '../define';
 import type { heal } from './spec';
 
 /** Pixels around the stroke whose color the healing meets. */
-const EDGE = 2;
+export const EDGE = 2;
 /** Brush alpha (0–255) at or below which a pixel is left as it is. */
-const FAINT = 2;
+export const FAINT = 2;
 /** How far spot healing looks for a source, in brush sizes each way. */
-const SEARCH = 4;
+export const SEARCH = 4;
 
 export const renderHeal: LayerRenderer<typeof heal.props> = (
   input,
