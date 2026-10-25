@@ -9,7 +9,8 @@ import type { Picture } from './picture';
  * map is worked out on the CPU by the same pure function the 8-bit engine
  * reads through (`filters/wide-angle.ts`'s `remapPixels`, `filters/distort.ts`,
  * `render/liquify.ts`'s `displacePixels`, `filters/displace.ts`); only the
- * reading is here. Layers that bend their pixels by a map share it, as
+ * reading is here (`WGSL_REMAP_READ`, which `field-remap.ts` shares: a
+ * displacement field read on the GPU itself, no map). Layers that bend their pixels by a map share it, as
  * layers that move a picture whole share `resample.ts`'s mesh.
  */
 
@@ -26,13 +27,13 @@ export const KEEP = -1e30;
 /** A map's x for a pixel read from nowhere (clear with `clear`). */
 export const NOWHERE = -1e9;
 
-const EDGES: Record<RemapEdge, number> = { clear: 0, hold: 1, wrap: 2 };
-
-const REMAP: PixelPass = {
-  name: 'remap',
-  values: ['width', 'edge'],
-  table: true,
-  code: /* wgsl */ `
+/**
+ * WGSL: `read_at(s)`, the input read at `s` (pixels, centers at whole
+ * numbers) between its four nearest pixels in premultiplied color, past
+ * its edge as `values.edge` says (`EDGES`). For a pixel pass with an
+ * `edge` value.
+ */
+export const WGSL_REMAP_READ = /* wgsl */ `
 fn tap(p: vec2i, size: vec2i) -> vec4f {
   var q = p;
   if (values.edge == 0.0) {
@@ -52,10 +53,7 @@ fn fold(v: f32, size: f32) -> f32 {
   }
   return v;
 }
-fn pixel(color: vec4f) -> vec4f {
-  let at = (here.y * u32(values.width) + here.x) * 2u;
-  let s = vec2f(table[at], table[at + 1u]);
-  if (s.x < -1e29) { return color; }
+fn read_at(s: vec2f) -> vec4f {
   let size = vec2i(textureDimensions(input));
   if (values.edge == 0.0 &&
       !(s.x > -1.0 && s.y > -1.0 && s.x < f32(size.x) && s.y < f32(size.y))) {
@@ -70,6 +68,23 @@ fn pixel(color: vec4f) -> vec4f {
   let sum = mix(top, bottom, k.y);
   if (sum.a <= 0.0) { return vec4f(0.0); }
   return vec4f(sum.rgb / sum.a, sum.a);
+}
+`;
+
+/** The edge `WGSL_REMAP_READ` reads past, as its `edge` value. */
+export const EDGES: Record<RemapEdge, number> = { clear: 0, hold: 1, wrap: 2 };
+
+const REMAP: PixelPass = {
+  name: 'remap',
+  values: ['width', 'edge'],
+  table: true,
+  code: /* wgsl */ `
+${WGSL_REMAP_READ}
+fn pixel(color: vec4f) -> vec4f {
+  let at = (here.y * u32(values.width) + here.x) * 2u;
+  let s = vec2f(table[at], table[at + 1u]);
+  if (s.x < -1e29) { return color; }
+  return read_at(s);
 }
 `,
 };
