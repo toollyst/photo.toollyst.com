@@ -252,7 +252,8 @@ test('tone and color layers keep light past white and colors past sRGB (G2)', as
   // channels in order never turns a hue toward its complement; and where
   // the engine has the layer's float math on the CPU (the Vitest tests'),
   // the GPU within 1/4096 of it (RT-127, RT-128, RT-132, RT-136, RT-137,
-  // RT-138).
+  // RT-138). The Filter Gallery too: its effects' float math is the
+  // 8-bit engine's function, unrounded.
   console.log(JSON.stringify(apart));
   const keys = Object.keys(apart);
   for (const kind of TONE_LAYERS) {
@@ -264,6 +265,7 @@ test('tone and color layers keep light past white and colors past sRGB (G2)', as
     'adjust',
     'calibration',
     'equalize',
+    'gallery',
     'hue',
     'levels',
     'point-color',

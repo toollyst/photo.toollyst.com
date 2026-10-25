@@ -68,6 +68,8 @@ export const OLD_IS_WRONG: Record<string, string> = {
   duotone: 'floors luma that lands just under a whole level',
   filter: 'truncates its matrix to a byte and clips before the tones and mix',
   framing: 'draws the photo a fraction of a pixel over, smoothed by the canvas',
+  gallery:
+    "rounds each stage to bytes (the oil paint, each blur pass, the edges, a smear, a displacement map): Dry Brush's rounded paint crosses a posterize step, 32 levels",
   grain: 'enlarges its noise by the canvas, not bilinear between grains',
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
   harmonize: 'clips the matched colors to bytes before its sliders',
