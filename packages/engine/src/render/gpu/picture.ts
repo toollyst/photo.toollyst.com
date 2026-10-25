@@ -243,6 +243,53 @@ export async function floatsOf(
 }
 
 /**
+ * Runs `use` on the picture's rows of RGBA floats as it holds them (row y
+ * at `rows[y]`, `width` × 4 long), read off the GPU and used where they
+ * land, no copy made: every band read at once and kept until `use` is
+ * done. For CPU work that reads the whole picture, in any order.
+ */
+export async function withRows<T>(
+  device: GPUDevice,
+  picture: Picture,
+  use: (rows: Float32Array[]) => T,
+): Promise<T> {
+  const { width, height } = picture;
+  const stride = Math.ceil((width * BYTES_PER_PIXEL) / 256) * 256;
+  const most = Math.min(device.limits.maxBufferSize, READ_BAND_BYTES);
+  const bands = rowBands(height, stride, most).map((band) => ({
+    ...band,
+    buffer: device.createBuffer({
+      size: stride * band.rows,
+      usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
+    }),
+  }));
+  try {
+    const encoder = device.createCommandEncoder({ label: 'rows' });
+    for (const { y, rows, buffer } of bands) {
+      encoder.copyTextureToBuffer(
+        { texture: picture.texture, origin: [0, y] },
+        { buffer, bytesPerRow: stride, rowsPerImage: rows },
+        [width, rows],
+      );
+    }
+    device.queue.submit([encoder.finish()]);
+    await Promise.all(bands.map(({ buffer }) => buffer.mapAsync(MAP_READ)));
+    const rows: Float32Array[] = [];
+    const strideFloats = stride / 4;
+    for (const band of bands) {
+      const floats = new Float32Array(band.buffer.getMappedRange());
+      for (let y = 0; y < band.rows; y++) {
+        const at = y * strideFloats;
+        rows.push(floats.subarray(at, at + width * 4));
+      }
+    }
+    return use(rows);
+  } finally {
+    for (const { buffer } of bands) buffer.destroy();
+  }
+}
+
+/**
  * `part` copied into `picture` with its corner at (`x`, `y`): for a
  * picture its maker is still building (a layer painting stroke by
  * stroke), never one handed in.
