@@ -63,11 +63,10 @@ export function actionTools(deps: Editing & ActionKeeping): Tool[] {
         ]),
         id: z.string().nullable().describe('The action’s id or name.'),
         name: z.string().max(80).nullable(),
-        count: z.number().int().min(1).max(200).nullable(),
+        count: z.number().int().min(1).nullable(),
         on: z
           .array(z.string())
           .min(1)
-          .max(500)
           .nullable()
           .describe('play: photo ids, or workIds (list_recent).'),
         command: z

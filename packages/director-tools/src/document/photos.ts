@@ -87,7 +87,6 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
           name: z
             .string()
             .min(1)
-            .max(80)
             .nullable()
             .describe(
               'A name for it, as the person will read it; null for "Canvas".',
@@ -158,7 +157,6 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
           name: z
             .string()
             .min(1)
-            .max(120)
             .describe('A file name for it, e.g. "logo.png".'),
           mimeType: z
             .enum(Object.keys(IMAGE_TYPES) as [keyof typeof IMAGE_TYPES])

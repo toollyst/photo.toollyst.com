@@ -95,7 +95,6 @@ const Settings = z
           height: z.number().positive(),
         }),
       )
-      .max(100)
       .nullable()
       .describe(
         'cells: each from the top-left inside the margins, in the page’s unit.',
@@ -211,7 +210,6 @@ export const printTools = (deps: PrintDeps) => [
         photoIds: z
           .array(z.string())
           .min(1)
-          .max(500)
           .nullable()
           .describe('The open photos, in order; null: every open photo.'),
         template: z.string().nullable().describe('A template’s name, or null.'),

@@ -70,6 +70,28 @@ describe('quality', () => {
     expect(qualityOf(overshot(0.5, 2), photo).halo).not.toEqual([]);
   });
 
+  test('past the largest three of a kind, the rest are counted, not dropped unsaid', () => {
+    // Five apart parts smoothed flat, each two blocks tall, on a wide photo.
+    const [width, height] = [512, 96];
+    const wide = (smooth: (x: number, y: number) => boolean) => {
+      const data = new Uint8ClampedArray(width * height * 4);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const by = smooth(x, y) ? 0 : (x + y) % 2 ? 20 : -20;
+          data.set([180 + by, 140 + by, 120 + by, 255], (y * width + x) * 4);
+        }
+      }
+      return { width, height, data };
+    };
+    const photo = wide(() => false);
+    const five = wide(
+      (x, y) => y < 64 && Math.floor(x / 32) % 2 === 0 && x < 320,
+    );
+    const { flattened, more } = qualityOf(five, photo);
+    expect(flattened).toHaveLength(3);
+    expect(more).toEqual({ halo: 0, flattened: 2, seam: 0 });
+  });
+
   test('texture lost with the color kept is flattened; a new color is not', () => {
     const photo = textured([180, 140, 120], 20);
     const smooth = picture(() => [180, 140, 120]);
@@ -142,6 +164,7 @@ describe('quality', () => {
       halo: [],
       flattened: [],
       seam: [],
+      more: { halo: 0, flattened: 0, seam: 0 },
     });
   });
 });

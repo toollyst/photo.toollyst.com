@@ -712,7 +712,6 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
                 point: z.number().int().min(0),
               }),
             )
-            .max(500)
             .nullable()
             .describe('average: the points.'),
           axis: z

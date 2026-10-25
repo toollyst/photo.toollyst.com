@@ -112,7 +112,6 @@ const Settings = z
             .describe('Where inside the margins; null: bottom.'),
         }),
       )
-      .max(9)
       .nullable()
       .describe('Overlays on every photo’s slide (identity plate, caption).'),
     intro: Title.describe('A title slide first; null: none.'),
@@ -184,7 +183,6 @@ export const slideshowTools = (deps: SlideshowDeps) => [
         photoIds: z
           .array(z.string())
           .min(1)
-          .max(500)
           .nullable()
           .describe('The open photos, in order; null: every open photo.'),
         template: z.string().nullable().describe('A template’s name, or null.'),

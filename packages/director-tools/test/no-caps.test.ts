@@ -1,0 +1,224 @@
+// Photoshop, Illustrator and Lightroom are the floor (RT-139): a call takes
+// as many photos, points, ids and words as the person could give the
+// editor. The only most a tool's input keeps is one the editor has too,
+// listed here with where it is; anything else is a cap to take out.
+
+import type { Provider, Tool } from '@photo/director-mcp';
+import { layerTools } from '@photo/engine-tools';
+import { describe, expect, test } from 'vitest';
+import { z } from 'zod';
+
+import {
+  createCheckProvider,
+  createDocumentProvider,
+  createFilesProvider,
+  createModelsProvider,
+  createRenderProvider,
+  createRunProvider,
+  createWorkspaceProvider,
+  toolInput,
+} from '../src';
+import { createMemoryWindow, testSandbox } from '../testing';
+import { connectAgent } from './connect';
+
+const unused = async () => {
+  throw new Error('not in this test');
+};
+
+const window = createMemoryWindow();
+const providers: Provider[] = [
+  createDocumentProvider(window),
+  createRenderProvider(window),
+  createCheckProvider(window),
+  createWorkspaceProvider(window),
+  createFilesProvider({
+    photos: window.photos,
+    openFile: unused,
+    importFolder: unused,
+    saveFile: unused,
+  }),
+  createModelsProvider(window),
+  createRunProvider({ sandbox: testSandbox }),
+];
+const tools: Tool[] = providers.flatMap((provider) => provider.tools);
+
+type Node = Record<string, unknown>;
+
+/** Every most of a count or a length in a schema, as `path: most`. */
+function mostsOf(schema: Node, at: string, found: string[]) {
+  // A pair or a box is its shape, not a count: its length is fixed.
+  if (
+    typeof schema.maxItems === 'number' &&
+    schema.minItems !== schema.maxItems
+  ) {
+    found.push(`${at}: ${schema.maxItems} items`);
+  }
+  if (typeof schema.maxLength === 'number') {
+    found.push(`${at}: ${schema.maxLength} letters`);
+  }
+  for (const [key, value] of Object.entries(schema)) {
+    if (!value || typeof value !== 'object') continue;
+    if (key === 'properties') {
+      for (const [name, field] of Object.entries(value as Node)) {
+        mostsOf(field as Node, `${at}.${name}`, found);
+      }
+    } else if (key === 'items' || key === 'additionalProperties') {
+      mostsOf(value as Node, `${at}[]`, found);
+    } else if (Array.isArray(value)) {
+      for (const each of value) {
+        if (each && typeof each === 'object') mostsOf(each as Node, at, found);
+      }
+    }
+  }
+  return found;
+}
+
+const json = (schema: z.ZodType) =>
+  z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Node;
+
+/**
+ * The mosts that stay: each the editor's own, so a longer one would be
+ * cut there without a word. Names and words the document trims (`doc`,
+ * the editor's store), the transfer of a .cube file (as of an image), and
+ * an element's values from the engine's own specs (layers below).
+ */
+const KEPT = [
+  'actions.name: 80 letters', // editor MAX_ACTION_NAME
+  'artboards.name: 60 letters', // engine MAX_ARTBOARD_NAME
+  'artboards.rect: 4 items', // [width, height] or [x, y, width, height]
+  'collection.filter.people[]: 80 letters', // doc MAX_PERSON_NAME
+  'collection.name: 80 letters', // doc MAX_COLLECTION_NAME
+  'copy_to_all_photos.preset.name: 60 letters', // doc MAX_DEVELOP_PRESET_NAME
+  'count.name: 80 letters', // doc measure: a count group's name
+  'export_photos.settings.names: 200 letters', // doc export-settings
+  'export_photos.settings.screens[].suffix: 40 letters',
+  'export_photos.settings.watermark.text: 120 letters',
+  'export_presets.name: 60 letters', // editor MAX_PRESET_NAME
+  'export_presets.settings.names: 200 letters', // doc export-settings
+  'export_presets.settings.screens[].suffix: 40 letters',
+  'export_presets.settings.watermark.text: 120 letters',
+  'layer.name: 80 letters', // doc renameGroup
+  'list_recent.filter.people[]: 80 letters', // doc MAX_PERSON_NAME
+  'metadata_presets.name: 60 letters', // doc MAX_METADATA_PRESET_NAME
+  'people.name: 80 letters', // doc MAX_PERSON_NAME
+  'rename_photo.name: 120 letters', // editor store renamePhoto
+  'slices.name: 80 letters', // doc slices
+  'slices.scales[].suffix: 40 letters',
+  'snapshots.name: 80 letters', // doc MAX_SNAPSHOT_NAME
+  'variables.name: 80 letters', // doc variables
+];
+
+describe('a tool’s input', () => {
+  test('keeps no most of a count or a length but the editor’s own', () => {
+    const found = tools.flatMap((tool) =>
+      mostsOf(json(tool.input), tool.name, []),
+    );
+    const own = (most: string) =>
+      // A keyword, a title, a caption, a creator and a copyright as the
+      // document keeps them (doc MAX_TEXT, INFO_TEXTS); a font's name as
+      // print keeps it; a look's name as the engine keeps it.
+      /\b(keywords|addKeywords|removeKeywords|synonyms)\[\]: 200 letters$/.test(
+        most,
+      ) ||
+      (/\.(name|parent|rename): 200 letters$/.test(most) &&
+        most.startsWith('keywords.')) ||
+      /\.(title|creator|copyright): 200 letters$/.test(most) ||
+      /\.caption: 2000 letters$/.test(most) ||
+      /\bfont: 200 letters$/.test(most) ||
+      /\.lut\.name: 120 letters$/.test(most);
+    expect(found.filter((most) => !own(most)).sort()).toEqual([...KEPT].sort());
+  });
+
+  test('of an element keeps only the mosts its spec has', () => {
+    // Tab stops are any length (RT-150); an area takes any number of parts.
+    const found = layerTools.flatMap((tool) =>
+      mostsOf(json(toolInput(tool)), tool.id, []),
+    );
+    expect(found.filter((most) => /tabStops|parts|modify/.test(most))).toEqual(
+      [],
+    );
+  });
+});
+
+describe('a call past an old most', () => {
+  test('counts 1001 points, all numbered', async () => {
+    const { call } = await connectAgent(createMemoryWindow(), 'auto');
+    const points = Array.from({ length: 1001 }, (_, i) => ({
+      x: i % 100,
+      y: Math.floor(i / 100),
+    }));
+    const { data } = await call('count', {
+      photoId: 'beach.jpg',
+      action: 'add',
+      group: null,
+      points,
+      number: null,
+      name: null,
+      color: null,
+      visible: null,
+      marker: null,
+      label: null,
+      remove: null,
+    });
+    expect(JSON.stringify(data)).toContain('1001');
+  });
+
+  test('takes 201 photos to export, 101 slices, 501 shared items, 11 samplers and a 201-letter name', () => {
+    /** What a tool's input finds wrong with `args`: nothing when it takes them. */
+    const wrong = (name: string, args: Record<string, unknown>) => {
+      const found = tools.find((tool) => tool.name === name);
+      if (!found) throw new Error(name);
+      const parsed = found.input.safeParse(args);
+      return parsed.success
+        ? []
+        : parsed.error.issues.map((each) => each.message);
+    };
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
+    expect(
+      wrong('export_photos', {
+        photoIds: ids(201),
+        preset: null,
+        settings: null,
+        save: null,
+      }),
+    ).toEqual([]);
+    expect(
+      wrong('slices', {
+        photoId: null,
+        action: 'remove',
+        id: null,
+        name: null,
+        box: null,
+        of: null,
+        alone: null,
+        ids: ids(101),
+        scales: null,
+      }),
+    ).toEqual([]);
+    expect(
+      wrong('libraries', {
+        photoId: null,
+        action: 'remove',
+        ids: ids(501),
+        kinds: null,
+      }),
+    ).toEqual([]);
+    expect(
+      wrong('sample', {
+        photoId: null,
+        points: Array.from({ length: 11 }, () => ({ x: 0.5, y: 0.5 })),
+        size: null,
+        region: null,
+        upTo: null,
+      }),
+    ).toEqual([]);
+    expect(
+      wrong('group_into_layer', {
+        photoId: null,
+        stepIds: ['s'],
+        name: 'a'.repeat(201),
+        layerId: null,
+      }),
+    ).toEqual([]);
+  });
+});

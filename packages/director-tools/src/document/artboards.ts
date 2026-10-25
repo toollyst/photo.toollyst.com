@@ -103,7 +103,6 @@ export function artboardTools(deps: Editing): Tool[] {
             ),
           art: z
             .array(z.string())
-            .max(200)
             .nullable()
             .describe(
               'fit: layer ids to fit round; null for what is drawn on the page.',

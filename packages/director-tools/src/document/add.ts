@@ -221,7 +221,7 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             ),
           along: z
             .object({
-              ids: z.array(z.string().min(1)).min(1).max(100),
+              ids: z.array(z.string().min(1)).min(1),
               simulatePressure: z.boolean().optional(),
             })
             .nullish()
@@ -307,7 +307,6 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
               }).describe('One stroke.'),
             )
             .min(1)
-            .max(100)
             .describe('In the order painted.'),
         })
         .describe('Where to paint, the brush and the strokes.'),

@@ -53,7 +53,6 @@ export function stackTools(deps: Library & RecentWorks): Tool[] {
           stackId: z.string().min(1).nullable(),
           workIds: z
             .array(z.string().min(1))
-            .max(500)
             .nullable()
             .describe('stack, remove: photos (workIds or photoIds); top: one.'),
           seconds: z
