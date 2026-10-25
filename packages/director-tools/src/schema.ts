@@ -894,11 +894,12 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               : 'A color as #rrggbb.',
           ),
         );
-    case 'text':
-      return z
-        .string()
-        .max(spec.maxLength ?? 500)
-        .describe(describe(spec));
+    case 'text': {
+      const most = spec.maxLength ?? 500;
+      return (
+        Number.isFinite(most) ? z.string().max(most) : z.string()
+      ).describe(describe(spec));
+    }
     case 'rect':
       return spec.free
         ? z

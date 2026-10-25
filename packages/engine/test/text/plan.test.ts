@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-
 import { columnParts, standsUpright } from '../../src/layers/text/layout';
 import {
   type Measurer,
@@ -8,6 +7,8 @@ import {
   type TextPlan,
   warpPoint,
 } from '../../src/layers/text/plan';
+import { text as textLayer } from '../../src/layers/text/spec';
+import { normalizeProps } from '../../src/schema';
 
 const IMAGE = { width: 1000, height: 500 };
 
@@ -286,5 +287,43 @@ describe('planning text', () => {
     expect(plan({ warp: 'arc', warpBend: 0 }).warp).toBeNull();
     // Text on a path is never warped.
     expect(plan({ warp: 'arc', path: ACROSS }).warp).toBeNull();
+  });
+});
+
+describe('long text', () => {
+  const words = (letters: number) =>
+    Array.from({ length: Math.ceil(letters / 6) }, (_, k) =>
+      k % 40 === 39 ? 'words\n' : 'words ',
+    )
+      .join('')
+      .slice(0, letters);
+
+  it('keeps every letter: a text has no most', () => {
+    const long = words(200_000);
+    expect(normalizeProps(textLayer.props, { text: long }).text).toHaveLength(
+      200_000,
+    );
+  });
+
+  it('lays out in time that grows with the letters, not faster', () => {
+    const time = (letters: number) => {
+      const props = text({ text: words(letters), size: 1 });
+      expect(planText(props, IMAGE, measure)?.lines.length).toBeGreaterThan(
+        letters / 300,
+      );
+      // The quickest of a few, so a busy machine weighs less.
+      let took = Number.POSITIVE_INFINITY;
+      for (let run = 0; run < 3; run++) {
+        const start = performance.now();
+        planText(props, IMAGE, measure);
+        took = Math.min(took, performance.now() - start);
+      }
+      return took;
+    };
+    const short = Math.max(1, time(20_000));
+    const long = time(200_000);
+    // Ten times the letters: about ten times the time (a hundred if square;
+    // a busy machine gives a few times either way).
+    expect(long / short).toBeLessThan(40);
   });
 });
