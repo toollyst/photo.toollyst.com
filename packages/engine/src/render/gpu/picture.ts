@@ -1,3 +1,4 @@
+import { rowBands } from '../../core/picture-tiles';
 import { onDeviceLost } from './device';
 import { BUFFER, MAP_READ, TEXTURE } from './flags';
 
@@ -17,6 +18,8 @@ export type Picture = {
 
 export const PICTURE_FORMAT: GPUTextureFormat = 'rgba32float';
 const BYTES_PER_PIXEL = 16;
+/** The most a read off the GPU stages at once (and a write puts up at once). */
+export const READ_BAND_BYTES = 64 * 1024 * 1024;
 
 /**
  * Pictures let go, kept to be used again by the next picture of their
@@ -188,28 +191,35 @@ async function readRows(
   row: (floats: Float32Array, y: number) => void,
 ) {
   const { width, height } = box;
-  // Rows are copied out 256-byte aligned.
+  // Rows are copied out 256-byte aligned, a band at a time: a 16384 px
+  // square is 4 GiB, past what one buffer may hold.
   const stride = Math.ceil((width * BYTES_PER_PIXEL) / 256) * 256;
-  const buffer = device.createBuffer({
-    size: stride * height,
-    usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
-  });
-  const encoder = device.createCommandEncoder();
-  encoder.copyTextureToBuffer(
-    { texture: picture.texture, origin: [box.x, box.y] },
-    { buffer, bytesPerRow: stride, rowsPerImage: height },
-    [width, height],
-  );
-  device.queue.submit([encoder.finish()]);
-  await buffer.mapAsync(MAP_READ);
-  const rows = new Float32Array(buffer.getMappedRange());
-  const rowFloats = width * 4;
-  const strideFloats = stride / 4;
-  for (let y = 0; y < height; y++) {
-    row(rows.subarray(y * strideFloats, y * strideFloats + rowFloats), y);
+  const most = Math.min(device.limits.maxBufferSize, READ_BAND_BYTES);
+  for (const band of rowBands(height, stride, most)) {
+    const buffer = device.createBuffer({
+      size: stride * band.rows,
+      usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
+    });
+    const encoder = device.createCommandEncoder();
+    encoder.copyTextureToBuffer(
+      { texture: picture.texture, origin: [box.x, box.y + band.y] },
+      { buffer, bytesPerRow: stride, rowsPerImage: band.rows },
+      [width, band.rows],
+    );
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(MAP_READ);
+    const rows = new Float32Array(buffer.getMappedRange());
+    const rowFloats = width * 4;
+    const strideFloats = stride / 4;
+    for (let y = 0; y < band.rows; y++) {
+      row(
+        rows.subarray(y * strideFloats, y * strideFloats + rowFloats),
+        band.y + y,
+      );
+    }
+    buffer.unmap();
+    buffer.destroy();
   }
-  buffer.unmap();
-  buffer.destroy();
 }
 
 const wholeOf = (picture: Picture): PictureBox => ({

@@ -765,8 +765,13 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
   // smoothing, not bicubic, so there it is only reported (`8-bit sized …`,
   // `OLD_IS_WRONG`; its exact check is in `exact-layers`). The shots past
   // 0–1 again: no NaN, light past white kept, and the GPU against the same
-  // solvers in floats.
+  // solvers in floats. Each panorama made in tiles of 128 px (as one past
+  // the GPU's side is), its shots sized in tiles where they pass it: the
+  // same pixels as made whole, no tile past 128.
   console.log(JSON.stringify(apart));
+  expect(
+    Object.keys(apart).filter((key) => /^tiled panorama \d+$/.test(key)).length,
+  ).toBeGreaterThan(2);
   for (const kind of ['stack', 'panorama']) {
     expect(
       Object.keys(apart).filter((key) =>
@@ -776,7 +781,11 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
     ).toBeGreaterThan(2);
   }
   for (const [what, value] of Object.entries(apart)) {
-    if (what.startsWith('8-bit sized ')) {
+    if (what.startsWith('tiled ') && what.endsWith(' side')) {
+      expect.soft(value, what).toBeLessThanOrEqual(128);
+    } else if (what.startsWith('tiled ')) {
+      expect.soft(value, what).toBe(0);
+    } else if (what.startsWith('8-bit sized ')) {
       expect.soft(Number.isNaN(value), what).toBe(false);
     } else if (what.startsWith('8-bit ')) {
       expect.soft(value, what).toBeLessThanOrEqual(1);
