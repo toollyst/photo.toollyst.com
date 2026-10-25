@@ -3,15 +3,18 @@ import type { PdfSettings } from '../../layers/define';
 import { PAGE_SIZES } from '../../layers/pdf/spec';
 import { reading } from '../cache';
 import { createCanvas } from '../canvas';
+import { closePicture, type Picture } from '../gpu/picture';
+import { ditheredCanvasOf } from '../gpu/readout';
 import { shownPixels } from '../pipeline';
 import type { DocumentReport } from '../protocol';
 import { STALE } from '../state';
 import { type PdfPlacement, photoPageScale, writePdf } from './pdf-file';
-import { cutPiece } from './tiles';
+import { cutPiece, cutPiecePicture } from './tiles';
 
 /*
  * Worker only. A `pdf` output: this photo's result (or each of its
- * artboards) and the photos it names, a JPEG page each.
+ * artboards) and the photos it names, a JPEG page each, from the 8-bit
+ * engine's bitmaps or the GPU engine's pictures.
  */
 
 const PDF_MARGINS: Record<string, number> = { none: 0, small: 24, large: 54 };
@@ -68,48 +71,120 @@ export const pdfSources = (
   ...pdf.photos.map((photoId) => ({ photoId })),
 ];
 
+/**
+ * A page's picture over white in 8 bits, on a canvas; null when it is left
+ * out (a photo closed since: every photo that combined it redraws without
+ * it; one that fails to compute throws).
+ */
+type PageCanvas = (source: PdfSource) => Promise<OffscreenCanvas | null>;
+
+/** The pages `pdfSources` lists, one page at a time, each a JPEG. */
+async function writePages(
+  pdf: PdfSettings,
+  artboards: readonly Piece[],
+  live: () => boolean,
+  pageCanvas: PageCanvas,
+): Promise<DocumentReport> {
+  const pages = [];
+  for (const source of pdfSources(pdf, artboards)) {
+    if (!live()) throw STALE;
+    const canvas = await pageCanvas(source);
+    if (!canvas) continue;
+    const jpeg = await canvas.convertToBlob({
+      type: 'image/jpeg',
+      quality: pdf.quality / 100,
+    });
+    pages.push({
+      image: {
+        jpeg: new Uint8Array(await jpeg.arrayBuffer()),
+        width: canvas.width,
+        height: canvas.height,
+      },
+      place: pdfPlacement(canvas.width, canvas.height, pdf),
+    });
+  }
+  return { blob: writePdf(pages), pages: pages.length };
+}
+
 /** The pages `pdfSources` lists, one page at a time. */
-export async function encodeDocument(
+export function encodeDocument(
   first: ImageBitmap,
   pdf: PdfSettings,
   artboards: readonly Piece[],
   live: () => boolean,
 ): Promise<DocumentReport> {
-  const pages = [];
-  for (const source of pdfSources(pdf, artboards)) {
+  return writePages(pdf, artboards, live, async (source) => {
     const bitmap =
       'photoId' in source
         ? await shownPixels(source.photoId)
         : source.piece
           ? cutPiece(first, source.piece)
           : first;
-    // A photo closed since: left out, as every photo that combined it
-    // redraws without it. One that fails to compute throws (`shownPixels`).
-    if (!bitmap) continue;
+    if (!bitmap) return null;
     // A piece cut out here is this page's own, let go once on the page.
     const cut = 'piece' in source && source.piece !== null;
-    const page = await reading([bitmap], async () => {
-      if (!live()) throw STALE;
+    return reading([bitmap], async () => {
       const [canvas, context] = createCanvas(bitmap.width, bitmap.height);
       context.fillStyle = '#ffffff';
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(bitmap, 0, 0);
-      const jpeg = await canvas.convertToBlob({
-        type: 'image/jpeg',
-        quality: pdf.quality / 100,
-      });
-      return {
-        image: {
-          jpeg: new Uint8Array(await jpeg.arrayBuffer()),
-          width: canvas.width,
-          height: canvas.height,
-        },
-        place: pdfPlacement(canvas.width, canvas.height, pdf),
-      };
+      return canvas;
     }).finally(() => {
       if (cut) bitmap.close();
     });
-    pages.push(page);
+  });
+}
+
+/**
+ * Another open photo's shown picture, held while `use` runs; null when the
+ * photo was closed since.
+ */
+export type ShownPicture = <T>(
+  photoId: string,
+  use: (picture: Picture) => Promise<T>,
+) => Promise<T | null>;
+
+const WHITE = [1, 1, 1, 1] as const;
+
+/** `box` of the picture over white, dithered to 8 bits, on a canvas. */
+async function overWhite(
+  device: GPUDevice,
+  picture: Picture,
+  box: Piece,
+): Promise<OffscreenCanvas> {
+  const page = cutPiecePicture(device, picture, box, WHITE);
+  try {
+    return (await ditheredCanvasOf(device, page)).canvas;
+  } finally {
+    closePicture(device, page);
   }
-  return { blob: writePdf(pages), pages: pages.length };
+}
+
+/**
+ * `encodeDocument` for the GPU engine's picture (and the other photos'
+ * pictures, from `shown`): each page's box copied out over white in
+ * floats, then dithered to 8 bits; pages stay JPEG. `first` is left to
+ * the caller.
+ */
+export function encodeDocumentOfPicture(
+  device: GPUDevice,
+  first: Picture,
+  pdf: PdfSettings,
+  artboards: readonly Piece[],
+  live: () => boolean,
+  shown: ShownPicture,
+): Promise<DocumentReport> {
+  const whole = (picture: Picture): Piece => ({
+    x: 0,
+    y: 0,
+    width: picture.width,
+    height: picture.height,
+  });
+  return writePages(pdf, artboards, live, (source) =>
+    'photoId' in source
+      ? shown(source.photoId, (picture) =>
+          overWhite(device, picture, whole(picture)),
+        )
+      : overWhite(device, first, source.piece ?? whole(first)),
+  );
 }

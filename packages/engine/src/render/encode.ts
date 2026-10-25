@@ -1,15 +1,19 @@
 import { type DeepFile, deepFileOf, encodeDeepFile } from '../codecs/deep-file';
-import { floatsOfBytes } from '../codecs/float-picture';
+import { dither8 } from '../codecs/dither';
+import { type FloatPicture, floatsOfBytes } from '../codecs/float-picture';
 import { encodeGif } from '../codecs/gif';
 import { spaceProfile, withIcc } from '../codecs/icc-embed';
 import { encodePng8 } from '../codecs/png8';
 import { encodeTiff } from '../codecs/tiff';
 import type { RgbSpaceId } from '../color/profiles';
-import type { OutputSettings } from '../core/types';
+import type { OutputSettings, Size } from '../core/types';
 import { outputBitsOf, outputTypeOf } from '../layers/encode/spec';
-import { createCanvas } from './canvas';
-import { thumbnailSizeOf } from './copy-sizes';
+import { canvasOfLevels, createCanvas } from './canvas';
+import { scaledSize, thumbnailSizeOf } from './copy-sizes';
 import { deflateOnFiles } from './files';
+import { mattedPicture, scaledPicture } from './gpu/copies';
+import { closePicture, type Picture } from './gpu/picture';
+import { ditheredLevelsOf, floatPictureOf } from './gpu/readout';
 
 const LOSSY = ['image/jpeg', 'image/webp', 'image/avif'];
 const SEARCH_STEPS = 7;
@@ -38,12 +42,26 @@ export type Encoded = {
   note?: string;
 };
 
-function draw(
+/**
+ * A picture ready to be written as a file at one size: its straight RGBA
+ * levels (what our 8-bit writers take), its floats (what a 16- or 32-bit
+ * file takes) and a canvas of it (what the browser encodes). The 8-bit
+ * engine's bitmap drawn on a canvas (`bitmapFrame`), or the GPU engine's
+ * picture read back once (`pictureFrame`).
+ */
+type Frame = Size & {
+  levels(): Uint8ClampedArray<ArrayBuffer>;
+  floats(): FloatPicture;
+  canvas(): OffscreenCanvas;
+};
+
+/** The bitmap drawn at `scale`, over `matte` for a JPEG. */
+function bitmapFrame(
   bitmap: ImageBitmap,
   scale: number,
   type: string,
   matte: string,
-): OffscreenCanvas {
+): Frame {
   const [canvas, context] = createCanvas(
     bitmap.width * scale,
     bitmap.height * scale,
@@ -53,7 +71,70 @@ function draw(
     context.fillRect(0, 0, canvas.width, canvas.height);
   }
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return canvas;
+  const { width, height } = canvas;
+  const levels = () => context.getImageData(0, 0, width, height).data;
+  return {
+    width,
+    height,
+    levels,
+    // The 8-bit engine's bytes / 255 until the 32-bit engine hands its
+    // floats over.
+    floats: () => ({ width, height, data: floatsOfBytes(levels()) }),
+    canvas: () => canvas,
+  };
+}
+
+/**
+ * The picture at `scale` (each pixel the exact mean of what it covers,
+ * `scaledPicture`), over `matte` for a JPEG (blended in floats), read back
+ * once: dithered to 8 bits on the GPU, or its floats for a `deep` file.
+ * Each read goes a band of rows at a time.
+ */
+async function pictureFrame(
+  device: GPUDevice,
+  picture: Picture,
+  scale: number,
+  type: string,
+  matte: string,
+  deep: boolean,
+): Promise<Frame> {
+  const scaled =
+    scale < 1
+      ? scaledPicture(device, picture, scaledSize(picture, scale))
+      : picture;
+  const drawn =
+    type === 'image/jpeg' ? mattedPicture(device, scaled, matte) : scaled;
+  const { width, height } = drawn;
+  try {
+    if (deep) {
+      const floats = await floatPictureOf(device, drawn);
+      // A deep file is written from its floats alone; its bytes are
+      // `dither8`'s, the GPU's very bytes.
+      const levels = () => dither8(floats) as Uint8ClampedArray<ArrayBuffer>;
+      return {
+        width,
+        height,
+        levels,
+        floats: () => floats,
+        canvas: () => canvasOfLevels(new ImageData(levels(), width, height)),
+      };
+    }
+    const levels = await ditheredLevelsOf(device, drawn);
+    let canvas: OffscreenCanvas | null = null;
+    return {
+      width,
+      height,
+      levels: () => levels,
+      floats: () => ({ width, height, data: floatsOfBytes(levels) }),
+      canvas: () => {
+        canvas ??= canvasOfLevels(new ImageData(levels, width, height));
+        return canvas;
+      },
+    };
+  } finally {
+    if (drawn !== picture) closePicture(device, drawn);
+    if (scaled !== picture && scaled !== drawn) closePicture(device, scaled);
+  }
 }
 
 /**
@@ -75,35 +156,36 @@ async function tagged(blob: Blob, space: RgbSpaceId): Promise<Blob> {
 }
 
 /**
- * The canvas as a file: TIFF, GIF, PNG-8 and the 16- and 32-bit files
+ * The frame as a file: TIFF, GIF, PNG-8 and the 16- and 32-bit files
  * (`deep`) by our own writers, the rest as the browser encodes them; the
  * profile of the space its numbers are in embedded where it is written
  * (so a size limit counts it too).
  */
 async function toBlob(
-  canvas: OffscreenCanvas,
+  frame: Frame,
   type: string,
   quality: number,
   making: Making = {},
   deep: DeepFile | null = null,
 ): Promise<Blob> {
   const space = (making.profile ?? 'srgb') as RgbSpaceId;
-  const ours =
-    deep ||
+  if (deep) {
+    // Deflated by the file workers, strips at once.
+    const file = await encodeDeepFile(
+      frame.floats(),
+      deep,
+      deflateOnFiles,
+      space,
+    );
+    return new Blob([file as BlobPart], { type });
+  }
+  if (
     type === 'image/tiff' ||
     type === 'image/gif' ||
-    (type === 'image/png' && making.png8);
-  const context = ours ? canvas.getContext('2d') : null;
-  if (context) {
-    const { width, height } = canvas;
-    const { data } = context.getImageData(0, 0, width, height);
-    if (deep) {
-      // The 8-bit engine's bytes / 255 until the 32-bit engine hands its
-      // floats over; deflated by the file workers, strips at once.
-      const picture = { width, height, data: floatsOfBytes(data) };
-      const file = await encodeDeepFile(picture, deep, deflateOnFiles, space);
-      return new Blob([file as BlobPart], { type });
-    }
+    (type === 'image/png' && making.png8)
+  ) {
+    const { width, height } = frame;
+    const data = frame.levels();
     const palette = {
       colors: making.colors ?? 256,
       dither: making.dither ?? false,
@@ -121,7 +203,7 @@ async function toBlob(
     return tagged(new Blob([file as BlobPart], { type }), space);
   }
   return tagged(
-    await canvas.convertToBlob({ type, quality: quality / 100 }),
+    await frame.canvas().convertToBlob({ type, quality: quality / 100 }),
     space,
   );
 }
@@ -129,14 +211,61 @@ async function toBlob(
 const kb = (bytes: number) => `${Math.ceil(bytes / 1000)} KB`;
 
 /** Encodes with a fixed quality, or searches for the best quality under a target size. */
-export async function encodeBitmap(
+export function encodeBitmap(
   bitmap: ImageBitmap,
+  settings: OutputSettings,
+  sourceType: string,
+): Promise<Encoded> {
+  return encodeFrames(
+    bitmap,
+    async (scale, type) => bitmapFrame(bitmap, scale, type, settings.matte),
+    settings,
+    sourceType,
+  );
+}
+
+/**
+ * `encodeBitmap` for the GPU engine's picture: the same files, notes and
+ * size search, the picture read back as each file takes it (dithered on
+ * the GPU to 8 bits, else its floats for a 16- or 32-bit file, so a deep
+ * file holds the picture's own values), a JPEG's matte blended in floats
+ * first, smaller copies made on the GPU (`scaledPicture`). `picture` is
+ * left to the caller.
+ */
+export function encodePicture(
+  device: GPUDevice,
+  picture: Picture,
+  settings: OutputSettings,
+  sourceType: string,
+): Promise<Encoded> {
+  return encodeFrames(
+    picture,
+    (scale, type, deep) =>
+      pictureFrame(device, picture, scale, type, settings.matte, deep),
+    settings,
+    sourceType,
+  );
+}
+
+/** A picture's frame at `scale`, for a file of `type` (`deep`: 16 or 32 bits). */
+type FrameAt = (scale: number, type: string, deep: boolean) => Promise<Frame>;
+
+/** The file the settings ask for from `size`'s frames, with a note where it isn't quite that. */
+async function encodeFrames(
+  size: Size,
+  frameAt: FrameAt,
   settings: OutputSettings,
   sourceType: string,
 ): Promise<Encoded> {
   const type = outputTypeOf(settings.format, sourceType);
   const { bits, cut } = outputBitsOf(type, settings.depth, settings.png8);
-  const result = await encodeAs(bitmap, settings, type, deepFileOf(type, bits));
+  const result = await encodeAs(
+    size,
+    frameAt,
+    settings,
+    type,
+    deepFileOf(type, bits),
+  );
   if (result.blob.type !== type) {
     result.note = `This browser can’t save ${LABELS[type] ?? type}, so the output is ${LABELS[result.blob.type] ?? result.blob.type}.`;
   } else if (cut) {
@@ -180,7 +309,8 @@ async function bestQuality(
  * "under 100 KB" should look good, not keep every pixel at any cost.
  */
 async function encodeAs(
-  bitmap: ImageBitmap,
+  size: Size,
+  frameAt: FrameAt,
   settings: OutputSettings,
   type: string,
   deep: DeepFile | null,
@@ -188,29 +318,26 @@ async function encodeAs(
   // Decimal KB: fits forms and file browsers that count either way.
   const target = settings.targetKB * 1000;
   if (!target) {
-    const canvas = draw(bitmap, 1, type, settings.matte);
+    const frame = await frameAt(1, type, Boolean(deep));
     return {
-      blob: await toBlob(canvas, type, settings.quality, settings, deep),
-      width: canvas.width,
-      height: canvas.height,
+      blob: await toBlob(frame, type, settings.quality, settings, deep),
+      width: frame.width,
+      height: frame.height,
     };
   }
 
   const lossy = LOSSY.includes(type);
   const floor = lossy ? QUALITY_FLOOR : 100;
-  const minScale = Math.min(
-    1,
-    MIN_SIDE / Math.min(bitmap.width, bitmap.height),
-  );
+  const minScale = Math.min(1, MIN_SIDE / Math.min(size.width, size.height));
   let scale = 1;
   // Set on the first attempt; the loop always runs at least once.
   let at!: (quality: number) => Promise<Encoded>;
   for (let attempt = 0; attempt < SHRINK_ATTEMPTS; attempt++) {
-    const canvas = draw(bitmap, scale, type, settings.matte);
+    const frame = await frameAt(scale, type, Boolean(deep));
     at = async (quality) => ({
-      blob: await toBlob(canvas, type, quality, settings, deep),
-      width: canvas.width,
-      height: canvas.height,
+      blob: await toBlob(frame, type, quality, settings, deep),
+      width: frame.width,
+      height: frame.height,
     });
     const good = await bestQuality(at, target, floor, 100);
     if (good) {

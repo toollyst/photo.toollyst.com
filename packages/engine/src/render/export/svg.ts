@@ -7,10 +7,10 @@ import {
   svgDocument,
   svgIds,
 } from '../../svg/vectors';
-import { cropToDrawn } from '../drawn';
+import type { CutPicture } from '../drawn';
 import type { SvgPage } from '../protocol';
 import type { PhotoState } from '../state';
-import { basePicture } from './base-picture';
+import type { BasePicture } from './base-picture';
 import { type VectorWriter, writeVectorFile } from './vector-file';
 
 /*
@@ -36,12 +36,7 @@ const hex = (value: number) => value.toString(16).padStart(2, '0');
  * The picture under everything: a plain color when it is all one (a blank
  * canvas), else the picture, as JPEG when it is opaque and not from a PNG.
  */
-async function baseMarkup(
-  bitmap: ImageBitmap,
-  sourceType: string,
-): Promise<string> {
-  const base = basePicture(bitmap, sourceType);
-  const image: Size = { width: bitmap.width, height: bitmap.height };
+async function baseMarkup(base: BasePicture, image: Size): Promise<string> {
   if (base.type === 'color') {
     const [r, g, b, a] = base.rgba;
     return a ? colorMarkup(image, `#${hex(r)}${hex(g)}${hex(b)}`, a / 255) : '';
@@ -58,12 +53,12 @@ async function baseMarkup(
 }
 
 /** A see-through picture, cut to where it draws; nothing when it draws nothing. */
-async function pictureMarkup(bitmap: ImageBitmap): Promise<string> {
-  const cut = await cropToDrawn(bitmap);
+async function pictureMarkup(cut: CutPicture | null): Promise<string> {
   if (!cut) return '';
   const { x, y, width, height } = cut.box;
+  const png = await cut.canvas.convertToBlob({ type: 'image/png' });
   return imageMarkup(
-    { type: 'image/png', base64: await base64Of(cut.png) },
+    { type: 'image/png', base64: await base64Of(png) },
     x,
     y,
     width,

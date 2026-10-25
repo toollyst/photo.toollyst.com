@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { drawnBox } from '../../src/render/drawn';
+import { drawnBox, grownBox } from '../../src/render/drawn';
 
 /** A clear width × height picture with the given pixels drawn. */
 function picture(width: number, height: number, drawn: [number, number][]) {
@@ -40,6 +40,44 @@ describe('drawnBox', () => {
       y: 95,
       width: 5,
       height: 5,
+    });
+  });
+});
+
+describe('grownBox', () => {
+  const frame = { width: 200, height: 100 };
+
+  it('grows a box found elsewhere (the GPU’s) as drawnBox grows its own', () => {
+    const data = new Uint8ClampedArray(frame.width * frame.height * 4);
+    for (const [x, y] of [
+      [120, 3],
+      [123, 4],
+    ]) {
+      data[(y * frame.width + x) * 4 + 3] = 255;
+    }
+    const found = { x: 120, y: 3, width: 4, height: 2 };
+    expect(grownBox(found, frame, 0.05)).toEqual(
+      drawnBox(data, frame.width, frame.height, 0.05),
+    );
+    expect(grownBox(found, frame, 0.05)).toEqual({
+      x: 117,
+      y: 2,
+      width: 10,
+      height: 5,
+    });
+  });
+
+  it('leaves a box at least that large as it is', () => {
+    const box = { x: 10, y: 20, width: 50, height: 30 };
+    expect(grownBox(box, frame, 0.05)).toEqual(box);
+    expect(grownBox(box, frame, 0)).toEqual(box);
+  });
+
+  it('never grows past the frame', () => {
+    expect(grownBox({ x: 0, y: 0, width: 1, height: 1 }, frame, 2)).toEqual({
+      x: 0,
+      y: 0,
+      ...frame,
     });
   });
 });
