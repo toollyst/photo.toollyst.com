@@ -379,6 +379,32 @@ export async function colorsAt(
   return pixels.map((pixel) => pixel.slice(0, 3));
 }
 
+/**
+ * RGB at 0–1 points as the engine holds the finished picture, each
+ * channel rounded to its nearest level: what `sample` reads (WP8). An
+ * 8-bit file is dithered (G4), so a flat color between two levels lands
+ * a level apart from one pixel to the next there; this reads the color.
+ */
+export async function heldAt(
+  page: Page,
+  points: Point[],
+  photoId: string | null = null,
+) {
+  const { samples } = (await call(
+    page,
+    'sample',
+    {
+      photoId,
+      points: points.map(([x, y]) => ({ x, y })),
+      size: null,
+      region: null,
+      upTo: null,
+    },
+    'ask',
+  )) as { samples: { rgb: number[] }[] };
+  return samples.map((sample) => sample.rgb);
+}
+
 /** Whether two colors are within `tolerance` on every channel. */
 export const near = (a: Color, b: readonly number[], tolerance = 3) =>
   b.every((value, i) => Math.abs(a[i] - value) <= tolerance);

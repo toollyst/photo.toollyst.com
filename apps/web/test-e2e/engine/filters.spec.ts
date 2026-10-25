@@ -3,6 +3,7 @@ import {
   addLayer,
   box,
   colorsAt,
+  heldAt,
   newCanvas,
   output,
   setValues,
@@ -206,12 +207,14 @@ test('clouds, difference clouds, a lens flare and a lamp render', async ({
   const clouds = (await addLayer(page, 'layer:clouds', {})) as {
     stepId: string;
   };
-  const [cloud] = await colorsAt(page, [middle]);
+  // Read as the engine holds it: the 8-bit file is dithered (G4), and a
+  // cloud and its turned-over self each land on a level of their own.
+  const [cloud] = await heldAt(page, [middle]);
   expect(cloud[0]).toBeGreaterThan(0);
   expect(cloud[0]).toBeLessThan(255);
   // Difference clouds: the white block shows the clouds turned over.
   await setValues(page, clouds.stepId, { blend: 'difference' });
-  const [over] = await colorsAt(page, [middle]);
+  const [over] = await heldAt(page, [middle]);
   expect(over[0]).toBe(255 - cloud[0]);
   await setValues(page, clouds.stepId, { opacity: 0 });
 
@@ -463,7 +466,9 @@ test('average, smart blur, despeckle, de-interlace and NTSC colors', async ({
   const blur = (await addLayer(page, 'layer:blur', {
     method: 'average',
   })) as { stepId: string };
-  const [left, middle] = await colorsAt(page, [
+  // One color everywhere, as the engine holds it (the 8-bit file is
+  // dithered, G4, so its pixels may sit a level apart).
+  const [left, middle] = await heldAt(page, [
     [0.05, 0.5],
     [0.5, 0.5],
   ]);

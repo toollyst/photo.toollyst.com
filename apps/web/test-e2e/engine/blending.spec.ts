@@ -4,6 +4,7 @@ import {
   box,
   call,
   colorsAt,
+  heldAt,
   near,
   newCanvas,
   setValues,
@@ -114,28 +115,24 @@ test('an opacity mask shows a layer as much as another is light', async ({
   expect(near(left, [255, 0, 0])).toBe(true);
 });
 
-test('the 8-bit engine says it lacks a mode only the GPU engine has, not drawing it as Normal (RT-135)', async ({
+test('a mode the 8-bit engine lacked draws as itself, not as Normal (RT-135)', async ({
   page,
 }) => {
   await start(page);
-  await newCanvas(page, 100, 100, '#ffffff');
+  // Gray under red: Linear burn adds them less white (0.5 + 1 − 1 = 0.5
+  // red, 0.5 + 0 − 1 cut to 0 green and blue); as Normal it would be red.
+  await newCanvas(page, 100, 100, '#808080');
   const red = await addLayer(page, 'layer:shape', {
     shape: 'rect',
     fill: '#ff0000',
     placement: box(0, 0, 1, 1),
   });
   await setValues(page, red.stepId as string, { blend: 'linear-burn' });
-  // Not drawn at all: as Normal it would be red.
-  expect((await colorsAt(page, [[0.5, 0.5]]))[0]).toEqual([255, 255, 255]);
+  const [burnt] = await heldAt(page, [[0.5, 0.5]]);
+  expect(burnt).toEqual([128, 0, 0]);
   const { failed } = await call(page, 'get_photo', {
     photoId: null,
     detail: null,
   });
-  expect(failed).toEqual([
-    {
-      stepId: red.stepId,
-      error:
-        'Linear burn blends only in the 32-bit engine, which isn’t on yet.',
-    },
-  ]);
+  expect(failed).toBeUndefined();
 });
