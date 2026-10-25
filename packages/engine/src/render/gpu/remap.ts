@@ -9,7 +9,9 @@ import type { Picture } from './picture';
  * map is worked out on the CPU by the same pure function the 8-bit engine
  * reads through (`filters/wide-angle.ts`'s `remapPixels`, `filters/distort.ts`,
  * `render/liquify.ts`'s `displacePixels`, `filters/displace.ts`); only the
- * reading is here. Layers that bend their pixels by a map share it, as
+ * reading is here. Where the map would be the most of the work, a pass
+ * works it out on the GPU instead and is read the same way
+ * (`remappedByPass`). Layers that bend their pixels by a map share it, as
  * layers that move a picture whole share `resample.ts`'s mesh.
  */
 
@@ -28,11 +30,11 @@ export const NOWHERE = -1e9;
 
 const EDGES: Record<RemapEdge, number> = { clear: 0, hold: 1, wrap: 2 };
 
-const REMAP: PixelPass = {
-  name: 'remap',
-  values: ['width', 'edge'],
-  table: true,
-  code: /* wgsl */ `
+/**
+ * `read_through(s, color)`: the input read at `s` (pixels, centers at
+ * whole numbers) as `values.edge` says, `color` where `s.x` is `KEEP`.
+ */
+const WGSL_READ_THROUGH = /* wgsl */ `
 fn tap(p: vec2i, size: vec2i) -> vec4f {
   var q = p;
   if (values.edge == 0.0) {
@@ -52,9 +54,7 @@ fn fold(v: f32, size: f32) -> f32 {
   }
   return v;
 }
-fn pixel(color: vec4f) -> vec4f {
-  let at = (here.y * u32(values.width) + here.x) * 2u;
-  let s = vec2f(table[at], table[at + 1u]);
+fn read_through(s: vec2f, color: vec4f) -> vec4f {
   if (s.x < -1e29) { return color; }
   let size = vec2i(textureDimensions(input));
   if (values.edge == 0.0 &&
@@ -70,6 +70,18 @@ fn pixel(color: vec4f) -> vec4f {
   let sum = mix(top, bottom, k.y);
   if (sum.a <= 0.0) { return vec4f(0.0); }
   return vec4f(sum.rgb / sum.a, sum.a);
+}
+`;
+
+const REMAP: PixelPass = {
+  name: 'remap',
+  values: ['width', 'edge'],
+  table: true,
+  code: /* wgsl */ `
+${WGSL_READ_THROUGH}
+fn pixel(color: vec4f) -> vec4f {
+  let at = (here.y * u32(values.width) + here.x) * 2u;
+  return read_through(vec2f(table[at], table[at + 1u]), color);
 }
 `,
 };
@@ -98,5 +110,60 @@ export function remappedPicture(
     picture,
     { width: size.width, edge: EDGES[edge] },
     { table: map, width: size.width, height: size.height },
+  );
+}
+
+/**
+ * A map worked out on the GPU a pixel at a time, where sending the map up
+ * would be most of the work (a 24 MP picture's is 190 MB): WGSL with
+ * `fn source_of() -> vec2f`, where in the input the pixel `here` shows,
+ * as `remappedPicture`'s map gives it (`KEEP` as `vec2f(-1e30, 0.0)`).
+ * It reads its own `values` (`edge` is the reading's) and, with `table`,
+ * its table.
+ */
+export type MapPass = {
+  name: string;
+  values: readonly string[];
+  code: string;
+  table?: boolean;
+};
+
+const mapPasses = new WeakMap<MapPass, PixelPass>();
+
+function pixelPassOf(pass: MapPass): PixelPass {
+  let made = mapPasses.get(pass);
+  if (!made) {
+    made = {
+      name: pass.name,
+      values: ['edge', ...pass.values],
+      table: pass.table,
+      code: /* wgsl */ `
+${WGSL_READ_THROUGH}
+${pass.code}
+fn pixel(color: vec4f) -> vec4f {
+  return read_through(source_of(), color);
+}
+`,
+    };
+    mapPasses.set(pass, made);
+  }
+  return made;
+}
+
+/** `picture` read through the map `pass` works out, as `remappedPicture` reads. A new picture. */
+export function remappedByPass(
+  device: GPUDevice,
+  picture: Picture,
+  pass: MapPass,
+  values: Record<string, number>,
+  edge: RemapEdge,
+  inputs: { table?: Float32Array; width?: number; height?: number } = {},
+): Picture {
+  return runPixelPass(
+    device,
+    pixelPassOf(pass),
+    picture,
+    { ...values, edge: EDGES[edge] },
+    inputs,
   );
 }
