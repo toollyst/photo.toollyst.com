@@ -70,7 +70,48 @@ export default defineConfig({
         },
       },
       testMatch: /engine\/gpu-.*\.spec\.ts/,
+      testIgnore: /engine\/gpu-performance\.spec\.ts/,
     },
+    // G5's bench (docs/high-bit-pipeline.md §4), only when asked (`pnpm
+    // test:e2e:performance`, it takes long): both engines' times, written
+    // to test-results, no budget asserted. On the Mac's GPU, and on
+    // SwiftShader with `SWIFTSHADER` too (`…:swiftshader`).
+    ...(process.env.PERF
+      ? [
+          {
+            name: 'engine-gpu-performance',
+            use: {
+              ...devices['Desktop Chrome'],
+              viewport: { width: 1280, height: 800 },
+              launchOptions: {
+                args: ['--enable-unsafe-webgpu', '--use-angle=metal'],
+              },
+            },
+            timeout: 0,
+            testMatch: /engine\/gpu-performance\.spec\.ts/,
+          },
+          ...(process.env.SWIFTSHADER
+            ? [
+                {
+                  name: 'engine-gpu-performance-swiftshader',
+                  use: {
+                    ...devices['Desktop Chrome'],
+                    viewport: { width: 1280, height: 800 },
+                    launchOptions: {
+                      args: [
+                        '--enable-unsafe-webgpu',
+                        '--enable-unsafe-swiftshader',
+                      ],
+                    },
+                  },
+                  metadata: { adapter: 'swiftshader', gpuSlowdown: 8 },
+                  timeout: 0,
+                  testMatch: /engine\/gpu-performance\.spec\.ts/,
+                },
+              ]
+            : []),
+        ]
+      : []),
     // The same GPU engine on SwiftShader (G8: the same results, within
     // 1/4096, where there is no GPU), only when asked (`pnpm
     // test:e2e:swiftshader`, it is slow): WebGPU without `--use-angle=metal`

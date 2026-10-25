@@ -4,6 +4,7 @@ import { layerSchema } from '../layers/define';
 import { normalizeProps } from '../schema';
 import { benchProps, canvasStep, gpuContext, gpuLayer } from './bench';
 import { DRAWING_CASES } from './bench-drawing';
+import { PERFORMANCE_GATES } from './bench-performance';
 import {
   bytesOf,
   farthest,
@@ -34,6 +35,7 @@ import {
  * - G8: losing the GPU device on purpose (`lose-device`), the GPU engine
  *   computing the same again on a new one (`device-loss`), and which
  *   adapter the engine runs on (`adapter`).
+ * - G5: both engines' times (`performance-…`, `bench-performance.ts`).
  */
 
 type Props = Record<string, unknown>;
@@ -418,6 +420,7 @@ const GATES: Record<string, (input: never) => Promise<unknown>> = {
   'lose-device': loseDevice,
   'device-loss': deviceLoss,
   adapter,
+  ...PERFORMANCE_GATES,
 };
 
 /** Runs a release gate's hook by name (`GATES`) with its input. */
