@@ -11,10 +11,8 @@ import {
   stitch,
 } from '../../stack/panorama';
 import type { LayerRenderer } from '../define';
+import { MATCH_SIDE } from './match';
 import type { panorama } from './spec';
-
-/** The long side photos are matched at: plenty of points, quick to find. */
-export const MATCH_SIDE = 800;
 
 function pixelsOf(
   picture: CanvasImageSource,

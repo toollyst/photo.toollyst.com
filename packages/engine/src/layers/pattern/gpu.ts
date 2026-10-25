@@ -3,7 +3,6 @@ import { patternPicture } from '../../render/gpu/paint';
 import {
   closePicture,
   type Picture,
-  pictureOfBitmap,
   pictureOfFloats,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
@@ -29,7 +28,8 @@ export const gpuPattern: GpuRenderer<typeof pattern.props> = async (
     if (!props.image) throw new Error('This pattern has no picture.');
     const pixels = asset ? await asset(props.image) : null;
     if (!pixels) throw new Error('This pattern’s picture is missing.');
-    tile = pictureOfBitmap(device, pixels);
+    // The asset's picture is kept by whoever gave it: only read here.
+    tile = pixels;
     // The picture's own pixels, as small as the preview is.
     side = (pixels.width * props.scale * scale) / 100;
   } else {
@@ -55,6 +55,6 @@ export const gpuPattern: GpuRenderer<typeof pattern.props> = async (
     tile.width,
   );
   const out = patternPicture(device, tile, place, input.width, input.height);
-  closePicture(device, tile);
+  if (props.pattern !== 'image') closePicture(device, tile);
   return out;
 };

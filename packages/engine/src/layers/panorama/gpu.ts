@@ -29,7 +29,7 @@ import {
   fillEdgesSpilled,
   stitchSpilled,
 } from '../../stack/spilled';
-import { MATCH_SIDE } from './render';
+import { MATCH_SIDE } from './match';
 import type { panorama } from './spec';
 
 /*

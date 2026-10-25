@@ -1,4 +1,5 @@
 import type { BrushArt } from '../../layers/brushes';
+import type { RenderContext } from '../../layers/define';
 import type { PropSchema, PropsOf } from '../../schema';
 import type { Picture } from './picture';
 
@@ -9,7 +10,17 @@ import type { Picture } from './picture';
  * them, as `renderers.ts` lists the 8-bit ones until the engine moves.
  */
 
-export type GpuContext = {
+/**
+ * What output layers set (`encode`, `split`, `pdf`, `artboards`), carried
+ * from step to step as the 8-bit engine carries them (`RenderContext`):
+ * a renderer writes its own; the last one wins.
+ */
+export type GpuSettings = Pick<
+  RenderContext,
+  'output' | 'split' | 'pdf' | 'artboards'
+>;
+
+export type GpuContext = GpuSettings & {
   device: GPUDevice;
   /** Pixels of this picture per pixel of the full-size one (`RenderContext.scale`). */
   scale: number;
@@ -25,8 +36,21 @@ export type GpuContext = {
    * (`RenderContext.under`).
    */
   under: Picture | null;
-  /** Pixels kept apart from the steps (an asset), decoded (`RenderContext.asset`). */
-  asset?: (assetId: string) => Promise<ImageBitmap | null>;
+  /**
+   * Pixels kept apart from the steps (an asset) as a picture, or null when
+   * the worker has none by that id (`RenderContext.asset`). Kept by whoever
+   * gave it (`asset-pictures.ts`): read it right away, never close it.
+   * Nothing is found when left out.
+   */
+  asset?: (assetId: string) => Promise<Picture | null>;
+  /**
+   * Another layer of this photo (a step or a layer's id its job carries),
+   * drawn alone on a clear picture the input's size, hidden or not: what
+   * an instance draws again (`RenderContext.layer`). Null when the job
+   * carries no such layer; nothing is found when left out. The renderer
+   * closes it.
+   */
+  layer?: (id: string) => Promise<Picture | null>;
   /**
    * Another layer of this photo as a brush or a pattern draws it, or null
    * (`RenderContext.art`); nothing is found when left out.

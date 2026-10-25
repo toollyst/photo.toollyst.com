@@ -64,8 +64,9 @@ async function removed(
 export const gpuInpaint: GpuRenderer<typeof inpaint.props> = async (
   input,
   props,
-  { device, under, status, asset },
+  context,
 ) => {
+  const { device, under, status } = context;
   const { width, height } = input;
   const retouch = new GpuRetouch(device, input, props.sample, under);
   // The area is the layer's mask: the engine shows the fill only there.
@@ -74,7 +75,7 @@ export const gpuInpaint: GpuRenderer<typeof inpaint.props> = async (
     props as unknown as MaskValues,
     input,
     status,
-    asset,
+    context,
   );
   if (!mask) return retouch.painted;
   const hole = holeOfAlpha(await maskAlphaOf(device, mask));

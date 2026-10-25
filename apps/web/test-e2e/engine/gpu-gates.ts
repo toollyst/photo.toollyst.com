@@ -76,6 +76,7 @@ export const OLD_IS_WRONG: Record<string, string> = {
   image: "places the photo by the canvas's own smoothing, not bicubic",
   inpaint:
     "fills on bytes; sizes Remove's 512 px square by the canvas's smoothing, not bicubic",
+  instance: "places the copy by the canvas's own smoothing, not bicubic",
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
   match: "counts colors on a copy the canvas's smoothing samples",
   paint:
@@ -85,6 +86,8 @@ export const OLD_IS_WRONG: Record<string, string> = {
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
   'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
   presence: 'rounds and clips the dehazed picture before texture and clarity',
+  repeat:
+    "turns and moves each copy by the canvas's own smoothing, not bicubic",
   resize: "scales by the canvas's own smoothing; rounds before keeping details",
   sharpen: 'sharpens from a blur of a shrunk copy past 4 px, rounded to bytes',
   sketch: 'dodges by a byte-rounded gray and a blur of a shrunk copy',
@@ -93,6 +96,8 @@ export const OLD_IS_WRONG: Record<string, string> = {
   transform: "tilts by the canvas's own smoothing, not bicubic",
   upscale:
     "rounds the model's tiles to bytes; a preview by the canvas's smoothing, not bicubic",
+  video:
+    "places the frame by the canvas's own smoothing, not bicubic, as Pixels",
 };
 
 /**

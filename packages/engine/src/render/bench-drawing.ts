@@ -2,6 +2,7 @@ import { encodeTip } from '../core/brush-tip';
 import { isDistorted, pictureMap } from '../core/placement';
 import type { Size, Stroke } from '../core/types';
 import { getLayerSpec } from '../layers';
+import type { ArtSources } from '../layers/brushes';
 import { layerSchema } from '../layers/define';
 import { boxCover, fittedMap } from '../layers/image/gpu';
 import { painting } from '../layers/paint/gpu';
@@ -25,7 +26,6 @@ import { ExactDrawing } from './drawing-exact';
 import { exactMapped } from './exact';
 import { gpuDevice } from './gpu/device';
 import { closePicture, floatsOf, pictureOfBitmap } from './gpu/picture';
-import type { GpuContext } from './gpu/renderer';
 import { meshOf } from './gpu/resample';
 import { over } from './style-exact';
 
@@ -70,14 +70,21 @@ function benchPixels() {
   return pixels;
 }
 
-/** Lets the worker hold what a layer is benched with: the Pixels layer's pixels. */
+/** Lets the worker hold what a layer is benched with: the Pixels layer's pixels (a video's frame too). */
 export function holdDrawingAssets(kind: string) {
-  if (kind === 'bitmap') setAsset(BENCH_PIXELS, benchPixels().blob);
+  if (kind === 'bitmap' || kind === 'video') {
+    setAsset(BENCH_PIXELS, benchPixels().blob);
+  }
 }
 
 /** Settings the drawing layers are benched with, besides their numbers. */
 export const DRAWING_GIVEN: Record<string, Props> = {
   bitmap: {
+    asset: BENCH_PIXELS,
+    placement: { x: 0.12, y: 0.1, width: 0.5, height: 0.7, rotation: 11 },
+  },
+  // A video's frame is placed as Pixels are: the same pixels.
+  video: {
     asset: BENCH_PIXELS,
     placement: { x: 0.12, y: 0.1, width: 0.5, height: 0.7, rotation: 11 },
   },
@@ -138,7 +145,7 @@ type Exact = (
 ) => Float32Array | Promise<Float32Array>;
 
 /** `top` (straight floats) over `source`, as the engine lays an overlay layer: its opacity and blend. */
-function laidOver(
+export function laidOver(
   props: Props,
   source: Float32Array,
   top: Float32Array,
@@ -153,7 +160,7 @@ function laidOver(
 }
 
 /** A picture placed as `placedPicture` places it, through the same mesh in floats. */
-function placedExactly(
+export function placedExactly(
   picture: Floats,
   map: (s: number, t: number) => [number, number],
   size: Size,
@@ -261,6 +268,15 @@ export const DRAWING_PICTURES: Record<
     ],
     picture: bitmapExact,
   },
+  // A video's frame, placed as Pixels are (`video/gpu.ts` is `gpuBitmap`).
+  video: {
+    cases: [
+      {},
+      { placement: { ...MOVED, width: 0.3, height: 0.25, flipY: true } },
+      { placement: { ...MOVED, corners: [0, 0.1, 1, 0, 0.9, 1, 0.05, 0.85] } },
+    ],
+    picture: bitmapExact,
+  },
   image: {
     cases: [
       {},
@@ -313,7 +329,7 @@ const DRAWINGS: Record<
   (
     image: Size,
     props: never,
-    context: Pick<GpuContext, 'art' | 'asset'>,
+    context: ArtSources,
     under: () => Promise<Float32Array>,
   ) => Promise<Drawn>
 > = {
@@ -799,7 +815,7 @@ export async function parityDrawing(
       const drawing = await draw(
         size,
         props as never,
-        { asset: assetPixels },
+        { picture: assetPixels },
         async () => source,
       );
       const sink = new ExactDrawing(width, height);

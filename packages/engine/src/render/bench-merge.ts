@@ -4,8 +4,8 @@ import { memoryDisk } from '../core/spill-plane';
 import type { LayerKind } from '../layers';
 import { gpuRenderers } from '../layers/gpu-renderers';
 import { panoramaTiles } from '../layers/panorama/gpu';
-import { MATCH_SIDE } from '../layers/panorama/render';
-import { ALIGN_SIDE, scaled } from '../layers/stack/render';
+import { MATCH_SIDE } from '../layers/panorama/match';
+import { ALIGN_SIDE, scaled } from '../layers/stack/align-size';
 import { alignAffine, IDENTITY, warpLayer } from '../stack/align';
 import { boundaryWarp, cropToFilled } from '../stack/boundary-warp';
 import { fillEdges } from '../stack/fill-edges';
@@ -49,6 +49,7 @@ import type { GpuContext } from './gpu/renderer';
 import { closeTiled, floatsOfTiled } from './gpu/tiles';
 import { keepMemoryBudget, memoryBudget } from './memory-budget';
 import { keepScratch, type Scratch, scratchNow } from './scratch';
+import { NO_SETTINGS } from './state';
 
 /*
  * Worker only. The layers that merge shots (Merge photos, Panorama;
@@ -318,6 +319,7 @@ const contextOf = (
   other: Picture,
   scale: number,
 ): GpuContext => ({
+  ...NO_SETTINGS,
   device,
   scale,
   status: () => {},

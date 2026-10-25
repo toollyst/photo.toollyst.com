@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { NINE_SLICE_GUIDES, nineSliceCells } from '../../src/core/nine-slice';
+import {
+  NINE_SLICE_GUIDES,
+  nineSliceCells,
+  nineSliceCuts,
+  slicedSource,
+} from '../../src/core/nine-slice';
 
 describe('9-slice scaling', () => {
   const drawn = { x: 100, y: 50, width: 200, height: 100 };
@@ -40,5 +45,29 @@ describe('9-slice scaling', () => {
       { x: 200, y: 100, width: 400, height: 150 },
       { x: 200, y: 250, width: 400, height: 50 },
     ]);
+  });
+
+  it('reads each place of the scaled picture from its cell (one pass, the GPU)', () => {
+    for (const scale of [
+      { x: 3, y: 1 },
+      { x: 0.25, y: 1.7 },
+    ]) {
+      const { across, down } = nineSliceCuts(drawn, NINE_SLICE_GUIDES, scale);
+      for (const { from, to } of nineSliceCells(
+        drawn,
+        NINE_SLICE_GUIDES,
+        scale,
+      )) {
+        // A cell's middle reads its source's middle, its corner its corner.
+        const x = slicedSource(across, to.x + to.width / 2);
+        const y = slicedSource(down, to.y + to.height / 2);
+        expect(x).toBeCloseTo(from.x + from.width / 2, 9);
+        expect(y).toBeCloseTo(from.y + from.height / 2, 9);
+        expect(slicedSource(across, to.x)).toBeCloseTo(from.x, 9);
+      }
+      // Past the drawn part, nothing.
+      expect(slicedSource(across, across.to[0] - 0.01)).toBeNull();
+      expect(slicedSource(across, across.to[3])).toBeNull();
+    }
   });
 });

@@ -68,6 +68,49 @@ function photoOf(width: number, height: number): ImageBitmap {
 /** The id the benches give another open photo (`otherPhotoOf`). */
 export const OTHER_PHOTO = 'bench-other';
 
+/** The id the benches give another layer of the photo (`benchLayerOf`): what an instance draws again, a symbol set copies. */
+export const BENCH_LAYER = 'bench-layer';
+
+/**
+ * Another layer of the photo drawn alone on a clear picture `width` ×
+ * `height` (the photo's size), as the pipeline gives a layer to an
+ * instance (`RenderContext.layer`): a see-through rounded box of colors
+ * across, a ring and a hard bar, with clear room round them. A new bitmap
+ * each time: whoever asks closes it.
+ */
+export function benchLayerOf(width: number, height: number): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  const across = context.createLinearGradient(width * 0.2, 0, width * 0.7, 0);
+  across.addColorStop(0, '#ff3060');
+  across.addColorStop(1, '#2080ff');
+  context.fillStyle = across;
+  context.globalAlpha = 0.85;
+  context.beginPath();
+  context.roundRect(
+    width * 0.2,
+    height * 0.25,
+    width * 0.5,
+    height * 0.45,
+    Math.min(width, height) * 0.06,
+  );
+  context.fill();
+  context.globalAlpha = 1;
+  context.lineWidth = Math.max(1, Math.min(width, height) / 50);
+  context.strokeStyle = '#102030';
+  context.beginPath();
+  context.arc(
+    width * 0.45,
+    height * 0.47,
+    Math.min(width, height) * 0.15,
+    0,
+    Math.PI * 2,
+  );
+  context.stroke();
+  context.fillStyle = '#f0e040';
+  context.fillRect(width * 0.25, height * 0.62, width * 0.4, height * 0.04);
+  return canvas.transferToImageBitmap();
+}
+
 /**
  * Another open photo, for the layers that read one (collage, displace): a
  * different shape and size from the picture `width` × `height` (smaller,

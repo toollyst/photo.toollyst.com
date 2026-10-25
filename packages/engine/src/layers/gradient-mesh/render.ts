@@ -3,6 +3,7 @@ import { fillMeshTriangles, meshTriangles } from '../../core/gradient-mesh';
 import { createCanvas } from '../../render/canvas';
 import { drawPlaced } from '../../render/placed';
 import type { LayerRenderer } from '../define';
+import { meshEdge } from './edge';
 import type { gradientMesh } from './spec';
 
 /*
@@ -26,15 +27,7 @@ export const renderGradientMesh: LayerRenderer<typeof gradientMesh.props> = (
     0,
   );
   const [clipped, context] = createCanvas(width, height);
-  const edge = new Path2D();
-  triangles.outline.forEach((vertex, k) => {
-    const x = triangles.positions[vertex * 2];
-    const y = triangles.positions[vertex * 2 + 1];
-    if (k) edge.lineTo(x, y);
-    else edge.moveTo(x, y);
-  });
-  edge.closePath();
-  context.clip(edge, 'nonzero');
+  context.clip(meshEdge(triangles), 'nonzero');
   context.drawImage(filled, 0, 0);
   return drawPlaced(clipped, props.placement, input);
 };

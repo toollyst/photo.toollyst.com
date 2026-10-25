@@ -11,6 +11,25 @@ import { type MaskValues, maskShape } from '../../src/render/mask';
  * everywhere.
  */
 
+// What the GPU masks look at in 8 bits (a canvas in a worker): a stand-in
+// the size of the picture, counted.
+const views = vi.hoisted(() => ({ read: 0, closed: 0 }));
+vi.mock('../../src/render/gpu/model-input', () => ({
+  modelViewOf: async (_device: GPUDevice, picture: Picture) => {
+    views.read++;
+    return {
+      width: picture.width,
+      height: picture.height,
+      close: () => {
+        views.closed++;
+      },
+    };
+  },
+  subjectMaskOf: async () => {
+    throw new Error('not looked at');
+  },
+}));
+
 const values = (change: Partial<MaskValues>): MaskValues => ({
   mask: 'none',
   maskArea: { x: 0, y: 0, width: 1, height: 1 },
@@ -112,9 +131,56 @@ describe('a live area that reads another layer (RT-44)', () => {
         values({ mask: 'area', maskSelection: area as never }),
         { width: 4, height: 3 } as Picture,
         () => {},
-        sources,
+        {
+          clip: nothing,
+          asset: nothing,
+          self: 'me',
+          seen: { width: 4, height: 3 } as Picture,
+        },
       ),
     ).rejects.toThrow(/missing/);
+  });
+
+  it('reads what the shapes look at in 8 bits once, and lets it go (GPU)', async () => {
+    views.read = 0;
+    views.closed = 0;
+    const area = {
+      parts: [{ op: 'add', shape: { kind: 'layer', id: 'gone' } }],
+      feather: 0,
+      invert: false,
+    };
+    await gpuMaskOf(
+      {} as GPUDevice,
+      values({ mask: 'area', maskSelection: area as never }),
+      { width: 4, height: 3 } as Picture,
+      () => {},
+      {
+        clip: nothing,
+        asset: nothing,
+        self: 'me',
+        seen: { width: 4, height: 3 } as Picture,
+        own: { width: 4, height: 3 } as Picture,
+      },
+    ).catch(() => {});
+    // What it looks at, and what the layer drew (a live area may sample it).
+    expect(views.read).toBe(2);
+    expect(views.closed).toBe(2);
+  });
+
+  it('reads nothing for a shape that looks at no pixels (GPU)', async () => {
+    views.read = 0;
+    await gpuMaskOf(
+      {} as GPUDevice,
+      values({ mask: 'layer', maskLayer: 'gone' }),
+      { width: 4, height: 3 } as Picture,
+      () => {},
+      {
+        clip: nothing,
+        asset: nothing,
+        own: { width: 4, height: 3 } as Picture,
+      },
+    ).catch(() => {});
+    expect(views.read).toBe(0);
   });
 
   it('is an error when it has no area', async () => {

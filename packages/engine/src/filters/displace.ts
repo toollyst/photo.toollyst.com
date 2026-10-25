@@ -167,9 +167,23 @@ export function convolve(
   scale: number,
   offset: number,
 ): Uint8ClampedArray {
+  return convolveInto(p, kernel, scale, offset, Uint8ClampedArray.from(p.data));
+}
+
+/**
+ * `convolve` written into `out` (a copy of the picture's values: its alpha
+ * stays), each value as `out` keeps it: bytes round and clip, floats
+ * (levels, 0–255) keep all of it, as the GPU engine does.
+ */
+export function convolveInto<T extends { [index: number]: number }>(
+  p: Picture,
+  kernel: readonly number[],
+  scale: number,
+  offset: number,
+  out: T,
+): T {
   const side = Math.round(Math.sqrt(kernel.length));
   const r = (side - 1) / 2;
-  const out = Uint8ClampedArray.from(p.data);
   const divide = scale || 1;
   for (let y = 0; y < p.height; y++) {
     for (let x = 0; x < p.width; x++) {

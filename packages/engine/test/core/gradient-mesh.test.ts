@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addMeshLine,
   colorMeshAt,
+  fillMeshFloats,
   fillMeshTriangles,
   flatColorMesh,
   meshTriangles,
@@ -66,6 +67,26 @@ describe('a gradient mesh', () => {
     expect(g).toBe(0);
     expect(a).toBeGreaterThan(100);
     expect(a).toBeLessThan(155);
+  });
+
+  it('fills the same in floats, unrounded (the GPU engine)', () => {
+    const mesh = flatColorMesh(3, 3, '#ffffff');
+    mesh.points[8] = 0.9;
+    mesh.colors[4] = '#203040';
+    mesh.opacity = [100, 60, 100, 100, 30, 100, 100, 100, 0];
+    const triangles = meshTriangles(mesh, 37, 23);
+    const bytes = fillMeshTriangles(triangles, 37, 23);
+    const floats = fillMeshFloats(triangles, 37, 23);
+    // The bytes are the floats rounded, and only rounded.
+    let between = 0;
+    for (let i = 0; i < bytes.length; i++) {
+      expect(Math.abs(floats[i] * 255 - bytes[i])).toBeLessThanOrEqual(0.5);
+      if (Math.abs(floats[i] * 255 - Math.round(floats[i] * 255)) > 0.01) {
+        between++;
+      }
+    }
+    // Most of a smooth mesh lies between levels: the floats keep it.
+    expect(between).toBeGreaterThan(bytes.length / 4);
   });
 
   it('takes a new line where the surface is, keeping its corners', () => {
