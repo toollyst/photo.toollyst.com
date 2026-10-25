@@ -594,16 +594,22 @@ test('the GPU engine reads pictures back dithered, unbanded and at 16 bits (P1)'
     (window as unknown as Hook).__photoE2E.parityPart('readout', 512, 384),
   );
   // Dithered to 8 bits on the GPU, on an opaque photo, a see-through layer
-  // and both past white: dither8's bytes (one may be a level off where the
-  // GPU fuses a multiply and an add), under a level from the exact value,
-  // a part read alone the bytes it has in the whole. Rounding is half a
-  // level off. A 16-bit sky-like ramp rounded bands (a 64 px average
-  // strays 0.4 of a level); dithered it doesn't. Every 16-bit level reads
-  // back as itself.
+  // and both past white: exactly dither8's bytes, under a level from the
+  // exact value, a part read alone the bytes it has in the whole. An 8-bit
+  // picture (every level at every threshold, as floats and as a bitmap)
+  // keeps exactly its bytes (RT-146), so does the opaque photo (an 8-bit
+  // bitmap). Rounding is half a level off. A 16-bit sky-like ramp rounded
+  // bands (a 64 px average strays 0.4 of a level); dithered it doesn't.
+  // Every 16-bit level reads back as itself.
   console.log(JSON.stringify(apart));
-  expect(Object.keys(apart)).toHaveLength(7 * 4 + 6 + 1);
+  expect(Object.keys(apart)).toHaveLength(7 * 4 + 2 + 6 + 1);
   for (const [read, value] of Object.entries(apart)) {
-    if (read.startsWith('gpu dither part')) {
+    if (
+      read.startsWith('gpu dither part') ||
+      read.startsWith('bytes off') ||
+      read === 'gpu dither exact opaque' ||
+      /^gpu dither (opaque|see-through|past white)/.test(read)
+    ) {
       expect.soft(value, read).toBe(0);
     } else if (read.startsWith('gpu dither')) {
       expect.soft(value, read).toBeLessThanOrEqual(1);

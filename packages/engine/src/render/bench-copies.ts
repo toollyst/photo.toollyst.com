@@ -409,11 +409,13 @@ function bytesDiffer(a: ArrayLike<number>, b: ArrayLike<number>) {
 
 /**
  * Reading a picture back: dithered to 8 bits on the GPU against `dither8`
- * of its floats (the same threshold; a byte may differ by one where the
- * GPU fuses a multiply and an add) and against the exact value (under a
- * level), a part read alone against the whole, past white; banding on a
- * 16-bit sky-like ramp rounded (`levelsOf`) and dithered; every 16-bit
- * level read back as itself; and how long each read takes.
+ * of its floats (the same bytes: both work the level out in whole
+ * numbers) and against the exact value (under a level), a part read alone
+ * against the whole, past white; an 8-bit picture (every level at every
+ * threshold, as floats and as an 8-bit bitmap) dithered to its own bytes
+ * (RT-146); banding on a 16-bit sky-like ramp rounded (`levelsOf`) and
+ * dithered; every 16-bit level read back as itself; and how long each
+ * read takes.
  */
 export async function parityReadout(
   width: number,
@@ -458,6 +460,39 @@ export async function parityReadout(
     await check(`past white ${name}`, brightPicture, bright);
     closePicture(device, brightPicture);
   });
+  // An 8-bit picture nobody edited: every level, across and down, on the
+  // GPU as floats and from an 8-bit bitmap, dithered to exactly its bytes.
+  const [eightWidth, eightHeight] = [4096, 256];
+  const eight = new ImageData(eightWidth, eightHeight);
+  for (let y = 0; y < eightHeight; y++) {
+    for (let x = 0; x < eightWidth; x++) {
+      const i = (y * eightWidth + x) * 4;
+      eight.data[i] = x % 256;
+      eight.data[i + 1] = y;
+      eight.data[i + 2] = (x + y) % 256;
+      eight.data[i + 3] = 255;
+    }
+  }
+  const [eightCanvas, eightContext] = createCanvas(eightWidth, eightHeight);
+  eightContext.putImageData(eight, 0, 0);
+  for (const [how, picture] of [
+    [
+      'floats',
+      pictureOfFloats(
+        device,
+        eightWidth,
+        eightHeight,
+        Float32Array.from(eight.data, (b) => b / 255),
+      ),
+    ],
+    ['bitmap', pictureOfBitmap(device, eightCanvas)],
+  ] as const) {
+    out[`bytes off 8-bit levels ${how}`] = bytesDiffer(
+      await ditheredLevelsOf(device, picture),
+      eight.data,
+    ).count;
+    closePicture(device, picture);
+  }
   // A sky: 4096 px across a twentieth of the range, in 16-bit steps.
   const across = 4096;
   const rows = 8;

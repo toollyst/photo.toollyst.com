@@ -1,4 +1,9 @@
-import { DITHER_ACROSS, DITHER_DOWN, DITHER_START } from '../../codecs/dither';
+import {
+  DITHER_ACROSS,
+  DITHER_BITS,
+  DITHER_DOWN,
+  DITHER_START,
+} from '../../codecs/dither';
 import type { FloatPicture } from '../../codecs/float-picture';
 import type { Rect } from '../../core/types';
 import { createCanvas } from '../canvas';
@@ -27,16 +32,26 @@ import {
  *   brighter than white or outside sRGB.
  */
 
-/** The dither threshold and level in WGSL: `ditherThreshold`, `ditherLevel`. */
+/**
+ * The dither threshold and level in WGSL: `ditherThreshold` (as its
+ * `DITHER_BITS`-bit step) and `ditherLevelOfBits`, in u32 arithmetic from
+ * the float's bits, so no float rounding or fused multiply-add can make
+ * a byte other than `dither8`'s.
+ */
 export const WGSL_DITHER = /* wgsl */ `
-fn dither_threshold(p: vec2u) -> f32 {
+fn dither_threshold(p: vec2u) -> u32 {
   let at = ${DITHER_START}u + p.x * ${DITHER_ACROSS}u + p.y * ${DITHER_DOWN}u;
-  return f32(at >> 8u) / 16777216.0;
+  return at >> ${32 - DITHER_BITS}u;
 }
-fn dither_level(v: f32, t: f32) -> u32 {
-  if (!(v > 0.0)) { return 0u; }
-  if (v >= 1.0) { return 255u; }
-  return min(u32(floor(v * 255.0 + t)), 255u);
+fn dither_level(v: f32, step: u32) -> u32 {
+  let bits = bitcast<u32>(v);
+  if (bits == 0u || bits > 0x7f800000u) { return 0u; }
+  if (bits >= 0x3f800000u) { return 255u; }
+  let product = ((bits & 0x7fffffu) | 0x800000u) * 255u;
+  let shift = ${150 - DITHER_BITS}u - (bits >> 23u);
+  var half = 0u;
+  if (shift <= 32u) { half = product >> (shift - 1u); }
+  return ((half >> 1u) + (half & 1u) + step) >> ${DITHER_BITS}u;
 }
 fn dither_levels(c: vec4f, p: vec2u) -> vec4u {
   let t = dither_threshold(p);
