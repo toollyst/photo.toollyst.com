@@ -151,7 +151,6 @@ export {
   isVectorArea,
   MAX_AREA_FEATHER,
   MAX_AREA_RESHAPE,
-  MAX_PEOPLE,
   MODEL_AREA_KINDS,
   normalizeArea,
   normalizeAreaModify,

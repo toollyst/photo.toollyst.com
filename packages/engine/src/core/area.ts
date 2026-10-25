@@ -164,9 +164,6 @@ export const PERSON_PARTS = [
 
 export type PersonPart = (typeof PERSON_PARTS)[number];
 
-/** The most people Select People tells apart. */
-export const MAX_PEOPLE = 16;
-
 /** Color Range's choices: the sampled colors, a family, tones, or skin. */
 export const RANGE_PRESETS = [
   'sampled',
@@ -368,9 +365,7 @@ export function normalizeAreaShape(
         : [];
       return {
         kind: 'people',
-        person: finite(raw.person)
-          ? Math.round(clamp(raw.person, 0, MAX_PEOPLE - 1))
-          : null,
+        person: finite(raw.person) ? Math.round(Math.max(0, raw.person)) : null,
         parts: parts.length ? parts : ['person'],
         ...sampled,
       };
