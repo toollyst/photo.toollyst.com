@@ -2,6 +2,7 @@ import { type ColorProfile, colorProfile, type Intent } from './icc';
 import { readIcc, writeIcc } from './icc-file';
 import { cmykProfile } from './ink';
 import { type RgbSpaceId, rgbProfile, srgbProfile } from './profiles';
+import { colorProgram } from './program';
 import {
   type ColorSettings,
   colorKey,
@@ -23,8 +24,10 @@ import {
  * Mode › CMYK. Showing: CMYK pixels through their profile (or the default
  * press) on screen, relative colorimetric with black point compensation,
  * Photoshop's defaults. Converting: RGB pixels as another RGB space's
- * numbers (Convert to Profile). All bake the conversion into tables once.
- * Pure.
+ * numbers (Convert to Profile). The 8-bit engine bakes each conversion
+ * into a table once; the GPU engine takes the separation and ink shown as
+ * programs (`separationProgram`, `inkViewProgram`), the profiles' own
+ * steps worked out for each pixel in floats. Pure.
  */
 
 const conversions = new Map<string, BakedRgb>();
@@ -49,15 +52,25 @@ export function convertRgbPixels(
 
 const separations = new Map<string, { table: BakedRgb; icc: Uint8Array }>();
 
+/** The settings' press, which must print inks. */
+function inkPress(settings: ColorSettings | undefined): ColorProfile {
+  const press = pressProfile(settings);
+  if (press.spec.model !== 'cmyk') {
+    throw new Error('The press is an RGB printer: it prints no inks.');
+  }
+  return press;
+}
+
+/** The press's ICC profile, to embed with its ink. */
+export const inkProfileOf = (settings?: ColorSettings): Uint8Array =>
+  writeIcc(inkPress(settings).spec);
+
 function separation(settings: ColorSettings | undefined) {
   const resolved = resolveColor(settings);
   const key = colorKey(settings);
   let made = separations.get(key);
   if (!made) {
-    const press = pressProfile(settings);
-    if (press.spec.model !== 'cmyk') {
-      throw new Error('The press is an RGB printer: it prints no inks.');
-    }
+    const press = inkPress(settings);
     const toPress = colorTransform(srgbProfile(), press, {
       intent: resolved.intent,
       blackPoint: resolved.blackPoint,
@@ -94,6 +107,42 @@ export function separatePixels(
     alpha[p] = pixels[i + 3];
   }
   return { ink, alpha, icc };
+}
+
+/**
+ * The settings' separation as the steps the GPU takes for each pixel
+ * (`colorProgram`, four channels out: C, M, Y, K, 0 none – 1 full): the
+ * pixel as it is, past sRGB too (as the proof takes it, RT-123), into the
+ * press by its rendering intent and black point compensation, read from
+ * the press's own tables, which hold it to their domain as a CMM does.
+ * Nothing is worked out into a grid of results first.
+ */
+export function separationProgram(settings?: ColorSettings): Float32Array {
+  const press = inkPress(settings);
+  const { intent, blackPoint } = resolveColor(settings);
+  const ways = { intent, blackPoint };
+  return colorProgram(4, (steps) => {
+    steps.fromWorkingSpace();
+    steps.map(srgbProfile(), press, ways);
+    steps.fromPcs(press, intent);
+  });
+}
+
+/**
+ * Ink (C, M, Y, K, four channels in) shown, as the steps the GPU takes for
+ * each pixel: through `icc` when it is a CMYK profile, else the default
+ * press, relative colorimetric with black point compensation as `inkToRgb`
+ * shows it, into the working space unclipped: a color the press prints
+ * past sRGB (its cyan) stays below 0, not cut to sRGB's edge.
+ */
+export function inkViewProgram(icc?: Uint8Array): Float32Array {
+  const profile = profileOf(icc) ?? cmykProfile();
+  const screen = srgbProfile();
+  return colorProgram(3, (steps) => {
+    steps.toPcs(profile, 'relative');
+    steps.map(profile, screen, { intent: 'relative', blackPoint: true });
+    steps.toWorkingSpace();
+  });
 }
 
 /** Black's steps the CMYK → RGB tables are baked at; between them, mixed. */

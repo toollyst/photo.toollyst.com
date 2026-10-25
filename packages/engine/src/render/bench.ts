@@ -70,6 +70,7 @@ import {
   GEOMETRY_PICTURES,
 } from './bench-exact-geometry';
 import { parityBake, parityEncode } from './bench-files';
+import { parityInk } from './bench-ink';
 import { exactMerges, parityMerge } from './bench-merge';
 import { exactModels, MODEL_GIVEN, parityModels } from './bench-models';
 import {
@@ -1727,6 +1728,7 @@ const PARTS: Record<
   'blend-if': parityBlendIf,
   decontaminate: parityDecontaminate,
   'color-view': parityColorView,
+  ink: parityInk,
   composite: parityComposites,
   retouch: parityRetouches,
   merge: parityMerges,

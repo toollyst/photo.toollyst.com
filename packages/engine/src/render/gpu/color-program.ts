@@ -1,7 +1,10 @@
 /*
  * Worker only. A color program (`color/program.ts`) run for each pixel: the
  * same ops, read from the pass's `table`, as `runProgram` takes them on the
- * CPU. `run_program(rgb)` gives the program's channels.
+ * CPU. `run_program(rgb)` gives the program's channels, `run_program4` the
+ * same from four channels in (ink). It reads no texture through a sampler,
+ * so it needs no optional feature (`float32-filterable`): the profiles'
+ * tables are read point by point and blended here, as on the CPU.
  */
 
 export const WGSL_COLOR_PROGRAM = /* wgsl */ `
@@ -110,7 +113,11 @@ fn program_lab_of(xyz: vec3f) -> vec3f {
 }
 
 fn run_program(rgb: vec3f) -> vec4f {
-  var v = vec4f(rgb, 0.0);
+  return run_program4(vec4f(rgb, 0.0));
+}
+
+fn run_program4(start: vec4f) -> vec4f {
+  var v = start;
   var saved = vec3f(0.0);
   var at = 1u;
   loop {
@@ -173,6 +180,10 @@ fn run_program(rgb: vec3f) -> vec4f {
       let n = u32(table[at + 1u]);
       for (var i = 0u; i < n; i++) { v[i] = clamp(v[i], 0.0, 1.0); }
       at += 2u;
+    } else if (op == 11.0) {
+      // encoded_of: sRGB's curve, odd around 0, the formula on past 1 (pass.ts's WGSL_COLOR).
+      v = vec4f(encoded_of(v.x), encoded_of(v.y), encoded_of(v.z), v.w);
+      at += 1u;
     } else if (op == 8.0) {
       saved = program_lab_of(v.xyz);
       at += 1u;

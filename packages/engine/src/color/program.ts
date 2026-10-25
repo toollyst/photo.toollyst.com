@@ -1,4 +1,4 @@
-import { D50, inverse, type Mat3 } from '../core/color-space';
+import { D50, inverse, type Mat3, toSrgbSigned } from '../core/color-space';
 import {
   type ColorProfile,
   type Curve,
@@ -50,6 +50,11 @@ export const OP = {
    * along its last step). `CURVE_FLOATS` each.
    */
   extended: 10,
+  /**
+   * Linear sRGB as the working space carries it: sRGB's curve on the
+   * first three channels, mirrored below 0 and the formula on above 1.
+   */
+  encodeWorking: 11,
 } as const;
 
 /** Floats per curve: its kind, then its numbers. */
@@ -75,6 +80,11 @@ export type ProgramSteps = {
    * white, comes into the next profile as what it is.
    */
   fromWorkingSpace(): void;
+  /**
+   * PCS XYZ to a working-space color, never clipped: a color the next
+   * profile's gamut holds but sRGB doesn't comes out below 0 or past 1.
+   */
+  toWorkingSpace(): void;
   /** PCS XYZ from one profile's side to another's, as `colorTransform` moves it between them. */
   map(from: ColorProfile, to: ColorProfile, options: ConvertOptions): void;
   /** Keeps the PCS color now, for `distance`. */
@@ -84,8 +94,8 @@ export type ProgramSteps = {
 };
 
 /**
- * A program giving `outputs` channels (3, or 1 for a distance) from RGB,
- * written by `write`.
+ * A program giving `outputs` channels (3, 4 for ink, or 1 for a distance)
+ * from RGB (or ink: four channels in), written by `write`.
  */
 export function colorProgram(
   outputs: number,
@@ -199,6 +209,11 @@ export function colorProgram(
       const shaper = shaperOf(srgbProfile());
       curves(shaper.curves, OP.extended);
       matrix(shaper.forward);
+    },
+    toWorkingSpace() {
+      const shaper = shaperOf(srgbProfile());
+      matrix(inverse(shaper.forward as unknown as Mat3));
+      ops.push(OP.encodeWorking);
     },
     map(from, to, options) {
       const mapping = pcsMapping(from, to, options);
@@ -325,14 +340,24 @@ function labOf(v: number[]): number[] {
  * A program's channels for an RGB color (any number), into `out`: what
  * the shader works out for the pixel, in doubles.
  */
-export function runProgram(
+export const runProgram = (
   program: Float32Array,
   r: number,
   g: number,
   b: number,
   out: number[] = [0, 0, 0],
+): number[] => runProgramOn(program, [r, g, b, 0], out);
+
+/**
+ * A program's channels for up to four channels in (ink's C, M, Y, K), into
+ * `out`: what the shader's `run_program4` works out, in doubles.
+ */
+export function runProgramOn(
+  program: Float32Array,
+  input: readonly number[],
+  out: number[] = [0, 0, 0],
 ): number[] {
-  const v = [r, g, b, 0];
+  const v = [input[0] ?? 0, input[1] ?? 0, input[2] ?? 0, input[3] ?? 0];
   let saved = [0, 0, 0];
   let at = FIRST_OP;
   for (;;) {
@@ -392,6 +417,9 @@ export function runProgram(
     } else if (op === OP.clamp) {
       for (let i = 0; i < program[at + 1]; i++) v[i] = clamp01(v[i]);
       at += 2;
+    } else if (op === OP.encodeWorking) {
+      for (let i = 0; i < 3; i++) v[i] = toSrgbSigned(v[i]);
+      at += 1;
     } else if (op === OP.saveLab) {
       saved = labOf(v);
       at += 1;
