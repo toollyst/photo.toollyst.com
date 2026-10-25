@@ -3,7 +3,13 @@ import { reading, retire, scheduleSweep } from './cache';
 import { previewScaleOf, scaledSize } from './copy-sizes';
 import { scaledPicture } from './gpu/copies';
 import { gpuDevice } from './gpu/device';
-import { boardStart, computePhotoBoard, computeWith } from './pipeline';
+import {
+  boardGoesOn,
+  boardSoFarAt,
+  boardStart,
+  computePhotoBoard,
+  computeWith,
+} from './pipeline';
 import { sourceOf } from './sources';
 import {
   NO_SETTINGS,
@@ -94,9 +100,13 @@ export async function previewAt(
     const step = photo.jobs[i];
     const chain = photo.chains[i];
     const first = step.board ? boardStart(photo.jobs, i) : i;
-    // A board's step starts again from what is below the board.
+    // A board's step starts again from what is below the board, going on
+    // from the board's own picture after the step before, when kept.
     const input = first < i ? await previewBelow(photo, first, work) : node;
-    const computed = await reading([input.surface], () =>
+    const from = step.board
+      ? boardSoFarAt(photo.jobs, photo.chains, photo.previews, first, i)
+      : undefined;
+    const computed = await reading([input.surface, from?.board.surface], () =>
       step.board
         ? computePhotoBoard(
             input,
@@ -105,21 +115,25 @@ export async function previewAt(
             placed,
             scale,
             under,
+            { from, keep: boardGoesOn(photo.jobs, i) },
           )
         : computeWith(input, step, placed, scale),
     );
     const surface = computed.surface;
     if (photo.chains[i] !== chain || photo.dropped) {
       if (surface !== input.surface) closeSurface(surface);
+      retire([computed.board?.surface]);
       throw STALE;
     }
     const previous = photo.previews.get(step.id);
     if (previous?.surface) retire([previous.surface]);
+    retire([previous?.board?.surface]);
     photo.previews.set(step.id, {
       chain,
       surface,
       settings: computed.settings,
       used: tick(),
+      ...(computed.board ? { board: computed.board } : {}),
     });
     scheduleSweep();
     if (!work.live()) throw STALE;

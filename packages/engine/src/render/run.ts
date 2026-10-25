@@ -44,13 +44,13 @@ export async function run(
   for (const [id, entry] of photo.previews) {
     if (ids.has(id)) continue;
     photo.previews.delete(id);
-    retire([entry.surface]);
+    retire([entry.surface, entry.board?.surface]);
   }
   // A step gone goes from the disk's scratch too.
   for (const [id, entry] of photo.steps) {
     if (ids.has(id)) continue;
     photo.steps.delete(id);
-    retire([entry.surface]);
+    retire([entry.surface, entry.board?.surface]);
     forgetSpill(entry.spill);
   }
   // Steps that didn't change report right away; the rest as they finish.

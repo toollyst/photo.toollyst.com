@@ -31,6 +31,18 @@ export const NO_SETTINGS: Settings = {
 /** Pixels after a step, and the output settings so far. */
 export type Node = { surface: Surface; settings: Settings };
 
+/**
+ * A board's own picture after a step on it, before the board is styled
+ * and laid over what is under it: the board's next step goes on from it
+ * instead of drawing the board again from its first (`computeBoard`).
+ * `null` once let go: the board is then drawn from its first again.
+ */
+export type BoardSoFar = {
+  surface: Surface | null;
+  settings: Settings;
+  error?: string;
+};
+
 export type Entry = {
   chain: string;
   /** `null` once let go to save memory; read back or computed again when needed. */
@@ -40,6 +52,8 @@ export type Entry = {
   used: number;
   /** The pixels on the disk's scratch (a surface of spills), read back when they were let go. */
   spill?: Surface | null;
+  /** On a board with a step after it: the board's own picture so far. */
+  board?: BoardSoFar;
 };
 
 /** A step computed on the preview copy. */
@@ -48,6 +62,7 @@ type Preview = {
   surface: Surface | null;
   settings: Settings;
   used: number;
+  board?: BoardSoFar;
 };
 
 export type PhotoState = {

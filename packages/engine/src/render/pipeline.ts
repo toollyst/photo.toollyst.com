@@ -42,6 +42,7 @@ import type { MaskValues } from './mask';
 import type { StepJob, StepReport } from './protocol';
 import { photoChain, sourceOf } from './sources';
 import {
+  type BoardSoFar,
   type Entry,
   jobRefs,
   message,
@@ -322,6 +323,8 @@ type ComputedNode = {
   settings: Settings;
   passthrough: boolean;
   error?: string;
+  /** A board's own picture after its last job, when asked to keep it (`BoardRun`). */
+  board?: BoardSoFar;
 };
 
 const keptAs = (
@@ -566,15 +569,65 @@ export async function computePhotoBoard(
   work: Work,
   scale: number,
   under: (index: number) => Promise<Node>,
+  run: BoardRun = {},
 ): Promise<ComputedNode> {
   const floor = knocksOut(board) ? await under(floorOf(all)) : null;
   return reading(floor ? [floor.surface] : [], () =>
-    computeBoard(input, board, work, scale, 0, null, {
-      floor: floor ? pictureOf(floor.surface) : null,
-      bottom: null,
-    }),
+    computeBoard(
+      input,
+      board,
+      work,
+      scale,
+      0,
+      null,
+      {
+        floor: floor ? pictureOf(floor.surface) : null,
+        bottom: null,
+      },
+      run,
+    ),
   );
 }
+
+/**
+ * How a photo's board is drawn (`computeBoard`, depth 0): going on from
+ * its own picture after its first `at` jobs (`from`, which must be pinned
+ * and is never closed here), and keeping its own picture after its last
+ * (`keep`), for the board's next step to go on from.
+ */
+export type BoardRun = {
+  from?: { board: BoardSoFar & { surface: Surface }; at: number };
+  keep?: boolean;
+};
+
+/**
+ * Where a photo's board step `index` (the board starting at `start`) can
+ * go on from: the step before it on the board, kept for the same chain,
+ * when the step is not in a board inside the board (that one is drawn
+ * whole).
+ */
+export function boardSoFarAt(
+  jobs: StepJob[],
+  chains: string[],
+  kept: ReadonlyMap<string, { chain: string; board?: BoardSoFar }>,
+  start: number,
+  index: number,
+): BoardRun['from'] {
+  if (index <= start || boardAt(jobs[index], 1)) return undefined;
+  const before = kept.get(jobs[index - 1].id);
+  const surface = before?.board?.surface;
+  if (before?.chain !== chains[index - 1] || !surface || isGone(surface)) {
+    return undefined;
+  }
+  return {
+    board: { ...before.board, surface } as BoardSoFar & { surface: Surface },
+    at: index - start,
+  };
+}
+
+/** Whether the photo's step after `index` is on the same board: it may go on from this one's. */
+export const boardGoesOn = (jobs: StepJob[], index: number) =>
+  Boolean(jobs[index].board) && jobs[index + 1]?.board === jobs[index].board;
 
 /** Index of the first step of the board that step `index` is on. */
 export function boardStart(jobs: StepJob[], index: number): number {
@@ -622,6 +675,7 @@ export async function computeBoard(
   depth = 0,
   around: Picture | null = null,
   ground: Ground = NO_GROUND,
+  run: BoardRun = {},
 ): Promise<ComputedNode> {
   const [first] = jobs;
   // The board's own step, unless a board inside it comes first.
@@ -637,17 +691,26 @@ export async function computeBoard(
   const basePicture = pictureOf(base.surface);
   const { width, height } = basePicture;
   const below = boardAt(first, depth)?.boardFrom === 'below';
-  const start = below
-    ? copyOfPicture(device, basePicture)
-    : emptyPicture(device, width, height);
-  // Made again each run, the same pixels: strokes drawn over the last one
-  // that read it are found again (`stroke-cache.ts`).
-  samePixels(start, below ? pictureKey(basePicture) : 'clear');
-  let buffer: Node = {
-    surface: surfaceOf(device, start),
-    settings: base.settings,
-  };
+  // Gone on from the board's own picture so far, which its step keeps.
+  const resumed = run.from?.board.surface ?? null;
+  let buffer: Node;
   let error: string | undefined;
+  if (run.from && resumed) {
+    buffer = { surface: resumed, settings: run.from.board.settings };
+    error = run.from.board.error;
+  } else {
+    const start = below
+      ? copyOfPicture(device, basePicture)
+      : emptyPicture(device, width, height);
+    // Made again each run, the same pixels: strokes drawn over the last
+    // one that read it are found again (`stroke-cache.ts`).
+    samePixels(start, below ? pictureKey(basePicture) : 'clear');
+    buffer = { surface: surfaceOf(device, start), settings: base.settings };
+  }
+  /** Closes a buffer of this computation's own: never the one it went on from. */
+  const closeOwn = (surface: Surface) => {
+    if (surface !== resumed) closeSurface(surface);
+  };
   // What shows under the board: a board that starts as a copy of what is
   // under it already shows it; one in a board sees through that board's
   // buffer to what is under it.
@@ -661,7 +724,7 @@ export async function computeBoard(
   // read the board's pixels, as they do in the photo.
   const inside: Work = work.seen ? { ...work, seen: undefined } : work;
   try {
-    for (let i = 0; i < jobs.length; ) {
+    for (let i = resumed ? (run.from?.at ?? 0) : 0; i < jobs.length; ) {
       const job = jobs[i];
       const inner = boardAt(job, depth + 1);
       let end = i + 1;
@@ -687,17 +750,24 @@ export async function computeBoard(
           )
         : await computeWith(input, job, inside, scale, under);
       error ??= computed.error;
-      // Buffers belong to this computation alone: no photo holds them.
-      if (computed.surface !== input.surface) closeSurface(input.surface);
+      // Buffers belong to this computation alone (but the one it went on
+      // from, which its step keeps): no photo holds them.
+      if (computed.surface !== input.surface) closeOwn(input.surface);
       buffer = { surface: computed.surface, settings: computed.settings };
       i = end;
     }
   } catch (failed) {
-    closeSurface(buffer.surface);
+    closeOwn(buffer.surface);
     throw failed;
   } finally {
     if (seen) closePicture(device, seen);
   }
+  // The board's own picture so far, handed back to be kept, else let go
+  // with the rest (never the one it went on from).
+  const soFar: BoardSoFar | undefined = run.keep
+    ? { surface: buffer.surface, settings: buffer.settings, error }
+    : undefined;
+  const ownBuffer = !soFar && buffer.surface !== resumed;
   const own = owned ? first.layers[0] : undefined;
   const spec = getLayerSpec('board');
   const props = normalizeProps(
@@ -706,7 +776,7 @@ export async function computeBoard(
   );
   let drawn = pictureOf(buffer.surface);
   // Every picture made here but the result, let go at the end.
-  const made = new Set<Picture>([drawn]);
+  const made = new Set<Picture>(ownBuffer ? [drawn] : []);
   const letGo = () => {
     for (const each of made) closePicture(device, each);
   };
@@ -717,6 +787,7 @@ export async function computeBoard(
       settings: base.settings,
       passthrough: true,
       error: message(failed),
+      ...(soFar ? { board: soFar } : {}),
     };
   };
   // Moved, scaled or bent as one picture (a smart object's transform):
@@ -841,6 +912,7 @@ export async function computeBoard(
       settings: buffer.settings,
       passthrough: false,
       error,
+      ...(soFar ? { board: soFar } : {}),
     };
   } catch (failed) {
     return fail(failed);
@@ -958,10 +1030,15 @@ async function computeAt(
   chain: string,
   work: Work,
 ): Promise<Node> {
-  // A board's step is its board so far, over what is below the board.
+  // A board's step is its board so far, over what is below the board:
+  // gone on from the board's own picture after the step before, when kept.
   const start = step.board ? boardStart(photo.jobs, index) : index;
   const input = await pixelsAt(photo, start - 1, work);
   const board = photo.jobs.slice(start, index + 1);
+  const from = step.board
+    ? boardSoFarAt(photo.jobs, photo.chains, photo.steps, start, index)
+    : undefined;
+  const run: BoardRun = { from, keep: boardGoesOn(photo.jobs, index) };
   const under = (at: number) => pixelsAt(photo, at - 1, work);
   // A photo its steps read may not read it back (`shownPixels`): that would
   // wait on this very step.
@@ -971,9 +1048,9 @@ async function computeAt(
     place: { jobs: photo.jobs, under },
     restoring: id ? new Set([...(work.restoring ?? []), id]) : work.restoring,
   };
-  return reading([input.surface], async () => {
+  return reading([input.surface, from?.board.surface], async () => {
     const computed = step.board
-      ? await computePhotoBoard(input, board, photo.jobs, placed, 1, under)
+      ? await computePhotoBoard(input, board, photo.jobs, placed, 1, under, run)
       : await computeWith(input, step, placed, 1);
     const { surface } = computed;
     // Kept even if this run was replaced: the next run may reach the same
@@ -981,6 +1058,8 @@ async function computeAt(
     const belongs = () => photo.chains[index] === chain && !photo.dropped;
     const discard = () => {
       if (surface !== input.surface) closeSurface(surface);
+      // The board's own picture may be the one before's: closed unless held.
+      retire([computed.board?.surface]);
       return STALE;
     };
     if (!belongs()) throw discard();
@@ -1008,8 +1087,10 @@ async function computeAt(
       settings: computed.settings,
       report,
       used: tick(),
+      ...(computed.board ? { board: computed.board } : {}),
     };
     if (previous?.surface) retire([previous.surface]);
+    retire([previous?.board?.surface]);
     forgetSpill(previous?.spill);
     photo.steps.set(step.id, next);
     remember(photo, report);

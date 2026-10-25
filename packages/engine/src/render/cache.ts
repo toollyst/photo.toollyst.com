@@ -154,6 +154,7 @@ export function held(photo: PhotoState): Set<Surface> {
   if (photo.proxy) out.add(photo.proxy);
   for (const entry of [...photo.steps.values(), ...photo.previews.values()]) {
     if (entry.surface) out.add(entry.surface);
+    if (entry.board?.surface) out.add(entry.board.surface);
   }
   if (photo.final?.surface) out.add(photo.final.surface);
   return out;
@@ -220,11 +221,9 @@ export function forgetLost() {
   for (const photo of photos.values()) {
     photo.source = keep(photo.source);
     photo.proxy = keep(photo.proxy);
-    for (const entry of photo.steps.values()) {
+    for (const entry of [...photo.steps.values(), ...photo.previews.values()]) {
       entry.surface = keep(entry.surface);
-    }
-    for (const entry of photo.previews.values()) {
-      entry.surface = keep(entry.surface);
+      if (entry.board) entry.board.surface = keep(entry.board.surface);
     }
     if (photo.final) photo.final.surface = keep(photo.final.surface);
   }
@@ -259,8 +258,9 @@ function linked(): Set<PhotoState> {
 /**
  * Lets go until the budget holds: the GPU's pool, its tables and the
  * decoded assets first, then strokes' drawings but the newest two, then
- * whole photos, least recently used first, then previews, then in-between
- * steps, then the newest strokes' drawings. The newest photo's source and result
+ * whole photos, least recently used first, then boards' own pictures so
+ * far, then previews, then in-between steps, then the newest strokes'
+ * drawings. The newest photo's source and result
  * stay, and so does every result another photo reads. A source's and a
  * step's pixels go to the scratch when there is one.
  */
@@ -307,10 +307,25 @@ export function trim() {
     spillPhoto(photo);
     photo.source = null;
     photo.proxy = null;
-    for (const entry of photo.steps.values()) entry.surface = null;
-    for (const entry of photo.previews.values()) entry.surface = null;
+    for (const entry of [...photo.steps.values(), ...photo.previews.values()]) {
+      entry.surface = null;
+      if (entry.board) entry.board.surface = null;
+    }
     if (photo.final) photo.final.surface = null;
     retire([...surfaces]);
+  }
+  // A board's own pictures so far go before any step's: without them a
+  // board's step is drawn from the board's first again.
+  for (const photo of byAge) {
+    for (const entry of [...photo.previews.values(), ...photo.steps.values()]) {
+      if (total <= memoryBudget) return;
+      const surface = entry.board?.surface;
+      if (!surface || !entry.board) continue;
+      entry.board.surface = null;
+      if (held(photo).has(surface)) continue;
+      total -= bytesOf([surface]);
+      retire([surface]);
+    }
   }
   // Previews go first: they are quick to compute again.
   const oldest = (kind: 'previews' | 'steps') =>
