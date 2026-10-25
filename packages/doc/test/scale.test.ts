@@ -11,6 +11,7 @@ import {
   moveStep,
   type PhotoDocument,
   readDocument,
+  recordCommand,
   type Step,
   type StepGroup,
   savedDocument,
@@ -129,6 +130,25 @@ describe.each(LAYOUTS)('30,000 shapes, $name', ({ perLayer }) => {
     await expectLinear((n) => {
       const doc = of(n);
       return () => settled(doc, moveStep(doc, 1, doc.steps.length - 1));
+    });
+  });
+
+  it('records a value set and a move as an action', {
+    timeout: 300_000,
+  }, async () => {
+    await expectLinear((n) => {
+      const doc = of(n);
+      const set = settled(
+        doc,
+        editStepProps(doc, middle(doc).id, [['layer.opacity', 40]]),
+      );
+      const moved = settled(set, moveStep(set, 1, set.steps.length - 1));
+      return () => {
+        const command = recordCommand(doc, moved, 'Edit', new Set());
+        if (!command?.changed?.length || !command.moved?.length) {
+          throw new Error('the set and the move were not recorded');
+        }
+      };
     });
   });
 

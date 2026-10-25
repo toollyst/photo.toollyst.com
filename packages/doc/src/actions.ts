@@ -132,19 +132,32 @@ const namesake = (
     .sort((a, b) => first(a) - first(b));
 };
 
-function stepTarget(
-  photo: PhotoDocument,
-  id: string,
-  known: ReadonlySet<string>,
-): StepTarget | null {
-  if (known.has(id)) return { ref: id };
-  const step = photo.steps.find((each) => each.id === id);
-  if (!step) return null;
-  const layer = layerOf(photo, step);
-  const nth = kin(photo, step.toolId, layer, known).indexOf(step);
-  return layer === undefined
-    ? { toolId: step.toolId, nth }
-    : { toolId: step.toolId, nth, layer };
+/**
+ * How a recording finds each step of `photo` again: by its id when the
+ * recording made it (`known`), else the nth step of its kind on a layer of
+ * that name. All at once, in one walk (RT-149: looking each up apart was
+ * slow on a 30,000-layer design). The nth counts only the steps before it.
+ */
+function stepTargets(photo: PhotoDocument, known: ReadonlySet<string>) {
+  const targets = new Map<string, StepTarget>();
+  const counts = new Map<string, number>();
+  for (const step of photo.steps) {
+    if (known.has(step.id)) {
+      targets.set(step.id, { ref: step.id });
+      continue;
+    }
+    const layer = layerOf(photo, step);
+    const kind = `${step.toolId}\u0000${layer ?? '\u0001'}`;
+    const nth = counts.get(kind) ?? 0;
+    counts.set(kind, nth + 1);
+    targets.set(
+      step.id,
+      layer === undefined
+        ? { toolId: step.toolId, nth }
+        : { toolId: step.toolId, nth, layer },
+    );
+  }
+  return (id: string): StepTarget | null => targets.get(id) ?? null;
 }
 
 function layerTarget(
@@ -186,9 +199,9 @@ export function recordCommand(
   const command: ActionCommand = { label, on: true };
   let pixels = false;
 
-  const removed = before.steps
-    .filter((step) => !has.has(step.id))
-    .flatMap((step) => stepTarget(before, step.id, known) ?? []);
+  const gone = before.steps.filter((step) => !has.has(step.id));
+  const targetBefore = gone.length ? stepTargets(before, known) : null;
+  const removed = gone.flatMap((step) => targetBefore?.(step.id) ?? []);
   const groupsRemoved = Object.keys(before.groups)
     .filter((id) => !after.groups[id])
     .flatMap((id) => layerTarget(before, id, known) ?? []);
@@ -206,18 +219,22 @@ export function recordCommand(
     };
   });
 
+  // Known before any target is read: a step's target counts only the
+  // steps before it, which the walk below has made known by then anyway.
+  for (const step of after.steps) if (!had.has(step.id)) known.add(step.id);
+  const target = stepTargets(after, known);
+
   const added: NonNullable<ActionCommand['added']> = [];
   for (const [index, step] of after.steps.entries()) {
     if (had.has(step.id)) continue;
     const below = after.steps[index - 1];
-    known.add(step.id);
     const { groupId, ...rest } = step;
     if (stepAssets([step]).length) pixels = true;
     added.push({
       ref: step.id,
       step: structuredClone(strip(rest as Step)),
       layer: layerTarget(after, groupId, known),
-      below: below ? stepTarget(after, below.id, known) : null,
+      below: below ? target(below.id) : null,
     });
   }
 
@@ -225,9 +242,10 @@ export function recordCommand(
   for (const step of after.steps) {
     const was = had.get(step.id);
     if (!was) continue;
-    const change: NonNullable<ActionCommand['changed']>[number] = {
-      target: stepTarget(after, step.id, known) as StepTarget,
-    };
+    const change: Omit<
+      NonNullable<ActionCommand['changed']>[number],
+      'target'
+    > = {};
     const keys = [
       ...new Set([...Object.keys(was.values), ...Object.keys(step.values)]),
     ].filter((key) => !same(was.values[key], step.values[key]));
@@ -250,7 +268,10 @@ export function recordCommand(
     if (was.groupId !== step.groupId) {
       change.layer = layerTarget(after, step.groupId, known);
     }
-    if (Object.keys(change).length > 1) changed.push(change);
+    // Its target is looked up only once something changed.
+    if (Object.keys(change).length) {
+      changed.push({ target: target(step.id) as StepTarget, ...change });
+    }
   }
 
   // Moved: the steps both have, in another order among themselves.
@@ -262,13 +283,14 @@ export function recordCommand(
   const now = common(after).map((step) => step.id);
   const moved: NonNullable<ActionCommand['moved']> = [];
   if (!same(was, now)) {
+    const wasAt = new Map(was.map((id, at) => [id, at]));
+    const at = new Map(after.steps.map((step, index) => [step.id, index]));
     for (const [index, id] of now.entries()) {
-      if (was[was.indexOf(id) - 1] === now[index - 1]) continue;
-      const at = after.steps.findIndex((step) => step.id === id);
-      const below = after.steps[at - 1];
+      if (was[(wasAt.get(id) ?? 0) - 1] === now[index - 1]) continue;
+      const below = after.steps[(at.get(id) ?? 0) - 1];
       moved.push({
-        target: stepTarget(after, id, known) as StepTarget,
-        below: below ? stepTarget(after, below.id, known) : null,
+        target: target(id) as StepTarget,
+        below: below ? target(below.id) : null,
       });
     }
   }
