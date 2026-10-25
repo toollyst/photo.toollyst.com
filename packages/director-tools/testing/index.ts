@@ -15,8 +15,8 @@ import {
   type Collection,
   changeActionCommand,
   changeInfo,
-  type DevelopPreset,
   type DocumentLibrary,
+  developPresetAssets,
   type Edit,
   EXPORT_PRESETS,
   type ExportPreset,
@@ -28,6 +28,7 @@ import {
   type FontFile,
   importSvgLayers,
   isStepOn,
+  type KeptDevelopPreset,
   type KeywordEntry,
   libraryAssets,
   libraryEntries,
@@ -271,8 +272,8 @@ export type MemoryWindow = DocumentDeps &
     library: DocumentLibrary;
     /** The files its styles name, by asset id (and a font's name). */
     libraryFiles: Map<string, { blob: Blob; font?: FontFile }>;
-    /** The develop presets kept on the device. */
-    developPresets_: DevelopPreset[];
+    /** The develop presets kept on the device, with the files their settings name. */
+    developPresets_: KeptDevelopPreset[];
     /** The actions kept on the device. */
     actions_: PhotoAction[];
     /** The photo being recorded, from which of its commits. */
@@ -713,7 +714,11 @@ export function createMemoryWindow(
       return less !== null;
     },
     async presetWorks(_context, preset, workIds, amount) {
-      window.presetsOnWorks.push({ preset: preset.name, workIds, amount });
+      window.presetsOnWorks.push({
+        preset: preset.preset.name,
+        workIds,
+        amount,
+      });
       const known = (id: string) =>
         window.recent.some((each) => each.id === id);
       return {
@@ -721,10 +726,48 @@ export function createMemoryWindow(
         missing: workIds.filter((id) => !known(id)),
       };
     },
-    developPresets: () => structuredClone(window.developPresets_),
-    keepDevelopPresets(presets) {
-      window.developPresets_ = structuredClone(presets);
-      return true;
+    developPresets: async () =>
+      window.developPresets_.map(({ preset: { steps: _, ...entry } }) =>
+        structuredClone(entry),
+      ),
+    async developPreset(name) {
+      const key = name.trim().toLowerCase();
+      const found = window.developPresets_.find(
+        (each) => each.preset.name.toLowerCase() === key,
+      );
+      return found
+        ? { preset: structuredClone(found.preset), assets: { ...found.assets } }
+        : null;
+    },
+    async keepDevelopPreset(preset) {
+      const assets = Object.fromEntries(
+        developPresetAssets(preset).map((id) => {
+          const blob = window.assets.get(id);
+          if (!blob) {
+            throw new Error(
+              `Couldn’t save the preset: the photo doesn’t have the file ${id} that a setting uses.`,
+            );
+          }
+          return [id, blob];
+        }),
+      );
+      const key = preset.name.toLowerCase();
+      window.developPresets_ = [
+        ...window.developPresets_.filter(
+          (each) => each.preset.name.toLowerCase() !== key,
+        ),
+        { preset: structuredClone(preset), assets },
+      ];
+      return preset;
+    },
+    async removeDevelopPreset(name) {
+      const key = name.trim().toLowerCase();
+      const left = window.developPresets_.filter(
+        (each) => each.preset.name.toLowerCase() !== key,
+      );
+      const gone = left.length < window.developPresets_.length;
+      window.developPresets_ = left;
+      return gone;
     },
     async syncWorks(_context, from, workIds, parts) {
       window.syncedWorks.push({ from, workIds, parts });
@@ -839,7 +882,7 @@ export function createMemoryWindow(
     async importPhotos(_context, files, { preset, info, duplicates }) {
       if (
         preset &&
-        !window.developPresets_.some((each) => each.name === preset)
+        !window.developPresets_.some((each) => each.preset.name === preset)
       ) {
         throw new Error(`There is no preset named "${preset}".`);
       }

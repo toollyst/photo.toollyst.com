@@ -10,11 +10,13 @@ import type {
   AutoSync,
   Collection,
   DevelopPreset,
+  DevelopPresetEntry,
   DocumentLibrary,
   Edit,
   FileMetadata,
   FontFile,
   InfoChange,
+  KeptDevelopPreset,
   KeywordChange,
   KeywordEntry,
   LibraryEntry,
@@ -383,17 +385,31 @@ export type WorkSyncing = {
     workIds: string[],
     parts: SyncPart[],
   ): Promise<{ changed: string[]; missing: string[] }>;
-  /** A develop preset onto kept works, `amount`% of the way; which changed and which are no work. */
+  /**
+   * A develop preset (with the files its settings name) onto kept works,
+   * `amount`% of the way; which changed and which are no work.
+   */
   presetWorks(
     context: ToolContext,
-    preset: DevelopPreset,
+    preset: KeptDevelopPreset,
     workIds: string[],
     amount: number,
   ): Promise<{ changed: string[]; missing: string[] }>;
-  /** The develop presets kept on the device; none when it keeps nothing. */
-  developPresets(): DevelopPreset[];
-  /** Keeps them as given; false when the device keeps nothing. */
-  keepDevelopPresets(presets: DevelopPreset[]): boolean;
+  /** The develop presets kept on the device in short; none when it keeps nothing. */
+  developPresets(): Promise<DevelopPresetEntry[]>;
+  /**
+   * The preset by that name (ignoring case) whole, with the files its
+   * settings name (a LUT's table); null when there is none.
+   */
+  developPreset(name: string): Promise<KeptDevelopPreset | null>;
+  /**
+   * Keeps a preset with the files its settings name, in place of one by
+   * that name. Throws, saying why, keeping the presets as they were, when
+   * it can't.
+   */
+  keepDevelopPreset(preset: DevelopPreset): Promise<unknown>;
+  /** Forgets the preset by that name; whether there was one. Throws, saying why, when it can't. */
+  removeDevelopPreset(name: string): Promise<boolean>;
 };
 
 /** Everything the document's tools take from the window. */
