@@ -415,4 +415,54 @@ describe('value ranges at least Photoshop’s and Illustrator’s (RT-139)', () 
     expect(transformArea(area, { skewX: 89.9 }, frame)).not.toBeNull();
     expect(transformArea(area, { skewX: 90 }, frame)).toBeNull();
   });
+
+  it('keeps a selection softened inside another at any depth (was 8)', () => {
+    let area = normalizeArea({
+      parts: [
+        {
+          op: 'add',
+          shape: { kind: 'rect', rect: { x: 0, y: 0, width: 1, height: 1 } },
+        },
+      ],
+      feather: 1,
+    });
+    for (let i = 0; i < 40; i++) {
+      area = normalizeArea({
+        parts: [
+          { op: 'add', shape: { kind: 'area', area } },
+          {
+            op: 'add',
+            shape: {
+              kind: 'rect',
+              rect: { x: i / 100, y: 0, width: 0.01, height: 0.01 },
+            },
+          },
+        ],
+        feather: 1,
+      });
+    }
+    let depth = 0;
+    let at = area;
+    while (at?.parts[0].shape.kind === 'area') {
+      at = at.parts[0].shape.area;
+      depth++;
+    }
+    expect(depth).toBe(40);
+  });
+
+  it('keeps a moved selection’s map whole, past 10^4 (a steep slant, scaled)', () => {
+    const inner = normalizeArea({
+      parts: [
+        {
+          op: 'add',
+          shape: { kind: 'rect', rect: { x: 0, y: 0, width: 1, height: 1 } },
+        },
+      ],
+    });
+    const matrix = [10, 0, 57_290, 10, 0, 0];
+    const area = normalizeArea({
+      parts: [{ op: 'add', shape: { kind: 'moved', area: inner, matrix } }],
+    });
+    expect(area?.parts[0].shape).toMatchObject({ kind: 'moved', matrix });
+  });
 });
