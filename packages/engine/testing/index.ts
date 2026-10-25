@@ -28,7 +28,7 @@ export { spaceProfile, withIcc } from '../src/codecs/icc-embed';
 export { openedBytesOf } from '../src/codecs/opened-file';
 export { decodePngFloat } from '../src/codecs/png-float';
 export { encodePsd } from '../src/codecs/psd-file';
-export { readPsdComposite } from '../src/codecs/psd-float';
+export { readPsdComposite, readPsdLayers } from '../src/codecs/psd-float';
 export { decodeTiffFloat, encodeDeepTiff } from '../src/codecs/tiff';
 export { writeIcc } from '../src/color/icc-file';
 export { RGB_SPACES, type RgbSpaceId } from '../src/color/profiles';
