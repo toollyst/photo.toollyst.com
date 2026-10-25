@@ -1,0 +1,522 @@
+import { getLayerSpec, layerSpecs } from '../layers';
+import type { PropSchema } from '../schema';
+import { benchProps, canvasStep, gpuContext, gpuLayer, settled } from './bench';
+import { DRAWING_CASES } from './bench-drawing';
+import { type GpuMemory, meterDevice } from './bench-memory';
+import { otherPhotoOf, pictureOf } from './bench-pictures';
+import { type Timing, timeRuns } from './bench-timing';
+import { previewScaleOf, scaledSize } from './copy-sizes';
+import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from './encode';
+import { copyOf } from './frames';
+import { gpuDevice } from './gpu/device';
+import {
+  closePicture,
+  emptyPool,
+  type Picture,
+  pictureOfBitmap,
+  pooledPictureBytes,
+} from './gpu/picture';
+import type { GpuContext } from './gpu/renderer';
+import { screenFrameOf } from './gpu/screen';
+
+/*
+ * Worker only. G5's bench (docs/high-bit-pipeline.md §4, §5 P7 WP10): how
+ * long the 8-bit engine (`canvas`) and the GPU engine (`gpu`) take, on the
+ * bench's made-up photo, so the user can set the speed budget from real
+ * numbers. It measures; it judges nothing (the budget is the user's).
+ * Each hook times its runs after a warm-up (`timeRuns`: the median, least
+ * and most); `bench-gates.ts` runs them by name (`performance-…`).
+ *
+ * What the GPU side pays is what the switched pipeline will pay: pictures
+ * stay on the GPU between layers, so a layer's or a chain's time has no
+ * upload and no read back (a layer that bridges to the CPU, as most of the
+ * Filter Gallery and the SVG filter do, pays its own). The photo's one
+ * upload is timed apart (`upload`). A frame for the screen is drawn on the
+ * GPU and handed over as a bitmap (`screenFrameOf`), never read back; the
+ * 8-bit side's frame is its copy (`copyOf`). An export reads the picture
+ * back as its file takes it (`encodePicture`). Every time waits for the
+ * GPU's queue to finish, and the 8-bit side for its canvas's drawing
+ * (`settled`).
+ */
+
+type Engine = 'canvas' | 'gpu';
+type Props = Record<string, unknown>;
+
+/** A picture's size and the scale its layers see (below 1, a preview of a larger photo). */
+type Sized = { width: number; height: number; scale?: number };
+
+/** A screen's frame at most this long a side: a 1280 px wide stage at 2× (`frameSide`). */
+export const SCREEN_SIDE = 2560;
+
+/**
+ * The typical chain: ten adjustment layers (the levels through a soft
+ * ellipse mask), then a text and a shape above them, each with the
+ * bench's settings (`benchProps`: a quarter of the way from the default)
+ * or a drawing case's.
+ */
+const ADJUSTMENTS = [
+  'adjust',
+  'exposure',
+  'curve',
+  'levels',
+  'hue',
+  'color-balance',
+  'selective-color',
+  'channel-mixer',
+  'color-grading',
+  'vignette',
+];
+const MASKED = 'levels';
+const MASK: Props = {
+  mask: 'ellipse',
+  maskArea: { x: 0.15, y: 0.2, width: 0.6, height: 0.55 },
+  maskFeather: 12,
+};
+const DRAWN = [
+  'text two lines, outlined, box behind',
+  'shape rounded, dashed outside',
+];
+
+type ChainLayer = { kind: string; props: Props };
+
+function chainOf(): ChainLayer[] {
+  return [
+    ...ADJUSTMENTS.map((kind) => ({
+      kind,
+      props:
+        kind === MASKED ? { ...benchProps(kind), ...MASK } : benchProps(kind),
+    })),
+    ...DRAWN.map((name) => {
+      const drawing = DRAWING_CASES[name];
+      if (!drawing) throw new Error(`No drawing case "${name}".`);
+      const [kind, given] = drawing;
+      return { kind, props: given };
+    }),
+  ];
+}
+
+/** The chain's layer the slider drag moves: the lowest adjustment (all above it computed again) or the highest. */
+const DRAGGED = { bottom: 0, top: ADJUSTMENTS.length - 1 } as const;
+
+/**
+ * `props` with one slider moved: the layer's first number the bench moved
+ * from its default, moved further by a share that differs from run to
+ * run, so no run's result is one computed before.
+ */
+function slid(kind: string, props: Props, run: number): Props {
+  const spec = getLayerSpec(kind);
+  if (!spec) throw new Error(`Unknown layer "${kind}".`);
+  for (const [name, prop] of Object.entries(spec.props as PropSchema)) {
+    if (prop.type !== 'number') continue;
+    const value = props[name];
+    if (typeof value !== 'number' || value === prop.default) continue;
+    const moved =
+      prop.default + (value - prop.default) * (1 + 0.1 * (((run % 7) + 7) % 7));
+    return {
+      ...props,
+      [name]: Math.min(prop.max, Math.max(prop.min, moved)),
+    };
+  }
+  throw new Error(`"${kind}" has no slider the bench moved.`);
+}
+
+/** The kinds the bench times: every layer, which have a GPU renderer, and the Filter Gallery's effects. */
+function plan() {
+  const kinds = Object.keys(layerSpecs);
+  const effect = (getLayerSpec('gallery')?.props as PropSchema | undefined)
+    ?.effect;
+  return {
+    kinds,
+    gpu: kinds.filter((kind) => gpuLayer(kind) !== null),
+    gallery:
+      effect?.type === 'select'
+        ? effect.options.map((option) => String(option.value))
+        : [],
+    chain: chainOf().map(({ kind }) => kind),
+    screenSide: SCREEN_SIDE,
+  };
+}
+
+const failed = (done: { error?: string }) => {
+  if (done.error) throw new Error(done.error);
+};
+
+/** The 8-bit engine's steps from `input`, one after another: the last result (the caller's to close, unless it is `input`). */
+async function canvasChain(
+  input: ImageBitmap,
+  chain: ChainLayer[],
+  scale: number,
+): Promise<ImageBitmap> {
+  let current = input;
+  for (const { kind, props } of chain) {
+    const done = await canvasStep(kind, current, props, scale);
+    failed(done);
+    if (done.bitmap !== current && current !== input) current.close();
+    current = done.bitmap;
+  }
+  settled(current);
+  return current;
+}
+
+/** The GPU engine's layers from `input`, one after another, the queue done: the last picture (the caller's, unless it is `input`). */
+async function gpuChain(
+  device: GPUDevice,
+  input: Picture,
+  chain: ChainLayer[],
+  context: GpuContext,
+): Promise<Picture> {
+  let current = input;
+  for (const { kind, props } of chain) {
+    const layer = gpuLayer(kind, props);
+    if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+    const out = await layer(current, context);
+    if (out !== current && current !== input) closePicture(device, current);
+    current = out;
+  }
+  await device.queue.onSubmittedWorkDone();
+  return current;
+}
+
+/**
+ * The bench's photo (with `other`, the other photo too) on the GPU,
+ * uploaded before any time, with a context for layers at `scale`.
+ */
+async function onGpu({ width, height, scale = 1 }: Sized, other = true) {
+  const device = await gpuDevice();
+  const input = pictureOfBitmap(device, pictureOf(width, height));
+  const second = other
+    ? pictureOfBitmap(device, otherPhotoOf(width, height))
+    : null;
+  await device.queue.onSubmittedWorkDone();
+  return {
+    device,
+    input,
+    context: gpuContext(device, second, scale, { width, height }),
+    close() {
+      closePicture(device, input);
+      if (second) closePicture(device, second);
+    },
+  };
+}
+
+/**
+ * The bench's photo for the 8-bit engine: a copy of its own, as the
+ * bench's pictures (`pictureOf`) are kept only four at a time and the
+ * oldest is closed, which may be this one while it is used.
+ */
+const canvasPhoto = (width: number, height: number) =>
+  createImageBitmap(pictureOf(width, height));
+
+type LayerInput = Sized & {
+  kind: string;
+  engine: Engine;
+  runs: number;
+  /** Settings over the bench's (a Filter Gallery effect). */
+  given?: Props;
+};
+
+/** One layer's step, as the pipeline computes it (the layer, then its mask and blend). */
+async function layerTime({
+  kind,
+  engine,
+  runs,
+  given,
+  width,
+  height,
+  scale = 1,
+}: LayerInput): Promise<{ timing: Timing; passthrough: boolean }> {
+  const props = { ...benchProps(kind), ...given };
+  let passthrough = false;
+  if (engine === 'canvas') {
+    const bitmap = await canvasPhoto(width, height);
+    try {
+      const timing = await timeRuns(
+        async () => {
+          const done = await canvasStep(kind, bitmap, props, scale);
+          failed(done);
+          settled(done.bitmap);
+          return done.bitmap;
+        },
+        {
+          runs,
+          after: (made) => {
+            passthrough = made === bitmap;
+            if (made !== bitmap) made.close();
+          },
+        },
+      );
+      return { timing, passthrough };
+    } finally {
+      bitmap.close();
+    }
+  }
+  const layer = gpuLayer(kind, props);
+  if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+  const gpu = await onGpu({ width, height, scale });
+  try {
+    const timing = await timeRuns(
+      async () => {
+        const out = await layer(gpu.input, gpu.context);
+        await gpu.device.queue.onSubmittedWorkDone();
+        return out;
+      },
+      {
+        runs,
+        after: (out) => {
+          passthrough = out === gpu.input;
+          if (out !== gpu.input) closePicture(gpu.device, out);
+        },
+      },
+    );
+    return { timing, passthrough };
+  } finally {
+    gpu.close();
+  }
+}
+
+type ChainResult = {
+  layers: string[];
+  timing: Timing;
+  /** GPU: the photo put on the GPU, once when it opens. */
+  upload?: Timing;
+  /** GPU, when asked: the most the device held while computing the chain once, the texture pool emptied first. */
+  memory?: GpuMemory & { pooledBytes: number };
+};
+
+/**
+ * The typical chain end to end, from the photo to its result. None of its
+ * layers reads another photo, so the GPU side holds only this one.
+ */
+async function chainTime({
+  engine,
+  runs,
+  width,
+  height,
+  scale = 1,
+  memory = false,
+}: Sized & {
+  engine: Engine;
+  runs: number;
+  memory?: boolean;
+}): Promise<ChainResult> {
+  const chain = chainOf();
+  const layers = chain.map(({ kind }) => kind);
+  if (engine === 'canvas') {
+    const bitmap = await canvasPhoto(width, height);
+    try {
+      const timing = await timeRuns(() => canvasChain(bitmap, chain, scale), {
+        runs,
+        after: (made) => {
+          if (made !== bitmap) made.close();
+        },
+      });
+      return { layers, timing };
+    } finally {
+      bitmap.close();
+    }
+  }
+  const at = { width, height, scale };
+  const gpu = await onGpu(at, false);
+  let timing: Timing;
+  let upload: Timing;
+  try {
+    timing = await timeRuns(
+      () => gpuChain(gpu.device, gpu.input, chain, gpu.context),
+      {
+        runs,
+        after: (out) => {
+          if (out !== gpu.input) closePicture(gpu.device, out);
+        },
+      },
+    );
+    const bitmap = pictureOf(width, height);
+    upload = await timeRuns(
+      async () => {
+        const picture = pictureOfBitmap(gpu.device, bitmap);
+        await gpu.device.queue.onSubmittedWorkDone();
+        return picture;
+      },
+      { runs, after: (picture) => closePicture(gpu.device, picture) },
+    );
+  } finally {
+    gpu.close();
+  }
+  if (!memory) return { layers, timing, upload };
+  // Metered from nothing: the pool's kept pictures freed, so each one the
+  // chain holds is made while metered.
+  emptyPool();
+  await gpu.device.queue.onSubmittedWorkDone();
+  const meter = meterDevice(gpu.device);
+  try {
+    const fresh = await onGpu(at, false);
+    const out = await gpuChain(fresh.device, fresh.input, chain, fresh.context);
+    if (out !== fresh.input) closePicture(fresh.device, out);
+    fresh.close();
+    return {
+      layers,
+      timing,
+      upload,
+      memory: { ...meter.read(), pooledBytes: pooledPictureBytes() },
+    };
+  } finally {
+    meter.stop();
+  }
+}
+
+type SliderResult = {
+  /** The preview the drag computes on: the photo's 2048 px copy, the scale its layers see. */
+  preview: { width: number; height: number; scale: number };
+  dragged: { bottom: string; top: string };
+  /** From a value changed to a frame for the screen, on the preview (the live path). */
+  live: { bottom: Timing; top: Timing };
+  /** The same at full size, once the drag stops (the frame shrunk to `SCREEN_SIDE`). */
+  settle: { bottom: Timing; top: Timing };
+};
+
+/**
+ * A slider dragged on the chain's lowest or highest adjustment: what is
+ * under it computed once (the pipeline keeps it), then each run the layer
+ * with a new value and every layer above it, and a frame for the screen.
+ */
+async function sliderTime({
+  engine,
+  runs,
+  width,
+  height,
+}: {
+  engine: Engine;
+  runs: number;
+  width: number;
+  height: number;
+}): Promise<SliderResult> {
+  const scale = previewScaleOf({ width, height });
+  const preview = { ...scaledSize({ width, height }, scale), scale };
+  const chain = chainOf();
+  const times = async (at: Sized, from: number) => {
+    const below = chain.slice(0, from);
+    const above = chain.slice(from + 1);
+    const { kind, props } = chain[from];
+    const runOf = (run: number) => [
+      { kind, props: slid(kind, props, run) },
+      ...above,
+    ];
+    if (engine === 'canvas') {
+      const bitmap = await canvasPhoto(at.width, at.height);
+      const under = await canvasChain(bitmap, below, at.scale ?? 1);
+      try {
+        return await timeRuns(
+          async (run) => {
+            const done = await canvasChain(under, runOf(run), at.scale ?? 1);
+            const frame = await copyOf(done, SCREEN_SIDE);
+            if (done !== under) done.close();
+            return frame;
+          },
+          { runs, after: (frame) => frame.close() },
+        );
+      } finally {
+        if (under !== bitmap) under.close();
+        bitmap.close();
+      }
+    }
+    const gpu = await onGpu(at, false);
+    const under = await gpuChain(gpu.device, gpu.input, below, gpu.context);
+    try {
+      return await timeRuns(
+        async (run) => {
+          const done = await gpuChain(
+            gpu.device,
+            under,
+            runOf(run),
+            gpu.context,
+          );
+          const frame = screenFrameOf(gpu.device, done, SCREEN_SIDE);
+          await gpu.device.queue.onSubmittedWorkDone();
+          if (done !== under) closePicture(gpu.device, done);
+          return frame;
+        },
+        { runs, after: (frame) => frame.close() },
+      );
+    } finally {
+      if (under !== gpu.input) closePicture(gpu.device, under);
+      gpu.close();
+    }
+  };
+  return {
+    preview,
+    dragged: {
+      bottom: chain[DRAGGED.bottom].kind,
+      top: chain[DRAGGED.top].kind,
+    },
+    live: {
+      bottom: await times(preview, DRAGGED.bottom),
+      top: await times(preview, DRAGGED.top),
+    },
+    settle: {
+      bottom: await times({ width, height }, DRAGGED.bottom),
+      top: await times({ width, height }, DRAGGED.top),
+    },
+  };
+}
+
+/** The files an export writes: an 8-bit JPEG at the default quality, a 16-bit TIFF. */
+const EXPORTS = {
+  jpeg: { ...DEFAULT_OUTPUT, format: 'image/jpeg' },
+  tiff16: { ...DEFAULT_OUTPUT, format: 'image/tiff', depth: 16 as const },
+};
+
+type ExportResult = Record<
+  keyof typeof EXPORTS,
+  { timing: Timing; bytes: number; note?: string }
+>;
+
+/** Writing the photo's result as each file (`EXPORTS`), from the result as the engine holds it. */
+async function exportTime({
+  engine,
+  runs,
+  width,
+  height,
+}: {
+  engine: Engine;
+  runs: number;
+  width: number;
+  height: number;
+}): Promise<ExportResult> {
+  const bitmap = await canvasPhoto(width, height);
+  const device = engine === 'gpu' ? await gpuDevice() : null;
+  const picture = device ? pictureOfBitmap(device, bitmap) : null;
+  await device?.queue.onSubmittedWorkDone();
+  try {
+    const out = {} as ExportResult;
+    for (const [name, settings] of Object.entries(EXPORTS)) {
+      let last: { size: number; note?: string } = { size: 0 };
+      const timing = await timeRuns(
+        async () => {
+          const file =
+            device && picture
+              ? await encodePicture(device, picture, settings, 'image/png')
+              : await encodeBitmap(bitmap, settings, 'image/png');
+          last = { size: file.blob.size, note: file.note };
+        },
+        { runs },
+      );
+      out[name as keyof ExportResult] = {
+        timing,
+        bytes: last.size,
+        ...(last.note ? { note: last.note } : {}),
+      };
+    }
+    return out;
+  } finally {
+    if (device && picture) closePicture(device, picture);
+    bitmap.close();
+  }
+}
+
+/** G5's hooks, by name, for `bench-gates.ts`. */
+export const PERFORMANCE_GATES = {
+  'performance-plan': async () => plan(),
+  'performance-layer': layerTime,
+  'performance-chain': chainTime,
+  'performance-slider': sliderTime,
+  'performance-export': exportTime,
+};

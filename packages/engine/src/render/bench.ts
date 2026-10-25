@@ -199,7 +199,7 @@ const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
 };
 
 /** Waits for drawing queued on `bitmap` by reading one of its pixels. */
-function settled(bitmap: ImageBitmap) {
+export function settled(bitmap: ImageBitmap) {
   const [, context] = createCanvas(1, 1);
   context.drawImage(bitmap, 0, 0, 1, 1, 0, 0, 1, 1);
   context.getImageData(0, 0, 1, 1);
