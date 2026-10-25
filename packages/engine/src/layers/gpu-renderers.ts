@@ -56,6 +56,7 @@ import { gpuMixer } from './mixer/gpu';
 import { gpuNoiseReduction } from './noise-reduction/gpu';
 import { gpuNtsc } from './ntsc/gpu';
 import { gpuOffset } from './offset/gpu';
+import { gpuPanorama } from './panorama/gpu';
 import { gpuPatch } from './patch/gpu';
 import { gpuPattern } from './pattern/gpu';
 import { gpuPerspectiveCrop } from './perspective-crop/gpu';
@@ -72,6 +73,7 @@ import { gpuSelectiveColor } from './selective-color/gpu';
 import { gpuSharpen } from './sharpen/gpu';
 import { gpuShear } from './shear/gpu';
 import { gpuSketch } from './sketch/gpu';
+import { gpuStack } from './stack/gpu';
 import { gpuStylize } from './stylize/gpu';
 import { gpuSvgFilter } from './svg-filter/gpu';
 import { gpuThreshold } from './threshold/gpu';
@@ -143,6 +145,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'noise-reduction': gpuNoiseReduction as GpuRenderer<PropSchema>,
     ntsc: gpuNtsc as GpuRenderer<PropSchema>,
     offset: gpuOffset as GpuRenderer<PropSchema>,
+    panorama: gpuPanorama as GpuRenderer<PropSchema>,
     'perspective-crop': gpuPerspectiveCrop as GpuRenderer<PropSchema>,
     'perspective-warp': gpuPerspectiveWarp as GpuRenderer<PropSchema>,
     patch: gpuPatch as GpuRenderer<PropSchema>,
@@ -159,6 +162,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     sharpen: gpuSharpen as GpuRenderer<PropSchema>,
     shear: gpuShear as GpuRenderer<PropSchema>,
     sketch: gpuSketch as GpuRenderer<PropSchema>,
+    stack: gpuStack as GpuRenderer<PropSchema>,
     stylize: gpuStylize as GpuRenderer<PropSchema>,
     'svg-filter': gpuSvgFilter as GpuRenderer<PropSchema>,
     threshold: gpuThreshold as GpuRenderer<PropSchema>,
