@@ -53,6 +53,7 @@ export {
   actionFromHistory,
   changeAction,
   removeAction,
+  savedAction,
   savedActions,
   startRecording,
   stopRecording,

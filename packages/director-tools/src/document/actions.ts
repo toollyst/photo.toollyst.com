@@ -10,7 +10,12 @@ import {
   type Tool,
   tool,
 } from '@photo/director-mcp';
-import { type PhotoAction, playAction } from '@photo/doc';
+import {
+  type ActionSummary,
+  actionSummary,
+  type PhotoAction,
+  playAction,
+} from '@photo/doc';
 import { z } from 'zod';
 
 import type { ActionKeeping, Editing } from './deps';
@@ -18,7 +23,7 @@ import { editHelpers } from './hand-over';
 import { PhotoId, photoOf } from './target';
 
 /** An action in short: its commands' labels, those off or never played marked. */
-const listed = (action: PhotoAction): JsonObject => ({
+const listed = (action: ActionSummary): JsonObject => ({
   id: action.id,
   name: action.name,
   commands: action.commands.map(
@@ -32,16 +37,18 @@ const listed = (action: PhotoAction): JsonObject => ({
 
 export function actionTools(deps: Editing & ActionKeeping): Tool[] {
   const { edit } = editHelpers(deps);
-  const found = (id: string | null) => {
+  const missing = (id: string | null) =>
+    new Error(`There is no action ${id ?? ''}: "list" lists them.`);
+  /** The id of the action of this id or name, from the list. */
+  const idOf = async (id: string | null) => {
     const key = id?.trim().toLowerCase();
-    const action = deps
-      .actions()
-      .find((each) => each.id === id || each.name.toLowerCase() === key);
-    if (!action) {
-      throw new Error(`There is no action ${id ?? ''}: "list" lists them.`);
-    }
-    return action;
+    const action = (await deps.actions()).find(
+      (each) => each.id === id || each.name.toLowerCase() === key,
+    );
+    if (!action) throw missing(id);
+    return action.id;
   };
+  const all = async () => (await deps.actions()).map(listed);
   return [
     tool({
       name: 'actions',
@@ -80,10 +87,11 @@ export function actionTools(deps: Editing & ActionKeeping): Tool[] {
       run: async (input, context) => {
         const { action } = input;
         if (action === 'list') {
-          return jsonResult({ actions: deps.actions().map(listed) });
+          return jsonResult({ actions: await all() });
         }
         if (action === 'play') {
-          const chosen = found(input.id);
+          const chosen = await deps.action(input.id ?? '');
+          if (!chosen) throw missing(input.id);
           const { photos } = deps.photos(context);
           const targets = input.on ?? [
             photoOf(deps, context, input.photoId).photo.id,
@@ -151,14 +159,21 @@ export function actionTools(deps: Editing & ActionKeeping): Tool[] {
             return jsonResult({ recording: photo.id });
           }
           case 'stop':
-            made = deps.stopRecording();
+            try {
+              made = await deps.stopRecording();
+            } catch (error) {
+              const why = error instanceof Error ? error.message : `${error}`;
+              throw new Error(
+                `${why} The recording goes on: "stop" again keeps it.`,
+              );
+            }
             if (!made) {
               return jsonResult({ note: 'Nothing was recorded.' });
             }
             break;
           case 'from_history': {
             const { photo } = photoOf(deps, context, input.photoId);
-            made = deps.actionFromHistory(
+            made = await deps.actionFromHistory(
               photo.id,
               input.count ?? 1,
               input.name ?? 'Action',
@@ -178,7 +193,7 @@ export function actionTools(deps: Editing & ActionKeeping): Tool[] {
                     : {}),
                 }
               : undefined;
-            made = deps.changeAction(found(input.id).id, {
+            made = await deps.changeAction(await idOf(input.id), {
               ...(input.name ? { name: input.name } : {}),
               ...(command ? { command } : {}),
             });
@@ -188,10 +203,10 @@ export function actionTools(deps: Editing & ActionKeeping): Tool[] {
             break;
           }
           case 'remove':
-            deps.removeAction(found(input.id).id);
-            return jsonResult({ actions: deps.actions().map(listed) });
+            await deps.removeAction(await idOf(input.id));
+            return jsonResult({ actions: await all() });
         }
-        return jsonResult(listed(made as PhotoAction));
+        return jsonResult(listed(actionSummary(made as PhotoAction)));
       },
     }),
   ];

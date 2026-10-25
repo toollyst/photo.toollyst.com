@@ -6,6 +6,7 @@
 
 import type { ToolContext } from '@photo/director-mcp';
 import type {
+  ActionSummary,
   AutoSync,
   Collection,
   DevelopPreset,
@@ -456,18 +457,24 @@ export type ActionPlayed = { played: number; skipped: string[] };
  * undo steps, so it records what the window commits (Auto mode's edits).
  */
 export type ActionKeeping = {
-  /** Every action kept, in the order made. */
-  actions(): PhotoAction[];
+  /** Every action kept, in short (no values), in the order made. */
+  actions(): Promise<ActionSummary[]>;
+  /** One action whole, by id or name (ignoring case); null when none. */
+  action(idOrName: string): Promise<PhotoAction | null>;
   /** Starts recording a photo's edits under a name; false when there is no such photo. */
   startRecording(photoId: string, name: string): boolean;
-  /** Stops recording; the action kept, or null when it recorded nothing. */
-  stopRecording(): PhotoAction | null;
-  /** A photo's last undo steps kept as an action; null when there are none. */
+  /**
+   * Stops recording; the action kept, or null when it recorded nothing.
+   * Throws saying why when the device can't keep it, and the recording
+   * goes on, so stopping again keeps it.
+   */
+  stopRecording(): Promise<PhotoAction | null>;
+  /** A photo's last undo steps kept as an action; null when there are none. Throws saying why when the device can't keep it. */
   actionFromHistory(
     photoId: string,
     count: number,
     name: string,
-  ): PhotoAction | null;
+  ): Promise<PhotoAction | null>;
   /** Renamed, or a command turned on or off or given values; null when nothing changed. */
   changeAction(
     id: string,
@@ -479,9 +486,9 @@ export type ActionKeeping = {
         values?: Record<string, unknown>;
       };
     },
-  ): PhotoAction | null;
+  ): Promise<PhotoAction | null>;
   /** Forgets one; false when there is none. */
-  removeAction(id: string): boolean;
+  removeAction(id: string): Promise<boolean>;
   /** Plays one on works in Recent that aren't open, changed at once (no undo). */
   playOnWorks(
     context: ToolContext,

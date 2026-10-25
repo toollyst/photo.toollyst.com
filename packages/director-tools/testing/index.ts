@@ -6,6 +6,7 @@ import type { JsonValue, ToolContext } from '@photo/director-mcp';
 import {
   ARTBOARD_GAP,
   type AutoSync,
+  actionSummary,
   artboardGrid,
   type BakePlan,
   type BookSettings,
@@ -268,6 +269,8 @@ export type MemoryWindow = DocumentDeps &
     actions_: PhotoAction[];
     /** The photo being recorded, from which of its commits. */
     recordingFrom: { photoId: string; name: string; at: number } | null;
+    /** Why the device can't keep actions now (a full disk); null when it can. */
+    actionsFailing: string | null;
     /** Each commit, by photo, as the window's undo steps keep it. */
     commits: Map<
       string,
@@ -372,11 +375,14 @@ export function createMemoryWindow(
     }
     return list;
   };
-  const keepAction = (
+  const keepAction = async (
     name: string,
     commands: PhotoAction['commands'],
-  ): PhotoAction | null => {
+  ): Promise<PhotoAction | null> => {
     if (!commands.length) return null;
+    if (window.actionsFailing) {
+      throw new Error(`Couldn’t save the action: ${window.actionsFailing}`);
+    }
     const action = { id: crypto.randomUUID(), name, commands };
     window.actions_.push(action);
     return structuredClone(action);
@@ -402,6 +408,7 @@ export function createMemoryWindow(
     developPresets_: [],
     actions_: [],
     recordingFrom: null,
+    actionsFailing: null,
     commits: new Map(),
     playedOnWorks: [],
     baked: [],
@@ -532,25 +539,34 @@ export function createMemoryWindow(
     },
     syncedWorks: [],
     presetsOnWorks: [],
-    actions: () => structuredClone(window.actions_),
+    actions: async () => window.actions_.map(actionSummary),
+    async action(idOrName) {
+      const key = idOrName.trim().toLowerCase();
+      const found = window.actions_.find(
+        (each) => each.id === idOrName || each.name.toLowerCase() === key,
+      );
+      return found ? structuredClone(found) : null;
+    },
     startRecording(photoId, name) {
       if (!committed.has(photoId)) return false;
       window.recordingFrom = { photoId, name, at: commitsOf(photoId).length };
       return true;
     },
-    stopRecording() {
+    async stopRecording() {
       const from = window.recordingFrom;
       if (!from) return null;
-      window.recordingFrom = null;
-      return keepAction(
+      // Kept until it is saved, to stop again when saving fails.
+      const made = await keepAction(
         from.name,
         recordCommands(commitsOf(from.photoId).slice(from.at)),
       );
+      window.recordingFrom = null;
+      return made;
     },
     actionFromHistory(photoId, count, name) {
       return keepAction(name, recordCommands(commitsOf(photoId).slice(-count)));
     },
-    changeAction(id, change) {
+    async changeAction(id, change) {
       const at = window.actions_.findIndex((action) => action.id === id);
       if (at < 0) return null;
       let next: PhotoAction | null = window.actions_[at];
@@ -563,7 +579,7 @@ export function createMemoryWindow(
       window.actions_[at] = next;
       return structuredClone(next);
     },
-    removeAction(id) {
+    async removeAction(id) {
       const before = window.actions_.length;
       window.actions_ = window.actions_.filter((action) => action.id !== id);
       return window.actions_.length < before;

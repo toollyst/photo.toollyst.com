@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  actionSummary,
   changeActionCommand,
   type Edit,
   editStepProps,
   moveStep,
+  type PhotoAction,
   type PhotoDocument,
   playAction,
   readActions,
@@ -179,6 +181,34 @@ describe('actions', () => {
     const kept = JSON.parse(JSON.stringify([action, { id: 'b' }, 'x']));
     expect(readActions(kept)).toEqual([action]);
     expect(readActions(null)).toEqual([]);
+  });
+
+  test('in short are their names and their commands’ labels, without values', () => {
+    const action: PhotoAction = {
+      id: 'a',
+      name: 'Look',
+      commands: [
+        {
+          label: 'Add Levels',
+          on: true,
+          changed: [
+            {
+              target: { toolId: 'layer:levels', nth: 0 },
+              values: { gamma: 2 },
+            },
+          ],
+        },
+        { label: 'Stamp', on: false, pixels: true },
+      ],
+    };
+    expect(actionSummary(action)).toEqual({
+      id: 'a',
+      name: 'Look',
+      commands: [
+        { label: 'Add Levels', on: true },
+        { label: 'Stamp', on: false, pixels: true },
+      ],
+    });
   });
 });
 

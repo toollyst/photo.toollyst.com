@@ -9,8 +9,8 @@ import { editWorks } from '../../../features/works';
  * changed at once (no undo). What played on each, and the ids that are no
  * photo.
  */
-export function playActionOn(idOrName: string, ids: readonly string[]) {
-  const action = savedAction(idOrName);
+export async function playActionOn(idOrName: string, ids: readonly string[]) {
+  const action = await savedAction(idOrName);
   if (!action) throw new Error(`There is no action ${idOrName}.`);
   return editWorks(ids, (document) => playAction(document, action));
 }

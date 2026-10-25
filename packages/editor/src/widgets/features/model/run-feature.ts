@@ -1065,7 +1065,7 @@ const RUNNERS: Runners = {
       return setSliceScales(now, input.scales);
     });
   },
-  actions: ({ photo }, input) => {
+  actions: async ({ photo }, input) => {
     if ('record' in input) return startRecording(photo.id, input.record);
     if ('stop' in input) return stopRecording();
     if ('fromHistory' in input) {
@@ -1081,7 +1081,7 @@ const RUNNERS: Runners = {
     }
     if ('remove' in input) return removeAction(input.remove);
     if (input.on) return playActionOn(input.play, input.on);
-    const action = savedAction(input.play);
+    const action = await savedAction(input.play);
     if (!action) throw new Error(`There is no action ${input.play}.`);
     return playOnPhoto(photo.id, action);
   },
