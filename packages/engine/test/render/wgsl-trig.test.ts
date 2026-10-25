@@ -9,18 +9,20 @@ import { SRC, shaders, sources } from './wgsl-sources';
  * atan2(0, 0) undefined; SwiftShader, the WebGPU a device without a
  * usable GPU runs, is 1.9e-4 off in sin and cos, past what the exact
  * checks allow (255/4096 of a level). So shaders use `WGSL_TRIG`, whose
- * arithmetic WGSL holds every device to: here it runs as JavaScript
- * against Math, and no shader calls the built-ins.
+ * arithmetic WGSL holds every device to: here its own text runs as
+ * JavaScript against Math (`gpu-trig.test.ts` works it out in floats),
+ * and no shader calls the built-ins.
  */
 
 type Vec2 = { x: number; y: number };
 
 /** `WGSL_TRIG`'s functions, the same text run as JavaScript (in doubles). */
 function trigAsJavaScript(): {
-  sin_cos: (x: number) => Vec2;
-  atan_2: (y: number, x: number) => number;
+  sin_cos_turns: (t: number) => Vec2;
+  precise_atan2: (y: number, x: number) => number;
 } {
   const code = WGSL_TRIG.replace(/\/\/.*$/gm, '')
+    .replace(/const (\w+): \w+ =/g, 'const $1 =')
     .replace(
       /fn (\w+)\(([^)]*)\) -> \w+ \{/g,
       (_, name: string, params: string) =>
@@ -38,28 +40,25 @@ function trigAsJavaScript(): {
     'vec2f',
     'i32',
     'abs',
-    'min',
-    'max',
-    `${code}\nreturn { sin_cos, atan_2 };`,
+    `${code}\nreturn { sin_cos_turns, precise_atan2 };`,
   )(
     round,
     (no: unknown, yes: unknown, choose: boolean) => (choose ? yes : no),
     (x: number, y: number) => ({ x, y }),
     Math.trunc,
     Math.abs,
-    Math.min,
-    Math.max,
   );
 }
 
 describe('WGSL_TRIG', () => {
-  const { sin_cos, atan_2 } = trigAsJavaScript();
+  const { sin_cos_turns, precise_atan2 } = trigAsJavaScript();
 
   it('gives sine and cosine within 2e-7, each quarter turn and many turns out', () => {
     let worst = 0;
     for (let i = 0; i <= 20_000; i++) {
-      const x = -100 + i * 0.01 + 1e-4;
-      const { x: s, y: c } = sin_cos(x);
+      const t = -16 + i * 0.0016 + 1e-5;
+      const { x: s, y: c } = sin_cos_turns(t);
+      const x = 2 * Math.PI * t;
       worst = Math.max(
         worst,
         Math.abs(s - Math.sin(x)),
@@ -67,9 +66,9 @@ describe('WGSL_TRIG', () => {
       );
     }
     expect(worst).toBeLessThan(2e-7);
-    for (const x of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 1e-6, -1e-6]) {
-      expect(sin_cos(x).x).toBeCloseTo(Math.sin(x), 7);
-      expect(sin_cos(x).y).toBeCloseTo(Math.cos(x), 7);
+    for (const t of [0, 0.25, 0.5, -0.25, 1e-7, -1e-7]) {
+      expect(sin_cos_turns(t).x).toBeCloseTo(Math.sin(2 * Math.PI * t), 7);
+      expect(sin_cos_turns(t).y).toBeCloseTo(Math.cos(2 * Math.PI * t), 7);
     }
   });
 
@@ -80,14 +79,17 @@ describe('WGSL_TRIG', () => {
       for (const radius of [1e-6, 0.37, 1, 250]) {
         const y = radius * Math.sin(turn);
         const x = radius * Math.cos(turn);
-        worst = Math.max(worst, Math.abs(atan_2(y, x) - Math.atan2(y, x)));
+        worst = Math.max(
+          worst,
+          Math.abs(precise_atan2(y, x) - Math.atan2(y, x)),
+        );
       }
     }
     expect(worst).toBeLessThan(3e-7);
-    expect(atan_2(0, 0)).toBe(0);
-    expect(atan_2(0, -2)).toBeCloseTo(Math.PI, 7);
-    expect(atan_2(3, 0)).toBeCloseTo(Math.PI / 2, 7);
-    expect(atan_2(-3, 0)).toBeCloseTo(-Math.PI / 2, 7);
+    expect(precise_atan2(0, 0)).toBe(0);
+    expect(precise_atan2(0, -2)).toBeCloseTo(Math.PI, 7);
+    expect(precise_atan2(3, 0)).toBeCloseTo(Math.PI / 2, 7);
+    expect(precise_atan2(-3, 0)).toBeCloseTo(-Math.PI / 2, 7);
   });
 });
 
@@ -117,7 +119,9 @@ describe('WGSL trigonometry', () => {
     expect(builtInTrig('let h = atan2(lab.z, lab.y);')).toHaveLength(1);
     expect(builtInTrig('let s = sin(PI * t);')).toHaveLength(1);
     expect(
-      builtInTrig('let s = sin_cos(PI * t).x; let a = atan_2(y, x);'),
+      builtInTrig(
+        'let s = sin_cos_turns(0.5 * t).x; let a = precise_atan2(y, x); let b = precise_atan(v);',
+      ),
     ).toEqual([]);
   });
 });

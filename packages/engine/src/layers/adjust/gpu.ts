@@ -47,14 +47,14 @@ ${WGSL_TRIG}
 // profile.ts's hueWeight: 0 far from \`at\`, 1 on it, smoothly in between.
 fn hue_weight(hue: f32, at: f32, width: f32) -> f32 {
   let d = abs(((((hue - at) % 360.0) + 540.0) % 360.0) - 180.0);
-  return select(0.5 * (1.0 + sin_cos(3.14159265 * d / width).y), 0.0, d >= width);
+  return select(0.5 * (1.0 + sin_cos_turns(0.5 * d / width).y), 0.0, d >= width);
 }
 // profile.ts's lookOf, on sRGB values.
 fn look(c: vec3f) -> vec3f {
   let lab = oklab_of(vec3f(linear_of(c.r), linear_of(c.g), linear_of(c.b)));
   var lightness = lab.x;
   let chroma = length(lab.yz);
-  var hue = select(degrees(atan_2(lab.z, lab.y)), 0.0, chroma == 0.0);
+  var hue = select(degrees(precise_atan2(lab.z, lab.y)), 0.0, chroma == 0.0);
   // How far the hues turn it, in degrees.
   var turned = 0.0;
   var gain = values.chromaOfLook * (1.0 + values.muted * max(0.0, 1.0 - chroma / 0.25));
@@ -73,7 +73,7 @@ fn look(c: vec3f) -> vec3f {
   lightness += 4.0 * values.contrastOfLook * held * (1.0 - held) * (held - ${PIVOT});
   // (a, b) at chroma 1, turned.
   let unit = select(lab.yz / chroma, vec2f(1.0, 0.0), chroma == 0.0);
-  let turn = sin_cos(radians(turned));
+  let turn = sin_cos_turns(turned / 360.0);
   let ab = vec2f(unit.x * turn.y - unit.y * turn.x, unit.x * turn.x + unit.y * turn.y);
   let light = linear_of_oklab(vec3f(lightness, chroma * gain * ab));
   return vec3f(encoded_of(light.r), encoded_of(light.g), encoded_of(light.b));

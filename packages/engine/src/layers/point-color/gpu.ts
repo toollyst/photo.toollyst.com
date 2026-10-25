@@ -37,7 +37,7 @@ fn pixel(color: vec4f) -> vec4f {
   let chroma = held * max(0.0, 1.0 + values.saturation * w);
   // Its hue turned: (a, b) at chroma 1, turned. A gray has no hue to turn.
   let hue = select(lab.yz / held, vec2f(1.0, 0.0), held == 0.0);
-  let turn = sin_cos(values.turn * w);
+  let turn = sin_cos_turns(values.turn * w);
   let ab = chroma * vec2f(hue.x * turn.y - hue.y * turn.x, hue.x * turn.x + hue.y * turn.y);
   let light = lab.x + values.lightness * 0.25 * w;
   let out = linear_of_oklab(vec3f(light, ab));
@@ -60,7 +60,8 @@ export const gpuPointColor: GpuRenderer<typeof pointColor.props> = (
     tb: target[2],
     inner,
     outer,
-    turn,
+    // In turns: a whole circle is 1.
+    turn: turn / (2 * Math.PI),
     saturation,
     lightness,
   });

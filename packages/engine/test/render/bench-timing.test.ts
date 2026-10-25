@@ -88,6 +88,31 @@ describe('timeRuns', () => {
     expect(timing.ms).toEqual([5, 7]);
   });
 
+  it('times one run when the warm-up alone took `enough`', async () => {
+    const calls: number[] = [];
+    const { now } = clock([9000, 8000, 7000, 7500]);
+    const timing = await timeRuns(
+      async (run) => {
+        calls.push(run);
+      },
+      { runs: 3, warmups: 1, now, enough: 5000 },
+    );
+    expect(calls).toEqual([-1, 0]);
+    expect(timing.ms).toEqual([8000]);
+    expect(timing.runs).toBe(1);
+  });
+
+  it('times every run when the warm-up was quicker than `enough`', async () => {
+    const { now } = clock([4000, 10, 20, 30]);
+    const timing = await timeRuns(async () => {}, {
+      runs: 3,
+      warmups: 1,
+      now,
+      enough: 5000,
+    });
+    expect(timing.ms).toEqual([10, 20, 30]);
+  });
+
   it('runs at least once', async () => {
     const { now } = clock([3]);
     const timing = await timeRuns(async () => {}, {

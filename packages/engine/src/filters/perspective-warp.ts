@@ -11,7 +11,7 @@ import { applyH, fitHomography, type Homography } from '../stack/homography';
  */
 
 type Point = [number, number];
-type Quad = [Point, Point, Point, Point];
+export type Quad = [Point, Point, Point, Point];
 
 export type WarpPlane = { from: Quad; to: Quad };
 
@@ -43,7 +43,7 @@ export function warpPlanes(
 }
 
 /** Whether a point is inside a quad (even–odd). */
-function inside(quad: Quad, x: number, y: number) {
+export function insideQuad(quad: Quad, x: number, y: number) {
   let on = false;
   for (let i = 0, j = 3; i < 4; j = i++) {
     const [xi, yi] = quad[i];
@@ -53,6 +53,31 @@ function inside(quad: Quad, x: number, y: number) {
     }
   }
   return on;
+}
+
+/**
+ * `insideQuad` for a row of pixels (`y`, centers at y + 0.5) as whole
+ * numbers: for each edge, how many pixels from the left it crosses (0 when
+ * it doesn't span the row). A pixel x is inside when an odd number of the
+ * counts are above x, exactly as `insideQuad` says, so a shader decides
+ * the same side of an edge as the CPU's doubles do.
+ */
+export function quadRowCounts(
+  quad: Quad,
+  y: number,
+  width: number,
+): [number, number, number, number] {
+  const py = y + 0.5;
+  const counts: [number, number, number, number] = [0, 0, 0, 0];
+  for (let i = 0, j = 3; i < 4; j = i++) {
+    const [xi, yi] = quad[i];
+    const [xj, yj] = quad[j];
+    if (yi > py === yj > py) continue;
+    // x + 0.5 < at for x below at − 0.5, exact in doubles.
+    const at = ((xj - xi) * (py - yi)) / (yj - yi) + xi;
+    counts[i] = Math.max(0, Math.min(width, Math.ceil(at - 0.5)));
+  }
+  return counts;
 }
 
 /** How far a point is from a quad's edges. */
@@ -81,6 +106,27 @@ export const isPlainWarp = (planes: readonly WarpPlane[]) =>
   );
 
 /**
+ * Each plane's quad in the result and the perspective from it back to the
+ * picture, in order (a pixel in none follows the nearest, the first on a
+ * tie); planes whose perspective can't be fitted are left out. Null when
+ * nothing moves.
+ */
+export function warpBacks(
+  planes: readonly WarpPlane[],
+): { quad: Quad; back: Homography }[] | null {
+  if (!planes.length || isPlainWarp(planes)) return null;
+  const usable = planes
+    .map(({ from, to }) => ({
+      quad: to,
+      back: fitHomography(
+        to.map(([ax, ay], k) => ({ ax, ay, bx: from[k][0], by: from[k][1] })),
+      ),
+    }))
+    .filter((plane): plane is { quad: Quad; back: Homography } => !!plane.back);
+  return usable.length ? usable : null;
+}
+
+/**
  * Where each pixel of a `width` × `height` result reads the picture, in
  * pixels (x, y pairs, row by row), as `remapPixels` reads it; null when
  * nothing moves.
@@ -90,23 +136,14 @@ export function perspectiveWarpMap(
   width: number,
   height: number,
 ): Float32Array | null {
-  if (!planes.length || isPlainWarp(planes)) return null;
-  // Each plane's result back to the picture.
-  const backs = planes.map(({ from, to }) =>
-    fitHomography(
-      to.map(([ax, ay], k) => ({ ax, ay, bx: from[k][0], by: from[k][1] })),
-    ),
-  );
-  const usable = planes
-    .map((plane, k) => ({ quad: plane.to, back: backs[k] }))
-    .filter((plane): plane is { quad: Quad; back: Homography } => !!plane.back);
-  if (!usable.length) return null;
+  const usable = warpBacks(planes);
+  if (!usable) return null;
   const out = new Float32Array(width * height * 2);
   for (let y = 0; y < height; y++) {
     const py = y + 0.5;
     for (let x = 0; x < width; x++) {
       const px = x + 0.5;
-      let back = usable.find(({ quad }) => inside(quad, px, py))?.back;
+      let back = usable.find(({ quad }) => insideQuad(quad, px, py))?.back;
       if (!back) {
         let near = Number.POSITIVE_INFINITY;
         for (const plane of usable) {

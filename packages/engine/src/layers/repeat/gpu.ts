@@ -1,12 +1,12 @@
 import { applyAffine } from '../../core/affine';
 import { type RepeatSettings, repeatMaps } from '../../core/repeat';
 import { blendPictures } from '../../render/gpu/blend';
-import { drawnBoxOf } from '../../render/gpu/bounds';
+import { drawnBoxOf, isOpaque } from '../../render/gpu/bounds';
 import { emptyPicture } from '../../render/gpu/empty';
 import { windowOf } from '../../render/gpu/gather';
 import { closePicture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { mappedPicture } from '../../render/gpu/resample';
+import { laidCopies, mappedPicture } from '../../render/gpu/resample';
 import type { repeat } from './spec';
 
 /*
@@ -14,7 +14,8 @@ import type { repeat } from './spec';
  * its layer, only the box around it, again through each copy's map
  * (`repeatMaps`), each copy read bicubically (`mappedPicture`, the
  * original's own copy unchanged) and laid over the copies before it, in
- * floats.
+ * floats: all in one pass (`laidCopies`), or one copy at a time where
+ * the device cannot blend floats.
  */
 export const gpuRepeat: GpuRenderer<typeof repeat.props> = async (
   input,
@@ -24,21 +25,30 @@ export const gpuRepeat: GpuRenderer<typeof repeat.props> = async (
   const box = await drawnBoxOf(device, input);
   if (!box) return input;
   const part = windowOf(device, input, box.x, box.y, box.width, box.height);
-  let out = emptyPicture(device, input.width, input.height);
-  for (const map of repeatMaps(props as RepeatSettings, input, box)) {
-    const copy = mappedPicture(
+  const maps = repeatMaps(props as RepeatSettings, input, box).map(
+    (map) => (s: number, t: number) =>
+      applyAffine(map, box.x + s * box.width, box.y + t * box.height),
+  );
+  try {
+    const laid = laidCopies(
       device,
       part,
-      (s, t) => applyAffine(map, box.x + s * box.width, box.y + t * box.height),
+      maps,
       input,
-      null,
       'bicubic',
+      await isOpaque(device, part),
     );
-    const next = blendPictures(device, out, copy, 100, 'source-over', true);
-    closePicture(device, out);
-    closePicture(device, copy);
-    out = next;
+    if (laid) return laid;
+    let out = emptyPicture(device, input.width, input.height);
+    for (const map of maps) {
+      const copy = mappedPicture(device, part, map, input, null, 'bicubic');
+      const next = blendPictures(device, out, copy, 100, 'source-over', true);
+      closePicture(device, out);
+      closePicture(device, copy);
+      out = next;
+    }
+    return out;
+  } finally {
+    closePicture(device, part);
   }
-  closePicture(device, part);
-  return out;
 };

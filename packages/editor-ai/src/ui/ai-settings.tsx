@@ -39,7 +39,7 @@ import { useAgents } from '../model/agents';
 import { sentToday, useCallLog } from '../model/call-log';
 import { startConnect } from '../model/connect';
 import { useScene } from '../model/scene';
-import { MODES } from './connect-flow';
+import { MODES, whatGoes } from './connect-flow';
 import { StatusDot } from './scene-parts';
 
 const time = (at: number) =>
@@ -274,6 +274,7 @@ function AgentSettings({ agent }: { agent: PairedAgent }) {
           ))}
         </RadioGroup>
         <SettingsNote>{`Applies from ${ai}’s next step.`}</SettingsNote>
+        <SettingsNote>{whatGoes(ai)}</SettingsNote>
       </SettingsGroup>
       <SettingsGroup title={`Folders ${ai} can use`}>
         {agent.folders.map((folder) => (

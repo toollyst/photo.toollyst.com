@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { exactMapped } from '../../src/render/exact';
-import { CORNER_FLOATS, meshCorners } from '../../src/render/gpu/mesh';
+import {
+  CORNER_FLOATS,
+  cellRecords,
+  deepestLevel,
+  hullTriangles,
+  meshCorners,
+  RECORD_FLOATS,
+} from '../../src/render/gpu/mesh';
 import { halvesOf } from '../../src/render/gpu/resample';
 import {
   cubicWeights,
@@ -118,6 +125,107 @@ describe("the GPU's mesh", () => {
     expect(
       meshCorners(cell(0, 0, 10, 0, 20, 0, 30, 0), 1, 1, base, size, 5),
     ).toHaveLength(0);
+  });
+});
+
+describe('one cell drawn without a depth test', () => {
+  const base = { width: 40, height: 30 };
+  const size = { width: 90, height: 70 };
+
+  /** Whether the shader takes pixel (x, y) in a triangle (its own floats). */
+  function takes(own: Float32Array, x: number, y: number) {
+    const [left, upper, right, lower] = own.subarray(2, 6);
+    if (x < left || y < upper || x > right || y > lower) return false;
+    const reach = -own[1];
+    for (let side = 0; side < 3; side++) {
+      const [nx, ny, c] = own.subarray(12 + side * 3, 15 + side * 3);
+      if (nx * (x + 0.5 - left) + ny * (y + 0.5 - upper) + c < reach) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Whether a point is inside the fan of triangles (x, y each), edges counted. */
+  function inFan(fan: number[], x: number, y: number) {
+    for (let k = 0; k < fan.length; k += 6) {
+      const [ax, ay, bx, by, cx, cy] = fan.slice(k, k + 6);
+      const d1 = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+      const d2 = (cx - bx) * (y - by) - (cy - by) * (x - bx);
+      const d3 = (ax - cx) * (y - cy) - (ay - cy) * (x - cx);
+      if ((d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const cells = [
+    // Turned, enlarged, flipped, slanted, shrunk, past the edges.
+    cell(30, 5, 80, 20, 15, 45, 65, 60),
+    cell(10.3, 4.7, 70.1, 4.7, 10.3, 50.2, 70.1, 50.2),
+    cell(70, 10, 20, 10, 70, 60, 20, 60),
+    cell(5, 5, 40, 15, 25, 40, 60, 50),
+    cell(40, 30, 52, 31, 39, 39, 51, 40),
+    cell(-20, -10, 50, -5, -25, 40, 45, 45),
+  ];
+
+  it("keeps each triangle's own floats, in drawing order", () => {
+    for (const points of cells) {
+      const corners = meshCorners(points, 1, 1, base, size, 5);
+      const records = cellRecords(corners);
+      const triangles = corners.length / (3 * CORNER_FLOATS);
+      expect(records.length / RECORD_FLOATS).toBe(triangles);
+      for (let t = 0; t < triangles; t++) {
+        const own = records.subarray(t * RECORD_FLOATS, t * RECORD_FLOATS + 21);
+        for (let k = 0; k < 3; k++) {
+          expect(Array.from(own)).toEqual(
+            Array.from(cornerOf(corners, t, k).subarray(3)),
+          );
+        }
+      }
+    }
+  });
+
+  it('covers every pixel a triangle takes with its hull', () => {
+    for (const points of cells) {
+      const corners = meshCorners(points, 1, 1, base, size, 5);
+      const records = cellRecords(corners);
+      const fan = hullTriangles(corners);
+      let taken = 0;
+      for (let y = 0; y < size.height; y++) {
+        for (let x = 0; x < size.width; x++) {
+          const any = Array.from(
+            { length: records.length / RECORD_FLOATS },
+            (_, t) =>
+              records.subarray(t * RECORD_FLOATS, (t + 1) * RECORD_FLOATS),
+          ).some((own) => takes(own, x, y));
+          if (!any) continue;
+          taken++;
+          // Well inside: the GPU's snapping never leaves it out.
+          for (const [dx, dy] of [
+            [0, 0],
+            [1 / 64, 0],
+            [-1 / 64, 0],
+            [0, 1 / 64],
+            [0, -1 / 64],
+          ]) {
+            expect(inFan(fan, x + 0.5 + dx, y + 0.5 + dy), `${x}, ${y}`).toBe(
+              true,
+            );
+          }
+        }
+      }
+      expect(taken).toBeGreaterThan(0);
+    }
+  });
+
+  it('reads the halves only as deep as a triangle shrinks', () => {
+    // Enlarged or turned: the picture itself.
+    expect(deepestLevel(meshCorners(cells[0], 1, 1, base, size, 5))).toBe(0);
+    expect(deepestLevel(meshCorners(cells[1], 1, 1, base, size, 5))).toBe(0);
+    // A 40 × 30 picture in about 12 × 9: between the first and second half.
+    expect(deepestLevel(meshCorners(cells[4], 1, 1, base, size, 5))).toBe(2);
   });
 });
 

@@ -112,10 +112,12 @@ async function filled(
   for (let p = 0; p < hole.length; p++) {
     hole[p] = reach[p * 4 + 3] < OUTSIDE ? 1 : 0;
   }
-  const bytes = await levelsOf(device, grown);
-  const fill = fillEdges({ width, height, data: bytes }, hole).data;
   const floats = await floatsOf(device, grown);
   closePicture(device, grown);
+  // Its levels as `levelsOf` reads them: clipped and rounded.
+  const bytes = new Uint8ClampedArray(floats.length);
+  for (let i = 0; i < floats.length; i++) bytes[i] = floats[i] * 255;
+  const fill = fillEdges({ width, height, data: bytes }, hole).data;
   for (let p = 0; p < hole.length; p++) {
     if (!hole[p]) continue;
     for (let c = 0; c < 4; c++) floats[p * 4 + c] = fill[p * 4 + c] / 255;

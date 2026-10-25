@@ -35,12 +35,12 @@ const CONTOUR_CURVES: Record<ContourName, string> = {
   linear: 'return t;',
   cone: 'return 1.0 - abs(1.0 - 2.0 * t);',
   'cone-inverted': 'return abs(1.0 - 2.0 * t);',
-  gaussian: 'return 0.5 - 0.5 * sin_cos(PI * t).y;',
+  gaussian: 'return 0.5 - 0.5 * sin_cos_turns(0.5 * t).y;',
   'half-round': 'return sqrt(max(0.0, 1.0 - (1.0 - t) * (1.0 - t)));',
-  ring: 'let s = sin_cos(PI * t).x; return s * s;',
-  'ring-double': 'let s = sin_cos(2.0 * PI * t).x; return s * s;',
+  ring: 'let s = sin_cos_turns(0.5 * t).x; return s * s;',
+  'ring-double': 'let s = sin_cos_turns(t).x; return s * s;',
   'rolling-slope':
-    'let s = sin_cos(PI * t / 2.0).x; return 1.0 - 0.5 * t - 0.5 * s * s;',
+    'let s = sin_cos_turns(0.25 * t).x; return 1.0 - 0.5 * t - 0.5 * s * s;',
   'rounded-steps': `let at = t * 4.0;
       let base = min(3.0, floor(at));
       let s = clamp(at - base, 0.0, 1.0);

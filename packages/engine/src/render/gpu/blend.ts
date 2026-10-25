@@ -28,8 +28,8 @@ import { newPicture, type Picture } from './picture';
  * `core/blend-modes.ts`'s `blendColors` is the same rule on the CPU.
  */
 
-/** Each mode's number in the shader. */
-const CODES: Record<BlendMode, number> = {
+/** Each mode's number in the shader (`blend_channel`'s too). */
+export const BLEND_CODES: Record<BlendMode, number> = {
   'source-over': 0,
   multiply: 1,
   screen: 2,
@@ -59,53 +59,16 @@ const CODES: Record<BlendMode, number> = {
   divide: 26,
 };
 
-/** The modes that keep their inputs past 0–1, as the shader asks it. */
-const RUNS_ON_FLOATS = [...FLOAT_BLENDS]
-  .map((mode) => `mode == ${CODES[mode as BlendMode]}u`)
-  .join(' || ');
-
-const WGSL = /* wgsl */ `
-struct Values {
-  mode: u32,
-  opacity: f32,
-  // 0 no mask, 1 the mask picture, 2 a whole mask (fade by opacity alone).
-  masked: u32,
-  // What is faded in: 0 the layer, 1 the layer composited over below, 2 clear.
-  top: u32,
-  // Dissolve's: the layer's seed, and full-size pixels to one of these.
-  seed: u32,
-  per_pixel: f32,
-  pad0: u32,
-  pad1: u32,
-}
-@group(0) @binding(0) var below: texture_2d<f32>;
-@group(0) @binding(1) var layer: texture_2d<f32>;
-@group(0) @binding(2) var mask: texture_2d<f32>;
-@group(0) @binding(3) var output: texture_storage_2d<rgba32float, write>;
-@group(0) @binding(4) var<uniform> values: Values;
-${WGSL_HASH}
+/**
+ * The separable modes' formulas for one channel (`core/blend-modes.ts`'s
+ * `SEPARABLE_BLENDS`), by `BLEND_CODES`' number, on the values as given:
+ * Normal (and Dissolve where it shows, and a mode with no formula here)
+ * is the source. The blend clips the modes Photoshop runs at 16 bits to
+ * 0–1 first; an SVG filter's feBlend takes them as they are.
+ */
+export const WGSL_BLEND_CHANNEL = /* wgsl */ `
 const TIE: f32 = ${BLEND_TIE};
 const DIVIDE_FLOOR: f32 = ${DIVIDE_FLOOR};
-const SAMPLES: i32 = ${DISSOLVE_SAMPLES};
-
-fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.3, 0.59, 0.11)); }
-fn clip_color(c: vec3f) -> vec3f {
-  let l = lum(c);
-  let n = min(c.r, min(c.g, c.b));
-  if (n >= 0.0) { return c; }
-  // Toward 0 only; a luminosity at or below 0 leaves its gray.
-  return l + (c - l) * select(0.0, l / (l - n), l > 0.0);
-}
-fn set_lum(c: vec3f, l: f32) -> vec3f { return clip_color(c + (l - lum(c))); }
-fn sat(c: vec3f) -> f32 { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
-fn set_sat(c: vec3f, s: f32) -> vec3f {
-  let n = min(c.r, min(c.g, c.b));
-  let x = max(c.r, max(c.g, c.b));
-  if (x <= n) { return vec3f(0.0); }
-  return (c - n) * s / (x - n);
-}
-// Darker and Lighter Color compare the total of the channels.
-fn total(c: vec3f) -> f32 { return c.r + c.g + c.b; }
 fn dodge(b: f32, s: f32) -> f32 {
   if (b == 0.0) { return 0.0; }
   if (s >= 1.0) { return 1.0; }
@@ -126,14 +89,7 @@ fn soft_light(b: f32, s: f32) -> f32 {
   let d = select(sqrt(b), ((16.0 * b - 12.0) * b + 4.0) * b, b <= 0.25);
   return b + (2.0 * s - 1.0) * (d - b);
 }
-fn runs_on_floats(mode: u32) -> bool { return ${RUNS_ON_FLOATS}; }
-fn separable(mode: u32, b_in: f32, s_in: f32) -> f32 {
-  var b = b_in;
-  var s = s_in;
-  if (!runs_on_floats(mode)) {
-    b = clamp(b, 0.0, 1.0);
-    s = clamp(s, 0.0, 1.0);
-  }
+fn blend_channel(mode: u32, b: f32, s: f32) -> f32 {
   switch mode {
     case 1u: { return b * s; }
     case 2u: { return b + s - b * s; }
@@ -163,6 +119,64 @@ fn separable(mode: u32, b_in: f32, s_in: f32) -> f32 {
     // Normal, and Dissolve where it shows.
     default: { return s; }
   }
+}
+`;
+
+/** The modes that keep their inputs past 0–1, as the shader asks it. */
+const RUNS_ON_FLOATS = [...FLOAT_BLENDS]
+  .map((mode) => `mode == ${BLEND_CODES[mode as BlendMode]}u`)
+  .join(' || ');
+
+const WGSL = /* wgsl */ `
+struct Values {
+  mode: u32,
+  opacity: f32,
+  // 0 no mask, 1 the mask picture, 2 a whole mask (fade by opacity alone).
+  masked: u32,
+  // What is faded in: 0 the layer, 1 the layer composited over below, 2 clear.
+  top: u32,
+  // Dissolve's: the layer's seed, and full-size pixels to one of these.
+  seed: u32,
+  per_pixel: f32,
+  pad0: u32,
+  pad1: u32,
+}
+@group(0) @binding(0) var below: texture_2d<f32>;
+@group(0) @binding(1) var layer: texture_2d<f32>;
+@group(0) @binding(2) var mask: texture_2d<f32>;
+@group(0) @binding(3) var output: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(4) var<uniform> values: Values;
+${WGSL_HASH}
+${WGSL_BLEND_CHANNEL}
+const SAMPLES: i32 = ${DISSOLVE_SAMPLES};
+
+fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.3, 0.59, 0.11)); }
+fn clip_color(c: vec3f) -> vec3f {
+  let l = lum(c);
+  let n = min(c.r, min(c.g, c.b));
+  if (n >= 0.0) { return c; }
+  // Toward 0 only; a luminosity at or below 0 leaves its gray.
+  return l + (c - l) * select(0.0, l / (l - n), l > 0.0);
+}
+fn set_lum(c: vec3f, l: f32) -> vec3f { return clip_color(c + (l - lum(c))); }
+fn sat(c: vec3f) -> f32 { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+fn set_sat(c: vec3f, s: f32) -> vec3f {
+  let n = min(c.r, min(c.g, c.b));
+  let x = max(c.r, max(c.g, c.b));
+  if (x <= n) { return vec3f(0.0); }
+  return (c - n) * s / (x - n);
+}
+// Darker and Lighter Color compare the total of the channels.
+fn total(c: vec3f) -> f32 { return c.r + c.g + c.b; }
+fn runs_on_floats(mode: u32) -> bool { return ${RUNS_ON_FLOATS}; }
+fn separable(mode: u32, b_in: f32, s_in: f32) -> f32 {
+  var b = b_in;
+  var s = s_in;
+  if (!runs_on_floats(mode)) {
+    b = clamp(b, 0.0, 1.0);
+    s = clamp(s, 0.0, 1.0);
+  }
+  return blend_channel(mode, b, s);
 }
 fn mixed(mode: u32, b: vec3f, s: vec3f) -> vec3f {
   switch mode {
@@ -287,7 +301,7 @@ export type DissolvePlace = { seed: number; scale: number };
 const FULL_SIZE: DissolvePlace = { seed: 0, scale: 1 };
 
 type Run = {
-  /** `CODES`'s number. */
+  /** `BLEND_CODES`'s number. */
   mode: number;
   /** 0–1. */
   opacity: number;
@@ -367,7 +381,7 @@ export function blendPictures(
     return layer;
   }
   return runBlend(device, below, layer, mask, {
-    mode: CODES[blend as BlendMode] ?? 0,
+    mode: BLEND_CODES[blend as BlendMode] ?? 0,
     opacity: opacity / 100,
     masked: mask ? 1 : 0,
     top: overlay || blend !== 'source-over' ? 1 : 0,

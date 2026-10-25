@@ -61,7 +61,7 @@ fn along(x: f32, y: f32) -> f32 {
   let shape = u32(values.shape);
   if (shape == 3u) {
     // At the center, 0 as Math.atan2 gives.
-    let turn = atan_2(dy, dx) - values.direction;
+    let turn = precise_atan2(dy, dx) - values.direction;
     return ((turn % TWO_PI) + TWO_PI) % TWO_PI / TWO_PI;
   }
   let on = dx * values.cos + dy * values.sin;

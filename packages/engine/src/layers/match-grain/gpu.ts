@@ -113,7 +113,7 @@ fn normal_at(x: u32, y: u32, salt: f32) -> f32 {
   let doubled = u32(salt);
   let u = max(1e-9, unit_at(x, y, doubled));
   let v = unit_at(x, y, doubled + 1u);
-  return sqrt(-2.0 * log(u)) * sin_cos(6.283185307179586 * v).y;
+  return sqrt(-2.0 * log(u)) * sin_cos_turns(v).y;
 }
 fn mean_at(c: u32) -> f32 {
   let size = vec2i(textureDimensions(input));
