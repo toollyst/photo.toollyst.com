@@ -14,12 +14,20 @@ import {
 import { modelPath } from '../src/models/fetch';
 import { PERSON_LANDMARKS } from '../src/selection/people';
 
-/** Our full-precision writers and readers: files in and out at 16 and 32 bits (G4). */
+/**
+ * Our full-precision writers and readers: files in and out at 16 and 32
+ * bits (G4); and wide-gamut files made in code (G9): a space's ICC profile
+ * written and embedded, colors read through it into the working space.
+ */
 export type { FloatPicture } from '../src/codecs/float-picture';
+export { withIcc } from '../src/codecs/icc-embed';
 export { decodePngFloat } from '../src/codecs/png-float';
 export { encodePsd } from '../src/codecs/psd-file';
 export { readPsdComposite } from '../src/codecs/psd-float';
 export { decodeTiffFloat, encodeDeepTiff } from '../src/codecs/tiff';
+export { writeIcc } from '../src/color/icc-file';
+export { RGB_SPACES, type RgbSpaceId } from '../src/color/profiles';
+export { toWorkingSpace } from '../src/color/working-space';
 /** The curve a `prop.curve` channel's points draw: float64 references (G1). */
 export { curveFunction } from '../src/core/curve';
 /** Hue's float math and the HSL it shares with Color Balance: float64 references (G1). */
