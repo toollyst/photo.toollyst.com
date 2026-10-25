@@ -10,9 +10,12 @@ import {
   encodeDeepFile,
 } from '../../src/codecs/deep-file';
 import { deflate } from '../../src/codecs/deflate';
-import { floatsOfBytes } from '../../src/codecs/float-picture';
+import { floatsOfBytes, linearIccOf } from '../../src/codecs/float-picture';
 import { decodePngFloat } from '../../src/codecs/png-float';
 import { decodeTiffFloat } from '../../src/codecs/tiff';
+import { writeIcc } from '../../src/color/icc-file';
+import { RGB_SPACES } from '../../src/color/profiles';
+import { extendedCurve, toWorkingSpace } from '../../src/color/working-space';
 import {
   mostBitsOf,
   outputBitsOf,
@@ -155,6 +158,63 @@ describe('the 8-bit engine’s bytes in a deep file', () => {
       const made = await encodeDeepFile(picture, file, elsewhere);
       expect(asked).toBeGreaterThan(0);
       expect(made).toEqual(await encodeDeepFile(picture, file));
+    }
+  });
+
+  it('says the space its numbers are in: the profile at 16 bits, the linear one at 32', async () => {
+    const { width, height, data } = levels(false);
+    const picture = { width, height, data: floatsOfBytes(data) };
+    const adobe = RGB_SPACES['adobe-rgb'];
+    const curve = adobe.shaper?.curves[0];
+    if (!curve) throw new Error('Adobe RGB has a tone curve.');
+    const { decode } = extendedCurve(curve);
+    const seen: Float32Array[] = [];
+    for (const file of FILES) {
+      const bytes = await encodeDeepFile(picture, file, deflate, 'adobe-rgb');
+      const read = await (file.type === 'image/png'
+        ? decodePngFloat(bytes)
+        : decodeTiffFloat(bytes));
+      expect(read.bits).toBe(file.bits);
+      if (file.bits === 16) {
+        expect(read.profile).toEqual(writeIcc(adobe));
+        for (let i = 0; i < data.length; i++) {
+          expect(Math.round(read.data[i] * 65535)).toBe(data[i] * 257);
+        }
+      } else {
+        // Linear light out of Adobe RGB's own curve, in its primaries.
+        expect(read.profile).toEqual(linearIccOf('adobe-rgb'));
+        expect(read.linear).toBe(true);
+        let worst = 0;
+        for (let i = 0; i < data.length; i++) {
+          const want = i % 4 === 3 ? data[i] / 255 : decode(data[i] / 255);
+          worst = Math.max(worst, Math.abs(read.data[i] - want));
+        }
+        expect(worst).toBeLessThanOrEqual(1e-6);
+      }
+      // Every file shows the same colors through what it embeds.
+      seen.push(toWorkingSpace(read).data);
+    }
+    for (const colors of seen.slice(1)) {
+      let worst = 0;
+      for (let i = 0; i < colors.length; i++) {
+        worst = Math.max(worst, Math.abs(colors[i] - seen[0][i]));
+      }
+      expect(worst).toBeLessThanOrEqual(1e-4);
+    }
+  });
+
+  it('embeds nothing at 16 bits for sRGB, and the linear sRGB profile at 32', async () => {
+    const { width, height, data } = levels(false);
+    const picture = { width, height, data: floatsOfBytes(data) };
+    for (const file of FILES) {
+      const bytes = await encodeDeepFile(picture, file, deflate, 'srgb');
+      expect(bytes).toEqual(await encodeDeepFile(picture, file));
+      const read = await (file.type === 'image/png'
+        ? decodePngFloat(bytes)
+        : decodeTiffFloat(bytes));
+      expect(read.profile).toEqual(
+        file.bits === 32 ? linearIccOf('srgb') : undefined,
+      );
     }
   });
 

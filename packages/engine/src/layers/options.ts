@@ -28,6 +28,14 @@ export const FORMAT_OPTIONS = [
   { value: 'image/gif', label: 'GIF' },
 ] as const;
 
+/** The RGB spaces a picture's numbers can be put in (`RGB_SPACES`). */
+export const RGB_SPACE_OPTIONS = [
+  { value: 'srgb', label: 'sRGB' },
+  { value: 'display-p3', label: 'Display P3' },
+  { value: 'adobe-rgb', label: 'Adobe RGB (1998)' },
+  { value: 'prophoto-rgb', label: 'ProPhoto RGB' },
+] as const;
+
 /** Nine spots on a picture, row by row: where something sits or stays. */
 export const ANCHOR_OPTIONS = [
   { value: 'top-left', label: 'Top left' },

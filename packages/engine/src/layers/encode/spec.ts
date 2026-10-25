@@ -1,7 +1,7 @@
 import type { OutputSettings } from '../../core/types';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
-import { FORMAT_OPTIONS } from '../options';
+import { FORMAT_OPTIONS, RGB_SPACE_OPTIONS } from '../options';
 
 const lossy = (values: Record<string, unknown>) =>
   values.format !== 'image/png' && values.format !== 'image/gif';
@@ -106,6 +106,13 @@ export const encode = defineLayer({
         values.format === 'keep' ||
         values.format === 'image/tiff' ||
         (values.format === 'image/png' && values.png8 !== true),
+    }),
+    profile: prop.select({
+      label: 'Embedded profile',
+      hint: 'The RGB space the numbers are in, its profile embedded in a JPEG, PNG or TIFF (none for sRGB); a 32-bit TIFF holds its linear light. Convert to profile puts the numbers in it; Export’s color space sets both.',
+      default: 'srgb',
+      options: RGB_SPACE_OPTIONS,
+      visible: () => false,
     }),
     colors: prop.number({
       label: 'Colors',

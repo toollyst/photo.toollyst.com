@@ -6,9 +6,29 @@
  * are. Pure, on the file's bytes.
  */
 
+import { writeIcc } from '../color/icc-file';
+import { RGB_SPACES, type RgbSpaceId } from '../color/profiles';
 import { chunkBytes, pngChunks } from './apng';
 
 type Bytes = Uint8Array<ArrayBuffer>;
+
+const spaceProfiles = new Map<RgbSpaceId, { icc: Uint8Array; name: string }>();
+
+/**
+ * The ICC profile a file whose numbers are in `space` embeds, and its
+ * name; null for sRGB, which a file without one already means.
+ */
+export function spaceProfile(
+  space: RgbSpaceId = 'srgb',
+): { icc: Uint8Array; name: string } | null {
+  if (space === 'srgb' || !(space in RGB_SPACES)) return null;
+  let made = spaceProfiles.get(space);
+  if (!made) {
+    made = { icc: writeIcc(RGB_SPACES[space]), name: RGB_SPACES[space].name };
+    spaceProfiles.set(space, made);
+  }
+  return made;
+}
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 const ICC_MARK = 'ICC_PROFILE\0';

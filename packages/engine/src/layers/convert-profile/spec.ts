@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { RGB_SPACE_OPTIONS } from '../options';
 
 export const convertProfile = defineLayer({
   kind: 'convert-profile',
@@ -11,12 +12,7 @@ export const convertProfile = defineLayer({
     space: prop.select({
       label: 'Profile',
       default: 'srgb',
-      options: [
-        { value: 'srgb', label: 'sRGB' },
-        { value: 'display-p3', label: 'Display P3' },
-        { value: 'adobe-rgb', label: 'Adobe RGB (1998)' },
-        { value: 'prophoto-rgb', label: 'ProPhoto RGB' },
-      ],
+      options: RGB_SPACE_OPTIONS,
     }),
     intent: prop.select({
       label: 'Intent',
