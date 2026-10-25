@@ -214,7 +214,10 @@ export { decontaminateColors } from './decontaminate';
 export {
   applyDevelopPreset,
   type DevelopPreset,
+  type DevelopPresetEntry,
+  developPresetAssets,
   developPresetOf,
+  type KeptDevelopPreset,
   PRESET_PARTS,
   readDevelopPreset,
 } from './develop-presets';

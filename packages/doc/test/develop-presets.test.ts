@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   applyDevelopPreset,
+  developPresetAssets,
   developPresetOf,
   type PhotoDocument,
   readDevelopPreset,
@@ -130,5 +131,92 @@ describe('develop presets', () => {
     // None: the photo as it was, but for parts the preset resets.
     const none = after(target, applyDevelopPreset(target, preset, 0));
     expect(own(none, 'layer:adjust')?.values.temperature).toBe(-10);
+  });
+
+  it('keep the files their settings name, and bring them when put on (RT-165)', () => {
+    const table = new Blob(['float32 table'], {
+      type: 'application/octet-stream',
+    });
+    let photo = add(EMPTY, 'layer:lut', {
+      values: { lut: { name: 'Film.cube', asset: 'table-1' } },
+    });
+    // A local adjustment brushed and graded by hand: it draws itself.
+    const painted = {
+      mask: 'area',
+      maskSelection: {
+        parts: [
+          { op: 'add', shape: { kind: 'sky' } },
+          {
+            op: 'subtract',
+            shape: {
+              kind: 'paint',
+              strokes: [
+                { erase: false, size: 5, points: [0.1, 0.1, 0.4, 0.2] },
+              ],
+            },
+          },
+        ],
+        feather: 2,
+        invert: false,
+      },
+    };
+    photo = add(photo, 'layer:adjust', {
+      values: { exposure: -30, ...painted },
+    });
+    const preset = developPresetOf(photo, {
+      name: 'Film',
+      parts: ['color', 'masks'],
+    });
+    if (!preset) throw new Error('no preset');
+    expect(developPresetAssets(preset)).toEqual(['table-1']);
+    // As a device keeps it: JSON, the table apart.
+    const kept = readDevelopPreset(JSON.parse(JSON.stringify(preset)));
+    if (!kept) throw new Error('not read');
+
+    const target = add(EMPTY, 'layer:adjust', { values: { exposure: 5 } });
+    const made = applyDevelopPreset(target, kept, 100, {
+      'table-1': table,
+      other: new Blob(['not named']),
+    });
+    expect(made?.assets).toEqual({ 'table-1': table });
+    const done = after(target, made);
+    const lut = own(done, 'layer:lut');
+    expect(lut?.values.lut).toEqual({ name: 'Film.cube', asset: 'table-1' });
+    const local = done.steps.find((step) => step.values.mask === 'area');
+    expect(local?.values.maskSelection).toEqual(painted.maskSelection);
+    expect(local?.values.exposure).toBe(-30);
+    // Without its files, the settings still go on, naming the same ids.
+    expect(applyDevelopPreset(target, kept)?.assets).toBeUndefined();
+  });
+
+  it('leave a mask of the photo’s own pixels or layers with that photo (RT-165)', () => {
+    const area = (shape: Record<string, unknown>) => ({
+      mask: 'area',
+      maskSelection: {
+        parts: [
+          { op: 'add', shape: { kind: 'sky' } },
+          { op: 'add', shape },
+        ],
+        feather: 0,
+        invert: false,
+      },
+    });
+    let photo = add(EMPTY, 'layer:adjust', {
+      values: { exposure: -10, ...area({ kind: 'pixels', asset: 'alpha-1' }) },
+    });
+    photo = add(photo, 'layer:adjust', {
+      values: { exposure: -20, ...area({ kind: 'layer', id: 'logo' }) },
+    });
+    photo = add(photo, 'layer:adjust', {
+      values: { exposure: -30, ...area({ kind: 'subject', from: 'logo' }) },
+    });
+    photo = add(photo, 'layer:adjust', { values: { exposure: -40, ...SKY } });
+    const preset = developPresetOf(photo, { name: 'Sky', parts: ['masks'] });
+    expect(
+      preset?.steps
+        .filter((step) => step.values.mask === 'area')
+        .map((step) => step.values.exposure),
+    ).toEqual([-40]);
+    expect(preset && developPresetAssets(preset)).toEqual([]);
   });
 });
