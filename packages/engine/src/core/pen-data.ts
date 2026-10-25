@@ -30,9 +30,6 @@ export const PEN_INPUTS = [
 ] as const;
 export type PenInput = (typeof PEN_INPUTS)[number];
 
-/** The most samples a line keeps. */
-export const MAX_PEN_SAMPLES = 256;
-
 const KEYS = ['pressure', 'tilt', 'bearing', 'rotation'] as const;
 
 const clamp = (value: number, min: number, max: number) =>
@@ -59,18 +56,9 @@ export function normalizePenSamples(value: unknown): PenSample[] {
     }
     return Object.keys(kept).length > 1 ? [kept] : [];
   });
+  // Every sample kept, as Illustrator keeps a tablet's line (RT-158).
   read.sort((a, b) => a.at - b.at);
-  return thin(read);
-}
-
-/** At most MAX_PEN_SAMPLES, evenly picked, the first and the last kept. */
-function thin(samples: PenSample[]): PenSample[] {
-  if (samples.length <= MAX_PEN_SAMPLES) return samples;
-  const step = (samples.length - 1) / (MAX_PEN_SAMPLES - 1);
-  return Array.from(
-    { length: MAX_PEN_SAMPLES },
-    (_, index) => samples[Math.round(index * step)],
-  );
+  return read;
 }
 
 /**
@@ -88,8 +76,15 @@ export function penReading(
     input === 'pressure' || input === 'tilt' ? n * 2 - 1 : n / 180;
   return (t) => {
     const at = clamp(t, 0, 1) * 100;
-    let index = said.findIndex((sample) => sample.at >= at);
-    if (index < 0) index = said.length;
+    // The first sample at or past `at`: halved, a long line being thousands.
+    let lo = 0;
+    let hi = said.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (said[mid].at >= at) hi = mid;
+      else lo = mid + 1;
+    }
+    const index = lo;
     const after = said[Math.min(index, said.length - 1)];
     const before = said[Math.max(0, index - 1)];
     const from = before[input] as number;

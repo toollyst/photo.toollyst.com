@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { calligraphicStroke } from '../../src/core/path-brushes';
 import {
-  MAX_PEN_SAMPLES,
   normalizePenSamples,
   penReading,
   penSamplesAlong,
@@ -37,14 +36,21 @@ describe('what a pen said along a line', () => {
       { at: 0, tilt: 0.5 },
       { at: 80, pressure: 1, bearing: 180 },
     ]);
-    const many = Array.from({ length: 1000 }, (_, i) => ({
-      at: i / 10,
-      pressure: 0.5,
+  });
+
+  it('keeps every sample of a long line, as a tablet sends them (RT-158)', () => {
+    // A few seconds at a tablet's 200 a second, the pressure swinging.
+    const many = Array.from({ length: 5000 }, (_, i) => ({
+      at: i / 50,
+      pressure: (i % 7) / 6,
     }));
     const kept = normalizePenSamples(many);
-    expect(kept).toHaveLength(MAX_PEN_SAMPLES);
-    expect(kept[0].at).toBe(0);
-    expect(kept.at(-1)?.at).toBe(99.9);
+    expect(kept).toHaveLength(5000);
+    const pressure = penReading(kept, 'pressure');
+    for (const i of [0, 1, 2, 2501, 4999]) {
+      // Kept to 0.001, as every sample is.
+      expect(pressure?.(i / 5000)).toBeCloseTo(((i % 7) / 6) * 2 - 1, 2);
+    }
   });
 
   it('reads as −1 to 1, straight between samples, held past the ends', () => {

@@ -34,7 +34,6 @@ import {
   MAX_CURVE_POINTS,
   MAX_DELAY,
   MAX_DURATION,
-  MAX_PEN_SAMPLES,
   MAX_WIDTH_SHARE,
   MIN_DELAY,
   MIN_PLACEMENT,
@@ -1349,7 +1348,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               .describe('Its barrel’s turn, degrees.'),
           }),
         )
-        .max(MAX_PEN_SAMPLES)
         .describe(
           describe(
             spec,
