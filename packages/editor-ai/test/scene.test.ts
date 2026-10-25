@@ -21,6 +21,7 @@ const agent = (over: Partial<PairedAgent>): PairedAgent => ({
   app: null,
   latency: null,
   folders: [],
+  shareLocation: true,
   ...over,
 });
 
