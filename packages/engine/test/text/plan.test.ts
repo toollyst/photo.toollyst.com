@@ -305,25 +305,31 @@ describe('long text', () => {
     );
   });
 
-  it('lays out in time that grows with the letters, not faster', () => {
-    const time = (letters: number) => {
-      const props = text({ text: words(letters), size: 1 });
-      expect(planText(props, IMAGE, measure)?.lines.length).toBeGreaterThan(
-        letters / 300,
+  it('lays out in work that grows with the letters, not faster', () => {
+    // What it measures, counted: the same on a busy machine as an idle one.
+    const workOf = (letters: number, paragraphs: boolean) => {
+      let work = 0;
+      const counting: Measurer = Object.assign(
+        (px: number) => ({
+          measureText: (part: string) => {
+            work += part.length + 1;
+            return { width: (Array.from(part).length * px) / 2 };
+          },
+        }),
+        { baseline: (px: number) => px * 0.8 },
       );
-      // The quickest of a few, so a busy machine weighs less.
-      let took = Number.POSITIVE_INFINITY;
-      for (let run = 0; run < 3; run++) {
-        const start = performance.now();
-        planText(props, IMAGE, measure);
-        took = Math.min(took, performance.now() - start);
-      }
-      return took;
+      const said = paragraphs
+        ? words(letters)
+        : words(letters).replace(/\n/g, ' ');
+      const made = planText(text({ text: said, size: 1 }), IMAGE, counting);
+      expect(made?.lines.length).toBeGreaterThan(letters / 400);
+      return work;
     };
-    const short = Math.max(1, time(20_000));
-    const long = time(200_000);
-    // Ten times the letters: about ten times the time (a hundred if square;
-    // a busy machine gives a few times either way).
-    expect(long / short).toBeLessThan(40);
+    for (const paragraphs of [true, false]) {
+      const short = workOf(20_000, paragraphs);
+      const long = workOf(200_000, paragraphs);
+      // Ten times the letters: ten times the work (a hundred if square).
+      expect(long / short).toBeLessThan(12);
+    }
   });
 });
