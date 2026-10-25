@@ -326,6 +326,7 @@ export {
   exportSize,
   exportSizing,
   exportSteps,
+  type KeptLogo,
   LEAST_SCREEN_SCALE,
   MOST_SCREEN_SCALE,
   type NameFacts,
@@ -337,6 +338,7 @@ export {
   screenRuns,
   type Watermark,
   watermarkBox,
+  withKeptLogo,
 } from './export-settings';
 export {
   ADJUST_TOOL,
