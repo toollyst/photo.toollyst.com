@@ -1,0 +1,170 @@
+import type { Page } from '@playwright/test';
+import {
+  photo,
+  stubCutoutModel,
+  stubDenoiseModel,
+  stubEraseModel,
+  stubUpscaleModel,
+  test,
+} from '../fixtures';
+import { openImage, start } from './agent';
+
+/*
+ * What the GPU engine's release gates share (docs/high-bit-pipeline.md §4):
+ * the layers and drawing cases where the 8-bit engine is wrong (so the
+ * exact float result is their reference, never the 8-bit one), the model
+ * stand-ins, the render worker's gate hooks (`bench-gates.ts`), and time
+ * that grows on a slower adapter (SwiftShader).
+ */
+
+/** Runs a release gate's hook in the render worker (`bench-gates.ts`); what it gives back. */
+export function gate<T>(page: Page, name: string, input: unknown = null) {
+  return page.evaluate(
+    ({ name, input }) =>
+      (
+        window as unknown as {
+          __photoE2E: { gate(name: string, input: unknown): Promise<unknown> };
+        }
+      ).__photoE2E.gate(name, input),
+    { name, input },
+  ) as Promise<T>;
+}
+
+/**
+ * A test's time on this project's adapter: as given on the Mac's GPU, that
+ * many times more on SwiftShader, which computes on the CPU (the project's
+ * `gpuSlowdown`).
+ */
+export function gpuTimeout(ms: number) {
+  const slowdown = Number(test.info().project.metadata?.gpuSlowdown ?? 1);
+  test.setTimeout(ms * slowdown);
+}
+
+/**
+ * Layers whose 8-bit result is wrong, so the GPU one differs from it on
+ * purpose: why, with the evidence, in docs/high-bit-pipeline.md §7 ("옛
+ * 엔진이 틀린 곳", "where the old engine is wrong"). They are measured
+ * against their own formulas worked out in floats instead (`exact-layers`
+ * in gpu-parity.spec.ts), and have no golden.
+ */
+export const OLD_IS_WRONG: Record<string, string> = {
+  adjust: 'clips each channel to a byte before saturation and vibrance',
+  'apply-image': "stretches another photo by the canvas's own smoothing",
+  bitmap: "places moved pixels by the canvas's own smoothing, not bicubic",
+  blur: 'blurs a shrunk copy for large sizes, rounds each pass, straight alpha',
+  clone: 'rounds what it copies and paints to bytes at each canvas, 1.4 levels',
+  collage: "scales each photo by the canvas's own smoothing, not bicubic",
+  'content-aware-scale':
+    "stretches the carved picture by the canvas's smoothing",
+  colorize: 'clips the colors it moves past sRGB to bytes',
+  cutout:
+    "rounds the model's grid to bytes and stretches it by the canvas's smoothing; blurs the shadow by a shrunk copy",
+  denoise:
+    'rounds each tile to bytes, then their overlaps again, up to 2 levels',
+  decontaminate:
+    'rounds its mask to bytes: a pixel at the edge’s last half level is recolored fully or not at all by that rounding',
+  displace:
+    'rounds and clips its smoothed, stretched map to bytes; a level moves 2.6 px',
+  duotone: 'floors luma that lands just under a whole level',
+  filter: 'truncates its matrix to a byte and clips before the tones and mix',
+  framing: 'draws the photo a fraction of a pixel over, smoothed by the canvas',
+  grain: 'enlarges its noise by the canvas, not bilinear between grains',
+  halftone: 'sizes dots by a scaled copy, not the mean of their cells',
+  harmonize: 'clips the matched colors to bytes before its sliders',
+  heal: 'clips the healed patch to bytes before painting it through the brush',
+  hue: "clips a saturation pushed past HSL's 1 to bytes",
+  image: "places the photo by the canvas's own smoothing, not bicubic",
+  inpaint:
+    "fills on bytes; sizes Remove's 512 px square by the canvas's smoothing, not bicubic",
+  'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
+  match: "counts colors on a copy the canvas's smoothing samples",
+  paint:
+    "lays brush strokes on bytes, and holds a soft stroke's blurred color premultiplied in them",
+  panorama: "sizes shots of another height by the canvas's smoothing",
+  patch: 'heals clipped to bytes, feathers by the 8-bit blur, fills on bytes',
+  pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
+  'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
+  presence: 'rounds and clips the dehazed picture before texture and clarity',
+  resize: "scales by the canvas's own smoothing; rounds before keeping details",
+  sharpen: 'sharpens from a blur of a shrunk copy past 4 px, rounded to bytes',
+  sketch: 'dodges by a byte-rounded gray and a blur of a shrunk copy',
+  stack: "sizes shots of another size by the canvas's own smoothing",
+  tone: 'judges areas on a 256 px copy, gains rounded to 256 levels',
+  transform: "tilts by the canvas's own smoothing, not bicubic",
+  upscale:
+    "rounds the model's tiles to bytes; a preview by the canvas's smoothing, not bicubic",
+};
+
+/**
+ * The stand-ins for the models the model layers run (no CDN): the subject
+ * is the picture's left half, Remove fills with the mean color round the
+ * hole, the upscaler copies each pixel, the denoiser takes a 5×5 mean.
+ * Both engines run the same one, so what is round the model is compared.
+ */
+export async function startWithModels(page: Page) {
+  await stubCutoutModel(page);
+  await stubEraseModel(page);
+  await stubUpscaleModel(page);
+  await stubDenoiseModel(page);
+  await start(page);
+  // The window hands the model worker its kept models once a photo is
+  // open, as a model layer always has one.
+  await openImage(page, photo('models.png', 64, 64));
+}
+
+/**
+ * Drawing cases the 8-bit engine draws otherwise (docs/high-bit-pipeline.md
+ * §7), held only to the exact drawing; their 8-bit numbers are reported.
+ */
+export const DRAWN_OTHERWISE: Record<string, string> = {
+  'text shadow':
+    "the canvas's own shadow blur, cast under each call, so a later line's falls on earlier letters",
+  'text warped arc':
+    'bends the text through 8-bit premultiplied halves, rounding as it goes',
+  'paint mixer brush':
+    'rounds each dab to bytes, and the next dab picks up the rounding',
+  // Chrome's canvas dithers a gradient (a level's noise, a row against
+  // the next): the GPU paints it smooth, as worked out.
+  'shape linear gradient': 'dithers the gradient',
+  'shape radial gradient, focus, stops': 'dithers the gradient',
+  'shape gradient, see-through stop': 'dithers the gradient, its alpha too',
+  'shape gradient outline':
+    'dithers the gradient, on a canvas of its own laid on again in bytes',
+  'text gradient and moved multiply outline':
+    'dithers the gradient; the outline on a canvas of its own, laid on at 70 % in bytes',
+  // Where something is see-through, the 8-bit engine's canvases hold its
+  // color premultiplied in bytes, rounded again as each is laid on.
+  'shape line':
+    "rounds an edge pixel's premultiplied color and its alpha each from the coverage, then again laid on",
+  'shape rounded, dashed outside':
+    'draws the outline outside on a canvas of its own, laid on the layer, then the picture: three roundings',
+  'shape appearance: moved multiply outline, fill behind':
+    'lays each entry from a canvas of its own in bytes, at its opacity and blend',
+  'text two lines, outlined, box behind':
+    'holds the half see-through box premultiplied in bytes under the letters',
+  'paint plain lines, soft, a dot, see-through, erasing':
+    "blurs each soft line's color premultiplied in bytes, its alpha cut down, and erases in bytes",
+  'paint round brush, jittered': 'lays the strokes on bytes (`layStroke`)',
+  'paint brush blends and eraser': 'lays the strokes on bytes (`layStroke`)',
+  'paint sampled tip, hard edged': 'lays the strokes on bytes (`layStroke`)',
+  'paint textured, noisy, dual tip, wet edges':
+    'lays the strokes on bytes (`layStroke`)',
+  'paint radial symmetry': 'lays the strokes on bytes (`layStroke`)',
+  // Chrome's GPU canvas draws an edge pixel by its samples; its CPU canvas
+  // and the GPU engine read the paint at the pixel's middle.
+  'shape pattern':
+    "reads the pattern where an edge pixel's covered samples are, not at its middle",
+  'path leaf outlined, flipped, turned':
+    "rasterises the outline's sharp tip by the canvas's size: one pixel 1.0 covered, the coverage canvas 0.75, the true area 0.63",
+  // The 8-bit engine works a freeform gradient out in bytes on a grid at
+  // most 256 px a side and stretches it; the GPU works it out at every
+  // pixel in floats (`freeformAt`).
+  'shape freeform, few points, turned':
+    "works the field out in bytes on a 256 × 175 grid (0.99 levels read between its cells), stretched by the canvas's smoothing and laid on from bytes",
+  'shape freeform lines, slanted':
+    "works the field out in bytes on a 256 × 175 grid (0.97 levels read between its cells), stretched by the canvas's smoothing and laid on from bytes",
+  'shape freeform see-through':
+    "works the field out in bytes on a 256 × 192 grid, its see-through colors premultiplied (0.9 levels read between its cells), stretched by the canvas's smoothing",
+  'shape freeform, 300 close points':
+    'loses what lies between points about 9 px apart: a 256 grid cell is 1.8 px of the box, and the field read between cells is 134.6 levels off on 11 % of it',
+};

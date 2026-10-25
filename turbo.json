@@ -41,7 +41,9 @@
         "PHOTO_DESKTOP_*",
         "BENCH",
         "BENCH_NAME",
-        "BENCH_ENGINE"
+        "BENCH_ENGINE",
+        "SWIFTSHADER",
+        "G3_RECORD"
       ],
       "outputs": ["test-results/**", "playwright-report/**"]
     }
