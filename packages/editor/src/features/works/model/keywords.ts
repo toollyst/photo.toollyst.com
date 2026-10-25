@@ -7,7 +7,7 @@ import {
   setKeyword,
 } from '@photo/doc';
 
-import { loadKeywordList, saveKeywordList } from '../../../entities/work';
+import { changeKeptKeywordList, loadKeywordList } from '../../../entities/work';
 import { changePhotoInfo, libraryPhotos } from './library';
 
 /*
@@ -33,9 +33,10 @@ export async function setLibraryKeyword(
   name: string,
   change: KeywordChange,
 ): Promise<KeywordEntry[] | null> {
-  const next = setKeyword(await loadKeywordList(), name, change);
+  const next = await changeKeptKeywordList((list) =>
+    setKeyword(list, name, change),
+  );
   if (!next) return null;
-  await saveKeywordList(next);
   if (change.rename !== undefined) {
     const to = change.rename;
     for (const photo of await libraryPhotos()) {
@@ -53,7 +54,5 @@ export async function setLibraryKeyword(
 export async function removeLibraryKeyword(
   name: string,
 ): Promise<KeywordEntry[] | null> {
-  const next = removeKeyword(await loadKeywordList(), name);
-  if (next) await saveKeywordList(next);
-  return next;
+  return changeKeptKeywordList((list) => removeKeyword(list, name));
 }

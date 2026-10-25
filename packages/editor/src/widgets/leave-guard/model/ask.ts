@@ -1,13 +1,29 @@
+import type { Closing } from '@photo/platform';
 import { create } from 'zustand';
 
 import { usePhotoStore } from '../../../entities/photo';
-import { flushWorks } from '../../../features/works';
+import { flushWorks, worksWritten } from '../../../features/works';
 import { hostAsksBeforeClosing } from '../../../shared/host';
-import { closeRisks, homeLeaveRisk, type LeaveRisk } from './risks';
+import { windowClosing } from '../../../shared/platform';
+import {
+  closeRiskPhotos,
+  closeRisks,
+  homeLeaveRisk,
+  type LeaveRisk,
+} from './risks';
 
-/** The question the leave dialog asks now, if any. */
+/**
+ * The question the leave dialog asks now, if any: going Home from a photo,
+ * or (`closing`) the app closing its window or quitting.
+ */
 export const useLeaveQuestion = create<{
-  asking: { photoId: string; risk: LeaveRisk } | null;
+  asking: {
+    photoId: string | null;
+    risk: LeaveRisk;
+    closing?: Closing;
+    /** Closing: how many other photos would lose something too. */
+    others?: number;
+  } | null;
 }>()(() => ({ asking: null }));
 
 let answer: ((leave: boolean) => void) | null = null;
@@ -46,7 +62,7 @@ export function askToLeave(photoId: string): Promise<boolean> {
 /** The person's answer: leave (and let it go as it is) or stay. */
 export function answerLeave(leave: boolean) {
   const { asking } = useLeaveQuestion.getState();
-  if (leave && asking) {
+  if (leave && asking?.photoId && !asking.closing) {
     const photo = usePhotoStore.getState().photos[asking.photoId];
     if (photo) letGo.set(asking.photoId, photo.updatedAt);
   }
@@ -57,13 +73,38 @@ export function answerLeave(leave: boolean) {
 }
 
 /**
- * Asks before the window closes or reloads when that would lose something:
- * the browser's own "Leave site?", which can't say why (the in-app dialog
- * does, going Home). Not where the host says closing doesn't ask (the
- * desktop app). Returns how to stop.
+ * Before the app closes its window or quits: writes what waits to be kept
+ * and waits for it, then asks when closing would still lose something
+ * (the leave dialog, saying why). True to let the window go.
+ */
+async function askBeforeClosing(closing: Closing): Promise<boolean> {
+  await worksWritten();
+  const risks = closeRiskPhotos();
+  const [first] = risks;
+  if (!first) return true;
+  const others = new Set(
+    risks.flatMap(({ photoId }) =>
+      photoId && photoId !== first.photoId ? [photoId] : [],
+    ),
+  ).size;
+  answer?.(false);
+  useLeaveQuestion.setState({ asking: { ...first, closing, others } });
+  return new Promise((resolve) => {
+    answer = resolve;
+  });
+}
+
+/**
+ * Asks before the window closes or reloads when that would lose something.
+ * In a browser that is its own "Leave site?", which can't say why (the
+ * in-app dialog does, going Home); an app that owns its window (desktop)
+ * asks the editor first, which writes what waits and says why in the
+ * dialog. Returns how to stop.
  */
 export function startCloseGuard(): () => void {
-  if (!hostAsksBeforeClosing()) return () => {};
+  if (!hostAsksBeforeClosing()) {
+    return windowClosing()?.answer(askBeforeClosing) ?? (() => {});
+  }
   const onBeforeUnload = (event: BeforeUnloadEvent) => {
     // What waits to be kept is written now; it may finish while asked.
     flushWorks();

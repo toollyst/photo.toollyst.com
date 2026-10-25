@@ -46,24 +46,45 @@ function pickedAgain(photoId: string) {
   return origin === null || (origin.kind === 'file' && origin.ref === null);
 }
 
+/** A risk, and the photo it is about (none for an export that runs). */
+export type CloseRisk = { risk: LeaveRisk; photoId: string | null };
+
 /**
- * What closing the window (or reloading it) would lose, over every open
- * photo; empty when nothing.
+ * What closing the window (or reloading it) would lose, photo by photo,
+ * most at stake first. Empty when nothing.
  */
-export function closeRisks(): LeaveRisk[] {
-  const risks = new Set<LeaveRisk>();
+export function closeRiskPhotos(): CloseRisk[] {
+  const found: CloseRisk[] = [];
   const kept = worksKept();
   const { proposals } = useProposalStore.getState();
   for (const photoId of Object.keys(usePhotoStore.getState().photos)) {
     const home = homeLeaveRisk(photoId);
-    if (home) risks.add(home);
-    if (proposals[photoId]) risks.add('proposal');
+    if (home) found.push({ risk: home, photoId });
+    if (proposals[photoId]) found.push({ risk: 'proposal', photoId });
     if (!kept) continue;
-    if (workPending(photoId)) risks.add('saving');
+    if (workPending(photoId)) found.push({ risk: 'saving', photoId });
     if (editedSinceOpen(photoId) && pickedAgain(photoId)) {
-      risks.add('pick-again');
+      found.push({ risk: 'pick-again', photoId });
     }
   }
-  if (leaveHolds().length) risks.add('busy');
-  return [...risks];
+  if (leaveHolds().length) found.push({ risk: 'busy', photoId: null });
+  return found.sort((a, b) => STAKES.indexOf(a.risk) - STAKES.indexOf(b.risk));
 }
+
+/** What is lost the most, first: edits, then a proposal, then the rest. */
+const STAKES: LeaveRisk[] = [
+  'not-kept',
+  'save-failed',
+  'saving',
+  'proposal',
+  'busy',
+  'pick-again',
+];
+
+/**
+ * What closing the window (or reloading it) would lose, over every open
+ * photo; empty when nothing.
+ */
+export const closeRisks = (): LeaveRisk[] => [
+  ...new Set(closeRiskPhotos().map(({ risk }) => risk)),
+];

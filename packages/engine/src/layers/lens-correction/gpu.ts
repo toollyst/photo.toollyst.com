@@ -1,23 +1,208 @@
 import {
   guidedUpright,
-  lensCorrect,
-  measureLines,
+  lensPlan,
+  type Measured,
+  measureLinesOf,
+  measureStep,
   type Upright,
 } from '../../filters/lens';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import { closePicture, levelsOf } from '../../render/gpu/picture';
-import { onPlanes } from '../../render/gpu/planes';
+import { closePicture, levelsOf, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { guideLines, type lensCorrection } from './spec';
 
 /*
  * Worker only. Lens Correction on the GPU (`render.ts`): the lens's
- * distortion, perspective, fringes and vignetting worked out by the same
- * `lensCorrect` on the CPU in floats, in light (`onPlanes`, a bridge until
- * it has its own passes), Upright read from the 8-bit picture as the
- * 8-bit engine reads it; then purple and green fringes cleared on the GPU
- * (`defringe`), unrounded.
+ * distortion, perspective, fringes and vignetting in one pass, each pixel
+ * worked out as `filters/lens.ts`'s `lensCorrect` works it out (its
+ * numbers from `lensPlan` on the CPU), reading the picture premultiplied
+ * in light between its pixels as `sampleInto` reads its planes. Upright
+ * reads the 8-bit picture as the 8-bit engine reads it, only the pixels
+ * it looks at brought back (`measureStep`). Then purple and green fringes
+ * cleared (`defringe`), unrounded.
  */
+
+/** Every `step`-th pixel across and down: what Upright reads. */
+const EVERY: PixelPass = {
+  name: 'lens-upright-grid',
+  values: ['step'],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f {
+  return textureLoad(input, here * u32(values.step), 0);
+}
+`,
+};
+
+async function measured(
+  device: GPUDevice,
+  input: Picture,
+  props: Parameters<typeof gpuLensCorrection>[1],
+): Promise<Measured | null> {
+  const { width, height } = input;
+  const upright = props.upright as Upright;
+  if (upright === 'off') return null;
+  if (upright === 'guided') {
+    return guidedUpright(
+      guideLines(props.guides),
+      width,
+      height,
+      props.distortion,
+    );
+  }
+  const step = measureStep(width, height);
+  const gw = Math.floor((width - 1) / step) + 1;
+  const gh = Math.floor((height - 1) / step) + 1;
+  const grid = runPixelPass(
+    device,
+    EVERY,
+    input,
+    { step },
+    { width: gw, height: gh },
+  );
+  const data = await levelsOf(device, grid);
+  closePicture(device, grid);
+  return measureLinesOf(
+    (x, y) => {
+      const i = ((y / step) * gw + x / step) * 4;
+      return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    },
+    width,
+    height,
+  );
+}
+
+const PLAN = [
+  'cx',
+  'cy',
+  'radius',
+  'hx',
+  'hy',
+  'zoom',
+  'offx',
+  'offy',
+  'stretch',
+  'cos',
+  'sin',
+  'kv',
+  'kh',
+  'barrel',
+  'bend',
+  'profiled',
+  'd1',
+  'd2',
+  'd3',
+  'd4',
+  'vr',
+  'cr',
+  'br',
+  'vb',
+  'cb',
+  'bb',
+  'k1',
+  'k2',
+  'k3',
+  'red',
+  'blue',
+  'fringes',
+  'shade',
+  'lift',
+  'start',
+] as const;
+
+/** `lensCorrect`, a pixel at a time. */
+const LENS: PixelPass = {
+  name: 'lens-correction',
+  values: PLAN,
+  code: /* wgsl */ `
+// A pixel premultiplied in light, as the planes hold it.
+fn tap(x: f32, y: f32) -> vec4f {
+  let c = textureLoad(input, vec2u(u32(x), u32(y)), 0);
+  return vec4f(
+    linear_of(c.r) * c.a,
+    linear_of(c.g) * c.a,
+    linear_of(c.b) * c.a,
+    c.a,
+  );
+}
+// \`sampleInto\`: between the four nearest, edges held.
+fn planes_at(p: vec2f) -> vec4f {
+  let last = vec2f(textureDimensions(input)) - 1.0;
+  let f = clamp(p, vec2f(0.0), last);
+  let x0 = floor(f.x);
+  let y0 = floor(f.y);
+  let x1 = min(last.x, x0 + 1.0);
+  let y1 = min(last.y, y0 + 1.0);
+  let tx = f.x - x0;
+  let ty = f.y - y0;
+  let a = tap(x0, y0);
+  let b = tap(x1, y0);
+  let c = tap(x0, y1);
+  let d = tap(x1, y1);
+  let top = a + (b - a) * tx;
+  let bottom = c + (d - c) * tx;
+  return top + (bottom - top) * ty;
+}
+// From a result's point (half diagonals) to the picture's.
+fn lens_inverse(u: f32, v: f32) -> vec2f {
+  var x = (u - values.offx) / values.zoom;
+  var y = (v - values.offy) / values.zoom;
+  x /= values.stretch;
+  y *= values.stretch;
+  let rx = x * values.cos - y * values.sin;
+  let ry = x * values.sin + y * values.cos;
+  let w = 1.0 + values.kv * ry + values.kh * rx;
+  x = rx / w;
+  y = ry / w;
+  let k = 1.0 - values.barrel * (x * x + y * y);
+  x *= k;
+  y *= k;
+  if (values.profiled > 0.0 && values.bend != 0.0) {
+    let r = length(vec2f(x, y));
+    let s = 1.0 + values.bend * r *
+      (values.d1 + r * (values.d2 + r * (values.d3 + r * values.d4)));
+    x *= s;
+    y *= s;
+  }
+  return vec2f(x, y);
+}
+fn pixel(color: vec4f) -> vec4f {
+  let radius = values.radius;
+  let s = lens_inverse(
+    (f32(here.x) - values.cx) / radius,
+    (f32(here.y) - values.cy) / radius,
+  );
+  if (!(abs(s.x) <= values.hx + 1e-6 && abs(s.y) <= values.hy + 1e-6)) {
+    return vec4f(0.0);
+  }
+  let middle = vec2f(values.cx, values.cy);
+  var out = planes_at(middle + s * radius);
+  let r = length(s);
+  if (values.fringes > 0.0) {
+    var own = vec2f(1.0);
+    if (values.profiled > 0.0) {
+      own = vec2f(
+        values.vr + r * (values.cr + r * values.br),
+        values.vb + r * (values.cb + r * values.bb),
+      );
+    }
+    out.r = planes_at(middle + s * own.x * values.red * radius).r;
+    out.b = planes_at(middle + s * own.y * values.blue * radius).b;
+  }
+  if (values.profiled > 0.0 && values.shade != 0.0) {
+    let r2 = r * r;
+    let falloff = r2 * (values.k1 + r2 * (values.k2 + r2 * values.k3));
+    out = vec4f(out.rgb / max(0.05, 1.0 + values.shade * falloff), out.a);
+  }
+  if (values.lift != 0.0) {
+    let t = clamp((r - values.start) / (1.0 - values.start), 0.0, 1.0);
+    out = vec4f(out.rgb * exp2(values.lift * t * t * (3.0 - 2.0 * t)), out.a);
+  }
+  if (out.a <= 0.0) { return vec4f(0.0, 0.0, 0.0, out.a); }
+  let c = out.rgb / out.a;
+  return vec4f(encoded_of(c.r), encoded_of(c.g), encoded_of(c.b), out.a);
+}
+`,
+};
 
 /** `filters/lens.ts`'s `defringe`, in levels of 255. */
 const DEFRINGE: PixelPass = {
@@ -71,24 +256,50 @@ export const gpuLensCorrection: GpuRenderer<
 > = async (input, props, { device }) => {
   const { width, height } = input;
   const upright = props.upright as Upright;
-  const measured =
-    upright === 'off'
-      ? null
-      : upright === 'guided'
-        ? guidedUpright(
-            guideLines(props.guides),
-            width,
-            height,
-            props.distortion,
-          )
-        : measureLines(await levelsOf(device, input), width, height);
-  // In light, so a corner lightened is lightened as the lens darkened it.
-  const corrected = await onPlanes(
-    device,
-    input,
-    (planes) => lensCorrect(planes, { ...props, upright }, measured),
-    true,
+  const plan = lensPlan(
+    width,
+    height,
+    { ...props, upright },
+    await measured(device, input, props),
   );
+  const { profile } = plan;
+  const corrected = runPixelPass(device, LENS, input, {
+    cx: plan.cx,
+    cy: plan.cy,
+    radius: plan.radius,
+    hx: plan.half.x,
+    hy: plan.half.y,
+    zoom: plan.zoom,
+    offx: plan.offX,
+    offy: plan.offY,
+    stretch: plan.stretch,
+    cos: plan.cos,
+    sin: plan.sin,
+    kv: plan.kv,
+    kh: plan.kh,
+    barrel: plan.barrel,
+    bend: plan.bend,
+    profiled: profile ? 1 : 0,
+    d1: profile?.distortion[0] ?? 0,
+    d2: profile?.distortion[1] ?? 0,
+    d3: profile?.distortion[2] ?? 0,
+    d4: profile?.distortion[3] ?? 0,
+    vr: profile?.red[0] ?? 1,
+    cr: profile?.red[1] ?? 0,
+    br: profile?.red[2] ?? 0,
+    vb: profile?.blue[0] ?? 1,
+    cb: profile?.blue[1] ?? 0,
+    bb: profile?.blue[2] ?? 0,
+    k1: profile?.vignetting[0] ?? 0,
+    k2: profile?.vignetting[1] ?? 0,
+    k3: profile?.vignetting[2] ?? 0,
+    red: plan.red,
+    blue: plan.blue,
+    fringes: plan.fringes ? 1 : 0,
+    shade: plan.shade,
+    lift: plan.lift,
+    start: plan.start,
+  });
   if (props.purple <= 0 && props.green <= 0) return corrected;
   const out = runPixelPass(device, DEFRINGE, corrected, {
     purple: props.purple,

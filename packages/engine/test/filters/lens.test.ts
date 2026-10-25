@@ -6,6 +6,8 @@ import {
   type LensSettings,
   lensCorrect,
   measureLines,
+  measureLinesOf,
+  measureStep,
   NO_LENS,
 } from '../../src/filters/lens';
 import type { Planes } from '../../src/filters/planes';
@@ -116,6 +118,27 @@ describe('lens corrections', () => {
     expect(Math.abs(measured.tilt)).toBeLessThan(1);
     expect(measured.vertical).toBeLessThan(-0.15);
     expect(measured.vertical).toBeGreaterThan(-0.45);
+  });
+
+  it('upright reads only the pixels on its grid, so a big picture can send those alone', () => {
+    const size = 1100;
+    const turn = (3 * Math.PI) / 180;
+    const data = stripes(size, (u, v) => [
+      u * Math.cos(-turn) - v * Math.sin(-turn) + 0.02 * v * u,
+      u * Math.sin(-turn) + v * Math.cos(-turn),
+    ]);
+    const step = measureStep(size, size);
+    expect(step).toBe(3);
+    const read = measureLinesOf(
+      (x, y) => {
+        if (x % step || y % step) throw new Error(`read ${x}, ${y}`);
+        const i = (y * size + x) * 4;
+        return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      },
+      size,
+      size,
+    );
+    expect(read).toEqual(measureLines(data, size, size));
   });
 });
 

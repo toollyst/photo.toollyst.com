@@ -11,7 +11,7 @@ import {
   unstack,
 } from '@photo/doc';
 
-import { loadStacks, saveStacks } from '../../../entities/work';
+import { changeKeptStacks, loadStacks } from '../../../entities/work';
 import { findPhotos, type LibraryPhoto, libraryPhotos } from './library';
 
 /*
@@ -24,26 +24,34 @@ import { findPhotos, type LibraryPhoto, libraryPhotos } from './library';
 /** The stacks, as kept. */
 export const photoStacks = (): Promise<PhotoStack[]> => loadStacks();
 
-/** Keeps the stacks as given (doc's stack edits make them). */
-export const keepStacks = (stacks: PhotoStack[]) => saveStacks(stacks);
+/**
+ * Changes the stacks from what was kept last, in their turn (doc's stack
+ * edits make the change; null: nothing to change). The stacks kept, or null.
+ */
+export const changePhotoStacks = (
+  change: (stacks: PhotoStack[]) => PhotoStack[] | null,
+) => changeKeptStacks(change);
 
 /** Changes the stacks; false when the change had nothing to change. */
-async function changeStacks(
+const changeStacks = async (
   change: (stacks: PhotoStack[]) => PhotoStack[] | null,
-): Promise<boolean> {
-  const stacks = await loadStacks();
-  const next = change(stacks);
-  if (!next || JSON.stringify(next) === JSON.stringify(stacks)) return false;
-  await saveStacks(next);
-  return true;
-}
+): Promise<boolean> =>
+  (await changeKeptStacks((stacks) => {
+    const next = change(stacks);
+    return next && JSON.stringify(next) !== JSON.stringify(stacks)
+      ? next
+      : null;
+  })) !== null;
 
 /** Stacks photos, the first on top (a stack one is in joins); its id, or null. */
 export async function stackPhotos(ids: readonly string[]) {
-  const made = stackWorks(await loadStacks(), ids);
-  if (!made) return null;
-  await saveStacks(made.stacks);
-  return made.id;
+  let id: string | null = null;
+  await changeKeptStacks((stacks) => {
+    const made = stackWorks(stacks, ids);
+    id = made?.id ?? null;
+    return made?.stacks ?? null;
+  });
+  return id;
 }
 
 /** Unstacks a stack; its photos stay. */
@@ -67,12 +75,13 @@ export const expandPhotoStack = (id: string, expanded: boolean) =>
  * `seconds` of the one before, stacked. The new stacks' ids.
  */
 export async function autoStackPhotos(seconds: number): Promise<string[]> {
-  const { stacks, made } = autoStack(
-    await loadStacks(),
-    await libraryPhotos(),
-    seconds,
-  );
-  if (made.length) await saveStacks(stacks);
+  const photos = await libraryPhotos();
+  let made: string[] = [];
+  await changeKeptStacks((now) => {
+    const auto = autoStack(now, photos, seconds);
+    made = auto.made;
+    return made.length ? auto.stacks : null;
+  });
   return made;
 }
 

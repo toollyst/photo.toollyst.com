@@ -8,7 +8,10 @@
  * unless `color-interpolation-filters` says sRGB). Lengths are the
  * filter's user units, `scale` pixels each, so a smaller copy draws the
  * same. Primitive subregions are the whole picture; feImage draws nothing
- * and feTile passes its input on. Pure, no canvas.
+ * and feTile passes its input on. The graph is read once
+ * (`runFilterWith`) and run by a set of operations: here on the CPU's
+ * floats, in `layers/svg-filter/gpu.ts` as GPU passes, given the same
+ * numbers. Pure, no canvas.
  */
 
 import { type BlendMode, SEPARABLE_BLENDS } from '../core/blend-modes';
@@ -102,7 +105,7 @@ const propertyOf = (element: XmlElement, name: string) =>
   styleOf(element)[name] ?? element.attrs[name];
 
 /** A color and opacity as premultiplied floats in `linear` light or not. */
-function colorOf(
+export function colorOf(
   raw: string | undefined,
   opacity: number,
   linear: boolean,
@@ -216,7 +219,7 @@ function random(seed: number) {
   return result;
 }
 
-type Lattice = { selector: Int32Array; gradient: Float64Array[] };
+export type Lattice = { selector: Int32Array; gradient: Float64Array[] };
 
 function lattice(seedValue: number): Lattice {
   const selector = new Int32Array(B_SIZE + B_SIZE + 2);
@@ -255,7 +258,12 @@ function lattice(seedValue: number): Lattice {
   return { selector, gradient };
 }
 
-type Stitch = { width: number; height: number; wrapX: number; wrapY: number };
+export type Stitch = {
+  width: number;
+  height: number;
+  wrapX: number;
+  wrapY: number;
+};
 
 const sCurve = (t: number) => t * t * (3 - 2 * t);
 const lerp = (t: number, a: number, b: number) => a + t * (b - a);
@@ -305,7 +313,7 @@ function noise2(
   return lerp(sy, a, b);
 }
 
-type TurbulenceSettings = {
+export type TurbulenceSettings = {
   baseX: number;
   baseY: number;
   octaves: number;
@@ -314,14 +322,26 @@ type TurbulenceSettings = {
   tile: { x: number; y: number; width: number; height: number } | null;
 };
 
-/** The turbulence of one channel at a point of user space. */
-export function turbulenceAt(
-  noise: Lattice,
-  channel: number,
-  x: number,
-  y: number,
-  { baseX: fx, baseY: fy, octaves, fractal, tile }: TurbulenceSettings,
-): number {
+/**
+ * How turbulence reads its lattice: the base frequencies (moved, when it
+ * stitches, to fit whole cycles in the tile) and each octave's stitch,
+ * as the reference code works them out (each octave's twice the last).
+ */
+export type TurbulencePlan = {
+  baseX: number;
+  baseY: number;
+  fractal: boolean;
+  /** One for each octave: its stitch, or null when it doesn't stitch. */
+  stitches: (Stitch | null)[];
+};
+
+export function turbulencePlan({
+  baseX: fx,
+  baseY: fy,
+  octaves,
+  fractal,
+  tile,
+}: TurbulenceSettings): TurbulencePlan {
   let baseX = fx;
   let baseY = fy;
   let stitch: Stitch | null = null;
@@ -345,16 +365,9 @@ export function turbulenceAt(
       wrapY: Math.trunc(tile.y * baseY + PERLIN_N + height),
     };
   }
-  let sum = 0;
-  let vx = x * baseX;
-  let vy = y * baseY;
-  let ratio = 1;
+  const stitches: (Stitch | null)[] = [];
   for (let octave = 0; octave < octaves; octave++) {
-    const n = noise2(noise, channel, vx, vy, stitch);
-    sum += (fractal ? n : Math.abs(n)) / ratio;
-    vx *= 2;
-    vy *= 2;
-    ratio *= 2;
+    stitches.push(stitch && { ...stitch });
     if (stitch) {
       stitch.width *= 2;
       stitch.wrapX = 2 * stitch.wrapX - PERLIN_N;
@@ -362,72 +375,161 @@ export function turbulenceAt(
       stitch.wrapY = 2 * stitch.wrapY - PERLIN_N;
     }
   }
+  return { baseX, baseY, fractal, stitches };
+}
+
+/** The turbulence of one channel at a point of user space. */
+export function turbulenceAt(
+  noise: Lattice,
+  channel: number,
+  x: number,
+  y: number,
+  { baseX, baseY, fractal, stitches }: TurbulencePlan,
+): number {
+  let sum = 0;
+  let vx = x * baseX;
+  let vy = y * baseY;
+  let ratio = 1;
+  for (const stitch of stitches) {
+    const n = noise2(noise, channel, vx, vy, stitch);
+    sum += (fractal ? n : Math.abs(n)) / ratio;
+    vx *= 2;
+    vy *= 2;
+    ratio *= 2;
+  }
   return sum;
 }
 
 /** The lattice of a seed, as turbulence makes it. */
 export const turbulenceLattice = (seed: number) => lattice(seed);
 
-/** An feBlend mode's formula (SVG's names; one without a formula here is normal). */
-const separableBlend = (mode = 'normal') =>
-  SEPARABLE_BLENDS[mode === 'normal' ? 'source-over' : (mode as BlendMode)] ??
-  ((_b: number, s: number) => s);
+/** Where the lattice's coordinates start: added to each before its cell is read. */
+export const TURBULENCE_OFFSET = PERLIN_N;
 
-/** A primitive's inputs and results while a filter runs. */
-type Run = {
-  size: Size;
-  space: Required<FilterSpace>;
-  source: Image;
-  results: Map<string, Image>;
-  last: Image | null;
+/** An feBlend mode as `core/blend-modes.ts` names it: one with no channel formula is normal. */
+function blendModeOf(mode = 'normal'): BlendMode {
+  const name = (mode === 'normal' ? 'source-over' : mode) as BlendMode;
+  return SEPARABLE_BLENDS[name] ? name : 'source-over';
+}
+
+export type Rgba = [number, number, number, number];
+
+export type CompositeOperator =
+  | 'over'
+  | 'in'
+  | 'out'
+  | 'atop'
+  | 'xor'
+  | 'lighter'
+  | 'arithmetic';
+
+/** feConvolveMatrix's taps (pixels from the one worked out, row by row of the kernel) and how it sums them. */
+export type Kernel = {
+  taps: { dx: number; dy: number; weight: number }[];
+  divisor: number;
+  bias: number;
+  preserveAlpha: boolean;
+  edge: 'duplicate' | 'wrap' | 'none';
 };
 
-function input(run: Run, name: string | undefined): Image {
-  if (!name) return run.last ?? run.source;
-  if (name === 'SourceGraphic') return run.source;
-  if (name === 'SourceAlpha') {
-    const data = new Float32Array(run.source.data.length);
-    for (let i = 3; i < data.length; i += 4) data[i] = run.source.data[i];
-    return { data, linear: run.source.linear };
-  }
-  const named = run.results.get(name);
-  if (named) return named;
-  // BackgroundImage, FillPaint and StrokePaint: nothing here.
-  if (/^(BackgroundImage|BackgroundAlpha|FillPaint|StrokePaint)$/.test(name)) {
-    return { data: new Float32Array(run.source.data.length), linear: false };
-  }
-  // An unknown name is the previous result, as browsers draw it.
-  return run.last ?? run.source;
-}
+/** A lighting primitive's light, in user space. */
+export type Light =
+  | { kind: 'distant'; azimuth: number; elevation: number }
+  | {
+      kind: 'point' | 'spot';
+      x: number;
+      y: number;
+      z: number;
+      at?: { x: number; y: number; z: number };
+      exponent?: number;
+      cone?: number;
+    };
 
-/** Each pixel's color unpremultiplied, changed, premultiplied again. */
-function perPixel(
-  from: Float32Array,
-  change: (rgba: Float32Array) => void,
-): Float32Array {
-  const data = new Float32Array(from.length);
-  const rgba = new Float32Array(4);
-  for (let i = 0; i < from.length; i += 4) {
-    const a = from[i + 3];
-    for (let c = 0; c < 3; c++) rgba[c] = a > 0 ? from[i + c] / a : 0;
-    rgba[3] = a;
-    change(rgba);
-    const na = Math.min(1, Math.max(0, rgba[3]));
-    for (let c = 0; c < 3; c++) {
-      data[i + c] = Math.min(1, Math.max(0, rgba[c])) * na;
-    }
-    data[i + 3] = na;
-  }
-  return data;
-}
+/** What a lighting primitive draws with. */
+export type Lighting = {
+  specular: boolean;
+  light: Light;
+  surface: number;
+  /** The diffuse or the specular constant. */
+  constant: number;
+  /** The specular exponent, 1–128. */
+  exponent: number;
+  /** The light's color, in the primitive's space. */
+  color: [number, number, number];
+  /** How far apart the normal reads the alpha, pixels: a user unit, at least 1. */
+  reach: number;
+  space: Required<FilterSpace>;
+};
 
-function colorMatrix(element: XmlElement, from: Float32Array): Float32Array {
+/** A turbulence primitive, in pixels of `space`. */
+export type Turbulence = {
+  plan: TurbulencePlan;
+  lattice: Lattice;
+  space: Required<FilterSpace>;
+};
+
+/** feDropShadow's shadow: its color in the primitive's space, offset and blur in pixels. */
+export type Shadow = {
+  color: Rgba;
+  dx: number;
+  dy: number;
+  sx: number;
+  sy: number;
+};
+
+/**
+ * What each primitive does to pictures, the filter's graph run over them
+ * by `runFilterWith`: on the CPU's floats (`CPU_OPS`) or on the GPU
+ * (`layers/svg-filter/gpu.ts`), the same numbers given to both. Pictures
+ * are RGBA, color premultiplied; each operation makes a new one and
+ * leaves what it is given as it is.
+ */
+export type FilterOps<I> = {
+  /** `image`'s colors in linear light (`linear`) or sRGB, from the other. */
+  inSpace(image: I, linear: boolean): I;
+  /** `image`'s alpha alone, its colors black. */
+  alphaOf(image: I): I;
+  /** Nothing drawn. */
+  clear(): I;
+  /** Gaussian by `sx` × `sy` pixels, past the edge see-through. */
+  blur(image: I, sx: number, sy: number): I;
+  /** Moved by whole pixels. */
+  offset(image: I, dx: number, dy: number): I;
+  flood(color: Rgba): I;
+  composite(
+    top: I,
+    under: I,
+    operator: CompositeOperator,
+    k: [number, number, number, number],
+  ): I;
+  blend(top: I, under: I, mode: BlendMode): I;
+  /** Each over the ones before it. */
+  merge(layers: I[]): I;
+  /** By a 4 × 5 matrix, row by row. */
+  colorMatrix(image: I, matrix: number[]): I;
+  /** Red, green, blue and alpha each by its function. */
+  transfer(image: I, fns: TransferFunction[]): I;
+  morphology(image: I, rx: number, ry: number, dilate: boolean): I;
+  convolve(image: I, kernel: Kernel): I;
+  turbulence(noise: Turbulence): I;
+  displacement(image: I, map: I, scale: number, xc: number, yc: number): I;
+  lighting(image: I, lighting: Lighting): I;
+  dropShadow(image: I, shadow: Shadow): I;
+  copy(image: I): I;
+  /** Lets go of a picture made for one primitive and not kept (one that holds memory). */
+  release?(image: I): void;
+};
+
+/** A picture a filter holds, in linear light or sRGB; `passing` when made for one primitive only. */
+type Held<I> = { image: I; linear: boolean; passing?: boolean };
+
+/** The 4 × 5 matrix of an feColorMatrix. */
+function colorMatrixOf(element: XmlElement): number[] {
   const type = element.attrs.type ?? 'matrix';
   const v = numbers(element.attrs.values);
-  let m: number[];
   if (type === 'saturate') {
     const s = v[0] ?? 1;
-    m = [
+    return [
       0.213 + 0.787 * s,
       0.715 - 0.715 * s,
       0.072 - 0.072 * s,
@@ -449,11 +551,12 @@ function colorMatrix(element: XmlElement, from: Float32Array): Float32Array {
       1,
       0,
     ];
-  } else if (type === 'hueRotate') {
+  }
+  if (type === 'hueRotate') {
     const turn = ((v[0] ?? 0) * Math.PI) / 180;
     const c = Math.cos(turn);
     const s = Math.sin(turn);
-    m = [
+    return [
       0.213 + c * 0.787 - s * 0.213,
       0.715 - c * 0.715 - s * 0.715,
       0.072 - c * 0.072 + s * 0.928,
@@ -475,29 +578,15 @@ function colorMatrix(element: XmlElement, from: Float32Array): Float32Array {
       1,
       0,
     ];
-  } else if (type === 'luminanceToAlpha') {
-    m = [
+  }
+  if (type === 'luminanceToAlpha') {
+    return [
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2125, 0.7154, 0.0721, 0, 0,
     ];
-  } else {
-    m =
-      v.length === 20
-        ? v
-        : [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
   }
-  const was = new Float32Array(4);
-  return perPixel(from, (rgba) => {
-    was.set(rgba);
-    for (let row = 0; row < 4; row++) {
-      const r = row * 5;
-      rgba[row] =
-        m[r] * was[0] +
-        m[r + 1] * was[1] +
-        m[r + 2] * was[2] +
-        m[r + 3] * was[3] +
-        m[r + 4];
-    }
-  });
+  return v.length === 20
+    ? v
+    : [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
 }
 
 /** A `feFuncX` as its function. */
@@ -526,16 +615,368 @@ function transferOf(element: XmlElement | undefined): TransferFunction {
   return { type: 'identity' };
 }
 
-function componentTransfer(element: XmlElement, from: Float32Array) {
+/** An feComponentTransfer's functions: red, green, blue, alpha (the last of each child). */
+function transfersOf(element: XmlElement): TransferFunction[] {
   const children = element.children.filter(
     (child): child is XmlElement => typeof child !== 'string',
   );
-  const fns = ['feFuncR', 'feFuncG', 'feFuncB', 'feFuncA'].map((name) =>
+  return ['feFuncR', 'feFuncG', 'feFuncB', 'feFuncA'].map((name) =>
     transferOf([...children].reverse().find((child) => child.name === name)),
   );
-  return perPixel(from, (rgba) => {
-    for (let c = 0; c < 4; c++) rgba[c] = transferAt(fns[c], rgba[c]);
-  });
+}
+
+/** An feConvolveMatrix's kernel at `step` pixels a user unit, or null when it has none it can use. */
+function kernelOf(element: XmlElement, step: number): Kernel | null {
+  const order = numbers(element.attrs.order);
+  const ox = Math.max(1, Math.round(order[0] ?? 3));
+  const oy = Math.max(1, Math.round(order[1] ?? ox));
+  const kernel = numbers(element.attrs.kernelMatrix);
+  if (kernel.length !== ox * oy) return null;
+  const sum = kernel.reduce((a, b) => a + b, 0);
+  const tx = Math.round(number(element.attrs.targetX, Math.floor(ox / 2)));
+  const ty = Math.round(number(element.attrs.targetY, Math.floor(oy / 2)));
+  const taps: Kernel['taps'] = [];
+  for (let i = 0; i < oy; i++) {
+    for (let j = 0; j < ox; j++) {
+      taps.push({
+        dx: Math.round((j - tx) * step),
+        dy: Math.round((i - ty) * step),
+        weight: kernel[(oy - i - 1) * ox + (ox - j - 1)],
+      });
+    }
+  }
+  const edge = element.attrs.edgeMode ?? 'duplicate';
+  return {
+    taps,
+    divisor: number(element.attrs.divisor, sum === 0 ? 1 : sum) || 1,
+    bias: number(element.attrs.bias),
+    preserveAlpha: element.attrs.preserveAlpha === 'true',
+    edge: edge === 'wrap' || edge === 'none' ? edge : 'duplicate',
+  };
+}
+
+function lightOf(element: XmlElement): Light | null {
+  const child = element.children.find(
+    (each): each is XmlElement =>
+      typeof each !== 'string' &&
+      /^fe(Distant|Point|Spot)Light$/.test(each.name),
+  );
+  if (!child) return null;
+  const a = child.attrs;
+  if (child.name === 'feDistantLight') {
+    return {
+      kind: 'distant',
+      azimuth: number(a.azimuth),
+      elevation: number(a.elevation),
+    };
+  }
+  const base = { x: number(a.x), y: number(a.y), z: number(a.z) };
+  if (child.name === 'fePointLight') return { kind: 'point', ...base };
+  return {
+    kind: 'spot',
+    ...base,
+    at: {
+      x: number(a.pointsAtX),
+      y: number(a.pointsAtY),
+      z: number(a.pointsAtZ),
+    },
+    exponent: number(a.specularExponent, 1),
+    cone:
+      a.limitingConeAngle === undefined
+        ? undefined
+        : number(a.limitingConeAngle),
+  };
+}
+
+/** A lighting primitive's settings, or null with no light. */
+function lightingOf(
+  element: XmlElement,
+  space: Required<FilterSpace>,
+  linear: boolean,
+  specular: boolean,
+): Lighting | null {
+  const light = lightOf(element);
+  if (!light) return null;
+  const [r, g, b] = colorOf(
+    propertyOf(element, 'lighting-color') ?? 'white',
+    1,
+    linear,
+  );
+  return {
+    specular,
+    light,
+    surface: number(element.attrs.surfaceScale, 1),
+    constant: specular
+      ? number(element.attrs.specularConstant, 1)
+      : number(element.attrs.diffuseConstant, 1),
+    exponent: Math.min(
+      128,
+      Math.max(1, number(element.attrs.specularExponent, 1)),
+    ),
+    color: [r, g, b],
+    // One user unit apart: the normal is the same at any size.
+    reach: Math.max(1, space.scale),
+    space,
+  };
+}
+
+/** A distant light's direction. */
+export function distantVector(azimuth: number, elevation: number) {
+  const az = (azimuth * Math.PI) / 180;
+  const el = (elevation * Math.PI) / 180;
+  return [
+    Math.cos(az) * Math.cos(el),
+    Math.sin(az) * Math.cos(el),
+    Math.sin(el),
+  ] as const;
+}
+
+/** A spotlight's axis (unit, from the light toward where it points), or null for another light. */
+export function spotAxis(light: Light) {
+  if (light.kind !== 'spot' || !light.at) return null;
+  const v = [light.at.x - light.x, light.at.y - light.y, light.at.z - light.z];
+  const n = Math.hypot(v[0], v[1], v[2]) || 1;
+  return v.map((each) => each / n) as [number, number, number];
+}
+
+/** The cosine of a spotlight's limiting cone, or null with none. */
+export const coneCosine = (light: Light) =>
+  light.kind === 'spot' && light.cone !== undefined
+    ? Math.cos((Math.abs(light.cone) * Math.PI) / 180)
+    : null;
+
+function turbulenceOf(
+  element: XmlElement,
+  size: Size,
+  space: Required<FilterSpace>,
+): Turbulence {
+  const base = numbers(element.attrs.baseFrequency);
+  const settings: TurbulenceSettings = {
+    baseX: Math.max(0, base[0] ?? 0),
+    baseY: Math.max(0, base[1] ?? base[0] ?? 0),
+    octaves: Math.min(
+      10,
+      Math.max(0, Math.round(number(element.attrs.numOctaves, 1))),
+    ),
+    fractal: element.attrs.type === 'fractalNoise',
+    tile:
+      element.attrs.stitchTiles === 'stitch'
+        ? {
+            x: space.originX,
+            y: space.originY,
+            width: size.width / space.scale,
+            height: size.height / space.scale,
+          }
+        : null,
+  };
+  return {
+    plan: turbulencePlan(settings),
+    lattice: lattice(Math.round(number(element.attrs.seed))),
+    space,
+  };
+}
+
+/** A displacement map's channel by its selector's letter. */
+const channelOf = (name: string | undefined) =>
+  ({ R: 0, G: 1, B: 2, A: 3 })[name ?? 'A'] ?? 3;
+
+/** The filter's primitives run on `source` by `ops`; the result, in sRGB. */
+export function runFilterWith<I>(
+  filter: XmlElement,
+  source: I,
+  size: Size,
+  space: Required<FilterSpace>,
+  ops: FilterOps<I>,
+): I {
+  const sourceHeld: Held<I> = { image: source, linear: false };
+  const results = new Map<string, Held<I>>();
+  let last: Held<I> | null = null;
+  const input = (name: string | undefined): Held<I> => {
+    if (!name) return last ?? sourceHeld;
+    if (name === 'SourceGraphic') return sourceHeld;
+    if (name === 'SourceAlpha') {
+      return { image: ops.alphaOf(source), linear: false, passing: true };
+    }
+    const named = results.get(name);
+    if (named) return named;
+    // BackgroundImage, FillPaint and StrokePaint: nothing here.
+    if (
+      /^(BackgroundImage|BackgroundAlpha|FillPaint|StrokePaint)$/.test(name)
+    ) {
+      return { image: ops.clear(), linear: false, passing: true };
+    }
+    // An unknown name is the previous result, as browsers draw it.
+    return last ?? sourceHeld;
+  };
+  const inSpace = (held: Held<I>, linear: boolean) =>
+    held.linear === linear ? held.image : ops.inSpace(held.image, linear);
+  // What a primitive's inputs made only for it: let go once it is done.
+  const passing: I[] = [];
+  const use = (held: Held<I>, linear: boolean) => {
+    const image = inSpace(held, linear);
+    if (held.passing) passing.push(held.image);
+    if (image !== held.image) passing.push(image);
+    return image;
+  };
+  const filterLinear =
+    (propertyOf(filter, 'color-interpolation-filters') ?? 'linearRGB') ===
+    'linearRGB';
+  for (const element of filter.children) {
+    if (typeof element === 'string' || !element.name.startsWith('fe')) continue;
+    const own = propertyOf(element, 'color-interpolation-filters');
+    const linear =
+      own === undefined || own === 'inherit'
+        ? filterLinear
+        : own === 'linearRGB';
+    const a = element.attrs;
+    const first = () => use(input(a.in), linear);
+    const second = () => use(input(a.in2), linear);
+    const px = (value: number) => value * space.scale;
+    let image: I;
+    switch (element.name) {
+      case 'feGaussianBlur': {
+        const [sx = 0, sy = sx] = numbers(a.stdDeviation);
+        image = ops.blur(first(), px(Math.max(0, sx)), px(Math.max(0, sy)));
+        break;
+      }
+      case 'feOffset':
+        image = ops.offset(
+          first(),
+          Math.round(px(number(a.dx))),
+          Math.round(px(number(a.dy))),
+        );
+        break;
+      case 'feFlood':
+        image = ops.flood(
+          colorOf(
+            propertyOf(element, 'flood-color'),
+            number(propertyOf(element, 'flood-opacity'), 1),
+            linear,
+          ),
+        );
+        break;
+      case 'feComposite': {
+        const operator = a.operator ?? 'over';
+        image = ops.composite(
+          first(),
+          second(),
+          (['in', 'out', 'atop', 'xor', 'lighter', 'arithmetic'] as const).find(
+            (each) => each === operator,
+          ) ?? 'over',
+          [number(a.k1), number(a.k2), number(a.k3), number(a.k4)],
+        );
+        break;
+      }
+      case 'feBlend':
+        image = ops.blend(first(), second(), blendModeOf(a.mode));
+        break;
+      case 'feMerge': {
+        const layers: I[] = [];
+        for (const node of element.children) {
+          if (typeof node === 'string' || node.name !== 'feMergeNode') continue;
+          layers.push(use(input(node.attrs.in), linear));
+        }
+        image = ops.merge(layers);
+        break;
+      }
+      case 'feColorMatrix':
+        image = ops.colorMatrix(first(), colorMatrixOf(element));
+        break;
+      case 'feComponentTransfer':
+        image = ops.transfer(first(), transfersOf(element));
+        break;
+      case 'feMorphology': {
+        const [rx = 0, ry = rx] = numbers(a.radius);
+        const limit = Math.max(size.width, size.height);
+        image = ops.morphology(
+          first(),
+          Math.min(limit, Math.round(px(Math.max(0, rx)))),
+          Math.min(limit, Math.round(px(Math.max(0, ry)))),
+          a.operator === 'dilate',
+        );
+        break;
+      }
+      case 'feConvolveMatrix': {
+        const from = first();
+        const kernel = kernelOf(element, space.scale);
+        image = kernel ? ops.convolve(from, kernel) : ops.copy(from);
+        break;
+      }
+      case 'feTurbulence':
+        image = ops.turbulence(turbulenceOf(element, size, space));
+        break;
+      case 'feDisplacementMap':
+        image = ops.displacement(
+          first(),
+          second(),
+          number(a.scale) * space.scale,
+          channelOf(a.xChannelSelector),
+          channelOf(a.yChannelSelector),
+        );
+        break;
+      case 'feDiffuseLighting':
+      case 'feSpecularLighting': {
+        const from = first();
+        const lighting = lightingOf(
+          element,
+          space,
+          linear,
+          element.name === 'feSpecularLighting',
+        );
+        image = lighting ? ops.lighting(from, lighting) : ops.clear();
+        break;
+      }
+      case 'feDropShadow': {
+        const [sx = 2, sy = sx] = numbers(a.stdDeviation ?? '2');
+        image = ops.dropShadow(first(), {
+          color: colorOf(
+            propertyOf(element, 'flood-color'),
+            number(propertyOf(element, 'flood-opacity'), 1),
+            linear,
+          ),
+          dx: Math.round(px(number(a.dx, 2))),
+          dy: Math.round(px(number(a.dy, 2))),
+          sx: px(sx),
+          sy: px(sy),
+        });
+        break;
+      }
+      case 'feTile':
+        image = ops.copy(first());
+        break;
+      default:
+        // feImage and what isn't a primitive: nothing drawn.
+        image = ops.clear();
+    }
+    for (const each of passing.splice(0)) {
+      if (each !== image) ops.release?.(each);
+    }
+    const made: Held<I> = { image, linear };
+    if (a.result) results.set(a.result, made);
+    last = made;
+  }
+  return inSpace(last ?? sourceHeld, false);
+}
+
+/** Each pixel's color unpremultiplied, changed, premultiplied again, clamped to 0–1. */
+function perPixel(
+  from: Float32Array,
+  change: (rgba: Float32Array) => void,
+): Float32Array {
+  const data = new Float32Array(from.length);
+  const rgba = new Float32Array(4);
+  for (let i = 0; i < from.length; i += 4) {
+    const a = from[i + 3];
+    for (let c = 0; c < 3; c++) rgba[c] = a > 0 ? from[i + c] / a : 0;
+    rgba[3] = a;
+    change(rgba);
+    const na = Math.min(1, Math.max(0, rgba[3]));
+    for (let c = 0; c < 3; c++) {
+      data[i + c] = Math.min(1, Math.max(0, rgba[c])) * na;
+    }
+    data[i + 3] = na;
+  }
+  return data;
 }
 
 /** Each channel the least (erode) or most (dilate) within the rectangle `rx` × `ry`. */
@@ -575,24 +1016,10 @@ function morphology(
 }
 
 function convolve(
-  element: XmlElement,
   from: Float32Array,
-  size: Size,
-  step: number,
+  { width, height }: Size,
+  { taps, divisor, bias, preserveAlpha, edge }: Kernel,
 ): Float32Array {
-  const order = numbers(element.attrs.order);
-  const ox = Math.max(1, Math.round(order[0] ?? 3));
-  const oy = Math.max(1, Math.round(order[1] ?? ox));
-  const kernel = numbers(element.attrs.kernelMatrix);
-  if (kernel.length !== ox * oy) return from.slice();
-  const sum = kernel.reduce((a, b) => a + b, 0);
-  const divisor = number(element.attrs.divisor, sum === 0 ? 1 : sum) || 1;
-  const bias = number(element.attrs.bias);
-  const tx = Math.round(number(element.attrs.targetX, Math.floor(ox / 2)));
-  const ty = Math.round(number(element.attrs.targetY, Math.floor(oy / 2)));
-  const preserveAlpha = element.attrs.preserveAlpha === 'true';
-  const edge = element.attrs.edgeMode ?? 'duplicate';
-  const { width, height } = size;
   const read = (x: number, y: number, c: number) => {
     let px = x;
     let py = y;
@@ -617,15 +1044,8 @@ function convolve(
       const channels = preserveAlpha ? 3 : 4;
       for (let c = 0; c < channels; c++) {
         let total = 0;
-        for (let i = 0; i < oy; i++) {
-          for (let j = 0; j < ox; j++) {
-            total +=
-              read(
-                x + Math.round((j - tx) * step),
-                y + Math.round((i - ty) * step),
-                c,
-              ) * kernel[(oy - i - 1) * ox + (ox - j - 1)];
-          }
+        for (const { dx, dy, weight } of taps) {
+          total += read(x + dx, y + dy, c) * weight;
         }
         out[at + c] =
           total / divisor + bias * (preserveAlpha ? 1 : from[at + 3]);
@@ -641,78 +1061,21 @@ function convolve(
   return clampImage(out);
 }
 
-/** The lights a lighting primitive holds. */
-type Light =
-  | { kind: 'distant'; azimuth: number; elevation: number }
-  | {
-      kind: 'point' | 'spot';
-      x: number;
-      y: number;
-      z: number;
-      at?: { x: number; y: number; z: number };
-      exponent?: number;
-      cone?: number;
-    };
-
-function lightOf(element: XmlElement): Light | null {
-  const child = element.children.find(
-    (each): each is XmlElement =>
-      typeof each !== 'string' &&
-      /^fe(Distant|Point|Spot)Light$/.test(each.name),
-  );
-  if (!child) return null;
-  const a = child.attrs;
-  if (child.name === 'feDistantLight') {
-    return {
-      kind: 'distant',
-      azimuth: number(a.azimuth),
-      elevation: number(a.elevation),
-    };
-  }
-  const base = { x: number(a.x), y: number(a.y), z: number(a.z) };
-  if (child.name === 'fePointLight') return { kind: 'point', ...base };
-  return {
-    kind: 'spot',
-    ...base,
-    at: {
-      x: number(a.pointsAtX),
-      y: number(a.pointsAtY),
-      z: number(a.pointsAtZ),
-    },
-    exponent: number(a.specularExponent, 1),
-    cone:
-      a.limitingConeAngle === undefined
-        ? undefined
-        : number(a.limitingConeAngle),
-  };
-}
-
 function lighting(
-  element: XmlElement,
   from: Float32Array,
-  run: Run,
-  linear: boolean,
-  specular: boolean,
+  { width, height }: Size,
+  {
+    specular,
+    light,
+    surface,
+    constant,
+    exponent,
+    color: [lr, lg, lb],
+    reach: d,
+    space,
+  }: Lighting,
 ): Float32Array {
-  const { size, space } = run;
-  const { width, height } = size;
-  const light = lightOf(element);
   const out = new Float32Array(from.length);
-  if (!light) return out;
-  const surface = number(element.attrs.surfaceScale, 1);
-  const kd = number(element.attrs.diffuseConstant, 1);
-  const ks = number(element.attrs.specularConstant, 1);
-  const exponent = Math.min(
-    128,
-    Math.max(1, number(element.attrs.specularExponent, 1)),
-  );
-  const [lr, lg, lb] = colorOf(
-    propertyOf(element, 'lighting-color') ?? 'white',
-    1,
-    linear,
-  );
-  // One user unit apart: the normal is the same at any size.
-  const d = Math.max(1, space.scale);
   const alpha = (x: number, y: number) => {
     const px = Math.min(width - 1, Math.max(0, Math.round(x)));
     const py = Math.min(height - 1, Math.max(0, Math.round(y)));
@@ -720,32 +1083,10 @@ function lighting(
   };
   const distant =
     light.kind === 'distant'
-      ? (() => {
-          const az = (light.azimuth * Math.PI) / 180;
-          const el = (light.elevation * Math.PI) / 180;
-          return [
-            Math.cos(az) * Math.cos(el),
-            Math.sin(az) * Math.cos(el),
-            Math.sin(el),
-          ];
-        })()
+      ? distantVector(light.azimuth, light.elevation)
       : null;
-  const spotAxis =
-    light.kind === 'spot' && light.at
-      ? (() => {
-          const v = [
-            light.at.x - light.x,
-            light.at.y - light.y,
-            light.at.z - light.z,
-          ];
-          const n = Math.hypot(v[0], v[1], v[2]) || 1;
-          return v.map((each) => each / n);
-        })()
-      : null;
-  const coneCos =
-    light.kind === 'spot' && light.cone !== undefined
-      ? Math.cos((Math.abs(light.cone) * Math.PI) / 180)
-      : null;
+  const axis = spotAxis(light);
+  const coneCos = coneCosine(light);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const nx =
@@ -764,7 +1105,7 @@ function lighting(
           (alpha(x - d, y - d) + 2 * alpha(x, y - d) + alpha(x + d, y - d)));
       const nl = Math.hypot(nx, ny, 1);
       const n = [nx / nl, ny / nl, 1 / nl];
-      let l = distant;
+      let l: readonly number[] | null = distant;
       let shade = 1;
       if (!l && light.kind !== 'distant') {
         const ux = space.originX + (x + 0.5) / space.scale;
@@ -773,12 +1114,8 @@ function lighting(
         const v = [light.x - ux, light.y - uy, light.z - z];
         const len = Math.hypot(v[0], v[1], v[2]) || 1;
         l = v.map((each) => each / len);
-        if (spotAxis) {
-          const minusLS = -(
-            l[0] * spotAxis[0] +
-            l[1] * spotAxis[1] +
-            l[2] * spotAxis[2]
-          );
+        if (axis) {
+          const minusLS = -(l[0] * axis[0] + l[1] * axis[1] + l[2] * axis[2]);
           shade =
             minusLS <= 0 || (coneCos !== null && minusLS < coneCos)
               ? 0
@@ -791,68 +1128,40 @@ function lighting(
         const h = [l[0], l[1], l[2] + 1];
         const hl = Math.hypot(h[0], h[1], h[2]) || 1;
         const nh = (n[0] * h[0] + n[1] * h[1] + n[2] * h[2]) / hl;
-        factor = ks * Math.max(0, nh) ** exponent;
+        factor = constant * Math.max(0, nh) ** exponent;
       } else {
-        factor = kd * Math.max(0, n[0] * l[0] + n[1] * l[1] + n[2] * l[2]);
+        factor =
+          constant * Math.max(0, n[0] * l[0] + n[1] * l[1] + n[2] * l[2]);
       }
       const at = (y * width + x) * 4;
       const r = Math.min(1, factor * lr * shade);
       const g = Math.min(1, factor * lg * shade);
       const b = Math.min(1, factor * lb * shade);
-      if (specular) {
-        // Its alpha the brightest channel; the colors are already over it.
-        const a = Math.max(r, g, b);
-        out[at] = r;
-        out[at + 1] = g;
-        out[at + 2] = b;
-        out[at + 3] = a;
-      } else {
-        out[at] = r;
-        out[at + 1] = g;
-        out[at + 2] = b;
-        out[at + 3] = 1;
-      }
+      out[at] = r;
+      out[at + 1] = g;
+      out[at + 2] = b;
+      // Specular: its alpha the brightest channel, the colors already over it.
+      out[at + 3] = specular ? Math.max(r, g, b) : 1;
     }
   }
   return out;
 }
 
-function turbulence(element: XmlElement, run: Run): Float32Array {
-  const { size, space } = run;
-  const base = numbers(element.attrs.baseFrequency);
-  const settings: TurbulenceSettings = {
-    baseX: Math.max(0, base[0] ?? 0),
-    baseY: Math.max(0, base[1] ?? base[0] ?? 0),
-    octaves: Math.min(
-      10,
-      Math.max(0, Math.round(number(element.attrs.numOctaves, 1))),
-    ),
-    fractal: element.attrs.type === 'fractalNoise',
-    tile:
-      element.attrs.stitchTiles === 'stitch'
-        ? {
-            x: space.originX,
-            y: space.originY,
-            width: size.width / space.scale,
-            height: size.height / space.scale,
-          }
-        : null,
-  };
-  const noise = lattice(Math.round(number(element.attrs.seed)));
-  const out = new Float32Array(size.width * size.height * 4);
+function turbulence(
+  { width, height }: Size,
+  { plan, lattice: noise, space }: Turbulence,
+): Float32Array {
+  const out = new Float32Array(width * height * 4);
   const rgba = [0, 0, 0, 0];
-  for (let y = 0; y < size.height; y++) {
-    for (let x = 0; x < size.width; x++) {
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
       const ux = space.originX + x / space.scale;
       const uy = space.originY + y / space.scale;
       for (let c = 0; c < 4; c++) {
-        const sum = turbulenceAt(noise, c, ux, uy, settings);
-        rgba[c] = Math.min(
-          1,
-          Math.max(0, settings.fractal ? (sum + 1) / 2 : sum),
-        );
+        const sum = turbulenceAt(noise, c, ux, uy, plan);
+        rgba[c] = Math.min(1, Math.max(0, plan.fractal ? (sum + 1) / 2 : sum));
       }
-      const at = (y * size.width + x) * 4;
+      const at = (y * width + x) * 4;
       // In the primitive's own space already: premultiply.
       out[at] = rgba[0] * rgba[3];
       out[at + 1] = rgba[1] * rgba[3];
@@ -864,17 +1173,13 @@ function turbulence(element: XmlElement, run: Run): Float32Array {
 }
 
 function displacement(
-  element: XmlElement,
   from: Float32Array,
   map: Float32Array,
-  run: Run,
+  size: Size,
+  scale: number,
+  xc: number,
+  yc: number,
 ): Float32Array {
-  const { size, space } = run;
-  const scale = number(element.attrs.scale) * space.scale;
-  const channel = (name: string | undefined) =>
-    ({ R: 0, G: 1, B: 2, A: 3 })[name ?? 'A'] ?? 3;
-  const xc = channel(element.attrs.xChannelSelector);
-  const yc = channel(element.attrs.yChannelSelector);
   const out = new Float32Array(from.length);
   const pixel = new Float32Array(4);
   for (let y = 0; y < size.height; y++) {
@@ -892,214 +1197,153 @@ function displacement(
   return out;
 }
 
-/** The filter's primitives run on `source`; the result, in sRGB. */
-function runFilter(
-  filter: XmlElement,
-  source: Image,
-  size: Size,
-  space: Required<FilterSpace>,
-): Image {
-  const run: Run = { size, space, source, results: new Map(), last: null };
-  const filterLinear =
-    (propertyOf(filter, 'color-interpolation-filters') ?? 'linearRGB') ===
-    'linearRGB';
-  for (const element of filter.children) {
-    if (typeof element === 'string' || !element.name.startsWith('fe')) continue;
-    const own = propertyOf(element, 'color-interpolation-filters');
-    const linear =
-      own === undefined || own === 'inherit'
-        ? filterLinear
-        : own === 'linearRGB';
-    const a = element.attrs;
-    const first = () => inSpace(input(run, a.in), linear).data;
-    const second = () => inSpace(input(run, a.in2), linear).data;
-    const px = (value: number) => value * space.scale;
-    let data: Float32Array;
-    switch (element.name) {
-      case 'feGaussianBlur': {
-        const [sx = 0, sy = sx] = numbers(a.stdDeviation);
-        data = first().slice();
-        gaussian(data, size, px(Math.max(0, sx)), px(Math.max(0, sy)));
-        break;
-      }
-      case 'feOffset': {
-        const from = first();
-        data = new Float32Array(from.length);
-        const dx = Math.round(px(number(a.dx)));
-        const dy = Math.round(px(number(a.dy)));
-        for (let y = 0; y < size.height; y++) {
-          const sy = y - dy;
-          if (sy < 0 || sy >= size.height) continue;
-          for (let x = 0; x < size.width; x++) {
-            const sx = x - dx;
-            if (sx < 0 || sx >= size.width) continue;
-            const to = (y * size.width + x) * 4;
-            const at = (sy * size.width + sx) * 4;
-            data[to] = from[at];
-            data[to + 1] = from[at + 1];
-            data[to + 2] = from[at + 2];
-            data[to + 3] = from[at + 3];
-          }
-        }
-        break;
-      }
-      case 'feFlood': {
-        const color = colorOf(
-          propertyOf(element, 'flood-color'),
-          number(propertyOf(element, 'flood-opacity'), 1),
-          linear,
-        );
-        data = new Float32Array(size.width * size.height * 4);
-        for (let i = 0; i < data.length; i += 4) data.set(color, i);
-        break;
-      }
-      case 'feComposite': {
-        const top = first();
-        const under = second();
-        const op = a.operator ?? 'over';
-        const [k1, k2, k3, k4] = ['k1', 'k2', 'k3', 'k4'].map((k) =>
-          number(a[k]),
-        );
-        data = new Float32Array(top.length);
-        for (let i = 0; i < top.length; i += 4) {
-          const at = top[i + 3];
-          const bt = under[i + 3];
-          for (let c = 0; c < 4; c++) {
-            const s = top[i + c];
-            const b = under[i + c];
-            data[i + c] =
-              op === 'in'
-                ? s * bt
-                : op === 'out'
-                  ? s * (1 - bt)
-                  : op === 'atop'
-                    ? s * bt + b * (1 - at)
-                    : op === 'xor'
-                      ? s * (1 - bt) + b * (1 - at)
-                      : op === 'lighter'
-                        ? s + b
-                        : op === 'arithmetic'
-                          ? k1 * s * b + k2 * s + k3 * b + k4
-                          : s + b * (1 - at);
-          }
-        }
-        clampImage(data);
-        break;
-      }
-      case 'feBlend': {
-        const top = first();
-        const under = second();
-        const mode = separableBlend(a.mode);
-        data = new Float32Array(top.length);
-        for (let i = 0; i < top.length; i += 4) {
-          const as = top[i + 3];
-          const ab = under[i + 3];
-          for (let c = 0; c < 3; c++) {
-            const cs = as > 0 ? top[i + c] / as : 0;
-            const cb = ab > 0 ? under[i + c] / ab : 0;
-            data[i + c] =
-              (1 - ab) * top[i + c] +
-              (1 - as) * under[i + c] +
-              as * ab * mode(cb, cs);
-          }
-          data[i + 3] = as + ab - as * ab;
-        }
-        clampImage(data);
-        break;
-      }
-      case 'feMerge': {
-        data = new Float32Array(size.width * size.height * 4);
-        for (const node of element.children) {
-          if (typeof node === 'string' || node.name !== 'feMergeNode') continue;
-          const layer = inSpace(input(run, node.attrs.in), linear).data;
-          for (let i = 0; i < data.length; i += 4) {
-            const keep = 1 - layer[i + 3];
-            for (let c = 0; c < 4; c++)
-              data[i + c] = layer[i + c] + data[i + c] * keep;
-          }
-        }
-        break;
-      }
-      case 'feColorMatrix':
-        data = colorMatrix(element, first());
-        break;
-      case 'feComponentTransfer':
-        data = componentTransfer(element, first());
-        break;
-      case 'feMorphology': {
-        const [rx = 0, ry = rx] = numbers(a.radius);
-        const limit = Math.max(size.width, size.height);
-        data = morphology(
-          first(),
-          size,
-          Math.min(limit, Math.round(px(Math.max(0, rx)))),
-          Math.min(limit, Math.round(px(Math.max(0, ry)))),
-          a.operator === 'dilate',
-        );
-        break;
-      }
-      case 'feConvolveMatrix':
-        data = convolve(element, first(), size, space.scale);
-        break;
-      case 'feTurbulence':
-        data = turbulence(element, run);
-        break;
-      case 'feDisplacementMap':
-        data = displacement(element, first(), second(), run);
-        break;
-      case 'feDiffuseLighting':
-      case 'feSpecularLighting':
-        data = lighting(
-          element,
-          first(),
-          run,
-          linear,
-          element.name === 'feSpecularLighting',
-        );
-        break;
-      case 'feDropShadow': {
-        const from = first();
-        const [sx = 2, sy = sx] = numbers(a.stdDeviation ?? '2');
-        const shadow = new Float32Array(from.length);
-        const color = colorOf(
-          propertyOf(element, 'flood-color'),
-          number(propertyOf(element, 'flood-opacity'), 1),
-          linear,
-        );
-        const dx = Math.round(px(number(a.dx, 2)));
-        const dy = Math.round(px(number(a.dy, 2)));
-        for (let y = 0; y < size.height; y++) {
-          for (let x = 0; x < size.width; x++) {
-            const sxp = x - dx;
-            const syp = y - dy;
-            if (sxp < 0 || syp < 0 || sxp >= size.width || syp >= size.height)
-              continue;
-            const alpha = from[(syp * size.width + sxp) * 4 + 3];
-            const to = (y * size.width + x) * 4;
-            for (let c = 0; c < 4; c++) shadow[to + c] = color[c] * alpha;
-          }
-        }
-        gaussian(shadow, size, px(sx), px(sy));
-        data = new Float32Array(from.length);
-        for (let i = 0; i < data.length; i += 4) {
-          const keep = 1 - from[i + 3];
-          for (let c = 0; c < 4; c++)
-            data[i + c] = from[i + c] + shadow[i + c] * keep;
-        }
-        break;
-      }
-      case 'feTile':
-        data = first().slice();
-        break;
-      default:
-        // feImage and what isn't a primitive: nothing drawn.
-        data = new Float32Array(size.width * size.height * 4);
-    }
-    const made: Image = { data, linear };
-    if (a.result) run.results.set(a.result, made);
-    run.last = made;
+/** Over: each layer's premultiplied color and alpha over what is under it. */
+function overInto(data: Float32Array, layer: Float32Array) {
+  for (let i = 0; i < data.length; i += 4) {
+    const keep = 1 - layer[i + 3];
+    for (let c = 0; c < 4; c++) data[i + c] = layer[i + c] + data[i + c] * keep;
   }
-  return inSpace(run.last ?? source, false);
+}
+
+/** The primitives on the CPU's floats, `size` large. */
+function cpuOps(size: Size): FilterOps<Float32Array> {
+  const pixels = size.width * size.height * 4;
+  /** Each pixel `dx`, `dy` on from where it was, within the picture: where to, where from. */
+  const offsetOf = (
+    dx: number,
+    dy: number,
+    each: (to: number, at: number) => void,
+  ) => {
+    for (let y = 0; y < size.height; y++) {
+      const sy = y - dy;
+      if (sy < 0 || sy >= size.height) continue;
+      for (let x = 0; x < size.width; x++) {
+        const sx = x - dx;
+        if (sx < 0 || sx >= size.width) continue;
+        each((y * size.width + x) * 4, (sy * size.width + sx) * 4);
+      }
+    }
+  };
+  return {
+    inSpace: (data, linear) => inSpace({ data, linear: !linear }, linear).data,
+    alphaOf(source) {
+      const data = new Float32Array(source.length);
+      for (let i = 3; i < data.length; i += 4) data[i] = source[i];
+      return data;
+    },
+    clear: () => new Float32Array(pixels),
+    blur(from, sx, sy) {
+      const data = from.slice();
+      gaussian(data, size, sx, sy);
+      return data;
+    },
+    offset(from, dx, dy) {
+      const data = new Float32Array(from.length);
+      offsetOf(dx, dy, (to, at) => {
+        data[to] = from[at];
+        data[to + 1] = from[at + 1];
+        data[to + 2] = from[at + 2];
+        data[to + 3] = from[at + 3];
+      });
+      return data;
+    },
+    flood(color) {
+      const data = new Float32Array(pixels);
+      for (let i = 0; i < data.length; i += 4) data.set(color, i);
+      return data;
+    },
+    composite(top, under, op, [k1, k2, k3, k4]) {
+      const data = new Float32Array(top.length);
+      for (let i = 0; i < top.length; i += 4) {
+        const at = top[i + 3];
+        const bt = under[i + 3];
+        for (let c = 0; c < 4; c++) {
+          const s = top[i + c];
+          const b = under[i + c];
+          data[i + c] =
+            op === 'in'
+              ? s * bt
+              : op === 'out'
+                ? s * (1 - bt)
+                : op === 'atop'
+                  ? s * bt + b * (1 - at)
+                  : op === 'xor'
+                    ? s * (1 - bt) + b * (1 - at)
+                    : op === 'lighter'
+                      ? s + b
+                      : op === 'arithmetic'
+                        ? k1 * s * b + k2 * s + k3 * b + k4
+                        : s + b * (1 - at);
+        }
+      }
+      return clampImage(data);
+    },
+    blend(top, under, mode) {
+      const formula = SEPARABLE_BLENDS[mode] ?? ((_b: number, s: number) => s);
+      const data = new Float32Array(top.length);
+      for (let i = 0; i < top.length; i += 4) {
+        const as = top[i + 3];
+        const ab = under[i + 3];
+        for (let c = 0; c < 3; c++) {
+          const cs = as > 0 ? top[i + c] / as : 0;
+          const cb = ab > 0 ? under[i + c] / ab : 0;
+          data[i + c] =
+            (1 - ab) * top[i + c] +
+            (1 - as) * under[i + c] +
+            as * ab * formula(cb, cs);
+        }
+        data[i + 3] = as + ab - as * ab;
+      }
+      return clampImage(data);
+    },
+    merge(layers) {
+      const data = new Float32Array(pixels);
+      for (const layer of layers) overInto(data, layer);
+      return data;
+    },
+    colorMatrix(from, m) {
+      const was = new Float32Array(4);
+      return perPixel(from, (rgba) => {
+        was.set(rgba);
+        for (let row = 0; row < 4; row++) {
+          const r = row * 5;
+          rgba[row] =
+            m[r] * was[0] +
+            m[r + 1] * was[1] +
+            m[r + 2] * was[2] +
+            m[r + 3] * was[3] +
+            m[r + 4];
+        }
+      });
+    },
+    transfer: (from, fns) =>
+      perPixel(from, (rgba) => {
+        for (let c = 0; c < 4; c++) rgba[c] = transferAt(fns[c], rgba[c]);
+      }),
+    morphology: (from, rx, ry, dilate) =>
+      morphology(from, size, rx, ry, dilate),
+    convolve: (from, kernel) => convolve(from, size, kernel),
+    turbulence: (noise) => turbulence(size, noise),
+    displacement: (from, map, scale, xc, yc) =>
+      displacement(from, map, size, scale, xc, yc),
+    lighting: (from, light) => lighting(from, size, light),
+    dropShadow(from, { color, dx, dy, sx, sy }) {
+      const shadow = new Float32Array(from.length);
+      offsetOf(dx, dy, (to, at) => {
+        const alpha = from[at + 3];
+        for (let c = 0; c < 4; c++) shadow[to + c] = color[c] * alpha;
+      });
+      gaussian(shadow, size, sx, sy);
+      const data = from.slice();
+      // The picture over its shadow.
+      for (let i = 0; i < data.length; i += 4) {
+        const keep = 1 - from[i + 3];
+        for (let c = 0; c < 4; c++) data[i + c] += shadow[i + c] * keep;
+      }
+      return data;
+    },
+    copy: (from) => from.slice(),
+  };
 }
 
 /** A `<filter>` in `markup` (alone, or the first in an SVG), or its primitives with no filter round them. */
@@ -1131,6 +1375,13 @@ export function readSvgFilter(markup: string): XmlElement | null {
   }
 }
 
+/** A filter's space with its origin filled in. */
+export const filterSpaceOf = (space: FilterSpace): Required<FilterSpace> => ({
+  scale: space.scale,
+  originX: space.originX ?? 0,
+  originY: space.originY ?? 0,
+});
+
 /**
  * `source` (RGBA floats, `width` × `height`, color premultiplied, 0–1 in
  * sRGB) with the SVG filter of `markup` on it, the same way: a new
@@ -1145,16 +1396,14 @@ export function svgFilterFloats(
 ): Float32Array | null {
   const filter = readSvgFilter(markup);
   if (!filter || !(space.scale > 0)) return null;
-  return runFilter(
+  const size = { width, height };
+  return runFilterWith(
     filter,
-    { data: source, linear: false },
-    { width, height },
-    {
-      scale: space.scale,
-      originX: space.originX ?? 0,
-      originY: space.originY ?? 0,
-    },
-  ).data;
+    source,
+    size,
+    filterSpaceOf(space),
+    cpuOps(size),
+  );
 }
 
 /**

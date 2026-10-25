@@ -73,49 +73,54 @@ export function stackTools(deps: Library & RecentWorks): Tool[] {
             `Not allowed: ${action} needs permission to propose changes (Propose or Auto), which this connection does not have.`,
           );
         }
-        const known = (id: string | null) => {
-          const stack = stacks.find((each) => each.id === id);
-          if (!stack) {
-            throw new Error(
-              `There is no stack ${id ?? ''}: "list" lists them.`,
-            );
-          }
-          return stack.id;
-        };
-        let next: PhotoStack[] | null = null;
+        const items =
+          action === 'auto'
+            ? (await deps.recentWorks(context)).map(itemOf)
+            : [];
         let made: string[] = [];
-        switch (action) {
-          case 'stack': {
-            const stacked = stackWorks(stacks, workIds ?? []);
-            if (!stacked) throw new Error('stack takes two workIds or more.');
-            next = stacked.stacks;
-            made = [stacked.id];
-            break;
+        const next = await deps.changeStacks(context, (now) => {
+          const known = (id: string | null) => {
+            const stack = now.find((each) => each.id === id);
+            if (!stack) {
+              throw new Error(
+                `There is no stack ${id ?? ''}: "list" lists them.`,
+              );
+            }
+            return stack.id;
+          };
+          let changed: PhotoStack[] | null = null;
+          switch (action) {
+            case 'stack': {
+              const stacked = stackWorks(now, workIds ?? []);
+              if (!stacked) throw new Error('stack takes two workIds or more.');
+              changed = stacked.stacks;
+              made = [stacked.id];
+              break;
+            }
+            case 'unstack':
+              changed = unstack(now, known(stackId));
+              break;
+            case 'remove':
+              if (!workIds?.length) throw new Error('remove takes workIds.');
+              changed = leaveStacks(now, workIds);
+              break;
+            case 'top':
+              changed = moveToTop(now, workIds?.[0] ?? '');
+              if (!changed) throw new Error('top takes a workId in a stack.');
+              break;
+            case 'expand':
+            case 'collapse':
+              changed = expandStack(now, known(stackId), action === 'expand');
+              break;
+            case 'auto': {
+              const auto = autoStack(now, items, seconds ?? 60);
+              changed = auto.stacks;
+              made = auto.made;
+              break;
+            }
           }
-          case 'unstack':
-            next = unstack(stacks, known(stackId));
-            break;
-          case 'remove':
-            if (!workIds?.length) throw new Error('remove takes workIds.');
-            next = leaveStacks(stacks, workIds);
-            break;
-          case 'top':
-            next = moveToTop(stacks, workIds?.[0] ?? '');
-            if (!next) throw new Error('top takes a workId in a stack.');
-            break;
-          case 'expand':
-          case 'collapse':
-            next = expandStack(stacks, known(stackId), action === 'expand');
-            break;
-          case 'auto': {
-            const items = (await deps.recentWorks(context)).map(itemOf);
-            const auto = autoStack(stacks, items, seconds ?? 60);
-            next = auto.stacks;
-            made = auto.made;
-            break;
-          }
-        }
-        if (next) await deps.saveStacks(context, next);
+          return changed;
+        });
         const out = next ?? stacks;
         return jsonResult({
           stacks: out.map(stackOut),

@@ -26,6 +26,7 @@ export type { FoundPhoto, PhotoRef, PhotoSources } from './photo-sources';
 export { byPath, inPickedFolder } from './photo-sources';
 export type { Settings } from './settings';
 export type { WindowCapture, WindowPicture } from './window-capture';
+export type { Closing, WindowClosing } from './window-closing';
 
 /** Every service a distribution hands the editor. */
 export type Platform = {
@@ -48,4 +49,6 @@ export type Platform = {
   fonts?: import('./local-fonts').LocalFonts;
   /** A picture of the app's window: only an app that owns its window has one. */
   windowCapture?: import('./window-capture').WindowCapture;
+  /** Asks the editor before the window closes: only an app that owns its window. */
+  closing?: import('./window-closing').WindowClosing;
 };
