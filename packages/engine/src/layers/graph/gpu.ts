@@ -1,6 +1,8 @@
-import { opaqueStyle, rgbaOfColor } from '../../render/drawing';
+import type { Size } from '../../core/types';
+import { type Drawing, opaqueStyle, rgbaOfColor } from '../../render/drawing';
 import { drawnPicture } from '../../render/gpu/drawing';
 import type { GpuRenderer } from '../../render/gpu/renderer';
+import type { PropsOf } from '../../schema';
 import { drawMarks, placeTransform } from '../paint-ops';
 import { ensureFont } from '../text/fonts';
 import { wordTop } from '../text/labels';
@@ -26,7 +28,19 @@ export const gpuGraph: GpuRenderer<typeof graph.props> = async (
   input,
   props,
   { device },
-) => {
+) =>
+  drawnPicture(
+    device,
+    input.width,
+    input.height,
+    await graphDrawing(input, props),
+  );
+
+/** What a graph draws on a picture `input` big, said to a sink. */
+export async function graphDrawing(
+  input: Size,
+  props: PropsOf<typeof graph.props>,
+): Promise<Drawing> {
   const values = props as unknown as Record<string, unknown>;
   const box = graphBox(values, input);
   const layout = layoutOf(values, box);
@@ -40,7 +54,7 @@ export const gpuGraph: GpuRenderer<typeof graph.props> = async (
   if (!loaded) await ensureFont(props.font, GRAPH_WEIGHT, text);
   const marks = graphMarks(layout, box, loaded?.words ?? null, props.textColor);
   const place = placeTransform(props.placement, input);
-  return drawnPicture(device, input.width, input.height, (sink, cover) => {
+  return (sink, cover) => {
     drawMarks(sink, cover, marks, place);
     if (loaded) return;
     for (const label of layout.labels) {
@@ -58,5 +72,5 @@ export const gpuGraph: GpuRenderer<typeof graph.props> = async (
       });
       if (drawn) sink.paint(drawn, { type: 'color', rgba: rgbaOfColor(color) });
     }
-  });
-};
+  };
+}

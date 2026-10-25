@@ -1,7 +1,9 @@
 import { IDENTITY_AFFINE } from '../../core/affine';
-import { opaqueStyle, rgbaOfColor } from '../../render/drawing';
+import type { Size } from '../../core/types';
+import { type Drawing, opaqueStyle, rgbaOfColor } from '../../render/drawing';
 import { drawnPicture } from '../../render/gpu/drawing';
 import type { GpuRenderer } from '../../render/gpu/renderer';
+import type { PropsOf } from '../../schema';
 import { drawMarks } from '../paint-ops';
 import { ensureFont } from '../text/fonts';
 import { fontFamilyOf } from '../text/layout';
@@ -25,7 +27,20 @@ export const gpuDimension: GpuRenderer<typeof dimension.props> = async (
   input,
   props,
   { device, scale },
-) => {
+) =>
+  drawnPicture(
+    device,
+    input.width,
+    input.height,
+    await dimensionDrawing(input, props, scale),
+  );
+
+/** What a dimension draws on a picture `image` big at `scale` (a preview's), said to a sink. */
+export async function dimensionDrawing(
+  input: Size,
+  props: PropsOf<typeof dimension.props>,
+  scale: number,
+): Promise<Drawing> {
   const values = props as unknown as Record<string, unknown>;
   const { layout, text, px } = dimensionOf(values, input, scale);
   let loaded: DimensionWords | null = null;
@@ -38,7 +53,7 @@ export const gpuDimension: GpuRenderer<typeof dimension.props> = async (
   const width =
     (props.lineWidth / 100) * Math.max(1, Math.min(input.width, input.height));
   const marks = dimensionMarks(values, layout, width, loaded?.word ?? null);
-  return drawnPicture(device, input.width, input.height, (sink, cover) => {
+  return (sink, cover) => {
     drawMarks(sink, cover, marks, IDENTITY_AFFINE);
     if (loaded || !text.trim()) return;
     const drawn = cover.draw(null, IDENTITY_AFFINE, (ctx) => {
@@ -53,5 +68,5 @@ export const gpuDimension: GpuRenderer<typeof dimension.props> = async (
     if (drawn) {
       sink.paint(drawn, { type: 'color', rgba: rgbaOfColor(props.textColor) });
     }
-  });
-};
+  };
+}
