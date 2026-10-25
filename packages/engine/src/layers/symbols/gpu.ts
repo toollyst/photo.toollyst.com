@@ -1,0 +1,26 @@
+import { drawnPicture } from '../../render/gpu/drawing';
+import type { GpuRenderer } from '../../render/gpu/renderer';
+import { brushArtOf } from '../brushes';
+import { drawMarks, placeTransform } from '../paint-ops';
+import type { symbols } from './spec';
+import { symbolsVector } from './vector';
+
+/*
+ * Worker only. A symbol set on the GPU (`render.ts`): the copies its
+ * vectors draw in the set's box, the symbol's outlines each rasterised as
+ * the canvas draws them and painted in floats, or its picture laid on as
+ * it is (`paint-ops.ts`). An overlay.
+ */
+export const gpuSymbols: GpuRenderer<typeof symbols.props> = async (
+  input,
+  props,
+  { device, art },
+) => {
+  if (!props.brushArt) throw new Error('This symbol set copies no layer.');
+  const found = await brushArtOf(props, art ?? (async () => null));
+  const { marks } = symbolsVector.draw(props, input, undefined, found);
+  const place = placeTransform(props.placement, input);
+  return drawnPicture(device, input.width, input.height, (sink, cover) =>
+    drawMarks(sink, cover, marks, place),
+  );
+};
