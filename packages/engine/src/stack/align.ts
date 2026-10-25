@@ -56,7 +56,8 @@ const sample = (image: Layer, x: number, y: number): number => {
   return top + (bottom - top) * ty;
 };
 
-const apply = (w: Warp, x: number, y: number): [number, number] => [
+/** Where `w` takes the reference's pixel (`x`, `y`) in the moving picture. */
+export const apply = (w: Warp, x: number, y: number): [number, number] => [
   w[0] * x + w[2] * y + w[4],
   w[1] * x + w[3] * y + w[5],
 ];
