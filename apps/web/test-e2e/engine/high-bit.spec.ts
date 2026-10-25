@@ -715,6 +715,14 @@ const LUT_MIX = ([r, g, b]: Rgb): Rgb => [
   0.05 * g + 0.9 * b + 0.02,
 ];
 
+/**
+ * `LUT_MIX` looked up in a .cube: the color held to the table's domain
+ * (0–1) first, as the Cube LUT spec reads one and the engine does (the
+ * chain's color balance leaves a little green below 0).
+ */
+const LOOKED = (color: Rgb): Rgb =>
+  LUT_MIX(color.map((v) => Math.min(1, Math.max(0, v))) as Rgb);
+
 /** `LUT_MIX` as a 33³ .cube, finer than the 17³ the 8-bit engine resamples to. */
 function cubeOf(mix: (color: Rgb) => Rgb, size = 33) {
   const lines = [`LUT_3D_SIZE ${size}`];
@@ -753,7 +761,7 @@ test('a colored 16-bit ramp through a hard chain stays as float64 has it (G1)', 
     perChannel(levelled),
     hued(30, 20),
     balanced([0.3, 0, -0.2]),
-    LUT_MIX,
+    LOOKED,
     mapped([0x20, 0x20, 0x60], [0xf0, 0xc0, 0x40]),
   ];
   const meant = Array.from({ length: WIDTH }, (_, x) =>
