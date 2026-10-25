@@ -142,8 +142,8 @@ export const site: Messages = {
   'Is the app free?': '앱은 무료인가요?',
   'What does the AI see when I connect it?':
     'AI를 연결하면 무엇을 보게 되나요?',
-  'Only what it asks for, when it asks: what is said about your photos (their names, layers and settings, camera details and where they were taken), and a picture of a photo when it asks to see it or for its file, up to the whole file. That goes to the AI and its provider. Nothing else leaves your computer.':
-    'AI가 요청할 때 요청한 것만 봅니다. 사진에 대한 정보(이름, 레이어와 설정, 카메라 정보, 찍은 곳)와, 보겠다거나 파일을 달라고 요청했을 때의 사진 이미지(원본 파일까지)입니다. 이것은 AI와 그 제공업체로 전송됩니다. 그 밖의 것은 내 컴퓨터를 떠나지 않습니다.',
+  'Only what it asks for, when it asks: what is said about your photos (their names, layers and settings, camera details and where they were taken), and a picture of a photo when it asks to see it or for its file, up to the whole file. That goes to the AI and its provider. Nothing else leaves your computer. You can keep where they were taken from it in Settings › AI.':
+    'AI가 요청할 때 요청한 것만 봅니다. 사진에 대한 정보(이름, 레이어와 설정, 카메라 정보, 찍은 곳)와, 보겠다거나 파일을 달라고 요청했을 때의 사진 이미지(원본 파일까지)입니다. 이것은 AI와 그 제공업체로 전송됩니다. 그 밖의 것은 내 컴퓨터를 떠나지 않습니다. 찍은 곳은 설정 › AI에서 AI에게 알리지 않도록 할 수 있습니다.',
   'Which AI apps can connect?': '어떤 AI 앱을 연결할 수 있나요?',
   'Yes. The app is for Mac and Windows.': '네. 앱은 Mac과 Windows용입니다.',
   '{name} for Mac and Windows': 'Mac·Windows용 {name}',
