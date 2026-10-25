@@ -104,6 +104,27 @@ describe('a deep Photoshop file’s pixels', () => {
     expect([...written[1].data]).toEqual([1, 1, 1, 1, 1, 1, 0, 1]);
   });
 
+  it('leaves a deep file’s bytes as they are, which the library turns round where it reads', async () => {
+    // ag-psd swaps a 16-bit file's samples in the buffer it is given.
+    const reader = {
+      readPsd: (buffer: ArrayBuffer) => {
+        new Uint8Array(buffer).reverse();
+        return psd;
+      },
+    } as unknown as AgPsd;
+    const picture = {
+      width: 2,
+      height: 1,
+      data: new Float32Array([0.2, 0.4, 0.6, 1, 0.8, 0.1, 0.3, 1]),
+    };
+    for (const depth of [16, 32] as const) {
+      const bytes = await encodePsd(picture, { depth });
+      const given = bytes.slice().buffer;
+      readPsdFile(reader, given, { skipLinkedFilesData: true });
+      expect(new Uint8Array(given)).toEqual(bytes);
+    }
+  });
+
   it('is read without the picture the library reads at 8 bits only', async () => {
     const asked: Record<string, unknown>[] = [];
     const reader = {

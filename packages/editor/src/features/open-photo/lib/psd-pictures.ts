@@ -34,6 +34,9 @@ import { decodedToPng } from './decoded-file';
  * The file read by the library (`readPsd`), without the picture of every
  * layer drawn together when it is deeper than 8 bits: the library reads
  * that picture at 8 bits only, and the engine reads it (`decodePicture`).
+ * A deep file's samples the library turns round in the bytes it is given
+ * (big-endian to the machine's, raw channels and a flat file's picture),
+ * so it reads a copy: the engine and the planes read the file as it is.
  */
 export function readPsdFile(
   library: AgPsd,
@@ -44,7 +47,7 @@ export function readPsdFile(
   >,
 ): PsdFile {
   const deep = (psdDepth(new Uint8Array(bytes)) ?? 8) > 8;
-  return library.readPsd(bytes, {
+  return library.readPsd(deep ? bytes.slice(0) : bytes, {
     ...options,
     useImageData: true,
     skipThumbnail: true,
