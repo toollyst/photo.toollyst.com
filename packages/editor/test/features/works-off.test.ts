@@ -127,4 +127,28 @@ describe('turning Recent off', () => {
       [...made.files.keys()].filter((name) => name.startsWith('library/')),
     ).toEqual([]);
   });
+
+  it('leaves no library file when a change was being saved as it went off (RT-174)', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const write = made.store.write;
+    made.store.write = async (path, data) => {
+      if (path === 'library/collections.json') await held;
+      return write?.(path, data);
+    };
+    const change = work.changeKeptCollections((now) => [
+      ...now,
+      { id: 'c', name: 'Trip', works: [] },
+    ]);
+    // The change is past its check and saving when Recent goes off.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const off = setWorksKept(false);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    release();
+    await Promise.all([change, off]);
+    expect([...made.files.keys()]).toEqual([]);
+    expect(await work.loadCollections()).toEqual([]);
+  });
 });
