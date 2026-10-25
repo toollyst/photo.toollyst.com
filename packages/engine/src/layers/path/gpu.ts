@@ -1,9 +1,10 @@
 import type { Size } from '../../core/types';
 import type { Drawing } from '../../render/drawing';
+import { assetBitmaps } from '../../render/gpu/asset-pictures';
 import { drawnPicture } from '../../render/gpu/drawing';
-import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
+import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { PropsOf } from '../../schema';
-import { brushArtOf } from '../brushes';
+import { type ArtSources, brushArtOf } from '../brushes';
 import { drawMarks, placeTransform } from '../paint-ops';
 import { sayIfFreeformSlow } from '../radial-fill';
 import type { path } from './spec';
@@ -18,9 +19,9 @@ import { pathVector } from './vector';
 export async function pathDrawing(
   image: Size,
   props: PropsOf<typeof path.props>,
-  { art, asset }: Pick<GpuContext, 'art' | 'asset'>,
+  { art, picture }: ArtSources,
 ): Promise<Drawing> {
-  const found = await brushArtOf(props, art ?? (async () => null), asset);
+  const found = await brushArtOf(props, art ?? (async () => null), picture);
   const { marks } = pathVector.draw(props, image, undefined, found);
   const place = placeTransform(props.placement, image);
   return (sink, cover) => drawMarks(sink, cover, marks, place);
@@ -32,10 +33,19 @@ export const gpuPath: GpuRenderer<typeof path.props> = async (
   context,
 ) => {
   sayIfFreeformSlow(props, context.status, input.width * input.height);
-  return drawnPicture(
-    context.device,
-    input.width,
-    input.height,
-    await pathDrawing(input, props, context),
-  );
+  // A pattern fill's picture as the canvas draws it, in 8 bits.
+  const pictures = assetBitmaps(context.device, context.asset);
+  try {
+    return drawnPicture(
+      context.device,
+      input.width,
+      input.height,
+      await pathDrawing(input, props, {
+        art: context.art,
+        picture: pictures.picture,
+      }),
+    );
+  } finally {
+    pictures.close();
+  }
 };

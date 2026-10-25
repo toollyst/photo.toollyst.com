@@ -1,7 +1,6 @@
 import { placementBox } from '../../core/geometry';
 import { isDistorted } from '../../core/placement';
 import { windowOf } from '../../render/gpu/gather';
-import { closePicture, pictureOfBitmap } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { placedPicture } from '../../render/gpu/resample';
 import type { bitmap } from './spec';
@@ -24,26 +23,22 @@ export const gpuBitmap: GpuRenderer<typeof bitmap.props> = async (
   if (!props.asset) throw new Error('This layer has no pixels.');
   const pixels = asset ? await asset(props.asset) : null;
   if (!pixels) throw new Error('This layer’s pixels are missing.');
+  // The asset's picture is kept by whoever gave it: only read here.
   const { placement } = props;
-  const picture = pictureOfBitmap(device, pixels);
-  try {
-    const box = placementBox(placement, input);
-    if (
-      !isDistorted(placement) &&
-      box.angle === 0 &&
-      !placement.flipX &&
-      !placement.flipY &&
-      !placement.skewX &&
-      !placement.skewY &&
-      Math.abs(box.width - pixels.width) < SAME &&
-      Math.abs(box.height - pixels.height) < SAME
-    ) {
-      const left = Math.round(box.cx - box.width / 2);
-      const top = Math.round(box.cy - box.height / 2);
-      return windowOf(device, picture, -left, -top, input.width, input.height);
-    }
-    return placedPicture(device, picture, placement, input);
-  } finally {
-    closePicture(device, picture);
+  const box = placementBox(placement, input);
+  if (
+    !isDistorted(placement) &&
+    box.angle === 0 &&
+    !placement.flipX &&
+    !placement.flipY &&
+    !placement.skewX &&
+    !placement.skewY &&
+    Math.abs(box.width - pixels.width) < SAME &&
+    Math.abs(box.height - pixels.height) < SAME
+  ) {
+    const left = Math.round(box.cx - box.width / 2);
+    const top = Math.round(box.cy - box.height / 2);
+    return windowOf(device, pixels, -left, -top, input.width, input.height);
   }
+  return placedPicture(device, pixels, placement, input);
 };

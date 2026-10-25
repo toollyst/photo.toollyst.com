@@ -15,15 +15,16 @@ import type { decontaminate } from './spec';
 export const gpuDecontaminate: GpuRenderer<typeof decontaminate.props> = async (
   input,
   props,
-  { device, status, asset },
+  context,
 ) => {
   if (props.amount <= 0) return input;
+  const { device } = context;
   const mask = await layerMaskOf(
     device,
     props as unknown as MaskValues,
     input,
-    status,
-    asset,
+    context.status,
+    context,
   );
   if (!mask) return input;
   const out = decontaminatedPicture(device, input, mask, props.amount);

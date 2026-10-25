@@ -459,6 +459,7 @@ function picturesOf(device: GPUDevice, width: number, height: number) {
     }
   };
   const contextOf = (under: Picture | null, scale: number): GpuContext => ({
+    ...NO_SETTINGS,
     device,
     scale,
     status: () => {},

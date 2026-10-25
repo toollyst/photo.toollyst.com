@@ -49,6 +49,7 @@ import type { GpuContext } from './gpu/renderer';
 import { closeTiled, floatsOfTiled } from './gpu/tiles';
 import { keepMemoryBudget, memoryBudget } from './memory-budget';
 import { keepScratch, type Scratch, scratchNow } from './scratch';
+import { NO_SETTINGS } from './state';
 
 /*
  * Worker only. The layers that merge shots (Merge photos, Panorama;
@@ -318,6 +319,7 @@ const contextOf = (
   other: Picture,
   scale: number,
 ): GpuContext => ({
+  ...NO_SETTINGS,
   device,
   scale,
   status: () => {},

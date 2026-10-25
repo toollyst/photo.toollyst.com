@@ -91,6 +91,7 @@ import { blendOver } from './blend';
 import { blurCanvas } from './blur';
 import { createCanvas } from './canvas';
 import { exactBlur, exactFaded, exactShrunk } from './exact';
+import { assetPictures } from './gpu/asset-pictures';
 import { blendPictures } from './gpu/blend';
 import { blurPicture, premultiplied } from './gpu/blur';
 import { decontaminatedPicture } from './gpu/decontaminate';
@@ -242,7 +243,7 @@ export function gpuLayer(kind: string, given = benchProps(kind)) {
             props as unknown as MaskValues,
             input,
             context.status,
-            context.asset,
+            context,
           )
         : null;
     if (mask && Number(props.maskDecontaminate) > 0) {
@@ -276,13 +277,14 @@ export const gpuContext = (
   other: Picture | null = null,
   scale = 1,
 ): GpuContext => ({
+  ...NO_SETTINGS,
   device,
   scale,
   status: () => {},
   photo: (id) => (id === OTHER_PHOTO ? other : null),
   under: null,
   // The assets the worker holds, as `canvasStep`'s.
-  asset: assetPixels,
+  asset: assetPictures(device),
 });
 
 /** The other photo for a picture `width` × `height`, on the GPU and as floats. */

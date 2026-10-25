@@ -31,8 +31,9 @@ import type { patch } from './spec';
 export const gpuPatch: GpuRenderer<typeof patch.props> = async (
   input,
   props,
-  { device, under, status, asset },
+  context,
 ) => {
+  const { device, under, status } = context;
   const { width, height } = input;
   const retouch = new GpuRetouch(device, input, props.sample, under);
   const mask = await layerMaskOf(
@@ -40,7 +41,7 @@ export const gpuPatch: GpuRenderer<typeof patch.props> = async (
     props as unknown as MaskValues,
     input,
     status,
-    asset,
+    context,
   );
   if (!mask) return retouch.painted;
   const area = await maskAlphaOf(device, mask);

@@ -16,6 +16,7 @@ import {
   type Picture,
   pictureOfBitmap,
 } from './picture';
+import type { GpuContext } from './renderer';
 import { stretchedPicture } from './resample';
 
 /*
@@ -33,10 +34,19 @@ export type GpuMaskSources = {
   clip(id: string): Promise<Picture | null>;
   /** A pixel mask's asset: kept by whoever gave it. */
   asset(id: string): Promise<Picture | null>;
-  /** What a subject, an area or a brush's auto mask looks at, in 8 bits, when it is not the input. */
-  seen?: ImageBitmap;
-  /** What the layer drew alone, in 8 bits: what a brush's auto mask compares, and a live area's shapes sampled from the layer (`self`) look at. */
-  own?: ImageBitmap;
+  /**
+   * What a subject, an area or a brush's auto mask looks at, when it is not
+   * the input: read in 8 bits only when a shape looks at its pixels, and
+   * let go with the mask (as the input is, `modelViewOf`). Kept by whoever
+   * gave it.
+   */
+  seen?: Picture;
+  /**
+   * What the layer drew alone: what a brush's auto mask compares, and a
+   * live area's shapes sampled from the layer (`self`) look at; read in 8
+   * bits only for those, and let go with the mask. Kept by whoever gave it.
+   */
+  own?: Picture;
   /** The masked layer's step id (`MaskSources.self`). */
   self?: string;
 };
@@ -115,6 +125,16 @@ function then(device: GPUDevice, picture: Picture, pass: PixelPass): Picture {
   return out;
 }
 
+/**
+ * Whether a mask's shapes compare what the layer drew (`own`): a brush's
+ * auto mask, a live area (its shapes sampled from the layer).
+ */
+function looksAtOwn(values: MaskValues): boolean {
+  if (values.mask === 'area') return true;
+  if (values.mask !== 'brush') return false;
+  return values.maskStrokes.some((stroke) => stroke.autoMask !== undefined);
+}
+
 const sameSize = (a: Picture, b: Picture) =>
   a.width === b.width && a.height === b.height;
 
@@ -163,15 +183,22 @@ async function shapeOf(
         : stretchedPicture(device, pixels, input);
     }
     default: {
-      // The input in 8 bits, read only if a shape looks at its pixels (an
-      // area, a brush's auto mask) and let go with this mask (RT-155).
+      // What the shapes look at (the input, or `seen`) in 8 bits, read only
+      // if a shape looks at its pixels (an area, a brush's auto mask) and
+      // let go with this mask (RT-155); so is what the layer drew (`own`),
+      // read only for a shape that compares it.
+      const looked = sources.seen ?? input;
       let view: Promise<ImageBitmap> | undefined;
+      const own =
+        sources.own && looksAtOwn(values)
+          ? modelViewOf(device, sources.own)
+          : undefined;
       try {
         const canvas = await maskShape(
           values,
           input,
           () => {
-            view ??= modelViewOf(device, input);
+            view ??= modelViewOf(device, looked);
             return view;
           },
           status,
@@ -188,21 +215,20 @@ async function shapeOf(
               }
             },
             asset: async () => null,
-            seen: sources.seen,
-            own: sources.own,
+            own: own && (await own),
             self: sources.self,
             // The subject's answer is kept by the picture: nothing read.
-            subject: sources.seen
-              ? undefined
-              : () => subjectMaskOf(device, input, status),
+            subject: () => subjectMaskOf(device, looked, status),
           },
         );
         return canvas ? pictureOfBitmap(device, canvas) : null;
       } finally {
-        view?.then(
-          (bitmap) => bitmap.close(),
-          () => {},
-        );
+        for (const read of [view, own]) {
+          read?.then(
+            (bitmap) => bitmap.close(),
+            () => {},
+          );
+        }
       }
     }
   }
@@ -236,31 +262,22 @@ export async function gpuMaskOf(
 
 /**
  * The mask of a layer that reads its own (an area to patch or fill, an
- * edge to clean: `layerMaskOf` as the 8-bit renderers ask `maskOf`), a
- * pixel mask's asset from the worker's (`asset`, an 8-bit bitmap); no
- * clipping layer. Null when the layer shows everywhere.
+ * edge to clean: `layerMaskOf` as the 8-bit renderers ask `maskOf`): a
+ * pixel mask's asset and the layer a clipping mask clips by from the
+ * renderer's context (`asset`, `layer`; none found when left out). Null
+ * when the layer shows everywhere.
  */
 export async function layerMaskOf(
   device: GPUDevice,
   values: MaskValues,
   input: Picture,
   status: RenderContext['status'],
-  asset?: (id: string) => Promise<ImageBitmap | null>,
+  { asset, layer }: Pick<GpuContext, 'asset' | 'layer'> = {},
 ): Promise<Picture | null> {
-  const assets: Picture[] = [];
-  try {
-    return await gpuMaskOf(device, values, input, status, {
-      clip: async () => null,
-      asset: async (id) => {
-        const bitmap = asset ? await asset(id) : null;
-        const picture = bitmap && pictureOfBitmap(device, bitmap);
-        if (picture) assets.push(picture);
-        return picture;
-      },
-    });
-  } finally {
-    for (const picture of assets) closePicture(device, picture);
-  }
+  return gpuMaskOf(device, values, input, status, {
+    clip: async (id) => (layer ? layer(id) : null),
+    asset: async (id) => (asset ? asset(id) : null),
+  });
 }
 
 /** A mask's alpha (0–255, unrounded) over the whole picture, read only where it is drawn. */

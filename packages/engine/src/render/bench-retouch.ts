@@ -43,6 +43,7 @@ import { closePicture, floatsOf } from './gpu/picture';
 import type { GpuContext } from './gpu/renderer';
 import type { MaskValues } from './mask';
 import { alphaOf, moved, strokeCoverage } from './retouch';
+import { NO_SETTINGS } from './state';
 
 /*
  * Worker only. The retouching layers that copy (the clone stamp, the
@@ -405,6 +406,7 @@ function picturesOf(device: GPUDevice, width: number, height: number) {
     bitmaps.under.close();
   };
   const contextOf = (entry: Case, scale: number): GpuContext => ({
+    ...NO_SETTINGS,
     device,
     scale,
     status: () => {},

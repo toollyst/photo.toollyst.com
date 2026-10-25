@@ -8,6 +8,7 @@ import { setAsset } from '../../src/render/assets';
 import { setMemoryBudget, trim } from '../../src/render/cache';
 import { BUFFER } from '../../src/render/gpu/flags';
 import type { Picture } from '../../src/render/gpu/picture';
+import { NO_SETTINGS } from '../../src/render/state';
 
 /*
  * A LUT's table goes up to the GPU once and is used again (the user,
@@ -93,6 +94,7 @@ function kept(table: LutTable) {
 
 const run = (device: GPUDevice, asset: string) =>
   gpuLut(input, { lut: { name: 'Look', asset } } as never, {
+    ...NO_SETTINGS,
     device,
     scale: 1,
     status() {},

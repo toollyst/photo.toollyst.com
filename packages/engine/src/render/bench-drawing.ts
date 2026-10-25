@@ -2,6 +2,7 @@ import { encodeTip } from '../core/brush-tip';
 import { isDistorted, pictureMap } from '../core/placement';
 import type { Size, Stroke } from '../core/types';
 import { getLayerSpec } from '../layers';
+import type { ArtSources } from '../layers/brushes';
 import { layerSchema } from '../layers/define';
 import { boxCover, fittedMap } from '../layers/image/gpu';
 import { painting } from '../layers/paint/gpu';
@@ -25,7 +26,6 @@ import { ExactDrawing } from './drawing-exact';
 import { exactMapped } from './exact';
 import { gpuDevice } from './gpu/device';
 import { closePicture, floatsOf, pictureOfBitmap } from './gpu/picture';
-import type { GpuContext } from './gpu/renderer';
 import { meshOf } from './gpu/resample';
 import { over } from './style-exact';
 
@@ -313,7 +313,7 @@ const DRAWINGS: Record<
   (
     image: Size,
     props: never,
-    context: Pick<GpuContext, 'art' | 'asset'>,
+    context: ArtSources,
     under: () => Promise<Float32Array>,
   ) => Promise<Drawn>
 > = {
@@ -799,7 +799,7 @@ export async function parityDrawing(
       const drawing = await draw(
         size,
         props as never,
-        { asset: assetPixels },
+        { picture: assetPixels },
         async () => source,
       );
       const sink = new ExactDrawing(width, height);

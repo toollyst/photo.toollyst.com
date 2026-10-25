@@ -32,7 +32,6 @@ import { inpaint as fill } from '../retouch/patch-match';
 import type { LevelPixels } from '../retouch/pixels';
 import { smoothSkin } from '../retouch/skin';
 import { dilate } from '../retouch/spot';
-import { assetPixels } from './assets';
 import { brightPicture } from './bench-bright';
 import {
   type CompositeLayers,
@@ -49,6 +48,7 @@ import {
 } from './bench-pictures';
 import { LevelCanvas } from './bench-retouch';
 import { exactBlur, exactDecontaminated } from './exact';
+import { assetPictures } from './gpu/asset-pictures';
 import { rgbaOf } from './gpu/color';
 import { gpuDevice } from './gpu/device';
 import { layerMaskOf, maskAlphaOf } from './gpu/mask';
@@ -63,6 +63,7 @@ import {
 import type { GpuContext } from './gpu/renderer';
 import { displacePixels } from './liquify';
 import type { MaskValues } from './mask';
+import { NO_SETTINGS } from './state';
 
 /*
  * Worker only. The layers that use the device's models (cutout, center
@@ -532,7 +533,7 @@ async function maskFloats(props: Props, from: From) {
     props as unknown as MaskValues,
     input,
     () => {},
-    assetPixels,
+    { asset: assetPictures(device) },
   );
   if (!mask) return null;
   const alpha = await maskAlphaOf(device, mask);
@@ -668,12 +669,13 @@ async function picturesOf(device: GPUDevice, width: number, height: number) {
     bitmaps.subject.close();
   };
   const contextOf = (scale: number): GpuContext => ({
+    ...NO_SETTINGS,
     device,
     scale,
     status: () => {},
     photo: () => null,
     under: null,
-    asset: assetPixels,
+    asset: assetPictures(device),
   });
   return { bitmaps, pictures, close, contextOf };
 }

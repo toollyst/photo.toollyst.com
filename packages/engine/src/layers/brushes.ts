@@ -95,6 +95,16 @@ export type BrushArt = {
 /** The layer by that id as a brush draws it; null when there is none. */
 export type BrushArtLookup = (id: string) => BrushArt | null;
 
+/**
+ * Where a drawing layer's artwork comes from (`brushArtOf`): the layers its
+ * brushes draw, by id, and a pattern fill's picture, by asset id; nothing is
+ * found for what is left out.
+ */
+export type ArtSources = {
+  art?: (id: string) => Promise<BrushArt | null>;
+  picture?: (assetId: string) => Promise<ImageBitmap | null>;
+};
+
 const BRUSH_LABELS: Record<PathBrush, string> = {
   none: 'None',
   calligraphic: 'Calligraphic',

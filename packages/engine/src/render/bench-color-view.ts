@@ -13,6 +13,7 @@ import { gpuLut } from '../layers/lut/gpu';
 import { setAsset } from './assets';
 import { gpuDevice } from './gpu/device';
 import { closePicture, floatsOf, pictureOfFloats } from './gpu/picture';
+import { NO_SETTINGS } from './state';
 
 /*
  * Worker only. The proof and the gamut warning on the GPU (the LUT layer's
@@ -91,6 +92,7 @@ export async function parityColorView(
   const device = await gpuDevice();
   const count = width * height;
   const context = {
+    ...NO_SETTINGS,
     device,
     scale: 1,
     status() {},
