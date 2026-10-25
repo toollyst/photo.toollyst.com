@@ -70,3 +70,34 @@ export function retargetPhotos(
   });
   return changed ? { ...document, steps } : document;
 }
+
+/**
+ * `value` (a document, its snapshots) naming the assets `to` names in place
+ * of those it names, wherever it holds them (a layer's pixels, a font file,
+ * a selection's, a style's picture). An asset's id is a random UUID, so a
+ * string equal to one is that asset. The same value when none changes.
+ */
+export function retargetAssets<T>(
+  value: T,
+  to: Readonly<Record<string, string>>,
+): T {
+  const walk = (each: unknown): unknown => {
+    if (typeof each === 'string')
+      return Object.hasOwn(to, each) ? to[each] : each;
+    if (Array.isArray(each)) {
+      const next = each.map(walk);
+      return next.some((item, i) => item !== each[i]) ? next : each;
+    }
+    if (each && typeof each === 'object' && !(each instanceof Blob)) {
+      let changed = false;
+      const next: Record<string, unknown> = {};
+      for (const [key, item] of Object.entries(each)) {
+        next[key] = walk(item);
+        if (next[key] !== item) changed = true;
+      }
+      return changed ? next : each;
+    }
+    return each;
+  };
+  return walk(value) as T;
+}
