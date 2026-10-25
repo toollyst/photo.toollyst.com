@@ -149,6 +149,45 @@ describe('Deflate on the file workers', () => {
     expect([...flat.data.subarray(0, 4)]).toEqual([200, 200, 200, 200]);
   });
 
+  it('refuses a TIFF strip that inflates past what it holds (RT-151)', async () => {
+    // A small Deflate TIFF whose one strip is swapped for a few KB that
+    // inflate to a megabyte: a deflate bomb.
+    const file = await encodeDeepTiff(floatPicture(2, 2), { bits: 16 });
+    const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
+    const little = view.getUint16(0) === 0x4949;
+    const ifd = view.getUint32(4, little);
+    const bomb = await deflate(new Uint8Array(1 << 20));
+    const crafted = new Uint8Array(file.length + bomb.length);
+    crafted.set(file);
+    crafted.set(bomb, file.length);
+    const out = new DataView(crafted.buffer);
+    for (let k = 0; k < view.getUint16(ifd, little); k++) {
+      const at = ifd + 2 + k * 12;
+      const tag = view.getUint16(at, little);
+      if (view.getUint32(at + 4, little) !== 1) continue;
+      const put = (value: number) =>
+        view.getUint16(at + 2, little) === 3
+          ? out.setUint16(at + 8, value, little)
+          : out.setUint32(at + 8, value, little);
+      if (tag === 273) put(file.length);
+      if (tag === 279) put(bomb.length);
+    }
+    // The codec asks for each strip no more than it holds.
+    const asked: (number | undefined)[] = [];
+    await decodeTiff(crafted, async (_bytes, most) => {
+      asked.push(most);
+      return new Uint8Array(most ?? 0);
+    });
+    expect(asked).toEqual([2 * 2 * 4 * 2]);
+    const plain = await encodeDeepTiff(floatPicture(2, 2), { bits: 16 });
+    noStreamsHere();
+    await expect(tiffBytesOf(new Blob([crafted as BlobPart]))).rejects.toThrow(
+      /past its size/,
+    );
+    // The threads are fine after it.
+    expect((await tiffBytesOf(new Blob([plain as BlobPart]))).width).toBe(2);
+  });
+
   it('makes a palette PNG and a CMYK PDF byte for byte as this thread did', async () => {
     const [width, height] = [320, 240];
     const data = new Uint8ClampedArray(width * height * 4);
