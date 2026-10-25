@@ -1,3 +1,4 @@
+import type { BrushArt } from '../../layers/brushes';
 import type { PropSchema, PropsOf } from '../../schema';
 import type { Picture } from './picture';
 
@@ -26,6 +27,11 @@ export type GpuContext = {
   under: Picture | null;
   /** Pixels kept apart from the steps (an asset), decoded (`RenderContext.asset`). */
   asset?: (assetId: string) => Promise<ImageBitmap | null>;
+  /**
+   * Another layer of this photo as a brush or a pattern draws it, or null
+   * (`RenderContext.art`); nothing is found when left out.
+   */
+  art?: (id: string) => Promise<BrushArt | null>;
 };
 
 export type GpuRenderer<S extends PropSchema> = (

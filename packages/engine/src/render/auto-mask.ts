@@ -32,18 +32,12 @@ export function lazyPixels(
 const inPixels = (stroke: Stroke, width: number, height: number) =>
   stroke.points.map((n, i) => n * (i % 2 ? height : width));
 
-/**
- * A plain stroke (a line, as `paintStrokes` draws it) laid on `context`
- * only where `picture` is like the color under it; an erasing one takes
- * away only there.
- */
-export function paintAutoStroke(
-  context: OffscreenCanvasRenderingContext2D,
+/** The part of the picture a plain stroke with an auto mask covers, and how far it reaches round its points; null when none. */
+export function autoStrokeBox(
   stroke: Stroke,
   width: number,
   height: number,
-  picture: Pixels,
-) {
+): { box: PixelBox; reach: number } | null {
   const size = (stroke.size / 100) * Math.min(width, height);
   const reach = Math.ceil((size / 2) * (1 + (stroke.soft ?? 0) / 100) + 2);
   const points = inPixels(stroke, width, height);
@@ -57,15 +51,31 @@ export function paintAutoStroke(
     width: Math.min(width, Math.ceil(Math.max(...xs) + reach)) - x,
     height: Math.min(height, Math.ceil(Math.max(...ys) + reach)) - y,
   };
-  if (box.width <= 0 || box.height <= 0) return;
-  const [canvas, own] = createCanvas(box.width, box.height);
-  own.translate(-box.x, -box.y);
-  paintStrokes(own, [{ ...stroke, erase: false }], width, height);
+  if (box.width <= 0 || box.height <= 0) return null;
+  return { box, reach };
+}
+
+/**
+ * A plain stroke with an auto mask drawn on `own` (its corner the box's,
+ * drawing in the picture's pixels), as `paintStrokes` draws it, in
+ * `color` (its own by default), then kept only where `picture` is like
+ * the color under it.
+ */
+export function drawAutoStroke(
+  own: OffscreenCanvasRenderingContext2D,
+  { box, reach }: { box: PixelBox; reach: number },
+  stroke: Stroke,
+  width: number,
+  height: number,
+  picture: Pixels,
+  color = stroke.color,
+) {
+  paintStrokes(own, [{ ...stroke, erase: false, color }], width, height);
   const image = own.getImageData(0, 0, box.width, box.height);
   const weights = autoMaskWeights(
     picture,
     box,
-    points,
+    inPixels(stroke, width, height),
     reach,
     stroke.autoMask,
     stroke.sampleOnce,
@@ -73,6 +83,26 @@ export function paintAutoStroke(
   );
   for (let k = 0; k < weights.length; k++) image.data[k * 4 + 3] *= weights[k];
   own.putImageData(image, 0, 0);
+}
+
+/**
+ * A plain stroke (a line, as `paintStrokes` draws it) laid on `context`
+ * only where `picture` is like the color under it; an erasing one takes
+ * away only there.
+ */
+export function paintAutoStroke(
+  context: OffscreenCanvasRenderingContext2D,
+  stroke: Stroke,
+  width: number,
+  height: number,
+  picture: Pixels,
+) {
+  const part = autoStrokeBox(stroke, width, height);
+  if (!part) return;
+  const { box } = part;
+  const [canvas, own] = createCanvas(box.width, box.height);
+  own.translate(-box.x, -box.y);
+  drawAutoStroke(own, part, stroke, width, height, picture);
   context.globalCompositeOperation = stroke.erase
     ? 'destination-out'
     : 'source-over';

@@ -3,6 +3,7 @@ import type { PropSchema } from '../schema';
 import type { LayerKind } from '.';
 import { gpuAdjust } from './adjust/gpu';
 import { gpuBalance } from './balance/gpu';
+import { gpuBitmap } from './bitmap/gpu';
 import { gpuBlackWhite } from './black-white/gpu';
 import { gpuBlur } from './blur/gpu';
 import { gpuBorder } from './border/gpu';
@@ -36,6 +37,7 @@ import { gpuHalftone } from './halftone/gpu';
 import { gpuHdrToning } from './hdr-toning/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuHue } from './hue/gpu';
+import { gpuImage } from './image/gpu';
 import { gpuLensCorrection } from './lens-correction/gpu';
 import { gpuLensFlare } from './lens-flare/gpu';
 import { gpuLevels } from './levels/gpu';
@@ -49,6 +51,8 @@ import { gpuMixer } from './mixer/gpu';
 import { gpuNoiseReduction } from './noise-reduction/gpu';
 import { gpuNtsc } from './ntsc/gpu';
 import { gpuOffset } from './offset/gpu';
+import { gpuPaint } from './paint/gpu';
+import { gpuPath } from './path/gpu';
 import { gpuPattern } from './pattern/gpu';
 import { gpuPerspectiveCrop } from './perspective-crop/gpu';
 import { gpuPerspectiveWarp } from './perspective-warp/gpu';
@@ -61,11 +65,13 @@ import { gpuPuppet } from './puppet/gpu';
 import { gpuRedEye } from './red-eye/gpu';
 import { gpuResize } from './resize/gpu';
 import { gpuSelectiveColor } from './selective-color/gpu';
+import { gpuShape } from './shape/gpu';
 import { gpuSharpen } from './sharpen/gpu';
 import { gpuShear } from './shear/gpu';
 import { gpuSketch } from './sketch/gpu';
 import { gpuStylize } from './stylize/gpu';
 import { gpuSvgFilter } from './svg-filter/gpu';
+import { gpuText } from './text/gpu';
 import { gpuThreshold } from './threshold/gpu';
 import { gpuTone } from './tone/gpu';
 import { gpuTransform } from './transform/gpu';
@@ -82,6 +88,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
   {
     adjust: gpuAdjust as GpuRenderer<PropSchema>,
     balance: gpuBalance as GpuRenderer<PropSchema>,
+    bitmap: gpuBitmap as GpuRenderer<PropSchema>,
     'black-white': gpuBlackWhite as GpuRenderer<PropSchema>,
     blur: gpuBlur as GpuRenderer<PropSchema>,
     border: gpuBorder as GpuRenderer<PropSchema>,
@@ -116,6 +123,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'high-pass': gpuHighPass as GpuRenderer<PropSchema>,
     'lens-correction': gpuLensCorrection as GpuRenderer<PropSchema>,
     hue: gpuHue as GpuRenderer<PropSchema>,
+    image: gpuImage as GpuRenderer<PropSchema>,
     'lens-flare': gpuLensFlare as GpuRenderer<PropSchema>,
     levels: gpuLevels as GpuRenderer<PropSchema>,
     liquify: gpuLiquify as GpuRenderer<PropSchema>,
@@ -130,6 +138,8 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     offset: gpuOffset as GpuRenderer<PropSchema>,
     'perspective-crop': gpuPerspectiveCrop as GpuRenderer<PropSchema>,
     'perspective-warp': gpuPerspectiveWarp as GpuRenderer<PropSchema>,
+    paint: gpuPaint as GpuRenderer<PropSchema>,
+    path: gpuPath as GpuRenderer<PropSchema>,
     pattern: gpuPattern as GpuRenderer<PropSchema>,
     'photo-filter': gpuPhotoFilter as GpuRenderer<PropSchema>,
     pixelate: gpuPixelate as GpuRenderer<PropSchema>,
@@ -140,11 +150,13 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     resize: gpuResize as GpuRenderer<PropSchema>,
     'red-eye': gpuRedEye as GpuRenderer<PropSchema>,
     'selective-color': gpuSelectiveColor as GpuRenderer<PropSchema>,
+    shape: gpuShape as GpuRenderer<PropSchema>,
     sharpen: gpuSharpen as GpuRenderer<PropSchema>,
     shear: gpuShear as GpuRenderer<PropSchema>,
     sketch: gpuSketch as GpuRenderer<PropSchema>,
     stylize: gpuStylize as GpuRenderer<PropSchema>,
     'svg-filter': gpuSvgFilter as GpuRenderer<PropSchema>,
+    text: gpuText as GpuRenderer<PropSchema>,
     threshold: gpuThreshold as GpuRenderer<PropSchema>,
     tone: gpuTone as GpuRenderer<PropSchema>,
     transform: gpuTransform as GpuRenderer<PropSchema>,

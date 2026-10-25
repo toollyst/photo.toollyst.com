@@ -40,6 +40,13 @@ import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels, setAsset } from './assets';
 import { parityBright } from './bench-bright';
 import { parityColorView } from './bench-color-view';
+import {
+  DRAWING_GIVEN,
+  DRAWING_PICTURES,
+  type DrawingBench,
+  holdDrawingAssets,
+  parityDrawing,
+} from './bench-drawing';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
 import {
   exactDisplacedBy,
@@ -60,6 +67,7 @@ import {
 import {
   apart,
   apartFromExact,
+  bytesOf,
   fadeMask,
   farthest,
   layerApart,
@@ -114,6 +122,7 @@ import { exactStyled, over } from './style-exact';
 export function benchProps(kind: string): Record<string, unknown> {
   // The worker holds the bench's assets as it holds the editor's.
   setAsset(BENCH_LUT.id, BENCH_LUT.blob);
+  holdDrawingAssets(kind);
   const spec = getLayerSpec(kind);
   if (!spec) throw new Error(`Unknown layer "${kind}".`);
   const props: Record<string, unknown> = {};
@@ -158,6 +167,7 @@ const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
   displace: { photos: [OTHER_PHOTO] },
   lut: { lut: { name: 'Mix', asset: BENCH_LUT.id } },
   ...GEOMETRY_GIVEN,
+  ...DRAWING_GIVEN,
 };
 
 /** Waits for drawing queued on `bitmap` by reading one of its pixels. */
@@ -220,7 +230,7 @@ function gpuLayer(kind: string, given = benchProps(kind)) {
   };
 }
 
-/** As `canvasStep`'s: the other photo (`other`, uploaded), nothing under the layer. */
+/** As `canvasStep`'s: the other photo (`other`, uploaded), nothing under the layer, the worker's assets. */
 const gpuContext = (
   device: GPUDevice,
   other: Picture | null = null,
@@ -231,6 +241,8 @@ const gpuContext = (
   status: () => {},
   photo: (id) => (id === OTHER_PHOTO ? other : null),
   under: null,
+  // The assets the worker holds, as `canvasStep`'s.
+  asset: assetPixels,
 });
 
 /** The other photo for a picture `width` × `height`, on the GPU and as floats. */
@@ -873,7 +885,11 @@ async function exactLayers(
           out[`${kind} ${n}${at}`] = farthest(floats, exact);
         }
       }
-      const pictures = { ...EXACT_PICTURES, ...GEOMETRY_PICTURES };
+      const pictures = {
+        ...EXACT_PICTURES,
+        ...GEOMETRY_PICTURES,
+        ...DRAWING_PICTURES,
+      };
       for (const [kind, entry] of Object.entries(pictures)) {
         const { cases, picture } = entry;
         // The picture the case works on: the bench's, or one made from it.
@@ -1567,6 +1583,31 @@ async function parityRegion(width: number, height: number) {
   return out;
 }
 
+/** The bench's steps for the drawing layers' cases (`bench-drawing.ts`). */
+const DRAWING_BENCH: DrawingBench = {
+  async eightBit(kind, bitmap, props) {
+    const done = await canvasStep(kind, bitmap, props);
+    if (done.error) throw new Error(`8-bit: ${done.error}`);
+    const bytes = bytesOf(done.bitmap);
+    if (done.bitmap !== bitmap) done.bitmap.close();
+    return bytes;
+  },
+  async gpu(kind, bitmap, props) {
+    const layer = gpuLayer(kind, props);
+    if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+    const device = await gpuDevice();
+    const input = pictureOfBitmap(device, bitmap);
+    try {
+      const output = await layer(input, gpuContext(device));
+      const floats = await floatsOf(device, output);
+      if (output !== input) closePicture(device, output);
+      return floats;
+    } finally {
+      closePicture(device, input);
+    }
+  },
+};
+
 /** The GPU parts compared with their 8-bit counterparts, by name. */
 const PARTS: Record<
   string,
@@ -1588,6 +1629,7 @@ const PARTS: Record<
   'blend-if': parityBlendIf,
   decontaminate: parityDecontaminate,
   'color-view': parityColorView,
+  drawing: (width, height) => parityDrawing(DRAWING_BENCH, width, height),
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */
