@@ -67,11 +67,18 @@ type Base<T> = {
 export type NumberProp = Base<number> & {
   type: 'number';
   min: number;
+  /** The most it keeps; `Infinity`: no most (`sliderMax` then ends the slider). */
   max: number;
   step?: number;
   unit?: string;
   /** Pairs the number input with a slider. */
   slider?: boolean;
+  /**
+   * Where the slider ends when the value goes further (`max`): a typed
+   * value past it is kept, as Photoshop's fields take more than their
+   * sliders show.
+   */
+  sliderMax?: number;
   /**
    * A length in % of a side of the picture the layer draws on (the shorter,
    * the longer, or the width), so it keeps its pixels when the canvas

@@ -170,7 +170,9 @@ function effectField(field: EffectField): z.ZodType {
       .optional()
       .describe(about);
   }
-  const number = z.number().min(field.min).max(field.max);
+  const least = z.number().min(field.min);
+  // No most (Infinity): as many as asked.
+  const number = Number.isFinite(field.max) ? least.max(field.max) : least;
   return (field.whole ? number.int() : number).optional().describe(about);
 }
 
@@ -835,17 +837,20 @@ function strokeOut(value: Record<string, unknown>): Record<string, unknown> {
  */
 export function propInput(spec: PropSpec): z.ZodType | null {
   switch (spec.type) {
-    case 'number':
-      return z
-        .number()
-        .min(spec.min)
-        .max(spec.max)
-        .describe(
-          describe(
-            spec,
-            `${spec.min} to ${spec.max}${spec.unit ? ` ${spec.unit}` : ''}.`,
-          ),
-        );
+    case 'number': {
+      const unit = spec.unit ? ` ${spec.unit}` : '';
+      // No most (Infinity): from its least on, as far as asked.
+      return Number.isFinite(spec.max)
+        ? z
+            .number()
+            .min(spec.min)
+            .max(spec.max)
+            .describe(describe(spec, `${spec.min} to ${spec.max}${unit}.`))
+        : z
+            .number()
+            .min(spec.min)
+            .describe(describe(spec, `${spec.min}${unit} or more.`));
+    }
     case 'boolean':
       return z.boolean().describe(describe(spec));
     case 'select': {
