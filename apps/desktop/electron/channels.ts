@@ -35,6 +35,14 @@ export const CHANNELS = {
   menuCommand: 'menu:command',
   /** window → main: the menu bar's keys, as the person bound them. */
   menuKeys: 'menu:keys',
+  closing: {
+    /** main → window: the app is about to close the window or quit; may it? */
+    ask: 'closing:ask',
+    /** window → main: it heard, and is writing what waits (or asking). */
+    heard: 'closing:heard',
+    /** window → main: whether the window may go. */
+    answer: 'closing:answer',
+  },
   agents: {
     endpoint: 'agents:endpoint',
     list: 'agents:list',

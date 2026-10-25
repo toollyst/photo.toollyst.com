@@ -2,6 +2,7 @@ import type {
   AgentFileData,
   AgentHost,
   AppCommand,
+  Closing,
   MenuItemWithKey,
   WindowPicture,
 } from '@photo/platform';
@@ -67,6 +68,8 @@ export type DesktopBridge = {
   onMenuCommand(listener: (command: AppCommand) => void): () => void;
   /** The keys the menu bar's items show and answer, as the person bound them. */
   setMenuKeys(keys: Partial<Record<MenuItemWithKey, string | null>>): void;
+  /** Who the app asks before its window closes or it quits (one at a time). */
+  onClosing(asker: (closing: Closing) => Promise<boolean>): () => void;
 };
 
 /** A file as it crosses from the app to the window. */

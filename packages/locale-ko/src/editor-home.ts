@@ -81,6 +81,26 @@ export const editorHome: Messages = {
   Stay: '머무르기',
   'Export…': '내보내기…',
   'Turn on Recent': '최근 항목 켜기',
+  // Closing the app's window or quitting (widgets/leave-guard).
+  'Your edits to {name} go when the app closes. Export it, or turn Recent on to keep it here.':
+    '앱을 닫으면 {name}에 한 편집이 사라집니다. 내보내거나 최근 항목 보관을 켜세요.',
+  'Recent has {name} as it was before them. Export it to keep what you did.':
+    '최근에는 {name}의 그 편집 전 모습이 있습니다. 편집한 내용을 남기려면 내보내세요.',
+  'Your edits are still being saved': '편집한 내용을 아직 저장하고 있습니다',
+  'Recent hasn’t written all of {name} yet. Closing now loses what isn’t written.':
+    '{name}을 아직 다 저장하지 못했습니다. 지금 닫으면 저장하지 못한 내용이 사라집니다.',
+  'The app can’t find this photo again': '앱이 이 사진을 다시 찾지 못합니다',
+  'Recent keeps your edits to {name}, but you’ll pick the photo again to open it. Export it to keep it as it is.':
+    '최근에 {name}의 편집은 남지만, 다시 열려면 사진을 다시 골라야 합니다. 지금 모습 그대로 남기려면 내보내세요.',
+  'The AI’s changes are waiting': 'AI의 변경이 기다리고 있습니다',
+  'What the AI proposed for {name} goes when the app closes. Accept or discard it first.':
+    '앱을 닫으면 AI가 {name}에 제안한 변경이 사라집니다. 먼저 받거나 버리세요.',
+  'An export is still running': '아직 내보내고 있습니다',
+  'Closing now stops it, and what it made so far goes.':
+    '지금 닫으면 멈추고, 그때까지 만든 것은 사라집니다.',
+  'this photo': '이 사진',
+  'Quit anyway': '그냥 끝내기',
+  'Close anyway': '그냥 닫기',
 
   // New canvas (features/new-canvas).
   'Any size': '원하는 크기',

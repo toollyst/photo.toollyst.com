@@ -23,8 +23,8 @@ export function startDesktopDistribution({
     Link,
     Image,
     words: DESKTOP_WORDS,
-    // A window whose beforeunload asks would just stay open: the app's
-    // works are in its data folder, and in-app leaving still asks.
+    // A window whose beforeunload asks would just stay open: the app asks
+    // the editor before closing instead (platform `closing`, RT-170).
     asksBeforeClosing: false,
     version: process.env.NEXT_PUBLIC_APP_VERSION || undefined,
     // `pnpm dev`: the assets checkout (scripts/assets-server.mjs). Builds
