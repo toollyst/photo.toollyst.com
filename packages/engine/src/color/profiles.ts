@@ -79,26 +79,39 @@ export const screen = (
   intent: 'perceptual',
 });
 
+/** Each RGB space's red, green, blue and white, as xy: what a file names its primaries by. */
+export const RGB_SPACE_XY = {
+  srgb: [[0.64, 0.33], [0.3, 0.6], [0.15, 0.06], D65_XY],
+  'display-p3': [[0.68, 0.32], [0.265, 0.69], [0.15, 0.06], D65_XY],
+  'adobe-rgb': [[0.64, 0.33], [0.21, 0.71], [0.15, 0.06], D65_XY],
+  'prophoto-rgb': [
+    [0.7347, 0.2653],
+    [0.1596, 0.8404],
+    [0.0366, 0.0001],
+    D50_XY,
+  ],
+} satisfies Record<string, [Xy, Xy, Xy, Xy]>;
+
 /** The RGB spaces by id. */
 export const RGB_SPACES = {
   srgb: screen(
     'sRGB IEC61966-2.1',
-    primariesOf([0.64, 0.33], [0.3, 0.6], [0.15, 0.06], D65_XY),
+    primariesOf(...RGB_SPACE_XY.srgb),
     SRGB_CURVE,
   ),
   'display-p3': screen(
     'Display P3',
-    primariesOf([0.68, 0.32], [0.265, 0.69], [0.15, 0.06], D65_XY),
+    primariesOf(...RGB_SPACE_XY['display-p3']),
     SRGB_CURVE,
   ),
   'adobe-rgb': screen(
     'Adobe RGB (1998) compatible',
-    primariesOf([0.64, 0.33], [0.21, 0.71], [0.15, 0.06], D65_XY),
+    primariesOf(...RGB_SPACE_XY['adobe-rgb']),
     { kind: 'gamma', gamma: 563 / 256 },
   ),
   'prophoto-rgb': screen(
     'ProPhoto RGB compatible',
-    primariesOf([0.7347, 0.2653], [0.1596, 0.8404], [0.0366, 0.0001], D50_XY),
+    primariesOf(...RGB_SPACE_XY['prophoto-rgb']),
     { kind: 'gamma', gamma: 1.8 },
   ),
 } satisfies Record<string, ProfileSpec>;

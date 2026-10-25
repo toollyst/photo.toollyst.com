@@ -1,4 +1,4 @@
-import { renderEngine, type Size } from '@photo/engine';
+import { pngBits, renderEngine, type Size } from '@photo/engine';
 import { createImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 import { provideModelsToEngine } from '../../../shared/models';
 import { localFonts } from '../../../shared/platform';
@@ -24,7 +24,19 @@ export type CreatePhotoOptions = {
   original?: Size;
   /** The caller tells the person (several photos in one toast); noted all the same. */
   quiet?: boolean;
+  /**
+   * Bits a sample of the file the picture was made from, when it was
+   * converted first (a 16-bit TIFF drawn in 8 bits). A PNG says its own.
+   */
+  bits?: number;
 };
+
+/** Bits a sample the picture's file says it has, past the 8 the browser decodes. */
+async function bitsOf(blob: Blob, given?: number): Promise<number | undefined> {
+  const bits =
+    given ?? pngBits(new Uint8Array(await blob.slice(0, 26).arrayBuffer()));
+  return bits && bits > 8 ? bits : undefined;
+}
 
 /**
  * Opens a file as a photo. The render worker decodes it once, off the main
@@ -38,7 +50,7 @@ export async function createPhoto(
   name: string,
   /** Its id when it has one already: a work opened again keeps its own. */
   id: string = crypto.randomUUID(),
-  { original: before, quiet = false }: CreatePhotoOptions = {},
+  { original: before, quiet = false, bits: given }: CreatePhotoOptions = {},
 ): Promise<CreatedPhoto> {
   // The machine's memory (the engine's one budget) and the disk's scratch.
   void provideMachineToEngine();
@@ -69,11 +81,14 @@ export async function createPhoto(
     forgetOpenedSmaller(id);
   }
   const now = Date.now();
+  // A file made smaller for this device is a new 8-bit one.
+  const bits = info.file ? undefined : await bitsOf(blob, given);
   return {
     photo: {
       id,
       name,
       source,
+      ...(bits ? { sourceBits: bits } : {}),
       steps: [],
       groups: {},
       selection: { kind: 'output' },

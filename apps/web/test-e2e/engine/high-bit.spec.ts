@@ -3,9 +3,11 @@ import { writeFileSync } from 'node:fs';
 import {
   chromaAt,
   curveFunction,
+  decodeExr,
   decodePngFloat,
   decodeTiffFloat,
   encodeDeepTiff,
+  encodeExr,
   encodePsd,
   type FloatPicture,
   hclOf,
@@ -31,8 +33,9 @@ import {
  * (docs/high-bit-pipeline.md §4): a 16-bit ramp pushed hard through a
  * chain stays within 1/4096 of the same chain worked out in float64, its
  * steps no wider (G1); light pushed past white comes back when brought
- * down again (G2); a 16-bit PNG, TIFF, PSD or RAW comes out with its 16
- * bits, a 16- or 32-bit TIFF holds them, and an 8-bit file is dithered,
+ * down again (G2); a 16-bit PNG, TIFF, PSD, OpenEXR or RAW comes out with
+ * its 16 bits, a 16- or 32-bit TIFF or OpenEXR holds them, and an 8-bit
+ * file is dithered,
  * not banded (G4). Saved files are read back with our own decoders, and
  * by macOS `sips` where it is. The 8-bit engine fails them all, so they
  * are marked as failing until the GPU engine replaces it; then the marks
@@ -58,6 +61,8 @@ function floatRamp(level: (x: number) => number): FloatPicture {
 const INPUTS: {
   name: string;
   file: (level: (x: number) => number) => Promise<TestFile>;
+  /** How far from the ramp the saved levels may be: the file's own rounding. */
+  within?: number;
 }[] = [
   {
     name: 'PNG',
@@ -85,6 +90,18 @@ const INPUTS: {
       mimeType: 'image/vnd.adobe.photoshop',
       buffer: Buffer.from(await encodePsd(floatRamp(level), { depth: 16 })),
     }),
+  },
+  {
+    name: 'OpenEXR',
+    file: async (level) => ({
+      name: 'ramp-16.exr',
+      mimeType: 'image/x-exr',
+      buffer: Buffer.from(
+        await encodeExr(floatRamp(level), { pixelType: 'half' }),
+      ),
+    }),
+    // Half floats of linear light: 11 bits, about 3 of 65535 here.
+    within: 4 / 65535,
   },
 ];
 
@@ -132,9 +149,11 @@ async function readBack(file: Pick<Exported, 'name' | 'mimeType' | 'bytes'>) {
       ? await decodePngFloat(bytes)
       : file.mimeType === 'image/tiff'
         ? await decodeTiffFloat(bytes)
-        : file.mimeType === 'image/vnd.adobe.photoshop'
-          ? readPsdComposite(bytes)
-          : null;
+        : file.mimeType === 'image/x-exr'
+          ? await decodeExr(bytes)
+          : file.mimeType === 'image/vnd.adobe.photoshop'
+            ? readPsdComposite(bytes)
+            : null;
   if (!picture) throw new Error(`Not read here: ${file.mimeType}`);
   const at = (y: number, x: number, c: number) => {
     const v = picture.data[(y * picture.width + x) * 4 + c];
@@ -199,7 +218,7 @@ for (const input of INPUTS) {
     const file = await saved(page);
     expect(file.bits).toBe(16);
     expect(worstOff(file, (x) => FINE(x) / 65535)).toBeLessThanOrEqual(
-      1 / 65535,
+      input.within ?? 1 / 65535,
     );
     expect(sipsBits(file.file, testInfo) ?? 16).toBe(16);
   });
@@ -240,6 +259,9 @@ const DEEP_OUTPUTS = [
   { name: '16-bit TIFF', type: 'image/tiff', bits: 16, within: 1 / 65535 },
   // The floats as the engine has them: only float32's own rounding.
   { name: '32-bit TIFF', type: 'image/tiff', bits: 32, within: 1e-6 },
+  // Half floats of linear light: 11 bits, about 3 of 65535 here.
+  { name: '16-bit OpenEXR', type: 'image/x-exr', bits: 16, within: 4 / 65535 },
+  { name: '32-bit OpenEXR', type: 'image/x-exr', bits: 32, within: 1e-6 },
 ] as const;
 
 for (const out of DEEP_OUTPUTS) {
@@ -284,21 +306,50 @@ async function eightBitRamp(page: Page) {
 
 /**
  * Every saved sample is the 8-bit level it was: b × 257 of 65535 at 16
- * bits, the float at 32, up to float32's rounding as our decoders read it.
+ * bits, the float at 32, up to float32's rounding as our decoders read it
+ * (or `within`: half floats keep 11 bits of linear light).
  */
-const expectLevels = (file: Awaited<ReturnType<typeof saved>>) =>
+const expectLevels = (file: Awaited<ReturnType<typeof saved>>, within = 1e-6) =>
   expect(worstOff(file, (x) => EIGHT_LEVELS(x) / 255)).toBeLessThanOrEqual(
-    1e-6,
+    within,
   );
+
+/** How near half floats hold an 8-bit level: within 1/4096 up to white. */
+const HALF = 1 / 4096;
 
 // P6: the files are what the output layer asks for, holding the 8-bit
 // engine's levels now and the 32-bit engine's at P7 (the marks above).
-const AT_DEPTH = [
-  ...DEEP_OUTPUTS.map((out) => ({ ...out, depth: out.bits })),
+const AT_DEPTH: {
+  name: string;
+  type: string;
+  bits: 8 | 16 | 32;
+  depth: 'auto' | 8 | 16 | 32;
+  levels?: number;
+}[] = [
+  ...DEEP_OUTPUTS.map((out) => ({
+    ...out,
+    depth: out.bits,
+    levels: out.type === 'image/x-exr' && out.bits === 16 ? HALF : undefined,
+  })),
   { name: 'TIFF at Auto', type: 'image/tiff', bits: 8, depth: 'auto' },
   { name: 'PNG at Auto', type: 'image/png', bits: 8, depth: 'auto' },
   { name: '8-bit TIFF', type: 'image/tiff', bits: 8, depth: 8 },
-] as const;
+  // OpenEXR holds half floats at the least.
+  {
+    name: 'OpenEXR at Auto',
+    type: 'image/x-exr',
+    bits: 16,
+    depth: 'auto',
+    levels: HALF,
+  },
+  {
+    name: 'OpenEXR asked for 8 bits',
+    type: 'image/x-exr',
+    bits: 16,
+    depth: 8,
+    levels: HALF,
+  },
+];
 
 for (const out of AT_DEPTH) {
   test(`an 8-bit picture saved as a ${out.name} holds its levels at ${out.bits} bits (P6)`, async ({
@@ -312,8 +363,56 @@ for (const out of AT_DEPTH) {
     const file = await saved(page);
     expect(file.file.mimeType).toBe(out.type);
     expect(file.bits).toBe(out.bits);
-    expectLevels(file);
+    expectLevels(file, out.levels);
     expect(sipsBits(file.file, testInfo) ?? out.bits).toBe(out.bits);
+  });
+}
+
+/** Files deeper than 8 bits the app could not open before P2. */
+const DEEP_OPENED: {
+  name: string;
+  file: (picture: FloatPicture) => Promise<Uint8Array>;
+  mimeType: string;
+  ext: string;
+}[] = [
+  {
+    name: '32-bit float TIFF',
+    file: (picture) => encodeDeepTiff(picture, { bits: 32 }),
+    mimeType: 'image/tiff',
+    ext: 'tif',
+  },
+  {
+    name: 'half-float OpenEXR',
+    file: (picture) => encodeExr(picture, { pixelType: 'half' }),
+    mimeType: 'image/x-exr',
+    ext: 'exr',
+  },
+  {
+    name: 'float OpenEXR',
+    file: (picture) => encodeExr(picture, { pixelType: 'float' }),
+    mimeType: 'image/x-exr',
+    ext: 'exr',
+  },
+];
+
+for (const opened of DEEP_OPENED) {
+  test(`a ${opened.name} opens, read at its depth into the working space (P2)`, async ({
+    page,
+  }) => {
+    await start(page);
+    await openImage(page, {
+      name: `ramp.${opened.ext}`,
+      mimeType: opened.mimeType,
+      buffer: Buffer.from(
+        await opened.file(floatRamp((x) => EIGHT_LEVELS(x) * 257)),
+      ),
+    });
+    // The 8-bit engine works on the levels rounded from the floats: the
+    // very 8-bit levels the file was made of, saved as an 8-bit PNG.
+    await addLayer(page, 'layer:encode', { format: 'image/png', depth: 8 });
+    const file = await saved(page);
+    expect(file.bits).toBe(8);
+    expectLevels(file);
   });
 }
 

@@ -65,10 +65,12 @@ export const OPENABLE_IMAGE_ACCEPT = [
   ...HEIC_TYPES,
   '.heic',
   '.heif',
-  // TIFF, read by the engine.
+  // TIFF and OpenEXR, read by the engine at their own depth.
   'image/tiff',
   '.tif',
   '.tiff',
+  'image/x-exr',
+  '.exr',
   // Camera RAW, developed by LibRaw.
   ...RAW_TYPES,
   ...RAW_EXTENSIONS,
@@ -77,6 +79,7 @@ export const OPENABLE_IMAGE_ACCEPT = [
   '.svg',
   'image/vnd.adobe.photoshop',
   '.psd',
+  '.psb',
   'application/pdf',
   '.pdf',
   // Illustrator files saved PDF compatible.

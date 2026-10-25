@@ -35,7 +35,7 @@ fileAssociations:
     name: Toollyst project
     role: Editor
     mimeType: application/vnd.toollyst.project+zip
-  - ext: [jpg, jpeg, png, webp, gif, avif, heic, heif, tif, tiff]
+  - ext: [jpg, jpeg, png, webp, gif, avif, heic, heif, tif, tiff, exr]
     name: Photo
     role: Editor
   - ext: [3fr, arw, cr2, cr3, crw, dcr, dng, erf, fff, iiq, kdc, mef, mos, mrw, nef, nrw, orf, pef, raf, raw, rw2, rwl, sr2, srf, srw, x3f]
@@ -45,7 +45,7 @@ fileAssociations:
     name: SVG drawing
     role: Editor
     mimeType: image/svg+xml
-  - ext: psd
+  - ext: [psd, psb]
     name: Photoshop file
     role: Editor
     mimeType: image/vnd.adobe.photoshop

@@ -16,9 +16,12 @@ import { PERSON_LANDMARKS } from '../src/selection/people';
 
 /** Our full-precision writers and readers: files in and out at 16 and 32 bits (G4). */
 export { densityOf } from '../src/codecs/density';
+export { encodeExr } from '../src/codecs/exr';
+export { decodeExr } from '../src/codecs/exr-read';
 export { type FloatPicture, linearIccOf } from '../src/codecs/float-picture';
 /** The profile a file in an RGB space embeds: what an export in it must carry. */
 export { spaceProfile } from '../src/codecs/icc-embed';
+export { openedBytesOf } from '../src/codecs/opened-file';
 export { decodePngFloat } from '../src/codecs/png-float';
 export { encodePsd } from '../src/codecs/psd-file';
 export { readPsdComposite } from '../src/codecs/psd-float';

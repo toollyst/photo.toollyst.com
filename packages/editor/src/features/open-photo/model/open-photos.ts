@@ -34,8 +34,8 @@ import { pickFiles } from '../../../shared/lib/pick-files';
 import { rawToPng } from '../../../shared/lib/raw';
 import { isVideoFile } from '../../../shared/lib/video-frames';
 import { documents, photoSources } from '../../../shared/platform';
+import { decodedToPng, isDecodedHere } from '../lib/decoded-file';
 import { heicToJpeg } from '../lib/heic';
-import { isTiff, tiffToPng } from '../lib/tiff';
 import { versionProblem } from '../lib/version-problem';
 import { openAudioFiles } from './open-audio';
 import { isFontFile, openFontFiles } from './open-font';
@@ -231,7 +231,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
           ? translate('1 file skipped')
           : translate('{count} files skipped', { count: skipped }),
       description: translate(
-        'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG, PSD, PDF, video or audio files.',
+        'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, OpenEXR, camera RAW, SVG, PSD, PDF, video or audio files.',
       ),
     });
   }
@@ -316,32 +316,37 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   return [...opened, ...photos.map((photo) => photo.id)];
 }
 
-/** A picture file the photo pipeline reads: JPEG, PNG, WebP, AVIF, HEIC, TIFF or camera RAW. */
+/** A picture file the photo pipeline reads: JPEG, PNG, WebP, AVIF, HEIC, TIFF, OpenEXR or camera RAW. */
 export const isPhotoFile = (file: File) =>
-  isSupportedImage(file) || isHeic(file) || isTiff(file) || isRaw(file);
+  isSupportedImage(file) || isHeic(file) || isDecodedHere(file) || isRaw(file);
 
 /**
  * A picture file (`isPhotoFile`) read as a photo, not yet added: HEIC,
- * TIFF and RAW converted first. `original` is its size when it was too
- * large for this device and came in smaller.
+ * TIFF, OpenEXR and RAW converted first (TIFF and OpenEXR read at their
+ * own depth, which the photo keeps). `original` is its size when it was
+ * too large for this device and came in smaller.
  */
 export async function readPhotoFile(
   file: File,
   name = file.name,
 ): Promise<{ photo: Photo; original?: Size }> {
-  const converted = isHeic(file)
+  const converted: { blob: Blob; original?: Size; bits?: number } = isHeic(file)
     ? await heicToJpeg(file)
     : isRaw(file)
       ? await rawToPng(file)
-      : isTiff(file)
-        ? await tiffToPng(file)
+      : isDecodedHere(file)
+        ? await decodedToPng(file)
         : { blob: file };
   // Its callers tell the person, once for all the files they read.
   const { photo, original } = await createPhoto(
     converted.blob,
     name,
     undefined,
-    { quiet: true, original: converted.original },
+    {
+      quiet: true,
+      original: converted.original,
+      bits: converted.bits,
+    },
   );
   return { photo, ...(original ? { original } : {}) };
 }
@@ -357,6 +362,7 @@ export const PHOTO_EXTENSIONS = [
   '.heif',
   '.tif',
   '.tiff',
+  '.exr',
   ...RAW_EXTENSIONS,
 ];
 
@@ -365,6 +371,7 @@ const OPENABLE_EXTENSIONS = [
   ...PHOTO_EXTENSIONS,
   '.svg',
   '.psd',
+  '.psb',
   '.mp4',
   '.m4v',
   '.mov',

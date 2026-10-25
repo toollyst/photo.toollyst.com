@@ -79,9 +79,14 @@ export async function rawCameraData(file: Blob): Promise<Blob> {
   return new Blob([packRawPixels(raw)], { type: 'application/octet-stream' });
 }
 
+/**
+ * A RAW file developed as the PNG the photo opens with. LibRaw hands its
+ * pixels over at 16 bits: the photo keeps them (`bits`) for the 32-bit
+ * engine (docs/high-bit-pipeline.md, P2), which develops it again.
+ */
 export async function rawToPng(
   file: Blob,
-): Promise<{ blob: Blob; original?: undefined }> {
+): Promise<{ blob: Blob; bits: number; original?: undefined }> {
   const raw = await decode(new Uint8Array(await file.arrayBuffer()));
   const canvas = new OffscreenCanvas(raw.width, raw.height);
   const context = canvas.getContext('2d');
@@ -89,5 +94,5 @@ export async function rawToPng(
   const pixels = context.createImageData(raw.width, raw.height);
   pixels.data.set(developRaw(raw));
   context.putImageData(pixels, 0, 0);
-  return { blob: await canvasToBlob(canvas, 'image/png') };
+  return { blob: await canvasToBlob(canvas, 'image/png'), bits: 16 };
 }

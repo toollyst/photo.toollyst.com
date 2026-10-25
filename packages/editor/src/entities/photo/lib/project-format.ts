@@ -51,7 +51,14 @@ type PhotoEntry = {
   name: string;
   createdAt: number;
   updatedAt: number;
-  source: { file: string; type: string; width: number; height: number };
+  /** `bits`: the bits a sample of the file it opened from, when more than 8. */
+  source: {
+    file: string;
+    type: string;
+    width: number;
+    height: number;
+    bits?: number;
+  };
   document: SavedDocument;
   /** What the person said about it (stars, keywords, title …); left out when nothing. */
   info?: PhotoInfo;
@@ -75,7 +82,8 @@ export type ProjectPhoto = {
   name: string;
   createdAt: number;
   updatedAt: number;
-  source: { blob: Blob; width: number; height: number };
+  /** `bits`: the bits a sample of the file it opened from, when more than 8 (`Photo.sourceBits`). */
+  source: { blob: Blob; width: number; height: number; bits?: number };
   document: PhotoDocument;
   info?: PhotoInfo;
   snapshots?: Snapshot[];
@@ -117,6 +125,7 @@ function entryOf(photo: ProjectPhoto, file: string): PhotoEntry {
       type: photo.source.blob.type,
       width: photo.source.width,
       height: photo.source.height,
+      ...(photo.source.bits ? { bits: photo.source.bits } : {}),
     },
     document: savedDocument(photo.document),
     ...(photo.info && !isEmptyInfo(photo.info) ? { info: photo.info } : {}),
@@ -222,6 +231,7 @@ function readPhoto(raw: unknown, files: Map<string, Blob>): ProjectPhoto {
   const picture = files.get(source.file);
   if (!picture) throw new Error(DAMAGED);
   const now = Date.now();
+  const bits = Number(source.bits);
   return {
     name: name.slice(0, 120) || 'Untitled',
     createdAt: Number(entry.createdAt) || now,
@@ -230,6 +240,7 @@ function readPhoto(raw: unknown, files: Map<string, Blob>): ProjectPhoto {
       blob: new Blob([picture], { type: String(source.type ?? '') }),
       width: Number(source.width) || 0,
       height: Number(source.height) || 0,
+      ...(bits > 8 && bits <= 32 ? { bits } : {}),
     },
     document,
     info: readInfo(entry.info),

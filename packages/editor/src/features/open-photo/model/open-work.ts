@@ -31,9 +31,9 @@ import { shortenMiddle } from '../../../shared/lib/format';
 import { isHeic, isRaw } from '../../../shared/lib/image';
 import { rawToPng } from '../../../shared/lib/raw';
 import { photoSources } from '../../../shared/platform';
+import { decodedToPng, isDecodedHere } from '../lib/decoded-file';
 import { heicToJpeg } from '../lib/heic';
 import { readLinkedParts } from '../lib/linked-parts';
-import { isTiff, tiffToPng } from '../lib/tiff';
 import { versionProblem } from '../lib/version-problem';
 import { blankCanvas } from './new-canvas';
 import { pickPhotoFiles } from './open-photos';
@@ -102,15 +102,25 @@ const inProjectOf = (record: WorkRecord) =>
   record.source.kind === 'file' ? record.source.inProject : undefined;
 
 /**
- * A converted picture's file's own size, when the conversion drew it
- * smaller (a HEIC larger than this device's canvas): the photo opened
- * smaller, and says so (`createPhoto`'s `original`).
+ * What a converted picture's file was: its own size when the conversion
+ * drew it smaller (a HEIC larger than this device's canvas: the photo
+ * opened smaller, and says so, `createPhoto`'s `original`), and its bits
+ * a sample when it was read deeper than the 8 the picture has (a 16-bit
+ * TIFF: the photo keeps them).
  */
-const convertedFrom = new WeakMap<Blob, Size>();
+const convertedFrom = new WeakMap<Blob, { original?: Size; bits?: number }>();
 
-/** A converted picture, its file's own size noted when it came out smaller. */
-function converted({ blob, original }: { blob: Blob; original?: Size }) {
-  if (original) convertedFrom.set(blob, original);
+/** A converted picture, what its file was noted. */
+function converted({
+  blob,
+  original,
+  bits,
+}: {
+  blob: Blob;
+  original?: Size;
+  bits?: number;
+}) {
+  if (original || bits) convertedFrom.set(blob, { original, bits });
   return blob;
 }
 
@@ -128,7 +138,7 @@ async function pictureOf(file: File, inProject?: string): Promise<Blob> {
   }
   if (isHeic(file)) return converted(await heicToJpeg(file));
   if (isRaw(file)) return converted(await rawToPng(file));
-  if (isTiff(file)) return converted(await tiffToPng(file));
+  if (isDecodedHere(file)) return converted(await decodedToPng(file));
   return file;
 }
 
@@ -297,8 +307,11 @@ async function putRecordOn(
   // Its thumbnail shows until its layers are calculated, never step by step.
   const thumb = record.thumb ? await readWorkThumb(record.id) : null;
   // One larger than this device edits opens smaller, and says so.
+  const was = convertedFrom.get(picture);
   const { photo } = await createPhoto(picture, record.name, record.id, {
-    original: convertedFrom.get(picture),
+    original: was?.original,
+    // A canvas made again keeps the bits of the file its layers came from.
+    bits: was?.bits ?? (origin.kind === 'canvas' ? record.bits : undefined),
   });
   setPhotoOrigin(photo.id, origin);
   const store = usePhotoStore.getState();

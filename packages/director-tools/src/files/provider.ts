@@ -86,7 +86,7 @@ export const createFilesProvider = (deps: FilesDeps): Provider => ({
       name: 'import_folder',
       title: 'Import a folder of photos into Recent',
       description:
-        'Lightroom’s Import from a folder on this computer: its photos (JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW; its subfolders’ too unless subfolders is false) into Recent as works that refer to the files, none opened, with what import_photos puts on. The app reads the folder for you: at once inside your folders, otherwise the person picks it in the folder dialog. Returns the folder, each work’s id, and what was left out.',
+        'Lightroom’s Import from a folder on this computer: its photos (JPEG, PNG, WebP, AVIF, HEIC, TIFF, OpenEXR, camera RAW; its subfolders’ too unless subfolders is false) into Recent as works that refer to the files, none opened, with what import_photos puts on. The app reads the folder for you: at once inside your folders, otherwise the person picks it in the folder dialog. Returns the folder, each work’s id, and what was left out.',
       scope: 'propose',
       readOnly: false,
       input: z

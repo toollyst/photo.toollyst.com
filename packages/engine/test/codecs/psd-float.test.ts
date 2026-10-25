@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
-
+import { linearSrgbIcc } from '../../src/codecs/float-picture';
 import { packBitsEncode } from '../../src/codecs/packbits';
-import { psdAlphaCount, readPsdPlanes } from '../../src/codecs/psd-channels';
-import { readPsdComposite, readPsdLayers } from '../../src/codecs/psd-float';
+import {
+  psdAlphaCount,
+  psdDepth,
+  readPsdPlanes,
+} from '../../src/codecs/psd-channels';
+import { encodePsd } from '../../src/codecs/psd-file';
+import {
+  readPsdComposite,
+  readPsdLayers,
+  readPsdProfile,
+} from '../../src/codecs/psd-float';
 import { writeIcc } from '../../src/color/icc-file';
 import { RGB_SPACES } from '../../src/color/profiles';
 import { deflate } from './png-file';
@@ -508,5 +517,23 @@ describe('Photoshop files at full precision', () => {
     expect(Array.from(ink?.data.subarray(4, 8) ?? [])).toEqual(
       [60 / 255, 60 / 255, 60 / 255, 128 / 255].map(Math.fround),
     );
+  });
+});
+
+describe('a Photoshop file’s header', () => {
+  it('says its bits a channel and its profile without reading its pixels', async () => {
+    const picture = { width: 2, height: 1, data: new Float32Array(8).fill(1) };
+    const icc = writeIcc(RGB_SPACES['adobe-rgb']);
+    for (const depth of [8, 16, 32] as const) {
+      const file = await encodePsd(picture, { depth, icc });
+      expect(psdDepth(file)).toBe(depth);
+      expect(readPsdProfile(file)).toEqual(icc);
+    }
+    // 32 bits of linear light, no profile given: Photoshop's linear sRGB.
+    expect(readPsdProfile(await encodePsd(picture, { depth: 32 }))).toEqual(
+      linearSrgbIcc(),
+    );
+    expect(psdDepth(Uint8Array.of(1, 2, 3))).toBeNull();
+    expect(readPsdProfile(Uint8Array.of(1, 2, 3))).toBeUndefined();
   });
 });

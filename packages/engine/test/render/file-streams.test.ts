@@ -1,6 +1,7 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import { deflate, inflateFile } from '../../src/codecs/deflate';
+import { openedBytesOf } from '../../src/codecs/opened-file';
 import { encodePng8 } from '../../src/codecs/png8';
 import { decodeTiff, encodeDeepTiff, encodeTiff } from '../../src/codecs/tiff';
 import { pdfxFor } from '../../src/color/pdfx';
@@ -8,7 +9,7 @@ import { writeCmykPdf } from '../../src/render/export/pdf-file';
 import {
   deflateOnFiles,
   inflateOnFiles,
-  tiffBytesOf,
+  openedFileBytes,
 } from '../../src/render/files';
 import { fileThreads } from './file-threads';
 
@@ -133,7 +134,7 @@ describe('Deflate on the file workers', () => {
   it('reads a Deflate TIFF strip by strip, the pixels this thread read', async () => {
     // Many strips (about 256 KB each), more than the threads.
     const file = await encodeDeepTiff(floatPicture(300, 700), { bits: 16 });
-    const alone = await decodeTiff(file, (bytes) =>
+    const alone = await openedBytesOf(file, (bytes) =>
       through(bytes, new DecompressionStream('deflate')),
     );
     const plain = encodeTiff(
@@ -141,11 +142,11 @@ describe('Deflate on the file workers', () => {
       72,
     );
     noStreamsHere();
-    const read = await tiffBytesOf(new Blob([file as BlobPart]));
-    expect([read.width, read.height]).toEqual([300, 700]);
+    const read = await openedFileBytes(new Blob([file as BlobPart]));
+    expect([read.width, read.height, read.bits]).toEqual([300, 700, 16]);
     expect(same(read.data, alone.data)).toBe(true);
     // One without Deflate reads as before.
-    const flat = await tiffBytesOf(new Blob([plain as BlobPart]));
+    const flat = await openedFileBytes(new Blob([plain as BlobPart]));
     expect([...flat.data.subarray(0, 4)]).toEqual([200, 200, 200, 200]);
   });
 
@@ -181,11 +182,13 @@ describe('Deflate on the file workers', () => {
     expect(asked).toEqual([2 * 2 * 4 * 2]);
     const plain = await encodeDeepTiff(floatPicture(2, 2), { bits: 16 });
     noStreamsHere();
-    await expect(tiffBytesOf(new Blob([crafted as BlobPart]))).rejects.toThrow(
-      /past its size/,
-    );
+    await expect(
+      openedFileBytes(new Blob([crafted as BlobPart])),
+    ).rejects.toThrow(/past its size/);
     // The threads are fine after it.
-    expect((await tiffBytesOf(new Blob([plain as BlobPart]))).width).toBe(2);
+    expect((await openedFileBytes(new Blob([plain as BlobPart]))).width).toBe(
+      2,
+    );
   });
 
   it('makes a palette PNG and a CMYK PDF byte for byte as this thread did', async () => {

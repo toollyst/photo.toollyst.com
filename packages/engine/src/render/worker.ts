@@ -12,9 +12,10 @@ import {
   filePorts,
   filesLost,
   inflateOnFiles,
+  openedFileBytes,
   pixelBytesOf,
   pixelFileOfBytes,
-  tiffBytesOf,
+  pixelFileOfFloats,
 } from './files';
 import { copyOf, frameOf } from './frames';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
@@ -215,6 +216,9 @@ scope.onmessage = ({ data }) => {
         pixelFileOfBytes(data.width, data.height, data.samples, data.data),
       );
       break;
+    case 'write-float-file':
+      void reply(data.id, () => pixelFileOfFloats(data));
+      break;
     case 'inflate':
       void reply(data.id, () =>
         inflateOnFiles(data.file, { raw: data.raw, most: data.most }),
@@ -227,10 +231,10 @@ scope.onmessage = ({ data }) => {
         (value) => [(value as Uint8Array).buffer],
       );
       break;
-    case 'decode-tiff':
+    case 'decode-picture':
       void reply(
         data.id,
-        () => tiffBytesOf(data.file),
+        () => openedFileBytes(data.file),
         (value) => [(value as { data: Uint8ClampedArray }).data.buffer],
       );
       break;

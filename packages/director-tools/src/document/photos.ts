@@ -23,6 +23,7 @@ const IMAGE_TYPES = {
   'image/gif': 'gif',
   'image/avif': 'avif',
   'image/tiff': 'tif',
+  'image/x-exr': 'exr',
   'image/heic': 'heic',
   'image/x-adobe-dng': 'dng',
   'image/x-raw': 'raw',

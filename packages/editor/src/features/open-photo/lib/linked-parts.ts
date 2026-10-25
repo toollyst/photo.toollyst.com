@@ -1,12 +1,17 @@
 import { psdPixels } from '@photo/doc';
-import { readPsdPlanes, readSvg } from '@photo/engine';
+import { readPsdPlanes, readPsdProfile, readSvg } from '@photo/engine';
 
 import { roomForFiles, unpackProject } from '../../../entities/photo';
 import type { AssetLink } from '../../../entities/work';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { rawCameraData } from '../../../shared/lib/raw';
 import { picturesIn, svgPicture } from '../model/open-svg';
-import { channelFile, channelKey, pictureFile } from './psd-pictures';
+import {
+  channelFile,
+  channelKey,
+  pictureFile,
+  readPsdFile,
+} from './psd-pictures';
 
 /*
  * A work's assets read from the person's file again, part by part, as they
@@ -26,17 +31,16 @@ async function readPsdParts(file: File, keys: string[]) {
     }
   }
   const library = await loadAgPsd();
-  const psd = library.readPsd(bytes, {
-    useImageData: true,
-    skipThumbnail: true,
+  const psd = readPsdFile(library, bytes, {
     skipLinkedFilesData: !keys.some((key) => key.endsWith(':smart')),
   });
+  const profile = readPsdProfile(new Uint8Array(bytes));
   const pictures = new Map(
     psdPixels(psd).map((picture) => [picture.key, picture]),
   );
   for (const key of keys) {
     const picture = pictures.get(key);
-    const blob = picture && (await pictureFile(psd, picture, library));
+    const blob = picture && (await pictureFile(psd, picture, library, profile));
     if (blob) found.set(key, blob);
   }
   return found;

@@ -5,9 +5,13 @@ import {
   readFloatTiff,
   writeFloatTiff,
 } from '../../src/codecs/float-tiff';
+import { writeIcc } from '../../src/color/icc-file';
+import { RGB_SPACES } from '../../src/color/profiles';
+import { toWorkingSpace } from '../../src/color/working-space';
 import {
   pixelBytesOf,
   pixelFileOfBytes,
+  pixelFileOfFloats,
   readPixelFile,
   writePixelFile,
 } from '../../src/render/files';
@@ -195,6 +199,54 @@ describe('the file workers', () => {
     await expect(pixelFileOfBytes(width, height, 4, alpha)).rejects.toThrow(
       /size/,
     );
+  });
+
+  it('keep floats read at their depth as they are, colors in the working space (P2)', async () => {
+    const width = 40;
+    const height = 300;
+    const rgba = Float32Array.from(
+      { length: width * height * 4 },
+      (_, i) => ((i * 37) % 997) / 400 - 0.1,
+    );
+    const coverage = Float32Array.from(
+      { length: width * height },
+      (_, i) => (i % 65536) / 65535,
+    );
+    calls.deflate = 0;
+    // Already the working space: every float as it was.
+    const plain = await pixelFileOfFloats({
+      width,
+      height,
+      samples: 4,
+      data: rgba,
+    });
+    expect(sameBits((await readPixelFile(plain)).data, rgba)).toBe(true);
+    const mask = await pixelFileOfFloats({
+      width,
+      height,
+      samples: 1,
+      data: coverage,
+    });
+    const maskBack = await readPixelFile(mask);
+    expect(maskBack.samples).toBe(1);
+    expect(sameBits(maskBack.data, coverage)).toBe(true);
+    // From a profile and linear light: as the working space has them.
+    const profile = writeIcc(RGB_SPACES['adobe-rgb']);
+    for (const given of [{ profile }, { linear: true }]) {
+      const file = await pixelFileOfFloats({
+        width,
+        height,
+        samples: 4,
+        data: rgba,
+        ...given,
+      });
+      const meant = toWorkingSpace({ width, height, data: rgba, ...given });
+      expect(sameBits((await readPixelFile(file)).data, meant.data)).toBe(true);
+    }
+    expect(calls.deflate).toBe(0);
+    await expect(
+      pixelFileOfFloats({ width, height, samples: 4, data: coverage }),
+    ).rejects.toThrow(/size/);
   });
 
   it('are as many as the cores but two, one to eight', () => {

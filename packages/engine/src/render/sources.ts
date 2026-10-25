@@ -1,3 +1,4 @@
+import { openedKindOf } from '../codecs/opened-file';
 import {
   forgetSpill,
   forgetSpills,
@@ -8,6 +9,7 @@ import {
 } from './cache';
 import { createCanvas, fitScale, scaledCopy } from './canvas';
 import { thumbnailOf } from './encode';
+import { openedFileBytes } from './files';
 import type { SourceInfo } from './protocol';
 import { type PhotoState, photos, tick } from './state';
 
@@ -16,8 +18,24 @@ import { type PhotoState, photos, tick } from './state';
  * its pixels were let go, and what other photos read of it.
  */
 
+/**
+ * A picture file as a bitmap: as the platform decodes it, else (a TIFF, an
+ * OpenEXR, a Photoshop file: what a photo's output layer may save, then
+ * worked on again) read by the engine at its depth into the working space.
+ */
+async function bitmapOfFile(blob: Blob): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(blob);
+  } catch (error) {
+    const start = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+    if (!openedKindOf(start)) throw error;
+    const { width, height, data } = await openedFileBytes(blob);
+    return createImageBitmap(new ImageData(data, width, height));
+  }
+}
+
 async function decode(photo: PhotoState): Promise<ImageBitmap> {
-  const full = await createImageBitmap(photo.blob);
+  const full = await bitmapOfFile(photo.blob);
   const scale = fitScale(full.width, full.height);
   if (scale >= 1) return full;
   photo.original = { width: full.width, height: full.height };

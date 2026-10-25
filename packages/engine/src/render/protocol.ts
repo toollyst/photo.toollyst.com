@@ -339,6 +339,21 @@ export type WorkerRequest =
       data: Uint8ClampedArray<ArrayBuffer>;
     }
   /**
+   * Floats as a float TIFF, written by the file workers: one a pixel (a
+   * mask's coverage, as it is), or RGBA brought from `profile` (and
+   * `linear` light) into the working space. Replies with the file.
+   */
+  | {
+      type: 'write-float-file';
+      id: number;
+      width: number;
+      height: number;
+      samples: 1 | 4;
+      data: Float32Array<ArrayBuffer>;
+      profile?: Uint8Array;
+      linear?: boolean;
+    }
+  /**
    * A Deflate stream inflated by a file worker (a ZIP's file: raw
    * Deflate when `raw`), never past `most` bytes: replies with it, or
    * null past `most`. The window inflates none of the person's files.
@@ -354,7 +369,7 @@ export type WorkerRequest =
    * file workers, and replies with its first picture's straight RGBA bytes
    * (`PixelBytes`, handed over), 8 bits a sample.
    */
-  | { type: 'decode-tiff'; id: number; file: Blob }
+  | { type: 'decode-picture'; id: number; file: Blob }
   /** The answer to `model-port`: the layers' port to the model worker. */
   | { type: 'model-port'; port: MessagePort }
   /** The model worker stopped: what was asked of it fails. */

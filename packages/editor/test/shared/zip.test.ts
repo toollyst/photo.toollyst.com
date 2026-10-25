@@ -13,7 +13,7 @@ import { noStreams } from '../file-workers';
 vi.mock('@photo/engine', async (original) => {
   const engine = await original<typeof import('@photo/engine')>();
   const { fileWorkers } = await import('../file-workers');
-  return { ...engine, renderEngine: fileWorkers(engine) };
+  return { ...engine, renderEngine: fileWorkers() };
 });
 
 afterEach(() => vi.unstubAllGlobals());

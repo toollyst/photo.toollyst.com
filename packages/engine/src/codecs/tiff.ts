@@ -594,6 +594,8 @@ async function readSamples(
   file: Uint8Array,
   inflate: Inflate | undefined,
   floats: boolean,
+  /** Looks at its colors before any piece is read; throws to stop. */
+  before?: (photometric: number, samples: number) => void,
 ): Promise<Samples> {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   const order = view.getUint16(0, false);
@@ -612,6 +614,7 @@ async function readSamples(
   const photometric = one(TAG.photometric, samples >= 3 ? 2 : 1);
   const predictor = one(TAG.predictor, 1);
   const float = one(TAG.sampleFormat, 1) === 3;
+  before?.(photometric, samples);
   if (one(TAG.planar, 1) !== 1) {
     throw new Error(
       'This TIFF keeps its colors apart (planar), which can’t be read yet.',
@@ -725,11 +728,11 @@ const profileOf = (tags: Map<number, Entry>) => {
   return profile && Uint8Array.from(profile);
 };
 
-/** The first picture in a TIFF file, 8 bits a sample. */
+/** The first picture in a TIFF file, 8 bits a sample; `bits` the file's own. */
 export async function decodeTiff(
   file: Uint8Array,
   inflate?: Inflate,
-): Promise<Rgba> {
+): Promise<Rgba & { bits: number }> {
   const { width, height, samples, bits, photometric, tags, values } =
     await readSamples(file, inflate, false);
   const out = new Uint8ClampedArray(width * height * 4);
@@ -764,8 +767,11 @@ export async function decodeTiff(
     }
   }
   if (ink) inkToRgb(ink, out, profileOf(tags));
-  return { data: out, width, height };
+  return { data: out, width, height, bits };
 }
+
+/** A TIFF `decodeTiffFloat` doesn't take whose colors `decodeTiff` reads at 8 bits (CMYK …). */
+export class LowerPrecision extends Error {}
 
 /**
  * The first picture in a TIFF file at its full precision, for the 32-bit
@@ -778,14 +784,19 @@ export async function decodeTiffFloat(
   inflate: Inflate = boundedInflate,
 ): Promise<FloatPicture> {
   const { width, height, samples, bits, float, photometric, tags, values } =
-    await readSamples(file, inflate, true);
-  if (photometric === 5) {
-    throw new Error('A CMYK TIFF can’t be read at full precision yet.');
-  }
+    await readSamples(file, inflate, true, (photometric, samples) => {
+      if (photometric === 5) {
+        throw new LowerPrecision(
+          'A CMYK TIFF can’t be read at full precision yet.',
+        );
+      }
+      if (photometric > 2 || (photometric === 2 && samples < 3)) {
+        throw new LowerPrecision(
+          'This TIFF’s colors can’t be read at full precision yet.',
+        );
+      }
+    });
   const color = photometric === 2;
-  if (photometric > 2 || (color && samples < 3)) {
-    throw new Error('This TIFF’s colors can’t be read at full precision yet.');
-  }
   const scale = float ? 1 : 1 / (2 ** bits - 1);
   const alpha = color ? 3 : 1;
   const hasAlpha = samples > alpha;

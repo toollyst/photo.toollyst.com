@@ -283,6 +283,7 @@ async function saveWork(
     edited: photo.steps.length > 0,
     info: photo.info ?? before?.info ?? NO_INFO,
     file,
+    ...(photo.sourceBits ? { bits: photo.sourceBits } : {}),
   };
   await writeWork({
     record,
