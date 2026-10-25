@@ -48,6 +48,7 @@ export const CHANNELS = {
     list: 'agents:list',
     pair: 'agents:pair',
     setMode: 'agents:set-mode',
+    setShareLocation: 'agents:set-share-location',
     unpair: 'agents:unpair',
     addFolder: 'agents:add-folder',
     removeFolder: 'agents:remove-folder',

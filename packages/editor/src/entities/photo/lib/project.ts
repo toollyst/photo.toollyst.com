@@ -2,6 +2,7 @@ import {
   documentAssets,
   mapSnapshotSteps,
   type PhotoDocument,
+  type PhotoInfo,
   photosRead,
   retargetAssets,
   retargetPhotos,
@@ -15,6 +16,7 @@ import { areaAssets } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import type { DocumentPlace } from '@photo/platform';
 
+import { fileWithoutPlace } from '../../../shared/lib/file-place';
 import { addAsset, assetBlob, setAssetOrigin } from '../model/assets';
 import { setPhotoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
@@ -65,21 +67,34 @@ function assetNames(photo: PhotoDocument, asset: string): string[] {
   return [font?.name ?? 'Snapshot'];
 }
 
-/** A photo of the store as a project file keeps it. */
-const projectPhoto = (photo: Photo): ProjectPhoto => ({
-  name: photo.name,
-  createdAt: photo.createdAt,
-  updatedAt: photo.updatedAt,
-  source: {
-    blob: photo.source.blob,
-    width: photo.source.width,
-    height: photo.source.height,
-    ...(photo.sourceBits ? { bits: photo.sourceBits } : {}),
-  },
-  document: photo,
-  info: photo.info,
-  snapshots: photo.snapshots,
-});
+const withoutLocation = ({ location: _, ...info }: PhotoInfo): PhotoInfo =>
+  info;
+
+/**
+ * A photo of the store as a project file keeps it; without `place`, with
+ * nothing of where it was taken (what is said of it, its file's GPS).
+ */
+async function projectPhoto(
+  photo: Photo,
+  place: boolean,
+): Promise<ProjectPhoto> {
+  return {
+    name: photo.name,
+    createdAt: photo.createdAt,
+    updatedAt: photo.updatedAt,
+    source: {
+      blob: place
+        ? photo.source.blob
+        : await fileWithoutPlace(photo.source.blob),
+      width: photo.source.width,
+      height: photo.source.height,
+      ...(photo.sourceBits ? { bits: photo.sourceBits } : {}),
+    },
+    document: photo,
+    info: place ? photo.info : photo.info && withoutLocation(photo.info),
+    snapshots: photo.snapshots,
+  };
+}
 
 /** The photos a photo's layers and snapshots read, hidden ones' too. */
 const readBy = (photo: Photo) =>
@@ -90,10 +105,12 @@ const readBy = (photo: Photo) =>
  * and the open photos its layers read (and theirs read), with their layers:
  * the person chose this copy (Export › Project). Pixels that aren't here (a
  * file not found when its work opened) and photos read that aren't open
- * are left out: `missing` names what drew them.
+ * are left out: `missing` names what drew them. With `place` false (for an
+ * AI the person keeps it from) nothing in it says where they were taken.
  */
 export async function projectFile(
   photoId: string,
+  { place = true }: { place?: boolean } = {},
 ): Promise<{ blob: Blob; name: string; missing: string[] }> {
   const { photos } = usePhotoStore.getState();
   const photo = photos[photoId];
@@ -120,21 +137,20 @@ export async function projectFile(
       ...snapshotAssets(each.snapshots ?? []),
     ])) {
       const blob = assetBlob(id);
-      if (blob) assets.set(id, blob);
+      if (blob) assets.set(id, place ? blob : await fileWithoutPlace(blob));
       else for (const name of assetNames(each, id)) missing.add(name);
     }
   }
+  const otherPhotos = await Promise.all(
+    [...others].map(
+      async ([id, other]) => [id, await projectPhoto(other, place)] as const,
+    ),
+  );
   const blob = await packProject({
-    ...projectPhoto(photo),
+    ...(await projectPhoto(photo, place)),
     id: photoId,
     assets,
-    ...(others.size
-      ? {
-          photos: Object.fromEntries(
-            [...others].map(([id, other]) => [id, projectPhoto(other)]),
-          ),
-        }
-      : {}),
+    ...(otherPhotos.length ? { photos: Object.fromEntries(otherPhotos) } : {}),
   });
   return { blob, name: projectName(photo.name), missing: [...missing] };
 }

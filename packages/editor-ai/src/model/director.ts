@@ -121,7 +121,7 @@ import {
   slideshowPhotosForAgent,
 } from '../lib/render';
 import { workerSandbox } from '../lib/sandbox';
-import { currentAgent, useAgents } from './agents';
+import { agentCaller, currentAgent, sharesLocation, useAgents } from './agents';
 import { useCallLog } from './call-log';
 import { filesDeps } from './files';
 import { modelsDeps } from './models';
@@ -602,6 +602,8 @@ const documentDeps: DocumentDeps = {
         : {}),
     });
   },
+  // Where photos were taken, as the person lets this caller know it.
+  sharesLocation,
   // ⌘Z's own path: the photo's undo history.
   history(context, photoId, action) {
     const run = runOf(context);
@@ -661,7 +663,7 @@ export function windowDirector(): DirectorServer {
         const agent = await currentAgent(credential.agentId);
         if (!agent) throw new AuthError('This agent is no longer paired.');
         const { id, name } = agent;
-        return {
+        return agentCaller({
           principal: LOCAL,
           client: { id, kind: 'external', name },
           // What the person allows now: changing the mode in Connections
@@ -672,7 +674,7 @@ export function windowDirector(): DirectorServer {
               .agents.find((candidate) => candidate.id === id);
             return now ? scopesFor(now.mode) : [];
           },
-        };
+        });
       }
       if (!isPageCredential(credential)) throw new AuthError();
       return {

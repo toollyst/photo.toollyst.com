@@ -9,13 +9,15 @@ import {
   filterItems,
   INFO_TEXTS,
   type InfoChange,
+  isSmart,
   MAX_RATING,
   MAX_TEXT,
 } from '@photo/doc';
 import { z } from 'zod';
 
-import type { Library, RecentWorks } from './deps';
+import type { Library, PlaceSharing, RecentWorks } from './deps';
 import { FilterInput, filterOf, infoOut, itemOf } from './library';
+import { byPlace, PLACE_KEPT, placeRulesAllowed } from './places';
 
 const day = (at: number) => new Date(at).toISOString().slice(0, 10);
 
@@ -115,7 +117,9 @@ export const importedOut = (done: {
   ...(done.failed.length ? { failed: done.failed } : {}),
 });
 
-export function recentTools(deps: RecentWorks & Library): Tool[] {
+export function recentTools(
+  deps: RecentWorks & Library & PlaceSharing,
+): Tool[] {
   return [
     tool({
       name: 'list_recent',
@@ -156,6 +160,7 @@ export function recentTools(deps: RecentWorks & Library): Tool[] {
         let works = (await deps.recentWorks(context)).filter((work) =>
           words.every((word) => work.name.toLowerCase().includes(word)),
         );
+        placeRulesAllowed(deps, context, filter && filterOf(filter));
         if (filter) {
           const found = new Set(
             filterItems(works.map(itemOf), filterOf(filter), now).map(
@@ -171,6 +176,15 @@ export function recentTools(deps: RecentWorks & Library): Tool[] {
           if (!kept) {
             throw new Error(
               `There is no collection ${collection}. list_collections lists them.`,
+            );
+          }
+          if (
+            isSmart(kept) &&
+            byPlace(kept.smart) &&
+            !deps.sharesLocation(context)
+          ) {
+            throw new Error(
+              `${kept.name} finds photos by where they were taken. ${PLACE_KEPT}`,
             );
           }
           const found = new Set(

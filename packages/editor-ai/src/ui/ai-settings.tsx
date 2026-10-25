@@ -26,6 +26,7 @@ import {
   CollapsibleTrigger,
 } from '@photo/ui/components/collapsible';
 import { RadioGroup, RadioGroupItem } from '@photo/ui/components/radio-group';
+import { Switch } from '@photo/ui/components/switch';
 import { cn } from '@photo/ui/lib/utils';
 import { DotOrb, type OrbState } from '@photo/ui-scene';
 import { FolderIcon, SparklesIcon } from 'lucide-react';
@@ -96,6 +97,39 @@ async function changeMode(id: string, mode: AgentMode) {
       agent.id === id ? { ...agent, mode } : agent,
     ),
   }));
+}
+
+/** Applies from the agent's next call, as the mode does. */
+async function changeShareLocation(id: string, shareLocation: boolean) {
+  await useAgents.getState().host?.setShareLocation(id, shareLocation);
+  useAgents.setState(({ agents }) => ({
+    agents: agents.map((agent) =>
+      agent.id === id ? { ...agent, shareLocation } : agent,
+    ),
+  }));
+}
+
+/** Whether the agent is told where photos were taken (RT-172). */
+function ShareLocation({ agent }: { agent: PairedAgent }) {
+  const ai = shortName(agent.name);
+  const id = `share-location-${agent.id}`;
+  return (
+    <SettingsRow className="gap-3 py-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <label htmlFor={id} className="whitespace-nowrap">
+          Share where photos were taken
+        </label>
+        <p className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          {`Off, ${ai} isn’t told where any photo was taken: not in what it reads, not in files it gets.`}
+        </p>
+      </div>
+      <Switch
+        id={id}
+        checked={agent.shareLocation}
+        onCheckedChange={(on) => void changeShareLocation(agent.id, on)}
+      />
+    </SettingsRow>
+  );
 }
 
 /** Another AI: Start with AI, in place of Settings. */
@@ -273,6 +307,7 @@ function AgentSettings({ agent }: { agent: PairedAgent }) {
             </label>
           ))}
         </RadioGroup>
+        <ShareLocation agent={agent} />
         <SettingsNote>{`Applies from ${ai}’s next step.`}</SettingsNote>
         <SettingsNote>{whatGoes(ai)}</SettingsNote>
       </SettingsGroup>

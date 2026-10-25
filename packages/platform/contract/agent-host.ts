@@ -21,6 +21,7 @@ export function agentHostContract(name: string, make: () => AgentHost) {
         sessions: 0,
         app: null,
         latency: null,
+        shareLocation: true,
       });
       const agents = await host.agents();
       expect(agents.map((agent) => agent.name)).toEqual([
@@ -37,6 +38,19 @@ export function agentHostContract(name: string, make: () => AgentHost) {
       expect((await host.agents())[0]?.mode).toBe('auto');
       await host.unpair(agent.id);
       expect(await host.agents()).toEqual([]);
+    });
+
+    it('keeps where photos were taken from an agent, and tells it again', async () => {
+      const host = make();
+      const { agent } = await host.pair('Claude Code', 'ask');
+      await host.pair('Claude Desktop', 'ask');
+      await host.setShareLocation(agent.id, false);
+      expect((await host.agents()).map((each) => each.shareLocation)).toEqual([
+        false,
+        true,
+      ]);
+      await host.setShareLocation(agent.id, true);
+      expect((await host.agents())[0]?.shareLocation).toBe(true);
     });
 
     it('keeps the folders the person lets an agent use', async () => {

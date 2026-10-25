@@ -1,7 +1,9 @@
 import {
+  type Caller,
   DirectorServer,
   PROTOCOL_VERSION,
   scopesFor,
+  type ToolContext,
   textResult,
   tool,
 } from '@photo/director-mcp';
@@ -9,7 +11,12 @@ import { createMemoryAgentHost } from '@photo/platform-memory';
 import { afterEach, expect, test } from 'vitest';
 import { z } from 'zod';
 
-import { serveAgents, useAgents } from '../src/model/agents';
+import {
+  agentCaller,
+  serveAgents,
+  sharesLocation,
+  useAgents,
+} from '../src/model/agents';
 import { useScene } from '../src/model/scene';
 
 const whoami = tool({
@@ -84,4 +91,31 @@ test('an agent’s session reaches the Director as that agent, until it is stopp
 
   stop();
   await expect(host.connect(token)).rejects.toThrow();
+});
+
+test('an agent is told where photos were taken as its pairing says now; this page’s callers are', async () => {
+  const host = createMemoryAgentHost();
+  stop = serveAgents(host, async () => {
+    throw new Error('no sessions here');
+  });
+  const { agent } = await host.pair('Claude Code', 'ask');
+  await expect.poll(() => useAgents.getState().agents.length).toBe(1);
+  const asIt = (caller: Caller) => ({ caller }) as ToolContext;
+  const client = { id: agent.id, kind: 'external' as const, name: agent.name };
+  const paired = agentCaller({
+    principal: { userId: 'local' },
+    client,
+    scopes: scopesFor('ask'),
+  });
+  // A page's own caller with the same client is no paired agent.
+  const page = { principal: { userId: 'local' }, client, scopes: [] };
+  expect(sharesLocation(asIt(paired))).toBe(true);
+  await host.setShareLocation(agent.id, false);
+  await expect.poll(() => sharesLocation(asIt(paired))).toBe(false);
+  expect(sharesLocation(asIt(page))).toBe(true);
+  await host.setShareLocation(agent.id, true);
+  await expect.poll(() => sharesLocation(asIt(paired))).toBe(true);
+  // Removed: it is told nothing.
+  await host.unpair(agent.id);
+  await expect.poll(() => sharesLocation(asIt(paired))).toBe(false);
 });

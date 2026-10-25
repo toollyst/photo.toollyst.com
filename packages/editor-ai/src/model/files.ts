@@ -8,12 +8,12 @@ import {
 } from '@photo/editor';
 import type { AgentHost } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
-
 import {
   importedForAgent,
   importedSmallerWords,
   smallerOf,
 } from '../lib/opened-smaller';
+import { sharesLocation } from './agents';
 
 /**
  * What the window gives the files provider: the app's host reads and
@@ -73,11 +73,13 @@ export function filesDeps(
       };
     },
     async saveFile(context, photoId, path, saveFor, format, bits) {
+      // Written where the agent may read it: as if handed to it.
       const { blob, smaller } = await exportedFile(
         photoId,
         saveFor,
         format,
         bits,
+        { place: sharesLocation(context) },
       );
       const data = new Uint8Array(await blob.arrayBuffer());
       const written = await host.saveFile(context.caller.client.id, path, data);

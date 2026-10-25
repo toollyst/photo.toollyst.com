@@ -23,6 +23,7 @@ import { measureTools } from './measure';
 import { peopleTools } from './people';
 import { photoTools } from './photos';
 import { placeTools } from './place';
+import { placesFor } from './places';
 import { readTools } from './read';
 import { recentTools } from './recent';
 import { retouchTools } from './retouch';
@@ -39,44 +40,49 @@ import { vectorTools } from './vectors';
 /**
  * The document provider: the open photos and their layers to read, and
  * every edit as a tool that hands an edit to the window. Each group of
- * tools takes only the part of the window it uses.
+ * tools takes only the part of the window it uses. The library and Recent
+ * are read as the caller may see them: without where photos were taken
+ * when the person keeps that from it.
  */
-export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
-  name: 'document',
-  tools: [
-    ...readTools(deps),
-    ...addTools(deps),
-    ...changeTools(deps),
-    ...layerTools(deps),
-    ...placeTools(deps),
-    ...vectorTools(deps),
-    ...distortTools(deps),
-    ...retouchTools(deps),
-    ...faceTools(deps),
-    ...bodyTools(deps),
-    ...skyTools(deps),
-    ...areaTools(deps),
-    ...photoTools(deps),
-    ...artboardTools(deps),
-    ...guideTools(deps),
-    ...colorTools(deps),
-    ...compTools(deps),
-    ...variableTools(deps),
-    ...measureTools(deps),
-    ...sliceTools(deps),
-    ...animationTools(deps),
-    ...timelineTools(deps),
-    ...textTools(deps),
-    ...swatchTools(deps),
-    ...sharedLibraryTools(deps),
-    ...fontTools(deps),
-    ...findTextTools(deps),
-    ...cullingTools(deps),
-    ...actionTools(deps),
-    ...recentTools(deps),
-    ...libraryTools(deps),
-    ...stackTools(deps),
-    ...peopleTools(deps),
-    ...geotagTools(deps),
-  ],
-});
+export const createDocumentProvider = (given: DocumentDeps): Provider => {
+  const deps = placesFor(given);
+  return {
+    name: 'document',
+    tools: [
+      ...readTools(deps),
+      ...addTools(deps),
+      ...changeTools(deps),
+      ...layerTools(deps),
+      ...placeTools(deps),
+      ...vectorTools(deps),
+      ...distortTools(deps),
+      ...retouchTools(deps),
+      ...faceTools(deps),
+      ...bodyTools(deps),
+      ...skyTools(deps),
+      ...areaTools(deps),
+      ...photoTools(deps),
+      ...artboardTools(deps),
+      ...guideTools(deps),
+      ...colorTools(deps),
+      ...compTools(deps),
+      ...variableTools(deps),
+      ...measureTools(deps),
+      ...sliceTools(deps),
+      ...animationTools(deps),
+      ...timelineTools(deps),
+      ...textTools(deps),
+      ...swatchTools(deps),
+      ...sharedLibraryTools(deps),
+      ...fontTools(deps),
+      ...findTextTools(deps),
+      ...cullingTools(deps),
+      ...actionTools(deps),
+      ...recentTools(deps),
+      ...libraryTools(deps),
+      ...stackTools(deps),
+      ...peopleTools(deps),
+      ...geotagTools(deps),
+    ],
+  };
+};

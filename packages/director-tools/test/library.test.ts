@@ -225,6 +225,122 @@ describe('places', () => {
   });
 });
 
+describe('where photos were taken, kept from the agent (RT-172)', () => {
+  const SEOUL = { latitude: 37.5, longitude: 127, km: 5 };
+
+  test('read, found by and placed while the person shares it', async () => {
+    const window = createMemoryWindow();
+    window.info.set('beach.jpg', {
+      rating: 0,
+      flag: null,
+      label: null,
+      keywords: [],
+      title: null,
+      caption: null,
+      creator: null,
+      copyright: null,
+      location: { latitude: 35.18, longitude: 129.08 },
+    });
+    const { call } = await connectAgent(window, 'auto');
+    const read = await call('get_metadata', {
+      ids: ['work-rooftop', 'beach.jpg'],
+    });
+    expect(read.data.photos[0].file.gps).toEqual({
+      latitude: 37.5,
+      longitude: 127,
+    });
+    expect(read.data.photos[1].location).toEqual({
+      latitude: 35.18,
+      longitude: 129.08,
+    });
+    const near = await call('list_recent', {
+      name: null,
+      limit: null,
+      filter: { near: SEOUL },
+    });
+    expect(workIds(near.data)).toEqual(['work-rooftop']);
+  });
+
+  test('turned off: none in what it reads, and nothing found by place', async () => {
+    const window = createMemoryWindow();
+    window.shareLocation_ = false;
+    const rooftop = window.recent.find((work) => work.id === 'work-rooftop');
+    if (rooftop) {
+      rooftop.info = {
+        ...rooftop.info,
+        location: { latitude: 35.18, longitude: 129.08 },
+      };
+    }
+    const { call, attempt } = await connectAgent(window, 'auto');
+    const read = await call('get_metadata', { ids: ['work-rooftop'] });
+    // The rest of what its file says is still told.
+    expect(read.data.photos[0].file).toMatchObject({ camera: 'FUJIFILM X-T5' });
+    const all = await call('list_recent', { name: null, limit: null });
+    for (const text of [read.text, all.text]) {
+      expect(text).not.toMatch(/gps|location|latitude|longitude/);
+    }
+    for (const filter of [{ near: SEOUL }, { located: true }] as JsonObject[]) {
+      const found = await attempt('list_recent', {
+        name: null,
+        limit: null,
+        filter,
+      });
+      expect(found.result.isError).toBe(true);
+      expect(found.text).toContain('Settings › AI');
+    }
+    const smart = await attempt('collection', {
+      action: 'create',
+      collectionId: null,
+      name: 'Seoul',
+      workIds: null,
+      filter: { near: SEOUL },
+    });
+    expect(smart.result.isError).toBe(true);
+    // One the person made by place: listed, but not which photos it finds.
+    window.collections_ = [
+      { id: 'seoul', name: 'Seoul', smart: { near: SEOUL, minRating: 1 } },
+    ];
+    const listed = await call('list_collections', {});
+    expect(listed.data.collections).toEqual([
+      expect.objectContaining({ name: 'Seoul', smart: { minRating: 1 } }),
+    ]);
+    expect(listed.data.collections[0].works).toBeUndefined();
+    expect(listed.text).not.toMatch(/latitude|longitude/);
+    const inIt = await attempt('list_recent', {
+      name: null,
+      limit: null,
+      collection: 'seoul',
+    });
+    expect(inIt.result.isError).toBe(true);
+    const placed = await attempt('geotag', {
+      gpx: '<gpx/>',
+      offsetMinutes: null,
+      workIds: null,
+      replace: null,
+    });
+    expect(placed.result.isError).toBe(true);
+    expect(placed.text).toContain('Settings › AI');
+    // From its next call on, as the person turns it on again.
+    window.shareLocation_ = true;
+    const again = await call('get_metadata', { ids: ['work-rooftop'] });
+    expect(again.data.photos[0].location).toEqual({
+      latitude: 35.18,
+      longitude: 129.08,
+    });
+  });
+
+  test('a script reads the same as a call', async () => {
+    const window = createMemoryWindow();
+    window.shareLocation_ = false;
+    const { run } = await connectAgent(window, 'ask');
+    const ran = await run(
+      'return (await photo.getMetadata({ ids: ["work-rooftop"] })).photos[0].file;',
+    );
+    expect(ran.text).toContain('FUJIFILM');
+    expect(ran.text).not.toMatch(/gps|latitude/);
+  });
+});
+
 describe('collections', () => {
   test('by hand and smart, listed with their photos, and found by list_recent', async () => {
     const window = createMemoryWindow();

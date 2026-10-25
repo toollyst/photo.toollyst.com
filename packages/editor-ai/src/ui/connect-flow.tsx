@@ -53,7 +53,7 @@ import {
  * to see one or for the file.
  */
 export const whatGoes = (ai: string) =>
-  `${ai} reads what is said about your photos when it asks: their names, layer text, camera details and where they were taken. A picture of a photo leaves this computer only when ${ai} asks to see it or for its file, up to the whole file. ${ai} saves files only where you allow.`;
+  `${ai} reads what is said about your photos when it asks: their names, layer text, camera details and where they were taken (you can turn that off in Settings › AI). A picture of a photo leaves this computer only when ${ai} asks to see it or for its file, up to the whole file. ${ai} saves files only where you allow.`;
 
 /** The modes, as the person chooses them. */
 export const MODES: { mode: AgentMode; name: string; text: string }[] = [
