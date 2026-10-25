@@ -144,12 +144,19 @@ export type PhotoOpening = {
   ): void | Promise<void>;
   /**
    * Opens SVG markup as a new photo, as opening an .svg file does: a
-   * see-through canvas the drawing's size with it on as layers.
+   * see-through canvas the drawing's size with it on as layers. `fitted`:
+   * the drawing's own size, when a canvas holds less yet and it opened
+   * smaller, scaled to fit.
    */
   openSvg(
     context: ToolContext,
     svg: { name: string; text: string },
-  ): Promise<{ photoId: string; layerIds: string[]; skipped: string[] }>;
+  ): Promise<{
+    photoId: string;
+    layerIds: string[];
+    skipped: string[];
+    fitted?: { width: number; height: number } | null;
+  }>;
   /** Keeps the pictures inside an SVG drawing as assets: their ids by address. */
   svgAssets(
     context: ToolContext,

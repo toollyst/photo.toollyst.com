@@ -5,11 +5,7 @@ import { dirname, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { sha256 } from '../../src/models/fetch';
-import {
-  MAX_TRACE_COLORS,
-  TRACE_PRESETS,
-  traceOptions,
-} from '../../src/trace/settings';
+import { TRACE_PRESETS, traceOptions } from '../../src/trace/settings';
 import {
   createVtracer,
   VTRACER_WASM_SHA256,
@@ -120,11 +116,9 @@ describe('trace options', () => {
     }
   });
 
-  it('keep the colors asked for within 2–32', () => {
+  it('keep the colors asked for, two at least and no most', () => {
     expect(traceOptions({ preset: 'logo', colors: 3 }).maxColors).toBe(3);
-    expect(traceOptions({ preset: 'photo', colors: 99 }).maxColors).toBe(
-      MAX_TRACE_COLORS,
-    );
+    expect(traceOptions({ preset: 'photo', colors: 999 }).maxColors).toBe(999);
     expect(traceOptions({ preset: 'logo', colors: 0 }).maxColors).toBe(2);
     expect(traceOptions({ preset: 'sketch', colors: 5 }).maxColors).toBe(
       undefined,

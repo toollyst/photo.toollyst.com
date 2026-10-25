@@ -4,6 +4,7 @@ import { encodeTiff } from '../codecs/tiff';
 import type { OutputSettings } from '../core/types';
 import { createCanvas } from './canvas';
 import { thumbnailSizeOf } from './copy-sizes';
+import { deflateOnFiles } from './files';
 
 /**
  * Formats "Same as original" keeps. Not GIF: an edited photo in 256 colors
@@ -99,7 +100,8 @@ async function toBlob(
               loop: 0,
               ...palette,
             })
-          : await encodePng8({ data, width, height }, palette);
+          : // The rows' one stream, deflated by a file worker.
+            await encodePng8({ data, width, height }, palette, deflateOnFiles);
     return new Blob([file as BlobPart], { type });
   }
   return canvas.convertToBlob({ type, quality: quality / 100 });

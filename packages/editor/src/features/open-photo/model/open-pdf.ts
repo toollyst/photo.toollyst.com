@@ -1,9 +1,10 @@
+import type { Size } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import { translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { loadPdfJs } from '../../../shared/lib/pdfjs';
-import { announceSkipped, openSvg } from './open-svg';
+import { announceFitted, announceSkipped, openSvg } from './open-svg';
 
 /*
  * PDF files (and Illustrator files saved PDF compatible) come in as
@@ -95,6 +96,8 @@ export async function openPdfFiles(files: File[]): Promise<string[]> {
     try {
       const name = baseName(file.name);
       const skipped = new Set<string>();
+      // The largest page that opened smaller than its own size.
+      let fitted: Size | null = null;
       await eachPdfPage(
         new Uint8Array(await file.arrayBuffer()),
         async (text, index, total) => {
@@ -104,9 +107,17 @@ export async function openPdfFiles(files: File[]): Promise<string[]> {
           });
           ids.push(opened.photoId);
           for (const part of opened.skipped) skipped.add(part);
+          if (
+            opened.fitted &&
+            (!fitted ||
+              opened.fitted.width * opened.fitted.height >
+                fitted.width * fitted.height)
+          )
+            fitted = opened.fitted;
         },
       );
       announceSkipped(file.name, [...skipped]);
+      announceFitted(file.name, fitted);
     } catch {
       toast.add({
         type: 'error',

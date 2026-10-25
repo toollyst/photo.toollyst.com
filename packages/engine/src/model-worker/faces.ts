@@ -26,8 +26,14 @@ function classicWorker(): boolean {
   }
 }
 
-/** The most faces looked for in one picture. */
-const MAX_FACES = 8;
+/**
+ * How many faces one look may find: all of them. MediaPipe takes a most
+ * (`numFaces`, any whole number; one when left out) and its face detector
+ * (BlazeFace short range) has 896 anchors, so no look finds more than 896:
+ * asking for that many is asking for every face it sees. Small faces are
+ * looked for again in squares (`smallFaces`), each look as many.
+ */
+const EVERY_FACE = 896;
 
 export type Landmark = { x: number; y: number };
 type Landmarker = {
@@ -105,7 +111,7 @@ async function load(runtime: FaceRuntime): Promise<Landmarker> {
   return vision.FaceLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetBuffer: files[0], delegate: 'CPU' },
     runningMode: 'IMAGE',
-    numFaces: MAX_FACES,
+    numFaces: EVERY_FACE,
   });
 }
 
@@ -147,8 +153,7 @@ export async function faceLandmarks(
   });
   const model = await landmarker;
   const { faceLandmarks } = model.detect(image);
-  const faces = faceLandmarks.length ? faceLandmarks : smallFaces(model, image);
-  return faces.slice(0, MAX_FACES);
+  return faceLandmarks.length ? faceLandmarks : smallFaces(model, image);
 }
 
 /**

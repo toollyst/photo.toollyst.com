@@ -3,6 +3,7 @@ import { createCanvas } from '../../render/canvas';
 import { brushArtOf } from '../brushes';
 import type { LayerRenderer } from '../define';
 import { paintMarks } from '../paint';
+import { sayIfFreeformSlow } from '../radial-fill';
 import type { shape } from './spec';
 import { shapeVector } from './vector';
 
@@ -14,6 +15,7 @@ export const renderShape: LayerRenderer<typeof shape.props> = async (
 ) => {
   const [canvas, ctx] = createCanvas(input.width, input.height);
   placeContext(ctx, props.placement, input);
+  sayIfFreeformSlow(props, context.status);
   const art = await brushArtOf(props, context.art, context.asset);
   paintMarks(ctx, shapeVector.draw(props, input, undefined, art).marks);
   return canvas;

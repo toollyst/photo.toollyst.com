@@ -46,6 +46,10 @@ describe('the shapes', () => {
       person: null,
       parts: ['person'],
     });
+    // Any person: there is no most.
+    expect(normalizeAreaShape({ kind: 'people', person: 40 })).toMatchObject({
+      person: 40,
+    });
     // Brushed over without a box: the box round the strokes.
     const brushed = normalizeAreaShape({
       kind: 'object',
@@ -370,6 +374,17 @@ describe('Select People', () => {
     expect(labels[10 * 40 + 15]).toBe(1);
     expect(labels[10 * 40 + 32]).toBe(2);
     expect(labels[10 * 40 + 25]).toBe(-1);
+  });
+
+  it('tells apart every person, however many', () => {
+    // Forty people side by side, each a column.
+    const columns = Array.from(
+      { length: 40 },
+      (_, k) => [(k + 0.1) / 40, (k + 0.9) / 40] as [number, number],
+    );
+    const { persons, labels } = splitPeople(segmentation(400, 20, columns));
+    expect(persons).toHaveLength(40);
+    expect(labels[10 * 400 + 395]).toBe(39);
   });
 
   it('draws one person’s parts, or everyone’s', () => {

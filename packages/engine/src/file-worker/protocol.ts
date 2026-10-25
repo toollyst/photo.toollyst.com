@@ -7,7 +7,10 @@ import type {
 /*
  * Messages of the file workers: the threads that write and read the
  * pixels the app keeps (float TIFFs, `codecs/float-tiff.ts`), a band of
- * tiles at a time, so Deflate never holds up the render worker (RT-140).
+ * tiles at a time, so Deflate never holds up the render worker (RT-140),
+ * and every other Deflate the window or the render worker would run on a
+ * file of any size (a TIFF's strips, a ZIP's files, a PNG's or a PDF's
+ * pictures).
  * The render worker asks over a port to each of them (`FilePortRequest`);
  * the window starts them and hands the ports over.
  */
@@ -34,7 +37,24 @@ export type FilePortRequest =
       file: Blob;
       layout: FloatTiffLayout;
       band: FloatTiffBand;
-    };
+    }
+  /**
+   * A Deflate stream of the person's file or of a piece of it (a ZIP's
+   * file, a TIFF's strip) inflated (`inflateFile`): zlib, or raw Deflate
+   * when `raw`, never past `most` bytes. Answers with a Blob, or its bytes
+   * (handed over) when `bytes`; null past `most`. One stream can't be cut
+   * in pieces: a file that has pieces asks for each.
+   */
+  | {
+      id: number;
+      type: 'unpack';
+      file: Blob;
+      raw: boolean;
+      most?: number;
+      bytes: boolean;
+    }
+  /** Bytes (handed over) compressed as zlib (`deflate`): answers with them. */
+  | { id: number; type: 'pack'; bytes: Uint8Array<ArrayBuffer> };
 
 /** The window tells a file worker. */
 export type FileWorkerRequest =

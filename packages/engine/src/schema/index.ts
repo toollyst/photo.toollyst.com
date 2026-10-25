@@ -347,6 +347,7 @@ export type WrapsProp = Base<WrapObject[]> & {
 export type TextProp = Base<string> & {
   type: 'text';
   multiline?: boolean;
+  /** The most letters it keeps (500 when left out); `Infinity`: no most. */
   maxLength?: number;
   placeholder?: string;
 };

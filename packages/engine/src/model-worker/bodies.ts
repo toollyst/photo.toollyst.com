@@ -10,8 +10,13 @@ import type { FaceRuntime } from './protocol';
  * the model from this device's models (`modelFiles`).
  */
 
-/** The most bodies looked for in one picture. */
-const MAX_BODIES = 8;
+/**
+ * How many bodies one look may find: all of them. MediaPipe takes a most
+ * (`numPoses`, any whole number; one when left out) and its pose detector
+ * has 2254 anchors, so it finds no more than that: asking for that many is
+ * asking for every body it sees.
+ */
+const EVERY_BODY = 2254;
 
 let landmarker: Promise<PoseLandmarker> | null = null;
 
@@ -26,7 +31,7 @@ async function load(runtime: FaceRuntime): Promise<PoseLandmarker> {
   return vision.PoseLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetBuffer: files[0], delegate: 'CPU' },
     runningMode: 'IMAGE',
-    numPoses: MAX_BODIES,
+    numPoses: EVERY_BODY,
   });
 }
 
@@ -46,7 +51,6 @@ export async function findBodies(
   const { landmarks } = (await landmarker).detect(image);
   return landmarks
     .filter((body) => body.length >= BODY_POINT_COUNT)
-    .slice(0, MAX_BODIES)
     .map((body) =>
       body
         .slice(0, BODY_POINT_COUNT)

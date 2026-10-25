@@ -1,4 +1,4 @@
-import { MAX_PEOPLE, type PersonPart } from '../core/area';
+import type { PersonPart } from '../core/area';
 import { fillPolygon } from '../core/fill-polygon';
 import type { Rect } from '../core/types';
 import {
@@ -109,7 +109,7 @@ export type PeopleFound = {
 export type Person = { box: Rect; face: number | null };
 
 /** The people of a picture: who each grid cell belongs to (-1 no one), and each person, left to right. */
-export type People = { labels: Int16Array; persons: Person[] };
+export type People = { labels: Int32Array; persons: Person[] };
 
 /** A cell is a person's when the segmentation is at least this sure. */
 const SURE = 0.5;
@@ -204,7 +204,7 @@ export function splitPeople(found: PeopleFound): People {
   });
   for (const face of alone) drafts.push({ face, part: null });
 
-  const labels = new Int16Array(count).fill(-1);
+  const labels = new Int32Array(count).fill(-1);
   const draftOf = new Map<number, number[]>();
   drafts.forEach((draft, index) => {
     if (draft.part === null) return;
@@ -274,9 +274,8 @@ export function splitPeople(found: PeopleFound): People {
   });
   const order = persons
     .map((_, index) => index)
-    .sort((a, b) => persons[a].x - persons[b].x)
-    .slice(0, MAX_PEOPLE);
-  const renumber = new Int16Array(drafts.length).fill(-1);
+    .sort((a, b) => persons[a].x - persons[b].x);
+  const renumber = new Int32Array(drafts.length).fill(-1);
   order.forEach((index, position) => {
     renumber[index] = position;
   });
@@ -322,7 +321,7 @@ function partNear(
 
 /** Gives the soft edge round each person (a little likely, unclaimed) to the person it is next to. */
 function growEdges(
-  labels: Int16Array,
+  labels: Int32Array,
   background: Float32Array,
   width: number,
   height: number,

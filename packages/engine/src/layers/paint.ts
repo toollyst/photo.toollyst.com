@@ -1,4 +1,4 @@
-import { freeformField } from '../core/freeform-gradient';
+import { FREEFORM_SIDE, freeformField } from '../core/freeform-gradient';
 import {
   type Fill,
   type GradientStop,
@@ -107,9 +107,6 @@ export function fillWith(
   ctx.fill(rule);
   ctx.restore();
 }
-
-/** The longest side a freeform gradient is worked out at: smooth enough to stretch. */
-const FREEFORM_SIDE = 256;
 
 /** Fills the current path with a freeform gradient: its colors worked out small, stretched over the box. */
 export function fillFreeform(
