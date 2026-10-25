@@ -47,6 +47,14 @@ import {
   WaterWords,
 } from './scene-parts';
 
+/**
+ * What leaves this computer for the AI, in every mode (RT-172): what is
+ * said about the photos whenever it reads, a picture only when it asks
+ * to see one or for the file.
+ */
+export const whatGoes = (ai: string) =>
+  `${ai} reads what is said about your photos when it asks: their names, layer text, camera details and where they were taken. A picture of a photo leaves this computer only when ${ai} asks to see it or for its file, up to the whole file. ${ai} saves files only where you allow.`;
+
 /** The modes, as the person chooses them. */
 export const MODES: { mode: AgentMode; name: string; text: string }[] = [
   {
@@ -155,8 +163,8 @@ function Choose() {
     <UnderOrb>
       <Heading>Start with AI</Heading>
       <DialogDescription className="m-0 mb-3 max-w-[50ch] text-center text-md text-balance text-muted-foreground">
-        Tell your AI what you want. It does the work right here, and your photos
-        stay on this computer.
+        Tell your AI what you want. It does the work right here in this app, and
+        sees only what it asks for.
       </DialogDescription>
       <div className="grid w-full max-w-[600px] grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
         <AppCard
@@ -331,8 +339,7 @@ function Mode() {
         </RadioGroup>
         <div className="mt-3 flex w-full max-w-[720px] flex-wrap items-center gap-4">
           <p className="m-0 min-w-0 flex-1 basis-80 leading-normal text-faint">
-            Only when Claude asks to look does a small copy of the photo leave
-            this computer. Claude saves files only where you allow.
+            {whatGoes('Claude')}
           </p>
           <Button
             className="h-10 rounded-lg px-5"
