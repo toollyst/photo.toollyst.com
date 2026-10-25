@@ -71,6 +71,22 @@ describe('PNG-8', () => {
     expect(png.pixels[8]).toEqual([255, 0, 0, 255]);
   });
 
+  it('keeps colors a level apart apart, so a dithered ramp is not banded', async () => {
+    // Grays 64–72 mixed as a dither leaves them: each its own entry.
+    const dithered = picture(90, 2, (x, y) => {
+      const v = 64 + ((x + y) % 9);
+      return [v, v, v, 255];
+    });
+    const png = await readPng8(
+      await encodePng8(dithered, { colors: 256, dither: false }),
+    );
+    expect(png.colors).toBe(9);
+    png.pixels.forEach((pixel, p) => {
+      const v = 64 + (((p % 90) + Math.floor(p / 90)) % 9);
+      expect(pixel).toEqual([v, v, v, 255]);
+    });
+  });
+
   it('keeps to the colors asked for', async () => {
     const ramp = picture(100, 4, (x) => [x * 2, 100, 255 - x * 2, 255]);
     const png = await readPng8(

@@ -90,13 +90,19 @@ export function medianCut(colors: Uint8Array, count: number): Rgb[] {
   });
 }
 
-/** The nearest palette color's index, remembered by 5 bits a channel. */
+/**
+ * The nearest palette color's index, remembered for each color (all 8
+ * bits a channel: colors a level apart, as a dither mixes them, keep
+ * apart; remembered by 5 bits they took one entry and banded).
+ */
 function nearestOf(palette: Rgb[]) {
-  const cache = new Int16Array(32 * 32 * 32).fill(-1);
+  // Index + 1, 0 for not yet worked out: 32 MB, filled as colors come.
+  let cache: Uint16Array | null = null;
   return (r: number, g: number, b: number): number => {
-    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+    cache ??= new Uint16Array(1 << 24);
+    const key = (r << 16) | (g << 8) | b;
     const kept = cache[key];
-    if (kept >= 0) return kept;
+    if (kept) return kept - 1;
     let best = 0;
     let distance = Number.POSITIVE_INFINITY;
     for (let i = 0; i < palette.length; i++) {
@@ -107,7 +113,7 @@ function nearestOf(palette: Rgb[]) {
         best = i;
       }
     }
-    cache[key] = best;
+    cache[key] = best + 1;
     return best;
   };
 }
