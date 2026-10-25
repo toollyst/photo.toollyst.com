@@ -35,6 +35,14 @@ describe('a print’s page', () => {
     const size = printPageSize(huge);
     expect(Math.max(size.width, size.height)).toBeLessThanOrEqual(16384);
     expect(size.width / size.height).toBeCloseTo(1.5, 2);
+    // Lowered, and saying from what: 90 in at 300 ppi is 27,000 px.
+    expect(size.asked).toBe(300);
+    expect(size.ppi).toBeCloseTo(16384 / 90, 6);
+    expect(printPageSize(DEFAULT_PRINT).asked).toBeUndefined();
+    // Every page of the print says it too, so the file can.
+    const [page] = printPages(huge, [photo('a')]);
+    expect(page.askedPpi).toBe(300);
+    expect(printPages(DEFAULT_PRINT, [photo('a')])[0].askedPpi).toBeUndefined();
   });
 
   it('splits the room inside the margins into a grid of cells', () => {

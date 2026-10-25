@@ -1,6 +1,11 @@
 import type { Artboard, Size } from '@photo/engine';
 
-import { artboardsOf, editArtboard, resizeCanvas } from './artboards';
+import {
+  artboardsOf,
+  type CanvasSize,
+  editArtboard,
+  resizeCanvas,
+} from './artboards';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { placedItems } from './layout';
@@ -53,13 +58,14 @@ export function drawnBounds(
  * Photoshop's Reveal All: the canvas grown on each side by as much as a
  * layer reaches past it, the new space `color` (transparent when none);
  * the layers keep their pixels. One edit; the result is the canvas's new
- * size. Null when everything is on the canvas already.
+ * size (with `asked` when every layer needs more than a canvas holds yet).
+ * Null when everything is on the canvas already.
  */
 export function revealAll(
   photo: PhotoDocument,
   frame: Size,
   color = 'transparent',
-): Edit<Size> | null {
+): Edit<CanvasSize> | null {
   const drawn = drawnBounds(photo, frame);
   if (!drawn) return null;
   const left = Math.max(0, -drawn.left);
@@ -93,6 +99,12 @@ export function revealAll(
     last = made;
   }
   if (!last) return null;
+  // Every layer would need this much; past a canvas's largest, say so.
+  const asked = {
+    width: Math.round(frame.width + left + right),
+    height: Math.round(frame.height + top + bottom),
+  };
+  const short = size.width < asked.width || size.height < asked.height;
   return {
     label: 'Reveal all',
     steps: now.steps,
@@ -101,7 +113,7 @@ export function revealAll(
     ...(now.layout !== photo.layout && now.layout
       ? { layout: now.layout }
       : {}),
-    result: size,
+    result: short ? { width: size.width, height: size.height, asked } : size,
   };
 }
 

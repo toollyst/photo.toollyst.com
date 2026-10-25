@@ -137,7 +137,11 @@ describe('a slideshow’s slides', () => {
       fps: 500,
       format: 'gif',
     });
-    expect(odd.size).toEqual({ width: 3840, height: 16 });
+    expect(odd.size).toEqual({ width: 16384, height: 16 });
+    // 8K is a size a slideshow may have (it was cut to 4K).
+    expect(
+      normalizeSlideshowSettings({ size: { width: 7680, height: 4320 } }).size,
+    ).toEqual({ width: 7680, height: 4320 });
     expect(odd.slide).toBe(0.1);
     expect(odd.fps).toBe(60);
     expect(odd.format).toBe('video');
