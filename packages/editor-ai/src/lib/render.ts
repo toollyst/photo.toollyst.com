@@ -146,8 +146,14 @@ export const exportForAgent: RenderDeps['exportFile'] = async (
   photoId,
   saveFor,
   format,
+  bits,
 ) => {
-  const { blob, name, missing } = await exportedFile(photoId, saveFor, format);
+  const { blob, name, missing } = await exportedFile(
+    photoId,
+    saveFor,
+    format,
+    bits,
+  );
   return {
     name,
     mimeType: blob.type || 'application/octet-stream',

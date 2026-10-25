@@ -50,6 +50,24 @@ export function outputSettingsOf(photo: Photo): FormValues | null {
   return settings;
 }
 
+/**
+ * For a file at a bit depth (doc's `bitsRender`): the file the photo's
+ * steps chose (for a size, JPEG at its quality when none, as `fileFor`
+ * makes it) and the size's resize.
+ */
+export function bitsSettingsFor(
+  photo: Photo,
+  saveFor: SaveFor,
+): { own: FormValues | null; resize?: FormValues } {
+  const own = outputSettingsOf(photo);
+  if (saveFor === 'original') return { own };
+  const target = TARGETS[saveFor];
+  return {
+    own: own ?? { format: 'image/jpeg', quality: target.quality },
+    resize: { ...target.size, enlarge: false },
+  };
+}
+
 /** An image format a photo can be saved as, whatever its steps chose. */
 export type ImageFormat = 'image/jpeg' | 'image/png' | 'image/webp';
 
