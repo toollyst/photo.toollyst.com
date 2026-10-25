@@ -40,6 +40,12 @@ import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels, setAsset } from './assets';
 import { parityBright } from './bench-bright';
 import { parityColorView } from './bench-color-view';
+import {
+  parityCopies,
+  parityEmpty,
+  parityFrame,
+  parityReadout,
+} from './bench-copies';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
 import {
   exactDisplacedBy,
@@ -1562,6 +1568,10 @@ const PARTS: Record<
   'blend-if': parityBlendIf,
   decontaminate: parityDecontaminate,
   'color-view': parityColorView,
+  copies: parityCopies,
+  empty: parityEmpty,
+  frame: parityFrame,
+  readout: parityReadout,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */
