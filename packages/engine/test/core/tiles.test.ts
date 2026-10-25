@@ -216,6 +216,81 @@ describe('upscaling in tiles', () => {
   });
 });
 
+describe('keeping the model busy', () => {
+  /** A model whose tiles come back when the test says, each its tile as it went. */
+  const held = () => {
+    const asked: { width: number; done: () => void; fail: () => void }[] = [];
+    const model: TileModel = (planes, width) =>
+      new Promise((resolve, reject) => {
+        asked.push({
+          width,
+          done: () => resolve(planes),
+          fail: () => reject(new Error('the model failed')),
+        });
+      });
+    return { asked, model };
+  };
+  const settle = () => new Promise((done) => setTimeout(done, 0));
+
+  it('is given the next tile while it draws one, and the tiles are laid in their order', async () => {
+    const picture = noise(150, 40);
+    const { asked, model } = held();
+    const laid: number[] = [];
+    const sink = levelSink(150, 40);
+    const running = runTiles(
+      picture,
+      { tile: 64, overlap: 12, scale: 1, factor: 1, fixed: true },
+      model,
+      {
+        lay: (tile, x, y, left, top) => {
+          laid.push(x);
+          sink.lay(tile, x, y, left, top);
+        },
+      },
+    );
+    await settle();
+    // The first tile is out and the second already asked for; no more.
+    expect(asked).toHaveLength(2);
+    // The second comes back first: nothing is laid until the first has.
+    asked[1].done();
+    await settle();
+    expect(laid).toEqual([]);
+    asked[0].done();
+    await settle();
+    expect(laid).toEqual([0, 52]);
+    expect(asked).toHaveLength(3);
+    asked[2].done();
+    await running;
+    expect(laid).toEqual([0, 52, 86]);
+    // As if each tile had been drawn alone.
+    const alone = levelSink(150, 40);
+    await runTiles(
+      picture,
+      { tile: 64, overlap: 12, scale: 1, factor: 1, fixed: true },
+      async (planes) => planes,
+      alone,
+    );
+    expect(sink.pixels.data).toEqual(alone.pixels.data);
+  });
+
+  it('fails with the tile that failed, the one asked after it let go', async () => {
+    const { asked, model } = held();
+    const running = runTiles(
+      noise(150, 40),
+      { tile: 64, overlap: 12, scale: 1, factor: 1, fixed: true },
+      model,
+      levelSink(150, 40),
+    );
+    await settle();
+    asked[0].fail();
+    await expect(running).rejects.toThrow('the model failed');
+    // Its failure is no one's to handle: no unhandled rejection.
+    asked[1].fail();
+    await settle();
+    expect(asked).toHaveLength(2);
+  });
+});
+
 describe('halving', () => {
   it('averages each four pixels', () => {
     const pixels: Pixels = {
@@ -288,6 +363,36 @@ describe('a model of a fixed size, the same size out', () => {
       0, 30, 0,
     ]);
     expect(same(sink.pixels, picture)).toBe(true);
+  });
+
+  it('gives the model each byte over 255, as a 32-bit float', async () => {
+    const picture = noise(90, 70);
+    const seen: { planes: Float32Array; x: number; y: number }[] = [];
+    const starts = tilesOf(90, 70, 32, 6);
+    await runTiles(
+      picture,
+      { tile: 32, overlap: 6, scale: 1, factor: 1, fixed: true },
+      async (planes) => {
+        const { x, y } = starts[seen.length];
+        seen.push({ planes: planes.slice(), x, y });
+        return planes;
+      },
+      pixelSink(90, 70),
+    );
+    let apart = 0;
+    for (const { planes, x: x0, y: y0 } of seen) {
+      for (let y = 0; y < 32; y++) {
+        for (let x = 0; x < 32; x++) {
+          const from = ((y0 + y) * 90 + x0 + x) * 4;
+          for (let c = 0; c < 3; c++) {
+            const v = planes[c * 32 * 32 + y * 32 + x];
+            if (v !== Math.fround(picture.data[from + c] / 255)) apart++;
+          }
+        }
+      }
+    }
+    expect(seen).toHaveLength(starts.length);
+    expect(apart).toBe(0);
   });
 });
 
