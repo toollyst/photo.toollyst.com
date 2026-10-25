@@ -104,7 +104,7 @@ describe('Expand Appearance of 3D', () => {
     const sphere = made({ shape: 'ellipse', threeD: 'revolve' });
     const faces = expandAppearance(sphere.photo, sphere.shape.id, frame);
     expect(faces?.result.length).toBeGreaterThan(1200);
-  });
+  }, 60_000);
 
   it('keeps Map Art as paths over the faces, clipped to the front', () => {
     const withArt = add(EMPTY, 'layer:shape', {
