@@ -33,33 +33,68 @@ type Props = Pick<
   'fill' | 'around' | 'sampling' | 'samplingStrokes'
 >;
 
-/** A part of the hole to fill: the area it is filled from, which of its pixels to fill, and which not to sample. */
+/**
+ * A part of the hole to fill: the area it is filled from, which of its
+ * pixels to fill (all inside `box`, on the picture), and which not to
+ * sample.
+ */
 export type FillPart = {
   area: PixelBox;
+  box: PixelBox;
   own: Uint8Array;
   avoid?: Uint8Array;
 };
 
 /** Where the mask's alpha (0–255, a value a pixel, bytes or unrounded) is filled: 1s. */
-export const holeOfAlpha = (alpha: ArrayLike<number>) =>
-  Uint8Array.from(alpha, (a) => (a > FILLED ? 1 : 0));
+export function holeOfAlpha(alpha: ArrayLike<number>): Uint8Array {
+  const hole = new Uint8Array(alpha.length);
+  for (let i = 0; i < hole.length; i++) hole[i] = alpha[i] > FILLED ? 1 : 0;
+  return hole;
+}
+
+/**
+ * The box round the hole (1 = fill) on a `width`-wide picture, looked for
+ * only in `within` (every pixel of it is there); null for none.
+ */
+function boundsWithin(
+  hole: Uint8Array,
+  width: number,
+  within: PixelBox,
+): PixelBox | null {
+  const part = new Uint8Array(within.width * within.height);
+  for (let y = 0; y < within.height; y++) {
+    const from = (y + within.y) * width + within.x;
+    part.set(hole.subarray(from, from + within.width), y * within.width);
+  }
+  const box = boundsOf(part, within.width, within.height);
+  return box && { ...box, x: box.x + within.x, y: box.y + within.y };
+}
 
 /**
  * The parts of `hole` (1 = fill) on a `width` × `height` picture, in the
  * order they are filled: the model fills each separate thing from what is
  * round it, at its own size; the texture fill fills the whole hole at
- * once. None when there is no hole; too large a hole is refused.
+ * once. None when there is no hole; too large a hole is refused. With
+ * `within` (a box every pixel of the hole is in), only it is looked at.
  */
 export function fillParts(
   hole: Uint8Array,
   width: number,
   height: number,
   props: Props,
+  within?: PixelBox,
 ): FillPart[] {
-  const bounds = boundsOf(hole, width, height);
+  const bounds = within
+    ? boundsWithin(hole, width, within)
+    : boundsOf(hole, width, height);
   if (!bounds) return [];
   let count = 0;
-  for (const inside of hole) count += inside;
+  for (let y = bounds.y; y < bounds.y + bounds.height; y++) {
+    const row = y * width;
+    for (let i = row + bounds.x; i < row + bounds.x + bounds.width; i++) {
+      count += hole[i];
+    }
+  }
   if (count > width * height * MOST) {
     throw new Error(
       'The area to fill is too large. Fill at most half the picture.',
@@ -110,7 +145,7 @@ export function fillParts(
         if (avoid && painted?.[at] === keepOut) avoid[y * area.width + x] = 1;
       }
     }
-    out.push({ area, own, avoid });
+    out.push({ area, box, own, avoid });
   }
   return out;
 }
