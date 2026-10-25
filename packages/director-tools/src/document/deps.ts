@@ -13,9 +13,12 @@ import type {
   DocumentLibrary,
   Edit,
   FileMetadata,
+  FontFile,
   InfoChange,
   KeywordChange,
   KeywordEntry,
+  LibraryEntry,
+  LibraryFiles,
   MetadataPreset,
   PeopleIndex,
   PhotoAction,
@@ -396,14 +399,29 @@ export type WorkSyncing = {
 /** Everything the document's tools take from the window. */
 /**
  * The library kept on the device, apart from any photo (Illustrator's
- * and Photoshop's Libraries): swatches and named styles to use in any
- * photo. The tool does the work; the window only keeps it.
+ * and Photoshop's Libraries): swatches, named styles, brushes and custom
+ * shapes to use in any photo, kept with the files their styles name. The
+ * tool picks the items and makes the edit; the window keeps them.
  */
 export type SharedLibrary = {
-  /** What the library holds; empty when the device keeps nothing. */
-  sharedLibrary(): DocumentLibrary;
-  /** Keeps it as given; false when the device keeps nothing. */
-  keepSharedLibrary(library: DocumentLibrary): boolean;
+  /** Each item in short, in the order kept; empty when it keeps nothing. */
+  sharedLibrary(): Promise<LibraryEntry[]>;
+  /** Items (these ids; all when null) whole, with the files they name. */
+  sharedLibraryItems(
+    ids: readonly string[] | null,
+  ): Promise<LibraryFiles & { items: DocumentLibrary }>;
+  /**
+   * Keeps items of a photo's library with the files their styles name
+   * (`fonts`: what the font files among them are); one by a name it has
+   * takes its place. Their ids in the library; null when nothing changes.
+   * Throws, saying why, keeping none of them, when it can't.
+   */
+  keepInSharedLibrary(
+    items: DocumentLibrary,
+    fonts: readonly FontFile[],
+  ): Promise<string[] | null>;
+  /** Forgets items; whether any were there. Throws, saying why, when it can't. */
+  removeFromSharedLibrary(ids: readonly string[]): Promise<boolean>;
 };
 
 /** A font installed on the device, as the window lists it. */
