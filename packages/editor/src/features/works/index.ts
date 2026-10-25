@@ -59,6 +59,7 @@ export {
   renamePeoplePerson,
   unnamePeopleFaces,
 } from './model/people';
+export { forgetOpenPhotoRefs } from './model/refs';
 export { useWorkSaving } from './model/save-state';
 export { editWorks, syncWorkSettings } from './model/settings';
 export {

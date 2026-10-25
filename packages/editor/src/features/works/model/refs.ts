@@ -2,10 +2,11 @@ import { documentAssets } from '@photo/doc';
 
 import {
   assetOrigin,
+  type Photo,
   photoOrigin,
   usePhotoStore,
 } from '../../../entities/photo';
-import { keptWorkRefs } from '../../../entities/work';
+import { keptWorkRefs, worksKept } from '../../../entities/work';
 import { photoSources } from '../../../shared/platform';
 
 /*
@@ -15,28 +16,49 @@ import { photoSources } from '../../../shared/platform';
  * no open photo still refers to it.
  */
 
-/** The references the open photos and their assets hold in this window. */
-function heldRefs(): Set<string> {
+/**
+ * The references a photo and its assets hold: where its photo is and the
+ * files its layers read. Ask while it is open or the moment it closes,
+ * before closing lets them go.
+ */
+export function photoRefs(photo: Photo): string[] {
+  const refs: string[] = [];
+  const origin = photoOrigin(photo.id);
+  if (origin?.kind === 'file' && origin.ref) refs.push(origin.ref);
+  for (const id of documentAssets(photo)) {
+    const ref = assetOrigin(id)?.ref;
+    if (ref) refs.push(ref);
+  }
+  return refs;
+}
+
+/**
+ * The references the open photos and their assets hold in this window,
+ * but for the photos `leaving`.
+ */
+function heldRefs(leaving: ReadonlySet<string>): Set<string> {
   const held = new Set<string>();
   for (const photo of Object.values(usePhotoStore.getState().photos)) {
-    const origin = photoOrigin(photo.id);
-    if (origin?.kind === 'file' && origin.ref) held.add(origin.ref);
-    for (const id of documentAssets(photo)) {
-      const ref = assetOrigin(id)?.ref;
-      if (ref) held.add(ref);
-    }
+    if (leaving.has(photo.id)) continue;
+    for (const ref of photoRefs(photo)) held.add(ref);
   }
   return held;
 }
 
-/** Lets go of each of `refs` that nothing refers to any more. */
-export async function forgetUnusedRefs(refs: Iterable<string | null>) {
+/**
+ * Lets go of each of `refs` that nothing refers to any more; the open
+ * photos `leaving` (the window going) count as gone.
+ */
+export async function forgetUnusedRefs(
+  refs: Iterable<string | null>,
+  leaving: Iterable<string> = [],
+) {
   const asked = new Set([...refs].filter((ref): ref is string => !!ref));
   if (!asked.size) return;
   const kept = await keptWorkRefs();
   // A work that can't be read may still need any of them: keep them all.
   if (!kept) return;
-  const used = heldRefs();
+  const used = heldRefs(new Set(leaving));
   for (const ref of kept) used.add(ref);
   for (const ref of asked) {
     if (used.has(ref)) continue;
@@ -44,4 +66,18 @@ export async function forgetUnusedRefs(refs: Iterable<string | null>) {
       .forget(ref)
       .catch(() => {});
   }
+}
+
+/**
+ * The window goes while works aren't kept (RT-176): lets go of what its
+ * open photos hold, as closing each would. Nothing when works are kept:
+ * their works name them.
+ */
+export async function forgetOpenPhotoRefs() {
+  if (worksKept()) return;
+  const open = Object.values(usePhotoStore.getState().photos);
+  await forgetUnusedRefs(
+    open.flatMap(photoRefs),
+    open.map((photo) => photo.id),
+  );
 }
