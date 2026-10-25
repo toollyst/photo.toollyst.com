@@ -17,6 +17,7 @@ import {
 import { writeIcc } from '../../src/color/icc-file';
 import { RGB_SPACES } from '../../src/color/profiles';
 import { toWorkingSpace } from '../../src/color/working-space';
+import { exrParts, NONE } from './exr-files';
 
 /*
  * The files the platform can't decode, read at their own depth when a
@@ -147,5 +148,26 @@ describe('a file the platform can’t decode', () => {
     );
     expect(plain.bits).toBe(8);
     expect([...plain.data]).toEqual([...data]);
+  });
+
+  it('says what of the file the picture leaves out: an OpenEXR’s other parts', async () => {
+    const planes = ['R', 'G', 'B'].map((name) => ({
+      name,
+      type: 1 as const,
+      value: () => 0.5,
+    }));
+    const part = { planes, width: 2, height: 2, compression: NONE };
+    const two = await openedBytesOf(
+      exrParts([
+        { ...part, name: 'a' },
+        { ...part, name: 'b' },
+      ]),
+      inflate,
+    );
+    expect(two.skipped).toEqual([
+      'the file’s other parts (only its first picture came in)',
+    ]);
+    const one = await openedBytesOf(exrParts([part]), inflate);
+    expect(one.skipped).toBeUndefined();
   });
 });

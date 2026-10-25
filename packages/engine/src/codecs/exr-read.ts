@@ -1,36 +1,35 @@
 import type { ProfileSpec } from '../color/icc';
 import { primariesOf, screen, type Xy } from '../color/profiles';
 import { inflateAtMost } from './deflate';
+import {
+  EXR_LINES,
+  EXR_UNREAD,
+  type ExrBlockChannel,
+  uncompressBlock,
+} from './exr-blocks';
 import { type FloatPicture, inflate as platformInflate } from './float-picture';
 import type { Inflate } from './tiff';
 
 /*
- * OpenEXR read at its own precision, for the 32-bit engine: one part of
- * scan lines, half (16-bit) or float (32-bit) channels, not compressed,
- * RLE, ZIPS (a line a block) or ZIP (16 lines), in any line order. The
- * colors are R, G and B (A when there), or Y alone (gray); a file of named
- * layers ("beauty.R" …) gives the first layer that has R, G and B. Light
- * stays linear and unclamped (`linear`), alpha is made straight again, and
- * the `chromaticities` attribute, when there, names the primaries (Rec. 709,
- * sRGB's, when not). The data window is the picture. Pure but for the
- * inflate, which the caller gives (the file workers in the render worker).
+ * OpenEXR read at its own precision, for the 32-bit engine: scan lines or
+ * tiles (the full-size level of a mipmapped one), half (16-bit) or float
+ * (32-bit) channels, every compression but DWA (`exr-blocks.ts`), in any
+ * line order. A file of several parts gives its first picture that has
+ * colors, and says the rest didn't come in (`skipped`); deep parts are
+ * passed over. The colors are R, G and B (A when there), or Y alone
+ * (gray); a part of named layers ("beauty.R" …) gives the first layer that
+ * has R, G and B. Light stays linear and unclamped (`linear`), alpha is
+ * made straight again, and the `chromaticities` attribute, when there,
+ * names the primaries (Rec. 709, sRGB's, when not). The data window is
+ * the picture. Pure but for the inflate, which the caller gives (the file
+ * workers in the render worker).
  */
-
-/** Lines a block holds, by compression: none, RLE, ZIPS, ZIP. */
-const LINES: Record<number, number> = { 0: 1, 1: 1, 2: 1, 3: 16 };
-
-/** The other compressions, by name, to say which one a file has. */
-const UNREAD: Record<number, string> = {
-  4: 'PIZ',
-  5: 'PXR24',
-  6: 'B44',
-  7: 'B44A',
-  8: 'DWAA',
-  9: 'DWAB',
-};
 
 const HALF = 1;
 const FLOAT = 2;
+
+/** Bytes a sample, by pixel type: UINT, HALF, FLOAT. */
+const SIZES = [4, 2, 4];
 
 /** Every half float's value, made the first time one is read. */
 let halves: Float32Array | null = null;
@@ -54,48 +53,45 @@ function halfTable(): Float32Array {
   return halves;
 }
 
-/** A channel as the file lists it, and where its samples sit in a line. */
-type Channel = { name: string; type: number; size: number; at: number };
+/** A channel as the file lists it (in a block, `ExrBlockChannel`). */
+type Channel = ExrBlockChannel & { name: string };
 
 type Header = {
   channels: Channel[];
   compression: number;
   box: [number, number, number, number];
   chromaticities?: number[];
-  /** Header's end: the line offsets start here. */
-  end: number;
+  /** Tile size, when the part is tiled. */
+  tiles?: { width: number; height: number };
+  /** The part's type (multi-part files): scanlineimage, tiledimage, deepscanline, deeptile. */
+  type?: string;
+  /** Blocks in the part's offset table (multi-part files). */
+  chunks?: number;
 };
 
-function readHeader(file: Uint8Array, view: DataView): Header {
-  if (file.length < 8 || view.getUint32(0, true) !== 20000630) {
-    throw new Error('Not an OpenEXR file.');
-  }
-  const flags = view.getUint32(4, true);
-  if ((flags & 0xff) !== 2) {
-    throw new Error('This OpenEXR file’s version can’t be read yet.');
-  }
-  if (flags & 0x200) {
-    throw new Error('A tiled OpenEXR file can’t be read yet.');
-  }
-  if (flags & 0x1800) {
-    throw new Error(
-      'An OpenEXR file of several parts or deep data can’t be read yet.',
-    );
-  }
-  let at = 8;
+const SCAN_LINES = 'scanlineimage';
+const TILES = 'tiledimage';
+
+/** The header at `at` (its first attribute), read to its closing 0; where it ended. */
+function readHeader(
+  file: Uint8Array,
+  view: DataView,
+  from: number,
+): { header: Header; end: number } {
+  let at = from;
   const text = () => {
     const start = at;
     while (at < file.length && file[at]) at++;
     if (at >= file.length) throw new Error('This OpenEXR file is cut short.');
     return String.fromCharCode(...file.subarray(start, at++));
   };
-  let channels: Channel[] | null = null;
-  let compression = -1;
-  let box: Header['box'] | null = null;
-  let chromaticities: number[] | undefined;
+  const header: Header = { channels: [], compression: -1, box: [0, 0, -1, -1] };
+  let box = false;
   while (at < file.length && file[at]) {
     const name = text();
     const type = text();
+    if (at + 4 > file.length)
+      throw new Error('This OpenEXR file is cut short.');
     const size = view.getInt32(at, true);
     const start = at + 4;
     at = start + size;
@@ -103,14 +99,14 @@ function readHeader(file: Uint8Array, view: DataView): Header {
       throw new Error('This OpenEXR file is cut short.');
     }
     if (name === 'channels' && type === 'chlist') {
-      channels = [];
       let p = start;
       while (p < at && file[p]) {
-        const from = p;
+        const begin = p;
         while (p < at && file[p]) p++;
-        const channel = String.fromCharCode(...file.subarray(from, p));
+        const channel = String.fromCharCode(...file.subarray(begin, p));
         p++;
         const pixelType = view.getInt32(p, true);
+        const linear = file[p + 4] !== 0;
         const sampling = [
           view.getInt32(p + 8, true),
           view.getInt32(p + 12, true),
@@ -121,40 +117,58 @@ function readHeader(file: Uint8Array, view: DataView): Header {
             'This OpenEXR file keeps some colors at lower resolution, which can’t be read yet.',
           );
         }
-        channels.push({
+        if (!(pixelType in SIZES)) {
+          throw new Error(
+            'This OpenEXR file’s channels are of an unknown type.',
+          );
+        }
+        header.channels.push({
           name: channel,
           type: pixelType,
-          size: pixelType === HALF ? 2 : 4,
-          at: 0,
+          size: SIZES[pixelType],
+          linear,
         });
       }
     } else if (name === 'compression' && type === 'compression') {
-      compression = file[start];
+      header.compression = file[start];
     } else if (name === 'dataWindow' && type === 'box2i') {
-      box = [0, 4, 8, 12].map((k) =>
+      header.box = [0, 4, 8, 12].map((k) =>
         view.getInt32(start + k, true),
       ) as Header['box'];
+      box = true;
     } else if (name === 'chromaticities' && type === 'chromaticities') {
-      chromaticities = Array.from({ length: 8 }, (_, k) =>
+      header.chromaticities = Array.from({ length: 8 }, (_, k) =>
         view.getFloat32(start + k * 4, true),
       );
+    } else if (name === 'tiles' && type === 'tiledesc') {
+      header.tiles = {
+        width: view.getUint32(start, true),
+        height: view.getUint32(start + 4, true),
+      };
+    } else if (name === 'type' && type === 'string') {
+      header.type = String.fromCharCode(...file.subarray(start, at));
+    } else if (name === 'chunkCount' && type === 'int') {
+      header.chunks = view.getInt32(start, true);
     }
   }
-  if (!channels?.length || !box || compression < 0) {
+  if (!header.channels.length || !box || header.compression < 0) {
     throw new Error('This OpenEXR file lacks what a picture needs.');
   }
-  if (!(compression in LINES)) {
-    const named = UNREAD[compression];
-    throw new Error(
-      named
-        ? `An OpenEXR file compressed with ${named} can’t be read yet.`
-        : 'This OpenEXR file’s compression is unknown.',
-    );
-  }
-  return { channels, compression, box, chromaticities, end: at + 1 };
+  return { header, end: at + 1 };
 }
 
-/** The channels that are the picture's colors and alpha: R, G, B and A, or Y and A. */
+/** Says which compression a part has when it isn't one this reads. */
+function checkCompression({ compression }: Header) {
+  if (compression in EXR_LINES) return;
+  const named = EXR_UNREAD[compression];
+  throw new Error(
+    named
+      ? `An OpenEXR file compressed with ${named} can’t be read yet.`
+      : 'This OpenEXR file’s compression is unknown.',
+  );
+}
+
+/** The channels that are the picture's colors and alpha: R, G, B and A, or Y and A; null when it has none. */
 function colorsOf(channels: Channel[]) {
   const layers = new Map<string, Map<string, Channel>>();
   for (const channel of channels) {
@@ -171,63 +185,11 @@ function colorsOf(channels: Channel[]) {
   const gray = named.find((layer) => layers.get(layer)?.has('Y'));
   const layer = rgb ?? gray;
   const own = layer === undefined ? null : layers.get(layer);
-  if (!own) {
-    throw new Error(
-      'This OpenEXR file has no colors this reads (R, G and B, or Y).',
-    );
-  }
+  if (!own) return null;
   const picked = rgb !== undefined ? ['R', 'G', 'B'] : ['Y', 'Y', 'Y'];
   const colors = picked.map((c) => own.get(c) as Channel);
   const alpha = own.get('A') ?? null;
-  for (const channel of [...colors, ...(alpha ? [alpha] : [])]) {
-    if (channel.type !== HALF && channel.type !== FLOAT) {
-      throw new Error(
-        'This OpenEXR file’s colors are whole numbers, which can’t be read as colors.',
-      );
-    }
-  }
-  return { colors, alpha };
-}
-
-/** OpenEXR's RLE: a negative count is that many bytes as they are, else count + 1 of the next byte. */
-function rleDecode(packed: Uint8Array, size: number): Uint8Array {
-  const out = new Uint8Array(size);
-  let at = 0;
-  let o = 0;
-  while (at < packed.length) {
-    const count = (packed[at++] << 24) >> 24;
-    if (count < 0) {
-      const n = -count;
-      if (o + n > size || at + n > packed.length) {
-        throw new Error('This OpenEXR file’s RLE runs past its lines.');
-      }
-      out.set(packed.subarray(at, at + n), o);
-      at += n;
-      o += n;
-    } else {
-      const n = count + 1;
-      if (o + n > size || at >= packed.length) {
-        throw new Error('This OpenEXR file’s RLE runs past its lines.');
-      }
-      out.fill(packed[at++], o, o + n);
-      o += n;
-    }
-  }
-  if (o !== size) throw new Error('This OpenEXR file’s lines are cut short.');
-  return out;
-}
-
-/** Undoes ZIP's and RLE's predictor (each byte the step from the one before, + 128) and byte split. */
-function unsplit(bytes: Uint8Array): Uint8Array {
-  for (let i = 1; i < bytes.length; i++) {
-    bytes[i] = (bytes[i - 1] + bytes[i] - 128) & 255;
-  }
-  const out = new Uint8Array(bytes.length);
-  const half = (bytes.length + 1) >> 1;
-  for (let i = 0; i < bytes.length; i++) {
-    out[i] = bytes[(i & 1 ? half : 0) + (i >> 1)];
-  }
-  return out;
+  return { colors, alpha, rgb: rgb !== undefined };
 }
 
 /** The space `chromaticities` name (red, green, blue and white xy), linear light; undefined for Rec. 709. */
@@ -256,6 +218,86 @@ function spaceOf(values: number[] | undefined): ProfileSpec | undefined {
   );
 }
 
+/** A part of the file: its header, and where its offset table starts. */
+type Part = { header: Header; table: number; index: number };
+
+/** What the file's parts say the skipped parts were, in plain words. */
+const OTHER_PARTS = 'the file’s other parts (only its first picture came in)';
+
+/**
+ * The part read: the only one, or of several the first picture with R, G
+ * and B (else Y); whether others were left out.
+ */
+function partOf(file: Uint8Array, view: DataView) {
+  if (file.length < 8 || view.getUint32(0, true) !== 20000630) {
+    throw new Error('Not an OpenEXR file.');
+  }
+  const flags = view.getUint32(4, true);
+  if ((flags & 0xff) !== 2) {
+    throw new Error('This OpenEXR file’s version can’t be read yet.');
+  }
+  const multi = (flags & 0x1000) !== 0;
+  if (!multi) {
+    if (flags & 0x800) {
+      throw new Error('An OpenEXR file of deep data can’t be read yet.');
+    }
+    const { header, end } = readHeader(file, view, 8);
+    // Version 2's tiled flag; a header of tiles says so too.
+    if (flags & 0x200 && !header.tiles) {
+      throw new Error('This OpenEXR file’s tiles aren’t described.');
+    }
+    if (!(flags & 0x200)) header.tiles = undefined;
+    checkCompression(header);
+    return { part: { header, table: end, index: -1 }, others: false };
+  }
+  const parts: Part[] = [];
+  let at = 8;
+  while (at < file.length && file[at]) {
+    const { header, end } = readHeader(file, view, at);
+    parts.push({ header, table: 0, index: parts.length });
+    at = end;
+  }
+  at++;
+  for (const part of parts) {
+    const { chunks } = part.header;
+    if (chunks === undefined || chunks < 0) {
+      throw new Error('This OpenEXR file’s parts don’t say their blocks.');
+    }
+    part.table = at;
+    at += chunks * 8;
+  }
+  const pictures = parts.filter(
+    ({ header }) =>
+      (header.type === SCAN_LINES || header.type === TILES) &&
+      colorsOf(header.channels),
+  );
+  const part =
+    pictures.find(({ header }) => colorsOf(header.channels)?.rgb) ??
+    pictures[0];
+  if (!part) {
+    throw new Error(
+      parts.some(({ header }) => header.type?.startsWith('deep'))
+        ? 'An OpenEXR file of deep data can’t be read yet.'
+        : 'This OpenEXR file has no colors this reads (R, G and B, or Y).',
+    );
+  }
+  if (part.header.type !== TILES) part.header.tiles = undefined;
+  else if (!part.header.tiles) {
+    throw new Error('This OpenEXR file’s tiles aren’t described.');
+  }
+  checkCompression(part.header);
+  return { part, others: parts.length > 1 };
+}
+
+/** One block of the picture: where it sits in the data window, its size, its bytes in the file. */
+type Chunk = {
+  x: number;
+  y: number;
+  width: number;
+  lines: number;
+  packed: Uint8Array;
+};
+
 /** An OpenEXR file's picture at its own precision: linear light, alpha straight. */
 export async function decodeExr(
   file: Uint8Array,
@@ -263,78 +305,141 @@ export async function decodeExr(
     most === undefined ? platformInflate(bytes) : inflateAtMost(bytes, most),
 ): Promise<FloatPicture> {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
-  const header = readHeader(file, view);
-  const { channels, compression, box } = header;
+  const { part, others } = partOf(file, view);
+  const { header } = part;
+  const { channels, compression, box, tiles } = header;
   const [xMin, yMin, xMax, yMax] = box;
   const width = xMax - xMin + 1;
   const height = yMax - yMin + 1;
   if (width <= 0 || height <= 0)
     throw new Error('The OpenEXR file has no picture.');
-  // The channels sit one after another in each line, in the file's order.
-  let lineBytes = 0;
-  for (const channel of channels) {
-    channel.at = lineBytes;
-    lineBytes += channel.size * width;
+  const found = colorsOf(channels);
+  if (!found) {
+    throw new Error(
+      'This OpenEXR file has no colors this reads (R, G and B, or Y).',
+    );
   }
-  const { colors, alpha } = colorsOf(channels);
-  const lines = LINES[compression];
-  const blocks = Math.ceil(height / lines);
-  if (header.end + blocks * 8 > file.length) {
+  const { colors, alpha } = found;
+  for (const channel of [...colors, ...(alpha ? [alpha] : [])]) {
+    if (channel.type !== HALF && channel.type !== FLOAT) {
+      throw new Error(
+        'This OpenEXR file’s colors are whole numbers, which can’t be read as colors.',
+      );
+    }
+  }
+  // The full-size level's blocks: the first in the table (a mipmap's
+  // smaller levels come after).
+  const across = tiles ? Math.ceil(width / tiles.width) : 1;
+  const blocks = tiles
+    ? across * Math.ceil(height / tiles.height)
+    : Math.ceil(height / EXR_LINES[compression]);
+  if (tiles && (tiles.width < 1 || tiles.height < 1)) {
+    throw new Error('This OpenEXR file’s tiles aren’t described.');
+  }
+  if (part.table + blocks * 8 > file.length) {
     throw new Error('This OpenEXR file is cut short.');
   }
+  const damaged = () => new Error('This OpenEXR file is damaged.');
+  /** The block a table entry points at. */
+  const chunkAt = (k: number): Chunk => {
+    let offset = Number(view.getBigUint64(part.table + k * 8, true));
+    if (part.index >= 0) {
+      if (
+        offset + 4 > file.length ||
+        view.getInt32(offset, true) !== part.index
+      )
+        throw damaged();
+      offset += 4;
+    }
+    if (tiles) {
+      if (offset + 20 > file.length) throw damaged();
+      const tx = view.getInt32(offset, true);
+      const ty = view.getInt32(offset + 4, true);
+      const levelX = view.getInt32(offset + 8, true);
+      const levelY = view.getInt32(offset + 12, true);
+      const size = view.getInt32(offset + 16, true);
+      const x = tx * tiles.width;
+      const y = ty * tiles.height;
+      if (
+        levelX !== 0 ||
+        levelY !== 0 ||
+        tx < 0 ||
+        ty < 0 ||
+        x >= width ||
+        y >= height ||
+        size < 0 ||
+        offset + 20 + size > file.length
+      ) {
+        throw damaged();
+      }
+      return {
+        x,
+        y,
+        width: Math.min(tiles.width, width - x),
+        lines: Math.min(tiles.height, height - y),
+        packed: file.subarray(offset + 20, offset + 20 + size),
+      };
+    }
+    if (offset + 8 > file.length) throw damaged();
+    const top = view.getInt32(offset, true) - yMin;
+    const size = view.getInt32(offset + 4, true);
+    if (top < 0 || top >= height || size < 0 || offset + 8 + size > file.length)
+      throw damaged();
+    return {
+      x: 0,
+      y: top,
+      width,
+      lines: Math.min(EXR_LINES[compression], height - top),
+      packed: file.subarray(offset + 8, offset + 8 + size),
+    };
+  };
   const half = halfTable();
   const data = new Float32Array(width * height * 4);
   if (!alpha) for (let i = 3; i < data.length; i += 4) data[i] = 1;
-  const read = (
-    line: Uint8Array,
-    channel: Channel,
-    y: number,
-    offset: number,
-  ) => {
-    const samples = new DataView(
-      line.buffer,
-      line.byteOffset + channel.at,
-      channel.size * width,
+  const unpack = async (k: number) => {
+    const chunk = chunkAt(k);
+    const block = { width: chunk.width, lines: chunk.lines, channels };
+    const lineBytes = channels.reduce((n, c) => n + c.size * chunk.width, 0);
+    const expected = chunk.lines * lineBytes;
+    const raw = await uncompressBlock(
+      compression,
+      chunk.packed,
+      block,
+      expected,
+      inflate,
     );
-    let to = y * width * 4 + offset;
-    for (let x = 0; x < width; x++, to += 4) {
-      data[to] =
-        channel.type === HALF
-          ? half[samples.getUint16(x * 2, true)]
-          : samples.getFloat32(x * 4, true);
+    if (raw.length !== expected)
+      throw new Error('This OpenEXR file’s lines are cut short.');
+    return { chunk, raw, lineBytes };
+  };
+  /** A block's samples into the picture. */
+  const place = (chunk: Chunk, raw: Uint8Array, lineBytes: number) => {
+    const samples = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    // The channels sit one after another in each line, in the file's order.
+    const starts = new Map<Channel, number>();
+    let start = 0;
+    for (const channel of channels) {
+      starts.set(channel, start);
+      start += channel.size * chunk.width;
+    }
+    const picked: [Channel, number][] = colors.map((c, k) => [c, k]);
+    if (alpha) picked.push([alpha, 3]);
+    for (let line = 0; line < chunk.lines; line++) {
+      const row = line * lineBytes;
+      for (const [channel, offset] of picked) {
+        const from = row + (starts.get(channel) ?? 0);
+        let to = ((chunk.y + line) * width + chunk.x) * 4 + offset;
+        for (let x = 0; x < chunk.width; x++, to += 4) {
+          data[to] =
+            channel.type === HALF
+              ? half[samples.getUint16(from + x * 2, true)]
+              : samples.getFloat32(from + x * 4, true);
+        }
+      }
     }
   };
   // Blocks inflate a few at a time, so the file workers stay busy.
   const AHEAD = 16;
-  const unpack = async (k: number) => {
-    const offset = Number(view.getBigUint64(header.end + k * 8, true));
-    if (offset + 8 > file.length)
-      throw new Error('This OpenEXR file is cut short.');
-    const y = view.getInt32(offset, true);
-    const size = view.getInt32(offset + 4, true);
-    const top = y - yMin;
-    if (
-      top < 0 ||
-      top >= height ||
-      size < 0 ||
-      offset + 8 + size > file.length
-    ) {
-      throw new Error('This OpenEXR file is damaged.');
-    }
-    const count = Math.min(lines, height - top);
-    const expected = count * lineBytes;
-    const packed = file.subarray(offset + 8, offset + 8 + size);
-    // A block that doesn't shrink is kept as it is.
-    const raw =
-      compression === 0 || size === expected
-        ? packed
-        : compression === 1
-          ? unsplit(rleDecode(packed, expected))
-          : unsplit(await inflate(packed, expected));
-    if (raw.length !== expected)
-      throw new Error('This OpenEXR file’s lines are cut short.');
-    return { top, count, raw };
-  };
   const pending = new Map<number, ReturnType<typeof unpack>>();
   let started = 0;
   for (let k = 0; k < blocks; k++) {
@@ -344,15 +449,11 @@ export async function decodeExr(
       next.catch(() => {});
       pending.set(started++, next);
     }
-    const { top, count, raw } = await (pending.get(k) as ReturnType<
+    const { chunk, raw, lineBytes } = await (pending.get(k) as ReturnType<
       typeof unpack
     >);
     pending.delete(k);
-    for (let line = 0; line < count; line++) {
-      const bytes = raw.subarray(line * lineBytes, (line + 1) * lineBytes);
-      for (let c = 0; c < 3; c++) read(bytes, colors[c], top + line, c);
-      if (alpha) read(bytes, alpha, top + line, 3);
-    }
+    place(chunk, raw, lineBytes);
   }
   if (alpha) {
     // OpenEXR's colors are premultiplied: straight again where it shows.
@@ -377,5 +478,6 @@ export async function decodeExr(
   };
   const space = spaceOf(header.chromaticities);
   if (space) picture.space = space;
+  if (others) picture.skipped = [OTHER_PARTS];
   return picture;
 }
