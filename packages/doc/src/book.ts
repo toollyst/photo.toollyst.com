@@ -294,10 +294,7 @@ function coverOf(
       : base?.size;
   return {
     ...typeStyleOf(value, base ?? {}),
-    title:
-      typeof value.title === 'string'
-        ? value.title
-        : (base?.title ?? ''),
+    title: typeof value.title === 'string' ? value.title : (base?.title ?? ''),
     color: color(value.color, base?.color ?? '#ffffff'),
     ...(size !== undefined ? { size } : {}),
     at: num(value.at, base?.at ?? COVER_AT, 0, 1),

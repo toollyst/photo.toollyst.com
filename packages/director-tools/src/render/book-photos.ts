@@ -71,9 +71,7 @@ const Settings = z
       .describe('Page layouts the pages take in turn.'),
     cover: z
       .object({
-        title: z
-          .string()
-          .describe('Words, or a template: {name} {date} …'),
+        title: z.string().describe('Words, or a template: {name} {date} …'),
         color: z.string().nullable().describe('#rrggbb; null: white.'),
         ...typeStyle,
         size: z
@@ -99,9 +97,7 @@ const Settings = z
       ),
     caption: z
       .object({
-        text: z
-          .string()
-          .describe('A template: {name} {n} {title} {caption} …'),
+        text: z.string().describe('A template: {name} {n} {title} {caption} …'),
         size: z.number().min(4).max(144).nullable().describe('Points.'),
         color: z.string().nullable(),
         ...typeStyle,
