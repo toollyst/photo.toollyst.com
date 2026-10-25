@@ -3,6 +3,7 @@ import {
   mapSnapshotSteps,
   type PhotoDocument,
   photosRead,
+  retargetAssets,
   retargetPhotos,
   retargetStep,
   type Step,
@@ -138,6 +139,15 @@ export async function projectFile(
   return { blob, name: projectName(photo.name), missing: [...missing] };
 }
 
+/** Whether two files hold the same bytes. */
+async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
+  if (a.size !== b.size) return false;
+  const [x, y] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]);
+  const left = new Uint8Array(x);
+  const right = new Uint8Array(y);
+  return left.every((byte, i) => byte === right[i]);
+}
+
 /**
  * Opens a project file as a photo with its layers, and shows it, with the
  * photos its layers read (open, not shown) and the layers reading them.
@@ -151,10 +161,18 @@ export async function openProject(
   { firstLook, from }: { firstLook?: FirstLook; from?: File } = {},
 ): Promise<string> {
   const project = await unpackProject(file, await roomForFiles());
-  // The pixels first: the layers draw them as soon as the photo runs.
+  // The pixels first: the layers draw them as soon as the photo runs. An id
+  // the window holds already keeps its pixels: the file's, when they differ,
+  // come in under an id of their own, its layers naming it (RT-168).
+  const renamed: Record<string, string> = {};
   for (const [id, blob] of project.assets) {
-    addAsset(blob, id);
-    if (from) setAssetOrigin(id, { file: from, part: { kind: 'project', id } });
+    const here = assetBlob(id);
+    if (here && (await sameBytes(here, blob))) continue;
+    const own = here ? crypto.randomUUID() : id;
+    if (own !== id) renamed[id] = own;
+    addAsset(blob, own);
+    if (from)
+      setAssetOrigin(own, { file: from, part: { kind: 'project', id } });
   }
   // Each photo opens under an id of its own; the layers read them by it.
   const opened: [string, ProjectPhoto, Photo][] = [];
@@ -174,16 +192,22 @@ export async function openProject(
     opened.map(([id, , made]) => [id, made.id]),
   );
   if (project.id) to[project.id] = photo.id;
-  const placed = (made: Photo, kept: ProjectPhoto): Photo => ({
-    ...made,
-    ...retargetPhotos(kept.document, to),
-    createdAt: kept.createdAt,
-    updatedAt: kept.updatedAt,
-    info: kept.info,
-    snapshots:
-      kept.snapshots &&
-      mapSnapshotSteps(kept.snapshots, (step) => retargetStep(step, to)),
-  });
+  const placed = (made: Photo, kept: ProjectPhoto): Photo => {
+    const { document, snapshots } = retargetAssets(
+      { document: kept.document, snapshots: kept.snapshots },
+      renamed,
+    );
+    return {
+      ...made,
+      ...retargetPhotos(document, to),
+      createdAt: kept.createdAt,
+      updatedAt: kept.updatedAt,
+      info: kept.info,
+      snapshots:
+        snapshots &&
+        mapSnapshotSteps(snapshots, (step) => retargetStep(step, to)),
+    };
+  };
   if (from) {
     for (const [id, , made] of opened) {
       setPhotoOrigin(made.id, { kind: 'file', file: from, inProject: id });

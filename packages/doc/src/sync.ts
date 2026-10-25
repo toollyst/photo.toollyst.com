@@ -1,4 +1,10 @@
-import { defaultValues, getLayerSpec } from '@photo/engine';
+import {
+  areaAssets,
+  areaLayerIds,
+  defaultValues,
+  getLayerSpec,
+  normalizeArea,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
@@ -121,6 +127,20 @@ const maskOf = (step: Step) => {
 };
 
 /**
+ * Whether a step's mask is this photo's own: a pixel mask, a clip, or an
+ * area holding this photo's pixels (an alpha channel loaded) or drawing
+ * or sampling one of its layers. On another photo it would be the first
+ * one's outline; what the area finds again (the sky, a color range) or
+ * draws by itself (shapes, gradients, brush strokes) goes along.
+ */
+function heldMask(step: Step, mask: string): boolean {
+  if (HELD_MASKS.has(mask)) return true;
+  if (mask !== 'area') return false;
+  const area = normalizeArea(step.values.maskSelection);
+  return areaAssets(area).length > 0 || areaLayerIds(area).length > 0;
+}
+
+/**
  * The layer whose values are split by part (Adjust), for a step of the
  * photo's own: one with a mask is a local adjustment (Masking), whole.
  */
@@ -146,7 +166,7 @@ export function syncPartOf(step: Step): SyncPart | null {
   if (!kind || OWN.has(kind)) return null;
   const mask = maskOf(step);
   if (mask && PART_OF[kind] !== 'retouch') {
-    if (HELD_MASKS.has(mask)) return null;
+    if (heldMask(step, mask)) return null;
     const tool = getTool(step.toolId);
     return tool && !photoFields(tool).length ? 'masks' : null;
   }

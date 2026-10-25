@@ -129,7 +129,8 @@ export async function syncWorkSettings(
  * an open photo gets it as an edit (one undo); a kept work that isn't open
  * has its saved settings changed at once (no undo). Returns what the edit
  * gave on each photo it changed, and the ids that are no photo (or whose
- * settings can't be read). The edit must not draw new pixels.
+ * settings can't be read). The files an edit brings (`Edit.assets`: a
+ * preset's LUT table) are kept with the work.
  */
 export async function editWorks<Result>(
   ids: readonly string[],
@@ -159,7 +160,7 @@ export async function editWorks<Result>(
             return {
               document: settleOn(document, made, record),
               linked: {},
-              assets: new Map(),
+              assets: new Map(Object.entries(made.assets ?? {})),
             };
           },
           onOpen,

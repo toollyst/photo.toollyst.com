@@ -29,6 +29,7 @@ import {
 import { toWorkingSpace } from '../color/working-space';
 import type { FilePortRequest } from '../file-worker/protocol';
 import { GivenPorts } from './given-ports';
+import { decodeHeifSamples } from './heif-decode';
 import type { PixelBytes, WorkerMessage } from './protocol';
 
 /*
@@ -236,7 +237,8 @@ export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
 
 /**
  * A picture file the person opens that the platform can't decode (TIFF,
- * OpenEXR, a Photoshop file's own picture), read at its own depth and
+ * OpenEXR, a Photoshop file's own picture, a HEIC or AVIF of more than 8
+ * bits: its decoder from the CDN, `heif-decode.ts`), read at its own depth and
  * brought to the working space, as the 8-bit engine's bytes with the bits
  * a sample the file had (`codecs/opened-file.ts`). Its Deflate pieces are
  * each inflated by a file worker, as many at once as the workers take:
@@ -244,7 +246,7 @@ export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
  */
 export async function openedFileBytes(file: Blob): Promise<OpenedBytes> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  return openedBytesOf(bytes, inflateIn(file, bytes));
+  return openedBytesOf(bytes, inflateIn(file, bytes), decodeHeifSamples);
 }
 
 /** Inflates a stretch of `file`'s `bytes` on the file workers: a slice of the file goes, not a copy. */
@@ -282,12 +284,15 @@ export type FileColors =
 export async function colorsOfFile(file: Blob): Promise<FileColors | null> {
   const start = new Uint8Array(await file.slice(0, 32).arrayBuffer());
   const deep = (pngBits(start) ?? 8) > 8;
-  if (!openedKindOf(start) && !deep) return null;
+  // An ISO box file (HEIC, AVIF) is one only past 8 bits: its boxes say.
+  const boxes = String.fromCharCode(...start.subarray(4, 8)) === 'ftyp';
+  if (!openedKindOf(start) && !deep && !boxes) return null;
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if (boxes && !openedKindOf(bytes)) return null;
   const inflate = inflateIn(file, bytes);
   if (deep) return { floats: await decodePngFloat(bytes, inflate) };
   try {
-    return { floats: await decodeOpened(bytes, inflate) };
+    return { floats: await decodeOpened(bytes, inflate, decodeHeifSamples) };
   } catch (error) {
     if (!(error instanceof LowerPrecision)) throw error;
   }

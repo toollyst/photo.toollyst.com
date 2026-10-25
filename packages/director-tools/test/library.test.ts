@@ -796,6 +796,57 @@ describe('syncing settings', () => {
     expect(none.text).toContain('no preset');
   });
 
+  test('a develop preset keeps the LUT table its settings name, and says why it can’t (RT-165)', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg']);
+    const { call, attempt } = await connect(window, 'auto');
+    const table = new Blob(['float32 table']);
+    // Graded through a LUT, one of the photo's own settings.
+    window.committed.set('a.jpg', {
+      steps: [
+        {
+          id: 'lut-1',
+          toolId: 'layer:lut',
+          values: { lut: { name: 'Film.cube', asset: 'table-1' } },
+          enabled: true,
+        },
+      ],
+      groups: {},
+      selection: { kind: 'output' },
+    });
+    const save = {
+      photoId: 'a.jpg',
+      to: null,
+      only: ['color'],
+      action: 'save_preset',
+      preset: { name: 'Film' },
+    };
+    // The photo doesn't have the table: nothing is kept, and the agent hears why.
+    const refused = await attempt('copy_to_all_photos', save);
+    expect(refused.result.isError).toBe(true);
+    expect(refused.text).toContain(
+      'the photo doesn’t have the file table-1 that a setting uses',
+    );
+    expect(window.developPresets_).toEqual([]);
+
+    window.assets.set('table-1', table);
+    await call('copy_to_all_photos', save);
+    // The photo it came from lets the table go.
+    window.assets.delete('table-1');
+    await call('copy_to_all_photos', {
+      photoId: 'b.jpg',
+      to: null,
+      only: null,
+      action: 'apply_preset',
+      preset: { name: 'Film' },
+    });
+    expect(window.assets.get('table-1')).toBe(table);
+    expect(
+      window.committed
+        .get('b.jpg')
+        ?.steps.find((step) => step.toolId === 'layer:lut')?.values.lut,
+    ).toEqual({ name: 'Film.cube', asset: 'table-1' });
+  });
+
   test('matches the others’ exposure to one photo’s brightness, measured', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg', 'c.jpg']);
     window.canvases.set('a.jpg', { width: 400, height: 300, color: '#a0a0a0' });

@@ -166,6 +166,7 @@ export {
   type AreaPart,
   type AreaShape,
   areaAssets,
+  areaLayerIds,
   DEFAULT_TOLERANCE,
   isVectorArea,
   MAX_AREA_FEATHER,

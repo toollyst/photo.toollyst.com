@@ -3,7 +3,7 @@ export {
   applyPresetTo,
   developPreset,
   developPresets,
-  keepDevelopPresets,
+  keepDevelopPreset,
   removeDevelopPreset,
   saveDevelopPreset,
 } from './model/develop-presets';

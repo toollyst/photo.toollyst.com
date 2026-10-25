@@ -53,10 +53,15 @@ export type ExportDeps = PhotoAccess & {
   }>;
   /** The presets: the app's (`builtIn`), then the person's. */
   exportPresets(): (ExportPreset & { builtIn: boolean })[];
-  /** Keeps settings as a preset of the person's; false for a built-in name. */
-  saveExportPreset(name: string, settings: ExportSettings): boolean;
-  /** Forgets a preset of the person's; false when there is none. */
-  removeExportPreset(name: string): boolean;
+  /**
+   * Keeps settings as a preset of the person's, a picture watermark's logo
+   * kept with it (then drawn whether or not its photo is open); false for
+   * a built-in name. Throws, saying why, keeping the presets as they were,
+   * when it can't.
+   */
+  saveExportPreset(name: string, settings: ExportSettings): Promise<boolean>;
+  /** Forgets a preset of the person's; false when there is none. Throws, saying why, when it can't. */
+  removeExportPreset(name: string): Promise<boolean>;
 };
 
 /** The largest file handed back in a result, in bytes. */
@@ -201,7 +206,8 @@ function settingsFrom(base: ExportSettings, input: SettingsInput | null) {
     : undefined;
   // A picture is as wide as the photo at most: past it, refused, not cut.
   const picture =
-    mark?.picture ?? (mark?.text ? null : base.watermark?.picture);
+    mark?.picture ??
+    (mark?.text ? null : (base.watermark?.picture ?? base.watermark?.logo));
   if (
     picture &&
     typeof mark?.size === 'number' &&
@@ -244,8 +250,9 @@ function settingsFrom(base: ExportSettings, input: SettingsInput | null) {
           ? {
               watermark: {
                 ...(base.watermark ?? {}),
-                ...(mark.picture ? { text: null } : {}),
-                ...(mark.text ? { picture: null } : {}),
+                // One of words, an open photo or a kept logo.
+                ...(mark.picture ? { text: null, logo: null } : {}),
+                ...(mark.text ? { picture: null, logo: null } : {}),
                 ...mark,
               },
             }
@@ -355,7 +362,7 @@ export const exportTools = (deps: ExportDeps) => [
     name: 'export_presets',
     title: 'Export presets',
     description:
-      'Lists the export presets (the app’s and the person’s, with their settings), keeps settings as a preset of the person’s, or removes one of theirs (Propose or Auto). Not an edit: done at once.',
+      'Lists the export presets (the app’s and the person’s, with their settings), keeps settings as a preset of the person’s, or removes one of theirs (Propose or Auto). A picture watermark’s logo is kept with the preset (watermark.logo), so it marks photos once that photo is closed. Not an edit: done at once.',
     scope: 'read',
     readOnly: false,
     input: z
@@ -386,15 +393,15 @@ export const exportTools = (deps: ExportDeps) => [
         if (!name) throw new Error(`Give the preset's name to ${action} it.`);
         const done =
           action === 'save'
-            ? deps.saveExportPreset(
+            ? await deps.saveExportPreset(
                 name,
                 settingsFrom(presetOf(deps, from), settings),
               )
-            : deps.removeExportPreset(name);
+            : await deps.removeExportPreset(name);
         if (!done) {
           throw new Error(
             action === 'save'
-              ? `"${name}" can't be kept: it is one of the app's presets, or this device keeps nothing.`
+              ? `"${name}" can't be kept: it is one of the app's presets.`
               : `There is no preset of the person's named "${name}".`,
           );
         }

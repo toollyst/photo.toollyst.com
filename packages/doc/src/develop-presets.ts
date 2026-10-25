@@ -6,11 +6,15 @@
 // reset, as Lightroom does. What is on layers and the export settings are
 // the photo's, never in a preset. Its local adjustments (Masking) are
 // adaptive, as Lightroom's: a mask that looks (the sky, the subject) is
-// found again on each photo it is put on.
+// found again on each photo it is put on; one of the photo's own pixels or
+// layers stays with that photo (`syncPartOf`). The files its settings name
+// (a LUT's table) are kept with it and come along when it is put on, so a
+// preset is whole without the photo it was made from.
 
 import { defaultValues, getLayerSpec } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { stepAssets } from './bake';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import {
@@ -36,6 +40,22 @@ export type DevelopPreset = {
   steps: Step[];
 };
 
+/**
+ * A preset as a device keeps it: the preset, and the files its settings
+ * name (a LUT's table) by asset id, the bytes the photo had.
+ */
+export type KeptDevelopPreset = {
+  preset: DevelopPreset;
+  assets: Record<string, Blob>;
+};
+
+/** A preset in short, as a list of them shows it. */
+export type DevelopPresetEntry = Omit<DevelopPreset, 'steps'>;
+
+/** The assets a preset's settings name: the files kept with it. */
+export const developPresetAssets = (preset: Pick<DevelopPreset, 'steps'>) =>
+  stepAssets(preset.steps);
+
 const ADJUST = 'layer:adjust';
 
 const isPart = (part: unknown): part is SyncPart =>
@@ -58,11 +78,14 @@ export function developPresetOf(
   if (!clean || !chosen.length) return null;
   const wanted = new Set<SyncPart>(chosen);
   const steps = photo.steps
-    // A part's own steps, and Adjust, whose values are split by part.
+    // A part's own steps, and Adjust, whose values are split by part (a
+    // masked one is a local adjustment: Masking, or the photo's own).
     .filter((step) => {
       if (step.groupId) return false;
       const part = syncPartOf(step);
-      return part ? wanted.has(part) : step.toolId === ADJUST;
+      if (part) return wanted.has(part);
+      const mask = step.values.mask;
+      return step.toolId === ADJUST && (mask === undefined || mask === 'none');
     })
     .map((step) => structuredClone(step));
   return {
@@ -141,12 +164,16 @@ function scaled(
 
 /**
  * Puts a preset on a photo: its parts set as the preset has them, `amount`%
- * of the way (100: as kept). One undo; null when nothing changes.
+ * of the way (100: as kept). The files its settings name (`assets`, as
+ * kept with it) come along as the edit's assets, under the ids they have
+ * (an asset's id always means the same file). One undo; null when nothing
+ * changes.
  */
 export function applyDevelopPreset(
   target: PhotoDocument,
   preset: DevelopPreset,
   amount = 100,
+  assets: Readonly<Record<string, Blob>> = {},
 ): Edit | null {
   const steps =
     amount === 100
@@ -158,5 +185,16 @@ export function applyDevelopPreset(
     preset.parts,
     preset.name,
   );
-  return made && { ...made, label: `Preset ${preset.name}` };
+  if (!made) return null;
+  const files = Object.fromEntries(
+    stepAssets(made.steps).flatMap((id) => {
+      const blob = assets[id];
+      return blob ? [[id, blob]] : [];
+    }),
+  );
+  return {
+    ...made,
+    label: `Preset ${preset.name}`,
+    ...(Object.keys(files).length ? { assets: files } : {}),
+  };
 }

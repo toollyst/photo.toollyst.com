@@ -11,6 +11,8 @@ const CDN = 'https://cdn.jsdelivr.net';
  */
 export const SCRIPT_PACKAGES = [
   'heic-to@1.5.2',
+  'libheif-js@1.19.8',
+  '@jsquash/avif@2.1.1',
   'libraw-wasm@1.6.0',
   'paper@0.16.0',
   'ag-psd@31.0.2',
@@ -44,7 +46,9 @@ export const CONNECT_PATHS = [
  * What the window may load: its own build, and the public CDNs the editor
  * loads heavy code from (AGENTS.md: fonts, decoders, models).
  * Inline scripts are Next's and the boot scripts'; WASM runs the decoders,
- * and the HEIC decoder (libheif, emscripten) also evaluates strings. The
+ * and the HEIC decoders (libheif, emscripten: heic-to's, and libheif-js's
+ * for 10 and 12 bits, whose bindings make functions from strings) also
+ * evaluate strings. The
  * window has no Node and runs only this build and those pinned files.
  */
 export const CSP = [

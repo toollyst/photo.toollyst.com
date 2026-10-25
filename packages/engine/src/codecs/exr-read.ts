@@ -1,6 +1,7 @@
 import type { ProfileSpec } from '../color/icc';
 import { primariesOf, screen, type Xy } from '../color/profiles';
 import { inflateAtMost } from './deflate';
+import { halfTable } from './exr';
 import {
   EXR_LINES,
   EXR_UNREAD,
@@ -13,7 +14,8 @@ import type { Inflate } from './tiff';
 /*
  * OpenEXR read at its own precision, for the 32-bit engine: scan lines or
  * tiles (the full-size level of a mipmapped one), half (16-bit) or float
- * (32-bit) channels, every compression but DWA (`exr-blocks.ts`), in any
+ * (32-bit) channels, every compression up to DWAA and DWAB (`exr-blocks.ts`;
+ * not OpenEXR 3.4's HTJ2K and Zstandard), in any
  * line order. A file of several parts gives its first picture that has
  * colors, and says the rest didn't come in (`skipped`); deep parts are
  * passed over. The colors are R, G and B (A when there), or Y alone
@@ -30,28 +32,6 @@ const FLOAT = 2;
 
 /** Bytes a sample, by pixel type: UINT, HALF, FLOAT. */
 const SIZES = [4, 2, 4];
-
-/** Every half float's value, made the first time one is read. */
-let halves: Float32Array | null = null;
-
-function halfTable(): Float32Array {
-  if (halves) return halves;
-  halves = new Float32Array(65536);
-  for (let h = 0; h < 65536; h++) {
-    const sign = h & 0x8000 ? -1 : 1;
-    const exponent = (h >> 10) & 31;
-    const mantissa = h & 1023;
-    halves[h] =
-      exponent === 0
-        ? sign * mantissa * 2 ** -24
-        : exponent === 31
-          ? mantissa
-            ? Number.NaN
-            : sign * Number.POSITIVE_INFINITY
-          : sign * (1 + mantissa / 1024) * 2 ** (exponent - 15);
-  }
-  return halves;
-}
 
 /** A channel as the file lists it (in a block, `ExrBlockChannel`). */
 type Channel = ExrBlockChannel & { name: string };

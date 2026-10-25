@@ -23,6 +23,7 @@ import { translate } from '../../../shared/i18n';
 import { isAudioFile } from '../../../shared/lib/audio';
 import { extensionFor, shortenMiddle } from '../../../shared/lib/format';
 import {
+  isAvif,
   isHeic,
   isRaw,
   isSupportedImage,
@@ -35,7 +36,7 @@ import { rawToPng } from '../../../shared/lib/raw';
 import { isVideoFile } from '../../../shared/lib/video-frames';
 import { documents, photoSources } from '../../../shared/platform';
 import { decodedToPng, isDecodedHere } from '../lib/decoded-file';
-import { heicToJpeg } from '../lib/heic';
+import { heifToPicture } from '../lib/heic';
 import { versionProblem } from '../lib/version-problem';
 import { openAudioFiles } from './open-audio';
 import { isFontFile, openFontFiles } from './open-font';
@@ -322,8 +323,8 @@ export const isPhotoFile = (file: File) =>
 
 /**
  * A picture file (`isPhotoFile`) read as a photo, not yet added: HEIC,
- * TIFF, OpenEXR and RAW converted first (TIFF and OpenEXR read at their
- * own depth, which the photo keeps). `original` is its size when it was
+ * TIFF, OpenEXR and RAW converted first (TIFF, OpenEXR and a HEIC or AVIF
+ * of more than 8 bits read at their own depth, which the photo keeps). `original` is its size when it was
  * too large for this device and came in smaller.
  */
 export async function readPhotoFile(
@@ -335,13 +336,14 @@ export async function readPhotoFile(
     original?: Size;
     bits?: number;
     skipped?: string[];
-  } = isHeic(file)
-    ? await heicToJpeg(file)
-    : isRaw(file)
-      ? await rawToPng(file)
-      : isDecodedHere(file)
-        ? await decodedToPng(file)
-        : { blob: file };
+  } =
+    isHeic(file) || isAvif(file)
+      ? await heifToPicture(file)
+      : isRaw(file)
+        ? await rawToPng(file)
+        : isDecodedHere(file)
+          ? await decodedToPng(file)
+          : { blob: file };
   // Its callers tell the person, once for all the files they read.
   const { photo, original } = await createPhoto(
     converted.blob,

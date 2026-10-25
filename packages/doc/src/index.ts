@@ -214,7 +214,10 @@ export { decontaminateColors } from './decontaminate';
 export {
   applyDevelopPreset,
   type DevelopPreset,
+  type DevelopPresetEntry,
+  developPresetAssets,
   developPresetOf,
+  type KeptDevelopPreset,
   PRESET_PARTS,
   readDevelopPreset,
 } from './develop-presets';
@@ -323,6 +326,7 @@ export {
   exportSize,
   exportSizing,
   exportSteps,
+  type KeptLogo,
   LEAST_SCREEN_SCALE,
   MOST_SCREEN_SCALE,
   type NameFacts,
@@ -334,6 +338,7 @@ export {
   screenRuns,
   type Watermark,
   watermarkBox,
+  withKeptLogo,
 } from './export-settings';
 export {
   ADJUST_TOOL,
@@ -754,7 +759,12 @@ export {
   type StraightenWay,
   straightenWarp,
 } from './perspective-warp';
-export { photosRead, retargetPhotos, retargetStep } from './photo-refs';
+export {
+  photosRead,
+  retargetAssets,
+  retargetPhotos,
+  retargetStep,
+} from './photo-refs';
 export { placePath, turnedPlacement } from './place';
 export {
   DEFAULT_PRINT,
