@@ -20,6 +20,7 @@ export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
 export type { InstalledFont, LocalFonts } from './local-fonts';
 export { type Machine, roomOnDisk } from './machine';
+export { OPENABLE_EXTENSIONS, OPENABLE_TYPES } from './openable';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
 export type { FoundPhoto, PhotoRef, PhotoSources } from './photo-sources';
 export { byPath, inPickedFolder } from './photo-sources';
