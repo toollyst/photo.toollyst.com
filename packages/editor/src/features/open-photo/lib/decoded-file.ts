@@ -29,10 +29,16 @@ export function isExr(file: File): boolean {
 /** A picture file the engine decodes, not the browser. */
 export const isDecodedHere = (file: File) => isTiff(file) || isExr(file);
 
-/** A file the engine decoded, as the PNG the photo opens with, and the bits a sample it had. */
-export async function decodedToPng(
-  file: Blob,
-): Promise<{ blob: Blob; bits: number; original?: undefined }> {
+/**
+ * A file the engine decoded, as the PNG the photo opens with, the bits a
+ * sample it had, and what of it did not come in (an OpenEXR's other parts).
+ */
+export async function decodedToPng(file: Blob): Promise<{
+  blob: Blob;
+  bits: number;
+  skipped?: string[];
+  original?: undefined;
+}> {
   const image = await renderEngine.decodePicture(file);
   const canvas = new OffscreenCanvas(image.width, image.height);
   const context = canvas.getContext('2d');
@@ -43,5 +49,9 @@ export async function decodedToPng(
     0,
     0,
   );
-  return { blob: await canvasToBlob(canvas, 'image/png'), bits: image.bits };
+  return {
+    blob: await canvasToBlob(canvas, 'image/png'),
+    bits: image.bits,
+    ...(image.skipped ? { skipped: image.skipped } : {}),
+  };
 }

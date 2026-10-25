@@ -1,3 +1,4 @@
+import { renderEngine } from '@photo/engine';
 import {
   encodeDeepTiff,
   encodeExr,
@@ -105,4 +106,23 @@ describe('opening a file the browser can’t decode', () => {
       expect(got.every((value, i) => value === alone.data[i])).toBe(true);
     });
   }
+
+  it('passes on what of the file did not come in', async () => {
+    vi.stubGlobal('ImageData', NodeImageData);
+    vi.stubGlobal('OffscreenCanvas', NodeCanvas);
+    const skipped = ['the file’s other parts (only its first picture came in)'];
+    const decode = vi.spyOn(renderEngine, 'decodePicture').mockResolvedValue({
+      width: 1,
+      height: 1,
+      data: new Uint8ClampedArray(4),
+      bits: 16,
+      skipped,
+    });
+    try {
+      const opened = await decodedToPng(new Blob(['exr']));
+      expect(opened.skipped).toEqual(skipped);
+    } finally {
+      decode.mockRestore();
+    }
+  });
 });

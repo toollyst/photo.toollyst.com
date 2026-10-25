@@ -179,6 +179,8 @@ export const editorPhoto: Messages = {
     '이 앱에 없는 글꼴의 글자(픽셀로)',
   'text styles this app doesn’t have (as pixels)':
     '이 앱에 없는 글자 스타일(픽셀로)',
+  'the file’s other parts (only its first picture came in)':
+    '파일의 다른 부분(첫 그림만 가져옴)',
   'vector mask shapes that intersect or exclude':
     '교차하거나 제외하는 벡터 마스크 모양',
   'blend modes this app doesn’t have (as Normal)':
