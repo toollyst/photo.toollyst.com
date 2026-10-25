@@ -50,7 +50,7 @@ import {
   tone,
 } from './pixels';
 import { paperSize, printCheck } from './print';
-import { blankCanvas, qualityOf } from './quality';
+import { blankCanvas, NO_QUALITY, qualityOf } from './quality';
 import { averageColor, histogramOf } from './sample';
 
 /** A small render to measure, and the size of the picture it stands for. */
@@ -269,6 +269,8 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           const item = byId.get(id);
           return item ? whatOf(item) : id;
         };
+        // Halos, seams and flattened parts past the largest of each, counted.
+        let moreAreas: Record<string, number> = {};
         const findings: JsonObject[] = layoutFindings(
           items.map(({ step, box, text }) => ({
             id: step.id,
@@ -343,9 +345,9 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
             ),
           );
           // A design on a blank canvas has no photo to keep.
-          const { halo, flattened, seam } = blankCanvas(was)
-            ? { halo: [], flattened: [], seam: [] }
-            : qualityOf(after, was);
+          const quality = blankCanvas(was) ? NO_QUALITY : qualityOf(after, was);
+          const { halo, flattened, seam } = quality;
+          moreAreas = quality.more;
           for (const { area, amount } of halo) {
             findings.push({ issue: 'halo', area: { ...area }, off: amount });
           }
@@ -367,6 +369,13 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           ...(photo.proposed ? { proposed: true } : {}),
           findings: worstFirst(findings).slice(0, MOST),
           ...(findings.length > MOST ? { more: findings.length - MOST } : {}),
+          ...(Object.values(moreAreas).some(Boolean)
+            ? {
+                moreAreas: Object.fromEntries(
+                  Object.entries(moreAreas).filter(([, n]) => n > 0),
+                ),
+              }
+            : {}),
           colors: palette(whole),
           tone: { ...tone(whole) },
           ...lightest(whole),
