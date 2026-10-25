@@ -309,7 +309,7 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
      - 변형의 기울이기와 콜라주의 칸은 이미 있는 `mappedPicture`(바이큐빅)로 그립니다.
      - `GpuContext`에 `photo(id)`(다른 열린 사진)와 `under`(아래 그림)가 생겼습니다. displace의 지도가 씁니다.
      - 같이 고친 것: `triangleLod`가 돌리기만 한 삼각형의 넓이 반올림을 줄인 것으로 보아, 이웃 삼각형과 다른 필터(쌍선형·바이큐빅)로 읽어 가운데에 1 px 이음매가 생겼습니다(5.7단계, `test/render/gpu-resample.test.ts`).
-     - 아직: framing·upscale(모델), raw(디코더: P2).
+     - 아직: raw(디코더: P2). framing·upscale은 아래 모델 묶음에서 옮김.
    - 셋째 묶음(2026-10-23, 숫자는 Deno + wgpu/Metal 하네스의 512 × 1024 parity 그림, 불투명·알파; 24 MP 시간도 하네스): fill(0), gradient·pattern(정확한 값과 0.001·0.015단계, 아래), clouds(0.51, 24 MP 32 ms, 섬유 60–180 ms), hue(정확한 값과, 아래; 20 ms), colorize(정확한 값과 0.005단계, 아래; 100–290 ms), convert-profile·point-color·filter(정확한 값과 0.0001·0.011·0.0001단계, 아래; 20–65 ms), deinterlace(0.5, 26–57 ms), ntsc(0.5, 21 ms), median(0, 위 순위 필터), stylize(엠보스·가장자리·바람·돌출 0.5, 솔라리즈·확산·타일·윤곽 0, 유화는 아래; 20–90 ms, 유화 0.4–1초, 돌출 1.4–1.7초), svg-filter(0.5, CPU 다리), lighting(0.5, 20–36 ms), lens-flare(0.58, 21–25 ms), dodge(정확한 값과 0.0002단계, 하네스는 붓 모양을 해석식으로 그려 붓 둘레의 계산만 봄), hdr-toning(0.58, 0.55–0.8초), red-eye(0.5, 반사광이 있는 동물 눈 0.89; 눈 영역만 CPU에서), light-wrap(0.5, 15–20 ms), cast-shadow(0.5, 16–19 ms).
    - 리터치·합성 묶음(2026-10-25; 숫자는 브라우저(Chromium, Metal) 하네스의 `parityPart`, 512 × 384, 정확한 값은 768 × 512와 반 크기): clone·heal·patch·apply-image·match·harmonize·match-grain·match-focus·stack·panorama가 GPU 렌더러를 가짐.
      - 새 부품은 둘입니다. 색 맞추기(`gpu/color-match.ts`: 색을 셀 면적 평균 사본(`countedLevels`, 긴 변 256 px까지, 0–255 단계)과 Lab 옮기기(`WGSL_MATCH`의 `matched_lab`·`matched`, `matchValues`)): 색 맞추기와 조화가 같은 통계와 같은 옮기기를 쓰는데 그것을 하는 부품이 없었습니다. 붓질마다 칠하는 판(`gpu/retouch.ts`의 `GpuRetouch`: 상자 읽기, 자리 지도로 읽기, 붓의 덮임, 칠하기·지우기): 닷지가 렌더러 안에서 하던 붓질을 복제·힐·패치가 같이 써야 했습니다.
@@ -325,6 +325,15 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
        - 결과가 GPU의 한 변(`maxTextureDimension2D`, 16384)을 넘으면 그 안의 타일로 만듭니다(`core/picture-tiles.ts`의 `tileBoxes`, `gpu/tiles.ts`의 `TiledPicture`, 파노라마의 `panoramaTiles`). 높이를 맞추다 한 변을 넘게 넓어진 샷도 타일로 크기를 맞춥니다(`resample-filter.ts`의 `sizedParts`: 같은 탭이라 통째로 한 것과 같은 픽셀). 단계는 아직 그림 하나를 넘기므로(타일 단계는 G11) 한 변을 넘는 파노라마는 렌더러(`gpuPanorama`)가 "over the 16384 px a side the GPU engine holds in one picture yet"으로 말하고(자르지 않으면 만들기 전에) 줄이지 않습니다. 스택의 결과는 이 사진의 크기라 늘 텍스처 하나에 듭니다.
        - GPU에서 읽기는 64 MiB 띠씩입니다(`picture.ts`의 `readRows`, `rowBands`): 16384 px 정사각형의 float는 4 GiB라 버퍼 하나(`maxBufferSize`)를 넘습니다. 모든 `floatsOf`·`levelsOf`가 같이 씁니다.
        - 찾은 자리(작은 사본의 정합)는 그대로이고, 정확한 값(`exact-layers`의 `exactPanorama`)도 같이 제 크기입니다. 시험: `test/stack/budget.test.ts`(30,000 px 계획이 제 크기, 타일마다 한 변 안, 예산 밖은 말로), `test/core/picture-tiles.test.ts`(타일과 띠), `merge` 시험의 `tiled panorama n`(128 px 타일로 만든 파노라마가 통째로 만든 것과 0단계, 샷도 타일로 크기를 맞춤; 타일 한 변 128 이하).
+   - 모델 묶음(2026-10-25): cutout·framing·upscale·denoise·inpaint(Content-Aware Fill과 Remove)·matting·decontaminate·face·body가 GPU 렌더러를 가짐. colorize는 셋째 묶음에서 옮김. 모델은 그대로 모델 워커에서 돌고(`onnxSession`), 모델이 보는 것은 GPU 그림을 한 번 읽은 8비트(`gpu/model-input.ts`의 `modelViewOf`: 마스크·누끼·제품 사진이 같은 비트맵을 나눠 모델이 한 번만 돔, §2의 결정), 모델이 내놓은 것은 float로 올려 섞습니다.
+     - 새 부품: 피사체 격자를 픽셀마다 float로(`gpu/subject.ts`의 `subjectPicture`, CPU의 정확한 값은 `core/subject.ts`의 `subjectAlphas`: 픽셀 가운데에서 쌍선형, 작은 피사체의 `detail`은 그 안의 온전한 픽셀에만(`wholePixelsIn`, 8비트의 `maskCanvas`도 이것을 씀)), 타일을 반올림하지 않고 놓기(`core/tiles.ts`의 `LevelTileSink`·`levelSink`, GPU는 `gpu/model-tiles.ts`의 `GpuTileSink`: 겹친 곳의 램프를 GPU에서), 디프린지(`gpu/decontaminate.ts`의 `defringedPicture`: 투명한 곳 둘레의 상자 + Decontaminate 100), 레이어 자신의 마스크(`gpu/mask.ts`의 `layerMaskOf`·`maskAlphaOf`: 패치도 이제 이것을 씀).
+     - 나눈 것(두 엔진이 같이 씀): 누끼의 가장자리·그림자 모양(`layers/cutout/edge.ts`), 업스케일의 모델과 타일(`layers/upscale/model.ts`), 노이즈 제거의 타일(`denoiseInto`), 채우기의 구멍과 조각(`layers/inpaint/parts.ts`: 구멍 `holeOfAlpha`, 조각 `fillParts`, 512 칸 위의 구멍 `holeOnSquare`), 지우기 모델(`model-fill.ts`의 `removeModel`). `smoothSkin`은 바이트와 반올림하지 않은 단계를 모두 받습니다.
+     - 0–1 밖: 누끼는 그림의 색 그대로(하양 위도), 노이즈 제거는 모델이 본(0–1로 자른) 값에서 바뀐 만큼만 그림에 더해 하양 위의 빛이 남고(`x + (clean − clip(x)) × 세기`), 업스케일은 모델이 못 본 몫(`x − clip(x)`)을 바이큐빅으로 키워 다시 더합니다. 모델의 출력 자체는 바이트처럼 0–255로 자릅니다(`planePixels`).
+     - 얼굴·몸의 휘기는 유동화와 같은 `fieldMap` + `remappedPicture`(곱한 알파로 쌍선형, 가장자리 잡기)입니다. 작업 지시는 포토샵 바이큐빅이었지만 옛 쪽(`displacePixels`)과 유동화·퍼펫이 모두 쌍선형이라 같은 자리를 같은 필터로 읽게 두었습니다(바이큐빅으로 바꾸면 유동화와 같이 바꿈: 사용자에게 물음). 피부는 상자만 읽어 반올림하지 않은 단계에서 `smoothSkin`, 다시 씀(`withPart`).
+     - 제품 사진(framing)은 사진을 정수 픽셀에 놓습니다(`framedPicture`). 틀은 모델의 거친 격자에서 나오므로 픽셀의 소수는 뜻이 없고 사진이 날카로운 채 남습니다.
+     - 지우기 모델의 512 칸 사본과 되돌림은 포토샵의 바이큐빅(`sizedPicture`), 텍스처 채우기(PatchMatch)는 반올림하지 않은 단계에서 돕니다(패치와 같음).
+     - 시험(`bench-models.ts`, 대역 모델: 피사체는 왼쪽 반, 지우기는 구멍 밖의 평균색, 업스케일은 가장 가까운 픽셀, 노이즈 제거는 5 × 5 평균; CDN 없음): `exact-layers`의 `kind n`·`kind n at half`는 GPU를 같은 단계를 모델의 답에서 CPU float로 한 값과 견줍니다(cutout 4, framing 3, upscale 3, denoise 3, inpaint 3, decontaminate 2, matting 3, face 3, body 3가지, 255/4096 안). `models` 시험은 옛 결과(`8-bit kind n`, `OLD_IS_WRONG`이 아니면 1단계 안), 바뀐 몫(`changed …`), 0–1 밖의 NaN(`bright … nonfinite`)과 하양 위의 빛(`bright … most`, 255 넘음)을 봅니다. G3 표의 기본값에는 얼굴·몸의 점, 채울 타원, 부드러운 가장자리를 줍니다(`MODEL_GIVEN`). G3 표의 `gpuLayer`는 이제 레이어의 마스크(`layerMaskOf`)와 마스크의 Decontaminate까지 옛 단계처럼 얹습니다. 숫자는 아직 재지 않았습니다(이 묶음은 하네스 없이 만듦: 메인 세션의 E2E가 찍음).
+     - 아직 정하지 않은 예산(사용자에게 물음): 업스케일·노이즈 제거는 모델이 볼 그림을 바이트로 읽고(픽셀당 4 B, 옛 쪽과 같음) 결과를 float 그림으로 둡니다(16 B). 업스케일은 마지막 결과 하나를 GPU에 지녀(에이전트의 렌더·check가 다시 그릴 때 모델이 다시 돌지 않게), 268 MP(4배)에서 4.3 GB입니다.
 6. **P5 그리기 레이어**
    - 글자·도형·경로·채우기·그라디언트·메시 그라디언트·패턴·브러시·라이브 페인트를 옮깁니다. 모양은 래스터, 색과 섞기는 GPU입니다.
    - 브러시 자국을 GPU에서 찍어 큰 브러시도 빠르게 합니다.
@@ -488,6 +497,13 @@ GPU 렌더러가 옛 결과와 1단계 넘게 다른 레이어는 어느 쪽이 
   - **patch**(2.63–10.92단계): 옛 쪽은 영역의 부드러운 가장자리를 8비트 블러로 만들어 마스크가 4–5.4 알파 단계 다르고, 채우기의 찾기(PatchMatch)가 바이트에서 다른 길로 갑니다. 힐한 값도 heal처럼 자릅니다.
   - **stack**(G3 표 53.5단계, 반 크기 110.6; 같은 크기의 샷 0–0.5, 3/4 크기의 샷 56): 옛 쪽은 크기가 다른 샷을 캔버스의 smoothing으로 맞춥니다. GPU는 바이큐빅이고, 맞춘 샷이 다르니 정렬도 조금 다릅니다.
   - **panorama**(같은 높이의 샷 0단계, 3/4 높이의 샷 255단계: 평균 0.56, 10%의 픽셀이 1단계 넘음): 옛 쪽은 높이가 다른 샷을 캔버스로 맞춥니다. 캔버스로 맞춘 샷을 GPU의 float 길에 넣으면 옛 결과와 0.5단계이므로 차이는 맞추기에서 옵니다(바이큐빅과 캔버스는 가장자리에서 25.6단계). 그 차이가 찾은 자리를 0.06 px(배율 0.0009) 옮겨 단단한 가장자리에서 크게 다릅니다. 어느 쪽 자리도 참 자리(307 px, 배율 1)에 더 가깝지 않습니다(캔버스 306.14 px·0.9899, 바이큐빅 306.08 px·0.9890). G3 표의 기본값에는 다른 샷이 없어 두 엔진 모두 사진을 그대로 두므로(0단계) 파노라마는 `merge` 시험이 봅니다.
+- 모델 묶음(2026-10-25). 숫자는 아직 재지 않았고 아래는 코드에서 본 까닭입니다(메인 세션의 G3가 찍음). 모델의 답은 두 엔진이 같은 대역에서 받으므로 차이는 모두 그 둘레에서 옵니다.
+  - **cutout**: 옛 쪽은 모델의 격자를 바이트로 반올림한 캔버스에 그려 캔버스의 smoothing으로 늘리고(GPU는 격자를 픽셀 가운데에서 float로 쌍선형), 다듬기·가장자리 곡선 뒤에 알파를 바이트로 반올림하며, 그림자를 블러(`blurCanvas`: 시그마 4를 넘으면 작은 사본을 흐려 키움)로 흐리고 소수 픽셀 자리에 그립니다. 벤치의 그림자 블러는 110 px쯤입니다. GPU는 같은 그림자 모양을 정수 자리의 캔버스에 그려(`shadowCoverage`) float로 흐립니다.
+  - **framing**: 옛 쪽은 사진을 소수 픽셀 자리(벤치에서 x 360.73, y 232.7)에 그려 캔버스가 smoothing으로 다시 뽑습니다(사진 전체가 반 픽셀 흐려짐). GPU는 정수 픽셀에 놓습니다(위 §5).
+  - **upscale**: 옛 쪽은 모델의 타일을 바이트로 반올림하고, 겹친 곳을 섞어 다시 반올림합니다. 미리보기(배율 1 아래)는 캔버스의 smoothing으로 키웁니다(GPU는 포토샵의 바이큐빅, resize·collage와 같은 이유).
+  - **denoise**: 옛 쪽은 타일마다 바이트로 반올림하고 겹친 곳을 섞어 다시 반올림해 2단계까지 다릅니다(Vitest `test/core/tiles.test.ts`: 바이트와 반올림하지 않은 단계가 1.24단계).
+  - **inpaint**: 옛 쪽은 바이트에서 채웁니다(PatchMatch가 다른 길로 갈 수 있음, 패치와 같음). Remove는 512 칸 사본과 되돌림을 캔버스의 smoothing으로 합니다(GPU는 바이큐빅). 구멍을 512 칸에 옮길 때 옛 쪽은 캔버스의 smoothing이 닿는 칸, GPU는 구멍의 픽셀이 닿는 모든 칸입니다(`holeOnSquare`).
+  - 1단계 안이어야 하는 것: decontaminate(부드러운 마스크, `bench-parts.ts`의 `8-bit … opaque`가 이미 1단계 안), matting(불투명한 사진에서는 하는 일이 없음; 반투명한 누끼에서 정확한 값과 견줌), face(피부를 바이트로 반올림한 뒤 바이트에서 휨: 반올림 둘로 1단계까지), body(0.5단계).
 
 ### G1·G2 시험이 짚은 GPU 쪽 할 일
 

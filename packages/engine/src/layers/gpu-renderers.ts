@@ -7,6 +7,7 @@ import { gpuBalance } from './balance/gpu';
 import { gpuBitmap } from './bitmap/gpu';
 import { gpuBlackWhite } from './black-white/gpu';
 import { gpuBlur } from './blur/gpu';
+import { gpuBody } from './body/gpu';
 import { gpuBorder } from './border/gpu';
 import { gpuCalibration } from './calibration/gpu';
 import { gpuCanvas } from './canvas/gpu';
@@ -22,15 +23,20 @@ import { gpuContentAwareScale } from './content-aware-scale/gpu';
 import { gpuConvertProfile } from './convert-profile/gpu';
 import { gpuCrop } from './crop/gpu';
 import { gpuCurve } from './curve/gpu';
+import { gpuCutout } from './cutout/gpu';
+import { gpuDecontaminate } from './decontaminate/gpu';
 import { gpuDeinterlace } from './deinterlace/gpu';
+import { gpuDenoise } from './denoise/gpu';
 import { gpuDisplace } from './displace/gpu';
 import { gpuDistort } from './distort/gpu';
 import { gpuDodge } from './dodge/gpu';
 import { gpuDuotone } from './duotone/gpu';
 import { gpuEqualize } from './equalize/gpu';
 import { gpuExposure } from './exposure/gpu';
+import { gpuFace } from './face/gpu';
 import { gpuFill } from './fill/gpu';
 import { gpuFilter } from './filter/gpu';
+import { gpuFraming } from './framing/gpu';
 import { gpuGlitch } from './glitch/gpu';
 import { gpuGradient } from './gradient/gpu';
 import { gpuGradientMap } from './gradient-map/gpu';
@@ -42,6 +48,7 @@ import { gpuHeal } from './heal/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuHue } from './hue/gpu';
 import { gpuImage } from './image/gpu';
+import { gpuInpaint } from './inpaint/gpu';
 import { gpuLensCorrection } from './lens-correction/gpu';
 import { gpuLensFlare } from './lens-flare/gpu';
 import { gpuLevels } from './levels/gpu';
@@ -52,6 +59,7 @@ import { gpuLut } from './lut/gpu';
 import { gpuMatch } from './match/gpu';
 import { gpuMatchFocus } from './match-focus/gpu';
 import { gpuMatchGrain } from './match-grain/gpu';
+import { gpuMatting } from './matting/gpu';
 import { gpuMedian } from './median/gpu';
 import { gpuMirror } from './mirror/gpu';
 import { gpuMixer } from './mixer/gpu';
@@ -86,6 +94,7 @@ import { gpuThreshold } from './threshold/gpu';
 import { gpuTone } from './tone/gpu';
 import { gpuTransform } from './transform/gpu';
 import { gpuTrim } from './trim/gpu';
+import { gpuUpscale } from './upscale/gpu';
 import { gpuVignette } from './vignette/gpu';
 import { gpuWideAngle } from './wide-angle/gpu';
 
@@ -106,6 +115,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     bitmap: gpuBitmap as GpuRenderer<PropSchema>,
     'black-white': gpuBlackWhite as GpuRenderer<PropSchema>,
     blur: gpuBlur as GpuRenderer<PropSchema>,
+    body: gpuBody as GpuRenderer<PropSchema>,
     border: gpuBorder as GpuRenderer<PropSchema>,
     calibration: gpuCalibration as GpuRenderer<PropSchema>,
     canvas: gpuCanvas as GpuRenderer<PropSchema>,
@@ -121,6 +131,9 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     colorize: gpuColorize as GpuRenderer<PropSchema>,
     'convert-profile': gpuConvertProfile as GpuRenderer<PropSchema>,
     curve: gpuCurve as GpuRenderer<PropSchema>,
+    cutout: gpuCutout as GpuRenderer<PropSchema>,
+    decontaminate: gpuDecontaminate as GpuRenderer<PropSchema>,
+    denoise: gpuDenoise as GpuRenderer<PropSchema>,
     displace: gpuDisplace as GpuRenderer<PropSchema>,
     distort: gpuDistort as GpuRenderer<PropSchema>,
     deinterlace: gpuDeinterlace as GpuRenderer<PropSchema>,
@@ -128,8 +141,10 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     duotone: gpuDuotone as GpuRenderer<PropSchema>,
     equalize: gpuEqualize as GpuRenderer<PropSchema>,
     exposure: gpuExposure as GpuRenderer<PropSchema>,
+    face: gpuFace as GpuRenderer<PropSchema>,
     fill: gpuFill as GpuRenderer<PropSchema>,
     filter: gpuFilter as GpuRenderer<PropSchema>,
+    framing: gpuFraming as GpuRenderer<PropSchema>,
     glitch: gpuGlitch as GpuRenderer<PropSchema>,
     gradient: gpuGradient as GpuRenderer<PropSchema>,
     'gradient-map': gpuGradientMap as GpuRenderer<PropSchema>,
@@ -141,12 +156,14 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'lens-correction': gpuLensCorrection as GpuRenderer<PropSchema>,
     hue: gpuHue as GpuRenderer<PropSchema>,
     image: gpuImage as GpuRenderer<PropSchema>,
+    inpaint: gpuInpaint as GpuRenderer<PropSchema>,
     'lens-flare': gpuLensFlare as GpuRenderer<PropSchema>,
     levels: gpuLevels as GpuRenderer<PropSchema>,
     liquify: gpuLiquify as GpuRenderer<PropSchema>,
     'light-wrap': gpuLightWrap as GpuRenderer<PropSchema>,
     lighting: gpuLighting as GpuRenderer<PropSchema>,
     lut: gpuLut as GpuRenderer<PropSchema>,
+    matting: gpuMatting as GpuRenderer<PropSchema>,
     median: gpuMedian as GpuRenderer<PropSchema>,
     mirror: gpuMirror as GpuRenderer<PropSchema>,
     mixer: gpuMixer as GpuRenderer<PropSchema>,
@@ -181,6 +198,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     tone: gpuTone as GpuRenderer<PropSchema>,
     transform: gpuTransform as GpuRenderer<PropSchema>,
     trim: gpuTrim as GpuRenderer<PropSchema>,
+    upscale: gpuUpscale as GpuRenderer<PropSchema>,
     vignette: gpuVignette as GpuRenderer<PropSchema>,
     'wide-angle': gpuWideAngle as GpuRenderer<PropSchema>,
   };

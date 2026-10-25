@@ -10,6 +10,7 @@ import {
   type SubjectGrid,
   type SubjectLook,
   seeSubject,
+  subjectAlphas,
   subjectAt,
   subjectBox,
 } from '../../src/core/subject';
@@ -586,5 +587,53 @@ describe('the subject of a long canvas, seen by either model (RT-36)', () => {
     const mask = await seeSubject(image, look, 2);
     expect(wrongRows(mask)).toEqual([]);
     expect(seen.runs).toBeLessThanOrEqual(4);
+  });
+});
+
+describe('the subject at each pixel (the GPU engine’s mask)', () => {
+  it('is the grid read between its cells at each pixel’s middle, as subjectAt reads it', () => {
+    const mask = grid(8, 2, 1, 5, 6);
+    const alphas = subjectAlphas(mask, 20, 13);
+    for (const [x, y] of [
+      [0, 0],
+      [5, 3],
+      [7, 12],
+      [19, 6],
+    ]) {
+      expect(alphas[y * 20 + x]).toBeCloseTo(
+        subjectAt(mask, (x + 0.5) / 20, (y + 0.5) / 13),
+        6,
+      );
+    }
+    // Between levels: nothing rounded.
+    expect(
+      [...alphas].some((a) => a > 0.01 && a < 0.99 && (a * 255) % 1 > 0.01),
+    ).toBe(true);
+  });
+
+  it('is nothing past the view a long picture was seen in', () => {
+    const mask = {
+      ...grid(4, 0, 0, 4, 4),
+      view: { x: 0.25, y: 0, width: 0.5, height: 1 },
+    };
+    const alphas = subjectAlphas(mask, 16, 4);
+    expect(alphas[16 + 1]).toBe(0);
+    expect(alphas[16 + 8]).toBe(1);
+    expect(alphas[16 + 14]).toBe(0);
+  });
+
+  it('takes a closer look’s cells on the whole pixels inside its part', () => {
+    const detail = {
+      size: 4,
+      rows: 4,
+      data: new Float32Array(16).fill(0.25),
+      area: { x: 0.26, y: 0.26, width: 0.5, height: 0.5 },
+    };
+    const alphas = subjectAlphas({ ...grid(4, 0, 0, 4, 4), detail }, 10, 10);
+    // Pixels 2 and 7 are only partly inside (2.6–7.6 px): the grid's.
+    expect(alphas[5 * 10 + 2]).toBe(1);
+    expect(alphas[5 * 10 + 3]).toBeCloseTo(0.25, 6);
+    expect(alphas[5 * 10 + 6]).toBeCloseTo(0.25, 6);
+    expect(alphas[5 * 10 + 7]).toBe(1);
   });
 });

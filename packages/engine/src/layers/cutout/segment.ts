@@ -1,5 +1,9 @@
 import { FULL_RECT } from '../../core/geometry';
-import { type SubjectGrid, seeSubject } from '../../core/subject';
+import {
+  type SubjectGrid,
+  seeSubject,
+  wholePixelsIn,
+} from '../../core/subject';
 import type { Rect } from '../../core/types';
 import { BIREFNET_LITE, U2NETP } from '../../models/catalog';
 import { createCanvas } from '../../render/canvas';
@@ -145,11 +149,9 @@ export function maskCanvas(
   small.width = 0;
   if (!detail) return canvas;
   const { area } = detail;
-  const left = Math.ceil(area.x * width);
-  const top = Math.ceil(area.y * height);
-  const right = Math.floor((area.x + area.width) * width);
-  const bottom = Math.floor((area.y + area.height) * height);
-  if (right <= left || bottom <= top) return canvas;
+  const part = wholePixelsIn(area, width, height);
+  if (!part) return canvas;
+  const { left, top, right, bottom } = part;
   const fine = cellsCanvas(detail.size, detail.rows, detail.data);
   // Those pixels in its cells.
   const across = detail.size / (area.width * width);

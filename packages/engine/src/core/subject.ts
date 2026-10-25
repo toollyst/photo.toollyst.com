@@ -717,3 +717,58 @@ export function subjectAt(grid: SubjectGrid, u: number, v: number): number {
   if (x < 0 || x > 1 || y < 0 || y > 1) return 0;
   return sampleGrid(grid, x, y);
 }
+
+/**
+ * The whole pixels of a `width` × `height` image inside `area` (0–1 of
+ * it): where a closer look's cells decide (`maskCanvas` draws them only
+ * there); null when none is.
+ */
+export function wholePixelsIn(area: Rect, width: number, height: number) {
+  const left = Math.ceil(area.x * width);
+  const top = Math.ceil(area.y * height);
+  const right = Math.floor((area.x + area.width) * width);
+  const bottom = Math.floor((area.y + area.height) * height);
+  return right > left && bottom > top ? { left, top, right, bottom } : null;
+}
+
+/**
+ * The grid's likelihood at each pixel of a `width` × `height` image
+ * (0–1, row by row), unrounded: what `maskCanvas` draws, read at each
+ * pixel's middle; its `detail` over the whole pixels inside its part, 0
+ * past its view. What the GPU engine's subject mask is held to.
+ */
+export function subjectAlphas(
+  grid: SubjectGrid,
+  width: number,
+  height: number,
+): Float32Array {
+  const { view = WHOLE, detail } = grid;
+  const part = detail && wholePixelsIn(detail.area, width, height);
+  const out = new Float32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const v = (y + 0.5) / height;
+    const gy = (v - view.y) / view.height;
+    for (let x = 0; x < width; x++) {
+      const u = (x + 0.5) / width;
+      if (
+        detail &&
+        part &&
+        x >= part.left &&
+        x < part.right &&
+        y >= part.top &&
+        y < part.bottom
+      ) {
+        out[y * width + x] = sampleGrid(
+          detail,
+          (u - detail.area.x) / detail.area.width,
+          (v - detail.area.y) / detail.area.height,
+        );
+        continue;
+      }
+      const gx = (u - view.x) / view.width;
+      if (gx < 0 || gx > 1 || gy < 0 || gy > 1) continue;
+      out[y * width + x] = sampleGrid(grid, gx, gy);
+    }
+  }
+  return out;
+}
