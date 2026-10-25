@@ -268,7 +268,6 @@ export {
 export {
   type FreeformPoint,
   freeformField,
-  MAX_FREEFORM_POINTS,
   normalizeFreeformPoints,
 } from './core/freeform-gradient';
 export {
@@ -493,7 +492,7 @@ export {
   type Piece,
   piecesOf,
 } from './core/pieces';
-export { type FieldPin, MAX_PINS } from './core/pins';
+export type { FieldPin } from './core/pins';
 export {
   applyHomography,
   cornersOnImage,

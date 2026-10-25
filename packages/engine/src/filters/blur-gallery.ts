@@ -102,11 +102,22 @@ export function mixByMask(
   return out;
 }
 
+/** Pin-pixels past which a Field Blur's mask takes about half a second or more. */
+const SLOW_FIELD = 3e8;
+
+/** Whether a Field Blur of `pins` over `width` × `height` takes long enough to say so. */
+export const fieldIsSlow = (
+  width: number,
+  height: number,
+  pins: readonly unknown[],
+) => width * height * pins.length > SLOW_FIELD;
+
 /**
  * How blurred each pixel of a Field Blur is: between the pins, each pin's
  * blur weighed by how near it is (by the inverse square of the distance,
  * so the blur passes smoothly from pin to pin and is each pin's own at
- * it). No pins: all sharp.
+ * it). No pins: all sharp. Every pin weighs on every pixel, so it is pins
+ * × pixels; each pin's height off a row is worked out once a row.
  */
 export function fieldMask(
   width: number,
@@ -114,19 +125,24 @@ export function fieldMask(
   pins: readonly FieldPin[],
 ): Float32Array {
   const out = new Float32Array(width * height);
-  if (!pins.length) return out;
+  const count = pins.length;
+  if (!count) return out;
   const short = Math.min(width, height);
-  const px = pins.map((pin) => pin.x * width);
-  const py = pins.map((pin) => pin.y * height);
-  const amount = pins.map((pin) => pin.blur / 100);
+  const px = Float64Array.from(pins, (pin) => pin.x * width);
+  const py = Float64Array.from(pins, (pin) => pin.y * height);
+  const amount = Float64Array.from(pins, (pin) => pin.blur / 100);
   // Under a pixel of a tenth of the short side counts as on it.
   const near = (short * 0.002) ** 2;
+  const dy2 = new Float64Array(count);
   for (let y = 0; y < height; y++) {
+    for (let k = 0; k < count; k++) dy2[k] = (y + 0.5 - py[k]) ** 2;
     for (let x = 0; x < width; x++) {
+      const cx = x + 0.5;
       let sum = 0;
       let weights = 0;
-      for (let k = 0; k < pins.length; k++) {
-        const d = (x + 0.5 - px[k]) ** 2 + (y + 0.5 - py[k]) ** 2;
+      for (let k = 0; k < count; k++) {
+        const dx = cx - px[k];
+        const d = dx * dx + dy2[k];
         const w = 1 / Math.max(near, d);
         sum += amount[k] * w;
         weights += w;
