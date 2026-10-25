@@ -1,4 +1,4 @@
-import { type PixelPass, runPixelPass } from './pass';
+import { type PassInputs, type PixelPass, runPixelPass } from './pass';
 import type { Picture } from './picture';
 
 /*
@@ -118,15 +118,13 @@ export function remappedPicture(
  * would be most of the work (a 24 MP picture's is 190 MB): WGSL with
  * `fn source_of() -> vec2f`, where in the input the pixel `here` shows,
  * as `remappedPicture`'s map gives it (`KEEP` as `vec2f(-1e30, 0.0)`).
- * It reads its own `values` (`edge` is the reading's) and, with `table`,
- * its table.
+ * It reads its own `values` (`edge` is the reading's) and, with `table`
+ * and `pictures`, its table and other pictures.
  */
-export type MapPass = {
-  name: string;
-  values: readonly string[];
-  code: string;
-  table?: boolean;
-};
+export type MapPass = Pick<
+  PixelPass,
+  'name' | 'values' | 'code' | 'table' | 'pictures'
+>;
 
 const mapPasses = new WeakMap<MapPass, PixelPass>();
 
@@ -137,6 +135,7 @@ function pixelPassOf(pass: MapPass): PixelPass {
       name: pass.name,
       values: ['edge', ...pass.values],
       table: pass.table,
+      pictures: pass.pictures,
       code: /* wgsl */ `
 ${WGSL_READ_THROUGH}
 ${pass.code}
@@ -157,7 +156,7 @@ export function remappedByPass(
   pass: MapPass,
   values: Record<string, number>,
   edge: RemapEdge,
-  inputs: { table?: Float32Array; width?: number; height?: number } = {},
+  inputs: PassInputs = {},
 ): Picture {
   return runPixelPass(
     device,

@@ -25,6 +25,29 @@ export function pinsOf(strokes: readonly Stroke[]): Pin[] {
 }
 
 /**
+ * What `puppetField` works from: the field's size, and the pins in the
+ * picture's own proportions (x times its aspect, so a turn stays a turn),
+ * `p` where they are and `q` where they were. Null when no pin moved.
+ */
+export function puppetPlan(
+  pins: readonly Pin[],
+  width: number,
+  height: number,
+) {
+  if (!pins.some(({ from, to }) => from[0] !== to[0] || from[1] !== to[1])) {
+    return null;
+  }
+  const { width: fw, height: fh } = fieldSize(width, height);
+  const aspect = width / height;
+  const p = pins.map(({ to }): [number, number] => [to[0] * aspect, to[1]]);
+  const q = pins.map(({ from }): [number, number] => [
+    from[0] * aspect,
+    from[1],
+  ]);
+  return { fw, fh, aspect, p, q };
+}
+
+/**
  * The field the pins make on a `width` × `height` picture: how far each
  * spot reads from, in the field's cells. Null when no pin moved.
  */
@@ -35,18 +58,9 @@ export function puppetField(
   mode: PuppetMode,
   reach = 1,
 ): LiquifyField | null {
-  if (!pins.some(({ from, to }) => from[0] !== to[0] || from[1] !== to[1])) {
-    return null;
-  }
-  const field = fieldSize(width, height);
-  const { width: fw, height: fh } = field;
-  // In the picture's own proportions, so a turn stays a turn.
-  const aspect = width / height;
-  const p = pins.map(({ to }): [number, number] => [to[0] * aspect, to[1]]);
-  const q = pins.map(({ from }): [number, number] => [
-    from[0] * aspect,
-    from[1],
-  ]);
+  const plan = puppetPlan(pins, width, height);
+  if (!plan) return null;
+  const { fw, fh, aspect, p, q } = plan;
   const dx = new Float32Array(fw * fh);
   const dy = new Float32Array(fw * fh);
   for (let y = 0; y < fh; y++) {
