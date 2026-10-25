@@ -170,6 +170,18 @@ describe('actions kept on the device (RT-156)', () => {
     expect(made.files.size).toBe(0);
   });
 
+  it('a change that could not be kept leaves the action as it was', async () => {
+    withPhoto([brushed(3)]);
+    const kept = await actionFromHistory('p', 1, 'Before');
+    made.state.failing = 'about.json';
+    await expect(
+      changeAction(kept?.id ?? '', { name: 'After' }),
+    ).rejects.toThrow('Couldn’t save the action: The disk is full.');
+    made.state.failing = null;
+    expect((await savedActions()).map((each) => each.name)).toEqual(['Before']);
+    expect((await savedAction(kept?.id ?? ''))?.name).toBe('Before');
+  });
+
   it('records nothing when no edit was made', async () => {
     expect(startRecording('p', 'Empty')).toBe(true);
     expect(await stopRecording()).toBeNull();

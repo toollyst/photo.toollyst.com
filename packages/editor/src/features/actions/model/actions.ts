@@ -88,12 +88,13 @@ export async function savedAction(
 
 /**
  * Writes an action whole, then its summary. Throws, saying why, when the
- * device can't keep it; a new one half-written is taken away again.
+ * device can't keep it; a new one half-written is taken away again, and a
+ * changed one (`was`) is put back as it was.
  */
 async function keep(
   action: PhotoAction,
   made: number,
-  fresh: boolean,
+  was: PhotoAction | null,
 ): Promise<void> {
   const dir = dirOf(action.id);
   try {
@@ -101,10 +102,10 @@ async function keep(
     const about: About = { ...actionSummary(action), made };
     await files().write(`${dir}/about.json`, JSON.stringify(about));
   } catch (error) {
-    if (fresh)
-      await files()
-        .remove(dir)
-        .catch(() => {});
+    await (was
+      ? files().write(`${dir}/action.json`, JSON.stringify(was))
+      : files().remove(dir)
+    ).catch(() => {});
     throw new Error(`Couldn’t save the action: ${reason(error)}`);
   }
 }
@@ -123,7 +124,7 @@ async function saveAction(
     commands,
   };
   lastMade = Math.max(Date.now(), lastMade + 1);
-  await keep(action, lastMade, true);
+  await keep(action, lastMade, null);
   return action;
 }
 
@@ -211,7 +212,7 @@ export async function changeAction(
     next = { ...next, name: change.name.trim().slice(0, MAX_ACTION_NAME) };
   }
   if (!next || next === action) return null;
-  await keep(next, about.made, false);
+  await keep(next, about.made, action);
   return next;
 }
 
