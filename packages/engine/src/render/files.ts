@@ -1,3 +1,5 @@
+import type { FloatPicture } from '../codecs/float-picture';
+import { floatsOfBytes } from '../codecs/float-rows';
 import {
   assembleFloatTiff,
   type FloatPixels,
@@ -9,7 +11,15 @@ import {
   floatTiffLayout,
   rgbaBytesOf,
 } from '../codecs/float-tiff';
-import { type OpenedBytes, openedBytesOf } from '../codecs/opened-file';
+import {
+  decodeOpened,
+  type OpenedBytes,
+  openedBytesOf,
+  openedKindOf,
+} from '../codecs/opened-file';
+import { pngBits } from '../codecs/picture-size';
+import { decodePngFloat } from '../codecs/png-float';
+import { decodeTiff, LowerPrecision } from '../codecs/tiff';
 import { toWorkingSpace } from '../color/working-space';
 import type { FilePortRequest } from '../file-worker/protocol';
 import { GivenPorts } from './given-ports';
@@ -228,15 +238,42 @@ export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
  */
 export async function openedFileBytes(file: Blob): Promise<OpenedBytes> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  // A piece is a stretch of the file: a slice of the file goes, not a copy.
-  const inflate = (piece: Uint8Array, most?: number) =>
+  return openedBytesOf(bytes, inflateIn(file, bytes));
+}
+
+/** Inflates a stretch of `file`'s `bytes` on the file workers: a slice of the file goes, not a copy. */
+const inflateIn =
+  (file: Blob, bytes: Uint8Array) => (piece: Uint8Array, most?: number) =>
     inflatedBytes(
       piece.buffer === bytes.buffer
         ? file.slice(piece.byteOffset, piece.byteOffset + piece.byteLength)
         : new Blob([piece as BlobPart]),
       most,
     );
-  return openedBytesOf(bytes, inflate);
+
+/**
+ * A picture file the engine reads itself at its own depth (a TIFF, an
+ * OpenEXR, a Photoshop file, a PNG of more than 8 bits a sample), its
+ * colors brought into the working space (extended sRGB, unclamped), its
+ * Deflate pieces inflated by the file workers. Null for a file the
+ * platform decodes as it is (8 bits: a JPEG, a WebP, an 8-bit PNG). A TIFF
+ * the full-precision reader doesn't take (CMYK, a palette …) comes at 8
+ * bits, as before.
+ */
+export async function floatsOfFile(file: Blob): Promise<FloatPicture | null> {
+  const start = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+  const deep = (pngBits(start) ?? 8) > 8;
+  if (!openedKindOf(start) && !deep) return null;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const inflate = inflateIn(file, bytes);
+  if (deep) return toWorkingSpace(await decodePngFloat(bytes, inflate));
+  try {
+    return toWorkingSpace(await decodeOpened(bytes, inflate));
+  } catch (error) {
+    if (!(error instanceof LowerPrecision)) throw error;
+    const { width, height, data, bits } = await decodeTiff(bytes, inflate);
+    return { width, height, data: floatsOfBytes(data), bits };
+  }
 }
 
 /**

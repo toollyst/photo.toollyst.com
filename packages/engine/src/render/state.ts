@@ -1,26 +1,25 @@
 import type { Size } from '../core/types';
-import type { RenderContext } from '../layers/define';
 import { photoRefs } from '../layers/refs';
+import type { Picture } from './gpu/picture';
+import type { GpuSettings } from './gpu/renderer';
 import type {
   OutputReport,
   PreviewReport,
   StepJob,
   StepReport,
 } from './protocol';
-import type { Spill } from './scratch';
+import type { Surface } from './surface';
 
 /*
  * Worker only. What the render worker holds: every open photo's pixels (the
- * decoded source and the result of each step as an ImageBitmap) and the
- * assets' pixels, with the types the worker's modules pass between them.
- * Who may let pixels go, and when, is `cache.ts`.
+ * decoded source and the result of each step as a surface of GPU
+ * pictures, `surface.ts`) and the assets' files, with the types the
+ * worker's modules pass between them. Who may let pixels go, and when, is
+ * `cache.ts`.
  */
 
 /** What `output` layers set; carried from step to step. */
-export type Settings = Pick<
-  RenderContext,
-  'output' | 'split' | 'pdf' | 'artboards'
->;
+export type Settings = GpuSettings;
 
 export const NO_SETTINGS: Settings = {
   output: null,
@@ -30,23 +29,23 @@ export const NO_SETTINGS: Settings = {
 };
 
 /** Pixels after a step, and the output settings so far. */
-export type Node = { bitmap: ImageBitmap; settings: Settings };
+export type Node = { surface: Surface; settings: Settings };
 
 export type Entry = {
   chain: string;
-  /** `null` once let go to save memory; computed again when needed. */
-  bitmap: ImageBitmap | null;
+  /** `null` once let go to save memory; read back or computed again when needed. */
+  surface: Surface | null;
   settings: Settings;
   report: StepReport;
   used: number;
-  /** The pixels on the disk's scratch, read back when they were let go. */
-  spill?: Spill | null;
+  /** The pixels on the disk's scratch (a surface of spills), read back when they were let go. */
+  spill?: Surface | null;
 };
 
 /** A step computed on the preview copy. */
 type Preview = {
   chain: string;
-  bitmap: ImageBitmap | null;
+  surface: Surface | null;
   settings: Settings;
   used: number;
 };
@@ -57,14 +56,14 @@ export type PhotoState = {
   /** Set when the file was scaled down to fit this device. */
   original?: Size;
   /** The decoded source; `null` until decoded or once let go. */
-  source: ImageBitmap | null;
+  source: Surface | null;
   /** The decoded source on the disk's scratch, read back instead of decoding again. */
-  sourceSpill?: Spill | null;
-  decoding: Promise<ImageBitmap> | null;
+  sourceSpill?: Surface | null;
+  decoding: Promise<Surface> | null;
   /** The source's size, known once it is decoded. */
   size: Size | null;
   /** The source scaled down for previews; `null` until made or once let go. */
-  proxy: ImageBitmap | null;
+  proxy: Surface | null;
   /** Steps computed on `proxy`, by step id. */
   previews: Map<string, Preview>;
   /** Ends a run's wait before its full-size pass, when a newer run arrives. */
@@ -82,7 +81,7 @@ export type PhotoState = {
   /** Steps being computed, by chain, so a run and a frame never compute one twice. */
   computing: Map<string, Promise<Node>>;
   /** The last run's result, for other photos that combine this one. */
-  final: { chain: string; bitmap: ImageBitmap | null } | null;
+  final: { chain: string; surface: Surface | null } | null;
   /** The last encoded output, reused while the result doesn't change. */
   output: { chain: string; report: OutputReport } | null;
   /** Runs one at a time, in order. */
@@ -96,7 +95,9 @@ export const photos = new Map<string, PhotoState>();
 /**
  * Assets (pixels kept apart from the steps), by id. An id always means the
  * same pixels, so every photo shares them. The file stays; the decoded
- * pixels are a cache like the steps', let go under memory pressure.
+ * pixels are a cache like the steps', let go under memory pressure: on
+ * the GPU (`gpu/asset-pictures.ts`), and in 8 bits for what draws an
+ * area's shape from one (`bitmap`).
  */
 export type AssetState = {
   blob: Blob;
@@ -119,7 +120,7 @@ export const message = (error: unknown) =>
 export type Work = {
   /** False once the work was replaced; it then stops at the next await. */
   live: () => boolean;
-  status: RenderContext['status'];
+  status: (message: string) => void;
   /** Reports each step computed (or computed again) on the way. */
   report?: (report: StepReport) => void;
   /** Reports each preview computed for a step whose full-size result is out of date. */
@@ -135,7 +136,7 @@ export type Work = {
    * Drawing layers alone on a clear picture (what a mask clips by): the
    * picture their own masks look at, as the layer using them sees it.
    */
-  seen?: ImageBitmap;
+  seen?: Picture;
   /**
    * The photo's run the steps are drawn in: its jobs, and the picture under
    * job n at this run's size. A layer a step clips by that lies under the

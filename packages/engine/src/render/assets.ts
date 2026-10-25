@@ -14,11 +14,12 @@ import { assets, tick } from './state';
  * Worker only. Assets: pixels kept apart from the steps, by id, shared by
  * every photo. The file stays; the decoded pixels are let go like the steps'.
  * The pixels the app makes are float TIFFs (`codecs/float-tiff.ts`, RT-129):
- * read back to their floats by the file workers (`files.ts`, RT-140),
- * then rounded to bytes for the 8-bit engine until the GPU engine takes
- * the floats themselves (P7); a mask's one sample is its alpha. Other
- * pictures (a
- * photo the person placed, a Photoshop file's layers) the platform decodes.
+ * read back to their floats by the file workers (`files.ts`, RT-140) and
+ * put up on the GPU as they are (`pictureOfAssetFile`, kept per device
+ * by `gpu/asset-pictures.ts`); a mask's one sample is its alpha. Other
+ * pictures (a photo the person placed, a Photoshop file's layers) the
+ * platform decodes. What draws an area's shape from an asset reads it in
+ * 8 bits (`assetPixels`).
  */
 
 /** An asset's file as a bitmap: a float TIFF through its floats, any other picture as the platform decodes it. */
@@ -74,20 +75,6 @@ export async function pictureOfAssetFile(
     if (made) closePicture(device, made);
     throw error;
   }
-}
-
-/**
- * An asset's pixels on the GPU, decoded from its file each time
- * (`pictureOfAssetFile`); null when unknown. A new picture.
- */
-export async function assetPicture(
-  device: GPUDevice,
-  assetId: string,
-): Promise<Picture | null> {
-  const asset = assets.get(assetId);
-  if (!asset) return null;
-  asset.used = tick();
-  return pictureOfAssetFile(device, asset.blob);
 }
 
 /** An asset's pixels, decoded again if they were let go; null when unknown. */

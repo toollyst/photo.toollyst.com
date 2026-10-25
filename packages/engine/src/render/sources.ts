@@ -1,4 +1,5 @@
-import { openedKindOf } from '../codecs/opened-file';
+import type { FloatPicture } from '../codecs/float-picture';
+import { bytesOfFloats } from '../codecs/float-rows';
 import {
   forgetSpill,
   forgetSpills,
@@ -7,51 +8,61 @@ import {
   retire,
   unspill,
 } from './cache';
-import { createCanvas, fitScale, scaledCopy } from './canvas';
-import { thumbnailOf } from './encode';
-import { openedFileBytes } from './files';
+import { fitScale, scaledCopy } from './canvas';
+import { floatsOfFile } from './files';
+import { gpuDevice } from './gpu/device';
+import { pictureOfBitmap, pictureOfFloats } from './gpu/picture';
+import { ditheredCanvasOf, thumbnailFileOf } from './gpu/readout';
 import type { SourceInfo } from './protocol';
 import { type PhotoState, photos, tick } from './state';
+import { pictureOf, type Surface, surfaceOf } from './surface';
 
 /*
- * Worker only. Each photo's file: decoded when it opens, decoded again when
- * its pixels were let go, and what other photos read of it.
+ * Worker only. Each photo's file: decoded onto the GPU when it opens (at
+ * its own depth when the engine reads it: a 16-bit PNG, a TIFF, an
+ * OpenEXR, a Photoshop file, in the working space; else as the platform
+ * decodes it), read back from the disk's scratch or decoded again when its
+ * pixels were let go, and what other photos read of it.
  */
 
-/**
- * A picture file as a bitmap: as the platform decodes it, else (a TIFF, an
- * OpenEXR, a Photoshop file: what a photo's output layer may save, then
- * worked on again) read by the engine at its depth into the working space.
- */
-async function bitmapOfFile(blob: Blob): Promise<ImageBitmap> {
-  try {
-    return await createImageBitmap(blob);
-  } catch (error) {
-    const start = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
-    if (!openedKindOf(start)) throw error;
-    const { width, height, data } = await openedFileBytes(blob);
-    return createImageBitmap(new ImageData(data, width, height));
-  }
+/** Floats as a bitmap, in 8 bits (a deep file too large for this device, scaled down as an 8-bit one is). */
+function bitmapOfFloats(picture: FloatPicture): Promise<ImageBitmap> {
+  const { width, height, data } = picture;
+  return createImageBitmap(new ImageData(bytesOfFloats(data), width, height), {
+    premultiplyAlpha: 'none',
+  });
 }
 
-async function decode(photo: PhotoState): Promise<ImageBitmap> {
-  const full = await bitmapOfFile(photo.blob);
+async function decode(photo: PhotoState): Promise<Surface> {
+  const device = await gpuDevice();
+  const floats = await floatsOfFile(photo.blob);
+  if (floats && fitScale(floats.width, floats.height) >= 1) {
+    const { width, height, data } = floats;
+    return surfaceOf(device, pictureOfFloats(device, width, height, data));
+  }
+  const full = floats
+    ? await bitmapOfFloats(floats)
+    : await createImageBitmap(photo.blob, { premultiplyAlpha: 'none' });
   const scale = fitScale(full.width, full.height);
-  if (scale >= 1) return full;
-  photo.original = { width: full.width, height: full.height };
-  try {
-    return scaledCopy(
+  let shown = full;
+  if (scale < 1) {
+    photo.original = { width: full.width, height: full.height };
+    shown = scaledCopy(
       full,
       Math.max(1, Math.floor(full.width * scale)),
       Math.max(1, Math.floor(full.height * scale)),
     );
-  } finally {
     full.close();
+  }
+  try {
+    return surfaceOf(device, pictureOfBitmap(device, shown));
+  } finally {
+    shown.close();
   }
 }
 
 /** The source read back from the disk's scratch, else decoded again. */
-async function restore(photo: PhotoState): Promise<ImageBitmap> {
+async function restore(photo: PhotoState): Promise<Surface> {
   const kept = photo.sourceSpill ? await unspill(photo.sourceSpill) : null;
   if (kept) return kept;
   forgetSpill(photo.sourceSpill);
@@ -60,18 +71,18 @@ async function restore(photo: PhotoState): Promise<ImageBitmap> {
 }
 
 /** The decoded source, read back or decoded again if it was let go. */
-export function sourceOf(photo: PhotoState): Promise<ImageBitmap> {
+export function sourceOf(photo: PhotoState): Promise<Surface> {
   if (photo.source) return Promise.resolve(photo.source);
   photo.decoding ??= restore(photo).then(
-    (bitmap) => {
+    (surface) => {
       photo.decoding = null;
       if (photo.dropped) {
-        bitmap.close();
+        retire([surface]);
         throw new Error('This photo is not open.');
       }
-      photo.source = bitmap;
-      photo.size = { width: bitmap.width, height: bitmap.height };
-      return bitmap;
+      photo.source = surface;
+      photo.size = { width: surface.width, height: surface.height };
+      return surface;
     },
     (error: unknown) => {
       photo.decoding = null;
@@ -107,17 +118,21 @@ export function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
     dropped: false,
   };
   photos.set(photoId, photo);
-  return sourceOf(photo).then(async (bitmap) =>
-    reading([bitmap], async () => {
-      const file = photo.original ? await shrunkFile(bitmap, blob.type) : null;
+  return sourceOf(photo).then(async (surface) =>
+    reading([surface], async () => {
+      const device = await gpuDevice();
+      const picture = pictureOf(surface);
+      const file = photo.original
+        ? await shrunkFile(device, surface, blob.type)
+        : null;
       if (file && !photo.dropped) {
         photo.blob = file;
         photo.sourceType = file.type;
       }
       return {
-        width: bitmap.width,
-        height: bitmap.height,
-        thumb: await thumbnailOf(bitmap),
+        width: surface.width,
+        height: surface.height,
+        thumb: await thumbnailFileOf(device, picture),
         original: photo.original,
         file: file ?? undefined,
       };
@@ -130,9 +145,12 @@ export function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
  * at, as photo apps do on phones: its output, history and later decodes all
  * match what the page shows, and the original is never decoded again.
  */
-function shrunkFile(bitmap: ImageBitmap, type: string): Promise<Blob> {
-  const [canvas, context] = createCanvas(bitmap.width, bitmap.height);
-  context.drawImage(bitmap, 0, 0);
+async function shrunkFile(
+  device: GPUDevice,
+  surface: Surface,
+  type: string,
+): Promise<Blob> {
+  const { canvas } = await ditheredCanvasOf(device, pictureOf(surface));
   const lossless = type === 'image/png' || type === 'image/webp';
   return canvas.convertToBlob({
     type: lossless ? type : 'image/jpeg',
@@ -143,7 +161,7 @@ function shrunkFile(bitmap: ImageBitmap, type: string): Promise<Blob> {
 export function drop(photo: PhotoState) {
   photo.dropped = true;
   photo.revision = -1;
-  const bitmaps = held(photo);
+  const surfaces = held(photo);
   // Its pixels on the disk's scratch go with it.
   forgetSpills(photo);
   photo.source = null;
@@ -152,7 +170,7 @@ export function drop(photo: PhotoState) {
   photo.previews.clear();
   photo.final = null;
   photo.wake?.();
-  retire([...bitmaps]);
+  retire([...surfaces]);
 }
 
 /** Identifies what another photo shows (`shownPixels`), so steps that read it rerun when it changes. */

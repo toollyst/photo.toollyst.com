@@ -15,14 +15,22 @@ import { assets } from '../../src/render/state';
  * go when the asset changes; whoever asks only reads it.
  */
 
-// The 8-bit decode until P7: a bitmap the asset's size, counted.
-const decoded = vi.hoisted(() => ({ count: 0 }));
-vi.mock('../../src/render/assets', () => ({
-  assetPixels: async (id: string) => {
-    decoded.count++;
-    return id === 'gone' ? null : ({ width: 8, height: 4 } as ImageBitmap);
-  },
+// The asset's file read onto the GPU: a picture the asset's size, counted;
+// `meanwhile` runs while it is read.
+const decoded = vi.hoisted(() => ({
+  count: 0,
+  meanwhile: null as (() => void) | null,
 }));
+vi.mock('../../src/render/assets', async () => {
+  const { pictureOfBitmap } = await import('../../src/render/gpu/picture');
+  return {
+    pictureOfAssetFile: async (device: GPUDevice) => {
+      decoded.count++;
+      decoded.meanwhile?.();
+      return pictureOfBitmap(device, { width: 8, height: 4 } as ImageBitmap);
+    },
+  };
+});
 
 /** A device that does nothing but count the pictures it is given. */
 function deviceOf() {
@@ -60,6 +68,7 @@ describe("an asset's picture on the GPU", () => {
     }
     emptyPool();
     decoded.count = 0;
+    decoded.meanwhile = null;
   });
 
   it('goes up once and is used again', async () => {
@@ -110,6 +119,8 @@ describe("an asset's picture on the GPU", () => {
 
   it('is not kept when the asset went while it was decoded', async () => {
     const { device } = deviceOf();
+    hold('b');
+    decoded.meanwhile = () => assets.delete('b');
     expect(await assetPicture(device, 'b')).not.toBeNull();
     expect(assetTableBytes()).toBe(0);
   });

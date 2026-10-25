@@ -1,22 +1,16 @@
-import { assetPixels } from '../assets';
-import { assets } from '../state';
+import { pictureOfAssetFile } from '../assets';
+import { assets, tick } from '../state';
 import { foundOnDevice, keepOnDevice } from './asset-tables';
-import {
-  bitmapOf,
-  closePicture,
-  type Picture,
-  pictureBytes,
-  pictureOfBitmap,
-} from './picture';
+import { bitmapOf, closePicture, type Picture, pictureBytes } from './picture';
 
 /*
  * Worker only. An asset's pixels as a GPU picture (`GpuContext.asset`):
  * up once per device and kept beside the asset's tables, under the same
  * memory budget, let go when the asset changes or the device is lost
  * (`asset-tables.ts`). Whoever asks only reads it, right away, before
- * another await: a short budget may let it go meanwhile. Until P7 the
- * pixels come from the 8-bit decode (`assetPixels`); then the float TIFF's
- * floats go up as they are (`pictureOfFloats`).
+ * another await: a short budget may let it go meanwhile. The pixels the
+ * app makes (a float TIFF) go up every bit as written, any other picture
+ * as the platform decodes it (`pictureOfAssetFile`).
  */
 
 /** What a picture made from an asset is kept by, after its id. */
@@ -30,12 +24,16 @@ export async function assetPicture(
   const key = assetId + PICTURE;
   const known = foundOnDevice(device, key) as Picture | undefined;
   if (known) return known;
-  const bitmap = await assetPixels(assetId);
-  if (!bitmap) return null;
+  const asset = assets.get(assetId);
+  if (!asset) return null;
+  asset.used = tick();
+  const picture = await pictureOfAssetFile(device, asset.blob);
   // Another run may have put it up while this one decoded it.
   const meanwhile = foundOnDevice(device, key) as Picture | undefined;
-  if (meanwhile) return meanwhile;
-  const picture = pictureOfBitmap(device, bitmap);
+  if (meanwhile) {
+    closePicture(device, picture);
+    return meanwhile;
+  }
   // The asset went while it was decoded: this run's, then let go.
   if (!assets.has(assetId)) {
     setTimeout(() => closePicture(device, picture), 0);
