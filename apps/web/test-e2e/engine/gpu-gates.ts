@@ -74,7 +74,7 @@ export const OLD_IS_WRONG: Record<string, string> = {
     "rounds each stage to bytes (the oil paint, each blur pass, the edges, a smear, a displacement map): Dry Brush's rounded paint crosses a posterize step, 32 levels",
   grain: 'enlarges its noise by the canvas, not bilinear between grains',
   graph:
-    "draws its bars, lines and words' outlines on one canvas the picture's size, which Chrome's GPU canvas draws by its samples at that size",
+    "draws its bars, lines and words' outlines on one canvas the picture's size, which Chrome's GPU canvas draws by its samples at that size; and rounds each colored mark's edge to premultiplied bytes as it lays it, then the canvas again (2.3 levels drawn on the CPU)",
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
   harmonize: 'clips the matched colors to bytes before its sliders',
   heal: 'clips the healed patch to bytes before painting it through the brush',
@@ -99,7 +99,7 @@ export const OLD_IS_WRONG: Record<string, string> = {
   sketch: 'dodges by a byte-rounded gray and a blur of a shrunk copy',
   stack: "sizes shots of another size by the canvas's own smoothing",
   symbols:
-    'lays its see-through copies on one canvas in premultiplied bytes, rounded again as it is laid on',
+    'lays its see-through copies on one canvas in premultiplied bytes, rounded again as it is laid on (2 levels drawn on the CPU)',
   tone: 'judges areas on a 256 px copy, gains rounded to 256 levels',
   transform: "tilts by the canvas's own smoothing, not bicubic",
   upscale:
