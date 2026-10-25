@@ -13,7 +13,7 @@ import {
   unnameFaces,
 } from '@photo/doc';
 
-import { loadPeople, savePeople } from '../../../entities/work';
+import { changeKeptPeople, loadPeople } from '../../../entities/work';
 import { findIdentities } from '../../../shared/models';
 import { libraryPhotos } from './library';
 import { pictureOf } from './picture';
@@ -31,8 +31,13 @@ const SCAN_SIDE = 1280;
 /** The faces and people, as kept. */
 export const photoPeople = (): Promise<PeopleIndex> => loadPeople();
 
-/** Keeps the index as given (doc's people edits make it). */
-export const keepPeople = (people: PeopleIndex) => savePeople(people);
+/**
+ * Changes the index from what was kept last, in its turn (doc's people
+ * edits make the change; null: nothing to change). The index kept, or null.
+ */
+export const changePhotoPeople = (
+  change: (people: PeopleIndex) => PeopleIndex | null,
+) => changeKeptPeople(change);
 
 /** Who is in each photo, by its id: their names. */
 export async function peopleByPhoto(): Promise<Record<string, string[]>> {
@@ -56,27 +61,36 @@ export async function findPeopleInPhotos({
   again?: boolean;
 } = {}): Promise<{ scanned: string[]; faces: number; failed: string[] }> {
   const items = await libraryPhotos();
-  let index = keepWorks(
-    await loadPeople(),
-    items.map((item) => item.id),
-  );
+  const before = await loadPeople();
+  const looked: [string, Awaited<ReturnType<typeof findIdentities>>, number][] =
+    [];
   const scanned: string[] = [];
   const failed: string[] = [];
   let faces = 0;
   for (const item of items) {
     if (ids && !ids.includes(item.id)) continue;
-    if (!again && index.scanned[item.id] !== undefined) continue;
+    if (!again && before.scanned[item.id] !== undefined) continue;
     const picture = await pictureOf(item, SCAN_SIDE).catch(() => null);
     if (!picture) {
       failed.push(item.id);
       continue;
     }
     const found = await findIdentities(picture);
-    index = putFaces(index, item.id, found, Date.now());
+    looked.push([item.id, found, Date.now()]);
     scanned.push(item.id);
     faces += found.length;
   }
-  await savePeople(index);
+  // What was found goes onto what is kept now: names given meanwhile stay.
+  await changeKeptPeople((now) => {
+    let index = keepWorks(
+      now,
+      items.map((item) => item.id),
+    );
+    for (const [id, found, at] of looked) {
+      index = putFaces(index, id, found, at);
+    }
+    return index;
+  });
   return { scanned, faces, failed };
 }
 
@@ -84,10 +98,7 @@ export async function findPeopleInPhotos({
 async function changePeople(
   change: (index: PeopleIndex) => PeopleIndex | null,
 ): Promise<boolean> {
-  const next = change(await loadPeople());
-  if (!next) return false;
-  await savePeople(next);
-  return true;
+  return (await changeKeptPeople(change)) !== null;
 }
 
 /** Names faces; the person they are (made for a new name), or null. */
@@ -95,10 +106,13 @@ export async function nameFacesAs(
   faces: readonly FaceRef[],
   name: string,
 ): Promise<Person | null> {
-  const named = nameFaces(await loadPeople(), faces, name);
-  if (!named) return null;
-  await savePeople(named.index);
-  return named.person;
+  let person: Person | null = null;
+  await changeKeptPeople((index) => {
+    const named = nameFaces(index, faces, name);
+    person = named?.person ?? null;
+    return named?.index ?? null;
+  });
+  return person;
 }
 
 /** Faces back to unnamed. */

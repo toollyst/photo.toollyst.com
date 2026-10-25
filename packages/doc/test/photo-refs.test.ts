@@ -2,8 +2,10 @@ import { layerSchema, layerSpecs } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
+  documentAssets,
   type PhotoDocument,
   photosRead,
+  retargetAssets,
   retargetPhotos,
   stepRefs,
 } from '../src';
@@ -55,4 +57,39 @@ describe('the photos a document’s layers read (RT-72)', () => {
       expect(retargetPhotos(photo, { other: 'x' })).toBe(photo);
     });
   }
+});
+
+describe('a project’s assets under ids of their own (RT-168)', () => {
+  const photo: PhotoDocument = {
+    ...EMPTY,
+    steps: [
+      {
+        id: 's',
+        toolId: 'layer:bitmap',
+        values: { asset: 'taken' },
+        enabled: true,
+      },
+      {
+        id: 't',
+        toolId: 'layer:bitmap',
+        values: { asset: 'free' },
+        enabled: true,
+      },
+    ],
+    library: {
+      fonts: [{ id: 'taken', name: 'A.ttf', family: 'A', style: 'Regular' }],
+    },
+  };
+
+  it('names the new id wherever the document named the old one', () => {
+    const moved = retargetAssets(photo, { taken: 'own' });
+    expect(documentAssets(moved).sort()).toEqual(['free', 'own']);
+    expect(moved.steps[1]).toBe(photo.steps[1]);
+    expect(moved.steps[0].id).toBe('s');
+  });
+
+  it('leaves a document naming none of them as it was', () => {
+    expect(retargetAssets(photo, { other: 'x' })).toBe(photo);
+    expect(retargetAssets(photo, {})).toBe(photo);
+  });
 });

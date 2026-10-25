@@ -13,6 +13,7 @@ import type {
   Platform,
   Settings,
   WindowCapture,
+  WindowClosing,
 } from '@photo/platform';
 
 // The platform: settings, files, saving and the clipboard, as the
@@ -73,6 +74,9 @@ export const appMenu = (): AppMenu | null => get().menu ?? null;
 /** A picture of the app's window; null where the page can't take one (the web). */
 export const windowCapture = (): WindowCapture | null =>
   get().windowCapture ?? null;
+
+/** Who the app asks before its window closes; null where the page can't (the web). */
+export const windowClosing = (): WindowClosing | null => get().closing ?? null;
 
 /** Outside agents over MCP; null where the distribution connects none (the web). */
 export const agentHost = (): AgentHost | null => get().agents ?? null;

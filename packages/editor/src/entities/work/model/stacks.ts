@@ -5,10 +5,11 @@ import { translate } from '../../../shared/i18n';
 
 import { readWorkStacks, writeWorkStacks } from '../lib/repository';
 import { tellSetAside } from './set-aside';
+import { keptChange } from './turns';
 
 /**
  * The stacks of works, as kept on this device: null until read. Changed
- * only through `saveStacks`, so the list and the file agree.
+ * only through `changeKeptStacks`, so the list and the file agree.
  */
 export const useStacksStore = create<{ stacks: PhotoStack[] | null }>()(() => ({
   stacks: null,
@@ -26,7 +27,10 @@ export async function loadStacks(): Promise<PhotoStack[]> {
 }
 
 /** Keeps the stacks as they now are. */
-export async function saveStacks(stacks: PhotoStack[]) {
+async function saveStacks(stacks: PhotoStack[]) {
   useStacksStore.setState({ stacks });
   await writeWorkStacks(stacks);
 }
+
+/** Changes the stacks in their turn, from what was kept last (`keptChange`). */
+export const changeKeptStacks = keptChange('stacks', loadStacks, saveStacks);
