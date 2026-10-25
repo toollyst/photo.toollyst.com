@@ -14,6 +14,7 @@ import {
   fromWorkingSpace,
   toWorkingSpace,
   workingSpaceProgram,
+  workingSpaceProgramOf,
 } from '../../src/color/working-space';
 import {
   inverse,
@@ -348,5 +349,13 @@ describe('a profile made of tables, on the GPU engine', () => {
   it('is none for a profile the CPU converts exactly', () => {
     expect(workingSpaceProgram(P3)).toBeNull();
     expect(workingSpaceProgram(RGB_SPACES['adobe-rgb'])).toBeNull();
+  });
+
+  it('is the picture’s own, by the colors it names', () => {
+    expect(workingSpaceProgramOf(picture(colors, { space: spec }))).toEqual(
+      workingSpaceProgram(spec),
+    );
+    expect(workingSpaceProgramOf(picture(colors, { space: P3 }))).toBeNull();
+    expect(workingSpaceProgramOf(picture(colors, {}))).toBeNull();
   });
 });

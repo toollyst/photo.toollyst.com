@@ -234,6 +234,20 @@ export function workingSpaceProgram(
   });
 }
 
+/**
+ * The program that brings `picture` into the working space when its
+ * profile is an RGB one made of tables (`workingSpaceProgram`), for the
+ * GPU to run in place of `toWorkingSpace`'s 65³ grid; null when
+ * `toWorkingSpace` converts it exactly already.
+ */
+export function workingSpaceProgramOf(
+  picture: FloatPicture,
+  intent: Intent = 'relative',
+): Float32Array | null {
+  const spec = spaceOf(picture);
+  return spec ? workingSpaceProgram(spec, intent) : null;
+}
+
 /** A table profile's colors into extended sRGB: its tables baked once over RGB (or gray), then read per pixel. */
 function throughTables(
   data: Float32Array,

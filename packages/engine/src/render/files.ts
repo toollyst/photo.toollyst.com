@@ -19,7 +19,13 @@ import {
 } from '../codecs/opened-file';
 import { pngBits } from '../codecs/picture-size';
 import { decodePngFloat } from '../codecs/png-float';
-import { decodeTiff, LowerPrecision } from '../codecs/tiff';
+import {
+  decodeTiff,
+  decodeTiffInk,
+  type Inflate,
+  type InkPicture,
+  LowerPrecision,
+} from '../codecs/tiff';
 import { toWorkingSpace } from '../color/working-space';
 import type { FilePortRequest } from '../file-worker/protocol';
 import { GivenPorts } from './given-ports';
@@ -252,28 +258,63 @@ const inflateIn =
     );
 
 /**
- * A picture file the engine reads itself at its own depth (a TIFF, an
- * OpenEXR, a Photoshop file, a PNG of more than 8 bits a sample), its
- * colors brought into the working space (extended sRGB, unclamped), its
- * Deflate pieces inflated by the file workers. Null for a file the
- * platform decodes as it is (8 bits: a JPEG, a WebP, an 8-bit PNG). A TIFF
- * the full-precision reader doesn't take (CMYK, a palette …) comes at 8
- * bits, as before.
+ * A picture file the engine reads itself, its colors as the file holds
+ * them: floats in the file's own space (to bring into the working space),
+ * or a CMYK TIFF's ink with the file to read it again from.
  */
-export async function floatsOfFile(file: Blob): Promise<FloatPicture | null> {
+export type FileColors =
+  | { floats: FloatPicture; ink?: undefined }
+  | {
+      ink: InkPicture;
+      floats?: undefined;
+      bytes: Uint8Array;
+      inflate: Inflate;
+    };
+
+/**
+ * A picture file the engine reads itself at its own depth (a TIFF, an
+ * OpenEXR, a Photoshop file, a PNG of more than 8 bits a sample; a CMYK
+ * TIFF's ink at 8 or 16 bits), its Deflate pieces inflated by the file
+ * workers. Null for a file the platform decodes as it is (8 bits: a JPEG,
+ * a WebP, an 8-bit PNG). A TIFF neither full-precision reader takes (a
+ * palette …) comes at 8 bits, as before.
+ */
+export async function colorsOfFile(file: Blob): Promise<FileColors | null> {
   const start = new Uint8Array(await file.slice(0, 32).arrayBuffer());
   const deep = (pngBits(start) ?? 8) > 8;
   if (!openedKindOf(start) && !deep) return null;
   const bytes = new Uint8Array(await file.arrayBuffer());
   const inflate = inflateIn(file, bytes);
-  if (deep) return toWorkingSpace(await decodePngFloat(bytes, inflate));
+  if (deep) return { floats: await decodePngFloat(bytes, inflate) };
   try {
-    return toWorkingSpace(await decodeOpened(bytes, inflate));
+    return { floats: await decodeOpened(bytes, inflate) };
   } catch (error) {
     if (!(error instanceof LowerPrecision)) throw error;
-    const { width, height, data, bits } = await decodeTiff(bytes, inflate);
-    return { width, height, data: floatsOfBytes(data), bits };
   }
+  try {
+    return { ink: await decodeTiffInk(bytes, inflate), bytes, inflate };
+  } catch (error) {
+    if (!(error instanceof LowerPrecision)) throw error;
+  }
+  const { width, height, data, bits } = await decodeTiff(bytes, inflate);
+  return { floats: { width, height, data: floatsOfBytes(data), bits } };
+}
+
+/**
+ * A file's colors in the working space (extended sRGB, unclamped) worked
+ * out on this thread, for a picture the GPU doesn't take at once: ink is
+ * shown at 8 bits through its profile's tables, as the 8-bit engine
+ * does. The GPU engine takes them otherwise (`render/opened.ts`).
+ */
+export async function floatsOfColors(
+  colors: FileColors,
+): Promise<FloatPicture> {
+  if (colors.floats) return toWorkingSpace(colors.floats);
+  const { width, height, data, bits } = await decodeTiff(
+    colors.bytes,
+    colors.inflate,
+  );
+  return { width, height, data: floatsOfBytes(data), bits };
 }
 
 /**

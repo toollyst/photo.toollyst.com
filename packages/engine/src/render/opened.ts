@@ -1,0 +1,103 @@
+import { bytesOfFloats } from '../codecs/float-rows';
+import type { OpenedBytes } from '../codecs/opened-file';
+import { toWorkingSpace, workingSpaceProgramOf } from '../color/working-space';
+import { fitScale } from './canvas';
+import { colorsOfFile, type FileColors, floatsOfColors } from './files';
+import { programPicture } from './gpu/color-program';
+import { gpuDevice } from './gpu/device';
+import { shownInkPicture } from './gpu/ink';
+import { closePicture, type Picture, pictureOfFloats } from './gpu/picture';
+import { ditheredLevelsOf } from './gpu/readout';
+
+/*
+ * Worker only. A picture file the engine reads itself, onto the GPU in the
+ * working space, in floats: a CMYK TIFF's ink shown through its profile
+ * (`shownInkPicture`) and an RGB profile made of tables read by its own
+ * steps for each pixel (`workingSpaceProgram`), where the 8-bit engine
+ * reads 17 tables of 17³ and a 65³ grid of results; any other file
+ * brought in on this thread exactly (`toWorkingSpace`). A picture too
+ * large for the GPU at once is worked out on this thread as before
+ * (`floatsOfColors`).
+ */
+
+/** The size of a file's picture. */
+const sizeOf = (colors: FileColors) => colors.floats ?? colors.ink;
+
+/** True when the picture fits on the GPU at once (as the photo's source does). */
+export const fitsOnGpu = (colors: FileColors): boolean => {
+  const { width, height } = sizeOf(colors);
+  return fitScale(width, height) >= 1;
+};
+
+/** A value a pixel as a picture's alpha (its colors 0). */
+function alphaPicture(
+  device: GPUDevice,
+  width: number,
+  height: number,
+  alpha: Float32Array,
+): Picture {
+  const data = new Float32Array(width * height * 4);
+  for (let p = 0; p < alpha.length; p++) data[p * 4 + 3] = alpha[p];
+  return pictureOfFloats(device, width, height, data);
+}
+
+/** The file's colors on the GPU in the working space: a new picture. */
+export function pictureOfColors(
+  device: GPUDevice,
+  colors: FileColors,
+): Picture {
+  if (colors.ink) {
+    const { width, height, ink, alpha, icc } = colors.ink;
+    const inks = pictureOfFloats(device, width, height, ink);
+    const coverage = alpha ? alphaPicture(device, width, height, alpha) : null;
+    try {
+      return shownInkPicture(device, inks, coverage, icc);
+    } finally {
+      closePicture(device, inks);
+      if (coverage) closePicture(device, coverage);
+    }
+  }
+  const { floats } = colors;
+  const { width, height } = floats;
+  const program = workingSpaceProgramOf(floats);
+  if (!program) {
+    return pictureOfFloats(device, width, height, toWorkingSpace(floats).data);
+  }
+  const own = pictureOfFloats(device, width, height, floats.data);
+  try {
+    return programPicture(device, own, program);
+  } finally {
+    closePicture(device, own);
+  }
+}
+
+/**
+ * A picture file the window can't decode (TIFF, OpenEXR …) as the 8-bit
+ * engine's bytes and the bits a sample it had (`decode-picture`): ink and
+ * a table profile through the GPU, dithered to 8 bits as every 8-bit file
+ * is; any other file as `openedFileBytes` gives it.
+ */
+export async function openedPictureBytes(file: Blob): Promise<OpenedBytes> {
+  const colors = await colorsOfFile(file);
+  if (!colors) {
+    throw new Error('This file is not a TIFF, OpenEXR or Photoshop file.');
+  }
+  const { width, height } = sizeOf(colors);
+  const bits = (colors.floats ?? colors.ink).bits ?? 32;
+  const skipped = colors.floats?.skipped;
+  const told = skipped ? { skipped } : {};
+  const gpu =
+    (colors.ink || workingSpaceProgramOf(colors.floats)) && fitsOnGpu(colors);
+  if (!gpu) {
+    const { data } = await floatsOfColors(colors);
+    return { width, height, data: bytesOfFloats(data), bits, ...told };
+  }
+  const device = await gpuDevice();
+  const picture = pictureOfColors(device, colors);
+  try {
+    const data = await ditheredLevelsOf(device, picture);
+    return { width, height, data, bits, ...told };
+  } finally {
+    closePicture(device, picture);
+  }
+}

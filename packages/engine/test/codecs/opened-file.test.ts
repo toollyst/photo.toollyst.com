@@ -10,9 +10,11 @@ import {
 import { encodePng16 } from '../../src/codecs/png16';
 import { encodePsd } from '../../src/codecs/psd-file';
 import {
+  decodeTiffInk,
   encodeCmykTiff,
   encodeDeepTiff,
   encodeTiff,
+  LowerPrecision,
 } from '../../src/codecs/tiff';
 import { writeIcc } from '../../src/color/icc-file';
 import { RGB_SPACES } from '../../src/color/profiles';
@@ -148,6 +150,42 @@ describe('a file the platform can’t decode', () => {
     );
     expect(plain.bits).toBe(8);
     expect([...plain.data]).toEqual([...data]);
+  });
+
+  it('reads a CMYK TIFF’s ink as it is, its transparency and profile, for the GPU to show', async () => {
+    const icc = writeIcc(RGB_SPACES['adobe-rgb']);
+    const cmyk = encodeCmykTiff(
+      {
+        ink: Uint8Array.of(0, 51, 102, 255, 255, 0, 0, 0),
+        alpha: Uint8Array.of(255, 128),
+        width: 2,
+        height: 1,
+      },
+      72,
+      icc,
+    );
+    const read = await decodeTiffInk(cmyk, inflate);
+    expect([read.width, read.height, read.bits]).toEqual([2, 1, 8]);
+    expect([...read.ink]).toEqual(
+      [0, 51, 102, 255, 255, 0, 0, 0].map((v) => Math.fround(v / 255)),
+    );
+    expect([...(read.alpha ?? [])]).toEqual([1, Math.fround(128 / 255)]);
+    expect(read.icc).toEqual(icc);
+    // Opaque ink has no transparency; RGB is not ink.
+    const opaque = encodeCmykTiff(
+      { ink: new Uint8Array(4), width: 1, height: 1 },
+      72,
+      icc,
+    );
+    expect((await decodeTiffInk(opaque, inflate)).alpha).toBeNull();
+    const rgb = encodeTiff({
+      data: new Uint8ClampedArray(4),
+      width: 1,
+      height: 1,
+    });
+    await expect(decodeTiffInk(rgb, inflate)).rejects.toBeInstanceOf(
+      LowerPrecision,
+    );
   });
 
   it('says what of the file the picture leaves out: an OpenEXR’s other parts', async () => {

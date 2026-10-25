@@ -9,10 +9,11 @@ import {
   unspill,
 } from './cache';
 import { fitScale, scaledCopy } from './canvas';
-import { floatsOfFile } from './files';
+import { colorsOfFile, floatsOfColors } from './files';
 import { gpuDevice } from './gpu/device';
-import { pictureOfBitmap, pictureOfFloats } from './gpu/picture';
+import { pictureOfBitmap } from './gpu/picture';
 import { ditheredCanvasOf, thumbnailFileOf } from './gpu/readout';
+import { fitsOnGpu, pictureOfColors } from './opened';
 import type { SourceInfo } from './protocol';
 import { type PhotoState, photos, tick } from './state';
 import { pictureOf, type Surface, surfaceOf } from './surface';
@@ -20,7 +21,8 @@ import { pictureOf, type Surface, surfaceOf } from './surface';
 /*
  * Worker only. Each photo's file: decoded onto the GPU when it opens (at
  * its own depth when the engine reads it: a 16-bit PNG, a TIFF, an
- * OpenEXR, a Photoshop file, in the working space; else as the platform
+ * OpenEXR, a Photoshop file, a CMYK TIFF's ink, in the working space on
+ * the GPU: `render/opened.ts`; else as the platform
  * decodes it), read back from the disk's scratch or decoded again when its
  * pixels were let go, and what other photos read of it.
  */
@@ -35,11 +37,11 @@ function bitmapOfFloats(picture: FloatPicture): Promise<ImageBitmap> {
 
 async function decode(photo: PhotoState): Promise<Surface> {
   const device = await gpuDevice();
-  const floats = await floatsOfFile(photo.blob);
-  if (floats && fitScale(floats.width, floats.height) >= 1) {
-    const { width, height, data } = floats;
-    return surfaceOf(device, pictureOfFloats(device, width, height, data));
+  const colors = await colorsOfFile(photo.blob);
+  if (colors && fitsOnGpu(colors)) {
+    return surfaceOf(device, pictureOfColors(device, colors));
   }
+  const floats = colors ? await floatsOfColors(colors) : null;
   const full = floats
     ? await bitmapOfFloats(floats)
     : await createImageBitmap(photo.blob, { premultiplyAlpha: 'none' });

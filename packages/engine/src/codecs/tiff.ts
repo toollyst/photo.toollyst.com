@@ -770,6 +770,49 @@ export async function decodeTiff(
   return { data: out, width, height, bits };
 }
 
+/**
+ * A CMYK TIFF's ink at its own precision (8 or 16 bits), for the GPU
+ * engine to show through its profile (`shownInkPicture`): four values a
+ * pixel, C, M, Y and K (0 none – 1 full), its transparency a value a
+ * pixel when it has one, and its ICC profile.
+ */
+export type InkPicture = {
+  width: number;
+  height: number;
+  bits: number;
+  ink: Float32Array;
+  alpha: Float32Array | null;
+  icc?: Uint8Array;
+};
+
+/** A CMYK TIFF's ink at its own precision; throws (`LowerPrecision`) for a TIFF of other colors. */
+export async function decodeTiffInk(
+  file: Uint8Array,
+  inflate: Inflate = boundedInflate,
+): Promise<InkPicture> {
+  const { width, height, samples, bits, tags, values } = await readSamples(
+    file,
+    inflate,
+    false,
+    (photometric, samples) => {
+      if (photometric !== 5 || samples < 4) {
+        throw new LowerPrecision('This TIFF holds no ink.');
+      }
+    },
+  );
+  const scale = 1 / (2 ** bits - 1);
+  const count = width * height;
+  const ink = new Float32Array(count * 4);
+  const alpha = samples >= 5 ? new Float32Array(count) : null;
+  for (let p = 0; p < count; p++) {
+    const from = p * samples;
+    for (let c = 0; c < 4; c++) ink[p * 4 + c] = values[from + c] * scale;
+    if (alpha) alpha[p] = values[from + 4] * scale;
+  }
+  const icc = profileOf(tags);
+  return { width, height, bits, ink, alpha, ...(icc ? { icc } : {}) };
+}
+
 /** A TIFF `decodeTiffFloat` doesn't take whose colors `decodeTiff` reads at 8 bits (CMYK …). */
 export class LowerPrecision extends Error {}
 

@@ -12,7 +12,6 @@ import {
   filePorts,
   filesLost,
   inflateOnFiles,
-  openedFileBytes,
   pixelBytesOf,
   pixelFileOfBytes,
   pixelFileOfFloats,
@@ -25,6 +24,7 @@ import {
   onSteadyDevice,
 } from './gpu/device';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
+import { openedPictureBytes } from './opened';
 import type { EngineConfig, WorkerMessage, WorkerRequest } from './protocol';
 import { run } from './run';
 import { openScratch, type Scratch } from './scratch';
@@ -264,7 +264,7 @@ scope.onmessage = ({ data }) => {
     case 'decode-picture':
       void reply(
         data.id,
-        () => openedFileBytes(data.file),
+        () => openedPictureBytes(data.file),
         (value) => [(value as { data: Uint8ClampedArray }).data.buffer],
       );
       break;
