@@ -1,4 +1,4 @@
-import { deflate } from './deflate';
+import { type Deflate, deflate } from './deflate';
 import {
   type FloatPicture,
   type FloatTransfer,
@@ -15,7 +15,7 @@ import {
  * and sRGB's (Rec. 709) primaries when it names none, so the picture's
  * extended sRGB goes in linear and premultiplied, nothing cut. The header
  * has the attributes every reader needs, and nothing else. Pure but for the
- * platform's CompressionStream.
+ * Deflate, the platform's CompressionStream unless the caller gives one.
  */
 
 export type ExrOptions = {
@@ -94,8 +94,8 @@ class Bytes {
   }
 }
 
-/** OpenEXR's ZIP: the bytes split odd from even, each as the step from the one before (+128), then zlib. */
-async function zip(raw: Uint8Array): Promise<Uint8Array> {
+/** OpenEXR's ZIP: the bytes split odd from even, each as the step from the one before (+128), then zlib by `pack`. */
+async function zip(raw: Uint8Array, pack: Deflate): Promise<Uint8Array> {
   const split = new Uint8Array(raw.length);
   const half = (raw.length + 1) >> 1;
   for (let i = 0; i < raw.length; i++) {
@@ -104,13 +104,14 @@ async function zip(raw: Uint8Array): Promise<Uint8Array> {
   for (let i = split.length - 1; i > 0; i--) {
     split[i] = (split[i] - split[i - 1] + 128) & 255;
   }
-  return deflate(split);
+  return pack(split);
 }
 
-/** The float picture as an OpenEXR file. */
+/** The float picture as an OpenEXR file, its blocks deflated by `pack`. */
 export async function encodeExr(
   picture: FloatPicture,
   options: ExrOptions = {},
+  pack: Deflate = deflate,
 ): Promise<Uint8Array> {
   const { width, height } = picture;
   const { pixelType = 'half', compression = 'zip' } = options;
@@ -188,7 +189,9 @@ export async function encodeExr(
     }
     blocks.push(
       compression !== 'none'
-        ? zip(raw).then((packed) => (packed.length < raw.length ? packed : raw))
+        ? zip(raw, pack).then((packed) =>
+            packed.length < raw.length ? packed : raw,
+          )
         : Promise.resolve(raw),
     );
   }

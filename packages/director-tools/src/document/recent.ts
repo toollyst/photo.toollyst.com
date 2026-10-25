@@ -26,6 +26,7 @@ const PHOTO_TYPES = [
   'image/webp',
   'image/avif',
   'image/tiff',
+  'image/x-exr',
   'image/heic',
   'image/x-adobe-dng',
   'image/x-raw',

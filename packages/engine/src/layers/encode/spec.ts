@@ -4,7 +4,12 @@ import { defineLayer } from '../define';
 import { FORMAT_OPTIONS } from '../options';
 
 const lossy = (values: Record<string, unknown>) =>
-  values.format !== 'image/png' && values.format !== 'image/gif';
+  values.format !== 'image/png' &&
+  values.format !== 'image/gif' &&
+  values.format !== EXR;
+
+/** OpenEXR's type: floats of linear light, 16 (half) or 32 bits a sample. */
+export const EXR = 'image/x-exr';
 
 /** A palette file: GIF, or PNG-8. */
 const indexed = (values: Record<string, unknown>) =>
@@ -51,17 +56,21 @@ export const SOURCE_BITS = 8;
 
 /**
  * The most bits a sample a file of `type` holds: a 16-bit PNG (not
- * PNG-8), a 32-bit float TIFF; every other file 8.
+ * PNG-8), a 32-bit float TIFF or OpenEXR; every other file 8.
  */
 export function mostBitsOf(type: string, png8 = false): 8 | 16 | 32 {
-  if (type === 'image/tiff') return 32;
+  if (type === 'image/tiff' || type === EXR) return 32;
   return type === 'image/png' && !png8 ? 16 : 8;
 }
+
+/** The fewest bits a sample a file of `type` holds: OpenEXR's half floats, 16; every other file 8. */
+export const leastBitsOf = (type: string): 8 | 16 => (type === EXR ? 16 : 8);
 
 /**
  * The bits a sample a file of `type` is written at for `depth`: Auto the
  * source's, and never more than the type holds (`cut` when it holds
- * fewer than asked: a PNG asked for 32 is 16).
+ * fewer than asked: a PNG asked for 32 is 16), nor fewer (an OpenEXR is
+ * at least half floats: 8 bits asked are 16).
  */
 export function outputBitsOf(
   type: string,
@@ -69,7 +78,10 @@ export function outputBitsOf(
   png8 = false,
 ): { bits: 8 | 16 | 32; cut: boolean } {
   const most = mostBitsOf(type, png8);
-  const asked = depth === 'auto' ? SOURCE_BITS : depth;
+  const asked = Math.max(
+    depth === 'auto' ? SOURCE_BITS : depth,
+    leastBitsOf(type),
+  );
   return asked <= most
     ? { bits: asked as 8 | 16 | 32, cut: false }
     : { bits: most, cut: depth !== 'auto' };
@@ -95,7 +107,7 @@ export const encode = defineLayer({
     }),
     depth: prop.select<OutputDepth>({
       label: 'Bit depth',
-      hint: 'Bits a color sample. Auto keeps the original’s. PNG holds 8 or 16, TIFF 8, 16 or 32 (floating point, nothing cut), other formats 8.',
+      hint: 'Bits a color sample. Auto keeps the original’s. PNG holds 8 or 16, TIFF 8, 16 or 32 (floating point, nothing cut), OpenEXR 16 or 32 (floating point), other formats 8.',
       default: 'auto',
       options: [
         { value: 'auto', label: 'Auto' },
@@ -106,6 +118,7 @@ export const encode = defineLayer({
       visible: (values) =>
         values.format === 'keep' ||
         values.format === 'image/tiff' ||
+        values.format === EXR ||
         (values.format === 'image/png' && values.png8 !== true),
     }),
     colors: prop.number({

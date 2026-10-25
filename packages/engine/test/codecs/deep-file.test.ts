@@ -10,6 +10,7 @@ import {
   encodeDeepFile,
 } from '../../src/codecs/deep-file';
 import { deflate } from '../../src/codecs/deflate';
+import { decodeExr } from '../../src/codecs/exr-read';
 import { floatsOfBytes } from '../../src/codecs/float-picture';
 import { decodePngFloat } from '../../src/codecs/png-float';
 import { decodeTiffFloat } from '../../src/codecs/tiff';
@@ -45,6 +46,7 @@ const encodedOf = (l: number) =>
 describe('the bits a file is written at', () => {
   it('knows what each type holds', () => {
     expect(mostBitsOf('image/tiff')).toBe(32);
+    expect(mostBitsOf('image/x-exr')).toBe(32);
     expect(mostBitsOf('image/png')).toBe(16);
     expect(mostBitsOf('image/png', true)).toBe(8);
     for (const type of [
@@ -67,6 +69,10 @@ describe('the bits a file is written at', () => {
     expect(outputBitsOf('image/png', 16, true)).toEqual({ bits: 8, cut: true });
     expect(outputBitsOf('image/jpeg', 16)).toEqual({ bits: 8, cut: true });
     expect(outputBitsOf('image/png', 8)).toEqual({ bits: 8, cut: false });
+    // OpenEXR holds half floats at the least: 8 bits asked are 16.
+    expect(outputBitsOf('image/x-exr')).toEqual({ bits: 16, cut: false });
+    expect(outputBitsOf('image/x-exr', 8)).toEqual({ bits: 16, cut: false });
+    expect(outputBitsOf('image/x-exr', 32)).toEqual({ bits: 32, cut: false });
   });
 
   it('resolves Same as original from the source, else PNG', () => {
@@ -85,6 +91,10 @@ describe('the bits a file is written at', () => {
       type: 'image/tiff',
       bits: 32,
     });
+    expect(deepFileOf('image/x-exr', 16)).toEqual({
+      type: 'image/x-exr',
+      bits: 16,
+    });
     expect(deepFileOf('image/png', 8)).toBeNull();
     expect(deepFileOf('image/tiff', 8)).toBeNull();
     expect(deepFileOf('image/png', 32)).toBeNull();
@@ -96,7 +106,15 @@ const FILES: DeepFile[] = [
   { type: 'image/png', bits: 16 },
   { type: 'image/tiff', bits: 16 },
   { type: 'image/tiff', bits: 32 },
+  { type: 'image/x-exr', bits: 16 },
+  { type: 'image/x-exr', bits: 32 },
 ];
+
+const EXTENSIONS: Record<string, string> = {
+  'image/png': 'png',
+  'image/tiff': 'tiff',
+  'image/x-exr': 'exr',
+};
 
 /** macOS's own image tool, when this machine has it. */
 const sips = (() => {
@@ -109,7 +127,11 @@ const sips = (() => {
 })();
 
 const read = (file: DeepFile, bytes: Uint8Array) =>
-  file.type === 'image/png' ? decodePngFloat(bytes) : decodeTiffFloat(bytes);
+  file.type === 'image/png'
+    ? decodePngFloat(bytes)
+    : file.type === 'image/x-exr'
+      ? decodeExr(bytes)
+      : decodeTiffFloat(bytes);
 
 describe('the 8-bit engine’s bytes in a deep file', () => {
   for (const file of FILES) {
@@ -123,22 +145,28 @@ describe('the 8-bit engine’s bytes in a deep file', () => {
         const picture = await read(file, bytes);
         expect(picture.bits).toBe(file.bits);
         expect([picture.width, picture.height]).toEqual([width, height]);
-        // 32-bit files hold linear light; 16 bits the levels as they are.
-        expect(Boolean(picture.linear)).toBe(file.bits === 32);
+        // 32-bit files and OpenEXR hold linear light; 16 bits the levels as they are.
+        const exr = file.type === 'image/x-exr';
+        expect(Boolean(picture.linear)).toBe(file.bits === 32 || exr);
         let worst = 0;
         for (let i = 0; i < data.length; i++) {
           const v = picture.data[i];
-          if (file.bits === 16) {
+          if (file.bits === 16 && !exr) {
             // b / 255 is b × 257 of 65535: every sample exactly.
             expect(Math.round(v * 65535)).toBe(data[i] * 257);
             continue;
           }
           const color = i % 4 !== 3;
+          // OpenEXR's colors are premultiplied: none under no alpha.
+          if (exr && color && data[i - (i % 4) + 3] === 0) continue;
           const read = picture.linear && color ? encodedOf(v) : v;
           worst = Math.max(worst, Math.abs(read - data[i] / 255));
         }
-        // 32 bits: float32's rounding of the linear value, through the curve.
-        expect(worst).toBeLessThanOrEqual(1e-6);
+        // 32 bits: float32's rounding of the linear value, through the
+        // curve; half floats keep 11 bits of it, well inside a byte's step.
+        expect(worst).toBeLessThanOrEqual(
+          exr && file.bits === 16 ? 0.1 / 255 : 1e-6,
+        );
       });
     }
   }
@@ -164,7 +192,10 @@ describe('the 8-bit engine’s bytes in a deep file', () => {
       const { width, height, data } = levels(true);
       const picture = { width, height, data: floatsOfBytes(data) };
       for (const file of FILES) {
-        const name = join(folder, `${file.bits}.${file.type.slice(6)}`);
+        const name = join(
+          folder,
+          `${file.bits}.${EXTENSIONS[file.type] ?? file.type.slice(6)}`,
+        );
         writeFileSync(name, await encodeDeepFile(picture, file));
         const told = new TextDecoder().decode(
           execFileSync(sips as string, ['-g', 'bitsPerSample', name]),

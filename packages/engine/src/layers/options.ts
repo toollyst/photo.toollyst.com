@@ -25,6 +25,7 @@ export const FORMAT_OPTIONS = [
   { value: 'image/webp', label: 'WebP' },
   { value: 'image/avif', label: 'AVIF' },
   { value: 'image/tiff', label: 'TIFF' },
+  { value: 'image/x-exr', label: 'OpenEXR' },
   { value: 'image/gif', label: 'GIF' },
 ] as const;
 

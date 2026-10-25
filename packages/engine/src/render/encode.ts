@@ -23,6 +23,7 @@ const LABELS: Record<string, string> = {
   'image/webp': 'WebP',
   'image/avif': 'AVIF',
   'image/tiff': 'TIFF',
+  'image/x-exr': 'OpenEXR',
   'image/gif': 'GIF',
 };
 
