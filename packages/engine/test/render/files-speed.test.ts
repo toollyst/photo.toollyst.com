@@ -13,8 +13,11 @@ import { fileThreads } from './file-threads';
  * How long a 24 MP pixel file takes to write and read on one thread (as
  * the render worker did) and on the file workers (RT-140), wall time and
  * CPU time: the whole process's, and this thread's (what the render worker
- * still spends). Measured only when asked (`FILE_SPEED=1`): it takes a
- * while, and its numbers go in docs/high-bit-pipeline.md §3.
+ * still spends). Measured only when asked, and only run directly (turbo
+ * passes a task no environment it doesn't name, so `pnpm test` always
+ * skips it): `FILE_SPEED=1 pnpm --filter @photo/engine exec vitest run
+ * test/render/files-speed.test.ts`. It takes a while, and its numbers go
+ * in docs/high-bit-pipeline.md §3.
  */
 
 const WIDTH = 6000;
