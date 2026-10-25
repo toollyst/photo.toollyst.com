@@ -13,7 +13,12 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step, StepGroup } from './document';
+import type {
+  DocumentLibrary,
+  PhotoDocument,
+  Step,
+  StepGroup,
+} from './document';
 import { type Edit, mixValues, toolName, toolStep } from './edit';
 import { aloneJobs, jobOf, loose } from './jobs';
 import { nextLayerName } from './layers';
@@ -97,6 +102,22 @@ const lookAssets = (values: Record<string, unknown>): string[] =>
   );
 
 /**
+ * The assets a library's named styles use (a pattern's picture, a font
+ * file a text style sets): what goes with them from one photo to another.
+ */
+export function libraryAssets(library: DocumentLibrary): string[] {
+  return [
+    ...new Set(
+      [
+        ...(library.characterStyles ?? []),
+        ...(library.paragraphStyles ?? []),
+        ...(library.graphicStyles ?? []),
+      ].flatMap((named) => lookAssets(named.style)),
+    ),
+  ];
+}
+
+/**
  * Every asset a document uses: its steps', the pixels its selection and
  * saved channels hold, the font files it holds, and those its named styles
  * and layer comps set.
@@ -112,11 +133,7 @@ export function documentAssets(
       ...areaAssets(photo.area),
       ...(photo.channels ?? []).flatMap((channel) => areaAssets(channel.area)),
       ...(library?.fonts ?? []).map((font) => font.id),
-      ...[
-        ...(library?.characterStyles ?? []),
-        ...(library?.paragraphStyles ?? []),
-        ...(library?.graphicStyles ?? []),
-      ].flatMap((named) => lookAssets(named.style)),
+      ...libraryAssets(library ?? {}),
       ...(comps ?? []).flatMap((comp) =>
         Object.values(comp.appearance).flatMap(lookAssets),
       ),

@@ -1,6 +1,7 @@
-// Illustrator's and Photoshop's Libraries as a tool: swatches and named
-// styles kept on the device, apart from any photo, saved from one photo's
-// library (get_photo's `library`) and copied into another's. Keeping and
+// Illustrator's and Photoshop's Libraries as a tool: swatches, named
+// styles, brushes and custom shapes kept on the device, apart from any
+// photo, with the files their styles name, saved from one photo's library
+// (get_photo's `library`) and copied into another's. Keeping and
 // forgetting change the device at once; using is an edit of the photo,
 // proposed or applied as every other.
 
@@ -11,11 +12,9 @@ import {
   tool,
 } from '@photo/director-mcp';
 import {
-  type DocumentLibrary,
   LIBRARY_KINDS,
+  type LibraryEntry,
   libraryPart,
-  removeFromLibrary,
-  saveToLibrary,
   takeFromLibrary,
 } from '@photo/doc';
 import { z } from 'zod';
@@ -25,19 +24,17 @@ import { editHelpers } from './hand-over';
 import { PhotoId, photoOf } from './target';
 
 /** A library in short: each item's id and name, and a swatch's color. */
-const listed = (library: DocumentLibrary): JsonObject =>
+const listed = (entries: readonly LibraryEntry[]): JsonObject =>
   Object.fromEntries(
     LIBRARY_KINDS.flatMap((kind) => {
-      const items = library[kind] ?? [];
+      const items = entries.filter((entry) => entry.kind === kind);
       return items.length
         ? [
             [
               kind,
               items.map(
-                (item): JsonObject =>
-                  'color' in item
-                    ? { id: item.id, name: item.name, color: item.color }
-                    : { id: item.id, name: item.name },
+                ({ id, name, color }): JsonObject =>
+                  color === undefined ? { id, name } : { id, name, color },
               ),
             ],
           ]
@@ -64,11 +61,11 @@ export function sharedLibraryTools(deps: Editing & SharedLibrary): Tool[] {
       run: async ({ photoId, action, ids, kinds }, context) => {
         if (action === 'use') {
           const { photo } = photoOf(deps, context, photoId);
-          const items = libraryPart(deps.sharedLibrary(), ids);
+          const { items, ...files } = await deps.sharedLibraryItems(ids);
           return edit(
             context,
             photo.id,
-            (now) => takeFromLibrary(now, items),
+            (now) => takeFromLibrary(now, items, files),
             (_after, made) => ({ ids: made.result as string[] }),
             { unchanged: 'Nothing to copy: the photo has them all.' },
           );
@@ -79,24 +76,20 @@ export function sharedLibraryTools(deps: Editing & SharedLibrary): Tool[] {
               `Not allowed: ${action} needs permission to propose changes (Propose or Auto), which this connection does not have.`,
             );
           }
-          const now = deps.sharedLibrary();
-          let next: DocumentLibrary | null;
           if (action === 'save') {
             const { photo } = photoOf(deps, context, photoId);
-            next =
-              saveToLibrary(
-                now,
-                libraryPart(photo.document.library ?? {}, ids, kinds),
-              )?.library ?? null;
+            const own = photo.document.library ?? {};
+            // Throws, saying why, when the device can't keep them.
+            await deps.keepInSharedLibrary(
+              libraryPart(own, ids, kinds),
+              own.fonts ?? [],
+            );
           } else {
             if (!ids?.length) throw new Error('remove takes `ids`.');
-            next = removeFromLibrary(now, ids);
-          }
-          if (next && !deps.keepSharedLibrary(next)) {
-            throw new Error('This device keeps nothing.');
+            await deps.removeFromSharedLibrary(ids);
           }
         }
-        return jsonResult(listed(deps.sharedLibrary()));
+        return jsonResult(listed(await deps.sharedLibrary()));
       },
     }),
   ];

@@ -1,11 +1,16 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  addFontFile,
   addSwatch,
   applySwatch,
   type DocumentLibrary,
   defineGraphicStyle,
   defineTextStyle,
+  documentAssets,
+  fontFileValue,
+  libraryAssets,
+  libraryEntries,
   libraryPart,
   readLibrary,
   removeFromLibrary,
@@ -113,5 +118,78 @@ describe('a library shared between photos', () => {
 
     // The photo has them all: nothing more.
     expect(takeFromLibrary(into, saved.library)).toBeNull();
+  });
+});
+
+describe('the files a shared library’s styles name (RT-159)', () => {
+  /** A graphic style repeating a picture, a character style in a font file. */
+  function withFiles() {
+    const shaped = layered(EMPTY, 'layer:shape', {
+      values: {
+        fillStyle: 'pattern',
+        fillPattern: 'image',
+        fillPatternImage: 'picture-1',
+      },
+    });
+    const font = addFontFile(shaped.photo, {
+      id: 'font-1',
+      name: 'Brand Sans',
+      family: 'Brand Sans',
+      style: 'Regular',
+    });
+    let photo = after(shaped.photo, font);
+    const look = defineGraphicStyle(photo, { from: shaped.id, name: 'Tiles' });
+    photo = after(photo, look);
+    const type = defineTextStyle(photo, 'character', {
+      name: 'Brand',
+      style: { font: fontFileValue('font-1') },
+    });
+    photo = after(photo, type);
+    return photo;
+  }
+
+  test('lists each item with the assets it names', () => {
+    const photo = withFiles();
+    expect(libraryAssets(photo.library ?? {}).sort()).toEqual([
+      'font-1',
+      'picture-1',
+    ]);
+    expect(
+      libraryEntries(libraryPart(photo.library ?? {})).map(
+        ({ kind, name, assets }) => ({ kind, name, assets }),
+      ),
+    ).toEqual([
+      { kind: 'characterStyles', name: 'Brand', assets: ['font-1'] },
+      { kind: 'graphicStyles', name: 'Tiles', assets: ['picture-1'] },
+    ]);
+  });
+
+  test('taking brings the files along, and the photo holds the font', () => {
+    const photo = withFiles();
+    const saved = saveToLibrary({}, libraryPart(photo.library ?? {}));
+    if (!saved) throw new Error('nothing saved');
+    const picture = new Blob(['png'], { type: 'image/png' });
+    const fontBytes = new Blob(['otf'], { type: 'font/otf' });
+    const used = takeFromLibrary(EMPTY, saved.library, {
+      assets: { 'picture-1': picture, 'font-1': fontBytes, other: picture },
+      fonts: photo.library?.fonts,
+    });
+    if (!used) throw new Error('nothing used');
+    // Only what the items name.
+    expect(used.assets).toEqual({ 'picture-1': picture, 'font-1': fontBytes });
+    const into = after(EMPTY, used);
+    expect(into.library?.fonts).toEqual(photo.library?.fonts);
+    expect(into.library?.graphicStyles?.[0].style.fillPatternImage).toBe(
+      'picture-1',
+    );
+    expect(documentAssets(into).sort()).toEqual(['font-1', 'picture-1']);
+
+    // A swatch alone brings nothing.
+    const plain = takeFromLibrary(
+      EMPTY,
+      { swatches: [{ id: 's', name: 'Red', color: '#ff0000', global: false }] },
+      { assets: { 'picture-1': picture } },
+    );
+    expect(plain?.assets).toBeUndefined();
   });
 });

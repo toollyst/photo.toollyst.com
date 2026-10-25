@@ -1,5 +1,7 @@
+import { libraryAssets } from './bake';
 import type {
   DocumentLibrary,
+  FontFile,
   NamedStyle,
   PhotoDocument,
   Swatch,
@@ -13,7 +15,8 @@ import { libraryOf } from './version';
  * to save from one photo and use in another. It has the shape of a
  * document's library, so the same reading keeps it sound. Saving one by a
  * name it has again updates it; using one in a photo copies it there under
- * a new id, so the photo stays whole without the shared library.
+ * a new id, with the files its styles name (a pattern's picture, a font
+ * file), so the photo stays whole without the shared library.
  */
 
 /** What a library holds, by kind. */
@@ -47,6 +50,42 @@ const built = (lists: Partial<Record<LibraryKind, Item[]>>): DocumentLibrary =>
       lists[kind]?.length ? [[kind, lists[kind]]] : [],
     ),
   ) as DocumentLibrary;
+
+/**
+ * An item in short, as a library lists it without reading it whole: its
+ * kind, name, a swatch's color, and the assets it names.
+ */
+export type LibraryEntry = {
+  id: string;
+  kind: LibraryKind;
+  name: string;
+  color?: string;
+  assets?: string[];
+};
+
+/** Each item of a library in short, kind by kind. */
+export const libraryEntries = (library: DocumentLibrary): LibraryEntry[] =>
+  LIBRARY_KINDS.flatMap((kind) =>
+    itemsOf(library, kind).map((item): LibraryEntry => {
+      const assets = 'color' in item ? [] : libraryAssets({ [kind]: [item] });
+      return {
+        id: item.id,
+        kind,
+        name: item.name,
+        ...('color' in item ? { color: item.color } : {}),
+        ...(assets.length ? { assets } : {}),
+      };
+    }),
+  );
+
+/**
+ * The files a library keeps for its items' styles, to put into a photo
+ * with them: assets by id, and what the font files among them are.
+ */
+export type LibraryFiles = {
+  assets?: Record<string, Blob>;
+  fonts?: readonly FontFile[];
+};
 
 /** A shared library as kept: what reads, as a document's library would. */
 export const readLibrary = (kept: unknown): DocumentLibrary => libraryOf(kept);
@@ -143,15 +182,20 @@ export function removeFromLibrary(
 /**
  * Items of a shared library put into a photo's library, as one undo: each
  * under a new id, after those the photo has; one it has already (the same
- * name and color or settings) is not added twice. The result is the new
- * ones' ids; null when it has them all.
+ * name and color or settings) is not added twice. The files their styles
+ * name (`files`) come with them as the edit's assets, under the ids they
+ * have (an asset's id always means the same file), and a font file among
+ * them is held by the photo. The result is the new ones' ids; null when it
+ * has them all.
  */
 export function takeFromLibrary(
   photo: PhotoDocument,
   items: DocumentLibrary,
+  files: LibraryFiles = {},
 ): Edit<string[]> | null {
   const own = photo.library ?? {};
   const ids: string[] = [];
+  const added: Partial<Record<LibraryKind, Item[]>> = {};
   const lists = Object.fromEntries(
     LIBRARY_KINDS.map((kind) => {
       const kept = [...itemsOf(own, kind)];
@@ -159,19 +203,39 @@ export function takeFromLibrary(
         const content = contentOf(item);
         if (kept.some((each) => contentOf(each) === content)) continue;
         const id = crypto.randomUUID();
-        kept.push({ ...structuredClone(item), id } as Item);
+        const copy = { ...structuredClone(item), id } as Item;
+        kept.push(copy);
+        added[kind] = [...(added[kind] ?? []), copy];
         ids.push(id);
       }
       return [kind, kept];
     }),
   );
   if (!ids.length) return null;
+  const named = libraryAssets(built(added));
+  const assets = Object.fromEntries(
+    named.flatMap((id) => {
+      const blob = files.assets?.[id];
+      return blob ? [[id, blob]] : [];
+    }),
+  );
+  const held = new Set((own.fonts ?? []).map((font) => font.id));
+  const fonts = (files.fonts ?? []).filter(
+    (font) => named.includes(font.id) && !held.has(font.id),
+  );
   return {
     label: 'Use from library',
     steps: photo.steps,
     selection: photo.selection,
     // What the photo keeps that a shared library doesn't (its fonts) stays.
-    library: { ...own, ...built(lists) },
+    library: {
+      ...own,
+      ...built(lists),
+      ...(fonts.length
+        ? { fonts: [...(own.fonts ?? []), ...structuredClone(fonts)] }
+        : {}),
+    },
+    ...(Object.keys(assets).length ? { assets } : {}),
     result: ids,
   };
 }

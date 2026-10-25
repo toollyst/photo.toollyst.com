@@ -214,10 +214,12 @@ export {
   profileProblemText,
 } from './features/lens-profile';
 export {
-  keepSharedLibrary,
+  keepInSharedLibrary,
+  type LibraryItems,
   removeFromSharedLibrary,
   saveToSharedLibrary,
   sharedLibrary,
+  sharedLibraryItems,
   takeFromSharedLibrary,
 } from './features/libraries';
 export {

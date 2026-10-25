@@ -25,9 +25,13 @@ import {
   exposureOf,
   type FaceBox,
   type FileMetadata,
+  type FontFile,
   importSvgLayers,
   isStepOn,
   type KeywordEntry,
+  libraryAssets,
+  libraryEntries,
+  libraryPart,
   type MetadataPreset,
   measuredInUnits,
   NO_INFO,
@@ -43,11 +47,13 @@ import {
   printPages,
   putFaces,
   recordCommands,
+  removeFromLibrary,
   removeKeyword,
   renameKeywordIn,
   type SlideshowSettings,
   type Snapshot,
   type SyncPart,
+  saveToLibrary,
   setArtboards,
   setKeyword,
   settle,
@@ -263,6 +269,8 @@ export type MemoryWindow = DocumentDeps &
     presets: ExportPreset[];
     /** The library kept on the device. */
     library: DocumentLibrary;
+    /** The files its styles name, by asset id (and a font's name). */
+    libraryFiles: Map<string, { blob: Blob; font?: FontFile }>;
     /** The develop presets kept on the device. */
     developPresets_: DevelopPreset[];
     /** The actions kept on the device. */
@@ -405,6 +413,7 @@ export function createMemoryWindow(
     galleriesWith: [],
     presets: [],
     library: {},
+    libraryFiles: new Map(),
     developPresets_: [],
     actions_: [],
     recordingFrom: null,
@@ -666,10 +675,42 @@ export function createMemoryWindow(
     forgetWord(word) {
       learned = learned.filter((each) => each !== word);
     },
-    sharedLibrary: () => structuredClone(window.library),
-    keepSharedLibrary(library) {
-      window.library = structuredClone(library);
-      return true;
+    sharedLibrary: async () => libraryEntries(window.library),
+    async sharedLibraryItems(ids) {
+      const items = structuredClone(libraryPart(window.library, ids));
+      const kept = libraryAssets(items).flatMap((id) => {
+        const file = window.libraryFiles.get(id);
+        return file ? [[id, file] as const] : [];
+      });
+      return {
+        items,
+        assets: Object.fromEntries(kept.map(([id, file]) => [id, file.blob])),
+        fonts: kept.flatMap(([, file]) => file.font ?? []),
+      };
+    },
+    async keepInSharedLibrary(items, fonts) {
+      const files = libraryAssets(items).map((id) => {
+        const blob = window.libraryFiles.get(id)?.blob ?? window.assets.get(id);
+        if (!blob) {
+          throw new Error(
+            `Couldn’t save to the library: the photo doesn’t have the file ${id} that a style uses.`,
+          );
+        }
+        return [id, blob] as const;
+      });
+      const saved = saveToLibrary(window.library, structuredClone(items));
+      if (!saved) return null;
+      window.library = saved.library;
+      for (const [id, blob] of files) {
+        const font = fonts.find((each) => each.id === id);
+        window.libraryFiles.set(id, { blob, ...(font ? { font } : {}) });
+      }
+      return saved.ids;
+    },
+    async removeFromSharedLibrary(ids) {
+      const less = removeFromLibrary(window.library, ids);
+      if (less) window.library = less;
+      return less !== null;
     },
     async presetWorks(_context, preset, workIds, amount) {
       window.presetsOnWorks.push({ preset: preset.name, workIds, amount });
