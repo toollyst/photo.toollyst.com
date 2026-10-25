@@ -175,6 +175,7 @@ export const text = defineLayer({
       default: 8,
       min: 0.001,
       max: Number.POSITIVE_INFINITY,
+      sliderMin: 1,
       sliderMax: 40,
       step: 0.5,
       unit: '%',
@@ -400,13 +401,14 @@ export const text = defineLayer({
       slider: true,
     }),
     // Photoshop's and Illustrator's tracking: −1000–10,000 thousandths of
-    // an em (RT-139; was −10–60). The slider ends at 60.
+    // an em (RT-139; was −10–60). The slider runs −10–60 as it did.
     letterSpacing: prop.number({
       label: 'Letter spacing',
       hint: 'Room between letters, as a share of the font size.',
       default: 0,
       min: -100,
       max: 1000,
+      sliderMin: -10,
       sliderMax: 60,
       step: 1,
       unit: '%',

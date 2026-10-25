@@ -181,9 +181,10 @@ export const dimension = defineLayer({
       label: 'Text size',
       hint: 'A share of the shorter side.',
       default: 3,
-      // Any size, as type (RT-139; was 0.5–20); the slider ends at 20.
+      // Any size, as type (RT-139; was 0.5–20); the slider runs 0.5–20.
       min: 0.001,
       max: Number.POSITIVE_INFINITY,
+      sliderMin: 0.5,
       sliderMax: 20,
       step: 0.1,
       unit: '%',

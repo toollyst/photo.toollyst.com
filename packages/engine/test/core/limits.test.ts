@@ -373,8 +373,14 @@ describe('value ranges at least Photoshop’s and Illustrator’s (RT-139)', () 
     const size = spec('text', 'size');
     expect(normalizeValue(size, 0.001)).toBe(0.001);
     expect(normalizeValue(size, 2_000)).toBe(2_000);
-    // The slider still ends where it did; a typed value goes past it.
-    expect(size.type === 'number' && size.sliderMax).toBe(40);
+    // The slider still runs where it did; a typed value goes past it.
+    expect(size.type === 'number' && [size.sliderMin, size.sliderMax]).toEqual([
+      1, 40,
+    ]);
+    const tracking = spec('text', 'letterSpacing');
+    expect(
+      tracking.type === 'number' && [tracking.sliderMin, tracking.sliderMax],
+    ).toEqual([-10, 60]);
   });
 
   it('sets a graph’s, a dimension’s and a run’s type at any size, tracking −100–1000% (were 1–15%, 0.5–20%, 10–1000%, −10–60%)', () => {

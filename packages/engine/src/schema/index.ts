@@ -79,6 +79,8 @@ export type NumberProp = Base<number> & {
    * sliders show.
    */
   sliderMax?: number;
+  /** Where the slider starts when the value goes further down (`min`). */
+  sliderMin?: number;
   /**
    * A length in % of a side of the picture the layer draws on (the shorter,
    * the longer, or the width), so it keeps its pixels when the canvas
