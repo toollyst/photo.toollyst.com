@@ -182,6 +182,68 @@ test('what the AI may do changes at once, and removing it cuts it off', async ({
   await expect(orb(page)).toHaveAccessibleName('AI · not connected');
 });
 
+test('where photos were taken is kept from the AI once the person turns it off, from its next call (RT-172)', async ({
+  launch,
+  dataFolder,
+}) => {
+  const first = await launch();
+  await openPhotos(first.page, [solidPhoto('placed.png', 80, 60, RED)]);
+  const { url, token } = await connectClaudeCode(first.page, 'Make changes');
+  const agent = await connectHttp(url, token);
+  const listed = (await agent.callTool('list_photos')).structuredContent as {
+    photos: { id: string }[];
+  };
+  const id = listed.photos[0]?.id ?? '';
+  const said = await agent.callTool('set_metadata', {
+    ids: [id],
+    rating: null,
+    flag: null,
+    label: null,
+    keywords: null,
+    addKeywords: null,
+    removeKeywords: null,
+    title: null,
+    caption: null,
+    creator: null,
+    copyright: null,
+    location: { latitude: 37.5665, longitude: 126.978 },
+  });
+  expect(said.isError).toBeFalsy();
+  const read = async () =>
+    JSON.stringify(
+      (await agent.callTool('get_metadata', { ids: [id] })).structuredContent,
+    );
+  // On unless the person turns it off.
+  expect(await read()).toContain('37.5665');
+
+  const sheet = await openConnections(first.app, first.page);
+  const share = sheet.getByRole('switch', {
+    name: 'Share where photos were taken',
+  });
+  await expect(share).toBeChecked();
+  await share.click();
+  await expect(share).not.toBeChecked();
+  const kept = await read();
+  expect(kept).toContain('placed.png');
+  expect(kept).not.toMatch(/location|gps|37\.5665/);
+  const near = await agent.callTool('list_recent', {
+    name: null,
+    limit: null,
+    filter: { near: { latitude: 37.5665, longitude: 126.978, km: 5 } },
+  });
+  expect(near.isError).toBe(true);
+  expect(JSON.stringify(near.content)).toContain('Settings › AI');
+  await closeSettings(first.page);
+  await quit(first.app);
+
+  // Kept with the pairing.
+  const second = await launch({ dataFolder });
+  const again = await openConnections(second.app, second.page);
+  await expect(
+    again.getByRole('switch', { name: 'Share where photos were taken' }),
+  ).not.toBeChecked();
+});
+
 test('an agent that hangs up mid-call has its change finished, and the person told it went away', async ({
   launch,
 }) => {
