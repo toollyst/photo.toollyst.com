@@ -102,7 +102,15 @@ describe('drawMarks', () => {
       },
     ]);
     expect(said).toHaveLength(1);
-    expect(said[0]).toContain('clip(nonzero)');
+    const [outline] = said as string[][];
+    expect(outline).toContain('lineWidth=8');
+    // Cut by how much of each pixel the shape covers, never clipped: a
+    // canvas drawn on the CPU clips a path's edge hard.
+    expect(outline).not.toContain('clip(nonzero)');
+    expect(outline.slice(-2)).toEqual([
+      'globalCompositeOperation=destination-in',
+      'fill(nonzero)',
+    ]);
   });
 
   it('lays a fill and an outline over its edge one after the other', () => {

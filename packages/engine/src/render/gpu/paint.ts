@@ -9,6 +9,7 @@ import type { GradientPlane } from '../../core/vector-gradient';
 import { type GatherPass, runGatherPass } from './gather';
 import { closePicture, copyInto, newPicture, type Picture } from './picture';
 import { WGSL_PAINT_AT } from './style-masks';
+import { WGSL_TRIG } from './trig';
 
 /*
  * Worker only. Paints worked out where each pixel is, in floats: a
@@ -52,14 +53,15 @@ const GRADIENT: GatherPass = {
   table: true,
   code: /* wgsl */ `
 ${WGSL_PAINT_AT}
+${WGSL_TRIG}
 const TWO_PI = 6.283185307179586;
 fn along(x: f32, y: f32) -> f32 {
   let dx = x - values.cx;
   let dy = y - values.cy;
   let shape = u32(values.shape);
   if (shape == 3u) {
-    // At the center, 0 as Math.atan2 gives; WGSL leaves atan2(0, 0) undefined.
-    let turn = select(atan2(dy, dx), 0.0, dx == 0.0 && dy == 0.0) - values.direction;
+    // At the center, 0 as Math.atan2 gives.
+    let turn = precise_atan2(dy, dx) - values.direction;
     return ((turn % TWO_PI) + TWO_PI) % TWO_PI / TWO_PI;
   }
   let on = dx * values.cos + dy * values.sin;

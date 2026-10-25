@@ -3,6 +3,7 @@ import { start } from './agent';
 import {
   DRAWN_OTHERWISE,
   gpuTimeout,
+  heldToEightBit,
   OLD_IS_WRONG,
   startWithModels,
 } from './gpu-gates';
@@ -120,6 +121,8 @@ test('the GPU engine blends layers as the 8-bit engine does (G3)', async ({
     // the exact result by its own rule, and the GPU to the exact one by
     // the float rule above; the two rules differ only by that clip.
     if (/^(hue|saturation|color|luminosity) /.test(blend)) continue;
+    // Not where a CPU canvas draws the 8-bit engine (SwiftShader's).
+    if (!heldToEightBit('blend')) continue;
     // Through a mask the 8-bit engine rounds three times (up to 2.6
     // levels where little shows); there the exact result is the measure.
     expect
@@ -315,7 +318,10 @@ test('the GPU engine draws shapes, paths, text and brush strokes as the 8-bit en
   for (const [drawn, levels] of Object.entries(apart)) {
     if (drawn.startsWith('gpu ')) {
       expect.soft(levels, drawn).toBeLessThanOrEqual(255 / 4096);
-    } else if (!DRAWN_OTHERWISE[drawn.slice('8-bit '.length)]) {
+    } else if (
+      !DRAWN_OTHERWISE[drawn.slice('8-bit '.length)] &&
+      heldToEightBit('drawing')
+    ) {
       expect.soft(levels, drawn).toBeLessThanOrEqual(1);
     }
   }

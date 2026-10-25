@@ -217,8 +217,10 @@ export function strokeStyle(ctx: Ctx, stroke: VectorStroke, width: number) {
 
 /**
  * Strokes the path `trace` draws (the current path already), as `stroke`
- * says. Inside a closed one: twice as wide, clipped to its fill. Outside:
- * twice as wide on a canvas of its own, its fill taken out, then laid on.
+ * says. Inside or outside a closed one: twice as wide on a canvas of its
+ * own, cut to its fill or its fill taken out, then laid on. Cut by how
+ * much of each pixel the fill covers, never clipped: a canvas drawn on
+ * the CPU clips a path's edge hard.
  */
 export function strokeWith(
   ctx: Ctx,
@@ -230,10 +232,6 @@ export function strokeWith(
   if (!stroke.align) {
     strokeStyle(ctx, stroke, stroke.width);
     ctx.stroke();
-  } else if (stroke.align === 'inside') {
-    ctx.clip(rule);
-    strokeStyle(ctx, stroke, stroke.width * 2);
-    ctx.stroke();
   } else {
     const [layer, own] = createCanvas(ctx.canvas.width, ctx.canvas.height);
     own.setTransform(ctx.getTransform());
@@ -241,7 +239,8 @@ export function strokeWith(
     trace(own);
     strokeStyle(own, stroke, stroke.width * 2);
     own.stroke();
-    own.globalCompositeOperation = 'destination-out';
+    own.globalCompositeOperation =
+      stroke.align === 'inside' ? 'destination-in' : 'destination-out';
     own.fill(rule);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(layer, 0, 0);
@@ -329,10 +328,14 @@ export function paintMark(ctx: Ctx, mark: VectorMark) {
     return;
   }
   const rule = mark.fillRule ?? 'nonzero';
+  const { stroke } = mark;
+  if (stroke?.align === 'inside' && mark.fill.type !== 'none') {
+    paintInside(ctx, mark, stroke, rule);
+    return;
+  }
   ctx.beginPath();
   mark.trace(ctx);
   fillWith(ctx, mark.fill, rule);
-  const { stroke } = mark;
   if (!stroke) return;
   if (!stroke.gradient) {
     strokeWith(ctx, stroke, mark.trace, rule);
@@ -345,6 +348,33 @@ export function paintMark(ctx: Ctx, mark: VectorMark) {
     mark.trace(to);
     strokeWith(to, solid, mark.trace, rule);
   });
+}
+
+/**
+ * A filled mark outlined inside, drawn as one (as the GPU engine draws
+ * it): the fill, the outline's band whole past the edge over it, then
+ * what is past the edge taken away by how much of each pixel the shape
+ * covers. Laid on one after the other, each a part of the edge's pixels,
+ * the fill would show past the outline there.
+ */
+function paintInside(
+  ctx: Ctx,
+  mark: VectorMark,
+  stroke: VectorStroke,
+  rule: CanvasFillRule,
+) {
+  const [layer, own] = createCanvas(ctx.canvas.width, ctx.canvas.height);
+  own.setTransform(ctx.getTransform());
+  const { align: _inside, ...band } = stroke;
+  paintMark(own, { ...mark, stroke: { ...band, width: stroke.width * 2 } });
+  own.globalCompositeOperation = 'destination-in';
+  own.beginPath();
+  mark.trace(own);
+  own.fill(rule);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(layer, 0, 0);
+  ctx.restore();
 }
 
 /**

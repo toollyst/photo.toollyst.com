@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SRC, shaders, sources } from './wgsl-sources';
 
 /*
  * WGSL reserves many words JavaScript doesn't (`from`, `set`, `filter` …).
@@ -29,25 +30,6 @@ const RESERVED = new Set(
   typedef typeid typename typeof union unless unorm unsafe unsized use using
   varying virtual volatile wgsl where with writeonly yield`.split(/\s+/),
 );
-
-const SRC = join(import.meta.dirname, '../../src');
-
-function* sources(dir: string): Generator<string> {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) yield* sources(path);
-    else if (entry.name.endsWith('.ts')) yield path;
-  }
-}
-
-/** The template literals that read as WGSL: they declare a function or a binding. */
-function shaders(code: string): string[] {
-  return [...code.matchAll(/`([^`]*)`/g)]
-    .map((match) => match[1])
-    .filter((text) =>
-      /\bfn\s+\w+\s*\(|@group\(|@compute|\bvec[234][fiu]\b/.test(text),
-    );
-}
 
 /** The names a shader gives: its lets, vars, consts, functions and parameters. */
 function namesIn(shader: string): string[] {
@@ -90,36 +72,5 @@ describe('WGSL names', () => {
     expect(
       namesIn('fn f(from: u32) -> u32 { let set = from; return set; }'),
     ).toEqual(expect.arrayContaining(['from', 'set']));
-  });
-});
-
-/** The lines of `shader` that call `atan2` with no `select` choosing for (0, 0). */
-const unguardedAtan2 = (shader: string) =>
-  shader
-    .split('\n')
-    .map((line) => line.replace(/\/\/.*/, ''))
-    .filter((line) => /\batan2\s*\(/.test(line) && !/\bselect\s*\(/.test(line));
-
-describe('WGSL atan2', () => {
-  // WGSL leaves atan2(0, 0) undefined (Metal gives 0, others may not),
-  // where JavaScript's Math.atan2 gives 0: a gray's hue, the pixel at an
-  // angle gradient's center. Each call chooses for it, as Math.atan2 does.
-  it('is never asked for the angle of (0, 0)', () => {
-    const wrong: string[] = [];
-    for (const path of sources(SRC)) {
-      for (const shader of shaders(readFileSync(path, 'utf8'))) {
-        for (const line of unguardedAtan2(shader)) {
-          wrong.push(`${relative(SRC, path)}: ${line.trim()}`);
-        }
-      }
-    }
-    expect(wrong).toEqual([]);
-  });
-
-  it('catches an unguarded call', () => {
-    expect(unguardedAtan2('let h = atan2(lab.z, lab.y);')).toHaveLength(1);
-    expect(
-      unguardedAtan2('let h = select(atan2(y, x), 0.0, x == 0.0 && y == 0.0);'),
-    ).toEqual([]);
   });
 });

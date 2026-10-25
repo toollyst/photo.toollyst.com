@@ -7,6 +7,7 @@ import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { sizedPicture } from '../../render/gpu/resample-filter';
+import { WGSL_TRIG } from '../../render/gpu/trig';
 import type { matchGrain } from './spec';
 
 /*
@@ -94,6 +95,7 @@ const GRAIN: PixelPass = {
     'salt2',
   ],
   code: /* wgsl */ `
+${WGSL_TRIG}
 // \`filters/composite.ts\`'s \`mixed\` (lowbias32).
 fn mixed(value: u32) -> u32 {
   var h = value;
@@ -111,7 +113,7 @@ fn normal_at(x: u32, y: u32, salt: f32) -> f32 {
   let doubled = u32(salt);
   let u = max(1e-9, unit_at(x, y, doubled));
   let v = unit_at(x, y, doubled + 1u);
-  return sqrt(-2.0 * log(u)) * cos(6.283185307179586 * v);
+  return sqrt(-2.0 * log(u)) * sin_cos_turns(v).y;
 }
 fn mean_at(c: u32) -> f32 {
   let size = vec2i(textureDimensions(input));
