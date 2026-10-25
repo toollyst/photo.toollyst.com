@@ -184,7 +184,8 @@ describe('a slideshow’s timeline', () => {
     expect(fitted.slide).toBe(7.5);
     expect(slideshowLength(fitted, 4)).toBe(33);
     // As long as a slide may be, and as they were when it is off.
-    expect(fittedToMusic(music, 1, 600).slide).toBe(60);
+    expect(fittedToMusic(music, 1, 600).slide).toBe(600);
+    expect(fittedToMusic(music, 1, 40_000).slide).toBe(36_000);
     expect(fittedToMusic(DEFAULT_SLIDESHOW, 4, 33)).toBe(DEFAULT_SLIDESHOW);
   });
 });

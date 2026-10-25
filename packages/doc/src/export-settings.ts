@@ -328,12 +328,14 @@ function watermarkOf(value: unknown, base: Watermark | null): Watermark | null {
   if (!isObject(value)) return base;
   const from = base ?? DEFAULT_WATERMARK;
   const picture = text(value.picture, from.picture, 200) || null;
-  const words = text(value.text, from.text, 120)?.trim() || null;
+  // Its words and font whole (RT-139; were cut at 120 and 80 letters).
+  const words =
+    (typeof value.text === 'string' ? value.text : from.text)?.trim() || null;
   if (!picture && !words) return null;
   return {
     text: picture ? null : words,
     picture,
-    font: text(value.font, from.font, 80) || from.font,
+    font: (typeof value.font === 'string' && value.font) || from.font,
     color: text(value.color, from.color, 32) || from.color,
     shadow: typeof value.shadow === 'boolean' ? value.shadow : from.shadow,
     opacity: num(value.opacity, from.opacity, 0, 100),

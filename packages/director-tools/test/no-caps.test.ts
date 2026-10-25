@@ -90,16 +90,14 @@ const json = (schema: z.ZodType) =>
  * cut there without a word. Words the document trims (`doc`'s export
  * settings), and an element's values from the engine's own specs (layers
  * below). Names have none (RT-139: a layer's, an action's, a preset's, a
- * photo's … were 60, 80 and 120).
+ * photo's … were 60, 80 and 120), nor a watermark's words (were 120).
  */
 const KEPT = [
   'artboards.rect: 4 items', // [width, height] or [x, y, width, height]
   'export_photos.settings.names: 200 letters', // doc export-settings
   'export_photos.settings.screens[].suffix: 40 letters',
-  'export_photos.settings.watermark.text: 120 letters',
   'export_presets.settings.names: 200 letters', // doc export-settings
   'export_presets.settings.screens[].suffix: 40 letters',
-  'export_presets.settings.watermark.text: 120 letters',
   'slices.scales[].suffix: 40 letters',
 ];
 
@@ -414,7 +412,20 @@ describe('a call past an old most', () => {
         all,
       ),
     ).toEqual([]);
-    // A web gallery in any number of columns (was 1–10).
-    expect(wrongAt(settings('web_gallery'), { columns: 24 }, all)).toEqual([]);
+    // A web gallery in any number of columns (was 1–10), its pictures
+    // any size (were 64–1200 and 320–4096 px).
+    expect(
+      wrongAt(
+        settings('web_gallery'),
+        { columns: 24, thumb: 16, large: 8_000 },
+        /^(columns|thumb|large)$/,
+      ),
+    ).toEqual([]);
+    // A slide as long as a video goes (was 60 seconds), never longer.
+    const slideshow = settings('slideshow_photos').partial();
+    expect(wrongAt(slideshow, { slide: 600 }, /^slide$/)).toEqual([]);
+    expect(wrongAt(slideshow, { slide: 40_000 }, /^slide$/)).not.toEqual([]);
+    // Lightroom's slideshow video and Photoshop's Render Video end at 60 fps.
+    expect(wrongAt(slideshow, { fps: 61 }, /^fps$/)).not.toEqual([]);
   });
 });

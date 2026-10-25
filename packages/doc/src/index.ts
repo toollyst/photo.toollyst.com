@@ -911,6 +911,8 @@ export {
 export {
   DEFAULT_SLIDESHOW,
   fittedToMusic,
+  MAX_SLIDE,
+  MIN_SLIDE,
   normalizeSlideshowSettings,
   SLIDESHOW_TEMPLATES,
   type Slide,
