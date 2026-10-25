@@ -71,6 +71,7 @@ import {
   planText,
   readSvg,
   type TextOutline,
+  TraceStoppedError,
 } from '@photo/engine';
 import paper from 'paper/dist/paper-core.js';
 
@@ -284,6 +285,16 @@ export type MemoryWindow = DocumentDeps &
     traced: { photoId: string; job: TraceJob; settings: TraceSettings }[];
     /** What a trace gives: TRACED_SVG unless a test sets another. */
     tracedSvg: string;
+    /**
+     * A trace that takes its time: set, each trace waits until its call is
+     * canceled or `stopTrace` stops it (the window's Cancel), as the
+     * window's would.
+     */
+    holdTrace: boolean;
+    /** Stops the trace being held, as the window's Cancel does; null when none is. */
+    stopTrace: (() => void) | null;
+    /** How many traces stopped, by their call's cancel or `stopTrace`. */
+    tracesStopped: number;
     activeId: string | null;
     /** The steps picked together on a photo, as `select` with `same` picks them. */
     picked: Map<string, string[]>;
@@ -389,6 +400,9 @@ export function createMemoryWindow(
     people: new Map(),
     traced: [],
     tracedSvg: TRACED_SVG,
+    holdTrace: false,
+    stopTrace: null,
+    tracesStopped: 0,
     modelItems_: [
       {
         item: 'faces',
@@ -926,7 +940,7 @@ export function createMemoryWindow(
     },
     // What the window does for an edit that needs more than the document,
     // written down as it is asked.
-    ports: (_context, photoId) => {
+    ports: (context, photoId) => {
       const canvas = canvases.get(photoId);
       return {
         frame: {
@@ -976,6 +990,19 @@ export function createMemoryWindow(
         cameraData: async () => `camera-${photoId}`,
         async trace(job, settings) {
           window.traced.push({ photoId, job, settings });
+          if (window.holdTrace) {
+            // The window's trace stops when the call is canceled or by its
+            // Cancel, and nothing comes of it.
+            await new Promise<never>((_, reject) => {
+              const stop = () => {
+                window.stopTrace = null;
+                window.tracesStopped += 1;
+                reject(new TraceStoppedError());
+              };
+              window.stopTrace = stop;
+              context.signal.addEventListener('abort', stop, { once: true });
+            });
+          }
           return window.tracedSvg;
         },
         // The photo's color, brighter or darker by its own Adjust's

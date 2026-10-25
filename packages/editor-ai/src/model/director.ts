@@ -558,7 +558,9 @@ const documentDeps: DocumentDeps = {
   // The editor's own ports (paper.js, a font's files, the render worker):
   // drawn on the document the caller sees (with what it proposed); the
   // edit that uses what they make is applied as any other.
-  ports: (_context, photoId) => photoPorts(photoId),
+  // The call's signal stops what can be stopped (a trace): the agent
+  // canceled it (`notifications/cancelled`); a hang-up is not a cancel.
+  ports: (context, photoId) => photoPorts(photoId, { signal: context.signal }),
   // Auto Sync is the window's setting: the person is told when it changes.
   autoSync: () => autoSync(),
   setAutoSync(context, sync) {
