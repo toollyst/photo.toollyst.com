@@ -20,6 +20,7 @@ import type {
   BakeReport,
   BenchEngine,
   BenchResult,
+  DeviceNotice,
   EngineConfig,
   FrameKey,
   OutputReport,
@@ -284,6 +285,21 @@ const deviceConfig = (): EngineConfig => ({
   scratch: machine.scratch?.room ? machine.scratch : null,
 });
 
+/**
+ * What the engine tells the window besides answers: a notice for the
+ * person (`notice`: it runs on the software adapter, slower), and that
+ * the frames it gave may be asked for again (`lost`: the GPU device was
+ * lost and is back).
+ */
+export type EngineEvents = {
+  notice?: (notice: DeviceNotice) => void;
+  lost?: () => void;
+};
+
+const listeners = new Set<EngineEvents>();
+/** Notices told so far, for a listener that comes later. */
+const told: DeviceNotice[] = [];
+
 function fail(error: Error) {
   worker?.terminate();
   worker = null;
@@ -308,6 +324,15 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
   }
   if (data.type === 'progress') {
     pending.get(data.id)?.progress?.(data.message);
+    return;
+  }
+  if (data.type === 'notice') {
+    told.push(data.notice);
+    for (const each of listeners) each.notice?.(data.notice);
+    return;
+  }
+  if (data.type === 'device-lost') {
+    for (const each of listeners) each.lost?.();
     return;
   }
   if (data.type === 'reply') {
@@ -378,6 +403,16 @@ function ask<T>(
 }
 
 export const renderEngine = {
+  /**
+   * Hears what the engine tells besides answers (`EngineEvents`); notices
+   * told before are heard at once. Returns how to stop hearing.
+   */
+  listen(events: EngineEvents): () => void {
+    listeners.add(events);
+    for (const notice of told) events.notice?.(notice);
+    return () => listeners.delete(events);
+  },
+
   /**
    * Where the worker's layers get models' files (set once by the editor),
    * and where MediaPipe loads from for the models it runs.

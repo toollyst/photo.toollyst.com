@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useEngineLosses } from '../../../entities/photo';
 import { Image } from '../../../shared/host';
 import { cn } from '../../../shared/lib/utils';
 
@@ -97,8 +98,10 @@ function FrameCanvas({
   const shown = useRef<ImageBitmap | null>(null);
   const side = frameSide(size, full);
   const part = clip ?? { x: 0, y: 0, width: size.width, height: size.height };
+  // A lost GPU device: the frame is asked for again, drawn on the new one.
+  const losses = useEngineLosses();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` changes when the pixels do
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` and `losses` change when the pixels do
   useEffect(() => {
     if (!side) return;
     let cancelled = false;
@@ -119,7 +122,7 @@ function FrameCanvas({
     return () => {
       cancelled = true;
     };
-  }, [photoId, frameKey, version, side, preview]);
+  }, [photoId, frameKey, version, side, preview, losses]);
 
   useEffect(
     () => () => {

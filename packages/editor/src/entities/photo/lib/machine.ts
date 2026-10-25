@@ -1,6 +1,10 @@
 import { MEMORY_PERCENT, renderEngine } from '@photo/engine';
 import { roomOnDisk } from '@photo/platform';
+import { toast } from '@photo/ui/components/toast';
+import { useSyncExternalStore } from 'react';
 
+import { deviceTitle } from '../../../shared/host';
+import { translate } from '../../../shared/i18n';
 import { machine, settings } from '../../../shared/platform';
 
 /**
@@ -31,6 +35,7 @@ let given: Promise<void> | null = null;
  * the disk has for it, where pixels past the budget go.
  */
 export function provideMachineToEngine(): Promise<void> {
+  hearEngine();
   given ??= (async () => {
     const device = machine();
     const [memory, free, folder] = await Promise.all([
@@ -60,3 +65,54 @@ export async function roomForFiles(): Promise<number> {
     .catch(() => null);
   return free === null ? Number.POSITIVE_INFINITY : roomOnDisk(free);
 }
+
+/* ---------- what the engine tells ---------- */
+
+/** Times the GPU device was lost and came back: the frames to ask for again. */
+let lostTimes = 0;
+const lostListeners = new Set<() => void>();
+let hearing = false;
+
+/**
+ * Hears the engine once: that it runs without a GPU it can use (told
+ * once, the same result, slower: never refused, the user 2026-10-25), and
+ * that its GPU device was lost (the frames on screen are asked for again).
+ */
+function hearEngine() {
+  if (hearing) return;
+  hearing = true;
+  renderEngine.listen({
+    notice: () =>
+      toast.add({
+        type: 'info',
+        title: translate('{device} has no GPU the editor can use', {
+          device: translate(deviceTitle()),
+        }),
+        description: translate(
+          'Photos are drawn on the processor instead: the same result, more slowly.',
+        ),
+        timeout: 10_000,
+      }),
+    lost: () => {
+      lostTimes++;
+      for (const listener of lostListeners) listener();
+    },
+  });
+}
+
+const subscribeLost = (listener: () => void) => {
+  lostListeners.add(listener);
+  return () => lostListeners.delete(listener);
+};
+
+/**
+ * How many times the engine's GPU device was lost: what shows a frame
+ * asks for it again when this changes (the pixels are drawn again on the
+ * new device).
+ */
+export const useEngineLosses = () =>
+  useSyncExternalStore(
+    subscribeLost,
+    () => lostTimes,
+    () => 0,
+  );

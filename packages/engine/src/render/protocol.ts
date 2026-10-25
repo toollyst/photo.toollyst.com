@@ -5,6 +5,9 @@ import type { PixelBox } from '../retouch/pixels';
 import type { CalcBlend } from '../selection/calculations';
 import type { CanvasLimit } from './canvas';
 import type { PdfX } from './export/pdf-file';
+import type { DeviceNotice } from './gpu/device';
+
+export type { DeviceNotice };
 
 /** What the device allows, measured on the main thread and sent when the worker starts. */
 export type EngineConfig = {
@@ -469,4 +472,15 @@ export type WorkerMessage =
    */
   | { type: 'file-ports' }
   /** Text needs an installed font: the main thread answers with its bytes. */
-  | { type: 'font'; id: number; name: string };
+  | { type: 'font'; id: number; name: string }
+  /**
+   * Told once: the engine runs on the software adapter (no GPU it can
+   * use), the same results, slower.
+   */
+  | { type: 'notice'; notice: DeviceNotice }
+  /**
+   * The GPU device was lost (its process restarted, the machine slept):
+   * what it held is read back or computed again as it is asked for, so
+   * the window asks for its frames again.
+   */
+  | { type: 'device-lost' };

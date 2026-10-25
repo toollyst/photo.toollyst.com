@@ -21,7 +21,7 @@ export {
 export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { layerFrame, pictureAspect } from './lib/frame';
-export { roomForFiles } from './lib/machine';
+export { roomForFiles, useEngineLosses } from './lib/machine';
 export {
   type OpenedSmaller,
   openedSmallerNote,

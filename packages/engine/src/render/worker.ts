@@ -3,7 +3,7 @@ import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
 import { reading, scheduleSweep, setMemoryBudget, useScratch } from './cache';
 import { setCanvasLimit } from './canvas';
-import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
+import { DEFAULT_OUTPUT, encodePicture } from './encode';
 import { encodeSvg } from './export/svg';
 import { encodeVectorPdf } from './export/vector-pdf';
 import {
@@ -18,12 +18,19 @@ import {
   pixelFileOfFloats,
 } from './files';
 import { copyOf, frameOf } from './frames';
+import {
+  gpuDevice,
+  onDeviceLost,
+  onDeviceNotice,
+  onSteadyDevice,
+} from './gpu/device';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import type { EngineConfig, WorkerMessage, WorkerRequest } from './protocol';
 import { run } from './run';
 import { openScratch, type Scratch } from './scratch';
 import { drop, openPhoto } from './sources';
 import { assets, message, type PhotoState, photos, STALE } from './state';
+import { onDevice, pictureOf } from './surface';
 import { tracePicture } from './trace';
 
 /** The bench and parity checks, loaded only when a test or the bench asks. */
@@ -31,8 +38,9 @@ const bench = () => import('./bench');
 const gates = () => import('./bench-gates');
 
 /*
- * The render worker. It owns every photo's pixels: the decoded source and the
- * result of each step as an ImageBitmap, so steps chain without re-encoding.
+ * The render worker. It owns every photo's pixels on the GPU, in 32-bit
+ * floats: the decoded source and the result of each step as a surface of
+ * pictures (`surface.ts`), so steps chain without re-encoding.
  * A step's cache key (its chain) covers its layers and everything before it,
  * so a run only recomputes from the first step that actually changed.
  *
@@ -54,6 +62,12 @@ const scope = self as unknown as {
 const post = (msg: WorkerMessage) => scope.postMessage(msg);
 connectModels(post);
 connectFiles(post);
+// Told once when there is no GPU the engine can use: it runs on the
+// software adapter, the same, slower.
+onDeviceNotice((notice) => post({ type: 'notice', notice }));
+// What the lost device held comes back as it is asked for: the window
+// asks for its frames again.
+onDeviceLost(() => post({ type: 'device-lost' }));
 // Text in a font file the photo holds draws from its asset.
 readFontFilesWith((assetId) => assets.get(assetId)?.blob ?? null);
 // An installed font comes from the window, which reads the device.
@@ -77,6 +91,10 @@ readLocalFontsWith((name) => {
   return blob;
 });
 
+/**
+ * Answers a request with what `work` gives, done again on a new device
+ * when the GPU is lost while it runs (`onSteadyDevice`).
+ */
 async function reply(
   id: number,
   work: () => Promise<unknown>,
@@ -84,7 +102,7 @@ async function reply(
     value instanceof ImageBitmap ? [value] : [],
 ) {
   try {
-    const value = await work();
+    const value = await onSteadyDevice(work);
     scope.postMessage({ type: 'reply', id, value }, handOver(value));
   } catch (error) {
     scope.postMessage({ type: 'reply', id, error: message(error) });
@@ -122,6 +140,9 @@ scope.onmessage = ({ data }) => {
       setCanvasLimit(data.config.canvas);
       setMemoryBudget(data.config.memory);
       startScratch(data.config.scratch);
+      // The device opens now, not when the first photo waits on it; a
+      // device that can't open is said by what asks for it.
+      gpuDevice().catch(() => undefined);
       break;
     case 'open': {
       const info = openPhoto(data.photoId, data.blob);
@@ -136,7 +157,11 @@ scope.onmessage = ({ data }) => {
       photo.wake?.();
       const { photoId, revision, steps, settle = 0 } = data;
       photo.queue = photo.queue
-        .then(() => run(photoId, photo, revision, steps, settle, post))
+        .then(() =>
+          onSteadyDevice(() =>
+            run(photoId, photo, revision, steps, settle, post),
+          ),
+        )
         .catch((error) => {
           if (error === STALE || photo.revision !== revision) return;
           scope.postMessage({
@@ -152,17 +177,20 @@ scope.onmessage = ({ data }) => {
     case 'frame':
       void reply(data.id, async () => {
         const photo = photoFor(data.photoId);
-        const bitmap = await frameOf(photo, data.key, data.preview);
-        return reading([bitmap], () => copyOf(bitmap, data.maxSide));
+        const surface = await frameOf(photo, data.key, data.preview);
+        return reading([surface], () => copyOf(surface, data.maxSide));
       });
       break;
     case 'export':
       void reply(data.id, async () => {
         const photo = photoFor(data.photoId);
-        const bitmap = await frameOf(photo, data.key);
-        return reading([bitmap], async () => {
-          const encoded = await encodeBitmap(
-            bitmap,
+        const surface = await frameOf(photo, data.key);
+        const device = await gpuDevice();
+        onDevice(surface, device);
+        return reading([surface], async () => {
+          const encoded = await encodePicture(
+            device,
+            pictureOf(surface),
             { ...DEFAULT_OUTPUT, format: data.format, quality: data.quality },
             photo.sourceType,
           );
