@@ -1,4 +1,6 @@
+import type { BrushArt } from '../layers/brushes';
 import { createCanvas } from './canvas';
+import { cutToDrawn } from './drawn';
 
 /*
  * Worker only. The made-up pictures the engine's benches and GPU parity
@@ -109,6 +111,21 @@ export function benchLayerOf(width: number, height: number): ImageBitmap {
   context.fillStyle = '#f0e040';
   context.fillRect(width * 0.25, height * 0.62, width * 0.4, height * 0.04);
   return canvas.transferToImageBitmap();
+}
+
+/** The bench's other layer as a brush or a symbol set draws it (`BENCH_LAYER`, cut as the pipeline's `brushArt` cuts it); null for any other id. */
+export async function benchArtOf(
+  id: string,
+  size: { width: number; height: number },
+): Promise<BrushArt | null> {
+  if (id !== BENCH_LAYER) return null;
+  const drawn = benchLayerOf(size.width, size.height);
+  try {
+    const cut = cutToDrawn(drawn);
+    return cut ? { bounds: cut.box, picture: cut.canvas } : null;
+  } finally {
+    drawn.close();
+  }
 }
 
 /**

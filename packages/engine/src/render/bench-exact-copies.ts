@@ -13,18 +13,18 @@ import {
 } from '../core/placement';
 import { type RepeatSettings, repeatMaps } from '../core/repeat';
 import type { Placement, Rect, Size } from '../core/types';
-import type { BrushArt } from '../layers/brushes';
 import type { CompositeLayers } from './bench-composite';
 import { laidOver, placedExactly } from './bench-drawing';
 import type { Floats } from './bench-exact-geometry';
 import {
   BENCH_LAYER,
+  benchArtOf,
   benchLayerOf,
   bytesOf,
   pictureOf,
   shownApart,
 } from './bench-pictures';
-import { cutToDrawn, drawnBox } from './drawn';
+import { drawnBox } from './drawn';
 import { gpuDevice } from './gpu/device';
 import {
   closePicture,
@@ -62,16 +62,7 @@ export function benchLayerSources(
       drawn.close();
       return picture;
     },
-    art: async (id): Promise<BrushArt | null> => {
-      if (id !== BENCH_LAYER) return null;
-      const drawn = benchLayerOf(size.width, size.height);
-      try {
-        const cut = cutToDrawn(drawn);
-        return cut ? { bounds: cut.box, picture: cut.canvas } : null;
-      } finally {
-        drawn.close();
-      }
-    },
+    art: (id) => benchArtOf(id, size),
   };
 }
 
@@ -99,12 +90,26 @@ export const COPIES_GIVEN: Record<string, Props> = {
   },
 };
 
-/** The bench's other layer as straight floats, `width` × `height`. */
-function layerFloats(width: number, height: number): Floats {
+/**
+ * The bench's other layer as straight floats, `width` × `height`, as the
+ * GPU holds it (`benchLayerSources`'s upload): the canvas keeps it
+ * premultiplied, so where it is see-through its straight color is the
+ * bytes divided unrounded, not the bytes `getImageData` rounds them to
+ * (up to half a level apart, at its alpha of 0.85).
+ */
+async function layerFloats(
+  device: GPUDevice,
+  width: number,
+  height: number,
+): Promise<Floats> {
   const drawn = benchLayerOf(width, height);
-  const data = Float32Array.from(bytesOf(drawn), (v) => v / 255);
+  const picture = pictureOfBitmap(device, drawn);
   drawn.close();
-  return { data, width, height };
+  try {
+    return { data: await floatsOf(device, picture), width, height };
+  } finally {
+    closePicture(device, picture);
+  }
 }
 
 /** A picture's pixel past its edge reading its edge, premultiplied. */
@@ -172,8 +177,13 @@ function slicedExactly(drawn: Floats, guides: Rect, size: Size): Floats | null {
 }
 
 /** An instance worked out exactly: the other layer placed (9-sliced first when asked), laid over the picture. */
-function instanceExact(props: Props, source: Float32Array, size: Size) {
-  const drawn = layerFloats(size.width, size.height);
+async function instanceExact(
+  device: GPUDevice,
+  props: Props,
+  source: Float32Array,
+  size: Size,
+) {
+  const drawn = await layerFloats(device, size.width, size.height);
   const placement = props.placement as Placement;
   if (isWholeFrame(placement)) return laidOver(props, source, drawn.data, size);
   const picture = props.nineSlice
@@ -195,7 +205,12 @@ function instanceExact(props: Props, source: Float32Array, size: Size) {
 }
 
 /** Repeat worked out exactly: the box of what is drawn, copied through each map in floats, each over those before. */
-function repeatExact(props: Props, source: Float32Array, size: Size) {
+async function repeatExact(
+  _device: GPUDevice,
+  props: Props,
+  source: Float32Array,
+  size: Size,
+) {
   const { width, height } = size;
   const box = drawnBox(source, width, height);
   if (!box) return source;
@@ -250,7 +265,12 @@ const COPIES: Record<
       width: number,
       height: number,
     ) => Float32Array;
-    exact: (props: Props, source: Float32Array, size: Size) => Float32Array;
+    exact: (
+      device: GPUDevice,
+      props: Props,
+      source: Float32Array,
+      size: Size,
+    ) => Promise<Float32Array>;
   }
 > = {
   instance: {
@@ -337,7 +357,12 @@ export async function exactCopies(
           const output = await layer(start, context);
           const floats = await floatsOf(device, output);
           if (output !== start) closePicture(device, output);
-          const expected = exact(layers.props(kind, given), source, size);
+          const expected = await exact(
+            device,
+            layers.props(kind, given),
+            source,
+            size,
+          );
           out[`${kind} ${n}${at}`] =
             floats.length === expected.length
               ? shownApart(floats, expected)
