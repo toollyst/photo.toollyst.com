@@ -4,12 +4,14 @@ import { boxBlur } from '../../src/core/box-blur';
 import {
   castShadow,
   edgeBlur,
+  grainMoves,
   harmonize,
   harmonyStats,
   lightWrap,
   matchFocus,
   matchGrain,
   noiseLevel,
+  noiseOfSizes,
 } from '../../src/filters/composite';
 
 const W = 96;
@@ -332,5 +334,121 @@ describe('harmonization', () => {
     const blue = subject();
     harmonize(blue, stats, { ...NONE, yellowBlue: 50 });
     expect(blue[2]).toBeGreaterThan(blue[0] + 30);
+  });
+});
+
+describe('on the GPU engine’s floats (levels)', () => {
+  const floats = (data: Uint8ClampedArray) => Float32Array.from(data);
+  /** The largest difference between bytes and floats. */
+  const apart = (bytes: Uint8ClampedArray, levels: Float32Array) => {
+    let most = 0;
+    for (let i = 0; i < bytes.length; i++) {
+      most = Math.max(most, Math.abs(bytes[i] - levels[i]));
+    }
+    return most;
+  };
+
+  it('reads the same noise from floats as from the bytes they hold', () => {
+    for (const sigma of [0, 3, 12]) {
+      const data = noisy(sigma, 9);
+      for (let c = 0; c < 3; c++) {
+        expect(noiseLevel(floats(data), W, H, c)).toBe(
+          noiseLevel(data, W, H, c),
+        );
+      }
+    }
+  });
+
+  it('takes a quarter of the sizes, none from too few', () => {
+    const sizes = Float64Array.from({ length: 100 }, (_, i) => 99 - i);
+    // The 25th smallest of 0–99.
+    expect(noiseOfSizes(sizes) * 6 * 0.318639).toBeCloseTo(24, 9);
+    expect(noiseOfSizes(new Float64Array(63).fill(5))).toBe(0);
+  });
+
+  it('says what grain matching does to each channel', () => {
+    expect(grainMoves([2, 2, 2], [2, 2, 2], 1)).toEqual([null, null, null]);
+    expect(grainMoves([1, 1, 1], [9, 9, 9], 0)).toEqual([null, null, null]);
+    const [add, soften] = grainMoves([3, 10, 0], [5, 4, 0], 1);
+    expect(add).toEqual({ add: 4 });
+    expect(soften && 'soften' in soften && soften.soften).toBeGreaterThan(0);
+  });
+
+  it('matches grain as the bytes do, unrounded and past white', () => {
+    const bytes = noisy(1, 2);
+    const levels = floats(bytes);
+    const background = noisy(10, 3);
+    matchGrain(bytes, background, W, H, { amount: 1, seed: 7 });
+    matchGrain(levels, floats(background), W, H, { amount: 1, seed: 7 });
+    // Bytes round once (and clip none here: the slope stays in range).
+    expect(apart(bytes, levels)).toBeLessThanOrEqual(0.5);
+    // Grain on white goes past it.
+    const white = new Float32Array(W * H * 4).fill(255);
+    matchGrain(white, floats(background), W, H, { amount: 1, seed: 7 });
+    expect(Math.max(...white)).toBeGreaterThan(265);
+  });
+
+  it('matches focus as the bytes do, unrounded', () => {
+    const S = 160;
+    const stripes = (sigma: number) => {
+      const data = new Uint8ClampedArray(S * S * 4);
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const shade = Math.floor(x / 16) % 2 ? 220 : 30;
+          data.set([shade, shade, shade, 255], (y * S + x) * 4);
+        }
+      }
+      boxBlur(data, S, S, sigma);
+      return data;
+    };
+    const bytes = stripes(0);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        if (x < 32 || x >= 128 || y < 32 || y >= 128) {
+          bytes[(y * S + x) * 4 + 3] = 0;
+        }
+      }
+    }
+    const levels = floats(bytes);
+    const background = stripes(4);
+    const sigma = matchFocus(bytes, background, S, S, 1);
+    expect(sigma).toBeGreaterThan(0);
+    expect(matchFocus(levels, floats(background), S, S, 1)).toBe(sigma);
+    let most = 0;
+    for (let i = 0; i < bytes.length; i += 4) {
+      // Colors where the bytes still show one.
+      if (!bytes[i + 3]) continue;
+      for (let c = 0; c < 4; c++) {
+        most = Math.max(most, Math.abs(bytes[i + c] - levels[i + c]));
+      }
+    }
+    expect(most).toBeLessThanOrEqual(0.5);
+  });
+
+  it('harmonizes as the bytes do, unrounded, and past white', () => {
+    const subject = new Uint8ClampedArray(W * H * 4);
+    const background = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      const left = i % W < W / 2;
+      if (left) subject.set([110 + (i % 7) * 9, 128, 140, 255], i * 4);
+      background.set(left ? [0, 0, 255, 255] : [230, 140, 40, 255], i * 4);
+    }
+    const levels = floats(subject);
+    const settings = {
+      strength: 0.6,
+      brightness: 20,
+      saturation: 15,
+      cyanRed: 10,
+      magentaGreen: -5,
+      yellowBlue: 8,
+    };
+    harmonize(subject, harmonyStats(subject, background, W, H), settings);
+    harmonize(levels, harmonyStats(levels, floats(background), W, H), settings);
+    // The bytes round (reading a table) twice, after the match and after
+    // the sliders, whose saturation enlarges the first rounding.
+    expect(apart(subject, levels)).toBeLessThanOrEqual(2.5);
+    const white = new Float32Array(W * H * 4).fill(255);
+    harmonize(white, null, { ...settings, strength: 0, brightness: 50 });
+    expect(white[0]).toBeGreaterThan(256);
   });
 });
