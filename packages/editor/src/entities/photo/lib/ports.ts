@@ -10,9 +10,11 @@ import {
   type AreaJob,
   type AreaReport,
   combinePaths,
+  isTraceStopped,
   outlineText,
   PEOPLE_SIDE,
   renderEngine,
+  type StopSignal,
 } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
@@ -64,26 +66,50 @@ async function bakePixels(
 const SLOW_TRACE_MS = 400;
 
 /**
- * A picture traced in the render worker (`renderEngine.trace`), at its own
- * size: one that takes a while shows a toast of what it is doing (the
- * worker's words), gone when it is done.
+ * A picture traced off the render worker (`renderEngine.trace`), at its
+ * own size: one that takes a while shows a toast of what it is doing (the
+ * worker's words) with Cancel, gone when it is done. Cancel, or `signal`
+ * (the agent's call canceled), stops it: nothing comes of it, and a toast
+ * says so.
  */
 async function tracePixels(
   photoId: string,
-  ...[job, settings]: Parameters<PhotoPorts['trace']>
+  [job, settings]: Parameters<PhotoPorts['trace']>,
+  signal?: StopSignal,
 ): Promise<string> {
+  const stop = new AbortController();
+  const stopped = () => stop.abort();
+  signal?.addEventListener('abort', stopped, { once: true });
+  if (signal?.aborted) stop.abort();
   let doing = translate('Tracing the image…');
   let busy: ReturnType<typeof toast.add> | null = null;
   const slow = setTimeout(() => {
-    busy = toast.add({ type: 'loading', title: doing, timeout: 0 });
+    busy = toast.add({
+      type: 'loading',
+      title: doing,
+      timeout: 0,
+      actionProps: { children: translate('Cancel'), onClick: stopped },
+    });
   }, SLOW_TRACE_MS);
   try {
-    return await renderEngine.trace(photoId, job, settings, (message) => {
-      doing = translate(message);
-      if (busy) toast.update(busy, { title: doing });
+    return await renderEngine.trace(photoId, job, settings, {
+      status: (message) => {
+        doing = translate(message);
+        if (busy) toast.update(busy, { title: doing });
+      },
+      signal: stop.signal,
     });
+  } catch (error) {
+    if (isTraceStopped(error)) {
+      toast.add({
+        title: translate('The trace was stopped'),
+        description: translate('Nothing was added.'),
+      });
+    }
+    throw error;
   } finally {
     clearTimeout(slow);
+    signal?.removeEventListener('abort', stopped);
     if (busy) toast.close(busy);
   }
 }
@@ -108,7 +134,11 @@ export async function areaPixels(
  * the photo as opened). The editor's features and the agent's tools
  * (editor-ai) use the same.
  */
-export function photoPorts(photoId: string): PhotoPorts {
+export function photoPorts(
+  photoId: string,
+  /** Stops what the ports do that can be stopped (a trace): the agent's call canceled. */
+  { signal }: { signal?: StopSignal } = {},
+): PhotoPorts {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   const computed = () => usePhotoStore.getState().computePhoto(photoId);
@@ -185,7 +215,7 @@ export function photoPorts(photoId: string): PhotoPorts {
       await computed();
       // The worker traces the photo's pixels, so it must have it open.
       void renderEngine.open(photoId, photo.source.blob);
-      return tracePixels(photoId, job, settings);
+      return tracePixels(photoId, [job, settings], signal);
     },
     keep: async (picture) => addAsset(await pixelFileOf(picture)),
     // Drawn apart from the photo: a version of it, nothing about it changed.

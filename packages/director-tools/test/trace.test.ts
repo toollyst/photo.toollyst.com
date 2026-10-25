@@ -1,3 +1,4 @@
+import { CanceledError } from '@photo/director-mcp';
 import { describe, expect, test } from 'vitest';
 
 import { createMemoryWindow } from '../testing';
@@ -94,6 +95,58 @@ describe('trace', () => {
     });
     expect(window.traced[0].settings).toEqual({ preset: 'sketch' });
     expect(window.traced[0].job.jobs?.map((job) => job.id)).toEqual([stepId]);
+  });
+
+  /** Waits until the window holds a trace, as a slow one is. */
+  const held = async (window: ReturnType<typeof createMemoryWindow>) => {
+    for (let n = 0; n < 100 && !window.stopTrace; n++) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(window.stopTrace).not.toBeNull();
+  };
+
+  const TRACE = { photoId: null, preset: 'logo', colors: null, from: null };
+
+  test('the agent’s cancel stops the trace, and nothing comes of it', async () => {
+    const window = createMemoryWindow();
+    window.holdTrace = true;
+    const { client, records } = await connectAgent(window, 'auto');
+    const stop = new AbortController();
+    const traced = client.callTool('trace', TRACE, { signal: stop.signal });
+    await held(window);
+    // notifications/cancelled for the call: the window's trace stops.
+    stop.abort();
+    await expect(traced).rejects.toBeInstanceOf(CanceledError);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(window.tracesStopped).toBe(1);
+    expect(records.at(-1)).toMatchObject({
+      tool: 'trace',
+      outcome: 'canceled',
+    });
+    const photo = documentOf(window);
+    expect(Object.values(photo?.groups ?? {})).not.toContainEqual(
+      expect.objectContaining({ name: 'Image trace' }),
+    );
+    expect(window.commits.get('beach.jpg') ?? []).toEqual([]);
+
+    // The next trace runs as ever.
+    window.holdTrace = false;
+    const again = await client.callTool('trace', TRACE);
+    expect(again.isError).toBeFalsy();
+  });
+
+  test('a trace stopped in the window tells the agent plainly, and adds nothing', async () => {
+    const window = createMemoryWindow();
+    window.holdTrace = true;
+    const { attempt } = await connectAgent(window, 'auto');
+    const traced = attempt('trace', TRACE);
+    await held(window);
+    window.stopTrace?.();
+    const { result, text } = await traced;
+    expect(result.isError).toBe(true);
+    expect(text).toContain('The trace was stopped');
+    expect(text).toContain('nothing was added');
+    expect(window.commits.get('beach.jpg') ?? []).toEqual([]);
   });
 
   test('says when the layer is not there', async () => {

@@ -1,4 +1,5 @@
 import {
+  CanceledError,
   DirectorClient,
   type JsonObject,
   type Mode,
@@ -43,6 +44,14 @@ export type TestClient = {
   ): Promise<Record<string, number>>;
   /** The file workers' next band holds their thread `ms`, as a slow Deflate would; resolves when one starts. */
   holdFiles(ms: number): Promise<void>;
+  /** The next trace holds the trace worker's thread `ms`, as a trace of minutes does; resolves when it starts. */
+  holdTrace(ms: number): Promise<void>;
+  /** Starts a call that `cancelCall` can cancel (`notifications/cancelled`); its number. */
+  startCall(name: string, args: JsonObject, mode?: Mode): number;
+  /** Cancels a started call, as an agent does. */
+  cancelCall(call: number): void;
+  /** A started call's result, or `canceled`. */
+  callResult(call: number): Promise<ToolResult | 'canceled'>;
 };
 
 declare global {
@@ -73,6 +82,10 @@ export function installTestClient() {
     }
     return client;
   };
+  const started = new Map<
+    number,
+    { stop: AbortController; result: Promise<ToolResult | 'canceled'> }
+  >();
   window.__photoE2E = {
     callTool: async (name, args, mode = 'propose') =>
       (await clientFor(mode)).callTool(name, args),
@@ -85,5 +98,24 @@ export function installTestClient() {
     parityPart: (part, width, height) =>
       renderEngine.parityPart(part, width, height),
     holdFiles: (ms) => renderEngine.holdFiles(ms),
+    holdTrace: (ms) => renderEngine.holdTrace(ms),
+    startCall(name, args, mode = 'propose') {
+      const stop = new AbortController();
+      const result = clientFor(mode)
+        .then((client) => client.callTool(name, args, { signal: stop.signal }))
+        .catch((error: unknown) => {
+          if (error instanceof CanceledError) return 'canceled' as const;
+          throw error;
+        });
+      const call = started.size + 1;
+      started.set(call, { stop, result });
+      return call;
+    },
+    cancelCall: (call) => started.get(call)?.stop.abort(),
+    callResult: (call) => {
+      const found = started.get(call);
+      if (!found) throw new Error(`There is no call ${call}.`);
+      return found.result;
+    },
   };
 }

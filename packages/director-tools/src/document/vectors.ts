@@ -61,6 +61,7 @@ import {
   traceFlow,
 } from '@photo/doc';
 import {
+  isTraceStopped,
   LINE_JOINS,
   MIN_TRACE_COLORS,
   PATH_OPS,
@@ -175,6 +176,10 @@ export async function bringSvg(
     }),
   );
 }
+
+/** What the agent is told when the person stopped its trace. */
+const TRACE_STOPPED_SAID =
+  'The trace was stopped in the window (Cancel); nothing was added.';
 
 /** The most paths a trace's reply lists one by one; past it, it counts them. */
 const TRACE_LISTED = 24;
@@ -574,7 +579,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'trace',
       title: 'Image Trace',
       description:
-        'Traces the photo as it shows, or one layer alone (from), into filled vector paths on a new layer on top, as Illustrator’s Image Trace: logo (flat art, few colors), sketch (black lines and ink), photo (a poster of flat color regions). Each color is one path (or a few); a white ground is a path too, remove it if not wanted. The tracer loads once (under 1 MB). Returns the new layerId and each path’s stepId and fill.',
+        'Traces the photo as it shows, or one layer alone (from), into filled vector paths on a new layer on top, as Illustrator’s Image Trace: logo (flat art, few colors), sketch (black lines and ink), photo (a poster of flat color regions). Each color is one path (or a few); a white ground is a path too, remove it if not wanted. The tracer loads once (under 1 MB). A large, grainy picture can take minutes; canceling the call stops it. Returns the new layerId and each path’s stepId and fill.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -600,20 +605,27 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
         .describe('What to trace, and how.'),
       run: async ({ photoId, preset, colors, from }, context) => {
         const { photo } = photoOf(deps, context, photoId);
-        const ready = preparedOr(
-          await traceFlow(
+        let flow: Awaited<ReturnType<typeof traceFlow>>;
+        try {
+          flow = await traceFlow(
             photo.document,
             {
               preset,
               ...(colors === null ? {} : { colors }),
               ...(from === null ? {} : { from }),
             },
+            // The call's signal reaches the trace: canceling the call stops it.
             deps.ports(context, photo.id),
-          ),
-          (problem) =>
-            problem.problem === 'nothing'
-              ? `There is no layer ${from}.`
-              : 'Nothing was traced: the picture is empty there.',
+          );
+        } catch (error) {
+          // Stopped in the window (its Cancel), not by this call.
+          if (isTraceStopped(error)) throw new Error(TRACE_STOPPED_SAID);
+          throw error;
+        }
+        const ready = preparedOr(flow, (problem) =>
+          problem.problem === 'nothing'
+            ? `There is no layer ${from}.`
+            : 'Nothing was traced: the picture is empty there.',
         );
         return edit(
           context,

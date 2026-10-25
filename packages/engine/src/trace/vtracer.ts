@@ -1,5 +1,5 @@
 import { sha256 } from '../models/fetch';
-import type { VtracerOptions } from './settings';
+import { TRACER_UNAVAILABLE, type VtracerOptions } from './settings';
 
 /*
  * Worker only. VTracer 1.0.0-alpha.4 (visioncortex, MIT OR Apache-2.0),
@@ -271,9 +271,7 @@ export function loadVtracer(): Promise<Vtracer> {
   })().catch(() => {
     // Let the next trace try again, e.g. once the connection is back.
     loading = null;
-    throw new Error(
-      'Couldn’t load the image tracer. Check your connection and try again.',
-    );
+    throw new Error(TRACER_UNAVAILABLE);
   });
   return loading;
 }
