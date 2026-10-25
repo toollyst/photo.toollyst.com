@@ -54,13 +54,27 @@ export function onDeviceLost(listener: (lost: GPUDevice) => void): () => void {
 /** Whether `of` was lost: what it holds is gone, and nothing more may go on it. */
 export const isLost = (of: GPUDevice) => lostDevices.has(of);
 
-/** The adapter: the GPU when there is one the engine can use, else the software one. */
+/** How long to wait between asks for an adapter, in ms: about 6 s in all. */
+const ASK_AGAIN = [100, 200, 400, 800, 1600, 3200];
+
+/**
+ * The adapter: the GPU when there is one the engine can use, else the
+ * software one. Right after a device is lost the browser may have none to
+ * give while its GPU process starts again (SwiftShader's too), so it is
+ * asked again a few times before there is said to be none.
+ */
 async function adapterOf(gpu: GPU): Promise<GPUAdapter | null> {
-  const hardware = await gpu
-    .requestAdapter({ powerPreference: 'high-performance' })
-    .catch(() => null);
-  if (hardware) return hardware;
-  return gpu.requestAdapter({ forceFallbackAdapter: true }).catch(() => null);
+  for (let tries = 0; ; tries++) {
+    const adapter =
+      (await gpu
+        .requestAdapter({ powerPreference: 'high-performance' })
+        .catch(() => null)) ??
+      (await gpu
+        .requestAdapter({ forceFallbackAdapter: true })
+        .catch(() => null));
+    if (adapter || tries >= ASK_AGAIN.length) return adapter;
+    await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN[tries]));
+  }
 }
 
 /** Work met pictures of a device lost meanwhile: it is done again on the new one. */
