@@ -50,6 +50,15 @@ function floats(width: number, height: number, seed: number): Float32Array {
   return data;
 }
 
+/** How many of two float arrays' values differ in their bits. */
+function apartBits(a: Float32Array, b: Float32Array) {
+  const x = new Uint32Array(a.buffer, a.byteOffset, a.length);
+  const y = new Uint32Array(b.buffer, b.byteOffset, b.length);
+  let apart = 0;
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) apart++;
+  return apart;
+}
+
 const levels = (data: Float32Array) => Float32Array.from(data, (v) => v * 255);
 
 const rowsOf = (
@@ -241,7 +250,9 @@ describe('seam maps', () => {
         const got = applied(levels(source), w, h, maps.across, maps.down);
         expect(got.width).toBe(want.width);
         expect(got.height).toBe(want.height);
-        expect(got.data).toEqual(want.data);
+        // Bit for bit (a deep compare of so many floats is slow).
+        expect(got.data.length).toBe(want.data.length);
+        expect(apartBits(got.data, want.data)).toBe(0);
       }
     }
   });
