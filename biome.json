@@ -1171,6 +1171,37 @@
       }
     },
     {
+      "includes": ["packages/director-tools/test/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/**",
+                      "@photo/**",
+                      "!@photo/director-mcp",
+                      "!@photo/engine",
+                      "!@photo/engine/testing",
+                      "!@photo/engine-tools",
+                      "!@photo/doc",
+                      "react",
+                      "react-dom",
+                      "zustand"
+                    ],
+                    "message": "A provider's tests take what it stands on (and the engine's stand-ins, `@photo/engine/testing`): no editor, no store, no render worker, no model."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/desktop/electron/**"],
       "linter": {
         "rules": {

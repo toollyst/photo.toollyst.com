@@ -1,0 +1,746 @@
+import {
+  BUCKETS,
+  FillDriver,
+  KERNELS,
+  type KernelName,
+  planFill,
+  type Runner,
+  runFill,
+  SOURCE_TRIES,
+  WEIGHT_COUNT,
+} from '../../retouch/patch-match-parallel';
+import type { PixelBox } from '../../retouch/pixels';
+import { BUFFER, TEXTURE } from './flags';
+import { closePicture, newPicture, type Picture } from './picture';
+
+/*
+ * Worker only. Content-aware fill on the GPU: `retouch/patch-match-
+ * parallel.ts`'s kernels in WGSL, line for line, run by its `FillDriver`
+ * (the same steps and order as the reference runs on the CPU). Levels are
+ * float pictures holding whole numbers of 1/65536 (level 0 the area as
+ * read, its hole filled in place), flags and marks are r32uint, a field
+ * (match, cost) rg32uint; the histogram, spread and weights are small
+ * storage buffers. Nothing is read back: the hole's box comes out as a
+ * picture.
+ */
+
+/** How a kernel's grid is bound, by its name in `KERNELS`. */
+type Binding =
+  | 'picture'
+  | 'bits'
+  | 'picture out'
+  | 'bits out'
+  | 'field out'
+  | 'counts atomic'
+  | 'counts'
+  | 'spread out'
+  | 'spread'
+  | 'weights';
+
+const DECLARATIONS: Record<Binding, (name: string, at: number) => string> = {
+  picture: (name, at) =>
+    `@group(0) @binding(${at}) var ${name}: texture_2d<f32>;`,
+  bits: (name, at) => `@group(0) @binding(${at}) var ${name}: texture_2d<u32>;`,
+  'picture out': (name, at) =>
+    `@group(0) @binding(${at}) var ${name}: texture_storage_2d<rgba32float, write>;`,
+  'bits out': (name, at) =>
+    `@group(0) @binding(${at}) var ${name}: texture_storage_2d<r32uint, write>;`,
+  'field out': (name, at) =>
+    `@group(0) @binding(${at}) var ${name}: texture_storage_2d<rg32uint, write>;`,
+  'counts atomic': (name, at) =>
+    `@group(0) @binding(${at}) var<storage, read_write> ${name}: array<atomic<u32>, ${BUCKETS}>;`,
+  counts: (name, at) =>
+    `@group(0) @binding(${at}) var<storage, read_write> ${name}: array<u32, ${BUCKETS}>;`,
+  'spread out': (name, at) =>
+    `@group(0) @binding(${at}) var<storage, read_write> ${name}: array<u32, 4>;`,
+  spread: (name, at) =>
+    `@group(0) @binding(${at}) var<storage, read> ${name}: array<u32, 4>;`,
+  weights: (name, at) =>
+    `@group(0) @binding(${at}) var<storage, read> ${name}: array<u32, ${WEIGHT_COUNT}>;`,
+};
+
+/** Pure helpers, as the reference's. */
+const WGSL_COMMON = /* wgsl */ `
+const R: i32 = 3;
+const NONE: u32 = 0xffffffffu;
+const TARGET: u32 = 1u;
+const BLOCKED: u32 = 2u;
+const HOLE: u32 = 4u;
+const IN_HOLE: u32 = 1u;
+const AVOID: u32 = 2u;
+
+fn fixed_of(v: vec4f) -> vec4i {
+  return vec4i(floor(clamp(v, vec4f(-63.0), vec4f(63.0)) * 65536.0 + 0.5));
+}
+fn value_of(q: vec4i) -> vec4f {
+  return vec4f(q) / 65536.0;
+}
+fn floor_div(a: i32, b: i32) -> i32 {
+  var q = a / b;
+  if (q * b > a) { q -= 1; }
+  return q;
+}
+fn round_div(a: i32, n: i32) -> i32 {
+  return floor_div(2 * a + n, 2 * n);
+}
+fn weighted_mean(high: i32, low: u32, weight: u32) -> i32 {
+  let w = i32(weight);
+  let a = floor_div(high, w);
+  let rest = u32(high - a * w) * 4096u + low;
+  return a * 4096 + i32((2u * rest + weight) / (2u * weight));
+}
+fn weighted_means(high: vec4i, low: vec4u, weight: u32) -> vec4i {
+  return vec4i(
+    weighted_mean(high.x, low.x, weight),
+    weighted_mean(high.y, low.y, weight),
+    weighted_mean(high.z, low.z, weight),
+    weighted_mean(high.w, low.w, weight),
+  );
+}
+fn hash3(a: u32, b: u32, c: u32) -> u32 {
+  var h = a * 0x9e3779b1u + b * 0x85ebca77u + c * 0xc2b2ae3du;
+  h = h ^ (h >> 16u);
+  h = h * 0x7feb352du;
+  h = h ^ (h >> 15u);
+  h = h * 0x846ca68bu;
+  return h ^ (h >> 16u);
+}
+fn pack(p: vec2i) -> u32 {
+  return (u32(p.y) << 16u) | u32(p.x);
+}
+fn unpack(m: u32) -> vec2i {
+  return vec2i(i32(m & 0xffffu), i32(m >> 16u));
+}
+fn bucket_of(cost: u32) -> u32 {
+  if (cost < 8u) { return cost; }
+  let m = firstLeadingBit(cost);
+  return (m - 2u) * 8u + ((cost >> (m - 3u)) & 7u);
+}
+fn bucket_floor(bucket: u32) -> u32 {
+  if (bucket < 8u) { return bucket; }
+  let m = (bucket >> 3u) + 2u;
+  return (8u + (bucket & 7u)) << (m - 3u);
+}
+`;
+
+/** Reading a level's picture in fixed point, and a patch distance (`distance`). */
+const WGSL_BASE = /* wgsl */ `
+fn fixed_at(p: vec2i) -> vec4i {
+  return fixed_of(textureLoad(base, p, 0));
+}
+fn distance(t: vec2i, s: vec2i, bound: u32) -> u32 {
+  let size = vec2i(textureDimensions(base));
+  var sum = 0u;
+  for (var dy = -R; dy <= R; dy++) {
+    let y = t.y + dy;
+    if (y < 0 || y >= size.y) { continue; }
+    for (var dx = -R; dx <= R; dx++) {
+      let x = t.x + dx;
+      if (x < 0 || x >= size.x) { continue; }
+      let a = fixed_at(vec2i(x, y));
+      let b = fixed_at(vec2i(s.x + dx, s.y + dy));
+      let d = min(vec4u(abs(a - b)) >> vec4u(6u), vec4u(4095u));
+      let dd = d * d;
+      sum += dd.x + dd.y + dd.z + dd.w;
+    }
+    if (sum > bound) { return sum; }
+  }
+  return sum;
+}
+`;
+
+/** Where patches may come from (`is_source`), and a random such place (`random_source`). */
+const WGSL_SOURCES = /* wgsl */ `
+fn is_source(p: vec2i) -> bool {
+  let size = vec2i(textureDimensions(marks));
+  if (p.x < R || p.y < R || p.x >= size.x - R || p.y >= size.y - R) { return false; }
+  return (textureLoad(marks, p, 0).r & BLOCKED) == 0u;
+}
+fn random_source(p: vec2i, key: u32) -> u32 {
+  if (u.sourcesW == 0u) { return NONE; }
+  for (var i = 0u; i < ${SOURCE_TRIES}u; i++) {
+    let sx = i32(u.sourcesX + hash3(u32(p.x), u32(p.y), hash3(key, i, 1u)) % u.sourcesW);
+    let sy = i32(u.sourcesY + hash3(u32(p.x), u32(p.y), hash3(key, i, 2u)) % u.sourcesH);
+    if (is_source(vec2i(sx, sy))) { return pack(vec2i(sx, sy)); }
+  }
+  return NONE;
+}
+`;
+
+type Shader = {
+  bindings: Record<string, Binding>;
+  helpers: string[];
+  /** The body of `main`, `id` the thread (vec2i). */
+  main: string;
+};
+
+const SHADERS: Record<KernelName, Shader> = {
+  flags: {
+    bindings: { hole: 'bits', avoid: 'bits', flags: 'bits out' },
+    helpers: [],
+    main: /* wgsl */ `
+  let size = vec2i(textureDimensions(flags));
+  if (id.x >= size.x || id.y >= size.y) { return; }
+  var bits = 0u;
+  let b = id - vec2i(i32(u.boxX), i32(u.boxY));
+  if (b.x >= 0 && b.y >= 0 && b.x < i32(u.boxW) && b.y < i32(u.boxH) && textureLoad(hole, b, 0).r != 0u) {
+    bits = IN_HOLE;
+  }
+  if (u.avoids != 0u && textureLoad(avoid, id, 0).r != 0u) { bits |= AVOID; }
+  textureStore(flags, id, vec4u(bits, 0u, 0u, 0u));`,
+  },
+  halve: {
+    bindings: {
+      base: 'picture',
+      flags: 'bits',
+      next: 'picture out',
+      nextFlags: 'bits out',
+    },
+    helpers: [WGSL_BASE],
+    main: /* wgsl */ `
+  let size = vec2i(textureDimensions(next));
+  if (id.x >= size.x || id.y >= size.y) { return; }
+  let size0 = vec2i(textureDimensions(base));
+  var n = 0;
+  var flag = 0u;
+  var sum = vec4i(0);
+  for (var dy = 0; dy < 2; dy++) {
+    for (var dx = 0; dx < 2; dx++) {
+      let c = id * 2 + vec2i(dx, dy);
+      if (c.x >= size0.x || c.y >= size0.y) { continue; }
+      flag |= textureLoad(flags, c, 0).r;
+      sum += fixed_at(c);
+      n++;
+    }
+  }
+  let q = vec4i(round_div(sum.x, n), round_div(sum.y, n), round_div(sum.z, n), round_div(sum.w, n));
+  textureStore(next, id, value_of(q));
+  textureStore(nextFlags, id, vec4u(flag, 0u, 0u, 0u));`,
+  },
+  rows: {
+    bindings: { flags: 'bits', rows: 'bits out' },
+    helpers: [],
+    main: /* wgsl */ `
+  if (id.x >= i32(u.regionW) || id.y >= i32(u.regionH)) { return; }
+  let p = id + vec2i(i32(u.regionX), i32(u.regionY));
+  let width = i32(textureDimensions(flags).x);
+  var any = 0u;
+  for (var dx = -R; dx <= R; dx++) {
+    let sx = p.x + dx;
+    if (sx < 0 || sx >= width) { continue; }
+    any |= textureLoad(flags, vec2i(sx, p.y), 0).r;
+  }
+  let own = textureLoad(flags, p, 0).r & IN_HOLE;
+  let bits = select(0u, TARGET | BLOCKED, (any & IN_HOLE) != 0u)
+    | select(0u, BLOCKED, (any & AVOID) != 0u)
+    | select(0u, HOLE, own != 0u);
+  textureStore(rows, p, vec4u(bits, 0u, 0u, 0u));`,
+  },
+  columns: {
+    bindings: { rows: 'bits', marks: 'bits out' },
+    helpers: [],
+    main: /* wgsl */ `
+  if (id.x >= i32(u.regionW) || id.y >= i32(u.regionH)) { return; }
+  let p = id + vec2i(i32(u.regionX), i32(u.regionY));
+  let height = i32(textureDimensions(rows).y);
+  var any = 0u;
+  for (var dy = -R; dy <= R; dy++) {
+    let sy = p.y + dy;
+    if (sy < 0 || sy >= height) { continue; }
+    any |= textureLoad(rows, vec2i(p.x, sy), 0).r;
+  }
+  let bits = (any & (TARGET | BLOCKED)) | (textureLoad(rows, p, 0).r & HOLE);
+  textureStore(marks, p, vec4u(bits, 0u, 0u, 0u));`,
+  },
+  smooth: {
+    bindings: { base: 'picture', marks: 'bits', part: 'picture out' },
+    helpers: [WGSL_BASE],
+    main: /* wgsl */ `
+  if (id.x >= i32(u.boxW) || id.y >= i32(u.boxH)) { return; }
+  let p = id + vec2i(i32(u.boxX), i32(u.boxY));
+  let size = vec2i(textureDimensions(base));
+  if ((textureLoad(marks, p, 0).r & HOLE) == 0u) {
+    textureStore(part, id, textureLoad(base, p, 0));
+    return;
+  }
+  var directions = array<vec2i, 8>(
+    vec2i(1, 0), vec2i(-1, 0), vec2i(0, 1), vec2i(0, -1),
+    vec2i(1, 1), vec2i(-1, -1), vec2i(1, -1), vec2i(-1, 1),
+  );
+  var high = vec4i(0);
+  var low = vec4u(0u);
+  var weight = 0u;
+  for (var d = 0; d < 8; d++) {
+    let step = directions[d];
+    var k = 1;
+    loop {
+      let s = p + step * k;
+      if (s.x < 0 || s.y < 0 || s.x >= size.x || s.y >= size.y) { break; }
+      if ((textureLoad(marks, s, 0).r & HOLE) != 0u) {
+        k++;
+        continue;
+      }
+      let wk = 16384u / u32(k * k * (step.x * step.x + step.y * step.y));
+      let q = fixed_at(s);
+      high += i32(wk) * (q >> vec4u(12u));
+      low += wk * vec4u(q & vec4i(4095));
+      weight += wk;
+      break;
+    }
+  }
+  if (weight == 0u) {
+    textureStore(part, id, textureLoad(base, p, 0));
+    return;
+  }
+  textureStore(part, id, value_of(weighted_means(high, low, weight)));`,
+  },
+  upsample: {
+    bindings: {
+      base: 'picture',
+      marks: 'bits',
+      coarser: 'picture',
+      part: 'picture out',
+    },
+    helpers: [],
+    main: /* wgsl */ `
+  if (id.x >= i32(u.boxW) || id.y >= i32(u.boxH)) { return; }
+  let p = id + vec2i(i32(u.boxX), i32(u.boxY));
+  if ((textureLoad(marks, p, 0).r & HOLE) == 0u) {
+    textureStore(part, id, textureLoad(base, p, 0));
+    return;
+  }
+  let size = vec2i(textureDimensions(coarser));
+  let parent = vec2i(min(size.x - 1, p.x >> 1u), min(size.y - 1, p.y >> 1u));
+  textureStore(part, id, textureLoad(coarser, parent, 0));`,
+  },
+  start: {
+    bindings: {
+      marks: 'bits',
+      coarserMarks: 'bits',
+      coarserField: 'bits',
+      field: 'field out',
+    },
+    helpers: [WGSL_SOURCES],
+    main: /* wgsl */ `
+  if (id.x >= i32(u.grownW) || id.y >= i32(u.grownH)) { return; }
+  let p = id + vec2i(i32(u.grownX), i32(u.grownY));
+  var s = NONE;
+  if ((textureLoad(marks, p, 0).r & TARGET) != 0u) {
+    if (u.coarser != 0u) {
+      let size = vec2i(textureDimensions(coarserMarks));
+      let parent = vec2i(min(size.x - 1, p.x >> 1u), min(size.y - 1, p.y >> 1u));
+      if ((textureLoad(coarserMarks, parent, 0).r & TARGET) != 0u) {
+        let m = textureLoad(coarserField, parent - vec2i(i32(u.coarserX), i32(u.coarserY)), 0).r;
+        if (m != NONE) {
+          let c = unpack(m) * 2 + (p & vec2i(1));
+          if (is_source(c)) { s = pack(c); }
+        }
+      }
+    }
+    if (s == NONE) { s = random_source(p, u.key); }
+  }
+  textureStore(field, id, vec4u(s, NONE, 0u, 0u));`,
+  },
+  measure: {
+    bindings: {
+      base: 'picture',
+      marks: 'bits',
+      field: 'bits',
+      next: 'field out',
+    },
+    helpers: [WGSL_BASE],
+    main: /* wgsl */ `
+  if (id.x >= i32(u.grownW) || id.y >= i32(u.grownH)) { return; }
+  let p = id + vec2i(i32(u.grownX), i32(u.grownY));
+  let m = textureLoad(field, id, 0).r;
+  var cost = NONE;
+  if ((textureLoad(marks, p, 0).r & TARGET) != 0u && m != NONE) {
+    cost = distance(p, unpack(m), NONE);
+  }
+  textureStore(next, id, vec4u(m, cost, 0u, 0u));`,
+  },
+  search: {
+    bindings: {
+      base: 'picture',
+      marks: 'bits',
+      field: 'bits',
+      next: 'field out',
+    },
+    helpers: [WGSL_BASE, WGSL_SOURCES],
+    main: /* wgsl */ `
+  if (id.x >= i32(u.grownW) || id.y >= i32(u.grownH)) { return; }
+  let p = id + vec2i(i32(u.grownX), i32(u.grownY));
+  let f = textureLoad(field, id, 0);
+  var best = f.r;
+  var cost = f.g;
+  if ((textureLoad(marks, p, 0).r & TARGET) != 0u) {
+    var neighbours = array<vec2i, 4>(vec2i(-1, 0), vec2i(1, 0), vec2i(0, -1), vec2i(0, 1));
+    for (var n = 0; n < 4; n++) {
+      let d = neighbours[n] * i32(u.jump);
+      let q = id + d;
+      if (q.x < 0 || q.y < 0 || q.x >= i32(u.grownW) || q.y >= i32(u.grownH)) { continue; }
+      if ((textureLoad(marks, p + d, 0).r & TARGET) == 0u) { continue; }
+      let m = textureLoad(field, q, 0).r;
+      if (m == NONE) { continue; }
+      let c = unpack(m) - d;
+      if (!is_source(c)) { continue; }
+      let s = pack(c);
+      if (s == best) { continue; }
+      let e = distance(p, c, cost);
+      if (e < cost) {
+        best = s;
+        cost = e;
+      }
+    }
+    for (var i = 0u; i < u.tries; i++) {
+      var s: u32;
+      if (best == NONE) {
+        s = random_source(p, hash3(u.key, i, 3u));
+        if (s == NONE) { continue; }
+      } else {
+        let radius = i32(u.reach >> i);
+        let span = u32(2 * radius + 1);
+        let c = unpack(best) + vec2i(
+          i32(hash3(u32(p.x), u32(p.y), hash3(u.key, i, 1u)) % span) - radius,
+          i32(hash3(u32(p.x), u32(p.y), hash3(u.key, i, 2u)) % span) - radius,
+        );
+        if (!is_source(c)) { continue; }
+        s = pack(c);
+        if (s == best) { continue; }
+      }
+      let e = distance(p, unpack(s), cost);
+      if (e < cost) {
+        best = s;
+        cost = e;
+      }
+    }
+  }
+  textureStore(next, id, vec4u(best, cost, 0u, 0u));`,
+  },
+  count: {
+    bindings: { marks: 'bits', field: 'bits', counts: 'counts atomic' },
+    helpers: [],
+    main: /* wgsl */ `
+  if (id.x >= i32(u.grownW) || id.y >= i32(u.grownH)) { return; }
+  let cost = textureLoad(field, id, 0).g;
+  let p = id + vec2i(i32(u.grownX), i32(u.grownY));
+  if ((textureLoad(marks, p, 0).r & TARGET) != 0u && cost != NONE) {
+    atomicAdd(&counts[bucket_of(cost)], 1u);
+  }`,
+  },
+  spread: {
+    bindings: { counts: 'counts', spread: 'spread out' },
+    helpers: [],
+    main: /* wgsl */ `
+  if (id.x > 0 || id.y > 0) { return; }
+  var total = 0u;
+  for (var b = 0u; b < ${BUCKETS}u; b++) { total += counts[b]; }
+  let at = (total * 3u) / 4u;
+  var seen = 0u;
+  var found = 1u;
+  for (var b = 0u; b < ${BUCKETS}u; b++) {
+    seen += counts[b];
+    if (seen > at) {
+      found = max(1u, bucket_floor(b));
+      break;
+    }
+  }
+  for (var b = 0u; b < ${BUCKETS}u; b++) { counts[b] = 0u; }
+  spread[0] = found;`,
+  },
+  vote: {
+    bindings: {
+      base: 'picture',
+      marks: 'bits',
+      field: 'bits',
+      weights: 'weights',
+      spread: 'spread',
+      part: 'picture out',
+    },
+    helpers: [WGSL_BASE],
+    main: /* wgsl */ `
+  if (id.x >= i32(u.boxW) || id.y >= i32(u.boxH)) { return; }
+  let p = id + vec2i(i32(u.boxX), i32(u.boxY));
+  if ((textureLoad(marks, p, 0).r & HOLE) == 0u) {
+    textureStore(part, id, textureLoad(base, p, 0));
+    return;
+  }
+  let size = vec2i(textureDimensions(base));
+  let unit = max(1u, (spread[0] >> 7u) * u.share);
+  let grown = vec2i(i32(u.grownX), i32(u.grownY));
+  var high = vec4i(0);
+  var low = vec4u(0u);
+  var weight = 0u;
+  for (var ty = max(0, p.y - R); ty <= min(size.y - 1, p.y + R); ty++) {
+    for (var tx = max(0, p.x - R); tx <= min(size.x - 1, p.x + R); tx++) {
+      let t = vec2i(tx, ty);
+      let f = textureLoad(field, t - grown, 0);
+      if (f.r == NONE) { continue; }
+      let wt = select(weights[min(${WEIGHT_COUNT - 1}u, f.g / unit)], 1u, u.uniform != 0u);
+      let q = fixed_at(unpack(f.r) + p - t);
+      high += i32(wt) * (q >> vec4u(12u));
+      low += wt * vec4u(q & vec4i(4095));
+      weight += wt;
+    }
+  }
+  if (weight == 0u) {
+    textureStore(part, id, textureLoad(base, p, 0));
+    return;
+  }
+  textureStore(part, id, value_of(weighted_means(high, low, weight)));`,
+  },
+};
+
+const WORKGROUP = 16;
+
+/** A kernel's WGSL: its uniforms at binding 0, then what it reads and writes in `KERNELS`' order. */
+export function shaderOf(name: KernelName): string {
+  const kernel = KERNELS[name];
+  const shader = SHADERS[name];
+  const names = [...kernel.reads, ...kernel.writes] as string[];
+  const fields = [...kernel.uniforms] as string[];
+  const uniform = `struct Values {
+${(fields.length ? fields : ['unused']).map((field) => `  ${field}: u32,`).join('\n')}
+}
+@group(0) @binding(0) var<uniform> u: Values;`;
+  const bindings = names
+    .map((grid, i) => DECLARATIONS[shader.bindings[grid]](grid, i + 1))
+    .join('\n');
+  return /* wgsl */ `
+${uniform}
+${bindings}
+${WGSL_COMMON}
+${shader.helpers.join('\n')}
+@compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
+fn main(@builtin(global_invocation_id) thread: vec3u) {
+  _ = u;
+  let id = vec2i(thread.xy);
+${shader.main}
+}
+`;
+}
+
+/** A grid on the GPU: a texture (a picture's, or one of u32) or a storage buffer. */
+export type GpuGrid = {
+  width: number;
+  height: number;
+  texture: GPUTexture | null;
+  buffer: GPUBuffer | null;
+  /** A picture from the pool (`newPicture`): it goes back to it. */
+  picture: Picture | null;
+};
+
+const pipelines = new WeakMap<GPUDevice, Map<KernelName, GPUComputePipeline>>();
+
+function pipelineOf(device: GPUDevice, name: KernelName) {
+  let made = pipelines.get(device);
+  if (!made) {
+    made = new Map();
+    pipelines.set(device, made);
+  }
+  let pipeline = made.get(name);
+  if (!pipeline) {
+    const label = `fill ${name}`;
+    pipeline = device.createComputePipeline({
+      label,
+      layout: 'auto',
+      compute: {
+        module: device.createShaderModule({ label, code: shaderOf(name) }),
+        entryPoint: 'main',
+      },
+    });
+    made.set(name, pipeline);
+  }
+  return pipeline;
+}
+
+/**
+ * The kernels on a device: each run a compute pass in one command encoder
+ * (`submit` sends it), its uniforms a small buffer of their own. What is
+ * let go is destroyed once the work using it is sent.
+ */
+export class GpuRunner implements Runner<GpuGrid> {
+  private encoder: GPUCommandEncoder;
+  private readonly spent: { destroy(): void }[] = [];
+
+  constructor(private readonly device: GPUDevice) {
+    this.encoder = device.createCommandEncoder({ label: 'fill' });
+  }
+
+  private texture(
+    width: number,
+    height: number,
+    format: GPUTextureFormat,
+    usage = TEXTURE.TEXTURE_BINDING | TEXTURE.STORAGE_BINDING,
+  ): GpuGrid {
+    const texture = this.device.createTexture({
+      label: `fill ${format}`,
+      size: [width, height],
+      format,
+      usage,
+    });
+    return { width, height, texture, buffer: null, picture: null };
+  }
+
+  picture(width: number, height: number): GpuGrid {
+    const picture = newPicture(this.device, width, height);
+    return { width, height, texture: picture.texture, buffer: null, picture };
+  }
+
+  /** `picture` as a grid the fill writes in (its own: it is never let go here). */
+  given(picture: Picture): GpuGrid {
+    const { width, height, texture } = picture;
+    return { width, height, texture, buffer: null, picture: null };
+  }
+
+  bits(width: number, height: number) {
+    return this.texture(width, height, 'r32uint');
+  }
+
+  field(width: number, height: number) {
+    return this.texture(width, height, 'rg32uint');
+  }
+
+  list(values: Uint32Array | number): GpuGrid {
+    const length = typeof values === 'number' ? values : values.length;
+    const buffer = this.device.createBuffer({
+      label: 'fill list',
+      size: Math.ceil((length * 4) / 16) * 16,
+      usage: BUFFER.STORAGE | BUFFER.COPY_DST,
+    });
+    if (typeof values !== 'number') {
+      this.device.queue.writeBuffer(buffer, 0, values);
+    }
+    return { width: length, height: 1, texture: null, buffer, picture: null };
+  }
+
+  bitsOf(values: Uint8Array, width: number, height: number): GpuGrid {
+    const grid = this.texture(
+      width,
+      height,
+      'r8uint',
+      TEXTURE.TEXTURE_BINDING | TEXTURE.COPY_DST,
+    );
+    this.device.queue.writeTexture(
+      { texture: grid.texture as GPUTexture },
+      values,
+      { bytesPerRow: width, rowsPerImage: height },
+      [width, height],
+    );
+    return grid;
+  }
+
+  run(
+    name: KernelName,
+    [width, height]: [number, number],
+    grids: Record<string, GpuGrid>,
+    uniforms: Record<string, number>,
+  ) {
+    const { device } = this;
+    const kernel = KERNELS[name];
+    const fields = kernel.uniforms as readonly string[];
+    const numbers = new Uint32Array(
+      Math.max(4, Math.ceil(fields.length / 4) * 4),
+    );
+    fields.forEach((field, i) => {
+      numbers[i] = uniforms[field];
+    });
+    const uniform = device.createBuffer({
+      label: `fill ${name} values`,
+      size: numbers.byteLength,
+      usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+    });
+    device.queue.writeBuffer(uniform, 0, numbers);
+    this.spent.push(uniform);
+    const pipeline = pipelineOf(device, name);
+    const names = [...kernel.reads, ...kernel.writes] as string[];
+    const compute = this.encoder.beginComputePass({ label: `fill ${name}` });
+    compute.setPipeline(pipeline);
+    compute.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: uniform } },
+          ...names.map((grid, i) => {
+            const { texture, buffer } = grids[grid];
+            return {
+              binding: i + 1,
+              resource: texture
+                ? texture.createView()
+                : { buffer: buffer as GPUBuffer },
+            };
+          }),
+        ],
+      }),
+    );
+    compute.dispatchWorkgroups(
+      Math.ceil(width / WORKGROUP),
+      Math.ceil(height / WORKGROUP),
+    );
+    compute.end();
+  }
+
+  copy(part: GpuGrid, picture: GpuGrid, x: number, y: number) {
+    this.encoder.copyTextureToTexture(
+      { texture: part.texture as GPUTexture },
+      { texture: picture.texture as GPUTexture, origin: [x, y] },
+      [part.width, part.height],
+    );
+  }
+
+  free(grid: GpuGrid) {
+    if (grid.picture) closePicture(this.device, grid.picture);
+    else if (grid.texture) this.spent.push(grid.texture);
+    else if (grid.buffer) this.spent.push(grid.buffer);
+  }
+
+  /** Sends the work encoded so far; what was let go goes once it is sent. */
+  flush() {
+    this.device.queue.submit([this.encoder.finish()]);
+    for (const spent of this.spent.splice(0)) spent.destroy();
+    this.encoder = this.device.createCommandEncoder({ label: 'fill' });
+  }
+}
+
+/**
+ * Fills the hole in `area` on the GPU, in place (`area` is the caller's
+ * own: its hole is written): `hole` is 1 where to fill in `box` (its
+ * size, on the area), `avoid` 1 where patches may not come from (the
+ * area's size), `sampled` the box round where they may. A new picture of
+ * the hole's box as filled.
+ */
+export function gpuFill(
+  device: GPUDevice,
+  area: Picture,
+  box: PixelBox,
+  hole: Uint8Array,
+  avoid: Uint8Array | undefined,
+  sampled: PixelBox | null,
+  seed: number,
+): Picture {
+  const runner = new GpuRunner(device);
+  const levels = planFill(
+    area.width,
+    area.height,
+    box,
+    sampled,
+    Boolean(avoid),
+  );
+  const holeGrid = runner.bitsOf(hole, box.width, box.height);
+  const avoidGrid = avoid
+    ? runner.bitsOf(avoid, area.width, area.height)
+    : null;
+  const driver = new FillDriver(
+    runner,
+    levels,
+    runner.given(area),
+    holeGrid,
+    avoidGrid,
+  );
+  runFill(driver, levels, seed);
+  runner.free(holeGrid);
+  if (avoidGrid) runner.free(avoidGrid);
+  runner.flush();
+  return (driver.result as GpuGrid).picture as Picture;
+}
