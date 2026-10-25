@@ -86,8 +86,10 @@ test('Claude Code connects with the line Start with AI gives, and its suggestion
   await expect(review).toHaveText('Suggested · 1 change');
   await expect(layerRows(page)).toHaveCount(1);
   // The orb's words call the AI the AI, and name the app only where the
-  // person asks in it (RT-67).
-  await orb(page).click();
+  // person asks in it (RT-67). The review screen's way back covers the
+  // dock, so the orb is opened from the keyboard.
+  await orb(page).focus();
+  await page.keyboard.press('Enter');
   await expect(
     page.getByText('The AI’s suggestion waits: 1 change.'),
   ).toBeVisible();
