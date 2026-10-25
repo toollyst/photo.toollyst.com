@@ -23,7 +23,7 @@ export const svgFilter = defineLayer({
       hint: 'SVG filter markup: a <filter> with its primitives (feGaussianBlur, feTurbulence, feDisplacementMap, feDiffuseLighting …), or the primitives alone.',
       default: DEFAULT_SVG_FILTER,
       multiline: true,
-      maxLength: 20000,
+      maxLength: Number.POSITIVE_INFINITY,
     }),
     unit: prop.number({
       label: 'Unit',
