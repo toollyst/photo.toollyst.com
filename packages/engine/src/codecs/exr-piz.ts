@@ -50,7 +50,7 @@ function codeAt(
       bitsAt(bytes, at + length - 32, 32)
     );
   }
-  let value = 0n;
+  let value = BigInt(0);
   for (let done = 0; done < length; ) {
     const take = Math.min(32, length - done);
     value = (value << BigInt(take)) | BigInt(bitsAt(bytes, at + done, take));
@@ -94,11 +94,11 @@ function canonicalCodes(
   min: number,
   max: number,
 ): (number | bigint)[] {
-  const count = new Array<bigint>(59).fill(0n);
+  const count = new Array<bigint>(59).fill(BigInt(0));
   for (let symbol = min; symbol <= max; symbol++) count[lengths[symbol]]++;
-  let code = 0n;
+  let code = BigInt(0);
   for (let length = 58; length > 0; length--) {
-    const next = (code + count[length]) >> 1n;
+    const next = (code + count[length]) >> BigInt(1);
     count[length] = code;
     code = next;
   }
