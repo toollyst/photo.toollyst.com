@@ -1,13 +1,20 @@
 import { bytesOfFloats } from '../codecs/float-rows';
 import type { OpenedBytes } from '../codecs/opened-file';
+import type { ColorSettings } from '../color/settings';
 import { toWorkingSpace, workingSpaceProgramOf } from '../color/working-space';
 import { fitScale } from './canvas';
 import { colorsOfFile, type FileColors, floatsOfColors } from './files';
 import { programPicture } from './gpu/color-program';
 import { gpuDevice } from './gpu/device';
-import { shownInkPicture } from './gpu/ink';
-import { closePicture, type Picture, pictureOfFloats } from './gpu/picture';
+import { inkLevelsOf, shownInkPicture } from './gpu/ink';
+import {
+  closePicture,
+  type Picture,
+  pictureOfBitmap,
+  pictureOfFloats,
+} from './gpu/picture';
 import { ditheredLevelsOf } from './gpu/readout';
+import type { SeparatedInk } from './protocol';
 
 /*
  * Worker only. A picture file the engine reads itself, onto the GPU in the
@@ -17,7 +24,8 @@ import { ditheredLevelsOf } from './gpu/readout';
  * reads 17 tables of 17³ and a 65³ grid of results; any other file
  * brought in on this thread exactly (`toWorkingSpace`). A picture too
  * large for the GPU at once is worked out on this thread as before
- * (`floatsOfColors`).
+ * (`floatsOfColors`). And a picture file separated for the press on the
+ * GPU (`inkLevelsOf`), where the 8-bit engine reads a 33³ table.
  */
 
 /** The size of a file's picture. */
@@ -97,6 +105,54 @@ export async function openedPictureBytes(file: Blob): Promise<OpenedBytes> {
   try {
     const data = await ditheredLevelsOf(device, picture);
     return { width, height, data, bits, ...told };
+  } finally {
+    closePicture(device, picture);
+  }
+}
+
+/**
+ * A picture file on the GPU at its own depth: one the engine reads itself
+ * in the working space (`pictureOfColors`), any other as the platform
+ * decodes it, its numbers as they are. A new picture.
+ */
+async function pictureOfFile(device: GPUDevice, file: Blob): Promise<Picture> {
+  const colors = await colorsOfFile(file);
+  if (colors) return pictureOfColors(device, colors);
+  const bitmap = await createImageBitmap(file, {
+    premultiplyAlpha: 'none',
+    colorSpaceConversion: 'none',
+  });
+  try {
+    return pictureOfBitmap(device, bitmap);
+  } finally {
+    bitmap.close();
+  }
+}
+
+/**
+ * A picture file as the press's ink (`separate`): read at its own depth,
+ * separated in floats with `settings`, dithered to 8-bit ink; laid on
+ * white first when `flat`.
+ */
+export async function separatedFile(
+  file: Blob,
+  settings: ColorSettings | undefined,
+  flat: boolean,
+): Promise<SeparatedInk> {
+  const device = await gpuDevice();
+  const picture = await pictureOfFile(device, file);
+  try {
+    const { ink, alpha, icc } = await inkLevelsOf(device, picture, settings, {
+      flat,
+    });
+    const { width, height } = picture;
+    return {
+      ink: ink as Uint8Array<ArrayBuffer>,
+      alpha: alpha as Uint8Array<ArrayBuffer>,
+      icc,
+      width,
+      height,
+    };
   } finally {
     closePicture(device, picture);
   }

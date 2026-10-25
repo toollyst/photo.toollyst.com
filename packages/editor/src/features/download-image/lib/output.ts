@@ -271,7 +271,7 @@ export async function exportedFile(
   if (!format && animationOf(latest.photo)) return animationFile(photoId);
   const base = stripExtension(latest.photo.name);
   if (format === 'cmyk') {
-    const output = outputOf(latest.photo, latest.results).blob;
+    const output = outputOf(latest.photo, latest.results);
     return {
       blob: await cmykFile(latest.photo, output, saveFor),
       name: `${base}-cmyk.tif`,
@@ -283,7 +283,7 @@ export async function exportedFile(
     return {
       blob: await cmykPdfFile(
         latest.photo,
-        output.blob,
+        output,
         saveFor,
         latest.photo.info?.title || base,
       ),

@@ -24,8 +24,13 @@ import {
   onSteadyDevice,
 } from './gpu/device';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
-import { openedPictureBytes } from './opened';
-import type { EngineConfig, WorkerMessage, WorkerRequest } from './protocol';
+import { openedPictureBytes, separatedFile } from './opened';
+import type {
+  EngineConfig,
+  SeparatedInk,
+  WorkerMessage,
+  WorkerRequest,
+} from './protocol';
 import { run } from './run';
 import { openScratch, type Scratch } from './scratch';
 import { drop, openPhoto } from './sources';
@@ -266,6 +271,16 @@ scope.onmessage = ({ data }) => {
         data.id,
         () => openedPictureBytes(data.file),
         (value) => [(value as { data: Uint8ClampedArray }).data.buffer],
+      );
+      break;
+    case 'separate':
+      void reply(
+        data.id,
+        () => separatedFile(data.file, data.settings, data.flat),
+        (value) => {
+          const { ink, alpha } = value as SeparatedInk;
+          return [ink.buffer, alpha.buffer];
+        },
       );
       break;
     case 'model-port':

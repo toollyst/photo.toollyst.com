@@ -1,3 +1,4 @@
+import type { ColorSettings } from '../color/settings';
 import type { Affine } from '../core/affine';
 import type { AreaModify, AreaOp, AreaShape } from '../core/area';
 import type { LayerData, Size } from '../core/types';
@@ -8,6 +9,15 @@ import type { PdfX } from './export/pdf-file';
 import type { DeviceNotice } from './gpu/device';
 
 export type { DeviceNotice };
+
+/** A picture as the press's ink: four bytes a pixel (C, M, Y, K; 0 none, 255 full), its alpha a byte a pixel, and the press's ICC profile. */
+export type SeparatedInk = {
+  ink: Uint8Array<ArrayBuffer>;
+  alpha: Uint8Array<ArrayBuffer>;
+  icc: Uint8Array;
+  width: number;
+  height: number;
+};
 
 /** What the device allows, measured on the main thread and sent when the worker starts. */
 export type EngineConfig = {
@@ -374,6 +384,18 @@ export type WorkerRequest =
    * (`PixelBytes`, handed over), 8 bits a sample.
    */
   | { type: 'decode-picture'; id: number; file: Blob }
+  /**
+   * Separates a picture file for the press (`SeparatedInk`, handed over):
+   * read at its own depth, separated on the GPU in floats with `settings`,
+   * laid on white first when `flat`.
+   */
+  | {
+      type: 'separate';
+      id: number;
+      file: Blob;
+      settings?: ColorSettings;
+      flat: boolean;
+    }
   /** The answer to `model-port`: the layers' port to the model worker. */
   | { type: 'model-port'; port: MessagePort }
   /** The model worker stopped: what was asked of it fails. */

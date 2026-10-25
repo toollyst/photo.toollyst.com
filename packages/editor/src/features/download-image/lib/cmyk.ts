@@ -2,7 +2,6 @@ import {
   encodeCmykTiff,
   pdfxFor,
   renderEngine,
-  separatePixels,
   writeCmykPdf,
 } from '@photo/engine';
 
@@ -17,50 +16,29 @@ import { fileFor, type SaveFor } from './save-for';
  * compensation), the press's profile embedded, at its ppi.
  */
 
+/** The photo's output: its file and how wide it is. */
+type Output = { blob: Blob; width: number };
+
 /**
  * The finished image as the press's ink, and how much `saveFor` scaled
- * it. `flat` lays it on white first, for files that keep nothing
- * see-through.
+ * it: read at its own depth and separated on the GPU in floats by the
+ * render worker (`renderEngine.separate`). `flat` lays it on white
+ * first, for files that keep nothing see-through.
  */
 async function separated(
   photo: Photo,
-  output: Blob,
+  output: Output,
   saveFor: SaveFor,
   flat = false,
 ) {
-  const png = await fileFor(photo, output, saveFor, 'image/png');
-  const bitmap = await createImageBitmap(png, {
-    premultiplyAlpha: 'none',
-    colorSpaceConversion: 'none',
-  });
-  const { width, height } = bitmap;
-  let scale = 1;
-  if (saveFor !== 'original') {
-    const full = await createImageBitmap(output);
-    scale = width / full.width;
-    full.close();
-  }
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('This device can’t draw a canvas.');
-  if (flat) {
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, width, height);
-  }
-  context.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  const { data } = context.getImageData(0, 0, width, height);
-  return {
-    ...separatePixels(data, photo.layout?.color),
-    width,
-    height,
-    scale,
-  };
+  const png = await fileFor(photo, output.blob, saveFor, 'image/png');
+  const ink = await renderEngine.separate(png, photo.layout?.color, flat);
+  return { ...ink, scale: ink.width / output.width };
 }
 
 export async function cmykFile(
   photo: Photo,
-  output: Blob,
+  output: Output,
   saveFor: SaveFor,
 ): Promise<Blob> {
   const { ink, alpha, icc, width, height } = await separated(
@@ -82,7 +60,7 @@ export async function cmykFile(
  */
 export async function cmykPdfFile(
   photo: Photo,
-  output: Blob,
+  output: Output,
   saveFor: SaveFor,
   title: string,
 ): Promise<Blob> {

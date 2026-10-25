@@ -1,4 +1,5 @@
 import type { OpenedBytes } from '../codecs/opened-file';
+import type { ColorSettings } from '../color/settings';
 import type { Size } from '../core/types';
 import type { FileWorkerMessage } from '../file-worker/protocol';
 import { readLocalFontsWith } from '../layers/text/fonts';
@@ -27,6 +28,7 @@ import type {
   ParityResult,
   PixelBytes,
   PreviewReport,
+  SeparatedInk,
   SourceInfo,
   StepJob,
   StepReport,
@@ -833,6 +835,23 @@ export const renderEngine = {
    */
   decodePicture: (file: Blob) =>
     ask<OpenedBytes>((id) => ({ type: 'decode-picture', id, file })),
+
+  /**
+   * A picture file as the press's ink (Photoshop's Mode › CMYK, what a
+   * CMYK TIFF and a PDF/X-1a hold): read at its own depth by the render
+   * worker and separated on the GPU in floats with `settings` (its press,
+   * rendering intent and black point compensation), dithered to 8-bit
+   * ink. `flat` lays it on white first, for a file that keeps nothing
+   * see-through.
+   */
+  separate: (file: Blob, settings?: ColorSettings, flat = false) =>
+    ask<SeparatedInk>((id) => ({
+      type: 'separate',
+      id,
+      file,
+      settings,
+      flat,
+    })),
 
   /**
    * Traces a picture (what shows, or a layer alone) into vector shapes: the
