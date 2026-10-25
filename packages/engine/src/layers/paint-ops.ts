@@ -145,6 +145,8 @@ function strokeCover(
   rule: CanvasFillRule,
   style: string,
   clip: ((to: VectorTracer) => void) | undefined,
+  /** Inside: the band left whole past the edge (the shape is taken away after). */
+  unclipped = false,
 ) {
   if (stroke.align === 'outside') {
     ctx.beginPath();
@@ -166,7 +168,7 @@ function strokeCover(
   clipTo(ctx, clip);
   ctx.beginPath();
   trace(ctx);
-  if (stroke.align === 'inside') ctx.clip(rule);
+  if (stroke.align === 'inside' && !unclipped) ctx.clip(rule);
   strokeStyle(
     ctx,
     stroke,
@@ -216,9 +218,56 @@ function drawMark(
     if (drawn) sink.picture(drawn);
     return;
   }
+  const { fill, stroke } = mark;
+  // An outline inside over a fill shares the fill's edge. Laid on one
+  // after the other, each a part of the edge's pixels, the fill would
+  // show past the outline there (and the edge grow more opaque than
+  // the shape covers). So the two are drawn as one: the fill, the
+  // outline's band whole past the edge over it, and then what is past
+  // the edge taken away, as the shape covers each pixel.
+  if (stroke?.align === 'inside' && fill.type !== 'none') {
+    sink.group(1, 'source-over', () => {
+      fillMark(sink, cover, mark, transform, clip);
+      strokeMark(sink, cover, mark, stroke, transform, clip, true);
+      const box = strokeBox(mark, stroke, transform);
+      const outside = cover.draw(box, transform, (ctx) => {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        ctx.restore();
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        mark.trace(ctx);
+        ctx.fill(mark.fillRule ?? 'nonzero');
+      });
+      if (outside) sink.erase(outside);
+    });
+    return;
+  }
+  fillMark(sink, cover, mark, transform, clip);
+  if (stroke) strokeMark(sink, cover, mark, stroke, transform, clip);
+}
+
+/** The part of the picture a mark's outline may reach, in pixels. */
+function strokeBox(mark: VectorMark, stroke: VectorStroke, transform: Affine) {
+  return boxAround(
+    tracedPoints(mark.trace),
+    transform,
+    strokeReach(stroke) * stretchOf(transform) + 2,
+  );
+}
+
+/** A mark's fill: its coverage and paint. */
+function fillMark(
+  sink: DrawSink,
+  cover: CoverCanvas,
+  mark: VectorMark,
+  transform: Affine,
+  clip: ((to: VectorTracer) => void) | undefined,
+) {
   const rule = mark.fillRule ?? 'nonzero';
   const points = tracedPoints(mark.trace);
-  const stretch = stretchOf(transform);
   const { fill } = mark;
   if (fill.type === 'freeform') {
     // Its colors are worked out small and stretched as pixels.
@@ -249,17 +298,28 @@ function drawMark(
       : null;
     if (paint && drawn) sink.paint(drawn, paint);
   }
-  const { stroke } = mark;
-  if (!stroke) return;
+}
+
+/** A mark's outline: its coverage (`strokeCover`, `unclipped` as it says) and paint. */
+function strokeMark(
+  sink: DrawSink,
+  cover: CoverCanvas,
+  mark: VectorMark,
+  stroke: VectorStroke,
+  transform: Affine,
+  clip: ((to: VectorTracer) => void) | undefined,
+  unclipped = false,
+) {
   const paint = stroke.gradient
     ? gradientPaint(stroke.gradient, transform)
     : ({ type: 'color', rgba: rgbaOfColor(stroke.color) } as const);
   if (!paint) return;
   const style = stroke.gradient ? '#000000' : opaqueStyle(stroke.color);
+  const rule = mark.fillRule ?? 'nonzero';
   const drawn = cover.draw(
-    boxAround(points, transform, strokeReach(stroke) * stretch + 2),
+    strokeBox(mark, stroke, transform),
     transform,
-    (ctx) => strokeCover(ctx, stroke, mark.trace, rule, style, clip),
+    (ctx) => strokeCover(ctx, stroke, mark.trace, rule, style, clip, unclipped),
   );
   if (drawn) sink.paint(drawn, paint);
 }
