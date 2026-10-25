@@ -758,9 +758,14 @@ export function libraryTools(
                 .filter((each) => touched.includes(each.snapshotId)),
             };
           }
-          const from = after
-            ? list.findIndex((each) => each.id === after) + 1
-            : 0;
+          const at = after ? list.findIndex((each) => each.id === after) : -1;
+          // A page after one that's gone is said, never page 1 again.
+          if (after && at < 0) {
+            throw new Error(
+              `There is no snapshot ${after} to list after. "list" without \`after\` starts again.`,
+            );
+          }
+          const from = at + 1;
           const end = Math.min(list.length, from + (limit ?? 50));
           return {
             count: list.length,

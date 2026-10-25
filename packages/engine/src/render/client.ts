@@ -1,4 +1,5 @@
 import type { Size } from '../core/types';
+import type { FileWorkerMessage } from '../file-worker/protocol';
 import { readLocalFontsWith } from '../layers/text/fonts';
 import type {
   FaceRuntime,
@@ -31,12 +32,15 @@ import type {
   WorkerMessage,
   WorkerRequest,
 } from './protocol';
+import { fileWorkerCount, WorkerPool } from './worker-pool';
 
 /*
- * Main-thread side of the render worker and the model worker. Each starts on
- * first use, so pages that never open a photo or run a model don't pay for
- * it. Models run in the model worker, apart from both the window and the
- * render worker, whose layers reach it over a port of their own.
+ * Main-thread side of the render worker, the model worker and the file
+ * workers. Each starts on first use, so pages that never open a photo or
+ * run a model don't pay for it. Models run in the model worker, apart from
+ * both the window and the render worker, whose layers reach it over a port
+ * of their own; the pixel files the render worker writes and reads are
+ * deflated and inflated by the file workers, over a port to each.
  */
 
 export type RunHandlers = {
@@ -82,14 +86,37 @@ let modelSource: ModelSource | null = null;
 /** Where MediaPipe loads from, for the models the render worker's layers ask for. */
 let mediapipe: FaceRuntime | null = null;
 
-let models: Worker | null = null;
 const modelPending = new Map<number, Pending>();
+
+/** The model worker, alone in its pool. */
+const modelPool = new WorkerPool({
+  size: () => 1,
+  start: () => {
+    const next = new Worker(
+      new URL('../model-worker/worker.ts', import.meta.url),
+      { type: 'module', name: 'photo-models' },
+    );
+    if (mediapipe) next.postMessage({ type: 'runtime', mediapipe });
+    return next;
+  },
+  receive: (data) => receiveModels(data as ModelWorkerMessage),
+  // What it was asked fails.
+  lost: (error) => {
+    for (const request of modelPending.values()) request.reject(error);
+    modelPending.clear();
+    worker?.postMessage({ type: 'models-lost' });
+  },
+  stopped: 'The model stopped.',
+});
+
+/** The model worker, when started. */
+const models = () => modelPool.running[0] ?? null;
 
 function postModels(
   request: ModelWorkerRequest,
   transfer: Transferable[] = [],
 ) {
-  startModels().postMessage(request, transfer);
+  modelPool.start()[0].postMessage(request, transfer);
 }
 
 /** Answers the model worker's `model` message from the model source. */
@@ -99,9 +126,12 @@ async function answerModel(id: number, item: string, can: ModelAbilities) {
     const { model, files } = await modelSource(item, can);
     // Copies, so what the source keeps stays usable here.
     const buffers = files.map((bytes) => bytes.slice().buffer);
-    models?.postMessage({ type: 'model', id, model, files: buffers }, buffers);
+    models()?.postMessage(
+      { type: 'model', id, model, files: buffers },
+      buffers,
+    );
   } catch (error) {
-    models?.postMessage({
+    models()?.postMessage({
       type: 'model',
       id,
       error: error instanceof Error ? error.message : String(error),
@@ -125,46 +155,60 @@ async function answerFont(id: number, name: string) {
   worker?.postMessage({ type: 'font', id, blob });
 }
 
-/** The model worker stopped (out of memory, say): what it was asked fails. */
-function modelsFailed(error: Error) {
-  models?.terminate();
-  models = null;
-  for (const request of modelPending.values()) request.reject(error);
-  modelPending.clear();
-  worker?.postMessage({ type: 'models-lost' });
-}
-
-function startModels(): Worker {
-  if (models) return models;
-  const next = new Worker(
-    new URL('../model-worker/worker.ts', import.meta.url),
-    { type: 'module', name: 'photo-models' },
-  );
-  next.onmessage = ({ data }: MessageEvent<ModelWorkerMessage>) => {
-    if (data.type === 'model') {
-      void answerModel(data.id, data.item, data.can);
-      return;
-    }
-    const request = modelPending.get(data.id);
-    if (!request) return;
-    modelPending.delete(data.id);
-    if (data.error !== undefined) request.reject(new Error(data.error));
-    else request.resolve(data.value);
-  };
-  next.onerror = (event) =>
-    modelsFailed(new Error(event.message || 'The model stopped.'));
-  models = next;
-  if (mediapipe) next.postMessage({ type: 'runtime', mediapipe });
-  return next;
+function receiveModels(data: ModelWorkerMessage) {
+  if (data.type === 'model') {
+    void answerModel(data.id, data.item, data.can);
+    return;
+  }
+  const request = modelPending.get(data.id);
+  if (!request) return;
+  modelPending.delete(data.id);
+  if (data.error !== undefined) request.reject(new Error(data.error));
+  else request.resolve(data.value);
 }
 
 /** Gives the render worker a port to the model worker, which starts now. */
 function connectModelPort() {
-  const channel = new MessageChannel();
-  postModels({ type: 'port', port: channel.port1 }, [channel.port1]);
-  worker?.postMessage({ type: 'model-port', port: channel.port2 }, [
-    channel.port2,
-  ]);
+  let port: MessagePort;
+  try {
+    [port] = modelPool.ports();
+  } catch {
+    // It didn't start: what the render worker asked fails, never waits.
+    worker?.postMessage({ type: 'models-lost' });
+    return;
+  }
+  worker?.postMessage({ type: 'model-port', port }, [port]);
+}
+
+/** Tests' holds waiting for a file worker to start holding (`holdFiles`). */
+const holding: (() => void)[] = [];
+
+/** The file workers, a few by the cores: Deflate for the pixel files. */
+const filePool = new WorkerPool({
+  size: () => fileWorkerCount(navigator.hardwareConcurrency),
+  start: (k) =>
+    new Worker(new URL('../file-worker/worker.ts', import.meta.url), {
+      type: 'module',
+      name: `photo-files-${k + 1}`,
+    }),
+  receive: (data) => {
+    if ((data as FileWorkerMessage).type === 'holding') holding.shift()?.();
+  },
+  lost: () => worker?.postMessage({ type: 'files-lost' }),
+  stopped: 'Saving the pixels stopped.',
+});
+
+/** Gives the render worker a port to each file worker, which start now. */
+function connectFilePorts() {
+  let ports: MessagePort[];
+  try {
+    ports = filePool.ports();
+  } catch {
+    // They didn't start: what the render worker asked fails, never waits.
+    worker?.postMessage({ type: 'files-lost' });
+    return;
+  }
+  worker?.postMessage({ type: 'file-ports', ports }, ports);
 }
 
 const MB = 1024 * 1024;
@@ -242,6 +286,10 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     connectModelPort();
     return;
   }
+  if (data.type === 'file-ports') {
+    connectFilePorts();
+    return;
+  }
   if (data.type === 'reply') {
     const request = pending.get(data.id);
     if (!request) return;
@@ -310,7 +358,7 @@ export const renderEngine = {
     modelSource = source;
     if (runtime) {
       mediapipe = runtime;
-      models?.postMessage({ type: 'runtime', mediapipe: runtime });
+      models()?.postMessage({ type: 'runtime', mediapipe: runtime });
     }
   },
 
@@ -382,10 +430,23 @@ export const renderEngine = {
     return ask((id) => ({ type: 'parity-part', id, part, width, height }));
   },
 
+  /**
+   * For tests: the next band each file worker deflates first holds its
+   * thread `ms`, as a slow Deflate would. Resolves when one starts holding.
+   */
+  holdFiles(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      holding.push(resolve);
+      for (const files of filePool.start()) {
+        files.postMessage({ type: 'hold', ms });
+      }
+    });
+  },
+
   /** The item's model was removed or updated: the workers let their copies go. */
   forgetModel(item: string) {
     worker?.postMessage({ type: 'forget-model', item });
-    models?.postMessage({ type: 'forget-model', item });
+    models()?.postMessage({ type: 'forget-model', item });
   },
 
   /**

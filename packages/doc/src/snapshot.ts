@@ -662,7 +662,8 @@ const isEntry = (value: unknown): value is Record<string, unknown> =>
   isObject(value) && typeof value.id === 'string' && value.id !== '';
 
 /**
- * Kept snapshots read back. One whose change is damaged is left out with
+ * Kept snapshots read back. One whose change is damaged (or makes layers a
+ * document would refuse) is left out with
  * every older one (they are reached through it); the newest's document
  * from another version of the app throws, as a document would. Snapshots
  * kept whole each (before they kept what differs) are not read.
@@ -686,6 +687,15 @@ export function readSnapshots(raw: unknown): Snapshot[] {
     const entry = raw[i];
     const change = isEntry(entry) ? readChange(entry.change) : null;
     if (!change || !apply(state, change)) break;
+    // What it makes is checked as a document's layers are: each step it
+    // patched still a step, and the layers still in one order.
+    const edited = Object.keys(change.edits ?? {});
+    if (
+      !edited.every((id) => isStep(state.steps.get(id))) ||
+      !layersOf(state)
+    ) {
+      break;
+    }
     read.push({ ...infoOf(entry), change });
   }
   return read.reverse();

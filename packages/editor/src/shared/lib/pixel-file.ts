@@ -1,8 +1,8 @@
 import {
-  bytesOfFloats,
   floatsOfBytes,
   isFloatTiff,
   readFloatTiff,
+  rgbaBytesOf,
   writeFloatTiff,
 } from '@photo/engine';
 
@@ -14,12 +14,13 @@ import {
 
 /**
  * A pixel file's straight RGBA bytes: a float TIFF's floats rounded to
- * bytes, any other picture as the browser decodes it.
+ * bytes (a mask's one sample as its alpha, over black), any other picture
+ * as the browser decodes it.
  */
 export async function pixelFileData(blob: Blob): Promise<ImageData> {
   if (await isFloatTiff(blob)) {
-    const { width, height, data } = await readFloatTiff(blob);
-    return new ImageData(bytesOfFloats(data), width, height);
+    const pixels = await readFloatTiff(blob);
+    return new ImageData(rgbaBytesOf(pixels), pixels.width, pixels.height);
   }
   const bitmap = await createImageBitmap(blob, {
     premultiplyAlpha: 'none',

@@ -1,8 +1,8 @@
-import { floatsOfBytes } from '../codecs/float-picture';
-import { writeFloatTiff } from '../codecs/float-tiff';
+import type { FloatSamples } from '../codecs/float-tiff';
 import { areaCanvas, isEmptyMask } from './area';
 import { reading } from './cache';
 import { cutToDrawn } from './drawn';
+import { writePixelFile } from './files';
 import { keepInside } from './mask';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type { AreaJob, AreaReport, BakeReport, StepJob } from './protocol';
@@ -14,7 +14,8 @@ import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
  * merge, rasterize, stamp, a copy of a selection) and area selections drawn
  * as masks (the `area` request), at full size, each as an asset's file: a
  * float TIFF of their pixels (RT-129; the 8-bit engine's bytes as floats
- * until the GPU engine hands its own over, P7). A trace (`trace.ts`) reads
+ * until the GPU engine hands its own over, P7), a mask's alpha alone,
+ * written by the file workers (RT-140). A trace (`trace.ts`) reads
  * its picture the same way (`underOf`).
  */
 
@@ -51,13 +52,29 @@ export async function underOf(
 /** The share of the frame the smallest cut takes, so its box never grows. */
 const MIN_CUT = 0.01;
 
-/** A canvas's pixels as an asset's file: a float TIFF. */
-function pixelFile(canvas: OffscreenCanvas): Promise<Blob> {
+/**
+ * A canvas's pixels as an asset's file: a float TIFF, written by the file
+ * workers (`files.ts`), a band at a time read off the canvas. RGBA, or a
+ * mask's alpha alone (`samples` 1).
+ */
+function pixelFile(
+  canvas: OffscreenCanvas,
+  samples: FloatSamples = 4,
+): Promise<Blob> {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('This device can’t draw a canvas.');
   const { width, height } = canvas;
-  const { data } = context.getImageData(0, 0, width, height);
-  return writeFloatTiff({ width, height, data: floatsOfBytes(data) });
+  return writePixelFile({ width, height, samples }, (top, rows) => {
+    const { data } = context.getImageData(0, top, width, rows);
+    const out = new Float32Array(width * rows * samples);
+    // Each byte / 255, as `floatsOfBytes`: the 8-bit engine's, at 32 bits.
+    if (samples === 4) {
+      for (let i = 0; i < out.length; i++) out[i] = data[i] / 255;
+    } else {
+      for (let p = 0; p < out.length; p++) out[p] = data[p * 4 + 3] / 255;
+    }
+    return out;
+  });
 }
 
 /** The pixels cut to what is drawn on them, as an asset's file; null when nothing is. */
@@ -111,7 +128,8 @@ export async function areaFile(
   const mask = await areaMask(photo, area, work);
   if (isEmptyMask(mask)) return null;
   return {
-    blob: await pixelFile(mask),
+    // A mask means one number a pixel: its alpha alone (RT-140).
+    blob: await pixelFile(mask, 1),
     frame: { width: mask.width, height: mask.height },
   };
 }

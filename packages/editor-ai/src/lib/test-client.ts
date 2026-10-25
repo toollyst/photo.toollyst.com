@@ -41,6 +41,8 @@ export type TestClient = {
     width: number,
     height: number,
   ): Promise<Record<string, number>>;
+  /** The file workers' next band holds their thread `ms`, as a slow Deflate would; resolves when one starts. */
+  holdFiles(ms: number): Promise<void>;
 };
 
 declare global {
@@ -82,5 +84,6 @@ export function installTestClient() {
     parity: (kind, width, height) => renderEngine.parity(kind, width, height),
     parityPart: (part, width, height) =>
       renderEngine.parityPart(part, width, height),
+    holdFiles: (ms) => renderEngine.holdFiles(ms),
   };
 }
