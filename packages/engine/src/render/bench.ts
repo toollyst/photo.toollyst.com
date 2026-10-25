@@ -56,6 +56,11 @@ import {
 } from './bench-drawing';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
 import {
+  benchLayerSources,
+  COPIES_GIVEN,
+  exactCopies,
+} from './bench-exact-copies';
+import {
   exactDisplacedBy,
   exactDisplaceLights,
   exactTransform,
@@ -76,6 +81,8 @@ import {
 import {
   apart,
   apartFromExact,
+  BENCH_LAYER,
+  benchLayerOf,
   bytesOf,
   fadeMask,
   farthest,
@@ -185,6 +192,7 @@ const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
   ...GEOMETRY_GIVEN,
   ...DRAWING_GIVEN,
   ...MODEL_GIVEN,
+  ...COPIES_GIVEN,
 };
 
 /** Waits for drawing queued on `bitmap` by reading one of its pixels. */
@@ -197,7 +205,8 @@ function settled(bitmap: ImageBitmap) {
 /**
  * One step of just this layer, as the 8-bit engine computes it, at
  * `scale` (below 1, a preview); the other photo open
- * (`otherPhotoOf`, sized after the input).
+ * (`otherPhotoOf`, sized after the input), and another layer of the photo
+ * to draw again (`benchLayerOf`, `BENCH_LAYER`).
  */
 export async function canvasStep(
   kind: string,
@@ -214,7 +223,8 @@ export async function canvasStep(
     [OTHER_PHOTO, otherPhotoOf(input.width, input.height)],
   ]);
   return computeStep(input, step, NO_SETTINGS, () => {}, others, scale, {
-    clip: async () => null,
+    clip: async (id) =>
+      id === BENCH_LAYER ? benchLayerOf(input.width, input.height) : null,
     asset: assetPixels,
   });
 }
@@ -224,8 +234,8 @@ export async function canvasStep(
  * default), or null when it has none yet. Its picture is laid over its
  * input at its opacity and blend (an overlay layer's always), as the 8-bit
  * step lays it: through its mask when it has one and doesn't read its own
- * (no clipping layer), its colors cleaned along the mask's soft edge when
- * asked (`maskDecontaminate`).
+ * (a clipping mask clips by the context's `layer`), its colors cleaned
+ * along the mask's soft edge when asked (`maskDecontaminate`).
  */
 export function gpuLayer(kind: string, given = benchProps(kind)) {
   const render = gpuRenderers[kind as LayerKind];
@@ -271,11 +281,17 @@ export function gpuLayer(kind: string, given = benchProps(kind)) {
   };
 }
 
-/** As `canvasStep`'s: the other photo (`other`, uploaded), nothing under the layer, the worker's assets. */
+/**
+ * As `canvasStep`'s: the other photo (`other`, uploaded), nothing under
+ * the layer, the worker's assets; with the input's `size`, the bench's
+ * other layer too (`BENCH_LAYER`: drawn alone at that size, and as a brush
+ * draws it, as the pipeline's `brushArt` cuts it).
+ */
 export const gpuContext = (
   device: GPUDevice,
   other: Picture | null = null,
   scale = 1,
+  size: { width: number; height: number } | null = null,
 ): GpuContext => ({
   ...NO_SETTINGS,
   device,
@@ -285,6 +301,7 @@ export const gpuContext = (
   under: null,
   // The assets the worker holds, as `canvasStep`'s.
   asset: assetPictures(device),
+  ...(size ? benchLayerSources(device, size) : {}),
 });
 
 /** The other photo for a picture `width` × `height`, on the GPU and as floats. */
@@ -322,7 +339,10 @@ export async function benchLayer(
     try {
       for (let run = -1; run < runs; run++) {
         const start = performance.now();
-        const output = await layer(input, gpuContext(device, other));
+        const output = await layer(
+          input,
+          gpuContext(device, other, 1, { width, height }),
+        );
         await device.queue.onSubmittedWorkDone();
         if (run >= 0) ms.push(performance.now() - start);
         passthrough = output === input;
@@ -407,7 +427,10 @@ async function compared(
   const other = pictureOfBitmap(device, otherPhotoOf(width, height));
   let output: Picture;
   try {
-    output = await layer(input, gpuContext(device, other, scale));
+    output = await layer(
+      input,
+      gpuContext(device, other, scale, { width, height }),
+    );
   } catch (error) {
     closePicture(device, input);
     closePicture(device, other);
@@ -927,7 +950,10 @@ async function exactLayers(
     const input = pictureOfBitmap(device, bitmap);
     const source = await floatsOf(device, input);
     const other = await otherOn(device, w, h);
-    const context = gpuContext(device, other.picture, scale);
+    const context = gpuContext(device, other.picture, scale, {
+      width: w,
+      height: h,
+    });
     try {
       for (const [kind, { cases, color }] of Object.entries(EXACT)) {
         for (const [n, given] of cases.entries()) {
@@ -1082,6 +1108,8 @@ async function exactLayers(
   Object.assign(out, await exactMerges(width, height, COMPOSITE_LAYERS));
   // And the layers that use the device's models, over their stand-ins.
   Object.assign(out, await exactModels(width, height, COMPOSITE_LAYERS));
+  // And the layers that draw a picture again: instances, Repeat.
+  Object.assign(out, await exactCopies(width, height, COMPOSITE_LAYERS));
   return out;
 }
 

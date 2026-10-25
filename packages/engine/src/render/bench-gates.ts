@@ -155,7 +155,13 @@ async function gpuFloats(
     otherPhotoOf(bitmap.width, bitmap.height),
   );
   try {
-    const output = await layer(input, gpuContext(device, other, scale));
+    const output = await layer(
+      input,
+      gpuContext(device, other, scale, {
+        width: bitmap.width,
+        height: bitmap.height,
+      }),
+    );
     const data = await floatsOf(device, output);
     const made = { data, width: output.width, height: output.height };
     if (output !== input) closePicture(device, output);

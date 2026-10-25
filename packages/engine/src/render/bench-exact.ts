@@ -23,6 +23,7 @@ import {
   squeezed,
 } from '../filters/colorize';
 import { sharpenPixels } from '../filters/detail';
+import { convolveInto, readKernel } from '../filters/displace';
 import { grainLevels } from '../filters/grain';
 import type { Planes } from '../filters/planes';
 import { gradientLayerField } from '../layers/gradient/field';
@@ -163,6 +164,21 @@ const blur: Picture = (props, source, width, height) => {
     default:
       return exactBlur(source, width, height, radius);
   }
+};
+
+/** The Custom filter on unrounded levels: the same sum (`convolveInto`), nothing clipped. */
+const custom: Picture = (props, source, width, height) => {
+  const kernel = readKernel(String(props.kernel));
+  if (!kernel) return source;
+  const levels = source.map((v) => v * 255);
+  const out = convolveInto(
+    { data: levels, width, height },
+    kernel,
+    n(props, 'scale'),
+    n(props, 'offset'),
+    Float32Array.from(levels),
+  );
+  return out.map((v, i) => (i % 4 === 3 ? source[i] : v / 255));
 };
 
 const sharpen: Picture = (props, source, width, height, _other, scale) => {
@@ -577,6 +593,20 @@ export const EXACT_PICTURES: Record<
   grain: {
     cases: [{}, { size: 1 }, { roughness: 60, color: true }],
     picture: grain,
+  },
+  // The bench's scale and offset turn everything far past white: a
+  // sharpen, a 5 × 5 soften with an offset, an emboss past 0–1 both ways.
+  custom: {
+    cases: [
+      { scale: 1, offset: 0 },
+      {
+        kernel: '1 1 1 1 1 1 2 2 2 1 1 2 4 2 1 1 2 2 2 1 1 1 1 1 1',
+        scale: 40,
+        offset: 12,
+      },
+      { kernel: '-2 -1 0\n-1 1 1\n0 1 2', scale: 1, offset: 128 },
+    ],
+    picture: custom,
   },
   colorize: {
     // By hand: sliders past sRGB, focal points over the picture, gray.
