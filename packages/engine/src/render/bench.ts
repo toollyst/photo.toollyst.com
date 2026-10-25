@@ -39,6 +39,7 @@ import { guidedFilter } from '../retouch/guided-filter';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels, setAsset } from './assets';
 import { parityBright } from './bench-bright';
+import { canvasComputeStep } from './bench-canvas-step';
 import { parityColorView } from './bench-color-view';
 import { exactComposites, parityComposite } from './bench-composite';
 import {
@@ -121,7 +122,6 @@ import { shrinkPicture } from './gpu/resample';
 import { smearPicture } from './gpu/smear';
 import { styledPicture } from './gpu/style';
 import type { MaskValues } from './mask';
-import { computeStep } from './pipeline';
 import type { BenchEngine, BenchResult, ParityResult } from './protocol';
 import { withinRegion } from './region';
 import { NO_SETTINGS } from './state';
@@ -225,7 +225,7 @@ export async function canvasStep(
   const others = new Map([
     [OTHER_PHOTO, otherPhotoOf(input.width, input.height)],
   ]);
-  return computeStep(input, step, NO_SETTINGS, () => {}, others, scale, {
+  return canvasComputeStep(input, step, NO_SETTINGS, () => {}, others, scale, {
     clip: async (id) =>
       id === BENCH_LAYER ? benchLayerOf(input.width, input.height) : null,
     asset: assetPixels,

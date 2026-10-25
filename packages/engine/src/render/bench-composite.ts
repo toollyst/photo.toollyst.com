@@ -12,6 +12,7 @@ import type { LayerKind } from '../layers';
 import { gpuRenderers } from '../layers/gpu-renderers';
 import { assetPixels } from './assets';
 import { brightPicture } from './bench-bright';
+import { canvasComputeStep } from './bench-canvas-step';
 import {
   bytesOf,
   farthest,
@@ -30,7 +31,6 @@ import {
   pictureOfFloats,
 } from './gpu/picture';
 import type { GpuContext } from './gpu/renderer';
-import { computeStep } from './pipeline';
 import { NO_SETTINGS } from './state';
 
 /*
@@ -393,7 +393,7 @@ export async function eightBit(
     enabled: true,
     layers: [{ id: 'layer', kind, props }],
   };
-  const done = await computeStep(
+  const done = await canvasComputeStep(
     input,
     step,
     NO_SETTINGS,

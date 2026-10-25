@@ -3,6 +3,7 @@ import { sample16 } from '../codecs/float-picture';
 import { rgbOfHex } from '../core/color-space';
 import type { Rect, Size } from '../core/types';
 import { bandingOf, ramp16 } from './banding';
+import { canvasCopyOf } from './bench-canvas-step';
 import {
   bytesOf,
   farthest,
@@ -20,7 +21,6 @@ import {
 } from './copy-sizes';
 import { thumbnailOf } from './encode';
 import { exactShrunk } from './exact';
-import { copyOf } from './frames';
 import { previewPicture, scaledPicture, thumbnailPicture } from './gpu/copies';
 import { gpuDevice } from './gpu/device';
 import { emptyPicture } from './gpu/empty';
@@ -349,7 +349,7 @@ export async function parityFrame(
       shownOnScreen(small),
     );
     sideFrame.close();
-    const old = await copyOf(bitmap, side);
+    const old = await canvasCopyOf(bitmap, side);
     out[`8-bit frame at side ${name}`] = shownApart(
       bytesOf(old),
       exactScaled(floats, picture, to),

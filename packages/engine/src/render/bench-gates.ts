@@ -4,22 +4,21 @@ import { layerSchema } from '../layers/define';
 import { normalizeProps } from '../schema';
 import { benchProps, canvasStep, gpuContext, gpuLayer } from './bench';
 import { DRAWING_CASES } from './bench-drawing';
+import { benchLayerSources } from './bench-exact-copies';
 import {
   bytesOf,
   farthest,
   layerApart,
+  OTHER_PHOTO,
   otherPhotoOf,
   pictureOf,
   shownApart,
 } from './bench-pictures';
 import { bytesHash, type Golden, goldenApart, goldenOf } from './golden';
 import { gpuDevice } from './gpu/device';
-import {
-  closePicture,
-  floatsOf,
-  type Picture,
-  pictureOfBitmap,
-} from './gpu/picture';
+import { closePicture, floatsOf, pictureOfBitmap } from './gpu/picture';
+import { computeStep } from './pipeline';
+import { NO_SETTINGS } from './state';
 
 /*
  * Worker only. The release gates' hooks that outlive the 8-bit engine
@@ -29,8 +28,7 @@ import {
  *   to it (`golden-check`), so G3 still has its reference once P7 deletes
  *   the 8-bit engine.
  * - The pipeline against the GPU layer (`pipeline-parity`): the real step
- *   (`computeStep`, through `bench.ts`'s `canvasStep`) against `gpuLayer`,
- *   what WP2's wiring must give exactly.
+ *   (`computeStep`) against `gpuLayer`, which must be the same.
  * - G8: losing the GPU device on purpose (`lose-device`), the GPU engine
  *   computing the same again on a new one (`device-loss`), and which
  *   adapter the engine runs on (`adapter`).
@@ -173,18 +171,47 @@ async function gpuFloats(
 }
 
 /**
- * What the pipeline's step gave, as straight floats 0–1: an 8-bit bitmap
- * until P7, the GPU's picture after it. When WP2 has `computeStep` give a
- * `Picture`, this and `canvasStep` are the places that follow.
+ * The pipeline's real step (`computeStep`) of just this layer on `bitmap`
+ * (uploaded), at `scale`, given what `gpuLayer` is given (`gpuContext`):
+ * the other photo, the bench's other layer to clip by, as a brush draws it
+ * (`benchArtOf`). Its result as straight floats, as the GPU holds it.
  */
-async function floatsOfMade(made: ImageBitmap | Picture): Promise<Floats> {
-  const { width, height } = made;
-  if (made instanceof ImageBitmap) {
-    const bytes = bytesOf(made);
-    return { data: Float32Array.from(bytes, (v) => v / 255), width, height };
-  }
+async function pipelineFloats(
+  kind: string,
+  props: Props,
+  bitmap: ImageBitmap,
+  scale: number,
+): Promise<Floats & { error?: string }> {
   const device = await gpuDevice();
-  return { data: await floatsOf(device, made), width, height };
+  const input = pictureOfBitmap(device, bitmap);
+  const other = pictureOfBitmap(
+    device,
+    otherPhotoOf(bitmap.width, bitmap.height),
+  );
+  const size = { width: bitmap.width, height: bitmap.height };
+  const sources = benchLayerSources(device, size);
+  try {
+    const done = await computeStep(
+      device,
+      input,
+      { id: 'bench', enabled: true, layers: [{ id: 'layer', kind, props }] },
+      NO_SETTINGS,
+      () => {},
+      new Map([[OTHER_PHOTO, other]]),
+      scale,
+      {
+        clip: async (id) => (sources.layer ? sources.layer(id) : null),
+        art: sources.art,
+      },
+    );
+    const { width, height } = done.picture;
+    const data = await floatsOf(device, done.picture);
+    if (done.picture !== input) closePicture(device, done.picture);
+    return { data, width, height, error: done.error };
+  } finally {
+    closePicture(device, input);
+    closePicture(device, other);
+  }
 }
 
 /** Lets go of what a step made, unless it is its input. */
@@ -327,10 +354,8 @@ async function pipelineParity({
       const bitmap = pictureOf(w, h);
       const props = benchProps(kind);
       try {
-        const done = await canvasStep(kind, bitmap, props, scale);
-        if (done.error) throw new Error(`Pipeline: ${done.error}`);
-        const piped = await floatsOfMade(done.bitmap);
-        letGo(done.bitmap, bitmap);
+        const piped = await pipelineFloats(kind, props, bitmap, scale);
+        if (piped.error) throw new Error(`Pipeline: ${piped.error}`);
         const gpu = await gpuFloats(kind, props, bitmap, scale);
         if (!gpu) throw new Error('No GPU renderer.');
         if (gpu.width !== piped.width || gpu.height !== piped.height) {
