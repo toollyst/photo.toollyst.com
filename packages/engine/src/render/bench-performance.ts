@@ -7,10 +7,13 @@ import { DRAWING_CASES } from './bench-drawing';
 import { type GpuMemory, meterDevice } from './bench-memory';
 import { otherPhotoOf, pictureOf } from './bench-pictures';
 import { type Timing, timeRuns } from './bench-timing';
+import { reading } from './cache';
+import { createCanvas } from './canvas';
 import { previewScaleOf, scaledSize } from './copy-sizes';
 import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from './encode';
 import { gpuDevice } from './gpu/device';
 import { type FusedLayer, fusedPicture } from './gpu/fused';
+import { forgetKeptDrawings } from './gpu/kept-drawings';
 import {
   closePicture,
   emptyPool,
@@ -20,6 +23,11 @@ import {
 } from './gpu/picture';
 import type { GpuContext } from './gpu/renderer';
 import { screenFrameOf } from './gpu/screen';
+import { chainsOf, pixelsAt } from './pipeline';
+import { previewAt } from './previews';
+import { drop, openPhoto } from './sources';
+import { type PhotoState, photos, type Work } from './state';
+import { pictureOf as surfacePicture } from './surface';
 
 /*
  * Worker only. G5's bench (docs/high-bit-pipeline.md §4, §5 P7 WP10): how
@@ -286,6 +294,8 @@ async function layerTime({
   try {
     const timing = await timeRuns(
       async () => {
+        // What it draws, drawn each run: not laid on again as kept.
+        forgetKeptDrawings();
         const out = await layer(gpu.input, gpu.context);
         await gpu.device.queue.onSubmittedWorkDone();
         return out;
@@ -352,7 +362,11 @@ async function chainTime({
   let upload: Timing;
   try {
     timing = await timeRuns(
-      () => gpuChain(gpu.device, gpu.input, chain, gpu.context),
+      () => {
+        // The chain computed whole: nothing drawn is kept from a run before.
+        forgetKeptDrawings();
+        return gpuChain(gpu.device, gpu.input, chain, gpu.context);
+      },
       {
         runs,
         after: (out) => {
@@ -394,6 +408,69 @@ async function chainTime({
   }
 }
 
+/**
+ * The bench's photo opened in the engine as the editor opens one
+ * (`openPhoto`), for the pipeline to compute its steps; `close` drops it.
+ */
+async function openedPhoto(width: number, height: number) {
+  const id = `bench photo ${width}x${height}`;
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(pictureOf(width, height), 0, 0);
+  await openPhoto(id, await canvas.convertToBlob({ type: 'image/png' }));
+  const photo = photos.get(id);
+  if (!photo) throw new Error('The bench photo did not open.');
+  return {
+    photo,
+    close() {
+      drop(photo);
+      photos.delete(id);
+    },
+  };
+}
+
+/**
+ * Runs of the photo's steps through the pipeline itself, one layer a step
+ * (`layersOf(run)`, a value moved each run), to a frame for the screen:
+ * on the preview (`previewAt`, `live`) or at full size (`pixelsAt`). What
+ * it keeps from run to run is what the editor keeps: the steps under the
+ * moved one and what is drawn from values alone (drawn on the warm-up);
+ * each step computed makes its thumbnail, as its report does.
+ */
+async function pipelineTimes(
+  photo: PhotoState,
+  layersOf: (run: number) => ChainLayer[],
+  runs: number,
+  live: boolean,
+): Promise<Timing> {
+  const device = await gpuDevice();
+  const work: Work = { live: () => !photo.dropped, status: () => {} };
+  forgetKeptDrawings();
+  return timeRuns(
+    async (run) => {
+      photo.jobs = layersOf(run).map(({ kind, props }, index) => ({
+        id: `step ${index}`,
+        enabled: true,
+        layers: [{ id: `layer ${index}`, kind, props }],
+      }));
+      photo.chains = chainsOf(photo.jobs);
+      const last = photo.jobs.length - 1;
+      const node = live
+        ? await previewAt(photo, last, work)
+        : await pixelsAt(photo, last, work);
+      const frame = await reading([node.surface], async () =>
+        screenFrameOf(device, surfacePicture(node.surface), SCREEN_SIDE),
+      );
+      // The output waits for every step's report, as a run's does (`run`).
+      await Promise.all(
+        photo.jobs.map((job) => photo.steps.get(job.id)?.report),
+      );
+      await device.queue.onSubmittedWorkDone();
+      return frame;
+    },
+    { runs, after: (frame) => frame.close() },
+  );
+}
+
 type SliderResult = {
   /** The preview the drag computes on: the photo's 2048 px copy, the scale its layers see. */
   preview: { width: number; height: number; scale: number };
@@ -408,6 +485,9 @@ type SliderResult = {
  * A slider dragged on the chain's lowest or highest adjustment: what is
  * under it computed once (the pipeline keeps it), then each run the layer
  * with a new value and every layer above it, and a frame for the screen.
+ * What a layer or mask draws from its values alone is drawn on the first
+ * run and laid on again after, as the pipeline keeps it
+ * (`gpu/kept-drawings.ts`).
  */
 async function sliderTime({
   engine,
@@ -431,45 +511,34 @@ async function sliderTime({
       { kind, props: slid(kind, props, run) },
       ...above,
     ];
-    if (engine === 'canvas') {
-      const bitmap = await canvasPhoto(at.width, at.height);
-      const under = await canvasChain(bitmap, below, at.scale ?? 1);
+    if (engine === 'gpu') {
+      const opened = await openedPhoto(width, height);
       try {
-        return await timeRuns(
-          async (run) => {
-            const done = await canvasChain(under, runOf(run), at.scale ?? 1);
-            const frame = await canvasCopyOf(done, SCREEN_SIDE);
-            if (done !== under) done.close();
-            return frame;
-          },
-          { runs, after: (frame) => frame.close() },
+        return await pipelineTimes(
+          opened.photo,
+          (run) => [...below, ...runOf(run)],
+          runs,
+          at.scale !== undefined,
         );
       } finally {
-        if (under !== bitmap) under.close();
-        bitmap.close();
+        opened.close();
       }
     }
-    const gpu = await onGpu(at, false);
-    const under = await gpuChain(gpu.device, gpu.input, below, gpu.context);
+    const bitmap = await canvasPhoto(at.width, at.height);
+    const under = await canvasChain(bitmap, below, at.scale ?? 1);
     try {
       return await timeRuns(
         async (run) => {
-          const done = await gpuChain(
-            gpu.device,
-            under,
-            runOf(run),
-            gpu.context,
-          );
-          const frame = screenFrameOf(gpu.device, done, SCREEN_SIDE);
-          await gpu.device.queue.onSubmittedWorkDone();
-          if (done !== under) closePicture(gpu.device, done);
+          const done = await canvasChain(under, runOf(run), at.scale ?? 1);
+          const frame = await canvasCopyOf(done, SCREEN_SIDE);
+          if (done !== under) done.close();
           return frame;
         },
         { runs, after: (frame) => frame.close() },
       );
     } finally {
-      if (under !== gpu.input) closePicture(gpu.device, under);
-      gpu.close();
+      if (under !== bitmap) under.close();
+      bitmap.close();
     }
   };
   return {
