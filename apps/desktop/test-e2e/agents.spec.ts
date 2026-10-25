@@ -191,9 +191,9 @@ test('where photos were taken is kept from the AI once the person turns it off, 
   const { url, token } = await connectClaudeCode(first.page, 'Make changes');
   const agent = await connectHttp(url, token);
   const listed = (await agent.callTool('list_photos')).structuredContent as {
-    photos: { id: string }[];
+    photos: { photoId: string }[];
   };
-  const id = listed.photos[0]?.id ?? '';
+  const id = listed.photos[0]?.photoId ?? '';
   const said = await agent.callTool('set_metadata', {
     ids: [id],
     rating: null,
