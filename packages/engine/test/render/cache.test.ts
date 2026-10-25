@@ -3,21 +3,22 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setMemoryBudget, trim } from '../../src/render/cache';
 import type { StepJob } from '../../src/render/protocol';
 import { type PhotoState, photos } from '../../src/render/state';
+import { standDevice, standSurface } from './stand-ins';
 
 /*
  * The trim lets whole photos go, oldest first, but never one another photo
- * reads. Bitmaps are stand-ins: the trim only reads their size and the sweep
- * closes them.
+ * reads. Pictures are stand-ins: the trim only reads their size and the
+ * sweep closes them.
  */
 
-const bitmap = () =>
-  ({ width: 10, height: 10, close() {} }) as unknown as ImageBitmap;
+const { device } = standDevice();
+const surface = () => standSurface(device, new Float32Array(400), 10, 10);
 
 function open(id: string, used: number, jobs: StepJob[] = []): PhotoState {
   const photo = {
     blob: new Blob(),
     sourceType: 'image/png',
-    source: bitmap(),
+    source: surface(),
     decoding: null,
     size: { width: 10, height: 10 },
     proxy: null,

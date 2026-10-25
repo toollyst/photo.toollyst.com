@@ -1,7 +1,8 @@
 import type { Size } from '../core/types';
 import { reading, retire, scheduleSweep } from './cache';
-import { scaledCopy } from './canvas';
 import { previewScaleOf, scaledSize } from './copy-sizes';
+import { scaledPicture } from './gpu/copies';
+import { gpuDevice } from './gpu/device';
 import { boardStart, computePhotoBoard, computeWith } from './pipeline';
 import { sourceOf } from './sources';
 import {
@@ -12,6 +13,13 @@ import {
   tick,
   type Work,
 } from './state';
+import {
+  closeSurface,
+  isGone,
+  pictureOf,
+  type Surface,
+  surfaceOf,
+} from './surface';
 
 /*
  * Worker only. Large photos are previewed first, as photo editors do: the
@@ -25,13 +33,20 @@ export function previewScale(photo: PhotoState): number {
   return photo.size ? previewScaleOf(photo.size) : 1;
 }
 
-/** The source scaled down for previews, made again if it was let go. */
-async function proxyOf(photo: PhotoState): Promise<ImageBitmap> {
-  if (photo.proxy) return photo.proxy;
+/**
+ * The source scaled down for previews (each pixel the exact mean of the
+ * source's under it, `scaledPicture`), made again if it was let go.
+ */
+async function proxyOf(photo: PhotoState): Promise<Surface> {
+  if (photo.proxy && !isGone(photo.proxy)) return photo.proxy;
   const source = await sourceOf(photo);
-  if (!photo.proxy) {
-    const { width, height } = scaledSize(source, previewScale(photo));
-    photo.proxy = scaledCopy(source, width, height);
+  if (!photo.proxy || isGone(photo.proxy)) {
+    const device = await gpuDevice();
+    const size = scaledSize(source, previewScale(photo));
+    photo.proxy = surfaceOf(
+      device,
+      scaledPicture(device, pictureOf(source), size),
+    );
   }
   return photo.proxy;
 }
@@ -44,7 +59,7 @@ function previewBelow(
 ): Promise<Node> {
   return index > 0
     ? previewAt(photo, index - 1, work)
-    : proxyOf(photo).then((bitmap) => ({ bitmap, settings: NO_SETTINGS }));
+    : proxyOf(photo).then((surface) => ({ surface, settings: NO_SETTINGS }));
 }
 
 /**
@@ -58,13 +73,17 @@ export async function previewAt(
 ): Promise<Node> {
   const proxy = await proxyOf(photo);
   const scale = proxy.width / (photo.size as Size).width;
-  let node: Node = { bitmap: proxy, settings: NO_SETTINGS };
+  let node: Node = { surface: proxy, settings: NO_SETTINGS };
   let start = 0;
   for (let i = index; i >= 0; i--) {
     const kept = photo.previews.get(photo.jobs[i].id);
-    if (kept?.chain === photo.chains[i] && kept.bitmap) {
+    if (
+      kept?.chain === photo.chains[i] &&
+      kept.surface &&
+      !isGone(kept.surface)
+    ) {
       kept.used = tick();
-      node = { bitmap: kept.bitmap, settings: kept.settings };
+      node = { surface: kept.surface, settings: kept.settings };
       start = i + 1;
       break;
     }
@@ -77,7 +96,7 @@ export async function previewAt(
     const first = step.board ? boardStart(photo.jobs, i) : i;
     // A board's step starts again from what is below the board.
     const input = first < i ? await previewBelow(photo, first, work) : node;
-    const computed = await reading([input.bitmap], () =>
+    const computed = await reading([input.surface], () =>
       step.board
         ? computePhotoBoard(
             input,
@@ -89,16 +108,16 @@ export async function previewAt(
           )
         : computeWith(input, step, placed, scale),
     );
-    const bitmap = computed.bitmap;
+    const surface = computed.surface;
     if (photo.chains[i] !== chain || photo.dropped) {
-      if (bitmap !== input.bitmap) bitmap.close();
+      if (surface !== input.surface) closeSurface(surface);
       throw STALE;
     }
     const previous = photo.previews.get(step.id);
-    if (previous?.bitmap) retire([previous.bitmap]);
+    if (previous?.surface) retire([previous.surface]);
     photo.previews.set(step.id, {
       chain,
-      bitmap,
+      surface,
       settings: computed.settings,
       used: tick(),
     });
@@ -108,11 +127,11 @@ export async function previewAt(
       work.preview?.({
         stepId: step.id,
         chain,
-        width: Math.max(1, Math.round(bitmap.width / scale)),
-        height: Math.max(1, Math.round(bitmap.height / scale)),
+        width: Math.max(1, Math.round(surface.width / scale)),
+        height: Math.max(1, Math.round(surface.height / scale)),
       });
     }
-    node = { bitmap, settings: computed.settings };
+    node = { surface, settings: computed.settings };
   }
   return node;
 }

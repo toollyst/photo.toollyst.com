@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { computeWith, shownPixels } from '../../src/render/pipeline';
 import type { StepJob } from '../../src/render/protocol';
 import { NO_SETTINGS, type PhotoState, photos } from '../../src/render/state';
+import { standDevice, standSurface } from './stand-ins';
+
+const { device } = standDevice();
 
 /*
  * RT-46: another photo a step reads (an image layer, a PDF's pages) that
@@ -65,7 +68,7 @@ function editedAndLetGo(id: string, error: Error): PhotoState {
     blob: new Blob(),
     sourceType: 'image/png',
     // Its file, unedited.
-    source: { width: 4, height: 3 } as ImageBitmap,
+    source: standSurface(device, new Float32Array(48), 4, 3),
     decoding: null,
     size: { width: 4, height: 3 },
     proxy: null,
@@ -74,7 +77,7 @@ function editedAndLetGo(id: string, error: Error): PhotoState {
     chains: ['edited'],
     reports: new Map(),
     computing: new Map([['edited', computing]]),
-    final: { chain: 'edited', bitmap: null },
+    final: { chain: 'edited', surface: null },
     output: null,
     queue: Promise.resolve(),
     used: 0,
@@ -92,7 +95,7 @@ const showing = (id: string): StepJob => ({
 });
 
 const input = {
-  bitmap: { width: 4, height: 3 } as ImageBitmap,
+  surface: standSurface(device, new Float32Array(48), 4, 3),
   settings: NO_SETTINGS,
 };
 

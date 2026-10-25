@@ -44,13 +44,13 @@ export async function run(
   for (const [id, entry] of photo.previews) {
     if (ids.has(id)) continue;
     photo.previews.delete(id);
-    retire([entry.bitmap]);
+    retire([entry.surface]);
   }
   // A step gone goes from the disk's scratch too.
   for (const [id, entry] of photo.steps) {
     if (ids.has(id)) continue;
     photo.steps.delete(id);
-    retire([entry.bitmap]);
+    retire([entry.surface]);
     forgetSpill(entry.spill);
   }
   // Steps that didn't change report right away; the rest as they finish.
@@ -100,15 +100,15 @@ export async function run(
     if (!live()) return;
   }
   if (node) {
-    if (photo.final?.bitmap !== node.bitmap) retire([photo.final?.bitmap]);
-    photo.final = { chain, bitmap: node.bitmap };
+    if (photo.final?.surface !== node.surface) retire([photo.final?.surface]);
+    photo.final = { chain, surface: node.surface };
   } else if (photo.final?.chain !== chain) {
-    retire([photo.final?.bitmap]);
-    photo.final = { chain, bitmap: null };
+    retire([photo.final?.surface]);
+    photo.final = { chain, surface: null };
   }
   const report =
     cached ??
-    (await reading([node?.bitmap], () =>
+    (await reading([node?.surface], () =>
       encodeOutput(photo, node as Node, live),
     ));
   if (!live()) return;

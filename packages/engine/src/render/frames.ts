@@ -1,9 +1,10 @@
-import { scaledCopy } from './canvas';
-import { fitSide } from './copy-sizes';
+import { gpuDevice } from './gpu/device';
+import { screenFrameOf } from './gpu/screen';
 import { pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
 import { sourceOf } from './sources';
 import { type PhotoState, tick } from './state';
+import { isGone, onDevice, pictureOf, type Surface } from './surface';
 
 /*
  * Worker only. The pixels of one node (the source or a step) for the main
@@ -11,15 +12,16 @@ import { type PhotoState, tick } from './state';
  */
 
 /**
- * The pixels of the source or a step, computed again if they were let go.
- * With `preview`, a step whose full-size result isn't ready yet gives its
- * preview instead, so the screen never waits for the full-size pass.
+ * The pixels of the source or a step, read back or computed again if they
+ * were let go. With `preview`, a step whose full-size result isn't ready
+ * yet gives its preview instead, so the screen never waits for the
+ * full-size pass.
  */
 export async function frameOf(
   photo: PhotoState,
   key: string,
   preview = false,
-): Promise<ImageBitmap> {
+): Promise<Surface> {
   photo.used = tick();
   if (key === 'source') return sourceOf(photo);
   const index = photo.jobs.findIndex((job) => job.id === key);
@@ -27,26 +29,34 @@ export async function frameOf(
     throw new Error('This step has not been calculated yet.');
   }
   const entry = photo.steps.get(key);
-  const ready = entry?.chain === photo.chains[index] && entry.bitmap;
+  const ready =
+    entry?.chain === photo.chains[index] &&
+    entry.surface &&
+    !isGone(entry.surface);
   if (preview && !ready && previewScale(photo) < 1) {
     const node = await previewAt(photo, index, {
       live: () => !photo.dropped,
       status: () => {},
     });
-    return node.bitmap;
+    return node.surface;
   }
   const node = await pixelsAt(photo, index, {
     live: () => !photo.dropped,
     status: () => {},
   });
-  return node.bitmap;
+  return node.surface;
 }
 
-/** A copy to hand to the main thread, scaled down to `maxSide` if it is larger. */
-export function copyOf(bitmap: ImageBitmap, maxSide = 0): Promise<ImageBitmap> {
-  const { width, height } = fitSide(bitmap, maxSide);
-  if (width === bitmap.width && height === bitmap.height) {
-    return createImageBitmap(bitmap);
-  }
-  return Promise.resolve(scaledCopy(bitmap, width, height));
+/**
+ * A frame to hand to the main thread, shrunk to `maxSide` on its long side
+ * if it is larger: drawn by the GPU onto the screen's canvas and handed
+ * over, never read back (`screenFrameOf`).
+ */
+export async function copyOf(
+  surface: Surface,
+  maxSide = 0,
+): Promise<ImageBitmap> {
+  const device = await gpuDevice();
+  onDevice(surface, device);
+  return screenFrameOf(device, pictureOf(surface), maxSide);
 }

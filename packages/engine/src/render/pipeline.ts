@@ -1,24 +1,15 @@
-import { notOnCanvas } from '../core/blend-modes';
+import { dissolveSeed } from '../core/blend-modes';
 import { hashString, stableStringify } from '../core/hash';
 import { movesPicture } from '../core/placement';
 import type { Placement, Rect } from '../core/types';
 import { getLayerSpec, type LayerKind } from '../layers';
 import type { BrushArt } from '../layers/brushes';
-import type { LayerRenderer, RenderContext } from '../layers/define';
 import { isMaskable, layerSchema } from '../layers/define';
+import { gpuRenderers, NOT_ON_GPU_YET } from '../layers/gpu-renderers';
 import { photoRefs } from '../layers/refs';
-import { renderers } from '../layers/renderers';
 import { blendIfOf, knockoutOf, layerStyle } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
-import { assetPixels } from './assets';
-import {
-  blendOver,
-  decontaminated,
-  knockedOut,
-  mixedInto,
-  withBlendIf,
-} from './blend';
 import {
   forgetSpill,
   pin,
@@ -28,11 +19,26 @@ import {
   unpin,
   unspill,
 } from './cache';
-import { createCanvas, toBitmap } from './canvas';
-import { cutToDrawn } from './drawn';
-import { thumbnailOf } from './encode';
-import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
-import { drawPlaced, partOf } from './placed';
+import { canvasOfLevels } from './canvas';
+import { assetPicture } from './gpu/asset-pictures';
+import { blendPictures, knockedOutPicture, mixedPictures } from './gpu/blend';
+import { blendIfPicture } from './gpu/blend-if';
+import { drawnBoxOf } from './gpu/bounds';
+import { decontaminatedPicture } from './gpu/decontaminate';
+import { gpuDevice } from './gpu/device';
+import { emptyPicture } from './gpu/empty';
+import { type GpuMaskSources, gpuMaskOf, keepInsidePicture } from './gpu/mask';
+import {
+  closePicture,
+  copyOfPicture,
+  levelsOf,
+  type Picture,
+} from './gpu/picture';
+import { thumbnailFileOf } from './gpu/readout';
+import type { GpuContext, GpuRenderer } from './gpu/renderer';
+import { partOfPicture, placedPicture } from './gpu/resample';
+import { styledPicture } from './gpu/style';
+import type { MaskValues } from './mask';
 import type { StepJob, StepReport } from './protocol';
 import { photoChain, sourceOf } from './sources';
 import {
@@ -49,32 +55,42 @@ import {
   type Work,
 } from './state';
 import { pictureKey, samePixels } from './stroke-cache';
-import { styled } from './style';
+import {
+  closeSurface,
+  isGone,
+  onDevice,
+  pictureOf,
+  type Surface,
+  surfaceOf,
+} from './surface';
 
 /*
- * Worker only. Steps drawn onto pixels: one step's layers in turn, a board's
- * steps on a buffer of their own, and the photo's steps chained, each
- * step's result kept by its chain so a run only recomputes from the first
- * step that actually changed.
+ * Worker only. Steps drawn onto pixels, on the GPU in 32-bit floats
+ * (docs/high-bit-pipeline.md): one step's layers in turn (each layer's
+ * GPU renderer, `layers/gpu-renderers.ts`, laid over its input through its
+ * mask at its opacity and blend), a board's steps on a picture of their
+ * own, and the photo's steps chained, each step's result kept by its chain
+ * (a surface, `surface.ts`) so a run only recomputes from the first step
+ * that actually changed.
  */
 
 /**
- * Another photo's pixels, computed again if they were let go, through the
- * photos it reads in turn (`through`: the photos computed on the way, which
- * it may not read back). `null` only when the photo is not open (or closes
- * while it is read); any other failure is thrown, for the step reading it
- * to show.
+ * Another photo's pixels, read back or computed again if they were let
+ * go, through the photos it reads in turn (`through`: the photos computed
+ * on the way, which it may not read back). `null` only when the photo is
+ * not open (or closes while it is read); any other failure is thrown, for
+ * the step reading it to show.
  */
 export async function shownPixels(
   photoId: string,
   through: ReadonlySet<string> = new Set(),
-): Promise<ImageBitmap | null> {
+): Promise<Surface | null> {
   const photo = photos.get(photoId);
   if (!photo) return null;
   try {
     const final = photo.final;
     if (!final) return await sourceOf(photo);
-    if (final.bitmap) return final.bitmap;
+    if (final.surface && !isGone(final.surface)) return final.surface;
     const index = photo.chains.lastIndexOf(final.chain);
     if (index < 0) return await sourceOf(photo);
     if (through.has(photoId)) {
@@ -85,85 +101,139 @@ export async function shownPixels(
       status: () => {},
       restoring: new Set([...through, photoId]),
     });
-    if (photo.final === final) final.bitmap = node.bitmap;
-    return node.bitmap;
+    if (photo.final === final) final.surface = node.surface;
+    return node.surface;
   } catch (error) {
     if (photo.dropped || photos.get(photoId) !== photo) return null;
     throw error;
   }
 }
 
+/**
+ * What a step's layers draw from besides their input: the layer a clipping
+ * mask (or an instance) reads, drawn alone at the input's size (a new
+ * picture the caller closes); what a layer drawn alone looks at (`seen`);
+ * and, given, the layers its brushes draw (`art`, else found from `clip`).
+ */
+export type StepSources = Pick<GpuMaskSources, 'clip' | 'seen'> & {
+  art?: GpuContext['art'];
+};
+
+/** A step's result: a picture (its input when nothing changed it), the settings so far. */
+export type Computed = {
+  picture: Picture;
+  settings: Settings;
+  passthrough: boolean;
+  error?: string;
+};
+
+/** The renderer of a layer kind on the GPU, or why there is none. */
+function rendererOf(kind: string): GpuRenderer<PropSchema> | null {
+  if (kind === 'board') return null;
+  const render = gpuRenderers[kind as Exclude<LayerKind, 'raw' | 'board'>];
+  if (render) return render as unknown as GpuRenderer<PropSchema>;
+  const why = NOT_ON_GPU_YET[kind as keyof typeof NOT_ON_GPU_YET];
+  throw new Error(
+    why
+      ? `The layer “${kind}” is not on the GPU engine yet: it ${why}.`
+      : `Unknown layer "${kind}".`,
+  );
+}
+
+/**
+ * One step's layers on `input` (a board's own step draws nothing: its
+ * board is the pipeline's), at `scale` of full size, each laid over what
+ * is under it as a step lays it: through its mask (one that doesn't read
+ * its own), its colors cleaned along the mask's soft edge when asked, at
+ * its opacity and blend. A new picture, or `input` itself; a failure
+ * gives the input back with the error.
+ */
 export async function computeStep(
-  input: ImageBitmap,
+  device: GPUDevice,
+  input: Picture,
   step: StepJob,
   inherited: Settings,
-  status: RenderContext['status'],
-  others: Map<string, ImageBitmap | null>,
+  status: Work['status'],
+  others: Map<string, Picture | null>,
   scale: number,
-  sources: MaskSources,
-  under: ImageBitmap | null = null,
-) {
-  const context: RenderContext = {
-    ...inherited,
-    photo: (id) => (others.has(id) ? (others.get(id) ?? null) : null),
-    asset: assetPixels,
-    status,
-    scale,
-    under,
-    layer: sources.clip,
-    art: brushArt(step, input, sources),
-  };
+  sources: StepSources,
+  under: Picture | null = null,
+): Promise<Computed> {
   if (!step.enabled) {
-    return { bitmap: input, settings: inherited, passthrough: true };
+    return { picture: input, settings: inherited, passthrough: true };
   }
+  const context: GpuContext = {
+    ...inherited,
+    device,
+    scale,
+    status,
+    photo: (id) => (others.has(id) ? (others.get(id) ?? null) : null),
+    under,
+    asset: (id) => assetPicture(device, id),
+    layer: sources.clip,
+    art: sources.art ?? brushArt(device, step, input, sources),
+  };
   let current = input;
   try {
     for (const layer of step.layers) {
       const spec = getLayerSpec(layer.kind);
       if (!spec) throw new Error(`Unknown layer "${layer.kind}".`);
-      const render = renderers[
-        layer.kind as LayerKind
-      ] as LayerRenderer<PropSchema>;
+      const render = rendererOf(layer.kind);
+      if (!render) continue;
       const props = normalizeProps(layerSchema(spec), layer.props);
-      let out = toBitmap(await render(current, props, context));
+      let out = await render(current, props, context);
       if (spec.role === 'pixel' && out !== current) {
         const mask =
           isMaskable(spec) && !spec.ownMask
-            ? await maskOf(
+            ? await gpuMaskOf(
+                device,
                 props as unknown as MaskValues,
                 current,
                 status,
-                // What a layer that draws something drew, alone; whose
-                // mask it is, so a live area's shapes sampled from it
-                // don't read it as another layer.
-                spec.overlay
-                  ? { ...sources, own: out, self: step.id }
-                  : { ...sources, self: step.id },
+                {
+                  clip: sources.clip,
+                  asset: (id) => assetPicture(device, id),
+                  seen: sources.seen,
+                  // What a layer that draws something drew, alone; whose
+                  // mask it is, so a live area's shapes sampled from it
+                  // don't read it as another layer.
+                  ...(spec.overlay ? { own: out } : {}),
+                  self: step.id,
+                },
               )
             : null;
-        if (mask && Number(props.maskDecontaminate) > 0) {
-          const clean = decontaminated(
+        try {
+          if (mask && Number(props.maskDecontaminate) > 0) {
+            const clean = decontaminatedPicture(
+              device,
+              out,
+              mask,
+              Number(props.maskDecontaminate),
+            );
+            if (clean !== out) closePicture(device, out);
+            out = clean;
+          }
+          const shown = blendPictures(
+            device,
+            current,
             out,
+            Number(props.opacity),
+            String(props.blend),
+            spec.overlay,
             mask,
-            Number(props.maskDecontaminate),
+            { seed: dissolveSeed(layer.id), scale },
           );
-          out.close();
-          out = clean;
+          if (shown !== out) closePicture(device, out);
+          out = shown;
+        } finally {
+          if (mask) closePicture(device, mask);
         }
-        out = blendOver(
-          current,
-          out,
-          Number(props.opacity),
-          String(props.blend),
-          spec.overlay,
-          mask,
-        );
       }
-      if (out !== current && current !== input) current.close();
+      if (out !== current && current !== input) closePicture(device, current);
       current = out;
     }
     return {
-      bitmap: current,
+      picture: current,
       settings: {
         output: context.output,
         split: context.split,
@@ -173,9 +243,9 @@ export async function computeStep(
       passthrough: current === input,
     };
   } catch (error) {
-    if (current !== input) current.close();
+    if (current !== input) closePicture(device, current);
     return {
-      bitmap: input,
+      picture: input,
       settings: inherited,
       passthrough: true,
       error: message(error),
@@ -206,17 +276,20 @@ export function pixelsAt(
   work: Work,
 ): Promise<Node> {
   if (index < 0) {
-    return sourceOf(photo).then((bitmap) => ({
-      bitmap,
+    return sourceOf(photo).then((surface) => ({
+      surface,
       settings: NO_SETTINGS,
     }));
   }
   const step = photo.jobs[index];
   const chain = photo.chains[index];
   const entry = photo.steps.get(step.id);
-  if (entry?.chain === chain && entry.bitmap) {
+  if (entry?.chain === chain && entry.surface && !isGone(entry.surface)) {
     entry.used = tick();
-    return Promise.resolve({ bitmap: entry.bitmap, settings: entry.settings });
+    return Promise.resolve({
+      surface: entry.surface,
+      settings: entry.settings,
+    });
   }
   let job = photo.computing.get(chain);
   if (!job) {
@@ -243,6 +316,28 @@ export function pixelsAt(
   });
 }
 
+/** A step's result, kept: its input's surface when it passed it through, else a new one. */
+type ComputedNode = {
+  surface: Surface;
+  settings: Settings;
+  passthrough: boolean;
+  error?: string;
+};
+
+const keptAs = (
+  device: GPUDevice,
+  input: Node,
+  computed: Computed,
+): ComputedNode => ({
+  surface:
+    computed.picture === pictureOf(input.surface)
+      ? input.surface
+      : surfaceOf(device, computed.picture),
+  settings: computed.settings,
+  passthrough: computed.passthrough,
+  error: computed.error,
+});
+
 /**
  * Computes a step on `input`, with the other photos it reads. On a board,
  * `under` is the picture under the board. Both must be pinned.
@@ -252,53 +347,78 @@ export async function computeWith(
   step: StepJob,
   work: Work,
   scale: number,
-  under: ImageBitmap | null = null,
-) {
+  under: Picture | null = null,
+): Promise<ComputedNode> {
   if (!work.live()) throw STALE;
   const refs = step.enabled ? photoRefs(step.layers) : [];
-  const others = new Map<string, ImageBitmap | null>();
+  const others = new Map<string, Picture | null>();
+  const pinned: Surface[] = [];
   try {
     try {
       for (const id of refs) {
-        const pixels = await shownPixels(id, work.restoring);
-        pin([pixels]);
-        others.set(id, pixels);
+        const surface = await shownPixels(id, work.restoring);
+        if (surface) {
+          pin([surface]);
+          pinned.push(surface);
+        }
+        others.set(id, surface ? pictureOf(surface) : null);
       }
     } catch (error) {
       if (error === STALE) throw error;
       // A photo it reads failed: the step shows why, as its own failure.
       return {
-        bitmap: input.bitmap,
+        surface: input.surface,
         settings: input.settings,
         passthrough: true,
         error: message(error),
       };
     }
-    return await computeStep(
-      input.bitmap,
+    const device = await gpuDevice();
+    for (const surface of [input.surface, ...pinned]) onDevice(surface, device);
+    const picture = pictureOf(input.surface);
+    const computed = await computeStep(
+      device,
+      picture,
       step,
       input.settings,
       work.status,
       others,
       scale,
-      maskSources(input.bitmap, step, work, scale),
+      stepSources(picture, step, work, scale),
       under,
     );
+    return keptAs(device, input, computed);
   } finally {
-    unpin([...others.values()]);
+    unpin(pinned);
   }
+}
+
+/** A picture's drawn part in 8 bits, cut to where it draws, as a brush or pattern draws it; null when nothing is. */
+async function cutArtOf(
+  device: GPUDevice,
+  picture: Picture,
+): Promise<BrushArt | null> {
+  const box = await drawnBoxOf(device, picture);
+  if (!box) return null;
+  const levels = await levelsOf(device, picture, box);
+  return {
+    bounds: box,
+    picture: canvasOfLevels(new ImageData(levels, box.width, box.height)),
+  };
 }
 
 /**
  * The layers a step's brushes draw, by id, as the step carries them: as
  * vectors when they are shapes and paths, else drawn alone and cut to
- * where they draw. Each found once a step.
+ * where they draw (rounded to 8 bits: a brush's art is drawn by the
+ * canvas). Each found once a step.
  */
 function brushArt(
+  device: GPUDevice,
   step: StepJob,
-  input: ImageBitmap,
-  sources: MaskSources,
-): RenderContext['art'] {
+  input: Picture,
+  sources: StepSources,
+): NonNullable<GpuContext['art']> {
   const found = new Map<string, Promise<BrushArt | null>>();
   const find = async (id: string): Promise<BrushArt | null> => {
     const vector = vectorArt(step.clips?.[id], input);
@@ -306,10 +426,9 @@ function brushArt(
     const drawn = await sources.clip(id);
     if (!drawn) return null;
     try {
-      const cut = cutToDrawn(drawn);
-      return cut ? { bounds: cut.box, picture: cut.canvas } : null;
+      return await cutArtOf(device, drawn);
     } finally {
-      drawn.close();
+      closePicture(device, drawn);
     }
   };
   return (id) => {
@@ -323,18 +442,17 @@ function brushArt(
 }
 
 /**
- * What a step's masks draw from: kept pixels by asset id, and what it clips
- * by, drawn alone on a clear picture the size of `size` (the picture the
- * step sees) at `scale`.
+ * What a step's layers read besides their input: what it clips by, drawn
+ * alone on a clear picture the size of `size` (the picture the step sees)
+ * at `scale`.
  */
-function maskSources(
-  size: ImageBitmap,
+function stepSources(
+  size: Picture,
   step: StepJob,
   work: Work,
   scale: number,
-): MaskSources {
+): StepSources {
   return {
-    asset: assetPixels,
     clip: async (id) => {
       const jobs = step.clips?.[id];
       if (!jobs?.length) return null;
@@ -342,7 +460,12 @@ function maskSources(
       if (!under) return drawOnClear(jobs, size, work, scale);
       // Its masks read the picture under it, not what this step sees.
       return reading([under], () =>
-        drawOnClear(jobs, under, { ...work, seen: undefined }, scale),
+        drawOnClear(
+          jobs,
+          pictureOf(under),
+          { ...work, seen: undefined },
+          scale,
+        ),
       );
     },
     seen: work.seen,
@@ -358,51 +481,52 @@ async function underClip(
   work: Work,
   step: StepJob,
   source: string,
-  size: ImageBitmap,
-): Promise<ImageBitmap | null> {
+  size: Picture,
+): Promise<Surface | null> {
   const { place } = work;
   if (!place) return null;
   const at = place.jobs.findIndex((job) => job.id === source);
   const own = place.jobs.findIndex((job) => job.id === step.id);
   if (at < 0 || at >= own) return null;
-  const { bitmap } = await place.under(at);
-  return bitmap.width === size.width && bitmap.height === size.height
-    ? bitmap
+  const { surface } = await place.under(at);
+  return surface.width === size.width && surface.height === size.height
+    ? surface
     : null;
 }
 
 /**
  * `jobs` drawn on a clear picture the size of `under`, the picture they lie
  * on, a board's steps together as `compose` draws them, starting from the
- * output `settings` given: new pixels the caller closes. Their own masks
+ * output `settings` given: a new picture the caller closes. Their own masks
  * that read a picture (a subject, a live area) read `under`, as they do in
  * the photo, not the clear one. What a clipping mask clips by, an SVG's
  * pictures, traced and baked layers are drawn this way.
  */
 export async function drawOnClear(
   jobs: StepJob[],
-  under: ImageBitmap,
+  under: Picture,
   work: Work,
   scale: number,
   settings: Settings = NO_SETTINGS,
-): Promise<ImageBitmap> {
-  const [blank] = createCanvas(under.width, under.height);
-  const clear: Node = { bitmap: blank.transferToImageBitmap(), settings };
+): Promise<Picture> {
+  const device = await gpuDevice();
+  const clear: Node = {
+    surface: surfaceOf(device, emptyPicture(device, under.width, under.height)),
+    settings,
+  };
   const alone: Work = { ...work, seen: work.seen ?? under };
   try {
-    const drawn = await reading([clear.bitmap], () =>
-      compose(clear, jobs, alone, scale),
-    );
-    if (drawn.bitmap !== clear.bitmap) clear.bitmap.close();
-    return drawn.bitmap;
+    const drawn = await compose(clear, jobs, alone, scale);
+    if (drawn.surface !== clear.surface) closeSurface(clear.surface);
+    return pictureOf(drawn.surface);
   } catch (error) {
-    clear.bitmap.close();
+    closeSurface(clear.surface);
     throw error;
   }
 }
 
 /** What a knockout board cuts through to (`computeBoard`). */
-export type Ground = { floor: ImageBitmap | null; bottom: ImageBitmap | null };
+export type Ground = { floor: Picture | null; bottom: Picture | null };
 
 const NO_GROUND: Ground = { floor: null, bottom: null };
 
@@ -442,11 +566,11 @@ export async function computePhotoBoard(
   work: Work,
   scale: number,
   under: (index: number) => Promise<Node>,
-) {
+): Promise<ComputedNode> {
   const floor = knocksOut(board) ? await under(floorOf(all)) : null;
-  return reading(floor ? [floor.bitmap] : [], () =>
+  return reading(floor ? [floor.surface] : [], () =>
     computeBoard(input, board, work, scale, 0, null, {
-      floor: floor?.bitmap ?? null,
+      floor: floor ? pictureOf(floor.surface) : null,
       bottom: null,
     }),
   );
@@ -458,14 +582,6 @@ export function boardStart(jobs: StepJob[], index: number): number {
   let start = index;
   while (start > 0 && jobs[start - 1].board === id) start--;
   return start;
-}
-
-/** `top` drawn over `bottom`, as new pixels; both stay open. */
-function stacked(bottom: ImageBitmap, top: ImageBitmap): ImageBitmap {
-  const [canvas, context] = createCanvas(bottom.width, bottom.height);
-  context.drawImage(bottom, 0, 0);
-  context.drawImage(top, 0, 0);
-  return canvas.transferToImageBitmap();
 }
 
 /**
@@ -485,18 +601,18 @@ export function boardAt(
 }
 
 /**
- * A board's steps `jobs`, from its first, drawn onto a see-through buffer
+ * A board's steps `jobs`, from its first, drawn onto a see-through picture
  * the size of `base`, styled (its shadows, glows, stroke and overlay drawn
- * from it, `render/style.ts`) and blended onto `base` with the board's
- * opacity, blend mode and mask (the first step's `board` layer). Effects on the board touch
- * only what is on it; on a board `from` below, the buffer starts as a copy
- * of `base`, so they change the picture under it. A board inside it (a
- * layer in a layer, `depth` + 1) draws the same way onto its buffer.
- * `around` is what shows under `base` when `base` is a board's buffer
- * (null when `base` is the whole picture). A knockout board cuts through
- * to `ground`: Deep to its `floor` (the photo under its layers), Shallow
- * to the `bottom` of the board it is in (clear when null). `base` must be
- * pinned, and so must the ground.
+ * from it, `gpu/style.ts`) and blended onto `base` with the board's
+ * opacity, blend mode and mask (the first step's `board` layer). Effects
+ * on the board touch only what is on it; on a board `from` below, the
+ * buffer starts as a copy of `base`, so they change the picture under it.
+ * A board inside it (a layer in a layer, `depth` + 1) draws the same way
+ * onto its buffer. `around` is what shows under `base` when `base` is a
+ * board's buffer (null when `base` is the whole picture). A knockout board
+ * cuts through to `ground`: Deep to its `floor` (the photo under its
+ * layers), Shallow to the `bottom` of the board it is in (clear when
+ * null). `base` must be pinned, and so must the ground.
  */
 export async function computeBoard(
   base: Node,
@@ -504,31 +620,42 @@ export async function computeBoard(
   work: Work,
   scale: number,
   depth = 0,
-  around: ImageBitmap | null = null,
+  around: Picture | null = null,
   ground: Ground = NO_GROUND,
-) {
+): Promise<ComputedNode> {
   const [first] = jobs;
   // The board's own step, unless a board inside it comes first.
   const owned = !boardAt(first, depth + 1);
   if (owned && !first.enabled) {
-    return { bitmap: base.bitmap, settings: base.settings, passthrough: true };
+    return {
+      surface: base.surface,
+      settings: base.settings,
+      passthrough: true,
+    };
   }
+  const device = await gpuDevice();
+  const basePicture = pictureOf(base.surface);
+  const { width, height } = basePicture;
   const below = boardAt(first, depth)?.boardFrom === 'below';
-  const [blank, context] = createCanvas(base.bitmap.width, base.bitmap.height);
-  if (below) context.drawImage(base.bitmap, 0, 0);
-  let buffer: Node = {
-    bitmap: blank.transferToImageBitmap(),
-    settings: base.settings,
-  };
+  const start = below
+    ? copyOfPicture(device, basePicture)
+    : emptyPicture(device, width, height);
   // Made again each run, the same pixels: strokes drawn over the last one
   // that read it are found again (`stroke-cache.ts`).
-  samePixels(buffer.bitmap, below ? pictureKey(base.bitmap) : 'clear');
+  samePixels(start, below ? pictureKey(basePicture) : 'clear');
+  let buffer: Node = {
+    surface: surfaceOf(device, start),
+    settings: base.settings,
+  };
   let error: string | undefined;
   // What shows under the board: a board that starts as a copy of what is
   // under it already shows it; one in a board sees through that board's
   // buffer to what is under it.
-  const seen = below || !around ? null : stacked(around, base.bitmap);
-  const under = below ? around : (seen ?? base.bitmap);
+  const seen =
+    below || !around
+      ? null
+      : blendPictures(device, around, basePicture, 100, 'source-over', true);
+  const under = below ? around : (seen ?? basePicture);
   // What a layer drawn alone sees (`drawOnClear`) stands for the clear
   // picture under it, so it is the board's own masks' alone: those on it
   // read the board's pixels, as they do in the photo.
@@ -547,28 +674,29 @@ export async function computeBoard(
         }
       }
       const input = buffer;
-      const computed = await reading([input.bitmap], () =>
-        inner
-          ? computeBoard(
-              input,
-              jobs.slice(i, end),
-              inside,
-              scale,
-              depth + 1,
-              under,
-              // A board starting as what is under it starts as `base`.
-              { floor: ground.floor, bottom: below ? base.bitmap : null },
-            )
-          : computeWith(input, job, inside, scale, under),
-      );
+      const computed = inner
+        ? await computeBoard(
+            input,
+            jobs.slice(i, end),
+            inside,
+            scale,
+            depth + 1,
+            under,
+            // A board starting as what is under it starts as `base`.
+            { floor: ground.floor, bottom: below ? basePicture : null },
+          )
+        : await computeWith(input, job, inside, scale, under);
       error ??= computed.error;
       // Buffers belong to this computation alone: no photo holds them.
-      if (computed.bitmap !== input.bitmap) input.bitmap.close();
-      buffer = { bitmap: computed.bitmap, settings: computed.settings };
+      if (computed.surface !== input.surface) closeSurface(input.surface);
+      buffer = { surface: computed.surface, settings: computed.settings };
       i = end;
     }
+  } catch (failed) {
+    closeSurface(buffer.surface);
+    throw failed;
   } finally {
-    if (seen && seen !== base.bitmap && seen !== around) seen.close();
+    if (seen) closePicture(device, seen);
   }
   const own = owned ? first.layers[0] : undefined;
   const spec = getLayerSpec('board');
@@ -576,117 +704,154 @@ export async function computeBoard(
     spec ? layerSchema(spec) : {},
     own?.kind === 'board' ? own.props : {},
   );
-  const refused = notOnCanvas(String(props.blend));
-  if (refused) {
-    // A mode only the GPU engine has: the board shows its error, not
-    // itself drawn as Normal (RT-135).
-    buffer.bitmap.close();
+  let drawn = pictureOf(buffer.surface);
+  // Every picture made here but the result, let go at the end.
+  const made = new Set<Picture>([drawn]);
+  const letGo = () => {
+    for (const each of made) closePicture(device, each);
+  };
+  const fail = (failed: unknown): ComputedNode => {
+    letGo();
     return {
-      bitmap: base.bitmap,
+      surface: base.surface,
       settings: base.settings,
       passthrough: true,
-      error: refused,
+      error: message(failed),
     };
-  }
+  };
   // Moved, scaled or bent as one picture (a smart object's transform):
   // the part of it its `source` names, into its box.
   const placement = props.placement as Placement;
   const source = props.source as Rect | undefined;
   if (placement && movesPicture(placement, source)) {
-    const placed = toBitmap(
-      drawPlaced(
-        source ? partOf(buffer.bitmap, source) : buffer.bitmap,
-        placement,
-        buffer.bitmap,
-      ),
-    );
-    buffer.bitmap.close();
-    buffer = { ...buffer, bitmap: placed };
+    const part = source ? partOfPicture(device, drawn, source) : drawn;
+    made.add(part);
+    drawn = placedPicture(device, part, placement, { width, height });
+    made.add(drawn);
   }
-  let mask: OffscreenCanvas | null;
+  let mask: Picture | null;
   try {
-    mask = await reading([buffer.bitmap], () =>
-      maskOf(props as unknown as MaskValues, base.bitmap, work.status, {
-        ...maskSources(
-          base.bitmap,
+    mask = await gpuMaskOf(
+      device,
+      props as unknown as MaskValues,
+      basePicture,
+      work.status,
+      {
+        ...stepSources(
+          basePicture,
           owned ? first : { ...first, clips: {} },
           work,
           scale,
         ),
-        own: buffer.bitmap,
+        asset: (id) => assetPicture(device, id),
+        own: drawn,
         self: first.id,
-      }),
+      },
     );
   } catch (failed) {
     // As a step whose mask fails: the board shows its error, not itself.
-    buffer.bitmap.close();
-    return {
-      bitmap: base.bitmap,
-      settings: base.settings,
-      passthrough: true,
-      error: message(failed),
-    };
+    return fail(failed);
   }
-  let drawn = buffer.bitmap;
-  let mixMask = mask;
-  if (mask && Number(props.maskDecontaminate) > 0) {
-    // Colors along the mask's soft edge from those fully inside.
-    const clean = decontaminated(drawn, mask, Number(props.maskDecontaminate));
-    drawn.close();
-    drawn = clean;
-  }
-  const style = layerStyle(props);
-  // As in Photoshop, the mask shapes what is on the layer and the style
-  // follows that shape.
-  if (style && mask) {
-    const inside = keepInside(drawn, mask);
-    drawn.close();
-    drawn = inside;
-    mixMask = null;
-  }
-  // A knockout layer: under where it draws (its Fill opacity aside), the
-  // layers below it are cut away to its ground.
-  const knockout = knockoutOf(props);
-  const backdrop = knockout
-    ? knockedOut(
-        base.bitmap,
-        knockout === 'deep' || depth === 0 ? ground.floor : ground.bottom,
+  try {
+    if (mask) made.add(mask);
+    let mixMask = mask;
+    if (mask && Number(props.maskDecontaminate) > 0) {
+      // Colors along the mask's soft edge from those fully inside.
+      drawn = decontaminatedPicture(
+        device,
         drawn,
-      )
-    : base.bitmap;
-  if (style) {
-    // A layer mixed normally: its effects' blends mix with what is under it.
-    drawn = styled(
-      drawn,
-      style,
-      String(props.blend) === 'source-over' ? backdrop : null,
-    );
+        mask,
+        Number(props.maskDecontaminate),
+      );
+      made.add(drawn);
+    }
+    const style = layerStyle(props);
+    // As in Photoshop, the mask shapes what is on the layer and the style
+    // follows that shape.
+    if (style && mask) {
+      drawn = keepInsidePicture(device, drawn, mask);
+      made.add(drawn);
+      mixMask = null;
+    }
+    // A knockout layer: under where it draws (its Fill opacity aside), the
+    // layers below it are cut away to its ground.
+    const knockout = knockoutOf(props);
+    const backdrop = knockout
+      ? knockedOutPicture(
+          device,
+          basePicture,
+          knockout === 'deep' || depth === 0 ? ground.floor : ground.bottom,
+          drawn,
+        )
+      : basePicture;
+    if (backdrop !== basePicture) made.add(backdrop);
+    if (style) {
+      // A layer mixed normally: its effects' blends mix with what is under it.
+      drawn = await styledPicture(
+        device,
+        drawn,
+        style,
+        String(props.blend) === 'source-over' ? backdrop : null,
+      );
+      made.add(drawn);
+    }
+    const blendIf = blendIfOf(props);
+    if (blendIf) {
+      mixMask = blendIfPicture(device, mixMask, drawn, basePicture, blendIf);
+      made.add(mixMask);
+    }
+    const place = { seed: dissolveSeed(own?.id ?? first.id), scale };
+    let picture: Picture;
+    if (backdrop !== basePicture) {
+      // Drawn on what is left, then faded into the picture as one.
+      const full = blendPictures(
+        device,
+        backdrop,
+        drawn,
+        100,
+        String(props.blend),
+        true,
+        null,
+        place,
+      );
+      made.add(full);
+      picture = mixedPictures(
+        device,
+        basePicture,
+        full,
+        Number(props.opacity),
+        mixMask,
+      );
+    } else {
+      picture = blendPictures(
+        device,
+        basePicture,
+        drawn,
+        Number(props.opacity),
+        String(props.blend),
+        true,
+        mixMask,
+        place,
+      );
+    }
+    made.delete(picture);
+    letGo();
+    return {
+      surface: surfaceOf(device, picture),
+      settings: buffer.settings,
+      passthrough: false,
+      error,
+    };
+  } catch (failed) {
+    return fail(failed);
   }
-  const blendIf = blendIfOf(props);
-  if (blendIf) mixMask = withBlendIf(mixMask, drawn, base.bitmap, blendIf);
-  if (backdrop !== base.bitmap) {
-    // Drawn on what is left, then faded into the picture as one.
-    const full = blendOver(backdrop, drawn, 100, String(props.blend), true);
-    backdrop.close();
-    const bitmap = mixedInto(base.bitmap, full, Number(props.opacity), mixMask);
-    return { bitmap, settings: buffer.settings, passthrough: false, error };
-  }
-  const bitmap = blendOver(
-    base.bitmap,
-    drawn,
-    Number(props.opacity),
-    String(props.blend),
-    true,
-    mixMask,
-  );
-  return { bitmap, settings: buffer.settings, passthrough: false, error };
 }
 
 /**
  * `jobs` drawn over `start` (at full size unless `scale` says less), a
  * board's steps together as a run draws them. `start` must be pinned; the
- * result is `start` itself when nothing changed it, otherwise new pixels
- * the caller closes.
+ * result is `start` itself when nothing changed it, otherwise a new
+ * surface the caller closes.
  */
 export async function compose(
   start: Node,
@@ -697,32 +862,47 @@ export async function compose(
   let node = start;
   // The picture under the layers: a knockout layer's ground.
   const floorAt = floorOf(jobs);
-  let floor = floorAt === 0 ? start.bitmap : null;
-  for (let i = 0; i < jobs.length; ) {
-    const job = jobs[i];
-    let end = i + 1;
-    if (job.board) {
-      while (end < jobs.length && jobs[end].board === job.board) end++;
+  let floor = floorAt === 0 ? start.surface : null;
+  try {
+    for (let i = 0; i < jobs.length; ) {
+      const job = jobs[i];
+      let end = i + 1;
+      if (job.board) {
+        while (end < jobs.length && jobs[end].board === job.board) end++;
+      }
+      const input = node;
+      const ground = { floor: floor ? pictureOf(floor) : null, bottom: null };
+      const computed = job.board
+        ? await computeBoard(
+            input,
+            jobs.slice(i, end),
+            work,
+            scale,
+            0,
+            null,
+            ground,
+          )
+        : await computeWith(input, job, work, scale);
+      if (
+        computed.surface !== input.surface &&
+        input.surface !== start.surface &&
+        input.surface !== floor
+      ) {
+        closeSurface(input.surface);
+      }
+      node = { surface: computed.surface, settings: computed.settings };
+      i = end;
+      if (i === floorAt) floor = node.surface;
     }
-    const input = node;
-    const ground = { floor, bottom: null };
-    const computed = await reading([input.bitmap], () =>
-      job.board
-        ? computeBoard(input, jobs.slice(i, end), work, scale, 0, null, ground)
-        : computeWith(input, job, work, scale),
-    );
-    if (
-      computed.bitmap !== input.bitmap &&
-      input.bitmap !== start.bitmap &&
-      input.bitmap !== floor
-    ) {
-      input.bitmap.close();
+  } catch (error) {
+    for (const made of new Set([node.surface, floor])) {
+      if (made && made !== start.surface) closeSurface(made);
     }
-    node = { bitmap: computed.bitmap, settings: computed.settings };
-    i = end;
-    if (i === floorAt) floor = node.bitmap;
+    throw error;
   }
-  if (floor && floor !== start.bitmap && floor !== node.bitmap) floor.close();
+  if (floor && floor !== start.surface && floor !== node.surface) {
+    closeSurface(floor);
+  }
   return node;
 }
 
@@ -752,23 +932,23 @@ async function restoreAt(
   entry: Entry,
   work: Work,
 ): Promise<Node> {
-  const bitmap = await unspill(entry.spill);
-  if (!bitmap) {
+  const surface = await unspill(entry.spill);
+  if (!surface) {
     forgetSpill(entry.spill);
     entry.spill = null;
     return computeAt(photo, index, step, chain, work);
   }
   if (photo.steps.get(step.id) === entry && !photo.dropped) {
-    entry.bitmap = bitmap;
+    entry.surface = surface;
     entry.used = tick();
     // It counts again: something else may go now.
     scheduleSweep();
   } else {
     // The step changed meanwhile: these pixels are this read's alone.
-    retire([bitmap]);
+    retire([surface]);
   }
   if (!work.live()) throw STALE;
-  return { bitmap, settings: entry.settings };
+  return { surface, settings: entry.settings };
 }
 
 async function computeAt(
@@ -791,45 +971,51 @@ async function computeAt(
     place: { jobs: photo.jobs, under },
     restoring: id ? new Set([...(work.restoring ?? []), id]) : work.restoring,
   };
-  return reading([input.bitmap], async () => {
+  return reading([input.surface], async () => {
     const computed = step.board
       ? await computePhotoBoard(input, board, photo.jobs, placed, 1, under)
       : await computeWith(input, step, placed, 1);
-    const bitmap = computed.bitmap;
+    const { surface } = computed;
     // Kept even if this run was replaced: the next run may reach the same
     // chain. Only pixels that belong to no step any more are thrown away.
     const belongs = () => photo.chains[index] === chain && !photo.dropped;
     const discard = () => {
-      if (bitmap !== input.bitmap) bitmap.close();
+      if (surface !== input.surface) closeSurface(surface);
       return STALE;
     };
     if (!belongs()) throw discard();
     const previous = photo.steps.get(step.id);
     const kept = previous?.chain === chain ? previous : null;
-    const report: StepReport = kept?.report ?? {
-      stepId: step.id,
-      chain,
-      width: bitmap.width,
-      height: bitmap.height,
-      thumb: await thumbnailOf(bitmap),
-      passthrough: computed.passthrough,
-      error: computed.error,
-    };
+    let report = kept?.report;
+    if (!report) {
+      const device = await gpuDevice();
+      report = {
+        stepId: step.id,
+        chain,
+        width: surface.width,
+        height: surface.height,
+        thumb: await reading([surface], () =>
+          thumbnailFileOf(device, pictureOf(surface)),
+        ),
+        passthrough: computed.passthrough,
+        error: computed.error,
+      };
+    }
     if (!belongs()) throw discard();
     const next: Entry = {
       chain,
-      bitmap,
+      surface,
       settings: computed.settings,
       report,
       used: tick(),
     };
-    if (previous?.bitmap) retire([previous.bitmap]);
+    if (previous?.surface) retire([previous.surface]);
     forgetSpill(previous?.spill);
     photo.steps.set(step.id, next);
     remember(photo, report);
     // Keep memory in check between the steps of a long run.
     scheduleSweep();
     if (!work.live()) throw STALE;
-    return { bitmap, settings: computed.settings };
+    return { surface, settings: computed.settings };
   });
 }
