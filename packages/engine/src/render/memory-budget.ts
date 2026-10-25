@@ -21,3 +21,14 @@ export function memoryBudgetOf(
       : MEMORY_PERCENT;
   return Math.floor((ram * share) / 100);
 }
+
+/** The budget the worker keeps to now (the client sets it from the machine's memory). */
+let current = 1024 * 1024 * 1024;
+
+/** Bytes the engine may keep now: what layers that hold many shots at once check against. */
+export const memoryBudget = () => current;
+
+/** Sets the budget (`cache.ts`'s `setMemoryBudget`, which also trims to it). */
+export function keepMemoryBudget(bytes: number) {
+  current = bytes;
+}
