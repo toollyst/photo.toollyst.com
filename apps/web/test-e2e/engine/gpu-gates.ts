@@ -249,3 +249,25 @@ export const DRAWN_OTHERWISE: Record<string, string> = {
   'shape freeform, 300 close points':
     'loses what lies between points about 9 px apart: a 256 grid cell is 1.8 px of the box, and the field read between cells is 134.6 levels off on 11 % of it',
 };
+
+/**
+ * The gpu-parity checks whose reference is the 8-bit engine as the 2D
+ * canvas draws it, by the part they are in: left out on a project whose
+ * canvas draws on the CPU (SwiftShader's, `canvas: 'cpu'`), as its goldens
+ * are, why. Chromium's CPU canvas lays on a part opacity, an edge and a
+ * dab by 8-bit arithmetic of its own, a level or two from what its GPU
+ * canvas gives. There the GPU engine is held to its exact formulas: every
+ * `gpu …` and `exact …` check stays (docs/high-bit-pipeline.md, G3 and
+ * G8). The 8-bit engine goes at P7.
+ */
+export const EIGHT_BIT_ON_CPU_CANVAS: Record<string, string> = {
+  blend:
+    'the CPU canvas lays a layer on at part opacity by its own 8-bit arithmetic: 1.1–2.1 levels from the GPU at 60 % (source-over, darken, multiply, lighten, overlay, hard light, difference, exclusion)',
+  drawing:
+    "the CPU canvas antialiases and lays on outlines, holes, underlines and dabs by its own 8-bit arithmetic: 1.1–1.5 levels from the GPU's floats over the same coverage",
+};
+
+/** Whether this project holds a gpu-parity part to the 8-bit engine its 2D canvas draws (`EIGHT_BIT_ON_CPU_CANVAS`). */
+export const heldToEightBit = (part: string) =>
+  test.info().project.metadata?.canvas !== 'cpu' ||
+  !Object.hasOwn(EIGHT_BIT_ON_CPU_CANVAS, part);
