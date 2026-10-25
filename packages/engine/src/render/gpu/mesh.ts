@@ -144,3 +144,75 @@ export function meshCorners(
   }
   return new Float32Array(out);
 }
+
+/** Floats per triangle in `cellRecords`: its own floats (a corner's past x, y and depth), padded. */
+export const RECORD_FLOATS = 24;
+
+/** How many floats of a corner are the triangle's own. */
+const OWN_FLOATS = CORNER_FLOATS - 3;
+
+/**
+ * The triangles of `meshCorners` as records a pixel reads one after
+ * another (`RECORD_FLOATS` each, in drawing order), each its own floats
+ * exactly as its corners carry them. One cell's triangles are drawn this
+ * way without a depth test: a pixel takes the first triangle it is in,
+ * as the depth test keeps the first drawn.
+ */
+export function cellRecords(corners: Float32Array): Float32Array {
+  const triangles = corners.length / (3 * CORNER_FLOATS);
+  const out = new Float32Array(triangles * RECORD_FLOATS);
+  for (let t = 0; t < triangles; t++) {
+    const own = t * 3 * CORNER_FLOATS + 3;
+    out.set(corners.subarray(own, own + OWN_FLOATS), t * RECORD_FLOATS);
+  }
+  return out;
+}
+
+/**
+ * The deepest half any triangle of `corners` reads (`resample.ts`'s
+ * shader reads a triangle's level and, past a whole level, the next):
+ * how far the halves must be built. 0 when nothing shrinks.
+ */
+export function deepestLevel(corners: Float32Array): number {
+  let deepest = 0;
+  for (let at = 3; at < corners.length; at += CORNER_FLOATS) {
+    deepest = Math.max(deepest, Math.ceil(corners[at]));
+  }
+  return deepest;
+}
+
+/**
+ * The convex hull of the corners (x, y in pixels) as the triangles of a
+ * fan, x and y each: every pixel a triangle of `corners` may fill,
+ * covered once.
+ */
+export function hullTriangles(corners: Float32Array): number[] {
+  const points: [number, number][] = [];
+  for (let at = 0; at < corners.length; at += CORNER_FLOATS) {
+    points.push([corners[at], corners[at + 1]]);
+  }
+  points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: number[], a: number[], b: number[]) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  // Andrew's monotone chain: the lower side, then the upper.
+  const side = (list: [number, number][]) => {
+    const kept: [number, number][] = [];
+    for (const p of list) {
+      while (
+        kept.length >= 2 &&
+        cross(kept[kept.length - 2], kept[kept.length - 1], p) <= 0
+      ) {
+        kept.pop();
+      }
+      kept.push(p);
+    }
+    kept.pop();
+    return kept;
+  };
+  const hull = [...side(points), ...side([...points].reverse())];
+  const out: number[] = [];
+  for (let i = 1; i + 1 < hull.length; i++) {
+    out.push(...hull[0], ...hull[i], ...hull[i + 1]);
+  }
+  return out;
+}
