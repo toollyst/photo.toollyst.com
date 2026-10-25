@@ -34,6 +34,14 @@ export type Photo = {
   id: string;
   name: string;
   source: ImageAsset;
+  /**
+   * Bits a sample of the file it opened from, when more than 8: a 16-bit
+   * PNG, TIFF or Photoshop file, a 32-bit float TIFF, an OpenEXR (16 for
+   * half floats). The 8-bit engine draws `source`, that file in 8 bits;
+   * the 32-bit engine reads the file again at these bits, and saves at
+   * them where the output asks for Auto (docs/high-bit-pipeline.md, P2).
+   */
+  sourceBits?: number;
   steps: Step[];
   groups: Record<string, StepGroup>;
   selection: Selection;

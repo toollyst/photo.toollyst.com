@@ -34,7 +34,12 @@ export {
   mp4Boxes,
   writeMp4,
 } from './codecs/mp4';
-export { pictureSize } from './codecs/picture-size';
+export {
+  type OpenedBytes,
+  type OpenedKind,
+  openedKindOf,
+} from './codecs/opened-file';
+export { pictureSize, pngBits } from './codecs/picture-size';
 export {
   type PsdChannel,
   type PsdPlanes,

@@ -64,3 +64,14 @@ export function pictureSize(bytes: Uint8Array): Size | null {
   }
   return null;
 }
+
+/**
+ * Bits a sample a PNG holds, from its header (16 for a 16-bit one, a
+ * palette's 8); null for other bytes. The browser decodes it at 8; the
+ * photo keeps what the file had (docs/high-bit-pipeline.md, P2).
+ */
+export function pngBits(bytes: Uint8Array): number | null {
+  const b = bytes;
+  if (b.length < 26 || b[0] !== 0x89 || text(b, 1, 3) !== 'PNG') return null;
+  return b[25] === 3 ? 8 : b[24];
+}

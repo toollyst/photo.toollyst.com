@@ -44,7 +44,8 @@ export type OutputDepth = 'auto' | 8 | 16 | 32;
 /**
  * Bits a sample the engine's pictures have now: the 8-bit engine's, until
  * the 32-bit one replaces it (docs/high-bit-pipeline.md, P7). Then Auto is
- * the bits of the file the photo came from.
+ * the bits of the file the photo came from, which the photo keeps from the
+ * day it opens (P2: the editor's `Photo.sourceBits`).
  */
 export const SOURCE_BITS = 8;
 

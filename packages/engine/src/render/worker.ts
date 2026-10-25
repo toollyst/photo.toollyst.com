@@ -12,9 +12,9 @@ import {
   filePorts,
   filesLost,
   inflateOnFiles,
+  openedFileBytes,
   pixelBytesOf,
   pixelFileOfBytes,
-  tiffBytesOf,
 } from './files';
 import { copyOf, frameOf } from './frames';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
@@ -227,10 +227,10 @@ scope.onmessage = ({ data }) => {
         (value) => [(value as Uint8Array).buffer],
       );
       break;
-    case 'decode-tiff':
+    case 'decode-picture':
       void reply(
         data.id,
-        () => tiffBytesOf(data.file),
+        () => openedFileBytes(data.file),
         (value) => [(value as { data: Uint8ClampedArray }).data.buffer],
       );
       break;

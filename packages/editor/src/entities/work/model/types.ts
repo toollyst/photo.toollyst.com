@@ -74,6 +74,12 @@ export type WorkRecord = {
   info: PhotoInfo;
   /** What its file says about itself (camera, date, place), read once; null when unread. */
   file: FileMetadata | null;
+  /**
+   * Bits a sample of the file it opened from, when more than 8
+   * (`Photo.sourceBits`): a canvas made again (a layered Photoshop file's)
+   * keeps them; a file read again says its own.
+   */
+  bits?: number;
 };
 
 /** The layout of a work's record this version writes, and the only one it reads. */

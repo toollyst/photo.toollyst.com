@@ -73,6 +73,7 @@ const projectPhoto = (photo: Photo): ProjectPhoto => ({
     blob: photo.source.blob,
     width: photo.source.width,
     height: photo.source.height,
+    ...(photo.sourceBits ? { bits: photo.sourceBits } : {}),
   },
   document: photo,
   info: photo.info,
@@ -158,10 +159,17 @@ export async function openProject(
   // Each photo opens under an id of its own; the layers read them by it.
   const opened: [string, ProjectPhoto, Photo][] = [];
   for (const [id, other] of Object.entries(project.photos ?? {})) {
-    const made = await createPhoto(other.source.blob, other.name);
+    const made = await createPhoto(other.source.blob, other.name, undefined, {
+      bits: other.source.bits,
+    });
     opened.push([id, other, made.photo]);
   }
-  const { photo } = await createPhoto(project.source.blob, project.name);
+  const { photo } = await createPhoto(
+    project.source.blob,
+    project.name,
+    undefined,
+    { bits: project.source.bits },
+  );
   const to: Record<string, string> = Object.fromEntries(
     opened.map(([id, , made]) => [id, made.id]),
   );

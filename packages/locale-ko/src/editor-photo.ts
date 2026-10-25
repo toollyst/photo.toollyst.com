@@ -55,8 +55,8 @@ export const editorPhoto: Messages = {
   'It is not a .cube file.': '.cube 파일이 아닙니다.',
   '1 file skipped': '파일 1개를 건너뛰었습니다',
   '{count} files skipped': '파일 {count}개를 건너뛰었습니다',
-  'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG, PSD, PDF, video or audio files.':
-    'JPEG, PNG, WebP, AVIF, HEIC, TIFF, 카메라 RAW, SVG, PSD, PDF, 비디오, 오디오 파일을 여세요.',
+  'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, OpenEXR, camera RAW, SVG, PSD, PDF, video or audio files.':
+    'JPEG, PNG, WebP, AVIF, HEIC, TIFF, OpenEXR, 카메라 RAW, SVG, PSD, PDF, 비디오, 오디오 파일을 여세요.',
   '{device} can’t play this video. Try an MP4 or WebM file.':
     '{device}는 이 비디오를 재생할 수 없습니다. MP4나 WebM 파일로 해 보세요.',
   Audio: '오디오',

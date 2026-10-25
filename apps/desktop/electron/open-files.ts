@@ -32,6 +32,7 @@ const TYPES: Record<string, string> = {
   '.heif': 'image/heif',
   '.tif': 'image/tiff',
   '.tiff': 'image/tiff',
+  '.exr': 'image/x-exr',
   '.3fr': 'image/x-raw',
   '.arw': 'image/x-raw',
   '.cr2': 'image/x-raw',

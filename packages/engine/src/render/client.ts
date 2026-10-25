@@ -1,3 +1,4 @@
+import type { OpenedBytes } from '../codecs/opened-file';
 import type { Size } from '../core/types';
 import type { FileWorkerMessage } from '../file-worker/protocol';
 import { readLocalFontsWith } from '../layers/text/fonts';
@@ -739,12 +740,15 @@ export const renderEngine = {
   },
 
   /**
-   * A TIFF the person opens, its first picture's straight RGBA bytes (8
-   * bits a sample), read by the render worker with its Deflate pieces
-   * inflated by the file workers: nothing of it on the window.
+   * A picture file the person opens that the browser can't decode (TIFF,
+   * OpenEXR, a Photoshop file's own picture), read by the render worker at
+   * its own depth into the working space, its Deflate pieces inflated by
+   * the file workers: nothing of it on the window. Until the 32-bit engine
+   * (docs/high-bit-pipeline.md, P7) it comes as straight RGBA bytes, with
+   * the bits a sample the file had.
    */
-  decodeTiff: (file: Blob) =>
-    ask<PixelBytes>((id) => ({ type: 'decode-tiff', id, file })),
+  decodePicture: (file: Blob) =>
+    ask<OpenedBytes>((id) => ({ type: 'decode-picture', id, file })),
 
   /**
    * Traces a picture (what shows, or a layer alone) into vector shapes: the

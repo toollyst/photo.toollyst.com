@@ -1,4 +1,4 @@
-import type * as Engine from '@photo/engine';
+import { openedBytesOf } from '@photo/engine/testing';
 import { vi } from 'vitest';
 
 /*
@@ -14,8 +14,8 @@ const Compression = globalThis.CompressionStream;
 const through = async (blob: Blob, stream: GenericTransformStream) =>
   new Response(blob.stream().pipeThrough(stream)).blob();
 
-/** What `renderEngine` asks the file workers, with `engine`'s own codecs. */
-export const fileWorkers = (engine: typeof Engine) => ({
+/** What `renderEngine` asks the file workers, with the engine's own codecs. */
+export const fileWorkers = () => ({
   async inflate(file: Blob, options: { raw?: boolean; most?: number } = {}) {
     const inflated = await through(
       file,
@@ -32,8 +32,8 @@ export const fileWorkers = (engine: typeof Engine) => ({
     );
     return new Uint8Array(await blob.arrayBuffer());
   },
-  async decodeTiff(file: Blob) {
-    return engine.decodeTiff(
+  async decodePicture(file: Blob) {
+    return openedBytesOf(
       new Uint8Array(await file.arrayBuffer()),
       async (piece) =>
         new Uint8Array(

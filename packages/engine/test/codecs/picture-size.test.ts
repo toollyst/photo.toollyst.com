@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pictureSize } from '../../src';
+import { pictureSize, pngBits } from '../../src';
 
 const bytes = (...parts: (number[] | string)[]) =>
   new Uint8Array(
@@ -79,5 +79,33 @@ describe('pictureSize', () => {
 
   it('knows nothing of other bytes', () => {
     expect(pictureSize(bytes('hello, world, this is text'))).toBeNull();
+  });
+});
+
+describe('pngBits', () => {
+  const header = (depth: number, type: number) =>
+    bytes([0x89], 'PNG\r\n\x1a\n', [0, 0, 0, 13], 'IHDR', [
+      0,
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      4,
+      depth,
+      type,
+      0,
+      0,
+      0,
+    ]);
+
+  it('reads the bits a sample from a PNG’s header, a palette’s as 8', () => {
+    expect(pngBits(header(16, 2))).toBe(16);
+    expect(pngBits(header(16, 6))).toBe(16);
+    expect(pngBits(header(8, 6))).toBe(8);
+    expect(pngBits(header(4, 3))).toBe(8);
+    expect(pngBits(header(1, 0))).toBe(1);
+    expect(pngBits(bytes('hello, world, this is text'))).toBeNull();
   });
 });

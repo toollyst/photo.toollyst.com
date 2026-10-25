@@ -127,6 +127,9 @@ export function readWorkRecord(raw: unknown): WorkRecord | null {
     edited: raw.edited === true,
     info: readInfo(raw.info),
     file: readFileFacts(raw.file),
+    ...(isNumber(raw.bits) && raw.bits > 8 && raw.bits <= 32
+      ? { bits: raw.bits }
+      : {}),
   };
 }
 

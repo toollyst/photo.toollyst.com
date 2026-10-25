@@ -18,6 +18,7 @@ import { PERSON_LANDMARKS } from '../src/selection/people';
 export { encodeExr } from '../src/codecs/exr';
 export { decodeExr } from '../src/codecs/exr-read';
 export type { FloatPicture } from '../src/codecs/float-picture';
+export { openedBytesOf } from '../src/codecs/opened-file';
 export { decodePngFloat } from '../src/codecs/png-float';
 export { encodePsd } from '../src/codecs/psd-file';
 export { readPsdComposite } from '../src/codecs/psd-float';

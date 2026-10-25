@@ -24,6 +24,8 @@ export async function duplicatePhoto(photoId: string): Promise<string> {
   const { photo: copy } = await createPhoto(
     photo.source.blob,
     copyName(photo.name),
+    undefined,
+    { bits: photo.sourceBits },
   );
   const copied = copySteps(photo, photo.name);
   store.addPhotos(

@@ -8,7 +8,7 @@ import {
   floatTiffLayout,
   rgbaBytesOf,
 } from '../codecs/float-tiff';
-import { decodeTiff } from '../codecs/tiff';
+import { type OpenedBytes, openedBytesOf } from '../codecs/opened-file';
 import type { FilePortRequest } from '../file-worker/protocol';
 import { GivenPorts } from './given-ports';
 import type { PixelBytes, WorkerMessage } from './protocol';
@@ -170,11 +170,14 @@ export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 /**
- * The first picture of a TIFF the person opens, 8 bits a sample, its
- * Deflate strips or tiles each inflated by a file worker, as many at once
- * as the workers take: none here, none on the window.
+ * A picture file the person opens that the platform can't decode (TIFF,
+ * OpenEXR, a Photoshop file's own picture), read at its own depth and
+ * brought to the working space, as the 8-bit engine's bytes with the bits
+ * a sample the file had (`codecs/opened-file.ts`). Its Deflate pieces are
+ * each inflated by a file worker, as many at once as the workers take:
+ * none here, none on the window.
  */
-export async function tiffBytesOf(file: Blob): Promise<PixelBytes> {
+export async function openedFileBytes(file: Blob): Promise<OpenedBytes> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   // A piece is a stretch of the file: a slice of the file goes, not a copy.
   const inflate = (piece: Uint8Array, most?: number) =>
@@ -184,8 +187,7 @@ export async function tiffBytesOf(file: Blob): Promise<PixelBytes> {
         : new Blob([piece as BlobPart]),
       most,
     );
-  const { width, height, data } = await decodeTiff(bytes, inflate);
-  return { width, height, data: data as Uint8ClampedArray<ArrayBuffer> };
+  return openedBytesOf(bytes, inflate);
 }
 
 /**

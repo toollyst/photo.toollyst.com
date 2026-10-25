@@ -354,7 +354,7 @@ export type WorkerRequest =
    * file workers, and replies with its first picture's straight RGBA bytes
    * (`PixelBytes`, handed over), 8 bits a sample.
    */
-  | { type: 'decode-tiff'; id: number; file: Blob }
+  | { type: 'decode-picture'; id: number; file: Blob }
   /** The answer to `model-port`: the layers' port to the model worker. */
   | { type: 'model-port'; port: MessagePort }
   /** The model worker stopped: what was asked of it fails. */
