@@ -116,6 +116,7 @@ export {
   bakePlan,
   canBake,
   documentAssets,
+  libraryAssets,
   stepAssets,
 } from './bake';
 export { bitsRender } from './bits-render';
@@ -877,7 +878,10 @@ export {
 export { SAME_BY, type SameBy, sameAs } from './same';
 export {
   LIBRARY_KINDS,
+  type LibraryEntry,
+  type LibraryFiles,
   type LibraryKind,
+  libraryEntries,
   libraryPart,
   readLibrary,
   removeFromLibrary,
