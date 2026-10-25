@@ -70,7 +70,7 @@ type Sources = {
 
 type Props = Record<string, unknown>;
 type Exact = (props: Props, from: Sources) => Float32Array;
-type Under = 'clean' | 'soft' | 'noisy';
+export type Under = 'clean' | 'soft' | 'noisy';
 
 type Case = {
   /** The photo, or a cut-out of it (a layer's own pixels). */
@@ -330,7 +330,7 @@ const COMPOSITES: Record<string, { exact: Exact; cases: Case[] }> = {
 const BRIGHT = ['apply-image', 'match', 'harmonize'];
 
 /** The bench's photo cut to a soft ellipse: what a layer holds. */
-function subjectOf(width: number, height: number): ImageBitmap {
+export function subjectOf(width: number, height: number): ImageBitmap {
   const [canvas, context] = createCanvas(width, height);
   context.drawImage(pictureOf(width, height), 0, 0);
   context.globalCompositeOperation = 'destination-in';
@@ -352,7 +352,11 @@ function subjectOf(width: number, height: number): ImageBitmap {
  * The other photo at `width` × `height`, as a layer's background: as it
  * is, blurred (σ 3 px) or with white noise (σ 8 levels).
  */
-function backgroundOf(width: number, height: number, kind: Under): ImageBitmap {
+export function backgroundOf(
+  width: number,
+  height: number,
+  kind: Under,
+): ImageBitmap {
   const [canvas, context] = createCanvas(width, height);
   context.drawImage(otherPhotoOf(width, height), 0, 0, width, height);
   if (kind === 'clean') return canvas.transferToImageBitmap();
@@ -377,7 +381,7 @@ function backgroundOf(width: number, height: number, kind: Under): ImageBitmap {
 }
 
 /** The step of just this layer on `input` as the 8-bit engine computes it, as bytes. */
-async function eightBit(
+export async function eightBit(
   kind: string,
   props: Props,
   input: ImageBitmap,
@@ -420,7 +424,10 @@ async function levelsOf(device: GPUDevice, picture: Picture): Promise<Levels> {
  * is see-through (a premultiplied bitmap holds a straight color there
  * only to the byte the canvas gives back).
  */
-function pictureOfBytes(device: GPUDevice, bitmap: ImageBitmap): Picture {
+export function pictureOfBytes(
+  device: GPUDevice,
+  bitmap: ImageBitmap,
+): Picture {
   const bytes = bytesOf(bitmap);
   const floats = new Float32Array(bytes.length);
   for (let i = 0; i < bytes.length; i++) floats[i] = bytes[i] / 255;

@@ -38,6 +38,7 @@ const OLD_IS_WRONG: Record<string, string> = {
   adjust: 'clips each channel to a byte before saturation and vibrance',
   'apply-image': "stretches another photo by the canvas's own smoothing",
   blur: 'blurs a shrunk copy for large sizes, rounds each pass, straight alpha',
+  clone: 'rounds what it copies and paints to bytes at each canvas, 1.4 levels',
   collage: "scales each photo by the canvas's own smoothing, not bicubic",
   'content-aware-scale':
     "stretches the carved picture by the canvas's smoothing",
@@ -49,9 +50,11 @@ const OLD_IS_WRONG: Record<string, string> = {
   grain: 'enlarges its noise by the canvas, not bilinear between grains',
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
   harmonize: 'clips the matched colors to bytes before its sliders',
+  heal: 'clips the healed patch to bytes before painting it through the brush',
   hue: "clips a saturation pushed past HSL's 1 to bytes",
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
   match: "counts colors on a copy the canvas's smoothing samples",
+  patch: 'heals clipped to bytes, feathers by the 8-bit blur, fills on bytes',
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
   'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
   presence: 'rounds and clips the dehazed picture before texture and clarity',
@@ -531,6 +534,38 @@ test('the GPU engine puts one picture with another as floats allow (G2, G3)', as
       expect.soft(value, what).toBeLessThanOrEqual(0.001);
     } else if (what.startsWith('exact bright ')) {
       expect.soft(value, what).toBeLessThanOrEqual(255 / 4096);
+    }
+  }
+});
+
+test('the GPU engine retouches with real strokes and areas (G3)', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('retouch', 512, 384),
+  );
+  // The clone stamp, the healing brush and Patch, shifted, along a plane,
+  // through the Clone Source transform, spot healing, strokes taken back,
+  // a cut-out sampling what is under it, moved and copied areas. Each is
+  // held to its strokes worked out in floats in `exact-layers`; the 8-bit
+  // results are only reported (`OLD_IS_WRONG`), never NaN, and every case
+  // changes the picture.
+  console.log(JSON.stringify(apart));
+  for (const kind of ['clone', 'heal', 'patch']) {
+    expect(
+      Object.keys(apart).filter((key) =>
+        new RegExp(`^8-bit ${kind} \\d+$`).test(key),
+      ).length,
+      kind,
+    ).toBeGreaterThan(2);
+  }
+  for (const [what, value] of Object.entries(apart)) {
+    if (what.startsWith('changed ')) {
+      expect.soft(value, what).toBeGreaterThan(0);
+    } else {
+      expect.soft(Number.isNaN(value), what).toBe(false);
     }
   }
 });

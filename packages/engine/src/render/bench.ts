@@ -70,6 +70,7 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
+import { exactRetouches, parityRetouch } from './bench-retouch';
 import { blendOver } from './blend';
 import { blurCanvas } from './blur';
 import { createCanvas } from './canvas';
@@ -827,6 +828,8 @@ const COMPOSITE_LAYERS = {
 };
 const parityComposites = (width: number, height: number) =>
   parityComposite(width, height, COMPOSITE_LAYERS);
+const parityRetouches = (width: number, height: number) =>
+  parityRetouch(width, height, COMPOSITE_LAYERS);
 
 /** `benchProps` with `given` over them, as the layer reads them. */
 function propsWith(kind: string, given: Record<string, unknown>) {
@@ -848,8 +851,9 @@ function propsWith(kind: string, given: Record<string, unknown>) {
  * `displace n`, the move by the map the GPU made): at the bench's 257 % a
  * level of the map moves a pixel 2.6 px, so a float's rounding in the map
  * is a level at a hard edge of the picture, and the map is held on its
- * own instead. The layers that put one picture with another are measured
- * by `bench-composite.ts` (`exactComposites`).
+ * own instead. The layers that put one picture with another and the
+ * retouching layers that copy are measured by `bench-composite.ts` and
+ * `bench-retouch.ts` (`exactComposites`, `exactRetouches`).
  */
 async function exactLayers(
   width: number,
@@ -1010,6 +1014,8 @@ async function exactLayers(
   }
   // The layers that put one picture with another, over what is under them.
   Object.assign(out, await exactComposites(width, height, COMPOSITE_LAYERS));
+  // And the retouching layers that copy, with real strokes and areas.
+  Object.assign(out, await exactRetouches(width, height, COMPOSITE_LAYERS));
   return out;
 }
 
@@ -1602,6 +1608,7 @@ const PARTS: Record<
   decontaminate: parityDecontaminate,
   'color-view': parityColorView,
   composite: parityComposites,
+  retouch: parityRetouches,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */
