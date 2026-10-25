@@ -1,13 +1,14 @@
 import type { Page } from '@playwright/test';
 import {
   expect,
+  photo,
   stubCutoutModel,
   stubDenoiseModel,
   stubEraseModel,
   stubUpscaleModel,
   test,
 } from '../fixtures';
-import { start } from './agent';
+import { openImage, start } from './agent';
 
 /*
  * G3 (docs/high-bit-pipeline.md): every layer the GPU engine computes gives
@@ -56,6 +57,8 @@ const OLD_IS_WRONG: Record<string, string> = {
     "rounds the model's grid to bytes and stretches it by the canvas's smoothing; blurs the shadow by a shrunk copy",
   denoise:
     'rounds each tile to bytes, then their overlaps again, up to 2 levels',
+  decontaminate:
+    'rounds its mask to bytes: a pixel at the edge’s last half level is recolored fully or not at all by that rounding',
   displace:
     'rounds and clips its smoothed, stretched map to bytes; a level moves 2.6 px',
   duotone: 'floors luma that lands just under a whole level',
@@ -94,11 +97,15 @@ const OLD_IS_WRONG: Record<string, string> = {
  * hole, the upscaler copies each pixel, the denoiser takes a 5×5 mean.
  * Both engines run the same one, so what is round the model is compared.
  */
-async function standInModels(page: Page) {
+async function startWithModels(page: Page) {
   await stubCutoutModel(page);
   await stubEraseModel(page);
   await stubUpscaleModel(page);
   await stubDenoiseModel(page);
+  await start(page);
+  // The window hands the model worker its kept models once a photo is
+  // open, as a model layer always has one.
+  await openImage(page, photo('models.png', 64, 64));
 }
 
 type Hook = {
@@ -119,8 +126,7 @@ test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
   // Each layer twice: at full size and as a preview, the model layers
   // over their stand-ins.
   test.setTimeout(360_000);
-  await standInModels(page);
-  await start(page);
+  await startWithModels(page);
   const results = await page.evaluate(async () => {
     const hook = (window as unknown as Hook).__photoE2E;
     const out: Record<string, Parity> = {};
@@ -218,8 +224,7 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
   // Each case twice: at full size and as a preview, the model layers over
   // their stand-ins.
   test.setTimeout(360_000);
-  await standInModels(page);
-  await start(page);
+  await startWithModels(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('exact-layers', 768, 512),
   );
@@ -848,8 +853,7 @@ test('the GPU engine runs the model layers round the same models (G2, G3)', asyn
   page,
 }) => {
   test.setTimeout(240_000);
-  await standInModels(page);
-  await start(page);
+  await startWithModels(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('models', 512, 384),
   );
