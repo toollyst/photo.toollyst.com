@@ -16,6 +16,7 @@ import {
   SCREEN_SCALE_SETS,
   screenRuns,
   watermarkBox,
+  withKeptLogo,
 } from '../src';
 
 const settings = (value: unknown) => normalizeExportSettings(value);
@@ -278,6 +279,65 @@ describe('export settings', () => {
       values: { photos: ['logo'] },
     });
     expect(settings({ watermark: { text: '  ' } }).watermark).toBeNull();
+  });
+
+  it('keeps a picture watermark as a logo kept with the settings, drawn from its file', () => {
+    const open = settings({
+      watermark: { picture: 'logo-photo', size: 20, anchor: 'top-right' },
+    });
+    const logo = { id: 'a1b2c3', width: 400, height: 200 };
+    const kept = withKeptLogo(open, logo);
+    // No photo id left to dangle once that photo is closed.
+    expect(kept.watermark).toMatchObject({ picture: null, text: null, logo });
+    expect(kept.watermark?.size).toBe(20);
+    // Read back as kept, it is the same.
+    expect(normalizeExportSettings(JSON.parse(JSON.stringify(kept)))).toEqual(
+      kept,
+    );
+    // Its own shape, whatever the caller says of a picture's.
+    if (!kept.watermark) throw new Error('no watermark');
+    const steps = exportSteps(kept, WIDE, { pictureAspect: 5 });
+    expect(steps[0]).toEqual({
+      toolId: 'layer:bitmap',
+      values: {
+        asset: 'a1b2c3',
+        placement: watermarkBox(kept.watermark, WIDE, 2),
+        opacity: kept.watermark.opacity,
+      },
+    });
+    // Settings without a picture are as they were.
+    expect(withKeptLogo(DEFAULT_EXPORT, logo)).toBe(DEFAULT_EXPORT);
+  });
+
+  it('a watermark is one of words, an open photo or a kept logo', () => {
+    const logo = { id: 'kept', width: 2, height: 1 };
+    const base = settings({ watermark: { logo, size: 30 } });
+    expect(base.watermark).toMatchObject({ logo, text: null, picture: null });
+    // A change of opacity keeps the logo.
+    expect(
+      normalizeExportSettings({ watermark: { opacity: 40 } }, base).watermark,
+    ).toMatchObject({ logo, opacity: 40, size: 30 });
+    // An open photo in its place takes it off.
+    expect(
+      normalizeExportSettings({ watermark: { picture: 'p' } }, base).watermark,
+    ).toMatchObject({ logo: null, picture: 'p' });
+    // Words, the logo said to be none.
+    expect(
+      normalizeExportSettings(
+        { watermark: { text: '© Ana', logo: null } },
+        base,
+      ).watermark,
+    ).toMatchObject({ logo: null, picture: null, text: '© Ana' });
+    // Not a logo: none.
+    for (const bad of [
+      { id: '../x', width: 2, height: 1 },
+      { id: 'x', width: 0, height: 1 },
+      'x',
+    ]) {
+      expect(settings({ watermark: { logo: bad, text: '' } }).watermark).toBe(
+        null,
+      );
+    }
   });
 
   it('names files from the template, safe for any system', () => {

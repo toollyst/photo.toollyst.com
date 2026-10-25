@@ -3,20 +3,47 @@ import {
   EXPORT_PRESETS,
   type ExportPreset,
   type ExportSettings,
+  type KeptLogo,
   normalizeExportSettings,
+  withKeptLogo,
 } from '@photo/doc';
 
-import { settings } from '../../../shared/platform';
+import {
+  addAsset,
+  assetBlob,
+  outputOf,
+  renderSteps,
+  usePhotoStore,
+} from '../../../entities/photo';
+import { files, settings } from '../../../shared/platform';
 
 /*
  * Export presets, as Lightroom's: the ones the app comes with, then the
  * person's own, kept on this device by name; and the settings of the last
  * export, for Export with Previous. A device that keeps nothing still has
  * the built-in ones.
+ *
+ * A picture watermark names an open photo; kept settings name the logo
+ * itself, kept with them, as Lightroom keeps a watermark's file, so a
+ * preset still marks photos once that photo is closed:
+ *   toollyst:export-presets          (settings) the person's presets, by
+ *                                    name: what listing reads
+ *   toollyst:export-last             (settings) the last export's
+ *   export-presets/logos/<sha-256>   (file store) a logo they name, as a
+ *                                    PNG, under its bytes' hash: one file
+ *                                    however many name it
+ * A logo is written before the settings that name it, so they only name
+ * it once it is there; a logo nothing names any more is let go.
  */
 
 const PRESETS = 'toollyst:export-presets';
 const LAST = 'toollyst:export-last';
+// Not `library/`: that is the works' and goes with them when Recent is
+// turned off.
+const logoPath = (id: string) => `export-presets/logos/${id}`;
+
+const reason = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
 function ownPresets(): ExportPreset[] {
   try {
@@ -34,6 +61,120 @@ function ownPresets(): ExportPreset[] {
     );
   } catch {
     return [];
+  }
+}
+
+/** The last export's settings as kept; null when none are. */
+function keptLast(): ExportSettings | null {
+  try {
+    const kept = settings().get(LAST);
+    return kept ? normalizeExportSettings(JSON.parse(kept)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The logos these settings name. */
+const logosOf = (kept: readonly (ExportSettings | null)[]) =>
+  new Set(kept.flatMap((each) => each?.watermark?.logo?.id ?? []));
+
+/** One change of what is kept at a time, each on the one before it. */
+let queue: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const run = queue.then(work, work);
+  queue = run.catch(() => {});
+  return run;
+}
+
+async function sha256(blob: Blob) {
+  const hash = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+  return [...new Uint8Array(hash)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/**
+ * An open photo's finished picture as a logo to keep: a PNG (made from
+ * its file when that is another kind) under its bytes' hash, its size.
+ */
+async function logoOfPhoto(photoId: string) {
+  const store = usePhotoStore.getState();
+  if (!store.photos[photoId]) {
+    throw new Error('The watermark’s picture is not open.');
+  }
+  await store.computePhoto(photoId);
+  const { photos, results } = usePhotoStore.getState();
+  const output = outputOf(photos[photoId], results[photoId]);
+  const blob =
+    output.blob.type === 'image/png'
+      ? output.blob
+      : await renderSteps(`logo:${photoId}`, output.blob, [
+          {
+            toolId: 'layer:encode',
+            values: { mode: 'quality', format: 'image/png' },
+          },
+        ]);
+  const logo: KeptLogo = {
+    id: await sha256(blob),
+    width: output.width,
+    height: output.height,
+  };
+  return { logo, blob };
+}
+
+/** A logo to write: its id and file. */
+type Fresh = { id: string; blob: Blob } | null;
+
+/**
+ * Settings as they are kept: a picture watermark as its logo, with the
+ * logo's file when it isn't kept yet. Throws, saying why, when the
+ * picture isn't open or the settings name a logo that isn't kept.
+ */
+async function keepable(
+  value: ExportSettings,
+  kept: ReadonlySet<string>,
+): Promise<{ settings: ExportSettings; fresh: Fresh }> {
+  const mark = value.watermark;
+  if (mark?.picture) {
+    const { logo, blob } = await logoOfPhoto(mark.picture);
+    return {
+      settings: withKeptLogo(value, logo),
+      fresh: kept.has(logo.id) ? null : { id: logo.id, blob },
+    };
+  }
+  if (mark?.logo && !kept.has(mark.logo.id)) {
+    throw new Error('the watermark’s logo isn’t kept on this device.');
+  }
+  return { settings: value, fresh: null };
+}
+
+/**
+ * Writes a fresh logo, then the settings that name it (`write`); when
+ * either fails, takes the logo back off and throws. Then lets go of the
+ * logos `before` named that `after` doesn't.
+ */
+async function commit(
+  fresh: Fresh,
+  write: () => void,
+  before: ReadonlySet<string>,
+  after: ReadonlySet<string>,
+) {
+  try {
+    if (fresh) await files().write(logoPath(fresh.id), fresh.blob);
+    write();
+  } catch (error) {
+    if (fresh) {
+      await files()
+        .remove(logoPath(fresh.id))
+        .catch(() => {});
+    }
+    throw error;
+  }
+  for (const id of before) {
+    if (!after.has(id))
+      await files()
+        .remove(logoPath(id))
+        .catch(() => {});
   }
 }
 
@@ -55,10 +196,14 @@ export function exportPreset(name: string): ExportPreset | null {
 
 /**
  * Keeps settings as a preset of the person's, in place of one of theirs
- * with the same name. False when the name is a built-in one's or empty,
- * or the device keeps nothing.
+ * with the same name, a picture watermark's logo kept with it. False when
+ * the name is a built-in one's or empty. Throws, saying why, when it
+ * can't keep it all, and keeps the presets as they were.
  */
-export function saveExportPreset(name: string, value: ExportSettings): boolean {
+export async function saveExportPreset(
+  name: string,
+  value: ExportSettings,
+): Promise<boolean> {
   // As long as given (RT-139; was cut at 60).
   const clean = name.trim();
   const key = clean.toLowerCase();
@@ -68,49 +213,94 @@ export function saveExportPreset(name: string, value: ExportSettings): boolean {
   ) {
     return false;
   }
-  const kept = ownPresets().filter(
-    (preset) => preset.name.toLowerCase() !== key,
-  );
-  try {
-    settings().set(
-      PRESETS,
-      JSON.stringify([...kept, { name: clean, settings: value }]),
-    );
+  return inTurn(async () => {
+    const presets = ownPresets();
+    const last = keptLast();
+    const before = logosOf([...presets.map((each) => each.settings), last]);
+    try {
+      const made = await keepable(value, before);
+      const next = [
+        ...presets.filter((preset) => preset.name.toLowerCase() !== key),
+        { name: clean, settings: made.settings },
+      ];
+      await commit(
+        made.fresh,
+        () => settings().set(PRESETS, JSON.stringify(next)),
+        before,
+        logosOf([...next.map((each) => each.settings), last]),
+      );
+    } catch (error) {
+      throw new Error(`Couldn’t save the preset: ${reason(error)}`);
+    }
     return true;
-  } catch {
-    return false;
-  }
+  });
 }
 
-/** Forgets a preset of the person's; false when there is none by that name. */
-export function removeExportPreset(name: string): boolean {
+/**
+ * Forgets a preset of the person's, and its logo when nothing else names
+ * it; false when there is none by that name. Throws, saying why, when the
+ * device can't change them.
+ */
+export function removeExportPreset(name: string): Promise<boolean> {
   const key = name.trim().toLowerCase();
-  const kept = ownPresets();
-  const left = kept.filter((preset) => preset.name.toLowerCase() !== key);
-  if (left.length === kept.length) return false;
-  try {
-    settings().set(PRESETS, JSON.stringify(left));
+  return inTurn(async () => {
+    const presets = ownPresets();
+    const last = keptLast();
+    const left = presets.filter((preset) => preset.name.toLowerCase() !== key);
+    if (left.length === presets.length) return false;
+    try {
+      await commit(
+        null,
+        () => settings().set(PRESETS, JSON.stringify(left)),
+        logosOf([...presets.map((each) => each.settings), last]),
+        logosOf([...left.map((each) => each.settings), last]),
+      );
+    } catch (error) {
+      throw new Error(`Couldn’t change the presets: ${reason(error)}`);
+    }
     return true;
-  } catch {
-    return false;
-  }
+  });
 }
 
 /** The settings of the last export on this device, or the defaults. */
 export function lastExportSettings(): ExportSettings {
-  try {
-    const kept = settings().get(LAST);
-    return kept ? normalizeExportSettings(JSON.parse(kept)) : DEFAULT_EXPORT;
-  } catch {
-    return DEFAULT_EXPORT;
-  }
+  return keptLast() ?? DEFAULT_EXPORT;
 }
 
-/** Remembers settings as the last export's. */
-export function rememberExportSettings(value: ExportSettings) {
-  try {
-    settings().set(LAST, JSON.stringify(value));
-  } catch {
-    // A device that keeps nothing exports with the defaults next time.
+/**
+ * Remembers settings as the last export's, a picture watermark's logo
+ * kept with them. When they can't be kept whole, the last export's stay
+ * as they were.
+ */
+export function rememberExportSettings(value: ExportSettings): Promise<void> {
+  return inTurn(async () => {
+    const presets = ownPresets().map((each) => each.settings);
+    const before = logosOf([...presets, keptLast()]);
+    try {
+      const made = await keepable(value, before);
+      await commit(
+        made.fresh,
+        () => settings().set(LAST, JSON.stringify(made.settings)),
+        before,
+        logosOf([...presets, made.settings]),
+      );
+    } catch {
+      // A device that keeps nothing exports with the defaults next time.
+    }
+  });
+}
+
+/**
+ * Hands a kept logo to the render as an asset under its id, for an
+ * export's watermark to draw. Throws when it isn't kept any more.
+ */
+export async function bringKeptLogo(logo: KeptLogo) {
+  if (assetBlob(logo.id)) return;
+  const file = await files()
+    .read(logoPath(logo.id))
+    .catch(() => null);
+  if (!file) {
+    throw new Error('The watermark’s logo isn’t kept on this device any more.');
   }
+  addAsset(new Blob([file], { type: 'image/png' }), logo.id);
 }

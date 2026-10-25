@@ -28,8 +28,8 @@ registerPlatform({ settings } as unknown as Platform);
 const long = `A ${'very '.repeat(60)}long name`;
 
 describe('names as long as given', () => {
-  it('an export preset keeps its whole name, read back', () => {
-    expect(saveExportPreset(long, DEFAULT_EXPORT)).toBe(true);
+  it('an export preset keeps its whole name, read back', async () => {
+    expect(await saveExportPreset(long, DEFAULT_EXPORT)).toBe(true);
     expect(exportPreset(long)?.name).toBe(long);
   });
 

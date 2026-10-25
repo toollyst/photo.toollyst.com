@@ -194,6 +194,99 @@ describe('export with settings', () => {
     expect(missing.result.isError).toBe(true);
   });
 
+  test('a preset keeps its picture watermark’s logo: it marks photos once that photo is closed', async () => {
+    const window = createMemoryWindow(['a.jpg', 'logo.png']);
+    const { call, attempt } = await connectAgent(window, 'auto');
+    const mark = {
+      text: null,
+      picture: 'logo.png',
+      color: null,
+      opacity: 60,
+      size: 20,
+      anchor: null,
+      inset: null,
+    };
+    const saved = await call('export_presets', {
+      action: 'save',
+      name: 'Signed',
+      from: null,
+      settings: { ...NONE, watermark: mark },
+    });
+    const signed = saved.data.presets.find(
+      (preset: { name: string }) => preset.name === 'Signed',
+    );
+    // The logo, not the photo's id, is what the preset names.
+    expect(signed.settings.watermark).toMatchObject({
+      picture: null,
+      text: null,
+      opacity: 60,
+      size: 20,
+      logo: { id: 'logo-logo-png', width: 1600, height: 1200 },
+    });
+
+    await call('close_photo', { photoId: 'logo.png' });
+    await call('export_photos', {
+      photoIds: ['a.jpg'],
+      preset: 'Signed',
+      settings: null,
+      save: null,
+    });
+    expect(window.exportedWith[0].settings.watermark?.logo?.id).toBe(
+      'logo-logo-png',
+    );
+    // Changed on the way, it keeps the logo; words in its place take it off.
+    await call('export_photos', {
+      photoIds: ['a.jpg'],
+      preset: 'Signed',
+      settings: {
+        ...NONE,
+        watermark: { ...mark, picture: null, opacity: 30 },
+      },
+      save: null,
+    });
+    expect(window.exportedWith[1].settings.watermark).toMatchObject({
+      opacity: 30,
+      logo: { id: 'logo-logo-png' },
+    });
+    await call('export_photos', {
+      photoIds: ['a.jpg'],
+      preset: 'Signed',
+      settings: {
+        ...NONE,
+        watermark: { ...mark, picture: null, text: '© Ana' },
+      },
+      save: null,
+    });
+    expect(window.exportedWith[2].settings.watermark).toMatchObject({
+      text: '© Ana',
+      logo: null,
+      picture: null,
+    });
+
+    // A closed photo can't be kept; a full disk says why; the presets stay.
+    const closed = await attempt('export_presets', {
+      action: 'save',
+      name: 'Other',
+      from: null,
+      settings: { ...NONE, watermark: mark },
+    });
+    expect(closed.result.isError).toBe(true);
+    expect(closed.text).toContain('The watermark’s picture is not open.');
+    window.exportPresetsFailing = 'The disk is full.';
+    const full = await attempt('export_presets', {
+      action: 'save',
+      name: 'Signed',
+      from: 'For email',
+      settings: null,
+    });
+    expect(full.result.isError).toBe(true);
+    expect(full.text).toContain('Couldn’t save the preset: The disk is full.');
+    expect(window.presets.map((preset) => preset.name)).toEqual(['Signed']);
+    expect(window.presets[0].settings.watermark?.logo?.id).toBe(
+      'logo-logo-png',
+    );
+  });
+
   test('keeps settings as a preset, and forgets it', async () => {
     const window = createMemoryWindow(['a.jpg']);
     const { call, attempt } = await connectAgent(window, 'propose');

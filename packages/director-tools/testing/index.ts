@@ -61,6 +61,7 @@ import {
   slideshowLength,
   slideshowSlides,
   type WebGallerySettings,
+  withKeptLogo,
 } from '@photo/doc';
 import type {
   AreaJob,
@@ -268,6 +269,10 @@ export type MemoryWindow = DocumentDeps &
     }[];
     /** The person's export presets. */
     presets: ExportPreset[];
+    /** The logos kept with them, by id: the photo each was made from. */
+    exportLogos: Map<string, string>;
+    /** Why keeping export presets fails, as a full disk; null when it doesn't. */
+    exportPresetsFailing: string | null;
     /** The library kept on the device. */
     library: DocumentLibrary;
     /** The files its styles name, by asset id (and a font's name). */
@@ -413,6 +418,8 @@ export function createMemoryWindow(
     booksWith: [],
     galleriesWith: [],
     presets: [],
+    exportLogos: new Map(),
+    exportPresetsFailing: null,
     library: {},
     libraryFiles: new Map(),
     developPresets_: [],
@@ -1210,6 +1217,16 @@ export function createMemoryWindow(
       };
     },
     async exportPhotos(_context, photoIds, settings, save) {
+      // A picture watermark draws an open photo; a kept logo its file.
+      const mark = settings.watermark;
+      if (mark?.picture && !open.includes(mark.picture)) {
+        throw new Error('The watermark’s picture is not open.');
+      }
+      if (mark?.logo && !window.exportLogos.has(mark.logo.id)) {
+        throw new Error(
+          'The watermark’s logo isn’t kept on this device any more.',
+        );
+      }
       window.exportedWith.push({ photoIds, settings, save });
       const files = photoIds.map((photoId, index) => {
         // Each photo its size as opened, sized as Export sizes it.
@@ -1321,15 +1338,32 @@ export function createMemoryWindow(
       ...EXPORT_PRESETS.map((preset) => ({ ...preset, builtIn: true })),
       ...window.presets.map((preset) => ({ ...preset, builtIn: false })),
     ],
-    saveExportPreset(name, settings) {
+    async saveExportPreset(name, settings) {
       if (EXPORT_PRESETS.some((preset) => preset.name === name)) return false;
+      const failed = (why: string) =>
+        new Error(`Couldn’t save the preset: ${why}`);
+      // A picture watermark's logo kept with the preset, as the window keeps it.
+      const picture = settings.watermark?.picture;
+      if (picture && !open.includes(picture)) {
+        throw failed('The watermark’s picture is not open.');
+      }
+      if (window.exportPresetsFailing) {
+        throw failed(window.exportPresetsFailing);
+      }
+      const { width = 1600, height = 1200 } =
+        (picture && canvases.get(picture)) || {};
+      const id = `logo-${picture?.replace(/\W/g, '-')}`;
+      const kept = picture
+        ? withKeptLogo(settings, { id, width, height })
+        : settings;
+      if (picture) window.exportLogos.set(id, picture);
       window.presets = [
         ...window.presets.filter((preset) => preset.name !== name),
-        { name, settings },
+        { name, settings: kept },
       ];
       return true;
     },
-    removeExportPreset(name) {
+    async removeExportPreset(name) {
       const before = window.presets.length;
       window.presets = window.presets.filter((preset) => preset.name !== name);
       return window.presets.length < before;

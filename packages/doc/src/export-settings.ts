@@ -14,7 +14,8 @@ import type { FileMetadata, PhotoInfo } from './library';
  * limit, its color space and bit depth), its size (a box, the long or short edge, megapixels, a share; in
  * pixels, inches or centimetres at a resolution), output sharpening for
  * screen or paper, which of what the person wrote goes in the file, a
- * watermark (text, or another open photo such as a logo), and how the
+ * watermark (text, another open photo such as a logo, or a logo kept on
+ * the device with the settings), and how the
  * files are named; and Illustrator's Export for Screens, each photo and
  * each of its artboards at several scales, each its own format and name
  * suffix. They become the engine's layers run on a photo's
@@ -67,18 +68,30 @@ export type ExportMetadata = 'none' | 'copyright' | 'all';
 
 export type Anchor = (typeof ANCHOR_OPTIONS)[number]['value'];
 
+/**
+ * A logo kept on the device with settings that are kept (a preset, the
+ * last export's), as Lightroom keeps a watermark's file: its file's id
+ * and its shape, so it is drawn whether or not the photo it came from is
+ * open.
+ */
+export type KeptLogo = { id: string; width: number; height: number };
+
 export type Watermark = {
-  /** Text, or `picture`: an open photo (a logo) placed as it is. */
+  /**
+   * Text, or `picture`: an open photo (a logo) placed as it is, or `logo`:
+   * one kept with the settings. One of the three.
+   */
   text: string | null;
   picture: string | null;
+  logo: KeptLogo | null;
   font: string;
   color: string;
   shadow: boolean;
   /** 0–100. */
   opacity: number;
   /**
-   * Text: its height, as a share of the shorter side (1–40). A picture:
-   * its width, as a share of the photo's (1–100).
+   * Text: its height, as a share of the shorter side (1–40). A picture
+   * or logo: its width, as a share of the photo's (1–100).
    */
   size: number;
   anchor: Anchor;
@@ -161,6 +174,7 @@ export type ExportSettings = {
 export const DEFAULT_WATERMARK: Watermark = {
   text: '©',
   picture: null,
+  logo: null,
   font: 'sans',
   color: '#ffffff',
   shadow: true,
@@ -323,27 +337,53 @@ function sizeOf(value: unknown, base: ExportSize): ExportSize {
   };
 }
 
+const LOGO_ID = /^[\w-]{1,128}$/;
+
+/** A kept logo as given; null when it isn't one. */
+function keptLogoOf(value: unknown): KeptLogo | null {
+  if (!isObject(value)) return null;
+  const { id, width, height } = value;
+  const size = (each: unknown) =>
+    typeof each === 'number' && Number.isFinite(each) && each > 0;
+  return typeof id === 'string' &&
+    LOGO_ID.test(id) &&
+    size(width) &&
+    size(height)
+    ? { id, width: width as number, height: height as number }
+    : null;
+}
+
 function watermarkOf(value: unknown, base: Watermark | null): Watermark | null {
   if (value === null) return null;
   if (!isObject(value)) return base;
   const from = base ?? DEFAULT_WATERMARK;
-  const picture = text(value.picture, from.picture, 200) || null;
+  // Given as null, taken off; not given, as before.
+  const picture =
+    'picture' in value ? text(value.picture, null, 200) || null : from.picture;
+  // An open photo given in its place takes the kept logo's.
+  const logo = picture
+    ? null
+    : 'logo' in value
+      ? keptLogoOf(value.logo)
+      : (from.logo ?? null);
   // Its words and font whole (RT-139; were cut at 120 and 80 letters).
   const words =
     (typeof value.text === 'string' ? value.text : from.text)?.trim() || null;
-  if (!picture && !words) return null;
+  if (!picture && !logo && !words) return null;
   return {
-    text: picture ? null : words,
+    text: picture || logo ? null : words,
     picture,
+    logo,
     font: (typeof value.font === 'string' && value.font) || from.font,
     color: text(value.color, from.color, 32) || from.color,
     shadow: typeof value.shadow === 'boolean' ? value.shadow : from.shadow,
     opacity: num(value.opacity, from.opacity, 0, 100),
     // A picture as wide as the photo at most (past it nothing more shows);
     // words any height, from 0.001% (RT-139; was 1–40).
-    size: picture
-      ? num(value.size, from.size, 1, 100)
-      : num(value.size, from.size, 0.001, Number.POSITIVE_INFINITY),
+    size:
+      picture || logo
+        ? num(value.size, from.size, 1, 100)
+        : num(value.size, from.size, 0.001, Number.POSITIVE_INFINITY),
     anchor: oneOf(ANCHORS, value.anchor, from.anchor),
     inset: num(value.inset, from.inset, 0, 25),
   };
@@ -592,6 +632,20 @@ export function exportColorSpace(
 /** A layer run on the finished picture: its tool and the values that differ. */
 export type ExportStep = { toolId: string; values: FormValues };
 
+/**
+ * Settings to keep (a preset, the last export's) with their picture
+ * watermark, an open photo, as that logo kept on the device: what a
+ * preset holds instead of a photo that may be closed.
+ */
+export function withKeptLogo(
+  settings: ExportSettings,
+  logo: KeptLogo,
+): ExportSettings {
+  const mark = settings.watermark;
+  if (!mark?.picture) return settings;
+  return { ...settings, watermark: { ...mark, picture: null, logo } };
+}
+
 /** Where a picture watermark goes: its box on the exported picture, 0–1. */
 export function watermarkBox(
   mark: Watermark,
@@ -628,7 +682,9 @@ export function anchorCell(anchor: Anchor): [number, number] {
  * The layers that make a photo's export from its finished picture, in the
  * order the engine runs them: the size, output sharpening, the watermark,
  * then the file. `own` is the file the photo's layers chose (for format
- * `keep`); `pictureAspect` is a picture watermark's width over height.
+ * `keep`); `pictureAspect` is a picture watermark's width over height (a
+ * kept logo's is its own). A kept logo is drawn from the render's asset
+ * by its id: the caller hands its file over first.
  */
 export function exportSteps(
   settings: ExportSettings,
@@ -655,7 +711,17 @@ export function exportSteps(
   const sharpen = sharpening(settings);
   if (sharpen) steps.push({ toolId: 'layer:sharpen', values: sharpen });
   const mark = settings.watermark;
-  if (mark?.picture) {
+  if (mark?.logo) {
+    // The kept file, the render's asset by its id: its own shape.
+    steps.push({
+      toolId: 'layer:bitmap',
+      values: {
+        asset: mark.logo.id,
+        placement: watermarkBox(mark, out, mark.logo.width / mark.logo.height),
+        opacity: mark.opacity,
+      },
+    });
+  } else if (mark?.picture) {
     steps.push({
       toolId: 'layer:image',
       values: {
