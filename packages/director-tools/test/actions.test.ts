@@ -102,6 +102,36 @@ describe('actions for agents', () => {
     expect(wrong.result.isError).toBe(true);
   });
 
+  test('says why an action could not be kept, and the recording goes on to stop again (RT-156)', async () => {
+    const window = createMemoryWindow(['a.jpg']);
+    const { call, attempt } = await connectAgent(window, 'auto');
+    await call('actions', {
+      ...ACTIONS,
+      photoId: 'a.jpg',
+      action: 'record',
+      name: 'Warm',
+    });
+    await call('add_layer', { ...ADD, toolId: 'layer:levels', values: null });
+    window.actionsFailing = 'The disk is full.';
+    const stopped = await attempt('actions', { ...ACTIONS, action: 'stop' });
+    expect(stopped.result.isError).toBe(true);
+    expect(stopped.text).toBe(
+      'Couldn’t save the action: The disk is full. The recording goes on: "stop" again keeps it.',
+    );
+    const late = await attempt('actions', {
+      ...ACTIONS,
+      photoId: 'a.jpg',
+      action: 'from_history',
+      count: 1,
+      name: 'Late',
+    });
+    expect(late.text).toBe('Couldn’t save the action: The disk is full.');
+
+    window.actionsFailing = null;
+    const kept = await call('actions', { ...ACTIONS, action: 'stop' });
+    expect(kept.data).toMatchObject({ name: 'Warm', commands: [{}] });
+  });
+
   test('proposing plays as a proposal; works in Recent take permission to make changes', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg']);
     const auto = await connectAgent(window, 'auto');
