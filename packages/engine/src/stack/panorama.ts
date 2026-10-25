@@ -331,6 +331,15 @@ export function panoramaBounds(plan: PanoramaPlan) {
   return { minX, minY, maxX, maxY };
 }
 
+/** The size `stitch` makes the panorama at `scale`, before any crop. */
+export function stitchSize(plan: PanoramaPlan, scale = 1) {
+  const { minX, minY, maxX, maxY } = panoramaBounds(plan);
+  return {
+    width: Math.max(1, Math.ceil((maxX - minX) * scale - 1e-6)),
+    height: Math.max(1, Math.ceil((maxY - minY) * scale - 1e-6)),
+  };
+}
+
 /** From the panorama back to the photo, as one function per photo. */
 function backward(plan: PanoramaPlan, placed: Placed) {
   const inverse = invertH(placed.h);
@@ -426,9 +435,8 @@ export function stitch<T extends StitchPixels>(
   plan: PanoramaPlan,
   { scale = 1, blend = true, crop = false } = {},
 ): T {
-  const { minX, minY, maxX, maxY } = panoramaBounds(plan);
-  const fullWidth = Math.max(1, Math.ceil((maxX - minX) * scale - 1e-6));
-  const fullHeight = Math.max(1, Math.ceil((maxY - minY) * scale - 1e-6));
+  const { minX, minY } = panoramaBounds(plan);
+  const { width: fullWidth, height: fullHeight } = stitchSize(plan, scale);
   const maps = plan.placed.map((placed) => backward(plan, placed));
   // Output pixel to panorama point.
   const toPanorama = (x: number, y: number): [number, number] => [

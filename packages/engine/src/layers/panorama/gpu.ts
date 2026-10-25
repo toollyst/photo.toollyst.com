@@ -1,19 +1,17 @@
-import { fitScale } from '../../render/canvas';
-import {
-  closePicture,
-  floatsOf,
-  type Picture,
-  pictureOfLevels,
-} from '../../render/gpu/picture';
-import type { GpuRenderer } from '../../render/gpu/renderer';
-import { sizedPicture } from '../../render/gpu/resample-filter';
+import { passesSide, tileBoxes } from '../../core/picture-tiles';
+import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
+import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
+import { sizedParts, sizedPicture } from '../../render/gpu/resample-filter';
+import { type TiledPicture, tiledOfLevels } from '../../render/gpu/tiles';
+import { memoryBudget } from '../../render/memory-budget';
 import type { LevelPixels } from '../../retouch/pixels';
+import type { PropsOf } from '../../schema';
 import { boundaryWarp, cropToFilled } from '../../stack/boundary-warp';
+import { panoramaWork } from '../../stack/budget';
 import { fillEdges } from '../../stack/fill-edges';
 import {
   grayOf,
   type PanoramaLayout,
-  panoramaBounds,
   planPanorama,
   scalePlan,
   stitch,
@@ -28,31 +26,90 @@ import type { panorama } from './spec';
  * with its seams blended and exposures evened out, its edge warped or
  * filled, on the CPU (`stack/panorama.ts`: a solver over every shot at
  * once), in unrounded levels, light past white kept.
+ *
+ * Made at its own size, never shrunk to a canvas or a texture (the 8-bit
+ * layer shrinks it to the canvas's 16384 px; high-bit-pipeline.md §3): a
+ * shot sized past one texture is sized in tiles, and the panorama comes
+ * out as tiles that each fit (`panoramaTiles`). What it holds meanwhile is
+ * checked against the engine's memory budget first, and past it the layer
+ * says so (`stack/budget.ts`).
  */
 
-/** `picture` at `width` × `height` as levels (0–255, unrounded). */
+type Props = PropsOf<typeof panorama.props>;
+
+/**
+ * `picture` at `width` × `height` as levels (0–255, unrounded): sized in
+ * tiles of at most `side` when that size passes it.
+ */
 async function levelsAt(
   device: GPUDevice,
   picture: Picture,
   width: number,
   height: number,
+  side: number,
 ): Promise<LevelPixels> {
-  const sized = sizedPicture(device, picture, width, height);
-  const data = await floatsOf(device, sized);
-  if (sized !== picture) closePicture(device, sized);
+  let data: Float32Array;
+  if (
+    (picture.width === width && picture.height === height) ||
+    !passesSide(width, height, side)
+  ) {
+    const sized = sizedPicture(device, picture, width, height);
+    data = await floatsOf(device, sized);
+    if (sized !== picture) closePicture(device, sized);
+  } else {
+    const all = new Float32Array(width * height * 4);
+    await sizedParts(
+      device,
+      picture,
+      width,
+      height,
+      tileBoxes(width, height, side),
+      async (part, box) => {
+        const floats = await floatsOf(device, part);
+        for (let y = 0; y < box.height; y++) {
+          all.set(
+            floats.subarray(y * box.width * 4, (y + 1) * box.width * 4),
+            ((box.y + y) * width + box.x) * 4,
+          );
+        }
+      },
+    );
+    data = all;
+  }
   for (let i = 0; i < data.length; i++) data[i] *= 255;
   return { data, width, height };
 }
 
-export const gpuPanorama: GpuRenderer<typeof panorama.props> = async (
-  input,
-  props,
-  { device, photo, scale, status },
-) => {
+/**
+ * The panorama at its own size as tiles of at most `side` px a side (the
+ * GPU's own side unless less is asked for); the input itself (one tile)
+ * when there is no other shot. With `one`, a panorama past one tile is an
+ * error before any tile is made.
+ */
+export async function panoramaTiles(
+  input: Picture,
+  props: Props,
+  { device, photo, status }: GpuContext,
+  { side: asked, one = false }: { side?: number; one?: boolean } = {},
+): Promise<TiledPicture> {
+  const side = Math.min(
+    device.limits.maxTextureDimension2D,
+    asked ?? Number.POSITIVE_INFINITY,
+  );
+  const whole = (picture: Picture): TiledPicture => ({
+    width: picture.width,
+    height: picture.height,
+    tiles: [
+      {
+        box: { x: 0, y: 0, width: picture.width, height: picture.height },
+        picture,
+      },
+    ],
+  });
   const others = props.photos
     .map((id) => photo(id))
     .filter((shot): shot is Picture => shot !== null);
-  if (!others.length) return input;
+  if (!others.length) return whole(input);
   // Every shot at this photo's height: the same camera's shots stay one scale.
   const shots = [input, ...others].map((shot) => ({
     shot,
@@ -71,6 +128,7 @@ export const gpuPanorama: GpuRenderer<typeof panorama.props> = async (
           shot,
           Math.max(8, Math.round(width * small)),
           Math.max(8, Math.round(height * small)),
+          side,
         ),
       ),
     );
@@ -81,18 +139,30 @@ export const gpuPanorama: GpuRenderer<typeof panorama.props> = async (
       'These photos don’t overlap enough to stitch. Pick shots that share about a third of the scene.',
     );
   }
-  status('Stitching…');
   const full = scalePlan(plan, 1 / small);
-  const { minX, minY, maxX, maxY } = panoramaBounds(full);
-  // As the 8-bit layer, the full-size panorama fits a canvas; the preview shrinks alike.
-  const fit = fitScale((maxX - minX) / scale, (maxY - minY) / scale);
   const warp = props.boundaryWarp / 100;
+  // Its own size, never shrunk; past the memory budget, said so before
+  // any shot is read at full size.
+  const size = panoramaWork(full, memoryBudget(), {
+    warp: warp > 0,
+    fill: props.fillEdges,
+  });
+  const notOne = (width: number, height: number) =>
+    one && passesSide(width, height, side)
+      ? new Error(
+          `This panorama is ${width} × ${height} px, over the ${side} px a side the GPU engine holds in one picture yet.`,
+        )
+      : null;
+  // Uncropped, it comes out at that size: said before it is made.
+  const cropped = props.crop && !props.fillEdges;
+  const early = cropped ? null : notOne(size.width, size.height);
+  if (early) throw early;
+  status('Stitching…');
   const photos = [];
   for (const { shot, width, height } of shots) {
-    photos.push(await levelsAt(device, shot, width, height));
+    photos.push(await levelsAt(device, shot, width, height, side));
   }
   let out = stitch(photos, full, {
-    scale: fit,
     blend: props.blend,
     crop: props.crop && !warp && !props.fillEdges,
   });
@@ -104,5 +174,19 @@ export const gpuPanorama: GpuRenderer<typeof panorama.props> = async (
     status('Filling the edges…');
     out = fillEdges(out);
   } else if (props.crop && warp) out = cropToFilled(out);
-  return pictureOfLevels(device, out);
-};
+  const late = notOne(out.width, out.height);
+  if (late) throw late;
+  return tiledOfLevels(device, out, side);
+}
+
+/**
+ * The layer as one picture, as the GPU engine's steps hand pictures on
+ * until they are tiled too (G11): a panorama past the GPU's side is said
+ * so, never shrunk.
+ */
+export const gpuPanorama: GpuRenderer<typeof panorama.props> = async (
+  input,
+  props,
+  context,
+) =>
+  (await panoramaTiles(input, props, context, { one: true })).tiles[0].picture;
