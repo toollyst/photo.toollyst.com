@@ -54,12 +54,16 @@ export type OutputDepth = 'auto' | 8 | 16 | 32;
  */
 export const SOURCE_BITS = 8;
 
+/** A Photoshop file's type: 8, 16 or 32 bits a channel (its layers kept). */
+export const PSD = 'image/vnd.adobe.photoshop';
+
 /**
  * The most bits a sample a file of `type` holds: a 16-bit PNG (not
- * PNG-8), a 32-bit float TIFF or OpenEXR; every other file 8.
+ * PNG-8), a 32-bit float TIFF, OpenEXR or Photoshop file; every other
+ * file 8.
  */
 export function mostBitsOf(type: string, png8 = false): 8 | 16 | 32 {
-  if (type === 'image/tiff' || type === EXR) return 32;
+  if (type === 'image/tiff' || type === EXR || type === PSD) return 32;
   return type === 'image/png' && !png8 ? 16 : 8;
 }
 
@@ -112,7 +116,7 @@ export const encode = defineLayer({
     }),
     depth: prop.select<OutputDepth>({
       label: 'Bit depth',
-      hint: 'Bits a color sample. Auto keeps the original’s. PNG holds 8 or 16, TIFF 8, 16 or 32 (floating point, nothing cut), OpenEXR 16 or 32 (floating point), other formats 8.',
+      hint: 'Bits a color sample. Auto keeps the original’s. PNG holds 8 or 16, TIFF 8, 16 or 32 (floating point, nothing cut), OpenEXR 16 or 32 (floating point), the Photoshop file Export saves 8, 16 or 32 (its layers kept), other formats 8.',
       default: 'auto',
       options: [
         { value: 'auto', label: 'Auto' },

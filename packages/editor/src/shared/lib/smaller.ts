@@ -102,3 +102,10 @@ export const canvasSmaller = (asked: Size, made: Size) =>
       askedHeight: asked.height,
     }),
   );
+
+const SIXTEEN_BIT_CUT = msg(
+  'A 16-bit file holds 0–1 a sample, so light brighter than white and colors outside sRGB are cut to its edge. 32 bits keep them.',
+);
+
+/** A 16-bit file of a picture with values past 0–1, which it cuts. */
+export const sixteenBitCut = (): Smaller => both((t) => t(SIXTEEN_BIT_CUT));

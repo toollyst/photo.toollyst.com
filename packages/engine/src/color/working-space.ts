@@ -9,6 +9,7 @@ import {
 } from './icc';
 import { readIcc } from './icc-file';
 import { RGB_SPACES, SRGB_CURVE as SRGB_TONE } from './profiles';
+import { colorProgram } from './program';
 import { bakeRgb, readBaked } from './transform';
 
 /*
@@ -211,6 +212,26 @@ function convert(data: Float32Array, { curves, matrix }: Shaper) {
     out[i + 3] = data[i + 3];
   }
   return out;
+}
+
+/**
+ * An RGB profile made of tables (one `toWorkingSpace` reads through a 65³
+ * grid of results) as the steps the GPU engine takes for each pixel
+ * (`colorProgram`): its own curves, matrix and color table read as
+ * `colorProfile` reads them, then the PCS into the working space
+ * unclipped. Null for a profile `toWorkingSpace` converts exactly
+ * already (matrix-and-curve RGB, gray) or one of other colors.
+ */
+export function workingSpaceProgram(
+  spec: ProfileSpec,
+  intent: Intent = 'relative',
+): Float32Array | null {
+  if (spec.model !== 'rgb' || shaperOf(spec)) return null;
+  const profile = colorProfile(spec);
+  return colorProgram(3, (steps) => {
+    steps.toPcs(profile, intent);
+    steps.toWorkingSpace();
+  });
 }
 
 /** A table profile's colors into extended sRGB: its tables baked once over RGB (or gray), then read per pixel. */

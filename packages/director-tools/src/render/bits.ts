@@ -14,8 +14,8 @@ export const FILE_BITS = (
   typeof option.value === 'number' ? [option.value] : [],
 ) as [FileBits, ...FileBits[]];
 
-/** The finished image's bits, as export and save_file take them. */
+/** The finished image's bits (or a Photoshop file's), as export and save_file take them. */
 export const Bits = z
   .literal(FILE_BITS)
   .optional()
-  .describe('Bits a sample; TIFF when its format holds fewer.');
+  .describe('Bits a sample (psd too); else TIFF when its format holds fewer.');

@@ -13,6 +13,7 @@ import {
   hclOf,
   hueColor,
   readPsdComposite,
+  readPsdLayers,
   rgbOfHcl,
 } from '@photo/engine/testing';
 import { deepPng, pixelPng } from '@photo/test-assets';
@@ -803,3 +804,49 @@ test('light, curves, levels and saturation pushed up come back down (G2)', async
   );
   expect(measured(row, meant).off).toBeLessThanOrEqual(1 / 4096);
 });
+
+// P6: the layered Photoshop file at 16 and 32 bits (Export › PSD, an
+// agent's psd), its depth what the agent asks or the output layer's;
+// holding the 8-bit engine's levels now and the 32-bit engine's at P7.
+const PSD_DEPTHS = [
+  { name: 'asked for 16 bits', bits: 16, asked: 16 },
+  { name: 'asked for 32 bits', bits: 32, asked: 32 },
+  { name: 'at the output layer’s 16 bits', bits: 16, depth: 16 },
+  { name: 'at Auto', bits: 8, depth: 'auto' },
+] as const;
+
+for (const out of PSD_DEPTHS) {
+  test(`an 8-bit picture saved as a layered Photoshop file ${out.name} holds its levels at ${out.bits} bits (P6)`, async ({
+    page,
+  }) => {
+    await stubAgPsd(page);
+    await eightBitRamp(page);
+    await addLayer(page, 'layer:fill', { color: '#336699', opacity: 50 });
+    if ('depth' in out) {
+      await addLayer(page, 'layer:encode', {
+        format: 'image/png',
+        depth: out.depth,
+      });
+    }
+    const file = await exported(page, {
+      format: 'psd',
+      ...('asked' in out ? { bits: out.asked } : {}),
+    });
+    expect(file.mimeType).toBe('image/vnd.adobe.photoshop');
+    // The document drawn together, at that depth.
+    expect((await readBack(file)).bits).toBe(out.bits);
+    // Its layers at that depth: the photo's own levels under the fill.
+    const layers = await readPsdLayers(new Uint8Array(file.bytes));
+    expect(layers.length).toBeGreaterThanOrEqual(2);
+    const photo = layers[0].picture;
+    if (!photo) throw new Error('The photo layer has no pixels.');
+    expect(photo.bits).toBe(out.bits);
+    let off = 0;
+    for (let x = 0; x < WIDTH; x++) {
+      const v = photo.data[x * 4 + 1];
+      const got = photo.linear ? encodedOf(v) : v;
+      off = Math.max(off, Math.abs(got - EIGHT_LEVELS(x) / 255));
+    }
+    expect(off).toBeLessThanOrEqual(1e-6);
+  });
+}

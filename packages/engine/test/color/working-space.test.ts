@@ -1,15 +1,27 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FloatPicture } from '../../src/codecs/float-picture';
-import type { Curve, ProfileSpec } from '../../src/color/icc';
+import {
+  type Curve,
+  colorProfile,
+  type ProfileSpec,
+} from '../../src/color/icc';
 import { readIcc, writeIcc } from '../../src/color/icc-file';
 import { RGB_SPACES, SRGB_CURVE, screen } from '../../src/color/profiles';
+import { runProgram } from '../../src/color/program';
 import {
   extendedCurve,
   fromWorkingSpace,
   toWorkingSpace,
+  workingSpaceProgram,
 } from '../../src/color/working-space';
-import { toLinear } from '../../src/core/color-space';
+import {
+  inverse,
+  type Mat3,
+  toLinear,
+  toSrgbSigned,
+  transform,
+} from '../../src/core/color-space';
 
 const picture = (
   pixels: number[][],
@@ -249,5 +261,92 @@ describe('the working space, extended sRGB', () => {
     });
     lab.space = { ...(lab.space as ProfileSpec), model: 'lab' };
     expect(toWorkingSpace(lab).data).toBe(lab.data);
+  });
+});
+
+describe('a profile made of tables, on the GPU engine', () => {
+  // P3 bent a little and kept in a 9³ color table of PCS XYZ (coded up to
+  // 2), as a printer's or a camera's RGB profile holds its colors.
+  const top = 65535 / 32768;
+  const primaries = P3.shaper?.primaries ?? [];
+  const grid = 9;
+  const data = new Float32Array(grid ** 3 * 3);
+  let k = 0;
+  for (let r = 0; r < grid; r++)
+    for (let g = 0; g < grid; g++)
+      for (let b = 0; b < grid; b++) {
+        const light = [r, g, b].map((v) => toLinear(v / (grid - 1)) ** 1.1);
+        for (let row = 0; row < 3; row++) {
+          const xyz = primaries.reduce(
+            (sum, p, i) => sum + p[row] * light[i],
+            0,
+          );
+          data[k++] = xyz / top;
+        }
+      }
+  const spec: ProfileSpec = {
+    ...P3,
+    name: 'P3 bent, as a table',
+    shaper: undefined,
+    tables: {
+      A2B0: {
+        direction: 'AToB',
+        clut: { grid: [grid, grid, grid], outputs: 3, data },
+        pcsCoding: 'v4',
+      },
+    },
+  };
+  const srgbOfPcs = inverse(
+    [0, 1, 2].flatMap((row) =>
+      (RGB_SPACES.srgb.shaper?.primaries ?? []).map((p) => p[row]),
+    ) as unknown as Mat3,
+  );
+  const exact = (rgb: number[]) =>
+    transform(srgbOfPcs, colorProfile(spec).toPcs('relative')(rgb)).map(
+      toSrgbSigned,
+    );
+  let seed = 5;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const colors = Array.from({ length: 3000 }, () => [
+    random(),
+    random(),
+    random(),
+  ]);
+
+  it('is its exact conversion within 1/4096, past sRGB unclipped', () => {
+    const program = workingSpaceProgram(spec);
+    if (!program) throw new Error('A table profile has a program.');
+    let most = 0;
+    let past = 0;
+    for (const rgb of colors) {
+      const want = exact(rgb);
+      const got = runProgram(program, rgb[0], rgb[1], rgb[2]);
+      for (let c = 0; c < 3; c++) {
+        most = Math.max(most, Math.abs(got[c] - want[c]));
+        if (got[c] < 0 || got[c] > 1) past++;
+      }
+    }
+    expect(most).toBeLessThanOrEqual(1 / 4096);
+    // P3's greens past sRGB, kept.
+    expect(past).toBeGreaterThan(0);
+    // The 8-bit-era grid of results (65³, read between its points) is
+    // further off than the program.
+    const byGrid = toWorkingSpace(picture(colors, { space: spec }));
+    let gridMost = 0;
+    colors.forEach((rgb, i) => {
+      const want = exact(rgb);
+      pixel(byGrid, i).forEach((v, c) => {
+        gridMost = Math.max(gridMost, Math.abs(v - want[c]));
+      });
+    });
+    expect(gridMost).toBeGreaterThan(most);
+  });
+
+  it('is none for a profile the CPU converts exactly', () => {
+    expect(workingSpaceProgram(P3)).toBeNull();
+    expect(workingSpaceProgram(RGB_SPACES['adobe-rgb'])).toBeNull();
   });
 });

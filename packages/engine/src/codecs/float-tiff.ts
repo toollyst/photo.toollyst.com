@@ -476,13 +476,14 @@ export async function inflateBand(
   layout: FloatTiffLayout,
   band: FloatTiffBand,
   into?: { words: Uint32Array; at: number },
+  inflate: InflateAtMost = inflateAtMost,
 ): Promise<Float32Array> {
   const length = layout.width * band.rows * layout.samples;
   const words = into?.words ?? new Uint32Array(length);
   const at = into?.at ?? 0;
   try {
     await inTurn(band.pieces.length, (i) =>
-      inflatePiece(file, layout, band, band.pieces[i], words, at),
+      inflatePiece(file, layout, band, band.pieces[i], words, at, inflate),
     );
   } catch {
     throw new Error(DAMAGED);
@@ -498,6 +499,7 @@ async function inflatePiece(
   k: number,
   words: Uint32Array,
   at: number,
+  inflate: InflateAtMost,
 ) {
   const { width, samples, little, compression, predictor, pieceWidth } = layout;
   const pixel = samples * 4;
@@ -507,8 +509,7 @@ async function inflatePiece(
   const rowBytes = pieceWidth * pixel;
   const expected = rows * rowBytes;
   const stored = await bytesAt(file, layout.offsets[k], layout.counts[k]);
-  const bytes =
-    compression === 8 ? await inflateAtMost(stored, expected) : stored;
+  const bytes = compression === 8 ? await inflate(stored, expected) : stored;
   if (bytes.length < expected) throw new Error(DAMAGED);
   const columns = Math.min(pieceWidth, width - left);
   for (let y = 0; y < band.rows; y++) {
@@ -529,23 +530,38 @@ async function inflatePiece(
 }
 
 /**
- * A float TIFF's pixels (see above), every bit as written, on this
- * thread: RGBA, or one sample (`samples`: a mask). The render worker has
- * the file workers read them instead (`render/files.ts`). Throws
- * "damaged" for a file this can't read.
+ * zlib bytes inflated, never past `most` bytes (throws past it): the
+ * platform's on this thread, or another's (a window hands it to the
+ * engine's file workers).
+ */
+export type InflateAtMost = (
+  bytes: Uint8Array,
+  most: number,
+) => Promise<Uint8Array>;
+
+/**
+ * A float TIFF's pixels (see above), every bit as written: RGBA, or one
+ * sample (`samples`: a mask). Inflated on this thread unless `inflate`
+ * says where (a window gives the file workers'). The render worker has
+ * the file workers read them (`render/files.ts`). Throws "damaged" for a
+ * file this can't read.
  */
 export async function readFloatTiff(
   file: Blob,
+  inflate: InflateAtMost = inflateAtMost,
 ): Promise<FloatPixels & { samples: FloatSamples }> {
   const layout = await floatTiffLayout(file);
   const { width, height, samples } = layout;
   const data = new Float32Array(width * height * samples);
   const words = new Uint32Array(data.buffer);
   for (const band of floatTiffBands(layout)) {
-    await inflateBand(file, layout, band, {
-      words,
-      at: band.top * width * samples,
-    });
+    await inflateBand(
+      file,
+      layout,
+      band,
+      { words, at: band.top * width * samples },
+      inflate,
+    );
   }
   return { width, height, samples, data };
 }

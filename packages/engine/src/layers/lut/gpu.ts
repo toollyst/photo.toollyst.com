@@ -1,7 +1,10 @@
 import { colorViewProgram, WARNING_GRAY } from '../../color/view';
 import type { LutTable } from '../../core/lut';
 import { assetTable } from '../../render/gpu/asset-tables';
-import { WGSL_COLOR_PROGRAM } from '../../render/gpu/color-program';
+import {
+  PROGRAM_PASS,
+  WGSL_COLOR_PROGRAM,
+} from '../../render/gpu/color-program';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { lut } from './spec';
@@ -61,16 +64,7 @@ fn pixel(color: vec4f) -> vec4f {
  * too (`fromWorkingSpace`, RT-123); the press's tables then hold it to
  * their own domain, as a CMM does.
  */
-const PROOF: PixelPass = {
-  name: 'proof',
-  values: [],
-  table: true,
-  code: /* wgsl */ `${WGSL_COLOR_PROGRAM}
-fn pixel(color: vec4f) -> vec4f {
-  return vec4f(run_program(color.rgb).rgb, color.a);
-}
-`,
-};
+const PROOF: PixelPass = { ...PROGRAM_PASS, name: 'proof' };
 
 /**
  * The gamut warning: each pixel's own distance (ΔE) from what prints,
