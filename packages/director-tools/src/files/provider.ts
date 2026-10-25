@@ -16,6 +16,7 @@ import { z } from 'zod';
 import type { PhotoAccess, RecentWorks } from '../document/deps';
 import { ImportWith, importedOut, importOptions } from '../document/recent';
 import { PhotoId, photoOf } from '../document/target';
+import { Bits, type FileBits } from '../render/bits';
 import { type FileFormat, FileFormatInput, SaveFor } from '../render/provider';
 
 export type FilesDeps = PhotoAccess & {
@@ -52,6 +53,8 @@ export type FilesDeps = PhotoAccess & {
     path: string,
     saveFor: 'original' | 'instagram' | 'small',
     format: FileFormat,
+    /** The image at this many bits a sample, as export makes it. */
+    bits?: FileBits,
   ): Promise<{
     path: string;
     bytes: number;
@@ -119,9 +122,10 @@ export const createFilesProvider = (deps: FilesDeps): Provider => ({
           path: Path,
           saveFor: SaveFor,
           format: FileFormatInput,
+          bits: Bits,
         })
         .describe('Which photo, where, for where, and in what format.'),
-      run: async ({ photoId, path, saveFor, format }, context) => {
+      run: async ({ photoId, path, saveFor, format, bits }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const saved = await deps.saveFile(
           context,
@@ -129,6 +133,7 @@ export const createFilesProvider = (deps: FilesDeps): Provider => ({
           path,
           saveFor,
           format ?? null,
+          bits,
         );
         return jsonResult({ photoId: photo.id, ...saved });
       },

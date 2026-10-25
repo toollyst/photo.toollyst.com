@@ -13,16 +13,12 @@ import {
   turnedBounds,
   unionOf,
 } from '@photo/doc';
-import {
-  getLayerSpec,
-  type Rect,
-  type SelectProp,
-  type Size,
-} from '@photo/engine';
+import type { Rect, Size } from '@photo/engine';
 import { z } from 'zod';
 
 import type { PhotoAccess } from '../document/deps';
 import { PhotoId, photoOf, pictureAspectIn } from '../document/target';
+import { Bits, type FileBits } from './bits';
 import { type BookDeps, bookTools } from './book-photos';
 import { type ExportDeps, exportTools } from './export-photos';
 import { type PrintDeps, printTools } from './print-photos';
@@ -122,21 +118,6 @@ export const FileFormatInput = z
   .describe(
     'null: the file Download saves. svg, pdf: vectors where possible, a file (svg: a ZIP) or page per artboard. project: .toollyst. psd: layered. mp4: the video. comps, sets, slices: a ZIP of each. ase: swatches. For color_settings’ press: cmyk TIFF, pdfx PDF/X-4, pdfx1a PDF/X-1a (flat).',
   );
-
-/** Bits a sample an image file can be asked for. */
-export type FileBits = 8 | 16 | 32;
-
-/** The output layer's depths but Auto (which the file Download saves has already). */
-const DEPTHS = (
-  getLayerSpec('encode')?.props.depth as SelectProp | undefined
-)?.options.flatMap((option) =>
-  typeof option.value === 'number' ? [option.value] : [],
-) as [FileBits, ...FileBits[]];
-
-const Bits = z
-  .literal(DEPTHS)
-  .optional()
-  .describe('Bits a sample; TIFF when its format holds fewer.');
 
 /** How big the finished image is. */
 export const SaveFor = z
