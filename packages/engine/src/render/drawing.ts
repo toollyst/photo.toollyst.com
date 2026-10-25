@@ -3,7 +3,7 @@ import type { Affine } from '../core/affine';
 import type { BlendMode } from '../core/blend-modes';
 import { boxSizesFor } from '../core/box-blur';
 import { paintStopValues } from '../core/paint-geometry';
-import type { BrushBlend } from '../core/types';
+import type { BrushBlend, Stroke } from '../core/types';
 import type { GradientPlane } from '../core/vector-gradient';
 import { createCanvas } from './canvas';
 
@@ -71,6 +71,16 @@ export interface DrawSink {
   picture(cover: Coverage): void;
   /** A brush stroke's own paint, premultiplied floats, put on by its blend or taking away (`layStroke`). */
   painted(painted: Painted, blend: BrushBlend, erase: boolean): void;
+  /**
+   * A brush stroke whose paint is its dabs alone (`dabsAlone`), stamped
+   * as `paintedStroke` stamps them (`seed` their chances), put on by its
+   * blend or taking away.
+   */
+  stroke(stroke: Stroke, seed: number): void;
+  /** What is drawn so far over `box` (on the picture), straight floats: for a brush that reads the wet paint. */
+  read(box: Box): Promise<Float32Array>;
+  /** `pixels` (straight floats, `box`'s size) in place of what is drawn over `box`. */
+  write(box: Box, pixels: Float32Array): void;
   /** What `draw` draws, on its own, laid on at `opacity` (0–1) by `blend`. */
   group(opacity: number, blend: BlendMode, draw: () => void): void;
   /**

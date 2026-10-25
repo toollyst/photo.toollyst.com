@@ -1,10 +1,11 @@
-import { layStrokeOnFloats, type Painted } from '../brush/paint';
+import { layStrokeOnFloats, type Painted, paintedStroke } from '../brush/paint';
 import type { BlendMode } from '../core/blend-modes';
 import { boxBlur } from '../core/box-blur';
 import { paintAt } from '../core/paint-geometry';
-import type { BrushBlend } from '../core/types';
+import type { BrushBlend, Stroke } from '../core/types';
 import { planeAt } from '../core/vector-gradient';
 import {
+  type Box,
   type Coverage,
   CoverCanvas,
   type Drawing,
@@ -156,6 +157,28 @@ export class ExactDrawing implements DrawSink {
 
   painted(painted: Painted, blend: BrushBlend, erase: boolean) {
     layStrokeOnFloats(this.top, this.width, painted, blend, erase);
+  }
+
+  stroke(stroke: Stroke, seed: number) {
+    const painted = paintedStroke(stroke, this.width, this.height, seed);
+    if (!painted) return;
+    this.painted(painted, stroke.brush?.blend ?? 'normal', stroke.erase);
+  }
+
+  async read(box: Box): Promise<Float32Array> {
+    const out = new Float32Array(box.width * box.height * 4);
+    for (let y = 0; y < box.height; y++) {
+      const at = ((box.y + y) * this.width + box.x) * 4;
+      out.set(this.top.subarray(at, at + box.width * 4), y * box.width * 4);
+    }
+    return out;
+  }
+
+  write(box: Box, pixels: Float32Array) {
+    for (let y = 0; y < box.height; y++) {
+      const row = pixels.subarray(y * box.width * 4, (y + 1) * box.width * 4);
+      this.top.set(row, ((box.y + y) * this.width + box.x) * 4);
+    }
   }
 
   mapped(

@@ -1,6 +1,12 @@
-import type { Painted } from '../../brush/paint';
+import { strokeDabs } from '../../brush/dabs';
+import {
+  brushTip,
+  dabsBox,
+  type Painted,
+  paintedStroke,
+} from '../../brush/paint';
 import type { BlendMode } from '../../core/blend-modes';
-import type { BrushBlend } from '../../core/types';
+import type { BrushBlend, Stroke } from '../../core/types';
 import {
   type Box,
   type Coverage,
@@ -11,11 +17,13 @@ import {
 } from '../drawing';
 import { blendPictures } from './blend';
 import { boxBlurPicture } from './blur';
+import { dabsPicture } from './dabs';
 import { type GatherPass, runGatherPass } from './gather';
 import { patternPicture, planePicture } from './paint';
 import {
   closePicture,
   copyInto,
+  floatsOf,
   newPicture,
   type Picture,
   pictureOfBitmap,
@@ -302,6 +310,42 @@ export class GpuDrawing implements DrawSink {
       blend: Math.max(0, BRUSH_BLENDS.indexOf(blend)),
       erase: erase ? 1 : 0,
     });
+  }
+
+  stroke(stroke: Stroke, seed: number) {
+    const { device, width, height } = this;
+    const brush = stroke.brush ?? {};
+    const blend = brush.blend ?? 'normal';
+    const tip = brushTip(brush, stroke);
+    const dabs = strokeDabs(stroke, width, height, seed);
+    const box = dabsBox(dabs, width, height, tip.tip !== null);
+    if (!box) return;
+    const paint = dabsPicture(
+      device,
+      dabs,
+      box,
+      tip,
+      (brush.opacity ?? 100) / 100,
+    );
+    if (!paint) {
+      // Too many dabs to sort on the GPU: stamped on the CPU, as exactly.
+      const painted = paintedStroke(stroke, width, height, seed);
+      if (painted) this.painted(painted, blend, stroke.erase);
+      return;
+    }
+    this.layPainted(paint, box, blend, stroke.erase);
+    closePicture(device, paint);
+  }
+
+  read(box: Box): Promise<Float32Array> {
+    return floatsOf(this.device, this.top, box);
+  }
+
+  write(box: Box, pixels: Float32Array) {
+    const { device } = this;
+    const part = pictureOfFloats(device, box.width, box.height, pixels);
+    copyInto(device, part, this.top, box.x, box.y);
+    closePicture(device, part);
   }
 
   mapped(
