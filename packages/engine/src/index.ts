@@ -45,6 +45,7 @@ export {
   openedKindOf,
 } from './codecs/opened-file';
 export { pictureSize, pngBits } from './codecs/picture-size';
+export { encodePng16 } from './codecs/png16';
 export {
   type PsdChannel,
   type PsdPlanes,

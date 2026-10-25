@@ -1,5 +1,6 @@
 import {
   developRawFloats,
+  encodePng16,
   packRawPixels,
   type RawPixels,
   renderEngine,
@@ -8,11 +9,11 @@ import {
 import { cdnConfig } from '../config/cdn';
 
 /*
- * Camera RAW files open as a float TIFF: LibRaw (WASM from the CDN, in a
+ * Camera RAW files open as a 16-bit PNG: LibRaw (WASM from the CDN, in a
  * worker of its own so the window keeps going) demosaics the sensor's data
  * with the camera's white balance into linear 16-bit sRGB, and the engine
  * develops that into the picture in floats (`developRawFloats`: exposure,
- * highlights rolled off rather than clipped), nothing rounded to bytes.
+ * highlights rolled off rather than clipped), kept at 16 bits, not bytes.
  * The work keeps pointing at the RAW file itself.
  */
 
@@ -86,17 +87,21 @@ export async function rawCameraData(file: Blob): Promise<Blob> {
 
 /**
  * A RAW file developed as the picture the photo opens with: its floats as
- * a float TIFF (the app's own pixels, written by the file workers), the 16
- * bits a sample LibRaw handed over kept with it (`bits`).
+ * a 16-bit PNG (the 16 bits a sample LibRaw handed over, kept: `bits`;
+ * its one stream deflated by the file workers), a file every viewer and
+ * the photo's "Same as original" save take as it is.
  */
 export async function rawToPng(
   file: Blob,
 ): Promise<{ blob: Blob; bits: number; original?: undefined }> {
   const raw = await decode(new Uint8Array(await file.arrayBuffer()));
-  const blob = await renderEngine.writeFloatFile({
-    width: raw.width,
-    height: raw.height,
-    data: developRawFloats(raw),
-  });
-  return { blob, bits: 16 };
+  const bytes = await encodePng16(
+    { width: raw.width, height: raw.height, data: developRawFloats(raw) },
+    {},
+    renderEngine.deflate,
+  );
+  return {
+    blob: new Blob([bytes as BlobPart], { type: 'image/png' }),
+    bits: 16,
+  };
 }
