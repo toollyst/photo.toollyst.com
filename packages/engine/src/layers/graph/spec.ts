@@ -94,14 +94,14 @@ export const graph = defineLayer({
       label: 'Prefix',
       hint: 'Written before the numbers of the value axis and the values, e.g. $.',
       default: '',
-      maxLength: 12,
+      maxLength: Number.POSITIVE_INFINITY,
       visible: (values) => values.graph !== 'pie',
     }),
     suffix: prop.text({
       label: 'Suffix',
       hint: 'Written after the numbers of the value axis and the values, e.g. %.',
       default: '',
-      maxLength: 12,
+      maxLength: Number.POSITIVE_INFINITY,
       visible: (values) => values.graph !== 'pie',
     }),
     axisAuto: prop.boolean({

@@ -162,7 +162,7 @@ const color = (value: unknown, fallback: string) =>
 const even = (value: number) => Math.round(value / 2) * 2;
 
 const textValue = (value: unknown, fallback: string) =>
-  typeof value === 'string' ? value.slice(0, 200) : fallback;
+  typeof value === 'string' ? value : fallback;
 
 function titleOf(value: unknown, base: TitleSlide | null): TitleSlide | null {
   if (value === null) return null;
@@ -230,7 +230,6 @@ export function normalizeSlideshowSettings(
     texts: Array.isArray(given.texts)
       ? given.texts
           .filter(isObject)
-          .slice(0, 9)
           .map((text) => ({
             ...typeStyleOf(text),
             text: textValue(text.text, ''),

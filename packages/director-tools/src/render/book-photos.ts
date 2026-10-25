@@ -67,14 +67,12 @@ const Settings = z
     layouts: z
       .array(z.enum(LAYOUTS))
       .min(1)
-      .max(50)
       .nullable()
       .describe('Page layouts the pages take in turn.'),
     cover: z
       .object({
         title: z
           .string()
-          .max(200)
           .describe('Words, or a template: {name} {date} …'),
         color: z.string().nullable().describe('#rrggbb; null: white.'),
         ...typeStyle,
@@ -103,7 +101,6 @@ const Settings = z
       .object({
         text: z
           .string()
-          .max(200)
           .describe('A template: {name} {n} {title} {caption} …'),
         size: z.number().min(4).max(144).nullable().describe('Points.'),
         color: z.string().nullable(),
@@ -121,7 +118,7 @@ const Settings = z
             .int()
             .min(0)
             .describe('After the cover, from 1; 0: the cover.'),
-          text: z.string().max(2000).describe('Words, or a template.'),
+          text: z.string().describe('Words, or a template.'),
           position: z.enum(['top', 'middle', 'bottom']).nullable(),
           align: z.enum(['left', 'center', 'right']).nullable(),
           size: z.number().min(4).max(144).nullable().describe('Points.'),

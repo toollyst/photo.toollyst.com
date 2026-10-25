@@ -320,4 +320,21 @@ describe('what is pasted as text', () => {
     ).join(', ');
     expect(kept('text', 'variations', axes)).toBe(axes);
   });
+
+  it('keeps a graph’s prefix and suffix whole, and every color Color Range samples (RT-152)', () => {
+    const prefix = 'USD per unit, ';
+    expect(prefix.length).toBeGreaterThan(12);
+    expect(kept('graph', 'prefix', prefix)).toBe(prefix);
+    const colors = Array.from(
+      { length: 40 },
+      (_, i) => `#${(i * 4).toString(16).padStart(2, '0')}8040`,
+    );
+    const area = normalizeArea({
+      parts: [
+        { op: 'add', shape: { kind: 'range', select: 'sampled', colors } },
+      ],
+    });
+    const shape = area?.parts[0].shape as { colors?: string[] };
+    expect(shape.colors).toEqual(colors);
+  });
 });
