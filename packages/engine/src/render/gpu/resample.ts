@@ -2,7 +2,14 @@ import { isDistorted, pictureMap, warpCells } from '../../core/placement';
 import type { Placement, Rect, Size } from '../../core/types';
 import { meshGrid } from '../distort';
 import { BUFFER, TEXTURE } from './flags';
-import { CORNER_FLOATS, meshCorners } from './mesh';
+import {
+  CORNER_FLOATS,
+  cellRecords,
+  deepestLevel,
+  hullTriangles,
+  meshCorners,
+  RECORD_FLOATS,
+} from './mesh';
 import { type PixelPass, runPixelPass } from './pass';
 import { closePicture, newPicture, type Picture } from './picture';
 
@@ -17,6 +24,13 @@ import { closePicture, newPicture, type Picture } from './picture';
  * picture so its edges soften over a pixel. Where a moved picture is not
  * shrunk it is read bicubically (Catmull-Rom), as a canvas's high-quality
  * drawing enlarges. Layers that move or bend their pixels share it.
+ *
+ * The picture itself is read from its texture, premultiplied as it is
+ * read; only the halves a triangle reads are built, in one buffer (none
+ * when nothing shrinks). A mesh's triangles keep the first drawn by a
+ * depth test; one cell's (a picture moved, scaled, turned, slanted or
+ * flipped) are drawn once over their hull, each pixel taking the first of
+ * the cell's triangles it is in, the same choice without the depth test.
  */
 
 /** How a picture is read where it is not shrunk. */
@@ -53,18 +67,27 @@ struct Halve {
 @group(0) @binding(1) var<storage, read_write> levels: array<vec4f>;
 @group(0) @binding(2) var<uniform> halve: Halve;
 
+// The picture premultiplied, its last row and column held.
+fn picture_at(x: u32, y: u32) -> vec4f {
+  let c = textureLoad(input, min(vec2u(x, y), textureDimensions(input) - 1u), 0);
+  return vec4f(c.rgb * c.a, c.a);
+}
+
+// The first half, from the picture.
 @compute @workgroup_size(16, 16)
 fn first(@builtin(global_invocation_id) id: vec3u) {
-  let size = textureDimensions(input);
-  if (id.x >= size.x || id.y >= size.y) { return; }
-  let c = textureLoad(input, id.xy, 0);
-  levels[id.y * size.x + id.x] = vec4f(c.rgb * c.a, c.a);
+  if (id.x >= halve.width || id.y >= halve.height) { return; }
+  let x = id.x * 2u;
+  let y = id.y * 2u;
+  let sum = picture_at(x, y) + picture_at(x + 1u, y) + picture_at(x, y + 1u) + picture_at(x + 1u, y + 1u);
+  levels[halve.to + id.y * halve.width + id.x] = sum / 4.0;
 }
 
 fn from_at(x: u32, y: u32) -> vec4f {
   return levels[halve.source + min(y, halve.source_height - 1u) * halve.source_width + min(x, halve.source_width - 1u)];
 }
 
+// Each next half, from the one before.
 @compute @workgroup_size(16, 16)
 fn next(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= halve.width || id.y >= halve.height) { return; }
@@ -81,11 +104,15 @@ struct Values {
   height: f32,
   cubic: u32,
   top: u32,
-  // Each half: where it starts, its width and height.
+  // Each half: where it starts in the halves' buffer, its width and
+  // height (the picture itself, level 0, is read from its texture).
   levels: array<vec4u, ${MOST_LEVELS}>,
 }
 @group(0) @binding(0) var<uniform> values: Values;
 @group(0) @binding(1) var<storage, read> levels: array<vec4f>;
+@group(0) @binding(2) var picture: texture_2d<f32>;
+// One cell's triangles, ${RECORD_FLOATS} floats each (mesh.ts's cellRecords).
+@group(0) @binding(3) var<storage, read> cells: array<f32>;
 
 // A corner, and its triangle's own (mesh.ts's meshCorners).
 struct Corner {
@@ -111,15 +138,14 @@ struct Shade {
   @location(7) @interpolate(flat) side_c: vec3f,
 }
 
+fn clip_of(x: f32, y: f32, depth: f32) -> vec4f {
+  return vec4f(x / values.width * 2.0 - 1.0, 1.0 - y / values.height * 2.0, depth, 1.0);
+}
+
 @vertex
 fn corner(c: Corner) -> Shade {
   var out: Shade;
-  out.position = vec4f(
-    c.at.x / values.width * 2.0 - 1.0,
-    1.0 - c.at.y / values.height * 2.0,
-    c.at.z,
-    1.0,
-  );
+  out.position = clip_of(c.at.x, c.at.y, c.at.z);
   out.lod_reach = c.lod_reach;
   out.box = c.box;
   out.origin = c.origin;
@@ -134,6 +160,10 @@ fn corner(c: Corner) -> Shade {
 fn texel(level: u32, x: i32, y: i32) -> vec4f {
   let info = values.levels[level];
   if (x < 0 || y < 0 || x >= i32(info.y) || y >= i32(info.z)) { return vec4f(0.0); }
+  if (level == 0u) {
+    let c = textureLoad(picture, vec2i(x, y), 0);
+    return vec4f(c.rgb * c.a, c.a);
+  }
   return levels[info.x + u32(y) * info.y + u32(x)];
 }
 
@@ -178,23 +208,37 @@ fn bicubic(uv: vec2f) -> vec4f {
   return sum;
 }
 
-@fragment
-fn shade(s: Shade) -> @location(0) vec4f {
-  let p = s.position.xy;
+// What a triangle draws at a pixel's middle \`p\`: nothing (not inside)
+// unless the pixel is in its box and in it, or within its reach past
+// every side.
+struct Drawn {
+  inside: bool,
+  color: vec4f,
+}
+fn drawn(
+  p: vec2f,
+  lod_reach: vec2f,
+  box: vec4f,
+  origin: vec2f,
+  du: vec2f,
+  dv: vec2f,
+  side_a: vec3f,
+  side_b: vec3f,
+  side_c: vec3f,
+) -> Drawn {
   let pixel = floor(p);
-  if (pixel.x < s.box.x || pixel.y < s.box.y || pixel.x > s.box.z || pixel.y > s.box.w) {
-    discard;
+  if (pixel.x < box.x || pixel.y < box.y || pixel.x > box.z || pixel.y > box.w) {
+    return Drawn(false, vec4f(0.0));
   }
-  let d = p - s.box.xy;
-  // In the triangle, or within its reach past every side.
-  let reach = -s.lod_reach.y;
-  if (dot(s.side_a.xy, d) + s.side_a.z < reach ||
-      dot(s.side_b.xy, d) + s.side_b.z < reach ||
-      dot(s.side_c.xy, d) + s.side_c.z < reach) {
-    discard;
+  let d = p - box.xy;
+  let reach = -lod_reach.y;
+  if (dot(side_a.xy, d) + side_a.z < reach ||
+      dot(side_b.xy, d) + side_b.z < reach ||
+      dot(side_c.xy, d) + side_c.z < reach) {
+    return Drawn(false, vec4f(0.0));
   }
-  let lod = s.lod_reach.x;
-  let uv = s.origin + vec2f(dot(s.du, d), dot(s.dv, d));
+  let lod = lod_reach.x;
+  let uv = origin + vec2f(dot(du, d), dot(dv, d));
   var sum: vec4f;
   if (values.cubic == 1u && lod == 0.0) {
     sum = bicubic(uv);
@@ -206,9 +250,81 @@ fn shade(s: Shade) -> @location(0) vec4f {
       sum += bilinear(min(values.top, u32(l0) + 1u), uv) * between;
     }
   }
-  if (sum.a <= 0.0) { return vec4f(0.0); }
+  if (sum.a <= 0.0) { return Drawn(true, vec4f(0.0)); }
   // Bicubic reading overshoots a hard edge a little: the alpha is kept to 1.
-  return vec4f(sum.rgb / sum.a, min(sum.a, 1.0));
+  return Drawn(true, vec4f(sum.rgb / sum.a, min(sum.a, 1.0)));
+}
+
+@fragment
+fn shade(s: Shade) -> @location(0) vec4f {
+  let d = drawn(s.position.xy, s.lod_reach, s.box, s.origin, s.du, s.dv, s.side_a, s.side_b, s.side_c);
+  if (!d.inside) { discard; }
+  return d.color;
+}
+
+// One cell over its hull: \`span\` is its first triangle in \`cells\` and
+// how many it has.
+struct CellCorner {
+  @location(0) at: vec3f,
+  @location(1) span: vec2u,
+}
+struct CellShade {
+  @builtin(position) position: vec4f,
+  @location(0) @interpolate(flat) span: vec2u,
+}
+
+@vertex
+fn cell_corner(c: CellCorner) -> CellShade {
+  var out: CellShade;
+  out.position = clip_of(c.at.x, c.at.y, c.at.z);
+  out.span = c.span;
+  return out;
+}
+
+fn vec3_at(at: u32) -> vec3f {
+  return vec3f(cells[at], cells[at + 1u], cells[at + 2u]);
+}
+
+// The first of the cell's triangles the pixel is in, as a depth test
+// keeps the first drawn.
+fn cell_drawn(p: vec2f, span: vec2u) -> Drawn {
+  for (var k = 0u; k < span.y; k++) {
+    let at = (span.x + k) * ${RECORD_FLOATS}u;
+    let d = drawn(
+      p,
+      vec2f(cells[at], cells[at + 1u]),
+      vec4f(cells[at + 2u], cells[at + 3u], cells[at + 4u], cells[at + 5u]),
+      vec2f(cells[at + 6u], cells[at + 7u]),
+      vec2f(cells[at + 8u], cells[at + 9u]),
+      vec2f(cells[at + 10u], cells[at + 11u]),
+      vec3_at(at + 12u),
+      vec3_at(at + 15u),
+      vec3_at(at + 18u),
+    );
+    if (d.inside) { return d; }
+  }
+  return Drawn(false, vec4f(0.0));
+}
+
+@fragment
+fn shade_cell(s: CellShade) -> @location(0) vec4f {
+  let d = cell_drawn(s.position.xy, s.span);
+  if (!d.inside) { discard; }
+  return d.color;
+}
+
+// Premultiplied, to lay under the copies drawn before it.
+@fragment
+fn shade_cell_under(s: CellShade) -> @location(0) vec4f {
+  let d = cell_drawn(s.position.xy, s.span);
+  if (!d.inside) { discard; }
+  return vec4f(d.color.rgb * d.color.a, d.color.a);
+}
+
+// Only the depth: where a copy fully shows, the ones under it are hidden.
+@fragment
+fn cover() -> @location(0) vec4f {
+  return vec4f(0.0);
 }
 `;
 
@@ -216,9 +332,32 @@ type Pipelines = {
   first: GPUComputePipeline;
   next: GPUComputePipeline;
   draw: GPURenderPipeline;
+  cell: GPURenderPipeline;
+  /** Copies laid under one another, and their covered middles; made when the device can blend floats. */
+  under?: GPURenderPipeline;
+  cover?: GPURenderPipeline;
 };
 
 const pipelines = new WeakMap<GPUDevice, Pipelines>();
+
+const vertexFloat = (offset: number, format: GPUVertexFormat, at: number) => ({
+  shaderLocation: at,
+  offset: offset * 4,
+  format,
+});
+
+/** A cell's corner: x, y, depth, then its first triangle and how many. */
+const CELL_CORNER_WORDS = 5;
+
+const CELL_CORNER: GPUVertexBufferLayout = {
+  arrayStride: CELL_CORNER_WORDS * 4,
+  attributes: [vertexFloat(0, 'float32x3', 0), vertexFloat(3, 'uint32x2', 1)],
+};
+
+/** Depths of the laid copies: a copy is drawn behind where a later one fully shows. */
+const COPY_DEPTH = 0.5;
+const COVERED = 0;
+const COPY_DEPTH_FORMAT: GPUTextureFormat = 'depth16unorm';
 
 function pipelinesOf(device: GPUDevice): Pipelines {
   let made = pipelines.get(device);
@@ -231,11 +370,7 @@ function pipelinesOf(device: GPUDevice): Pipelines {
       label: 'resample',
       code: DRAW_WGSL,
     });
-    const float = (offset: number, format: GPUVertexFormat, at: number) => ({
-      shaderLocation: at,
-      offset: offset * 4,
-      format,
-    });
+    const target: GPUColorTargetState = { format: 'rgba32float' };
     made = {
       first: device.createComputePipeline({
         label: 'mip chain: first',
@@ -257,24 +392,20 @@ function pipelinesOf(device: GPUDevice): Pipelines {
             {
               arrayStride: CORNER_FLOATS * 4,
               attributes: [
-                float(0, 'float32x3', 0),
-                float(3, 'float32x2', 1),
-                float(5, 'float32x4', 2),
-                float(9, 'float32x2', 3),
-                float(11, 'float32x2', 4),
-                float(13, 'float32x2', 5),
-                float(15, 'float32x3', 6),
-                float(18, 'float32x3', 7),
-                float(21, 'float32x3', 8),
+                vertexFloat(0, 'float32x3', 0),
+                vertexFloat(3, 'float32x2', 1),
+                vertexFloat(5, 'float32x4', 2),
+                vertexFloat(9, 'float32x2', 3),
+                vertexFloat(11, 'float32x2', 4),
+                vertexFloat(13, 'float32x2', 5),
+                vertexFloat(15, 'float32x3', 6),
+                vertexFloat(18, 'float32x3', 7),
+                vertexFloat(21, 'float32x3', 8),
               ],
             },
           ],
         },
-        fragment: {
-          module: draw,
-          entryPoint: 'shade',
-          targets: [{ format: 'rgba32float' }],
-        },
+        fragment: { module: draw, entryPoint: 'shade', targets: [target] },
         primitive: { topology: 'triangle-list', cullMode: 'none' },
         depthStencil: {
           format: 'depth32float',
@@ -282,43 +413,101 @@ function pipelinesOf(device: GPUDevice): Pipelines {
           depthCompare: 'less',
         },
       }),
+      cell: device.createRenderPipeline({
+        label: 'resample: one cell',
+        layout: 'auto',
+        vertex: {
+          module: draw,
+          entryPoint: 'cell_corner',
+          buffers: [CELL_CORNER],
+        },
+        fragment: { module: draw, entryPoint: 'shade_cell', targets: [target] },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+      }),
     };
+    if (device.features.has('float32-blendable')) {
+      // Under what is there: what is there + this × (1 − its alpha).
+      const under: GPUBlendComponent = {
+        srcFactor: 'one-minus-dst-alpha',
+        dstFactor: 'one',
+        operation: 'add',
+      };
+      made.under = device.createRenderPipeline({
+        label: 'resample: copies laid under',
+        layout: 'auto',
+        vertex: {
+          module: draw,
+          entryPoint: 'cell_corner',
+          buffers: [CELL_CORNER],
+        },
+        fragment: {
+          module: draw,
+          entryPoint: 'shade_cell_under',
+          targets: [
+            { format: 'rgba32float', blend: { color: under, alpha: under } },
+          ],
+        },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: {
+          format: COPY_DEPTH_FORMAT,
+          depthWriteEnabled: false,
+          depthCompare: 'less',
+        },
+      });
+      made.cover = device.createRenderPipeline({
+        label: 'resample: covered by a copy',
+        layout: 'auto',
+        vertex: {
+          module: draw,
+          entryPoint: 'cell_corner',
+          buffers: [CELL_CORNER],
+        },
+        fragment: {
+          module: draw,
+          entryPoint: 'cover',
+          targets: [{ format: 'rgba32float', writeMask: 0 }],
+        },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: {
+          format: COPY_DEPTH_FORMAT,
+          depthWriteEnabled: true,
+          depthCompare: 'always',
+        },
+      });
+    }
     pipelines.set(device, made);
   }
   return made;
 }
 
-/** The picture premultiplied with its halves, in one buffer (`halvesOf`). */
-function chainOf(device: GPUDevice, picture: Picture) {
+/**
+ * The picture's halves, in one buffer: the first `deepest` of them past
+ * the picture itself (which is read from its texture), each made from the
+ * one before as `halvesOf` lays them; a stand-in when none are needed.
+ */
+type Chain = {
+  buffer: GPUBuffer;
+  halves: ReturnType<typeof halvesOf>;
+  /** Where the first half starts in `halvesOf`'s places: the buffer begins there. */
+  start: number;
+};
+
+function chainOf(device: GPUDevice, picture: Picture, deepest: number): Chain {
   const halves = halvesOf(picture.width, picture.height);
-  const last = halves[halves.length - 1];
+  const built = Math.min(deepest, halves.length - 1);
+  const start = halves[1]?.offset ?? 0;
+  const last = halves[built];
+  const end = built ? last.offset + last.width * last.height : start;
   const buffer = device.createBuffer({
-    size: (last.offset + last.width * last.height) * 16,
+    size: Math.max(16, (end - start) * 16),
     usage: BUFFER.STORAGE,
   });
+  if (!built) return { buffer, halves, start };
   const { first, next } = pipelinesOf(device);
   const uniforms: GPUBuffer[] = [];
   const encoder = device.createCommandEncoder({ label: 'mip chain' });
   const pass = encoder.beginComputePass();
-  // A layout made from a shader leaves out what it never reads: the first
-  // half reads the picture, the others the half before.
-  pass.setPipeline(first);
-  pass.setBindGroup(
-    0,
-    device.createBindGroup({
-      layout: first.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: picture.texture.createView() },
-        { binding: 1, resource: { buffer } },
-      ],
-    }),
-  );
-  pass.dispatchWorkgroups(
-    Math.ceil(picture.width / 16),
-    Math.ceil(picture.height / 16),
-  );
-  pass.setPipeline(next);
-  for (let i = 1; i < halves.length; i++) {
+  for (let i = 1; i <= built; i++) {
     const from = halves[i - 1];
     const to = halves[i];
     const uniform = device.createBuffer({
@@ -329,10 +518,10 @@ function chainOf(device: GPUDevice, picture: Picture) {
       uniform,
       0,
       new Uint32Array([
-        from.offset,
+        i > 1 ? from.offset - start : 0,
         from.width,
         from.height,
-        to.offset,
+        to.offset - start,
         to.width,
         to.height,
         0,
@@ -340,11 +529,18 @@ function chainOf(device: GPUDevice, picture: Picture) {
       ]),
     );
     uniforms.push(uniform);
+    // A layout made from a shader leaves out what it never reads: the
+    // first half reads the picture, the others the half before.
+    const pipeline = i === 1 ? first : next;
+    pass.setPipeline(pipeline);
     pass.setBindGroup(
       0,
       device.createBindGroup({
-        layout: next.getBindGroupLayout(0),
+        layout: pipeline.getBindGroupLayout(0),
         entries: [
+          ...(i === 1
+            ? [{ binding: 0, resource: picture.texture.createView() }]
+            : []),
           { binding: 1, resource: { buffer } },
           { binding: 2, resource: { buffer: uniform } },
         ],
@@ -358,7 +554,35 @@ function chainOf(device: GPUDevice, picture: Picture) {
   pass.end();
   device.queue.submit([encoder.finish()]);
   for (const uniform of uniforms) uniform.destroy();
-  return { buffer, halves };
+  return { buffer, halves, start };
+}
+
+/** The draw's numbers (`Values`): the output's size, how the picture is read, its halves. */
+function valuesOf(
+  device: GPUDevice,
+  chain: Chain,
+  size: Size,
+  resampling: Resampling,
+): GPUBuffer {
+  const numbers = new ArrayBuffer(16 + 16 * MOST_LEVELS);
+  new Float32Array(numbers, 0, 2).set([size.width, size.height]);
+  new Uint32Array(numbers, 8, 2).set([
+    resampling === 'bicubic' ? 1 : 0,
+    chain.halves.length - 1,
+  ]);
+  const levels = new Uint32Array(numbers, 16, 4 * MOST_LEVELS);
+  chain.halves.forEach((half, i) => {
+    levels.set(
+      [i ? half.offset - chain.start : 0, half.width, half.height, 0],
+      i * 4,
+    );
+  });
+  const uniform = device.createBuffer({
+    size: numbers.byteLength,
+    usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+  });
+  device.queue.writeBuffer(uniform, 0, numbers);
+  return uniform;
 }
 
 /**
@@ -393,6 +617,57 @@ export function meshOf(
   return { points, cells: grid.cells };
 }
 
+/** The triangles of the picture's one cell through `map` in a `size` picture (`meshCorners`). */
+function cellCorners(
+  picture: Picture,
+  map: (s: number, t: number) => [number, number],
+  size: Size,
+): Float32Array {
+  const mesh = meshOf(map, size, null) as { points: Float64Array };
+  const top = halvesOf(picture.width, picture.height).length - 1;
+  return meshCorners(mesh.points, 1, 1, picture, size, top);
+}
+
+/** A cell to draw: its triangles (`meshCorners`), at `first` on in the records. */
+type Cell = { corners: Float32Array; first: number; count: number };
+
+/**
+ * The corners (`CELL_CORNER`) of each cell's hull at `depth`, in the
+ * order given, and how many each has.
+ */
+function hullCorners(cells: Cell[], depth: number) {
+  const fans = cells.map(({ corners }) => hullTriangles(corners));
+  const counts = fans.map((fan) => fan.length / 2);
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  const data = new ArrayBuffer(Math.max(1, total) * CELL_CORNER_WORDS * 4);
+  const floats = new Float32Array(data);
+  const words = new Uint32Array(data);
+  let at = 0;
+  cells.forEach(({ first, count }, i) => {
+    const fan = fans[i];
+    for (let k = 0; k < fan.length; k += 2) {
+      floats.set([fan[k], fan[k + 1], depth], at);
+      words.set([first, count], at + 3);
+      at += CELL_CORNER_WORDS;
+    }
+  });
+  return { data, counts };
+}
+
+/** A buffer holding `data`. */
+function bufferOf(
+  device: GPUDevice,
+  data: ArrayBuffer | Float32Array,
+  usage: number,
+): GPUBuffer {
+  const buffer = device.createBuffer({
+    size: Math.max(16, Math.ceil(data.byteLength / 4) * 4),
+    usage: usage | BUFFER.COPY_DST,
+  });
+  if (data.byteLength) device.queue.writeBuffer(buffer, 0, data);
+  return buffer;
+}
+
 /**
  * `picture` drawn through `map` (a point of it, 0–1 across and down, to
  * pixels of a `size` picture) on a clear picture of that size, in a mesh
@@ -409,29 +684,191 @@ export function mappedPicture(
 ): Picture {
   const output = newPicture(device, size.width, size.height);
   const mesh = meshOf(map, size, least);
-  const chain = mesh ? chainOf(device, picture) : null;
-  const corners =
-    mesh && chain
-      ? meshCorners(
-          mesh.points,
-          mesh.cells,
-          mesh.cells,
-          picture,
-          size,
-          chain.halves.length - 1,
-        )
-      : new Float32Array(0);
-  const { draw } = pipelinesOf(device);
+  const top = halvesOf(picture.width, picture.height).length - 1;
+  const corners = mesh
+    ? meshCorners(mesh.points, mesh.cells, mesh.cells, picture, size, top)
+    : new Float32Array(0);
+  const pipes = pipelinesOf(device);
+  const buffers: GPUBuffer[] = [];
+  const textures: GPUTexture[] = [];
+  const encoder = device.createCommandEncoder({ label: 'resample' });
+  const color: GPURenderPassColorAttachment = {
+    view: output.texture.createView(),
+    clearValue: { r: 0, g: 0, b: 0, a: 0 },
+    loadOp: 'clear',
+    storeOp: 'store',
+  };
+  if (!corners.length) {
+    encoder.beginRenderPass({ colorAttachments: [color] }).end();
+  } else {
+    const chain = chainOf(device, picture, deepestLevel(corners));
+    const uniform = valuesOf(device, chain, size, resampling);
+    buffers.push(chain.buffer, uniform);
+    const view = picture.texture.createView();
+    if (least === null) {
+      // One cell: over its hull, without a depth test.
+      const records = bufferOf(device, cellRecords(corners), BUFFER.STORAGE);
+      const count = corners.length / (3 * CORNER_FLOATS);
+      const hull = hullCorners([{ corners, first: 0, count }], 0);
+      const vertices = bufferOf(device, hull.data, BUFFER.VERTEX);
+      buffers.push(records, vertices);
+      const pass = encoder.beginRenderPass({ colorAttachments: [color] });
+      pass.setPipeline(pipes.cell);
+      pass.setBindGroup(
+        0,
+        device.createBindGroup({
+          layout: pipes.cell.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: uniform } },
+            { binding: 1, resource: { buffer: chain.buffer } },
+            { binding: 2, resource: view },
+            { binding: 3, resource: { buffer: records } },
+          ],
+        }),
+      );
+      pass.setVertexBuffer(0, vertices);
+      pass.draw(hull.counts[0]);
+      pass.end();
+    } else {
+      const depth = device.createTexture({
+        size: [size.width, size.height],
+        format: 'depth32float',
+        usage: TEXTURE.RENDER_ATTACHMENT,
+      });
+      textures.push(depth);
+      const vertices = bufferOf(device, corners, BUFFER.VERTEX);
+      buffers.push(vertices);
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [color],
+        depthStencilAttachment: {
+          view: depth.createView(),
+          depthClearValue: 1,
+          depthLoadOp: 'clear',
+          depthStoreOp: 'discard',
+        },
+      });
+      pass.setPipeline(pipes.draw);
+      pass.setBindGroup(
+        0,
+        device.createBindGroup({
+          layout: pipes.draw.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: uniform } },
+            { binding: 1, resource: { buffer: chain.buffer } },
+            { binding: 2, resource: view },
+          ],
+        }),
+      );
+      pass.setVertexBuffer(0, vertices);
+      pass.draw(corners.length / CORNER_FLOATS);
+      pass.end();
+    }
+  }
+  device.queue.submit([encoder.finish()]);
+  for (const buffer of buffers) buffer.destroy();
+  for (const texture of textures) texture.destroy();
+  return output;
+}
+
+/** Straight color again from premultiplied (what copies laid under one another add up to). */
+const STRAIGHT: PixelPass = {
+  name: 'resample: straight',
+  values: [],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f {
+  if (color.a <= 0.0) { return vec4f(0.0); }
+  return vec4f(color.rgb / color.a, color.a);
+}
+`,
+};
+
+/** How far in from its edges a copy read at the picture itself fully shows, in its pixels: past bicubic's reach. */
+const SHOWN_IN = 3;
+
+/**
+ * `picture` drawn through each of `maps` as `mappedPicture` draws one
+ * cell (`resampling` where it is not shrunk), each laid over the ones
+ * before it in floats (the first over clear), as a new `size` picture;
+ * `picture` is left to the caller. All in one pass, the last first, each
+ * laid under what is there: the same sum as each laid over the ones
+ * before. An `opaque` picture's copy hides what is under it where it
+ * fully shows (read at the picture itself, every pixel it reads in it),
+ * and those pixels of the copies under it are not drawn. Null when the
+ * device cannot blend floats (`float32-blendable`): the caller lays each.
+ */
+export function laidCopies(
+  device: GPUDevice,
+  picture: Picture,
+  maps: ((s: number, t: number) => [number, number])[],
+  size: Size,
+  resampling: Resampling,
+  opaque: boolean,
+): Picture | null {
+  const pipes = pipelinesOf(device);
+  const { under, cover } = pipes;
+  if (!under || !cover) return null;
+  const accumulated = newPicture(device, size.width, size.height);
   const depth = device.createTexture({
     size: [size.width, size.height],
-    format: 'depth32float',
+    format: COPY_DEPTH_FORMAT,
     usage: TEXTURE.RENDER_ATTACHMENT,
   });
-  const encoder = device.createCommandEncoder({ label: 'resample' });
+  const cells: Cell[] = [];
+  let first = 0;
+  let deepest = 0;
+  for (const map of maps) {
+    const corners = cellCorners(picture, map, size);
+    const count = corners.length / (3 * CORNER_FLOATS);
+    cells.push({ corners, first, count });
+    first += count;
+    deepest = Math.max(deepest, deepestLevel(corners));
+  }
+  const records = new Float32Array(first * RECORD_FLOATS);
+  for (const cell of cells) {
+    records.set(cellRecords(cell.corners), cell.first * RECORD_FLOATS);
+  }
+  // Each copy's covered middle: the picture short of its edges by more
+  // than a reading reaches, where a copy read at the picture itself is
+  // whole (only when nothing shrinks, so every copy reads the picture).
+  const covers =
+    opaque &&
+    deepest === 0 &&
+    picture.width > 2 * SHOWN_IN &&
+    picture.height > 2 * SHOWN_IN;
+  // Two triangles a copy, the last copy's first, as the copies are drawn.
+  const order = [...cells].reverse();
+  const coverVertices = new Float32Array(
+    Math.max(1, covers ? maps.length * 6 : 0) * CELL_CORNER_WORDS,
+  );
+  if (covers) {
+    const s0 = SHOWN_IN / picture.width;
+    const t0 = SHOWN_IN / picture.height;
+    [...maps].reverse().forEach((map, k) => {
+      const a = map(s0, t0);
+      const b = map(1 - s0, t0);
+      const c = map(s0, 1 - t0);
+      const d = map(1 - s0, 1 - t0);
+      [a, b, d, a, d, c].forEach(([x, y], j) => {
+        coverVertices.set([x, y, COVERED], (k * 6 + j) * CELL_CORNER_WORDS);
+      });
+    });
+  }
+  const chain = chainOf(device, picture, deepest);
+  const uniform = valuesOf(device, chain, size, resampling);
+  const hulls = hullCorners(order, COPY_DEPTH);
+  const buffers = [
+    chain.buffer,
+    uniform,
+    bufferOf(device, records, BUFFER.STORAGE),
+    bufferOf(device, hulls.data, BUFFER.VERTEX),
+    bufferOf(device, coverVertices, BUFFER.VERTEX),
+  ];
+  const [, , recordBuffer, hullBuffer, coverBuffer] = buffers;
+  const encoder = device.createCommandEncoder({ label: 'laid copies' });
   const pass = encoder.beginRenderPass({
     colorAttachments: [
       {
-        view: output.texture.createView(),
+        view: accumulated.texture.createView(),
         clearValue: { r: 0, g: 0, b: 0, a: 0 },
         loadOp: 'clear',
         storeOp: 'store',
@@ -444,48 +881,42 @@ export function mappedPicture(
       depthStoreOp: 'discard',
     },
   });
-  const buffers: GPUBuffer[] = [];
-  if (chain && corners.length) {
-    const numbers = new ArrayBuffer(16 + 16 * MOST_LEVELS);
-    new Float32Array(numbers, 0, 2).set([size.width, size.height]);
-    new Uint32Array(numbers, 8, 2).set([
-      resampling === 'bicubic' ? 1 : 0,
-      chain.halves.length - 1,
-    ]);
-    const levels = new Uint32Array(numbers, 16, 4 * MOST_LEVELS);
-    chain.halves.forEach((half, i) => {
-      levels.set([half.offset, half.width, half.height, 0], i * 4);
-    });
-    const uniform = device.createBuffer({
-      size: numbers.byteLength,
-      usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
-    });
-    device.queue.writeBuffer(uniform, 0, numbers);
-    const vertices = device.createBuffer({
-      size: corners.byteLength,
-      usage: BUFFER.VERTEX | BUFFER.COPY_DST,
-    });
-    device.queue.writeBuffer(vertices, 0, corners);
-    buffers.push(uniform, vertices, chain.buffer);
-    pass.setPipeline(draw);
-    pass.setBindGroup(
-      0,
-      device.createBindGroup({
-        layout: draw.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: uniform } },
-          { binding: 1, resource: { buffer: chain.buffer } },
-        ],
-      }),
-    );
-    pass.setVertexBuffer(0, vertices);
-    pass.draw(corners.length / CORNER_FLOATS);
-  }
+  const drawing = device.createBindGroup({
+    layout: under.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: uniform } },
+      { binding: 1, resource: { buffer: chain.buffer } },
+      { binding: 2, resource: picture.texture.createView() },
+      { binding: 3, resource: { buffer: recordBuffer } },
+    ],
+  });
+  const covering = device.createBindGroup({
+    layout: cover.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: uniform } }],
+  });
+  let hullAt = 0;
+  hulls.counts.forEach((corners, k) => {
+    if (corners) {
+      pass.setPipeline(under);
+      pass.setBindGroup(0, drawing);
+      pass.setVertexBuffer(0, hullBuffer);
+      pass.draw(corners, 1, hullAt);
+      hullAt += corners;
+    }
+    if (covers) {
+      pass.setPipeline(cover);
+      pass.setBindGroup(0, covering);
+      pass.setVertexBuffer(0, coverBuffer);
+      pass.draw(6, 1, k * 6);
+    }
+  });
   pass.end();
   device.queue.submit([encoder.finish()]);
   for (const buffer of buffers) buffer.destroy();
   depth.destroy();
-  return output;
+  const out = runPixelPass(device, STRAIGHT, accumulated, {});
+  closePicture(device, accumulated);
+  return out;
 }
 
 /**

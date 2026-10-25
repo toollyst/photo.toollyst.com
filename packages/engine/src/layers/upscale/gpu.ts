@@ -1,3 +1,4 @@
+import { type PixelTest, testedBoxesOf } from '../../render/gpu/bounds';
 import { onDeviceLost } from '../../render/gpu/device';
 import { GpuTileSink, PAST_RANGE } from '../../render/gpu/model-tiles';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
@@ -14,16 +15,19 @@ import { type upscale, upscaleFactor } from './spec';
  * the picture's transparency is enlarged from its own alpha in floats, as
  * the 8-bit engine enlarges it from its bytes, and what the model saw
  * clipped away (light past white, colors past sRGB) goes back on,
- * enlarged as Photoshop's bicubic enlarges. A quick preview is the
- * picture enlarged that way, without the model (the 8-bit engine leaves
- * it to the canvas's own smoothing).
+ * enlarged as Photoshop's bicubic enlarges (when there is any). A quick
+ * preview is the picture enlarged that way, without the model (the 8-bit
+ * engine leaves it to the canvas's own smoothing).
  */
 
-/** The model's colors with the picture's alpha (bilinear, edges held, as `withAlpha`) and its range put back. */
-const FINISH: PixelPass = {
-  name: 'upscale: finish',
+/**
+ * The model's colors with the picture's alpha (bilinear, edges held, as
+ * `withAlpha`) and, with `past`, its range put back.
+ */
+const finishOf = (past: boolean): PixelPass => ({
+  name: past ? 'upscale: finish, range put back' : 'upscale: finish',
   values: ['factor'],
-  pictures: ['source', 'past'],
+  pictures: past ? ['source', 'past'] : ['source'],
   code: /* wgsl */ `
 fn alpha_at(p: vec2i) -> f32 {
   let last = vec2i(textureDimensions(source)) - 1;
@@ -40,8 +44,21 @@ fn pixel(color: vec4f) -> vec4f {
   let a11 = alpha_at(a + vec2i(1, 1));
   let top = a00 + (a10 - a00) * k.x;
   let bottom = a01 + (a11 - a01) * k.x;
-  let rgb = color.rgb + textureLoad(past, here, 0).rgb;
+  let rgb = color.rgb${past ? ' + textureLoad(past, here, 0).rgb' : ''};
   return vec4f(rgb, top + (bottom - top) * k.y);
+}
+`,
+});
+
+const FINISH = finishOf(false);
+const FINISH_PAST = finishOf(true);
+
+/** A color past 0–1 (light past white, colors past sRGB): what `PAST_RANGE` keeps (none: zero). */
+const PAST: PixelTest = {
+  name: 'upscale: past range',
+  code: /* wgsl */ `
+fn test(c: vec4f, at: vec2u) -> u32 {
+  return select(0u, 2u, any(c.rgb != clamp(c.rgb, vec3f(0.0), vec3f(1.0))));
 }
 `,
 };
@@ -53,6 +70,13 @@ fn pixel(color: vec4f) -> vec4f {
  * last one, so it holds one picture.
  */
 let last: { key: string; colors: Promise<Picture> } | null = null;
+
+/**
+ * The key of the bytes each picture showed the model (`pixelsKey`): a
+ * picture is never changed once made, so a look at the same one again
+ * finds the last drawing without reading the picture back.
+ */
+const seen = new WeakMap<Picture, string>();
 
 onDeviceLost(() => {
   last = null;
@@ -66,9 +90,14 @@ async function drawnColors(
   status: RenderContext['status'],
 ): Promise<Picture> {
   const { model, draw } = await upscaler(factor, status);
+  const keyOf = (pixels: string) => `${model}:${factor}:${pixels}`;
+  const known = seen.get(input);
+  if (known !== undefined && last?.key === keyOf(known)) return last.colors;
   const { width, height } = input;
   const picture = { width, height, data: await levelsOf(device, input) };
-  const key = `${model}:${factor}:${pixelsKey(picture)}`;
+  const pixels = pixelsKey(picture);
+  seen.set(input, pixels);
+  const key = keyOf(pixels);
   if (last?.key === key) return last.colors;
   const sink = new GpuTileSink(device, width * factor, height * factor);
   const colors = draw(picture, sink).then(
@@ -107,11 +136,21 @@ export const gpuUpscale: GpuRenderer<typeof upscale.props> = async (
   const height = input.height * factor;
   if (scale < 1) return sizedPicture(device, input, width, height);
   const colors = await drawnColors(device, input, factor, status);
+  // Nothing past 0–1: the range to put back is zero everywhere.
+  if (!(await testedBoxesOf(device, input, PAST)).sure) {
+    return runPixelPass(
+      device,
+      FINISH,
+      colors,
+      { factor },
+      { pictures: { source: input } },
+    );
+  }
   const range = runPixelPass(device, PAST_RANGE, input, {});
   const past = sizedPicture(device, range, width, height);
   const out = runPixelPass(
     device,
-    FINISH,
+    FINISH_PAST,
     colors,
     { factor },
     { pictures: { source: input, past } },

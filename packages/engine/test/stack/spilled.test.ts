@@ -6,20 +6,8 @@ import {
   type Plane,
   SpillPool,
 } from '../../src/core/spill-plane';
-import {
-  IDENTITY,
-  type Warp,
-  warpLayer,
-  warpRows,
-} from '../../src/stack/align';
 import { boundaryWarp, cropToFilled } from '../../src/stack/boundary-warp';
 import { fillEdges } from '../../src/stack/fill-edges';
-import {
-  exposureFusion,
-  focusStack,
-  type StackMode,
-  stackPixels,
-} from '../../src/stack/merge';
 import {
   gridRows,
   type PanoramaLayout,
@@ -29,21 +17,18 @@ import {
   stitchRows,
   stitchSeams,
 } from '../../src/stack/panorama';
-import type { Layer } from '../../src/stack/pyramid';
 import {
   boundaryWarpSpilled,
   cropToFilledSpilled,
   fillEdgesSpilled,
-  mergeSpilled,
   onShots,
-  type SpilledShot,
   stitchSpilled,
   stretchSpilled,
-  warpSpilled,
 } from '../../src/stack/spilled';
 
 /*
- * Panorama and Merge photos past the memory they may hold (RT-154): with
+ * Panoramas past the memory they may hold (RT-154; Merge photos:
+ * `merge-gpu.test.ts`): with
  * a pool a hundredth of what the work needs, every band but a few goes to
  * the disk and comes back, and the pixels are the in-memory ones bit for
  * bit (filling edges fills tile by tile: its fill is its own, the
@@ -301,117 +286,4 @@ describe('a panorama past memory', () => {
       })(),
     ).rejects.toBeInstanceOf(OutOfDisk);
   });
-});
-
-describe('merging photos past memory', () => {
-  const width = 131;
-  const height = 87;
-  const next = random(11);
-  const images: Layer[] = [0, 1, 2].map((k) => ({
-    width,
-    height,
-    channels: 3,
-    // Light past white and a little below black, as the GPU engine's floats.
-    data: Float32Array.from(
-      { length: width * height * 3 },
-      (_, i) =>
-        (Math.sin(i * 0.013 * (k + 1)) * 0.5 + 0.5) * 1.4 - 0.05 + next() * 0.1,
-    ),
-  }));
-  const warps: Warp[] = [
-    IDENTITY,
-    [1.01, 0.02, -0.015, 0.99, 2.3, -1.7],
-    [0.98, -0.01, 0.01, 1.02, -3.1, 2.2],
-  ];
-
-  it('lines up the same pixels, spilling', async () => {
-    for (const warp of warps) {
-      const inMemory = warpLayer(images[1], warp);
-      const { pool } = smallPool();
-      const plane = await planeOf(pool, images[1], 3);
-      const lined = await warpSpilled(plane, warp, pool);
-      expect(pool.peak).toBeLessThanOrEqual(LIMIT);
-      expect(bitsApart(await all(lined.image), inMemory.image.data)).toBe(0);
-      expect([...(await (lined.covered as Plane).read())]).toEqual([
-        ...inMemory.covered,
-      ]);
-      pool.close();
-    }
-    // Rows past what it was given: nothing written, the rows it needs said.
-    const warp = warps[1];
-    const inMemory = warpLayer(images[1], warp);
-    const lined = new Float32Array(width * 10 * 3);
-    const where = new Uint8Array(width * 10);
-    const rowsOf = (top: number, bottom: number) =>
-      images[1].data.subarray(top * width * 3, (bottom + 1) * width * 3);
-    const needs = warpRows(
-      rowsOf(30, 35),
-      30,
-      35,
-      width,
-      height,
-      3,
-      warp,
-      30,
-      40,
-      lined,
-      where,
-    );
-    expect(needs).not.toBeNull();
-    const [top, bottom] = needs as [number, number];
-    expect(top).toBeLessThanOrEqual(30);
-    expect(bottom).toBeGreaterThan(35);
-    expect(where.every((v) => v === 0)).toBe(true);
-    expect(
-      warpRows(
-        rowsOf(top, bottom),
-        top,
-        bottom,
-        width,
-        height,
-        3,
-        warp,
-        30,
-        40,
-        lined,
-        where,
-      ),
-    ).toBeNull();
-    expect(
-      bitsApart(
-        lined,
-        inMemory.image.data.subarray(30 * width * 3, 40 * width * 3),
-      ),
-    ).toBe(0);
-  });
-
-  for (const mode of ['hdr', 'focus', 'median', 'mean', 'lighten', 'darken']) {
-    it(`merges the same pixels (${mode}), spilling`, async () => {
-      const lined = images.map((image, k) => warpLayer(image, warps[k]));
-      const covered = lined.map((shot, k) =>
-        k ? shot.covered : new Uint8Array(width * height).fill(1),
-      );
-      const set = [images[0], lined[1].image, lined[2].image];
-      const inMemory =
-        mode === 'hdr'
-          ? exposureFusion(set, covered)
-          : mode === 'focus'
-            ? focusStack(set, covered)
-            : stackPixels(set, mode as StackMode, covered);
-      const { pool, disk } = smallPool();
-      const shots: SpilledShot[] = [
-        { image: await planeOf(pool, images[0], 3), covered: null },
-      ];
-      for (const k of [1, 2]) {
-        shots.push(
-          await warpSpilled(await planeOf(pool, images[k], 3), warps[k], pool),
-        );
-      }
-      const out = await mergeSpilled(shots, mode, pool);
-      expect(pool.peak).toBeLessThanOrEqual(LIMIT);
-      expect(pool.written).toBeGreaterThan(0);
-      expect(disk.files.size).toBeGreaterThan(0);
-      expect(bitsApart(await all(out), inMemory.data)).toBe(0);
-    });
-  }
 });

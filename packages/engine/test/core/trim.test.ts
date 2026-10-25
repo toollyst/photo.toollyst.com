@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'vitest';
 
-import { FLOAT_TRIM, trimBox, trimBoxOfFloats } from '../../src/core/trim';
+import {
+  FLOAT_TRIM,
+  floatTrimBelow,
+  type TrimBox,
+  trimBox,
+  trimBoxOfFloats,
+  trimmedTo,
+} from '../../src/core/trim';
 
 const ALL = { top: true, bottom: true, left: true, right: true };
 
@@ -147,6 +154,128 @@ describe('trimBoxOfFloats', () => {
       width: 1,
       height: 1,
     });
+  });
+
+  test('a float32 alpha is clear exactly when it is at most floatTrimBelow', () => {
+    const below = floatTrimBelow();
+    expect(Math.fround(below)).toBe(below);
+    expect(below).toBeLessThanOrEqual(FLOAT_TRIM);
+    const next = new Float32Array([below]);
+    new Uint32Array(next.buffer)[0] += 1;
+    expect(next[0]).toBeGreaterThan(FLOAT_TRIM);
+  });
+
+  test('the GPU decides in float32 as the CPU does, or says it is unsure', () => {
+    // The GPU's test (layers/trim/gpu.ts), in float32: what surely is
+    // kept, and what might be (off by exactly the tolerance, rounded).
+    function gpuBoxes(
+      data: Float32Array,
+      width: number,
+      height: number,
+      corner: number,
+    ) {
+      const tolerance = Math.fround(FLOAT_TRIM);
+      const clear = floatTrimBelow();
+      const shown = (p: number) =>
+        data[p + 3] <= clear
+          ? [0, 0, 0, 0]
+          : Array.from(data.subarray(p, p + 4));
+      const c = shown(corner);
+      const boxes: (TrimBox | null)[] = [null, null];
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const v = shown((y * width + x) * 4);
+          const off = v.map((value, i) => Math.abs(Math.fround(value - c[i])));
+          const which = off.some((d) => d > tolerance)
+            ? 0
+            : off.some((d) => d === tolerance)
+              ? 1
+              : -1;
+          if (which < 0) continue;
+          const box = boxes[which];
+          if (!box) {
+            boxes[which] = { x, y, width: 1, height: 1 };
+            continue;
+          }
+          const right = Math.max(box.x + box.width, x + 1);
+          const bottom = Math.max(box.y + box.height, y + 1);
+          box.x = Math.min(box.x, x);
+          box.y = Math.min(box.y, y);
+          box.width = right - box.x;
+          box.height = bottom - box.y;
+        }
+      }
+      return boxes;
+    }
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    const tolerance = Math.fround(FLOAT_TRIM);
+    let decided = 0;
+    for (let trial = 0; trial < 200; trial++) {
+      const [width, height] = [5 + (trial % 7), 4 + (trial % 5)];
+      const data = new Float32Array(width * height * 4);
+      const base = [random(), random(), random(), random() < 0.2 ? 0 : 1];
+      for (let p = 0; p < width * height; p++) {
+        for (let c = 0; c < 4; c++) {
+          // Mostly the corner's color, some off by about the tolerance.
+          const r = random();
+          const off =
+            r < 0.6
+              ? 0
+              : r < 0.8
+                ? (random() - 0.5) * 4 * tolerance
+                : random() - 0.5;
+          data[p * 4 + c] = base[c] + (r < 0.7 ? 0 : off);
+        }
+        if (random() < 0.1) data[p * 4 + 3] = random() * 2 * FLOAT_TRIM;
+      }
+      for (const by of ['top-left', 'bottom-right'] as const) {
+        const corner = by === 'top-left' ? 0 : (width * height - 1) * 4;
+        const [sure, maybe] = gpuBoxes(data, width, height, corner);
+        const exact = trimBoxOfFloats(
+          Float32Array.from(data),
+          width,
+          height,
+          by,
+          ALL,
+        );
+        const unsure =
+          maybe &&
+          !(
+            sure &&
+            maybe.x >= sure.x &&
+            maybe.y >= sure.y &&
+            maybe.x + maybe.width <= sure.x + sure.width &&
+            maybe.y + maybe.height <= sure.y + sure.height
+          );
+        if (unsure) continue;
+        decided++;
+        expect(trimmedTo(sure, width, height, ALL), `${trial} ${by}`).toEqual(
+          exact,
+        );
+      }
+      // Clear: alpha over floatTrimBelow, decided exactly.
+      let drawn: TrimBox | null = null;
+      for (let p = 0; p < width * height; p++) {
+        if (!(data[p * 4 + 3] > floatTrimBelow())) continue;
+        const [x, y] = [p % width, Math.floor(p / width)];
+        const box: TrimBox = drawn ?? { x, y, width: 1, height: 1 };
+        const right = Math.max(box.x + box.width, x + 1);
+        const bottom = Math.max(box.y + box.height, y + 1);
+        box.x = Math.min(box.x, x);
+        box.y = Math.min(box.y, y);
+        box.width = right - box.x;
+        box.height = bottom - box.y;
+        drawn = box;
+      }
+      expect(trimmedTo(drawn, width, height, ALL)).toEqual(
+        trimBoxOfFloats(Float32Array.from(data), width, height, 'clear', ALL),
+      );
+    }
+    expect(decided).toBeGreaterThan(300);
   });
 
   test('clear is clear whatever color it hides', () => {

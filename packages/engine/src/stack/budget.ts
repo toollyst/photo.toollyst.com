@@ -4,12 +4,14 @@ import { stitchSize } from './panorama';
 
 /*
  * How much memory Panorama and Merge photos hold while the GPU engine
- * works them out (their solvers run on the CPU over every shot at once, in
- * floats: 16 bytes a pixel, `layers/panorama/gpu.ts`, `layers/stack/gpu.ts`),
- * and the size they are made at: always their own, never shrunk to a
- * canvas or a texture (high-bit-pipeline.md §3: Photoshop is the floor).
- * Within the engine's memory budget (70 % of RAM, `render/memory-budget.ts`)
- * they are made in memory; past it, a band at a time (`stack/spilled.ts`):
+ * works them out (Panorama's solvers run on the CPU over every shot at
+ * once, in floats: 16 bytes a pixel, `layers/panorama/gpu.ts`; Merge
+ * photos on the GPU, `layers/stack/gpu.ts`), and the size they are made
+ * at: always their own, never shrunk to a canvas or a texture
+ * (high-bit-pipeline.md §3: Photoshop is the floor). Within the engine's
+ * memory budget (70 % of RAM, `render/memory-budget.ts`) they are made in
+ * memory; past it, a band at a time (`stack/spilled.ts`,
+ * `render/gpu/bands.ts`):
  * half the budget in memory, the rest on the disk's scratch, read back
  * when needed (RT-154). The budget bounds the memory, never what can be
  * made: only a disk without room for the rest says no, before anything
@@ -50,10 +52,12 @@ export function panoramaBytes(
 }
 
 /**
- * About the most bytes merging `count` photos at `size` holds: each photo
- * as RGB floats with where it covers, one more read and lined up, the
- * merge (exposure fusion and focus stacking blend in Laplacian pyramids),
- * and the result and its picture on the GPU.
+ * About the most bytes merging `count` photos at `size` holds, counted as
+ * when it ran on the CPU: each photo as RGB floats with where it covers,
+ * one more read and lined up, the merge (exposure fusion and focus
+ * stacking blend in Laplacian pyramids), and the result and its picture
+ * on the GPU. On the GPU (`layers/stack/merge-gpu.ts`) it holds less (a
+ * shot lined up at a time, each weight one float), so this bounds it.
  */
 export function stackBytes(size: Size, count: number, mode: string): number {
   const pyramids = mode === 'hdr' || mode === 'focus';

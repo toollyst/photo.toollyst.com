@@ -207,6 +207,13 @@ async function onGpu({ width, height, scale = 1 }: Sized, other = true) {
 const canvasPhoto = (width: number, height: number) =>
   createImageBitmap(pictureOf(width, height));
 
+/**
+ * A layer whose warm-up takes this long is timed once (`timeRuns`'s
+ * `enough`): a few seconds each way is what the budget needs to know, and
+ * three more runs of the slowest cost the section most of its time.
+ */
+const ENOUGH_MS = 4000;
+
 type LayerInput = Sized & {
   kind: string;
   engine: Engine;
@@ -239,6 +246,7 @@ async function layerTime({
         },
         {
           runs,
+          enough: ENOUGH_MS,
           after: (made) => {
             passthrough = made === bitmap;
             if (made !== bitmap) made.close();
@@ -262,6 +270,7 @@ async function layerTime({
       },
       {
         runs,
+        enough: ENOUGH_MS,
         after: (out) => {
           passthrough = out === gpu.input;
           if (out !== gpu.input) closePicture(gpu.device, out);

@@ -1,3 +1,4 @@
+import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 import {
   photo,
@@ -120,9 +121,76 @@ export async function startWithModels(page: Page) {
   await stubUpscaleModel(page);
   await stubDenoiseModel(page);
   await start(page);
+  await modelsKept(page);
   // The window hands the model worker its kept models once a photo is
   // open, as a model layer always has one.
   await openImage(page, photo('models.png', 64, 64));
+}
+
+/** The items whose stand-ins `startWithModels` keeps. */
+const STAND_INS = ['cutout', 'erase', 'upscale', 'denoise'];
+
+/**
+ * Waits until the stand-ins' files are kept on the device. The stubs keep
+ * them as the page starts, without waiting (an init script); a file not
+ * there when a layer asks for its model is downloaded instead, which the
+ * stubs refuse ("Couldn’t load the … model"), and a write that fails (a
+ * full disk) is never told. So each file is looked for, written here
+ * where it is still missing, and a write that fails says why.
+ */
+async function modelsKept(page: Page) {
+  const files = STAND_INS.flatMap(keptItem);
+  const failed = await page.evaluate(async (files) => {
+    const folderOf = async (path: string[], create: boolean) => {
+      let folder = await navigator.storage.getDirectory();
+      for (const name of path.slice(0, -1)) {
+        folder = await folder.getDirectoryHandle(name, { create });
+      }
+      return folder;
+    };
+    const sizeOf = async (path: string[]) => {
+      try {
+        const folder = await folderOf(path, false);
+        const handle = await folder.getFileHandle(path[path.length - 1]);
+        return (await handle.getFile()).size;
+      } catch {
+        return -1;
+      }
+    };
+    let left = files;
+    const until = Date.now() + 20_000;
+    while (left.length && Date.now() < until) {
+      const sizes = await Promise.all(left.map(({ path }) => sizeOf(path)));
+      left = left.filter((file, i) => sizes[i] !== file.bytes);
+      if (left.length) await new Promise((done) => setTimeout(done, 250));
+    }
+    const out: string[] = [];
+    for (const { path, bytes, model } of left) {
+      try {
+        const folder = await folderOf(path, true);
+        const file = await folder.getFileHandle(path[path.length - 1], {
+          create: true,
+        });
+        const writable = await file.createWritable();
+        await writable.truncate(bytes);
+        await writable.write({
+          type: 'write',
+          position: 0,
+          data: new TextEncoder().encode(model),
+        });
+        await writable.close();
+        if ((await sizeOf(path)) !== bytes) throw new Error('not kept');
+      } catch (error) {
+        out.push(`${path.join('/')}: ${String(error)}`);
+      }
+    }
+    return out;
+  }, files);
+  if (failed.length) {
+    throw new Error(
+      `The model stand-ins could not be kept: ${failed.join('; ')}`,
+    );
+  }
 }
 
 /**
