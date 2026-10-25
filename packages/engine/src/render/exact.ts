@@ -1,6 +1,6 @@
 import { type BlendIf, blendIfWeight } from '../core/blend-if';
 import { boxBlur } from '../core/box-blur';
-import { decontaminate } from '../selection/decontaminate';
+import { decontaminate, INSIDE } from '../selection/decontaminate';
 import { drawMesh, type FloatPixels, mipLevels } from './resample';
 
 /*
@@ -246,9 +246,13 @@ export function exactDecontaminated(
 ): Float32Array {
   const levels = Float32Array.from(layer, (v) => v * 255);
   const shown = new Float32Array(width * height);
-  // A mask from bytes is those bytes exactly.
+  // A mask from bytes is those bytes exactly. One in floats is cut where
+  // its byte would be: under half a level shows nothing, from half a level
+  // under INSIDE it is fully shown (as `decontaminatedPicture` reads it).
   for (let p = 0; p < shown.length; p++) {
-    shown[p] = Math.fround(mask[p * 4 + 3] * 255);
+    const level = Math.fround(mask[p * 4 + 3] * 255);
+    shown[p] =
+      level < 0.5 ? 0 : level >= INSIDE - 0.5 ? Math.max(level, INSIDE) : level;
   }
   decontaminate(levels, shown, width, height, amount);
   return Float32Array.from(levels, (v) => v / 255);
