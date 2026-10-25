@@ -1,9 +1,10 @@
+import { toSrgb } from '../core/color-space';
 import { packBitsDecode, packBitsEncode } from './packbits';
 
 /*
  * The alpha channels of a Photoshop file (saved selections), which sit in
  * the file's own picture after its colors and which the file library
- * leaves out: read from the image data (raw or PackBits, 8 or 16 bits),
+ * leaves out: read from the image data (raw or PackBits, 8, 16 or 32 bits),
  * with their names (image resources 1045, else 1006), and added to a file
  * that was written without them. A file whose layers count negative keeps
  * its picture's transparency in the first extra channel, which is no alpha
@@ -242,25 +243,48 @@ export function eachImageRow(
   return true;
 }
 
-/** Every channel of the file's own picture as 8-bit planes; null when it can't be read. */
-function planesOf(bytes: Uint8Array, layout: Layout): Uint8Array[] | null {
+/** A 0–1 value as the nearest level, past 0–1 (and NaN) held to the ends. */
+const levelOf = (value: number) =>
+  value > 0 ? Math.round(Math.min(1, value) * 255) : 0;
+
+/**
+ * Every channel of the file's own picture as 8-bit planes; null when it
+ * can't be read. At 32 bits the samples are floats: the colors linear
+ * light (Photoshop's 32 bits), sRGB encoded here as an 8-bit file's are;
+ * transparency and alpha channels as they are.
+ */
+function planesOf(
+  bytes: Uint8Array,
+  layout: Layout,
+  colors: number,
+): Uint8Array[] | null {
   const { width, height, channels, depth } = layout;
-  if (depth !== 8 && depth !== 16) return null;
+  if (depth !== 8 && depth !== 16 && depth !== 32) return null;
   const step = depth / 8;
   const planes = Array.from(
     { length: channels },
     () => new Uint8Array(width * height),
   );
   const read = eachImageRow(bytes, layout, (c, y, row) => {
+    const plane = planes[c];
+    const at = y * width;
+    if (depth === 32) {
+      const view = new DataView(row.buffer, row.byteOffset, row.byteLength);
+      for (let x = 0; x < width; x++) {
+        const value = view.getFloat32(x * 4);
+        plane[at + x] = levelOf(c < colors ? toSrgb(value) : value);
+      }
+      return;
+    }
     // 16 bits: the high byte, big-endian first.
-    for (let x = 0; x < width; x++) planes[c][y * width + x] = row[x * step];
+    for (let x = 0; x < width; x++) plane[at + x] = row[x * step];
   });
   return read ? planes : null;
 }
 
 /**
  * The file's own picture, a channel a plane, with its alpha channels named;
- * null when it is not a file this reads (32 bits, a mode without a known
+ * null when it is not a file this reads (1 bit, a mode without a known
  * count of colors, cut short).
  */
 export function readPsdPlanes(bytes: Uint8Array): PsdPlanes | null {
@@ -268,7 +292,7 @@ export function readPsdPlanes(bytes: Uint8Array): PsdPlanes | null {
   if (!layout) return null;
   const colors = COLORS[layout.mode];
   if (!colors || layout.channels < colors) return null;
-  const planes = planesOf(bytes, layout);
+  const planes = planesOf(bytes, layout, colors);
   if (!planes) return null;
   const extra = planes.slice(colors);
   const transparency =
