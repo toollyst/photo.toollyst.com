@@ -23,6 +23,23 @@ describe('making', () => {
     expect(readMaking(kept)).toEqual(making);
   });
 
+  it('reads every step back, and all that was asked and said (RT-139; were 200 steps and 400 letters)', () => {
+    const words = 'word '.repeat(400).trim();
+    const making = {
+      by: 'ai' as const,
+      asked: words,
+      steps: Array.from({ length: 250 }, (_, i) => ({
+        label: `Step ${i + 1}`,
+        say: words,
+        document: text.photo,
+      })),
+    };
+    const read = readMaking(JSON.parse(JSON.stringify(savedMaking(making))));
+    expect(read?.steps).toHaveLength(250);
+    expect(read?.asked).toBe(words);
+    expect(read?.steps.at(-1)?.say).toBe(words);
+  });
+
   it('reads what is not a making as none', () => {
     expect(readMaking(null)).toBeNull();
     expect(readMaking({ by: 'robot', steps: [] })).toBeNull();
