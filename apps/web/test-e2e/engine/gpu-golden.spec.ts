@@ -5,6 +5,7 @@ import {
   decodePngFloat,
   decodeTiffFloat,
   type Golden,
+  type GoldenApart,
   goldenApart,
   goldenOf,
 } from '@photo/engine/testing';
@@ -75,6 +76,7 @@ type Check = {
   error?: string;
   untested?: string;
   stale?: string;
+  worst?: GoldenApart['worst'];
 };
 
 type File<T> = { about: Record<string, string>; cases: T[] };
@@ -261,6 +263,14 @@ test.describe('checking', () => {
     console.log(
       JSON.stringify(
         checks.map((check) => [check.name, check.max, check.cells]),
+      ),
+    );
+    // Where a scene is more than a level off, to work out its exact value.
+    console.log(
+      JSON.stringify(
+        checks
+          .filter((check) => (check.max ?? 0) > 1)
+          .map((check) => [check.name, check.worst]),
       ),
     );
     expectWithin(checks);

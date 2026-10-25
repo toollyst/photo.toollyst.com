@@ -47,6 +47,8 @@ export type GoldenApart = {
   over: number;
   /** When the result is another size: both sizes. */
   size?: string;
+  /** Where `max` is: the pixel, the golden's bytes and the result's RGBA in levels (to work out its exact value there). */
+  worst?: { x: number; y: number; golden: number[]; result: number[] };
 };
 
 /** A picture as RGBA: straight floats 0–1, or 8-bit bytes. */
@@ -258,6 +260,7 @@ export function goldenApart(
   }
   let max = 0;
   let over = 0;
+  let worst: GoldenApart['worst'];
   for (const { p, rgba } of kept) {
     const alpha = rgba[3];
     for (let c = 0; c < 4; c++) {
@@ -266,7 +269,15 @@ export function goldenApart(
         c === 3
           ? Math.abs(v * 255 - alpha)
           : Math.abs(v * alpha - Math.round((rgba[c] * alpha) / 255));
-      if (apart > max) max = apart;
+      if (apart > max) {
+        max = apart;
+        worst = {
+          x: p % width,
+          y: Math.floor(p / width),
+          golden: rgba,
+          result: [0, 1, 2, 3].map((k) => levels(at(p * 4 + k) * 255)),
+        };
+      }
       if (apart > 1) over++;
     }
   }
@@ -297,5 +308,6 @@ export function goldenApart(
     max: levels(max),
     cells: levels(cells),
     over: over / (kept.length * 4),
+    ...(worst ? { worst } : {}),
   };
 }
