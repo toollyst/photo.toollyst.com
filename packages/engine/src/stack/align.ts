@@ -183,6 +183,93 @@ export function alignAffine(
   return warp;
 }
 
+/**
+ * The rows of a `height`-tall picture that rows `from` to `to` of it
+ * warped by `warp` (a `width` wide picture) read (`warpRows`): from its
+ * corners, a row more each way for rounding.
+ */
+export function warpedFrom(
+  warp: Warp,
+  width: number,
+  height: number,
+  from: number,
+  to: number,
+): [number, number] {
+  const ys = [
+    [0, from],
+    [width - 1, from],
+    [0, to - 1],
+    [width - 1, to - 1],
+  ].map(([x, y]) => apply(warp, x, y)[1]);
+  const least = Math.floor(Math.min(...ys)) - 1;
+  const most = Math.floor(Math.max(...ys)) + 2;
+  return [
+    Math.max(0, Math.min(height - 1, least)),
+    Math.max(0, Math.min(height - 1, most)),
+  ];
+}
+
+/**
+ * Rows `from` to `to` of `image` (a `width` × `height` picture with
+ * `channels` values a pixel) warped by `warp`, into `out` and `covered`
+ * (those rows), from `data`'s rows `top` to `bottom` (`warpedFrom` says
+ * which). Null when done; when a pixel needs a row outside them, nothing
+ * is written and the rows they need come back.
+ */
+export function warpRows(
+  data: Float32Array,
+  top: number,
+  bottom: number,
+  width: number,
+  height: number,
+  channels: number,
+  warp: Warp,
+  from: number,
+  to: number,
+  out: Float32Array,
+  covered: Uint8Array,
+): [number, number] | null {
+  if (top > 0 || bottom < height - 1) {
+    let least = top;
+    let most = bottom;
+    for (let y = from; y < to; y++) {
+      for (let x = 0; x < width; x++) {
+        const [mx, my] = apply(warp, x, y);
+        if (mx < 0 || my < 0 || mx > width - 1 || my > height - 1) continue;
+        const y0 = Math.floor(my);
+        least = Math.min(least, y0);
+        most = Math.max(most, Math.min(height - 1, y0 + 1));
+      }
+    }
+    if (least < top || most > bottom) return [least, most];
+  }
+  for (let y = from; y < to; y++) {
+    for (let x = 0; x < width; x++) {
+      const [mx, my] = apply(warp, x, y);
+      if (mx < 0 || my < 0 || mx > width - 1 || my > height - 1) continue;
+      const at = (y - from) * width + x;
+      covered[at] = 1;
+      const x0 = Math.floor(mx);
+      const y0 = Math.floor(my);
+      const x1 = Math.min(width - 1, x0 + 1);
+      const y1 = Math.min(height - 1, y0 + 1);
+      const tx = mx - x0;
+      const ty = my - y0;
+      const row0 = (y0 - top) * width;
+      const row1 = (y1 - top) * width;
+      for (let c = 0; c < channels; c++) {
+        const a = data[(row0 + x0) * channels + c];
+        const b = data[(row0 + x1) * channels + c];
+        const d = data[(row1 + x0) * channels + c];
+        const e = data[(row1 + x1) * channels + c];
+        const upper = a + (b - a) * tx;
+        out[at * channels + c] = upper + (d + (e - d) * tx - upper) * ty;
+      }
+    }
+  }
+  return null;
+}
+
 /** `image` (any channels) warped so it lines up with the reference: each pixel read where `warp` says. */
 export function warpLayer(
   image: Layer,
@@ -191,27 +278,18 @@ export function warpLayer(
   const { width, height, channels, data } = image;
   const out = new Float32Array(data.length);
   const covered = new Uint8Array(width * height);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const [mx, my] = apply(warp, x, y);
-      if (mx < 0 || my < 0 || mx > width - 1 || my > height - 1) continue;
-      covered[y * width + x] = 1;
-      const x0 = Math.floor(mx);
-      const y0 = Math.floor(my);
-      const x1 = Math.min(width - 1, x0 + 1);
-      const y1 = Math.min(height - 1, y0 + 1);
-      const tx = mx - x0;
-      const ty = my - y0;
-      for (let c = 0; c < channels; c++) {
-        const a = data[(y0 * width + x0) * channels + c];
-        const b = data[(y0 * width + x1) * channels + c];
-        const d = data[(y1 * width + x0) * channels + c];
-        const e = data[(y1 * width + x1) * channels + c];
-        const top = a + (b - a) * tx;
-        out[(y * width + x) * channels + c] =
-          top + (d + (e - d) * tx - top) * ty;
-      }
-    }
-  }
+  warpRows(
+    data,
+    0,
+    height - 1,
+    width,
+    height,
+    channels,
+    warp,
+    0,
+    height,
+    out,
+    covered,
+  );
   return { image: { ...image, data: out }, covered };
 }

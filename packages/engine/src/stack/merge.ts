@@ -32,6 +32,34 @@ export function grayOf(image: Layer): Float32Array {
   return out;
 }
 
+/**
+ * |Laplacian| of rows `from` to `to` of a `width` × `height` gray picture
+ * into `out` (those rows), from `gray`'s rows from `top` (the rows round
+ * them, as far as the picture goes).
+ */
+export function contrastRows(
+  gray: Float32Array,
+  top: number,
+  width: number,
+  height: number,
+  from: number,
+  to: number,
+  out: Float32Array,
+) {
+  for (let y = from; y < to; y++) {
+    for (let x = 0; x < width; x++) {
+      const at = (dx: number, dy: number) =>
+        gray[
+          (Math.min(height - 1, Math.max(0, y + dy)) - top) * width +
+            Math.min(width - 1, Math.max(0, x + dx))
+        ];
+      out[(y - from) * width + x] = Math.abs(
+        4 * at(0, 0) - at(1, 0) - at(-1, 0) - at(0, 1) - at(0, -1),
+      );
+    }
+  }
+}
+
 /** |Laplacian| of a gray picture. */
 function contrastOf(
   gray: Float32Array,
@@ -39,18 +67,7 @@ function contrastOf(
   height: number,
 ): Float32Array {
   const out = new Float32Array(gray.length);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const at = (dx: number, dy: number) =>
-        gray[
-          Math.min(height - 1, Math.max(0, y + dy)) * width +
-            Math.min(width - 1, Math.max(0, x + dx))
-        ];
-      out[y * width + x] = Math.abs(
-        4 * at(0, 0) - at(1, 0) - at(-1, 0) - at(0, 1) - at(0, -1),
-      );
-    }
-  }
+  contrastRows(gray, 0, width, height, 0, height, out);
   return out;
 }
 
@@ -107,6 +124,35 @@ export function pyramidBlend(images: Layer[], weights: Float32Array[]): Layer {
   return merged;
 }
 
+const well = (v: number) => Math.exp(-((v - 0.5) ** 2) / (2 * 0.2 * 0.2));
+
+/**
+ * A pixel's weight in exposure fusion (where its picture covers): how much
+ * detail it shows (`contrast`), how colorful and how well exposed.
+ */
+export function exposureWeight(
+  r: number,
+  g: number,
+  b: number,
+  contrast: number,
+): number {
+  const mean = (r + g + b) / 3;
+  const saturation = Math.sqrt(
+    ((r - mean) ** 2 + (g - mean) ** 2 + (b - mean) ** 2) / 3,
+  );
+  return (
+    (contrast + 1e-3) * (saturation + 1e-3) * well(r) * well(g) * well(b) +
+    1e-12
+  );
+}
+
+/** A pixel's weight in focus stacking (where its picture covers), from its smoothed sharpness. */
+export const focusWeight = (sharp: number) => (sharp * 100 + 1e-6) ** 4;
+
+/** The smoothing focus stacking gives a picture's sharpness: a share of its short side. */
+export const focusRadius = (width: number, height: number) =>
+  Math.max(1, Math.min(width, height) / 300);
+
 /**
  * Exposure fusion: each pixel's weight is how much detail it shows
  * (contrast), how colorful (saturation) and how well exposed (near middle
@@ -119,23 +165,15 @@ export function exposureFusion(images: Layer[], covered?: Uint8Array[]): Layer {
     const contrast = contrastOf(gray, width, height);
     const w = new Float32Array(width * height);
     for (let p = 0; p < w.length; p++) {
-      const r = image.data[p * 3];
-      const g = image.data[p * 3 + 1];
-      const b = image.data[p * 3 + 2];
-      const mean = (r + g + b) / 3;
-      const saturation = Math.sqrt(
-        ((r - mean) ** 2 + (g - mean) ** 2 + (b - mean) ** 2) / 3,
-      );
-      const well = (v: number) => Math.exp(-((v - 0.5) ** 2) / (2 * 0.2 * 0.2));
       w[p] =
         covered && !covered[k][p]
           ? 0
-          : (contrast[p] + 1e-3) *
-              (saturation + 1e-3) *
-              well(r) *
-              well(g) *
-              well(b) +
-            1e-12;
+          : exposureWeight(
+              image.data[p * 3],
+              image.data[p * 3 + 1],
+              image.data[p * 3 + 2],
+              contrast[p],
+            );
     }
     return w;
   });
@@ -149,13 +187,13 @@ export function exposureFusion(images: Layer[], covered?: Uint8Array[]): Layer {
  */
 export function focusStack(images: Layer[], covered?: Uint8Array[]): Layer {
   const { width, height } = images[0];
-  const radius = Math.max(1, Math.min(width, height) / 300);
+  const radius = focusRadius(width, height);
   const weights = images.map((image, k) => {
     const sharp = contrastOf(grayOf(image), width, height);
     boxBlur(sharp, width, height, radius, 1);
     const w = new Float32Array(width * height);
     for (let p = 0; p < w.length; p++) {
-      w[p] = covered && !covered[k][p] ? 0 : (sharp[p] * 100 + 1e-6) ** 4;
+      w[p] = covered && !covered[k][p] ? 0 : focusWeight(sharp[p]);
     }
     return w;
   });

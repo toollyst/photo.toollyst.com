@@ -377,27 +377,74 @@ export function largestBox(on: Uint8Array, width: number, height: number) {
   return best;
 }
 
-function bilinear(
-  data: ArrayLike<number>,
-  width: number,
-  height: number,
-  x: number,
-  y: number,
-  out: Float64Array,
-) {
+/** The pixels asked of a part of a shot that lay outside it (inclusive), and whether any did. */
+export type Seen = {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  out: boolean;
+};
+
+/**
+ * A shot, or the part of it a part of the panorama reads: columns `left`
+ * to `left + cols` and rows `top` to `top + rows` of a `width` × `height`
+ * shot (all of it, as `stitch` reads one). With `seen`, a pixel asked
+ * for outside the part widens it and reads as 0: the caller reads the
+ * part and what `seen` says, and does that work again (`stack/spilled.ts`).
+ */
+export type ShotPart = {
+  data: ArrayLike<number>;
+  width: number;
+  height: number;
+  left: number;
+  top: number;
+  cols: number;
+  rows: number;
+  seen?: Seen;
+};
+
+/** All of a shot, as `stitch` reads it. */
+export const wholeShot = (photo: StitchPixels): ShotPart => ({
+  data: photo.data,
+  width: photo.width,
+  height: photo.height,
+  left: 0,
+  top: 0,
+  cols: photo.width,
+  rows: photo.height,
+});
+
+function bilinear(shot: ShotPart, x: number, y: number, out: Float64Array) {
+  const { width, height } = shot;
   const x0 = Math.max(0, Math.min(width - 1, Math.floor(x)));
   const y0 = Math.max(0, Math.min(height - 1, Math.floor(y)));
   const x1 = Math.min(width - 1, x0 + 1);
   const y1 = Math.min(height - 1, y0 + 1);
   const tx = Math.max(0, Math.min(1, x - x0));
   const ty = Math.max(0, Math.min(1, y - y0));
+  const { data, left, top, cols, seen } = shot;
+  if (
+    seen &&
+    (x0 < left || y0 < top || x1 >= left + cols || y1 >= top + shot.rows)
+  ) {
+    if (x0 < seen.x0) seen.x0 = x0;
+    if (y0 < seen.y0) seen.y0 = y0;
+    if (x1 > seen.x1) seen.x1 = x1;
+    if (y1 > seen.y1) seen.y1 = y1;
+    seen.out = true;
+    out.fill(0);
+    return;
+  }
+  const r0 = (y0 - top) * cols - left;
+  const r1 = (y1 - top) * cols - left;
   for (let c = 0; c < 3; c++) {
-    const a = data[(y0 * width + x0) * 4 + c];
-    const b = data[(y0 * width + x1) * 4 + c];
-    const d = data[(y1 * width + x0) * 4 + c];
-    const e = data[(y1 * width + x1) * 4 + c];
-    const top = a + (b - a) * tx;
-    out[c] = top + (d + (e - d) * tx - top) * ty;
+    const a = data[(r0 + x0) * 4 + c];
+    const b = data[(r0 + x1) * 4 + c];
+    const d = data[(r1 + x0) * 4 + c];
+    const e = data[(r1 + x1) * 4 + c];
+    const upper = a + (b - a) * tx;
+    out[c] = upper + (d + (e - d) * tx - upper) * ty;
   }
 }
 
@@ -424,41 +471,82 @@ const sampleGrid = (
 const GRID_SIDE = 512;
 
 /**
- * The panorama of `photos` (as `plan` says, at their own scale) `scale`
- * times its size: blended across the seams with exposures evened out, or
- * cut sharp at them; cropped to the largest box the photos fill, or with
- * the clear around them. Bytes come back rounded and clipped; levels
- * neither.
+ * Where a panorama `scale` times its planned size lies before any crop
+ * (its full size and corner in the reference photo's pixels), how each
+ * output pixel finds each placed photo, and the grid its seams and
+ * exposures are worked out on (`gw` × `gh`, `g` cells a pixel).
  */
-export function stitch<T extends StitchPixels>(
-  photos: T[],
-  plan: PanoramaPlan,
-  { scale = 1, blend = true, crop = false } = {},
-): T {
-  const { minX, minY } = panoramaBounds(plan);
-  const { width: fullWidth, height: fullHeight } = stitchSize(plan, scale);
-  const maps = plan.placed.map((placed) => backward(plan, placed));
-  // Output pixel to panorama point.
-  const toPanorama = (x: number, y: number): [number, number] => [
-    minX + x / scale,
-    minY + y / scale,
-  ];
+export type StitchLayout = {
+  minX: number;
+  minY: number;
+  scale: number;
+  width: number;
+  height: number;
+  maps: ((x: number, y: number) => [number, number] | null)[];
+  g: number;
+  gw: number;
+  gh: number;
+};
 
-  // Seams, blend weights and exposure on a small grid.
-  const g = Math.min(1, GRID_SIDE / Math.max(fullWidth, fullHeight));
-  const gw = Math.max(2, Math.round(fullWidth * g));
-  const gh = Math.max(2, Math.round(fullHeight * g));
-  const count = plan.placed.length;
-  const reach = plan.placed.map(() => new Float32Array(gw * gh));
-  const light = plan.placed.map(() => new Float32Array(gw * gh));
+export function stitchLayout(plan: PanoramaPlan, scale = 1): StitchLayout {
+  const { minX, minY } = panoramaBounds(plan);
+  const { width, height } = stitchSize(plan, scale);
+  const g = Math.min(1, GRID_SIDE / Math.max(width, height));
+  return {
+    minX,
+    minY,
+    scale,
+    width,
+    height,
+    maps: plan.placed.map((placed) => backward(plan, placed)),
+    g,
+    gw: Math.max(2, Math.round(width * g)),
+    gh: Math.max(2, Math.round(height * g)),
+  };
+}
+
+/** The panorama point of an output pixel. */
+export const toPanorama = (
+  layout: StitchLayout,
+  x: number,
+  y: number,
+): [number, number] => [
+  layout.minX + x / layout.scale,
+  layout.minY + y / layout.scale,
+];
+
+/** The output pixel a grid cell is worked out at. */
+export const gridPixel = (
+  layout: StitchLayout,
+  x: number,
+  y: number,
+): [number, number] => [(x + 0.5) / layout.g - 0.5, (y + 0.5) / layout.g - 0.5];
+
+/**
+ * How far into each placed photo (`shots`, as `plan.placed`) each grid
+ * cell of rows `from` to `to` (columns `left` to `right`) lies (`reach`,
+ * 0 outside it) and how light it is there (`light`): what the seams and
+ * exposures are worked out from.
+ */
+export function gridRows(
+  layout: StitchLayout,
+  shots: ShotPart[],
+  reach: Float32Array[],
+  light: Float32Array[],
+  from: number,
+  to: number,
+  left = 0,
+  right = layout.gw,
+) {
+  const { gw, maps } = layout;
   const color = new Float64Array(3);
-  for (let y = 0; y < gh; y++) {
-    for (let x = 0; x < gw; x++) {
-      const [px, py] = toPanorama((x + 0.5) / g - 0.5, (y + 0.5) / g - 0.5);
-      plan.placed.forEach((placed, k) => {
+  for (let y = from; y < to; y++) {
+    for (let x = left; x < right; x++) {
+      const [ox, oy] = gridPixel(layout, x, y);
+      const [px, py] = toPanorama(layout, ox, oy);
+      shots.forEach((photo, k) => {
         const at = maps[k](px, py);
         if (!at) return;
-        const photo = photos[placed.index];
         const [sx, sy] = at;
         if (sx < 0 || sy < 0 || sx > photo.width - 1 || sy > photo.height - 1)
           return;
@@ -470,12 +558,36 @@ export function stitch<T extends StitchPixels>(
         );
         reach[k][y * gw + x] =
           1e-3 + edge / (Math.min(photo.width, photo.height) / 2);
-        bilinear(photo.data, photo.width, photo.height, sx, sy, color);
+        bilinear(photo, sx, sy, color);
         light[k][y * gw + x] =
           0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2];
       });
     }
   }
+}
+
+/** The seams' blend weights, each photo's gain and the box kept: what `stitchRows` makes the panorama with. */
+export type StitchSeams = {
+  masks: Float32Array[];
+  gains: number[];
+  box: { x: number; y: number; width: number; height: number };
+};
+
+/**
+ * The seams from where each photo reaches (`gridRows`): each cell to the
+ * photo furthest from its own edge there, blended across or cut sharp;
+ * exposures evened out; and the box kept, the largest the photos fill
+ * when cropped.
+ */
+export function stitchSeams(
+  layout: StitchLayout,
+  plan: PanoramaPlan,
+  reach: Float32Array[],
+  light: Float32Array[],
+  { blend = true, crop = false } = {},
+): StitchSeams {
+  const { g, gw, gh, width: fullWidth, height: fullHeight } = layout;
+  const count = plan.placed.length;
   // Each cell to the photo furthest from its own edge there: the seams.
   const masks = plan.placed.map(() => new Float32Array(gw * gh));
   for (let p = 0; p < gw * gh; p++) {
@@ -539,14 +651,31 @@ export function stitch<T extends StitchPixels>(
       };
     }
   }
+  return { masks, gains, box };
+}
 
-  const out = likeData(photos[0], box.width * box.height * 4);
+/**
+ * The part `part` (in the kept box's pixels) of the panorama, row by row
+ * into `out` (`part`'s size, RGBA): each pixel the blend of the photos
+ * over it by the seams, or the first photo over it where the seams give
+ * none, clear where no photo is.
+ */
+export function stitchRows(
+  layout: StitchLayout,
+  shots: ShotPart[],
+  { masks, gains, box }: StitchSeams,
+  part: { x: number; y: number; width: number; height: number },
+  out: { [index: number]: number },
+) {
+  const { g, gw, gh, maps } = layout;
+  const count = shots.length;
+  const color = new Float64Array(3);
   const sum = new Float64Array(3);
-  for (let y = 0; y < box.height; y++) {
-    for (let x = 0; x < box.width; x++) {
+  for (let y = part.y; y < part.y + part.height; y++) {
+    for (let x = part.x; x < part.x + part.width; x++) {
       const ox = box.x + x;
       const oy = box.y + y;
-      const [px, py] = toPanorama(ox, oy);
+      const [px, py] = toPanorama(layout, ox, oy);
       const gx = ox * g - 0.5;
       const gy = oy * g - 0.5;
       sum.fill(0);
@@ -557,7 +686,7 @@ export function stitch<T extends StitchPixels>(
       for (let k = 0; k < count; k++) {
         const at = maps[k](px, py);
         if (!at) continue;
-        const photo = photos[plan.placed[k].index];
+        const photo = shots[k];
         const [sx, sy] = at;
         if (
           sx < -0.5 ||
@@ -573,22 +702,21 @@ export function stitch<T extends StitchPixels>(
           fy = sy;
         }
         if (weight <= 1e-4) continue;
-        bilinear(photo.data, photo.width, photo.height, sx, sy, color);
+        bilinear(photo, sx, sy, color);
         const w = weight * gains[k];
         sum[0] += color[0] * w;
         sum[1] += color[1] * w;
         sum[2] += color[2] * w;
         total += weight;
       }
-      const at = (y * box.width + x) * 4;
+      const at = ((y - part.y) * part.width + (x - part.x)) * 4;
       if (total > 0) {
         out[at] = sum[0] / total;
         out[at + 1] = sum[1] / total;
         out[at + 2] = sum[2] / total;
         out[at + 3] = 255;
       } else if (fallback >= 0) {
-        const photo = photos[plan.placed[fallback].index];
-        bilinear(photo.data, photo.width, photo.height, fx, fy, color);
+        bilinear(shots[fallback], fx, fy, color);
         out[at] = color[0] * gains[fallback];
         out[at + 1] = color[1] * gains[fallback];
         out[at + 2] = color[2] * gains[fallback];
@@ -596,7 +724,31 @@ export function stitch<T extends StitchPixels>(
       }
     }
   }
-  return { data: out, width: box.width, height: box.height } as T;
+}
+
+/**
+ * The panorama of `photos` (as `plan` says, at their own scale) `scale`
+ * times its size: blended across the seams with exposures evened out, or
+ * cut sharp at them; cropped to the largest box the photos fill, or with
+ * the clear around them. Bytes come back rounded and clipped; levels
+ * neither. (`stack/spilled.ts` makes the same panorama a band at a time,
+ * for one larger than memory.)
+ */
+export function stitch<T extends StitchPixels>(
+  photos: T[],
+  plan: PanoramaPlan,
+  { scale = 1, blend = true, crop = false } = {},
+): T {
+  const layout = stitchLayout(plan, scale);
+  const shots = plan.placed.map((placed) => wholeShot(photos[placed.index]));
+  const reach = shots.map(() => new Float32Array(layout.gw * layout.gh));
+  const light = shots.map(() => new Float32Array(layout.gw * layout.gh));
+  gridRows(layout, shots, reach, light, 0, layout.gh);
+  const seams = stitchSeams(layout, plan, reach, light, { blend, crop });
+  const { width, height } = seams.box;
+  const out = likeData(photos[0], width * height * 4);
+  stitchRows(layout, shots, seams, { x: 0, y: 0, width, height }, out);
+  return { data: out, width, height } as T;
 }
 
 /**

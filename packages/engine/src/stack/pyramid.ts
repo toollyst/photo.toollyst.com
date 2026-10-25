@@ -15,70 +15,142 @@ export type Layer = {
 
 const KERNEL = [1 / 16, 4 / 16, 6 / 16, 4 / 16, 1 / 16];
 
-/** Half the size: blurred, then every other pixel. */
-export function reduce(image: Layer): Layer {
-  const { width, height, channels, data } = image;
-  const w2 = Math.max(1, Math.ceil(width / 2));
-  const h2 = Math.max(1, Math.ceil(height / 2));
+/** The size a level halves to. */
+export const halfOf = (side: number) => Math.max(1, Math.ceil(side / 2));
+
+/**
+ * Rows `from` to `to` of `image` (`width` × `height`, `channels` a pixel)
+ * halved (`reduce`) into `out` (those rows of the half), from `data`'s
+ * rows from `top` (the rows round them, as far as the picture goes).
+ */
+export function reduceRows(
+  data: Float32Array,
+  top: number,
+  width: number,
+  height: number,
+  channels: number,
+  from: number,
+  to: number,
+  out: Float32Array,
+) {
+  const w2 = halfOf(width);
+  // The rows read: two each way of every other one.
+  const r0 = Math.min(height - 1, Math.max(0, from * 2 - 2));
+  const r1 = Math.min(height - 1, Math.max(0, (to - 1) * 2 + 2));
   // Across: blur each row, keep even columns.
-  const across = new Float32Array(w2 * height * channels);
-  for (let y = 0; y < height; y++) {
+  const across = new Float32Array(w2 * (r1 - r0 + 1) * channels);
+  for (let y = r0; y <= r1; y++) {
+    const row = (y - top) * width;
     for (let x2 = 0; x2 < w2; x2++) {
       const x = x2 * 2;
       for (let c = 0; c < channels; c++) {
         let sum = 0;
         for (let k = -2; k <= 2; k++) {
           const xx = Math.min(width - 1, Math.max(0, x + k));
-          sum += data[(y * width + xx) * channels + c] * KERNEL[k + 2];
+          sum += data[(row + xx) * channels + c] * KERNEL[k + 2];
         }
-        across[(y * w2 + x2) * channels + c] = sum;
+        across[((y - r0) * w2 + x2) * channels + c] = sum;
       }
     }
   }
-  const out = new Float32Array(w2 * h2 * channels);
-  for (let y2 = 0; y2 < h2; y2++) {
+  for (let y2 = from; y2 < to; y2++) {
     const y = y2 * 2;
     for (let x2 = 0; x2 < w2; x2++) {
       for (let c = 0; c < channels; c++) {
         let sum = 0;
         for (let k = -2; k <= 2; k++) {
           const yy = Math.min(height - 1, Math.max(0, y + k));
-          sum += across[(yy * w2 + x2) * channels + c] * KERNEL[k + 2];
+          sum += across[((yy - r0) * w2 + x2) * channels + c] * KERNEL[k + 2];
         }
-        out[(y2 * w2 + x2) * channels + c] = sum;
+        out[((y2 - from) * w2 + x2) * channels + c] = sum;
       }
     }
   }
+}
+
+/** Half the size: blurred, then every other pixel. */
+export function reduce(image: Layer): Layer {
+  const { width, height, channels, data } = image;
+  const w2 = halfOf(width);
+  const h2 = halfOf(height);
+  const out = new Float32Array(w2 * h2 * channels);
+  reduceRows(data, 0, width, height, channels, 0, h2, out);
   return { width: w2, height: h2, channels, data: out };
+}
+
+/** The rows of `image` (`height` tall) that rows `from` to `to` of it enlarged to `tall` read (`expandRows`). */
+export function expandedFrom(
+  height: number,
+  tall: number,
+  from: number,
+  to: number,
+): [number, number] {
+  const sy = height / tall;
+  const at = (y: number) =>
+    Math.floor(Math.min(height - 1, Math.max(0, (y + 0.5) * sy - 0.5)));
+  return [at(from), Math.min(height - 1, at(to - 1) + 1)];
+}
+
+/**
+ * Rows `from` to `to` of `image` (`width` × `height`, `channels` a
+ * pixel) enlarged to `wide` × `tall`, bilinear, into `out` (those rows),
+ * from `data`'s rows from `top` (`expandedFrom` says which).
+ */
+export function expandRows(
+  data: Float32Array,
+  top: number,
+  width: number,
+  height: number,
+  channels: number,
+  wide: number,
+  tall: number,
+  from: number,
+  to: number,
+  out: Float32Array,
+) {
+  const sx = width / wide;
+  const sy = height / tall;
+  for (let y = from; y < to; y++) {
+    const fy = Math.min(height - 1, Math.max(0, (y + 0.5) * sy - 0.5));
+    const y0 = Math.floor(fy);
+    const y1 = Math.min(height - 1, y0 + 1);
+    const ty = fy - y0;
+    const row0 = (y0 - top) * width;
+    const row1 = (y1 - top) * width;
+    for (let x = 0; x < wide; x++) {
+      const fx = Math.min(width - 1, Math.max(0, (x + 0.5) * sx - 0.5));
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(width - 1, x0 + 1);
+      const tx = fx - x0;
+      for (let c = 0; c < channels; c++) {
+        const a = data[(row0 + x0) * channels + c];
+        const b = data[(row0 + x1) * channels + c];
+        const d = data[(row1 + x0) * channels + c];
+        const e = data[(row1 + x1) * channels + c];
+        const upper = a + (b - a) * tx;
+        out[((y - from) * wide + x) * channels + c] =
+          upper + (d + (e - d) * tx - upper) * ty;
+      }
+    }
+  }
 }
 
 /** Back up to `width` × `height`, bilinear. */
 export function expand(image: Layer, width: number, height: number): Layer {
-  const { channels, data } = image;
+  const { channels } = image;
   const out = new Float32Array(width * height * channels);
-  const sx = image.width / width;
-  const sy = image.height / height;
-  for (let y = 0; y < height; y++) {
-    const fy = Math.min(image.height - 1, Math.max(0, (y + 0.5) * sy - 0.5));
-    const y0 = Math.floor(fy);
-    const y1 = Math.min(image.height - 1, y0 + 1);
-    const ty = fy - y0;
-    for (let x = 0; x < width; x++) {
-      const fx = Math.min(image.width - 1, Math.max(0, (x + 0.5) * sx - 0.5));
-      const x0 = Math.floor(fx);
-      const x1 = Math.min(image.width - 1, x0 + 1);
-      const tx = fx - x0;
-      for (let c = 0; c < channels; c++) {
-        const a = data[(y0 * image.width + x0) * channels + c];
-        const b = data[(y0 * image.width + x1) * channels + c];
-        const d = data[(y1 * image.width + x0) * channels + c];
-        const e = data[(y1 * image.width + x1) * channels + c];
-        const top = a + (b - a) * tx;
-        out[(y * width + x) * channels + c] =
-          top + (d + (e - d) * tx - top) * ty;
-      }
-    }
-  }
+  expandRows(
+    image.data,
+    0,
+    image.width,
+    image.height,
+    channels,
+    width,
+    height,
+    0,
+    height,
+    out,
+  );
   return { width, height, channels, data: out };
 }
 
