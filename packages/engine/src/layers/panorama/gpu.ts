@@ -82,8 +82,9 @@ async function levelsAt(
 
 /**
  * The panorama at its own size as tiles of at most `side` px a side (the
- * GPU's own side unless less is asked for); the input itself (one tile)
- * when there is no other shot. With `one`, a panorama past one tile is an
+ * GPU's own side unless less is asked for); the input itself (one tile,
+ * the caller's to keep) when there is no other shot. The caller closes the
+ * tiles (`closeTiled`). With `one`, a panorama past one tile is an
  * error before any tile is made.
  */
 export async function panoramaTiles(
