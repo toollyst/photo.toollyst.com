@@ -1,14 +1,11 @@
-import type { Page } from '@playwright/test';
+import { expect, test } from '../fixtures';
+import { start } from './agent';
 import {
-  expect,
-  photo,
-  stubCutoutModel,
-  stubDenoiseModel,
-  stubEraseModel,
-  stubUpscaleModel,
-  test,
-} from '../fixtures';
-import { openImage, start } from './agent';
+  DRAWN_OTHERWISE,
+  gpuTimeout,
+  OLD_IS_WRONG,
+  startWithModels,
+} from './gpu-gates';
 
 /*
  * G3 (docs/high-bit-pipeline.md): every layer the GPU engine computes gives
@@ -16,7 +13,9 @@ import { openImage, start } from './agent';
  * (the 8-bit engine rounds once per table, the GPU engine not at all), as
  * they show: each color times its alpha, as the 8-bit engine's
  * premultiplied canvas holds it (where little shows it holds no straight
- * color). A layer joins this test by having a GPU renderer.
+ * color). A layer joins this test by having a GPU renderer. Once P7
+ * deletes the 8-bit engine, gpu-golden.spec.ts holds the GPU engine to
+ * its results frozen beforehand.
  */
 
 type Parity = {
@@ -37,77 +36,6 @@ type Parity = {
  */
 const UNTESTED: Record<string, string> = {};
 
-/**
- * Layers whose 8-bit result is wrong, so the GPU one differs from it on
- * purpose: why, with the evidence, in docs/high-bit-pipeline.md §7 ("옛
- * 엔진이 틀린 곳", "where the old engine is wrong"). They are measured
- * against their own formulas worked out in floats instead (the test below).
- */
-const OLD_IS_WRONG: Record<string, string> = {
-  adjust: 'clips each channel to a byte before saturation and vibrance',
-  'apply-image': "stretches another photo by the canvas's own smoothing",
-  bitmap: "places moved pixels by the canvas's own smoothing, not bicubic",
-  blur: 'blurs a shrunk copy for large sizes, rounds each pass, straight alpha',
-  clone: 'rounds what it copies and paints to bytes at each canvas, 1.4 levels',
-  collage: "scales each photo by the canvas's own smoothing, not bicubic",
-  'content-aware-scale':
-    "stretches the carved picture by the canvas's smoothing",
-  colorize: 'clips the colors it moves past sRGB to bytes',
-  cutout:
-    "rounds the model's grid to bytes and stretches it by the canvas's smoothing; blurs the shadow by a shrunk copy",
-  denoise:
-    'rounds each tile to bytes, then their overlaps again, up to 2 levels',
-  decontaminate:
-    'rounds its mask to bytes: a pixel at the edge’s last half level is recolored fully or not at all by that rounding',
-  displace:
-    'rounds and clips its smoothed, stretched map to bytes; a level moves 2.6 px',
-  duotone: 'floors luma that lands just under a whole level',
-  filter: 'truncates its matrix to a byte and clips before the tones and mix',
-  framing: 'draws the photo a fraction of a pixel over, smoothed by the canvas',
-  grain: 'enlarges its noise by the canvas, not bilinear between grains',
-  halftone: 'sizes dots by a scaled copy, not the mean of their cells',
-  harmonize: 'clips the matched colors to bytes before its sliders',
-  heal: 'clips the healed patch to bytes before painting it through the brush',
-  hue: "clips a saturation pushed past HSL's 1 to bytes",
-  image: "places the photo by the canvas's own smoothing, not bicubic",
-  inpaint:
-    "fills on bytes; sizes Remove's 512 px square by the canvas's smoothing, not bicubic",
-  'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
-  match: "counts colors on a copy the canvas's smoothing samples",
-  paint:
-    "lays brush strokes on bytes, and holds a soft stroke's blurred color premultiplied in them",
-  panorama: "sizes shots of another height by the canvas's smoothing",
-  patch: 'heals clipped to bytes, feathers by the 8-bit blur, fills on bytes',
-  pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
-  'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
-  presence: 'rounds and clips the dehazed picture before texture and clarity',
-  resize: "scales by the canvas's own smoothing; rounds before keeping details",
-  sharpen: 'sharpens from a blur of a shrunk copy past 4 px, rounded to bytes',
-  sketch: 'dodges by a byte-rounded gray and a blur of a shrunk copy',
-  stack: "sizes shots of another size by the canvas's own smoothing",
-  tone: 'judges areas on a 256 px copy, gains rounded to 256 levels',
-  transform: "tilts by the canvas's own smoothing, not bicubic",
-  upscale:
-    "rounds the model's tiles to bytes; a preview by the canvas's smoothing, not bicubic",
-};
-
-/**
- * The stand-ins for the models the model layers run (no CDN): the subject
- * is the picture's left half, Remove fills with the mean color round the
- * hole, the upscaler copies each pixel, the denoiser takes a 5×5 mean.
- * Both engines run the same one, so what is round the model is compared.
- */
-async function startWithModels(page: Page) {
-  await stubCutoutModel(page);
-  await stubEraseModel(page);
-  await stubUpscaleModel(page);
-  await stubDenoiseModel(page);
-  await start(page);
-  // The window hands the model worker its kept models once a photo is
-  // open, as a model layer always has one.
-  await openImage(page, photo('models.png', 64, 64));
-}
-
 type Hook = {
   __photoE2E: {
     layerKinds(): string[];
@@ -125,7 +53,7 @@ test('the GPU engine matches the 8-bit engine, layer by layer (G3)', async ({
 }) => {
   // Each layer twice: at full size and as a preview, the model layers
   // over their stand-ins.
-  test.setTimeout(360_000);
+  gpuTimeout(360_000);
   await startWithModels(page);
   const results = await page.evaluate(async () => {
     const hook = (window as unknown as Hook).__photoE2E;
@@ -223,7 +151,7 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
 }) => {
   // Each case twice: at full size and as a preview, the model layers over
   // their stand-ins.
-  test.setTimeout(360_000);
+  gpuTimeout(360_000);
   await startWithModels(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('exact-layers', 768, 512),
@@ -312,7 +240,7 @@ const TONE_LAYERS = [
 test('tone and color layers keep light past white and colors past sRGB (G2)', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  gpuTimeout(240_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('bright-tones', 512, 384),
@@ -363,67 +291,10 @@ test('tone and color layers keep light past white and colors past sRGB (G2)', as
   }
 });
 
-/**
- * Drawing cases the 8-bit engine draws otherwise (docs/high-bit-pipeline.md
- * §7), held only to the exact drawing; their 8-bit numbers are reported.
- */
-const DRAWN_OTHERWISE: Record<string, string> = {
-  'text shadow':
-    "the canvas's own shadow blur, cast under each call, so a later line's falls on earlier letters",
-  'text warped arc':
-    'bends the text through 8-bit premultiplied halves, rounding as it goes',
-  'paint mixer brush':
-    'rounds each dab to bytes, and the next dab picks up the rounding',
-  // Chrome's canvas dithers a gradient (a level's noise, a row against
-  // the next): the GPU paints it smooth, as worked out.
-  'shape linear gradient': 'dithers the gradient',
-  'shape radial gradient, focus, stops': 'dithers the gradient',
-  'shape gradient, see-through stop': 'dithers the gradient, its alpha too',
-  'shape gradient outline':
-    'dithers the gradient, on a canvas of its own laid on again in bytes',
-  'text gradient and moved multiply outline':
-    'dithers the gradient; the outline on a canvas of its own, laid on at 70 % in bytes',
-  // Where something is see-through, the 8-bit engine's canvases hold its
-  // color premultiplied in bytes, rounded again as each is laid on.
-  'shape line':
-    "rounds an edge pixel's premultiplied color and its alpha each from the coverage, then again laid on",
-  'shape rounded, dashed outside':
-    'draws the outline outside on a canvas of its own, laid on the layer, then the picture: three roundings',
-  'shape appearance: moved multiply outline, fill behind':
-    'lays each entry from a canvas of its own in bytes, at its opacity and blend',
-  'text two lines, outlined, box behind':
-    'holds the half see-through box premultiplied in bytes under the letters',
-  'paint plain lines, soft, a dot, see-through, erasing':
-    "blurs each soft line's color premultiplied in bytes, its alpha cut down, and erases in bytes",
-  'paint round brush, jittered': 'lays the strokes on bytes (`layStroke`)',
-  'paint brush blends and eraser': 'lays the strokes on bytes (`layStroke`)',
-  'paint sampled tip, hard edged': 'lays the strokes on bytes (`layStroke`)',
-  'paint textured, noisy, dual tip, wet edges':
-    'lays the strokes on bytes (`layStroke`)',
-  'paint radial symmetry': 'lays the strokes on bytes (`layStroke`)',
-  // Chrome's GPU canvas draws an edge pixel by its samples; its CPU canvas
-  // and the GPU engine read the paint at the pixel's middle.
-  'shape pattern':
-    "reads the pattern where an edge pixel's covered samples are, not at its middle",
-  'path leaf outlined, flipped, turned':
-    "rasterises the outline's sharp tip by the canvas's size: one pixel 1.0 covered, the coverage canvas 0.75, the true area 0.63",
-  // The 8-bit engine works a freeform gradient out in bytes on a grid at
-  // most 256 px a side and stretches it; the GPU works it out at every
-  // pixel in floats (`freeformAt`).
-  'shape freeform, few points, turned':
-    "works the field out in bytes on a 256 × 175 grid (0.99 levels read between its cells), stretched by the canvas's smoothing and laid on from bytes",
-  'shape freeform lines, slanted':
-    "works the field out in bytes on a 256 × 175 grid (0.97 levels read between its cells), stretched by the canvas's smoothing and laid on from bytes",
-  'shape freeform see-through':
-    "works the field out in bytes on a 256 × 192 grid, its see-through colors premultiplied (0.9 levels read between its cells), stretched by the canvas's smoothing",
-  'shape freeform, 300 close points':
-    'loses what lies between points about 9 px apart: a 256 grid cell is 1.8 px of the box, and the field read between cells is 134.6 levels off on 11 % of it',
-};
-
 test('the GPU engine draws shapes, paths, text and brush strokes as the 8-bit engine does (G3)', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  gpuTimeout(120_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('drawing', 512, 384),
@@ -451,7 +322,7 @@ test('the GPU engine draws shapes, paths, text and brush strokes as the 8-bit en
 test('the GPU engine draws layer styles as exactly as floats allow (G3)', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  gpuTimeout(120_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('style', 512, 384),
@@ -593,7 +464,7 @@ test('the GPU engine decontaminates colors as exactly as floats allow (G3)', asy
 test('the GPU engine proofs and warns of the gamut as the profiles do (G3)', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  gpuTimeout(240_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('color-view', 512, 384),
@@ -617,7 +488,7 @@ test('the GPU engine proofs and warns of the gamut as the profiles do (G3)', asy
 test('the GPU engine makes the preview, the thumbnail and a measured part exactly (P1)', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  gpuTimeout(240_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('copies', 512, 384),
@@ -658,7 +529,7 @@ test('the GPU engine clears a board’s empty picture from the pool (P1)', async
 test('the GPU engine draws the screen’s frame without reading it back (P1)', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  gpuTimeout(120_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('frame', 512, 384),
@@ -680,7 +551,7 @@ test('the GPU engine draws the screen’s frame without reading it back (P1)', a
 test('the GPU engine reads pictures back dithered, unbanded and at 16 bits (P1)', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  gpuTimeout(120_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('readout', 512, 384),
@@ -717,7 +588,7 @@ test('the GPU engine reads pictures back dithered, unbanded and at 16 bits (P1)'
 test('the GPU engine puts one picture with another as floats allow (G2, G3)', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  gpuTimeout(240_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('composite', 512, 384),
@@ -771,7 +642,7 @@ test('the GPU engine puts one picture with another as floats allow (G2, G3)', as
 test('the GPU engine retouches with real strokes and areas (G3)', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  gpuTimeout(240_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('retouch', 512, 384),
@@ -803,7 +674,7 @@ test('the GPU engine retouches with real strokes and areas (G3)', async ({
 test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  gpuTimeout(240_000);
   await start(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('merge', 512, 384),
@@ -868,7 +739,7 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
 test('the GPU engine runs the model layers round the same models (G2, G3)', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  gpuTimeout(240_000);
   await startWithModels(page);
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('models', 512, 384),
