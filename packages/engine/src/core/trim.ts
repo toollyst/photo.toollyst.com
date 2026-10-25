@@ -59,15 +59,48 @@ export function trimBox(
     }
   }
   if (right < 0) return null;
-  const x = sides.left ? left : 0;
-  const y = sides.top ? top : 0;
+  return trimmedTo(
+    { x: left, y: top, width: right + 1 - left, height: bottom + 1 - top },
+    width,
+    height,
+    sides,
+  );
+}
+
+/**
+ * What `trimBox` leaves of a `width` × `height` picture whose kept pixels
+ * (those not of the trimmed color) lie in `kept`: the sides asked cut to
+ * it. Null when nothing is kept or nothing is cut.
+ */
+export function trimmedTo(
+  kept: TrimBox | null,
+  width: number,
+  height: number,
+  sides: TrimSides,
+): TrimBox | null {
+  if (!kept) return null;
+  const x = sides.left ? kept.x : 0;
+  const y = sides.top ? kept.y : 0;
   const box = {
     x,
     y,
-    width: (sides.right ? right + 1 : width) - x,
-    height: (sides.bottom ? bottom + 1 : height) - y,
+    width: (sides.right ? kept.x + kept.width : width) - x,
+    height: (sides.bottom ? kept.y + kept.height : height) - y,
   };
   return box.width === width && box.height === height ? null : box;
+}
+
+/**
+ * The largest float32 not over `FLOAT_TRIM`: a float32 alpha is at most
+ * `FLOAT_TRIM` exactly when it is at most this, so the GPU, comparing in
+ * float32, decides as `trimBoxOfFloats` does.
+ */
+export function floatTrimBelow(): number {
+  const near = Math.fround(FLOAT_TRIM);
+  if (near <= FLOAT_TRIM) return near;
+  const bits = new Float32Array([near]);
+  new Uint32Array(bits.buffer)[0] -= 1;
+  return bits[0];
 }
 
 /**
