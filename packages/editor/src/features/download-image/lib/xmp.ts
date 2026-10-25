@@ -12,8 +12,10 @@ import { crc32 } from '../../../shared/lib/zip';
  * (Dublin Core) in a JPEG's APP1 segment or a PNG's iTXt chunk, the
  * keywords with what the Keyword List puts them under and their synonyms,
  * and their paths as Lightroom's hierarchical subject. Only what
- * they wrote; never the camera, date or place (exports leave those out).
- * Other formats are saved as they are.
+ * they wrote; never the camera, date or place (a file we draw has none;
+ * an unedited photo's is the file it was opened from, with its own, kept
+ * from an AI told none by `fileWithoutPlace`). Other formats are saved as
+ * they are.
  */
 
 const escapeXml = (text: string) =>
