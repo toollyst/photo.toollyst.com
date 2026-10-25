@@ -789,6 +789,8 @@ export {
 } from './psd-export';
 export { smartFiltersToPsd } from './psd-filters';
 export {
+  deepLayerFloats,
+  deepMaskFloats,
   eightBit,
   importPsdLayers,
   maskAlpha,
@@ -800,6 +802,7 @@ export {
   psdFont,
   psdLayers,
   psdLutBytes,
+  psdPixelBits,
   psdPixels,
 } from './psd-import';
 export { type PsdShape, shapeToPsd } from './psd-shape';

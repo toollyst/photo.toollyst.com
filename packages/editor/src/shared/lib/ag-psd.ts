@@ -14,6 +14,8 @@ export type AgPsd = {
       skipLinkedFilesData: boolean;
       /** Only the picture of every layer drawn together. */
       skipLayerImageData?: boolean;
+      /** Without that picture (it reads it at 8 bits only). */
+      skipCompositeImageData?: boolean;
     },
   ): PsdFile;
   writePsdUint8Array(psd: PsdFile): Uint8Array;

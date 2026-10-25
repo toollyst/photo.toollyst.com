@@ -79,6 +79,7 @@ export const OPENABLE_IMAGE_ACCEPT = [
   '.svg',
   'image/vnd.adobe.photoshop',
   '.psd',
+  '.psb',
   'application/pdf',
   '.pdf',
   // Illustrator files saved PDF compatible.

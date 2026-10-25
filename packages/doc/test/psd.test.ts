@@ -15,6 +15,8 @@ import {
   blendFromPsd,
   blendToPsd,
   canvasBlendFromPsd,
+  deepLayerFloats,
+  deepMaskFloats,
   eightBit,
   importPsdLayers,
   insertStep,
@@ -26,6 +28,7 @@ import {
   psdExportPlan,
   psdFont,
   psdLayers,
+  psdPixelBits,
   psdPixels,
   settle,
   shapeToPsd,
@@ -871,6 +874,60 @@ describe('pixels', () => {
         data: new Uint8ClampedArray([200, 200, 200, 255, 0, 0, 0, 255]),
       }),
     ]).toEqual([0, 0, 0, 200, 0, 0, 0, 0]);
+  });
+});
+
+describe('deep pixels', () => {
+  it('knows a deep file’s pixels by their kind', () => {
+    const size = { width: 1, height: 1 };
+    expect(psdPixelBits({ ...size, data: new Uint8ClampedArray(4) })).toBe(8);
+    expect(psdPixelBits({ ...size, data: new Uint16Array(4) })).toBe(16);
+    expect(psdPixelBits({ ...size, data: new Float32Array(4) })).toBe(32);
+  });
+
+  it('keeps a layer’s 16 and 32 bits in its box, clipped, nothing rounded', () => {
+    // Two pixels, the second a 16-bit level 8 bits can't hold.
+    const deep = {
+      width: 2,
+      height: 1,
+      data: new Uint16Array([
+        65535, 0, 0, 65535, 0x3001, 0x3002, 0x3003, 32768,
+      ]),
+    };
+    const box = { width: 3, height: 2 };
+    const placed = deepLayerFloats(deep, { x: 1, y: 1 }, box);
+    expect(placed.length).toBe(3 * 2 * 4);
+    expect([...placed.subarray(0, 16)]).toEqual(new Array(16).fill(0));
+    expect([...placed.subarray(16, 20)]).toEqual([1, 0, 0, 1]);
+    expect([...placed.subarray(20, 24)]).toEqual(
+      [0x3001, 0x3002, 0x3003, 32768].map((v) => Math.fround(v / 65535)),
+    );
+    // 32 bits as Photoshop keeps them: linear light past 1, as it is.
+    const light = {
+      width: 1,
+      height: 1,
+      data: Float32Array.of(3.5, -0.25, 0.5, 1),
+    };
+    expect([...deepLayerFloats(light, { x: 0, y: 0 }, light)]).toEqual([
+      3.5, -0.25, 0.5, 1,
+    ]);
+    // Past the box's edge: clipped.
+    expect([
+      ...deepLayerFloats(deep, { x: -1, y: 0 }, { width: 1, height: 1 }),
+    ]).toEqual(
+      [0x3001, 0x3002, 0x3003, 32768].map((v) => Math.fround(v / 65535)),
+    );
+  });
+
+  it('spreads a deep mask over the file, its gray as how much shows', () => {
+    const mask = {
+      width: 1,
+      height: 1,
+      data: new Uint16Array([0x8001, 0x8001, 0x8001, 65535]),
+    };
+    expect([
+      ...deepMaskFloats(mask, { x: 1, y: 0 }, { width: 3, height: 1 }, 1),
+    ]).toEqual([1, Math.fround(0x8001 / 65535), 1]);
   });
 });
 

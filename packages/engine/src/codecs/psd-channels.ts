@@ -287,6 +287,11 @@ export function readPsdPlanes(bytes: Uint8Array): PsdPlanes | null {
   };
 }
 
+/** Bits a channel the file has (1, 8, 16 or 32), from its header; null when it isn't one. */
+export function psdDepth(bytes: Uint8Array): number | null {
+  return layoutOf(bytes)?.depth ?? null;
+}
+
 /** How many alpha channels a file says it has, without reading its pixels. */
 export function psdAlphaCount(bytes: Uint8Array): number {
   const layout = layoutOf(bytes);

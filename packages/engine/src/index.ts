@@ -44,9 +44,11 @@ export {
   type PsdChannel,
   type PsdPlanes,
   psdAlphaCount,
+  psdDepth,
   readPsdPlanes,
   withPsdChannels,
 } from './codecs/psd-channels';
+export { readPsdProfile } from './codecs/psd-float';
 export {
   readSwatchFile,
   type SwatchEntry,

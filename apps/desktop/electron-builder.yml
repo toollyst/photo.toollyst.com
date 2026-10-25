@@ -45,7 +45,7 @@ fileAssociations:
     name: SVG drawing
     role: Editor
     mimeType: image/svg+xml
-  - ext: psd
+  - ext: [psd, psb]
     name: Photoshop file
     role: Editor
     mimeType: image/vnd.adobe.photoshop

@@ -186,6 +186,77 @@ export function eightBit(pixels: PsdPixels): Uint8ClampedArray {
   return out;
 }
 
+/** Bits a channel the pixels have: 8, or 16 or 32 in deep files. */
+export function psdPixelBits(pixels: PsdPixels): 8 | 16 | 32 {
+  const { data } = pixels;
+  return data instanceof Float32Array
+    ? 32
+    : data instanceof Uint16Array
+      ? 16
+      : 8;
+}
+
+/**
+ * Each channel's samples of the pixels drawn at `at` in a clear picture
+ * `size` (clipped to it), at their own precision: 0–1 (16 bits / 65535,
+ * 8 bits / 255), 32-bit floats as they are (linear light, past 0–1).
+ * `channels` 4 takes RGBA; 1 takes the gray, as a mask's, `background`
+ * (0–1) outside the pixels.
+ */
+function deepIn(
+  pixels: PsdPixels,
+  at: { x: number; y: number },
+  size: Size,
+  channels: 1 | 4,
+  background = 0,
+): Float32Array {
+  const { data, width, height } = pixels;
+  const scale =
+    data instanceof Float32Array
+      ? 1
+      : data instanceof Uint16Array
+        ? 1 / 65535
+        : 1 / 255;
+  const out = new Float32Array(size.width * size.height * channels);
+  if (background) out.fill(background);
+  const x0 = Math.max(0, -at.x);
+  const x1 = Math.min(width, size.width - at.x);
+  for (
+    let y = Math.max(0, -at.y);
+    y < Math.min(height, size.height - at.y);
+    y++
+  ) {
+    for (let x = x0; x < x1; x++) {
+      const from = (y * width + x) * 4;
+      const to = ((at.y + y) * size.width + at.x + x) * channels;
+      for (let c = 0; c < channels; c++) out[to + c] = data[from + c] * scale;
+    }
+  }
+  return out;
+}
+
+/**
+ * A deep layer's pixels (16 or 32 bits) in `size`, drawn at `at`, as RGBA
+ * floats at their own precision, clear elsewhere: what `eightBit` would
+ * round, kept for the 32-bit engine.
+ */
+export const deepLayerFloats = (
+  pixels: PsdPixels,
+  at: { x: number; y: number },
+  size: Size,
+): Float32Array => deepIn(pixels, at, size, 4);
+
+/**
+ * A deep layer mask's gray over the whole file `size`, as how much shows,
+ * a float a pixel at its own precision; `background` (0–1) outside its box.
+ */
+export const deepMaskFloats = (
+  pixels: PsdPixels,
+  at: { x: number; y: number },
+  size: Size,
+  background: number,
+): Float32Array => deepIn(pixels, at, size, 1, background);
+
 /** A layer mask's gray pixels as how much shows: their gray as alpha. */
 export function maskAlpha(pixels: PsdPixels): Uint8ClampedArray {
   const gray = eightBit(pixels);

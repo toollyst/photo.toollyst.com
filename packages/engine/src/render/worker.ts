@@ -15,6 +15,7 @@ import {
   openedFileBytes,
   pixelBytesOf,
   pixelFileOfBytes,
+  pixelFileOfFloats,
 } from './files';
 import { copyOf, frameOf } from './frames';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
@@ -214,6 +215,9 @@ scope.onmessage = ({ data }) => {
       void reply(data.id, () =>
         pixelFileOfBytes(data.width, data.height, data.samples, data.data),
       );
+      break;
+    case 'write-float-file':
+      void reply(data.id, () => pixelFileOfFloats(data));
       break;
     case 'inflate':
       void reply(data.id, () =>

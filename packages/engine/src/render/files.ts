@@ -9,6 +9,7 @@ import {
   rgbaBytesOf,
 } from '../codecs/float-tiff';
 import { type OpenedBytes, openedBytesOf } from '../codecs/opened-file';
+import { toWorkingSpace } from '../color/working-space';
 import type { FilePortRequest } from '../file-worker/protocol';
 import { GivenPorts } from './given-ports';
 import type { PixelBytes, WorkerMessage } from './protocol';
@@ -201,6 +202,34 @@ export async function pixelBytesOf(file: Blob): Promise<PixelBytes> {
     height: pixels.height,
     data: rgbaBytesOf(pixels),
   };
+}
+
+/**
+ * Floats the window read at their own depth as a float TIFF
+ * (`write-float-file`): one a pixel as they are (a mask), or RGBA brought
+ * from the file's `profile` (and `linear` light) into the working space,
+ * as the app's pixels are kept.
+ */
+export async function pixelFileOfFloats(picture: {
+  width: number;
+  height: number;
+  samples: FloatSamples;
+  data: Float32Array;
+  profile?: Uint8Array;
+  linear?: boolean;
+}): Promise<Blob> {
+  const { width, height, samples, profile, linear } = picture;
+  if (picture.data.length !== width * height * samples) {
+    throw new Error('These floats are not the picture’s size.');
+  }
+  const data =
+    samples === 4 && (profile || linear)
+      ? toWorkingSpace({ width, height, data: picture.data, profile, linear })
+          .data
+      : picture.data;
+  return writePixelFile({ width, height, samples }, (top, rows) =>
+    data.slice(top * width * samples, (top + rows) * width * samples),
+  );
 }
 
 /**

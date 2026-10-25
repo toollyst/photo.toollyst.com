@@ -708,6 +708,43 @@ export const renderEngine = {
   },
 
   /**
+   * Floats read at their own depth (a Photoshop file's 16- or 32-bit
+   * layer) as a float TIFF, written by the file workers: one a pixel as
+   * they are (a mask), or RGBA brought from `profile` (and `linear` light)
+   * into the working space, nothing rounded or cut, as the app keeps its
+   * pixels. Floats that are their buffer's own are handed over (the
+   * caller's are emptied); others are copied first.
+   */
+  writeFloatFile: (picture: {
+    width: number;
+    height: number;
+    data: Float32Array;
+    samples?: 1 | 4;
+    profile?: Uint8Array;
+    linear?: boolean;
+  }) => {
+    const { width, height, samples = 4, profile, linear } = picture;
+    const own =
+      picture.data.byteOffset === 0 &&
+      picture.data.byteLength === picture.data.buffer.byteLength
+        ? (picture.data as Float32Array<ArrayBuffer>)
+        : picture.data.slice();
+    return ask<Blob>(
+      (id) => ({
+        type: 'write-float-file',
+        id,
+        width,
+        height,
+        samples,
+        data: own,
+        ...(profile ? { profile } : {}),
+        ...(linear ? { linear } : {}),
+      }),
+      [own.buffer],
+    );
+  },
+
+  /**
    * A Deflate stream (a ZIP's file: raw Deflate when `raw`) inflated by a
    * file worker, never past `most` bytes: null past it. The window
    * inflates none of the person's files: that takes seconds for a large

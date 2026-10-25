@@ -78,6 +78,12 @@ function profileOf(bytes: Uint8Array, layout: Layout) {
   return block && bytes.slice(block.data[0], block.data[1]);
 }
 
+/** The ICC profile a Photoshop file embeds, its bytes as they were; undefined when none. */
+export function readPsdProfile(bytes: Uint8Array): Uint8Array | undefined {
+  const layout = layoutOf(bytes);
+  return layout ? profileOf(bytes, layout) : undefined;
+}
+
 /** A row of big-endian samples as 0–1 values (32 bits: the floats themselves), into `out` from `at`, `step` apart. */
 function readRow(
   row: Uint8Array,

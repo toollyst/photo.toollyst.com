@@ -61,6 +61,7 @@ const TYPES: Record<string, string> = {
   '.x3f': 'image/x-raw',
   '.svg': 'image/svg+xml',
   '.psd': 'image/vnd.adobe.photoshop',
+  '.psb': 'image/vnd.adobe.photoshop',
   '.pdf': 'application/pdf',
   '.ai': 'application/illustrator',
   '.cube': '',

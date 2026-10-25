@@ -371,6 +371,7 @@ const OPENABLE_EXTENSIONS = [
   ...PHOTO_EXTENSIONS,
   '.svg',
   '.psd',
+  '.psb',
   '.mp4',
   '.m4v',
   '.mov',
