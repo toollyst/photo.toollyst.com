@@ -449,6 +449,97 @@ export function fillMeshFloats(
   );
 }
 
+/**
+ * The pixels the triangle whose corners start at `t` in `indices` may
+ * fill (its corners' bounds, whole pixels, cut to the box), into `box`:
+ * first and last column, first and last row. False when it fills none
+ * (no area, or off the box).
+ */
+function triangleBox(
+  { positions, indices }: MeshTriangles,
+  t: number,
+  width: number,
+  height: number,
+  box: Int32Array,
+): boolean {
+  const a = indices[t];
+  const b = indices[t + 1];
+  const c = indices[t + 2];
+  const ax = positions[a * 2];
+  const ay = positions[a * 2 + 1];
+  const bx = positions[b * 2];
+  const by = positions[b * 2 + 1];
+  const cx = positions[c * 2];
+  const cy = positions[c * 2 + 1];
+  const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  if (Math.abs(area) < 1e-9) return false;
+  box[0] = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
+  box[1] = Math.min(width - 1, Math.ceil(Math.max(ax, bx, cx)));
+  box[2] = Math.max(0, Math.floor(Math.min(ay, by, cy)));
+  box[3] = Math.min(height - 1, Math.ceil(Math.max(ay, by, cy)));
+  return box[0] <= box[1] && box[2] <= box[3];
+}
+
+/** A mesh's triangles sorted into square tiles of its box (`meshBins`). */
+export type MeshBins = {
+  /** Tiles across and down the box. */
+  columns: number;
+  rows: number;
+  /** Where each tile's triangles start in `list`, row by row; one more for the end. */
+  starts: Uint32Array;
+  /** The triangles (their number: corners from 3 × it in `indices`) of each tile in turn, in the mesh's order. */
+  list: Uint32Array;
+};
+
+/**
+ * Which triangles may fill each `tile` × `tile` tile of a `width` ×
+ * `height` box: those whose pixels (`triangleBox`, as `fillMeshTriangles`
+ * fills them) meet it, in order, so a GPU pass that fills the mesh
+ * (`render/gpu/mesh-fill.ts`) reads only its tile's list and lets the
+ * last that covers a pixel win, as the later triangles are filled over
+ * the earlier.
+ */
+export function meshBins(
+  triangles: MeshTriangles,
+  width: number,
+  height: number,
+  tile: number,
+): MeshBins {
+  const columns = Math.max(1, Math.ceil(width / tile));
+  const rows = Math.max(1, Math.ceil(height / tile));
+  const count = triangles.indices.length / 3;
+  // Each triangle's tiles: first and last column, first and last row.
+  const spans = new Int32Array(count * 4);
+  const counts = new Uint32Array(columns * rows);
+  const box = new Int32Array(4);
+  for (let n = 0; n < count; n++) {
+    const at = n * 4;
+    if (!triangleBox(triangles, n * 3, width, height, box)) {
+      spans[at] = -1;
+      continue;
+    }
+    for (let k = 0; k < 4; k++) spans[at + k] = Math.floor(box[k] / tile);
+    for (let row = spans[at + 2]; row <= spans[at + 3]; row++) {
+      for (let column = spans[at]; column <= spans[at + 1]; column++) {
+        counts[row * columns + column]++;
+      }
+    }
+  }
+  const starts = new Uint32Array(columns * rows + 1);
+  for (let t = 0; t < counts.length; t++) starts[t + 1] = starts[t] + counts[t];
+  const list = new Uint32Array(starts[counts.length]);
+  const filled = starts.slice(0, counts.length);
+  for (let n = 0; n < count; n++) {
+    if (spans[n * 4] < 0) continue;
+    for (let row = spans[n * 4 + 2]; row <= spans[n * 4 + 3]; row++) {
+      for (let column = spans[n * 4]; column <= spans[n * 4 + 1]; column++) {
+        list[filled[row * columns + column]++] = n;
+      }
+    }
+  }
+  return { columns, rows, starts, list };
+}
+
 /** The triangles filled into `out`, each value `unit` at full (255 for bytes, 1 for floats). */
 function fillMeshInto<T extends Uint8ClampedArray | Float32Array>(
   triangles: MeshTriangles,
@@ -459,6 +550,7 @@ function fillMeshInto<T extends Uint8ClampedArray | Float32Array>(
 ): T {
   const { positions, colors, indices } = triangles;
   const covered = new Uint8Array(width * height);
+  const box = new Int32Array(4);
   for (let t = 0; t < indices.length; t += 3) {
     const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]];
     const ax = positions[a * 2];
@@ -468,11 +560,8 @@ function fillMeshInto<T extends Uint8ClampedArray | Float32Array>(
     const cx = positions[c * 2];
     const cy = positions[c * 2 + 1];
     const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-    if (Math.abs(area) < 1e-9) continue;
-    const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
-    const x1 = Math.min(width - 1, Math.ceil(Math.max(ax, bx, cx)));
-    const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy)));
-    const y1 = Math.min(height - 1, Math.ceil(Math.max(ay, by, cy)));
+    if (!triangleBox(triangles, t, width, height, box)) continue;
+    const [x0, x1, y0, y1] = box;
     for (let y = y0; y <= y1; y++) {
       const py = y + 0.5;
       for (let x = x0; x <= x1; x++) {
