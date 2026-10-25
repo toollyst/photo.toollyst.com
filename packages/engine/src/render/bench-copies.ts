@@ -19,7 +19,7 @@ import {
   thumbnailSizeOf,
 } from './copy-sizes';
 import { thumbnailOf } from './encode';
-import { exactMapped, exactShrunk } from './exact';
+import { exactShrunk } from './exact';
 import { copyOf } from './frames';
 import { previewPicture, scaledPicture, thumbnailPicture } from './gpu/copies';
 import { gpuDevice } from './gpu/device';
@@ -38,7 +38,6 @@ import {
   floatPictureOf,
   measuredFloatsOf,
 } from './gpu/readout';
-import { meshOf } from './gpu/resample';
 import { screenFrameOf } from './gpu/screen';
 
 /*
@@ -48,9 +47,9 @@ import { screenFrameOf } from './gpu/screen';
  * preview, the thumbnail, the part an agent measures), a board's empty
  * picture (`empty`), the frame for the screen (`frame`) and the read-back
  * for files and the agent (`readout`). Each returns its cases in levels of
- * 255: `gpu …` the GPU part's distance from the exact result, `8-bit …`
- * the 8-bit engine's (reported), `area …` the GPU copy's from the exact
- * mean of what each pixel covers (reported), and counts and sizes by name.
+ * 255: `gpu …` the GPU part's distance from the exact result (for a copy
+ * made smaller, the exact mean of what each pixel covers), `8-bit …` the
+ * 8-bit engine's (reported), and counts and sizes by name.
  */
 
 /** An opaque photo and a see-through layer, `width` × `height`. */
@@ -92,31 +91,13 @@ const wholeOf = (size: Size): Rect => ({
   height: size.height,
 });
 
-/** `box` of a `size` picture's floats drawn at `to` as `scaledPicture` draws it, unrounded. */
-function exactScaled(
+/** `box` of a `size` picture's floats at `to` (no larger), each pixel the exact mean of what it covers, unrounded. */
+const exactScaled = (
   floats: Float32Array,
   size: Size,
   to: Size,
   box: Rect = wholeOf(size),
-) {
-  const kx = to.width / box.width;
-  const ky = to.height / box.height;
-  const mesh = meshOf(
-    (s, t) => [(s * size.width - box.x) * kx, (t * size.height - box.y) * ky],
-    to,
-    null,
-  );
-  if (!mesh) throw new Error('The copy lands off the picture.');
-  return exactMapped(
-    floats,
-    size.width,
-    size.height,
-    mesh.points,
-    1,
-    to,
-    false,
-  );
-}
+) => exactShrunk(floats, size.width, size.height, to.width, to.height, box);
 
 /** A picture's floats over an opaque `matte`, unrounded. */
 function overMatte(floats: Float32Array, matte: string) {
@@ -149,9 +130,9 @@ const MATTE = '#ffeedd';
 
 /**
  * The preview copy, the thumbnail (and over a matte) and the part an
- * agent measures, against the same drawing in floats; the 8-bit engine's
- * copies (the canvas's own smoothing) and the GPU's distance from the
- * exact area mean are reported. A real preview on a photo past 2560 px
+ * agent measures, against the exact mean of what each of their pixels
+ * covers, worked out in floats; the 8-bit engine's copies (the canvas's
+ * own smoothing) are reported. A real preview on a photo past 2560 px
  * too, and values past white kept by the measured part.
  */
 export async function parityCopies(
@@ -184,10 +165,6 @@ export async function parityCopies(
       const exact = exactScaled(floats, size, to);
       out[`gpu ${how} ${name}`] = shownApart(gpu, exact);
       out[`8-bit ${how} ${name}`] = shownApart(bytesOf(old), exact);
-      out[`area ${how} ${name}`] = shownApart(
-        gpu,
-        exactShrunk(floats, width, height, to.width, to.height),
-      );
       old.close();
     }
     const exactMatte = overMatte(exactScaled(floats, size, thumbnail), MATTE);
@@ -248,10 +225,6 @@ export async function parityCopies(
   const old = scaledCopy(bitmap, to.width, to.height);
   out['8-bit preview 2600'] = shownApart(bytesOf(old), exact);
   old.close();
-  out['area preview 2600'] = shownApart(
-    gpu,
-    exactShrunk(floats, large.width, large.height, to.width, to.height),
-  );
   closePicture(device, picture);
   // Past white and below black, measured as they are.
   const bright = brightened(
@@ -409,11 +382,13 @@ function bytesDiffer(a: ArrayLike<number>, b: ArrayLike<number>) {
 
 /**
  * Reading a picture back: dithered to 8 bits on the GPU against `dither8`
- * of its floats (the same threshold; a byte may differ by one where the
- * GPU fuses a multiply and an add) and against the exact value (under a
- * level), a part read alone against the whole, past white; banding on a
- * 16-bit sky-like ramp rounded (`levelsOf`) and dithered; every 16-bit
- * level read back as itself; and how long each read takes.
+ * of its floats (the same bytes: both work the level out in whole
+ * numbers) and against the exact value (under a level), a part read alone
+ * against the whole, past white; an 8-bit picture (every level at every
+ * threshold, as floats and as an 8-bit bitmap) dithered to its own bytes
+ * (RT-146); banding on a 16-bit sky-like ramp rounded (`levelsOf`) and
+ * dithered; every 16-bit level read back as itself; and how long each
+ * read takes.
  */
 export async function parityReadout(
   width: number,
@@ -458,6 +433,39 @@ export async function parityReadout(
     await check(`past white ${name}`, brightPicture, bright);
     closePicture(device, brightPicture);
   });
+  // An 8-bit picture nobody edited: every level, across and down, on the
+  // GPU as floats and from an 8-bit bitmap, dithered to exactly its bytes.
+  const [eightWidth, eightHeight] = [4096, 256];
+  const eight = new ImageData(eightWidth, eightHeight);
+  for (let y = 0; y < eightHeight; y++) {
+    for (let x = 0; x < eightWidth; x++) {
+      const i = (y * eightWidth + x) * 4;
+      eight.data[i] = x % 256;
+      eight.data[i + 1] = y;
+      eight.data[i + 2] = (x + y) % 256;
+      eight.data[i + 3] = 255;
+    }
+  }
+  const [eightCanvas, eightContext] = createCanvas(eightWidth, eightHeight);
+  eightContext.putImageData(eight, 0, 0);
+  for (const [how, picture] of [
+    [
+      'floats',
+      pictureOfFloats(
+        device,
+        eightWidth,
+        eightHeight,
+        Float32Array.from(eight.data, (b) => b / 255),
+      ),
+    ],
+    ['bitmap', pictureOfBitmap(device, eightCanvas)],
+  ] as const) {
+    out[`bytes off 8-bit levels ${how}`] = bytesDiffer(
+      await ditheredLevelsOf(device, picture),
+      eight.data,
+    ).count;
+    closePicture(device, picture);
+  }
   // A sky: 4096 px across a twentieth of the range, in 16-bit steps.
   const across = 4096;
   const rows = 8;

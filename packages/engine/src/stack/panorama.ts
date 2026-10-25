@@ -1,4 +1,5 @@
 import { boxBlur } from '../core/box-blur';
+import type { LevelPixels } from '../retouch/pixels';
 import { type Feature, features, type Gray, matchFeatures } from './features';
 import {
   applyH,
@@ -53,6 +54,26 @@ export type Pixels = {
   data: Uint8ClampedArray;
   width: number;
   height: number;
+};
+
+/** Bytes, or the GPU engine's unrounded levels (0–255 as floats): what stitching takes. */
+export type StitchPixels = Pixels | LevelPixels;
+
+/** An array of `pixels`' kind, `length` long. */
+export const likeData = <T extends StitchPixels>(pixels: T, length: number) =>
+  new (pixels.data.constructor as new (length: number) => T['data'])(length);
+
+/** A photo's brightness (Rec. 601, 0–1), what its points are matched on. */
+export const grayOf = ({ data, width, height }: StitchPixels): Gray => {
+  const out = new Float32Array(width * height);
+  for (let p = 0; p < out.length; p++) {
+    out[p] =
+      (0.299 * data[p * 4] +
+        0.587 * data[p * 4 + 1] +
+        0.114 * data[p * 4 + 2]) /
+      255;
+  }
+  return { data: out, width, height };
 };
 
 /** The fewest shared points that join two photos. */
@@ -348,7 +369,7 @@ export function largestBox(on: Uint8Array, width: number, height: number) {
 }
 
 function bilinear(
-  data: Uint8ClampedArray,
+  data: ArrayLike<number>,
   width: number,
   height: number,
   x: number,
@@ -397,13 +418,14 @@ const GRID_SIDE = 512;
  * The panorama of `photos` (as `plan` says, at their own scale) `scale`
  * times its size: blended across the seams with exposures evened out, or
  * cut sharp at them; cropped to the largest box the photos fill, or with
- * the clear around them.
+ * the clear around them. Bytes come back rounded and clipped; levels
+ * neither.
  */
-export function stitch(
-  photos: Pixels[],
+export function stitch<T extends StitchPixels>(
+  photos: T[],
   plan: PanoramaPlan,
   { scale = 1, blend = true, crop = false } = {},
-): Pixels {
+): T {
   const { minX, minY, maxX, maxY } = panoramaBounds(plan);
   const fullWidth = Math.max(1, Math.ceil((maxX - minX) * scale - 1e-6));
   const fullHeight = Math.max(1, Math.ceil((maxY - minY) * scale - 1e-6));
@@ -510,7 +532,7 @@ export function stitch(
     }
   }
 
-  const out = new Uint8ClampedArray(box.width * box.height * 4);
+  const out = likeData(photos[0], box.width * box.height * 4);
   const sum = new Float64Array(3);
   for (let y = 0; y < box.height; y++) {
     for (let x = 0; x < box.width; x++) {
@@ -566,7 +588,7 @@ export function stitch(
       }
     }
   }
-  return { data: out, width: box.width, height: box.height };
+  return { data: out, width: box.width, height: box.height } as T;
 }
 
 /**

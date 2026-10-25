@@ -1,8 +1,8 @@
 import { createCanvas, fitScale } from '../../render/canvas';
 import { boundaryWarp, cropToFilled } from '../../stack/boundary-warp';
-import type { Gray } from '../../stack/features';
 import { fillEdges } from '../../stack/fill-edges';
 import {
+  grayOf,
   type PanoramaLayout,
   type Pixels,
   panoramaBounds,
@@ -14,7 +14,7 @@ import type { LayerRenderer } from '../define';
 import type { panorama } from './spec';
 
 /** The long side photos are matched at: plenty of points, quick to find. */
-const MATCH_SIDE = 800;
+export const MATCH_SIDE = 800;
 
 function pixelsOf(
   picture: CanvasImageSource,
@@ -29,18 +29,6 @@ function pixelsOf(
     height,
   };
 }
-
-const grayOf = ({ data, width, height }: Pixels): Gray => {
-  const out = new Float32Array(width * height);
-  for (let p = 0; p < out.length; p++) {
-    out[p] =
-      (0.299 * data[p * 4] +
-        0.587 * data[p * 4 + 1] +
-        0.114 * data[p * 4 + 2]) /
-      255;
-  }
-  return { data: out, width, height };
-};
 
 export const renderPanorama: LayerRenderer<typeof panorama.props> = (
   input,

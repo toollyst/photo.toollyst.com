@@ -187,3 +187,21 @@ export function filteredPicture(
   }
   return source;
 }
+
+/**
+ * `picture` at `width` × `height` as the 8-bit engine's canvas draws one
+ * to a size (its high-quality smoothing, Resize's `SMOOTHING_FILTERS`:
+ * Photoshop's bicubic, widened where it shrinks), edges held; the picture
+ * itself when it is that size already. The caller closes what comes back
+ * unless it is `picture`.
+ */
+export function sizedPicture(
+  device: GPUDevice,
+  picture: Picture,
+  width: number,
+  height: number,
+): Picture {
+  return picture.width === width && picture.height === height
+    ? picture
+    : filteredPicture(device, picture, width, height, 'bicubic');
+}

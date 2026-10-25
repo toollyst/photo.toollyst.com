@@ -9,7 +9,9 @@
  * Near-white and near-black pixels (a white product background, deep
  * shadows) can be left out: they then neither count in either photo's
  * numbers nor change, so a white background stays white instead of
- * taking the reference's tint. Pure functions over RGBA bytes.
+ * taking the reference's tint. Pure functions over RGBA bytes, or over
+ * the GPU engine's floats in levels (0–255, unrounded, free to go past
+ * either end), which are moved unclipped.
  */
 
 import {
@@ -17,8 +19,24 @@ import {
   LINEAR_OF_BYTE,
   linearOfOklab,
   oklabOf,
+  toLinearSigned,
+  toSrgbSigned,
 } from './color-space';
-import type { Pixels } from './palette';
+
+/** RGBA, row by row: bytes, or floats in levels (0–255) that may pass either end. */
+export type Levels = Uint8ClampedArray | Uint8Array | Float32Array;
+
+/** A level's light: a byte's from the table, a float's worked out (past 0–255 too). */
+export const lightOfLevels = (data: Levels): ((level: number) => number) =>
+  data instanceof Float32Array
+    ? (level) => toLinearSigned(level / 255)
+    : (level) => LINEAR_OF_BYTE[level];
+
+/** Light as a level of `data`'s kind: a byte rounded and clipped, a float neither. */
+export const levelsOfLight = (data: Levels): ((light: number) => number) =>
+  data instanceof Float32Array
+    ? (light) => toSrgbSigned(light) * 255
+    : byteOfLinear;
 
 /** A photo's colors in numbers: per Oklab channel (L, a, b), mean and spread. */
 export type ColorStats = {
@@ -50,23 +68,20 @@ export function extremeness(L: number, a: number, b: number): number {
  * `weights` when given. Null when nothing counts.
  */
 export function colorStats(
-  pixels: Pixels,
+  pixels: { width: number; height: number; data: Levels },
   ignoreExtremes: boolean,
   weights?: ArrayLike<number>,
 ): ColorStats | null {
   const { data } = pixels;
+  const light = lightOfLevels(data);
   const lab = [0, 0, 0];
   const sum = [0, 0, 0];
   const squares = [0, 0, 0];
   let weight = 0;
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 128) continue;
-    oklabOf(
-      LINEAR_OF_BYTE[data[i]],
-      LINEAR_OF_BYTE[data[i + 1]],
-      LINEAR_OF_BYTE[data[i + 2]],
-      lab,
-    );
+    // Half shown or more, as a byte rounds it.
+    if (data[i + 3] < 127.5) continue;
+    oklabOf(light(data[i]), light(data[i + 1]), light(data[i + 2]), lab);
     const w =
       (ignoreExtremes ? 1 - extremeness(lab[0], lab[1], lab[2]) : 1) *
       (weights ? weights[i / 4] : 1);
@@ -95,7 +110,7 @@ const MOST_STRETCH = 2;
 /** Spreads below this are flat: they are not stretched at all. */
 const FLAT = 0.002;
 
-const stretchOf = (own: number, reference: number) =>
+export const stretchOf = (own: number, reference: number) =>
   own < FLAT || reference < FLAT
     ? 1
     : Math.min(MOST_STRETCH, Math.max(1 / MOST_STRETCH, reference / own));
@@ -111,10 +126,11 @@ export type MatchOptions = {
 
 /**
  * Moves RGBA pixels' colors, in place, from the numbers of their photo
- * (`own`) to the reference's.
+ * (`own`) to the reference's: bytes rounded and clipped, floats (levels)
+ * neither.
  */
 export function matchColors(
-  data: Uint8ClampedArray,
+  data: Levels,
   own: ColorStats,
   reference: ColorStats,
   { light, color, ignoreExtremes }: MatchOptions,
@@ -123,15 +139,12 @@ export function matchColors(
   const stretch = [0, 1, 2].map((c) =>
     stretchOf(own.deviation[c], reference.deviation[c]),
   );
+  const lightOf = lightOfLevels(data);
+  const level = levelsOfLight(data);
   const lab = [0, 0, 0];
   const rgb = [0, 0, 0];
   for (let i = 0; i < data.length; i += 4) {
-    oklabOf(
-      LINEAR_OF_BYTE[data[i]],
-      LINEAR_OF_BYTE[data[i + 1]],
-      LINEAR_OF_BYTE[data[i + 2]],
-      lab,
-    );
+    oklabOf(lightOf(data[i]), lightOf(data[i + 1]), lightOf(data[i + 2]), lab);
     const keep = ignoreExtremes ? 1 - extremeness(lab[0], lab[1], lab[2]) : 1;
     if (keep <= 0) continue;
     for (let c = 0; c < 3; c++) {
@@ -139,8 +152,8 @@ export function matchColors(
       lab[c] += (matched - lab[c]) * amount[c] * keep;
     }
     linearOfOklab(lab[0], lab[1], lab[2], rgb);
-    data[i] = byteOfLinear(rgb[0]);
-    data[i + 1] = byteOfLinear(rgb[1]);
-    data[i + 2] = byteOfLinear(rgb[2]);
+    data[i] = level(rgb[0]);
+    data[i + 1] = level(rgb[1]);
+    data[i + 2] = level(rgb[2]);
   }
 }

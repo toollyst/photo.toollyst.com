@@ -6,7 +6,12 @@ import {
   squareToQuad,
 } from '../core/placement';
 import type { Line, Stroke } from '../core/types';
-import { blankPixels, clipBox, type PixelBox, type Pixels } from './pixels';
+import {
+  clipBox,
+  type LevelPixels,
+  type PixelBox,
+  type Pixels,
+} from './pixels';
 
 /*
  * Photoshop's Vanishing Point for the copying retouch layers: a plane, four
@@ -173,15 +178,21 @@ export function sourcesBox(
 /**
  * `picture` (the pixels of `from`) read at each source, bilinearly and
  * with straight colors weighed by their alpha, into an image `size` big.
- * Clear past the picture's edges.
+ * Clear past the picture's edges. Bytes come back rounded; levels not.
  */
-export function readAt(
-  picture: Pixels,
+export function readAt<T extends Pixels | LevelPixels>(
+  picture: T,
   from: PixelBox,
   sources: Float64Array,
   size: { width: number; height: number },
-): Pixels {
-  const out = blankPixels(size.width, size.height);
+): T {
+  const out = {
+    width: size.width,
+    height: size.height,
+    data: new (picture.data.constructor as new (length: number) => T['data'])(
+      size.width * size.height * 4,
+    ),
+  } as T;
   const { data } = picture;
   const w = picture.width;
   const h = picture.height;
@@ -220,7 +231,7 @@ export function readAt(
 
 /** The middle of an alpha (0–255) over a `width`-wide picture, weighed by it; null when clear. */
 export function alphaMiddle(
-  alpha: Uint8Array,
+  alpha: Uint8Array | Float32Array,
   width: number,
 ): PixelPoint | null {
   let sum = 0;
@@ -236,14 +247,21 @@ export function alphaMiddle(
   return sum ? [sx / sum, sy / sum] : null;
 }
 
-/** An alpha (0–255) moved by `mover`: each pixel takes it from where it comes from, read between pixels. */
-export function movedAlpha(
-  alpha: Uint8Array,
+/**
+ * An alpha (0–255) moved by `mover`: each pixel takes it from where it
+ * comes from, read between pixels. Bytes are rounded; floats (the GPU
+ * engine's mask) are not.
+ */
+export function movedAlpha<T extends Uint8Array | Float32Array>(
+  alpha: T,
   width: number,
   height: number,
   mover: (point: PixelPoint) => PixelPoint,
-): Uint8Array {
-  const out = new Uint8Array(alpha.length);
+): T {
+  const out = new (alpha.constructor as new (length: number) => T)(
+    alpha.length,
+  );
+  const round = alpha instanceof Float32Array ? (v: number) => v : Math.round;
   const at = (x: number, y: number) =>
     x < 0 || y < 0 || x >= width || y >= height ? 0 : alpha[y * width + x];
   for (let y = 0; y < height; y++) {
@@ -256,7 +274,7 @@ export function movedAlpha(
       const y0 = Math.floor(fy);
       const u = fx - x0;
       const v = fy - y0;
-      out[y * width + x] = Math.round(
+      out[y * width + x] = round(
         at(x0, y0) * (1 - u) * (1 - v) +
           at(x0 + 1, y0) * u * (1 - v) +
           at(x0, y0 + 1) * (1 - u) * v +
