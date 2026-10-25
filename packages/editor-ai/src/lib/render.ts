@@ -18,6 +18,8 @@ import {
   usePhotoStore,
 } from '@photo/editor';
 
+import { sharesLocation } from '../model/agents';
+
 let runs = 0;
 
 async function base64Of(blob: Blob): Promise<string> {
@@ -131,7 +133,7 @@ export const pixelsForAgent: CheckDeps['pixels'] = async ({
 
 /** The photo's finished file, as Download makes it, for an agent. */
 export const exportForAgent: RenderDeps['exportFile'] = async (
-  _context,
+  context,
   photoId,
   saveFor,
   format,
@@ -142,6 +144,7 @@ export const exportForAgent: RenderDeps['exportFile'] = async (
     saveFor,
     format,
     bits,
+    { place: sharesLocation(context) },
   );
   return {
     name,

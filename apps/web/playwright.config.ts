@@ -122,8 +122,11 @@ export default defineConfig({
     // 1/4096, where there is no GPU), only when asked (`pnpm
     // test:e2e:swiftshader`, it is slow): WebGPU without `--use-angle=metal`
     // takes Chromium's fallback adapter, which computes on the CPU, so each
-    // test has `gpuSlowdown` times its time. The goldens are left out: the
-    // 2D canvas that draws their pictures draws otherwise here.
+    // test has `gpuSlowdown` times its time. Its 2D canvas draws on the CPU
+    // (`canvas: 'cpu'`), otherwise than the Mac's GPU canvas: the goldens,
+    // whose pictures it draws, are left out, and so are the parity checks
+    // whose reference is the 8-bit engine it draws (`EIGHT_BIT_ON_CPU_CANVAS`
+    // in engine/gpu-gates.ts); every check against the exact result stays.
     ...(process.env.SWIFTSHADER
       ? [
           {
@@ -135,7 +138,7 @@ export default defineConfig({
                 args: ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader'],
               },
             },
-            metadata: { adapter: 'swiftshader', gpuSlowdown: 8 },
+            metadata: { adapter: 'swiftshader', gpuSlowdown: 8, canvas: 'cpu' },
             timeout: 8 * 30_000,
             testMatch: /engine\/gpu-(parity|device)\.spec\.ts/,
           },

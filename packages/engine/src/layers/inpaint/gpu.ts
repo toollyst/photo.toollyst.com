@@ -1,6 +1,8 @@
 import { drawnBoxOf } from '../../render/gpu/bounds';
 import { layerMaskOf, maskAlphaIn } from '../../render/gpu/mask';
+import { gpuFill } from '../../render/gpu/patch-match';
 import {
+  boxOfPicture,
   closePicture,
   floatsOf,
   type Picture,
@@ -10,7 +12,7 @@ import type { GpuRenderer } from '../../render/gpu/renderer';
 import { sizedPicture } from '../../render/gpu/resample-filter';
 import { brushOfAlpha, GpuRetouch } from '../../render/gpu/retouch';
 import type { MaskValues } from '../../render/mask';
-import { inpaint as fill } from '../../retouch/patch-match';
+import { holeIn, sampledBox } from '../../retouch/patch-match-parallel';
 import type { PixelBox } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
 import { REMOVE_SIZE, removeModel } from './model-fill';
@@ -22,9 +24,10 @@ import type { inpaint } from './spec';
  * hole is the layer's mask in floats (`layerMaskOf`), its parts planned as
  * the 8-bit layer plans them (`parts.ts`). Each part is read as it shows
  * with the fills before it (`GpuRetouch`), filled from the texture round
- * it on the CPU on unrounded levels (`inpaint`), or by the remove model on
- * a 512 copy made and laid back by Photoshop's bicubic in floats; then
- * painted where the part is, the rest clear for the engine to lay over.
+ * it on the GPU (`render/gpu/patch-match.ts`: the parallel fill, where the
+ * 8-bit layer runs the sequential one), or by the remove model on a 512
+ * copy made and laid back by Photoshop's bicubic in floats; then painted
+ * where the part is, the rest clear for the engine to lay over.
  */
 
 /** What the remove model draws in `area` of what shows, at the area's size. */
@@ -82,36 +85,46 @@ async function holeOfMask(device: GPUDevice, mask: Picture) {
 }
 
 /**
- * The texture fill of `part` from what shows: only its box (where its
- * pixels are) comes back to the GPU, as the brush there; past it the
- * brush is clear, so painting the area would leave it clear too.
+ * The texture fill of `part` from what shows, on the GPU: the area read
+ * (the input's own pixels, to the bit, when nothing else shows), its hole
+ * filled there, and its box (where its pixels are) painted through the
+ * hole as the brush; past it the brush is clear.
  */
-async function textureFilled(
+function textureFilled(
   device: GPUDevice,
   retouch: GpuRetouch,
+  shown: Picture | null,
   { area, box, own, avoid }: FillPart,
   seed: number,
 ) {
-  const { data } = fill(await retouch.read(area), own, {
-    seed,
+  const picture = shown
+    ? boxOfPicture(device, shown, area)
+    : retouch.shown(area);
+  const inArea = {
+    x: box.x - area.x,
+    y: box.y - area.y,
+    width: box.width,
+    height: box.height,
+  };
+  const hole = holeIn(own, area.width, inArea);
+  const part = gpuFill(
+    device,
+    picture,
+    inArea,
+    hole,
     avoid,
-    inPlace: true,
-  });
-  const floats = new Float32Array(box.width * box.height * 4);
-  const alpha = new Uint8Array(box.width * box.height);
-  for (let y = 0; y < box.height; y++) {
-    const row = (y + box.y - area.y) * area.width + box.x - area.x;
-    for (let x = 0; x < box.width; x++) {
-      const i = row + x;
-      const o = y * box.width + x;
-      // As `pictureOfLevels` takes levels to 0–1.
-      for (let c = 0; c < 4; c++) floats[o * 4 + c] = data[i * 4 + c] / 255;
-      alpha[o] = own[i] * 255;
-    }
-  }
+    sampledBox(avoid, area.width, area.height),
+    seed,
+  );
+  closePicture(device, picture);
   return {
-    part: pictureOfFloats(device, box.width, box.height, floats),
-    brush: brushOfAlpha(device, alpha, box.width, box.height),
+    part,
+    brush: brushOfAlpha(
+      device,
+      hole.map((inside) => inside * 255),
+      box.width,
+      box.height,
+    ),
   };
 }
 
@@ -138,11 +151,15 @@ export const gpuInpaint: GpuRenderer<typeof inpaint.props> = async (
   const parts = fillParts(found.hole, width, height, props, found.drawn);
   const byModel = props.fill === 'model';
   if (parts.length && !byModel) status('Filling the area…');
-  for (const filled of parts) {
+  // The fill reads the input as it is when only it shows (nothing painted
+  // yet, nothing under it sampled): the very floats, so nothing is rounded.
+  const sampleAll = props.sample === 'all' && Boolean(under);
+  for (const [i, filled] of parts.entries()) {
     if (!byModel) {
-      const { part, brush } = await textureFilled(
+      const { part, brush } = textureFilled(
         device,
         retouch,
+        i === 0 && !sampleAll ? input : null,
         filled,
         props.seed,
       );

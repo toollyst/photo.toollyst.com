@@ -115,6 +115,9 @@ function mirror(at: number, length: number): number {
   return folded < length ? folded : period - folded;
 }
 
+/** Each byte as the model takes it, 0–1: `byte / 255` as a 32-bit float. */
+const UNIT = Float32Array.from({ length: 256 }, (_, byte) => byte / 255);
+
 /**
  * A box of the picture as the model takes it: RGB planes, 0–1. Past the
  * picture's edges, the picture mirrored.
@@ -122,14 +125,20 @@ function mirror(at: number, length: number): number {
 function tilePlanes(picture: Pixels, box: PixelBox): Float32Array {
   const count = box.width * box.height;
   const planes = new Float32Array(3 * count);
+  const { data } = picture;
+  // Where each column reads, mirrored once for the whole tile.
+  const columns = new Int32Array(box.width);
+  for (let x = 0; x < box.width; x++) {
+    columns[x] = mirror(box.x + x, picture.width) * 4;
+  }
   for (let y = 0; y < box.height; y++) {
-    const row = mirror(box.y + y, picture.height) * picture.width;
+    const row = mirror(box.y + y, picture.height) * picture.width * 4;
+    const to = y * box.width;
     for (let x = 0; x < box.width; x++) {
-      const from = (row + mirror(box.x + x, picture.width)) * 4;
-      const to = y * box.width + x;
-      for (let c = 0; c < 3; c++) {
-        planes[c * count + to] = picture.data[from + c] / 255;
-      }
+      const from = row + columns[x];
+      planes[to + x] = UNIT[data[from]];
+      planes[count + to + x] = UNIT[data[from + 1]];
+      planes[2 * count + to + x] = UNIT[data[from + 2]];
     }
   }
   return planes;
@@ -153,16 +162,14 @@ function planePixels(
   const data = levels
     ? new Float32Array(width * height * 4)
     : new Uint8ClampedArray(width * height * 4);
+  const level = (v: number) => Math.min(255, Math.max(0, v * 255));
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const from = y * stride + x;
       const to = (y * width + x) * 4;
-      for (let c = 0; c < 3; c++) {
-        data[to + c] = Math.min(
-          255,
-          Math.max(0, planes[c * plane + from] * 255),
-        );
-      }
+      data[to] = level(planes[from]);
+      data[to + 1] = level(planes[plane + from]);
+      data[to + 2] = level(planes[2 * plane + from]);
       data[to + 3] = 255;
     }
   }
@@ -273,6 +280,11 @@ export function blendTile<T extends Pixels | LevelPixels>(
  * Runs `picture` through `model` tile by tile into `sink` (the result's
  * size, empty), telling `progress` the share done before each tile. A
  * `LevelTileSink` is given each tile unrounded and lays it itself.
+ *
+ * The model is given the next tile before the one it is drawing comes
+ * back, so it never waits while a tile is laid and the next one made
+ * (`model` takes a call while another is out: the model worker queues
+ * them); tiles are laid in their order all the same.
  */
 export async function runTiles(
   picture: Pixels,
@@ -285,16 +297,22 @@ export async function runTiles(
   const levels = 'lay' in sink;
   const clear = !levels && hasTransparency(picture);
   const tiles = tilesOf(picture.width, picture.height, plan.tile, plan.overlap);
+  const seenOf = (tile: Tile) =>
+    plan.fixed ? { ...tile, width: plan.tile, height: plan.tile } : tile;
+  const draw = (index: number) => {
+    const seen = seenOf(tiles[index]);
+    const drawing = model(tilePlanes(picture, seen), seen.width, seen.height);
+    // Waited for in turn; if a tile before it fails, its failure is moot.
+    drawing.catch(() => undefined);
+    return drawing;
+  };
+  let next = tiles.length ? draw(0) : null;
   for (const [index, tile] of tiles.entries()) {
     progress(index / tiles.length);
-    const seen = plan.fixed
-      ? { ...tile, width: plan.tile, height: plan.tile }
-      : tile;
-    const drawn = await model(
-      tilePlanes(picture, seen),
-      seen.width,
-      seen.height,
-    );
+    const drawing = next as Promise<ArrayLike<number>>;
+    next = index + 1 < tiles.length ? draw(index + 1) : null;
+    const seen = seenOf(tile);
+    const drawn = await drawing;
     let pixels = planePixels(
       drawn,
       tile.width * scale,

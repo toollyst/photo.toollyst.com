@@ -541,6 +541,15 @@ export type ActionKeeping = {
   ): Promise<{ results: Record<string, ActionPlayed>; missing: string[] }>;
 };
 
+/**
+ * Whether the person tells the caller where photos were taken (Settings ›
+ * AI, per agent): when not, the library and Recent read without a place
+ * (`placesFor`), and finding photos by place is refused.
+ */
+export type PlaceSharing = {
+  sharesLocation(context: ToolContext): boolean;
+};
+
 export type DocumentDeps = Editing &
   UndoHistory &
   PhotoOpening &
@@ -553,4 +562,5 @@ export type DocumentDeps = Editing &
   ActionKeeping &
   WindowPorts &
   AutoSyncing &
-  WorkSyncing;
+  WorkSyncing &
+  PlaceSharing;

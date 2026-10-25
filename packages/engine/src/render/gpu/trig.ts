@@ -7,6 +7,14 @@
  * any GPU and on SwiftShader alike. Angles are in turns (a whole circle
  * is 1), so a phase worked out in whole numbers (`phase.ts`) is reduced
  * exactly. The coefficients are here once, for the shader and its test.
+ *
+ * Every shader's trigonometry is these, never WGSL's built-ins
+ * (`test/render/wgsl-trig.test.ts`): colors held to the exact float
+ * result are too (a hue turned, a contour, noise). SwiftShader, the
+ * WebGPU a device without a usable GPU runs, is 1.9e-4 off in its own
+ * sin and cos (Metal 6e-7), past the exact checks' 1/4096 of a level;
+ * and WGSL's atan2 may be 4096 ulps off and leaves atan2(0, 0)
+ * undefined, where `precise_atan2` gives 0 as Math.atan2 does.
  */
 
 /** sin x ≈ x + x³ (s0 + s1 x² + s2 x⁴), |x| ≤ π/4. */

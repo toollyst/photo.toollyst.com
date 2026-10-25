@@ -193,7 +193,6 @@ function strokeCover(
   clipTo(ctx, clip);
   ctx.beginPath();
   trace(ctx);
-  if (stroke.align === 'inside' && !unclipped) ctx.clip(rule);
   strokeStyle(
     ctx,
     stroke,
@@ -201,6 +200,12 @@ function strokeCover(
   );
   ctx.strokeStyle = style;
   ctx.stroke();
+  if (stroke.align === 'inside' && !unclipped) {
+    // Cut to the fill by how much of each pixel it covers, as
+    // `strokeWith` does: a canvas drawn on the CPU clips an edge hard.
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fill(rule);
+  }
 }
 
 /** Draws only inside `clip` (even-odd) from here on, when there is one. */

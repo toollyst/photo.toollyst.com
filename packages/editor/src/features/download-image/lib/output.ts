@@ -207,6 +207,10 @@ export async function downloadSvg(photoId: string) {
  * file came out smaller than asked, when it did (a size limit that shrank
  * it, a PDF/X page past 200 inches, a video larger than the encoder
  * makes): the caller tells the person and the agent, never in silence.
+ * With `place` false (a file for an AI the person keeps it from), nothing
+ * in it says where the photos were taken: only a project file carries it
+ * (the photos as they were opened, and what is said of them); the others
+ * are drawn and never do.
  */
 export async function exportedFile(
   photoId: string,
@@ -229,6 +233,7 @@ export async function exportedFile(
     | ImageFormat
     | null = null,
   bits?: FileBits,
+  { place = true }: { place?: boolean } = {},
 ): Promise<{
   blob: Blob;
   name: string;
@@ -245,7 +250,7 @@ export async function exportedFile(
     const smaller = format === 'pdfx' ? pdfxSmallerOf(photoId) : undefined;
     return smaller ? { ...file, smaller } : file;
   }
-  if (format === 'project') return projectFile(photoId);
+  if (format === 'project') return projectFile(photoId, { place });
   if (format === 'comps') return compFiles(photoId);
   if (format === 'sets') return dataSetFiles(photoId);
   if (format === 'slices') return sliceFiles(photoId);

@@ -209,6 +209,7 @@ export function createMemoryAgentHost({
         app: null,
         latency: null,
         folders: [],
+        shareLocation: true,
       };
       const token = `memory-${crypto.randomUUID()}`;
       tokens.set(token, agent.id);
@@ -217,6 +218,8 @@ export function createMemoryAgentHost({
       return { agent, token };
     },
     setMode: async (id, mode) => update(id, { mode }),
+    setShareLocation: async (id, shareLocation) =>
+      update(id, { shareLocation }),
     async unpair(id) {
       agents = agents.filter((agent) => agent.id !== id);
       for (const [token, agent] of tokens) {

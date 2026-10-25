@@ -5,6 +5,10 @@ import {
   readIptc,
   readXmp,
 } from '../../src/shared/lib/file-metadata';
+import {
+  bytesWithoutPlace,
+  fileWithoutPlace,
+} from '../../src/shared/lib/file-place';
 
 const ascii = (text: string) => [...text].map((char) => char.charCodeAt(0));
 
@@ -216,5 +220,114 @@ describe('a file’s metadata', () => {
         '<rdf:Description dc:rights="Free"><dc:description><rdf:Alt><rdf:li>Hi</rdf:li></rdf:Alt></dc:description></rdf:Description>',
       ),
     ).toEqual({ caption: 'Hi', copyright: 'Free' });
+  });
+});
+
+describe('a file without where it was taken, for an AI kept from it (RT-172)', () => {
+  const { gps: _, ...noPlace } = CAMERA;
+  const latin = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes);
+
+  it('blanks the GPS of a JPEG, its XMP and IPTC places, and keeps the rest', () => {
+    const placed = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF><rdf:Description exif:GPSLatitude="37,30.0N" photoshop:City="Seoul" dc:rights="Free">
+<exif:GPSLongitude>127,0.0W</exif:GPSLongitude>
+<Iptc4xmpExt:LocationCreated><rdf:Bag><rdf:li Iptc4xmpExt:City="Seoul"/></rdf:Bag></Iptc4xmpExt:LocationCreated>
+</rdf:Description></rdf:RDF></x:xmpmeta>`;
+    const block = iptc([
+      [90, 'Seoul'],
+      [101, 'Korea'],
+      [120, 'At dusk'],
+    ]);
+    const file = new Uint8Array([
+      ...jpeg(),
+      ...segment(0xe1, [
+        ...ascii('http://ns.adobe.com/xap/1.0/\0'),
+        ...new TextEncoder().encode(placed),
+      ]),
+      ...segment(0xed, [
+        ...ascii('Photoshop 3.0\0'),
+        ...ascii('8BIM'),
+        0x04,
+        0x04,
+        0,
+        0,
+        0,
+        0,
+        block.length >> 8,
+        block.length & 0xff,
+        ...block,
+      ]),
+    ]);
+    const blanked = bytesWithoutPlace(file);
+    expect(blanked.length).toBe(file.length);
+    expect(readFileMetadata(file).gps).toBeDefined();
+    expect(readFileMetadata(blanked)).toEqual(
+      expect.objectContaining({ ...noPlace, title: 'Rooftop & sky' }),
+    );
+    expect(readFileMetadata(blanked).gps).toBeUndefined();
+    const text = latin(blanked);
+    expect(text).not.toMatch(/Korea|37,30|127,0/);
+    // Only the caption's Seoul is left: the city's are blanked.
+    expect(text.match(/Seoul/g)).toEqual(['Seoul']);
+    expect(text).toContain('dc:rights="Free"');
+    expect(text).toContain('At dusk');
+    // The person's bytes are never written.
+    expect(latin(file)).toContain('Seoul');
+  });
+
+  it('blanks big-endian TIFFs, HEIC’s Exif and PNG’s eXIf', () => {
+    const heic = new Uint8Array([
+      ...ascii('\0\0\0\x18ftypheic'),
+      ...new Array(40).fill(0),
+      ...ascii('\0\0\0\x06Exif\0\0'),
+      ...tiff(),
+    ]);
+    const exif = tiff();
+    const png = new Uint8Array([
+      ...[0x89, ...ascii('PNG\r\n\x1a\n')],
+      ...[0, 0, exif.length >> 8, exif.length & 0xff],
+      ...ascii('eXIf'),
+      ...exif,
+      ...[0, 0, 0, 0, 0, 0, 0, 0, ...ascii('IEND'), 0, 0, 0, 0],
+    ]);
+    for (const file of [tiff(false), heic, png]) {
+      expect(readFileMetadata(bytesWithoutPlace(file))).toEqual(noPlace);
+    }
+  });
+
+  it('takes a video’s ISO 6709 location out, and leaves a file with none as it was', async () => {
+    const box = (type: string, body: number[]): number[] => {
+      const size = body.length + 8;
+      return [
+        size >>> 24,
+        (size >> 16) & 0xff,
+        (size >> 8) & 0xff,
+        size & 0xff,
+        ...ascii(type),
+        ...body,
+      ];
+    };
+    const where = ascii('+37.5665+126.9780+012.3/');
+    const video = new Blob(
+      [
+        new Uint8Array([
+          ...box('ftyp', ascii('qt  \0\0\0\0')),
+          ...box(
+            'moov',
+            box('udta', box('©xyz', [0, 0x18, 0x15, 0xc7, ...where])),
+          ),
+          // Its pictures are left as they are, whatever they hold.
+          ...box('mdat', ascii('+11.1111+022.2222/')),
+        ]),
+      ],
+      { type: 'video/quicktime' },
+    );
+    const out = await fileWithoutPlace(video);
+    expect(out.type).toBe('video/quicktime');
+    expect(out.size).toBe(video.size);
+    const text = latin(new Uint8Array(await out.arrayBuffer()));
+    expect(text).not.toMatch(/37\.5665|126\.9780/);
+    expect(text).toContain('+11.1111+022.2222/');
+    const plain = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    expect([...bytesWithoutPlace(plain)]).toEqual([...plain]);
   });
 });

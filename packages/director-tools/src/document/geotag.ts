@@ -6,10 +6,13 @@ import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import { geotagItems, readTrack } from '@photo/doc';
 import { z } from 'zod';
 
-import type { Library, RecentWorks } from './deps';
+import type { Library, PlaceSharing, RecentWorks } from './deps';
 import { itemOf } from './library';
+import { PLACE_KEPT } from './places';
 
-export function geotagTools(deps: Library & RecentWorks): Tool[] {
+export function geotagTools(
+  deps: Library & RecentWorks & PlaceSharing,
+): Tool[] {
   return [
     tool({
       name: 'geotag',
@@ -41,6 +44,8 @@ export function geotagTools(deps: Library & RecentWorks): Tool[] {
         })
         .describe('The track, the clock, and which photos.'),
       run: async ({ gpx, offsetMinutes, workIds, replace }, context) => {
+        // Which photos are placed already, and where each goes, would say it.
+        if (!deps.sharesLocation(context)) throw new Error(PLACE_KEPT);
         const track = readTrack(gpx);
         if (!track.length) {
           throw new Error(

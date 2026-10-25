@@ -36,6 +36,12 @@ export type PairedAgent = {
    * else, the app asks with the system's open or save dialog.
    */
   folders: string[];
+  /**
+   * Whether it is told where photos were taken (a place said about them,
+   * their files' GPS), in what it reads and in files it is given. On
+   * unless the person turns it off; applies from its next call.
+   */
+  shareLocation: boolean;
 };
 
 /** A file the app read for an agent. */
@@ -121,6 +127,8 @@ export interface AgentHost {
     mode: AgentMode,
   ): Promise<{ agent: PairedAgent; token: string }>;
   setMode(id: string, mode: AgentMode): Promise<void>;
+  /** Tells it where photos were taken, or keeps that from it. */
+  setShareLocation(id: string, share: boolean): Promise<void>;
   /** Removes a pairing and ends its sessions. */
   unpair(id: string): Promise<void>;
   /**

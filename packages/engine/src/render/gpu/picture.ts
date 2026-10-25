@@ -1,6 +1,7 @@
 import { rowBands } from '../../core/picture-tiles';
 import { isLost, onDeviceLost } from './device';
 import { BUFFER, MAP_READ, TEXTURE } from './flags';
+import { WGSL_NEAREST_LEVEL } from './levels';
 
 /*
  * Worker only. A picture on the GPU: RGBA, 32-bit float per channel,
@@ -177,7 +178,9 @@ export function pictureOfLevels(
   device: GPUDevice,
   pixels: { width: number; height: number; data: Float32Array },
 ): Picture {
-  const floats = pixels.data.map((v) => v / 255);
+  const { data } = pixels;
+  const floats = new Float32Array(data.length);
+  for (let i = 0; i < data.length; i++) floats[i] = data[i] / 255;
   return pictureOfFloats(device, pixels.width, pixels.height, floats);
 }
 
@@ -319,6 +322,23 @@ export function copyInto(
   device.queue.submit([encoder.finish()]);
 }
 
+/** A new picture with the pixels of `picture` in `box` (inside it), exactly. */
+export function boxOfPicture(
+  device: GPUDevice,
+  picture: Picture,
+  box: PictureBox,
+): Picture {
+  const out = newPicture(device, box.width, box.height);
+  const encoder = device.createCommandEncoder({ label: 'box of picture' });
+  encoder.copyTextureToTexture(
+    { texture: picture.texture, origin: [box.x, box.y] },
+    { texture: out.texture },
+    [box.width, box.height],
+  );
+  device.queue.submit([encoder.finish()]);
+  return out;
+}
+
 /** A new picture with `picture`'s pixels, exactly: what a layer keeps of what it drew. */
 export function copyOfPicture(device: GPUDevice, picture: Picture): Picture {
   const out = newPicture(device, picture.width, picture.height);
@@ -359,22 +379,157 @@ export function withPart(
 }
 
 /**
+ * How a picture is made 8 bits on the GPU: WGSL
+ * `fn levels(c: vec4f, p: vec2u) -> vec4u`, the four levels (0–255) of
+ * the color `c` at `p`, its place in the whole picture.
+ */
+export type LevelReadout = { name: string; code: string };
+
+const LEVELS_WGSL = (levels: LevelReadout) => /* wgsl */ `
+struct Part {
+  x: u32,
+  y: u32,
+  width: u32,
+  height: u32,
+}
+@group(0) @binding(0) var input: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read_write> bytes: array<u32>;
+@group(0) @binding(2) var<uniform> part: Part;
+${levels.code}
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= part.width || id.y >= part.height) { return; }
+  let p = vec2u(part.x + id.x, part.y + id.y);
+  let k = levels(textureLoad(input, p, 0), p);
+  // Little-endian: red is the first byte.
+  bytes[id.y * part.width + id.x] = k.r | (k.g << 8u) | (k.b << 16u) | (k.a << 24u);
+}
+`;
+
+const levelPipelines = new WeakMap<
+  GPUDevice,
+  Map<string, GPUComputePipeline>
+>();
+
+function levelPipelineOf(device: GPUDevice, levels: LevelReadout) {
+  let made = levelPipelines.get(device);
+  if (!made) {
+    made = new Map();
+    levelPipelines.set(device, made);
+  }
+  let pipeline = made.get(levels.code);
+  if (!pipeline) {
+    pipeline = device.createComputePipeline({
+      label: levels.name,
+      layout: 'auto',
+      compute: {
+        module: device.createShaderModule({
+          label: levels.name,
+          code: LEVELS_WGSL(levels),
+        }),
+        entryPoint: 'main',
+      },
+    });
+    made.set(levels.code, pipeline);
+  }
+  return pipeline;
+}
+
+/**
+ * The picture's RGBA in `box` (all of it by default) made 8 bits on the
+ * GPU by `levels`, a quarter of the floats' bytes read back. Made and
+ * read a band of rows at a time (at most `READ_BAND_BYTES` and what one
+ * storage buffer may hold), so no buffer holds a large picture whole.
+ */
+export async function levelsBy(
+  device: GPUDevice,
+  picture: Picture,
+  levels: LevelReadout,
+  box: PictureBox = wholeOf(picture),
+): Promise<Uint8ClampedArray<ArrayBuffer>> {
+  const out = new Uint8ClampedArray(box.width * box.height * 4);
+  const rowBytes = box.width * 4;
+  const most = Math.min(
+    READ_BAND_BYTES,
+    device.limits.maxBufferSize,
+    device.limits.maxStorageBufferBindingSize,
+  );
+  const pipeline = levelPipelineOf(device, levels);
+  const view = picture.texture.createView();
+  for (const band of rowBands(box.height, rowBytes, most)) {
+    const size = rowBytes * band.rows;
+    const storage = device.createBuffer({
+      size,
+      usage: BUFFER.STORAGE | BUFFER.COPY_SRC,
+    });
+    const read = device.createBuffer({
+      size,
+      usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
+    });
+    const uniform = device.createBuffer({
+      size: 16,
+      usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+    });
+    device.queue.writeBuffer(
+      uniform,
+      0,
+      new Uint32Array([box.x, box.y + band.y, box.width, band.rows]),
+    );
+    const encoder = device.createCommandEncoder({ label: levels.name });
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: view },
+          { binding: 1, resource: { buffer: storage } },
+          { binding: 2, resource: { buffer: uniform } },
+        ],
+      }),
+    );
+    pass.dispatchWorkgroups(
+      Math.ceil(box.width / 16),
+      Math.ceil(band.rows / 16),
+    );
+    pass.end();
+    encoder.copyBufferToBuffer(storage, 0, read, 0, size);
+    device.queue.submit([encoder.finish()]);
+    try {
+      await read.mapAsync(MAP_READ);
+      out.set(new Uint8Array(read.getMappedRange()), band.y * rowBytes);
+    } finally {
+      read.destroy();
+      storage.destroy();
+      uniform.destroy();
+    }
+  }
+  return out;
+}
+
+const NEAREST: LevelReadout = {
+  name: 'nearest levels',
+  code: /* wgsl */ `
+${WGSL_NEAREST_LEVEL}
+fn levels(c: vec4f, p: vec2u) -> vec4u {
+  return vec4u(nearest_level(c.r), nearest_level(c.g), nearest_level(c.b), nearest_level(c.a));
+}
+`,
+};
+
+/**
  * The picture's RGBA in `box` (all of it by default) in 8 bits, clipped to
  * 0–1 and rounded to the nearest level: what a canvas or an 8-bit file
- * holds, and what the 8-bit engine's analyses read.
+ * holds, and what the 8-bit engine's analyses read. Made on the GPU, the
+ * very bytes a Uint8ClampedArray stores for the floats (`levels.ts`).
  */
-export async function levelsOf(
+export function levelsOf(
   device: GPUDevice,
   picture: Picture,
   box: PictureBox = wholeOf(picture),
 ): Promise<Uint8ClampedArray<ArrayBuffer>> {
-  const bytes = new Uint8ClampedArray(box.width * box.height * 4);
-  await readRows(device, picture, box, (row, y) => {
-    const at = y * row.length;
-    // Uint8ClampedArray clamps and rounds to the nearest level.
-    for (let i = 0; i < row.length; i++) bytes[at + i] = row[i] * 255;
-  });
-  return bytes;
+  return levelsBy(device, picture, NEAREST, box);
 }
 
 /** The picture in 8 bits, clipped to 0–1 (what a canvas or an 8-bit file holds). */

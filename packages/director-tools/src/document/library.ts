@@ -56,11 +56,18 @@ import { strokeInput } from '../schema';
 import type {
   Editing,
   Library,
+  PlaceSharing,
   RecentWork,
   RecentWorks,
   WindowPorts,
 } from './deps';
 import { editHelpers, preparedOr } from './hand-over';
+import {
+  byPlace,
+  PLACE_KEPT,
+  placeRulesAllowed,
+  placeRulesOut,
+} from './places';
 import { PhotoId, photoOf } from './target';
 
 const Day = z
@@ -238,7 +245,7 @@ const HistoryStroke = strokeInput({
 }).describe('A stroke.');
 
 export function libraryTools(
-  deps: Library & Editing & RecentWorks & WindowPorts,
+  deps: Library & Editing & RecentWorks & WindowPorts & PlaceSharing,
 ): Tool[] {
   const { edit } = editHelpers(deps);
 
@@ -262,6 +269,15 @@ export function libraryTools(
         collectionId: collection.id,
         name: collection.name,
         works: collection.works,
+      };
+    }
+    // Which photos a rule by place finds would say where they were taken.
+    if (byPlace(collection.smart) && !deps.sharesLocation(context)) {
+      return {
+        collectionId: collection.id,
+        name: collection.name,
+        smart: filterOut(placeRulesOut(collection.smart)),
+        note: `It finds photos by where they were taken: its works are left out. ${PLACE_KEPT}`,
       };
     }
     const items = (await deps.recentWorks(context)).map(itemOf);
@@ -481,6 +497,7 @@ export function libraryTools(
         })
         .describe('The action and what it needs.'),
       run: async ({ action, collectionId, name, workIds, filter }, context) => {
+        placeRulesAllowed(deps, context, filter && filterOf(filter));
         let id = collectionId;
         const next = await deps.changeCollections(context, (collections) => {
           let changed: Collection[] | null;

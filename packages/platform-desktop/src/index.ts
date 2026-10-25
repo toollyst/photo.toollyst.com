@@ -181,6 +181,8 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       agents: () => bridge().agents.agents(),
       pair: (name, mode) => bridge().agents.pair(name, mode),
       setMode: (id, mode) => bridge().agents.setMode(id, mode),
+      setShareLocation: (id, share) =>
+        bridge().agents.setShareLocation(id, share),
       unpair: (id) => bridge().agents.unpair(id),
       addFolder: (id) => bridge().agents.addFolder(id),
       removeFolder: (id, folder) => bridge().agents.removeFolder(id, folder),

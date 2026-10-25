@@ -345,6 +345,8 @@ export type MemoryWindow = DocumentDeps &
     snapshots_: Map<string, Snapshot[]>;
     /** Auto Sync as set; null when off. */
     autoSync_: AutoSync | null;
+    /** Whether the person tells the agent where photos were taken (Settings › AI). */
+    shareLocation_: boolean;
     /** Every picture a flow measured, by photo. */
     measured: string[];
     /**
@@ -474,6 +476,8 @@ export function createMemoryWindow(
     culling_: {},
     snapshots_: new Map(),
     autoSync_: null,
+    shareLocation_: true,
+    sharesLocation: () => window.shareLocation_,
     measured: [],
     autoSync: () => window.autoSync_,
     setAutoSync(_context, sync) {

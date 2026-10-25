@@ -2,7 +2,11 @@ import type { Closing } from '@photo/platform';
 import { create } from 'zustand';
 
 import { usePhotoStore } from '../../../entities/photo';
-import { flushWorks, worksWritten } from '../../../features/works';
+import {
+  flushWorks,
+  forgetOpenPhotoRefs,
+  worksWritten,
+} from '../../../features/works';
 import { hostAsksBeforeClosing } from '../../../shared/host';
 import { windowClosing } from '../../../shared/platform';
 import {
@@ -75,9 +79,17 @@ export function answerLeave(leave: boolean) {
 /**
  * Before the app closes its window or quits: writes what waits to be kept
  * and waits for it, then asks when closing would still lose something
- * (the leave dialog, saying why). True to let the window go.
+ * (the leave dialog, saying why). True to let the window go; with works
+ * off, the files its photos held are let go first (RT-176).
  */
 async function askBeforeClosing(closing: Closing): Promise<boolean> {
+  const close = await mayClose(closing);
+  if (close) await forgetOpenPhotoRefs().catch(() => {});
+  return close;
+}
+
+/** Whether the window may go: what waits written, and the person asked. */
+async function mayClose(closing: Closing): Promise<boolean> {
   await worksWritten();
   const risks = closeRiskPhotos();
   const [first] = risks;

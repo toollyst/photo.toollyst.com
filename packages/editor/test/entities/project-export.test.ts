@@ -1,7 +1,9 @@
-import { insertStep, stepRefs } from '@photo/doc';
+import { insertStep, NO_INFO, stepRefs } from '@photo/doc';
 import { layerSchema, layerSpecs } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { describe, expect, it, vi } from 'vitest';
+
+import { readFileMetadata } from '../../src/shared/lib/file-metadata';
 
 /*
  * Export › Project from the open photos: what goes in the file, and what
@@ -174,5 +176,99 @@ describe('a project whose asset ids the window already holds (RT-168)', () => {
     const opened = await openProject(blob);
     expect(openedAsset(opened)).toBe('same-id');
     expect(await assetBlob('same-id')?.text()).toBe('same');
+  });
+});
+
+/** A JPEG whose EXIF says it was taken at 37°30'N 127°E. */
+function placedJpeg(): Blob {
+  const tiff = new Uint8Array(128);
+  const view = new DataView(tiff.buffer);
+  tiff.set([0x49, 0x49, 42, 0], 0);
+  view.setUint32(4, 8, true);
+  // IFD0: the GPS IFD's pointer.
+  view.setUint16(8, 1, true);
+  view.setUint16(10, 0x8825, true);
+  view.setUint16(12, 4, true);
+  view.setUint32(14, 1, true);
+  view.setUint32(18, 26, true);
+  // GPS: N, 37/1 30/1 0/1, E, 127/1 0/1 0/1.
+  const entries: [number, number, number, number][] = [
+    [1, 2, 2, 0x4e],
+    [2, 5, 3, 80],
+    [3, 2, 2, 0x45],
+    [4, 5, 3, 104],
+  ];
+  view.setUint16(26, entries.length, true);
+  entries.forEach(([tag, type, count, value], i) => {
+    const at = 28 + i * 12;
+    view.setUint16(at, tag, true);
+    view.setUint16(at + 2, type, true);
+    view.setUint32(at + 4, count, true);
+    if (type === 2) tiff[at + 8] = value;
+    else view.setUint32(at + 8, value, true);
+  });
+  [37, 1, 30, 1, 0, 1].forEach((n, i) => {
+    view.setUint32(80 + i * 4, n, true);
+  });
+  [127, 1, 0, 1, 0, 1].forEach((n, i) => {
+    view.setUint32(104 + i * 4, n, true);
+  });
+  const head = [...'Exif\0\0'].map((c) => c.charCodeAt(0));
+  const length = head.length + tiff.length + 2;
+  return new Blob(
+    [
+      new Uint8Array([
+        0xff,
+        0xd8,
+        0xff,
+        0xe1,
+        length >> 8,
+        length & 0xff,
+        ...head,
+        ...tiff,
+        0xff,
+        0xd9,
+      ]),
+    ],
+    { type: 'image/jpeg' },
+  );
+}
+
+describe('a project for an AI kept from where photos were taken (RT-172)', () => {
+  const placeOf = async (blob: Blob | null | undefined) =>
+    readFileMetadata(new Uint8Array(await (blob ?? new Blob()).arrayBuffer()))
+      .gps;
+
+  it('carries no place, of the photo or a picture on it; the person’s own does', async () => {
+    const id = 'placed';
+    store().addPhotos([
+      {
+        ...blank(id),
+        source: { ...blank(id).source, blob: placedJpeg() },
+        info: { ...NO_INFO, location: { latitude: 35.18, longitude: 129.08 } },
+      },
+    ]);
+    addAsset(placedJpeg(), 'placed-picture');
+    addBitmap(id, 'placed-picture');
+
+    const theirs = await unpackProject((await projectFile(id)).blob);
+    expect(theirs.info?.location).toEqual({
+      latitude: 35.18,
+      longitude: 129.08,
+    });
+    expect(await placeOf(theirs.source.blob)).toEqual({
+      latitude: 37.5,
+      longitude: 127,
+    });
+    expect(await placeOf(theirs.assets.get('placed-picture'))).toBeDefined();
+
+    const forAi = await unpackProject(
+      (await projectFile(id, { place: false })).blob,
+    );
+    expect(forAi.info?.location).toBeUndefined();
+    expect(await placeOf(forAi.source.blob)).toBeUndefined();
+    expect(await placeOf(forAi.assets.get('placed-picture'))).toBeUndefined();
+    // The window's own pictures stay as they were.
+    expect(await placeOf(assetBlob('placed-picture'))).toBeDefined();
   });
 });

@@ -28,7 +28,7 @@ import { REMOVE_SIZE, removeModel } from '../layers/inpaint/model-fill';
 import { fillParts, holeOfAlpha, holeOnSquare } from '../layers/inpaint/parts';
 import { upscaler } from '../layers/upscale/model';
 import { guidedFilter } from '../retouch/guided-filter';
-import { inpaint as fill } from '../retouch/patch-match';
+import { inpaintParallel } from '../retouch/patch-match-parallel';
 import type { LevelPixels } from '../retouch/pixels';
 import { smoothSkin } from '../retouch/skin';
 import { dilate } from '../retouch/spot';
@@ -541,7 +541,37 @@ async function maskFloats(props: Props, from: From) {
   return alpha;
 }
 
-/** The exact Content-Aware Fill and Remove: the parts the 8-bit layer plans, filled from unrounded levels; only the fill. */
+/**
+ * The texture fill of `area` of the picture (0–1 floats, `width` wide) by
+ * the GPU's parallel fill's reference, on the picture's very floats, as
+ * levels.
+ */
+function exactTextureFill(
+  floats: Float32Array,
+  width: number,
+  area: { x: number; y: number; width: number; height: number },
+  own: Uint8Array,
+  seed: number,
+  avoid?: Uint8Array,
+): LevelPixels {
+  const crop = new Float32Array(area.width * area.height * 4);
+  for (let y = 0; y < area.height; y++) {
+    const from = ((y + area.y) * width + area.x) * 4;
+    crop.set(floats.subarray(from, from + area.width * 4), y * area.width * 4);
+  }
+  const filled = inpaintParallel(crop, area.width, area.height, own, {
+    seed,
+    avoid,
+  });
+  return { width: area.width, height: area.height, data: levelsIn(filled) };
+}
+
+/**
+ * The exact Content-Aware Fill and Remove: the parts the 8-bit layer
+ * plans, the texture filled by the parallel fill (the GPU's; the 8-bit
+ * layer runs the sequential one) from the picture's floats, Remove from
+ * unrounded levels; only the fill.
+ */
 async function exactInpaint(props: Props, from: From) {
   const { floats, width, height } = from;
   const canvas = new LevelCanvas(levelsIn(floats), width, height);
@@ -549,11 +579,10 @@ async function exactInpaint(props: Props, from: From) {
   if (!alpha) return canvas.painted;
   const parts = fillParts(holeOfAlpha(alpha), width, height, props as never);
   for (const { area, own, avoid } of parts) {
-    const shown = canvas.read(area);
     const part =
       props.fill === 'model'
-        ? await exactRemoved(shown, own)
-        : fill(shown, own, { seed: Number(props.seed), avoid });
+        ? await exactRemoved(canvas.read(area), own)
+        : exactTextureFill(floats, width, area, own, Number(props.seed), avoid);
     canvas.paint(
       area,
       part,
