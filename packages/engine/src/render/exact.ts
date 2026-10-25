@@ -64,6 +64,49 @@ export function exactMapped(
 }
 
 /**
+ * `source` (straight RGBA floats, `width` × `height`) at `w` × `h` (no
+ * larger), each new pixel the mean of the old pixels its rectangle
+ * covers, parts of pixels counted by how much it covers them, on
+ * premultiplied color: what `shrinkPicture` gives, and what a copy drawn
+ * smaller stands for. Values past 0–1 are kept.
+ */
+export function exactShrunk(
+  source: ArrayLike<number>,
+  width: number,
+  height: number,
+  w: number,
+  h: number,
+): Float32Array {
+  const exact = new Float32Array(w * h * 4);
+  const kx = width / w;
+  const ky = height / h;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const sum = [0, 0, 0, 0];
+      for (let sy = Math.floor(y * ky); sy < (y + 1) * ky; sy++) {
+        const cover = Math.min((y + 1) * ky, sy + 1) - Math.max(y * ky, sy);
+        for (let sx = Math.floor(x * kx); sx < (x + 1) * kx; sx++) {
+          const k =
+            cover * (Math.min((x + 1) * kx, sx + 1) - Math.max(x * kx, sx));
+          const i =
+            (Math.min(height - 1, sy) * width + Math.min(width - 1, sx)) * 4;
+          const a = source[i + 3];
+          for (let c = 0; c < 3; c++) sum[c] += source[i + c] * a * k;
+          sum[3] += a * k;
+        }
+      }
+      const o = (y * w + x) * 4;
+      const a = sum[3] / (kx * ky);
+      exact[o + 3] = a;
+      for (let c = 0; c < 3; c++) {
+        exact[o + c] = a > 0 ? sum[c] / (kx * ky) / a : 0;
+      }
+    }
+  }
+  return exact;
+}
+
+/**
  * `below` × (1 − k) + `top` × k in premultiplied color, k the alpha of
  * `mask` (whole when null) × `opacity` (0–100): one picture faded into
  * another, as a masked Normal layer, `mixedInto` and `knockedOut` mix

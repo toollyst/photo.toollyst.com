@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { dither8 } from '../../src/codecs/dither';
+import {
+  DITHER_ACROSS,
+  DITHER_DOWN,
+  DITHER_START,
+  dither8,
+  ditherLevel,
+  ditherThreshold,
+} from '../../src/codecs/dither';
 
 /** A gray ramp from `from` to `to` across `width` pixels, `height` rows, opaque. */
 function ramp(width: number, height: number, from: number, to: number) {
@@ -77,5 +84,84 @@ describe('dither to 8 bits', () => {
     expect([...dither8({ data, width: 2, height: 1 })]).toEqual([
       0, 0, 0, 0, 255, 255, 255, 255,
     ]);
+  });
+});
+
+describe('the dither threshold', () => {
+  it('is the R2 sequence at the pixel: 0.5 + x / plastic + y / plastic²', () => {
+    const plastic = 1.324717957244746;
+    let worst = 0;
+    for (const [x, y] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [17, 3],
+      [4095, 7],
+      [16383, 16383],
+      [299_999, 123_456],
+    ]) {
+      const r2 = (0.5 + x / plastic + y / plastic ** 2) % 1;
+      const apart = Math.abs(ditherThreshold(x, y) - r2);
+      worst = Math.max(worst, Math.min(apart, 1 - apart));
+    }
+    // Steps rounded to whole numbers of 2⁻³² (the same sum on the GPU, mod
+    // 2³²): far from the corner it is still the sequence, within 10⁻⁴ of
+    // it at 300,000 px (a ten-thousandth of a level's threshold).
+    expect(worst).toBeLessThan(1e-4);
+  });
+
+  it('is 0–1 and a whole number of 2⁻²⁴, so a 32-bit float holds it exactly', () => {
+    for (let i = 0; i < 1000; i++) {
+      const t = ditherThreshold(i * 37, i * 11);
+      expect(t).toBeGreaterThanOrEqual(0);
+      expect(t).toBeLessThan(1);
+      expect(Math.fround(t)).toBe(t);
+      expect(Number.isInteger(t * 2 ** 24)).toBe(true);
+    }
+  });
+
+  it('steps by whole numbers of 2⁻³²', () => {
+    expect(DITHER_START).toBe(2 ** 31);
+    expect(DITHER_ACROSS).toBe(Math.round(0.7548776662466927 * 2 ** 32));
+    expect(DITHER_DOWN).toBe(Math.round(0.5698402909980532 * 2 ** 32));
+  });
+
+  it('rounds a level as a 32-bit float sum does (what the GPU works out)', () => {
+    // v·255 and + t each rounded to a 32-bit float, then floored.
+    const v = Math.fround(0.6);
+    const t = ditherThreshold(5, 9);
+    const f32 = Math.floor(Math.fround(Math.fround(v * 255) + t));
+    expect(ditherLevel(v, t)).toBe(f32);
+    expect(ditherLevel(-0.1, 0.99)).toBe(0);
+    expect(ditherLevel(Number.NaN, 0.5)).toBe(0);
+    expect(ditherLevel(1, 0)).toBe(255);
+    expect(ditherLevel(3.5, 0.99)).toBe(255);
+    expect(ditherLevel(254.9 / 255, 0.99)).toBe(255);
+  });
+});
+
+describe('dither a part', () => {
+  it('gives the bytes of that part of the whole picture', () => {
+    const whole = ramp(64, 16, 0.2, 0.3);
+    const all = dither8(whole);
+    const [x0, y0, w, h] = [5, 3, 40, 9];
+    const data = new Float32Array(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      data.set(
+        whole.data.subarray(
+          ((y0 + y) * 64 + x0) * 4,
+          ((y0 + y) * 64 + x0 + w) * 4,
+        ),
+        y * w * 4,
+      );
+    }
+    const part = dither8({ data, width: w, height: h }, { x: x0, y: y0 });
+    let apart = 0;
+    for (let y = 0; y < h; y++) {
+      for (let i = 0; i < w * 4; i++) {
+        if (part[y * w * 4 + i] !== all[((y0 + y) * 64 + x0) * 4 + i]) apart++;
+      }
+    }
+    expect(apart).toBe(0);
   });
 });

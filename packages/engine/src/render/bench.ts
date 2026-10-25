@@ -41,6 +41,12 @@ import { assetPixels, setAsset } from './assets';
 import { parityBright } from './bench-bright';
 import { parityColorView } from './bench-color-view';
 import {
+  parityCopies,
+  parityEmpty,
+  parityFrame,
+  parityReadout,
+} from './bench-copies';
+import {
   DRAWING_GIVEN,
   DRAWING_PICTURES,
   type DrawingBench,
@@ -80,7 +86,7 @@ import {
 import { blendOver } from './blend';
 import { blurCanvas } from './blur';
 import { createCanvas } from './canvas';
-import { exactBlur, exactFaded } from './exact';
+import { exactBlur, exactFaded, exactShrunk } from './exact';
 import { blendPictures } from './gpu/blend';
 import { blurPicture, premultiplied } from './gpu/blur';
 import { gpuDevice } from './gpu/device';
@@ -1467,33 +1473,7 @@ async function parityShrink(width: number, height: number) {
     for (const factor of [2, 7.3]) {
       const w = Math.max(1, Math.round(width / factor));
       const h = Math.max(1, Math.round(height / factor));
-      const exact = new Float32Array(w * h * 4);
-      const kx = width / w;
-      const ky = height / h;
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const sum = [0, 0, 0, 0];
-          for (let sy = Math.floor(y * ky); sy < (y + 1) * ky; sy++) {
-            const cover = Math.min((y + 1) * ky, sy + 1) - Math.max(y * ky, sy);
-            for (let sx = Math.floor(x * kx); sx < (x + 1) * kx; sx++) {
-              const k =
-                cover * (Math.min((x + 1) * kx, sx + 1) - Math.max(x * kx, sx));
-              const i =
-                (Math.min(height - 1, sy) * width + Math.min(width - 1, sx)) *
-                4;
-              const a = source[i + 3];
-              for (let c = 0; c < 3; c++) sum[c] += source[i + c] * a * k;
-              sum[3] += a * k;
-            }
-          }
-          const o = (y * w + x) * 4;
-          const a = sum[3] / (kx * ky);
-          exact[o + 3] = a;
-          for (let c = 0; c < 3; c++) {
-            exact[o + c] = a > 0 ? sum[c] / (kx * ky) / a : 0;
-          }
-        }
-      }
+      const exact = exactShrunk(source, width, height, w, h);
       const [canvas, context] = createCanvas(w, h);
       context.drawImage(bitmap, 0, 0, w, h);
       out[`8-bit ${name} ${factor}`] = apartFromExact(
@@ -1630,6 +1610,10 @@ const PARTS: Record<
   decontaminate: parityDecontaminate,
   'color-view': parityColorView,
   drawing: (width, height) => parityDrawing(DRAWING_BENCH, width, height),
+  copies: parityCopies,
+  empty: parityEmpty,
+  frame: parityFrame,
+  readout: parityReadout,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */
