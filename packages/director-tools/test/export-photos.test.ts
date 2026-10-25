@@ -64,6 +64,25 @@ describe('export with settings', () => {
     });
   });
 
+  test('a size past a canvas is kept as asked, and the file says it came out smaller', async () => {
+    const window = createMemoryWindow(['a.jpg']);
+    const { call } = await connectAgent(window, 'ask');
+    const { data } = await call('export_photos', {
+      photoIds: null,
+      preset: null,
+      settings: { ...NONE, fit: 'long', long: 30000, enlarge: true },
+      save: null,
+    });
+    // Not cut on the way in (it was 16,384).
+    expect(window.exportedWith[0].settings.size).toMatchObject({
+      fit: 'long',
+      long: 30000,
+    });
+    const [file] = data.files;
+    expect(file).toMatchObject({ width: 16384, height: 12288 });
+    expect(file.note).toContain('Asked 30000 × 22500 px');
+  });
+
   test('an unknown preset or photo is refused, saying what there is', async () => {
     const { attempt } = await connectAgent(
       createMemoryWindow(['a.jpg']),

@@ -147,13 +147,18 @@ export const exportForAgent: RenderDeps['exportFile'] = async (
   saveFor,
   format,
 ) => {
-  const { blob, name, missing } = await exportedFile(photoId, saveFor, format);
+  const { blob, name, missing, smaller } = await exportedFile(
+    photoId,
+    saveFor,
+    format,
+  );
   return {
     name,
     mimeType: blob.type || 'application/octet-stream',
     data: await base64Of(blob),
     bytes: blob.size,
     ...(missing?.length ? { missing } : {}),
+    ...(smaller ? { note: smaller.note } : {}),
   };
 };
 
@@ -174,6 +179,7 @@ export const printPhotosForAgent: RenderDeps['printPhotos'] = async (
     data: await base64Of(made.blob),
     bytes: made.blob.size,
     pages: made.pages,
+    ...(made.smaller ? { smaller: made.smaller.note } : {}),
   };
 };
 
@@ -194,6 +200,7 @@ export const bookPhotosForAgent: RenderDeps['bookPhotos'] = async (
     data: await base64Of(made.blob),
     bytes: made.blob.size,
     pages: made.pages,
+    ...(made.smaller ? { smaller: made.smaller.note } : {}),
   };
 };
 
@@ -243,6 +250,7 @@ export const slideshowPhotosForAgent: RenderDeps['slideshowPhotos'] = async (
     bytes: made.blob.size,
     slides: made.slides,
     seconds: made.seconds,
+    ...(made.smaller ? { smaller: made.smaller.note } : {}),
   };
 };
 

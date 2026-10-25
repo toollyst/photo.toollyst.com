@@ -31,6 +31,8 @@ export type PrintDeps = PhotoAccess & {
     data: string;
     bytes: number;
     pages: number;
+    /** Set when the file came out smaller than asked, and why. */
+    smaller?: string;
   }>;
 };
 
@@ -252,6 +254,7 @@ export const printTools = (deps: PrintDeps) => [
               mimeType: file.mimeType,
               bytes: file.bytes,
               pages: file.pages,
+              ...(file.smaller ? { smaller: file.smaller } : {}),
             }),
           },
         ],

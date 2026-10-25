@@ -52,7 +52,12 @@ export type FilesDeps = PhotoAccess & {
     path: string,
     saveFor: 'original' | 'instagram' | 'small',
     format: FileFormat,
-  ): Promise<{ path: string; bytes: number }>;
+  ): Promise<{
+    path: string;
+    bytes: number;
+    /** Set when the file isn't quite as asked, and how. */
+    note?: string;
+  }>;
 };
 
 const Path = z

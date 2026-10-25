@@ -85,6 +85,7 @@ export const editorBeginner: Messages = {
   'Couldn’t copy the photo': '사진을 복사하지 못했습니다',
   'Save it instead.': '대신 저장하세요.',
   'Couldn’t export the photo': '사진을 내보내지 못했습니다',
+  'Saved, not quite as asked': '저장했지만 요청과 조금 다릅니다',
 
   // widgets/beginner-stage
   'Recalculating…': '다시 계산하는 중…',

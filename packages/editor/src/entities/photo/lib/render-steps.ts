@@ -97,11 +97,17 @@ export type RenderedFile = {
   width: number;
   height: number;
   name?: string;
+  /**
+   * What the file layer said of it, in English: a size limit that shrank
+   * the picture or wasn't reached. The caller tells the person and agent.
+   */
+  note?: string;
 };
 
 /**
  * Runs layers as `renderSteps` does and returns every file they make:
- * each artboard's (or split tile's) on its own, or the one file.
+ * each artboard's (or split tile's) on its own, or the one file, with
+ * what the file layer said of it (`note`), never dropped.
  */
 export const renderStepsFiles = (
   key: string,
@@ -112,21 +118,25 @@ export const renderStepsFiles = (
     key,
     source,
     () => jobsOfSteps(key, steps),
-    (made): RenderedFile[] =>
-      made?.tiles.length
+    (made): RenderedFile[] => {
+      const note = made?.note ? { note: made.note } : {};
+      return made?.tiles.length
         ? made.tiles.map(({ blob, width, height, name }) => ({
             blob,
             width,
             height,
             ...(name ? { name } : {}),
+            ...note,
           }))
         : [
             {
               blob: fileOf(made, source),
               width: made?.width ?? 0,
               height: made?.height ?? 0,
+              ...note,
             },
-          ],
+          ];
+    },
   );
 
 /**

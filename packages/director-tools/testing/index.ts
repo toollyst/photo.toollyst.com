@@ -20,6 +20,7 @@ import {
   EXPORT_PRESETS,
   type ExportPreset,
   type ExportSettings,
+  exportSizing,
   exposureOf,
   type FaceBox,
   type FileMetadata,
@@ -1073,13 +1074,22 @@ export function createMemoryWindow(
     },
     async exportPhotos(_context, photoIds, settings, save) {
       window.exportedWith.push({ photoIds, settings, save });
-      const files = photoIds.map((photoId, index) => ({
-        photoId,
-        name: `${photoId}-${index + 1}.jpg`,
-        width: 100,
-        height: 75,
-        bytes: 6,
-      }));
+      const files = photoIds.map((photoId, index) => {
+        // Each photo its size as opened, sized as Export sizes it.
+        const { width = 1600, height = 1200 } = canvases.get(photoId) ?? {};
+        const { size, asked } = exportSizing(settings, { width, height });
+        return {
+          photoId,
+          name: `${photoId}-${index + 1}.jpg`,
+          ...size,
+          bytes: 6,
+          ...(asked
+            ? {
+                note: `Asked ${asked.width} × ${asked.height} px: made ${size.width} × ${size.height} px, as large as a canvas makes yet (16384 px a side).`,
+              }
+            : {}),
+        };
+      });
       return {
         name: files.length === 1 ? files[0].name : 'photos.zip',
         mimeType: files.length === 1 ? 'image/jpeg' : 'application/zip',

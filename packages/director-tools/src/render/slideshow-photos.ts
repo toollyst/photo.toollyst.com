@@ -9,7 +9,7 @@ import {
   SLIDESHOW_TEMPLATES,
   type SlideshowSettings,
 } from '@photo/doc';
-import { ANCHOR_OPTIONS } from '@photo/engine';
+import { ANCHOR_OPTIONS, MAX_CANVAS } from '@photo/engine';
 import { z } from 'zod';
 import type { PhotoAccess } from '../document/deps';
 import { photoOf } from '../document/target';
@@ -33,6 +33,8 @@ export type SlideshowDeps = PhotoAccess & {
     bytes: number;
     slides: number;
     seconds: number;
+    /** Set when the file came out smaller than asked, and why. */
+    smaller?: string;
   }>;
 };
 
@@ -53,8 +55,8 @@ const Settings = z
   .object({
     size: z
       .object({
-        width: z.number().int().min(16).max(3840),
-        height: z.number().int().min(16).max(3840),
+        width: z.number().int().min(16).max(MAX_CANVAS),
+        height: z.number().int().min(16).max(MAX_CANVAS),
       })
       .nullable()
       .describe('The slide, in pixels; null: 1920 × 1080.'),
@@ -246,6 +248,7 @@ export const slideshowTools = (deps: SlideshowDeps) => [
               bytes: file.bytes,
               slides: file.slides,
               seconds: file.seconds,
+              ...(file.smaller ? { smaller: file.smaller } : {}),
             }),
           },
         ],

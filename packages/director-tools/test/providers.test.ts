@@ -1105,6 +1105,39 @@ describe('photos as documents', () => {
       (expanded.data.added as { toolId: string }[]).map((each) => each.toolId),
     ).toContain('layer:inpaint');
   });
+
+  test('Reveal All past a canvas’s largest says what every layer needed', async () => {
+    const window = createMemoryWindow();
+    window.canvases.set('beach.jpg', {
+      width: 6000,
+      height: 1200,
+      color: '#808080',
+    });
+    const { call } = await connect(window, 'auto');
+    // A shape from the middle to 4 photo widths past it: 27,000 px across.
+    await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: {
+        shape: 'rect',
+        placement: { x: 0.5, y: 0.1, width: 4, height: 0.5, rotation: 0 },
+      },
+      layerId: null,
+    });
+    const revealed = await call('canvas_size', {
+      photoId: null,
+      width: null,
+      height: null,
+      anchor: null,
+      color: null,
+      fill: null,
+      reveal: true,
+    });
+    expect(revealed.data.canvas).toEqual({ width: 16384, height: 1200 });
+    expect(revealed.data.smaller).toBe(
+      'Asked 27000 × 1200 px: the canvas is 16384 × 1200 px, as large as one is yet.',
+    );
+  });
 });
 
 describe('opening a picture an agent brings', () => {

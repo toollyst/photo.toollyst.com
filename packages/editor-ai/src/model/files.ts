@@ -73,14 +73,20 @@ export function filesDeps(
       };
     },
     async saveFile(context, photoId, path, saveFor, format) {
-      const { blob } = await exportedFile(photoId, saveFor, format);
+      const { blob, smaller } = await exportedFile(photoId, saveFor, format);
       const data = new Uint8Array(await blob.arrayBuffer());
       const written = await host.saveFile(context.caller.client.id, path, data);
       toast.add({
         title: `${context.caller.client.name} saved a file`,
-        description: shortenMiddle(written),
+        description: [shortenMiddle(written), smaller?.note ?? '']
+          .filter(Boolean)
+          .join(' '),
       });
-      return { path: written, bytes: data.length };
+      return {
+        path: written,
+        bytes: data.length,
+        ...(smaller ? { note: smaller.note } : {}),
+      };
     },
   };
 }

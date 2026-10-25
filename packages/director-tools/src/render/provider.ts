@@ -130,6 +130,11 @@ export type ExportedFile = {
   bytes: number;
   /** What drew pixels left out of the file (a project's, from files not found). */
   missing?: string[];
+  /**
+   * Set when the file isn't quite as asked, and how: what a size limit did,
+   * a PDF/X page past 200 inches drawn smaller, a video past the encoder.
+   */
+  note?: string;
 };
 
 /** The largest file handed back in a result, in bytes. */
@@ -344,6 +349,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
                 ...(file.missing?.length
                   ? { missingPixels: file.missing }
                   : {}),
+                ...(file.note ? { note: file.note } : {}),
               }),
             },
           ],
