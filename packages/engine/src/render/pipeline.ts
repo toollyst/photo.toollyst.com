@@ -307,11 +307,19 @@ export function pixelsAt(
     photo.computing.set(chain, started);
     job = started;
   }
-  // Whoever started the computation, this work reports the step.
+  // Whoever started the computation, this work reports the step, once
+  // its thumbnail is read back.
   return job.then((node) => {
     const done = photo.steps.get(step.id);
-    if (work.report && done?.chain === chain && work.live()) {
-      work.report(done.report);
+    const report = work.report;
+    if (report && done?.chain === chain && work.live()) {
+      done.report.then(
+        (each) => {
+          if (work.live()) report(each);
+        },
+        // Its run waits on it and fails (`run.ts`).
+        () => {},
+      );
     }
     return node;
   });
@@ -1068,17 +1076,24 @@ async function computeAt(
     let report = kept?.report;
     if (!report) {
       const device = await gpuDevice();
-      report = {
+      if (!belongs()) throw discard();
+      // The thumbnail's picture is made now, from the step's; it is read
+      // back and encoded while the steps after this one are computed.
+      const thumb = thumbnailFileOf(device, pictureOf(surface));
+      report = thumb.then((blob) => ({
         stepId: step.id,
         chain,
         width: surface.width,
         height: surface.height,
-        thumb: await reading([surface], () =>
-          thumbnailFileOf(device, pictureOf(surface)),
-        ),
+        thumb: blob,
         passthrough: computed.passthrough,
         error: computed.error,
-      };
+      }));
+      report.then(
+        (each) => remember(photo, each),
+        // Its run waits on it and fails (`run.ts`).
+        () => {},
+      );
     }
     if (!belongs()) throw discard();
     const next: Entry = {
@@ -1093,7 +1108,6 @@ async function computeAt(
     retire([previous?.board?.surface]);
     forgetSpill(previous?.spill);
     photo.steps.set(step.id, next);
-    remember(photo, report);
     // Keep memory in check between the steps of a long run.
     scheduleSweep();
     if (!work.live()) throw STALE;

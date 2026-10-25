@@ -128,14 +128,14 @@ describe('a board going on from the layer under the one changed', () => {
             chain: 'c3',
             surface: step,
             settings: NO_SETTINGS,
-            report: {
+            report: Promise.resolve({
               stepId: 'b2',
               chain: 'c3',
               width: 10,
               height: 10,
               thumb: new Blob(),
               passthrough: false,
-            },
+            }),
             used: 1,
           },
         ],

@@ -69,7 +69,10 @@ function withStep(photo: PhotoState, pixels: Surface): Entry {
     chain: 'chain-1',
     surface: pixels,
     settings: NO_SETTINGS,
-    report: { stepId: STEP.id, chain: 'chain-1' } as StepReport,
+    report: Promise.resolve({
+      stepId: STEP.id,
+      chain: 'chain-1',
+    } as StepReport),
     used: 1,
   };
   photo.jobs = [STEP];

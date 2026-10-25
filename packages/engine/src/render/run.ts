@@ -61,7 +61,14 @@ export async function run(
       entry?.chain === chains[index]
         ? entry.report
         : photo.reports.get(chains[index]);
-    if (report) post({ type: 'step', photoId, revision, report });
+    if (!report) return;
+    Promise.resolve(report).then(
+      (each) => {
+        if (live()) post({ type: 'step', photoId, revision, report: each });
+      },
+      // Its step is computed again, and reports then.
+      () => {},
+    );
   });
 
   const chain = chains.at(-1) ?? 'source';
@@ -93,6 +100,15 @@ export async function run(
           post({ type: 'status', photoId, revision, message: text }),
         report: (report) => post({ type: 'step', photoId, revision, report }),
       });
+  if (!live()) return;
+  // Every step reports before the output does (the main thread's run ends
+  // with it): their thumbnails were read back while the steps went on.
+  await Promise.all(
+    steps.map((step, index) => {
+      const entry = photo.steps.get(step.id);
+      return entry?.chain === chains[index] ? entry.report : null;
+    }),
+  );
   if (!live()) return;
   // Without a preview the steps above were quick; the encoding waits instead.
   if (node && previewScale(photo) >= 1) {

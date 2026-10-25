@@ -48,7 +48,11 @@ export type Entry = {
   /** `null` once let go to save memory; read back or computed again when needed. */
   surface: Surface | null;
   settings: Settings;
-  report: StepReport;
+  /**
+   * What the step reports, its thumbnail read back and encoded while the
+   * steps after it are computed (`computeAt`): the GPU never waits on it.
+   */
+  report: Promise<StepReport>;
   used: number;
   /** The pixels on the disk's scratch (a surface of spills), read back when they were let go. */
   spill?: Surface | null;
