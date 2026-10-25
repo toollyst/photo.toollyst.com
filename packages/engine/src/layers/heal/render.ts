@@ -4,14 +4,8 @@ import { clipBox } from '../../retouch/pixels';
 import { spotOffset } from '../../retouch/spot';
 import { brushPixels } from '../../retouch/strokes';
 import type { LayerRenderer } from '../define';
+import { EDGE, FAINT, SEARCH } from './reach';
 import { heal } from './spec';
-
-/** Pixels around the stroke whose color the healing meets. */
-export const EDGE = 2;
-/** Brush alpha (0–255) at or below which a pixel is left as it is. */
-export const FAINT = 2;
-/** How far spot healing looks for a source, in brush sizes each way. */
-export const SEARCH = 4;
 
 export const renderHeal: LayerRenderer<typeof heal.props> = async (
   input,

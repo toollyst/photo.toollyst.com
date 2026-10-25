@@ -1,7 +1,7 @@
 import type { Stroke } from '../core/types';
 import type { LayerKind } from '../layers';
 import { gpuRenderers } from '../layers/gpu-renderers';
-import { EDGE, FAINT, SEARCH } from '../layers/heal/render';
+import { EDGE, FAINT, SEARCH } from '../layers/heal/reach';
 import { cloneSourceMover } from '../retouch/clone-source';
 import { healPatch } from '../retouch/membrane';
 import {

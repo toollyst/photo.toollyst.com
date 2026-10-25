@@ -10,7 +10,7 @@ import { healPatch } from '../../retouch/membrane';
 import { clipBox } from '../../retouch/pixels';
 import { spotOffset } from '../../retouch/spot';
 import { brushPixels } from '../../retouch/strokes';
-import { EDGE, FAINT, SEARCH } from './render';
+import { EDGE, FAINT, SEARCH } from './reach';
 import { heal } from './spec';
 
 /*

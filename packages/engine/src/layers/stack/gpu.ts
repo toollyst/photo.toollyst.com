@@ -24,7 +24,7 @@ import {
   type SpilledShot,
   warpSpilled,
 } from '../../stack/spilled';
-import { ALIGN_SIDE, scaled } from './render';
+import { ALIGN_SIDE, scaled } from './align-size';
 import type { stack } from './spec';
 
 /*

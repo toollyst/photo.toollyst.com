@@ -1,5 +1,5 @@
 import { createCanvas } from '../../render/canvas';
-import { alignAffine, IDENTITY, type Warp, warpLayer } from '../../stack/align';
+import { alignAffine, IDENTITY, warpLayer } from '../../stack/align';
 import {
   exposureFusion,
   focusStack,
@@ -9,10 +9,8 @@ import {
 } from '../../stack/merge';
 import type { Layer } from '../../stack/pyramid';
 import type { LayerRenderer } from '../define';
+import { ALIGN_SIDE, scaled } from './align-size';
 import type { stack } from './spec';
-
-/** The long side photos are lined up at: plenty for a warp, quick to find. */
-export const ALIGN_SIDE = 768;
 
 /** A picture as RGB floats 0–1 at `width` × `height`. */
 function floatsOf(
@@ -31,16 +29,6 @@ function floatsOf(
   }
   return { width, height, channels: 3, data: out };
 }
-
-/** A warp found at a small size, for the full size (`scale` times larger). */
-export const scaled = (warp: Warp, scale: number): Warp => [
-  warp[0],
-  warp[1],
-  warp[2],
-  warp[3],
-  warp[4] * scale,
-  warp[5] * scale,
-];
 
 export const renderStack: LayerRenderer<typeof stack.props> = (
   input,
