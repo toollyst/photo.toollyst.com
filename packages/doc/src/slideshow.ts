@@ -240,7 +240,9 @@ export function normalizeSlideshowSettings(
           .map((text) => ({
             ...typeStyleOf(text),
             text: textValue(text.text, ''),
-            size: num(text.size, 3, 0.5, 30),
+            // % of the slide's height, from 0.001 with no most (RT-139;
+            // was 0.5–30): as Photoshop's type, any size.
+            size: num(text.size, 3, 0.001, Number.POSITIVE_INFINITY),
             color: color(text.color, '#ffffff'),
             anchor: oneOf(ANCHORS, text.anchor, 'bottom'),
           }))

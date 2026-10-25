@@ -73,6 +73,15 @@ function mostsOf(schema: Node, at: string, found: string[]) {
   return found;
 }
 
+/** What `schema` finds wrong with `value` at the keys `at` matches. */
+const wrongAt = (schema: z.ZodType, value: unknown, at: RegExp) => {
+  const parsed = schema.safeParse(value);
+  if (parsed.success) return [];
+  return parsed.error.issues
+    .filter((issue) => issue.path.some((key) => at.test(String(key))))
+    .map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+};
+
 const json = (schema: z.ZodType) =>
   z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Node;
 
@@ -260,14 +269,6 @@ describe('a call past an old most', () => {
 
   test('takes values past the old ranges: text size, grid repeat, Transform copies, skew', () => {
     // Photoshop's and Illustrator's ranges are the floor (RT-139).
-    /** What `schema` finds wrong with `value` at the keys `at` matches. */
-    const wrongAt = (schema: z.ZodType, value: unknown, at: RegExp) => {
-      const parsed = schema.safeParse(value);
-      if (parsed.success) return [];
-      return parsed.error.issues
-        .filter((issue) => issue.path.some((key) => at.test(String(key))))
-        .map((issue) => `${issue.path.join('.')}: ${issue.message}`);
-    };
     const element = (id: string) => {
       const found = layerTools.find((tool) => tool.id === id);
       if (!found) throw new Error(id);
@@ -285,6 +286,21 @@ describe('a call past an old most', () => {
     expect(wrongAt(element('layer:text'), { size: 2_000 }, /^size$/)).toEqual(
       [],
     );
+    // Tracking −100–1000% (was −10–60), a run at any size (was 10–1000%).
+    expect(
+      wrongAt(
+        element('layer:text'),
+        { letterSpacing: 1_000 },
+        /^letterSpacing$/,
+      ),
+    ).toEqual([]);
+    expect(
+      wrongAt(
+        input('text_style'),
+        { style: { scale: 50_000, letterSpacing: -100 } },
+        /^(scale|letterSpacing)$/,
+      ),
+    ).toEqual([]);
     // A grid repeat of any rows and columns (was 50 × 50).
     expect(
       wrongAt(
@@ -308,5 +324,41 @@ describe('a call past an old most', () => {
     expect(wrongAt(input('reshape'), { skew: [90, 0] }, /^skew$/)).not.toEqual(
       [],
     );
+  });
+
+  test('takes Lightroom’s print, book, slideshow and web past the old ranges', () => {
+    // A print grid of any rows and columns (was 20 × 20), type from 0.01 pt
+    // with no most (was 4–144) and tracking −100–1000% (was −10–60).
+    const settings = (name: string) => {
+      const found = tools.find((tool) => tool.name === name);
+      if (!found) throw new Error(name);
+      const shape = (found.input as z.ZodObject).shape.settings;
+      return (shape as z.ZodNullable<z.ZodObject>).unwrap();
+    };
+    const words = { text: 'w', color: null, size: 2_000, tracking: 1_000 };
+    const all = /^(rows|columns|size|tracking)$/;
+    expect(
+      wrongAt(
+        settings('print_photos').partial(),
+        { rows: 40, columns: 30, caption: { ...words, size: 0.01 } },
+        all,
+      ),
+    ).toEqual([]);
+    expect(
+      wrongAt(
+        settings('book_photos').partial(),
+        { caption: { ...words, size: 0.01 } },
+        all,
+      ),
+    ).toEqual([]);
+    expect(
+      wrongAt(
+        settings('slideshow_photos').partial(),
+        { texts: [{ ...words, size: 200, anchor: null }] },
+        all,
+      ),
+    ).toEqual([]);
+    // A web gallery in any number of columns (was 1–10).
+    expect(wrongAt(settings('web_gallery'), { columns: 24 }, all)).toEqual([]);
   });
 });

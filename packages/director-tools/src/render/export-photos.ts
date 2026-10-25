@@ -8,6 +8,8 @@ import {
   DEFAULT_EXPORT,
   type ExportPreset,
   type ExportSettings,
+  LEAST_SCREEN_SCALE,
+  MOST_SCREEN_SCALE,
   normalizeExportSettings,
   SCREEN_SCALE_SETS,
 } from '@photo/doc';
@@ -132,11 +134,10 @@ const Settings = z
         opacity: z.number().min(0).max(100).nullable().describe('0–100.'),
         size: z
           .number()
-          .min(1)
-          .max(100)
+          .min(0.001)
           .nullable()
           .describe(
-            'Text: height, % of the shorter side (≤40). Picture: width, % of the photo’s.',
+            'Text: height, % of the shorter side. Picture: width, % of the photo’s, 1–100.',
           ),
         anchor: z
           .enum(
@@ -167,7 +168,11 @@ const Settings = z
         z.enum(['ios', 'android', 'web']),
         z.array(
           z.object({
-            scale: z.number().min(0.1).max(10).describe('Of full size.'),
+            scale: z
+              .number()
+              .min(LEAST_SCREEN_SCALE)
+              .max(MOST_SCREEN_SCALE)
+              .describe('Of full size.'),
             suffix: z.string().max(40).describe('After the name: "@2x".'),
             format: z.enum(['jpeg', 'png', 'webp', 'avif', 'tiff']),
           }),
@@ -194,6 +199,16 @@ function settingsFrom(base: ExportSettings, input: SettingsInput | null) {
         Object.entries(given.watermark).filter(([, value]) => value !== null),
       )
     : undefined;
+  // A picture is as wide as the photo at most: past it, refused, not cut.
+  const picture =
+    mark?.picture ?? (mark?.text ? null : base.watermark?.picture);
+  if (
+    picture &&
+    typeof mark?.size === 'number' &&
+    (mark.size < 1 || mark.size > 100)
+  ) {
+    throw new Error('A picture watermark is 1–100% of the photo’s width.');
+  }
   return normalizeExportSettings(
     {
       ...(given.format ? { format: given.format } : {}),

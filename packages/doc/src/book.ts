@@ -1,5 +1,6 @@
 import { type ExportStep, filledTemplate } from './export-settings';
 import {
+  LEAST_TYPE_SIZE,
   normalizePrintSettings,
   type PrintPage,
   type PrintPhoto,
@@ -255,7 +256,7 @@ export function normalizeBookSettings(
             )
               ? (text.align as BookText['align'])
               : 'center',
-            size: num(text.size, 14, 4, 144),
+            size: num(text.size, 14, LEAST_TYPE_SIZE, Number.POSITIVE_INFINITY),
             color: color(text.color, '#222222'),
           }))
       : base.texts,
@@ -290,7 +291,7 @@ function coverOf(
 ): BookCover {
   const size =
     typeof value.size === 'number' && Number.isFinite(value.size)
-      ? Math.min(400, Math.max(4, value.size))
+      ? Math.max(LEAST_TYPE_SIZE, value.size)
       : base?.size;
   return {
     ...typeStyleOf(value, base ?? {}),

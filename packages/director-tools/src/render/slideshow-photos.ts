@@ -97,8 +97,7 @@ const Settings = z
             ),
           size: z
             .number()
-            .min(0.5)
-            .max(30)
+            .min(0.001)
             .nullable()
             .describe('% of the slide’s height.'),
           color: z.string().nullable(),

@@ -82,7 +82,10 @@ export function normalizeWebGallerySettings(
       given.grid === 'square' || given.grid === 'aspect'
         ? given.grid
         : base.grid,
-    columns: Math.round(num(given.columns, base.columns, 1, 10)),
+    // Any number of columns (RT-139; was 1–10): Lightroom states no most.
+    columns: Math.round(
+      num(given.columns, base.columns, 1, Number.POSITIVE_INFINITY),
+    ),
     thumb: Math.round(num(given.thumb, base.thumb, 64, 1200)),
     large: Math.round(num(given.large, base.large, 320, 4096)),
     caption: words(given.caption, base.caption),

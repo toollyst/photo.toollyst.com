@@ -1,6 +1,7 @@
 // How words on pages, slides and covers are set (Lightroom's text style),
 // for the print, book and slideshow tools alike: as a text layer takes it.
 
+import { LEAST_TRACKING, MOST_TRACKING } from '@photo/doc';
 import { z } from 'zod';
 
 export const typeStyle = {
@@ -16,8 +17,8 @@ export const typeStyle = {
   italic: z.boolean().nullable().optional(),
   tracking: z
     .number()
-    .min(-10)
-    .max(60)
+    .min(LEAST_TRACKING)
+    .max(MOST_TRACKING)
     .nullable()
     .optional()
     .describe('Letter spacing, as a text layer’s.'),

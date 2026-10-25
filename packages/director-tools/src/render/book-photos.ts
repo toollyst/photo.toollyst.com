@@ -7,6 +7,7 @@ import {
   BOOK_LAYOUTS,
   BOOK_SIZES,
   type BookSettings,
+  LEAST_TYPE_SIZE,
   normalizeBookSettings,
 } from '@photo/doc';
 import { z } from 'zod';
@@ -78,8 +79,7 @@ const Settings = z
         ...typeStyle,
         size: z
           .number()
-          .min(4)
-          .max(400)
+          .min(LEAST_TYPE_SIZE)
           .nullable()
           .optional()
           .describe('Points; null: a tenth of the page.'),
@@ -100,7 +100,7 @@ const Settings = z
     caption: z
       .object({
         text: z.string().describe('A template: {name} {n} {title} {caption} …'),
-        size: z.number().min(4).max(144).nullable().describe('Points.'),
+        size: z.number().min(LEAST_TYPE_SIZE).nullable().describe('Points.'),
         color: z.string().nullable(),
         ...typeStyle,
       })
@@ -119,7 +119,7 @@ const Settings = z
           text: z.string().describe('Words, or a template.'),
           position: z.enum(['top', 'middle', 'bottom']).nullable(),
           align: z.enum(['left', 'center', 'right']).nullable(),
-          size: z.number().min(4).max(144).nullable().describe('Points.'),
+          size: z.number().min(LEAST_TYPE_SIZE).nullable().describe('Points.'),
           color: z.string().nullable(),
           ...typeStyle,
         }),

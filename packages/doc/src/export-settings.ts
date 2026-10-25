@@ -293,6 +293,7 @@ const MAX_ASKED_SIDE = 300_000;
 /** The same in inches, centimetres or millimetres, at any resolution. */
 const MAX_ASKED_LENGTH = 300_000;
 const MAX_ASKED_MEGAPIXELS = (MAX_ASKED_SIDE * MAX_ASKED_SIDE) / 1e6;
+const MIN_ASKED_PERCENT = 1;
 const MAX_ASKED_PERCENT = 100_000;
 
 function sizeOf(value: unknown, base: ExportSize): ExportSize {
@@ -311,7 +312,12 @@ function sizeOf(value: unknown, base: ExportSize): ExportSize {
       0.01,
       MAX_ASKED_MEGAPIXELS,
     ),
-    percent: num(given.percent, base.percent, 1, MAX_ASKED_PERCENT),
+    percent: num(
+      given.percent,
+      base.percent,
+      MIN_ASKED_PERCENT,
+      MAX_ASKED_PERCENT,
+    ),
     unit,
     enlarge: typeof given.enlarge === 'boolean' ? given.enlarge : base.enlarge,
   };
@@ -331,7 +337,11 @@ function watermarkOf(value: unknown, base: Watermark | null): Watermark | null {
     color: text(value.color, from.color, 32) || from.color,
     shadow: typeof value.shadow === 'boolean' ? value.shadow : from.shadow,
     opacity: num(value.opacity, from.opacity, 0, 100),
-    size: num(value.size, from.size, 1, picture ? 100 : 40),
+    // A picture as wide as the photo at most (past it nothing more shows);
+    // words any height, from 0.001% (RT-139; was 1–40).
+    size: picture
+      ? num(value.size, from.size, 1, 100)
+      : num(value.size, from.size, 0.001, Number.POSITIVE_INFINITY),
     anchor: oneOf(ANCHORS, value.anchor, from.anchor),
     inset: num(value.inset, from.inset, 0, 25),
   };
@@ -391,11 +401,18 @@ export function normalizeExportSettings(
   };
 }
 
+/**
+ * Export for Screens' scales: as far as the size in % goes (1–100,000%;
+ * RT-139, was 0.1–10). Illustrator states no most.
+ */
+export const LEAST_SCREEN_SCALE = MIN_ASKED_PERCENT / 100;
+export const MOST_SCREEN_SCALE = MAX_ASKED_PERCENT / 100;
+
 /** Export for Screens' sizes as given, cleaned; null for none. */
 function screensOf(value: unknown): ScreenScale[] | null {
   if (!Array.isArray(value)) return null;
   const scales = value.filter(isObject).map((each) => ({
-    scale: num(each.scale, 1, 0.1, 10),
+    scale: num(each.scale, 1, LEAST_SCREEN_SCALE, MOST_SCREEN_SCALE),
     suffix: text(each.suffix, '', 40) ?? '',
     format: oneOf(FORMATS, each.format, 'png' as ExportFormat),
   }));

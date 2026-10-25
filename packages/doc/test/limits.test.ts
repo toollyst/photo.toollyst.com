@@ -16,6 +16,7 @@ import {
   importDataSets,
   keywordPath,
   normalizeBookSettings,
+  normalizeExportSettings,
   normalizePrintSettings,
   normalizeSlideshowSettings,
   normalizeWebGallerySettings,
@@ -335,6 +336,67 @@ describe('a selection (no limit; was 40 parts, then nested and, eight deep, drop
       true,
     );
   }, 120_000);
+});
+
+describe('ranges at least Lightroom’s, Photoshop’s and Illustrator’s (RT-139)', () => {
+  it('prints a grid of any rows and columns (was 20 × 20)', () => {
+    const grid = normalizePrintSettings({
+      rows: 40,
+      columns: 30,
+      margins: { top: 0, right: 0, bottom: 0, left: 0 },
+      spacing: { x: 0, y: 0 },
+    });
+    expect([grid.rows, grid.columns]).toEqual([40, 30]);
+    const [page] = printPages(grid, printPhotos(1_200));
+    expect(page.slots).toHaveLength(1_200);
+  });
+
+  it('lays a web gallery out in any number of columns (was 1–10)', () => {
+    const gallery = normalizeWebGallerySettings({ columns: 24 });
+    expect(gallery.columns).toBe(24);
+  });
+
+  it('exports for screens at 0.01× to 1000×, as far as the size in % goes (was 0.1–10)', () => {
+    const settings = normalizeExportSettings({
+      screens: [
+        { scale: 0.01, suffix: '@tiny', format: 'png' },
+        { scale: 1000, suffix: '@1000x', format: 'png' },
+      ],
+    });
+    expect(settings.screens?.map((each) => each.scale)).toEqual([0.01, 1000]);
+  });
+
+  it('sets type from Photoshop’s 0.01 pt with no most, tracking −100–1000% (were 4–144 and 4–400 pt, 0.5–30%, 1–40%, −10–60%)', () => {
+    const print = normalizePrintSettings({
+      caption: { text: '{name}', size: 2_000, tracking: 1_000 },
+      plate: { text: 'Studio', size: 0.01, tracking: -100 },
+    });
+    expect([print.caption?.size, print.caption?.tracking]).toEqual([
+      2_000, 1_000,
+    ]);
+    expect([print.plate?.size, print.plate?.tracking]).toEqual([0.01, -100]);
+    const book = normalizeBookSettings({
+      texts: [{ page: 1, text: 'Words', size: 0.01 }],
+      cover: { title: 'Title', size: 2_000 },
+    });
+    expect([book.texts[0].size, book.cover?.size]).toEqual([0.01, 2_000]);
+    const slideshow = normalizeSlideshowSettings({
+      texts: [
+        { text: 'small', size: 0.001 },
+        { text: 'large', size: 200 },
+      ],
+    });
+    expect(slideshow.texts.map((text) => text.size)).toEqual([0.001, 200]);
+    const watermark = normalizeExportSettings({
+      watermark: { text: '©', size: 80 },
+    }).watermark;
+    expect(watermark?.size).toBe(80);
+    // A picture is as wide as the photo at most: past it, nothing more shows.
+    expect(
+      normalizeExportSettings({ watermark: { picture: 'logo', size: 150 } })
+        .watermark?.size,
+    ).toBe(100);
+  });
 });
 
 describe('words and turns as Lightroom keeps them (no limit; were cut in silence, RT-152)', () => {

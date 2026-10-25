@@ -316,6 +316,8 @@ export {
   exportSize,
   exportSizing,
   exportSteps,
+  LEAST_SCREEN_SCALE,
+  MOST_SCREEN_SCALE,
   type NameFacts,
   normalizeExportSettings,
   SCREEN_SCALE_SETS,
@@ -752,6 +754,9 @@ export { photosRead, retargetPhotos, retargetStep } from './photo-refs';
 export { placePath, turnedPlacement } from './place';
 export {
   DEFAULT_PRINT,
+  LEAST_TRACKING,
+  LEAST_TYPE_SIZE,
+  MOST_TRACKING,
   normalizePrintSettings,
   PRINT_TEMPLATES,
   type PrintCell,

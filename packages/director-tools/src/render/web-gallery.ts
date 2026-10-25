@@ -42,7 +42,7 @@ const Settings = z
     grid: z
       .enum(['square', 'aspect'])
       .describe('square: thumbnails cut to squares; aspect: each its shape.'),
-    columns: z.number().int().min(1).max(10),
+    columns: z.number().int().min(1),
     thumb: z.number().int().min(64).max(1200).describe('Long side, px.'),
     large: z.number().int().min(320).max(4096).describe('Long side, px.'),
     caption: z
