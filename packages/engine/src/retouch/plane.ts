@@ -6,7 +6,12 @@ import {
   squareToQuad,
 } from '../core/placement';
 import type { Line, Stroke } from '../core/types';
-import { blankPixels, clipBox, type PixelBox, type Pixels } from './pixels';
+import {
+  clipBox,
+  type LevelPixels,
+  type PixelBox,
+  type Pixels,
+} from './pixels';
 
 /*
  * Photoshop's Vanishing Point for the copying retouch layers: a plane, four
@@ -173,15 +178,21 @@ export function sourcesBox(
 /**
  * `picture` (the pixels of `from`) read at each source, bilinearly and
  * with straight colors weighed by their alpha, into an image `size` big.
- * Clear past the picture's edges.
+ * Clear past the picture's edges. Bytes come back rounded; levels not.
  */
-export function readAt(
-  picture: Pixels,
+export function readAt<T extends Pixels | LevelPixels>(
+  picture: T,
   from: PixelBox,
   sources: Float64Array,
   size: { width: number; height: number },
-): Pixels {
-  const out = blankPixels(size.width, size.height);
+): T {
+  const out = {
+    width: size.width,
+    height: size.height,
+    data: new (picture.data.constructor as new (length: number) => T['data'])(
+      size.width * size.height * 4,
+    ),
+  } as T;
   const { data } = picture;
   const w = picture.width;
   const h = picture.height;

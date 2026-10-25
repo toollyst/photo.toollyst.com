@@ -9,7 +9,12 @@ import {
 } from '../../src/retouch/patch-area';
 import { inpaint } from '../../src/retouch/patch-match';
 import type { LevelPixels } from '../../src/retouch/pixels';
-import { FLAT_PLANE, movedAlpha, planeMover } from '../../src/retouch/plane';
+import {
+  FLAT_PLANE,
+  movedAlpha,
+  planeMover,
+  readAt,
+} from '../../src/retouch/plane';
 import { spotOffset } from '../../src/retouch/spot';
 import { boxHole, discHole, picture } from './helpers';
 
@@ -129,5 +134,23 @@ describe('a patch area on levels', () => {
     // Bytes still round.
     const bytes = movedAlpha(Uint8Array.from(area, Math.round), W, H, mover);
     expect(bytes[5 * W + 8]).toBe(4);
+  });
+});
+
+describe('reading along a plane on levels', () => {
+  it('reads between pixels unrounded, past white too', () => {
+    const picture: LevelPixels = {
+      width: 2,
+      height: 1,
+      data: Float32Array.from([300, 0, 0, 255, 0, 0, 255, 255]),
+    };
+    const from = { x: 10, y: 10, width: 2, height: 1 };
+    const sources = new Float64Array([10.5, 10.5, 11.25, 10.5, 30, 30]);
+    const out = readAt(picture, from, sources, { width: 3, height: 1 });
+    expect(out.data).toBeInstanceOf(Float32Array);
+    expect([...out.data.slice(0, 4)]).toEqual([300, 0, 0, 255]);
+    expect(out.data[4]).toBeCloseTo(75, 4);
+    expect(out.data[6]).toBeCloseTo(191.25, 4);
+    expect(out.data[11]).toBe(0);
   });
 });
