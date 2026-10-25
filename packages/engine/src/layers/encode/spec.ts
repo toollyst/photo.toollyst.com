@@ -1,3 +1,4 @@
+import type { OutputSettings } from '../../core/types';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { FORMAT_OPTIONS } from '../options';
@@ -9,6 +10,69 @@ const lossy = (values: Record<string, unknown>) =>
 const indexed = (values: Record<string, unknown>) =>
   values.format === 'image/gif' ||
   (values.format === 'image/png' && values.png8 === true);
+
+/**
+ * Formats "Same as original" keeps. Not GIF: an edited photo in 256 colors
+ * is a loss to choose (a GIF source saves as PNG).
+ */
+const KEPT = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+  'image/tiff',
+];
+
+/** The file type an output of `format` is: `keep` the source's when that can be written, else PNG. */
+export function outputTypeOf(format: string, sourceType: string): string {
+  if (format !== 'keep') return format;
+  return KEPT.includes(sourceType) ? sourceType : 'image/png';
+}
+
+/** How a photo without an output layer saves: as its source, at 92%. */
+export const DEFAULT_OUTPUT: OutputSettings = {
+  format: 'keep',
+  quality: 92,
+  targetKB: 0,
+  shrink: false,
+  matte: '#ffffff',
+};
+
+/** Bits a sample the output layer can ask for; Auto is the source's. */
+export type OutputDepth = 'auto' | 8 | 16 | 32;
+
+/**
+ * Bits a sample the engine's pictures have now: the 8-bit engine's, until
+ * the 32-bit one replaces it (docs/high-bit-pipeline.md, P7). Then Auto is
+ * the bits of the file the photo came from.
+ */
+export const SOURCE_BITS = 8;
+
+/**
+ * The most bits a sample a file of `type` holds: a 16-bit PNG (not
+ * PNG-8), a 32-bit float TIFF; every other file 8.
+ */
+export function mostBitsOf(type: string, png8 = false): 8 | 16 | 32 {
+  if (type === 'image/tiff') return 32;
+  return type === 'image/png' && !png8 ? 16 : 8;
+}
+
+/**
+ * The bits a sample a file of `type` is written at for `depth`: Auto the
+ * source's, and never more than the type holds (`cut` when it holds
+ * fewer than asked: a PNG asked for 32 is 16).
+ */
+export function outputBitsOf(
+  type: string,
+  depth: OutputDepth = 'auto',
+  png8 = false,
+): { bits: 8 | 16 | 32; cut: boolean } {
+  const most = mostBitsOf(type, png8);
+  const asked = depth === 'auto' ? SOURCE_BITS : depth;
+  return asked <= most
+    ? { bits: asked as 8 | 16 | 32, cut: false }
+    : { bits: most, cut: depth !== 'auto' };
+}
 
 export const encode = defineLayer({
   kind: 'encode',
@@ -27,6 +91,21 @@ export const encode = defineLayer({
       hint: 'At most 256 colors: smaller for flat art, logos and icons.',
       default: false,
       visible: (values) => values.format === 'image/png',
+    }),
+    depth: prop.select<OutputDepth>({
+      label: 'Bit depth',
+      hint: 'Bits a color sample. Auto keeps the original’s. PNG holds 8 or 16, TIFF 8, 16 or 32 (floating point, nothing cut), other formats 8.',
+      default: 'auto',
+      options: [
+        { value: 'auto', label: 'Auto' },
+        { value: 8, label: '8 bits' },
+        { value: 16, label: '16 bits' },
+        { value: 32, label: '32 bits' },
+      ],
+      visible: (values) =>
+        values.format === 'keep' ||
+        values.format === 'image/tiff' ||
+        (values.format === 'image/png' && values.png8 !== true),
     }),
     colors: prop.number({
       label: 'Colors',
