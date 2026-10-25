@@ -1,7 +1,13 @@
 import { isFloatTiff, rgbaBytesOf } from '../codecs/float-tiff';
 import { retire, scheduleSweep } from './cache';
-import { readPixelFile } from './files';
+import { type PixelBand, readPixelFile, readPixelFileBands } from './files';
 import { forgetAssetTable } from './gpu/asset-tables';
+import {
+  closePicture,
+  newPicture,
+  type Picture,
+  pictureOfBitmap,
+} from './gpu/picture';
 import { assets, tick } from './state';
 
 /*
@@ -23,6 +29,65 @@ async function bitmapOf(blob: Blob): Promise<ImageBitmap> {
   return createImageBitmap(
     new ImageData(rgbaBytesOf(pixels), pixels.width, pixels.height),
   );
+}
+
+/**
+ * An asset's file on the GPU, as the GPU engine takes it in (P7): a float
+ * TIFF's floats every bit as written, put up a band at a time as the file
+ * workers read them (a mask's one sample as its alpha over black, as
+ * `rgbaBytesOf` makes it), any other picture as the platform decodes it.
+ * A new picture.
+ */
+export async function pictureOfAssetFile(
+  device: GPUDevice,
+  blob: Blob,
+): Promise<Picture> {
+  if (!(await isFloatTiff(blob))) {
+    const bitmap = await createImageBitmap(blob);
+    try {
+      return pictureOfBitmap(device, bitmap);
+    } finally {
+      bitmap.close();
+    }
+  }
+  let made: Picture | undefined;
+  try {
+    return await readPixelFileBands(blob, ({ width, height, samples }) => {
+      const picture = newPicture(device, width, height);
+      made = picture;
+      const band: PixelBand = (floats, top, rows) => {
+        let rgba = floats;
+        if (samples === 1) {
+          rgba = new Float32Array(floats.length * 4);
+          for (let p = 0; p < floats.length; p++) rgba[p * 4 + 3] = floats[p];
+        }
+        device.queue.writeTexture(
+          { texture: picture.texture, origin: [0, top] },
+          rgba,
+          { bytesPerRow: width * 16, rowsPerImage: rows },
+          [width, rows],
+        );
+      };
+      return [picture, band];
+    });
+  } catch (error) {
+    if (made) closePicture(device, made);
+    throw error;
+  }
+}
+
+/**
+ * An asset's pixels on the GPU, decoded from its file each time
+ * (`pictureOfAssetFile`); null when unknown. A new picture.
+ */
+export async function assetPicture(
+  device: GPUDevice,
+  assetId: string,
+): Promise<Picture | null> {
+  const asset = assets.get(assetId);
+  if (!asset) return null;
+  asset.used = tick();
+  return pictureOfAssetFile(device, asset.blob);
 }
 
 /** An asset's pixels, decoded again if they were let go; null when unknown. */

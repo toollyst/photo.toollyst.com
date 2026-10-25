@@ -3,8 +3,11 @@ import { maskBounds } from '../core/mask-bounds';
 import type { PixelBox } from '../retouch/pixels';
 import { areaCanvas, isEmptyMask } from './area';
 import { reading } from './cache';
-import { cutToDrawn } from './drawn';
+import { cutToDrawn, grownBox } from './drawn';
 import { writePixelFile } from './files';
+import { drawnBoxOf } from './gpu/bounds';
+import { keepInsidePicture, maskAlphaIn } from './gpu/mask';
+import { closePicture, floatsOf, type Picture } from './gpu/picture';
 import { keepInside } from './mask';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type { AreaJob, AreaReport, BakeReport, StepJob } from './protocol';
@@ -16,9 +19,10 @@ import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
  * merge, rasterize, stamp, a copy of a selection) and area selections drawn
  * as masks (the `area` request), at full size, each as an asset's file: a
  * float TIFF of their pixels (RT-129; the 8-bit engine's bytes as floats
- * until the GPU engine hands its own over, P7), a mask's alpha alone,
- * written by the file workers (RT-140). A trace (`trace.ts`) reads
- * its picture the same way (`underOf`).
+ * until the GPU engine hands its own over, P7: `cutOutPicture` and
+ * `areaFileOfMask` take its pictures, read a band at a time), a mask's
+ * alpha alone, written by the file workers (RT-140). A trace
+ * (`trace.ts`) reads its picture the same way (`underOf`).
  */
 
 /**
@@ -83,12 +87,47 @@ function pixelFile(
 }
 
 /** The pixels cut to what is drawn on them, as an asset's file; null when nothing is. */
-async function cutOut(bitmap: ImageBitmap): Promise<BakeReport | null> {
+export async function cutOut(bitmap: ImageBitmap): Promise<BakeReport | null> {
   // The box of a layer is never under 1% of the frame: a smaller cut gets a
   // clear margin rather than being stretched.
   const cut = cutToDrawn(bitmap, MIN_CUT);
   if (!cut) return null;
   return { blob: await pixelFile(cut.canvas), ...cut.box, frame: cut.frame };
+}
+
+/**
+ * `cutOut` for the GPU engine's picture (only what is inside `mask`'s
+ * alpha, when given: a copy of a selection): the drawn box found on the
+ * GPU, grown as `cutOut` grows it, its floats written as the picture
+ * holds them, a band of rows read off the GPU at a time (`floatsOf` by
+ * box). No 8-bit round trip: a value past 0–1 keeps every bit. `picture`
+ * and `mask` are left to the caller.
+ */
+export async function cutOutPicture(
+  device: GPUDevice,
+  picture: Picture,
+  mask: Picture | null = null,
+): Promise<BakeReport | null> {
+  const inside = mask ? keepInsidePicture(device, picture, mask) : picture;
+  try {
+    const drawn = await drawnBoxOf(device, inside);
+    if (!drawn) return null;
+    const frame = { width: picture.width, height: picture.height };
+    const box = grownBox(drawn, frame, MIN_CUT);
+    const blob = await writePixelFile(
+      { width: box.width, height: box.height, samples: 4 },
+      (top, rows) =>
+        floatsOf(device, inside, {
+          x: box.x,
+          y: box.y + top,
+          width: box.width,
+          height: rows,
+        }),
+    );
+    return { blob, ...box, frame };
+  } finally {
+    if (inside !== picture) closePicture(device, inside);
+  }
 }
 
 /** The box around two boxes. */
@@ -142,7 +181,13 @@ export async function areaFile(
   area: AreaJob,
 ): Promise<AreaReport | null> {
   const work: Work = { live: () => !photo.dropped, status: () => {} };
-  const mask = await areaMask(photo, area, work);
+  return areaReportOf(await areaMask(photo, area, work));
+}
+
+/** An area's mask drawn over its whole picture as an asset's file; null when it is empty. */
+export async function areaReportOf(
+  mask: OffscreenCanvas,
+): Promise<AreaReport | null> {
   if (isEmptyMask(mask)) return null;
   let bounds: PixelBox | null = null;
   // A mask means one number a pixel: its alpha alone (RT-140).
@@ -153,6 +198,35 @@ export async function areaFile(
     bounds = bounds ? unionBox(bounds, { ...band, y }) : { ...band, y };
   });
   return { blob, frame: { width: mask.width, height: mask.height }, bounds };
+}
+
+/**
+ * The alpha a mask's bounds count from: `maskBounds`'s, a byte over 8 (a
+ * level rounds to 9 from 8.5 up).
+ */
+const BOUNDS_ABOVE = 8.5 / 255;
+
+/**
+ * `areaReportOf` for the GPU engine's mask (a picture whose alpha is the
+ * area): empty when nothing is drawn (alpha above 0), its alpha written
+ * as it holds it, one float a pixel, a band of rows at a time read off
+ * the GPU only where it is drawn (`maskAlphaIn`), the bounds found on the
+ * GPU (`drawnBoxOf`). `mask` is left to the caller.
+ */
+export async function areaFileOfMask(
+  device: GPUDevice,
+  mask: Picture,
+): Promise<AreaReport | null> {
+  const drawn = await drawnBoxOf(device, mask);
+  if (!drawn) return null;
+  const { width, height } = mask;
+  const bounds = await drawnBoxOf(device, mask, BOUNDS_ABOVE);
+  const blob = await writePixelFile(
+    { width, height, samples: 1 },
+    (top, rows) =>
+      maskAlphaIn(device, mask, { x: 0, y: top, width, height: rows }, drawn),
+  );
+  return { blob, frame: { width, height }, bounds };
 }
 
 /** Steps drawn into pixels of their own, at full size (see the `bake` request). */

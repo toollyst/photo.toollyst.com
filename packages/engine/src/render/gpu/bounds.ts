@@ -14,6 +14,8 @@ const WGSL = /* wgsl */ `
 @group(0) @binding(0) var input: texture_2d<f32>;
 // Left, top, right + 1, bottom + 1; right 0 while nothing is found.
 @group(0) @binding(1) var<storage, read_write> box: array<atomic<u32>, 4>;
+// x: the alpha a pixel must be over to count.
+@group(0) @binding(2) var<uniform> above: vec4f;
 var<workgroup> local: array<atomic<u32>, 4>;
 
 @compute @workgroup_size(${WORKGROUP})
@@ -38,7 +40,7 @@ fn main(
   for (var p = group.x * ${WORKGROUP}u + index; p < total; p += groups.x * ${WORKGROUP}u) {
     let x = p % size.x;
     let y = p / size.x;
-    if (textureLoad(input, vec2u(x, y), 0).a > 0.0) {
+    if (textureLoad(input, vec2u(x, y), 0).a > above.x) {
       left = min(left, x);
       top = min(top, y);
       right = max(right, x + 1u);
@@ -79,10 +81,14 @@ function pipelineOf(device: GPUDevice): GPUComputePipeline {
   return pipeline;
 }
 
-/** The box around what is drawn on `picture` (alpha above 0); null when nothing is. */
+/**
+ * The box around what is drawn on `picture` (alpha above `above`, 0 by
+ * default); null when nothing is.
+ */
 export async function drawnBoxOf(
   device: GPUDevice,
   picture: Picture,
+  above = 0,
 ): Promise<PictureBox | null> {
   const box = device.createBuffer({
     size: 16,
@@ -93,6 +99,11 @@ export async function drawnBoxOf(
     0,
     new Uint32Array([picture.width, picture.height, 0, 0]),
   );
+  const threshold = device.createBuffer({
+    size: 16,
+    usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+  });
+  device.queue.writeBuffer(threshold, 0, new Float32Array([above, 0, 0, 0]));
   const read = device.createBuffer({
     size: 16,
     usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
@@ -108,6 +119,7 @@ export async function drawnBoxOf(
       entries: [
         { binding: 0, resource: picture.texture.createView() },
         { binding: 1, resource: { buffer: box } },
+        { binding: 2, resource: { buffer: threshold } },
       ],
     }),
   );
@@ -130,6 +142,7 @@ export async function drawnBoxOf(
   read.unmap();
   read.destroy();
   box.destroy();
+  threshold.destroy();
   if (right === 0) return null;
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
