@@ -3,10 +3,13 @@ import type { Size } from '../../core/types';
 import { type DrawnPart, drawPart } from '../../vector/drawing';
 import { vectorPlan } from '../../vector/plan';
 import { reading } from '../cache';
-import { type CutPicture, cutPictureOf } from '../drawn';
+import { type CutPicture, cutPictureOfPicture } from '../drawn';
+import { gpuDevice } from '../gpu/device';
+import { closePicture } from '../gpu/picture';
 import { drawOnClear, pixelsAt } from '../pipeline';
 import type { PhotoState, Work } from '../state';
-import { type BasePicture, basePicture } from './base-picture';
+import { onDevice, pictureOf } from '../surface';
+import { type BasePicture, basePictureOfPicture } from './base-picture';
 
 /*
  * Worker only. The photo's last run as a vector file, whatever its format:
@@ -72,28 +75,39 @@ export async function writeVectorFile<Mark, File>(
   writer: VectorWriter<Mark, File>,
 ): Promise<File> {
   const work: Work = { live: () => !photo.dropped, status: () => {} };
+  const device = await gpuDevice();
   const plan = vectorPlan(photo.jobs);
   const base = await pixelsAt(photo, plan.base, work);
-  return reading([base.bitmap], async () => {
-    const image = { width: base.bitmap.width, height: base.bitmap.height };
+  onDevice(base.surface, device);
+  return reading([base.surface], async () => {
+    const image = { width: base.surface.width, height: base.surface.height };
     /** Steps `start`–`end` (one step or a whole board) on a clear picture. */
     const picture = async (start: number, end: number) => {
       const jobs = photo.jobs.slice(start, end + 1);
       // What they lie on: the last run's pixels just under them.
       const under = await pixelsAt(photo, start - 1, work);
-      const drawn = await reading([under.bitmap], () =>
-        drawOnClear(jobs, under.bitmap, work, 1),
+      const drawn = await reading([under.surface], () =>
+        drawOnClear(jobs, pictureOf(under.surface), work, 1),
       );
       try {
-        return await writer.picture(cutPictureOf(drawn));
+        return await writer.picture(await cutPictureOfPicture(device, drawn));
       } finally {
-        drawn.close();
+        closePicture(device, drawn);
       }
     };
     // Under an opaque fill over everything, no picture shows.
     const marks: Mark[] = plan.covered
       ? []
-      : [await writer.base(basePicture(base.bitmap, photo.sourceType), image)];
+      : [
+          await writer.base(
+            await basePictureOfPicture(
+              device,
+              pictureOf(base.surface),
+              photo.sourceType,
+            ),
+            image,
+          ),
+        ];
     for (const part of plan.parts) {
       if (part.type === 'picture') {
         marks.push(await picture(part.start, part.end));

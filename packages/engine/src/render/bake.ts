@@ -6,29 +6,37 @@ import { reading } from './cache';
 import { cutToDrawn, grownBox } from './drawn';
 import { writePixelFile } from './files';
 import { drawnBoxOf } from './gpu/bounds';
+import { gpuDevice } from './gpu/device';
 import { keepInsidePicture, maskAlphaIn } from './gpu/mask';
-import { closePicture, floatsOf, type Picture } from './gpu/picture';
-import { keepInside } from './mask';
+import {
+  bitmapOf,
+  closePicture,
+  floatsOf,
+  type Picture,
+  pictureOfBitmap,
+} from './gpu/picture';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type { AreaJob, AreaReport, BakeReport, StepJob } from './protocol';
 import { sourceOf } from './sources';
 import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
+import { closeSurface, onDevice, pictureOf } from './surface';
 
 /*
  * Worker only. Steps drawn into pixels of their own (the `bake` request:
  * merge, rasterize, stamp, a copy of a selection) and area selections drawn
  * as masks (the `area` request), at full size, each as an asset's file: a
- * float TIFF of their pixels (RT-129; the 8-bit engine's bytes as floats
- * until the GPU engine hands its own over, P7: `cutOutPicture` and
- * `areaFileOfMask` take its pictures, read a band at a time), a mask's
- * alpha alone, written by the file workers (RT-140). A trace
- * (`trace.ts`) reads its picture the same way (`underOf`).
+ * float TIFF of the GPU engine's pictures (RT-129, P7: `cutOutPicture` and
+ * `areaFileOfMask`, read a band at a time), a mask's alpha alone, written
+ * by the file workers (RT-140). An area's shape is still drawn in 8 bits
+ * over 8-bit views of those pictures (`areaCanvas`) and put up as the
+ * mask. A trace (`trace.ts`) reads its picture the same way (`underOf`).
  */
 
 /**
  * The result of `under`, the steps at the bottom of the photo: the last
  * run's pixels when it ran the same steps, else drawn from the source (a
- * proposal that was never run). `owned` pixels are the caller's to close.
+ * proposal that was never run). An `owned` surface is the caller's to
+ * close.
  */
 export async function underOf(
   photo: PhotoState,
@@ -37,7 +45,7 @@ export async function underOf(
 ): Promise<{ node: Node; owned: boolean }> {
   if (!under.length) {
     return {
-      node: { bitmap: await sourceOf(photo), settings: NO_SETTINGS },
+      node: { surface: await sourceOf(photo), settings: NO_SETTINGS },
       owned: false,
     };
   }
@@ -50,9 +58,9 @@ export async function underOf(
   }
   const source = await sourceOf(photo);
   const node = await reading([source], () =>
-    compose({ bitmap: source, settings: NO_SETTINGS }, under, work),
+    compose({ surface: source, settings: NO_SETTINGS }, under, work),
   );
-  return { node, owned: node.bitmap !== source };
+  return { node, owned: node.surface !== source };
 }
 
 /** The share of the frame the smallest cut takes, so its box never grows. */
@@ -142,36 +150,64 @@ function unionBox(a: PixelBox, b: PixelBox): PixelBox {
   };
 }
 
+/** `picture` in 8 bits for what reads it so (an area's shapes), handed to `use` and let go after. */
+async function inEightBits<T>(
+  device: GPUDevice,
+  picture: Picture,
+  use: (bitmap: ImageBitmap) => Promise<T>,
+): Promise<T> {
+  const bitmap = await bitmapOf(device, picture);
+  try {
+    return await use(bitmap);
+  } finally {
+    bitmap.close();
+  }
+}
+
 /**
- * An area selection as a mask over its picture (the result of `area.under`),
- * at full size.
+ * An area selection as a mask over its picture (the result of
+ * `area.under`), at full size: a new picture whose alpha is the area. The
+ * area's shapes are drawn by the canvas and read the pictures they look
+ * at in 8 bits (`areaCanvas`).
  */
 async function areaMask(
   photo: PhotoState,
   area: AreaJob,
   work: Work,
-): Promise<OffscreenCanvas> {
+): Promise<Picture> {
+  const device = await gpuDevice();
   const base = await underOf(photo, area.under, work);
   try {
-    const picture = base.node.bitmap;
-    return await reading([picture], () =>
-      areaCanvas(area, picture, {
-        status: work.status,
-        layer: (jobs) => drawOnClear(jobs, picture, work, 1),
-        under: async (jobs, use) => {
-          const sample = await underOf(photo, jobs, work);
-          try {
-            return await reading([sample.node.bitmap], () =>
-              use(sample.node.bitmap),
-            );
-          } finally {
-            if (sample.owned) sample.node.bitmap.close();
-          }
-        },
+    onDevice(base.node.surface, device);
+    const picture = pictureOf(base.node.surface);
+    return await reading([base.node.surface], () =>
+      inEightBits(device, picture, async (view) => {
+        const canvas = await areaCanvas(area, view, {
+          status: work.status,
+          layer: async (jobs) => {
+            const drawn = await drawOnClear(jobs, picture, work, 1);
+            try {
+              return await bitmapOf(device, drawn);
+            } finally {
+              closePicture(device, drawn);
+            }
+          },
+          under: async (jobs, use) => {
+            const sample = await underOf(photo, jobs, work);
+            try {
+              return await reading([sample.node.surface], () =>
+                inEightBits(device, pictureOf(sample.node.surface), use),
+              );
+            } finally {
+              if (sample.owned) closeSurface(sample.node.surface);
+            }
+          },
+        });
+        return pictureOfBitmap(device, canvas);
       }),
     );
   } finally {
-    if (base.owned) base.node.bitmap.close();
+    if (base.owned) closeSurface(base.node.surface);
   }
 }
 
@@ -181,7 +217,13 @@ export async function areaFile(
   area: AreaJob,
 ): Promise<AreaReport | null> {
   const work: Work = { live: () => !photo.dropped, status: () => {} };
-  return areaReportOf(await areaMask(photo, area, work));
+  const device = await gpuDevice();
+  const mask = await areaMask(photo, area, work);
+  try {
+    return await areaFileOfMask(device, mask);
+  } finally {
+    closePicture(device, mask);
+  }
 }
 
 /** An area's mask drawn over its whole picture as an asset's file; null when it is empty. */
@@ -238,26 +280,40 @@ export async function bake(
   area?: AreaJob,
 ): Promise<BakeReport | null> {
   const work: Work = { live: () => !photo.dropped, status: () => {} };
+  const device = await gpuDevice();
   const base = await underOf(photo, under, work);
   try {
-    return await reading([base.node.bitmap], async () => {
-      const drawn = clear
-        ? await drawOnClear(draw, base.node.bitmap, work, 1, base.node.settings)
-        : (await compose(base.node, draw, work)).bitmap;
+    onDevice(base.node.surface, device);
+    return await reading([base.node.surface], async () => {
+      const basePicture = pictureOf(base.node.surface);
+      let drawn: Picture;
+      let owned = true;
+      if (clear) {
+        drawn = await drawOnClear(
+          draw,
+          basePicture,
+          work,
+          1,
+          base.node.settings,
+        );
+      } else {
+        const node = await compose(base.node, draw, work);
+        drawn = pictureOf(node.surface);
+        owned = node.surface !== base.node.surface;
+      }
       try {
-        if (!area) return await cutOut(drawn);
-        const mask = await reading([drawn], () => areaMask(photo, area, work));
-        const inside = keepInside(drawn, mask);
+        if (!area) return await cutOutPicture(device, drawn);
+        const mask = await areaMask(photo, area, work);
         try {
-          return await cutOut(inside);
+          return await cutOutPicture(device, drawn, mask);
         } finally {
-          inside.close();
+          closePicture(device, mask);
         }
       } finally {
-        if (clear || drawn !== base.node.bitmap) drawn.close();
+        if (owned) closePicture(device, drawn);
       }
     });
   } finally {
-    if (base.owned) base.node.bitmap.close();
+    if (base.owned) closeSurface(base.node.surface);
   }
 }

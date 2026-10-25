@@ -5,7 +5,6 @@ import { reading } from '../cache';
 import { createCanvas } from '../canvas';
 import { closePicture, type Picture } from '../gpu/picture';
 import { ditheredCanvasOf } from '../gpu/readout';
-import { shownPixels } from '../pipeline';
 import type { DocumentReport } from '../protocol';
 import { STALE } from '../state';
 import { type PdfPlacement, photoPageScale, writePdf } from './pdf-file';
@@ -106,7 +105,11 @@ async function writePages(
   return { blob: writePdf(pages), pages: pages.length };
 }
 
-/** The pages `pdfSources` lists, one page at a time. */
+/**
+ * The pages `pdfSources` lists of an 8-bit picture, one page at a time,
+ * other photos' pages left out: what the GPU engine's PDF is held to
+ * (`bench-files.ts`) until the 8-bit engine goes (P7 WP9).
+ */
 export function encodeDocument(
   first: ImageBitmap,
   pdf: PdfSettings,
@@ -116,7 +119,7 @@ export function encodeDocument(
   return writePages(pdf, artboards, live, async (source) => {
     const bitmap =
       'photoId' in source
-        ? await shownPixels(source.photoId)
+        ? null
         : source.piece
           ? cutPiece(first, source.piece)
           : first;

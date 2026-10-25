@@ -1,20 +1,15 @@
 import { artboardPieces, piecesOf } from '../../core/pieces';
-import {
-  DEFAULT_OUTPUT,
-  encodeBitmap,
-  encodePicture,
-  thumbnailOf,
-} from '../encode';
+import { reading } from '../cache';
+import { DEFAULT_OUTPUT, encodePicture } from '../encode';
+import { gpuDevice } from '../gpu/device';
 import type { Picture } from '../gpu/picture';
 import { thumbnailFileOf } from '../gpu/readout';
+import { shownPixels } from '../pipeline';
 import type { OutputReport } from '../protocol';
 import { type Node, type PhotoState, type Settings, STALE } from '../state';
-import {
-  encodeDocument,
-  encodeDocumentOfPicture,
-  type ShownPicture,
-} from './pdf';
-import { encodePieces, encodePiecesOfPicture } from './tiles';
+import { onDevice, pictureOf } from '../surface';
+import { encodeDocumentOfPicture, type ShownPicture } from './pdf';
+import { encodePiecesOfPicture } from './tiles';
 
 /*
  * Worker only. The files a run's result downloads as: the image its output
@@ -27,9 +22,9 @@ export async function encodeOutput(
   node: Node,
   live: () => boolean,
 ): Promise<OutputReport> {
-  const { bitmap, settings } = node;
+  const { surface, settings } = node;
   if (
-    bitmap === photo.source &&
+    surface === photo.source &&
     !settings.output &&
     !settings.split &&
     !settings.pdf &&
@@ -37,44 +32,33 @@ export async function encodeOutput(
   ) {
     return {
       blob: null,
-      width: bitmap.width,
-      height: bitmap.height,
+      width: surface.width,
+      height: surface.height,
       thumb: null,
       tiles: [],
     };
   }
-  const output = settings.output ?? DEFAULT_OUTPUT;
-  const encoded = await encodeBitmap(bitmap, output, photo.sourceType);
-  if (!live()) throw STALE;
-  const document = settings.pdf
-    ? await encodeDocument(
-        bitmap,
-        settings.pdf,
-        artboardPieces(settings.artboards ?? []),
-        live,
-      )
-    : undefined;
-  if (!live()) throw STALE;
-  const tiles = await encodePieces(
-    bitmap,
-    piecesOf(bitmap, settings),
+  const device = await gpuDevice();
+  onDevice(surface, device);
+  return encodeOutputOfPicture(
+    device,
+    pictureOf(surface),
     settings,
     photo.sourceType,
     live,
+    shownPicture(device),
   );
-  return {
-    blob: encoded.blob,
-    width: encoded.width,
-    height: encoded.height,
-    thumb: await thumbnailOf(
-      bitmap,
-      encoded.blob.type === 'image/jpeg' ? output.matte : undefined,
-    ),
-    note: encoded.note,
-    tiles,
-    document,
-  };
 }
+
+/** Another open photo's shown picture, read back or computed again, held while it is used. */
+const shownPicture =
+  (device: GPUDevice): ShownPicture =>
+  async (photoId, use) => {
+    const surface = await shownPixels(photoId);
+    if (!surface) return null;
+    onDevice(surface, device);
+    return reading([surface], () => use(pictureOf(surface)));
+  };
 
 /**
  * `encodeOutput`'s files from the GPU engine's picture, a run's result

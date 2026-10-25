@@ -1,10 +1,11 @@
 import { underOf } from './bake';
 import { reading } from './cache';
-import { createCanvas } from './canvas';
-import { levelsOf, type Picture } from './gpu/picture';
+import { gpuDevice } from './gpu/device';
+import { closePicture, levelsOf, type Picture } from './gpu/picture';
 import { drawOnClear } from './pipeline';
 import type { PixelBytes, TraceJob } from './protocol';
 import type { PhotoState, Work } from './state';
+import { closeSurface, onDevice, pictureOf } from './surface';
 
 /*
  * Worker only. Image Trace's picture (the `trace-picture` request): what a
@@ -22,26 +23,23 @@ export async function tracePicture(
   status: (message: string) => void = () => {},
 ): Promise<PixelBytes> {
   const work: Work = { live: () => !photo.dropped, status };
+  const device = await gpuDevice();
   const base = await underOf(photo, job.under, work);
   try {
-    const picture = base.node.bitmap;
-    return await reading([picture], async () => {
+    onDevice(base.node.surface, device);
+    const picture = pictureOf(base.node.surface);
+    return await reading([base.node.surface], async () => {
       const alone = job.jobs
         ? await drawOnClear(job.jobs, picture, work, 1)
         : null;
       try {
-        const source = alone ?? picture;
-        const [, context] = createCanvas(source.width, source.height);
-        const { width, height } = context.canvas;
-        context.drawImage(source, 0, 0);
-        const { data } = context.getImageData(0, 0, width, height);
-        return { width, height, data };
+        return await traceBytesOfPicture(device, alone ?? picture);
       } finally {
-        alone?.close();
+        if (alone) closePicture(device, alone);
       }
     });
   } finally {
-    if (base.owned) base.node.bitmap.close();
+    if (base.owned) closeSurface(base.node.surface);
   }
 }
 
