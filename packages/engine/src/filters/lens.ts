@@ -95,14 +95,30 @@ export function measureLines(
   width: number,
   height: number,
 ): Measured {
-  const step = Math.max(1, Math.ceil(Math.max(width, height) / 512));
+  return measureLinesOf(
+    (x, y) => {
+      const i = (y * width + x) * 4;
+      return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    },
+    width,
+    height,
+  );
+}
+
+/** How far apart `measureLines` reads a `width` × `height` picture: it reads only pixels whose x and y are its multiples. */
+export const measureStep = (width: number, height: number) =>
+  Math.max(1, Math.ceil(Math.max(width, height) / 512));
+
+/** `measureLines` given each pixel's luma (of its 8-bit levels), read only at multiples of `measureStep`. */
+export function measureLinesOf(
+  lumaAt: (x: number, y: number) => number,
+  width: number,
+  height: number,
+): Measured {
+  const step = measureStep(width, height);
   const cx = (width - 1) / 2;
   const cy = (height - 1) / 2;
   const radius = Math.hypot(width, height) / 2;
-  const lumaAt = (x: number, y: number) => {
-    const i = (y * width + x) * 4;
-    return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-  };
   const near = Math.tan((20 * Math.PI) / 180);
   // Turns as a weighted histogram (tenths of a degree, ±15°), and the
   // sums of a weighted line fit of tilt against place for each family.
@@ -341,60 +357,39 @@ function uprightOf(upright: Upright, measured: Measured | null) {
   }
 }
 
-/** From a result's point, in half-diagonal units, to the picture's. */
-function inverseOf(
-  settings: LensSettings,
-  measured: Measured | null,
-  half: { x: number; y: number },
-) {
-  const auto = uprightOf(settings.upright, measured);
-  const kv = (settings.vertical / 100) * KEYSTONE + auto.kv;
-  const kh = (settings.horizontal / 100) * KEYSTONE + auto.kh;
-  const turn = ((settings.rotate + auto.turn) * Math.PI) / 180;
-  const cos = Math.cos(-turn);
-  const sin = Math.sin(-turn);
-  const stretch = 1.5 ** (settings.aspect / 100);
-  const offX = (settings.offsetX / 100) * half.x;
-  const offY = (settings.offsetY / 100) * half.y;
-  const barrel = (settings.distortion / 100) * BARREL;
-  const profile = settings.profile ?? null;
-  const bend = (settings.profileDistortion ?? 100) / 100;
-  return (u: number, v: number, zoom: number): [number, number] => {
-    let x = (u - offX) / zoom;
-    let y = (v - offY) / zoom;
-    x /= stretch;
-    y *= stretch;
-    const rx = x * cos - y * sin;
-    const ry = x * sin + y * cos;
-    const w = 1 + kv * ry + kh * rx;
-    x = rx / w;
-    y = ry / w;
-    const k = 1 - barrel * (x * x + y * y);
-    x *= k;
-    y *= k;
-    // The profile's distortion last: it is what the lens did first.
-    if (profile && bend !== 0) {
-      const s = profileStretch(profile, Math.hypot(x, y), bend);
-      x *= s;
-      y *= s;
-    }
-    return [x, y];
-  };
-}
+/**
+ * Everything `lensCorrect` works from, for a `width` × `height` picture:
+ * where its middle is and its half diagonal (`radius`, pixels), the half
+ * width and height in half diagonals (`half`), the zoom (the constrained
+ * one when asked), and each step of the way back from a result's point
+ * to the picture's (`inverse`, below) and of the light and fringes. Pure.
+ */
+export type LensPlan = ReturnType<typeof lensPlan>;
 
-export function lensCorrect(
-  planes: Planes,
+export function lensPlan(
+  width: number,
+  height: number,
   settings: LensSettings,
   measured: Measured | null = null,
-): Planes {
-  const { width, height } = planes;
+) {
   const cx = (width - 1) / 2;
   const cy = (height - 1) / 2;
   const radius = Math.hypot(width, height) / 2;
   const half = { x: width / 2 / radius, y: height / 2 / radius };
-  const inverse = inverseOf(settings, measured, half);
-  const inside = ([x, y]: [number, number]) =>
-    Math.abs(x) <= half.x + 1e-6 && Math.abs(y) <= half.y + 1e-6;
+  const auto = uprightOf(settings.upright, measured);
+  const turn = ((settings.rotate + auto.turn) * Math.PI) / 180;
+  const numbers = {
+    kv: (settings.vertical / 100) * KEYSTONE + auto.kv,
+    kh: (settings.horizontal / 100) * KEYSTONE + auto.kh,
+    cos: Math.cos(-turn),
+    sin: Math.sin(-turn),
+    stretch: 1.5 ** (settings.aspect / 100),
+    offX: (settings.offsetX / 100) * half.x,
+    offY: (settings.offsetY / 100) * half.y,
+    barrel: (settings.distortion / 100) * BARREL,
+    profile: settings.profile ?? null,
+    bend: (settings.profileDistortion ?? 100) / 100,
+  };
   let zoom = settings.scale / 100;
   if (settings.constrain) {
     // The least zoom that keeps the result's border inside the picture.
@@ -405,7 +400,9 @@ export function lensCorrect(
       border.push([-half.x, s * half.y], [half.x, s * half.y]);
     }
     const fits = (z: number) =>
-      border.every(([u, v]) => inside(inverse(u, v, z)));
+      border.every(([u, v]) =>
+        insideLens(half, lensInverse({ ...numbers, zoom: z }, u, v)),
+      );
     if (!fits(zoom)) {
       let low = zoom;
       let high = zoom * 4;
@@ -421,17 +418,82 @@ export function lensCorrect(
   }
   const red = 1 + (settings.fringeRed / 100) * FRINGE;
   const blue = 1 + (settings.fringeBlue / 100) * FRINGE;
-  const profile = settings.profile ?? null;
-  const fringes = red !== 1 || blue !== 1 || !!profile;
-  const shade = (settings.profileVignetting ?? 100) / 100;
-  const lift = settings.vignette / 100;
-  const start = (Math.max(0, Math.min(100, settings.midpoint)) / 100) * 0.9;
+  return {
+    cx,
+    cy,
+    radius,
+    half,
+    ...numbers,
+    zoom,
+    red,
+    blue,
+    fringes: red !== 1 || blue !== 1 || !!numbers.profile,
+    shade: (settings.profileVignetting ?? 100) / 100,
+    lift: settings.vignette / 100,
+    start: (Math.max(0, Math.min(100, settings.midpoint)) / 100) * 0.9,
+  };
+}
+
+/** From a result's point, in half-diagonal units, to the picture's. */
+function lensInverse(
+  plan: Pick<
+    LensPlan,
+    | 'kv'
+    | 'kh'
+    | 'cos'
+    | 'sin'
+    | 'stretch'
+    | 'offX'
+    | 'offY'
+    | 'barrel'
+    | 'profile'
+    | 'bend'
+    | 'zoom'
+  >,
+  u: number,
+  v: number,
+): [number, number] {
+  const { cos, sin, profile, bend } = plan;
+  let x = (u - plan.offX) / plan.zoom;
+  let y = (v - plan.offY) / plan.zoom;
+  x /= plan.stretch;
+  y *= plan.stretch;
+  const rx = x * cos - y * sin;
+  const ry = x * sin + y * cos;
+  const w = 1 + plan.kv * ry + plan.kh * rx;
+  x = rx / w;
+  y = ry / w;
+  const k = 1 - plan.barrel * (x * x + y * y);
+  x *= k;
+  y *= k;
+  // The profile's distortion last: it is what the lens did first.
+  if (profile && bend !== 0) {
+    const s = profileStretch(profile, Math.hypot(x, y), bend);
+    x *= s;
+    y *= s;
+  }
+  return [x, y];
+}
+
+/** Whether a point (half diagonals) is on the picture. */
+const insideLens = (half: { x: number; y: number }, [x, y]: [number, number]) =>
+  Math.abs(x) <= half.x + 1e-6 && Math.abs(y) <= half.y + 1e-6;
+
+export function lensCorrect(
+  planes: Planes,
+  settings: LensSettings,
+  measured: Measured | null = null,
+): Planes {
+  const { width, height } = planes;
+  const plan = lensPlan(width, height, settings, measured);
+  const { cx, cy, radius, half, red, blue, profile, fringes } = plan;
+  const { shade, lift, start } = plan;
   const out = new Float32Array(planes.data.length);
   const pixel = new Float32Array(4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const [sx, sy] = inverse((x - cx) / radius, (y - cy) / radius, zoom);
-      if (!inside([sx, sy])) continue;
+      const [sx, sy] = lensInverse(plan, (x - cx) / radius, (y - cy) / radius);
+      if (!insideLens(half, [sx, sy])) continue;
       const o = (y * width + x) * 4;
       sampleInto(planes, cx + sx * radius, cy + sy * radius, out, o);
       if (fringes) {
