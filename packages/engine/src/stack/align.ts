@@ -185,36 +185,10 @@ export function alignAffine(
 }
 
 /**
- * The rows of a `height`-tall picture that rows `from` to `to` of it
- * warped by `warp` (a `width` wide picture) read (`warpRows`): from its
- * corners, a row more each way for rounding.
- */
-export function warpedFrom(
-  warp: Warp,
-  width: number,
-  height: number,
-  from: number,
-  to: number,
-): [number, number] {
-  const ys = [
-    [0, from],
-    [width - 1, from],
-    [0, to - 1],
-    [width - 1, to - 1],
-  ].map(([x, y]) => apply(warp, x, y)[1]);
-  const least = Math.floor(Math.min(...ys)) - 1;
-  const most = Math.floor(Math.max(...ys)) + 2;
-  return [
-    Math.max(0, Math.min(height - 1, least)),
-    Math.max(0, Math.min(height - 1, most)),
-  ];
-}
-
-/**
  * Rows `from` to `to` of `image` (a `width` × `height` picture with
  * `channels` values a pixel) warped by `warp`, into `out` and `covered`
- * (those rows), from `data`'s rows `top` to `bottom` (`warpedFrom` says
- * which). Null when done; when a pixel needs a row outside them, nothing
+ * (those rows), from `data`'s rows `top` to `bottom` (the rows round
+ * them). Null when done; when a pixel needs a row outside them, nothing
  * is written and the rows they need come back.
  */
 export function warpRows(

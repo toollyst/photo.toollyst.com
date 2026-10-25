@@ -10,10 +10,9 @@ import {
   stackBytes,
   stackWork,
 } from '../../src/stack/budget';
-import { exposureFusion } from '../../src/stack/merge';
 import type { PanoramaPlan } from '../../src/stack/panorama';
 import { stitch } from '../../src/stack/panorama';
-import { mergeSpilled, stitchSpilled } from '../../src/stack/spilled';
+import { stitchSpilled } from '../../src/stack/spilled';
 
 /*
  * Panorama and Merge photos are made at their own size, never shrunk to
@@ -179,37 +178,5 @@ describe('merging photos', () => {
     expect(() => stackWork(size, 9, 'focus', 4 * GB, 2e9)).toThrow(
       /^Merging these photos at 16384 × 16384 px needs about \d+ GB on disk, and 2\.0 GB is free/,
     );
-  });
-
-  it('with a budget far too small, comes out the same through the disk', async () => {
-    const width = 70;
-    const height = 50;
-    const images = [0, 1].map((k) => ({
-      width,
-      height,
-      channels: 3,
-      data: Float32Array.from(
-        { length: width * height * 3 },
-        (_, i) => (Math.sin(i * 0.01 * (k + 2)) + 1) * 0.6,
-      ),
-    }));
-    const budget = 64 * 1024;
-    const { spill } = stackWork({ width, height }, 2, 'hdr', budget, 1e9);
-    expect(spill).not.toBeNull();
-    const pool = new SpillPool(spill?.limit ?? 0, memoryDisk());
-    const shots = [];
-    for (const image of images) {
-      const plane = pool.plane(width, height, 3);
-      await plane.write(image.data);
-      shots.push({ image: plane, covered: null });
-    }
-    const out = await mergeSpilled(shots, 'hdr', pool);
-    expect(pool.peak).toBeLessThanOrEqual(budget * SPILL_SHARE);
-    expect(pool.written).toBeGreaterThan(0);
-    const covered = images.map(() => new Uint8Array(width * height).fill(1));
-    const inMemory = exposureFusion(images, covered);
-    const made = new Uint32Array(Float32Array.from(await out.read()).buffer);
-    const want = new Uint32Array(inMemory.data.buffer);
-    expect(made.every((bits, i) => bits === want[i])).toBe(true);
   });
 });

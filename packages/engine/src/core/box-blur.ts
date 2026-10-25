@@ -64,17 +64,6 @@ export function boxDown(
   }
 }
 
-/** The rows `boxDown` reads for rows `from` to `to` of a `height`-tall picture. */
-export const boxDownFrom = (
-  radius: number,
-  height: number,
-  from: number,
-  to: number,
-): [number, number] => [
-  Math.max(0, from - radius),
-  Math.min(height - 1, to + radius),
-];
-
 /** One horizontal or vertical box blur pass, edges clamped. */
 function boxPass(
   from: Values,
@@ -107,18 +96,6 @@ function boxPass(
       }
     }
   }
-}
-
-/** The horizontal pass (`boxPass`) on `rows` whole rows of a `width` wide picture. */
-export function boxAcross(
-  from: Values,
-  to: Values,
-  width: number,
-  rows: number,
-  radius: number,
-  channels: number,
-) {
-  boxPass(from, to, width, rows, radius, true, channels);
 }
 
 /** The radii of the box blurs `boxBlur` blurs with, across then down each. */
