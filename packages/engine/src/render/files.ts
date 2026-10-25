@@ -3,6 +3,7 @@ import {
   type FloatPixels,
   type FloatSamples,
   type FloatShape,
+  type FloatTiffLayout,
   floatTiffBandRows,
   floatTiffBands,
   floatTiffLayout,
@@ -55,30 +56,41 @@ export function filesLost() {
  * Pixels as a float TIFF: `band(rows, top)` gives each band's floats, top
  * first (`rows` rows of `width` × `samples`), each a buffer of its own that
  * goes to a file worker as it is made. Bands go round the workers in turn.
+ * A band may come later (read off the GPU, `floatsOf`): the next is asked
+ * for once it has, while the workers deflate those before it.
  */
 export async function writePixelFile(
   shape: FloatShape,
-  band: (top: number, rows: number) => Float32Array,
+  band: (top: number, rows: number) => Float32Array | Promise<Float32Array>,
 ): Promise<Blob> {
   const { width, samples } = shape;
   const ports = await files.get();
   let top = 0;
-  const bands = floatTiffBandRows(shape.height).map((rows, k) => {
-    const floats = band(top, rows);
-    top += rows;
-    if (
-      floats.length !== width * rows * samples ||
-      floats.byteOffset !== 0 ||
-      floats.byteLength !== floats.buffer.byteLength
-    ) {
-      throw new Error('A band is a buffer of its own, the band’s size.');
+  const bands: Promise<Uint8Array[]>[] = [];
+  try {
+    for (const [k, rows] of floatTiffBandRows(shape.height).entries()) {
+      const floats = await band(top, rows);
+      top += rows;
+      if (
+        floats.length !== width * rows * samples ||
+        floats.byteOffset !== 0 ||
+        floats.byteLength !== floats.buffer.byteLength
+      ) {
+        throw new Error('A band is a buffer of its own, the band’s size.');
+      }
+      bands.push(
+        files.ask<Uint8Array[]>(
+          ports[k % ports.length],
+          (id) => ({ id, type: 'deflate', band: floats, width, rows, samples }),
+          [floats.buffer],
+        ),
+      );
     }
-    return files.ask<Uint8Array[]>(
-      ports[k % ports.length],
-      (id) => ({ id, type: 'deflate', band: floats, width, rows, samples }),
-      [floats.buffer],
-    );
-  });
+  } catch (error) {
+    // The bands asked for already are let go unheard.
+    for (const asked of bands) asked.catch(() => {});
+    throw error;
+  }
   return assembleFloatTiff(shape, (await Promise.all(bands)).flat());
 }
 
@@ -91,18 +103,54 @@ export async function readPixelFile(
 ): Promise<FloatPixels & { samples: FloatSamples }> {
   const layout = await floatTiffLayout(file);
   const { width, height, samples } = layout;
-  const ports = await files.get();
   const data = new Float32Array(width * height * samples);
+  await readPixelBands(file, layout, (floats, top) =>
+    data.set(floats, top * width * samples),
+  );
+  return { width, height, samples, data };
+}
+
+/** Takes a band of a pixel file's floats: its rows from `top`. */
+export type PixelBand = (
+  floats: Float32Array,
+  top: number,
+  rows: number,
+) => void;
+
+/**
+ * A float TIFF's bands, every bit as written, each handed on as a file
+ * worker reads it (in any order: `top` is its first row), so no one array
+ * holds the picture: what goes up to the GPU a band at a time
+ * (`assets.ts`'s `pictureOfAssetFile`). `start` hears the file's shape
+ * first and gives what the bands go into and what takes them; that is
+ * given back once every band has gone in.
+ */
+export async function readPixelFileBands<T>(
+  file: Blob,
+  start: (shape: FloatShape) => [T, PixelBand],
+): Promise<T> {
+  const layout = await floatTiffLayout(file);
+  const { width, height, samples } = layout;
+  const [made, band] = start({ width, height, samples });
+  await readPixelBands(file, layout, band);
+  return made;
+}
+
+async function readPixelBands(
+  file: Blob,
+  layout: FloatTiffLayout,
+  each: PixelBand,
+) {
+  const ports = await files.get();
   await Promise.all(
     floatTiffBands(layout).map(async (band, k) => {
       const floats = await files.ask<Float32Array>(
         ports[k % ports.length],
         (id) => ({ id, type: 'inflate', file, layout, band }),
       );
-      data.set(floats, band.top * width * samples);
+      each(floats, band.top, band.rows);
     }),
   );
-  return { width, height, samples, data };
 }
 
 /** Turns round the file workers, for questions that come one at a time. */

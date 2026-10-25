@@ -3,8 +3,10 @@ import type { Size } from '../../core/types';
 import { type DrawnPart, drawPart } from '../../vector/drawing';
 import { vectorPlan } from '../../vector/plan';
 import { reading } from '../cache';
+import { type CutPicture, cutPictureOf } from '../drawn';
 import { drawOnClear, pixelsAt } from '../pipeline';
 import type { PhotoState, Work } from '../state';
+import { type BasePicture, basePicture } from './base-picture';
 
 /*
  * Worker only. The photo's last run as a vector file, whatever its format:
@@ -16,12 +18,20 @@ import type { PhotoState, Work } from '../state';
  * format is another writer.
  */
 
-/** One vector format: what each part of the plan becomes, and the file. */
+/**
+ * One vector format: what each part of the plan becomes, and the file.
+ * Its pictures come in 8 bits, read once whichever engine drew them
+ * (`basePicture`, `cutPictureOf`, and the GPU engine's
+ * `basePictureOfPicture`, `cutPictureOfPicture`).
+ */
 export type VectorWriter<Mark, File = Blob> = {
-  /** The picture under every part, at full size. */
-  base(bitmap: ImageBitmap, sourceType: string): Promise<Mark>;
-  /** Steps drawn on a clear picture the size of the file (see `cropToDrawn`). */
-  picture(bitmap: ImageBitmap): Promise<Mark>;
+  /** The picture under every part, at full size (`image`). */
+  base(base: BasePicture, image: Size): Promise<Mark>;
+  /**
+   * Steps drawn on a clear picture the size of the file, cut to where they
+   * draw; null when they draw nothing.
+   */
+  picture(cut: CutPicture | null): Promise<Mark>;
   /**
    * A vector part, drawn: its layers' marks (outlines traced through a
    * `VectorTracer`, with their fills, strokes and shadows), each layer's
@@ -75,7 +85,7 @@ export async function writeVectorFile<Mark, File>(
         drawOnClear(jobs, under.bitmap, work, 1),
       );
       try {
-        return await writer.picture(drawn);
+        return await writer.picture(cutPictureOf(drawn));
       } finally {
         drawn.close();
       }
@@ -83,7 +93,7 @@ export async function writeVectorFile<Mark, File>(
     // Under an opaque fill over everything, no picture shows.
     const marks: Mark[] = plan.covered
       ? []
-      : [await writer.base(base.bitmap, photo.sourceType)];
+      : [await writer.base(basePicture(base.bitmap, photo.sourceType), image)];
     for (const part of plan.parts) {
       if (part.type === 'picture') {
         marks.push(await picture(part.start, part.end));

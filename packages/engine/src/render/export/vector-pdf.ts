@@ -1,8 +1,6 @@
 import { PdfVectors, pdfRgb, pdfWrites } from '../../pdf/vectors';
-import { cutToDrawn } from '../drawn';
 import { deflateOnFiles as deflate } from '../files';
 import type { PhotoState } from '../state';
-import { basePicture } from './base-picture';
 import { type PdfX, pdfImage, rgbaPlanes } from './pdf-file';
 import { type VectorWriter, writeVectorFile } from './vector-file';
 
@@ -56,9 +54,7 @@ const hex = (value: number) => value.toString(16).padStart(2, '0');
 function pdfWriter(pdfx?: PdfX, ppi?: number): VectorWriter<string> {
   const vectors = new PdfVectors(pdfx, ppi);
   return {
-    async base(bitmap, sourceType) {
-      const image = { width: bitmap.width, height: bitmap.height };
-      const base = basePicture(bitmap, sourceType);
+    async base(base, image) {
       if (base.type === 'color') {
         const [r, g, b, a] = base.rgba;
         const rgb = pdfRgb(`#${hex(r)}${hex(g)}${hex(b)}`) ?? '0 0 0';
@@ -74,12 +70,9 @@ function pdfWriter(pdfx?: PdfX, ppi?: number): VectorWriter<string> {
         : await losslessImage(vectors, base.data);
       return vectors.picture(id, { x: 0, y: 0, ...image });
     },
-    async picture(bitmap) {
-      const cut = cutToDrawn(bitmap);
+    async picture(cut) {
       if (!cut) return '';
-      const { box } = cut;
-      const data = cut.context.getImageData(0, 0, box.width, box.height);
-      return vectors.picture(await losslessImage(vectors, data), box);
+      return vectors.picture(await losslessImage(vectors, cut.data()), cut.box);
     },
     vectors: (part, image) => vectors.part(part, image),
     writes: pdfWrites,

@@ -5,8 +5,9 @@ import {
   DITHER_START,
 } from '../../codecs/dither';
 import type { FloatPicture } from '../../codecs/float-picture';
+import { rowBands } from '../../core/picture-tiles';
 import type { Rect } from '../../core/types';
-import { createCanvas } from '../canvas';
+import { canvasOfLevels } from '../canvas';
 import { areaPixels, fitSide } from '../copy-sizes';
 import { scaledPicture, thumbnailPicture } from './copies';
 import { BUFFER, MAP_READ } from './flags';
@@ -15,6 +16,7 @@ import {
   floatsOf,
   type Picture,
   type PictureBox,
+  READ_BAND_BYTES,
 } from './picture';
 
 /*
@@ -117,60 +119,75 @@ const wholeOf = (picture: Picture): PictureBox => ({
  * The picture's straight RGBA in `box` (all of it by default) as 8-bit
  * levels, dithered at each pixel's place in the picture: what an 8-bit
  * file or a canvas takes. The bytes `dither8` gives the same floats.
+ * Dithered and read a band of rows at a time (at most `READ_BAND_BYTES`
+ * and what one storage buffer may hold), so no buffer holds a large
+ * picture whole; a band's bytes are those it has in the whole, the
+ * threshold being the pixel's place in the picture.
  */
 export async function ditheredLevelsOf(
   device: GPUDevice,
   picture: Picture,
   box: PictureBox = wholeOf(picture),
 ): Promise<Uint8ClampedArray<ArrayBuffer>> {
-  const size = box.width * box.height * 4;
-  const storage = device.createBuffer({
-    size,
-    usage: BUFFER.STORAGE | BUFFER.COPY_SRC,
-  });
-  const read = device.createBuffer({
-    size,
-    usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
-  });
-  const uniform = device.createBuffer({
-    size: 16,
-    usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
-  });
-  device.queue.writeBuffer(
-    uniform,
-    0,
-    new Uint32Array([box.x, box.y, box.width, box.height]),
+  const out = new Uint8ClampedArray(box.width * box.height * 4);
+  const rowBytes = box.width * 4;
+  const most = Math.min(
+    READ_BAND_BYTES,
+    device.limits.maxBufferSize,
+    device.limits.maxStorageBufferBindingSize,
   );
   const pipeline = pipelineOf(device);
-  const encoder = device.createCommandEncoder({ label: 'dither' });
-  const pass = encoder.beginComputePass();
-  pass.setPipeline(pipeline);
-  pass.setBindGroup(
-    0,
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: picture.texture.createView() },
-        { binding: 1, resource: { buffer: storage } },
-        { binding: 2, resource: { buffer: uniform } },
-      ],
-    }),
-  );
-  pass.dispatchWorkgroups(
-    Math.ceil(box.width / 16),
-    Math.ceil(box.height / 16),
-  );
-  pass.end();
-  encoder.copyBufferToBuffer(storage, 0, read, 0, size);
-  device.queue.submit([encoder.finish()]);
-  try {
-    await read.mapAsync(MAP_READ);
-    return new Uint8ClampedArray(read.getMappedRange().slice(0));
-  } finally {
-    read.destroy();
-    storage.destroy();
-    uniform.destroy();
+  const view = picture.texture.createView();
+  for (const band of rowBands(box.height, rowBytes, most)) {
+    const size = rowBytes * band.rows;
+    const storage = device.createBuffer({
+      size,
+      usage: BUFFER.STORAGE | BUFFER.COPY_SRC,
+    });
+    const read = device.createBuffer({
+      size,
+      usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
+    });
+    const uniform = device.createBuffer({
+      size: 16,
+      usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+    });
+    device.queue.writeBuffer(
+      uniform,
+      0,
+      new Uint32Array([box.x, box.y + band.y, box.width, band.rows]),
+    );
+    const encoder = device.createCommandEncoder({ label: 'dither' });
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: view },
+          { binding: 1, resource: { buffer: storage } },
+          { binding: 2, resource: { buffer: uniform } },
+        ],
+      }),
+    );
+    pass.dispatchWorkgroups(
+      Math.ceil(box.width / 16),
+      Math.ceil(band.rows / 16),
+    );
+    pass.end();
+    encoder.copyBufferToBuffer(storage, 0, read, 0, size);
+    device.queue.submit([encoder.finish()]);
+    try {
+      await read.mapAsync(MAP_READ);
+      out.set(new Uint8Array(read.getMappedRange()), band.y * rowBytes);
+    } finally {
+      read.destroy();
+      storage.destroy();
+      uniform.destroy();
+    }
   }
+  return out;
 }
 
 /** The picture dithered to 8 bits as a bitmap (straight alpha): what a canvas encoder draws. */
@@ -242,15 +259,27 @@ export async function thumbnailFileOf(
 ): Promise<Blob> {
   const thumbnail = thumbnailPicture(device, picture, matte);
   try {
-    const { width, height } = thumbnail;
-    const [canvas, context] = createCanvas(width, height);
-    context.putImageData(
-      new ImageData(await ditheredLevelsOf(device, thumbnail), width, height),
-      0,
-      0,
-    );
+    const { canvas } = await ditheredCanvasOf(device, thumbnail);
     return await canvas.convertToBlob({ type: 'image/png' });
   } finally {
     closePicture(device, thumbnail);
   }
+}
+
+/**
+ * `box` of the picture (all of it by default) dithered to 8 bits
+ * (`ditheredLevelsOf`), as levels and on a canvas of its own: what the
+ * browser's encoders take, and a vector file's pictures.
+ */
+export async function ditheredCanvasOf(
+  device: GPUDevice,
+  picture: Picture,
+  box: PictureBox = wholeOf(picture),
+): Promise<{ canvas: OffscreenCanvas; data: ImageData }> {
+  const data = new ImageData(
+    await ditheredLevelsOf(device, picture, box),
+    box.width,
+    box.height,
+  );
+  return { canvas: canvasOfLevels(data), data };
 }

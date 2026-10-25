@@ -13,6 +13,7 @@ import {
   pixelFileOfBytes,
   pixelFileOfFloats,
   readPixelFile,
+  readPixelFileBands,
   writePixelFile,
 } from '../../src/render/files';
 import { fileWorkerCount } from '../../src/render/worker-pool';
@@ -134,6 +135,63 @@ describe('the file workers', () => {
       ]);
       expect(sameBits(back.data, data)).toBe(true);
       expect(sameBits((await readFloatTiff(file)).data, data)).toBe(true);
+    }
+  });
+
+  it('write the same file from bands that come later (read off the GPU), one asked for at a time', async () => {
+    const [width, height] = [300, 700];
+    const data = awkward(width * height * 4);
+    const alone = await writeFloatTiff({ width, height, data, samples: 4 });
+    const sync = bandsOf(data, width, 4);
+    let waiting = 0;
+    let most = 0;
+    const later = await writePixelFile(
+      { width, height, samples: 4 },
+      async (top, rows) => {
+        waiting++;
+        most = Math.max(most, waiting);
+        await new Promise((done) => setTimeout(done, 1));
+        waiting--;
+        return sync(top, rows);
+      },
+    );
+    expect(await sameBytes(later, alone)).toBe(true);
+    expect(most).toBe(1);
+  });
+
+  it('fail when a band that comes later does, leaving no question unheard', async () => {
+    await expect(
+      writePixelFile({ width: 10, height: 600, samples: 4 }, async (top) => {
+        if (top > 0) throw new Error('The GPU went away.');
+        return new Float32Array(10 * 256 * 4);
+      }),
+    ).rejects.toThrow(/GPU went away/);
+  });
+
+  it('hand each band read on as it comes, the shape first, every bit', async () => {
+    for (const samples of [4, 1] as FloatSamples[]) {
+      const [width, height] = [257, 900];
+      const data = awkward(width * height * samples);
+      const file = await writePixelFile(
+        { width, height, samples },
+        bandsOf(data, width, samples),
+      );
+      const rowsSeen: number[] = [];
+      const back = await readPixelFileBands(file, (shape) => {
+        expect(shape).toEqual({ width, height, samples });
+        const into = new Float32Array(width * height * samples);
+        return [
+          into,
+          (floats, top, rows) => {
+            expect(floats.length).toBe(width * rows * samples);
+            rowsSeen.push(rows);
+            into.set(floats, top * width * samples);
+          },
+        ];
+      });
+      expect(rowsSeen.reduce((a, b) => a + b, 0)).toBe(height);
+      expect(rowsSeen.length).toBeGreaterThan(1);
+      expect(sameBits(back, data)).toBe(true);
     }
   });
 

@@ -1,6 +1,7 @@
 import { underOf } from './bake';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
+import { levelsOf, type Picture } from './gpu/picture';
 import { drawOnClear } from './pipeline';
 import type { PixelBytes, TraceJob } from './protocol';
 import type { PhotoState, Work } from './state';
@@ -42,4 +43,19 @@ export async function tracePicture(
   } finally {
     if (base.owned) base.node.bitmap.close();
   }
+}
+
+/**
+ * `tracePicture`'s bytes from the GPU engine's picture (what shows, or
+ * the layer drawn alone): rounded to the nearest level and cut to 0–1
+ * (`levelsOf`), never dithered, as dither's noise would be colors the
+ * trace keeps as paths of their own. Read a band of rows at a time.
+ * `picture` is left to the caller.
+ */
+export async function traceBytesOfPicture(
+  device: GPUDevice,
+  picture: Picture,
+): Promise<PixelBytes> {
+  const { width, height } = picture;
+  return { width, height, data: await levelsOf(device, picture) };
 }

@@ -58,6 +58,13 @@ export function scaledCopy(
   return canvas.transferToImageBitmap();
 }
 
+/** Straight RGBA levels on a canvas of their own (what the browser's encoders take). */
+export function canvasOfLevels(image: ImageData): OffscreenCanvas {
+  const [canvas, context] = createCanvas(image.width, image.height);
+  context.putImageData(image, 0, 0);
+  return canvas;
+}
+
 export function toBitmap(raster: Raster): ImageBitmap {
   return raster instanceof ImageBitmap
     ? raster

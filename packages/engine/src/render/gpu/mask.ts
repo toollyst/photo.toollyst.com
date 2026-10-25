@@ -14,6 +14,7 @@ import {
   closePicture,
   floatsOf,
   type Picture,
+  type PictureBox,
   pictureOfBitmap,
 } from './picture';
 import { stretchedPicture } from './resample';
@@ -268,18 +269,45 @@ export async function maskAlphaOf(
   device: GPUDevice,
   mask: Picture,
 ): Promise<Float32Array> {
-  const { width, height } = mask;
-  const area = new Float32Array(width * height);
-  const box = await drawnBoxOf(device, mask);
-  if (!box) return area;
-  const floats = await floatsOf(device, mask, box);
-  for (let y = 0; y < box.height; y++) {
-    for (let x = 0; x < box.width; x++) {
-      area[(y + box.y) * width + x + box.x] =
-        floats[(y * box.width + x) * 4 + 3] * 255;
+  const whole = { x: 0, y: 0, width: mask.width, height: mask.height };
+  const area = await maskAlphaIn(
+    device,
+    mask,
+    whole,
+    await drawnBoxOf(device, mask),
+  );
+  for (let i = 0; i < area.length; i++) area[i] *= 255;
+  return area;
+}
+
+/**
+ * A mask's alpha in `box` as it holds it (0–1, every bit), one float a
+ * pixel: read off the GPU only where `drawn` (its drawn box,
+ * `drawnBoxOf`) meets the box, 0 elsewhere. A band of a mask's file
+ * (`bake.ts`'s `areaFileOfMask`), or all of it.
+ */
+export async function maskAlphaIn(
+  device: GPUDevice,
+  mask: Picture,
+  box: PictureBox,
+  drawn: PictureBox | null,
+): Promise<Float32Array> {
+  const out = new Float32Array(box.width * box.height);
+  if (!drawn) return out;
+  const left = Math.max(box.x, drawn.x);
+  const top = Math.max(box.y, drawn.y);
+  const right = Math.min(box.x + box.width, drawn.x + drawn.width);
+  const bottom = Math.min(box.y + box.height, drawn.y + drawn.height);
+  if (right <= left || bottom <= top) return out;
+  const part = { x: left, y: top, width: right - left, height: bottom - top };
+  const floats = await floatsOf(device, mask, part);
+  for (let y = 0; y < part.height; y++) {
+    const row = (y + top - box.y) * box.width + left - box.x;
+    for (let x = 0; x < part.width; x++) {
+      out[row + x] = floats[(y * part.width + x) * 4 + 3];
     }
   }
-  return area;
+  return out;
 }
 
 /**

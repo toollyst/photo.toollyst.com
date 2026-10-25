@@ -64,6 +64,7 @@ import {
   GEOMETRY_GIVEN,
   GEOMETRY_PICTURES,
 } from './bench-exact-geometry';
+import { parityBake, parityEncode } from './bench-files';
 import { exactMerges, parityMerge } from './bench-merge';
 import { exactModels, MODEL_GIVEN, parityModels } from './bench-models';
 import {
@@ -1679,6 +1680,8 @@ const PARTS: Record<
   empty: parityEmpty,
   frame: parityFrame,
   readout: parityReadout,
+  encode: parityEncode,
+  bake: parityBake,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */

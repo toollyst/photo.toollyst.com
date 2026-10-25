@@ -1,10 +1,13 @@
 import type { Size } from '../core/types';
 import { createCanvas } from './canvas';
+import { drawnBoxOf } from './gpu/bounds';
+import type { Picture } from './gpu/picture';
+import { ditheredCanvasOf } from './gpu/readout';
 
 /*
  * Pixels cut to where something is drawn on them: baked layers and a vector
- * file's see-through pictures. `cutToDrawn` and `cropToDrawn` are worker
- * only; `drawnBox` is plain arithmetic on RGBA bytes.
+ * file's see-through pictures. `cutToDrawn` and the cut pictures are
+ * worker only; `drawnBox` and `grownBox` are plain arithmetic.
  */
 
 /** A box in pixels of the picture it was cut from. */
@@ -47,19 +50,71 @@ export function drawnBox(
     }
   }
   if (right < 0) return null;
-  const [x, w] = atLeast(
-    left,
-    right - left + 1,
-    Math.ceil(width * least),
-    width,
+  return grownBox(
+    { x: left, y: top, width: right - left + 1, height: bottom - top + 1 },
+    { width, height },
+    least,
   );
-  const [y, h] = atLeast(
-    top,
-    bottom - top + 1,
-    Math.ceil(height * least),
-    height,
+}
+
+/**
+ * `box` grown to at least `least` (a share of each side, 0–1) of the
+ * `frame` it lies in, around itself, staying inside the frame: the
+ * smallest cut `drawnBox` makes, also round a box found on the GPU
+ * (`gpu/bounds.ts`'s `drawnBoxOf`).
+ */
+export function grownBox(box: DrawnBox, frame: Size, least: number): DrawnBox {
+  const [x, width] = atLeast(
+    box.x,
+    box.width,
+    Math.ceil(frame.width * least),
+    frame.width,
   );
-  return { x, y, width: w, height: h };
+  const [y, height] = atLeast(
+    box.y,
+    box.height,
+    Math.ceil(frame.height * least),
+    frame.height,
+  );
+  return { x, y, width, height };
+}
+
+/**
+ * A see-through picture cut to where it draws, in 8 bits, as a vector
+ * file places it: on a canvas of its own (an SVG's PNG), its levels (a
+ * PDF's planes), and its box in the picture.
+ */
+export type CutPicture = {
+  canvas: OffscreenCanvas;
+  data(): ImageData;
+  box: DrawnBox;
+};
+
+/** `cutToDrawn` as a vector file places it; null when nothing is drawn. */
+export function cutPictureOf(bitmap: ImageBitmap): CutPicture | null {
+  const cut = cutToDrawn(bitmap);
+  if (!cut) return null;
+  const { canvas, context, box } = cut;
+  return {
+    canvas,
+    data: () => context.getImageData(0, 0, box.width, box.height),
+    box,
+  };
+}
+
+/**
+ * `cutPictureOf` for the GPU engine's picture: the box found on the GPU
+ * (alpha above 0, `drawnBoxOf`), only that box read back, dithered to 8
+ * bits. `picture` is left to the caller.
+ */
+export async function cutPictureOfPicture(
+  device: GPUDevice,
+  picture: Picture,
+): Promise<CutPicture | null> {
+  const box = await drawnBoxOf(device, picture);
+  if (!box) return null;
+  const { canvas, data } = await ditheredCanvasOf(device, picture, box);
+  return { canvas, data: () => data, box };
 }
 
 /**
@@ -78,18 +133,4 @@ export function cutToDrawn(bitmap: ImageBitmap, least = 0) {
   cutContext.drawImage(canvas, -box.x, -box.y);
   const frame: Size = { width, height };
   return { canvas: cut, context: cutContext, box, frame };
-}
-
-/** `cutToDrawn` as a PNG (an SVG's see-through pictures). */
-export async function cropToDrawn(
-  bitmap: ImageBitmap,
-  least = 0,
-): Promise<{ png: Blob; box: DrawnBox; frame: Size } | null> {
-  const cut = cutToDrawn(bitmap, least);
-  if (!cut) return null;
-  return {
-    png: await cut.canvas.convertToBlob({ type: 'image/png' }),
-    box: cut.box,
-    frame: cut.frame,
-  };
 }
