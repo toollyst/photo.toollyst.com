@@ -11,12 +11,13 @@ import {
 import { fitScale, scaledCopy } from './canvas';
 import { colorsOfFile, floatsOfColors } from './files';
 import { gpuDevice } from './gpu/device';
-import { pictureOfBitmap } from './gpu/picture';
+import { copyOfPicture, pictureOfBitmap } from './gpu/picture';
 import { ditheredCanvasOf, thumbnailFileOf } from './gpu/readout';
 import { fitsOnGpu, pictureOfColors } from './opened';
+import { shownPixels } from './pipeline';
 import type { SourceInfo } from './protocol';
 import { type PhotoState, photos, tick } from './state';
-import { pictureOf, type Surface, surfaceOf } from './surface';
+import { onDevice, pictureOf, type Surface, surfaceOf } from './surface';
 
 /*
  * Worker only. Each photo's file: decoded onto the GPU when it opens (at
@@ -35,8 +36,25 @@ function bitmapOfFloats(picture: FloatPicture): Promise<ImageBitmap> {
   });
 }
 
+/** Another photo's last result, copied as the engine has it; null when that photo is gone. */
+async function resultOf(from: string): Promise<Surface | null> {
+  const other = photos.get(from);
+  if (!other) return null;
+  // After its run in progress: its latest result.
+  await other.queue;
+  const shown = await shownPixels(from);
+  if (!shown) return null;
+  const device = await gpuDevice();
+  onDevice(shown, device);
+  return reading([shown], async () =>
+    surfaceOf(device, copyOfPicture(device, pictureOf(shown))),
+  );
+}
+
 async function decode(photo: PhotoState): Promise<Surface> {
   const device = await gpuDevice();
+  const result = photo.from ? await resultOf(photo.from) : null;
+  if (result) return result;
   const colors = await colorsOfFile(photo.blob);
   if (colors && fitsOnGpu(colors)) {
     return surfaceOf(device, pictureOfColors(device, colors));
@@ -99,13 +117,16 @@ export function openPhoto(
   photoId: string,
   blob: Blob,
   bits?: number,
+  from?: string,
 ): Promise<SourceInfo> {
   const previous = photos.get(photoId);
   if (previous) drop(previous);
+  const own = bits ?? (from ? photos.get(from)?.sourceBits : undefined);
   const photo: PhotoState = {
     blob,
     sourceType: blob.type,
-    ...(bits && bits > 8 ? { sourceBits: bits } : {}),
+    ...(own && own > 8 ? { sourceBits: own } : {}),
+    ...(from ? { from } : {}),
     source: null,
     decoding: null,
     size: null,

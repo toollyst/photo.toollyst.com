@@ -55,6 +55,13 @@ export type PhotoState = {
   sourceType: string;
   /** Bits a sample of the file the photo came from, when more than 8: what an output's Auto depth writes. */
   sourceBits?: number;
+  /**
+   * Another photo whose last result is this one's source, as the engine
+   * has it (floats, past white and outside sRGB): a file made from a
+   * finished picture (Export, a smaller copy). `blob` is that result's
+   * file, decoded when the other photo is gone.
+   */
+  from?: string;
   /** Set when the file was scaled down to fit this device. */
   original?: Size;
   /** The decoded source; `null` until decoded or once let go. */

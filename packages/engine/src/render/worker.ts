@@ -152,7 +152,7 @@ scope.onmessage = ({ data }) => {
       gpuDevice().catch(() => undefined);
       break;
     case 'open': {
-      const info = openPhoto(data.photoId, data.blob, data.bits);
+      const info = openPhoto(data.photoId, data.blob, data.bits, data.from);
       info.then(scheduleSweep, () => undefined);
       if (data.id !== undefined) void reply(data.id, () => info);
       break;

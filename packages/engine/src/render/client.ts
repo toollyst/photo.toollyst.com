@@ -589,17 +589,26 @@ export const renderEngine = {
    * it once, off the main thread, and resolves with its size and thumbnail.
    * Opening the same file again resolves with the same info. `bits`: a
    * sample of the file the photo came from (`Photo.sourceBits`), what an
-   * output's Auto depth writes.
+   * output's Auto depth writes. `from`: another open photo whose last
+   * result is the source as the engine has it, in floats (`source` that
+   * result's file): the layers that make a file from a finished picture
+   * (Export, a smaller copy) lose nothing its file cut; its bits too.
    */
-  open(photoId: string, source: Blob, bits?: number): Promise<SourceInfo> {
+  open(
+    photoId: string,
+    source: Blob,
+    bits?: number,
+    from?: string,
+  ): Promise<SourceInfo> {
     const known = sources.get(photoId);
-    if (known?.blob === source) return known.info;
+    if (known?.blob === source && !from) return known.info;
     const info = ask<SourceInfo>((id) => ({
       type: 'open',
       id,
       photoId,
       blob: source,
       ...(bits && bits > 8 ? { bits } : {}),
+      ...(from ? { from } : {}),
     }));
     const entry = { blob: source, info };
     sources.set(photoId, entry);

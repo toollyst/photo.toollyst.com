@@ -28,10 +28,11 @@ async function report<T = OutputReport | null>(
   source: Blob,
   jobs: StepJob[],
   read?: (id: string) => Promise<T>,
+  from?: string,
 ): Promise<T> {
   const id = `render:${key}`;
   let output: OutputReport | null = null;
-  void renderEngine.open(id, source);
+  void renderEngine.open(id, source, undefined, from);
   try {
     await renderEngine.run(id, jobs, {
       onStep: () => {},
@@ -56,9 +57,10 @@ function queued<T>(
   source: Blob,
   jobs: () => StepJob[],
   take: (made: OutputReport | null) => T,
+  from?: string,
 ): Promise<T> {
   const result = queue.then(async () =>
-    take(await report(key, source, jobs())),
+    take(await report(key, source, jobs(), undefined, from)),
   );
   queue = result.catch(() => {});
   return result;
@@ -85,18 +87,23 @@ function jobsOfSteps(key: string, steps: LayerRun[]): StepJob[] {
 /**
  * Runs layers on an image outside any open photo, e.g. a smaller copy for
  * Export, and returns the saved file. Renders wait their turn. `key` names the
- * run in the worker and must be unique while it runs.
+ * run in the worker and must be unique while it runs. `from`: the open
+ * photo whose result `source` is, which the layers then run on as the
+ * engine has it (floats: nothing its file cut, past white or outside
+ * sRGB), with its bits.
  */
 export const renderSteps = (
   key: string,
   source: Blob,
   steps: LayerRun[],
+  from?: string,
 ): Promise<Blob> =>
   queued(
     key,
     source,
     () => jobsOfSteps(key, steps),
     (made) => fileOf(made, source),
+    from,
   );
 
 /** One file of a render cut in pieces: an artboard's is named. */
@@ -142,12 +149,14 @@ export const renderStepsFiles = (
   key: string,
   source: Blob,
   steps: LayerRun[],
+  from?: string,
 ): Promise<RenderedFile[]> =>
   queued(
     key,
     source,
     () => jobsOfSteps(key, steps),
     (made) => filesOf(made, source),
+    from,
   );
 
 /**

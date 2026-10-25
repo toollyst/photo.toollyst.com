@@ -190,7 +190,14 @@ async function filesOf(
         values: { boards: exportedBoards(boards, output, size) },
       });
     }
-    const made = await renderStepsFiles(`export:${runs}`, output.blob, steps);
+    // On the photo's finished picture as the engine has it: nothing its
+    // file cut (a wide color space's colors, past white) is lost.
+    const made = await renderStepsFiles(
+      `export:${runs}`,
+      output.blob,
+      steps,
+      photoId,
+    );
     for (const [k, file] of made.entries()) {
       const blob = await withResolution(
         await withInfo(
