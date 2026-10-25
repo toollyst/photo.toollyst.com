@@ -4,6 +4,11 @@ import { describe, expect, it } from 'vitest';
 
 import { chunkBytes, pngChunks } from '../../src/codecs/apng';
 import { densityOf, withDensity } from '../../src/codecs/density';
+import {
+  decodeTiffFloat,
+  encodeDeepTiff,
+  encodeTiff,
+} from '../../src/codecs/tiff';
 
 /** A 1 × 1 PNG, made here. */
 function png(): Uint8Array<ArrayBuffer> {
@@ -75,6 +80,35 @@ describe('resolution in a file', () => {
     const added = withDensity(bare, 'image/jpeg', 240);
     expect(densityOf(added)).toBe(240);
     expect([...added.subarray(20)]).toEqual([...bare.subarray(2)]);
+  });
+
+  it('sets a TIFF’s resolution in place, at 8, 16 and 32 bits, its pixels as they were', async () => {
+    const data = new Float32Array(5 * 3 * 4).map((_, i) => (i % 7) / 6);
+    const picture = { width: 5, height: 3, data };
+    const files: Uint8Array<ArrayBuffer>[] = [
+      encodeTiff(
+        {
+          width: 5,
+          height: 3,
+          data: Uint8ClampedArray.from(data, (v) => v * 255),
+        },
+        72,
+      ) as Uint8Array<ArrayBuffer>,
+      (await encodeDeepTiff(picture, { bits: 16 })) as Uint8Array<ArrayBuffer>,
+      (await encodeDeepTiff(picture, { bits: 32 })) as Uint8Array<ArrayBuffer>,
+    ];
+    for (const file of files) {
+      expect(densityOf(file)).toBe(72);
+      const set = withDensity(file, 'image/tiff', 300);
+      expect(set.length).toBe(file.length);
+      expect(densityOf(set)).toBe(300);
+      expect(densityOf(withDensity(file, 'image/tiff', 241.5))).toBe(241.5);
+      // Only the resolution's numbers differ; the samples read the same.
+      expect((await decodeTiffFloat(set)).data).toEqual(
+        (await decodeTiffFloat(file)).data,
+      );
+      expect(densityOf(file)).toBe(72);
+    }
   });
 
   it('leaves other files and no resolution as they are', () => {
