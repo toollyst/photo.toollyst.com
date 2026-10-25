@@ -64,7 +64,7 @@ fn pixel(color: vec4f) -> vec4f {
  * too (`fromWorkingSpace`, RT-123); the press's tables then hold it to
  * their own domain, as a CMM does.
  */
-const PROOF = PROGRAM_PASS;
+const PROOF: PixelPass = { ...PROGRAM_PASS, name: 'proof' };
 
 /**
  * The gamut warning: each pixel's own distance (ΔE) from what prints,
