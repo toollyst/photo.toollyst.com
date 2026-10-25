@@ -83,6 +83,23 @@ export type PhotoAction = {
   commands: ActionCommand[];
 };
 
+/** An action in short, to list it: its commands' labels, never their values. */
+export type ActionSummary = {
+  id: string;
+  name: string;
+  commands: Pick<ActionCommand, 'label' | 'on' | 'pixels'>[];
+};
+
+export const actionSummary = (action: PhotoAction): ActionSummary => ({
+  id: action.id,
+  name: action.name,
+  commands: action.commands.map(({ label, on, pixels }) => ({
+    label,
+    on,
+    ...(pixels ? { pixels } : {}),
+  })),
+});
+
 const same = (a: unknown, b: unknown) =>
   stableStringify(a ?? null) === stableStringify(b ?? null);
 

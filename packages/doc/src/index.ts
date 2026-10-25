@@ -21,6 +21,8 @@ export { autoAlignFlow, autoBlendFlow } from './auto-align';
 
 export {
   type ActionCommand,
+  type ActionSummary,
+  actionSummary,
   changeActionCommand,
   type LayerTarget,
   type PhotoAction,
