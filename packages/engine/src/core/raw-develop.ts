@@ -1,4 +1,4 @@
-import { byteOfLinear } from './color-space';
+import { byteOfLinear, toSrgbSigned } from './color-space';
 
 /*
  * A camera RAW's linear pixels (16-bit RGB, the camera's white balance and
@@ -83,33 +83,60 @@ export const highlightKnee = (highlights = 0) => {
 };
 
 /**
- * The RAW's pixels as RGBA bytes, `size` big (the RAW's own by default;
- * smaller, each pixel the mean of the RAW's under it, for a preview).
+ * How a RAW `width` × `height` is developed at `size`, worked out once for
+ * all its pixels: what the CPU (`developRaw`, `developRawFloats`) and the
+ * GPU (`layers/raw/gpu.ts`) both read. `gain` gives the RAW's `rawGain`,
+ * asked for only with `auto` on.
  */
-export function developRaw(
-  raw: RawPixels,
+export function rawDevelopPlan(
+  raw: { width: number; height: number },
   {
     exposure = 0,
     auto = true,
     temperature = 0,
     tint = 0,
     highlights = 0,
-  }: RawDevelop = {},
-  size: { width: number; height: number } = raw,
-): Uint8ClampedArray<ArrayBuffer> {
-  const gain = ((auto ? rawGain(raw) : 1) * 2 ** exposure) / 65535;
-  const [wr, wg, wb] = whiteBalanceGains(temperature, tint);
-  const knee = highlightKnee(highlights);
-  const { data, width: w, height: h } = raw;
+  }: RawDevelop,
+  size: { width: number; height: number },
+  gain: () => number,
+) {
   const width = Math.max(1, Math.round(size.width));
   const height = Math.max(1, Math.round(size.height));
-  const out = new Uint8ClampedArray(width * height * 4);
   // A preview reads up to 2 × 2 of the RAW's pixels for each of its own.
-  const sx = w / width;
-  const sy = h / height;
+  const sx = raw.width / width;
+  const sy = raw.height / height;
   const across = sx >= 2 ? 2 : 1;
   const down = sy >= 2 ? 2 : 1;
-  const per = gain / (across * down);
+  const [wr, wg, wb] = whiteBalanceGains(temperature, tint);
+  return {
+    width,
+    height,
+    sx,
+    sy,
+    across,
+    down,
+    /** What the sum of the RAW's values under a pixel is multiplied by: linear light. */
+    per: ((auto ? gain() : 1) * 2 ** exposure) / 65535 / (across * down),
+    wr,
+    wg,
+    wb,
+    knee: highlightKnee(highlights),
+  };
+}
+
+/** Develops into a new RGBA array, each channel's linear light through `encode`. */
+function developInto<T extends Uint8ClampedArray | Float32Array>(
+  raw: RawPixels,
+  settings: RawDevelop,
+  size: { width: number; height: number },
+  make: (length: number) => T,
+  encode: (linear: number) => number,
+  opaque: number,
+): T {
+  const { width, height, sx, sy, across, down, per, wr, wg, wb, knee } =
+    rawDevelopPlan(raw, settings, size, () => rawGain(raw));
+  const { data, width: w, height: h } = raw;
+  const out = make(width * height * 4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       let r = 0;
@@ -136,14 +163,52 @@ export function developRaw(
         b *= scale;
       }
       const p = (y * width + x) * 4;
-      out[p] = byteOfLinear(r);
-      out[p + 1] = byteOfLinear(g);
-      out[p + 2] = byteOfLinear(b);
-      out[p + 3] = 255;
+      out[p] = encode(r);
+      out[p + 1] = encode(g);
+      out[p + 2] = encode(b);
+      out[p + 3] = opaque;
     }
   }
   return out;
 }
+
+/**
+ * The RAW's pixels as RGBA bytes, `size` big (the RAW's own by default;
+ * smaller, each pixel the mean of the RAW's under it, for a preview).
+ */
+export const developRaw = (
+  raw: RawPixels,
+  settings: RawDevelop = {},
+  size: { width: number; height: number } = raw,
+): Uint8ClampedArray<ArrayBuffer> =>
+  developInto(
+    raw,
+    settings,
+    size,
+    (length) => new Uint8ClampedArray(length),
+    byteOfLinear,
+    255,
+  );
+
+/**
+ * The same develop with nothing rounded: straight RGBA floats, sRGB
+ * encoded as the GPU engine's pictures are (`Picture`), so every one of
+ * the camera's 65536 levels stays apart (bytes merge the shadows'
+ * thousands into a few).
+ */
+export const developRawFloats = (
+  raw: RawPixels,
+  settings: RawDevelop = {},
+  size: { width: number; height: number } = raw,
+): Float32Array<ArrayBuffer> =>
+  developInto(
+    raw,
+    settings,
+    size,
+    (length) => new Float32Array(length),
+    toSrgbSigned,
+    1,
+  );
 
 /** The start of a file of a RAW's linear pixels. */
 const MAGIC = 'TRAW';

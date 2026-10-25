@@ -8,6 +8,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { totalmem } from 'node:os';
 import { basename, extname } from 'node:path';
 
+import { OPENABLE_TYPES } from '@photo/platform';
 import type { OpenedFile } from '@photo/platform-desktop';
 import { app, dialog, type WebContents } from 'electron';
 
@@ -19,52 +20,10 @@ import { listen } from './ipc';
 /** A project file: a photo with its layers, as File › Save writes it. */
 export const PROJECT_EXTENSION = '.toollyst';
 
-/** What the editor opens: photos (camera RAW too), projects, SVG drawings, Photoshop files, PDFs and Illustrator files (as layers) and .cube color looks. */
+/** What the editor opens (the platform's one list, RT-164), and its projects. */
 const TYPES: Record<string, string> = {
   [PROJECT_EXTENSION]: 'application/vnd.toollyst.project+zip',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-  '.avif': 'image/avif',
-  '.heic': 'image/heic',
-  '.heif': 'image/heif',
-  '.tif': 'image/tiff',
-  '.tiff': 'image/tiff',
-  '.exr': 'image/x-exr',
-  '.3fr': 'image/x-raw',
-  '.arw': 'image/x-raw',
-  '.cr2': 'image/x-raw',
-  '.cr3': 'image/x-raw',
-  '.crw': 'image/x-raw',
-  '.dcr': 'image/x-raw',
-  '.dng': 'image/x-adobe-dng',
-  '.erf': 'image/x-raw',
-  '.fff': 'image/x-raw',
-  '.iiq': 'image/x-raw',
-  '.kdc': 'image/x-raw',
-  '.mef': 'image/x-raw',
-  '.mos': 'image/x-raw',
-  '.mrw': 'image/x-raw',
-  '.nef': 'image/x-raw',
-  '.nrw': 'image/x-raw',
-  '.orf': 'image/x-raw',
-  '.pef': 'image/x-raw',
-  '.raf': 'image/x-raw',
-  '.raw': 'image/x-raw',
-  '.rw2': 'image/x-raw',
-  '.rwl': 'image/x-raw',
-  '.sr2': 'image/x-raw',
-  '.srf': 'image/x-raw',
-  '.srw': 'image/x-raw',
-  '.x3f': 'image/x-raw',
-  '.svg': 'image/svg+xml',
-  '.psd': 'image/vnd.adobe.photoshop',
-  '.psb': 'image/vnd.adobe.photoshop',
-  '.pdf': 'application/pdf',
-  '.ai': 'application/illustrator',
-  '.cube': '',
+  ...OPENABLE_TYPES,
 };
 
 export const OPENABLE = Object.keys(TYPES).map((ext) => ext.slice(1));
@@ -193,7 +152,7 @@ export function startOpenFiles({
         title: 'Open photos',
         properties: ['openFile', 'multiSelections'],
         filters: [
-          { name: 'Photos, drawings and color looks', extensions: OPENABLE },
+          { name: 'Photos and files the editor opens', extensions: OPENABLE },
         ],
       });
       if (!canceled) open(filePaths);

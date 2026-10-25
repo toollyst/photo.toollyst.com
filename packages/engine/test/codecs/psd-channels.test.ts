@@ -6,6 +6,7 @@ import {
   readPsdPlanes,
   withPsdChannels,
 } from '../../src/codecs/psd-channels';
+import { toLinear } from '../../src/core/color-space';
 
 const W = 5;
 const H = 3;
@@ -35,11 +36,27 @@ function psd({
   layers = 0,
   extra = [] as Uint8Array[],
   depth = 8,
+  floats = undefined as Map<Uint8Array, number[]> | undefined,
 } = {}) {
   const planes = [RED, GREEN, BLUE, ...extra];
   const rows = planes.flatMap((p) =>
     Array.from({ length: H }, (_, y) => {
       const row = p.subarray(y * W, (y + 1) * W);
+      if (depth === 32) {
+        // Floats, big-endian: colors in linear light, as Photoshop keeps
+        // them at 32 bits; the other channels as they are.
+        const out = new Uint8Array(W * 4);
+        const view = new DataView(out.buffer);
+        const color = planes.indexOf(p) < 3;
+        row.forEach((v, x) => {
+          view.setFloat32(
+            x * 4,
+            floats?.get(p)?.[y * W + x] ??
+              (color ? toLinear(v / 255) : v / 255),
+          );
+        });
+        return out;
+      }
       return depth === 16
         ? Uint8Array.from([...row].flatMap((v) => [v, 0]))
         : row;
@@ -140,6 +157,35 @@ describe('a Photoshop file’s channels', () => {
     );
     expect(more?.alphas.map((a) => a.name)).toEqual(['Alpha 1', 'B']);
     expect([...(more?.alphas[1].data ?? [])]).toEqual([...mask]);
+  });
+
+  it('reads 32 bits: alpha channels and transparency as they are, colors from linear light', () => {
+    for (const rle of [false, true]) {
+      const clear = plane(() => 64);
+      const read = readPsdPlanes(
+        psd({ rle, layers: -1, extra: [clear, soft, mask], depth: 32 }),
+      );
+      expect(read?.color.map((p) => [...p])).toEqual(
+        [RED, GREEN, BLUE].map((p) => [...p]),
+      );
+      expect([...(read?.transparency ?? [])]).toEqual([...clear]);
+      expect(read?.alphas.map((a) => a.name)).toEqual(['Alpha 1', 'Alpha 2']);
+      expect([...(read?.alphas[0].data ?? [])]).toEqual([...soft]);
+      expect([...(read?.alphas[1].data ?? [])]).toEqual([...mask]);
+    }
+    // Past 0–1 a selection is all or nothing; between, the nearest level.
+    const odd = plane(() => 0);
+    const values = [1.5, -0.2, 0.5, 0.25, 1 / 510, Number.NaN];
+    const read = readPsdPlanes(
+      psd({
+        extra: [odd],
+        depth: 32,
+        floats: new Map([[odd, values]]),
+      }),
+    );
+    expect([...(read?.alphas[0].data ?? [])].slice(0, values.length)).toEqual([
+      255, 0, 128, 64, 1, 0,
+    ]);
   });
 
   it('turns away what is not a Photoshop file or not its size', () => {

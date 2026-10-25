@@ -130,7 +130,7 @@ export type Computed = {
 /** The renderer of a layer kind on the GPU, or why there is none. */
 function rendererOf(kind: string): GpuRenderer<PropSchema> | null {
   if (kind === 'board') return null;
-  const render = gpuRenderers[kind as Exclude<LayerKind, 'raw' | 'board'>];
+  const render = gpuRenderers[kind as Exclude<LayerKind, 'board'>];
   if (render) return render as unknown as GpuRenderer<PropSchema>;
   const why = NOT_ON_GPU_YET[kind as keyof typeof NOT_ON_GPU_YET];
   throw new Error(

@@ -5,6 +5,7 @@ import { normalizeProps } from '../schema';
 import { benchProps, canvasStep, gpuContext, gpuLayer } from './bench';
 import { DRAWING_CASES } from './bench-drawing';
 import { benchLayerSources } from './bench-exact-copies';
+import { PERFORMANCE_GATES } from './bench-performance';
 import {
   bytesOf,
   farthest,
@@ -32,6 +33,7 @@ import { NO_SETTINGS } from './state';
  * - G8: losing the GPU device on purpose (`lose-device`), the GPU engine
  *   computing the same again on a new one (`device-loss`), and which
  *   adapter the engine runs on (`adapter`).
+ * - G5: both engines' times (`performance-…`, `bench-performance.ts`).
  */
 
 type Props = Record<string, unknown>;
@@ -330,9 +332,8 @@ export type PipelineParity = { max?: number; half?: number; error?: string };
 /**
  * The real step (`computeStep`) against `gpuLayer`, for every layer with a
  * GPU renderer (or `kinds`), as they show: on the bench's picture at
- * `width` × `height` and as a preview (half, scale 0.5). Until P7 the step
- * is the 8-bit engine's, so it is a level or so off; once WP2 wires the
- * pipeline to the GPU, the two are the same.
+ * `width` × `height` and as a preview (half, scale 0.5). The step is the
+ * pipeline's on the GPU (P7), so the two are the same.
  */
 async function pipelineParity({
   kinds,
@@ -443,6 +444,7 @@ const GATES: Record<string, (input: never) => Promise<unknown>> = {
   'lose-device': loseDevice,
   'device-loss': deviceLoss,
   adapter,
+  ...PERFORMANCE_GATES,
 };
 
 /** Runs a release gate's hook by name (`GATES`) with its input. */

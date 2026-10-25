@@ -650,6 +650,13 @@ describe('pairings', () => {
     expect(createPairings(storage).list()).toEqual([]);
   });
 
+  test('keep a name whole, however long (was cut at 60 by the app)', () => {
+    const storage = memoryStorage();
+    const name = `Claude Code on ${'a long machine name '.repeat(10)}`.trim();
+    const { pairing } = createPairings(storage).add(name, 'ask');
+    expect(createPairings(storage).get(pairing.id)?.name).toBe(name);
+  });
+
   test('a damaged file pairs nothing', () => {
     const storage = memoryStorage();
     storage.text = '{not json';

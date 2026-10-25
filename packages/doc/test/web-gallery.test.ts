@@ -108,13 +108,13 @@ describe('a web gallery', () => {
   it('keeps settings in range', () => {
     const settings = normalizeWebGallerySettings({
       columns: 0,
-      thumb: 5,
+      thumb: 0,
       background: 'red',
       grid: 'round',
     });
     expect(settings).toMatchObject({
       columns: 1,
-      thumb: 64,
+      thumb: 1,
       background: DEFAULT_WEB_GALLERY.background,
       grid: 'square',
     });

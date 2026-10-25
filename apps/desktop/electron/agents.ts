@@ -227,10 +227,8 @@ export function startAgents({
   handle(CHANNELS.agents.endpoint, () => endpoint);
   handle(CHANNELS.agents.list, () => list());
   handle(CHANNELS.agents.pair, (_, name: string, mode: AgentMode) => {
-    const { pairing, token } = pairings.add(
-      String(name).slice(0, 60),
-      modeOf(mode),
-    );
+    // The name whole (was cut at 60): the pairings keep it as given.
+    const { pairing, token } = pairings.add(String(name), modeOf(mode));
     changed();
     return {
       agent: {

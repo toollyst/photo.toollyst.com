@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { toSrgb } from '../../src/core/color-space';
 import {
   developRaw,
+  developRawFloats,
   highlightKnee,
   packRawPixels,
   rawGain,
@@ -123,5 +125,66 @@ describe('developing a RAW', () => {
     expect(
       unpackRawPixels(packRawPixels(scene).buffer.slice(0, 20)),
     ).toBeNull();
+  });
+});
+
+describe('developing a RAW in floats', () => {
+  /** A RAW of a 16-bit ramp, `steps` values from `from`, one a pixel. */
+  const ramp = (from: number, steps: number) => ({
+    width: steps,
+    height: 1,
+    data: Uint16Array.from({ length: steps * 3 }, (_, i) =>
+      Math.min(65535, from + Math.floor(i / 3)),
+    ),
+  });
+
+  it('gives what the bytes give, before their rounding', () => {
+    const scene = raw([
+      [0.01, 0.02, 0.03],
+      [0.25, 0.2, 0.1],
+      [0.4, 0.2, 0.05],
+      [0.9, 0.95, 1],
+    ]);
+    for (const settings of [
+      {},
+      { exposure: 1.5, temperature: 40, tint: -20, highlights: -60 },
+      { auto: false, exposure: -1, highlights: 80 },
+    ]) {
+      const bytes = developRaw(scene, settings);
+      const floats = developRawFloats(scene, settings);
+      expect(floats).toBeInstanceOf(Float32Array);
+      expect(floats).toHaveLength(bytes.length);
+      for (let i = 0; i < bytes.length; i++) {
+        // The bytes' table is finer than half a level.
+        expect(Math.abs(floats[i] * 255 - bytes[i])).toBeLessThan(0.51);
+      }
+    }
+  });
+
+  it('keeps every one of the camera’s levels the bytes merge', () => {
+    // 2048 levels of the shadows: a few bytes, all of them apart in floats.
+    const scene = ramp(1000, 2048);
+    const bytes = developRaw(scene, { auto: false });
+    const floats = developRawFloats(scene, { auto: false });
+    const byteLevels = new Set<number>();
+    for (let x = 0; x < 2048; x++) {
+      byteLevels.add(bytes[x * 4]);
+      if (x) expect(floats[x * 4]).toBeGreaterThan(floats[(x - 1) * 4]);
+      // sRGB encoded, as the GPU engine's pictures are, opaque.
+      expect(floats[x * 4]).toBeCloseTo(toSrgb((1000 + x) / 65535), 6);
+      expect(floats[x * 4 + 3]).toBe(1);
+    }
+    expect(byteLevels.size).toBeLessThan(40);
+  });
+
+  it('develops smaller for a preview as the bytes do', () => {
+    const scene = ramp(0, 64);
+    const size = { width: 16, height: 1 };
+    const bytes = developRaw(scene, { auto: false, exposure: 5 }, size);
+    const floats = developRawFloats(scene, { auto: false, exposure: 5 }, size);
+    expect(floats).toHaveLength(16 * 4);
+    for (let i = 0; i < bytes.length; i++) {
+      expect(Math.abs(floats[i] * 255 - bytes[i])).toBeLessThan(0.51);
+    }
   });
 });

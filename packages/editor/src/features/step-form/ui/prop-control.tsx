@@ -10,6 +10,7 @@ import {
   gradientStops,
   type Line,
   type Lut,
+  MIN_PLACEMENT,
   type NumberProp,
   type PathData,
   type Placement,
@@ -241,11 +242,14 @@ function RectControl({
   );
 }
 
+// A box any size and anywhere, as Photoshop keeps a layer past the canvas
+// (RT-139; were ±100% and 1–400%), turned to 0.01° as its field shows.
+const ANY = Number.POSITIVE_INFINITY;
 const PLACEMENT_KEYS = [
-  ['x', 'X', msg('{name} left'), -100, 100, '%'],
-  ['y', 'Y', msg('{name} top'), -100, 100, '%'],
-  ['width', 'W', msg('{name} width'), 1, 400, '%'],
-  ['height', 'H', msg('{name} height'), 1, 400, '%'],
+  ['x', 'X', msg('{name} left'), -ANY, ANY, '%'],
+  ['y', 'Y', msg('{name} top'), -ANY, ANY, '%'],
+  ['width', 'W', msg('{name} width'), MIN_PLACEMENT * 100, ANY, '%'],
+  ['height', 'H', msg('{name} height'), MIN_PLACEMENT * 100, ANY, '%'],
   ['rotation', '∠', msg('{name} rotation'), -180, 180, '°'],
 ] as const;
 
@@ -278,7 +282,7 @@ function TransformControl({
                 value={
                   percent
                     ? Math.round(value[key] * 1000) / 10
-                    : Math.round(value[key] * 10) / 10
+                    : Math.round(value[key] * 100) / 100
                 }
                 min={min}
                 max={max}

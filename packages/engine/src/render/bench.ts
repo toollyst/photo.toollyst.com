@@ -95,6 +95,7 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
+import { holdRawAssets, RAW_GIVEN, RAW_PICTURES } from './bench-raw';
 import { exactRetouches, parityRetouch } from './bench-retouch';
 import { blendOver } from './blend';
 import { blurCanvas } from './blur';
@@ -145,6 +146,7 @@ export function benchProps(kind: string): Record<string, unknown> {
   // The worker holds the bench's assets as it holds the editor's.
   setAsset(BENCH_LUT.id, BENCH_LUT.blob);
   holdDrawingAssets(kind);
+  holdRawAssets(kind);
   const spec = getLayerSpec(kind);
   if (!spec) throw new Error(`Unknown layer "${kind}".`);
   const props: Record<string, unknown> = {};
@@ -196,10 +198,11 @@ const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
   ...DRAWING_GIVEN,
   ...MODEL_GIVEN,
   ...COPIES_GIVEN,
+  ...RAW_GIVEN,
 };
 
 /** Waits for drawing queued on `bitmap` by reading one of its pixels. */
-function settled(bitmap: ImageBitmap) {
+export function settled(bitmap: ImageBitmap) {
   const [, context] = createCanvas(1, 1);
   context.drawImage(bitmap, 0, 0, 1, 1, 0, 0, 1, 1);
   context.getImageData(0, 0, 1, 1);
@@ -997,6 +1000,7 @@ async function exactLayers(
       const pictures = {
         ...EXACT_PICTURES,
         ...GEOMETRY_PICTURES,
+        ...RAW_PICTURES,
         ...DRAWING_PICTURES,
       };
       for (const [kind, entry] of Object.entries(pictures)) {

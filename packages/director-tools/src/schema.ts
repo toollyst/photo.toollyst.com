@@ -109,6 +109,13 @@ const unit = (min: number, max: number, what: string) =>
     .min(min)
     .max(max);
 
+/** A side of a layer's box: any size, as a layer past the canvas (RT-139; was 4). */
+const boxSide = (what: string) =>
+  z
+    .number()
+    .describe(`${what}, in parts of the image: ${MIN_PLACEMENT} or more.`)
+    .min(MIN_PLACEMENT);
+
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
 /** Letters and digits only, lower case: `g:Inter` → `ginter`. */
@@ -169,8 +176,10 @@ function effectField(field: EffectField): z.ZodType {
       .optional()
       .describe(about);
   }
-  const least = z.number().min(field.min);
-  // No most (Infinity): as many as asked.
+  // No least or most (±Infinity): as far as asked that way.
+  const least = Number.isFinite(field.min)
+    ? z.number().min(field.min)
+    : z.number();
   const number = Number.isFinite(field.max) ? least.max(field.max) : least;
   return (field.whole ? number.int() : number).optional().describe(about);
 }
@@ -324,12 +333,10 @@ export const CharacterStyleInput = {
     .describe('Tracking, % of its size.'),
   baselineShift: z
     .number()
-    .min(-100)
-    .max(100)
     .optional()
-    .describe('Raised, % of its size.'),
-  horizontalScale: z.number().min(10).max(400).optional().describe('%.'),
-  verticalScale: z.number().min(10).max(400).optional().describe('%.'),
+    .describe('Raised, % of its size; below 0 lowered.'),
+  horizontalScale: z.number().min(0.01).optional().describe('%.'),
+  verticalScale: z.number().min(0.01).optional().describe('%.'),
   uppercase: z.boolean().optional().describe('All caps.'),
   smallCaps: z
     .enum(['off', 'small', 'all-small'])
@@ -837,17 +844,23 @@ export function propInput(spec: PropSpec): z.ZodType | null {
   switch (spec.type) {
     case 'number': {
       const unit = spec.unit ? ` ${spec.unit}` : '';
-      // No most (Infinity): from its least on, as far as asked.
-      return Number.isFinite(spec.max)
-        ? z
-            .number()
-            .min(spec.min)
-            .max(spec.max)
-            .describe(describe(spec, `${spec.min} to ${spec.max}${unit}.`))
-        : z
-            .number()
-            .min(spec.min)
-            .describe(describe(spec, `${spec.min}${unit} or more.`));
+      const low = Number.isFinite(spec.min);
+      const high = Number.isFinite(spec.max);
+      // No least or most (±Infinity): as far as asked that way.
+      const number = z.number();
+      const least = low ? number.min(spec.min) : number;
+      return (high ? least.max(spec.max) : least).describe(
+        describe(
+          spec,
+          low && high
+            ? `${spec.min} to ${spec.max}${unit}.`
+            : low
+              ? `${spec.min}${unit} or more.`
+              : high
+                ? `${spec.max}${unit} or less.`
+                : `Any number${unit ? `, in${unit}` : ''}.`,
+        ),
+      );
     }
     case 'boolean':
       return z.boolean().describe(describe(spec));
@@ -923,8 +936,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .object({
           x: z.number().describe('Left edge, in image widths.'),
           y: z.number().describe('Top edge, in image heights.'),
-          width: unit(MIN_PLACEMENT, 4, 'Width'),
-          height: unit(MIN_PLACEMENT, 4, 'Height'),
+          width: boxSide('Width'),
+          height: boxSide('Height'),
           rotation: z
             .number()
             .min(-180)
@@ -1451,8 +1464,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
           z.object({
             x: z.number().describe('Left, 0–1 of the image width.'),
             y: z.number().describe('Top, 0–1 of the image height.'),
-            width: unit(MIN_PLACEMENT, 4, 'Width'),
-            height: unit(MIN_PLACEMENT, 4, 'Height'),
+            width: boxSide('Width'),
+            height: boxSide('Height'),
             rotation: z.number().min(-180).max(180).describe('Degrees.'),
           }),
         )
