@@ -1,4 +1,5 @@
 import type { LayerRenderer } from '../define';
+import { splitOf } from './settings';
 import type { split } from './spec';
 
 export const renderSplit: LayerRenderer<typeof split.props> = (
@@ -6,9 +7,6 @@ export const renderSplit: LayerRenderer<typeof split.props> = (
   props,
   context,
 ) => {
-  context.split = {
-    columns: Math.round(props.columns),
-    rows: Math.round(props.rows),
-  };
+  context.split = splitOf(props);
   return input;
 };

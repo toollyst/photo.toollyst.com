@@ -344,8 +344,42 @@ export function fillMeshTriangles(
   width: number,
   height: number,
 ): Uint8ClampedArray<ArrayBuffer> {
+  return fillMeshInto(
+    triangles,
+    width,
+    height,
+    new Uint8ClampedArray(width * height * 4),
+    255,
+  );
+}
+
+/**
+ * The same, in straight RGBA floats 0–1, unrounded: what the GPU engine
+ * fills its mesh with.
+ */
+export function fillMeshFloats(
+  triangles: MeshTriangles,
+  width: number,
+  height: number,
+): Float32Array<ArrayBuffer> {
+  return fillMeshInto(
+    triangles,
+    width,
+    height,
+    new Float32Array(width * height * 4),
+    1,
+  );
+}
+
+/** The triangles filled into `out`, each value `unit` at full (255 for bytes, 1 for floats). */
+function fillMeshInto<T extends Uint8ClampedArray | Float32Array>(
+  triangles: MeshTriangles,
+  width: number,
+  height: number,
+  out: T,
+  unit: number,
+): T {
   const { positions, colors, indices } = triangles;
-  const out = new Uint8ClampedArray(width * height * 4);
   const covered = new Uint8Array(width * height);
   for (let t = 0; t < indices.length; t += 3) {
     const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]];
@@ -381,9 +415,9 @@ export function fillMeshTriangles(
             colors[a * 4 + k] * wa +
             colors[b * 4 + k] * wb +
             colors[c * 4 + k] * wc;
-          out[at + k] = alpha > 0 ? (premultiplied / alpha) * 255 : 0;
+          out[at + k] = alpha > 0 ? (premultiplied / alpha) * unit : 0;
         }
-        out[at + 3] = alpha * 255;
+        out[at + 3] = alpha * unit;
         covered[p] = 1;
       }
     }
