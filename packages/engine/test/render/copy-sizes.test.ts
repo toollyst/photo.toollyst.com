@@ -79,6 +79,20 @@ describe('a copy fit to a side', () => {
     });
   });
 
+  it('reads a size whose sides are getters, as an ImageBitmap’s are', () => {
+    // An ImageBitmap's width and height live on its prototype: a spread of it has neither.
+    class Bitmap {
+      get width() {
+        return 640;
+      }
+      get height() {
+        return 480;
+      }
+    }
+    expect(fitSide(new Bitmap(), 0)).toEqual({ width: 640, height: 480 });
+    expect(fitSide(new Bitmap(), 2048)).toEqual({ width: 640, height: 480 });
+  });
+
   it('shrinks the long side to it', () => {
     expect(fitSide({ width: 640, height: 480 }, 320)).toEqual({
       width: 320,
