@@ -88,6 +88,68 @@ describe('stylize', () => {
   });
 });
 
+describe('stylize on floats', () => {
+  /** Colored and varied, half see-through at the right: what every channel and alpha go through. */
+  function varied() {
+    const data = new Uint8ClampedArray(SIZE * SIZE * 4);
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        const v = ((x * 37 + y * 101) % 211) + (x < SIZE / 2 ? 0 : 40);
+        data.set(
+          [v, 255 - v, (x * y) % 256, x < SIZE - 3 ? 255 : 128],
+          (y * SIZE + x) * 4,
+        );
+      }
+    }
+    return { data, width: SIZE, height: SIZE };
+  }
+  const floats = (p: { data: Uint8ClampedArray }) => ({
+    ...varied(),
+    data: Float32Array.from(p.data),
+  });
+
+  it('gives the bytes, unrounded, on whole levels (one store)', () => {
+    const p = varied();
+    const f = floats(p);
+    const cases: [string, ArrayLike<number>, Float32Array][] = [
+      ['edges', findEdges(p), findEdges(f)],
+      ['oil', oilPaint(p, 3), oilPaint(f, 3)],
+      ['diffuse', diffuse(p, 'darken', 2), diffuse(f, 'darken', 2)],
+    ];
+    for (const [name, bytes, out] of cases) {
+      expect(out, name).toBeInstanceOf(Float32Array);
+      expect(Uint8ClampedArray.from(out), name).toEqual(bytes);
+    }
+    // Find Edges and Oil Paint work out values between levels.
+    expect(findEdges(f).some((v) => !Number.isInteger(v))).toBe(true);
+    expect(oilPaint(f, 3).some((v) => !Number.isInteger(v))).toBe(true);
+  });
+
+  it('ranks floats exactly: the bytes on whole levels, light past white kept', () => {
+    const p = varied();
+    for (const [radius, rank] of [
+      [1, 0.5],
+      [2, 0.5],
+      [2, 0.2],
+      [1, 1],
+    ]) {
+      expect(rankFilter(floats(p), radius, rank)).toEqual(
+        Float32Array.from(rankFilter(p, radius, rank)),
+      );
+    }
+    // Past white and between levels: the window's own values.
+    const bright = floats(p);
+    for (let i = 0; i < bright.data.length; i++) {
+      if (i % 4 !== 3) bright.data[i] = bright.data[i] * 2.5 - 40.25;
+    }
+    const out = rankFilter(bright, 1, 0.5);
+    const seen = new Set(bright.data);
+    expect(out.every((v) => seen.has(v))).toBe(true);
+    expect(Math.max(...out)).toBeGreaterThan(255);
+    expect(Math.min(...out)).toBeLessThan(0);
+  });
+});
+
 describe('more stylize', () => {
   it('diffuses an edge both ways, or only darker or lighter', () => {
     const edge = halves();

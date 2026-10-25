@@ -24,8 +24,10 @@ import {
 } from '../filters/colorize';
 import { sharpenPixels } from '../filters/detail';
 import { convolveInto, readKernel } from '../filters/displace';
+import { type GalleryEffect, galleryEffect } from '../filters/gallery';
 import { grainLevels } from '../filters/grain';
 import type { Planes } from '../filters/planes';
+import { gallerySettings } from '../layers/gallery/settings';
 import { gradientLayerField } from '../layers/gradient/field';
 import { noiseGradientOf } from '../layers/noise-gradient';
 import { areaGains, endShift, toneWidth } from '../layers/tone/curves';
@@ -299,6 +301,29 @@ const pixelate: Picture = (props, source, width, height) => {
     }
   }
   return out;
+};
+
+/**
+ * The Filter Gallery in floats: the effect on levels (0–255) as the GPU
+ * engine works it, the same function the 8-bit engine rounds at each
+ * stage (`galleryEffect`); Paper Cutout's median exact (the window put in
+ * order), where the GPU ranks by sixteenths of a level.
+ */
+export const exactGallery: Picture = (
+  props,
+  source,
+  width,
+  height,
+  _other,
+  scale,
+) => {
+  const levels = source.map((v) => v * 255);
+  const out = galleryEffect(
+    { data: levels, width, height },
+    props.effect as GalleryEffect,
+    gallerySettings(props as never, scale),
+  );
+  return out.map((v, i) => (i % 4 === 3 ? source[i] : v / 255));
 };
 
 /** Halftone: the canvas's own loop over the turned grid, each dot drawn soft over its last pixel. */
@@ -593,6 +618,19 @@ export const EXACT_PICTURES: Record<
   grain: {
     cases: [{}, { size: 1 }, { roughness: 60, color: true }],
     picture: grain,
+  },
+  // Watercolor (the bench's), Paper Cutout (the GPU's median passes),
+  // Dry Brush (a posterize after the oil paint: a rounded paint crosses a
+  // step), Glass (a displacement map) and Dark Strokes (a smear).
+  gallery: {
+    cases: [
+      {},
+      { effect: 'cutout' },
+      { effect: 'dry-brush' },
+      { effect: 'glass' },
+      { effect: 'dark-strokes' },
+    ],
+    picture: exactGallery,
   },
   // The bench's scale and offset turn everything far past white: a
   // sharpen, a 5 × 5 soften with an offset, an emboss past 0–1 both ways.

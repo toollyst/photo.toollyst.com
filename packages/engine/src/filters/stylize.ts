@@ -3,19 +3,23 @@
  * neighbours: emboss, find edges, solarize, oil paint (Kuwahara), diffuse,
  * wind, tiles, trace contour, high pass, median, dust & scratches, minimum
  * and maximum. Pure, on RGBA bytes
- * (`width` × `height`), returning new bytes; alpha is kept.
+ * (`width` × `height`), returning new bytes; alpha is kept. Find edges,
+ * oil paint, the rank filter and diffuse also take floats (levels, 0–255,
+ * `levels.ts`) and give floats, nothing rounded or clipped, for the
+ * Filter Gallery on the GPU engine.
  */
 
 import { boxBlur, boxMean } from '../core/box-blur';
 import { hash } from './hash';
+import { blankOf, copyOf, type LevelPicture, type Levels } from './levels';
 
-type Picture = { data: Uint8ClampedArray; width: number; height: number };
+type Picture = LevelPicture<Uint8ClampedArray>;
 
-const luma = (d: Uint8ClampedArray, i: number) =>
+const luma = (d: ArrayLike<number>, i: number) =>
   0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
 
-/** The byte index of (x, y), edges held. */
-const indexAt = (p: Picture, x: number, y: number) =>
+/** The index of (x, y)'s first value, edges held. */
+const indexAt = (p: LevelPicture, x: number, y: number) =>
   (Math.min(p.height - 1, Math.max(0, y)) * p.width +
     Math.min(p.width - 1, Math.max(0, x))) *
   4;
@@ -51,8 +55,8 @@ export function emboss(
 }
 
 /** Edges drawn dark on white, each channel's own (Sobel). */
-export function findEdges(p: Picture): Uint8ClampedArray {
-  const out = new Uint8ClampedArray(p.data.length);
+export function findEdges<T extends Levels>(p: LevelPicture<T>): T {
+  const out = blankOf(p.data);
   const d = p.data;
   for (let y = 0; y < p.height; y++) {
     for (let x = 0; x < p.width; x++) {
@@ -97,7 +101,10 @@ export function solarize(p: Picture): Uint8ClampedArray {
  * pixel takes the mean of whichever of the four boxes it corners has the
  * least variance, so flat parts flatten and edges stay sharp.
  */
-export function oilPaint(p: Picture, radius: number): Uint8ClampedArray {
+export function oilPaint<T extends Levels>(
+  p: LevelPicture<T>,
+  radius: number,
+): T {
   const { width, height } = p;
   const r = Math.max(1, Math.round(radius));
   const count = width * height;
@@ -121,7 +128,7 @@ export function oilPaint(p: Picture, radius: number): Uint8ClampedArray {
   }
   boxMean(means, width, height, half, 4);
   boxMean(squares, width, height, half, 1);
-  const out = new Uint8ClampedArray(p.data.length);
+  const out = blankOf(p.data);
   const corners = [
     [-half, -half],
     [half, -half],
@@ -168,36 +175,58 @@ export function highPass(p: Picture, radius: number): Uint8ClampedArray {
 
 /**
  * Each channel's rank in the square `radius` round each pixel: `0.5` the
- * median, `0` the minimum, `1` the maximum. A running histogram per row.
+ * median, `0` the minimum, `1` the maximum. On bytes, a running histogram
+ * per row; on floats, the window's values put in order at each pixel
+ * (exact, and slow: the GPU engine ranks on the GPU, `render/gpu/rank.ts`,
+ * and floats here are for checks).
  */
-export function rankFilter(
-  p: Picture,
+export function rankFilter<T extends Levels>(
+  p: LevelPicture<T>,
   radius: number,
   rank: number,
-): Uint8ClampedArray {
+): T {
   const { width, height } = p;
   const r = Math.max(1, Math.round(radius));
-  const out = new Uint8ClampedArray(p.data.length);
+  const out = blankOf(p.data);
   const side = 2 * r + 1;
   const target = Math.min(side * side - 1, Math.floor(rank * side * side));
-  const histogram = new Uint32Array(256);
-  for (let c = 0; c < 3; c++) {
-    for (let y = 0; y < height; y++) {
-      histogram.fill(0);
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          histogram[p.data[indexAt(p, dx, y + dy) + c]]++;
+  if (p.data instanceof Float32Array) {
+    const window = new Float32Array(side * side);
+    for (let c = 0; c < 3; c++) {
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          let k = 0;
+          for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+              window[k++] = p.data[indexAt(p, x + dx, y + dy) + c];
+            }
+          }
+          window.sort();
+          out[(y * width + x) * 4 + c] = window[target];
         }
       }
-      for (let x = 0; x < width; x++) {
-        let seen = 0;
-        let v = 0;
-        while (v < 255 && seen + histogram[v] <= target) seen += histogram[v++];
-        out[(y * width + x) * 4 + c] = v;
-        if (x + 1 < width) {
-          for (let dy = -r; dy <= r; dy++) {
-            histogram[p.data[indexAt(p, x - r, y + dy) + c]]--;
-            histogram[p.data[indexAt(p, x + r + 1, y + dy) + c]]++;
+    }
+  } else {
+    const histogram = new Uint32Array(256);
+    for (let c = 0; c < 3; c++) {
+      for (let y = 0; y < height; y++) {
+        histogram.fill(0);
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            histogram[p.data[indexAt(p, dx, y + dy) + c]]++;
+          }
+        }
+        for (let x = 0; x < width; x++) {
+          let seen = 0;
+          let v = 0;
+          while (v < 255 && seen + histogram[v] <= target)
+            seen += histogram[v++];
+          out[(y * width + x) * 4 + c] = v;
+          if (x + 1 < width) {
+            for (let dy = -r; dy <= r; dy++) {
+              histogram[p.data[indexAt(p, x - r, y + dy) + c]]--;
+              histogram[p.data[indexAt(p, x + r + 1, y + dy) + c]]++;
+            }
           }
         }
       }
@@ -291,12 +320,12 @@ export type DiffuseMode = (typeof DIFFUSE_MODES)[number];
  * through frosted glass; `darken` takes only darker ones, `lighten` only
  * lighter ones.
  */
-export function diffuse(
-  p: Picture,
+export function diffuse<T extends Levels>(
+  p: LevelPicture<T>,
   mode: DiffuseMode,
   radius: number,
-): Uint8ClampedArray {
-  const out = Uint8ClampedArray.from(p.data);
+): T {
+  const out = copyOf(p.data);
   const r = Math.max(1, radius);
   for (let y = 0; y < p.height; y++) {
     for (let x = 0; x < p.width; x++) {

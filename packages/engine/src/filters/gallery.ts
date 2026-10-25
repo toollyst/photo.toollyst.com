@@ -2,6 +2,7 @@ import { boxBlur } from '../core/box-blur';
 import { motionBlur } from './blurs';
 import { displace } from './displace';
 import { hash } from './hash';
+import { blankOf, copyOf, type LevelPicture, type Levels } from './levels';
 import { cells, crystallize } from './pixelate';
 import { fromPlanes, toPlanes } from './planes';
 import { diffuse, findEdges, oilPaint, rankFilter } from './stylize';
@@ -13,14 +14,17 @@ import { diffuse, findEdges, oilPaint, rankFilter } from './stylize';
  * foreground color on the background color, as Photoshop's do. Sizes are
  * in pixels of the picture they work on (the caller scales them for a
  * smaller copy); randomness comes from a hash of the place, so a render
- * is the same every time. Pure, on RGBA bytes; alpha is kept.
+ * is the same every time. Pure, on RGBA levels (`levels.ts`); alpha is
+ * kept. The 8-bit engine gives bytes, rounded at each stage it stores;
+ * the GPU engine floats (0–255), the same math with nothing rounded and
+ * the picture's light kept past white and below black. What an effect
+ * works out from the light to weigh by (ink, a glow, a sheen, the edges'
+ * strength, a displacement map) reads it within 0–255, as bytes hold it,
+ * so light past white weighs as white; lifting toward white never brings
+ * light past it down, and light is never multiplied below black.
  */
 
-export type Picture = {
-  data: Uint8ClampedArray;
-  width: number;
-  height: number;
-};
+export type Picture<T extends Levels = Uint8ClampedArray> = LevelPicture<T>;
 type Rgb = readonly [number, number, number];
 
 export const GALLERY_EFFECTS = {
@@ -104,8 +108,14 @@ export type GallerySettings = {
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
+/** Light within 0–255, as an effect weighs by it (bytes always are). */
+const level = (v: number) => Math.min(255, Math.max(0, v));
+
+/** `v` lifted `t` (0–1) of the way to white; light past white stays. */
+const lifted = (v: number, t: number) => v + Math.max(0, 255 - v) * t;
+
 /** Each pixel's light, 0–255. */
-function lumaOf({ data, width, height }: Picture): Float32Array {
+function lumaOf({ data, width, height }: LevelPicture): Float32Array {
   const out = new Float32Array(width * height);
   for (let p = 0; p < out.length; p++) {
     out[p] =
@@ -177,22 +187,22 @@ function shade(
   return out;
 }
 
-/** Edges' strength, 0–1, as Find Edges sees them. */
-function edgesOf(p: Picture): Float32Array {
+/** Edges' strength, 0–1, as Find Edges sees them (each channel's line within 0–255). */
+function edgesOf(p: LevelPicture): Float32Array {
   const lines = findEdges(p);
   const out = new Float32Array(p.width * p.height);
   for (let q = 0; q < out.length; q++) {
     const light =
-      0.299 * lines[q * 4] +
-      0.587 * lines[q * 4 + 1] +
-      0.114 * lines[q * 4 + 2];
+      0.299 * level(lines[q * 4]) +
+      0.587 * level(lines[q * 4 + 1]) +
+      0.114 * level(lines[q * 4 + 2]);
     out[q] = 1 - light / 255;
   }
   return out;
 }
 
-function posterize(data: Uint8ClampedArray, levels: number): Uint8ClampedArray {
-  const out = Uint8ClampedArray.from(data);
+function posterize<T extends Levels>(data: T, levels: number): T {
+  const out = copyOf(data);
   const step = 255 / Math.max(1, levels - 1);
   for (let i = 0; i < out.length; i++) {
     if (i % 4 !== 3) out[i] = Math.round(out[i] / step) * step;
@@ -201,8 +211,12 @@ function posterize(data: Uint8ClampedArray, levels: number): Uint8ClampedArray {
 }
 
 /** Each pixel `ink` (0–1) of the way from the background to the foreground. */
-function twoTone(p: Picture, ink: Float32Array, s: GallerySettings) {
-  const out = Uint8ClampedArray.from(p.data);
+function twoTone<T extends Levels>(
+  p: LevelPicture<T>,
+  ink: Float32Array,
+  s: GallerySettings,
+) {
+  const out = copyOf(p.data);
   for (let q = 0; q < ink.length; q++) {
     const t = clamp01(ink[q]);
     for (let c = 0; c < 3; c++) {
@@ -213,18 +227,23 @@ function twoTone(p: Picture, ink: Float32Array, s: GallerySettings) {
   return out;
 }
 
-/** Each pixel's color times `by` (one factor a pixel). */
-function lit(p: Picture, by: Float32Array) {
-  const out = Uint8ClampedArray.from(p.data);
+/** Each pixel's color times `by` (one factor a pixel, none below 0). */
+function lit<T extends Levels>(p: LevelPicture<T>, by: Float32Array) {
+  const out = copyOf(p.data);
   for (let q = 0; q < by.length; q++) {
-    for (let c = 0; c < 3; c++) out[q * 4 + c] = p.data[q * 4 + c] * by[q];
+    const k = Math.max(0, by[q]);
+    for (let c = 0; c < 3; c++) out[q * 4 + c] = p.data[q * 4 + c] * k;
   }
   return out;
 }
 
 /** Smeared along `angle` by `length` pixels. */
-function smeared(p: Picture, angle: number, length: number) {
-  const out = Uint8ClampedArray.from(p.data);
+function smeared<T extends Levels>(
+  p: LevelPicture<T>,
+  angle: number,
+  length: number,
+) {
+  const out = copyOf(p.data);
   fromPlanes(
     motionBlur(toPlanes(p.data, p.width, p.height), angle, length),
     out,
@@ -232,7 +251,7 @@ function smeared(p: Picture, angle: number, length: number) {
   return out;
 }
 
-/** Noise drawn out into strokes along `angle`, 0–255. */
+/** Noise drawn out into strokes along `angle`, 0–255: a texture, made in bytes on both engines. */
 function strokes(
   width: number,
   height: number,
@@ -293,10 +312,17 @@ function textureHeight(
   return out;
 }
 
-/** Displaced by a height map's slopes, `amount` pixels at its steepest. */
-function displacedBy(p: Picture, heightMap: Float32Array, amount: number) {
+/**
+ * Displaced by a height map's slopes, `amount` pixels at its steepest: the
+ * map within 0–255, in bytes on the 8-bit engine, unrounded in floats.
+ */
+function displacedBy<T extends Levels>(
+  p: LevelPicture<T>,
+  heightMap: Float32Array,
+  amount: number,
+) {
   const { width, height } = p;
-  const map = new Uint8ClampedArray(width * height * 4);
+  const map = blankOf(p.data, width * height * 4);
   const at = (x: number, y: number) =>
     heightMap[
       Math.min(height - 1, Math.max(0, y)) * width +
@@ -305,8 +331,8 @@ function displacedBy(p: Picture, heightMap: Float32Array, amount: number) {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const q = (y * width + x) * 4;
-      map[q] = 128 + (at(x + 1, y) - at(x - 1, y)) * 2;
-      map[q + 1] = 128 + (at(x, y + 1) - at(x, y - 1)) * 2;
+      map[q] = level(128 + (at(x + 1, y) - at(x - 1, y)) * 2);
+      map[q + 1] = level(128 + (at(x, y + 1) - at(x, y - 1)) * 2);
       map[q + 3] = 255;
     }
   }
@@ -316,39 +342,44 @@ function displacedBy(p: Picture, heightMap: Float32Array, amount: number) {
 }
 
 /** The picture as the effect makes it; its alpha stays the picture's. */
-export function galleryEffect(
-  p: Picture,
+export function galleryEffect<T extends Levels>(
+  p: LevelPicture<T>,
   effect: GalleryEffect,
   s: GallerySettings,
-): Uint8ClampedArray {
+): T {
   const out = made(p, effect, s);
   for (let q = 3; q < out.length; q += 4) out[q] = p.data[q];
   return out;
 }
 
-function made(
-  p: Picture,
+/** Paper Cutout's median: in the square `radius` pixels round, posterized to `levels`. */
+export const cutoutOf = (s: GallerySettings) => ({
+  radius: Math.max(1, Math.max(1, s.size) / 2),
+  levels: 2 + Math.round(s.detail * 0.6),
+});
+
+function made<T extends Levels>(
+  p: LevelPicture<T>,
   effect: GalleryEffect,
   s: GallerySettings,
-): Uint8ClampedArray {
+): T {
   const { width, height } = p;
   const size = Math.max(1, s.size);
   const k = s.strength / 100;
   switch (effect) {
-    case 'cutout':
-      return posterize(
-        rankFilter(p, Math.max(1, size / 2), 0.5),
-        2 + Math.round(s.detail * 0.6),
-      );
+    case 'cutout': {
+      const { radius, levels } = cutoutOf(s);
+      return posterize(rankFilter(p, radius, 0.5), levels);
+    }
     case 'dry-brush':
       return posterize(oilPaint(p, size), 4 + Math.round(s.detail));
     case 'palette-knife':
       return posterize(oilPaint(p, size * 2), 6);
     case 'film-grain': {
       const light = lumaOf(p);
-      const out = Uint8ClampedArray.from(p.data);
+      const out = copyOf(p.data);
       for (let q = 0; q < light.length; q++) {
-        const l = light[q] / 255;
+        const l = level(light[q]) / 255;
         const grain =
           (hash(q % width, Math.floor(q / width), 31) - 0.5) *
           120 *
@@ -372,7 +403,8 @@ function made(
       const edges = edgesOf({ data: paint, width, height });
       const light = lumaOf({ data: paint, width, height });
       const by = edges.map(
-        (e, q) => (1 - clamp01(e * k * 3)) * (0.7 + 0.3 * (light[q] / 255)),
+        (e, q) =>
+          (1 - clamp01(e * k * 3)) * (0.7 + 0.3 * (level(light[q]) / 255)),
       );
       return lit({ data: paint, width, height }, by);
     }
@@ -384,12 +416,11 @@ function made(
         s.angle,
         6 + s.detail * 2,
       );
-      const out = Uint8ClampedArray.from(p.data);
+      const out = copyOf(p.data);
       for (let q = 0; q < relief.length; q++) {
         const sheen = clamp01((relief[q] - 1) * 4 * k);
         for (let c = 0; c < 3; c++) {
-          const v = p.data[q * 4 + c];
-          out[q * 4 + c] = v + (255 - v) * sheen;
+          out[q * 4 + c] = lifted(p.data[q * 4 + c], sheen);
         }
       }
       return out;
@@ -402,7 +433,7 @@ function made(
     }
     case 'neon-glow': {
       const glow = blurred(edgesOf(p), width, height, size);
-      const out = Uint8ClampedArray.from(p.data);
+      const out = copyOf(p.data);
       for (let q = 0; q < glow.length; q++) {
         const g = clamp01(glow[q] * k * 8);
         for (let c = 0; c < 3; c++) {
@@ -413,12 +444,11 @@ function made(
     }
     case 'accented-edges': {
       const edges = edgesOf(p);
-      const out = Uint8ClampedArray.from(p.data);
+      const out = copyOf(p.data);
       for (let q = 0; q < edges.length; q++) {
         const e = clamp01(edges[q] * (1 + s.detail));
         for (let c = 0; c < 3; c++) {
-          const v = p.data[q * 4 + c] * (1 - k * 0.4);
-          out[q * 4 + c] = v + (255 - v) * e;
+          out[q * 4 + c] = lifted(p.data[q * 4 + c] * (1 - k * 0.4), e);
         }
       }
       return out;
@@ -429,7 +459,7 @@ function made(
       const one = smeared(p, s.angle, length);
       const other = smeared(p, s.angle - 90, length);
       const light = lumaOf(p);
-      const out = Uint8ClampedArray.from(p.data);
+      const out = copyOf(p.data);
       const marks =
         effect === 'crosshatch'
           ? strokes(width, height, s.angle, length, 34)
@@ -455,12 +485,12 @@ function made(
     case 'spatter':
       return diffuse(p, 'normal', size);
     case 'sumi-e': {
-      const soft = Uint8ClampedArray.from(p.data);
+      const soft = copyOf(p.data);
       boxBlur(soft, width, height, size / 2);
       const light = lumaOf({ data: soft, width, height });
       const ink = edgesOf(p);
       const by = light.map(
-        (l, q) => (l / 255) ** (k * 1.5) * (1 - clamp01(ink[q] * 2)),
+        (l, q) => (level(l) / 255) ** (k * 1.5) * (1 - clamp01(ink[q] * 2)),
       );
       return lit({ data: soft, width, height }, by);
     }
@@ -486,7 +516,7 @@ function made(
         p,
         light.map(
           (l, q) =>
-            ((255 - l) / 255) * (0.4 + k) * (0.5 + marks[q] / 255) +
+            ((255 - level(l)) / 255) * (0.4 + k) * (0.5 + marks[q] / 255) +
             edges[q] * (s.detail / 5),
         ),
         s,
@@ -494,10 +524,12 @@ function made(
     }
     case 'chrome': {
       const light = blurred(lumaOf(p), width, height, size);
-      const out = Uint8ClampedArray.from(p.data);
+      const out = copyOf(p.data);
       for (let q = 0; q < light.length; q++) {
         const v =
-          128 + 127 * Math.cos((light[q] / 255) * Math.PI * (1 + s.detail / 3));
+          128 +
+          127 *
+            Math.cos((level(light[q]) / 255) * Math.PI * (1 + s.detail / 3));
         out[q * 4] = out[q * 4 + 1] = out[q * 4 + 2] = v;
       }
       return out;
@@ -508,7 +540,7 @@ function made(
       return twoTone(
         p,
         light.map((l, q) =>
-          ((255 - l) / 255) * (0.5 + k) > marks[q] / 255 ? 1 : 0,
+          ((255 - level(l)) / 255) * (0.5 + k) > marks[q] / 255 ? 1 : 0,
         ),
         s,
       );
@@ -530,7 +562,7 @@ function made(
           const dy = (y % cell) / cell - 0.5;
           pattern = Math.min(1, Math.hypot(dx, dy) * Math.SQRT2);
         }
-        const dark = clamp01((255 - l) / 255 + (k - 0.5) * 0.5);
+        const dark = clamp01((255 - level(l)) / 255 + (k - 0.5) * 0.5);
         return dark > pattern ? 1 : 0;
       });
       return twoTone(p, ink, s);
@@ -593,7 +625,7 @@ function made(
       );
     }
     case 'grain': {
-      const out = Uint8ClampedArray.from(p.data);
+      const out = copyOf(p.data);
       for (let q = 0; q < width * height; q++) {
         const x = q % width;
         const y = Math.floor(q / width);
@@ -633,7 +665,7 @@ function made(
       const glass = crystallize(p, cell);
       const { owner } = cells(width, height, cell);
       const border = Math.max(1, Math.round(s.detail / 2));
-      const out = Uint8ClampedArray.from(glass);
+      const out = copyOf(glass);
       for (let q = 0; q < owner.length; q++) {
         const x = q % width;
         const y = Math.floor(q / width);
@@ -668,7 +700,7 @@ function made(
         height,
         size,
       );
-      const out = Uint8ClampedArray.from(p.data);
+      const out = copyOf(p.data);
       for (let q = 0; q < glow.length; q++) {
         const g = (glow[q] / 255) * k;
         const grit =
@@ -687,10 +719,10 @@ function made(
       const edges = edgesOf(p);
       const hatch = strokes(width, height, s.angle, size * 3, 45);
       const paper = (s.detail / 10) * 255;
-      const out = Uint8ClampedArray.from(p.data);
+      const out = copyOf(p.data);
       for (let q = 0; q < light.length; q++) {
         const ink =
-          clamp01(edges[q] * 2 + (1 - light[q] / 255) * (0.5 + k)) *
+          clamp01(edges[q] * 2 + (1 - level(light[q]) / 255) * (0.5 + k)) *
           (0.35 + (0.65 * hatch[q]) / 255);
         for (let c = 0; c < 3; c++) {
           out[q * 4 + c] = paper + (p.data[q * 4 + c] - paper) * ink;
@@ -705,16 +737,17 @@ function made(
       // Dark brush edges and deep shadows, as wet plaster takes them.
       const by = edges.map(
         (e, q) =>
-          (1 - clamp01(e * k * 3)) * (0.75 + 0.5 * (light[q] / 255 - 0.5)),
+          (1 - clamp01(e * k * 3)) *
+          (0.75 + 0.5 * (level(light[q]) / 255 - 0.5)),
       );
       return lit({ data: paint, width, height }, by);
     }
     case 'paint-daubs': {
       const paint = oilPaint(p, size);
-      const soft = Uint8ClampedArray.from(paint);
+      const soft = copyOf(paint);
       boxBlur(soft, width, height, Math.max(1, size / 2));
       const sharp = (s.detail / 5) * k * 2;
-      const out = Uint8ClampedArray.from(paint);
+      const out = copyOf(paint);
       for (let i = 0; i < out.length; i++) {
         if (i % 4 !== 3) out[i] = paint[i] + (paint[i] - soft[i]) * sharp;
       }
@@ -735,13 +768,12 @@ function made(
       const drawn = smeared(p, s.angle, size * 2);
       const light = lumaOf({ data: drawn, width, height });
       const threshold = 255 - s.detail * 15;
-      const out = Uint8ClampedArray.from(drawn);
+      const out = copyOf(drawn);
       for (let q = 0; q < light.length; q++) {
         // The light parts brighten, as a smudge stick lifts them.
         const lift = clamp01((light[q] - threshold) / 40) * k;
         for (let c = 0; c < 3; c++) {
-          const v = drawn[q * 4 + c];
-          out[q * 4 + c] = v + (255 - v) * lift;
+          out[q * 4 + c] = lifted(drawn[q * 4 + c], lift);
         }
       }
       return out;
@@ -767,7 +799,7 @@ function made(
       const one = smeared(p, s.angle, length);
       const other = smeared(p, s.angle - 90, length);
       const light = lumaOf(p);
-      const out = Uint8ClampedArray.from(p.data);
+      const out = copyOf(p.data);
       for (let q = 0; q < light.length; q++) {
         // Dark parts in short dark strokes, light parts in long light ones.
         const dark = light[q] < 128;
@@ -775,7 +807,7 @@ function made(
           const i = q * 4 + c;
           out[i] = dark
             ? one[i] * (1 - k * 0.6)
-            : other[i] + (255 - other[i]) * k * (s.detail / 20);
+            : lifted(other[i], k * (s.detail / 20));
         }
       }
       return out;
@@ -794,7 +826,7 @@ function made(
       return twoTone(
         p,
         light.map((l, q) => {
-          const t = (l - 128) / 128;
+          const t = (level(l) - 128) / 128;
           return t < 0
             ? 0.5 - t * (0.5 + k) * (charcoal[q] / 255)
             : 0.5 - t * (0.5 + k) * (chalk[q] / 255);
@@ -809,7 +841,7 @@ function made(
         p,
         light.map(
           (l, q) =>
-            ((255 - l) / 255) *
+            ((255 - level(l)) / 255) *
             (0.5 + k) *
             (0.6 + 0.4 * (grain[q] / 255) + s.detail / 50),
         ),
@@ -845,12 +877,11 @@ function made(
       // Colors run down the paper's fibres and lighten.
       const run = smeared(p, 90, size * 2);
       const fibres = strokes(width, height, 90, size * 4, 50);
-      const out = Uint8ClampedArray.from(run);
+      const out = copyOf(run);
       for (let q = 0; q < fibres.length; q++) {
         const by = 0.88 + 0.12 * (fibres[q] / 255) + s.detail / 100;
         for (let c = 0; c < 3; c++) {
-          const v = run[q * 4 + c];
-          out[q * 4 + c] = (v + (255 - v) * 0.35 * k) * by;
+          out[q * 4 + c] = lifted(run[q * 4 + c], 0.35 * k) * by;
         }
       }
       return out;
@@ -858,13 +889,12 @@ function made(
     case 'glowing-edges': {
       // The edges glow in the picture's own colors on black.
       const glow = blurred(edgesOf(p), width, height, Math.max(0.5, size / 4));
-      const out = Uint8ClampedArray.from(p.data);
+      const out = copyOf(p.data);
       for (let q = 0; q < glow.length; q++) {
         // Soft changes (a gradient) stay dark; edges light up.
         const g = clamp01((glow[q] * 4 - 0.4) * (1 + s.detail / 2) * (0.5 + k));
         for (let c = 0; c < 3; c++) {
-          const v = p.data[q * 4 + c];
-          out[q * 4 + c] = (v + (255 - v) * 0.3) * g;
+          out[q * 4 + c] = lifted(p.data[q * 4 + c], 0.3) * g;
         }
       }
       return out;
@@ -881,8 +911,11 @@ function made(
 }
 
 /** Each square `tile` pixels across filled with its mean color. */
-function crystallizeSquares(p: Picture, tile: number): Uint8ClampedArray {
-  const out = Uint8ClampedArray.from(p.data);
+function crystallizeSquares<T extends Levels>(
+  p: LevelPicture<T>,
+  tile: number,
+): T {
+  const out = copyOf(p.data);
   const t = Math.max(1, Math.round(tile));
   for (let y0 = 0; y0 < p.height; y0 += t) {
     for (let x0 = 0; x0 < p.width; x0 += t) {

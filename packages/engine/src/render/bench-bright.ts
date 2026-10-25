@@ -23,6 +23,7 @@ import {
 } from '../layers/hue/color';
 import { SELECTIVE_INKS } from '../layers/selective-color/spec';
 import { endsColor } from '../layers/tone/curves';
+import { exactGallery } from './bench-exact';
 import { farthest, pictureOf } from './bench-pictures';
 import { gpuDevice } from './gpu/device';
 import {
@@ -35,8 +36,9 @@ import {
 import type { GpuContext } from './gpu/renderer';
 
 /*
- * Worker only. The tone and color layers on a picture past 0–1 (G2,
- * RT-138): light brighter than white, colors below black and past sRGB,
+ * Worker only. The tone and color layers, and the Filter Gallery, on a
+ * picture past 0–1 (G2, RT-138): light brighter than white, colors below
+ * black and past sRGB,
  * and HSL's ends exactly (most + least = 2). For each layer and a few of
  * its settings: how many values came out NaN or infinite (`… nonfinite`),
  * for a setting that brightens how far light past white came down
@@ -139,6 +141,18 @@ export const BRIGHT_CASES: Record<string, Case[]> = {
     { given: { exposure: -2, offset: 0.02, gamma: 1.3 }, keepsHue: true },
   ],
   filter: [{ given: { look: 'vintage' } }, { given: { look: 'noir' } }],
+  // Not a tone layer, but its effects work out the picture's light in
+  // floats too: one through the oil paint and its edges, one adding grain
+  // and glow, one lit by a texture, one displaced, and Paper Cutout's
+  // median on the GPU (its posterize turns a sixteenth of a level of the
+  // median's steps into a whole step, so it has no exact mirror).
+  gallery: [
+    { given: { effect: 'watercolor' } },
+    { given: { effect: 'film-grain' } },
+    { given: { effect: 'texturizer' } },
+    { given: { effect: 'ocean-ripple' } },
+    { given: { effect: 'cutout' } },
+  ],
   'gradient-map': [
     { given: { from: '#202060', to: '#f0c040' } },
     { given: { reverse: true } },
@@ -307,6 +321,26 @@ const MIRRORS: Record<
 };
 
 /**
+ * The CPU's float math for a layer that reads neighbouring pixels, on the
+ * whole picture `from`, where the engine has it: Filter Gallery effects
+ * (`exactGallery`) but Paper Cutout's.
+ */
+const PICTURE_MIRRORS: Record<
+  string,
+  (
+    props: Record<string, unknown>,
+    from: Float32Array,
+    width: number,
+    height: number,
+  ) => Float32Array | null
+> = {
+  gallery: (props, from, width, height) =>
+    props.effect === 'cutout'
+      ? null
+      : exactGallery(props, from, width, height, null, 1),
+};
+
+/**
  * The picture past 0–1: on the left the bench's photo stretched to −0.6–2.6
  * (light past white, shadows below black, its colors as they were); on the
  * right colors round the wheel, lightness from below black to past white
@@ -384,6 +418,16 @@ export async function parityBright(
         out[`${kind} ${n} nonfinite`] = nonfinite;
         if (entry.brightens) out[`${kind} ${n} darkened`] = darkened;
         if (entry.keepsHue) out[`${kind} ${n} flipped`] = flipped;
+        const whole = PICTURE_MIRRORS[kind]?.(
+          layers.props(kind, entry.given),
+          from,
+          width,
+          height,
+        );
+        if (whole) {
+          out[`exact bright ${kind} ${n}`] = farthest(floats, whole);
+          continue;
+        }
         const mirror = MIRRORS[kind]?.(layers.props(kind, entry.given), from);
         if (!mirror) continue;
         const exact = new Float32Array(from.length);
