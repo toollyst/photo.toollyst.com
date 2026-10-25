@@ -11,6 +11,7 @@ import { gpuCalibration } from './calibration/gpu';
 import { gpuCanvas } from './canvas/gpu';
 import { gpuCastShadow } from './cast-shadow/gpu';
 import { gpuChannelMixer } from './channel-mixer/gpu';
+import { gpuClone } from './clone/gpu';
 import { gpuClouds } from './clouds/gpu';
 import { gpuCollage } from './collage/gpu';
 import { gpuColorBalance } from './color-balance/gpu';
@@ -36,6 +37,7 @@ import { gpuGrain } from './grain/gpu';
 import { gpuHalftone } from './halftone/gpu';
 import { gpuHarmonize } from './harmonize/gpu';
 import { gpuHdrToning } from './hdr-toning/gpu';
+import { gpuHeal } from './heal/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuHue } from './hue/gpu';
 import { gpuLensCorrection } from './lens-correction/gpu';
@@ -54,6 +56,7 @@ import { gpuMixer } from './mixer/gpu';
 import { gpuNoiseReduction } from './noise-reduction/gpu';
 import { gpuNtsc } from './ntsc/gpu';
 import { gpuOffset } from './offset/gpu';
+import { gpuPatch } from './patch/gpu';
 import { gpuPattern } from './pattern/gpu';
 import { gpuPerspectiveCrop } from './perspective-crop/gpu';
 import { gpuPerspectiveWarp } from './perspective-warp/gpu';
@@ -99,6 +102,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     canvas: gpuCanvas as GpuRenderer<PropSchema>,
     'cast-shadow': gpuCastShadow as GpuRenderer<PropSchema>,
     'channel-mixer': gpuChannelMixer as GpuRenderer<PropSchema>,
+    clone: gpuClone as GpuRenderer<PropSchema>,
     collage: gpuCollage as GpuRenderer<PropSchema>,
     clouds: gpuClouds as GpuRenderer<PropSchema>,
     'color-balance': gpuColorBalance as GpuRenderer<PropSchema>,
@@ -123,6 +127,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     grain: gpuGrain as GpuRenderer<PropSchema>,
     halftone: gpuHalftone as GpuRenderer<PropSchema>,
     'hdr-toning': gpuHdrToning as GpuRenderer<PropSchema>,
+    heal: gpuHeal as GpuRenderer<PropSchema>,
     'high-pass': gpuHighPass as GpuRenderer<PropSchema>,
     'lens-correction': gpuLensCorrection as GpuRenderer<PropSchema>,
     hue: gpuHue as GpuRenderer<PropSchema>,
@@ -140,6 +145,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     offset: gpuOffset as GpuRenderer<PropSchema>,
     'perspective-crop': gpuPerspectiveCrop as GpuRenderer<PropSchema>,
     'perspective-warp': gpuPerspectiveWarp as GpuRenderer<PropSchema>,
+    patch: gpuPatch as GpuRenderer<PropSchema>,
     pattern: gpuPattern as GpuRenderer<PropSchema>,
     'photo-filter': gpuPhotoFilter as GpuRenderer<PropSchema>,
     pixelate: gpuPixelate as GpuRenderer<PropSchema>,
