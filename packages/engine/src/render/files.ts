@@ -6,10 +6,11 @@ import {
   floatTiffBandRows,
   floatTiffBands,
   floatTiffLayout,
+  rgbaBytesOf,
 } from '../codecs/float-tiff';
 import type { FilePortRequest } from '../file-worker/protocol';
 import { GivenPorts } from './given-ports';
-import type { WorkerMessage } from './protocol';
+import type { PixelBytes, WorkerMessage } from './protocol';
 
 /*
  * Worker only. The pixels the app keeps are written and read as float
@@ -98,4 +99,38 @@ export async function readPixelFile(
     }),
   );
   return { width, height, samples, data };
+}
+
+/**
+ * A float TIFF's straight RGBA bytes, for the window (`read-pixel-file`):
+ * read by the file workers, a mask's one sample as its alpha over black.
+ */
+export async function pixelBytesOf(file: Blob): Promise<PixelBytes> {
+  const pixels = await readPixelFile(file);
+  return {
+    width: pixels.width,
+    height: pixels.height,
+    data: rgbaBytesOf(pixels),
+  };
+}
+
+/**
+ * The window's bytes as a float TIFF (`write-pixel-file`): RGBA, or one a
+ * pixel (a mask's alpha), each byte / 255 as `floatsOfBytes`.
+ */
+export async function pixelFileOfBytes(
+  width: number,
+  height: number,
+  samples: FloatSamples,
+  data: Uint8ClampedArray,
+): Promise<Blob> {
+  if (data.length !== width * height * samples) {
+    throw new Error('These bytes are not the picture’s size.');
+  }
+  return writePixelFile({ width, height, samples }, (top, rows) => {
+    const from = top * width * samples;
+    const out = new Float32Array(width * rows * samples);
+    for (let i = 0; i < out.length; i++) out[i] = data[from + i] / 255;
+    return out;
+  });
 }

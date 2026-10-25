@@ -23,6 +23,7 @@ import type {
   FrameKey,
   OutputReport,
   ParityResult,
+  PixelBytes,
   PreviewReport,
   SourceInfo,
   StepJob,
@@ -337,15 +338,18 @@ function connect(): Worker {
   return next;
 }
 
-function post(request: WorkerRequest) {
-  connect().postMessage(request);
+function post(request: WorkerRequest, transfer: Transferable[] = []) {
+  connect().postMessage(request, transfer);
 }
 
-function ask<T>(request: (id: number) => WorkerRequest): Promise<T> {
+function ask<T>(
+  request: (id: number) => WorkerRequest,
+  transfer: Transferable[] = [],
+): Promise<T> {
   const id = nextId++;
   return new Promise<T>((resolve, reject) => {
     pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
-    post(request(id));
+    post(request(id), transfer);
   });
 }
 
@@ -638,6 +642,38 @@ export const renderEngine = {
    */
   area: (photoId: string, area: AreaJob) =>
     ask<AreaReport | null>((id) => ({ type: 'area', id, photoId, area })),
+
+  /**
+   * A float TIFF's straight RGBA bytes, read by the file workers (a mask's
+   * one sample as its alpha): the window never inflates one (RT-143).
+   */
+  readPixelFile: (file: Blob) =>
+    ask<PixelBytes>((id) => ({ type: 'read-pixel-file', id, file })),
+
+  /**
+   * Bytes as a float TIFF, written by the file workers: RGBA, or one a
+   * pixel (`samples` 1, a mask's alpha). The bytes are handed over (the
+   * caller's buffer is emptied): the window never deflates (RT-143).
+   */
+  writePixelFile: (picture: {
+    width: number;
+    height: number;
+    data: Uint8ClampedArray<ArrayBuffer>;
+    samples?: 1 | 4;
+  }) => {
+    const { width, height, data, samples = 4 } = picture;
+    return ask<Blob>(
+      (id) => ({
+        type: 'write-pixel-file',
+        id,
+        width,
+        height,
+        samples,
+        data,
+      }),
+      [data.buffer],
+    );
+  },
 
   /**
    * Traces a picture (what shows, or a layer alone) into vector shapes,

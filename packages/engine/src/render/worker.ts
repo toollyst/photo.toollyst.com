@@ -6,7 +6,13 @@ import { setCanvasLimit } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
 import { encodeSvg } from './export/svg';
 import { encodeVectorPdf } from './export/vector-pdf';
-import { connectFiles, filePorts, filesLost } from './files';
+import {
+  connectFiles,
+  filePorts,
+  filesLost,
+  pixelBytesOf,
+  pixelFileOfBytes,
+} from './files';
 import { copyOf, frameOf } from './frames';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import type { EngineConfig, WorkerMessage, WorkerRequest } from './protocol';
@@ -65,13 +71,15 @@ readLocalFontsWith((name) => {
   return blob;
 });
 
-async function reply(id: number, work: () => Promise<unknown>) {
+async function reply(
+  id: number,
+  work: () => Promise<unknown>,
+  handOver: (value: unknown) => Transferable[] = (value) =>
+    value instanceof ImageBitmap ? [value] : [],
+) {
   try {
     const value = await work();
-    scope.postMessage(
-      { type: 'reply', id, value },
-      value instanceof ImageBitmap ? [value] : [],
-    );
+    scope.postMessage({ type: 'reply', id, value }, handOver(value));
   } catch (error) {
     scope.postMessage({ type: 'reply', id, error: message(error) });
   }
@@ -190,6 +198,18 @@ scope.onmessage = ({ data }) => {
         await photo.queue;
         return areaFile(photo, data.area);
       });
+      break;
+    case 'read-pixel-file':
+      void reply(
+        data.id,
+        () => pixelBytesOf(data.file),
+        (value) => [(value as { data: Uint8ClampedArray }).data.buffer],
+      );
+      break;
+    case 'write-pixel-file':
+      void reply(data.id, () =>
+        pixelFileOfBytes(data.width, data.height, data.samples, data.data),
+      );
       break;
     case 'model-port':
       modelPort(data.port);

@@ -119,7 +119,7 @@ describe('autoBlendFlow', () => {
 
   it('gives each layer a pixel mask where it is sharpest, as one edit', async () => {
     const { photo, ids } = twoShots();
-    const kept: Uint8ClampedArray[] = [];
+    const kept: { data: Uint8ClampedArray; samples?: number }[] = [];
     const ports = {
       pixels: async (document: Pick<PhotoDocument, 'steps'>) => {
         const shown = document.steps.find(
@@ -127,8 +127,8 @@ describe('autoBlendFlow', () => {
         );
         return halfSharp(shown?.values.asset === 'shot-1');
       },
-      keep: async (picture: { data: Uint8ClampedArray }) => {
-        kept.push(picture.data);
+      keep: async (picture: { data: Uint8ClampedArray; samples?: 1 | 4 }) => {
+        kept.push(picture);
         return `mask-${kept.length}`;
       },
     };
@@ -149,8 +149,13 @@ describe('autoBlendFlow', () => {
       mask: 'pixels',
       maskImage: 'mask-2',
     });
+    // Each mask kept as one number a pixel, its alpha (RT-143).
+    expect(kept.map((each) => [each.samples, each.data.length])).toEqual([
+      [1, W * H],
+      [1, W * H],
+    ]);
     // The top one's mask: clear on the left, where the bottom one is sharp.
-    const alpha = (x: number) => kept[1][((H / 2) * W + x) * 4 + 3];
+    const alpha = (x: number) => kept[1].data[(H / 2) * W + x];
     expect(alpha(5)).toBe(0);
     expect(alpha(W - 5)).toBe(255);
   });
