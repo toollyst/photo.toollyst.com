@@ -1,5 +1,5 @@
 import { rowBands } from '../../core/picture-tiles';
-import { onDeviceLost } from './device';
+import { isLost, onDeviceLost } from './device';
 import { BUFFER, MAP_READ, TEXTURE } from './flags';
 
 /*
@@ -76,9 +76,13 @@ export function newPicture(
   return { texture, width, height };
 }
 
-/** Lets the picture go: kept for the next picture of its size. */
+/** Lets the picture go: kept for the next picture of its size (gone with a lost device). */
 export function closePicture(device: GPUDevice, picture: Picture) {
   const { texture, width, height } = picture;
+  if (isLost(device)) {
+    texture.destroy();
+    return;
+  }
   let sizes = pool.get(device);
   if (!sizes) {
     sizes = new Map();
@@ -122,12 +126,17 @@ export function letGoPooledPictures(bytes: number): number {
   return freed;
 }
 
-/** Frees every kept picture (the device is gone). */
-export function emptyPool() {
-  for (const { texture } of pooled) texture.destroy();
-  pool.clear();
-  pooled = [];
-  pooledBytes = 0;
+/** Frees every kept picture (of `lost` alone when given: that device is gone). */
+export function emptyPool(lost?: GPUDevice) {
+  const going = lost ? pooled.filter((entry) => entry.device === lost) : pooled;
+  for (const { texture } of going) {
+    texture.destroy();
+    pooledBytes -= bytesOf(texture);
+  }
+  pooled = lost ? pooled.filter((entry) => entry.device !== lost) : [];
+  if (lost) pool.delete(lost);
+  else pool.clear();
+  if (!lost) pooledBytes = 0;
 }
 
 onDeviceLost(emptyPool);

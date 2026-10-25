@@ -1,4 +1,5 @@
-import { drawnSoFar, keepDrawn } from '../stroke-cache';
+import { drawnSoFar, forgetStrokeDrawings, keepDrawn } from '../stroke-cache';
+import { onDeviceLost } from './device';
 import {
   closePicture,
   copyOfPicture,
@@ -11,8 +12,11 @@ import {
  * as `render/stroke-canvas.ts` keeps the 8-bit engine's: a copy of what
  * the longest run of a layer's strokes painted to go on painting over,
  * and a copy of what the picture holds once the rest are painted, kept
- * for the next stroke. Copies are exact: floats moved, not drawn.
+ * for the next stroke. Copies are exact: floats moved, not drawn. A lost
+ * device takes them all: they are painted again from the strokes.
  */
+
+onDeviceLost(() => forgetStrokeDrawings());
 
 /** What the longest run of strokes (by their `strokeKeys`) painted, as a new picture, and how many; null when none is kept. */
 export function resumedPicture(
