@@ -121,6 +121,8 @@ test('a mode the 8-bit engine lacked draws as itself, not as Normal (RT-135)', a
   await start(page);
   // Gray under red: Linear burn adds them less white (0.5 + 1 − 1 = 0.5
   // red, 0.5 + 0 − 1 cut to 0 green and blue); as Normal it would be red.
+  // The shape's own layer passes its mode through to the gray (on its
+  // own layer there is nothing under it to burn, as above).
   await newCanvas(page, 100, 100, '#808080');
   const red = await addLayer(page, 'layer:shape', {
     shape: 'rect',
@@ -128,6 +130,13 @@ test('a mode the 8-bit engine lacked draws as itself, not as Normal (RT-135)', a
     placement: box(0, 0, 1, 1),
   });
   await setValues(page, red.stepId as string, { blend: 'linear-burn' });
+  await call(page, 'layer', {
+    photoId: null,
+    id: red.layerId,
+    action: 'pass_through',
+    with: null,
+    name: null,
+  });
   const [burnt] = await heldAt(page, [[0.5, 0.5]]);
   expect(burnt).toEqual([128, 0, 0]);
   const { failed } = await call(page, 'get_photo', {
