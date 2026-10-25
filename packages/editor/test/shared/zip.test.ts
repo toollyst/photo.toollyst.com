@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createZip,
@@ -6,6 +6,17 @@ import {
   readZip,
   zipParts,
 } from '../../src/shared/lib/zip';
+import { noStreams } from '../file-workers';
+
+// A deflated file is inflated by the engine's file workers (RT-143's
+// follow-up), never on the window: here its streams throw.
+vi.mock('@photo/engine', async (original) => {
+  const engine = await original<typeof import('@photo/engine')>();
+  const { fileWorkers } = await import('../file-workers');
+  return { ...engine, renderEngine: fileWorkers(engine) };
+});
+
+afterEach(() => vi.unstubAllGlobals());
 
 /*
  * ZIPs the size of a Lightroom export: more than 65,535 files, more than
@@ -148,13 +159,16 @@ async function deflatedZip(
 describe('deflate bombs (RT-130)', () => {
   const zeros = new Uint8Array(8 * 1024 ** 2);
 
-  it('reads a deflated file that is the size it says', async () => {
-    const files = await readZip(new Blob([await deflatedZip('z.bin', zeros)]));
+  it('reads a deflated file that is the size it says, inflating none here', async () => {
+    const zip = new Blob([await deflatedZip('z.bin', zeros)]);
+    noStreams();
+    const files = await readZip(zip);
     expect(files.get('z.bin')?.size).toBe(zeros.length);
   });
 
   it('stops a file that unpacks past the size it says', async () => {
     const zip = await deflatedZip('z.bin', zeros, 1000);
+    noStreams();
     await expect(readZip(new Blob([zip]))).rejects.toThrow(/damaged/);
   });
 

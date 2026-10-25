@@ -676,6 +676,46 @@ export const renderEngine = {
   },
 
   /**
+   * A Deflate stream (a ZIP's file: raw Deflate when `raw`) inflated by a
+   * file worker, never past `most` bytes: null past it. The window
+   * inflates none of the person's files: that takes seconds for a large
+   * one, and holds the thread it runs on.
+   */
+  inflate: (file: Blob, options: { raw?: boolean; most?: number } = {}) =>
+    ask<Blob | null>((id) => ({
+      type: 'inflate',
+      id,
+      file,
+      raw: options.raw ?? false,
+      ...(options.most === undefined ? {} : { most: options.most }),
+    })),
+
+  /**
+   * Bytes compressed as zlib by a file worker, the very bytes the
+   * platform's CompressionStream makes (a `Deflate`). Bytes that are their
+   * buffer's own are handed over (the caller's are emptied); others are
+   * copied first. The window deflates none of its files.
+   */
+  deflate: (bytes: Uint8Array): Promise<Uint8Array> => {
+    const own =
+      bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+        ? (bytes as Uint8Array<ArrayBuffer>)
+        : bytes.slice();
+    return ask<Uint8Array>(
+      (id) => ({ type: 'deflate', id, bytes: own }),
+      [own.buffer],
+    );
+  },
+
+  /**
+   * A TIFF the person opens, its first picture's straight RGBA bytes (8
+   * bits a sample), read by the render worker with its Deflate pieces
+   * inflated by the file workers: nothing of it on the window.
+   */
+  decodeTiff: (file: Blob) =>
+    ask<PixelBytes>((id) => ({ type: 'decode-tiff', id, file })),
+
+  /**
    * Traces a picture (what shows, or a layer alone) into vector shapes,
    * after the run in progress: the SVG file's text, in pixels of a copy at
    * most TRACE_SIDE long. VTracer loads from the CDN the first time.

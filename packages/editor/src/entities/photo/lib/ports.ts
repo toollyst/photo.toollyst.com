@@ -10,7 +10,6 @@ import {
   type AreaJob,
   type AreaReport,
   combinePaths,
-  maskBounds,
   outlineText,
   PEOPLE_SIDE,
   renderEngine,
@@ -20,7 +19,7 @@ import { toast } from '@photo/ui/components/toast';
 import { translate } from '../../../shared/i18n';
 import { isRaw } from '../../../shared/lib/image';
 import { loadPaper } from '../../../shared/lib/paper';
-import { pixelFileData, pixelFileOf } from '../../../shared/lib/pixel-file';
+import { pixelFileOf } from '../../../shared/lib/pixel-file';
 import { rawCameraData } from '../../../shared/lib/raw';
 import { findBodies, findFaces, findPeople } from '../../../shared/models';
 import { addAsset, forgetAssets, setAssetOrigin } from '../model/assets';
@@ -113,17 +112,16 @@ export function photoPorts(photoId: string): PhotoPorts {
     async areaBounds(job) {
       await computed();
       const report = await areaPixels(photoId, job);
-      if (!report) return null;
-      const mask = await pixelFileData(report.blob);
-      const box = maskBounds(mask.data, mask.width, mask.height);
-      return (
-        box && {
-          x: box.x / mask.width,
-          y: box.y / mask.height,
-          width: box.width / mask.width,
-          height: box.height / mask.height,
-        }
-      );
+      // Measured by the render worker as it wrote the mask: not read here.
+      const box = report?.bounds;
+      if (!report || !box) return null;
+      const { width, height } = report.frame;
+      return {
+        x: box.x / width,
+        y: box.y / height,
+        width: box.width / width,
+        height: box.height / height,
+      };
     },
     async faces(on) {
       await computed();

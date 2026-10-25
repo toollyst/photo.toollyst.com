@@ -7,7 +7,7 @@ import {
   takeSnapshot,
 } from '@photo/doc';
 import { FLOAT_TIFF_TYPE, readFloatTiff, writeFloatTiff } from '@photo/engine';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   isProjectFile,
@@ -18,6 +18,17 @@ import {
   unpackProject,
 } from '../../src/entities/photo/lib/project-format';
 import { createZip, readZip } from '../../src/shared/lib/zip';
+import { noStreams } from '../file-workers';
+
+// A deflated file is inflated by the engine's file workers, never on the
+// window: here its streams throw where a test says.
+vi.mock('@photo/engine', async (original) => {
+  const engine = await original<typeof import('@photo/engine')>();
+  const { fileWorkers } = await import('../file-workers');
+  return { ...engine, renderEngine: fileWorkers(engine) };
+});
+
+afterEach(() => vi.unstubAllGlobals());
 
 const DOCUMENT: PhotoDocument = {
   steps: [
@@ -110,6 +121,7 @@ describe('zip', () => {
     outView.setUint32(central + 20, packed.length, true);
     const end = out.length - 22;
     outView.setUint32(end + 16, central, true);
+    noStreams();
     const files = await readZip(new Blob([out]));
     expect(await files.get('x.txt')?.text()).toBe('deflated text '.repeat(20));
   });
@@ -130,6 +142,8 @@ describe('zip', () => {
 
 describe('project files', () => {
   it('give back the photo, every layer and the pixels its layers draw', async () => {
+    // Saved and opened with no Deflate on the window.
+    noStreams();
     const file = await packProject(project());
     expect(file.type).toBe(PROJECT_TYPE);
     const read = await unpackProject(file);

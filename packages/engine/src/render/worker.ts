@@ -8,10 +8,13 @@ import { encodeSvg } from './export/svg';
 import { encodeVectorPdf } from './export/vector-pdf';
 import {
   connectFiles,
+  deflateOnFiles,
   filePorts,
   filesLost,
+  inflateOnFiles,
   pixelBytesOf,
   pixelFileOfBytes,
+  tiffBytesOf,
 } from './files';
 import { copyOf, frameOf } from './frames';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
@@ -36,7 +39,8 @@ const bench = () => import('./bench');
  * `assets.ts`; computing steps, `pipeline.ts` (and `previews.ts` for large
  * photos); runs, `run.ts`; files, `export/`; baking and areas, `bake.ts`;
  * models, run in the model worker over a port, `onnx.ts`; pixel files,
- * written and read by the file workers over ports, `files.ts`; Image
+ * written and read by the file workers over ports, and every other
+ * Deflate on a file (the window's TIFFs, ZIPs and PDFs), `files.ts`; Image
  * Trace, `trace.ts`.
  */
 
@@ -209,6 +213,25 @@ scope.onmessage = ({ data }) => {
     case 'write-pixel-file':
       void reply(data.id, () =>
         pixelFileOfBytes(data.width, data.height, data.samples, data.data),
+      );
+      break;
+    case 'inflate':
+      void reply(data.id, () =>
+        inflateOnFiles(data.file, { raw: data.raw, most: data.most }),
+      );
+      break;
+    case 'deflate':
+      void reply(
+        data.id,
+        () => deflateOnFiles(data.bytes),
+        (value) => [(value as Uint8Array).buffer],
+      );
+      break;
+    case 'decode-tiff':
+      void reply(
+        data.id,
+        () => tiffBytesOf(data.file),
+        (value) => [(value as { data: Uint8ClampedArray }).data.buffer],
       );
       break;
     case 'model-port':

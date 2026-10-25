@@ -39,3 +39,41 @@ export async function inflateAtMost(
   }
   return length === most ? out : out.subarray(0, length);
 }
+
+/** Bytes compressed as zlib: `deflate` here, or the same on another thread. */
+export type Deflate = (bytes: Uint8Array) => Promise<Uint8Array>;
+
+/**
+ * A file's Deflate stream inflated: zlib, or raw Deflate (as a ZIP holds
+ * its files) when `raw`. Null as soon as it inflates past `most` bytes (a
+ * deflate bomb); throws when the bytes are not Deflate. Read and kept a
+ * piece at a time, so the file is never whole in memory.
+ */
+export async function inflateFile(
+  file: Blob,
+  raw: boolean,
+  most = Number.POSITIVE_INFINITY,
+): Promise<Blob | null> {
+  let seen = 0;
+  let past = false;
+  const counted = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, out) {
+      seen += chunk.byteLength;
+      if (seen > most) {
+        past = true;
+        throw new Error('It inflates past its size.');
+      }
+      out.enqueue(chunk);
+    },
+  });
+  const stream = file
+    .stream()
+    .pipeThrough(new DecompressionStream(raw ? 'deflate-raw' : 'deflate'))
+    .pipeThrough(counted);
+  try {
+    return await new Response(stream).blob();
+  } catch (error) {
+    if (past) return null;
+    throw error;
+  }
+}
