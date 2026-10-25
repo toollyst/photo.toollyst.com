@@ -66,6 +66,28 @@ export function halfOf(value: number): number {
   return sign | half;
 }
 
+/** Every half float's value, made the first time one is read. */
+let halves: Float32Array | null = null;
+
+export function halfTable(): Float32Array {
+  if (halves) return halves;
+  halves = new Float32Array(65536);
+  for (let h = 0; h < 65536; h++) {
+    const sign = h & 0x8000 ? -1 : 1;
+    const exponent = (h >> 10) & 31;
+    const mantissa = h & 1023;
+    halves[h] =
+      exponent === 0
+        ? sign * mantissa * 2 ** -24
+        : exponent === 31
+          ? mantissa
+            ? Number.NaN
+            : sign * Number.POSITIVE_INFINITY
+          : sign * (1 + mantissa / 1024) * 2 ** (exponent - 15);
+  }
+  return halves;
+}
+
 /** Writes a header and its attributes, little-endian. */
 class Bytes {
   private parts: number[] = [];
