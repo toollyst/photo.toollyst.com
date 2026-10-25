@@ -1,6 +1,7 @@
 import { isNeutralLevels, levelsBounds } from '../../adjust/levels';
 import { type CountPass, runCountPass } from '../../render/gpu/count';
-import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
+import type { GpuPoint } from '../../render/gpu/fused';
+import { type PixelPass, type PointOp, runPoint } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { levels } from './spec';
 
@@ -64,6 +65,34 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
+type Props = Parameters<GpuPoint<typeof levels.props>>[0];
+
+/** The levels pass for these bounds, or 'same'. */
+function levelsOp(
+  props: Props,
+  histograms: Uint32Array[] | null,
+  pixels: number,
+): PointOp | 'same' {
+  const bounds = levelsBounds(props, histograms, pixels);
+  if (isNeutralLevels(bounds, props)) return 'same';
+  const values: Record<string, number> = {
+    low: props.outputBlack / 255,
+    high: props.outputWhite / 255,
+    power: 1 / props.gamma,
+  };
+  bounds.forEach(([from, to], c) => {
+    values[`from${c}`] = from / 255;
+    values[`to${c}`] = to / 255;
+  });
+  return { pass: LEVELS, values };
+}
+
+/** Set levels; automatic ones count the picture first, so have none. */
+export const levelsPoint: GpuPoint<typeof levels.props> = (
+  props,
+  { width, height },
+) => (props.auto ? null : levelsOp(props, null, width * height));
+
 export const gpuLevels: GpuRenderer<typeof levels.props> = async (
   input,
   props,
@@ -76,16 +105,6 @@ export const gpuLevels: GpuRenderer<typeof levels.props> = async (
       counts.subarray(c * 256, c * 256 + 256),
     );
   }
-  const bounds = levelsBounds(props, histograms, input.width * input.height);
-  if (isNeutralLevels(bounds, props)) return input;
-  const values: Record<string, number> = {
-    low: props.outputBlack / 255,
-    high: props.outputWhite / 255,
-    power: 1 / props.gamma,
-  };
-  bounds.forEach(([from, to], c) => {
-    values[`from${c}`] = from / 255;
-    values[`to${c}`] = to / 255;
-  });
-  return runPixelPass(device, LEVELS, input, values);
+  const op = levelsOp(props, histograms, input.width * input.height);
+  return op === 'same' ? input : runPoint(device, op, input);
 };

@@ -3,8 +3,8 @@ import {
   isNeutralSelective,
   SELECTIVE_COLORS,
 } from '../../adjust/selective-color';
-import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import type { GpuRenderer } from '../../render/gpu/renderer';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import type { PixelPass } from '../../render/gpu/pass';
 import { SELECTIVE_INKS, type selectiveColor } from './spec';
 
 /*
@@ -66,10 +66,8 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-export const gpuSelectiveColor: GpuRenderer<typeof selectiveColor.props> = (
-  input,
+export const selectiveColorPoint: GpuPoint<typeof selectiveColor.props> = (
   props,
-  { device },
 ) => {
   const colors = Object.fromEntries(
     SELECTIVE_COLORS.map((color) => [
@@ -80,17 +78,13 @@ export const gpuSelectiveColor: GpuRenderer<typeof selectiveColor.props> = (
     ]),
   );
   const relative = props.method !== 'absolute';
-  if (isNeutralSelective({ colors, relative })) return input;
+  if (isNeutralSelective({ colors, relative })) return 'same';
   const table = Float32Array.from(
     SELECTIVE_COLORS.flatMap((color) =>
       SELECTIVE_INKS.map((ink) => colors[color][ink.key] / 100),
     ),
   );
-  return runPixelPass(
-    device,
-    SELECTIVE,
-    input,
-    { relative: relative ? 1 : 0 },
-    table,
-  );
+  return { pass: SELECTIVE, values: { relative: relative ? 1 : 0 }, table };
 };
+
+export const gpuSelectiveColor = pointRenderer(selectiveColorPoint);

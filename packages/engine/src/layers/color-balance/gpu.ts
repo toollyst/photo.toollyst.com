@@ -1,7 +1,7 @@
 import { isNeutralBalance } from '../../adjust/color-balance';
 import { WGSL_HSL } from '../../render/gpu/color';
-import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import type { GpuRenderer } from '../../render/gpu/renderer';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import type { PixelPass } from '../../render/gpu/pass';
 import { BALANCE_AXES, BALANCE_RANGES, type colorBalance } from './spec';
 
 /*
@@ -52,10 +52,8 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-export const gpuColorBalance: GpuRenderer<typeof colorBalance.props> = (
-  input,
+export const colorBalancePoint: GpuPoint<typeof colorBalance.props> = (
   props,
-  { device },
 ) => {
   const shiftOf = (range: (typeof RANGES)[number]) =>
     Object.fromEntries(
@@ -67,7 +65,7 @@ export const gpuColorBalance: GpuRenderer<typeof colorBalance.props> = (
     highlights: shiftOf('highlights'),
     preserveLuminosity: props.preserveLuminosity,
   });
-  if (neutral) return input;
+  if (neutral) return 'same';
   const values: Record<string, number> = {
     preserve: props.preserveLuminosity ? 1 : 0,
   };
@@ -76,5 +74,7 @@ export const gpuColorBalance: GpuRenderer<typeof colorBalance.props> = (
       values[`${range}${axis.id}`] = props[`${range}${axis.id}`] / 100;
     }
   }
-  return runPixelPass(device, BALANCE, input, values);
+  return { pass: BALANCE, values };
 };
+
+export const gpuColorBalance = pointRenderer(colorBalancePoint);

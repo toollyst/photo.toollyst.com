@@ -132,7 +132,7 @@ export type PassInputs = {
   height?: number;
 };
 
-const WORKGROUP = 16;
+export const WORKGROUP = 16;
 /** Where a pass's `pictures` are bound, one after another. */
 const FIRST_PICTURE = 4;
 
@@ -176,20 +176,24 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 
 const pipelines = new WeakMap<GPUDevice, Map<string, GPUComputePipeline>>();
 
-function pipelineOf(device: GPUDevice, pass: PixelPass): GPUComputePipeline {
+/** The pipeline of a compute shader (entry point `main`), made once per code and device. */
+export function computePipeline(
+  device: GPUDevice,
+  label: string,
+  code: string,
+): GPUComputePipeline {
   let made = pipelines.get(device);
   if (!made) {
     made = new Map();
     pipelines.set(device, made);
   }
-  const code = shaderOf(pass);
   let pipeline = made.get(code);
   if (!pipeline) {
     pipeline = device.createComputePipeline({
-      label: pass.name,
+      label,
       layout: 'auto',
       compute: {
-        module: device.createShaderModule({ label: pass.name, code }),
+        module: device.createShaderModule({ label, code }),
         entryPoint: 'main',
       },
     });
@@ -240,7 +244,7 @@ export function runPixelPass(
   const made =
     table instanceof Float32Array ? uploadTable(device, table) : null;
   const tableBuffer = table instanceof Float32Array ? made : (table ?? null);
-  const pipeline = pipelineOf(device, pass);
+  const pipeline = computePipeline(device, pass.name, shaderOf(pass));
   const encoder = device.createCommandEncoder({ label: pass.name });
   const compute = encoder.beginComputePass();
   compute.setPipeline(pipeline);
@@ -272,3 +276,19 @@ export function runPixelPass(
   made?.destroy();
   return output;
 }
+
+/**
+ * A pass on each pixel's color alone, with what one run of it reads: its
+ * numbers and its table's floats. It never reads its input elsewhere than
+ * at the pixel (only its size), nor any other picture, so several in a
+ * row run as one pass (`fused.ts`).
+ */
+export type PointOp = {
+  pass: PixelPass;
+  values: Record<string, number>;
+  table?: Float32Array;
+};
+
+/** `input` through one point pass, as a new picture. */
+export const runPoint = (device: GPUDevice, op: PointOp, input: Picture) =>
+  runPixelPass(device, op.pass, input, op.values, op.table);

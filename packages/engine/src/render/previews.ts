@@ -1,8 +1,10 @@
 import type { Size } from '../core/types';
+import { fusedLayerOf } from '../layers/gpu-points';
 import { reading, retire, scheduleSweep } from './cache';
 import { previewScaleOf, scaledSize } from './copy-sizes';
 import { scaledPicture } from './gpu/copies';
 import { gpuDevice } from './gpu/device';
+import { type FusedLayer, fusedPicture } from './gpu/fused';
 import {
   boardGoesOn,
   boardSoFarAt,
@@ -10,6 +12,7 @@ import {
   computePhotoBoard,
   computeWith,
 } from './pipeline';
+import type { StepJob } from './protocol';
 import { sourceOf } from './sources';
 import {
   NO_SETTINGS,
@@ -22,6 +25,7 @@ import {
 import {
   closeSurface,
   isGone,
+  onDevice,
   pictureOf,
   type Surface,
   surfaceOf,
@@ -69,8 +73,54 @@ function previewBelow(
 }
 
 /**
+ * A step's layers as point passes (`fusedLayerOf`), its changes in turn;
+ * null when any layer isn't one. A step that is off changes nothing.
+ */
+function pointsOf(step: StepJob, size: Size): FusedLayer[] | null {
+  if (step.board) return null;
+  if (!step.enabled) return [];
+  const layers: FusedLayer[] = [];
+  try {
+    for (const layer of step.layers) {
+      const fused = fusedLayerOf(layer.kind, layer.props, size);
+      if (!fused) return null;
+      if (fused !== 'same') layers.push(fused);
+    }
+  } catch {
+    // Its own run says why.
+    return null;
+  }
+  return layers;
+}
+
+/**
+ * Steps `start` on, up to `index`, that are all point passes, when they
+ * are two steps or more with two passes or more to run as one: the last
+ * such step and the passes.
+ */
+function pointRunAt(
+  jobs: StepJob[],
+  start: number,
+  index: number,
+  size: Size,
+): { last: number; layers: FusedLayer[] } | null {
+  const layers: FusedLayer[] = [];
+  let last = start - 1;
+  for (let i = start; i <= index; i++) {
+    const points = pointsOf(jobs[i], size);
+    if (!points) break;
+    layers.push(...points);
+    last = i;
+  }
+  return last > start && layers.length > 1 ? { last, layers } : null;
+}
+
+/**
  * The preview after step `index` of the photo's last run, computed on the
- * smaller copy from the closest preview kept.
+ * smaller copy from the closest preview kept. Steps in a row that only
+ * change each pixel's color (adjustments) run as one pass (`fused.ts`):
+ * the last of them keeps the picture, the ones before it none (computed
+ * again from below when asked for).
  */
 export async function previewAt(
   photo: PhotoState,
@@ -97,6 +147,12 @@ export async function previewAt(
   const under = (at: number) => previewBelow(photo, at, work);
   const placed: Work = { ...work, place: { jobs: photo.jobs, under } };
   for (let i = start; i <= index; i++) {
+    const run = pointRunAt(photo.jobs, i, index, node.surface);
+    if (run) {
+      node = await fusedRun(photo, i, run, node, work, scale);
+      i = run.last;
+      continue;
+    }
     const step = photo.jobs[i];
     const chain = photo.chains[i];
     const first = step.board ? boardStart(photo.jobs, i) : i;
@@ -148,4 +204,57 @@ export async function previewAt(
     node = { surface, settings: computed.settings };
   }
   return node;
+}
+
+/** Steps `first` to `run.last` on the preview as one pass, kept as `previewAt` keeps a step. */
+async function fusedRun(
+  photo: PhotoState,
+  first: number,
+  run: { last: number; layers: FusedLayer[] },
+  input: Node,
+  work: Work,
+  scale: number,
+): Promise<Node> {
+  const chains = photo.chains.slice(first, run.last + 1);
+  const surface = await reading([input.surface], async () => {
+    const device = await gpuDevice();
+    onDevice(input.surface, device);
+    return surfaceOf(
+      device,
+      fusedPicture(device, pictureOf(input.surface), run.layers),
+    );
+  });
+  if (
+    photo.dropped ||
+    chains.some((chain, k) => photo.chains[first + k] !== chain)
+  ) {
+    closeSurface(surface);
+    throw STALE;
+  }
+  for (let i = first; i <= run.last; i++) {
+    const previous = photo.previews.get(photo.jobs[i].id);
+    if (previous?.surface) retire([previous.surface]);
+    retire([previous?.board?.surface]);
+    photo.previews.set(photo.jobs[i].id, {
+      chain: photo.chains[i],
+      surface: i === run.last ? surface : null,
+      settings: input.settings,
+      used: tick(),
+    });
+  }
+  scheduleSweep();
+  if (!work.live()) throw STALE;
+  for (let i = first; i <= run.last; i++) {
+    const { id } = photo.jobs[i];
+    const chain = photo.chains[i];
+    if (photo.steps.get(id)?.chain !== chain) {
+      work.preview?.({
+        stepId: id,
+        chain,
+        width: Math.max(1, Math.round(surface.width / scale)),
+        height: Math.max(1, Math.round(surface.height / scale)),
+      });
+    }
+  }
+  return { surface, settings: input.settings };
 }

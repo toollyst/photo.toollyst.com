@@ -4,8 +4,8 @@ import {
   gradeShape,
   isNeutralGrading,
 } from '../../adjust/color-grading';
-import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import type { GpuRenderer } from '../../render/gpu/renderer';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import type { PixelPass } from '../../render/gpu/pass';
 import type { colorGrading, GRADE_RANGES } from './spec';
 
 /*
@@ -49,7 +49,7 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-type Props = Parameters<GpuRenderer<typeof colorGrading.props>>[1];
+type Props = Parameters<GpuPoint<typeof colorGrading.props>>[0];
 
 const gradeOf = (props: Props, range: (typeof GRADE_RANGES)[number]['id']) => ({
   hue: props[`${range}Hue`],
@@ -57,10 +57,8 @@ const gradeOf = (props: Props, range: (typeof GRADE_RANGES)[number]['id']) => ({
   luminance: props[`${range}Luminance`],
 });
 
-export const gpuColorGrading: GpuRenderer<typeof colorGrading.props> = (
-  input,
+export const colorGradingPoint: GpuPoint<typeof colorGrading.props> = (
   props,
-  { device },
 ) => {
   const grading: ColorGrading = {
     shadows: gradeOf(props, 'shadows'),
@@ -70,14 +68,14 @@ export const gpuColorGrading: GpuRenderer<typeof colorGrading.props> = (
     blending: props.blending,
     balance: props.balance,
   };
-  if (isNeutralGrading(grading)) return input;
-  return runPixelPass(
-    device,
-    GRADING,
-    input,
-    gradeShape(grading.blending, grading.balance),
-    Float32Array.from(
+  if (isNeutralGrading(grading)) return 'same';
+  return {
+    pass: GRADING,
+    values: gradeShape(grading.blending, grading.balance),
+    table: Float32Array.from(
       gradeRanges(grading).flatMap(({ tint, light }) => [...tint, light]),
     ),
-  );
+  };
 };
+
+export const gpuColorGrading = pointRenderer(colorGradingPoint);

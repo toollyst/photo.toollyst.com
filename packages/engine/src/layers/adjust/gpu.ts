@@ -4,8 +4,8 @@ import {
   profileLook,
 } from '../../adjust/profile';
 import { WGSL_OKLAB } from '../../render/gpu/color';
-import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import type { GpuRenderer } from '../../render/gpu/renderer';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import type { PixelPass } from '../../render/gpu/pass';
 import { adjustNumbers, slidersMove } from './sliders';
 import type { adjust } from './spec';
 
@@ -91,21 +91,15 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-export const gpuAdjust: GpuRenderer<typeof adjust.props> = (
-  input,
-  props,
-  { device },
-) => {
+export const adjustPoint: GpuPoint<typeof adjust.props> = (props) => {
   const look = profileLook(props.profile as Profile, props.profileAmount);
   const sliders = slidersMove(props);
-  if (!look && !sliders) return input;
+  if (!look && !sliders) return 'same';
   const numbers = adjustNumbers(props);
   const hues = look?.hues ?? [];
-  return runPixelPass(
-    device,
-    ADJUST,
-    input,
-    {
+  return {
+    pass: ADJUST,
+    values: {
       profiled: look ? 1 : 0,
       contrastOfLook: look?.contrast ?? 0,
       chromaOfLook: look?.chroma ?? 1,
@@ -122,7 +116,7 @@ export const gpuAdjust: GpuRenderer<typeof adjust.props> = (
       saturation: numbers.saturation,
       vibrance: numbers.vibrance,
     },
-    Float32Array.from(
+    table: Float32Array.from(
       hues.flatMap((hue) => [
         hue.at,
         hue.width,
@@ -131,5 +125,7 @@ export const gpuAdjust: GpuRenderer<typeof adjust.props> = (
         hue.turn,
       ]),
     ),
-  );
+  };
 };
+
+export const gpuAdjust = pointRenderer(adjustPoint);

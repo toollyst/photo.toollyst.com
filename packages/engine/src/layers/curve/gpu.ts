@@ -4,8 +4,8 @@ import {
   isLinearCurve,
   parametricSamples,
 } from '../../core/curve';
-import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import type { GpuRenderer } from '../../render/gpu/renderer';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import type { PixelPass } from '../../render/gpu/pass';
 import {
   CURVE_SAMPLES,
   joinCurves,
@@ -38,11 +38,7 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-export const gpuCurve: GpuRenderer<typeof curve.props> = (
-  input,
-  props,
-  { device },
-) => {
+export const curvePoint: GpuPoint<typeof curve.props> = (props) => {
   const { rgb, red, green, blue } = props.curve;
   const parametric = {
     shadows: props.shadows,
@@ -57,11 +53,13 @@ export const gpuCurve: GpuRenderer<typeof curve.props> = (
   };
   const points = [red, green, blue, rgb];
   if (isFlatParametric(parametric) && points.every(isLinearCurve)) {
-    return input;
+    return 'same';
   }
   const { table } = joinCurves([
     Float32Array.from(parametricSamples(parametric, N)),
     ...points.map((channel) => sampleCurve(curveFunction(channel))),
   ]);
-  return runPixelPass(device, CURVES, input, {}, table);
+  return { pass: CURVES, values: {}, table };
 };
+
+export const gpuCurve = pointRenderer(curvePoint);

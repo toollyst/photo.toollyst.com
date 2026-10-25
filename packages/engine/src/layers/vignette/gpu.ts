@@ -1,6 +1,6 @@
 import { vignetteRing } from '../../adjust/vignette';
-import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import type { GpuRenderer } from '../../render/gpu/renderer';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import type { PixelPass } from '../../render/gpu/pass';
 import type { vignette } from './spec';
 
 /*
@@ -47,22 +47,26 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-export const gpuVignette: GpuRenderer<typeof vignette.props> = (
-  input,
+export const vignettePoint: GpuPoint<typeof vignette.props> = (
   props,
-  { device },
+  { width, height },
 ) => {
-  if (props.amount === 0) return input;
-  const { sx, sy, start, end } = vignetteRing(input.width, input.height, props);
+  if (props.amount === 0) return 'same';
+  const { sx, sy, start, end } = vignetteRing(width, height, props);
   const darken = props.amount > 0;
-  return runPixelPass(device, VIGNETTE, input, {
-    style: STYLES[props.style] ?? 0,
-    sx,
-    sy,
-    start,
-    end,
-    strength: Math.abs(props.amount) / 100,
-    darken: darken ? 1 : 0,
-    keep: darken && props.style !== 'paint' ? props.highlights / 100 : 0,
-  });
+  return {
+    pass: VIGNETTE,
+    values: {
+      style: STYLES[props.style] ?? 0,
+      sx,
+      sy,
+      start,
+      end,
+      strength: Math.abs(props.amount) / 100,
+      darken: darken ? 1 : 0,
+      keep: darken && props.style !== 'paint' ? props.highlights / 100 : 0,
+    },
+  };
 };
+
+export const gpuVignette = pointRenderer(vignettePoint);

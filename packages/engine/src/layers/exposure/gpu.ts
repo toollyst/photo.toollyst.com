@@ -1,7 +1,6 @@
 import { isNeutralExposure } from '../../adjust/exposure';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
 import type { PixelPass } from '../../render/gpu/pass';
-import { runPixelPass } from '../../render/gpu/pass';
-import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { exposure } from './spec';
 
 /*
@@ -24,15 +23,16 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-export const gpuExposure: GpuRenderer<typeof exposure.props> = (
-  input,
-  props,
-  { device },
-) =>
+export const exposurePoint: GpuPoint<typeof exposure.props> = (props) =>
   isNeutralExposure(props)
-    ? input
-    : runPixelPass(device, EXPOSURE, input, {
-        gain: 2 ** props.exposure,
-        offset: props.offset,
-        power: 1 / Math.max(0.01, props.gamma),
-      });
+    ? 'same'
+    : {
+        pass: EXPOSURE,
+        values: {
+          gain: 2 ** props.exposure,
+          offset: props.offset,
+          power: 1 / Math.max(0.01, props.gamma),
+        },
+      };
+
+export const gpuExposure = pointRenderer(exposurePoint);

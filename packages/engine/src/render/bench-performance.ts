@@ -1,4 +1,5 @@
 import { getLayerSpec, layerSpecs } from '../layers';
+import { fusedLayerOf } from '../layers/gpu-points';
 import type { PropSchema } from '../schema';
 import { benchProps, canvasStep, gpuContext, gpuLayer, settled } from './bench';
 import { canvasCopyOf } from './bench-canvas-step';
@@ -9,6 +10,7 @@ import { type Timing, timeRuns } from './bench-timing';
 import { previewScaleOf, scaledSize } from './copy-sizes';
 import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from './encode';
 import { gpuDevice } from './gpu/device';
+import { type FusedLayer, fusedPicture } from './gpu/fused';
 import {
   closePicture,
   emptyPool,
@@ -158,7 +160,12 @@ async function canvasChain(
   return current;
 }
 
-/** The GPU engine's layers from `input`, one after another, the queue done: the last picture (the caller's, unless it is `input`). */
+/**
+ * The GPU engine's layers from `input`, one after another, the queue
+ * done: the last picture (the caller's, unless it is `input`). Layers in
+ * a row that only change each pixel's color run as one pass, as the
+ * preview runs them (`previews.ts`).
+ */
 async function gpuChain(
   device: GPUDevice,
   input: Picture,
@@ -166,10 +173,25 @@ async function gpuChain(
   context: GpuContext,
 ): Promise<Picture> {
   let current = input;
-  for (const { kind, props } of chain) {
-    const layer = gpuLayer(kind, props);
-    if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
-    const out = await layer(current, context);
+  for (let i = 0; i < chain.length; ) {
+    const points: FusedLayer[] = [];
+    let next = i;
+    for (; next < chain.length; next++) {
+      const point = fusedLayerOf(chain[next].kind, chain[next].props, current);
+      if (!point) break;
+      if (point !== 'same') points.push(point);
+    }
+    let out: Picture;
+    if (next > i + 1 && points.length > 1) {
+      out = fusedPicture(device, current, points);
+      i = next;
+    } else {
+      const { kind, props } = chain[i];
+      const layer = gpuLayer(kind, props);
+      if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+      out = await layer(current, context);
+      i++;
+    }
     if (out !== current && current !== input) closePicture(device, current);
     current = out;
   }

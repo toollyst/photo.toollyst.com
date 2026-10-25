@@ -1,6 +1,6 @@
 import { WGSL_HSL } from '../../render/gpu/color';
-import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import type { GpuRenderer } from '../../render/gpu/renderer';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import type { PixelPass } from '../../render/gpu/pass';
 import type { hue } from './spec';
 
 /*
@@ -39,21 +39,22 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-export const gpuHue: GpuRenderer<typeof hue.props> = (
-  input,
-  props,
-  { device },
-) => {
+export const huePoint: GpuPoint<typeof hue.props> = (props) => {
   const shifting = props.mode === 'shift';
   if (shifting && !props.shift && !props.saturation && !props.lightness) {
-    return input;
+    return 'same';
   }
-  return runPixelPass(device, HUE, input, {
-    shifting: shifting ? 1 : 0,
-    turn: props.shift / 360,
-    saturate: 1 + props.saturation / 100,
-    tint: props.color / 360,
-    strength: props.strength / 100,
-    light: props.lightness / 100,
-  });
+  return {
+    pass: HUE,
+    values: {
+      shifting: shifting ? 1 : 0,
+      turn: props.shift / 360,
+      saturate: 1 + props.saturation / 100,
+      tint: props.color / 360,
+      strength: props.strength / 100,
+      light: props.lightness / 100,
+    },
+  };
 };
+
+export const gpuHue = pointRenderer(huePoint);

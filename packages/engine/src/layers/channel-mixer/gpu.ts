@@ -4,8 +4,8 @@ import {
   matrixValues,
   WGSL_MATRIX,
 } from '../../render/gpu/color';
-import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import type { GpuRenderer } from '../../render/gpu/renderer';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import type { PixelPass } from '../../render/gpu/pass';
 import { type channelMixer, MIX_OUTPUTS, MIX_SOURCES } from './spec';
 
 /*
@@ -30,10 +30,8 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-export const gpuChannelMixer: GpuRenderer<typeof channelMixer.props> = (
-  input,
+export const channelMixerPoint: GpuPoint<typeof channelMixer.props> = (
   props,
-  { device },
 ) => {
   // Monochrome: one gray from the red row, as Photoshop's.
   const rows = props.monochrome
@@ -46,12 +44,17 @@ export const gpuChannelMixer: GpuRenderer<typeof channelMixer.props> = (
   const unchanged =
     matrix.every((v, i) => v === (i % 4 === 0 ? 1 : 0)) &&
     constants.every((v) => v === 0);
-  if (unchanged) return input;
-  return runPixelPass(device, MIXER, input, {
-    ...matrixValues(matrix as unknown as Mat3),
-    k0: constants[0],
-    k1: constants[1],
-    k2: constants[2],
-    linear: props.linear ? 1 : 0,
-  });
+  if (unchanged) return 'same';
+  return {
+    pass: MIXER,
+    values: {
+      ...matrixValues(matrix as unknown as Mat3),
+      k0: constants[0],
+      k1: constants[1],
+      k2: constants[2],
+      linear: props.linear ? 1 : 0,
+    },
+  };
 };
+
+export const gpuChannelMixer = pointRenderer(channelMixerPoint);
