@@ -112,3 +112,42 @@ describe('fill edges', () => {
     }
   });
 });
+
+describe('the edges of the GPU engine’s levels', () => {
+  /** `bowed` as levels, its red past white. */
+  const bowedLevels = (width: number, height: number) => {
+    const bytes = bowed(width, height);
+    return {
+      width,
+      height,
+      data: Float32Array.from(bytes.data, (v, i) =>
+        i % 4 === 0 ? v * 1.5 : v,
+      ),
+    };
+  };
+
+  it('warps, crops and fills levels as bytes, unrounded', () => {
+    const pano = bowedLevels(200, 100);
+    const warped = boundaryWarp(pano, 0.6);
+    expect(warped.data).toBeInstanceOf(Float32Array);
+    let red = 0;
+    for (let i = 0; i < warped.data.length; i += 4) {
+      red = Math.max(red, warped.data[i]);
+    }
+    expect(red).toBeCloseTo(382.5, 3);
+    const bytes = boundaryWarp(bowed(200, 100), 0.6);
+    let apart = 0;
+    for (let i = 0; i < bytes.data.length; i++) {
+      if (i % 4 === 0) continue;
+      apart = Math.max(apart, Math.abs(bytes.data[i] - warped.data[i]));
+    }
+    // Bytes round after the columns and again after the rows.
+    expect(apart).toBeLessThanOrEqual(1);
+    const cropped = cropToFilled(warped);
+    expect(cropped.data).toBeInstanceOf(Float32Array);
+    expect(cropped.width).toBe(cropToFilled(bytes).width);
+    const filled = fillEdges(pano);
+    expect(filled.data).toBeInstanceOf(Float32Array);
+    expect(filled.data.every((v, i) => i % 4 !== 3 || v === 255)).toBe(true);
+  });
+});
