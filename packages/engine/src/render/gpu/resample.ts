@@ -557,23 +557,27 @@ export function stretchedPicture(
  * Worker only. A picture made smaller on the GPU by area: each new pixel
  * the mean of the old pixels its square covers (parts of pixels counted
  * by how much of them it covers), on premultiplied color so see-through
- * pixels count for what shows of them. Across, then down. What a mosaic's
- * cells or a halftone's dots stand for; a canvas scaling down samples a
- * few pixels instead.
+ * pixels count for what shows of them. Across, then down; a part of the
+ * picture (`box`, its edges anywhere) the same, from where it starts:
+ * across only the rows it touches, down from its top within them. What
+ * a mosaic's cells or a halftone's dots stand for, and a copy drawn
+ * smaller (`copies.ts`); a canvas scaling down samples a few pixels
+ * instead.
  */
 
 const ACROSS: PixelPass = {
   name: 'shrink across',
-  values: ['span'],
+  values: ['span', 'left', 'row'],
   code: /* wgsl */ `
 fn pixel(color: vec4f) -> vec4f {
-  let start = f32(here.x) * values.span;
+  let start = values.left + f32(here.x) * values.span;
   let end = start + values.span;
   let last = i32(textureDimensions(input).x) - 1;
+  let y = here.y + u32(values.row);
   var sum = vec4f(0.0);
   for (var i = i32(floor(start)); f32(i) < end; i++) {
     let cover = min(end, f32(i + 1)) - max(start, f32(i));
-    let c = textureLoad(input, vec2u(u32(clamp(i, 0, last)), here.y), 0);
+    let c = textureLoad(input, vec2u(u32(clamp(i, 0, last)), y), 0);
     sum += vec4f(c.rgb * c.a, c.a) * cover;
   }
   return sum / values.span;
@@ -583,10 +587,10 @@ fn pixel(color: vec4f) -> vec4f {
 
 const DOWN: PixelPass = {
   name: 'shrink down',
-  values: ['span'],
+  values: ['span', 'top'],
   code: /* wgsl */ `
 fn pixel(color: vec4f) -> vec4f {
-  let start = f32(here.y) * values.span;
+  let start = values.top + f32(here.y) * values.span;
   let end = start + values.span;
   let last = i32(textureDimensions(input).y) - 1;
   var sum = vec4f(0.0);
@@ -602,27 +606,36 @@ fn pixel(color: vec4f) -> vec4f {
 };
 
 /**
- * `picture` at `width` × `height` (no larger than it), each pixel the
- * mean of what it covers. A new picture; `picture` is left to the caller.
+ * `box` of `picture` (pixels, all of it by default; its edges need not
+ * be whole pixels, it stays inside the picture) at `width` × `height` (no
+ * larger than the box), each pixel the mean of what it covers. A new
+ * picture; `picture` is left to the caller.
  */
 export function shrinkPicture(
   device: GPUDevice,
   picture: Picture,
   width: number,
   height: number,
+  box: Rect = { x: 0, y: 0, width: picture.width, height: picture.height },
 ): Picture {
+  // The rows the box touches, from the first.
+  const row = Math.max(0, Math.floor(box.y));
+  const rows = Math.max(
+    1,
+    Math.min(picture.height, Math.ceil(box.y + box.height)) - row,
+  );
   const across = runPixelPass(
     device,
     ACROSS,
     picture,
-    { span: picture.width / width },
-    { width, height: picture.height },
+    { span: box.width / width, left: box.x, row },
+    { width, height: rows },
   );
   const out = runPixelPass(
     device,
     DOWN,
     across,
-    { span: picture.height / height },
+    { span: box.height / height, top: box.y - row },
     { width, height },
   );
   closePicture(device, across);

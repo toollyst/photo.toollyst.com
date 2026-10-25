@@ -532,12 +532,11 @@ test('the GPU engine makes the preview, the thumbnail and a measured part exactl
   // A 24 MP photo's preview ratio, the thumbnail (and over a matte) and
   // the part an agent measures (its own pixels, and fit to a side), on an
   // opaque photo and a see-through layer; a real preview of a photo past
-  // 2560 px; and a part past white measured as it is. Against the same
-  // drawing in floats, as they show. The 8-bit side draws with the
-  // canvas's own smoothing, and `area …` is the GPU copy's distance from
-  // the exact mean of what each pixel covers: both only reported.
+  // 2560 px; and a part past white measured as it is. Against the exact
+  // mean of what each pixel covers, worked out in floats, as they show.
+  // The 8-bit side draws with the canvas's own smoothing: only reported.
   console.log(JSON.stringify(apart));
-  expect(Object.keys(apart)).toHaveLength(11 * 2 + 3 + 3);
+  expect(Object.keys(apart)).toHaveLength(9 * 2 + 2 + 3);
   for (const [copy, levels] of Object.entries(apart)) {
     if (!copy.startsWith('gpu ')) continue;
     expect.soft(levels, copy).toBeLessThanOrEqual(255 / 4096);

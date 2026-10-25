@@ -4,17 +4,21 @@ import { previewScaleOf, scaledSize, thumbnailSizeOf } from '../copy-sizes';
 import { blendPictures } from './blend';
 import { emptyPicture } from './empty';
 import { closePicture, type Picture } from './picture';
-import { mappedPicture } from './resample';
+import { mappedPicture, shrinkPicture } from './resample';
 
 /*
  * Worker only. A picture's smaller copies on the GPU: the preview a large
  * photo is computed on first (`previews.ts`'s proxy), the thumbnail
  * (`encode.ts`'s `thumbnailOf`), a part fit to a side (a frame for the
- * screen, what an agent measures). Each is the picture drawn smaller by
- * `mappedPicture`: premultiplied, read from its halves (each the mean of
- * four pixels) at the one that matches how much it shrinks, the two
- * nearest blended. Sizes from `copy-sizes.ts`, the same as the 8-bit
- * engine's.
+ * screen, what an agent measures). Made smaller, each pixel is the exact
+ * mean of what it covers (`shrinkPicture`, premultiplied): no edge goes
+ * softer or harder than the picture has it, at any ratio. Read from
+ * halves instead (`mappedPicture`'s chain, two blended), a hard edge
+ * strays 35 levels from that mean between the halves, and the chain
+ * takes 512 MB and three times as long on a 24 MP photo (173 ms against
+ * 59 ms, docs/high-bit-pipeline.md §5 P1). A part made larger is drawn by
+ * `mappedPicture` (bicubic). Sizes from `copy-sizes.ts`, the same as the
+ * 8-bit engine's.
  */
 
 const wholeOf = (picture: Picture): Rect => ({
@@ -25,8 +29,10 @@ const wholeOf = (picture: Picture): Rect => ({
 });
 
 /**
- * `box` of the picture (pixels, all of it by default) drawn at `size`. A
- * new picture; `picture` is left to the caller.
+ * `box` of the picture (pixels, all of it by default; its edges anywhere
+ * inside it) drawn at `size`: by the exact area mean when no larger than
+ * the box, else bicubically. A new picture; `picture` is left to the
+ * caller.
  */
 export function scaledPicture(
   device: GPUDevice,
@@ -34,6 +40,9 @@ export function scaledPicture(
   size: Size,
   box: Rect = wholeOf(picture),
 ): Picture {
+  if (size.width <= box.width && size.height <= box.height) {
+    return shrinkPicture(device, picture, size.width, size.height, box);
+  }
   const kx = size.width / box.width;
   const ky = size.height / box.height;
   return mappedPicture(

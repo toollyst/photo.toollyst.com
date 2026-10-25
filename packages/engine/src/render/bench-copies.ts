@@ -19,7 +19,7 @@ import {
   thumbnailSizeOf,
 } from './copy-sizes';
 import { thumbnailOf } from './encode';
-import { exactMapped, exactShrunk } from './exact';
+import { exactShrunk } from './exact';
 import { copyOf } from './frames';
 import { previewPicture, scaledPicture, thumbnailPicture } from './gpu/copies';
 import { gpuDevice } from './gpu/device';
@@ -38,7 +38,6 @@ import {
   floatPictureOf,
   measuredFloatsOf,
 } from './gpu/readout';
-import { meshOf } from './gpu/resample';
 import { screenFrameOf } from './gpu/screen';
 
 /*
@@ -48,9 +47,9 @@ import { screenFrameOf } from './gpu/screen';
  * preview, the thumbnail, the part an agent measures), a board's empty
  * picture (`empty`), the frame for the screen (`frame`) and the read-back
  * for files and the agent (`readout`). Each returns its cases in levels of
- * 255: `gpu …` the GPU part's distance from the exact result, `8-bit …`
- * the 8-bit engine's (reported), `area …` the GPU copy's from the exact
- * mean of what each pixel covers (reported), and counts and sizes by name.
+ * 255: `gpu …` the GPU part's distance from the exact result (for a copy
+ * made smaller, the exact mean of what each pixel covers), `8-bit …` the
+ * 8-bit engine's (reported), and counts and sizes by name.
  */
 
 /** An opaque photo and a see-through layer, `width` × `height`. */
@@ -92,31 +91,13 @@ const wholeOf = (size: Size): Rect => ({
   height: size.height,
 });
 
-/** `box` of a `size` picture's floats drawn at `to` as `scaledPicture` draws it, unrounded. */
-function exactScaled(
+/** `box` of a `size` picture's floats at `to` (no larger), each pixel the exact mean of what it covers, unrounded. */
+const exactScaled = (
   floats: Float32Array,
   size: Size,
   to: Size,
   box: Rect = wholeOf(size),
-) {
-  const kx = to.width / box.width;
-  const ky = to.height / box.height;
-  const mesh = meshOf(
-    (s, t) => [(s * size.width - box.x) * kx, (t * size.height - box.y) * ky],
-    to,
-    null,
-  );
-  if (!mesh) throw new Error('The copy lands off the picture.');
-  return exactMapped(
-    floats,
-    size.width,
-    size.height,
-    mesh.points,
-    1,
-    to,
-    false,
-  );
-}
+) => exactShrunk(floats, size.width, size.height, to.width, to.height, box);
 
 /** A picture's floats over an opaque `matte`, unrounded. */
 function overMatte(floats: Float32Array, matte: string) {
@@ -149,9 +130,9 @@ const MATTE = '#ffeedd';
 
 /**
  * The preview copy, the thumbnail (and over a matte) and the part an
- * agent measures, against the same drawing in floats; the 8-bit engine's
- * copies (the canvas's own smoothing) and the GPU's distance from the
- * exact area mean are reported. A real preview on a photo past 2560 px
+ * agent measures, against the exact mean of what each of their pixels
+ * covers, worked out in floats; the 8-bit engine's copies (the canvas's
+ * own smoothing) are reported. A real preview on a photo past 2560 px
  * too, and values past white kept by the measured part.
  */
 export async function parityCopies(
@@ -184,10 +165,6 @@ export async function parityCopies(
       const exact = exactScaled(floats, size, to);
       out[`gpu ${how} ${name}`] = shownApart(gpu, exact);
       out[`8-bit ${how} ${name}`] = shownApart(bytesOf(old), exact);
-      out[`area ${how} ${name}`] = shownApart(
-        gpu,
-        exactShrunk(floats, width, height, to.width, to.height),
-      );
       old.close();
     }
     const exactMatte = overMatte(exactScaled(floats, size, thumbnail), MATTE);
@@ -248,10 +225,6 @@ export async function parityCopies(
   const old = scaledCopy(bitmap, to.width, to.height);
   out['8-bit preview 2600'] = shownApart(bytesOf(old), exact);
   old.close();
-  out['area preview 2600'] = shownApart(
-    gpu,
-    exactShrunk(floats, large.width, large.height, to.width, to.height),
-  );
   closePicture(device, picture);
   // Past white and below black, measured as they are.
   const bright = brightened(
