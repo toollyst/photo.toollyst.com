@@ -4,6 +4,7 @@ import {
   type TraceRequest,
   traceFlow,
 } from '@photo/doc';
+import { isTraceStopped, TRACER_UNAVAILABLE } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -18,8 +19,9 @@ import { translate } from '../../../shared/i18n';
  * Image Trace: the photo as it shows, or one layer alone (`from`), traced
  * into filled vector shapes on a new layer on top (one undo). `preset` is
  * `logo`, `sketch` or `photo`; `colors` the most colors (two or more, not
- * for `sketch`). The tracer loads from the CDN the first time. The new layer
- * and its paths, or null when nothing was added (a toast says why).
+ * for `sketch`). The tracer loads from the CDN the first time; the toast of
+ * a slow trace can stop it. The new layer and its paths, or null when
+ * nothing was added (a toast says why).
  */
 export async function tracePhoto(
   photoId: string,
@@ -30,13 +32,18 @@ export async function tracePhoto(
   let flow: Flow<Traced>;
   try {
     flow = await traceFlow(before, request, photoPorts(photoId));
-  } catch {
+  } catch (error) {
+    // Stopped (Cancel): the window's toast said so.
+    if (isTraceStopped(error)) return null;
     toast.add({
       type: 'error',
       title: translate('Could not trace the image'),
-      description: translate(
-        'The image tracer did not load. Check the connection and try again.',
-      ),
+      description:
+        error instanceof Error && error.message === TRACER_UNAVAILABLE
+          ? translate(
+              'The image tracer did not load. Check the connection and try again.',
+            )
+          : translate('The image tracer stopped before it was done.'),
     });
     return null;
   }

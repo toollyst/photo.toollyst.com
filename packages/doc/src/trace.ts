@@ -18,8 +18,8 @@ import { importSvgLayers } from './svg-import';
 
 /*
  * Image Trace (Illustrator's): a picture traced into filled shapes on a
- * layer of their own on top. The window traces (VTracer, in the render
- * worker: the `trace` port) and gives an SVG file; it comes in as an SVG
+ * layer of their own on top. The window traces (VTracer, in a worker of
+ * its own: the `trace` port) and gives an SVG file; it comes in as an SVG
  * file does (`readSvg` → `importSvgLayers`), with the shapes of one color
  * joined into as few paths as hold them. Every preset cuts the picture into
  * shapes that never overlap, so joining them changes nothing that shows.

@@ -997,6 +997,12 @@ export type {
 } from './render/protocol';
 export { seededRandom } from './render/random';
 export {
+  isTraceStopped,
+  type StopSignal,
+  TRACE_STOPPED,
+  TraceStoppedError,
+} from './render/tracer';
+export {
   FLAT_PLANE,
   type PlaneEdges,
   planeFromCorners,
@@ -1106,6 +1112,7 @@ export {
   MIN_TRACE_COLORS,
   TRACE_COLORS,
   TRACE_PRESETS,
+  TRACER_UNAVAILABLE,
   type TracePreset,
   type TraceSettings,
 } from './trace/settings';

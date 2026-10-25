@@ -1,9 +1,9 @@
 /*
  * Image Trace (Illustrator's): a picture traced into filled vector shapes,
- * by VTracer in the render worker (`trace/vtracer.ts`). What a trace is
- * asked for is a preset, and for the colored ones how many colors; this
- * file turns that into VTracer's options. Shared by the main thread and the
- * worker.
+ * by VTracer in the trace worker (`trace/vtracer.ts`, `trace-worker/`).
+ * What a trace is asked for is a preset, and for the colored ones how many
+ * colors; this file turns that into VTracer's options. Shared by the main
+ * thread and the workers.
  */
 
 /**
@@ -16,6 +16,10 @@ export type TracePreset = (typeof TRACE_PRESETS)[number];
 
 /** The fewest colors a colored trace has; it has no most (Illustrator's full tone has hundreds of thousands). */
 export const MIN_TRACE_COLORS = 2;
+
+/** What a trace says when VTracer did not load (from the CDN). */
+export const TRACER_UNAVAILABLE =
+  'Couldn’t load the image tracer. Check your connection and try again.';
 
 /** What a trace is asked for: a preset, and how many colors at most (not for `sketch`). */
 export type TraceSettings = { preset: TracePreset; colors?: number };
