@@ -2,6 +2,7 @@ import { movesColor, pointColorNumbers } from '../../adjust/point-color';
 import { WGSL_OKLAB } from '../../render/gpu/color';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
+import { WGSL_TRIG } from '../../render/gpu/trig';
 import type { pointColor } from './spec';
 
 /*
@@ -26,6 +27,7 @@ const POINT_COLOR: PixelPass = {
   ],
   code: /* wgsl */ `
 ${WGSL_OKLAB}
+${WGSL_TRIG}
 fn pixel(color: vec4f) -> vec4f {
   let lab = oklab_of(vec3f(linear_of(color.r), linear_of(color.g), linear_of(color.b)));
   let apart = (lab - vec3f(values.tl, values.ta, values.tb)) * vec3f(0.5, 1.0, 1.0);
@@ -33,10 +35,12 @@ fn pixel(color: vec4f) -> vec4f {
   if (w <= 0.0) { return color; }
   let held = length(lab.yz);
   let chroma = held * max(0.0, 1.0 + values.saturation * w);
-  // A gray has no hue to turn; WGSL leaves atan2(0, 0) undefined.
-  let hue = select(atan2(lab.z, lab.y), 0.0, held == 0.0) + values.turn * w;
+  // Its hue turned: (a, b) at chroma 1, turned. A gray has no hue to turn.
+  let hue = select(lab.yz / held, vec2f(1.0, 0.0), held == 0.0);
+  let turn = sin_cos(values.turn * w);
+  let ab = chroma * vec2f(hue.x * turn.y - hue.y * turn.x, hue.x * turn.x + hue.y * turn.y);
   let light = lab.x + values.lightness * 0.25 * w;
-  let out = linear_of_oklab(vec3f(light, chroma * cos(hue), chroma * sin(hue)));
+  let out = linear_of_oklab(vec3f(light, ab));
   return vec4f(encoded_of(out.r), encoded_of(out.g), encoded_of(out.b), color.a);
 }
 `,

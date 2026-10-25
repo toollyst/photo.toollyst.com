@@ -6,6 +6,7 @@ import {
 import { WGSL_OKLAB } from '../../render/gpu/color';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
+import { WGSL_TRIG } from '../../render/gpu/trig';
 import { adjustNumbers, slidersMove } from './sliders';
 import type { adjust } from './spec';
 
@@ -42,18 +43,20 @@ const ADJUST: PixelPass = {
   table: true,
   code: /* wgsl */ `
 ${WGSL_OKLAB}
+${WGSL_TRIG}
 // profile.ts's hueWeight: 0 far from \`at\`, 1 on it, smoothly in between.
 fn hue_weight(hue: f32, at: f32, width: f32) -> f32 {
   let d = abs(((((hue - at) % 360.0) + 540.0) % 360.0) - 180.0);
-  return select(0.5 * (1.0 + cos(3.14159265 * d / width)), 0.0, d >= width);
+  return select(0.5 * (1.0 + sin_cos(3.14159265 * d / width).y), 0.0, d >= width);
 }
 // profile.ts's lookOf, on sRGB values.
 fn look(c: vec3f) -> vec3f {
   let lab = oklab_of(vec3f(linear_of(c.r), linear_of(c.g), linear_of(c.b)));
   var lightness = lab.x;
   let chroma = length(lab.yz);
-  // Math.atan2(0, 0) is 0; WGSL leaves it undefined.
-  var hue = select(degrees(atan2(lab.z, lab.y)), 0.0, chroma == 0.0);
+  var hue = select(degrees(atan_2(lab.z, lab.y)), 0.0, chroma == 0.0);
+  // How far the hues turn it, in degrees.
+  var turned = 0.0;
   var gain = values.chromaOfLook * (1.0 + values.muted * max(0.0, 1.0 - chroma / 0.25));
   let colorful = min(1.0, chroma / ${COLORFUL});
   for (var i = 0u; i < u32(values.hues); i++) {
@@ -62,13 +65,17 @@ fn look(c: vec3f) -> vec3f {
     if (values.mono < 0.5) { gain *= max(0.0, 1.0 + table[i * 5u + 2u] * w); }
     lightness += table[i * 5u + 3u] * w * colorful;
     hue += table[i * 5u + 4u] * w;
+    turned += table[i * 5u + 4u] * w;
   }
   // Within black and white, as the 8-bit look holds it; light already past them stays.
   lightness = clamp(lightness, min(0.0, lab.x), max(1.0, lab.x));
   let held = saturate(lightness);
   lightness += 4.0 * values.contrastOfLook * held * (1.0 - held) * (held - ${PIVOT});
-  let angle = radians(hue);
-  let light = linear_of_oklab(vec3f(lightness, chroma * gain * cos(angle), chroma * gain * sin(angle)));
+  // (a, b) at chroma 1, turned.
+  let unit = select(lab.yz / chroma, vec2f(1.0, 0.0), chroma == 0.0);
+  let turn = sin_cos(radians(turned));
+  let ab = vec2f(unit.x * turn.y - unit.y * turn.x, unit.x * turn.x + unit.y * turn.y);
+  let light = linear_of_oklab(vec3f(lightness, chroma * gain * ab));
   return vec3f(encoded_of(light.r), encoded_of(light.g), encoded_of(light.b));
 }
 fn pixel(color: vec4f) -> vec4f {

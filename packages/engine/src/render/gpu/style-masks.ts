@@ -7,6 +7,7 @@ import { distancePicture } from './distance';
 import { type GatherPass, runGatherPass } from './gather';
 import { type PixelPass, runPixelPass } from './pass';
 import type { Picture } from './picture';
+import { WGSL_TRIG } from './trig';
 
 /*
  * Worker only. Where each layer style effect shows, on the GPU: the same
@@ -34,12 +35,12 @@ const CONTOUR_CURVES: Record<ContourName, string> = {
   linear: 'return t;',
   cone: 'return 1.0 - abs(1.0 - 2.0 * t);',
   'cone-inverted': 'return abs(1.0 - 2.0 * t);',
-  gaussian: 'return 0.5 - 0.5 * cos(PI * t);',
+  gaussian: 'return 0.5 - 0.5 * sin_cos(PI * t).y;',
   'half-round': 'return sqrt(max(0.0, 1.0 - (1.0 - t) * (1.0 - t)));',
-  ring: 'let s = sin(PI * t); return s * s;',
-  'ring-double': 'let s = sin(2.0 * PI * t); return s * s;',
+  ring: 'let s = sin_cos(PI * t).x; return s * s;',
+  'ring-double': 'let s = sin_cos(2.0 * PI * t).x; return s * s;',
   'rolling-slope':
-    'let s = sin(PI * t / 2.0); return 1.0 - 0.5 * t - 0.5 * s * s;',
+    'let s = sin_cos(PI * t / 2.0).x; return 1.0 - 0.5 * t - 0.5 * s * s;',
   'rounded-steps': `let at = t * 4.0;
       let base = min(3.0, floor(at));
       let s = clamp(at - base, 0.0, 1.0);
@@ -51,6 +52,7 @@ const CONTOUR_CURVES: Record<ContourName, string> = {
 
 /** `contour(id, t)`: the contour `CONTOURS[id]`'s curve, evaluated as the CPU does. */
 const WGSL_CONTOUR = /* wgsl */ `
+${WGSL_TRIG}
 const PI = 3.141592653589793;
 fn contour(id: u32, t: f32) -> f32 {
   switch id {
