@@ -73,6 +73,34 @@ describe('fillParts', () => {
     }
     expect(count(parts[0].own) + count(parts[1].own)).toBe(count(hole));
   });
+
+  it('gives the same parts looking only in a box the hole is in', () => {
+    const hole = boxHole(200, 160, { x: 40, y: 30, width: 10, height: 8 });
+    const extra = boxHole(200, 160, { x: 150, y: 120, width: 6, height: 6 });
+    for (let i = 0; i < hole.length; i++) hole[i] |= extra[i];
+    const within = { x: 30, y: 20, width: 140, height: 120 };
+    for (const settings of [TEXTURE, MODEL]) {
+      expect(fillParts(hole, 200, 160, settings, within)).toEqual(
+        fillParts(hole, 200, 160, settings),
+      );
+    }
+    // Each part says where its pixels are on the picture.
+    const [{ area, box, own }] = fillParts(hole, 200, 160, TEXTURE);
+    expect(box).toEqual({ x: 40, y: 30, width: 116, height: 96 });
+    for (let y = 0; y < area.height; y++) {
+      for (let x = 0; x < area.width; x++) {
+        const inside =
+          x + area.x >= box.x &&
+          x + area.x < box.x + box.width &&
+          y + area.y >= box.y &&
+          y + area.y < box.y + box.height;
+        if (!inside) expect(own[y * area.width + x]).toBe(0);
+      }
+    }
+    expect(
+      fillParts(new Uint8Array(200 * 160), 200, 160, TEXTURE, within),
+    ).toEqual([]);
+  });
 });
 
 describe('holeOnSquare', () => {
