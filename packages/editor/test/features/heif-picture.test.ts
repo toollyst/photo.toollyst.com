@@ -9,8 +9,10 @@ import { isAvif } from '../../src/shared/lib/image';
  * A HEIC or AVIF of more than 8 bits (a phone's 10-bit photo, HDR) opens
  * at its depth: the render worker decodes it (`renderEngine.decodePicture`,
  * its decoder from the CDN) and the photo keeps its bits
- * (docs/high-bit-pipeline.md, P2). An 8-bit one opens as before, and so
- * does a deep one when that decoder can't load.
+ * (docs/high-bit-pipeline.md, P2). It opens as the file itself, which the
+ * 32-bit engine reads at that depth when it decodes the photo (P7). An
+ * 8-bit one opens as before, and so does a deep one when that decoder
+ * can't load.
  */
 
 vi.mock('@photo/engine', async (original) => {
@@ -59,7 +61,7 @@ describe('opening a HEIC or AVIF', () => {
     ['hevc', 'IMG_0001.HEIC', 'image/heic'],
     ['av1', 'hdr.avif', 'image/avif'],
   ] as const) {
-    it(`reads a 10-bit ${name.split('.')[1]} at its depth in the render worker, keeping its bits`, async () => {
+    it(`reads a 10-bit ${name.split('.')[1]} at its depth in the render worker, opening the file itself with its bits`, async () => {
       vi.stubGlobal('ImageData', NodeImageData);
       vi.stubGlobal('OffscreenCanvas', NodeCanvas);
       const decode = vi.spyOn(renderEngine, 'decodePicture').mockResolvedValue({
@@ -75,7 +77,7 @@ describe('opening a HEIC or AVIF', () => {
       );
       const opened = await heifToPicture(file);
       expect(decode).toHaveBeenCalledWith(file);
-      expect(opened.blob.type).toBe('image/png');
+      expect(opened.blob).toBe(file);
       expect(opened.bits).toBe(10);
     });
   }
