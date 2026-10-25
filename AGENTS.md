@@ -151,7 +151,7 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
 
 ### 캔버스 엔진과 레이어
 
-**엔진을 WebGPU 32비트로 옮기는 중입니다**(사용자, 2026-10-23, [docs/high-bit-pipeline.md](docs/high-bit-pipeline.md)): 그동안 옛 엔진(8비트 캔버스)에 새 레이어를 더하지 않고 책 기능 채우기를 멈춥니다. 새 엔진은 `render/gpu/`에서 자라고, 모든 레이어가 그 문서의 기준(G1–G11)을 넘으면 한 번에 바꿉니다(섞인 채로 내놓지 않음).
+**엔진을 WebGPU 32비트로 옮기는 중입니다**(사용자, 2026-10-23, [docs/high-bit-pipeline.md](docs/high-bit-pipeline.md)): 그동안 옛 엔진(8비트 캔버스)에 새 레이어를 더하지 않고 책 기능 채우기를 멈춥니다. 새 엔진은 `render/gpu/`에서 자라고, 모든 레이어가 그 문서의 기준 G1–G10을 넘으면 한 번에 바꿉니다(섞인 채로 내놓지 않음; 사용자, 2026-10-25: 타일이 들어갈 자리는 바꾸는 안에서 만들고, G11 타일은 바로 다음). GPU를 쓸 수 없는 기기는 소프트웨어 WebGPU(SwiftShader)로 같은 엔진을 돌리고 느리다고 한 번 알립니다.
 
 캔버스(엔진)가 모든 능력을 가집니다. 엔진은 할 수 있는 일을 레이어 종류로 추상적으로 갖고, 사진의 단계는 그 레이어 하나와 값입니다(`{ toolId: 'layer:<kind>', values }`; `toolId`라는 이름은 아직 남음). **툴 카탈로그·룩·레시피·준비된 레이어·동반 레이어·도구 페이지는 없습니다**(사용자, 2026-10-19: 나중에 새로 만듦). 기능은 대상(사진·글자·모양·레이어·영역·여러 사진)에 붙고, 편집기가 문서와 선택에 맞게 조합합니다([docs/features-by-object.md](docs/features-by-object.md)): `doc`의 `FEATURES`(엔진 레이어마다 하나 `layer:<kind>`와 레이어가 아닌 편집, 대상·쓰는 법 `use`)·`featuresFor(문서, { picked, photos })`, 에디터의 `widgets/features`(`useFeatures(photoId)`, `runFeature(photoId, id, input)`: 기능마다 있는 편집 하나에 묶음), 에이전트의 `get_features`(대상마다 기능과 그것을 하는 MCP 도구). 새 엔진 레이어는 저절로 기능이고, 레이어가 아닌 편집은 `FEATURES` 한 줄 + `runFeature`의 `RUNNERS` 한 줄 + director-tools의 `FEATURE_TOOLS` 한 줄(테스트가 셋이 맞는지 봄) + 한국어(`locale-ko/src/features.ts`). 화면은 나중에 한 번에 설계하고 그때 `useFeatures`를 받습니다.
 
