@@ -1,6 +1,10 @@
-import { closePicture, floatsOf } from '../../render/gpu/picture';
+import {
+  closePicture,
+  floatsOf,
+  pictureOfLevels,
+} from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { GpuRetouch, pictureOfLevels } from '../../render/gpu/retouch';
+import { GpuRetouch } from '../../render/gpu/retouch';
 import { alphaOf, moved } from '../../render/retouch';
 import { healPatch } from '../../retouch/membrane';
 import { clipBox } from '../../retouch/pixels';

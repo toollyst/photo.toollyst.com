@@ -63,6 +63,19 @@ export type StitchPixels = Pixels | LevelPixels;
 export const likeData = <T extends StitchPixels>(pixels: T, length: number) =>
   new (pixels.data.constructor as new (length: number) => T['data'])(length);
 
+/** A photo's brightness (Rec. 601, 0–1), what its points are matched on. */
+export const grayOf = ({ data, width, height }: StitchPixels): Gray => {
+  const out = new Float32Array(width * height);
+  for (let p = 0; p < out.length; p++) {
+    out[p] =
+      (0.299 * data[p * 4] +
+        0.587 * data[p * 4 + 1] +
+        0.114 * data[p * 4 + 2]) /
+      255;
+  }
+  return { data: out, width, height };
+};
+
 /** The fewest shared points that join two photos. */
 const LEAST = 12;
 

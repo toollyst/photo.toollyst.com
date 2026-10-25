@@ -1,7 +1,7 @@
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { filteredPicture } from '../../render/gpu/resample-filter';
+import { sizedPicture } from '../../render/gpu/resample-filter';
 import type { applyImage } from './spec';
 
 /*
@@ -59,10 +59,7 @@ export const gpuApplyImage: GpuRenderer<typeof applyImage.props> = (
   }
   // Another photo is stretched to this one, as a canvas's high-quality drawing
   // stretches it (Resize's `SMOOTHING_FILTERS`), its edges held.
-  const fitted =
-    source.width === input.width && source.height === input.height
-      ? source
-      : filteredPicture(device, source, input.width, input.height, 'bicubic');
+  const fitted = sizedPicture(device, source, input.width, input.height);
   // A new picture even for the whole RGB: the engine blends it over.
   const out = runPixelPass(device, CHANNEL, fitted, {
     channel: CHANNELS[props.channel] ?? 0,

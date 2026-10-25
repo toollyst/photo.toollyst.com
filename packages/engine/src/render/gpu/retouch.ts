@@ -93,13 +93,6 @@ fn pixel(brush: vec4f) -> vec4f {
 `,
 };
 
-/** Levels (0–255) as floats of 0–1. */
-const unitOf = (levels: Float32Array) => levels.map((v) => v / 255);
-
-/** A picture of levels (0–255, straight), on the GPU. */
-export const pictureOfLevels = (device: GPUDevice, pixels: LevelPixels) =>
-  pictureOfFloats(device, pixels.width, pixels.height, unitOf(pixels.data));
-
 /** An alpha (0–255, a value a pixel) as a brush picture: clear but for its alpha. */
 export function brushOfAlpha(
   device: GPUDevice,

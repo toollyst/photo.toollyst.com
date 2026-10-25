@@ -9,7 +9,7 @@ import { drawnBoxOf } from '../../render/gpu/bounds';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { filteredPicture } from '../../render/gpu/resample-filter';
+import { sizedPicture } from '../../render/gpu/resample-filter';
 import type { matchFocus } from './spec';
 
 /*
@@ -75,10 +75,7 @@ export const gpuMatchFocus: GpuRenderer<typeof matchFocus.props> = async (
     bottom: drawn.y + drawn.height - 1,
   };
   const area = focusArea(box, width, height);
-  const background =
-    under.width === width && under.height === height
-      ? under
-      : filteredPicture(device, under, width, height, 'bicubic');
+  const background = sizedPicture(device, under, width, height);
   const sigma = focusBlur(
     await levelsIn(device, input, area),
     await levelsIn(device, background, area),

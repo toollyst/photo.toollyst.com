@@ -5,13 +5,10 @@ import {
   floatsOf,
   type Picture,
   pictureOfBitmap,
+  pictureOfLevels,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import {
-  brushOfAlpha,
-  GpuRetouch,
-  pictureOfLevels,
-} from '../../render/gpu/retouch';
+import { brushOfAlpha, GpuRetouch } from '../../render/gpu/retouch';
 import type { MaskValues } from '../../render/mask';
 import { healPatch } from '../../retouch/membrane';
 import {

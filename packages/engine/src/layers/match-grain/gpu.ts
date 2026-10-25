@@ -6,7 +6,7 @@ import {
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { filteredPicture } from '../../render/gpu/resample-filter';
+import { sizedPicture } from '../../render/gpu/resample-filter';
 import type { matchGrain } from './spec';
 
 /*
@@ -157,10 +157,7 @@ export const gpuMatchGrain: GpuRenderer<typeof matchGrain.props> = async (
 ) => {
   const amount = props.amount / 100;
   if (!under || amount <= 0) return input;
-  const background =
-    under.width === input.width && under.height === input.height
-      ? under
-      : filteredPicture(device, under, input.width, input.height, 'bicubic');
+  const background = sizedPicture(device, under, input.width, input.height);
   const own = await noiseOf(device, input);
   const theirs = await noiseOf(device, background);
   if (background !== under) closePicture(device, background);
