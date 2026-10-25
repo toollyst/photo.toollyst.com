@@ -1,9 +1,16 @@
 import { passesSide, tileBoxes } from '../../core/picture-tiles';
+import type { Plane } from '../../core/spill-plane';
 import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
 import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
 import { sizedParts, sizedPicture } from '../../render/gpu/resample-filter';
-import { type TiledPicture, tiledOfLevels } from '../../render/gpu/tiles';
+import {
+  planeOfPicture,
+  type TiledPicture,
+  tiledOfLevels,
+  tiledOfPlane,
+} from '../../render/gpu/tiles';
 import { memoryBudget } from '../../render/memory-budget';
+import { scratchFree, spilling } from '../../render/spill-work';
 import type { LevelPixels } from '../../retouch/pixels';
 import type { PropsOf } from '../../schema';
 import { boundaryWarp, cropToFilled } from '../../stack/boundary-warp';
@@ -16,6 +23,12 @@ import {
   scalePlan,
   stitch,
 } from '../../stack/panorama';
+import {
+  boundaryWarpSpilled,
+  cropToFilledSpilled,
+  fillEdgesSpilled,
+  stitchSpilled,
+} from '../../stack/spilled';
 import { MATCH_SIDE } from './render';
 import type { panorama } from './spec';
 
@@ -31,8 +44,10 @@ import type { panorama } from './spec';
  * layer shrinks it to the canvas's 16384 px; high-bit-pipeline.md §3): a
  * shot sized past one texture is sized in tiles, and the panorama comes
  * out as tiles that each fit (`panoramaTiles`). What it holds meanwhile is
- * checked against the engine's memory budget first, and past it the layer
- * says so (`stack/budget.ts`).
+ * weighed against the engine's memory budget first (`stack/budget.ts`):
+ * within it, in memory; past it, a band at a time with the rest on the
+ * disk's scratch (`stack/spilled.ts`, the same pixels), and only a disk
+ * without room for that says no.
  */
 
 type Props = PropsOf<typeof panorama.props>;
@@ -142,12 +157,15 @@ export async function panoramaTiles(
   }
   const full = scalePlan(plan, 1 / small);
   const warp = props.boundaryWarp / 100;
-  // Its own size, never shrunk; past the memory budget, said so before
-  // any shot is read at full size.
-  const size = panoramaWork(full, memoryBudget(), {
-    warp: warp > 0,
-    fill: props.fillEdges,
-  });
+  // Its own size, never shrunk; past the memory budget, a band at a time
+  // on the disk's scratch, and said so before any shot is read at full
+  // size when the disk has no room.
+  const size = panoramaWork(
+    full,
+    memoryBudget(),
+    { warp: warp > 0, fill: props.fillEdges },
+    scratchFree(),
+  );
   const notOne = (width: number, height: number) =>
     one && passesSide(width, height, side)
       ? new Error(
@@ -159,6 +177,42 @@ export async function panoramaTiles(
   const early = cropped ? null : notOne(size.width, size.height);
   if (early) throw early;
   status('Stitching…');
+  if (size.spill) {
+    return spilling('This panorama', size, size.spill, async (pool) => {
+      const planes = [];
+      for (const { shot, width, height } of shots) {
+        planes.push(
+          await planeOfPicture(device, shot, width, height, pool, {
+            side,
+            scale: 255,
+          }),
+        );
+      }
+      let made: Plane = await stitchSpilled(
+        planes,
+        full,
+        { blend: props.blend, crop: props.crop && !warp && !props.fillEdges },
+        pool,
+      );
+      for (const plane of planes) plane.close();
+      const then = (next: Plane) => {
+        if (next !== made) made.close();
+        made = next;
+      };
+      if (warp) {
+        status('Warping the edges…');
+        then(await boundaryWarpSpilled(made, warp, pool));
+      }
+      if (props.fillEdges) {
+        status('Filling the edges…');
+        then(await fillEdgesSpilled(made, pool));
+      } else if (props.crop && warp)
+        then(await cropToFilledSpilled(made, pool));
+      const past = notOne(made.width, made.height);
+      if (past) throw past;
+      return tiledOfPlane(device, made, side, pool);
+    });
+  }
   const photos = [];
   for (const { shot, width, height } of shots) {
     photos.push(await levelsAt(device, shot, width, height, side));

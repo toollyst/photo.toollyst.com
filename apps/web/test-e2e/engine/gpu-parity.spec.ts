@@ -778,11 +778,23 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
   // 0–1 again: no NaN, light past white kept, and the GPU against the same
   // solvers in floats. Each panorama made in tiles of 128 px (as one past
   // the GPU's side is), its shots sized in tiles where they pass it: the
-  // same pixels as made whole, no tile past 128.
+  // same pixels as made whole, no tile past 128. Each made again past a
+  // budget far too small for it, a band at a time through a scratch
+  // (RT-154): the same float bits as made in memory (`spilled …` 0); a
+  // panorama whose edges are filled fills tile by tile there, so it is
+  // only reported (`spilled fill …`), never NaN.
   console.log(JSON.stringify(apart));
   expect(
     Object.keys(apart).filter((key) => /^tiled panorama \d+$/.test(key)).length,
   ).toBeGreaterThan(2);
+  for (const kind of ['stack', 'panorama']) {
+    expect(
+      Object.keys(apart).filter((key) =>
+        new RegExp(`^spilled ${kind} \\d+$`).test(key),
+      ).length,
+      kind,
+    ).toBeGreaterThan(2);
+  }
   for (const kind of ['stack', 'panorama']) {
     expect(
       Object.keys(apart).filter((key) =>
@@ -792,7 +804,11 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
     ).toBeGreaterThan(2);
   }
   for (const [what, value] of Object.entries(apart)) {
-    if (what.startsWith('tiled ') && what.endsWith(' side')) {
+    if (what.startsWith('spilled fill ')) {
+      expect.soft(Number.isNaN(value), what).toBe(false);
+    } else if (what.startsWith('spilled ')) {
+      expect.soft(value, what).toBe(0);
+    } else if (what.startsWith('tiled ') && what.endsWith(' side')) {
       expect.soft(value, what).toBeLessThanOrEqual(128);
     } else if (what.startsWith('tiled ')) {
       expect.soft(value, what).toBe(0);

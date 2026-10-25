@@ -6,7 +6,9 @@ import {
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { sizedPicture } from '../../render/gpu/resample-filter';
+import { pictureOfPlane, planeOfPicture } from '../../render/gpu/tiles';
 import { memoryBudget } from '../../render/memory-budget';
+import { scratchFree, spilling } from '../../render/spill-work';
 import { alignAffine, IDENTITY, warpLayer } from '../../stack/align';
 import { stackWork } from '../../stack/budget';
 import {
@@ -17,6 +19,11 @@ import {
   stackPixels,
 } from '../../stack/merge';
 import type { Layer } from '../../stack/pyramid';
+import {
+  mergeSpilled,
+  type SpilledShot,
+  warpSpilled,
+} from '../../stack/spilled';
 import { ALIGN_SIDE, scaled } from './render';
 import type { stack } from './spec';
 
@@ -28,7 +35,9 @@ import type { stack } from './spec';
  * focus stacking, mean and median: solvers over every photo at once), in
  * floats, light past white kept. At this photo's size (one texture
  * holds it, and so each photo sized to it); what the merge holds meanwhile
- * is checked against the engine's memory budget first (`stack/budget.ts`).
+ * is weighed against the engine's memory budget first (`stack/budget.ts`):
+ * within it, in memory; past it, a band at a time with the rest on the
+ * disk's scratch (`stack/spilled.ts`, the same pixels).
  */
 
 /** `picture` as RGB floats at `width` × `height`. */
@@ -60,23 +69,63 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
     .map((id) => photo(id))
     .filter((shot): shot is Picture => shot !== null);
   if (!others.length) return input;
-  // At this photo's size, never shrunk; past the memory budget, said so
-  // before any photo is read.
-  stackWork(
+  // At this photo's size, never shrunk; past the memory budget, a band at
+  // a time on the disk's scratch, and said so before any photo is read
+  // when the disk has no room.
+  const { spill } = stackWork(
     { width, height },
     others.length + 1,
     String(props.mode),
     memoryBudget(),
+    scratchFree(),
   );
   status('Merging photos…');
-  const images = [await layerOf(device, input, width, height)];
-  const covered: Uint8Array[] = [new Uint8Array(width * height).fill(1)];
   const small = Math.min(1, ALIGN_SIDE / Math.max(width, height));
   const sw = Math.max(8, Math.round(width * small));
   const sh = Math.max(8, Math.round(height * small));
   const reference = props.align
     ? grayOf(await layerOf(device, input, sw, sh))
     : null;
+  /** The warp that lines `other` up with this photo, found on small copies. */
+  const warpOf = async (other: Picture) => {
+    const warp = alignAffine(
+      reference as Float32Array,
+      grayOf(await layerOf(device, other, sw, sh)),
+      sw,
+      sh,
+    );
+    return warp === IDENTITY ? warp : scaled(warp, width / sw);
+  };
+  if (spill) {
+    return spilling('Merging these photos', input, spill, async (pool) => {
+      const side = device.limits.maxTextureDimension2D;
+      const planeOf = (picture: Picture) =>
+        planeOfPicture(device, picture, width, height, pool, {
+          side,
+          channels: 3,
+        });
+      const shots: SpilledShot[] = [
+        { image: await planeOf(input), covered: null },
+      ];
+      for (const other of others) {
+        const image = await planeOf(other);
+        if (!reference) {
+          shots.push({ image, covered: null });
+          continue;
+        }
+        shots.push(await warpSpilled(image, await warpOf(other), pool));
+        image.close();
+      }
+      const merged = await mergeSpilled(shots, String(props.mode), pool);
+      for (const { image, covered } of shots) {
+        image.close();
+        covered?.close();
+      }
+      return pictureOfPlane(device, merged, pool);
+    });
+  }
+  const images = [await layerOf(device, input, width, height)];
+  const covered: Uint8Array[] = [new Uint8Array(width * height).fill(1)];
   for (const other of others) {
     const image = await layerOf(device, other, width, height);
     if (!reference) {
@@ -85,16 +134,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
       continue;
     }
     // The warp is found on copies of the same size, so it scales up whole.
-    const warp = alignAffine(
-      reference,
-      grayOf(await layerOf(device, other, sw, sh)),
-      sw,
-      sh,
-    );
-    const lined = warpLayer(
-      image,
-      warp === IDENTITY ? warp : scaled(warp, width / sw),
-    );
+    const lined = warpLayer(image, await warpOf(other));
     images.push(lined.image);
     covered.push(lined.covered);
   }

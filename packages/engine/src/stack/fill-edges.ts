@@ -9,7 +9,14 @@ import type { StitchPixels } from './panorama';
  */
 
 /** Alpha below which a pixel is clear, to be filled. */
-const CLEAR = 128;
+export const CLEAR = 128;
+
+/**
+ * About what the content-aware fill holds a pixel of the picture it fills
+ * at: the picture twice more, its smaller levels, the patches' matches
+ * and costs, and the votes (`retouch/patch-match.ts`).
+ */
+export const FILL_BYTES_A_PIXEL = 100;
 
 /**
  * `pixels` with its clear filled from the rest and every pixel opaque; or,

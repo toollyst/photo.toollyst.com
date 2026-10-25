@@ -1,5 +1,6 @@
 import { boxBlur } from '../core/box-blur';
 import { resamplePixels } from '../core/resample-filter';
+import { memoryDisk } from '../core/spill-plane';
 import type { LayerKind } from '../layers';
 import { gpuRenderers } from '../layers/gpu-renderers';
 import { panoramaTiles } from '../layers/panorama/gpu';
@@ -46,6 +47,8 @@ import {
 } from './gpu/picture';
 import type { GpuContext } from './gpu/renderer';
 import { closeTiled, floatsOfTiled } from './gpu/tiles';
+import { keepMemoryBudget, memoryBudget } from './memory-budget';
+import { keepScratch, type Scratch, scratchNow } from './scratch';
 
 /*
  * Worker only. The layers that merge shots (Merge photos, Panorama;
@@ -61,7 +64,9 @@ import { closeTiled, floatsOfTiled } from './gpu/tiles';
  * smoothing, not bicubic), and on shots past 0–1: none NaN
  * (`bright kind n nonfinite`), light past white kept (`bright kind n
  * most`, the brightest level) and the GPU against the CPU there (`exact
- * bright kind n`).
+ * bright kind n`); and each made past a budget far too small for it, a
+ * band at a time through a scratch in memory, against it made in memory
+ * (`spilledApart`).
  */
 
 type Props = Record<string, unknown>;
@@ -492,6 +497,17 @@ export async function parityMerge(
         bytes.length === gpu.data.length
           ? layerApart(bytes, gpu.data).max
           : Number.NaN;
+      Object.assign(
+        out,
+        await spilledApart(
+          device,
+          entry,
+          n,
+          props,
+          pictures[from],
+          pictures[entry.other],
+        ),
+      );
       const input = brightShots[from];
       const other = brightShots[entry.other];
       const inputPicture = pictureOfFloats(
@@ -593,4 +609,66 @@ async function tiledApart(
   } finally {
     closeTiled(device, tiled);
   }
+}
+
+/** A budget far below what any case holds: 256 KiB, half of it kept in memory. */
+const SPILLED_BUDGET = 256 * 1024;
+
+/** A scratch in memory with room to spare: what the engine's scratch does without a disk. */
+function memoryScratch(): Scratch {
+  const disk = memoryDisk();
+  return {
+    write: (data) => disk.write(data),
+    read: (name) => disk.read(name),
+    remove: (name) => disk.remove(name),
+    setRoom: () => {},
+    free: () => Number.MAX_SAFE_INTEGER,
+  };
+}
+
+/**
+ * The case made past a budget far too small for it (`SPILLED_BUDGET`), a
+ * band at a time through a scratch in memory (`stack/spilled.ts`),
+ * against it made in memory: `spilled kind n`, the floats whose bits
+ * differ (0: the same pixels); for a panorama whose edges are filled
+ * (tile by tile there), `spilled fill kind n`, the largest difference in
+ * levels (reported). A size apart is a NaN.
+ */
+async function spilledApart(
+  device: GPUDevice,
+  entry: Case,
+  n: number,
+  props: Props,
+  input: Picture,
+  other: Picture,
+): Promise<Record<string, number>> {
+  const whole = await rendered(device, entry, props, input, other, 1);
+  const budget = memoryBudget();
+  const scratch = scratchNow();
+  keepMemoryBudget(SPILLED_BUDGET);
+  keepScratch(memoryScratch());
+  let spilled: Floats;
+  try {
+    spilled = await rendered(device, entry, props, input, other, 1);
+  } finally {
+    keepMemoryBudget(budget);
+    keepScratch(scratch);
+  }
+  const filled = entry.given.fillEdges === true;
+  const key = `spilled ${filled ? 'fill ' : ''}${entry.kind} ${n}`;
+  if (sizeApart(spilled, whole)) return { [key]: Number.NaN };
+  if (filled) return { [key]: farthest(spilled.data, whole.data) };
+  const a = new Uint32Array(
+    spilled.data.buffer,
+    spilled.data.byteOffset,
+    spilled.data.length,
+  );
+  const b = new Uint32Array(
+    whole.data.buffer,
+    whole.data.byteOffset,
+    whole.data.length,
+  );
+  let apart = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) apart++;
+  return { [key]: apart };
 }
