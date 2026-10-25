@@ -363,7 +363,6 @@ export {
   readLutFile,
   sampleLut,
 } from './core/lut';
-export { maskBounds } from './core/mask-bounds';
 export {
   type AreaMeasure,
   areaMeasure,
