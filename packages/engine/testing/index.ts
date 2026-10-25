@@ -15,6 +15,8 @@ import { modelPath } from '../src/models/fetch';
 import { PERSON_LANDMARKS } from '../src/selection/people';
 
 /** Our full-precision writers and readers: files in and out at 16 and 32 bits (G4). */
+export { encodeExr } from '../src/codecs/exr';
+export { decodeExr } from '../src/codecs/exr-read';
 export type { FloatPicture } from '../src/codecs/float-picture';
 export { decodePngFloat } from '../src/codecs/png-float';
 export { encodePsd } from '../src/codecs/psd-file';

@@ -10,8 +10,8 @@ import {
  * OpenEXR, the file Photoshop's 32 Bits/Channel and every HDR program
  * exchange: one part of scan lines, the channels R, G, B (and A when any
  * pixel is see-through) as half (16-bit) or full (32-bit) floats, not
- * compressed or ZIP (16 lines a block, zlib after OpenEXR's byte split and
- * predictor). OpenEXR holds linear light with color premultiplied by alpha
+ * compressed, ZIP (16 lines a block, zlib after OpenEXR's byte split and
+ * predictor) or ZIPS (the same a line a block). `exr-read.ts` reads it. OpenEXR holds linear light with color premultiplied by alpha
  * and sRGB's (Rec. 709) primaries when it names none, so the picture's
  * extended sRGB goes in linear and premultiplied, nothing cut. The header
  * has the attributes every reader needs, and nothing else. Pure but for the
@@ -21,8 +21,8 @@ import {
 export type ExrOptions = {
   /** half (16-bit floats, the usual) or float (32-bit). half when not given. */
   pixelType?: 'half' | 'float';
-  /** ZIP or none. ZIP when not given. */
-  compression?: 'zip' | 'none';
+  /** ZIP (16 lines a block), ZIPS (a line a block) or none. ZIP when not given. */
+  compression?: 'zip' | 'zips' | 'none';
   /** linear light (the default, what OpenEXR means) or the samples as given. */
   transfer?: FloatTransfer;
 };
@@ -131,6 +131,7 @@ export async function encodeExr(
       ];
   const size = pixelType === 'half' ? 2 : 4;
   const lines = compression === 'zip' ? ZIP_LINES : 1;
+  const code = { none: 0, zips: 2, zip: 3 }[compression];
 
   const header = new Bytes();
   header.u8(0x76, 0x2f, 0x31, 0x01); // 20000630
@@ -145,9 +146,7 @@ export async function encodeExr(
     }
     v.u8(0);
   });
-  header.attribute('compression', 'compression', (v) =>
-    v.u8(compression === 'zip' ? 3 : 0),
-  );
+  header.attribute('compression', 'compression', (v) => v.u8(code));
   for (const name of ['dataWindow', 'displayWindow']) {
     header.attribute(name, 'box2i', (v) => {
       v.i32(0);
@@ -188,7 +187,7 @@ export async function encodeExr(
       });
     }
     blocks.push(
-      compression === 'zip'
+      compression !== 'none'
         ? zip(raw).then((packed) => (packed.length < raw.length ? packed : raw))
         : Promise.resolve(raw),
     );
