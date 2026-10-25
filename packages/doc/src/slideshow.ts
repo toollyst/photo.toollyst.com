@@ -1,4 +1,4 @@
-import { MAX_CANVAS } from '@photo/engine';
+import { MAX_CANVAS, MAX_DURATION } from '@photo/engine';
 
 import {
   type Anchor,
@@ -138,6 +138,15 @@ export const SLIDESHOW_TEMPLATES: readonly SlideshowTemplate[] = [
  */
 const MAX_SIDE = MAX_CANVAS;
 
+/** The shortest a slide shows, in seconds. */
+export const MIN_SLIDE = 0.1;
+/**
+ * The longest a slide shows, in seconds: as long as a video on the
+ * timeline goes (10 hours; RT-139, was 60 seconds, which Fit to Music
+ * also stopped at, so long music outran the slides).
+ */
+export const MAX_SLIDE = MAX_DURATION;
+
 const ANCHORS: readonly Anchor[] = [
   'top-left',
   'top',
@@ -250,7 +259,7 @@ export function normalizeSlideshowSettings(
       : base.texts,
     intro: titleOf(given.intro, base.intro),
     ending: titleOf(given.ending, base.ending),
-    slide: num(given.slide, base.slide, 0.1, 60),
+    slide: num(given.slide, base.slide, MIN_SLIDE, MAX_SLIDE),
     fade: num(given.fade, base.fade, 0, 10),
     format: oneOf(['video', 'pdf'] as const, given.format, base.format),
     fps: Math.round(num(given.fps, base.fps, 1, 60)),
@@ -408,7 +417,7 @@ export const slideshowLength = (
 /**
  * Lightroom's Fit to Music: the settings with each slide as long as makes
  * `count` slides (their fades kept) last `seconds`, as far as a slide may
- * be (0.1–60 seconds); as they are when Fit to Music is off.
+ * be (`MIN_SLIDE`–`MAX_SLIDE`); as they are when Fit to Music is off.
  */
 export function fittedToMusic(
   settings: SlideshowSettings,
@@ -419,7 +428,10 @@ export function fittedToMusic(
   const slide = (seconds - (count - 1) * settings.fade) / count;
   return {
     ...settings,
-    slide: Math.min(60, Math.max(0.1, Math.round(slide * 1000) / 1000)),
+    slide: Math.min(
+      MAX_SLIDE,
+      Math.max(MIN_SLIDE, Math.round(slide * 1000) / 1000),
+    ),
   };
 }
 

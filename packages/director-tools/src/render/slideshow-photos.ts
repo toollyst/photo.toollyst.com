@@ -5,6 +5,8 @@
 import { type ToolContext, tool } from '@photo/director-mcp';
 import {
   DEFAULT_SLIDESHOW,
+  MAX_SLIDE,
+  MIN_SLIDE,
   normalizeSlideshowSettings,
   SLIDESHOW_TEMPLATES,
   type SlideshowSettings,
@@ -119,8 +121,8 @@ const Settings = z
     ending: Title.describe('A title slide last; null: none.'),
     slide: z
       .number()
-      .min(0.1)
-      .max(60)
+      .min(MIN_SLIDE)
+      .max(MAX_SLIDE)
       .nullable()
       .describe('Seconds a slide shows.'),
     fade: z

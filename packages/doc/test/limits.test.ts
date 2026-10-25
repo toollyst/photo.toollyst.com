@@ -14,6 +14,7 @@ import {
   dataSetOf,
   defineVariable,
   developPresetOf,
+  fittedToMusic,
   type GalleryPhoto,
   importDataSets,
   keywordPath,
@@ -45,6 +46,7 @@ import {
   slideshowSlides,
   takeSnapshot,
   uniqueKeywords,
+  webGalleryExports,
   webGalleryPages,
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
@@ -364,6 +366,31 @@ describe('ranges at least Lightroom’s, Photoshop’s and Illustrator’s (RT-1
     expect(gallery.columns).toBe(24);
   });
 
+  it('makes a web gallery’s pictures any size, never past the photo’s own (were 64–1200 and 320–4096 px)', () => {
+    const gallery = normalizeWebGallerySettings({ thumb: 16, large: 8_000 });
+    expect([gallery.thumb, gallery.large]).toEqual([16, 8_000]);
+    // A photo smaller than asked is kept its own size, never enlarged.
+    expect(webGalleryExports(gallery).large.size).toMatchObject({
+      long: 8_000,
+      enlarge: false,
+    });
+    const big = normalizeWebGallerySettings({ thumb: 2_000, large: 1 });
+    expect([big.thumb, big.large]).toEqual([2_000, 1]);
+  });
+
+  it('shows a slide as long as a video goes, and fits it to long music (was 0.1–60 seconds)', () => {
+    const slideshow = normalizeSlideshowSettings({ slide: 600 });
+    expect(slideshow.slide).toBe(600);
+    expect(normalizeSlideshowSettings({ slide: 40_000 }).slide).toBe(36_000);
+    // Three slides to an hour of music: each as long as it takes.
+    const fitted = fittedToMusic(
+      { ...slideshow, fade: 0, fitToMusic: true },
+      3,
+      3_600,
+    );
+    expect(fitted.slide).toBe(1_200);
+  });
+
   it('exports for screens at 0.01× to 1000×, as far as the size in % goes (was 0.1–10)', () => {
     const settings = normalizeExportSettings({
       screens: [
@@ -493,6 +520,15 @@ describe('words and turns as Lightroom keeps them (no limit; were cut in silence
     });
     expect([gallery.title, gallery.caption]).toEqual([words, words]);
     expect(gallery.description).toHaveLength(5_000);
+  });
+
+  it('a watermark keeps all its words and its font’s name (were 120 and 80 letters)', () => {
+    const words = long(1_000);
+    const font = `g:${'Font '.repeat(40)}`;
+    const watermark = normalizeExportSettings({
+      watermark: { text: words, font },
+    }).watermark;
+    expect([watermark?.text, watermark?.font]).toEqual([words.trim(), font]);
   });
 
   it('a text variable keeps all its words', () => {

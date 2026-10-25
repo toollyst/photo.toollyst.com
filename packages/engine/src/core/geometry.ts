@@ -69,23 +69,23 @@ export const MAX_CANVAS = 16384;
 export const MIN_PLACEMENT = 1 / MAX_CANVAS;
 
 /**
- * Keeps an overlay's box a sensible size, near the image, turned −180–180°.
- * At least 1% of it (all of a thinner box) stays on the image.
+ * Keeps an overlay's box at least a pixel of the largest canvas on each
+ * side, turned −180–180°. It may be any size and anywhere, past the image
+ * or wholly off it, as Photoshop keeps a layer on its pasteboard (RT-139;
+ * was 4× the image, 1% of it on the image). Its turn is kept to a
+ * millionth of a degree (0.005 px at the end of a 300,000 px side; was
+ * 0.1°), which leaves out only the float noise of turning it round.
  * Its mirror, slant, corners and warp stay when they are valid and do
  * something, and are left out otherwise (`placementExtras`).
  */
 export function clampPlacement(placement: Placement): Placement {
-  const width = clamp(placement.width, MIN_PLACEMENT, 4);
-  const height = clamp(placement.height, MIN_PLACEMENT, 4);
   const turned = ((((placement.rotation + 180) % 360) + 360) % 360) - 180;
-  const showsX = Math.min(width, 0.01);
-  const showsY = Math.min(height, 0.01);
   return {
-    x: clamp(placement.x, -width + showsX, 1 - showsX),
-    y: clamp(placement.y, -height + showsY, 1 - showsY),
-    width,
-    height,
-    rotation: Math.round(turned * 10) / 10,
+    x: placement.x,
+    y: placement.y,
+    width: Math.max(MIN_PLACEMENT, placement.width),
+    height: Math.max(MIN_PLACEMENT, placement.height),
+    rotation: Math.round(turned * 1e6) / 1e6,
     ...placementExtras(placement),
   };
 }

@@ -9,6 +9,8 @@ import {
   canvasSize,
   changeSlice,
   type Edit,
+  LEAST_SCREEN_SCALE,
+  MOST_SCREEN_SCALE,
   removeSlices,
   setSliceScales,
   slicesFromGuides,
@@ -27,7 +29,7 @@ const Box = z.object({
 });
 
 const Scale = z.object({
-  scale: z.number().positive().max(4),
+  scale: z.number().min(LEAST_SCREEN_SCALE).max(MOST_SCREEN_SCALE),
   suffix: z.string().max(40),
   format: z.enum(['png', 'jpeg', 'webp', 'avif', 'tiff']),
 });

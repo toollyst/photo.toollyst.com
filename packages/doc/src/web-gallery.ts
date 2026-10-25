@@ -86,8 +86,14 @@ export function normalizeWebGallerySettings(
     columns: Math.round(
       num(given.columns, base.columns, 1, Number.POSITIVE_INFINITY),
     ),
-    thumb: Math.round(num(given.thumb, base.thumb, 64, 1200)),
-    large: Math.round(num(given.large, base.large, 320, 4096)),
+    // Any size from a pixel (RT-139; were 64–1200 and 320–4096 px): never
+    // past the photo's own (`webGalleryExports` does not enlarge).
+    thumb: Math.round(
+      num(given.thumb, base.thumb, 1, Number.POSITIVE_INFINITY),
+    ),
+    large: Math.round(
+      num(given.large, base.large, 1, Number.POSITIVE_INFINITY),
+    ),
     caption: words(given.caption, base.caption),
     background: color(given.background, base.background),
     text: color(given.text, base.text),

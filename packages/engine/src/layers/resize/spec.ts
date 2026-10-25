@@ -29,11 +29,15 @@ export const resize = defineLayer({
         { value: 'exact', label: 'Exact size' },
       ],
     }),
+    // Any percentage, as Photoshop's Image Size (RT-139; was 1–400%): what
+    // is larger than a canvas makes yet says so when it is drawn (G11).
     scale: prop.number({
       label: 'Scale',
       default: 50,
-      min: 1,
-      max: 400,
+      min: 0.001,
+      max: Number.POSITIVE_INFINITY,
+      sliderMin: 1,
+      sliderMax: 400,
       unit: '%',
       slider: true,
       visible: is('scale'),

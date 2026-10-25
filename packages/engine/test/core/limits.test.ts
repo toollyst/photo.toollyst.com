@@ -15,6 +15,8 @@ import {
   normalizeValue,
   normalizeWarp,
   prop,
+  resizeTarget,
+  scaleEffects,
   warpCells,
 } from '../../src';
 import { normalizeAreaShape } from '../../src/core/area';
@@ -428,6 +430,80 @@ describe('value ranges at least Photoshop’s and Illustrator’s (RT-139)', () 
   it('makes any number of Transform effect copies (was 50)', () => {
     const [effect] = normalizeEffects([{ type: 'transform', copies: 500 }]);
     expect((effect as { copies: number }).copies).toBe(500);
+  });
+
+  it('scales and moves with the Transform effect any amount (were 0–1000% and ±100%)', () => {
+    const [effect] = normalizeEffects([
+      { type: 'transform', scaleX: 5_000, scaleY: 0, moveX: -500, moveY: 800 },
+    ]);
+    expect(effect).toMatchObject({
+      scaleX: 5_000,
+      scaleY: 0,
+      moveX: -500,
+      moveY: 800,
+    });
+    // A canvas made smaller keeps a move's pixels, past the old ±100%.
+    const [scaled] = scaleEffects([{ type: 'transform', moveX: 90 }], 4);
+    expect((scaled as { moveX: number }).moveX).toBe(360);
+  });
+
+  it('keeps a layer’s box any size, anywhere, turned to a millionth of a degree (were 4× the image, 1% on it, 0.1°)', () => {
+    const box = { x: 0, y: 0, width: 0.5, height: 0.5, rotation: 0 };
+    const placement = prop.transform({ label: 'Placement', default: box });
+    // Photoshop keeps a layer far past the canvas, and wholly off it.
+    const far = { x: -50, y: 30, width: 100, height: 0.5, rotation: 12.3456 };
+    expect(normalizeValue(placement, far)).toEqual(far);
+    const off = { x: 1.5, y: -2, width: 0.25, height: 0.25, rotation: 0 };
+    expect(normalizeValue(placement, off)).toEqual(off);
+    // Turned as finely as given, its float noise left out.
+    expect(normalizeValue(placement, { ...box, rotation: 370.123456 })).toEqual(
+      { ...box, rotation: 10.123456 },
+    );
+  });
+
+  it('resizes by any percentage, its slider where it was (was 1–400%)', () => {
+    const scale = spec('resize', 'scale');
+    expect(normalizeValue(scale, 0.01)).toBe(0.01);
+    expect(normalizeValue(scale, 2_000)).toBe(2_000);
+    expect(
+      scale.type === 'number' && [scale.sliderMin, scale.sliderMax],
+    ).toEqual([1, 400]);
+    const props = {
+      ...Object.fromEntries(
+        Object.entries(getLayerSpec('resize')?.props ?? {}).map(
+          ([key, each]) => [key, each.default],
+        ),
+      ),
+      mode: 'scale',
+      scale: 2_000,
+    } as Parameters<typeof resizeTarget>[1];
+    expect(resizeTarget({ width: 300, height: 200 }, props)).toEqual({
+      width: 6_000,
+      height: 4_000,
+    });
+  });
+
+  it('stretches letters and shifts them off the baseline any amount (were 10–400% and ±100%)', () => {
+    // Photoshop's scales are 0–1000%, Illustrator's more; a baseline shift
+    // in points has no end against a size.
+    const [run] = normalizeRuns([
+      {
+        start: 0,
+        end: 1,
+        horizontalScale: 0.01,
+        verticalScale: 5_000,
+        baselineShift: -5_000,
+      },
+    ]);
+    expect([run.horizontalScale, run.verticalScale, run.baselineShift]).toEqual(
+      [0.01, 5_000, -5_000],
+    );
+    const shift = spec('text', 'baselineShift');
+    expect(normalizeValue(shift, 500)).toBe(500);
+    expect(normalizeValue(shift, -500)).toBe(-500);
+    expect(
+      shift.type === 'number' && [shift.sliderMin, shift.sliderMax],
+    ).toEqual([-100, 100]);
   });
 
   it('slants a box and a selection to 89.99°, never to 90 (were 80 and 85)', () => {

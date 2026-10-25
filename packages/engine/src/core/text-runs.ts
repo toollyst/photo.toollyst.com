@@ -203,9 +203,11 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
       ? value
       : undefined,
   letterSpacing: number(-100, 1000),
-  baselineShift: number(-100, 100),
-  horizontalScale: number(10, 400),
-  verticalScale: number(10, 400),
+  // Any shift and stretch (RT-139; were ±100% and 10–400%): Photoshop's
+  // scales are 0–1000%, and a shift in points has no end against a size.
+  baselineShift: number(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY),
+  horizontalScale: number(0.01, Number.POSITIVE_INFINITY),
+  verticalScale: number(0.01, Number.POSITIVE_INFINITY),
   uppercase: boolean,
   smallCaps: oneOf(['off', 'small', 'all-small'] as const),
   underline: boolean,

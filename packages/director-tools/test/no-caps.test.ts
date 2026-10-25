@@ -90,16 +90,14 @@ const json = (schema: z.ZodType) =>
  * cut there without a word. Words the document trims (`doc`'s export
  * settings), and an element's values from the engine's own specs (layers
  * below). Names have none (RT-139: a layer's, an action's, a preset's, a
- * photo's … were 60, 80 and 120).
+ * photo's … were 60, 80 and 120), nor a watermark's words (were 120).
  */
 const KEPT = [
   'artboards.rect: 4 items', // [width, height] or [x, y, width, height]
   'export_photos.settings.names: 200 letters', // doc export-settings
   'export_photos.settings.screens[].suffix: 40 letters',
-  'export_photos.settings.watermark.text: 120 letters',
   'export_presets.settings.names: 200 letters', // doc export-settings
   'export_presets.settings.screens[].suffix: 40 letters',
-  'export_presets.settings.watermark.text: 120 letters',
   'slices.scales[].suffix: 40 letters',
 ];
 
@@ -311,6 +309,77 @@ describe('a call past an old most', () => {
     );
   });
 
+  test('takes a box, a resize, letters and a Transform effect past the old ranges', () => {
+    const element = (id: string) => {
+      const found = layerTools.find((tool) => tool.id === id);
+      if (!found) throw new Error(id);
+      return toolInput(found);
+    };
+    // A box any size and anywhere (was 4× the image).
+    const placement = {
+      x: -40,
+      y: 3,
+      width: 100,
+      height: 0.25,
+      rotation: 12.3456,
+    };
+    expect(
+      wrongAt(element('layer:shape'), { placement }, /^(width|height)$/),
+    ).toEqual([]);
+    expect(
+      wrongAt(
+        element('layer:shape'),
+        { placement: { ...placement, width: 0 } },
+        /^width$/,
+      ),
+    ).not.toEqual([]);
+    // A resize by any percentage (was 1–400%).
+    expect(
+      wrongAt(element('layer:resize'), { scale: 2_000 }, /^scale$/),
+    ).toEqual([]);
+    // A baseline shift any way (was ±100%), and the schema stays JSON.
+    for (const shift of [-500, 500]) {
+      expect(
+        wrongAt(
+          element('layer:text'),
+          { baselineShift: shift },
+          /^baselineShift$/,
+        ),
+      ).toEqual([]);
+    }
+    expect(JSON.stringify(json(element('layer:text')))).not.toContain(
+      'Infinity',
+    );
+    const textStyle = tools.find((tool) => tool.name === 'text_style');
+    if (!textStyle) throw new Error('text_style');
+    expect(
+      wrongAt(
+        textStyle.input,
+        {
+          style: {
+            horizontalScale: 0.01,
+            verticalScale: 5_000,
+            baselineShift: -5_000,
+          },
+        },
+        /^(horizontalScale|verticalScale|baselineShift)$/,
+      ),
+    ).toEqual([]);
+    // A Transform effect scaled and moved any amount (were 0–1000%, ±100%).
+    const effects = layerTools
+      .map((tool) => (toolInput(tool) as z.ZodObject).shape.effects)
+      .find(Boolean);
+    if (!effects) throw new Error('no element with live effects');
+    expect(
+      wrongAt(
+        effects,
+        [{ type: 'transform', scaleX: 5_000, moveX: -500, moveY: 800 }],
+        /^(scaleX|moveX|moveY)$/,
+      ),
+    ).toEqual([]);
+    expect(JSON.stringify(json(effects))).not.toContain('Infinity');
+  });
+
   test('takes Lightroom’s print, book, slideshow and web past the old ranges', () => {
     // A print grid of any rows and columns (was 20 × 20), type from 0.01 pt
     // with no most (was 4–144) and tracking −100–1000% (was −10–60).
@@ -343,7 +412,20 @@ describe('a call past an old most', () => {
         all,
       ),
     ).toEqual([]);
-    // A web gallery in any number of columns (was 1–10).
-    expect(wrongAt(settings('web_gallery'), { columns: 24 }, all)).toEqual([]);
+    // A web gallery in any number of columns (was 1–10), its pictures
+    // any size (were 64–1200 and 320–4096 px).
+    expect(
+      wrongAt(
+        settings('web_gallery'),
+        { columns: 24, thumb: 16, large: 8_000 },
+        /^(columns|thumb|large)$/,
+      ),
+    ).toEqual([]);
+    // A slide as long as a video goes (was 60 seconds), never longer.
+    const slideshow = settings('slideshow_photos').partial();
+    expect(wrongAt(slideshow, { slide: 600 }, /^slide$/)).toEqual([]);
+    expect(wrongAt(slideshow, { slide: 40_000 }, /^slide$/)).not.toEqual([]);
+    // Lightroom's slideshow video and Photoshop's Render Video end at 60 fps.
+    expect(wrongAt(slideshow, { fps: 61 }, /^fps$/)).not.toEqual([]);
   });
 });

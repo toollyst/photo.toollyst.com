@@ -125,7 +125,7 @@ const Settings = z
     ),
     watermark: z
       .object({
-        text: z.string().max(120).nullable().describe('Text, or null.'),
+        text: z.string().nullable().describe('Text, or null.'),
         picture: z
           .string()
           .nullable()
