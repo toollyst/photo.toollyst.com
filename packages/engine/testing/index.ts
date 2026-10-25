@@ -50,6 +50,9 @@ export {
   goldenApart,
   goldenOf,
 } from '../src/render/golden';
+/** Content-aware fill both ways, to hold the GPU's parallel fill to the sequential one's quality. */
+export { inpaint } from '../src/retouch/patch-match';
+export { inpaintParallel } from '../src/retouch/patch-match-parallel';
 
 /** A face drawn as rings: centre and size as 0–1 of the photo; `closed`, its eyes shut. */
 export type StandInFace = {
