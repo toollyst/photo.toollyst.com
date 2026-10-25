@@ -208,11 +208,32 @@ export function sampledCover(
 export const dabReach = (dab: Pick<Dab, 'size'>, sampled = false) =>
   (sampled ? dab.size * Math.SQRT1_2 : dab.size / 2) + 1;
 
+/** A brush's tip: a sampled one (null for round), how hard its edge is (0–1), and whether it is hard-edged. */
+export type BrushTip = { tip: Tip | null; hardness: number; aliased: boolean };
+
+/** The brush's tip as `stroke` paints with it. */
+export function brushTip(brush: Brush, stroke: Stroke): BrushTip {
+  return {
+    tip: brush.tip ? decodeTip(brush.tip) : null,
+    hardness: (brush.hardness ?? 100 - (stroke.soft ?? 0)) / 100,
+    aliased: brush.aliased === true,
+  };
+}
+
+/**
+ * Whether a brush's paint is its dabs alone, then its opacity: no noise,
+ * dual tip, texture, pattern or wet edges worked over them.
+ */
+export const dabsAlone = (brush: Brush) =>
+  !brush.noise &&
+  !brush.dual &&
+  !brush.texture &&
+  !brush.pattern &&
+  !brush.wetEdges;
+
 /** How much of the brush's tip, round or sampled, covers a pixel from a dab's middle. */
 export function brushCover(brush: Brush, stroke: Stroke) {
-  const tip = brush.tip ? decodeTip(brush.tip) : null;
-  const hardness = (brush.hardness ?? 100 - (stroke.soft ?? 0)) / 100;
-  const aliased = brush.aliased === true;
+  const { tip, hardness, aliased } = brushTip(brush, stroke);
   return {
     sampled: tip !== null,
     cover: (dx: number, dy: number, dab: Dab) =>
