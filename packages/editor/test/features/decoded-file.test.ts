@@ -16,8 +16,9 @@ import { noStreams } from '../file-workers';
  * A TIFF or OpenEXR the person opens is read by the render worker at its
  * own depth, its Deflate pieces inflated by the file workers (RT-143's
  * follow-up): a large one held the window for seconds. Here the window's
- * streams throw. The photo is that picture in 8 bits until the 32-bit
- * engine, and keeps the bits the file had (docs/high-bit-pipeline.md, P2).
+ * streams throw. A file deeper than 8 bits opens as itself, which the
+ * 32-bit engine reads at its depth (docs/high-bit-pipeline.md, P7); an
+ * 8-bit one as a PNG of that picture. Both keep the bits the file had.
  */
 
 vi.mock('@photo/engine', async (original) => {
@@ -81,7 +82,7 @@ describe('opening a file the browser can’t decode', () => {
   });
 
   for (const kind of ['TIFF', 'OpenEXR'] as const) {
-    it(`inflates none of a ${kind} on the window, its pixels and bits as the engine reads them`, async () => {
+    it(`inflates none of a deep ${kind} on the window, and opens the file itself with its bits`, async () => {
       const [width, height] = [200, 400];
       const data = new Float32Array(width * height * 4);
       for (let i = 0; i < data.length; i++) data[i] = ((i * 37) % 101) / 100;
@@ -90,22 +91,47 @@ describe('opening a file the browser can’t decode', () => {
         kind === 'TIFF'
           ? await encodeDeepTiff({ width, height, data }, { bits: 16 })
           : await encodeExr({ width, height, data });
-      const alone = await openedBytesOf(file, inflate);
       vi.stubGlobal('ImageData', NodeImageData);
       vi.stubGlobal('OffscreenCanvas', NodeCanvas);
       noStreams();
-      const { blob, bits } = await decodedToPng(
-        new Blob([file as BlobPart], { type: 'image/tiff' }),
-      );
-      expect(blob.type).toBe('image/png');
+      const given = new Blob([file as BlobPart], { type: 'image/tiff' });
+      const { blob, bits } = await decodedToPng(given);
+      expect(blob).toBe(given);
       expect(bits).toBe(16);
+      expect(drawn).toBeNull();
+      // A file the system gave no type is typed by its first bytes.
+      const untyped = await decodedToPng(new Blob([file as BlobPart]));
+      expect(untyped.blob.type).toBe(
+        kind === 'TIFF' ? 'image/tiff' : 'image/x-exr',
+      );
+      expect(untyped.blob.size).toBe(file.length);
+    });
+  }
+
+  it('opens an 8-bit file as the PNG of its picture, as the engine reads it', async () => {
+    const [width, height] = [200, 400];
+    const data = new Float32Array(width * height * 4);
+    for (let i = 0; i < data.length; i++) data[i] = ((i * 37) % 101) / 100;
+    const file = await encodeDeepTiff({ width, height, data }, { bits: 16 });
+    const alone = await openedBytesOf(file, inflate);
+    vi.stubGlobal('ImageData', NodeImageData);
+    vi.stubGlobal('OffscreenCanvas', NodeCanvas);
+    // The engine's picture, said to be 8 bits a sample.
+    const decode = vi
+      .spyOn(renderEngine, 'decodePicture')
+      .mockResolvedValue({ ...alone, bits: 8 });
+    try {
+      const { blob, bits } = await decodedToPng(new Blob(['tif']));
+      expect(blob.type).toBe('image/png');
+      expect(bits).toBe(8);
       expect([drawn?.width, drawn?.height]).toEqual([width, height]);
-      // Byte for byte (a loop: `toEqual` walks a big array slowly).
       const got = drawn?.data ?? new Uint8ClampedArray(0);
       expect(got.length).toBe(alone.data.length);
       expect(got.every((value, i) => value === alone.data[i])).toBe(true);
-    });
-  }
+    } finally {
+      decode.mockRestore();
+    }
+  });
 
   it('passes on what of the file did not come in', async () => {
     vi.stubGlobal('ImageData', NodeImageData);

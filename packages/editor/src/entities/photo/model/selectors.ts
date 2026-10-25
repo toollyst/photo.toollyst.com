@@ -6,12 +6,17 @@ import type { Frame, Photo, PhotoNode, PhotoResults } from './types';
 // The frames and files a photo's results give. Reading the document itself
 // (rows, groups, zones, what is selected) is @photo/doc's.
 
+/*
+ * A source deeper than 8 bits (a 16-bit PNG, a TIFF, an OpenEXR, a RAW's
+ * develop) is shown as the engine has it, not as the browser decodes its
+ * file (which it can't for most of them).
+ */
 const sourceFrame = (photo: Photo): Frame => ({
   key: 'source',
   width: photo.source.width,
   height: photo.source.height,
   thumbUrl: photo.source.thumbUrl,
-  url: photo.source.url,
+  ...(photo.sourceBits ? {} : { url: photo.source.url }),
   version: 'source',
 });
 

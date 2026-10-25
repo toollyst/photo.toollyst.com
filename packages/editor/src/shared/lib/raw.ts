@@ -1,14 +1,19 @@
-import { developRaw, packRawPixels, type RawPixels } from '@photo/engine';
+import {
+  developRawFloats,
+  packRawPixels,
+  type RawPixels,
+  renderEngine,
+} from '@photo/engine';
 
 import { cdnConfig } from '../config/cdn';
-import { canvasToBlob } from './image';
 
 /*
- * Camera RAW files open as PNG: LibRaw (WASM from the CDN, in a worker of
- * its own so the window keeps going) demosaics the sensor's data with the
- * camera's white balance into linear 16-bit sRGB, and the engine develops
- * that into the picture (`developRaw`: exposure, highlights rolled off
- * rather than clipped). The work keeps pointing at the RAW file itself.
+ * Camera RAW files open as a float TIFF: LibRaw (WASM from the CDN, in a
+ * worker of its own so the window keeps going) demosaics the sensor's data
+ * with the camera's white balance into linear 16-bit sRGB, and the engine
+ * develops that into the picture in floats (`developRawFloats`: exposure,
+ * highlights rolled off rather than clipped), nothing rounded to bytes.
+ * The work keeps pointing at the RAW file itself.
  */
 
 /** What LibRaw is asked for: linear 16-bit sRGB, the camera's white balance. */
@@ -80,19 +85,18 @@ export async function rawCameraData(file: Blob): Promise<Blob> {
 }
 
 /**
- * A RAW file developed as the PNG the photo opens with. LibRaw hands its
- * pixels over at 16 bits: the photo keeps them (`bits`) for the 32-bit
- * engine (docs/high-bit-pipeline.md, P2), which develops it again.
+ * A RAW file developed as the picture the photo opens with: its floats as
+ * a float TIFF (the app's own pixels, written by the file workers), the 16
+ * bits a sample LibRaw handed over kept with it (`bits`).
  */
 export async function rawToPng(
   file: Blob,
 ): Promise<{ blob: Blob; bits: number; original?: undefined }> {
   const raw = await decode(new Uint8Array(await file.arrayBuffer()));
-  const canvas = new OffscreenCanvas(raw.width, raw.height);
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('No canvas to develop the RAW onto.');
-  const pixels = context.createImageData(raw.width, raw.height);
-  pixels.data.set(developRaw(raw));
-  context.putImageData(pixels, 0, 0);
-  return { blob: await canvasToBlob(canvas, 'image/png'), bits: 16 };
+  const blob = await renderEngine.writeFloatFile({
+    width: raw.width,
+    height: raw.height,
+    data: developRawFloats(raw),
+  });
+  return { blob, bits: 16 };
 }

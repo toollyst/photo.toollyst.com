@@ -38,8 +38,7 @@ import {
  * file is dithered,
  * not banded (G4). Saved files are read back with our own decoders, and
  * by macOS `sips` where it is. The 8-bit engine failed them all; the GPU
- * engine (P7) runs them. RAW stays marked until the raw layer has a GPU
- * renderer.
+ * engine (P7) runs them.
  */
 
 type Page = Parameters<typeof start>[0];
@@ -226,7 +225,6 @@ for (const input of INPUTS) {
 test('a 16-bit RAW develops into a 16-bit file, its fine steps kept (G4)', async ({
   page,
 }) => {
-  test.fail(true, 'The 8-bit engine develops to 8 bits.');
   // What the camera gives: the fine ramp, every column a different level.
   await standInLibRaw(
     page,

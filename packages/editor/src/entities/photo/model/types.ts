@@ -134,7 +134,7 @@ export type Frame = {
   width: number;
   height: number;
   thumbUrl: string;
-  /** Set for the source, which is shown straight from its file. */
+  /** Set for an 8-bit source, which is shown straight from its file. */
   url?: string;
   /** Changes with the pixels, so views know to fetch them again. */
   version: string;
