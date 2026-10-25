@@ -316,7 +316,7 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
      - 정확한 값과(`exact-layers`, 같은 수식·붓질·풀이를 CPU에서 float로): 모든 경우 0단계, 원래 크기와 반 크기(apply-image 4, match 3, harmonize 3, match-grain 3, match-focus 2, clone 4, heal 3, patch 4, stack 6, panorama 5가지).
      - 옛 결과와(`composite`·`retouch`·`merge`): match-grain 0.79–0.82, match-focus 0.98–0.99, stack 같은 크기의 샷 0–0.5, panorama 같은 높이의 샷 0. 1단계를 넘는 곳(apply-image 4.35, match 2.68, harmonize 4.95, clone 1.43, heal 22.06, patch 10.92, 작은 샷의 stack 56·panorama 255)은 아래 §7.
      - 0–1 밖(`bench-bright.ts`의 그림): NaN·무한 0. apply-image·match·harmonize는 같은 수식을 float로 한 값과 0.03단계 안이고(float 엔진의 반올림이 결과를 정하는 색 0.074% 아래는 빼고 봄, §7), stack·panorama는 하양 위의 빛이 그대로 남고(가장 밝은 값 879–918단계, 입력의 3.6배) CPU의 같은 풀이와 0단계입니다.
-     - `exact-layers`는 768 × 512에서 이 묶음까지 106초(시험의 시간 제한 240초).
+     - `exact-layers`는 768 × 512에서 이 묶음과 그리기 레이어까지 94초(시험의 시간 제한 240초).
      - 아직 정하지 않은 예산(사용자에게 물음): 스택·파노라마의 CPU 다리는 샷 전체를 float로 읽습니다(픽셀당 16 B, 옛 쪽 4 B: 24 MP 샷 하나에 384 MB, 스택은 RGB로 288 MB씩 지님). 파노라마는 옛 쪽과 같게 결과를 캔버스 한도(`fitScale`)에 맞춰 줄입니다.
 6. **P5 그리기 레이어**
    - 글자·도형·경로·채우기·그라디언트·메시 그라디언트·패턴·브러시·라이브 페인트를 옮깁니다. 모양은 래스터, 색과 섞기는 GPU입니다.
