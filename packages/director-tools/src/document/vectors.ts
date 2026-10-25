@@ -144,6 +144,12 @@ export async function bringSvg(
       photoId: opened.photoId,
       layerIds: opened.layerIds,
       skipped: opened.skipped,
+      // Larger than a canvas holds yet: it opened smaller, said so.
+      ...(opened.fitted
+        ? {
+            openedSmaller: `It is ${Math.round(opened.fitted.width)} × ${Math.round(opened.fitted.height)} px; it opened at the largest canvas, its vectors scaled to fit.`,
+          }
+        : {}),
     });
   }
   const { photo } = photoOf(deps, context, svg.photoId);

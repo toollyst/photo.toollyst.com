@@ -316,9 +316,16 @@ const documentDeps: DocumentDeps = {
     // A new photo, not a change to one: made at once, and the person is told.
     toast.add({
       title: `${context.caller.client.name} opened a drawing`,
-      description: opened.skipped.length
-        ? `${shortenMiddle(svg.name)} is open. Left out: ${opened.skipped.join(', ')}.`
-        : `${shortenMiddle(svg.name)} is open in the editor.`,
+      description: [
+        opened.skipped.length
+          ? `${shortenMiddle(svg.name)} is open. Left out: ${opened.skipped.join(', ')}.`
+          : `${shortenMiddle(svg.name)} is open in the editor.`,
+        opened.fitted
+          ? `It is ${Math.round(opened.fitted.width)} × ${Math.round(opened.fitted.height)} px, larger than a canvas holds yet: it opened smaller, its vectors scaled to fit.`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
     });
     return opened;
   },
