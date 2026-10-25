@@ -198,7 +198,7 @@ function settled(bitmap: ImageBitmap) {
  * `scale` (below 1, a preview); the other photo open
  * (`otherPhotoOf`, sized after the input).
  */
-async function canvasStep(
+export async function canvasStep(
   kind: string,
   input: ImageBitmap,
   props: Record<string, unknown> = benchProps(kind),
@@ -226,7 +226,7 @@ async function canvasStep(
  * (no clipping layer), its colors cleaned along the mask's soft edge when
  * asked (`maskDecontaminate`).
  */
-function gpuLayer(kind: string, given = benchProps(kind)) {
+export function gpuLayer(kind: string, given = benchProps(kind)) {
   const render = gpuRenderers[kind as LayerKind];
   const spec = getLayerSpec(kind);
   if (!render || !spec) return null;
@@ -271,7 +271,7 @@ function gpuLayer(kind: string, given = benchProps(kind)) {
 }
 
 /** As `canvasStep`'s: the other photo (`other`, uploaded), nothing under the layer, the worker's assets. */
-const gpuContext = (
+export const gpuContext = (
   device: GPUDevice,
   other: Picture | null = null,
   scale = 1,

@@ -42,6 +42,8 @@ export type TestClient = {
     width: number,
     height: number,
   ): Promise<Record<string, number>>;
+  /** Runs a release gate's hook in the render worker (G3's goldens, the pipeline against the GPU layer, G8's device loss). */
+  gate(name: string, input?: unknown): Promise<unknown>;
   /** The file workers' next band holds their thread `ms`, as a slow Deflate would; resolves when one starts. */
   holdFiles(ms: number): Promise<void>;
   /** The next trace holds the trace worker's thread `ms`, as a trace of minutes does; resolves when it starts. */
@@ -97,6 +99,7 @@ export function installTestClient() {
     parity: (kind, width, height) => renderEngine.parity(kind, width, height),
     parityPart: (part, width, height) =>
       renderEngine.parityPart(part, width, height),
+    gate: (name, input) => renderEngine.gate(name, input),
     holdFiles: (ms) => renderEngine.holdFiles(ms),
     holdTrace: (ms) => renderEngine.holdTrace(ms),
     startCall(name, args, mode = 'propose') {

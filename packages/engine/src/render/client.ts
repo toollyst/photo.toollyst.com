@@ -458,6 +458,15 @@ export const renderEngine = {
   },
 
   /**
+   * For tests: runs a release gate's hook in the render worker by name
+   * (`bench-gates.ts`: G3's goldens, the pipeline against the GPU layer,
+   * G8's device loss) with its input; what it gives back.
+   */
+  gate(name: string, input: unknown = null): Promise<unknown> {
+    return ask((id) => ({ type: 'gate', id, gate: name, input }));
+  },
+
+  /**
    * For tests: the next band each file worker deflates first holds its
    * thread `ms`, as a slow Deflate would. Resolves when one starts holding.
    */

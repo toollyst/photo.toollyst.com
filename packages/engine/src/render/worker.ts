@@ -27,6 +27,7 @@ import { tracePicture } from './trace';
 
 /** The bench and parity checks, loaded only when a test or the bench asks. */
 const bench = () => import('./bench');
+const gates = () => import('./bench-gates');
 
 /*
  * The render worker. It owns every photo's pixels: the decoded source and the
@@ -289,6 +290,11 @@ scope.onmessage = ({ data }) => {
     case 'parity-part':
       void reply(data.id, async () =>
         (await bench()).parityPart(data.part, data.width, data.height),
+      );
+      break;
+    case 'gate':
+      void reply(data.id, async () =>
+        (await gates()).runGate(data.gate, data.input),
       );
       break;
     case 'drop': {

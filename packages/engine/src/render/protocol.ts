@@ -395,7 +395,9 @@ export type WorkerRequest =
       part: string;
       width: number;
       height: number;
-    };
+    }
+  /** Runs a release gate's hook (`bench-gates.ts`: G3's goldens, the pipeline against the GPU layer, G8's device loss) with its input. */
+  | { type: 'gate'; id: number; gate: string; input: unknown };
 
 /** The engine a bench times: today's 8-bit canvas one or the GPU one. */
 export type BenchEngine = 'canvas' | 'gpu';
