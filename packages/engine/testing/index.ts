@@ -29,6 +29,14 @@ export {
   hueColor,
   rgbOfHcl,
 } from '../src/layers/hue/color';
+/** G3's goldens: an 8-bit result's fingerprint, kept as text, and how far another is from it. */
+export {
+  bytesHash,
+  type Golden,
+  type GoldenApart,
+  goldenApart,
+  goldenOf,
+} from '../src/render/golden';
 
 /** A face drawn as rings: centre and size as 0–1 of the photo; `closed`, its eyes shut. */
 export type StandInFace = {
