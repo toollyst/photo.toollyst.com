@@ -59,15 +59,36 @@ function feedbackSubject(kind: FeedbackKind, message: string): string {
   return `[${appConfig.name}] ${label}${summary ? `: ${summary}` : ''}`;
 }
 
+/** The mailto link for a message as it is, its subject from `message`. */
+function mailtoFor(
+  kind: FeedbackKind,
+  message: string,
+  diagnostics: [string, string][] | null,
+): (text: string) => string {
+  const subject = encodeURIComponent(feedbackSubject(kind, message));
+  return (text) =>
+    `mailto:${appConfig.contactEmail}?subject=${subject}&body=${encodeURIComponent(feedbackText(text, diagnostics))}`;
+}
+
+/**
+ * Whether the whole message fits in an email link. When it doesn't, the
+ * link holds only its start, and the dialog says so (RT-175).
+ */
+export const feedbackFits = (
+  kind: FeedbackKind,
+  message: string,
+  diagnostics: [string, string][] | null,
+) =>
+  mailtoFor(kind, message, diagnostics)(message.trim()).length <=
+  MAX_URL_LENGTH;
+
 /** Builds the mailto link, trimming the message if the link would be too long. */
 export function feedbackMailto(
   kind: FeedbackKind,
   message: string,
   diagnostics: [string, string][] | null,
 ): string {
-  const subject = encodeURIComponent(feedbackSubject(kind, message));
-  const build = (text: string) =>
-    `mailto:${appConfig.contactEmail}?subject=${subject}&body=${encodeURIComponent(feedbackText(text, diagnostics))}`;
+  const build = mailtoFor(kind, message, diagnostics);
   let text = message.trim();
   let url = build(text);
   while (url.length > MAX_URL_LENGTH && text.length > 0) {
