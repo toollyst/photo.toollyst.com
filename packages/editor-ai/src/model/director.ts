@@ -100,7 +100,11 @@ import {
 
 import { agentHost } from '@photo/editor/platform';
 import { toast } from '@photo/ui/components/toast';
-
+import {
+  importedForAgent,
+  importedSmallerWords,
+  smallerOf,
+} from '../lib/opened-smaller';
 import {
   bookPhotosForAgent,
   exportForAgent,
@@ -211,6 +215,7 @@ const documentDeps: DocumentDeps = {
             name: photo.name,
             width: photo.source.width,
             height: photo.source.height,
+            ...smallerOf(id),
             frame: layerFrame(photo),
             document: direct ? photoDocument(photo) : seen.document,
             proposed: !direct && seen.proposed,
@@ -290,7 +295,11 @@ const documentDeps: DocumentDeps = {
           ? `${shortenMiddle(name)} is open. Left out: ${opened.skipped.join(', ')}.`
           : `${shortenMiddle(name)} is open in the editor.`,
       });
-      return { photoId: opened.photoId, skipped: opened.skipped };
+      return {
+        photoId: opened.photoId,
+        skipped: opened.skipped,
+        ...smallerOf(opened.photoId),
+      };
     }
     // A PDF opens a photo a page, its drawing as layers.
     if (isPdfFile(file)) {
@@ -300,7 +309,7 @@ const documentDeps: DocumentDeps = {
         title: `${context.caller.client.name} opened a document`,
         description: `${shortenMiddle(name)} is open in the editor.`,
       });
-      return { photoId: pages[0], pages };
+      return { photoId: pages[0], pages, ...smallerOf(pages[0]) };
     }
     // As dropping the file does: HEIC is converted, a huge one scaled.
     const [photoId] = await openPhotoFiles([file]);
@@ -309,7 +318,7 @@ const documentDeps: DocumentDeps = {
       title: `${context.caller.client.name} opened a picture`,
       description: `${shortenMiddle(name)} is open in the editor.`,
     });
-    return { photoId };
+    return { photoId, ...smallerOf(photoId) };
   },
   async openSvg(context, svg) {
     const opened = await openSvg(svg);
@@ -517,11 +526,16 @@ const documentDeps: DocumentDeps = {
     if (done.imported.length) {
       toast.add({
         title: `${context.caller.client.name} imported ${done.imported.length === 1 ? 'a photo' : `${done.imported.length} photos`}`,
-        description: 'They are in Recent.',
+        description: [
+          'They are in Recent.',
+          importedSmallerWords(done.imported),
+        ]
+          .filter(Boolean)
+          .join(' '),
       });
     }
     return {
-      imported: done.imported.map(({ id, name }) => ({ workId: id, name })),
+      imported: importedForAgent(done.imported),
       duplicates: done.duplicates,
       failed: done.failed,
     };
@@ -543,7 +557,7 @@ const documentDeps: DocumentDeps = {
       title: `${context.caller.client.name} opened a recent work`,
       description: `${shortenMiddle(usePhotoStore.getState().photos[opened.opened]?.name ?? '')} is open in the editor.`,
     });
-    return { photoId: opened.opened };
+    return { photoId: opened.opened, ...smallerOf(opened.opened) };
   },
   async newCanvas(context, spec) {
     const photoId = await newCanvas(spec);

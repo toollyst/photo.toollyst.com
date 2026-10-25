@@ -1130,6 +1130,29 @@ describe('opening a picture an agent brings', () => {
     expect(bad.text).toContain('not base64');
   });
 
+  test('says when a file opened smaller than it is, and get_photo keeps saying', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    // 30,000 px: past the 16,384 a canvas holds yet.
+    const opened = (
+      await call('open_image', {
+        name: 'huge-pano.png',
+        mimeType: 'image/png',
+        data: 'iVBORw0KGgo=',
+        photoId: null,
+      })
+    ).data;
+    expect(opened.photoId).toBe('huge-pano.png');
+    expect(opened.openedSmaller).toContain('30000 × 20000');
+    expect(opened.openedSmaller).toContain('16384 × 10923');
+    const read = (await call('get_photo', { photoId: 'huge-pano.png' })).data;
+    expect(read).toMatchObject({ width: 16384, height: 10923 });
+    expect(read.openedSmaller).toContain('30000 × 20000');
+    // A photo at its size says nothing.
+    const small = (await call('get_photo', { photoId: 'beach.jpg' })).data;
+    expect(small.openedSmaller).toBeUndefined();
+  });
+
   test('says what a Photoshop file left out', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);

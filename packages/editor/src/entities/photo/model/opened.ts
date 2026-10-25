@@ -1,3 +1,4 @@
+import { forgetOpenedSmaller } from '../lib/opened-smaller';
 import { usePhotoStore } from './store';
 
 /** Each open photo's `updatedAt` as it opened, by photo id. */
@@ -11,6 +12,7 @@ export function noteOpened(photoId: string, updatedAt: number) {
 /** The photo closed. */
 export function forgetOpened(photoId: string) {
   asOpened.delete(photoId);
+  forgetOpenedSmaller(photoId);
 }
 
 /**

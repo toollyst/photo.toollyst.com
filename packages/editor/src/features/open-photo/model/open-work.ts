@@ -1,4 +1,5 @@
 import { readDocument } from '@photo/doc';
+import type { Size } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
@@ -101,6 +102,19 @@ const inProjectOf = (record: WorkRecord) =>
   record.source.kind === 'file' ? record.source.inProject : undefined;
 
 /**
+ * A converted picture's file's own size, when the conversion drew it
+ * smaller (a HEIC larger than this device's canvas): the photo opened
+ * smaller, and says so (`createPhoto`'s `original`).
+ */
+const convertedFrom = new WeakMap<Blob, Size>();
+
+/** A converted picture, its file's own size noted when it came out smaller. */
+function converted({ blob, original }: { blob: Blob; original?: Size }) {
+  if (original) convertedFrom.set(blob, original);
+  return blob;
+}
+
+/**
  * The picture to open: a project file's photo (or the other photo in it
  * `inProject` names), a HEIC photo as JPEG.
  */
@@ -112,9 +126,9 @@ async function pictureOf(file: File, inProject?: string): Promise<Blob> {
     if (!other) throw new Error('The photo isn’t in that project file.');
     return other.source.blob;
   }
-  if (isHeic(file)) return (await heicToJpeg(file)).blob;
-  if (isRaw(file)) return (await rawToPng(file)).blob;
-  if (isTiff(file)) return (await tiffToPng(file)).blob;
+  if (isHeic(file)) return converted(await heicToJpeg(file));
+  if (isRaw(file)) return converted(await rawToPng(file));
+  if (isTiff(file)) return converted(await tiffToPng(file));
   return file;
 }
 
@@ -282,7 +296,10 @@ async function putRecordOn(
   }
   // Its thumbnail shows until its layers are calculated, never step by step.
   const thumb = record.thumb ? await readWorkThumb(record.id) : null;
-  const { photo } = await createPhoto(picture, record.name, record.id);
+  // One larger than this device edits opens smaller, and says so.
+  const { photo } = await createPhoto(picture, record.name, record.id, {
+    original: convertedFrom.get(picture),
+  });
   setPhotoOrigin(photo.id, origin);
   const store = usePhotoStore.getState();
   store.addPhotos(

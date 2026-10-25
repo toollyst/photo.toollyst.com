@@ -6,6 +6,7 @@ import {
   NO_INFO,
   settleOn,
 } from '@photo/doc';
+import type { Size } from '@photo/engine';
 
 import {
   discardPhoto,
@@ -45,8 +46,16 @@ export type ImportOptions = {
 };
 
 export type ImportResult = {
-  /** The new works (their ids) and their files' names, in the files' order. */
-  imported: { id: string; name: string }[];
+  /**
+   * The new works (their ids) and their files' names, in the files' order;
+   * `smaller` when the file is larger than this device edits, and opens at
+   * that size (the file itself is kept as it is).
+   */
+  imported: {
+    id: string;
+    name: string;
+    smaller?: { from: Size; to: Size };
+  }[];
   /** Names of files a work refers to already, left out. */
   duplicates: string[];
   /** Names of files that aren't photos, or couldn't be read. */
@@ -103,7 +112,17 @@ export async function importPhotos(
     }
     let read: Photo | null = null;
     try {
-      read = (await readPhotoFile(file)).photo;
+      const opened = await readPhotoFile(file);
+      read = opened.photo;
+      const smaller = opened.original
+        ? {
+            from: opened.original,
+            to: {
+              width: opened.photo.source.width,
+              height: opened.photo.source.height,
+            },
+          }
+        : undefined;
       const photo = prepared(read, preset, amount, info);
       // How it looks: the preset drawn, else the photo itself.
       const picture = photo.steps.length
@@ -118,7 +137,11 @@ export async function importPhotos(
           }
         : photo.source;
       await keepNewWork(photo, file, picture);
-      result.imported.push({ id: photo.id, name: file.name });
+      result.imported.push({
+        id: photo.id,
+        name: file.name,
+        ...(smaller ? { smaller } : {}),
+      });
       // A second file the same as this one is a duplicate too.
       sources.push({
         kind: 'file',

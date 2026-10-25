@@ -105,7 +105,7 @@ export function importOptions({
 
 /** What an import says back: the new works, and what was left out. */
 export const importedOut = (done: {
-  imported: { workId: string; name: string }[];
+  imported: { workId: string; name: string; openedSmaller?: string }[];
   duplicates: string[];
   failed: string[];
 }) => ({
@@ -276,7 +276,12 @@ export function recentTools(deps: RecentWorks & Library): Tool[] {
         const opened = await deps.openRecent(context, workId);
         return jsonResult(
           'photoId' in opened
-            ? { photoId: opened.photoId }
+            ? {
+                photoId: opened.photoId,
+                ...(opened.openedSmaller
+                  ? { openedSmaller: opened.openedSmaller }
+                  : {}),
+              }
             : { photoId: null, waiting: opened.waiting },
         );
       },

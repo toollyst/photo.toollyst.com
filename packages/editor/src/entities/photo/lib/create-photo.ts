@@ -4,6 +4,11 @@ import { provideModelsToEngine } from '../../../shared/models';
 import { localFonts } from '../../../shared/platform';
 import type { Photo } from '../model/types';
 import { provideMachineToEngine } from './machine';
+import {
+  forgetOpenedSmaller,
+  noteOpenedSmaller,
+  tellOpenedSmaller,
+} from './opened-smaller';
 
 export type CreatedPhoto = {
   photo: Photo;
@@ -11,16 +16,29 @@ export type CreatedPhoto = {
   original?: Size;
 };
 
+export type CreatePhotoOptions = {
+  /**
+   * The file's own size, when it was made smaller before it came here (a
+   * HEIC drawn at the device's largest canvas): it opened smaller too.
+   */
+  original?: Size;
+  /** The caller tells the person (several photos in one toast); noted all the same. */
+  quiet?: boolean;
+};
+
 /**
  * Opens a file as a photo. The render worker decodes it once, off the main
  * thread, and keeps the pixels for the steps; this side only gets the size
- * and a thumbnail, so a large photo never blocks the page.
+ * and a thumbnail, so a large photo never blocks the page. One larger than
+ * this device edits opens smaller, never in silence: the person is told
+ * (unless `quiet`), and `openedSmallerOf` keeps it for the agent.
  */
 export async function createPhoto(
   blob: Blob,
   name: string,
   /** Its id when it has one already: a work opened again keeps its own. */
   id: string = crypto.randomUUID(),
+  { original: before, quiet = false }: CreatePhotoOptions = {},
 ): Promise<CreatedPhoto> {
   // The machine's memory (the engine's one budget) and the disk's scratch.
   void provideMachineToEngine();
@@ -42,6 +60,14 @@ export async function createPhoto(
     height: info.height,
     thumbBlob: info.thumb,
   });
+  const original = before ?? info.original;
+  const size = { width: info.width, height: info.height };
+  if (original) {
+    noteOpenedSmaller(id, original, size);
+    if (!quiet) tellOpenedSmaller([{ name, from: original, to: size }]);
+  } else {
+    forgetOpenedSmaller(id);
+  }
   const now = Date.now();
   return {
     photo: {
@@ -54,7 +80,7 @@ export async function createPhoto(
       createdAt: now,
       updatedAt: now,
     },
-    original: info.original,
+    ...(original ? { original } : {}),
   };
 }
 
@@ -63,6 +89,7 @@ export async function createPhoto(
  * straight away, as an import does): its pixels in the worker and here.
  */
 export function discardPhoto(photo: Photo) {
+  forgetOpenedSmaller(photo.id);
   renderEngine.close(photo.id);
   releaseImageAsset(photo.source);
 }
