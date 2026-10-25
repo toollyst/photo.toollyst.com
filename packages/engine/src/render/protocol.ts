@@ -151,6 +151,13 @@ export type AreaJob = AreaDraw & { under: StepJob[] };
  */
 export type TraceJob = { under: StepJob[]; jobs?: StepJob[] };
 
+/** A pixel file's straight RGBA bytes, as `read-pixel-file` replies. */
+export type PixelBytes = {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray<ArrayBuffer>;
+};
+
 /** An area drawn as a mask over its whole picture, opaque where it is: a float TIFF (`codecs/float-tiff.ts`). */
 export type AreaReport = { blob: Blob; frame: Size };
 
@@ -302,6 +309,25 @@ export type WorkerRequest =
    * replies with an AreaReport, or null when the area is empty.
    */
   | { type: 'area'; id: number; photoId: string; area: AreaJob }
+  /**
+   * Reads a float TIFF (an asset's file) by the file workers and replies
+   * with its straight RGBA bytes (`PixelBytes`, handed over): a mask's one
+   * sample is the alpha, over black. The window never inflates (RT-143).
+   */
+  | { type: 'read-pixel-file'; id: number; file: Blob }
+  /**
+   * Writes bytes as a float TIFF by the file workers and replies with the
+   * file: RGBA, or one a pixel (`samples` 1, a mask's alpha). The bytes
+   * are handed over. The window never deflates (RT-143).
+   */
+  | {
+      type: 'write-pixel-file';
+      id: number;
+      width: number;
+      height: number;
+      samples: 1 | 4;
+      data: Uint8ClampedArray<ArrayBuffer>;
+    }
   /** The answer to `model-port`: the layers' port to the model worker. */
   | { type: 'model-port'; port: MessagePort }
   /** The model worker stopped: what was asked of it fails. */

@@ -376,16 +376,14 @@ describe('gradients with more colors', () => {
     });
   });
 
-  it('say so past 16 colors', () => {
+  it('keep every color, past 16 (Illustrator keeps them all)', () => {
     const many = Array.from(
-      { length: 20 },
-      (_, i) => `<stop offset="${i / 19}" stop-color="#ff0000"/>`,
+      { length: 300 },
+      (_, i) => `<stop offset="${i / 299}" stop-color="#ff0000"/>`,
     ).join('');
     const drawing = read(many);
-    expect(fill(drawing)).toMatchObject({ stops: { length: 14 } });
-    expect(drawing.skipped).toEqual([
-      'gradients with more than 16 colors (some are left out)',
-    ]);
+    expect(fill(drawing)).toMatchObject({ stops: { length: 298 } });
+    expect(drawing.skipped).toEqual([]);
   });
 });
 

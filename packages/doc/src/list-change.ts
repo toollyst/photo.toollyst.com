@@ -23,8 +23,9 @@ const within = (index: number, length: number) =>
 
 /**
  * The list after `change`, and the place of the entry it touched (−1 when
- * cleared); null when the place is not there, the list is full (`max`), or
- * the entry is not one. `make` makes a valid entry from some values over
+ * cleared); null when the place is not there or the entry is not one. A
+ * list holds as many entries as it is given (Illustrator's panels have no
+ * limit either). `make` makes a valid entry from some values over
  * another's (or the defaults); `full` says every value of a kept one. An
  * entry changed keeps its type: another type would mean other values.
  */
@@ -32,11 +33,9 @@ export function changeList<T, F extends { type: string }>(
   list: readonly T[],
   change: ListChange<Partial<F> & { type: F['type'] }, Partial<F>>,
   {
-    max,
     make,
     full,
   }: {
-    max: number;
     make: (values: Partial<F>, over?: F) => T | null;
     full: (entry: T) => F;
   },
@@ -44,7 +43,6 @@ export function changeList<T, F extends { type: string }>(
   const next = [...list];
   switch (change.action) {
     case 'add': {
-      if (list.length >= max) return null;
       const entry = make(change.entry);
       if (!entry) return null;
       const at = Math.max(0, Math.min(list.length, Math.round(change.at ?? 0)));
@@ -61,7 +59,6 @@ export function changeList<T, F extends { type: string }>(
     }
     case 'duplicate': {
       if (!within(change.index, list.length)) return null;
-      if (list.length >= max) return null;
       next.splice(change.index, 0, structuredClone(list[change.index]));
       return { list: next, index: change.index };
     }

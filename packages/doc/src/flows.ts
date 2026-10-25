@@ -117,11 +117,15 @@ export type PhotoPorts = {
     document: Pick<PhotoDocument, 'steps' | 'groups'>,
     longestSide: number,
   ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
-  /** RGBA bytes worked out here kept as an asset (a float TIFF); its id. */
+  /**
+   * Bytes worked out here kept as an asset (a float TIFF); its id. RGBA,
+   * or one a pixel when `samples` is 1: a mask's alpha.
+   */
   keep(picture: {
     width: number;
     height: number;
     data: Uint8ClampedArray;
+    samples?: 1 | 4;
   }): Promise<string>;
   /**
    * The camera data (linear pixels) of the RAW file the photo was opened

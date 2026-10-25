@@ -128,7 +128,6 @@ export {
   type AppearanceType,
   appearanceStack,
   ENTRY_DEFAULTS,
-  MAX_APPEARANCE,
   MAX_APPEARANCE_DASHES,
   MAX_APPEARANCE_LENGTH,
   normalizeAppearance,
@@ -151,8 +150,6 @@ export {
   DEFAULT_TOLERANCE,
   isVectorArea,
   MAX_AREA_FEATHER,
-  MAX_AREA_MODIFY,
-  MAX_AREA_PARTS,
   MAX_AREA_RESHAPE,
   MAX_PEOPLE,
   MODEL_AREA_KINDS,
@@ -291,7 +288,6 @@ export {
   type ColorMesh,
   colorMeshAt,
   flatColorMesh,
-  MAX_MESH_LINES,
   MIN_MESH_LINES,
   normalizeColorMesh,
 } from './core/gradient-mesh';
@@ -299,7 +295,6 @@ export { parseTable } from './core/graph-data';
 export { sameData, stableStringify } from './core/hash';
 export {
   type InstanceOverride,
-  MAX_INSTANCE_OVERRIDES,
   normalizeInstanceOverrides,
 } from './core/instance-overrides';
 export {
@@ -348,7 +343,6 @@ export {
   type LivePaintMark,
   livePaintGraph,
   MAX_LIVE_PAINT_GAP,
-  MAX_LIVE_PAINTS,
   normalizeLivePaints,
   paintedFaces,
   pathHolds,
@@ -392,7 +386,6 @@ export {
   colorAt,
   type GradientStop,
   gradientStops,
-  MAX_STOPS,
   normalizeStops,
 } from './core/paint-geometry';
 export { type PaletteColor, type Pixels, palette } from './core/palette';
@@ -513,7 +506,6 @@ export {
   isDistorted,
   isWholeFrame,
   MAX_SKEW,
-  MAX_WARP_POINTS,
   MIN_WARP_POINTS,
   moveCorner,
   movesPicture,
@@ -537,6 +529,7 @@ export {
   unwarped,
   WARP_STYLES,
   type WarpStyle,
+  warpCells,
   warpPoint,
   warpStyle,
   withCorners,
@@ -593,7 +586,6 @@ export {
   type StrokeAlign,
 } from './core/stroke-style';
 export {
-  MAX_SYMBOLS,
   normalizeSymbols,
   type SprayOptions,
   SYMBOLISM_TOOLS,
@@ -628,7 +620,6 @@ export {
   type CharacterStyle,
   LINK_KEYS,
   MAX_ALTERNATE,
-  MAX_RUNS,
   normalizeRuns,
   PARAGRAPH_KEYS,
   type ParagraphStyle,
@@ -652,8 +643,6 @@ export {
   type KeyEase,
   keyValue,
   MAX_DURATION,
-  MAX_KEYS,
-  MAX_TRACKS,
   type TimeKey,
   type TimelineTrack,
   TRACK_CHANNELS,
@@ -708,7 +697,6 @@ export {
 } from './core/units';
 export {
   isVariableWidth,
-  MAX_WIDTH_POINTS,
   MAX_WIDTH_SHARE,
   variableStroke,
   WIDTH_PROFILES,
@@ -722,7 +710,6 @@ export {
   EFFECT_FIELDS,
   EFFECT_POINTS,
   type EffectField,
-  MAX_EFFECTS,
   normalizeEffects,
   scaleEffects,
   VECTOR_EFFECT_TYPES,
@@ -738,8 +725,6 @@ export {
 export {
   boxToImage,
   imageToBox,
-  MAX_POINTS,
-  MAX_SUBPATHS,
   mapPath,
   mapPoint,
   normalizePath,
@@ -931,7 +916,6 @@ export {
 } from './layers/text/plan';
 export { glyphAlternates } from './layers/text/shape';
 export {
-  MAX_TEXT_FRAMES,
   TEXT_FONTS,
   TEXT_POSITIONS,
 } from './layers/text/spec';

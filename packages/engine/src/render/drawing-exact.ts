@@ -1,0 +1,250 @@
+import { layStrokeOnFloats, type Painted, paintedStroke } from '../brush/paint';
+import type { BlendMode } from '../core/blend-modes';
+import { boxBlur } from '../core/box-blur';
+import { paintAt } from '../core/paint-geometry';
+import type { BrushBlend, Stroke } from '../core/types';
+import { planeAt } from '../core/vector-gradient';
+import {
+  type Box,
+  type Coverage,
+  CoverCanvas,
+  type Drawing,
+  type DrawPaint,
+  type DrawSink,
+} from './drawing';
+import { exactMapped } from './exact';
+import { meshOf } from './gpu/resample';
+import { exactPattern, over } from './style-exact';
+
+/*
+ * Worker only. A drawing layer's things laid on exactly, in floats on the
+ * CPU (`drawing.ts`): the same coverage the canvas draws, its paint worked
+ * out by the same pure functions (`planeAt` and `paintAt`, a canvas
+ * pattern's reading, three box blurs, `layStrokeOnFloats`), laid on
+ * straight, source-over. What the GPU's drawing (`gpu/drawing.ts`) must
+ * give; the parity checks measure it against this. Slow; for checks only.
+ */
+
+/** Straight RGBA floats, 0–1 and past, `width` × `height`. */
+type Floats = Float32Array;
+
+export class ExactDrawing implements DrawSink {
+  private readonly drawn: Floats[];
+
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {
+    this.drawn = [new Float32Array(width * height * 4)];
+  }
+
+  private get top(): Floats {
+    return this.drawn[this.drawn.length - 1];
+  }
+
+  /** The coverage's RGBA bytes, as the canvas holds them straight. */
+  private bytesOf(cover: Coverage) {
+    const context = cover.canvas.getContext('2d');
+    if (!context) throw new Error('Canvas is not available.');
+    return context.getImageData(0, 0, cover.width, cover.height).data;
+  }
+
+  /** How much of each pixel of the part the coverage covers (0–1), softened by `blur`. */
+  private alphaOf(cover: Coverage, blur = 0): Float32Array {
+    const bytes = this.bytesOf(cover);
+    const alpha = new Float32Array(cover.width * cover.height);
+    for (let p = 0; p < alpha.length; p++) alpha[p] = bytes[p * 4 + 3] / 255;
+    boxBlur(alpha, cover.width, cover.height, blur, 1);
+    return alpha;
+  }
+
+  /** The paint at each pixel of the part, straight RGBA, or a function for one. */
+  private paintOf(cover: Coverage, paint: DrawPaint): (p: number) => number[] {
+    if (paint.type === 'color') {
+      const rgba = [...paint.rgba];
+      return () => rgba;
+    }
+    if (paint.type === 'gradient') {
+      const { plane, stops } = paint;
+      return (p) => {
+        const x = cover.x + (p % cover.width) + 0.5;
+        const y = cover.y + Math.floor(p / cover.width) + 0.5;
+        const t = planeAt(plane, x, y);
+        return t === null ? [0, 0, 0, 0] : paintAt(stops, t);
+      };
+    }
+    const { tile, place } = paint;
+    const context = tile.getContext('2d');
+    if (!context) throw new Error('Canvas is not available.');
+    const { a, b, c, d, e, f } = place;
+    const read = exactPattern(
+      cover.width,
+      cover.height,
+      context.getImageData(0, 0, tile.width, tile.height),
+      {
+        a,
+        b,
+        c,
+        d,
+        e: e + a * cover.x + c * cover.y,
+        f: f + b * cover.x + d * cover.y,
+      },
+    ).data;
+    return (p) => [
+      read[p * 4],
+      read[p * 4 + 1],
+      read[p * 4 + 2],
+      read[p * 4 + 3],
+    ];
+  }
+
+  /** `color(p)` laid over the part where `alpha` shows it, straight, source-over. */
+  private lay(
+    cover: Coverage,
+    alpha: Float32Array,
+    color: (p: number) => readonly number[],
+  ) {
+    const out = this.top;
+    for (let p = 0; p < alpha.length; p++) {
+      const s = color(p);
+      const sa = s[3] * alpha[p];
+      const x = cover.x + (p % cover.width);
+      const y = cover.y + Math.floor(p / cover.width);
+      if (x < 0 || y < 0 || x >= this.width || y >= this.height) continue;
+      const at = (y * this.width + x) * 4;
+      const da = out[at + 3];
+      const a = sa + da * (1 - sa);
+      if (a <= 0) {
+        out.fill(0, at, at + 4);
+        continue;
+      }
+      for (let k = 0; k < 3; k++) {
+        out[at + k] = (s[k] * sa + out[at + k] * da * (1 - sa)) / a;
+      }
+      out[at + 3] = a;
+    }
+  }
+
+  paint(cover: Coverage, paint: DrawPaint, blur = 0) {
+    this.lay(cover, this.alphaOf(cover, blur), this.paintOf(cover, paint));
+  }
+
+  erase(cover: Coverage, blur = 0) {
+    const alpha = this.alphaOf(cover, blur);
+    const out = this.top;
+    for (let p = 0; p < alpha.length; p++) {
+      const x = cover.x + (p % cover.width);
+      const y = cover.y + Math.floor(p / cover.width);
+      if (x < 0 || y < 0 || x >= this.width || y >= this.height) continue;
+      const at = (y * this.width + x) * 4;
+      const left = out[at + 3] * (1 - alpha[p]);
+      if (left <= 0) out.fill(0, at, at + 4);
+      else out[at + 3] = left;
+    }
+  }
+
+  picture(cover: Coverage) {
+    const bytes = this.bytesOf(cover);
+    const alpha = new Float32Array(cover.width * cover.height);
+    for (let p = 0; p < alpha.length; p++) alpha[p] = bytes[p * 4 + 3] / 255;
+    this.lay(cover, alpha, (p) => [
+      bytes[p * 4] / 255,
+      bytes[p * 4 + 1] / 255,
+      bytes[p * 4 + 2] / 255,
+      1,
+    ]);
+  }
+
+  painted(painted: Painted, blend: BrushBlend, erase: boolean) {
+    layStrokeOnFloats(this.top, this.width, painted, blend, erase);
+  }
+
+  stroke(stroke: Stroke, seed: number) {
+    const painted = paintedStroke(stroke, this.width, this.height, seed);
+    if (!painted) return;
+    this.painted(painted, stroke.brush?.blend ?? 'normal', stroke.erase);
+  }
+
+  async read(box: Box): Promise<Float32Array> {
+    const out = new Float32Array(box.width * box.height * 4);
+    for (let y = 0; y < box.height; y++) {
+      const at = ((box.y + y) * this.width + box.x) * 4;
+      out.set(this.top.subarray(at, at + box.width * 4), y * box.width * 4);
+    }
+    return out;
+  }
+
+  write(box: Box, pixels: Float32Array) {
+    for (let y = 0; y < box.height; y++) {
+      const row = pixels.subarray(y * box.width * 4, (y + 1) * box.width * 4);
+      this.top.set(row, ((box.y + y) * this.width + box.x) * 4);
+    }
+  }
+
+  mapped(
+    width: number,
+    height: number,
+    draw: Drawing,
+    map: (s: number, t: number) => [number, number],
+    least: number,
+  ) {
+    const size = { width: this.width, height: this.height };
+    const flat = exactDrawn(width, height, draw);
+    const mesh = meshOf(map, size, least);
+    if (!mesh) return;
+    const bent = exactMapped(
+      flat,
+      width,
+      height,
+      mesh.points,
+      mesh.cells,
+      size,
+      false,
+    );
+    const under = this.drawn.pop() as Floats;
+    this.drawn.push(
+      over(
+        { data: under, ...size },
+        { data: bent, ...size },
+        100,
+        'source-over',
+      ).data,
+    );
+  }
+
+  group(opacity: number, blend: BlendMode, draw: () => void) {
+    this.drawn.push(new Float32Array(this.width * this.height * 4));
+    try {
+      draw();
+    } finally {
+      const own = this.drawn.pop() as Floats;
+      const under = this.drawn.pop() as Floats;
+      const size = { width: this.width, height: this.height };
+      this.drawn.push(
+        over(
+          { data: under, ...size },
+          { data: own, ...size },
+          opacity * 100,
+          blend,
+        ).data,
+      );
+    }
+  }
+
+  /** What is drawn: straight RGBA floats. */
+  finish(): Floats {
+    if (this.drawn.length !== 1) throw new Error('A group is still open.');
+    return this.top;
+  }
+}
+
+/** What `draw` draws, exactly: straight RGBA floats, `width` × `height`. */
+export function exactDrawn(
+  width: number,
+  height: number,
+  draw: Drawing,
+): Floats {
+  const sink = new ExactDrawing(width, height);
+  draw(sink, new CoverCanvas(width, height));
+  return sink.finish();
+}

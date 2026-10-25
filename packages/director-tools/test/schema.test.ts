@@ -167,11 +167,12 @@ describe('a prop as an agent sets it', () => {
       false,
     );
     expect(stops?.safeParse([{ at: 50, color: 'red' }]).success).toBe(false);
+    // As many as wanted: Photoshop and Illustrator have no small limit (was 14).
     expect(
       stops?.safeParse(
-        Array.from({ length: 15 }, () => ({ at: 50, color: '#ffffff' })),
+        Array.from({ length: 300 }, () => ({ at: 50, color: '#ffffff' })),
       ).success,
-    ).toBe(false);
+    ).toBe(true);
   });
 
   test('pixels kept as an asset are not typed', () => {

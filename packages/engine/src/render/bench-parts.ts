@@ -1,5 +1,5 @@
 import { type BlendIf, FULL_RANGE } from '../core/blend-if';
-import { isDistorted, pictureMap } from '../core/placement';
+import { isDistorted, pictureMap, warpCells } from '../core/placement';
 import type { Placement, Rect } from '../core/types';
 import { MASK_PROPS } from '../layers/mask';
 import { normalizeProps } from '../schema';
@@ -138,7 +138,7 @@ export async function parityPlacement(
         const mesh = meshOf(
           pictureMap(placement, image),
           image,
-          distorted ? (placement.warp ? 16 : 4) : null,
+          distorted ? (placement.warp ? warpCells(placement.warp) : 4) : null,
         );
         if (!mesh) throw new Error(`${how} lands off the picture.`);
         const exact = exactMapped(

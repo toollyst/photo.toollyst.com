@@ -26,9 +26,6 @@ export type LivePaintMark = {
   width?: number;
 };
 
-/** The most colors a Live Paint keeps, faces and edges each. */
-export const MAX_LIVE_PAINTS = 2000;
-
 /**
  * Gap Options' sizes, in % of the picture's shorter side: how far apart
  * the ends of paths may be and still close a face (Illustrator's 3, 6 and
@@ -56,7 +53,7 @@ export function normalizeLivePaints(
 ): LivePaintMark[] {
   if (!Array.isArray(value)) return [];
   const out: LivePaintMark[] = [];
-  for (const raw of value.slice(-MAX_LIVE_PAINTS)) {
+  for (const raw of value) {
     if (typeof raw !== 'object' || raw === null) continue;
     const { x, y, color, width } = raw as Record<string, unknown>;
     if (typeof x !== 'number' || !Number.isFinite(x)) continue;

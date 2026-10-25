@@ -1,0 +1,292 @@
+import {
+  type Affine,
+  invertAffine,
+  multiplyAffine,
+  translateAffine,
+} from '../core/affine';
+import { type Fill, paintStopValues } from '../core/paint-geometry';
+import { placementLinear } from '../core/placement';
+import type { Placement, Size } from '../core/types';
+import { gradientPlane } from '../core/vector-gradient';
+import { paintBrush } from '../render/brush-paint';
+import {
+  boxAround,
+  type CoverCanvas,
+  type DrawPaint,
+  type DrawSink,
+  opaqueStyle,
+  rgbaOfColor,
+} from '../render/drawing';
+import { builtInTile } from '../render/pattern';
+import { patternPlace } from '../style/paint';
+import { artTile, fillFreeform, strokeStyle } from './paint';
+import { PathRecorder } from './shape/to-path';
+import {
+  markRuns,
+  strokeReach,
+  type VectorGradient,
+  type VectorMark,
+  type VectorStroke,
+  type VectorTracer,
+} from './vector';
+
+/*
+ * Worker only. A layer's vector marks (`VectorMark`, a shape's, a path's,
+ * an appearance's) said to a `DrawSink`, as `layers/paint.ts`'s
+ * `paintMarks` paints them on a canvas: each fill and outline's coverage
+ * drawn by the same canvas calls, its paint (color, gradient, pattern)
+ * handed over to be worked out in floats; an entry's run laid on as one
+ * at its opacity and blend. A freeform gradient and a brush's picture are
+ * pixels already, laid on as the canvas draws them.
+ */
+
+type Ctx = OffscreenCanvasRenderingContext2D;
+
+/** A box's place as a canvas transform (`placeContext`): its middle the origin, mirrored, slanted, turned. */
+export function placeTransform(placement: Placement, image: Size): Affine {
+  const [a, b, c, d] = placementLinear(placement);
+  return [
+    a,
+    b,
+    c,
+    d,
+    (placement.x + placement.width / 2) * image.width,
+    (placement.y + placement.height / 2) * image.height,
+  ];
+}
+
+/** How far a transform stretches a length at most (its largest singular value). */
+export function stretchOf([a, b, c, d]: Affine): number {
+  const sum = a * a + b * b + c * c + d * d;
+  const det = a * d - b * c;
+  return Math.sqrt(
+    (sum + Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2,
+  );
+}
+
+/** The points a trace runs through, its curves' handles too: what bounds it. */
+function tracedPoints(trace: (to: VectorTracer) => void) {
+  const recorder = new PathRecorder();
+  trace(recorder);
+  const points: { x: number; y: number }[] = [];
+  for (const subpath of recorder.subpaths) {
+    for (const point of subpath.points) {
+      points.push(point);
+      if (point.in) points.push(point.in);
+      if (point.out) points.push(point.out);
+    }
+  }
+  return points;
+}
+
+/** A gradient's paint, drawn through `transform`; null where the canvas paints nothing. */
+export function gradientPaint(
+  gradient: VectorGradient,
+  transform: Affine,
+): DrawPaint | null {
+  const plane = gradientPlane(gradient, transform);
+  if (!plane) return null;
+  return { type: 'gradient', plane, stops: paintStopValues(gradient.stops) };
+}
+
+/** A pattern fill's paint, drawn through `transform`, as `fillWith` repeats it; null without a tile. */
+function patternPaint(
+  fill: Extract<Fill, { type: 'pattern' }>,
+  transform: Affine,
+): DrawPaint | null {
+  const tile = fill.art
+    ? fill.artwork && fill.tiling
+      ? artTile(fill.artwork, fill.tiling, fill.side, fill.background)
+      : null
+    : builtInTile(fill.name, fill.side, fill.color, fill.background);
+  const back = invertAffine(transform);
+  if (!tile || !back) return null;
+  const place = patternPlace(
+    fill.art ? tile.width : fill.side,
+    fill.angle,
+    { x: fill.x, y: fill.y },
+    tile.width,
+  );
+  const [a, b, c, d, e, f] = multiplyAffine(
+    [place.a, place.b, place.c, place.d, place.e, place.f],
+    back,
+  );
+  return { type: 'pattern', tile, place: { a, b, c, d, e, f } };
+}
+
+/** A fill's paint: what is painted where its coverage is, or null for none. */
+function fillPaint(fill: Fill, transform: Affine): DrawPaint | null {
+  switch (fill.type) {
+    case 'color':
+      return { type: 'color', rgba: rgbaOfColor(fill.color) };
+    case 'linear':
+    case 'radial':
+      return gradientPaint(fill, transform);
+    case 'pattern':
+      return patternPaint(fill, transform);
+    default:
+      return null;
+  }
+}
+
+/** A canvas style that draws a paint's coverage: a color's own (wholly opaque), else black. */
+const coverStyle = (paint: DrawPaint, color?: string) =>
+  paint.type === 'color' && color ? opaqueStyle(color) : '#000000';
+
+/**
+ * Draws a stroke's coverage on `ctx` (the mark's place): over the edge,
+ * or (on a closed mark) inside its fill or outside it, twice as wide with
+ * the other half taken away, as `strokeWith` draws it.
+ */
+function strokeCover(
+  ctx: Ctx,
+  stroke: VectorStroke,
+  trace: (to: VectorTracer) => void,
+  rule: CanvasFillRule,
+  style: string,
+  clip: ((to: VectorTracer) => void) | undefined,
+) {
+  if (stroke.align === 'outside') {
+    ctx.beginPath();
+    trace(ctx);
+    strokeStyle(ctx, stroke, stroke.width * 2);
+    ctx.strokeStyle = style;
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fill(rule);
+    if (clip) {
+      // As the 8-bit engine lays its own canvas on through the clip.
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.beginPath();
+      clip(ctx);
+      ctx.fill('evenodd');
+    }
+    return;
+  }
+  clipTo(ctx, clip);
+  ctx.beginPath();
+  trace(ctx);
+  if (stroke.align === 'inside') ctx.clip(rule);
+  strokeStyle(
+    ctx,
+    stroke,
+    stroke.align === 'inside' ? stroke.width * 2 : stroke.width,
+  );
+  ctx.strokeStyle = style;
+  ctx.stroke();
+}
+
+/** Draws only inside `clip` (even-odd) from here on, when there is one. */
+function clipTo(ctx: Ctx, clip: ((to: VectorTracer) => void) | undefined) {
+  if (!clip) return;
+  ctx.beginPath();
+  clip(ctx);
+  ctx.clip('evenodd');
+}
+
+/** One mark (`paintMark`): filled, then outlined, each its coverage and paint. */
+function drawMark(
+  sink: DrawSink,
+  cover: CoverCanvas,
+  mark: VectorMark,
+  transform: Affine,
+  clip?: (to: VectorTracer) => void,
+) {
+  if (mark.clip) {
+    const { clip: inside, ...rest } = mark;
+    drawMark(sink, cover, rest, transform, inside);
+    return;
+  }
+  if (mark.painted) {
+    const painting = mark.painted;
+    if (painting.type === 'bristles') {
+      const drawn = cover.draw(null, transform, (ctx) => {
+        clipTo(ctx, clip);
+        paintBrush(ctx, { ...painting, color: opaqueStyle(painting.color) });
+      });
+      if (drawn) {
+        sink.paint(drawn, { type: 'color', rgba: rgbaOfColor(painting.color) });
+      }
+      return;
+    }
+    const drawn = cover.draw(null, transform, (ctx) => {
+      clipTo(ctx, clip);
+      paintBrush(ctx, painting);
+    });
+    if (drawn) sink.picture(drawn);
+    return;
+  }
+  const rule = mark.fillRule ?? 'nonzero';
+  const points = tracedPoints(mark.trace);
+  const stretch = stretchOf(transform);
+  const { fill } = mark;
+  if (fill.type === 'freeform') {
+    // Its colors are worked out small and stretched as pixels.
+    const drawn = cover.draw(
+      boxAround(points, transform, 2),
+      transform,
+      (ctx) => {
+        clipTo(ctx, clip);
+        ctx.beginPath();
+        mark.trace(ctx);
+        fillFreeform(ctx, fill, rule);
+      },
+    );
+    if (drawn) sink.picture(drawn);
+  } else if (fill.type !== 'none') {
+    const paint = fillPaint(fill, transform);
+    const drawn = paint
+      ? cover.draw(boxAround(points, transform, 2), transform, (ctx) => {
+          clipTo(ctx, clip);
+          ctx.beginPath();
+          mark.trace(ctx);
+          ctx.fillStyle = coverStyle(
+            paint,
+            fill.type === 'color' ? fill.color : undefined,
+          );
+          ctx.fill(rule);
+        })
+      : null;
+    if (paint && drawn) sink.paint(drawn, paint);
+  }
+  const { stroke } = mark;
+  if (!stroke) return;
+  const paint = stroke.gradient
+    ? gradientPaint(stroke.gradient, transform)
+    : ({ type: 'color', rgba: rgbaOfColor(stroke.color) } as const);
+  if (!paint) return;
+  const style = stroke.gradient ? '#000000' : opaqueStyle(stroke.color);
+  const drawn = cover.draw(
+    boxAround(points, transform, strokeReach(stroke) * stretch + 2),
+    transform,
+    (ctx) => strokeCover(ctx, stroke, mark.trace, rule, style, clip),
+  );
+  if (drawn) sink.paint(drawn, paint);
+}
+
+/**
+ * A layer's marks (in pixels of its place, drawn through `transform`) to
+ * `sink`, bottom first, as `paintMarks` paints them: a run of one
+ * appearance entry's marks laid on as one, at its opacity and blend, moved.
+ */
+export function drawMarks(
+  sink: DrawSink,
+  cover: CoverCanvas,
+  marks: readonly VectorMark[],
+  transform: Affine,
+) {
+  for (const run of markRuns(marks)) {
+    const { mix } = run;
+    if (!mix) {
+      for (const mark of run.marks) drawMark(sink, cover, mark, transform);
+      continue;
+    }
+    const moved =
+      mix.dx || mix.dy
+        ? multiplyAffine(transform, translateAffine(mix.dx, mix.dy))
+        : transform;
+    sink.group(mix.opacity, mix.blend, () => {
+      for (const mark of run.marks) drawMark(sink, cover, mark, moved);
+    });
+  }
+}

@@ -37,6 +37,7 @@ const UNTESTED: Record<string, string> = {};
 const OLD_IS_WRONG: Record<string, string> = {
   adjust: 'clips each channel to a byte before saturation and vibrance',
   'apply-image': "stretches another photo by the canvas's own smoothing",
+  bitmap: "places moved pixels by the canvas's own smoothing, not bicubic",
   blur: 'blurs a shrunk copy for large sizes, rounds each pass, straight alpha',
   clone: 'rounds what it copies and paints to bytes at each canvas, 1.4 levels',
   collage: "scales each photo by the canvas's own smoothing, not bicubic",
@@ -52,10 +53,11 @@ const OLD_IS_WRONG: Record<string, string> = {
   harmonize: 'clips the matched colors to bytes before its sliders',
   heal: 'clips the healed patch to bytes before painting it through the brush',
   hue: "clips a saturation pushed past HSL's 1 to bytes",
+  image: "places the photo by the canvas's own smoothing, not bicubic",
   'lens-correction': 'judges fringes on bytes, cut hard at 8 levels',
   match: "counts colors on a copy the canvas's smoothing samples",
-  patch: 'heals clipped to bytes, feathers by the 8-bit blur, fills on bytes',
   panorama: "sizes shots of another height by the canvas's smoothing",
+  patch: 'heals clipped to bytes, feathers by the 8-bit blur, fills on bytes',
   pixelate: 'takes a block from a scaled copy, not the mean of what it covers',
   'point-color': 'reads a 33³ table of its move, clipped and rounded to bytes',
   presence: 'rounds and clips the dehazed picture before texture and clarity',
@@ -320,6 +322,47 @@ test('tone and color layers keep light past white and colors past sRGB (G2)', as
   }
 });
 
+/**
+ * Drawing cases the 8-bit engine draws otherwise (docs/high-bit-pipeline.md
+ * §7), held only to the exact drawing; their 8-bit numbers are reported.
+ */
+const DRAWN_OTHERWISE: Record<string, string> = {
+  'text shadow':
+    "the canvas's own shadow blur, cast under each call, so a later line's falls on earlier letters",
+  'text warped arc':
+    'bends the text through 8-bit premultiplied halves, rounding as it goes',
+  'paint mixer brush':
+    'rounds each dab to bytes, and the next dab picks up the rounding',
+};
+
+test('the GPU engine draws shapes, paths, text and brush strokes as the 8-bit engine does (G3)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('drawing', 512, 384),
+  );
+  // Each case's coverage rasterised as the canvas draws it, its paint
+  // (colors, drawn gradients, patterns) and laying on in floats
+  // (docs/high-bit-pipeline.md P5): against the same coverage laid on
+  // exactly in floats (`gpu …`), and against the 8-bit engine, as they
+  // show (`8-bit …`), which rounds once where it paints.
+  console.log(JSON.stringify(apart));
+  const cases = Object.keys(apart).filter((key) => key.startsWith('8-bit '));
+  expect(cases.length).toBeGreaterThan(33);
+  for (const name of Object.keys(DRAWN_OTHERWISE)) {
+    expect(apart[`gpu ${name}`], name).toBeDefined();
+  }
+  for (const [drawn, levels] of Object.entries(apart)) {
+    if (drawn.startsWith('gpu ')) {
+      expect.soft(levels, drawn).toBeLessThanOrEqual(255 / 4096);
+    } else if (!DRAWN_OTHERWISE[drawn.slice('8-bit '.length)]) {
+      expect.soft(levels, drawn).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test('the GPU engine draws layer styles as exactly as floats allow (G3)', async ({
   page,
 }) => {
@@ -484,6 +527,101 @@ test('the GPU engine proofs and warns of the gamut as the profiles do (G3)', asy
       expect.soft(value, what).toBe(0);
     }
   }
+});
+
+test('the GPU engine makes the preview, the thumbnail and a measured part exactly (P1)', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('copies', 512, 384),
+  );
+  // A 24 MP photo's preview ratio, the thumbnail (and over a matte) and
+  // the part an agent measures (its own pixels, and fit to a side), on an
+  // opaque photo and a see-through layer; a real preview of a photo past
+  // 2560 px; and a part past white measured as it is. Against the same
+  // drawing in floats, as they show. The 8-bit side draws with the
+  // canvas's own smoothing, and `area …` is the GPU copy's distance from
+  // the exact mean of what each pixel covers: both only reported.
+  console.log(JSON.stringify(apart));
+  expect(Object.keys(apart)).toHaveLength(11 * 2 + 3 + 3);
+  for (const [copy, levels] of Object.entries(apart)) {
+    if (!copy.startsWith('gpu ')) continue;
+    expect.soft(levels, copy).toBeLessThanOrEqual(255 / 4096);
+  }
+  expect.soft(apart['brightest measured']).toBeGreaterThan(1);
+  expect.soft(apart['darkest measured']).toBeLessThan(0);
+});
+
+test('the GPU engine clears a board’s empty picture from the pool (P1)', async ({
+  page,
+}) => {
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('empty', 512, 384),
+  );
+  // A texture another picture of the size let go, cleared whole, and one
+  // color past 0–1, exactly; the 8-bit blank canvas for comparison.
+  console.log(JSON.stringify(apart));
+  expect(Object.keys(apart)).toHaveLength(4);
+  expect.soft(apart['from the pool']).toBe(1);
+  expect.soft(apart['gpu clear']).toBeLessThanOrEqual(255 / 4096);
+  expect.soft(apart['gpu color']).toBeLessThanOrEqual(255 / 4096);
+  expect.soft(apart['8-bit clear']).toBe(0);
+});
+
+test('the GPU engine draws the screen’s frame without reading it back (P1)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('frame', 512, 384),
+  );
+  // The frame as its bitmap holds it (premultiplied), whole, fit to a
+  // side and past white, on an opaque photo and a see-through layer,
+  // against the picture clipped for an SDR screen: dithered to 8 bits, so
+  // within a level. An opaque frame has the 8-bit file's bytes. The 8-bit
+  // engine's frame at a side (the canvas's smoothing) is only reported.
+  console.log(JSON.stringify(apart));
+  expect(Object.keys(apart)).toHaveLength(5 * 2 + 1);
+  for (const [frame, levels] of Object.entries(apart)) {
+    if (frame.startsWith('frame size')) expect.soft(levels, frame).toBe(1);
+    if (!frame.startsWith('gpu ')) continue;
+    expect.soft(levels, frame).toBeLessThanOrEqual(1);
+  }
+});
+
+test('the GPU engine reads pictures back dithered, unbanded and at 16 bits (P1)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await start(page);
+  const apart = await page.evaluate(() =>
+    (window as unknown as Hook).__photoE2E.parityPart('readout', 512, 384),
+  );
+  // Dithered to 8 bits on the GPU, on an opaque photo, a see-through layer
+  // and both past white: dither8's bytes (one may be a level off where the
+  // GPU fuses a multiply and an add), under a level from the exact value,
+  // a part read alone the bytes it has in the whole. Rounding is half a
+  // level off. A 16-bit sky-like ramp rounded bands (a 64 px average
+  // strays 0.4 of a level); dithered it doesn't. Every 16-bit level reads
+  // back as itself.
+  console.log(JSON.stringify(apart));
+  expect(Object.keys(apart)).toHaveLength(7 * 4 + 6 + 1);
+  for (const [read, value] of Object.entries(apart)) {
+    if (read.startsWith('gpu dither part')) {
+      expect.soft(value, read).toBe(0);
+    } else if (read.startsWith('gpu dither')) {
+      expect.soft(value, read).toBeLessThanOrEqual(1);
+    } else if (read.startsWith('8-bit rounded exact')) {
+      expect.soft(value, read).toBeLessThanOrEqual(0.5);
+    }
+  }
+  expect.soft(apart['banding rounded worst mean 64']).toBeGreaterThan(0.35);
+  expect.soft(apart['banding dithered worst mean 64']).toBeLessThan(0.05);
+  expect.soft(apart['16-bit levels off']).toBe(0);
 });
 
 test('the GPU engine puts one picture with another as floats allow (G2, G3)', async ({

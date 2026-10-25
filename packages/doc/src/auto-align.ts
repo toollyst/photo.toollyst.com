@@ -242,10 +242,9 @@ export async function autoBlendFlow(
   }
   const masks = autoBlendMasks(drawn, method);
   const assets: string[] = [];
+  // Each mask kept as its alpha alone, one number a pixel (RT-143).
   for (const mask of masks) {
-    const data = new Uint8ClampedArray(width * height * 4);
-    for (let p = 0; p < mask.length; p++) data[p * 4 + 3] = mask[p];
-    assets.push(await ports.keep({ width, height, data }));
+    assets.push(await ports.keep({ width, height, data: mask, samples: 1 }));
   }
   return guarded(
     photo,

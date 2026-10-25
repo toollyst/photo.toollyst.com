@@ -1,15 +1,11 @@
-import {
-  floatsOfBytes,
-  isFloatTiff,
-  readFloatTiff,
-  rgbaBytesOf,
-  writeFloatTiff,
-} from '@photo/engine';
+import { isFloatTiff, renderEngine } from '@photo/engine';
 
 /*
  * Pixel files on this thread: what the render worker bakes and the assets
- * the app makes are float TIFFs (RT-129, `writeFloatTiff`); a picture the
- * person brought is a PNG, JPEG or WebP.
+ * the app makes are float TIFFs (RT-129); a picture the person brought is a
+ * PNG, JPEG or WebP. A float TIFF is inflated and deflated by the engine's
+ * file workers, never here: that takes seconds for a large picture
+ * (RT-143).
  */
 
 /**
@@ -19,8 +15,8 @@ import {
  */
 export async function pixelFileData(blob: Blob): Promise<ImageData> {
   if (await isFloatTiff(blob)) {
-    const pixels = await readFloatTiff(blob);
-    return new ImageData(rgbaBytesOf(pixels), pixels.width, pixels.height);
+    const pixels = await renderEngine.readPixelFile(blob);
+    return new ImageData(pixels.data, pixels.width, pixels.height);
   }
   const bitmap = await createImageBitmap(blob, {
     premultiplyAlpha: 'none',
@@ -37,12 +33,22 @@ export async function pixelFileData(blob: Blob): Promise<ImageData> {
   }
 }
 
-/** Straight RGBA bytes as a pixel file an asset keeps: a float TIFF. */
+/**
+ * Straight bytes as a pixel file an asset keeps: a float TIFF, RGBA or one
+ * a pixel (`samples` 1, a mask's alpha). The bytes are copied once to hand
+ * over, so the caller's stay as they are.
+ */
 export function pixelFileOf(picture: {
   width: number;
   height: number;
   data: ArrayLike<number>;
+  samples?: 1 | 4;
 }): Promise<Blob> {
-  const { width, height, data } = picture;
-  return writeFloatTiff({ width, height, data: floatsOfBytes(data) });
+  const { width, height, data, samples } = picture;
+  return renderEngine.writePixelFile({
+    width,
+    height,
+    data: Uint8ClampedArray.from(data),
+    samples,
+  });
 }

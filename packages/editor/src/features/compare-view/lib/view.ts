@@ -25,12 +25,13 @@ export type StageBox = {
 export type StageArea = StageBox;
 
 const MIN_ZOOM = 0.02;
-const MAX_ZOOM = 32;
+/** Photoshop's most, 12,800%. */
+const MAX_ZOOM = 128;
 
 /** The steps ⌘+ and ⌘− go through, as in Photoshop. */
 export const ZOOM_LEVELS = [
   0.02, 0.03, 0.05, 0.0625, 0.0833, 0.125, 0.1667, 0.25, 0.3333, 0.5, 0.6667, 1,
-  1.5, 2, 3, 4, 5, 6, 8, 12, 16, 24, 32,
+  1.5, 2, 3, 4, 5, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128,
 ];
 
 const clamp = (value: number, min: number, max: number) =>

@@ -41,6 +41,19 @@ import { assetPixels, setAsset } from './assets';
 import { parityBright } from './bench-bright';
 import { parityColorView } from './bench-color-view';
 import { exactComposites, parityComposite } from './bench-composite';
+import {
+  parityCopies,
+  parityEmpty,
+  parityFrame,
+  parityReadout,
+} from './bench-copies';
+import {
+  DRAWING_GIVEN,
+  DRAWING_PICTURES,
+  type DrawingBench,
+  holdDrawingAssets,
+  parityDrawing,
+} from './bench-drawing';
 import { EXACT_PICTURES, floatsOfPlanes, planesOfFloats } from './bench-exact';
 import {
   exactDisplacedBy,
@@ -62,6 +75,7 @@ import {
 import {
   apart,
   apartFromExact,
+  bytesOf,
   fadeMask,
   farthest,
   layerApart,
@@ -75,7 +89,7 @@ import { exactRetouches, parityRetouch } from './bench-retouch';
 import { blendOver } from './blend';
 import { blurCanvas } from './blur';
 import { createCanvas } from './canvas';
-import { exactBlur, exactFaded } from './exact';
+import { exactBlur, exactFaded, exactShrunk } from './exact';
 import { blendPictures } from './gpu/blend';
 import { blurPicture, premultiplied } from './gpu/blur';
 import { gpuDevice } from './gpu/device';
@@ -117,6 +131,7 @@ import { exactStyled, over } from './style-exact';
 export function benchProps(kind: string): Record<string, unknown> {
   // The worker holds the bench's assets as it holds the editor's.
   setAsset(BENCH_LUT.id, BENCH_LUT.blob);
+  holdDrawingAssets(kind);
   const spec = getLayerSpec(kind);
   if (!spec) throw new Error(`Unknown layer "${kind}".`);
   const props: Record<string, unknown> = {};
@@ -162,6 +177,7 @@ const BENCH_GIVEN: Record<string, Record<string, unknown>> = {
   stack: { photos: [OTHER_PHOTO] },
   lut: { lut: { name: 'Mix', asset: BENCH_LUT.id } },
   ...GEOMETRY_GIVEN,
+  ...DRAWING_GIVEN,
 };
 
 /** Waits for drawing queued on `bitmap` by reading one of its pixels. */
@@ -224,7 +240,7 @@ function gpuLayer(kind: string, given = benchProps(kind)) {
   };
 }
 
-/** As `canvasStep`'s: the other photo (`other`, uploaded), nothing under the layer. */
+/** As `canvasStep`'s: the other photo (`other`, uploaded), nothing under the layer, the worker's assets. */
 const gpuContext = (
   device: GPUDevice,
   other: Picture | null = null,
@@ -235,6 +251,8 @@ const gpuContext = (
   status: () => {},
   photo: (id) => (id === OTHER_PHOTO ? other : null),
   under: null,
+  // The assets the worker holds, as `canvasStep`'s.
+  asset: assetPixels,
 });
 
 /** The other photo for a picture `width` × `height`, on the GPU and as floats. */
@@ -893,7 +911,11 @@ async function exactLayers(
           out[`${kind} ${n}${at}`] = farthest(floats, exact);
         }
       }
-      const pictures = { ...EXACT_PICTURES, ...GEOMETRY_PICTURES };
+      const pictures = {
+        ...EXACT_PICTURES,
+        ...GEOMETRY_PICTURES,
+        ...DRAWING_PICTURES,
+      };
       for (const [kind, entry] of Object.entries(pictures)) {
         const { cases, picture } = entry;
         // The picture the case works on: the bench's, or one made from it.
@@ -1477,33 +1499,7 @@ async function parityShrink(width: number, height: number) {
     for (const factor of [2, 7.3]) {
       const w = Math.max(1, Math.round(width / factor));
       const h = Math.max(1, Math.round(height / factor));
-      const exact = new Float32Array(w * h * 4);
-      const kx = width / w;
-      const ky = height / h;
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const sum = [0, 0, 0, 0];
-          for (let sy = Math.floor(y * ky); sy < (y + 1) * ky; sy++) {
-            const cover = Math.min((y + 1) * ky, sy + 1) - Math.max(y * ky, sy);
-            for (let sx = Math.floor(x * kx); sx < (x + 1) * kx; sx++) {
-              const k =
-                cover * (Math.min((x + 1) * kx, sx + 1) - Math.max(x * kx, sx));
-              const i =
-                (Math.min(height - 1, sy) * width + Math.min(width - 1, sx)) *
-                4;
-              const a = source[i + 3];
-              for (let c = 0; c < 3; c++) sum[c] += source[i + c] * a * k;
-              sum[3] += a * k;
-            }
-          }
-          const o = (y * w + x) * 4;
-          const a = sum[3] / (kx * ky);
-          exact[o + 3] = a;
-          for (let c = 0; c < 3; c++) {
-            exact[o + c] = a > 0 ? sum[c] / (kx * ky) / a : 0;
-          }
-        }
-      }
+      const exact = exactShrunk(source, width, height, w, h);
       const [canvas, context] = createCanvas(w, h);
       context.drawImage(bitmap, 0, 0, w, h);
       out[`8-bit ${name} ${factor}`] = apartFromExact(
@@ -1593,6 +1589,31 @@ async function parityRegion(width: number, height: number) {
   return out;
 }
 
+/** The bench's steps for the drawing layers' cases (`bench-drawing.ts`). */
+const DRAWING_BENCH: DrawingBench = {
+  async eightBit(kind, bitmap, props) {
+    const done = await canvasStep(kind, bitmap, props);
+    if (done.error) throw new Error(`8-bit: ${done.error}`);
+    const bytes = bytesOf(done.bitmap);
+    if (done.bitmap !== bitmap) done.bitmap.close();
+    return bytes;
+  },
+  async gpu(kind, bitmap, props) {
+    const layer = gpuLayer(kind, props);
+    if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
+    const device = await gpuDevice();
+    const input = pictureOfBitmap(device, bitmap);
+    try {
+      const output = await layer(input, gpuContext(device));
+      const floats = await floatsOf(device, output);
+      if (output !== input) closePicture(device, output);
+      return floats;
+    } finally {
+      closePicture(device, input);
+    }
+  },
+};
+
 /** The GPU parts compared with their 8-bit counterparts, by name. */
 const PARTS: Record<
   string,
@@ -1617,6 +1638,11 @@ const PARTS: Record<
   composite: parityComposites,
   retouch: parityRetouches,
   merge: parityMerges,
+  drawing: (width, height) => parityDrawing(DRAWING_BENCH, width, height),
+  copies: parityCopies,
+  empty: parityEmpty,
+  frame: parityFrame,
+  readout: parityReadout,
 };
 
 /** How far a GPU part is from its 8-bit counterpart, case by case (G3). */

@@ -164,8 +164,6 @@ export const DEFAULT_BOOK: BookSettings = {
   quality: 90,
 };
 
-export const MAX_BOOK_PAGES = 240;
-
 /** Where a cover's title sits by default: the top of its line, of the page's height. */
 const COVER_AT = 0.62;
 
@@ -243,10 +241,9 @@ export function normalizeBookSettings(
               typeof text.text === 'string' &&
               Number.isInteger(text.page),
           )
-          .slice(0, MAX_BOOK_PAGES)
           .map((text) => ({
             ...typeStyleOf(text),
-            page: Math.round(num(text.page, 1, 0, MAX_BOOK_PAGES)),
+            page: Math.round(num(text.page, 1, 0, Number.MAX_SAFE_INTEGER)),
             text: (text.text as string).slice(0, 2000),
             position: (['top', 'middle', 'bottom'] as const).includes(
               text.position as BookText['position'],
@@ -419,7 +416,9 @@ export function bookPages(
     .map((name) => BOOK_LAYOUTS.find((layout) => layout.name === name))
     .filter((layout): layout is BookLayout => !!layout);
   let turn = 0;
-  while (next < photos.length && pages.length < MAX_BOOK_PAGES) {
+  // As many pages as the photos take: a book here is a file, not a printer's
+  // product with its page limit (Blurb's 240 or 440 in Lightroom).
+  while (next < photos.length) {
     const layout = layouts[turn % layouts.length] ?? BOOK_LAYOUTS[1];
     turn += 1;
     if (layout.spread) {

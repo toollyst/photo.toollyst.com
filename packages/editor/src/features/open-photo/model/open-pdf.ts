@@ -33,16 +33,18 @@ export const isPdfFile = (file: File) =>
   /\.pdf$/i.test(file.name) ||
   isIllustratorFile(file);
 
-/** Pages opened from one file, at most. */
-export const MAX_PDF_PAGES = 20;
-
 /** A PDF's points as pixels: 96 to the inch, as our PDFs are written. */
 const PX_PER_POINT = 96 / 72;
 
-/** A PDF's first pages (up to `MAX_PDF_PAGES`) as SVG markup, and how many it has. */
-export async function pdfPages(
+/**
+ * Every page of a PDF as SVG markup, in turn, as Photoshop and Illustrator
+ * open them all: `take` has each before the next is drawn, so a long file
+ * never holds all its pages at once. How many pages it has.
+ */
+export async function eachPdfPage(
   bytes: Uint8Array,
-): Promise<{ pages: string[]; total: number }> {
+  take: (svg: string, index: number, total: number) => Promise<void>,
+): Promise<number> {
   const pdfjs = await loadPdfJs();
   const pdf = await pdfjs.getDocument({
     data: bytes,
@@ -52,17 +54,20 @@ export async function pdfPages(
     isOffscreenCanvasSupported: false,
   }).promise;
   try {
-    const pages: string[] = [];
-    for (let n = 1; n <= Math.min(pdf.numPages, MAX_PDF_PAGES); n++) {
+    for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const viewport = page.getViewport({ scale: PX_PER_POINT });
       const graphics = new pdfjs.SVGGraphics(page.commonObjs, page.objs, true);
       graphics.embedFonts = true;
       const svg = await graphics.getSVG(await page.getOperatorList(), viewport);
-      pages.push(new XMLSerializer().serializeToString(svg));
       page.cleanup();
+      await take(
+        new XMLSerializer().serializeToString(svg),
+        n - 1,
+        pdf.numPages,
+      );
     }
-    return { pages, total: pdf.numPages };
+    return pdf.numPages;
   } finally {
     await pdf.destroy();
   }
@@ -88,29 +93,20 @@ export async function openPdfFiles(files: File[]): Promise<string[]> {
       });
     }, SLOW_OPEN_MS);
     try {
-      const { pages, total } = await pdfPages(
-        new Uint8Array(await file.arrayBuffer()),
-      );
       const name = baseName(file.name);
       const skipped = new Set<string>();
-      for (const [index, text] of pages.entries()) {
-        const opened = await openSvg({
-          name: pages.length > 1 ? `${name} ${index + 1}` : name,
-          text,
-        });
-        ids.push(opened.photoId);
-        for (const part of opened.skipped) skipped.add(part);
-      }
+      await eachPdfPage(
+        new Uint8Array(await file.arrayBuffer()),
+        async (text, index, total) => {
+          const opened = await openSvg({
+            name: total > 1 ? `${name} ${index + 1}` : name,
+            text,
+          });
+          ids.push(opened.photoId);
+          for (const part of opened.skipped) skipped.add(part);
+        },
+      );
       announceSkipped(file.name, [...skipped]);
-      if (total > pages.length) {
-        toast.add({
-          type: 'info',
-          title: translate('Opened the first {count} pages of {name}', {
-            count: pages.length,
-            name: shortenMiddle(file.name),
-          }),
-        });
-      }
     } catch {
       toast.add({
         type: 'error',

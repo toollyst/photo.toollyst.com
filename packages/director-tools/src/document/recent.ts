@@ -9,7 +9,6 @@ import {
   filterItems,
   INFO_TEXTS,
   type InfoChange,
-  MAX_KEYWORDS,
   MAX_RATING,
   MAX_TEXT,
 } from '@photo/doc';
@@ -51,7 +50,6 @@ export const ImportWith = {
     .describe('How much of the preset, %; null 100.'),
   addKeywords: z
     .array(z.string().min(1).max(MAX_TEXT))
-    .max(MAX_KEYWORDS)
     .nullable()
     .describe('Keywords for each.'),
   creator: z

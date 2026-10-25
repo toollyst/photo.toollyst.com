@@ -128,7 +128,6 @@ export const SLIDESHOW_TEMPLATES: readonly SlideshowTemplate[] = [
   }),
 ];
 
-export const MAX_SLIDES = 500;
 /** The longest side a slide may be: 4K. */
 const MAX_SIDE = 3840;
 
@@ -350,7 +349,7 @@ export function slideshowSlides(
   });
   const slides: Slide[] = [];
   if (settings.intro) slides.push(title(settings.intro));
-  for (const [index, photo] of photos.slice(0, MAX_SLIDES).entries()) {
+  for (const [index, photo] of photos.entries()) {
     const steps: ExportStep[] = [...behind];
     if (inside.width > 0 && inside.height > 0) {
       const { box } = placeInCell(inside, photo.size, {

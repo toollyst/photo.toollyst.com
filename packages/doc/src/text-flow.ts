@@ -1,4 +1,4 @@
-import { MAX_TEXT_FRAMES, type Placement, type Size } from '@photo/engine';
+import type { Placement, Size } from '@photo/engine';
 
 import { placedBox } from './align';
 import type { PhotoDocument } from './document';
@@ -78,7 +78,7 @@ export function threadText(
   const frames = Array.isArray(props.frames)
     ? (props.frames as Placement[])
     : [];
-  if (!box || frames.length >= MAX_TEXT_FRAMES) return null;
+  if (!box) return null;
   const words = textStepProps(photo, intoId)?.text;
   const story = String(props.text ?? '');
   const set = editStepProps(photo, textId, [

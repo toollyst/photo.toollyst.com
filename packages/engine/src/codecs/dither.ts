@@ -22,30 +22,67 @@ import type { FloatPicture } from './float-picture';
  *   speckles in a gray sky), and to alpha, so soft edges don't band either.
  */
 
-/** 1 / plastic number and its square: the R2 sequence's steps across and down. */
-const ACROSS = 0.7548776662466927;
-const DOWN = 0.5698402909980532;
+/*
+ * The sequence in whole numbers of 2⁻³²: 0.5 + x·(1 / plastic) + y·(1 /
+ * plastic²), wrapping as 32-bit integers do, so the GPU's shader (u32
+ * arithmetic, `gpu/readout.ts`) works out the very same threshold at any
+ * pixel of a picture of any size, and a part or a tile worked out alone
+ * gets the bytes it has in the whole.
+ */
 
-/** The picture as straight RGBA bytes, dithered; the same picture gives the same bytes. */
-export function dither8(picture: FloatPicture): Uint8ClampedArray {
+/** 0.5, where Roberts starts the sequence, in 2⁻³². */
+export const DITHER_START = 2 ** 31;
+/** 1 / plastic number, the step across, in 2⁻³². */
+export const DITHER_ACROSS = Math.round(0.7548776662466927 * 2 ** 32);
+/** 1 / plastic number², the step down, in 2⁻³². */
+export const DITHER_DOWN = Math.round(0.5698402909980532 * 2 ** 32);
+
+/** The threshold at pixel (x, y): 0–1, a whole number of 2⁻²⁴ (a 32-bit float holds it exactly). */
+export function ditherThreshold(x: number, y: number): number {
+  const at =
+    (DITHER_START + Math.imul(x, DITHER_ACROSS) + Math.imul(y, DITHER_DOWN)) >>>
+    0;
+  return (at >>> 8) / 2 ** 24;
+}
+
+/**
+ * A sample's 8-bit level at threshold `t`: 0 below 0 (and NaN), 255 from 1
+ * on, else floor(v·255 + t) with each step rounded to a 32-bit float as the
+ * GPU works it out, so both give the same byte.
+ */
+export function ditherLevel(v: number, t: number): number {
+  // Below 1, v·255 + t stays below 256 (t < 1), so the floor is a byte.
+  return v > 0 ? (v < 1 ? Math.fround(Math.fround(v * 255) + t) | 0 : 255) : 0;
+}
+
+/**
+ * The picture as straight RGBA bytes, dithered; the same picture gives the
+ * same bytes. `origin` is where the picture sits in a larger one it is a
+ * part of (a tile, a part read alone): the part gets the bytes it has there.
+ */
+export function dither8(
+  picture: FloatPicture,
+  origin: { x: number; y: number } = { x: 0, y: 0 },
+): Uint8ClampedArray {
   const { data, width, height } = picture;
   const out = new Uint8ClampedArray(width * height * 4);
   // Written as plain bytes: the values are whole and in range already.
   const bytes = new Uint8Array(out.buffer);
-  const level = (v: number, t: number) =>
-    // Below 0 (and NaN) is 0, 1 and above is 255; between, floor(v·255 + t).
-    v > 0 ? (v < 1 ? (v * 255 + t) | 0 : 255) : 0;
   for (let y = 0; y < height; y++) {
-    // 0.5 starts the sequence where Roberts does; the step is added row by row.
-    let t = (0.5 + y * DOWN) % 1;
     const end = (y + 1) * width * 4;
+    // `ditherThreshold`, stepped across the row.
+    let at =
+      (DITHER_START +
+        Math.imul(origin.x, DITHER_ACROSS) +
+        Math.imul(origin.y + y, DITHER_DOWN)) >>>
+      0;
     for (let i = y * width * 4; i < end; i += 4) {
-      bytes[i] = level(data[i], t);
-      bytes[i + 1] = level(data[i + 1], t);
-      bytes[i + 2] = level(data[i + 2], t);
-      bytes[i + 3] = level(data[i + 3], t);
-      t += ACROSS;
-      if (t >= 1) t -= 1;
+      const t = (at >>> 8) / 2 ** 24;
+      at = (at + DITHER_ACROSS) >>> 0;
+      bytes[i] = ditherLevel(data[i], t);
+      bytes[i + 1] = ditherLevel(data[i + 1], t);
+      bytes[i + 2] = ditherLevel(data[i + 2], t);
+      bytes[i + 3] = ditherLevel(data[i + 3], t);
     }
   }
   return out;

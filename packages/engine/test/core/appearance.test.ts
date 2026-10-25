@@ -4,7 +4,6 @@ import {
   appearanceFill,
   appearanceStack,
   ENTRY_DEFAULTS,
-  MAX_APPEARANCE,
   normalizeAppearance,
   resolveEntry,
   scaleAppearance,
@@ -50,9 +49,9 @@ describe('appearance entries', () => {
     });
   });
 
-  it('keeps at most so many', () => {
-    const many = Array.from({ length: 40 }, () => ({ type: 'fill' }));
-    expect(normalizeAppearance(many)).toHaveLength(MAX_APPEARANCE);
+  it('keeps every entry given (Illustrator: no limit; was 20)', () => {
+    const many = Array.from({ length: 200 }, () => ({ type: 'fill' }));
+    expect(normalizeAppearance(many)).toHaveLength(200);
   });
 
   it('resolves every value from the defaults', () => {

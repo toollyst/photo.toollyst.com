@@ -1,7 +1,5 @@
 import {
   getLayerSpec,
-  MAX_POINTS,
-  MAX_SUBPATHS,
   materialize,
   type PathData,
   type Size,
@@ -44,10 +42,12 @@ export function textStepProps(
     : null;
 }
 
-/** Whether a path is small enough for a layer to keep (see MAX_POINTS). */
-export const pathFits = (path: PathData) =>
-  path.length <= MAX_SUBPATHS &&
-  path.reduce((sum, subpath) => sum + subpath.points.length, 0) <= MAX_POINTS;
+/**
+ * Whether a layer can keep a path: always, however many subpaths and
+ * points it has (RT-139: was 1000 and 16,000, below Illustrator's 32,000
+ * a path). The one place a limit would go.
+ */
+export const pathFits = (_path: PathData) => true;
 
 /**
  * Turns a text step into a path layer of its letters (Convert text to

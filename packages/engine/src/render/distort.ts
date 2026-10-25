@@ -1,4 +1,4 @@
-import { pictureMap } from '../core/placement';
+import { pictureMap, warpCells } from '../core/placement';
 import type { Placement, Size } from '../core/types';
 import { createCanvas } from './canvas';
 import {
@@ -129,7 +129,7 @@ export function drawDistorted(
     picture,
     pictureMap(placement, image),
     image,
-    placement.warp ? 16 : 4,
+    placement.warp ? warpCells(placement.warp) : 4,
   );
 }
 

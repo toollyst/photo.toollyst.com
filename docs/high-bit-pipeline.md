@@ -94,20 +94,58 @@
   | 블렌드 모드 | 27개(포토샵) | 27개(RT-135). 옛 엔진(캔버스)은 16개만 그리고 나머지 열하나(디졸브, 선형 번·닷지, 선명한·선형·핀 라이트, 하드 혼합, 빼기, 나누기, 어두운·밝은 색상)는 오류로 말함 | GPU 섞기 `render/gpu/blend.ts`, 식은 `core/blend-modes.ts` |
   | 다른 프로그램의 파일로 내보내기(PSD·PSB, 일러스트레이터, 라이트룸) | 그 프로그램이 담는 것 | 깊은 비트 PSD 쓰기(`codecs/psd-file.ts`)는 픽셀 레이어만, 8비트 PSD는 ag-psd. 30,000 px 넘는 8비트 PSD는 PSB로 못 씀 | **나중**(사용자, 2026-10-23: "포토샵과 대응하면 라이트룸·일러스트레이터도 다 대응해야 하니 그렇게 하지 말고, 우리 모델이 모든 기능을 다 담게 하고 나중에 내보내기만"). 지금은 우리 모델(.toollyst)이 모든 기능을 담는 것이 기준이고, 다른 프로그램의 파일은 바꾸기의 조건이 아님. 여는 것(PSD·TIFF·PNG를 깊은 비트로)은 그대로 둠 |
   | 손 브러시의 크기 막대 | 1–5000 px | 짧은 변의 1–40%(24 MP에서 40–1600 px) | `editor`의 `canvas-handles/model/brush.ts` `BRUSH_SIZE`. 막대는 비기너 편집기의 것이라 화면을 설계할 때(px나 로그 눈금) |
-  | 보기 확대 | 12,800%(포토샵) | 3,200%(32배) | `editor`의 `features/compare-view/lib/view.ts` `MAX_ZOOM` |
-  | 블렌드(혼합) 단계 | 1000(일러스트레이터) | 100 | `doc`의 `blend.ts` |
+  | 보기 확대 | 12,800%(포토샵, 커뮤니티) | 고침: 12,800%(전에는 3,200%). ⌘+의 단계는 3,200 → 4,800 → 6,400 → 9,600 → 12,800% | `editor`의 `features/compare-view/lib/view.ts` `MAX_ZOOM` |
+  | 블렌드(혼합) 단계 | 일러스트레이터: Specified Steps 1000(Adobe 블로그, 2017) | 고침: 1000(전에는 100). 넘게 물으면 줄이지 않고 편집을 거절함(에이전트 스키마도 1000). Smooth Color·거리 간격이 정하는 수는 1000까지 | `doc`의 `blend.ts` `MAX_BLEND_STEPS`, `live-blend.ts` |
   | 내보내기 한 변 | 65,000 px(라이트룸) | 16384 px(캔버스 한도) | `doc`의 `export-settings.ts`. 타일로 넘음 |
-  | GPU 그림 한 변 | 문서 크기와 같음 | 기기의 `maxTextureDimension2D`(이 Mac 16384) | `render/gpu/picture.ts`. 타일 전까지는 넘으면 말하고 멈춤(RT-107) |
-  | PDF·.ai 열기 | 대지 1000개 | 20쪽 | `editor`의 `features/open-photo` `open-pdf.ts` |
-  | 열 수 있는 파일 크기 | PSB 4 EB | 512 MB, 넘으면 말 없이 빠짐 | desktop `electron/open-files.ts`·`agent-files.ts` `MAX_BYTES` |
+  | PDF·.ai 열기 | 포토샵: 고른 쪽을 모두, 쪽마다 문서(helpx, Open PDF); 일러스트레이터: 모든 쪽(helpx, Import PDF) | 고침: 모든 쪽, 쪽마다 사진(전에는 20쪽). 한 쪽을 그려 열고 다음 쪽으로 가므로 긴 파일도 모든 쪽을 한꺼번에 쥐지 않음 | `editor`의 `features/open-photo/model/open-pdf.ts` `eachPdfPage`, 시험 `editor`의 `test/features/open-pdf.test.ts` |
+  | 열 수 있는 파일 크기 | 포토샵: PSB 4 EB | 고침: 숫자 한계 없음. 기기 메모리의 70%(렌더 예산, RT-126)와 한 번 읽기(Node의 2 GB) 안이면 열고, 넘으면 이유를 말함(사람에게는 대화상자, 에이전트에게는 오류; 전에는 512 MB에서 말 없이 빠짐). 2 GB 넘는 파일은 나눠 읽어야 하므로 타일(G11) | desktop `electron/file-size.ts` `fileFits`, `open-files.ts`·`agent-files.ts`, 시험 `apps/desktop/test/file-size.test.ts` |
   | 사각형·원·방사형 영역의 가장 작은 크기 | 1 px | 고침: 가장 큰 캔버스의 1 px(1/16384), 전에는 그림의 1%(8100 px 캔버스에서 81 px) | 엔진 `core/geometry.ts` `clampRect`, `core/area.ts`, MCP 스키마(b62505fc) |
-  | SVG 열기·놓기의 모양 | 정해 둔 한계 없음(일러스트레이터, 수만 개) | 400개, 넘는 것은 빠지고 `skipped`에 말함 | 엔진 `svg/import/read.ts` `MAX_SVG_ITEMS`. 모양 하나가 레이어 하나라, 올리려면 레이어가 많은 문서의 성능(레이어 스택, 편집, 저장)을 먼저 봐야 함: 성능 예산이라 사용자에게 물음 |
-  | 영역 선택의 조각·다듬기 | 정해 둔 한계 없음 | 40조각·20번, 넘으면 오래된 것을 말 없이 버림 | 엔진 `core/area.ts` `MAX_AREA_PARTS`·`MAX_AREA_MODIFY` |
-  | 액션의 명령 | 정해 둔 한계 없음 | 200, 넘으면 말 없이 자름 | `doc`의 `actions.ts` `MAX_ACTION_COMMANDS` |
+  | 영역 선택의 조각·다듬기 | 정해 둔 한계 없음 | 고침: 한계 없음(전에는 40조각·20번; 넘으면 그때까지를 한 조각으로 감쌌고 여덟 겹 넘게 감싸면 오래된 것이 말 없이 빠짐). 조각은 한 줄로 이어 붙음(400조각 시험). 감싸는 것은 이제 흐리게·반전한 선택만, 그 깊이는 8(남은 것) | 엔진 `core/area.ts`, `doc`의 `area.ts`·`live-mask.ts` |
+  | 액션의 명령 | 포토샵: 정해 둔 한계 없음(커뮤니티) | 고침: 한계 없음(전에는 200, 넘으면 말 없이 자름). 기록은 되돌리기 1000단계 만큼까지 | `doc`의 `actions.ts` |
   | 스냅숏 | 정해 둔 한계 없음(라이트룸) | 한계 없음 | **정함**(사용자, 2026-10-24): 숫자 한계 없이 메모리·디스크만. 스냅숏은 다음 것과 다른 것만 지님(`doc`의 `snapshot.ts`), 5,000개에서 재어 봄 |
   | 프레임 애니메이션의 프레임 | 확인 필요 | 한계 없음 | **정함**(사용자, 2026-10-24): 숫자 한계 없이 메모리·디스크만(프레임의 바뀐 레이어 수도). 한 프레임의 편집은 다른 프레임을 복사하지 않음(엔진 `core/frames.ts`), 5,000개에서 재어 봄 |
-  | LUT | `.cube` 규격 256³ | 17³을 8비트로 다시 샘플링(1/255 계단, 0–1 밖 잘림) | **정함**(사용자, 2026-10-23): 파일의 격자 그대로(256³까지) float32, 단계가 가리키는 에셋으로. 엔진 `core/lut.ts` |
   | 함수로 만드는 색 표(교정·색역 경고·프로필) | 계산 그대로 | 17³ 표를 삼선형으로(129³ 기준과 교정 14.7단계, 색역 경고는 계단 함수를 번짐, 프로필은 안에서 바이트로 반올림) | **정함**(사용자, 2026-10-23: 변환의 성질대로 나눔). 프로필(매끄러운 식): GPU가 픽셀마다 `lookOf` 그대로(진짜 Mac GPU에서 `lookOf`와 0.005단계), 8비트 표도 바이트 반올림 없이 함수의 float(`profileTable`). 교정(반복 계산으로 정한 변환): 결정은 65³ 표를 GPU에서 만들어 사면체로 읽기였으나, 재 보니 표로는 문턱을 못 넘음(무작위 색 16,384개에서 65³ 사면체 3.30·삼선형 3.75단계, 129³ 삼선형 1.97단계; 꺾이는 곳은 인쇄기 프로파일의 17³ Lab 표·11⁴ 표의 칸 경계와 색역 자르기). 잉크를 푸는 반복(`ink.ts`의 `solveCmy`)은 보기 때가 아니라 인쇄기 프로파일을 만들 때 한 번(설정마다, 워커의 CPU) 표에 굽히므로, 보기는 프로파일의 표를 읽는 정해진 단계뿐입니다. 그래서 그 단계를 프로그램으로 적어(`color/program.ts`의 `colorProgram`: 곡선·행렬·다선형 색 표·Lab 부호·의도의 비례, `colorTransform`과 같은 단계) GPU가 픽셀마다 돌림(`render/gpu/color-program.ts`): 정확한 교정과 최대 0.002·p99 0.0004단계(Mac GPU). 프로그램은 설정(에셋 id = 정리한 설정의 해시, `colorKey`와 같은 뜻)마다 `assetTable`로 한 번 올림. 24 MP 한 번에 119 ms(부하 150–400의 이 Mac; 같은 때 65³ 표 읽기 17 ms) — 표 대신 픽셀마다: **정함**(사용자, 2026-10-23, 잰 값을 보고 "픽셀마다 정확하게"). 색역 경고(계단 함수): 거리(ΔE)도 픽셀마다 정확히 계산하고 `GAMUT_LIMIT`는 픽셀마다(표를 보간하지 않음): 한계 ±0.01 ΔE 밖에서 틀린 픽셀 0(Mac GPU, 16,384색). 8비트 쪽은 그대로(17³ 표, 이제 워커가 설정에서 만듦). **sRGB 밖의 입력**(RT-123, 2026-10-23): 교정과 경고는 픽셀을 0–1로 자르지 않고 그대로 인쇄기로 보냄(`colorProgram`의 `fromWorkingSpace`: 작업 공간의 확장 sRGB 곡선 `extendedCurve` 그대로, 0 아래는 거울, 1 위는 식을 이어서, 그다음 sRGB 행렬로 PCS XYZ). 인쇄기의 표 앞에서는 ICC CMM이 표 기반 프로파일에 하듯 그 표의 정의역에서 멈춤: PCS를 그 표의 Lab 부호 범위로, 색 표의 입력을 격자 안으로(lcms도 무한 입력은 행렬·곡선 단계만 통과시키고 표에서는 자름). 그래서 P3·ProPhoto 색과 하양보다 밝은 빛이 sRGB 가장자리 색으로 판정되지 않음(전에는 −0.3–1.3의 무작위 색에서 교정이 정확한 값과 124–139단계, 기본 인쇄기의 경고가 3,000색 중 165색을 틀림). 고친 뒤 Mac GPU에서 sRGB 밖의 색도 정확한 교정과 0.0023단계, 경고 틀림 0. 교정의 출력(인쇄된 색을 화면으로)은 정확한 변환(`colorTransform`)처럼 여전히 sRGB 안으로 돌아옴 | 엔진 `color/view.ts`·`color/program.ts`, `layers/lut/gpu.ts`, `adjust/profile.ts` |
+  | 분할 영역(슬라이스) | 포토샵: 정해 둔 한계 없음(커뮤니티: Divide Slice가 한 번에 100–200개) | 고침: 한계 없음(전에는 100). 안내선으로 만들기가 100 × 100칸(10,000개)에서 칸 수에 비례 | `doc`의 `slices.ts`, 시험 `doc`의 `test/limits.test.ts` |
+  | 화면용 내보내기의 크기(1x, 2x …) | 일러스트레이터: 정해 둔 한계 없음 | 고침: 한계 없음(전에는 10, 넘는 것은 말 없이 빠짐) | `doc`의 `export-settings.ts`·`slices.ts` |
+  | 변수·데이터 세트 | 포토샵·일러스트레이터: 정해 둔 한계 없음(커뮤니티: 60만 값에서 메모리가 모자람) | 고침: 한계 없음(전에는 100·1000, 시트를 읽을 때 넘는 줄은 말 없이 빠짐). 20,000줄 시트가 줄 수에 비례 | `doc`의 `variables.ts` |
+  | 인쇄의 쪽·칸 | 라이트룸: 사진만큼 쪽을 더하고, 칸은 "원하는 만큼"(helpx, Print module layouts) | 고침: 한계 없음(전에는 200쪽·100칸, 넘는 사진은 말 없이 빠짐) | `doc`의 `print.ts` |
+  | 슬라이드 쇼의 슬라이드 | 라이트룸: 정해 둔 한계 없음 | 고침: 한계 없음(전에는 500, 넘는 사진은 말 없이 빠짐) | `doc`의 `slideshow.ts` |
+  | 웹 갤러리의 사진 | 라이트룸: 정해 둔 한계 없음(옛 Flash 갤러리만 설정) | 고침: 한계 없음(전에는 500) | `doc`의 `web-gallery.ts`, `editor`의 `download-image/lib/web-gallery.ts` |
+  | 책의 쪽 | 라이트룸: Blurb 프리미엄 240쪽, 스탠더드 440쪽(Adobe 직원, 커뮤니티) | 고침: 한계 없음(전에는 240). 우리 책은 파일(PDF·JPEG)이라 인쇄소의 한계가 없음 | `doc`의 `book.ts` |
+  | 공유 라이브러리의 항목 | CC 라이브러리: 한 라이브러리에 10,000개(helpx, Creative Cloud Libraries) | 고침: 한계 없음(전에는 한 종류에 500, 넘는 것은 말 없이 빠짐). 10,000개 저장이 이름 찾기 Map으로 수에 비례 | `doc`의 `shared-library.ts` |
+  | 사진의 키워드 | 라이트룸: 정해 둔 한계 없음 | 고침: 한계 없음(전에는 100, 에이전트 스키마도) | `doc`의 `library.ts`, `director-tools`의 `library.ts`·`recent.ts` |
+  | 키워드 목록·동의어 | 라이트룸: 정해 둔 한계 없음(helpx; Windows 패널이 약 1600줄에서 그리지 못하는 버그) | 고침: 한계 없음(전에는 5000·20). 이름으로 찾기는 목록마다 색인(`keywordEntry`), 100,000개 목록 읽기·찾기가 수에 비례 | `doc`의 `keywords.ts` |
+  | GPS 트랙 로그의 점 | 라이트룸: 50,000(넘으면 자르고 말함, 커뮤니티) | 고침: 한계 없음(전에는 200,000에서 말 없이 멈춤). 사진 자리는 이진 탐색 | `doc`의 `geotag.ts` |
+  | 3D 펼치기(Expand Appearance)의 면 | 일러스트레이터: 정해 둔 한계 없음 | 고침: 한계 없음(전에는 1200, 넘으면 3D로 남음). 구도 펼침 | `doc`의 `live-effects.ts` |
+  | 그라디언트의 색 | 포토샵: 정해 둔 한계 없음; 일러스트레이터: 256까지 그림(서드파티 문서) | 고침: 한계 없음(전에는 사이 14개, SVG에서 넘는 것은 빠짐). GPU는 픽셀마다 정지점을 이진 탐색(`paint_at`) | 엔진 `core/paint-geometry.ts`, `render/gpu/style-masks.ts`, `svg/import/read.ts` |
+  | 모양새(Appearance)의 칠·획 | 일러스트레이터: 정해 둔 한계 없음 | 고침: 한계 없음(전에는 20) | 엔진 `core/appearance.ts`, `doc`의 `list-change.ts` |
+  | 라이브 효과 | 일러스트레이터: 정해 둔 한계 없음 | 고침: 한계 없음(전에는 16). Transform 효과의 복사본(0–50)을 여러 개 겹치면 조각이 곱으로 늘어남(일러스트레이터도 같음) | 엔진 `core/vector-effects.ts` |
+  | 인스턴스의 덮어쓰기 | (원본의 부분 수) | 고침: 한계 없음(전에는 64부분·한 부분 64값·20,000자) | 엔진 `core/instance-overrides.ts` |
+  | 그래프 데이터 | 일러스트레이터: 정해 둔 한계 없음(helpx는 소수 자리·열 폭만) | 고침: 한계 없음(전에는 100행·24계열, 말 없이 자름). 긴 시트도 호출 스택에 펼치지 않음 | 엔진 `core/graph-data.ts` |
+  | 그라디언트 메시의 선 | 일러스트레이터: 정해 둔 한계 없음(helpx) | 고침: 한계 없음(전에는 16 × 16). 그리는 삼각형은 정점 400,000 안에서 칸마다 덜 자르고, 칸이 그보다 많으면 칸마다 두 삼각형 | 엔진 `core/gradient-mesh.ts`, `doc`의 `gradient-mesh.ts` |
+  | 워프 메시의 점 | 포토샵: 사용자 격자 50 × 50(Julieanne Kost), 분할선은 한계 없음; 일러스트레이터 엔벨로프 약 50 × 50 | 고침: 한계 없음(전에는 8 × 8). 그리는 격자는 메시 한 칸에 두 칸, 한 변 16–512칸(`warpCells`) | 엔진 `core/placement.ts` |
+  | 글자의 스타일 구간 | 포토샵·일러스트레이터: 정해 둔 한계 없음 | 고침: 한계 없음(전에는 200구간, 글의 10,000자까지만). 겹치지 않는 구간은 수에 비례 | 엔진 `core/text-runs.ts` |
+  | 이어진 글상자 | 일러스트레이터: 정해 둔 한계 없음 | 고침: 한계 없음(전에는 20) | 엔진 `layers/text/spec.ts`, `doc`의 `text-flow.ts` |
+  | 심볼 인스턴스 | 일러스트레이터: 정해 둔 한계 없음 | 고침: 한계 없음(전에는 1000, 스프레이도) | 엔진 `core/symbols.ts` |
+  | 폭 점(Width tool) | 일러스트레이터: 정해 둔 한계 없음 | 고침: 한계 없음(전에는 32) | 엔진 `core/variable-stroke.ts` |
+  | 라이브 페인트의 색 | 일러스트레이터: 정해 둔 한계 없음 | 고침: 한계 없음(전에는 면·변 각 2000, 넘으면 오래된 것을 말 없이 버림) | 엔진 `core/live-paint.ts` |
+  | 타임라인의 트랙·키·길이 | 포토샵: 정해 둔 한계 없음(커뮤니티) | 고침: 트랙·키 한계 없음(전에는 100·100), 길이 10시간(전에는 10분; 비디오 레이어의 길이와 같음) | 엔진 `core/timeline.ts` |
+  | 반복(Repeat)의 복사본 | 일러스트레이터: 방사형 100(커뮤니티), 격자·대칭은 한계 없음 | 고침: 칸이 물을 수 있는 모두(방사형 100, 격자 50 × 50 = 2,500; 전에는 400에서 말 없이 자름). 칸의 50은 값의 범위 | 엔진 `core/repeat.ts`, `layers/repeat/spec.ts` |
+  | 경로의 점·하위 경로 | 일러스트레이터: 한 경로 32,000점(커뮤니티) | 고침: 한계 없음(전에는 하위 경로 1000개·모두 합쳐 16,000점, 넘는 것은 말 없이 빠짐). `doc`의 `pathFits`가 한계를 둘 한 곳이고 늘 맞음(그래서 `too-long` 문제는 이제 나지 않음). 이미지 추적이 색마다 잇는 경로는 1000개·16,000점에서 다음 경로로(빠지는 것 없음) | 엔진 `core/vector-path.ts`, `doc`의 `text-path.ts`·`trace.ts` |
+  | 곡선의 점 | 포토샵: 조절점 14개(helpx, Curves) + 양 끝; 라이트룸 점 곡선 16 | 16(같음) | 엔진 `core/curve.ts` `MAX_CURVE_POINTS` |
+  | 대칭 칠하기의 조각 | 포토샵: 방사형·만다라 12(튜토리얼) | 12(같음) | 엔진 `core/symmetry.ts` `MAX_SEGMENTS` |
+  | 쌓기(시간 간격) | 라이트룸: 0초–1시간(helpx, Auto-Stack) | 1시간(같음) | `doc`의 `stacks.ts` `MAX_STACK_GAP` |
+  | 사용자 정의 점선 | 일러스트레이터: 점선·간격 3쌍 | 3쌍(같음) | 엔진 `core/appearance.ts` `MAX_APPEARANCE_DASHES` |
+  | IPTC 설명 | IIM 규격: Caption 2000바이트 | 2000자 | `doc`의 `library.ts` `MAX_CAPTION`. 라이트룸(XMP)은 한계가 없고 IIM은 바이트라, 파일에 쓸 때 맞춰 볼 것 |
+  | MCP로 오가는 파일 | (프로토콜의 일) | 이미지 열기 16 MB(base64), 내보내기 20 MB, HTTP 본문 24 MB; 넘으면 말하고 `save`로 사람에게 저장하게 함 | `director-tools`의 `document/photos.ts`·`render/*`, `director-mcp-http`의 `server.ts` |
+  | **물을 것**: 한 레이어의 브러시 획·획의 점 | 포토샵: 픽셀이라 한계 없음 | 300획(넘으면 가장 오래된 것을 말 없이 버림)·한 획 4,000점(넘는 점은 빠짐). 획은 값으로 남고 단계가 바뀌면 처음부터 다시 그리므로, 획마다 앞의 획을 모두 다시 그림(n획에 n²): 올리려면 오래된 획을 픽셀로 굽는 등 성능 예산이 필요 | 엔진 `core/stroke.ts` `MAX_STROKES`·`MAX_POINTS`, `schema/index.ts`, `core/area.ts` |
+  | **물을 것**: 경로 브러시(산포·아트·패턴)의 복사본 | 일러스트레이터: 한계 없음 | 1000, 넘는 경로의 나머지는 그리지 않음. 복사본마다 그림을 한 번 그림 | 엔진 `core/path-brushes.ts` `MAX_BRUSH_COPIES` |
+  | **물을 것**: 자유형 그라디언트의 점 | 일러스트레이터: 한계 없음 | 32. 워커의 CPU가 픽셀마다 모든 점을 봄: 1 MP에 32점 0.56초, 256점 4.5초, 1024점 19.6초(CPU, 부하 평균 60–70) | 엔진 `core/freeform-gradient.ts` `MAX_FREEFORM_POINTS` |
+  | **물을 것**: 필드 흐림의 핀 | 포토샵: 한계 없음 | 16. 픽셀마다 모든 핀을 봄: 1 MP에 16핀 52 ms, 128핀 173 ms, 1024핀 1.4초(CPU) | 엔진 `core/pins.ts` `MAX_PINS`, `filters/blur-gallery.ts` `fieldMask` |
+  | **물을 것**: 이미지 추적 | 일러스트레이터: 풀 톤은 수십만 색(helpx) | 색 2–32, 긴 변 1200 px 사본을 추적, 모양 20,000개·점 48,000 넘으면 "too detailed"로 말함 | 엔진 `trace/settings.ts`, `doc`의 `trace.ts` |
+  | **물을 것**: 얼굴·몸·사람 찾기 | 포토샵: 한계 없음(Select People 예시는 4명) | 얼굴 8·몸 8(모델의 `numFaces`·`numPoses`), 사람 고르기 16 | 엔진 `model-worker/faces.ts`·`bodies.ts`, `core/area.ts` `MAX_PEOPLE` |
+  | **물을 것**: 글자 레이어의 글 | 일러스트레이터: 한계 없음 | 20,000자(값의 `maxLength`). 배치가 글자 수에 비례 | 엔진 `layers/text/spec.ts` |
+  | **물을 것**: SVG·PDF 쪽을 열 때의 캔버스 | 일러스트레이터: 그 크기 그대로 | 긴 변 4096 px로 줄여 엶(벡터는 그대로라 잃는 것은 없음) | `editor`의 `open-photo/model/open-svg.ts` |
 - **파일 워커**(RT-140, 앱이 만든 픽셀의 쓰기·읽기). 전에는 렌더 워커가 24 MP 한 장의 Deflate에 몇 초 붙잡혀 모든 사진의 미리보기·계산이 기다렸음(모델 워커가 있는 까닭과 같음):
   - 파일 워커(`packages/engine/src/file-worker`)는 코어 수 − 2개(1–8, `fileWorkerCount`). 처음 쓸 때 창이 띄우고 모델 워커와 같은 길로 포트를 하나씩 넘김(창의 `render/worker-pool.ts`의 `WorkerPool`, 렌더 워커의 `render/given-ports.ts`의 `GivenPorts`; 모델 워커도 이제 이 둘을 씀).
   - 그림은 타일 한 줄(256 행)씩 띠로 나눠 워커마다 돌아가며 맡김. 워커가 예측과 Deflate(읽기는 풀기와 예측 되돌리기)를 하고, 렌더 워커는 띠의 float를 넘기기만 하고(transfer, 복사 없음, 캔버스에서 띠마다 `getImageData`) 돌아온 타일로 파일을 묶음(`render/files.ts`의 `writePixelFile`·`readPixelFile`). 렌더 워커 쪽은 Deflate를 부르지 않음(시험).
@@ -124,9 +162,9 @@
   - 벽시계는 CPU를 8로 나눈 만큼까지 줄어야 함(한가한 10코어에서 사진 쓰기 약 1.3초, 읽기 약 0.5초로 어림, 잰 값이 아님). 이 Mac은 다른 일로 코어가 차 있어 2–6배만 보임. 브라우저의 값은 E2E(`apps/web/test-e2e/engine/file-thread.spec.ts`)가 렌더 스레드가 비는지만 봄.
   - 마스크는 한 채널이라 날 크기 4분의 1, 파일 절반, 쓰기 CPU 3.2분의 1, 읽기 CPU 4.9분의 1.
   - 넣지 않은 선택지: CDN의 WASM Deflate(레벨 1)는 Deflate CPU를 약 4분의 1로(쓰기 CPU의 85%가 Deflate라 사진 쓰기 약 10초 → 약 3.6초 CPU, 8개로 나누면 벽시계 약 0.5초), 대신 무거운 코드를 CDN에서 받고 파일 바이트가 달라짐. **정함**(사용자, 2026-10-24): 지금 그대로(플랫폼의 Deflate + 파일 워커). G5의 속도를 잴 때 모자라면 그때 더함.
-  - 창이 읽는 마스크(선택 영역 재기 `measure.ts`, 경계 `areaBounds`, PSD의 채널)는 아직 창의 스레드에서 `readFloatTiff`로 읽음(`editor`의 `shared/lib/pixel-file.ts`, 한 채널 24 MP에 CPU 약 0.75초).
+  - 창도 float TIFF를 풀거나 압축하지 않음(RT-143): 창이 읽는 마스크(선택 영역 재기 `measure.ts`, 경계 `areaBounds`, PSD의 채널)와 창이 만드는 에셋(`keep`)은 렌더 워커에 물어(`renderEngine.readPixelFile`·`writePixelFile`) 파일 워커가 풀고 묶은 바이트를 넘겨받음(`editor`의 `shared/lib/pixel-file.ts`). 자동 혼합의 마스크도 한 채널.
 - 위 표의 "말 없이 버림·자름"은 한계를 올리는 것과 함께, 넘을 때 말 없이 버리지 않고 말하고 멈추게 고칩니다(레드팀 RT-98). 숫자는 Adobe 커뮤니티·교육 자료의 것이라 공식 문서를 찾는 대로 출처를 적습니다.
-- 나머지(그룹 깊이, 글꼴 크기, 경로 점 수, 모음·키워드 수 …)는 찾는 대로 이 표에 더하고, 바닥보다 낮으면 고칩니다.
+- RT-139(2026-10-24)에서 `MAX_*` 한계를 모두 이 표에 더했습니다. 출처가 "커뮤니티"·"튜토리얼"인 것은 Adobe가 적지 않은 동작이라, 공식 문서가 나오면 고칩니다(helpx는 이 기계에서 403이라 검색 결과의 발췌로 봄). "**물을 것**"은 올리는 데 성능 예산이 드는 것이었고, **정함**(사용자, 2026-10-25): 모두 한도 없음. 브러시 획은 앞의 획이 그린 것을 워커가 캐시해 새 획만 그리고(획은 값으로 남아 고칠 수 있음, 캐시는 70% 예산 안), 경로 브러시의 복사본·자유형 그라디언트의 점·필드 흐림의 핀은 한도 없이 느리면 진행을 말하고, 이미지 추적은 원본 크기에서 색·모양·점의 한도 없이, 얼굴·몸·사람·글자 수·SVG·PDF 쪽의 캔버스(그 크기 그대로, 16384 px를 넘으면 타일)도 한도 없음. 아직 보지 않은 것: 값의 범위(글꼴 크기, 기울이기, Transform 효과의 복사본 0–50, 격자 반복의 칸 50, 인쇄 격자 20 × 20, 화면용 배율 0.1–10), 이름의 길이(60·80자: 라이트룸은 정해 둔 한계 없음), 펜 압력 표본 256(고르게 줄임), 영역 선택이 감싸는 깊이 8, 샘플 기록(`making.ts`)의 단계 200.
 - **레이어 30,000개**(사용자, 2026-10-23: 일러스트레이터 수준). 편집 하나가 레이어 수에 비례하는 시간(O(n))보다 느리지 않게 고쳤습니다:
   - 엔진: `materialize`가 도구마다 한 번 만든 계획(기본값·정리한 레이어)을 다시 쓰고 요청이 정한 속성만 정리함. 레이어 스키마와 `getTool`을 기억함. `sameData`로 문서가 같은지 문자열로 만들지 않고 봄.
   - `doc`: 판의 단계를 먼저 두는 정리(`settle`)를 한 번 훑기로, `diffDocuments`의 옮긴 것 찾기(가장 긴 증가 부분 수열)를 n log n으로, 판으로 묶기·이름으로 고르기·유동화의 경로를 판의 사슬과 Map으로, 단계의 레이어(`stepLayers`)를 단계 값마다 기억해 `jobsOf`가 바뀐 단계만 새로 만듦.
@@ -239,7 +277,16 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
      - 놓기(`gpu/resample.ts`의 `placedPicture`·`partOfPicture`·`mappedPicture`): `drawMesh`와 같은 그물(`distort.ts`의 `meshGrid`), 곱한 알파의 절반 크기 사슬, 삼각형마다의 단계(삼선형), 원근이 없는 확대는 바이큐빅(Catmull-Rom), 1픽셀 부드러운 가장자리. 삼각형마다 자기 지도와 변을 지녀 GPU의 꼭짓점 맞춤(1/256 px)이 픽셀이 읽는 곳을 바꾸지 않습니다(`gpu/mesh.ts`).
      - 마스크(`gpu/mask.ts`의 `gpuMaskOf`·`keepInsidePicture`): 모양(사각형·타원·경로·브러시·피사체·영역)은 같은 캔버스 코드(`maskShape`)로 그려 올리고, 선형 그라디언트·부드러운 가장자리·뒤집기·클리핑 레이어의 밝기·늘린 픽셀 마스크는 float로. 옛 코드에 마스크 밀도는 없습니다.
      - 섞기(`gpu/blend.ts`의 `mixedPictures`·`knockedOutPicture`), blend-if(`gpu/blend-if.ts`), 색 오염 제거(`gpu/decontaminate.ts`: 손 닿는 거리마다 흐리고 가장 넓은 것부터 깔아 가장 가까운 것이 남음).
-   - 이어서 만들 부품: 리샘플의 나머지(미리보기 사본, 썸네일: `mappedPicture`를 씀), 판의 빈 버퍼(지워진 그림), 화면으로 보내는 프레임(WebGPU 캔버스에서 `transferToImageBitmap`, CPU로 읽지 않음), 읽어 오기(`floatsOf` → 디더링 → 인코더, `check`·`sample`).
+   - 나가는 부품(2026-10-25, parity 부품 `copies`·`empty`·`frame`·`readout`, `bench-copies.ts`; 숫자는 Deno + wgpu/Metal 하네스의 512 × 384, 브라우저 숫자는 `gpu-parity.spec.ts`가 찍음): 됨.
+     - 크기는 한 곳(`render/copy-sizes.ts`): 미리보기(긴 변 2560 px 넘으면 2048 px), 썸네일(176 px 안, 키우지 않음), 한 변에 맞춘 프레임, 에이전트가 재는 부분(가장자리를 정수 픽셀로). 옛 엔진(`previews.ts`·`encode.ts`·`frames.ts`)도 여기서 가져와 두 엔진의 사본 크기가 같습니다.
+     - 작은 사본(`gpu/copies.ts`의 `scaledPicture`·`previewPicture`·`thumbnailPicture`, 매트 위 썸네일): `mappedPicture`로 그림. 같은 그리기를 float로 한 값과 0.0018단계 안, 2600 × 1950의 실제 미리보기는 0.0067단계 안. 옛 쪽(캔버스의 축소)은 숫자만 남김.
+     - **고를 것(사용자)**: `mappedPicture`는 절반 사슬을 삼선형으로 읽으므로 정확히 절반일 때만 칸의 평균이고(0.0004단계), 그 사이 배율에서는 더 흐립니다. 칸의 정확한 평균(`shrinkPicture`, 이미 있음)과 견주면 사진 같은 그림에서 35단계(단단한 가장자리), 24 MP 줄무늬에서 미리보기 최대 67·평균 9.4단계, 썸네일 최대 9.8·평균 0.29단계 다릅니다. 24 MP에서 미리보기 173 ms 대 59 ms, 썸네일 110 ms 대 53 ms이고, 사슬은 그때 512 MB 버퍼를 잡습니다(평균은 중간 그림 131 MB). 옛 엔진의 캔버스 축소(Chromium high)는 절반 사슬 쪽에 가깝다고 보지만 브라우저에서만 잽니다(`copies`의 `8-bit …`·`area …`). 지금은 계획대로 `mappedPicture`이고, 바꾸면 `scaledPicture`의 한 줄입니다.
+     - 판의 빈 그림(`gpu/empty.ts`의 `emptyPicture`): 풀에서 같은 크기의 텍스처를 받아(다른 그림을 담았던 것) 렌더 패스의 clear로 전부 지움. 투명, 또는 한 색(작업 공간 extended sRGB의 곧은 RGBA, 0–1 밖도). 정확히 0단계. 그림은 색 공간이 하나(작업 공간)라 색 공간 인자는 두지 않았습니다.
+     - 화면의 프레임(`gpu/screen.ts`의 `screenFrameOf`): 워커의 OffscreenCanvas(WebGPU, `rgba8unorm`, premultiplied)에 그리고 `transferToImageBitmap`으로 넘김, CPU로 읽지 않음. 옛 `copyOf`처럼 `ImageBitmap`을 주므로 무대의 이중 버퍼는 그대로입니다. SDR이라 하양 위는 여기서만 자르고, 파일과 같은 문턱으로 premultiplied 값을 디더링해 화면에도 띠가 없습니다(불투명한 프레임은 8비트 파일의 바이트와 같음, 0단계). 정확한 값(자르고 곱한 것)과 1단계 안(하네스의 가짜 캔버스로 텍스처를 읽어 잼: 0.999). HDR(`toneMapping: 'extended'`, `rgba16float`, 디더 없음)은 `SCREEN_HDR` 뒤에 있고 꺼져 있음(P9).
+     - 읽어 오기(`gpu/readout.ts`): 8비트는 GPU에서 디더링한 바이트(`ditheredLevelsOf`·`ditheredBitmapOf`, 읽는 바이트가 float의 4분의 1), 16·32비트는 float 그대로(`floatPictureOf`; 16비트 쓰기는 `sample16`으로 반올림, 디더 없음: 65536단계 모두 그대로 돌아옴, 0), 에이전트는 float(`measuredFloatsOf`: 제 픽셀이면 그대로라 하양 위·음수도 말함(2.19, −0.143 그대로), 한 변에 맞추면 `scaledPicture`; `check`·`sample`을 여기에 잇는 것은 P7), 썸네일 PNG(`thumbnailFileOf`).
+     - 디더: R2 수열(`codecs/dither.ts`, 픽셀 자리에 묶인 ordered dither)을 32비트 정수로 계산해 GPU와 CPU가 같은 문턱(`ditherThreshold`)이고, 합을 32비트 float로 반올림해 같은 바이트(`ditherLevel`). 부분·타일만 디더링해도 전체에서의 바이트(`dither8`의 `origin`). GPU 결과는 `dither8`과 불투명 그림에서 0바이트, 반투명 1바이트, 하양 위 2바이트가 1단계 다름(곱하고 더하기를 하나로 합친 곳). 정확한 값과 1단계 안. CPU `dither8`은 24 MP에서 약 1.2초(전에는 약 0.8초: 정수 문턱과 float 반올림 때문, GPU가 내보내기를 맡는 P7 전까지 PSD 8비트만 씀).
+     - 띠(`render/banding.ts`, 하늘 같은 16비트 램프: 4096 px에 13단계): 반올림(`levelsOf`)은 한 값이 322 px 이어지고 64 px 평균이 0.40단계(16 px 0.476) 벗어남. 디더링(GPU)은 64 px 평균 0.047단계(16 px 0.189), 한 값이 69 px 이어지는 것은 참값이 정수 단계에 놓인 곳뿐.
+     - 24 MP(하네스): 디더링해 읽기 374 ms, float 읽기 3.3초(wgpu의 읽기라 브라우저에서 다시 잼).
    - 메모리 예산: 텍스처의 실제 바이트로 재고 오래 안 쓴 것부터 비움(`cache.ts`의 규칙 그대로). 예산은 하나이고 RAM의 70%, 넘친 픽셀은 스크래치 디스크로(§3의 메모리 줄, RT-126): 됨(지금 캐시가 쥔 8비트 비트맵과 GPU 풀·표). P7에서 캐시가 `Picture`를 쥐면 스크래치에 쓰고 읽는 코덱(`cache.ts`의 `PixelCodec`)만 `floatsOf`·`pictureOfFloats`로 바꿈.
 3. **P2 들어오는 길**
    - 8비트 파일은 브라우저 디코드 → float로 올립니다.
@@ -274,6 +321,12 @@ G1–G6, G8–G11은 자동 시험입니다. 고치기 전 코드에서 G1·G2·
 6. **P5 그리기 레이어**
    - 글자·도형·경로·채우기·그라디언트·메시 그라디언트·패턴·브러시·라이브 페인트를 옮깁니다. 모양은 래스터, 색과 섞기는 GPU입니다.
    - 브러시 자국을 GPU에서 찍어 큰 브러시도 빠르게 합니다.
+   - 첫 묶음(2026-10-25): bitmap(Pixels)·image·shape·path·text·paint가 GPU 렌더러를 가짐. 남은 것: gradient-mesh·live-paint·repeat·instance·symbols와 fill·gradient 밖의 그리기 레이어.
+     - 그리기의 길(`render/drawing.ts`의 `DrawSink`): 레이어는 그리는 것을 한 번 말하고, 모양마다의 덮음(coverage)은 옛 엔진과 같은 캔버스 호출로 그린 캔버스의 알파이고(색은 불투명하게: Skia의 글자 안티앨리어싱이 색의 밝기를 따르므로), 칠(색, 그린 그라디언트 `core/vector-gradient.ts`의 `gradientPlane`·`planeAt`, 패턴)과 얹기(source-over, 그룹의 불투명도·블렌드)는 float입니다. GPU 쪽은 `gpu/drawing.ts`의 `GpuDrawing`, 같은 것을 CPU float로 한 정확한 값은 `drawing-exact.ts`의 `ExactDrawing`이고 G3의 `gpu …`가 둘을 1/4096 안으로 봅니다. 도형·경로의 표시(`VectorMark`)와 모양새 항목은 `layers/paint-ops.ts`의 `drawMarks` 하나가 말합니다. 휜 글자는 `mapped`(평평하게 그려 `mappedPicture`로 휨), 부드러운 가장자리·그림자는 덮음을 세 번의 상자 블러(`boxBlurPicture`, 시그마는 캔버스 `shadowBlur`의 절반)로 흐림.
+     - 그림: bitmap은 옮기지 않았으면 그 픽셀 그대로(창 하나), 옮기거나 돌리면 `placedPicture`; image는 `mappedPicture`(바이큐빅, `cover`는 상자의 덮음으로 자름), 원근·워프는 `placedPicture`.
+     - 브러시(`layers/paint/gpu.ts`): 보통 획은 `paintStrokes`의 캔버스 호출(부드러운 가장자리는 캔버스의 blur 필터)로 덮음을 그리고 색은 float. 자국만으로 된 붓(`dabsAlone`: 둥근 팁과 샘플 팁, 노이즈·이중 팁·질감·패턴·젖은 가장자리 없음)은 같은 `strokeDabs`(같은 간격·흩뿌리기·씨앗)를 16 px 칸으로 나눠(`brush/dab-bins.ts`) GPU에서 찍습니다(`gpu/dabs.ts`: 칸마다의 목록을 차례로, 자국의 가운데는 정수 + 소수로 둬 큰 그림에서도 f32 거리가 정확). 그 밖의 붓과 자동 마스크는 CPU의 `paintedStroke`(이미 float)로, 너무 많은 자국(표가 2^24를 넘음)도 그것으로. 얹기는 `layStroke`의 규칙 그대로 float(`STROKE` 패스, `layStrokeOnFloats`와 바이트가 반 단계 안인 것을 Vitest가 봄). 혼합 브러시는 그려 둔 것을 읽어(`DrawSink.read`) `mixDabs`를 float로(바이트와 같은 규칙, 자국마다 반올림하지 않음; 바이트와 3단계 안, 하양보다 밝은 값을 지님을 Vitest가 봄) 하고 다시 씀.
+     - 아직 8비트인 곳: 자유형 그라디언트 칠(작게 계산해 픽셀로 늘림)과 그림 붓(브러시 아트의 그림)은 캔버스가 그린 색 그대로 얹습니다(`DrawSink.picture`). 덮음은 캔버스의 8비트 알파입니다(허용: 색은 굽지 않음).
+     - G5 메모: 글자와 보통 획 밖의 표시는 덮음을 상자만큼 그리지만, 글자는 그림 전체 크기로 그립니다(색마다, 모양새 항목마다 한 번). 큰 문서에서 느리면 글자의 상자로 줄입니다.
 7. **P6 나가는 길**
    - 8비트 내보내기는 GPU에서 디더링합니다.
    - 16·32비트로 내보냅니다: PNG 16, TIFF 16·32 float, OpenEXR. PDF는 지금처럼 쪽마다 JPEG입니다. PSD·PSB 내보내기는 나중(§3 표)이고, 그때 쓸 픽셀 레이어 쓰기(`codecs/psd-file.ts`)는 있습니다.
@@ -402,6 +455,12 @@ GPU 렌더러가 옛 결과와 1단계 넘게 다른 레이어는 어느 쪽이 
 - **hue**(RT-93, 옛 결과와 시험 값 7.06단계; GPU는 정확한 값과 1/4096 안, 원래 크기와 반 크기): 옛 쪽은 HSL의 1을 넘게 올린 채도를 sRGB 밖에서 바이트로 자릅니다. GPU는 그 색을 남겨(G2: 다시 내리면 돌아옴) 옛 결과와 견줄 수 없습니다. 예전에는 sRGB 밖 픽셀을 빼고 견줬는데(`LEAVES_SRGB`), 이제 `layers/hue/color.ts`의 `hueColor`(셰이더의 `WGSL_HSL`과 같은 수식, float64)와 견줍니다(바꾸기·채도 100·색 입히기·밝기 넷).
 - **displace**(옛 결과와 188단계, 반 크기 186; GPU는 정확한 값과 1/4096 안): 옛 쪽은 부드럽게 하고 늘린 지도를 바이트로 반올림하고(가운데로 두면 0–255로 자르고) 작은 사본으로 흐립니다. 시험 값의 257 %에서 지도의 한 단계는 픽셀을 2.57 px 옮기므로 그림의 단단한 가장자리마다 크게 다릅니다(296k 픽셀). 정확한 값은 둘로 나눠 봅니다: 지도(`displace map n`, 부드럽게 하고 늘린 빛, `exactDisplaceLights`)와 GPU가 만든 지도로 옮긴 결과(`displace n`, `exactDisplacedBy`). 지도 안 float 반올림 0.005단계도 2.57배가 되어 단단한 가장자리에서 한 단계를 넘기 때문입니다(한 번에 견줄 때 0.53단계).
 - 기하 레이어의 정확한 값(RT-104·105): 모든 `OLD_IS_WRONG` 레이어를 원래 크기와 미리보기(반 크기, 배율 0.5: 픽셀로 받는 크기에 배율을 곱함)에서 두 가지 넘는 값으로 봅니다(`… at half`). canvas(캔버스 크기, 기준 위치·반투명 색 셋)와 trim(투명한 테두리를 두른 사진에서 셋)도 정확한 값과 견줍니다. transform의 Fill은 기울인 그림의 바이트에서 PatchMatch로 모서리를 찾는데, 그 찾기는 어느 한 단계의 차이로도 다른 곳을 고르므로 정확한 값도 GPU가 찾은 바로 그 바이트(`fillBytesOf`)에서 찾고 색까지 견줍니다(전에는 색이 NaN이라 알파만 봄). 픽셀화(Pixelated) 리사이즈는 새 픽셀의 가운데가 두 픽셀 사이 선에 떨어지면(예: 12.8 + 12.5 × 1.536 = 32) float32의 반올림에 따라 어느 쪽도 되므로 그 픽셀은 견주지 않습니다.
+- **bitmap**·**image**(G3의 `OLD_IS_WRONG`): 옛 쪽은 옮기거나 키운 그림을 캔버스의 `drawImage` 보간(high)으로 그립니다. GPU는 바이큐빅(`mappedPicture`, 원근·워프는 `drawMesh`와 같은 그물)이고 `exact-layers`의 다섯 가지씩이 정확한 값(`exactMapped`)과 1/4096 안인지 봅니다.
+- 그리기 레이어의 덮음 하나로 다른 곳(G3 `drawing`의 `DRAWN_OTHERWISE`: 정확한 값과만 견주고 옛 숫자는 알림):
+  - **글자 그림자**: 캔버스는 호출마다 그림자를 그 글자 바로 밑에 그려, 뒤에 그린 줄·조각의 그림자가 앞의 글자 위에 떨어집니다(포토샵의 레이어 그림자는 글자 전체 밑에 한 번). 또 캔버스 자신의 블러입니다. GPU는 모든 글자의 덮음을 한 번 흐려 그 밑에 깝니다.
+  - **휜 글자**: 위의 `drawMesh`의 반 단계(옛 쪽은 평평한 글자를 8비트로 곱하고 절반으로 줄임).
+  - **혼합 브러시**: 옛 쪽은 자국마다 바이트로 반올림하고 다음 자국이 그 반올림을 집어 올립니다.
+  - 그 밖(도형·경로·글자·보통 획·붓·자동 마스크·대칭, 34가지)은 옛 결과와 1단계 안이어야 합니다. 반투명한 색의 글자가 겹치는 곳은 GPU가 한 덮음으로 얹어(겹친 글자가 두 번 칠해지지 않음, 포토샵처럼) 옛 쪽과 다를 수 있습니다.
 - 마스크의 부드러운 가장자리: 옛 쪽은 블러와 같은 `blurCanvas`라 시그마 4를 넘으면 작은 사본을 흐려 키웁니다(위의 블러). GPU는 마스크도 `blurPicture`로 흐립니다.
 - 리터치·합성 묶음(2026-10-25). 숫자는 브라우저(Chromium, Metal) 하네스의 512 × 384이고, GPU 쪽은 모두 같은 수식·붓질·풀이를 CPU에서 float로 한 값과 0단계입니다(원래·반 크기). 시험 그림은 두 엔진이 같은 색에서 시작하도록 바이트(`getImageData`)로 만듭니다(비트맵의 반투명 가장자리는 GPU 쪽에 바이트가 아닌 곧은 색이 남음).
   - **apply-image**(다른 사진을 늘릴 때 4.35단계, 이 사진의 채널은 0–0.91): 옛 쪽은 다른 사진을 캔버스의 smoothing으로 늘립니다. GPU는 포토샵의 바이큐빅(`sizedPicture`)입니다. 늘림을 `stretchedPicture`로 하면 가장자리가 흐려 40단계 달랐습니다. collage·resize와 같은 이유입니다.

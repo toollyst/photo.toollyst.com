@@ -3,6 +3,7 @@ import { encodePng8 } from '../codecs/png8';
 import { encodeTiff } from '../codecs/tiff';
 import type { OutputSettings } from '../core/types';
 import { createCanvas } from './canvas';
+import { thumbnailSizeOf } from './copy-sizes';
 
 /**
  * Formats "Same as original" keeps. Not GIF: an edited photo in 256 colors
@@ -16,7 +17,6 @@ const ENCODABLE = [
   'image/tiff',
 ];
 const LOSSY = ['image/jpeg', 'image/webp', 'image/avif'];
-const THUMBNAIL_SIZE = 176;
 const SEARCH_STEPS = 7;
 const SHRINK_ATTEMPTS = 6;
 /** Lowest JPEG/WebP quality used while shrinking the pixel size is still possible. */
@@ -229,15 +229,8 @@ export async function thumbnailOf(
   bitmap: ImageBitmap,
   matte?: string,
 ): Promise<Blob> {
-  const scale = Math.min(
-    THUMBNAIL_SIZE / bitmap.width,
-    THUMBNAIL_SIZE / bitmap.height,
-    1,
-  );
-  const [canvas, context] = createCanvas(
-    bitmap.width * scale,
-    bitmap.height * scale,
-  );
+  const { width, height } = thumbnailSizeOf(bitmap);
+  const [canvas, context] = createCanvas(width, height);
   if (matte) {
     context.fillStyle = matte;
     context.fillRect(0, 0, canvas.width, canvas.height);

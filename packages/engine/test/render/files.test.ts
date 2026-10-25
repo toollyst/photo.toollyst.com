@@ -5,7 +5,12 @@ import {
   readFloatTiff,
   writeFloatTiff,
 } from '../../src/codecs/float-tiff';
-import { readPixelFile, writePixelFile } from '../../src/render/files';
+import {
+  pixelBytesOf,
+  pixelFileOfBytes,
+  readPixelFile,
+  writePixelFile,
+} from '../../src/render/files';
 import { fileWorkerCount } from '../../src/render/worker-pool';
 import { fileThreads } from './file-threads';
 
@@ -159,6 +164,37 @@ describe('the file workers', () => {
     expect(threads.asked()).toBe(before + 1);
     expect(pool.running).toHaveLength(THREADS);
     expect(sameBits((await readPixelFile(file)).data, data)).toBe(true);
+  });
+
+  it('give the window bytes both ways, deflating and inflating none here (RT-143)', async () => {
+    const width = 70;
+    const height = 50;
+    const alpha = Uint8ClampedArray.from(
+      { length: width * height },
+      (_, i) => (i * 7) % 256,
+    );
+    const rgba = Uint8ClampedArray.from(
+      { length: width * height * 4 },
+      (_, i) => (i * 13) % 256,
+    );
+    calls.deflate = 0;
+    calls.inflate = 0;
+    const mask = await pixelFileOfBytes(width, height, 1, alpha);
+    const picture = await pixelFileOfBytes(width, height, 4, rgba);
+    const maskBack = await pixelBytesOf(mask);
+    const pictureBack = await pixelBytesOf(picture);
+    expect(calls).toEqual({ deflate: 0, inflate: 0 });
+    // A mask is one float a pixel, read as its alpha over black.
+    expect((await readFloatTiff(mask)).samples).toBe(1);
+    expect([maskBack.width, maskBack.height]).toEqual([width, height]);
+    for (let p = 0; p < width * height; p++) {
+      const pixel = maskBack.data.subarray(p * 4, p * 4 + 4);
+      expect([...pixel]).toEqual([0, 0, 0, alpha[p]]);
+    }
+    expect([...pictureBack.data]).toEqual([...rgba]);
+    await expect(pixelFileOfBytes(width, height, 4, alpha)).rejects.toThrow(
+      /size/,
+    );
   });
 
   it('are as many as the cores but two, one to eight', () => {

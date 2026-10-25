@@ -41,9 +41,8 @@ export type TimelineTrack = {
   keys?: Partial<Record<TrackChannel, TimeKey[]>>;
 };
 
-export const MAX_TRACKS = 100;
-export const MAX_KEYS = 100;
-export const MAX_DURATION = 600;
+/** The longest a time on the timeline is, in seconds: as long as a video layer (10 hours; was 10 minutes). */
+export const MAX_DURATION = 36_000;
 
 /** What a channel is when it has no keys. */
 const REST: Record<TrackChannel, number> = {
@@ -87,7 +86,7 @@ function cleanKeys(value: unknown, channel: TrackChannel): TimeKey[] {
     if (ease === 'smooth' || ease === 'hold') key.ease = ease;
     byTime.set(key.t, key);
   }
-  return [...byTime.values()].sort((a, b) => a.t - b.t).slice(0, MAX_KEYS);
+  return [...byTime.values()].sort((a, b) => a.t - b.t);
 }
 
 /** One track as kept: only what it sets. Null without an id. */
@@ -127,7 +126,7 @@ export function normalizeTracks(value: readonly unknown[]): TimelineTrack[] {
     const track = cleanTrack(item);
     if (track) byId.set(track.id, track);
   }
-  return [...byId.values()].slice(0, MAX_TRACKS);
+  return [...byId.values()];
 }
 
 /** A channel's value at `t`: between keys as the earlier one eases; its rest with none. */

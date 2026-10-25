@@ -28,9 +28,6 @@ export const LIBRARY_KINDS = [
 
 export type LibraryKind = (typeof LIBRARY_KINDS)[number];
 
-/** The most of one kind a shared library holds. */
-export const MAX_LIBRARY_ITEMS = 500;
-
 type Item = Swatch | NamedStyle<Record<string, unknown>>;
 
 const itemsOf = (library: DocumentLibrary, kind: LibraryKind): Item[] =>
@@ -92,8 +89,13 @@ export function saveToLibrary(
   const lists = Object.fromEntries(
     LIBRARY_KINDS.map((kind) => {
       const kept = [...itemsOf(library, kind)];
+      // Found by name once, not by a scan for every item saved.
+      const named = new Map<string, number>();
+      for (const [at, each] of kept.entries()) {
+        if (!named.has(each.name)) named.set(each.name, at);
+      }
       for (const item of itemsOf(items, kind)) {
-        const at = kept.findIndex((each) => each.name === item.name);
+        const at = named.get(item.name) ?? -1;
         if (at >= 0) {
           const same = contentOf(kept[at]) === contentOf(item);
           if (!same) {
@@ -103,8 +105,8 @@ export function saveToLibrary(
           ids.push(kept[at].id);
           continue;
         }
-        if (kept.length >= MAX_LIBRARY_ITEMS) continue;
         const id = crypto.randomUUID();
+        named.set(item.name, kept.length);
         kept.push({ ...item, id } as Item);
         ids.push(id);
         changed = true;

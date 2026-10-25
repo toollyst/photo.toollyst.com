@@ -12,7 +12,7 @@ import { rgbOfHex } from './color-space';
  */
 
 export type ColorMesh = {
-  /** Points across and down (2–16 each). */
+  /** Points across and down (2 or more each). */
   columns: number;
   rows: number;
   /** x, y of each point, row by row, 0–1 of the box (may go past it). */
@@ -23,8 +23,12 @@ export type ColorMesh = {
   opacity?: number[];
 };
 
+/**
+ * Fewest points across or down. There is no most (Illustrator's Create
+ * Gradient Mesh has none): what it draws is cut into at most
+ * `MAX_VERTICES` (fewer cuts a cell, never fewer cells).
+ */
 export const MIN_MESH_LINES = 2;
-export const MAX_MESH_LINES = 16;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const round5 = (n: number) => Math.round(n * 1e5) / 1e5;
@@ -65,8 +69,6 @@ export function normalizeColorMesh(value: unknown): ColorMesh | null {
   if (
     c < MIN_MESH_LINES ||
     r < MIN_MESH_LINES ||
-    c > MAX_MESH_LINES ||
-    r > MAX_MESH_LINES ||
     !Array.isArray(points) ||
     points.length !== count * 2 ||
     !points.every((n) => typeof n === 'number' && Number.isFinite(n)) ||
@@ -194,7 +196,7 @@ const linesAlong = (count: number) =>
  * The mesh with a new line through `at` (0–1 along columns for `column`,
  * along rows for `row`), its points and colors where the surface has them,
  * so what it draws hardly changes (Illustrator's Mesh tool click). The same
- * mesh when it is full or a line is there already.
+ * mesh when a line is there already.
  */
 export function addMeshLine(
   mesh: ColorMesh,
@@ -202,7 +204,6 @@ export function addMeshLine(
   at: number,
 ): ColorMesh {
   const across = way === 'column' ? mesh.columns : mesh.rows;
-  if (across >= MAX_MESH_LINES) return mesh;
   const lines = linesAlong(across);
   const place = clamp(at, 0, 1);
   if (lines.some((line) => Math.abs(line - place) < 1e-3)) return mesh;

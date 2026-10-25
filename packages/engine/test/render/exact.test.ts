@@ -4,6 +4,7 @@ import {
   exactFaded,
   exactLinear,
   exactLuminance,
+  exactShrunk,
 } from '../../src/render/exact';
 import { luminanceAsAlpha } from '../../src/render/mask';
 
@@ -66,5 +67,54 @@ describe('fading one picture into another', () => {
   it('cuts to clear without a top, by the mask', () => {
     const cut = exactFaded(below, null, pixel(0, 0, 0, 0.25), 100);
     expect(Array.from(cut)).toEqual([1, 0, 0, 0.75]);
+  });
+});
+
+describe('a picture shrunk by area', () => {
+  it('is the mean of four pixels at half size, by what shows of them', () => {
+    // Opaque red, clear, half-there blue, opaque white.
+    const out = exactShrunk(
+      pixel(1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0.5, 1, 1, 1, 1),
+      2,
+      2,
+      1,
+      1,
+    );
+    expect(out[3]).toBeCloseTo(2.5 / 4, 6);
+    expect(out[0]).toBeCloseTo(2 / 2.5, 6);
+    expect(out[1]).toBeCloseTo(1 / 2.5, 6);
+    expect(out[2]).toBeCloseTo(1.5 / 2.5, 6);
+  });
+
+  it('counts parts of pixels by how much each new pixel covers', () => {
+    // 3 pixels to 2: each new one covers 1.5 of them.
+    const out = exactShrunk(
+      pixel(0, 0, 0, 1, 0.3, 0, 0, 1, 0.9, 0, 0, 1),
+      3,
+      1,
+      2,
+      1,
+    );
+    expect(out[0]).toBeCloseTo((0 + 0.3 * 0.5) / 1.5, 6);
+    expect(out[4]).toBeCloseTo((0.3 * 0.5 + 0.9) / 1.5, 6);
+    expect(out[3]).toBeCloseTo(1, 6);
+  });
+
+  it('keeps values past white and below black', () => {
+    const out = exactShrunk(
+      pixel(2.5, -0.5, 0, 1, 1.5, -0.1, 0, 1),
+      2,
+      1,
+      1,
+      1,
+    );
+    expect(out[0]).toBeCloseTo(2, 6);
+    expect(out[1]).toBeCloseTo(-0.3, 6);
+  });
+
+  it('is clear where nothing shows', () => {
+    expect([...exactShrunk(pixel(1, 1, 1, 0, 1, 1, 1, 0), 2, 1, 1, 1)]).toEqual(
+      [0, 0, 0, 0],
+    );
   });
 });

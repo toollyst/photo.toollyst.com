@@ -1,14 +1,26 @@
 import { floatsOfBytes, writeFloatTiff } from '@photo/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { pixelFileData } from '../../src/shared/lib/pixel-file';
+import { pixelFileData, pixelFileOf } from '../../src/shared/lib/pixel-file';
 
 /*
  * The window reads the pixel files the render worker makes (a mask for
- * measuring a selection, its bounds, a Photoshop file's channels): a mask
- * is one float a pixel (RT-140), and reads as the alpha it was, over
- * black, as its canvas drew it.
+ * measuring a selection, its bounds, a Photoshop file's channels) and
+ * writes the assets the app keeps. A float TIFF's Deflate takes seconds
+ * for a large picture, so the window hands it to the engine's file workers
+ * (`renderEngine`) and inflates or deflates none itself (RT-143): here the
+ * platform's streams throw.
  */
+
+const engine = vi.hoisted(() => ({
+  readPixelFile: vi.fn(),
+  writePixelFile: vi.fn(),
+}));
+
+vi.mock('@photo/engine', async (original) => ({
+  ...(await original<typeof import('@photo/engine')>()),
+  renderEngine: engine,
+}));
 
 /** The bit of ImageData the reader makes, where Node has none. */
 class NodeImageData {
@@ -19,35 +31,54 @@ class NodeImageData {
   ) {}
 }
 
+class NoStream {
+  constructor() {
+    throw new Error('The window deflated or inflated a pixel file.');
+  }
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  engine.readPixelFile.mockReset();
+  engine.writePixelFile.mockReset();
 });
 
 describe('a pixel file in the window', () => {
-  it('reads a one-sample mask as its alpha over black', async () => {
-    vi.stubGlobal('ImageData', NodeImageData);
-    const alpha = Uint8ClampedArray.from({ length: 64 }, (_, i) => i * 4);
-    const mask = await writeFloatTiff({
-      width: 8,
-      height: 8,
-      data: floatsOfBytes(alpha),
-      samples: 1,
+  it('is read by the file workers, never inflated here', async () => {
+    const file = await writeFloatTiff({
+      width: 2,
+      height: 1,
+      data: floatsOfBytes([0, 0, 0, 255, 9, 9, 9, 9]),
     });
-    const { width, height, data } = await pixelFileData(mask);
-    expect([width, height]).toEqual([8, 8]);
-    for (let p = 0; p < 64; p++) {
-      expect([...data.subarray(p * 4, p * 4 + 4)]).toEqual([0, 0, 0, p * 4]);
-    }
+    vi.stubGlobal('ImageData', NodeImageData);
+    vi.stubGlobal('DecompressionStream', NoStream);
+    vi.stubGlobal('CompressionStream', NoStream);
+    const bytes = Uint8ClampedArray.from([0, 0, 0, 255, 9, 9, 9, 9]);
+    engine.readPixelFile.mockResolvedValue({
+      width: 2,
+      height: 1,
+      data: bytes,
+    });
+    const { width, height, data } = await pixelFileData(file);
+    expect(engine.readPixelFile).toHaveBeenCalledWith(file);
+    expect([width, height]).toEqual([2, 1]);
+    expect(data).toBe(bytes);
   });
 
-  it('reads RGBA as it was', async () => {
-    vi.stubGlobal('ImageData', NodeImageData);
-    const rgba = Uint8ClampedArray.from({ length: 4 * 16 }, (_, i) => i * 3);
-    const file = await writeFloatTiff({
-      width: 4,
-      height: 4,
-      data: floatsOfBytes(rgba),
-    });
-    expect([...(await pixelFileData(file)).data]).toEqual([...rgba]);
+  it('is written by the file workers, a mask one a pixel, the bytes left as they were', async () => {
+    vi.stubGlobal('DecompressionStream', NoStream);
+    vi.stubGlobal('CompressionStream', NoStream);
+    const written = new Blob(['tiff']);
+    engine.writePixelFile.mockResolvedValue(written);
+    const alpha = Uint8ClampedArray.from([1, 2, 3, 4]);
+    expect(
+      await pixelFileOf({ width: 2, height: 2, data: alpha, samples: 1 }),
+    ).toBe(written);
+    const [asked] = engine.writePixelFile.mock.calls[0];
+    expect(asked).toMatchObject({ width: 2, height: 2, samples: 1 });
+    expect([...asked.data]).toEqual([1, 2, 3, 4]);
+    // Handed over is a copy: the caller's bytes stay.
+    expect(asked.data).not.toBe(alpha);
+    expect([...alpha]).toEqual([1, 2, 3, 4]);
   });
 });

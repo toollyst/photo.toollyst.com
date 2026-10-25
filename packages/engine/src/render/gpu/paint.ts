@@ -1,5 +1,6 @@
 import type { GradientField } from '../../core/gradient-field';
 import { type GradientStop, paintStopValues } from '../../core/paint-geometry';
+import type { GradientPlane } from '../../core/vector-gradient';
 import { type GatherPass, runGatherPass } from './gather';
 import type { Picture } from './picture';
 import { WGSL_PAINT_AT } from './style-masks';
@@ -180,4 +181,104 @@ export function patternPicture(
   height: number,
 ): Picture {
   return runGatherPass(device, PATTERN, [tile], width, height, place);
+}
+
+/**
+ * A drawn gradient (`core/vector-gradient.ts`'s `planeAt`): each pixel
+ * center (moved by the part's corner `ox`, `oy`) taken to the gradient's
+ * plane (`a`…`f`); along it for a linear one (`kind` 0), or the largest
+ * circle from the focal point (`fx`, `fy`) to the unit circle through it
+ * for a radial one (`kind` 1), clear where none passes. Its colors from
+ * `count` stops in `table`, mixed straight.
+ */
+const PLANE: GatherPass = {
+  name: 'drawn gradient',
+  inputs: 0,
+  values: [
+    'ox',
+    'oy',
+    'kind',
+    'a',
+    'b',
+    'c',
+    'd',
+    'e',
+    'f',
+    'fx',
+    'fy',
+    'count',
+  ],
+  table: true,
+  code: /* wgsl */ `
+${WGSL_PAINT_AT}
+fn pixel(p: vec2i) -> vec4f {
+  let x = f32(p.x) + values.ox + 0.5;
+  let y = f32(p.y) + values.oy + 0.5;
+  let u = values.a * x + values.c * y + values.e;
+  let count = u32(values.count);
+  if (values.kind < 0.5) { return paint_at(u, 0u, count); }
+  let w = values.b * x + values.d * y + values.f;
+  // (1 - |focus|²) t² - 2 (v · focus) t - |v|² = 0, v the point less the
+  // focus: the largest root not below 0, each root found without
+  // cancelling (the other from their product, -|v|² / qa).
+  let v = vec2f(u - values.fx, w - values.fy);
+  let focus = vec2f(values.fx, values.fy);
+  let qa = 1.0 - dot(focus, focus);
+  let qb = dot(v, focus);
+  let qc = dot(v, v);
+  var t = -1.0;
+  if (abs(qa) < 1e-9) {
+    if (qb < 0.0) { t = -qc / (2.0 * qb); }
+    else if (qc == 0.0) { t = 0.0; }
+  } else {
+    let disc = qb * qb + qa * qc;
+    if (disc >= 0.0) {
+      let q = qb + select(-1.0, 1.0, qb >= 0.0) * sqrt(disc);
+      if (q == 0.0) { t = 0.0; }
+      else { t = max(q / qa, -qc / q); }
+    }
+  }
+  if (t < 0.0) { return vec4f(0.0); }
+  return paint_at(t, 0u, count);
+}
+`,
+};
+
+/**
+ * A `width` × `height` part of a drawn gradient, its corner at (`ox`,
+ * `oy`) of the picture: `stops` (`paintStopValues`) along `plane`
+ * (`gradientPlane`), straight RGBA.
+ */
+export function planePicture(
+  device: GPUDevice,
+  width: number,
+  height: number,
+  ox: number,
+  oy: number,
+  plane: GradientPlane,
+  stops: Float32Array,
+): Picture {
+  const [a, b, c, d, e, f] = plane.toPlane;
+  return runGatherPass(
+    device,
+    PLANE,
+    [],
+    width,
+    height,
+    {
+      ox,
+      oy,
+      kind: plane.kind === 'linear' ? 0 : 1,
+      a,
+      b,
+      c,
+      d,
+      e,
+      f,
+      fx: plane.fx,
+      fy: plane.fy,
+      count: stops.length / 5,
+    },
+    stops,
+  );
 }
