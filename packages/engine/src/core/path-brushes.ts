@@ -27,9 +27,6 @@ export type PathBrush = (typeof PATH_BRUSHES)[number];
 /** Brushes that draw another layer's artwork along the path. */
 export const ART_BRUSHES: readonly PathBrush[] = ['scatter', 'art', 'pattern'];
 
-/** The most copies or tiles a brush lays along one path. */
-export const MAX_BRUSH_COPIES = 1000;
-
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
@@ -276,7 +273,11 @@ export type Scatter = {
   seed: number;
 };
 
-/** Where copies of the artwork go along each part of `path`, at most 1000. */
+/**
+ * Where copies of the artwork go along each part of `path`: all of them,
+ * however long the path (Illustrator has no count), never closer than a
+ * pixel.
+ */
 export function scatterCopies(path: PathData, o: Scatter): ScatterCopy[] {
   const random = seededRandom(o.seed);
   const pick = () => random() * 2 - 1;
@@ -285,7 +286,7 @@ export function scatterCopies(path: PathData, o: Scatter): ScatterCopy[] {
   if (!(size > 0)) return copies;
   for (const walk of walks(path)) {
     const end = walk.closed ? walk.length - 1e-6 : walk.length + 1e-6;
-    for (let d = 0; d <= end && copies.length < MAX_BRUSH_COPIES; ) {
+    for (let d = 0; d <= end; ) {
       // Always four draws a copy, so one value never shifts the others.
       const [sizeR, scatterR, turnR, spaceR] = [pick(), pick(), pick(), pick()];
       const at = walk.at(d);
@@ -411,7 +412,8 @@ function stretchOf(subpath: Subpath, from: number, to: number): Subpath {
  * stretch between corners, an outer or inner corner tile on each corner
  * (when given: the side tiles then stop half a width short of it) or one
  * of the side tile made automatically (`auto`), and on an open part its
- * start and end tiles. At most 1000 tiles.
+ * start and end tiles. Every tile, however long the path, none shorter
+ * than a pixel along it.
  */
 export function patternTiles(path: PathData, o: PatternLayout): PlacedTile[] {
   const tiles: PlacedTile[] = [];
@@ -422,7 +424,7 @@ export function patternTiles(path: PathData, o: PatternLayout): PlacedTile[] {
     return typeof value === 'number' && value > 0 ? value : null;
   };
   const push = (tile: PlacedTile) => {
-    if (tiles.length < MAX_BRUSH_COPIES) tiles.push(tile);
+    tiles.push(tile);
   };
   const side = aspect('side');
   for (const subpath of path) {
@@ -549,13 +551,19 @@ export function patternTiles(path: PathData, o: PatternLayout): PlacedTile[] {
       let count: number;
       let size: number;
       let space: number;
+      // Every tile the room takes, but none less than a pixel apart: past
+      // that they would lie on one another and show nothing more.
+      const most = Math.max(1, Math.floor(room));
       if (o.fit === 'stretch') {
-        count = Math.max(1, Math.round(room / (tile + gap)));
+        count = Math.min(most, Math.max(1, Math.round(room / (tile + gap))));
         const k = room / (count * (tile + gap));
         size = tile * k;
         space = gap * k;
       } else {
-        count = Math.max(1, Math.floor((room + gap) / (tile + gap)));
+        count = Math.min(
+          most,
+          Math.max(1, Math.floor((room + gap) / (tile + gap))),
+        );
         size = Math.min(tile, room / count);
         space = (room - count * size) / count;
       }
@@ -566,7 +574,7 @@ export function patternTiles(path: PathData, o: PatternLayout): PlacedTile[] {
       const trail = flush(end) ? 0 : 0.5;
       const units = count - 1 + lead + trail;
       const between = units > 0 ? (count * space) / units : 0;
-      for (let j = 0; j < count && tiles.length < MAX_BRUSH_COPIES; j++) {
+      for (let j = 0; j < count; j++) {
         const a = from + lead * between + j * (size + between);
         lay('side', a, a + size, [
           j === 0 ? slant(start) : 0,

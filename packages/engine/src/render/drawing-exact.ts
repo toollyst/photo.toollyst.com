@@ -31,11 +31,13 @@ type Floats = Float32Array;
 export class ExactDrawing implements DrawSink {
   private readonly drawn: Floats[];
 
+  /** With `from`, drawing goes on over a copy of it (a paint layer's strokes so far). */
   constructor(
     readonly width: number,
     readonly height: number,
+    from?: Floats,
   ) {
-    this.drawn = [new Float32Array(width * height * 4)];
+    this.drawn = [from ? from.slice() : new Float32Array(width * height * 4)];
   }
 
   private get top(): Floats {

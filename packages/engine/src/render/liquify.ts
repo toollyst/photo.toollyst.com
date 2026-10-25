@@ -1,5 +1,6 @@
 import type { Stroke } from '../core/types';
 import type { FloatPixels, Pixels } from './resample';
+import { drawnSoFar, keepDrawn, strokeKeys } from './stroke-cache';
 
 /*
  * Liquify: brush strokes that move the picture instead of painting on it.
@@ -12,7 +13,8 @@ import type { FloatPixels, Pixels } from './resample';
  * showed a little way off: D'(p) = D(p − δ) − δ, with δ how far the dab
  * moves the spot at p (along the stroke for push, out from or in to the
  * brush's middle for bloat and pucker, round it for twirl). Restore shrinks
- * D back toward nothing.
+ * D back toward nothing. The field the earlier strokes made is kept, so
+ * a new stroke moves only itself on (`stroke-cache.ts`).
  */
 
 /** The field's longer side, in its own cells. */
@@ -140,9 +142,15 @@ export function liquifyField(
   const size = fieldSize(width, height);
   const fw = size.width;
   const fh = size.height;
-  const dx = new Float32Array(fw * fh);
-  const dy = new Float32Array(fw * fh);
-  const touched: [number, number, number, number] = [fw, fh, -1, -1];
+  // The field the longest run of the strokes made, kept: a new stroke
+  // moves it on, alone (`stroke-cache.ts`).
+  const keys = strokeKeys(`liquify ${fw}x${fh}`, strokes);
+  const start = drawnSoFar<KeptField>(keys);
+  const dx = start ? start.value.dx.slice() : new Float32Array(fw * fh);
+  const dy = start ? start.value.dy.slice() : new Float32Array(fw * fh);
+  const touched: [number, number, number, number] = start
+    ? [...start.value.touched]
+    : [fw, fh, -1, -1];
   const short = Math.min(fw, fh);
 
   const dab = (
@@ -228,7 +236,7 @@ export function liquifyField(
     }
   };
 
-  for (const stroke of strokes) {
+  for (const stroke of strokes.slice(start?.done ?? 0)) {
     const mode = stroke.mode ?? 'push';
     const k = (stroke.strength ?? 50) / 100;
     // As small as a pixel across, as Photoshop's smallest brush.
@@ -264,9 +272,21 @@ export function liquifyField(
       dab(endX, endY, radius, mode, k, endX - dabX, endY - dabY);
     }
   }
+  if (strokes.length > (start?.done ?? 0)) {
+    keepDrawn<KeptField>(
+      keys,
+      start?.done ?? null,
+      { dx: dx.slice(), dy: dy.slice(), touched: [...touched] },
+      (dx.length + dy.length) * 4,
+      () => {},
+    );
+  }
   if (touched[2] < 0) return null;
   return { width: fw, height: fh, dx, dy, touched };
 }
+
+/** A liquify field the strokes so far made, kept to go on from. */
+type KeptField = Pick<LiquifyField, 'dx' | 'dy' | 'touched'>;
 
 /**
  * How a `width` × `height` picture reads through a field: the pixels the

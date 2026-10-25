@@ -1,7 +1,7 @@
 import { closePicture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { GpuRetouch } from '../../render/gpu/retouch';
-import type { clone } from './spec';
+import { gpuRetouching } from '../../render/gpu/retouch';
+import { clone } from './spec';
 
 /*
  * Worker only. The clone stamp on the GPU (`render.ts`): stroke by stroke,
@@ -13,9 +13,16 @@ export const gpuClone: GpuRenderer<typeof clone.props> = (
   props,
   { device, under },
 ) => {
-  const retouch = new GpuRetouch(device, input, props.sample, under);
+  const { retouch, strokes, keep } = gpuRetouching(
+    'clone',
+    clone.props,
+    props,
+    device,
+    input,
+    under,
+  );
   const plane = { top: props.planeTop, bottom: props.planeBottom };
-  for (const stroke of props.strokes) {
+  for (const stroke of strokes) {
     const box = retouch.boxOf(stroke);
     if (!box) continue;
     const brush = retouch.coverage(stroke, box);
@@ -29,5 +36,6 @@ export const gpuClone: GpuRenderer<typeof clone.props> = (
     }
     closePicture(device, brush.picture);
   }
+  keep();
   return retouch.painted;
 };

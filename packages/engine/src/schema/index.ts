@@ -24,7 +24,7 @@ import { type ColorStop, normalizeStops } from '../core/paint-geometry';
 import { normalizePenSamples, type PenSample } from '../core/pen-data';
 import { type FieldPin, normalizePins } from '../core/pins';
 import { normalizeWarp } from '../core/placement';
-import { MAX_STROKES, normalizeStroke } from '../core/stroke';
+import { normalizeStroke } from '../core/stroke';
 import { normalizeSymbols, type SymbolInstance } from '../core/symbols';
 import { normalizeRuns, type TextRun } from '../core/text-runs';
 import { normalizeTracks, type TimelineTrack } from '../core/timeline';
@@ -675,7 +675,6 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
     case 'strokes':
       return Array.isArray(value)
         ? value
-            .slice(-MAX_STROKES)
             .map((stroke) =>
               normalizeStroke(stroke, spec.inBox ? BOX_REACH : undefined),
             )

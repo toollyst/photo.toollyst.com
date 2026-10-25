@@ -16,10 +16,14 @@ import {
   normalizeWarp,
   warpCells,
 } from '../../src';
+import { normalizeAreaShape } from '../../src/core/area';
 import { meshTriangles } from '../../src/core/gradient-mesh';
 import { parseGraphData } from '../../src/core/graph-data';
+import { patternTiles, scatterCopies } from '../../src/core/path-brushes';
+import { normalizeStroke } from '../../src/core/stroke';
 import { MAX_DURATION, normalizeTracks } from '../../src/core/timeline';
 import { normalizeWidthPoints } from '../../src/core/variable-stroke';
+import { layerSchema } from '../../src/layers/define';
 
 type CpuUsage = { user: number; system: number };
 const host = globalThis as { process?: { cpuUsage?: () => CpuUsage } };
@@ -205,5 +209,79 @@ describe('counts with no limit', () => {
       },
     ]);
     expect(long?.[0].points).toHaveLength(100_000);
+  });
+});
+
+describe('brush strokes and path brushes (no limit; were 300 strokes, 4000 points, 1000 copies)', () => {
+  const stroke = (i: number) => ({
+    erase: false,
+    size: 1,
+    points: [(i % 100) / 100, Math.floor(i / 100) / 100, 0.5, 0.5],
+  });
+
+  it('keeps every stroke of a layer, the first too (was 300, the oldest dropped)', () => {
+    const spec = getLayerSpec('paint')?.props.strokes;
+    const strokes = Array.from({ length: 2_000 }, (_, i) => stroke(i));
+    const kept =
+      spec && (normalizeValue(spec, strokes) as { points: number[] }[]);
+    expect(kept).toHaveLength(2_000);
+    expect(kept?.[0].points).toEqual(stroke(0).points);
+    for (const kind of ['clone', 'heal', 'dodge', 'liquify']) {
+      const each = getLayerSpec(kind)?.props.strokes;
+      expect(each && normalizeValue(each, strokes)).toHaveLength(2_000);
+    }
+    const paint = getLayerSpec('paint');
+    const mask = paint && layerSchema(paint).maskStrokes;
+    expect(mask && normalizeValue(mask, strokes)).toHaveLength(2_000);
+  });
+
+  it('keeps every point of a stroke (was 4000)', () => {
+    const points = Array.from({ length: 20_000 }, (_, k) => [
+      k / 20_000,
+      0.5 + Math.sin(k / 100) / 4,
+    ]).flat();
+    const kept = normalizeStroke({ erase: false, size: 2, points });
+    expect(kept?.points).toHaveLength(40_000);
+  });
+
+  it('keeps every stroke of a painted area (was 300)', () => {
+    const strokes = Array.from({ length: 2_000 }, (_, i) => stroke(i));
+    const shape = normalizeAreaShape({ kind: 'paint', strokes });
+    expect(shape?.kind === 'paint' && shape.strokes).toHaveLength(2_000);
+  });
+
+  it('lays every copy and tile of a path brush along a long path (was 1000)', () => {
+    const long = [
+      {
+        closed: false,
+        points: [
+          { x: 0, y: 0 },
+          { x: 50_000, y: 0 },
+        ],
+      },
+    ];
+    const copies = scatterCopies(long, {
+      size: 10,
+      sizeVary: 0,
+      spacing: 1,
+      spacingVary: 0,
+      scatter: 0,
+      scatterVary: 0,
+      rotation: 0,
+      rotationVary: 0,
+      toPath: false,
+      seed: 1,
+    });
+    // One every 10 px, to the end.
+    expect(copies).toHaveLength(5_001);
+    expect(copies.at(-1)?.x).toBeCloseTo(50_000);
+    const tiles = patternTiles(long, {
+      width: 10,
+      aspects: { side: 1 },
+      spacing: 0,
+      fit: 'stretch',
+    });
+    expect(tiles).toHaveLength(5_000);
+    expect(tiles.at(-1)?.map(1, 0).x).toBeCloseTo(50_000);
   });
 });

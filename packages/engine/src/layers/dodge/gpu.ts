@@ -1,3 +1,4 @@
+import { keepPicture, resumedPicture } from '../../render/gpu/kept-strokes';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import {
   closePicture,
@@ -6,9 +7,10 @@ import {
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { strokeCoverage } from '../../render/retouch';
+import { pictureKey, settingsKey, strokeKeys } from '../../render/stroke-cache';
 import { clipBox } from '../../retouch/pixels';
 import { strokeBounds } from '../../retouch/strokes';
-import type { dodge } from './spec';
+import { dodge } from './spec';
 
 /*
  * Worker only. Dodge, burn and sponge on the GPU (`render.ts`,
@@ -87,9 +89,16 @@ export const gpuDodge: GpuRenderer<typeof dodge.props> = (
   { device, under },
 ) => {
   const { width, height } = input;
-  const painted = runPixelPass(device, CLEAR, input, {});
   const all = props.sample === 'all' && under ? 1 : 0;
-  for (const stroke of props.strokes) {
+  // What the earlier strokes painted, kept: a new stroke paints only
+  // itself over it (`render/stroke-cache.ts`). Every stroke reads the picture.
+  const keys = strokeKeys(
+    `gpu dodge ${width}x${height} ${settingsKey(dodge.props, props, 'strokes')} ${pictureKey(input)} ${all ? pictureKey(under) : ''}`,
+    props.strokes,
+  );
+  const start = resumedPicture(device, keys);
+  const painted = start?.picture ?? runPixelPass(device, CLEAR, input, {});
+  for (const stroke of props.strokes.slice(start?.done ?? 0)) {
     const box = clipBox(strokeBounds(stroke, width, height), width, height);
     if (!box) continue;
     const brush = pictureOfBitmap(
@@ -121,5 +130,6 @@ export const gpuDodge: GpuRenderer<typeof dodge.props> = (
     copyInto(device, part, painted, box.x, box.y);
     closePicture(device, part);
   }
+  keepPicture(device, keys, start?.done ?? null, painted);
   return painted;
 };

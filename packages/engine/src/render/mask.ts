@@ -14,6 +14,8 @@ import {
   softenAndInvert,
 } from './mask-shapes';
 import type { AreaDraw } from './protocol';
+import { pictureKey, strokeKeys } from './stroke-cache';
+import { keepCanvas, resumedCanvas } from './stroke-canvas';
 
 /*
  * Worker only. A layer's mask as the alpha of a canvas the size of its input:
@@ -180,15 +182,27 @@ export async function maskShape(
       });
       break;
     }
-    case 'brush':
+    case 'brush': {
+      // Painted stroke by stroke over what the strokes before painted; an
+      // auto mask's stroke reads the picture too.
+      const picture = sources.own ?? sources.seen ?? (await pixels());
+      const strokes = values.maskStrokes;
+      const keys = strokeKeys(`mask ${width}x${height}`, strokes, (index) =>
+        strokes[index].autoMask !== undefined ? pictureKey(picture) : '',
+      );
+      const start = resumedCanvas<null>(keys, width, height);
+      canvas = start.canvas;
+      context = start.context;
       paintMaskStrokes(
         context,
-        values.maskStrokes,
+        strokes.slice(start.done),
         width,
         height,
-        lazyPixels(sources.own ?? sources.seen ?? (await pixels())),
+        lazyPixels(picture),
       );
+      await keepCanvas(keys, start.from, canvas, null);
       break;
+    }
     case 'path':
       context.fillStyle = '#000';
       fillPath(context, values.maskPath, width, height);

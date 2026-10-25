@@ -1,20 +1,21 @@
-import { Retouch, samplePicture } from '../../render/retouch';
+import { retouching } from '../../render/retouch';
 import type { LayerRenderer } from '../define';
-import type { clone } from './spec';
+import { clone } from './spec';
 
-export const renderClone: LayerRenderer<typeof clone.props> = (
+export const renderClone: LayerRenderer<typeof clone.props> = async (
   input,
   props,
   context,
 ) => {
-  const { width, height } = input;
-  const retouch = new Retouch(
-    samplePicture(input, props.sample, context),
-    width,
-    height,
+  const { retouch, strokes, keep } = retouching(
+    'clone',
+    clone.props,
+    props,
+    input,
+    context,
   );
   const plane = { top: props.planeTop, bottom: props.planeBottom };
-  for (const stroke of props.strokes) {
+  for (const stroke of strokes) {
     const box = retouch.boxOf(stroke);
     if (!box) continue;
     const coverage = retouch.coverage(stroke, box);
@@ -25,5 +26,6 @@ export const renderClone: LayerRenderer<typeof clone.props> = (
     const copied = retouch.copied(stroke, box, plane);
     if (copied) retouch.paint(box, copied, coverage);
   }
+  await keep();
   return retouch.out;
 };

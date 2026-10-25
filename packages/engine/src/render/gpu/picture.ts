@@ -253,6 +253,17 @@ export function copyInto(
   device.queue.submit([encoder.finish()]);
 }
 
+/** A new picture with `picture`'s pixels, exactly: what a layer keeps of what it drew. */
+export function copyOfPicture(device: GPUDevice, picture: Picture): Picture {
+  const out = newPicture(device, picture.width, picture.height);
+  copyInto(device, picture, out, 0, 0);
+  return out;
+}
+
+/** The memory a picture holds on the GPU. */
+export const pictureBytes = (picture: Picture) =>
+  picture.width * picture.height * BYTES_PER_PIXEL;
+
 /**
  * A copy of `picture` with `box` of it replaced by RGBA floats (row by
  * row, straight alpha, `box`'s size): a part worked out on the CPU put

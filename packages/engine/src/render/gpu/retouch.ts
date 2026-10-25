@@ -11,6 +11,8 @@ import {
 } from '../../retouch/plane';
 import { strokeBounds, strokeShift } from '../../retouch/strokes';
 import { moved, strokeCoverage } from '../retouch';
+import { pictureKey, settingsKey, strokeKeys } from '../stroke-cache';
+import { keepPicture, resumedPicture } from './kept-strokes';
 import { type PixelPass, runPixelPass } from './pass';
 import {
   closePicture,
@@ -105,6 +107,41 @@ export function brushOfAlpha(
   return pictureOfFloats(device, width, height, floats);
 }
 
+/**
+ * A retouching layer (`kind`, its spec's `schema`) painting `strokes` over
+ * `input` on the GPU, as `render/retouch.ts`'s `retouching` on the 8-bit
+ * engine: with the longest run of them already painted (`kept-strokes.ts`;
+ * every stroke reads the picture, so the picture counts), the strokes left
+ * to paint, and `keep` to keep what it holds once they are.
+ */
+export function gpuRetouching(
+  kind: string,
+  schema: Record<string, unknown>,
+  props: Record<string, unknown> & { strokes: Stroke[]; sample: string },
+  device: GPUDevice,
+  input: Picture,
+  under: Picture | null,
+) {
+  const all = props.sample === 'all' && Boolean(under);
+  const keys = strokeKeys(
+    `gpu ${kind} ${input.width}x${input.height} ${settingsKey(schema, props, 'strokes')} ${pictureKey(input)} ${all ? pictureKey(under) : ''}`,
+    props.strokes,
+  );
+  const start = resumedPicture(device, keys);
+  const retouch = new GpuRetouch(
+    device,
+    input,
+    props.sample,
+    under,
+    start?.picture,
+  );
+  return {
+    retouch,
+    strokes: props.strokes.slice(start?.done ?? 0),
+    keep: () => keepPicture(device, keys, start?.done ?? null, retouch.painted),
+  };
+}
+
 /** The canvas retouching paints on, on the GPU, and the picture it reads. */
 export class GpuRetouch {
   /** What was painted so far: the layer's picture. */
@@ -113,13 +150,15 @@ export class GpuRetouch {
   readonly height: number;
   private readonly all: boolean;
 
+  /** With `from`, it paints on that picture (the strokes so far on it, its own to keep). */
   constructor(
     private readonly device: GPUDevice,
     private readonly picture: Picture,
     sample: string,
     private readonly under: Picture | null,
+    from?: Picture,
   ) {
-    this.painted = runPixelPass(device, CLEAR, picture, {});
+    this.painted = from ?? runPixelPass(device, CLEAR, picture, {});
     this.width = picture.width;
     this.height = picture.height;
     this.all = sample === 'all' && Boolean(under);

@@ -13,13 +13,16 @@ import {
 import { strokeBounds, strokeShift } from '../retouch/strokes';
 import { createCanvas } from './canvas';
 import { paintStrokes } from './mask-shapes';
+import { pictureKey, settingsKey, strokeKeys } from './stroke-cache';
+import { keepCanvas, resumedCanvas } from './stroke-canvas';
 
 /*
  * Worker only. How the retouching layers paint: stroke by stroke onto a
  * clear canvas the engine puts over the layer's input. Each stroke reads
  * the picture as the strokes before it left it (what it reads, then what
  * was painted so far), so strokes build on each other as on paper, and
- * paints its result through its own soft brush.
+ * paints its result through its own soft brush. What the earlier strokes
+ * painted is kept (`retouching`): a new stroke paints only itself.
  */
 
 /** What retouching reads: the input, or on a layer with `all`, everything under it too. */
@@ -83,17 +86,60 @@ export const moved = (box: PixelBox, by: { dx: number; dy: number }) => ({
   y: box.y + by.dy,
 });
 
+/**
+ * A retouching layer (`kind`, its spec's `schema`) painting `strokes`
+ * over `input`: its canvas with the longest run of them already painted
+ * on it (`stroke-canvas.ts`; every stroke reads the picture, so the
+ * picture counts), the strokes left to paint, and `keep` to keep what it
+ * holds once they are.
+ */
+export function retouching(
+  kind: string,
+  schema: Record<string, unknown>,
+  props: Record<string, unknown> & { strokes: Stroke[]; sample: string },
+  input: ImageBitmap,
+  context: RenderContext,
+) {
+  const { width, height } = input;
+  const reads = `${pictureKey(input)} ${
+    props.sample === 'all' ? pictureKey(context.under) : ''
+  }`;
+  const keys = strokeKeys(
+    `${kind} ${width}x${height} ${settingsKey(schema, props, 'strokes')} ${reads}`,
+    props.strokes,
+  );
+  const start = resumedCanvas<null>(keys, width, height);
+  const retouch = new Retouch(
+    samplePicture(input, props.sample, context),
+    width,
+    height,
+    start,
+  );
+  return {
+    retouch,
+    strokes: props.strokes.slice(start.done),
+    keep: () => keepCanvas(keys, start.from, retouch.out, null),
+  };
+}
+
 /** The canvas retouching paints on, and the picture it reads. */
 export class Retouch {
   readonly out: OffscreenCanvas;
   private readonly ctx: OffscreenCanvasRenderingContext2D;
 
+  /** With `on`, it paints on that canvas (the strokes so far on it). */
   constructor(
     private readonly picture: CanvasImageSource,
     readonly width: number,
     readonly height: number,
+    on?: {
+      canvas: OffscreenCanvas;
+      context: OffscreenCanvasRenderingContext2D;
+    },
   ) {
-    [this.out, this.ctx] = createCanvas(width, height);
+    [this.out, this.ctx] = on
+      ? [on.canvas, on.context]
+      : createCanvas(width, height);
   }
 
   /** The pixels a stroke can touch, `margin` more each way, inside the picture. */

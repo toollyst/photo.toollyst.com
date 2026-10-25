@@ -5,7 +5,6 @@
 import {
   type Brush,
   boxToImage,
-  MAX_STROKE_POINTS,
   normalizeStroke,
   type PathXY,
   polylineOf,
@@ -41,10 +40,7 @@ function along(
   every: number,
 ): PathXY[] {
   const length = line.sums[line.sums.length - 1];
-  const count = Math.min(
-    MAX_STROKE_POINTS - 1,
-    Math.max(1, Math.ceil(length / every)),
-  );
+  const count = Math.max(1, Math.ceil(length / every));
   const points: PathXY[] = [];
   let index = 0;
   for (let i = 0; i <= count; i++) {

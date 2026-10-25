@@ -1,10 +1,10 @@
-import { alphaOf, moved, Retouch, samplePicture } from '../../render/retouch';
+import { alphaOf, moved, retouching } from '../../render/retouch';
 import { healPatch } from '../../retouch/membrane';
 import { clipBox } from '../../retouch/pixels';
 import { spotOffset } from '../../retouch/spot';
 import { brushPixels } from '../../retouch/strokes';
 import type { LayerRenderer } from '../define';
-import type { heal } from './spec';
+import { heal } from './spec';
 
 /** Pixels around the stroke whose color the healing meets. */
 export const EDGE = 2;
@@ -13,19 +13,21 @@ export const FAINT = 2;
 /** How far spot healing looks for a source, in brush sizes each way. */
 export const SEARCH = 4;
 
-export const renderHeal: LayerRenderer<typeof heal.props> = (
+export const renderHeal: LayerRenderer<typeof heal.props> = async (
   input,
   props,
   context,
 ) => {
   const { width, height } = input;
-  const retouch = new Retouch(
-    samplePicture(input, props.sample, context),
-    width,
-    height,
+  const { retouch, strokes, keep } = retouching(
+    'heal',
+    heal.props,
+    props,
+    input,
+    context,
   );
   const plane = { top: props.planeTop, bottom: props.planeBottom };
-  for (const stroke of props.strokes) {
+  for (const stroke of strokes) {
     const box = retouch.boxOf(stroke, EDGE);
     if (!box) continue;
     const coverage = retouch.coverage(stroke, box);
@@ -64,5 +66,6 @@ export const renderHeal: LayerRenderer<typeof heal.props> = (
     const healed = healPatch(retouch.read(box), source, hole);
     retouch.paint(box, healed, coverage);
   }
+  await keep();
   return retouch.out;
 };

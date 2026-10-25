@@ -736,7 +736,6 @@ export const BrushInput = z
 /** A pen's pressure at each point of a stroke. */
 export const PressureInput = z
   .array(z.number().min(0).max(1))
-  .max(4000)
   .describe('Pen pressure 0–1 at each point (one for each x, y pair).');
 
 /**
@@ -749,7 +748,6 @@ export const strokeInput = <T extends z.ZodRawShape>(extra: T) =>
     points: z
       .array(z.number())
       .min(2)
-      .max(8000)
       .describe(
         'Where the brush goes, as flat x, y pairs in 0–1 of the picture: [x1, y1, x2, y2, …]. One pair is a dot.',
       ),
@@ -1077,7 +1075,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             .transform(strokeOut)
             .describe('One brush stroke.'),
         )
-        .max(300)
         .describe(
           describe(
             spec,

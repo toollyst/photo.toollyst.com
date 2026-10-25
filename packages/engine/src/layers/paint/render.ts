@@ -13,19 +13,29 @@ import { paintAutoStroke, weighPainted } from '../../render/auto-mask';
 import { createCanvas } from '../../render/canvas';
 import { paintStrokes } from '../../render/mask-shapes';
 import { samplePicture } from '../../render/retouch';
+import { keepCanvas, resumedCanvas } from '../../render/stroke-canvas';
 import type { LayerRenderer } from '../define';
+import { paintKeys } from './keys';
 import type { paint } from './spec';
 
-export const renderPaint: LayerRenderer<typeof paint.props> = (
+/*
+ * Worker only. Brush strokes in 8 bits, stroke by stroke over what the
+ * strokes before drew: the longest run of them already drawn is kept
+ * (`render/stroke-canvas.ts`), so a new stroke draws only itself.
+ */
+
+export const renderPaint: LayerRenderer<typeof paint.props> = async (
   input,
   props,
   context,
 ) => {
   const { width, height } = input;
-  const [canvas, ctx] = createCanvas(width, height);
-  // Each stroke with its copies, which take its dabs' chances too.
+  const keys = paintKeys('8-bit', props, input, input, context.under);
+  const start = resumedCanvas<Pickup | null>(keys, width, height);
+  const { canvas, context: ctx } = start;
+  // Each stroke left with its copies, which take its dabs' chances too.
   const copies = symmetricStrokes(
-    props.strokes,
+    props.strokes.slice(start.done),
     {
       kind: props.symmetry as SymmetryKind,
       x: props.symmetryX / 100,
@@ -37,14 +47,6 @@ export const renderPaint: LayerRenderer<typeof paint.props> = (
     width,
     height,
   );
-  if (
-    !props.strokes.some(
-      (stroke) => stroke.brush || stroke.autoMask !== undefined,
-    )
-  ) {
-    paintStrokes(ctx, copies.flat(), width, height);
-    return canvas;
-  }
   // What a mixer brush reads under the layer, drawn once when one asks.
   let below:
     | CanvasRenderingContext2D
@@ -69,7 +71,7 @@ export const renderPaint: LayerRenderer<typeof paint.props> = (
     return seenPixels;
   };
   // A dirty mixer brush carries its paint from stroke to stroke.
-  let carried: Pickup | null = null;
+  let carried: Pickup | null = start.state;
   // Plain strokes as lines, a run at a time; brush strokes dab by dab.
   let run: Stroke[] = [];
   const lay = (stroke: Stroke, index: number) => {
@@ -131,8 +133,9 @@ export const renderPaint: LayerRenderer<typeof paint.props> = (
     ctx.putImageData(image, painted.x, painted.y);
   };
   copies.forEach((each, index) => {
-    for (const stroke of each) lay(stroke, index);
+    for (const stroke of each) lay(stroke, start.done + index);
   });
   if (run.length) paintStrokes(ctx, run, width, height);
+  await keepCanvas(keys, start.from, canvas, carried);
   return canvas;
 };

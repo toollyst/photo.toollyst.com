@@ -48,6 +48,7 @@ import {
   tick,
   type Work,
 } from './state';
+import { pictureKey, samePixels } from './stroke-cache';
 import { styled } from './style';
 
 /*
@@ -519,6 +520,9 @@ export async function computeBoard(
     bitmap: blank.transferToImageBitmap(),
     settings: base.settings,
   };
+  // Made again each run, the same pixels: strokes drawn over the last one
+  // that read it are found again (`stroke-cache.ts`).
+  samePixels(buffer.bitmap, below ? pictureKey(base.bitmap) : 'clear');
   let error: string | undefined;
   // What shows under the board: a board that starts as a copy of what is
   // under it already shows it; one in a board sees through that board's

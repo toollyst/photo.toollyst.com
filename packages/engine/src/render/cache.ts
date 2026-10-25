@@ -7,15 +7,22 @@ import {
 } from './gpu/picture';
 import type { Scratch, Spill } from './scratch';
 import { assets, type Entry, jobRefs, type PhotoState, photos } from './state';
+import {
+  letGoStrokeDrawings,
+  strokeDrawingBytes,
+  whenStrokesKept,
+} from './stroke-cache';
 
 /*
  * Worker only. Pixels are a cache, not the truth: the source file and the
  * steps are. One memory budget holds everything the worker keeps (the
  * user, 2026-10-24): the cached pixels, the GPU's pool of pictures and its
- * tables. Past it, the pool goes first, then the tables and decoded
- * assets, then the least recently used pixels, which go to the disk's
- * scratch when there is one (`scratch.ts`) and are read back from there,
- * else are computed again when needed. Bitmaps are only ever closed from a
+ * tables, and what layers' earlier strokes drew (`stroke-cache.ts`). Past
+ * it, the pool goes first, then the tables and decoded assets, then
+ * strokes' drawings but the newest (drawn again from the strokes), then
+ * the least recently used pixels, which go to the disk's scratch when
+ * there is one (`scratch.ts`) and are read back from there, else are
+ * computed again when needed. Bitmaps are only ever closed from a
  * task of their own (see `scheduleSweep`), and work that awaits while
  * reading one pins it, so nothing is closed while it is being read.
  */
@@ -28,8 +35,10 @@ export function setMemoryBudget(bytes: number) {
   scheduleSweep();
 }
 
-// A picture let go on the GPU joins the pool: it counts too.
+// A picture let go on the GPU joins the pool: it counts too, and so do
+// strokes' drawings.
 whenPooled(() => scheduleSweep());
+whenStrokesKept(() => scheduleSweep());
 
 /* ---------- the scratch ---------- */
 
@@ -224,8 +233,9 @@ function linked(): Set<PhotoState> {
 
 /**
  * Lets go until the budget holds: the GPU's pool, its tables and the
- * decoded assets first, then whole photos, least recently used first, then
- * previews, then in-between steps. The newest photo's source and result
+ * decoded assets first, then strokes' drawings but the newest two, then
+ * whole photos, least recently used first, then previews, then in-between
+ * steps, then the newest strokes' drawings. The newest photo's source and result
  * stay, and so does every result another photo reads. A source's and a
  * step's pixels go to the scratch when there is one.
  */
@@ -236,7 +246,8 @@ export function trim() {
     bytesOf(new Set(all.flatMap((photo) => [...held(photo)]))) +
     bytesOf(decoded.map((asset) => asset.bitmap as ImageBitmap)) +
     assetTableBytes() +
-    pooledPictureBytes();
+    pooledPictureBytes() +
+    strokeDrawingBytes();
   if (total <= memoryBudget) return;
   // Pictures the GPU keeps only to make the next one sooner go first.
   total -= letGoPooledPictures(total - memoryBudget);
@@ -252,6 +263,10 @@ export function trim() {
     total -= bytesOf([bitmap]);
     retire([bitmap]);
   }
+  // What strokes drew, drawn again from them when needed, but the newest
+  // two: what the layer being painted (preview and full size) goes on from.
+  total -= letGoStrokeDrawings(total - memoryBudget, 2);
+  if (total <= memoryBudget) return;
   const byAge = all.sort((a, b) => a.used - b.used);
   const newest = byAge.at(-1);
   const keep = linked();
@@ -292,6 +307,8 @@ export function trim() {
     if (isStep(entry)) entry.spill ??= spill(bitmap);
     retire([bitmap]);
   }
+  // Last, the newest strokes' drawings.
+  letGoStrokeDrawings(total - memoryBudget);
 }
 
 const isStep = (entry: { bitmap: ImageBitmap | null }): entry is Entry =>

@@ -1,7 +1,7 @@
 import { CALC_BLENDS, type CalcBlend } from '../selection/calculations';
 import { type Affine, invertAffine } from './affine';
 import { clamp, clampRect, MIN_PLACEMENT } from './geometry';
-import { MAX_STROKES, normalizeStroke } from './stroke';
+import { normalizeStroke } from './stroke';
 import type { Line, Rect, Stroke } from './types';
 import { normalizePath, type PathData } from './vector-path';
 
@@ -467,7 +467,6 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const strokesOf = (value: unknown): Stroke[] =>
   Array.isArray(value)
     ? value
-        .slice(-MAX_STROKES)
         .map((stroke) => normalizeStroke(stroke))
         .filter((stroke): stroke is Stroke => stroke !== null)
     : [];
