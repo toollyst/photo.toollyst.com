@@ -29,7 +29,11 @@ electronFuses:
   # is signed ad hoc again, or Apple silicon refuses to open it.
   resetAdHocDarwinSignature: true
 # Finder's "Open With" lists the app for photos, its projects, SVG drawings,
-# Photoshop files, PDFs, Illustrator files and .cube looks (electron/open-files.ts opens them).
+# Photoshop files, PDFs, Illustrator files, .cube looks and swatches
+# (electron/open-files.ts opens them). Deliberately a subset of what the app
+# opens (RT-164): videos, sounds and fonts open by File › Open, drop or
+# paste, but belong to players and font managers in "Open With".
+# test/file-associations.test.ts keeps it so.
 fileAssociations:
   - ext: toollyst
     name: Toollyst project
@@ -59,6 +63,9 @@ fileAssociations:
     mimeType: application/illustrator
   - ext: cube
     name: Color look
+    role: Editor
+  - ext: [ase, aco]
+    name: Swatches
     role: Editor
 mac:
   category: public.app-category.photography

@@ -4,7 +4,7 @@ import {
   type Size,
   type SwatchEntry,
 } from '@photo/engine';
-import { byPath, inPickedFolder } from '@photo/platform';
+import { byPath, inPickedFolder, OPENABLE_EXTENSIONS } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import {
   addAsset,
@@ -364,28 +364,6 @@ export const PHOTO_EXTENSIONS = [
   '.tiff',
   '.exr',
   ...RAW_EXTENSIONS,
-];
-
-/** What the pickers offer: every file that opens. */
-const OPENABLE_EXTENSIONS = [
-  ...PHOTO_EXTENSIONS,
-  '.svg',
-  '.psd',
-  '.psb',
-  '.mp4',
-  '.m4v',
-  '.mov',
-  '.webm',
-  '.mp3',
-  '.wav',
-  '.m4a',
-  '.aac',
-  '.ogg',
-  '.flac',
-  '.ttf',
-  '.otf',
-  '.woff',
-  '.woff2',
 ];
 
 /**

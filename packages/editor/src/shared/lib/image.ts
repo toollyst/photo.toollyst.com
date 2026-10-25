@@ -1,3 +1,5 @@
+import { OPENABLE_EXTENSIONS, OPENABLE_TYPES } from '@photo/platform';
+
 /** An encoded image kept in memory, with object URLs ready for display. */
 export type ImageAsset = {
   blob: Blob;
@@ -59,53 +61,17 @@ export const RAW_EXTENSIONS = [
 
 const RAW_TYPES = ['image/x-adobe-dng', 'image/x-raw'];
 
-/** For file inputs: every type that opens, plus HEIC by extension (some systems give no type). */
+/**
+ * For file inputs: every file that opens (the platform's one list, RT-164)
+ * by extension and type, plus HEIC's other types (some systems give those).
+ */
 export const OPENABLE_IMAGE_ACCEPT = [
-  ...SUPPORTED_IMAGE_TYPES,
-  ...HEIC_TYPES,
-  '.heic',
-  '.heif',
-  // TIFF and OpenEXR, read by the engine at their own depth.
-  'image/tiff',
-  '.tif',
-  '.tiff',
-  'image/x-exr',
-  '.exr',
-  // Camera RAW, developed by LibRaw.
-  ...RAW_TYPES,
-  ...RAW_EXTENSIONS,
-  // Drawings, Photoshop and Illustrator files, opened as layers.
-  'image/svg+xml',
-  '.svg',
-  'image/vnd.adobe.photoshop',
-  '.psd',
-  '.psb',
-  'application/pdf',
-  '.pdf',
-  // Illustrator files saved PDF compatible.
-  'application/illustrator',
-  '.ai',
-  // Videos, a clip on a layer.
-  'video/mp4',
-  'video/quicktime',
-  'video/webm',
-  '.mp4',
-  '.m4v',
-  '.mov',
-  '.webm',
-  // Sounds go on the video timeline.
-  'audio/*',
-  '.mp3',
-  '.wav',
-  '.m4a',
-  '.aac',
-  '.ogg',
-  '.flac',
-  // Font files, for the text of the photo shown.
-  '.ttf',
-  '.otf',
-  '.woff',
-  '.woff2',
+  ...new Set([
+    ...OPENABLE_EXTENSIONS,
+    ...Object.values(OPENABLE_TYPES).filter(Boolean),
+    ...HEIC_TYPES,
+    'audio/*',
+  ]),
 ].join(',');
 
 const THUMBNAIL_SIZE = 176;
