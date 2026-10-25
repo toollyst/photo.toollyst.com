@@ -370,6 +370,11 @@ const DEEP_OPENED: {
   file: (picture: FloatPicture) => Promise<Uint8Array>;
   mimeType: string;
   ext: string;
+  /**
+   * Half floats hold the levels within 1/4096, not on them: the 8-bit
+   * file dithers them (G4), so the floats are saved and read instead.
+   */
+  half?: true;
 }[] = [
   {
     name: '32-bit float TIFF',
@@ -382,6 +387,7 @@ const DEEP_OPENED: {
     file: (picture) => encodeExr(picture, { pixelType: 'half' }),
     mimeType: 'image/x-exr',
     ext: 'exr',
+    half: true,
   },
   {
     name: 'float OpenEXR',
@@ -403,8 +409,19 @@ for (const opened of DEEP_OPENED) {
         await opened.file(floatRamp((x) => EIGHT_LEVELS(x) * 257)),
       ),
     });
-    // The 8-bit engine works on the levels rounded from the floats: the
-    // very 8-bit levels the file was made of, saved as an 8-bit PNG.
+    if (opened.half) {
+      // The floats as read, saved as floats: the levels within half's 11 bits.
+      await addLayer(page, 'layer:encode', {
+        format: 'image/tiff',
+        depth: 32,
+      });
+      const file = await saved(page);
+      expect(file.bits).toBe(32);
+      expectLevels(file, HALF);
+      return;
+    }
+    // The floats are the very 8-bit levels the file was made of (within
+    // the dither's 2⁻¹² of a level), so an 8-bit PNG holds them exactly.
     await addLayer(page, 'layer:encode', { format: 'image/png', depth: 8 });
     const file = await saved(page);
     expect(file.bits).toBe(8);

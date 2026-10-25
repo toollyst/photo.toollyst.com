@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FloatPicture } from '../../src/codecs/float-picture';
+import {
+  type FloatPicture,
+  linearOf,
+  linearSrgbIcc,
+} from '../../src/codecs/float-picture';
 import {
   type Curve,
   colorProfile,
@@ -107,6 +111,25 @@ describe('the working space, extended sRGB', () => {
     const working = toWorkingSpace(picture(steps, { space: P3 }));
     for (let i = 1; i < 64; i++) {
       expect(working.data[i * 4]).toBeGreaterThan(working.data[(i - 1) * 4]);
+    }
+  });
+
+  it('brings a linear sRGB file’s exact levels back exact, no profile matrix between', () => {
+    // A 32-bit TIFF of 8-bit levels: linear light, linear sRGB's profile.
+    const levels = Array.from({ length: 256 }, (_, l) => l);
+    const file = picture(
+      levels.map((l) => {
+        const v = linearOf(l / 255);
+        return [v, v, v];
+      }),
+      { profile: linearSrgbIcc(), linear: true },
+    );
+    const back = toWorkingSpace(file);
+    for (const l of levels) {
+      for (const v of pixel(back, l)) {
+        // Within the dither's 2⁻¹² of a level: the level itself.
+        expect(Math.abs(v * 255 - l)).toBeLessThan(2 ** -12);
+      }
     }
   });
 

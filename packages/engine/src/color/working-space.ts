@@ -123,15 +123,21 @@ function shaperOf(spec: ProfileSpec): Shaper | null {
   };
 }
 
+/** sRGB's own primaries, within what a profile's fixed-point numbers keep of them. */
+function hasSrgbPrimaries(spec: ProfileSpec): boolean {
+  const { shaper } = spec;
+  if (spec.model !== 'rgb' || !shaper?.primaries) return false;
+  return shaper.primaries.every((p, i) =>
+    p.every((v, k) => Math.abs(v - SRGB_PRIMARIES[i][k]) < 5e-4),
+  );
+}
+
 /** sRGB itself: its primaries and curve within a step of 16 bits (as most embedded sRGB profiles are). */
 function isSrgb(spec: ProfileSpec): boolean {
   const { shaper } = spec;
-  if (spec.model !== 'rgb' || !shaper?.primaries) return false;
-  const near = shaper.primaries.every((p, i) =>
-    p.every((v, k) => Math.abs(v - SRGB_PRIMARIES[i][k]) < 5e-4),
-  );
   return (
-    near &&
+    hasSrgbPrimaries(spec) &&
+    !!shaper &&
     shaper.curves.every((curve) => {
       for (let i = 0; i <= 256; i++) {
         const x = i / 256;
@@ -190,6 +196,10 @@ export function toWorkingSpace(
   const shaper = shaperOf(spec);
   if (shaper) {
     if (picture.linear) shaper.curves = [LINEAR, LINEAR, LINEAR];
+    // sRGB's primaries are sRGB's: no matrix of the profile's rounded
+    // numbers (s15Fixed16) between them, which moved an exact level of a
+    // linear sRGB file (a 32-bit TIFF's) by more than float rounding.
+    if (hasSrgbPrimaries(spec)) shaper.matrix = null;
     return done(convert(picture.data, shaper));
   }
   return done(throughTables(picture.data, spec, intent));
