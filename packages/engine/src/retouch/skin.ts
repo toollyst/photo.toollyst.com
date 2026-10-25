@@ -1,6 +1,6 @@
 import { boxBlur } from '../core/box-blur';
 import { guidedFilter } from './guided-filter';
-import type { PixelBox, Pixels } from './pixels';
+import type { LevelPixels, PixelBox, Pixels } from './pixels';
 
 /*
  * Smoothing skin by frequency separation, the way a retoucher does it by
@@ -43,7 +43,7 @@ const luma = (r: number, g: number, b: number) =>
 
 /** The picture in `box` averaged down onto the grid, as R, G and B planes. */
 function onGrid(
-  pixels: Pixels,
+  pixels: Pixels | LevelPixels,
   box: PixelBox,
   grid: SkinArea['grid'],
 ): Float32Array[] {
@@ -97,10 +97,11 @@ const KEPT = 7;
 /**
  * Smooths the skin of `area` in `pixels`, in place: the low band evened out
  * by `smooth`, the texture kept at `texture` (1 keeps all of it). Pixels the
- * mask leaves out do not change.
+ * mask leaves out do not change. Bytes are rounded and clipped; levels
+ * (floats, the GPU engine's) are not.
  */
 export function smoothSkin(
-  pixels: Pixels,
+  pixels: Pixels | LevelPixels,
   area: SkinArea,
   { smooth, texture }: SkinSettings,
 ): void {

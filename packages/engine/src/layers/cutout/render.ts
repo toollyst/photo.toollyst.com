@@ -4,19 +4,9 @@ import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
 import { guidedFilter } from '../../retouch/guided-filter';
 import type { LayerRenderer } from '../define';
+import { backgroundBlur, edgeCurve, REFINE_EPS, refineRadius } from './edge';
 import { cachedSubjectMask, maskCanvas } from './segment';
 import type { cutout } from './spec';
-
-/** Pushes the mask's soft edge toward a clean cut as `edge` goes from 0 to 100. */
-function edgeCurve(edge: number): (alpha: number) => number {
-  const half = Math.max(0.02, 0.5 * (1 - edge / 100));
-  const low = 0.5 - half;
-  const high = 0.5 + half;
-  return (alpha) => {
-    const t = Math.min(1, Math.max(0, (alpha - low) / (high - low)));
-    return t * t * (3 - 2 * t);
-  };
-}
 
 /**
  * The mask's edge found again from the photo: a guided filter, `refine` %
@@ -40,18 +30,12 @@ function refined(alpha: ImageData, input: ImageBitmap, refine: number) {
       (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]) / 255;
     mask[p] = alpha.data[i + 3] / 255;
   }
-  const radius = Math.max(
-    1,
-    Math.round((Math.min(width, height) * refine) / 100),
-  );
+  const radius = refineRadius(width, height, refine);
   const [kept] = guidedFilter(guide, [mask], width, height, radius, REFINE_EPS);
   for (let p = 0; p < count; p++) {
     alpha.data[p * 4 + 3] = Math.round(Math.max(0, Math.min(1, kept[p])) * 255);
   }
 }
-
-/** Below this spread of the photo's gray (squared, 0–1) a box is flat, and the mask is smoothed there. */
-const REFINE_EPS = 1e-4;
 
 /**
  * Blurs only what is behind the subject: each pixel averages its background
@@ -169,7 +153,7 @@ export const renderCutout: LayerRenderer<typeof cutout.props> = async (
 
   const [canvas, canvasContext] = createCanvas(width, height);
   if (props.background === 'blur') {
-    const radius = (Math.min(width, height) * props.blur) / 100;
+    const radius = backgroundBlur(width, height, props.blur);
     canvasContext.drawImage(blurredBackground(input, alpha.data, radius), 0, 0);
   } else if (props.background === 'color') {
     canvasContext.fillStyle = props.color;
