@@ -1,6 +1,7 @@
 import {
   encodeCmykTiff,
   pdfxFor,
+  renderEngine,
   separatePixels,
   writeCmykPdf,
 } from '@photo/engine';
@@ -99,5 +100,7 @@ export async function cmykPdfFile(
       version: 'X-1a',
       bleed,
     }),
+    // The ink deflated by the engine's file workers, never on this thread.
+    renderEngine.deflate,
   );
 }
