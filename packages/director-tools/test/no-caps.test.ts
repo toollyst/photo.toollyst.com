@@ -311,6 +311,77 @@ describe('a call past an old most', () => {
     );
   });
 
+  test('takes a box, a resize, letters and a Transform effect past the old ranges', () => {
+    const element = (id: string) => {
+      const found = layerTools.find((tool) => tool.id === id);
+      if (!found) throw new Error(id);
+      return toolInput(found);
+    };
+    // A box any size and anywhere (was 4× the image).
+    const placement = {
+      x: -40,
+      y: 3,
+      width: 100,
+      height: 0.25,
+      rotation: 12.3456,
+    };
+    expect(
+      wrongAt(element('layer:shape'), { placement }, /^(width|height)$/),
+    ).toEqual([]);
+    expect(
+      wrongAt(
+        element('layer:shape'),
+        { placement: { ...placement, width: 0 } },
+        /^width$/,
+      ),
+    ).not.toEqual([]);
+    // A resize by any percentage (was 1–400%).
+    expect(
+      wrongAt(element('layer:resize'), { scale: 2_000 }, /^scale$/),
+    ).toEqual([]);
+    // A baseline shift any way (was ±100%), and the schema stays JSON.
+    for (const shift of [-500, 500]) {
+      expect(
+        wrongAt(
+          element('layer:text'),
+          { baselineShift: shift },
+          /^baselineShift$/,
+        ),
+      ).toEqual([]);
+    }
+    expect(JSON.stringify(json(element('layer:text')))).not.toContain(
+      'Infinity',
+    );
+    const textStyle = tools.find((tool) => tool.name === 'text_style');
+    if (!textStyle) throw new Error('text_style');
+    expect(
+      wrongAt(
+        textStyle.input,
+        {
+          style: {
+            horizontalScale: 0.01,
+            verticalScale: 5_000,
+            baselineShift: -5_000,
+          },
+        },
+        /^(horizontalScale|verticalScale|baselineShift)$/,
+      ),
+    ).toEqual([]);
+    // A Transform effect scaled and moved any amount (were 0–1000%, ±100%).
+    const effects = layerTools
+      .map((tool) => (toolInput(tool) as z.ZodObject).shape.effects)
+      .find(Boolean);
+    if (!effects) throw new Error('no element with live effects');
+    expect(
+      wrongAt(
+        effects,
+        [{ type: 'transform', scaleX: 5_000, moveX: -500, moveY: 800 }],
+        /^(scaleX|moveX|moveY)$/,
+      ),
+    ).toEqual([]);
+    expect(JSON.stringify(json(effects))).not.toContain('Infinity');
+  });
+
   test('takes Lightroom’s print, book, slideshow and web past the old ranges', () => {
     // A print grid of any rows and columns (was 20 × 20), type from 0.01 pt
     // with no most (was 4–144) and tracking −100–1000% (was −10–60).

@@ -353,23 +353,35 @@ export const EFFECT_FIELDS: Record<
       about: 'Which corners, 1 the first point drawn; [] every corner.',
     },
   },
+  // Any scale and move (RT-139; were 0–1000% and ±100%): Illustrator's
+  // move reaches across its whole canvas, whatever the art's size.
   transform: {
     scaleX: {
       kind: 'number',
       min: 0,
-      max: 1000,
+      max: Number.POSITIVE_INFINITY,
       default: 100,
       about: 'Width, %.',
     },
     scaleY: {
       kind: 'number',
       min: 0,
-      max: 1000,
+      max: Number.POSITIVE_INFINITY,
       default: 100,
       about: 'Height, %.',
     },
-    moveX: length(-100, 100, 0, 'Moved across.'),
-    moveY: length(-100, 100, 0, 'Moved down.'),
+    moveX: length(
+      Number.NEGATIVE_INFINITY,
+      Number.POSITIVE_INFINITY,
+      0,
+      'Moved across.',
+    ),
+    moveY: length(
+      Number.NEGATIVE_INFINITY,
+      Number.POSITIVE_INFINITY,
+      0,
+      'Moved down.',
+    ),
     rotate: {
       kind: 'number',
       min: -360,

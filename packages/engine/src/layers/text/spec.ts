@@ -602,12 +602,15 @@ export const text = defineLayer({
       default: false,
       visible: onPath,
     }),
+    // Any shift (RT-139; was ±100%), the slider where it was.
     baselineShift: prop.number({
       label: 'Baseline shift',
       hint: 'Raises the letters off the path, or lowers them below zero, as a share of the font size.',
       default: 0,
-      min: -100,
-      max: 100,
+      min: Number.NEGATIVE_INFINITY,
+      max: Number.POSITIVE_INFINITY,
+      sliderMin: -100,
+      sliderMax: 100,
       step: 1,
       unit: '%',
       slider: true,

@@ -5,6 +5,8 @@ import type { Edit } from './edit';
 import {
   EXPORT_MIME,
   type ExportFormat,
+  LEAST_SCREEN_SCALE,
+  MOST_SCREEN_SCALE,
   type ScreenScale,
 } from './export-settings';
 import { withLayout } from './guides';
@@ -235,7 +237,11 @@ export function setSliceScales(
   const clean = (scales ?? [])
     .filter((each) => Number.isFinite(each.scale) && each.scale > 0)
     .map((each) => ({
-      scale: Math.min(4, Math.max(0.1, each.scale)),
+      // As far as Export for Screens (RT-139; was 0.1–4).
+      scale: Math.min(
+        MOST_SCREEN_SCALE,
+        Math.max(LEAST_SCREEN_SCALE, each.scale),
+      ),
       suffix: each.suffix.trim().slice(0, 40),
       format: each.format,
     }));

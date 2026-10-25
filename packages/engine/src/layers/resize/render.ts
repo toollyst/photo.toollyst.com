@@ -20,6 +20,9 @@ function filterArea(
 ): OffscreenCanvas {
   const w = Math.max(1, Math.round(area.width));
   const h = Math.max(1, Math.round(area.height));
+  // The new canvas first: a size past what a canvas makes says so here,
+  // before the filter holds that many pixels.
+  const [canvas, context] = createCanvas(width, height);
   const [from, fromContext] = createCanvas(w, h);
   fromContext.drawImage(
     source,
@@ -40,7 +43,6 @@ function filterArea(
     reduceNoise,
   );
   from.width = 0;
-  const [canvas, context] = createCanvas(made.width, made.height);
   context.putImageData(
     new ImageData(
       made.data as Uint8ClampedArray<ArrayBuffer>,

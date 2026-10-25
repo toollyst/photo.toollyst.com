@@ -45,9 +45,9 @@ describe('placement: size', () => {
     // At least a pixel of the largest canvas: 1 px on 8 100 px is kept.
     expect(clampPlacement({ ...rule, height: 0 }).height).toBe(1 / 16384);
     expect(clampPlacement({ ...rule, height: 1 / 8100 }).height).toBe(1 / 8100);
-    // A box thinner than 1% of the image stays wholly on it at the edge.
-    expect(clampPlacement({ ...rule, y: 1 }).y).toBeCloseTo(0.997);
-    expect(clampPlacement({ ...rule, y: -1 }).y).toBe(0);
+    // Anywhere, past the edges too, as Photoshop keeps a layer off the canvas.
+    expect(clampPlacement({ ...rule, y: 1 }).y).toBe(1);
+    expect(clampPlacement({ ...rule, y: -1 }).y).toBe(-1);
   });
 });
 

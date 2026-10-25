@@ -105,11 +105,21 @@ describe('slices', () => {
         { scale: 9, suffix: '@2x ', format: 'jpeg' },
       ]),
     );
+    // As far as Export for Screens goes (0.01–1000×; was 0.1–4, the
+    // resize layer's old 400%).
     expect(sliceScalesOf(photo)[1]).toEqual({
-      scale: 4,
+      scale: 9,
       suffix: '@2x',
       format: 'jpeg',
     });
+    expect(
+      sliceScalesOf(
+        after(
+          photo,
+          setSliceScales(photo, [{ scale: 0.01, suffix: '', format: 'png' }]),
+        ),
+      )[0].scale,
+    ).toBe(0.01);
     const read = readDocument(savedDocument(photo));
     expect(read.layout?.slices).toEqual(photo.layout?.slices);
     expect(read.layout?.sliceScales).toEqual(photo.layout?.sliceScales);

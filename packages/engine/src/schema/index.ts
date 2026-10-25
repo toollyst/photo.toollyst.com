@@ -610,6 +610,8 @@ const isRect = (value: unknown): value is Rect =>
     (key) => typeof (value as Record<string, unknown>)[key] === 'number',
   );
 
+const PLACEMENT_KEYS = ['x', 'y', 'width', 'height', 'rotation'] as const;
+
 const isLine = (value: unknown): value is Line =>
   typeof value === 'object' &&
   value !== null &&
@@ -668,7 +670,12 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
           : clampRect(value)
         : spec.default;
     case 'transform':
-      return isRect(value) && typeof (value as Placement).rotation === 'number'
+      // Any size and anywhere (clampPlacement), so only a number that is one.
+      return isRect(value) &&
+        typeof (value as Placement).rotation === 'number' &&
+        PLACEMENT_KEYS.every((key) =>
+          Number.isFinite((value as Placement)[key]),
+        )
         ? clampPlacement(value as Placement)
         : spec.default;
     case 'line':
