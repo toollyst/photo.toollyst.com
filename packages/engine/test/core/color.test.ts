@@ -291,3 +291,47 @@ describe('match color', () => {
     expect(after?.deviation[1] ?? 0).toBeLessThan(spread * 2.2 + 0.01);
   });
 });
+
+describe('match color on the GPU engine’s floats (levels)', () => {
+  const floatsOf = (data: ArrayLike<number>) => Float32Array.from(data);
+
+  test('counts the same numbers as the bytes they hold', () => {
+    const photo = around([90, 130, 180]);
+    const bytes = colorStats(photo, true);
+    const floats = colorStats({ ...photo, data: floatsOf(photo.data) }, true);
+    if (!bytes || !floats) throw new Error('no stats');
+    // The bytes' table holds float32s; the floats' light is worked out.
+    for (let c = 0; c < 3; c++) {
+      expect(floats.mean[c]).toBeCloseTo(bytes.mean[c], 7);
+      expect(floats.deviation[c]).toBeCloseTo(bytes.deviation[c], 7);
+    }
+  });
+
+  test('moves colors as the bytes do, unrounded, past white unclipped', () => {
+    const photo = around([90, 130, 180]);
+    const own = colorStats(photo, false);
+    const target = colorStats(around([200, 150, 90]), false);
+    if (!own || !target) throw new Error('no stats');
+    const floats = floatsOf(photo.data);
+    const options = { light: 1, color: 1, ignoreExtremes: false };
+    matchColors(photo.data, own, target, options);
+    matchColors(floats, own, target, options);
+    let apart = 0;
+    let whole = true;
+    for (let i = 0; i < floats.length; i++) {
+      apart = Math.max(apart, Math.abs(floats[i] - photo.data[i]));
+      if (i % 4 !== 3 && !Number.isInteger(floats[i])) whole = false;
+    }
+    // The bytes round once and read a 2^14-step table.
+    expect(apart).toBeLessThanOrEqual(0.75);
+    expect(whole).toBe(false);
+    // A reference lighter than white: the light past it is kept.
+    const bright = floatsOf(around([200, 200, 200]).data);
+    const own2 = colorStats({ width: 32, height: 32, data: bright }, false);
+    if (!own2) throw new Error('no stats');
+    const lighter = { ...own2, mean: [1.1, 0, 0] as typeof own2.mean };
+    matchColors(bright, own2, lighter, options);
+    const most = Math.max(...bright.filter((_, i) => i % 4 !== 3));
+    expect(most).toBeGreaterThan(260);
+  });
+});

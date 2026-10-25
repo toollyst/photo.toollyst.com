@@ -58,7 +58,8 @@ function contrastOf(
  * Blends the pictures by their weights (one a pixel each), level by level
  * of their Laplacian pyramids, so the joins are as smooth as each level is
  * fine. Weights are normalized here; `covered` says where a picture has
- * pixels at all (aligned ones have edges).
+ * pixels at all (aligned ones have edges). The result stays within 0–1,
+ * or within the pictures' own values where they go past it.
  */
 export function pyramidBlend(images: Layer[], weights: Float32Array[]): Layer {
   const { width, height } = images[0];
@@ -89,9 +90,19 @@ export function pyramidBlend(images: Layer[], weights: Float32Array[]): Layer {
       }
     });
   });
+  // A pyramid rings a little past what went in: kept within 0–1, or as
+  // far past it as the pictures go (light past white stays light).
+  let least = 0;
+  let most = 1;
+  for (const image of images) {
+    for (const v of image.data) {
+      if (v < least) least = v;
+      if (v > most) most = v;
+    }
+  }
   const merged = collapse(result as unknown as Layer[]);
   for (let i = 0; i < merged.data.length; i++) {
-    merged.data[i] = Math.max(0, Math.min(1, merged.data[i]));
+    merged.data[i] = Math.max(least, Math.min(most, merged.data[i]));
   }
   return merged;
 }

@@ -1,0 +1,241 @@
+import type { Stroke } from '../../core/types';
+import { cloneSourceMover } from '../../retouch/clone-source';
+import { clipBox, type LevelPixels, type PixelBox } from '../../retouch/pixels';
+import {
+  isFlatPlane,
+  type PixelPoint,
+  type PlaneEdges,
+  planeSources,
+  sourcesBox,
+  sourcesIn,
+} from '../../retouch/plane';
+import { strokeBounds, strokeShift } from '../../retouch/strokes';
+import { moved, strokeCoverage } from '../retouch';
+import { type PixelPass, runPixelPass } from './pass';
+import {
+  closePicture,
+  copyInto,
+  floatsOf,
+  type Picture,
+  pictureOfBitmap,
+  pictureOfFloats,
+} from './picture';
+import { remappedPicture } from './remap';
+
+/*
+ * Worker only. How the retouching layers paint on the GPU (`render/
+ * retouch.ts`'s `Retouch`, in floats): stroke by stroke onto a clear
+ * picture the engine lays over the layer's input, each stroke reading
+ * what shows as the strokes before it left it (what was painted, over the
+ * picture, over what is under it when the layer samples all), and painting
+ * its result through its brush (the canvas draws the brush's shape). What
+ * a stroke copies is read on the GPU, shifted or along a plane (`remap.ts`,
+ * as `readAt` reads); what is worked out on the CPU (healing's membrane,
+ * a fill) reads and gives back unrounded levels. Clone, Heal and Patch
+ * share it, as dodge paints the same way.
+ */
+
+const WGSL_OVER = /* wgsl */ `
+fn over(top: vec4f, bottom: vec4f) -> vec4f {
+  let a = top.a + bottom.a * (1.0 - top.a);
+  if (a <= 0.0) { return vec4f(0.0); }
+  return vec4f((top.rgb * top.a + bottom.rgb * bottom.a * (1.0 - top.a)) / a, a);
+}
+`;
+
+const CLEAR: PixelPass = {
+  name: 'retouch clear',
+  values: [],
+  code: 'fn pixel(color: vec4f) -> vec4f { return vec4f(0.0); }',
+};
+
+/**
+ * What shows in a box (the pass's size) whose corner is at (`x`, `y`):
+ * what was painted (`painted` 1) over the picture, over what is under it
+ * (`all` 1); clear past the picture's edges.
+ */
+const SHOWN: PixelPass = {
+  name: 'retouch shown',
+  values: ['x', 'y', 'all', 'painted'],
+  pictures: ['picture', 'under', 'done'],
+  code: /* wgsl */ `
+${WGSL_OVER}
+fn pixel(color: vec4f) -> vec4f {
+  let at = vec2i(here) + vec2i(i32(values.x), i32(values.y));
+  let size = vec2i(textureDimensions(picture));
+  if (any(at < vec2i(0)) || any(at >= size)) { return vec4f(0.0); }
+  var shows = textureLoad(picture, vec2u(at), 0);
+  if (values.all == 1.0) { shows = over(shows, textureLoad(under, vec2u(at), 0)); }
+  if (values.painted == 0.0) { return shows; }
+  return over(textureLoad(done, vec2u(at), 0), shows);
+}
+`,
+};
+
+/**
+ * One stroke over its box (the pass's size; its input the brush there,
+ * in its alpha): what was painted, taken back under the brush (`erase`)
+ * or with `part` painted over it through the brush.
+ */
+const PAINT: PixelPass = {
+  name: 'retouch paint',
+  values: ['x', 'y', 'erase'],
+  pictures: ['done', 'part'],
+  code: /* wgsl */ `
+${WGSL_OVER}
+fn pixel(brush: vec4f) -> vec4f {
+  let at = here + vec2u(u32(values.x), u32(values.y));
+  let before = textureLoad(done, at, 0);
+  if (values.erase == 1.0) { return vec4f(before.rgb, before.a * (1.0 - brush.a)); }
+  let p = textureLoad(part, here, 0);
+  return over(vec4f(p.rgb, p.a * brush.a), before);
+}
+`,
+};
+
+/** An alpha (0–255, a value a pixel) as a brush picture: clear but for its alpha. */
+export function brushOfAlpha(
+  device: GPUDevice,
+  alpha: Uint8Array | Float32Array,
+  width: number,
+  height: number,
+): Picture {
+  const floats = new Float32Array(width * height * 4);
+  for (let i = 0; i < alpha.length; i++) floats[i * 4 + 3] = alpha[i] / 255;
+  return pictureOfFloats(device, width, height, floats);
+}
+
+/** The canvas retouching paints on, on the GPU, and the picture it reads. */
+export class GpuRetouch {
+  /** What was painted so far: the layer's picture. */
+  readonly painted: Picture;
+  readonly width: number;
+  readonly height: number;
+  private readonly all: boolean;
+
+  constructor(
+    private readonly device: GPUDevice,
+    private readonly picture: Picture,
+    sample: string,
+    private readonly under: Picture | null,
+  ) {
+    this.painted = runPixelPass(device, CLEAR, picture, {});
+    this.width = picture.width;
+    this.height = picture.height;
+    this.all = sample === 'all' && Boolean(under);
+  }
+
+  /** The pixels a stroke can touch, `margin` more each way, inside the picture. */
+  boxOf(stroke: Stroke, margin = 0): PixelBox | null {
+    return clipBox(
+      strokeBounds(stroke, this.width, this.height, margin),
+      this.width,
+      this.height,
+    );
+  }
+
+  /**
+   * What shows in `box` (anywhere: clear past the picture's edges), as
+   * retouched so far, or as the picture was (`painted` false). A new
+   * picture the box's size.
+   */
+  shown(box: PixelBox, painted = true): Picture {
+    return runPixelPass(
+      this.device,
+      SHOWN,
+      this.picture,
+      { x: box.x, y: box.y, all: this.all ? 1 : 0, painted: painted ? 1 : 0 },
+      {
+        pictures: {
+          picture: this.picture,
+          under: this.under ?? this.picture,
+          done: this.painted,
+        },
+        width: box.width,
+        height: box.height,
+      },
+    );
+  }
+
+  /** `shown` as levels (0–255, unrounded), for the CPU. */
+  async read(box: PixelBox, painted = true): Promise<LevelPixels> {
+    const shown = this.shown(box, painted);
+    const data = await floatsOf(this.device, shown);
+    closePicture(this.device, shown);
+    for (let i = 0; i < data.length; i++) data[i] *= 255;
+    return { width: box.width, height: box.height, data };
+  }
+
+  /**
+   * What shows brought to `box` by `mover` (pixel centers to where they
+   * come from), read between pixels as `readAt` reads; clear where
+   * nothing comes. A new picture the box's size.
+   */
+  along(box: PixelBox, sources: Float64Array, painted = true): Picture | null {
+    const from = sourcesBox(sources, this.width, this.height);
+    if (!from) return null;
+    const shown = this.shown(from, painted);
+    const map = new Float32Array(sources.length);
+    for (let i = 0; i < sources.length; i += 2) {
+      map[i] = sources[i] - from.x - 0.5;
+      map[i + 1] = sources[i + 1] - from.y - 0.5;
+    }
+    const out = remappedPicture(this.device, shown, map, 'clear', box);
+    closePicture(this.device, shown);
+    return out;
+  }
+
+  /** `along` for a `mover`. */
+  moved(
+    box: PixelBox,
+    mover: (point: PixelPoint) => PixelPoint,
+    painted = true,
+  ): Picture | null {
+    return this.along(box, sourcesIn(box, mover), painted);
+  }
+
+  /**
+   * What a copying stroke brings to `box` (`Retouch.copied`): what shows
+   * shifted by its source's offset, or on a plane (Vanishing Point) or
+   * through the Clone Source transform read along it. Null for a stroke
+   * without a source. A new picture the box's size.
+   */
+  copied(stroke: Stroke, box: PixelBox, plane: PlaneEdges): Picture | null {
+    const flat = isFlatPlane(plane);
+    const turned = flat
+      ? cloneSourceMover(stroke, this.width, this.height)
+      : null;
+    if (flat && !turned) {
+      const shift = strokeShift(stroke, this.width, this.height);
+      return shift ? this.shown(moved(box, shift)) : null;
+    }
+    const sources = turned
+      ? sourcesIn(box, turned)
+      : planeSources(stroke, plane, box, this.width, this.height);
+    return sources ? this.along(box, sources) : null;
+  }
+
+  /** The stroke's brush in `box`: the canvas the 8-bit engine paints through, and it on the GPU. */
+  coverage(stroke: Stroke, box: PixelBox) {
+    const canvas = strokeCoverage(stroke, box, this.width, this.height);
+    return { canvas, picture: pictureOfBitmap(this.device, canvas) };
+  }
+
+  /** Paints `part` (the box's size) through `brush` (its alpha), or takes back under it. */
+  paint(box: PixelBox, part: Picture | null, brush: Picture) {
+    const done = runPixelPass(
+      this.device,
+      PAINT,
+      brush,
+      { x: box.x, y: box.y, erase: part ? 0 : 1 },
+      { pictures: { done: this.painted, part: part ?? brush } },
+    );
+    copyInto(this.device, done, this.painted, box.x, box.y);
+    closePicture(this.device, done);
+  }
+
+  /** Takes back what was painted under the brush. */
+  erase(box: PixelBox, brush: Picture) {
+    this.paint(box, null, brush);
+  }
+}

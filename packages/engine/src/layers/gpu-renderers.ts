@@ -2,6 +2,7 @@ import type { GpuRenderer } from '../render/gpu/renderer';
 import type { PropSchema } from '../schema';
 import type { LayerKind } from '.';
 import { gpuAdjust } from './adjust/gpu';
+import { gpuApplyImage } from './apply-image/gpu';
 import { gpuBalance } from './balance/gpu';
 import { gpuBitmap } from './bitmap/gpu';
 import { gpuBlackWhite } from './black-white/gpu';
@@ -11,6 +12,7 @@ import { gpuCalibration } from './calibration/gpu';
 import { gpuCanvas } from './canvas/gpu';
 import { gpuCastShadow } from './cast-shadow/gpu';
 import { gpuChannelMixer } from './channel-mixer/gpu';
+import { gpuClone } from './clone/gpu';
 import { gpuClouds } from './clouds/gpu';
 import { gpuCollage } from './collage/gpu';
 import { gpuColorBalance } from './color-balance/gpu';
@@ -34,7 +36,9 @@ import { gpuGradient } from './gradient/gpu';
 import { gpuGradientMap } from './gradient-map/gpu';
 import { gpuGrain } from './grain/gpu';
 import { gpuHalftone } from './halftone/gpu';
+import { gpuHarmonize } from './harmonize/gpu';
 import { gpuHdrToning } from './hdr-toning/gpu';
+import { gpuHeal } from './heal/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuHue } from './hue/gpu';
 import { gpuImage } from './image/gpu';
@@ -45,6 +49,9 @@ import { gpuLightWrap } from './light-wrap/gpu';
 import { gpuLighting } from './lighting/gpu';
 import { gpuLiquify } from './liquify/gpu';
 import { gpuLut } from './lut/gpu';
+import { gpuMatch } from './match/gpu';
+import { gpuMatchFocus } from './match-focus/gpu';
+import { gpuMatchGrain } from './match-grain/gpu';
 import { gpuMedian } from './median/gpu';
 import { gpuMirror } from './mirror/gpu';
 import { gpuMixer } from './mixer/gpu';
@@ -52,6 +59,8 @@ import { gpuNoiseReduction } from './noise-reduction/gpu';
 import { gpuNtsc } from './ntsc/gpu';
 import { gpuOffset } from './offset/gpu';
 import { gpuPaint } from './paint/gpu';
+import { gpuPanorama } from './panorama/gpu';
+import { gpuPatch } from './patch/gpu';
 import { gpuPath } from './path/gpu';
 import { gpuPattern } from './pattern/gpu';
 import { gpuPerspectiveCrop } from './perspective-crop/gpu';
@@ -69,6 +78,7 @@ import { gpuShape } from './shape/gpu';
 import { gpuSharpen } from './sharpen/gpu';
 import { gpuShear } from './shear/gpu';
 import { gpuSketch } from './sketch/gpu';
+import { gpuStack } from './stack/gpu';
 import { gpuStylize } from './stylize/gpu';
 import { gpuSvgFilter } from './svg-filter/gpu';
 import { gpuText } from './text/gpu';
@@ -87,6 +97,11 @@ import { gpuWideAngle } from './wide-angle/gpu';
 export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
   {
     adjust: gpuAdjust as GpuRenderer<PropSchema>,
+    'apply-image': gpuApplyImage as GpuRenderer<PropSchema>,
+    harmonize: gpuHarmonize as GpuRenderer<PropSchema>,
+    match: gpuMatch as GpuRenderer<PropSchema>,
+    'match-focus': gpuMatchFocus as GpuRenderer<PropSchema>,
+    'match-grain': gpuMatchGrain as GpuRenderer<PropSchema>,
     balance: gpuBalance as GpuRenderer<PropSchema>,
     bitmap: gpuBitmap as GpuRenderer<PropSchema>,
     'black-white': gpuBlackWhite as GpuRenderer<PropSchema>,
@@ -96,6 +111,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     canvas: gpuCanvas as GpuRenderer<PropSchema>,
     'cast-shadow': gpuCastShadow as GpuRenderer<PropSchema>,
     'channel-mixer': gpuChannelMixer as GpuRenderer<PropSchema>,
+    clone: gpuClone as GpuRenderer<PropSchema>,
     collage: gpuCollage as GpuRenderer<PropSchema>,
     clouds: gpuClouds as GpuRenderer<PropSchema>,
     'color-balance': gpuColorBalance as GpuRenderer<PropSchema>,
@@ -120,6 +136,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     grain: gpuGrain as GpuRenderer<PropSchema>,
     halftone: gpuHalftone as GpuRenderer<PropSchema>,
     'hdr-toning': gpuHdrToning as GpuRenderer<PropSchema>,
+    heal: gpuHeal as GpuRenderer<PropSchema>,
     'high-pass': gpuHighPass as GpuRenderer<PropSchema>,
     'lens-correction': gpuLensCorrection as GpuRenderer<PropSchema>,
     hue: gpuHue as GpuRenderer<PropSchema>,
@@ -136,8 +153,10 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     'noise-reduction': gpuNoiseReduction as GpuRenderer<PropSchema>,
     ntsc: gpuNtsc as GpuRenderer<PropSchema>,
     offset: gpuOffset as GpuRenderer<PropSchema>,
+    panorama: gpuPanorama as GpuRenderer<PropSchema>,
     'perspective-crop': gpuPerspectiveCrop as GpuRenderer<PropSchema>,
     'perspective-warp': gpuPerspectiveWarp as GpuRenderer<PropSchema>,
+    patch: gpuPatch as GpuRenderer<PropSchema>,
     paint: gpuPaint as GpuRenderer<PropSchema>,
     path: gpuPath as GpuRenderer<PropSchema>,
     pattern: gpuPattern as GpuRenderer<PropSchema>,
@@ -154,6 +173,7 @@ export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
     sharpen: gpuSharpen as GpuRenderer<PropSchema>,
     shear: gpuShear as GpuRenderer<PropSchema>,
     sketch: gpuSketch as GpuRenderer<PropSchema>,
+    stack: gpuStack as GpuRenderer<PropSchema>,
     stylize: gpuStylize as GpuRenderer<PropSchema>,
     'svg-filter': gpuSvgFilter as GpuRenderer<PropSchema>,
     text: gpuText as GpuRenderer<PropSchema>,

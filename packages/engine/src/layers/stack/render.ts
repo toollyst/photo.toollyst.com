@@ -12,7 +12,7 @@ import type { LayerRenderer } from '../define';
 import type { stack } from './spec';
 
 /** The long side photos are lined up at: plenty for a warp, quick to find. */
-const ALIGN_SIDE = 768;
+export const ALIGN_SIDE = 768;
 
 /** A picture as RGB floats 0–1 at `width` × `height`. */
 function floatsOf(
@@ -33,7 +33,7 @@ function floatsOf(
 }
 
 /** A warp found at a small size, for the full size (`scale` times larger). */
-const scaled = (warp: Warp, scale: number): Warp => [
+export const scaled = (warp: Warp, scale: number): Warp => [
   warp[0],
   warp[1],
   warp[2],

@@ -1,4 +1,4 @@
-import type { Pixels } from './pixels';
+import type { LevelPixels, Pixels } from './pixels';
 
 /*
  * Healing as gradient-domain (Poisson) blending, the way a healing brush
@@ -149,12 +149,13 @@ export function solveMembrane(
  * `source`'s texture where `hole` is set, its color matched to `dest` around
  * the hole. Both are the same box of the picture: `dest` where the stroke
  * is, `source` where it copies from. Outside the hole the result is `dest`.
+ * Bytes come back rounded and clipped; levels (floats) neither.
  */
-export function healPatch(
-  dest: Pixels,
-  source: Pixels,
+export function healPatch<T extends Pixels | LevelPixels>(
+  dest: T,
+  source: T,
   hole: Uint8Array,
-): Pixels {
+): T {
   const { width, height } = dest;
   const count = width * height;
   const difference = new Float32Array(count * 3);
@@ -167,7 +168,7 @@ export function healPatch(
     }
   }
   solveMembrane(difference, known, width, height, 3);
-  const data = new Uint8ClampedArray(dest.data);
+  const data = dest.data.slice();
   for (let i = 0; i < count; i++) {
     if (!hole[i]) continue;
     for (let c = 0; c < 3; c++) {
@@ -175,5 +176,5 @@ export function healPatch(
     }
     data[i * 4 + 3] = source.data[i * 4 + 3];
   }
-  return { width, height, data };
+  return { width, height, data } as T;
 }

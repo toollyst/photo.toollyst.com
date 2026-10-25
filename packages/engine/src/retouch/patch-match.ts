@@ -1,6 +1,6 @@
 import { seededRandom } from '../render/random';
 import { solveMembrane } from './membrane';
-import { boundsOf, type Pixels } from './pixels';
+import { boundsOf, type LevelPixels, type Pixels } from './pixels';
 import { dilate } from './spot';
 
 /*
@@ -43,7 +43,7 @@ type Level = {
 };
 
 function levelOf(
-  pixels: Pixels,
+  pixels: Pixels | LevelPixels,
   hole: Uint8Array,
   avoid: Uint8Array | null,
 ): Level {
@@ -300,16 +300,16 @@ function smoothFill(level: Level) {
  * of it. Give a box of the photo with some room around the hole: the fill
  * takes its texture from anywhere in it but `avoid` (1 where not to sample:
  * Photoshop's sampling area, the other way round). The same seed gives the
- * same fill.
+ * same fill. Bytes come back rounded; levels (floats) as the votes make them.
  */
-export function inpaint(
-  picture: Pixels,
+export function inpaint<T extends Pixels | LevelPixels>(
+  picture: T,
   hole: Uint8Array,
   options: { seed?: number; avoid?: Uint8Array } = {},
-): Pixels {
-  const data = new Uint8ClampedArray(picture.data);
+): T {
+  const data = picture.data.slice();
   const { width, height } = picture;
-  if (!boundsOf(hole, width, height)) return { width, height, data };
+  if (!boundsOf(hole, width, height)) return { width, height, data } as T;
   const random = seededRandom(options.seed ?? 1);
 
   // Levels from full size down to a hole a dozen or so pixels across, while
@@ -380,5 +380,5 @@ export function inpaint(
     if (!hole[i]) continue;
     for (let c = 0; c < 4; c++) data[i * 4 + c] = filled[i * 4 + c];
   }
-  return { width, height, data };
+  return { width, height, data } as T;
 }

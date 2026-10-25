@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { inpaint } from '../../src/retouch/patch-match';
+import type { Pixels } from '../../src/retouch/pixels';
 import { boxHole, channel, picture } from './helpers';
 
 const stripes = (x: number): [number, number, number] =>
@@ -46,7 +47,7 @@ describe('inpaint', () => {
     const blue: [number, number, number] = [10, 120, 200];
     const image = picture(w, h, (x) => (x < 64 ? stripes(x) : blue));
     const hole = boxHole(w, h, { x: 20, y: 24, width: 16, height: 16 });
-    const meanRed = (filled: ReturnType<typeof inpaint>) => {
+    const meanRed = (filled: ReturnType<typeof inpaint<Pixels>>) => {
       let sum = 0;
       for (let y = 24; y < 40; y++) {
         for (let x = 20; x < 36; x++) sum += channel(filled, x, y, 0);
