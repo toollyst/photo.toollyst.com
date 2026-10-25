@@ -313,15 +313,14 @@ export const CharacterStyleInput = {
     .describe('400 regular, 700 bold, 900 black.'),
   scale: z
     .number()
-    .min(10)
-    .max(1000)
+    .min(0.01)
     .optional()
     .describe('Its size, % of the layer’s.'),
   color: z.string().optional().describe('#rrggbb.'),
   letterSpacing: z
     .number()
-    .min(-10)
-    .max(60)
+    .min(-100)
+    .max(1000)
     .optional()
     .describe('Tracking, % of its size.'),
   baselineShift: z

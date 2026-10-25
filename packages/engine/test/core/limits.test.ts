@@ -359,6 +359,24 @@ describe('value ranges at least Photoshop’s and Illustrator’s (RT-139)', () 
     expect(size.type === 'number' && size.sliderMax).toBe(40);
   });
 
+  it('sets a graph’s, a dimension’s and a run’s type at any size, tracking −100–1000% (were 1–15%, 0.5–20%, 10–1000%, −10–60%)', () => {
+    // Photoshop's and Illustrator's tracking is −1000–10,000 thousandths
+    // of an em.
+    expect(normalizeValue(spec('graph', 'fontSize'), 0.001)).toBe(0.001);
+    expect(normalizeValue(spec('graph', 'fontSize'), 500)).toBe(500);
+    expect(normalizeValue(spec('dimension', 'fontSize'), 500)).toBe(500);
+    const tracking = spec('text', 'letterSpacing');
+    expect(normalizeValue(tracking, -100)).toBe(-100);
+    expect(normalizeValue(tracking, 1_000)).toBe(1_000);
+    expect(normalizeValue(tracking, 2_000)).toBe(1_000);
+    const [run] = normalizeRuns([
+      { start: 0, end: 1, scale: 0.01, letterSpacing: 1_000 },
+    ]);
+    expect([run.scale, run.letterSpacing]).toEqual([0.01, 1_000]);
+    const [large] = normalizeRuns([{ start: 0, end: 1, scale: 50_000 }]);
+    expect(large.scale).toBe(50_000);
+  });
+
   it('repeats in a grid of any rows and columns (was 50 × 50)', () => {
     expect(normalizeValue(spec('repeat', 'rows'), 200)).toBe(200);
     expect(normalizeValue(spec('repeat', 'columns'), 120)).toBe(120);

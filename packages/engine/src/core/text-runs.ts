@@ -195,12 +195,14 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
     typeof value === 'number' && Number.isFinite(value)
       ? Math.round(Math.min(900, Math.max(100, value)) / 100) * 100
       : undefined,
-  scale: number(10, 1000),
+  // A run's size, % of the layer's: any (RT-139; was 10–1000), as
+  // Photoshop's 0.01–1296 pt letters on any size of text.
+  scale: number(0.01, Number.POSITIVE_INFINITY),
   color: (value) =>
     typeof value === 'string' && value.length > 0 && value.length <= 40
       ? value
       : undefined,
-  letterSpacing: number(-10, 60),
+  letterSpacing: number(-100, 1000),
   baselineShift: number(-100, 100),
   horizontalScale: number(10, 400),
   verticalScale: number(10, 400),
