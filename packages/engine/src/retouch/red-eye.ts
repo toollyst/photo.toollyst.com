@@ -29,19 +29,64 @@ const lightOf = (r: number, g: number, b: number) =>
   0.3 * r + 0.59 * g + 0.11 * b;
 
 /**
+ * What a spot takes: a person's red at least `red` levels and `over`
+ * times the green and blue's; a pet's shine over a light of at least
+ * `shine`; a patch starts at a pixel this much the spot (0–1) and grows
+ * over those at least `grow`. What the GPU engine looks for first
+ * (`layers/red-eye/gpu.ts`).
+ */
+export const SPOT_LEAST = {
+  red: 70,
+  over: 1.6,
+  shine: 110,
+  start: 0.35,
+  grow: 0.2,
+} as const;
+
+/** The widest a pupil is, of the picture's short side. */
+const PUPIL_MOST = 0.12;
+
+/**
+ * How far past the box of a pupil's patch a fix may change pixels, in a
+ * picture whose short side is `shortSide`: its reach round its middle,
+ * the soft edge's blur and a little more.
+ */
+const redEyeReach = (shortSide: number) =>
+  Math.ceil(shortSide * PUPIL_MOST) + 8;
+
+/**
+ * The part of `bounds` a person's red-eye fix needs when every pixel that
+ * could be a spot lies in `spots`: those, as far round as a fix reaches
+ * (`fixRedEyeIn` on it alone finds and changes the same pixels as on all
+ * of `bounds`). `shortSide` is the whole picture's.
+ */
+export function redEyeReadBox(bounds: Box, spots: Box, shortSide: number): Box {
+  const reach = redEyeReach(shortSide);
+  const x = Math.max(bounds.x, spots.x - reach);
+  const y = Math.max(bounds.y, spots.y - reach);
+  return {
+    x,
+    y,
+    width: Math.min(bounds.x + bounds.width, spots.x + spots.width + reach) - x,
+    height:
+      Math.min(bounds.y + bounds.height, spots.y + spots.height + reach) - y,
+  };
+}
+
+/**
  * How much a pixel is a pet's eye-shine, 0–1: well over the area's middle
  * light (its fur, its iris), and bright enough to be a flash's.
  */
 const shineOf = (middle: number) => (r: number, g: number, b: number) => {
   const light = lightOf(r, g, b);
-  const floor = Math.max(110, middle + 40);
+  const floor = Math.max(SPOT_LEAST.shine, middle + 40);
   return Math.min(1, Math.max(0, (light - floor) / 70));
 };
 
 /** How red a pixel is, 0–1: red well over green and blue, and bright enough to be a flash. */
 function redness(r: number, g: number, b: number): number {
   const rest = (g + b) / 2;
-  if (r < 70 || r < rest * 1.6) return 0;
+  if (r < SPOT_LEAST.red || r < rest * SPOT_LEAST.over) return 0;
   return Math.min(1, (r - rest) / Math.max(1, r) / 0.6);
 }
 
@@ -125,7 +170,7 @@ export function fixRedEyeIn(
   const stack: number[] = [];
   let found = 0;
   for (let start = 0; start < w * h; start++) {
-    if (red[start] < 0.35 || label[start] >= 0) continue;
+    if (red[start] < SPOT_LEAST.start || label[start] >= 0) continue;
     const patch: number[] = [];
     label[start] = start;
     stack.push(start);
@@ -144,7 +189,7 @@ export function fixRedEyeIn(
         const ny = py + dy;
         if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
         const q = ny * w + nx;
-        if (label[q] >= 0 || red[q] < 0.2) continue;
+        if (label[q] >= 0 || red[q] < SPOT_LEAST.grow) continue;
         label[q] = start;
         stack.push(q);
       }
@@ -166,7 +211,8 @@ export function fixRedEyeIn(
     const round = Math.max(bw, bh) / Math.min(bw, bh) <= 2;
     const solid = patch.length / (bw * bh) >= 0.45;
     // A pupil is small next to the picture, and more than a speck.
-    const sized = patch.length >= 6 && Math.max(bw, bh) <= shortSide * 0.12;
+    const sized =
+      patch.length >= 6 && Math.max(bw, bh) <= shortSide * PUPIL_MOST;
     if (!round || !solid || !sized) continue;
     found++;
     for (const p of patch) keep[p] = Math.max(red[p], 0.6);
