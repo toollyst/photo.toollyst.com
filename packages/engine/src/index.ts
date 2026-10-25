@@ -539,6 +539,7 @@ export {
 } from './core/placement';
 export {
   developRaw,
+  developRawFloats,
   packRawPixels,
   type RawDevelop,
   type RawPixels,
