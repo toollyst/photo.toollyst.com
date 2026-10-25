@@ -31,7 +31,7 @@ import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
 import { createZip, type ZipEntry } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
-import { rememberExportSettings } from '../model/export-presets';
+import { bringKeptLogo, rememberExportSettings } from '../model/export-presets';
 import { exportedFile } from './output';
 import { outputSettingsOf } from './save-for';
 import { withInfo } from './xmp';
@@ -95,8 +95,17 @@ async function withResolution(blob: Blob, ppi: number) {
 
 let runs = 0;
 
-/** A picture watermark's shape: the open photo's width over its height. */
+/**
+ * A picture watermark's shape: the open photo's width over its height. A
+ * logo kept with the settings is handed to the render first; open or not,
+ * the photo it came from doesn't matter.
+ */
 async function pictureAspect(settings: ExportSettings) {
+  const kept = settings.watermark?.logo;
+  if (kept) {
+    await bringKeptLogo(kept);
+    return kept.width / kept.height;
+  }
   const id = settings.watermark?.picture;
   if (!id) return 1;
   const store = usePhotoStore.getState();
@@ -350,7 +359,7 @@ export async function downloadPhotos(
     );
     const { blob, name, files } = exported;
     saver().save(blob, name);
-    rememberExportSettings(settings);
+    void rememberExportSettings(settings);
     toast.update(progress, {
       type: exported.said ? 'info' : 'success',
       title:
