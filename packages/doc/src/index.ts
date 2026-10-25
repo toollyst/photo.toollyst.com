@@ -1063,8 +1063,6 @@ export {
   drawingPoints,
   JOINED_SUBPATHS,
   joinColors,
-  MAX_TRACE_POINTS,
-  TRACE_ITEMS,
   TRACE_NAME,
   type Traced,
   type TraceRequest,

@@ -75,13 +75,8 @@ export const editorShell: Messages = {
   'Could not trace the image': '이미지를 추적하지 못했습니다',
   'The image tracer did not load. Check the connection and try again.':
     '이미지 추적 도구를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
-  'Too detailed to trace': '너무 세밀해서 추적하지 못했습니다',
-  'Try fewer colors or the Logo preset, or smooth the picture first.':
-    '색 수를 줄이거나 로고 프리셋을 쓰거나, 먼저 그림을 매끄럽게 하세요.',
-  'Try fewer colors, or smooth the picture first.':
-    '색 수를 줄이거나, 먼저 그림을 매끄럽게 하세요.',
-  'Smooth the picture first, so its grain is not traced.':
-    '그림의 결까지 추적하지 않도록 먼저 매끄럽게 하세요.',
+  'Tracing the image…': '이미지를 추적하는 중…',
+  'Some of the trace did not come in': '추적한 것의 일부를 가져오지 못했습니다',
   'Nothing to trace': '추적할 그림이 없습니다',
   'Could not make shapes of the text': '글자를 모양으로 바꾸지 못했습니다',
   'Text that repeats across the photo, or whose box is mirrored or slanted, can’t become shapes.':

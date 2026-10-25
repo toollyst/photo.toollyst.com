@@ -34,9 +34,7 @@ import {
   MAX_CURVE_POINTS,
   MAX_DELAY,
   MAX_DURATION,
-  MAX_FREEFORM_POINTS,
   MAX_PEN_SAMPLES,
-  MAX_PINS,
   MAX_WIDTH_SHARE,
   MIN_DELAY,
   MIN_PLACEMENT,
@@ -894,11 +892,12 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               : 'A color as #rrggbb.',
           ),
         );
-    case 'text':
-      return z
-        .string()
-        .max(spec.maxLength ?? 500)
-        .describe(describe(spec));
+    case 'text': {
+      const most = spec.maxLength ?? 500;
+      return (
+        Number.isFinite(most) ? z.string().max(most) : z.string()
+      ).describe(describe(spec));
+    }
     case 'rect':
       return spec.free
         ? z
@@ -1255,14 +1254,12 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               .number()
               .int()
               .min(0)
-              .max(31)
               .optional()
               .describe(
                 'Lines mode: points of the same number join, in order; left out, a point.',
               ),
           }),
         )
-        .max(MAX_FREEFORM_POINTS)
         .describe(describe(spec, 'With fillStyle "freeform".'));
     case 'runs':
       return z
@@ -1392,7 +1389,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               .describe('The blur there, in % of the strength.'),
           }),
         )
-        .max(MAX_PINS)
         .describe(
           describe(spec, 'Between pins the blur passes smoothly; [] is sharp.'),
         );

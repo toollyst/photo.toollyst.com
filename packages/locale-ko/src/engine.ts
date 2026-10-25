@@ -582,6 +582,9 @@ export const engine: Messages = {
   'How much more depth the blur takes to reach its strength.':
     '흐림이 세기에 닿기까지 더 걸리는 깊이입니다.',
   'Blurring by depth…': '깊이로 흐리는 중…',
+  'Finding the colors…': '색을 찾는 중…',
+  'Tracing the shapes…': '모양을 추적하는 중…',
+  'Blurring between the pins…': '핀 사이를 흐리는 중…',
   Distance: '거리',
   'The direction things moved in; a sharp band’s or zone’s turn.':
     '움직인 방향, 또는 선명한 띠나 영역의 기울기입니다.',
@@ -1129,6 +1132,7 @@ export const engine: Messages = {
   Bar: '막대',
   Freeform: '자유형',
   'Gradient points': '그라디언트 점',
+  'Blending the gradient…': '그라디언트를 섞는 중…',
   'A freeform gradient’s colors, each at a place in the box and reaching as far as its spread; between them they blend. None: the fill and the gradient end, corner to corner.':
     '자유형 그라디언트의 색입니다. 색마다 상자 안의 자리에 놓이고 퍼짐만큼 닿으며 사이에서 섞입니다. 없으면 채우기와 그라디언트 끝 색이 모서리에서 모서리로 갑니다.',
   'Gradient middle across': '그라디언트 가운데 가로',

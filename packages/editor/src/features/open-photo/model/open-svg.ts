@@ -1,5 +1,5 @@
 import { importSvgLayers, svgPictures } from '@photo/doc';
-import { readSvg, type Size, type SvgDrawing } from '@photo/engine';
+import { MAX_CANVAS, readSvg, type Size, type SvgDrawing } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -12,6 +12,7 @@ import {
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
+import { svgCanvas } from '../lib/svg-canvas';
 import { openClearPhoto } from './clear-photo';
 
 /*
@@ -23,26 +24,6 @@ import { openClearPhoto } from './clear-photo';
 /** An SVG file, by its type or its name. */
 export const isSvgFile = (file: File) =>
   file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
-
-/** A drawing smaller than this on its long side opens bigger: vectors stay sharp. */
-const MIN_LONG_SIDE = 1000;
-/** And no bigger than this, as a new canvas. */
-const MAX_LONG_SIDE = 4096;
-
-/** The canvas a drawing opens on: its own proportions, a useful size. */
-function canvasSize(drawing: SvgDrawing): Size {
-  const long = Math.max(drawing.width, drawing.height);
-  const scale =
-    long < MIN_LONG_SIDE
-      ? MIN_LONG_SIDE / long
-      : long > MAX_LONG_SIDE
-        ? MAX_LONG_SIDE / long
-        : 1;
-  return {
-    width: Math.max(1, Math.round(drawing.width * scale)),
-    height: Math.max(1, Math.round(drawing.height * scale)),
-  };
-}
 
 /** A picture inside the file (a data: address) as a file; null for other kinds. */
 export function svgPicture(href: string): Blob | null {
@@ -109,6 +90,12 @@ export type SvgOpened = {
   layerIds: string[];
   /** What did not come in, in plain words. */
   skipped: string[];
+  /**
+   * The drawing's own size, when a canvas holds less yet and it opened
+   * smaller, its vectors scaled to fit (`svgCanvas`); null when it opened
+   * its own size.
+   */
+  fitted?: Size | null;
 };
 
 /**
@@ -134,8 +121,9 @@ export function putSvgOnPhoto(
 
 /**
  * An SVG file opened as a new photo: a see-through canvas the drawing's
- * size (at least 1000 px on its long side) with the drawing on it as
- * layers. Throws when the text is not SVG.
+ * size (at least 1000 px on its long side, at most a canvas's: `fitted`
+ * says when) with the drawing on it as layers. Throws when the text is
+ * not SVG.
  */
 export async function openSvg(svg: {
   name: string;
@@ -144,7 +132,8 @@ export async function openSvg(svg: {
 }): Promise<SvgOpened> {
   const drawing = readSvg(svg.text);
   const name = baseName(svg.name);
-  const photo = await openClearPhoto(canvasSize(drawing), name);
+  const canvas = svgCanvas(drawing);
+  const photo = await openClearPhoto(canvas, name);
   const assets = svgAssets(picturesIn(drawing), svg.from);
   const made = usePhotoStore.getState().edit(photo.id, (now) =>
     importSvgLayers(now, drawing, {
@@ -157,7 +146,26 @@ export async function openSvg(svg: {
     photoId: photo.id,
     layerIds: made?.layerIds ?? [],
     skipped: drawing.skipped,
+    fitted: canvas.fitted,
   };
+}
+
+/** Tells the person a drawing opened smaller than its own size (`fitted`), and why. */
+export function announceFitted(name: string, fitted: Size | null | undefined) {
+  if (!fitted) return;
+  toast.add({
+    type: 'info',
+    title: translate('{name} opened smaller', { name: shortenMiddle(name) }),
+    description: translate(
+      'It is {width} × {height} px, and a canvas holds {most} px a side for now. Its vectors are all there, scaled to fit.',
+      {
+        width: Math.round(fitted.width),
+        height: Math.round(fitted.height),
+        most: MAX_CANVAS,
+      },
+    ),
+    timeout: 8000,
+  });
 }
 
 /** Tells the person what of a file did not come in. */
@@ -185,6 +193,7 @@ export async function openSvgFiles(files: File[]): Promise<string[]> {
       });
       ids.push(opened.photoId);
       announceSkipped(file.name, opened.skipped);
+      announceFitted(file.name, opened.fitted);
     } catch {
       toast.add({
         type: 'error',

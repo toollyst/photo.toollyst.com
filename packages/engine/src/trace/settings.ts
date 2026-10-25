@@ -14,8 +14,8 @@
 export const TRACE_PRESETS = ['logo', 'sketch', 'photo'] as const;
 export type TracePreset = (typeof TRACE_PRESETS)[number];
 
+/** The fewest colors a colored trace has; it has no most (Illustrator's full tone has hundreds of thousands). */
 export const MIN_TRACE_COLORS = 2;
-export const MAX_TRACE_COLORS = 32;
 
 /** What a trace is asked for: a preset, and how many colors at most (not for `sketch`). */
 export type TraceSettings = { preset: TracePreset; colors?: number };
@@ -26,13 +26,6 @@ export const TRACE_COLORS: Record<TracePreset, number | null> = {
   sketch: null,
   photo: 16,
 };
-
-/**
- * The long side, in pixels, of the copy that is traced: enough for the
- * shapes, few enough points that the layers stay light and a trace takes
- * about a second.
- */
-export const TRACE_SIDE = 1200;
 
 /** VTracer's options (its `Options`), as far as a trace uses them. */
 export type VtracerOptions = {
@@ -49,12 +42,7 @@ export type VtracerOptions = {
 };
 
 const colorsOf = (settings: TraceSettings, fallback: number) =>
-  Math.round(
-    Math.min(
-      MAX_TRACE_COLORS,
-      Math.max(MIN_TRACE_COLORS, settings.colors ?? fallback),
-    ),
-  );
+  Math.round(Math.max(MIN_TRACE_COLORS, settings.colors ?? fallback));
 
 /**
  * VTracer's options for a trace. Every preset cuts the picture into shapes

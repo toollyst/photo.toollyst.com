@@ -66,6 +66,8 @@ type Run = {
 type Pending = {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
+  /** What the worker says it is doing meanwhile (`progress`). */
+  progress?: (message: string) => void;
 };
 
 let worker: Worker | null = null;
@@ -291,6 +293,10 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     connectFilePorts();
     return;
   }
+  if (data.type === 'progress') {
+    pending.get(data.id)?.progress?.(data.message);
+    return;
+  }
   if (data.type === 'reply') {
     const request = pending.get(data.id);
     if (!request) return;
@@ -345,10 +351,15 @@ function post(request: WorkerRequest, transfer: Transferable[] = []) {
 function ask<T>(
   request: (id: number) => WorkerRequest,
   transfer: Transferable[] = [],
+  progress?: (message: string) => void,
 ): Promise<T> {
   const id = nextId++;
   return new Promise<T>((resolve, reject) => {
-    pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
+    pending.set(id, {
+      resolve: resolve as (value: unknown) => void,
+      reject,
+      progress,
+    });
     post(request(id), transfer);
   });
 }
@@ -717,11 +728,21 @@ export const renderEngine = {
 
   /**
    * Traces a picture (what shows, or a layer alone) into vector shapes,
-   * after the run in progress: the SVG file's text, in pixels of a copy at
-   * most TRACE_SIDE long. VTracer loads from the CDN the first time.
+   * after the run in progress: the SVG file's text, in the picture's own
+   * pixels. VTracer loads from the CDN the first time. `status` hears what
+   * it is doing meanwhile (English: the editor translates).
    */
-  trace: (photoId: string, job: TraceJob, settings: TraceSettings) =>
-    ask<string>((id) => ({ type: 'trace', id, photoId, job, settings })),
+  trace: (
+    photoId: string,
+    job: TraceJob,
+    settings: TraceSettings,
+    status?: (message: string) => void,
+  ) =>
+    ask<string>(
+      (id) => ({ type: 'trace', id, photoId, job, settings }),
+      [],
+      status,
+    ),
 
   /** Ends a run's wait to settle, so it computes at full size now. */
   flush(photoId: string) {

@@ -4,6 +4,7 @@ import {
   COLORIZE_SIDE,
   type ColorizeSettings,
   colorizeInput,
+  colorizeIsSlow,
   colorizePixels,
   colorizesNothing,
 } from '../../src/filters/colorize';
@@ -156,5 +157,13 @@ describe('colorizePixels', () => {
       256,
     );
     expect(sharp[0] - sharp[1]).toBeGreaterThan(smooth[0] - smooth[1] + 10);
+  });
+});
+
+describe('many focal points', () => {
+  it('says when they take a while: every point weighs on every cell', () => {
+    const point = { x: 0.5, y: 0.5, color: '#ff0000', spread: 50 };
+    expect(colorizeIsSlow([point, point])).toBe(false);
+    expect(colorizeIsSlow(Array.from({ length: 500 }, () => point))).toBe(true);
   });
 });

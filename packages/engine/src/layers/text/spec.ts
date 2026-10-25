@@ -131,8 +131,9 @@ export const text = defineLayer({
       label: 'Text',
       default: 'Your text',
       multiline: true,
-      // A story that runs through threaded boxes, pages of it.
-      maxLength: 20000,
+      // A story that runs through threaded boxes, pages of it: no most
+      // (Illustrator has none); laying it out grows with its letters.
+      maxLength: Number.POSITIVE_INFINITY,
     }),
     font: prop.select({
       label: 'Font',

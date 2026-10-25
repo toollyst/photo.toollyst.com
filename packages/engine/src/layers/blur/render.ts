@@ -1,6 +1,7 @@
 import type { Iris } from '../../filters/aperture';
 import {
   depthBlurMask,
+  fieldIsSlow,
   fieldMask,
   irisMask,
   mixByMask,
@@ -171,6 +172,11 @@ export const renderBlur: LayerRenderer<typeof blur.props> = async (
     props.method === 'iris' ||
     props.method === 'field'
   ) {
+    if (
+      props.method === 'field' &&
+      fieldIsSlow(input.width, input.height, props.pins)
+    )
+      context.status('Blurring between the pins…');
     return withinRegion(input, blurGallery(input, props), props);
   }
   if (!props.method || props.method === 'gaussian') {

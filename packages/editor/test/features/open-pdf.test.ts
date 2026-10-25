@@ -44,6 +44,7 @@ vi.mock('../../src/features/open-photo/model/open-svg', () => ({
     return { photoId: name, skipped: [] };
   },
   announceSkipped: () => {},
+  announceFitted: () => {},
 }));
 
 vi.mock('@photo/ui/components/toast', () => ({
