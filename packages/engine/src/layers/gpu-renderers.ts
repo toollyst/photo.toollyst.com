@@ -131,7 +131,8 @@ export const NOT_ON_GPU_YET = {
   board: "is the pipeline's own work: its layers, drawn on a clear picture",
 } as const;
 
-type GpuKind = Exclude<LayerKind, keyof typeof NOT_ON_GPU_YET>;
+/** The kinds the GPU engine computes with a renderer of their own. */
+export type GpuKind = Exclude<LayerKind, keyof typeof NOT_ON_GPU_YET>;
 
 const byKind: {
   [K in GpuKind]: GpuRenderer<(typeof layerSpecs)[K]['props']>;

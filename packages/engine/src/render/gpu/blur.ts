@@ -219,6 +219,18 @@ export function boxMeanPicture(
 }
 
 /**
+ * How far a Gaussian of `sigma` pixels (`blurPicture`, `boxBlurPicture`)
+ * reads round each pixel: its three boxes' radii together, 0 below 0.3.
+ */
+export const gaussianReach = (sigma: number): number =>
+  sigma < 0.3
+    ? 0
+    : boxSizesFor(sigma).reduce(
+        (sum, size) => sum + Math.ceil(Math.max(0, (size - 1) / 2)),
+        0,
+      );
+
+/**
  * `picture`'s values blurred like a Gaussian with `sigma` pixels, every
  * channel as it is (`boxBlur` on floats): planes of numbers, a mask, a
  * difference. Below 0.3 the picture itself.
