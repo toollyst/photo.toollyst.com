@@ -42,7 +42,7 @@ import { translate } from '../../../shared/i18n';
 import { fileMetadata } from '../../../shared/lib/file-metadata';
 import type { ImageAsset } from '../../../shared/lib/image';
 import { photoSources } from '../../../shared/platform';
-import { forgetUnusedRefs } from './refs';
+import { forgetUnusedRefs, photoRefs } from './refs';
 import { clearWorkSaving, setWorkSaving, useWorkSaving } from './save-state';
 
 /*
@@ -401,7 +401,15 @@ async function flush() {
  */
 export function startWorkSync(): () => void {
   const stop = usePhotoStore.subscribe((state, prev) => {
-    if (!worksKept()) return;
+    if (!worksKept()) {
+      // No work names what a photo closed held: let it go (RT-176), read
+      // now, before closing forgets where its photo and assets came from.
+      const gone = Object.values(prev.photos).filter(
+        (photo) => !state.photos[photo.id],
+      );
+      if (gone.length) void forgetUnusedRefs(gone.flatMap(photoRefs));
+      return;
+    }
     let changed = false;
     for (const photo of Object.values(state.photos)) {
       const before = prev.photos[photo.id];
