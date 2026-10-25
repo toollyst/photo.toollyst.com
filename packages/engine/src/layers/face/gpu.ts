@@ -1,4 +1,4 @@
-import { fieldRemappedPicture } from '../../render/gpu/field-remap';
+import { fieldRemappedPicture } from '../../render/gpu/field';
 import { closePicture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { smoothedSkinPicture } from '../../render/gpu/skin';

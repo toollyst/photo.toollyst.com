@@ -32,6 +32,7 @@ import {
 
 import { MCP_PORT, startAgents } from './agents';
 import { CHANNELS } from './channels';
+import { startClosing } from './closing';
 import { CSP } from './csp';
 import { HIDDEN } from './hidden';
 import { handle, listen, trustAddresses } from './ipc';
@@ -248,6 +249,8 @@ function handleBridge() {
 }
 
 let main: BrowserWindow | null = null;
+/** Asks the window before it closes or the app quits (RT-170). */
+let closing: ReturnType<typeof startClosing> | null = null;
 
 function createWindow() {
   main = new BrowserWindow({
@@ -267,6 +270,7 @@ function createWindow() {
     },
   });
   if (!HIDDEN) main.once('ready-to-show', () => main?.show());
+  closing?.watch(main);
   main.on('closed', () => {
     main = null;
   });
@@ -510,6 +514,7 @@ if (!app.requestSingleInstanceLock()) {
     denyPermissions();
     serveBuild();
     handleBridge();
+    closing = startClosing(() => main);
     const chooseFiles = () => void openFiles.choose();
     buildMenu(chooseFiles);
     // The person bound the menu's keys again (Settings › Keys).

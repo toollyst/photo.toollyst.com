@@ -35,6 +35,7 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import {
+  changeKeptCollections,
   loadCollections,
   loadKeywordList,
   loadPeople,
@@ -44,7 +45,6 @@ import {
   readWorkDocument,
   readWorkRecordOf,
   readWorkThumb,
-  saveCollections,
   useWorksStore,
   type Work,
   worksKept,
@@ -259,19 +259,19 @@ export async function photoMetadata(id: string): Promise<{
 /** The collections, as kept. */
 export const photoCollections = (): Promise<Collection[]> => loadCollections();
 
-/** Keeps the collections as given (doc's collection edits make them). */
-export const keepCollections = (collections: Collection[]) =>
-  saveCollections(collections);
+/**
+ * Changes the collections from what was kept last, in their turn (doc's
+ * collection edits make the change; null: nothing to change). The list
+ * kept, or null.
+ */
+export const changePhotoCollections = (
+  change: (collections: Collection[]) => Collection[] | null,
+) => changeKeptCollections(change);
 
 /** Changes the collections; false when the change had nothing to change. */
-async function changeCollections(
+const changeCollections = async (
   change: (collections: Collection[]) => Collection[] | null,
-): Promise<boolean> {
-  const next = change(await loadCollections());
-  if (!next) return false;
-  await saveCollections(next);
-  return true;
-}
+): Promise<boolean> => (await changeKeptCollections(change)) !== null;
 
 /**
  * Makes a collection: of these photos, or smart (its photos are whichever
@@ -281,9 +281,13 @@ export async function createCollection(
   name: string,
   what: { works: readonly string[] } | { smart: PhotoFilter },
 ): Promise<string> {
-  const made = addCollection(await loadCollections(), name, what);
-  await saveCollections(made.collections);
-  return made.id;
+  let id = '';
+  await changeKeptCollections((collections) => {
+    const made = addCollection(collections, name, what);
+    id = made.id;
+    return made.collections;
+  });
+  return id;
 }
 
 export const renameCollection = (id: string, name: string) =>

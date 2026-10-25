@@ -21,8 +21,14 @@ vi.mock('../../src/entities/photo/lib/create-photo', () => ({
   discardPhoto: () => {},
 }));
 
-const { usePhotoStore, projectFile, unpackProject, addAsset, openProject } =
-  await import('../../src/entities/photo');
+const {
+  usePhotoStore,
+  projectFile,
+  unpackProject,
+  addAsset,
+  assetBlob,
+  openProject,
+} = await import('../../src/entities/photo');
 
 function blank(id: string) {
   return {
@@ -136,5 +142,37 @@ describe('a project whose layers read other photos (RT-72)', () => {
     }));
     const made = await projectFile('alone');
     expect(made.missing).toEqual([getTool('layer:image')?.name]);
+  });
+});
+
+describe('a project whose asset ids the window already holds (RT-168)', () => {
+  async function projectNaming(id: string, bytes: string) {
+    store().addPhotos([blank(`made-${bytes}`)]);
+    addAsset(new Blob([bytes], { type: 'image/png' }), id);
+    addBitmap(`made-${bytes}`, id);
+    const { blob } = await projectFile(`made-${bytes}`);
+    store().removePhoto(`made-${bytes}`);
+    return blob;
+  }
+
+  const openedAsset = (photoId: string) =>
+    String(store().photos[photoId]?.steps[0]?.values.asset);
+
+  it('keeps the window’s pixels and opens the project’s under an id of its own', async () => {
+    const blob = await projectNaming('shared-id', 'theirs');
+    // An open photo's pixels under the same id.
+    addAsset(new Blob(['mine'], { type: 'image/png' }), 'shared-id');
+    const opened = await openProject(blob);
+    expect(await assetBlob('shared-id')?.text()).toBe('mine');
+    const own = openedAsset(opened);
+    expect(own).not.toBe('shared-id');
+    expect(await assetBlob(own)?.text()).toBe('theirs');
+  });
+
+  it('reads the same pixels under their id when the window has them', async () => {
+    const blob = await projectNaming('same-id', 'same');
+    const opened = await openProject(blob);
+    expect(openedAsset(opened)).toBe('same-id');
+    expect(await assetBlob('same-id')?.text()).toBe('same');
   });
 });

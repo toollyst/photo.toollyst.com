@@ -287,19 +287,29 @@ export type Library = {
     file: FileMetadata | null;
   } | null>;
   collections(context: ToolContext): Promise<Collection[]>;
-  /** Keeps the collections as given. */
-  saveCollections(
+  /**
+   * Changes the collections from what was kept last, one change at a
+   * time: `change` returns the list to keep (null: nothing). The list
+   * kept, or null.
+   */
+  changeCollections(
     context: ToolContext,
-    collections: Collection[],
-  ): Promise<void>;
+    change: (collections: Collection[]) => Collection[] | null,
+  ): Promise<Collection[] | null>;
   /** The stacks of photos (works), as kept. */
   stacks(context: ToolContext): Promise<PhotoStack[]>;
-  /** Keeps the stacks as given. */
-  saveStacks(context: ToolContext, stacks: PhotoStack[]): Promise<void>;
+  /** Changes the stacks as `changeCollections` does the collections. */
+  changeStacks(
+    context: ToolContext,
+    change: (stacks: PhotoStack[]) => PhotoStack[] | null,
+  ): Promise<PhotoStack[] | null>;
   /** The faces found in the photos and who they are, as kept. */
   peopleIndex(context: ToolContext): Promise<PeopleIndex>;
-  /** Keeps the people as given. */
-  savePeopleIndex(context: ToolContext, people: PeopleIndex): Promise<void>;
+  /** Changes the people as `changeCollections` does the collections. */
+  changePeopleIndex(
+    context: ToolContext,
+    change: (people: PeopleIndex) => PeopleIndex | null,
+  ): Promise<PeopleIndex | null>;
   /**
    * Looks for faces with the models on the device in photos (`ids`, all
    * with null) not looked at yet, or again, and keeps them: the photos

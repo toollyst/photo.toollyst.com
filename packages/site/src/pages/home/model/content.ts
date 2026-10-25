@@ -105,7 +105,7 @@ export const homeFaq = (t: Translate): [question: string, answer: string][] => [
   [
     t('What does the AI see when I connect it?'),
     t(
-      'Only what you allow and what it asks for: the open photos’ names, layers and settings, and a picture of a photo when it asks to look. That picture goes to the AI and its provider. Nothing else leaves your computer.',
+      'Only what it asks for, when it asks: what is said about your photos (their names, layers and settings, camera details and where they were taken), and a picture of a photo when it asks to see it or for its file, up to the whole file. That goes to the AI and its provider. Nothing else leaves your computer.',
     ),
   ],
   [

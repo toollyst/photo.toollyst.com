@@ -1,7 +1,7 @@
 // The window's bridge to the app (window.photoDesktop, a DesktopBridge):
 // every call is one IPC message on a named channel. The window gets no Node
 // and no Electron.
-import type { AgentSessions, AppCommand } from '@photo/platform';
+import type { AgentSessions, AppCommand, Closing } from '@photo/platform';
 import type { DesktopBridge, OpenedFile } from '@photo/platform-desktop';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
@@ -33,6 +33,20 @@ if (process.platform === 'darwin') {
     else if (event.button === 4) command('forward');
   });
 }
+
+// The app asks before its window closes or it quits: the editor answers
+// (it writes what waits, and asks the person when something would be
+// lost). Heard at once, so the app knows the window is alive; until the
+// editor answers anything, the window just goes.
+let closingAsker: ((closing: Closing) => Promise<boolean>) | null = null;
+ipcRenderer.on(CHANNELS.closing.ask, (_, id: number, closing: Closing) => {
+  ipcRenderer.send(CHANNELS.closing.heard, id);
+  const asker = closingAsker;
+  void (asker ? asker(closing) : Promise.resolve(true)).then(
+    (close) => ipcRenderer.send(CHANNELS.closing.answer, id, close),
+    () => ipcRenderer.send(CHANNELS.closing.answer, id, true),
+  );
+});
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -79,6 +93,12 @@ const bridge: DesktopBridge = {
     };
   },
   setMenuKeys: (keys) => ipcRenderer.send(CHANNELS.menuKeys, keys),
+  onClosing(asker) {
+    closingAsker = asker;
+    return () => {
+      if (closingAsker === asker) closingAsker = null;
+    };
+  },
   captureWindow: (longestSide) =>
     ipcRenderer.invoke(CHANNELS.captureWindow, longestSide),
   onOpenFiles(listener) {

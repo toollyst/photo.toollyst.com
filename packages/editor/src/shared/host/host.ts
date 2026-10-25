@@ -66,7 +66,8 @@ export type Host = {
    * Whether closing the window asks first when that would lose something
    * (the browser's own "Leave site?"). Yes when not given: the web. The
    * desktop app says no: a window's beforeunload that asks keeps it from
-   * closing without a word.
+   * closing without a word, so the app asks the editor itself (the
+   * platform's `closing`).
    */
   asksBeforeClosing?: boolean;
   /**

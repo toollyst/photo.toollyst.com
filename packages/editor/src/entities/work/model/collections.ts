@@ -5,10 +5,12 @@ import { translate } from '../../../shared/i18n';
 
 import { readWorkCollections, writeWorkCollections } from '../lib/repository';
 import { tellSetAside } from './set-aside';
+import { keptChange } from './turns';
 
 /**
  * The collections of works, as kept on this device: null until read.
- * Changed only through `saveCollections`, so the list and the file agree.
+ * Changed only through `changeKeptCollections`, so the list and the file
+ * agree.
  */
 export const useCollectionsStore = create<{
   collections: Collection[] | null;
@@ -26,7 +28,14 @@ export async function loadCollections(): Promise<Collection[]> {
 }
 
 /** Keeps the collections as they now are. */
-export async function saveCollections(collections: Collection[]) {
+async function saveCollections(collections: Collection[]) {
   useCollectionsStore.setState({ collections });
   await writeWorkCollections(collections);
 }
+
+/** Changes the collections in their turn, from what was kept last (`keptChange`). */
+export const changeKeptCollections = keptChange(
+  'collections',
+  loadCollections,
+  saveCollections,
+);

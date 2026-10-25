@@ -69,6 +69,7 @@ import {
   GEOMETRY_GIVEN,
   GEOMETRY_PICTURES,
 } from './bench-exact-geometry';
+import { SVG_PICTURES } from './bench-exact-svg';
 import { parityBake, parityEncode } from './bench-files';
 import { parityInk } from './bench-ink';
 import { exactMerges, parityMerge } from './bench-merge';
@@ -1000,6 +1001,7 @@ async function exactLayers(
       }
       const pictures = {
         ...EXACT_PICTURES,
+        ...SVG_PICTURES,
         ...GEOMETRY_PICTURES,
         ...RAW_PICTURES,
         ...DRAWING_PICTURES,

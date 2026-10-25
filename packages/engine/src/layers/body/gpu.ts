@@ -1,4 +1,4 @@
-import { fieldRemappedPicture } from '../../render/gpu/field-remap';
+import { fieldRemappedPicture } from '../../render/gpu/field';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { bodyField } from './field';
 import type { body } from './spec';

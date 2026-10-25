@@ -20,6 +20,8 @@ struct Values {
   lines: u32,
   horizontal: u32,
   piece: u32,
+  // 1: past the line's ends is nothing (an SVG blur), not its end held.
+  clear: u32,
 }
 @group(0) @binding(0) var input: texture_2d<f32>;
 @group(0) @binding(1) var output: texture_storage_2d<rgba32float, write>;
@@ -61,6 +63,12 @@ fn float_of(a: Exact) -> vec4f {
   return select(size, -size, negative);
 }
 
+// The value at k along a line: past its ends the end held, or nothing.
+fn value_at(line: u32, k: i32, last: i32) -> vec4f {
+  if (values.clear == 1u && (k < 0 || k > last)) { return vec4f(0.0); }
+  return textureLoad(input, at(line, u32(clamp(k, 0, last))), 0);
+}
+
 // One thread a piece of a line: the sum over the window at the piece's
 // start, then slid along it.
 @compute @workgroup_size(${WORKGROUP})
@@ -74,15 +82,13 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let scale = 1.0 / f32(r * 2 + 1);
   var sum = Exact(vec4i(0), vec4u(0u));
   for (var k = i32(start) - r; k <= i32(start) + r; k++) {
-    sum = plus(sum, exact_of(textureLoad(input, at(line, u32(clamp(k, 0, last))), 0)));
+    sum = plus(sum, exact_of(value_at(line, k, last)));
   }
   for (var i = i32(start); i < i32(end); i++) {
     textureStore(output, at(line, u32(i)), float_of(sum) * scale);
-    let add = u32(min(i + r + 1, last));
-    let drop = u32(max(i - r, 0));
     sum = minus(
-      plus(sum, exact_of(textureLoad(input, at(line, add), 0))),
-      exact_of(textureLoad(input, at(line, drop), 0)),
+      plus(sum, exact_of(value_at(line, i + r + 1, last))),
+      exact_of(value_at(line, i - r, last)),
     );
   }
 }
@@ -134,6 +140,7 @@ function boxPass(
   radius: number,
   horizontal: boolean,
   uniforms: GPUBuffer[],
+  clear = false,
 ) {
   const length = horizontal ? input.width : input.height;
   const lines = horizontal ? input.height : input.width;
@@ -153,7 +160,7 @@ function boxPass(
       lines,
       horizontal ? 1 : 0,
       piece,
-      0,
+      clear ? 1 : 0,
       0,
       0,
     ]),
@@ -202,6 +209,46 @@ function boxPasses(
   for (const uniform of uniforms) uniform.destroy();
   closePicture(device, across);
   return out;
+}
+
+/**
+ * `picture`'s values blurred like a Gaussian of `sx` pixels across and
+ * `sy` down, each as three box blurs (`boxSizesFor`; an axis below 0.3 is
+ * left), all across first, then down; past the picture's edges is
+ * nothing, so its edge fades as an SVG filter's blur does
+ * (`filters/svg-filter.ts`'s `gaussian`). Every channel as it is; a new
+ * picture, or `picture` itself when neither axis blurs.
+ */
+export function clearEdgeBlurPicture(
+  device: GPUDevice,
+  picture: Picture,
+  sx: number,
+  sy: number,
+): Picture {
+  const radii = (sigma: number) =>
+    sigma < 0.3
+      ? []
+      : boxSizesFor(sigma).map((size) => Math.max(0, (size - 1) / 2));
+  const passes = [
+    ...radii(sx).map((radius) => ({ radius, horizontal: true })),
+    ...radii(sy).map((radius) => ({ radius, horizontal: false })),
+  ];
+  if (!passes.length) return picture;
+  const { width, height } = picture;
+  const pictures = [newPicture(device, width, height)];
+  if (passes.length > 1) pictures.push(newPicture(device, width, height));
+  const encoder = device.createCommandEncoder({ label: 'clear-edged blur' });
+  const uniforms: GPUBuffer[] = [];
+  let from = picture;
+  passes.forEach(({ radius, horizontal }, i) => {
+    const to = pictures[i % pictures.length];
+    boxPass(device, encoder, from, to, radius, horizontal, uniforms, true);
+    from = to;
+  });
+  device.queue.submit([encoder.finish()]);
+  for (const uniform of uniforms) uniform.destroy();
+  for (const each of pictures) if (each !== from) closePicture(device, each);
+  return from;
 }
 
 /**

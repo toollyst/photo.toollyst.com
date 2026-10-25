@@ -5,11 +5,12 @@ import { translate } from '../../../shared/i18n';
 
 import { readWorkPeople, writeWorkPeople } from '../lib/repository';
 import { tellSetAside } from './set-aside';
+import { keptChange } from './turns';
 
 /**
  * The faces found in the photos and who they are, as kept on this device:
- * null until read. Changed only through `savePeople`, so the index and the
- * file agree.
+ * null until read. Changed only through `changeKeptPeople`, so the index
+ * and the file agree.
  */
 export const usePeopleStore = create<{ people: PeopleIndex | null }>()(() => ({
   people: null,
@@ -27,7 +28,10 @@ export async function loadPeople(): Promise<PeopleIndex> {
 }
 
 /** Keeps the index as it now is. */
-export async function savePeople(people: PeopleIndex) {
+async function savePeople(people: PeopleIndex) {
   usePeopleStore.setState({ people });
   await writeWorkPeople(people);
 }
+
+/** Changes the people in their turn, from what was kept last (`keptChange`). */
+export const changeKeptPeople = keptChange('people', loadPeople, savePeople);

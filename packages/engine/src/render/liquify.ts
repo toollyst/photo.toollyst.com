@@ -289,18 +289,18 @@ export function liquifyField(
 type KeptField = Pick<LiquifyField, 'dx' | 'dy' | 'touched'>;
 
 /**
- * Where a field reaches on a `width` × `height` picture: the field's cells
- * per pixel (`kx`, `ky`) and the pixels the strokes may have moved
- * (`left`–`right`, `top`–`bottom`, inclusive). What the GPU's field pass
- * (`gpu/field-remap.ts`) is given.
+ * The pixels of a `width` × `height` picture a field's strokes may have
+ * moved (`left`–`right`, `top`–`bottom`, inclusive).
  */
-export function fieldReach(field: LiquifyField, width: number, height: number) {
+export function fieldBounds(
+  field: Pick<LiquifyField, 'width' | 'height' | 'touched'>,
+  width: number,
+  height: number,
+) {
   const kx = field.width / width;
   const ky = field.height / height;
   const [l, t, r, b] = field.touched;
   return {
-    kx,
-    ky,
     left: Math.max(0, Math.floor(l / kx) - 1),
     right: Math.min(width - 1, Math.ceil((r + 1) / kx) + 1),
     top: Math.max(0, Math.floor(t / ky) - 1),
@@ -309,15 +309,16 @@ export function fieldReach(field: LiquifyField, width: number, height: number) {
 }
 
 /**
- * How a `width` × `height` picture reads through a field: where it reaches
- * (`fieldReach`), and where one of its pixels reads the picture (pixels,
- * centers at whole numbers, held within it), or null where it doesn't move.
+ * How a `width` × `height` picture reads through a field: the pixels the
+ * strokes may have moved (`left`–`right`, `top`–`bottom`, inclusive), and
+ * where one of them reads the picture (pixels, centers at whole numbers,
+ * held within it), or null where it doesn't move.
  */
 function fieldReader(field: LiquifyField, width: number, height: number) {
-  const reach = fieldReach(field, width, height);
-  const { kx, ky } = reach;
+  const kx = field.width / width;
+  const ky = field.height / height;
   return {
-    ...reach,
+    ...fieldBounds(field, width, height),
     at(x: number, y: number): [number, number] | null {
       const fx = (x + 0.5) * kx;
       const fy = (y + 0.5) * ky;
