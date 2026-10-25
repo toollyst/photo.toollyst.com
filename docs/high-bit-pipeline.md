@@ -150,7 +150,7 @@
   - 파일 워커(`packages/engine/src/file-worker`)는 코어 수 − 2개(1–8, `fileWorkerCount`). 처음 쓸 때 창이 띄우고 모델 워커와 같은 길로 포트를 하나씩 넘김(창의 `render/worker-pool.ts`의 `WorkerPool`, 렌더 워커의 `render/given-ports.ts`의 `GivenPorts`; 모델 워커도 이제 이 둘을 씀).
   - 그림은 타일 한 줄(256 행)씩 띠로 나눠 워커마다 돌아가며 맡김. 워커가 예측과 Deflate(읽기는 풀기와 예측 되돌리기)를 하고, 렌더 워커는 띠의 float를 넘기기만 하고(transfer, 복사 없음, 캔버스에서 띠마다 `getImageData`) 돌아온 타일로 파일을 묶음(`render/files.ts`의 `writePixelFile`·`readPixelFile`). 렌더 워커 쪽은 Deflate를 부르지 않음(시험).
   - 같은 입력이면 한 스레드의 `writeFloatTiff`와 바이트까지 같음(시험: RGBA와 마스크). 워커가 죽으면 물은 것이 실패하고 다음에 다시 띄움.
-  - 잰 값(2026-10-24, Node 24 `worker_threads`에서 엔진의 같은 `serveFiles`, 스레드 8개, 부하 평균 65–100의 10코어 M1 Pro라 벽시계는 흔들림; `FILE_SPEED=1`로 `packages/engine/test/render/files-speed.test.ts`). CPU는 프로세스 전체, "렌더 스레드"는 넘기고 묶는 쪽이 쓴 CPU:
+  - 잰 값(2026-10-24, Node 24 `worker_threads`에서 엔진의 같은 `serveFiles`, 스레드 8개, 부하 평균 65–100의 10코어 M1 Pro라 벽시계는 흔들림; `FILE_SPEED=1 pnpm --filter @photo/engine exec vitest run test/render/files-speed.test.ts`로 바로 돌림: turbo는 이름을 적지 않은 환경 변수를 넘기지 않아 `pnpm test`로는 늘 건너뜀). CPU는 프로세스 전체, "렌더 스레드"는 넘기고 묶는 쪽이 쓴 CPU:
 
     | 24 MP | 날 float | 파일 | 쓰기 CPU(한 스레드 → 풀) | 쓰기 벽시계 | 읽기 CPU | 읽기 벽시계 | 풀일 때 렌더 스레드(쓰기·읽기) |
     | --- | --- | --- | --- | --- | --- | --- | --- |
