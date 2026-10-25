@@ -89,12 +89,13 @@ for (const [codec, name, mimeType] of [
 test('a 12-bit AVIF keeps a step finer than a byte’s until the 8-bit engine rounds it (P2)', async ({
   page,
 }) => {
-  // sRGB, 12 bits: 2047 and 2048 of 4095 round to the same byte.
+  // sRGB, 12 bits: 2050 and 2052 of 4095 (127.66 and 127.78 of 255) round
+  // to the same byte.
   const asked = await standInHeifDecoders(page, {
     width: 2,
     height: 1,
     bits: 12,
-    values: [2047, 2047, 2047, 4095, 2048, 2048, 2048, 4095],
+    values: [2050, 2050, 2050, 4095, 2052, 2052, 2052, 4095],
   });
   await start(page);
   await openImage(page, {
