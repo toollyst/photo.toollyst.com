@@ -142,3 +142,20 @@ describe('merging', () => {
     expect(at(stackPixels(shots, 'mean'), 30, 36)[0]).toBeCloseTo(0.42);
   });
 });
+
+describe('merging the GPU engine’s floats', () => {
+  it('keeps light past white the shots hold, and rings no further', () => {
+    const shoot = (gain: number) =>
+      rgb((x, y) => {
+        const v = (0.4 + 0.3 * Math.sin(x / 4) * Math.cos(y / 5)) * gain;
+        return [v, v, v];
+      });
+    const focused = focusStack([shoot(2), shoot(2.5)]);
+    let most = 0;
+    for (const v of focused.data) most = Math.max(most, v);
+    expect(most).toBeGreaterThan(1.5);
+    expect(most).toBeLessThanOrEqual(0.7 * 2.5 + 1e-6);
+    const fused = exposureFusion([shoot(1), shoot(3)]);
+    for (const v of fused.data) expect(v).toBeLessThanOrEqual(0.7 * 3 + 1e-6);
+  });
+});
