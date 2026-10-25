@@ -3,13 +3,15 @@ import { describe, expect, it } from 'vitest';
 import {
   blendTile,
   halve,
+  levelSink,
   pixelSink,
   runTiles,
   type TileModel,
   tileStarts,
   tilesOf,
+  withAlpha,
 } from '../../src/core/tiles';
-import type { Pixels } from '../../src/retouch/pixels';
+import type { LevelPixels, Pixels } from '../../src/retouch/pixels';
 
 /** A picture of noise, the same every run. */
 function noise(width: number, height: number, alpha = () => 255): Pixels {
@@ -286,5 +288,129 @@ describe('a model of a fixed size, the same size out', () => {
       0, 30, 0,
     ]);
     expect(same(sink.pixels, picture)).toBe(true);
+  });
+});
+
+describe('tiles kept unrounded (the GPU engine)', () => {
+  /** A model that darkens its tile to `k` of it: drawn values between levels. */
+  const darker =
+    (k: number): TileModel =>
+    async (planes) =>
+      planes.map((v) => v * k);
+
+  it('lays what the model drew as it drew it, blended across the overlaps', async () => {
+    const picture = noise(300, 140);
+    const sink = levelSink(300, 140);
+    await runTiles(
+      picture,
+      { tile: 64, overlap: 16, scale: 1, factor: 1, fixed: true },
+      darker(0.9),
+      sink,
+    );
+    // Every tile drew the same at a pixel, so the overlaps blend nothing
+    // in: each pixel is its own color times 0.9, not rounded.
+    let most = 0;
+    for (let i = 0; i < picture.data.length; i++) {
+      const expected = i % 4 === 3 ? 255 : picture.data[i] * 0.9;
+      most = Math.max(most, Math.abs(sink.pixels.data[i] - expected));
+    }
+    expect(most).toBeLessThan(1e-3);
+  });
+
+  it('is within the bytes’ rounding of them: half a level a tile and a blend', async () => {
+    const picture = noise(200, 90);
+    const bytes = pixelSink(200, 90);
+    const levels = levelSink(200, 90);
+    // A model that draws a tile a little differently along its sides.
+    const plan = { tile: 48, overlap: 16, scale: 1, factor: 1, fixed: true };
+    const edgy: TileModel = async (planes, width, height) => {
+      const count = width * height;
+      return planes.map((v, i) => {
+        const x = (i % count) % width;
+        return v * (x < 8 ? 0.83 : 0.91);
+      });
+    };
+    await runTiles(picture, plan, edgy, bytes);
+    await runTiles(picture, plan, edgy, levels);
+    let most = 0;
+    let between = 0;
+    for (let i = 0; i < picture.data.length; i++) {
+      const apart = Math.abs(bytes.pixels.data[i] - levels.pixels.data[i]);
+      most = Math.max(most, apart);
+      if (levels.pixels.data[i] % 1 !== 0) between++;
+    }
+    // Where four tiles meet, the bytes round each of them and each of the
+    // three blends: up to 2 levels, past one here (docs/high-bit-pipeline.md
+    // §7, denoise).
+    expect(most).toBeLessThanOrEqual(2);
+    expect(most).toBeGreaterThan(1);
+    expect(between).toBeGreaterThan(0);
+  });
+
+  it('clips what the model draws past 0–1, as bytes do', async () => {
+    const picture = noise(20, 20);
+    const sink = levelSink(20, 20);
+    await runTiles(
+      picture,
+      { tile: 32, overlap: 8, scale: 1, factor: 1, fixed: true },
+      async (planes) => planes.map((v) => v * 3 - 1),
+      sink,
+    );
+    const values = [...sink.pixels.data];
+    expect(Math.min(...values)).toBe(0);
+    expect(Math.max(...values)).toBe(255);
+  });
+
+  it('halves a ×4 model for ×2 without rounding, and gives no alpha of its own', async () => {
+    const picture = noise(70, 50, () => 128);
+    const sink = levelSink(140, 100);
+    await runTiles(
+      picture,
+      { tile: 32, overlap: 8, scale: 4, factor: 2 },
+      standIn(4),
+      sink,
+    );
+    const at = (x: number, y: number, c: number) =>
+      sink.pixels.data[(y * 140 + x) * 4 + c];
+    // Nearest ×4 halved is nearest ×2: each pixel its own level.
+    expect(at(13, 9, 1)).toBe(picture.data[(4 * 70 + 6) * 4 + 1]);
+    expect(at(13, 9, 3)).toBe(255);
+  });
+
+  it('takes the picture’s transparency over the whole result as the bytes take it per tile', async () => {
+    const picture = noise(64, 16);
+    for (let i = 0; i < 64 * 16; i++) {
+      picture.data[i * 4 + 3] = i % 64 < 32 ? 0 : 255;
+    }
+    const plan = { tile: 32, overlap: 8, scale: 2, factor: 2 };
+    const bytes = pixelSink(128, 32);
+    const levels = levelSink(128, 32);
+    await runTiles(picture, plan, standIn(2), bytes);
+    await runTiles(picture, plan, standIn(2), levels);
+    const whole: LevelPixels = withAlpha(
+      levels.pixels,
+      picture,
+      { x: 0, y: 0 },
+      2,
+    );
+    for (let i = 3; i < whole.data.length; i += 4) {
+      expect(Math.abs(whole.data[i] - bytes.pixels.data[i])).toBeLessThan(0.51);
+    }
+  });
+
+  it('blends and halves levels without rounding', () => {
+    const tile: LevelPixels = {
+      width: 2,
+      height: 2,
+      data: new Float32Array(16).fill(101),
+    };
+    const under: LevelPixels = {
+      width: 2,
+      height: 2,
+      data: new Float32Array(16).fill(0),
+    };
+    const blended = blendTile(tile, under, 2, 0);
+    expect(blended.data[0]).toBeCloseTo(101 * 0.25, 5);
+    expect(halve(blended).data[0]).toBeCloseTo(101 * 0.5, 5);
   });
 });

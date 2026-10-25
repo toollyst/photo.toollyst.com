@@ -5,8 +5,10 @@ import type { VectorMark } from '../../src/layers/vector';
 import { PdfPathWriter } from '../../src/pdf/path-writer';
 import { PdfVectors, pdfRgb, pdfWrites } from '../../src/pdf/vectors';
 import {
+  pageUnit,
   pdfImage,
   pdfText,
+  photoPageScale,
   rgbaPlanes,
   writeCmykPdf,
   writePdf,
@@ -732,5 +734,59 @@ describe('pdf file', () => {
     const { text } = await objects(blob);
     expect(text).toContain('/Filter /DCTDecode');
     expect(text).toContain('/Count 1');
+  });
+
+  it('keeps a page past 200 inches its true size, in a larger unit', async () => {
+    // A 300-inch banner: 21,600 points, past the 14,400 a point-unit page holds.
+    const blob = writePdf([
+      {
+        image: {
+          jpeg: new Uint8Array([255, 216, 255, 217]),
+          width: 1,
+          height: 1,
+        },
+        place: {
+          pageWidth: 21600,
+          pageHeight: 7200,
+          x: 0,
+          y: 0,
+          width: 21600,
+          height: 7200,
+        },
+      },
+    ]);
+    await expectWellFormed(blob);
+    const { text } = await objects(blob);
+    expect(text.startsWith('%PDF-1.6')).toBe(true);
+    expect(pageUnit(21600, 7200)).toBe(1.5);
+    // 14,400 units of 1.5 points: 21,600 points, 300 inches.
+    expect(text).toContain('/MediaBox [0 0 14400 4800] /UserUnit 1.5');
+    expect(text).toContain('q 14400 0 0 4800 0 0 cm /Im Do Q');
+    // Within 200 inches, the default unit and the old version.
+    expect(pageUnit(14400, 100)).toBe(1);
+  });
+
+  it('writes a vector page of a huge picture at its size; PDF/X stays within reach and is smaller', async () => {
+    // 30,000 px at 72 ppi: 30,000 points (was cut to 14,400).
+    expect(photoPageScale(30000, 10000, 72)).toBe(1);
+    expect(photoPageScale(30000, 10000, 72, true)).toBeCloseTo(14400 / 30000);
+    const big = { width: 30000, height: 10000 };
+    const vectors = new PdfVectors(undefined, 72);
+    const shape = vectors.part(one(drawn('shape', {})), big);
+    const blob = vectors.page(big, [shape]);
+    await expectWellFormed(blob);
+    const { text } = await objects(blob);
+    const unit = pageUnit(30000, 10000);
+    expect(text).toContain(
+      `/MediaBox [0 0 ${Number((30000 / unit).toFixed(2))} ${Number((10000 / unit).toFixed(2))}] /UserUnit ${unit}`,
+    );
+    const press = new PdfVectors(
+      pdfxFor({}, 'Banner', Date.UTC(2026, 9, 20)),
+      72,
+    );
+    const pressed = press.page(big, [press.part(one(drawn('shape', {})), big)]);
+    const { text: pdfx } = await objects(pressed);
+    expect(pdfx).not.toContain('/UserUnit');
+    expect(pdfx).toContain('/MediaBox [0 0 14400 4800]');
   });
 });

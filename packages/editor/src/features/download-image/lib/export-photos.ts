@@ -5,9 +5,10 @@ import {
   type ExportSettings,
   exportColorSpace,
   exportExtension,
+  exportedBoards,
   exportedInfo,
   exportFileName,
-  exportSize,
+  exportSizing,
   exportSteps,
   type NameFacts,
   screenRuns,
@@ -16,8 +17,10 @@ import {
 import {
   decodeTiff,
   encodeTiff,
+  MAX_CANVAS,
   RGB_SPACES,
   type RgbSpaceId,
+  type Size,
   withDensity,
   withIcc,
   writeIcc,
@@ -30,6 +33,7 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import { loadKeywordList, readWorkRecordOf } from '../../../entities/work';
+import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
@@ -57,6 +61,12 @@ export type ExportedPhotoFile = {
   width: number;
   height: number;
   bytes: number;
+  /**
+   * Set when the file isn't quite as asked, saying how, in English: smaller
+   * than asked (larger than a canvas makes yet), or what the size limit
+   * did (shrank it, lowered its quality, or couldn't be met).
+   */
+  note?: string;
 };
 
 /** Today, as the person's calendar has it: YYYY-MM-DD. */
@@ -117,6 +127,10 @@ export type ExportEntry = ZipEntry & {
   width: number;
   height: number;
   facts: NameFacts;
+  /** The size the settings asked for, when a canvas made it smaller. */
+  asked?: Size;
+  /** What the file layer said of it: a size limit that shrank it. */
+  note?: string;
 };
 
 /** One photo's files, made with the settings; `index` is its place in the export. */
@@ -176,23 +190,16 @@ async function filesOf(
   }
   const own = outputSettingsOf(photo);
   const files: ExportEntry[] = [];
-  for (const { settings: each, suffix, scale } of screenRuns(settings)) {
-    const size = exportSize(each, output);
+  for (const { settings: each, suffix } of screenRuns(settings)) {
+    // Past a canvas's largest, as large as one makes, and said.
+    const { size, asked } = exportSizing(each, output);
     runs += 1;
     const steps = exportSteps(each, output, { own, pictureAspect: aspect });
-    // Each artboard on its own, its box scaled with the picture.
+    // Each artboard on its own, its box scaled as the picture came out.
     if (screens && boards) {
       steps.push({
         toolId: ARTBOARDS_TOOL,
-        values: {
-          boards: boards.map((board) => ({
-            ...board,
-            x: Math.round(board.x * scale),
-            y: Math.round(board.y * scale),
-            width: Math.max(1, Math.round(board.width * scale)),
-            height: Math.max(1, Math.round(board.height * scale)),
-          })),
-        },
+        values: { boards: exportedBoards(boards, output, size) },
       });
     }
     const made = await renderStepsFiles(`export:${runs}`, output.blob, steps);
@@ -220,10 +227,57 @@ async function filesOf(
         width,
         height,
         facts: facts(width, height),
+        ...(asked ? { asked } : {}),
+        ...(file.note ? { note: file.note } : {}),
       });
     }
   }
   return files;
+}
+
+/** How a file of an export isn't quite as asked, in English for the agent; undefined when it is. */
+function noteOf(entry: ExportEntry): string | undefined {
+  const said = [
+    entry.asked
+      ? `Asked ${entry.asked.width} × ${entry.asked.height} px: made ${entry.width} × ${entry.height} px, as large as a canvas makes yet (${MAX_CANVAS} px a side).`
+      : '',
+    entry.note ?? '',
+  ].filter(Boolean);
+  return said.length ? said.join(' ') : undefined;
+}
+
+/**
+ * What the person is told of an export's files that aren't quite as asked
+ * (larger than a canvas makes, or what the size limit did); undefined
+ * when every file is.
+ */
+function exportedWords(
+  entries: readonly Pick<ExportEntry, 'asked' | 'note'>[],
+): string | undefined {
+  const large = entries.filter((entry) => entry.asked).length;
+  // The file layer's own words (English, as the render worker writes them), once each.
+  const notes = [
+    ...new Set(entries.flatMap((entry) => (entry.note ? [entry.note] : []))),
+  ];
+  const said = [
+    large === 1
+      ? translate(
+          'A file is as large as {device} makes one for now, {most} px a side: smaller than asked.',
+          { device: translate(deviceTitle()), most: MAX_CANVAS },
+        )
+      : large > 1
+        ? translate(
+            '{count} files are as large as {device} makes one for now, {most} px a side: smaller than asked.',
+            {
+              count: large,
+              device: translate(deviceTitle()),
+              most: MAX_CANVAS,
+            },
+          )
+        : '',
+    ...notes,
+  ].filter(Boolean);
+  return said.length ? said.join(' ') : undefined;
 }
 
 /**
@@ -250,23 +304,35 @@ export async function exportEntries(
 export async function exportPhotos(
   photoIds: readonly string[],
   settings: ExportSettings,
-): Promise<{ blob: Blob; name: string; files: ExportedPhotoFile[] }> {
+): Promise<{
+  blob: Blob;
+  name: string;
+  files: ExportedPhotoFile[];
+  /** What the person is told when files aren't quite as asked. */
+  said?: string;
+}> {
   if (!photoIds.length) throw new Error('No photos to export.');
   const entries = await exportEntries(photoIds, settings);
-  const files = entries.map(({ photoId, name, width, height, blob }) => ({
-    photoId,
-    name,
-    width,
-    height,
-    bytes: blob.size,
-  }));
+  const words = exportedWords(entries);
+  const files = entries.map((entry): ExportedPhotoFile => {
+    const note = noteOf(entry);
+    return {
+      photoId: entry.photoId,
+      name: entry.name,
+      width: entry.width,
+      height: entry.height,
+      bytes: entry.blob.size,
+      ...(note ? { note } : {}),
+    };
+  });
+  const said = words ? { said: words } : {};
   if (entries.length === 1) {
-    return { blob: entries[0].blob, name: entries[0].name, files };
+    return { blob: entries[0].blob, name: entries[0].name, files, ...said };
   }
   const blob = await createZip(
     entries.map(({ name, blob }) => ({ name, blob })),
   );
-  return { blob, name: 'photos.zip', files };
+  return { blob, name: 'photos.zip', files, ...said };
 }
 
 /**
@@ -293,12 +359,14 @@ export async function downloadPhotos(
     saver().save(blob, name);
     rememberExportSettings(settings);
     toast.update(progress, {
-      type: 'success',
+      type: exported.said ? 'info' : 'success',
       title:
         files.length === 1
           ? translate('1 file exported')
           : translate('{count} files exported', { count: files.length }),
-      timeout: 4000,
+      // A file not quite as asked is never a surprise.
+      ...(exported.said ? { description: exported.said } : {}),
+      timeout: exported.said ? 8000 : 4000,
     });
     return exported;
   } catch {

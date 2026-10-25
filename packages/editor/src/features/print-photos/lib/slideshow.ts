@@ -15,7 +15,12 @@ import { renderSteps } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { decodeAudio, encodeAudio, mixAudio } from '../../../shared/lib/audio';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
-import { encodeVideo, type VideoPlan } from '../../../shared/lib/video';
+import { type Smaller, videoSmaller } from '../../../shared/lib/smaller';
+import {
+  encodeVideo,
+  type VideoPlan,
+  videoSizeFor,
+} from '../../../shared/lib/video';
 import { saver } from '../../../shared/platform';
 import { blankPage, printPhoto } from './photo-facts';
 
@@ -46,13 +51,17 @@ async function drawSlide(slide: Slide, index: number, quality: number) {
   ]);
 }
 
-/** The slides played into an MP4: each frame the slide at its moment, or two mixed. */
+/**
+ * The slides played into an MP4 `size` big: each frame the slide at its
+ * moment, or two mixed.
+ */
 function slidesVideo(
   slides: readonly ImageBitmap[],
   settings: SlideshowSettings,
+  size: { width: number; height: number },
   audio?: VideoPlan['audio'],
 ): Promise<Blob> {
-  const { width, height } = settings.size;
+  const { width, height } = size;
   const { fps } = settings;
   return encodeVideo({
     width,
@@ -111,7 +120,14 @@ export async function slideshowPhotos(
   photoIds: readonly string[],
   given: Partial<SlideshowSettings> | SlideshowSettings,
   music?: Blob,
-): Promise<{ blob: Blob; name: string; slides: number; seconds: number }> {
+): Promise<{
+  blob: Blob;
+  name: string;
+  slides: number;
+  seconds: number;
+  /** Set when the device's encoder made the video smaller than the slides. */
+  smaller?: Smaller;
+}> {
   if (!photoIds.length) throw new Error('No photos for a slideshow.');
   const asked = normalizeSlideshowSettings(given);
   // A video's music, read first: Fit to Music sets the slides' length.
@@ -170,8 +186,24 @@ export async function slideshowPhotos(
       sound && settings.musicVolume > 0
         ? await musicTrack(sound, seconds, settings.musicVolume)
         : undefined;
-    const blob = await slidesVideo(bitmaps, settings, audio);
-    return { blob, name: `${name}.mp4`, slides: slides.length, seconds };
+    // As large as this device's encoder makes a video, said when smaller.
+    const size = await videoSizeFor(
+      settings.size,
+      settings.fps,
+      settings.quality,
+    );
+    const blob = await slidesVideo(bitmaps, settings, size, audio);
+    const smaller =
+      size.width < settings.size.width || size.height < settings.size.height
+        ? { smaller: videoSmaller(settings.size, size) }
+        : {};
+    return {
+      blob,
+      name: `${name}.mp4`,
+      slides: slides.length,
+      seconds,
+      ...smaller,
+    };
   } finally {
     for (const bitmap of bitmaps) bitmap.close();
   }
@@ -197,9 +229,10 @@ export async function downloadSlideshow(
     );
     saver().save(made.blob, made.name);
     toast.update(progress, {
-      type: 'success',
+      type: made.smaller ? 'info' : 'success',
       title: translate('Slideshow saved'),
-      timeout: 4000,
+      ...(made.smaller ? { description: made.smaller.said } : {}),
+      timeout: made.smaller ? 8000 : 4000,
     });
     return made;
   } catch {

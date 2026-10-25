@@ -105,7 +105,7 @@ export function importOptions({
 
 /** What an import says back: the new works, and what was left out. */
 export const importedOut = (done: {
-  imported: { workId: string; name: string }[];
+  imported: { workId: string; name: string; openedSmaller?: string }[];
   duplicates: string[];
   failed: string[];
 }) => ({
@@ -128,7 +128,6 @@ export function recentTools(deps: RecentWorks & Library): Tool[] {
           name: z
             .string()
             .min(1)
-            .max(80)
             .nullable()
             .describe('Only works whose name has these words; null for all.'),
           filter: FilterInput.nullable()
@@ -146,7 +145,6 @@ export function recentTools(deps: RecentWorks & Library): Tool[] {
             .number()
             .int()
             .min(1)
-            .max(50)
             .nullable()
             .describe('At most this many, newest first; null for 20.'),
         })
@@ -219,7 +217,6 @@ export function recentTools(deps: RecentWorks & Library): Tool[] {
                 name: z
                   .string()
                   .min(1)
-                  .max(120)
                   .describe('Its file name, e.g. "IMG_0412.jpg".'),
                 mimeType: z
                   .enum(PHOTO_TYPES)
@@ -231,7 +228,6 @@ export function recentTools(deps: RecentWorks & Library): Tool[] {
               }),
             )
             .min(1)
-            .max(20)
             .describe('The photos.'),
           ...ImportWith,
         })
@@ -276,7 +272,12 @@ export function recentTools(deps: RecentWorks & Library): Tool[] {
         const opened = await deps.openRecent(context, workId);
         return jsonResult(
           'photoId' in opened
-            ? { photoId: opened.photoId }
+            ? {
+                photoId: opened.photoId,
+                ...(opened.openedSmaller
+                  ? { openedSmaller: opened.openedSmaller }
+                  : {}),
+              }
             : { photoId: null, waiting: opened.waiting },
         );
       },

@@ -99,7 +99,6 @@ export const FilterInput = z
       .describe('Any of these color labels; none: no label.'),
     keywords: z
       .array(Keyword)
-      .max(20)
       .optional()
       .describe('Has every one (its own or its file’s).'),
     edited: z
@@ -108,19 +107,16 @@ export const FilterInput = z
       .describe('Has layers (true), or nothing done yet (false).'),
     people: z
       .array(z.string().min(1).max(80))
-      .max(20)
       .optional()
       .describe('Has every one of these people (People view names).'),
     text: z
       .string()
       .min(1)
-      .max(MAX_TEXT)
       .optional()
       .describe('Words in its name, title, caption or keywords.'),
     camera: z
       .string()
       .min(1)
-      .max(MAX_TEXT)
       .optional()
       .describe('Words in its camera or lens.'),
     editedFrom: Day.optional(),
@@ -218,8 +214,7 @@ const Ids = z
       .min(1)
       .describe('A photo: its photoId (list_photos) or workId (list_recent).'),
   )
-  .min(1)
-  .max(500);
+  .min(1);
 
 const Text = (what: string, max: number) =>
   z
@@ -410,7 +405,7 @@ export function libraryTools(
       scope: 'read',
       readOnly: true,
       input: z
-        .object({ ids: Ids.max(50).describe('The photos.') })
+        .object({ ids: Ids.describe('The photos.') })
         .describe('Which photos.'),
       run: async ({ ids }, context) => {
         const photos: JsonObject[] = [];
@@ -479,7 +474,6 @@ export function libraryTools(
             .describe('create, rename: its name.'),
           workIds: z
             .array(z.string().min(1))
-            .max(500)
             .nullable()
             .describe(
               'create, add, take_out: the photos (workIds or photoIds).',

@@ -232,7 +232,6 @@ export function createRunProvider(
         code: z
           .string()
           .min(1)
-          .max(50_000)
           .nullable()
           .describe('The function body; null lists the methods.'),
         say: z.string().optional().describe('One sentence to the person.'),

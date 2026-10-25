@@ -8,6 +8,7 @@ import { toast } from '@photo/ui/components/toast';
 
 import { translate } from '../../../shared/i18n';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
+import type { Smaller } from '../../../shared/lib/smaller';
 import { saver } from '../../../shared/platform';
 import { printPhoto } from './photo-facts';
 import { pagesFile } from './print';
@@ -26,7 +27,7 @@ import { pagesFile } from './print';
 export async function bookPhotos(
   photoIds: readonly string[],
   given: Partial<BookSettings> | BookSettings,
-): Promise<{ blob: Blob; name: string; pages: number }> {
+): Promise<{ blob: Blob; name: string; pages: number; smaller?: Smaller }> {
   if (!photoIds.length) throw new Error('No photos for a book.');
   const settings = normalizeBookSettings(given);
   const photos: PrintPhoto[] = [];
@@ -55,9 +56,10 @@ export async function downloadBook(
     );
     saver().save(made.blob, made.name);
     toast.update(progress, {
-      type: 'success',
+      type: made.smaller ? 'info' : 'success',
       title: translate('Book saved: {count} pages', { count: made.pages }),
-      timeout: 4000,
+      ...(made.smaller ? { description: made.smaller.said } : {}),
+      timeout: made.smaller ? 8000 : 4000,
     });
     return made;
   } catch {

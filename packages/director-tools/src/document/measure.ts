@@ -35,7 +35,7 @@ export function measureTools(deps: Editing): Tool[] {
         photoId: PhotoId,
         action: z.enum(['add', 'remove', 'clear', 'group', 'change']),
         group: z.string().nullable(),
-        points: z.array(Point).max(1000).nullable(),
+        points: z.array(Point).nullable(),
         number: z.number().int().min(1).nullable(),
         name: z.string().max(80).nullable(),
         color: z.string().nullable(),

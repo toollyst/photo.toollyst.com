@@ -403,7 +403,6 @@ export const ParagraphStyleInput = {
   spaceAfter: z.number().min(0).max(1000).optional().describe('%.'),
   tabStops: z
     .string()
-    .max(400)
     .optional()
     .describe(
       'Tab stops, % of the layer’s size from where lines start: "300 left; 600 decimal on ,; 900 right leader .". Past the last, every 300.',
@@ -1473,7 +1472,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
                   .describe('As select_area makes them (get_photo shows).'),
               }),
             )
-            .max(40)
             .describe('In order.'),
           feather: z
             .number()
@@ -1488,7 +1486,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
                 .object({ kind: z.string().describe('What change.') })
                 .passthrough(),
             )
-            .max(20)
             .optional()
             .describe(
               'Changes of the shapes together, in order: expand, contract, border, smooth ({ amount } %), grow, similar ({ tolerance }), refine ({ radius %, smooth, contrast, shift }).',

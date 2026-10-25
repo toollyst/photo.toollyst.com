@@ -86,6 +86,16 @@ test('hovering Home’s cards and ways in moves nothing', async ({ page }) => {
   await page.addStyleTag({
     content: '.site-wall-row { animation-play-state: paused !important; }',
   });
+  // The page's scroll-driven fades run on the scroll, not the clock, so they
+  // never finish and settle would wait them out on every hover; turned off.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations())
+      if (!(animation.timeline instanceof DocumentTimeline)) {
+        const target = (animation.effect as KeyframeEffect | null)?.target;
+        if (target instanceof HTMLElement)
+          target.style.setProperty('animation', 'none', 'important');
+      }
+  });
   await settle(page);
   const { problems } = await hoverEach(
     page,

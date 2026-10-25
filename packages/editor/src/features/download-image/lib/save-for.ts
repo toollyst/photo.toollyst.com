@@ -5,7 +5,8 @@ import {
   isStepOn,
   type LayerRun,
   type Photo,
-  renderSteps,
+  type RenderedFile,
+  renderStepsFiles,
 } from '../../../entities/photo';
 import { msg } from '../../../shared/i18n';
 
@@ -90,7 +91,7 @@ function stepsFor(
   ];
 }
 
-const made = new WeakMap<Blob, Map<string, Promise<Blob>>>();
+const made = new WeakMap<Blob, Map<string, Promise<RenderedFile>>>();
 let runs = 0;
 
 /**
@@ -98,14 +99,27 @@ let runs = 0;
  * in `type` when asked (an export's JPEG, PNG or WebP), else as its steps
  * chose. Full size in its own format is the output itself.
  */
-export function fileFor(
+export const fileFor = (
   photo: Photo,
   output: Blob,
   saveFor: SaveFor,
   type?: ImageFormat,
-): Promise<Blob> {
+): Promise<Blob> =>
+  madeFileFor(photo, output, saveFor, type).then(({ blob }) => blob);
+
+/**
+ * The file `fileFor` makes, with what its file layer said of it (`note`:
+ * a size limit that shrank the picture or wasn't reached). The output
+ * itself, when that is the file, has no note here: its photo's result has.
+ */
+export function madeFileFor(
+  photo: Photo,
+  output: Blob,
+  saveFor: SaveFor,
+  type?: ImageFormat,
+): Promise<{ blob: Blob; note?: string }> {
   if (saveFor === 'original' && (!type || output.type === type)) {
-    return Promise.resolve(output);
+    return Promise.resolve({ blob: output });
   }
   const steps = stepsFor(
     saveFor === 'original' ? null : TARGETS[saveFor],
@@ -121,7 +135,9 @@ export function fileFor(
   let file = files.get(key);
   if (!file) {
     runs += 1;
-    file = renderSteps(`save-for:${runs}`, output, steps);
+    file = renderStepsFiles(`save-for:${runs}`, output, steps).then(
+      ([first]) => first,
+    );
     files.set(key, file);
     file.catch(() => files.delete(key));
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Pixels } from '../../src/retouch/pixels';
+import type { LevelPixels, Pixels } from '../../src/retouch/pixels';
 import { type SkinArea, smoothSkin } from '../../src/retouch/skin';
 import { picture } from './helpers';
 
@@ -120,5 +120,71 @@ describe('smoothSkin', () => {
     expect(
       Math.abs(left - blotchOf(full, 6) / blotchOf(skin(400, false), 6)),
     ).toBeLessThan(0.1);
+  });
+});
+
+describe('smoothSkin on levels (the GPU engine)', () => {
+  /** The skin as unrounded levels, a third of a level off each byte. */
+  const levelsOf = (pixels: Pixels): LevelPixels => ({
+    width: pixels.width,
+    height: pixels.height,
+    data: Float32Array.from(pixels.data, (v, i) =>
+      i % 4 === 3 ? v : v + 1 / 3,
+    ),
+  });
+
+  it('smooths as on bytes, unrounded', () => {
+    const bytes = skin(200);
+    const levels = levelsOf(bytes);
+    smoothSkin(bytes, disc(200), { smooth: 1, texture: 0.5 });
+    smoothSkin(levels, disc(200), { smooth: 1, texture: 0.5 });
+    let most = 0;
+    let unrounded = 0;
+    for (let i = 0; i < bytes.data.length; i++) {
+      most = Math.max(most, Math.abs(levels.data[i] - bytes.data[i]));
+      if (Math.abs(levels.data[i] - Math.round(levels.data[i])) > 0.01) {
+        unrounded++;
+      }
+    }
+    // A third of a level in, half a level of rounding on bytes.
+    expect(most).toBeLessThan(1);
+    expect(unrounded).toBeGreaterThan(0);
+  });
+
+  it('keeps light past white', () => {
+    const levels = levelsOf(skin(200));
+    for (let i = 0; i < levels.data.length; i += 4) levels.data[i] += 200;
+    smoothSkin(levels, disc(200), { smooth: 1, texture: 1 });
+    let most = 0;
+    for (let i = 0; i < levels.data.length; i += 4) {
+      most = Math.max(most, levels.data[i]);
+    }
+    expect(most).toBeGreaterThan(255);
+  });
+
+  it('smooths a box cut out as it does in the whole picture', () => {
+    const whole = levelsOf(skin(200));
+    const area = disc(120);
+    const box = { x: 40, y: 50, width: 120, height: 120 };
+    const cut: LevelPixels = {
+      width: box.width,
+      height: box.height,
+      data: new Float32Array(box.width * box.height * 4),
+    };
+    for (let y = 0; y < box.height; y++) {
+      const from = ((y + box.y) * whole.width + box.x) * 4;
+      cut.data.set(
+        whole.data.subarray(from, from + box.width * 4),
+        y * box.width * 4,
+      );
+    }
+    smoothSkin(whole, { ...area, box }, { smooth: 1, texture: 0.3 });
+    smoothSkin(cut, area, { smooth: 1, texture: 0.3 });
+    for (let y = 0; y < box.height; y++) {
+      const from = ((y + box.y) * whole.width + box.x) * 4;
+      expect([
+        ...cut.data.subarray(y * box.width * 4, (y + 1) * box.width * 4),
+      ]).toEqual([...whole.data.subarray(from, from + box.width * 4)]);
+    }
   });
 });

@@ -30,6 +30,8 @@ export type BookDeps = PhotoAccess & {
     data: string;
     bytes: number;
     pages: number;
+    /** Set when the file came out smaller than asked, and why. */
+    smaller?: string;
   }>;
 };
 
@@ -122,7 +124,6 @@ const Settings = z
           ...typeStyle,
         }),
       )
-      .max(240)
       .nullable()
       .describe('Words on pages (page text).'),
     backdrop: z
@@ -153,7 +154,6 @@ export const bookTools = (deps: BookDeps) => [
         photoIds: z
           .array(z.string())
           .min(1)
-          .max(500)
           .nullable()
           .describe('The open photos, in order; null: every open photo.'),
         settings: Settings.nullable(),
@@ -211,6 +211,7 @@ export const bookTools = (deps: BookDeps) => [
               mimeType: file.mimeType,
               bytes: file.bytes,
               pages: file.pages,
+              ...(file.smaller ? { smaller: file.smaller } : {}),
             }),
           },
         ],

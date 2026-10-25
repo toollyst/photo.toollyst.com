@@ -5,12 +5,13 @@ import {
   type PrintSettings,
   printPages,
 } from '@photo/doc';
-import { withDensity, writePdf } from '@photo/engine';
+import { MAX_CANVAS, withDensity, writePdf } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import { renderSteps } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
+import { printSmaller, type Smaller } from '../../../shared/lib/smaller';
 import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { blankPage, printPhoto } from './photo-facts';
@@ -24,15 +25,25 @@ import { blankPage, printPhoto } from './photo-facts';
 
 let runs = 0;
 
+/** What a print says when its pages are at a lower resolution than asked (`askedPpi`). */
+function lowered(pages: readonly PrintPage[]): { smaller?: Smaller } {
+  const page = pages.find((each) => each.askedPpi);
+  if (!page?.askedPpi) return {};
+  const ppi = (page.width / page.points.width) * 72;
+  return { smaller: printSmaller(page.askedPpi, ppi, MAX_CANVAS) };
+}
+
 /**
  * Pages drawn (each the engine's layers on a blank page) and saved: one
- * PDF of them all the paper's size, or a JPEG a page (several in a ZIP).
+ * PDF of them all the paper's size, or a JPEG a page (several in a ZIP);
+ * `smaller` when they are at a lower resolution than asked.
  */
 export async function pagesFile(
   pages: readonly PrintPage[],
   format: 'pdf' | 'jpeg',
   name: string,
-): Promise<{ blob: Blob; name: string; pages: number }> {
+): Promise<{ blob: Blob; name: string; pages: number; smaller?: Smaller }> {
+  const said = lowered(pages);
   runs += 1;
   const made: Blob[] = [];
   for (const [index, page] of pages.entries()) {
@@ -59,7 +70,7 @@ export async function pagesFile(
         })),
       ),
     );
-    return { blob, name: `${name}.pdf`, pages: pages.length };
+    return { blob, name: `${name}.pdf`, pages: pages.length, ...said };
   }
   // Each JPEG says its paper's resolution, so it prints the page's size.
   const files = await Promise.all(
@@ -72,7 +83,7 @@ export async function pagesFile(
     }),
   );
   if (files.length === 1) {
-    return { blob: files[0], name: `${name}.jpg`, pages: 1 };
+    return { blob: files[0], name: `${name}.jpg`, pages: 1, ...said };
   }
   const blob = await createZip(
     files.map((page, index) => ({
@@ -80,7 +91,7 @@ export async function pagesFile(
       blob: page,
     })),
   );
-  return { blob, name: `${name}.zip`, pages: made.length };
+  return { blob, name: `${name}.zip`, pages: made.length, ...said };
 }
 
 /**
@@ -91,7 +102,7 @@ export async function pagesFile(
 export async function printPhotos(
   photoIds: readonly string[],
   given: Partial<PrintSettings> | PrintSettings,
-): Promise<{ blob: Blob; name: string; pages: number }> {
+): Promise<{ blob: Blob; name: string; pages: number; smaller?: Smaller }> {
   if (!photoIds.length) throw new Error('No photos to print.');
   const settings = normalizePrintSettings(given);
   const photos: PrintPhoto[] = [];
@@ -121,14 +132,15 @@ export async function downloadPrint(
     );
     saver().save(printed.blob, printed.name);
     toast.update(progress, {
-      type: 'success',
+      type: printed.smaller ? 'info' : 'success',
       title:
         printed.pages === 1
           ? translate('1 page printed to a file')
           : translate('{count} pages printed to a file', {
               count: printed.pages,
             }),
-      timeout: 4000,
+      ...(printed.smaller ? { description: printed.smaller.said } : {}),
+      timeout: printed.smaller ? 8000 : 4000,
     });
     return printed;
   } catch {

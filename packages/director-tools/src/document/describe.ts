@@ -256,6 +256,7 @@ export function describePhoto(
     ...head,
     width: photo.width,
     height: photo.height,
+    ...(photo.openedSmaller ? { openedSmaller: photo.openedSmaller } : {}),
     ...zone('canvas'),
     layers: stepRows(document, ...spans.layer).map((row) =>
       describeRow(document, row, values),

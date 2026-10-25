@@ -103,7 +103,6 @@ export function artboardTools(deps: Editing): Tool[] {
             ),
           art: z
             .array(z.string())
-            .max(200)
             .nullable()
             .describe(
               'fit: layer ids to fit round; null for what is drawn on the page.',
@@ -222,7 +221,15 @@ export function artboardTools(deps: Editing): Tool[] {
                     ...(anchor ? { anchor } : {}),
                     ...(color ? { color } : {}),
                   }),
-          (after) => pagesOf(after, frame),
+          (after, made) => ({
+            ...pagesOf(after, frame),
+            // Past a canvas's largest, said: never smaller in silence.
+            ...(made.result?.asked
+              ? {
+                  smaller: `Asked ${made.result.asked.width} × ${made.result.asked.height} px: the canvas is ${made.result.width} × ${made.result.height} px, as large as one is yet.`,
+                }
+              : {}),
+          }),
           {
             unchanged:
               'Nothing changed: the canvas already is that size, or holds every layer.',

@@ -50,7 +50,7 @@ import {
   tone,
 } from './pixels';
 import { paperSize, printCheck } from './print';
-import { blankCanvas, qualityOf } from './quality';
+import { blankCanvas, NO_QUALITY, qualityOf } from './quality';
 import { averageColor, histogramOf } from './sample';
 
 /** A small render to measure, and the size of the picture it stands for. */
@@ -158,8 +158,6 @@ function lightest(pixels: Pixels): JsonObject {
 const HISTOGRAM_SIDE = 1024;
 /** The long side spots are looked for at: a speck of a few pixels still shows. */
 const SPOTS_SIDE = 2048;
-/** The most color samplers at once, as in Photoshop. */
-const MOST_SAMPLERS = 10;
 
 const Unit = (what: string) =>
   z.number().min(0).max(1).describe(`${what}, 0–1.`);
@@ -271,6 +269,8 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           const item = byId.get(id);
           return item ? whatOf(item) : id;
         };
+        // Halos, seams and flattened parts past the largest of each, counted.
+        let moreAreas: Record<string, number> = {};
         const findings: JsonObject[] = layoutFindings(
           items.map(({ step, box, text }) => ({
             id: step.id,
@@ -345,9 +345,9 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
             ),
           );
           // A design on a blank canvas has no photo to keep.
-          const { halo, flattened, seam } = blankCanvas(was)
-            ? { halo: [], flattened: [], seam: [] }
-            : qualityOf(after, was);
+          const quality = blankCanvas(was) ? NO_QUALITY : qualityOf(after, was);
+          const { halo, flattened, seam } = quality;
+          moreAreas = quality.more;
           for (const { area, amount } of halo) {
             findings.push({ issue: 'halo', area: { ...area }, off: amount });
           }
@@ -369,6 +369,13 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           ...(photo.proposed ? { proposed: true } : {}),
           findings: worstFirst(findings).slice(0, MOST),
           ...(findings.length > MOST ? { more: findings.length - MOST } : {}),
+          ...(Object.values(moreAreas).some(Boolean)
+            ? {
+                moreAreas: Object.fromEntries(
+                  Object.entries(moreAreas).filter(([, n]) => n > 0),
+                ),
+              }
+            : {}),
           colors: palette(whole),
           tone: { ...tone(whole) },
           ...lightest(whole),
@@ -435,9 +442,8 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
         points: z
           .array(z.object({ x: Unit('Left'), y: Unit('Top') }))
           .min(1)
-          .max(MOST_SAMPLERS)
           .nullable()
-          .describe(`Up to ${MOST_SAMPLERS} points, 0–1 of the picture.`),
+          .describe('Points, 0–1 of the picture.'),
         size: z
           .number()
           .int()

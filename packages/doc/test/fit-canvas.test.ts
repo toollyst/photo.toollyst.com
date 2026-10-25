@@ -42,6 +42,23 @@ describe('revealAll', () => {
     expect(revealAll(done, { width: 1100, height: 600 })).toBeNull();
   });
 
+  it('says what every layer needed when that is past a canvas’s largest', () => {
+    // A 12,000 px picture with a shape reaching 12,000 px past its right.
+    const wide = { width: 12000, height: 6000 };
+    const { photo } = layered(EMPTY, 'layer:shape', {
+      values: {
+        shape: 'rect',
+        placement: { x: 0.5, y: 0.1, width: 1.5, height: 0.5, rotation: 0 },
+      },
+    });
+    const edit = revealAll(photo, wide);
+    expect(edit?.result).toEqual({
+      width: 16384,
+      height: 6000,
+      asked: { width: 24000, height: 6000 },
+    });
+  });
+
   it('does nothing when everything is on the canvas', () => {
     const { photo } = layered(EMPTY, 'layer:shape', {
       values: {

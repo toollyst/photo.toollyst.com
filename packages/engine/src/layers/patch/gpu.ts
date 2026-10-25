@@ -1,10 +1,8 @@
-import { drawnBoxOf } from '../../render/gpu/bounds';
-import { gpuMaskOf } from '../../render/gpu/mask';
+import { layerMaskOf, maskAlphaOf } from '../../render/gpu/mask';
 import {
   closePicture,
   floatsOf,
   type Picture,
-  pictureOfBitmap,
   pictureOfLevels,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
@@ -30,22 +28,6 @@ import type { patch } from './spec';
  * (`healPatch`, `inpaint`); each part painted through the area's alpha.
  */
 
-/** The mask's alpha (0–255, unrounded) over the whole picture. */
-async function areaOf(device: GPUDevice, mask: Picture) {
-  const { width, height } = mask;
-  const area = new Float32Array(width * height);
-  const box = await drawnBoxOf(device, mask);
-  if (!box) return area;
-  const floats = await floatsOf(device, mask, box);
-  for (let y = 0; y < box.height; y++) {
-    for (let x = 0; x < box.width; x++) {
-      area[(y + box.y) * width + x + box.x] =
-        floats[(y * box.width + x) * 4 + 3] * 255;
-    }
-  }
-  return area;
-}
-
 export const gpuPatch: GpuRenderer<typeof patch.props> = async (
   input,
   props,
@@ -53,25 +35,15 @@ export const gpuPatch: GpuRenderer<typeof patch.props> = async (
 ) => {
   const { width, height } = input;
   const retouch = new GpuRetouch(device, input, props.sample, under);
-  const assets: Picture[] = [];
-  const mask = await gpuMaskOf(
+  const mask = await layerMaskOf(
     device,
     props as unknown as MaskValues,
     input,
     status,
-    {
-      clip: async () => null,
-      asset: async (id) => {
-        const bitmap = asset ? await asset(id) : null;
-        const picture = bitmap && pictureOfBitmap(device, bitmap);
-        if (picture) assets.push(picture);
-        return picture;
-      },
-    },
+    asset,
   );
-  for (const picture of assets) closePicture(device, picture);
   if (!mask) return retouch.painted;
-  const area = await areaOf(device, mask);
+  const area = await maskAlphaOf(device, mask);
   closePicture(device, mask);
   const { landing, take, mover } = patchPlan(area, width, height, props);
   /** `part` painted into `box` through `alpha` (the box's part of an area). */

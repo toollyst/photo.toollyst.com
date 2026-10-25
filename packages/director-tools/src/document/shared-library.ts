@@ -58,7 +58,7 @@ export function sharedLibraryTools(deps: Editing & SharedLibrary): Tool[] {
       input: z.object({
         photoId: PhotoId,
         action: z.enum(['list', 'save', 'use', 'remove']),
-        ids: z.array(z.string()).max(500).nullable(),
+        ids: z.array(z.string()).nullable(),
         kinds: z.array(z.enum(LIBRARY_KINDS)).nullable(),
       }),
       run: async ({ photoId, action, ids, kinds }, context) => {

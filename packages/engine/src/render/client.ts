@@ -33,15 +33,18 @@ import type {
   WorkerMessage,
   WorkerRequest,
 } from './protocol';
+import { type TraceOptions, Tracer } from './tracer';
 import { fileWorkerCount, WorkerPool } from './worker-pool';
 
 /*
- * Main-thread side of the render worker, the model worker and the file
- * workers. Each starts on first use, so pages that never open a photo or
- * run a model don't pay for it. Models run in the model worker, apart from
- * both the window and the render worker, whose layers reach it over a port
- * of their own; the pixel files the render worker writes and reads are
- * deflated and inflated by the file workers, over a port to each.
+ * Main-thread side of the render worker, the model worker, the file
+ * workers and the trace worker. Each starts on first use, so pages that
+ * never open a photo or run a model don't pay for it. Models run in the
+ * model worker, apart from both the window and the render worker, whose
+ * layers reach it over a port of their own; the pixel files the render
+ * worker writes and reads are deflated and inflated by the file workers,
+ * over a port to each; Image Trace runs in the trace worker, which the
+ * window holds itself so it can end a trace that is stopped (`tracer.ts`).
  */
 
 export type RunHandlers = {
@@ -213,6 +216,15 @@ function connectFilePorts() {
   }
   worker?.postMessage({ type: 'file-ports', ports }, ports);
 }
+
+/** The trace worker: Image Trace's VTracer, on a thread of its own. */
+const tracer = new Tracer(
+  () =>
+    new Worker(new URL('../trace-worker/worker.ts', import.meta.url), {
+      type: 'module',
+      name: 'photo-trace',
+    }),
+);
 
 const MB = 1024 * 1024;
 
@@ -456,6 +468,14 @@ export const renderEngine = {
         files.postMessage({ type: 'hold', ms });
       }
     });
+  },
+
+  /**
+   * For tests: the next trace holds the trace worker's thread `ms` first,
+   * as a trace of minutes does. Resolves when it starts holding.
+   */
+  holdTrace(ms: number): Promise<void> {
+    return tracer.hold(ms);
   },
 
   /** The item's model was removed or updated: the workers let their copies go. */
@@ -727,21 +747,29 @@ export const renderEngine = {
     ask<PixelBytes>((id) => ({ type: 'decode-tiff', id, file })),
 
   /**
-   * Traces a picture (what shows, or a layer alone) into vector shapes,
-   * after the run in progress: the SVG file's text, in the picture's own
-   * pixels. VTracer loads from the CDN the first time. `status` hears what
-   * it is doing meanwhile (English: the editor translates).
+   * Traces a picture (what shows, or a layer alone) into vector shapes: the
+   * render worker draws it after the run in progress, the trace worker
+   * traces it (one trace at a time), and the answer is the SVG file's
+   * text, in the picture's own pixels. VTracer loads from the CDN the first
+   * time. `status` hears what it is doing meanwhile (English: the editor
+   * translates); `signal` stops it (`TraceStoppedError`), ending the trace
+   * worker if the trace is in it.
    */
   trace: (
     photoId: string,
     job: TraceJob,
     settings: TraceSettings,
-    status?: (message: string) => void,
+    options: TraceOptions = {},
   ) =>
-    ask<string>(
-      (id) => ({ type: 'trace', id, photoId, job, settings }),
-      [],
-      status,
+    tracer.trace(
+      () =>
+        ask<PixelBytes>(
+          (id) => ({ type: 'trace-picture', id, photoId, job }),
+          [],
+          options.status,
+        ),
+      settings,
+      options,
     ),
 
   /** Ends a run's wait to settle, so it computes at full size now. */

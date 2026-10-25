@@ -346,6 +346,19 @@ describe('canvas size', () => {
     });
   });
 
+  it('says what was asked when it is past a canvas’s largest', () => {
+    const edit = resizeCanvas(EMPTY, PHOTO, { width: 20000, height: 900 });
+    expect(edit?.result).toEqual({
+      width: 16384,
+      height: 900,
+      asked: { width: 20000, height: 900 },
+    });
+    expect(canvasSize(after(EMPTY, edit), PHOTO)).toEqual({
+      width: 16384,
+      height: 900,
+    });
+  });
+
   it('changes the same Canvas size again rather than adding one', () => {
     const once = after(
       EMPTY,

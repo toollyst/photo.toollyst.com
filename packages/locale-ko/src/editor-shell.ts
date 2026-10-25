@@ -78,6 +78,10 @@ export const editorShell: Messages = {
   'Tracing the image…': '이미지를 추적하는 중…',
   'Some of the trace did not come in': '추적한 것의 일부를 가져오지 못했습니다',
   'Nothing to trace': '추적할 그림이 없습니다',
+  'The trace was stopped': '추적을 멈췄습니다',
+  'Nothing was added.': '아무것도 더하지 않았습니다.',
+  'The image tracer stopped before it was done.':
+    '이미지 추적 도구가 끝나기 전에 멈췄습니다.',
   'Could not make shapes of the text': '글자를 모양으로 바꾸지 못했습니다',
   'Text that repeats across the photo, or whose box is mirrored or slanted, can’t become shapes.':
     '사진 전체에 반복하는 글자나 상자를 뒤집거나 기울인 글자는 모양으로 바꿀 수 없습니다.',

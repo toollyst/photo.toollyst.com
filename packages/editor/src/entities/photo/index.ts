@@ -13,11 +13,21 @@ export {
   type BakeOutcome,
   bakePhoto,
 } from './lib/bake';
-export { createPhoto, discardPhoto } from './lib/create-photo';
+export {
+  type CreatePhotoOptions,
+  createPhoto,
+  discardPhoto,
+} from './lib/create-photo';
 export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { layerFrame, pictureAspect } from './lib/frame';
 export { roomForFiles } from './lib/machine';
+export {
+  type OpenedSmaller,
+  openedSmallerNote,
+  openedSmallerOf,
+  tellOpenedSmaller,
+} from './lib/opened-smaller';
 export { photoNamed } from './lib/photo-named';
 export {
   areaPixels,

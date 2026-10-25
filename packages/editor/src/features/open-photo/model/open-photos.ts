@@ -10,21 +10,18 @@ import {
   addAsset,
   createPhoto,
   isProjectFile,
+  type OpenedSmaller,
   openProject,
   type Photo,
   PROJECT_EXTENSION,
   rememberProjectPlace,
   setPhotoOrigin,
+  tellOpenedSmaller,
   usePhotoStore,
 } from '../../../entities/photo';
-import { deviceTitle, hostWords } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
 import { isAudioFile } from '../../../shared/lib/audio';
-import {
-  extensionFor,
-  formatDimensions,
-  shortenMiddle,
-} from '../../../shared/lib/format';
+import { extensionFor, shortenMiddle } from '../../../shared/lib/format';
 import {
   isHeic,
   isRaw,
@@ -279,7 +276,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
         }, SLOW_OPEN_MS);
 
   const photos: Photo[] = [];
-  const scaled: Scaled[] = [];
+  const scaled: OpenedSmaller[] = [];
   for (const file of supported) {
     const name = file.name || `pasted-photo.${extensionFor(file.type)}`;
     const heicFile = isHeic(file);
@@ -311,7 +308,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   clearTimeout(slow);
   if (busy) toast.close(busy);
   usePhotoStore.getState().addPhotos(photos);
-  if (scaled.length) announceScaled(scaled);
+  tellOpenedSmaller(scaled);
   await openLuts(luts);
   await openSwatches(swatchFiles);
   await openAudioFiles(sounds);
@@ -339,46 +336,14 @@ export async function readPhotoFile(
       : isTiff(file)
         ? await tiffToPng(file)
         : { blob: file };
-  const { photo, original } = await createPhoto(converted.blob, name);
-  const from = converted.original ?? original;
-  return { photo, ...(from ? { original: from } : {}) };
-}
-
-type Scaled = { name: string; from: Size; to: Size };
-
-const dimensions = ({ width, height }: Size) => formatDimensions(width, height);
-
-/**
- * Photos larger than this browser can edit open at the largest size it can,
- * as photo apps do on phones. Said once, so the smaller download is expected.
- */
-function announceScaled(scaled: Scaled[]) {
-  const [first] = scaled;
-  toast.add({
-    type: 'info',
-    title:
-      scaled.length === 1
-        ? translate('Opened at a smaller size')
-        : translate('{count} photos opened at a smaller size', {
-            count: scaled.length,
-          }),
-    description:
-      scaled.length === 1
-        ? translate(
-            '{name} is {from}. {device} edits it at {to}, and saves it at that size.',
-            {
-              name: shortenMiddle(first.name),
-              from: dimensions(first.from),
-              device: translate(deviceTitle()),
-              to: dimensions(first.to),
-            },
-          )
-        : translate(
-            'They are larger than {device} can edit, so they are edited and saved at the largest size it can.',
-            { device: translate(hostWords().device) },
-          ),
-    timeout: 8000,
-  });
+  // Its callers tell the person, once for all the files they read.
+  const { photo, original } = await createPhoto(
+    converted.blob,
+    name,
+    undefined,
+    { quiet: true, original: converted.original },
+  );
+  return { photo, ...(original ? { original } : {}) };
 }
 
 /** Photo files (`isPhotoFile`) by their names. */

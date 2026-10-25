@@ -22,6 +22,8 @@ export {
   freeWhereItWas,
   groupSpan,
   layerFrame,
+  openedSmallerNote,
+  openedSmallerOf,
   openProject,
   type Photo,
   type PhotoResults,

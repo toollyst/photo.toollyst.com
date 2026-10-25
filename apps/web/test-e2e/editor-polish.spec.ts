@@ -108,10 +108,24 @@ test('RT-153: a long text grows its box to a cap, then scrolls inside', async ({
   await page.getByRole('menuitem', { name: 'All settings' }).click();
   const panel = page.getByRole('dialog', { name: 'Text' });
   const box = panel.getByRole('textbox', { name: 'Text', exact: true });
-  // A story of 5,000 lines, pasted at once.
-  await box.fill(
-    Array.from({ length: 5_000 }, (_, i) => `line ${i}`).join('\n'),
-  );
+  // A story of 5,000 lines, pasted at once: in one go, not line by line
+  // through the browser's editing (seconds that grow with the square).
+  const story = Array.from({ length: 5_000 }, (_, i) => `line ${i}`).join('\n');
+  const started = Date.now();
+  await box.evaluate((field, text) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', text);
+    (field as HTMLTextAreaElement).select();
+    field.dispatchEvent(
+      new ClipboardEvent('paste', {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }, story);
+  await expect(box).toHaveValue(story);
+  expect(Date.now() - started).toBeLessThan(5_000);
   const sizes = await box.evaluate((field) => ({
     height: field.getBoundingClientRect().height,
     inside: field.scrollHeight,

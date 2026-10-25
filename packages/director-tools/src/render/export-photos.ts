@@ -24,6 +24,11 @@ export type ExportedPhotoFile = {
   width: number;
   height: number;
   bytes: number;
+  /**
+   * Set when the file isn't quite as asked, and how: smaller (larger than
+   * a canvas makes yet), or what the size limit did.
+   */
+  note?: string;
 };
 
 export type ExportDeps = PhotoAccess & {
@@ -84,8 +89,8 @@ const Settings = z
     height: nullable(z.number().positive(), 'Box height'),
     long: nullable(z.number().positive(), 'Long edge'),
     short: nullable(z.number().positive(), 'Short edge'),
-    megapixels: nullable(z.number().positive().max(250), 'Megapixels'),
-    percent: nullable(z.number().min(1).max(400), 'Percent of full size'),
+    megapixels: nullable(z.number().positive(), 'Megapixels'),
+    percent: nullable(z.number().min(1), 'Percent of full size'),
     unit: nullable(
       z.enum(['px', 'in', 'cm', 'mm']),
       'Unit of the sizes, at ppi',
@@ -152,15 +157,13 @@ const Settings = z
     screens: z
       .union([
         z.enum(['ios', 'android', 'web']),
-        z
-          .array(
-            z.object({
-              scale: z.number().min(0.1).max(10).describe('Of full size.'),
-              suffix: z.string().max(40).describe('After the name: "@2x".'),
-              format: z.enum(['jpeg', 'png', 'webp', 'avif', 'tiff']),
-            }),
-          )
-          .max(10),
+        z.array(
+          z.object({
+            scale: z.number().min(0.1).max(10).describe('Of full size.'),
+            suffix: z.string().max(40).describe('After the name: "@2x".'),
+            format: z.enum(['jpeg', 'png', 'webp', 'avif', 'tiff']),
+          }),
+        ),
       ])
       .nullable()
       .optional()
@@ -276,7 +279,6 @@ export const exportTools = (deps: ExportDeps) => [
         photoIds: z
           .array(z.string())
           .min(1)
-          .max(200)
           .nullable()
           .describe('The open photos, in order; null: every open photo.'),
         preset: z.string().nullable().describe('A preset’s name, or null.'),

@@ -343,7 +343,6 @@ export function changeTools(
           name: z
             .string()
             .min(1)
-            .max(80)
             .describe('A name for the layer, as the person will read it.'),
           layerId: z
             .string()

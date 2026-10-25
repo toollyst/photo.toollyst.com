@@ -1,0 +1,214 @@
+import { createCanvas } from '../../render/canvas';
+import { paintStrokes } from '../../render/mask-shapes';
+import { boundsOf, clipBox, type PixelBox } from '../../retouch/pixels';
+import { holeRegions } from '../../retouch/regions';
+import type { PropsOf } from '../../schema';
+import type { inpaint } from './spec';
+
+/*
+ * Worker only. What Content-Aware Fill and Remove fill, for both engines:
+ * the hole (the layer's mask), its parts, and the area round each part it
+ * is filled from, with what of that area to fill and what not to sample.
+ * Each engine reads, fills and lays the parts its own way.
+ */
+
+/**
+ * Mask alpha (0–255) above which a pixel is filled. The soft edge past it
+ * is filled too and then shows the fill fading into the photo.
+ */
+export const FILLED = 4;
+/** Larger areas leave too little to fill them from. */
+const MOST = 0.5;
+/**
+ * How far round each part the model looks, in times its longer side: close,
+ * as Photoshop's Remove picks its own context, so the part is filled at
+ * nearly its own size from what touches it (wider, the crop is shrunk to
+ * the model's 512 and the fill comes back soft). `around` is the texture
+ * fill's.
+ */
+const MODEL_AROUND = 0.6;
+
+type Props = Pick<
+  PropsOf<typeof inpaint.props>,
+  'fill' | 'around' | 'sampling' | 'samplingStrokes'
+>;
+
+/** A part of the hole to fill: the area it is filled from, which of its pixels to fill, and which not to sample. */
+export type FillPart = {
+  area: PixelBox;
+  own: Uint8Array;
+  avoid?: Uint8Array;
+};
+
+/** Where the mask's alpha (0–255, a value a pixel, bytes or unrounded) is filled: 1s. */
+export const holeOfAlpha = (alpha: ArrayLike<number>) =>
+  Uint8Array.from(alpha, (a) => (a > FILLED ? 1 : 0));
+
+/**
+ * The parts of `hole` (1 = fill) on a `width` × `height` picture, in the
+ * order they are filled: the model fills each separate thing from what is
+ * round it, at its own size; the texture fill fills the whole hole at
+ * once. None when there is no hole; too large a hole is refused.
+ */
+export function fillParts(
+  hole: Uint8Array,
+  width: number,
+  height: number,
+  props: Props,
+): FillPart[] {
+  const bounds = boundsOf(hole, width, height);
+  if (!bounds) return [];
+  let count = 0;
+  for (const inside of hole) count += inside;
+  if (count > width * height * MOST) {
+    throw new Error(
+      'The area to fill is too large. Fill at most half the picture.',
+    );
+  }
+  const byModel = props.fill === 'model';
+  const regions = byModel ? holeRegions(hole, width, height) : null;
+  const parts = regions
+    ? regions.boxes.map((box, i) => ({ box, label: i + 1 }))
+    : [{ box: bounds, label: 0 }];
+  // Photoshop's sampling area: where the texture fill may take texture.
+  const painted =
+    !byModel && props.sampling !== 'auto' && props.samplingStrokes.length
+      ? paintedArea(props.samplingStrokes, width, height)
+      : null;
+  const paintedBox = painted && boundsOf(painted, width, height);
+  const out: FillPart[] = [];
+  for (const { box, label } of parts) {
+    const room = Math.ceil(
+      Math.max(box.width, box.height) * (byModel ? MODEL_AROUND : props.around),
+    );
+    const around = byModel
+      ? squareAround(box, room, width, height)
+      : {
+          x: box.x - room,
+          y: box.y - room,
+          width: box.width + 2 * room,
+          height: box.height + 2 * room,
+        };
+    const area = clipBox(
+      // Only where painted: reaching to it, however far.
+      props.sampling === 'include' && paintedBox
+        ? union(around, paintedBox)
+        : around,
+      width,
+      height,
+    );
+    if (!area) continue;
+    const own = new Uint8Array(area.width * area.height);
+    const avoid = painted ? new Uint8Array(own.length) : undefined;
+    const keepOut = props.sampling === 'include' ? 0 : 1;
+    for (let y = 0; y < area.height; y++) {
+      const from: number = (y + area.y) * width + area.x;
+      for (let x = 0; x < area.width; x++) {
+        const at = from + x;
+        own[y * area.width + x] =
+          hole[at] && (!regions || regions.labels[at] === label) ? 1 : 0;
+        if (avoid && painted?.[at] === keepOut) avoid[y * area.width + x] = 1;
+      }
+    }
+    out.push({ area, own, avoid });
+  }
+  return out;
+}
+
+/**
+ * Where a `width` × `height` hole (1 = fill) is on a `size` × `size` copy
+ * of it: every cell whose square touches a pixel of it, so nothing removed
+ * bleeds back in from the edge (the GPU engine's; the 8-bit one asks the
+ * canvas's smoothing how far it reaches).
+ */
+export function holeOnSquare(
+  hole: Uint8Array,
+  width: number,
+  height: number,
+  size: number,
+): Float32Array {
+  // How many hole pixels are above and left of each corner.
+  const sums = new Uint32Array((width + 1) * (height + 1));
+  for (let y = 0; y < height; y++) {
+    let row = 0;
+    for (let x = 0; x < width; x++) {
+      row += hole[y * width + x];
+      sums[(y + 1) * (width + 1) + x + 1] = sums[y * (width + 1) + x + 1] + row;
+    }
+  }
+  /** The first and one past the last pixel a cell's span [i, i + 1) × `step` touches. */
+  const span = (i: number, step: number, length: number) => [
+    Math.min(length - 1, Math.floor(i * step)),
+    Math.max(
+      Math.floor(i * step) + 1,
+      Math.min(length, Math.ceil((i + 1) * step)),
+    ),
+  ];
+  const sx = width / size;
+  const sy = height / size;
+  const out = new Float32Array(size * size);
+  for (let j = 0; j < size; j++) {
+    const [y0, y1] = span(j, sy, height);
+    for (let i = 0; i < size; i++) {
+      const [x0, x1] = span(i, sx, width);
+      const inside =
+        sums[y1 * (width + 1) + x1] -
+        sums[y0 * (width + 1) + x1] -
+        sums[y1 * (width + 1) + x0] +
+        sums[y0 * (width + 1) + x0];
+      out[j * size + i] = inside > 0 ? 1 : 0;
+    }
+  }
+  return out;
+}
+
+/** Where brush strokes (0–1, sizes in % of the short side) paint: 1, else 0. */
+function paintedArea(
+  strokes: Parameters<typeof paintStrokes>[1],
+  width: number,
+  height: number,
+): Uint8Array {
+  const [canvas, context] = createCanvas(width, height);
+  paintStrokes(context, strokes, width, height);
+  const { data } = context.getImageData(0, 0, width, height);
+  canvas.width = 0;
+  const painted = new Uint8Array(width * height);
+  for (let i = 0; i < painted.length; i++) {
+    painted[i] = data[i * 4 + 3] > 127 ? 1 : 0;
+  }
+  return painted;
+}
+
+/** The box holding both. */
+function union(a: PixelBox, b: PixelBox): PixelBox {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+}
+
+/**
+ * A square around the hole, `room` past its longer side, moved (not cut)
+ * to stay on the picture where it can: the model sees a square, so the
+ * picture isn't stretched on the way in.
+ */
+function squareAround(
+  bounds: PixelBox,
+  room: number,
+  width: number,
+  height: number,
+) {
+  const side = Math.max(bounds.width, bounds.height) + 2 * room;
+  const place = (start: number, length: number, most: number) =>
+    Math.max(0, Math.min(most - side, start + length / 2 - side / 2));
+  return {
+    x: Math.round(place(bounds.x, bounds.width, width)),
+    y: Math.round(place(bounds.y, bounds.height, height)),
+    width: side,
+    height: side,
+  };
+}

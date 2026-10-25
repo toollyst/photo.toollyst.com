@@ -17,6 +17,16 @@ export type Quality = {
   halo: QualityRegion[];
   flattened: QualityRegion[];
   seam: QualityRegion[];
+  /** The smaller regions of each past the largest few, counted, never dropped unsaid. */
+  more: { halo: number; flattened: number; seam: number };
+};
+
+/** Nothing found: a picture not judged, or a blank canvas. */
+export const NO_QUALITY: Quality = {
+  halo: [],
+  flattened: [],
+  seam: [],
+  more: { halo: 0, flattened: 0, seam: 0 },
 };
 
 /** The side of a block the picture is judged in, in pixels. */
@@ -55,7 +65,7 @@ const SEAM_CHANGE = 0.12;
 const SEAM_COLOR = 0.06;
 /** Seam pixels a block needs: more than a crisp edge's line of them. */
 const SEAM_PIXELS = 64;
-/** The most regions said of each. */
+/** The most regions said of each; the rest are counted. */
 const MOST = 3;
 
 /** 0 below a quarter under `threshold`, 1 past a quarter over it, straight between. */
@@ -184,7 +194,7 @@ function seamAt(now: Lab, was: Lab, p: number, a: number, b: number): number {
   return t > 0.2 && t < 0.8 ? Math.sqrt(apart) : 0;
 }
 
-/** Flagged blocks joined where they touch, the biggest first, as parts of the picture. */
+/** Flagged blocks joined where they touch, every one, the biggest first, as parts of the picture. */
 function regionsOf(
   flagged: Float32Array,
   columns: number,
@@ -243,8 +253,7 @@ function regionsOf(
   }
   return found
     .sort((a, b) => b.blocks - a.blocks)
-    .slice(0, MOST)
-    .map(({ area, amount }) => ({ area, amount }));
+    .map(({ area, amount }) => ({ area, amount: Math.round(amount) }));
 }
 
 /**
@@ -276,7 +285,7 @@ export function blankCanvas({ data }: Pixels): boolean {
 export function qualityOf(result: Pixels, photo: Pixels): Quality {
   const { width, height } = result;
   if (width !== photo.width || height !== photo.height || width < 8) {
-    return { halo: [], flattened: [], seam: [] };
+    return NO_QUALITY;
   }
   const now = labOf(result);
   const was = labOf(photo);
@@ -381,15 +390,19 @@ export function qualityOf(result: Pixels, photo: Pixels): Quality {
       flat[b] = Math.max(1e-3, (kept / had) * 100);
     }
   }
+  const all = {
+    halo: regionsOf(halo, columns, rows, width, height, 1),
+    flattened: regionsOf(flat, columns, rows, width, height, 2),
+    seam: regionsOf(seamed, columns, rows, width, height, 2),
+  };
   return {
-    halo: regionsOf(halo, columns, rows, width, height, 1).map(
-      ({ area, amount }) => ({ area, amount: Math.round(amount) }),
-    ),
-    flattened: regionsOf(flat, columns, rows, width, height, 2).map(
-      ({ area, amount }) => ({ area, amount: Math.round(amount) }),
-    ),
-    seam: regionsOf(seamed, columns, rows, width, height, 2).map(
-      ({ area, amount }) => ({ area, amount: Math.round(amount) }),
-    ),
+    halo: all.halo.slice(0, MOST),
+    flattened: all.flattened.slice(0, MOST),
+    seam: all.seam.slice(0, MOST),
+    more: {
+      halo: Math.max(0, all.halo.length - MOST),
+      flattened: Math.max(0, all.flattened.length - MOST),
+      seam: Math.max(0, all.seam.length - MOST),
+    },
   };
 }

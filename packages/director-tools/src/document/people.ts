@@ -106,14 +106,12 @@ export function peopleTools(deps: Library): Tool[] {
           ]),
           workIds: z
             .array(z.string().min(1))
-            .max(500)
             .nullable()
             .describe('find: photos (null: all); photo: one.'),
-          faces: z.array(Face).max(500).nullable(),
+          faces: z.array(Face).nullable(),
           name: z.string().max(MAX_PERSON_NAME).nullable(),
           personIds: z
             .array(z.string().min(1))
-            .max(100)
             .nullable()
             .describe('rename, forget: one; merge: into the first.'),
         })
