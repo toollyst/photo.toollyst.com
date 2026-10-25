@@ -2,6 +2,7 @@ import type { GpuRenderer } from '../render/gpu/renderer';
 import type { PropSchema } from '../schema';
 import type { LayerKind } from '.';
 import { gpuAdjust } from './adjust/gpu';
+import { gpuApplyImage } from './apply-image/gpu';
 import { gpuBalance } from './balance/gpu';
 import { gpuBlackWhite } from './black-white/gpu';
 import { gpuBlur } from './blur/gpu';
@@ -33,6 +34,7 @@ import { gpuGradient } from './gradient/gpu';
 import { gpuGradientMap } from './gradient-map/gpu';
 import { gpuGrain } from './grain/gpu';
 import { gpuHalftone } from './halftone/gpu';
+import { gpuHarmonize } from './harmonize/gpu';
 import { gpuHdrToning } from './hdr-toning/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuHue } from './hue/gpu';
@@ -43,6 +45,9 @@ import { gpuLightWrap } from './light-wrap/gpu';
 import { gpuLighting } from './lighting/gpu';
 import { gpuLiquify } from './liquify/gpu';
 import { gpuLut } from './lut/gpu';
+import { gpuMatch } from './match/gpu';
+import { gpuMatchFocus } from './match-focus/gpu';
+import { gpuMatchGrain } from './match-grain/gpu';
 import { gpuMedian } from './median/gpu';
 import { gpuMirror } from './mirror/gpu';
 import { gpuMixer } from './mixer/gpu';
@@ -81,6 +86,11 @@ import { gpuWideAngle } from './wide-angle/gpu';
 export const gpuRenderers: Partial<Record<LayerKind, GpuRenderer<PropSchema>>> =
   {
     adjust: gpuAdjust as GpuRenderer<PropSchema>,
+    'apply-image': gpuApplyImage as GpuRenderer<PropSchema>,
+    harmonize: gpuHarmonize as GpuRenderer<PropSchema>,
+    match: gpuMatch as GpuRenderer<PropSchema>,
+    'match-focus': gpuMatchFocus as GpuRenderer<PropSchema>,
+    'match-grain': gpuMatchGrain as GpuRenderer<PropSchema>,
     balance: gpuBalance as GpuRenderer<PropSchema>,
     'black-white': gpuBlackWhite as GpuRenderer<PropSchema>,
     blur: gpuBlur as GpuRenderer<PropSchema>,
