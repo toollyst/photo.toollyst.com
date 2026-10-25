@@ -130,13 +130,18 @@ async function cutOut(
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-/** The bits a channel the photo's Photoshop file is at: `asked`, else its output layer's bit depth. */
+/**
+ * The bits a channel the photo's Photoshop file is at: `asked`, else its
+ * output layer's bit depth, Auto the bits of the file the photo came from.
+ */
 function bitsFor(photo: Photo, asked?: PsdBits): PsdBits {
   if (asked) return asked;
   const depth = outputSettingsOf(photo)?.depth;
   return outputBitsOf(
     PSD,
     depth === 8 || depth === 16 || depth === 32 ? depth : 'auto',
+    false,
+    photo.sourceBits,
   ).bits;
 }
 

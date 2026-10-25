@@ -850,3 +850,22 @@ for (const out of PSD_DEPTHS) {
     expect(off).toBeLessThanOrEqual(1e-6);
   });
 }
+
+test('a 16-bit picture saved as a layered Photoshop file at Auto keeps its 16 bits (P7)', async ({
+  page,
+}) => {
+  await deepRamp(page, FINE);
+  await addLayer(page, 'layer:fill', { color: '#336699', opacity: 50 });
+  const file = await exported(page, { format: 'psd' });
+  expect(file.mimeType).toBe('image/vnd.adobe.photoshop');
+  expect((await readBack(file)).bits).toBe(16);
+  const layers = await readPsdLayers(new Uint8Array(file.bytes));
+  const photo = layers[0].picture;
+  if (!photo) throw new Error('The photo layer has no pixels.');
+  expect(photo.bits).toBe(16);
+  let off = 0;
+  for (let x = 0; x < WIDTH; x++) {
+    off = Math.max(off, Math.abs(photo.data[x * 4 + 1] - FINE(x) / 65535));
+  }
+  expect(off).toBeLessThanOrEqual(1 / 65535);
+});
