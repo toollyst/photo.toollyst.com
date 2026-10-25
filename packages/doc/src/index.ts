@@ -13,6 +13,13 @@ export {
   tweenFrames,
 } from './animation';
 export { autoAlignFlow, autoBlendFlow } from './auto-align';
+export {
+  cutToBytes,
+  FILE_NAME_BYTES,
+  fitFileName,
+  fittedFileName,
+  nameBytes,
+} from './file-name';
 
 // A photo's document (steps, groups, selection) and every way to read and
 // edit it, as pure functions. The editor's store commits what these return;
