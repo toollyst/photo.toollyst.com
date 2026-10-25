@@ -4,16 +4,20 @@ import type { Size, Stroke } from '../core/types';
 import { getLayerSpec } from '../layers';
 import type { ArtSources } from '../layers/brushes';
 import { layerSchema } from '../layers/define';
+import { dimensionDrawing } from '../layers/dimension/gpu';
+import { graphDrawing } from '../layers/graph/gpu';
 import { boxCover, fittedMap } from '../layers/image/gpu';
 import { painting } from '../layers/paint/gpu';
 import { pathDrawing } from '../layers/path/gpu';
 import { shapeDrawing } from '../layers/shape/gpu';
+import { symbolsDrawing } from '../layers/symbols/gpu';
 import { textDrawing } from '../layers/text/gpu';
 import { normalizeProps } from '../schema';
 import { assetPixels, setAsset } from './assets';
 import { bmpOf } from './bench-bmp';
 import type { Floats } from './bench-exact-geometry';
 import {
+  benchArtOf,
   layerApart,
   OTHER_PHOTO,
   otherPhotoOf,
@@ -21,7 +25,7 @@ import {
   shownApart,
 } from './bench-pictures';
 import { createCanvas } from './canvas';
-import { CoverCanvas, type DrawSink } from './drawing';
+import { CoverCanvas, type Drawing, type DrawSink } from './drawing';
 import { ExactDrawing } from './drawing-exact';
 import { exactMapped } from './exact';
 import { gpuDevice } from './gpu/device';
@@ -142,6 +146,7 @@ type Exact = (
   width: number,
   height: number,
   other: Floats,
+  scale: number,
 ) => Float32Array | Promise<Float32Array>;
 
 /** `top` (straight floats) over `source`, as the engine lays an overlay layer: its opacity and blend. */
@@ -233,6 +238,58 @@ const paintExact: Exact = async (props, source, width, height) => {
   return laidOver(props, source, sink.finish(), size);
 };
 
+/** A drawing (its `gpu.ts`'s own) laid on exactly (`drawing-exact.ts`: the same coverage, in floats on the CPU), over the picture. */
+function drawnExactly(
+  props: Props,
+  source: Float32Array,
+  width: number,
+  height: number,
+  drawing: Drawing,
+) {
+  const sink = new ExactDrawing(width, height);
+  drawing(sink, new CoverCanvas(width, height));
+  return laidOver(props, source, sink.finish(), { width, height });
+}
+
+const dimensionExact: Exact = async (
+  props,
+  source,
+  width,
+  height,
+  _other,
+  scale,
+) =>
+  drawnExactly(
+    props,
+    source,
+    width,
+    height,
+    await dimensionDrawing({ width, height }, props as never, scale),
+  );
+
+const graphExact: Exact = async (props, source, width, height) =>
+  drawnExactly(
+    props,
+    source,
+    width,
+    height,
+    await graphDrawing({ width, height }, props as never),
+  );
+
+/** The symbols' copies of the bench's other layer (`benchArtOf`), laid on exactly. */
+const symbolsExact: Exact = async (props, source, width, height) => {
+  const size = { width, height };
+  return drawnExactly(
+    props,
+    source,
+    width,
+    height,
+    await symbolsDrawing(size, props as never, {
+      art: (id) => benchArtOf(id, size),
+    }),
+  );
+};
+
 /** A box most cases move: turned, a part past the edge. */
 const MOVED = { x: 0.15, y: 0.2, width: 0.55, height: 0.5, rotation: 14 };
 
@@ -242,11 +299,16 @@ const MOVED = { x: 0.15, y: 0.2, width: 0.55, height: 0.5, rotation: 14 };
  * clips. The 8-bit engine draws them by the canvas's own smoothing, so
  * it is only reported. And the paint layer's strokes, laid on exactly:
  * the 8-bit engine lays them on bytes (`layStroke`) and holds a soft
- * stroke's blurred color premultiplied in them.
+ * stroke's blurred color premultiplied in them. And the drawing layers the
+ * 8-bit engine draws on one canvas the picture's size (dimension, graph,
+ * symbols), laid on exactly from the same coverage; `onCpu` reports the
+ * 8-bit engine and the exact drawing again with every canvas on the CPU
+ * (`drawOnCpu`), one rasteriser for both, so what is left is how each
+ * lays the coverage on.
  */
 export const DRAWING_PICTURES: Record<
   string,
-  { cases: Props[]; picture: Exact }
+  { cases: Props[]; picture: Exact; onCpu?: boolean }
 > = {
   bitmap: {
     cases: [
@@ -314,6 +376,38 @@ export const DRAWING_PICTURES: Record<
       },
     ],
     picture: paintExact,
+  },
+  // Arrowheads' tips and words as their letters' outlines (the stand-in
+  // font's boxes), on the bench's own numbers (lines 1.5 % wide, a
+  // decimal, a scale of 25,000).
+  dimension: {
+    cases: [
+      {},
+      { dimension: 'angular', ends: 'open' },
+      { ends: 'dot', textPosition: 'below', direction: 'vertical' },
+    ],
+    picture: dimensionExact,
+    onCpu: true,
+  },
+  graph: {
+    cases: [{}, { graph: 'line' }, { graph: 'pie' }],
+    picture: graphExact,
+    onCpu: true,
+  },
+  // Three copies of the bench's other layer (`COPIES_GIVEN`), one at 70 %
+  // tinted; then a big half see-through copy over a small one.
+  symbols: {
+    cases: [
+      {},
+      {
+        instances: [
+          { x: 0.3, y: 0.4, size: 25, rotation: -20, opacity: 100 },
+          { x: 0.5, y: 0.5, size: 60, rotation: 10, opacity: 50 },
+        ],
+      },
+    ],
+    picture: symbolsExact,
+    onCpu: true,
   },
 };
 

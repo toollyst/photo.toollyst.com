@@ -63,12 +63,16 @@ export const OLD_IS_WRONG: Record<string, string> = {
     'rounds each tile to bytes, then their overlaps again, up to 2 levels',
   decontaminate:
     'rounds its mask to bytes: a pixel at the edge’s last half level is recolored fully or not at all by that rounding',
+  dimension:
+    "draws its arrowheads' tips and its words' outlines on one canvas the picture's size, which Chrome's GPU canvas draws by its samples at that size",
   displace:
     'rounds and clips its smoothed, stretched map to bytes; a level moves 2.6 px',
   duotone: 'floors luma that lands just under a whole level',
   filter: 'truncates its matrix to a byte and clips before the tones and mix',
   framing: 'draws the photo a fraction of a pixel over, smoothed by the canvas',
   grain: 'enlarges its noise by the canvas, not bilinear between grains',
+  graph:
+    "draws its bars, lines and words' outlines on one canvas the picture's size, which Chrome's GPU canvas draws by its samples at that size",
   halftone: 'sizes dots by a scaled copy, not the mean of their cells',
   harmonize: 'clips the matched colors to bytes before its sliders',
   heal: 'clips the healed patch to bytes before painting it through the brush',
@@ -92,6 +96,8 @@ export const OLD_IS_WRONG: Record<string, string> = {
   sharpen: 'sharpens from a blur of a shrunk copy past 4 px, rounded to bytes',
   sketch: 'dodges by a byte-rounded gray and a blur of a shrunk copy',
   stack: "sizes shots of another size by the canvas's own smoothing",
+  symbols:
+    'lays its see-through copies on one canvas in premultiplied bytes, rounded again as it is laid on',
   tone: 'judges areas on a 256 px copy, gains rounded to 256 levels',
   transform: "tilts by the canvas's own smoothing, not bicubic",
   upscale:
