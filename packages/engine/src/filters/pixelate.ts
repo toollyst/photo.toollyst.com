@@ -1,4 +1,5 @@
 import { hash } from './hash';
+import { copyOf, type LevelPicture, type Levels } from './levels';
 import { oilPaint } from './stylize';
 
 /*
@@ -8,9 +9,10 @@ import { oilPaint } from './stylize';
  * color) and Fragment (four offset copies averaged). Cells are placed by a
  * grid of the cell size, each jittered by its own hash, so a smaller copy
  * (the preview) shows the same cells. Pure, on RGBA bytes; alpha is kept.
+ * Crystallize also takes floats (levels, `levels.ts`), its means unrounded.
  */
 
-type Picture = { data: Uint8ClampedArray; width: number; height: number };
+type Picture = LevelPicture<Uint8ClampedArray>;
 
 /**
  * Each pixel's nearest cell point (seeds jittered on a grid `cell` pixels
@@ -58,7 +60,7 @@ export function cells(width: number, height: number, cell: number) {
 }
 
 /** Each cell's mean color, by the pixels it owns. */
-function cellColors(p: Picture, owner: Int32Array, count: number) {
+function cellColors(p: LevelPicture, owner: Int32Array, count: number) {
   const sums = new Float64Array(count * 4);
   for (let q = 0; q < owner.length; q++) {
     const k = owner[q] * 4;
@@ -77,10 +79,13 @@ function cellColors(p: Picture, owner: Int32Array, count: number) {
 }
 
 /** Flat cells about `cell` pixels across, each its pixels' mean color. */
-export function crystallize(p: Picture, cell: number): Uint8ClampedArray {
+export function crystallize<T extends Levels>(
+  p: LevelPicture<T>,
+  cell: number,
+): T {
   const { owner, count } = cells(p.width, p.height, cell);
   const colors = cellColors(p, owner, count);
-  const out = Uint8ClampedArray.from(p.data);
+  const out = copyOf(p.data);
   for (let q = 0; q < owner.length; q++) {
     const k = owner[q] * 4;
     out[q * 4] = colors[k];

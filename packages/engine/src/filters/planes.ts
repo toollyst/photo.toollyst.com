@@ -5,17 +5,24 @@
  */
 
 import { byteOfLinear, LINEAR_OF_BYTE } from '../core/color-space';
+import type { Levels } from './levels';
 
 /** RGBA floats, 0–255, color premultiplied by alpha; `width` × `height`. */
 export type Planes = { width: number; height: number; data: Float32Array };
 
-/** Bytes as premultiplied floats; in linear light when `linear`. */
+/**
+ * Levels as premultiplied floats; in linear light when `linear` (bytes
+ * only). Floats (levels, `levels.ts`) are taken as they are.
+ */
 export function toPlanes(
-  data: Uint8ClampedArray,
+  data: Levels,
   width: number,
   height: number,
   linear = false,
 ): Planes {
+  if (linear && !(data instanceof Uint8ClampedArray)) {
+    throw new Error('Planes in linear light are made from bytes.');
+  }
   const out = new Float32Array(data.length);
   for (let i = 0; i < data.length; i += 4) {
     const a = data[i + 3] / 255;
@@ -28,12 +35,14 @@ export function toPlanes(
   return { width, height, data: out };
 }
 
-/** Back to bytes, into `data`. */
-export function fromPlanes(
-  planes: Planes,
-  data: Uint8ClampedArray,
-  linear = false,
-): void {
+/**
+ * Back to levels, into `data`: bytes round, floats keep all of it (not in
+ * linear light).
+ */
+export function fromPlanes(planes: Planes, data: Levels, linear = false): void {
+  if (linear && !(data instanceof Uint8ClampedArray)) {
+    throw new Error('Planes in linear light go back to bytes.');
+  }
   const from = planes.data;
   for (let i = 0; i < data.length; i += 4) {
     const a = from[i + 3];
