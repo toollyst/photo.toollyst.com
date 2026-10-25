@@ -11,9 +11,6 @@ import { type InfoChange, readInfo, uniqueKeywords } from './library';
 /** A metadata preset: its name and what it says. */
 export type MetadataPreset = { name: string; change: InfoChange };
 
-/** The longest preset name. */
-export const MAX_METADATA_PRESET_NAME = 60;
-
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
@@ -43,7 +40,7 @@ export function presetChange(raw: unknown): InfoChange | null {
 /** A preset as kept, read back; null when it has no name or says nothing. */
 export function readMetadataPreset(raw: unknown): MetadataPreset | null {
   if (!isObject(raw) || typeof raw.name !== 'string') return null;
-  const name = raw.name.trim().slice(0, MAX_METADATA_PRESET_NAME);
+  const name = raw.name.trim();
   const change = presetChange(raw.change);
   return name && change ? { name, change } : null;
 }

@@ -87,34 +87,20 @@ const json = (schema: z.ZodType) =>
 
 /**
  * The mosts that stay: each the editor's own, so a longer one would be
- * cut there without a word. Names and words the document trims (`doc`,
- * the editor's store), the transfer of a .cube file (as of an image), and
- * an element's values from the engine's own specs (layers below).
+ * cut there without a word. Words the document trims (`doc`'s export
+ * settings), and an element's values from the engine's own specs (layers
+ * below). Names have none (RT-139: a layer's, an action's, a preset's, a
+ * photo's … were 60, 80 and 120).
  */
 const KEPT = [
-  'actions.name: 80 letters', // editor MAX_ACTION_NAME
-  'artboards.name: 60 letters', // engine MAX_ARTBOARD_NAME
   'artboards.rect: 4 items', // [width, height] or [x, y, width, height]
-  'collection.filter.people[]: 80 letters', // doc MAX_PERSON_NAME
-  'collection.name: 80 letters', // doc MAX_COLLECTION_NAME
-  'copy_to_all_photos.preset.name: 60 letters', // doc MAX_DEVELOP_PRESET_NAME
-  'count.name: 80 letters', // doc measure: a count group's name
   'export_photos.settings.names: 200 letters', // doc export-settings
   'export_photos.settings.screens[].suffix: 40 letters',
   'export_photos.settings.watermark.text: 120 letters',
-  'export_presets.name: 60 letters', // editor MAX_PRESET_NAME
   'export_presets.settings.names: 200 letters', // doc export-settings
   'export_presets.settings.screens[].suffix: 40 letters',
   'export_presets.settings.watermark.text: 120 letters',
-  'layer.name: 80 letters', // doc renameGroup
-  'list_recent.filter.people[]: 80 letters', // doc MAX_PERSON_NAME
-  'metadata_presets.name: 60 letters', // doc MAX_METADATA_PRESET_NAME
-  'people.name: 80 letters', // doc MAX_PERSON_NAME
-  'rename_photo.name: 120 letters', // editor store renamePhoto
-  'slices.name: 80 letters', // doc slices
   'slices.scales[].suffix: 40 letters',
-  'snapshots.name: 80 letters', // doc MAX_SNAPSHOT_NAME
-  'variables.name: 80 letters', // doc variables
 ];
 
 describe('a tool’s input', () => {
@@ -125,7 +111,7 @@ describe('a tool’s input', () => {
     const own = (most: string) =>
       // A keyword, a title, a caption, a creator and a copyright as the
       // document keeps them (doc MAX_TEXT, INFO_TEXTS); a font's name as
-      // print keeps it; a look's name as the engine keeps it.
+      // print keeps it.
       /\b(keywords|addKeywords|removeKeywords|synonyms)\[\]: 200 letters$/.test(
         most,
       ) ||
@@ -133,8 +119,7 @@ describe('a tool’s input', () => {
         most.startsWith('keywords.')) ||
       /\.(title|creator|copyright): 200 letters$/.test(most) ||
       /\.caption: 2000 letters$/.test(most) ||
-      /\bfont: 200 letters$/.test(most) ||
-      /\.lut\.name: 120 letters$/.test(most);
+      /\bfont: 200 letters$/.test(most);
     expect(found.filter((most) => !own(most)).sort()).toEqual([...KEPT].sort());
   });
 

@@ -1033,7 +1033,6 @@ export {
   type LandmarksProp,
   type LineProp,
   type LutProp,
-  MAX_ARTBOARD_NAME,
   MAX_ARTBOARD_SIDE,
   type NumberProp,
   normalizeProps,

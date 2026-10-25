@@ -342,6 +342,24 @@ describe('what is pasted as text', () => {
   });
 });
 
+describe('names as long as given (no limit; were cut at 60 and 120, RT-139)', () => {
+  const name = `A ${'very '.repeat(100)}long name`;
+
+  it('an artboard and a LUT keep theirs', () => {
+    const boards = getLayerSpec('artboards')?.props.boards;
+    const lut = getLayerSpec('lut')?.props.lut;
+    if (!boards || !lut) throw new Error('no artboards or LUT');
+    const [board] = normalizeValue(boards, [
+      { name, x: 0, y: 0, width: 100, height: 100 },
+    ]) as { name: string }[];
+    expect(board.name).toBe(name);
+    expect(normalizeValue(lut, { name, asset: 'a1' })).toEqual({
+      name,
+      asset: 'a1',
+    });
+  });
+});
+
 describe('value ranges at least Photoshop’s and Illustrator’s (RT-139)', () => {
   const spec = (kind: string, prop: string) => {
     const found = getLayerSpec(kind)?.props[prop];

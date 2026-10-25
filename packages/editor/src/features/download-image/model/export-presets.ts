@@ -18,9 +18,6 @@ import { settings } from '../../../shared/platform';
 const PRESETS = 'toollyst:export-presets';
 const LAST = 'toollyst:export-last';
 
-/** The longest a preset's name may be. */
-export const MAX_PRESET_NAME = 60;
-
 function ownPresets(): ExportPreset[] {
   try {
     const kept = JSON.parse(settings().get(PRESETS) ?? '[]') as unknown;
@@ -29,7 +26,7 @@ function ownPresets(): ExportPreset[] {
       entry && typeof entry.name === 'string' && entry.name.trim()
         ? [
             {
-              name: entry.name.trim().slice(0, MAX_PRESET_NAME),
+              name: entry.name.trim(),
               settings: normalizeExportSettings(entry.settings),
             },
           ]
@@ -62,7 +59,8 @@ export function exportPreset(name: string): ExportPreset | null {
  * or the device keeps nothing.
  */
 export function saveExportPreset(name: string, value: ExportSettings): boolean {
-  const clean = name.trim().slice(0, MAX_PRESET_NAME);
+  // As long as given (RT-139; was cut at 60).
+  const clean = name.trim();
   const key = clean.toLowerCase();
   if (
     !clean ||

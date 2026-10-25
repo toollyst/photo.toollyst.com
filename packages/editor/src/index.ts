@@ -173,7 +173,6 @@ export {
   galleryPhotos,
   type ImageFormat,
   lastExportSettings,
-  MAX_PRESET_NAME,
   removeExportPreset,
   SAVE_FOR,
   type SaveFor,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addCountGroup,
   addDataSet,
   addGuides,
   addSlice,
@@ -12,6 +13,7 @@ import {
   DEFAULT_WEB_GALLERY,
   dataSetOf,
   defineVariable,
+  developPresetOf,
   type GalleryPhoto,
   importDataSets,
   keywordPath,
@@ -24,10 +26,15 @@ import {
   type PrintPhoto,
   printPages,
   readActions,
+  readCollections,
+  readDevelopPreset,
   readKeywordList,
   readLibrary,
+  readMetadataPreset,
+  readPeople,
   readTrack,
   recordCommands,
+  renameGroup,
   saveToLibrary,
   selectArea,
   setKeyword,
@@ -36,6 +43,7 @@ import {
   slicesFromGuides,
   slicesOf,
   slideshowSlides,
+  takeSnapshot,
   uniqueKeywords,
   webGalleryPages,
 } from '../src';
@@ -396,6 +404,50 @@ describe('ranges at least Lightroom’s, Photoshop’s and Illustrator’s (RT-1
       normalizeExportSettings({ watermark: { picture: 'logo', size: 150 } })
         .watermark?.size,
     ).toBe(100);
+  });
+});
+
+describe('names as long as given (Photoshop, Illustrator, Lightroom: no limit; were cut at 60 and 80 in silence, RT-139)', () => {
+  const name = `A ${'very '.repeat(100)}long name`;
+
+  it('a layer, a slice, a variable, a data set and a count group keep theirs', () => {
+    const text = layered(EMPTY, 'layer:text');
+    const layerId =
+      text.photo.steps.find((step) => step.id === text.id)?.groupId ?? '';
+    const renamed = renameGroup(text.photo, layerId, name);
+    expect(renamed?.groups?.[layerId].name).toBe(name);
+    const sliced = after(
+      EMPTY,
+      addSlice(EMPTY, { box: { x: 0, y: 0, width: 10, height: 10 }, name }),
+    );
+    expect(slicesOf(sliced)[0].name).toBe(name);
+    let photo = after(
+      text.photo,
+      defineVariable(text.photo, { layer: text.id, kind: 'text', name }),
+    );
+    expect(photo.variables?.list?.[0].name).toBe(name);
+    photo = after(photo, addDataSet(photo, { name }));
+    expect(dataSetOf(photo, name)?.name).toBe(name);
+    const counted = after(EMPTY, addCountGroup(EMPTY, { name }));
+    expect(counted.layout?.counts?.at(-1)?.name).toBe(name);
+  });
+
+  it('a snapshot, a person, a collection and the presets keep theirs', () => {
+    expect(takeSnapshot([], EMPTY, name, 1, 's1')[0].name).toBe(name);
+    const people = readPeople({
+      people: [{ id: 'p1', name }],
+      faces: {},
+    });
+    expect(people.people[0]?.name).toBe(name);
+    expect(readCollections([{ id: 'c1', name, works: [] }])[0].name).toBe(name);
+    expect(readMetadataPreset({ name, change: { rating: 3 } })?.name).toBe(
+      name,
+    );
+    const preset = developPresetOf(EMPTY, { name, parts: ['tone'] });
+    expect(preset?.name).toBe(name);
+    expect(readDevelopPreset(JSON.parse(JSON.stringify(preset)))?.name).toBe(
+      name,
+    );
   });
 });
 

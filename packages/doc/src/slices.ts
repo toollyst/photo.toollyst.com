@@ -64,7 +64,8 @@ const wholeBox = (box: Box): Box => {
   };
 };
 
-const cleanName = (name: string | undefined) => name?.trim().slice(0, 80);
+/** A slice's name, as long as given (RT-139; was 80). */
+const cleanName = (name: string | undefined) => name?.trim();
 
 /**
  * Names "Slice n", each the first n no slice is called: the names taken so

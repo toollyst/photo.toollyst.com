@@ -107,7 +107,6 @@ export function layerTools(
           name: z
             .string()
             .min(1)
-            .max(80)
             .nullable()
             .describe('For rename: the layer’s new name. Otherwise null.'),
         })

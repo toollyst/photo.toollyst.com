@@ -12,7 +12,6 @@ import {
 import {
   type FaceBox,
   type FaceRef,
-  MAX_PERSON_NAME,
   mergePeople,
   nameFaces,
   type PeopleIndex,
@@ -109,7 +108,7 @@ export function peopleTools(deps: Library): Tool[] {
             .nullable()
             .describe('find: photos (null: all); photo: one.'),
           faces: z.array(Face).nullable(),
-          name: z.string().max(MAX_PERSON_NAME).nullable(),
+          name: z.string().nullable(),
           personIds: z
             .array(z.string().min(1))
             .nullable()

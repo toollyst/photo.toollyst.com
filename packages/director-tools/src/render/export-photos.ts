@@ -364,7 +364,6 @@ export const exportTools = (deps: ExportDeps) => [
         name: z
           .string()
           .min(1)
-          .max(60)
           .nullable()
           .describe('save, remove: the preset’s name.'),
         from: z

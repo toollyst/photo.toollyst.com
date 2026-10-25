@@ -233,7 +233,7 @@ function readPhoto(raw: unknown, files: Map<string, Blob>): ProjectPhoto {
   const now = Date.now();
   const bits = Number(source.bits);
   return {
-    name: name.slice(0, 120) || 'Untitled',
+    name: name || 'Untitled',
     createdAt: Number(entry.createdAt) || now,
     updatedAt: Number(entry.updatedAt) || now,
     source: {

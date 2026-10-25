@@ -29,9 +29,7 @@ import {
   type KeywordEntry,
   keywordPath,
   type LibraryItem,
-  MAX_METADATA_PRESET_NAME,
   MAX_RATING,
-  MAX_SNAPSHOT_NAME,
   MAX_TEXT,
   type MetadataPreset,
   nextSnapshotName,
@@ -106,7 +104,7 @@ export const FilterInput = z
       .optional()
       .describe('Has layers (true), or nothing done yet (false).'),
     people: z
-      .array(z.string().min(1).max(80))
+      .array(z.string().min(1))
       .optional()
       .describe('Has every one of these people (People view names).'),
     text: z
@@ -469,7 +467,6 @@ export function libraryTools(
           name: z
             .string()
             .min(1)
-            .max(80)
             .nullable()
             .describe('create, rename: its name.'),
           workIds: z
@@ -547,7 +544,6 @@ export function libraryTools(
           name: z
             .string()
             .min(1)
-            .max(MAX_METADATA_PRESET_NAME)
             .nullish()
             .describe('save, remove, apply: the preset.'),
           ids: Ids.nullish().describe('apply: the photos.'),
@@ -701,7 +697,6 @@ export function libraryTools(
           name: z
             .string()
             .min(1)
-            .max(MAX_SNAPSHOT_NAME)
             .nullable()
             .describe('take, rename: its name.'),
           strokes: z

@@ -207,7 +207,6 @@ export {
   applyDevelopPreset,
   type DevelopPreset,
   developPresetOf,
-  MAX_DEVELOP_PRESET_NAME,
   PRESET_PARTS,
   readDevelopPreset,
 } from './develop-presets';
@@ -552,7 +551,6 @@ export {
   isSmart,
   type LibraryItem,
   MAX_CAPTION,
-  MAX_COLLECTION_NAME,
   MAX_RATING,
   MAX_TEXT,
   matchesFilter,
@@ -650,7 +648,6 @@ export {
   straightenAlong,
 } from './measure';
 export {
-  MAX_METADATA_PRESET_NAME,
   type MetadataPreset,
   presetChange,
   readMetadataPreset,
@@ -719,7 +716,6 @@ export {
   type FaceBox,
   type FaceRef,
   keepWorks,
-  MAX_PERSON_NAME,
   mergePeople,
   NO_PEOPLE,
   nameFaces,
@@ -924,7 +920,6 @@ export {
 } from './slideshow';
 export {
   type LayersChange,
-  MAX_SNAPSHOT_NAME,
   mapSnapshotSteps,
   nextSnapshotName,
   readSnapshots,

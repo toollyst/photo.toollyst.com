@@ -69,7 +69,7 @@ export function actionTools(deps: Editing & ActionKeeping): Tool[] {
           'remove',
         ]),
         id: z.string().nullable().describe('The action’s id or name.'),
-        name: z.string().max(80).nullable(),
+        name: z.string().nullable(),
         count: z.number().int().min(1).nullable(),
         on: z
           .array(z.string())

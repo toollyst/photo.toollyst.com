@@ -48,7 +48,7 @@ export function variableTools(deps: Editing): Tool[] {
         id: z.string().nullable().describe('A variable’s or set’s id or name.'),
         layer: z.string().nullable().describe('define: step or layer id.'),
         kind: z.enum(['visibility', 'text', 'picture']).nullable(),
-        name: z.string().max(80).nullable(),
+        name: z.string().nullable(),
         values: z
           .record(z.string(), z.union([z.string(), z.boolean()]))
           .nullable()

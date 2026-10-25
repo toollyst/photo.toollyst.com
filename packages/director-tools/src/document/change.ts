@@ -446,7 +446,7 @@ export function changeTools(
             .describe('null copies; or keep the photos alike.'),
           preset: z
             .object({
-              name: z.string().min(1).max(60),
+              name: z.string().min(1),
               amount: z.number().min(0).max(200).optional(),
               group: z.string().optional(),
             })

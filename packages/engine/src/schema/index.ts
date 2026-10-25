@@ -619,8 +619,6 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
 /** The largest artboard side and how far one may sit from the canvas, in pixels. */
 export const MAX_ARTBOARD_SIDE = 16384;
-/** How long an artboard's name may be. */
-export const MAX_ARTBOARD_NAME = 60;
 
 function normalizeArtboard(value: unknown, index: number): Artboard | null {
   if (!isRect(value)) return null;
@@ -633,7 +631,7 @@ function normalizeArtboard(value: unknown, index: number): Artboard | null {
   return {
     name:
       typeof name === 'string' && name.trim()
-        ? name.trim().slice(0, MAX_ARTBOARD_NAME)
+        ? name.trim()
         : `Artboard ${index + 1}`,
     x: place(x),
     y: place(y),
@@ -703,7 +701,7 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       const { name, asset } = ((typeof value === 'object' && value) ||
         {}) as Record<string, unknown>;
       return typeof asset === 'string' && asset && ASSET_ID.test(asset)
-        ? { name: typeof name === 'string' ? name.slice(0, 120) : '', asset }
+        ? { name: typeof name === 'string' ? name : '', asset }
         : spec.default;
     }
     case 'stops':

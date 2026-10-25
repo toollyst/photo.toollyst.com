@@ -29,7 +29,6 @@ import {
   MAX_ALTERNATE,
   MAX_APPEARANCE_DASHES,
   MAX_APPEARANCE_LENGTH,
-  MAX_ARTBOARD_NAME,
   MAX_ARTBOARD_SIDE,
   MAX_CURVE_POINTS,
   MAX_DELAY,
@@ -1086,7 +1085,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .object({
           name: z
             .string()
-            .max(120)
             .describe('A name for the look, as the person will read it.'),
           cube: z
             .string()
@@ -1426,7 +1424,6 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             name: z
               .string()
               .min(1)
-              .max(MAX_ARTBOARD_NAME)
               .describe('The page’s name, also its file’s.'),
             x: z.number().int().describe('Left, in pixels of the canvas.'),
             y: z.number().int().describe('Top, in pixels of the canvas.'),

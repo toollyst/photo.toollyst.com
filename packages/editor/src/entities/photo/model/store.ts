@@ -588,7 +588,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     },
 
     renamePhoto: (photoId, name) => {
-      const clean = name.trim().slice(0, 120);
+      // As long as given (RT-139; was cut at 120).
+      const clean = name.trim();
       const photo = get().photos[photoId];
       if (!photo || !clean || clean === photo.name) return;
       set((state) => ({
