@@ -12,7 +12,7 @@
  */
 
 import { inkToRgb } from '../color/separation';
-import { deflate } from './deflate';
+import { deflate, inflateAtMost } from './deflate';
 import {
   type FloatPicture,
   type FloatTransfer,
@@ -26,10 +26,18 @@ import {
 } from './float-picture';
 import { packBitsDecode } from './packbits';
 
+/** The platform's inflate, held to `most` bytes when given. */
+const boundedInflate: Inflate = (bytes, most) =>
+  most === undefined ? platformInflate(bytes) : inflateAtMost(bytes, most);
+
 export type Rgba = { data: Uint8ClampedArray; width: number; height: number };
 
-/** Inflates zlib bytes (Deflate-compressed TIFF): the caller's, e.g. DecompressionStream. */
-export type Inflate = (bytes: Uint8Array) => Promise<Uint8Array>;
+/**
+ * Inflates zlib bytes (Deflate-compressed TIFF): the caller's, e.g.
+ * DecompressionStream. Never past `most` bytes when given (what the piece
+ * holds: a few KB can't swell to gigabytes); throws past it.
+ */
+export type Inflate = (bytes: Uint8Array, most?: number) => Promise<Uint8Array>;
 
 const TAG = {
   width: 256,
@@ -572,6 +580,9 @@ type Samples = {
   values: Uint8Array | Uint16Array | Float32Array;
 };
 
+/** How many Deflate pieces inflate past the one being read. */
+const INFLATE_AHEAD = 16;
+
 /**
  * The first picture's samples: 8 or 16 bits, and with `floats` also 32-bit
  * floating point (SampleFormat 3), from strips or tiles, with the
@@ -633,16 +644,41 @@ async function readSamples(
   const row = new Uint16Array(rowSamples);
   const floatRow = new Uint8Array(float ? rowBytes : 0);
   const floatView = new DataView(floatRow.buffer);
+  const rawOf = (k: number) =>
+    file.subarray(offsets[k], offsets[k] + (counts[k] ?? 0));
+  const deflated = compression === 8 || compression === 32946;
+  if (deflated && !inflate) {
+    throw new Error('This TIFF needs Deflate to be read.');
+  }
+  // Pieces inflate a few ahead of the one read, so an inflate on other
+  // threads (the file workers) keeps them all busy; few, so memory holds
+  // only those.
+  const inflating = new Map<number, Promise<Uint8Array>>();
+  let started = 0;
+  const inflated = (k: number) => {
+    while (
+      inflate &&
+      started < offsets.length &&
+      started <= k + INFLATE_AHEAD
+    ) {
+      const piece = inflate(rawOf(started), pieceBytes);
+      // Read in turn below; one that fails before its turn waits for it.
+      piece.catch(() => {});
+      inflating.set(started++, piece);
+    }
+    const piece = inflating.get(k) as Promise<Uint8Array>;
+    // Let it go once read.
+    inflating.delete(k);
+    return piece;
+  };
   for (let k = 0; k < offsets.length; k++) {
-    const raw = file.subarray(offsets[k], offsets[k] + (counts[k] ?? 0));
+    const raw = rawOf(k);
     let bytes: Uint8Array;
     if (compression === 1) bytes = raw;
     else if (compression === 5) bytes = lzwDecode(raw, pieceBytes);
     else if (compression === 32773) bytes = packBitsDecode(raw, pieceBytes);
-    else if (compression === 8 || compression === 32946) {
-      if (!inflate) throw new Error('This TIFF needs Deflate to be read.');
-      bytes = await inflate(raw);
-    } else {
+    else if (deflated) bytes = await inflated(k);
+    else {
       throw new Error(
         'This TIFF is compressed in a way that can’t be read yet (JPEG in TIFF).',
       );
@@ -737,7 +773,7 @@ export async function decodeTiff(
  */
 export async function decodeTiffFloat(
   file: Uint8Array,
-  inflate: Inflate = platformInflate,
+  inflate: Inflate = boundedInflate,
 ): Promise<FloatPicture> {
   const { width, height, samples, bits, float, photometric, tags, values } =
     await readSamples(file, inflate, true);

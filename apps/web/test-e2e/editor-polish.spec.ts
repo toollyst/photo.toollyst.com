@@ -97,6 +97,32 @@ test('RT-88: Escape in the font search closes the search, not All settings', asy
   await expect(panel).toBeHidden();
 });
 
+test('RT-153: a long text grows its box to a cap, then scrolls inside', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('photo.png', 640, 400)]);
+  const { selectionBar } = ui(page);
+  await page.keyboard.press('t');
+  await selectionBar.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'All settings' }).click();
+  const panel = page.getByRole('dialog', { name: 'Text' });
+  const box = panel.getByRole('textbox', { name: 'Text', exact: true });
+  // A story of 5,000 lines, pasted at once.
+  await box.fill(
+    Array.from({ length: 5_000 }, (_, i) => `line ${i}`).join('\n'),
+  );
+  const sizes = await box.evaluate((field) => ({
+    height: field.getBoundingClientRect().height,
+    inside: field.scrollHeight,
+    screen: window.innerHeight,
+  }));
+  expect(sizes.height).toBeLessThanOrEqual(sizes.screen * 0.4 + 1);
+  expect(sizes.inside).toBeGreaterThan(sizes.height * 10);
+  // What is under it stays in reach: the panel's own scroll holds no story.
+  await expect(panel.getByRole('combobox', { name: /^Font:/ })).toBeVisible();
+});
+
 test('RT-90: Export shows that it is working while the file is made', async ({
   page,
 }) => {

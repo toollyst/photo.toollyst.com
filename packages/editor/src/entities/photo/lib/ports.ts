@@ -10,7 +10,6 @@ import {
   type AreaJob,
   type AreaReport,
   combinePaths,
-  maskBounds,
   outlineText,
   PEOPLE_SIDE,
   renderEngine,
@@ -20,7 +19,7 @@ import { toast } from '@photo/ui/components/toast';
 import { translate } from '../../../shared/i18n';
 import { isRaw } from '../../../shared/lib/image';
 import { loadPaper } from '../../../shared/lib/paper';
-import { pixelFileData, pixelFileOf } from '../../../shared/lib/pixel-file';
+import { pixelFileOf } from '../../../shared/lib/pixel-file';
 import { rawCameraData } from '../../../shared/lib/raw';
 import { findBodies, findFaces, findPeople } from '../../../shared/models';
 import { addAsset, forgetAssets, setAssetOrigin } from '../model/assets';
@@ -59,6 +58,34 @@ async function bakePixels(
     },
     plan,
   };
+}
+
+/** How long a trace runs before a toast says what it is doing. */
+const SLOW_TRACE_MS = 400;
+
+/**
+ * A picture traced in the render worker (`renderEngine.trace`), at its own
+ * size: one that takes a while shows a toast of what it is doing (the
+ * worker's words), gone when it is done.
+ */
+async function tracePixels(
+  photoId: string,
+  ...[job, settings]: Parameters<PhotoPorts['trace']>
+): Promise<string> {
+  let doing = translate('Tracing the image…');
+  let busy: ReturnType<typeof toast.add> | null = null;
+  const slow = setTimeout(() => {
+    busy = toast.add({ type: 'loading', title: doing, timeout: 0 });
+  }, SLOW_TRACE_MS);
+  try {
+    return await renderEngine.trace(photoId, job, settings, (message) => {
+      doing = translate(message);
+      if (busy) toast.update(busy, { title: doing });
+    });
+  } finally {
+    clearTimeout(slow);
+    if (busy) toast.close(busy);
+  }
 }
 
 /** An area drawn as a mask over its picture (a float TIFF) in the render worker. */
@@ -113,17 +140,16 @@ export function photoPorts(photoId: string): PhotoPorts {
     async areaBounds(job) {
       await computed();
       const report = await areaPixels(photoId, job);
-      if (!report) return null;
-      const mask = await pixelFileData(report.blob);
-      const box = maskBounds(mask.data, mask.width, mask.height);
-      return (
-        box && {
-          x: box.x / mask.width,
-          y: box.y / mask.height,
-          width: box.width / mask.width,
-          height: box.height / mask.height,
-        }
-      );
+      // Measured by the render worker as it wrote the mask: not read here.
+      const box = report?.bounds;
+      if (!report || !box) return null;
+      const { width, height } = report.frame;
+      return {
+        x: box.x / width,
+        y: box.y / height,
+        width: box.width / width,
+        height: box.height / height,
+      };
     },
     async faces(on) {
       await computed();
@@ -159,7 +185,7 @@ export function photoPorts(photoId: string): PhotoPorts {
       await computed();
       // The worker traces the photo's pixels, so it must have it open.
       void renderEngine.open(photoId, photo.source.blob);
-      return renderEngine.trace(photoId, job, settings);
+      return tracePixels(photoId, job, settings);
     },
     keep: async (picture) => addAsset(await pixelFileOf(picture)),
     // Drawn apart from the photo: a version of it, nothing about it changed.

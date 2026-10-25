@@ -1,15 +1,22 @@
+import {
+  FREEFORM_POINT,
+  FREEFORM_SEGMENT,
+  type FreeformSources,
+} from '../../core/freeform-gradient';
 import type { GradientField } from '../../core/gradient-field';
 import { type GradientStop, paintStopValues } from '../../core/paint-geometry';
 import type { GradientPlane } from '../../core/vector-gradient';
 import { type GatherPass, runGatherPass } from './gather';
-import type { Picture } from './picture';
+import { closePicture, copyInto, newPicture, type Picture } from './picture';
 import { WGSL_PAINT_AT } from './style-masks';
 
 /*
  * Worker only. Paints worked out where each pixel is, in floats: a
- * gradient over a field (`core/gradient-field.ts`) and a tile repeated,
- * turned and scaled (a canvas pattern). The gradient and pattern fill
- * layers and the layer style's overlays and strokes paint with them.
+ * gradient over a field (`core/gradient-field.ts`), a tile repeated,
+ * turned and scaled (a canvas pattern), and a freeform gradient's colors
+ * (`core/freeform-gradient.ts`). The gradient and pattern fill layers,
+ * the layer style's overlays and strokes and the drawn shapes paint with
+ * them.
  */
 
 /** The field shapes, as the pass numbers them. */
@@ -281,4 +288,110 @@ export function planePicture(
     },
     stops,
   );
+}
+
+/**
+ * A freeform gradient (`freeformAt`): each pixel center (moved by the
+ * part's corner `ox`, `oy`) taken to the box's pixels (`a`…`f`), and
+ * there the colors of `points` points alone and then `segments` segments
+ * (`FreeformSources`, in `table` one after the other) mixed premultiplied
+ * by one over their nearness to the fourth; straight RGBA.
+ */
+const FREEFORM: GatherPass = {
+  name: 'freeform gradient',
+  inputs: 0,
+  values: ['ox', 'oy', 'a', 'b', 'c', 'd', 'e', 'f', 'points', 'segments'],
+  table: true,
+  code: /* wgsl */ `
+fn color_of(o: u32) -> vec4f {
+  return vec4f(table[o], table[o + 1u], table[o + 2u], table[o + 3u]);
+}
+fn pixel(p: vec2i) -> vec4f {
+  let x = f32(p.x) + values.ox + 0.5;
+  let y = f32(p.y) + values.oy + 0.5;
+  let at = vec2f(
+    values.a * x + values.c * y + values.e,
+    values.b * x + values.d * y + values.f
+  );
+  var weights = 0.0;
+  var sum = vec4f(0.0);
+  let points = u32(values.points);
+  for (var k = 0u; k < points; k++) {
+    let o = k * ${FREEFORM_POINT}u;
+    let off = at - vec2f(table[o], table[o + 1u]);
+    let n = dot(off, off) * table[o + 2u];
+    let w = 1.0 / (n * n + 1e-9);
+    weights += w;
+    sum += color_of(o + 3u) * w;
+  }
+  let first = points * ${FREEFORM_POINT}u;
+  let segments = u32(values.segments);
+  for (var k = 0u; k < segments; k++) {
+    let o = first + k * ${FREEFORM_SEGMENT}u;
+    // The nearest place on the segment, and the colors mixed there.
+    let from_start = at - vec2f(table[o], table[o + 1u]);
+    let run = vec2f(table[o + 2u], table[o + 3u]);
+    let t = clamp(dot(from_start, run) * table[o + 4u], 0.0, 1.0);
+    let off = from_start - t * run;
+    let reach = mix(table[o + 5u], table[o + 6u], t);
+    let n = dot(off, off) / (reach * reach);
+    let w = 1.0 / (n * n + 1e-9);
+    weights += w;
+    sum += mix(color_of(o + 7u), color_of(o + 11u), t) * w;
+  }
+  if (weights <= 0.0) { return vec4f(0.0); }
+  let alpha = sum.a / weights;
+  if (alpha <= 0.0) { return vec4f(0.0); }
+  return vec4f(sum.rgb / (weights * alpha), alpha);
+}
+`,
+};
+
+/** Point-pixels one run of the freeform pass works out at most: a longer one goes in bands of rows. */
+const FREEFORM_BAND = 2 ** 28;
+
+/**
+ * A `width` × `height` part of a freeform gradient, its corner at (`ox`,
+ * `oy`) of the picture: `sources` worked out where each pixel's middle
+ * falls in the box (`place`), straight RGBA. Every point and segment
+ * weighs on every pixel; a part with many is worked out in bands.
+ */
+export function freeformPicture(
+  device: GPUDevice,
+  width: number,
+  height: number,
+  ox: number,
+  oy: number,
+  place: TilePlace,
+  sources: FreeformSources,
+): Picture {
+  const points = sources.points.length / FREEFORM_POINT;
+  const segments = sources.segments.length / FREEFORM_SEGMENT;
+  const table = new Float32Array(
+    sources.points.length + sources.segments.length,
+  );
+  table.set(sources.points);
+  table.set(sources.segments, sources.points.length);
+  const band = (rows: number, from: number) =>
+    runGatherPass(
+      device,
+      FREEFORM,
+      [],
+      width,
+      rows,
+      { ox, oy: oy + from, ...place, points, segments },
+      table,
+    );
+  const rows = Math.max(
+    1,
+    Math.floor(FREEFORM_BAND / (width * Math.max(1, points + segments))),
+  );
+  if (rows >= height) return band(height, 0);
+  const out = newPicture(device, width, height);
+  for (let from = 0; from < height; from += rows) {
+    const part = band(Math.min(rows, height - from), from);
+    copyInto(device, part, out, 0, from);
+    closePicture(device, part);
+  }
+  return out;
 }

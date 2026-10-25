@@ -5,6 +5,7 @@ import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
 import type { PropsOf } from '../../schema';
 import { brushArtOf } from '../brushes';
 import { drawMarks, placeTransform } from '../paint-ops';
+import { sayIfFreeformSlow } from '../radial-fill';
 import type { shape } from './spec';
 import { shapeVector } from './vector';
 
@@ -29,10 +30,12 @@ export const gpuShape: GpuRenderer<typeof shape.props> = async (
   input,
   props,
   context,
-) =>
-  drawnPicture(
+) => {
+  sayIfFreeformSlow(props, context.status, input.width * input.height);
+  return drawnPicture(
     context.device,
     input.width,
     input.height,
     await shapeDrawing(input, props, context),
   );
+};

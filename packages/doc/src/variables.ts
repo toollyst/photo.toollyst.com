@@ -209,7 +209,7 @@ function valueFor(kind: VariableKind, value: unknown): string | boolean | null {
     return null;
   }
   if (typeof value !== 'string') return null;
-  return kind === 'picture' ? value.trim() || null : value.slice(0, 10_000);
+  return kind === 'picture' ? value.trim() || null : value;
 }
 
 /** Values given by variable id or name, as a set keeps them; and the names that are no variable. */

@@ -356,6 +356,28 @@ const OPEN = [
 ];
 
 /**
+ * `count` freeform points close together in the middle of the box, a
+ * little spread each, seeded: what a 256 grid cannot hold apart.
+ */
+function closePoints(count: number) {
+  let seed = 3;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const byte = () =>
+    Math.floor(random() * 256)
+      .toString(16)
+      .padStart(2, '0');
+  return Array.from({ length: count }, () => ({
+    x: 0.3 + random() * 0.4,
+    y: 0.3 + random() * 0.4,
+    color: `#${byte()}${byte()}${byte()}`,
+    spread: random() * 8,
+  }));
+}
+
+/**
  * The drawing layers' cases, by name (`kind …`): their settings over the
  * defaults. Each is drawn by both engines and exactly.
  */
@@ -451,6 +473,55 @@ export const DRAWING_CASES: Record<string, [string, Props]> = {
       strokeGradient: 'within',
       strokeGradientEnd: '#8000ff',
       fill: 'transparent',
+    },
+  ],
+  'shape freeform, few points, turned': [
+    'shape',
+    {
+      fillStyle: 'freeform',
+      fillPoints: [
+        { x: 0.1, y: 0.2, color: '#ff2040', spread: 40 },
+        { x: 0.85, y: 0.15, color: '#20c0ff', spread: 60 },
+        { x: 0.5, y: 0.9, color: '#ffe020', spread: 25 },
+        { x: 0.45, y: 0.45, color: '#102060', spread: 10 },
+      ],
+      placement: MOVED,
+    },
+  ],
+  'shape freeform, 300 close points': [
+    'shape',
+    {
+      fillStyle: 'freeform',
+      fillPoints: closePoints(300),
+      placement: { x: 0.05, y: 0.05, width: 0.9, height: 0.9, rotation: 0 },
+    },
+  ],
+  'shape freeform lines, slanted': [
+    'shape',
+    {
+      shape: 'ellipse',
+      fillStyle: 'freeform',
+      fillPoints: [
+        { x: 0.1, y: 0.2, color: '#ff0000', spread: 15, line: 0 },
+        { x: 0.5, y: 0.35, color: '#00ff00', spread: 30, line: 0 },
+        { x: 0.9, y: 0.2, color: '#0000ff', spread: 15, line: 0 },
+        { x: 0.2, y: 0.85, color: '#ffffff', spread: 20, line: 1 },
+        { x: 0.8, y: 0.8, color: '#202020', spread: 5, line: 1 },
+        { x: 0.5, y: 0.6, color: '#ff00ff', spread: 50 },
+      ],
+      placement: { ...MOVED, skewX: 15, flipY: true },
+    },
+  ],
+  'shape freeform see-through': [
+    'shape',
+    {
+      shape: 'star',
+      fillStyle: 'freeform',
+      fillPoints: [
+        { x: 0.2, y: 0.3, color: '#ff804099', spread: 50 },
+        { x: 0.8, y: 0.3, color: '#4080ff00', spread: 50 },
+        { x: 0.5, y: 0.8, color: '#20ff60', spread: 30 },
+      ],
     },
   ],
   'shape appearance: moved multiply outline, fill behind': [

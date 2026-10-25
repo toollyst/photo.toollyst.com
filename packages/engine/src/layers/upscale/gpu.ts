@@ -1,9 +1,9 @@
 import { onDeviceLost } from '../../render/gpu/device';
+import { GpuTileSink, PAST_RANGE } from '../../render/gpu/model-tiles';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, levelsOf, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { sizedPicture } from '../../render/gpu/resample-filter';
-import { GpuTileSink, PAST_RANGE } from '../../render/gpu/tiles';
 import type { RenderContext } from '../define';
 import { pixelsKey, upscaledSize, upscaler } from './model';
 import { type upscale, upscaleFactor } from './spec';

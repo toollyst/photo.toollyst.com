@@ -1,4 +1,6 @@
 import type { FloatSamples } from '../codecs/float-tiff';
+import { maskBounds } from '../core/mask-bounds';
+import type { PixelBox } from '../retouch/pixels';
 import { areaCanvas, isEmptyMask } from './area';
 import { reading } from './cache';
 import { cutToDrawn } from './drawn';
@@ -60,12 +62,15 @@ const MIN_CUT = 0.01;
 function pixelFile(
   canvas: OffscreenCanvas,
   samples: FloatSamples = 4,
+  /** Sees each band's bytes as they are read (RGBA), `top` its first row. */
+  seen?: (data: Uint8ClampedArray, top: number, rows: number) => void,
 ): Promise<Blob> {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('This device can’t draw a canvas.');
   const { width, height } = canvas;
   return writePixelFile({ width, height, samples }, (top, rows) => {
     const { data } = context.getImageData(0, top, width, rows);
+    seen?.(data, top, rows);
     const out = new Float32Array(width * rows * samples);
     // Each byte / 255, as `floatsOfBytes`: the 8-bit engine's, at 32 bits.
     if (samples === 4) {
@@ -84,6 +89,18 @@ async function cutOut(bitmap: ImageBitmap): Promise<BakeReport | null> {
   const cut = cutToDrawn(bitmap, MIN_CUT);
   if (!cut) return null;
   return { blob: await pixelFile(cut.canvas), ...cut.box, frame: cut.frame };
+}
+
+/** The box around two boxes. */
+function unionBox(a: PixelBox, b: PixelBox): PixelBox {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
 }
 
 /**
@@ -127,11 +144,15 @@ export async function areaFile(
   const work: Work = { live: () => !photo.dropped, status: () => {} };
   const mask = await areaMask(photo, area, work);
   if (isEmptyMask(mask)) return null;
-  return {
-    // A mask means one number a pixel: its alpha alone (RT-140).
-    blob: await pixelFile(mask, 1),
-    frame: { width: mask.width, height: mask.height },
-  };
+  let bounds: PixelBox | null = null;
+  // A mask means one number a pixel: its alpha alone (RT-140).
+  const blob = await pixelFile(mask, 1, (data, top, rows) => {
+    const band = maskBounds(data, mask.width, rows);
+    if (!band) return;
+    const y = band.y + top;
+    bounds = bounds ? unionBox(bounds, { ...band, y }) : { ...band, y };
+  });
+  return { blob, frame: { width: mask.width, height: mask.height }, bounds };
 }
 
 /** Steps drawn into pixels of their own, at full size (see the `bake` request). */

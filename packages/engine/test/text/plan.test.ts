@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-
 import { columnParts, standsUpright } from '../../src/layers/text/layout';
 import {
   type Measurer,
@@ -8,6 +7,8 @@ import {
   type TextPlan,
   warpPoint,
 } from '../../src/layers/text/plan';
+import { text as textLayer } from '../../src/layers/text/spec';
+import { normalizeProps } from '../../src/schema';
 
 const IMAGE = { width: 1000, height: 500 };
 
@@ -286,5 +287,49 @@ describe('planning text', () => {
     expect(plan({ warp: 'arc', warpBend: 0 }).warp).toBeNull();
     // Text on a path is never warped.
     expect(plan({ warp: 'arc', path: ACROSS }).warp).toBeNull();
+  });
+});
+
+describe('long text', () => {
+  const words = (letters: number) =>
+    Array.from({ length: Math.ceil(letters / 6) }, (_, k) =>
+      k % 40 === 39 ? 'words\n' : 'words ',
+    )
+      .join('')
+      .slice(0, letters);
+
+  it('keeps every letter: a text has no most', () => {
+    const long = words(200_000);
+    expect(normalizeProps(textLayer.props, { text: long }).text).toHaveLength(
+      200_000,
+    );
+  });
+
+  it('lays out in work that grows with the letters, not faster', () => {
+    // What it measures, counted: the same on a busy machine as an idle one.
+    const workOf = (letters: number, paragraphs: boolean) => {
+      let work = 0;
+      const counting: Measurer = Object.assign(
+        (px: number) => ({
+          measureText: (part: string) => {
+            work += part.length + 1;
+            return { width: (Array.from(part).length * px) / 2 };
+          },
+        }),
+        { baseline: (px: number) => px * 0.8 },
+      );
+      const said = paragraphs
+        ? words(letters)
+        : words(letters).replace(/\n/g, ' ');
+      const made = planText(text({ text: said, size: 1 }), IMAGE, counting);
+      expect(made?.lines.length).toBeGreaterThan(letters / 400);
+      return work;
+    };
+    for (const paragraphs of [true, false]) {
+      const short = workOf(20_000, paragraphs);
+      const long = workOf(200_000, paragraphs);
+      // Ten times the letters: ten times the work (a hundred if square).
+      expect(long / short).toBeLessThan(12);
+    }
   });
 });

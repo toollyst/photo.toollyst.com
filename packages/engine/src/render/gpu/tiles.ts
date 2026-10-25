@@ -1,81 +1,79 @@
-import type { LevelTileSink } from '../../core/tiles';
-import type { LevelPixels } from '../../retouch/pixels';
-import { type PixelPass, runPixelPass } from './pass';
+import { rowBands, type TileBox, tileBoxes } from '../../core/picture-tiles';
 import {
   closePicture,
-  copyInto,
+  floatsOf,
   newPicture,
   type Picture,
-  pictureOfLevels,
+  READ_BAND_BYTES,
 } from './picture';
 
 /*
- * Worker only. Where a model's tiles go on the GPU engine (`core/tiles.ts`'s
- * `runTiles`): each tile up as it was drawn, unrounded, faded in over the
- * tiles before it across their overlap as `blendTile` fades, on the GPU.
- * Only the tile's part of the picture is worked on, then copied in.
+ * Worker only. A picture larger than one texture holds (the GPU's
+ * `maxTextureDimension2D`, 16384 px a side on this Mac): its tiles, each a
+ * picture that fits, side by side (high-bit-pipeline.md §3, G11). A layer
+ * that makes a picture of any size (Panorama) makes it so; one tile is a
+ * picture as any other.
  */
 
-/** The tile (input) over what is there (`under`, its corner at `x`, `y`) across the overlaps. */
-const LAY: PixelPass = {
-  name: 'tile: lay',
-  values: ['x', 'y', 'left', 'top'],
-  pictures: ['under'],
-  code: /* wgsl */ `
-fn ramp(at: f32, length: f32) -> f32 {
-  return select(1.0, (at + 0.5) / length, at < length);
-}
-fn pixel(color: vec4f) -> vec4f {
-  let p = vec2f(here);
-  let w = ramp(p.y, values.top) * ramp(p.x, values.left);
-  let below = textureLoad(under, here + vec2u(u32(values.x), u32(values.y)), 0);
-  return color * w + below * (1.0 - w);
-}
-`,
+export type TiledPicture = {
+  width: number;
+  height: number;
+  /** Row by row, covering the picture exactly (`tileBoxes`). */
+  tiles: { box: TileBox; picture: Picture }[];
 };
-
-/** The tiles laid into a `width` × `height` picture (`picture`, its colors only; every pixel gets a tile). */
-export class GpuTileSink implements LevelTileSink {
-  readonly picture: Picture;
-
-  constructor(
-    private readonly device: GPUDevice,
-    width: number,
-    height: number,
-  ) {
-    this.picture = newPicture(device, width, height);
-  }
-
-  lay(tile: LevelPixels, x: number, y: number, left: number, top: number) {
-    const part = pictureOfLevels(this.device, tile);
-    if (!left && !top) {
-      copyInto(this.device, part, this.picture, x, y);
-      closePicture(this.device, part);
-      return;
-    }
-    const laid = runPixelPass(
-      this.device,
-      LAY,
-      part,
-      { x, y, left, top },
-      { pictures: { under: this.picture } },
-    );
-    closePicture(this.device, part);
-    copyInto(this.device, laid, this.picture, x, y);
-    closePicture(this.device, laid);
-  }
-}
 
 /**
- * What a model saw clipped away (each color less its 0–1 part: light past
- * white, colors past sRGB), to put back on what it drew; opaque.
+ * Levels (0–255, straight, unrounded: what the CPU parts work on) as tiles
+ * of at most `side` px a side, put up a band of rows at a time.
  */
-export const PAST_RANGE: PixelPass = {
-  name: 'model: past range',
-  values: [],
-  code: /* wgsl */ `
-fn pixel(color: vec4f) -> vec4f {
-  return vec4f(color.rgb - clamp(color.rgb, vec3f(0.0), vec3f(1.0)), 1.0);
+export function tiledOfLevels(
+  device: GPUDevice,
+  pixels: { width: number; height: number; data: Float32Array },
+  side: number,
+): TiledPicture {
+  const { width, height, data } = pixels;
+  const tiles = tileBoxes(width, height, side).map((box) => {
+    const picture = newPicture(device, box.width, box.height);
+    const rowFloats = box.width * 4;
+    for (const band of rowBands(box.height, rowFloats * 4, READ_BAND_BYTES)) {
+      const floats = new Float32Array(rowFloats * band.rows);
+      for (let y = 0; y < band.rows; y++) {
+        const from = ((box.y + band.y + y) * width + box.x) * 4;
+        for (let i = 0; i < rowFloats; i++) {
+          floats[y * rowFloats + i] = data[from + i] / 255;
+        }
+      }
+      device.queue.writeTexture(
+        { texture: picture.texture, origin: [0, band.y] },
+        floats,
+        { bytesPerRow: rowFloats * 4, rowsPerImage: band.rows },
+        [box.width, band.rows],
+      );
+    }
+    return { box, picture };
+  });
+  return { width, height, tiles };
 }
-`,
-};
+
+/** The tiled picture's RGBA floats, row by row, as one picture's. */
+export async function floatsOfTiled(
+  device: GPUDevice,
+  tiled: TiledPicture,
+): Promise<Float32Array> {
+  const out = new Float32Array(tiled.width * tiled.height * 4);
+  for (const { box, picture } of tiled.tiles) {
+    const floats = await floatsOf(device, picture);
+    for (let y = 0; y < box.height; y++) {
+      out.set(
+        floats.subarray(y * box.width * 4, (y + 1) * box.width * 4),
+        ((box.y + y) * tiled.width + box.x) * 4,
+      );
+    }
+  }
+  return out;
+}
+
+/** Lets every tile go. */
+export function closeTiled(device: GPUDevice, tiled: TiledPicture) {
+  for (const { picture } of tiled.tiles) closePicture(device, picture);
+}

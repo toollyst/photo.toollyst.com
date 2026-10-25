@@ -248,8 +248,7 @@ export function textOf(
   if (value === null) return null;
   if (!isObject(value)) return base;
   const from = base ?? { text: '{name}', size: 9, color: '#000000' };
-  const text =
-    typeof value.text === 'string' ? value.text.slice(0, 200) : from.text;
+  const text = typeof value.text === 'string' ? value.text : from.text;
   if (!text.trim()) return null;
   return {
     ...typeStyleOf(value, from),

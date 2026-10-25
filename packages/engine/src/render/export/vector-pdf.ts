@@ -1,13 +1,9 @@
 import { PdfVectors, pdfRgb, pdfWrites } from '../../pdf/vectors';
 import { cutToDrawn } from '../drawn';
+import { deflateOnFiles as deflate } from '../files';
 import type { PhotoState } from '../state';
 import { basePicture } from './base-picture';
-import {
-  pdfDeflate as deflate,
-  type PdfX,
-  pdfImage,
-  rgbaPlanes,
-} from './pdf-file';
+import { type PdfX, pdfImage, rgbaPlanes } from './pdf-file';
 import { type VectorWriter, writeVectorFile } from './vector-file';
 
 /*
@@ -19,7 +15,10 @@ import { type VectorWriter, writeVectorFile } from './vector-file';
  * vectors.
  */
 
-/** Pixels as a lossless image XObject, with its alpha when any shows through. */
+/**
+ * Pixels as a lossless image XObject, with its alpha when any shows
+ * through: each plane's one stream deflated by a file worker.
+ */
 async function losslessImage(vectors: PdfVectors, data: ImageData) {
   const { width, height } = data;
   const { rgb, alpha } = rgbaPlanes(data.data);

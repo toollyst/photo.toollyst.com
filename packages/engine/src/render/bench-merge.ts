@@ -2,6 +2,7 @@ import { boxBlur } from '../core/box-blur';
 import { resamplePixels } from '../core/resample-filter';
 import type { LayerKind } from '../layers';
 import { gpuRenderers } from '../layers/gpu-renderers';
+import { panoramaTiles } from '../layers/panorama/gpu';
 import { MATCH_SIDE } from '../layers/panorama/render';
 import { ALIGN_SIDE, scaled } from '../layers/stack/render';
 import { alignAffine, IDENTITY, warpLayer } from '../stack/align';
@@ -17,7 +18,6 @@ import {
 import {
   grayOf,
   type PanoramaLayout,
-  panoramaBounds,
   planPanorama,
   scalePlan,
   stitch,
@@ -36,7 +36,7 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
-import { createCanvas, fitScale } from './canvas';
+import { createCanvas } from './canvas';
 import { gpuDevice } from './gpu/device';
 import {
   closePicture,
@@ -45,6 +45,7 @@ import {
   pictureOfFloats,
 } from './gpu/picture';
 import type { GpuContext } from './gpu/renderer';
+import { closeTiled, floatsOfTiled } from './gpu/tiles';
 
 /*
  * Worker only. The layers that merge shots (Merge photos, Panorama;
@@ -246,13 +247,8 @@ function exactStack(props: Props, input: Floats, other: Floats): Float32Array {
   return out;
 }
 
-/** Panorama worked out on the CPU, as the GPU layer runs it; with its size. */
-function exactPanorama(
-  props: Props,
-  input: Floats,
-  other: Floats,
-  scale: number,
-): Floats {
+/** Panorama worked out on the CPU, as the GPU layer runs it (at its own size); with its size. */
+function exactPanorama(props: Props, input: Floats, other: Floats): Floats {
   const shots = [input, other].map((shot) => ({
     shot,
     width: Math.round((shot.width * input.height) / shot.height),
@@ -273,14 +269,11 @@ function exactPanorama(
     String(props.layout) as PanoramaLayout,
   );
   const full = scalePlan(plan, 1 / small);
-  const { minX, minY, maxX, maxY } = panoramaBounds(full);
-  const fit = fitScale((maxX - minX) / scale, (maxY - minY) / scale);
   const warp = Number(props.boundaryWarp) / 100;
   let out = stitch(
     shots.map(({ shot, width, height }) => levelsOf(shot, width, height)),
     full,
     {
-      scale: fit,
       blend: Boolean(props.blend),
       crop: Boolean(props.crop) && !warp && !props.fillEdges,
     },
@@ -297,11 +290,10 @@ function exactOf(
   props: Props,
   input: Floats,
   other: Floats,
-  scale: number,
 ): Floats {
   return kind === 'stack'
     ? { ...input, data: exactStack(props, input, other) }
-    : exactPanorama(props, input, other, scale);
+    : exactPanorama(props, input, other);
 }
 
 /** A picture's floats with its size. */
@@ -393,7 +385,6 @@ export async function exactMerges(
           props,
           await floatsWith(device, input),
           await floatsWith(device, other),
-          scale,
         );
         out[`${entry.kind} ${n}${at}`] = sizeApart(gpu, exact)
           ? Number.NaN
@@ -422,7 +413,8 @@ function brightOf(device: GPUDevice, floats: Floats) {
  * G3, or `8-bit sized kind n`; a size apart is a NaN); and on its shots past 0–1 (the panorama's
  * cut from the scene past 0–1): none NaN (`bright kind n nonfinite`), the
  * brightest level kept (`bright kind n most`) and the GPU against the CPU
- * (`exact bright kind n`).
+ * (`exact bright kind n`); and each panorama made in tiles against it made
+ * whole (`tiledApart`).
  */
 export async function parityMerge(
   width: number,
@@ -532,10 +524,22 @@ export async function parityMerge(
         if (i % 4 !== 3) most = Math.max(most, bright.data[i]);
       }
       out[`bright ${entry.kind} ${n} most`] = Math.round(most * 25500) / 100;
-      const exact = exactOf(entry, props, input, other, 1);
+      const exact = exactOf(entry, props, input, other);
       out[`exact bright ${entry.kind} ${n}`] = sizeApart(bright, exact)
         ? Number.NaN
         : farthest(bright.data, exact.data);
+      if (entry.kind === 'panorama') {
+        Object.assign(
+          out,
+          await tiledApart(
+            device,
+            n,
+            props,
+            pictures[from],
+            pictures[entry.other],
+          ),
+        );
+      }
     }
   } finally {
     for (const picture of Object.values(pictures))
@@ -543,4 +547,50 @@ export async function parityMerge(
     close();
   }
   return out;
+}
+
+/** The side tiles are cut to here: a few times less than the bench's photo, as a 30,000 px panorama is past the GPU's. */
+const TILE_SIDE = 128;
+
+/**
+ * The panorama made in tiles of `TILE_SIDE` (its shots sized in tiles
+ * too where they pass it) against the same panorama as one picture
+ * (`tiled panorama n`, 0: the same pixels), and its largest tile's side
+ * (`tiled panorama n side`, at most `TILE_SIDE`); a size apart is a NaN.
+ */
+async function tiledApart(
+  device: GPUDevice,
+  n: number,
+  props: Props,
+  input: Picture,
+  other: Picture,
+): Promise<Record<string, number>> {
+  const one = await rendered(
+    device,
+    { kind: 'panorama', other: 'along', given: {} },
+    props,
+    input,
+    other,
+    1,
+  );
+  const tiled = await panoramaTiles(
+    input,
+    props as never,
+    contextOf(device, other, 1),
+    { side: TILE_SIDE },
+  );
+  try {
+    const floats = await floatsOfTiled(device, tiled);
+    return {
+      [`tiled panorama ${n}`]:
+        one.width !== tiled.width || one.height !== tiled.height
+          ? Number.NaN
+          : farthest(floats, one.data),
+      [`tiled panorama ${n} side`]: Math.max(
+        ...tiled.tiles.map(({ box }) => Math.max(box.width, box.height)),
+      ),
+    };
+  } finally {
+    closeTiled(device, tiled);
+  }
 }

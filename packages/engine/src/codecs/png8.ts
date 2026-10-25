@@ -1,13 +1,14 @@
 import { chunkBytes } from './apng';
-import { deflate } from './deflate';
+import { type Deflate, deflate } from './deflate';
 import { indexColors } from './gif';
 
 /*
  * PNG-8, as Photoshop's Save for Web writes it: the picture in at most 256
  * colors (the GIF's palette and dithering), a palette PNG with the
  * see-through pixels as one fully clear entry. Smaller than a full-color
- * PNG for flat art, logos and icons. The rows are deflated by the
- * platform's CompressionStream (zlib), as PNG's IDAT holds them.
+ * PNG for flat art, logos and icons. The rows are deflated as zlib, as
+ * PNG's IDAT holds them: by `pack` (the platform's CompressionStream here
+ * unless said; the render worker gives its file workers').
  */
 
 export type Png8Options = {
@@ -23,6 +24,7 @@ const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 export async function encodePng8(
   pixels: { data: Uint8ClampedArray; width: number; height: number },
   options: Png8Options,
+  pack: Deflate = deflate,
 ): Promise<Uint8Array> {
   const { width, height } = pixels;
   const { palette, clear, frames } = indexColors(
@@ -60,7 +62,7 @@ export async function encodePng8(
           ),
         ]
       : []),
-    chunkBytes('IDAT', await deflate(rows)),
+    chunkBytes('IDAT', await pack(rows)),
     chunkBytes('IEND', new Uint8Array(0)),
   ];
   const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));

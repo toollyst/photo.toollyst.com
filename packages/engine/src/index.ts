@@ -151,7 +151,6 @@ export {
   isVectorArea,
   MAX_AREA_FEATHER,
   MAX_AREA_RESHAPE,
-  MAX_PEOPLE,
   MODEL_AREA_KINDS,
   normalizeArea,
   normalizeAreaModify,
@@ -268,7 +267,6 @@ export {
 export {
   type FreeformPoint,
   freeformField,
-  MAX_FREEFORM_POINTS,
   normalizeFreeformPoints,
 } from './core/freeform-gradient';
 export {
@@ -363,7 +361,6 @@ export {
   readLutFile,
   sampleLut,
 } from './core/lut';
-export { maskBounds } from './core/mask-bounds';
 export {
   type AreaMeasure,
   areaMeasure,
@@ -492,7 +489,7 @@ export {
   type Piece,
   piecesOf,
 } from './core/pieces';
-export { type FieldPin, MAX_PINS } from './core/pins';
+export type { FieldPin } from './core/pins';
 export {
   applyHomography,
   cornersOnImage,
@@ -1106,11 +1103,9 @@ export {
   valuesOf,
 } from './tool/materialize';
 export {
-  MAX_TRACE_COLORS,
   MIN_TRACE_COLORS,
   TRACE_COLORS,
   TRACE_PRESETS,
-  TRACE_SIDE,
   type TracePreset,
   type TraceSettings,
 } from './trace/settings';

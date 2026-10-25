@@ -66,6 +66,8 @@ type Run = {
 type Pending = {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
+  /** What the worker says it is doing meanwhile (`progress`). */
+  progress?: (message: string) => void;
 };
 
 let worker: Worker | null = null;
@@ -291,6 +293,10 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     connectFilePorts();
     return;
   }
+  if (data.type === 'progress') {
+    pending.get(data.id)?.progress?.(data.message);
+    return;
+  }
   if (data.type === 'reply') {
     const request = pending.get(data.id);
     if (!request) return;
@@ -345,10 +351,15 @@ function post(request: WorkerRequest, transfer: Transferable[] = []) {
 function ask<T>(
   request: (id: number) => WorkerRequest,
   transfer: Transferable[] = [],
+  progress?: (message: string) => void,
 ): Promise<T> {
   const id = nextId++;
   return new Promise<T>((resolve, reject) => {
-    pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
+    pending.set(id, {
+      resolve: resolve as (value: unknown) => void,
+      reject,
+      progress,
+    });
     post(request(id), transfer);
   });
 }
@@ -676,12 +687,62 @@ export const renderEngine = {
   },
 
   /**
-   * Traces a picture (what shows, or a layer alone) into vector shapes,
-   * after the run in progress: the SVG file's text, in pixels of a copy at
-   * most TRACE_SIDE long. VTracer loads from the CDN the first time.
+   * A Deflate stream (a ZIP's file: raw Deflate when `raw`) inflated by a
+   * file worker, never past `most` bytes: null past it. The window
+   * inflates none of the person's files: that takes seconds for a large
+   * one, and holds the thread it runs on.
    */
-  trace: (photoId: string, job: TraceJob, settings: TraceSettings) =>
-    ask<string>((id) => ({ type: 'trace', id, photoId, job, settings })),
+  inflate: (file: Blob, options: { raw?: boolean; most?: number } = {}) =>
+    ask<Blob | null>((id) => ({
+      type: 'inflate',
+      id,
+      file,
+      raw: options.raw ?? false,
+      ...(options.most === undefined ? {} : { most: options.most }),
+    })),
+
+  /**
+   * Bytes compressed as zlib by a file worker, the very bytes the
+   * platform's CompressionStream makes (a `Deflate`). Bytes that are their
+   * buffer's own are handed over (the caller's are emptied); others are
+   * copied first. The window deflates none of its files.
+   */
+  deflate: (bytes: Uint8Array): Promise<Uint8Array> => {
+    const own =
+      bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+        ? (bytes as Uint8Array<ArrayBuffer>)
+        : bytes.slice();
+    return ask<Uint8Array>(
+      (id) => ({ type: 'deflate', id, bytes: own }),
+      [own.buffer],
+    );
+  },
+
+  /**
+   * A TIFF the person opens, its first picture's straight RGBA bytes (8
+   * bits a sample), read by the render worker with its Deflate pieces
+   * inflated by the file workers: nothing of it on the window.
+   */
+  decodeTiff: (file: Blob) =>
+    ask<PixelBytes>((id) => ({ type: 'decode-tiff', id, file })),
+
+  /**
+   * Traces a picture (what shows, or a layer alone) into vector shapes,
+   * after the run in progress: the SVG file's text, in the picture's own
+   * pixels. VTracer loads from the CDN the first time. `status` hears what
+   * it is doing meanwhile (English: the editor translates).
+   */
+  trace: (
+    photoId: string,
+    job: TraceJob,
+    settings: TraceSettings,
+    status?: (message: string) => void,
+  ) =>
+    ask<string>(
+      (id) => ({ type: 'trace', id, photoId, job, settings }),
+      [],
+      status,
+    ),
 
   /** Ends a run's wait to settle, so it computes at full size now. */
   flush(photoId: string) {

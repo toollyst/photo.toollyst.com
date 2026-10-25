@@ -280,8 +280,10 @@ export type MemoryWindow = DocumentDeps &
     bodies: Map<string, number[][]>;
     /** The people the people model finds on each photo, left to right; none if not set. */
     people: Map<string, Person[]>;
-    /** Every trace asked for, in order; each gives TRACED_SVG. */
+    /** Every trace asked for, in order; each gives `tracedSvg`. */
     traced: { photoId: string; job: TraceJob; settings: TraceSettings }[];
+    /** What a trace gives: TRACED_SVG unless a test sets another. */
+    tracedSvg: string;
     activeId: string | null;
     /** The steps picked together on a photo, as `select` with `same` picks them. */
     picked: Map<string, string[]>;
@@ -386,6 +388,7 @@ export function createMemoryWindow(
     bodies: new Map(),
     people: new Map(),
     traced: [],
+    tracedSvg: TRACED_SVG,
     modelItems_: [
       {
         item: 'faces',
@@ -973,7 +976,7 @@ export function createMemoryWindow(
         cameraData: async () => `camera-${photoId}`,
         async trace(job, settings) {
           window.traced.push({ photoId, job, settings });
-          return TRACED_SVG;
+          return window.tracedSvg;
         },
         // The photo's color, brighter or darker by its own Adjust's
         // exposure as the engine's (doubled every 50), clipped.

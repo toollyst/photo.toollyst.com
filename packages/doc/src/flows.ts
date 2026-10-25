@@ -150,8 +150,6 @@ export type FlowProblem =
   | { problem: 'no-body'; count: number }
   /** Crops, resizes or turns besides the one the edit sets: undo or hide them first. */
   | { problem: 'reframed' }
-  /** A trace with more points than the layers hold well: fewer colors would do. */
-  | { problem: 'too-detailed'; points: number }
   /** Camera RAW needs a photo opened from a camera RAW file. */
   | { problem: 'not-raw' }
   /** The text's letters can't be outlines. */

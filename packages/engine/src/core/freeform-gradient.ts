@@ -7,7 +7,9 @@
  * near it is to each point or segment, measured in its spread (inverse
  * distance, squared): a point's own color where it sits, the colors
  * meeting between. Mixed premultiplied, so a see-through point fades
- * rather than darkens. Pure: the points in, RGBA out.
+ * rather than darkens. Pure: the points in, RGBA out. The GPU engine
+ * works it out in floats at every pixel (`render/gpu/paint.ts`, against
+ * `freeformAt`); the 8-bit engine in bytes on a small grid, stretched.
  */
 
 /**
@@ -21,9 +23,6 @@ export type FreeformPoint = {
   spread: number;
   line?: number;
 };
-
-/** The most points one fill holds. */
-export const MAX_FREEFORM_POINTS = 32;
 
 /** How far a point reaches with no spread, and with all of it, as a share of the box's diagonal. */
 const REACH = { least: 0.05, most: 1 };
@@ -40,32 +39,200 @@ const finite = (value: unknown): value is number =>
 
 const round5 = (value: number) => Math.round(value * 100000) / 100000;
 
-/** Points as kept: a place, a color, a spread; at most `MAX_FREEFORM_POINTS`. */
+/** Points as kept: a place, a color, a spread; every one (Illustrator has no most). */
 export function normalizeFreeformPoints(value: unknown): FreeformPoint[] {
   if (!Array.isArray(value)) return [];
-  return value
-    .flatMap((item) => {
-      if (typeof item !== 'object' || item === null) return [];
-      const { x, y, color, spread, line } = item as Record<string, unknown>;
-      if (!finite(x) || !finite(y) || typeof color !== 'string') return [];
-      return [
-        {
-          x: round5(Math.min(1, Math.max(0, x))),
-          y: round5(Math.min(1, Math.max(0, y))),
-          color,
-          spread: finite(spread) ? Math.min(100, Math.max(0, spread)) : 50,
-          ...(finite(line) && Number.isInteger(line) && line >= 0
-            ? { line }
-            : {}),
-        },
-      ];
-    })
-    .slice(0, MAX_FREEFORM_POINTS);
+  return value.flatMap((item) => {
+    if (typeof item !== 'object' || item === null) return [];
+    const { x, y, color, spread, line } = item as Record<string, unknown>;
+    if (!finite(x) || !finite(y) || typeof color !== 'string') return [];
+    return [
+      {
+        x: round5(Math.min(1, Math.max(0, x))),
+        y: round5(Math.min(1, Math.max(0, y))),
+        color,
+        spread: finite(spread) ? Math.min(100, Math.max(0, spread)) : 50,
+        ...(finite(line) && Number.isInteger(line) && line >= 0
+          ? { line }
+          : {}),
+      },
+    ];
+  });
+}
+
+/** Point-pixels past which a field takes about half a second or more (500 points at 256 × 256). */
+const SLOW_WORK = 3e7;
+/** The same on the GPU, at every pixel: about half a second (1024 points over 24 MP on an M-series GPU). */
+const GPU_SLOW_WORK = 2e10;
+
+/** The longest side the 8-bit engine works a fill's field out at (`layers/paint.ts`), then stretches it. */
+export const FREEFORM_SIDE = 256;
+
+/**
+ * Whether a fill of `points` takes long enough to say so: in the 8-bit
+ * engine (its field `FREEFORM_SIDE` a side), or, given the `pixels` it
+ * covers at most, in the GPU engine, which works it out at every pixel.
+ */
+export const freeformIsSlow = (points: readonly unknown[], pixels?: number) =>
+  pixels === undefined
+    ? points.length * FREEFORM_SIDE * FREEFORM_SIDE > SLOW_WORK
+    : points.length * pixels > GPU_SLOW_WORK;
+
+/** How many numbers a point alone takes in `FreeformSources.points`. */
+export const FREEFORM_POINT = 7;
+/** How many numbers a segment of a line takes in `FreeformSources.segments`. */
+export const FREEFORM_SEGMENT = 15;
+
+/**
+ * The points and lines of a fill as a `width` × `height` box (in its
+ * pixels) works them out, in flat arrays. Each point alone: its place,
+ * one over its reach squared, its color premultiplied (0–1). Each
+ * segment (each point of a line to the next): its start, its run, one
+ * over the run squared (0 for none), the reach at each end, the color
+ * at each end.
+ */
+export type FreeformSources = {
+  points: Float64Array;
+  segments: Float64Array;
+};
+
+/** The fill's `points` as a `width` × `height` box works them out (`FreeformSources`). */
+export function freeformSources(
+  points: readonly FreeformPoint[],
+  width: number,
+  height: number,
+): FreeformSources {
+  const diagonal = Math.hypot(width, height);
+  type Source = {
+    x: number;
+    y: number;
+    // Premultiplied.
+    c: [number, number, number, number];
+    reach: number;
+    line?: number;
+  };
+  const each: Source[] = points.map((point) => {
+    const [r, g, b, a] = rgbaOf(point.color);
+    const alpha = a / 255;
+    return {
+      x: point.x * width,
+      y: point.y * height,
+      c: [(r / 255) * alpha, (g / 255) * alpha, (b / 255) * alpha, alpha],
+      reach:
+        diagonal *
+        (REACH.least + ((REACH.most - REACH.least) * point.spread) / 100),
+      line: point.line,
+    };
+  });
+  // Lines: each point to the next of its line; a point alone stands alone.
+  const segments: [Source, Source][] = [];
+  const lone: Source[] = [];
+  const lines = new Map<number, Source[]>();
+  for (const point of each) {
+    if (point.line === undefined) lone.push(point);
+    else {
+      const line = lines.get(point.line);
+      if (line) line.push(point);
+      else lines.set(point.line, [point]);
+    }
+  }
+  for (const line of lines.values()) {
+    if (line.length === 1) lone.push(line[0]);
+    for (let i = 0; i + 1 < line.length; i++) {
+      segments.push([line[i], line[i + 1]]);
+    }
+  }
+  const lp = new Float64Array(lone.length * FREEFORM_POINT);
+  lone.forEach((point, k) => {
+    lp.set(
+      [point.x, point.y, 1 / (point.reach * point.reach), ...point.c],
+      k * FREEFORM_POINT,
+    );
+  });
+  const sg = new Float64Array(segments.length * FREEFORM_SEGMENT);
+  segments.forEach(([p, q], k) => {
+    const dx = q.x - p.x;
+    const dy = q.y - p.y;
+    const length2 = dx * dx + dy * dy;
+    sg.set(
+      [
+        p.x,
+        p.y,
+        dx,
+        dy,
+        length2 > 0 ? 1 / length2 : 0,
+        p.reach,
+        q.reach,
+        ...p.c,
+        ...q.c,
+      ],
+      k * FREEFORM_SEGMENT,
+    );
+  });
+  return { points: lp, segments: sg };
+}
+
+/**
+ * The fill at a place (`px`, `py`, in the box's pixels as `sources` were
+ * worked out for), straight RGBA 0–1, unrounded: the colors of every
+ * point and segment, premultiplied, mixed by one over their nearness
+ * (distance over reach) to the fourth. Clear with none.
+ */
+export function freeformAt(
+  { points: lp, segments: sg }: FreeformSources,
+  px: number,
+  py: number,
+): [number, number, number, number] {
+  const P = FREEFORM_POINT;
+  const S = FREEFORM_SEGMENT;
+  let weights = 0;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let a = 0;
+  for (let o = 0; o < lp.length; o += P) {
+    const ex = px - lp[o];
+    const ey = py - lp[o + 1];
+    const n = (ex * ex + ey * ey) * lp[o + 2];
+    const w = 1 / (n * n + 1e-9);
+    weights += w;
+    r += lp[o + 3] * w;
+    g += lp[o + 4] * w;
+    b += lp[o + 5] * w;
+    a += lp[o + 6] * w;
+  }
+  for (let o = 0; o < sg.length; o += S) {
+    // The nearest place on the segment, and the colors mixed there.
+    const ex = px - sg[o];
+    const ey = py - sg[o + 1];
+    const dx = sg[o + 2];
+    const dy = sg[o + 3];
+    const t = Math.min(1, Math.max(0, (ex * dx + ey * dy) * sg[o + 4]));
+    const u = 1 - t;
+    const fx = ex - t * dx;
+    const fy = ey - t * dy;
+    const reach = sg[o + 5] * u + sg[o + 6] * t;
+    const n = (fx * fx + fy * fy) / (reach * reach);
+    const w = 1 / (n * n + 1e-9);
+    weights += w;
+    r += (sg[o + 7] * u + sg[o + 11] * t) * w;
+    g += (sg[o + 8] * u + sg[o + 12] * t) * w;
+    b += (sg[o + 9] * u + sg[o + 13] * t) * w;
+    a += (sg[o + 10] * u + sg[o + 14] * t) * w;
+  }
+  if (!weights) return [0, 0, 0, 0];
+  const alpha = a / weights;
+  if (!(alpha > 0)) return [0, 0, 0, 0];
+  const k = 1 / (weights * alpha);
+  return [r * k, g * k, b * k, alpha];
 }
 
 /**
  * The fill of a `width` × `height` picture of the box (RGBA bytes): each
- * pixel the points' and lines' colors mixed by nearness.
+ * pixel the points' and lines' colors mixed by nearness (`freeformAt`,
+ * rounded to bytes). Every point and segment weighs on every pixel (the
+ * weight is never zero), so it is points × pixels; what one row shares
+ * (each point's height off the row) is worked out once a row.
  */
 export function freeformField(
   points: readonly FreeformPoint[],
@@ -74,104 +241,61 @@ export function freeformField(
 ): Uint8ClampedArray<ArrayBuffer> {
   const data = new Uint8ClampedArray(width * height * 4);
   if (!points.length) return data;
-  const diagonal = Math.hypot(width, height);
-  const each = points.map((point) => {
-    const [r, g, b, a] = rgbaOf(point.color);
-    const alpha = a / 255;
-    const reach =
-      diagonal *
-      (REACH.least + ((REACH.most - REACH.least) * point.spread) / 100);
-    return {
-      x: point.x * width,
-      y: point.y * height,
-      // Premultiplied.
-      r: r * alpha,
-      g: g * alpha,
-      b: b * alpha,
-      a: alpha,
-      reach,
-      line: point.line,
-    };
-  });
-  type Source = (typeof each)[number];
-  // Lines: each point to the next of its line; a point alone stands alone.
-  const segments: [Source, Source][] = [];
-  const lone: Source[] = [];
-  const lines = new Map<number, Source[]>();
-  for (const point of each) {
-    if (point.line === undefined) lone.push(point);
-    else lines.set(point.line, [...(lines.get(point.line) ?? []), point]);
-  }
-  for (const line of lines.values()) {
-    if (line.length === 1) lone.push(line[0]);
-    for (let i = 0; i + 1 < line.length; i++) {
-      segments.push([line[i], line[i + 1]]);
-    }
-  }
+  const { points: lp, segments: sg } = freeformSources(points, width, height);
+  const P = FREEFORM_POINT;
+  const S = FREEFORM_SEGMENT;
+  const nl = lp.length / P;
+  const ns = sg.length / S;
+  // Each point's height off the row, squared.
+  const rowDy2 = new Float64Array(nl);
   for (let y = 0; y < height; y++) {
+    const py = y + 0.5;
+    for (let k = 0; k < nl; k++) rowDy2[k] = (py - lp[k * P + 1]) ** 2;
     for (let x = 0; x < width; x++) {
       const px = x + 0.5;
-      const py = y + 0.5;
       let weights = 0;
       let r = 0;
       let g = 0;
       let b = 0;
       let a = 0;
-      const add = (
-        d2: number,
-        reach: number,
-        cr: number,
-        cg: number,
-        cb: number,
-        ca: number,
-      ) => {
-        const n = d2 / (reach * reach);
+      for (let k = 0, o = 0; k < nl; k++, o += P) {
+        const ex = px - lp[o];
+        const n = (ex * ex + rowDy2[k]) * lp[o + 2];
         const w = 1 / (n * n + 1e-9);
         weights += w;
-        r += cr * w;
-        g += cg * w;
-        b += cb * w;
-        a += ca * w;
-      };
-      for (const point of lone) {
-        add(
-          (px - point.x) ** 2 + (py - point.y) ** 2,
-          point.reach,
-          point.r,
-          point.g,
-          point.b,
-          point.a,
-        );
+        r += lp[o + 3] * w;
+        g += lp[o + 4] * w;
+        b += lp[o + 5] * w;
+        a += lp[o + 6] * w;
       }
-      for (const [p, q] of segments) {
+      for (let k = 0, o = 0; k < ns; k++, o += S) {
         // The nearest place on the segment, and the colors mixed there.
-        const dx = q.x - p.x;
-        const dy = q.y - p.y;
-        const length2 = dx * dx + dy * dy;
-        const t =
-          length2 > 0
-            ? Math.min(
-                1,
-                Math.max(0, ((px - p.x) * dx + (py - p.y) * dy) / length2),
-              )
-            : 0;
+        const ex = px - sg[o];
+        const ey = py - sg[o + 1];
+        const dx = sg[o + 2];
+        const dy = sg[o + 3];
+        const along = (ex * dx + ey * dy) * sg[o + 4];
+        const t = Math.min(1, Math.max(0, along));
         const u = 1 - t;
-        add(
-          (px - (p.x + t * dx)) ** 2 + (py - (p.y + t * dy)) ** 2,
-          p.reach * u + q.reach * t,
-          p.r * u + q.r * t,
-          p.g * u + q.g * t,
-          p.b * u + q.b * t,
-          p.a * u + q.a * t,
-        );
+        const fx = ex - t * dx;
+        const fy = ey - t * dy;
+        const reach = sg[o + 5] * u + sg[o + 6] * t;
+        const n = (fx * fx + fy * fy) / (reach * reach);
+        const w = 1 / (n * n + 1e-9);
+        weights += w;
+        r += (sg[o + 7] * u + sg[o + 11] * t) * w;
+        g += (sg[o + 8] * u + sg[o + 12] * t) * w;
+        b += (sg[o + 9] * u + sg[o + 13] * t) * w;
+        a += (sg[o + 10] * u + sg[o + 14] * t) * w;
       }
       const i = (y * width + x) * 4;
       const alpha = a / weights;
       data[i + 3] = alpha * 255;
       if (alpha > 0) {
-        data[i] = r / weights / alpha;
-        data[i + 1] = g / weights / alpha;
-        data[i + 2] = b / weights / alpha;
+        const k = 255 / (weights * alpha);
+        data[i] = r * k;
+        data[i + 1] = g * k;
+        data[i + 2] = b * k;
       }
     }
   }

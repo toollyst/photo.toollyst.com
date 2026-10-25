@@ -63,8 +63,8 @@ const color = (value: unknown, fallback: string) =>
     ? value.toLowerCase()
     : fallback;
 
-const words = (value: unknown, fallback: string, most: number) =>
-  typeof value === 'string' ? value.slice(0, most) : fallback;
+const words = (value: unknown, fallback: string) =>
+  typeof value === 'string' ? value : fallback;
 
 /**
  * Settings as given (an agent's partial ones) made whole on top of
@@ -76,8 +76,8 @@ export function normalizeWebGallerySettings(
 ): WebGallerySettings {
   const given = isObject(value) ? value : {};
   return {
-    title: words(given.title, base.title, 200),
-    description: words(given.description, base.description, 1000),
+    title: words(given.title, base.title),
+    description: words(given.description, base.description),
     grid:
       given.grid === 'square' || given.grid === 'aspect'
         ? given.grid
@@ -85,7 +85,7 @@ export function normalizeWebGallerySettings(
     columns: Math.round(num(given.columns, base.columns, 1, 10)),
     thumb: Math.round(num(given.thumb, base.thumb, 64, 1200)),
     large: Math.round(num(given.large, base.large, 320, 4096)),
-    caption: words(given.caption, base.caption, 200),
+    caption: words(given.caption, base.caption),
     background: color(given.background, base.background),
     text: color(given.text, base.text),
     font:

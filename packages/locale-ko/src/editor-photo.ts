@@ -127,6 +127,9 @@ export const editorPhoto: Messages = {
   'It is not an SVG file, or it is damaged.':
     'SVG 파일이 아니거나 손상되었습니다.',
   'Some of {name} did not come in': '{name}의 일부를 가져오지 못했습니다',
+  '{name} opened smaller': '{name}을(를) 줄여서 열었습니다',
+  'It is {width} × {height} px, and a canvas holds {most} px a side for now. Its vectors are all there, scaled to fit.':
+    '크기가 {width} × {height} px인데, 지금 캔버스는 한 변 {most} px까지입니다. 벡터는 모두 그대로이고 맞게 줄였습니다.',
   'clip paths': '클리핑 패스',
   masks: '마스크',
   'filter effects other than blurs, shadows and color changes':

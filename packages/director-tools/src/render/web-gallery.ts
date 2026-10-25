@@ -37,8 +37,8 @@ const MAX_GALLERY = 20 * 1024 * 1024;
 
 const Settings = z
   .object({
-    title: z.string().max(200),
-    description: z.string().max(1000).describe('Under the title.'),
+    title: z.string(),
+    description: z.string().describe('Under the title.'),
     grid: z
       .enum(['square', 'aspect'])
       .describe('square: thumbnails cut to squares; aspect: each its shape.'),
@@ -47,7 +47,6 @@ const Settings = z
     large: z.number().int().min(320).max(4096).describe('Long side, px.'),
     caption: z
       .string()
-      .max(200)
       .describe(
         'Under each large photo: {name} {n} {title} {caption} …; "" none.',
       ),

@@ -6,7 +6,9 @@ import {
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { sizedPicture } from '../../render/gpu/resample-filter';
+import { memoryBudget } from '../../render/memory-budget';
 import { alignAffine, IDENTITY, warpLayer } from '../../stack/align';
+import { stackWork } from '../../stack/budget';
 import {
   exposureFusion,
   focusStack,
@@ -24,7 +26,9 @@ import type { stack } from './spec';
  * layer's canvas draws it (Photoshop's bicubic), lined up on small copies
  * and merged on the CPU (`stack/`: affine alignment, exposure fusion,
  * focus stacking, mean and median: solvers over every photo at once), in
- * floats, light past white kept.
+ * floats, light past white kept. At this photo's size (one texture
+ * holds it, and so each photo sized to it); what the merge holds meanwhile
+ * is checked against the engine's memory budget first (`stack/budget.ts`).
  */
 
 /** `picture` as RGB floats at `width` × `height`. */
@@ -56,6 +60,14 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
     .map((id) => photo(id))
     .filter((shot): shot is Picture => shot !== null);
   if (!others.length) return input;
+  // At this photo's size, never shrunk; past the memory budget, said so
+  // before any photo is read.
+  stackWork(
+    { width, height },
+    others.length + 1,
+    String(props.mode),
+    memoryBudget(),
+  );
   status('Merging photos…');
   const images = [await layerOf(device, input, width, height)];
   const covered: Uint8Array[] = [new Uint8Array(width * height).fill(1)];

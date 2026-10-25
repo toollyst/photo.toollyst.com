@@ -19,18 +19,24 @@ const fieldClass =
 export function TextControl({ id, spec, value, onChange }: TextControlProps) {
   const t = useT();
   const placeholder = spec.placeholder ? t(spec.placeholder) : undefined;
+  // A text with no most (`Infinity`) takes any length.
+  const maxLength = Number.isFinite(spec.maxLength)
+    ? spec.maxLength
+    : undefined;
   if (spec.multiline) {
     return (
       <textarea
         id={id}
         rows={2}
         value={value}
-        maxLength={spec.maxLength}
+        maxLength={maxLength}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
           fieldClass,
-          'field-sizing-content min-h-16 resize-none py-2',
+          // Grows with what it holds up to 40% of the screen, then
+          // scrolls inside: a pasted sheet of any length (RT-153).
+          'field-sizing-content min-h-16 max-h-[40vh] resize-none overflow-y-auto py-2 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
         )}
       />
     );
@@ -40,7 +46,7 @@ export function TextControl({ id, spec, value, onChange }: TextControlProps) {
       id={id}
       type="text"
       value={value}
-      maxLength={spec.maxLength}
+      maxLength={maxLength}
       placeholder={placeholder}
       onChange={(event) => onChange(event.target.value)}
       className={cn(fieldClass, 'h-8')}

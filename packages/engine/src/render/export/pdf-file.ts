@@ -6,7 +6,7 @@
  * (`pdf/vectors.ts`) both write through it. Plain bytes, no canvas.
  */
 
-import { deflate } from '../../codecs/deflate';
+import { type Deflate, deflate } from '../../codecs/deflate';
 
 export type PdfImage = { jpeg: Uint8Array; width: number; height: number };
 
@@ -380,11 +380,14 @@ export const pdfDeflate = deflate;
  * ink, 4 bytes a pixel, nothing see-through: flatten it first), as
  * Photoshop saves one: a page `ppi` pixels to the inch (as far as PDF's
  * largest page lets it), the picture its one lossless DeviceCMYK image.
+ * `pack` deflates the ink: the window gives the file workers'
+ * (`renderEngine.deflate`), never deflating it itself.
  */
 export async function writeCmykPdf(
   image: { ink: Uint8Array; width: number; height: number },
   ppi: number,
   pdfx: PdfX,
+  pack: Deflate = pdfDeflate,
 ): Promise<Blob> {
   const file = new PdfFile({ ...pdfx, version: 'X-1a' });
   const n = (value: number) => pdfNumber(value);
@@ -399,7 +402,7 @@ export async function writeCmykPdf(
     height: image.height,
     filter: 'FlateDecode',
     colorSpace: 'DeviceCMYK',
-    bytes: await pdfDeflate(image.ink),
+    bytes: await pack(image.ink),
   });
   const content = file.add(
     '',

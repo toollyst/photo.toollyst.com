@@ -260,6 +260,16 @@ function focalGrid(
   return { weight, ab };
 }
 
+/** Point-cells past which the focal points' grid takes about half a second or more. */
+const SLOW_FOCAL = 3e7;
+
+/**
+ * Whether the focal points take a while to work out (about a hundred or
+ * more): every point weighs on every cell of the grid, and there is no most.
+ */
+export const colorizeIsSlow = (points: readonly unknown[]) =>
+  points.length * COLORIZE_SIDE * COLORIZE_SIDE > SLOW_FOCAL;
+
 /** Whether the settings leave the picture as it is. */
 export const colorizesNothing = (settings: ColorizeSettings) =>
   !settings.auto &&

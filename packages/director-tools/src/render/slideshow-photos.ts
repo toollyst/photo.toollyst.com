@@ -41,7 +41,7 @@ const MAX_SLIDESHOW = 20 * 1024 * 1024;
 
 const Title = z
   .object({
-    text: z.string().max(200).describe('Words in its middle; "" for none.'),
+    text: z.string().describe('Words in its middle; "" for none.'),
     color: z.string().nullable().describe('#rrggbb; null: black.'),
     textColor: z.string().nullable().describe('#rrggbb; null: white.'),
     ...typeStyle,
@@ -90,7 +90,6 @@ const Settings = z
         z.object({
           text: z
             .string()
-            .max(200)
             .describe(
               'Words, or a template: {name} {n} {title} {caption} {rating} {date} {taken} {camera}',
             ),

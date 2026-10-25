@@ -285,3 +285,56 @@ describe('brush strokes and path brushes (no limit; were 300 strokes, 4000 point
     expect(tiles.at(-1)?.map(1, 0).x).toBeCloseTo(50_000);
   });
 });
+
+describe('what is pasted as text', () => {
+  const kept = (kind: string, prop: string, value: string) => {
+    const spec = getLayerSpec(kind)?.props[prop];
+    if (!spec) throw new Error(`no ${kind}.${prop}`);
+    return normalizeValue(spec, value);
+  };
+
+  it('keeps every row of a graph’s data and every series color (RT-150)', () => {
+    const rows = Array.from(
+      { length: 5_000 },
+      (_, r) => `row ${r},${r},${r * 2}`,
+    );
+    const data = [',a,b', ...rows].join('\n');
+    expect(data.length).toBeGreaterThan(8_000);
+    expect(kept('graph', 'data', data)).toBe(data);
+    expect(parseGraphData(data).labels).toHaveLength(5_000);
+    const colors = Array.from({ length: 200 }, () => '#3b6fd4').join(' ');
+    expect(kept('graph', 'colors', colors)).toBe(colors);
+  });
+
+  it('keeps an SVG filter, tab stops and a font’s axes whole', () => {
+    const filter = `<filter>${'<feOffset dx="1" dy="1"/>'.repeat(2_000)}</filter>`;
+    expect(filter.length).toBeGreaterThan(20_000);
+    expect(kept('svg-filter', 'filter', filter)).toBe(filter);
+    const stops = Array.from({ length: 200 }, (_, i) => `${i * 10} left`).join(
+      '; ',
+    );
+    expect(kept('text', 'tabStops', stops)).toBe(stops);
+    const axes = Array.from(
+      { length: 64 },
+      (_, i) => `"ax${i % 10}${i}" 100`,
+    ).join(', ');
+    expect(kept('text', 'variations', axes)).toBe(axes);
+  });
+
+  it('keeps a graph’s prefix and suffix whole, and every color Color Range samples (RT-152)', () => {
+    const prefix = 'USD per unit, ';
+    expect(prefix.length).toBeGreaterThan(12);
+    expect(kept('graph', 'prefix', prefix)).toBe(prefix);
+    const colors = Array.from(
+      { length: 40 },
+      (_, i) => `#${(i * 4).toString(16).padStart(2, '0')}8040`,
+    );
+    const area = normalizeArea({
+      parts: [
+        { op: 'add', shape: { kind: 'range', select: 'sampled', colors } },
+      ],
+    });
+    const shape = area?.parts[0].shape as { colors?: string[] };
+    expect(shape.colors).toEqual(colors);
+  });
+});

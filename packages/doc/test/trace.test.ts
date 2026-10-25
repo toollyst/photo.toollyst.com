@@ -6,7 +6,6 @@ import {
   isFlowProblem,
   JOINED_SUBPATHS,
   joinColors,
-  MAX_TRACE_POINTS,
   type PhotoDocument,
   TRACE_NAME,
   traceFlow,
@@ -173,13 +172,22 @@ describe('traceFlow', () => {
     ).toEqual({ problem: 'empty' });
   });
 
-  it('turns down a trace with more points than the layers hold well', async () => {
-    const many = MAX_TRACE_POINTS / 3 + 1;
+  it('keeps every shape and point, however many', async () => {
+    // Past what a trace once turned down (20,000 shapes, 48,000 points).
+    const many = 25_000;
     const flow = await traceFlow(
       EMPTY,
       { preset: 'photo' },
       portsFor(squares(many)),
     );
-    expect(flow).toEqual({ problem: 'too-detailed', points: many * 3 });
+    if (isFlowProblem(flow)) throw new Error(flow.problem);
+    const done = after(EMPTY, flow.make(EMPTY, []));
+    const paths = pathSteps(done);
+    expect(paths).toHaveLength(Math.ceil(many / JOINED_SUBPATHS));
+    const subpaths = paths.reduce(
+      (sum, step) => sum + (step.values.path as unknown[]).length,
+      0,
+    );
+    expect(subpaths).toBe(many);
   });
 });

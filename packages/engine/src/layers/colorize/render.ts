@@ -1,5 +1,6 @@
 import {
   type ColorizeSettings,
+  colorizeIsSlow,
   colorizePixels,
   colorizesNothing,
 } from '../../filters/colorize';
@@ -29,6 +30,7 @@ export const renderColorize: LayerRenderer<typeof colorize.props> = async (
     artifacts: props.artifacts,
   };
   if (colorizesNothing(settings)) return input;
+  if (colorizeIsSlow(settings.points)) context.status('Coloring…');
   const { width, height } = input;
   const [canvas, canvasContext] = createCanvas(width, height);
   canvasContext.drawImage(input, 0, 0);

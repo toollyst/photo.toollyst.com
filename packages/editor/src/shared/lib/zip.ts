@@ -1,3 +1,5 @@
+import { renderEngine } from '@photo/engine';
+
 /*
  * A minimal ZIP writer and reader. Images are already compressed, so files
  * are stored as they are (method 0), which keeps this small and fast. The ZIP is a Blob
@@ -201,25 +203,14 @@ export async function createZip(entries: ZipEntry[]): Promise<Blob> {
 const MOST_DEFLATED = 1032;
 
 /**
- * Deflated files (method 8), as other apps write them, through the
- * platform's own inflater: stopped as soon as one unpacks past the size
- * its ZIP says (a deflate bomb), and refused unless it is that size.
+ * Deflated files (method 8), as other apps write them, inflated by the
+ * engine's file workers, never on this thread (it takes seconds for a
+ * large one): stopped as soon as one unpacks past the size its ZIP says (a
+ * deflate bomb), and refused unless it is that size.
  */
 async function inflate(data: Blob, size: number): Promise<Blob> {
-  let seen = 0;
-  const counted = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, out) {
-      seen += chunk.byteLength;
-      if (seen > size) throw damaged();
-      out.enqueue(chunk);
-    },
-  });
-  const stream = data
-    .stream()
-    .pipeThrough(new DecompressionStream('deflate-raw'))
-    .pipeThrough(counted);
-  const file = await new Response(stream).blob();
-  if (file.size !== size) throw damaged();
+  const file = await renderEngine.inflate(data, { raw: true, most: size });
+  if (!file || file.size !== size) throw damaged();
   return file;
 }
 

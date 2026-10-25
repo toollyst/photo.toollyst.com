@@ -1,6 +1,7 @@
 import type { Affine } from '../core/affine';
 import type { AreaModify, AreaOp, AreaShape } from '../core/area';
 import type { LayerData, Size } from '../core/types';
+import type { PixelBox } from '../retouch/pixels';
 import type { CalcBlend } from '../selection/calculations';
 import type { TraceSettings } from '../trace/settings';
 import type { CanvasLimit } from './canvas';
@@ -158,8 +159,18 @@ export type PixelBytes = {
   data: Uint8ClampedArray<ArrayBuffer>;
 };
 
-/** An area drawn as a mask over its whole picture, opaque where it is: a float TIFF (`codecs/float-tiff.ts`). */
-export type AreaReport = { blob: Blob; frame: Size };
+/**
+ * An area drawn as a mask over its whole picture, opaque where it is: a
+ * float TIFF (`codecs/float-tiff.ts`), and the box of the pixels it covers
+ * (`maskBounds`, in the frame's pixels; null when none is over its
+ * threshold), measured as the file was written so the window needn't read
+ * the mask for it.
+ */
+export type AreaReport = {
+  blob: Blob;
+  frame: Size;
+  bounds: PixelBox | null;
+};
 
 export type StepReport = {
   stepId: string;
@@ -328,6 +339,23 @@ export type WorkerRequest =
       samples: 1 | 4;
       data: Uint8ClampedArray<ArrayBuffer>;
     }
+  /**
+   * A Deflate stream inflated by a file worker (a ZIP's file: raw
+   * Deflate when `raw`), never past `most` bytes: replies with it, or
+   * null past `most`. The window inflates none of the person's files.
+   */
+  | { type: 'inflate'; id: number; file: Blob; raw: boolean; most?: number }
+  /**
+   * Bytes (handed over) compressed as zlib by a file worker: replies with
+   * them. The window deflates none of its files.
+   */
+  | { type: 'deflate'; id: number; bytes: Uint8Array<ArrayBuffer> }
+  /**
+   * Reads a TIFF the person opens, its Deflate pieces inflated by the
+   * file workers, and replies with its first picture's straight RGBA bytes
+   * (`PixelBytes`, handed over), 8 bits a sample.
+   */
+  | { type: 'decode-tiff'; id: number; file: Blob }
   /** The answer to `model-port`: the layers' port to the model worker. */
   | { type: 'model-port'; port: MessagePort }
   /** The model worker stopped: what was asked of it fails. */
@@ -416,6 +444,8 @@ export type WorkerMessage =
       report: PreviewReport;
     }
   | { type: 'reply'; id: number; value?: unknown; error?: string }
+  /** What a slow request (a trace) is doing, before its reply. */
+  | { type: 'progress'; id: number; message: string }
   /**
    * A layer needs a model: the main thread starts the model worker, if it
    * has not yet, and answers with a `model-port` request.

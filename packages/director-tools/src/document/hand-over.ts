@@ -36,6 +36,11 @@ type HandOverOptions = {
   unchanged?: string;
   /** The edit is of the area selection: a change to it counts, and the result says it. */
   area?: boolean;
+  /**
+   * `more` says what the edit added (a trace's paths, counted when many),
+   * so the result leaves the diff's `added` out: it grows with them.
+   */
+  addedSaid?: boolean;
 };
 
 /**
@@ -66,7 +71,7 @@ export function editHelpers(deps: Editing): EditHelpers {
     photoId,
     make,
     more = () => ({}),
-    { unchanged = UNCHANGED, area = false } = {},
+    { unchanged = UNCHANGED, area = false, addedSaid = false } = {},
   ) => {
     // The one door to the window's edits: a tool that also reads (scope
     // 'read') never lets a caller that may only look draft anything.
@@ -94,6 +99,10 @@ export function editHelpers(deps: Editing): EditHelpers {
       ? { ...made, assets: { ...made.assets, ...files } }
       : made;
     const taken = await deps.apply(context, photo.id, handed);
+    const { added, ...diff } = describeDiff(
+      after,
+      diffDocuments(before, after),
+    );
     return jsonResult(
       {
         changed: true,
@@ -103,7 +112,8 @@ export function editHelpers(deps: Editing): EditHelpers {
         ...more(after, made),
         ...(area ? { area: after.area ? describeArea(after.area) : null } : {}),
         // What changed, not the whole photo: get_photo reads the rest.
-        ...describeDiff(after, diffDocuments(before, after)),
+        ...(added && !addedSaid ? { added } : {}),
+        ...diff,
       },
       { _meta: { [EDIT_META]: { photoId: photo.id, label: made.label } } },
     );

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizePins } from '../../src/core/pins';
 import {
   depthBlurMask,
+  fieldIsSlow,
   fieldMask,
   irisMask,
   mixByMask,
@@ -70,12 +71,51 @@ describe('Field Blur', () => {
     expect(Math.max(...fieldMask(10, 10, []))).toBe(0);
   });
 
-  it('keeps pins in the picture, rounded and at most sixteen', () => {
+  it('keeps pins in the picture, rounded, and every one of them', () => {
     expect(
       normalizePins([{ x: -1, y: 0.123456, blur: 140 }, { x: 0.5 }, 'pin']),
     ).toEqual([{ x: 0, y: 0.1235, blur: 100 }]);
-    const many = Array.from({ length: 30 }, () => ({ x: 0, y: 0, blur: 0 }));
-    expect(normalizePins(many)).toHaveLength(16);
+    const many = Array.from({ length: 300 }, () => ({ x: 0, y: 0, blur: 0 }));
+    expect(normalizePins(many)).toHaveLength(300);
+  });
+
+  it('is the mask as defined, with many pins', () => {
+    const pins = Array.from({ length: 200 }, (_, k) => ({
+      x: ((k * 37) % 101) / 100,
+      y: ((k * 61) % 97) / 96,
+      blur: (k * 13) % 101,
+    }));
+    const [width, height] = [41, 29];
+    const mask = fieldMask(width, height, pins);
+    const near = (Math.min(width, height) * 0.002) ** 2;
+    let off = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let sum = 0;
+        let weights = 0;
+        for (const pin of pins) {
+          const d =
+            (x + 0.5 - pin.x * width) ** 2 + (y + 0.5 - pin.y * height) ** 2;
+          const w = 1 / Math.max(near, d);
+          sum += (pin.blur / 100) * w;
+          weights += w;
+        }
+        off = Math.max(off, Math.abs(mask[y * width + x] - sum / weights));
+      }
+    }
+    expect(off).toBeLessThan(1e-6);
+  });
+
+  it('says when it is slow to work out', () => {
+    const pin = { x: 0.5, y: 0.5, blur: 50 };
+    expect(fieldIsSlow(1000, 1000, [pin, pin])).toBe(false);
+    expect(
+      fieldIsSlow(
+        6000,
+        4000,
+        Array.from({ length: 64 }, () => pin),
+      ),
+    ).toBe(true);
   });
 });
 

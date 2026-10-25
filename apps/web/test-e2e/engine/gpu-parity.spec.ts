@@ -402,6 +402,17 @@ const DRAWN_OTHERWISE: Record<string, string> = {
     "reads the pattern where an edge pixel's covered samples are, not at its middle",
   'path leaf outlined, flipped, turned':
     "rasterises the outline's sharp tip by the canvas's size: one pixel 1.0 covered, the coverage canvas 0.75, the true area 0.63",
+  // The 8-bit engine works a freeform gradient out in bytes on a grid at
+  // most 256 px a side and stretches it; the GPU works it out at every
+  // pixel in floats (`freeformAt`).
+  'shape freeform, few points, turned':
+    "works the field out in bytes on a 256 × 175 grid (0.99 levels read between its cells), stretched by the canvas's smoothing and laid on from bytes",
+  'shape freeform lines, slanted':
+    "works the field out in bytes on a 256 × 175 grid (0.97 levels read between its cells), stretched by the canvas's smoothing and laid on from bytes",
+  'shape freeform see-through':
+    "works the field out in bytes on a 256 × 192 grid, its see-through colors premultiplied (0.9 levels read between its cells), stretched by the canvas's smoothing",
+  'shape freeform, 300 close points':
+    'loses what lies between points about 9 px apart: a 256 grid cell is 1.8 px of the box, and the field read between cells is 134.6 levels off on 11 % of it',
 };
 
 test('the GPU engine draws shapes, paths, text and brush strokes as the 8-bit engine does (G3)', async ({
@@ -799,8 +810,13 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
   // smoothing, not bicubic, so there it is only reported (`8-bit sized …`,
   // `OLD_IS_WRONG`; its exact check is in `exact-layers`). The shots past
   // 0–1 again: no NaN, light past white kept, and the GPU against the same
-  // solvers in floats.
+  // solvers in floats. Each panorama made in tiles of 128 px (as one past
+  // the GPU's side is), its shots sized in tiles where they pass it: the
+  // same pixels as made whole, no tile past 128.
   console.log(JSON.stringify(apart));
+  expect(
+    Object.keys(apart).filter((key) => /^tiled panorama \d+$/.test(key)).length,
+  ).toBeGreaterThan(2);
   for (const kind of ['stack', 'panorama']) {
     expect(
       Object.keys(apart).filter((key) =>
@@ -810,7 +826,11 @@ test('the GPU engine merges shots as the 8-bit engine does (G2, G3)', async ({
     ).toBeGreaterThan(2);
   }
   for (const [what, value] of Object.entries(apart)) {
-    if (what.startsWith('8-bit sized ')) {
+    if (what.startsWith('tiled ') && what.endsWith(' side')) {
+      expect.soft(value, what).toBeLessThanOrEqual(128);
+    } else if (what.startsWith('tiled ')) {
+      expect.soft(value, what).toBe(0);
+    } else if (what.startsWith('8-bit sized ')) {
       expect.soft(Number.isNaN(value), what).toBe(false);
     } else if (what.startsWith('8-bit ')) {
       expect.soft(value, what).toBeLessThanOrEqual(1);

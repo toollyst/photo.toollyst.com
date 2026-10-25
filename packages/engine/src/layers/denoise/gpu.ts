@@ -1,7 +1,7 @@
+import { GpuTileSink } from '../../render/gpu/model-tiles';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, levelsOf } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { GpuTileSink } from '../../render/gpu/tiles';
 import { denoiseInto } from './model';
 import type { denoise } from './spec';
 
