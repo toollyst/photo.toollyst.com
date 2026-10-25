@@ -31,7 +31,7 @@ export const gpuShape: GpuRenderer<typeof shape.props> = async (
   props,
   context,
 ) => {
-  sayIfFreeformSlow(props, context.status);
+  sayIfFreeformSlow(props, context.status, input.width * input.height);
   return drawnPicture(
     context.device,
     input.width,

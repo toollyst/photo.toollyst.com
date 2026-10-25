@@ -1,6 +1,7 @@
 import { layStrokeOnFloats, type Painted, paintedStroke } from '../brush/paint';
 import type { BlendMode } from '../core/blend-modes';
 import { boxBlur } from '../core/box-blur';
+import { freeformAt } from '../core/freeform-gradient';
 import { paintAt } from '../core/paint-geometry';
 import type { BrushBlend, Stroke } from '../core/types';
 import { planeAt } from '../core/vector-gradient';
@@ -19,7 +20,7 @@ import { exactPattern, over } from './style-exact';
 /*
  * Worker only. A drawing layer's things laid on exactly, in floats on the
  * CPU (`drawing.ts`): the same coverage the canvas draws, its paint worked
- * out by the same pure functions (`planeAt` and `paintAt`, a canvas
+ * out by the same pure functions (`planeAt` and `paintAt`, `freeformAt`, a canvas
  * pattern's reading, three box blurs, `layStrokeOnFloats`), laid on
  * straight, source-over. What the GPU's drawing (`gpu/drawing.ts`) must
  * give; the parity checks measure it against this. Slow; for checks only.
@@ -73,6 +74,15 @@ export class ExactDrawing implements DrawSink {
         const y = cover.y + Math.floor(p / cover.width) + 0.5;
         const t = planeAt(plane, x, y);
         return t === null ? [0, 0, 0, 0] : paintAt(stops, t);
+      };
+    }
+    if (paint.type === 'freeform') {
+      const { sources } = paint;
+      const { a, b, c, d, e, f } = paint.place;
+      return (p) => {
+        const x = cover.x + (p % cover.width) + 0.5;
+        const y = cover.y + Math.floor(p / cover.width) + 0.5;
+        return freeformAt(sources, a * x + c * y + e, b * x + d * y + f);
       };
     }
     const { tile, place } = paint;

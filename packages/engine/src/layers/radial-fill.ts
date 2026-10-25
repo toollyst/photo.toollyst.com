@@ -23,15 +23,18 @@ export const RADIAL_FILL_KEYS = [
 
 /**
  * Says so (`status`) when the freeform fill these values ask for has
- * points enough to take a while: every point weighs on every pixel.
+ * points enough to take a while: every point weighs on every pixel. The
+ * GPU engine gives the `pixels` of its picture: it works the fill out at
+ * each of them.
  */
 export function sayIfFreeformSlow(
   values: { fillStyle?: unknown; fillPoints?: readonly unknown[] },
   status: (message: string) => void,
+  pixels?: number,
 ) {
   if (
     values.fillStyle === 'freeform' &&
-    freeformIsSlow(values.fillPoints ?? [])
+    freeformIsSlow(values.fillPoints ?? [], pixels)
   )
     status('Blending the gradient…');
 }

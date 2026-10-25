@@ -4,6 +4,7 @@ import {
   multiplyAffine,
   translateAffine,
 } from '../core/affine';
+import { freeformSources } from '../core/freeform-gradient';
 import { type Fill, paintStopValues } from '../core/paint-geometry';
 import { placementLinear } from '../core/placement';
 import type { Placement, Size } from '../core/types';
@@ -19,7 +20,7 @@ import {
 } from '../render/drawing';
 import { builtInTile } from '../render/pattern';
 import { patternPlace } from '../style/paint';
-import { artTile, fillFreeform, strokeStyle } from './paint';
+import { artTile, strokeStyle } from './paint';
 import { PathRecorder } from './shape/to-path';
 import {
   markRuns,
@@ -34,10 +35,10 @@ import {
  * Worker only. A layer's vector marks (`VectorMark`, a shape's, a path's,
  * an appearance's) said to a `DrawSink`, as `layers/paint.ts`'s
  * `paintMarks` paints them on a canvas: each fill and outline's coverage
- * drawn by the same canvas calls, its paint (color, gradient, pattern)
- * handed over to be worked out in floats; an entry's run laid on as one
- * at its opacity and blend. A freeform gradient and a brush's picture are
- * pixels already, laid on as the canvas draws them.
+ * drawn by the same canvas calls, its paint (color, gradient, pattern,
+ * freeform gradient) handed over to be worked out in floats where each
+ * pixel is; an entry's run laid on as one at its opacity and blend. A
+ * brush's picture is pixels already, laid on as the canvas draws it.
  */
 
 type Ctx = OffscreenCanvasRenderingContext2D;
@@ -114,6 +115,28 @@ function patternPaint(
   return { type: 'pattern', tile, place: { a, b, c, d, e, f } };
 }
 
+/**
+ * A freeform gradient's paint, drawn through `transform`: each pixel's
+ * middle taken back to the box (centred on 0, 0 in the mark's place) and
+ * on to its pixels, where the field is worked out; null for no box.
+ */
+function freeformPaint(
+  fill: Extract<Fill, { type: 'freeform' }>,
+  transform: Affine,
+): DrawPaint | null {
+  const back = invertAffine(transform);
+  if (!back || !(fill.width > 0) || !(fill.height > 0)) return null;
+  const [a, b, c, d, e, f] = multiplyAffine(
+    translateAffine(fill.width / 2, fill.height / 2),
+    back,
+  );
+  return {
+    type: 'freeform',
+    sources: freeformSources(fill.points, fill.width, fill.height),
+    place: { a, b, c, d, e, f },
+  };
+}
+
 /** A fill's paint: what is painted where its coverage is, or null for none. */
 function fillPaint(fill: Fill, transform: Affine): DrawPaint | null {
   switch (fill.type) {
@@ -124,6 +147,8 @@ function fillPaint(fill: Fill, transform: Affine): DrawPaint | null {
       return gradientPaint(fill, transform);
     case 'pattern':
       return patternPaint(fill, transform);
+    case 'freeform':
+      return freeformPaint(fill, transform);
     default:
       return null;
   }
@@ -269,20 +294,7 @@ function fillMark(
   const rule = mark.fillRule ?? 'nonzero';
   const points = tracedPoints(mark.trace);
   const { fill } = mark;
-  if (fill.type === 'freeform') {
-    // Its colors are worked out small and stretched as pixels.
-    const drawn = cover.draw(
-      boxAround(points, transform, 2),
-      transform,
-      (ctx) => {
-        clipTo(ctx, clip);
-        ctx.beginPath();
-        mark.trace(ctx);
-        fillFreeform(ctx, fill, rule);
-      },
-    );
-    if (drawn) sink.picture(drawn);
-  } else if (fill.type !== 'none') {
+  if (fill.type !== 'none') {
     const paint = fillPaint(fill, transform);
     const drawn = paint
       ? cover.draw(boxAround(points, transform, 2), transform, (ctx) => {
