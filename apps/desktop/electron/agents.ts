@@ -41,6 +41,7 @@ import {
 import type { BrowserWindow, WebContents } from 'electron';
 
 import { createAgentFiles } from './agent-files';
+import { createAgentSettings } from './agent-settings';
 import {
   CHANNELS,
   type SessionCall,
@@ -117,6 +118,7 @@ export function startAgents({
   const sessions = new Map<string, number>();
   /** How long each agent's app took to answer the last ping, ms. */
   const latencies = new Map<string, number>();
+  const settings = createAgentSettings(dataFolder);
   const files = createAgentFiles({
     dataFolder,
     nameOf: (id) => pairings.get(id)?.name ?? 'An agent',
@@ -161,6 +163,7 @@ export function startAgents({
       app: existsSync(madeFor(pairing.id)) ? 'claude-desktop' : null,
       latency: latencies.get(pairing.id) ?? null,
       folders: files.folders(pairing.id),
+      shareLocation: settings.shareLocation(pairing.id),
     }));
 
   const waitForWindow = (): Promise<WebContents> => {
@@ -237,6 +240,7 @@ export function startAgents({
         app: null,
         latency: null,
         folders: [],
+        shareLocation: settings.shareLocation(pairing.id),
       },
       token,
     };
@@ -245,15 +249,16 @@ export function startAgents({
     pairings.setMode(id, modeOf(mode));
     changed();
   });
-  // Only a yes or a no: anything else changes nothing.
+  // Only a yes or a no, for an agent still paired: anything else changes nothing.
   handle(CHANNELS.agents.setShareLocation, (_, id: string, share: boolean) => {
-    if (typeof share !== 'boolean') return;
-    pairings.setShareLocation(id, share);
+    if (typeof share !== 'boolean' || !pairings.get(id)) return;
+    settings.setShareLocation(id, share);
     changed();
   });
   handle(CHANNELS.agents.unpair, (_, id: string) => {
     pairings.remove(id);
     files.forget(id);
+    settings.forget(id);
     clearTimeout(extensionTimers.get(id));
     extensionTimers.delete(id);
     rmSync(extensionFolder(id), { recursive: true, force: true });

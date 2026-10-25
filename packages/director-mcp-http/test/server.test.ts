@@ -650,20 +650,6 @@ describe('pairings', () => {
     expect(createPairings(storage).list()).toEqual([]);
   });
 
-  test('keep whether each is told where photos were taken, on at first', () => {
-    const storage = memoryStorage();
-    const pairings = createPairings(storage);
-    const { pairing } = pairings.add('Claude Code', 'ask');
-    const other = pairings.add('Claude Desktop', 'ask').pairing;
-    expect(pairing.shareLocation).toBe(true);
-    pairings.setShareLocation(pairing.id, false);
-    const again = createPairings(storage);
-    expect(again.get(pairing.id)?.shareLocation).toBe(false);
-    expect(again.get(other.id)?.shareLocation).toBe(true);
-    again.setShareLocation(pairing.id, true);
-    expect(createPairings(storage).get(pairing.id)?.shareLocation).toBe(true);
-  });
-
   test('keep a name whole, however long (was cut at 60 by the app)', () => {
     const storage = memoryStorage();
     const name = `Claude Code on ${'a long machine name '.repeat(10)}`.trim();
