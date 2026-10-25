@@ -155,6 +155,22 @@ describe('Split Into Grid', () => {
     expect(guides.filter((guide) => guide.axis === 'x')).toHaveLength(4);
     expect(guides.filter((guide) => guide.axis === 'y')).toHaveLength(4);
   });
+
+  it('makes as many rows and columns as asked (it stopped at 50)', () => {
+    const one = shape(EMPTY);
+    const edit = splitIntoGrid(
+      one.photo,
+      [one.id],
+      { rows: 100, columns: 100 },
+      FRAME,
+    );
+    expect(edit?.result).toHaveLength(10_000);
+    // 200 px across in 100 columns: the last cell 2 px wide at 298.
+    const done = after(one.photo, edit);
+    const last = pixels(done, edit?.result.at(-1) ?? '');
+    expect(last[0][0]).toBeCloseTo(298, 6);
+    expect(last[0][1]).toBeCloseTo(298, 6);
+  }, 30_000);
 });
 
 describe('Clean Up', () => {

@@ -668,7 +668,6 @@ export {
   cleanUp,
   divideBelowFlow,
   type GridSplit,
-  MOST_GRID_CELLS,
   splitIntoGrid,
 } from './path-menu';
 export {

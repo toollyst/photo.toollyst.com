@@ -31,9 +31,6 @@ export type GridSplit = {
   guides?: boolean;
 };
 
-/** The most rows, or columns, Split Into Grid makes. */
-export const MOST_GRID_CELLS = 50;
-
 /** A rectangle in pixels, as a closed path. */
 const rectangle = (x: number, y: number, width: number, height: number) => [
   {
@@ -60,8 +57,8 @@ export function splitIntoGrid(
   { rows, columns, gutter = 0, guides = false }: GridSplit,
   frame: Size,
 ): Edit<string[]> | null {
-  const down = Math.min(MOST_GRID_CELLS, Math.max(1, Math.round(rows)));
-  const across = Math.min(MOST_GRID_CELLS, Math.max(1, Math.round(columns)));
+  const down = Math.max(1, Math.round(rows));
+  const across = Math.max(1, Math.round(columns));
   const gap = Math.max(0, gutter);
   const cut = photo.steps.flatMap((step) => {
     if (!ids.includes(step.id) || isStepLocked(photo, step)) return [];

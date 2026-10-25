@@ -382,6 +382,35 @@ describe('path operations', () => {
     expect(stepOf(window, id)?.enabled).toBe(false);
   });
 
+  test('mesh takes as many lines as asked (it stopped at 16)', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const id = await square(call);
+    const made = await call(
+      'path_ops',
+      ops(id, { action: 'mesh', columns: 40, rows: 17 }),
+    );
+    const mesh = stepOf(window, made.data.stepId)?.values.mesh as
+      | { columns: number; rows: number }
+      | undefined;
+    expect(mesh).toMatchObject({ columns: 40, rows: 17 });
+    await expect(
+      call('path_ops', ops(id, { action: 'mesh', columns: 1, rows: 4 })),
+    ).rejects.toThrow(/at least 2/);
+  });
+
+  test('split_grid takes more than 50 columns (it stopped there)', async () => {
+    // 100 × 100 is doc's test; here only that the call takes past the old cap.
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const id = await square(call);
+    const made = await call(
+      'path_ops',
+      ops(id, { action: 'split_grid', columns: 51, rows: 2 }),
+    );
+    expect(made.data.stepIds).toHaveLength(102);
+  });
+
   test('combine_shapes divides into pieces, their ids returned', async () => {
     const window = createMemoryWindow();
     const { call } = await connectAgent(window, 'auto');
