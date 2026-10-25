@@ -2,12 +2,13 @@ import { IDENTITY_AFFINE } from '../../core/affine';
 import type { Size } from '../../core/types';
 import { type Drawing, opaqueStyle, rgbaOfColor } from '../../render/drawing';
 import { drawnPicture } from '../../render/gpu/drawing';
+import { drawnFromValues } from '../../render/gpu/kept-drawings';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { PropsOf } from '../../schema';
 import { drawMarks } from '../paint-ops';
 import { ensureFont } from '../text/fonts';
 import { fontFamilyOf } from '../text/layout';
-import type { dimension } from './spec';
+import { dimension } from './spec';
 import {
   DIMENSION_WEIGHT,
   type DimensionWords,
@@ -23,7 +24,7 @@ import {
  * had, the canvas writes the measurement's coverage and its color is laid
  * on in floats. An overlay.
  */
-export const gpuDimension: GpuRenderer<typeof dimension.props> = async (
+const drawDimension: GpuRenderer<typeof dimension.props> = async (
   input,
   props,
   { device, scale },
@@ -70,3 +71,6 @@ export async function dimensionDrawing(
     }
   };
 }
+
+/** Kept while its values stay (`drawnFromValues`): it draws from them alone. */
+export const gpuDimension = drawnFromValues(dimension, drawDimension);

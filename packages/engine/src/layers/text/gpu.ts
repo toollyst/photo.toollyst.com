@@ -18,6 +18,7 @@ import {
   rgbaOfColor,
 } from '../../render/drawing';
 import { drawnPicture } from '../../render/gpu/drawing';
+import { drawnFromValues } from '../../render/gpu/kept-drawings';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import {
   type AppearanceHost,
@@ -43,7 +44,7 @@ import { featuredOutline, hasFeatures } from './outline-fonts';
 import { type PlannedLine, planText, type TextPlan, warpPoint } from './plan';
 import { type Drawn, eachText, type Props, planToImage } from './plan-draw';
 import { fontsOf } from './rich';
-import type { text } from './spec';
+import { text } from './spec';
 import { textBox } from './vector';
 
 /*
@@ -521,7 +522,7 @@ export async function textDrawing(
   return (sink, cover) => drawPlan(sink, cover, plan, props, transform);
 }
 
-export const gpuText: GpuRenderer<typeof text.props> = async (
+const drawText: GpuRenderer<typeof text.props> = async (
   input,
   props,
   context,
@@ -530,3 +531,6 @@ export const gpuText: GpuRenderer<typeof text.props> = async (
   if (!drawing) return input;
   return drawnPicture(context.device, input.width, input.height, drawing);
 };
+
+/** Kept while its values stay (`drawnFromValues`): it draws from them alone. */
+export const gpuText = drawnFromValues(text, drawText);

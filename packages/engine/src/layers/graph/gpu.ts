@@ -1,13 +1,14 @@
 import type { Size } from '../../core/types';
 import { type Drawing, opaqueStyle, rgbaOfColor } from '../../render/drawing';
 import { drawnPicture } from '../../render/gpu/drawing';
+import { drawnFromValues } from '../../render/gpu/kept-drawings';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { PropsOf } from '../../schema';
 import { drawMarks, placeTransform } from '../paint-ops';
 import { ensureFont } from '../text/fonts';
 import { wordTop } from '../text/labels';
 import { fontFamilyOf } from '../text/layout';
-import type { graph } from './spec';
+import { graph } from './spec';
 import {
   GRAPH_WEIGHT,
   type GraphWords,
@@ -24,7 +25,7 @@ import {
  * the outlines can't be had (a device font), the canvas writes each word's
  * coverage in that font and its color is laid on in floats. An overlay.
  */
-export const gpuGraph: GpuRenderer<typeof graph.props> = async (
+const drawGraph: GpuRenderer<typeof graph.props> = async (
   input,
   props,
   { device },
@@ -74,3 +75,6 @@ export async function graphDrawing(
     }
   };
 }
+
+/** Kept while its values stay (`drawnFromValues`): it draws from them alone. */
+export const gpuGraph = drawnFromValues(graph, drawGraph);

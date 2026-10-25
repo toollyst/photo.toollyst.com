@@ -2,12 +2,13 @@ import type { Size } from '../../core/types';
 import type { Drawing } from '../../render/drawing';
 import { assetBitmaps } from '../../render/gpu/asset-pictures';
 import { drawnPicture } from '../../render/gpu/drawing';
+import { drawnFromValues } from '../../render/gpu/kept-drawings';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { PropsOf } from '../../schema';
 import { type ArtSources, brushArtOf } from '../brushes';
 import { drawMarks, placeTransform } from '../paint-ops';
 import { sayIfFreeformSlow } from '../radial-fill';
-import type { path } from './spec';
+import { path } from './spec';
 import { pathVector } from './vector';
 
 /*
@@ -27,7 +28,7 @@ export async function pathDrawing(
   return (sink, cover) => drawMarks(sink, cover, marks, place);
 }
 
-export const gpuPath: GpuRenderer<typeof path.props> = async (
+const drawPath: GpuRenderer<typeof path.props> = async (
   input,
   props,
   context,
@@ -49,3 +50,6 @@ export const gpuPath: GpuRenderer<typeof path.props> = async (
     pictures.close();
   }
 };
+
+/** Kept while its values stay (`drawnFromValues`): it draws from them alone. */
+export const gpuPath = drawnFromValues(path, drawPath);

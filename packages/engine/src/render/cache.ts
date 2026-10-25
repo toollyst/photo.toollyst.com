@@ -1,6 +1,11 @@
 import { assetTableBytes, letGoAssetTables } from './gpu/asset-tables';
 import { onDeviceLost } from './gpu/device';
 import {
+  keptDrawingBytes,
+  letGoKeptDrawings,
+  whenDrawingsKept,
+} from './gpu/kept-drawings';
+import {
   letGoPooledPictures,
   pooledPictureBytes,
   whenPooled,
@@ -34,13 +39,14 @@ import {
  * Worker only. Pixels are a cache, not the truth: the source file and the
  * steps are. One memory budget holds everything the worker keeps (the
  * user, 2026-10-24): the cached surfaces (GPU pictures, `surface.ts`), the
- * GPU's pool of pictures and its tables, and what layers' earlier strokes
- * drew (`stroke-cache.ts`). Past it, the pool goes first, then the tables
- * and decoded assets, then strokes' drawings but the newest (drawn again
- * from the strokes), then the least recently used pixels, which go to the
- * disk's scratch when there is one (`scratch.ts`) and are read back from
- * there exactly as they were (every float's bits), else are computed again
- * when needed. A lost device (`gpu/device.ts`) takes every picture on it at
+ * GPU's pool of pictures and its tables, what layers and masks drew from
+ * their values alone (`gpu/kept-drawings.ts`) and what layers' earlier
+ * strokes drew (`stroke-cache.ts`). Past it, the pool goes first, then the
+ * tables, the drawings from values and decoded assets, then strokes'
+ * drawings but the newest (drawn again from the strokes), then the least
+ * recently used pixels, which go to the disk's scratch when there is one
+ * (`scratch.ts`) and are read back from there exactly as they were (every
+ * float's bits), else are computed again when needed. A lost device (`gpu/device.ts`) takes every picture on it at
  * once: what was spilled is read back, the rest computed again
  * (`forgetLost`). Pixels are only ever closed from a task of their own
  * (see `scheduleSweep`), and work that awaits while reading them pins
@@ -57,6 +63,7 @@ export function setMemoryBudget(bytes: number) {
 // strokes' drawings.
 whenPooled(() => scheduleSweep());
 whenStrokesKept(() => scheduleSweep());
+whenDrawingsKept(() => scheduleSweep());
 // So does what work past memory holds while it runs (`stack/spilled.ts`).
 whenWorking(() => scheduleSweep());
 
@@ -256,12 +263,12 @@ function linked(): Set<PhotoState> {
 }
 
 /**
- * Lets go until the budget holds: the GPU's pool, its tables and the
- * decoded assets first, then strokes' drawings but the newest two, then
- * whole photos, least recently used first, then boards' own pictures so
- * far, then previews, then in-between steps, then the newest strokes'
- * drawings. The newest photo's source and result
- * stay, and so does every result another photo reads. A source's and a
+ * Lets go until the budget holds: the GPU's pool, its tables, the
+ * drawings from values and the decoded assets first, then strokes'
+ * drawings but the newest two, then whole photos, least recently used
+ * first, then boards' own pictures so far, then previews, then in-between
+ * steps, then the newest strokes' drawings. The newest photo's source and
+ * result stay, and so does every result another photo reads. A source's and a
  * step's pixels go to the scratch when there is one.
  */
 export function trim() {
@@ -273,6 +280,7 @@ export function trim() {
     bytesOf(decoded.map((asset) => asset.bitmap as ImageBitmap)) +
     assetTableBytes() +
     pooledPictureBytes() +
+    keptDrawingBytes() +
     strokeDrawingBytes() +
     workingBytes();
   if (total <= memoryBudget) return;
@@ -282,6 +290,10 @@ export function trim() {
   // Then what is kept on the GPU for assets (a LUT's table, a picture):
   // read and put up again when asked.
   total -= letGoAssetTables(total - memoryBudget);
+  if (total <= memoryBudget) return;
+  // Then what layers and masks drew from their values alone, drawn again
+  // when asked (`gpu/kept-drawings.ts`).
+  total -= letGoKeptDrawings(total - memoryBudget);
   if (total <= memoryBudget) return;
   // Decoded assets first: decoding them again is quick.
   for (const asset of decoded.sort((a, b) => a.used - b.used)) {

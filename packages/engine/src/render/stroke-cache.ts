@@ -102,6 +102,14 @@ export function strokeKeys(
   return keys;
 }
 
+/** The key of `value` under `base`, walked as `strokeKeys` walks a stroke. */
+export function valueKey(base: string, value: unknown): string {
+  const hash = new Hash();
+  hash.text(base);
+  hash.value(value);
+  return hash.key();
+}
+
 /**
  * A layer's own settings (those of its spec, `schema`) but its strokes
  * (`strokes`), as a key's part: what else its drawing depends on. Not the

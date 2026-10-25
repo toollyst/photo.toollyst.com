@@ -5,8 +5,10 @@ import {
   MISSING_PIXELS,
   maskShape,
 } from '../mask';
+import { valueKey } from '../stroke-cache';
 import { blurPicture } from './blur';
 import { drawnBoxOf } from './bounds';
+import { keepDrawing, keptDrawing } from './kept-drawings';
 import { modelViewOf, subjectMaskOf } from './model-input';
 import { type PixelPass, runPixelPass } from './pass';
 import {
@@ -249,6 +251,9 @@ export async function gpuMaskOf(
   status: RenderContext['status'],
   sources: GpuMaskSources = NO_SOURCES,
 ): Promise<Picture | null> {
+  const key = keyOfDrawn(values, input);
+  const found = key ? keptDrawing(device, key) : null;
+  if (found) return found;
   let mask = await shapeOf(device, values, input, status, sources);
   if (!mask) return null;
   const feather = values.mask === 'linear' ? 0 : values.maskFeather;
@@ -258,7 +263,36 @@ export async function gpuMaskOf(
     if (soft !== mask) closePicture(device, mask);
     mask = soft;
   }
-  return values.maskInvert ? then(device, mask, INVERT) : mask;
+  if (values.maskInvert) mask = then(device, mask, INVERT);
+  if (key) keepDrawing(device, key, mask);
+  return mask;
+}
+
+/**
+ * The key a mask is kept by (`kept-drawings.ts`) when it is drawn from its
+ * values and size alone: a box, an ellipse, a path, brush strokes that
+ * compare no colors; null for one that reads a picture or a layer, or is
+ * quick to work out again (a gradient).
+ */
+function keyOfDrawn(values: MaskValues, { width, height }: Picture) {
+  const alone =
+    values.mask === 'rect' ||
+    values.mask === 'ellipse' ||
+    values.mask === 'path' ||
+    (values.mask === 'brush' &&
+      values.maskStrokes.every((stroke) => stroke.autoMask === undefined));
+  if (!alone) return null;
+  return valueKey(`mask ${width}x${height}`, {
+    mask: values.mask,
+    area:
+      values.mask === 'rect' || values.mask === 'ellipse'
+        ? values.maskArea
+        : null,
+    path: values.mask === 'path' ? values.maskPath : null,
+    strokes: values.mask === 'brush' ? values.maskStrokes : null,
+    feather: values.maskFeather,
+    invert: values.maskInvert,
+  });
 }
 
 /**
