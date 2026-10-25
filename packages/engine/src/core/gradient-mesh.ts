@@ -127,6 +127,56 @@ function valuesOf(mesh: ColorMesh): Float64Array {
   return values;
 }
 
+/** A mesh point's value `k` at column `i`, row `j`; past an edge, the line through the last two goes on. */
+function valueAt(
+  values: Float64Array,
+  columns: number,
+  rows: number,
+  i: number,
+  j: number,
+  k: number,
+): number {
+  if (i < 0) {
+    return (
+      2 * valueAt(values, columns, rows, 0, j, k) -
+      valueAt(values, columns, rows, 1, j, k)
+    );
+  }
+  if (i >= columns) {
+    return (
+      2 * valueAt(values, columns, rows, columns - 1, j, k) -
+      valueAt(values, columns, rows, columns - 2, j, k)
+    );
+  }
+  if (j < 0) {
+    return (
+      2 * valueAt(values, columns, rows, i, 0, k) -
+      valueAt(values, columns, rows, i, 1, k)
+    );
+  }
+  if (j >= rows) {
+    return (
+      2 * valueAt(values, columns, rows, i, rows - 1, k) -
+      valueAt(values, columns, rows, i, rows - 2, k)
+    );
+  }
+  return values[(j * columns + i) * CHANNELS + k];
+}
+
+/** Where `s` (0–1) falls between `count` lines: the line before (never the last) and how far on. */
+function spanOf(s: number, count: number): [number, number] {
+  const f = clamp(s, 0, 1) * (count - 1);
+  const i = Math.min(Math.floor(f), count - 2);
+  return [i, f - i];
+}
+
+/** Colors stay colors: no overshoot past black, white or clear. */
+function keepColors(out: Float64Array) {
+  const a = clamp(out[5], 0, 1);
+  out[5] = a;
+  for (let k = 2; k < 5; k++) out[k] = clamp(out[k], 0, a);
+}
+
 /** The surface at s, t (0–1 along the columns and rows): `CHANNELS` values into `out`. */
 function surfaceAt(
   values: Float64Array,
@@ -136,20 +186,10 @@ function surfaceAt(
   t: number,
   out: Float64Array,
 ) {
-  const at = (i: number, j: number, k: number): number => {
-    // Past an edge, the line through the last two goes on.
-    if (i < 0) return 2 * at(0, j, k) - at(1, j, k);
-    if (i >= columns) return 2 * at(columns - 1, j, k) - at(columns - 2, j, k);
-    if (j < 0) return 2 * at(i, 0, k) - at(i, 1, k);
-    if (j >= rows) return 2 * at(i, rows - 1, k) - at(i, rows - 2, k);
-    return values[(j * columns + i) * CHANNELS + k];
-  };
-  const fs = clamp(s, 0, 1) * (columns - 1);
-  const ft = clamp(t, 0, 1) * (rows - 1);
-  const i = Math.min(Math.floor(fs), columns - 2);
-  const j = Math.min(Math.floor(ft), rows - 2);
-  const u = fs - i;
-  const v = ft - j;
+  const at = (i: number, j: number, k: number) =>
+    valueAt(values, columns, rows, i, j, k);
+  const [i, u] = spanOf(s, columns);
+  const [j, v] = spanOf(t, rows);
   for (let k = 0; k < CHANNELS; k++) {
     const row = (jj: number) =>
       catmull(
@@ -161,10 +201,7 @@ function surfaceAt(
       );
     out[k] = catmull(row(j - 1), row(j), row(j + 1), row(j + 2), v);
   }
-  // Colors stay colors: no overshoot past black, white or clear.
-  const a = clamp(out[5], 0, 1);
-  out[5] = a;
-  for (let k = 2; k < 5; k++) out[k] = clamp(out[k], 0, a);
+  keepColors(out);
 }
 
 /** The mesh at s, t: where (0–1 of the box) and its color (straight `#rrggbb`) and opacity (0–100). */
@@ -303,14 +340,50 @@ export function meshTriangles(
   const down = cellsDown * steps + 1;
   const positions = new Float32Array(across * down * 2);
   const colors = new Float32Array(across * down * 4);
+  // The surface at each vertex, as `surfaceAt` works it out (the same
+  // sums): Catmull-Rom along each row of points, then down. The part
+  // along the rows depends only on the vertex's column, so it is worked
+  // out once a column, for every row of points and the one past each end.
+  const padded = rows + 2;
+  const along = new Float64Array(across * padded * CHANNELS);
+  for (let x = 0; x < across; x++) {
+    const [i, u] = spanOf(x / (across - 1), columns);
+    for (let jj = -1; jj <= rows; jj++) {
+      const at = (x * padded + jj + 1) * CHANNELS;
+      for (let k = 0; k < CHANNELS; k++) {
+        along[at + k] = catmull(
+          valueAt(values, columns, rows, i - 1, jj, k),
+          valueAt(values, columns, rows, i, jj, k),
+          valueAt(values, columns, rows, i + 1, jj, k),
+          valueAt(values, columns, rows, i + 2, jj, k),
+          u,
+        );
+      }
+    }
+  }
   const out = new Float64Array(CHANNELS);
   for (let y = 0; y < down; y++) {
+    const [j, v] = spanOf(y / (down - 1), rows);
     for (let x = 0; x < across; x++) {
-      surfaceAt(values, columns, rows, x / (across - 1), y / (down - 1), out);
-      const v = y * across + x;
-      positions[v * 2] = out[0] * width;
-      positions[v * 2 + 1] = out[1] * height;
-      colors.set([out[2], out[3], out[4], out[5]], v * 4);
+      // Rows j − 1 to j + 2, from the one past the top.
+      const at = (x * padded + j) * CHANNELS;
+      for (let k = 0; k < CHANNELS; k++) {
+        out[k] = catmull(
+          along[at + k],
+          along[at + CHANNELS + k],
+          along[at + 2 * CHANNELS + k],
+          along[at + 3 * CHANNELS + k],
+          v,
+        );
+      }
+      keepColors(out);
+      const p = y * across + x;
+      positions[p * 2] = out[0] * width;
+      positions[p * 2 + 1] = out[1] * height;
+      colors[p * 4] = out[2];
+      colors[p * 4 + 1] = out[3];
+      colors[p * 4 + 2] = out[4];
+      colors[p * 4 + 3] = out[5];
     }
   }
   const indices = new Uint32Array((across - 1) * (down - 1) * 6);
@@ -321,7 +394,12 @@ export function meshTriangles(
       const b = a + 1;
       const c = a + across;
       const d = c + 1;
-      indices.set([a, b, d, a, d, c], n);
+      indices[n] = a;
+      indices[n + 1] = b;
+      indices[n + 2] = d;
+      indices[n + 3] = a;
+      indices[n + 4] = d;
+      indices[n + 5] = c;
       n += 6;
     }
   }
