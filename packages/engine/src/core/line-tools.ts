@@ -108,7 +108,7 @@ export function spiralPath(
 
 /** Where `count` dividers fall across 0–1, bunched to one end by `skew` (−100–100). */
 export function dividers(count: number, skew = 0): number[] {
-  const n = Math.max(0, Math.min(200, Math.round(count)));
+  const n = Math.max(0, Math.round(count));
   const power = 1 + Math.min(100, Math.abs(skew)) / 50;
   return Array.from({ length: n }, (_, i) => {
     const t = (i + 1) / (n + 1);
@@ -243,7 +243,7 @@ export function polarGridPath(
   for (const t of dividers(rings, ringSkew)) {
     paths.push(ellipsePath(cx, cy, rx * t, ry * t));
   }
-  const count = Math.max(0, Math.min(200, Math.round(spokes)));
+  const count = Math.max(0, Math.round(spokes));
   // Spokes split the turn: n of them at n even parts, bunched by the skew.
   const turns = count ? [0, ...dividers(count - 1, spokeSkew)] : [];
   for (const t of turns) {

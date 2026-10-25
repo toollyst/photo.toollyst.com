@@ -104,4 +104,24 @@ describe('grids', () => {
     expect(ends[1].y).toBeCloseTo(0);
     expect(ends[2].x).toBeCloseTo(0);
   });
+
+  it('take as many dividers and spokes as asked, past Illustrator’s 999', () => {
+    // RT-139: no cap (it was 200).
+    const grid = gridPath(
+      { x: 0, y: 0, width: 1000, height: 1000 },
+      { rows: 999, columns: 1200 },
+    );
+    expect(grid).toHaveLength(1 + 999 + 1200);
+    expect(grid[999].points[0].y).toBeCloseTo(999, 6);
+    const polar = polarGridPath(
+      { x: 0, y: 0, width: 100, height: 100 },
+      { rings: 999, spokes: 500 },
+    );
+    expect(polar).toHaveLength(1 + 999 + 500);
+    // Spokes split the turn evenly: the second a 500th of it round.
+    const second = polar[1 + 999 + 1].points[1];
+    const angle = -(Math.PI * 2) / 500;
+    expect(second.x).toBeCloseTo(50 + 50 * Math.cos(angle), 6);
+    expect(second.y).toBeCloseTo(50 + 50 * Math.sin(angle), 6);
+  });
 });
