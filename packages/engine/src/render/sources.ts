@@ -93,12 +93,17 @@ export function sourceOf(photo: PhotoState): Promise<Surface> {
 }
 
 /** Starts decoding the file, and resolves with the size and thumbnail the main thread shows. */
-export function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
+export function openPhoto(
+  photoId: string,
+  blob: Blob,
+  bits?: number,
+): Promise<SourceInfo> {
   const previous = photos.get(photoId);
   if (previous) drop(previous);
   const photo: PhotoState = {
     blob,
     sourceType: blob.type,
+    ...(bits && bits > 8 ? { sourceBits: bits } : {}),
     source: null,
     decoding: null,
     size: null,
@@ -128,6 +133,8 @@ export function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
       if (file && !photo.dropped) {
         photo.blob = file;
         photo.sourceType = file.type;
+        // A file made smaller for this device is a new 8-bit one.
+        photo.sourceBits = undefined;
       }
       return {
         width: surface.width,

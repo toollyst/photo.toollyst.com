@@ -145,7 +145,7 @@ scope.onmessage = ({ data }) => {
       gpuDevice().catch(() => undefined);
       break;
     case 'open': {
-      const info = openPhoto(data.photoId, data.blob);
+      const info = openPhoto(data.photoId, data.blob, data.bits);
       info.then(scheduleSweep, () => undefined);
       if (data.id !== undefined) void reply(data.id, () => info);
       break;
@@ -193,6 +193,7 @@ scope.onmessage = ({ data }) => {
             pictureOf(surface),
             { ...DEFAULT_OUTPUT, format: data.format, quality: data.quality },
             photo.sourceType,
+            photo.sourceBits,
           );
           return encoded.blob;
         });

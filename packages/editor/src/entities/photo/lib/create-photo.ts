@@ -60,9 +60,10 @@ export async function createPhoto(
   renderEngine.provideFonts(
     async (name) => (await localFonts()?.read(name)) ?? null,
   );
+  const deep = await bitsOf(blob, given);
   let info: Awaited<ReturnType<typeof renderEngine.open>>;
   try {
-    info = await renderEngine.open(id, blob);
+    info = await renderEngine.open(id, blob, deep);
   } catch (error) {
     renderEngine.close(id);
     throw error;
@@ -82,7 +83,7 @@ export async function createPhoto(
   }
   const now = Date.now();
   // A file made smaller for this device is a new 8-bit one.
-  const bits = info.file ? undefined : await bitsOf(blob, given);
+  const bits = info.file ? undefined : deep;
   return {
     photo: {
       id,

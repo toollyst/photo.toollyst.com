@@ -149,12 +149,12 @@ async function run(photoId: string) {
   causes.delete(photoId);
   const settle = settles.get(photoId) ?? 0;
 
-  void renderEngine.open(photoId, photo.source.blob);
+  void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
   // Photos this one reads must be in the worker, and calculated at least once.
   for (const refId of stepRefs(photo.steps)) {
     const ref = store().photos[refId];
     if (!ref) continue;
-    void renderEngine.open(refId, ref.source.blob);
+    void renderEngine.open(refId, ref.source.blob, ref.sourceBits);
     const done = store().results[refId]?.output !== undefined;
     if (ref.steps.length && !done && !timers.has(refId)) {
       schedulePipeline(refId);

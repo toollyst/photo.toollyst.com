@@ -47,10 +47,10 @@ export const DEFAULT_OUTPUT: OutputSettings = {
 export type OutputDepth = 'auto' | 8 | 16 | 32;
 
 /**
- * Bits a sample the engine's pictures have now: the 8-bit engine's, until
- * the 32-bit one replaces it (docs/high-bit-pipeline.md, P7). Then Auto is
- * the bits of the file the photo came from, which the photo keeps from the
- * day it opens (P2: the editor's `Photo.sourceBits`).
+ * Bits a sample of a source whose own aren't told: 8. Auto is the bits of
+ * the file the photo came from, which the photo keeps from the day it
+ * opens (the editor's `Photo.sourceBits`, given to the worker with the
+ * file: `renderEngine.open`).
  */
 export const SOURCE_BITS = 8;
 
@@ -66,6 +66,10 @@ export function mostBitsOf(type: string, png8 = false): 8 | 16 | 32 {
 /** The fewest bits a sample a file of `type` holds: OpenEXR's half floats, 16; every other file 8. */
 export const leastBitsOf = (type: string): 8 | 16 => (type === EXR ? 16 : 8);
 
+/** A source's bits as a file's: 8, 16 or 32 (a 10- or 12-bit file is kept in 16). */
+const sourceBitsOf = (bits: number): 8 | 16 | 32 =>
+  bits > 16 ? 32 : bits > 8 ? 16 : 8;
+
 /**
  * The bits a sample a file of `type` is written at for `depth`: Auto the
  * source's, and never more than the type holds (`cut` when it holds
@@ -76,10 +80,11 @@ export function outputBitsOf(
   type: string,
   depth: OutputDepth = 'auto',
   png8 = false,
+  sourceBits: number = SOURCE_BITS,
 ): { bits: 8 | 16 | 32; cut: boolean } {
   const most = mostBitsOf(type, png8);
   const asked = Math.max(
-    depth === 'auto' ? SOURCE_BITS : depth,
+    depth === 'auto' ? sourceBitsOf(sourceBits) : depth,
     leastBitsOf(type),
   );
   return asked <= most

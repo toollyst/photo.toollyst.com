@@ -62,7 +62,37 @@ describe('the bits a file is written at', () => {
     }
   });
 
-  it('takes Auto as the source’s (8 until the 32-bit engine), and cuts to what the type holds', () => {
+  it('takes Auto as the source’s bits, never more than the type holds and never cut in silence', () => {
+    // A 16-bit file opened saves 16 bits; a 12-bit RAW is kept in 16.
+    expect(outputBitsOf('image/png', 'auto', false, 16)).toEqual({
+      bits: 16,
+      cut: false,
+    });
+    expect(outputBitsOf('image/tiff', 'auto', false, 12)).toEqual({
+      bits: 16,
+      cut: false,
+    });
+    expect(outputBitsOf('image/tiff', 'auto', false, 32)).toEqual({
+      bits: 32,
+      cut: false,
+    });
+    // A 32-bit file saved as a PNG: 16, as Auto asked for no more than the file holds.
+    expect(outputBitsOf('image/png', 'auto', false, 32)).toEqual({
+      bits: 16,
+      cut: false,
+    });
+    expect(outputBitsOf('image/jpeg', 'auto', false, 16)).toEqual({
+      bits: 8,
+      cut: false,
+    });
+    // Asked for outright, the depth wins over the source's.
+    expect(outputBitsOf('image/png', 8, false, 16)).toEqual({
+      bits: 8,
+      cut: false,
+    });
+  });
+
+  it('takes Auto as 8 when the source’s bits aren’t told, and cuts to what the type holds', () => {
     expect(outputBitsOf('image/tiff')).toEqual({ bits: 8, cut: false });
     expect(outputBitsOf('image/tiff', 'auto')).toEqual({ bits: 8, cut: false });
     expect(outputBitsOf('image/tiff', 16)).toEqual({ bits: 16, cut: false });

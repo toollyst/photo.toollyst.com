@@ -252,7 +252,8 @@ export type FrameKey = 'source' | (string & {});
 export type WorkerRequest =
   | { type: 'config'; config: EngineConfig }
   /** Replies with a SourceInfo when `id` is set. */
-  | { type: 'open'; id?: number; photoId: string; blob: Blob }
+  /** `bits`: a sample of the file the photo came from, when more than 8. */
+  | { type: 'open'; id?: number; photoId: string; blob: Blob; bits?: number }
   | {
       type: 'run';
       photoId: string;

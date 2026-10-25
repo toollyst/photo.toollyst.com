@@ -237,6 +237,8 @@ export function encodePicture(
   picture: Picture,
   settings: OutputSettings,
   sourceType: string,
+  /** The bits a sample of the file the photo came from: what Auto writes. */
+  sourceBits?: number,
 ): Promise<Encoded> {
   return encodeFrames(
     picture,
@@ -244,6 +246,7 @@ export function encodePicture(
       pictureFrame(device, picture, scale, type, settings.matte, deep),
     settings,
     sourceType,
+    sourceBits,
   );
 }
 
@@ -256,9 +259,15 @@ async function encodeFrames(
   frameAt: FrameAt,
   settings: OutputSettings,
   sourceType: string,
+  sourceBits?: number,
 ): Promise<Encoded> {
   const type = outputTypeOf(settings.format, sourceType);
-  const { bits, cut } = outputBitsOf(type, settings.depth, settings.png8);
+  const { bits, cut } = outputBitsOf(
+    type,
+    settings.depth,
+    settings.png8,
+    sourceBits,
+  );
   const result = await encodeAs(
     size,
     frameAt,

@@ -47,6 +47,7 @@ export async function encodeOutput(
     photo.sourceType,
     live,
     shownPicture(device),
+    photo.sourceBits,
   );
 }
 
@@ -75,9 +76,17 @@ export async function encodeOutputOfPicture(
   sourceType: string,
   live: () => boolean,
   shown: ShownPicture,
+  /** The bits a sample of the file the photo came from: what Auto writes. */
+  sourceBits?: number,
 ): Promise<OutputReport> {
   const output = settings.output ?? DEFAULT_OUTPUT;
-  const encoded = await encodePicture(device, picture, output, sourceType);
+  const encoded = await encodePicture(
+    device,
+    picture,
+    output,
+    sourceType,
+    sourceBits,
+  );
   if (!live()) throw STALE;
   const document = settings.pdf
     ? await encodeDocumentOfPicture(
@@ -97,6 +106,7 @@ export async function encodeOutputOfPicture(
     settings,
     sourceType,
     live,
+    sourceBits,
   );
   return {
     blob: encoded.blob,

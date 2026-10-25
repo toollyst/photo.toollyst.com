@@ -53,6 +53,8 @@ type Preview = {
 export type PhotoState = {
   blob: Blob;
   sourceType: string;
+  /** Bits a sample of the file the photo came from, when more than 8: what an output's Auto depth writes. */
+  sourceBits?: number;
   /** Set when the file was scaled down to fit this device. */
   original?: Size;
   /** The decoded source; `null` until decoded or once let go. */

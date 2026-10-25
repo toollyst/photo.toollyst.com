@@ -45,7 +45,7 @@ async function bakePixels(
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   // The worker draws on the photo's pixels, so it must have it open.
-  void renderEngine.open(photoId, photo.source.blob);
+  void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
   const report = await renderEngine.bake(photoId, plan);
   if (!report) return null;
   const { frame } = report;
@@ -122,7 +122,7 @@ export async function areaPixels(
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   // The worker draws on the photo's pixels, so it must have it open.
-  void renderEngine.open(photoId, photo.source.blob);
+  void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
   return renderEngine.area(photoId, job);
 }
 
@@ -214,7 +214,7 @@ export function photoPorts(
     async trace(job, settings) {
       await computed();
       // The worker traces the photo's pixels, so it must have it open.
-      void renderEngine.open(photoId, photo.source.blob);
+      void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
       return tracePixels(photoId, [job, settings], signal);
     },
     keep: async (picture) => addAsset(await pixelFileOf(picture)),

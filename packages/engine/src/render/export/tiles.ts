@@ -111,12 +111,19 @@ export function encodePiecesOfPicture(
   settings: Settings,
   sourceType: string,
   live: () => boolean,
+  sourceBits?: number,
 ): Promise<TileReport[]> {
   return encodeEach(pieces, settings, live, async (piece, output) => {
     const tile = cutPiecePicture(device, picture, piece);
     try {
       return {
-        encoded: await encodePicture(device, tile, output, sourceType),
+        encoded: await encodePicture(
+          device,
+          tile,
+          output,
+          sourceType,
+          sourceBits,
+        ),
         thumb: await thumbnailFileOf(device, tile),
       };
     } finally {

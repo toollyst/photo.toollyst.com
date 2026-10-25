@@ -583,9 +583,11 @@ export const renderEngine = {
   /**
    * Registers a photo's source file; needed before `run`. The worker decodes
    * it once, off the main thread, and resolves with its size and thumbnail.
-   * Opening the same file again resolves with the same info.
+   * Opening the same file again resolves with the same info. `bits`: a
+   * sample of the file the photo came from (`Photo.sourceBits`), what an
+   * output's Auto depth writes.
    */
-  open(photoId: string, source: Blob): Promise<SourceInfo> {
+  open(photoId: string, source: Blob, bits?: number): Promise<SourceInfo> {
     const known = sources.get(photoId);
     if (known?.blob === source) return known.info;
     const info = ask<SourceInfo>((id) => ({
@@ -593,6 +595,7 @@ export const renderEngine = {
       id,
       photoId,
       blob: source,
+      ...(bits && bits > 8 ? { bits } : {}),
     }));
     const entry = { blob: source, info };
     sources.set(photoId, entry);
