@@ -194,14 +194,15 @@ export async function downloadSvg(photoId: string) {
  * artboard), with `pdf` the same as a vector PDF (a page the size of the
  * photo, or of each artboard), with `project` the project file
  * (.toollyst) Save project makes, with `psd` a Photoshop file of its
- * layers, with `comps` a ZIP of the file of each layer comp, with
+ * layers (at `bits` a channel when given, else its output layer's bit
+ * depth), with `comps` a ZIP of the file of each layer comp, with
  * `sets` a ZIP of the file of each data set, and with
  * `ase` its swatches as Adobe Swatch Exchange, with `cmyk` the image as a
  * CMYK TIFF separated for its color settings' press, with `pdfx` the
  * vector PDF as PDF/X-4 for that press (Illustrator's preset), with
  * `pdfx1a` the image flattened and separated as PDF/X-1a; with an image type
- * (`image/png`…) the image in that format. With `bits` (no `format`),
- * its image files at that many bits a sample (`filesAtBits`). For an agent
+ * (`image/png`…) the image in that format. With `bits` (no `format`, or
+ * `psd`), its image files at that many bits a sample (`filesAtBits`). For an agent
  * that asks for the result, and the export sheet. `smaller` says why the
  * file came out smaller than asked, when it did (a size limit that shrank
  * it, a PDF/X page past 200 inches, a video larger than the encoder
@@ -234,8 +235,10 @@ export async function exportedFile(
   missing?: string[];
   smaller?: Smaller;
 }> {
-  if (bits !== undefined && format) {
-    throw new Error('bits is for the image file: leave format null.');
+  if (bits !== undefined && format && format !== 'psd') {
+    throw new Error(
+      'bits is for the image file or psd: leave format null, or ask for psd.',
+    );
   }
   if (format === 'svg' || format === 'pdf' || format === 'pdfx') {
     const file = await vectorFileOf(photoId, format);
@@ -247,7 +250,7 @@ export async function exportedFile(
   if (format === 'sets') return dataSetFiles(photoId);
   if (format === 'slices') return sliceFiles(photoId);
   if (format === 'ase') return swatchFile(photoId);
-  if (format === 'psd') return psdFile(photoId);
+  if (format === 'psd') return psdFile(photoId, bits);
   if (format === 'mp4') return timelineFile(photoId, 'mp4');
   if (format === 'gif' || format === 'apng') {
     const photo = usePhotoStore.getState().photos[photoId];

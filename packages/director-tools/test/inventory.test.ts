@@ -1155,6 +1155,11 @@ const CAPABILITIES: {
     tool: 'export',
     names: ['bits'],
   },
+  {
+    what: 'a layered Photoshop file at 16 or 32 bits a channel',
+    tool: 'export',
+    names: ['"psd"', 'bits'],
+  },
   { what: 'check by numbers', tool: 'check' },
   {
     what: 'sample colors at points and read the histogram',
@@ -1193,6 +1198,12 @@ const CAPABILITIES: {
     what: 'save the finished image on the computer at 8, 16 or 32 bits',
     tool: 'save_file',
     names: ['bits'],
+    desktop: true,
+  },
+  {
+    what: 'save a layered Photoshop file on the computer at 16 or 32 bits',
+    tool: 'save_file',
+    names: ['"psd"', 'bits'],
     desktop: true,
   },
 ];

@@ -102,6 +102,8 @@ export const editorPhoto: Messages = {
     '쪽은 요청한 {asked} ppi가 아니라 {ppi} ppi입니다. 지금은 쪽의 한 변이 최대 {most} px라서 종이 크기를 지켰습니다.',
   'The canvas is {width} × {height} px, as large as one is for now, not the {askedWidth} × {askedHeight} px asked.':
     '캔버스는 지금 만들 수 있는 가장 큰 {width} × {height} px입니다. 요청한 {askedWidth} × {askedHeight} px보다 작습니다.',
+  'A 16-bit file holds 0–1 a sample, so light brighter than white and colors outside sRGB are cut to its edge. 32 bits keep them.':
+    '16비트 파일은 샘플마다 0–1만 담아서 하양보다 밝은 빛과 sRGB 밖의 색은 끝에서 잘렸습니다. 32비트는 그대로 지킵니다.',
   'Couldn’t export the photos': '사진을 내보내지 못했습니다',
   'Saving the slices…': '분할 영역 저장 중…',
   'Couldn’t save the slices': '분할 영역을 저장하지 못했습니다',

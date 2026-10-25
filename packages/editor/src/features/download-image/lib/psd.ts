@@ -16,16 +16,26 @@ import {
 } from '@photo/doc';
 import {
   type BakeReport,
+  type DeepPsdLayer,
+  deepenPsd,
+  encodePsd,
+  type FloatPicture,
+  type InflateAtMost,
+  outputBitsOf,
+  PSD,
   type PsdChannel,
+  readFloatTiff,
   renderEngine,
   type Size,
   withPsdChannels,
 } from '@photo/engine';
 
-import { layerFrame, usePhotoStore } from '../../../entities/photo';
+import { layerFrame, type Photo, usePhotoStore } from '../../../entities/photo';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { stripExtension } from '../../../shared/lib/format';
+import { type Smaller, sixteenBitCut } from '../../../shared/lib/smaller';
 import { pixelsOf } from './pixels';
+import { outputSettingsOf } from './save-for';
 
 /*
  * A photo as a Photoshop file (F4a): doc plans each layer
@@ -39,7 +49,19 @@ import { pixelsOf } from './pixels';
  * over it as its smart filters when it is the one layer in a layer of them.
  * The saved selections go in as its alpha channels, which ag-psd leaves
  * out: drawn as masks by the worker and added to the bytes it wrote.
+ *
+ * At 16 or 32 bits a channel (Photoshop's 16 and 32 Bits/Channel: the
+ * output layer's bit depth, or what an agent asks), ag-psd still writes
+ * the file, at 8 bits (all it writes), and the engine makes it deeper
+ * (`deepenPsd`): everything it says stays, and every layer, the whole
+ * picture and the alpha channels take the worker's floats (its float
+ * TIFFs, read here, inflated by the file workers) in place of their
+ * bytes; a smart object holds a Photoshop file of that depth. A 16-bit
+ * file holds 0–1 a sample: what is past it is cut, and said so.
  */
+
+/** Bits a channel a Photoshop file holds. */
+type PsdBits = 8 | 16 | 32;
 
 const boxOf = (report: BakeReport) => ({
   left: report.x,
@@ -47,6 +69,49 @@ const boxOf = (report: BakeReport) => ({
   right: report.x + report.width,
   bottom: report.y + report.height,
 });
+
+/** zlib inflated by the engine's file workers, never on this thread (RT-143). */
+const onFiles: InflateAtMost = async (bytes, most) => {
+  const out = await renderEngine.inflate(new Blob([bytes as BlobPart]), {
+    most,
+  });
+  if (!out) throw new Error('A drawn layer’s file is damaged.');
+  return new Uint8Array(await out.arrayBuffer());
+};
+
+/** zlib inflated by the engine's file workers, however large (a channel of the 8-bit file). */
+async function inflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
+  const out = await renderEngine.inflate(new Blob([bytes as BlobPart]));
+  if (!out) throw new Error('A Photoshop channel is damaged.');
+  return new Uint8Array(await out.arrayBuffer());
+}
+
+/** A float TIFF the worker drew: its floats, every bit as made (a mask's one sample). */
+const floatsOfFile = (blob: Blob) => readFloatTiff(blob, onFiles);
+
+/**
+ * `drawn` (RGBA floats, `width` wide) laid at `at` on a clear picture of
+ * `size`: only the part on it.
+ */
+function floatsOn(
+  drawn: { width: number; height: number; data: Float32Array },
+  size: Size,
+  at: { x: number; y: number },
+): FloatPicture {
+  const data = new Float32Array(size.width * size.height * 4);
+  const left = Math.max(0, at.x);
+  const right = Math.min(size.width, at.x + drawn.width);
+  const top = Math.max(0, at.y);
+  const bottom = Math.min(size.height, at.y + drawn.height);
+  for (let y = top; right > left && y < bottom; y++) {
+    const from = ((y - at.y) * drawn.width + (left - at.x)) * 4;
+    data.set(
+      drawn.data.subarray(from, from + (right - left) * 4),
+      (y * size.width + left) * 4,
+    );
+  }
+  return { width: size.width, height: size.height, data };
+}
 
 /** A PNG of the part `crop` (pixels of the picture) of what a bake drew. */
 async function cutOut(
@@ -65,19 +130,42 @@ async function cutOut(
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-/** The photo as a Photoshop file (.psd), full size: a layer for each layer. */
+/** The bits a channel the photo's Photoshop file is at: `asked`, else its output layer's bit depth. */
+function bitsFor(photo: Photo, asked?: PsdBits): PsdBits {
+  if (asked) return asked;
+  const depth = outputSettingsOf(photo)?.depth;
+  return outputBitsOf(
+    PSD,
+    depth === 8 || depth === 16 || depth === 32 ? depth : 'auto',
+  ).bits;
+}
+
+/** Any color or alpha past 0–1: what a 16-bit file cuts. */
+const past01 = (data: Float32Array) => data.some((v) => !(v >= 0 && v <= 1));
+
+/**
+ * The photo as a Photoshop file (.psd), full size: a layer for each layer,
+ * at `bits` a channel (else its output layer's bit depth). `smaller` says
+ * what a 16-bit file cut.
+ */
 export async function psdFile(
   photoId: string,
-): Promise<{ blob: Blob; name: string }> {
+  bits?: PsdBits,
+): Promise<{ blob: Blob; name: string; smaller?: Smaller }> {
   await usePhotoStore.getState().computePhoto(photoId);
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error('This photo is not open.');
+  const depth = bitsFor(photo, bits);
+  const deep = depth !== 8;
   const plan = psdExportPlan(photo);
   const library = await loadAgPsd();
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob);
   let frame: Size | null = null;
   const linkedFiles: PsdLinkedFile[] = [];
+  /** At 16 or 32 bits: each pixel layer's floats, by the layer id it is written with. */
+  const deepLayers = new Map<number, DeepPsdLayer>();
+  let cut = false;
   /** A moved layer's smart object: the file it holds, and where it goes. */
   const placed = async (
     name: string,
@@ -88,12 +176,27 @@ export async function psdFile(
     const crop = smartCrop(smart, report.frame, report);
     if (!crop) return null;
     const id = crypto.randomUUID();
-    linkedFiles.push({
-      id,
-      name: `${name}.png`,
-      type: 'png ',
-      data: await cutOut(report, crop),
-    });
+    if (deep) {
+      // A Photoshop file of the same depth: nothing of it cut to 8 bits.
+      const content = floatsOn(await floatsOfFile(report.blob), crop, {
+        x: report.x - crop.x,
+        y: report.y - crop.y,
+      });
+      cut ||= depth === 16 && past01(content.data);
+      linkedFiles.push({
+        id,
+        name: `${name}.psd`,
+        type: '8BPS',
+        data: await encodePsd(content, { depth, pack: renderEngine.deflate }),
+      });
+    } else {
+      linkedFiles.push({
+        id,
+        name: `${name}.png`,
+        type: 'png ',
+        data: await cutOut(report, crop),
+      });
+    }
     const filter =
       smart.filters && smartFiltersToPsd(smart.filters, report.frame);
     return {
@@ -136,8 +239,20 @@ export async function psdFile(
       const placedLayer = layer.smart
         ? await placed(layer.name, layer.smart)
         : null;
+      let id: number | undefined;
+      if (deep) {
+        id = deepLayers.size + 1;
+        const floats = await floatsOfFile(report.blob);
+        cut ||= depth === 16 && past01(floats.data);
+        deepLayers.set(id, {
+          picture: floats,
+          left: report.x,
+          top: report.y,
+        });
+      }
       written.push({
         name: layer.name,
+        ...(id === undefined ? {} : { id }),
         ...boxOf(report),
         opacity: layer.opacity / 100,
         blendMode: blendToPsd(layer.blend),
@@ -164,16 +279,33 @@ export async function psdFile(
   const composite = await renderEngine.bake(photoId, plan.composite);
   const size = composite?.frame ?? frame ?? layerFrame(photo);
   const channels: PsdChannel[] = [];
+  const alphas: Float32Array[] = [];
   for (const channel of plan.channels) {
     const data = new Uint8Array(size.width * size.height);
+    const alpha = new Float32Array(size.width * size.height);
     const mask = await renderEngine.area(photoId, channel.area);
     if (mask) {
       const { data: rgba } = await pixelsOf(mask.blob, size);
       for (let p = 0; p < data.length; p++) data[p] = rgba[p * 4 + 3];
+      if (deep) {
+        // The mask's one sample, as it was drawn.
+        const drawn = await floatsOfFile(mask.blob);
+        const spread = new Float32Array(drawn.width * drawn.height * 4);
+        for (let p = 0; p < drawn.width * drawn.height; p++) {
+          spread[p * 4 + 3] = drawn.data[p * drawn.samples + drawn.samples - 1];
+        }
+        const on = floatsOn(
+          { width: drawn.width, height: drawn.height, data: spread },
+          size,
+          { x: 0, y: 0 },
+        );
+        for (let p = 0; p < alpha.length; p++) alpha[p] = on.data[p * 4 + 3];
+      }
     }
     channels.push({ name: channel.name, data });
+    alphas.push(alpha);
   }
-  const bytes = withPsdChannels(
+  const eightBit = withPsdChannels(
     library.writePsdUint8Array({
       ...size,
       // The light its effects using the document's share.
@@ -192,10 +324,29 @@ export async function psdFile(
     }),
     channels,
   );
+  let bytes = eightBit;
+  if (deep) {
+    const whole = composite
+      ? floatsOn(await floatsOfFile(composite.blob), size, {
+          x: composite.x,
+          y: composite.y,
+        })
+      : floatsOn({ width: 0, height: 0, data: new Float32Array() }, size, {
+          x: 0,
+          y: 0,
+        });
+    cut ||= depth === 16 && past01(whole.data);
+    bytes = await deepenPsd(
+      eightBit,
+      { depth, layers: deepLayers, composite: whole, alphas },
+      // Deflated and inflated by the engine's file workers (RT-143).
+      renderEngine.deflate,
+      inflateOnFiles,
+    );
+  }
   return {
-    blob: new Blob([new Uint8Array(bytes)], {
-      type: 'image/vnd.adobe.photoshop',
-    }),
+    blob: new Blob([new Uint8Array(bytes)], { type: PSD }),
     name: `${stripExtension(photo.name)}.psd`,
+    ...(cut ? { smaller: sixteenBitCut() } : {}),
   };
 }
