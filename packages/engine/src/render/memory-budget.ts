@@ -32,3 +32,21 @@ export const memoryBudget = () => current;
 export function keepMemoryBudget(bytes: number) {
   current = bytes;
 }
+
+/** Bytes work past memory holds while it runs (`stack/spilled.ts`'s pools), outside the cache. */
+let working = 0;
+let onWorking: (() => void) | null = null;
+
+/** What work past memory holds now: it counts in the budget, so the cache makes room for it. */
+export const workingBytes = () => working;
+
+/** Counts a change in what work past memory holds (a pool's `told`). */
+export function holdWorking(change: number) {
+  working = Math.max(0, working + change);
+  if (change > 0) onWorking?.();
+}
+
+/** Told when such work holds more, to check the budget (`cache.ts`). */
+export function whenWorking(listener: () => void) {
+  onWorking = listener;
+}

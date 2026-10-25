@@ -5,8 +5,13 @@ import {
   pooledPictureBytes,
   whenPooled,
 } from './gpu/picture';
-import { memoryBudget as budgetNow, keepMemoryBudget } from './memory-budget';
-import type { Scratch, Spill } from './scratch';
+import {
+  memoryBudget as budgetNow,
+  keepMemoryBudget,
+  whenWorking,
+  workingBytes,
+} from './memory-budget';
+import { keepScratch, type Scratch, type Spill } from './scratch';
 import { assets, type Entry, jobRefs, type PhotoState, photos } from './state';
 import {
   letGoStrokeDrawings,
@@ -38,6 +43,8 @@ export function setMemoryBudget(bytes: number) {
 // strokes' drawings.
 whenPooled(() => scheduleSweep());
 whenStrokesKept(() => scheduleSweep());
+// So does what work past memory holds while it runs (`stack/spilled.ts`).
+whenWorking(() => scheduleSweep());
 
 /* ---------- the scratch ---------- */
 
@@ -74,6 +81,7 @@ let codec = BITMAP_PIXELS;
 export function useScratch(next: Scratch | null, pixels = BITMAP_PIXELS) {
   scratch = next;
   codec = pixels;
+  keepScratch(next);
 }
 
 /** Writes `bitmap` to the scratch, keeping it open until it is written; null without one. */
@@ -247,7 +255,8 @@ export function trim() {
     bytesOf(decoded.map((asset) => asset.bitmap as ImageBitmap)) +
     assetTableBytes() +
     pooledPictureBytes() +
-    strokeDrawingBytes();
+    strokeDrawingBytes() +
+    workingBytes();
   if (total <= memoryBudget) return;
   // Pictures the GPU keeps only to make the next one sooner go first.
   total -= letGoPooledPictures(total - memoryBudget);

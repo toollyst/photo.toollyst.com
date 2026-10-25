@@ -25,7 +25,20 @@ export interface Scratch {
   remove(name: string): void;
   /** The bytes it may hold from now on. */
   setRoom(room: number): void;
+  /** The bytes it may still take. */
+  free(): number;
 }
+
+/** The scratch the worker opened, for work that spills past memory on its own (`stack/spilled.ts`). */
+let current: Scratch | null = null;
+
+/** Sets the worker's scratch (`cache.ts`'s `useScratch`). */
+export function keepScratch(scratch: Scratch | null) {
+  current = scratch;
+}
+
+/** The worker's scratch now; null before it is open, or without one. */
+export const scratchNow = () => current;
 
 /** A picture written to the scratch: its size, and its file's name once written (null when it could not be). */
 export type Spill = {
@@ -114,6 +127,9 @@ export async function openScratch(
     },
     setRoom(next) {
       limit = next;
+    },
+    free() {
+      return Math.max(0, limit - used);
     },
   };
 }
