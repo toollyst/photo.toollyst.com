@@ -257,4 +257,56 @@ describe('a call past an old most', () => {
       }),
     ).toEqual([]);
   });
+
+  test('takes values past the old ranges: text size, grid repeat, Transform copies, skew', () => {
+    // Photoshop's and Illustrator's ranges are the floor (RT-139).
+    /** What `schema` finds wrong with `value` at the keys `at` matches. */
+    const wrongAt = (schema: z.ZodType, value: unknown, at: RegExp) => {
+      const parsed = schema.safeParse(value);
+      if (parsed.success) return [];
+      return parsed.error.issues
+        .filter((issue) => issue.path.some((key) => at.test(String(key))))
+        .map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+    };
+    const element = (id: string) => {
+      const found = layerTools.find((tool) => tool.id === id);
+      if (!found) throw new Error(id);
+      return toolInput(found);
+    };
+    const input = (name: string) => {
+      const found = tools.find((tool) => tool.name === name);
+      if (!found) throw new Error(name);
+      return found.input;
+    };
+    // A text from 0.001% of the shorter side, as large as asked (was 1–40).
+    expect(wrongAt(element('layer:text'), { size: 0.001 }, /^size$/)).toEqual(
+      [],
+    );
+    expect(wrongAt(element('layer:text'), { size: 2_000 }, /^size$/)).toEqual(
+      [],
+    );
+    // A grid repeat of any rows and columns (was 50 × 50).
+    expect(
+      wrongAt(
+        element('layer:repeat'),
+        { rows: 200, columns: 120 },
+        /^(rows|columns)$/,
+      ),
+    ).toEqual([]);
+    // Any number of Transform effect copies (was 50).
+    const effects = layerTools
+      .map((tool) => (toolInput(tool) as z.ZodObject).shape.effects)
+      .find(Boolean);
+    if (!effects) throw new Error('no element with live effects');
+    expect(
+      wrongAt(effects, [{ type: 'transform', copies: 500 }], /^copies$/),
+    ).toEqual([]);
+    // A slant to 89.99°, never 90 (was 80).
+    expect(
+      wrongAt(input('reshape'), { skew: [89.99, -89.99] }, /^skew$/),
+    ).toEqual([]);
+    expect(wrongAt(input('reshape'), { skew: [90, 0] }, /^skew$/)).not.toEqual(
+      [],
+    );
+  });
 });

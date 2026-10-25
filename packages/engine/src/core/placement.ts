@@ -31,8 +31,13 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180;
 /** The corners of the box itself: no perspective. */
 export const SQUARE_CORNERS: readonly number[] = [0, 0, 1, 0, 1, 1, 0, 1];
 
-/** How far a box may slant, in degrees either way. */
-export const MAX_SKEW = 80;
+/**
+ * How far a box or a selection may slant, in degrees either way: as near
+ * 90 as a hundredth of a degree (tan 5730), where it would flatten
+ * (RT-139; was 80). Photoshop's and Illustrator's skew fields take angles
+ * to just short of 90 too.
+ */
+export const MAX_SKEW = 89.99;
 /**
  * Fewest points of a warp mesh, across or down. There is no most:
  * Photoshop's custom warp grid goes to 50 and its split lines on with no
@@ -57,7 +62,7 @@ export const isDistorted = (placement: Placement) =>
 
 function skewOf(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
-  return Math.round(limit(value, -MAX_SKEW, MAX_SKEW) * 10) / 10;
+  return Math.round(limit(value, -MAX_SKEW, MAX_SKEW) * 100) / 100;
 }
 
 /** Valid corners, or none when they are missing, broken or the box's own. */

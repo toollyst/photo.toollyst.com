@@ -10,6 +10,7 @@ import {
   translateAffine,
 } from './affine';
 import { type Area, type AreaShape, isVectorArea, normalizeArea } from './area';
+import { MAX_SKEW } from './placement';
 import type { Rect, Size } from './types';
 import { mapPath, type PathData, type PathXY } from './vector-path';
 
@@ -44,9 +45,6 @@ export type AreaTransform = {
 
 const EPSILON = 1e-9;
 
-/** Slants this steep and beyond flatten the selection. */
-const MAX_SKEW = 85;
-
 const number = (value: number | undefined, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
@@ -65,7 +63,8 @@ export function areaTransformMatrix(
   const scaleY = number(transform.scaleY, 100) / 100;
   const skewX = number(transform.skewX, 0);
   const skewY = number(transform.skewY, 0);
-  if (Math.abs(skewX) >= MAX_SKEW || Math.abs(skewY) >= MAX_SKEW) return null;
+  // Past MAX_SKEW (at 90) the selection flattens.
+  if (Math.abs(skewX) > MAX_SKEW || Math.abs(skewY) > MAX_SKEW) return null;
   const o = { x: origin.x * W, y: origin.y * H };
   // In pixels: about the origin, scaled, slanted, turned, then moved.
   let pixels = translateAffine(-o.x, -o.y);

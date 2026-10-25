@@ -89,7 +89,7 @@ describe('placement: mirror and slant', () => {
     const spec = prop.transform({ label: 'Placement', default: box });
     expect(
       normalizeValue(spec, { ...box, flipY: true, skewX: 200, corners: [1] }),
-    ).toEqual({ ...box, flipY: true, skewX: 80 });
+    ).toEqual({ ...box, flipY: true, skewX: 89.99 });
   });
 
   it('turns, slants and mirrors about the middle of the box', () => {

@@ -165,13 +165,17 @@ export const text = defineLayer({
       hint: "The font's own italics; slanted when it has none.",
       default: false,
     }),
+    // Photoshop takes 0.01–1296 pt, Illustrator 0.1–1296 pt, at any
+    // resolution: against the picture, no end either way (RT-139). The
+    // least draws 3 px on a 300,000 px side.
     size: prop.number({
       of: 'short',
       label: 'Size',
       hint: 'A share of the shorter side of the image.',
       default: 8,
-      min: 1,
-      max: 40,
+      min: 0.001,
+      max: Number.POSITIVE_INFINITY,
+      sliderMax: 40,
       step: 0.5,
       unit: '%',
       slider: true,

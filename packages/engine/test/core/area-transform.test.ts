@@ -122,7 +122,7 @@ describe('Transform Selection', () => {
   it('does nothing for nothing, and refuses to flatten', () => {
     expect(transformArea(box(0, 0, 0.5, 0.5), {}, FRAME)).toBeNull();
     expect(transformArea(box(0, 0, 0.5, 0.5), { scaleX: 0 }, FRAME)).toBeNull();
-    expect(transformArea(box(0, 0, 0.5, 0.5), { skewX: 89 }, FRAME)).toBeNull();
+    expect(transformArea(box(0, 0, 0.5, 0.5), { skewX: 90 }, FRAME)).toBeNull();
   });
 
   it('a 0–1 map keeps its move in pixels when the canvas changes round it', () => {

@@ -14,12 +14,15 @@ import {
   normalizeSymbols,
   normalizeValue,
   normalizeWarp,
+  prop,
   warpCells,
 } from '../../src';
 import { normalizeAreaShape } from '../../src/core/area';
+import { transformArea } from '../../src/core/area-transform';
 import { meshTriangles } from '../../src/core/gradient-mesh';
 import { parseGraphData } from '../../src/core/graph-data';
 import { patternTiles, scatterCopies } from '../../src/core/path-brushes';
+import { repeatMaps } from '../../src/core/repeat';
 import { normalizeStroke } from '../../src/core/stroke';
 import { MAX_DURATION, normalizeTracks } from '../../src/core/timeline';
 import { normalizeWidthPoints } from '../../src/core/variable-stroke';
@@ -336,5 +339,80 @@ describe('what is pasted as text', () => {
     });
     const shape = area?.parts[0].shape as { colors?: string[] };
     expect(shape.colors).toEqual(colors);
+  });
+});
+
+describe('value ranges at least Photoshop’s and Illustrator’s (RT-139)', () => {
+  const spec = (kind: string, prop: string) => {
+    const found = getLayerSpec(kind)?.props[prop];
+    if (!found) throw new Error(`no ${kind}.${prop}`);
+    return found;
+  };
+
+  it('sets a text’s size from 0.001% of the shorter side with no most (was 1–40%)', () => {
+    // Photoshop 0.01–1296 pt, Illustrator 0.1–1296 pt: at any resolution,
+    // so against the picture neither has an end.
+    const size = spec('text', 'size');
+    expect(normalizeValue(size, 0.001)).toBe(0.001);
+    expect(normalizeValue(size, 2_000)).toBe(2_000);
+    // The slider still ends where it did; a typed value goes past it.
+    expect(size.type === 'number' && size.sliderMax).toBe(40);
+  });
+
+  it('repeats in a grid of any rows and columns (was 50 × 50)', () => {
+    expect(normalizeValue(spec('repeat', 'rows'), 200)).toBe(200);
+    expect(normalizeValue(spec('repeat', 'columns'), 120)).toBe(120);
+    expect(
+      repeatMaps(
+        {
+          mode: 'grid',
+          count: 8,
+          x: 50,
+          y: 50,
+          turn: true,
+          columns: 120,
+          rows: 200,
+          gapX: 0,
+          gapY: 0,
+          stagger: 'none',
+          axis: 90,
+        },
+        { width: 1000, height: 1000 },
+        { x: 0, y: 0, width: 10, height: 10 },
+      ),
+    ).toHaveLength(24_000);
+  });
+
+  it('makes any number of Transform effect copies (was 50)', () => {
+    const [effect] = normalizeEffects([{ type: 'transform', copies: 500 }]);
+    expect((effect as { copies: number }).copies).toBe(500);
+  });
+
+  it('slants a box and a selection to 89.99°, never to 90 (were 80 and 85)', () => {
+    const box = { x: 0, y: 0, width: 0.5, height: 0.5, rotation: 0 };
+    const placement = prop.transform({ label: 'Placement', default: box });
+    expect(normalizeValue(placement, { ...box, skewX: 89.99 })).toEqual({
+      ...box,
+      skewX: 89.99,
+    });
+    expect(normalizeValue(placement, { ...box, skewY: -120 })).toEqual({
+      ...box,
+      skewY: -89.99,
+    });
+    const area = normalizeArea({
+      parts: [
+        {
+          op: 'add',
+          shape: {
+            kind: 'rect',
+            rect: { x: 0, y: 0, width: 0.5, height: 0.5 },
+          },
+        },
+      ],
+    });
+    if (!area) throw new Error('no area');
+    const frame = { width: 100, height: 100 };
+    expect(transformArea(area, { skewX: 89.9 }, frame)).not.toBeNull();
+    expect(transformArea(area, { skewX: 90 }, frame)).toBeNull();
   });
 });
