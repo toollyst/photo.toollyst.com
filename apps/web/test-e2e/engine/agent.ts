@@ -1,5 +1,5 @@
 import type { KeptFile } from '@photo/engine/testing';
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 
 import { callTool, expect, type TestFile } from '../fixtures';
 
@@ -86,6 +86,85 @@ export async function standInLibRaw(
 }`,
       }),
     );
+}
+
+/**
+ * The HEIF decoders from the CDN stood in for (libheif-js for HEIC,
+ * jSquash's libavif for AVIF, in the render worker): whatever deep file is
+ * opened, the picture is `values`, RGBA row by row at `bits`, `width` ×
+ * `height`, given as each library's own calls give it. `fail` makes both
+ * fail to load. Returns how often each was asked for.
+ */
+export async function standInHeifDecoders(
+  page: Page,
+  picture: {
+    width: number;
+    height: number;
+    bits: number;
+    values: readonly number[];
+  },
+  { fail = false } = {},
+) {
+  const asked = { heic: 0, avif: 0 };
+  const { width, height, bits, values } = picture;
+  const head = `const width = ${width}, height = ${height}, bits = ${bits};
+const values = Uint16Array.from(${JSON.stringify(values)});`;
+  const serve = (kind: 'heic' | 'avif', body: string) => (route: Route) => {
+    asked[kind]++;
+    if (fail) return route.abort();
+    return route.fulfill({
+      contentType: 'text/javascript',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: `${head}\n${body}`,
+    });
+  };
+  await page.context().route(
+    'https://cdn.jsdelivr.net/npm/libheif-js@*/**',
+    serve(
+      'heic',
+      `export default function create() {
+  const ok = { ok: true };
+  return {
+    heif_error_code: { heif_error_Ok: ok },
+    heif_colorspace: { heif_colorspace_RGB: 'rgb' },
+    heif_chroma: { heif_chroma_interleaved_RRGGBBAA_LE: 'rrggbbaa_le' },
+    heif_channel: { heif_channel_interleaved: 'interleaved' },
+    heif_context_alloc: () => ({}),
+    heif_context_free() {},
+    heif_context_read_from_memory: () => ({ code: ok }),
+    heif_js_context_get_primary_image_handle: () => ({}),
+    heif_image_handle_release() {},
+    heif_js_decode_image2(handle, space, chroma) {
+      if (space !== 'rgb' || chroma !== 'rrggbbaa_le') return { code: 1 };
+      const data = new Uint8Array(values.length * 2);
+      const view = new DataView(data.buffer);
+      values.forEach((v, i) => view.setUint16(i * 2, v, true));
+      return {
+        image: {},
+        channels: [{ id: 'interleaved', width, height, stride: width * 8, bits_per_pixel: bits, data }],
+      };
+    },
+    heif_image_release() {},
+  };
+}`,
+    ),
+  );
+  await page.context().route(
+    'https://cdn.jsdelivr.net/npm/@jsquash/avif@*/**',
+    serve(
+      'avif',
+      `export default async function create() {
+  return {
+    decode(bytes, depth) {
+      const scale = (2 ** depth - 1) / (2 ** bits - 1);
+      const data = Uint16Array.from(values, (v) => Math.round(v * scale));
+      return { width, height, data };
+    },
+  };
+}`,
+    ),
+  );
+  return asked;
 }
 
 /**

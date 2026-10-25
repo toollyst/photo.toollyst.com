@@ -28,11 +28,11 @@ import {
 } from '../../../entities/work';
 import { translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
-import { isHeic, isRaw } from '../../../shared/lib/image';
+import { isAvif, isHeic, isRaw } from '../../../shared/lib/image';
 import { rawToPng } from '../../../shared/lib/raw';
 import { photoSources } from '../../../shared/platform';
 import { decodedToPng, isDecodedHere } from '../lib/decoded-file';
-import { heicToJpeg } from '../lib/heic';
+import { heifToPicture } from '../lib/heic';
 import { readLinkedParts } from '../lib/linked-parts';
 import { versionProblem } from '../lib/version-problem';
 import { blankCanvas } from './new-canvas';
@@ -126,7 +126,7 @@ function converted({
 
 /**
  * The picture to open: a project file's photo (or the other photo in it
- * `inProject` names), a HEIC photo as JPEG.
+ * `inProject` names), a HEIC photo as JPEG, a deep HEIC or AVIF at its depth.
  */
 async function pictureOf(file: File, inProject?: string): Promise<Blob> {
   if (isProjectFile(file)) {
@@ -136,7 +136,9 @@ async function pictureOf(file: File, inProject?: string): Promise<Blob> {
     if (!other) throw new Error('The photo isn’t in that project file.');
     return other.source.blob;
   }
-  if (isHeic(file)) return converted(await heicToJpeg(file));
+  if (isHeic(file) || isAvif(file)) {
+    return converted(await heifToPicture(file));
+  }
   if (isRaw(file)) return converted(await rawToPng(file));
   if (isDecodedHere(file)) return converted(await decodedToPng(file));
   return file;
