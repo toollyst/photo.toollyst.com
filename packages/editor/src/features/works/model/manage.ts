@@ -6,6 +6,7 @@ import {
   changeKeptCollections,
   changeKeptStacks,
   dropWork,
+  forgetKeptLists,
   listWorkRecords,
   loadWorks,
   readWorkRecordOf,
@@ -82,6 +83,8 @@ export async function setWorksKept(on: boolean) {
   const refs = (await listWorkRecords().catch(() => [])).flatMap(workRefs);
   await removeAllWorkFiles();
   useWorksStore.setState({ works: [] });
+  // The library about them goes from memory too (RT-174).
+  await forgetKeptLists();
   await forgetUnusedRefs(refs);
 }
 

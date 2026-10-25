@@ -68,7 +68,10 @@ describe('library files (RT-73)', () => {
 
   beforeEach(() => {
     made = memoryFiles();
-    registerPlatform({ files: made.store } as unknown as Platform);
+    registerPlatform({
+      files: made.store,
+      settings: { get: () => null },
+    } as unknown as Platform);
     for (const list of LISTS) list.reset();
   });
 
@@ -103,7 +106,10 @@ describe('library files (RT-73)', () => {
 
 describe('two changes of a library list at once (RT-171)', () => {
   beforeEach(() => {
-    registerPlatform({ files: memoryFiles().store } as unknown as Platform);
+    registerPlatform({
+      files: memoryFiles().store,
+      settings: { get: () => null },
+    } as unknown as Platform);
     for (const list of LISTS) list.reset();
   });
 

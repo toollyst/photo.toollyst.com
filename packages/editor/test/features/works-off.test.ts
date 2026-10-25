@@ -2,6 +2,7 @@ import type { FileStore, Platform, Settings } from '@photo/platform';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const { setWorksKept } = await import('../../src/features/works');
+const work = await import('../../src/entities/work');
 const { registerPlatform } = await import('../../src/shared/platform');
 
 /** Files in memory, by path; `failing` makes removing throw. */
@@ -54,6 +55,13 @@ function memorySettings() {
   return { values, state, settings };
 }
 
+const lists = () => [
+  work.useCollectionsStore.setState({ collections: null }),
+  work.useStacksStore.setState({ stacks: null }),
+  work.useKeywordListStore.setState({ list: null }),
+  work.usePeopleStore.setState({ people: null }),
+];
+
 describe('turning Recent off', () => {
   let made: ReturnType<typeof memoryFiles>;
   let kept: ReturnType<typeof memorySettings>;
@@ -71,6 +79,7 @@ describe('turning Recent off', () => {
     await made.store.write?.('works/a/assets/pixels', 'pixels of a');
     await made.store.write?.('works/b/assets/pixels', 'pixels of b');
     await made.store.write?.('library/people.json', '{"faces":{"a":[]}}');
+    lists();
   });
 
   it('leaves nothing of the works on the device (RT-58)', async () => {
@@ -88,5 +97,34 @@ describe('turning Recent off', () => {
     kept.state.refusing = true;
     await expect(setWorksKept(false)).rejects.toThrow();
     expect(made.files.get('works/b/assets/pixels')).toBe('pixels of b');
+  });
+
+  it('forgets the library in memory too, and keeps none while off (RT-174)', async () => {
+    await work.changeKeptCollections((now) => [
+      ...now,
+      { id: 'c', name: 'Trip', works: ['b'] },
+    ]);
+    await work.changeKeptKeywordList((now) => [...now, { name: 'dog' }]);
+    expect(made.files.has('library/collections.json')).toBe(true);
+
+    await setWorksKept(false);
+    expect(await work.loadCollections()).toEqual([]);
+    expect(await work.loadKeywordList()).toEqual([]);
+    expect((await work.loadPeople()).faces).toEqual({});
+    // While off, a change keeps nothing and says why.
+    await expect(
+      work.changeKeptCollections((now) => [
+        ...now,
+        { id: 'd', name: 'Later', works: [] },
+      ]),
+    ).rejects.toThrow('Recent is off');
+    expect([...made.files.keys()]).toEqual([]);
+
+    // On again: still empty, nothing brought back.
+    await setWorksKept(true);
+    expect(await work.loadCollections()).toEqual([]);
+    expect(
+      [...made.files.keys()].filter((name) => name.startsWith('library/')),
+    ).toEqual([]);
   });
 });

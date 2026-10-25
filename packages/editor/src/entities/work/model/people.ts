@@ -34,4 +34,9 @@ async function savePeople(people: PeopleIndex) {
 }
 
 /** Changes the people in their turn, from what was kept last (`keptChange`). */
-export const changeKeptPeople = keptChange('people', loadPeople, savePeople);
+export const changeKeptPeople = keptChange(
+  'people',
+  loadPeople,
+  savePeople,
+  () => usePeopleStore.setState({ people: null }),
+);

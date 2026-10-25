@@ -49,6 +49,8 @@ describe('Remove from Recent (RT-66)', () => {
     made = memoryFiles();
     registerPlatform({
       files: made.store,
+      // Recent on, as the device has it unless the person turned it off.
+      settings: { get: () => null },
       photos: { forget: async () => {} },
     } as unknown as Platform);
     await made.store.write?.('works/a/thumb', 'a small picture');
