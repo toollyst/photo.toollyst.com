@@ -284,20 +284,20 @@ describe('OpenEXR tiles and parts', () => {
     expect(one.skipped).toBeUndefined();
   });
 
-  it('says what it can’t read: DWA, deep parts, a part of no colors', async () => {
+  it('says what it can’t read: OpenEXR 3.4’s compressions, deep parts, a part of no colors', async () => {
     const plain = exrPart({
       planes: rgb(1),
       width: 4,
       height: 4,
       compression: NONE,
     });
-    const dwa = plain.slice();
+    const htj2k = plain.slice();
     const at =
       new TextDecoder('latin1')
-        .decode(dwa)
+        .decode(htj2k)
         .indexOf('compression\0compression\0') + 28;
-    dwa[at] = 8;
-    await expect(decodeExr(dwa)).rejects.toThrow('DWAA');
+    htj2k[at] = 10;
+    await expect(decodeExr(htj2k)).rejects.toThrow('HTJ2K256');
     await expect(
       decodeExr(
         exrParts([

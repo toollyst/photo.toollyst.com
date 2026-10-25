@@ -13,6 +13,7 @@ import { type OpenedBytes, openedBytesOf } from '../codecs/opened-file';
 import { toWorkingSpace } from '../color/working-space';
 import type { FilePortRequest } from '../file-worker/protocol';
 import { GivenPorts } from './given-ports';
+import { decodeHeifSamples } from './heif-decode';
 import type { PixelBytes, WorkerMessage } from './protocol';
 
 /*
@@ -220,7 +221,8 @@ export async function deflateOnFiles(bytes: Uint8Array): Promise<Uint8Array> {
 
 /**
  * A picture file the person opens that the platform can't decode (TIFF,
- * OpenEXR, a Photoshop file's own picture), read at its own depth and
+ * OpenEXR, a Photoshop file's own picture, a HEIC or AVIF of more than 8
+ * bits: its decoder from the CDN, `heif-decode.ts`), read at its own depth and
  * brought to the working space, as the 8-bit engine's bytes with the bits
  * a sample the file had (`codecs/opened-file.ts`). Its Deflate pieces are
  * each inflated by a file worker, as many at once as the workers take:
@@ -236,7 +238,7 @@ export async function openedFileBytes(file: Blob): Promise<OpenedBytes> {
         : new Blob([piece as BlobPart]),
       most,
     );
-  return openedBytesOf(bytes, inflate);
+  return openedBytesOf(bytes, inflate, decodeHeifSamples);
 }
 
 /**

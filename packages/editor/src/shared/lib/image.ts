@@ -87,6 +87,11 @@ export function isHeic(file: File): boolean {
   );
 }
 
+/** AVIF files: the browser decodes them at 8 bits; deeper ones the engine reads (`heifToPicture`). */
+export function isAvif(file: File): boolean {
+  return file.type === 'image/avif' || /\.avif$/i.test(file.name);
+}
+
 export function isRaw(file: File): boolean {
   const name = file.name.toLowerCase();
   return (

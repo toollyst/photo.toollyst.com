@@ -359,7 +359,7 @@ describe('reading OpenEXR', () => {
     const tiled = plain.slice();
     tiled[5] |= 0x02;
     await expect(decodeExr(tiled)).rejects.toThrow('tiles');
-    const dwa = exrFile([{ name: 'Y', type: 1, value: () => 1 }], {
+    const zstd = exrFile([{ name: 'Y', type: 1, value: () => 1 }], {
       width: 2,
       height: 2,
       compression: 0,
@@ -367,10 +367,10 @@ describe('reading OpenEXR', () => {
     // The compression attribute's one byte, after its name, type and size.
     const at =
       new TextDecoder('latin1')
-        .decode(dwa)
+        .decode(zstd)
         .indexOf('compression\0compression\0') + 28;
-    dwa[at] = 9;
-    await expect(decodeExr(dwa)).rejects.toThrow('DWAB');
+    zstd[at] = 13;
+    await expect(decodeExr(zstd)).rejects.toThrow('ZSTD');
     const zipped = await encodeExr(picture(64, 16, false), {
       compression: 'zip',
     });

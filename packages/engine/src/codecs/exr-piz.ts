@@ -113,11 +113,11 @@ function canonicalCodes(
 }
 
 /**
- * The block's Huffman coded words (hufUncompress): `count` of them into
- * `out`. Short codes are read through a table of the next 14 bits; longer
+ * The block's Huffman coded words (hufUncompress, PIZ's and DWA's AC):
+ * as many as `out` holds. Short codes are read through a table of the next 14 bits; longer
  * ones by comparing the codes that start so.
  */
-function huffmanDecode(data: Uint8Array, out: Uint16Array) {
+export function huffmanDecode(data: Uint8Array, out: Uint16Array) {
   if (!data.length) {
     if (out.length) throw damaged();
     return;

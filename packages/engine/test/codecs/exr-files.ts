@@ -4,7 +4,8 @@ import { halfOf } from '../../src/codecs/exr';
 /*
  * OpenEXR files put together here by the spec (and OpenEXR's own
  * compressors, ImfPizCompressor, ImfPxr24Compressor, ImfB44Compressor,
- * ImfHuf, ImfWav), for what our writer doesn't make: every compression,
+ * ImfHuf, ImfWav, DwaCompressor), for what our writer doesn't make:
+ * every compression,
  * tiles (with a mipmap's smaller levels after), several parts. For tests
  * only: bytes in code, never files kept.
  */
@@ -29,8 +30,10 @@ export const PIZ = 4;
 export const PXR24 = 5;
 export const B44 = 6;
 export const B44A = 7;
+export const DWAA = 8;
+export const DWAB = 9;
 
-const LINES = [1, 1, 1, 16, 32, 16, 32, 32];
+const LINES = [1, 1, 1, 16, 32, 16, 32, 32, 32, 256];
 const SIZES = [4, 2, 4];
 
 /** Little-endian bytes, put together. */
@@ -591,6 +594,360 @@ function b44(
   return out.bytes();
 }
 
+// ---- DWAA, DWAB -----------------------------------------------------------
+
+/**
+ * How a DWA block is made: its version (0 and 1 go by the legacy names'
+ * rules, 2 lists its own), the AC's coding, and the quantizer's base error
+ * (OpenEXR's dwaCompressionLevel, 45 by default).
+ */
+export type DwaOptions = {
+  version?: 0 | 1 | 2;
+  ac?: 'huffman' | 'deflate';
+  level?: number;
+};
+
+const DCT = 1;
+const RLE_SCHEME = 2;
+
+type DwaRule = {
+  suffix: string;
+  scheme: number;
+  types: number[];
+  csc: number;
+  anyCase: boolean;
+};
+
+const dwaRule = (
+  suffix: string,
+  scheme: number,
+  csc: number,
+  anyCase: boolean,
+): DwaRule => ({
+  suffix,
+  scheme,
+  types: scheme === DCT ? [1, 2] : [0, 1, 2],
+  csc,
+  anyCase,
+});
+
+/** OpenEXR's sDefaultChannelRules (version 2). */
+const DWA_RULES: DwaRule[] = [
+  dwaRule('R', DCT, 0, false),
+  dwaRule('G', DCT, 1, false),
+  dwaRule('B', DCT, 2, false),
+  dwaRule('Y', DCT, -1, false),
+  dwaRule('BY', DCT, -1, false),
+  dwaRule('RY', DCT, -1, false),
+  dwaRule('A', RLE_SCHEME, -1, false),
+];
+
+/** OpenEXR's sLegacyChannelRules (versions 0 and 1). */
+const DWA_LEGACY: DwaRule[] = [
+  ...['r', 'red'].map((name) => dwaRule(name, DCT, 0, true)),
+  ...['g', 'grn', 'green'].map((name) => dwaRule(name, DCT, 1, true)),
+  ...['b', 'blu', 'blue'].map((name) => dwaRule(name, DCT, 2, true)),
+  ...['y', 'by', 'ry'].map((name) => dwaRule(name, DCT, -1, true)),
+  dwaRule('a', RLE_SCHEME, -1, true),
+];
+
+const suffixOf = (name: string) => name.slice(name.lastIndexOf('.') + 1);
+const prefixOf = (name: string) => name.slice(0, name.lastIndexOf('.') + 1);
+const fits = (rule: DwaRule, name: string, type: number) =>
+  rule.types.includes(type) &&
+  (rule.anyCase
+    ? rule.suffix.toLowerCase() === suffixOf(name).toLowerCase()
+    : rule.suffix === suffixOf(name));
+
+/** A half's value. */
+export function halfValueOf(h: number): number {
+  const sign = h & 0x8000 ? -1 : 1;
+  const exponent = (h >> 10) & 31;
+  const mantissa = h & 1023;
+  if (exponent === 31) {
+    return mantissa ? Number.NaN : sign * Number.POSITIVE_INFINITY;
+  }
+  return exponent === 0
+    ? sign * mantissa * 2 ** -24
+    : sign * (1 + mantissa / 1024) * 2 ** (exponent - 15);
+}
+
+/**
+ * OpenEXR's dwaCompressorToNonlinear: |x|^(1/2.2) up to 1, else
+ * ln|x| / 2.2 + 1, the sign kept; infinities and NaN to 0.
+ */
+function toNonlinear(h: number): number {
+  if ((h & 0x7c00) === 0x7c00) return 0;
+  const value = halfValueOf(h);
+  const size = Math.abs(value);
+  const out = size <= 1 ? size ** (1 / 2.2) : Math.log(size) / 2.2 + 1;
+  return halfOf(value < 0 ? -out : out);
+}
+
+/** Where each zig-zag place takes its coefficient from, row by row (OpenEXR's toZigZag). */
+const TO_ZIGZAG = [
+  0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40,
+  48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29,
+  22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54,
+  47, 55, 62, 63,
+];
+
+/** JPEG's quantization tables over their least, as DWA scales its base error by them. */
+const QUANT_Y = [
+  16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16,
+  24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109,
+  103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101,
+  72, 92, 95, 98, 112, 100, 103, 99,
+].map((v) => v / 10);
+const QUANT_CBCR = [
+  17,
+  18,
+  24,
+  47,
+  99,
+  99,
+  99,
+  99,
+  18,
+  21,
+  26,
+  66,
+  99,
+  99,
+  99,
+  99,
+  24,
+  26,
+  56,
+  99,
+  99,
+  99,
+  99,
+  99,
+  47,
+  66,
+  99,
+  99,
+  99,
+  99,
+  99,
+  99,
+  ...new Array<number>(32).fill(99),
+].map((v) => v / 17);
+
+/** The 8 × 8 DCT (orthonormal, halved, as DWA's inverse undoes it), rows then columns. */
+function forwardDct(block: number[]): number[] {
+  const out = block.slice();
+  const pass = (at: number, step: number) => {
+    const x = Array.from({ length: 8 }, (_, n) => out[at + n * step]);
+    for (let k = 0; k < 8; k++) {
+      let sum = 0;
+      for (let n = 0; n < 8; n++) {
+        sum += x[n] * Math.cos(((2 * n + 1) * k * Math.PI) / 16);
+      }
+      out[at + k * step] = (k === 0 ? Math.SQRT1_2 : 1) * 0.5 * sum;
+    }
+  };
+  for (let row = 0; row < 8; row++) pass(row * 8, 1);
+  for (let column = 0; column < 8; column++) pass(column, 8);
+  return out;
+}
+
+/** Quantized as DWA allows: a coefficient within its error of 0 is 0, else its half. */
+const quantize = (value: number, error: number) =>
+  Math.abs(value) < error ? 0 : halfOf(value);
+
+/** A square's AC (zig-zag places 1–63) run-length coded: 0xff00 ends it, 0xffNN skips NN zeros. */
+function rleAc(zig: number[], out: number[]) {
+  let place = 1;
+  while (place < 64) {
+    if (zig[place] !== 0) {
+      out.push(zig[place++]);
+      continue;
+    }
+    let run = 1;
+    while (place + run < 64 && zig[place + run] === 0) run++;
+    if (run === 1) out.push(0);
+    else if (place + run === 64) out.push(0xff00);
+    else out.push(0xff00 | run);
+    place += run;
+  }
+}
+
+/** Little-endian words' bytes. */
+const wordBytes = (words: number[]) =>
+  Uint8Array.from(words.flatMap((w) => [w & 255, w >> 8]));
+
+/** DwaCompressor's block: its sizes, its rules (version 2), then the unknown, AC, DC and RLE data. */
+function dwa(
+  raw: Uint8Array,
+  planes: Plane[],
+  width: number,
+  lines: number,
+  options: DwaOptions,
+): Uint8Array {
+  const { version = 2, ac: acCoding = 'huffman', level = 45 } = options;
+  const rules = version >= 2 ? DWA_RULES : DWA_LEGACY;
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const lineBytes = planes.reduce((s, p) => s + SIZES[p.type] * width, 0);
+  const offsets: number[] = [];
+  let offset = 0;
+  for (const plane of planes) {
+    offsets.push(offset);
+    offset += SIZES[plane.type] * width;
+  }
+  // Each channel's scheme (the last rule that fits), and the layers of R, G and B.
+  const schemes = planes.map(() => 0);
+  const layers = new Map<string, number[]>();
+  planes.forEach((plane, c) => {
+    const prefix = prefixOf(plane.name);
+    const layer = layers.get(prefix) ?? [-1, -1, -1];
+    layers.set(prefix, layer);
+    for (const rule of rules) {
+      if (!fits(rule, plane.name, plane.type)) continue;
+      schemes[c] = rule.scheme;
+      if (rule.csc >= 0) layer[rule.csc] = c;
+    }
+  });
+  const sets = [...layers.values()].filter((l) => l.every((c) => c >= 0));
+  const inSet = new Set(sets.flat());
+
+  /** A lossy channel's sample at (x, y), as the half DWA codes. */
+  const halfAt = (c: number, x: number, y: number) => {
+    const at = y * lineBytes + offsets[c] + x * SIZES[planes[c].type];
+    if (planes[c].type === 1) return view.getUint16(at, true);
+    const value = view.getFloat32(at, true);
+    return halfOf(Math.max(-65504, Math.min(65504, value)));
+  };
+  const ac: number[] = [];
+  const dc: number[] = [];
+  const base = level / 100000;
+  const across = Math.ceil(width / 8);
+  const down = Math.ceil(lines / 8);
+  /** The squares of one channel, or a layer's three as Y'CbCr. */
+  const encode = (group: number[], curve: boolean) => {
+    const dcs = group.map(() => [] as number[]);
+    for (let by = 0; by < down; by++) {
+      for (let bx = 0; bx < across; bx++) {
+        const squares = group.map((c) => {
+          const square: number[] = [];
+          for (let y = 0; y < 8; y++) {
+            for (let x = 0; x < 8; x++) {
+              // Past the edge, mirrored back in.
+              let vx = bx * 8 + x;
+              let vy = by * 8 + y;
+              if (vx >= width) vx = width - (vx - (width - 1));
+              if (vy >= lines) vy = lines - (vy - (lines - 1));
+              if (vx < 0) vx = width - 1;
+              if (vy < 0) vy = lines - 1;
+              const h = halfAt(c, vx, vy);
+              square.push(halfValueOf(curve ? toNonlinear(h) : h));
+            }
+          }
+          return square;
+        });
+        if (group.length === 3) {
+          const [r, g, b] = squares;
+          for (let i = 0; i < 64; i++) {
+            const [red, green, blue] = [r[i], g[i], b[i]];
+            r[i] = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+            g[i] = -0.1146 * red - 0.3854 * green + 0.5 * blue;
+            b[i] = 0.5 * red - 0.4542 * green - 0.0458 * blue;
+          }
+        }
+        squares.forEach((square, k) => {
+          const table = k === 0 ? QUANT_Y : QUANT_CBCR;
+          const coefficients = forwardDct(square).map((v, i) =>
+            quantize(v, base * table[i]),
+          );
+          const zig = TO_ZIGZAG.map((from) => coefficients[from]);
+          dcs[k].push(zig[0]);
+          rleAc(zig, ac);
+        });
+      }
+    }
+    for (const each of dcs) dc.push(...each);
+  };
+  for (const set of sets) encode(set, true);
+  planes.forEach((plane, c) => {
+    if (!inSet.has(c) && schemes[c] === DCT) encode([c], !plane.linear);
+  });
+
+  // The parts kept whole: zipped as they are, or run-length coded a byte plane at a time.
+  const unknown: number[] = [];
+  const rlePlanes: number[] = [];
+  planes.forEach((plane, c) => {
+    const size = SIZES[plane.type];
+    if (schemes[c] === RLE_SCHEME) {
+      for (let b = 0; b < size; b++) {
+        for (let y = 0; y < lines; y++) {
+          for (let x = 0; x < width; x++) {
+            rlePlanes.push(raw[y * lineBytes + offsets[c] + x * size + b]);
+          }
+        }
+      }
+    } else if (schemes[c] === 0) {
+      for (let y = 0; y < lines; y++) {
+        const at = y * lineBytes + offsets[c];
+        unknown.push(...raw.subarray(at, at + size * width));
+      }
+    }
+  });
+  const zipped = (bytes: Uint8Array) =>
+    bytes.length ? new Uint8Array(deflateSync(bytes)) : new Uint8Array(0);
+  const unknownPacked = zipped(Uint8Array.from(unknown));
+  const acPacked = !ac.length
+    ? new Uint8Array(0)
+    : acCoding === 'huffman'
+      ? huffman(Uint16Array.from(ac))
+      : zipped(wordBytes(ac));
+  const dcPacked = zipped(split(wordBytes(dc)));
+  const rleUnpacked = rlePlanes.length
+    ? rle(Uint8Array.from(rlePlanes))
+    : new Uint8Array(0);
+  const rlePacked = zipped(rleUnpacked);
+
+  const out = new Bytes();
+  for (const size of [
+    version,
+    unknown.length,
+    unknownPacked.length,
+    acPacked.length,
+    dcPacked.length,
+    rlePacked.length,
+    rleUnpacked.length,
+    rlePlanes.length,
+    ac.length,
+    dc.length,
+    acCoding === 'huffman' ? 0 : 1,
+  ]) {
+    out.u64(size);
+  }
+  if (version >= 2) {
+    // The rules some channel fits, in their order, a pixel type each.
+    const written = new Bytes();
+    for (const rule of DWA_RULES) {
+      for (const type of rule.types) {
+        const one = { ...rule, types: [type] };
+        if (!planes.some((p) => fits(one, p.name, p.type))) continue;
+        written.text(rule.suffix);
+        written.u8(
+          ((rule.csc + 1) << 4) | (rule.scheme << 2) | (rule.anyCase ? 1 : 0),
+          type,
+        );
+      }
+    }
+    const size = written.parts.length + 2;
+    out.u8(size & 255, size >> 8);
+    out.all(written.parts);
+  }
+  out.all(unknownPacked);
+  out.all(acPacked);
+  out.all(dcPacked);
+  out.all(rlePacked);
+  return out.bytes();
+}
+
 // ---- Files ----------------------------------------------------------------
 
 /** A block compressed, or kept as it is when that is no smaller (as OpenEXR does). */
@@ -601,20 +958,23 @@ function packed(
   y0: number,
   width: number,
   lines: number,
+  dwaOptions: DwaOptions = {},
 ): Uint8Array {
   const raw = rawBlock(planes, x0, y0, width, lines);
   const made =
-    compression === NONE
-      ? raw
-      : compression === RLE
-        ? rle(split(raw))
-        : compression === ZIPS || compression === ZIP
-          ? new Uint8Array(deflateSync(split(raw)))
-          : compression === PIZ
-            ? piz(raw, planes, width, lines)
-            : compression === PXR24
-              ? pxr24(raw, planes, width, lines)
-              : b44(raw, planes, width, lines, compression === B44A);
+    compression === DWAA || compression === DWAB
+      ? dwa(raw, planes, width, lines, dwaOptions)
+      : compression === NONE
+        ? raw
+        : compression === RLE
+          ? rle(split(raw))
+          : compression === ZIPS || compression === ZIP
+            ? new Uint8Array(deflateSync(split(raw)))
+            : compression === PIZ
+              ? piz(raw, planes, width, lines)
+              : compression === PXR24
+                ? pxr24(raw, planes, width, lines)
+                : b44(raw, planes, width, lines, compression === B44A);
   return made.length < raw.length ? made : raw;
 }
 
@@ -629,6 +989,8 @@ export type PartOptions = {
   /** For a part of a multi-part file: scanlineimage, tiledimage, deepscanline … */
   type?: string;
   origin?: [number, number];
+  /** How DWAA and DWAB blocks are made. */
+  dwa?: DwaOptions;
 };
 
 type Made = { header: Uint8Array; chunks: Uint8Array[] };
@@ -696,6 +1058,7 @@ function part(options: PartOptions, multi: boolean): Made {
             ty * tiles.height,
             bw,
             bh,
+            options.dwa,
           );
           const head = new Bytes();
           head.i32(tx);
@@ -718,6 +1081,7 @@ function part(options: PartOptions, multi: boolean): Made {
         top,
         width,
         Math.min(lines, height - top),
+        options.dwa,
       );
       const head = new Bytes();
       head.i32(y0 + top);

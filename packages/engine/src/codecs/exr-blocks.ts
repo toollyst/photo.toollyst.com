@@ -1,4 +1,5 @@
 import { b44Decode } from './exr-b44';
+import { dwaDecode } from './exr-dwa';
 import { pizDecode } from './exr-piz';
 import type { Inflate } from './tiff';
 
@@ -6,14 +7,23 @@ import type { Inflate } from './tiff';
  * One block of an OpenEXR file (a few scan lines, or a tile) uncompressed:
  * none, RLE, ZIPS and ZIP (the byte split and predictor), PIZ (wavelet and
  * Huffman, `exr-piz.ts`), PXR24 (floats cut to 24 bits, differences
- * zipped) and B44 / B44A (`exr-b44.ts`). Each gives the block as the file
- * lays one out uncompressed: line by line, each channel's samples in turn,
- * little-endian. DWAA and DWAB (lossy, DCT) are not read. Pure but for the
- * inflate, which the caller gives.
+ * zipped), B44 / B44A (`exr-b44.ts`) and DWAA / DWAB (lossy DCT,
+ * `exr-dwa.ts`). Each gives the block as the file lays one out
+ * uncompressed: line by line, each channel's samples in turn,
+ * little-endian. Pure but for the inflate, which the caller gives.
  */
 
-/** A channel of a block: its pixel type (0 UINT, 1 HALF, 2 FLOAT), bytes a sample, and B44's perceptually linear flag. */
-export type ExrBlockChannel = { type: number; size: number; linear: boolean };
+/**
+ * A channel of a block: its pixel type (0 UINT, 1 HALF, 2 FLOAT), bytes a
+ * sample, the perceptually linear flag (B44's, DWA's), and its name (DWA
+ * compresses each channel by it).
+ */
+export type ExrBlockChannel = {
+  type: number;
+  size: number;
+  linear: boolean;
+  name?: string;
+};
 
 /** What a block holds: `lines` lines of `width` pixels of each channel. */
 export type ExrBlock = {
@@ -32,10 +42,17 @@ export const EXR_LINES: Record<number, number> = {
   5: 16,
   6: 32,
   7: 32,
+  8: 32,
+  9: 256,
 };
 
-/** The compressions not read, by name, to say which one a file has. */
-export const EXR_UNREAD: Record<number, string> = { 8: 'DWAA', 9: 'DWAB' };
+/** The compressions not read (OpenEXR 3.4's and later), by name, to say which one a file has. */
+export const EXR_UNREAD: Record<number, string> = {
+  10: 'HTJ2K256',
+  11: 'HTJ2K32',
+  12: 'LJ2K',
+  13: 'ZSTD',
+};
 
 /** OpenEXR's RLE: a negative count is that many bytes as they are, else count + 1 of the next byte. */
 function rleDecode(packed: Uint8Array, size: number): Uint8Array {
@@ -166,6 +183,9 @@ export async function uncompressBlock(
     case 6:
     case 7:
       return b44Decode(packed, block);
+    case 8:
+    case 9:
+      return dwaDecode(packed, block, expected, inflate);
     default:
       throw new Error('This OpenEXR file’s compression is unknown.');
   }
