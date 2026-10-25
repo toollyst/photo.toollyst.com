@@ -252,6 +252,8 @@ export type PsdText = {
 
 export type PsdLayer = {
   name?: string;
+  /** Its layer id ("lyid"), unique in the file. */
+  id?: number;
   top?: number;
   left?: number;
   bottom?: number;

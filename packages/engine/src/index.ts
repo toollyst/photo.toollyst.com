@@ -13,10 +13,15 @@
 export { PHOTO_FILTERS } from './adjust/channels';
 export { encodeApng } from './codecs/apng';
 export { densityOf, withDensity } from './codecs/density';
-export { bytesOfFloats, floatsOfBytes } from './codecs/float-picture';
+export {
+  bytesOfFloats,
+  type FloatPicture,
+  floatsOfBytes,
+} from './codecs/float-picture';
 export {
   FLOAT_TIFF_TYPE,
   type FloatPixels,
+  type InflateAtMost,
   isFloatTiff,
   readFloatTiff,
   rgbaBytesOf,
@@ -48,6 +53,12 @@ export {
   readPsdPlanes,
   withPsdChannels,
 } from './codecs/psd-channels';
+export {
+  type DeepPsdLayer,
+  type DeepPsdOptions,
+  deepenPsd,
+} from './codecs/psd-deep';
+export { encodePsd } from './codecs/psd-file';
 export { readPsdProfile } from './codecs/psd-float';
 export {
   readSwatchFile,
@@ -788,6 +799,7 @@ export {
   type OutputDepth,
   outputBitsOf,
   outputTypeOf,
+  PSD,
 } from './layers/encode/spec';
 export {
   CULL_SIDE,

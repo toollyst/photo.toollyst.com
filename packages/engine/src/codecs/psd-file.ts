@@ -1,4 +1,4 @@
-import { deflate } from './deflate';
+import { type Deflate, deflate } from './deflate';
 import { dither8 } from './dither';
 import {
   type FloatPicture,
@@ -32,7 +32,7 @@ import { packBitsEncode } from './packbits';
  * - With anything see-through the own image has a fourth channel, its
  *   transparency (the layer count negative), and its colors are matted
  *   against white; with no layers given then, the picture is one layer.
- * Pure but for the platform's CompressionStream.
+ * Pure but for the platform's CompressionStream, unless `pack` is given.
  */
 
 export type PsdLayerToWrite = {
@@ -50,6 +50,8 @@ export type PsdLayerToWrite = {
   hidden?: boolean;
   /** Clipped to the layer under it. */
   clipping?: boolean;
+  /** Its layer id ("lyid"), unique in the file, as Photoshop gives every layer. */
+  id?: number;
 };
 
 export type PsdOptions = {
@@ -66,6 +68,8 @@ export type PsdOptions = {
   icc?: Uint8Array;
   /** At 32 bits: linear light (the default) or the samples as given. */
   transfer?: FloatTransfer;
+  /** Deflates the ZIP channels (the platform's by default; a window gives the file workers'). */
+  pack?: Deflate;
 };
 
 /** Photoshop's limits: a PSD's side, a PSB's. */
@@ -199,6 +203,7 @@ async function layerChannel(
   c: number,
   method: Method,
   big: boolean,
+  pack: Deflate,
 ): Promise<Writer> {
   const w = new Writer();
   const { width, height } = s;
@@ -212,31 +217,52 @@ async function layerChannel(
     );
     counts(w, rows, big);
     for (const row of rows) w.push(row);
-  } else if (s.depth === 16) {
-    // Each sample as the step from the one before it in the row.
+  } else {
+    const plane = new Float32Array(width * height);
+    for (let p = 0; p < plane.length; p++) plane[p] = s.data[p * 4 + c];
+    w.push(await zipPredicted(plane, width, height, s.depth as 16 | 32, pack));
+  }
+  return w;
+}
+
+/**
+ * One channel's plane (`width` × `height` samples: 0–1 at 16 bits, floats
+ * as they are at 32) as Photoshop packs a deep layer channel, ZIP with
+ * prediction: at 16 bits each sample the step from the one before it in
+ * the row, at 32 each row's bytes as planes (most significant first),
+ * then steps. `pack` deflates (the platform's by default).
+ */
+export async function zipPredicted(
+  plane: Float32Array,
+  width: number,
+  height: number,
+  depth: 16 | 32,
+  pack: Deflate = deflate,
+): Promise<Uint8Array> {
+  if (depth === 16) {
     const predicted = new Uint8Array(width * height * 2);
     for (let y = 0; y < height; y++) {
       let before = 0;
       for (let x = 0; x < width; x++) {
-        const v = sample16(s.data[(y * width + x) * 4 + c]);
+        const at = y * width + x;
+        const v = sample16(plane[at]);
         const step = (v - before) & 65535;
         before = v;
-        predicted[(y * width + x) * 2] = step >> 8;
-        predicted[(y * width + x) * 2 + 1] = step & 255;
+        predicted[at * 2] = step >> 8;
+        predicted[at * 2 + 1] = step & 255;
       }
     }
-    w.push(await deflate(predicted));
-  } else {
-    // 32 bits: each row's bytes as planes, most significant first, then steps.
-    const predicted = new Uint8Array(width * height * 4);
-    const row = new Float32Array(width);
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) row[x] = s.data[(y * width + x) * 4 + c];
-      predictFloatRow(row, predicted.subarray(y * width * 4), 1);
-    }
-    w.push(await deflate(predicted));
+    return pack(predicted);
   }
-  return w;
+  const predicted = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    predictFloatRow(
+      plane.subarray(y * width, (y + 1) * width),
+      predicted.subarray(y * width * 4),
+      1,
+    );
+  }
+  return pack(predicted);
 }
 
 /** A Pascal string of Latin-1 (others as '?'), padded to a multiple of `multiple` with its length byte. */
@@ -261,6 +287,7 @@ async function layerInfo(
   method: Method,
   big: boolean,
   transparency: boolean,
+  pack: Deflate,
 ): Promise<Writer> {
   const records = new Writer();
   const data = new Writer();
@@ -269,7 +296,7 @@ async function layerInfo(
     const s = samplesOf(picture, depth, transfer, false);
     // Transparency, then red, green, blue.
     const channels = await Promise.all(
-      [3, 0, 1, 2].map((c) => layerChannel(s, c, method, big)),
+      [3, 0, 1, 2].map((c) => layerChannel(s, c, method, big, pack)),
     );
     records.i32(top);
     records.i32(left);
@@ -295,6 +322,11 @@ async function layerInfo(
     extra.u32(0); // no layer mask
     extra.u32(0); // no blending ranges
     pascal(extra, layer.name, 4);
+    if (layer.id !== undefined) {
+      extra.text('8BIMlyid');
+      extra.u32(4);
+      extra.u32(layer.id);
+    }
     // The name in full: "luni", its length in UTF-16 units, then those.
     const unicode = new Writer();
     unicode.u32(layer.name.length);
@@ -411,6 +443,7 @@ export async function encodePsd(
       method,
       big,
       transparency,
+      options.pack ?? deflate,
     );
     if (depth === 8) {
       section.size(info.length, big);

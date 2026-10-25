@@ -1556,8 +1556,8 @@ export const engine: Messages = {
     'JPEG에는 투명도가 없어서 투명한 부분은 이 색으로 채워집니다.',
   'PNG-8': 'PNG-8',
   'Bit depth': '비트 수',
-  'Bits a color sample. Auto keeps the original’s. PNG holds 8 or 16, TIFF 8, 16 or 32 (floating point, nothing cut), OpenEXR 16 or 32 (floating point), other formats 8.':
-    '색 샘플 하나의 비트 수입니다. 자동은 원본을 따릅니다. PNG는 8·16, TIFF는 8·16·32(부동소수점, 잘리지 않음), OpenEXR은 16·32(부동소수점), 다른 형식은 8입니다.',
+  'Bits a color sample. Auto keeps the original’s. PNG holds 8 or 16, TIFF 8, 16 or 32 (floating point, nothing cut), OpenEXR 16 or 32 (floating point), the Photoshop file Export saves 8, 16 or 32 (its layers kept), other formats 8.':
+    '색 샘플 하나의 비트 수입니다. 자동은 원본을 따릅니다. PNG는 8·16, TIFF는 8·16·32(부동소수점, 잘리지 않음), OpenEXR은 16·32(부동소수점), 내보내기의 Photoshop 파일은 8·16·32(레이어 그대로), 다른 형식은 8입니다.',
   '8 bits': '8비트',
   '16 bits': '16비트',
   '32 bits': '32비트',
