@@ -221,7 +221,12 @@ export type MemoryWindow = DocumentDeps &
     }[];
     /** Each photo's size and background, as opened. */
     canvases: Map<string, { width: number; height: number; color: string }>;
-    exported: { photoId: string; saveFor: string; format: string | null }[];
+    exported: {
+      photoId: string;
+      saveFor: string;
+      format: string | null;
+      bits?: number;
+    }[];
     /** Every export with settings, in order. */
     exportedWith: {
       photoIds: string[];
@@ -1071,8 +1076,13 @@ export function createMemoryWindow(
       );
       return { ...whole, parts: parts.map((part) => cut(full, part)) };
     },
-    async exportFile(_context, photoId, saveFor, format) {
-      window.exported.push({ photoId, saveFor, format });
+    async exportFile(_context, photoId, saveFor, format, bits) {
+      window.exported.push({
+        photoId,
+        saveFor,
+        format,
+        ...(bits === undefined ? {} : { bits }),
+      });
       return {
         name: `${photoId}-output.jpg`,
         mimeType: 'image/jpeg',

@@ -8,7 +8,7 @@ export const PhotoId = z
   .string()
   .min(1)
   .nullable()
-  .describe('From list_photos; null for the photo the person is editing.');
+  .describe('From list_photos; null: the photo being edited.');
 
 /** Ids of steps or groups a tool works on. */
 export const Ids = (what: string) =>

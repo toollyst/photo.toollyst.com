@@ -1145,6 +1145,11 @@ const CAPABILITIES: {
       '"psd"',
     ],
   },
+  {
+    what: 'the finished image at 8, 16 or 32 bits a sample',
+    tool: 'export',
+    names: ['bits'],
+  },
   { what: 'check by numbers', tool: 'check' },
   {
     what: 'sample colors at points and read the histogram',

@@ -13,7 +13,12 @@ import {
   turnedBounds,
   unionOf,
 } from '@photo/doc';
-import type { Rect, Size } from '@photo/engine';
+import {
+  getLayerSpec,
+  type Rect,
+  type SelectProp,
+  type Size,
+} from '@photo/engine';
 import { z } from 'zod';
 
 import type { PhotoAccess } from '../document/deps';
@@ -69,6 +74,8 @@ export type RenderDeps = PhotoAccess &
       photoId: string,
       saveFor: 'original' | 'instagram' | 'small',
       format: FileFormat,
+      /** The image at this many bits a sample (doc's `bitsRender`). */
+      bits?: FileBits,
     ): Promise<ExportedFile>;
   };
 
@@ -113,13 +120,28 @@ export const FileFormatInput = z
   ])
   .nullable()
   .describe(
-    'null: the file Download saves. svg, pdf: vectors where possible; a file (svg: a ZIP) or page per artboard. project: a .toollyst. psd: layered. mp4: the video. comps, sets, slices: a ZIP of each. ase: swatches. for color_settings’ press: cmyk TIFF, pdfx PDF/X-4, pdfx1a PDF/X-1a (flat).',
+    'null: the file Download saves. svg, pdf: vectors where possible, a file (svg: a ZIP) or page per artboard. project: .toollyst. psd: layered. mp4: the video. comps, sets, slices: a ZIP of each. ase: swatches. For color_settings’ press: cmyk TIFF, pdfx PDF/X-4, pdfx1a PDF/X-1a (flat).',
   );
+
+/** Bits a sample an image file can be asked for. */
+export type FileBits = 8 | 16 | 32;
+
+/** The output layer's depths but Auto (which the file Download saves has already). */
+const DEPTHS = (
+  getLayerSpec('encode')?.props.depth as SelectProp | undefined
+)?.options.flatMap((option) =>
+  typeof option.value === 'number' ? [option.value] : [],
+) as [FileBits, ...FileBits[]];
+
+const Bits = z
+  .literal(DEPTHS)
+  .optional()
+  .describe('Bits a sample; TIFF when its format holds fewer.');
 
 /** How big the finished image is. */
 export const SaveFor = z
   .enum(['original', 'instagram', 'small'])
-  .describe('Image size: full, 1080 px wide, or small for chats; images only.');
+  .describe('Image size: full, 1080 px wide, or small for chats.');
 
 /** A finished file handed to the agent. */
 export type ExportedFile = {
@@ -299,9 +321,9 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
     }),
     tool({
       name: 'export',
-      title: 'Get the finished file',
+      title: 'Get the final file',
       description:
-        'The finished file as Download saves it (in its export settings’ format, JPEG when none; a ZIP when split or with artboards), or in another format. Not what is still proposed. Returns an embedded resource, with name, type and size.',
+        'The finished file as Download saves it (its export settings’ format, else JPEG; a ZIP when split or with artboards) or in another format, not what is proposed. Returns an embedded resource with name, type and size.',
       scope: 'render',
       readOnly: true,
       input: z
@@ -309,15 +331,17 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
           photoId: PhotoId,
           saveFor: SaveFor,
           format: FileFormatInput,
+          bits: Bits,
         })
-        .describe('Which photo, for where, and in what format.'),
-      run: async ({ photoId, saveFor, format }, context) => {
+        .describe('Which photo, for where, in what format.'),
+      run: async ({ photoId, saveFor, format, bits }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const file = await deps.exportFile(
           context,
           photo.id,
           saveFor,
           format ?? null,
+          bits,
         );
         if (file.bytes > MAX_EXPORT) {
           throw new Error(

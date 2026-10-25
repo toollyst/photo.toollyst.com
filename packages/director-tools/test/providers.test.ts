@@ -1240,6 +1240,28 @@ describe('the finished file', () => {
       { photoId: 'beach.jpg', saveFor: 'original', format: 'project' },
     ]);
   });
+
+  test('at 8, 16 or 32 bits a sample, the output layer’s depths', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'ask');
+    for (const bits of [8, 16, 32]) {
+      const { result } = await call('export', {
+        photoId: null,
+        saveFor: 'original',
+        format: null,
+        bits,
+      });
+      expect(result.isError).toBeFalsy();
+    }
+    const wrong = await call('export', {
+      photoId: null,
+      saveFor: 'original',
+      format: null,
+      bits: 24,
+    });
+    expect(wrong.result.isError).toBe(true);
+    expect(window.exported.map((each) => each.bits)).toEqual([8, 16, 32]);
+  });
 });
 
 describe('files on the computer', () => {
