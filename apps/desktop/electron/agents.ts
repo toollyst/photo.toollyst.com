@@ -245,6 +245,12 @@ export function startAgents({
     pairings.setMode(id, modeOf(mode));
     changed();
   });
+  // Only a yes or a no: anything else changes nothing.
+  handle(CHANNELS.agents.setShareLocation, (_, id: string, share: boolean) => {
+    if (typeof share !== 'boolean') return;
+    pairings.setShareLocation(id, share);
+    changed();
+  });
   handle(CHANNELS.agents.unpair, (_, id: string) => {
     pairings.remove(id);
     files.forget(id);

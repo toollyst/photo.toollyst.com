@@ -115,6 +115,8 @@ const bridge: DesktopBridge = {
     pair: (name, mode) => ipcRenderer.invoke(CHANNELS.agents.pair, name, mode),
     setMode: (id, mode) =>
       ipcRenderer.invoke(CHANNELS.agents.setMode, id, mode),
+    setShareLocation: (id, share) =>
+      ipcRenderer.invoke(CHANNELS.agents.setShareLocation, id, share),
     unpair: (id) => ipcRenderer.invoke(CHANNELS.agents.unpair, id),
     addFolder: (id) => ipcRenderer.invoke(CHANNELS.agents.addFolder, id),
     removeFolder: (id, folder) =>

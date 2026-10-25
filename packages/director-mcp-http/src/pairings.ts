@@ -1,7 +1,8 @@
 // The agents a person paired with the app (docs/ai-and-platform.md §1
 // "연결과 승인"). Pairing an agent makes a token, shown once in the line the
 // person pastes into the agent; only its hash is kept. Each pairing carries
-// how much that agent may do (its mode), changed or removed at any time.
+// how much that agent may do (its mode) and whether it is told where photos
+// were taken, changed or removed at any time.
 import { randomBytes, randomUUID } from 'node:crypto';
 
 import type { Mode } from '@photo/director-mcp';
@@ -16,6 +17,8 @@ export type Pairing = {
   createdAt: number;
   /** When it last opened a session; null until it has. */
   lastSeenAt: number | null;
+  /** Whether it is told where photos were taken; on unless turned off. */
+  shareLocation: boolean;
 };
 
 type Kept = Pairing & { tokenHash: string };
@@ -36,6 +39,7 @@ export type Pairings = {
   /** Pairs a new agent. The token is returned only here. */
   add(name: string, mode: Mode): { pairing: Pairing; token: string };
   setMode(id: string, mode: Mode): void;
+  setShareLocation(id: string, share: boolean): void;
   remove(id: string): void;
   /** The pairing a token belongs to, or null. */
   authorize(token: string): string | null;
@@ -94,7 +98,10 @@ export function createPairings(storage: PairingStorage): Pairings {
   const save = () => {
     if (writable) storage.write(JSON.stringify(kept, null, 2));
   };
-  const shown = ({ tokenHash: _, ...pairing }: Kept): Pairing => pairing;
+  const shown = ({ tokenHash: _, ...pairing }: Kept): Pairing => ({
+    ...pairing,
+    shareLocation: pairing.shareLocation !== false,
+  });
   const update = (id: string, change: Partial<Kept>) => {
     kept = kept.map((item) => (item.id === id ? { ...item, ...change } : item));
     save();
@@ -114,6 +121,7 @@ export function createPairings(storage: PairingStorage): Pairings {
         mode,
         createdAt: Date.now(),
         lastSeenAt: null,
+        shareLocation: true,
         tokenHash: hash(token),
       };
       kept = [...kept, item];
@@ -121,6 +129,7 @@ export function createPairings(storage: PairingStorage): Pairings {
       return { pairing: shown(item), token };
     },
     setMode: (id, mode) => update(id, { mode }),
+    setShareLocation: (id, share) => update(id, { shareLocation: share }),
     remove(id) {
       kept = kept.filter((item) => item.id !== id);
       save();
