@@ -3,6 +3,7 @@ import {
   type ColorizeSettings,
   colorizeGrids,
   colorizeInputOf,
+  colorizeIsSlow,
   colorizesNothing,
 } from '../../filters/colorize';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
@@ -141,6 +142,7 @@ export const gpuColorize: GpuRenderer<typeof colorize.props> = async (
     artifacts: props.artifacts,
   };
   if (colorizesNothing(settings)) return input;
+  if (colorizeIsSlow(settings.points)) status('Coloring…');
   const { width, height } = input;
   const squeezed = runPixelPass(
     device,
