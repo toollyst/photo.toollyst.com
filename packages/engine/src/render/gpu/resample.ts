@@ -558,10 +558,10 @@ export function stretchedPicture(
 
 const ACROSS: PixelPass = {
   name: 'shrink across',
-  values: ['span'],
+  values: ['span', 'first'],
   code: /* wgsl */ `
 fn pixel(color: vec4f) -> vec4f {
-  let start = f32(here.x) * values.span;
+  let start = values.first + f32(here.x) * values.span;
   let end = start + values.span;
   let last = i32(textureDimensions(input).x) - 1;
   var sum = vec4f(0.0);
@@ -577,10 +577,10 @@ fn pixel(color: vec4f) -> vec4f {
 
 const DOWN: PixelPass = {
   name: 'shrink down',
-  values: ['span'],
+  values: ['span', 'first'],
   code: /* wgsl */ `
 fn pixel(color: vec4f) -> vec4f {
-  let start = f32(here.y) * values.span;
+  let start = values.first + f32(here.y) * values.span;
   let end = start + values.span;
   let last = i32(textureDimensions(input).y) - 1;
   var sum = vec4f(0.0);
@@ -597,26 +597,28 @@ fn pixel(color: vec4f) -> vec4f {
 
 /**
  * `picture` at `width` × `height` (no larger than it), each pixel the
- * mean of what it covers. A new picture; `picture` is left to the caller.
+ * mean of what it covers; or only `area` of it (pixels, between them too,
+ * inside it) at that size. A new picture; `picture` is left to the caller.
  */
 export function shrinkPicture(
   device: GPUDevice,
   picture: Picture,
   width: number,
   height: number,
+  area = { x: 0, y: 0, width: picture.width, height: picture.height },
 ): Picture {
   const across = runPixelPass(
     device,
     ACROSS,
     picture,
-    { span: picture.width / width },
+    { span: area.width / width, first: area.x },
     { width, height: picture.height },
   );
   const out = runPixelPass(
     device,
     DOWN,
     across,
-    { span: picture.height / height },
+    { span: area.height / height, first: area.y },
     { width, height },
   );
   closePicture(device, across);
