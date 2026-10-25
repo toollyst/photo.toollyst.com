@@ -135,7 +135,7 @@ type Exact = (
   width: number,
   height: number,
   other: Floats,
-) => Float32Array;
+) => Float32Array | Promise<Float32Array>;
 
 /** `top` (straight floats) over `source`, as the engine lays an overlay layer: its opacity and blend. */
 function laidOver(
@@ -211,6 +211,21 @@ const imageExact: Exact = (props, source, width, height, other) => {
   return laidOver(props, source, top, size);
 };
 
+/**
+ * The paint layer's strokes laid on exactly (`drawing-exact.ts`: the same
+ * coverage and dabs, in floats on the CPU), over the picture.
+ */
+const paintExact: Exact = async (props, source, width, height) => {
+  const size = { width, height };
+  const sink = new ExactDrawing(width, height);
+  await painting(
+    size,
+    props as never,
+    async () => source,
+  )(sink, new CoverCanvas(width, height));
+  return laidOver(props, source, sink.finish(), size);
+};
+
 /** A box most cases move: turned, a part past the edge. */
 const MOVED = { x: 0.15, y: 0.2, width: 0.55, height: 0.5, rotation: 14 };
 
@@ -218,7 +233,9 @@ const MOVED = { x: 0.15, y: 0.2, width: 0.55, height: 0.5, rotation: 14 };
  * The pictures' layers worked out exactly (`bench.ts`'s `exact-layers`):
  * placed through the same mesh in floats, cut to their box as the canvas
  * clips. The 8-bit engine draws them by the canvas's own smoothing, so
- * it is only reported.
+ * it is only reported. And the paint layer's strokes, laid on exactly:
+ * the 8-bit engine lays them on bytes (`layStroke`) and holds a soft
+ * stroke's blurred color premultiplied in them.
  */
 export const DRAWING_PICTURES: Record<
   string,
@@ -253,6 +270,34 @@ export const DRAWING_PICTURES: Record<
       { placement: { ...MOVED, corners: [0, 0.1, 1, 0, 0.8, 1, 0.1, 0.9] } },
     ],
     picture: imageExact,
+  },
+  paint: {
+    cases: [
+      {},
+      {
+        strokes: [
+          ...UNDER,
+          across([0.1, 0.6, 0.9, 0.2], 8, '#3050ff', {
+            brush: { blend: 'multiply', hardness: 50, spacing: 10 },
+          }),
+          across([0.5, 0.1, 0.45, 0.9], 6, '#000000', {
+            erase: true,
+            brush: { hardness: 60, spacing: 10, opacity: 60 },
+          }),
+        ],
+      },
+      {
+        strokes: [
+          across([0.15, 0.85, 0.85, 0.1], 9, '#3080ff99', { soft: 70 }),
+          across([0.6, 0.4], 12, '#20e0a0', { soft: 30 }),
+          across([0.05, 0.5, 0.95, 0.5], 5, '#000000', {
+            erase: true,
+            soft: 40,
+          }),
+        ],
+      },
+    ],
+    picture: paintExact,
   },
 };
 

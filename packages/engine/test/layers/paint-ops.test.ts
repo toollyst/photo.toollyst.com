@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { IDENTITY_AFFINE } from '../../src/core/affine';
+import { drawMarks } from '../../src/layers/paint-ops';
+import type { VectorMark, VectorTracer } from '../../src/layers/vector';
+import type { CoverCanvas, DrawSink } from '../../src/render/drawing';
+
+/*
+ * What `drawMarks` says to a sink for a mark's fill and outline: the
+ * canvas calls each coverage is drawn with, recorded (the canvas itself
+ * is the browser's; the bench and the G3 test draw them for real).
+ */
+
+/** A canvas context that only records what it is told. */
+function recorder(calls: string[]) {
+  return new Proxy(
+    {},
+    {
+      get(_, key) {
+        if (key === 'canvas') return { width: 64, height: 64 };
+        return (...args: unknown[]) =>
+          calls.push(
+            `${String(key)}(${args.filter((a) => typeof a === 'string').join(',')})`,
+          );
+      },
+      set(_, key, value) {
+        calls.push(`${String(key)}=${value}`);
+        return true;
+      },
+    },
+  ) as OffscreenCanvasRenderingContext2D;
+}
+
+/** A coverage canvas that hands out recorders: each coverage is its calls. */
+const cover = {
+  draw(_box: unknown, _transform: unknown, draw: (ctx: never) => void) {
+    const calls: string[] = [];
+    draw(recorder(calls) as never);
+    return { canvas: calls, x: 0, y: 0, width: 1, height: 1 };
+  },
+} as unknown as CoverCanvas;
+
+/** What a sink was told, in order: each coverage as the calls that drew it. */
+function told(marks: VectorMark[]) {
+  const said: (string | string[])[] = [];
+  const sink = {
+    paint: (drawn: { canvas: string[] }) =>
+      said.push(['paint', ...drawn.canvas]),
+    erase: (drawn: { canvas: string[] }) =>
+      said.push(['erase', ...drawn.canvas]),
+    group: (opacity: number, blend: string, draw: () => void) => {
+      said.push(`group ${opacity} ${blend}`);
+      draw();
+      said.push('end');
+    },
+  } as unknown as DrawSink;
+  drawMarks(sink, cover, marks, IDENTITY_AFFINE);
+  return said;
+}
+
+const square = (to: VectorTracer) => {
+  to.moveTo(0, 0);
+  to.lineTo(10, 0);
+  to.lineTo(10, 10);
+  to.lineTo(0, 10);
+  to.closePath();
+};
+
+describe('drawMarks', () => {
+  it('draws an outline inside a fill with it, its band whole, then the shape kept', () => {
+    // Laid on one after the other, the fill's part of an edge pixel would
+    // show past the outline's part of it there (the 8-bit engine's canvas
+    // keeps the outline alone at the edge, as the shape covers it).
+    const said = told([
+      {
+        trace: square,
+        fill: { type: 'color', color: '#202020' },
+        stroke: { color: '#00a060', width: 4, align: 'inside' },
+      },
+    ]);
+    expect(said[0]).toBe('group 1 source-over');
+    expect(said.at(-1)).toBe('end');
+    const [fill, outline, outside] = said.slice(1, -1) as string[][];
+    expect(fill[0]).toBe('paint');
+    expect(fill).toContain('fill(nonzero)');
+    expect(outline[0]).toBe('paint');
+    expect(outline).toContain('stroke()');
+    expect(outline).toContain('lineWidth=8');
+    // Not cut to the shape: what is past the edge is taken away after.
+    expect(outline).not.toContain('clip(nonzero)');
+    expect(outside[0]).toBe('erase');
+    expect(outside).toContain('fillRect()');
+    expect(outside).toContain('globalCompositeOperation=destination-out');
+    expect(outside.at(-1)).toBe('fill(nonzero)');
+  });
+
+  it('cuts an outline inside to the shape when there is no fill under it', () => {
+    const said = told([
+      {
+        trace: square,
+        fill: { type: 'none' },
+        stroke: { color: '#00a060', width: 4, align: 'inside' },
+      },
+    ]);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain('clip(nonzero)');
+  });
+
+  it('lays a fill and an outline over its edge one after the other', () => {
+    const said = told([
+      {
+        trace: square,
+        fill: { type: 'color', color: '#202020' },
+        stroke: { color: '#00a060', width: 4 },
+      },
+    ]);
+    expect(said.map((each) => each[0])).toEqual(['paint', 'paint']);
+  });
+});
