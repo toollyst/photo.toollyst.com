@@ -88,3 +88,42 @@ test('quitting right after an edit keeps it in Recent', async ({ launch }) => {
   await expect(photoName(page)).toHaveText('calm.png');
   await expect(layerRows(page)).toHaveCount(2);
 });
+
+test('Turn on Recent while quitting keeps the edits before the app goes, and the dialog counts every photo at stake', async ({
+  launch,
+}) => {
+  const first = await launch();
+  await first.page.evaluate(() =>
+    localStorage.setItem('toollyst:works', 'off'),
+  );
+  await first.page.reload();
+  // Two photos edited, one after the other (Home in between).
+  await openPhotos(first.page, [solidPhoto('other.png', 64, 64, BLUE)]);
+  await first.page.keyboard.press('t');
+  await expect(layerRows(first.page)).toHaveCount(2);
+  await first.page.getByRole('button', { name: 'Toollyst Photo' }).click();
+  const ask = first.page.getByRole('alertdialog', { name: 'Recent is off' });
+  await ask.getByRole('button', { name: 'Leave anyway' }).click();
+  await openEdited(first.page);
+
+  await quitApp(first.app);
+  await expect(ask).toBeVisible();
+  await expect(ask).toContainText('One more photo would lose something too.');
+  await Promise.all([
+    first.page.waitForEvent('close'),
+    ask.getByRole('button', { name: 'Turn on Recent' }).click(),
+  ]);
+  await quit(first.app);
+
+  const { page } = await launch();
+  const recent = page.getByRole('list', { name: 'Recent' });
+  await expect(recent.getByRole('button', { name: /other\.png/ })).toHaveCount(
+    1,
+  );
+  await recent
+    .getByRole('button', { name: /calm\.png/ })
+    .first()
+    .click();
+  await expect(photoName(page)).toHaveText('calm.png');
+  await expect(layerRows(page)).toHaveCount(2);
+});

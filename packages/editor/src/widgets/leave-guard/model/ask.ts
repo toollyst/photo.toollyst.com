@@ -21,6 +21,8 @@ export const useLeaveQuestion = create<{
     photoId: string | null;
     risk: LeaveRisk;
     closing?: Closing;
+    /** Closing: how many other photos would lose something too. */
+    others?: number;
   } | null;
 }>()(() => ({ asking: null }));
 
@@ -77,10 +79,16 @@ export function answerLeave(leave: boolean) {
  */
 async function askBeforeClosing(closing: Closing): Promise<boolean> {
   await worksWritten();
-  const [first] = closeRiskPhotos();
+  const risks = closeRiskPhotos();
+  const [first] = risks;
   if (!first) return true;
+  const others = new Set(
+    risks.flatMap(({ photoId }) =>
+      photoId && photoId !== first.photoId ? [photoId] : [],
+    ),
+  ).size;
   answer?.(false);
-  useLeaveQuestion.setState({ asking: { ...first, closing } });
+  useLeaveQuestion.setState({ asking: { ...first, closing, others } });
   return new Promise((resolve) => {
     answer = resolve;
   });

@@ -12,7 +12,7 @@ import {
 import { Button } from '@photo/ui/components/button';
 
 import { usePhotoStore } from '../../../entities/photo';
-import { turnRecent } from '../../../features/works';
+import { turnRecent, worksWritten } from '../../../features/works';
 import { hostWords } from '../../../shared/host';
 import { msg, useT } from '../../../shared/i18n';
 import { requestExport } from '../../../shared/lib/export-request';
@@ -91,7 +91,18 @@ export function LeaveDialog() {
           </AlertDialogTitle>
           <AlertDialogDescription className="[overflow-wrap:anywhere]">
             {closing
-              ? t(closing.why, { name: name ?? t('this photo') })
+              ? [
+                  t(closing.why, { name: name ?? t('this photo') }),
+                  asking?.others === 1
+                    ? t('One more photo would lose something too.')
+                    : asking?.others
+                      ? t('{count} more photos would lose something too.', {
+                          count: asking.others,
+                        })
+                      : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')
               : notKept
                 ? t(
                     'Home won’t list this photo, and your edits go when you close {window}. Export it, or turn Recent on to keep it here.',
@@ -132,8 +143,12 @@ export function LeaveDialog() {
           {notKept ? (
             <Button
               onClick={() => {
-                // Goes on only once the work is kept: else it stays to say so.
-                void turnRecent(true).then(answerLeave);
+                // Goes on only once the work is kept: else it stays to say
+                // so. Closing waits for it to be written too (RT-170).
+                const closing = asking?.closing;
+                void turnRecent(true).then(async (on) =>
+                  answerLeave(on && (!closing || (await worksWritten()))),
+                );
               }}
             >
               {t('Turn on Recent')}

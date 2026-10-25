@@ -51,28 +51,23 @@ export type CloseRisk = { risk: LeaveRisk; photoId: string | null };
 
 /**
  * What closing the window (or reloading it) would lose, photo by photo,
- * most at stake first: once each. Empty when nothing.
+ * most at stake first. Empty when nothing.
  */
 export function closeRiskPhotos(): CloseRisk[] {
   const found: CloseRisk[] = [];
-  const add = (risk: LeaveRisk, photoId: string | null) => {
-    if (!found.some((each) => each.risk === risk)) {
-      found.push({ risk, photoId });
-    }
-  };
   const kept = worksKept();
   const { proposals } = useProposalStore.getState();
   for (const photoId of Object.keys(usePhotoStore.getState().photos)) {
     const home = homeLeaveRisk(photoId);
-    if (home) add(home, photoId);
-    if (proposals[photoId]) add('proposal', photoId);
+    if (home) found.push({ risk: home, photoId });
+    if (proposals[photoId]) found.push({ risk: 'proposal', photoId });
     if (!kept) continue;
-    if (workPending(photoId)) add('saving', photoId);
+    if (workPending(photoId)) found.push({ risk: 'saving', photoId });
     if (editedSinceOpen(photoId) && pickedAgain(photoId)) {
-      add('pick-again', photoId);
+      found.push({ risk: 'pick-again', photoId });
     }
   }
-  if (leaveHolds().length) add('busy', null);
+  if (leaveHolds().length) found.push({ risk: 'busy', photoId: null });
   return found.sort((a, b) => STAKES.indexOf(a.risk) - STAKES.indexOf(b.risk));
 }
 
@@ -90,5 +85,6 @@ const STAKES: LeaveRisk[] = [
  * What closing the window (or reloading it) would lose, over every open
  * photo; empty when nothing.
  */
-export const closeRisks = (): LeaveRisk[] =>
-  closeRiskPhotos().map(({ risk }) => risk);
+export const closeRisks = (): LeaveRisk[] => [
+  ...new Set(closeRiskPhotos().map(({ risk }) => risk)),
+];
