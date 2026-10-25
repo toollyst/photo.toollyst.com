@@ -5,18 +5,17 @@ import {
   DITHER_START,
 } from '../../codecs/dither';
 import type { FloatPicture } from '../../codecs/float-picture';
-import { rowBands } from '../../core/picture-tiles';
 import type { Rect } from '../../core/types';
 import { canvasOfLevels } from '../canvas';
 import { areaPixels, fitSide } from '../copy-sizes';
 import { scaledPicture, thumbnailPicture } from './copies';
-import { BUFFER, MAP_READ } from './flags';
 import {
   closePicture,
   floatsOf,
+  type LevelReadout,
+  levelsBy,
   type Picture,
   type PictureBox,
-  READ_BAND_BYTES,
 } from './picture';
 
 /*
@@ -66,47 +65,15 @@ fn dither_levels(c: vec4f, p: vec2u) -> vec4u {
 }
 `;
 
-const DITHER_WGSL = /* wgsl */ `
-struct Part {
-  x: u32,
-  y: u32,
-  width: u32,
-  height: u32,
-}
-@group(0) @binding(0) var input: texture_2d<f32>;
-@group(0) @binding(1) var<storage, read_write> bytes: array<u32>;
-@group(0) @binding(2) var<uniform> part: Part;
+const DITHER: LevelReadout = {
+  name: 'dither',
+  code: /* wgsl */ `
 ${WGSL_DITHER}
-@compute @workgroup_size(16, 16)
-fn main(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= part.width || id.y >= part.height) { return; }
-  let p = vec2u(part.x + id.x, part.y + id.y);
-  let k = dither_levels(textureLoad(input, p, 0), p);
-  // Little-endian: red is the first byte.
-  bytes[id.y * part.width + id.x] = k.r | (k.g << 8u) | (k.b << 16u) | (k.a << 24u);
+fn levels(c: vec4f, p: vec2u) -> vec4u {
+  return dither_levels(c, p);
 }
-`;
-
-const pipelines = new WeakMap<GPUDevice, GPUComputePipeline>();
-
-function pipelineOf(device: GPUDevice) {
-  let pipeline = pipelines.get(device);
-  if (!pipeline) {
-    pipeline = device.createComputePipeline({
-      label: 'dither',
-      layout: 'auto',
-      compute: {
-        module: device.createShaderModule({
-          label: 'dither',
-          code: DITHER_WGSL,
-        }),
-        entryPoint: 'main',
-      },
-    });
-    pipelines.set(device, pipeline);
-  }
-  return pipeline;
-}
+`,
+};
 
 const wholeOf = (picture: Picture): PictureBox => ({
   x: 0,
@@ -119,75 +86,16 @@ const wholeOf = (picture: Picture): PictureBox => ({
  * The picture's straight RGBA in `box` (all of it by default) as 8-bit
  * levels, dithered at each pixel's place in the picture: what an 8-bit
  * file or a canvas takes. The bytes `dither8` gives the same floats.
- * Dithered and read a band of rows at a time (at most `READ_BAND_BYTES`
- * and what one storage buffer may hold), so no buffer holds a large
- * picture whole; a band's bytes are those it has in the whole, the
- * threshold being the pixel's place in the picture.
+ * Dithered and read a band of rows at a time (`levelsBy`); a band's bytes
+ * are those it has in the whole, the threshold being the pixel's place
+ * in the picture.
  */
-export async function ditheredLevelsOf(
+export function ditheredLevelsOf(
   device: GPUDevice,
   picture: Picture,
   box: PictureBox = wholeOf(picture),
 ): Promise<Uint8ClampedArray<ArrayBuffer>> {
-  const out = new Uint8ClampedArray(box.width * box.height * 4);
-  const rowBytes = box.width * 4;
-  const most = Math.min(
-    READ_BAND_BYTES,
-    device.limits.maxBufferSize,
-    device.limits.maxStorageBufferBindingSize,
-  );
-  const pipeline = pipelineOf(device);
-  const view = picture.texture.createView();
-  for (const band of rowBands(box.height, rowBytes, most)) {
-    const size = rowBytes * band.rows;
-    const storage = device.createBuffer({
-      size,
-      usage: BUFFER.STORAGE | BUFFER.COPY_SRC,
-    });
-    const read = device.createBuffer({
-      size,
-      usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
-    });
-    const uniform = device.createBuffer({
-      size: 16,
-      usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
-    });
-    device.queue.writeBuffer(
-      uniform,
-      0,
-      new Uint32Array([box.x, box.y + band.y, box.width, band.rows]),
-    );
-    const encoder = device.createCommandEncoder({ label: 'dither' });
-    const pass = encoder.beginComputePass();
-    pass.setPipeline(pipeline);
-    pass.setBindGroup(
-      0,
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: view },
-          { binding: 1, resource: { buffer: storage } },
-          { binding: 2, resource: { buffer: uniform } },
-        ],
-      }),
-    );
-    pass.dispatchWorkgroups(
-      Math.ceil(box.width / 16),
-      Math.ceil(band.rows / 16),
-    );
-    pass.end();
-    encoder.copyBufferToBuffer(storage, 0, read, 0, size);
-    device.queue.submit([encoder.finish()]);
-    try {
-      await read.mapAsync(MAP_READ);
-      out.set(new Uint8Array(read.getMappedRange()), band.y * rowBytes);
-    } finally {
-      read.destroy();
-      storage.destroy();
-      uniform.destroy();
-    }
-  }
-  return out;
+  return levelsBy(device, picture, DITHER, box);
 }
 
 /** The picture dithered to 8 bits as a bitmap (straight alpha): what a canvas encoder draws. */
