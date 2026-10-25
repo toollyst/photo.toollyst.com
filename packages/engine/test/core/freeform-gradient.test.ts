@@ -2,8 +2,10 @@ import { describe, expect, test } from 'vitest';
 
 import {
   type FreeformPoint,
+  freeformAt,
   freeformField,
   freeformIsSlow,
+  freeformSources,
   normalizeFreeformPoints,
 } from '../../src/core/freeform-gradient';
 import { fillOf } from '../../src/core/paint-geometry';
@@ -210,6 +212,12 @@ describe('freeform gradients with many points', () => {
     expect(freeformIsSlow(Array.from({ length: 5000 }, () => many[0]))).toBe(
       true,
     );
+    // On the GPU, at every pixel: by how many it covers.
+    const megapixels = (count: number) => count * 1e6;
+    expect(freeformIsSlow(many, megapixels(24))).toBe(false);
+    const lots = Array.from({ length: 2000 }, () => many[0]);
+    expect(freeformIsSlow(lots, megapixels(1))).toBe(false);
+    expect(freeformIsSlow(lots, megapixels(24))).toBe(true);
   });
 });
 
@@ -252,5 +260,95 @@ describe('freeform gradients in Lines mode', () => {
         { x: 0, y: 0, color: '#000000', spread: 50, line: null },
       ]).map((point) => point.line),
     ).toEqual([2, undefined, undefined]);
+  });
+});
+
+describe('freeform gradients worked out at any place, in floats', () => {
+  const random = (() => {
+    let seed = 11;
+    return () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+  })();
+  const color = () =>
+    `#${Array.from({ length: 4 }, () =>
+      Math.floor(random() * 256)
+        .toString(16)
+        .padStart(2, '0'),
+    ).join('')}`;
+  const many = normalizeFreeformPoints(
+    Array.from({ length: 120 }, (_, i) => ({
+      x: random(),
+      y: random(),
+      color: color(),
+      spread: random() * 100,
+      ...(i % 4 ? {} : { line: i % 5 }),
+    })),
+  );
+
+  test('is the field as defined at each pixel middle, unrounded', () => {
+    const sources = freeformSources(many, 29, 17);
+    const slow = reference(many, 29, 17);
+    let off = 0;
+    for (let y = 0; y < 17; y++) {
+      for (let x = 0; x < 29; x++) {
+        const got = freeformAt(sources, x + 0.5, y + 0.5);
+        const i = (y * 29 + x) * 4;
+        for (let k = 0; k < 4; k++) {
+          off = Math.max(off, Math.abs(got[k] * 255 - slow[i + k]));
+        }
+      }
+    }
+    expect(off).toBeLessThan(1e-9);
+  });
+
+  test('is the same field whatever size the box is worked out at', () => {
+    const small = freeformSources(many, 40, 30);
+    const big = freeformSources(many, 4000, 3000);
+    for (const [u, v] of [
+      [3.25, 7.5],
+      [20, 15],
+      [39.9, 0.1],
+    ]) {
+      const a = freeformAt(small, u, v);
+      const b = freeformAt(big, u * 100, v * 100);
+      for (let k = 0; k < 4; k++) expect(b[k]).toBeCloseTo(a[k], 9);
+    }
+  });
+
+  test('keeps what lies between points closer than a 256 grid holds', () => {
+    // Two points 2 px apart in a 2000 px box: the 8-bit engine's grid (256
+    // on the long side) puts both in one cell; worked out where each pixel
+    // is, each is its own color where it sits.
+    const sources = freeformSources(
+      [
+        { x: 0.5, y: 0.5, color: '#ff0000', spread: 0 },
+        { x: 0.501, y: 0.5, color: '#0000ff', spread: 0 },
+      ],
+      2000,
+      1000,
+    );
+    expect(freeformAt(sources, 1000, 500)[0]).toBeGreaterThan(0.99);
+    expect(freeformAt(sources, 1002, 500)[2]).toBeGreaterThan(0.99);
+    const between = freeformAt(sources, 1001, 500);
+    expect(between[0]).toBeCloseTo(0.5, 6);
+    expect(between[2]).toBeCloseTo(0.5, 6);
+  });
+
+  test('a see-through point fades, its color kept straight; none is clear', () => {
+    const sources = freeformSources(
+      [
+        { x: 0, y: 0, color: '#ff8000', spread: 50 },
+        { x: 1, y: 1, color: '#ff800000', spread: 50 },
+      ],
+      10,
+      10,
+    );
+    const middle = freeformAt(sources, 5, 5);
+    expect(middle[0]).toBeCloseTo(1, 9);
+    expect(middle[1]).toBeCloseTo(128 / 255, 9);
+    expect(middle[3]).toBeCloseTo(0.5, 9);
+    expect(freeformAt(freeformSources([], 10, 10), 5, 5)).toEqual([0, 0, 0, 0]);
   });
 });

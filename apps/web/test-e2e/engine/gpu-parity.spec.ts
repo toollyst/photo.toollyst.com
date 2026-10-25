@@ -368,6 +368,17 @@ const DRAWN_OTHERWISE: Record<string, string> = {
     "reads the pattern where an edge pixel's covered samples are, not at its middle",
   'path leaf outlined, flipped, turned':
     "rasterises the outline's sharp tip by the canvas's size: one pixel 1.0 covered, the coverage canvas 0.75, the true area 0.63",
+  // The 8-bit engine works a freeform gradient out in bytes on a grid at
+  // most 256 px a side and stretches it; the GPU works it out at every
+  // pixel in floats (`freeformAt`).
+  'shape freeform, few points, turned':
+    "works the field out in bytes on a 256 × 175 grid (0.99 levels read between its cells), stretched by the canvas's smoothing and laid on from bytes",
+  'shape freeform lines, slanted':
+    "works the field out in bytes on a 256 × 175 grid (0.97 levels read between its cells), stretched by the canvas's smoothing and laid on from bytes",
+  'shape freeform see-through':
+    "works the field out in bytes on a 256 × 192 grid, its see-through colors premultiplied (0.9 levels read between its cells), stretched by the canvas's smoothing",
+  'shape freeform, 300 close points':
+    'loses what lies between points about 9 px apart: a 256 grid cell is 1.8 px of the box, and the field read between cells is 134.6 levels off on 11 % of it',
 };
 
 test('the GPU engine draws shapes, paths, text and brush strokes as the 8-bit engine does (G3)', async ({
