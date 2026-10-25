@@ -310,6 +310,23 @@ export function copyInto(
   device.queue.submit([encoder.finish()]);
 }
 
+/** A new picture with the pixels of `picture` in `box` (inside it), exactly. */
+export function boxOfPicture(
+  device: GPUDevice,
+  picture: Picture,
+  box: PictureBox,
+): Picture {
+  const out = newPicture(device, box.width, box.height);
+  const encoder = device.createCommandEncoder({ label: 'box of picture' });
+  encoder.copyTextureToTexture(
+    { texture: picture.texture, origin: [box.x, box.y] },
+    { texture: out.texture },
+    [box.width, box.height],
+  );
+  device.queue.submit([encoder.finish()]);
+  return out;
+}
+
 /** A new picture with `picture`'s pixels, exactly: what a layer keeps of what it drew. */
 export function copyOfPicture(device: GPUDevice, picture: Picture): Picture {
   const out = newPicture(device, picture.width, picture.height);
