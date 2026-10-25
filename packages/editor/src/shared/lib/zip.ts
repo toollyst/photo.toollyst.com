@@ -18,6 +18,19 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
+/** The running CRC `c` carried over `bytes`. */
+function crcOver(c: number, bytes: Uint8Array) {
+  for (let i = 0; i < bytes.length; i++) {
+    c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  }
+  return c;
+}
+
+/** The CRC-32 of bytes in memory (a PNG chunk's). */
+export function crc32Of(bytes: Uint8Array): number {
+  return (crcOver(0xffffffff, bytes) ^ 0xffffffff) >>> 0;
+}
+
 /** Reads the file a chunk at a time, so a large one is never in memory twice. */
 export async function crc32(blob: Blob): Promise<number> {
   let c = 0xffffffff;
@@ -25,9 +38,7 @@ export async function crc32(blob: Blob): Promise<number> {
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    for (let i = 0; i < value.length; i++) {
-      c = CRC_TABLE[(c ^ value[i]) & 0xff] ^ (c >>> 8);
-    }
+    c = crcOver(c, value);
   }
   return (c ^ 0xffffffff) >>> 0;
 }
