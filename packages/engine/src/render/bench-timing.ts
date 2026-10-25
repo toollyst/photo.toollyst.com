@@ -41,7 +41,9 @@ export function timingOf(ms: readonly number[]): Timing {
  * Times `run` `runs` times (at least once) after `warmups` runs that
  * aren't counted (run numbers below 0). `run` waits for its work to be
  * done (a GPU queue's too); `after` lets go of what it made, outside its
- * time.
+ * time. When the warm-ups alone took `enough` ms or more, one run is
+ * timed: a median of several seconds-long runs costs the bench minutes
+ * and says no more.
  */
 export async function timeRuns<T>(
   run: (index: number) => Promise<T>,
@@ -50,20 +52,25 @@ export async function timeRuns<T>(
     warmups = 1,
     now = () => performance.now(),
     after,
+    enough = Number.POSITIVE_INFINITY,
   }: {
     runs: number;
     warmups?: number;
     now?: () => number;
     after?: (made: T) => unknown;
+    enough?: number;
   },
 ): Promise<Timing> {
   const ms: number[] = [];
-  const count = Math.max(1, runs);
+  let count = Math.max(1, runs);
+  let warming = 0;
   for (let index = -warmups; index < count; index++) {
     const start = now();
     const made = await run(index);
     const end = now();
     if (index >= 0) ms.push(end - start);
+    else warming += end - start;
+    if (index === -1 && warming >= enough) count = 1;
     await after?.(made);
   }
   return timingOf(ms);

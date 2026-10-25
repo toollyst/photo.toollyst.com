@@ -37,4 +37,5 @@ export const changeKeptKeywordList = keptChange(
   'keywords',
   loadKeywordList,
   saveKeywordList,
+  () => useKeywordListStore.setState({ list: null }),
 );

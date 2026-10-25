@@ -6,6 +6,7 @@ import {
   changeKeptCollections,
   changeKeptStacks,
   dropWork,
+  forgetKeptLists,
   listWorkRecords,
   loadWorks,
   readWorkRecordOf,
@@ -80,8 +81,12 @@ export async function setWorksKept(on: boolean) {
   }
   resetWorkSync();
   const refs = (await listWorkRecords().catch(() => [])).flatMap(workRefs);
+  // A library change already under way finishes first, so it can't write
+  // after the files go; what is read meanwhile goes with the rest (RT-174).
+  await forgetKeptLists();
   await removeAllWorkFiles();
   useWorksStore.setState({ works: [] });
+  await forgetKeptLists();
   await forgetUnusedRefs(refs);
 }
 

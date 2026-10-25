@@ -28,6 +28,7 @@ import {
   collectDiagnostics,
   FEEDBACK_KINDS,
   type FeedbackKind,
+  feedbackFits,
   feedbackMailto,
   feedbackText,
 } from '../model/mail';
@@ -144,6 +145,14 @@ export function FeedbackDialog({ getAppDetails }: FeedbackDialogProps) {
             </HelpTip>
           </div>
         </div>
+
+        {ready && !feedbackFits(kind, message, diagnostics) ? (
+          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {t(
+              'This is too long for an email link: the email gets only its start. Copy the message and paste it into the email.',
+            )}
+          </p>
+        ) : null}
 
         {tried ? (
           <p className="text-xs text-muted-foreground">

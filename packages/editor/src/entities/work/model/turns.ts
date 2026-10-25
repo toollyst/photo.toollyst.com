@@ -1,3 +1,5 @@
+import { worksKept } from './store';
+
 /**
  * Each work is written and read one thing at a time: a save, a change of
  * what is said about it, a closed photo's last write and opening it again
@@ -17,22 +19,44 @@ export function inWorkTurn<T>(id: string, run: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** How each list kept in one file is let go of: its list in memory, unread. */
+const forgets = new Map<string, () => void>();
+
 /**
  * A change of a list kept in one file (the collections, the stacks, the
  * Keyword List, the people), in that file's turn: it reads what the change
  * before it kept, so two changes at once both stay (RT-171). `change`
  * returns the list to keep, or null for nothing to change; that is
- * returned.
+ * returned. While Recent is off this device keeps no library: the change
+ * is refused, saying so (RT-174). `forget` lets the list in memory go.
  */
-export const keptChange =
-  <T>(
-    file: string,
-    load: () => Promise<T>,
-    save: (value: T) => Promise<void>,
-  ) =>
-  (change: (now: T) => T | null): Promise<T | null> =>
+export function keptChange<T>(
+  file: string,
+  load: () => Promise<T>,
+  save: (value: T) => Promise<void>,
+  forget: () => void,
+) {
+  forgets.set(file, forget);
+  return (change: (now: T) => T | null): Promise<T | null> =>
     inWorkTurn(`list:${file}`, async () => {
+      if (!worksKept()) {
+        throw new Error(
+          'Recent is off, so this device keeps no collections, stacks, keywords or people. Turn Recent on to keep them.',
+        );
+      }
       const next = change(await load());
       if (next !== null) await save(next);
       return next;
     });
+}
+
+/**
+ * Lets every list kept in one file go from memory, each in its turn, after
+ * the changes already waiting: what Recent turned off forgets (RT-174).
+ */
+export const forgetKeptLists = () =>
+  Promise.all(
+    [...forgets].map(([file, forget]) =>
+      inWorkTurn(`list:${file}`, async () => forget()),
+    ),
+  );

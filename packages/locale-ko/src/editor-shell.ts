@@ -158,6 +158,8 @@ export const editorShell: Messages = {
   'What browser details are included': '포함되는 브라우저 정보',
   'The page, browser, language and window size, plus whether {device} can keep history. No photos, file names or personal data.':
     '페이지, 브라우저, 언어, 창 크기와 {device}가 기록을 보관할 수 있는지 여부입니다. 사진, 파일 이름, 개인 정보는 포함되지 않습니다.',
+  'This is too long for an email link: the email gets only its start. Copy the message and paste it into the email.':
+    '이메일 링크에 담기에는 너무 깁니다. 이메일에는 앞부분만 들어갑니다. 메시지를 복사해 이메일에 붙여 넣으세요.',
   'Nothing opened? Copy the message and send it to {email}.':
     '메일 앱이 열리지 않으면 메시지를 복사해 {email} 주소로 보내세요.',
   'Copy email address': '이메일 주소 복사',

@@ -38,4 +38,5 @@ export const changeKeptCollections = keptChange(
   'collections',
   loadCollections,
   saveCollections,
+  () => useCollectionsStore.setState({ collections: null }),
 );

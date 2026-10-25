@@ -33,4 +33,9 @@ async function saveStacks(stacks: PhotoStack[]) {
 }
 
 /** Changes the stacks in their turn, from what was kept last (`keptChange`). */
-export const changeKeptStacks = keptChange('stacks', loadStacks, saveStacks);
+export const changeKeptStacks = keptChange(
+  'stacks',
+  loadStacks,
+  saveStacks,
+  () => useStacksStore.setState({ stacks: null }),
+);

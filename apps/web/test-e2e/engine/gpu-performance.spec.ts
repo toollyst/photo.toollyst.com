@@ -18,7 +18,8 @@ import { gate, startWithModels } from './gpu-gates';
  *
  * It takes long, so it is its own project, only when asked (`PERF`).
  * What to measure, by environment:
- *   PERF_RUNS=3                       runs timed after one warm-up
+ *   PERF_RUNS=3                       runs timed after one warm-up (one
+ *                                     run where the warm-up took 4 s)
  *   PERF_ONLY=layers,chain,slider,export,gallery
  *   PERF_SIZES=24mp,12mp,preview      the layers' and the chain's sizes
  *   PERF_KINDS=exposure,blur          the layers (all by default)
@@ -184,8 +185,9 @@ test('each layer on both engines (G5)', async ({ page }) => {
       console.log(
         `${kind.padEnd(24)}${ms(row.canvas?.timing)}${ms(row.gpu?.timing)}${ratio(row.canvas?.timing, row.gpu?.timing)}  ${flags}`,
       );
+      // Each kind as it is done: a run cut short keeps what it measured.
+      await keep(page, 'layers', out);
     }
-    await keep(page, 'layers', out);
   }
   noErrors(errors);
 });
