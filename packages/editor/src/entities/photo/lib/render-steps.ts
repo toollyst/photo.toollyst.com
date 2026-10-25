@@ -2,6 +2,8 @@ import { inZoneOrder, jobsOf, type PhotoDocument, stepRefs } from '@photo/doc';
 import {
   defaultValues,
   type FormValues,
+  type MeasuredPixels,
+  type MeasurePart,
   materialize,
   type OutputReport,
   renderEngine,
@@ -16,12 +18,17 @@ export type LayerRun = { toolId: string; values?: FormValues };
 /** One render at a time, so the worker never holds many images' pixels at once. */
 let queue: Promise<unknown> = Promise.resolve();
 
-async function report(
+/**
+ * Runs `jobs` on `source` under its own id in the worker, apart from any
+ * photo the user opened, and gives what `read` reads of it while it is
+ * open (the output file, unless told otherwise).
+ */
+async function report<T = OutputReport | null>(
   key: string,
   source: Blob,
   jobs: StepJob[],
-): Promise<OutputReport | null> {
-  // Its own id in the worker, apart from any photo the user opened.
+  read?: (id: string) => Promise<T>,
+): Promise<T> {
   const id = `render:${key}`;
   let output: OutputReport | null = null;
   void renderEngine.open(id, source);
@@ -32,11 +39,12 @@ async function report(
         output = report;
       },
     });
+    if (read) return await read(id);
   } finally {
-    // Only the encoded file is kept; the worker can let go of the pixels.
+    // Only what was read is kept; the worker can let go of the pixels.
     renderEngine.close(id);
   }
-  return output as OutputReport | null;
+  return output as T;
 }
 
 const fileOf = (made: OutputReport | null, source: Blob) =>
@@ -163,6 +171,30 @@ export async function renderDocument(
     () => jobsOf(document),
     (made) => fileOf(made, source),
   );
+}
+
+/**
+ * A whole document rendered as `renderDocument` does, measured by the
+ * render worker (`renderEngine.measure`): each part asked as floats, its
+ * values past white and outside sRGB as the engine has them, and the
+ * size of the whole picture. For an agent's `sample` and `check`.
+ */
+export async function measureDocument(
+  key: string,
+  source: Blob,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+  parts: MeasurePart[],
+): Promise<MeasuredPixels> {
+  for (const id of stepRefs(document.steps)) {
+    await usePhotoStore.getState().computePhoto(id);
+  }
+  const result = queue.then(() =>
+    report(key, source, jobsOf(document), (id) =>
+      renderEngine.measure(id, parts),
+    ),
+  );
+  queue = result.catch(() => {});
+  return result;
 }
 
 let measured = 0;

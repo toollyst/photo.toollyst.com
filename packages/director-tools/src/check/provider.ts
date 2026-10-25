@@ -44,7 +44,7 @@ import {
   contrastUnder,
   lightestPart,
   luminance,
-  type Pixels,
+  type MeasuredPixels,
   palette,
   rgbOf,
   tone,
@@ -53,12 +53,12 @@ import { paperSize, printCheck } from './print';
 import { blankCanvas, NO_QUALITY, qualityOf } from './quality';
 import { averageColor, histogramOf } from './sample';
 
-/** A small render to measure, and the size of the picture it stands for. */
-export type PhotoPixels = Pixels & {
+/** A small render to measure (its levels past white too, when the engine gives them), and the size of the picture it stands for. */
+export type PhotoPixels = MeasuredPixels & {
   /** The whole picture as it comes out, in pixels. */
   frame: Size;
   /** The parts asked for, in their order. */
-  parts?: Pixels[];
+  parts?: MeasuredPixels[];
 };
 
 /**
@@ -147,7 +147,7 @@ function textPx(item: PlacedItem, frame: Size): number {
 }
 
 /** The lightest even part, when there is one: a white to balance from. */
-function lightest(pixels: Pixels): JsonObject {
+function lightest(pixels: MeasuredPixels): JsonObject {
   const part = lightestPart(pixels);
   return part
     ? { lightest: { area: { ...part.area }, color: part.color } }
@@ -434,7 +434,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
       name: 'sample',
       title: 'Sample colors',
       description:
-        'Colors at points of the photo as it comes out (eyedropper, color samplers): hex, RGB, HSB, Lab, CMYK, averaged over a square; and the histogram of a part or the whole: mean, median, std dev per channel, clipped shadows and highlights, 16 bins. At full size.',
+        'Colors at points of the photo as it comes out (eyedropper, color samplers): hex, RGB, HSB, Lab, CMYK, averaged over a square, and `float` (0–1) when past white or outside sRGB; and the histogram of a part or the whole: mean, median, std dev per channel, clipped shadows and highlights, % past white, 16 bins. At full size.',
       scope: 'read',
       readOnly: true,
       input: z.object({

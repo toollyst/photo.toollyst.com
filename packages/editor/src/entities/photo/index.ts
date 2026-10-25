@@ -50,6 +50,7 @@ export {
 export {
   documentPixels,
   type LayerRun,
+  measureDocument,
   type RenderedFile,
   renderDocument,
   renderDocumentFiles,

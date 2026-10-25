@@ -22,6 +22,7 @@ export {
   freeWhereItWas,
   groupSpan,
   layerFrame,
+  measureDocument,
   openedSmallerNote,
   openedSmallerOf,
   openProject,

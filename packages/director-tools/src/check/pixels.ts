@@ -6,6 +6,36 @@ import { palette as mainColors, type Pixels, type Rect } from '@photo/engine';
 
 export type { Pixels };
 
+/**
+ * Pixels as measured: their bytes, and, when the engine gives them, their
+ * levels as floats (RGBA, 0–255 and past it: above 255 brighter than
+ * white, below 0 outside sRGB), which the bytes cut.
+ */
+export type MeasuredPixels = Pixels & { levels?: Float32Array };
+
+/** Levels past white by more than a rounding: a channel above 255. */
+const PAST_WHITE = 255.5;
+
+/** Percent of the shown pixels (alpha over half) with a channel brighter than white; 0 without levels. */
+export function pastWhiteOf(pixels: MeasuredPixels): number {
+  const { levels } = pixels;
+  if (!levels) return 0;
+  let shown = 0;
+  let past = 0;
+  for (let i = 0; i < levels.length; i += 4) {
+    if (levels[i + 3] < 127.5) continue;
+    shown++;
+    if (
+      levels[i] > PAST_WHITE ||
+      levels[i + 1] > PAST_WHITE ||
+      levels[i + 2] > PAST_WHITE
+    ) {
+      past++;
+    }
+  }
+  return shown ? (past / shown) * 100 : 0;
+}
+
 const linear = (channel: number) => {
   const value = channel / 255;
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
@@ -56,9 +86,11 @@ export type Tone = {
   bright: number;
   /** See-through pixels, when there are any. */
   clear?: number;
+  /** Pixels brighter than white (a channel past it, which a file of 8 or 16 bits cuts), when there are any. */
+  pastWhite?: number;
 };
 
-export function tone(pixels: Pixels): Tone {
+export function tone(pixels: MeasuredPixels): Tone {
   const { data } = pixels;
   let count = 0;
   let sum = 0;
@@ -89,7 +121,16 @@ export function tone(pixels: Pixels): Tone {
     dark: percent(dark, count),
     bright: percent(bright, count),
     ...(clear ? { clear: percent(clear, all) } : {}),
+    ...pastWhite(pixels),
   };
+}
+
+/** `pastWhite` in percent (a tenth at least), when any pixel is past white. */
+export function pastWhite(pixels: MeasuredPixels): { pastWhite?: number } {
+  const past = pastWhiteOf(pixels);
+  return past > 0
+    ? { pastWhite: Math.max(0.1, Math.round(past * 10) / 10) }
+    : {};
 }
 
 /** Whether a point is inside a polygon (even-odd). */

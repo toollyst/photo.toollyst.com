@@ -4,7 +4,7 @@
 
 import { type ColorSettings, cmykOf, hsbOf, labOf } from '@photo/engine';
 
-import type { Pixels } from './pixels';
+import { type MeasuredPixels, pastWhite } from './pixels';
 
 const hex = (value: number) => Math.round(value).toString(16).padStart(2, '0');
 const one = (value: number) => Math.round(value * 10) / 10;
@@ -21,6 +21,12 @@ export type ColorReading = {
   cmyk?: [number, number, number, number];
   /** How opaque, 0–1, when not wholly. */
   alpha?: number;
+  /**
+   * The color as the engine holds it, 0–1 a channel, when it is past
+   * that: above 1 brighter than white, below 0 outside sRGB (the other
+   * numbers are of the color cut to 0–1, as an 8-bit file holds it).
+   */
+  float?: [number, number, number];
 };
 
 /**
@@ -29,10 +35,11 @@ export type ColorReading = {
  * are given. Null when nothing shows.
  */
 export function averageColor(
-  pixels: Pixels,
+  pixels: MeasuredPixels,
   color?: ColorSettings,
 ): ColorReading | null {
-  const { data } = pixels;
+  // The engine's levels when given (past white too), else the bytes.
+  const data = pixels.levels ?? pixels.data;
   const sum = [0, 0, 0];
   let weight = 0;
   for (let i = 0; i < data.length; i += 4) {
@@ -43,7 +50,9 @@ export function averageColor(
     weight += a;
   }
   if (!weight) return null;
-  const [r, g, b] = sum.map((value) => value / weight);
+  const held = sum.map((value) => value / weight);
+  const past = held.some((v) => v < -0.5 || v > 255.5);
+  const [r, g, b] = held.map((v) => Math.min(255, Math.max(0, v)));
   const alpha = weight / 255 / (data.length / 4);
   const rgb = [r, g, b].map(whole) as [number, number, number];
   const ink = color ? cmykOf(color, r, g, b) : null;
@@ -54,6 +63,15 @@ export function averageColor(
     lab: labOf(r, g, b).map(whole) as [number, number, number],
     ...(ink ? { cmyk: ink as [number, number, number, number] } : {}),
     ...(alpha < 0.995 ? { alpha: Math.round(alpha * 100) / 100 } : {}),
+    ...(past
+      ? {
+          float: held.map((v) => Math.round((v / 255) * 1000) / 1000) as [
+            number,
+            number,
+            number,
+          ],
+        }
+      : {}),
   };
 }
 
@@ -75,6 +93,8 @@ export type Histogram = {
   bins: number[];
   /** Percent of the pixels read that don't show at all, when any. */
   clear?: number;
+  /** Percent of the pixels shown with a channel brighter than white (above 255), when any. */
+  pastWhite?: number;
 };
 
 const BINS = 16;
@@ -100,7 +120,7 @@ function numbersOf(counts: Uint32Array, total: number): ChannelNumbers {
 }
 
 /** The histogram of the pixels that show (alpha over half). Null when none does. */
-export function histogramOf(pixels: Pixels): Histogram | null {
+export function histogramOf(pixels: MeasuredPixels): Histogram | null {
   const { data } = pixels;
   const counts = [0, 1, 2, 3].map(() => new Uint32Array(256));
   let shown = 0;
@@ -143,5 +163,6 @@ export function histogramOf(pixels: Pixels): Histogram | null {
     },
     bins,
     ...(shown < all ? { clear: one(((all - shown) / all) * 100) } : {}),
+    ...pastWhite(pixels),
   };
 }

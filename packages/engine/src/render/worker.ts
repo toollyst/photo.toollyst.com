@@ -23,10 +23,12 @@ import {
   onDeviceNotice,
   onSteadyDevice,
 } from './gpu/device';
+import { measured } from './measure';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import { openedPictureBytes, separatedFile } from './opened';
 import type {
   EngineConfig,
+  MeasuredPixels,
   SeparatedInk,
   WorkerMessage,
   WorkerRequest,
@@ -271,6 +273,21 @@ scope.onmessage = ({ data }) => {
         data.id,
         () => openedPictureBytes(data.file),
         (value) => [(value as { data: Uint8ClampedArray }).data.buffer],
+      );
+      break;
+    case 'measure':
+      void reply(
+        data.id,
+        async () => {
+          const photo = photoFor(data.photoId);
+          // After the run in progress, so it is the latest result.
+          await photo.queue;
+          return measured(data.photoId, data.parts);
+        },
+        (value) =>
+          (value as MeasuredPixels).parts.map(
+            ({ data: floats }) => floats.buffer,
+          ),
       );
       break;
     case 'separate':

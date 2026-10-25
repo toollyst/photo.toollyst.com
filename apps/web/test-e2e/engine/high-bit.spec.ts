@@ -20,8 +20,10 @@ import { deepPng, pixelPng } from '@photo/test-assets';
 import { callTool, expect, stubAgPsd, type TestFile, test } from '../fixtures';
 import {
   addLayer,
+  call,
   type Exported,
   exported,
+  newCanvas,
   openImage,
   output,
   type Point,
@@ -868,4 +870,38 @@ test('a 16-bit picture saved as a layered Photoshop file at Auto keeps its 16 bi
     off = Math.max(off, Math.abs(photo.data[x * 4 + 1] - FINE(x) / 65535));
   }
   expect(off).toBeLessThanOrEqual(1 / 65535);
+});
+
+test('sample and check say what is brighter than white, as the engine holds it (P7 WP8)', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 64, 64, '#ffffff');
+  // A stop up: white's light twice over, which no 8- or 16-bit file holds.
+  await addLayer(page, 'layer:exposure', { exposure: 1 });
+  const { samples, histogram } = await call(
+    page,
+    'sample',
+    {
+      photoId: null,
+      points: [{ x: 0.5, y: 0.5 }],
+      size: null,
+      region: null,
+      upTo: null,
+    },
+    'ask',
+  );
+  const [white] = samples as { rgb: number[]; float?: number[] }[];
+  expect(white.rgb).toEqual([255, 255, 255]);
+  // sRGB's curve of twice white's light: 1.353.
+  for (const value of white.float ?? []) {
+    expect(value).toBeGreaterThan(1.3);
+    expect(value).toBeLessThan(1.4);
+  }
+  expect(white.float).toHaveLength(3);
+  expect(histogram).toBeUndefined();
+  const { tone } = (await call(page, 'check', { photoId: null }, 'ask')) as {
+    tone: { pastWhite?: number };
+  };
+  expect(tone.pastWhite).toBe(100);
 });

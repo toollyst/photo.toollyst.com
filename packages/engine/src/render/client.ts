@@ -24,6 +24,8 @@ import type {
   DeviceNotice,
   EngineConfig,
   FrameKey,
+  MeasuredPixels,
+  MeasurePart,
   OutputReport,
   ParityResult,
   PixelBytes,
@@ -835,6 +837,14 @@ export const renderEngine = {
    */
   decodePicture: (file: Blob) =>
     ask<OpenedBytes>((id) => ({ type: 'decode-picture', id, file })),
+
+  /**
+   * The photo's last result measured for an agent (`sample`, `check`):
+   * each part as floats, the values past white and outside sRGB as the
+   * engine has them, read after the run in progress.
+   */
+  measure: (photoId: string, parts: MeasurePart[]) =>
+    ask<MeasuredPixels>((id) => ({ type: 'measure', id, photoId, parts })),
 
   /**
    * A picture file as the press's ink (Photoshop's Mode › CMYK, what a

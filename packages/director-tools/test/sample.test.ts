@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import { tone } from '../src/check/pixels';
 import { averageColor, histogramOf } from '../src/check/sample';
 import { createMemoryWindow } from '../testing';
 import { connectAgent } from './connect';
@@ -23,6 +24,27 @@ describe('the color sampler', () => {
       averageColor(pixels([0, 0, 255, 255], [255, 255, 255, 0])),
     ).toMatchObject({ hex: '#0000ff', alpha: 0.5 });
     expect(averageColor(pixels([9, 9, 9, 0]))).toBeNull();
+  });
+
+  test('says a color past white or outside sRGB as the engine holds it', () => {
+    // Twice as bright as white in red; green below sRGB's edge.
+    const levels = Float32Array.of(510, -25.5, 127.5, 255);
+    const read = averageColor({
+      ...pixels([255, 0, 128, 255]),
+      levels,
+    });
+    expect(read).toMatchObject({
+      hex: '#ff0080',
+      rgb: [255, 0, 128],
+      float: [2, -0.1, 0.5],
+    });
+    // Within 0–1 it says nothing more.
+    expect(
+      averageColor({
+        ...pixels([255, 0, 128, 255]),
+        levels: Float32Array.of(255, 0, 127.5, 255),
+      }),
+    ).not.toHaveProperty('float');
   });
 });
 
@@ -49,6 +71,31 @@ describe('the histogram', () => {
     expect(histogram?.bins[0]).toBe(25);
     expect(histogram?.bins[15]).toBe(25);
     expect(histogramOf(pixels([0, 0, 0, 0]))).toBeNull();
+    expect(histogram).not.toHaveProperty('pastWhite');
+  });
+
+  test('says how much is brighter than white, which the bytes cut', () => {
+    const bright = {
+      ...pixels([255, 255, 255, 255], [255, 128, 0, 255], [9, 9, 9, 0]),
+      // A highlight at four times white, a white just white, and one clear.
+      levels: Float32Array.of(
+        1020,
+        1020,
+        900,
+        255,
+        255,
+        128,
+        0,
+        255,
+        9,
+        9,
+        9,
+        0,
+      ),
+    };
+    expect(histogramOf(bright)).toMatchObject({ pixels: 2, pastWhite: 50 });
+    expect(tone(bright)).toMatchObject({ pastWhite: 50 });
+    expect(tone(pixels([255, 255, 255, 255]))).not.toHaveProperty('pastWhite');
   });
 });
 

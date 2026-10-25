@@ -1,7 +1,7 @@
 import type { ColorSettings } from '../color/settings';
 import type { Affine } from '../core/affine';
 import type { AreaModify, AreaOp, AreaShape } from '../core/area';
-import type { LayerData, Size } from '../core/types';
+import type { LayerData, Rect, Size } from '../core/types';
 import type { PixelBox } from '../retouch/pixels';
 import type { CalcBlend } from '../selection/calculations';
 import type { CanvasLimit } from './canvas';
@@ -9,6 +9,20 @@ import type { PdfX } from './export/pdf-file';
 import type { DeviceNotice } from './gpu/device';
 
 export type { DeviceNotice };
+
+/** A part of a photo's last result to measure: `area` (0–1 of it, on whole pixels), at most `longestSide` on its long side. */
+export type MeasurePart = { area: Rect; longestSide: number };
+
+/**
+ * A photo's last result measured (`measure`): each part asked, in order,
+ * as floats (RGBA row by row, straight alpha, the working space's values
+ * as they are: past white and outside sRGB too), and the size of the
+ * whole picture.
+ */
+export type MeasuredPixels = {
+  frame: Size;
+  parts: { width: number; height: number; data: Float32Array<ArrayBuffer> }[];
+};
 
 /** A picture as the press's ink: four bytes a pixel (C, M, Y, K; 0 none, 255 full), its alpha a byte a pixel, and the press's ICC profile. */
 export type SeparatedInk = {
@@ -384,6 +398,12 @@ export type WorkerRequest =
    * (`PixelBytes`, handed over), 8 bits a sample.
    */
   | { type: 'decode-picture'; id: number; file: Blob }
+  /**
+   * Measures the photo's last result after the run in progress
+   * (`MeasuredPixels`, handed over): each part read at its own pixels
+   * when it fits `longestSide`, else drawn smaller.
+   */
+  | { type: 'measure'; id: number; photoId: string; parts: MeasurePart[] }
   /**
    * Separates a picture file for the press (`SeparatedInk`, handed over):
    * read at its own depth, separated on the GPU in floats with `settings`,

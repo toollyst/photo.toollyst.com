@@ -9,6 +9,7 @@ import {
   exportedFile,
   exportPhotos,
   galleryPhotos,
+  measureDocument,
   printPhotos,
   proofStep,
   renderDocument,
@@ -81,10 +82,28 @@ export const renderForAgent: RenderDeps['render'] = async ({
   return { data: await base64Of(small), mimeType: type, width, height };
 };
 
+/** Floats (0–1 a channel, past it too) as the bytes an 8-bit file holds and as levels of 255, uncut. */
+function measuredOf(part: {
+  width: number;
+  height: number;
+  data: Float32Array;
+}) {
+  const levels = part.data.map((v) => v * 255);
+  return {
+    width: part.width,
+    height: part.height,
+    // Rounded and cut to 0–255 as they are put in.
+    data: Uint8ClampedArray.from(levels),
+    levels,
+  };
+}
+
 /**
- * A photo's document rendered apart from the photo, as pixels to measure
- * for `check`: scaled down as it is decoded, with the size of the picture
- * it stands for.
+ * A photo's document rendered apart from the photo and measured by the
+ * render worker in floats, for `check` and `sample`: the whole at most
+ * `longestSide` on its long side and each part asked, their values past
+ * white as the engine has them, with the size of the picture they stand
+ * for.
  */
 export const pixelsForAgent: CheckDeps['pixels'] = async ({
   photoId,
@@ -95,49 +114,19 @@ export const pixelsForAgent: CheckDeps['pixels'] = async ({
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   runs += 1;
-  const full = await renderDocument(
+  const all = { x: 0, y: 0, width: 1, height: 1 };
+  const { frame, parts: read } = await measureDocument(
     `check:${runs}`,
     photo.source.blob,
     document,
+    [{ area: all, longestSide }, ...parts],
   );
-  const frame = await createImageBitmap(full);
-  try {
-    const all = { x: 0, y: 0, width: 1, height: 1 };
-    const [whole, ...read] = [{ area: all, longestSide }, ...parts].map(
-      ({ area, longestSide: most }) => {
-        // On whole pixels, so a part at its own size is the file's pixels.
-        const left = Math.round(area.x * frame.width);
-        const top = Math.round(area.y * frame.height);
-        const across = Math.max(
-          1,
-          Math.round((area.x + area.width) * frame.width) - left,
-        );
-        const down = Math.max(
-          1,
-          Math.round((area.y + area.height) * frame.height) - top,
-        );
-        const scale = Math.min(1, most / Math.max(across, down));
-        const width = Math.max(1, Math.round(across * scale));
-        const height = Math.max(1, Math.round(down * scale));
-        const canvas = new OffscreenCanvas(width, height);
-        const context = canvas.getContext('2d', { willReadFrequently: true });
-        if (!context) throw new Error('No 2D canvas to measure the photo on.');
-        context.drawImage(frame, left, top, across, down, 0, 0, width, height);
-        return {
-          width,
-          height,
-          data: context.getImageData(0, 0, width, height).data,
-        };
-      },
-    );
-    return {
-      ...whole,
-      frame: { width: frame.width, height: frame.height },
-      ...(parts.length ? { parts: read } : {}),
-    };
-  } finally {
-    frame.close();
-  }
+  const [whole, ...rest] = read.map(measuredOf);
+  return {
+    ...whole,
+    frame,
+    ...(parts.length ? { parts: rest } : {}),
+  };
 };
 
 /** The photo's finished file, as Download makes it, for an agent. */
