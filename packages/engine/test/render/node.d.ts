@@ -17,3 +17,14 @@ interface ImportMeta {
   /** The folder of this file (Node 20.11 and later). */
   dirname: string;
 }
+
+// The file workers as Node threads (files.test.ts).
+declare module 'node:worker_threads' {
+  export class Worker {
+    constructor(url: URL);
+    postMessage(message: unknown, transfer?: Transferable[]): void;
+    on(event: 'message', listener: (data: unknown) => void): void;
+    on(event: 'error', listener: (error: Error) => void): void;
+    terminate(): Promise<number>;
+  }
+}
