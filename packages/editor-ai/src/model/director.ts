@@ -29,6 +29,7 @@ import {
   broaderOf,
   changeAction,
   changePhotoInfo,
+  developPreset,
   developPresets,
   dictionaryFor,
   duplicatePhoto,
@@ -44,7 +45,7 @@ import {
   isPsdFile,
   isVideoFile,
   keepCollections,
-  keepDevelopPresets,
+  keepDevelopPreset,
   keepInSharedLibrary,
   keepMetadataPresets,
   keepPeople,
@@ -80,6 +81,7 @@ import {
   proposedDocument,
   readForCulling,
   removeAction,
+  removeDevelopPreset,
   removeExportPreset,
   removeFromSharedLibrary,
   removeLibraryKeyword,
@@ -451,13 +453,15 @@ const documentDeps: DocumentDeps = {
     if (done.changed.length) {
       toast.add({
         title: `${context.caller.client.name} put a preset on ${done.changed.length === 1 ? 'a work' : `${done.changed.length} works`} in Recent`,
-        description: shortenMiddle(preset.name),
+        description: shortenMiddle(preset.preset.name),
       });
     }
     return done;
   },
-  developPresets: () => developPresets(),
-  keepDevelopPresets: (presets) => keepDevelopPresets(presets),
+  developPresets,
+  developPreset,
+  keepDevelopPreset,
+  removeDevelopPreset,
   metadata: (_context, id) => photoMetadata(id),
   collections: () => photoCollections(),
   saveCollections: (_context, collections) => keepCollections(collections),

@@ -1,8 +1,8 @@
 import {
   applyDevelopPreset,
   changeInfo,
-  type DevelopPreset,
   type InfoChange,
+  type KeptDevelopPreset,
   NO_INFO,
   settleOn,
 } from '@photo/doc';
@@ -10,6 +10,7 @@ import type { Size } from '@photo/engine';
 
 import {
   discardPhoto,
+  keepEditAssets,
   type Photo,
   renderDocument,
 } from '../../../entities/photo';
@@ -35,8 +36,11 @@ import { importedAlready } from '../lib/duplicates';
  */
 
 export type ImportOptions = {
-  /** A develop preset (or the name of one kept here) put on each. */
-  preset?: DevelopPreset | string;
+  /**
+   * A develop preset (or the name of one kept here) put on each, with the
+   * files its settings name.
+   */
+  preset?: KeptDevelopPreset | string;
   /** How much of the preset, % (100 by default). */
   amount?: number;
   /** What is said of each: keywords added, creator, copyright, stars … */
@@ -65,13 +69,17 @@ export type ImportResult = {
 /** The photo as it comes in: the preset and what is said put on. */
 function prepared(
   photo: Photo,
-  preset: DevelopPreset | null,
+  preset: KeptDevelopPreset | null,
   amount: number,
   info: InfoChange | undefined,
 ): Photo {
   let made: Photo = photo;
-  const edit = preset ? applyDevelopPreset(made, preset, amount) : null;
+  const edit = preset
+    ? applyDevelopPreset(made, preset.preset, amount, preset.assets)
+    : null;
   if (edit) {
+    // Its files (a LUT's table) here to draw and keep with the work.
+    keepEditAssets(edit.assets);
     made = { ...made, ...settleOn(made, edit, made.source) };
   }
   return info
@@ -93,7 +101,7 @@ export async function importPhotos(
     );
   }
   const preset =
-    typeof asked === 'string' ? developPreset(asked) : (asked ?? null);
+    typeof asked === 'string' ? await developPreset(asked) : (asked ?? null);
   if (typeof asked === 'string' && !preset) {
     throw new Error(`There is no preset named "${asked}".`);
   }

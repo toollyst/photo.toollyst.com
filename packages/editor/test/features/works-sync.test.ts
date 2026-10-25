@@ -263,4 +263,24 @@ describe('a closed work’s pixels', () => {
     expect((await keptRecord('w5')).assets).toEqual([]);
     expect(made.files.has('works/w5/assets/px-5')).toBe(false);
   });
+
+  it('keeps the files a batch edit brings, as a preset’s LUT table (RT-165)', async () => {
+    await openCanvas('w6');
+    store().removePhoto('w6');
+    await saved('w6');
+    const table = new Blob(['float32 table']);
+    await editWorks(['w6'], (document) => {
+      const made = insertStep(document, {
+        toolId: 'layer:lut',
+        index: 0,
+        others: [],
+        values: { lut: { name: 'Film.cube', asset: 'table-6' } },
+      });
+      return made && { ...made, assets: { 'table-6': table } };
+    });
+    expect((await keptRecord('w6')).assets).toEqual(['table-6']);
+    expect(await made.files.get('works/w6/assets/table-6')?.text()).toBe(
+      'float32 table',
+    );
+  });
 });
