@@ -97,7 +97,7 @@ import {
 import { exactRetouches, parityRetouch } from './bench-retouch';
 import { blendOver } from './blend';
 import { blurCanvas } from './blur';
-import { createCanvas } from './canvas';
+import { createCanvas, drawOnCpu } from './canvas';
 import { exactBlur, exactFaded, exactShrunk } from './exact';
 import { assetPictures } from './gpu/asset-pictures';
 import { blendPictures } from './gpu/blend';
@@ -230,6 +230,25 @@ export async function canvasStep(
       id === BENCH_LAYER ? benchLayerOf(input.width, input.height) : null,
     asset: assetPixels,
   });
+}
+
+/** The 8-bit engine's step (`canvasStep`) read back as RGBA, at the size it makes. */
+async function eightBitBytes(
+  kind: string,
+  bitmap: ImageBitmap,
+  props: Record<string, unknown>,
+) {
+  const done = await canvasStep(kind, bitmap, props);
+  const [, made] = createCanvas(done.bitmap.width, done.bitmap.height);
+  made.drawImage(done.bitmap, 0, 0);
+  const { data } = made.getImageData(
+    0,
+    0,
+    made.canvas.width,
+    made.canvas.height,
+  );
+  if (done.bitmap !== bitmap) done.bitmap.close();
+  return data;
 }
 
 /**
@@ -1043,22 +1062,23 @@ async function exactLayers(
               ? farthest(floats, exact)
               : Number.NaN;
           if (scale !== 1 || given) continue;
-          const done = await canvasStep(kind, bitmap, props);
-          // A layer that changes the size reads back at its own.
-          const [, made] = createCanvas(done.bitmap.width, done.bitmap.height);
-          made.drawImage(done.bitmap, 0, 0);
-          const { data } = made.getImageData(
-            0,
-            0,
-            made.canvas.width,
-            made.canvas.height,
-          );
-          if (done.bitmap !== bitmap) done.bitmap.close();
-          const whole = await picture(props, source, w, h, other.floats, scale);
-          out[`8-bit ${kind} ${n}`] =
-            data.length === whole.length
+          const eightBit = async () => {
+            const data = await eightBitBytes(kind, bitmap, props);
+            const whole = await picture(props, source, w, h, other.floats, 1);
+            return data.length === whole.length
               ? apartFromExact(data, whole)
               : Number.NaN;
+          };
+          out[`8-bit ${kind} ${n}`] = await eightBit();
+          if (!('onCpu' in entry && entry.onCpu)) continue;
+          // Both drawn by one rasteriser: what is left is how each lays
+          // the coverage on.
+          drawOnCpu(true);
+          try {
+            out[`8-bit on the CPU ${kind} ${n}`] = await eightBit();
+          } finally {
+            drawOnCpu(false);
+          }
         }
         if (start !== input) closePicture(device, start);
       }

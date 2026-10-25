@@ -29,6 +29,19 @@ export function fitScale(
 
 const megapixels = (pixels: number) => Math.floor(pixels / 1e6);
 
+let onCpu = false;
+
+/**
+ * Bench only: canvases made while on are drawn on the CPU (Chrome's
+ * `willReadFrequently`), not by the GPU canvas, which draws a path's edge
+ * pixel by its samples and differently by the canvas's size; so two
+ * engines' drawings can be held to one rasteriser (docs/high-bit-pipeline.md
+ * §7). Off, as the editor always is.
+ */
+export function drawOnCpu(on: boolean) {
+  onCpu = on;
+}
+
 export function createCanvas(
   width: number,
   height: number,
@@ -41,7 +54,9 @@ export function createCanvas(
     );
   }
   const canvas = new OffscreenCanvas(w, h);
-  const context = canvas.getContext('2d');
+  const context = onCpu
+    ? canvas.getContext('2d', { willReadFrequently: true })
+    : canvas.getContext('2d');
   if (!context) throw new Error('Canvas is not available.');
   context.imageSmoothingQuality = 'high';
   return [canvas, context];
