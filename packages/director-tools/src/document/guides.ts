@@ -72,8 +72,8 @@ export function guideTools(deps: Editing): Tool[] {
           .describe('"add" (x upright, y level); "move": [0].at.'),
         layout: z
           .object({
-            columns: z.number().int().min(0).max(100).optional(),
-            rows: z.number().int().min(0).max(100).optional(),
+            columns: z.number().int().min(0).optional(),
+            rows: z.number().int().min(0).optional(),
             gutter: Length.optional(),
             margin: Length.optional().describe('All four sides.'),
             clear: z.boolean().optional(),
@@ -86,7 +86,7 @@ export function guideTools(deps: Editing): Tool[] {
         grid: z
           .object({
             every: Length,
-            subdivisions: z.number().int().min(1).max(100).optional(),
+            subdivisions: z.number().int().min(1).optional(),
             visible: z.boolean().optional(),
           })
           .nullable(),

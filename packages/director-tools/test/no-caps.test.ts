@@ -221,4 +221,40 @@ describe('a call past an old most', () => {
       }),
     ).toEqual([]);
   });
+
+  test('takes grids of 999 dividers and 500 spokes, a 100 × 100 split and a 17-line mesh', () => {
+    // Illustrator's grid tools take 999 dividers; nothing caps the rest.
+    /** What a tool's input finds wrong with these counts, the rest left out. */
+    const counts = (name: string, args: Record<string, unknown>) => {
+      const found = tools.find((tool) => tool.name === name);
+      if (!found) throw new Error(name);
+      const parsed = found.input.safeParse(args);
+      if (parsed.success) return [];
+      return parsed.error.issues
+        .filter((issue) =>
+          issue.path.some((key) =>
+            /^(rows|columns|rings|spokes|subdivisions)$/.test(String(key)),
+          ),
+        )
+        .map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+    };
+    expect(
+      counts('paint', {
+        lines: { rows: 999, columns: 999, rings: 999, spokes: 500 },
+      }),
+    ).toEqual([]);
+    expect(
+      counts('path_ops', { action: 'split_grid', rows: 100, columns: 100 }),
+    ).toEqual([]);
+    expect(
+      counts('path_ops', { action: 'mesh', rows: 17, columns: 17 }),
+    ).toEqual([]);
+    expect(
+      counts('guides', {
+        action: 'layout',
+        layout: { columns: 101, rows: 101 },
+        grid: { every: 10, subdivisions: 101 },
+      }),
+    ).toEqual([]);
+  });
 });
