@@ -161,8 +161,13 @@ function matchedPairs(found: Feature[][], matched: () => void): Matched[] {
   return out;
 }
 
-/** How each pair of photos lines up under `model`: i's points to j's, at the places `found` has them. */
-function pairs(matched: Matched[], found: Feature[][], model: Model): Pair[] {
+/** How each pair of photos lines up under `model`: i's points to j's, at the places `found` has them; `fitted` told as each pair is. */
+function pairs(
+  matched: Matched[],
+  found: Feature[][],
+  model: Model,
+  fitted: () => void,
+): Pair[] {
   const out: Pair[] = [];
   for (const { i, j, indices } of matched) {
     const matches = indices.map(([a, b]) => ({
@@ -173,6 +178,7 @@ function pairs(matched: Matched[], found: Feature[][], model: Model): Pair[] {
     }));
     const fit = ransac(matches, model, { least: LEAST, seed: i * 31 + j });
     if (fit) out.push({ i, j, h: fit.h, count: fit.inliers.length });
+    fitted();
   }
   return out;
 }
@@ -235,13 +241,23 @@ function overbent(plan: PanoramaPlan): boolean {
   return maxX - minX > reference.width * 3;
 }
 
-/** The steps `planPanorama` tells: each photo's points found, and each pair of photos matched. */
-export const planSteps = (count: number) => count + (count * (count - 1)) / 2;
+/**
+ * The steps `planPanorama` tells: each photo's points found, each pair of
+ * photos matched, and each pair fitted once for every model the layout
+ * may try (a cylinder after a flat plan: twice).
+ */
+export const planSteps = (count: number, layout: PanoramaLayout) => {
+  const pairs = (count * (count - 1)) / 2;
+  const fits = layout === 'auto' || layout === 'cylindrical' ? 2 : 1;
+  return count + pairs * (1 + fits);
+};
 
 /**
  * How `photos` (gray, all at one scale) stitch: where each lands in the
  * panorama, which matched none; `told` how many of its steps are done
- * (`planSteps`). Each pair is matched once, whatever the layout tries.
+ * (`planSteps`; all of them once it is planned, though `auto` may not
+ * need its cylinder). Each pair is matched once, whatever the layout
+ * tries; a cylinder fits the pairs again, at their places on it.
  */
 export function planPanorama(
   photos: Gray[],
@@ -250,6 +266,11 @@ export function planPanorama(
 ): PanoramaPlan {
   let done = 0;
   const step = () => told(++done);
+  const planned = (plan: PanoramaPlan) => {
+    const all = planSteps(photos.length, layout);
+    if (done < all) told(all);
+    return plan;
+  };
   const sizes = photos.map(({ width, height }) => ({ width, height }));
   const found = photos.map((photo) => {
     const points = features(photo);
@@ -271,17 +292,17 @@ export function planPanorama(
   if (layout === 'reposition') {
     return make(
       'reposition',
-      join(photos.length, pairs(matched, found, 'similarity')),
+      join(photos.length, pairs(matched, found, 'similarity', step)),
       null,
     );
   }
-  const flat = pairs(matched, found, 'homography');
+  const flat = pairs(matched, found, 'homography', step);
   if (layout === 'perspective') {
     return make('perspective', join(photos.length, flat), null);
   }
   if (layout === 'auto') {
     const plan = make('perspective', join(photos.length, flat), null);
-    if (!overbent(plan)) return plan;
+    if (!overbent(plan)) return planned(plan);
   }
   // The lens's focal length from the pairs; a usual phone's when none says.
   const focals = flat
@@ -300,7 +321,7 @@ export function planPanorama(
   );
   return make(
     'cylindrical',
-    join(photos.length, pairs(matched, wrapped, 'similarity')),
+    join(photos.length, pairs(matched, wrapped, 'similarity', step)),
     focal,
   );
 }

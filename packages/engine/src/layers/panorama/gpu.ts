@@ -139,7 +139,7 @@ export async function panoramaTiles(
   const count = shots.length;
   const steps =
     count * 2 +
-    planSteps(count) +
+    planSteps(count, String(props.layout) as PanoramaLayout) +
     1 +
     (warp ? 1 : 0) +
     (props.fillEdges || (props.crop && warp) ? 1 : 0);

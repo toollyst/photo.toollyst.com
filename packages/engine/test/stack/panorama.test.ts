@@ -174,20 +174,32 @@ describe('stitching', () => {
     expect(a).toBeLessThan(0.95);
   });
 
-  it('tells each photo found and each pair matched once, whatever the layout tries', () => {
+  it('tells each photo found, each pair matched once and each pair fitted, whatever the layout tries', () => {
     const all = scene(700, 200);
     const shots = [0, 150, 300, 440].map((from) =>
       cut(all, 700, from, 260, 200),
     );
-    for (const layout of ['auto', 'cylindrical', 'reposition'] as const) {
+    for (const layout of [
+      'auto',
+      'perspective',
+      'cylindrical',
+      'reposition',
+    ] as const) {
       const told: number[] = [];
       const plan = planPanorama(shots, layout, (done) => told.push(done));
       expect(plan.dropped, layout).toEqual([]);
-      // Four found, six pairs matched: even a cylinder tried after the
-      // flat plan matches no pair again.
-      expect(planSteps(4)).toBe(10);
-      expect(told, layout).toEqual(
-        Array.from({ length: planSteps(4) }, (_, i) => i + 1),
+      // Four found, six pairs matched once, each fitted once a model: a
+      // cylinder tried after the flat plan fits again but matches no
+      // pair again.
+      const all = planSteps(4, layout);
+      expect(all, layout).toBe(
+        layout === 'auto' || layout === 'cylindrical' ? 22 : 16,
+      );
+      expect(told.at(-1), layout).toBe(all);
+      // Step by step, but for `auto` that needs no cylinder: its fits
+      // left told at once at the end.
+      expect(told.slice(0, 16), layout).toEqual(
+        Array.from({ length: 16 }, (_, i) => i + 1),
       );
     }
   });
