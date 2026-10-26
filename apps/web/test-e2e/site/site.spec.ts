@@ -34,8 +34,19 @@ test('an unknown Korean URL shows the 404 in Korean from the first paint', async
   page,
   consoleErrors,
 }) => {
+  const address = '/ko/does-not-exist';
+  // What answered with an error: only the page itself may be missing.
+  const missing: string[] = [];
+  page.on('response', (response) => {
+    if (response.status() >= 400)
+      missing.push(new URL(response.url()).pathname);
+  });
+  // How Chrome logs a response that answered 404: the page's own here.
+  const pageNotFound = /the server responded with a status of 404/;
+
   const korean = async () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+    await expect(page).toHaveTitle('페이지를 찾을 수 없음');
     await expect(
       page.getByRole('heading', { level: 1, name: '없는 페이지입니다' }),
     ).toBeVisible();
@@ -49,26 +60,37 @@ test('an unknown Korean URL shows the 404 in Korean from the first paint', async
     ).toHaveAttribute('href', '/ko');
   };
 
-  // Before hydration: no script of the app runs, only the document's own.
+  // Before hydration: the app's scripts held back, only the document's own
+  // runs. Chrome logs the page's 404 and each script held back, no more.
   await page.route('**/_next/static/**/*.js', (route) => route.abort());
-  const response = await page.goto('/ko/does-not-exist');
-  expect(response?.status()).toBe(404);
+  expect((await page.goto(address))?.status()).toBe(404);
   await korean();
+  const held = consoleErrors.splice(0);
+  expect(held.filter((error) => pageNotFound.test(error))).toHaveLength(1);
+  expect(
+    held.filter(
+      (error) => !pageNotFound.test(error) && !error.includes('ERR_FAILED'),
+    ),
+  ).toEqual([]);
 
-  // After: the same page, and the tab's title in Korean.
+  // After hydration (React has taken the heading): the same page.
   await page.unrouteAll();
-  await page.goto('/ko/does-not-exist');
-  await expect(page).toHaveTitle('페이지를 찾을 수 없음');
+  expect((await page.goto(address))?.status()).toBe(404);
+  await expect
+    .poll(() =>
+      page
+        .getByRole('heading', { level: 1 })
+        .evaluate((heading) =>
+          Object.keys(heading).some((key) => key.startsWith('__react')),
+        ),
+    )
+    .toBe(true);
   await korean();
   await expectNoHorizontalOverflow(page);
-  // The browser logs the 404 document and the scripts held back above.
-  consoleErrors.splice(
-    0,
-    consoleErrors.length,
-    ...consoleErrors.filter(
-      (error) => !error.includes('404') && !error.includes('Failed to load'),
-    ),
-  );
+  expect(missing).toEqual([address, address]);
+  const logged = consoleErrors.splice(0);
+  expect(logged).toHaveLength(1);
+  expect(logged[0]).toMatch(pageNotFound);
 
   await page.getByRole('link', { name: '홈으로 가기' }).click();
   await expect(page).toHaveURL(/\/ko$/);

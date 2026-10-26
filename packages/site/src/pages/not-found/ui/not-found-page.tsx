@@ -9,7 +9,7 @@ import { buttonVariants } from '@photo/ui/components/button';
 import { cn } from '@photo/ui/lib/utils';
 
 import { SiteHeader } from '../../../shared/ui/site-header';
-import { notFoundMetadata } from '../model/content';
+import { notFoundTitles } from '../model/content';
 import { NotFoundTitle } from './not-found-title';
 
 // The one 404 document holds the page in every language; the one <html lang>
@@ -22,18 +22,12 @@ const SHOWN_IN: Record<Locale, string> = {
 
 /** Unknown URLs: point people at the home page instead of a dead end. */
 export function NotFoundPage() {
-  const titles = Object.fromEntries(
-    LOCALES.map((locale) => [
-      locale,
-      translatorFor(locale)(notFoundMetadata.title),
-    ]),
-  ) as Record<Locale, string>;
   return (
     <>
+      <NotFoundTitle titles={notFoundTitles()} />
       {LOCALES.map((locale) => (
         <NotFoundIn key={locale} locale={locale} />
       ))}
-      <NotFoundTitle titles={titles} />
     </>
   );
 }
