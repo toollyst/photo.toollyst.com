@@ -101,6 +101,7 @@ for (const [width, height] of [
   [1280, 760],
   [820, 1180],
   [3440, 1440],
+  [5120, 1440],
 ] as const)
   test(`the wall covers its window at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -213,6 +214,7 @@ for (const [width, height] of [
         };
       };
       const usual = await look(width, 760);
+      expect(usual.frame).toBe(1240);
       const big = await look(width, height);
       expect(big.frame).toBe(1600);
       expect(big.words).toEqual(usual.words);

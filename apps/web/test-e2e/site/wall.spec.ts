@@ -18,22 +18,24 @@ const driftOf = (page: Page) =>
       at: getComputedStyle(row).transform,
     }));
 
-/** Brings the wall into the window and the mouse off it. */
+/**
+ * Brings the wall into the window, the mouse on its last words (anywhere
+ * else on the wall may be a picture: the rows are tilted under it all).
+ */
 async function openWall(page: Page) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await page.locator(WALL).scrollIntoViewIfNeeded();
-  await page.mouse.move(0, 0);
-}
-
-test('the wall drifts on under its last words', async ({ page }) => {
-  await openWall(page);
   const words = await page
     .locator(WALL)
     .getByRole('heading', { level: 2 })
     .boundingBox();
   if (!words) throw new Error('no last words');
   await page.mouse.move(words.x + words.width / 2, words.y + words.height / 2);
+}
+
+test('the wall drifts on under its last words', async ({ page }) => {
+  await openWall(page);
   expect((await driftOf(page)).state).toBe('running');
   const before = (await driftOf(page)).at;
   await expect.poll(async () => (await driftOf(page)).at).not.toBe(before);
@@ -60,6 +62,7 @@ test('a sample’s picture in the keyboard’s focus stops the wall', async ({
   page,
 }) => {
   await openWall(page);
+  expect((await driftOf(page)).state).toBe('running');
   // The wall's first picture follows the last question.
   await page.locator('#questions summary').last().focus();
   await page.keyboard.press('Tab');

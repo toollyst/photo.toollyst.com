@@ -6,13 +6,21 @@ import type { CSSProperties, ReactNode } from 'react';
 import { finalImage, type Sample, samplePath } from '../../../entities/sample';
 
 /**
- * How many rows the wall has; each has every sample, from a different one.
- * Tilted 7°, the rows must span a band of width × sin 7° + height × cos 7°
- * across the section: six rows of a computer's cards (262.5 px tall, 30 px
- * apart, 1755 px) cover a 1048 px screen up to a 5800 px window, and a run
- * of 22 samples (238 px each) covers it along up to a 4300 px one.
+ * The widest window the wall covers: a 5120 px ultrawide. Tilted 7°, the
+ * rows must span a band of width × sin 7° + height × cos 7° across the
+ * section (1664 px for a 1048 px screen there): six rows of a computer's
+ * cards (262.5 px tall, 30 px apart) are 1725 px.
  */
+const WIDEST = 5120;
 const ROWS = 6;
+/** A computer's card and the gap after it, along a row. */
+const PITCH = 210 + 28;
+/**
+ * The cards in a run of a row, the samples over again as needed: a run
+ * must reach past the widest window's corners, tilted, from the rows' start
+ * a fifth of it out (about 1.2 times its width), wherever the drift is.
+ */
+const RUN = Math.ceil((WIDEST * 1.25) / PITCH);
 
 /** The cards' coloured shadows and slight tilts, one after another. */
 const SHADOWS = [
@@ -42,18 +50,19 @@ const WALL_CSS = `
 }
 `;
 
-/** Row `row` of the wall: every sample, starting further along each row. */
-const rowOf = (samples: readonly Sample[], row: number) => {
-  const from = (row * 8) % samples.length;
-  return [...samples.slice(from), ...samples.slice(0, from)];
-};
+/** A run of row `row`: the samples in turn, starting further along each row. */
+const rowOf = (samples: readonly Sample[], row: number) =>
+  Array.from(
+    { length: Math.max(RUN, samples.length) },
+    (_, at) => samples[(row * 8 + at) % samples.length] as Sample,
+  );
 
 /**
  * The page's end (the design canvas, 930): every finished sample on tilted
  * rows that drift over the night, each a way to its replay, with the last
- * words over it (the parent's `children`). Each row is there twice in a run
- * so the drift never shows its end. A reader gets the first row's first
- * run, every sample once; the rest is only for the eye.
+ * words over it (the parent's `children`). Each row's run is there twice so
+ * the drift never shows its end. A reader gets the first row's first run's
+ * first turn, every sample once; the rest is only for the eye.
  */
 export function SampleWall({
   t,
@@ -93,31 +102,35 @@ export function SampleWall({
             }
           >
             {[0, 1].map((copy) =>
-              rowOf(samples, row).map((sample, at) => (
-                <li
-                  key={`${copy}-${sample.id}`}
-                  aria-hidden={row > 0 || copy > 0 || undefined}
-                  style={{ rotate: `${TILT[(at + row) % TILT.length]}deg` }}
-                >
-                  <Link
-                    href={localePath(locale, samplePath(sample))}
-                    tabIndex={row > 0 || copy > 0 ? -1 : undefined}
-                    aria-label={t(sample.title)}
-                    className={cn(
-                      'relative block aspect-4/5 w-37.5 overflow-hidden rounded-pop-md border-3 border-pop-night-text outline-none focus-visible:ring-3 focus-visible:ring-pop-lemon sm:w-45 lg:w-52.5',
-                      SHADOWS[(at + row) % SHADOWS.length],
-                    )}
+              rowOf(samples, row).map((sample, at) => {
+                const eye = row > 0 || copy > 0 || at >= samples.length;
+                return (
+                  <li
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a run's places are fixed, a sample may come twice
+                    key={`${copy}-${at}`}
+                    aria-hidden={eye || undefined}
+                    style={{ rotate: `${TILT[(at + row) % TILT.length]}deg` }}
                   >
-                    <Image
-                      src={finalImage(sample)}
-                      alt=""
-                      fill
-                      unoptimized
-                      className="object-cover"
-                    />
-                  </Link>
-                </li>
-              )),
+                    <Link
+                      href={localePath(locale, samplePath(sample))}
+                      tabIndex={eye ? -1 : undefined}
+                      aria-label={t(sample.title)}
+                      className={cn(
+                        'relative block aspect-4/5 w-37.5 overflow-hidden rounded-pop-md border-3 border-pop-night-text outline-none focus-visible:ring-3 focus-visible:ring-pop-lemon sm:w-45 lg:w-52.5',
+                        SHADOWS[(at + row) % SHADOWS.length],
+                      )}
+                    >
+                      <Image
+                        src={finalImage(sample)}
+                        alt=""
+                        fill
+                        unoptimized
+                        className="object-cover"
+                      />
+                    </Link>
+                  </li>
+                );
+              }),
             )}
           </ul>
         ))}
