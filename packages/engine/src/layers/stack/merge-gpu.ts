@@ -539,6 +539,79 @@ fn medians(x: i32, y: i32) -> vec3f {
 }
 `;
 
+/** The most shots whose median a pixel sorts by a network in its registers (`networkMedian`). */
+const NETWORK = 32;
+
+/**
+ * Batcher's odd–even merge sort of `count` values: the pairs to put in
+ * order, one after another, the lesser first. Made for the power of two
+ * at or past `count`, those past it left out (they hold the most, and
+ * stay where they are).
+ */
+export function sortingNetwork(count: number): [number, number][] {
+  let size = 1;
+  while (size < count) size *= 2;
+  const pairs: [number, number][] = [];
+  for (let p = 1; p < size; p *= 2) {
+    for (let k = p; k >= 1; k = Math.floor(k / 2)) {
+      for (let j = k % p; j <= size - 1 - k; j += 2 * k) {
+        for (let i = 0; i <= Math.min(k - 1, size - j - k - 1); i++) {
+          const a = i + j;
+          const b = i + j + k;
+          if (
+            Math.floor(a / (p * 2)) === Math.floor(b / (p * 2)) &&
+            b < count
+          ) {
+            pairs.push([a, b]);
+          }
+        }
+      }
+    }
+  }
+  return pairs;
+}
+
+/**
+ * The median of each channel of a pixel's `count` shots that cover it,
+ * as `MEDIAN` sorts them, by a sorting network (`sortingNetwork`) of its
+ * colors held in registers, the three channels at once: a shot that does
+ * not cover holds the greatest float, so those that do come first; then
+ * the middle one, or the mean of the middle two, of those.
+ */
+function networkMedian(count: number): string {
+  const shots = Array.from({ length: count }, (_, k) => k);
+  return /* wgsl */ `
+fn pixel(x: i32, y: i32) -> vec4f {
+  var n = 0u;
+${shots
+  .map(
+    (k) => `  let c${k} = pile_load(${k}, x, y);
+  var v${k} = select(vec3f(0x1.fffffep+127f), c${k}.rgb, c${k}.a > 0.5);
+  n += select(0u, 1u, c${k}.a > 0.5);`,
+  )
+  .join('\n')}
+${sortingNetwork(count)
+  .map(
+    ([a, b]) =>
+      `  { let t = min(v${a}, v${b}); v${b} = max(v${a}, v${b}); v${a} = t; }`,
+  )
+  .join('\n')}
+  let middle = n / 2u;
+  let below = select(middle, middle - 1u, n % 2u == 0u && middle > 0u);
+  var lower = v0;
+  var upper = v0;
+${shots
+  .map(
+    (k) => `  lower = select(lower, v${k}, below == ${k}u);
+  upper = select(upper, v${k}, middle == ${k}u);`,
+  )
+  .join('\n')}
+  if (n % 2u == 1u) { return vec4f(upper, 1.0); }
+  return vec4f((lower + upper) / 2.0, 1.0);
+}
+`;
+}
+
 /**
  * Each pixel's median of the shots that cover it (`stackPixels`), read
  * from a pile of `count` shots lined up (`pile_load`).
@@ -550,8 +623,11 @@ function medianOf(count: number): BandKernel {
     inputs: 0,
     output: 4,
     pile: true,
-    code: sorted
-      ? /* wgsl */ `
+    code:
+      count <= NETWORK
+        ? networkMedian(count)
+        : sorted
+          ? /* wgsl */ `
 fn stat(v: ptr<function, array<f32, ${count}>>, n: i32) -> f32 {${MEDIAN}
 }
 fn pixel(x: i32, y: i32) -> vec4f {
@@ -571,7 +647,7 @@ fn pixel(x: i32, y: i32) -> vec4f {
   return vec4f(stat(&r, n), stat(&g, n), stat(&b, n), 1.0);
 }
 `
-      : /* wgsl */ `
+          : /* wgsl */ `
 ${RADIX(count)}
 fn pixel(x: i32, y: i32) -> vec4f {
   return vec4f(medians(x, y), 1.0);
