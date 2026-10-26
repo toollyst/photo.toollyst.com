@@ -15,30 +15,63 @@ import { prop } from '../../src/schema';
 /*
  * What is drawn from values alone is kept on the GPU by those values and
  * the picture's size (`gpu/kept-drawings.ts`): drawn once, laid on again
- * while they stay; never kept when the drawing read something else; let
- * go oldest first under the memory budget, all of it when the device is
- * lost.
+ * while they stay; never kept when the drawing read something else; only
+ * the box it covers kept, handed back whole; let go oldest first under the
+ * memory budget, all of it when the device is lost.
  */
 
 // Pictures without a GPU: a copy is a new object naming what it copies,
-// and the pictures closed are counted.
+// a box cut or laid on a clear picture says where, and the pictures
+// closed are counted. The box a picture covers is what `covers` says
+// (the whole picture when not set), measured when `measured` resolves.
 const gpu = vi.hoisted(() => ({
   closed: [] as unknown[],
   lost: null as (() => void) | null,
+  covers: new Map<unknown, unknown>(),
+  laid: [] as unknown[],
 }));
 vi.mock('../../src/render/gpu/picture', () => ({
   copyOfPicture: (_: GPUDevice, picture: Picture) => ({
     ...picture,
     of: picture,
   }),
+  boxOfPicture: (_: GPUDevice, picture: Picture, box: object) => ({
+    ...box,
+    cut: picture,
+  }),
+  copyInto: (
+    _: GPUDevice,
+    part: Picture,
+    into: Picture,
+    x: number,
+    y: number,
+  ) => gpu.laid.push({ part, into, x, y }),
   closePicture: (_: GPUDevice, picture: Picture) => gpu.closed.push(picture),
   pictureBytes: (picture: Picture) => picture.width * picture.height * 16,
+}));
+vi.mock('../../src/render/gpu/empty', () => ({
+  emptyPicture: (_: GPUDevice, width: number, height: number) => ({
+    width,
+    height,
+    clear: true,
+  }),
+}));
+vi.mock('../../src/render/gpu/bounds', () => ({
+  testedBoxesOf: async (_: GPUDevice, picture: { of: Picture }) => {
+    const box = gpu.covers.has(picture.of)
+      ? gpu.covers.get(picture.of)
+      : { x: 0, y: 0, width: picture.of.width, height: picture.of.height };
+    return { sure: box, maybe: box };
+  },
 }));
 vi.mock('../../src/render/gpu/device', () => ({
   onDeviceLost: (listener: () => void) => {
     gpu.lost = listener;
   },
 }));
+
+/** The box's measurement done (it resolves after the keeping returns). */
+const measured = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const device = {} as GPUDevice;
 const picture = (width: number, height: number) =>
@@ -70,6 +103,8 @@ function counted(reads = false) {
 beforeEach(() => {
   forgetKeptDrawings();
   gpu.closed.length = 0;
+  gpu.laid.length = 0;
+  gpu.covers.clear();
 });
 
 describe('a drawing from values alone', () => {
@@ -93,6 +128,58 @@ describe('a drawing from values alone', () => {
     await draw(3);
     expect(drawn).toEqual([3, 3]);
     expect(keptDrawingBytes()).toBe(0);
+  });
+});
+
+describe('only what a drawing covers', () => {
+  it('is kept once measured, and handed back whole with it in place', async () => {
+    const drawn = picture(100, 50);
+    gpu.covers.set(drawn, { x: 10, y: 20, width: 30, height: 5 });
+    keepDrawing(device, 'a', drawn);
+    // Whole until the box is known.
+    expect(keptDrawingBytes()).toBe(100 * 50 * 16);
+    await measured();
+    expect(keptDrawingBytes()).toBe(30 * 5 * 16);
+    // The whole copy goes once its box is cut.
+    expect(gpu.closed).toHaveLength(1);
+    const back = keptDrawing(device, 'a') as Picture & { clear?: boolean };
+    expect(back).toMatchObject({ width: 100, height: 50, clear: true });
+    expect(gpu.laid).toEqual([
+      expect.objectContaining({ into: back, x: 10, y: 20 }),
+    ]);
+  });
+
+  it('keeps nothing of a drawing that draws nothing, and gives a clear picture', async () => {
+    const drawn = picture(100, 50);
+    gpu.covers.set(drawn, null);
+    keepDrawing(device, 'a', drawn);
+    await measured();
+    expect(keptDrawingBytes()).toBe(0);
+    expect(keptDrawing(device, 'a')).toMatchObject({
+      width: 100,
+      height: 50,
+      clear: true,
+    });
+    expect(gpu.laid).toEqual([]);
+  });
+
+  it('keeps a drawing that covers all of it whole', async () => {
+    keepDrawing(device, 'a', picture(4, 2));
+    await measured();
+    expect(keptDrawingBytes()).toBe(4 * 2 * 16);
+    expect(keptDrawing(device, 'a')).toHaveProperty('of');
+  });
+
+  it('cuts nothing of a drawing kept again or let go before it was measured', async () => {
+    const first = picture(100, 50);
+    gpu.covers.set(first, { x: 0, y: 0, width: 10, height: 10 });
+    keepDrawing(device, 'a', first);
+    keepDrawing(device, 'a', picture(100, 50));
+    keepDrawing(device, 'b', first);
+    forgetKeptDrawings();
+    await measured();
+    expect(keptDrawingBytes()).toBe(0);
+    expect(keptDrawing(device, 'a')).toBeNull();
   });
 });
 
