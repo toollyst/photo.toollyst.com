@@ -14,13 +14,21 @@ const SAMPLE = 'samples/product-ad';
 const cardsOf = (page: Page) =>
   stepsOf(page).getByRole('listitem').getByRole('button');
 
-/** The line the steps cross, from the window's top. */
+/**
+ * The line the steps cross, from the window's top, as the page has it: in
+ * the window with a phone's bars shown (`svh`).
+ */
 const lineOf = (page: Page) =>
   page.evaluate(() => {
     const band = document.querySelector<HTMLElement>('#steps div.sticky');
     const over =
       band && !matchMedia('(min-width: 64rem)').matches ? band.offsetHeight : 0;
-    return over + (innerHeight - over) / 2;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;top:0;height:100svh;width:0';
+    document.body.append(probe);
+    const height = probe.offsetHeight;
+    probe.remove();
+    return over + (height - over) / 2;
   });
 
 /** Puts card `at`'s middle on the line at once, as a scroll would. */

@@ -87,17 +87,29 @@ export function SampleSteps({ sample }: { sample: Sample }) {
   const title = useRef<HTMLHeadingElement>(null);
   const room = useEndRoom({ section, list, band });
 
-  /** Says step `to` to a reader, once. */
+  // What the live region last said, and the frame that says it again.
+  const spoken = useRef('');
+  const again = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(again.current), []);
+  /**
+   * Says step `to` to a reader, once. The same words again (Play from the
+   * first step a second time) are emptied first and said on the next frame:
+   * a live region that does not change says nothing.
+   */
   const say = (to: number) => {
     if (saidAt.current === to) return;
     saidAt.current = to;
-    setSaid(
-      t('Step {n} of {count}: {name}', {
-        n: to + 1,
-        count: steps.length,
-        name: t(steps[to]?.name ?? ''),
-      }),
-    );
+    const words = t('Step {n} of {count}: {name}', {
+      n: to + 1,
+      count: steps.length,
+      name: t(steps[to]?.name ?? ''),
+    });
+    cancelAnimationFrame(again.current);
+    if (words === spoken.current) {
+      setSaid('');
+      again.current = requestAnimationFrame(() => setSaid(words));
+    } else setSaid(words);
+    spoken.current = words;
   };
   /** The steps are at step `to`. */
   const reach = (to: number) => {
@@ -134,8 +146,10 @@ export function SampleSteps({ sample }: { sample: Sample }) {
     go(at + by);
   };
 
-  // Play starts at the first step, and a reader's focus goes to the steps.
+  // Play starts at the first step, and a reader's focus goes to the steps;
+  // each press is said, even at the step already said.
   const played = useEffectEvent(() => {
+    saidAt.current = -1;
     go(0);
     title.current?.focus({ preventScroll: true });
     setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -150,7 +164,8 @@ export function SampleSteps({ sample }: { sample: Sample }) {
     return () => document.removeEventListener('visibilitychange', hidden);
   }, []);
 
-  // Played on quietly, what was said is behind: Play again says step 1.
+  // Played on quietly, what was said is behind: a scroll that rests back on
+  // the step said first says it again.
   const playOn = useEffectEvent(() => {
     saidAt.current = -1;
     go(at + 1, false);

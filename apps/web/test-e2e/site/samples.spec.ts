@@ -182,6 +182,38 @@ test('Play stops when the tab is hidden', async ({ page }) => {
   await expect(tagOf(page)).toHaveText('Step 01 / 10');
 });
 
+test('Play pressed again is said again, at the step already said', async ({
+  page,
+}) => {
+  await page.goto('/samples/coffee-year');
+  await hydrated(page);
+  const play = page.getByRole('link', { name: 'Play the 10 steps' });
+  const live = stepsOf(page).locator('[aria-live="polite"]');
+  await play.click();
+  await expect(live).toHaveText(/^Step 1 of 10: /);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  // A live region that does not change says nothing: it must change.
+  await live.evaluate((region) => {
+    const seen = { changes: 0 };
+    (window as unknown as { seen: typeof seen }).seen = seen;
+    new MutationObserver((records) => {
+      seen.changes += records.length;
+    }).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+  await play.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { seen: { changes: number } }).seen.changes,
+      ),
+    )
+    .toBeGreaterThan(0);
+  await expect(live).toHaveText(/^Step 1 of 10: /);
+});
+
 test.describe('with less motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
