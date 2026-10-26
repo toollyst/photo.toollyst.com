@@ -26,6 +26,10 @@ export type GpuContext = GpuSettings & {
   scale: number;
   /** Tells the user what a slow layer is doing. */
   status: (message: string) => void;
+  /** How far a long layer is (`RenderContext.progress`); nothing is told when left out. */
+  progress?: RenderContext['progress'];
+  /** Throws when the result is no longer wanted (`RenderContext.check`); never when left out. */
+  check?: RenderContext['check'];
   /**
    * The latest result of another photo in the workspace, or null
    * (`RenderContext.photo`). The caller keeps it: a layer only reads it.

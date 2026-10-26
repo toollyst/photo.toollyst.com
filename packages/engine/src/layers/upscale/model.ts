@@ -39,8 +39,8 @@ const RUNS: Record<
 /** Says how far along it is, a quarter at a time (the worker has no translator for numbers). */
 function progressOf(status: RenderContext['status']) {
   let said = -1;
-  return (done: number) => {
-    const quarter = Math.min(3, Math.floor(done * 4));
+  return (done: number, total: number) => {
+    const quarter = Math.min(3, Math.floor((done / Math.max(1, total)) * 4));
     if (quarter === said) return;
     said = quarter;
     if (quarter === 0) status('Upscaling…');
@@ -112,7 +112,7 @@ export async function upscaler(factor: 2 | 4, status: RenderContext['status']) {
         return result.data;
       },
       sink,
-      progressOf(status),
+      { progress: progressOf(status) },
     );
   return { model, draw };
 }

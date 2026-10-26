@@ -491,7 +491,7 @@ async function exactDenoise(props: Props, from: From) {
   await denoiseInto(
     { width, height, data: await levelsOf(device, input) },
     sink,
-    () => {},
+    { status: () => {} },
   );
   const clean = sink.pixels.data;
   const out = floats.slice();

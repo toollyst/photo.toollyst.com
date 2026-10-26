@@ -28,6 +28,7 @@ import type {
   PreviewReport,
   SourceInfo,
   StepJob,
+  StepProgress,
   StepReport,
   SvgPage,
   TraceJob,
@@ -53,6 +54,8 @@ export type RunHandlers = {
   onOutput: (report: OutputReport) => void;
   /** What a slow layer is doing right now, e.g. loading a model. */
   onStatus?: (message: string) => void;
+  /** How far a long layer is (a model's tiles done of all of them). */
+  onProgress?: (progress: StepProgress) => void;
   /** A step's preview is ready, ahead of its full-size result. */
   onPreview?: (report: PreviewReport) => void;
 };
@@ -323,7 +326,8 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
   if (data.type === 'step') {
     run.handlers.onStep(data.report);
   } else if (data.type === 'status') {
-    run.handlers.onStatus?.(data.message);
+    if (data.message !== undefined) run.handlers.onStatus?.(data.message);
+    if (data.progress) run.handlers.onProgress?.(data.progress);
   } else if (data.type === 'preview') {
     run.handlers.onPreview?.(data.report);
   } else if (data.type === 'failed') {
@@ -578,12 +582,13 @@ export const renderEngine = {
    * Renders the steps. Large photos report previews first; then reports
    * arrive per step, then once for the output. `settle` is how long to wait
    * after the previews before the full-size pass, e.g. while a slider moves.
+   * `preview: false` skips the previews: a run only for its file.
    */
   run(
     photoId: string,
     steps: StepJob[],
     handlers: RunHandlers,
-    { settle = 0 }: { settle?: number } = {},
+    { settle = 0, preview = true }: { settle?: number; preview?: boolean } = {},
   ) {
     const revision = (revisions.get(photoId) ?? 0) + 1;
     revisions.set(photoId, revision);
@@ -591,7 +596,7 @@ export const renderEngine = {
     return new Promise<RunResult>((resolve, reject) => {
       runs.set(photoId, { revision, handlers, resolve, reject });
       connect();
-      post({ type: 'run', photoId, revision, steps, settle });
+      post({ type: 'run', photoId, revision, steps, settle, preview });
     });
   },
 

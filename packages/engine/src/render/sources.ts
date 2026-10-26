@@ -11,7 +11,7 @@ import { createCanvas, fitScale, scaledCopy } from './canvas';
 import { thumbnailOf } from './encode';
 import { openedFileBytes } from './files';
 import type { SourceInfo } from './protocol';
-import { type PhotoState, photos, tick } from './state';
+import { type PhotoState, photos, replaceRuns, tick } from './state';
 
 /*
  * Worker only. Each photo's file: decoded when it opens, decoded again when
@@ -100,9 +100,11 @@ export function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
     steps: new Map(),
     reports: new Map(),
     computing: new Map(),
+    previewing: new Map(),
     final: null,
     output: null,
     queue: Promise.resolve(),
+    replaced: new Set(),
     used: tick(),
     dropped: false,
   };
@@ -152,6 +154,7 @@ export function drop(photo: PhotoState) {
   photo.previews.clear();
   photo.final = null;
   photo.wake?.();
+  replaceRuns(photo);
   retire([...bitmaps]);
 }
 

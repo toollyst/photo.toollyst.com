@@ -23,7 +23,7 @@ export const renderDenoise: LayerRenderer<typeof denoise.props> = async (
   const picture = canvasContext.getImageData(0, 0, width, height);
   const clean = await denoisePixels(
     { width, height, data: picture.data },
-    context.status,
+    context,
   );
   const data = picture.data;
   for (let i = 0; i < data.length; i += 4) {

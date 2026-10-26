@@ -45,6 +45,7 @@ import {
   photos,
   type Settings,
   STALE,
+  type Telling,
   tick,
   type Work,
 } from './state';
@@ -97,17 +98,20 @@ export async function computeStep(
   input: ImageBitmap,
   step: StepJob,
   inherited: Settings,
-  status: RenderContext['status'],
+  tell: Telling,
   others: Map<string, ImageBitmap | null>,
   scale: number,
   sources: MaskSources,
   under: ImageBitmap | null = null,
 ) {
+  const { status } = tell;
   const context: RenderContext = {
     ...inherited,
     photo: (id) => (others.has(id) ? (others.get(id) ?? null) : null),
     asset: assetPixels,
     status,
+    progress: tell.progress,
+    check: tell.check,
     scale,
     under,
     layer: sources.clip,
@@ -174,6 +178,8 @@ export async function computeStep(
     };
   } catch (error) {
     if (current !== input) current.close();
+    // Replaced, not failed: nothing to show.
+    if (error === STALE) throw error;
     return {
       bitmap: input,
       settings: inherited,
@@ -234,13 +240,52 @@ export function pixelsAt(
     job = started;
   }
   // Whoever started the computation, this work reports the step.
-  return job.then((node) => {
-    const done = photo.steps.get(step.id);
-    if (work.report && done?.chain === chain && work.live()) {
-      work.report(done.report);
-    }
-    return node;
-  });
+  return job.then(
+    (node) => {
+      const done = photo.steps.get(step.id);
+      if (work.report && done?.chain === chain && work.live()) {
+        work.report(done.report);
+      }
+      return node;
+    },
+    (error) => {
+      // Started by a run that was replaced: it ends without the step, or
+      // after keeping it. This work, still wanted, takes it from there.
+      if (error === STALE && work.live() && !photo.dropped) {
+        return pixelsAt(photo, index, work);
+      }
+      throw error;
+    },
+  );
+}
+
+/**
+ * `work` for computing the step at `index`, `chain`: what it tells goes
+ * out, and it goes on, only while the photo's steps still have it there.
+ * A newer run that changed something above it (a slider over a long
+ * layer) keeps it; one that changed it or what is under it, or removed
+ * it, stops it at its next piece (`RenderContext.check`), however far it
+ * got, rather than at its end.
+ */
+export function stepWork(
+  photo: PhotoState,
+  index: number,
+  chain: string,
+  work: Work,
+): Work {
+  const wanted = () => photo.chains[index] === chain && !photo.dropped;
+  return {
+    ...work,
+    status: (text) => {
+      if (wanted()) work.status(text);
+    },
+    progress: (done, total) => {
+      if (wanted()) work.progress?.(done, total);
+    },
+    check: () => {
+      if (!wanted()) throw STALE;
+    },
+  };
 }
 
 /**
@@ -278,7 +323,11 @@ export async function computeWith(
       input.bitmap,
       step,
       input.settings,
-      work.status,
+      {
+        status: work.status,
+        progress: work.progress ?? (() => {}),
+        check: work.check ?? (() => {}),
+      },
       others,
       scale,
       maskSources(input.bitmap, step, work, scale),
@@ -787,7 +836,7 @@ async function computeAt(
   // wait on this very step.
   const id = [...photos].find(([, each]) => each === photo)?.[0];
   const placed: Work = {
-    ...work,
+    ...stepWork(photo, index, chain, work),
     place: { jobs: photo.jobs, under },
     restoring: id ? new Set([...(work.restoring ?? []), id]) : work.restoring,
   };

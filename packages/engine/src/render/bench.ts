@@ -127,7 +127,7 @@ import type { MaskValues } from './mask';
 import { computeStep } from './pipeline';
 import type { BenchEngine, BenchResult, ParityResult } from './protocol';
 import { withinRegion } from './region';
-import { NO_SETTINGS } from './state';
+import { NO_SETTINGS, SILENT } from './state';
 import { styled } from './style';
 import { exactStyled, over } from './style-exact';
 
@@ -230,7 +230,7 @@ export async function canvasStep(
   const others = new Map([
     [OTHER_PHOTO, otherPhotoOf(input.width, input.height)],
   ]);
-  return computeStep(input, step, NO_SETTINGS, () => {}, others, scale, {
+  return computeStep(input, step, NO_SETTINGS, SILENT, others, scale, {
     clip: async (id) =>
       id === BENCH_LAYER ? benchLayerOf(input.width, input.height) : null,
     asset: assetPixels,

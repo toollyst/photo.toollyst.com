@@ -1019,6 +1019,7 @@ export type {
   SampledJob,
   SourceInfo,
   StepJob,
+  StepProgress,
   StepReport,
   SvgPage,
   TileReport,

@@ -3,7 +3,7 @@ import { encodeOutput } from './export/output';
 import { chainsOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
 import type { StepJob, WorkerMessage } from './protocol';
-import { type Node, type PhotoState, STALE, tick } from './state';
+import { type Node, type PhotoState, STALE, tick, type Work } from './state';
 
 /*
  * Worker only. A run: the photo's steps as the main thread last sent them,
@@ -25,6 +25,26 @@ function settle(photo: PhotoState, ms: number): Promise<void> {
   });
 }
 
+/**
+ * `work` until a newer run replaces this one (or the photo closes): then
+ * STALE right away, so the next run starts without waiting for it. What
+ * it computes goes on as long as the newer run still wants it (a long
+ * step under a slider moved above it) and that run picks it up; else it
+ * stops at its next piece (`stepWork`).
+ */
+export function unlessReplaced<T>(
+  photo: PhotoState,
+  live: () => boolean,
+  work: Promise<T>,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const replaced = () => reject(STALE);
+    if (!live()) replaced();
+    else photo.replaced.add(replaced);
+    work.then(resolve, reject).finally(() => photo.replaced.delete(replaced));
+  });
+}
+
 export async function run(
   photoId: string,
   photo: PhotoState,
@@ -32,6 +52,8 @@ export async function run(
   steps: StepJob[],
   settleMs: number,
   post: (msg: WorkerMessage) => void,
+  /** Whether a large photo is previewed first: for the screen, not for a file. */
+  preview = true,
 ) {
   const live = () => photo.revision === revision && !photo.dropped;
   if (!live()) return;
@@ -69,15 +91,36 @@ export async function run(
   const changed = steps.some(
     (step, index) => photo.steps.get(step.id)?.chain !== chains[index],
   );
-  if (!cached && changed && previewScale(photo) < 1) {
+  // What a step says goes to the run that wants it now: a long step this
+  // run started may carry on for the next one (`stepWork`).
+  const telling: Pick<Work, 'status' | 'progress'> = {
+    status: (text) =>
+      post({
+        type: 'status',
+        photoId,
+        revision: photo.revision,
+        message: text,
+      }),
+    progress: (done, total) =>
+      post({
+        type: 'status',
+        photoId,
+        revision: photo.revision,
+        progress: { done, total },
+      }),
+  };
+  if (!cached && changed && preview && previewScale(photo) < 1) {
     try {
-      await previewAt(photo, steps.length - 1, {
+      await unlessReplaced(
+        photo,
         live,
-        status: (text) =>
-          post({ type: 'status', photoId, revision, message: text }),
-        preview: (report) =>
-          post({ type: 'preview', photoId, revision, report }),
-      });
+        previewAt(photo, steps.length - 1, {
+          live,
+          ...telling,
+          preview: (report) =>
+            post({ type: 'preview', photoId, revision, report }),
+        }),
+      );
     } catch (error) {
       // A preview that fails is skipped; the full-size pass still runs.
       if (error === STALE) return;
@@ -87,15 +130,18 @@ export async function run(
   }
   const node = cached
     ? null
-    : await pixelsAt(photo, steps.length - 1, {
+    : await unlessReplaced(
+        photo,
         live,
-        status: (text) =>
-          post({ type: 'status', photoId, revision, message: text }),
-        report: (report) => post({ type: 'step', photoId, revision, report }),
-      });
+        pixelsAt(photo, steps.length - 1, {
+          live,
+          ...telling,
+          report: (report) => post({ type: 'step', photoId, revision, report }),
+        }),
+      );
   if (!live()) return;
   // Without a preview the steps above were quick; the encoding waits instead.
-  if (node && previewScale(photo) >= 1) {
+  if (node && preview && previewScale(photo) >= 1) {
     await settle(photo, settleMs);
     if (!live()) return;
   }
