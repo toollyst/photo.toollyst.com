@@ -85,6 +85,8 @@ const context = (scale = 1) =>
     photo: () => null,
     asset: async () => null,
     status: () => {},
+    progress: () => {},
+    check: () => {},
     scale,
     under: null,
     layer: async () => null,
