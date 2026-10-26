@@ -28,6 +28,10 @@ import {
  *   PERF_ONLY=layers,chain,slider,export,gallery
  *   PERF_SIZES=24mp,12mp,preview      the layers' and the chain's sizes
  *   PERF_KINDS=exposure,blur          the layers (all by default)
+ *   PERF_MEMORY=32                    GiB of memory the page is told, as
+ *                                     the desktop app tells the machine's
+ *                                     (unset: the browser's, at most 8, so
+ *                                     the engine's budget is the web's)
  *
  * After each size's layers come the heavy settings (`HEAVY_SETTINGS`:
  * extrude's small blocks, sharpen removing a lens or motion blur, a
@@ -62,6 +66,7 @@ type Plan = {
 const RUNS = Number(process.env.PERF_RUNS ?? 3);
 const ONLY = (process.env.PERF_ONLY ?? '').split(',').filter(Boolean);
 const KINDS = (process.env.PERF_KINDS ?? '').split(',').filter(Boolean);
+const MEMORY = Number(process.env.PERF_MEMORY ?? 0);
 
 /**
  * The sizes: a 24 MP photo (6000 × 4000), a 12 MP one, and the 24 MP
@@ -103,6 +108,7 @@ async function keep(page: Page, section: string, value: unknown) {
       browser: `${browser?.browserType().name()} ${browser?.version()}`,
       adapter: await gate(page, 'adapter').catch(String),
       runs: RUNS,
+      memory: MEMORY ? `${MEMORY} GiB` : 'the browser’s',
       budget: '(사용자가 정함)',
     };
   }
@@ -163,6 +169,13 @@ const planOf = (page: Page) => gate<Plan>(page, 'performance-plan');
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(0);
+  if (MEMORY) {
+    await page.addInitScript((gib) => {
+      Object.defineProperty(Navigator.prototype, 'deviceMemory', {
+        get: () => gib,
+      });
+    }, MEMORY);
+  }
   await startWithModels(page);
 });
 
