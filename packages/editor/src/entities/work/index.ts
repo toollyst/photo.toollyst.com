@@ -43,9 +43,11 @@ export {
   useStacksStore,
 } from './model/stacks';
 export {
+  dropAllWorks,
   dropWork,
   loadWorks,
   putWork,
+  readWorksAgain,
   setWorksSetting,
   useWorksStore,
   worksKept,
