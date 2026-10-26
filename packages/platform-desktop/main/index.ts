@@ -36,6 +36,7 @@ export { menuAccelerator, menuAccelerators, windowKey } from './menu-keys';
 
 export function createDiskFiles(root: string): DesktopFiles {
   const base = resolve(root);
+  void clearHalfWritten(base);
   const at = (path: string) => {
     const parts = path.split('/').filter(Boolean);
     if (parts.some((part) => part === '..' || part.includes('\\'))) {
@@ -120,8 +121,34 @@ function inOrder<T>(path: string, run: () => Promise<T>): Promise<T> {
   return next;
 }
 
+const HALF_WRITTEN = /\.[0-9a-f-]{36}\.writing$/;
+
+/** The files beside others this run is writing now. */
+const ours = new Set<string>();
+
 /** A name beside `path` no other write uses. */
-const besides = (path: string) => `${path}.${randomUUID()}.writing`;
+const besides = (path: string) => {
+  const name = `${path}.${randomUUID()}.writing`;
+  ours.add(name);
+  return name;
+};
+
+/**
+ * Removes what earlier runs left half-written in the folder (a crash, a
+ * force quit or power loss mid-write): no one can open those files, and they
+ * count against the disk. This run's own are left alone.
+ */
+async function clearHalfWritten(folder: string) {
+  const entries = await readdir(folder, {
+    recursive: true,
+    withFileTypes: true,
+  }).catch(() => []);
+  for (const entry of entries) {
+    if (!entry.isFile() || !HALF_WRITTEN.test(entry.name)) continue;
+    const path = join(entry.parentPath, entry.name);
+    if (!ours.has(path)) await rm(path, { force: true }).catch(() => undefined);
+  }
+}
 
 /**
  * Writes a whole file, never a half one: beside it first (a name of its
@@ -134,18 +161,21 @@ async function writeWhole(
   mode?: number,
 ) {
   const temporary = besides(path);
-  const handle = await open(temporary, 'w', mode);
   try {
-    await handle.writeFile(data);
-    await handle.sync();
-  } finally {
-    await handle.close();
-  }
-  try {
+    const handle = await open(temporary, 'w', mode);
+    try {
+      await handle.writeFile(data);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
     await rename(temporary, path);
   } catch (error) {
+    // A full disk most often: what was written beside it goes too.
     await rm(temporary, { force: true });
     throw error;
+  } finally {
+    ours.delete(temporary);
   }
 }
 
@@ -153,18 +183,20 @@ async function writeWhole(
 export function writeWholeSync(path: string, text: string, mode = 0o600) {
   mkdirSync(dirname(path), { recursive: true });
   const temporary = besides(path);
-  const fd = openSync(temporary, 'w', mode);
   try {
-    writeSync(fd, text);
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
-  try {
+    const fd = openSync(temporary, 'w', mode);
+    try {
+      writeSync(fd, text);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
     renameSync(temporary, path);
   } catch (error) {
     rmSync(temporary, { force: true });
     throw error;
+  } finally {
+    ours.delete(temporary);
   }
 }
 

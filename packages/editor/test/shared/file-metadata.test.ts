@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  readExif,
   readFileMetadata,
   readIptc,
   readXmp,
@@ -9,8 +10,60 @@ import {
   bytesWithoutPlace,
   fileWithoutPlace,
 } from '../../src/shared/lib/file-place';
+import { createZip, readZip } from '../../src/shared/lib/zip';
 
 const ascii = (text: string) => [...text].map((char) => char.charCodeAt(0));
+
+const CRC = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+const crc32 = (bytes: number[] | Uint8Array) => {
+  let c = 0xffffffff;
+  for (const byte of bytes) c = CRC[(c ^ byte) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+
+const u32 = (value: number) => [
+  value >>> 24,
+  (value >> 16) & 0xff,
+  (value >> 8) & 0xff,
+  value & 0xff,
+];
+
+/** A PNG chunk: its length, type, data and CRC. */
+const pngChunk = (type: string, data: number[] | Uint8Array) => {
+  const body = [...ascii(type), ...data];
+  return [...u32(data.length), ...body, ...u32(crc32(body))];
+};
+
+/** A PNG's chunks, after its signature: type and data. */
+const chunksOf = (png: Uint8Array) => {
+  const view = new DataView(png.buffer, png.byteOffset);
+  const chunks: Uint8Array[] = [];
+  for (let at = 8; at + 12 <= png.length; ) {
+    const length = view.getUint32(at);
+    chunks.push(png.subarray(at + 4, at + 8 + length));
+    at += 12 + length;
+  }
+  return chunks;
+};
+
+const crcOfChunk = (chunk: Uint8Array) => crc32(chunk);
+
+/** The CRCs a PNG's chunks say they have. */
+const crcsOf = (png: Uint8Array) => {
+  const view = new DataView(png.buffer, png.byteOffset);
+  return chunksOf(png).map((chunk) =>
+    view.getUint32(chunk.byteOffset - png.byteOffset + chunk.length),
+  );
+};
 
 /**
  * A TIFF block as a camera writes it: IFD0 (make, model, copyright, the
@@ -233,6 +286,8 @@ describe('a file without where it was taken, for an AI kept from it (RT-172)', (
 <Iptc4xmpExt:LocationCreated><rdf:Bag><rdf:li Iptc4xmpExt:City="Seoul"/></rdf:Bag></Iptc4xmpExt:LocationCreated>
 </rdf:Description></rdf:RDF></x:xmpmeta>`;
     const block = iptc([
+      [26, 'KR-11'],
+      [27, 'Hangang Park'],
       [90, 'Seoul'],
       [101, 'Korea'],
       [120, 'At dusk'],
@@ -265,7 +320,7 @@ describe('a file without where it was taken, for an AI kept from it (RT-172)', (
     );
     expect(readFileMetadata(blanked).gps).toBeUndefined();
     const text = latin(blanked);
-    expect(text).not.toMatch(/Korea|37,30|127,0/);
+    expect(text).not.toMatch(/Korea|37,30|127,0|KR-11|Hangang/);
     // Only the caption's Seoul is left: the city's are blanked.
     expect(text.match(/Seoul/g)).toEqual(['Seoul']);
     expect(text).toContain('dc:rights="Free"');
@@ -329,5 +384,149 @@ describe('a file without where it was taken, for an AI kept from it (RT-172)', (
     expect(text).toContain('+11.1111+022.2222/');
     const plain = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
     expect([...bytesWithoutPlace(plain)]).toEqual([...plain]);
+  });
+
+  it('keeps a PNG’s chunks whole: their CRCs say what is in them after', async () => {
+    const exif = tiff();
+    const xmp = new TextEncoder().encode(
+      '<x:xmpmeta><rdf:Description exif:GPSLatitude="37,30.0N"/></x:xmpmeta>',
+    );
+    const png = new Uint8Array([
+      ...[0x89, ...ascii('PNG\r\n\x1a\n')],
+      ...pngChunk('IHDR', [0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]),
+      ...pngChunk('eXIf', exif),
+      ...pngChunk('iTXt', [
+        ...ascii('XML:com.adobe.xmp\0'),
+        0,
+        0,
+        0,
+        0,
+        ...xmp,
+      ]),
+      ...pngChunk('IEND', []),
+    ]);
+    const blanked = bytesWithoutPlace(png);
+    expect(readFileMetadata(blanked)).toEqual(noPlace);
+    expect(latin(blanked)).not.toContain('37,30');
+    expect(crcsOf(blanked)).toEqual(chunksOf(blanked).map(crcOfChunk));
+    expect(crcsOf(blanked)).not.toEqual(crcsOf(png));
+  });
+
+  it('drops a PNG’s raw profiles and compressed XMP, deflated where nothing can blank them', async () => {
+    const deflated = async (text: string) =>
+      new Uint8Array(
+        await new Response(
+          new Blob([text])
+            .stream()
+            .pipeThrough(new CompressionStream('deflate')),
+        ).arrayBuffer(),
+      );
+    const exif = [...ascii('Exif\0\0'), ...tiff()];
+    const hex = exif.map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const profile = await deflated(
+      `\nexif\n${String(exif.length).padStart(8)}\n${hex}\n`,
+    );
+    const xmp = await deflated(
+      '<x:xmpmeta><rdf:Description exif:GPSLatitude="37,30.0N"/></x:xmpmeta>',
+    );
+    const ihdr = pngChunk('IHDR', [0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
+    const comment = pngChunk('tEXt', ascii('Comment\0At dusk'));
+    const pixels = pngChunk('IDAT', [1, 2, 3]);
+    const end = pngChunk('IEND', []);
+    const png = new Uint8Array([
+      ...[0x89, ...ascii('PNG\r\n\x1a\n')],
+      ...ihdr,
+      ...pngChunk('zTXt', [...ascii('Raw profile type exif\0'), 0, ...profile]),
+      ...pngChunk('iTXt', [
+        ...ascii('XML:com.adobe.xmp\0'),
+        1,
+        0,
+        0,
+        0,
+        ...xmp,
+      ]),
+      ...pngChunk('tEXt', ascii(`Raw profile type xmp\0\nxmp\n4\n${hex}`)),
+      ...comment,
+      ...pixels,
+      ...end,
+    ]);
+    const blanked = bytesWithoutPlace(png);
+    // What is left is the PNG without them, every other chunk as it was.
+    expect([...blanked]).toEqual([
+      ...[0x89, ...ascii('PNG\r\n\x1a\n')],
+      ...ihdr,
+      ...comment,
+      ...pixels,
+      ...end,
+    ]);
+    expect(crcsOf(blanked)).toEqual(chunksOf(blanked).map(crcOfChunk));
+  });
+
+  it('blanks a PSD’s EXIF, IPTC and XMP resources', () => {
+    const resource = (id: number, data: number[] | Uint8Array) => [
+      ...ascii('8BIM'),
+      id >> 8,
+      id & 0xff,
+      0,
+      0,
+      ...[0, 0, data.length >> 8, data.length & 0xff],
+      ...data,
+      ...(data.length % 2 ? [0] : []),
+    ];
+    const resources = [
+      ...resource(
+        0x0404,
+        iptc([
+          [26, 'KR-26'],
+          [27, 'Haeundae Beach'],
+          [90, 'Seoul'],
+          [120, 'At dusk'],
+        ]),
+      ),
+      ...resource(0x0422, tiff(false)),
+      ...resource(
+        0x0424,
+        new TextEncoder().encode(
+          '<x:xmpmeta><rdf:Description photoshop:City="Busan"/></x:xmpmeta>',
+        ),
+      ),
+    ];
+    const psd = new Uint8Array([
+      ...ascii('8BPS'),
+      ...[0, 1, 0, 0, 0, 0, 0, 0, 0, 3],
+      ...[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0, 3],
+      ...[0, 0, 0, 0],
+      ...[0, 0, resources.length >> 8, resources.length & 0xff],
+      ...resources,
+      ...[0, 0, 0, 0, 0, 0],
+    ]);
+    const blanked = bytesWithoutPlace(psd);
+    expect(blanked.length).toBe(psd.length);
+    const exifAt = latin(psd).indexOf('MM\0*');
+    expect(readExif(psd.subarray(exifAt)).gps).toBeDefined();
+    expect(readExif(blanked.subarray(exifAt))).toEqual(noPlace);
+    const text = latin(blanked);
+    expect(text).not.toMatch(/Seoul|Busan|KR-26|Haeundae/);
+    expect(text).toContain('At dusk');
+  });
+
+  it('blanks every file in a ZIP, and the ZIP still reads', async () => {
+    const jpegFile = new Blob([jpeg() as Uint8Array<ArrayBuffer>]);
+    const tiffFile = new Blob([tiff() as Uint8Array<ArrayBuffer>]);
+    const zip = await createZip([
+      { name: 'a.jpg', blob: jpegFile },
+      { name: 'pages/b.tif', blob: tiffFile },
+    ]);
+    const out = await fileWithoutPlace(
+      new Blob([zip], { type: 'application/zip' }),
+    );
+    expect(out.type).toBe('application/zip');
+    const files = await readZip(out);
+    expect([...files.keys()]).toEqual(['a.jpg', 'pages/b.tif']);
+    for (const file of files.values()) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      expect(readFileMetadata(bytes).gps).toBeUndefined();
+      expect(readFileMetadata(bytes).camera).toBe('FUJIFILM X-T5');
+    }
   });
 });
