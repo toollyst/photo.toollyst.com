@@ -28,10 +28,9 @@ export function edgesOf(
     for (let x = 0; x < width; x++) {
       const left = Math.max(0, x - 1);
       const right = Math.min(width - 1, x + 1);
-      const v = Math.hypot(
-        gray[row + right] - gray[row + left],
-        gray[down + x] - gray[up + x],
-      );
+      const dx = gray[row + right] - gray[row + left];
+      const dy = gray[down + x] - gray[up + x];
+      const v = Math.sqrt(dx * dx + dy * dy);
       out[row + x] = v;
       sum += v;
     }
@@ -156,9 +155,18 @@ function refine(template: Template, moving: Layer, start: Warp): Warp {
   const { width, height, data } = moving;
   const translationOnly = params === 2;
   const count = xs.length;
+  const right = width - 1;
+  const bottom = height - 1;
   let warp = start;
   for (let iteration = 0; iteration < 30; iteration++) {
-    const g = new Array<number>(params).fill(0);
+    // The six sums of steepest descent times error, each added in the
+    // points' order (a translation's two the first two).
+    let g0 = 0;
+    let g1 = 0;
+    let g2 = 0;
+    let g3 = 0;
+    let g4 = 0;
+    let g5 = 0;
     const [w0, w1, w2, w3, w4, w5] = warp;
     for (let k = 0; k < count; k++) {
       const x = xs[k];
@@ -166,25 +174,32 @@ function refine(template: Template, moving: Layer, start: Warp): Warp {
       // Where the warp takes it, sampled between pixels (none past the edge).
       const mx = w0 * x + w2 * y + w4;
       const my = w1 * x + w3 * y + w5;
-      if (mx < 0 || my < 0 || mx > width - 1 || my > height - 1) continue;
-      const x0 = Math.floor(mx);
-      const y0 = Math.floor(my);
-      const x1 = Math.min(width - 1, x0 + 1);
-      const y1 = Math.min(height - 1, y0 + 1);
+      if (mx < 0 || my < 0 || mx > right || my > bottom) continue;
+      // Whole parts (`| 0` floors what is not below 0).
+      const x0 = mx | 0;
+      const y0 = my | 0;
+      const x1 = x0 < right ? x0 + 1 : right;
+      const row0 = y0 * width;
+      const row1 = (y0 < bottom ? y0 + 1 : bottom) * width;
       const tx = mx - x0;
       const ty = my - y0;
-      const top =
-        data[y0 * width + x0] +
-        (data[y0 * width + x1] - data[y0 * width + x0]) * tx;
-      const bottom =
-        data[y1 * width + x0] +
-        (data[y1 * width + x1] - data[y1 * width + x0]) * tx;
-      const value = top + (bottom - top) * ty;
+      const a = data[row0 + x0];
+      const c = data[row1 + x0];
+      const upper = a + (data[row0 + x1] - a) * tx;
+      const lower = c + (data[row1 + x1] - c) * tx;
+      const value = upper + (lower - upper) * ty;
       if (Number.isNaN(value)) continue;
       const error = value - values[k];
       const at = k * params;
-      for (let i = 0; i < params; i++) g[i] += descents[at + i] * error;
+      g0 += descents[at] * error;
+      g1 += descents[at + 1] * error;
+      if (translationOnly) continue;
+      g2 += descents[at + 2] * error;
+      g3 += descents[at + 3] * error;
+      g4 += descents[at + 4] * error;
+      g5 += descents[at + 5] * error;
     }
+    const g = translationOnly ? [g0, g1] : [g0, g1, g2, g3, g4, g5];
     const delta = solve(hessian, g);
     if (!delta) break;
     const d: Warp = translationOnly

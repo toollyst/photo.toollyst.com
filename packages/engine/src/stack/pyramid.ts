@@ -37,6 +37,10 @@ export function reduceRows(
   // The rows read: two each way of every other one.
   const r0 = Math.min(height - 1, Math.max(0, from * 2 - 2));
   const r1 = Math.min(height - 1, Math.max(0, (to - 1) * 2 + 2));
+  if (channels === 1) {
+    reduceGray(data, top, width, height, from, to, r0, r1, out);
+    return;
+  }
   // Across: blur each row, keep even columns.
   const across = new Float32Array(w2 * (r1 - r0 + 1) * channels);
   for (let y = r0; y <= r1; y++) {
@@ -64,6 +68,62 @@ export function reduceRows(
         }
         out[((y2 - from) * w2 + x2) * channels + c] = sum;
       }
+    }
+  }
+}
+
+const [K0, K1, K2, K3, K4] = KERNEL;
+
+/**
+ * `reduceRows` of one value a pixel, rows `r0`–`r1` read: the same sums
+ * in the same order, a pixel's five taps written out (the alignment's
+ * pyramids, many photos at once).
+ */
+function reduceGray(
+  data: Float32Array,
+  top: number,
+  width: number,
+  height: number,
+  from: number,
+  to: number,
+  r0: number,
+  r1: number,
+  out: Float32Array,
+) {
+  const w2 = halfOf(width);
+  const last = width - 1;
+  const across = new Float32Array(w2 * (r1 - r0 + 1));
+  for (let y = r0; y <= r1; y++) {
+    const row = (y - top) * width;
+    const at = (y - r0) * w2;
+    for (let x2 = 0; x2 < w2; x2++) {
+      const x = x2 * 2;
+      let sum = 0;
+      sum += data[row + Math.max(0, x - 2)] * K0;
+      sum += data[row + Math.max(0, x - 1)] * K1;
+      sum += data[row + Math.min(last, x)] * K2;
+      sum += data[row + Math.min(last, x + 1)] * K3;
+      sum += data[row + Math.min(last, x + 2)] * K4;
+      across[at + x2] = sum;
+    }
+  }
+  const bottom = height - 1;
+  for (let y2 = from; y2 < to; y2++) {
+    const y = y2 * 2;
+    const a = (Math.max(0, y - 2) - r0) * w2;
+    const b = (Math.max(0, y - 1) - r0) * w2;
+    const c = (Math.min(bottom, y) - r0) * w2;
+    const d = (Math.min(bottom, y + 1) - r0) * w2;
+    const e = (Math.min(bottom, y + 2) - r0) * w2;
+    const at = (y2 - from) * w2;
+    for (let x2 = 0; x2 < w2; x2++) {
+      let sum = 0;
+      sum += across[a + x2] * K0;
+      sum += across[b + x2] * K1;
+      sum += across[c + x2] * K2;
+      sum += across[d + x2] * K3;
+      sum += across[e + x2] * K4;
+      out[at + x2] = sum;
     }
   }
 }
