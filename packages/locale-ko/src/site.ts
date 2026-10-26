@@ -48,6 +48,13 @@ export const site: Messages = {
   // Shared
   Home: '홈',
 
+  // The 404 page (pages/not-found)
+  'Page not found': '페이지를 찾을 수 없음',
+  'This page doesn’t exist': '없는 페이지입니다',
+  'The link may be old. Toollyst Photo is a free photo editor app for Mac and Windows.':
+    '링크가 오래되었을 수 있습니다. Toollyst Photo는 Mac·Windows용 무료 사진 편집 앱입니다.',
+  'Go to the home page': '홈으로 가기',
+
   // Words the editor says too, the same way: the app drawn on the home
   // (pages/home/ui/ways), before and after, the samples' layer names.
   Layers: '레이어',

@@ -48,11 +48,14 @@ export const rootViewport: Viewport = {
 export function RootDocument({
   locale,
   Providers,
+  script,
   children,
 }: Readonly<{
   locale: Locale;
   /** The client providers, with this language's texts. */
   Providers: ComponentType<{ children: ReactNode }>;
+  /** The page's own script, run in <head> before the first paint. */
+  script?: string;
   children: ReactNode;
 }>) {
   return (
@@ -70,6 +73,12 @@ export function RootDocument({
           <script
             // biome-ignore lint/security/noDangerouslySetInnerHtml: our own constant, run before the first paint.
             dangerouslySetInnerHTML={{ __html: studioBootScript }}
+          />
+        )}
+        {script && (
+          <script
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: the page's own constant, run before the first paint.
+            dangerouslySetInnerHTML={{ __html: script }}
           />
         )}
       </head>

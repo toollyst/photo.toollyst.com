@@ -225,6 +225,7 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
   - `packages/test-locale`(여러 패키지를 읽는 시험이라 그 패키지들을 모두 의존으로 적음: docs/repo-structure.md §3)이 지킵니다: 코드의 `t('…')`·`translate('…')`·`msg('…')` 글자마다 한국어가 있는지, 템플릿 문자열로 만든 키가 없는지(`'Add {name}'`과 `{ name }`으로 씀), `{자리}`가 같은지, 한 글을 파일마다 다르게 옮기지 않았는지, 엔진의 모든 레이어·속성·옵션과 레이어의 이름·요약·Add 메뉴·글자 모양에 한국어가 있는지, 사이트(와 내놓는 배포판)가 말하는 글이 모두 사이트의 세트에 있고 사이트의 세트에 사이트가 말하지 않는 글이 없는지(`site.test.ts`; 그 크기는 사이트 E2E `site/bundle.spec.ts`가 봄). **화면 글이나 레이어를 추가하면 한국어도 같이 넣어야 `pnpm test`가 통과합니다.**
   - 한국어는 번역투가 아니라 제품의 말로 씁니다. 라벨·버튼은 명사형("레이어 추가"), 문장은 합니다체("~하세요"). 한글은 라틴 글자 두 개 폭이므로 한 줄 라벨은 영어보다 넓지 않게 짧게 씁니다. 상품 이름, 파일 형식, 단위는 영어 그대로입니다.
 - **검색**: 페이지마다 `canonical`은 자기 언어 주소, `hreflang`은 `en`·`ko`·`x-default`(영어)이고(`pageMetadata`의 `locale`), `sitemap.xml`은 두 언어를 모두 싣고, `/ko/llms.txt`가 있습니다. 페이지 끝의 언어 링크(`LocaleLinks`)와 설정 General의 Language가 같은 페이지의 다른 언어로 갑니다.
+- **404**: 정적 export의 404는 모든 주소에 문서 하나(`app/global-not-found.tsx`)이고 호스트가 주소로 다른 파일을 고를 수 없으므로(vercel.json의 redirect·rewrite는 404로 답하지 못함), 그 문서가 모든 언어의 페이지를 담고 `<head>`의 스크립트(`notFoundLocaleScript`)가 첫 페인트 전에 주소로 `<html lang>`을 정해 그 언어만 보입니다(`/ko/…`는 한국어, 링크도 `/ko`; 탭 제목은 hydration 뒤). 한국어는 서버에서만 쓰므로 404의 JS에는 실리지 않습니다(RT-69).
 - **아직 영어로 남는 것**: Undo 툴팁의 편집 이름(`doc`의 `label`), 렌더 워커가 숫자를 넣어 만드는 안내문(용량 맞춤, 너무 큰 이미지, LUT 파일 오류), 사진에 들어가는 기본값("Your text"), desktop 앱(AI 화면 포함).
 - 새 언어는 `LOCALES`에 코드, `packages/locale-<코드>`, 배포판의 등록 모듈, `app/<코드>` 라우트입니다.
 

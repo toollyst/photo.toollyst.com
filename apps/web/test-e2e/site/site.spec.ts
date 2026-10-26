@@ -17,6 +17,9 @@ test('an unknown URL shows a branded 404 that leads back home', async ({
     page.getByRole('heading', { level: 1, name: 'This page doesn’t exist' }),
   ).toBeVisible();
   await expect(page).toHaveTitle(/Page not found/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  // The same document holds the Korean page, hidden (RT-69).
+  await expect(page.getByText('없는 페이지입니다')).toBeHidden();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
     'content',
     /noindex/,
@@ -25,6 +28,51 @@ test('an unknown URL shows a branded 404 that leads back home', async ({
 
   await page.getByRole('link', { name: 'Go to the home page' }).click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test('an unknown Korean URL shows the 404 in Korean from the first paint', async ({
+  page,
+  consoleErrors,
+}) => {
+  const korean = async () => {
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+    await expect(
+      page.getByRole('heading', { level: 1, name: '없는 페이지입니다' }),
+    ).toBeVisible();
+    await expect(page.getByText('This page doesn’t exist')).toBeHidden();
+    // The bar is Korean too, and leads to the Korean pages.
+    await expect(
+      page.getByRole('link', { name: 'Toollyst Photo' }),
+    ).toHaveAttribute('href', '/ko');
+    await expect(
+      page.getByRole('link', { name: '홈으로 가기' }),
+    ).toHaveAttribute('href', '/ko');
+  };
+
+  // Before hydration: no script of the app runs, only the document's own.
+  await page.route('**/_next/static/**/*.js', (route) => route.abort());
+  const response = await page.goto('/ko/does-not-exist');
+  expect(response?.status()).toBe(404);
+  await korean();
+
+  // After: the same page, and the tab's title in Korean.
+  await page.unrouteAll();
+  await page.goto('/ko/does-not-exist');
+  await expect(page).toHaveTitle('페이지를 찾을 수 없음');
+  await korean();
+  await expectNoHorizontalOverflow(page);
+  // The browser logs the 404 document and the scripts held back above.
+  consoleErrors.splice(
+    0,
+    consoleErrors.length,
+    ...consoleErrors.filter(
+      (error) => !error.includes('404') && !error.includes('Failed to load'),
+    ),
+  );
+
+  await page.getByRole('link', { name: '홈으로 가기' }).click();
+  await expect(page).toHaveURL(/\/ko$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
 });
 
 test('every page carries the brand icons and the web manifest', async ({
