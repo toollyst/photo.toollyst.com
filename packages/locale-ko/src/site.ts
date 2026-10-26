@@ -1,9 +1,10 @@
 import type { Messages } from './messages';
 
 // packages/site: the pages' chrome. Their writing is in the site, beside the English.
+// The shipped /ko pages register this set alone (site-pages.ts), so it holds
+// every text the site says, the editor's words among them, and no other.
 export const site: Messages = {
   // Home (pages/home)
-  'Send feedback': '피드백 보내기',
   Questions: '자주 묻는 질문',
 
   // The home (pages/home): the Mac app
@@ -18,7 +19,6 @@ export const site: Messages = {
   'Suggest changes': '변경 제안',
   Discard: '버리기',
   'Keep all': '모두 남기기',
-  'What it does': '하는 일',
   'Retouch and grade': '리터치와 색 보정',
   'Healing, clone and remove. Curves, colour grading, profiles and LUTs. Faces reshaped and skin smoothed.':
     '복구, 복제, 지우기. 곡선, 컬러 그레이딩, 프로필, LUT. 얼굴 다듬기와 피부 보정.',
@@ -28,17 +28,13 @@ export const site: Messages = {
   'Remove the background, select the sky or a person, upscale ×4 and clean up noise, without uploading.':
     '배경 지우기, 하늘·사람 선택, 4배 업스케일, 노이즈 제거를 업로드 없이 합니다.',
   'Opens what you have': '가진 파일 그대로',
-  Opens: '여는 파일',
   'Merge photos': '사진 합치기',
   'HDR, panoramas, focus stacks, and people walked out of a scene.':
     'HDR, 파노라마, 초점 쌓기, 지나가는 사람 지우기.',
   'Library, export and print': '라이브러리, 내보내기, 인쇄',
   'Stars, flags and collections, synced settings, export presets and print layouts.':
     '별점, 깃발, 모음, 설정 동기화, 내보내기 프리셋, 인쇄 레이아웃.',
-  'Look only': '보기만',
-  'Make changes': '바로 변경',
   'Before you download': '다운로드 전에',
-  You: '나',
   'Watch every step': '모든 단계 보기',
   '{title}, before': '{title}, 전',
   '{title}, after': '{title}, 후',
@@ -51,11 +47,28 @@ export const site: Messages = {
 
   // Shared
   Home: '홈',
-  Tools: '도구',
+
+  // Words the editor says too, the same way: the app drawn on the home
+  // (pages/home/ui/ways), before and after, the samples' layer names.
+  Layers: '레이어',
+  Background: '배경',
+  'All settings': '모든 설정',
+  Size: '크기',
+  'Letter spacing': '자간',
+  Opacity: '불투명도',
+  Blend: '블렌드',
+  Normal: '표준',
+  Mask: '마스크',
+  None: '없음',
+  Photos: '사진',
+  Before: '이전',
+  After: '이후',
+  Square: '정사각형',
+  Glow: '빛',
+  Title: '제목',
 
   // The Mac app (pages/home)
   'Download for Mac': 'Mac용 다운로드',
-  'Mac app': 'Mac 앱',
   'In the app, choose Start with AI on Home, or open Settings › AI.':
     '앱의 홈에서 Start with AI를 누르거나 설정 › AI를 여세요.',
   'Is there a Windows version?': 'Windows 버전도 있나요?',
@@ -70,19 +83,14 @@ export const site: Messages = {
 
   // Samples to replay (entities/sample, widgets/sample-replay, pages/sample)
   Samples: '샘플',
-  Watch: '보기',
   '“{request}”': '“{request}”',
   '{steps} steps': '{steps}단계',
   '{steps} steps · 1 check': '{steps}단계 · 확인 1번',
   '{steps} steps · {checks} checks': '{steps}단계 · 확인 {checks}번',
   Replay: '다시 보기',
-  'Replay controls': '다시 보기 조작',
   'Step {n}: {name}': '{n}단계: {name}',
   'Step {n} of {count}': '{count}단계 중 {n}단계',
-  'The request: {request}': '요청: {request}',
   Pause: '일시 정지',
-  Play: '재생',
-  'Where you are': '현재 위치',
   'More samples': '다른 샘플',
   'Check again': '다시 확인',
   'The name': '이름',
@@ -164,8 +172,6 @@ export const site: Messages = {
     '“{request}” 요청에 AI가 거친 모든 단계',
   'Skin, sky, colour and the people who walked into the shot. The AI uses the models on your computer, checks what it did and fixes what it missed.':
     '피부, 하늘, 색, 그리고 사진에 끼어든 사람까지. AI가 내 컴퓨터의 모델로 고치고, 한 일을 확인해 놓친 것을 바로잡습니다.',
-  'The app is almost ready for Mac and Windows. Every sample on this page was made in it, step by step. Wait for it.':
-    'Mac·Windows 앱이 거의 준비됐습니다. 이 페이지의 샘플은 모두 그 앱에서 한 단계씩 만들었습니다. 조금만 기다려 주세요.',
   AI: 'AI',
   'Previous samples': '이전 샘플',
   'Next samples': '다음 샘플',

@@ -59,7 +59,7 @@ test('English pages carry no Korean texts', async ({ page, request }) => {
     const texts = await Promise.all(
       sources.map(async (src) => (await request.get(src)).text()),
     );
-    return texts.some((text) => text.includes('아직 아무것도 없습니다'));
+    return texts.some((text) => text.includes('말로 시키세요.'));
   };
   expect(await holdsTheSet(await scriptsOf('/'))).toBe(false);
   expect(await holdsTheSet(await scriptsOf('/ko'))).toBe(true);

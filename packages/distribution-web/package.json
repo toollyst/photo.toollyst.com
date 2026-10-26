@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./ko": "./src/locales/ko.ts",
+    "./studio-ko": "./src/locales/studio-ko.ts",
     "./workspace": "./src/workspace.tsx",
     "./studio-workspace": "./src/studio-workspace.tsx"
   },

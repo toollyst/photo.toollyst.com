@@ -46,3 +46,40 @@ test('the site’s pages carry no layer of the engine', async ({
   }
   expect(carried).toEqual([]);
 });
+
+// The Korean pages register the site's Korean alone (RT-162: the whole set,
+// the editor's and the engine's texts, about 390 KB, rode on every /ko page;
+// the site's own is about 120 KB). The same page in Korean may carry only
+// that much more script than in English.
+const KOREAN_BUDGET = 160 * 1024;
+
+test('the Korean pages carry the site’s Korean only', async ({
+  page,
+  request,
+}) => {
+  const scriptsOf = async (path: string) => {
+    const scripts = new Set<string>();
+    const listen = (asked: { resourceType(): string; url(): string }) => {
+      if (asked.resourceType() === 'script') scripts.add(asked.url());
+    };
+    page.on('request', listen);
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    page.off('request', listen);
+    return Promise.all(
+      [...scripts].map(async (url) => (await request.get(url)).text()),
+    );
+  };
+  const bytes = (codes: string[]) =>
+    codes.reduce((sum, code) => sum + Buffer.byteLength(code), 0);
+
+  for (const path of ['/', '/samples/dusk-house']) {
+    const english = await scriptsOf(path);
+    const korean = await scriptsOf(path === '/' ? '/ko' : `/ko${path}`);
+    // The studio's words (Recent's "Nothing here yet") are not the site's.
+    expect(korean.some((code) => code.includes('아직 아무것도 없습니다'))).toBe(
+      false,
+    );
+    expect(bytes(korean) - bytes(english)).toBeLessThan(KOREAN_BUDGET);
+  }
+});

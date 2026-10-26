@@ -3,6 +3,7 @@ import type { Messages } from './messages';
 // packages/editor-beginner: the Beginner editor.
 export const editorBeginner: Messages = {
   // widgets/dock
+  Tools: '도구',
   Select: '선택',
   'Hand tool': '손 도구',
   Add: '추가',

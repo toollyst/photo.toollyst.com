@@ -2,9 +2,10 @@
   "name": "@photo/locale-ko",
   "private": true,
   "type": "module",
-  "description": "Korean: every text of the editor, its panels, the tool catalog and the site's chrome, by its English. Plain data; the web distribution registers it on the /ko pages only.",
+  "description": "Korean: every text of the editor, its panels, the tool catalog and the site's chrome, by its English. Plain data; the web distribution registers it on the /ko pages only: the site's texts alone where the site ships (./site), the whole set in the studio of test builds.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./site": "./src/site-pages.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

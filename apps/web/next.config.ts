@@ -40,13 +40,16 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_E2E: process.env.NEXT_PUBLIC_E2E === 'true' ? 'true' : 'false',
   },
   // Test builds: the studio around every page, imported (not lazy, which
-  // would show Home only after the first paint). Other builds never see it.
+  // would show Home only after the first paint), and the Korean of all it
+  // says, where the site's /ko pages register the site's texts only. Other
+  // builds never see either.
   ...(process.env.NEXT_PUBLIC_E2E === 'true'
     ? {
         turbopack: {
           resolveAlias: {
             '@photo/distribution-web/workspace':
               '@photo/distribution-web/studio-workspace',
+            '@photo/distribution-web/ko': '@photo/distribution-web/studio-ko',
           },
         },
       }
