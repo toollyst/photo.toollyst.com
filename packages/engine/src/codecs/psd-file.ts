@@ -77,7 +77,7 @@ export type PsdOptions = {
 };
 
 /** Photoshop's limits: a PSD's side, a PSB's. */
-const PSD_SIDE = 30000;
+export const PSD_SIDE = 30000;
 const PSB_SIDE = 300000;
 
 /** A picture's samples at the file's depth: bytes dithered at 8, else floats (cut at 16). */

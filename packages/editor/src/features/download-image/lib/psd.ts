@@ -23,6 +23,7 @@ import {
   type InflateAtMost,
   outputBitsOf,
   PSD,
+  PSD_SIDE,
   type PsdChannel,
   readFloatTiff,
   renderEngine,
@@ -311,22 +312,26 @@ export async function psdFile(
     alphas.push(alpha);
   }
   const eightBit = withPsdChannels(
-    library.writePsdUint8Array({
-      ...size,
-      // The light its effects using the document's share.
-      imageResources: {
-        globalAngle: globalLightOf(photo).angle,
-        globalAltitude: globalLightOf(photo).altitude,
+    library.writePsdUint8Array(
+      {
+        ...size,
+        // The light its effects using the document's share.
+        imageResources: {
+          globalAngle: globalLightOf(photo).angle,
+          globalAltitude: globalLightOf(photo).altitude,
+        },
+        children,
+        ...(linkedFiles.length ? { linkedFiles } : {}),
+        imageData: composite
+          ? await pixelsOf(composite.blob, size, {
+              x: composite.x,
+              y: composite.y,
+            })
+          : new ImageData(size.width, size.height),
       },
-      children,
-      ...(linkedFiles.length ? { linkedFiles } : {}),
-      imageData: composite
-        ? await pixelsOf(composite.blob, size, {
-            x: composite.x,
-            y: composite.y,
-          })
-        : new ImageData(size.width, size.height),
-    }),
+      // Past 30,000 px a side, the large document format (up to 300,000).
+      { psb: Math.max(size.width, size.height) > PSD_SIDE },
+    ),
     channels,
   );
   // A deep file is a Blob of its parts: past 2 GB, more than one buffer holds.

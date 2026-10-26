@@ -18,7 +18,11 @@ export type AgPsd = {
       skipCompositeImageData?: boolean;
     },
   ): PsdFile;
-  writePsdUint8Array(psd: PsdFile): Uint8Array;
+  writePsdUint8Array(
+    psd: PsdFile,
+    /** `psb`: the large document format, which a side past 30,000 px needs. */
+    options?: { psb?: boolean },
+  ): Uint8Array;
 };
 
 let library: Promise<AgPsd> | null = null;
