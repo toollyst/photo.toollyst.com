@@ -3,6 +3,7 @@ import type { Artboard, Size } from '@photo/engine';
 import {
   artboardsOf,
   type CanvasSize,
+  canvasSize,
   editArtboard,
   resizeCanvas,
 } from './artboards';
@@ -16,7 +17,9 @@ import { turnedBounds, unionOf } from './transform';
  * Reveal All (the canvas grows to hold every layer that reaches past it)
  * and Illustrator's Artboards › Fit to Artwork Bounds and Fit to Selected
  * Art (a page round what is drawn on it). Both read where the visible
- * layers draw (`placedItems`), in pixels of the canvas.
+ * layers draw (`placedItems`), in pixels of the canvas: the one the
+ * document says they draw on (`canvasSize`), not the picture as last
+ * drawn, which lags an edit that just changed the canvas (a page added).
  */
 
 export type Bounds = {
@@ -63,9 +66,10 @@ export function drawnBounds(
  */
 export function revealAll(
   photo: PhotoDocument,
-  frame: Size,
+  drawnFrame: Size,
   color = 'transparent',
 ): Edit<CanvasSize> | null {
+  const frame = canvasSize(photo, drawnFrame);
   const drawn = drawnBounds(photo, frame);
   if (!drawn) return null;
   const left = Math.max(0, -drawn.left);
@@ -126,10 +130,11 @@ export function revealAll(
  */
 export function fitArtboard(
   photo: PhotoDocument,
-  frame: Size,
+  drawnFrame: Size,
   which: string | number,
   ids?: readonly string[],
 ): Edit<Artboard> | null {
+  const frame = canvasSize(photo, drawnFrame);
   const boards = artboardsOf(photo)?.boards ?? [];
   const board =
     typeof which === 'number'

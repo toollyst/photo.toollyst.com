@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addArtboard,
   artboardsOf,
   canvasSize,
   fitArtboard,
@@ -110,5 +111,27 @@ describe('fitArtboard', () => {
     });
     expect(fitArtboard(left, PHOTO, 'Left')).toBeNull();
     expect(fitArtboard(paged, PHOTO, 'Nowhere')).toBeNull();
+  });
+
+  it('measures on the canvas the document says, not the picture last drawn', () => {
+    // A 300 px canvas, a square on its right two thirds; a page added
+    // beside it doubles the canvas. Fit at once, before the picture of the
+    // wider canvas is drawn: the frame given is the 300 px one.
+    const drawn = { width: 300, height: 100 };
+    const { photo, id } = layered(EMPTY, 'layer:shape', {
+      values: {
+        shape: 'rect',
+        placement: { x: 1 / 3, y: 0, width: 2 / 3, height: 1, rotation: 0 },
+      },
+    });
+    const paged = after(photo, addArtboard(photo, drawn, { gap: 0 }));
+    expect(canvasSize(paged, drawn)).toEqual({ width: 600, height: 100 });
+    const fitted = after(paged, fitArtboard(paged, drawn, 0, [id]));
+    expect(artboardsOf(fitted)?.boards[0]).toMatchObject({
+      x: 100,
+      width: 200,
+    });
+    // Reveal All reads the same canvas: nothing past it.
+    expect(revealAll(paged, drawn)).toBeNull();
   });
 });
