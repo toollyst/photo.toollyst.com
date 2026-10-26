@@ -4,10 +4,8 @@ import { toast } from '@photo/ui/components/toast';
 
 import {
   addAsset,
-  inputAt,
-  type Photo,
+  layerFrame,
   setAssetOrigin,
-  stepZone,
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
@@ -72,18 +70,6 @@ export const picturesIn = (drawing: SvgDrawing) => svgPictures(drawing);
 const baseName = (name: string) =>
   name.replace(/\.svg$/i, '').trim() || 'Drawing';
 
-/** The picture a photo's layers draw on, after its crops and resizes. */
-function frameOf(photo: Photo): Size {
-  const results = usePhotoStore.getState().results[photo.id];
-  const first = photo.steps.findIndex((step) => stepZone(step) !== 'canvas');
-  const { width, height } = inputAt(
-    photo,
-    results,
-    first < 0 ? photo.steps.length : first,
-  );
-  return { width, height };
-}
-
 export type SvgOpened = {
   photoId: string;
   /** The layers made, one per group of the drawing. */
@@ -111,7 +97,7 @@ export function putSvgOnPhoto(
   const assets = svgAssets(picturesIn(drawing), svg.from);
   const made = usePhotoStore.getState().edit(photoId, (photo) =>
     importSvgLayers(photo, drawing, {
-      frame: frameOf(photo),
+      frame: layerFrame(photo),
       name: baseName(svg.name),
       assets,
     }),

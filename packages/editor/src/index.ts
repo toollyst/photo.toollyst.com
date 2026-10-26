@@ -19,6 +19,7 @@ export {
   commitFlow,
   duplicatePhoto,
   type FlowOutcome,
+  frameSettled,
   freeWhereItWas,
   groupSpan,
   layerFrame,
