@@ -125,14 +125,10 @@ export function HomeScreen({ content }: { content: ReactNode }) {
   // In state, not a ref: the grid measures itself against it once it is there.
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
 
-  // The works kept on this device, read again when the window comes back.
+  // The works kept on this device, read the first time: saves and removals
+  // keep the list in step from then on.
   useEffect(() => {
     void loadWorks();
-    const again = () => {
-      if (document.visibilityState === 'visible') void loadWorks();
-    };
-    document.addEventListener('visibilitychange', again);
-    return () => document.removeEventListener('visibilitychange', again);
   }, []);
 
   // Open a photo and New canvas (⌘O, ⌘N by default), while Home shows.
