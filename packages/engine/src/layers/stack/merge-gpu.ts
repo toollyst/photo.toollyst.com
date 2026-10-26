@@ -447,27 +447,79 @@ fn pixel(x: i32, y: i32) -> vec4f {
   };
 }
 
-/** The median of a pixel's `n` values in `v` (`stackPixels`): sorted, the middle one or the mean of the middle two. */
-const MEDIAN = /* wgsl */ `
-  for (var i = 1; i < n; i++) {
-    let held = (*v)[i];
-    var j = i - 1;
-    while (j >= 0 && (*v)[j] > held) {
-      (*v)[j + 1] = (*v)[j];
-      j = j - 1;
-    }
-    (*v)[j + 1] = held;
-  }
-  let middle = n / 2;
-  if (n % 2 == 1) { return (*v)[middle]; }
-  return ((*v)[middle - 1] + (*v)[middle]) / 2.0;`;
+/**
+ * The most shots whose median a pixel selects from its own arrays (three
+ * of as many floats, 3 KB at most, within the 8 KB a shader's function
+ * may hold);
+ * past it, it selects the middle ones by their bits (`RADIX`): the same
+ * values.
+ */
+const SELECTED = 256;
 
 /**
- * The most shots whose median a pixel sorts in its own arrays (three of
- * as many floats, within what a shader's function may hold); past it, it
- * selects the middle ones by their bits (`RADIX`): the same values.
+ * The median of each channel of the pile's colors that cover the pixel,
+ * each channel's values in its own array, the lower middle one selected
+ * in place (Wirth's: partitioned round one of them until it is where it
+ * would sort, about twice the values a time), and for an even count the
+ * upper middle one found by one more look (the lower one again when more
+ * share it, else the least above it): the values sorting finds, not
+ * the whole sort a pixel (`stackPixels`).
  */
-const SORTED = 64;
+const SELECT = (count: number) => /* wgsl */ `
+fn selected(v: ptr<function, array<f32, ${count}>>, n: i32, k: i32) -> f32 {
+  var l = 0;
+  var m = n - 1;
+  while (l < m) {
+    let x = (*v)[k];
+    var i = l;
+    var j = m;
+    loop {
+      while ((*v)[i] < x) { i++; }
+      while (x < (*v)[j]) { j--; }
+      if (i <= j) {
+        let t = (*v)[i];
+        (*v)[i] = (*v)[j];
+        (*v)[j] = t;
+        i++;
+        j--;
+      }
+      if (i > j) { break; }
+    }
+    if (j < k) { l = i; }
+    if (k < i) { m = j; }
+  }
+  return (*v)[k];
+}
+fn middle(v: ptr<function, array<f32, ${count}>>, n: i32) -> f32 {
+  let rank = select(n / 2, n / 2 - 1, n % 2 == 0);
+  let lower = selected(v, n, rank);
+  if (n % 2 == 1) { return lower; }
+  var within = 0;
+  var above = 0x1.fffffep+127f;
+  for (var i = 0; i < n; i++) {
+    let o = (*v)[i];
+    if (o <= lower) { within++; } else { above = min(above, o); }
+  }
+  return (lower + select(above, lower, within >= rank + 2)) / 2.0;
+}
+fn pixel(x: i32, y: i32) -> vec4f {
+  var r: array<f32, ${count}>;
+  var g: array<f32, ${count}>;
+  var b: array<f32, ${count}>;
+  var n = 0;
+  for (var k = 0; k < ${count}; k++) {
+    let c = pile_load(k, x, y);
+    if (c.a > 0.5) {
+      r[n] = c.r;
+      g[n] = c.g;
+      b[n] = c.b;
+      n++;
+    }
+  }
+  if (n == 0) { return vec4f(0.0, 0.0, 0.0, 1.0); }
+  return vec4f(middle(&r, n), middle(&g, n), middle(&b, n), 1.0);
+}
+`;
 
 /**
  * The median of each channel of the pile's colors that cover the pixel,
@@ -574,7 +626,7 @@ export function sortingNetwork(count: number): [number, number][] {
 
 /**
  * The median of each channel of a pixel's `count` shots that cover it,
- * as `MEDIAN` sorts them, by a sorting network (`sortingNetwork`) of its
+ * as sorting them finds, by a sorting network (`sortingNetwork`) of its
  * colors held in registers, the three channels at once: a shot that does
  * not cover holds the greatest float, so those that do come first; then
  * the middle one, or the mean of the middle two, of those.
@@ -636,45 +688,28 @@ ${networkMedian(count, (k) => `shot_at(in${k}, band.inputs[${k}], ${k}, x, y)`)}
 
 /**
  * Each pixel's median of the shots that cover it (`stackPixels`), read
- * from a pile of `count` shots lined up (`pile_load`).
+ * from a pile of `count` shots lined up (`pile_load`): by the network
+ * (`networkMedian`), selected (`SELECT`) or by bits (`RADIX`), the same
+ * values each way.
  */
 function medianOf(count: number): BandKernel {
-  const sorted = count <= SORTED;
+  const bits = count > SELECTED;
   return {
-    name: `stack median ${count}${sorted ? '' : ' by bits'}`,
+    name: `stack median ${count}${bits ? ' by bits' : ''}`,
     inputs: 0,
     output: 4,
     pile: true,
     code:
       count <= NETWORK
         ? networkMedian(count)
-        : sorted
+        : bits
           ? /* wgsl */ `
-fn stat(v: ptr<function, array<f32, ${count}>>, n: i32) -> f32 {${MEDIAN}
-}
-fn pixel(x: i32, y: i32) -> vec4f {
-  var r: array<f32, ${count}>;
-  var g: array<f32, ${count}>;
-  var b: array<f32, ${count}>;
-  var n = 0;
-  for (var k = 0; k < ${count}; k++) {
-    let c = pile_load(k, x, y);
-    if (c.a > 0.5) {
-      r[n] = c.r;
-      g[n] = c.g;
-      b[n] = c.b;
-      n = n + 1;
-    }
-  }
-  return vec4f(stat(&r, n), stat(&g, n), stat(&b, n), 1.0);
-}
-`
-          : /* wgsl */ `
 ${RADIX(count)}
 fn pixel(x: i32, y: i32) -> vec4f {
   return vec4f(medians(x, y), 1.0);
 }
-`,
+`
+          : SELECT(count),
   };
 }
 

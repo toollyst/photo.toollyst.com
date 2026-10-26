@@ -6,6 +6,7 @@ import { gpuRenderers } from '../layers/gpu-renderers';
 import { panoramaTiles } from '../layers/panorama/gpu';
 import { MATCH_SIDE } from '../layers/panorama/match';
 import { ALIGN_SIDE, scaled } from '../layers/stack/align-size';
+import { gpuStack } from '../layers/stack/gpu';
 import { alignAffine, IDENTITY, warpLayer } from '../stack/align';
 import { boundaryWarp, cropToFilled } from '../stack/boundary-warp';
 import { fillEdges } from '../stack/fill-edges';
@@ -401,6 +402,78 @@ export async function exactMerges(
       for (const picture of Object.values(pictures))
         closePicture(device, picture);
       close();
+    }
+  }
+  return out;
+}
+
+/** The shots a pixel's median takes each way on the GPU: by the network's reach, selected, by bits. */
+const MANY = [40, 81, 301];
+
+/**
+ * The median of many shots on the GPU against `stackPixels` on their
+ * floats (`stack many n`): the pixels whose float bits differ, each way a
+ * pixel's middle ones are found (`MANY`), on shots with values shared,
+ * below black and past white.
+ */
+export async function exactManyMedians(
+  layers: CompositeLayers,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const w = 40;
+  const h = 24;
+  const out: Record<string, number> = {};
+  for (const [n, count] of MANY.entries()) {
+    let seed = 7 + count;
+    const next = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    const shots: Floats[] = Array.from({ length: count }, () => {
+      const data = new Float32Array(w * h * 4);
+      for (let p = 0; p < w * h; p++) {
+        for (let c = 0; c < 3; c++) {
+          data[p * 4 + c] = Math.round(next() * 48) / 32 - 0.25;
+        }
+        data[p * 4 + 3] = 1;
+      }
+      return { data, width: w, height: h };
+    });
+    const pictures = shots.map(({ data }) =>
+      pictureOfFloats(device, w, h, data),
+    );
+    try {
+      const ids = pictures.slice(1).map((_, k) => `many ${k}`);
+      const props = layers.props('stack', {
+        photos: ids,
+        mode: 'median',
+        align: false,
+      });
+      const made = await gpuStack(pictures[0], props as never, {
+        ...NO_SETTINGS,
+        device,
+        scale: 1,
+        status: () => {},
+        photo: (id) => pictures[ids.indexOf(id) + 1] ?? null,
+        under: null,
+      });
+      const gpu = await floatsOf(device, made);
+      if (made !== pictures[0]) closePicture(device, made);
+      const exact = stackPixels(
+        shots.map((shot) => layerOf(shot, w, h)),
+        'median',
+      ).data;
+      const bits = new Uint32Array(gpu.buffer);
+      const want = new Uint32Array(exact.buffer);
+      let apart = 0;
+      for (let p = 0; p < w * h; p++) {
+        if ([0, 1, 2].some((c) => bits[p * 4 + c] !== want[p * 3 + c])) {
+          apart++;
+        }
+      }
+      out[`stack many ${n}`] = apart;
+    } finally {
+      for (const picture of pictures) closePicture(device, picture);
     }
   }
   return out;

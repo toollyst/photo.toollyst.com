@@ -856,9 +856,12 @@ const CASES: { mode: string; warps: (Warp | null)[]; picks: number[] }[] = [
   ),
   many('median', 18),
   many('focus', 18),
-  // Past the shots whose median a pixel sorts: selected by their bits.
+  // Past the network: each pixel's middle ones selected; past what a
+  // pixel holds, selected by their bits.
   many('median', 70),
   many('median', 71),
+  many('median', 300),
+  many('median', 301),
 ];
 
 /** `count` shots of the three, every other one moved a little differently. */
@@ -1270,7 +1273,8 @@ describe('the GPU merge, pass by pass', () => {
   it('says which pass the GPU failed and how, never a blank picture', async () => {
     const all = shots();
     for (const [mode, count, pass, filter] of [
-      ['median', 70, 'stack median 70 by bits', 'validation'],
+      ['median', 70, 'stack median 70', 'validation'],
+      ['median', 300, 'stack median 300 by bits', 'internal'],
       ['median', 3, 'stack median 3 lined', 'internal'],
       ['median', 20, 'line up', 'out-of-memory'],
       ['mean', 3, 'stack mean', 'out-of-memory'],
