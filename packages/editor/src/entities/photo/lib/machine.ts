@@ -3,7 +3,7 @@ import { roomOnDisk } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import { useSyncExternalStore } from 'react';
 
-import { deviceTitle } from '../../../shared/host';
+import { deviceTitle, hostVersion } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
 import { machine, settings } from '../../../shared/platform';
 
@@ -68,6 +68,26 @@ export async function roomForFiles(): Promise<number> {
 
 /* ---------- what the engine tells ---------- */
 
+/** The app version the "no GPU" notice was last shown for, on this machine. */
+export const SOFTWARE_NOTICE_SETTING = 'toollyst:software-notice';
+
+/**
+ * Whether to say that the machine draws without a GPU, and marks it said:
+ * once per machine and app version (the user: say it is slow once), not
+ * at every launch of a machine the app remembers has none. A new version
+ * says it again; where the setting can't be kept, it is said.
+ */
+export function softwareNoticeDue(): boolean {
+  const version = hostVersion() ?? 'unversioned';
+  try {
+    if (settings().get(SOFTWARE_NOTICE_SETTING) === version) return false;
+    settings().set(SOFTWARE_NOTICE_SETTING, version);
+  } catch {
+    // Storage refused: said, as the first time.
+  }
+  return true;
+}
+
 /** Times the GPU device was lost and came back: the frames to ask for again. */
 let lostTimes = 0;
 const lostListeners = new Set<() => void>();
@@ -75,14 +95,16 @@ let hearing = false;
 
 /**
  * Hears the engine once: that it runs without a GPU it can use (told
- * once, the same result, slower: never refused, the user 2026-10-25), and
+ * once per machine and app version, `softwareNoticeDue`: the same result,
+ * slower, never refused, the user 2026-10-25), and
  * that its GPU device was lost (the frames on screen are asked for again).
  */
 function hearEngine() {
   if (hearing) return;
   hearing = true;
   renderEngine.listen({
-    notice: () =>
+    notice: () => {
+      if (!softwareNoticeDue()) return;
       toast.add({
         type: 'info',
         title: translate('{device} has no GPU the editor can use', {
@@ -92,7 +114,8 @@ function hearEngine() {
           'Photos are drawn on the processor instead: the same result, more slowly.',
         ),
         timeout: 10_000,
-      }),
+      });
+    },
     lost: () => {
       lostTimes++;
       for (const listener of lostListeners) listener();
