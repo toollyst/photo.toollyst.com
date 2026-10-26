@@ -49,21 +49,22 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-/** The filter across: premultiplied out, for `DOWN`. */
+/** The filter across, of the input's rows from `top`: premultiplied out, for `DOWN`. */
 const ACROSS: PixelPass = {
   name: 'filter across',
-  values: ['to', 'count'],
+  values: ['to', 'count', 'top'],
   table: true,
   code: /* wgsl */ `
 fn pixel(color: vec4f) -> vec4f {
   let last = i32(textureDimensions(input).x) - 1;
   let count = u32(values.count);
   let start = i32(table[here.x]);
+  let row = here.y + u32(values.top);
   var sum = vec4f(0.0);
   for (var k = 0u; k < count; k++) {
     let w = table[u32(values.to) + here.x * count + k];
     if (w == 0.0) { continue; }
-    let c = textureLoad(input, vec2u(u32(clamp(start + i32(k), 0, last)), here.y), 0);
+    let c = textureLoad(input, vec2u(u32(clamp(start + i32(k), 0, last)), row), 0);
     sum += vec4f(c.rgb, 1.0) * c.a * w;
   }
   return sum;
@@ -166,7 +167,7 @@ export function filteredPicture(
       device,
       ACROSS,
       source,
-      { to: w, count: across.count },
+      { to: w, count: across.count, top: 0 },
       { table: tableOf(across), width: w, height: source.height },
     ),
   );
@@ -210,21 +211,7 @@ export async function sizedParts(
   boxes: { x: number; y: number; width: number; height: number }[],
   each: (part: Picture, box: (typeof boxes)[number]) => Promise<void>,
 ) {
-  let source = picture;
-  while (halvesFirst(source.width, source.height, width, height)) {
-    const half = runPixelPass(
-      device,
-      HALVE,
-      source,
-      {},
-      {
-        width: Math.max(1, Math.floor(source.width / 2)),
-        height: Math.max(1, Math.floor(source.height / 2)),
-      },
-    );
-    if (source !== picture) closePicture(device, source);
-    source = half;
-  }
+  const source = halvedFor(device, picture, width, height);
   const across = filterTaps(source.width, width, 'bicubic');
   const down = filterTaps(source.height, height, 'bicubic');
   try {
@@ -235,7 +222,7 @@ export async function sizedParts(
         device,
         ACROSS,
         source,
-        { to: box.width, count: columns.count },
+        { to: box.width, count: columns.count, top: 0 },
         { table: tableOf(columns), width: box.width, height: source.height },
       );
       const part = runPixelPass(
@@ -273,4 +260,99 @@ export function sizedPicture(
   return picture.width === width && picture.height === height
     ? picture
     : filteredPicture(device, picture, width, height, 'bicubic');
+}
+
+/** Halved exactly while `halvesFirst` says, as `filteredPicture` does first: `picture` itself when it isn't. */
+function halvedFor(
+  device: GPUDevice,
+  picture: Picture,
+  width: number,
+  height: number,
+): Picture {
+  let source = picture;
+  while (halvesFirst(source.width, source.height, width, height)) {
+    const half = runPixelPass(
+      device,
+      HALVE,
+      source,
+      {},
+      {
+        width: Math.max(1, Math.floor(source.width / 2)),
+        height: Math.max(1, Math.floor(source.height / 2)),
+      },
+    );
+    if (source !== picture) closePicture(device, source);
+    source = half;
+  }
+  return source;
+}
+
+/** Rows of `sizedPicture`'s picture, a band at a time (`sizer`). */
+export type Sizer = {
+  /** Rows `top`–`bottom` (not included) of the sized picture, a new picture of theirs. */
+  rows(top: number, bottom: number): Picture;
+  /** The rows of the source (whole rows, from 0) rows `top`–`bottom` read. */
+  reads(top: number, bottom: number): [number, number];
+  close(): void;
+};
+
+/**
+ * `sizedPicture`'s picture of `picture` at `width` × `height` (not its
+ * size), made a band of rows at a time: the same taps for the same
+ * pixels, each row across from the source rows it reads only, so the
+ * bands put together are that picture exactly and none holds more than
+ * its rows. Halved first where it shrinks far, once.
+ */
+export function sizer(
+  device: GPUDevice,
+  picture: Picture,
+  width: number,
+  height: number,
+): Sizer {
+  const source = halvedFor(device, picture, width, height);
+  const across = filterTaps(source.width, width, 'bicubic');
+  const down = filterTaps(source.height, height, 'bicubic');
+  const last = source.height - 1;
+  const reads = (top: number, bottom: number): [number, number] => {
+    let first = last;
+    let end = 0;
+    for (let y = top; y < bottom; y++) {
+      const start = down.start[y];
+      first = Math.min(first, Math.max(0, Math.min(last, start)));
+      end = Math.max(end, Math.max(0, Math.min(last, start + down.count - 1)));
+    }
+    return [first, end];
+  };
+  return {
+    reads,
+    rows(top, bottom) {
+      // Down reads source rows within these (clamped to the picture as
+      // its taps are), so across works out only them, from row `first`.
+      const [first, end] = reads(top, bottom);
+      const wide = runPixelPass(
+        device,
+        ACROSS,
+        source,
+        { to: width, count: across.count, top: first },
+        { table: tableOf(across), width, height: end - first + 1 },
+      );
+      const part = tapsPart(down, top, bottom);
+      const shifted = {
+        ...part,
+        start: part.start.map((start) => start - first),
+      };
+      const out = runPixelPass(
+        device,
+        DOWN,
+        wide,
+        { to: bottom - top, count: down.count },
+        { table: tableOf(shifted), width, height: bottom - top },
+      );
+      closePicture(device, wide);
+      return out;
+    },
+    close() {
+      if (source !== picture) closePicture(device, source);
+    },
+  };
 }
