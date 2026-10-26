@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { freemem, loadavg } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
@@ -38,6 +40,12 @@ import {
  * straighten with Fill, a stack of 16 …), a row each, named for what they
  * set, on the GPU engine only; with PERF_KINDS, only those of the kinds
  * named.
+ *
+ * The results record the machine as they start and as each section ends
+ * (`machine`): the load,
+ * the memory free and the swap in use, and whether it was quiet (load
+ * under 20, 8 GB free); numbers taken on a busy machine are kept, but
+ * said so.
  *
  * A long-running layer (`LONG_RUNNING`: denoise, the user's 2026-10-26
  * exception to G5's 1 s) is told as such: its gate is the preview within
@@ -96,6 +104,38 @@ function resultsFile() {
   return join(project.outputDir, `gpu-performance-${project.name}.json`);
 }
 
+/** Bytes of a gigabyte. */
+const GB = 1e9;
+
+/**
+ * The machine as the numbers are taken: its load (1 and 5 minutes), the
+ * memory free to use (free, inactive and speculative pages: `vm_stat`)
+ * and the swap in use (`vm.swapusage`) on a Mac, and whether that is
+ * quiet enough to judge by.
+ */
+function machine() {
+  const [load1, load5] = loadavg();
+  let free = freemem();
+  let swap: number | null = null;
+  if (process.platform === 'darwin') {
+    const stat = execFileSync('vm_stat', { encoding: 'utf8' });
+    const page = Number(/page size of (\d+) bytes/.exec(stat)?.[1] ?? 4096);
+    const pages = (name: string) =>
+      Number(new RegExp(`Pages ${name}:\\s+(\\d+)`).exec(stat)?.[1] ?? 0);
+    free = (pages('free') + pages('inactive') + pages('speculative')) * page;
+    const usage = execFileSync('sysctl', ['-n', 'vm.swapusage'], {
+      encoding: 'utf8',
+    });
+    swap = Number(/used = ([\d.]+)M/.exec(usage)?.[1] ?? 0) * 2 ** 20;
+  }
+  return {
+    load: [Number(load1.toFixed(1)), Number(load5.toFixed(1))],
+    freeGB: Number((free / GB).toFixed(1)),
+    swapGB: swap === null ? null : Number((swap / GB).toFixed(1)),
+    quiet: load1 < 20 && free >= 8 * GB,
+  };
+}
+
 /** Writes a section into the results file, with what the numbers were taken on. */
 async function keep(page: Page, section: string, value: unknown) {
   const file = resultsFile();
@@ -110,9 +150,17 @@ async function keep(page: Page, section: string, value: unknown) {
       runs: RUNS,
       memory: MEMORY ? `${MEMORY} GiB` : 'the browser’s',
       budget: '(사용자가 정함)',
+      machine: machine(),
     };
   }
   all[section] = value;
+  const now = machine();
+  all.machine = { ...all.machine, [section]: now };
+  if (!now.quiet) {
+    console.log(
+      `${section}: taken on a busy machine (load ${now.load[0]}, ${now.freeGB} GB free, swap ${now.swapGB} GB)`,
+    );
+  }
   writeFileSync(file, `${JSON.stringify(all, null, 1)}\n`);
 }
 

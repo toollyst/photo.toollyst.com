@@ -81,3 +81,45 @@ test('exposure fusion takes a bracket to the well exposed middle', async ({
   expect(fused[0]).toBeGreaterThan(0x30);
   expect(fused[0]).toBeLessThan(0xd0);
 });
+
+test('a median of eighty shots, some of another size, still clears what moves', async ({
+  page,
+}) => {
+  await start(page);
+  const passing = await shot(page, 0.4);
+  // Another size: sized to this photo when it is merged.
+  const empty = await newCanvas(page, 150, 100, GROUND, 'Empty');
+  const photo = await shot(page, 0.1);
+  const at: [number, number][] = [
+    [0.17, 0.5],
+    [0.47, 0.5],
+  ];
+  // Past the shots a pixel sorts on its own: the median selected by bits.
+  const stepId = (
+    await addLayer(
+      page,
+      'layer:stack',
+      {
+        photos: [
+          ...Array.from({ length: 40 }, () => passing),
+          ...Array.from({ length: 40 }, () => empty),
+        ],
+        mode: 'median',
+        align: false,
+      },
+      null,
+      photo,
+    )
+  ).stepId as string;
+  // Red in 1 and 40 shots of 81: the ground wins.
+  for (const rgb of await colorsAt(page, at, photo)) {
+    expect(rgb[0]).toBeLessThan(0x70);
+    expect(Math.abs(rgb[0] - rgb[1])).toBeLessThanOrEqual(3);
+  }
+  // One at a time onto the stack: every light kept.
+  await setValues(page, stepId, { mode: 'lighten' }, null, photo);
+  for (const rgb of await colorsAt(page, at, photo)) {
+    expect(rgb[0]).toBeGreaterThan(200);
+    expect(rgb[1]).toBeLessThan(0x70);
+  }
+});
