@@ -183,7 +183,28 @@ async function nextPort(): Promise<MessagePort> {
 /** Each alignment's key: a reference the workers work out once. */
 let aligning = 0;
 
-/** A gray picture's key: its size and every float's bits, in two hashes (16 hex characters). */
+/** A word mixed into a MurmurHash3 lane `h` by its constants `c1`, `c2`. */
+const murmur = (h: number, word: number, c1: number, c2: number) => {
+  let k = Math.imul(word, c1);
+  k = Math.imul((k << 15) | (k >>> 17), c2);
+  h ^= k;
+  h = (h << 13) | (h >>> 19);
+  return (Math.imul(h, 5) + 0xe6546b64) | 0;
+};
+
+/** MurmurHash3's last mix: each bit of `h` reaches every bit. */
+const finish = (h: number, length: number) => {
+  h ^= length;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return h ^ (h >>> 16);
+};
+
+/**
+ * A gray picture's key: its size and every float's bits, in two
+ * MurmurHash3 lanes of their own seeds and constants (64 bits, 16 hex
+ * characters), each bit of each word reaching every bit of the key.
+ */
 export function grayKey(
   gray: Float32Array,
   width: number,
@@ -193,12 +214,11 @@ export function grayKey(
   let a = 0x811c9dc5;
   let b = 0x9e3779b9;
   for (let i = 0; i < bits.length; i++) {
-    a = Math.imul(a ^ bits[i], 0x01000193);
-    b = Math.imul(b ^ bits[i], 0x5bd1e995);
-    b ^= b >>> 15;
+    a = murmur(a, bits[i], 0xcc9e2d51, 0x1b873593);
+    b = murmur(b, bits[i], 0x85ebca77, 0xc2b2ae3d);
   }
   const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0');
-  return `${width}x${height}:${hex(a)}${hex(b)}`;
+  return `${width}x${height}:${hex(finish(a, bits.length))}${hex(finish(b, bits.length))}`;
 }
 
 /** The ports whose workers were asked to warm up (`warmAligners`). */

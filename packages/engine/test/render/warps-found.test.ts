@@ -72,4 +72,28 @@ describe('warps found', () => {
     const negative = Float32Array.of(-0, 0, 0, 0);
     expect(grayKey(zero, 2, 2)).not.toBe(grayKey(negative, 2, 2));
   });
+
+  it('mixes every bit of every float into the whole key', () => {
+    const gray = scene(1);
+    const bitsOfKey = (key: string) => BigInt(`0x${key.split(':')[1]}`);
+    const base = bitsOfKey(grayKey(gray, W, H));
+    const words = new Uint32Array(gray.buffer);
+    let fewest = 64;
+    for (const at of [0, 7, words.length - 1]) {
+      for (let bit = 0; bit < 32; bit++) {
+        words[at] ^= 1 << bit;
+        const apart = (bitsOfKey(grayKey(gray, W, H)) ^ base)
+          .toString(2)
+          .replaceAll('0', '').length;
+        fewest = Math.min(fewest, apart);
+        words[at] ^= 1 << bit;
+      }
+    }
+    // One bit flipped flips about half the key's 64, never a few.
+    expect(fewest).toBeGreaterThan(16);
+    // Two floats swapped: another key.
+    const swapped = gray.slice();
+    [swapped[3], swapped[4]] = [swapped[4], swapped[3]];
+    expect(grayKey(swapped, W, H)).not.toBe(grayKey(gray, W, H));
+  });
 });
