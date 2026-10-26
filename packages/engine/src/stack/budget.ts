@@ -111,8 +111,15 @@ export function stackBytes(
   size: Size,
   shots: Size[],
   mode: string,
-  /** The layers a texture array has on the GPU (WebGPU's least). */
-  layers = 256,
+  {
+    layers = 256,
+    kept = false,
+  }: {
+    /** The layers a texture array has on the GPU (WebGPU's least). */
+    layers?: number;
+    /** Focus stacking keeps each group's sharpness from the first pass to the second (`stackWork`). */
+    kept?: boolean;
+  } = {},
 ): number {
   const px = pixelsOf(size);
   const held = FLOATS * (shots.reduce((sum, s) => sum + pixelsOf(s), 0) + px);
@@ -148,9 +155,11 @@ export function stackBytes(
     work = pile + band + halved;
   } else if (mode === 'focus') {
     // Four shots sized at once, their tables together, their sharpness
-    // and a box of it.
+    // and a box of it; kept, every other group's sharpness too.
     const group = 4 * size.height * ROW_FLOATS * 4;
-    work = 4 * sizing + group + FLOATS * 2 * px + blend + over(FLOATS);
+    const others = kept ? Math.ceil(shots.length / 4) - 1 : 0;
+    work =
+      4 * sizing + group + FLOATS * (2 + others) * px + blend + over(FLOATS);
   } else if (mode === 'hdr') {
     work = sizing + blend + over(FLOATS);
   } else {
@@ -235,8 +244,16 @@ export function stackWork(
   mode: string,
   budget: number | null,
   free: number | null = null,
-): { bytes: number; spill: Spill | null } {
+): { bytes: number; spill: Spill | null; kept: boolean } {
+  // Focus stacking keeps each group's sharpness for its second pass when
+  // that fits; else it works it out again.
+  if (mode === 'focus') {
+    const bytes = stackBytes(size, shots, mode, { kept: true });
+    if (budget === null || bytes <= budget) {
+      return { bytes, spill: null, kept: true };
+    }
+  }
   const bytes = stackBytes(size, shots, mode);
   const spill = spillFor('Merging these photos', size, bytes, budget, free);
-  return { bytes, spill };
+  return { bytes, spill, kept: false };
 }

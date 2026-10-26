@@ -169,6 +169,21 @@ describe('merging photos', () => {
     expect(stackWork(size, shots, 'hdr', memoryBudgetOf(16 * GB))).toEqual({
       bytes: stackBytes(size, shots, 'hdr'),
       spill: null,
+      kept: false,
+    });
+    // Focus stacking keeps its groups' sharpness while that fits too, and
+    // works it out again when it does not.
+    const sixteen = shotsOf(size, 16);
+    expect(stackWork(size, sixteen, 'focus', 32 * GB)).toEqual({
+      bytes: stackBytes(size, sixteen, 'focus', { kept: true }),
+      spill: null,
+      kept: true,
+    });
+    const tight = stackBytes(size, sixteen, 'focus') + 1;
+    expect(stackWork(size, sixteen, 'focus', tight)).toEqual({
+      bytes: stackBytes(size, sixteen, 'focus'),
+      spill: null,
+      kept: false,
     });
     // The per-pixel modes hold less than the pyramids.
     expect(stackBytes(size, shots, 'median')).toBeLessThan(

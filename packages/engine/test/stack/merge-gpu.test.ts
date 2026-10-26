@@ -967,9 +967,11 @@ async function merged(
   {
     sized = () => false,
     told = () => {},
+    kept = false,
   }: {
     sized?: (k: number) => boolean;
     told?: (done: number, of: number) => void;
+    kept?: boolean;
   } = {},
 ): Promise<Float32Array> {
   const { device } = rows;
@@ -985,7 +987,7 @@ async function merged(
       warp: warps[k],
     };
   });
-  await mergeOn(rows, shots, mode, gridOfPicture(output), told);
+  await mergeOn(rows, shots, mode, gridOfPicture(output), told, kept);
   return floatsOn(output);
 }
 
@@ -1100,7 +1102,12 @@ describe('the GPU merge, pass by pass', () => {
   it('holds at most what `stackBytes` says, of shots of one size or of others', async () => {
     const all = shots();
     for (const { mode, warps, picks } of CASES) {
-      for (const others of [false, true]) {
+      for (const [others, kept] of [
+        [false, false],
+        [true, false],
+        // Focus stacking keeping its groups' sharpness, when that fits.
+        ...(mode === 'focus' ? [[false, true] as const] : []),
+      ]) {
         emptyPool();
         const gpu = fakeGpu();
         const sized = (k: number) => others && k % 2 === 1;
@@ -1109,7 +1116,7 @@ describe('the GPU merge, pass by pass', () => {
           picks.map((k) => all[k]),
           warps,
           mode,
-          { sized },
+          { sized, kept },
         );
         // A shot of another size stands here as a copy at the result's
         // size, made when it is used: a size it is made to from.
@@ -1121,9 +1128,43 @@ describe('the GPU merge, pass by pass', () => {
           gpu.peak(),
           `${nameOf(mode, warps)}${others ? ', of other sizes' : ''}`,
         ).toBeLessThanOrEqual(
-          stackBytes({ width: W, height: H }, sizes, mode, PILE_LAYERS),
+          stackBytes({ width: W, height: H }, sizes, mode, {
+            layers: PILE_LAYERS,
+            kept,
+          }),
         );
       }
+    }
+  });
+
+  it('focus stacking keeping its groups’ sharpness makes the same floats, working it out once', async () => {
+    const all = shots();
+    for (const { mode, warps, picks } of CASES.filter(
+      ({ mode }) => mode === 'focus',
+    )) {
+      const layers = picks.map((k) => all[k]);
+      const again = fakeGpu();
+      const worked = await merged(
+        rowsInMemory(again.device),
+        layers,
+        warps,
+        mode,
+      );
+      const once = fakeGpu();
+      const kept = await merged(
+        rowsInMemory(once.device),
+        layers,
+        warps,
+        mode,
+        {
+          kept: true,
+        },
+      );
+      const name = nameOf(mode, warps);
+      expect(sameBits(kept, worked), name).toBe(true);
+      // Each group's sharpness and its boxes once, not twice.
+      const groups = Math.ceil(layers.length / 4);
+      expect(again.passes() - once.passes(), name).toBe(groups * 3);
     }
   });
 

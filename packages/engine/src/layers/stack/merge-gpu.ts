@@ -833,6 +833,8 @@ export async function mergeOn(
   mode: string,
   output: Grid,
   merged: (done: number, of: number) => void = () => {},
+  /** Focus stacking keeps each group's sharpness from its first pass to its second (`stackWork`'s `kept`). */
+  kept = false,
 ) {
   const { device } = rows;
   const { width, height } = output;
@@ -915,6 +917,7 @@ export async function mergeOn(
         noted,
         output,
         (done) => merged(done, count * 2),
+        kept,
       );
     }
     await rows.validated();
@@ -1009,8 +1012,10 @@ async function mergeMedian(
  * Exposure fusion or focus stacking: each shot's weight added to their
  * total first, then each shot's weight worked out again, over the total,
  * into the shot lined up's alpha, blended in the pyramid; one shot
- * (focus: a group of them, and their sharpness) held at a time. `merged`
- * told the steps done, of twice the shots.
+ * (focus: a group of them, and their sharpness) held at a time; focus
+ * stacking `kept`, each group's sharpness held from the first pass to the
+ * second rather than worked out again (the same floats). `merged` told
+ * the steps done, of twice the shots.
  */
 async function mergeBlended(
   rows: Rows,
@@ -1022,9 +1027,12 @@ async function mergeBlended(
   noted: Noted,
   output: Grid,
   merged: (done: number) => void,
+  kept: boolean,
 ) {
   const { width, height } = output;
   const group = mode === 'focus' ? AT_ONCE : 1;
+  /** Each group's sharpness kept from the first pass, by its first shot. */
+  const sharps = new Map<number, Grid>();
   /** The group of shots from `first`, opened. */
   const opened = async (first: number) => {
     const shots: Lined[] = [];
@@ -1043,7 +1051,7 @@ async function mergeBlended(
    * `out` (`more`: the total), its colors noted; and what that holds let
    * go (focus: the group's sharpness).
    */
-  const weigher = async (shots: Lined[]) => {
+  const weigher = async (shots: Lined[], first: number, keep: boolean) => {
     const values = (how: Weighing, at: number[]) =>
       how === 'normal' ? [...at, count] : at;
     if (mode !== 'focus') {
@@ -1060,7 +1068,10 @@ async function mergeBlended(
         close: () => {},
       };
     }
-    const sharp = await sharpnessOf(rows, shots, lining, width, height);
+    const sharp =
+      sharps.get(first) ??
+      (await sharpnessOf(rows, shots, lining, width, height));
+    if (keep) sharps.set(first, sharp);
     return {
       weigh: (i: number, how: Weighing, out: Grid, more: BandInput[]) =>
         rows.run(
@@ -1075,7 +1086,11 @@ async function mergeBlended(
           shots[i].table.buffer,
           noted,
         ),
-      close: () => rows.close(sharp),
+      close: () => {
+        if (keep) return;
+        sharps.delete(first);
+        rows.close(sharp);
+      },
     };
   };
   // The weights added up, weight after weight, each straight into the
@@ -1085,7 +1100,7 @@ async function mergeBlended(
     for (let first = 0; first < count; first += group) {
       const shots = await opened(first);
       try {
-        const { weigh, close } = await weigher(shots);
+        const { weigh, close } = await weigher(shots, first, kept);
         try {
           for (let i = 0; i < shots.length; i++) {
             if (total) {
@@ -1137,7 +1152,7 @@ async function mergeBlended(
         letGo();
         const shots = await opened(first);
         try {
-          held = { first, shots, ...(await weigher(shots)) };
+          held = { first, shots, ...(await weigher(shots, first, false)) };
         } catch (error) {
           for (const [i, shot] of shots.entries()) shut(first + i, shot.image);
           throw error;
@@ -1175,5 +1190,6 @@ async function mergeBlended(
     }
   } finally {
     if (total) rows.close(total);
+    for (const sharp of sharps.values()) rows.close(sharp);
   }
 }

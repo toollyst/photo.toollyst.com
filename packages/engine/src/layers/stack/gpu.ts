@@ -76,7 +76,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
   // At this photo's size, never shrunk; past the memory budget, a band at
   // a time on the disk's scratch, and said so before any photo is read
   // when the disk has no room.
-  const { spill } = stackWork(
+  const { spill, kept } = stackWork(
     { width, height },
     [input, ...others],
     mode,
@@ -189,7 +189,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
       shots.push({ image, warp });
     }
     try {
-      await mergeOn(rows, shots, mode, gridOfPicture(output), merged);
+      await mergeOn(rows, shots, mode, gridOfPicture(output), merged, kept);
     } finally {
       for (const bands of sizers) bands.close();
     }
