@@ -13,7 +13,7 @@ import {
   createMachineInfo,
   createPhotoKeeper,
   menuAccelerators,
-  replaceFile,
+  startReplacing,
   windowKey,
 } from '@photo/platform-desktop/main';
 import {
@@ -37,6 +37,7 @@ import { CSP } from './csp';
 import { HIDDEN } from './hidden';
 import { handle, listen, trustAddresses } from './ipc';
 import { PROJECT_EXTENSION, pathsIn, startOpenFiles } from './open-files';
+import { addPartWrite, handlePartWrites } from './part-writes';
 import { testEnv } from './test-env';
 
 const SCHEME = 'app';
@@ -169,6 +170,7 @@ const documents = createDocumentWriter({
 });
 
 function handleBridge() {
+  handlePartWrites();
   const files = createDiskFiles(join(app.getPath('userData'), 'files'));
   handle(CHANNELS.files.read, (_, path: string) => files.read(path));
   handle(CHANNELS.files.write, (_, path: string, data: Uint8Array | string) =>
@@ -180,22 +182,19 @@ function handleBridge() {
   const machine = createMachineInfo(app.getPath('userData'));
   handle(CHANNELS.machine.memory, () => machine.memory());
   handle(CHANNELS.machine.freeDisk, () => machine.freeDisk());
-  handle(
-    CHANNELS.saveFile,
-    async (event, fileName: string, data: Uint8Array) => {
-      const owner = BrowserWindow.fromWebContents(event.sender);
-      const options = {
-        defaultPath: join(app.getPath('downloads'), String(fileName)),
-      };
-      const { canceled, filePath } = owner
-        ? await dialog.showSaveDialog(owner, options)
-        : await dialog.showSaveDialog(options);
-      if (canceled || !filePath) return false;
-      // Written whole: a failed Export leaves the file it replaces (RT-183).
-      await replaceFile(filePath, data);
-      return true;
-    },
-  );
+  handle(CHANNELS.saveFile, async (event, fileName: string) => {
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const options = {
+      defaultPath: join(app.getPath('downloads'), String(fileName)),
+    };
+    const { canceled, filePath } = owner
+      ? await dialog.showSaveDialog(owner, options)
+      : await dialog.showSaveDialog(options);
+    if (canceled || !filePath) return null;
+    // Written whole, in parts: a failed Export leaves the file it
+    // replaces (RT-183), and one past 2 GB comes in (RT-188).
+    return addPartWrite(event.sender, await startReplacing(filePath));
+  });
   handle(
     CHANNELS.saveDocument,
     (_, fileName: string, data: Uint8Array, path: string | null) =>

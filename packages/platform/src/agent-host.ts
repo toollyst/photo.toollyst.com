@@ -157,9 +157,10 @@ export interface AgentHost {
   /**
    * Writes a file for an agent: at once inside its folders, else where the
    * person saves it in the save dialog. Resolves to the path written;
-   * rejects when they cancel.
+   * rejects when they cancel. A Blob, not one buffer: an Export can be
+   * larger than a buffer holds (a PSB past 2 GB, RT-188).
    */
-  saveFile(agentId: string, path: string, data: Uint8Array): Promise<string>;
+  saveFile(agentId: string, path: string, data: Blob): Promise<string>;
   /**
    * Hands Claude Desktop its extension (.mcpb) for the agent paired with
    * `token`: the host makes the file, keeps it on this computer and opens

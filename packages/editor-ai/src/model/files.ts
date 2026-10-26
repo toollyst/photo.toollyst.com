@@ -81,8 +81,7 @@ export function filesDeps(
         bits,
         { place: sharesLocation(context) },
       );
-      const data = new Uint8Array(await blob.arrayBuffer());
-      const written = await host.saveFile(context.caller.client.id, path, data);
+      const written = await host.saveFile(context.caller.client.id, path, blob);
       toast.add({
         title: `${context.caller.client.name} saved a file`,
         description: [shortenMiddle(written), smaller?.note ?? '']
@@ -91,7 +90,7 @@ export function filesDeps(
       });
       return {
         path: written,
-        bytes: data.length,
+        bytes: blob.size,
         ...(smaller ? { note: smaller.note } : {}),
       };
     },

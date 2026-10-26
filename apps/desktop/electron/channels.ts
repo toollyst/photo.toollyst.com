@@ -15,6 +15,12 @@ export const CHANNELS = {
     freeDisk: 'machine:free-disk',
   },
   saveFile: 'save-file',
+  /** window → main: the parts of a file main started writing for it. */
+  partWrites: {
+    part: 'part-writes:part',
+    finish: 'part-writes:finish',
+    abort: 'part-writes:abort',
+  },
   saveDocument: 'save-document',
   opened: {
     /** main → window: files the app was asked to open. */
