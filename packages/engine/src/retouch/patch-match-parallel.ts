@@ -41,14 +41,14 @@ export const R = 3;
 /** The coarsest level: the hole's long side at most this many pixels. */
 const COARSEST = 16;
 /**
- * Fill-and-vote rounds at the coarsest level, between, and at full size.
- * The coarsest (a few dozen pixels, little to work out) takes many: there
- * the passes settle what goes where. Each level between refines what
- * came up from below. Full size searches no more: the matches come up
- * doubled and its vote of them is the fill (a search there finds about
- * nothing better, and costs as much as the levels below together).
+ * Fill-and-vote rounds at the coarsest level, between, and at full size:
+ * the sequential fill's, but twice as many at the coarsest (a few dozen
+ * pixels, little to work out), where the passes settle what goes where.
+ * Fewer (three between, none at full size, random tries on a round's last
+ * pass only) is faster and fills worse: `director-tools`'
+ * `inpaint-quality.test.ts` (RT-192).
  */
-const ROUNDS = { coarsest: 20, middle: 3, finest: 0 };
+const ROUNDS = { coarsest: 20, middle: 4, finest: 1 };
 /** How far random tries reach above the coarsest level, in its pixels. */
 const NEAR = 32;
 /**
@@ -286,15 +286,7 @@ export function scheduleOf(
   const start = key();
   const rounds: Search[][] = [];
   for (let round = 0; round < count; round++) {
-    // Random tries once a round above the coarsest, on its last pass.
-    rounds.push(
-      jumps.map((j) => ({
-        jump: j,
-        tries: coarsest || j === 1 ? tries : 0,
-        reach,
-        key: key(),
-      })),
-    );
+    rounds.push(jumps.map((j) => ({ jump: j, tries, reach, key: key() })));
   }
   return { start, rounds };
 }

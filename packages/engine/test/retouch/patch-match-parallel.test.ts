@@ -234,12 +234,13 @@ describe('its whole-number steps', () => {
     expect(levels.map((l) => l.box.width)).toEqual([
       600, 300, 150, 75, 38, 20, 11,
     ]);
-    // Full size votes what came up; the levels between search near.
-    expect(scheduleOf(levels, 0, 1).rounds).toHaveLength(0);
+    // Full size searches once; the levels between four times; both near,
+    // random tries at every pass.
+    expect(scheduleOf(levels, 0, 1).rounds).toHaveLength(1);
     const { rounds } = scheduleOf(levels, 1, 1);
-    expect(rounds).toHaveLength(3);
+    expect(rounds).toHaveLength(4);
     expect(rounds[0].map((s) => s.jump)).toEqual([8, 4, 2, 1]);
-    expect(rounds[0].map((s) => s.tries)).toEqual([0, 0, 0, 6]);
+    expect(rounds[0].map((s) => s.tries)).toEqual([6, 6, 6, 6]);
     // The coarsest jumps across its box and tries at every pass.
     const coarsest = scheduleOf(levels, levels.length - 1, 1).rounds[0];
     expect(coarsest.map((s) => s.jump)).toEqual([8, 4, 2, 1]);
