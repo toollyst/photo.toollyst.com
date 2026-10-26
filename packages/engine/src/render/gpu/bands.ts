@@ -514,10 +514,31 @@ function pileRows(
 type Put = { bound: Bound; done(): void };
 
 /**
- * Rows `from`–`to` of `pile` (the output `width` × `height`): a texture
- * array, source k worked out by the pile's `fill` into layer k (past the
- * array's layers, worked out apart and copied down them), each source's
- * rows bound by `put` and let go once it is.
+ * The texture array a pile of `count` sources `width` wide is made in, a
+ * band of up to `rows` rows at a time: made once for every band (a new
+ * one a band, cleared each time, took ten times the filling).
+ */
+function pileTexture(
+  device: GPUDevice,
+  count: number,
+  width: number,
+  rows: number,
+): GPUTexture {
+  const layers = pileLayers(device, count);
+  return device.createTexture({
+    label: 'pile',
+    size: [width, rows * Math.ceil(count / layers), layers],
+    format: 'rgba32float',
+    usage: TEXTURE.TEXTURE_BINDING | TEXTURE.STORAGE_BINDING | TEXTURE.COPY_DST,
+  });
+}
+
+/**
+ * Rows `from`–`to` of `pile` (the output `width` × `height`) into
+ * `texture` (`pileTexture`; every pixel a band reads written again):
+ * source k worked out by the pile's `fill` into layer k (past the array's
+ * layers, worked out apart and copied down them), each source's rows
+ * bound by `put` and let go once it is.
  */
 async function pileOf(
   checks: Validation,
@@ -525,74 +546,54 @@ async function pileOf(
   pile: Pile,
   size: { width: number; height: number; from: number; to: number },
   put: (input: BandInput) => Promise<Put>,
+  texture: GPUTexture,
   table?: GPUBuffer,
-): Promise<GPUTexture> {
+) {
   const { width, from, to } = size;
   const count = pile.sources.length;
   const layers = pileLayers(device, count);
   const rows = to - from;
-  const texture = device.createTexture({
-    label: 'pile',
-    size: [width, rows * Math.ceil(count / layers), layers],
-    format: 'rgba32float',
-    usage: TEXTURE.TEXTURE_BINDING | TEXTURE.STORAGE_BINDING | TEXTURE.COPY_DST,
-  });
-  try {
-    for (const [k, source] of pile.sources.entries()) {
-      const { input, values } = source;
-      const { bound, done } = source.made
-        ? madeRows(input, size.from, size.to, source.made)
-        : await put(input);
-      const given = source.table ?? table;
-      try {
-        const down = Math.floor(k / layers);
-        const layer = k % layers;
-        if (!down) {
-          const view = texture.createView({
-            dimension: '2d',
-            baseArrayLayer: layer,
-            arrayLayerCount: 1,
-          });
-          dispatch(
-            checks,
-            device,
-            pile.fill,
-            [bound],
-            view,
-            size,
-            values,
-            given,
-          );
-          continue;
-        }
-        const apart = bandTexture(device, width, rows, 4);
-        dispatch(
-          checks,
-          device,
-          pile.fill,
-          [bound],
-          apart.createView(),
-          size,
-          values,
-          given,
-        );
-        const encoder = device.createCommandEncoder({ label: 'pile' });
-        encoder.copyTextureToTexture(
-          { texture: apart },
-          { texture, origin: [0, down * rows, layer] },
-          [width, rows],
-        );
-        device.queue.submit([encoder.finish()]);
-        apart.destroy();
-      } finally {
-        done();
+  for (const [k, source] of pile.sources.entries()) {
+    const { input, values } = source;
+    const { bound, done } = source.made
+      ? madeRows(input, size.from, size.to, source.made)
+      : await put(input);
+    const given = source.table ?? table;
+    try {
+      const down = Math.floor(k / layers);
+      const layer = k % layers;
+      if (!down) {
+        const view = texture.createView({
+          dimension: '2d',
+          baseArrayLayer: layer,
+          arrayLayerCount: 1,
+        });
+        dispatch(checks, device, pile.fill, [bound], view, size, values, given);
+        continue;
       }
+      const apart = bandTexture(device, width, rows, 4);
+      dispatch(
+        checks,
+        device,
+        pile.fill,
+        [bound],
+        apart.createView(),
+        size,
+        values,
+        given,
+      );
+      const encoder = device.createCommandEncoder({ label: 'pile' });
+      encoder.copyTextureToTexture(
+        { texture: apart },
+        { texture, origin: [0, down * rows, layer] },
+        [width, rows],
+      );
+      device.queue.submit([encoder.finish()]);
+      apart.destroy();
+    } finally {
+      done();
     }
-  } catch (error) {
-    texture.destroy();
-    throw error;
   }
-  return texture;
 }
 
 /** A source's rows a band reads, made for it (`Pile`'s `made`), bound where they start. */
@@ -707,43 +708,52 @@ export function rowsInMemory(
             bound: whole(grid),
             done: () => {},
           });
-          for (let from = 0; from < height; from += most) {
-            const to = Math.min(height, from + most);
-            const size = { width, height, from, to };
-            const piled = await pileOf(checks, device, pile, size, put, table);
-            const all = to - from === height;
-            const band = all
-              ? target
-              : bandTexture(device, width, to - from, output.channels);
-            try {
-              dispatch(
-                checks,
-                device,
-                kernel,
-                bound,
-                band.createView(),
-                size,
-                values,
-                table,
-                noted,
-                piled,
-              );
-              if (!all) {
-                const encoder = device.createCommandEncoder({
-                  label: 'band in',
-                });
-                encoder.copyTextureToTexture(
-                  { texture: band },
-                  { texture: target, origin: [0, from] },
-                  [width, to - from],
+          const piled = pileTexture(
+            device,
+            pile.sources.length,
+            width,
+            Math.min(most, height),
+          );
+          try {
+            for (let from = 0; from < height; from += most) {
+              const to = Math.min(height, from + most);
+              const size = { width, height, from, to };
+              await pileOf(checks, device, pile, size, put, piled, table);
+              const all = to - from === height;
+              const band = all
+                ? target
+                : bandTexture(device, width, to - from, output.channels);
+              try {
+                dispatch(
+                  checks,
+                  device,
+                  kernel,
+                  bound,
+                  band.createView(),
+                  size,
+                  values,
+                  table,
+                  noted,
+                  piled,
                 );
-                device.queue.submit([encoder.finish()]);
+                if (!all) {
+                  const encoder = device.createCommandEncoder({
+                    label: 'band in',
+                  });
+                  encoder.copyTextureToTexture(
+                    { texture: band },
+                    { texture: target, origin: [0, from] },
+                    [width, to - from],
+                  );
+                  device.queue.submit([encoder.finish()]);
+                }
+              } finally {
+                if (!all) band.destroy();
               }
-            } finally {
-              piled.destroy();
-              if (!all) band.destroy();
+              pile.banded?.(to, height);
             }
-            pile.banded?.(to, height);
+          } finally {
+            piled.destroy();
           }
         }
       } catch (error) {
@@ -948,95 +958,116 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
           pool.done(data);
         }
       };
-      for (let from = 0, rows = most; from < height; from += rows) {
-        // Fewer rows where what a band reads round them is more (a box
-        // reaching far), down to one.
-        rows = most;
-        while (
-          rows > 1 &&
-          2 * bandBytes(from, Math.min(height, from + rows)) > room
-        ) {
-          rows = Math.ceil(rows / 2);
-        }
-        const to = Math.min(height, from + rows);
-        const made: { texture: GPUTexture; bytes: number }[] = [];
-        const puts: Put[] = [];
-        try {
-          const bound: Bound[] = [];
-          for (const input of inputs) {
-            const one = await put(input, from, to);
-            puts.push(one);
-            bound.push(one.bound);
+      /** The pile's texture, made for the first band and kept for the rest. */
+      let piles: { texture: GPUTexture; bytes: number } | null = null;
+      try {
+        for (let from = 0, rows = most; from < height; from += rows) {
+          // Fewer rows where what a band reads round them is more (a box
+          // reaching far), down to one.
+          rows = most;
+          while (
+            rows > 1 &&
+            2 * bandBytes(from, Math.min(height, from + rows)) > room
+          ) {
+            rows = Math.ceil(rows / 2);
           }
-          let layers: GPUTexture | undefined;
-          if (pile) {
-            const bytes = piled * (to - from);
+          const to = Math.min(height, from + rows);
+          const made: { texture: GPUTexture; bytes: number }[] = [];
+          const puts: Put[] = [];
+          try {
+            const bound: Bound[] = [];
+            for (const input of inputs) {
+              const one = await put(input, from, to);
+              puts.push(one);
+              bound.push(one.bound);
+            }
+            if (pile && !piles) {
+              const bytes = piled * Math.min(most, height);
+              await pool.take(bytes);
+              piles = {
+                texture: pileTexture(
+                  device,
+                  pile.sources.length,
+                  width,
+                  Math.min(most, height),
+                ),
+                bytes,
+              };
+            }
+            if (pile && piles) {
+              await pileOf(
+                checks,
+                device,
+                pile,
+                { width, height, from, to },
+                (input) => put(input, from, to),
+                piles.texture,
+                table,
+              );
+            }
+            const bytes = bytesOf(output, to - from);
             await pool.take(bytes);
-            layers = await pileOf(
+            const target = bandTexture(
+              device,
+              width,
+              to - from,
+              output.channels,
+            );
+            made.push({ texture: target, bytes });
+            dispatch(
               checks,
               device,
-              pile,
+              kernel,
+              bound,
+              target.createView(),
               { width, height, from, to },
-              (input) => put(input, from, to),
+              values,
               table,
-            ).catch((error) => {
-              pool.done(bytes);
-              throw error;
-            });
-            made.push({ texture: layers, bytes });
-          }
-          const bytes = bytesOf(output, to - from);
-          await pool.take(bytes);
-          const target = bandTexture(device, width, to - from, output.channels);
-          made.push({ texture: target, bytes });
-          dispatch(
-            checks,
-            device,
-            kernel,
-            bound,
-            target.createView(),
-            { width, height, from, to },
-            values,
-            table,
-            noted,
-            layers,
-          );
-          if (output.texture) {
-            const encoder = device.createCommandEncoder({ label: 'band in' });
-            encoder.copyTextureToTexture(
-              { texture: target },
-              { texture: output.texture, origin: [0, from] },
-              [width, to - from],
+              noted,
+              piles?.texture,
             );
-            device.queue.submit([encoder.finish()]);
-          } else if (output.plane) {
-            const floats = await readBand(
-              device,
-              target,
-              output.channels,
-              pool,
-            );
-            try {
-              await output.plane.write(floats, {
-                x: 0,
-                y: from,
-                width,
-                height: to - from,
-              });
-            } finally {
-              pool.done(floats);
+            if (output.texture) {
+              const encoder = device.createCommandEncoder({ label: 'band in' });
+              encoder.copyTextureToTexture(
+                { texture: target },
+                { texture: output.texture, origin: [0, from] },
+                [width, to - from],
+              );
+              device.queue.submit([encoder.finish()]);
+            } else if (output.plane) {
+              const floats = await readBand(
+                device,
+                target,
+                output.channels,
+                pool,
+              );
+              try {
+                await output.plane.write(floats, {
+                  x: 0,
+                  y: from,
+                  width,
+                  height: to - from,
+                });
+              } finally {
+                pool.done(floats);
+              }
+            } else {
+              throw new Error(`${kernel.name}: a grid let go.`);
             }
-          } else {
-            throw new Error(`${kernel.name}: a grid let go.`);
+          } finally {
+            for (const one of puts) one.done();
+            for (const { texture, bytes } of made) {
+              texture.destroy();
+              pool.done(bytes);
+            }
           }
-        } finally {
-          for (const one of puts) one.done();
-          for (const { texture, bytes } of made) {
-            texture.destroy();
-            pool.done(bytes);
-          }
+          if (pile) pile.banded?.(to, height);
         }
-        if (pile) pile.banded?.(to, height);
+      } finally {
+        if (piles) {
+          piles.texture.destroy();
+          pool.done(piles.bytes);
+        }
       }
     },
   };
