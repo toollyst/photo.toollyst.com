@@ -33,6 +33,7 @@ import {
   MAX_CURVE_POINTS,
   MAX_DELAY,
   MAX_DURATION,
+  MAX_OUTLINE_WIDTH,
   MAX_WIDTH_SHARE,
   MIN_DELAY,
   MIN_PLACEMENT,
@@ -1317,7 +1318,7 @@ export function propInput(spec: PropSpec): z.ZodType | null {
                   width: z
                     .number()
                     .min(0)
-                    .max(10)
+                    .max(MAX_OUTLINE_WIDTH)
                     .optional()
                     .describe('% of the shorter side; 0 hides it.'),
                 }

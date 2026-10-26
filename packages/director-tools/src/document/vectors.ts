@@ -63,6 +63,7 @@ import {
 import {
   isTraceStopped,
   LINE_JOINS,
+  MAX_OUTLINE_WIDTH,
   MIN_TRACE_COLORS,
   PATH_OPS,
   PATHFINDER_OPS,
@@ -364,7 +365,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           width: z
             .number()
             .min(0)
-            .max(10)
+            .max(MAX_OUTLINE_WIDTH)
             .nullable()
             .describe('paint_edge: % of the shorter side; 0 hides it.'),
         })
