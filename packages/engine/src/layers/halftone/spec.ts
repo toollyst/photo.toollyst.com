@@ -7,13 +7,17 @@ export const halftone = defineLayer({
   description: 'Redraws the image as printed dots, bigger where it is darker.',
   role: 'pixel',
   props: {
+    // Photoshop's Color Halftone dots are 4–127 px at most round
+    // (RT-180; was 0.3–6%).
     size: prop.number({
       of: 'short',
       label: 'Dot spacing',
       hint: 'A share of the shorter side of the image.',
       default: 1.2,
-      min: 0.3,
-      max: 6,
+      min: 0.02,
+      max: 12,
+      sliderMin: 0.3,
+      sliderMax: 6,
       step: 0.1,
       unit: '%',
       slider: true,

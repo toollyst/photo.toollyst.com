@@ -45,19 +45,35 @@ const on =
   (values: Record<string, unknown>): boolean =>
     values[key] === true;
 
+/** Photoshop's Layer Style lengths, the most of each, in pixels (RT-180). */
+const PHOTOSHOP_PX = {
+  /** Drop Shadow's and Inner Shadow's Distance. */
+  distance: 30_000,
+  /** Every Size, Satin's Distance and Stroke's Size. */
+  size: 250,
+  /** Bevel & Emboss's Soften. */
+  soften: 16,
+} as const;
+
+/**
+ * A length, % of the shorter side: Photoshop's most (`px`) is reached on a
+ * 1080 px side, and on any larger one; the slider ends at `slider`.
+ */
 const percent = (
   label: string,
   hint: string,
   defaultValue: number,
-  max: number,
+  slider: number,
   visible: (values: Record<string, unknown>) => boolean,
+  px: keyof typeof PHOTOSHOP_PX = 'size',
 ) =>
   prop.number({
     label,
     hint,
     default: defaultValue,
     min: 0,
-    max,
+    max: Math.max(slider, Math.ceil(PHOTOSHOP_PX[px] / 10.8)),
+    sliderMax: slider,
     of: 'short',
     step: 0.1,
     unit: '%',
@@ -326,7 +342,14 @@ export const STYLE_PROPS = {
   styleShadowOpacity: opacity('Shadow opacity', 60, shadow),
   styleShadowAngle: angle('Shadow angle', shadow),
   styleShadowGlobal: globalLight(shadow),
-  styleShadowDistance: percent('Shadow distance', DISTANCE_HINT, 1, 20, shadow),
+  styleShadowDistance: percent(
+    'Shadow distance',
+    DISTANCE_HINT,
+    1,
+    20,
+    shadow,
+    'distance',
+  ),
   styleShadowSize: percent('Shadow size', SIZE_HINT, 1.5, 20, shadow),
   styleShadowSpread: spread('Shadow spread', shadow),
   styleShadowBlend: blendOf('Shadow blend', 'multiply', shadow),
@@ -385,6 +408,7 @@ export const STYLE_PROPS = {
     0.5,
     20,
     innerShadow,
+    'distance',
   ),
   styleInnerShadowSize: percent(
     'Inner shadow size',
@@ -746,6 +770,7 @@ export const STYLE_PROPS = {
     0,
     10,
     bevel,
+    'soften',
   ),
   styleBevelAngle: angle('Light angle', bevel),
   styleBevelAltitude: prop.number({

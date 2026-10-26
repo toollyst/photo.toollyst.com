@@ -75,8 +75,10 @@ export const threeDProps = () => ({
   threeDDepth: prop.number({
     label: 'Depth',
     default: 10,
+    // Illustrator's 3D Extrude depth goes to 2000 pt (RT-180; was 100%).
     min: 0,
-    max: 100,
+    max: 200,
+    sliderMax: 100,
     unit: '%',
     slider: true,
     of: 'short',

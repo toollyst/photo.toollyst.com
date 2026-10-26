@@ -62,8 +62,11 @@ export const distort = defineLayer({
       label: 'Height',
       hint: 'How far the waves move pixels, a share of the shorter side.',
       default: 1.5,
-      min: 0.1,
-      max: 20,
+      // Photoshop's Wave moves 1–999 px (RT-180; was 0.1–20%).
+      min: 0.005,
+      max: 100,
+      sliderMin: 0.1,
+      sliderMax: 20,
       step: 0.1,
       unit: '%',
       slider: true,

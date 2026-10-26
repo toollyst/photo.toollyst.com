@@ -20,6 +20,7 @@ import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { addLayer } from './layers';
 import { placePath } from './place';
+import { withinRange } from './prop-range';
 import { PATH_TOOL } from './read';
 
 type XY = { x: number; y: number };
@@ -98,7 +99,7 @@ export function drawLines(
     ...placePath(path, frame),
     fill: input.fill ?? 'transparent',
     stroke: input.color ?? '#000000',
-    strokeWidth: Math.max(0.05, Math.min(10, input.width ?? 0.3)),
+    strokeWidth: withinRange('path', 'strokeWidth', input.width ?? 0.3),
   };
   return addLayer(
     photo,

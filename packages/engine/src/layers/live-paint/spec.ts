@@ -1,3 +1,4 @@
+import { MAX_OUTLINE_WIDTH } from '../../core/geometry';
 import { MAX_LIVE_PAINT_GAP } from '../../core/live-paint';
 import type { Subpath } from '../../core/vector-path';
 import { prop } from '../../schema';
@@ -88,7 +89,8 @@ export const livePaint = defineLayer({
       hint: 'Width of the edges not stroked on their own, as a share of the photo’s shorter side. 0 hides them.',
       default: 0.3,
       min: 0,
-      max: 10,
+      max: MAX_OUTLINE_WIDTH,
+      sliderMax: 10,
       step: 0.1,
       unit: '%',
       slider: true,

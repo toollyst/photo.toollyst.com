@@ -296,6 +296,7 @@ export {
   FULL_RECT,
   fitAspect,
   MAX_CANVAS,
+  MAX_OUTLINE_WIDTH,
   MIN_PLACEMENT,
   parseAspect,
   pixelRect,

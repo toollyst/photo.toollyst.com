@@ -1,4 +1,5 @@
 import { alignedDashes } from '../core/dash-align';
+import { MAX_OUTLINE_WIDTH } from '../core/geometry';
 import {
   type ColorStop,
   colorAt,
@@ -98,8 +99,10 @@ export function outlineProps({
       label,
       hint: 'As a share of the photo’s shorter side. A dash of 0 with round ends is a dot.',
       default: value,
+      // As long as the widest outline (RT-180; was 20%).
       min: 0,
-      max: 20,
+      max: MAX_OUTLINE_WIDTH,
+      sliderMax: 20,
       step: 0.1,
       unit: '%',
       visible: custom,

@@ -125,8 +125,10 @@ export const stylize = defineLayer({
       label: 'Height',
       hint: 'How deep the relief is.',
       default: 3,
+      // Photoshop's Emboss is 1–100 px high (RT-180; was 10).
       min: 1,
-      max: 10,
+      max: 100,
+      sliderMax: 10,
       unit: 'px',
       slider: true,
       visible: method('emboss'),

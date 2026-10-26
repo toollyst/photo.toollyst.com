@@ -11,12 +11,15 @@ export const hdrToning = defineLayer({
     'Photoshop’s HDR Toning on one photo: flattens the light of large areas and brings their detail out, for the look of a merged HDR.',
   role: 'pixel',
   props: {
+    // Photoshop's Edge Glow radius is 1–500 px (RT-180; was 0.2–20%).
     radius: prop.number({
       label: 'Radius',
       hint: 'How large an area counts as one light, as a share of the short side.',
       default: 3,
-      min: 0.2,
-      max: 20,
+      min: 0.005,
+      max: 50,
+      sliderMin: 0.2,
+      sliderMax: 20,
       step: 0.1,
       unit: '%',
       of: 'short',

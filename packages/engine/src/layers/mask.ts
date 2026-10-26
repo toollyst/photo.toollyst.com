@@ -120,8 +120,10 @@ export const MASK_PROPS = {
     label: 'Mask soft edge',
     of: 'short',
     default: 5,
+    // Photoshop's mask Feather goes to 1000 px (RT-180; was 50%).
     min: 0,
-    max: 50,
+    max: 100,
+    sliderMax: 50,
     step: 0.5,
     unit: '%',
     slider: true,
