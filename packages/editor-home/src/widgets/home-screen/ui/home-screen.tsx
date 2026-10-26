@@ -42,12 +42,13 @@ import {
   useState,
 } from 'react';
 
+import { keepScroll } from '../lib/keep-scroll';
 import { HomeCard } from './home-card';
 import { HomeStyle } from './home-style';
 import { Masonry } from './masonry';
 
 /** Where Home was scrolled when a photo took its place: Home again starts there. */
-let left: number | null = null;
+let left = 0;
 
 /**
  * Takes a work off Recent, and says that it did (and when something it
@@ -167,18 +168,25 @@ export function HomeScreen({ content }: { content: ReactNode }) {
 
   const loading = works === null;
 
-  // Back from a photo: Home scrolled as it was, once.
-  const [startAt, setStartAt] = useState(() => left ?? undefined);
-  const shown = useRef(scroller);
+  // Back from a photo: Home scrolled as it was, once its content can hold
+  // that, and kept there through the layout's changes until the person
+  // scrolls. The grid says when its cards are set (before the virtualizer
+  // hears the scroll, so the cards there draw in the first frame); any
+  // other change of size, the observer.
+  const kept = useRef<ReturnType<typeof keepScroll>>(null);
   useLayoutEffect(() => {
-    shown.current = scroller;
-  });
-  useLayoutEffect(
-    () => () => {
-      left = shown.current?.scrollTop ?? null;
-    },
-    [],
-  );
+    if (!scroller) return;
+    const keeping = keepScroll(scroller, left);
+    kept.current = keeping;
+    const observer = new ResizeObserver(keeping.settle);
+    observer.observe(scroller);
+    for (const part of scroller.children) observer.observe(part);
+    return () => {
+      observer.disconnect();
+      kept.current = null;
+      left = keeping.stop();
+    };
+  }, [scroller]);
 
   const workCard = (work: Work) => {
     const when = whenText(work.updatedAt, t);
@@ -212,8 +220,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
       keyOf={(work) => work.id}
       aspectOf={(work) => work.width / work.height}
       scroller={scroller}
-      startAt={startAt}
-      onStarted={() => setStartAt(undefined)}
+      onLayout={() => kept.current?.settle()}
       label={t('Recent')}
     >
       {workCard}

@@ -16,8 +16,7 @@ export function Masonry<T>({
   keyOf,
   aspectOf,
   scroller,
-  startAt,
-  onStarted,
+  onLayout,
   label,
   children,
 }: {
@@ -27,10 +26,11 @@ export function Masonry<T>({
   aspectOf: (item: T) => number;
   /** The element that scrolls (Home), once it is there. */
   scroller: HTMLElement | null;
-  /** Where the scroller starts once the cards are there (Home again). */
-  startAt?: number;
-  /** Said once the scroller is where `startAt` puts it. */
-  onStarted?: () => void;
+  /**
+   * Said after every change, the cards' height set: the scroller's room is
+   * known before the frame (Home's place put back before its scroll event).
+   */
+  onLayout?: () => void;
   label: string;
   children: (item: T) => ReactNode;
 }) {
@@ -68,6 +68,9 @@ export function Masonry<T>({
   const virtualizer = useVirtualizer({
     count: box.width ? items.length : 0,
     getScrollElement: () => scroller,
+    // Where the scroller is: taking it, the virtualizer scrolls it there,
+    // so never back to the top from under a place Home kept.
+    initialOffset: () => scroller?.scrollTop ?? 0,
     estimateSize: (index) => cardHeight(column, aspectOf(items[index])),
     getItemKey: (index) => keyOf(items[index]),
     lanes,
@@ -85,14 +88,8 @@ export function Masonry<T>({
     virtualizer.measure();
   });
 
-  // Back where it was, before the cards paint: the virtualizer follows the
-  // scroll (its event comes before the next frame) and draws what is there.
   useLayoutEffect(() => {
-    if (startAt === undefined || !scroller || !box.width || !items.length) {
-      return;
-    }
-    scroller.scrollTop = startAt;
-    onStarted?.();
+    onLayout?.();
   });
 
   return (
