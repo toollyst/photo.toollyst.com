@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { alignAffine, aligner } from '../../src/stack/align';
+import { alignAffine, aligner, apply, type Warp } from '../../src/stack/align';
 import { alignAffineBefore } from './align-before';
 
 /*
  * The alignment made quicker for many photos (G5: what the reference
  * gives every alignment worked out once, the points in typed arrays, no
- * closures a pixel): the very warps it found before (`align-before.ts`),
- * to the bit, one photo at a time or many against one reference.
+ * closures a pixel; a level given up on once steps stop finding a better
+ * warp): photos lined up at least as well as it did before
+ * (`align-before.ts`), the same one photo at a time or many against one
+ * reference.
  */
 
 /** A scene with edges at every scale, moved by `warp` (x' = a·x + c·y + e …) and lit by `gain`. */
@@ -32,6 +34,34 @@ function scene(
   return gray;
 }
 
+/** The warp from the reference to a scene moved by `move`: its inverse. */
+function truth([a, b, c, d, e, f]: number[]): Warp {
+  const det = a * d - b * c;
+  return [
+    d / det,
+    -b / det,
+    -c / det,
+    a / det,
+    (c * f - d * e) / det,
+    (b * e - a * f) / det,
+  ];
+}
+
+/** How far `warp` puts the picture's corners from where `move` puts them, in pixels. */
+const missed = (warp: Warp, move: number[], width: number, height: number) =>
+  Math.max(
+    ...[
+      [0, 0],
+      [width, 0],
+      [0, height],
+      [width, height],
+    ].map(([x, y]) => {
+      const [p, q] = apply(warp, x, y);
+      const [r, t] = apply(truth(move), x, y);
+      return Math.hypot(p - r, q - t);
+    }),
+  );
+
 const MOVES = [
   [1, 0, 0, 1, 0, 0],
   [1, 0, 0, 1, 3.5, -2.25],
@@ -40,22 +70,38 @@ const MOVES = [
 ];
 
 describe('Aligning photos', () => {
-  for (const [width, height] of [
-    [200, 136],
-    [96, 40],
-    [17, 13],
+  // Each size, and how many of its moves it lined up before.
+  for (const [width, height, least] of [
+    [200, 136, 8],
+    [96, 40, 4],
+    [17, 13, 2],
   ]) {
-    it(`finds the warps it found before, bit for bit (${width} × ${height})`, () => {
+    it(`lines photos up at least as well as before (${width} × ${height})`, () => {
       const reference = scene(width, height, MOVES[0]);
       const align = aligner(reference, width, height);
+      let lined = 0;
       for (const [n, move] of MOVES.entries()) {
         for (const gain of [1, 0.4]) {
           const moving = scene(width, height, move, gain);
-          const before = alignAffineBefore(reference, moving, width, height);
-          expect(align(moving), `move ${n} gain ${gain}`).toEqual(before);
-          expect(alignAffine(reference, moving, width, height)).toEqual(before);
+          const warp = align(moving);
+          expect(alignAffine(reference, moving, width, height)).toEqual(warp);
+          // Where it lined the photo up before (within a pixel); too small
+          // a picture for a move, neither does.
+          const before = missed(
+            alignAffineBefore(reference, moving, width, height),
+            move,
+            width,
+            height,
+          );
+          if (before > 1) continue;
+          lined++;
+          expect(
+            missed(warp, move, width, height),
+            `move ${n} gain ${gain}`,
+          ).toBeLessThanOrEqual(before + 0.01);
         }
       }
+      expect(lined).toBeGreaterThanOrEqual(least);
     });
   }
 });

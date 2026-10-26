@@ -6,8 +6,8 @@ import {
 
 /*
  * `src/stack/align.ts`'s alignment as it was before it was made quicker
- * for many photos (G5): what `align.test.ts` holds the new code to, bit
- * for bit. Never changed.
+ * for many photos (G5): what `align.test.ts` holds the new code to (it
+ * lines photos up at least as well). Never changed.
  */
 
 /** x' = a·x + c·y + e, y' = b·x + d·y + f: from the reference to the moving picture. */

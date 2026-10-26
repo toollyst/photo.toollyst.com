@@ -149,6 +149,9 @@ function templateOf(template: Layer, translationOnly: boolean): Template {
   };
 }
 
+/** Steps in a row that find no warp better than the best so far before giving up. */
+const PATIENCE = 8;
+
 /** One level's inverse compositional Lucas–Kanade, from `start`. */
 function refine(template: Template, moving: Layer, start: Warp): Warp {
   const { params, xs, ys, values, descents, hessian } = template;
@@ -158,6 +161,12 @@ function refine(template: Template, moving: Layer, start: Warp): Warp {
   const right = width - 1;
   const bottom = height - 1;
   let warp = start;
+  // The warp with the least mean squared error so far: steps that find
+  // none less for a while are not converging (another scene, too far
+  // off), so that one is kept.
+  let least = Number.POSITIVE_INFINITY;
+  let best = start;
+  let worse = 0;
   for (let iteration = 0; iteration < 30; iteration++) {
     // The six sums of steepest descent times error, each added in the
     // points' order (a translation's two the first two).
@@ -167,6 +176,8 @@ function refine(template: Template, moving: Layer, start: Warp): Warp {
     let g3 = 0;
     let g4 = 0;
     let g5 = 0;
+    let squared = 0;
+    let seen = 0;
     const [w0, w1, w2, w3, w4, w5] = warp;
     for (let k = 0; k < count; k++) {
       const x = xs[k];
@@ -190,6 +201,8 @@ function refine(template: Template, moving: Layer, start: Warp): Warp {
       const value = upper + (lower - upper) * ty;
       if (Number.isNaN(value)) continue;
       const error = value - values[k];
+      squared += error * error;
+      seen++;
       const at = k * params;
       g0 += descents[at] * error;
       g1 += descents[at + 1] * error;
@@ -199,6 +212,12 @@ function refine(template: Template, moving: Layer, start: Warp): Warp {
       g4 += descents[at + 4] * error;
       g5 += descents[at + 5] * error;
     }
+    const now = seen ? squared / seen : Number.POSITIVE_INFINITY;
+    if (now < least) {
+      least = now;
+      best = warp;
+      worse = 0;
+    } else if (++worse === PATIENCE) return best;
     const g = translationOnly ? [g0, g1] : [g0, g1, g2, g3, g4, g5];
     const delta = solve(hessian, g);
     if (!delta) break;
