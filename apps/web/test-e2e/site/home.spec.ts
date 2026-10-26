@@ -400,7 +400,7 @@ test('each sample compares whole pictures, in their own shape', async ({
   }
 });
 
-test('the page follows the system’s theme', async ({ page }) => {
+test('the page stays light whatever the system’s theme', async ({ page }) => {
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/');
@@ -421,6 +421,6 @@ test('the page follows the system’s theme', async ({ page }) => {
         const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
         return (r + g + b) / 3 > 128;
       });
-    expect(light, scheme).toBe(scheme === 'light');
+    expect(light, scheme).toBe(true);
   }
 });

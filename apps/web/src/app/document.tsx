@@ -39,12 +39,8 @@ export const rootMetadata = (locale: Locale): Metadata => ({
   verification: siteVerification(),
 });
 
-export const rootViewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0e0e12' },
-  ],
-};
+// The site is always light, in a dark system too.
+export const rootViewport: Viewport = { themeColor: '#ffffff' };
 
 export function RootDocument({
   locale,

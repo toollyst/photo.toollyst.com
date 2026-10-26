@@ -225,17 +225,15 @@
 
 /*
  * The site's pop look (the design canvas, 930–950): stickers lined in ink
- * with hard shadows, on fields of colour. The bright colours are the same in
- * both themes; in dark the paper and the fields deepen, the words on them
- * turn light, and so do the lines and the hard shadows (`--pop-line`,
- * `--pop-shadow`), which ink would lose on the dark. Used as `bg-pop-…`,
+ * with hard shadows, on fields of colour. Light only: the site keeps it in
+ * a dark system too (user 2026-10-26). Used as `bg-pop-…`,
  * `text-pop-…`, `border-pop-line`, `shadow-pop-…` (a colour's shadow is the
  * size and `pop-cast-…`), `rounded-pop-…` and `text-(length:--pop-type-…)`
  * for the type's sizes.
  */
 :root {
   --pop-ink: #16131c;
-  /* Softer words on a sticker that stays light in both themes. */
+  /* Softer words on a light sticker. */
   --pop-ink-soft: #5b5666;
   --pop-white: #ffffff;
   --pop-violet: #6a47f5;
@@ -295,25 +293,6 @@
   --pop-type-hero: clamp(72px, 11.5vw, 150px);
   --pop-type-giant: clamp(62px, 10vw, 140px);
   --pop-type-wordmark: min(15vw, 212px);
-}
-
-.dark {
-  --pop-paper: #0f0d14;
-  --pop-text: #f5f2fb;
-  --pop-soft: #aba5b8;
-  --pop-card: #1a1722;
-  --pop-line: #f5f2fb;
-  --pop-shadow: #f5f2fb;
-  --pop-accent: #8a6bff;
-  --pop-on-field-accent: #b49cff;
-  --pop-field-lemon: #3a3312;
-  --pop-field-tang: #4a2210;
-  --pop-field-violet: #2d1f78;
-  --pop-field-mint: #123a2f;
-  --pop-on-field: #f5f2fb;
-  --pop-on-field-soft: #d3cce0;
-  --pop-dot: #ffe36b;
-  --pop-night: #08070b;
 }
 
 @theme inline {
