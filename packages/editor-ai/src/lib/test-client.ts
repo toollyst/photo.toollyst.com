@@ -64,6 +64,12 @@ export type TestClient = {
   photoProgress(
     photoId: string,
   ): { done: number; total: number; message: string | null } | null;
+  /**
+   * The photo's layers the stage shows: those showing their preview while
+   * full size is worked out (`previews`), and those with their full-size
+   * result (`steps`), by step id.
+   */
+  photoShown(photoId: string): { previews: string[]; steps: string[] };
 };
 
 /** One progress notification of a call. */
@@ -148,6 +154,13 @@ export function installTestClient() {
       const { progress, status } = usePhotoStore.getState();
       const found = progress[photoId];
       return found ? { ...found, message: status[photoId] ?? null } : null;
+    },
+    photoShown: (photoId) => {
+      const results = usePhotoStore.getState().results[photoId];
+      return {
+        previews: Object.keys(results?.previews ?? {}),
+        steps: Object.keys(results?.steps ?? {}),
+      };
     },
   };
 }
