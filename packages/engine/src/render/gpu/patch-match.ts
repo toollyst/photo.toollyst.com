@@ -59,6 +59,9 @@ const DECLARATIONS: Record<Binding, (name: string, at: number) => string> = {
     `@group(0) @binding(${at}) var<storage, read> ${name}: array<u32, ${WEIGHT_COUNT}>;`,
 };
 
+/** A workgroup's side, in threads. */
+const WORKGROUP = 16;
+
 /** Pure helpers, as the reference's. */
 const WGSL_COMMON = /* wgsl */ `
 const R: i32 = 3;
@@ -138,6 +141,45 @@ fn distance(t: vec2i, s: vec2i, bound: u32) -> u32 {
       let x = t.x + dx;
       if (x < 0 || x >= size.x) { continue; }
       let a = fixed_at(vec2i(x, y));
+      let b = fixed_at(vec2i(s.x + dx, s.y + dy));
+      let d = min(vec4u(abs(a - b)) >> vec4u(6u), vec4u(4095u));
+      let dd = d * d;
+      sum += dd.x + dd.y + dd.z + dd.w;
+    }
+    if (sum > bound) { return sum; }
+  }
+  return sum;
+}
+`;
+
+/**
+ * The pixels round a workgroup's targets in fixed point, read once into
+ * its memory (`load_tile`, before any thread returns), and a patch
+ * distance from a target among them (`distance_here`): what `distance`
+ * gives, the target's pixels from the tile.
+ */
+const WGSL_TILE = /* wgsl */ `
+const TILE: u32 = ${WORKGROUP + 6}u;
+var<workgroup> tile: array<vec4i, ${(WORKGROUP + 6) ** 2}>;
+fn load_tile(origin: vec2i, local: vec2u) {
+  let size = vec2i(textureDimensions(base));
+  for (var i = local.y * ${WORKGROUP}u + local.x; i < TILE * TILE; i += ${WORKGROUP ** 2}u) {
+    let q = origin + vec2i(i32(i % TILE), i32(i / TILE));
+    if (all(q >= vec2i(0)) && all(q < size)) { tile[i] = fixed_at(q); }
+  }
+  workgroupBarrier();
+}
+fn distance_here(t: vec2i, origin: vec2i, s: vec2i, bound: u32) -> u32 {
+  let size = vec2i(textureDimensions(base));
+  var sum = 0u;
+  for (var dy = -R; dy <= R; dy++) {
+    let y = t.y + dy;
+    if (y < 0 || y >= size.y) { continue; }
+    let row = u32(y - origin.y) * TILE;
+    for (var dx = -R; dx <= R; dx++) {
+      let x = t.x + dx;
+      if (x < 0 || x >= size.x) { continue; }
+      let a = tile[row + u32(x - origin.x)];
       let b = fixed_at(vec2i(s.x + dx, s.y + dy));
       let d = min(vec4u(abs(a - b)) >> vec4u(6u), vec4u(4095u));
       let dd = d * d;
@@ -348,14 +390,16 @@ const SHADERS: Record<KernelName, Shader> = {
       field: 'bits',
       next: 'field out',
     },
-    helpers: [WGSL_BASE],
+    helpers: [WGSL_BASE, WGSL_TILE],
     main: /* wgsl */ `
+  let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
+  load_tile(origin, local.xy);
   if (id.x >= i32(u.grownW) || id.y >= i32(u.grownH)) { return; }
   let p = id + vec2i(i32(u.grownX), i32(u.grownY));
   let m = textureLoad(field, id, 0).r;
   var cost = NONE;
   if ((textureLoad(marks, p, 0).r & TARGET) != 0u && m != NONE) {
-    cost = distance(p, unpack(m), NONE);
+    cost = distance_here(p, origin, unpack(m), NONE);
   }
   textureStore(next, id, vec4u(m, cost, 0u, 0u));`,
   },
@@ -366,8 +410,10 @@ const SHADERS: Record<KernelName, Shader> = {
       field: 'bits',
       next: 'field out',
     },
-    helpers: [WGSL_BASE, WGSL_SOURCES],
+    helpers: [WGSL_BASE, WGSL_TILE, WGSL_SOURCES],
     main: /* wgsl */ `
+  let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
+  load_tile(origin, local.xy);
   if (id.x >= i32(u.grownW) || id.y >= i32(u.grownH)) { return; }
   let p = id + vec2i(i32(u.grownX), i32(u.grownY));
   let f = textureLoad(field, id, 0);
@@ -386,7 +432,7 @@ const SHADERS: Record<KernelName, Shader> = {
       if (!is_source(c)) { continue; }
       let s = pack(c);
       if (s == best) { continue; }
-      let e = distance(p, c, cost);
+      let e = distance_here(p, origin, c, cost);
       if (e < cost) {
         best = s;
         cost = e;
@@ -408,7 +454,7 @@ const SHADERS: Record<KernelName, Shader> = {
         s = pack(c);
         if (s == best) { continue; }
       }
-      let e = distance(p, unpack(s), cost);
+      let e = distance_here(p, origin, unpack(s), cost);
       if (e < cost) {
         best = s;
         cost = e;
@@ -419,13 +465,23 @@ const SHADERS: Record<KernelName, Shader> = {
   },
   count: {
     bindings: { marks: 'bits', field: 'bits', counts: 'counts atomic' },
-    helpers: [],
+    // The workgroup's own counts first, then added to the whole once.
+    helpers: [`var<workgroup> own: array<atomic<u32>, ${BUCKETS}>;`],
     main: /* wgsl */ `
-  if (id.x >= i32(u.grownW) || id.y >= i32(u.grownH)) { return; }
-  let cost = textureLoad(field, id, 0).g;
-  let p = id + vec2i(i32(u.grownX), i32(u.grownY));
-  if ((textureLoad(marks, p, 0).r & TARGET) != 0u && cost != NONE) {
-    atomicAdd(&counts[bucket_of(cost)], 1u);
+  let index = local.y * ${WORKGROUP}u + local.x;
+  for (var b = index; b < ${BUCKETS}u; b += ${WORKGROUP ** 2}u) { atomicStore(&own[b], 0u); }
+  workgroupBarrier();
+  if (id.x < i32(u.grownW) && id.y < i32(u.grownH)) {
+    let cost = textureLoad(field, id, 0).g;
+    let p = id + vec2i(i32(u.grownX), i32(u.grownY));
+    if ((textureLoad(marks, p, 0).r & TARGET) != 0u && cost != NONE) {
+      atomicAdd(&own[bucket_of(cost)], 1u);
+    }
+  }
+  workgroupBarrier();
+  for (var b = index; b < ${BUCKETS}u; b += ${WORKGROUP ** 2}u) {
+    let n = atomicLoad(&own[b]);
+    if (n > 0u) { atomicAdd(&counts[b], n); }
   }`,
   },
   spread: {
@@ -457,8 +513,22 @@ const SHADERS: Record<KernelName, Shader> = {
       spread: 'spread',
       part: 'picture out',
     },
-    helpers: [WGSL_BASE],
+    // The matches of the patches over the workgroup's pixels, read once.
+    helpers: [
+      WGSL_BASE,
+      `var<workgroup> fields: array<vec2u, ${(WORKGROUP + 6) ** 2}>;`,
+    ],
     main: /* wgsl */ `
+  let grown = vec2i(i32(u.grownX), i32(u.grownY));
+  let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.boxX), i32(u.boxY)) - grown - R;
+  let span = vec2i(textureDimensions(field));
+  for (var i = local.y * ${WORKGROUP}u + local.x; i < ${(WORKGROUP + 6) ** 2}u; i += ${WORKGROUP ** 2}u) {
+    let q = origin + vec2i(i32(i % ${WORKGROUP + 6}u), i32(i / ${WORKGROUP + 6}u));
+    var f = vec2u(NONE, NONE);
+    if (all(q >= vec2i(0)) && all(q < span)) { f = textureLoad(field, q, 0).rg; }
+    fields[i] = f;
+  }
+  workgroupBarrier();
   if (id.x >= i32(u.boxW) || id.y >= i32(u.boxH)) { return; }
   let p = id + vec2i(i32(u.boxX), i32(u.boxY));
   if ((textureLoad(marks, p, 0).r & HOLE) == 0u) {
@@ -467,14 +537,14 @@ const SHADERS: Record<KernelName, Shader> = {
   }
   let size = vec2i(textureDimensions(base));
   let unit = max(1u, (spread[0] >> 7u) * u.share);
-  let grown = vec2i(i32(u.grownX), i32(u.grownY));
   var high = vec4i(0);
   var low = vec4u(0u);
   var weight = 0u;
   for (var ty = max(0, p.y - R); ty <= min(size.y - 1, p.y + R); ty++) {
     for (var tx = max(0, p.x - R); tx <= min(size.x - 1, p.x + R); tx++) {
       let t = vec2i(tx, ty);
-      let f = textureLoad(field, t - grown, 0);
+      let at = t - grown - origin;
+      let f = fields[u32(at.y) * ${WORKGROUP + 6}u + u32(at.x)];
       if (f.r == NONE) { continue; }
       let wt = select(weights[min(${WEIGHT_COUNT - 1}u, f.g / unit)], 1u, u.uniform != 0u);
       let q = fixed_at(unpack(f.r) + p - t);
@@ -490,8 +560,6 @@ const SHADERS: Record<KernelName, Shader> = {
   textureStore(part, id, value_of(weighted_means(high, low, weight)));`,
   },
 };
-
-const WORKGROUP = 16;
 
 /** A kernel's WGSL: its uniforms at binding 0, then what it reads and writes in `KERNELS`' order. */
 export function shaderOf(name: KernelName): string {
@@ -512,7 +580,11 @@ ${bindings}
 ${WGSL_COMMON}
 ${shader.helpers.join('\n')}
 @compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
-fn main(@builtin(global_invocation_id) thread: vec3u) {
+fn main(
+  @builtin(global_invocation_id) thread: vec3u,
+  @builtin(local_invocation_id) local: vec3u,
+  @builtin(workgroup_id) group: vec3u,
+) {
   _ = u;
   let id = vec2i(thread.xy);
 ${shader.main}
@@ -595,6 +667,11 @@ export class GpuRunner implements Runner<GpuGrid> {
 
   bits(width: number, height: number) {
     return this.texture(width, height, 'r32uint');
+  }
+
+  /** The caller's texture as a grid the fill reads (never let go here). */
+  held(texture: GPUTexture, width: number, height: number): GpuGrid {
+    return { width, height, texture, buffer: null, picture: null };
   }
 
   field(width: number, height: number) {
@@ -703,18 +780,95 @@ export class GpuRunner implements Runner<GpuGrid> {
   }
 }
 
+const holePipelines = new WeakMap<GPUDevice, Map<string, GPUComputePipeline>>();
+
+/**
+ * Where to fill in `box` of `picture`, as `gpuFill` takes it: an r32uint
+ * texture of the box's size, 1 where `test` (WGSL `fn hole(c: vec4f) ->
+ * bool`) says, worked out on the GPU. The caller destroys it.
+ */
+export function holeOnGpu(
+  device: GPUDevice,
+  picture: Picture,
+  box: PixelBox,
+  test: string,
+): GPUTexture {
+  let made = holePipelines.get(device);
+  if (!made) {
+    made = new Map();
+    holePipelines.set(device, made);
+  }
+  let pipeline = made.get(test);
+  if (!pipeline) {
+    const code = /* wgsl */ `
+@group(0) @binding(0) var input: texture_2d<f32>;
+@group(0) @binding(1) var holes: texture_storage_2d<r32uint, write>;
+@group(0) @binding(2) var<uniform> at: vec2u;
+${test}
+@compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= textureDimensions(holes))) { return; }
+  let c = textureLoad(input, id.xy + at, 0);
+  textureStore(holes, id.xy, vec4u(select(0u, 1u, hole(c)), 0u, 0u, 0u));
+}
+`;
+    pipeline = device.createComputePipeline({
+      label: 'fill hole',
+      layout: 'auto',
+      compute: {
+        module: device.createShaderModule({ label: 'fill hole', code }),
+        entryPoint: 'main',
+      },
+    });
+    made.set(test, pipeline);
+  }
+  const texture = device.createTexture({
+    label: 'fill hole',
+    size: [box.width, box.height],
+    format: 'r32uint',
+    usage: TEXTURE.TEXTURE_BINDING | TEXTURE.STORAGE_BINDING,
+  });
+  const at = device.createBuffer({
+    size: 16,
+    usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+  });
+  device.queue.writeBuffer(at, 0, new Uint32Array([box.x, box.y, 0, 0]));
+  const encoder = device.createCommandEncoder({ label: 'fill hole' });
+  const pass = encoder.beginComputePass();
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(
+    0,
+    device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: picture.texture.createView() },
+        { binding: 1, resource: texture.createView() },
+        { binding: 2, resource: { buffer: at } },
+      ],
+    }),
+  );
+  pass.dispatchWorkgroups(
+    Math.ceil(box.width / WORKGROUP),
+    Math.ceil(box.height / WORKGROUP),
+  );
+  pass.end();
+  device.queue.submit([encoder.finish()]);
+  at.destroy();
+  return texture;
+}
+
 /**
  * Fills the hole in `area` on the GPU, in place (`area` is the caller's
  * own: its hole is written): `hole` is 1 where to fill in `box` (its
- * size, on the area), `avoid` 1 where patches may not come from (the
- * area's size), `sampled` the box round where they may. A new picture of
- * the hole's box as filled.
+ * size, on the area: bytes, or a texture `holeOnGpu` made), `avoid` 1
+ * where patches may not come from (the area's size), `sampled` the box
+ * round where they may. A new picture of the hole's box as filled.
  */
 export function gpuFill(
   device: GPUDevice,
   area: Picture,
   box: PixelBox,
-  hole: Uint8Array,
+  hole: Uint8Array | GPUTexture,
   avoid: Uint8Array | undefined,
   sampled: PixelBox | null,
   seed: number,
@@ -727,7 +881,10 @@ export function gpuFill(
     sampled,
     Boolean(avoid),
   );
-  const holeGrid = runner.bitsOf(hole, box.width, box.height);
+  const holeGrid =
+    hole instanceof Uint8Array
+      ? runner.bitsOf(hole, box.width, box.height)
+      : runner.held(hole, box.width, box.height);
   const avoidGrid = avoid
     ? runner.bitsOf(avoid, area.width, area.height)
     : null;
@@ -739,7 +896,7 @@ export function gpuFill(
     avoidGrid,
   );
   runFill(driver, levels, seed);
-  runner.free(holeGrid);
+  if (hole instanceof Uint8Array) runner.free(holeGrid);
   if (avoidGrid) runner.free(avoidGrid);
   runner.flush();
   return (driver.result as GpuGrid).picture as Picture;

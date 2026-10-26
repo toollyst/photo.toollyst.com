@@ -1,7 +1,8 @@
+import { testedBoxesOf } from '../../render/gpu/bounds';
 import { rgbaOf } from '../../render/gpu/color';
 import { framedPicture } from '../../render/gpu/frame';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import { gpuFill } from '../../render/gpu/patch-match';
+import { gpuFill, holeOnGpu } from '../../render/gpu/patch-match';
 import {
   closePicture,
   floatsOf,
@@ -11,8 +12,6 @@ import {
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { mappedPicture } from '../../render/gpu/resample';
-import { holeIn } from '../../retouch/patch-match-parallel';
-import { boundsOf } from '../../retouch/pixels';
 import { straightenedSize, tiltMap, type transform, turnedSize } from './spec';
 
 /*
@@ -93,13 +92,24 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-/** A white sheet's tilt read as where to fill: 1 where it doesn't reach. */
+/** A white sheet's tilt read as where to fill: where it doesn't reach. */
+const WGSL_HOLE = `${WGSL_OUTSIDE}
+fn hole(c: vec4f) -> bool { return outside(c.a); }`;
+
+/** The box round where a white sheet's tilt doesn't reach. */
+const HOLE_BOX = {
+  name: 'transform hole box',
+  code: `${WGSL_HOLE}
+fn test(c: vec4f, at: vec2u) -> u32 { return select(0u, 2u, hole(c)); }`,
+};
+
+/** Where to fill read off the GPU, for the bench: 1 where the sheet doesn't reach. */
 const HOLE: LevelReadout = {
   name: 'transform hole',
   code: /* wgsl */ `
-${WGSL_OUTSIDE}
+${WGSL_HOLE}
 fn levels(c: vec4f, p: vec2u) -> vec4u {
-  return vec4u(select(0u, 1u, outside(c.a)), 0u, 0u, 0u);
+  return vec4u(select(0u, 1u, hole(c)), 0u, 0u, 0u);
 }
 `,
 };
@@ -122,20 +132,16 @@ const FILL_SEED = 1;
 
 /**
  * The tilted picture and a white sheet turned the same way into the
- * straightened size, and where the sheet doesn't reach (1s), read off
- * the GPU by the test the fill's pass makes. Both pictures are the
- * caller's.
+ * straightened size: where the sheet doesn't reach is filled. Both
+ * pictures are the caller's.
  */
-async function tiltOf(device: GPUDevice, input: Picture, degrees: number) {
+function tiltOf(device: GPUDevice, input: Picture, degrees: number) {
   const size = straightenedSize(input, degrees, 'fill');
   const grown = tilted(device, input, degrees, size);
   const white = runPixelPass(device, WHITE, input, {});
   const sheet = tilted(device, white, degrees, size);
   closePicture(device, white);
-  const bytes = await levelsBy(device, sheet, HOLE);
-  const hole = new Uint8Array(size.width * size.height);
-  for (let p = 0; p < hole.length; p++) hole[p] = bytes[p * 4];
-  return { grown, sheet, hole, size };
+  return { grown, sheet, size };
 }
 
 /**
@@ -150,22 +156,24 @@ async function filled(
   input: Picture,
   degrees: number,
 ): Promise<Picture> {
-  const { grown, sheet, hole, size } = await tiltOf(device, input, degrees);
-  const box = boundsOf(hole, size.width, size.height);
+  const { grown, sheet, size } = tiltOf(device, input, degrees);
+  const box = (await testedBoxesOf(device, sheet, HOLE_BOX)).sure;
   if (!box) {
     closePicture(device, sheet);
     return grown;
   }
   // The fill writes the hole's box into `grown` and gives that box.
+  const hole = holeOnGpu(device, sheet, box, WGSL_HOLE);
   const part = gpuFill(
     device,
     grown,
     box,
-    holeIn(hole, size.width, box),
+    hole,
     undefined,
     { x: 0, y: 0, width: size.width, height: size.height },
     FILL_SEED,
   );
+  hole.destroy();
   closePicture(device, part);
   const out = runPixelPass(device, OPAQUE, grown, {}, { pictures: { sheet } });
   closePicture(device, grown);
@@ -192,7 +200,10 @@ export async function fillOf(
     props.flipH,
     props.flipV,
   );
-  const { grown, sheet, hole } = await tiltOf(device, turn, props.angle);
+  const { grown, sheet, size } = tiltOf(device, turn, props.angle);
+  const bytes = await levelsBy(device, sheet, HOLE);
+  const hole = new Uint8Array(size.width * size.height);
+  for (let p = 0; p < hole.length; p++) hole[p] = bytes[p * 4];
   const floats = await floatsOf(device, grown);
   closePicture(device, grown);
   closePicture(device, sheet);

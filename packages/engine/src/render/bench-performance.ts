@@ -188,6 +188,11 @@ export const HEAVY_SETTINGS: { name: string; kind: string; given: Props }[] = [
     given: { edges: 'fill' },
   },
   {
+    name: 'transform 45° + fill',
+    kind: 'transform',
+    given: { edges: 'fill', angle: 45 },
+  },
+  {
     name: 'stack × 16',
     kind: 'stack',
     given: { photos: Array.from({ length: 15 }, () => OTHER_PHOTO) },
