@@ -3,7 +3,6 @@
 // (files in the data folder, a save dialog, the clipboard), the app's menu,
 // outside agents over localhost MCP, and updates from GitHub Releases.
 import { appendFileSync, readFileSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -14,6 +13,7 @@ import {
   createMachineInfo,
   createPhotoKeeper,
   menuAccelerators,
+  replaceFile,
   windowKey,
 } from '@photo/platform-desktop/main';
 import {
@@ -191,7 +191,8 @@ function handleBridge() {
         ? await dialog.showSaveDialog(owner, options)
         : await dialog.showSaveDialog(options);
       if (canceled || !filePath) return false;
-      await writeFile(filePath, data);
+      // Written whole: a failed Export leaves the file it replaces (RT-183).
+      await replaceFile(filePath, data);
       return true;
     },
   );

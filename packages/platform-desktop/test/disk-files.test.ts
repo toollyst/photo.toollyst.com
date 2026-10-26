@@ -1,9 +1,12 @@
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +14,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { createDiskFiles, writeWholeSync } from '../main';
+import { createDiskFiles, replaceFile, writeWholeSync } from '../main';
 
 /*
  * Files in the data folder are written whole, one write of a file at a
@@ -88,5 +91,52 @@ describe('a write that fails (RT-181)', () => {
       .poll(() => readdirSync(join(root, 'works/a')))
       .toEqual(['pixels.tif']);
     expect(await files.usage()).toBe(4);
+  });
+});
+
+describe('the person’s own file, replaced (RT-183)', () => {
+  const refused = {} as unknown as Uint8Array;
+  const bytes = (text: string) => new TextEncoder().encode(text);
+
+  it('is still theirs, byte for byte, when the new one fails to land', async () => {
+    const root = folder();
+    const file = join(root, 'Photo.jpg');
+    writeFileSync(file, 'the original');
+    await expect(replaceFile(file, refused)).rejects.toThrow();
+    expect(readFileSync(file, 'utf8')).toBe('the original');
+    expect(readdirSync(root)).toEqual(['Photo.jpg']);
+  });
+
+  it('is replaced whole, keeping who may read it', async () => {
+    const root = folder();
+    const file = join(root, 'Photo.jpg');
+    writeFileSync(file, 'the original');
+    chmodSync(file, 0o640);
+    await replaceFile(file, bytes('the export'));
+    expect(readFileSync(file, 'utf8')).toBe('the export');
+    expect(statSync(file).mode & 0o777).toBe(0o640);
+    expect(readdirSync(root)).toEqual(['Photo.jpg']);
+  });
+
+  it('through a link the person picked, replaces what it points to', async () => {
+    const root = folder();
+    writeFileSync(join(root, 'real.jpg'), 'the original');
+    symlinkSync(join(root, 'real.jpg'), join(root, 'link.jpg'));
+    await replaceFile(join(root, 'link.jpg'), bytes('the export'));
+    expect(readFileSync(join(root, 'real.jpg'), 'utf8')).toBe('the export');
+    expect(readlinkSync(join(root, 'link.jpg'))).toBe(join(root, 'real.jpg'));
+  });
+
+  it('refuses a link when asked to, and leaves both as they were', async () => {
+    const root = folder();
+    writeFileSync(join(root, 'real.jpg'), 'the original');
+    symlinkSync(join(root, 'real.jpg'), join(root, 'link.jpg'));
+    await expect(
+      replaceFile(join(root, 'link.jpg'), bytes('the export'), {
+        noLink: true,
+      }),
+    ).rejects.toMatchObject({ code: 'ELOOP' });
+    expect(readFileSync(join(root, 'real.jpg'), 'utf8')).toBe('the original');
+    expect(readlinkSync(join(root, 'link.jpg'))).toBe(join(root, 'real.jpg'));
   });
 });

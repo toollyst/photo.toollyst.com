@@ -14,10 +14,12 @@ import {
   writeSync,
 } from 'node:fs';
 import {
+  lstat,
   mkdir,
   open,
   readdir,
   readFile,
+  realpath,
   rename,
   rm,
   stat,
@@ -198,6 +200,33 @@ export function writeWholeSync(path: string, text: string, mode = 0o600) {
   } finally {
     ours.delete(temporary);
   }
+}
+
+/**
+ * Replaces a file of the person's (Export, an agent's save) as `writeWhole`
+ * does, so a write that fails (a full disk, a quit) leaves the file they
+ * had, never an emptied one. It keeps who may read it. A link the person
+ * picked replaces what it points to; with `noLink` a link is refused
+ * (ELOOP), as an agent's save into an allowed folder never goes through one.
+ */
+export async function replaceFile(
+  path: string,
+  data: Uint8Array,
+  { noLink = false }: { noLink?: boolean } = {},
+) {
+  const named = await lstat(path).catch(() => null);
+  if (noLink && named?.isSymbolicLink()) {
+    throw Object.assign(new Error(`${path} is a link.`), { code: 'ELOOP' });
+  }
+  const target = named?.isSymbolicLink()
+    ? await realpath(path).catch(() => path)
+    : path;
+  const info = await stat(target).catch(() => null);
+  await writeWhole(
+    target,
+    data,
+    info?.isFile() ? info.mode & 0o777 : undefined,
+  );
 }
 
 /**
