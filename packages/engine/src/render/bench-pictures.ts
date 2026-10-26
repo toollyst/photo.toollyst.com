@@ -154,6 +154,39 @@ export function shotOf(id: string): number | null {
   return first === SAME_PHOTO && Number(k) > 0 ? Number(k) : null;
 }
 
+/** The id prefix of shots of other sizes (`sizedShotOf`). */
+const SIZED_SHOT = 'bench-sized';
+
+/** The ids of `count` shots of the scene, each moved a little and each of another size (`sizedShotOf`). */
+export const sizedShotIds = (count: number) =>
+  Array.from({ length: count }, (_, k) => `${SIZED_SHOT} ${k + 1}`);
+
+/** Which shot of other sizes `id` is (`sizedShotIds`), from 1; 0 for another id. */
+export function sizedShot(id: string): number {
+  const [first, k] = id.split(' ');
+  return first === SIZED_SHOT && Number(k) > 0 ? Number(k) : 0;
+}
+
+/**
+ * Shot `id` (`sizedShotIds`) for a picture `width` × `height`: the scene
+ * as `samePhotoOf` moves and lights shot k, drawn smaller and of another
+ * shape than the picture, each shot its own size (another camera's, or
+ * cropped); null for another id. A new bitmap: whoever asks closes it.
+ */
+export function sizedShotOf(
+  id: string,
+  width: number,
+  height: number,
+): ImageBitmap | null {
+  const shot = sizedShot(id);
+  if (!shot) return null;
+  return otherDrawn(
+    Math.max(1, Math.round(width * (0.55 + 0.02 * shot))),
+    Math.max(1, Math.round(height * (0.8 - 0.01 * shot))),
+    shot,
+  );
+}
+
 /**
  * Another open photo as `otherPhotoOf` draws it, at the picture's own
  * size (shots of one camera to merge); shot `shot` past 0 of the scene

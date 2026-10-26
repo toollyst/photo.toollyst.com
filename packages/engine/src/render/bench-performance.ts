@@ -6,12 +6,14 @@ import { canvasCopyOf } from './bench-canvas-step';
 import { DRAWING_CASES } from './bench-drawing';
 import { type GpuMemory, meterDevice } from './bench-memory';
 import {
-  OTHER_PHOTO,
   otherPhotoOf,
   pictureOf,
   samePhotoOf,
   shotIds,
   shotOf,
+  sizedShot,
+  sizedShotIds,
+  sizedShotOf,
 } from './bench-pictures';
 import { type Timing, timeRuns } from './bench-timing';
 import { reading } from './cache';
@@ -207,8 +209,8 @@ export const HEAVY_SETTINGS: {
     given: { edges: 'fill', angle: 45 },
   },
   // Sixteen shots of the photo's size, each moved a little and lit a
-  // little apart, each way to merge them; of other sizes (each sized as
-  // it is merged); and a median of eighty, lined up the first time and
+  // little apart, each way to merge them; fifteen of other sizes, each
+  // its own picture and size (each sized as it is merged); and a median of eighty, lined up the first time and
   // again.
   ...['hdr', 'focus', 'median', 'mean', 'lighten', 'darken'].map((mode) => ({
     name: `stack × 16 ${mode}`,
@@ -218,7 +220,7 @@ export const HEAVY_SETTINGS: {
   {
     name: 'stack × 16 hdr, sized',
     kind: 'stack',
-    given: { photos: Array.from({ length: 15 }, () => OTHER_PHOTO) },
+    given: { photos: sizedShotIds(15) },
   },
   {
     name: 'stack × 80 median',
@@ -360,9 +362,17 @@ async function onGpu(
   // (80 of 24 MP, 30 GB, which the engine keeps on the disk's scratch, not
   // the GPU) the shots repeat, and a repeated one lines up as found.
   const most = Math.max(1, Math.floor(SHOTS_HELD / (width * height * 16)));
-  const drawn = new Map<number, Picture>();
+  const drawn = new Map<number | string, Picture>();
   const shots = new Map<string, Picture>();
   for (const id of same) {
+    const sized = sizedShotOf(id, width, height);
+    if (sized) {
+      const picture = pictureOfBitmap(device, sized);
+      sized.close();
+      drawn.set(id, picture);
+      shots.set(id, picture);
+      continue;
+    }
     const shot = (shotOf(id) ?? 0) % most;
     let picture = drawn.get(shot);
     if (!picture) {
@@ -455,7 +465,9 @@ async function layerTime({
   const layer = gpuLayer(kind, props);
   if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
   const same = Array.isArray(props.photos)
-    ? (props.photos as string[]).filter((id) => shotOf(id) !== null)
+    ? (props.photos as string[]).filter(
+        (id) => shotOf(id) !== null || sizedShot(id) > 0,
+      )
     : [];
   const gpu = await onGpu({ width, height, scale }, true, same);
   try {
