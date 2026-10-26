@@ -1000,13 +1000,17 @@ export function layoutRich(
           ? (extra + after - before) / 2
           : -before);
   }
-  const last = placed[placed.length - 1];
-  // To the bottom of the last line's letters (vertical type: its column's left).
-  const height = last
-    ? vertical
-      ? last.across + last.size / 2
-      : last.across + last.size - last.rise
-    : 0;
+  // To the bottom of the lowest line's letters (vertical type: the left of
+  // the furthest column). Most often the last; a paragraph spaced back up
+  // past the first (RT-187) stands out above, as a hanging quote does.
+  const height = Math.max(
+    0,
+    ...placed.map((line) =>
+      vertical
+        ? line.across + line.size / 2
+        : line.across + line.size - line.rise,
+    ),
+  );
   const lo = Math.min(...placed.map((line) => line.start));
   const hi = Math.max(...placed.map((line) => line.start + line.width));
   // Laid from where the leftmost line starts, so the block hugs its letters.

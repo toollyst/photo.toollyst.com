@@ -248,6 +248,9 @@ describe('styled text', () => {
         // The second paragraph is 21,600% of 50 px above where it would be.
         const four = pieces.find((piece) => piece.text.startsWith('f'));
         expect(four && four.y < (pieces[0]?.y ?? 0)).toBe(true);
+        // The block still runs down from the first line: warped text is
+        // drawn on a canvas of the block's size first.
+        expect(made.block.height).toBeGreaterThan(0);
       }
     }
   });
