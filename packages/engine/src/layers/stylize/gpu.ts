@@ -1,14 +1,23 @@
 import { rgbOfHex } from '../../core/color-space';
-import { type ExtrudeSettings, extrude } from '../../filters/extrude';
+import {
+  EXTRUDE_COLOR,
+  EXTRUDE_KEPT,
+  EXTRUDE_LIGHTS,
+  type ExtrudeSettings,
+  extrudeMap,
+} from '../../filters/extrude';
 import { hash } from '../../filters/hash';
+import { TEXTURE } from '../../render/gpu/flags';
 import { type GatherPass, runGatherPass } from '../../render/gpu/gather';
 import { WGSL_HASH } from '../../render/gpu/hash';
 import { kuwaharaPicture } from '../../render/gpu/kuwahara';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import {
-  floatsOf,
+  closePicture,
+  newPicture,
   type Picture,
   pictureOfFloats,
+  withRows,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { type RowPass, runRowPass } from '../../render/gpu/rows';
@@ -20,8 +29,8 @@ import type { stylize } from './spec';
  * Photoshop's gray in levels of 255 where a filter compares it with a
  * number of levels. Where the 8-bit filter rounds a random place, the GPU
  * rounds the hash's own bits (or the CPU works the places out), so both
- * pick the same pixels. Extrude draws its blocks on the CPU in floats for
- * now (painted one over another in order); the rest are passes.
+ * pick the same pixels. Extrude's blocks are worked out on the CPU and
+ * painted by a pass (`extruded`); the rest are passes.
  */
 
 /** Emboss: gray, its relief the difference between two pixels across the light. */
@@ -249,9 +258,12 @@ fn pixel(p: vec2i) -> vec4f {
 };
 
 /**
- * Extrude on the CPU, in floats: the picture read off the GPU, its blocks
- * drawn by `filters/extrude.ts` on straight levels that are not rounded,
- * and put back. A bridge until the blocks are drawn on the GPU.
+ * Extrude: where every pixel ends up worked out on the CPU as the 8-bit
+ * filter works it (`extrudeMap`: the same doubles decide, the tiles' sums
+ * taken from the picture's levels as it holds them, read off the GPU
+ * once), then painted on the GPU from the picture's floats by that map.
+ * What a pixel shows is its own color, a face's pixel of the picture, or
+ * a tile's mean times a face's light; its alpha is its own.
  */
 async function extruded(
   device: GPUDevice,
@@ -259,12 +271,112 @@ async function extruded(
   settings: ExtrudeSettings,
 ): Promise<Picture> {
   const { width, height } = input;
-  const levels = await floatsOf(device, input);
-  for (let i = 0; i < levels.length; i++) levels[i] *= 255;
-  const out = extrude({ data: levels, width, height }, settings);
-  for (let i = 0; i < out.length; i++) out[i] /= 255;
-  return pictureOfFloats(device, width, height, out);
+  const { map, colors, columns, rows } = await withRows(
+    device,
+    input,
+    (lines) =>
+      extrudeMap(width, height, settings, (x, y, w, h) => {
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        for (let j = y; j < y + h; j++) {
+          const line = lines[j];
+          for (let q = x * 4; q < (x + w) * 4; q += 4) {
+            r += Math.fround(line[q] * 255);
+            g += Math.fround(line[q + 1] * 255);
+            b += Math.fround(line[q + 2] * 255);
+          }
+        }
+        const n = w * h;
+        return [r / n, g / n, b / n];
+      }),
+  );
+  const shows = device.createTexture({
+    size: [width, height],
+    format: 'r32uint',
+    usage: TEXTURE.TEXTURE_BINDING | TEXTURE.COPY_DST,
+  });
+  device.queue.writeTexture(
+    { texture: shows },
+    map,
+    { bytesPerRow: width * 4, rowsPerImage: height },
+    [width, height],
+  );
+  // Each tile's mean in floats, a pixel a tile.
+  const means = new Float32Array(columns * rows * 4);
+  colors.forEach((color, index) => {
+    if (!color) return;
+    for (let c = 0; c < 3; c++) means[index * 4 + c] = color[c] / 255;
+  });
+  const tiles = pictureOfFloats(device, columns, rows, means);
+  const output = newPicture(device, width, height);
+  let pipeline = extrudePipelines.get(device);
+  if (!pipeline) {
+    pipeline = device.createComputePipeline({
+      label: 'stylize extrude',
+      layout: 'auto',
+      compute: {
+        module: device.createShaderModule({
+          label: 'stylize extrude',
+          code: EXTRUDE,
+        }),
+        entryPoint: 'main',
+      },
+    });
+    extrudePipelines.set(device, pipeline);
+  }
+  const encoder = device.createCommandEncoder({ label: 'stylize extrude' });
+  const pass = encoder.beginComputePass();
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(
+    0,
+    device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: input.texture.createView() },
+        { binding: 1, resource: shows.createView() },
+        { binding: 2, resource: tiles.texture.createView() },
+        { binding: 3, resource: output.texture.createView() },
+      ],
+    }),
+  );
+  pass.dispatchWorkgroups(Math.ceil(width / 16), Math.ceil(height / 16));
+  pass.end();
+  device.queue.submit([encoder.finish()]);
+  shows.destroy();
+  closePicture(device, tiles);
+  return output;
 }
+
+/** Extrude's paint (`extrudeMap`'s codes): kept, a face's pixel + 1, or a tile's color by a light. */
+const EXTRUDE = /* wgsl */ `
+@group(0) @binding(0) var input: texture_2d<f32>;
+@group(0) @binding(1) var shows: texture_2d<u32>;
+@group(0) @binding(2) var tiles: texture_2d<f32>;
+@group(0) @binding(3) var output: texture_storage_2d<rgba32float, write>;
+
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let size = textureDimensions(output);
+  if (id.x >= size.x || id.y >= size.y) { return; }
+  let own = textureLoad(input, id.xy, 0);
+  let code = textureLoad(shows, id.xy, 0).r;
+  var rgb = own.rgb;
+  if (code >= ${EXTRUDE_COLOR}u) {
+    var lights = array<f32, ${EXTRUDE_LIGHTS.length}>(${EXTRUDE_LIGHTS.join(', ')});
+    let tile = code & 0x0fffffffu;
+    let columns = textureDimensions(tiles).x;
+    let color = textureLoad(tiles, vec2u(tile % columns, tile / columns), 0).rgb;
+    rgb = color * lights[(code >> 28u) & 7u];
+  } else if (code != ${EXTRUDE_KEPT}u) {
+    let at = code - 1u;
+    rgb = textureLoad(input, vec2u(at % size.x, at / size.x), 0).rgb;
+  }
+  textureStore(output, id.xy, vec4f(rgb, own.a));
+}
+`;
+
+const extrudePipelines = new WeakMap<GPUDevice, GPUComputePipeline>();
 
 export const gpuStylize: GpuRenderer<typeof stylize.props> = (
   input,

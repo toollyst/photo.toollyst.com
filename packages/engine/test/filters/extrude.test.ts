@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { type ExtrudeSettings, extrude } from '../../src/filters/extrude';
+import {
+  EXTRUDE_COLOR,
+  EXTRUDE_LIGHTS,
+  type ExtrudeSettings,
+  extrude,
+  extrudeMap,
+} from '../../src/filters/extrude';
+import { extrudeBefore } from './extrude-before';
 
 const W = 60;
 const H = 60;
@@ -99,6 +106,100 @@ describe('Extrude', () => {
       }
       expect(apart).toBeLessThanOrEqual(0.5);
       expect(between).toBeGreaterThan(0);
+    }
+  });
+
+  /** A picture of every kind of tile: noise over a ramp, `width` × `height`, levels 0–255 (bytes) and unrounded (floats). */
+  function noisy(width: number, height: number) {
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const floats = new Float32Array(width * height * 4);
+    for (let q = 0; q < width * height; q++) {
+      const x = q % width;
+      for (let c = 0; c < 3; c++) {
+        floats[q * 4 + c] = Math.fround(
+          Math.min(1, (x / width) * 0.6 + random() * 0.4) * (c === 1 ? 0.8 : 1),
+        );
+      }
+      floats[q * 4 + 3] = Math.fround(0.5 + random() * 0.5);
+    }
+    return floats;
+  }
+  const EVERY: ExtrudeSettings[] = [];
+  for (const type of ['blocks', 'pyramids'] as const)
+    for (const depthBy of ['random', 'level'] as const)
+      for (const solid of [false, true])
+        for (const maskIncomplete of [false, true])
+          for (const [size, depth] of [
+            [7, 40],
+            [2.6, 9],
+            [13, 120],
+          ])
+            EVERY.push({ type, depthBy, solid, maskIncomplete, size, depth });
+
+  it('draws what it drew before, to the bit, on bytes and floats', () => {
+    const [width, height] = [53, 41];
+    const floats = noisy(width, height);
+    const bytes = Uint8ClampedArray.from(floats, (v) => v * 255);
+    const levels = floats.map((v) => v * 255);
+    for (const settings of EVERY) {
+      const picture = { data: bytes, width, height };
+      expect(extrude(picture, settings)).toEqual(
+        extrudeBefore(picture, settings),
+      );
+      const unrounded = { data: levels, width, height };
+      expect(extrude(unrounded, settings)).toEqual(
+        extrudeBefore(unrounded, settings),
+      );
+    }
+  });
+
+  it("maps every pixel to what it shows: the GPU engine's paint gives the floats the CPU draws", () => {
+    // The pass in `layers/stylize/gpu.ts`, as its WGSL works it in floats.
+    const [width, height] = [53, 41];
+    const floats = noisy(width, height);
+    const levels = floats.map((v) => v * 255);
+    for (const settings of EVERY) {
+      const { map, colors, columns } = extrudeMap(
+        width,
+        height,
+        settings,
+        (x, y, w, h) => {
+          const sum = [0, 0, 0];
+          for (let j = y; j < y + h; j++)
+            for (let i = x; i < x + w; i++)
+              for (let c = 0; c < 3; c++)
+                sum[c] += Math.fround(floats[(j * width + i) * 4 + c] * 255);
+          return [sum[0] / (w * h), sum[1] / (w * h), sum[2] / (w * h)];
+        },
+      );
+      const drawn = extrudeBefore({ data: levels, width, height }, settings);
+      let apart = 0;
+      let painted = 0;
+      for (let p = 0; p < width * height; p++) {
+        const code = map[p];
+        for (let c = 0; c < 4; c++) {
+          let v = floats[p * 4 + c];
+          if (c < 3 && code >= EXTRUDE_COLOR) {
+            const tile = code & 0x0fffffff;
+            expect(tile % columns).toBeLessThan(columns);
+            v = Math.fround(
+              Math.fround((colors[tile]?.[c] ?? Number.NaN) / 255) *
+                Math.fround(EXTRUDE_LIGHTS[(code >>> 28) & 7]),
+            );
+          } else if (c < 3 && code !== 0) {
+            v = floats[(code - 1) * 4 + c];
+          }
+          if (c === 0 && code !== 0) painted++;
+          apart = Math.max(apart, Math.abs(v - drawn[p * 4 + c] / 255));
+        }
+      }
+      expect(painted).toBeGreaterThan(0);
+      // Only floats' rounding apart: the same pixels, from the same places.
+      expect(apart).toBeLessThan(1e-6);
     }
   });
 });
