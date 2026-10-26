@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { getLayerSpec, normalizeValue } from '../../src';
+import {
+  getLayerSpec,
+  MAX_CANVAS,
+  normalizeAppearance,
+  normalizeValue,
+  resolveEntry,
+} from '../../src';
 import { layerSpecs } from '../../src/layers';
 import { layerSchema } from '../../src/layers/define';
+import { shapePath } from '../../src/layers/shape/to-path';
 
 /*
  * Photoshop, Illustrator and Lightroom are the floor (AGENTS.md, RT-180):
@@ -249,5 +256,59 @@ describe('pixels and counts against Photoshop and Illustrator (RT-180)', () => {
     // Photoshop's High Pass: 0.1–1000 px; Emboss Height 1–100 px.
     expect(range('high-pass', 'radius')).toEqual([0.1, 1000]);
     expect(range('stylize', 'height')[1]).toBeGreaterThanOrEqual(100);
+  });
+
+  it('waves as short as a pixel on the largest canvas (RT-180b)', () => {
+    // Photoshop's Wave: Wavelength 1–999 px. The layer counts waves across
+    // the shorter side, so a 1 px wave on a 16384 px side is 16384 of them;
+    // its longest, one across the side, passes 999 px from 1080 px up.
+    // (Photoshop's Number of Generators lays several waves over each
+    // other; the layer draws one, so it has nothing to hold.)
+    const [least, most] = range('distort', 'waves');
+    expect(least).toBeLessThanOrEqual(1);
+    expect(most).toBeGreaterThanOrEqual(MAX_CANVAS);
+    expect(Number.isFinite(most)).toBe(true);
+  });
+
+  it('cuts a star’s inner corners anywhere from its points to its middle (RT-180b)', () => {
+    // Illustrator's Star takes Radius 1 and Radius 2 freely: the inner
+    // radius from the outer one down to 0.
+    expect(range('shape', 'depth')).toEqual([0, 100]);
+    const size = { width: 100, height: 100 };
+    for (const depth of [0, 100]) {
+      const [star] = shapePath(
+        { shape: 'star', points: 5, depth, radius: 2 },
+        size,
+      );
+      expect(
+        star.points.every(
+          (point) => Number.isFinite(point.x) && Number.isFinite(point.y),
+        ),
+      ).toBe(true);
+    }
+  });
+});
+
+describe('appearance lengths (RT-180b)', () => {
+  const entry = (given: Record<string, unknown>) =>
+    resolveEntry(normalizeAppearance([{ type: 'stroke', ...given }])[0]);
+
+  it('keeps a width, dash and move as given, past a hundredth', () => {
+    // Illustrator works to 0.001 pt: on a 16384 px side, 0.000006%.
+    const kept = entry({
+      width: 0.000006,
+      dashes: [0.00001, 0.12345],
+      x: -0.0001,
+    });
+    expect(kept?.width).toBe(0.000006);
+    expect(kept?.dashes).toEqual([0.00001, 0.12345]);
+    expect(kept?.x).toBe(-0.0001);
+  });
+
+  it('strokes the least type with Illustrator’s widest stroke', () => {
+    // On text the unit is the font size: a 1000 pt stroke on 0.1 pt type
+    // is a million percent of it.
+    expect(entry({ width: 1_000_000 })?.width).toBe(1_000_000);
+    expect(entry({ x: -1_000_000 })?.x).toBe(-1_000_000);
   });
 });

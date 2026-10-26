@@ -1,3 +1,4 @@
+import { MAX_CANVAS } from '../../core/geometry';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
@@ -52,8 +53,11 @@ export const distort = defineLayer({
       label: 'Waves',
       hint: 'How many waves or ridges across the picture.',
       default: 5,
+      // Photoshop's Wave is 1–999 px long: a 1 px wave on the largest
+      // canvas is this many across it (RT-180b; was 40).
       min: 1,
-      max: 40,
+      max: MAX_CANVAS,
+      sliderMax: 40,
       slider: true,
       visible: method('wave', 'ripple', 'zigzag'),
     }),

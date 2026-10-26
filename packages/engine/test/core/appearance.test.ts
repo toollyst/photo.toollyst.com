@@ -36,11 +36,12 @@ describe('appearance entries', () => {
         blend: 'nonsense',
         color: 'red',
         dashes: [1, 2, 3, 4, 5, 6, 7, 8],
-        x: -500,
+        // Past the most (MAX_APPEARANCE_LENGTH, RT-180b).
+        x: -5_000_000,
       },
     ]);
     expect(kept).toEqual([
-      { type: 'stroke', width: 0, dashes: [1, 2, 3, 4, 5, 6], x: -100 },
+      { type: 'stroke', width: 0, dashes: [1, 2, 3, 4, 5, 6], x: -1_000_000 },
     ]);
     expect(resolveEntry(kept[0])).toMatchObject({
       opacity: 100,
