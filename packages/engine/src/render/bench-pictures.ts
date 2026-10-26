@@ -143,20 +143,47 @@ export function otherPhotoOf(width: number, height: number): ImageBitmap {
 /** The id the benches give another open photo of the photo's own size (`samePhotoOf`). */
 export const SAME_PHOTO = 'bench-same';
 
-/** Another open photo as `otherPhotoOf` draws it, at the picture's own size (shots of one camera to merge). */
-export function samePhotoOf(width: number, height: number): ImageBitmap {
-  return otherDrawn(width, height);
+/** The ids of `count` shots of one scene, each moved a little (`samePhotoOf`'s `shot`): a merge's own shots. */
+export const shotIds = (count: number) =>
+  Array.from({ length: count }, (_, k) => `${SAME_PHOTO} ${k + 1}`);
+
+/** Which shot `id` is (`shotIds`): 0 for `SAME_PHOTO`, null for another id. */
+export function shotOf(id: string): number | null {
+  if (id === SAME_PHOTO) return 0;
+  const [first, k] = id.split(' ');
+  return first === SAME_PHOTO && Number(k) > 0 ? Number(k) : null;
 }
 
-function otherDrawn(w: number, h: number): ImageBitmap {
-  return kept(`other ${w}x${h}`, () => {
+/**
+ * Another open photo as `otherPhotoOf` draws it, at the picture's own
+ * size (shots of one camera to merge); shot `shot` past 0 of the scene
+ * moved a few pixels and a little lighter, each its own (not kept).
+ */
+export function samePhotoOf(
+  width: number,
+  height: number,
+  shot = 0,
+): ImageBitmap {
+  return otherDrawn(width, height, shot);
+}
+
+function otherDrawn(w: number, h: number, shot = 0): ImageBitmap {
+  const draw = () => {
     const [canvas, context] = createCanvas(w, h);
+    // Shot k: moved up to 6 px each way, lit up to 15 % apart.
+    const dx = ((shot * 7) % 13) - 6;
+    const dy = ((shot * 5) % 11) - 5;
+    context.translate(shot ? dx : 0, shot ? dy : 0);
+    context.filter = shot
+      ? `brightness(${0.85 + ((shot * 3) % 31) / 100})`
+      : 'none';
     const across = context.createLinearGradient(0, 0, w, h);
     across.addColorStop(0, '#d04020');
     across.addColorStop(0.5, '#e0d060');
     across.addColorStop(1, '#2050a0');
     context.fillStyle = across;
-    context.fillRect(0, 0, w, h);
+    // Past the edges a moved shot shows.
+    context.fillRect(-8, -8, w + 16, h + 16);
     context.lineWidth = Math.max(1, w / 60);
     context.strokeStyle = '#102030';
     for (let r = 1; r <= 5; r++) {
@@ -165,7 +192,8 @@ function otherDrawn(w: number, h: number): ImageBitmap {
       context.stroke();
     }
     return canvas.transferToImageBitmap();
-  });
+  };
+  return shot ? draw() : kept(`other ${w}x${h}`, draw);
 }
 
 /** A see-through layer for blending: colors across, alpha rising from the middle out. */

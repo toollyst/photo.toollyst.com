@@ -11,6 +11,8 @@ import {
   pictureOf,
   SAME_PHOTO,
   samePhotoOf,
+  shotIds,
+  shotOf,
 } from './bench-pictures';
 import { type Timing, timeRuns } from './bench-timing';
 import { reading } from './cache';
@@ -205,12 +207,14 @@ export const HEAVY_SETTINGS: {
     kind: 'transform',
     given: { edges: 'fill', angle: 45 },
   },
-  // Sixteen shots of the photo's size, each way to merge them; of other
-  // sizes (each sized as it is merged); and a median of eighty.
+  // Sixteen shots of the photo's size, each moved a little and lit a
+  // little apart, each way to merge them; of other sizes (each sized as
+  // it is merged); and a median of eighty, lined up the first time and
+  // again.
   ...['hdr', 'focus', 'median', 'mean', 'lighten', 'darken'].map((mode) => ({
     name: `stack × 16 ${mode}`,
     kind: 'stack',
-    given: { mode, photos: Array.from({ length: 15 }, () => SAME_PHOTO) },
+    given: { mode, photos: shotIds(15) },
   })),
   {
     name: 'stack × 16 hdr, sized',
@@ -222,7 +226,7 @@ export const HEAVY_SETTINGS: {
     kind: 'stack',
     given: {
       mode: 'median',
-      photos: Array.from({ length: 79 }, () => SAME_PHOTO),
+      photos: shotIds(79),
     },
   },
   {
@@ -230,7 +234,7 @@ export const HEAVY_SETTINGS: {
     kind: 'stack',
     given: {
       mode: 'median',
-      photos: Array.from({ length: 79 }, () => SAME_PHOTO),
+      photos: shotIds(79),
     },
     again: true,
   },
@@ -343,25 +347,29 @@ async function gpuChain(
 async function onGpu(
   { width, height, scale = 1 }: Sized,
   other = true,
-  same = false,
+  same: string[] = [],
 ) {
   const device = await gpuDevice();
   const input = pictureOfBitmap(device, pictureOf(width, height));
   const second = other
     ? pictureOfBitmap(device, otherPhotoOf(width, height))
     : null;
-  const third = same
-    ? pictureOfBitmap(device, samePhotoOf(width, height))
-    : null;
+  const shots = new Map<string, Picture>();
+  for (const id of same) {
+    if (shots.has(id)) continue;
+    const bitmap = samePhotoOf(width, height, shotOf(id) ?? 0);
+    shots.set(id, pictureOfBitmap(device, bitmap));
+    if (id !== SAME_PHOTO) bitmap.close();
+  }
   await device.queue.onSubmittedWorkDone();
   return {
     device,
     input,
-    context: gpuContext(device, second, scale, { width, height }, third),
+    context: gpuContext(device, second, scale, { width, height }, shots),
     close() {
       closePicture(device, input);
       if (second) closePicture(device, second);
-      if (third) closePicture(device, third);
+      for (const shot of shots.values()) closePicture(device, shot);
     },
   };
 }
@@ -434,7 +442,9 @@ async function layerTime({
   }
   const layer = gpuLayer(kind, props);
   if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
-  const same = Array.isArray(props.photos) && props.photos.includes(SAME_PHOTO);
+  const same = Array.isArray(props.photos)
+    ? (props.photos as string[]).filter((id) => shotOf(id) !== null)
+    : [];
   const gpu = await onGpu({ width, height, scale }, true, same);
   try {
     const timing = await timeRuns(

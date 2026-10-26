@@ -95,7 +95,6 @@ import {
   OTHER_PHOTO,
   otherPhotoOf,
   pictureOf,
-  SAME_PHOTO,
   shownApart,
 } from './bench-pictures';
 import { holdRawAssets, RAW_GIVEN, RAW_PICTURES } from './bench-raw';
@@ -311,8 +310,8 @@ export function gpuLayer(kind: string, given = benchProps(kind)) {
 }
 
 /**
- * As `canvasStep`'s: the other photo (`other`, uploaded; `same`, one of
- * the photo's size, when given), nothing under the layer, the worker's
+ * As `canvasStep`'s: the other photo (`other`, uploaded; `shots`, of the
+ * photo's size, by their ids, `shotIds`), nothing under the layer, the worker's
  * assets; with the input's `size`, the bench's other layer too
  * (`BENCH_LAYER`: drawn alone at that size, and as a brush draws it, as
  * the pipeline's `brushArt` cuts it).
@@ -322,16 +321,15 @@ export const gpuContext = (
   other: Picture | null = null,
   scale = 1,
   size: { width: number; height: number } | null = null,
-  same: Picture | null = null,
+  shots: ReadonlyMap<string, Picture> = new Map(),
 ): GpuContext => ({
   ...NO_SETTINGS,
   device,
   scale,
   status: () => {},
   photo: (id) => {
-    const picture =
-      id === OTHER_PHOTO ? other : id === SAME_PHOTO ? same : null;
-    return picture && otherOfPicture(device, picture);
+    const picture = id === OTHER_PHOTO ? other : shots.get(id);
+    return picture ? otherOfPicture(device, picture) : null;
   },
   under: null,
   // The assets the worker holds, as `canvasStep`'s.
