@@ -1,4 +1,5 @@
 import { boxRadii } from '../../core/box-blur';
+import type { Taps } from '../../core/resample-filter';
 import {
   type BandInput,
   type BandKernel,
@@ -10,11 +11,13 @@ import {
   sameInput,
 } from '../../render/gpu/bands';
 import { BUFFER } from '../../render/gpu/flags';
-import { NORMALIZE, pyramidBlendOn, totalOf } from '../../render/gpu/pyramid';
+import { pyramidBlendOn } from '../../render/gpu/pyramid';
 import type { Warp } from '../../stack/align';
 import {
   ROW_FLOATS,
+  type RowSpan,
   rowsAround,
+  sizedRows,
   warpRead,
   warpTable,
 } from '../../stack/band-rows';
@@ -32,23 +35,15 @@ import { focusRadius } from '../../stack/merge';
  */
 
 /**
- * A shot of another size than the result, sized only when it is used:
- * whole (`whole`, a grid `Rows.close` lets go) for one shot at a time, or
- * a band of its rows (`rows`, both in, let go by `done`) where every
- * shot's rows of a band are read at once (the median).
- */
-export type ShotSizing = {
-  whole(): Grid;
-  rows(top: number, bottom: number): { texture: GPUTexture; done(): void };
-};
-
-/**
- * A shot to merge: at the size of the result, or sized to it when it is
- * used (`ShotSizing`); lined up by `warp` (null: as it is, covering
- * everywhere), or by the warp it will be once found.
+ * A shot to merge: at the result's size, or of another size with the
+ * taps that size it to it (`filterTaps`' bicubic across and down, `image`
+ * halved first as `sizedPicture` halves it: `halvedFor`); lined up by
+ * `warp` (null: as it is, covering everywhere), or by the warp it will be
+ * once found.
  */
 export type GpuShot = {
-  image: Grid | ShotSizing;
+  image: Grid;
+  sized?: { across: Taps; down: Taps };
   warp: Warp | null | Promise<Warp | null>;
 };
 
@@ -96,6 +91,77 @@ const WARP: BandKernel = {
 ${SHOT_AT}
 fn pixel(x: i32, y: i32) -> vec4f {
   return shot_at(in0, band.inputs[0], i32(band_value(0u)), x, y);
+}
+`,
+};
+
+/**
+ * A shot of another size (in0) sized to the result and lined up in one
+ * pass, never sized whole: each of the four sized pixels round the place
+ * (`shot_at`'s, in the result's size) worked out from the shot's own, as
+ * `filteredPicture` works it out (across, premultiplied, then down, and
+ * the color over its alpha), by its taps after its table's rows (across
+ * from `band_value(0)`, `band_value(1)` a column; down from
+ * `band_value(2)`, `band_value(3)` a row). The same floats as the shot
+ * sized whole, then lined up.
+ */
+const LINE_SIZED: BandKernel = {
+  name: 'line up sized',
+  inputs: 1,
+  output: 4,
+  table: true,
+  code: /* wgsl */ `
+fn sized_at(s: vec4i, px: i32, py: i32) -> vec3f {
+  let across = u32(band_value(0u));
+  let ca = u32(band_value(1u));
+  let down = u32(band_value(2u));
+  let cd = u32(band_value(3u));
+  let sx = i32(table[across + u32(px)]);
+  let sy = i32(table[down + u32(py)]);
+  let wa = across + u32(band.size.x) + u32(px) * ca;
+  let wd = down + u32(band.size.y) + u32(py) * cd;
+  var sum = vec4f(0.0);
+  for (var k = 0u; k < cd; k++) {
+    let w = table[wd + k];
+    if (w == 0.0) { continue; }
+    let row = clamp(sy + i32(k), 0, s.y - 1) - s.z;
+    var acc = vec4f(0.0);
+    for (var j = 0u; j < ca; j++) {
+      let v = table[wa + j];
+      if (v == 0.0) { continue; }
+      let c = textureLoad(in0, vec2i(clamp(sx + i32(j), 0, s.x - 1), row), 0);
+      acc += vec4f(c.rgb, 1.0) * c.a * v;
+    }
+    sum += acc * w;
+  }
+  let a = clamp(sum.a, 0.0, 1.0);
+  if (a <= 0.0) { return vec3f(0.0); }
+  return sum.rgb / a;
+}
+fn pixel(x: i32, y: i32) -> vec4f {
+  let s = band.inputs[0];
+  let o = u32(y) * ${ROW_FLOATS}u;
+  if (x < i32(table[o]) || x >= i32(table[o + 1u])) { return vec4f(0.0); }
+  let u = table[o + 4u] + table[o + 6u] * f32(x);
+  let v = table[o + 5u] + table[o + 7u] * f32(x);
+  let fu = floor(u);
+  let fv = floor(v);
+  var x0 = i32(table[o + 2u]) + x + i32(fu);
+  var y0 = i32(table[o + 3u]) + i32(fv);
+  var tx = u - fu;
+  var ty = v - fv;
+  if (x0 < 0) { x0 = 0; tx = 0.0; }
+  if (x0 > band.size.x - 1) { x0 = band.size.x - 1; tx = 0.0; }
+  if (y0 < 0) { y0 = 0; ty = 0.0; }
+  if (y0 > band.size.y - 1) { y0 = band.size.y - 1; ty = 0.0; }
+  let x1 = min(band.size.x - 1, x0 + 1);
+  let y1 = min(band.size.y - 1, y0 + 1);
+  let a = sized_at(s, x0, y0);
+  let b = sized_at(s, x1, y0);
+  let d = sized_at(s, x0, y1);
+  let e = sized_at(s, x1, y1);
+  let upper = a + (b - a) * tx;
+  return vec4f(upper + (d + (e - d) * tx - upper) * ty, 1.0);
 }
 `,
 };
@@ -156,18 +222,44 @@ const CONTRAST_HELD = (g: string) =>
   `abs(4.0 * ${g}[i] - ${g}[i + 1] - ${g}[i - 1] - ${g}[i + ${TILE + 2}] - ${g}[i - ${TILE + 2}])`;
 
 /**
+ * What a weight pass makes of each pixel's weight `w`: the weight
+ * (`weight`); the total so far (the last input) plus it, as `totalOf`
+ * adds (`added`); or it over the total (the last input), as `NORMALIZE`
+ * makes it, one over the shots (`band_value(count)`) where there is none
+ * (`normal`). The same floats as those passes, without the weight
+ * written between them.
+ */
+type Weighing = 'weight' | 'added' | 'normal';
+
+function weighing(how: Weighing, total: number, count: number) {
+  const sum = `load(in${total}, band.inputs[${total}], x, y).r`;
+  return {
+    inputs: how === 'weight' ? 0 : 1,
+    value:
+      how === 'weight'
+        ? 'w'
+        : how === 'added'
+          ? `${sum} + w`
+          : `select(1.0 / band_value(${count}u), w / ${sum}, ${sum} > 0.0)`,
+  };
+}
+
+/**
  * Each pixel's weight in exposure fusion (`exposureWeight`) of the shot
  * (in0, shot `band_value(0)` of the table) lined up, 0 where it does not
- * cover; its colors lined up noted (the blend keeps within them).
+ * cover, made as `how` says (the total in1); its colors lined up noted
+ * (the blend keeps within them).
  */
-const FUSION_WEIGHT: BandKernel = {
-  name: 'fusion weight',
-  inputs: 1,
-  output: 1,
-  table: true,
-  notes: true,
-  group: { width: TILE, height: TILE },
-  code: /* wgsl */ `
+function fusionWeightOf(how: Weighing): BandKernel {
+  const { inputs, value } = weighing(how, 1, 1);
+  return {
+    name: `fusion weight${how === 'weight' ? '' : ` ${how}`}`,
+    inputs: 1 + inputs,
+    output: 1,
+    table: true,
+    notes: true,
+    group: { width: TILE, height: TILE },
+    code: /* wgsl */ `
 ${LINED}
 var<workgroup> held: array<vec4f, ${HELD}>;
 var<workgroup> grays: array<f32, ${HELD}>;
@@ -183,16 +275,19 @@ fn well(v: f32) -> f32 {
 fn pixel(x: i32, y: i32, i: i32) -> vec4f {
   let c = held[i];
   note(c.rgb);
-  if (c.a <= 0.5) { return vec4f(0.0); }
-  let mean = (c.r + c.g + c.b) / 3.0;
-  let d = c.rgb - vec3f(mean);
-  let saturation = sqrt((d.r * d.r + d.g * d.g + d.b * d.b) / 3.0);
-  let w = (${CONTRAST_HELD('grays')} + 1e-3) * (saturation + 1e-3) * well(c.r) * well(c.g) * well(c.b) + 1e-12;
-  return vec4f(w, 0.0, 0.0, 0.0);
+  var w = 0.0;
+  if (c.a > 0.5) {
+    let mean = (c.r + c.g + c.b) / 3.0;
+    let d = c.rgb - vec3f(mean);
+    let saturation = sqrt((d.r * d.r + d.g * d.g + d.b * d.b) / 3.0);
+    w = (${CONTRAST_HELD('grays')} + 1e-3) * (saturation + 1e-3) * well(c.r) * well(c.g) * well(c.b) + 1e-12;
+  }
+  return vec4f(${value}, 0.0, 0.0, 0.0);
 }
 ${heldMain('fill', true)}
 `,
-};
+  };
+}
 
 /** Each pixel's |Laplacian| of the gray of `count` shots (in0…, shot `band_value(i)` of the table) lined up, a channel each. */
 function contrastOf(count: number): BandKernel {
@@ -295,26 +390,33 @@ const boxReads =
 /**
  * Each pixel's weight in focus stacking (`focusWeight` of in0's channel
  * `band_value(1)`), 0 where shot `band_value(0)` (in1) lined up does not
- * cover; its colors lined up noted (the blend keeps within them).
+ * cover, made as `how` says (the total in2); its colors lined up noted
+ * (the blend keeps within them).
  */
-const FOCUS_WEIGHT: BandKernel = {
-  name: 'focus weight',
-  inputs: 2,
-  output: 1,
-  table: true,
-  notes: true,
-  code: /* wgsl */ `
+function focusWeightOf(how: Weighing): BandKernel {
+  const { inputs, value } = weighing(how, 2, 2);
+  return {
+    name: `focus weight${how === 'weight' ? '' : ` ${how}`}`,
+    inputs: 2 + inputs,
+    output: 1,
+    table: true,
+    notes: true,
+    code: /* wgsl */ `
 ${SHOT_AT}
 fn pixel(x: i32, y: i32) -> vec4f {
   let c = shot_at(in1, band.inputs[1], i32(band_value(0u)), x, y);
   note(c.rgb);
-  if (c.a <= 0.5) { return vec4f(0.0); }
-  let s = load(in0, band.inputs[0], x, y)[i32(band_value(1u))] * 100.0 + 1e-6;
-  let s2 = s * s;
-  return vec4f(s2 * s2, 0.0, 0.0, 0.0);
+  var w = 0.0;
+  if (c.a > 0.5) {
+    let s = load(in0, band.inputs[0], x, y)[i32(band_value(1u))] * 100.0 + 1e-6;
+    let s2 = s * s;
+    w = s2 * s2;
+  }
+  return vec4f(${value}, 0.0, 0.0, 0.0);
 }
 `,
-};
+  };
+}
 
 /** The median of a pixel's `n` values in `v` (`stackPixels`): sorted, the middle one or the mean of the middle two. */
 const MEDIAN = /* wgsl */ `
@@ -482,39 +584,48 @@ fn pixel(x: i32, y: i32) -> vec4f {
 /** How many shots focus stacking works out the sharpness of at once, a channel each. */
 const AT_ONCE = 4;
 
-/** A shot's warp, found: the floats its rows are read by (`warpRead`) and its table on the GPU. */
-type Table = { found: Warp | null; floats: Float32Array; buffer: GPUBuffer };
+/**
+ * A shot's table once its warp is found: the floats its rows are read by
+ * (`warpRead`) and the table on the GPU; for a shot of another size, its
+ * taps after the rows, the values `LINE_SIZED` reads them by, and the
+ * rows of the shot its rows `span` sized read.
+ */
+type Table = {
+  found: Warp | null;
+  floats: Float32Array;
+  buffer: GPUBuffer;
+  sized: { values: number[]; reads: (span: RowSpan) => RowSpan } | null;
+};
 
 /** A shot (`image`, at the result's size) and its table, as a pass over it lined up reads it. */
 type Lined = { image: Grid; table: Table };
 
 /**
- * The group's (at most `AT_ONCE`) weights in focus stacking, read lined
- * up straight from the shots, their colors lined up noted in `noted`:
- * their sharpness worked out together, a channel each (each channel's the
- * same floats as alone).
+ * The group's (at most `AT_ONCE`) sharpness in focus stacking, read lined
+ * up straight from the shots, worked out together, a channel each (each
+ * channel's the same floats as alone); then each shot's weight by
+ * `weigh(i, inputs, values)` (`focusWeightOf`'s inputs and values).
  */
 async function focusWeights(
   rows: Rows,
   group: Lined[],
   lining: (shot: Lined, reach?: number) => BandInput,
-  noted: Noted,
   width: number,
   height: number,
-): Promise<Grid[]> {
+  weigh: (i: number, inputs: BandInput[], values: number[]) => Promise<void>,
+) {
   const { device } = rows;
   // The group's tables in turn, shot i of the group i of this table.
   const rowsOf = height * ROW_FLOATS;
   const together = new Float32Array(group.length * rowsOf);
   for (const [i, { table }] of group.entries()) {
-    together.set(table.floats, i * rowsOf);
+    together.set(table.floats.subarray(0, rowsOf), i * rowsOf);
   }
   const buffer = device.createBuffer({
     size: together.byteLength,
     usage: BUFFER.STORAGE | BUFFER.COPY_DST,
   });
   device.queue.writeBuffer(buffer, 0, together);
-  const weights: Grid[] = [];
   const sharp = rows.grid(width, height, 4);
   try {
     await rows.run(
@@ -542,25 +653,12 @@ async function focusWeights(
       }
     }
     for (const [i, shot] of group.entries()) {
-      const weight = rows.grid(width, height, 1);
-      weights.push(weight);
-      await rows.run(
-        FOCUS_WEIGHT,
-        [sameInput(sharp), lining(shot)],
-        weight,
-        [0, i],
-        shot.table.buffer,
-        noted,
-      );
+      await weigh(i, [sameInput(sharp), lining(shot)], [0, i]);
     }
-  } catch (error) {
-    for (const weight of weights) rows.close(weight);
-    throw error;
   } finally {
     rows.close(sharp);
     buffer.destroy();
   }
-  return weights;
 }
 
 /**
@@ -568,7 +666,7 @@ async function focusWeights(
  * `lighten`, `darken`) into `output` (RGBA, opaque, their size), the
  * first the reference the others are lined up to; `merged` told how far
  * (`done` of `of`). What it holds does not grow with the shots: a shot of
- * another size is sized when it is used and let go after, the per-pixel
+ * another size is sized as it is lined up, never whole, the per-pixel
  * modes add one shot at a time to one stack, the median reads each
  * band's shots from a pile, and the blends keep only their weights'
  * total, each shot's weight worked out again as it is blended.
@@ -588,44 +686,115 @@ export async function mergeOn(
    * Each shot's table once its warp is found: a shot is merged as soon as
    * its own is, while the others are found.
    */
-  const tables = shots.map(async ({ warp }): Promise<Table> => {
-    const found = await warp;
-    const floats = new Float32Array(height * ROW_FLOATS);
-    warpTable(found, width, height, floats, 0);
+  const made: GPUBuffer[] = [];
+  const upload = (floats: Float32Array) => {
     const buffer = device.createBuffer({
       size: floats.byteLength,
       usage: BUFFER.STORAGE | BUFFER.COPY_DST,
     });
+    made.push(buffer);
     device.queue.writeBuffer(buffer, 0, floats);
-    return { found, floats, buffer };
+    return buffer;
+  };
+  const rowsOf = height * ROW_FLOATS;
+  const tables = shots.map(async ({ warp, image, sized }): Promise<Table> => {
+    const found = await warp;
+    if (!sized) {
+      const floats = warpTable(found, width, height);
+      return { found, floats, buffer: upload(floats), sized: null };
+    }
+    // The taps after the rows: where each column's and row's start,
+    // then their weights.
+    const { across, down } = sized;
+    const acrossAt = rowsOf;
+    const downAt = acrossAt + width * (1 + across.count);
+    const floats = new Float32Array(downAt + height * (1 + down.count));
+    warpTable(found, width, height, floats, 0);
+    floats.set(across.start, acrossAt);
+    floats.set(across.weights, acrossAt + width);
+    floats.set(down.start, downAt);
+    floats.set(down.weights, downAt + height);
+    return {
+      found,
+      floats,
+      buffer: upload(floats),
+      sized: {
+        values: [acrossAt, across.count, downAt, down.count],
+        reads: (span) => sizedRows(down, image.height, span),
+      },
+    };
   });
   // Waited on below; a failure is told there, never unheard.
   for (const table of tables) table.catch(() => {});
-  /** A shot as the passes that line it up read it, `reach` rows round each row lined up. */
-  const lining = ({ image, table }: Lined, reach = 0): BandInput => ({
-    grid: image,
-    reads: (from, to) =>
-      warpRead(
+  /** The rows of a shot `table` lines up that rows `from`–`to` read, and `reach` rows round them. */
+  const readsOf =
+    (table: Table, reach = 0) =>
+    (from: number, to: number): RowSpan => {
+      const span = warpRead(
         table.floats,
         0,
         height,
         Math.max(0, from - reach),
         Math.min(height, to + reach),
-      ),
+      );
+      return table.sized ? table.sized.reads(span) : span;
+    };
+  /** A shot as the passes that line it up read it, `reach` rows round each row lined up. */
+  const lining = ({ image, table }: Lined, reach = 0): BandInput => ({
+    grid: image,
+    reads: readsOf(table, reach),
   });
-  /** Shot k at the result's size, sized now when it is not. */
+  /**
+   * The table a shot of another size is read by once lined up: covered
+   * where its own is, each pixel where it is.
+   */
+  const covering = new Map<number, Table>();
+  const coveredOf = (k: number, { floats }: Table): Table => {
+    let table = covering.get(k);
+    if (!table) {
+      const covered = new Float32Array(rowsOf);
+      for (let y = 0; y < height; y++) {
+        const o = y * ROW_FLOATS;
+        covered.set([floats[o], floats[o + 1], 0, y], o);
+      }
+      table = {
+        found: null,
+        floats: covered,
+        buffer: upload(covered),
+        sized: null,
+      };
+      covering.set(k, table);
+    }
+    return table;
+  };
+  /** Shot k at the result's size: a shot of another size sized and lined up now, in one pass. */
   const open = async (k: number): Promise<Lined> => {
     const table = await tables[k];
     const { image } = shots[k];
-    return { image: 'whole' in image ? image.whole() : image, table };
+    if (!table.sized) return { image, table };
+    const lined = rows.grid(width, height, 4);
+    try {
+      await rows.run(
+        LINE_SIZED,
+        [{ grid: image, reads: readsOf(table) }],
+        lined,
+        table.sized.values,
+        table.buffer,
+      );
+    } catch (error) {
+      rows.close(lined);
+      throw error;
+    }
+    return { image: lined, table: coveredOf(k, table) };
   };
+
   /** Lets go of shot k's grid when it was made here (sized, or lined up). */
   const shut = (k: number, grid: Grid) => {
     if (grid !== shots[k].image) rows.close(grid);
   };
   try {
     if (mode === 'median') {
-      await mergeMedian(rows, shots, tables, lining, output, merged);
+      await mergeMedian(rows, tables, readsOf, output, merged, shots);
     } else if (mode !== 'hdr' && mode !== 'focus') {
       // One shot at a time onto the stack, then out.
       const stack = rows.grid(width, height, 4);
@@ -666,47 +835,28 @@ export async function mergeOn(
     await rows.validated();
   } finally {
     noted.close();
-    for (const table of await Promise.allSettled(tables)) {
-      if (table.status === 'fulfilled') table.value.buffer.destroy();
-    }
+    await Promise.allSettled(tables);
+    for (const buffer of made) buffer.destroy();
   }
 }
 
-/** The median of each pixel's shots, a band's shots lined up into a pile at a time. */
+/** The median of each pixel's shots, a band's shots lined up (and sized) into a pile at a time. */
 async function mergeMedian(
   rows: Rows,
-  shots: GpuShot[],
   tables: Promise<Table>[],
-  lining: (shot: Lined, reach?: number) => BandInput,
+  readsOf: (table: Table) => (from: number, to: number) => RowSpan,
   output: Grid,
   merged: (done: number, of: number) => void,
+  shots: GpuShot[],
 ) {
-  const { width, height } = output;
   const sources: Pile['sources'] = [];
   for (const [k, { image }] of shots.entries()) {
     const table = await tables[k];
-    if (!('whole' in image)) {
-      sources.push({
-        input: lining({ image, table }),
-        values: [0],
-        table: table.buffer,
-      });
-      continue;
-    }
-    // Sized a band's rows at a time, as the band reads them.
-    const rowsOnly: Grid = {
-      width,
-      height,
-      channels: 4,
-      texture: null,
-      plane: null,
-      owned: false,
-    };
     sources.push({
-      input: lining({ image: rowsOnly, table }),
-      values: [0],
+      input: { grid: image, reads: readsOf(table) },
+      values: table.sized ? table.sized.values : [0],
       table: table.buffer,
-      made: (top, bottom) => image.rows(top, bottom),
+      fill: table.sized ? LINE_SIZED : WARP,
     });
   }
   await rows.run(medianOf(shots.length), [], output, [], undefined, undefined, {
@@ -736,66 +886,89 @@ async function mergeBlended(
 ) {
   const { width, height } = output;
   const group = mode === 'focus' ? AT_ONCE : 1;
-  /** The shots from `first` (a group of them) and their weights, each colors noted. */
-  const weighed = async (first: number) => {
+  /** The group of shots from `first`, opened. */
+  const opened = async (first: number) => {
     const shots: Lined[] = [];
     try {
       for (let k = first; k < Math.min(count, first + group); k++) {
         shots.push(await open(k));
       }
-      if (mode === 'focus') {
-        const weights = await focusWeights(
-          rows,
-          shots,
-          lining,
-          noted,
-          width,
-          height,
-        );
-        return { shots, weights };
-      }
-      const weight = rows.grid(width, height, 1);
-      try {
-        await rows.run(
-          FUSION_WEIGHT,
-          [lining(shots[0], 1)],
-          weight,
-          [0],
-          shots[0].table.buffer,
-          noted,
-        );
-      } catch (error) {
-        rows.close(weight);
-        throw error;
-      }
-      return { shots, weights: [weight] };
     } catch (error) {
       for (const [i, shot] of shots.entries()) shut(first + i, shot.image);
       throw error;
     }
+    return shots;
   };
-  // The weights added up, weight after weight (`totalOf`'s sum).
+  /**
+   * The weight of each of `shots` worked out (each colors noted) by `run`
+   * (its kernel as `how` would make it, its inputs and values, its shot's
+   * table).
+   */
+  const weigh = async (
+    shots: Lined[],
+    run: (
+      kernel: (how: Weighing) => BandKernel,
+      inputs: BandInput[],
+      values: number[],
+      table: GPUBuffer,
+    ) => Promise<void>,
+  ) => {
+    if (mode === 'focus') {
+      await focusWeights(
+        rows,
+        shots,
+        lining,
+        width,
+        height,
+        (i, inputs, values) =>
+          run(focusWeightOf, inputs, values, shots[i].table.buffer),
+      );
+    } else {
+      await run(
+        fusionWeightOf,
+        [lining(shots[0], 1)],
+        [0],
+        shots[0].table.buffer,
+      );
+    }
+  };
+  // The weights added up, weight after weight (`totalOf`'s sum), each
+  // straight into the total.
   let total: Grid | null = null;
   try {
     for (let first = 0; first < count; first += group) {
-      const { shots, weights } = await weighed(first);
-      for (const [i, shot] of shots.entries()) shut(first + i, shot.image);
+      const shots = await opened(first);
       try {
-        for (const weight of weights) {
-          if (!total) {
-            total = weight;
-            continue;
+        await weigh(shots, async (kernel, inputs, values, table) => {
+          if (total) {
+            await rows.run(
+              kernel('added'),
+              [...inputs, sameInput(total)],
+              total,
+              values,
+              table,
+              noted,
+            );
+            return;
           }
-          await rows.run(
-            totalOf(2),
-            [sameInput(total), sameInput(weight)],
-            total,
-          );
-          rows.close(weight);
-        }
-      } catch (error) {
-        for (const weight of weights) if (weight !== total) rows.close(weight);
-        throw error;
+          const weight = rows.grid(width, height, 1);
+          try {
+            await rows.run(
+              kernel('weight'),
+              inputs,
+              weight,
+              values,
+              table,
+              noted,
+            );
+          } catch (error) {
+            rows.close(weight);
+            throw error;
+          }
+          total = weight;
+        });
+      } finally {
+        for (const [i, shot] of shots.entries()) shut(first + i, shot.image);
       }
       merged(Math.min(count, first + group));
     }
@@ -815,43 +988,55 @@ async function mergeBlended(
       for (const weight of held.weights) if (weight) rows.close(weight);
       held = null;
     };
+    /** The group from `first` and each shot's weight over the total. */
+    const normalOf = async (first: number) => {
+      const shots = await opened(first);
+      const weights: Grid[] = [];
+      try {
+        await weigh(shots, async (kernel, inputs, values, table) => {
+          const weight = rows.grid(width, height, 1);
+          weights.push(weight);
+          await rows.run(
+            kernel('normal'),
+            [...inputs, sameInput(sum)],
+            weight,
+            [...values, count],
+            table,
+            noted,
+          );
+        });
+      } catch (error) {
+        for (const [i, shot] of shots.entries()) shut(first + i, shot.image);
+        for (const weight of weights) rows.close(weight);
+        throw error;
+      }
+      return { first, shots, weights };
+    };
     const pictureOf = async (k: number) => {
       const first = k - (k % group);
       if (held?.first !== first) {
         letGo();
-        held = { first, ...(await weighed(first)) };
+        held = await normalOf(first);
       }
       const now = held;
       const i = k - first;
       const shot = now.shots[i] as Lined;
       const weight = now.weights[i] as Grid;
-      const normal = rows.grid(width, height, 1);
-      try {
-        await rows.run(NORMALIZE, [sameInput(weight), sameInput(sum)], normal, [
-          count,
-        ]);
-      } catch (error) {
-        rows.close(normal);
-        throw error;
-      }
-      rows.close(weight);
       now.weights[i] = null;
-      if (!shot.table.found) {
-        now.shots[i] = null;
-        return { image: shot.image, weight: normal };
-      }
+      now.shots[i] = null;
+      if (!shot.table.found) return { image: shot.image, weight };
       // Lined up into a grid of its own; the shot as it was let go.
       const image = rows.grid(width, height, 4);
       try {
         await rows.run(WARP, [lining(shot)], image, [0], shot.table.buffer);
       } catch (error) {
         rows.close(image);
-        rows.close(normal);
+        rows.close(weight);
         throw error;
+      } finally {
+        shut(k, shot.image);
       }
-      shut(k, shot.image);
-      now.shots[i] = null;
-      return { image, weight: normal };
+      return { image, weight };
     };
     try {
       await pyramidBlendOn(

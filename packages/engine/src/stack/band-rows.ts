@@ -1,3 +1,4 @@
+import type { Taps } from '../core/resample-filter';
 import { apply, type Warp } from './align';
 import { expandedFrom } from './pyramid';
 
@@ -20,6 +21,23 @@ export const ROW_FLOATS = 8;
 
 /** Rows `top` to `bottom` (inclusive) of an input. */
 export type RowSpan = [number, number];
+
+/**
+ * The rows of a shot of another size (`source` rows tall) that its rows
+ * `span` sized read, by its taps down (`filterTaps`), each held to the
+ * shot as sizing holds it.
+ */
+export function sizedRows(down: Taps, source: number, span: RowSpan): RowSpan {
+  const last = source - 1;
+  let first = last;
+  let end = 0;
+  for (let y = span[0]; y <= span[1]; y++) {
+    const start = down.start[y];
+    first = Math.min(first, Math.max(0, Math.min(last, start)));
+    end = Math.max(end, Math.max(0, Math.min(last, start + down.count - 1)));
+  }
+  return [first, end];
+}
 
 /** The most bytes a pile of the whole picture on the GPU holds at once (`render/gpu/bands.ts`): it is made a band at a time. */
 export const PILE_BYTES = 1 << 28;

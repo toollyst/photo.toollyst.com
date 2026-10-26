@@ -89,15 +89,8 @@ export type Pile = {
     values: number[];
     /** Its own table, for the fill (else the run's). */
     table?: GPUBuffer;
-    /**
-     * Its rows `top`–`bottom` (both in) made when a band reads them, a
-     * texture of theirs let go by `done` (a source sized a band at a
-     * time); else its grid's.
-     */
-    made?: (
-      top: number,
-      bottom: number,
-    ) => { texture: GPUTexture; done(): void };
+    /** Its own fill (else the pile's). */
+    fill?: BandKernel;
   }[];
   /** Told as each band is worked out: the rows done, of all of them. */
   banded?: (rows: number, height: number) => void;
@@ -531,9 +524,8 @@ async function pileOf(
   try {
     for (const [k, source] of pile.sources.entries()) {
       const { input, values } = source;
-      const { bound, done } = source.made
-        ? madeRows(input, size.from, size.to, source.made)
-        : await put(input);
+      const fill = source.fill ?? pile.fill;
+      const { bound, done } = await put(input);
       const given = source.table ?? table;
       try {
         const down = Math.floor(k / layers);
@@ -547,7 +539,7 @@ async function pileOf(
           dispatch(
             checks,
             device,
-            pile.fill,
+            fill,
             [bound],
             view,
             size,
@@ -560,7 +552,7 @@ async function pileOf(
         dispatch(
           checks,
           device,
-          pile.fill,
+          fill,
           [bound],
           apart.createView(),
           size,
@@ -584,21 +576,6 @@ async function pileOf(
     throw error;
   }
   return texture;
-}
-
-/** A source's rows a band reads, made for it (`Pile`'s `made`), bound where they start. */
-function madeRows(
-  { grid, reads }: BandInput,
-  from: number,
-  to: number,
-  made: NonNullable<Pile['sources'][number]['made']>,
-): Put {
-  const [top, bottom] = reads(from, to);
-  const { texture, done } = made(top, bottom);
-  return {
-    bound: { texture, width: grid.width, height: grid.height, top },
-    done,
-  };
 }
 
 /** A picture as an RGBA grid on the GPU, left to its keeper. */
