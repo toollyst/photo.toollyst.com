@@ -5,7 +5,8 @@
   "description": "A photo's document (its steps, groups and selection) and every way to read and edit it, as pure functions. The editor's store and the AI's tools call the same ones.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./file-name": "./src/file-name.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
