@@ -167,23 +167,38 @@ function nearest(from: Feature, to: Feature[]) {
 }
 
 /**
- * Pairs of features that describe the same place: each the other's nearest,
- * and nearer than `ratio` of the next nearest (Lowe's test).
+ * Pairs of features that describe the same place, by their places in `a`
+ * and `b`: each the other's nearest, and nearer than `ratio` of the next
+ * nearest (Lowe's test). By their descriptors alone, so the same pairs
+ * wherever the points are moved to.
  */
+export function matchIndices(
+  a: Feature[],
+  b: Feature[],
+  ratio = 0.8,
+): [number, number][] {
+  const out: [number, number][] = [];
+  const square = ratio * ratio;
+  for (const [i, feature] of a.entries()) {
+    const there = nearest(feature, b);
+    if (there.best < 0 || there.first > square * there.second) continue;
+    const back = nearest(b[there.best], a);
+    if (a[back.best] !== feature) continue;
+    out.push([i, there.best]);
+  }
+  return out;
+}
+
+/** The pairs `matchIndices` finds, as their points. */
 export function matchFeatures(
   a: Feature[],
   b: Feature[],
   ratio = 0.8,
 ): Match[] {
-  const out: Match[] = [];
-  const square = ratio * ratio;
-  for (const feature of a) {
-    const there = nearest(feature, b);
-    if (there.best < 0 || there.first > square * there.second) continue;
-    const back = nearest(b[there.best], a);
-    if (a[back.best] !== feature) continue;
-    const other = b[there.best];
-    out.push({ ax: feature.x, ay: feature.y, bx: other.x, by: other.y });
-  }
-  return out;
+  return matchIndices(a, b, ratio).map(([i, j]) => ({
+    ax: a[i].x,
+    ay: a[i].y,
+    bx: b[j].x,
+    by: b[j].y,
+  }));
 }

@@ -1,6 +1,6 @@
 import { boxBlur } from '../core/box-blur';
 import type { LevelPixels } from '../retouch/pixels';
-import { type Feature, features, type Gray, matchFeatures } from './features';
+import { type Feature, features, type Gray, matchIndices } from './features';
 import {
   applyH,
   type Homography,
@@ -147,15 +147,32 @@ const centered = (h: Homography, a: Gray, b: Gray): Homography =>
 
 type Pair = { i: number; j: number; h: Homography; count: number };
 
-/** How each pair of photos lines up under `model`: i's points to j's. */
-function pairs(found: Feature[][], model: Model): Pair[] {
-  const out: Pair[] = [];
+/** Each pair of photos' features that describe the same place (`matchIndices`), `matched` told as each pair is. */
+type Matched = { i: number; j: number; indices: [number, number][] };
+
+function matchedPairs(found: Feature[][], matched: () => void): Matched[] {
+  const out: Matched[] = [];
   for (let i = 0; i < found.length; i++) {
     for (let j = i + 1; j < found.length; j++) {
-      const matches = matchFeatures(found[i], found[j]);
-      const fit = ransac(matches, model, { least: LEAST, seed: i * 31 + j });
-      if (fit) out.push({ i, j, h: fit.h, count: fit.inliers.length });
+      out.push({ i, j, indices: matchIndices(found[i], found[j]) });
+      matched();
     }
+  }
+  return out;
+}
+
+/** How each pair of photos lines up under `model`: i's points to j's, at the places `found` has them. */
+function pairs(matched: Matched[], found: Feature[][], model: Model): Pair[] {
+  const out: Pair[] = [];
+  for (const { i, j, indices } of matched) {
+    const matches = indices.map(([a, b]) => ({
+      ax: found[i][a].x,
+      ay: found[i][a].y,
+      bx: found[j][b].x,
+      by: found[j][b].y,
+    }));
+    const fit = ransac(matches, model, { least: LEAST, seed: i * 31 + j });
+    if (fit) out.push({ i, j, h: fit.h, count: fit.inliers.length });
   }
   return out;
 }
@@ -218,16 +235,28 @@ function overbent(plan: PanoramaPlan): boolean {
   return maxX - minX > reference.width * 3;
 }
 
+/** The steps `planPanorama` tells: each photo's points found, and each pair of photos matched. */
+export const planSteps = (count: number) => count + (count * (count - 1)) / 2;
+
 /**
  * How `photos` (gray, all at one scale) stitch: where each lands in the
- * panorama, which matched none.
+ * panorama, which matched none; `told` how many of its steps are done
+ * (`planSteps`). Each pair is matched once, whatever the layout tries.
  */
 export function planPanorama(
   photos: Gray[],
   layout: PanoramaLayout,
+  told: (done: number) => void = () => {},
 ): PanoramaPlan {
+  let done = 0;
+  const step = () => told(++done);
   const sizes = photos.map(({ width, height }) => ({ width, height }));
-  const found = photos.map((photo) => features(photo));
+  const found = photos.map((photo) => {
+    const points = features(photo);
+    step();
+    return points;
+  });
+  const matched = matchedPairs(found, step);
   const make = (
     kind: Exclude<PanoramaLayout, 'auto'>,
     to: (Homography | null)[],
@@ -242,11 +271,11 @@ export function planPanorama(
   if (layout === 'reposition') {
     return make(
       'reposition',
-      join(photos.length, pairs(found, 'similarity')),
+      join(photos.length, pairs(matched, found, 'similarity')),
       null,
     );
   }
-  const flat = pairs(found, 'homography');
+  const flat = pairs(matched, found, 'homography');
   if (layout === 'perspective') {
     return make('perspective', join(photos.length, flat), null);
   }
@@ -271,7 +300,7 @@ export function planPanorama(
   );
   return make(
     'cylindrical',
-    join(photos.length, pairs(wrapped, 'similarity')),
+    join(photos.length, pairs(matched, wrapped, 'similarity')),
     focal,
   );
 }

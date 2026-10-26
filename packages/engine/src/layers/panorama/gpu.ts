@@ -20,6 +20,7 @@ import {
   grayOf,
   type PanoramaLayout,
   planPanorama,
+  planSteps,
   scalePlan,
   stitch,
 } from '../../stack/panorama';
@@ -105,7 +106,7 @@ async function levelsAt(
 export async function panoramaTiles(
   input: Picture,
   props: Props,
-  { device, photo, status }: GpuContext,
+  { device, photo, status, progress }: GpuContext,
   { side: asked, one = false }: { side?: number; one?: boolean } = {},
 ): Promise<TiledPicture> {
   const side = Math.min(
@@ -132,6 +133,18 @@ export async function panoramaTiles(
     width: Math.round((shot.width * input.height) / shot.height),
     height: input.height,
   }));
+  // How far: each shot read small, the plan's steps, each shot read at
+  // full size, the stitch and what follows it.
+  const warp = props.boundaryWarp / 100;
+  const count = shots.length;
+  const steps =
+    count * 2 +
+    planSteps(count) +
+    1 +
+    (warp ? 1 : 0) +
+    (props.fillEdges || (props.crop && warp) ? 1 : 0);
+  let done = 0;
+  const step = () => progress?.(++done, steps);
   status('Finding where the photos meet…');
   const widest = Math.max(input.height, ...shots.map(({ width }) => width));
   const small = Math.min(1, MATCH_SIDE / widest);
@@ -148,15 +161,23 @@ export async function panoramaTiles(
         ),
       ),
     );
+    step();
   }
-  const plan = planPanorama(grays, String(props.layout) as PanoramaLayout);
+  const planned = done;
+  const plan = planPanorama(
+    grays,
+    String(props.layout) as PanoramaLayout,
+    (planDone) => {
+      done = planned + planDone;
+      progress?.(done, steps);
+    },
+  );
   if (plan.placed.length < 2) {
     throw new Error(
       'These photos don’t overlap enough to stitch. Pick shots that share about a third of the scene.',
     );
   }
   const full = scalePlan(plan, 1 / small);
-  const warp = props.boundaryWarp / 100;
   // Its own size, never shrunk; past the memory budget, a band at a time
   // on the disk's scratch, and said so before any shot is read at full
   // size when the disk has no room.
@@ -187,6 +208,7 @@ export async function panoramaTiles(
             scale: 255,
           }),
         );
+        step();
       }
       let made: Plane = await stitchSpilled(
         planes,
@@ -194,6 +216,7 @@ export async function panoramaTiles(
         { blend: props.blend, crop: props.crop && !warp && !props.fillEdges },
         pool,
       );
+      step();
       for (const plane of planes) plane.close();
       const then = (next: Plane) => {
         if (next !== made) made.close();
@@ -202,12 +225,16 @@ export async function panoramaTiles(
       if (warp) {
         status('Warping the edges…');
         then(await boundaryWarpSpilled(made, warp, pool));
+        step();
       }
       if (props.fillEdges) {
         status('Filling the edges…');
         then(await fillEdgesSpilled(made, pool));
-      } else if (props.crop && warp)
+        step();
+      } else if (props.crop && warp) {
         then(await cropToFilledSpilled(made, pool));
+        step();
+      }
       const past = notOne(made.width, made.height);
       if (past) throw past;
       return tiledOfPlane(device, made, side, pool);
@@ -216,19 +243,26 @@ export async function panoramaTiles(
   const photos = [];
   for (const { shot, width, height } of shots) {
     photos.push(await levelsAt(device, shot, width, height, side));
+    step();
   }
   let out = stitch(photos, full, {
     blend: props.blend,
     crop: props.crop && !warp && !props.fillEdges,
   });
+  step();
   if (warp) {
     status('Warping the edges…');
     out = boundaryWarp(out, warp);
+    step();
   }
   if (props.fillEdges) {
     status('Filling the edges…');
     out = fillEdges(out);
-  } else if (props.crop && warp) out = cropToFilled(out);
+    step();
+  } else if (props.crop && warp) {
+    out = cropToFilled(out);
+    step();
+  }
   const late = notOne(out.width, out.height);
   if (late) throw late;
   return tiledOfLevels(device, out, side);

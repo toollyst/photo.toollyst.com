@@ -15,6 +15,7 @@ import {
   largestBox,
   type Pixels,
   planPanorama,
+  planSteps,
   stitch,
   toCylinder,
 } from '../../src/stack/panorama';
@@ -171,6 +172,24 @@ describe('stitching', () => {
     // They meet halfway.
     expect(b).toBeGreaterThan(1.05);
     expect(a).toBeLessThan(0.95);
+  });
+
+  it('tells each photo found and each pair matched once, whatever the layout tries', () => {
+    const all = scene(700, 200);
+    const shots = [0, 150, 300, 440].map((from) =>
+      cut(all, 700, from, 260, 200),
+    );
+    for (const layout of ['auto', 'cylindrical', 'reposition'] as const) {
+      const told: number[] = [];
+      const plan = planPanorama(shots, layout, (done) => told.push(done));
+      expect(plan.dropped, layout).toEqual([]);
+      // Four found, six pairs matched: even a cylinder tried after the
+      // flat plan matches no pair again.
+      expect(planSteps(4)).toBe(10);
+      expect(told, layout).toEqual(
+        Array.from({ length: planSteps(4) }, (_, i) => i + 1),
+      );
+    }
   });
 
   it('puts two shots of a scene back together, seam and exposure unseen', () => {
