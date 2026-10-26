@@ -2358,6 +2358,7 @@ export const engine: Messages = {
   'Lines the shots up first, for photos taken by hand.':
     '손으로 들고 찍은 사진을 위해 먼저 사진들을 맞춥니다.',
   'Merging photos…': '사진을 합치는 중…',
+  'Writing the PDF…': 'PDF를 만드는 중…',
   Panorama: '파노라마',
   'Stitches this photo and other overlapping shots into one wide picture: finds where they meet, lines them up, blends the seams and evens out their exposure.':
     '이 사진과 겹쳐 찍은 다른 사진들을 한 장의 넓은 사진으로 잇습니다: 만나는 곳을 찾아 맞추고, 이음매를 섞고, 노출을 고르게 합니다.',

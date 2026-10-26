@@ -6,7 +6,7 @@ import { createCanvas } from '../canvas';
 import { closePicture, type Picture } from '../gpu/picture';
 import { ditheredCanvasOf } from '../gpu/readout';
 import type { DocumentReport } from '../protocol';
-import { STALE } from '../state';
+import { STALE, type Work } from '../state';
 import { type PdfPlacement, photoPageScale, writePdf } from './pdf-file';
 import { cutPiece, cutPiecePicture } from './tiles';
 
@@ -77,15 +77,26 @@ export const pdfSources = (
  */
 type PageCanvas = (source: PdfSource) => Promise<OffscreenCanvas | null>;
 
-/** The pages `pdfSources` lists, one page at a time, each a JPEG. */
+/** What making a file tells as it goes: what it does, and how far. */
+export type Told = Pick<Work, 'status' | 'progress'>;
+
+/**
+ * The pages `pdfSources` lists, one page at a time, each a JPEG; `told`
+ * how many are made of how many, when there is more than one.
+ */
 async function writePages(
   pdf: PdfSettings,
   artboards: readonly Piece[],
   live: () => boolean,
   pageCanvas: PageCanvas,
+  told?: Told,
 ): Promise<DocumentReport> {
   const pages = [];
-  for (const source of pdfSources(pdf, artboards)) {
+  const sources = pdfSources(pdf, artboards);
+  const telling = sources.length > 1 ? told : undefined;
+  telling?.status('Writing the PDF…');
+  for (const [index, source] of sources.entries()) {
+    telling?.progress?.(index, sources.length);
     if (!live()) throw STALE;
     const canvas = await pageCanvas(source);
     if (!canvas) continue;
@@ -102,6 +113,7 @@ async function writePages(
       place: pdfPlacement(canvas.width, canvas.height, pdf),
     });
   }
+  telling?.progress?.(sources.length, sources.length);
   return { blob: writePdf(pages), pages: pages.length };
 }
 
@@ -176,6 +188,7 @@ export function encodeDocumentOfPicture(
   artboards: readonly Piece[],
   live: () => boolean,
   shown: ShownPicture,
+  told?: Told,
 ): Promise<DocumentReport> {
   const whole = (picture: Picture): Piece => ({
     x: 0,
@@ -183,11 +196,16 @@ export function encodeDocumentOfPicture(
     width: picture.width,
     height: picture.height,
   });
-  return writePages(pdf, artboards, live, (source) =>
-    'photoId' in source
-      ? shown(source.photoId, (picture) =>
-          overWhite(device, picture, whole(picture)),
-        )
-      : overWhite(device, first, source.piece ?? whole(first)),
+  return writePages(
+    pdf,
+    artboards,
+    live,
+    (source) =>
+      'photoId' in source
+        ? shown(source.photoId, (picture) =>
+            overWhite(device, picture, whole(picture)),
+          )
+        : overWhite(device, first, source.piece ?? whole(first)),
+    told,
   );
 }

@@ -176,7 +176,7 @@ export async function run(
   const report =
     cached ??
     (await reading([node?.surface], () =>
-      encodeOutput(photo, node as Node, live),
+      encodeOutput(photo, node as Node, live, telling),
     ));
   if (!live()) return;
   photo.output = { chain, report };

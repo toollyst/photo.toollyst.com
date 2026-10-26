@@ -8,7 +8,7 @@ import { shownPixels } from '../pipeline';
 import type { OutputReport } from '../protocol';
 import { type Node, type PhotoState, type Settings, STALE } from '../state';
 import { onDevice, pictureOf } from '../surface';
-import { encodeDocumentOfPicture, type ShownPicture } from './pdf';
+import { encodeDocumentOfPicture, type ShownPicture, type Told } from './pdf';
 import { encodePiecesOfPicture } from './tiles';
 
 /*
@@ -21,6 +21,7 @@ export async function encodeOutput(
   photo: PhotoState,
   node: Node,
   live: () => boolean,
+  told?: Told,
 ): Promise<OutputReport> {
   const { surface, settings } = node;
   if (
@@ -48,6 +49,7 @@ export async function encodeOutput(
     live,
     shownPicture(device),
     photo.sourceBits,
+    told,
   );
 }
 
@@ -78,6 +80,8 @@ export async function encodeOutputOfPicture(
   shown: ShownPicture,
   /** The bits a sample of the file the photo came from: what Auto writes. */
   sourceBits?: number,
+  /** Told how far a PDF of many pages is. */
+  told?: Told,
 ): Promise<OutputReport> {
   const output = settings.output ?? DEFAULT_OUTPUT;
   const encoded = await encodePicture(
@@ -96,6 +100,7 @@ export async function encodeOutputOfPicture(
         artboardPieces(settings.artboards ?? []),
         live,
         shown,
+        told,
       )
     : undefined;
   if (!live()) throw STALE;
