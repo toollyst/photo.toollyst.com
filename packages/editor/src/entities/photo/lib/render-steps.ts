@@ -9,6 +9,7 @@ import {
   type StepProgress,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
+import { outputIsOf } from '../model/made-from';
 import { usePhotoStore } from '../model/store';
 
 /** A layer to run, with only the values that differ from its defaults. */
@@ -203,10 +204,35 @@ const isOwn = (
 };
 
 /**
+ * The open photo's file as its run made it, when that is `document`'s:
+ * the photo's own document as it is now, and the output its run last
+ * made from exactly that (full size, as runs encode it). Null otherwise:
+ * a proposal, a photo changed meanwhile, a run that failed or was
+ * replaced, or one not done yet, whose output is an earlier document's.
+ */
+export function ownOutputFile(
+  photoId: string,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+): Blob | null {
+  if (!isOwn(photoId, document) || !outputIsOf(photoId, document)) return null;
+  const { photos, results, computing } = usePhotoStore.getState();
+  if (computing[photoId]) return null;
+  const made = results[photoId];
+  // `null` output: the steps change nothing, so the file is the source.
+  if (made?.output === undefined) return null;
+  return (
+    made.output?.blob ??
+    made.tiles?.[0]?.blob ??
+    photos[photoId]?.source.blob ??
+    null
+  );
+}
+
+/**
  * The open photo's own file once its run is done (`computePhoto`): what
  * the photo's steps already computed, cached, with a long layer still at
- * work waited on as it goes. Null when the document is not the photo's
- * own, or it changed meanwhile.
+ * work waited on as it goes. Null when it is not `document`'s
+ * (`ownOutputFile`): the document is then rendered apart.
  */
 async function ownFile(
   photoId: string,
@@ -219,15 +245,7 @@ async function ownFile(
     tell,
     usePhotoStore.getState().computePhoto(photoId),
   );
-  if (!isOwn(photoId, document)) return null;
-  const { photos, results } = usePhotoStore.getState();
-  const made = results[photoId];
-  return (
-    made?.output?.blob ??
-    made?.tiles?.[0]?.blob ??
-    photos[photoId]?.source.blob ??
-    null
-  );
+  return ownOutputFile(photoId, document);
 }
 
 /**

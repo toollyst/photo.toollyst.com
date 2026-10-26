@@ -4,6 +4,7 @@ import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
 import { createImageAsset } from '../../../shared/lib/image';
 import { stepSummary } from '../lib/step-summary';
+import { forgetOutputMadeFrom, noteOutputMadeFrom } from './made-from';
 
 import { usePhotoStore } from './store';
 import type { StepResult, TileAsset } from './types';
@@ -132,6 +133,7 @@ export function cancelPipeline(photoId: string) {
   causes.delete(photoId);
   settles.delete(photoId);
   dropResults(photoId);
+  forgetOutputMadeFrom(photoId);
   renderEngine.close(photoId);
 }
 
@@ -243,6 +245,7 @@ async function run(photoId: string) {
     }
     if (!current()) return;
     store().setOutput(photoId, asset, report?.note, tiles, report?.document);
+    noteOutputMadeFrom(photoId, photo);
     // Photos that combine this one pick up the new result.
     const chain = new Set([...via, photoId]);
     for (const other of Object.values(store().photos)) {
