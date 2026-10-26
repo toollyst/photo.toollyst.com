@@ -68,24 +68,49 @@ vi.mock('../../src/render/gpu/pass', () => ({
 vi.mock('../../src/render/gpu/picture', () => ({
   closePicture: () => {},
   floatsOf: async (_device: unknown, picture: Fake) => picture.data.slice(),
-  levelsBy: async (
+}));
+/** The box round where the sheet doesn't reach, as the GPU's test finds it. */
+vi.mock('../../src/render/gpu/bounds', () => ({
+  testedBoxesOf: async (
     _device: unknown,
     picture: Fake,
-    readout: { name: string },
+    test: { name: string },
   ) => {
-    if (readout.name !== 'transform hole') throw new Error(readout.name);
-    const bytes = new Uint8ClampedArray(picture.data.length);
-    for (let p = 0; p < picture.width * picture.height; p++)
-      bytes[p * 4] = outside(picture.data[p * 4 + 3]) ? 1 : 0;
-    return bytes;
+    if (test.name !== 'transform hole box') throw new Error(test.name);
+    let left = picture.width;
+    let top = picture.height;
+    let right = 0;
+    let bottom = 0;
+    for (let y = 0; y < picture.height; y++)
+      for (let x = 0; x < picture.width; x++) {
+        if (!outside(picture.data[(y * picture.width + x) * 4 + 3])) continue;
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x + 1);
+        bottom = Math.max(bottom, y + 1);
+      }
+    const sure = right
+      ? { x: left, y: top, width: right - left, height: bottom - top }
+      : null;
+    return { sure, maybe: null };
   },
 }));
 vi.mock('../../src/render/gpu/patch-match', () => ({
+  /** Where to fill in the box: 1 where the sheet doesn't reach. */
+  holeOnGpu: (_device: unknown, sheet: Fake, box: PixelBox) => {
+    const hole = new Uint8Array(box.width * box.height);
+    for (let y = 0; y < box.height; y++)
+      for (let x = 0; x < box.width; x++) {
+        const p = ((y + box.y) * sheet.width + x + box.x) * 4;
+        hole[y * box.width + x] = outside(sheet.data[p + 3]) ? 1 : 0;
+      }
+    return { hole, destroy: () => {} };
+  },
   gpuFill: (
     _device: unknown,
     area: Fake,
     box: PixelBox,
-    hole: Uint8Array,
+    { hole }: { hole: Uint8Array },
     avoid: unknown,
     sampled: PixelBox | null,
     seed: number,
