@@ -5,6 +5,7 @@ import { normalizeProps } from '../schema';
 import { benchProps, canvasStep, gpuContext, gpuLayer } from './bench';
 import { DRAWING_CASES } from './bench-drawing';
 import { benchLayerSources } from './bench-exact-copies';
+import { extrudeMapGate, extrudeTilesGate } from './bench-extrude';
 import { PERFORMANCE_GATES } from './bench-performance';
 import {
   bytesOf,
@@ -40,6 +41,8 @@ import { pictureOf as surfacePicture } from './surface';
  *   computing the same again on a new one (`device-loss`), and which
  *   adapter the engine runs on (`adapter`).
  * - G5: both engines' times (`performance-…`, `bench-performance.ts`).
+ * - Extrude's map and tiles on the GPU against the CPU's (`extrude-map`,
+ *   `extrude-tiles`, `bench-extrude.ts`).
  */
 
 type Props = Record<string, unknown>;
@@ -482,6 +485,8 @@ const GATES: Record<string, (input: never) => Promise<unknown>> = {
   'lose-device': loseDevice,
   'device-loss': deviceLoss,
   adapter,
+  'extrude-map': extrudeMapGate,
+  'extrude-tiles': extrudeTilesGate,
   ...PERFORMANCE_GATES,
 };
 

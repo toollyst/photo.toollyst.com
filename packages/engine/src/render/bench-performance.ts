@@ -148,6 +148,22 @@ export const HEAVY_SETTINGS: { name: string; kind: string; given: Props }[] = [
     kind: 'stylize',
     given: { method: 'extrude', blockSize: 2 },
   },
+  // The deepest the slider goes, on the smallest and largest blocks.
+  {
+    name: 'extrude pyramids 2 px',
+    kind: 'stylize',
+    given: {
+      method: 'extrude',
+      extrude: 'pyramids',
+      blockSize: 2,
+      depth: 255,
+    },
+  },
+  {
+    name: 'extrude 255 px',
+    kind: 'stylize',
+    given: { method: 'extrude', blockSize: 255, depth: 255 },
+  },
   {
     name: 'oil paint 30 px',
     kind: 'stylize',

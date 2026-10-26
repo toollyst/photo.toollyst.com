@@ -168,36 +168,38 @@ function paintOrder(rise: Float64Array, distance: Float64Array): Uint32Array {
   return order;
 }
 
+/** The tiles of an Extrude: how high each one rises, and its color. */
+export type ExtrudeTiles = {
+  /** A tile's side, in pixels. */
+  size: number;
+  columns: number;
+  rows: number;
+  /**
+   * How high each tile rises, in pixels, by its index (the grid of tiles
+   * row by row, `columns` across); NaN for a tile left flat (cut by the
+   * edge, with `maskIncomplete`).
+   */
+  rise: Float64Array;
+  /** Each tile's mean color (levels), by its index; undefined where flat. */
+  colors: (Rgb | undefined)[];
+};
+
 /**
- * Extrude worked out on a `width` × `height` picture whose tiles' mean
- * colors are `colorOf` (levels, each a sum taken row by row and divided,
- * in doubles): the tiles painted one over another, lower first.
+ * Extrude's tiles on a `width` × `height` picture whose tiles' mean colors
+ * are `colorOf` (levels, each a sum taken row by row and divided, in
+ * doubles): how high each one rises, randomly or by its light.
  */
-export function extrudeMap(
+export function extrudeTiles(
   width: number,
   height: number,
   s: ExtrudeSettings,
   colorOf: (x: number, y: number, w: number, h: number) => Rgb,
-): ExtrudeMap {
+): ExtrudeTiles {
   const size = Math.max(2, Math.round(s.size));
   const columns = Math.ceil(width / size);
   const rows = Math.ceil(height / size);
-  const map = new Uint32Array(width * height);
+  const rise = new Float64Array(columns * rows).fill(Number.NaN);
   const colors: (Rgb | undefined)[] = new Array(columns * rows);
-  const cx = width / 2;
-  const cy = height / 2;
-  // The viewer's distance above the picture: tiles rise toward it.
-  const eye = Math.max(width, height) * 1.5;
-  // The tiles, as they come (row by row).
-  const all = columns * rows;
-  const tx = new Int32Array(all);
-  const ty = new Int32Array(all);
-  const tw = new Int32Array(all);
-  const th = new Int32Array(all);
-  const index = new Int32Array(all);
-  const rise = new Float64Array(all);
-  const distance = new Float64Array(all);
-  let n = 0;
   for (let y = 0; y < height; y += size) {
     for (let x = 0; x < width; x += size) {
       const w = Math.min(size, width - x);
@@ -210,18 +212,52 @@ export function extrudeMap(
           : hash(x / size, y / size, 51);
       const at = (y / size) * columns + x / size;
       colors[at] = color;
-      tx[n] = x;
-      ty[n] = y;
-      tw[n] = w;
-      th[n] = h;
-      index[n] = at;
-      rise[n] = s.depth * share;
-      distance[n] = Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
-      n++;
+      rise[at] = s.depth * share;
     }
   }
+  return { size, columns, rows, rise, colors };
+}
+
+/**
+ * Extrude worked out on a `width` × `height` picture whose tiles' mean
+ * colors are `colorOf` (levels, each a sum taken row by row and divided,
+ * in doubles): the tiles painted one over another, lower first.
+ */
+export function extrudeMap(
+  width: number,
+  height: number,
+  s: ExtrudeSettings,
+  colorOf: (x: number, y: number, w: number, h: number) => Rgb,
+): ExtrudeMap {
+  const { size, columns, rows, rise, colors } = extrudeTiles(
+    width,
+    height,
+    s,
+    colorOf,
+  );
+  const map = new Uint32Array(width * height);
+  const cx = width / 2;
+  const cy = height / 2;
+  // The viewer's distance above the picture: tiles rise toward it.
+  const eye = Math.max(width, height) * 1.5;
+  // The tiles that rise, as they come (row by row).
+  const index = new Int32Array(rise.length);
+  const tileRise = new Float64Array(rise.length);
+  const distance = new Float64Array(rise.length);
+  let n = 0;
+  for (let at = 0; at < rise.length; at++) {
+    if (Number.isNaN(rise[at])) continue;
+    const x = (at % columns) * size;
+    const y = Math.floor(at / columns) * size;
+    const w = Math.min(size, width - x);
+    const h = Math.min(size, height - y);
+    index[n] = at;
+    tileRise[n] = rise[at];
+    distance[n] = Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
+    n++;
+  }
   // Lower tiles first, then further from the middle: higher, nearer ones cover them.
-  const order = paintOrder(rise.subarray(0, n), distance.subarray(0, n));
+  const order = paintOrder(tileRise.subarray(0, n), distance.subarray(0, n));
   const corners: Corners = {
     xs: new Float64Array(4),
     ys: new Float64Array(4),
@@ -236,14 +272,14 @@ export function extrudeMap(
   const us = new Int32Array(width);
   for (let k = 0; k < n; k++) {
     const t = order[k];
-    const x = tx[t];
-    const y = ty[t];
-    const w = tw[t];
-    const h = th[t];
-    const code = (light: number) =>
-      (EXTRUDE_COLOR | (light << 28) | index[t]) >>> 0;
+    const at = index[t];
+    const x = (at % columns) * size;
+    const y = Math.floor(at / columns) * size;
+    const w = Math.min(size, width - x);
+    const h = Math.min(size, height - y);
+    const code = (light: number) => (EXTRUDE_COLOR | (light << 28) | at) >>> 0;
     // Where a point at this tile's height shows: scaled about the middle.
-    const lift = eye / Math.max(1, eye - rise[t]);
+    const lift = eye / Math.max(1, eye - tileRise[t]);
     const bx0 = x;
     const by0 = y;
     const bx1 = x + w;

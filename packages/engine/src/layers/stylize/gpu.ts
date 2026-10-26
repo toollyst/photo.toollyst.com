@@ -4,10 +4,8 @@ import {
   EXTRUDE_KEPT,
   EXTRUDE_LIGHTS,
   type ExtrudeSettings,
-  extrudeMap,
 } from '../../filters/extrude';
 import { hash } from '../../filters/hash';
-import { TEXTURE } from '../../render/gpu/flags';
 import { type GatherPass, runGatherPass } from '../../render/gpu/gather';
 import { WGSL_HASH } from '../../render/gpu/hash';
 import { kuwaharaPicture } from '../../render/gpu/kuwahara';
@@ -16,11 +14,11 @@ import {
   closePicture,
   newPicture,
   type Picture,
-  pictureOfFloats,
-  withRows,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { type RowPass, runRowPass } from '../../render/gpu/rows';
+import { extrudeMapOnGpu } from './extrude-map';
+import { extrudeTilesOnGpu } from './extrude-tiles';
 import type { stylize } from './spec';
 
 /*
@@ -258,57 +256,25 @@ fn pixel(p: vec2i) -> vec4f {
 };
 
 /**
- * Extrude: where every pixel ends up worked out on the CPU as the 8-bit
- * filter works it (`extrudeMap`: the same doubles decide, the tiles' sums
- * taken from the picture's levels as it holds them, read off the GPU
- * once), then painted on the GPU from the picture's floats by that map.
- * What a pixel shows is its own color, a face's pixel of the picture, or
- * a tile's mean times a face's light; its alpha is its own.
+ * Extrude: the tiles' means and heights worked out on the GPU as the
+ * 8-bit filter works them in doubles (`extrudeTilesOnGpu`), where every
+ * pixel ends up worked out to the bit (`extrudeMapOnGpu`: the codes
+ * `extrudeMap` gives), then painted from the picture's floats. What a
+ * pixel shows is its own color, a face's pixel of the picture, or a
+ * tile's mean times a face's light; its alpha is its own.
  */
-async function extruded(
+function extruded(
   device: GPUDevice,
   input: Picture,
   settings: ExtrudeSettings,
-): Promise<Picture> {
+): Picture {
   const { width, height } = input;
-  const { map, colors, columns, rows } = await withRows(
+  const { tiles, means: meanPicture } = extrudeTilesOnGpu(
     device,
     input,
-    (lines) =>
-      extrudeMap(width, height, settings, (x, y, w, h) => {
-        let r = 0;
-        let g = 0;
-        let b = 0;
-        for (let j = y; j < y + h; j++) {
-          const line = lines[j];
-          for (let q = x * 4; q < (x + w) * 4; q += 4) {
-            r += Math.fround(line[q] * 255);
-            g += Math.fround(line[q + 1] * 255);
-            b += Math.fround(line[q + 2] * 255);
-          }
-        }
-        const n = w * h;
-        return [r / n, g / n, b / n];
-      }),
+    settings,
   );
-  const shows = device.createTexture({
-    size: [width, height],
-    format: 'r32uint',
-    usage: TEXTURE.TEXTURE_BINDING | TEXTURE.COPY_DST,
-  });
-  device.queue.writeTexture(
-    { texture: shows },
-    map,
-    { bytesPerRow: width * 4, rowsPerImage: height },
-    [width, height],
-  );
-  // Each tile's mean in floats, a pixel a tile.
-  const means = new Float32Array(columns * rows * 4);
-  colors.forEach((color, index) => {
-    if (!color) return;
-    for (let c = 0; c < 3; c++) means[index * 4 + c] = color[c] / 255;
-  });
-  const tiles = pictureOfFloats(device, columns, rows, means);
+  const shows = extrudeMapOnGpu(device, width, height, settings, tiles);
   const output = newPicture(device, width, height);
   let pipeline = extrudePipelines.get(device);
   if (!pipeline) {
@@ -334,8 +300,8 @@ async function extruded(
       layout: pipeline.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: input.texture.createView() },
-        { binding: 1, resource: shows.createView() },
-        { binding: 2, resource: tiles.texture.createView() },
+        { binding: 1, resource: { buffer: shows } },
+        { binding: 2, resource: meanPicture.texture.createView() },
         { binding: 3, resource: output.texture.createView() },
       ],
     }),
@@ -344,14 +310,15 @@ async function extruded(
   pass.end();
   device.queue.submit([encoder.finish()]);
   shows.destroy();
-  closePicture(device, tiles);
+  tiles.buffer.destroy();
+  closePicture(device, meanPicture);
   return output;
 }
 
 /** Extrude's paint (`extrudeMap`'s codes): kept, a face's pixel + 1, or a tile's color by a light. */
 const EXTRUDE = /* wgsl */ `
 @group(0) @binding(0) var input: texture_2d<f32>;
-@group(0) @binding(1) var shows: texture_2d<u32>;
+@group(0) @binding(1) var<storage, read> shows: array<u32>;
 @group(0) @binding(2) var tiles: texture_2d<f32>;
 @group(0) @binding(3) var output: texture_storage_2d<rgba32float, write>;
 
@@ -360,7 +327,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let size = textureDimensions(output);
   if (id.x >= size.x || id.y >= size.y) { return; }
   let own = textureLoad(input, id.xy, 0);
-  let code = textureLoad(shows, id.xy, 0).r;
+  let code = shows[id.y * size.x + id.x];
   var rgb = own.rgb;
   if (code >= ${EXTRUDE_COLOR}u) {
     var lights = array<f32, ${EXTRUDE_LIGHTS.length}>(${EXTRUDE_LIGHTS.join(', ')});
