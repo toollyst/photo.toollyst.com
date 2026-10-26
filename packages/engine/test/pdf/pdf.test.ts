@@ -736,6 +736,30 @@ describe('pdf file', () => {
     expect(text).toContain('/Count 1');
   });
 
+  it('puts a page’s JPEG blob in as it is: the same file as its bytes', async () => {
+    const jpeg = new Uint8Array([255, 216, 1, 2, 3, 255, 217]);
+    const page = (bytes: Uint8Array | Blob) => ({
+      image: { jpeg: bytes, width: 3, height: 2 },
+      place: {
+        pageWidth: 30,
+        pageHeight: 20,
+        x: 0,
+        y: 0,
+        width: 30,
+        height: 20,
+      },
+    });
+    const held = writePdf([page(jpeg), page(jpeg)]);
+    const given = writePdf([
+      page(new Blob([jpeg], { type: 'image/jpeg' })),
+      page(new Blob([jpeg], { type: 'image/jpeg' })),
+    ]);
+    await expectWellFormed(given);
+    expect(new Uint8Array(await given.arrayBuffer())).toEqual(
+      new Uint8Array(await held.arrayBuffer()),
+    );
+  });
+
   it('keeps a page past 200 inches its true size, in a larger unit', async () => {
     // A 300-inch banner: 21,600 points, past the 14,400 a point-unit page holds.
     const blob = writePdf([

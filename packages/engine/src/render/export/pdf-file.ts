@@ -8,7 +8,13 @@
 
 import { type Deflate, deflate } from '../../codecs/deflate';
 
-export type PdfImage = { jpeg: Uint8Array; width: number; height: number };
+/**
+ * A stream's bytes: in memory, or a blob (a page's JPEG as the encoder
+ * gave it), put in the file as it is, never read into memory here.
+ */
+export type PdfBytes = Uint8Array | Blob;
+
+export type PdfImage = { jpeg: PdfBytes; width: number; height: number };
 
 /**
  * What makes a file PDF/X, the press-ready PDF: the press it was made for
@@ -149,8 +155,11 @@ function pdfxXmp(pdfx: PdfX) {
 const PRODUCER = 'Toollyst Photo';
 
 /** A PDF file being written: objects by number, then the bytes. */
+const sizeOf = (bytes: PdfBytes) =>
+  bytes instanceof Blob ? bytes.size : bytes.length;
+
 export class PdfFile {
-  private readonly objects: (Uint8Array[] | undefined)[] = [];
+  private readonly objects: (PdfBytes[] | undefined)[] = [];
   private count = 0;
   private rgbProfile = 0;
   /** A page counts in a unit larger than a point (PDF 1.6). */
@@ -232,11 +241,11 @@ export class PdfFile {
    * Object `id`: a dictionary of `entries` (without `<<` `>>`), with
    * `stream` after it (its /Length added) when there is one.
    */
-  set(id: number, entries: string, stream?: Uint8Array) {
+  set(id: number, entries: string, stream?: PdfBytes) {
     const head = stream
-      ? `<< ${entries} /Length ${stream.length} >>`
+      ? `<< ${entries} /Length ${sizeOf(stream)} >>`
       : `<< ${entries} >>`;
-    const parts: Uint8Array[] = [encoder.encode(`${id} 0 obj\n${head}\n`)];
+    const parts: PdfBytes[] = [encoder.encode(`${id} 0 obj\n${head}\n`)];
     if (stream) {
       parts.push(encoder.encode('stream\n'), stream);
       parts.push(encoder.encode('\nendstream\n'));
@@ -246,7 +255,7 @@ export class PdfFile {
   }
 
   /** A new object (see `set`); its number. */
-  add(entries: string, stream?: Uint8Array): number {
+  add(entries: string, stream?: PdfBytes): number {
     const id = this.reserve();
     this.set(id, entries, stream);
     return id;
@@ -259,12 +268,12 @@ export class PdfFile {
 
   /** The file, `root` its catalog. Every reserved object must be set. */
   blob(root: number): Blob {
-    const parts: Uint8Array[] = [];
+    const parts: PdfBytes[] = [];
     const offsets: number[] = [];
     let length = 0;
-    const push = (bytes: Uint8Array) => {
+    const push = (bytes: PdfBytes) => {
       parts.push(bytes);
-      length += bytes.length;
+      length += sizeOf(bytes);
     };
     const pdfx = this.pdfx;
     const info = pdfx
@@ -367,7 +376,7 @@ export type PdfImageData = {
   height: number;
   filter: 'DCTDecode' | 'FlateDecode';
   colorSpace: 'DeviceRGB' | 'DeviceGray' | 'DeviceCMYK';
-  bytes: Uint8Array;
+  bytes: PdfBytes;
   /** An image (DeviceGray) of its alpha. */
   smask?: number;
 };

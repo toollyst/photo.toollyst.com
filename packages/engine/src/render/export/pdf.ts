@@ -106,7 +106,8 @@ async function writePages(
     });
     pages.push({
       image: {
-        jpeg: new Uint8Array(await jpeg.arrayBuffer()),
+        // The encoder's blob as it is: the pages' bytes never all held.
+        jpeg,
         width: canvas.width,
         height: canvas.height,
       },
