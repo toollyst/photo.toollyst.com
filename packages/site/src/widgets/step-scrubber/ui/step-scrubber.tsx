@@ -136,7 +136,7 @@ export function StepScrubber({
         <div className="relative min-h-0">
           <ol
             aria-label={t('Conversation')}
-            className="absolute inset-0 flex flex-col justify-end gap-3 overflow-hidden text-[15px] [mask-image:linear-gradient(to_bottom,transparent,#000_4rem)]"
+            className="absolute inset-0 flex flex-col justify-end gap-3 overflow-hidden text-[15px] [mask-image:linear-gradient(to_bottom,transparent,black_4rem)]"
           >
             {sample.steps.slice(0, at + 1).map((each, index) => {
               const rise = grew && index === at;

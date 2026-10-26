@@ -153,7 +153,7 @@ export function FeatureCaption({
   return (
     <div
       className={cn(
-        'grid min-w-0 gap-3 lg:max-w-md lg:gap-4 lg:rounded-2xl lg:border lg:bg-background/85 lg:p-5 lg:shadow-[0_24px_60px_-28px_rgb(0_0_0/45%)] lg:backdrop-blur-xl',
+        'grid min-w-0 gap-3 lg:max-w-md lg:gap-4 lg:rounded-2xl lg:border lg:bg-background/85 lg:p-5 lg:shadow-float lg:backdrop-blur-xl',
         floating && 'lg:absolute lg:top-10 lg:-left-6 lg:z-10',
         className,
       )}
