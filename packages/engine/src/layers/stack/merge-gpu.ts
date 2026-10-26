@@ -156,11 +156,12 @@ const CONTRAST_HELD = (g: string) =>
   `abs(4.0 * ${g}[i] - ${g}[i + 1] - ${g}[i - 1] - ${g}[i + ${TILE + 2}] - ${g}[i - ${TILE + 2}])`;
 
 /**
- * What a weight pass makes of each pixel's weight `w`: the weight
- * (`weight`); the total so far (the last input) plus it (`added`); or it
- * over the total (the last input), one over the shots
- * (`band_value(count)`) where there is none (`normal`). No weight is
- * written between the passes.
+ * What a weight pass makes of each pixel's weight `w` of the shot lined
+ * up `c`: the weight (`weight`); the total so far (the last input) plus
+ * it (`added`); or the shot lined up with, in alpha, the weight over the
+ * total (the last input), one over the shots (`band_value(count)`) where
+ * there is none (`normal`: what the pyramid blends). No weight is written
+ * between the passes.
  */
 type Weighing = 'weight' | 'added' | 'normal';
 
@@ -168,12 +169,13 @@ function weighing(how: Weighing, total: number, count: number) {
   const sum = `load(in${total}, band.inputs[${total}], x, y).r`;
   return {
     inputs: how === 'weight' ? 0 : 1,
+    output: how === 'normal' ? (4 as const) : (1 as const),
     value:
       how === 'weight'
-        ? 'w'
+        ? 'vec4f(w, 0.0, 0.0, 0.0)'
         : how === 'added'
-          ? `${sum} + w`
-          : `select(1.0 / band_value(${count}u), w / ${sum}, ${sum} > 0.0)`,
+          ? `vec4f(${sum} + w, 0.0, 0.0, 0.0)`
+          : `vec4f(c.rgb, select(1.0 / band_value(${count}u), w / ${sum}, ${sum} > 0.0))`,
   };
 }
 
@@ -184,11 +186,11 @@ function weighing(how: Weighing, total: number, count: number) {
  * (the blend keeps within them).
  */
 function fusionWeightOf(how: Weighing): BandKernel {
-  const { inputs, value } = weighing(how, 1, 1);
+  const { inputs, output, value } = weighing(how, 1, 1);
   return {
     name: `fusion weight${how === 'weight' ? '' : ` ${how}`}`,
     inputs: 1 + inputs,
-    output: 1,
+    output,
     table: true,
     notes: true,
     group: { width: TILE, height: TILE },
@@ -215,7 +217,7 @@ fn pixel(x: i32, y: i32, i: i32) -> vec4f {
     let saturation = sqrt((d.r * d.r + d.g * d.g + d.b * d.b) / 3.0);
     w = (${CONTRAST_HELD('grays')} + 1e-3) * (saturation + 1e-3) * well(c.r) * well(c.g) * well(c.b) + 1e-12;
   }
-  return vec4f(${value}, 0.0, 0.0, 0.0);
+  return ${value};
 }
 ${heldMain('fill', true)}
 `,
@@ -327,11 +329,11 @@ const boxReads =
  * (the blend keeps within them).
  */
 function focusWeightOf(how: Weighing): BandKernel {
-  const { inputs, value } = weighing(how, 2, 2);
+  const { inputs, output, value } = weighing(how, 2, 2);
   return {
     name: `focus weight${how === 'weight' ? '' : ` ${how}`}`,
     inputs: 2 + inputs,
-    output: 1,
+    output,
     table: true,
     notes: true,
     code: /* wgsl */ `
@@ -345,7 +347,7 @@ fn pixel(x: i32, y: i32) -> vec4f {
     let s2 = s * s;
     w = s2 * s2;
   }
-  return vec4f(${value}, 0.0, 0.0, 0.0);
+  return ${value};
 }
 `,
   };
@@ -526,17 +528,16 @@ type Lined = { image: Grid; table: Table };
 /**
  * The group's (at most `AT_ONCE`) sharpness in focus stacking, read lined
  * up straight from the shots, worked out together, a channel each (each
- * channel's the same floats as alone); then each shot's weight by
- * `weigh(i, inputs, values)` (`focusWeightOf`'s inputs and values).
+ * channel's the same floats as alone): what `focusWeightOf` weighs shot
+ * i of the group by (channel i).
  */
-async function focusWeights(
+async function sharpnessOf(
   rows: Rows,
   group: Lined[],
   lining: (shot: Lined, reach?: number) => BandInput,
   width: number,
   height: number,
-  weigh: (i: number, inputs: BandInput[], values: number[]) => Promise<void>,
-) {
+): Promise<Grid> {
   const { device } = rows;
   // The group's tables in turn, shot i of the group i of this table.
   const rowsOf = height * ROW_FLOATS;
@@ -575,13 +576,13 @@ async function focusWeights(
         rows.close(across);
       }
     }
-    for (const [i, shot] of group.entries()) {
-      await weigh(i, [sameInput(sharp), lining(shot)], [0, i]);
-    }
-  } finally {
+  } catch (error) {
     rows.close(sharp);
+    throw error;
+  } finally {
     buffer.destroy();
   }
+  return sharp;
 }
 
 /**
@@ -744,9 +745,9 @@ async function mergeMedian(
 /**
  * Exposure fusion or focus stacking: each shot's weight added to their
  * total first, then each shot's weight worked out again, over the total,
- * blended in the pyramid with the shot lined up; one shot (focus: a group
- * of them) held at a time. `merged` told the steps done, of twice the
- * shots.
+ * into the shot lined up's alpha, blended in the pyramid; one shot
+ * (focus: a group of them, and their sharpness) held at a time. `merged`
+ * told the steps done, of twice the shots.
  */
 async function mergeBlended(
   rows: Rows,
@@ -775,37 +776,40 @@ async function mergeBlended(
     return shots;
   };
   /**
-   * The weight of each of `shots` worked out (each colors noted) by `run`
-   * (its kernel as `how` would make it, its inputs and values, its shot's
-   * table).
+   * How `shots` are weighed: shot i's weight made as `how` says into
+   * `out` (`more`: the total), its colors noted; and what that holds let
+   * go (focus: the group's sharpness).
    */
-  const weigh = async (
-    shots: Lined[],
-    run: (
-      kernel: (how: Weighing) => BandKernel,
-      inputs: BandInput[],
-      values: number[],
-      table: GPUBuffer,
-    ) => Promise<void>,
-  ) => {
-    if (mode === 'focus') {
-      await focusWeights(
-        rows,
-        shots,
-        lining,
-        width,
-        height,
-        (i, inputs, values) =>
-          run(focusWeightOf, inputs, values, shots[i].table.buffer),
-      );
-    } else {
-      await run(
-        fusionWeightOf,
-        [lining(shots[0], 1)],
-        [0],
-        shots[0].table.buffer,
-      );
+  const weigher = async (shots: Lined[]) => {
+    const values = (how: Weighing, at: number[]) =>
+      how === 'normal' ? [...at, count] : at;
+    if (mode !== 'focus') {
+      return {
+        weigh: (_: number, how: Weighing, out: Grid, more: BandInput[]) =>
+          rows.run(
+            fusionWeightOf(how),
+            [lining(shots[0], 1), ...more],
+            out,
+            values(how, [0]),
+            shots[0].table.buffer,
+            noted,
+          ),
+        close: () => {},
+      };
     }
+    const sharp = await sharpnessOf(rows, shots, lining, width, height);
+    return {
+      weigh: (i: number, how: Weighing, out: Grid, more: BandInput[]) =>
+        rows.run(
+          focusWeightOf(how),
+          [sameInput(sharp), lining(shots[i]), ...more],
+          out,
+          values(how, [0, i]),
+          shots[i].table.buffer,
+          noted,
+        ),
+      close: () => rows.close(sharp),
+    };
   };
   // The weights added up, weight after weight, each straight into the
   // total.
@@ -814,104 +818,78 @@ async function mergeBlended(
     for (let first = 0; first < count; first += group) {
       const shots = await opened(first);
       try {
-        await weigh(shots, async (kernel, inputs, values, table) => {
-          if (total) {
-            await rows.run(
-              kernel('added'),
-              [...inputs, sameInput(total)],
-              total,
-              values,
-              table,
-              noted,
-            );
-            return;
+        const { weigh, close } = await weigher(shots);
+        try {
+          for (let i = 0; i < shots.length; i++) {
+            if (total) {
+              await weigh(i, 'added', total, [sameInput(total)]);
+              continue;
+            }
+            const weight = rows.grid(width, height, 1);
+            try {
+              await weigh(i, 'weight', weight, []);
+            } catch (error) {
+              rows.close(weight);
+              throw error;
+            }
+            total = weight;
           }
-          const weight = rows.grid(width, height, 1);
-          try {
-            await rows.run(
-              kernel('weight'),
-              inputs,
-              weight,
-              values,
-              table,
-              noted,
-            );
-          } catch (error) {
-            rows.close(weight);
-            throw error;
-          }
-          total = weight;
-        });
+        } finally {
+          close();
+        }
       } finally {
         for (const [i, shot] of shots.entries()) shut(first + i, shot.image);
       }
       merged(Math.min(count, first + group));
     }
-    const sum = total as unknown as Grid;
-    // Then each again, over the total, into the pyramid, a group at a
-    // time; a shot and its weight handed on are no longer held.
+    const sum = sameInput(total as unknown as Grid);
+    // Then each again, over the total, into the pyramid with the shot
+    // lined up, a group at a time; a shot is let go once it is handed on.
     let held: {
       first: number;
       shots: (Lined | null)[];
-      weights: (Grid | null)[];
+      weigh: (
+        i: number,
+        how: Weighing,
+        out: Grid,
+        more: BandInput[],
+      ) => Promise<void>;
+      close: () => void;
     } | null = null;
     const letGo = () => {
       if (!held) return;
       for (const [i, shot] of held.shots.entries()) {
         if (shot) shut(held.first + i, shot.image);
       }
-      for (const weight of held.weights) if (weight) rows.close(weight);
+      held.close();
       held = null;
-    };
-    /** The group from `first` and each shot's weight over the total. */
-    const normalOf = async (first: number) => {
-      const shots = await opened(first);
-      const weights: Grid[] = [];
-      try {
-        await weigh(shots, async (kernel, inputs, values, table) => {
-          const weight = rows.grid(width, height, 1);
-          weights.push(weight);
-          await rows.run(
-            kernel('normal'),
-            [...inputs, sameInput(sum)],
-            weight,
-            [...values, count],
-            table,
-            noted,
-          );
-        });
-      } catch (error) {
-        for (const [i, shot] of shots.entries()) shut(first + i, shot.image);
-        for (const weight of weights) rows.close(weight);
-        throw error;
-      }
-      return { first, shots, weights };
     };
     const pictureOf = async (k: number) => {
       const first = k - (k % group);
       if (held?.first !== first) {
         letGo();
-        held = await normalOf(first);
+        const shots = await opened(first);
+        try {
+          held = { first, shots, ...(await weigher(shots)) };
+        } catch (error) {
+          for (const [i, shot] of shots.entries()) shut(first + i, shot.image);
+          throw error;
+        }
       }
-      const now = held;
+      const now = held as unknown as NonNullable<typeof held>;
       const i = k - first;
       const shot = now.shots[i] as Lined;
-      const weight = now.weights[i] as Grid;
-      now.weights[i] = null;
-      now.shots[i] = null;
-      if (!shot.table.found) return { image: shot.image, weight };
-      // Lined up into a grid of its own; the shot as it was let go.
-      const image = rows.grid(width, height, 4);
+      const picture = rows.grid(width, height, 4);
       try {
-        await rows.run(WARP, [lining(shot)], image, [0], shot.table.buffer);
+        await now.weigh(i, 'normal', picture, [sum]);
       } catch (error) {
-        rows.close(image);
-        rows.close(weight);
+        rows.close(picture);
         throw error;
       } finally {
+        now.shots[i] = null;
         shut(k, shot.image);
       }
-      return { image, weight };
+      return picture;
     };
     try {
       await pyramidBlendOn(

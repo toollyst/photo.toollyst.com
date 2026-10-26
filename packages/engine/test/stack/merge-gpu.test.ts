@@ -231,22 +231,26 @@ function medianByBits(values: number[]): number {
 }
 
 /**
- * A weight pass's weight as its name says (`Weighing`): the weight, the
- * total (input `total`) plus it, or it over the total (one over the shots,
- * value `count`, where there is none).
+ * A weight pass's pixel as its name says (`Weighing`): the weight, the
+ * total (input `total`) plus it, or the shot lined up (`c`) with the
+ * weight over the total in alpha (one over the shots, value `count`,
+ * where there is none).
  */
 function weighingOf(name: string, total: number, count: number) {
   return (
     w: number,
+    c: number[],
     ins: View[],
     values: number[],
     x: number,
     y: number,
-  ): number => {
-    if (name.endsWith(' added')) return f(load(ins[total], x, y)[0] + w);
-    if (!name.endsWith(' normal')) return w;
+  ): number[] => {
+    if (name.endsWith(' added')) {
+      return [f(load(ins[total], x, y)[0] + w), 0, 0, 0];
+    }
+    if (!name.endsWith(' normal')) return [w, 0, 0, 0];
     const t = load(ins[total], x, y)[0];
-    return t > 0 ? f(w / t) : f(1 / values[count]);
+    return [...c.slice(0, 3), t > 0 ? f(w / t) : f(1 / values[count])];
   };
 }
 
@@ -278,7 +282,7 @@ function pixelOf(name: string): Pixel {
             1e-12,
         );
       }
-      return [weighed(w, ins, values, x, y), 0, 0, 0];
+      return weighed(w, c, ins, values, x, y);
     };
   }
   if (what === 'contrast') {
@@ -306,7 +310,7 @@ function pixelOf(name: string): Pixel {
       note(c);
       const w =
         c[3] > 0.5 ? f((load(ins[0], x, y)[values[1]] * 100 + 1e-6) ** 4) : 0;
-      return [weighed(w, ins, values, x, y), 0, 0, 0];
+      return weighed(w, c, ins, values, x, y);
     };
   }
   if (what === 'stack') {
@@ -371,11 +375,11 @@ function pixelOf(name: string): Pixel {
     const top = rest.includes('top');
     return (x, y, ins, _values, _table, size) => {
       let level = load(ins[0], x, y);
+      const w = level[3];
       if (!top) {
-        level = add(level, scale(enlarged(ins[first ? 2 : 3], x, y, size), -1));
+        level = add(level, scale(enlarged(ins[first ? 1 : 2], x, y, size), -1));
       }
-      const w = load(ins[1], x, y)[0];
-      return first ? scale(level, w) : add(load(ins[2], x, y), scale(level, w));
+      return first ? scale(level, w) : add(load(ins[1], x, y), scale(level, w));
     };
   }
   if (what === 'collapse') {

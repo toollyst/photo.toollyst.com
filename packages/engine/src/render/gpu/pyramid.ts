@@ -11,11 +11,12 @@ import {
 /*
  * Worker only. `stack/merge.ts`'s `pyramidBlend` on the GPU, pass by pass
  * (`bands.ts`, so the same in memory and a band at a time): each picture
- * and its weight halved level by level with the 1-4-6-4-1 kernel
- * (`reduceRows`), each level less the next enlarged (`expandRows`, its
- * places in whole numbers) times the weight added to the blend's level,
- * picture after picture; then the levels collapsed from the top, kept
- * within the pictures' least and most. The same arithmetic in floats.
+ * and its weight (its alpha) halved level by level with the 1-4-6-4-1
+ * kernel (`reduceRows`, each channel alone), each level less the next
+ * enlarged (`expandRows`, its places in whole numbers) times the weight
+ * added to the blend's level, picture after picture; then the levels
+ * collapsed from the top, kept within the pictures' least and most. The
+ * same arithmetic in floats.
  */
 
 const KERNEL = /* wgsl */ `
@@ -110,22 +111,22 @@ fn enlarged(t: texture_2d<f32>, s: vec4i, x: i32, y: i32) -> vec4f {
 
 /**
  * A picture's level (in0) less the next enlarged (last input, but on
- * the top level), times its weight (in1), added to the blend's level
- * (in2, but for the first picture).
+ * the top level), times its weight (the level's alpha), added to the
+ * blend's level (in1, but for the first picture).
  */
 function addOf(first: boolean, top: boolean): BandKernel {
-  const next = first ? 2 : 3;
+  const next = first ? 1 : 2;
   return {
     name: `add level${first ? ' first' : ''}${top ? ' top' : ''}`,
-    inputs: 2 + (first ? 0 : 1) + (top ? 0 : 1),
+    inputs: 1 + (first ? 0 : 1) + (top ? 0 : 1),
     output: 4,
     code: /* wgsl */ `
 ${top ? '' : ENLARGE}
 fn pixel(x: i32, y: i32) -> vec4f {
   var level = load(in0, band.inputs[0], x, y);
+  let w = level.a;
   ${top ? '' : `level = level - enlarged(in${next}, band.inputs[${next}], x, y);`}
-  let w = load(in1, band.inputs[1], x, y).r;
-  return ${first ? 'level * w' : 'load(in2, band.inputs[2], x, y) + level * w'};
+  return ${first ? 'level * w' : 'load(in1, band.inputs[1], x, y) + level * w'};
 }
 `,
   };
@@ -179,32 +180,29 @@ async function halved(rows: Rows, grid: Grid): Promise<Grid> {
 type Blend = { sizes: { width: number; height: number }[]; levels: Grid[] };
 
 /**
- * Adds a picture (`image`, RGBA) to the blend by its weight (`weight`,
- * normalized; let go here): both halved level by level, each level of
- * the picture less the next enlarged, times the weight's level.
+ * Adds a picture (`image`, RGB and its normalized weight in alpha) to the
+ * blend: halved level by level, each level less the next enlarged, times
+ * the level's weight.
  */
-async function addPicture(rows: Rows, blend: Blend, image: Grid, weight: Grid) {
+async function addPicture(rows: Rows, blend: Blend, image: Grid) {
   const count = blend.sizes.length;
   const gauss = [image];
-  const weights = [weight];
   try {
     for (let i = 1; i < count; i++) {
       gauss.push(await halved(rows, gauss[i - 1]));
-      weights.push(await halved(rows, weights[i - 1]));
     }
     const first = blend.levels.length === 0;
     for (let i = 0; i < count; i++) {
       const top = i === count - 1;
       const { width, height } = blend.sizes[i];
       if (first) blend.levels.push(rows.grid(width, height, 4));
-      const inputs = [sameInput(gauss[i]), sameInput(weights[i])];
+      const inputs = [sameInput(gauss[i])];
       if (!first) inputs.push(sameInput(blend.levels[i]));
       if (!top) inputs.push(enlarging(gauss[i + 1], height));
       await rows.run(addOf(first, top), inputs, blend.levels[i]);
     }
   } finally {
     for (const level of gauss.slice(1)) rows.close(level);
-    for (const level of weights) rows.close(level);
   }
 }
 
@@ -212,14 +210,14 @@ async function addPicture(rows: Rows, blend: Blend, image: Grid, weight: Grid) {
  * `pyramidBlend`: `count` pictures blended by their weights into `output`
  * (RGBA, opaque), kept within `rangeOf()` (the pictures' least and most,
  * with 0 and 1, asked for once every picture is added). Each picture is
- * asked for in turn (`pictureOf(k)`: RGBA, and its weight, one float a
- * pixel, normalized, let go here) and `drop(k)` told when it is done
- * with it: one picture held at a time.
+ * asked for in turn (`pictureOf(k)`: RGB, and its weight, normalized, in
+ * alpha) and `drop(k)` told when it is done with it: one picture held at
+ * a time.
  */
 export async function pyramidBlendOn(
   rows: Rows,
   count: number,
-  pictureOf: (k: number) => Promise<{ image: Grid; weight: Grid }>,
+  pictureOf: (k: number) => Promise<Grid>,
   drop: (k: number, image: Grid) => void,
   output: Grid,
   rangeOf: () => Promise<[number, number]>,
@@ -235,9 +233,9 @@ export async function pyramidBlendOn(
   const blend: Blend = { sizes, levels: [] };
   try {
     for (let k = 0; k < count; k++) {
-      const { image, weight } = await pictureOf(k);
+      const image = await pictureOf(k);
       try {
-        await addPicture(rows, blend, image, weight);
+        await addPicture(rows, blend, image);
       } finally {
         drop(k, image);
       }

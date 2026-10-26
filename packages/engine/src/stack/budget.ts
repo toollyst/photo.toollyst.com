@@ -87,18 +87,19 @@ const PYRAMID = 4 / 3;
  * shots and the result; and at most meanwhile, a shot sized to the result
  * when it is used (`sizingOf`); the per-pixel modes their stack, the
  * median a pile (`PILE_BYTES`) and a band of each shot sized; exposure
- * fusion a weight, its total, a shot lined up and the pyramids it is
- * blended in (four shots, their sharpness and weights at once in focus
- * stacking).
+ * fusion the weights' total, a shot lined up with its weight and the
+ * pyramid it is blended in (four shots and their sharpness at once in
+ * focus stacking).
  */
 export function stackBytes(size: Size, shots: Size[], mode: string): number {
   const px = pixelsOf(size);
   const held = FLOATS * (shots.reduce((sum, s) => sum + pixelsOf(s), 0) + px);
   const sizings = shots.map((shot) => sizingOf(size, shot));
   const sizing = Math.max(0, ...sizings.map(({ bytes }) => bytes));
-  // A weight, its level halved, the total and the weight over it.
-  const weight = 4 * (PYRAMID + 2);
-  // The blend's levels, a shot's halved, and a shot lined up.
+  // The weights' total.
+  const total = 4;
+  // The blend's levels, a shot's halved, and a shot lined up with its
+  // weight.
   const blend = FLOATS * (PYRAMID + (PYRAMID - 1) + 1);
   let work: number;
   if (mode === 'median') {
@@ -114,9 +115,9 @@ export function stackBytes(size: Size, shots: Size[], mode: string): number {
     work = pile + band + halved;
   } else if (mode === 'focus') {
     // Four shots sized at once, their sharpness and a box of it.
-    work = 4 * sizing + FLOATS * 2 * px + 4 * weight * px + blend * px;
+    work = 4 * sizing + (FLOATS * 2 + total + blend) * px;
   } else if (mode === 'hdr') {
-    work = sizing + (weight + blend) * px;
+    work = sizing + (total + blend) * px;
   } else {
     work = sizing + FLOATS * px;
   }
