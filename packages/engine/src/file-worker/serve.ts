@@ -1,7 +1,7 @@
 import { deflate, inflateFile } from '../codecs/deflate';
 import { deflateBand, inflateBand } from '../codecs/float-tiff';
 import type { PortReply } from '../render/given-ports';
-import { aligner, IDENTITY, type Warp } from '../stack/align';
+import { aligner, IDENTITY, type Warp, warmUpAligner } from '../stack/align';
 import {
   type FilePortRequest,
   REFERENCE_GONE,
@@ -16,6 +16,9 @@ import {
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+/** Whether this worker has lined up its made-up pictures (`warm`). */
+let warmed = false;
 
 /** The references photos are lined up with, by their key, the newest last. */
 const references = new Map<number, (moving: Float32Array) => Warp>();
@@ -59,6 +62,10 @@ export function serveFiles(port: MessagePort, beforeDeflate?: () => void) {
             references.delete(key);
           }
         }
+        reply({ id: data.id, value: null });
+      } else if (data.type === 'warm') {
+        if (!warmed) warmUpAligner();
+        warmed = true;
         reply({ id: data.id, value: null });
       } else if (data.type === 'align') {
         const align = references.get(data.key);

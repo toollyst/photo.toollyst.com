@@ -80,7 +80,13 @@ export type FilePortRequest =
       type: 'align';
       key: number;
       moving: Float32Array;
-    };
+    }
+  /**
+   * An alignment of two small made-up pictures (`warmUpAligner`), once a
+   * worker, so the photos lined up next do not wait for the code to
+   * compile; answers with null.
+   */
+  | { id: number; type: 'warm' };
 
 /** References a file worker keeps (`reference`): a merge's preview and its full size, and another photo's. */
 export const REFERENCES_KEPT = 4;

@@ -8,6 +8,7 @@ export const stack = defineLayer({
     'Merges this photo with other shots of the same scene, lined up first: HDR from a bracket of exposures, focus stacking, or a stack that clears passers-by (median), smooths noise or makes a long exposure (mean), or keeps the lights (lighten) or the shadows (darken).',
   role: 'pixel',
   heavy: true,
+  linesUp: true,
   props: {
     photos: prop.photos({
       label: 'Other shots',

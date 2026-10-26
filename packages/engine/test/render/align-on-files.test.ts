@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { REFERENCES_KEPT } from '../../src/file-worker/protocol';
-import { alignerOnFiles } from '../../src/render/files';
+import { alignerOnFiles, warmAligners } from '../../src/render/files';
 import { aligner, IDENTITY } from '../../src/stack/align';
 import { fileThreads } from './file-threads';
 
@@ -91,5 +91,27 @@ describe('Lining photos up on the file workers', () => {
       }),
     );
     expect(want).not.toBe(IDENTITY);
+  });
+
+  it('starts the workers and warms them up before any photo is lined up', async () => {
+    // Stopped: the next use starts them again.
+    threads.pool.fail(new Error('Stopped for the test.'));
+    expect(threads.pool.running.length).toBe(0);
+    const asked = threads.asked();
+    warmAligners();
+    await expect.poll(() => threads.pool.running.length).toBe(3);
+    expect(threads.asked()).toBe(asked + 1);
+    // Warmed, they find the same warps.
+    const reference = scene(2, 1);
+    const movings = [scene(3, 0), scene(0.5, 2), scene(-2, -1)];
+    const here = aligner(reference, W, H);
+    const lineUp = alignerOnFiles(reference, W, H);
+    expect(await Promise.all(movings.map((moving) => lineUp(moving)))).toEqual(
+      movings.map((moving) => {
+        const warp = here(moving);
+        return warp === IDENTITY ? null : warp;
+      }),
+    );
+    expect(threads.asked()).toBe(asked + 1);
   });
 });

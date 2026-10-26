@@ -280,6 +280,28 @@ export function alignAffine(
 }
 
 /**
+ * Lines up two small made-up pictures and throws the warp away: a thread
+ * that will line photos up has its code compiled before the first photo
+ * comes (the first alignment on a new thread takes about three times as
+ * long). Nothing is kept.
+ */
+export function warmUpAligner() {
+  const width = 256;
+  const height = 192;
+  const picture = (dx: number, dy: number) => {
+    const gray = new Float32Array(width * height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        gray[y * width + x] =
+          0.5 + 0.25 * Math.sin((x + dx) / 13) * Math.cos((y + dy) / 17);
+      }
+    }
+    return gray;
+  };
+  aligner(picture(0, 0), width, height)(picture(1.5, -1));
+}
+
+/**
  * Rows `from` to `to` of `image` (a `width` × `height` picture with
  * `channels` values a pixel) warped by `warp`, into `out` and `covered`
  * (those rows), from `data`'s rows `top` to `bottom` (the rows round

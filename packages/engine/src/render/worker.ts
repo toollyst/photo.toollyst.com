@@ -1,3 +1,4 @@
+import { getLayerSpec } from '../layers';
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import { setAsset } from './assets';
 import { areaFile, bake } from './bake';
@@ -15,6 +16,7 @@ import {
   pixelBytesOf,
   pixelFileOfBytes,
   pixelFileOfFloats,
+  warmAligners,
 } from './files';
 import { copyOf, frameOf } from './frames';
 import {
@@ -183,6 +185,14 @@ scope.onmessage = ({ data }) => {
       // wants carries on for it (`run.ts`).
       replaceRuns(photo);
       const { photoId, revision, steps, settle = 0, preview = true } = data;
+      // A layer that lines photos up: the file workers ready before it runs.
+      if (
+        steps.some((step) =>
+          step.layers.some((layer) => getLayerSpec(layer.kind)?.linesUp),
+        )
+      ) {
+        warmAligners();
+      }
       photo.queue = photo.queue
         .then(() =>
           onSteadyDevice(() =>

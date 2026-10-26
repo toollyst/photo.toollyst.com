@@ -201,6 +201,32 @@ export function grayKey(
   return `${width}x${height}:${hex(a)}${hex(b)}`;
 }
 
+/** The ports whose workers were asked to warm up (`warmAligners`). */
+const warmed = new WeakSet<MessagePort>();
+
+/**
+ * Starts the file workers if they are not yet and has each line up two
+ * small made-up pictures (`warmUpAligner`), so the photos a merge lines up
+ * next do not wait for the code to compile: asked as soon as a document
+ * holds a layer that lines photos up (`linesUp`), never when the engine
+ * starts (nothing for those who do not merge).
+ */
+export function warmAligners() {
+  if (!post) return;
+  files.get().then(
+    (ports) => {
+      for (const port of ports) {
+        if (warmed.has(port)) continue;
+        warmed.add(port);
+        files
+          .ask(port, (id) => ({ id, type: 'warm' }))
+          .catch(() => warmed.delete(port));
+      }
+    },
+    () => {},
+  );
+}
+
 /**
  * The warps found, by the two grays' keys: alignment is a function of the
  * two pictures alone, so the same two line up the same, found once (a

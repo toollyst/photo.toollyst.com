@@ -102,6 +102,12 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    */
   retouch?: true;
   /**
+   * Lines photos up on the file workers (`render/files.ts`'s
+   * `alignerOnFiles`): they are started and warmed up as soon as a
+   * document holds it, before it runs.
+   */
+  linesUp?: true;
+  /**
    * Geometry: the size it makes of an `input`-sized picture at full size,
    * from its values alone, without drawing (the sums its renderers use),
    * so an edit that writes pixels knows the canvas before the worker has
