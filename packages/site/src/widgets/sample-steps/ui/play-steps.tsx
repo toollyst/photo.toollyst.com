@@ -23,8 +23,13 @@ export function PlaySteps({
     <a
       href="#steps"
       onClick={(event) => {
+        // A new tab or window (⌘, Ctrl, Shift) is the link's own way.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+          return;
         event.preventDefault();
-        history.pushState(null, '', '#steps');
+        if (location.hash === '#steps')
+          history.replaceState(null, '', '#steps');
+        else history.pushState(null, '', '#steps');
         playSteps();
       }}
       className={cn(className)}

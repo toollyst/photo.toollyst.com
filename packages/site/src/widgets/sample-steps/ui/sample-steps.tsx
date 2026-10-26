@@ -21,6 +21,7 @@ import {
 import { usePictureStack } from '../../../shared/lib/picture-stack';
 import { tiltOf } from '../../../shared/lib/tilt';
 import { Say } from '../../../shared/ui/pop';
+import { useEndRoom } from '../model/end-room';
 import { onPlay } from '../model/play';
 import { BESIDE, useStepLine } from '../model/step-line';
 
@@ -43,14 +44,17 @@ const round = (end: boolean) =>
  * a picture that stays in place and shows the step, with the step before
  * and the next under it. The scroll leads (`useStepLine`): the card on the
  * line is the step, before the cards and past them the finished picture;
- * a card or the step before and the next scroll their card to the line.
- * Play (`PlaySteps`) scrolls through the steps from the first, each once
- * its picture is in, until a person scrolls or presses or the tab is
- * hidden; with less motion it only goes to the first. On a tablet and a phone the picture is
- * a band over the cards that stays at the top (a card reached by the keys
- * comes out from under it), the step's name beside it on a tablet, every step's
- * words in one place so the band keeps its height. Every step's words are
- * in the page's HTML.
+ * a card or the step before and the next scroll their card to the line,
+ * and after the last card there is room for it to rest there too
+ * (`useEndRoom`). Play (`PlaySteps`) scrolls through the steps from the
+ * first, each once its picture is in, until a person scrolls or presses or
+ * the tab is hidden; with less motion it only goes to the first. On a
+ * tablet and a phone the picture is a band over the cards that stays at
+ * the top (a card reached by the keys comes out from under it), the step's
+ * name beside it on a tablet, every step's words in one place so the band
+ * keeps its height. Every step's words are in the page's HTML; a reader
+ * hears the step when they move to it, and when a scroll comes to rest on
+ * another.
  */
 export function SampleSteps({ sample }: { sample: Sample }) {
   const t = useT();
@@ -61,8 +65,9 @@ export function SampleSteps({ sample }: { sample: Sample }) {
   // the steps' a little ahead of the one shown from then on.
   const [moved, setMoved] = useState(false);
   const [playing, setPlaying] = useState(false);
-  // Said to a reader when they move by a step.
+  // Said to a reader: the step they moved to, or a scroll rested on.
   const [said, setSaid] = useState('');
+  const saidAt = useRef(-1);
   const stack = usePictureStack({
     first: last,
     want: at,
@@ -72,11 +77,14 @@ export function SampleSteps({ sample }: { sample: Sample }) {
   // The band over the cards on a tablet and a phone.
   const band = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const room = useEndRoom({ section, list, band });
 
-  /** The steps are at step `to`, said to a reader. */
-  const reach = (to: number) => {
-    setMoved(true);
-    setAt(to);
+  /** Says step `to` to a reader, once. */
+  const say = (to: number) => {
+    if (saidAt.current === to) return;
+    saidAt.current = to;
     setSaid(
       t('Step {n} of {count}: {name}', {
         n: to + 1,
@@ -85,18 +93,28 @@ export function SampleSteps({ sample }: { sample: Sample }) {
       }),
     );
   };
+  /** The steps are at step `to`. */
+  const reach = (to: number) => {
+    setMoved(true);
+    setAt(to);
+  };
   const bring = useStepLine({
     list,
     band,
     last,
+    // On the way the steps change quietly; a reader hears where they rest.
     onStep: (to) => {
       if (to !== at) reach(to);
     },
     onPerson: () => setPlaying(false),
+    onRest: () => {
+      if (moved) say(at);
+    },
   });
-  /** Goes to step `to` and scrolls its card to the line. */
-  const go = (to: number) => {
+  /** Goes to step `to` and scrolls its card to the line (`said`: aloud). */
+  const go = (to: number, said = true) => {
     reach(to);
+    if (said) say(to);
     bring(to);
   };
   const move = (by: number) => {
@@ -105,8 +123,10 @@ export function SampleSteps({ sample }: { sample: Sample }) {
     go(at + by);
   };
 
+  // Play starts at the first step, and a reader's focus goes to the steps.
   const played = useEffectEvent(() => {
     go(0);
+    title.current?.focus({ preventScroll: true });
     setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   });
   useEffect(() => onPlay(played), []);
@@ -119,7 +139,7 @@ export function SampleSteps({ sample }: { sample: Sample }) {
     return () => document.removeEventListener('visibilitychange', hidden);
   }, []);
 
-  const playOn = useEffectEvent(() => go(at + 1));
+  const playOn = useEffectEvent(() => go(at + 1, false));
   useEffect(() => {
     if (!playing || shown !== at) return;
     if (at >= last) {
@@ -146,6 +166,7 @@ export function SampleSteps({ sample }: { sample: Sample }) {
 
   return (
     <section
+      ref={section}
       id="steps"
       aria-labelledby="steps-title"
       className="mx-auto grid w-full max-w-(--pop-wrap) scroll-mt-4 grid-cols-1 gap-x-16 px-8 pt-10 pb-26 max-lg:pt-6 max-lg:pb-22 max-sm:px-4 max-sm:pt-2 max-sm:pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,calc(min(69.5rem,100%_-_4rem)/1.92))]"
@@ -156,8 +177,10 @@ export function SampleSteps({ sample }: { sample: Sample }) {
       }
     >
       <h2
+        ref={title}
         id="steps-title"
-        className="pop-display m-0 mb-7 text-(length:--pop-type-5xl) text-balance max-sm:mb-5 max-sm:text-(length:--pop-type-4xl) sm:text-(length:--pop-type-6xl) lg:col-start-2 lg:row-start-1"
+        tabIndex={-1}
+        className="pop-display m-0 mb-7 outline-none text-(length:--pop-type-5xl) text-balance max-sm:mb-5 max-sm:text-(length:--pop-type-4xl) sm:text-(length:--pop-type-6xl) lg:col-start-2 lg:row-start-1"
       >
         {rich(t('Step by step. {say}'), {
           say: (
@@ -316,6 +339,12 @@ export function SampleSteps({ sample }: { sample: Sample }) {
         sample={sample}
         t={t}
         className="mt-7 max-lg:mt-6 max-sm:mt-5 lg:col-start-2 lg:row-start-3"
+      />
+      <div
+        data-end-room
+        aria-hidden
+        style={{ height: room }}
+        className="lg:col-start-2 lg:row-start-4"
       />
     </section>
   );
