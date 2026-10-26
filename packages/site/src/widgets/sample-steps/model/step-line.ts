@@ -3,8 +3,10 @@ import { type RefObject, useEffect, useEffectEvent, useRef } from 'react';
 /** Where the picture stands beside the cards (Tailwind's `lg`). */
 export const BESIDE = '(min-width: 64rem)';
 
-/** The longest a smooth scroll to a card takes. */
+/** The longest a smooth scroll to a card takes (on a busy page, longer). */
 const LONGEST = 1200;
+/** How long a window that has not moved is still. */
+const QUIET = 150;
 
 /** Inputs that are a person's own: a scroll they make, a press. */
 const PERSON = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
@@ -14,7 +16,7 @@ const PERSON = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
  * band leaves (on a tablet and a phone the band is over the cards; from a
  * computer's width it is beside them, and the line is the window's middle).
  */
-const lineOf = (band: HTMLElement | null) => {
+export const lineOf = (band: HTMLElement | null) => {
   const over = band && !matchMedia(BESIDE).matches ? band.offsetHeight : 0;
   return over + (innerHeight - over) / 2;
 };
@@ -28,10 +30,11 @@ const cardsOf = (list: RefObject<HTMLElement | null>) => [
  * The scroll leads the steps: the card on the line is the step, before the
  * cards the finished one (`last`), past them the last; between two cards
  * the one before stays. Watched with an IntersectionObserver on a one-pixel
- * line (the list and each card), so a scroll reads no layout. `bring` scrolls a card to the line
- * (smoothly, at once with less motion) and the line says nothing until it
- * gets there, so the steps on the way don't flicker by; a person's own
- * scroll or press (`onPerson`) takes over at once.
+ * line (the list and each card), so a scroll reads no layout. `bring`
+ * scrolls a card to the line (smoothly, at once with less motion) and the
+ * line says nothing until it gets there, so the steps on the way don't
+ * flicker by; a person's own scroll or press (`onPerson`) takes over at
+ * once. Once a scroll comes to rest, `onRest`.
  */
 export function useStepLine({
   list,
@@ -39,6 +42,7 @@ export function useStepLine({
   last,
   onStep,
   onPerson,
+  onRest,
 }: {
   /** The cards' list: each of its children is a step's card. */
   list: RefObject<HTMLElement | null>;
@@ -46,15 +50,14 @@ export function useStepLine({
   last: number;
   onStep: (index: number) => void;
   onPerson: () => void;
+  onRest: () => void;
 }) {
   // What is on the line now: the list, and the card there if any.
   const on = useRef(new Set<Element>());
   // Where a card brought is going, while it goes.
-  const going = useRef<{
-    top: number;
-    person: boolean;
-    since: number;
-  } | null>(null);
+  const going = useRef<{ top: number; person: boolean } | null>(null);
+  // The longest a card brought may take to get there.
+  const late = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const pick = useEffectEvent(() => {
     if (going.current) return;
@@ -63,6 +66,13 @@ export function useStepLine({
     const at = cardsOf(list).findIndex((card) => on.current.has(card));
     if (at >= 0) onStep(at);
   });
+  /** The card brought is there (or as far as it got): the line says again. */
+  const arrive = useEffectEvent(() => {
+    clearTimeout(late.current);
+    going.current = null;
+    pick();
+  });
+  const rest = useEffectEvent(() => onRest());
   const person = useEffectEvent(() => {
     if (going.current) going.current.person = true;
     onPerson();
@@ -94,22 +104,19 @@ export function useStepLine({
     addEventListener('resize', watch);
 
     // A card brought is there once the scroll ends at it, or once a person
-    // has scrolled or pressed on the way (where they stop, the line says),
-    // or a while after it set off (something else cut its scroll short).
+    // has scrolled or pressed on the way (where they stop, the line says);
+    // `bring`'s own timer sees to a scroll something else cut short.
     let quiet: ReturnType<typeof setTimeout> | undefined;
     const ended = () => {
       const to = going.current;
-      if (!to) return;
-      const there = Math.abs(scrollY - to.top) <= 2;
-      if (!there && !to.person && performance.now() - to.since < LONGEST)
-        return;
-      going.current = null;
-      pick();
+      if (to && Math.abs(scrollY - to.top) > 2 && !to.person) return;
+      if (to) arrive();
+      rest();
     };
     // Without the scroll's end (an older Safari), a scroll gone still.
     const scrolled = () => {
       clearTimeout(quiet);
-      quiet = setTimeout(ended, 150);
+      quiet = setTimeout(ended, QUIET);
     };
     const ends = 'onscrollend' in window;
     if (ends) addEventListener('scrollend', ended);
@@ -121,6 +128,7 @@ export function useStepLine({
       resized.disconnect();
       removeEventListener('resize', watch);
       clearTimeout(quiet);
+      clearTimeout(late.current);
       if (ends) removeEventListener('scrollend', ended);
       else removeEventListener('scroll', scrolled);
       for (const type of PERSON)
@@ -128,7 +136,10 @@ export function useStepLine({
     };
   }, [band, list]);
 
-  /** Scrolls card `index` to the line. */
+  /**
+   * Scrolls card `index` to the line. A scroll on its way elsewhere stops
+   * first, even when the card is already there.
+   */
   return (index: number) => {
     const card = cardsOf(list)[index];
     if (!card) return;
@@ -138,12 +149,21 @@ export function useStepLine({
       0,
       Math.min(most, scrollY + box.top + box.height / 2 - lineOf(band.current)),
     );
-    if (Math.abs(top - scrollY) < 1) return;
-    // At once there is no way between to quiet.
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    going.current = still
-      ? null
-      : { top, person: false, since: performance.now() };
+    clearTimeout(late.current);
+    // At once (or already there) there is no way between to quiet.
+    const still =
+      Math.abs(top - scrollY) < 1 ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches;
+    going.current = still ? null : { top, person: false };
     scrollTo({ top, behavior: still ? 'instant' : 'smooth' });
+    if (still) return;
+    // Past the longest a scroll takes, it is there once the window is still.
+    const stillSince = (from: number) => {
+      late.current = setTimeout(
+        () => (scrollY === from ? arrive() : stillSince(scrollY)),
+        QUIET,
+      );
+    };
+    late.current = setTimeout(() => stillSince(scrollY), LONGEST);
   };
 }

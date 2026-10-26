@@ -37,6 +37,17 @@ export async function scrollToLine(page: Page, at: number) {
     }, line);
 }
 
+/** Puts card `at`'s end just over the line at once, as it leaves it. */
+async function endToLine(page: Page, at: number) {
+  const line = await lineOf(page);
+  await cardsOf(page)
+    .nth(at)
+    .evaluate((card, line) => {
+      const box = card.getBoundingClientRect();
+      window.scrollBy({ top: box.bottom - 2 - line, behavior: 'instant' });
+    }, line);
+}
+
 /** Which card is the step now (the one marked current). */
 const currentOf = (page: Page) =>
   cardsOf(page).evaluateAll((cards) =>
@@ -61,6 +72,16 @@ export const restsOn = (page: Page, at: number) =>
           }),
         line,
       ),
+  );
+
+/** Whether the window has not scrolled for a quarter of a second. */
+const stillFor = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<boolean>((done) => {
+        const from = scrollY;
+        setTimeout(() => done(scrollY === from), 250);
+      }),
   );
 
 /** Every step the cards are at from now on, in turn. */
@@ -173,6 +194,76 @@ export function scrollLedSteps() {
         .click();
       await expect.poll(() => restsOn(page, 5)).toBe(true);
       expect(await placesOf(page)).toEqual(before);
+    });
+
+    test(`${path}: a card pressed far off is the only step on the way`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      await scrollToLine(page, 2);
+      await expect.poll(() => currentOf(page)).toBe(2);
+      const steps = await recordSteps(page);
+      // Pressed where it is, the window not moved to it first.
+      await cardsOf(page).nth(9).dispatchEvent('click');
+      await expect.poll(() => restsOn(page, 9)).toBe(true);
+      expect(await steps()).toEqual([9]);
+    });
+
+    test(`${path}: Play brings each step's card to the line, and stops for a scroll`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      await page
+        .getByRole('link', { name: /^(Play the|\d+단계 재생)/ })
+        .click();
+      await expect(page.locator('#steps-title')).toBeFocused();
+      for (const at of [0, 1, 2]) {
+        await expect
+          .poll(() => restsOn(page, at), { timeout: 10000 })
+          .toBe(true);
+        await expect(tagOf(page)).toHaveText(tag(at + 1));
+      }
+      // A person's own scroll takes over: Play goes no further.
+      const middle = page.viewportSize();
+      await page.mouse.move(
+        (middle?.width ?? 0) / 2,
+        (middle?.height ?? 0) / 2,
+      );
+      await page.mouse.wheel(0, 120);
+      // The wheel's own scroll glides; once it is still, a card to the line.
+      await expect.poll(() => stillFor(page)).toBe(true);
+      await scrollToLine(page, 4);
+      await expect.poll(() => currentOf(page)).toBe(4);
+      await page.waitForTimeout(3500);
+      expect(await currentOf(page)).toBe(4);
+    });
+
+    test(`${path}: the last card crosses the line too, the picture held, then the next samples`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      // Across the line to its end, as every other card goes.
+      await endToLine(page, 11);
+      await expect.poll(() => restsOn(page, 11)).toBe(true);
+      await expect.poll(() => currentOf(page)).toBe(11);
+      await expect(tagOf(page)).toHaveText(tag(12));
+      await expect(tagOf(page)).toBeInViewport();
+      // The band is still where it sticks.
+      expect(
+        await page.evaluate(() => {
+          const band = document.querySelector<HTMLElement>('#steps div.sticky');
+          if (!band) return false;
+          const top = parseFloat(getComputedStyle(band).top);
+          return Math.abs(band.getBoundingClientRect().top - top) < 1;
+        }),
+      ).toBe(true);
+      // Room, not more to read: a window's scroll on, the next samples.
+      await page.evaluate(() =>
+        window.scrollBy({ top: innerHeight, behavior: 'instant' }),
+      );
+      await expect(
+        page.getByRole('region', { name: /^(More samples|다른 샘플)$/ }),
+      ).toBeInViewport();
     });
 
     test.describe('with less motion', () => {
