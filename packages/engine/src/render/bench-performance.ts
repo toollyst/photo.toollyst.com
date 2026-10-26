@@ -9,7 +9,6 @@ import {
   OTHER_PHOTO,
   otherPhotoOf,
   pictureOf,
-  SAME_PHOTO,
   samePhotoOf,
   shotIds,
   shotOf,
@@ -338,6 +337,9 @@ async function gpuChain(
   return current;
 }
 
+/** The bytes of shots a bench row puts on the GPU at once (`onGpu`). */
+const SHOTS_HELD = 8 * 1024 ** 3;
+
 /**
  * The bench's photo (with `other`, the other photo too; with `same`, one
  * of its size: in a preview, another photo's preview, as the pipeline
@@ -354,12 +356,22 @@ async function onGpu(
   const second = other
     ? pictureOfBitmap(device, otherPhotoOf(width, height))
     : null;
+  // Each shot its own picture, as many as `SHOTS_HELD` hold: past that
+  // (80 of 24 MP, 30 GB, which the engine keeps on the disk's scratch, not
+  // the GPU) the shots repeat, and a repeated one lines up as found.
+  const most = Math.max(1, Math.floor(SHOTS_HELD / (width * height * 16)));
+  const drawn = new Map<number, Picture>();
   const shots = new Map<string, Picture>();
   for (const id of same) {
-    if (shots.has(id)) continue;
-    const bitmap = samePhotoOf(width, height, shotOf(id) ?? 0);
-    shots.set(id, pictureOfBitmap(device, bitmap));
-    if (id !== SAME_PHOTO) bitmap.close();
+    const shot = (shotOf(id) ?? 0) % most;
+    let picture = drawn.get(shot);
+    if (!picture) {
+      const bitmap = samePhotoOf(width, height, shot);
+      picture = pictureOfBitmap(device, bitmap);
+      if (shot) bitmap.close();
+      drawn.set(shot, picture);
+    }
+    shots.set(id, picture);
   }
   await device.queue.onSubmittedWorkDone();
   return {
@@ -369,7 +381,7 @@ async function onGpu(
     close() {
       closePicture(device, input);
       if (second) closePicture(device, second);
-      for (const shot of shots.values()) closePicture(device, shot);
+      for (const shot of drawn.values()) closePicture(device, shot);
     },
   };
 }
