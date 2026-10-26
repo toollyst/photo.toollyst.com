@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { filterTaps, type Taps } from '../../src/core/resample-filter';
 import { memoryDisk, SpillPool } from '../../src/core/spill-plane';
-import { type GpuShot, mergeOn } from '../../src/layers/stack/merge-gpu';
+import {
+  type GpuShot,
+  mergeOn,
+  type ShotSizing,
+} from '../../src/layers/stack/merge-gpu';
 import {
   gridOfPicture,
   type Rows,
@@ -73,7 +76,7 @@ function raw(view: View, x: number, y: number): number[] {
   return out;
 }
 
-/** `shot_at`: by default of `view`, else of a picture `dims` big read by `read` (`sized_at`). */
+/** `shot_at`. */
 function shotAt(
   view: View,
   table: Float32Array,
@@ -81,8 +84,6 @@ function shotAt(
   x: number,
   y: number,
   height: number,
-  read: (x: number, y: number) => number[] = (x, y) => raw(view, x, y),
-  dims: { width: number; height: number } = view,
 ): number[] {
   const o = (k * height + y) * ROW_FLOATS;
   if (x < table[o] || x >= table[o + 1]) return [0, 0, 0, 0];
@@ -93,15 +94,15 @@ function shotAt(
   let tx = u - Math.floor(u);
   let ty = v - Math.floor(v);
   if (x0 < 0) [x0, tx] = [0, 0];
-  if (x0 > dims.width - 1) [x0, tx] = [dims.width - 1, 0];
+  if (x0 > view.width - 1) [x0, tx] = [view.width - 1, 0];
   if (y0 < 0) [y0, ty] = [0, 0];
-  if (y0 > dims.height - 1) [y0, ty] = [dims.height - 1, 0];
-  const x1 = Math.min(dims.width - 1, x0 + 1);
-  const y1 = Math.min(dims.height - 1, y0 + 1);
-  const a = read(x0, y0);
-  const b = read(x1, y0);
-  const d = read(x0, y1);
-  const e = read(x1, y1);
+  if (y0 > view.height - 1) [y0, ty] = [view.height - 1, 0];
+  const x1 = Math.min(view.width - 1, x0 + 1);
+  const y1 = Math.min(view.height - 1, y0 + 1);
+  const a = raw(view, x0, y0);
+  const b = raw(view, x1, y0);
+  const d = raw(view, x0, y1);
+  const e = raw(view, x1, y1);
   // In floats, as the WGSL mixes them.
   const out = [0, 0, 0, 1];
   for (let c = 0; c < 3; c++) {
@@ -110,52 +111,6 @@ function shotAt(
     out[c] = f(upper + f(f(lower - upper) * ty));
   }
   return out;
-}
-
-/**
- * `filteredPicture`'s bicubic sizing of one pixel (`px`, `py`) of a
- * picture `read` (`width` × `height`) by its taps: across premultiplied,
- * then down, the color over its alpha, in floats as its WGSL works it.
- */
-function sizedPixel(
-  read: (x: number, y: number) => number[],
-  width: number,
-  height: number,
-  across: {
-    start: (i: number) => number;
-    weight: (i: number, k: number) => number;
-    count: number;
-  },
-  down: {
-    start: (i: number) => number;
-    weight: (i: number, k: number) => number;
-    count: number;
-  },
-  px: number,
-  py: number,
-): number[] {
-  const sum = [0, 0, 0, 0];
-  for (let k = 0; k < down.count; k++) {
-    const w = down.weight(py, k);
-    if (w === 0) continue;
-    const row = Math.min(height - 1, Math.max(0, down.start(py) + k));
-    const acc = [0, 0, 0, 0];
-    for (let j = 0; j < across.count; j++) {
-      const v = across.weight(px, j);
-      if (v === 0) continue;
-      const c = read(
-        Math.min(width - 1, Math.max(0, across.start(px) + j)),
-        row,
-      );
-      const p = [c[0], c[1], c[2], 1];
-      for (let ch = 0; ch < 4; ch++)
-        acc[ch] = f(acc[ch] + f(f(p[ch] * c[3]) * v));
-    }
-    for (let ch = 0; ch < 4; ch++) sum[ch] = f(sum[ch] + f(acc[ch] * w));
-  }
-  const a = Math.min(1, Math.max(0, sum[3]));
-  if (a <= 0) return [0, 0, 0, 0];
-  return [f(sum[0] / a), f(sum[1] / a), f(sum[2] / a), a];
 }
 
 /** `lined`: shot k lined up at a pixel, edges held. */
@@ -298,29 +253,6 @@ function weighingOf(name: string, total: number, count: number) {
 /** Each pass's arithmetic, by its name. */
 function pixelOf(name: string): Pixel {
   const [what, ...rest] = name.split(' ');
-  if (name === 'line up sized') {
-    return (x, y, [view], values, table, size) => {
-      const [acrossAt, ca, downAt, cd] = values;
-      const taps = (at: number, count: number, side: number) => ({
-        start: (i: number) => table[at + i],
-        weight: (i: number, k: number) => table[at + side + i * count + k],
-        count,
-      });
-      const across = taps(acrossAt, ca, size.width);
-      const down = taps(downAt, cd, size.height);
-      const sizedAt = (px: number, py: number) =>
-        sizedPixel(
-          (sx, sy) => raw(view, sx, sy),
-          view.width,
-          view.height,
-          across,
-          down,
-          px,
-          py,
-        );
-      return shotAt(view, table, 0, x, y, size.height, sizedAt, size);
-    };
-  }
   if (name === 'line up') {
     return (x, y, ins, values, table, size) =>
       shotAt(ins[0], table, values[0], x, y, size.height);
@@ -462,21 +394,7 @@ function pixelOf(name: string): Pixel {
       ];
     };
   }
-  if (what === 'total') {
-    return (x, y, ins) => [
-      ins.reduce((total, view) => f(total + load(view, x, y)[0]), 0),
-      0,
-      0,
-      0,
-    ];
-  }
   if (name === 'copy') return (x, y, [view]) => load(view, x, y);
-  if (name === 'normalize') {
-    return (x, y, [w, total], values) => {
-      const t = load(total, x, y)[0];
-      return [t > 0 ? load(w, x, y)[0] / t : 1 / values[0], 0, 0, 0];
-    };
-  }
   throw new Error(`No stand-in for "${name}".`);
 }
 
@@ -915,116 +833,74 @@ function pictureOf(device: GPUDevice, layer: Layer): Picture {
 const floatsOn = (picture: Picture) =>
   Float32Array.from((picture.texture as unknown as FakeTexture).data);
 
-/** `layer` at `width` × `height`, each pixel the nearest of its own. */
-function resized(layer: Layer, width: number, height: number): Layer {
-  const data = new Float32Array(width * height * 3);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const sx = Math.min(
-        layer.width - 1,
-        Math.floor(((x + 0.5) * layer.width) / width),
-      );
-      const sy = Math.min(
-        layer.height - 1,
-        Math.floor(((y + 0.5) * layer.height) / height),
-      );
-      const from = (sy * layer.width + sx) * 3;
-      data.set(layer.data.subarray(from, from + 3), (y * width + x) * 3);
-    }
-  }
-  return { width, height, channels: 3, data };
-}
-
-/** `layer` (RGB, alpha a half as `pictureOf`'s) sized to W × H by `filteredPicture`'s bicubic, on the CPU. */
-function sizedLayer(layer: Layer): Float32Array {
-  const across = filterTaps(layer.width, W, 'bicubic');
-  const down = filterTaps(layer.height, H, 'bicubic');
-  const tapsOf = (taps: Taps) => ({
-    start: (i: number) => taps.start[i],
-    weight: (i: number, k: number) => taps.weights[i * taps.count + k],
-    count: taps.count,
-  });
-  const read = (x: number, y: number) => {
-    const p = (y * layer.width + x) * 3;
-    return [layer.data[p], layer.data[p + 1], layer.data[p + 2], 0.5].map(f);
-  };
-  const out = new Float32Array(W * H * 4);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      out.set(
-        sizedPixel(
-          read,
-          layer.width,
-          layer.height,
-          tapsOf(across),
-          tapsOf(down),
-          x,
-          y,
-        ),
-        (y * W + x) * 4,
-      );
-    }
-  }
-  return out;
-}
-
-/** An RGBA picture of `data` on `device`. */
-function rgbaPicture(
-  device: GPUDevice,
-  data: Float32Array,
-  width: number,
-  height: number,
-) {
-  const picture = newPicture(device, width, height);
-  device.queue.writeTexture(
-    { texture: picture.texture },
-    data,
-    { bytesPerRow: width * 16 },
-    [width, height],
-  );
-  return picture;
-}
-
 /**
- * The shots merged on `rows`, as RGBA floats. Those `other` gives a size
- * are of that size (`resized`): sized as they are lined up, or, `whole`,
- * given already sized (`sizedLayer`).
+ * A shot as one of another size stands: made when it is used, whole or a
+ * band of rows (here copied, so its pixels are the shot's), each told in
+ * `made` while it is held.
  */
+function sizingOf(
+  device: GPUDevice,
+  picture: Picture,
+  made: Set<unknown>,
+): ShotSizing {
+  const copy = (top: number, bottom: number) => {
+    const out = device.createTexture({
+      size: [W, bottom - top + 1],
+      format: 'rgba32float',
+      usage: 0,
+    });
+    const encoder = device.createCommandEncoder();
+    encoder.copyTextureToTexture(
+      { texture: picture.texture, origin: [0, top] },
+      { texture: out },
+      [W, bottom - top + 1],
+    );
+    device.queue.submit([encoder.finish()]);
+    made.add(out);
+    return out;
+  };
+  return {
+    whole: () => ({
+      ...gridOfPicture({ ...picture, texture: copy(0, H - 1) }),
+      owned: true,
+    }),
+    rows: (top, bottom) => {
+      const texture = copy(top, bottom);
+      return {
+        texture,
+        done: () => {
+          made.delete(texture);
+          texture.destroy();
+        },
+      };
+    },
+  };
+}
+
+/** The shots merged on `rows`, as RGBA floats; those `sized` as of another size (`sizingOf`). */
 async function merged(
   rows: Rows,
   layers: Layer[],
   warps: (Warp | null)[],
   mode: string,
   {
-    other = () => null,
-    whole = false,
+    sized = () => false,
     told = () => {},
   }: {
-    other?: (k: number) => [number, number] | null;
-    whole?: boolean;
+    sized?: (k: number) => boolean;
     told?: (done: number, of: number) => void;
   } = {},
 ): Promise<Float32Array> {
   const { device } = rows;
   const output = newPicture(device, W, H);
+  const made = new Set<unknown>();
   const shots: GpuShot[] = layers.map((layer, k) => {
-    const size = k ? other(k) : null;
-    if (!size) {
-      return { image: gridOfPicture(pictureOf(device, layer)), warp: warps[k] };
-    }
-    const shot = resized(layer, size[0], size[1]);
-    if (whole) {
-      return {
-        image: gridOfPicture(rgbaPicture(device, sizedLayer(shot), W, H)),
-        warp: warps[k],
-      };
-    }
+    const picture = pictureOf(device, layer);
     return {
-      image: gridOfPicture(pictureOf(device, shot)),
-      sized: {
-        across: filterTaps(shot.width, W, 'bicubic'),
-        down: filterTaps(shot.height, H, 'bicubic'),
-      },
+      image:
+        k && sized(k)
+          ? sizingOf(device, picture, made)
+          : gridOfPicture(picture),
       warp: warps[k],
     };
   });
@@ -1140,25 +1016,19 @@ describe('the GPU merge, pass by pass', () => {
     }
   });
 
-  it('sizes a shot of another size as it lines it up: the same floats as sized whole, never held', async () => {
+  it('sizes a shot of another size when it is used, the same floats, and lets it go', async () => {
     const all = shots();
-    // Larger and smaller, every other shot.
-    const other = (k: number): [number, number] =>
-      k % 4 === 1 ? [29, 23] : [67, 37];
     for (const { mode, warps, picks } of [
       ...CASES.filter(({ warps }) => warps.length <= 6),
       many('median', 70),
     ]) {
       const layers = picks.map((k) => all[k]);
-      const sizes = (k: number) => (k % 2 ? other(k) : null);
       const whole = await merged(
         rowsInMemory(fakeGpu().device),
         layers,
         warps,
         mode,
-        { other: sizes, whole: true },
       );
-      const name = nameOf(mode, warps);
       const gpu = fakeGpu();
       const before = pooledPictureBytes();
       const sized = await merged(
@@ -1167,34 +1037,19 @@ describe('the GPU merge, pass by pass', () => {
         warps,
         mode,
         {
-          other: sizes,
+          sized: (k) => k % 2 === 1,
         },
       );
+      const name = nameOf(mode, warps);
       expect(sameBits(sized, whole), name).toBe(true);
-      // All it holds after is the shots, the result and the pool.
-      const given = layers.reduce(
-        (bytes, layer, k) => {
-          const size = k ? sizes(k) : null;
-          return (
-            bytes + (size ? size[0] * size[1] : layer.width * layer.height) * 16
-          );
-        },
-        W * H * 16,
-      );
+      // All it holds is the shots, the result and the pool.
       const left = [...gpu.live].reduce(
         (bytes, t) => bytes + t.data.byteLength,
         0,
       );
-      expect(left - (pooledPictureBytes() - before), name).toBe(given);
-      // Past memory, a band at a time: the same floats.
-      const banded = await merged(
-        rowsSpilled(fakeGpu().device, new SpillPool(24 * 1024, memoryDisk())),
-        layers,
-        warps,
-        mode,
-        { other: sizes },
+      expect(left - (pooledPictureBytes() - before), name).toBe(
+        (layers.length + 1) * W * H * 16,
       );
-      expect(sameBits(banded, whole), `${name} banded`).toBe(true);
     }
   });
 
@@ -1205,14 +1060,11 @@ describe('the GPU merge, pass by pass', () => {
       many('median', 70),
     ]) {
       const layers = picks.map((k) => all[k]);
-      const other = (k: number): [number, number] | null =>
-        k % 3 === 0 ? [53, 31] : null;
       const whole = await merged(
         rowsInMemory(fakeGpu().device),
         layers,
         warps,
         mode,
-        { other },
       );
       for (const rows of [1, 4, 11]) {
         const bands: number[] = [];
@@ -1222,7 +1074,7 @@ describe('the GPU merge, pass by pass', () => {
           warps,
           mode,
           {
-            other,
+            sized: (k) => k % 3 === 0,
             told: (done, of) => {
               expect(of).toBe(H);
               bands.push(done);
@@ -1281,7 +1133,6 @@ describe('the GPU merge, pass by pass', () => {
           warps,
           mode,
         ),
-        pass,
       ).rejects.toThrow(`${pass}: invalid pipeline`);
     }
   });

@@ -158,40 +158,6 @@ fn pixel(x: i32, y: i32) -> vec4f {
   };
 }
 
-/** Each pixel's weights added up, picture after picture (`count` inputs). */
-export function totalOf(count: number): BandKernel {
-  const adds = Array.from(
-    { length: count },
-    (_, k) => `  total = total + load(in${k}, band.inputs[${k}], x, y).r;`,
-  ).join('\n');
-  return {
-    name: `total ${count}`,
-    inputs: count,
-    output: 1,
-    code: /* wgsl */ `
-fn pixel(x: i32, y: i32) -> vec4f {
-  var total = 0.0;
-${adds}
-  return vec4f(total, 0.0, 0.0, 0.0);
-}
-`,
-  };
-}
-
-/** A weight (in0) over the total (in1), or one over the count (`band_value(0)`) where there is none. */
-export const NORMALIZE: BandKernel = {
-  name: 'normalize',
-  inputs: 2,
-  output: 1,
-  code: /* wgsl */ `
-fn pixel(x: i32, y: i32) -> vec4f {
-  let w = load(in0, band.inputs[0], x, y).r;
-  let total = load(in1, band.inputs[1], x, y).r;
-  return vec4f(select(1.0 / band_value(0u), w / total, total > 0.0), 0.0, 0.0, 0.0);
-}
-`,
-};
-
 /** `grid` enlarged to `tall` rows. */
 const enlarging = (grid: Grid, tall: number): BandInput => ({
   grid,

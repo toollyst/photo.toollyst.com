@@ -52,19 +52,30 @@ export function panoramaBytes(
 }
 
 /**
- * The pixels of a shot (`shot`) halved first on its way to the result
- * (`out`), as the GPU sizes it (`halvedFor`): kept while it is merged;
- * none when it shrinks less than four times.
+ * Sizing a shot (`shot`) to the result (`out`), as the GPU does
+ * (`render/gpu/resample-filter.ts`): the pixels of the shot halved first
+ * where it shrinks far (none when it is not), kept while it is sized, and
+ * the most bytes it holds at once (the last two halves, or the halved
+ * shot, its rows across and the sized picture). None for a shot of the
+ * result's size.
  */
-function halvedOf(out: Size, shot: Size): number {
+function sizingOf(out: Size, shot: Size): { halved: number; bytes: number } {
+  if (shot.width === out.width && shot.height === out.height) {
+    return { halved: 0, bytes: 0 };
+  }
   let { width, height } = shot;
   let halved = 0;
+  let most = 0;
   while (halvesFirst(width, height, out.width, out.height)) {
     width = Math.max(1, Math.floor(width / 2));
     height = Math.max(1, Math.floor(height / 2));
+    most = Math.max(most, halved + width * height);
     halved = width * height;
   }
-  return halved;
+  return {
+    halved: FLOATS * halved,
+    bytes: FLOATS * Math.max(most, halved + out.width * height + pixelsOf(out)),
+  };
 }
 
 /** The most a level and those above it add to a level: a third of it (each a quarter of the last). */
@@ -73,39 +84,41 @@ const PYRAMID = 4 / 3;
 /**
  * The bytes merging `shots` (the first the result's size, `size`) holds
  * on the GPU (`layers/stack/merge-gpu.ts`), as it allocates them: the
- * shots (those that shrink far halved too) and the result; and at most
- * meanwhile, a shot lined up (sized as it is, never whole); the per-pixel
- * modes their stack, the median a pile (`PILE_BYTES`) and a band;
- * exposure fusion a weight, its total and the pyramids a shot is blended
- * in (four shots, their sharpness and weights at once in focus stacking).
+ * shots and the result; and at most meanwhile, a shot sized to the result
+ * when it is used (`sizingOf`); the per-pixel modes their stack, the
+ * median a pile (`PILE_BYTES`) and a band of each shot sized; exposure
+ * fusion a weight, its total, a shot lined up and the pyramids it is
+ * blended in (four shots, their sharpness and weights at once in focus
+ * stacking).
  */
 export function stackBytes(size: Size, shots: Size[], mode: string): number {
   const px = pixelsOf(size);
-  const held =
-    FLOATS *
-    (shots.reduce((sum, s) => sum + pixelsOf(s) + halvedOf(size, s), 0) + px);
-  const lined = FLOATS * px;
-  // A weight and its levels, the total and the weight over it.
-  const weight = 4 * (PYRAMID + 2) * px;
-  // The blend's levels and a shot's halved.
-  const blend = FLOATS * (PYRAMID + (PYRAMID - 1)) * px;
+  const held = FLOATS * (shots.reduce((sum, s) => sum + pixelsOf(s), 0) + px);
+  const sizings = shots.map((shot) => sizingOf(size, shot));
+  const sizing = Math.max(0, ...sizings.map(({ bytes }) => bytes));
+  // A weight, its level halved, the total and the weight over it.
+  const weight = 4 * (PYRAMID + 2);
+  // The blend's levels, a shot's halved, and a shot lined up.
+  const blend = FLOATS * (PYRAMID + (PYRAMID - 1) + 1);
   let work: number;
   if (mode === 'median') {
-    const pile = Math.min(PILE_BYTES, shots.length * lined);
-    // A band's rows of the result.
+    const pile = Math.min(PILE_BYTES, shots.length * FLOATS * px);
+    // A band's rows of a shot, sized from the rows across it reads.
     const rows = Math.max(
       1,
       Math.floor(pile / (shots.length * FLOATS * size.width)),
     );
-    work = pile + FLOATS * size.width * rows;
+    const band = 2 * FLOATS * size.width * rows;
+    // A sizer keeps its shot halved meanwhile.
+    const halved = sizings.reduce((sum, { halved }) => sum + halved, 0);
+    work = pile + band + halved;
   } else if (mode === 'focus') {
-    // Four shots lined up at once, their sharpness and a box of it, and
-    // their weights.
-    work = 4 * lined + 2 * lined + 4 * 4 * px + weight + blend;
+    // Four shots sized at once, their sharpness and a box of it.
+    work = 4 * sizing + FLOATS * 2 * px + 4 * weight * px + blend * px;
   } else if (mode === 'hdr') {
-    work = lined + weight + blend;
+    work = sizing + (weight + blend) * px;
   } else {
-    work = 2 * lined;
+    work = sizing + FLOATS * px;
   }
   return held + work;
 }
