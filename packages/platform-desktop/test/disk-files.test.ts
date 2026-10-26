@@ -14,7 +14,12 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { createDiskFiles, replaceFile, writeWholeSync } from '../main';
+import {
+  createDiskFiles,
+  replaceFile,
+  startReplacing,
+  writeWholeSync,
+} from '../main';
 
 /*
  * Files in the data folder are written whole, one write of a file at a
@@ -138,5 +143,50 @@ describe('the person’s own file, replaced (RT-183)', () => {
     ).rejects.toMatchObject({ code: 'ELOOP' });
     expect(readFileSync(join(root, 'real.jpg'), 'utf8')).toBe('the original');
     expect(readlinkSync(join(root, 'link.jpg'))).toBe(join(root, 'real.jpg'));
+  });
+});
+
+describe('the person’s file, replaced in parts (RT-188)', () => {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+
+  it('puts the parts in order and replaces the file only when whole', async () => {
+    const root = folder();
+    const file = join(root, 'Photo.psb');
+    writeFileSync(file, 'the original');
+    chmodSync(file, 0o640);
+    const whole = await startReplacing(file);
+    await whole.write(bytes('one, '));
+    await whole.write(bytes('two, '));
+    // Until it is whole, the person's file is as it was.
+    expect(readFileSync(file, 'utf8')).toBe('the original');
+    await whole.write(bytes('three'));
+    await whole.finish();
+    expect(readFileSync(file, 'utf8')).toBe('one, two, three');
+    expect(statSync(file).mode & 0o777).toBe(0o640);
+    expect(readdirSync(root)).toEqual(['Photo.psb']);
+    await expect(whole.write(bytes('more'))).rejects.toThrow(/no longer/);
+  });
+
+  it('leaves the person’s file and nothing beside it when stopped', async () => {
+    const root = folder();
+    const file = join(root, 'Photo.psb');
+    writeFileSync(file, 'the original');
+    const whole = await startReplacing(file);
+    await whole.write(bytes('half'));
+    await whole.abort();
+    expect(readFileSync(file, 'utf8')).toBe('the original');
+    expect(readdirSync(root)).toEqual(['Photo.psb']);
+  });
+
+  it('leaves the person’s file when a part fails to land', async () => {
+    const root = folder();
+    const file = join(root, 'Photo.psb');
+    writeFileSync(file, 'the original');
+    const whole = await startReplacing(file);
+    await whole.write(bytes('half'));
+    await expect(whole.write({} as unknown as Uint8Array)).rejects.toThrow();
+    await expect(whole.finish()).rejects.toThrow(/no longer/);
+    expect(readFileSync(file, 'utf8')).toBe('the original');
+    expect(readdirSync(root)).toEqual(['Photo.psb']);
   });
 });

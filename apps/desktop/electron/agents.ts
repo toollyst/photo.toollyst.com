@@ -49,6 +49,7 @@ import {
   type SessionReply,
 } from './channels';
 import { handle, listen } from './ipc';
+import { addPartWrite } from './part-writes';
 import { testEnv } from './test-env';
 
 /** The port agents are told: fixed, so their setup keeps working. */
@@ -301,9 +302,13 @@ export function startAgents({
   );
   handle(
     CHANNELS.agents.saveFile,
-    (_, agentId: string, path: string, data: Uint8Array) => {
+    async (event, agentId: string, path: string) => {
       paired(agentId);
-      return files.save(agentId, String(path), data);
+      const saving = await files.save(agentId, String(path));
+      return {
+        id: addPartWrite(event.sender, saving.whole),
+        path: saving.path,
+      };
     },
   );
 

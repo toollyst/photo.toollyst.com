@@ -69,7 +69,7 @@ export function agentHostContract(name: string, make: () => AgentHost) {
       const { agent } = await host.pair('Claude Code', 'auto');
       const folder = await host.addFolder(agent.id);
       if (folder === null) return; // The person canceled the picker.
-      const bytes = new Uint8Array([1, 2, 3]);
+      const bytes = new Blob([new Uint8Array([1, 2, 3])]);
       for (const name of ['b.jpg', 'a.jpg', 'notes.txt', 'day 2/c.jpg']) {
         await host.saveFile(agent.id, `${folder}/${name}`, bytes);
       }

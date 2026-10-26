@@ -89,7 +89,9 @@ const INPUTS: {
     file: async (level) => ({
       name: 'ramp-16.psd',
       mimeType: 'image/vnd.adobe.photoshop',
-      buffer: Buffer.from(await encodePsd(floatRamp(level), { depth: 16 })),
+      buffer: Buffer.from(
+        await (await encodePsd(floatRamp(level), { depth: 16 })).arrayBuffer(),
+      ),
     }),
   },
   {

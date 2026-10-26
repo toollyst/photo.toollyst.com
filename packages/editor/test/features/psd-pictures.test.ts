@@ -114,7 +114,9 @@ describe('a deep Photoshop file’s pixels', () => {
     } as unknown as AgPsd;
     const picture = { width: 2, height: 1, data: new Float32Array(8).fill(1) };
     for (const depth of [8, 16, 32] as const) {
-      const bytes = await encodePsd(picture, { depth });
+      const bytes = new Uint8Array(
+        await (await encodePsd(picture, { depth })).arrayBuffer(),
+      );
       readPsdFile(reader, bytes.slice().buffer, { skipLinkedFilesData: true });
     }
     expect(asked.map((options) => options.skipCompositeImageData)).toEqual([

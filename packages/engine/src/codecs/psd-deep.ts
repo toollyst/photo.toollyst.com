@@ -9,11 +9,15 @@ import {
 import { packBitsDecode } from './packbits';
 import {
   eachImageRow,
+  infoBlockAt,
+  isInfoBlock,
   type Layout,
+  LONG_BLOCKS,
   layoutOf,
   resourceBlocks,
 } from './psd-channels';
 import { zipPredicted } from './psd-file';
+import { laidOut, PsdWriter } from './psd-writer';
 import type { Inflate } from './tiff';
 
 /*
@@ -38,6 +42,9 @@ import type { Inflate } from './tiff';
  *   are), with a linear sRGB profile unless one is given.
  * - The file's own image of a see-through document over white, as the
  *   8-bit one is.
+ * - A PSB when the 8-bit file is one or past what a PSD holds (2 GB, the
+ *   file or any length in it, its channels as encoded): a PSD's long
+ *   additional info blocks then widened as a PSB holds them.
  * Pure but for the platform's (De)compression streams, unless `pack` and
  * `inflate` are given.
  */
@@ -55,6 +62,8 @@ export type DeepPsdOptions = {
   alphas?: readonly Float32Array[];
   /** The ICC profile the samples are in: at 32 bits a linear one, linear sRGB when not given. */
   icc?: Uint8Array;
+  /** A PSB even from a PSD; on its own when the 8-bit file is one or past 2 GB. */
+  big?: boolean;
 };
 
 const ICC_PROFILE = 1039;
@@ -66,8 +75,10 @@ type Channel = { id: number; length: number };
 type RecordPart = {
   box: Box;
   channels: Channel[];
-  /** From the blend mode signature to the end of the extra data: kept as it is. */
-  rest: [number, number];
+  /** Where the blend mode signature is: from it to the end of the extra data kept as it is. */
+  head: number;
+  /** The extra data (after its length), its additional info blocks, and its end. */
+  extra: [number, number, number];
   /** The user mask's box and the real user mask's, for channels −2 and −3. */
   mask: Box | null;
   realMask: Box | null;
@@ -76,56 +87,6 @@ type RecordPart = {
 
 const width = (b: Box) => Math.max(0, b.right - b.left);
 const height = (b: Box) => Math.max(0, b.bottom - b.top);
-
-/** Numbers big-endian, as a list of parts joined at the end. */
-class Bytes {
-  parts: Uint8Array[] = [];
-  length = 0;
-  push(bytes: Uint8Array) {
-    this.parts.push(bytes);
-    this.length += bytes.length;
-  }
-  private number(size: number, set: (view: DataView) => void) {
-    const bytes = new Uint8Array(size);
-    set(new DataView(bytes.buffer));
-    this.push(bytes);
-  }
-  u16(v: number) {
-    this.number(2, (d) => d.setUint16(0, v));
-  }
-  i16(v: number) {
-    this.number(2, (d) => d.setInt16(0, v));
-  }
-  i32(v: number) {
-    this.number(4, (d) => d.setInt32(0, v));
-  }
-  u32(v: number) {
-    this.number(4, (d) => d.setUint32(0, v));
-  }
-  size(v: number, big: boolean) {
-    if (big) this.number(8, (d) => d.setBigUint64(0, BigInt(v)));
-    else this.u32(v);
-  }
-  text(v: string) {
-    this.push(Uint8Array.from(v, (c) => c.charCodeAt(0)));
-  }
-  pad(multiple: number) {
-    const missing = (multiple - (this.length % multiple)) % multiple;
-    if (missing) this.push(new Uint8Array(missing));
-  }
-  append(other: Bytes) {
-    for (const part of other.parts) this.push(part);
-  }
-  bytes(): Uint8Array {
-    const out = new Uint8Array(this.length);
-    let at = 0;
-    for (const part of this.parts) {
-      out.set(part, at);
-      at += part.length;
-    }
-    return out;
-  }
-}
 
 /** The layer records at the layer info (at its count), and where their channels' data starts. */
 function recordsOf(
@@ -157,10 +118,11 @@ function recordsOf(
       });
       at += big ? 10 : 6;
     }
-    const restStart = at;
+    const head = at;
     at += 12; // blend signature, key, opacity, clipping, flags, filler
     const extraEnd = at + 4 + view.getUint32(at);
     at += 4;
+    const extra = at;
     const maskLength = view.getUint32(at);
     let mask: Box | null = null;
     let realMask: Box | null = null;
@@ -171,20 +133,21 @@ function recordsOf(
     at += 4 + maskLength;
     at += 4 + view.getUint32(at); // blending ranges
     at += (bytes[at] + 4) & ~3; // the Pascal name, padded to 4
+    const info = at;
     let id: number | null = null;
-    const signed = (p: number) =>
-      view.getUint32(p) === 0x3842494d || view.getUint32(p) === 0x38423634;
-    while (at + 12 <= extraEnd && !signed(at)) at++;
-    while (at + 12 <= extraEnd && signed(at)) {
-      const key = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
-      const length = view.getUint32(at + 8);
-      if (key === 'lyid' && length >= 4) id = view.getUint32(at + 12);
-      at += 12 + length + (length & 1);
+    while (at + 12 <= extraEnd && !isInfoBlock(view, at)) at++;
+    while (at + 12 <= extraEnd && isInfoBlock(view, at)) {
+      const block = infoBlockAt(bytes, at, big);
+      if (block.key === 'lyid' && block.length >= 4) {
+        id = view.getUint32(block.body);
+      }
+      at = block.next;
     }
     records.push({
       box: own,
       channels,
-      rest: [restStart, extraEnd],
+      head,
+      extra: [extra, info, extraEnd],
       mask,
       realMask,
       id,
@@ -192,6 +155,40 @@ function recordsOf(
     at = extraEnd;
   }
   return { count, records, data: at };
+}
+
+/**
+ * The additional info blocks of a PSD from `from` to `to` as a PSB holds
+ * them: the long ones (LONG_BLOCKS) signed 8B64, their length in 8 bytes;
+ * the rest, and what lies between blocks (padding), as they were.
+ */
+function widened(bytes: Uint8Array, from: number, to: number): PsdWriter {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const out = new PsdWriter();
+  let at = from;
+  while (at < to) {
+    if (at + 12 > to || !isInfoBlock(view, at)) {
+      let next = at + 1;
+      while (next + 12 <= to && !isInfoBlock(view, next)) next++;
+      if (next + 12 > to) next = to;
+      out.push(bytes.subarray(at, next));
+      at = next;
+      continue;
+    }
+    const key = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+    const body = at + 12;
+    const end = Math.min(to, body + view.getUint32(at + 8));
+    if (LONG_BLOCKS.has(key)) {
+      out.text('8B64');
+      out.text(key);
+      out.size(end - body, true);
+    } else {
+      out.push(bytes.subarray(at, body));
+    }
+    out.push(bytes.subarray(body, end));
+    at = end;
+  }
+  return out;
 }
 
 /** An 8-bit channel's data (after its compression) as 0–1 values, `w` × `h`. */
@@ -258,42 +255,43 @@ const toLinear = (plane: Float32Array) => {
   return plane;
 };
 
-/** A plane as one channel of a deep layer: its compression, then its data. */
+/** A plane as one channel of a deep layer: its compression, then its data, as parts. */
 async function deepChannel(
   plane: Float32Array,
   w: number,
   h: number,
   depth: 16 | 32,
   pack: Deflate,
-): Promise<Uint8Array> {
-  if (!w || !h) return Uint8Array.of(0, 0);
-  const data = await zipPredicted(plane, w, h, depth, pack);
-  const out = new Uint8Array(2 + data.length);
-  out[1] = 3;
-  out.set(data, 2);
-  return out;
+): Promise<Uint8Array[]> {
+  if (!w || !h) return [Uint8Array.of(0, 0)];
+  return [Uint8Array.of(0, 3), await zipPredicted(plane, w, h, depth, pack)];
 }
 
-/** The deep layer info: the records with their channels' new lengths, then the channels. */
-async function deepLayerInfo(
+/** The layer records with their channels made deep: each channel's parts, in the record's order. */
+type DeepRecords = {
+  count: number;
+  records: { record: RecordPart; made: Uint8Array[][] }[];
+};
+
+/** Every layer record's channels at `options.depth`, encoded (what does not hang on PSD or PSB). */
+async function deepRecords(
   bytes: Uint8Array,
   layout: Layout,
   start: number,
   options: DeepPsdOptions,
   pack: Deflate,
   inflate: Inflate,
-): Promise<Bytes> {
+): Promise<DeepRecords> {
   const { big } = layout;
   const { depth } = options;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const { count, records, data } = recordsOf(bytes, start, big);
-  const recordBytes = new Bytes();
-  const channelBytes = new Bytes();
+  const deep: DeepRecords['records'] = [];
   let at = data;
   for (const record of records) {
     const given =
       record.id === null ? undefined : options.layers?.get(record.id);
-    const made: Uint8Array[] = [];
+    const made: Uint8Array[][] = [];
     for (const { id, length } of record.channels) {
       const body = bytes.subarray(at + 2, at + length);
       const compression = length >= 2 ? view.getUint16(at) : 0;
@@ -315,6 +313,25 @@ async function deepLayerInfo(
       if (depth === 32 && color) toLinear(plane);
       made.push(await deepChannel(plane, w, h, depth, pack));
     }
+    deep.push({ record, made });
+  }
+  return { count, records: deep };
+}
+
+/**
+ * The deep layer info: the records with their channels' new lengths (8
+ * bytes in a PSB), then the channels. `widen`: a PSD's records made a
+ * PSB's (their long additional info blocks).
+ */
+function deepLayerInfo(
+  bytes: Uint8Array,
+  deep: DeepRecords,
+  big: boolean,
+  widen: boolean,
+): PsdWriter {
+  const recordBytes = new PsdWriter();
+  const channelBytes = new PsdWriter();
+  for (const { record, made } of deep.records) {
     const { box } = record;
     recordBytes.i32(box.top);
     recordBytes.i32(box.left);
@@ -322,18 +339,30 @@ async function deepLayerInfo(
     recordBytes.i32(box.right);
     recordBytes.u16(record.channels.length);
     record.channels.forEach(({ id }, k) => {
+      const length = made[k].reduce((sum, part) => sum + part.length, 0);
       recordBytes.i16(id);
-      recordBytes.size(made[k].length, big);
+      recordBytes.size(length, big);
+      for (const part of made[k]) channelBytes.push(part);
     });
-    recordBytes.push(bytes.subarray(record.rest[0], record.rest[1]));
-    for (const channel of made) channelBytes.push(channel);
+    const [extra, info, end] = record.extra;
+    if (!widen) {
+      recordBytes.push(bytes.subarray(record.head, end));
+      continue;
+    }
+    // Blend mode to filler as they were; the extra data with its blocks widened.
+    recordBytes.push(bytes.subarray(record.head, record.head + 12));
+    const data = new PsdWriter();
+    data.push(bytes.subarray(extra, info));
+    data.append(widened(bytes, info, end));
+    recordBytes.u32(data.length);
+    recordBytes.append(data);
   }
-  const info = new Bytes();
-  info.i16(count);
-  info.append(recordBytes);
-  info.append(channelBytes);
-  info.pad(4);
-  return info;
+  const out = new PsdWriter();
+  out.i16(deep.count);
+  out.append(recordBytes);
+  out.append(channelBytes);
+  out.pad(4);
+  return out;
 }
 
 /**
@@ -389,51 +418,58 @@ function ownPlanes(
   return planes;
 }
 
-/** The own image, raw, at `depth`: channel after channel, row by row. */
-function rawImage(planes: Float32Array[], depth: 16 | 32): Uint8Array {
+/** The own image, raw, at `depth`: its compression, then channel after channel, row by row (a part each). */
+function rawImage(planes: Float32Array[], depth: 16 | 32): Uint8Array[] {
   const step = depth / 8;
-  const count = planes[0]?.length ?? 0;
-  const out = new Uint8Array(2 + planes.length * count * step);
-  const view = new DataView(out.buffer);
-  let at = 2;
+  const parts = [Uint8Array.of(0, 0)];
   for (const plane of planes) {
-    for (let i = 0; i < count; i++, at += step) {
+    const out = new Uint8Array(plane.length * step);
+    const view = new DataView(out.buffer);
+    for (let i = 0, at = 0; i < plane.length; i++, at += step) {
       if (depth === 16) view.setUint16(at, sample16(plane[i]));
       else view.setFloat32(at, plane[i]);
     }
+    parts.push(out);
   }
-  return out;
+  return parts;
 }
 
 /**
  * The 8-bit Photoshop file `bytes` (PSD or PSB, RGB) at `options.depth`
- * bits a channel, all it says kept: see the top of this file. Throws for
- * a file that is not 8-bit RGB.
+ * bits a channel, all it says kept: see the top of this file. A Blob of
+ * its parts, never one buffer. Throws for a file that is not 8-bit RGB.
  */
 export async function deepenPsd(
   bytes: Uint8Array,
   options: DeepPsdOptions,
   pack: Deflate = deflate,
   inflate: Inflate = platformInflate,
-): Promise<Uint8Array> {
+): Promise<Blob> {
+  return (await deepPsdParts(bytes, options, pack, inflate)).blob();
+}
+
+/** `deepenPsd`'s file as its parts, laid out. */
+export async function deepPsdParts(
+  bytes: Uint8Array,
+  options: DeepPsdOptions,
+  pack: Deflate = deflate,
+  inflate: Inflate = platformInflate,
+): Promise<PsdWriter> {
   const layout = layoutOf(bytes);
   if (!layout) throw new Error('This is not a Photoshop file.');
   if (layout.depth !== 8 || layout.mode !== 3) {
     throw new Error('Only an 8-bit RGB Photoshop file is made deeper.');
   }
   const { depth } = options;
-  const { big } = layout;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const file = new Bytes();
 
   // The header (its depth) and the color mode data, as they were.
   const head = bytes.slice(0, layout.resources[0] - 4);
   new DataView(head.buffer).setUint16(22, depth);
-  file.push(head);
 
   // The image resources, the profile set when there is one to set.
   const icc = options.icc ?? (depth === 32 ? linearSrgbIcc() : undefined);
-  const resources = new Bytes();
+  const resources = new PsdWriter();
   const blocks = resourceBlocks(bytes, layout.resources);
   for (const [k, block] of blocks.entries()) {
     if (icc && block.id === ICC_PROFILE) continue;
@@ -448,45 +484,63 @@ export async function deepenPsd(
     resources.push(icc);
     resources.pad(2);
   }
-  file.u32(resources.length);
-  file.append(resources);
 
   // The layers and masks section: the layer info empty, the global layer
   // mask info as it was, the layers in their deep block, then the blocks
   // the file had (linked files, patterns …) as they were.
-  const size = big ? 8 : 4;
+  const size = layout.big ? 8 : 4;
   const sectionStart = layout.layers[0] + size;
   const sectionEnd = layout.image;
-  const section = new Bytes();
-  if (sectionEnd > sectionStart) {
-    const infoLength = big
+  const hasSection = sectionEnd > sectionStart;
+  const infoLength = !hasSection
+    ? 0
+    : layout.big
       ? Number(view.getBigUint64(sectionStart))
       : view.getUint32(sectionStart);
-    const infoStart = sectionStart + size;
-    const maskAt = infoStart + infoLength;
-    const maskEnd = maskAt + 4 + view.getUint32(maskAt);
-    section.size(0, big);
-    section.push(bytes.subarray(maskAt, maskEnd));
-    if (infoLength > 0) {
-      const info = await deepLayerInfo(
-        bytes,
-        layout,
-        infoStart,
-        options,
-        pack,
-        inflate,
-      );
-      section.text(big ? '8B64' : '8BIM');
-      section.text(depth === 16 ? 'Lr16' : 'Lr32');
-      section.size(info.length, big);
-      section.append(info);
-    }
-    section.push(bytes.subarray(maskEnd, sectionEnd));
-  }
-  file.size(section.length, big);
-  file.append(section);
+  const maskAt = sectionStart + size + infoLength;
+  const maskEnd = hasSection ? maskAt + 4 + view.getUint32(maskAt) : maskAt;
+  // Every channel made deep first: their sizes say whether it is a PSB.
+  const deep =
+    infoLength > 0
+      ? await deepRecords(
+          bytes,
+          layout,
+          sectionStart + size,
+          options,
+          pack,
+          inflate,
+        )
+      : null;
+  const own = rawImage(ownPlanes(bytes, layout, options), depth);
 
-  // The file's own image, raw.
-  file.push(rawImage(ownPlanes(bytes, layout, options), depth));
-  return file.bytes();
+  const write = (big: boolean) => {
+    // A PSD made a PSB: its additional info blocks widened.
+    const widen = big && !layout.big;
+    const file = new PsdWriter();
+    const top = head.slice();
+    new DataView(top.buffer).setUint16(4, big ? 2 : 1);
+    file.push(top);
+    file.u32(resources.length);
+    file.append(resources);
+    const section = new PsdWriter();
+    if (hasSection) {
+      section.size(0, big);
+      section.push(bytes.subarray(maskAt, maskEnd));
+      if (deep) {
+        const info = deepLayerInfo(bytes, deep, big, widen);
+        section.text(big ? '8B64' : '8BIM');
+        section.text(depth === 16 ? 'Lr16' : 'Lr32');
+        section.size(info.length, big);
+        section.append(info);
+      }
+      if (widen) section.append(widened(bytes, maskEnd, sectionEnd));
+      else section.push(bytes.subarray(maskEnd, sectionEnd));
+    }
+    file.size(section.length, big);
+    file.append(section);
+    for (const part of own) file.push(part);
+    return file;
+  };
+  // A PSB stays one.
+  return laidOut(write, layout.big || options.big ? true : undefined);
 }

@@ -63,8 +63,12 @@ const bridge: DesktopBridge = {
     memory: () => ipcRenderer.invoke(CHANNELS.machine.memory),
     freeDisk: () => ipcRenderer.invoke(CHANNELS.machine.freeDisk),
   },
-  saveFile: (fileName, data) =>
-    ipcRenderer.invoke(CHANNELS.saveFile, fileName, data),
+  saveFile: (fileName) => ipcRenderer.invoke(CHANNELS.saveFile, fileName),
+  parts: {
+    write: (id, part) => ipcRenderer.invoke(CHANNELS.partWrites.part, id, part),
+    finish: (id) => ipcRenderer.invoke(CHANNELS.partWrites.finish, id),
+    abort: (id) => ipcRenderer.invoke(CHANNELS.partWrites.abort, id),
+  },
   saveDocument: (fileName, data, path) =>
     ipcRenderer.invoke(CHANNELS.saveDocument, fileName, data, path),
   photos: {
@@ -125,8 +129,8 @@ const bridge: DesktopBridge = {
       ipcRenderer.invoke(CHANNELS.agents.openFile, agentId, path),
     openFolder: (agentId, path, options) =>
       ipcRenderer.invoke(CHANNELS.agents.openFolder, agentId, path, options),
-    saveFile: (agentId, path, data) =>
-      ipcRenderer.invoke(CHANNELS.agents.saveFile, agentId, path, data),
+    saveFile: (agentId, path) =>
+      ipcRenderer.invoke(CHANNELS.agents.saveFile, agentId, path),
     installClaudeExtension: (token) =>
       ipcRenderer.invoke(CHANNELS.agents.installClaudeExtension, token),
     findClaudeDesktop: () =>
