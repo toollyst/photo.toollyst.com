@@ -25,6 +25,8 @@ electronFuses:
   enableNodeCliInspectArguments: false
   onlyLoadAppFromAsar: true
   enableEmbeddedAsarIntegrityValidation: true
+  # The window is served from app://photo/, never file://.
+  grantFileProtocolExtraPrivileges: false
   # Unsigned for now (mac.identity: null): flipping changes the binary, so it
   # is signed ad hoc again, or Apple silicon refuses to open it.
   resetAdHocDarwinSignature: true
