@@ -4,6 +4,7 @@ import {
   type BandInput,
   type BandKernel,
   type Grid,
+  MOST_INPUTS,
   type Rows,
   sameInput,
 } from './bands';
@@ -14,7 +15,7 @@ import {
  * and its weight (its alpha) halved level by level with the 1-4-6-4-1
  * kernel (`reduceRows`, each channel alone), each level less the next
  * enlarged (`expandRows`, its places in whole numbers) times the weight
- * added to the blend's level, picture after picture; then the levels
+ * added to the blend's level, a few pictures a pass; then the levels
  * collapsed from the top, kept within the pictures' least and most. The
  * same arithmetic in floats.
  */
@@ -110,23 +111,35 @@ fn enlarged(t: texture_2d<f32>, s: vec4i, x: i32, y: i32) -> vec4f {
 `;
 
 /**
- * A picture's level (in0) less the next enlarged (last input, but on
- * the top level), times its weight (the level's alpha), added to the
- * blend's level (in1, but for the first picture).
+ * `count` pictures' levels (in0…) each less its next enlarged (the
+ * inputs after the blend's, but on the top level), times its weight (the
+ * level's alpha), added to the blend's level (the input after the
+ * pictures', but for the first pictures) one after the other: the same
+ * sums as a pass a picture.
  */
-function addOf(first: boolean, top: boolean): BandKernel {
-  const next = first ? 1 : 2;
+function addOf(count: number, first: boolean, top: boolean): BandKernel {
+  const blend = first ? 0 : 1;
+  const levels = Array.from({ length: count }, (_, j) => {
+    const next = count + blend + j;
+    return `
+  var level${j} = load(in${j}, band.inputs[${j}], x, y);
+  let w${j} = level${j}.a;
+  ${top ? '' : `level${j} = level${j} - enlarged(in${next}, band.inputs[${next}], x, y);`}`;
+  }).join('');
+  const sums = Array.from(
+    { length: count - 1 },
+    (_, j) => `
+  sum = sum + level${j + 1} * w${j + 1};`,
+  ).join('');
   return {
-    name: `add level${first ? ' first' : ''}${top ? ' top' : ''}`,
-    inputs: 1 + (first ? 0 : 1) + (top ? 0 : 1),
+    name: `add level ${count}${first ? ' first' : ''}${top ? ' top' : ''}`,
+    inputs: count + blend + (top ? 0 : count),
     output: 4,
     code: /* wgsl */ `
 ${top ? '' : ENLARGE}
-fn pixel(x: i32, y: i32) -> vec4f {
-  var level = load(in0, band.inputs[0], x, y);
-  let w = level.a;
-  ${top ? '' : `level = level - enlarged(in${next}, band.inputs[${next}], x, y);`}
-  return ${first ? 'level * w' : 'load(in1, band.inputs[1], x, y) + level * w'};
+fn pixel(x: i32, y: i32) -> vec4f {${levels}
+  var sum = ${first ? 'level0 * w0' : `load(in${count}, band.inputs[${count}], x, y) + level0 * w0`};${sums}
+  return sum;
 }
 `,
   };
@@ -159,6 +172,13 @@ fn pixel(x: i32, y: i32) -> vec4f {
   };
 }
 
+/**
+ * The most pictures a level's pass adds (`addOf`): their levels and the
+ * next enlarged, and the blend's, within the inputs a pass reads
+ * (`MOST_INPUTS`).
+ */
+export const ADDED_AT_ONCE = Math.floor((MOST_INPUTS - 1) / 2);
+
 /** `grid` enlarged to `tall` rows. */
 const enlarging = (grid: Grid, tall: number): BandInput => ({
   grid,
@@ -180,29 +200,37 @@ async function halved(rows: Rows, grid: Grid): Promise<Grid> {
 type Blend = { sizes: { width: number; height: number }[]; levels: Grid[] };
 
 /**
- * Adds a picture (`image`, RGB and its normalized weight in alpha) to the
- * blend: halved level by level, each level less the next enlarged, times
- * the level's weight.
+ * Adds pictures (`images`, RGB and its normalized weight in alpha) to the
+ * blend: each halved level by level, each level less the next enlarged,
+ * times the level's weight, a pass a level for them all.
  */
-async function addPicture(rows: Rows, blend: Blend, image: Grid) {
+async function addPictures(rows: Rows, blend: Blend, images: Grid[]) {
   const count = blend.sizes.length;
-  const gauss = [image];
+  const gauss = images.map((image) => [image]);
   try {
-    for (let i = 1; i < count; i++) {
-      gauss.push(await halved(rows, gauss[i - 1]));
+    for (const levels of gauss) {
+      for (let i = 1; i < count; i++) {
+        levels.push(await halved(rows, levels[i - 1]));
+      }
     }
     const first = blend.levels.length === 0;
     for (let i = 0; i < count; i++) {
       const top = i === count - 1;
       const { width, height } = blend.sizes[i];
       if (first) blend.levels.push(rows.grid(width, height, 4));
-      const inputs = [sameInput(gauss[i])];
+      const inputs = gauss.map((levels) => sameInput(levels[i]));
       if (!first) inputs.push(sameInput(blend.levels[i]));
-      if (!top) inputs.push(enlarging(gauss[i + 1], height));
-      await rows.run(addOf(first, top), inputs, blend.levels[i]);
+      if (!top) {
+        for (const levels of gauss) {
+          inputs.push(enlarging(levels[i + 1], height));
+        }
+      }
+      await rows.run(addOf(images.length, first, top), inputs, blend.levels[i]);
     }
   } finally {
-    for (const level of gauss.slice(1)) rows.close(level);
+    for (const levels of gauss) {
+      for (const level of levels.slice(1)) rows.close(level);
+    }
   }
 }
 
@@ -211,17 +239,23 @@ async function addPicture(rows: Rows, blend: Blend, image: Grid) {
  * (RGBA, opaque), kept within `rangeOf()` (the pictures' least and most,
  * with 0 and 1, asked for once every picture is added). Each picture is
  * asked for in turn (`pictureOf(k)`: RGB, and its weight, normalized, in
- * alpha) and `drop(k)` told when it is done with it: one picture held at
- * a time.
+ * alpha), `together` at a time added in one pass a level (at most
+ * `ADDED_AT_ONCE`), and `drop(k)` told when it is done with it, `added(n)`
+ * once the first `n` are: `together` pictures held at a time.
  */
 export async function pyramidBlendOn(
   rows: Rows,
   count: number,
   pictureOf: (k: number) => Promise<Grid>,
-  drop: (k: number, image: Grid) => void | Promise<void>,
+  drop: (k: number, image: Grid) => void,
+  added: (n: number) => void | Promise<void>,
   output: Grid,
   rangeOf: () => Promise<[number, number]>,
+  together = 1,
 ) {
+  if (together < 1 || together > ADDED_AT_ONCE) {
+    throw new Error(`Pictures are added ${ADDED_AT_ONCE} at a time at most.`);
+  }
   const { width, height } = output;
   const sizes = [{ width, height }];
   for (let i = 1; i < levelsFor(width, height); i++) {
@@ -232,13 +266,17 @@ export async function pyramidBlendOn(
   }
   const blend: Blend = { sizes, levels: [] };
   try {
-    for (let k = 0; k < count; k++) {
-      const image = await pictureOf(k);
+    for (let k = 0; k < count; k += together) {
+      const images: Grid[] = [];
       try {
-        await addPicture(rows, blend, image);
+        for (let j = k; j < Math.min(count, k + together); j++) {
+          images.push(await pictureOf(j));
+        }
+        await addPictures(rows, blend, images);
       } finally {
-        await drop(k, image);
+        for (const [j, image] of images.entries()) drop(k + j, image);
       }
+      await added(k + images.length);
     }
     // Collapsed from the top, each level the next enlarged plus its own;
     // the last kept within the range (a pyramid rings a little past

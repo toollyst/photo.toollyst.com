@@ -325,6 +325,23 @@ function pixelOf(name: string): Pixel {
       return scale(sum, values[0]);
     };
   }
+  if (name.startsWith('focus weights')) {
+    // Each shot's weight from its table and channel, added in turn.
+    const count = Number(rest[1]);
+    const made = !name.endsWith(' added');
+    return (x, y, ins, values, table, size) => {
+      const sharp = load(ins[0], x, y);
+      let sum = made ? 0 : load(ins[1], x, y)[0];
+      for (let i = 0; i < count; i++) {
+        const o = (values[i] * size.height + y) * ROW_FLOATS;
+        const covers =
+          x >= (table as Float32Array)[o] && x < (table as Float32Array)[o + 1];
+        const w = covers ? f((sharp[i] * 100 + 1e-6) ** 4) : 0;
+        sum = i === 0 && made ? w : f(sum + w);
+      }
+      return [sum, 0, 0, 0];
+    };
+  }
   if (name.startsWith('focus weight')) {
     // Only the weight over the total reads the shot; the others where it
     // covers from its table alone.
@@ -410,15 +427,24 @@ function pixelOf(name: string): Pixel {
     };
   }
   if (what === 'add') {
+    const count = Number(rest[1]);
     const first = rest.includes('first');
     const top = rest.includes('top');
+    const blend = first ? 0 : 1;
     return (x, y, ins, _values, _table, size) => {
-      let level = load(ins[0], x, y);
-      const w = level[3];
-      if (!top) {
-        level = add(level, scale(enlarged(ins[first ? 1 : 2], x, y, size), -1));
+      let sum: number[] | null = first ? null : load(ins[count], x, y);
+      for (let j = 0; j < count; j++) {
+        let level = load(ins[j], x, y);
+        const w = level[3];
+        if (!top) {
+          level = add(
+            level,
+            scale(enlarged(ins[count + blend + j], x, y, size), -1),
+          );
+        }
+        sum = sum ? add(sum, scale(level, w)) : scale(level, w);
       }
-      return first ? scale(level, w) : add(load(ins[1], x, y), scale(level, w));
+      return sum as number[];
     };
   }
   if (what === 'collapse') {

@@ -92,6 +92,9 @@ function pyramidPixels({ width, height }: Size): number {
   return sum;
 }
 
+/** How many shots' pyramids the blends add at a time, in one pass a level. */
+export const BLENDED_AT_ONCE = 4;
+
 /** A pass's uniform and the colors it notes, at most. */
 const PASS_BYTES = 4096;
 
@@ -103,8 +106,9 @@ const PASS_BYTES = 4096;
  * used (`sizingOf`) and a grid written over itself once more (a pass
  * writes a new one, then lets the old go); the per-pixel modes their stack, the median a pile
  * (`PILE_BYTES`) and a band of each shot sized; exposure fusion the
- * weights' total, a shot lined up with its weight and the pyramid it is
- * blended in, its levels halved and the blend's (four shots, their
+ * weights' total, shots lined up with their weights and the pyramids
+ * they are blended in (`BLENDED_AT_ONCE`), their levels halved and the
+ * blend's (four shots, their
  * sharpness and a box of it at once in focus stacking).
  */
 export function stackBytes(
@@ -128,10 +132,10 @@ export function stackBytes(
   const sizing = Math.max(0, ...sizings.map(({ bytes }) => bytes));
   /** A grid of `bytes` a pixel written over itself: once more meanwhile. */
   const over = (bytes: number) => bytes * px;
-  // The weights' total, a shot lined up with its weight, its levels
-  // halved and the blend's.
+  // The weights' total, shots lined up with their weights and their
+  // levels halved (`BLENDED_AT_ONCE` at a time), and the blend's.
   const levels = pyramidPixels(size);
-  const blend = 4 * px + FLOATS * (px + (levels - px) + levels);
+  const blend = 4 * px + FLOATS * (BLENDED_AT_ONCE + 1) * levels;
   let work: number;
   if (mode === 'median') {
     // A band's rows of the pile (`render/gpu/bands.ts`'s `pileOf`): its
