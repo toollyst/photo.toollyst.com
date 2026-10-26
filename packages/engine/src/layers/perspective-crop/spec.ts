@@ -1,4 +1,11 @@
-import { prop } from '../../schema';
+import { parseAspect } from '../../core/geometry';
+import type { Size } from '../../core/types';
+import {
+  quadOf,
+  straightenedSize,
+  straightening,
+} from '../../filters/perspective';
+import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';
 import { ASPECT_OPTIONS } from '../options';
 
@@ -27,4 +34,20 @@ export const perspectiveCrop = defineLayer({
       custom: true,
     }),
   },
+  size: (input, values): Size | null => perspectiveCropSize(input, values),
 });
+
+/**
+ * The size a Perspective Crop makes of an `input` picture; the input's
+ * when its corners make no shape (it fails to draw, and hands the input on).
+ */
+export function perspectiveCropSize(
+  input: Size,
+  { top, bottom, aspect }: PropsOf<typeof perspectiveCrop.props>,
+): Size {
+  const quad = quadOf(top, bottom, input.width, input.height);
+  const size = straightenedSize(quad, parseAspect(aspect));
+  return straightening(quad, size.width, size.height).h
+    ? size
+    : { width: input.width, height: input.height };
+}

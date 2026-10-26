@@ -120,6 +120,9 @@ export const resize = defineLayer({
         values.smoothing === 'automatic',
     }),
   },
+  // With Contain the canvas is the size asked too.
+  size: (input, values): Size | null =>
+    resizeTarget(input, values) ?? { width: input.width, height: input.height },
 });
 
 export type ResizeProps = PropsOf<typeof resize.props>;

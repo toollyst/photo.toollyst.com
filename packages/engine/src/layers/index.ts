@@ -1,3 +1,5 @@
+import type { LayerData, Size } from '../core/types';
+import { normalizeProps } from '../schema';
 import { adjust } from './adjust/spec';
 import { animation } from './animation/spec';
 import { applyImage } from './apply-image/spec';
@@ -27,7 +29,7 @@ import { curve } from './curve/spec';
 import { custom } from './custom/spec';
 import { cutout } from './cutout/spec';
 import { decontaminate } from './decontaminate/spec';
-import type { LayerSpec } from './define';
+import { type LayerSpec, layerSchema } from './define';
 import { deinterlace } from './deinterlace/spec';
 import { denoise } from './denoise/spec';
 import { dimension } from './dimension/spec';
@@ -268,3 +270,23 @@ export const kindsWith = <F extends LayerFlag>(flag: F): KindWith<F>[] =>
 /** Whether `kind`'s spec declares `flag`. */
 export const layerIs = (kind: string, flag: LayerFlag) =>
   getLayerSpec(kind)?.[flag] === true;
+
+/**
+ * The size a layer makes of an `input`-sized picture at full size, from
+ * its values alone, before anything is drawn: the input's for every layer
+ * but geometry (and for a kind there is none of: it draws nothing and
+ * hands its input on), its spec's `size` for geometry, null when only
+ * drawing tells (Trim, Center subject, Panorama).
+ */
+export function layerSize(
+  layer: Pick<LayerData, 'kind' | 'props'>,
+  input: Size,
+): Size | null {
+  const spec = getLayerSpec(layer.kind);
+  if (spec?.role !== 'geometry') {
+    return { width: input.width, height: input.height };
+  }
+  return (
+    spec.size?.(input, normalizeProps(layerSchema(spec), layer.props)) ?? null
+  );
+}

@@ -64,6 +64,12 @@ export const border = defineLayer({
       slider: true,
     }),
   },
+  size: (input, values): Size | null => {
+    const layout = borderLayout(input, values);
+    return layout
+      ? { width: layout.width, height: layout.height }
+      : { width: input.width, height: input.height };
+  },
 });
 
 /**

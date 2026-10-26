@@ -1,3 +1,4 @@
+import type { Size } from '../../core/types';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
@@ -43,4 +44,6 @@ export const raw = defineLayer({
     ),
     tint: amount('Tint', 'Green or magenta.'),
   },
+  // Developed again at the size of the picture it is given.
+  size: (input): Size => ({ width: input.width, height: input.height }),
 });

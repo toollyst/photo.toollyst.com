@@ -1,7 +1,7 @@
 import { createCanvas, fillBackground } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import { anchorShare } from '../options';
-import type { canvas } from './spec';
+import { type canvas, canvasSizeAt } from './spec';
 
 /**
  * A canvas of the size asked (scaled with a preview) with the picture at
@@ -13,8 +13,7 @@ export const renderCanvas: LayerRenderer<typeof canvas.props> = (
   props,
   { scale },
 ) => {
-  const width = Math.max(1, Math.round(props.width * scale));
-  const height = Math.max(1, Math.round(props.height * scale));
+  const { width, height } = canvasSizeAt(props, scale);
   if (width === input.width && height === input.height) return input;
   const share = anchorShare(props.anchor);
   const [output, context] = createCanvas(width, height);

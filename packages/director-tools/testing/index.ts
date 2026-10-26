@@ -30,6 +30,7 @@ import {
   isStepOn,
   type KeptDevelopPreset,
   type KeywordEntry,
+  layerCanvas,
   libraryAssets,
   libraryEntries,
   libraryPart,
@@ -374,6 +375,19 @@ export function createMemoryWindow(
     ]),
   );
   const drafts = new Map<string, PhotoDocument>();
+  /**
+   * The picture the layers draw on, as the window works it out (the
+   * editor's `layerFrame`): the photo through the canvas steps of the
+   * document the caller sees.
+   */
+  const frameOf = (name: string) => {
+    const source = {
+      width: canvases.get(name)?.width ?? 1600,
+      height: canvases.get(name)?.height ?? 1200,
+    };
+    const document = drafts.get(name) ?? committed.get(name) ?? EMPTY;
+    return layerCanvas(document, source) ?? source;
+  };
   const histories = new Map<string, History>();
   const historyOf = (photoId: string) => {
     let history = histories.get(photoId);
@@ -981,10 +995,7 @@ export function createMemoryWindow(
           name: window.renamed[name] ?? name,
           width: canvases.get(name)?.width ?? 1600,
           height: canvases.get(name)?.height ?? 1200,
-          frame: {
-            width: canvases.get(name)?.width ?? 1600,
-            height: canvases.get(name)?.height ?? 1200,
-          },
+          frame: frameOf(name),
           document: drafts.get(name) ?? committed.get(name) ?? EMPTY,
           proposed: drafts.has(name),
           ...(window.errors.has(name)
@@ -1084,10 +1095,7 @@ export function createMemoryWindow(
     ports: (context, photoId) => {
       const canvas = canvases.get(photoId);
       return {
-        frame: {
-          width: canvas?.width ?? 1600,
-          height: canvas?.height ?? 1200,
-        },
+        frame: frameOf(photoId),
         // The window loads paper.js from a CDN; here it is the copy in node_modules.
         combine: async (op, outlines) =>
           combinePaths(paper as unknown as Paper, op, outlines),

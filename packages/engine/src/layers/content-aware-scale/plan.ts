@@ -2,7 +2,7 @@ import type { Size } from '../../core/types';
 import type { PropsOf } from '../../schema';
 import { colorRange } from '../../selection/range';
 import type { Pixels } from '../../stack/panorama';
-import type { contentAwareScale } from './spec';
+import { type contentAwareScale, scaledTo } from './spec';
 
 /*
  * What Content-aware Scale makes of a picture, for both engines: the
@@ -22,10 +22,7 @@ export function seamPlan(
   props: PropsOf<typeof contentAwareScale.props>,
 ): { to: Size; carved: Size } | null {
   const { width, height } = input;
-  const to = {
-    width: Math.max(1, Math.round((width * props.width) / 100)),
-    height: Math.max(1, Math.round((height * props.height) / 100)),
-  };
+  const to = scaledTo(input, props);
   if (to.width === width && to.height === height) return null;
   const share = props.amount / 100;
   const aware = (from: number, target: number) =>
