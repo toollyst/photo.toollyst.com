@@ -22,27 +22,61 @@ const KERNEL = /* wgsl */ `
 const KERNEL = array<f32, 5>(0.0625, 0.25, 0.375, 0.25, 0.0625);
 `;
 
-/** Halving (`reduceRows`): the input is the level twice the size. */
-const reduceOf = (channels: 1 | 4): BandKernel => ({
-  name: `reduce ${channels}`,
-  inputs: 1,
-  output: channels,
-  code: /* wgsl */ `
+/** The pixels a workgroup halving works out: RGBA, or one float. */
+const REDUCE_GROUP = {
+  4: { width: 16, height: 8 },
+  1: { width: 16, height: 16 },
+} as const;
+
+/**
+ * Halving (`reduceRows`): the input is the level twice the size. Each
+ * workgroup loads the pixels its own read once into its memory (two
+ * each way round twice its block) and sums its 5 × 5 from there: the
+ * same sums, a row's five across times its weight, row by row.
+ */
+const reduceOf = (channels: 1 | 4): BandKernel => {
+  const { width, height } = REDUCE_GROUP[channels];
+  const across = width * 2 + 3;
+  const down = height * 2 + 3;
+  const type = channels === 4 ? 'vec4f' : 'f32';
+  return {
+    name: `reduce ${channels}`,
+    inputs: 1,
+    output: channels,
+    group: { width, height },
+    code: /* wgsl */ `
 ${KERNEL}
-fn pixel(x: i32, y: i32) -> vec4f {
+var<workgroup> tile: array<${type}, ${across * down}>;
+@compute @workgroup_size(${width}, ${height})
+fn main(
+  @builtin(workgroup_id) group: vec3u,
+  @builtin(local_invocation_id) local: vec3u,
+  @builtin(local_invocation_index) index: u32,
+) {
   let s = band.inputs[0];
-  var sum = vec4f(0.0);
-  for (var k = 0; k < 5; k++) {
-    var across = vec4f(0.0);
-    for (var j = 0; j < 5; j++) {
-      across += load(in0, s, x * 2 + j - 2, y * 2 + k - 2) * KERNEL[j];
-    }
-    sum += across * KERNEL[k];
+  let left = i32(group.x) * ${width};
+  let first = band.size.z + i32(group.y) * ${height};
+  for (var i = i32(index); i < ${across * down}; i += ${width * height}) {
+    tile[i] = load(in0, s, left * 2 - 2 + i % ${across}, first * 2 - 2 + i / ${across})${channels === 4 ? '' : '.r'};
   }
-  return sum;
+  workgroupBarrier();
+  let x = left + i32(local.x);
+  let y = first + i32(local.y);
+  if (x >= band.size.x || y >= band.size.w) { return; }
+  var sum = ${type}(0.0);
+  for (var k = 0; k < 5; k++) {
+    var row = ${type}(0.0);
+    let at = (i32(local.y) * 2 + k) * ${across} + i32(local.x) * 2;
+    for (var j = 0; j < 5; j++) {
+      row += tile[at + j] * KERNEL[j];
+    }
+    sum += row * KERNEL[k];
+  }
+  textureStore(written, vec2i(x, y - band.size.z), ${channels === 4 ? 'sum' : 'vec4f(sum, 0.0, 0.0, 0.0)'});
 }
 `,
-});
+  };
+};
 
 /**
  * Enlarging (`expandRows`): pixel (`x`, `y`) of the level `band.size`
@@ -212,7 +246,8 @@ async function addPicture(rows: Rows, blend: Blend, image: Grid, weight: Grid) {
  * `pyramidBlend`: `count` pictures (`imageOf(k)`, RGBA, `drop(k)` told
  * when it is done with each) blended by `weights` (one float a pixel
  * each, normalized; let go here) into `output` (RGBA, opaque), kept
- * within `range` (the pictures' least and most, with 0 and 1).
+ * within `rangeOf()` (the pictures' least and most, with 0 and 1, asked
+ * for once every picture is added).
  */
 export async function pyramidBlendOn(
   rows: Rows,
@@ -220,8 +255,8 @@ export async function pyramidBlendOn(
   imageOf: (k: number) => Promise<Grid>,
   drop: (k: number, image: Grid) => void,
   weights: Grid[],
-  range: [number, number],
   output: Grid,
+  rangeOf: () => Promise<[number, number]>,
 ) {
   const { width, height } = output;
   const sizes = [{ width, height }];
@@ -247,6 +282,7 @@ export async function pyramidBlendOn(
     // the last kept within the range (a pyramid rings a little past
     // what went in) and opaque.
     const top = sizes.length - 1;
+    const range = await rangeOf();
     if (!top) {
       await rows.run(
         collapseOf(true, false),

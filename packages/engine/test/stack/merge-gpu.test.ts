@@ -48,6 +48,7 @@ type Pixel = (
   values: number[],
   table: Float32Array,
   size: { width: number; height: number },
+  note: (c: number[]) => void,
 ) => number[];
 
 const f = Math.fround;
@@ -104,21 +105,39 @@ function shotAt(
   return out;
 }
 
-const grayAt = (view: View, x: number, y: number) => {
-  const c = load(view, x, y);
+/** `lined`: shot k lined up at a pixel, edges held. */
+type Lined = (x: number, y: number) => number[];
+
+const linedOf =
+  (
+    view: View,
+    table: Float32Array,
+    k: number,
+    size: { width: number; height: number },
+  ): Lined =>
+  (x, y) =>
+    shotAt(
+      view,
+      table,
+      k,
+      Math.min(size.width - 1, Math.max(0, x)),
+      Math.min(size.height - 1, Math.max(0, y)),
+      size.height,
+    );
+
+const grayAt = (lined: Lined, x: number, y: number) => {
+  const c = lined(x, y);
   return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
 };
 
-const contrastAt = (view: View, x: number, y: number) =>
+const contrastAt = (lined: Lined, x: number, y: number) =>
   Math.abs(
-    4 * grayAt(view, x, y) -
-      grayAt(view, x + 1, y) -
-      grayAt(view, x - 1, y) -
-      grayAt(view, x, y + 1) -
-      grayAt(view, x, y - 1),
+    4 * grayAt(lined, x, y) -
+      grayAt(lined, x + 1, y) -
+      grayAt(lined, x - 1, y) -
+      grayAt(lined, x, y + 1) -
+      grayAt(lined, x, y - 1),
   );
-
-const covers = (c: number[], values: number[]) => values[0] > 0.5 || c[3] > 0.5;
 const well = (v: number) => Math.exp(-((v - 0.5) ** 2) / (2 * 0.2 * 0.2));
 const KERNEL = [0.0625, 0.25, 0.375, 0.25, 0.0625];
 
@@ -174,9 +193,11 @@ function pixelOf(name: string): Pixel {
       shotAt(ins[0], table, values[0], x, y, size.height);
   }
   if (name === 'fusion weight') {
-    return (x, y, [image], values) => {
-      const c = load(image, x, y);
-      if (!covers(c, values)) return [0, 0, 0, 0];
+    return (x, y, [view], values, table, size, note) => {
+      const image = linedOf(view, table, values[0], size);
+      const c = image(x, y);
+      note(c);
+      if (c[3] <= 0.5) return [0, 0, 0, 0];
       const mean = (c[0] + c[1] + c[2]) / 3;
       const saturation = Math.sqrt(
         ((c[0] - mean) ** 2 + (c[1] - mean) ** 2 + (c[2] - mean) ** 2) / 3,
@@ -194,23 +215,30 @@ function pixelOf(name: string): Pixel {
       ];
     };
   }
-  if (name === 'contrast') {
-    return (x, y, [image]) => [contrastAt(image, x, y), 0, 0, 0];
+  if (what === 'contrast') {
+    return (x, y, views, values, table, size) =>
+      [0, 1, 2, 3].map((i) =>
+        i < views.length
+          ? contrastAt(linedOf(views[i], table, values[i], size), x, y)
+          : 0,
+      );
   }
   if (what === 'box') {
     const down = rest[0] === 'down';
     return (x, y, [view], values) => {
-      let sum = 0;
+      let sum = [0, 0, 0, 0];
       for (let k = -values[1]; k <= values[1]; k++) {
-        sum += load(view, down ? x : x + k, down ? y + k : y)[0];
+        sum = add(sum, load(view, down ? x : x + k, down ? y + k : y));
       }
-      return [sum * values[0], 0, 0, 0];
+      return scale(sum, values[0]);
     };
   }
   if (name === 'focus weight') {
-    return (x, y, [sharp, image], values) => {
-      if (!covers(load(image, x, y), values)) return [0, 0, 0, 0];
-      return [(load(sharp, x, y)[0] * 100 + 1e-6) ** 4, 0, 0, 0];
+    return (x, y, [sharp, image], values, table, size, note) => {
+      const c = shotAt(image, table, values[0], x, y, size.height);
+      note(c);
+      if (c[3] <= 0.5) return [0, 0, 0, 0];
+      return [(load(sharp, x, y)[values[1]] * 100 + 1e-6) ** 4, 0, 0, 0];
     };
   }
   if (what === 'stack') {
@@ -293,6 +321,7 @@ function pixelOf(name: string): Pixel {
 type FakeTexture = {
   width: number;
   height: number;
+  format: string;
   channels: 1 | 4;
   data: Float32Array;
   createView(): { texture: FakeTexture };
@@ -331,6 +360,7 @@ function fakeGpu() {
     const out: FakeTexture = {
       width,
       height,
+      format,
       channels,
       data: new Float32Array(width * height * channels),
       createView: () => ({ texture: out }),
@@ -359,28 +389,26 @@ function fakeGpu() {
     passes++;
     const at = (binding: number) =>
       entries.find((entry) => entry.binding === binding)?.resource;
-    if (label === 'range') {
-      const { texture: t } = at(0) as { texture: FakeTexture };
-      let least = 0;
-      let most = 1;
-      for (let i = 0; i < t.data.length; i++) {
-        if (i % 4 > 2) continue;
-        least = Math.min(least, t.data[i]);
-        most = Math.max(most, t.data[i]);
-      }
-      const parts = new Float32Array(
-        (at(1) as { buffer: FakeBuffer }).buffer.bytes,
-      );
-      expect(parts.length).toBe(across * down * 2);
-      for (let i = 0; i < parts.length; i += 2) parts.set([least, most], i);
-      return;
-    }
     const uniform = (at(0) as { buffer: FakeBuffer }).buffer.bytes;
     const ints = new Int32Array(uniform);
     const [width, height, from, to] = ints;
     const target = (at(1) as { texture: FakeTexture }).texture;
-    expect(across * 16).toBeGreaterThanOrEqual(width);
-    expect(down * 16).toBeGreaterThanOrEqual(to - from);
+    // Workgroups of their own: halving RGBA half as many rows; a box a
+    // run of 16 a thread, down from where runs start.
+    const [groupWidth, groupHeight] =
+      label === 'reduce 4'
+        ? [16, 8]
+        : label === 'box across'
+          ? [16, 64]
+          : label === 'box down'
+            ? [64, 16]
+            : [16, 16];
+    const first =
+      label === 'box down'
+        ? Math.floor(from / groupHeight) * groupHeight
+        : from;
+    expect(across * groupWidth).toBeGreaterThanOrEqual(width);
+    expect(down * groupHeight).toBeGreaterThanOrEqual(to - first);
     expect(target.width).toBe(width);
     expect(target.height).toBeGreaterThanOrEqual(to - from);
     const table = at(2)
@@ -403,9 +431,22 @@ function fakeGpu() {
     }
     const values = Array.from(new Float32Array(uniform, 272, 8));
     const pixel = pixelOf(label);
+    // `note`: the least and most kept as integers in the floats' order.
+    const noted = at(19)
+      ? new Int32Array((at(19) as { buffer: FakeBuffer }).buffer.bytes)
+      : null;
+    const note = (c: number[]) => {
+      if (!noted) throw new Error(`${label} notes with nothing to note in.`);
+      for (let i = 0; i < 3; i++) {
+        const [bits] = new Int32Array(new Float32Array([c[i]]).buffer);
+        const order = bits < 0 ? bits ^ 0x7fffffff : bits;
+        noted[0] = Math.min(noted[0], order);
+        noted[1] = Math.max(noted[1], order);
+      }
+    };
     for (let y = from; y < to; y++) {
       for (let x = 0; x < width; x++) {
-        const v = pixel(x, y, views, values, table, { width, height });
+        const v = pixel(x, y, views, values, table, { width, height }, note);
         const o = spanOf(target, x, y - from);
         for (let c = 0; c < target.channels; c++) target.data[o + c] = v[c];
       }
@@ -492,7 +533,11 @@ function fakeGpu() {
       };
     },
     queue: {
-      writeBuffer(b: FakeBuffer, at: number, data: ArrayBuffer | Float32Array) {
+      writeBuffer(
+        b: FakeBuffer,
+        at: number,
+        data: ArrayBuffer | Float32Array | Int32Array,
+      ) {
         const bytes =
           data instanceof ArrayBuffer
             ? new Uint8Array(data)
@@ -569,6 +614,12 @@ const CASES: { mode: string; warps: (Warp | null)[]; picks: number[] }[] = [
   { mode: 'hdr', warps: [null, null, MOVED], picks: [0, 2, 1] },
   { mode: 'focus', warps: [null, null], picks: [0, 2] },
   { mode: 'focus', warps: [null, MOVED], picks: [0, 2] },
+  // Past the four shots whose sharpness is worked out at once.
+  {
+    mode: 'focus',
+    warps: [null, MOVED, null, [1, 0, 0, 1, -2, 1], MOVED, null],
+    picks: [0, 2, 1, 2, 0, 1],
+  },
   {
     mode: 'median',
     warps: [null, MOVED, [1, 0, 0, 1, -2, 1]],
@@ -677,7 +728,7 @@ describe('the GPU merge, pass by pass', () => {
         warps,
         mode,
       );
-      for (const limit of [4096, 16 * 1024, 1024 * 1024]) {
+      for (const limit of [4096, 24 * 1024, 1024 * 1024]) {
         const pool = new SpillPool(limit, memoryDisk());
         const banded = await merged(
           rowsSpilled(fakeGpu().device, pool),
@@ -693,7 +744,9 @@ describe('the GPU merge, pass by pass', () => {
         ).toBe(true);
         // What it made it let go. The blends' grids went to the disk and
         // came back (the per-pixel modes hold none), and what it held
-        // stayed within the limit where a band of one row fits in it.
+        // stayed within the limit where its least band fits in it (a box
+        // down reads the run of 16 rows a thread moves along, and the box
+        // round it).
         expect(pool.held, `${limit}`).toBe(0);
         if (limit < 1024 * 1024 && (mode === 'hdr' || mode === 'focus')) {
           expect(pool.written, `${limit}`).toBeGreaterThan(0);
@@ -705,7 +758,7 @@ describe('the GPU merge, pass by pass', () => {
     });
   }
 
-  it('lets go of every texture it made (pictures back to the pool)', async () => {
+  it('lets go of every texture it made, back to the pool', async () => {
     const all = shots();
     for (const mode of ['hdr', 'focus', 'median']) {
       const gpu = fakeGpu();
@@ -726,7 +779,6 @@ describe('the GPU merge, pass by pass', () => {
         gridOfPicture(output),
       );
       const left = [...gpu.live].filter((t) => !given.has(t));
-      expect(left.filter((t) => t.channels === 1).length, mode).toBe(0);
       expect(
         left.reduce((bytes, t) => bytes + t.data.byteLength, 0),
         mode,

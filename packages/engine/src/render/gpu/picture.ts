@@ -18,6 +18,7 @@ export type Picture = {
 };
 
 export const PICTURE_FORMAT: GPUTextureFormat = 'rgba32float';
+const FLOATS_FORMAT: GPUTextureFormat = 'r32float';
 const BYTES_PER_PIXEL = 16;
 /** The most a read off the GPU stages at once (and a write puts up at once). */
 export const READ_BAND_BYTES = 64 * 1024 * 1024;
@@ -35,9 +36,42 @@ let pooledBytes = 0;
 /** Told when the pool grows, to check the budget. */
 let onPooled: (() => void) | null = null;
 
-const keyOf = (width: number, height: number) => `${width}x${height}`;
+const keyOf = (format: GPUTextureFormat, width: number, height: number) =>
+  `${format} ${width}x${height}`;
 const bytesOf = (texture: GPUTexture) =>
-  texture.width * texture.height * BYTES_PER_PIXEL;
+  texture.width *
+  texture.height *
+  (texture.format === FLOATS_FORMAT ? 4 : BYTES_PER_PIXEL);
+
+/** A texture of `key` from the pool, if one was let go. */
+function fromPool(device: GPUDevice, key: string): GPUTexture | undefined {
+  const kept = pool.get(device)?.get(key)?.pop();
+  if (!kept) return undefined;
+  const at = pooled.findIndex((entry) => entry.texture === kept);
+  pooled.splice(at, 1);
+  pooledBytes -= bytesOf(kept);
+  return kept;
+}
+
+/** Keeps `texture` for the next of its format and size (gone with a lost device). */
+function toPool(device: GPUDevice, texture: GPUTexture) {
+  if (isLost(device)) {
+    texture.destroy();
+    return;
+  }
+  let sizes = pool.get(device);
+  if (!sizes) {
+    sizes = new Map();
+    pool.set(device, sizes);
+  }
+  const key = keyOf(texture.format, texture.width, texture.height);
+  const list = sizes.get(key) ?? [];
+  list.push(texture);
+  sizes.set(key, list);
+  pooled.push({ device, key, texture });
+  pooledBytes += bytesOf(texture);
+  onPooled?.();
+}
 
 /**
  * A picture to write: every pass writes all of one. It may hold an old
@@ -48,13 +82,8 @@ export function newPicture(
   width: number,
   height: number,
 ): Picture {
-  const kept = pool.get(device)?.get(keyOf(width, height))?.pop();
-  if (kept) {
-    const at = pooled.findIndex((entry) => entry.texture === kept);
-    pooled.splice(at, 1);
-    pooledBytes -= bytesOf(kept);
-    return { texture: kept, width, height };
-  }
+  const kept = fromPool(device, keyOf(PICTURE_FORMAT, width, height));
+  if (kept) return { texture: kept, width, height };
   // A texture the GPU refuses is only logged and reads back clear: say so
   // instead. Until tiling lands the GPU's side is the limit
   // (high-bit-pipeline.md §3), never ours to keep.
@@ -79,23 +108,35 @@ export function newPicture(
 
 /** Lets the picture go: kept for the next picture of its size (gone with a lost device). */
 export function closePicture(device: GPUDevice, picture: Picture) {
-  const { texture, width, height } = picture;
-  if (isLost(device)) {
-    texture.destroy();
-    return;
-  }
-  let sizes = pool.get(device);
-  if (!sizes) {
-    sizes = new Map();
-    pool.set(device, sizes);
-  }
-  const key = keyOf(width, height);
-  const list = sizes.get(key) ?? [];
-  list.push(texture);
-  sizes.set(key, list);
-  pooled.push({ device, key, texture });
-  pooledBytes += bytesOf(texture);
-  onPooled?.();
+  toPool(device, picture.texture);
+}
+
+/**
+ * One float a pixel to write (a weight, a level of one), kept and used
+ * again as pictures are: it may hold an old one's floats.
+ */
+export function newFloats(
+  device: GPUDevice,
+  width: number,
+  height: number,
+): GPUTexture {
+  return (
+    fromPool(device, keyOf(FLOATS_FORMAT, width, height)) ??
+    device.createTexture({
+      size: [width, height],
+      format: FLOATS_FORMAT,
+      usage:
+        TEXTURE.TEXTURE_BINDING |
+        TEXTURE.STORAGE_BINDING |
+        TEXTURE.COPY_SRC |
+        TEXTURE.COPY_DST,
+    })
+  );
+}
+
+/** Lets floats made by `newFloats` go: kept for the next of their size. */
+export function closeFloats(device: GPUDevice, texture: GPUTexture) {
+  toPool(device, texture);
 }
 
 /** Runs `listener` whenever a picture joins the pool. */

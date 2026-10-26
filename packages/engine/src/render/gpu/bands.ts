@@ -1,7 +1,13 @@
 import type { Plane, SpillPool } from '../../core/spill-plane';
 import { type RowSpan, rowsAround, sameRows } from '../../stack/band-rows';
 import { BUFFER, MAP_READ, TEXTURE } from './flags';
-import { closePicture, newPicture, type Picture } from './picture';
+import {
+  closeFloats,
+  closePicture,
+  newFloats,
+  newPicture,
+  type Picture,
+} from './picture';
 
 /*
  * Worker only. Passes that work out rows `from`–`to` of a new grid from
@@ -18,7 +24,9 @@ import { closePicture, newPicture, type Picture } from './picture';
  * reads input k with `load(in<k>, band.inputs[k], x, y)` (edges held) or
  * by hand (`band.inputs[k]` is its width, height and first row held),
  * its numbers with `band_value(i)`, and with `table` an array of floats.
- * Pipelines are made once per shader and device.
+ * A pass that `notes` tells `note(c)` the colors it reads: the least and
+ * most of them all, over every band and pass given the same `Noted`, read
+ * once at the end (a `main` of its own calls `gather_notes(index)` last). Pipelines are made once per shader and device.
  */
 
 /** RGBA floats, or one float a pixel, `width` × `height`: on the GPU whole, or in a spill pool's plane. */
@@ -45,6 +53,17 @@ export type BandKernel = {
   table?: boolean;
   /** WGSL: helpers and `fn pixel(x: i32, y: i32) -> vec4f`. */
   code: string;
+  /**
+   * The pixels a workgroup of its own works out, when `code` holds its
+   * own `main` (shared memory, a run of pixels a thread): it writes rows
+   * from `band.size.z` to `band.size.w`, and pixel (`x`, `y`) as `pixel`
+   * would. `aligned`: its workgroups' rows start at whole multiples of
+   * `height` (the first at or before `band.size.z`), so a band works out
+   * the same runs as the whole picture.
+   */
+  group?: { width: number; height: number; aligned?: boolean };
+  /** Its `pixel` tells `note(c: vec3f)` colors, kept in the `Noted` given with each run. */
+  notes?: boolean;
 };
 
 /** An input and the rows of it rows `from`–`to` of the output read. */
@@ -67,9 +86,8 @@ export interface Rows {
     output: Grid,
     values?: number[],
     table?: GPUBuffer,
+    noted?: Noted,
   ): Promise<void>;
-  /** The least and most of the grids' red, green and blue, and of 0 and 1. */
-  range(grids: Grid[]): Promise<[number, number]>;
 }
 
 export const MOST_INPUTS = 16;
@@ -78,6 +96,7 @@ const WORKGROUP = 16;
 /** `Band`: size (vec4i), inputs (16 vec4i), values (2 vec4f). */
 const UNIFORM_BYTES = 16 + MOST_INPUTS * 16 + MOST_VALUES * 4;
 const FIRST_INPUT = 3;
+const NOTED = FIRST_INPUT + MOST_INPUTS;
 
 const formatOf = (channels: 1 | 4): GPUTextureFormat =>
   channels === 4 ? 'rgba32float' : 'r32float';
@@ -98,6 +117,7 @@ struct Band {
 @group(0) @binding(1) var written: texture_storage_2d<${formatOf(kernel.output)}, write>;
 ${kernel.table ? '@group(0) @binding(2) var<storage, read> table: array<f32>;' : ''}
 ${inputs}
+${kernel.notes ? NOTES : ''}
 fn band_value(i: u32) -> f32 {
   return band.values[i / 4u][i % 4u];
 }
@@ -105,6 +125,12 @@ fn load(t: texture_2d<f32>, s: vec4i, x: i32, y: i32) -> vec4f {
   return textureLoad(t, vec2i(clamp(x, 0, s.x - 1), clamp(y, 0, s.y - 1) - s.z), 0);
 }
 ${kernel.code}
+${
+  kernel.group
+    ? ''
+    : kernel.notes
+      ? NOTING_MAIN
+      : /* wgsl */ `
 @compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
 fn main(@builtin(global_invocation_id) id: vec3u) {
   let x = i32(id.x);
@@ -112,7 +138,98 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   if (x >= band.size.x || y >= band.size.w) { return; }
   textureStore(written, vec2i(x, y - band.size.z), pixel(x, y));
 }
+`
+}`;
+}
+
+/**
+ * `note`: the least and most of the colors a thread was told, with 0 and
+ * 1; each workgroup's gathered, then kept in `noted` as integers in the
+ * floats' order (`ordered`).
+ */
+const NOTES = /* wgsl */ `
+@group(0) @binding(${NOTED}) var<storage, read_write> noted: array<atomic<i32>, 2>;
+var<private> noted_low: f32 = 0.0;
+var<private> noted_high: f32 = 1.0;
+var<workgroup> group_low: atomic<i32>;
+var<workgroup> group_high: atomic<i32>;
+fn note(c: vec3f) {
+  noted_low = min(noted_low, min(c.r, min(c.g, c.b)));
+  noted_high = max(noted_high, max(c.r, max(c.g, c.b)));
+}
+fn ordered(v: f32) -> i32 {
+  let bits = bitcast<i32>(v);
+  return select(bits, bits ^ 0x7fffffff, bits < 0);
+}
+// Every thread of the workgroup, once its notes are all told.
+fn gather_notes(index: u32) {
+  atomicMin(&group_low, ordered(noted_low));
+  atomicMax(&group_high, ordered(noted_high));
+  workgroupBarrier();
+  if (index == 0u) {
+    atomicMin(&noted[0], atomicLoad(&group_low));
+    atomicMax(&noted[1], atomicLoad(&group_high));
+  }
+}
 `;
+
+/** The usual `main`, every thread on to the workgroup's notes. */
+const NOTING_MAIN = /* wgsl */ `
+@compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
+fn main(
+  @builtin(global_invocation_id) id: vec3u,
+  @builtin(local_invocation_index) index: u32,
+) {
+  let x = i32(id.x);
+  let y = band.size.z + i32(id.y);
+  if (x < band.size.x && y < band.size.w) {
+    textureStore(written, vec2i(x, y - band.size.z), pixel(x, y));
+  }
+  gather_notes(index);
+}
+`;
+
+/** A float's bits as an integer in the floats' order (`ordered`), and back. */
+const ordered = (bits: number) => (bits < 0 ? bits ^ 0x7fffffff : bits);
+
+/** The least and most passes that `notes` were told (with 0 and 1), kept on the GPU: read once. */
+export type Noted = {
+  readonly buffer: GPUBuffer;
+  read(): Promise<[number, number]>;
+  close(): void;
+};
+
+/** A new `Noted`: 0 and 1 so far. */
+export function notedOn(device: GPUDevice): Noted {
+  const start = new Int32Array(new Float32Array([0, 1]).buffer).map(ordered);
+  const buffer = device.createBuffer({
+    size: 8,
+    usage: BUFFER.STORAGE | BUFFER.COPY_SRC | BUFFER.COPY_DST,
+  });
+  device.queue.writeBuffer(buffer, 0, start);
+  return {
+    buffer,
+    async read() {
+      const read = device.createBuffer({
+        size: 8,
+        usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
+      });
+      try {
+        const encoder = device.createCommandEncoder({ label: 'noted' });
+        encoder.copyBufferToBuffer(buffer, 0, read, 0, 8);
+        device.queue.submit([encoder.finish()]);
+        await read.mapAsync(MAP_READ);
+        const ints = new Int32Array(read.getMappedRange().slice(0)).map(
+          ordered,
+        );
+        const [least, most] = new Float32Array(ints.buffer);
+        return [least, most];
+      } finally {
+        read.destroy();
+      }
+    },
+    close: () => buffer.destroy(),
+  };
 }
 
 const pipelines = new WeakMap<GPUDevice, Map<string, GPUComputePipeline>>();
@@ -155,12 +272,16 @@ function dispatch(
   size: { width: number; height: number; from: number; to: number },
   values: number[],
   table?: GPUBuffer,
+  noted?: Noted,
 ) {
   if (bound.length !== kernel.inputs) {
     throw new Error(`${kernel.name} needs ${kernel.inputs} inputs.`);
   }
   if (kernel.table && !table)
     throw new Error(`${kernel.name} needs its table.`);
+  if (kernel.notes && !noted) {
+    throw new Error(`${kernel.name} needs its notes.`);
+  }
   const data = new ArrayBuffer(UNIFORM_BYTES);
   const ints = new Int32Array(data);
   ints.set([size.width, size.height, size.from, size.to]);
@@ -191,19 +312,26 @@ function dispatch(
           binding: FIRST_INPUT + k,
           resource: b.texture.createView(),
         })),
+        ...(kernel.notes && noted
+          ? [{ binding: NOTED, resource: { buffer: noted.buffer } }]
+          : []),
       ],
     }),
   );
+  const group = kernel.group ?? { width: WORKGROUP, height: WORKGROUP };
+  const first = group.aligned
+    ? Math.floor(size.from / group.height) * group.height
+    : size.from;
   compute.dispatchWorkgroups(
-    Math.ceil(size.width / WORKGROUP),
-    Math.ceil((size.to - size.from) / WORKGROUP),
+    Math.ceil(size.width / group.width),
+    Math.ceil((size.to - first) / group.height),
   );
   compute.end();
   device.queue.submit([encoder.finish()]);
   uniform.destroy();
 }
 
-/** A texture of one float a pixel, or a picture's (RGBA). */
+/** A texture of one float a pixel, or a picture's (RGBA), from the pool when it can. */
 function textureOf(
   device: GPUDevice,
   width: number,
@@ -211,18 +339,10 @@ function textureOf(
   channels: 1 | 4,
 ): GPUTexture {
   if (channels === 4) return newPicture(device, width, height).texture;
-  return device.createTexture({
-    size: [width, height],
-    format: 'r32float',
-    usage:
-      TEXTURE.TEXTURE_BINDING |
-      TEXTURE.STORAGE_BINDING |
-      TEXTURE.COPY_SRC |
-      TEXTURE.COPY_DST,
-  });
+  return newFloats(device, width, height);
 }
 
-/** Lets a texture made by `textureOf` go: a picture's back to the pool. */
+/** Lets a texture made by `textureOf` go, back to the pool. */
 function letGo(device: GPUDevice, texture: GPUTexture, channels: 1 | 4) {
   if (channels === 4) {
     closePicture(device, {
@@ -231,7 +351,7 @@ function letGo(device: GPUDevice, texture: GPUTexture, channels: 1 | 4) {
       height: texture.height,
     });
   } else {
-    texture.destroy();
+    closeFloats(device, texture);
   }
 }
 
@@ -264,130 +384,6 @@ export const gridOfPlane = (plane: Plane): Grid => ({
   owned: false,
 });
 
-/* ---------- the least and most ---------- */
-
-const RANGE_WIDTH = 256;
-const RANGE_ROWS = 64;
-
-const RANGE_SHADER = /* wgsl */ `
-@group(0) @binding(0) var picture: texture_2d<f32>;
-@group(0) @binding(1) var<storage, read_write> parts: array<vec2f>;
-var<workgroup> lows: array<f32, ${RANGE_WIDTH}>;
-var<workgroup> highs: array<f32, ${RANGE_WIDTH}>;
-@compute @workgroup_size(${RANGE_WIDTH})
-fn main(
-  @builtin(workgroup_id) group: vec3u,
-  @builtin(num_workgroups) groups: vec3u,
-  @builtin(local_invocation_index) i: u32,
-) {
-  let size = vec2i(textureDimensions(picture));
-  let x = i32(group.x * ${RANGE_WIDTH}u + i);
-  var low = 0.0;
-  var high = 1.0;
-  if (x < size.x) {
-    let first = i32(group.y) * ${RANGE_ROWS};
-    let last = min(size.y, first + ${RANGE_ROWS});
-    for (var y = first; y < last; y++) {
-      let c = textureLoad(picture, vec2i(x, y), 0);
-      low = min(low, min(c.r, min(c.g, c.b)));
-      high = max(high, max(c.r, max(c.g, c.b)));
-    }
-  }
-  lows[i] = low;
-  highs[i] = high;
-  workgroupBarrier();
-  for (var step = ${RANGE_WIDTH / 2}u; step > 0u; step = step / 2u) {
-    if (i < step) {
-      lows[i] = min(lows[i], lows[i + step]);
-      highs[i] = max(highs[i], highs[i + step]);
-    }
-    workgroupBarrier();
-  }
-  if (i == 0u) {
-    parts[group.y * groups.x + group.x] = vec2f(lows[0], highs[0]);
-  }
-}
-`;
-
-/** The least and most of a texture's red, green and blue (and of 0 and 1), worked out on the GPU. */
-async function rangeOnGpu(
-  device: GPUDevice,
-  texture: GPUTexture,
-): Promise<[number, number]> {
-  const across = Math.ceil(texture.width / RANGE_WIDTH);
-  const down = Math.ceil(texture.height / RANGE_ROWS);
-  const bytes = across * down * 8;
-  const parts = device.createBuffer({
-    size: bytes,
-    usage: BUFFER.STORAGE | BUFFER.COPY_SRC,
-  });
-  const read = device.createBuffer({
-    size: bytes,
-    usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
-  });
-  try {
-    const pipeline = pipelineOf(device, RANGE_SHADER, 'range');
-    const encoder = device.createCommandEncoder({ label: 'range' });
-    const compute = encoder.beginComputePass();
-    compute.setPipeline(pipeline);
-    compute.setBindGroup(
-      0,
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: texture.createView() },
-          { binding: 1, resource: { buffer: parts } },
-        ],
-      }),
-    );
-    compute.dispatchWorkgroups(across, down);
-    compute.end();
-    encoder.copyBufferToBuffer(parts, 0, read, 0, bytes);
-    device.queue.submit([encoder.finish()]);
-    await read.mapAsync(MAP_READ);
-    const values = new Float32Array(read.getMappedRange());
-    let least = 0;
-    let most = 1;
-    for (let i = 0; i < values.length; i += 2) {
-      least = Math.min(least, values[i]);
-      most = Math.max(most, values[i + 1]);
-    }
-    read.unmap();
-    return [least, most];
-  } finally {
-    parts.destroy();
-    read.destroy();
-  }
-}
-
-/** The least and most of a plane's first three channels (and of 0 and 1), a band at a time. */
-async function rangeOfPlane(
-  plane: Plane,
-  pool: SpillPool,
-): Promise<[number, number]> {
-  const { width, height, channels } = plane;
-  const rows = pool.bandRows(width * channels * 4);
-  let least = 0;
-  let most = 1;
-  for (let y = 0; y < height; y += rows) {
-    const lines = Math.min(rows, height - y);
-    const data = await plane.read({ x: 0, y, width, height: lines });
-    for (let i = 0; i < data.length; i++) {
-      if (i % channels > 2) continue;
-      const v = data[i];
-      if (v < least) least = v;
-      if (v > most) most = v;
-    }
-    pool.done(data);
-  }
-  return [least, most];
-}
-
-const widest = (ranges: [number, number][]): [number, number] => [
-  Math.min(0, ...ranges.map(([least]) => least)),
-  Math.max(1, ...ranges.map(([, most]) => most)),
-];
-
 /* ---------- the whole picture on the GPU ---------- */
 
 /** Passes over whole pictures on the GPU. */
@@ -408,7 +404,7 @@ export function rowsInMemory(device: GPUDevice): Rows {
       }
       grid.texture = null;
     },
-    async run(kernel, inputs, output, values = [], table) {
+    async run(kernel, inputs, output, values = [], table, noted) {
       const bound = inputs.map(({ grid }) => {
         if (!grid.texture) throw new Error(`${kernel.name}: a grid let go.`);
         return {
@@ -440,19 +436,12 @@ export function rowsInMemory(device: GPUDevice): Rows {
         },
         values,
         table,
+        noted,
       );
       if (over) {
         if (output.texture) letGo(device, output.texture, output.channels);
         output.texture = target;
       }
-    },
-    async range(grids) {
-      const ranges: [number, number][] = [];
-      for (const grid of grids) {
-        if (!grid.texture) throw new Error('range: a grid let go.');
-        ranges.push(await rangeOnGpu(device, grid.texture));
-      }
-      return widest(ranges);
     },
   };
 }
@@ -544,7 +533,7 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
       if (grid.owned) grid.plane?.close();
       grid.plane = null;
     },
-    async run(kernel, inputs, output, values = [], table) {
+    async run(kernel, inputs, output, values = [], table, noted) {
       const { width, height } = output;
       // Each output row's bytes and the input rows it reads, on the
       // CPU and the GPU at once.
@@ -553,8 +542,27 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
         if (grid.plane) perRow += bytesOf(grid, grid.height / height);
       }
       const side = device.limits.maxTextureDimension2D;
-      const rows = Math.max(1, Math.min(side, Math.floor(room / (2 * perRow))));
-      for (let from = 0; from < height; from += rows) {
+      const most = Math.max(1, Math.min(side, Math.floor(room / (2 * perRow))));
+      /** A band's bytes: its rows, and the rows of the inputs it reads. */
+      const bandBytes = (from: number, to: number) => {
+        let bytes = bytesOf(output, to - from);
+        for (const { grid, reads } of inputs) {
+          if (!grid.plane) continue;
+          const [top, bottom] = reads(from, to);
+          bytes += bytesOf(grid, bottom - top + 1);
+        }
+        return bytes;
+      };
+      for (let from = 0, rows = most; from < height; from += rows) {
+        // Fewer rows where what a band reads round them is more (a box
+        // reaching far), down to one.
+        rows = most;
+        while (
+          rows > 1 &&
+          2 * bandBytes(from, Math.min(height, from + rows)) > room
+        ) {
+          rows = Math.ceil(rows / 2);
+        }
         const to = Math.min(height, from + rows);
         const made: { texture: GPUTexture; bytes: number }[] = [];
         try {
@@ -619,6 +627,7 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
             { width, height, from, to },
             values,
             table,
+            noted,
           );
           if (output.texture) {
             const encoder = device.createCommandEncoder({ label: 'band in' });
@@ -655,14 +664,6 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
           }
         }
       }
-    },
-    async range(grids) {
-      const ranges: [number, number][] = [];
-      for (const grid of grids) {
-        if (grid.texture) ranges.push(await rangeOnGpu(device, grid.texture));
-        else if (grid.plane) ranges.push(await rangeOfPlane(grid.plane, pool));
-      }
-      return widest(ranges);
     },
   };
 }

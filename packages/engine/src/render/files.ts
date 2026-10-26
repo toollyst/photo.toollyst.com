@@ -43,7 +43,7 @@ import type { PixelBytes, WorkerMessage } from './protocol';
  * inflates. The bytes are the single-thread writer's (`writeFloatTiff`).
  * The other Deflate on files of any size goes to them too: the person's
  * TIFFs and ZIPs the window opens, the PNGs and PDFs this worker writes.
- * So do the stack's alignments, a photo a worker at once (`alignOnFiles`).
+ * So do the stack's alignments, a photo a worker at once (`alignerOnFiles`).
  */
 
 let post: ((message: WorkerMessage) => void) | null = null;
@@ -184,40 +184,39 @@ async function nextPort(): Promise<MessagePort> {
 let aligning = 0;
 
 /**
- * The warps that line each of `movings` up with `reference` (gray, `width`
- * × `height`), null where nothing moved: `stack/align.ts`'s `aligner`,
- * a photo a file worker, as many at once as there are workers (each works
- * the reference out once). Where there are no workers to ask (a test's
- * thread), here, one after another; the warps are the same.
+ * Lines photos up with `reference` (gray, `width` × `height`): the warp
+ * for each moving photo given (gray, its size), null where nothing moved:
+ * `stack/align.ts`'s `aligner`, a photo a file worker, each sent as it is
+ * given, as many at once as there are workers (each works the reference
+ * out once). Where there are no workers to ask (a test's thread), here,
+ * one after another; the warps are the same.
  */
-export async function alignOnFiles(
+export function alignerOnFiles(
   reference: Float32Array,
-  movings: Float32Array[],
   width: number,
   height: number,
-): Promise<(Warp | null)[]> {
+): (moving: Float32Array) => Promise<Warp | null> {
   if (!post) {
-    const align = aligner(reference, width, height);
-    return movings.map((moving) => {
+    let align: ((moving: Float32Array) => Warp) | null = null;
+    return async (moving) => {
+      align ??= aligner(reference, width, height);
       const warp = align(moving);
       return warp === IDENTITY ? null : warp;
-    });
+    };
   }
   const key = ++aligning;
-  return Promise.all(
-    movings.map(async (moving) => {
-      const port = await nextPort();
-      return files.ask<Warp | null>(port, (id) => ({
-        id,
-        type: 'align',
-        key,
-        reference,
-        moving,
-        width,
-        height,
-      }));
-    }),
-  );
+  return async (moving) => {
+    const port = await nextPort();
+    return files.ask<Warp | null>(port, (id) => ({
+      id,
+      type: 'align',
+      key,
+      reference,
+      moving,
+      width,
+      height,
+    }));
+  };
 }
 
 /**

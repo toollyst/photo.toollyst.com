@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { alignOnFiles } from '../../src/render/files';
+import { alignerOnFiles } from '../../src/render/files';
 import { aligner, IDENTITY } from '../../src/stack/align';
 import { fileThreads } from './file-threads';
 
 /*
  * The stack's photos lined up on the file workers (here Node threads,
- * `file-threads.ts`), a photo a worker, all at once: the warps this thread
- * finds (`aligner`), each, in the photos' order; null where nothing moved.
+ * `file-threads.ts`), a photo a worker, each as it is given: the warps
+ * this thread finds (`aligner`), each its own; null where nothing moved.
  */
 
 const threads = fileThreads(3);
@@ -47,13 +47,19 @@ describe('Lining photos up on the file workers', () => {
       const warp = here(moving);
       return warp === IDENTITY ? null : warp;
     });
-    const found = await alignOnFiles(reference, movings, W, H);
+    const lineUp = alignerOnFiles(reference, W, H);
+    const found = await Promise.all(movings.map((moving) => lineUp(moving)));
     expect(found).toEqual(want);
     expect(found.filter(Boolean).length).toBeGreaterThan(4);
     // Another reference after it: worked out again, not the last one's.
     const other = scene(5, 3);
     const again = aligner(other, W, H);
-    expect(await alignOnFiles(other, movings.slice(0, 3), W, H)).toEqual(
+    const lineUpAgain = alignerOnFiles(other, W, H);
+    expect(
+      await Promise.all(
+        movings.slice(0, 3).map((moving) => lineUpAgain(moving)),
+      ),
+    ).toEqual(
       movings.slice(0, 3).map((moving) => {
         const warp = again(moving);
         return warp === IDENTITY ? null : warp;

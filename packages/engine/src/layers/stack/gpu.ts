@@ -1,4 +1,4 @@
-import { alignOnFiles } from '../../render/files';
+import { alignerOnFiles } from '../../render/files';
 import {
   type Grid,
   gridOfPicture,
@@ -84,16 +84,26 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
   const sw = Math.max(8, Math.round(width * small));
   const sh = Math.max(8, Math.round(height * small));
   // The warps that line the others up with this photo, found on small
-  // copies (none: as it is), every photo at once on the file workers
-  // while the GPU sizes the photos; found on copies of the same size, so
-  // each scales up whole.
-  const warps: Promise<(Warp | null)[]> = props.align
-    ? Promise.all([input, ...others].map((p) => grayAt(device, p, sw, sh)))
-        .then(([reference, ...grays]) => alignOnFiles(reference, grays, sw, sh))
-        .then((found) => found.map((warp) => warp && scaled(warp, width / sw)))
-    : Promise.resolve(others.map(() => null));
-  // Waited on below; a failure is told there, never unheard.
-  warps.catch(() => {});
+  // copies (none: as it is), each photo on a file worker as soon as its
+  // copy is read off the GPU, while the GPU sizes the photos and merges
+  // those already lined up; found on copies of the same size, so each
+  // scales up whole.
+  let warps: Promise<Warp | null>[] = others.map(async () => null);
+  if (props.align) {
+    const lineUp = grayAt(device, input, sw, sh).then((reference) =>
+      alignerOnFiles(reference, sw, sh),
+    );
+    warps = others.map(async (other) => {
+      const [align, moving] = await Promise.all([
+        lineUp,
+        grayAt(device, other, sw, sh),
+      ]);
+      const warp = await align(moving);
+      return warp && scaled(warp, width / sw);
+    });
+  }
+  // Waited on in the merge; a failure is told there, never unheard.
+  for (const warp of warps) warp.catch(() => {});
   const output = newPicture(device, width, height);
   try {
     if (spill) {
@@ -114,11 +124,8 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
               );
               planes.push(image);
             }
-            shots.push({ image, warp: null });
+            shots.push({ image, warp: warps[shots.length - 1] });
           }
-          (await warps).forEach((warp, i) => {
-            shots[i + 1].warp = warp;
-          });
           await mergeOn(rows, shots, mode, gridOfPicture(output));
         } finally {
           for (const { plane } of planes) plane?.close();
@@ -132,11 +139,11 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
       for (const other of others) {
         const image = sizedPicture(device, other, width, height);
         if (image !== other) sized.push(image);
-        shots.push({ image: gridOfPicture(image), warp: null });
+        shots.push({
+          image: gridOfPicture(image),
+          warp: warps[shots.length - 1],
+        });
       }
-      (await warps).forEach((warp, i) => {
-        shots[i + 1].warp = warp;
-      });
       await mergeOn(rowsInMemory(device), shots, mode, gridOfPicture(output));
     } finally {
       for (const picture of sized) closePicture(device, picture);
