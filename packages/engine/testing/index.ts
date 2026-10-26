@@ -260,6 +260,12 @@ export function printerProfileFile(
   });
 }
 
+/**
+ * Every layer's description, from its spec (shared with the worker, no
+ * runtime): what a page carrying the engine's layers would say (the site's
+ * bundle check).
+ */
+export { layerSpecs } from '../src/layers';
 export { bodyAt } from './bodies';
 export { type HeifTestFile, heifTestFile } from './heif';
 export { EN_US_EXCEPTIONS, EN_US_PATTERNS } from './hyphenation';
