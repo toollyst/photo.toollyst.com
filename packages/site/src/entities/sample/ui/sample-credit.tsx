@@ -28,7 +28,11 @@ const whoOf = (line: CreditLine, t: Translate) => {
         {line.urls.map((url, at) => (
           <Fragment key={url}>
             {at > 0 ? ', ' : null}
-            {link(url, String(at + 1), t('Photo {n}', { n: at + 1 }))}
+            {link(
+              url,
+              String(at + 1),
+              t('Photo {n} by {by}', { n: at + 1, by: line.by }),
+            )}
           </Fragment>
         ))}
         )

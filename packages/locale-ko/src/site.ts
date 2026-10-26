@@ -901,7 +901,7 @@ export const site: Messages = {
   'Pexels License': 'Pexels 라이선스',
   'No known restrictions on publication': '알려진 게시 제한 없음',
   '{from}, {by}': '{from} {by}',
-  'Photo {n}': '사진 {n}',
+  'Photo {n} by {by}': '{by}의 사진 {n}',
   'three shots stitched and corrected, shared under the same license':
     '세 장을 이어 붙이고 보정함, 같은 라이선스로 공유',
 };

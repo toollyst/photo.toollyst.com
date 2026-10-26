@@ -408,7 +408,9 @@ test('a sample’s page says whose photo it works on, where from and under what 
   await expect(shared).toHaveText(
     'Photo credits: Artem Topchiy (1, 2, 3) on Wikimedia Commons (CC BY-SA 3.0, three shots stitched and corrected, shared under the same license)',
   );
-  await expect(shared.getByRole('link', { name: 'Photo 2' })).toHaveAttribute(
+  await expect(
+    shared.getByRole('link', { name: 'Photo 2 by Artem Topchiy' }),
+  ).toHaveAttribute(
     'href',
     /^https:\/\/commons\.wikimedia\.org\/wiki\/File:2012-07-11_.+_2\)\.jpg$/,
   );

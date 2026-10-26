@@ -74,6 +74,28 @@ export const restsOn = (page: Page, at: number) =>
       ),
   );
 
+/**
+ * Once the page's script has taken over (it has measured the room after
+ * the last card): before that, Play is a plain jump to #steps.
+ */
+async function hydrated(page: Page) {
+  await expect
+    .poll(() =>
+      page
+        .locator('#steps [data-end-room]')
+        .evaluate((room) => (room as HTMLElement).offsetHeight),
+    )
+    .toBeGreaterThan(0);
+}
+
+/** What a reader last heard of the steps. */
+const saidOf = (page: Page) =>
+  stepsOf(page).locator('p[aria-live]').textContent();
+
+/** "Step 5 of 12: …", in either language. */
+const said = (n: number) =>
+  new RegExp(`^(Step ${n} of 12|12단계 중 ${n}단계): `);
+
 /** Whether the window has not scrolled for a quarter of a second. */
 const stillFor = (page: Page) =>
   page.evaluate(
@@ -131,6 +153,7 @@ export function scrollLedSteps() {
 
     test(`${path}: the scroll leads the steps`, async ({ page }) => {
       await page.goto(path);
+      await hydrated(page);
       // Before the cards, the finished picture.
       await expect(tagOf(page)).toHaveText(tag(12));
       for (const at of [3, 7, 0]) {
@@ -159,6 +182,7 @@ export function scrollLedSteps() {
       page,
     }) => {
       await page.goto(path);
+      await hydrated(page);
       await scrollToLine(page, 2);
       await expect.poll(() => currentOf(page)).toBe(2);
       const steps = await recordSteps(page);
@@ -186,6 +210,7 @@ export function scrollLedSteps() {
       page,
     }) => {
       await page.goto(path);
+      await hydrated(page);
       await scrollToLine(page, 4);
       await expect.poll(() => restsOn(page, 4)).toBe(true);
       const before = await placesOf(page);
@@ -200,6 +225,7 @@ export function scrollLedSteps() {
       page,
     }) => {
       await page.goto(path);
+      await hydrated(page);
       await scrollToLine(page, 2);
       await expect.poll(() => currentOf(page)).toBe(2);
       const steps = await recordSteps(page);
@@ -213,6 +239,7 @@ export function scrollLedSteps() {
       page,
     }) => {
       await page.goto(path);
+      await hydrated(page);
       await page
         .getByRole('link', { name: /^(Play the|\d+단계 재생)/ })
         .click();
@@ -223,6 +250,8 @@ export function scrollLedSteps() {
           .toBe(true);
         await expect(tagOf(page)).toHaveText(tag(at + 1));
       }
+      // As it plays, a reader has heard only its first step.
+      expect(await saidOf(page)).toMatch(said(1));
       // A person's own scroll takes over: Play goes no further.
       const middle = page.viewportSize();
       await page.mouse.move(
@@ -234,6 +263,8 @@ export function scrollLedSteps() {
       await expect.poll(() => stillFor(page)).toBe(true);
       await scrollToLine(page, 4);
       await expect.poll(() => currentOf(page)).toBe(4);
+      // Where it rests, said.
+      await expect.poll(() => saidOf(page)).toMatch(said(5));
       await page.waitForTimeout(3500);
       expect(await currentOf(page)).toBe(4);
     });
@@ -242,6 +273,7 @@ export function scrollLedSteps() {
       page,
     }) => {
       await page.goto(path);
+      await hydrated(page);
       // Across the line to its end, as every other card goes.
       await endToLine(page, 11);
       await expect.poll(() => restsOn(page, 11)).toBe(true);
@@ -249,14 +281,17 @@ export function scrollLedSteps() {
       await expect(tagOf(page)).toHaveText(tag(12));
       await expect(tagOf(page)).toBeInViewport();
       // The band is still where it sticks.
-      expect(
-        await page.evaluate(() => {
-          const band = document.querySelector<HTMLElement>('#steps div.sticky');
-          if (!band) return false;
-          const top = parseFloat(getComputedStyle(band).top);
-          return Math.abs(band.getBoundingClientRect().top - top) < 1;
-        }),
-      ).toBe(true);
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const band =
+              document.querySelector<HTMLElement>('#steps div.sticky');
+            if (!band) return false;
+            const top = parseFloat(getComputedStyle(band).top);
+            return Math.abs(band.getBoundingClientRect().top - top) < 1;
+          }),
+        )
+        .toBe(true);
       // Room, not more to read: a window's scroll on, the next samples.
       await page.evaluate(() =>
         window.scrollBy({ top: innerHeight, behavior: 'instant' }),
@@ -273,6 +308,7 @@ export function scrollLedSteps() {
         page,
       }) => {
         await page.goto(path);
+        await hydrated(page);
         await scrollToLine(page, 2);
         await expect.poll(() => currentOf(page)).toBe(2);
         const steps = await recordSteps(page);

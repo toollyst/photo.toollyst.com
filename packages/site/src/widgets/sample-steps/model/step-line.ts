@@ -16,9 +16,9 @@ const PERSON = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
  * band leaves (on a tablet and a phone the band is over the cards; from a
  * computer's width it is beside them, and the line is the window's middle).
  */
-export const lineOf = (band: HTMLElement | null) => {
+export const lineOf = (band: HTMLElement | null, height = innerHeight) => {
   const over = band && !matchMedia(BESIDE).matches ? band.offsetHeight : 0;
-  return over + (innerHeight - over) / 2;
+  return over + (height - over) / 2;
 };
 
 /** The cards of a list: each of its children is a step's card. */
@@ -111,7 +111,8 @@ export function useStepLine({
       const to = going.current;
       if (to && Math.abs(scrollY - to.top) > 2 && !to.person) return;
       if (to) arrive();
-      rest();
+      // At rest once the line has said where (its report comes a frame on).
+      requestAnimationFrame(() => requestAnimationFrame(rest));
     };
     // Without the scroll's end (an older Safari), a scroll gone still.
     const scrolled = () => {

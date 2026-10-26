@@ -54,7 +54,9 @@ export const creditsOf = (sample: Sample): readonly CreditLine[] => {
 
 /**
  * Whether a sample's pictures must be shared under its photos' license
- * (CC BY-SA): they then go out only where the credit goes with them.
+ * (CC BY-SA). A picture shared on its own (the page's OG image) would leave
+ * the credit behind, so such a page shares the site's; its thumbnails on
+ * the site lead to the page that credits it.
  */
 export const sharesAlike = (sample: Sample): boolean =>
   sample.credit !== 'no photo' &&

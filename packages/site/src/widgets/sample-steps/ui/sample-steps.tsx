@@ -54,7 +54,7 @@ const round = (end: boolean) =>
  * name beside it on a tablet, every step's words in one place so the band
  * keeps its height. Every step's words are in the page's HTML; a reader
  * hears the step when they move to it, and when a scroll comes to rest on
- * another.
+ * another, but not each step Play goes by: its first, and where it stops.
  */
 export function SampleSteps({ sample }: { sample: Sample }) {
   const t = useT();
@@ -68,6 +68,9 @@ export function SampleSteps({ sample }: { sample: Sample }) {
   // Said to a reader: the step they moved to, or a scroll rested on.
   const [said, setSaid] = useState('');
   const saidAt = useRef(-1);
+  // How many times a scroll has come to rest: the step there is said once
+  // the steps have taken it in.
+  const [rested, setRested] = useState(0);
   const stack = usePictureStack({
     first: last,
     want: at,
@@ -107,10 +110,15 @@ export function SampleSteps({ sample }: { sample: Sample }) {
       if (to !== at) reach(to);
     },
     onPerson: () => setPlaying(false),
-    onRest: () => {
-      if (moved) say(at);
-    },
+    onRest: () => setRested((n) => n + 1),
   });
+  // While the steps play by themselves, nothing is said until they stop.
+  const sayRested = useEffectEvent(() => {
+    if (moved && !playing) say(at);
+  });
+  useEffect(() => {
+    if (rested) sayRested();
+  }, [rested]);
   /** Goes to step `to` and scrolls its card to the line (`said`: aloud). */
   const go = (to: number, said = true) => {
     reach(to);
@@ -140,10 +148,14 @@ export function SampleSteps({ sample }: { sample: Sample }) {
   }, []);
 
   const playOn = useEffectEvent(() => go(at + 1, false));
+  const playedOut = useEffectEvent(() => {
+    setPlaying(false);
+    say(last);
+  });
   useEffect(() => {
     if (!playing || shown !== at) return;
     if (at >= last) {
-      setPlaying(false);
+      playedOut();
       return;
     }
     const timer = setTimeout(playOn, STEP_MS);
