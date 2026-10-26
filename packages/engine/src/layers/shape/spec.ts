@@ -1,3 +1,4 @@
+import { MAX_OUTLINE_WIDTH } from '../../core/geometry';
 import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
@@ -56,8 +57,11 @@ export const shape = defineLayer({
       label: 'Points',
       hint: 'Sides of a polygon, or points of a star.',
       default: 5,
+      // Illustrator's polygons take 3–1000 sides, its stars 3–1000 points
+      // (RT-180; was 100).
       min: 3,
-      max: 100,
+      max: 1000,
+      sliderMax: 100,
       step: 1,
       slider: true,
       visible: pointed,
@@ -120,7 +124,8 @@ export const shape = defineLayer({
       hint: 'Width of the outline, as a share of the photo’s shorter side.',
       default: 0,
       min: 0,
-      max: 10,
+      max: MAX_OUTLINE_WIDTH,
+      sliderMax: 10,
       step: 0.1,
       unit: '%',
       slider: true,

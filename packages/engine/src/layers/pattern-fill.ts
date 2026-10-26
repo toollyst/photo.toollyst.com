@@ -112,8 +112,10 @@ export function patternFillProps(
       label: 'Pattern size',
       hint: 'How wide one repeat is, as % of the picture’s shorter side.',
       default: 5,
-      min: 0.5,
+      // A tile of a few pixels on a 16384 px side (RT-180; was 0.5%).
+      min: 0.01,
       max: 100,
+      sliderMin: 0.5,
       step: 0.1,
       unit: '%',
       slider: true,

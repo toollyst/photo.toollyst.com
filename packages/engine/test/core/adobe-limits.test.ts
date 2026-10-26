@@ -1,0 +1,253 @@
+import { describe, expect, it } from 'vitest';
+
+import { getLayerSpec, normalizeValue } from '../../src';
+import { layerSpecs } from '../../src/layers';
+import { layerSchema } from '../../src/layers/define';
+
+/*
+ * Photoshop, Illustrator and Lightroom are the floor (AGENTS.md, RT-180):
+ * every length that is a share of a side (`of`) holds their range in
+ * pixels, their least on the largest canvas (16384 px a side) and their
+ * most on a 1080 px one. Illustrator's points are pixels at 72 ppi.
+ * Sources: the dialogs as Adobe's user guides give them, Photoshop's
+ * filter reference (helpx.adobe.com/photoshop/using/filter-effects-
+ * reference.html), layer effects (…/photoshop/using/layer-effects-
+ * styles.html), Select and Mask (…/photoshop/using/select-mask.html),
+ * Illustrator's Stroke panel and 3D effects (helpx.adobe.com/illustrator/
+ * using/…), and the dialogs themselves where a guide gives no number.
+ */
+const LARGEST_SIDE = 16384;
+const SMALLEST_SIDE = 1080;
+
+type Limit = { min: number; max: number; source: string };
+
+/** Their range in pixels, by `kind.prop`, or by prop for one many layers take. */
+const ADOBE_PX: Record<string, Limit> = {
+  'blur.radius': {
+    min: 0.1,
+    max: 2000,
+    source: 'Photoshop Gaussian Blur 0.1–1000 px, Box Blur 1–2000 px',
+  },
+  'blur.distance': {
+    min: 1,
+    max: 2000,
+    source: 'Photoshop Motion Blur Distance 1–2000 px',
+  },
+  'pixelate.size': {
+    min: 2,
+    max: 300,
+    source: 'Photoshop Mosaic 2–200 px, Crystallize and Pointillize 3–300 px',
+  },
+  'halftone.size': {
+    min: 4,
+    max: 127,
+    source: 'Photoshop Color Halftone Max. Radius 4–127 px',
+  },
+  'hdr-toning.radius': {
+    min: 1,
+    max: 500,
+    source: 'Photoshop HDR Toning Edge Glow Radius 1–500 px',
+  },
+  'tone.radius': {
+    min: 0,
+    max: 2500,
+    source: 'Photoshop Shadows/Highlights Radius 0–2500 px',
+  },
+  'distort.height': {
+    min: 1,
+    max: 999,
+    source: 'Photoshop Wave Amplitude 1–999 px',
+  },
+  'cutout.blur': {
+    min: 0.1,
+    max: 1000,
+    source: 'its background blurred as Photoshop Gaussian Blur, 0.1–1000 px',
+  },
+  'cutout.refine': {
+    min: 0,
+    max: 250,
+    source: 'Photoshop Select and Mask Radius 0–250 px',
+  },
+  'light-wrap.width': {
+    min: 0,
+    max: 250,
+    source: 'made in Photoshop with an Inner Glow, Size 0–250 px',
+  },
+  'light-wrap.softness': {
+    min: 0.1,
+    max: 1000,
+    source: 'made in Photoshop with a Gaussian Blur, 0.1–1000 px',
+  },
+  'border.size': {
+    min: 0,
+    max: 300_000,
+    source: 'Photoshop Canvas Size, to 300,000 px a side',
+  },
+  'dimension.lineWidth': {
+    min: 0.001,
+    max: 1000,
+    source: 'Illustrator stroke Weight 0.001–1000 pt',
+  },
+  'live-paint.edgeWidth': {
+    min: 0,
+    max: 1000,
+    source: 'Illustrator stroke Weight 0–1000 pt',
+  },
+  strokeWidth: {
+    min: 0,
+    max: 1000,
+    source: 'Illustrator stroke Weight 0–1000 pt',
+  },
+  threeDDepth: {
+    min: 0,
+    max: 2000,
+    source: 'Illustrator 3D and Materials Extrude Depth 0–2000 pt',
+  },
+  threeDOffset: {
+    min: 0,
+    max: 1000,
+    source: 'Illustrator 3D Revolve Offset 0–1000 pt',
+  },
+  maskFeather: {
+    min: 0,
+    max: 1000,
+    source: 'Photoshop mask Properties Feather 0–1000 px',
+  },
+  styleShadowDistance: {
+    min: 0,
+    max: 30_000,
+    source: 'Photoshop Drop Shadow Distance 0–30,000 px',
+  },
+  styleInnerShadowDistance: {
+    min: 0,
+    max: 30_000,
+    source: 'Photoshop Inner Shadow Distance 0–30,000 px',
+  },
+  styleShadowSize: { min: 0, max: 250, source: 'Drop Shadow Size 0–250 px' },
+  styleGlowSize: { min: 0, max: 250, source: 'Outer Glow Size 0–250 px' },
+  styleInnerShadowSize: {
+    min: 0,
+    max: 250,
+    source: 'Inner Shadow Size 0–250 px',
+  },
+  styleInnerGlowSize: { min: 0, max: 250, source: 'Inner Glow Size 0–250 px' },
+  styleStrokeWidth: { min: 1, max: 250, source: 'Stroke Size 1–250 px' },
+  styleSatinDistance: { min: 1, max: 250, source: 'Satin Distance 1–250 px' },
+  styleSatinSize: { min: 0, max: 250, source: 'Satin Size 0–250 px' },
+  styleBevelSize: {
+    min: 0,
+    max: 250,
+    source: 'Bevel & Emboss Size 0–250 px',
+  },
+  styleBevelSoften: {
+    min: 0,
+    max: 16,
+    source: 'Bevel & Emboss Soften 0–16 px',
+  },
+};
+
+/** Shares of a side with no Photoshop, Illustrator or Lightroom number to hold, and why. */
+const NO_COUNTERPART: Record<string, string> = {
+  'blur.focus':
+    'Blur Gallery’s tilt-shift lines and iris are dragged on the canvas; to 10× the shorter side',
+  'blur.fade': 'as blur.focus',
+  'patch.byX':
+    'the Patch tool is dragged on the canvas; to 10× the shorter side',
+  'patch.byY': 'as patch.byX',
+  'dimension.offset':
+    'Illustrator’s Dimension tool places the line by dragging',
+  'dimension.endSize':
+    'Illustrator scales arrowheads by % of the stroke, not in pixels',
+  'dimension.fontSize':
+    'type is sized in points at any resolution: no end either way (RT-139)',
+  'text.size': 'as dimension.fontSize',
+  'text.margin': 'a place on the picture: past 50% it leaves it',
+  'border.radius': '50% of the shorter side is already a circle or a pill',
+  'clouds.size': 'Photoshop’s Clouds has no size',
+  'glitch.split': 'Photoshop has no glitch filter',
+  'cast-shadow.softness':
+    'Photoshop has no cast shadow; this one’s softness grows along it',
+  fillPatternSize:
+    'Photoshop and Illustrator scale a pattern by % of its own tile, not in pixels',
+  dash1:
+    'Illustrator’s dashes and gaps are point lengths with no documented most; as long as the widest outline here',
+  gap1: 'as dash1',
+  dash2: 'as dash1',
+  gap2: 'as dash1',
+  dash3: 'as dash1',
+  gap3: 'as dash1',
+  threeDBevelWidth: 'Illustrator’s bevel width is a % of the object',
+  threeDBevelHeight: 'Illustrator’s bevel height is a % of the object',
+  textWrapOffset: 'Illustrator’s Text Wrap Offset has no documented most',
+  'live-paint.gap':
+    'Illustrator’s Gap Detection sizes have no documented range',
+};
+
+const lengths = Object.values(layerSpecs).flatMap((spec) =>
+  Object.entries(layerSchema(spec)).flatMap(([key, each]) =>
+    each.type === 'number' && each.of
+      ? [{ id: `${spec.kind}.${key}`, key, spec: each }]
+      : [],
+  ),
+);
+
+describe('lengths against Photoshop’s and Illustrator’s pixels (RT-180)', () => {
+  it('finds the lengths', () => {
+    expect(lengths.length).toBeGreaterThan(40);
+  });
+
+  it('has each in the table, or says why it has no counterpart', () => {
+    const missing = lengths
+      .filter(
+        ({ id, key }) =>
+          !(ADOBE_PX[id] ?? ADOBE_PX[key]) &&
+          !(NO_COUNTERPART[id] ?? NO_COUNTERPART[key]),
+      )
+      .map(({ id }) => id);
+    expect(missing).toEqual([]);
+  });
+
+  it('takes their least on the largest canvas and their most on a 1080 px one', () => {
+    const short = lengths.flatMap(({ id, key, spec }) => {
+      const limit = ADOBE_PX[id] ?? ADOBE_PX[key];
+      if (!limit) return [];
+      const least = (spec.min / 100) * LARGEST_SIDE;
+      const most = (spec.max / 100) * SMALLEST_SIDE;
+      return least <= limit.min && most >= limit.max
+        ? []
+        : [`${id}: ${least}–${most} px, short of ${limit.source}`];
+    });
+    expect(short).toEqual([]);
+  });
+
+  it('keeps a typed value past the slider, the slider where it was', () => {
+    const radius = getLayerSpec('blur')?.props.radius;
+    if (radius?.type !== 'number') throw new Error('no blur radius');
+    expect(normalizeValue(radius, 150)).toBe(150);
+    expect(normalizeValue(radius, 0.0005)).toBe(0.0005);
+    expect([radius.sliderMin, radius.sliderMax]).toEqual([0.1, 10]);
+  });
+});
+
+describe('pixels and counts against Photoshop and Illustrator (RT-180)', () => {
+  const range = (kind: string, key: string) => {
+    const spec = getLayerSpec(kind)?.props[key];
+    if (spec?.type !== 'number') throw new Error(`no ${kind}.${key}`);
+    return [spec.min, spec.max];
+  };
+
+  it('holds their ranges', () => {
+    // Illustrator's Polygon sides and Star points: 3–1000.
+    expect(range('shape', 'points')).toEqual([3, 1000]);
+    // Photoshop's Spin Blur turns to 360°.
+    expect(range('blur', 'spin')[1]).toBeGreaterThanOrEqual(360);
+    // Photoshop's Unsharp Mask: Radius 0.1–1000 px, Amount to 500%,
+    // Threshold 0–255 levels.
+    expect(range('sharpen', 'radius')).toEqual([0.1, 1000]);
+    expect(range('sharpen', 'amount')[1]).toBeGreaterThanOrEqual(500);
+    expect(range('sharpen', 'threshold')[1]).toBeGreaterThanOrEqual(255);
+    // Photoshop's High Pass: 0.1–1000 px; Emboss Height 1–100 px.
+    expect(range('high-pass', 'radius')).toEqual([0.1, 1000]);
+    expect(range('stylize', 'height')[1]).toBeGreaterThanOrEqual(100);
+  });
+});

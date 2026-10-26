@@ -1,4 +1,5 @@
 import { DIMENSION_ENDS, DIMENSION_KINDS } from '../../core/dimension';
+import { MAX_OUTLINE_WIDTH } from '../../core/geometry';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { TEXT_FONTS } from '../text/spec';
@@ -138,8 +139,11 @@ export const dimension = defineLayer({
       label: 'Line weight',
       hint: 'A share of the shorter side.',
       default: 0.3,
-      min: 0.05,
-      max: 5,
+      // Illustrator's stroke weight is 0.001–1000 pt (RT-180; was 0.05–5%).
+      min: 0.000005,
+      max: MAX_OUTLINE_WIDTH,
+      sliderMin: 0.05,
+      sliderMax: 5,
       step: 0.05,
       unit: '%',
       slider: true,
@@ -157,8 +161,11 @@ export const dimension = defineLayer({
       label: 'End size',
       hint: 'A share of the shorter side.',
       default: 2,
-      min: 0.2,
-      max: 10,
+      // Arrowheads fine enough for a 16384 px drawing (RT-180; was 0.2–10%).
+      min: 0.005,
+      max: 100,
+      sliderMin: 0.2,
+      sliderMax: 10,
       step: 0.1,
       unit: '%',
       slider: true,

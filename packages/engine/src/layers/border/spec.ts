@@ -1,4 +1,4 @@
-import { parseAspect } from '../../core/geometry';
+import { MAX_CANVAS, parseAspect } from '../../core/geometry';
 import type { Size } from '../../core/types';
 import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';
@@ -19,13 +19,16 @@ export const border = defineLayer({
         { value: 'aspect', label: 'Pad to a ratio' },
       ],
     }),
+    // Photoshop's Canvas Size adds up to 300,000 px a side: no most here
+    // but the largest canvas (`borderLayout`; RT-180, was 50%).
     size: prop.number({
       of: 'short',
       label: 'Width',
       hint: 'A share of the shorter side of the image.',
       default: 5,
       min: 0,
-      max: 50,
+      max: Number.POSITIVE_INFINITY,
+      sliderMax: 50,
       step: 0.5,
       unit: '%',
       slider: true,
@@ -41,7 +44,8 @@ export const border = defineLayer({
       hint: 'More space below the photo, like a Polaroid.',
       default: 0,
       min: 0,
-      max: 60,
+      max: Number.POSITIVE_INFINITY,
+      sliderMax: 60,
       step: 0.5,
       unit: '%',
       slider: true,
@@ -65,7 +69,8 @@ export const border = defineLayer({
 /**
  * Where a border puts a `input` picture: the new canvas's size, the
  * picture's top left in it (whole pixels) and its corners' radius
- * (pixels). Null when it changes nothing.
+ * (pixels). Null when it changes nothing. The canvas grows to the largest
+ * there is (`MAX_CANVAS`) and no further, its border kept even.
  */
 export function borderLayout(
   input: Size,
@@ -78,16 +83,26 @@ export function borderLayout(
   radius: number;
 } | null {
   const short = Math.min(input.width, input.height);
-  const pad = Math.round((short * props.size) / 100);
+  const long = Math.max(input.width, input.height);
+  const pad = Math.min(
+    Math.round((short * props.size) / 100),
+    Math.max(0, Math.floor((MAX_CANVAS - long) / 2)),
+  );
   const bottom =
-    props.mode === 'even' ? Math.round((short * props.bottom) / 100) : 0;
+    props.mode === 'even'
+      ? Math.min(
+          Math.round((short * props.bottom) / 100),
+          Math.max(0, MAX_CANVAS - input.height - pad * 2),
+        )
+      : 0;
   let width = input.width + pad * 2;
   let height = input.height + pad * 2 + bottom;
   if (props.mode === 'aspect') {
     const aspect = parseAspect(props.aspect);
     if (aspect > 0) {
-      if (width / height < aspect) width = Math.round(height * aspect);
-      else height = Math.round(width / aspect);
+      if (width / height < aspect)
+        width = Math.min(Math.round(height * aspect), MAX_CANVAS);
+      else height = Math.min(Math.round(width / aspect), MAX_CANVAS);
     }
   }
   if (width === input.width && height === input.height && !props.radius) {

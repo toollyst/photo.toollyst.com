@@ -281,9 +281,14 @@ describe('painting faces and edges', () => {
         false,
       ),
     ).toEqual([{ x: 0.5, y: 0.5, color: '#ff0000' }]);
+    // An edge as wide as Illustrator's 1000 pt stroke, and no wider
+    // (RT-180; was 10).
     expect(
       normalizeLivePaints([{ x: 0, y: 0, color: '#000000', width: 30 }], true),
-    ).toEqual([{ x: 0, y: 0, color: '#000000', width: 10 }]);
+    ).toEqual([{ x: 0, y: 0, color: '#000000', width: 30 }]);
+    expect(
+      normalizeLivePaints([{ x: 0, y: 0, color: '#000000', width: 300 }], true),
+    ).toEqual([{ x: 0, y: 0, color: '#000000', width: 100 }]);
   });
 });
 
