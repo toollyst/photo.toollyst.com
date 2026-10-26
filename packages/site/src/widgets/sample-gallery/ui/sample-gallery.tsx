@@ -152,7 +152,7 @@ export function SampleGallery({
     <>
       <section
         aria-labelledby="samples-title"
-        className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field"
+        className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field sm:grid sm:min-h-(--pop-screen) sm:content-center"
       >
         <div
           aria-hidden
@@ -185,7 +185,11 @@ export function SampleGallery({
             {surpriseButton('rotate-3 max-sm:hidden lg:hidden')}
           </div>
 
-          <figure className="relative m-0 min-w-0 max-sm:mt-4.5 max-sm:grid max-sm:gap-4.5">
+          {/* No taller than the screen allows on a computer (5 / 4); a tablet's is as wide as the page. */}
+          <figure
+            className="relative m-0 min-w-0 max-sm:mt-4.5 max-sm:grid max-sm:gap-4.5 lg:justify-self-center lg:pop-fit-38"
+            style={{ '--ratio': 5 / 4 } as CSSProperties}
+          >
             <p aria-live="polite" className="sr-only">
               {surprised && big
                 ? t('Now showing {title}', { title: t(big.title) })

@@ -52,14 +52,21 @@ export function SampleWall({
   locale,
   samples,
   children,
+  className,
 }: {
   t: Translate;
   locale: Locale;
   samples: readonly Sample[];
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="site-wall relative isolate overflow-hidden bg-pop-night text-pop-night-text">
+    <div
+      className={cn(
+        'site-wall relative isolate overflow-hidden bg-pop-night text-pop-night-text',
+        className,
+      )}
+    >
       <style>{WALL_CSS}</style>
       <div
         data-bleed
@@ -107,7 +114,7 @@ export function SampleWall({
           </ul>
         ))}
       </div>
-      <div className="pointer-events-none mx-auto grid max-w-310 place-items-center px-4 py-18 *:pointer-events-auto sm:px-8 sm:py-24 lg:py-27.5">
+      <div className="pointer-events-none mx-auto grid max-w-310 place-items-center px-4 py-18 *:pointer-events-auto sm:px-8 sm:py-16">
         {children}
       </div>
     </div>

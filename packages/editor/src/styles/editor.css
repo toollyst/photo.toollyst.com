@@ -293,6 +293,15 @@
   --pop-type-hero: clamp(72px, 11.5vw, 150px);
   --pop-type-giant: clamp(62px, 10vw, 140px);
   --pop-type-wordmark: min(15vw, 212px);
+  /*
+   * A screen of the site: each section is this tall from a tablet up (a
+   * phone takes its content's height). The window under the bar (5.5rem),
+   * kept between 42rem, a 760 px window: the least that holds the first
+   * screen's words, whose size follows the width and not the height; and
+   * 60rem, a 1048 px window: past it a section would only add empty paper,
+   * its pictures already as wide as their columns.
+   */
+  --pop-screen: clamp(42rem, calc(100svh - 5.5rem), 60rem);
 }
 
 @theme inline {
@@ -346,6 +355,22 @@
 }
 
 /* A pop shadow in a colour of the look: `shadow-pop-xl pop-cast-tang`. */
+/*
+ * A picture as wide as its column but no taller than a screen leaves it:
+ * `pop-fit-40` keeps 40 spacing steps of the screen for the rest of the
+ * section (padding, words above or below) and turns the height left into a
+ * width by the picture's `--ratio` (width / height, 1 if unset).
+ */
+@utility pop-fit-* {
+  width: min(
+    100%,
+    calc(
+      (var(--pop-screen) - var(--spacing) * --value(integer)) *
+      var(--ratio, 1)
+    )
+  );
+}
+
 @utility pop-cast-tang {
   --tw-shadow-color: var(--pop-tang);
 }

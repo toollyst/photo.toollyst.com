@@ -74,13 +74,13 @@ export function SamplePage({
       <main className="grid grid-cols-1">
         <section
           aria-labelledby="sample-title"
-          className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field"
+          className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field sm:grid sm:min-h-(--pop-screen) sm:content-center"
         >
           <div
             aria-hidden
             className="pop-dots absolute -top-5 -right-40 size-150 rounded-full opacity-14 max-lg:top-10 max-lg:size-130 max-sm:top-45 max-sm:-right-42 max-sm:size-105"
           />
-          <div className="relative mx-auto grid w-full max-w-310 grid-cols-1 gap-x-16 gap-y-5 px-8 pt-6 pb-24 max-lg:pt-4 max-lg:pb-18 max-sm:px-4 max-sm:pt-1.5 max-sm:pb-11 sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:gap-y-7 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center">
+          <div className="relative mx-auto grid w-full max-w-310 grid-cols-1 gap-x-16 gap-y-5 px-8 pt-6 pb-12 max-lg:pt-4 max-lg:pb-18 max-sm:px-4 max-sm:pt-1.5 max-sm:pb-11 sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:gap-y-7 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center">
             {/* Its words: a column beside the picture on a computer, the
               page's own rows around it on a tablet and a phone. */}
             <div className="contents lg:grid lg:justify-items-start lg:gap-6">
@@ -132,9 +132,9 @@ export function SamplePage({
               </PlaySteps>
             </div>
 
-            {/* The finished picture, whole: its own shape, no taller than the window allows. */}
+            {/* The finished picture, whole: its own shape, no taller than the screen allows. */}
             <div
-              className="relative w-[min(100%,calc(62svh*var(--ratio)))] justify-self-center max-sm:order-3 lg:w-[min(100%,calc(70svh*var(--ratio)))] max-sm:mt-4 sm:max-lg:col-start-1 sm:max-lg:row-span-2 sm:max-lg:row-start-3 sm:max-lg:self-end"
+              className="relative justify-self-center max-sm:order-3 max-sm:w-[min(100%,calc(62svh*var(--ratio)))] sm:pop-fit-92 lg:pop-fit-38 max-sm:mt-4 sm:max-lg:col-start-1 sm:max-lg:row-span-2 sm:max-lg:row-start-3 sm:max-lg:self-end"
               style={
                 {
                   '--ratio': `${sample.width / sample.height}`,

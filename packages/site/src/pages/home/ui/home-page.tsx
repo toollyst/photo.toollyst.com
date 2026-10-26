@@ -7,6 +7,7 @@ import {
   translatorFor,
 } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
+import type { CSSProperties } from 'react';
 
 import { SAMPLES, type Sample, sampleById } from '../../../entities/sample';
 import { Download } from '../../../shared/ui/download';
@@ -77,6 +78,10 @@ function Tapes({ t }: { t: Translate }) {
   );
 }
 
+/** A picture's shape (width / height), for `pop-fit-…` in its section. */
+const ratioOf = (sample: Sample) =>
+  ({ '--ratio': `${sample.width} / ${sample.height}` }) as CSSProperties;
+
 /** The sample by id, or the first one. */
 const sampleOf = (id: string): Sample => sampleById(id) ?? SAMPLES[0];
 
@@ -122,8 +127,9 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           className={cn(
             WRAP,
             SPLIT,
-            'scroll-mt-8 pt-20 pb-14 max-lg:pt-12 max-lg:pb-16 max-sm:pt-10',
+            'sm:min-h-(--pop-screen) sm:content-center scroll-mt-8 pt-20 pb-14 max-lg:pt-12 max-lg:pb-16 max-sm:pt-10',
           )}
+          style={ratioOf(ad)}
         >
           <div className={SPLIT_WORDS}>
             <h2
@@ -147,7 +153,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               className="-rotate-2 bg-pop-lemon"
             />
           </div>
-          <div className="relative">
+          <div className="relative sm:justify-self-center sm:pop-fit-84 lg:pop-fit-38">
             <CountBadge n={ad.steps.length} words={t('{count} steps')} />
             <BeforeAfter
               sample={ad}
@@ -163,8 +169,9 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             className={cn(
               WRAP,
               SPLIT,
-              'py-18 max-lg:pt-16 max-lg:pb-15 max-sm:py-14',
+              'sm:min-h-(--pop-screen) sm:content-center py-18 max-lg:pt-16 max-lg:pb-15 max-sm:py-14',
             )}
+            style={{ '--ratio': brand.widest } as CSSProperties}
           >
             <div className={SPLIT_WORDS}>
               <div className="grid justify-items-start gap-4">
@@ -187,7 +194,11 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                 className="-rotate-2 bg-pop-white"
               />
             </div>
-            <StepScrubber sample={brand} picks={HOME_SAMPLES.brand.picks} />
+            <StepScrubber
+              sample={brand}
+              picks={HOME_SAMPLES.brand.picks}
+              className="sm:justify-self-center sm:pop-fit-125 lg:pop-fit-60"
+            />
           </section>
         </div>
 
@@ -198,8 +209,9 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             className={cn(
               WRAP,
               SPLIT,
-              'py-18 max-lg:pt-16 max-lg:pb-18 max-sm:py-14',
+              'sm:min-h-(--pop-screen) sm:content-center py-18 max-lg:pt-16 max-lg:pb-18 max-sm:py-14',
             )}
+            style={ratioOf(shop)}
           >
             <div className={SPLIT_WORDS}>
               <div className="grid justify-items-start gap-4">
@@ -229,7 +241,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               />
             </div>
             {/* A row of photos is too thin on a phone: there they are a hand of cards. */}
-            <div className="relative max-sm:hidden">
+            <div className="relative max-sm:hidden sm:justify-self-center sm:pop-fit-100 lg:pop-fit-40">
               <CountBadge
                 n={photosIn(shop)}
                 words={t('{count} photos', undefined, 'badge')}
@@ -249,7 +261,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           aria-labelledby="home-questions"
           className={cn(
             WRAP,
-            'grid scroll-mt-8 gap-x-16 gap-y-7 pt-28 pb-10 max-lg:pt-22 max-lg:pb-6 max-sm:gap-y-5.5 max-sm:pt-18 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]',
+            'grid sm:min-h-(--pop-screen) sm:content-center scroll-mt-8 gap-x-16 gap-y-7 pt-28 pb-10 max-lg:pt-22 max-lg:pb-6 max-sm:gap-y-5.5 max-sm:pt-18 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]',
           )}
         >
           <div className="grid content-start gap-3.5 sm:max-lg:flex sm:max-lg:items-end sm:max-lg:justify-between sm:max-lg:gap-5">
@@ -271,7 +283,12 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           aria-labelledby="home-start"
           className="mt-18 overflow-x-clip sm:mt-24 lg:mt-30"
         >
-          <SampleWall t={t} locale={locale} samples={SAMPLES}>
+          <SampleWall
+            t={t}
+            locale={locale}
+            samples={SAMPLES}
+            className="sm:grid sm:min-h-(--pop-screen) sm:content-center"
+          >
             <div className="grid max-w-215 -rotate-[1.5deg] justify-items-center gap-6 rounded-pop-xl border-4 border-pop-line bg-pop-lemon px-11 pt-12 pb-14 text-center text-pop-ink shadow-pop-2xl pop-cast-violet max-lg:max-w-160 max-lg:px-9 max-lg:pt-11 max-lg:pb-12 max-sm:-rotate-1 max-sm:gap-5 max-sm:px-4.5 max-sm:pt-8.5 max-sm:pb-7.5 max-sm:shadow-pop-lg">
               <span className="font-mono text-(length:--pop-type-xs) tracking-wider whitespace-nowrap uppercase max-sm:text-(length:--pop-type-2xs)">
                 {t('{count} samples · every step recorded', {
@@ -343,15 +360,15 @@ function Hero({
     <section
       id="app"
       aria-labelledby="home-title"
-      className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field"
+      className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field sm:grid sm:min-h-(--pop-screen) sm:content-center"
     >
       <HeroArt />
       <div
         className={cn(
           WRAP,
           'relative grid grid-cols-1 gap-y-6 pt-6 pb-16 [grid-template-areas:"title"_"figure"_"layers"_"words"] max-sm:pt-4.5 max-sm:pb-10',
-          'sm:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-9 sm:pb-13 sm:[grid-template-areas:"title_figure"_"words_figure"_"layers_layers"]',
-          'lg:grid-cols-[minmax(0,1fr)_minmax(0,0.58fr)_minmax(0,0.46fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,0.56fr)_minmax(0,0.5fr)] lg:items-center lg:gap-x-6 lg:gap-y-7 lg:pb-16 lg:[grid-template-areas:"title_figure_layers"_"words_figure_layers"]',
+          'sm:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-7 sm:pb-8 sm:[grid-template-areas:"title_figure"_"words_figure"_"layers_layers"]',
+          'lg:grid-cols-[minmax(0,1fr)_minmax(0,0.58fr)_minmax(0,0.46fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,0.56fr)_minmax(0,0.5fr)] lg:items-center lg:gap-x-6 lg:gap-y-6 lg:pt-5 lg:pb-7 lg:[grid-template-areas:"title_figure_layers"_"words_figure_layers"]',
         )}
       >
         <h1
@@ -401,7 +418,7 @@ function Hero({
           sample={album}
           picks={HOME_SAMPLES.album.picks}
           asked={HOME_SAMPLES.album.asked}
-          figureClassName="[grid-area:figure] max-sm:mt-1"
+          figureClassName="[grid-area:figure] max-sm:mt-1 sm:justify-self-center sm:pop-fit-90 lg:pop-fit-58"
           layersClassName="[grid-area:layers]"
         />
       </div>
