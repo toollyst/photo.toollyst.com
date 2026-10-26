@@ -28,7 +28,11 @@ import type { Scratch, Spill } from './scratch';
 /** Straight RGBA in the working space (extended sRGB), past 0–1 too. */
 export type Color = readonly [number, number, number, number];
 
-export type Tile = { picture: Picture } | { spill: Spill } | { color: Color };
+export type Tile =
+  | { picture: Picture }
+  /** Its file, and how it was written (`TileCodec`): how it is read back. */
+  | { spill: Spill; codec: TileCodec }
+  | { color: Color };
 
 export type Surface = {
   width: number;
@@ -157,6 +161,16 @@ export type TileCodec = {
     height: number,
     color: Color,
   ): Picture;
+  /**
+   * Rows `top`–`top + lines` of a tile `width` wide, RGBA floats, from
+   * only the bytes of its file `read` gives (from `at`, `bytes` of them).
+   */
+  rows(
+    read: (at: number, bytes: number) => Promise<ArrayBuffer>,
+    width: number,
+    top: number,
+    lines: number,
+  ): Promise<Float32Array>;
 };
 
 /** The pictures' floats, every bit (past 0–1, −0, NaN's payload): RGBA, row by row. */
@@ -167,6 +181,9 @@ export const FLOAT_TILES: TileCodec = {
     pictureOfFloats(device, width, height, new Float32Array(data)),
   filled: (device, width, height, color) =>
     emptyPicture(device, width, height, color),
+  // A tile's rows lie one after another in its file.
+  rows: async (read, width, top, lines) =>
+    new Float32Array(await read(top * width * 16, lines * width * 16)),
 };
 
 /**
@@ -191,6 +208,7 @@ export function spillSurface(
     names.push(name);
     return {
       spill: { scratch, width: picture.width, height: picture.height, name },
+      codec,
     };
   });
   return {
@@ -250,9 +268,8 @@ export async function unspillSurface(
 /**
  * Rows `top`–`bottom` (not including it) of a surface, RGBA floats, row
  * by row, from wherever each tile is: read off the GPU, or only those
- * rows' bytes read off the scratch (a tile's rows lie one after another
- * in its file), never the rest of it put up. Throws when a tile never got
- * to the disk.
+ * rows' bytes read off the scratch (as its codec wrote them), never the
+ * rest of it put up. Throws when a tile never got to the disk.
  */
 export async function surfaceRows(
   surface: Surface,
@@ -280,9 +297,12 @@ export async function surfaceRows(
     } else if ('spill' in tile) {
       const name = await tile.spill.name;
       if (!name) throw new Error('This picture never got to the disk.');
-      const row = box.width * 16;
-      part = new Float32Array(
-        await tile.spill.scratch.readPart(name, (y0 - box.y) * row, lines * row),
+      const { scratch } = tile.spill;
+      part = await tile.codec.rows(
+        (at, bytes) => scratch.readPart(name, at, bytes),
+        box.width,
+        y0 - box.y,
+        lines,
       );
     } else {
       part = new Float32Array(box.width * lines * 4);

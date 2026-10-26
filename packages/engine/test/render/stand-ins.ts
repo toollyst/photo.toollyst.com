@@ -2,6 +2,7 @@ import type { Picture } from '../../src/render/gpu/picture';
 import type { PhotoState } from '../../src/render/state';
 import {
   type Color,
+  FLOAT_TILES,
   type Surface,
   surfaceOf,
   type TileCodec,
@@ -80,6 +81,7 @@ export function standCodec(device: GPUDevice) {
       for (let i = 0; i < floats.length; i += 4) floats.set(color, i);
       return standPicture(floats, width, height);
     },
+    rows: FLOAT_TILES.rows,
   };
   return { codec, made };
 }

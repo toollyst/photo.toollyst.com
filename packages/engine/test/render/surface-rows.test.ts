@@ -5,6 +5,7 @@ import {
   spillSurface,
   surfaceRows,
   type Tile,
+  type TileCodec,
   tileBoxes,
   tiledSurface,
 } from '../../src/render/surface';
@@ -72,5 +73,58 @@ describe('a surface’s rows', () => {
     // Each tile it lies on gave only its rows: none read whole.
     expect(parts.every((bytes) => bytes < SIDE * SIDE * 16)).toBe(true);
     expect(parts.length).toBe(3);
+  });
+
+  it('are read as the codec wrote them', async () => {
+    const { device } = standDevice();
+    const { codec: floats } = standCodec(device);
+    // Rows written bottom first, and read so.
+    const flipped = (data: Float32Array, width: number) => {
+      const row = width * 4;
+      const out = new Float32Array(data.length);
+      for (let at = 0; at < data.length; at += row) {
+        out.set(data.subarray(at, at + row), data.length - at - row);
+      }
+      return out;
+    };
+    const tall = new Map<number, number>();
+    const codec: TileCodec = {
+      ...floats,
+      bytes: async (_, picture) => {
+        tall.set(picture.width, picture.height);
+        return flipped(
+          (picture as unknown as { floats: Float32Array }).floats,
+          picture.width,
+        );
+      },
+      rows: async (read, width, top, lines) => {
+        const height = tall.get(width) ?? 0;
+        const row = width * 16;
+        const part = new Float32Array(
+          await read((height - top - lines) * row, lines * row),
+        );
+        return flipped(part, width);
+      },
+    };
+    const floatsOf = new Float32Array(WIDTH * HEIGHT * 4);
+    for (let y = 0; y < HEIGHT; y++) {
+      for (let x = 0; x < WIDTH; x++) {
+        floatsOf.set(pixel(x, y), (y * WIDTH + x) * 4);
+      }
+    }
+    const surface = tiledSurface(
+      WIDTH,
+      HEIGHT,
+      HEIGHT,
+      [{ picture: standPicture(floatsOf, WIDTH, HEIGHT) }],
+      device,
+    );
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    const { spilled, written } = spillSurface(surface, scratch, codec);
+    await written;
+    const rows = await surfaceRows(spilled, 2, 5);
+    expect(bitsOf(rows)).toEqual(
+      bitsOf(floatsOf.subarray(2 * WIDTH * 4, 5 * WIDTH * 4)),
+    );
   });
 });
