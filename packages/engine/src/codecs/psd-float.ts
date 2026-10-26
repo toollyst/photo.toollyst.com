@@ -6,6 +6,8 @@ import {
 import { packBitsDecode } from './packbits';
 import {
   eachImageRow,
+  infoBlockAt,
+  isInfoBlock,
   type Layout,
   layoutOf,
   resourceBlocks,
@@ -221,21 +223,19 @@ function recordsOf(
     at += (bytes[at] + 4) & ~3; // a Pascal string padded to 4
     // Additional info: the Unicode name. Some files don't pad the name:
     // on to the next block's signature, as the file library does.
-    const signed = (p: number) =>
-      view.getUint32(p) === 0x3842494d || view.getUint32(p) === 0x38423634;
-    while (at + 12 <= extraEnd && !signed(at)) at++;
-    while (at + 12 <= extraEnd && signed(at)) {
-      const key = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
-      const length = view.getUint32(at + 8);
+    while (at + 12 <= extraEnd && !isInfoBlock(view, at)) at++;
+    while (at + 12 <= extraEnd && isInfoBlock(view, at)) {
+      // In a PSB, a long block's length takes 8 bytes.
+      const { key, body, length, next } = infoBlockAt(bytes, at, big);
       if (key === 'luni' && length >= 4) {
-        const chars = view.getUint32(at + 12);
+        const chars = view.getUint32(body);
         name = '';
         for (let i = 0; i < chars; i++) {
-          name += String.fromCharCode(view.getUint16(at + 16 + i * 2));
+          name += String.fromCharCode(view.getUint16(body + 4 + i * 2));
         }
         name = name.replace(/\0+$/, '');
       }
-      at += 12 + length + (length & 1);
+      at = next;
     }
     at = extraEnd;
     records.push({ name, box: own, channels, mask, realMask });

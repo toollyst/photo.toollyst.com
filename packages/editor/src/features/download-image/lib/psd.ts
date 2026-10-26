@@ -187,7 +187,12 @@ export async function psdFile(
         id,
         name: `${name}.psd`,
         type: '8BPS',
-        data: await encodePsd(content, { depth, pack: renderEngine.deflate }),
+        // ag-psd holds a file it embeds as bytes.
+        data: new Uint8Array(
+          await (
+            await encodePsd(content, { depth, pack: renderEngine.deflate })
+          ).arrayBuffer(),
+        ),
       });
     } else {
       linkedFiles.push({
@@ -324,7 +329,8 @@ export async function psdFile(
     }),
     channels,
   );
-  let bytes = eightBit;
+  // A deep file is a Blob of its parts: past 2 GB, more than one buffer holds.
+  let file = new Blob([new Uint8Array(eightBit)], { type: PSD });
   if (deep) {
     const whole = composite
       ? floatsOn(await floatsOfFile(composite.blob), size, {
@@ -336,7 +342,7 @@ export async function psdFile(
           y: 0,
         });
     cut ||= depth === 16 && past01(whole.data);
-    bytes = await deepenPsd(
+    file = await deepenPsd(
       eightBit,
       { depth, layers: deepLayers, composite: whole, alphas },
       // Deflated and inflated by the engine's file workers (RT-143).
@@ -345,7 +351,7 @@ export async function psdFile(
     );
   }
   return {
-    blob: new Blob([new Uint8Array(bytes)], { type: PSD }),
+    blob: file,
     name: `${stripExtension(photo.name)}.psd`,
     ...(cut ? { smaller: sixteenBitCut() } : {}),
   };

@@ -12,13 +12,21 @@ import {
   resourceBlocks,
   withPsdChannels,
 } from '../../src/codecs/psd-channels';
-import { deepenPsd } from '../../src/codecs/psd-deep';
-import { encodePsd } from '../../src/codecs/psd-file';
+import { deepenPsd as deepFile } from '../../src/codecs/psd-deep';
+import { encodePsd as psdFile } from '../../src/codecs/psd-file';
 import {
   readPsdComposite,
   readPsdLayers,
   readPsdProfile,
 } from '../../src/codecs/psd-float';
+
+/** `encodePsd`'s file as bytes (it is a Blob of its parts). */
+const encodePsd = async (...args: Parameters<typeof psdFile>) =>
+  new Uint8Array(await (await psdFile(...args)).arrayBuffer());
+
+/** `deepenPsd`'s file as bytes. */
+const deepenPsd = async (...args: Parameters<typeof deepFile>) =>
+  new Uint8Array(await (await deepFile(...args)).arrayBuffer());
 
 /*
  * The app's Photoshop file made 16 or 32 bits deep from the one written

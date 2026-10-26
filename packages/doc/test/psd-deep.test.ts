@@ -155,11 +155,17 @@ function structure(bytes: Uint8Array) {
 }
 
 describe('the app’s Photoshop file made deeper', () => {
-  for (const depth of [16, 32] as const) {
-    it(`reads back in ag-psd as the same document at ${depth} bits`, async () => {
+  for (const [depth, big] of [
+    [16, false],
+    [32, false],
+    // A PSD made a PSB (as past 2 GB): its long blocks (lnk2) widened.
+    [32, true],
+  ] as const) {
+    it(`reads back in ag-psd as the same document at ${depth} bits${big ? ', as a PSB' : ''}`, async () => {
       const source = eightBit();
-      const deep = await deepenPsd(source, {
+      const blob = await deepenPsd(source, {
         depth,
+        big,
         layers: new Map([
           [1, { picture: floats(W, H), left: 0, top: 0 }],
           [2, { picture: floats(8, 8), left: 4, top: 2 }],
@@ -167,6 +173,8 @@ describe('the app’s Photoshop file made deeper', () => {
         composite: floats(W, H),
         alphas: [new Float32Array(W * H).fill(0.25)],
       });
+      const deep = new Uint8Array(await blob.arrayBuffer());
+      expect(deep[5]).toBe(big ? 2 : 1); // PSB: version 2
       const before = structure(source);
       const after = structure(deep);
       expect(after.bits).toBe(depth);

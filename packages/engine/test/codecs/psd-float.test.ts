@@ -6,7 +6,7 @@ import {
   psdDepth,
   readPsdPlanes,
 } from '../../src/codecs/psd-channels';
-import { encodePsd } from '../../src/codecs/psd-file';
+import { encodePsd as psdBlob } from '../../src/codecs/psd-file';
 import {
   readPsdComposite,
   readPsdLayers,
@@ -15,6 +15,10 @@ import {
 import { writeIcc } from '../../src/color/icc-file';
 import { RGB_SPACES } from '../../src/color/profiles';
 import { deflate } from './png-file';
+
+/** `encodePsd`'s file as bytes (it is a Blob of its parts). */
+const encodePsd = async (...args: Parameters<typeof psdBlob>) =>
+  new Uint8Array(await (await psdBlob(...args)).arrayBuffer());
 
 /*
  * Photoshop files written by hand in the test: 8, 16 or 32 bits, PSD or
