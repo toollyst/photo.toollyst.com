@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { computeWith, shownPixels } from '../../src/render/pipeline';
+import { shownPreview } from '../../src/render/previews';
 import type { StepJob } from '../../src/render/protocol';
 import { NO_SETTINGS, type PhotoState, photos } from '../../src/render/state';
 import { standDevice, standSurface } from './stand-ins';
@@ -115,5 +116,89 @@ describe('reading another photo while computing one back for a third', () => {
   it('is an error when photos show each other in a circle', async () => {
     editedAndLetGo('c', new Error('C failed to compute.'));
     await expect(shownPixels('c', new Set(['c']))).rejects.toThrow(/circle/);
+  });
+});
+
+/**
+ * An open photo of `size` with one step (`edit`) computed: its result at
+ * full size and on its preview's copy, and that copy (the proxy).
+ */
+function computedPhoto(id: string, size: { width: number; height: number }) {
+  const full = standSurface(device, new Float32Array(48), 4, 3);
+  const preview = standSurface(device, new Float32Array(16), 2, 2);
+  const proxy = standSurface(device, new Float32Array(16), 2, 2);
+  const photo = {
+    blob: new Blob(),
+    sourceType: 'image/png',
+    source: full,
+    decoding: null,
+    size,
+    proxy,
+    previews: new Map([
+      [
+        'edit',
+        { chain: 'edited', surface: preview, settings: NO_SETTINGS, used: 0 },
+      ],
+    ]),
+    previewing: new Map(),
+    steps: new Map(),
+    jobs: [{ id: 'edit', enabled: true, layers: [] }],
+    chains: ['edited'],
+    reports: new Map(),
+    computing: new Map(),
+    final: { chain: 'edited', surface: full },
+    output: null,
+    queue: Promise.resolve(),
+    used: 0,
+    dropped: false,
+  } as unknown as PhotoState;
+  photos.set(id, photo);
+  return { photo, full, preview, proxy };
+}
+
+describe('reading another photo in a preview', () => {
+  // A 24 MP photo is previewed on its 2048 px copy.
+  const large = { width: 6000, height: 4000 };
+
+  it('reads its last result as its own preview shows it, not at full size', async () => {
+    const { preview } = computedPhoto('c', large);
+    await expect(shownPreview('c')).resolves.toBe(preview);
+  });
+
+  it('reads its smaller copy when it has no steps', async () => {
+    const { photo, proxy } = computedPhoto('c', large);
+    photo.final = null;
+    await expect(shownPreview('c')).resolves.toBe(proxy);
+  });
+
+  it('reads a photo small enough to preview as it is at its size', async () => {
+    const { full } = computedPhoto('c', { width: 2000, height: 1000 });
+    await expect(shownPreview('c')).resolves.toBe(full);
+  });
+
+  it('is nothing when the photo is not open, and an error in a circle', async () => {
+    await expect(shownPreview('gone')).resolves.toBeNull();
+    computedPhoto('c', large);
+    await expect(shownPreview('c', new Set(['c']))).rejects.toThrow(/circle/);
+  });
+
+  it('is how a step reads the photos it shows, when its work says so', async () => {
+    const asked: string[] = [];
+    const done = await computeWith(
+      input,
+      showing('c'),
+      {
+        live: () => true,
+        status: () => {},
+        restoring: new Set(['b']),
+        shown: async (id, through) => {
+          asked.push(id, ...(through ?? []));
+          throw new Error('C’s preview failed.');
+        },
+      },
+      0.5,
+    );
+    expect(asked).toEqual(['c', 'b']);
+    expect(done.error).toMatch(/preview failed/);
   });
 });

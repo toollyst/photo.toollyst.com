@@ -10,6 +10,7 @@ import {
   boardStart,
   computePhotoBoard,
   computeWith,
+  shownPixels,
   stepWork,
 } from './pipeline';
 import { pointsOf } from './point-steps';
@@ -19,6 +20,7 @@ import {
   NO_SETTINGS,
   type Node,
   type PhotoState,
+  photos,
   STALE,
   tick,
   type Work,
@@ -60,6 +62,42 @@ async function proxyOf(photo: PhotoState): Promise<Surface> {
     );
   }
   return photo.proxy;
+}
+
+/**
+ * Another photo a preview's step reads (`Work.shown`), as its own preview
+ * shows it: its last result on its smaller copy (computed there when it
+ * is not kept), not at full size. A preview's merge of 80 shots holds and
+ * sizes 80 screen-size copies, not 80 originals, and is shown within a
+ * second; the full-size pass after it reads the photos at full size. A
+ * photo small enough to preview as it is is read as it is shown
+ * (`shownPixels`). Null only when the photo is not open.
+ */
+export async function shownPreview(
+  photoId: string,
+  through: ReadonlySet<string> = new Set(),
+): Promise<Surface | null> {
+  const photo = photos.get(photoId);
+  if (!photo?.size || previewScale(photo) >= 1) {
+    return shownPixels(photoId, through);
+  }
+  try {
+    const final = photo.final;
+    const index = final ? photo.chains.lastIndexOf(final.chain) : -1;
+    if (index < 0) return await proxyOf(photo);
+    if (through.has(photoId)) {
+      throw new Error('These photos show each other in a circle.');
+    }
+    const node = await previewAt(photo, index, {
+      live: () => !photo.dropped,
+      status: () => {},
+      restoring: new Set([...through, photoId]),
+    });
+    return node.surface;
+  } catch (error) {
+    if (photo.dropped || photos.get(photoId) !== photo) return null;
+    throw error;
+  }
 }
 
 /** The preview under step `index`: the proxy, or the step before's preview. */
@@ -234,9 +272,14 @@ async function previewStep(
   const step = photo.jobs[i];
   const chain = photo.chains[i];
   const under = (at: number) => previewBelow(photo, at, work);
+  // The photos it reads as their previews show them, never this one
+  // (`shownPreview`).
+  const id = [...photos].find(([, each]) => each === photo)?.[0];
   const placed: Work = {
     ...stepWork(photo, i, chain, work),
     place: { jobs: photo.jobs, under },
+    shown: shownPreview,
+    restoring: id ? new Set([...(work.restoring ?? []), id]) : work.restoring,
   };
   const first = step.board ? boardStart(photo.jobs, i) : i;
   // A board's step starts again from what is below the board, going on

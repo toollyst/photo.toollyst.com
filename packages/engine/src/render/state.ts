@@ -197,6 +197,15 @@ export type Work = {
    */
   restoring?: ReadonlySet<string>;
   /**
+   * How a step gets another photo it reads (with `restoring`): as it is
+   * shown at full size (`shownPixels`) unless the preview gives its own
+   * copies (`previews.ts`'s `shownPreview`).
+   */
+  shown?: (
+    photoId: string,
+    through?: ReadonlySet<string>,
+  ) => Promise<Surface | null>;
+  /**
    * Drawing layers alone on a clear picture (what a mask clips by): the
    * picture their own masks look at, as the layer using them sees it.
    */

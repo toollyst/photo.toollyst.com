@@ -415,8 +415,9 @@ export async function computeWith(
   const pinned: Surface[] = [];
   try {
     try {
+      const shown = work.shown ?? shownPixels;
       for (const id of refs) {
-        const surface = await shownPixels(id, work.restoring);
+        const surface = await shown(id, work.restoring);
         if (surface) {
           pin([surface]);
           pinned.push(surface);

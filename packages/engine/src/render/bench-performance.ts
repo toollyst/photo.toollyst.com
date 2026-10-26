@@ -320,8 +320,9 @@ async function gpuChain(
 
 /**
  * The bench's photo (with `other`, the other photo too; with `same`, one
- * of its size) on the GPU, uploaded before any time, with a context for
- * layers at `scale`.
+ * of its size: in a preview, another photo's preview, as the pipeline
+ * gives it, `previews.ts`'s `shownPreview`) on the GPU, uploaded before
+ * any time, with a context for layers at `scale`.
  */
 async function onGpu(
   { width, height, scale = 1 }: Sized,
