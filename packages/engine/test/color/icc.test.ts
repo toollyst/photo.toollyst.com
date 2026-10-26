@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { colorProfile, type ProfileSpec } from '../../src/color/icc';
 import { readIcc, writeIcc } from '../../src/color/icc-file';
 import { RGB_SPACES, rgbProfile, srgbProfile } from '../../src/color/profiles';
@@ -53,6 +53,19 @@ describe('RGB profiles', () => {
         [0.5, 0.5, 0.5],
       ])
         close(b(rgb), a(rgb), 3);
+    }
+  });
+
+  test('a profile is the same bytes whenever it is written', () => {
+    const spec = RGB_SPACES['adobe-rgb'] as ProfileSpec;
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-10-25T23:59:59Z'));
+      const before = writeIcc(spec);
+      vi.setSystemTime(new Date('2026-10-26T01:10:26Z'));
+      expect(writeIcc(spec)).toEqual(before);
+    } finally {
+      vi.useRealTimers();
     }
   });
 
