@@ -519,6 +519,7 @@ export {
   renameKeywordIn,
   setKeyword,
 } from './keywords';
+export { layerCanvas } from './layer-canvas';
 export { addLayer, nextLayerName, placePicture } from './layers';
 export {
   drawnAspect,

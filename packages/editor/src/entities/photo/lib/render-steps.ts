@@ -232,9 +232,11 @@ const isOwn = (
 /**
  * The open photo's file as its run made it, when that is `document`'s:
  * the photo's own document as it is now, and the output its run last
- * made from exactly that (full size, as runs encode it). Null otherwise:
- * a proposal, a photo changed meanwhile, a run that failed or was
- * replaced, or one not done yet, whose output is an earlier document's.
+ * made from exactly that (full size, as runs encode it), and from the
+ * photos its layers read as they show now. Null otherwise: a proposal, a
+ * photo changed meanwhile, a run that failed or was replaced, or one not
+ * done yet, whose output is an earlier document's; or a photo it reads
+ * changed since, or still computing.
  */
 export function ownOutputFile(
   photoId: string,
@@ -242,7 +244,10 @@ export function ownOutputFile(
 ): Blob | null {
   if (!isOwn(photoId, document) || !outputIsOf(photoId, document)) return null;
   const { photos, results, computing } = usePhotoStore.getState();
-  if (computing[photoId]) return null;
+  // A photo it reads computing is about to show something else.
+  if ([photoId, ...stepRefs(document.steps)].some((id) => computing[id])) {
+    return null;
+  }
   const made = results[photoId];
   // `null` output: the steps change nothing, so the file is the source.
   if (made?.output === undefined) return null;

@@ -42,10 +42,25 @@ export type ModelPortRequest =
   /** Which model the item runs with on this device, by id. */
   | { id: number; type: 'model-of'; item: string }
   /** The people in a picture (transferred): `PeopleFound`. */
-  | { id: number; type: 'people'; image: ImageBitmap };
+  | { id: number; type: 'people'; image: ImageBitmap }
+  /**
+   * The memory budget is short: let go of idle models, the least recently
+   * used first, until about `bytes` come back (`held.ts`).
+   */
+  | { id: number; type: 'make-room'; bytes: number };
 
 /** The model worker answers, over the same port. */
 export type ModelPortReply = { id: number; value?: unknown; error?: string };
+
+/**
+ * The model worker tells, over the same port, unasked: what its loaded
+ * models hold, and what letting go of the idle ones would give back
+ * (`ModelsHeld`). It counts in the render worker's memory budget.
+ */
+export type ModelPortNote = { type: 'held'; bytes: number; idle: number };
+
+/** Which of a model's files the model worker asks for: all, none (only which model), or the `n`th graph and its weights. */
+export type ModelFiles = 'all' | 'none' | number;
 
 /** What a loaded model takes and gives, by name. */
 export type OpenedModel = {
@@ -89,6 +104,13 @@ export type ModelWorkerMessage =
   | { type: 'reply'; id: number; value?: unknown; error?: string }
   /**
    * A model needs an item's files: the window, which keeps the models,
-   * answers with a `model` request. `can` is what this worker can run.
+   * answers with a `model` request. `can` is what this worker can run;
+   * `files`, which of them it needs (the others come empty).
    */
-  | { type: 'model'; id: number; item: string; can: ModelAbilities };
+  | {
+      type: 'model';
+      id: number;
+      item: string;
+      can: ModelAbilities;
+      files: ModelFiles;
+    };

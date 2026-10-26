@@ -20,6 +20,7 @@ export {
   duplicatePhoto,
   type FlowOutcome,
   followingProgress,
+  frameSettled,
   freeWhereItWas,
   groupSpan,
   layerFrame,

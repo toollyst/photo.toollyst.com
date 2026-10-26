@@ -1,5 +1,11 @@
 import { modelById, onWebgpu } from '../models/catalog';
-import { forgetModel, modelFiles, workerAbilities } from './files';
+import { modelFiles, workerAbilities } from './files';
+import {
+  type Footprint,
+  loadedModels,
+  type Opened,
+  onnxFootprint,
+} from './held';
 import type { OpenedModel, TensorData } from './protocol';
 import { oneAtATime } from './turns';
 
@@ -8,7 +14,9 @@ import { oneAtATime } from './turns';
  * model needs it (`needs` in the catalog), else on the CPU (WASM), which
  * every device has and where results match everywhere. The runtime
  * loads from jsDelivr the first time, pinned; the model's file comes from
- * the device's model store (`modelFiles`). One session per item and file.
+ * the device's model store (`modelFiles`). One session per item and file,
+ * kept while it is used (`held.ts`: idle ones go when the memory budget is
+ * short or after a while, and open again when next asked).
  */
 
 // 1.30: 1.23's WebGPU kernels fail to compile on SCUNet (denoise); the
@@ -47,8 +55,11 @@ const runtimes = new Map<string, Promise<Ort>>();
 const inTurn = oneAtATime();
 
 /** The runtime build for a backend: WebGPU's includes the CPU one. */
+const runtimeFile = (gpu: boolean) =>
+  gpu ? 'ort.webgpu.min.mjs' : 'ort.wasm.min.mjs';
+
 function runtime(gpu: boolean): Promise<Ort> {
-  const file = gpu ? 'ort.webgpu.min.mjs' : 'ort.wasm.min.mjs';
+  const file = runtimeFile(gpu);
   let loading = runtimes.get(file);
   if (!loading) {
     loading = (async () => {
@@ -69,59 +80,72 @@ function runtime(gpu: boolean): Promise<Ort> {
 
 type Loaded = { ort: Ort; session: Session; model: string };
 
-/** Sessions by item and file: `<item>#<file>`. */
-const sessions = new Map<string, Promise<Loaded>>();
-
 /**
- * The item's model ready to run on this device: which model it is (its id),
- * the runtime and the session. A model of more than one graph (one per
- * scale) runs its `file`th file.
+ * Opens the item's model on this device: which model it is (its id), the
+ * runtime and the session. A model of more than one graph (one per scale)
+ * runs its `file`th file. Says what it will hold before it opens.
  */
-function onnxSession(item: string, file: number): Promise<Loaded> {
-  const key = `${item}#${file}`;
-  let pending = sessions.get(key);
-  if (!pending) {
-    pending = (async () => {
-      const { model, files } = await modelFiles(item);
-      // The main thread picked a model this worker can run.
-      const entry = modelById(model);
-      const gpu = Boolean(entry && onWebgpu(entry, await workerAbilities()));
-      const ort = await runtime(gpu);
-      const bytes = files[file];
-      if (!bytes) throw new Error('The model has no such file.');
-      // A graph whose weights are a file of their own, by the name it gives them.
-      const external = entry?.files[file]?.externalData;
-      const weights = external ? files[external.file] : undefined;
-      const session = await inTurn(() =>
-        ort.InferenceSession.create(bytes, {
-          ...(external && weights
-            ? { externalData: [{ path: external.path, data: weights }] }
-            : {}),
-          executionProviders: gpu ? ['webgpu'] : ['wasm'],
-          // The graph's own notes (unused constants, CPU shape ops) are warnings
-          // ONNX Runtime prints as console errors; only errors are.
-          logSeverityLevel: 3,
-        }),
-      );
-      return { ort, session, model };
-    })();
-    sessions.set(key, pending);
-    pending.catch(() => sessions.delete(key));
-  }
-  return pending;
-}
-
-/** Loads the item's model and says which it is and what it takes. */
-export async function openModel(
+async function openSession(
   item: string,
   file: number,
-): Promise<OpenedModel> {
-  const { model, session } = await onnxSession(item, file);
+  expect: (footprint: Footprint) => void,
+): Promise<Opened<Loaded>> {
+  const { model, files } = await modelFiles(item, file);
+  // The main thread picked a model this worker can run.
+  const entry = modelById(model);
+  const gpu = Boolean(entry && onWebgpu(entry, await workerAbilities()));
+  const ort = await runtime(gpu);
+  const bytes = files[file];
+  if (!bytes?.byteLength) throw new Error('The model has no such file.');
+  // A graph whose weights are a file of their own, by the name it gives them.
+  const external = entry?.files[file]?.externalData;
+  const weights = external ? files[external.file] : undefined;
+  expect(
+    onnxFootprint(
+      bytes.byteLength + (weights?.byteLength ?? 0),
+      gpu,
+      runtimeFile(gpu),
+    ),
+  );
+  const session = await inTurn(() =>
+    ort.InferenceSession.create(bytes, {
+      ...(external && weights
+        ? { externalData: [{ path: external.path, data: weights }] }
+        : {}),
+      executionProviders: gpu ? ['webgpu'] : ['wasm'],
+      // The graph's own notes (unused constants, CPU shape ops) are warnings
+      // ONNX Runtime prints as console errors; only errors are.
+      logSeverityLevel: 3,
+    }),
+  );
   return {
+    value: { ort, session, model },
+    release: async () => {
+      const release = session.release?.bind(session);
+      if (release) await inTurn(release);
+    },
+  };
+}
+
+/** Runs `work` with the item's `file`th session, opened unless it is loaded. */
+const withSession = <R>(
+  item: string,
+  file: number,
+  work: (loaded: Loaded, ran: (bytes: number) => void) => Promise<R>,
+) =>
+  loadedModels.use(
+    `${item}#${file}`,
+    (expect) => openSession(item, file, expect),
+    work,
+  );
+
+/** Loads the item's model and says which it is and what it takes. */
+export function openModel(item: string, file: number): Promise<OpenedModel> {
+  return withSession(item, file, async ({ model, session }) => ({
     model,
     inputNames: session.inputNames,
     outputNames: session.outputNames,
-  };
+  }));
 }
 
 /**
@@ -129,38 +153,37 @@ export async function openModel(
  * are copies of their own, ready to transfer: a runtime may give views into
  * its memory.
  */
-export async function runModel(
+export function runModel(
   item: string,
   file: number,
   feeds: Record<string, TensorData>,
 ): Promise<Record<string, TensorData>> {
-  const { ort, session } = await onnxSession(item, file);
-  const inputs: Record<string, unknown> = {};
-  for (const [name, { data, dims, type }] of Object.entries(feeds)) {
-    inputs[name] = new ort.Tensor(type ?? 'float32', data, [...dims]);
-  }
-  // Copied before the next call into the runtime can touch its memory.
-  return inTurn(async () => {
-    const outputs = await session.run(inputs);
-    const copies: Record<string, TensorData> = {};
-    for (const [name, tensor] of Object.entries(outputs)) {
-      copies[name] =
-        tensor.type === 'int64'
-          ? { type: 'int64', data: tensor.data.slice(), dims: [...tensor.dims] }
-          : { data: tensor.data.slice(), dims: [...tensor.dims] };
+  return withSession(item, file, async ({ ort, session }, ran) => {
+    const inputs: Record<string, unknown> = {};
+    let bytes = 0;
+    for (const [name, { data, dims, type }] of Object.entries(feeds)) {
+      inputs[name] = new ort.Tensor(type ?? 'float32', data, [...dims]);
+      bytes += data.byteLength;
     }
+    // Copied before the next call into the runtime can touch its memory.
+    const copies = await inTurn(async () => {
+      const outputs = await session.run(inputs);
+      const copies: Record<string, TensorData> = {};
+      for (const [name, tensor] of Object.entries(outputs)) {
+        copies[name] =
+          tensor.type === 'int64'
+            ? {
+                type: 'int64',
+                data: tensor.data.slice(),
+                dims: [...tensor.dims],
+              }
+            : { data: tensor.data.slice(), dims: [...tensor.dims] };
+      }
+      return copies;
+    });
+    for (const { data } of Object.values(copies)) bytes += data.byteLength;
+    // What a run took and gave: the runtime keeps about that much after it.
+    ran(bytes);
     return copies;
   });
-}
-
-/** Lets an item's sessions go: its model was removed or updated. */
-export async function dropSession(item: string) {
-  const pending = [...sessions].filter(([key]) => key.startsWith(`${item}#`));
-  for (const [key] of pending) sessions.delete(key);
-  forgetModel(item);
-  for (const [, session] of pending) {
-    const loaded = await session.catch(() => null);
-    const release = loaded?.session.release?.bind(loaded.session);
-    if (release) await inTurn(release).catch(() => undefined);
-  }
 }

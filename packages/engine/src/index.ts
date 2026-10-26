@@ -765,6 +765,7 @@ export {
   type LayerFlag,
   type LayerKind,
   layerIs,
+  layerSize,
   layerSpecs,
 } from './layers';
 export { MAX_ARTBOARDS } from './layers/artboards/spec';

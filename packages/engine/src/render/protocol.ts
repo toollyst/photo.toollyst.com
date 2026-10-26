@@ -510,7 +510,17 @@ export type StepProgress = { done: number; total: number };
 
 export type WorkerMessage =
   | { type: 'step'; photoId: string; revision: number; report: StepReport }
-  | { type: 'output'; photoId: string; revision: number; report: OutputReport }
+  /**
+   * `chain` is what the output was made from: what steps of other photos
+   * reading this one key their results by (`photoChain`).
+   */
+  | {
+      type: 'output';
+      photoId: string;
+      revision: number;
+      report: OutputReport;
+      chain: string;
+    }
   | { type: 'failed'; photoId: string; revision: number; error: string }
   /**
    * What a slow layer is doing (`message`), or how far a long one is

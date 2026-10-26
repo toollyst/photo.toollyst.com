@@ -4,7 +4,11 @@ import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
 import { createImageAsset } from '../../../shared/lib/image';
 import { stepSummary } from '../lib/step-summary';
-import { forgetOutputMadeFrom, noteOutputMadeFrom } from './made-from';
+import {
+  forgetOutputMadeFrom,
+  noteOutputMadeFrom,
+  photosRead,
+} from './made-from';
 
 import { usePhotoStore } from './store';
 import type { StepResult, TileAsset } from './types';
@@ -152,8 +156,9 @@ async function run(photoId: string) {
   const settle = settles.get(photoId) ?? 0;
 
   void renderEngine.open(photoId, photo.source.blob, photo.sourceBits);
+  const refs = stepRefs(photo.steps);
   // Photos this one reads must be in the worker, and calculated at least once.
-  for (const refId of stepRefs(photo.steps)) {
+  for (const refId of refs) {
     const ref = store().photos[refId];
     if (!ref) continue;
     void renderEngine.open(refId, ref.source.blob, ref.sourceBits);
@@ -162,7 +167,11 @@ async function run(photoId: string) {
       schedulePipeline(refId);
     }
   }
+  // What they show as this run reads them, so its output is known to be
+  // of them (`outputIsOf`).
+  const reads = photosRead(refs, (id) => !!store().computing[id]);
   let output: OutputReport | null = null;
+  let chain = '';
   try {
     const result = await renderEngine.run(
       photoId,
@@ -208,8 +217,9 @@ async function run(photoId: string) {
             chain: report.chain,
           };
         },
-        onOutput: (report) => {
+        onOutput: (report, made) => {
           output = report;
+          chain = made;
         },
         onStatus: (message) => {
           if (current()) store().setStatus(photoId, message);
@@ -245,13 +255,13 @@ async function run(photoId: string) {
     }
     if (!current()) return;
     store().setOutput(photoId, asset, report?.note, tiles, report?.document);
-    noteOutputMadeFrom(photoId, photo);
+    noteOutputMadeFrom(photoId, photo, chain, reads);
     // Photos that combine this one pick up the new result.
-    const chain = new Set([...via, photoId]);
+    const through = new Set([...via, photoId]);
     for (const other of Object.values(store().photos)) {
-      if (chain.has(other.id)) continue;
+      if (through.has(other.id)) continue;
       if (stepRefs(other.steps).includes(photoId)) {
-        schedulePipeline(other.id, { via: chain });
+        schedulePipeline(other.id, { via: through });
       }
     }
   } catch (error) {

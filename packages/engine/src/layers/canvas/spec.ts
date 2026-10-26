@@ -1,5 +1,6 @@
 import { MAX_CANVAS } from '../../core/geometry';
-import { prop } from '../../schema';
+import type { Size } from '../../core/types';
+import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';
 import { ANCHOR_OPTIONS } from '../options';
 
@@ -37,4 +38,16 @@ export const canvas = defineLayer({
       alpha: true,
     }),
   },
+  size: (_, values): Size | null => canvasSizeAt(values, 1),
 });
+
+/** The canvas asked, in pixels of a picture `scale` times the full size (a preview's). */
+export function canvasSizeAt(
+  values: Pick<PropsOf<typeof canvas.props>, 'width' | 'height'>,
+  scale: number,
+): Size {
+  return {
+    width: Math.max(1, Math.round(values.width * scale)),
+    height: Math.max(1, Math.round(values.height * scale)),
+  };
+}

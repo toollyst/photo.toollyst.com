@@ -1,5 +1,5 @@
 import type { Size } from '../../core/types';
-import { prop } from '../../schema';
+import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';
 
 const tilted = (values: Record<string, unknown>) => values.angle !== 0;
@@ -52,7 +52,22 @@ export const transform = defineLayer({
       visible: (values) => tilted(values) && values.edges === 'expand',
     }),
   },
+  size: (input, values): Size | null => transformedSize(input, values),
 });
+
+/**
+ * The canvas a quarter turn and a tilt make of an `input` picture (a flip
+ * keeps it); filled corners grow it as Expand does.
+ */
+export function transformedSize(
+  input: Size,
+  values: Pick<PropsOf<typeof transform.props>, 'rotate' | 'angle' | 'edges'>,
+): Size {
+  const turned = turnedSize(input, Number(values.rotate));
+  return values.angle
+    ? straightenedSize(turned, values.angle, values.edges)
+    : turned;
+}
 
 /** The canvas a quarter turn of `degrees` makes. */
 export function turnedSize(input: Size, degrees: number): Size {

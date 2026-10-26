@@ -12,7 +12,9 @@ import {
 } from './gpu/picture';
 import {
   memoryBudget as budgetNow,
+  heldElsewhere,
   keepMemoryBudget,
+  letGoElsewhere,
   whenWorking,
   workingBytes,
 } from './memory-budget';
@@ -64,7 +66,8 @@ export function setMemoryBudget(bytes: number) {
 whenPooled(() => scheduleSweep());
 whenStrokesKept(() => scheduleSweep());
 whenDrawingsKept(() => scheduleSweep());
-// So does what work past memory holds while it runs (`stack/spilled.ts`).
+// So does what work past memory holds while it runs (`stack/spilled.ts`),
+// and what other workers hold (the model worker's models).
 whenWorking(() => scheduleSweep());
 
 /** What the cache keeps: surfaces, and assets decoded in 8 bits (what draws an area's shape). */
@@ -263,12 +266,13 @@ function linked(): Set<PhotoState> {
 }
 
 /**
- * Lets go until the budget holds: the GPU's pool, its tables, the
- * drawings from values and the decoded assets first, then strokes'
- * drawings but the newest two, then whole photos, least recently used
- * first, then boards' own pictures so far, then previews, then in-between
- * steps, then the newest strokes' drawings. The newest photo's source and
- * result stay, and so does every result another photo reads. A source's and a
+ * Lets go until the budget holds: the GPU's pool, the model worker's idle
+ * models, the GPU's tables, the drawings from values and the decoded
+ * assets first, then strokes' drawings but the newest two, then whole
+ * photos, least recently used first, then boards' own pictures so far,
+ * then previews, then in-between steps, then the newest strokes'
+ * drawings. The newest photo's source and result stay, and so does every
+ * result another photo reads. A source's and a
  * step's pixels go to the scratch when there is one.
  */
 export function trim() {
@@ -282,10 +286,15 @@ export function trim() {
     pooledPictureBytes() +
     keptDrawingBytes() +
     strokeDrawingBytes() +
-    workingBytes();
+    workingBytes() +
+    heldElsewhere();
   if (total <= memoryBudget) return;
   // Pictures the GPU keeps only to make the next one sooner go first.
   total -= letGoPooledPictures(total - memoryBudget);
+  if (total <= memoryBudget) return;
+  // Then models the model worker keeps loaded but idle, the least recently
+  // used first: opened again from the device's files when next asked.
+  total -= letGoElsewhere(total - memoryBudget);
   if (total <= memoryBudget) return;
   // Then what is kept on the GPU for assets (a LUT's table, a picture):
   // read and put up again when asked.

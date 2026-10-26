@@ -4,6 +4,7 @@ import {
   type Flow,
   type FlowProblem,
   isFlowProblem,
+  type PhotoDocument,
   type PhotoPorts,
 } from '@photo/doc';
 import {
@@ -136,14 +137,22 @@ export async function areaPixels(
  */
 export function photoPorts(
   photoId: string,
-  /** Stops what the ports do that can be stopped (a trace): the agent's call canceled. */
-  { signal }: { signal?: StopSignal } = {},
+  {
+    signal,
+    document,
+  }: {
+    /** Stops what the ports do that can be stopped (a trace): the agent's call canceled. */
+    signal?: StopSignal;
+    /** The document the edit is worked out on, when not the photo's own: what an agent proposed. */
+    document?: Pick<PhotoDocument, 'steps' | 'groups'>;
+  } = {},
 ): PhotoPorts {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   const computed = () => usePhotoStore.getState().computePhoto(photoId);
   return {
-    frame: layerFrame(photo),
+    // The canvas at full size, as the document says (RT-184).
+    frame: layerFrame(photo, document),
     combine: async (op, outlines) =>
       combinePaths(await loadPaper(), op, outlines),
     paper: loadPaper,

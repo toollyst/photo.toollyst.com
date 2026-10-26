@@ -11,7 +11,7 @@ import type { GpuRenderer } from '../../render/gpu/renderer';
 import { mappedPicture } from '../../render/gpu/resample';
 import { fillBackground, MOST_CELLS, mixCell } from './mix';
 import { type CollageCell, collagePlan, PLACEHOLDER } from './plan';
-import type { collage } from './spec';
+import { type collage, collageSize } from './spec';
 
 /*
  * Worker only. Collage on the GPU (`render.ts`): each photo drawn to its
@@ -62,10 +62,7 @@ export const gpuCollage: GpuRenderer<typeof collage.props> = (
   const { device } = context;
   const images = [input, ...props.photos.map((id) => context.photo(id))];
   const plan = collagePlan(images, props, context.scale);
-  const size = {
-    width: Math.max(1, Math.round(plan.width)),
-    height: Math.max(1, Math.round(plan.height)),
-  };
+  const size = collageSize(plan);
   const background = rgbaOf(props.background);
   const cells = plan.cells.flatMap((cell) => {
     const region = regionOf(cell, size);
