@@ -1,8 +1,9 @@
 import { halvesFirst } from '../core/resample-filter';
-import { PILE_BYTES } from './band-rows';
+import { PILE_BYTES, ROW_FLOATS } from './band-rows';
 import { FILL_BYTES_A_PIXEL } from './fill-edges';
 import type { PanoramaPlan } from './panorama';
 import { stitchSize } from './panorama';
+import { halfOf, levelsFor } from './pyramid';
 
 /*
  * How much memory Panorama and Merge photos hold while the GPU engine
@@ -78,50 +79,84 @@ function sizingOf(out: Size, shot: Size): { halved: number; bytes: number } {
   };
 }
 
-/** The most a level and those above it add to a level: a third of it (each a quarter of the last). */
-const PYRAMID = 4 / 3;
+/** The pixels of a pyramid's levels of `size` (`stack/pyramid.ts`: the GPU blend's too), all of them. */
+function pyramidPixels({ width, height }: Size): number {
+  let sum = 0;
+  let w = width;
+  let h = height;
+  for (let i = 0; i < levelsFor(width, height); i++) {
+    sum += w * h;
+    w = halfOf(w);
+    h = halfOf(h);
+  }
+  return sum;
+}
+
+/** A pass's uniform and the colors it notes, at most. */
+const PASS_BYTES = 4096;
 
 /**
  * The bytes merging `shots` (the first the result's size, `size`) holds
  * on the GPU (`layers/stack/merge-gpu.ts`), as it allocates them: the
- * shots and the result; and at most meanwhile, a shot sized to the result
- * when it is used (`sizingOf`); the per-pixel modes their stack, the
- * median a pile (`PILE_BYTES`) and a band of each shot sized; exposure
- * fusion the weights' total, a shot lined up with its weight and the
- * pyramid it is blended in (four shots and their sharpness at once in
- * focus stacking).
+ * shots, the result and each shot's warp table (on the GPU and in
+ * memory); and at most meanwhile, a shot sized to the result when it is
+ * used (`sizingOf`) and a grid written over itself once more (a pass
+ * writes a new one, then lets the old go); the per-pixel modes their stack, the median a pile
+ * (`PILE_BYTES`) and a band of each shot sized; exposure fusion the
+ * weights' total, a shot lined up with its weight and the pyramid it is
+ * blended in, its levels halved and the blend's (four shots, their
+ * sharpness and a box of it at once in focus stacking).
  */
-export function stackBytes(size: Size, shots: Size[], mode: string): number {
+export function stackBytes(
+  size: Size,
+  shots: Size[],
+  mode: string,
+  /** The layers a texture array has on the GPU (WebGPU's least). */
+  layers = 256,
+): number {
   const px = pixelsOf(size);
   const held = FLOATS * (shots.reduce((sum, s) => sum + pixelsOf(s), 0) + px);
+  const tables = 2 * shots.length * size.height * ROW_FLOATS * 4;
   const sizings = shots.map((shot) => sizingOf(size, shot));
   const sizing = Math.max(0, ...sizings.map(({ bytes }) => bytes));
-  // The weights' total.
-  const total = 4;
-  // The blend's levels, a shot's halved, and a shot lined up with its
-  // weight.
-  const blend = FLOATS * (PYRAMID + (PYRAMID - 1) + 1);
+  /** A grid of `bytes` a pixel written over itself: once more meanwhile. */
+  const over = (bytes: number) => bytes * px;
+  // The weights' total, a shot lined up with its weight, its levels
+  // halved and the blend's.
+  const levels = pyramidPixels(size);
+  const blend = 4 * px + FLOATS * (px + (levels - px) + levels);
   let work: number;
   if (mode === 'median') {
-    const pile = Math.min(PILE_BYTES, shots.length * FLOATS * px);
-    // A band's rows of a shot, sized from the rows across it reads.
+    // A band's rows of the pile (`render/gpu/bands.ts`'s `pileOf`): its
+    // shots in an array's layers, those past them further down it.
+    const count = shots.length;
     const rows = Math.max(
       1,
-      Math.floor(pile / (shots.length * FLOATS * size.width)),
+      Math.min(
+        size.height,
+        Math.floor(PILE_BYTES / (count * FLOATS * size.width)),
+      ),
     );
-    const band = 2 * FLOATS * size.width * rows;
+    const across = Math.min(count, layers);
+    const pile =
+      FLOATS * size.width * rows * Math.ceil(count / across) * across;
+    // Meanwhile a band of rows a shot is lined up into apart, of a shot
+    // sized and of the result.
+    const band = 3 * FLOATS * size.width * rows;
     // A sizer keeps its shot halved meanwhile.
     const halved = sizings.reduce((sum, { halved }) => sum + halved, 0);
     work = pile + band + halved;
   } else if (mode === 'focus') {
-    // Four shots sized at once, their sharpness and a box of it.
-    work = 4 * sizing + (FLOATS * 2 + total + blend) * px;
+    // Four shots sized at once, their tables together, their sharpness
+    // and a box of it.
+    const group = 4 * size.height * ROW_FLOATS * 4;
+    work = 4 * sizing + group + FLOATS * 2 * px + blend + over(FLOATS);
   } else if (mode === 'hdr') {
-    work = sizing + (total + blend) * px;
+    work = sizing + blend + over(FLOATS);
   } else {
-    work = sizing + FLOATS * px;
+    work = sizing + FLOATS * px + over(FLOATS);
   }
-  return held + work;
+  return held + tables + work + PASS_BYTES;
 }
 
 /** Bytes as people read them: GB from one, else MB. */

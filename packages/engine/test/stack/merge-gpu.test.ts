@@ -12,12 +12,14 @@ import {
   rowsSpilled,
 } from '../../src/render/gpu/bands';
 import {
+  emptyPool,
   newPicture,
   type Picture,
   pooledPictureBytes,
 } from '../../src/render/gpu/picture';
 import { type Warp, warpLayer } from '../../src/stack/align';
 import { ROW_FLOATS } from '../../src/stack/band-rows';
+import { stackBytes } from '../../src/stack/budget';
 import {
   exposureFusion,
   focusStack,
@@ -444,7 +446,20 @@ const PILE_LAYERS = 4;
  */
 function fakeGpu() {
   const live = new Set<FakeTexture>();
+  const buffers = new Set<FakeBuffer>();
   let passes = 0;
+  /**
+   * The most bytes held at once, sampled as each texture or buffer is
+   * made and each submission runs: textures and buffers alive, less the
+   * pool's (let go, kept to be made again).
+   */
+  let peak = 0;
+  const sample = () => {
+    let bytes = -pooledPictureBytes();
+    for (const t of live) bytes += t.data.byteLength;
+    for (const b of buffers) bytes += b.size;
+    peak = Math.max(peak, bytes);
+  };
   const texture = (
     width: number,
     height: number,
@@ -466,18 +481,24 @@ function fakeGpu() {
       destroy: () => live.delete(out),
     };
     live.add(out);
+    sample();
     return out;
   };
   const buffer = (size: number): FakeBuffer => {
     const bytes = new ArrayBuffer(size);
-    return {
+    const out: FakeBuffer = {
       size,
       bytes,
       mapAsync: async () => {},
       getMappedRange: () => bytes,
       unmap() {},
-      destroy() {},
+      destroy: () => {
+        buffers.delete(out);
+      },
     };
+    buffers.add(out);
+    sample();
+    return out;
   };
   const run = (
     label: string,
@@ -571,15 +592,27 @@ function fakeGpu() {
   };
   /** Writes to textures from now that fail (as a device lost does), then those that go. */
   let failing = 0;
-  /** Passes the GPU says are invalid, by name (as a pipeline past a limit is). */
-  const invalid = new Set<string>();
-  let scope: string | null = null;
+  /**
+   * Passes the GPU fails, by name, and the error it raises (as a pipeline
+   * past a limit is invalid, Metal's failed pipeline internal, and a
+   * texture past memory out of memory).
+   */
+  const invalid = new Map<string, GPUErrorFilter>();
+  /** The error scopes pushed, innermost last, and the error each caught. */
+  const scopes: { filter: GPUErrorFilter; error: string | null }[] = [];
+  const raise = (filter: GPUErrorFilter, message: string) => {
+    const scope = [...scopes].reverse().find((s) => s.filter === filter);
+    if (scope && !scope.error) scope.error = message;
+  };
   let named = '';
   const device = {
-    pushErrorScope: () => {
-      scope = null;
+    pushErrorScope: (filter: GPUErrorFilter) => {
+      scopes.push({ filter, error: null });
     },
-    popErrorScope: async () => (scope ? { message: scope } : null),
+    popErrorScope: async () => {
+      const scope = scopes.pop();
+      return scope?.error ? { message: scope.error } : null;
+    },
     limits: {
       maxTextureDimension2D: 16384,
       maxTextureArrayLayers: PILE_LAYERS,
@@ -604,7 +637,8 @@ function fakeGpu() {
             setPipeline: (p: { label: string }) => {
               pipeline = p;
               named = p.label;
-              if (invalid.has(p.label)) scope = 'invalid pipeline';
+              const filter = invalid.get(p.label);
+              if (filter) raise(filter, `${filter} error`);
             },
             setBindGroup: (_: number, g: { entries: Entry[] }) => {
               group = g;
@@ -701,6 +735,7 @@ function fakeGpu() {
         }
       },
       submit(list: { ops: (() => void)[] }[]) {
+        sample();
         for (const { ops } of list) for (const op of ops) op();
       },
     },
@@ -713,6 +748,7 @@ function fakeGpu() {
       failing = count;
     },
     passes: () => passes,
+    peak: () => peak,
   };
 }
 
@@ -1020,6 +1056,36 @@ describe('the GPU merge, pass by pass', () => {
     }
   });
 
+  it('holds at most what `stackBytes` says, of shots of one size or of others', async () => {
+    const all = shots();
+    for (const { mode, warps, picks } of CASES) {
+      for (const others of [false, true]) {
+        emptyPool();
+        const gpu = fakeGpu();
+        const sized = (k: number) => others && k % 2 === 1;
+        await merged(
+          rowsInMemory(gpu.device),
+          picks.map((k) => all[k]),
+          warps,
+          mode,
+          { sized },
+        );
+        // A shot of another size stands here as a copy at the result's
+        // size, made when it is used: a size it is made to from.
+        const sizes = picks.map((_, k) => ({
+          width: sized(k) ? W + 1 : W,
+          height: H,
+        }));
+        expect(
+          gpu.peak(),
+          `${nameOf(mode, warps)}${others ? ', of other sizes' : ''}`,
+        ).toBeLessThanOrEqual(
+          stackBytes({ width: W, height: H }, sizes, mode, PILE_LAYERS),
+        );
+      }
+    }
+  });
+
   it('sizes a shot of another size when it is used, the same floats, and lets it go', async () => {
     const all = shots();
     for (const { mode, warps, picks } of [
@@ -1119,16 +1185,17 @@ describe('the GPU merge, pass by pass', () => {
     }
   });
 
-  it('says which pass the GPU found invalid, never a blank picture', async () => {
+  it('says which pass the GPU failed and how, never a blank picture', async () => {
     const all = shots();
-    for (const [mode, count, pass] of [
-      ['median', 70, 'stack median 70 by bits'],
-      ['median', 3, 'line up'],
-      ['mean', 3, 'stack mean'],
-      ['hdr', 3, 'fusion weight'],
+    for (const [mode, count, pass, filter] of [
+      ['median', 70, 'stack median 70 by bits', 'validation'],
+      ['median', 3, 'line up', 'internal'],
+      ['mean', 3, 'stack mean', 'out-of-memory'],
+      ['hdr', 3, 'fusion weight', 'validation'],
+      ['focus', 3, 'contrast 3', 'internal'],
     ] as const) {
       const gpu = fakeGpu();
-      gpu.invalid.add(pass);
+      gpu.invalid.set(pass, filter);
       const { warps, picks } = many(mode, count);
       await expect(
         merged(
@@ -1137,7 +1204,7 @@ describe('the GPU merge, pass by pass', () => {
           warps,
           mode,
         ),
-      ).rejects.toThrow(`${pass}: invalid pipeline`);
+      ).rejects.toThrow(`${pass}: ${filter} error`);
     }
   });
 

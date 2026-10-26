@@ -325,7 +325,14 @@ type Bound = {
   top: number;
 };
 
-/** What the GPU says of the passes asked of it: the first invalid one, by name, once each is checked. */
+/**
+ * The errors a pass is checked for: invalid (past a limit), internal (a
+ * pipeline Metal could not make) and out of memory; each would otherwise
+ * leave the pass unwritten.
+ */
+const FILTERS: GPUErrorFilter[] = ['out-of-memory', 'internal', 'validation'];
+
+/** What the GPU says of the passes asked of it: the first that failed, by name, once each is checked. */
 type Validation = {
   check(device: GPUDevice, name: string, work: () => void): void;
   /** Throws the first pass found invalid so far. */
@@ -341,16 +348,18 @@ function validation(): Validation {
   };
   return {
     check(device, name, work) {
-      device.pushErrorScope('validation');
+      for (const filter of FILTERS) device.pushErrorScope(filter);
       try {
         work();
       } finally {
-        pending.push(
-          device.popErrorScope().then((error) => {
-            if (error && !failed)
-              failed = new Error(`${name}: ${error.message}`);
-          }),
-        );
+        for (const _ of FILTERS) {
+          pending.push(
+            device.popErrorScope().then((error) => {
+              if (error && !failed)
+                failed = new Error(`${name}: ${error.message}`);
+            }),
+          );
+        }
       }
     },
     thrown,

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { tileBoxes } from '../../src/core/picture-tiles';
 import { memoryDisk, SpillPool } from '../../src/core/spill-plane';
 import { memoryBudgetOf } from '../../src/render/memory-budget';
+import { ROW_FLOATS } from '../../src/stack/band-rows';
 import {
   panoramaBytes,
   panoramaWork,
@@ -178,8 +179,10 @@ describe('merging photos', () => {
   it('holds the shots and a shot’s work, not every shot sized at once', () => {
     const size = { width: 6000, height: 4000 };
     const other = { width: 3300, height: 3200 };
+    // The shots, the result and each shot's warp table.
     const heldOf = (count: number) =>
-      16 * (size.width * size.height * 2 + count * other.width * other.height);
+      16 * (size.width * size.height * 2 + count * other.width * other.height) +
+      2 * (count + 1) * size.height * ROW_FLOATS * 4;
     for (const mode of [
       'hdr',
       'focus',
