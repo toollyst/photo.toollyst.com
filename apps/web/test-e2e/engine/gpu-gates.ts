@@ -102,7 +102,8 @@ export const OLD_IS_WRONG: Record<string, string> = {
   symbols:
     'lays its see-through copies on one canvas in premultiplied bytes, rounded again as it is laid on (2 levels drawn on the CPU)',
   tone: 'judges areas on a 256 px copy, gains rounded to 256 levels',
-  transform: "tilts by the canvas's own smoothing, not bicubic",
+  transform:
+    "tilts by the canvas's own smoothing, not bicubic; fills straightened corners by the sequential fill on bytes, where the GPU fills by the parallel one (another fill, as good)",
   upscale:
     "rounds the model's tiles to bytes; a preview by the canvas's smoothing, not bicubic",
   video:

@@ -40,7 +40,7 @@ import {
   turnedSize,
 } from '../layers/transform/spec';
 import { wideAngleSettings } from '../layers/wide-angle/spec';
-import { fillEdges } from '../stack/fill-edges';
+import { inpaintParallel } from '../retouch/patch-match-parallel';
 import { createCanvas } from './canvas';
 import { exactBlur, exactMapped } from './exact';
 import { meshOf } from './gpu/resample';
@@ -429,19 +429,22 @@ function turned(
 /** Alpha under which a tilted corner pixel is outside the picture, to fill (`transform/gpu.ts`). */
 const OUTSIDE = 250 / 255;
 
+/** What the GPU filled a tilt's corners of: its tilt in floats, where, and the seed (`transform/gpu.ts`'s `fillOf`). */
+export type TiltFill = { floats: Float32Array; hole: Uint8Array; seed: number };
+
 /**
  * A tilt grown with its corners filled from the picture: where a white
- * sheet tilted the same way doesn't reach, `fillEdges` on the tilted
- * picture's bytes (`bytes`: the GPU's, given; else this tilt's own,
- * rounded). The fill is new content made from those bytes, a search over
- * them that a level's difference anywhere may send elsewhere, so the
- * exact fill is found on the very bytes the GPU found it on: its colors
- * and alpha are then held as the rest, the tilt in floats, is.
+ * sheet tilted the same way doesn't reach, the GPU's content-aware fill's
+ * reference (`inpaintParallel`) on the tilted picture's floats, opaque
+ * there. The fill is new content, a search that a difference anywhere
+ * may send elsewhere, so the exact fill is found on the very floats and
+ * hole the GPU found it on (`given`; else this tilt's own): its colors are
+ * then held as the rest, the tilt in floats, is.
  */
 function filledTilt(
   turn: { data: Float32Array; width: number; height: number },
   angle: number,
-  given: Uint8ClampedArray | null = null,
+  given: TiltFill | null = null,
 ) {
   const size = tiltedSize(turn, angle, 'fill');
   const mesh = meshOf(tiltMap(turn, angle, size), size, null);
@@ -459,12 +462,18 @@ function filledTilt(
       : new Float32Array(size.width * size.height * 4);
   const grown = tilt(turn.data);
   const sheet = tilt(solid(turn.width, turn.height, [1, 1, 1, 1]));
-  const hole = new Uint8Array(size.width * size.height);
+  let hole: Uint8Array = new Uint8Array(size.width * size.height);
   for (let p = 0; p < hole.length; p++) {
     hole[p] = sheet[p * 4 + 3] < OUTSIDE ? 1 : 0;
   }
-  const bytes = given ?? Uint8ClampedArray.from(grown, (v) => v * 255);
-  const fill = fillEdges({ ...size, data: bytes }, hole).data;
+  if (given) hole = given.hole;
+  const fill = inpaintParallel(
+    given?.floats ?? grown,
+    size.width,
+    size.height,
+    hole,
+    { seed: given?.seed ?? 1 },
+  );
   for (let p = 0; p < hole.length; p++) {
     // On the line between filled and kept, either side may fall either way.
     if (Math.abs(sheet[p * 4 + 3] - OUTSIDE) < 1e-4) {
@@ -472,7 +481,8 @@ function filledTilt(
       continue;
     }
     if (!hole[p]) continue;
-    for (let c = 0; c < 4; c++) grown[p * 4 + c] = fill[p * 4 + c] / 255;
+    for (let c = 0; c < 3; c++) grown[p * 4 + c] = fill[p * 4 + c];
+    grown[p * 4 + 3] = 1;
   }
   return grown;
 }
@@ -487,7 +497,7 @@ export function exactTransform(
   source: Float32Array,
   width: number,
   height: number,
-  fillBytes: Uint8ClampedArray | null = null,
+  fill: TiltFill | null = null,
 ): Float32Array {
   const turn = turned(
     source,
@@ -499,7 +509,7 @@ export function exactTransform(
   );
   const angle = Number(props.angle);
   if (!angle) return turn.data;
-  if (props.edges === 'fill') return filledTilt(turn, angle, fillBytes);
+  if (props.edges === 'fill') return filledTilt(turn, angle, fill);
   const size = tiltedSize(turn, angle, String(props.edges));
   const mesh = meshOf(tiltMap(turn, angle, size), size, null);
   const out = mesh

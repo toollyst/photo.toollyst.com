@@ -1,16 +1,18 @@
 import { rgbaOf } from '../../render/gpu/color';
 import { framedPicture } from '../../render/gpu/frame';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
+import { gpuFill } from '../../render/gpu/patch-match';
 import {
   closePicture,
   floatsOf,
-  levelsOf,
+  type LevelReadout,
+  levelsBy,
   type Picture,
-  pictureOfFloats,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { mappedPicture } from '../../render/gpu/resample';
-import { fillEdges } from '../../stack/fill-edges';
+import { holeIn } from '../../retouch/patch-match-parallel';
+import { boundsOf } from '../../retouch/pixels';
 import { straightenedSize, tiltMap, type transform, turnedSize } from './spec';
 
 /*
@@ -18,8 +20,7 @@ import { straightenedSize, tiltMap, type transform, turnedSize } from './spec';
  * quarter turns and flips move whole pixels; a tilt draws the picture
  * turned through `resample.ts`'s mesh, read bicubically as a canvas's
  * high-quality drawing reads it, over the background or with its corners
- * filled from the picture (the fill found on the 8-bit picture, as it is
- * new content; the rest stays in floats).
+ * filled from the picture by the GPU's content-aware fill, in floats.
  */
 
 /** A quarter turn or flip: each pixel from the one it lands on, whole. */
@@ -80,6 +81,7 @@ function tilted(
 
 /** Alpha under which a corner pixel is outside the picture, to fill. */
 const OUTSIDE = 250 / 255;
+const WGSL_OUTSIDE = `fn outside(a: f32) -> bool { return a < ${OUTSIDE}; }`;
 
 const WHITE: PixelPass = {
   name: 'white',
@@ -91,50 +93,97 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
+/** A white sheet's tilt read as where to fill: 1 where it doesn't reach. */
+const HOLE: LevelReadout = {
+  name: 'transform hole',
+  code: /* wgsl */ `
+${WGSL_OUTSIDE}
+fn levels(c: vec4f, p: vec2u) -> vec4u {
+  return vec4u(select(0u, 1u, outside(c.a)), 0u, 0u, 0u);
+}
+`,
+};
+
+/** The filled picture made opaque in the hole (where `sheet` doesn't reach), as Fill Edges makes it. */
+const OPAQUE: PixelPass = {
+  name: 'transform fill opaque',
+  values: [],
+  pictures: ['sheet'],
+  code: /* wgsl */ `
+${WGSL_OUTSIDE}
+fn pixel(color: vec4f) -> vec4f {
+  return vec4f(color.rgb, select(color.a, 1.0, outside(textureLoad(sheet, here, 0).a)));
+}
+`,
+};
+
+/** The seed of the corners' fill: the transform has none to give. */
+const FILL_SEED = 1;
+
+/**
+ * The tilted picture and a white sheet turned the same way into the
+ * straightened size, and where the sheet doesn't reach (1s), read off
+ * the GPU by the test the fill's pass makes. Both pictures are the
+ * caller's.
+ */
+async function tiltOf(device: GPUDevice, input: Picture, degrees: number) {
+  const size = straightenedSize(input, degrees, 'fill');
+  const grown = tilted(device, input, degrees, size);
+  const white = runPixelPass(device, WHITE, input, {});
+  const sheet = tilted(device, white, degrees, size);
+  closePicture(device, white);
+  const bytes = await levelsBy(device, sheet, HOLE);
+  const hole = new Uint8Array(size.width * size.height);
+  for (let p = 0; p < hole.length; p++) hole[p] = bytes[p * 4];
+  return { grown, sheet, hole, size };
+}
+
 /**
  * The tilted picture grown with its corners filled from it, where a plain
- * white sheet turned the same way doesn't reach (`render.ts`'s `filled`).
+ * white sheet turned the same way doesn't reach (`render.ts`'s `filled`):
+ * the content-aware fill of the whole picture, on the GPU (the parallel
+ * fill, `render/gpu/patch-match.ts`; the 8-bit layer runs the sequential
+ * one), from its floats, and opaque there.
  */
 async function filled(
   device: GPUDevice,
   input: Picture,
   degrees: number,
 ): Promise<Picture> {
-  const size = straightenedSize(input, degrees, 'fill');
-  const grown = tilted(device, input, degrees, size);
-  const white = runPixelPass(device, WHITE, input, {});
-  const sheet = tilted(device, white, degrees, size);
-  closePicture(device, white);
-  const reach = await floatsOf(device, sheet);
-  closePicture(device, sheet);
-  const { width, height } = size;
-  const hole = new Uint8Array(width * height);
-  for (let p = 0; p < hole.length; p++) {
-    hole[p] = reach[p * 4 + 3] < OUTSIDE ? 1 : 0;
+  const { grown, sheet, hole, size } = await tiltOf(device, input, degrees);
+  const box = boundsOf(hole, size.width, size.height);
+  if (!box) {
+    closePicture(device, sheet);
+    return grown;
   }
-  const floats = await floatsOf(device, grown);
+  // The fill writes the hole's box into `grown` and gives that box.
+  const part = gpuFill(
+    device,
+    grown,
+    box,
+    holeIn(hole, size.width, box),
+    undefined,
+    { x: 0, y: 0, width: size.width, height: size.height },
+    FILL_SEED,
+  );
+  closePicture(device, part);
+  const out = runPixelPass(device, OPAQUE, grown, {}, { pictures: { sheet } });
   closePicture(device, grown);
-  // Its levels as `levelsOf` reads them: clipped and rounded.
-  const bytes = new Uint8ClampedArray(floats.length);
-  for (let i = 0; i < floats.length; i++) bytes[i] = floats[i] * 255;
-  const fill = fillEdges({ width, height, data: bytes }, hole).data;
-  for (let p = 0; p < hole.length; p++) {
-    if (!hole[p]) continue;
-    for (let c = 0; c < 4; c++) floats[p * 4 + c] = fill[p * 4 + c] / 255;
-  }
-  return pictureOfFloats(device, width, height, floats);
+  closePicture(device, sheet);
+  return out;
 }
 
 /**
- * The tilted picture in 8 bits that Fill finds its corners on (`filled`):
- * the bench gives it to the exact fill, which is new content made from
- * those bytes; null when the layer fills nothing.
+ * The tilted picture that Fill fills its corners of (`filled`), in floats,
+ * and where it fills: the bench gives them to the exact fill (the
+ * parallel fill's reference on the CPU), which is new content made from
+ * those very floats; null when the layer fills nothing.
  */
-export async function fillBytesOf(
+export async function fillOf(
   device: GPUDevice,
   input: Picture,
   props: Parameters<GpuRenderer<typeof transform.props>>[1],
-): Promise<Uint8ClampedArray | null> {
+): Promise<{ floats: Float32Array; hole: Uint8Array; seed: number } | null> {
   if (!props.angle || props.edges !== 'fill') return null;
   const turn = turned(
     device,
@@ -143,12 +192,12 @@ export async function fillBytesOf(
     props.flipH,
     props.flipV,
   );
-  const size = straightenedSize(turn, props.angle, 'fill');
-  const grown = tilted(device, turn, props.angle, size);
-  const bytes = await levelsOf(device, grown);
+  const { grown, sheet, hole } = await tiltOf(device, turn, props.angle);
+  const floats = await floatsOf(device, grown);
   closePicture(device, grown);
+  closePicture(device, sheet);
   if (turn !== input) closePicture(device, turn);
-  return bytes;
+  return { floats, hole, seed: FILL_SEED };
 }
 
 export const gpuTransform: GpuRenderer<typeof transform.props> = async (

@@ -34,7 +34,7 @@ import { LOOKS, lookColor } from '../layers/filter/looks';
 import { gpuRenderers } from '../layers/gpu-renderers';
 import { type HueSettings, hueColor } from '../layers/hue/color';
 import { layerStyle } from '../layers/style';
-import { fillBytesOf } from '../layers/transform/gpu';
+import { fillOf } from '../layers/transform/gpu';
 import { guidedFilter } from '../retouch/guided-filter';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels, setAsset } from './assets';
@@ -1045,14 +1045,14 @@ async function exactLayers(
               scale,
             );
           } else if (kind === 'transform') {
-            // Fill finds its corners on the GPU's tilt in bytes: the
+            // Fill finds its corners on the GPU's tilt: the
             // exact fill is found on the same (`filledTilt`).
             exact = exactTransform(
               props,
               from.data,
               from.width,
               from.height,
-              await fillBytesOf(device, start, props as never),
+              await fillOf(device, start, props as never),
             );
           } else {
             exact = await picture(
