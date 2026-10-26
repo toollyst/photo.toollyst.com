@@ -140,25 +140,11 @@ export function filteredPicture(
   if (method === 'nearest') {
     return runPixelPass(device, NEAREST, picture, {}, { width: w, height: h });
   }
-  let source = picture;
+  let source = halvedFor(device, picture, w, h);
   const swap = (next: Picture) => {
     if (source !== picture) closePicture(device, source);
     source = next;
   };
-  while (halvesFirst(source.width, source.height, w, h)) {
-    swap(
-      runPixelPass(
-        device,
-        HALVE,
-        source,
-        {},
-        {
-          width: Math.max(1, Math.floor(source.width / 2)),
-          height: Math.max(1, Math.floor(source.height / 2)),
-        },
-      ),
-    );
-  }
   const across = filterTaps(source.width, w, method);
   const down = filterTaps(source.height, h, method);
   const enlarged = w * h > source.width * source.height;
