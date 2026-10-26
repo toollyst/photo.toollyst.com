@@ -1,5 +1,6 @@
 import type { PathData, Size } from '@photo/engine';
 
+import { canvasSize } from './artboards';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { drawnBounds } from './fit-canvas';
@@ -45,11 +46,13 @@ const line = (...points: XY[]) => ({ closed: false, points });
  */
 export function createTrimMarks(
   photo: PhotoDocument,
-  frame: Size,
+  drawnFrame: Size,
   ids: readonly string[] | undefined,
   marks: TrimMarks = {},
   others: string[] = [],
 ): Edit<string> | null {
+  // The canvas the layers draw on, as the document says (`fit-canvas.ts`).
+  const frame = canvasSize(photo, drawnFrame);
   const bounds = drawnBounds(photo, frame, ids?.length ? ids : undefined);
   if (!bounds) return null;
   const inch = photo.layout?.ppi ?? PPI;
