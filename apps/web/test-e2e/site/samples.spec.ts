@@ -402,15 +402,25 @@ test('a sample’s page says whose photo it works on, where from and under what 
   await expect(
     credit.getByRole('link', { name: 'Unsplash License' }),
   ).toHaveAttribute('href', 'https://unsplash.com/license');
-  // A share-alike photo: its license, and what was done to it.
+  // Share-alike photos: each work's page, the license, what was done to them.
   await page.goto('/samples/cathedral-panorama');
-  await expect(page.getByText(/^Photo credit: /)).toHaveText(
-    'Photo credit: Artem Topchiy on Wikimedia Commons (CC BY-SA 3.0, three shots stitched and corrected, shared under the same license)',
+  const shared = page.getByText(/^Photo credits: /);
+  await expect(shared).toHaveText(
+    'Photo credits: Artem Topchiy (1, 2, 3) on Wikimedia Commons (CC BY-SA 3.0, three shots stitched and corrected, shared under the same license)',
   );
-  // Several photographers, each once.
+  await expect(shared.getByRole('link', { name: 'Photo 2' })).toHaveAttribute(
+    'href',
+    /^https:\/\/commons\.wikimedia\.org\/wiki\/File:2012-07-11_.+_2\)\.jpg$/,
+  );
+  // Several photographers, each once, with each photo's page.
   await page.goto('/samples/wedding-book');
   await expect(page.getByText(/^Photo credits: /)).toHaveText(
-    'Photo credits: Jakob Owens on Unsplash (Unsplash License) · Ben Atkins on Unsplash (Unsplash License)',
+    'Photo credits: Jakob Owens (1, 2) on Unsplash (Unsplash License) · Ben Atkins (1, 2) on Unsplash (Unsplash License)',
+  );
+  // A collection's photo, said as the collection holds it.
+  await page.goto('/samples/old-portrait');
+  await expect(page.getByText(/^Photo credit: /)).toHaveText(
+    'Photo credit: Library of Congress, Prints & Photographs Division (No known restrictions on publication)',
   );
   await page.goto('/samples/noodle-pattern');
   await expect(

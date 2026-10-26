@@ -3,13 +3,16 @@ import { describe, expect, it } from 'vitest';
 import {
   checksOf,
   creditsOf,
+  finalImage,
   isCheck,
   LICENSES,
   SAMPLES,
   type Sample,
   type SampleStep,
+  sharesAlike,
   toolsOf,
 } from '../src/entities/sample';
+import { sampleMetadata } from '../src/pages/sample/model/content';
 
 const step = (tool: string): SampleStep => ({ name: 'A step', say: '', tool });
 const sample = (...tools: string[]): Sample => ({
@@ -85,21 +88,39 @@ describe('a sample’s photos', () => {
     }
   });
 
-  it('names each person once, at their first photo', () => {
+  it('names each person once, at their first photo, with every photo’s page', () => {
     const owens = {
       by: 'Jakob Owens',
       from: 'Unsplash',
       license: 'unsplash',
     } as const;
-    expect(
-      creditsOf({
-        ...sample(),
-        credit: [
-          { ...owens, url: 'https://unsplash.com/photos/a' },
-          { ...owens, url: 'https://unsplash.com/photos/b' },
-        ],
-      }).map((photo) => photo.url),
-    ).toEqual(['https://unsplash.com/photos/a']);
+    const lines = creditsOf({
+      ...sample(),
+      credit: [
+        { ...owens, url: 'https://unsplash.com/photos/a' },
+        { ...owens, by: 'Someone else', url: 'https://unsplash.com/photos/c' },
+        { ...owens, url: 'https://unsplash.com/photos/b' },
+      ],
+    });
+    expect(lines.map((line) => [line.by, line.urls])).toEqual([
+      [
+        'Jakob Owens',
+        ['https://unsplash.com/photos/a', 'https://unsplash.com/photos/b'],
+      ],
+      ['Someone else', ['https://unsplash.com/photos/c']],
+    ]);
     expect(creditsOf(sample())).toEqual([]);
+  });
+
+  it('keeps a share-alike sample’s pictures to where its credit goes', () => {
+    for (const each of SAMPLES)
+      expect(sharesAlike(each), each.id).toBe(
+        each.credit !== 'no photo' &&
+          each.credit.some((photo) => photo.license === 'cc-by-sa-3.0'),
+      );
+    const cathedral = SAMPLES.find((each) => each.id === 'cathedral-panorama');
+    expect(cathedral && sharesAlike(cathedral)).toBe(true);
+    const shared = cathedral && sampleMetadata(cathedral).openGraph?.images;
+    expect(shared ?? []).not.toContain(cathedral && finalImage(cathedral));
   });
 });

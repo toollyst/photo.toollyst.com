@@ -1,4 +1,9 @@
-export { creditsOf, LICENSES } from './lib/credit';
+export {
+  type CreditLine,
+  creditsOf,
+  LICENSES,
+  sharesAlike,
+} from './lib/credit';
 export { kindOf, SAMPLE_KINDS, type SampleKindLook } from './lib/kinds';
 export {
   layersAt,

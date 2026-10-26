@@ -703,6 +703,7 @@ const RECORDED: readonly Sample[] = [
         from: 'Library of Congress',
         url: 'https://www.loc.gov/resource/cph.3f05976',
         license: 'no-known-restrictions',
+        held: true,
       },
     ],
     compare: true,
@@ -811,15 +812,15 @@ const RECORDED: readonly Sample[] = [
     height: 1080,
     widest: 1.33,
     credit: [
-      {
+      ...[1, 2, 3].map((n) => ({
         by: 'Artem Topchiy',
-        from: 'Wikimedia Commons',
-        url: 'https://commons.wikimedia.org/wiki/User:Art-top',
-        license: 'cc-by-sa-3.0',
+        from: 'Wikimedia Commons' as const,
+        url: `https://commons.wikimedia.org/wiki/File:2012-07-11_${encodeURIComponent(`Гатчинский_Павловский_собор_(исходный_файл_для_панорамы_${n})`)}.jpg`,
+        license: 'cc-by-sa-3.0' as const,
         changed: msg(
           'three shots stitched and corrected, shared under the same license',
         ),
-      },
+      })),
     ],
     steps: [
       {

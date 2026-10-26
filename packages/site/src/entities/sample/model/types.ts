@@ -26,6 +26,8 @@ export type PhotoCredit = {
   license: PhotoLicense;
   /** What was done to it, where its license asks for that to be said. */
   changed?: string;
+  /** `by` is the part of `from` that holds it, said "{from}, {by}". */
+  held?: true;
 };
 
 /** A sample: a request Claude worked through in the desktop app. */

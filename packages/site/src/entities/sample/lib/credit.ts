@@ -2,8 +2,14 @@ import { msg } from '@photo/editor/i18n';
 
 import type { PhotoCredit, PhotoLicense, Sample } from '../model/types';
 
-/** Each license's name, and its terms where they are a page. */
-export const LICENSES: Record<PhotoLicense, { name: string; url?: string }> = {
+/**
+ * Each license's name, its terms where they are a page, and whether what is
+ * made from it must be shared under it too.
+ */
+export const LICENSES: Record<
+  PhotoLicense,
+  { name: string; url?: string; alike?: true }
+> = {
   unsplash: {
     name: msg('Unsplash License'),
     url: 'https://unsplash.com/license',
@@ -15,21 +21,41 @@ export const LICENSES: Record<PhotoLicense, { name: string; url?: string }> = {
   'cc-by-sa-3.0': {
     name: 'CC BY-SA 3.0',
     url: 'https://creativecommons.org/licenses/by-sa/3.0/',
+    alike: true,
   },
-  'no-known-restrictions': { name: msg('No known restrictions') },
+  'no-known-restrictions': {
+    name: msg('No known restrictions on publication'),
+  },
+};
+
+/** One person's photos on a sample's page: who, where, and each photo's page. */
+export type CreditLine = Omit<PhotoCredit, 'url'> & {
+  urls: readonly string[];
 };
 
 /**
- * A sample's photos as its page says them: each person once (at their
- * first photo's page), in the order they come; none for a blank canvas.
+ * A sample's photos as its page says them: each person once (where their
+ * first photo comes), with every photo of theirs a link of its own; none
+ * for a blank canvas.
  */
-export const creditsOf = (sample: Sample): readonly PhotoCredit[] => {
+export const creditsOf = (sample: Sample): readonly CreditLine[] => {
   if (sample.credit === 'no photo') return [];
-  const seen = new Set<string>();
-  return sample.credit.filter((photo) => {
+  const lines = new Map<string, CreditLine>();
+  for (const { url, ...photo } of sample.credit) {
     const who = `${photo.by}|${photo.from}|${photo.license}`;
-    if (seen.has(who)) return false;
-    seen.add(who);
-    return true;
-  });
+    const line = lines.get(who);
+    lines.set(
+      who,
+      line ? { ...line, urls: [...line.urls, url] } : { ...photo, urls: [url] },
+    );
+  }
+  return [...lines.values()];
 };
+
+/**
+ * Whether a sample's pictures must be shared under its photos' license
+ * (CC BY-SA): they then go out only where the credit goes with them.
+ */
+export const sharesAlike = (sample: Sample): boolean =>
+  sample.credit !== 'no photo' &&
+  sample.credit.some((photo) => LICENSES[photo.license].alike);
