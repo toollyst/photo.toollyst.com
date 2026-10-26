@@ -22,6 +22,8 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(얼굴·몸 다듬기
 
 `denoise` 레이어는 모델 항목 `denoise`(SCUNet real GAN, 91 MB, WebGPU면 빠름)로 어두운 곳·높은 ISO의 노이즈와 JPEG 깍두기를 걷어 냅니다. 사진을 512 px 타일로 나눠 겹친 곳을 섞어 돌리고(업스케일과 같은 `core/tiles.ts`의 `runTiles`, `fixed`: 모델은 늘 512 × 512를 보고 작은 그림은 거울로 채움), `strength`가 입력과 섞습니다(0이면 모델을 돌리지 않음). 미리보기는 2048 사본에 모델을 돌립니다(줄인 사본도 같은 깨끗한 그림이 됨). ONNX Runtime Web은 1.30입니다(1.23의 WebGPU는 SCUNet을 못 돌림).
 
+**긴 작업**(사용자, 2026-10-26: "긴 작업으로"): 픽셀마다 약 1.1M MAC이라 24 MP는 GPU 최대로도 13초 넘게, ONNX Runtime Web으로는 몇 분 걸려 G5의 "레이어마다 1초"에서 빠지는 하나의 예외입니다(모델과 품질은 그대로; docs/high-bit-pipeline.md §7 "G5"). 큰 사진은 2048 px 미리보기(타일 15개)가 먼저 나오고, 원본 크기(24 MP에 타일 117개)는 뒤에서 계산하며 놓은 타일 수를 말합니다: 무대의 계산 중 자리에 "Reducing noise… 12 of 117", 기다리는 에이전트에게는 그 호출의 진행 알림(`export`·`render_photo`·`check`가 끝날 때까지 기다림). 값을 바꾸거나 레이어를 지우면 다음 타일에서 멈추고 새 값으로 다시 시작하고, 위에 레이어를 더하거나 위의 슬라이더를 움직이면 멈추지 않고 이어 갑니다. 끝난 결과는 다른 단계처럼 캐시되어(메모리 예산을 넘으면 디스크 스크래치) 위의 레이어를 고쳐도 다시 계산하지 않습니다. 다른 사진은 기다리지 않습니다(모델은 모델 워커에서). 시험: `engine/denoise-long.spec.ts`, Vitest `test/render/long-layers.test.ts`·`test/core/tiles.test.ts`.
+
 ## colorize 레이어
 
 `colorize` 레이어(포토샵의 뉴럴 필터 Colorize)는 모델 항목 `colorize`(DDColor tiny, 135 MB, WebGPU면 빠름)가 512 × 512 회색 사본의 색(Lab의 a, b)만 주고 사진의 밝기는 원본 크기 그대로 둡니다(`filters/colorize.ts`, 순수 함수; 미리보기와 원본이 같은 색, 마지막 두 답은 입력으로 기억). 자동 색(`auto`, 끄면 사진의 원래 색), 초점(`points`: `prop.colorPoints`의 `whole`이라 그림의 0–1, 근처이고 밝기가 비슷한 곳을 그 색으로; 모델 없이도 손으로 칠함), 채도·시안/빨강·마젠타/초록·노랑/파랑, 색 얼룩 줄이기. 에이전트는 `add_layer`·`set_values`. 화면은 아직.
