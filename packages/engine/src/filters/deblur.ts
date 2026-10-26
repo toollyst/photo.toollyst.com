@@ -12,6 +12,21 @@ export type BlurShape =
   | { kind: 'lens'; radius: number }
   | { kind: 'motion'; length: number; angle: number };
 
+/** A disc of whole `r` pixels, row by row from −r: each row's half width, and how many pixels it holds. */
+export function discSpans(r: number): { spans: Int32Array; count: number } {
+  const spans = new Int32Array(2 * r + 1);
+  let count = 0;
+  for (let dy = -r; dy <= r; dy++) {
+    const span = Math.floor(Math.sqrt(r * r - dy * dy) + 0.5);
+    spans[dy + r] = span;
+    count += span * 2 + 1;
+  }
+  return { spans, count };
+}
+
+/** A disc's whole radius in pixels. */
+export const discRadius = (radius: number) => Math.max(1, Math.round(radius));
+
 /** `plane` blurred by a disc of `radius` pixels: rows of a circle, by running sums. */
 function discBlur(
   plane: Float32Array,
@@ -19,7 +34,7 @@ function discBlur(
   height: number,
   radius: number,
 ): Float32Array {
-  const r = Math.max(1, Math.round(radius));
+  const r = discRadius(radius);
   // Each row's running sum, edges clamped by padding with the end values.
   const pad = r;
   const stride = width + 2 * pad + 1;
@@ -32,13 +47,7 @@ function discBlur(
       sums[y * stride + x + pad + 1] = sum;
     }
   }
-  const spans = new Int32Array(2 * r + 1);
-  let count = 0;
-  for (let dy = -r; dy <= r; dy++) {
-    const span = Math.floor(Math.sqrt(r * r - dy * dy) + 0.5);
-    spans[dy + r] = span;
-    count += span * 2 + 1;
-  }
+  const { spans, count } = discSpans(r);
   const out = new Float32Array(plane.length);
   const bases = new Int32Array(2 * r + 1);
   for (let y = 0; y < height; y++) {
@@ -58,14 +67,12 @@ function discBlur(
   return out;
 }
 
-/** `plane` blurred along a line `length` pixels long at `angle` degrees (counterclockwise). */
-function lineBlur(
-  plane: Float32Array,
-  width: number,
-  height: number,
-  length: number,
-  angle: number,
-): Float32Array {
+/**
+ * A line `length` pixels long at `angle` degrees (counterclockwise) as
+ * taps: each one's whole-pixel offset and its four bilinear weights (the
+ * pixel, the one right, below, below right), each over the taps.
+ */
+export function lineTaps(length: number, angle: number) {
   const taps = Math.max(2, Math.round(length) + 1);
   const turn = (angle * Math.PI) / 180;
   const dx = Math.cos(turn);
@@ -89,6 +96,18 @@ function lineBlur(
       k * 4,
     );
   }
+  return { taps, ix, iy, weights };
+}
+
+/** `plane` blurred along a line `length` pixels long at `angle` degrees (counterclockwise). */
+function lineBlur(
+  plane: Float32Array,
+  width: number,
+  height: number,
+  length: number,
+  angle: number,
+): Float32Array {
+  const { taps, ix, iy, weights } = lineTaps(length, angle);
   const margin = Math.ceil(length / 2) + 2;
   const read = (x: number, y: number) =>
     plane[
@@ -140,9 +159,9 @@ const blurBy = (
     : lineBlur(plane, width, height, shape.length, shape.angle);
 
 /** Rounds of Richardson–Lucy: most of a blur undone, the grain not yet blown up. */
-const ROUNDS = 8;
+export const DEBLUR_ROUNDS = 8;
 /** Lifts the dark so the ratios stay finite. */
-const FLOOR = 1;
+export const DEBLUR_FLOOR = 1;
 
 /**
  * What deconvolving `light` (0–255 brightness) by `shape` adds a pixel:
@@ -155,9 +174,9 @@ function deconvolved(
   height: number,
   shape: BlurShape,
 ): Float32Array {
-  const lifted = light.map((v) => v + FLOOR);
+  const lifted = light.map((v) => v + DEBLUR_FLOOR);
   const estimate = Float32Array.from(lifted);
-  for (let round = 0; round < ROUNDS; round++) {
+  for (let round = 0; round < DEBLUR_ROUNDS; round++) {
     const blurred = blurBy(estimate, width, height, shape);
     const ratio = new Float32Array(light.length);
     for (let i = 0; i < light.length; i++) {
@@ -166,8 +185,8 @@ function deconvolved(
     const back = blurBy(ratio, width, height, shape);
     for (let i = 0; i < light.length; i++) {
       estimate[i] = Math.min(
-        255 + FLOOR,
-        Math.max(FLOOR, estimate[i] * back[i]),
+        255 + DEBLUR_FLOOR,
+        Math.max(DEBLUR_FLOOR, estimate[i] * back[i]),
       );
     }
   }
@@ -254,15 +273,33 @@ export function deblurCorrection(
   height: number,
   shape: BlurShape,
 ): Float32Array {
+  const plan = deblurPlan(width, height, shape);
+  if (!plan) return deconvolved(light, width, height, shape);
+  const { w, h } = plan;
+  const small = shrink(light, width, height, w, h);
+  return grow(deconvolved(small, w, h, plan.shape), w, h, width, height);
+}
+
+/**
+ * Where `deblurCorrection` deconvolves a blur larger than `MOST_RADIUS`:
+ * the smaller copy's size and the blur at that size (null: at full size).
+ */
+export function deblurPlan(
+  width: number,
+  height: number,
+  shape: BlurShape,
+): { w: number; h: number; shape: BlurShape } | null {
   const size = shape.kind === 'lens' ? shape.radius : shape.length / 2;
   const scale = Math.min(1, MOST_RADIUS / Math.max(size, 1e-6));
-  if (scale >= 1) return deconvolved(light, width, height, shape);
+  if (scale >= 1) return null;
   const w = Math.max(8, Math.round(width * scale));
   const h = Math.max(8, Math.round(height * scale));
-  const small = shrink(light, width, height, w, h);
-  const smaller: BlurShape =
-    shape.kind === 'lens'
-      ? { kind: 'lens', radius: shape.radius * (w / width) }
-      : { ...shape, length: shape.length * (w / width) };
-  return grow(deconvolved(small, w, h, smaller), w, h, width, height);
+  return {
+    w,
+    h,
+    shape:
+      shape.kind === 'lens'
+        ? { kind: 'lens', radius: shape.radius * (w / width) }
+        : { ...shape, length: shape.length * (w / width) },
+  };
 }

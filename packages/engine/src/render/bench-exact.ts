@@ -22,6 +22,7 @@ import {
   gridAt,
   squeezed,
 } from '../filters/colorize';
+import { deblurCorrection } from '../filters/deblur';
 import { sharpenPixels } from '../filters/detail';
 import { convolveInto, readKernel } from '../filters/displace';
 import { type GalleryEffect, galleryEffect } from '../filters/gallery';
@@ -186,13 +187,45 @@ const custom: Picture = (props, source, width, height) => {
 const sharpen: Picture = (props, source, width, height, _other, scale) => {
   const reach = n(props, 'radius') * scale;
   const data = source.map((v) => v * 255);
-  const soft = exactBlur(source, width, height, reach).map((v) => v * 255);
+  const soft =
+    props.remove === 'lens' || props.remove === 'motion'
+      ? deblurredSoft(source, width, height, props, reach)
+      : exactBlur(source, width, height, reach).map((v) => v * 255);
   sharpenPixels(data, soft, width, height, {
     ...(props as unknown as Parameters<typeof sharpenPixels>[4]),
     reach,
   });
   return data.map((v) => v / 255);
 };
+
+/** Removing a lens or motion blur: the picture (levels) less what deconvolving its brightness adds, on the CPU. */
+function deblurredSoft(
+  source: Float32Array,
+  width: number,
+  height: number,
+  props: Props,
+  reach: number,
+): Float32Array {
+  const light = new Float32Array(width * height);
+  for (let p = 0; p < light.length; p++) {
+    const i = p * 4;
+    light[p] =
+      (0.299 * source[i] + 0.587 * source[i + 1] + 0.114 * source[i + 2]) * 255;
+  }
+  const correction = deblurCorrection(
+    light,
+    width,
+    height,
+    props.remove === 'motion'
+      ? { kind: 'motion', length: reach * 2, angle: n(props, 'angle') }
+      : { kind: 'lens', radius: reach },
+  );
+  const soft = source.map((v) => v * 255);
+  for (let p = 0; p < light.length; p++) {
+    for (let c = 0; c < 3; c++) soft[p * 4 + c] -= correction[p];
+  }
+  return soft;
+}
 
 const sketch: Picture = (props, source, width, height) => {
   const count = width * height;
@@ -744,6 +777,9 @@ export const EXACT_PICTURES: Record<
       { threshold: 0 },
       { threshold: 0, masking: 0, noise: 0, shadowFade: 0, highlightFade: 0 },
       { threshold: 0, detail: 100 },
+      { threshold: 0, remove: 'lens', radius: 3 },
+      { threshold: 0, remove: 'motion', radius: 3, angle: 30 },
+      { threshold: 0, remove: 'lens', radius: 9 },
     ],
     picture: sharpen,
   },

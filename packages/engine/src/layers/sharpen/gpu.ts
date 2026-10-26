@@ -1,14 +1,8 @@
-import { deblurCorrection } from '../../filters/deblur';
 import { blurPicture, boxBlurPicture } from '../../render/gpu/blur';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import {
-  closePicture,
-  floatsOf,
-  type Picture,
-  pictureOfFloats,
-} from '../../render/gpu/picture';
+import { closePicture, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import type { PropsOf } from '../../schema';
+import { deblurredPicture } from './deblur-gpu';
 import type { sharpen } from './spec';
 
 /*
@@ -17,10 +11,8 @@ import type { sharpen } from './spec';
  * its blur (or, removing a lens or motion blur, from what deconvolving it
  * gives), held to the overshoot Detail allows, kept to edges by Masking,
  * faded in the shadows and highlights, its grain smoothed by Reduce
- * Noise. Deconvolving still runs on the CPU, in floats.
+ * Noise. Deconvolving is passes too (`deblur-gpu.ts`).
  */
-
-type Props = PropsOf<typeof sharpen.props>;
 
 /** The picture's edges (`edgeMask` before its spread) in red, its gray in green. */
 const FEATURES: PixelPass = {
@@ -88,39 +80,7 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-/**
- * The picture less what deconvolving its brightness by the lens or motion
- * blur adds (`render.ts`'s `undone`), worked out on the CPU in floats.
- */
-async function undone(
-  device: GPUDevice,
-  input: Picture,
-  props: Props,
-  reach: number,
-): Promise<Picture> {
-  const { width, height } = input;
-  const data = await floatsOf(device, input);
-  const light = new Float32Array(width * height);
-  for (let p = 0; p < light.length; p++) {
-    const i = p * 4;
-    light[p] =
-      (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) * 255;
-  }
-  const correction = deblurCorrection(
-    light,
-    width,
-    height,
-    props.remove === 'motion'
-      ? { kind: 'motion', length: reach * 2, angle: props.angle }
-      : { kind: 'lens', radius: reach },
-  );
-  for (let p = 0; p < light.length; p++) {
-    for (let c = 0; c < 3; c++) data[p * 4 + c] -= correction[p] / 255;
-  }
-  return pictureOfFloats(device, width, height, data);
-}
-
-export const gpuSharpen: GpuRenderer<typeof sharpen.props> = async (
+export const gpuSharpen: GpuRenderer<typeof sharpen.props> = (
   input,
   props,
   { device, scale, status },
@@ -130,7 +90,13 @@ export const gpuSharpen: GpuRenderer<typeof sharpen.props> = async (
   const removes = props.remove === 'lens' || props.remove === 'motion';
   if (removes) status('Removing the blur…');
   const soft = removes
-    ? await undone(device, input, props, reach)
+    ? deblurredPicture(
+        device,
+        input,
+        props.remove === 'motion'
+          ? { kind: 'motion', length: reach * 2, angle: props.angle }
+          : { kind: 'lens', radius: reach },
+      )
     : blurPicture(device, input, reach);
   const made: Picture[] = soft === input ? [] : [soft];
   const fades = props.shadowFade > 0 || props.highlightFade > 0;
