@@ -614,9 +614,6 @@ importers:
       '@photo/ui':
         specifier: workspace:*
         version: link:../ui
-      '@photo/ui-scene':
-        specifier: workspace:*
-        version: link:../ui-scene
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
