@@ -1,3 +1,4 @@
+export { creditsOf, LICENSES } from './lib/credit';
 export { kindOf, SAMPLE_KINDS, type SampleKindLook } from './lib/kinds';
 export {
   layersAt,
@@ -16,5 +17,12 @@ export {
   toolsOf,
 } from './lib/sample';
 export { SAMPLES } from './model/samples';
-export type { Sample, SampleKind, SampleStep } from './model/types';
+export type {
+  PhotoCredit,
+  PhotoLicense,
+  Sample,
+  SampleKind,
+  SampleStep,
+} from './model/types';
 export { SampleCard } from './ui/sample-card';
+export { SampleCredit } from './ui/sample-credit';

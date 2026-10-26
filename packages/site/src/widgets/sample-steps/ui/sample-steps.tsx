@@ -12,7 +12,12 @@ import {
   useState,
 } from 'react';
 
-import { isCheck, type Sample, stepImage } from '../../../entities/sample';
+import {
+  isCheck,
+  type Sample,
+  SampleCredit,
+  stepImage,
+} from '../../../entities/sample';
 import { usePictureStack } from '../../../shared/lib/picture-stack';
 import { tiltOf } from '../../../shared/lib/tilt';
 import { Say } from '../../../shared/ui/pop';
@@ -307,6 +312,11 @@ export function SampleSteps({ sample }: { sample: Sample }) {
           );
         })}
       </ol>
+      <SampleCredit
+        sample={sample}
+        t={t}
+        className="mt-7 max-lg:mt-6 max-sm:mt-5 lg:col-start-2 lg:row-start-3"
+      />
     </section>
   );
 }

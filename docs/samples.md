@@ -16,7 +16,7 @@
    - `drop <sample>`: 마지막 단계의 기록을 지움(앱의 편집은 `undo`로 따로).
    - `compare <sample> before|after --show <photoId>`: 여러 사진의 샘플에서 전·후 비교에 쓸 사진 한 장을 그대로(처음 열었을 때 `before`, 끝에 `after`) 같은 크기로 `before.webp`·`after.webp`에 둠(단계 그림은 여러 장의 시트라서).
 5. 결과는 `out/samples/<sample>/`(`replay.json`, `steps/`)이고 gitignore입니다. `replay.json`의 인자에는 이 기기의 경로가 들어 있으므로 그대로 싣지 않습니다.
-6. 웹에 싣기: 단계 그림을 `../assets/photo/replays/<sample>/NN.webp`로 복사하고(`compare`로 둔 것은 `before.webp`·`after.webp`도, 사이트의 샘플에 `compare: true`), 이름·말·도구와 마지막 그림의 크기·가장 넓은 단계의 비율을 사이트의 `packages/site/src/entities/sample/model/samples.ts`에 `msg()`로 적고, 한국어를 `locale-ko/src/site.ts`에 더합니다. 개발 서버는 체크아웃의 그림을 바로 보여 주고, 배포 전에 `pnpm assets:publish`로 올립니다(사람이 정할 때만).
+6. 웹에 싣기: 단계 그림을 `../assets/photo/replays/<sample>/NN.webp`로 복사하고(`compare`로 둔 것은 `before.webp`·`after.webp`도, 사이트의 샘플에 `compare: true`), 이름·말·도구와 마지막 그림의 크기·가장 넓은 단계의 비율을 사이트의 `packages/site/src/entities/sample/model/samples.ts`에 `msg()`로 적고, 사진의 출처를 `credit`에 CREDITS.md와 같게 적고(작가·출처 페이지·라이선스, CC BY-SA면 바꾼 것; 빈 캔버스는 `'no photo'`, 샘플 페이지에 한 줄로 나옴), 한국어를 `locale-ko/src/site.ts`에 더합니다. 개발 서버는 체크아웃의 그림을 바로 보여 주고, 배포 전에 `pnpm assets:publish`로 올립니다(사람이 정할 때만).
 7. 세션은 `out/stop`을 만들면 끝납니다. 창의 콘솔 오류·경고는 세션 출력에 나옵니다. 내보낸 파일(`export`)은 `out/look`에 저장됩니다.
 
 ## 원칙

@@ -892,4 +892,14 @@ export const site: Messages = {
   'Now showing {title}': '지금 보는 샘플: {title}',
   'the app, samples of what an AI made in it, and questions':
     '앱, AI가 앱에서 만든 샘플, 자주 묻는 질문',
+  'Photo credit: {who}': '사진 출처: {who}',
+  'Photo credits: {who}': '사진 출처: {who}',
+  '{by} on {from}': '{from}의 {by}',
+  'Drawn on a blank canvas, no photo':
+    '빈 캔버스에 그린 것으로, 사진이 없습니다',
+  'Unsplash License': 'Unsplash 라이선스',
+  'Pexels License': 'Pexels 라이선스',
+  'No known restrictions': '알려진 사용 제한 없음',
+  'three shots stitched and corrected, shared under the same license':
+    '세 장을 이어 붙이고 보정함, 같은 라이선스로 공유',
 };

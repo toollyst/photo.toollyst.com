@@ -18,6 +18,20 @@ const RECORDED: readonly Sample[] = [
     width: 2160,
     height: 1439,
     widest: 1.5,
+    credit: [
+      {
+        by: 'Cara Denison',
+        from: 'Pexels',
+        url: 'https://www.pexels.com/photo/35345685/',
+        license: 'pexels',
+      },
+      {
+        by: 'Jim Luo',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/h8j7V1accWE',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the house'),
@@ -94,6 +108,14 @@ const RECORDED: readonly Sample[] = [
     width: 1443,
     height: 2160,
     widest: 0.67,
+    credit: [
+      {
+        by: 'Gus Tu Njana',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/BOW0zIGpUGI',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the portrait'),
@@ -163,6 +185,14 @@ const RECORDED: readonly Sample[] = [
     width: 2160,
     height: 1440,
     widest: 1.5,
+    credit: [
+      {
+        by: 'Avtar Singh',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/MkuwnDkT1s0',
+        license: 'unsplash',
+      },
+    ],
     compare: true,
     steps: [
       {
@@ -262,6 +292,14 @@ const RECORDED: readonly Sample[] = [
     width: 1600,
     height: 1067,
     widest: 1.5,
+    credit: [
+      {
+        by: 'Kamilla Isalieva',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/2-RqGgckAI8',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the view'),
@@ -420,6 +458,14 @@ const RECORDED: readonly Sample[] = [
     width: 2160,
     height: 1440,
     widest: 1.5,
+    credit: [
+      {
+        by: 'Hiep Duong',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/Z0aBm6359Oo',
+        license: 'unsplash',
+      },
+    ],
     compare: true,
     steps: [
       {
@@ -490,6 +536,14 @@ const RECORDED: readonly Sample[] = [
     width: 2160,
     height: 1215,
     widest: 1.78,
+    credit: [
+      {
+        by: 'Maxence Amé',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/q-SVTxLkFUk',
+        license: 'unsplash',
+      },
+    ],
     compare: true,
     steps: [
       {
@@ -560,6 +614,20 @@ const RECORDED: readonly Sample[] = [
     width: 1745,
     height: 2160,
     widest: 1.25,
+    credit: [
+      {
+        by: 'conner bowe',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/JOXBKxiZEU8',
+        license: 'unsplash',
+      },
+      {
+        by: 'Jim Luo',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/h8j7V1accWE',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the lighthouse'),
@@ -629,6 +697,14 @@ const RECORDED: readonly Sample[] = [
     width: 1509,
     height: 2160,
     widest: 0.7,
+    credit: [
+      {
+        by: 'Prints & Photographs Division',
+        from: 'Library of Congress',
+        url: 'https://www.loc.gov/resource/cph.3f05976',
+        license: 'no-known-restrictions',
+      },
+    ],
     compare: true,
     steps: [
       {
@@ -734,6 +810,17 @@ const RECORDED: readonly Sample[] = [
     width: 904,
     height: 1080,
     widest: 1.33,
+    credit: [
+      {
+        by: 'Artem Topchiy',
+        from: 'Wikimedia Commons',
+        url: 'https://commons.wikimedia.org/wiki/User:Art-top',
+        license: 'cc-by-sa-3.0',
+        changed: msg(
+          'three shots stitched and corrected, shared under the same license',
+        ),
+      },
+    ],
     steps: [
       {
         name: msg('The lower shot'),
@@ -794,6 +881,7 @@ const RECORDED: readonly Sample[] = [
     width: 1080,
     height: 675,
     widest: 1.6,
+    credit: 'no photo',
     steps: [
       {
         name: msg('A sheet for the brand'),
@@ -891,6 +979,14 @@ const RECORDED: readonly Sample[] = [
     width: 810,
     height: 1080,
     widest: 0.75,
+    credit: [
+      {
+        by: 'Anton K Wibowo',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/4zEx6ApowrE',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the shot'),
@@ -967,6 +1063,14 @@ const RECORDED: readonly Sample[] = [
     width: 1080,
     height: 1080,
     widest: 1.0,
+    credit: [
+      {
+        by: 'Jeremie Aubut',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/mXu1SpzHq6w',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the portrait'),
@@ -1055,6 +1159,14 @@ const RECORDED: readonly Sample[] = [
     width: 1080,
     height: 764,
     widest: 1.41,
+    credit: [
+      {
+        by: 'Puscas Adryan',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/2cfj0Y5ch00',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('The spread'),
@@ -1131,6 +1243,7 @@ const RECORDED: readonly Sample[] = [
     width: 2160,
     height: 2160,
     widest: 1.0,
+    credit: 'no photo',
     steps: [
       {
         name: msg('A clear canvas'),
@@ -1193,6 +1306,14 @@ const RECORDED: readonly Sample[] = [
     width: 864,
     height: 1080,
     widest: 1.5,
+    credit: [
+      {
+        by: 'Kelly Sikkema',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/5R5Trsu1aIM',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the box'),
@@ -1262,6 +1383,14 @@ const RECORDED: readonly Sample[] = [
     width: 864,
     height: 1080,
     widest: 1.23,
+    credit: [
+      {
+        by: 'Andrés Gómez',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/RP7cgKNW2-g',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the scan'),
@@ -1352,6 +1481,20 @@ const RECORDED: readonly Sample[] = [
     width: 1728,
     height: 2160,
     widest: 1.5,
+    credit: [
+      {
+        by: 'Kyle Glenn',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/SrASYZZpyjw',
+        license: 'unsplash',
+      },
+      {
+        by: 'Noah Blaine Clark',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/iU04dYsP810',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('Open the portrait'),
@@ -1421,6 +1564,14 @@ const RECORDED: readonly Sample[] = [
     width: 1540,
     height: 2160,
     widest: 0.71,
+    credit: [
+      {
+        by: 'conner bowe',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/JOXBKxiZEU8',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('The page and the photo'),
@@ -1490,6 +1641,32 @@ const RECORDED: readonly Sample[] = [
     width: 864,
     height: 1080,
     widest: 0.8,
+    credit: [
+      {
+        by: 'Kamilla Isalieva',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/2-RqGgckAI8',
+        license: 'unsplash',
+      },
+      {
+        by: 'Maxence Amé',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/q-SVTxLkFUk',
+        license: 'unsplash',
+      },
+      {
+        by: 'Kyle Glenn',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/SrASYZZpyjw',
+        license: 'unsplash',
+      },
+      {
+        by: 'Hiep Duong',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/Z0aBm6359Oo',
+        license: 'unsplash',
+      },
+    ],
     steps: [
       {
         name: msg('The template'),
@@ -1552,6 +1729,7 @@ const RECORDED: readonly Sample[] = [
     width: 864,
     height: 1080,
     widest: 0.8,
+    credit: 'no photo',
     steps: [
       {
         name: msg('A post to fill'),
@@ -1635,6 +1813,7 @@ const RECORDED: readonly Sample[] = [
     width: 2160,
     height: 1045,
     widest: 2.07,
+    credit: 'no photo',
     steps: [
       {
         name: msg('Two tiles'),
@@ -1697,6 +1876,26 @@ const RECORDED: readonly Sample[] = [
     width: 2160,
     height: 720,
     widest: 3.0,
+    credit: [
+      {
+        by: 'Annie Spratt',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/n42ogaQn32o',
+        license: 'unsplash',
+      },
+      {
+        by: 'Maria Cortes',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/sLXRjF-btew',
+        license: 'unsplash',
+      },
+      {
+        by: 'John Forson',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/cmQ13SkCZmc',
+        license: 'unsplash',
+      },
+    ],
     compare: true,
     steps: [
       {
@@ -1774,6 +1973,32 @@ const RECORDED: readonly Sample[] = [
     width: 2160,
     height: 600,
     widest: 3.6,
+    credit: [
+      {
+        by: 'Jakob Owens',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/mLIurLmSRAY',
+        license: 'unsplash',
+      },
+      {
+        by: 'Jakob Owens',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/SiniLJkXhMc',
+        license: 'unsplash',
+      },
+      {
+        by: 'Ben Atkins',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/B4qVLPOvZzc',
+        license: 'unsplash',
+      },
+      {
+        by: 'Ben Atkins',
+        from: 'Unsplash',
+        url: 'https://unsplash.com/photos/D36BWP11w0Y',
+        license: 'unsplash',
+      },
+    ],
     compare: true,
     steps: [
       {

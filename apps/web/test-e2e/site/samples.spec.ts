@@ -387,3 +387,38 @@ test('a sample’s page has the home’s bar', async ({ page }) => {
     page.getByRole('heading', { name: 'Before you download' }),
   ).toBeInViewport();
 });
+
+test('a sample’s page says whose photo it works on, where from and under what license', async ({
+  page,
+}) => {
+  await page.goto('/samples/product-ad');
+  const credit = page.getByText(/^Photo credit: /);
+  await expect(credit).toHaveText(
+    'Photo credit: Avtar Singh on Unsplash (Unsplash License)',
+  );
+  await expect(
+    credit.getByRole('link', { name: 'Avtar Singh' }),
+  ).toHaveAttribute('href', 'https://unsplash.com/photos/MkuwnDkT1s0');
+  await expect(
+    credit.getByRole('link', { name: 'Unsplash License' }),
+  ).toHaveAttribute('href', 'https://unsplash.com/license');
+  // A share-alike photo: its license, and what was done to it.
+  await page.goto('/samples/cathedral-panorama');
+  await expect(page.getByText(/^Photo credit: /)).toHaveText(
+    'Photo credit: Artem Topchiy on Wikimedia Commons (CC BY-SA 3.0, three shots stitched and corrected, shared under the same license)',
+  );
+  // Several photographers, each once.
+  await page.goto('/samples/wedding-book');
+  await expect(page.getByText(/^Photo credits: /)).toHaveText(
+    'Photo credits: Jakob Owens on Unsplash (Unsplash License) · Ben Atkins on Unsplash (Unsplash License)',
+  );
+  await page.goto('/samples/noodle-pattern');
+  await expect(
+    page.getByText('Drawn on a blank canvas, no photo'),
+  ).toBeVisible();
+  await page.goto('/ko/samples/product-ad');
+  await expect(page.getByText(/^사진 출처: /)).toHaveText(
+    '사진 출처: Unsplash의 Avtar Singh (Unsplash 라이선스)',
+  );
+  await expectNoHorizontalOverflow(page);
+});
