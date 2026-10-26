@@ -1,0 +1,13 @@
+language js
+
+// The site's colours and shadows are the design's tokens (the editor's
+// styles/editor.css and the ui's globals.css), so both themes hold them:
+// no rgb(), hsl() or hex colour written into a class or a style (RT-70).
+or {
+  JsStringLiteralExpression(),
+  JsxString(),
+  JsTemplateChunkElement()
+} as $text where {
+  $text <: r"(?s).*(?:rgba?\(|hsla?\(|#[0-9a-fA-F]{3,8}(?:[^0-9a-zA-Z]|$)).*",
+  register_diagnostic(span=$text, message="A colour written out: use a token (bg-…, text-…, shadow-<role>, var(--…)), adding one in packages/editor/src/styles/editor.css with its dark value.", severity="error")
+}

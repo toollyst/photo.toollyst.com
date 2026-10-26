@@ -292,7 +292,7 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
   - 무대의 그림은 이중 버퍼입니다(`StageLayer`). 다른 파일이나 노드로 바뀌면 새 그림이 그려질 때까지 이전 그림을 밑에 둡니다. 크기 계산은 `useLayoutEffect`로 첫 페인트 전에 합니다.
   - 편집기의 무대는 저장 파일이 아니라 워커의 최신 프레임을 보여 줍니다. 드래그나 슬라이더를 따라가고, 인코딩을 기다리지 않습니다.
   - 계산 중 표시(Recalculating, Updating)는 400ms 넘게 걸릴 때만 보입니다(`useDelayed`). 테스트는 글자 대신 무대의 `aria-busy`를 기다립니다.
-- 색상, 간격, radius는 디자인 토큰만 씁니다. 하드코딩하지 않습니다. shadcn 토큰은 `globals.css`, 프로젝트 토큰(`brand`, `success`, `warning`, `checker`, `histogram-*`)과 유틸리티는 `packages/editor/src/styles/editor`에 있습니다.
+- 색상, 그림자, 간격, radius는 디자인 토큰만 씁니다. 하드코딩하지 않습니다. shadcn 토큰은 `globals.css`, 프로젝트 토큰(`brand`, `success`, `warning`, `checker`, `histogram-*`, 무엇이 드리우는지로 이름 지은 그림자 `shadow-panel`·`float`·`card`·`card-lifted`·`picture`·`split`: 다크 값도 같이)과 유틸리티는 `packages/editor/src/styles/editor`에 있습니다. 사이트(`packages/site/src/**/*.tsx`)에 rgb()·hsl()·hex 색을 쓰면 Biome이 막습니다(`packages/config/biome/site-colors.grit`).
 - 스크롤바는 Tailwind 유틸리티(`scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent`)로 처리합니다.
 - 설명 문구는 화면에 늘어놓지 않고 `HelpTip`(`?` 아이콘, `@photo/ui-fields`)으로 숨깁니다. 정말 중요한 것만 보여줍니다.
 - **내용이 영역을 넘치지 않게 합니다.** 파일 이름처럼 길이를 예측할 수 없는 값은 항상 긴 값으로 확인합니다.

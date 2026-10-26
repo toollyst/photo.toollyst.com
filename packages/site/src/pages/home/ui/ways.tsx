@@ -27,13 +27,13 @@ const ICONS: Record<SampleLayerKind, LucideIcon> = {
 
 /** A picture of the app's panels, in the page's theme, beside the words about it. */
 const PANEL =
-  'grid content-start gap-1 rounded-2xl border border-border bg-deep p-2 font-studio text-[13px] text-foreground shadow-[0_24px_60px_-28px_rgb(8_8_11/22%)] dark:shadow-[0_24px_60px_-28px_rgb(8_8_11/60%)]';
+  'grid content-start gap-1 rounded-2xl border border-border bg-deep p-2 font-studio text-[13px] text-foreground shadow-panel';
 /** The panel's look on wide pages only (written out, so the styles are found). */
 const WIDE_PANEL =
-  'lg:rounded-2xl lg:border lg:border-border lg:bg-deep lg:p-2 lg:shadow-[0_24px_60px_-28px_rgb(8_8_11/22%)] lg:dark:shadow-[0_24px_60px_-28px_rgb(8_8_11/60%)]';
+  'lg:rounded-2xl lg:border lg:border-border lg:bg-deep lg:p-2 lg:shadow-panel';
 /** The same on phones and tablets only. */
 const NARROW_PANEL =
-  'max-lg:grid max-lg:content-start max-lg:gap-1 max-lg:rounded-2xl max-lg:border max-lg:border-border max-lg:bg-deep max-lg:p-2 max-lg:shadow-[0_24px_60px_-28px_rgb(8_8_11/22%)] max-lg:dark:shadow-[0_24px_60px_-28px_rgb(8_8_11/60%)]';
+  'max-lg:grid max-lg:content-start max-lg:gap-1 max-lg:rounded-2xl max-lg:border max-lg:border-border max-lg:bg-deep max-lg:p-2 max-lg:shadow-panel';
 
 /** A setting's row, as All settings draws it: its name, then its value. */
 function Setting({
