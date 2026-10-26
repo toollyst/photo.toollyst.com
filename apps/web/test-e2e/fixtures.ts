@@ -877,9 +877,15 @@ export async function expectNoHorizontalOverflow(page: Page) {
         if (!r.width || !el.textContent?.trim() || scrolled(el)) continue;
         if (r.right > box.right + 1 || r.left < box.left - 1) {
           const text = el.textContent.trim().slice(0, 30);
-          out.push(
-            `${panel.getAttribute('aria-label')} › <${el.tagName.toLowerCase()}> "${text}"`,
+          // The window by its name: its label, its title's words, its id.
+          const title = document.getElementById(
+            panel.getAttribute('aria-labelledby') ?? '',
           );
+          const name =
+            panel.getAttribute('aria-label') ??
+            title?.textContent?.trim().slice(0, 30) ??
+            (panel.id || 'main > section');
+          out.push(`${name} › <${el.tagName.toLowerCase()}> "${text}"`);
         }
       }
     }

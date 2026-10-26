@@ -83,6 +83,30 @@ test('Surprise me shows another sample big, to replay', async ({ page }) => {
   ).toBeVisible();
 });
 
+for (const [path, surprise, now] of [
+  ['/samples', 'Surprise me', 'Now showing '],
+  ['/ko/samples', '아무거나', '지금 보는 샘플: '],
+] as const)
+  test(`Surprise me tells a reader which sample it shows: ${path}`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const figure = page
+      .getByRole('region', { name: /^(Samples|샘플)/ })
+      .locator('figure');
+    const said = figure.locator('[aria-live="polite"]');
+    // Nothing is said until it is asked.
+    await expect(said).toHaveText('');
+    const caption = figure.locator('figcaption > span').last();
+    const first = await caption.textContent();
+    await page
+      .getByRole('button', { name: surprise })
+      .filter({ visible: true })
+      .click();
+    await expect(caption).not.toHaveText(first ?? '');
+    await expect(said).toHaveText(`${now}${await caption.textContent()}`);
+  });
+
 /** The big picture on screen: its sample and file ("dusk-house/09.webp"). */
 const bigPicture = (page: Page) =>
   page
