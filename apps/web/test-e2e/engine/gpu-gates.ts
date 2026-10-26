@@ -109,6 +109,34 @@ export const OLD_IS_WRONG: Record<string, string> = {
     "places the frame by the canvas's own smoothing, not bicubic, as Pixels",
 };
 
+/** A layer G5's 1 s at 24 MP does not hold, by the user's decision. */
+export type LongRunning = {
+  /** Why it cannot be held to 1 s. */
+  why: string;
+  /** The user's decision, and when. */
+  decided: string;
+  /**
+   * Its gate instead: the 2048 px preview within the layer budget (ms,
+   * what the 24 MP layer has), and full size reporting its tiles as they
+   * are done and completing (`denoise-long.spec.ts`).
+   */
+  previewMs: number;
+};
+
+/**
+ * Layers that run long on purpose (docs/high-bit-pipeline.md §7, G5): the
+ * one exception to "every layer 1 s or less at 24 MP". Every other layer's
+ * budget stands.
+ */
+export const LONG_RUNNING: Record<string, LongRunning> = {
+  denoise: {
+    why: 'SCUNet takes about 1.1M multiply-adds a pixel: 24 MP is at least 13 s at the M1 Pro GPU’s peak, minutes on ONNX Runtime Web; a smaller model or a lower resolution changes the result',
+    decided:
+      '2026-10-26, the user: "긴 작업으로" (a long-running layer: the model and its quality kept, the 2048 px preview right away, full size in the background with progress)',
+    previewMs: 1000,
+  },
+};
+
 /**
  * The stand-ins for the models the model layers run (no CDN): the subject
  * is the picture's left half, Remove fills with the mean color round the
