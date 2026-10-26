@@ -4,6 +4,7 @@ import {
   expectNoHorizontalOverflow,
   test,
 } from '../fixtures';
+import { holdPictures } from './pictures';
 
 // The site's samples: what an AI made in the app, replayed from
 // pictures drawn when it was recorded (docs/samples.md). Nothing runs.
@@ -74,6 +75,34 @@ test.describe('with less motion', () => {
     ).toBeVisible();
     await expectNoCutText(page);
   });
+});
+
+test('a replay’s finished picture comes first, and each step’s a little before it is read', async ({
+  page,
+}) => {
+  const pictures = await holdPictures(page, 'coffee-year');
+  // Held, the picture keeps the page from loading: on once it is parsed.
+  await page.goto('/samples/coffee-year', { waitUntil: 'domcontentloaded' });
+  const replay = page.getByRole('region', { name: 'Replay' });
+  // The finished picture alone, not lazy, ahead of everything else.
+  const result = replay.getByRole('img', {
+    name: 'A year in coffee, in charts',
+  });
+  await expect(replay.locator('img')).toHaveCount(1);
+  await expect(result).toHaveAttribute('src', /\/10\.webp$/);
+  await expect(result).toHaveAttribute('loading', 'eager');
+  await expect(result).toHaveAttribute('fetchpriority', 'high');
+  await expect.poll(() => pictures.asked).toEqual(['10.webp']);
+  // Once it is in, the first two steps'; reading on, the next.
+  pictures.letGo();
+  const asked = () => [...new Set(pictures.asked)].sort();
+  await expect.poll(asked).toEqual(['01.webp', '02.webp', '10.webp']);
+  await replay
+    .locator('[data-step="2"]')
+    .evaluate((turn) => turn.scrollIntoView({ block: 'center' }));
+  await expect(replay.getByText('3 / 10')).toBeVisible();
+  await expect.poll(asked).toContain('05.webp');
+  expect(asked()).not.toContain('06.webp');
 });
 
 test('a replay shows the step being read', async ({ page }) => {

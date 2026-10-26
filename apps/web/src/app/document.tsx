@@ -2,6 +2,7 @@ import '@/src/app/styles/app.css';
 import '@/src/app/host';
 
 import { GoogleAnalytics } from '@photo/distribution-web';
+import { assetsOrigin } from '@photo/editor/host';
 import { studioBootScript } from '@photo/editor/paths';
 import {
   type Locale,
@@ -67,6 +68,8 @@ export function RootDocument({
           href="https://fonts.gstatic.com"
           crossOrigin="anonymous"
         />
+        {/* Our images: the first screen's picture is the page's largest paint. */}
+        <link rel="preconnect" href={assetsOrigin()} />
         <link rel="stylesheet" href={FONTS_URL} />
         {/* A photo's address: the studio opens it before Home can show. Test builds only: the web ships no studio. */}
         {process.env.NEXT_PUBLIC_E2E === 'true' && (

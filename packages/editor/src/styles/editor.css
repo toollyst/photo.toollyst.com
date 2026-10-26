@@ -57,6 +57,21 @@
    */
   --radius-sheet-row: 0.75rem; /* 12 px: a row in a phone's sheet */
   --radius-dialog: 1.25rem; /* 20 px: Settings and New canvas */
+  /*
+   * Shadows, by what casts them, used as `shadow-<role>` (see @theme
+   * below): a picture of the app's panels on the page (in dark, deeper);
+   * a card of words floating by a picture; a sample's card at rest and
+   * lifted under the mouse; a picture standing as on the app's stage, with
+   * its hairline; the line between a before and an after.
+   */
+  --elevation-panel: 0 24px 60px -28px rgb(8 8 11 / 22%);
+  --elevation-float: 0 24px 60px -28px rgb(0 0 0 / 45%);
+  --elevation-card: 0 1px 2px rgb(0 0 0 / 6%);
+  --elevation-card-lifted: 0 24px 48px -20px rgb(0 0 0 / 35%);
+  --elevation-picture:
+    0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent),
+    0 40px 80px -36px rgb(0 0 0 / 55%);
+  --elevation-split: 0 0 12px rgb(0 0 0 / 35%);
 }
 
 .dark {
@@ -129,6 +144,8 @@
   --water-strength: 1;
   /* Bars and sheets over the photo: glass that lets the dots through. */
   --glass: rgb(22 21 29 / 86%);
+  /* The app's panels on the page cast a deeper shadow on the dark. */
+  --elevation-panel: 0 24px 60px -28px rgb(8 8 11 / 60%);
 }
 
 @theme inline {
@@ -139,6 +156,12 @@
   --color-mark-2: var(--mark-2);
   --color-mark-3: var(--mark-3);
   --color-mark-4: var(--mark-4);
+  --shadow-panel: var(--elevation-panel);
+  --shadow-float: var(--elevation-float);
+  --shadow-card: var(--elevation-card);
+  --shadow-card-lifted: var(--elevation-card-lifted);
+  --shadow-picture: var(--elevation-picture);
+  --shadow-split: var(--elevation-split);
   /*
    * The studio's type sizes between Tailwind's (xs 12, sm 14, base 16):
    * `text-2xs` (11 px: keys, counts, small captions) and `text-md` (15 px:

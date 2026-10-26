@@ -52,7 +52,7 @@ export function SampleCard({ sample, href }: { sample: Sample; href: string }) {
       className="group grid min-w-0 grid-cols-1 gap-3.5 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
     >
       <span
-        className="relative block overflow-hidden rounded-2xl bg-muted shadow-[0_1px_2px_rgb(0_0_0/6%)] ring-1 ring-foreground/5 transition-[translate,box-shadow] duration-500 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_24px_48px_-20px_rgb(0_0_0/35%)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
+        className="relative block overflow-hidden rounded-2xl bg-muted shadow-card ring-1 ring-foreground/5 transition-[translate,box-shadow] duration-500 ease-out group-hover:-translate-y-1 group-hover:shadow-card-lifted motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
         style={{ aspectRatio: `${sample.width} / ${sample.height}` }}
       >
         <Image

@@ -397,6 +397,7 @@ export {
 } from './shared/keymap';
 export { isAudioFile } from './shared/lib/audio';
 export { useExportRequest } from './shared/lib/export-request';
+export { fileWithoutPlace } from './shared/lib/file-place';
 export {
   formatBytes,
   formatDimensions,

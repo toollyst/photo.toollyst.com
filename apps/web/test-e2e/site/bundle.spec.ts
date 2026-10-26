@@ -1,4 +1,4 @@
-import { layerSpecs } from '@photo/engine';
+import { layerSpecs } from '@photo/engine/testing';
 
 import { expect, test } from '../fixtures';
 

@@ -6,6 +6,7 @@ import {
   expectNoHorizontalOverflow,
   test,
 } from '../fixtures';
+import { holdPictures, storyPicture, watchStoryFrames } from './pictures';
 
 /*
  * The home page as the web ships it: the desktop app's page (a sample's
@@ -95,6 +96,11 @@ test('scrolling, the picture changes layer by layer and each is told in turn', a
   await page.goto('/');
   const hero = page.getByRole('heading', { level: 1 });
   await expect(hero).toBeVisible();
+  // From the finished picture on, a drawn one is on screen in every frame.
+  await expect
+    .poll(() => storyPicture(page))
+    .toEqual([{ file: '08.webp', drawn: true }]);
+  const frames = await watchStoryFrames(page);
   await scrollStory(page, 0.1);
   await expect(
     page.getByRole('heading', { name: 'Every step is a layer you can open.' }),
@@ -121,6 +127,9 @@ test('scrolling, the picture changes layer by layer and each is told in turn', a
       name: 'Lamps on, lawn out of the dark',
     }),
   ).toBeVisible();
+  const seen = await frames();
+  expect(seen.frames).toBeGreaterThan(0);
+  expect(seen.blank, 'frames with no picture').toBe(0);
   // A file opened into a later layer, and a check, are no layers of their own.
   await expect(
     page.getByRole('heading', {
@@ -135,6 +144,70 @@ test('scrolling, the picture changes layer by layer and each is told in turn', a
     .getByRole('link', { name: 'Watch every step' })
     .click();
   await expect(page).toHaveURL(/\/samples\/dusk-house$/);
+});
+
+test('the first screen’s picture is asked for at once, and the other layers wait for it', async ({
+  page,
+}) => {
+  const pictures = await holdPictures(page, 'dusk-house');
+  // Held, the picture keeps the page from loading: on once it is parsed.
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  // Our images' server is connected to before any of them is asked for.
+  await expect(
+    page.locator('link[rel="preconnect"][href="https://cdn.jsdelivr.net"]'),
+  ).toHaveCount(1);
+  // The finished picture alone, not lazy, ahead of everything else.
+  const stage = page.locator('[data-stack] > div').first().locator('img');
+  await expect(stage).toHaveCount(1);
+  await expect(stage).toHaveAttribute('src', /\/08\.webp$/);
+  await expect(stage).toHaveAttribute('loading', 'eager');
+  await expect(stage).toHaveAttribute('fetchpriority', 'high');
+  await expect.poll(() => pictures.asked).toEqual(['08.webp']);
+  // Even with the story under way, the rest wait while it is coming.
+  await scrollStory(page, 0.1);
+  await expect(page.locator('section[data-part]')).toHaveAttribute(
+    'data-part',
+    '-1',
+  );
+  await expect(page.locator('[data-stack] img')).toHaveCount(1);
+  expect(pictures.asked).toEqual(['08.webp']);
+  // Once it is in: the photo as opened, the story's next picture.
+  pictures.letGo();
+  await expect.poll(() => pictures.asked).toContain('01.webp');
+});
+
+test('a layer whose picture is still coming keeps the last one on screen', async ({
+  page,
+}) => {
+  const pictures = await holdPictures(page, 'dusk-house');
+  pictures.letGo('05.webp');
+  await page.goto('/');
+  await expect
+    .poll(() => storyPicture(page))
+    .toEqual([{ file: '08.webp', drawn: true }]);
+  await scrollStory(page, 0.36);
+  const stack = page.locator('[data-stack]');
+  await expect(stack).toContainText('02 / 07');
+  await expect
+    .poll(() => storyPicture(page))
+    .toEqual([{ file: '03.webp', drawn: true }]);
+  // On to the glow, whose picture hasn't come: the words move on, the
+  // picture shown stays (drawn, never a blank frame).
+  await scrollStory(page, 0.55);
+  await expect(
+    page.getByRole('heading', { level: 3, name: 'Glow at the horizon' }),
+  ).toBeVisible();
+  expect(pictures.asked).toContain('05.webp');
+  const held = await storyPicture(page);
+  expect(held).toHaveLength(1);
+  expect(held[0].drawn).toBe(true);
+  expect(held[0].file).not.toBe('05.webp');
+  // Once it comes, it shows.
+  pictures.letGo();
+  await expect(stack).toContainText('04 / 07');
+  await expect
+    .poll(() => storyPicture(page))
+    .toEqual([{ file: '05.webp', drawn: true }]);
 });
 
 test('the story’s words sit beside the picture, clear of it', async ({

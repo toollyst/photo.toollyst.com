@@ -5,15 +5,15 @@ import { usePhotoStore } from '../../../entities/photo';
 import {
   changeKeptCollections,
   changeKeptStacks,
+  dropAllWorks,
   dropWork,
   forgetKeptLists,
   listWorkRecords,
-  loadWorks,
   readWorkRecordOf,
+  readWorksAgain,
   removeAllWorkFiles,
   removeWorkFiles,
   setWorksSetting,
-  useWorksStore,
   workRefs,
 } from '../../../entities/work';
 import { hostWords } from '../../../shared/host';
@@ -85,7 +85,7 @@ export async function setWorksKept(on: boolean) {
   // after the files go; what is read meanwhile goes with the rest (RT-174).
   await forgetKeptLists();
   await removeAllWorkFiles();
-  useWorksStore.setState({ works: [] });
+  dropAllWorks();
   await forgetKeptLists();
   await forgetUnusedRefs(refs);
 }
@@ -99,7 +99,7 @@ export async function turnRecent(on: boolean): Promise<boolean> {
     await setWorksKept(on);
     return true;
   } catch {
-    void loadWorks().catch(() => {});
+    void readWorksAgain().catch(() => {});
     toast.add({
       type: 'error',
       title: on
