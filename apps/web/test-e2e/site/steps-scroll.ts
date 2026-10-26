@@ -75,18 +75,18 @@ export const restsOn = (page: Page, at: number) =>
   );
 
 /**
- * Once the page's script has taken over (it has measured the room after
- * the last card): before that, Play is a plain jump to #steps.
+ * Once the page's script has taken over the steps: before that, Play is a
+ * plain jump to #steps and the cards don't lead the picture.
  */
-async function hydrated(page: Page) {
-  await expect
-    .poll(() =>
-      page
-        .locator('#steps [data-end-room]')
-        .evaluate((room) => (room as HTMLElement).offsetHeight),
-    )
-    .toBeGreaterThan(0);
+export async function hydrated(page: Page) {
+  await expect(stepsOf(page).locator('ol[data-ready]')).toBeAttached();
 }
+
+/** The room the steps leave after their last card, once measured. */
+const endRoomOf = (page: Page) =>
+  page
+    .locator('#steps [data-end-room]')
+    .evaluate((room) => (room as HTMLElement).offsetHeight);
 
 /** What a reader last heard of the steps. */
 const saidOf = (page: Page) =>
@@ -274,6 +274,7 @@ export function scrollLedSteps() {
     }) => {
       await page.goto(path);
       await hydrated(page);
+      await expect.poll(() => endRoomOf(page)).toBeGreaterThan(0);
       // Across the line to its end, as every other card goes.
       await endToLine(page, 11);
       await expect.poll(() => restsOn(page, 11)).toBe(true);

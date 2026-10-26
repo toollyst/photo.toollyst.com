@@ -12,11 +12,27 @@ const QUIET = 150;
 const PERSON = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
 
 /**
+ * The window's height with a phone's bars shown (`svh`), which holds still
+ * as they fold away on a scroll.
+ */
+export const shownHeight = () => {
+  const probe = document.createElement('div');
+  probe.style.cssText =
+    'position:fixed;top:0;height:100svh;width:0;visibility:hidden;pointer-events:none';
+  document.body.append(probe);
+  const height = probe.offsetHeight;
+  probe.remove();
+  return height;
+};
+
+/**
  * The line the steps cross, from the window's top: the middle of what the
  * band leaves (on a tablet and a phone the band is over the cards; from a
- * computer's width it is beside them, and the line is the window's middle).
+ * computer's width it is beside them, and the line is the window's middle),
+ * in the window with a phone's bars shown, so it and the room after the
+ * last card (`useEndRoom`) agree as the bars fold away.
  */
-export const lineOf = (band: HTMLElement | null, height = innerHeight) => {
+export const lineOf = (band: HTMLElement | null, height = shownHeight()) => {
   const over = band && !matchMedia(BESIDE).matches ? band.offsetHeight : 0;
   return over + (height - over) / 2;
 };
@@ -107,12 +123,16 @@ export function useStepLine({
     // has scrolled or pressed on the way (where they stop, the line says);
     // `bring`'s own timer sees to a scroll something else cut short.
     let quiet: ReturnType<typeof setTimeout> | undefined;
+    let frame = 0;
     const ended = () => {
       const to = going.current;
       if (to && Math.abs(scrollY - to.top) > 2 && !to.person) return;
       if (to) arrive();
       // At rest once the line has said where (its report comes a frame on).
-      requestAnimationFrame(() => requestAnimationFrame(rest));
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(rest);
+      });
     };
     // Without the scroll's end (an older Safari), a scroll gone still.
     const scrolled = () => {
@@ -130,6 +150,7 @@ export function useStepLine({
       removeEventListener('resize', watch);
       clearTimeout(quiet);
       clearTimeout(late.current);
+      cancelAnimationFrame(frame);
       if (ends) removeEventListener('scrollend', ended);
       else removeEventListener('scroll', scrolled);
       for (const type of PERSON)

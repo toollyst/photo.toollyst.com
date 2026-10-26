@@ -10,7 +10,7 @@ import {
 import { lookOf } from './look';
 import { holdPictures } from './pictures';
 import { bandOf, linesOf, stepsOf, tagOf } from './sample-page';
-import { placesOf, restsOn, scrollToLine } from './steps-scroll';
+import { hydrated, placesOf, restsOn, scrollToLine } from './steps-scroll';
 
 // A sample's page (the design canvas, 950): what an AI made in the app,
 // step by step, from pictures drawn when it was recorded (docs/samples.md).
@@ -74,6 +74,7 @@ test('a step’s card brings it to the picture, and nothing else moves', async (
   page,
 }) => {
   await page.goto('/samples/noodle-pattern');
+  await hydrated(page);
   const line = stepsOf(page).getByRole('listitem').nth(3).getByRole('button');
   await line.scrollIntoViewIfNeeded();
   // The card is scrolled to the line: the cards keep their places in the page.
@@ -101,6 +102,7 @@ test('the step before and the next, by mouse and by keys, said to a reader', asy
   page,
 }) => {
   await page.goto('/samples/coffee-year');
+  await hydrated(page);
   // At the last card (the scroll leads: where the buttons are, it picks a step).
   await scrollToLine(page, 9);
   await expect(tagOf(page)).toHaveText('Step 10 / 10');
@@ -153,6 +155,7 @@ test('Play goes through the steps from the first, until one is picked', async ({
 }) => {
   await page.clock.install();
   await page.goto('/samples/coffee-year');
+  await hydrated(page);
   await page.getByRole('link', { name: 'Play the 10 steps' }).click();
   await expect(page).toHaveURL(/#steps$/);
   await expect(tagOf(page)).toHaveText('Step 01 / 10');
@@ -168,6 +171,7 @@ test('Play goes through the steps from the first, until one is picked', async ({
 test('Play stops when the tab is hidden', async ({ page }) => {
   await page.clock.install();
   await page.goto('/samples/coffee-year');
+  await hydrated(page);
   await page.getByRole('link', { name: 'Play the 10 steps' }).click();
   await expect(tagOf(page)).toHaveText('Step 01 / 10');
   await page.evaluate(() => {
@@ -184,6 +188,7 @@ test.describe('with less motion', () => {
   test('Play only goes to the first step', async ({ page }) => {
     await page.clock.install();
     await page.goto('/samples/coffee-year');
+    await hydrated(page);
     await page.getByRole('link', { name: 'Play the 10 steps' }).click();
     await expect(tagOf(page)).toHaveText('Step 01 / 10');
     await page.clock.runFor(10000);
@@ -193,6 +198,7 @@ test.describe('with less motion', () => {
 
 test('the checks are on mint, every other step on a card', async ({ page }) => {
   await page.goto('/samples/product-ad');
+  await hydrated(page);
   // Away from the last (the one shown is violet).
   await stepsOf(page).getByRole('button', { name: /^01/ }).click();
   const cards = await stepsOf(page)
@@ -274,6 +280,7 @@ test('the picture stays in place beside the cards as they go by', async ({
 
 test('another sample starts on its own finished picture', async ({ page }) => {
   await page.goto('/samples/dusk-house');
+  await hydrated(page);
   await stepsOf(page).getByRole('button', { name: /^03/ }).click();
   await expect(tagOf(page)).toHaveText('Step 03 / 9');
   await page

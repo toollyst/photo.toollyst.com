@@ -71,6 +71,9 @@ export function SampleSteps({ sample }: { sample: Sample }) {
   // How many times a scroll has come to rest: the step there is said once
   // the steps have taken it in.
   const [rested, setRested] = useState(0);
+  // Once the script leads the steps (`data-ready`): before, the cards are
+  // plain buttons and Play a jump to them.
+  const [ready, setReady] = useState(false);
   const stack = usePictureStack({
     first: last,
     want: at,
@@ -147,7 +150,11 @@ export function SampleSteps({ sample }: { sample: Sample }) {
     return () => document.removeEventListener('visibilitychange', hidden);
   }, []);
 
-  const playOn = useEffectEvent(() => go(at + 1, false));
+  // Played on quietly, what was said is behind: Play again says step 1.
+  const playOn = useEffectEvent(() => {
+    saidAt.current = -1;
+    go(at + 1, false);
+  });
   const playedOut = useEffectEvent(() => {
     setPlaying(false);
     say(last);
@@ -161,6 +168,9 @@ export function SampleSteps({ sample }: { sample: Sample }) {
     const timer = setTimeout(playOn, STEP_MS);
     return () => clearTimeout(timer);
   }, [playing, shown, at, last]);
+
+  // Set once the first effects have run: it shows on the render after them.
+  useEffect(() => setReady(true), []);
 
   // A card reached by the keys under the band (in the window, so the browser
   // doesn't scroll) comes out from under it, once the browser has moved.
@@ -304,6 +314,7 @@ export function SampleSteps({ sample }: { sample: Sample }) {
 
       <ol
         ref={list}
+        data-ready={ready || undefined}
         className="m-0 grid list-none gap-3.5 p-0 max-lg:mt-7 max-lg:gap-3 max-sm:mt-5 max-sm:gap-2.5 lg:col-start-2 lg:row-start-2"
       >
         {steps.map((step, index) => {

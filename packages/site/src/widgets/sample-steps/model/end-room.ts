@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useState } from 'react';
 
-import { BESIDE, lineOf } from './step-line';
+import { BESIDE, lineOf, shownHeight } from './step-line';
 
 /**
  * The room the steps leave after their last card, so that card too can
@@ -22,11 +22,6 @@ export function useEndRoom({
 }): number {
   const [room, setRoom] = useState(0);
   useEffect(() => {
-    // The window's height with a phone's bars shown, as CSS has it.
-    const probe = document.createElement('div');
-    probe.style.cssText =
-      'position:fixed;top:0;height:100svh;width:0;visibility:hidden;pointer-events:none';
-    document.body.append(probe);
     const measure = () => {
       const card = list.current?.lastElementChild;
       if (!section.current || !band.current || !card) return;
@@ -37,7 +32,7 @@ export function useEndRoom({
         parseFloat(getComputedStyle(section.current).paddingBottom) -
         (section.current.querySelector<HTMLElement>('[data-end-room]')
           ?.offsetHeight ?? 0);
-      const height = probe.offsetHeight;
+      const height = shownHeight();
       const held = matchMedia(BESIDE).matches
         ? parseFloat(getComputedStyle(band.current).top) +
           band.current.offsetHeight
@@ -55,7 +50,6 @@ export function useEndRoom({
     return () => {
       resized.disconnect();
       removeEventListener('resize', measure);
-      probe.remove();
     };
   }, [section, list, band]);
   return room;
