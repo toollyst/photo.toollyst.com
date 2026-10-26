@@ -73,7 +73,12 @@ import {
 import { SVG_PICTURES } from './bench-exact-svg';
 import { parityBake, parityEncode } from './bench-files';
 import { parityInk } from './bench-ink';
-import { exactManyMedians, exactMerges, parityMerge } from './bench-merge';
+import {
+  exactAlignGrays,
+  exactManyMedians,
+  exactMerges,
+  parityMerge,
+} from './bench-merge';
 import { exactModels, MODEL_GIVEN, parityModels } from './bench-models';
 import {
   parityBlendIf,
@@ -1144,6 +1149,8 @@ async function exactLayers(
   Object.assign(out, await exactMerges(width, height, COMPOSITE_LAYERS));
   // And a median of many shots, each way its middle ones are found.
   Object.assign(out, await exactManyMedians(COMPOSITE_LAYERS));
+  // And the grays a merge lines its shots up on.
+  Object.assign(out, await exactAlignGrays(width, height));
   // And the layers that use the device's models, over their stand-ins.
   Object.assign(out, await exactModels(width, height, COMPOSITE_LAYERS));
   // And the layers that draw a picture again: instances, Repeat.

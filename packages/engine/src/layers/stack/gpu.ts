@@ -6,10 +6,12 @@ import {
   rowsInMemory,
   rowsSpilled,
 } from '../../render/gpu/bands';
+import { WGSL_F64, WGSL_GRAY601_D } from '../../render/gpu/f64';
+import { BUFFER, MAP_READ } from '../../render/gpu/flags';
 import { type OtherPhoto, planeOfPhoto } from '../../render/gpu/other-photo';
+import { computePipeline } from '../../render/gpu/pass';
 import {
   closePicture,
-  floatsOf,
   newPicture,
   type Picture,
 } from '../../render/gpu/picture';
@@ -43,24 +45,67 @@ import type { stack } from './spec';
  * pixels).
  */
 
-/** Gray floats of `picture` at `width` × `height` (`grayOf`). */
-async function grayAt(
+/**
+ * Each pixel's gray, `0.299 r + 0.587 g + 0.114 b` worked out in doubles
+ * and stored as a float, as JavaScript does (`f64.ts`'s `gray601_f32`):
+ * the same bits, read back a float a pixel, not four.
+ */
+const GRAY = /* wgsl */ `
+${WGSL_F64}
+${WGSL_GRAY601_D}
+@group(0) @binding(0) var picture: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read_write> gray: array<f32>;
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let size = textureDimensions(picture);
+  if (id.x >= size.x || id.y >= size.y) { return; }
+  gray[id.y * size.x + id.x] = gray601_f32(textureLoad(picture, vec2i(id.xy), 0).rgb);
+}
+`;
+
+/** Gray floats of `picture` at `width` × `height` (`grayOf`), worked out on the GPU. */
+export async function grayAt(
   device: GPUDevice,
   picture: Picture,
   width: number,
   height: number,
 ): Promise<Float32Array> {
   const sized = sizedPicture(device, picture, width, height);
-  const floats = await floatsOf(device, sized);
-  if (sized !== picture) closePicture(device, sized);
-  const gray = new Float32Array(width * height);
-  for (let p = 0; p < gray.length; p++) {
-    gray[p] =
-      0.299 * floats[p * 4] +
-      0.587 * floats[p * 4 + 1] +
-      0.114 * floats[p * 4 + 2];
+  const bytes = width * height * 4;
+  const gray = device.createBuffer({
+    size: bytes,
+    usage: BUFFER.STORAGE | BUFFER.COPY_SRC,
+  });
+  const read = device.createBuffer({
+    size: bytes,
+    usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
+  });
+  try {
+    const pipeline = computePipeline(device, 'gray', GRAY);
+    const encoder = device.createCommandEncoder({ label: 'gray' });
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: sized.texture.createView() },
+          { binding: 1, resource: { buffer: gray } },
+        ],
+      }),
+    );
+    pass.dispatchWorkgroups(Math.ceil(width / 16), Math.ceil(height / 16));
+    pass.end();
+    encoder.copyBufferToBuffer(gray, 0, read, 0, bytes);
+    device.queue.submit([encoder.finish()]);
+    await read.mapAsync(MAP_READ);
+    return new Float32Array(read.getMappedRange().slice(0));
+  } finally {
+    if (sized !== picture) closePicture(device, sized);
+    gray.destroy();
+    read.destroy();
   }
-  return gray;
 }
 
 export const gpuStack: GpuRenderer<typeof stack.props> = async (

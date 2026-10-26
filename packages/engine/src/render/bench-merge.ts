@@ -6,7 +6,7 @@ import { gpuRenderers } from '../layers/gpu-renderers';
 import { panoramaTiles } from '../layers/panorama/gpu';
 import { MATCH_SIDE } from '../layers/panorama/match';
 import { ALIGN_SIDE, scaled } from '../layers/stack/align-size';
-import { gpuStack } from '../layers/stack/gpu';
+import { gpuStack, grayAt } from '../layers/stack/gpu';
 import { alignAffine, IDENTITY, warpLayer } from '../stack/align';
 import { boundaryWarp, cropToFilled } from '../stack/boundary-warp';
 import { fillEdges } from '../stack/fill-edges';
@@ -48,6 +48,7 @@ import {
   pictureOfFloats,
 } from './gpu/picture';
 import type { GpuContext } from './gpu/renderer';
+import { sizedPicture } from './gpu/resample-filter';
 import { closeTiled, floatsOfTiled } from './gpu/tiles';
 import { keepMemoryBudget, memoryBudget } from './memory-budget';
 import { keepScratch, type Scratch, scratchNow } from './scratch';
@@ -479,6 +480,59 @@ export async function exactManyMedians(
     } finally {
       for (const picture of pictures) closePicture(device, picture);
     }
+  }
+  return out;
+}
+
+/**
+ * The grays a merge lines shots up on, worked out on the GPU, against the
+ * same sum in JavaScript on the same sized floats (`stack gray n`: pixels
+ * apart by a bit; 0): this photo and the same past 0–1, at the size the
+ * merge aligns on and at its own.
+ */
+export async function exactAlignGrays(
+  width: number,
+  height: number,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const out: Record<string, number> = {};
+  const { bitmaps, close } = shotsOf(width, height);
+  const photo = pictureOfBytes(device, bitmaps.photo);
+  const bright = brightOf(device, await floatsWith(device, photo));
+  const small = Math.min(1, ALIGN_SIDE / Math.max(width, height));
+  const sizes = [
+    [
+      Math.max(8, Math.round(width * small)),
+      Math.max(8, Math.round(height * small)),
+    ],
+    [width, height],
+  ];
+  try {
+    let n = 0;
+    for (const picture of [photo, bright.picture]) {
+      for (const [w, h] of sizes) {
+        const gray = await grayAt(device, picture, w, h);
+        const sized = sizedPicture(device, picture, w, h);
+        const floats = await floatsOf(device, sized);
+        if (sized !== picture) closePicture(device, sized);
+        const want = new Float32Array(w * h);
+        for (let p = 0; p < w * h; p++) {
+          want[p] =
+            0.299 * floats[p * 4] +
+            0.587 * floats[p * 4 + 1] +
+            0.114 * floats[p * 4 + 2];
+        }
+        const got = new Uint32Array(gray.buffer);
+        const bits = new Uint32Array(want.buffer);
+        let apart = 0;
+        for (let p = 0; p < w * h; p++) if (got[p] !== bits[p]) apart++;
+        out[`stack gray ${n++}`] = apart;
+      }
+    }
+  } finally {
+    closePicture(device, photo);
+    closePicture(device, bright.picture);
+    close();
   }
   return out;
 }
