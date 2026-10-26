@@ -6,6 +6,7 @@ import {
   type ToolInfo,
   type ToolResult,
 } from '@photo/director-mcp';
+import { usePhotoStore } from '@photo/editor';
 import {
   type BenchEngine,
   type BenchResult,
@@ -54,7 +55,19 @@ export type TestClient = {
   cancelCall(call: number): void;
   /** A started call's result, or `canceled`. */
   callResult(call: number): Promise<ToolResult | 'canceled'>;
+  /** The progress a started call was told so far (`notifications/progress`), in order. */
+  callProgress(call: number): CallProgress[];
+  /**
+   * How far the photo's long layer is right now, as the stage shows it
+   * (its tiles done of all of them), with what it says; null when none.
+   */
+  photoProgress(
+    photoId: string,
+  ): { done: number; total: number; message: string | null } | null;
 };
+
+/** One progress notification of a call. */
+export type CallProgress = { done: number; total?: number; message?: string };
 
 declare global {
   interface Window {
@@ -86,7 +99,11 @@ export function installTestClient() {
   };
   const started = new Map<
     number,
-    { stop: AbortController; result: Promise<ToolResult | 'canceled'> }
+    {
+      stop: AbortController;
+      result: Promise<ToolResult | 'canceled'>;
+      progress: CallProgress[];
+    }
   >();
   window.__photoE2E = {
     callTool: async (name, args, mode = 'propose') =>
@@ -104,14 +121,20 @@ export function installTestClient() {
     holdTrace: (ms) => renderEngine.holdTrace(ms),
     startCall(name, args, mode = 'propose') {
       const stop = new AbortController();
+      const progress: CallProgress[] = [];
       const result = clientFor(mode)
-        .then((client) => client.callTool(name, args, { signal: stop.signal }))
+        .then((client) =>
+          client.callTool(name, args, {
+            signal: stop.signal,
+            onProgress: (told) => progress.push(told),
+          }),
+        )
         .catch((error: unknown) => {
           if (error instanceof CanceledError) return 'canceled' as const;
           throw error;
         });
       const call = started.size + 1;
-      started.set(call, { stop, result });
+      started.set(call, { stop, result, progress });
       return call;
     },
     cancelCall: (call) => started.get(call)?.stop.abort(),
@@ -119,6 +142,12 @@ export function installTestClient() {
       const found = started.get(call);
       if (!found) throw new Error(`There is no call ${call}.`);
       return found.result;
+    },
+    callProgress: (call) => [...(started.get(call)?.progress ?? [])],
+    photoProgress: (photoId) => {
+      const { progress, status } = usePhotoStore.getState();
+      const found = progress[photoId];
+      return found ? { ...found, message: status[photoId] ?? null } : null;
     },
   };
 }
