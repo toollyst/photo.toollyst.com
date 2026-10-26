@@ -6,17 +6,22 @@ import {
   expectNoHorizontalOverflow,
   test,
 } from '../fixtures';
+import { focusBackUnder, stepsOf } from './sample-page';
 
 test('a sample fits a phone, the widest picture and the longest words too', async ({
   page,
 }) => {
-  for (const id of ['magazine-spread', 'shop-listing', 'dusk-house']) {
-    await page.goto(`/samples/${id}`);
-    await expect(
-      page.getByRole('region', { name: 'Step by step. Each one a layer.' }),
-    ).toBeVisible();
+  for (const path of [
+    '/samples/magazine-spread',
+    '/samples/shop-listing',
+    '/samples/dusk-house',
+    '/ko/samples/dusk-house',
+    '/ko/samples/noodle-pattern',
+  ]) {
+    await page.goto(path);
+    await expect(stepsOf(page)).toBeVisible();
     await expectNoHorizontalOverflow(page);
-    await expectNoCutText(page, id);
+    await expectNoCutText(page, path);
   }
   await page.goto('/');
   // The wall of every sample at the end stays inside the page.
@@ -89,4 +94,11 @@ test('on a phone, the picture is a band over the cards that stays at the top', a
     await lane.evaluate((list) => list.scrollWidth > list.clientWidth),
   ).toBe(true);
   await expectNoHorizontalOverflow(page);
+});
+
+test('on a phone, a card reached by the keys is not under the band', async ({
+  page,
+}) => {
+  await page.goto('/samples/product-ad');
+  expect(await focusBackUnder(page, 4)).toBeGreaterThanOrEqual(0);
 });

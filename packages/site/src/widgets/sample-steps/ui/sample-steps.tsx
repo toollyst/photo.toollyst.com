@@ -4,22 +4,33 @@ import { Image } from '@photo/editor/host';
 import { rich, useT } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 
 import { isCheck, type Sample, stepImage } from '../../../entities/sample';
 import { usePictureStack } from '../../../shared/lib/picture-stack';
+import { tiltOf } from '../../../shared/lib/tilt';
 import { Say } from '../../../shared/ui/pop';
 import { onPlay } from '../model/play';
 
 /** How long each step stays while the steps play. */
 const STEP_MS = 2400;
-/** The cards' slight tilts, one after another; the one shown is straight. */
-const TILT = [-1, 0.8, -0.6, 1, -0.8, 0.6];
+/** The room left between the band and a card brought out from under it. */
+const GAP = 16;
+/** Where the picture stands beside the cards (Tailwind's `lg`). */
+const BESIDE = '(min-width: 64rem)';
 
 const two = (n: number) => String(n).padStart(2, '0');
 
 const ROUND =
-  'grid size-12 flex-none cursor-pointer place-items-center rounded-full border-3 border-pop-line bg-pop-card text-pop-text shadow-pop-xs outline-none transition-shadow duration-150 hover:shadow-pop-sm focus-visible:ring-3 focus-visible:ring-pop-violet/50 disabled:cursor-default disabled:border-dashed disabled:shadow-none motion-reduce:transition-none max-sm:size-11';
+  'grid size-12 flex-none place-items-center rounded-full border-3 border-pop-line bg-pop-card text-pop-text shadow-pop-xs outline-none transition-shadow duration-150 focus-visible:ring-3 focus-visible:ring-pop-violet/50 motion-reduce:transition-none max-sm:size-11';
+/** A round button at the end it can't go past: still focused, it rests flat. */
+const round = (end: boolean) =>
+  cn(
+    ROUND,
+    end
+      ? 'cursor-default border-dashed shadow-none'
+      : 'cursor-pointer hover:shadow-pop-sm',
+  );
 
 /**
  * A sample step by step (the design canvas, 950): every step a card (what
@@ -27,10 +38,12 @@ const ROUND =
  * a picture that stays in place and shows the step picked, with the step
  * before and the next under it. It starts on the finished picture; Play
  * (`PlaySteps`) goes through the steps from the first, each once its
- * picture is in, until a step is picked; with less motion it only goes to
- * the first. On a tablet and a phone the picture is a band over the cards
- * that stays at the top, the step's name beside it on a tablet. Every
- * step's words are in the page's HTML.
+ * picture is in, until a step is picked or the tab is hidden; with less
+ * motion it only goes to the first. On a tablet and a phone the picture is
+ * a band over the cards that stays at the top (a card reached by the keys
+ * comes out from under it), the step's name beside it on a tablet, every step's
+ * words in one place so the band keeps its height. Every step's words are
+ * in the page's HTML.
  */
 export function SampleSteps({ sample }: { sample: Sample }) {
   const t = useT();
@@ -49,6 +62,8 @@ export function SampleSteps({ sample }: { sample: Sample }) {
     along: moved ? at : -1,
   });
   const shown = stack.shown;
+  // The band over the cards on a tablet and a phone.
+  const band = useRef<HTMLDivElement>(null);
 
   const go = (index: number) => {
     const to = Math.max(0, Math.min(last, index));
@@ -58,6 +73,7 @@ export function SampleSteps({ sample }: { sample: Sample }) {
     return to;
   };
   const move = (by: number) => {
+    if (at + by < 0 || at + by > last) return;
     const to = go(at + by);
     setSaid(
       t('Step {n} of {count}: {name}', {
@@ -81,6 +97,14 @@ export function SampleSteps({ sample }: { sample: Sample }) {
   );
 
   useEffect(() => {
+    const hidden = () => {
+      if (document.hidden) setPlaying(false);
+    };
+    document.addEventListener('visibilitychange', hidden);
+    return () => document.removeEventListener('visibilitychange', hidden);
+  }, []);
+
+  useEffect(() => {
     if (!playing || shown !== at) return;
     if (at >= last) {
       setPlaying(false);
@@ -90,13 +114,30 @@ export function SampleSteps({ sample }: { sample: Sample }) {
     return () => clearTimeout(timer);
   }, [playing, shown, at, last]);
 
-  const now = steps[shown];
+  // A card reached by the keys under the band (in the window, so the browser
+  // doesn't scroll) comes out from under it, once the browser has moved.
+  const clearOfBand = (card: HTMLElement) => {
+    // From a computer's width the picture is beside the cards, not over them.
+    if (!card.matches(':focus-visible') || matchMedia(BESIDE).matches) return;
+    requestAnimationFrame(() => {
+      const over = band.current?.getBoundingClientRect();
+      if (!over) return;
+      const top = card.getBoundingClientRect().top;
+      if (over.top <= 0 && top < over.bottom + GAP)
+        window.scrollBy(0, top - over.bottom - GAP);
+    });
+  };
+
   return (
     <section
       id="steps"
       aria-labelledby="steps-title"
       className="mx-auto grid w-full max-w-310 scroll-mt-4 grid-cols-1 gap-x-16 px-8 pt-10 pb-26 max-lg:pt-6 max-lg:pb-22 max-sm:px-4 max-sm:pt-2 max-sm:pb-16 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)]"
-      style={{ '--shape': sample.widest } as CSSProperties}
+      style={
+        {
+          '--shape': sample.widest,
+        } as CSSProperties
+      }
     >
       <h2
         id="steps-title"
@@ -112,7 +153,10 @@ export function SampleSteps({ sample }: { sample: Sample }) {
       </h2>
 
       {/* The picture holds its place while the cards go by. */}
-      <div className="sticky top-0 z-10 -mx-8 grid gap-3 self-start border-b-3 border-pop-line bg-pop-paper px-8 pt-3 pb-3.5 max-sm:-mx-4 max-sm:px-4 sm:max-lg:grid-cols-[auto_minmax(0,1fr)] sm:max-lg:items-center sm:max-lg:gap-6 sm:max-lg:py-4 lg:top-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mx-0 lg:gap-5.5 lg:border-0 lg:bg-transparent lg:p-0">
+      <div
+        ref={band}
+        className="sticky top-0 z-10 -mx-8 grid gap-3 self-start border-b-3 border-pop-line bg-pop-paper px-8 pt-3 pb-3.5 max-sm:-mx-4 max-sm:px-4 sm:max-lg:grid-cols-[auto_minmax(0,1fr)] sm:max-lg:items-center sm:max-lg:gap-6 sm:max-lg:py-4 lg:top-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mx-0 lg:gap-5.5 lg:border-0 lg:bg-transparent lg:p-0"
+      >
         <div className="relative mx-auto aspect-(--shape) w-[min(15rem,calc(30svh*var(--shape)))] overflow-hidden rounded-pop-md border-3 border-pop-line bg-pop-white shadow-pop-sm sm:w-[min(18rem,calc(26svh*var(--shape)))] sm:rounded-pop-lg sm:border-4 sm:shadow-pop-md lg:w-[min(100%,calc((100svh-12rem)*var(--shape)))] lg:shadow-pop-lg">
           {steps.map((step, index) =>
             stack.asks(index) ? (
@@ -149,19 +193,36 @@ export function SampleSteps({ sample }: { sample: Sample }) {
         </div>
 
         <div className="grid min-w-0 gap-4 max-sm:gap-0">
-          <span className="font-mono text-xs tracking-wider text-pop-soft uppercase [overflow-wrap:anywhere] max-sm:hidden lg:hidden">
-            AI · {now?.tool}
-          </span>
-          <span className="pop-display text-(length:--pop-type-3xl) leading-none tracking-tight [overflow-wrap:anywhere] max-sm:hidden lg:hidden">
-            {t(now?.name ?? '')}
+          {/* Every step's tool and name in one place: the tallest sets the band's height. */}
+          <span
+            aria-hidden
+            className="grid min-w-0 *:col-start-1 *:row-start-1 max-sm:hidden lg:hidden"
+          >
+            {steps.map((step, index) => (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: the steps are fixed
+                key={index}
+                className={cn(
+                  'grid content-end gap-4',
+                  index === shown ? 'visible' : 'invisible',
+                )}
+              >
+                <span className="font-mono text-xs tracking-wider text-pop-soft uppercase [overflow-wrap:anywhere]">
+                  {t('AI · {tool}', { tool: step.tool })}
+                </span>
+                <span className="pop-display text-(length:--pop-type-3xl) leading-none tracking-tight [overflow-wrap:anywhere]">
+                  {t(step.name)}
+                </span>
+              </span>
+            ))}
           </span>
           <div className="flex items-center gap-3.5">
             <button
               type="button"
               aria-label={t('Step before')}
-              disabled={at === 0}
+              aria-disabled={at === 0}
               onClick={() => move(-1)}
-              className={ROUND}
+              className={round(at === 0)}
             >
               <ChevronLeftIcon aria-hidden className="size-5" />
             </button>
@@ -170,16 +231,16 @@ export function SampleSteps({ sample }: { sample: Sample }) {
               className="relative h-4 flex-1 overflow-hidden rounded-full border-3 border-pop-line bg-pop-card"
             >
               <span
-                className="absolute inset-y-0 left-0 border-r-3 border-pop-line bg-pop-lemon transition-[width] duration-300 motion-reduce:transition-none"
+                className="absolute inset-y-0 left-0 border-r-3 border-pop-line bg-pop-lemon transition-all duration-300 motion-reduce:transition-none"
                 style={{ width: `${((at + 1) / steps.length) * 100}%` }}
               />
             </span>
             <button
               type="button"
               aria-label={t('Next step')}
-              disabled={at === last}
+              aria-disabled={at === last}
               onClick={() => move(1)}
-              className={ROUND}
+              className={round(at === last)}
             >
               <ChevronRightIcon aria-hidden className="size-5" />
             </button>
@@ -201,9 +262,10 @@ export function SampleSteps({ sample }: { sample: Sample }) {
                 type="button"
                 aria-current={on ? 'step' : undefined}
                 onClick={() => go(index)}
-                style={{ rotate: `${on ? 0 : TILT[index % TILT.length]}deg` }}
+                onFocus={(event) => clearOfBand(event.currentTarget)}
+                style={{ rotate: `${on ? 0 : tiltOf(index, 0.5)}deg` }}
                 className={cn(
-                  'grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1.5 rounded-pop-lg border-3 border-pop-line p-4.5 text-left outline-none transition-shadow duration-150 focus-visible:ring-3 focus-visible:ring-pop-violet/50 motion-reduce:transition-none max-lg:p-4 max-sm:gap-x-3 max-sm:p-3.5',
+                  'grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1.5 rounded-pop-lg border-3 border-pop-line p-4.5 text-left outline-none transition duration-150 focus-visible:ring-3 focus-visible:ring-pop-violet/50 motion-reduce:transition-none max-lg:p-4 max-sm:gap-x-3 max-sm:p-3.5',
                   on
                     ? 'bg-pop-violet text-pop-white shadow-pop-md'
                     : check
@@ -218,7 +280,7 @@ export function SampleSteps({ sample }: { sample: Sample }) {
                   {t(step.name)}
                 </span>
                 <span className="justify-self-start rounded-pop-xs border-2 border-current px-2 py-0.5 font-mono text-(length:--pop-type-2xs) tracking-wider [overflow-wrap:anywhere]">
-                  AI · {step.tool}
+                  {t('AI · {tool}', { tool: step.tool })}
                 </span>
                 <span className="text-base text-pretty [overflow-wrap:anywhere] max-lg:text-(length:--pop-type-sm)">
                   {t(step.say)}

@@ -1,10 +1,10 @@
 import { DEFAULT_LOCALE, type Locale, translatorFor } from '@photo/editor/i18n';
 
 import { SAMPLES } from '../../../entities/sample';
-import { SayItEnd } from '../../../shared/ui/say-it-end';
 import { SiteFooter } from '../../../shared/ui/site-footer';
 import { SiteHeader } from '../../../shared/ui/site-header';
 import { SampleGallery } from '../../../widgets/sample-gallery';
+import { SayItEnd } from '../../../widgets/say-it-end';
 
 import { FIRST_SAMPLE, SAMPLES_PATH } from '../model/content';
 

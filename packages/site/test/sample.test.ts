@@ -32,7 +32,7 @@ describe('a sample’s steps', () => {
     );
   });
 
-  it('lists the tools as recorded, once each, a kind of layer by its name', () => {
+  it('lists the tools and the layers as recorded, once each', () => {
     expect(
       toolsOf(
         sample(
@@ -46,6 +46,7 @@ describe('a sample’s steps', () => {
       ),
     ).toEqual([
       'open_file',
+      'add_layer',
       'fill',
       'pattern',
       'set_values',

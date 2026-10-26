@@ -1,8 +1,8 @@
 import type { Translate } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
 
-import { Download } from './download';
-import { POP_BUTTON, Say, withPart } from './pop';
+import { Download } from '../../../shared/ui/download';
+import { POP_BUTTON, Say, withPart } from '../../../shared/ui/pop';
 
 /**
  * A samples page's end, on the violet field: "Just say it.", what the app

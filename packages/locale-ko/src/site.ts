@@ -68,6 +68,8 @@ export const site: Messages = {
   '{title}, step {n} of {count}: {name}':
     '{title}, {count}단계 중 {n}단계: {name}',
   'Step {n} / {count}': '단계 {n} / {count}',
+  'AI · {tool}': 'AI · {tool}',
+  '{kind} · {steps}': '{kind} · {steps}',
   'Step before': '이전 단계',
   'Next step': '다음 단계',
   Samples: '샘플',

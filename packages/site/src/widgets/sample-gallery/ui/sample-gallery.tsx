@@ -16,15 +16,13 @@ import {
   samplePath,
 } from '../../../entities/sample';
 import { usePictureStack } from '../../../shared/lib/picture-stack';
+import { tiltOf } from '../../../shared/lib/tilt';
 import {
   CountBadge,
   POP_BUTTON,
   POP_PRIMARY,
   POP_SECONDARY,
 } from '../../../shared/ui/pop';
-
-/** The cards' slight tilts, one after another. */
-const TILT = [-2, 1.5, -1, 2, -1.5, 1];
 
 const FILTER =
   'inline-flex h-11 flex-none cursor-pointer items-center gap-2 rounded-full border-3 border-pop-line px-4 text-(length:--pop-type-sm) font-semibold whitespace-nowrap outline-none transition-shadow duration-150 focus-visible:ring-3 focus-visible:ring-pop-violet/50 motion-reduce:transition-none max-sm:h-10.5 max-sm:px-3.5 max-sm:text-sm';
@@ -141,7 +139,7 @@ export function SampleGallery({
     <li
       key={sample.id}
       className="mb-11 list-none break-inside-avoid max-lg:mb-9 max-sm:mb-6.5"
-      style={{ rotate: `${TILT[at % TILT.length]}deg` }}
+      style={{ rotate: `${tiltOf(at)}deg` }}
     >
       <SampleCard
         sample={sample}

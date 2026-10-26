@@ -1,37 +1,24 @@
-import type { Locator, Page } from '@playwright/test';
-
 import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
+  layoutChanges,
+  measureLayout,
+  settle,
   test,
 } from '../fixtures';
 import { holdPictures } from './pictures';
+import { bandOf, linesOf, stepsOf, tagOf } from './sample-page';
 
 // A sample's page (the design canvas, 950): what an AI made in the app,
 // step by step, from pictures drawn when it was recorded (docs/samples.md).
 // Nothing runs.
 
-/** The steps: the picture that stays, its controls and every card. */
-const stepsOf = (page: Page) =>
-  page.getByRole('region', { name: /^Step by step\. Each one a layer\.$/ });
-
-/** The step the picture shows, by its tag ("Step 09 / 12"). */
-const tagOf = (page: Page) => stepsOf(page).getByText(/^Step \d+ \/ \d+$/);
-
-/** How many lines a one-line label's words take (its icon aside). */
-const linesOf = (label: Locator) =>
-  label.evaluate((element) => {
-    const tops = new Set<number>();
-    const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      for (const rect of range.getClientRects())
-        if (rect.width > 0) tops.add(Math.round(rect.top));
-    }
-    return tops.size;
-  });
+/**
+ * The cards' places (their list items: a card's own tilt aside), the band
+ * and its two parts (the progress inside moves on purpose).
+ */
+const PLACES = '#steps ol > li, #steps div.sticky, #steps div.sticky > *';
 
 test('a sample’s page says what was asked, beside the finished picture, then every step', async ({
   page,
@@ -61,7 +48,7 @@ test('a sample’s page says what was asked, beside the finished picture, then e
   await expect(tagOf(page)).toHaveText('Step 12 / 12');
   await expect(
     stepsOf(page).getByRole('button', { name: 'Next step' }),
-  ).toBeDisabled();
+  ).toHaveAttribute('aria-disabled', 'true');
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page);
 });
@@ -81,29 +68,28 @@ test('every step is in the page’s HTML, and Play is a way down to them', async
   await context.close();
 });
 
-test('a step’s card brings it to the picture, and the others stay put', async ({
+test('a step’s card brings it to the picture, and nothing else moves', async ({
   page,
 }) => {
-  await page.goto('/samples/product-ad');
-  const cards = stepsOf(page).getByRole('listitem');
-  const places = () =>
-    cards.evaluateAll((items) =>
-      items.map((item) => [
-        (item as HTMLElement).offsetTop,
-        (item as HTMLElement).offsetHeight,
-      ]),
-    );
-  const before = await places();
-  const line = stepsOf(page).getByRole('button', { name: /^09\s*The product/ });
+  await page.goto('/samples/noodle-pattern');
+  const line = stepsOf(page).getByRole('listitem').nth(3).getByRole('button');
+  await line.scrollIntoViewIfNeeded();
+  const before = await measureLayout(page, PLACES);
   await line.click();
   await expect(line).toHaveAttribute('aria-current', 'step');
-  await expect(tagOf(page)).toHaveText('Step 09 / 12');
+  await expect(tagOf(page)).toHaveText(/^Step 04 \//);
   await expect(
-    stepsOf(page).getByRole('img', {
-      name: 'A serum launch ad, step 9 of 12: The product line',
-    }),
+    stepsOf(page).getByRole('img', { name: /step 4 of/ }),
   ).toBeVisible();
-  expect(await places()).toEqual(before);
+  await settle(page);
+  expect(layoutChanges(before, await measureLayout(page, PLACES))).toEqual([]);
+  // A mouse over a card moves nothing either.
+  const card = stepsOf(page).getByRole('listitem').nth(5);
+  await card.scrollIntoViewIfNeeded();
+  const still = await measureLayout(page, PLACES);
+  await card.hover();
+  await settle(page);
+  expect(layoutChanges(still, await measureLayout(page, PLACES))).toEqual([]);
 });
 
 test('the step before and the next, by mouse and by keys, said to a reader', async ({
@@ -123,35 +109,62 @@ test('the step before and the next, by mouse and by keys, said to a reader', asy
   await next.focus();
   await page.keyboard.press('Space');
   await expect(tagOf(page)).toHaveText('Step 09 / 10');
+  // At the last step the way on rests, still holding the keys' place.
+  await page.keyboard.press('Enter');
+  await expect(tagOf(page)).toHaveText('Step 10 / 10');
+  await expect(next).toHaveAttribute('aria-disabled', 'true');
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(tagOf(page)).toHaveText('Step 10 / 10');
   // A card is a button to the keys too.
   await stepsOf(page).getByRole('button', { name: /^02/ }).focus();
   await page.keyboard.press('Enter');
   await expect(tagOf(page)).toHaveText('Step 02 / 10');
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(back).toHaveAttribute('aria-disabled', 'true');
+  await expect(back).toBeFocused();
 });
 
 test('Play goes through the steps from the first, until one is picked', async ({
   page,
 }) => {
+  await page.clock.install();
   await page.goto('/samples/coffee-year');
   await page.getByRole('link', { name: 'Play the 10 steps' }).click();
   await expect(page).toHaveURL(/#steps$/);
   await expect(tagOf(page)).toHaveText('Step 01 / 10');
-  await expect(tagOf(page)).toHaveText('Step 02 / 10', { timeout: 6000 });
+  await page.clock.runFor(2500);
+  await expect(tagOf(page)).toHaveText('Step 02 / 10');
   // A step picked holds it.
   await stepsOf(page).getByRole('button', { name: /^05/ }).click();
   await expect(tagOf(page)).toHaveText('Step 05 / 10');
-  await page.waitForTimeout(3000);
+  await page.clock.runFor(10000);
   await expect(tagOf(page)).toHaveText('Step 05 / 10');
+});
+
+test('Play stops when the tab is hidden', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/samples/coffee-year');
+  await page.getByRole('link', { name: 'Play the 10 steps' }).click();
+  await expect(tagOf(page)).toHaveText('Step 01 / 10');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.clock.runFor(10000);
+  await expect(tagOf(page)).toHaveText('Step 01 / 10');
 });
 
 test.describe('with less motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
   test('Play only goes to the first step', async ({ page }) => {
+    await page.clock.install();
     await page.goto('/samples/coffee-year');
     await page.getByRole('link', { name: 'Play the 10 steps' }).click();
     await expect(tagOf(page)).toHaveText('Step 01 / 10');
-    await page.waitForTimeout(3000);
+    await page.clock.runFor(10000);
     await expect(tagOf(page)).toHaveText('Step 01 / 10');
   });
 });
@@ -177,16 +190,22 @@ test('the checks are on mint, every other step on a card', async ({ page }) => {
   for (const card of cards) expect(card.mint).toBe(card.check);
 });
 
-test('the tape names the tools the AI called, only as recorded', async ({
+test('the tape names the tools and layers the AI used, only as recorded, and never runs out', async ({
   page,
 }) => {
-  await page.goto('/samples/dusk-house');
   const tape = page.locator('main [data-bleed]').first();
+  await page.goto('/samples/dusk-house');
   await expect(tape).toContainText('replace_sky');
+  await expect(tape).toContainText('add_layer');
   await page.goto('/samples/magazine-spread');
-  await expect(page.locator('main [data-bleed]').first()).not.toContainText(
-    '…',
-  );
+  await expect(tape).not.toContainText('…');
+  // A sample with few: half the tape is still wider than a wide window.
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto('/samples/cathedral-panorama');
+  const half = await tape
+    .locator('.pop-tape')
+    .evaluate((run) => (run as HTMLElement).scrollWidth / 2);
+  expect(half).toBeGreaterThan(1920 + 80);
 });
 
 test('a sample’s finished picture comes first, and each step’s a little before it is shown', async ({
@@ -212,13 +231,36 @@ test('a sample’s finished picture comes first, and each step’s a little befo
   expect(asked()).not.toContain('06.webp');
 });
 
-test('the picture stays beside the cards as they go by', async ({ page }) => {
+test('the picture stays in place beside the cards as they go by', async ({
+  page,
+}) => {
   await page.goto('/samples/product-ad');
-  await stepsOf(page).getByRole('listitem').nth(10).scrollIntoViewIfNeeded();
-  const picture = await tagOf(page).boundingBox();
-  if (!picture) throw new Error('no picture');
-  expect(picture.y).toBeGreaterThan(0);
-  expect(picture.y).toBeLessThan(800);
+  const cards = stepsOf(page).getByRole('listitem');
+  await cards.nth(2).scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 200);
+  await expect(bandOf(page)).toBeInViewport();
+  const at = await bandOf(page).boundingBox();
+  await cards.nth(11).scrollIntoViewIfNeeded();
+  await expect(bandOf(page)).toBeInViewport();
+  const after = await bandOf(page).boundingBox();
+  if (!at || !after) throw new Error('no band');
+  expect(after.y).toBeCloseTo(at.y, 0);
+  expect(after.x).toBeCloseTo(at.x, 0);
+});
+
+test('another sample starts on its own finished picture', async ({ page }) => {
+  await page.goto('/samples/dusk-house');
+  await stepsOf(page).getByRole('button', { name: /^03/ }).click();
+  await expect(tagOf(page)).toHaveText('Step 03 / 9');
+  await page
+    .getByRole('region', { name: 'More samples' })
+    .getByRole('link', { name: /^A serum launch ad/ })
+    .click();
+  await expect(page).toHaveURL(/\/samples\/product-ad$/);
+  await expect(tagOf(page)).toHaveText('Step 12 / 12');
+  await expect(
+    stepsOf(page).getByRole('img', { name: /step 12 of 12/ }),
+  ).toBeVisible();
 });
 
 test('the samples after it close the page, each to its own', async ({
@@ -263,6 +305,7 @@ test('the Korean page speaks Korean', async ({ page }) => {
   ).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
   await expect(page.getByRole('link', { name: '12단계 재생' })).toBeVisible();
+  await expect(tagOf(page)).toHaveText('단계 12 / 12');
   await expect(page.getByRole('link', { name: 'English' })).toHaveAttribute(
     'href',
     '/samples/product-ad',
@@ -278,12 +321,20 @@ test('the one-line labels stay on one line, in both languages', async ({
     for (const width of [1024, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
-      for (const label of [
+      const labels = [
         page.getByRole('link', { name: /^(All samples|모든 샘플)$/ }),
         page.getByRole('link', { name: /^(Play the|\d+단계 재생)/ }),
         page.getByRole('link', { name: /^(See all|\d+개 모두)/ }),
-        page.getByText(/^(Step|단계) \d+ \/ \d+$/),
-      ])
+        tagOf(page),
+        // The kind and how long it took, over the title.
+        page.getByText(/^(Design|디자인) · /),
+        // Each card's count of steps.
+        ...(await page
+          .getByRole('region', { name: /^(More samples|다른 샘플)$/ })
+          .getByText(/^(\d+ steps|\d+단계)$/)
+          .all()),
+      ];
+      for (const label of labels)
         expect(await linesOf(label), `${path} at ${width}`).toBe(1);
     }
 });
@@ -303,6 +354,7 @@ test('a sample’s page has the home’s bar', async ({ page }) => {
     'href',
     '/samples',
   );
+  await expect(bar.getByRole('link', { name: 'Connect AI' })).toHaveCount(0);
   await bar.getByRole('link', { name: 'Questions' }).click();
   await expect(page).toHaveURL(/\/#questions$/);
   await expect(

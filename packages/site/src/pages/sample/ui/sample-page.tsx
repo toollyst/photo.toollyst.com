@@ -19,6 +19,7 @@ import {
   samplePath,
   toolsOf,
 } from '../../../entities/sample';
+import { tiltOf } from '../../../shared/lib/tilt';
 import {
   CountBadge,
   POP_BUTTON,
@@ -29,15 +30,13 @@ import {
   withPart,
   YouSaid,
 } from '../../../shared/ui/pop';
-import { SayItEnd } from '../../../shared/ui/say-it-end';
 import { SiteFooter } from '../../../shared/ui/site-footer';
 import { SiteHeader } from '../../../shared/ui/site-header';
 import { PlaySteps, SampleSteps } from '../../../widgets/sample-steps';
+import { SayItEnd } from '../../../widgets/say-it-end';
 
 /** How many other samples the page ends with. */
 const MORE = 5;
-/** Their slight tilts, one after another. */
-const TILT = [-2, 1.5, -1, 2, -1.5];
 
 /**
  * One sample (the design canvas, 950): on the lemon field what it is, what
@@ -98,7 +97,10 @@ export function SamplePage({
                   {t('All samples')}
                 </Link>
                 <span className="font-mono text-xs tracking-wider whitespace-nowrap text-pop-on-field-soft uppercase max-sm:text-(length:--pop-type-2xs)">
-                  {t(kindOf(sample.kind).name)} · {sampleMeta(t, sample)}
+                  {t('{kind} · {steps}', {
+                    kind: t(kindOf(sample.kind).name),
+                    steps: sampleMeta(t, sample),
+                  })}
                 </span>
               </div>
               <h1
@@ -155,7 +157,7 @@ export function SamplePage({
           </div>
         </section>
 
-        {/* The tools it called, as recorded. */}
+        {/* The tools it called and the layers it added, as recorded. */}
         <div
           aria-hidden
           className="relative h-27.5 overflow-x-clip max-lg:h-25 max-sm:h-21"
@@ -168,7 +170,8 @@ export function SamplePage({
           />
         </div>
 
-        <SampleSteps sample={sample} />
+        {/* Another sample is new steps, from its finished picture. */}
+        <SampleSteps key={sample.id} sample={sample} />
 
         <section
           aria-labelledby="sample-more"
@@ -198,7 +201,7 @@ export function SamplePage({
                 <li
                   key={each.id}
                   className="flex-none max-lg:w-57.5 max-sm:w-42.5"
-                  style={{ rotate: `${TILT[index % TILT.length]}deg` }}
+                  style={{ rotate: `${tiltOf(index)}deg` }}
                 >
                   <SampleCard
                     sample={each}

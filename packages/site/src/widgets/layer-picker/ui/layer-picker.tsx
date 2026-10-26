@@ -140,7 +140,7 @@ export function LayerPicker({
                 )}
               >
                 <span className="font-mono text-xs tracking-wider text-pop-on-field-accent uppercase max-sm:text-(length:--pop-type-2xs)">
-                  AI · {each.tool}
+                  {t('AI · {tool}', { tool: each.tool })}
                 </span>
                 <span className="text-(length:--pop-type-sm) text-pop-on-field-soft text-pretty [overflow-wrap:anywhere] sm:max-xl:text-sm">
                   {t(each.say)}

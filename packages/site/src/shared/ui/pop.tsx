@@ -200,10 +200,15 @@ export function YouSaid({
   );
 }
 
+/** How many letters half a tape holds at least: wider than a wide window. */
+const TAPE_LETTERS = 180;
+
 /**
  * A tape of words that drifts across the page, past its box on both sides
  * (the box that holds it clips it): big words in the display type, or
- * small ones in mono; a star between them, or a dot.
+ * small ones in mono; a star between them, or a dot. A few words repeat
+ * until half the tape is wider than the window, and the two halves are the
+ * same, so it never runs out; it drifts at the same pace however long.
  */
 export function Tape({
   words,
@@ -216,6 +221,9 @@ export function Tape({
   star?: boolean;
   className?: string;
 }) {
+  const letters = Math.max(1, words.join('').length);
+  const times = Math.max(1, Math.ceil(TAPE_LETTERS / letters));
+  const half = Array.from({ length: times }, () => words).flat();
   return (
     <div
       data-bleed
@@ -226,9 +234,9 @@ export function Tape({
     >
       <div
         className={cn('pop-tape', !big && 'pop-tape-back')}
-        style={{ '--run': big ? '38s' : '44s' } as CSSProperties}
+        style={{ '--run': `${(big ? 38 : 44) * times}s` } as CSSProperties}
       >
-        {[...words, ...words].map((word, at) => (
+        {[...half, ...half].map((word, at) => (
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: the words repeat
             key={at}
