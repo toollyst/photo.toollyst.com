@@ -3,14 +3,18 @@
 // agent, the app reads and writes at once; anywhere else the person decides
 // in the system's open or save dialog. Paths are resolved (~, symlinks)
 // before they are checked, so nothing reaches outside a folder.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir, totalmem } from 'node:os';
 import nodePath, { basename, dirname, extname, join } from 'node:path';
 
 import type { AgentFileData, AgentFolder } from '@photo/platform';
 import { byPath, inPickedFolder } from '@photo/platform';
-import { startReplacing, type WholeWrite } from '@photo/platform-desktop/main';
+import {
+  startReplacing,
+  type WholeWrite,
+  writeWholeSync,
+} from '@photo/platform-desktop/main';
 import { type BrowserWindow, dialog } from 'electron';
 
 import { absolutePath, insidePath } from './agent-paths';
@@ -56,7 +60,9 @@ export function createAgentFiles({
   } catch {}
   const save = () => {
     mkdirSync(dataFolder, { recursive: true });
-    writeFileSync(file, JSON.stringify(folders, null, 2), { mode: 0o600 });
+    // Whole or not at all, as agents.json: a cut file would lose every
+    // folder the person allowed (RT-189).
+    writeWholeSync(file, JSON.stringify(folders, null, 2), 0o600);
   };
 
   // Folders the person picked for an agent in the folder dialog: their
