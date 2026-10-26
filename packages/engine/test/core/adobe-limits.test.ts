@@ -5,7 +5,9 @@ import {
   MAX_CANVAS,
   normalizeAppearance,
   normalizeValue,
+  type RunStyle,
   resolveEntry,
+  runStyle,
 } from '../../src';
 import { layerSpecs } from '../../src/layers';
 import { layerSchema } from '../../src/layers/define';
@@ -310,5 +312,54 @@ describe('appearance lengths (RT-180b)', () => {
     // is a million percent of it.
     expect(entry({ width: 1_000_000 })?.width).toBe(1_000_000);
     expect(entry({ x: -1_000_000 })?.x).toBe(-1_000_000);
+  });
+});
+
+describe('paragraph lengths against Photoshop’s points (RT-187)', () => {
+  /*
+   * Photoshop's ParagraphStyle takes indents and spaces from −1296 to 1296
+   * pt, and its Hyphenation Zone from 0 to 8640 pt, whatever the type size
+   * (developer.adobe.com/photoshop/uxp/2022/ps-reference/classes/
+   * paragraphstyle and …/objects/options/hyphenationproperties: pixels at
+   * 72 ppi). Illustrator's Paragraph panel takes the same 1296 pt. Here
+   * each is a share of the text size, so it holds their points on small
+   * type: 6 pt, and Photoshop's least, 0.01 pt.
+   */
+  const ADOBE_PT: Record<string, Limit> = {
+    indentLeft: { min: -1296, max: 1296, source: 'Indent Left Margin' },
+    indentRight: { min: -1296, max: 1296, source: 'Indent Right Margin' },
+    indentFirst: { min: -1296, max: 1296, source: 'Indent First Line' },
+    spaceBefore: { min: -1296, max: 1296, source: 'Space Before Paragraph' },
+    spaceAfter: { min: -1296, max: 1296, source: 'Space After Paragraph' },
+    hyphenZone: { min: 0, max: 8640, source: 'Hyphenation Zone' },
+  };
+  const TYPE_PT = [6, 0.01];
+  const share = (pt: number, type: number) => (pt / type) * 100;
+
+  it('keeps on a run every indent, space and zone they set on small type', () => {
+    const short = Object.entries(ADOBE_PT).flatMap(([key, limit]) =>
+      TYPE_PT.flatMap((type) =>
+        [limit.min, limit.max].flatMap((pt) => {
+          const given = share(pt, type);
+          const kept = runStyle({ [key]: given })[key as keyof RunStyle];
+          return typeof kept === 'number' && Math.abs(kept - given) <= 0.01
+            ? []
+            : [
+                `${key}: ${kept} for ${pt} pt on ${type} pt type (${limit.source})`,
+              ];
+        }),
+      ),
+    );
+    expect(short).toEqual([]);
+  });
+
+  it('keeps the layer’s hyphenation zone past its slider, the slider where it was', () => {
+    const zone = getLayerSpec('text')?.props.hyphenZone;
+    if (zone?.type !== 'number') throw new Error('no text hyphenZone');
+    for (const type of TYPE_PT) {
+      const most = share(8640, type);
+      expect(Number(normalizeValue(zone, most))).toBeCloseTo(most, 2);
+    }
+    expect([zone.sliderMin ?? zone.min, zone.sliderMax]).toEqual([0, 1000]);
   });
 });
