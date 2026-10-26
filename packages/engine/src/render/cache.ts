@@ -87,6 +87,11 @@ export function useScratch(next: Scratch | null, tiles = FLOAT_TILES) {
   keepScratch(next);
 }
 
+/** Surfaces written to the scratch, and where they went: the same pixels. */
+const spilledAs = new WeakMap<Surface, Surface>();
+/** Surfaces closed: their pictures are gone. */
+const closed = new WeakSet<Surface>();
+
 /** Writes `surface` to the scratch, keeping it open until it is written; null without one. */
 function spill(surface: Surface): Surface | null {
   const to = scratch;
@@ -94,8 +99,16 @@ function spill(surface: Surface): Surface | null {
   pin([surface]);
   const { spilled, written } = spillSurface(surface, to, codec);
   void written.finally(() => unpin([surface]));
+  spilledAs.set(surface, spilled);
   return spilled;
 }
+
+/** Where `surface`'s pixels were written to the scratch (the engine let them go there); null if they were not. */
+export const movedTo = (surface: Surface): Surface | null =>
+  spilledAs.get(surface) ?? null;
+
+/** Whether `surface` was closed: its pictures are gone. */
+export const isClosed = (surface: Surface) => closed.has(surface);
 
 /** The pixels read back from the scratch; null when they never got there or can't be read. */
 export async function unspill(
@@ -104,9 +117,14 @@ export async function unspill(
   return spilled ? unspillSurface(spilled, codec) : null;
 }
 
-/** Removes pixels from the scratch: what they were the pixels of changed or closed. */
+/**
+ * Removes pixels from the scratch: what they were the pixels of changed or
+ * closed. Pixels a step still reads (`pin`, another photo it merges) go
+ * once it is done with them.
+ */
 export function forgetSpill(spilled: Surface | null | undefined) {
-  forgetSurfaceSpill(spilled);
+  if (spilled && pins.has(spilled)) forgetWhenRead.add(spilled);
+  else forgetSurfaceSpill(spilled);
 }
 
 /** Removes every file a photo has on the scratch (it closes). */
@@ -120,6 +138,8 @@ export function forgetSpills(photo: PhotoState) {
 
 /** Pixels being read by work that awaits, with how many readers each has. */
 const pins = new Map<Held, number>();
+/** Spilled pixels forgotten while a step read them, removed when it is done. */
+const forgetWhenRead = new Set<Held>();
 /** Pixels no photo may hold any more, closed on the next sweep. */
 const retired = new Set<Held>();
 
@@ -134,7 +154,10 @@ export function unpin(all: (Held | null | undefined)[]) {
     if (!each) continue;
     const count = (pins.get(each) ?? 1) - 1;
     if (count > 0) pins.set(each, count);
-    else pins.delete(each);
+    else {
+      pins.delete(each);
+      if (forgetWhenRead.delete(each)) forgetSurfaceSpill(each as Surface);
+    }
   }
   scheduleSweep();
 }
@@ -180,7 +203,10 @@ const bytesOf = (all: Iterable<Held>) => {
 
 const close = (each: Held) => {
   if (isBitmap(each)) each.close();
-  else closeSurface(each);
+  else {
+    closeSurface(each);
+    closed.add(each);
+  }
 };
 
 let sweepScheduled = false;

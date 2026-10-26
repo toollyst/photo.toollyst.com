@@ -1,13 +1,37 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  forgetSpill,
+  isClosed,
+  retire,
+  setMemoryBudget,
+  trim,
+  useScratch,
+} from '../../src/render/cache';
+import {
   computeWith,
   keptPixels,
+  otherPhotoFor,
   shownPixels,
 } from '../../src/render/pipeline';
 import { shownPreview } from '../../src/render/previews';
 import type { StepJob } from '../../src/render/protocol';
-import { NO_SETTINGS, type PhotoState, photos } from '../../src/render/state';
-import { standDevice, standSurface } from './stand-ins';
+import { openScratch } from '../../src/render/scratch';
+import {
+  NO_SETTINGS,
+  type PhotoState,
+  photos,
+  STALE,
+} from '../../src/render/state';
+import { type Surface, spillSurface } from '../../src/render/surface';
+import { scratchFolder } from './scratch-folder';
+import {
+  bitsOf,
+  floatsOfStand,
+  openStand,
+  standCodec,
+  standDevice,
+  standSurface,
+} from './stand-ins';
 
 const { device } = standDevice();
 
@@ -43,7 +67,11 @@ function failing(id: string, error: Error): PhotoState {
   return photo;
 }
 
-afterEach(() => photos.clear());
+afterEach(() => {
+  photos.clear();
+  useScratch(null);
+  setMemoryBudget(1024 * 1024 * 1024);
+});
 
 describe('reading another photo', () => {
   it('is nothing when the photo is not open', async () => {
@@ -238,5 +266,106 @@ describe('where another photo is kept', () => {
 
   it('is nothing when the photo is not open', async () => {
     await expect(keptPixels('gone')).resolves.toBeNull();
+  });
+});
+
+describe('another photo a long step reads', () => {
+  /** 4 × 3 RGBA, every float `v` and its place. */
+  const pixels = (v: number) =>
+    Float32Array.from({ length: 48 }, (_, i) => v + i / 64);
+
+  it('is one result to the end, though it is edited meanwhile, its files kept till then', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    const removed: string[] = [];
+    const remove = scratch.remove.bind(scratch);
+    scratch.remove = (name) => {
+      removed.push(name);
+      remove(name);
+    };
+    const { codec } = standCodec(device);
+    useScratch(scratch, codec);
+    const onDisk = async (v: number) => {
+      const made = spillSurface(
+        standSurface(device, pixels(v), 4, 3),
+        scratch,
+        codec,
+      );
+      await made.written;
+      return made.spilled;
+    };
+    // Photo c's result, let go to the scratch.
+    const { photo } = computedPhoto('c', { width: 4, height: 3 });
+    const before = await onDisk(1);
+    (photo.final as { surface: unknown }).surface = null;
+    const entry = { chain: 'edited', surface: null, spill: before };
+    photo.steps.set('edit', entry as never);
+    const work = { live: () => true, status: () => {} };
+    const other = await otherPhotoFor('c', work);
+    if (!other) throw new Error('c is open.');
+    const want = pixels(1);
+    expect(bitsOf(await other.rows(0, 1))).toEqual(
+      bitsOf(want.subarray(0, 16)),
+    );
+    // c is edited: its new result on the scratch, the old one forgotten.
+    entry.spill = await onDisk(2);
+    entry.chain = 'edited again';
+    photo.chains = ['edited again'];
+    (photo.final as { chain: string }).chain = 'edited again';
+    forgetSpill(before);
+    // The rest of the step reads the result it began with, nothing mixed.
+    expect(bitsOf(await other.rows(1, 3))).toEqual(
+      bitsOf(want.subarray(16, 48)),
+    );
+    const picture = await other.picture();
+    expect(bitsOf(floatsOfStand({ ...before, tiles: [{ picture }] }))).toEqual(
+      bitsOf(want),
+    );
+    expect(removed).toEqual([]);
+    // Done: the old result's files go.
+    other.done();
+    await new Promise((settle) => setTimeout(settle, 0));
+    expect(removed).toHaveLength(1);
+  });
+
+  /** A sweep: what was let go is closed in a task of its own. */
+  const swept = () => new Promise((settle) => setTimeout(settle, 0));
+
+  it('is read where the engine wrote it once a layer let its picture go, the same pixels', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    useScratch(scratch, standCodec(device).codec);
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
+    const onGpu = c.source as Surface;
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+    });
+    if (!other) throw new Error('c is open.');
+    other.letGo();
+    // Memory is short: c goes to the scratch, and its picture is closed.
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    expect(c.source).toBeNull();
+    expect(isClosed(onGpu)).toBe(true);
+    expect(bitsOf(await other.rows(0, 3))).toEqual(bitsOf(pixels(1)));
+    other.done();
+  });
+
+  it('is no longer wanted when an edit let its picture go meanwhile', async () => {
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    const onGpu = c.source as Surface;
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+    });
+    if (!other) throw new Error('c is open.');
+    other.letGo();
+    // An edit: its picture let go, nowhere else.
+    c.source = standSurface(device, pixels(2), 4, 3);
+    retire([onGpu]);
+    await swept();
+    await expect(other.rows(0, 1)).rejects.toBe(STALE);
+    other.done();
   });
 });

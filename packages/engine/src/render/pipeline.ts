@@ -12,6 +12,8 @@ import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
 import {
   forgetSpill,
+  isClosed,
+  movedTo,
   pin,
   reading,
   retire,
@@ -147,39 +149,80 @@ export async function keptPixels(
 }
 
 /**
- * Photo `id` for a step's layers (`OtherPhoto`), first found at `kept`:
- * its picture read back (and held until the step is done) only when a
- * layer asks for it whole; a band of its rows read from wherever it is
- * kept then.
+ * Another photo for a step's layers (`OtherPhoto`), as it was kept when
+ * the step began (`kept`: on the GPU, or on the disk's scratch): every
+ * band of its rows and its picture are of that one result, even if the
+ * photo is edited meanwhile (a long merge never mixes two). It stays
+ * where it is until the step is `done` (`pin`; a spill forgotten
+ * meanwhile goes then), but for its picture on the GPU once a layer lets
+ * it go (`letGo`): the engine may then write it to the scratch, and its
+ * rows are read there (`movedTo`, the same pixels). Gone (an edit let it
+ * go meanwhile, or its files can't be read): `STALE`, never another
+ * result. Its picture is read back from the scratch only when a layer
+ * asks for it whole.
  */
-function otherPhoto(id: string, kept: Surface, work: Work): OtherPhoto {
-  const shown = work.shown ?? shownPixels;
-  const where = work.shown ?? keptPixels;
-  let held: Surface | null = null;
-  const gone = () => new Error('A photo this layer reads was closed.');
+function otherPhoto(kept: Surface): OtherPhoto & { done(): void } {
+  let at = kept;
+  /** Whether `at` is pinned: all but a picture on the GPU a layer let go. */
+  let pinned = true;
+  pin([at]);
+  /** Its picture read back from the scratch, the handle's own. */
+  let back: Promise<Surface | null> | null = null;
+  /** Where its pixels are now: on the scratch once the engine wrote them there. */
+  const now = () => {
+    const moved = at.device ? movedTo(at) : null;
+    if (moved) {
+      pin([moved]);
+      if (pinned) unpin([at]);
+      at = moved;
+      pinned = true;
+    }
+    if (isClosed(at)) throw STALE;
+    return at;
+  };
+  const letBack = () => {
+    void back?.then((surface) => surface && closeSurface(surface));
+    back = null;
+  };
   return {
     width: kept.width,
     height: kept.height,
     async picture() {
-      if (!held) {
-        const surface = await shown(id, work.restoring);
-        if (!surface) throw gone();
-        pin([surface]);
-        held = surface;
+      const where = back ? null : now();
+      if (where?.device) {
+        if (!pinned) pin([where]);
+        pinned = true;
+        onDevice(where, await gpuDevice());
+        return pictureOf(where);
       }
-      onDevice(held, await gpuDevice());
-      return pictureOf(held);
+      // Read back onto the device work goes on, once.
+      back ??= unspill(where);
+      const surface = await back;
+      if (!surface) throw STALE;
+      return pictureOf(surface);
     },
     async rows(top, bottom) {
-      const at = held ?? (await where(id, work.restoring));
-      if (!at) throw gone();
-      return reading([at], () => surfaceRows(at, top, bottom));
+      const where = (await back) ?? now();
+      if (where.device) onDevice(where, await gpuDevice());
+      return reading([where], () => surfaceRows(where, top, bottom));
     },
     letGo() {
-      if (held) unpin([held]);
-      held = null;
+      letBack();
+      if (at.device && pinned) unpin([at]);
+      if (at.device) pinned = false;
+    },
+    done() {
+      letBack();
+      if (pinned) unpin([at]);
+      pinned = false;
     },
   };
+}
+
+/** Photo `id` for a step's layers (`otherPhoto`), where `work` finds it now; null when it is not open. */
+export async function otherPhotoFor(id: string, work: Work) {
+  const kept = await (work.shown ?? keptPixels)(id, work.restoring);
+  return kept ? otherPhoto(kept) : null;
 }
 
 /**
@@ -479,13 +522,12 @@ export async function computeWith(
   if (!work.live()) throw STALE;
   const refs = step.enabled ? photoRefs(step.layers) : [];
   const others = new Map<string, OtherPhoto | null>();
-  const handles: OtherPhoto[] = [];
+  const handles: ReturnType<typeof otherPhoto>[] = [];
   try {
     try {
       for (const id of refs) {
         if (others.has(id)) continue;
-        const kept = await (work.shown ?? keptPixels)(id, work.restoring);
-        const other = kept ? otherPhoto(id, kept, work) : null;
+        const other = await otherPhotoFor(id, work);
         if (other) handles.push(other);
         others.set(id, other);
       }
@@ -519,7 +561,7 @@ export async function computeWith(
     );
     return keptAs(device, input, computed);
   } finally {
-    for (const other of handles) other.letGo();
+    for (const other of handles) other.done();
   }
 }
 
