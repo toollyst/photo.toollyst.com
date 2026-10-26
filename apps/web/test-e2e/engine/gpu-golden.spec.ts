@@ -51,10 +51,16 @@ import {
  * Recorded once, while the 8-bit engine runs, on the Mac's GPU:
  *   pnpm test:e2e:g3-record  (G3_RECORD=1, the engine-gpu project)
  * then the files are committed. A golden whose settings or bench picture
- * changed no longer applies (`stale`), and says so.
+ * changed no longer applies (`stale`), and says so. Only some kinds'
+ * cases are recorded again, the rest of the file kept as it is, with
+ * G3_RECORD_KINDS=shape,text (the layers and drawing sets; not the scenes).
  */
 
 const RECORD = process.env.G3_RECORD === '1';
+/** Only these kinds' cases recorded again (none: every case). */
+const RECORD_KINDS = (process.env.G3_RECORD_KINDS ?? '')
+  .split(',')
+  .filter(Boolean);
 const DIR = join(__dirname, 'goldens', 'g3');
 /** As gpu-parity.spec.ts compares them. */
 const LAYER_SIZE = { width: 1536, height: 1024 };
@@ -82,17 +88,43 @@ type Check = {
   worst?: GoldenApart['worst'];
 };
 
-type File<T> = { about: Record<string, string>; cases: T[] };
+type File<T> = { about: Record<string, unknown>; cases: T[] };
 
-/** Writes a set's goldens, a case a line. */
-async function write<T>(page: Page, name: string, cases: T[]) {
+/**
+ * Writes a set's goldens, a case a line. With `RECORD_KINDS`, those kinds'
+ * cases replace theirs in the file, the rest kept, and the file says when
+ * they were recorded again.
+ */
+async function write<T extends { kind?: string }>(
+  page: Page,
+  name: string,
+  recorded: T[],
+) {
   mkdirSync(DIR, { recursive: true });
-  const about = {
+  const now = {
     engine: '8-bit',
     commit: execFileSync('git', ['rev-parse', 'HEAD']).toString().trim(),
     browser: page.context().browser()?.version() ?? '',
     project: test.info().project.name,
   };
+  let cases = recorded;
+  let about: Record<string, unknown> = now;
+  if (RECORD_KINDS.length) {
+    const before = read<T>(name);
+    // In the file's order: each recorded kind where its cases were.
+    cases = [];
+    let placed = false;
+    for (const each of before.cases) {
+      if (each.kind && RECORD_KINDS.includes(each.kind)) {
+        if (!placed) cases.push(...recorded);
+        placed = true;
+      } else cases.push(each);
+    }
+    if (!placed) cases.push(...recorded);
+    const again = (before.about.recordedAgain ?? {}) as Record<string, unknown>;
+    for (const kind of RECORD_KINDS) again[kind] = now;
+    about = { ...before.about, recordedAgain: again };
+  }
   const lines = cases.map((each) => JSON.stringify(each)).join(',\n');
   writeFileSync(
     join(DIR, `${name}.json`),
@@ -138,6 +170,7 @@ test.describe('recording', () => {
       set: 'layers',
       skip: Object.keys(OLD_IS_WRONG),
       ...LAYER_SIZE,
+      ...(RECORD_KINDS.length ? { kinds: RECORD_KINDS } : {}),
     });
     await write(page, 'layers', cases);
     // Every golden is one the live comparison passes now (G3), where the
@@ -156,6 +189,7 @@ test.describe('recording', () => {
       set: 'drawing',
       skip: Object.keys(DRAWN_OTHERWISE),
       ...DRAWING_SIZE,
+      ...(RECORD_KINDS.length ? { kinds: RECORD_KINDS } : {}),
     });
     await write(page, 'drawing', cases);
     for (const each of cases) {
@@ -166,6 +200,7 @@ test.describe('recording', () => {
   });
 
   test('the 8-bit pipeline’s scenes, frozen (G3)', async ({ page }) => {
+    test.skip(RECORD_KINDS.length > 0, 'Scenes are not kinds: all or none.');
     gpuTimeout(300_000);
     await start(page);
     const cases: Entry[] = [];

@@ -45,7 +45,8 @@
         "SWIFTSHADER",
         "PERF",
         "PERF_*",
-        "G3_RECORD"
+        "G3_RECORD",
+        "G3_RECORD_KINDS"
       ],
       "outputs": ["test-results/**", "playwright-report/**"]
     }

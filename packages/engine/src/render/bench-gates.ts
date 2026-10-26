@@ -92,11 +92,13 @@ function casesOf(
   skip: readonly string[],
   width: number,
   height: number,
+  kinds?: readonly string[],
 ): GoldenCase[] {
   const left = (name: string) => !skip.includes(name);
+  const wanted = (kind: string) => !kinds || kinds.includes(kind);
   if (set === 'drawing') {
     return Object.entries(DRAWING_CASES)
-      .filter(([name]) => left(name))
+      .filter(([name, [kind]]) => left(name) && wanted(kind))
       .map(([name, [kind]]) => ({
         name,
         kind,
@@ -111,7 +113,7 @@ function casesOf(
     height: Math.max(1, Math.round(height / 2)),
   };
   return Object.keys(layerSpecs)
-    .filter(left)
+    .filter((kind) => left(kind) && wanted(kind))
     .flatMap((kind): GoldenCase[] => [
       { name: kind, kind, width, height, scale: 1, from: 'bench' },
       { name: `${kind} at half`, kind, ...half, scale: 0.5, from: 'bench' },
@@ -227,20 +229,26 @@ function letGo(made: unknown, input: ImageBitmap) {
   if (made !== input && made instanceof ImageBitmap) made.close();
 }
 
-/** Each case's 8-bit result frozen (`goldenOf`), with how far the GPU engine was from it then. */
+/**
+ * Each case's 8-bit result frozen (`goldenOf`), with how far the GPU
+ * engine was from it then: every case of the set, or only those of
+ * `kinds`.
+ */
 async function goldenRecord({
   set,
   skip = [],
   width,
   height,
+  kinds,
 }: {
   set: 'layers' | 'drawing';
   skip?: string[];
   width: number;
   height: number;
+  kinds?: string[];
 }): Promise<GoldenEntry[]> {
   const out: GoldenEntry[] = [];
-  for (const each of casesOf(set, skip, width, height)) {
+  for (const each of casesOf(set, skip, width, height, kinds)) {
     const { given, props } = settingsOf(each);
     const { bitmap, input } = inputOf(each);
     const entry: GoldenEntry = {
