@@ -218,7 +218,7 @@ export async function pyramidBlendOn(
   rows: Rows,
   count: number,
   pictureOf: (k: number) => Promise<Grid>,
-  drop: (k: number, image: Grid) => void,
+  drop: (k: number, image: Grid) => void | Promise<void>,
   output: Grid,
   rangeOf: () => Promise<[number, number]>,
 ) {
@@ -237,7 +237,7 @@ export async function pyramidBlendOn(
       try {
         await addPicture(rows, blend, image);
       } finally {
-        drop(k, image);
+        await drop(k, image);
       }
     }
     // Collapsed from the top, each level the next enlarged plus its own;

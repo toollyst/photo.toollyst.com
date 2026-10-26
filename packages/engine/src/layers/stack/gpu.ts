@@ -111,7 +111,7 @@ export async function grayAt(
 export const gpuStack: GpuRenderer<typeof stack.props> = async (
   input,
   props,
-  { device, photo, status, progress },
+  { device, photo, status, progress, check },
 ) => {
   const { width, height } = input;
   const others = props.photos
@@ -182,9 +182,26 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
       );
     }
   }
-  const merged = (done: number, of: number) => {
-    merging = (done / of) * (others.length + 1);
-    tell();
+  // Each piece put up (a shot, a band, a group): told once the GPU has
+  // done it, and the next put up only once the one before is done, so the
+  // GPU's queue holds two pieces, not the whole merge (the GPU never waits:
+  // the next is there), and a merge no longer wanted (a value changed
+  // under a full-size pass) stops there, its pieces let go, and the edit
+  // after it does not wait behind it.
+  let ahead: Promise<unknown> = Promise.resolve();
+  const merged = async (done: number, of: number) => {
+    check?.();
+    const now = device.queue.onSubmittedWorkDone().then(
+      () => {
+        merging = (done / of) * (others.length + 1);
+        tell();
+      },
+      // A lost device is told by what waits on the merge.
+      () => {},
+    );
+    await ahead;
+    ahead = now;
+    check?.();
   };
   const output = newPicture(device, width, height);
   try {

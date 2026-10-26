@@ -856,7 +856,8 @@ async function sharpnessOf(
  * The shots merged by `mode` (`hdr`, `focus`, `median`, `mean`,
  * `lighten`, `darken`) into `output` (RGBA, opaque, their size), the
  * first the reference the others are lined up to; `merged` told how far
- * (`done` of `of`). What it holds does not grow with the shots: a shot of
+ * (`done` of `of`) as each piece is put up, the next waiting on what it
+ * gives back. What it holds does not grow with the shots: a shot of
  * another size is sized when it is used and let go after, the per-pixel
  * modes add one shot at a time to one stack, the median reads each
  * band's shots from a pile, and the blends keep only their weights'
@@ -867,7 +868,7 @@ export async function mergeOn(
   shots: GpuShot[],
   mode: string,
   output: Grid,
-  merged: (done: number, of: number) => void = () => {},
+  merged: (done: number, of: number) => void | Promise<void> = () => {},
   /** Focus stacking keeps each group's sharpness from its first pass to its second (`stackWork`'s `kept`). */
   kept = false,
 ) {
@@ -934,13 +935,13 @@ export async function mergeOn(
           } finally {
             shut(k, shot.image);
           }
-          merged(k + 1, count + 1);
+          await merged(k + 1, count + 1);
         }
         await rows.run(stackedOut(mode), [sameInput(stack)], output);
       } finally {
         rows.close(stack);
       }
-      merged(count + 1, count + 1);
+      await merged(count + 1, count + 1);
     } else {
       await mergeBlended(
         rows,
@@ -971,7 +972,7 @@ async function mergeMedian(
   tables: Promise<Table>[],
   lining: (shot: Lined, reach?: number) => BandInput,
   output: Grid,
-  merged: (done: number, of: number) => void,
+  merged: (done: number, of: number) => void | Promise<void>,
 ) {
   const { width, height } = output;
   const { device } = rows;
@@ -1006,7 +1007,7 @@ async function mergeMedian(
     } finally {
       buffer.destroy();
     }
-    merged(height, height);
+    await merged(height, height);
     return;
   }
   const sources: Pile['sources'] = [];
@@ -1061,7 +1062,7 @@ async function mergeBlended(
   lining: (shot: Lined, reach?: number) => BandInput,
   noted: Noted,
   output: Grid,
-  merged: (done: number) => void,
+  merged: (done: number) => void | Promise<void>,
   kept: boolean,
 ) {
   const { width, height } = output;
@@ -1157,7 +1158,7 @@ async function mergeBlended(
       } finally {
         for (const [i, shot] of shots.entries()) shut(first + i, shot.image);
       }
-      merged(Math.min(count, first + group));
+      await merged(Math.min(count, first + group));
     }
     const sum = sameInput(total as unknown as Grid);
     // Then each again, over the total, into the pyramid with the shot
@@ -1215,7 +1216,7 @@ async function mergeBlended(
         pictureOf,
         (k, image) => {
           shut(k, image);
-          merged(count + k + 1);
+          return merged(count + k + 1);
         },
         output,
         () => noted.read(),

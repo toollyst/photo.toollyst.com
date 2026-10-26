@@ -537,6 +537,85 @@ export async function exactAlignGrays(
   return out;
 }
 
+/**
+ * A merge no longer wanted stops at its next piece (`check` throws at the
+ * second: a value changed under a full-size pass): it fails with what was
+ * thrown and puts up no more pieces, in memory and a band at a time past
+ * the budget (`stack stops mode` / `… spilled`: 0; NaN when it had one
+ * piece only).
+ */
+export async function stoppedMerges(
+  layers: CompositeLayers,
+): Promise<Record<string, number>> {
+  const device = await gpuDevice();
+  const w = 96;
+  const h = 64;
+  const count = 40;
+  let seed = 3;
+  const next = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  const pictures = Array.from({ length: count }, () => {
+    const data = new Float32Array(w * h * 4);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = i % 4 === 3 ? 1 : next();
+    }
+    return pictureOfFloats(device, w, h, data);
+  });
+  const ids = pictures.slice(1).map((_, k) => `stopped ${k}`);
+  const out: Record<string, number> = {};
+  try {
+    for (const spilled of [false, true]) {
+      for (const mode of ['median', 'mean', 'hdr', 'focus']) {
+        const stop = new Error('No longer wanted.');
+        let checks = 0;
+        let after = 0;
+        const props = layers.props('stack', {
+          photos: ids,
+          mode,
+          align: false,
+        });
+        const budget = memoryBudget();
+        const scratch = scratchNow();
+        if (spilled) {
+          keepMemoryBudget(SPILLED_BUDGET);
+          keepScratch(memoryScratch());
+        }
+        let stopped = false;
+        try {
+          const made = await gpuStack(pictures[0], props as never, {
+            ...NO_SETTINGS,
+            device,
+            scale: 1,
+            status: () => {},
+            check: () => {
+              if (++checks === 2) throw stop;
+              if (checks > 2) after++;
+            },
+            photo: (id) => {
+              const picture = pictures[ids.indexOf(id) + 1];
+              return picture ? otherOfPicture(device, picture) : null;
+            },
+            under: null,
+          });
+          if (made !== pictures[0]) closePicture(device, made);
+        } catch (error) {
+          stopped = error === stop;
+        } finally {
+          keepMemoryBudget(budget);
+          keepScratch(scratch);
+        }
+        const key = `stack stops ${mode}${spilled ? ' spilled' : ''}`;
+        out[key] = checks < 2 ? Number.NaN : stopped && !after ? 0 : 1;
+      }
+    }
+  } finally {
+    for (const picture of pictures) closePicture(device, picture);
+  }
+  return out;
+}
+
 /** `floats` past 0–1 (`brightPicture`), on the GPU, with its floats. */
 function brightOf(device: GPUDevice, floats: Floats) {
   const data = brightPicture(floats.data, floats.width, floats.height);

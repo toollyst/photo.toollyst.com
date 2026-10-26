@@ -78,6 +78,7 @@ import {
   exactManyMedians,
   exactMerges,
   parityMerge,
+  stoppedMerges,
 } from './bench-merge';
 import { exactModels, MODEL_GIVEN, parityModels } from './bench-models';
 import {
@@ -1151,6 +1152,8 @@ async function exactLayers(
   Object.assign(out, await exactManyMedians(COMPOSITE_LAYERS));
   // And the grays a merge lines its shots up on.
   Object.assign(out, await exactAlignGrays(width, height));
+  // And a merge no longer wanted, stopped where it is.
+  Object.assign(out, await stoppedMerges(COMPOSITE_LAYERS));
   // And the layers that use the device's models, over their stand-ins.
   Object.assign(out, await exactModels(width, height, COMPOSITE_LAYERS));
   // And the layers that draw a picture again: instances, Repeat.

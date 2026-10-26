@@ -103,8 +103,12 @@ export type Pile = {
       bottom: number,
     ) => { texture: GPUTexture; done(): void };
   }[];
-  /** Told as each band is worked out: the rows done, of all of them. */
-  banded?: (rows: number, height: number) => void;
+  /**
+   * Told as each band is worked out: the rows done, of all of them; the
+   * next band waits on what it gives back (`stack/gpu.ts` keeps the GPU's
+   * queue short so).
+   */
+  banded?: (rows: number, height: number) => void | Promise<void>;
 };
 
 /** An input and the rows of it rows `from`–`to` of the output read. */
@@ -754,7 +758,7 @@ export function rowsInMemory(
               } finally {
                 if (!all) band.destroy();
               }
-              pile.banded?.(to, height);
+              await pile.banded?.(to, height);
             }
           } finally {
             piled.destroy();
@@ -1065,7 +1069,7 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
               pool.done(bytes);
             }
           }
-          if (pile) pile.banded?.(to, height);
+          if (pile) await pile.banded?.(to, height);
         }
       } finally {
         if (piles) {
