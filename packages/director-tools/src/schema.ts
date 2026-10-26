@@ -37,6 +37,7 @@ import {
   MAX_WIDTH_SHARE,
   MIN_DELAY,
   MIN_PLACEMENT,
+  PARAGRAPH_RANGES,
   PATTERNS,
   type PropSpec,
   parseCube,
@@ -390,24 +391,29 @@ export const CharacterStyleInput = {
     ),
 };
 
+/** A paragraph's length, in the range the engine keeps (RT-187). */
+const paragraphLength = (
+  key: keyof typeof PARAGRAPH_RANGES,
+  description: string,
+) =>
+  z
+    .number()
+    .min(PARAGRAPH_RANGES[key][0])
+    .max(PARAGRAPH_RANGES[key][1])
+    .optional()
+    .describe(description);
+
 /** Paragraph settings, read from a paragraph's first letter. */
 export const ParagraphStyleInput = {
   align: z.enum(TEXT_ALIGNS).optional().describe('How its lines line up.'),
-  indentLeft: z
-    .number()
-    .min(-1000)
-    .max(1000)
-    .optional()
-    .describe('% of the layer’s size, as the next too.'),
-  indentRight: z.number().min(-1000).max(1000).optional().describe('%.'),
-  indentFirst: z
-    .number()
-    .min(-1000)
-    .max(1000)
-    .optional()
-    .describe('Its first line more.'),
-  spaceBefore: z.number().min(0).max(1000).optional().describe('%.'),
-  spaceAfter: z.number().min(0).max(1000).optional().describe('%.'),
+  indentLeft: paragraphLength(
+    'indentLeft',
+    '% of the layer’s size, as the next too.',
+  ),
+  indentRight: paragraphLength('indentRight', '%.'),
+  indentFirst: paragraphLength('indentFirst', 'Its first line more.'),
+  spaceBefore: paragraphLength('spaceBefore', '%.'),
+  spaceAfter: paragraphLength('spaceAfter', '%.'),
   tabStops: z
     .string()
     .optional()
@@ -448,7 +454,7 @@ export const ParagraphStyleInput = {
     .max(25)
     .optional()
     .describe('Hyphens in a row; 0 any.'),
-  hyphenZone: z.number().min(0).max(1000).optional().describe('% of size.'),
+  hyphenZone: paragraphLength('hyphenZone', '% of size.'),
   hangPunctuation: z
     .boolean()
     .optional()

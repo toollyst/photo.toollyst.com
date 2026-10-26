@@ -637,6 +637,7 @@ export {
   MAX_ALTERNATE,
   normalizeRuns,
   PARAGRAPH_KEYS,
+  PARAGRAPH_RANGES,
   type ParagraphStyle,
   RUN_KEYS,
   type RunLinks,

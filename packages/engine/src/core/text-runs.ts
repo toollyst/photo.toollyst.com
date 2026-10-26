@@ -170,6 +170,29 @@ export type RunLinks = {
 export type RunStyle = CharacterStyle & ParagraphStyle & RunLinks;
 export type TextRun = RunStyle & { start: number; end: number };
 
+/** Photoshop's least type, in points. */
+const LEAST_TYPE_PT = 0.01;
+/** `pt` points as a share of Photoshop's least type (%). */
+const onLeastType = (pt: number) => Math.round((pt / LEAST_TYPE_PT) * 100);
+
+/**
+ * The least and most of a paragraph's lengths, shares of the layer's text
+ * size (%). Photoshop's ParagraphStyle takes indents and spaces from −1296
+ * to 1296 pt, and its Hyphenation Zone from 0 to 8640 pt, whatever the
+ * type size; as shares of Photoshop's least type they hold every one of
+ * those on any type (RT-187; were ±1000% and 0–1000%, 120 pt on 12 pt).
+ */
+export const PARAGRAPH_RANGES = {
+  indentLeft: [-onLeastType(1296), onLeastType(1296)],
+  indentRight: [-onLeastType(1296), onLeastType(1296)],
+  indentFirst: [-onLeastType(1296), onLeastType(1296)],
+  spaceBefore: [-onLeastType(1296), onLeastType(1296)],
+  spaceAfter: [-onLeastType(1296), onLeastType(1296)],
+  hyphenZone: [0, onLeastType(8640)],
+} as const satisfies Partial<
+  Record<keyof ParagraphStyle, readonly [number, number]>
+>;
+
 const number = (min: number, max: number) => (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value)
     ? Math.round(Math.min(max, Math.max(min, value)) * 100) / 100
@@ -229,11 +252,11 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   },
   noBreak: boolean,
   align: oneOf(TEXT_ALIGNS),
-  indentLeft: number(-1000, 1000),
-  indentRight: number(-1000, 1000),
-  indentFirst: number(-1000, 1000),
-  spaceBefore: number(0, 1000),
-  spaceAfter: number(0, 1000),
+  indentLeft: number(...PARAGRAPH_RANGES.indentLeft),
+  indentRight: number(...PARAGRAPH_RANGES.indentRight),
+  indentFirst: number(...PARAGRAPH_RANGES.indentFirst),
+  spaceBefore: number(...PARAGRAPH_RANGES.spaceBefore),
+  spaceAfter: number(...PARAGRAPH_RANGES.spaceAfter),
   tabStops: keptTabStops,
   composer: oneOf(TEXT_COMPOSERS),
   hyphenate: boolean,
@@ -241,7 +264,7 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   hyphenAfterFirst: number(1, 15),
   hyphenBeforeLast: number(1, 15),
   hyphenLimit: number(0, 25),
-  hyphenZone: number(0, 1000),
+  hyphenZone: number(...PARAGRAPH_RANGES.hyphenZone),
   hyphenCapitalized: boolean,
   hangPunctuation: boolean,
   wordSpacingMin: number(0, 1000),

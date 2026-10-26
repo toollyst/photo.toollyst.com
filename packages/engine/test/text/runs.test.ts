@@ -212,6 +212,49 @@ describe('styled text', () => {
     expect(cd.y - ab.y).toBeCloseTo(60 + 25);
   });
 
+  it('sets a paragraph indented past its box, and spaces it back up (RT-187)', () => {
+    // 1296 pt on 6 pt type: 21,600% of the size, ten thousand pixels in a
+    // 640 px wide box. Each paragraph still sets every letter, a letter a
+    // line where there is no room, line by line or composed.
+    const words = 'one two three\nfour five';
+    for (const composer of ['single-line', 'every-line']) {
+      for (const align of ['left', 'justify', 'right']) {
+        const made = plan({
+          text: words,
+          composer,
+          align,
+          hyphenate: true,
+          runs: [
+            {
+              start: 0,
+              end: 13,
+              indentLeft: 21600,
+              indentRight: 21600,
+              indentFirst: -21600,
+            },
+            { start: 14, end: 23, indentLeft: -21600, spaceBefore: -21600 },
+          ],
+        });
+        const pieces = made.pieces ?? [];
+        const letters = (text: string) => text.replace(/[\s-]/g, '');
+        expect(letters(pieces.map((piece) => piece.text).join(''))).toBe(
+          letters(words),
+        );
+        expect(
+          pieces.every(
+            (piece) => Number.isFinite(piece.x) && Number.isFinite(piece.y),
+          ),
+        ).toBe(true);
+        // The second paragraph is 21,600% of 50 px above where it would be.
+        const four = pieces.find((piece) => piece.text.startsWith('f'));
+        expect(four && four.y < (pieces[0]?.y ?? 0)).toBe(true);
+        // The block still runs down from the first line: warped text is
+        // drawn on a canvas of the block's size first.
+        expect(made.block.height).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('turns each letter of a range about its own middle', () => {
     const made = plan({
       text: 'abc',

@@ -1,5 +1,8 @@
 import { identityWarp } from '../../core/placement';
-import { PARAGRAPH_DEFAULTS as P } from '../../core/text-runs';
+import {
+  PARAGRAPH_DEFAULTS as P,
+  PARAGRAPH_RANGES,
+} from '../../core/text-runs';
 import { WARP_STYLES } from '../../core/warp-styles';
 import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
@@ -328,12 +331,15 @@ export const text = defineLayer({
       step: 1,
       visible: hyphenating,
     }),
+    // To Photoshop's 8640 pt on any type (RT-187); the slider as it was.
     hyphenZone: prop.number({
       label: 'Hyphenation zone',
       hint: 'Lines not justified break a word only when more room than this is left at their end, as a share of the font size.',
       default: P.hyphenZone,
-      min: 0,
-      max: 1000,
+      min: PARAGRAPH_RANGES.hyphenZone[0],
+      max: PARAGRAPH_RANGES.hyphenZone[1],
+      sliderMin: 0,
+      sliderMax: 1000,
       step: 10,
       unit: '%',
       visible: hyphenating,
