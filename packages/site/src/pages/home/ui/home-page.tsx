@@ -41,7 +41,7 @@ import {
 } from '../model/content';
 
 /** A section's width and side room, as the bar's. */
-const WRAP = 'mx-auto w-full max-w-310 px-8 max-sm:px-4';
+const WRAP = 'mx-auto w-full max-w-(--pop-wrap) px-8 max-sm:px-4';
 
 /** A section's big line. */
 const TITLE =
@@ -49,11 +49,13 @@ const TITLE =
 
 /**
  * A sample's section: its words (name, title, what was asked) and its
- * picture, side by side on a computer; on a tablet the title and the
- * request side by side over the picture; on a phone one after another.
+ * picture, side by side on a computer (1 : 1.55, the words no wider than in
+ * a 1240 frame, so a wider one goes to the picture); on a tablet the title
+ * and the request side by side over the picture; on a phone one after
+ * another.
  */
 const SPLIT =
-  'grid items-center gap-x-14 gap-y-10 max-sm:gap-y-6.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)]';
+  'grid items-center gap-x-14 gap-y-10 max-sm:gap-y-6.5 lg:grid-cols-[minmax(0,calc(min(70rem,100%_-_3.5rem)/2.55))_minmax(0,1fr)]';
 const SPLIT_WORDS =
   'grid content-start justify-items-start gap-6 sm:max-lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] sm:max-lg:items-end';
 
@@ -261,7 +263,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           aria-labelledby="home-questions"
           className={cn(
             WRAP,
-            'grid sm:min-h-(--pop-screen) sm:content-center scroll-mt-8 gap-x-16 gap-y-7 pt-28 pb-10 max-lg:pt-22 max-lg:pb-6 max-sm:gap-y-5.5 max-sm:pt-18 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]',
+            'grid sm:min-h-(--pop-screen) sm:content-start scroll-mt-8 gap-x-16 gap-y-7 pt-28 pb-10 max-lg:pt-22 max-lg:pb-6 max-sm:gap-y-5.5 max-sm:pt-18 lg:grid-cols-[minmax(0,calc(min(69.5rem,100%_-_4rem)/3))_minmax(0,calc(min(69.5rem,100%_-_4rem)*2/3))]',
           )}
         >
           <div className="grid content-start gap-3.5 sm:max-lg:flex sm:max-lg:items-end sm:max-lg:justify-between sm:max-lg:gap-5">
@@ -360,7 +362,7 @@ function Hero({
     <section
       id="app"
       aria-labelledby="home-title"
-      className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field sm:grid sm:min-h-(--pop-screen) sm:content-center"
+      className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field sm:grid sm:min-h-(--pop-first-screen) sm:content-center"
     >
       <HeroArt />
       <div
@@ -368,7 +370,7 @@ function Hero({
           WRAP,
           'relative grid grid-cols-1 gap-y-6 pt-6 pb-16 [grid-template-areas:"title"_"figure"_"layers"_"words"] max-sm:pt-4.5 max-sm:pb-10',
           'sm:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-7 sm:pb-8 sm:[grid-template-areas:"title_figure"_"words_figure"_"layers_layers"]',
-          'lg:grid-cols-[minmax(0,1fr)_minmax(0,0.58fr)_minmax(0,0.46fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,0.56fr)_minmax(0,0.5fr)] lg:items-center lg:gap-x-6 lg:gap-y-6 lg:pt-5 lg:pb-7 lg:[grid-template-areas:"title_figure_layers"_"words_figure_layers"]',
+          'lg:grid-cols-[minmax(0,calc(min(70.5rem,100%_-_3rem)/2.04))_minmax(0,0.58fr)_minmax(0,0.46fr)] xl:grid-cols-[minmax(0,calc(min(70.5rem,100%_-_3rem)/2.06))_minmax(0,0.56fr)_minmax(0,0.5fr)] lg:items-center lg:gap-x-6 lg:gap-y-6 lg:pt-5 lg:pb-7 lg:[grid-template-areas:"title_figure_layers"_"words_figure_layers"]',
         )}
       >
         <h1
@@ -418,7 +420,7 @@ function Hero({
           sample={album}
           picks={HOME_SAMPLES.album.picks}
           asked={HOME_SAMPLES.album.asked}
-          figureClassName="[grid-area:figure] max-sm:mt-1 sm:justify-self-center sm:pop-fit-90 lg:pop-fit-58"
+          figureClassName="[grid-area:figure] max-sm:mt-1 sm:justify-self-center sm:pop-fit-112 lg:pop-fit-80"
           layersClassName="[grid-area:layers]"
         />
       </div>

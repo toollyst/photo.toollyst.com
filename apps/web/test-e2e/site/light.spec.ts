@@ -28,11 +28,12 @@ for (const path of PAGES) {
     });
     await page.goto(path);
     // The browser logs the 404 document itself; nothing else may fail.
-    consoleErrors.splice(
-      0,
-      consoleErrors.length,
-      ...consoleErrors.filter((error) => !error.includes('404')),
-    );
+    if (path === '/no-such-page')
+      consoleErrors.splice(
+        0,
+        consoleErrors.length,
+        ...consoleErrors.filter((error) => !error.includes('404')),
+      );
     const look = await page.evaluate(() => {
       const root = getComputedStyle(document.documentElement);
       return {

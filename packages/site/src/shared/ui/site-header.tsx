@@ -32,7 +32,7 @@ export function SiteHeader({
     ['questions', `${home}#questions`, t('Questions')],
   ] as const;
   return (
-    <header className="relative z-10 mx-auto flex w-full max-w-310 items-center justify-between gap-6 px-8 py-5.5 max-sm:gap-3 max-sm:px-4 max-sm:py-4">
+    <header className="relative z-10 mx-auto flex w-full max-w-(--pop-wrap) h-(--pop-bar) items-center justify-between gap-6 px-8 max-sm:h-auto max-sm:gap-3 max-sm:px-4 max-sm:py-4">
       <PopStyles />
       <Link
         href={home}

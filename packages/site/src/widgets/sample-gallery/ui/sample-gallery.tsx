@@ -152,13 +152,13 @@ export function SampleGallery({
     <>
       <section
         aria-labelledby="samples-title"
-        className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field sm:grid sm:min-h-(--pop-screen) sm:content-center"
+        className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field sm:grid sm:min-h-(--pop-first-screen) sm:content-center"
       >
         <div
           aria-hidden
           className="pop-dots absolute -bottom-55 -left-40 size-140 rounded-full opacity-14 max-sm:top-30 max-sm:-right-45 max-sm:left-auto max-sm:size-105"
         />
-        <div className="relative mx-auto grid w-full max-w-310 grid-cols-1 gap-x-16 gap-y-11 px-8 pt-8 pb-22 max-lg:pt-6 max-lg:pb-18 max-sm:gap-y-5 max-sm:px-4 max-sm:pt-4.5 max-sm:pb-11 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
+        <div className="relative mx-auto grid w-full max-w-(--pop-wrap) grid-cols-1 gap-x-16 gap-y-11 px-8 pt-8 pb-22 max-lg:pt-6 max-lg:pb-18 max-sm:gap-y-5 max-sm:px-4 max-sm:pt-4.5 max-sm:pb-11 lg:grid-cols-[minmax(0,calc(min(69.5rem,100%_-_4rem)/2.05))_minmax(0,1fr)] lg:items-center">
           <div className="grid content-start justify-items-start gap-6.5 max-sm:gap-5 sm:max-lg:flex sm:max-lg:flex-wrap sm:max-lg:items-end sm:max-lg:justify-between sm:max-lg:gap-6">
             <div className="grid justify-items-start gap-6.5 max-lg:gap-5.5 max-sm:gap-5">
               <span className="inline-flex h-8.5 -rotate-2 items-center rounded-full border-2 border-pop-line bg-pop-white px-3.5 font-mono text-(length:--pop-type-xs) tracking-wider whitespace-nowrap text-pop-ink uppercase shadow-pop-xs max-lg:h-8 max-lg:text-xs max-sm:h-7.5 max-sm:px-3 max-sm:text-(length:--pop-type-2xs)">
@@ -187,7 +187,7 @@ export function SampleGallery({
 
           {/* No taller than the screen allows on a computer (5 / 4); a tablet's is as wide as the page. */}
           <figure
-            className="relative m-0 min-w-0 max-sm:mt-4.5 max-sm:grid max-sm:gap-4.5 lg:justify-self-center lg:pop-fit-38"
+            className="relative m-0 min-w-0 max-sm:mt-4.5 max-sm:grid max-sm:gap-4.5 lg:justify-self-center lg:pop-fit-60"
             style={{ '--ratio': 5 / 4 } as CSSProperties}
           >
             <p aria-live="polite" className="sr-only">
@@ -288,7 +288,7 @@ export function SampleGallery({
 
       <section
         aria-label={t('{count} samples', { count: shown.length })}
-        className="mx-auto w-full max-w-310 px-8 pt-14 pb-18 max-lg:pt-8 max-lg:pb-16 max-sm:px-4 max-sm:pt-6 max-sm:pb-12"
+        className="mx-auto w-full max-w-(--pop-wrap) px-8 pt-14 pb-18 max-lg:pt-8 max-lg:pb-16 max-sm:px-4 max-sm:pt-6 max-sm:pb-12"
       >
         {filters(
           'mb-9 lg:hidden pop-lane max-sm:-mx-4 max-sm:mb-4.5 max-sm:flex-nowrap max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-4 max-sm:pt-1 max-sm:pb-3',

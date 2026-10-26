@@ -23,7 +23,7 @@ export function SiteFooter({ locale, path }: { locale: Locale; path: string }) {
   ] as const;
   return (
     <footer className="overflow-hidden bg-pop-night text-pop-night-text">
-      <div className="mx-auto grid max-w-310 gap-7 px-8 pt-6 pb-10 max-sm:gap-5.5 max-sm:px-4 max-sm:pt-2 max-sm:pb-8">
+      <div className="mx-auto grid max-w-(--pop-wrap) gap-7 px-8 pt-6 pb-10 max-sm:gap-5.5 max-sm:px-4 max-sm:pt-2 max-sm:pb-8">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t-2 border-pop-night-line pt-6 max-sm:pt-5.5">
           <p className="m-0 font-mono text-(length:--pop-type-xs) tracking-wider uppercase opacity-75 max-sm:order-last max-sm:basis-full max-sm:text-(length:--pop-type-2xs)">
             {t('Free · No ads · Your photos stay on your computer')}

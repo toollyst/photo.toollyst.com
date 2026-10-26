@@ -5,8 +5,11 @@ import type { CSSProperties, ReactNode } from 'react';
 
 import { finalImage, type Sample, samplePath } from '../../../entities/sample';
 
-/** How many rows the wall has; each has every sample, from a different one. */
-const ROWS = 3;
+/**
+ * How many rows the wall has, enough to cover a 1048 px screen past its
+ * tilt; each has every sample, from a different one.
+ */
+const ROWS = 5;
 
 /** The cards' coloured shadows and slight tilts, one after another. */
 const SHADOWS = [

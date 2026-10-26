@@ -293,15 +293,29 @@
   --pop-type-hero: clamp(72px, 11.5vw, 150px);
   --pop-type-giant: clamp(62px, 10vw, 140px);
   --pop-type-wordmark: min(15vw, 212px);
+  /* The bar over every page (a tablet's and a computer's). */
+  --pop-bar: 5.5rem;
   /*
-   * A screen of the site: each section is this tall from a tablet up (a
-   * phone takes its content's height). The window under the bar (5.5rem),
-   * kept between 42rem, a 760 px window: the least that holds the first
-   * screen's words, whose size follows the width and not the height; and
-   * 60rem, a 1048 px window: past it a section would only add empty paper,
-   * its pictures already as wide as their columns.
+   * A screen of the site: from a tablet up each section is a window, the
+   * first one with the bar over it (a phone takes its content's height).
+   * Kept between a 760 px window, the least that holds the first screen's
+   * words (their size follows the width, not the height), and a 1048 px
+   * one: past it a section would only add empty paper.
    */
-  --pop-screen: clamp(42rem, calc(100svh - 5.5rem), 60rem);
+  --pop-screen: clamp(
+    calc(42rem + var(--pop-bar)),
+    100svh,
+    calc(60rem + var(--pop-bar))
+  );
+  --pop-first-screen: calc(var(--pop-screen) - var(--pop-bar));
+  /*
+   * The frame of the bar and the sections: 77.5rem (1240 px) up to the
+   * first screen 1.74 times as wide (a 1280 × 800 window keeps 1240
+   * exactly), at most 100rem. A big window's pictures, cards and wall grow
+   * with it; the words' columns keep their width at 1240 (each template's
+   * `min(…)`).
+   */
+  --pop-wrap: clamp(77.5rem, calc(var(--pop-first-screen) * 1.74), 100rem);
 }
 
 @theme inline {
@@ -354,12 +368,12 @@
   --leading-pop-flat: 0.8;
 }
 
-/* A pop shadow in a colour of the look: `shadow-pop-xl pop-cast-tang`. */
 /*
  * A picture as wide as its column but no taller than a screen leaves it:
  * `pop-fit-40` keeps 40 spacing steps of the screen for the rest of the
- * section (padding, words above or below) and turns the height left into a
- * width by the picture's `--ratio` (width / height, 1 if unset).
+ * section (padding, words above or below; the bar too in a first screen)
+ * and turns the height left into a width by the picture's `--ratio`
+ * (width / height, 1 if unset).
  */
 @utility pop-fit-* {
   width: min(
@@ -371,6 +385,7 @@
   );
 }
 
+/* A pop shadow in a colour of the look: `shadow-pop-xl pop-cast-tang`. */
 @utility pop-cast-tang {
   --tw-shadow-color: var(--pop-tang);
 }

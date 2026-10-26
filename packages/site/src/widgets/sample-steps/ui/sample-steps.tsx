@@ -127,7 +127,7 @@ export function SampleSteps({ sample }: { sample: Sample }) {
     <section
       id="steps"
       aria-labelledby="steps-title"
-      className="mx-auto grid w-full max-w-310 scroll-mt-4 grid-cols-1 gap-x-16 px-8 pt-10 pb-26 max-lg:pt-6 max-lg:pb-22 max-sm:px-4 max-sm:pt-2 max-sm:pb-16 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)]"
+      className="mx-auto grid w-full max-w-(--pop-wrap) scroll-mt-4 grid-cols-1 gap-x-16 px-8 pt-10 pb-26 max-lg:pt-6 max-lg:pb-22 max-sm:px-4 max-sm:pt-2 max-sm:pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,calc(min(69.5rem,100%_-_4rem)/1.92))]"
       style={
         {
           '--shape': sample.widest,

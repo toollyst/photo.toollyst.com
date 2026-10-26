@@ -4,25 +4,31 @@ import {
   expectNoHorizontalOverflow,
   test,
 } from '../fixtures';
-import { FIRST_SCREEN, HOME_SCREENS, heightsOf, screenOf } from './screens';
+import {
+  expectHomeScreens,
+  FIRST_SCREEN,
+  HOME_FIRST,
+  HOME_LATER,
+  heightsOf,
+  screenOf,
+} from './screens';
 
-// On a tablet held up a section is a screen too; a window too short for the
+// On a tablet held up a section is a window too; a window too short for the
 // words beside the cover lets the section grow, never cut.
 
-test('a tablet’s sections are a screen each when held up', async ({ page }) => {
+// Each test opens a page at many sizes.
+test.describe.configure({ timeout: 90_000 });
+
+test('a tablet’s sections are a window each when held up', async ({ page }) => {
   for (const height of [900, 1180]) {
     await page.setViewportSize({ width: 820, height });
-    for (const path of ['/', '/samples', '/samples/product-ad']) {
+    await page.goto('/');
+    await expectHomeScreens(page, `/ at ${height}`);
+    for (const path of ['/samples', '/samples/product-ad']) {
       await page.goto(path);
-      const screen = await screenOf(page);
-      const sections = await heightsOf(
-        page,
-        path === '/' ? HOME_SCREENS : FIRST_SCREEN,
-      );
-      for (const section of sections)
-        expect(section.height, `${path} ${section.name} at ${height}`).toBe(
-          Math.round(screen),
-        );
+      const first = await screenOf(page, '--pop-first-screen');
+      for (const section of await heightsOf(page, FIRST_SCREEN))
+        expect(section.height, `${path} at ${height}`).toBe(Math.round(first));
     }
   }
 });
@@ -34,13 +40,17 @@ test('nothing runs over or is cut at any height', async ({ page }) => {
       await page.goto(path);
       await expectNoHorizontalOverflow(page);
       await expectNoCutText(page, `${path} at ${height}`);
-      // Never shorter than a screen.
-      const screen = await screenOf(page);
+      // Never shorter than its screen.
+      const first = Math.round(await screenOf(page, '--pop-first-screen'));
+      const screen = Math.round(await screenOf(page));
       for (const section of await heightsOf(
         page,
-        path === '/' ? HOME_SCREENS : FIRST_SCREEN,
+        path === '/' ? HOME_FIRST : FIRST_SCREEN,
       ))
-        expect(section.height).toBeGreaterThanOrEqual(Math.round(screen));
+        expect(section.height).toBeGreaterThanOrEqual(first);
+      if (path === '/')
+        for (const section of await heightsOf(page, HOME_LATER))
+          expect(section.height).toBeGreaterThanOrEqual(screen);
     }
 });
 

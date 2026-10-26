@@ -4,10 +4,13 @@ import {
   expectNoHorizontalOverflow,
   test,
 } from '../fixtures';
-import { FIRST_SCREEN, HOME_SCREENS, heightsOf } from './screens';
+import { FIRST_SCREEN, HOME_FIRST, HOME_LATER, heightsOf } from './screens';
 
 // A phone's sections are one column, taller than its window whatever its
 // height: they take their content's height, the same at every height.
+
+// Each test opens a page at many sizes.
+test.describe.configure({ timeout: 90_000 });
 
 test('a phone’s sections take their content’s height', async ({ page }) => {
   const width = page.viewportSize()?.width ?? 412;
@@ -18,7 +21,10 @@ test('a phone’s sections take their content’s height', async ({ page }) => {
       await page.goto(path);
       seen.push(
         JSON.stringify(
-          await heightsOf(page, path === '/' ? HOME_SCREENS : FIRST_SCREEN),
+          await heightsOf(
+            page,
+            path === '/' ? `${HOME_FIRST}, ${HOME_LATER}` : FIRST_SCREEN,
+          ),
         ),
       );
       await expectNoHorizontalOverflow(page);
