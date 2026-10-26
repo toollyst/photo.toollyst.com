@@ -1,4 +1,5 @@
 import { blurPicture } from '../../render/gpu/blur';
+import { pictureOfPhoto } from '../../render/gpu/other-photo';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
 import { remappedPicture } from '../../render/gpu/remap';
@@ -46,9 +47,7 @@ export async function displaceLights(
   const read =
     props.from === 'under'
       ? (context.under ?? input)
-      : props.photos[0]
-        ? context.photo(props.photos[0])
-        : null;
+      : await pictureOfPhoto(context.photo, props.photos[0]);
   if (!read) throw new Error('Pick the photo to displace by.');
   const { width, height } = input;
   const made: Picture[] = [];

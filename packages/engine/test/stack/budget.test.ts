@@ -237,6 +237,26 @@ describe('merging photos', () => {
     ).not.toBeNull();
   });
 
+  it('past the budget reads shots of its size where they are kept, never to the disk again', () => {
+    // 80 shots of 24 MP on a 32 GB machine: 31 GB of shots, which the
+    // engine keeps on the scratch past its budget; what goes there for
+    // the merge is its own work.
+    const size = { width: 6000, height: 4000 };
+    const shots = shotsOf(size, 80);
+    const budget = memoryBudgetOf(32 * GB);
+    const work = stackWork(size, shots, 'median', budget, 500e9);
+    const shotBytes = 16 * size.width * size.height * 79;
+    expect(work.spill).toEqual({
+      limit: Math.floor(budget * SPILL_SHARE),
+      disk: Math.max(
+        0,
+        work.bytes - shotBytes - Math.floor(budget * SPILL_SHARE),
+      ),
+    });
+    // So a disk with room for the work, not again for the shots, is enough.
+    expect(() => stackWork(size, shots, 'median', budget, 2e9)).not.toThrow();
+  });
+
   it('past the budget goes to the disk, and says so only without room there', () => {
     const size = { width: 16384, height: 16384 };
     const shots = shotsOf(size, 9);

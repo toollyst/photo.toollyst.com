@@ -48,6 +48,17 @@ describe('the scratch', () => {
     expect(bitsOf(back)).toEqual(bitsOf(FLOATS.slice(2, 6).buffer));
   });
 
+  it('reads a part without the rest, bit for bit', async () => {
+    const { folder } = scratchFolder();
+    const scratch = await openScratch(folder, 1 << 20);
+    const name = (await scratch.write(FLOATS)) as string;
+    const part = await scratch.readPart(name, 8, 16);
+    expect(bitsOf(part)).toEqual(bitsOf(FLOATS.slice(2, 6).buffer));
+    await expect(
+      scratch.readPart(name, FLOATS.byteLength - 4, 8),
+    ).rejects.toThrow(/past the picture/);
+  });
+
   it('empties its folder when it starts', async () => {
     const { folder, files } = scratchFolder({
       'old-1.raw': new Uint8Array(64),

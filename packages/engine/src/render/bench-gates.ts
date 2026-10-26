@@ -19,6 +19,7 @@ import {
 import { reading } from './cache';
 import { bytesHash, type Golden, goldenApart, goldenOf } from './golden';
 import { gpuDevice } from './gpu/device';
+import { otherOfPicture } from './gpu/other-photo';
 import { closePicture, floatsOf, pictureOfBitmap } from './gpu/picture';
 import { computeStep, pixelsAt } from './pipeline';
 import { exactSteps } from './scene-exact';
@@ -210,7 +211,7 @@ async function pipelineFloats(
       { id: 'bench', enabled: true, layers: [{ id: 'layer', kind, props }] },
       NO_SETTINGS,
       SILENT,
-      new Map([[OTHER_PHOTO, other]]),
+      new Map([[OTHER_PHOTO, otherOfPicture(device, other)]]),
       scale,
       {
         clip: async (id) => (sources.layer ? sources.layer(id) : null),

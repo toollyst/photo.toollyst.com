@@ -190,10 +190,12 @@ export function spillFor(
   bytes: number,
   budget: number | null,
   free: number | null,
+  /** Of `bytes`, what is read where it is kept and never goes to the disk again. */
+  inPlace = 0,
 ): Spill | null {
   if (budget === null || bytes <= budget) return null;
   const limit = Math.max(1, Math.floor(budget * SPILL_SHARE));
-  const disk = Math.max(0, bytes - limit);
+  const disk = Math.max(0, bytes - inPlace - limit);
   const made = `${what} at ${size.width} × ${size.height} px`;
   if (free === null) {
     throw new Error(
@@ -254,6 +256,25 @@ export function stackWork(
     }
   }
   const bytes = stackBytes(size, shots, mode);
-  const spill = spillFor('Merging these photos', size, bytes, budget, free);
+  // Past the budget the other shots of its size are read a band of rows
+  // at a time where the engine keeps them (`render/gpu/other-photo.ts`):
+  // on the scratch already, or let go there with their photos, never
+  // copied to it again.
+  const inPlace =
+    FLOATS *
+    shots
+      .slice(1)
+      .filter(
+        (shot) => shot.width === size.width && shot.height === size.height,
+      )
+      .reduce((sum, shot) => sum + pixelsOf(shot), 0);
+  const spill = spillFor(
+    'Merging these photos',
+    size,
+    bytes,
+    budget,
+    free,
+    inPlace,
+  );
   return { bytes, spill, kept: false };
 }

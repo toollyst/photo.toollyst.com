@@ -6,8 +6,8 @@ import { type PhotoState, photos } from '../../src/render/state';
 import { standDevice, standSurface } from './stand-ins';
 
 /*
- * The trim lets whole photos go, oldest first, but never one another photo
- * reads. Pictures are stand-ins: the trim only reads their size and the
+ * The trim lets whole photos go, oldest first, and one another photo
+ * reads only when nothing else is left to let go. Pictures are stand-ins: the trim only reads their size and the
  * sweep closes them.
  */
 
@@ -64,12 +64,21 @@ describe('trim', () => {
     expect(newest.source).not.toBeNull();
   });
 
-  it('keeps a photo another photo places', () => {
+  it('lets a photo another photo places go last, past every other', () => {
     const placed = open('placed', 1);
+    const other = open('other', 2);
     open('collage', 3, [placing('step', 'placed')]);
+    // Room for two photos: the one nothing reads goes.
+    setMemoryBudget(2 * 10 * 10 * 16);
+    trim();
+    expect(other.source).toBeNull();
+    expect(placed.source).not.toBeNull();
+    // Room for one: it goes too (read back, or its rows read off the
+    // scratch, when it is read); the newest stays.
     setMemoryBudget(1);
     trim();
-    expect(placed.source).not.toBeNull();
+    expect(placed.source).toBeNull();
+    expect(photos.get('collage')?.source).not.toBeNull();
   });
 
   it('keeps a photo another photo reads through what it clips by', () => {
@@ -89,7 +98,7 @@ describe('trim', () => {
         clips: { clip: [placing('clip', 'read')] },
       },
     ]);
-    setMemoryBudget(1);
+    setMemoryBudget(2 * 10 * 10 * 16);
     trim();
     expect(other.source).toBeNull();
     expect(read.source).not.toBeNull();

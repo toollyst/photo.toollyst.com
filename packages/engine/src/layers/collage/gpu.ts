@@ -2,6 +2,7 @@ import { createCanvas } from '../../render/canvas';
 import { rgbaOf } from '../../render/gpu/color';
 import { TEXTURE } from '../../render/gpu/flags';
 import { windowOf } from '../../render/gpu/gather';
+import { pictureOfPhoto } from '../../render/gpu/other-photo';
 import {
   closePicture,
   newPicture,
@@ -54,13 +55,18 @@ export function regionsApart(regions: PictureBox[]): boolean {
   );
 }
 
-export const gpuCollage: GpuRenderer<typeof collage.props> = (
+export const gpuCollage: GpuRenderer<typeof collage.props> = async (
   input,
   props,
   context,
 ) => {
   const { device } = context;
-  const images = [input, ...props.photos.map((id) => context.photo(id))];
+  const images = [
+    input,
+    ...(await Promise.all(
+      props.photos.map((id) => pictureOfPhoto(context.photo, id)),
+    )),
+  ];
   const plan = collagePlan(images, props, context.scale);
   const size = collageSize(plan);
   const background = rgbaOf(props.background);

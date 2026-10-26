@@ -5,6 +5,7 @@ import type { Placement, Size } from '../../core/types';
 import { type Coverage, CoverCanvas } from '../../render/drawing';
 import { compositePictures } from '../../render/gpu/composite';
 import { clearPicture } from '../../render/gpu/drawing';
+import { pictureOfPhoto } from '../../render/gpu/other-photo';
 import {
   closePicture,
   type Picture,
@@ -77,12 +78,12 @@ function boxCoverage(
   return pictureOfBitmap(device, drawn.canvas);
 }
 
-export const gpuImage: GpuRenderer<typeof image.props> = (
+export const gpuImage: GpuRenderer<typeof image.props> = async (
   input,
   props,
   { device, photo },
 ) => {
-  const picture = props.photos[0] ? photo(props.photos[0]) : null;
+  const picture = await pictureOfPhoto(photo, props.photos[0]);
   if (!picture) return clearPicture(device, input.width, input.height);
   if (isDistorted(props.placement)) {
     return placedPicture(device, picture, props.placement, input);

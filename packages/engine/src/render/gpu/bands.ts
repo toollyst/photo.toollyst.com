@@ -1,4 +1,8 @@
-import type { Plane, SpillPool } from '../../core/spill-plane';
+import {
+  Plane,
+  type PlaneReader,
+  type SpillPool,
+} from '../../core/spill-plane';
 import {
   PILE_BYTES,
   type RowSpan,
@@ -45,8 +49,8 @@ export type Grid = {
   readonly channels: 1 | 4;
   /** Its texture, row 0 at row 0 (null: in `plane`). */
   texture: GPUTexture | null;
-  /** Its plane in a spill pool (null: on the GPU). */
-  plane: Plane | null;
+  /** Its plane in a spill pool, or where its rows are read from (null: on the GPU). */
+  plane: PlaneReader | null;
   /** Its texture was made for it, and goes with it (`Rows.close`). */
   readonly owned: boolean;
 };
@@ -630,8 +634,8 @@ export const around = (grid: Grid, reach: number): BandInput => ({
   reads: (from, to) => rowsAround(grid.height, reach, from, to),
 });
 
-/** A plane of a spill pool (RGBA, or one float a pixel) as a grid, left to its keeper. */
-export const gridOfPlane = (plane: Plane): Grid => ({
+/** A plane of a spill pool (RGBA, or one float a pixel), or rows read elsewhere, as a grid, left to its keeper. */
+export const gridOfPlane = (plane: PlaneReader): Grid => ({
   width: plane.width,
   height: plane.height,
   channels: plane.channels === 1 ? 1 : 4,
@@ -853,7 +857,7 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
       owned: true,
     }),
     close(grid) {
-      if (grid.owned) grid.plane?.close();
+      if (grid.owned && grid.plane instanceof Plane) grid.plane.close();
       grid.plane = null;
     },
     validated: () => checks.settled(),
@@ -1034,7 +1038,7 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
                 [width, to - from],
               );
               device.queue.submit([encoder.finish()]);
-            } else if (output.plane) {
+            } else if (output.plane instanceof Plane) {
               const floats = await readBand(
                 device,
                 target,

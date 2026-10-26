@@ -112,6 +112,7 @@ import { gpuDevice } from './gpu/device';
 import { guidedPicture, selfGuidedPicture } from './gpu/guided';
 import { kuwaharaPicture } from './gpu/kuwahara';
 import { layerMaskOf } from './gpu/mask';
+import { otherOfPicture } from './gpu/other-photo';
 import { type PixelPass, runPixelPass } from './gpu/pass';
 import {
   closePicture,
@@ -327,7 +328,11 @@ export const gpuContext = (
   device,
   scale,
   status: () => {},
-  photo: (id) => (id === OTHER_PHOTO ? other : id === SAME_PHOTO ? same : null),
+  photo: (id) => {
+    const picture =
+      id === OTHER_PHOTO ? other : id === SAME_PHOTO ? same : null;
+    return picture && otherOfPicture(device, picture);
+  },
   under: null,
   // The assets the worker holds, as `canvasStep`'s.
   asset: assetPictures(device),

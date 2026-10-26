@@ -5,6 +5,7 @@ import {
   matchValues,
   WGSL_MATCH,
 } from '../../render/gpu/color-match';
+import { pictureOfPhoto } from '../../render/gpu/other-photo';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { match } from './spec';
@@ -31,7 +32,7 @@ export const gpuMatch: GpuRenderer<typeof match.props> = async (
   props,
   { device, photo },
 ) => {
-  const picture = props.photos[0] ? photo(props.photos[0]) : null;
+  const picture = await pictureOfPhoto(photo, props.photos[0]);
   if (!picture && !props.neutralize) return input;
   const own = colorStats(
     await countedLevels(device, input, props.area),

@@ -40,6 +40,7 @@ import {
 } from './bench-pictures';
 import { createCanvas } from './canvas';
 import { gpuDevice } from './gpu/device';
+import { otherOfPicture } from './gpu/other-photo';
 import {
   closePicture,
   floatsOf,
@@ -324,7 +325,7 @@ const contextOf = (
   device,
   scale,
   status: () => {},
-  photo: (id) => (id === OTHER_PHOTO ? other : null),
+  photo: (id) => (id === OTHER_PHOTO ? otherOfPicture(device, other) : null),
   under: null,
 });
 
@@ -454,7 +455,10 @@ export async function exactManyMedians(
         device,
         scale: 1,
         status: () => {},
-        photo: (id) => pictures[ids.indexOf(id) + 1] ?? null,
+        photo: (id) => {
+          const picture = pictures[ids.indexOf(id) + 1];
+          return picture ? otherOfPicture(device, picture) : null;
+        },
         under: null,
       });
       const gpu = await floatsOf(device, made);
@@ -695,6 +699,8 @@ function memoryScratch(): Scratch {
   return {
     write: (data) => disk.write(data),
     read: (name) => disk.read(name),
+    readPart: async (name, at, bytes) =>
+      (await disk.read(name)).slice(at, at + bytes),
     remove: (name) => disk.remove(name),
     setRoom: () => {},
     free: () => Number.MAX_SAFE_INTEGER,

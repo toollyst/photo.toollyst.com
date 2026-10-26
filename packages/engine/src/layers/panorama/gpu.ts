@@ -1,5 +1,6 @@
 import { passesSide, tileBoxes } from '../../core/picture-tiles';
 import type { Plane } from '../../core/spill-plane';
+import { type OtherPhoto, otherOfPicture } from '../../render/gpu/other-photo';
 import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
 import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
 import { sizedParts, sizedPicture } from '../../render/gpu/resample-filter';
@@ -125,10 +126,21 @@ export async function panoramaTiles(
   });
   const others = props.photos
     .map((id) => photo(id))
-    .filter((shot): shot is Picture => shot !== null);
+    .filter((shot): shot is OtherPhoto => shot !== null);
   if (!others.length) return whole(input);
+  /** `use` on a shot's picture: another photo put up for it alone, let go after. */
+  const withPicture = async <T>(
+    shot: OtherPhoto,
+    use: (picture: Picture) => Promise<T>,
+  ): Promise<T> => {
+    try {
+      return await use(await shot.picture());
+    } finally {
+      shot.letGo();
+    }
+  };
   // Every shot at this photo's height: the same camera's shots stay one scale.
-  const shots = [input, ...others].map((shot) => ({
+  const shots = [otherOfPicture(device, input), ...others].map((shot) => ({
     shot,
     width: Math.round((shot.width * input.height) / shot.height),
     height: input.height,
@@ -152,12 +164,14 @@ export async function panoramaTiles(
   for (const { shot, width, height } of shots) {
     grays.push(
       grayOf(
-        await levelsAt(
-          device,
-          shot,
-          Math.max(8, Math.round(width * small)),
-          Math.max(8, Math.round(height * small)),
-          side,
+        await withPicture(shot, (picture) =>
+          levelsAt(
+            device,
+            picture,
+            Math.max(8, Math.round(width * small)),
+            Math.max(8, Math.round(height * small)),
+            side,
+          ),
         ),
       ),
     );
@@ -203,10 +217,12 @@ export async function panoramaTiles(
       const planes = [];
       for (const { shot, width, height } of shots) {
         planes.push(
-          await planeOfPicture(device, shot, width, height, pool, {
-            side,
-            scale: 255,
-          }),
+          await withPicture(shot, (picture) =>
+            planeOfPicture(device, picture, width, height, pool, {
+              side,
+              scale: 255,
+            }),
+          ),
         );
         step();
       }
@@ -242,7 +258,11 @@ export async function panoramaTiles(
   }
   const photos = [];
   for (const { shot, width, height } of shots) {
-    photos.push(await levelsAt(device, shot, width, height, side));
+    photos.push(
+      await withPicture(shot, (picture) =>
+        levelsAt(device, picture, width, height, side),
+      ),
+    );
     step();
   }
   let out = stitch(photos, full, {

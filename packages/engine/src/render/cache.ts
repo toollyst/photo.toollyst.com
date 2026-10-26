@@ -271,9 +271,9 @@ function linked(): Set<PhotoState> {
  * assets first, then strokes' drawings but the newest two, then whole
  * photos, least recently used first, then boards' own pictures so far,
  * then previews, then in-between steps, then the newest strokes'
- * drawings. The newest photo's source and result stay, and so does every
- * result another photo reads. A source's and a
- * step's pixels go to the scratch when there is one.
+ * drawings, then photos another photo reads. The newest photo's source
+ * and result stay. A source's and a step's pixels go to the scratch when
+ * there is one.
  */
 export function trim() {
   const memoryBudget = budgetNow();
@@ -322,18 +322,7 @@ export function trim() {
   for (const photo of byAge) {
     if (total <= memoryBudget) return;
     if (photo === newest || keep.has(photo)) continue;
-    const surfaces = held(photo);
-    if (!surfaces.size) continue;
-    total -= bytesOf(surfaces);
-    spillPhoto(photo);
-    photo.source = null;
-    photo.proxy = null;
-    for (const entry of [...photo.steps.values(), ...photo.previews.values()]) {
-      entry.surface = null;
-      if (entry.board) entry.board.surface = null;
-    }
-    if (photo.final) photo.final.surface = null;
-    retire([...surfaces]);
+    total -= letGoPhoto(photo);
   }
   // A board's own pictures so far go before any step's: without them a
   // board's step is drawn from the board's first again.
@@ -371,8 +360,32 @@ export function trim() {
     if (isStep(entry)) entry.spill ??= spill(surface);
     retire([surface]);
   }
-  // Last, the newest strokes' drawings.
-  letGoStrokeDrawings(total - memoryBudget);
+  // Then the newest strokes' drawings.
+  total -= letGoStrokeDrawings(total - memoryBudget);
+  // Last, photos another photo reads: read back, or a band of their rows
+  // read off the scratch, when they are read (80 shots of a merge).
+  for (const photo of byAge) {
+    if (total <= memoryBudget) return;
+    if (photo === newest || !keep.has(photo)) continue;
+    total -= letGoPhoto(photo);
+  }
+}
+
+/** Lets all of a photo's pixels go, to the scratch when there is one: the bytes it held. */
+function letGoPhoto(photo: PhotoState): number {
+  const surfaces = held(photo);
+  if (!surfaces.size) return 0;
+  const bytes = bytesOf(surfaces);
+  spillPhoto(photo);
+  photo.source = null;
+  photo.proxy = null;
+  for (const entry of [...photo.steps.values(), ...photo.previews.values()]) {
+    entry.surface = null;
+    if (entry.board) entry.board.surface = null;
+  }
+  if (photo.final) photo.final.surface = null;
+  retire([...surfaces]);
+  return bytes;
 }
 
 const isStep = (entry: { surface: Surface | null }): entry is Entry =>

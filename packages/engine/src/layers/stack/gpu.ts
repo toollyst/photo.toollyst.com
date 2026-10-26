@@ -1,11 +1,12 @@
+import type { Plane } from '../../core/spill-plane';
 import { alignerOnFiles } from '../../render/files';
 import {
-  type Grid,
   gridOfPicture,
   gridOfPlane,
   rowsInMemory,
   rowsSpilled,
 } from '../../render/gpu/bands';
+import { type OtherPhoto, planeOfPhoto } from '../../render/gpu/other-photo';
 import {
   closePicture,
   floatsOf,
@@ -70,7 +71,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
   const { width, height } = input;
   const others = props.photos
     .map((id) => photo(id))
-    .filter((shot): shot is Picture => shot !== null);
+    .filter((shot): shot is OtherPhoto => shot !== null);
   if (!others.length) return input;
   const mode = String(props.mode);
   // At this photo's size, never shrunk; past the memory budget, a band at
@@ -97,11 +98,23 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
     const lineUp = grayAt(device, input, sw, sh).then((reference) =>
       alignerOnFiles(reference, sw, sh),
     );
+    // Past the budget, one photo put up at a time to be made small.
+    let turn: Promise<unknown> = Promise.resolve();
+    const small = (other: OtherPhoto) => {
+      const made = async () => {
+        try {
+          return await grayAt(device, await other.picture(), sw, sh);
+        } finally {
+          if (spill) other.letGo();
+        }
+      };
+      if (!spill) return made();
+      const mine = turn.then(made);
+      turn = mine.catch(() => {});
+      return mine;
+    };
     warps = others.map(async (other) => {
-      const [align, moving] = await Promise.all([
-        lineUp,
-        grayAt(device, other, sw, sh),
-      ]);
+      const [align, moving] = await Promise.all([lineUp, small(other)]);
       const warp = await align(moving);
       return warp && scaled(warp, width / sw);
     });
@@ -135,24 +148,34 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
         const rows = rowsSpilled(device, pool);
         const side = device.limits.maxTextureDimension2D;
         const shots: GpuShot[] = [{ image: gridOfPicture(input), warp: null }];
-        const planes: Grid[] = [];
+        const planes: Plane[] = [];
         try {
           for (const other of others) {
-            // A shot of another size is sized in parts, into the pool.
-            let image = gridOfPicture(other);
+            // Read a band of rows at a time from where the engine keeps
+            // it, never all put up; a shot of another size is put up
+            // alone and sized in parts, into the pool.
+            let image = gridOfPlane(planeOfPhoto(other, pool));
             if (other.width !== width || other.height !== height) {
-              image = gridOfPlane(
-                await planeOfPicture(device, other, width, height, pool, {
-                  side,
-                }),
-              );
-              planes.push(image);
+              try {
+                const plane = await planeOfPicture(
+                  device,
+                  await other.picture(),
+                  width,
+                  height,
+                  pool,
+                  { side },
+                );
+                planes.push(plane);
+                image = gridOfPlane(plane);
+              } finally {
+                other.letGo();
+              }
             }
             shots.push({ image, warp: warps[shots.length - 1] });
           }
           await mergeOn(rows, shots, mode, gridOfPicture(output), merged);
         } finally {
-          for (const { plane } of planes) plane?.close();
+          for (const plane of planes) plane.close();
         }
       });
       return output;
@@ -160,7 +183,9 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
     const rows = rowsInMemory(device);
     const shots: GpuShot[] = [{ image: gridOfPicture(input), warp: null }];
     const sizers: Sizer[] = [];
-    for (const other of others) {
+    // Within the budget, every photo on the GPU at once.
+    const pictures = await Promise.all(others.map((other) => other.picture()));
+    for (const other of pictures) {
       const warp = warps[shots.length - 1];
       if (other.width === width && other.height === height) {
         shots.push({ image: gridOfPicture(other), warp });

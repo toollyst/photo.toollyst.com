@@ -169,10 +169,23 @@ export class SpillPool {
 }
 
 /**
+ * What a part of a picture's values is read from (`Plane.read`): a plane,
+ * or values kept elsewhere read straight from there (another photo where
+ * the engine keeps it). The copy it gives is counted in its pool until it
+ * is given back (`SpillPool.done`).
+ */
+export interface PlaneReader {
+  readonly width: number;
+  readonly height: number;
+  readonly channels: number;
+  read(box?: Box): Promise<Values>;
+}
+
+/**
  * A picture's values (`channels` a pixel, row by row) in tiles, held in
  * memory or on the disk as the pool's limit lets.
  */
-export class Plane {
+export class Plane implements PlaneReader {
   /** @internal */
   readonly tiles: Tile[] = [];
   /** Its tiles' width: a strip this wide down the plane reads only itself. */

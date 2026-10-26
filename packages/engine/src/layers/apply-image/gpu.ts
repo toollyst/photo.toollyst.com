@@ -1,3 +1,4 @@
+import { pictureOfPhoto } from '../../render/gpu/other-photo';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
@@ -46,14 +47,14 @@ fn pixel(color: vec4f) -> vec4f {
 `,
 };
 
-export const gpuApplyImage: GpuRenderer<typeof applyImage.props> = (
+export const gpuApplyImage: GpuRenderer<typeof applyImage.props> = async (
   input,
   props,
   { device, photo },
 ) => {
   let source = input;
   if (props.source === 'photo') {
-    const picture = props.photos[0] ? photo(props.photos[0]) : null;
+    const picture = await pictureOfPhoto(photo, props.photos[0]);
     if (!picture) throw new Error('Pick the photo to take the channel from.');
     source = picture;
   }

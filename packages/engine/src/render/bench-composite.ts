@@ -24,6 +24,7 @@ import {
 } from './bench-pictures';
 import { createCanvas } from './canvas';
 import { gpuDevice } from './gpu/device';
+import { otherOfPicture } from './gpu/other-photo';
 import {
   closePicture,
   floatsOf,
@@ -463,7 +464,8 @@ function picturesOf(device: GPUDevice, width: number, height: number) {
     device,
     scale,
     status: () => {},
-    photo: (id) => (id === OTHER_PHOTO ? pictures.other : null),
+    photo: (id) =>
+      id === OTHER_PHOTO ? otherOfPicture(device, pictures.other) : null,
     under,
   });
   const sourcesOf = async (input: Picture, under = 'clean' as Under) => ({

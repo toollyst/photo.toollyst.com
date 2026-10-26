@@ -21,6 +21,8 @@ export interface Scratch {
   write(data: ArrayBufferView): Promise<string | null>;
   /** The bytes written under `name`. */
   read(name: string): Promise<ArrayBuffer>;
+  /** `bytes` of them from byte `at`: a part read without the rest. */
+  readPart(name: string, at: number, bytes: number): Promise<ArrayBuffer>;
   /** Removes a file; fine when it is gone. */
   remove(name: string): void;
   /** The bytes it may hold from now on. */
@@ -113,6 +115,18 @@ export async function openScratch(
       if (!kept) throw new Error('This picture is not on the scratch.');
       const buffer = new ArrayBuffer(kept.bytes);
       if (kept.file.read(new Uint8Array(buffer), { at: 0 }) !== kept.bytes) {
+        throw new Error('The disk gave only part of it.');
+      }
+      return buffer;
+    },
+    async readPart(name, at, bytes) {
+      const kept = files.get(name);
+      if (!kept) throw new Error('This picture is not on the scratch.');
+      if (at < 0 || at + bytes > kept.bytes) {
+        throw new Error('That part is past the picture.');
+      }
+      const buffer = new ArrayBuffer(bytes);
+      if (kept.file.read(new Uint8Array(buffer), { at }) !== bytes) {
         throw new Error('The disk gave only part of it.');
       }
       return buffer;

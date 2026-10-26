@@ -247,6 +247,57 @@ export async function unspillSurface(
   }
 }
 
+/**
+ * Rows `top`–`bottom` (not including it) of a surface, RGBA floats, row
+ * by row, from wherever each tile is: read off the GPU, or only those
+ * rows' bytes read off the scratch (a tile's rows lie one after another
+ * in its file), never the rest of it put up. Throws when a tile never got
+ * to the disk.
+ */
+export async function surfaceRows(
+  surface: Surface,
+  top: number,
+  bottom: number,
+): Promise<Float32Array> {
+  const { width } = surface;
+  const out = new Float32Array(width * (bottom - top) * 4);
+  const boxes = tileBoxes(surface.width, surface.height, surface.side);
+  for (const [index, tile] of surface.tiles.entries()) {
+    const box = boxes[index];
+    const y0 = Math.max(top, box.y);
+    const y1 = Math.min(bottom, box.y + box.height);
+    if (y0 >= y1) continue;
+    const lines = y1 - y0;
+    let part: Float32Array;
+    if ('picture' in tile) {
+      if (!surface.device) throw new Error('This picture is on no device.');
+      part = await floatsOf(surface.device, tile.picture, {
+        x: 0,
+        y: y0 - box.y,
+        width: box.width,
+        height: lines,
+      });
+    } else if ('spill' in tile) {
+      const name = await tile.spill.name;
+      if (!name) throw new Error('This picture never got to the disk.');
+      const row = box.width * 16;
+      part = new Float32Array(
+        await tile.spill.scratch.readPart(name, (y0 - box.y) * row, lines * row),
+      );
+    } else {
+      part = new Float32Array(box.width * lines * 4);
+      for (let i = 0; i < part.length; i += 4) part.set(tile.color, i);
+    }
+    for (let y = 0; y < lines; y++) {
+      out.set(
+        part.subarray(y * box.width * 4, (y + 1) * box.width * 4),
+        ((y0 - top + y) * width + box.x) * 4,
+      );
+    }
+  }
+  return out;
+}
+
 /** Removes a spilled surface's files from the scratch. */
 export function forgetSurfaceSpill(spilled: Surface | null | undefined) {
   if (!spilled) return;

@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { computeWith, shownPixels } from '../../src/render/pipeline';
+import {
+  computeWith,
+  keptPixels,
+  shownPixels,
+} from '../../src/render/pipeline';
 import { shownPreview } from '../../src/render/previews';
 import type { StepJob } from '../../src/render/protocol';
 import { NO_SETTINGS, type PhotoState, photos } from '../../src/render/state';
@@ -200,5 +204,39 @@ describe('reading another photo in a preview', () => {
     );
     expect(asked).toEqual(['c', 'b']);
     expect(done.error).toMatch(/preview failed/);
+  });
+});
+
+describe('where another photo is kept', () => {
+  it('is its result on the GPU, as it is', async () => {
+    const { full } = computedPhoto('c', { width: 6000, height: 4000 });
+    await expect(keptPixels('c')).resolves.toBe(full);
+  });
+
+  it('is on the scratch when it was let go there, never read back', async () => {
+    const { photo } = computedPhoto('c', { width: 6000, height: 4000 });
+    const spill = standSurface(device, new Float32Array(48), 4, 3);
+    (photo.final as { surface: unknown }).surface = null;
+    photo.steps.set('edit', {
+      chain: 'edited',
+      surface: null,
+      spill,
+    } as never);
+    // Nothing computes it (no device): it is where it was let go.
+    await expect(keptPixels('c')).resolves.toBe(spill);
+  });
+
+  it('is its file’s pixels when it has no steps, on the scratch too', async () => {
+    const { photo, full } = computedPhoto('c', { width: 6000, height: 4000 });
+    photo.final = { chain: '', surface: null };
+    await expect(keptPixels('c')).resolves.toBe(full);
+    const spill = standSurface(device, new Float32Array(48), 4, 3);
+    photo.source = null;
+    photo.sourceSpill = spill;
+    await expect(keptPixels('c')).resolves.toBe(spill);
+  });
+
+  it('is nothing when the photo is not open', async () => {
+    await expect(keptPixels('gone')).resolves.toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import type { BrushArt } from '../../layers/brushes';
 import type { RenderContext } from '../../layers/define';
 import type { PropSchema, PropsOf } from '../../schema';
+import type { OtherPhoto } from './other-photo';
 import type { Picture } from './picture';
 
 /*
@@ -31,10 +32,11 @@ export type GpuContext = GpuSettings & {
   /** Throws when the result is no longer wanted (`RenderContext.check`); never when left out. */
   check?: RenderContext['check'];
   /**
-   * The latest result of another photo in the workspace, or null
-   * (`RenderContext.photo`). The caller keeps it: a layer only reads it.
+   * The latest result of another photo in the workspace where the engine
+   * keeps it (`other-photo.ts`: its picture, or a band of its rows), or
+   * null when it is not open (`RenderContext.photo`).
    */
-  photo: (photoId: string) => Picture | null;
+  photo: (photoId: string) => OtherPhoto | null;
   /**
    * On a layer (board), the picture under the layer; null elsewhere
    * (`RenderContext.under`).

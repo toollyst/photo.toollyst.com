@@ -1,5 +1,14 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { addLayer, box, colorsAt, newCanvas, setValues, start } from './agent';
+import {
+  addLayer,
+  box,
+  colorsAt,
+  exported,
+  newCanvas,
+  setValues,
+  start,
+} from './agent';
 
 /*
  * Merging shots of one scene (Photoshop's Statistics, Auto-Blend, Merge to
@@ -121,5 +130,70 @@ test('a median of eighty shots, some of another size, still clears what moves', 
   for (const rgb of await colorsAt(page, at, photo)) {
     expect(rgb[0]).toBeGreaterThan(200);
     expect(rgb[1]).toBeLessThan(0x70);
+  }
+});
+
+/**
+ * Seven shots of 2000 × 1500 (48 MB each in floats), a passer-by moving
+ * across them, merged onto the last by `modes` in turn: each result as a
+ * 16-bit PNG.
+ */
+async function mergedMany(page: Page, modes: string[]) {
+  await start(page);
+  const shots: string[] = [];
+  for (let k = 0; k < 7; k++) {
+    const photo = await newCanvas(page, 2000, 1500, GROUND, `Big ${k}`);
+    await addLayer(
+      page,
+      'layer:shape',
+      {
+        shape: 'rect',
+        fill: k % 2 ? '#ff2000' : '#20a0ff',
+        placement: box(0.05 + k * 0.12, 0.2 + k * 0.05, 0.15, 0.3),
+      },
+      null,
+      photo,
+    );
+    shots.push(photo);
+  }
+  const photo = shots.pop() as string;
+  const { stepId } = await addLayer(
+    page,
+    'layer:stack',
+    { photos: shots, mode: modes[0], align: false },
+    null,
+    photo,
+  );
+  const out: Buffer[] = [];
+  for (const mode of modes) {
+    await setValues(page, stepId as string, { mode }, null, photo);
+    out.push((await exported(page, { photoId: photo, bits: 16 })).bytes);
+  }
+  return out;
+}
+
+test('past the memory budget a merge reads its shots a band at a time off the scratch, the same pixels', async ({
+  page,
+}) => {
+  test.slow();
+  const modes = ['median', 'mean', 'hdr'];
+  // A 256 MB device: a budget of 179 MB. Seven shots of 48 MB: the shots
+  // the merge reads go to the disk's scratch, and the merge, past the
+  // budget too, reads a band of their rows at a time from there.
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'deviceMemory', {
+      get: () => 0.25,
+    });
+  });
+  const tight = await mergedMany(page, modes);
+  // The same in memory, on a page with room for all of it.
+  const roomy = await page.context().newPage();
+  try {
+    const whole = await mergedMany(roomy, modes);
+    for (const [k, mode] of modes.entries()) {
+      expect(tight[k].equals(whole[k]), mode).toBe(true);
+    }
+  } finally {
+    await roomy.close();
   }
 });
