@@ -10,7 +10,7 @@ photo.toollyst.com을 video.toollyst.com(`../video.toollyst.com`)과 같은 구�
 | --- | --- |
 | 구조 | **video와 같은 구조로 전부 옮깁니다.** `apps/*`는 조립만 하고, 나가는 것은 모두 `packages/*`에 둡니다. 화면은 **화면(패널)마다 패키지 하나**이고(지금 홈·비기너·샘플·AI), 여러 패널이 함께 쓰는 것만 `editor`에 남깁니다(§3). FSD는 패키지 안의 레이어로 씁니다. |
 | 순서 | **구조 먼저, 그다음 AI.** 구조(S0–S4)는 끝났고, AI는 photo가 자기 속도로 만듭니다(2026-10-02: video를 기다리지 않음, 아래 "공용 코드"). |
-| Vercel | 앱을 `apps/web`으로 옮기는 커밋을 배포하기 전에 알리면, **사용자가 대시보드에서 Root Directory를 `apps/web`으로 바꿉니다.** 다음 배포가 되는지 같이 확인합니다. |
+| Vercel | Root Directory는 저장소 루트 그대로이고, 루트의 `vercel.json`이 빌드(`turbo run build --filter=@photo/web`)와 내놓을 폴더(`apps/web/out`)를 정합니다. 대시보드에서 바꿀 것이 없습니다. |
 | E2E | **앱에 둡니다**(웹 `apps/web/test-e2e`, desktop `apps/desktop/test-e2e`). 패키지는 Vitest 단위 테스트를 가집니다. |
 | 공용 코드 | **video와 분리합니다**(2026-10-02 사용자 결정. 그 전 결정 "video가 원본, photo는 복사"는 photo가 video의 A18·A15·A16을 기다리게 해서 버림). `director`, `director-mcp-http`, `assistant`, `assistant-*`는 **photo의 패키지**입니다: 필요하면 video의 코드를 한 번 가져와 출발점으로 쓰되, 그 뒤로는 photo에서 고치고 맞춥니다. `pnpm shared:sync`는 만들지 않고, video의 변경을 따라가지 않습니다. 구조와 이름(패키지 계열, `editor-ai`, `AgentHost`)은 지금처럼 비슷하게 두지만 맞출 의무는 없습니다. |
 | AI 순서 | **외부의 Claude가 MCP로 photo를 부르는 것이 먼저입니다.** 먼저 맞출 클라이언트는 Claude Desktop과 Claude Code이고, 모델 비용은 그 사람의 Claude가 냅니다. 다른 MCP 클라이언트는 같은 구조로 나중에 확인합니다. **창 안의 AI는 나중에** 더하고, 지금은 그것을 감안한 구조만 둡니다(§5). |
@@ -123,7 +123,7 @@ editor의 proposal → 미리보기(renderDocument) → Accept = 편집 하나 (
 끝나서 커밋한 것(단계마다 lint·typecheck·build, 정적 출력이 기준과 같음, E2E 통과):
 
 - S1 `b8bbda0` 패키지 소스를 `src/`로, `tools` → `engine-tools` · `6932add` 패키지마다 typecheck·Vitest(`packages/config`)
-- S2 `db089db` 앱 → `apps/web`, Turborepo · `3c61535` `@photo/ui`(shadcn) · `388aabe` `@photo/editor` · `8a6a3dc` `@photo/site` · `2c0d16e` `@photo/distribution-web`(광고·분석·Provider, `startWebDistribution`). Vercel Root Directory는 `apps/web`.
+- S2 `db089db` 앱 → `apps/web`, Turborepo · `3c61535` `@photo/ui`(shadcn) · `388aabe` `@photo/editor` · `8a6a3dc` `@photo/site` · `2c0d16e` `@photo/distribution-web`(광고·분석·Provider, `startWebDistribution`). Vercel은 저장소 루트에서 빌드하고 루트의 `vercel.json`이 `apps/web/out`을 내놓음.
 - S3 플랫폼: `packages/platform`(`Settings`, `FileStore`, `FileSaver`, `Clipboard`, 계약 테스트), `platform-memory`, `platform-web`. 에디터는 `src/shared/platform`만 쓰고 Biome이 브라우저 전역과 구현 패키지를 막음. 계획과 다른 이름: `PhotoLibrary` 대신 `FileStore`. `Resources`(CDN 주소)는 만들지 않음: CDN 주소는 상수(`packages/editor/src/shared/config/cdn.ts`, 엔진 레이어 폴더).
 - S4 패널 레지스트리(`shared/panels`), `doc`(스토어는 `edit()`으로 커밋만), 슬라이스 나누기, `ui-fields`, 에디터의 공개 API `src/index.ts` 하나, 패널마다 패키지, FSD 레이어 방향을 Biome으로 검사. 그때의 창 패키지는 1차(2026-10-08)에 내렸고, 지금은 홈·비기너·샘플·AI 패널입니다.
 - A1 `packages/director-mcp`(MCP 기계, scope `read`·`render`·`propose`·`write`), `packages/director-tools`(속성 스키마 → JSON Schema, document·render provider, 창이 채우는 `Deps`), 제안 상태(`features/proposal`: 사진마다 초안, Accept = 편집 하나·Undo 한 번, 사람이 고치면 버림), `packages/editor-ai`(창의 Director, 호출 기록, 테스트 빌드의 `window.__photoE2E.callTool`). 일반 웹 빌드는 Director를 싣지 않음(`NEXT_PUBLIC_E2E`일 때만).
