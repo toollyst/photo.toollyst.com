@@ -26,13 +26,12 @@ test('a replay fits a phone, the widest picture too', async ({ page }) => {
   await expectNoHorizontalOverflow(page);
 });
 
-/** The cards' columns on screen: a list each. */
+/** The cards' columns: one list, in columns. */
 const columns = (page: Page) =>
   page
-    .getByRole('region', { name: '23 samples' })
+    .getByRole('region', { name: '22 samples' })
     .getByRole('list')
-    .filter({ visible: true })
-    .count();
+    .evaluate((list) => Number(getComputedStyle(list).columnCount));
 
 test('on a phone, the samples are two columns, the kinds a lane over them', async ({
   page,

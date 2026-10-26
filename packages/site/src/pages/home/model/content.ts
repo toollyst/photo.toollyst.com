@@ -9,7 +9,6 @@ import { siteConfig } from '../../../shared/config/site';
 import type { PageMetadata } from '../../../shared/lib/metadata';
 import {
   faqSchema,
-  howToSchema,
   jsonLdGraph,
   organizationSchema,
   pageMetadata,
@@ -17,8 +16,8 @@ import {
   websiteSchema,
 } from '../../../shared/lib/seo';
 
-// The site's home: the desktop app, what it does and how an AI connects to it.
-// The web has no editor (AGENTS.md), so only what the app does.
+// The site's home: the desktop app and what it does, shown by samples an AI
+// made in it. The web has no editor (AGENTS.md), so only what the app does.
 
 const description = (t: Translate) =>
   t(
@@ -95,9 +94,11 @@ export const HOME_SAMPLES = {
     asked: msg('Make it graphic: two-tone, a printed texture, bold type.'),
     picks: [0, 1, 2, 3, 4, 5, 6, 8],
   },
-  crowd: {
-    id: 'eiffel-crowd',
-    asked: msg('Clear them off the path so it reads as a quiet early morning.'),
+  ad: {
+    id: 'product-ad',
+    asked: msg(
+      'Give it warm late-afternoon window light, and add the headline.',
+    ),
   },
   brand: {
     id: 'noodle-brand',
@@ -140,17 +141,6 @@ export const TAPE_SMALL_WORDS = [
   msg('Print and books'),
 ];
 
-export const pairSteps = (t: Translate): string[] => [
-  t('In the app, choose Start with AI on Home, or open Settings › AI.'),
-  t(
-    'Pick your AI app and what it may do: look only, suggest changes, or make changes.',
-  ),
-  t(
-    'Install it with one click, or paste the line it gives you into your AI app.',
-  ),
-  t('Ask the AI, for example: “Make the open photo warmer and add a caption.”'),
-];
-
 export const homeFaq = (t: Translate): [question: string, answer: string][] => [
   [t('Is the app free?'), t('Yes. The app is free and shows no ads.')],
   [
@@ -187,10 +177,6 @@ export function homeJsonLd(locale: Locale = DEFAULT_LOCALE) {
       downloadUrl:
         siteConfig.desktopDownload.mac ?? siteConfig.desktopDownload.windows,
       locale,
-    }),
-    howToSchema({
-      name: t('Connect an AI to Toollyst Photo'),
-      steps: pairSteps(t),
     }),
     faqSchema(homeFaq(t)),
   ]);

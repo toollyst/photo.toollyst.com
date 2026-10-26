@@ -19,6 +19,7 @@ import {
   POP_PRIMARY,
   POP_SECONDARY,
   Say,
+  withPart,
   YouSaid,
 } from '../../../shared/ui/pop';
 import { SiteFooter } from '../../../shared/ui/site-footer';
@@ -38,11 +39,11 @@ import {
 } from '../model/content';
 
 /** A section's width and side room, as the bar's. */
-const WRAP = 'mx-auto w-full max-w-[1240px] px-8 max-sm:px-4';
+const WRAP = 'mx-auto w-full max-w-310 px-8 max-sm:px-4';
 
 /** A section's big line. */
 const TITLE =
-  'pop-display m-0 text-[44px] text-balance sm:text-[54px] lg:text-[clamp(44px,4.6vw,64px)]';
+  'pop-display m-0 text-(length:--pop-type-5xl) text-balance sm:text-(length:--pop-type-6xl) lg:text-(length:--pop-type-title)';
 
 /**
  * A sample's section: its words (name, title, what was asked) and its
@@ -54,18 +55,24 @@ const SPLIT =
 const SPLIT_WORDS =
   'grid content-start justify-items-start gap-6 sm:max-lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] sm:max-lg:items-end';
 
-/** A round sticker with a count: how many steps, how many photos. */
-function CountBadge({ n, label }: { n: number; label: string }) {
+/**
+ * A round sticker with a count, its words whole in the page's language
+ * ("{count} steps") with the number set big.
+ */
+function CountBadge({ n, words }: { n: number; words: string }) {
   return (
     <span
       aria-hidden
-      className="absolute -top-[30px] -right-[18px] z-10 grid size-[104px] rotate-10 place-items-center content-center rounded-full border-3 border-pop-ink bg-pop-violet text-pop-white shadow-pop-sm max-lg:-top-7 max-lg:-right-2 max-lg:size-[88px] max-sm:size-[78px]"
+      className="absolute -top-7.5 -right-4.5 z-10 grid size-26 rotate-10 place-items-center content-center rounded-full border-3 border-pop-line bg-pop-violet text-pop-white shadow-pop-sm max-lg:-top-7 max-lg:-right-2 max-lg:size-22 max-sm:size-19.5"
     >
-      <span className="pop-display text-[40px] leading-[0.9] max-sm:text-[32px]">
-        {n}
-      </span>
-      <span className="font-mono text-[10px] tracking-[0.06em] uppercase max-sm:text-[9px]">
-        {label}
+      <span className="grid justify-items-center font-mono text-(length:--pop-type-3xs) tracking-wider uppercase">
+        {withPart(
+          words,
+          'count',
+          <span className="pop-display text-(length:--pop-type-4xl) max-sm:text-(length:--pop-type-3xl)">
+            {n}
+          </span>,
+        )}
       </span>
     </span>
   );
@@ -83,8 +90,9 @@ function Tape({
 }) {
   return (
     <div
+      data-bleed
       className={cn(
-        'absolute -inset-x-10 overflow-hidden border-y-3 border-pop-ink',
+        'absolute -inset-x-10 overflow-hidden border-y-3 border-pop-line',
         className,
       )}
     >
@@ -99,8 +107,8 @@ function Tape({
             className={cn(
               'flex items-center whitespace-nowrap',
               big
-                ? 'pop-display gap-7 px-3.5 py-4 text-[40px] max-lg:gap-5.5 max-lg:px-2.5 max-lg:py-3 max-lg:text-[34px] max-sm:gap-4.5 max-sm:py-2.5 max-sm:text-[28px]'
-                : 'gap-5.5 px-3 py-3.5 font-mono text-[17px] tracking-[0.06em] uppercase max-lg:text-[15px]',
+                ? 'pop-display gap-7 px-3.5 py-4 text-(length:--pop-type-4xl) max-lg:gap-5.5 max-lg:px-2.5 max-lg:py-3 max-lg:text-(length:--pop-type-3xl) max-sm:gap-4.5 max-sm:py-2.5 max-sm:text-(length:--pop-type-2xl)'
+                : 'gap-5.5 px-3 py-3.5 font-mono text-(length:--pop-type-md) tracking-wider uppercase max-lg:text-(length:--pop-type-sm)',
             )}
           >
             {word}
@@ -108,12 +116,12 @@ function Tape({
               <svg
                 aria-hidden
                 viewBox="0 0 24 24"
-                className="size-[26px] fill-pop-ink max-lg:size-[22px] max-sm:size-[18px]"
+                className="size-6.5 fill-pop-ink max-lg:size-5.5 max-sm:size-4.5"
               >
                 <path d="M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z" />
               </svg>
             ) : (
-              <span className="size-[9px] rounded-full bg-pop-lemon" />
+              <span className="size-2.25 rounded-full bg-pop-lemon" />
             )}
           </span>
         ))}
@@ -127,17 +135,17 @@ function Tapes({ t }: { t: Translate }) {
   return (
     <div
       aria-hidden
-      className="relative h-[210px] overflow-x-clip max-lg:h-[170px] max-sm:h-[112px]"
+      className="relative h-52.5 overflow-x-clip max-lg:h-42.5 max-sm:h-28"
     >
       <Tape
         words={TAPE_WORDS.map((word) => t(word))}
         big
-        className="top-10 -rotate-[2.4deg] bg-pop-mint text-pop-ink max-lg:top-[30px] max-sm:-rotate-3"
+        className="top-10 -rotate-[2.4deg] bg-pop-mint text-pop-ink max-lg:top-7.5 max-sm:-rotate-3"
       />
       <Tape
         words={TAPE_SMALL_WORDS.map((word) => t(word))}
         big={false}
-        className="top-[104px] rotate-[1.6deg] bg-pop-violet text-pop-white max-lg:top-[88px] max-sm:hidden"
+        className="top-26 rotate-[1.6deg] bg-pop-violet text-pop-white max-lg:top-22 max-sm:hidden"
       />
     </div>
   );
@@ -154,8 +162,8 @@ const photosIn = (sample: Sample) =>
  * The site's home: the desktop app's page in the pop look (the design
  * canvas, 930). On a lemon field, "Just say it." beside an album cover that
  * builds itself layer by layer; tapes of what the app does; then a photo,
- * a design and several photos, each a sample with its request (the crowd
- * cleared, a brand built step by step, three shots matched); questions;
+ * a design and several photos, each a sample with its request (a serum
+ * bottle made the ad, a brand built step by step, three shots matched); questions;
  * and at the end every sample on a wall with the download to come. Each
  * section fits a screen; a tablet and a phone get their own arrangement,
  * not the computer's squeezed. The web has no editor.
@@ -163,7 +171,7 @@ const photosIn = (sample: Sample) =>
 export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const t = translatorFor(locale);
   const album = sampleOf(HOME_SAMPLES.album.id);
-  const crowd = sampleOf(HOME_SAMPLES.crowd.id);
+  const ad = sampleOf(HOME_SAMPLES.ad.id);
   const brand = sampleOf(HOME_SAMPLES.brand.id);
   const shop = sampleOf(HOME_SAMPLES.shop.id);
   const samples = localePath(locale, '/samples');
@@ -171,7 +179,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
     // `data-page-text`: the page's titles wrap like its sentences.
     <div
       data-page-text
-      className="flex w-full flex-1 flex-col overflow-x-clip bg-pop-paper font-studio text-[17px] leading-normal text-pop-text"
+      className="flex w-full flex-1 flex-col overflow-x-clip bg-pop-paper font-studio text-(length:--pop-type-md) leading-normal text-pop-text"
     >
       <div className="bg-pop-field-lemon text-pop-on-field">
         <SiteHeader locale={locale} />
@@ -183,7 +191,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
         <Tapes t={t} />
 
         <section
-          id="ways"
+          id="what"
           aria-labelledby="home-photo"
           className={cn(
             WRAP,
@@ -194,36 +202,42 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           <div className={SPLIT_WORDS}>
             <h2
               id="home-photo"
-              className={cn(TITLE, 'max-sm:text-[46px] sm:max-lg:text-[50px]')}
+              className={cn(
+                TITLE,
+                'max-sm:text-(length:--pop-type-5xl) sm:max-lg:text-(length:--pop-type-5xl)',
+              )}
             >
-              {t('Clear the crowd.')}{' '}
-              <Say className="mt-[0.1em] -rotate-2 bg-pop-mint text-pop-ink">
-                {t('Keep the tower.')}
-              </Say>
+              {withPart(
+                t('Light the room. {say}'),
+                'say',
+                <Say className="mt-[0.1em] -rotate-2 bg-pop-mint text-pop-ink">
+                  {t('Keep the bottle.')}
+                </Say>,
+              )}
             </h2>
             <YouSaid
               you={t('You')}
-              words={t(HOME_SAMPLES.crowd.asked)}
+              words={t(HOME_SAMPLES.ad.asked)}
               className="-rotate-2 bg-pop-lemon"
             />
           </div>
           <div className="relative">
-            <CountBadge n={crowd.steps.length} label={t('steps')} />
+            <CountBadge n={ad.steps.length} words={t('{count} steps')} />
             <BeforeAfter
-              sample={crowd}
-              className="rounded-[22px] border-4 border-pop-ink shadow-[12px_12px_0_var(--pop-tang)] max-sm:aspect-[4/5] max-sm:shadow-[10px_10px_0_var(--pop-tang)]"
+              sample={ad}
+              className="rounded-pop-lg border-4 border-pop-line shadow-pop-xl pop-cast-tang max-sm:shadow-pop-lg"
             />
           </div>
         </section>
 
-        <div className="pop-violet-field mt-10 border-y-3 border-pop-ink text-pop-white lg:mt-[120px]">
+        <div className="pop-violet-field mt-10 border-y-3 border-pop-line text-pop-white lg:mt-30">
           <section
             id="design"
             aria-labelledby="home-design"
             className={cn(
               WRAP,
               SPLIT,
-              'py-[72px] max-lg:pt-16 max-lg:pb-[60px] max-sm:py-14',
+              'py-18 max-lg:pt-16 max-lg:pb-15 max-sm:py-14',
             )}
           >
             <div className={SPLIT_WORDS}>
@@ -232,10 +246,13 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                   {t('Design')}
                 </Eyebrow>
                 <h2 id="home-design" className={TITLE}>
-                  {t('Posters, logos and charts.')}{' '}
-                  <Say className="mt-[0.12em] -rotate-2 bg-pop-lemon text-pop-ink">
-                    {t('Vector to the last point.')}
-                  </Say>
+                  {withPart(
+                    t('Posters, logos and charts. {say}'),
+                    'say',
+                    <Say className="mt-[0.12em] -rotate-2 bg-pop-lemon text-pop-ink">
+                      {t('Vector to the last point.')}
+                    </Say>,
+                  )}
                 </h2>
               </div>
               <YouSaid
@@ -248,14 +265,14 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           </section>
         </div>
 
-        <div className="border-b-3 border-pop-ink bg-pop-field-tang text-pop-on-field">
+        <div className="border-b-3 border-pop-line bg-pop-field-tang text-pop-on-field">
           <section
             id="many"
             aria-labelledby="home-many"
             className={cn(
               WRAP,
               SPLIT,
-              'py-[72px] max-lg:pt-16 max-lg:pb-[72px] max-sm:py-14',
+              'py-18 max-lg:pt-16 max-lg:pb-18 max-sm:py-14',
             )}
           >
             <div className={SPLIT_WORDS}>
@@ -265,12 +282,18 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                 </Eyebrow>
                 <h2
                   id="home-many"
-                  className={cn(TITLE, 'sm:max-lg:text-[58px]')}
+                  className={cn(
+                    TITLE,
+                    'sm:max-lg:text-(length:--pop-type-6xl)',
+                  )}
                 >
-                  {t('One look')}{' '}
-                  <Say className="mt-[0.12em] -rotate-2 bg-pop-white text-pop-ink">
-                    {t('across every shot.')}
-                  </Say>
+                  {withPart(
+                    t('One look {say}'),
+                    'say',
+                    <Say className="mt-[0.12em] -rotate-2 bg-pop-white text-pop-ink">
+                      {t('across every shot.')}
+                    </Say>,
+                  )}
                 </h2>
               </div>
               <YouSaid
@@ -281,11 +304,14 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             </div>
             {/* A row of photos is too thin on a phone: there they are a hand of cards. */}
             <div className="relative max-sm:hidden">
-              <CountBadge n={photosIn(shop)} label={t('photos')} />
+              <CountBadge
+                n={photosIn(shop)}
+                words={t('{count} photos', undefined, 'badge')}
+              />
               <BeforeAfter
                 sample={shop}
                 sheets
-                className="rounded-[22px] border-4 border-pop-ink shadow-pop-xl"
+                className="rounded-pop-lg border-4 border-pop-line shadow-pop-xl"
               />
             </div>
             <SheetHand sample={shop} className="mt-3 sm:hidden" />
@@ -297,7 +323,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           aria-labelledby="home-questions"
           className={cn(
             WRAP,
-            'grid scroll-mt-8 gap-x-16 gap-y-7 pt-28 pb-10 max-lg:pt-[88px] max-lg:pb-6 max-sm:gap-y-5.5 max-sm:pt-[72px] lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]',
+            'grid scroll-mt-8 gap-x-16 gap-y-7 pt-28 pb-10 max-lg:pt-22 max-lg:pb-6 max-sm:gap-y-5.5 max-sm:pt-18 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]',
           )}
         >
           <div className="grid content-start gap-3.5 sm:max-lg:flex sm:max-lg:items-end sm:max-lg:justify-between sm:max-lg:gap-5">
@@ -306,7 +332,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             </Eyebrow>
             <h2
               id="home-questions"
-              className="pop-display m-0 text-[44px] text-balance sm:text-[60px] lg:text-[clamp(44px,5vw,68px)]"
+              className="pop-display m-0 text-(length:--pop-type-5xl) text-balance sm:text-(length:--pop-type-7xl) lg:text-(length:--pop-type-title)"
             >
               {t('Before you download')}
             </h2>
@@ -316,25 +342,28 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
 
         <section
           aria-labelledby="home-start"
-          className="mt-[72px] sm:mt-24 lg:mt-[120px]"
+          className="mt-18 sm:mt-24 lg:mt-30"
         >
           <SampleWall t={t} locale={locale} samples={SAMPLES}>
-            <div className="grid max-w-[860px] -rotate-[1.5deg] justify-items-center gap-6 rounded-[28px] border-4 border-pop-ink bg-pop-lemon px-11 pt-12 pb-14 text-center text-pop-ink shadow-[14px_14px_0_var(--pop-violet)] max-lg:max-w-[640px] max-lg:px-9 max-lg:pt-11 max-lg:pb-12 max-sm:-rotate-1 max-sm:gap-5 max-sm:rounded-[26px] max-sm:px-[18px] max-sm:pt-[34px] max-sm:pb-[30px] max-sm:shadow-[10px_10px_0_var(--pop-violet)]">
-              <span className="font-mono text-[13px] tracking-[0.06em] whitespace-nowrap uppercase max-sm:text-[11px]">
+            <div className="grid max-w-215 -rotate-[1.5deg] justify-items-center gap-6 rounded-pop-xl border-4 border-pop-line bg-pop-lemon px-11 pt-12 pb-14 text-center text-pop-ink shadow-pop-2xl pop-cast-violet max-lg:max-w-160 max-lg:px-9 max-lg:pt-11 max-lg:pb-12 max-sm:-rotate-1 max-sm:gap-5 max-sm:px-4.5 max-sm:pt-8.5 max-sm:pb-7.5 max-sm:shadow-pop-lg">
+              <span className="font-mono text-(length:--pop-type-xs) tracking-wider whitespace-nowrap uppercase max-sm:text-(length:--pop-type-2xs)">
                 {t('{count} samples · every step recorded', {
                   count: SAMPLES.length,
                 })}
               </span>
               <h2
                 id="home-start"
-                className="pop-display m-0 grid justify-items-center gap-[0.18em] text-[46px] sm:text-[66px] lg:text-[clamp(48px,6.4vw,84px)]"
+                className="pop-display m-0 grid justify-items-center gap-[0.18em] text-(length:--pop-type-5xl) sm:text-(length:--pop-type-7xl) lg:text-(length:--pop-type-end)"
               >
-                <span>{t('All made in the app.')}</span>{' '}
-                <Say className="-rotate-3 bg-pop-violet text-pop-white">
-                  {t('To be continued.')}
-                </Say>
+                {withPart(
+                  t('All made in the app. {say}'),
+                  'say',
+                  <Say className="-rotate-3 bg-pop-violet text-pop-white">
+                    {t('To be continued.')}
+                  </Say>,
+                )}
               </h2>
-              <p className="m-0 mt-2 max-w-[560px] text-lg text-pretty max-sm:text-base">
+              <p className="m-0 mt-2 max-w-140 text-lg text-pretty max-sm:text-base">
                 {t(
                   'Every picture here was made in the app by an AI, step by step, and each one opens into its layers. Pick one to replay it. The app is almost ready for Mac and Windows.',
                 )}
@@ -345,7 +374,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                   size="lg"
                   className={cn(
                     POP_BUTTON,
-                    'bg-pop-ink text-pop-night-text shadow-[5px_5px_0_var(--pop-violet)] disabled:opacity-100 max-sm:w-full max-sm:text-[15px]',
+                    'bg-pop-ink text-pop-night-text shadow-pop-md pop-cast-violet disabled:opacity-100 max-sm:w-full max-sm:text-(length:--pop-type-sm)',
                   )}
                 />
                 <Link
@@ -387,31 +416,34 @@ function Hero({
     <section
       id="app"
       aria-labelledby="home-title"
-      className="relative overflow-hidden border-b-3 border-pop-ink bg-pop-field-lemon text-pop-on-field"
+      className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field"
     >
       <HeroArt />
       <div
         className={cn(
           WRAP,
           'relative grid grid-cols-1 gap-y-6 pt-6 pb-16 [grid-template-areas:"title"_"figure"_"layers"_"words"] max-sm:pt-4.5 max-sm:pb-10',
-          'sm:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-9 sm:pb-[52px] sm:[grid-template-areas:"title_figure"_"words_figure"_"layers_layers"]',
-          'lg:grid-cols-[minmax(0,1fr)_minmax(0,0.58fr)_minmax(0,0.46fr)] lg:items-center lg:gap-x-6 lg:gap-y-7 lg:pb-16 lg:[grid-template-areas:"title_figure_layers"_"words_figure_layers"]',
+          'sm:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-9 sm:pb-13 sm:[grid-template-areas:"title_figure"_"words_figure"_"layers_layers"]',
+          'lg:grid-cols-[minmax(0,1fr)_minmax(0,0.58fr)_minmax(0,0.46fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,0.56fr)_minmax(0,0.5fr)] lg:items-center lg:gap-x-6 lg:gap-y-7 lg:pb-16 lg:[grid-template-areas:"title_figure_layers"_"words_figure_layers"]',
         )}
       >
         <h1
           id="home-title"
-          className="pop-display m-0 self-end text-[92px] leading-[0.86] [grid-area:title] sm:text-[116px] lg:pr-8 lg:text-[clamp(72px,11.5vw,150px)]"
+          className="pop-display m-0 grid self-end justify-items-start text-(length:--pop-type-9xl) leading-pop-tight [grid-area:title] sm:text-(length:--pop-type-10xl) lg:pr-8 lg:text-(length:--pop-type-hero)"
         >
-          <span className="mb-[22px] flex h-[30px] w-max max-w-full -rotate-2 items-center rounded-full border-2 border-pop-ink bg-pop-white px-3 font-mono text-[11px] leading-none font-medium tracking-[0.06em] text-pop-ink uppercase shadow-pop-xs sm:mb-[26px] sm:h-8 sm:text-xs lg:mb-7 lg:h-[34px] lg:px-3.5 lg:text-[13px]">
+          <span className="mb-5.5 flex h-7.5 w-max max-w-full -rotate-2 items-center rounded-full border-2 border-pop-line bg-pop-white px-3 font-mono text-(length:--pop-type-2xs) leading-none font-medium tracking-wider text-pop-ink uppercase shadow-pop-xs sm:mb-6.5 sm:h-8 sm:text-xs lg:mb-7 lg:h-8.5 lg:px-3.5 lg:text-(length:--pop-type-xs)">
             {t('Free photo editor for Mac and Windows')}
           </span>
-          <span className="block">{t('Just')}</span>{' '}
-          <Say className="mt-[0.06em] -rotate-4 bg-pop-violet text-pop-white">
-            {t('say it.')}
-          </Say>
+          {withPart(
+            t('Just {say}'),
+            'say',
+            <Say className="mt-[0.06em] -rotate-4 bg-pop-violet text-pop-white">
+              {t('say it.')}
+            </Say>,
+          )}
         </h1>
         <div className="grid content-start justify-items-start gap-7 [grid-area:words] lg:pr-8">
-          <p className="m-0 max-w-[540px] text-lg text-pop-on-field-soft text-pretty max-sm:text-[17px] sm:max-lg:text-[17px]">
+          <p className="m-0 max-w-135 text-lg text-pop-on-field-soft text-pretty max-sm:text-(length:--pop-type-md) sm:max-lg:text-(length:--pop-type-md)">
             {t(
               'A photo editor and design app with layers, masks, retouching, type and vectors. Ask an AI, and it builds the same layers you would, so you can open each one and change it.',
             )}
@@ -423,7 +455,7 @@ function Hero({
               className={cn(
                 POP_BUTTON,
                 POP_PRIMARY,
-                'disabled:opacity-100 max-sm:w-full lg:px-[22px] lg:text-base',
+                'disabled:opacity-100 max-sm:w-full lg:px-5.5 lg:text-base',
               )}
             />
             <Link
@@ -431,7 +463,7 @@ function Hero({
               className={cn(
                 POP_BUTTON,
                 POP_SECONDARY,
-                'max-sm:w-full lg:px-[22px] lg:text-base',
+                'max-sm:w-full lg:px-5.5 lg:text-base',
               )}
             >
               {t('See the samples')}
@@ -456,16 +488,16 @@ function HeroArt() {
     <>
       <div
         aria-hidden
-        className="pop-dots absolute -right-[140px] -top-5 size-[600px] rounded-full opacity-16 max-lg:-right-[150px] max-lg:size-[560px] max-sm:top-[300px] max-sm:-right-[170px] max-sm:size-[420px]"
+        className="pop-dots absolute -right-35 -top-5 size-150 rounded-full opacity-16 max-lg:-right-37.5 max-lg:size-140 max-sm:top-75 max-sm:-right-42.5 max-sm:size-105"
       />
       <div
         aria-hidden
-        className="absolute top-[100px] right-[22%] size-[300px] rounded-full border-3 border-pop-ink bg-pop-white max-lg:hidden"
+        className="absolute top-25 right-11/50 size-75 rounded-full border-3 border-pop-line bg-pop-white max-lg:hidden"
       />
       <svg
         aria-hidden
         viewBox="0 0 100 100"
-        className="pop-wob absolute top-[50px] left-[47%] size-[92px] max-lg:top-[150px] max-lg:left-[330px] max-lg:size-20 max-sm:top-[150px] max-sm:right-[22px] max-sm:left-auto max-sm:size-[66px]"
+        className="pop-wob absolute top-12.5 left-47/100 size-23 max-lg:top-37.5 max-lg:left-82.5 max-lg:size-20 max-sm:top-37.5 max-sm:right-5.5 max-sm:left-auto max-sm:size-16.5"
       >
         <path
           d="M50 2l9 27 28-9-17 24 26 14-29 4 4 29-21-20-21 20 4-29-29-4 26-14-17-24 28 9z"

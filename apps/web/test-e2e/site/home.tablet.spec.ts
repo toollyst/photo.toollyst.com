@@ -19,13 +19,12 @@ const box = async (locator: Locator) => {
   return found;
 };
 
-/** The cards' columns on screen on the samples page: a list each. */
+/** The cards' columns on the samples page: one list, in columns. */
 const columns = (page: Page) =>
   page
-    .getByRole('region', { name: '23 samples' })
+    .getByRole('region', { name: '22 samples' })
     .getByRole('list')
-    .filter({ visible: true })
-    .count();
+    .evaluate((list) => Number(getComputedStyle(list).columnCount));
 
 test('on a tablet, the title and the cover stand side by side, the layers a strip under them', async ({
   page,

@@ -28,12 +28,12 @@ export function SheetHand({
   const fan = (place: number) => (count > 1 ? place / (count - 1) : 0.5);
   return (
     <div className={cn('grid gap-7', className)}>
-      <div className="relative h-[250px]">
+      <div className="relative h-62.5">
         {Array.from({ length: count }, (_, place) => (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: the photos are fixed
             key={place}
-            className="absolute aspect-square w-[56%] overflow-hidden rounded-2xl border-4 border-pop-ink bg-pop-white shadow-[6px_6px_0_var(--pop-ink)]"
+            className="absolute aspect-square w-14/25 overflow-hidden rounded-2xl border-4 border-pop-line bg-pop-white shadow-pop-md"
             style={{
               left: `${fan(place) * 44}%`,
               top: `${place % 2 ? 0 : 9 + place}%`,
@@ -76,7 +76,7 @@ export function SheetHand({
       </div>
       <fieldset
         aria-label={t('Before and after')}
-        className="m-0 inline-flex min-w-0 justify-self-center rounded-full border-3 border-pop-ink bg-pop-white p-1 shadow-pop-sm"
+        className="m-0 inline-flex min-w-0 justify-self-center rounded-full border-3 border-pop-line bg-pop-white p-1 shadow-pop-sm"
       >
         {([false, true] as const).map((side) => (
           <button
@@ -85,7 +85,7 @@ export function SheetHand({
             aria-pressed={after === side}
             onClick={() => setAfter(side)}
             className={cn(
-              'h-[42px] cursor-pointer rounded-full px-5 text-[15px] font-semibold whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-pop-violet/50',
+              'h-10.5 cursor-pointer rounded-full px-5 text-(length:--pop-type-sm) font-semibold whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-pop-violet/50',
               after === side
                 ? 'bg-pop-violet text-pop-white'
                 : 'bg-transparent text-pop-ink',

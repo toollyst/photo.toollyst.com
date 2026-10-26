@@ -224,11 +224,14 @@
 }
 
 /*
- * The site's pop look (the design canvas, 930 and 940): stickers lined in
- * ink with hard shadows, on fields of colour. The ink and the bright colours
- * are the same in both themes; in dark the paper and the fields deepen and
- * the words on them turn light. Used as `bg-pop-…`, `text-pop-…`,
- * `shadow-pop-…`.
+ * The site's pop look (the design canvas, 930–950): stickers lined in ink
+ * with hard shadows, on fields of colour. The bright colours are the same in
+ * both themes; in dark the paper and the fields deepen, the words on them
+ * turn light, and so do the lines and the hard shadows (`--pop-line`,
+ * `--pop-shadow`), which ink would lose on the dark. Used as `bg-pop-…`,
+ * `text-pop-…`, `border-pop-line`, `shadow-pop-…` (a colour's shadow is the
+ * size and `pop-cast-…`), `rounded-pop-…` and `text-(length:--pop-type-…)`
+ * for the type's sizes.
  */
 :root {
   --pop-ink: #16131c;
@@ -245,15 +248,16 @@
   --pop-card: #ffffff;
   --pop-line: #16131c;
   --pop-shadow: #16131c;
-  /* Violet words on the page (a caption's tool). */
+  /* Violet words on the page; on a field of colour, a deeper violet. */
   --pop-accent: #6a47f5;
+  --pop-on-field-accent: #5a37e6;
   /* The fields: a section's ground of colour, and the words on it. */
   --pop-field-lemon: #ffe15a;
   --pop-field-tang: #ff7b3a;
   --pop-field-violet: #6a47f5;
   --pop-on-field: #16131c;
   --pop-on-field-soft: #3b3644;
-  --pop-on-violet-soft: rgb(255 255 255 / 82%);
+  --pop-on-violet-soft: rgb(255 255 255 / 90%);
   /* Halftone dots: on the lemon, and on the violet. */
   --pop-dot: #16131c;
   --pop-violet-dot: rgb(255 255 255 / 20%);
@@ -261,6 +265,33 @@
   --pop-night: #16131c;
   --pop-night-text: #fbfaf8;
   --pop-night-line: rgb(251 250 248 / 20%);
+  /*
+   * The type's sizes: labels and body (2xs–lg), then display sizes; the
+   * fluid ones grow with the window between their ends. Used as
+   * `text-(length:--pop-type-md)`: `text-pop-md` would be taken by `cn()`
+   * for a colour and dropped beside one.
+   */
+  --pop-type-3xs: 10px;
+  --pop-type-2xs: 11px;
+  --pop-type-xs: 13px;
+  --pop-type-sm: 15px;
+  --pop-type-md: 17px;
+  --pop-type-lg: 19px;
+  --pop-type-xl: 22px;
+  --pop-type-2xl: 28px;
+  --pop-type-3xl: 34px;
+  --pop-type-4xl: 40px;
+  --pop-type-5xl: 46px;
+  --pop-type-6xl: 54px;
+  --pop-type-7xl: 66px;
+  --pop-type-8xl: 80px;
+  --pop-type-9xl: 92px;
+  --pop-type-10xl: 116px;
+  --pop-type-title: clamp(44px, 4.6vw, 64px);
+  --pop-type-end: clamp(48px, 6.4vw, 84px);
+  --pop-type-hero: clamp(72px, 11.5vw, 150px);
+  --pop-type-giant: clamp(62px, 10vw, 140px);
+  --pop-type-wordmark: min(15vw, 212px);
 }
 
 .dark {
@@ -269,8 +300,9 @@
   --pop-soft: #aba5b8;
   --pop-card: #1a1722;
   --pop-line: #f5f2fb;
-  --pop-shadow: #000000;
+  --pop-shadow: #f5f2fb;
   --pop-accent: #8a6bff;
+  --pop-on-field-accent: #b49cff;
   --pop-field-lemon: #3a3312;
   --pop-field-tang: #4a2210;
   --pop-field-violet: #2d1f78;
@@ -294,6 +326,7 @@
   --color-pop-card: var(--pop-card);
   --color-pop-line: var(--pop-line);
   --color-pop-accent: var(--pop-accent);
+  --color-pop-on-field-accent: var(--pop-on-field-accent);
   --color-pop-field-lemon: var(--pop-field-lemon);
   --color-pop-field-tang: var(--pop-field-tang);
   --color-pop-field-violet: var(--pop-field-violet);
@@ -303,13 +336,45 @@
   --color-pop-night: var(--pop-night);
   --color-pop-night-text: var(--pop-night-text);
   --color-pop-night-line: var(--pop-night-line);
-  /* Hard shadows: a sticker's, by size, in ink; on the page, the page's. */
-  --shadow-pop-xs: 3px 3px 0 var(--pop-ink);
-  --shadow-pop-sm: 4px 4px 0 var(--pop-ink);
-  --shadow-pop-md: 5px 5px 0 var(--pop-ink);
-  --shadow-pop-lg: 8px 8px 0 var(--pop-ink);
-  --shadow-pop-xl: 12px 12px 0 var(--pop-ink);
-  --shadow-pop-page: 5px 5px 0 var(--pop-shadow);
+  /*
+   * Hard shadows by size, in the lines' colour; `up` is a button's under
+   * the mouse. `pop-cast-…` (below) recolours one: `shadow-pop-xl
+   * pop-cast-tang` (`shadow-pop-tang` would be dropped by `cn()` as a
+   * second shadow).
+   */
+  --shadow-pop-xs: 3px 3px 0 var(--pop-shadow);
+  --shadow-pop-sm: 4px 4px 0 var(--pop-shadow);
+  --shadow-pop-md: 5px 5px 0 var(--pop-shadow);
+  --shadow-pop-up: 7px 7px 0 var(--pop-shadow);
+  --shadow-pop-lg: 8px 8px 0 var(--pop-shadow);
+  --shadow-pop-xl: 12px 12px 0 var(--pop-shadow);
+  --shadow-pop-2xl: 14px 14px 0 var(--pop-shadow);
+  /* Corners: a chip, a tile, a card, a picture, a big sticker. */
+  --radius-pop-xs: 10px;
+  --radius-pop-sm: 14px;
+  --radius-pop-md: 18px;
+  --radius-pop-lg: 22px;
+  --radius-pop-xl: 28px;
+  /* Display lines set tight, and the footer's wordmark tighter. */
+  --leading-pop-tight: 0.86;
+  --leading-pop-flat: 0.8;
+}
+
+/* A pop shadow in a colour of the look: `shadow-pop-xl pop-cast-tang`. */
+@utility pop-cast-tang {
+  --tw-shadow-color: var(--pop-tang);
+}
+@utility pop-cast-violet {
+  --tw-shadow-color: var(--pop-violet);
+}
+@utility pop-cast-mint {
+  --tw-shadow-color: var(--pop-mint);
+}
+@utility pop-cast-sky {
+  --tw-shadow-color: var(--pop-sky);
+}
+@utility pop-cast-accent {
+  --tw-shadow-color: var(--pop-accent);
 }
 
 /* The editor's dot grid, 22 px apart as in the design. */

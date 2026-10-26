@@ -8,12 +8,12 @@ import { holdPictures, storyPicture } from './pictures';
 
 /*
  * The home page as the web ships it: the desktop app's page (the design
- * canvas, 930: an album cover building itself layer by layer, the crowd
- * cleared, a brand sheet step by step, a set of photos matched, questions,
+ * canvas, 930: an album cover building itself layer by layer, a serum
+ * bottle made into its ad, a brand sheet step by step, a set of photos matched, questions,
  * every sample on a wall and the download to come), with no studio.
  */
 
-const CROWD = 'Clear the crowd. Keep the tower.';
+const AD = 'Light the room. Keep the bottle.';
 const MANY = 'One look across every shot.';
 
 test('the home page says what the app does, and that the download is coming', async ({
@@ -38,7 +38,7 @@ test('the home page says what the app does, and that the download is coming', as
     page.getByRole('link', { name: 'Download for Mac' }),
   ).toHaveCount(0);
   for (const name of [
-    CROWD,
+    AD,
     'Posters, logos and charts. Vector to the last point.',
     MANY,
     'Before you download',
@@ -63,8 +63,9 @@ test('the bar leads to the samples and to the home’s sections', async ({
   await expect(
     page.getByRole('heading', { name: 'Before you download' }),
   ).toBeInViewport();
-  await bar.getByRole('link', { name: 'How it works' }).click();
-  await expect(page.getByRole('heading', { name: CROWD })).toBeInViewport();
+  await bar.getByRole('link', { name: 'What it does' }).click();
+  await expect(page).toHaveURL(/\/#what$/);
+  await expect(page.getByRole('heading', { name: AD })).toBeInViewport();
   await bar.getByRole('link', { name: 'Samples' }).click();
   await expect(page).toHaveURL(/\/samples$/);
   await expect(
@@ -208,9 +209,9 @@ test('the page ends on a wall of every sample, each leading to its replay', asyn
   await wall.scrollIntoViewIfNeeded();
   // Each sample once for the reader; the drift's second run is for the eye.
   const links = wall.getByRole('link', { name: /^(?!See the samples)/ });
-  await expect(links).toHaveCount(23);
+  await expect(links).toHaveCount(22);
   await expect(
-    wall.getByText('23 samples · every step recorded'),
+    wall.getByText('22 samples · every step recorded'),
   ).toBeVisible();
   await expect(
     wall.getByRole('link', { name: 'A 3D esports logo', exact: true }),
@@ -251,12 +252,54 @@ test('the page ends on a wall of every sample, each leading to its replay', asyn
   ).toBeVisible();
 });
 
+test('the bar fits from the narrowest tablet up, in both languages', async ({
+  page,
+}) => {
+  for (const path of ['/', '/ko', '/samples'])
+    for (const width of [640, 700, 767, 768, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      const bar = page.getByRole('banner');
+      const room = await bar.boundingBox();
+      if (!room) throw new Error('no bar');
+      for (const item of await bar
+        .locator('a, button')
+        .filter({ visible: true })
+        .all()) {
+        const box = await item.boundingBox();
+        if (!box) throw new Error('no item');
+        expect(box.x + box.width, `${path} at ${width}`).toBeLessThanOrEqual(
+          room.x + room.width,
+        );
+      }
+    }
+});
+
+test('the cover’s layers fit their tiles at every computer width', async ({
+  page,
+}) => {
+  for (const path of ['/', '/ko'])
+    for (const width of [1024, 1100, 1279, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      const spill = await page
+        .getByRole('group', { name: path === '/' ? 'The layers' : '레이어' })
+        .getByRole('button')
+        .evaluateAll((tiles) =>
+          tiles
+            .filter((tile) => tile.scrollWidth > tile.clientWidth)
+            .map((tile) => tile.textContent),
+        );
+      expect(spill, `${path} at ${width}`).toEqual([]);
+    }
+});
+
 test('a sample’s before and after sweeps once when it comes into view, then rests', async ({
   page,
 }) => {
   await page.goto('/');
   const split = page
-    .getByRole('region', { name: CROWD })
+    .getByRole('region', { name: AD })
     .getByRole('slider', { name: 'Before and after' });
   await expect(split).toHaveValue('52');
   // Where the handle goes, every frame for a while after it comes into view.
@@ -286,7 +329,7 @@ test('a sample’s before and after moves by the keys', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const split = page
-    .getByRole('region', { name: CROWD })
+    .getByRole('region', { name: AD })
     .getByRole('slider', { name: 'Before and after' });
   await split.scrollIntoViewIfNeeded();
   await expect(split).toHaveValue('52');
@@ -318,11 +361,11 @@ test('each sample compares whole pictures, in their own shape', async ({
   page,
 }) => {
   await page.goto('/');
-  // Photos: the people cleared off the path, the tower whole.
-  const photos = page.getByRole('region', { name: CROWD });
+  // Photo: the plain bottle, then its ad.
+  const photo = page.getByRole('region', { name: AD });
   await expect(
-    photos.getByRole('img', { name: /, before$/ }).first(),
-  ).toHaveAttribute('src', /eiffel-crowd\/01\.webp/);
+    photo.getByRole('img', { name: /, before$/ }).first(),
+  ).toHaveAttribute('src', /product-ad\/before\.webp/);
   // Many photos: every shot, first on the table and then all matched.
   const many = page.getByRole('region', { name: MANY });
   await expect(many.getByRole('img', { name: /, before$/ })).toHaveAttribute(
@@ -334,7 +377,8 @@ test('each sample compares whole pictures, in their own shape', async ({
     /shop-listing\/09\.webp/,
   );
   for (const [chapter, ratio] of [
-    [photos, 2160 / 1440],
+    // Its own pair of one photo fills the frame the page gives it.
+    [photo, 16 / 10],
     [many, 2160 / 720],
   ] as const) {
     const frame = await chapter

@@ -10,10 +10,10 @@ const ROWS = 3;
 
 /** The cards' coloured shadows and slight tilts, one after another. */
 const SHADOWS = [
-  'shadow-[8px_8px_0_var(--pop-violet)]',
-  'shadow-[8px_8px_0_var(--pop-sky)]',
-  'shadow-[8px_8px_0_var(--pop-mint)]',
-  'shadow-[8px_8px_0_var(--pop-tang)]',
+  'shadow-pop-lg pop-cast-violet',
+  'shadow-pop-lg pop-cast-sky',
+  'shadow-pop-lg pop-cast-mint',
+  'shadow-pop-lg pop-cast-tang',
 ];
 const TILT = [-2, 1.5, -1, 2, 1.5, -2, 1, -1.5];
 
@@ -61,7 +61,10 @@ export function SampleWall({
   return (
     <div className="site-wall relative isolate overflow-hidden bg-pop-night text-pop-night-text">
       <style>{WALL_CSS}</style>
-      <div className="absolute -inset-x-[40%] -inset-y-32 -z-10 grid -rotate-7 content-center gap-6 lg:-inset-x-[20%] lg:gap-[30px]">
+      <div
+        data-bleed
+        className="absolute -inset-x-2/5 -inset-y-32 -z-10 grid -rotate-7 content-center gap-6 lg:-inset-x-1/5 lg:gap-7.5"
+      >
         {Array.from({ length: ROWS }, (_, row) => (
           <ul
             // biome-ignore lint/suspicious/noArrayIndexKey: the rows are fixed
@@ -86,7 +89,7 @@ export function SampleWall({
                     tabIndex={row > 0 || copy > 0 ? -1 : undefined}
                     aria-label={t(sample.title)}
                     className={cn(
-                      'relative block aspect-[4/5] w-[150px] overflow-hidden rounded-[18px] border-3 border-pop-night-text outline-none focus-visible:ring-3 focus-visible:ring-pop-lemon sm:w-[180px] lg:w-[210px]',
+                      'relative block aspect-[4/5] w-37.5 overflow-hidden rounded-pop-md border-3 border-pop-night-text outline-none focus-visible:ring-3 focus-visible:ring-pop-lemon sm:w-45 lg:w-52.5',
                       SHADOWS[(at + row) % SHADOWS.length],
                     )}
                   >
@@ -104,7 +107,7 @@ export function SampleWall({
           </ul>
         ))}
       </div>
-      <div className="pointer-events-none mx-auto grid max-w-[1240px] place-items-center px-4 py-[72px] *:pointer-events-auto sm:px-8 sm:py-24 lg:py-[110px]">
+      <div className="pointer-events-none mx-auto grid max-w-310 place-items-center px-4 py-18 *:pointer-events-auto sm:px-8 sm:py-24 lg:py-27.5">
         {children}
       </div>
     </div>

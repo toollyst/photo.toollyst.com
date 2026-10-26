@@ -23,8 +23,9 @@ const two = (n: number) => String(n).padStart(2, '0');
  * is in and on screen, the picture walks through the layers until a layer
  * is tapped, and stops while it is out of sight. With less motion it waits
  * for a tap. Its two parts are the parent grid's own items (`figure`,
- * `layers` place them): the list is a sideways lane on a phone, a strip of
- * pictures on a tablet and a list on a computer.
+ * `layers` place them): the list is a sideways lane on a phone, pictures
+ * on a tablet and a narrow computer window (a strip, then two across), and
+ * a list from a wide window up, where the layers' names fit on one line.
  */
 export function LayerPicker({
   sample,
@@ -88,11 +89,11 @@ export function LayerPicker({
         <YouSaid
           you={t('You')}
           words={t(asked)}
-          className="relative z-10 max-w-[82%] -rotate-3 justify-self-end bg-pop-card text-pop-text max-sm:-mb-7 sm:max-w-[340px] sm:-rotate-2 sm:justify-self-start"
+          className="relative z-10 max-w-41/50 -rotate-3 justify-self-end bg-pop-card text-pop-text max-sm:-mb-7 sm:max-w-85 sm:-rotate-2 sm:justify-self-start"
         />
         <div
           data-stack
-          className="relative aspect-square overflow-hidden rounded-[22px] border-4 border-pop-ink bg-pop-white shadow-[10px_10px_0_var(--pop-ink)] rotate-2 sm:shadow-pop-xl lg:rotate-3"
+          className="relative aspect-square overflow-hidden rounded-pop-lg border-4 border-pop-line bg-pop-white shadow-pop-lg rotate-2 sm:shadow-pop-xl lg:rotate-3"
         >
           {picks.map((index, place) =>
             stack.asks(place) ? (
@@ -119,7 +120,7 @@ export function LayerPicker({
               />
             ) : null,
           )}
-          <span className="absolute bottom-3 left-3 inline-flex h-7 items-center rounded-full border-2 border-pop-ink bg-pop-lemon px-2.5 font-mono text-[11px] tracking-[0.06em] whitespace-nowrap text-pop-ink uppercase">
+          <span className="absolute bottom-3 left-3 inline-flex h-7 items-center rounded-full border-2 border-pop-line bg-pop-lemon px-2.5 font-mono text-(length:--pop-type-2xs) tracking-wider whitespace-nowrap text-pop-ink uppercase">
             {t('Layer {n} / {count}', {
               n: two(shown + 1),
               count: picks.length,
@@ -138,10 +139,10 @@ export function LayerPicker({
                   place === shown ? 'visible' : 'invisible',
                 )}
               >
-                <span className="font-mono text-xs tracking-[0.06em] text-pop-accent uppercase max-sm:text-[11px]">
+                <span className="font-mono text-xs tracking-wider text-pop-on-field-accent uppercase max-sm:text-(length:--pop-type-2xs)">
                   AI · {each.tool}
                 </span>
-                <span className="text-[15px] text-pop-on-field-soft text-pretty [overflow-wrap:anywhere] sm:max-lg:text-sm">
+                <span className="text-(length:--pop-type-sm) text-pop-on-field-soft text-pretty [overflow-wrap:anywhere] sm:max-xl:text-sm">
                   {t(each.say)}
                 </span>
               </span>
@@ -157,10 +158,10 @@ export function LayerPicker({
           layersClassName,
         )}
       >
-        <span className="font-mono text-xs tracking-[0.06em] whitespace-nowrap text-pop-on-field-soft uppercase max-sm:hidden">
+        <span className="font-mono text-xs tracking-wider whitespace-nowrap text-pop-on-field-soft uppercase max-sm:hidden">
           {t('Layers · tap one')}
         </span>
-        <div className="pop-lane -mx-4 flex gap-2.5 overflow-x-auto px-4 pt-1 pb-3.5 sm:mx-0 sm:grid sm:grid-cols-8 sm:gap-3 sm:overflow-visible sm:p-0 lg:grid-cols-1 lg:gap-2.5">
+        <div className="pop-lane -mx-4 flex gap-2.5 overflow-x-auto px-4 pt-1 pb-3.5 sm:mx-0 sm:grid sm:grid-cols-8 sm:gap-3 sm:overflow-visible sm:p-0 lg:grid-cols-2 xl:grid-cols-1 xl:gap-2.5">
           {picks.map((index, place) => {
             const on = place === shown;
             const each = sample.steps[index];
@@ -176,15 +177,15 @@ export function LayerPicker({
                   } as CSSProperties
                 }
                 className={cn(
-                  'relative flex flex-none cursor-pointer items-center gap-3 rounded-2xl border-[2.5px] border-pop-ink p-1.5 pr-3.5 text-left text-sm font-semibold whitespace-nowrap outline-none transition-shadow duration-150 focus-visible:ring-3 focus-visible:ring-pop-violet/50 motion-reduce:transition-none',
-                  'sm:block sm:aspect-square sm:overflow-hidden sm:rounded-[14px] sm:p-0',
-                  'lg:flex lg:aspect-auto lg:min-h-[52px] lg:rotate-(--tilt) lg:p-1.5 lg:pr-3.5 lg:text-[15px]',
+                  'relative flex flex-none cursor-pointer items-center gap-3 rounded-2xl border-3 border-pop-line p-1.5 pr-3.5 text-left text-sm font-semibold whitespace-nowrap outline-none transition-shadow duration-150 focus-visible:ring-3 focus-visible:ring-pop-violet/50 motion-reduce:transition-none',
+                  'sm:block sm:aspect-square sm:overflow-hidden sm:rounded-pop-sm sm:p-0',
+                  'xl:flex xl:aspect-auto xl:min-h-13 xl:rotate-(--tilt) xl:p-1.5 xl:pr-3.5 xl:text-(length:--pop-type-sm)',
                   on
-                    ? 'bg-pop-violet text-pop-white shadow-pop-sm sm:max-lg:shadow-[0_0_0_3px_var(--pop-violet),5px_5px_0_3px_var(--pop-ink)]'
+                    ? 'bg-pop-violet text-pop-white shadow-pop-sm sm:max-xl:shadow-pop-lg sm:max-xl:ring-3 sm:max-xl:ring-pop-violet'
                     : 'bg-pop-card text-pop-text hover:shadow-pop-sm',
                 )}
               >
-                <span className="relative size-[34px] flex-none overflow-hidden rounded-[10px] border-2 border-pop-ink bg-pop-white sm:absolute sm:inset-0 sm:size-full sm:rounded-none sm:border-0 lg:relative lg:inset-auto lg:size-[38px] lg:rounded-[10px] lg:border-2">
+                <span className="relative size-8.5 flex-none overflow-hidden rounded-pop-xs border-2 border-pop-line bg-pop-white sm:absolute sm:inset-0 sm:size-full sm:rounded-none sm:border-0 xl:relative xl:inset-auto xl:size-9.5 xl:rounded-pop-xs xl:border-2">
                   {stack.firstIn ? (
                     <Image
                       src={stepImage(sample, index)}
@@ -195,16 +196,16 @@ export function LayerPicker({
                     />
                   ) : null}
                 </span>
-                <span className="flex-1 sm:max-lg:sr-only">
+                <span className="flex-1 sm:max-xl:sr-only">
                   {t(each?.name ?? '')}
                 </span>
                 <span
                   className={cn(
-                    'font-mono text-[11px] tracking-[0.04em] max-sm:hidden',
-                    'sm:max-lg:absolute sm:max-lg:top-1.5 sm:max-lg:left-1.5 sm:max-lg:rounded-full sm:max-lg:border-[1.5px] sm:max-lg:px-1.5',
+                    'font-mono text-(length:--pop-type-2xs) tracking-wider max-sm:hidden',
+                    'sm:max-xl:absolute sm:max-xl:top-1.5 sm:max-xl:left-1.5 sm:max-xl:rounded-full sm:max-xl:border-2 sm:max-xl:px-1.5',
                     on
-                      ? 'sm:max-lg:border-pop-violet sm:max-lg:bg-pop-violet sm:max-lg:text-pop-white'
-                      : 'sm:max-lg:border-pop-ink sm:max-lg:bg-pop-white sm:max-lg:text-pop-ink lg:opacity-75',
+                      ? 'sm:max-xl:border-pop-violet sm:max-xl:bg-pop-violet sm:max-xl:text-pop-white'
+                      : 'sm:max-xl:border-pop-line sm:max-xl:bg-pop-white sm:max-xl:text-pop-ink xl:opacity-75',
                   )}
                 >
                   {two(place + 1)}

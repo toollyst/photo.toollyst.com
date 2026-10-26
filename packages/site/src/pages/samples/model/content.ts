@@ -8,7 +8,7 @@ import { pageMetadata } from '../../../shared/lib/seo';
 export const SAMPLES_PATH = '/samples';
 
 /** The sample shown big at first: the same in the HTML and after. */
-export const FIRST_SAMPLE = 'eiffel-crowd';
+export const FIRST_SAMPLE = 'dusk-house';
 
 export function samplesMetadata(locale: Locale = DEFAULT_LOCALE): PageMetadata {
   const t = translatorFor(locale);

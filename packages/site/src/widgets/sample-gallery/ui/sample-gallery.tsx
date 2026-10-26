@@ -12,7 +12,13 @@ import {
   type SampleKind,
   samplePath,
 } from '../../../entities/sample';
-import { POP_BUTTON, POP_PRIMARY, POP_SECONDARY } from '../../../shared/ui/pop';
+import { usePictureStack } from '../../../shared/lib/picture-stack';
+import {
+  POP_BUTTON,
+  POP_PRIMARY,
+  POP_SECONDARY,
+  withPart,
+} from '../../../shared/ui/pop';
 
 /** The kinds to show, each with its name and its cards' shadow. */
 const KINDS: readonly {
@@ -24,20 +30,20 @@ const KINDS: readonly {
   {
     kind: 'photo',
     name: msg('Photos'),
-    shadow: 'shadow-[7px_7px_0_var(--pop-sky)]',
-    hover: 'group-hover:shadow-[12px_12px_0_var(--pop-sky)]',
+    shadow: 'shadow-pop-up pop-cast-sky',
+    hover: 'group-hover:shadow-pop-xl group-hover:pop-cast-sky',
   },
   {
     kind: 'design',
     name: msg('Design'),
-    shadow: 'shadow-[7px_7px_0_var(--pop-tang)]',
-    hover: 'group-hover:shadow-[12px_12px_0_var(--pop-tang)]',
+    shadow: 'shadow-pop-up pop-cast-tang',
+    hover: 'group-hover:shadow-pop-xl group-hover:pop-cast-tang',
   },
   {
     kind: 'photos',
     name: msg('Many photos'),
-    shadow: 'shadow-[7px_7px_0_var(--pop-mint)]',
-    hover: 'group-hover:shadow-[12px_12px_0_var(--pop-mint)]',
+    shadow: 'shadow-pop-up pop-cast-mint',
+    hover: 'group-hover:shadow-pop-xl group-hover:pop-cast-mint',
   },
 ];
 const kindOf = (kind: SampleKind) =>
@@ -46,42 +52,19 @@ const kindOf = (kind: SampleKind) =>
 /** The cards' slight tilts, one after another. */
 const TILT = [-2, 1.5, -1, 2, -1.5, 1];
 
-/** The cards' columns for each width: two on a phone, three on a tablet, four on a computer. */
-const LAYOUTS = [
-  { count: 2, className: 'gap-x-3.5 sm:hidden' },
-  { count: 3, className: 'gap-x-[26px] max-sm:hidden lg:hidden' },
-  { count: 4, className: 'gap-x-8 max-lg:hidden' },
-] as const;
-
-type Placed = { sample: Sample; at: number };
-
-/**
- * The samples in columns of about the same height, each to the shortest so
- * far (a picture's height for its width is known, and its title adds about a
- * quarter), so no column ends far above the others.
- */
-function columnsOf(samples: readonly Sample[], count: number): Placed[][] {
-  const columns: Placed[][] = Array.from({ length: count }, () => []);
-  const heights = new Array<number>(count).fill(0);
-  samples.forEach((sample, at) => {
-    const shortest = heights.indexOf(Math.min(...heights));
-    columns[shortest].push({ sample, at });
-    heights[shortest] += sample.height / sample.width + 0.25;
-  });
-  return columns;
-}
-
 const FILTER =
-  'inline-flex h-11 flex-none cursor-pointer items-center gap-2 rounded-full border-[2.5px] border-pop-ink px-4 text-[15px] font-semibold whitespace-nowrap outline-none transition-shadow duration-150 focus-visible:ring-3 focus-visible:ring-pop-violet/50 motion-reduce:transition-none max-sm:h-[42px] max-sm:px-3.5 max-sm:text-sm';
+  'inline-flex h-11 flex-none cursor-pointer items-center gap-2 rounded-full border-3 border-pop-line px-4 text-(length:--pop-type-sm) font-semibold whitespace-nowrap outline-none transition-shadow duration-150 focus-visible:ring-3 focus-visible:ring-pop-violet/50 motion-reduce:transition-none max-sm:h-10.5 max-sm:px-3.5 max-sm:text-sm';
 
 /**
  * Every sample to pick from (the design canvas, 940): one shown big to
  * replay (another at random with Surprise me, only when asked, so the page
  * is the same as its HTML until then), the kinds to show, and the cards,
  * each tilted a little with its kind's colour behind it, a way to its
- * replay. The filters sit in the first screen on a computer and over the
- * cards on a tablet or a phone; Surprise me beside the title on a tablet
- * and beside Replay on a phone.
+ * replay, in two, three or four columns by width (one list, so a reader
+ * meets each card once). The big one stays until the next has been drawn.
+ * The filters sit in the first screen on a computer and over the cards on a
+ * tablet or a phone; Surprise me beside the title on a tablet and beside
+ * Replay on a phone.
  */
 export function SampleGallery({
   samples,
@@ -95,13 +78,19 @@ export function SampleGallery({
 }) {
   const t = useT();
   const [kind, setKind] = useState<SampleKind | 'all'>('all');
-  const [featured, setFeatured] = useState(() =>
+  const [start] = useState(() =>
     Math.max(
       0,
       samples.findIndex((sample) => sample.id === first),
     ),
   );
-  const big = samples[featured] ?? samples[0];
+  const [featured, setFeatured] = useState(start);
+  // Every big picture asked for stays in the page, so going back to one
+  // never waits for it again.
+  const [asked, setAsked] = useState<readonly number[]>([start]);
+  if (!asked.includes(featured)) setAsked([...asked, featured]);
+  const stack = usePictureStack({ first: start, want: featured, along: -1 });
+  const big = samples[stack.shown] ?? samples[0];
   const shown =
     kind === 'all' ? samples : samples.filter((each) => each.kind === kind);
   const surprise = () =>
@@ -139,7 +128,9 @@ export function SampleGallery({
             )}
           >
             {t(each.name)}
-            <span className="font-mono text-[11px] opacity-75">{count}</span>
+            <span className="font-mono text-(length:--pop-type-2xs) opacity-75">
+              {count}
+            </span>
           </button>
         );
       })}
@@ -152,7 +143,7 @@ export function SampleGallery({
       className={cn(
         POP_BUTTON,
         POP_SECONDARY,
-        'h-[52px] px-[22px] text-base',
+        'h-13 px-5.5 text-base',
         className,
       )}
     >
@@ -161,12 +152,12 @@ export function SampleGallery({
     </button>
   );
 
-  const card = ({ sample, at }: Placed) => {
+  const card = (sample: Sample, at: number) => {
     const look = kindOf(sample.kind);
     return (
       <li
         key={sample.id}
-        className="list-none"
+        className="mb-11 list-none break-inside-avoid max-lg:mb-9 max-sm:mb-6.5"
         style={{ rotate: `${TILT[at % TILT.length]}deg` }}
       >
         <Link
@@ -175,11 +166,11 @@ export function SampleGallery({
             title: t(sample.title),
             count: sample.steps.length,
           })}
-          className="group block rounded-[20px] outline-none focus-visible:ring-3 focus-visible:ring-pop-violet/50"
+          className="group block rounded-pop-lg outline-none focus-visible:ring-3 focus-visible:ring-pop-violet/50"
         >
           <span
             className={cn(
-              'relative block overflow-hidden rounded-[20px] border-3 border-pop-ink bg-pop-white transition-shadow duration-200 motion-reduce:transition-none max-sm:rounded-2xl',
+              'relative block overflow-hidden rounded-pop-lg border-3 border-pop-line bg-pop-white transition-shadow duration-200 motion-reduce:transition-none max-sm:rounded-2xl',
               look.shadow,
               look.hover,
             )}
@@ -196,18 +187,18 @@ export function SampleGallery({
             />
             <span
               aria-hidden
-              className="absolute top-3 left-3 inline-flex h-7 items-center rounded-full border-2 border-pop-ink bg-pop-white px-2.5 font-mono text-[11px] tracking-[0.06em] whitespace-nowrap text-pop-ink uppercase max-sm:top-2 max-sm:left-2 max-sm:h-6 max-sm:px-2 max-sm:text-[10px]"
+              className="absolute top-3 left-3 inline-flex h-7 items-center rounded-full border-2 border-pop-line bg-pop-white px-2.5 font-mono text-(length:--pop-type-2xs) tracking-wider whitespace-nowrap text-pop-ink uppercase max-sm:top-2 max-sm:left-2 max-sm:h-6 max-sm:px-2 max-sm:text-(length:--pop-type-3xs)"
             >
               {t('{count} steps', { count: sample.steps.length })}
             </span>
             <span
               aria-hidden
-              className="absolute right-3 bottom-3 grid size-[52px] place-items-center rounded-full border-3 border-pop-ink bg-pop-lemon text-pop-ink opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none max-sm:hidden"
+              className="absolute right-3 bottom-3 grid size-13 place-items-center rounded-full border-3 border-pop-line bg-pop-lemon text-pop-ink opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none max-sm:hidden"
             >
-              <PlayIcon className="size-[18px] fill-current" />
+              <PlayIcon className="size-4.5 fill-current" />
             </span>
           </span>
-          <span className="pop-display block px-1 pt-3.5 text-[24px] leading-[1.05] tracking-[-0.02em] [overflow-wrap:anywhere] max-lg:text-xl max-sm:px-0.5 max-sm:pt-2.5 max-sm:text-base">
+          <span className="pop-display block px-1 pt-3.5 text-(length:--pop-type-xl) leading-none tracking-tight [overflow-wrap:anywhere] max-lg:text-xl max-sm:px-0.5 max-sm:pt-2.5 max-sm:text-base">
             {t(sample.title)}
           </span>
         </Link>
@@ -219,28 +210,28 @@ export function SampleGallery({
     <>
       <section
         aria-labelledby="samples-title"
-        className="relative overflow-hidden border-b-3 border-pop-ink bg-pop-field-lemon text-pop-on-field"
+        className="relative overflow-hidden border-b-3 border-pop-line bg-pop-field-lemon text-pop-on-field"
       >
         <div
           aria-hidden
-          className="pop-dots absolute -bottom-[220px] -left-40 size-[560px] rounded-full opacity-14 max-sm:top-[120px] max-sm:-right-[180px] max-sm:left-auto max-sm:size-[420px]"
+          className="pop-dots absolute -bottom-55 -left-40 size-140 rounded-full opacity-14 max-sm:top-30 max-sm:-right-45 max-sm:left-auto max-sm:size-105"
         />
-        <div className="relative mx-auto grid w-full max-w-[1240px] gap-x-16 gap-y-11 px-8 pt-8 pb-[88px] max-lg:pt-6 max-lg:pb-[72px] max-sm:gap-y-5 max-sm:px-4 max-sm:pt-4.5 max-sm:pb-11 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
-          <div className="grid content-start justify-items-start gap-[26px] max-sm:gap-5 sm:max-lg:flex sm:max-lg:items-end sm:max-lg:justify-between sm:max-lg:gap-6">
-            <div className="grid justify-items-start gap-[26px] max-lg:gap-[22px] max-sm:gap-5">
-              <span className="inline-flex h-[34px] -rotate-2 items-center rounded-full border-2 border-pop-ink bg-pop-white px-3.5 font-mono text-[13px] tracking-[0.06em] whitespace-nowrap text-pop-ink uppercase shadow-pop-xs max-lg:h-8 max-lg:text-xs max-sm:h-[30px] max-sm:px-3 max-sm:text-[11px]">
+        <div className="relative mx-auto grid w-full max-w-310 gap-x-16 gap-y-11 px-8 pt-8 pb-22 max-lg:pt-6 max-lg:pb-18 max-sm:gap-y-5 max-sm:px-4 max-sm:pt-4.5 max-sm:pb-11 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
+          <div className="grid content-start justify-items-start gap-6.5 max-sm:gap-5 sm:max-lg:flex sm:max-lg:items-end sm:max-lg:justify-between sm:max-lg:gap-6">
+            <div className="grid justify-items-start gap-6.5 max-lg:gap-5.5 max-sm:gap-5">
+              <span className="inline-flex h-8.5 -rotate-2 items-center rounded-full border-2 border-pop-line bg-pop-white px-3.5 font-mono text-(length:--pop-type-xs) tracking-wider whitespace-nowrap text-pop-ink uppercase shadow-pop-xs max-lg:h-8 max-lg:text-xs max-sm:h-7.5 max-sm:px-3 max-sm:text-(length:--pop-type-2xs)">
                 {t('Every step recorded')}
               </span>
               <h1
                 id="samples-title"
-                className="pop-display relative m-0 pr-[0.62em] text-[clamp(62px,10vw,140px)] max-lg:text-[112px] max-sm:text-[80px]"
+                className="pop-display relative m-0 pr-[0.62em] text-(length:--pop-type-giant) max-lg:text-(length:--pop-type-10xl) max-sm:text-(length:--pop-type-8xl)"
               >
                 {t('Samples')}
-                <span className="absolute top-[-0.28em] right-0 inline-grid size-[1.45em] -rotate-12 place-items-center rounded-full border-3 border-pop-ink bg-pop-violet text-[0.4em] tracking-[-0.04em] text-pop-white shadow-pop-sm">
+                <span className="absolute top-[-0.28em] right-0 inline-grid size-[1.45em] -rotate-12 place-items-center rounded-full border-3 border-pop-line bg-pop-violet text-[0.4em] tracking-tighter text-pop-white shadow-pop-sm">
                   {samples.length}
                 </span>
               </h1>
-              <p className="m-0 text-[19px] text-pop-on-field-soft max-lg:text-lg max-sm:-mt-1 max-sm:text-[17px]">
+              <p className="m-0 text-(length:--pop-type-lg) text-pop-on-field-soft max-lg:text-lg max-sm:-mt-1 max-sm:text-(length:--pop-type-md)">
                 {t('Made in the app by an AI. Pick one to replay it.')}
               </p>
               {filters('max-lg:hidden')}
@@ -249,37 +240,45 @@ export function SampleGallery({
             {surpriseButton('rotate-3 max-sm:hidden lg:hidden')}
           </div>
 
-          <figure className="relative m-0 min-w-0 max-sm:mt-[18px] max-sm:grid max-sm:gap-[18px]">
-            <div className="relative aspect-[5/4] rotate-[2.5deg] overflow-hidden rounded-3xl border-4 border-pop-ink bg-pop-white shadow-pop-xl max-lg:aspect-video max-lg:-rotate-[1.2deg] max-sm:aspect-[4/5] max-sm:rotate-[1.5deg] max-sm:shadow-[10px_10px_0_var(--pop-ink)]">
-              {big ? (
-                <Image
-                  key={big.id}
-                  src={finalImage(big)}
-                  alt={t(big.title)}
-                  fill
-                  unoptimized
-                  loading="eager"
-                  fetchPriority="high"
-                  className="object-cover"
-                />
-              ) : null}
+          <figure className="relative m-0 min-w-0 max-sm:mt-4.5 max-sm:grid max-sm:gap-4.5">
+            <div className="relative aspect-[5/4] rotate-[2.5deg] overflow-hidden rounded-3xl border-4 border-pop-line bg-pop-white shadow-pop-xl max-lg:aspect-video max-lg:-rotate-[1.2deg] max-sm:aspect-[4/5] max-sm:rotate-[1.5deg] max-sm:shadow-pop-lg">
+              {asked.map((at) => {
+                const each = samples[at];
+                return each ? (
+                  <Image
+                    key={each.id}
+                    src={finalImage(each)}
+                    alt={at === stack.shown ? t(each.title) : ''}
+                    fill
+                    unoptimized
+                    {...stack.picture(at)}
+                    className={cn(
+                      'object-cover',
+                      at === stack.shown ? 'opacity-100' : 'opacity-0',
+                    )}
+                  />
+                ) : null;
+              })}
             </div>
             <span
               aria-hidden
-              className="absolute -top-[22px] -right-4 grid size-[100px] rotate-10 place-items-center content-center rounded-full border-3 border-pop-ink bg-pop-violet text-pop-white shadow-pop-sm max-sm:-top-[26px] max-sm:-right-2 max-sm:size-20"
+              className="absolute -top-5.5 -right-4 grid size-25 rotate-10 place-items-center content-center rounded-full border-3 border-pop-line bg-pop-violet text-pop-white shadow-pop-sm max-sm:-top-6.5 max-sm:-right-2 max-sm:size-20"
             >
-              <span className="pop-display text-[38px] leading-[0.9] max-sm:text-[32px]">
-                {big?.steps.length}
-              </span>
-              <span className="font-mono text-[10px] tracking-[0.06em] uppercase max-sm:text-[9px]">
-                {t('steps')}
+              <span className="grid justify-items-center font-mono text-(length:--pop-type-3xs) tracking-wider uppercase">
+                {withPart(
+                  t('{count} steps'),
+                  'count',
+                  <span className="pop-display text-(length:--pop-type-4xl) max-sm:text-(length:--pop-type-3xl)">
+                    {big?.steps.length}
+                  </span>,
+                )}
               </span>
             </span>
-            <figcaption className="absolute -bottom-[22px] -left-3.5 max-w-[76%] -rotate-3 rounded-[18px] border-3 border-pop-ink bg-pop-white px-[18px] py-3 text-pop-ink shadow-pop-md max-lg:-bottom-[26px] max-lg:-left-2.5 max-lg:max-w-[66%] max-sm:relative max-sm:inset-auto max-sm:z-10 max-sm:-mt-[54px] max-sm:mr-3 max-sm:-ml-1 max-sm:max-w-none max-sm:-rotate-2">
-              <span className="block font-mono text-[11px] tracking-[0.06em] text-pop-soft uppercase">
+            <figcaption className="absolute -bottom-5.5 -left-3.5 max-w-19/25 -rotate-3 rounded-pop-md border-3 border-pop-line bg-pop-white px-4.5 py-3 text-pop-ink shadow-pop-md max-lg:-bottom-6.5 max-lg:-left-2.5 max-lg:max-w-33/50 max-sm:relative max-sm:inset-auto max-sm:z-10 max-sm:-mt-13.5 max-sm:mr-3 max-sm:-ml-1 max-sm:max-w-none max-sm:-rotate-2">
+              <span className="block font-mono text-(length:--pop-type-2xs) tracking-wider text-pop-soft uppercase">
                 {big ? t(kindOf(big.kind).name) : null}
               </span>
-              <span className="pop-display text-[28px] leading-none tracking-[-0.02em] [overflow-wrap:anywhere] max-lg:text-[30px] max-sm:text-[26px]">
+              <span className="pop-display text-(length:--pop-type-2xl) leading-none tracking-tight [overflow-wrap:anywhere]">
                 {big ? t(big.title) : null}
               </span>
             </figcaption>
@@ -288,7 +287,7 @@ export function SampleGallery({
               className={cn(
                 POP_BUTTON,
                 POP_PRIMARY,
-                'absolute right-[18px] -bottom-6 h-[52px] px-[22px] text-base max-lg:right-4 max-lg:-bottom-[26px] max-sm:hidden',
+                'absolute right-4.5 -bottom-6 h-13 px-5.5 text-base max-lg:right-4 max-lg:-bottom-6.5 max-sm:hidden',
               )}
             >
               <PlayIcon aria-hidden className="size-4 fill-current" />
@@ -300,13 +299,13 @@ export function SampleGallery({
                 className={cn(
                   POP_BUTTON,
                   POP_PRIMARY,
-                  'h-[52px] px-4 text-[15px]',
+                  'h-13 px-4 text-(length:--pop-type-sm)',
                 )}
               >
                 <PlayIcon aria-hidden className="size-4 fill-current" />
                 {t('Replay')}
               </Link>
-              {surpriseButton('h-[52px] px-4 text-[15px]')}
+              {surpriseButton('h-13 px-4 text-(length:--pop-type-sm)')}
             </div>
           </figure>
         </div>
@@ -315,15 +314,18 @@ export function SampleGallery({
       {/* Every title on a tape. */}
       <div
         aria-hidden
-        className="relative h-[120px] overflow-x-clip max-lg:h-[112px] max-sm:h-[92px]"
+        className="relative h-30 overflow-x-clip max-lg:h-28 max-sm:h-23"
       >
-        <div className="absolute -inset-x-10 top-[30px] -rotate-[1.6deg] overflow-hidden border-y-3 border-pop-ink bg-pop-mint text-pop-ink max-sm:top-[26px] max-sm:-rotate-2">
+        <div
+          data-bleed
+          className="absolute -inset-x-10 top-7.5 -rotate-[1.6deg] overflow-hidden border-y-3 border-pop-line bg-pop-mint text-pop-ink max-sm:top-6.5 max-sm:-rotate-2"
+        >
           <div className="pop-tape" style={{ '--run': '60s' } as CSSProperties}>
             {[...samples, ...samples].map((sample, at) => (
               <span
                 // biome-ignore lint/suspicious/noArrayIndexKey: the titles repeat
                 key={at}
-                className="pop-display flex items-center gap-[22px] px-[11px] py-3 text-[26px] whitespace-nowrap max-lg:text-[28px] max-sm:gap-[18px] max-sm:px-[9px] max-sm:py-2.5 max-sm:text-[22px]"
+                className="pop-display flex items-center gap-5.5 px-2.75 py-3 text-(length:--pop-type-2xl) whitespace-nowrap max-lg:text-(length:--pop-type-2xl) max-sm:gap-4.5 max-sm:px-2.25 max-sm:py-2.5 max-sm:text-(length:--pop-type-xl)"
               >
                 {t(sample.title)}
                 <svg
@@ -341,30 +343,14 @@ export function SampleGallery({
 
       <section
         aria-label={t('{count} samples', { count: shown.length })}
-        className="mx-auto w-full max-w-[1240px] px-8 pt-14 pb-[72px] max-lg:pt-8 max-lg:pb-16 max-sm:px-4 max-sm:pt-6 max-sm:pb-12"
+        className="mx-auto w-full max-w-310 px-8 pt-14 pb-18 max-lg:pt-8 max-lg:pb-16 max-sm:px-4 max-sm:pt-6 max-sm:pb-12"
       >
         {filters(
-          'mb-9 lg:hidden pop-lane max-sm:-mx-4 max-sm:mb-[18px] max-sm:flex-nowrap max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-4 max-sm:pt-1 max-sm:pb-3',
+          'mb-9 lg:hidden pop-lane max-sm:-mx-4 max-sm:mb-4.5 max-sm:flex-nowrap max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-4 max-sm:pt-1 max-sm:pb-3',
         )}
-        {LAYOUTS.map((layout) => (
-          <div
-            key={layout.count}
-            className={cn('grid items-start', layout.className)}
-            style={{
-              gridTemplateColumns: `repeat(${layout.count}, minmax(0, 1fr))`,
-            }}
-          >
-            {columnsOf(shown, layout.count).map((column, place) => (
-              <ul
-                // biome-ignore lint/suspicious/noArrayIndexKey: a column is its place
-                key={place}
-                className="m-0 grid gap-11 p-0 max-lg:gap-9 max-sm:gap-[26px]"
-              >
-                {column.map(card)}
-              </ul>
-            ))}
-          </div>
-        ))}
+        <ul className="m-0 columns-4 gap-x-8 p-0 max-lg:columns-3 max-lg:gap-x-6.5 max-sm:columns-2 max-sm:gap-x-3.5">
+          {shown.map(card)}
+        </ul>
       </section>
     </>
   );

@@ -22,7 +22,8 @@ export function Download({
   className?: string;
 }) {
   const { mac, windows } = siteConfig.desktopDownload;
-  const big = size === 'lg' && 'h-11 rounded-full px-5 text-[15px]';
+  const big =
+    size === 'lg' && 'h-11 rounded-full px-5 text-(length:--pop-type-sm)';
   const releases = [
     [mac, t('Download for Mac')],
     [windows, t('Download for Windows')],

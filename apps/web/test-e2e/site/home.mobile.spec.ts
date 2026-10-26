@@ -85,16 +85,17 @@ test('on a phone, the photos to match are a hand of cards with a switch', async 
   await expectNoHorizontalOverflow(page);
 });
 
-test('on a phone, the cleared crowd stands upright, edge to edge of the page’s room', async ({
+test('on a phone, the ad lies wide, edge to edge of the page’s room', async ({
   page,
 }) => {
   await page.goto('/');
   const frame = await box(
     page
-      .getByRole('region', { name: 'Clear the crowd. Keep the tower.' })
+      .getByRole('region', { name: 'Light the room. Keep the bottle.' })
       .getByRole('slider', { name: 'Before and after' })
       .locator('..'),
   );
-  expect(frame.height).toBeGreaterThan(frame.width);
+  // Not cut to stand upright: the headline beside the bottle stays in.
+  expect(frame.width / frame.height).toBeCloseTo(4 / 3, 1);
   expect(frame.width).toBeGreaterThan((page.viewportSize()?.width ?? 0) - 40);
 });

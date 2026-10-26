@@ -15,7 +15,7 @@ const SWEEP_MS = 2400;
 
 /** A side's name, a pill at the bottom. */
 const TAG =
-  'pointer-events-none absolute bottom-3.5 inline-flex h-8 items-center rounded-full border-2 border-pop-ink px-3 font-mono text-[11px] tracking-[0.06em] whitespace-nowrap uppercase';
+  'pointer-events-none absolute bottom-3.5 inline-flex h-8 items-center rounded-full border-2 border-pop-line px-3 font-mono text-(length:--pop-type-2xs) tracking-wider whitespace-nowrap uppercase';
 
 /** Ease in and out, 0–1. */
 const ease = (x: number) => (1 - Math.cos(Math.PI * x)) / 2;
@@ -124,7 +124,7 @@ export function BeforeAfter({
         className="pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 bg-pop-ink"
         style={{ left: `${split}%` }}
       >
-        <span className="absolute top-1/2 left-1/2 grid size-14 -translate-1/2 place-items-center rounded-full border-3 border-pop-ink bg-pop-lemon text-pop-ink shadow-pop-sm group-has-[input:focus-visible]/compare:outline-3 group-has-[input:focus-visible]/compare:outline-offset-3 group-has-[input:focus-visible]/compare:outline-pop-violet max-sm:size-12">
+        <span className="absolute top-1/2 left-1/2 grid size-14 -translate-1/2 place-items-center rounded-full border-3 border-pop-line bg-pop-lemon text-pop-ink shadow-pop-sm group-has-[input:focus-visible]/compare:outline-3 group-has-[input:focus-visible]/compare:outline-offset-3 group-has-[input:focus-visible]/compare:outline-pop-violet max-sm:size-12">
           <ChevronsLeftRightIcon aria-hidden className="size-5" />
         </span>
       </span>

@@ -7,14 +7,6 @@ export const site: Messages = {
   Questions: '자주 묻는 질문',
 
   // The home (pages/home): the Mac app
-  'Edit by hand.': '손으로 고치거나,',
-  'Or just say it.': '말로 시키세요.',
-  'Two ways in': '두 가지 방법',
-  'Your hands or your words. The same layers.': '손으로든 말로든, 같은 레이어.',
-  'By hand': '손으로',
-  'Layers, masks, blend modes, retouching, type and shapes, with the keys you know. Every setting is there to open.':
-    '레이어, 마스크, 블렌드 모드, 리터치, 글자, 도형을 익숙한 단축키로 다룹니다. 모든 설정을 열어 볼 수 있습니다.',
-  'Or just say it': '말로 시키기',
   'Suggest changes': '변경 제안',
   Discard: '버리기',
   'Keep all': '모두 남기기',
@@ -28,7 +20,6 @@ export const site: Messages = {
   'Remove the background, select the sky or a person, upscale ×4 and clean up noise, without uploading.':
     '배경 지우기, 하늘·사람 선택, 4배 업스케일, 노이즈 제거를 업로드 없이 합니다.',
   'Opens what you have': '가진 파일 그대로',
-  Opens: '여는 파일',
   'Merge photos': '사진 합치기',
   'HDR, panoramas, focus stacks, and people walked out of a scene.':
     'HDR, 파노라마, 초점 쌓기, 지나가는 사람 지우기.',
@@ -39,12 +30,10 @@ export const site: Messages = {
   'Make changes': '바로 변경',
   'Before you download': '다운로드 전에',
   You: '나',
-  'Watch every step': '모든 단계 보기',
   '{title}, before': '{title}, 전',
   '{title}, after': '{title}, 후',
   'Before and after': '전과 후',
   Sections: '섹션',
-  'The app': '앱',
   'Yes. The app is free and shows no ads.':
     '네. 앱은 무료이고 광고가 없습니다.',
   'Can I edit in my browser?': '브라우저에서 편집할 수 있나요?',
@@ -56,8 +45,6 @@ export const site: Messages = {
   // The Mac app (pages/home)
   'Download for Mac': 'Mac용 다운로드',
   'Mac app': 'Mac 앱',
-  'In the app, choose Start with AI on Home, or open Settings › AI.':
-    '앱의 홈에서 Start with AI를 누르거나 설정 › AI를 여세요.',
   'Is there a Windows version?': 'Windows 버전도 있나요?',
 
   // llms.txt and structured data (shared/lib)
@@ -70,45 +57,26 @@ export const site: Messages = {
 
   // Samples to replay (entities/sample, widgets/sample-replay, pages/sample)
   Samples: '샘플',
-  Watch: '보기',
   '“{request}”': '“{request}”',
   '{steps} steps': '{steps}단계',
   '{steps} steps · 1 check': '{steps}단계 · 확인 1번',
   '{steps} steps · {checks} checks': '{steps}단계 · 확인 {checks}번',
   Replay: '다시 보기',
-  'Replay controls': '다시 보기 조작',
   'Step {n}: {name}': '{n}단계: {name}',
-  'Step {n} of {count}': '{count}단계 중 {n}단계',
-  'The request: {request}': '요청: {request}',
-  Pause: '일시 정지',
-  Play: '재생',
-  'Where you are': '현재 위치',
   'More samples': '다른 샘플',
   'Check again': '다시 확인',
   'The name': '이름',
 
   // The home (pages/home): chapters of samples
-  'Watch the samples': '샘플 보기',
-  'Retouch, relight, remove. Just ask.':
-    '다듬고, 빛을 바꾸고, 지우기. 말만 하세요.',
   Design: '디자인',
   'Posters, logos and charts. Vector to the last point.':
     '포스터, 로고, 차트. 마지막 점까지 벡터로.',
-  'Type on a path, shapes, graphs and Image Trace. Every layer stays open to change, and the SVG comes out clean.':
-    '패스 위 글자, 도형, 그래프, 이미지 추적. 모든 레이어를 언제든 다시 고칠 수 있고, SVG도 깔끔하게 나옵니다.',
   'Many photos': '여러 사진',
   'One look across every shot.': '모든 사진을 하나의 톤으로.',
   'To be continued.': '다음 이야기는 곧.',
-  'How this picture was made': '이 사진을 만든 과정',
-  'Every step is a layer you can open.':
-    '모든 단계는 열어 볼 수 있는 레이어입니다.',
-  'Scroll on, and the photo changes with each layer the AI added. Nothing is painted over: in the app, open any layer and change it by hand.':
-    '스크롤하면 AI가 레이어를 하나씩 더할 때마다 사진이 바뀝니다. 덧칠한 것은 없습니다. 앱에서 어느 레이어든 열어 손으로 고칠 수 있습니다.',
   '{count} samples · every step recorded': '샘플 {count}개 · 모든 단계 기록',
-  'All made in the app.': '모두 앱에서 만들었습니다.',
   'Every picture here was made in the app by an AI, step by step, and each one opens into its layers. Pick one to replay it. The app is almost ready for Mac and Windows.':
     '여기 있는 그림은 모두 AI가 앱에서 단계별로 만들었고, 하나하나 레이어로 열립니다. 하나를 골라 다시 보세요. Mac·Windows 앱이 곧 나옵니다.',
-  'Play the steps': '단계 재생',
   Steps: '단계',
   'Step {n} of {count}: {name}': '{count}단계 중 {n}단계: {name}',
   '{n} / {count}': '{n} / {count}',
@@ -119,13 +87,8 @@ export const site: Messages = {
   'The headline': '헤드라인',
 
   // The home, the samples and the bar: the app for Mac and Windows, any AI
-  'Toollyst Photo for Mac and Windows': 'Mac·Windows용 Toollyst Photo',
-  'A photo editor and design app for Mac and Windows, with layers, masks, retouching, type and vectors. Ask an AI, and it builds the same layers you would, so you can open each one and change it.':
-    '레이어, 마스크, 리터치, 글자, 벡터를 갖춘 Mac·Windows용 사진·디자인 앱입니다. AI에게 말하면 사람이 쓰는 것과 같은 레이어를 만들어 주므로, 하나하나 열어 고칠 수 있습니다.',
   'Free · No ads · Your photos stay on your computer':
     '무료 · 광고 없음 · 사진은 내 컴퓨터에만',
-  'Tell the AI what you want. It adds the layers you would, checks its work, and you keep what it suggests or throw it away.':
-    'AI에게 원하는 것을 말하세요. 사람이 쓰는 레이어를 더하고 스스로 확인하며, 제안한 것은 남기거나 버릴 수 있습니다.',
   'Models on your computer': '내 컴퓨터에서 도는 모델',
   'Not right now. The editor is in the app for Mac and Windows; this site shows what it does.':
     '지금은 안 됩니다. 편집기는 Mac·Windows 앱에 있고, 이 사이트는 앱이 하는 일을 보여 줍니다.',
@@ -134,11 +97,6 @@ export const site: Messages = {
   'Download for Windows': 'Windows용 다운로드',
   'Coming soon': '출시 예정',
   'Coming soon for Mac and Windows': 'Mac·Windows용 출시 예정',
-  'Connect an AI to Toollyst Photo': 'Toollyst Photo에 AI 연결하기',
-  'Install it with one click, or paste the line it gives you into your AI app.':
-    '한 번 눌러 설치하거나, 앱이 알려 주는 한 줄을 AI 앱에 붙여넣으세요.',
-  'Ask the AI, for example: “Make the open photo warmer and add a caption.”':
-    'AI에게 요청하세요. 예: "열려 있는 사진을 더 따뜻하게 만들고 캡션을 넣어 줘."',
   'Is the app free?': '앱은 무료인가요?',
   'What does the AI see when I connect it?':
     'AI를 연결하면 무엇을 보게 되나요?',
@@ -153,7 +111,6 @@ export const site: Messages = {
     '사진은 사용자의 컴퓨터에 남습니다. 연결한 AI가 보겠다고 요청한 사진만 컴퓨터를 벗어납니다.',
   'The website has no editor. The editor is the app for Mac and Windows.':
     '웹사이트에는 편집기가 없습니다. 편집기는 Mac·Windows 앱입니다.',
-  'the app, and how to connect an AI': '앱과 AI 연결 방법',
   'Make one in the app': '앱에서 만들기',
   '{title}, made by AI': 'AI가 만든 {title}',
   'Watch every step the AI took in Toollyst Photo to make it: “{request}”':
@@ -162,26 +119,18 @@ export const site: Messages = {
     'AI가 Toollyst Photo에서 거친 모든 단계와 부른 도구를 작업하는 그대로 기록했습니다. 단계마다 직접 열어 고칠 수 있는 레이어입니다.',
   'every step the AI took for “{request}”':
     '“{request}” 요청에 AI가 거친 모든 단계',
-  'Skin, sky, colour and the people who walked into the shot. The AI uses the models on your computer, checks what it did and fixes what it missed.':
-    '피부, 하늘, 색, 그리고 사진에 끼어든 사람까지. AI가 내 컴퓨터의 모델로 고치고, 한 일을 확인해 놓친 것을 바로잡습니다.',
-  'The app is almost ready for Mac and Windows. Every sample on this page was made in it, step by step. Wait for it.':
-    'Mac·Windows 앱이 거의 준비됐습니다. 이 페이지의 샘플은 모두 그 앱에서 한 단계씩 만들었습니다. 조금만 기다려 주세요.',
   AI: 'AI',
   'Previous samples': '이전 샘플',
   'Next samples': '다음 샘플',
   Conversation: '대화',
   'The request': '요청',
   'The result': '결과',
-  'Copy a look, match the light, lay them out together. Synced settings, done for you, and still yours to adjust.':
-    '톤을 복사하고, 빛을 맞추고, 한데 늘어놓기. 설정 동기화를 대신 해 주고, 고치는 것은 여전히 내 몫입니다.',
   'Camera RAW, PSD files with their layers, and SVG and PDF as layers.':
     '카메라 RAW, 레이어가 살아 있는 PSD 파일, 레이어로 여는 SVG와 PDF.',
   'AI apps edit photos in the app over MCP, with the same layers a person uses.':
     'AI 앱이 MCP로 앱에서 사진을 편집하며, 사람이 쓰는 것과 같은 레이어를 씁니다.',
   'Toollyst Photo for Mac and Windows: a free photo editor app with pro layers and masks, no ads, and AI editing your photos with you over MCP.':
     'Mac·Windows용 Toollyst Photo는 전문가용 레이어와 마스크를 갖춘 무료 사진 편집 앱입니다. 광고가 없고, AI가 MCP로 함께 편집합니다.',
-  'Pick your AI app and what it may do: look only, suggest changes, or make changes.':
-    'AI 앱을 고르고, 할 수 있는 일을 고르세요. 보기만, 변경 제안, 바로 변경 중에서 선택합니다.',
   'AI apps that connect over MCP, through an extension the app installs or a line you paste. They connect to the app on your computer only, with a token made when you pair them, and you can remove one at any time.':
     'MCP로 연결하는 AI 앱입니다. 앱이 설치해 주는 확장이나 붙여넣는 한 줄로 연결합니다. 연결할 때 만든 토큰으로 내 컴퓨터의 앱에만 접속하며, 언제든지 삭제할 수 있습니다.',
   'Sunset over the lighthouse': '등대 위의 노을',
@@ -882,12 +831,10 @@ export const site: Messages = {
 
   // The pop home and samples pages (the design canvas, 930, 940)
   'Free photo editor for Mac and Windows': 'Mac·Windows 무료 사진 편집기',
-  Just: '그냥',
   'say it.': '말하세요.',
   'A photo editor and design app with layers, masks, retouching, type and vectors. Ask an AI, and it builds the same layers you would, so you can open each one and change it.':
     '레이어, 마스크, 리터치, 글자, 벡터를 갖춘 사진 편집·디자인 앱입니다. AI에게 말하면 사람이 만들 때와 같은 레이어로 만들어, 하나하나 열어 고칠 수 있습니다.',
   'See the samples': '샘플 보기',
-  'How it works': '쓰는 법',
   Site: '사이트',
   'The layers': '레이어',
   'Layers · tap one': '레이어 · 눌러 보기',
@@ -896,8 +843,6 @@ export const site: Messages = {
     '{title}, 레이어 {count}개 중 {n}번째: {name}',
   'Make it graphic: two-tone, a printed texture, bold type.':
     '그래픽하게 만들어 주세요. 두 가지 색, 인쇄한 질감, 굵은 글자로요.',
-  'Clear them off the path so it reads as a quiet early morning.':
-    '길에서 사람들을 지워 조용한 이른 아침처럼 보이게 해 주세요.',
   'Make us a logo and a brand sheet.': '로고와 브랜드 시트를 만들어 주세요.',
   'Make all three match, and set it up so I can do the next batch myself.':
     '세 장을 똑같이 맞춰 주시고, 다음 묶음은 제가 직접 할 수 있게 준비해 주세요.',
@@ -915,13 +860,7 @@ export const site: Messages = {
   'SVG out': 'SVG 내보내기',
   'Shape builder': '셰이프 빌더',
   'Print and books': '인쇄와 포토북',
-  'Clear the crowd.': '사람은 지우고,',
-  'Keep the tower.': '탑은 그대로.',
-  steps: '단계',
-  photos: '사진',
-  'Posters, logos and charts.': '포스터, 로고, 차트.',
   'Vector to the last point.': '마지막 점까지 벡터로.',
-  'One look': '모든 사진을',
   'across every shot.': '하나의 톤으로.',
   '{title}, photo {n} of {count}, {side}':
     '{title}, {count}장 중 {n}번째 사진, {side}',
@@ -939,4 +878,15 @@ export const site: Messages = {
   '{count} samples': '샘플 {count}개',
   '{count} steps': '{count}단계',
   '{title}, {count} steps': '{title}, {count}단계',
+  'Just {say}': '그냥 {say}',
+  'Light the room. {say}': '방에는 창빛을, {say}',
+  'Keep the bottle.': '병은 그대로.',
+  'Give it warm late-afternoon window light, and add the headline.':
+    '늦은 오후의 따뜻한 창빛을 주고, 헤드라인을 넣어 주세요.',
+  'Posters, logos and charts. {say}': '포스터, 로고, 차트. {say}',
+  'One look {say}': '모든 사진을 {say}',
+  'All made in the app. {say}': '모두 앱에서 만들었습니다. {say}',
+  '{count} photos {{badge}}': '{count}장',
+  'the app, samples of what an AI made in it, and questions':
+    '앱, AI가 앱에서 만든 샘플, 자주 묻는 질문',
 };

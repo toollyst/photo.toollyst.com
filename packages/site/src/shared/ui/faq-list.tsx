@@ -15,17 +15,17 @@ export function FaqList({
       {items.map(([question, answer]) => (
         <details
           key={question}
-          className="group rounded-[20px] border-[2.5px] border-pop-line bg-pop-card px-6 transition-shadow duration-150 open:shadow-[5px_5px_0_var(--pop-accent)] motion-reduce:transition-none max-sm:px-[18px]"
+          className="group rounded-pop-lg border-3 border-pop-line bg-pop-card px-6 transition-shadow duration-150 open:shadow-pop-md open:pop-cast-accent motion-reduce:transition-none max-sm:px-4.5"
         >
-          <summary className="flex min-h-[72px] cursor-pointer list-none items-center justify-between gap-4 text-[19px] font-semibold outline-none focus-visible:underline max-sm:min-h-16 max-sm:text-[17px]">
+          <summary className="flex min-h-18 cursor-pointer list-none items-center justify-between gap-4 text-(length:--pop-type-lg) font-semibold outline-none focus-visible:underline max-sm:min-h-16 max-sm:text-(length:--pop-type-md)">
             {question}
             <PlusIcon
               aria-hidden
               strokeWidth={2.6}
-              className="size-[22px] shrink-0 transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
+              className="size-5.5 shrink-0 transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
             />
           </summary>
-          <p className="m-0 mb-[22px] max-w-prose text-pop-soft text-pretty">
+          <p className="m-0 mb-5.5 max-w-prose text-pop-soft text-pretty">
             {answer}
           </p>
         </details>

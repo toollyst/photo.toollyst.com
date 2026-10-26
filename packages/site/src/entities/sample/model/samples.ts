@@ -7,7 +7,7 @@ import type { Sample } from './types';
  * (docs/samples.md). Each step's picture is `photo/replays/<id>/NN.webp` in
  * the assets repository. Made from the recordings; the words are as said.
  */
-export const SAMPLES: readonly Sample[] = [
+const RECORDED: readonly Sample[] = [
   {
     id: 'dusk-house',
     kind: 'photo',
@@ -254,6 +254,7 @@ export const SAMPLES: readonly Sample[] = [
   {
     id: 'eiffel-crowd',
     kind: 'photo',
+    held: 'Recorded with Generative Fill, which the app no longer has',
     title: msg('The Eiffel Tower without the crowd'),
     request: msg(
       'Our travel campaign needs this classic Eiffel Tower view, but people keep walking through the park. Clear them off the path so it reads as a quiet early morning, and keep the tower, the trees and the city behind exactly as they are.',
@@ -1841,3 +1842,8 @@ export const SAMPLES: readonly Sample[] = [
     ],
   },
 ];
+
+/** The samples the site shows: those not held back until recorded again. */
+export const SAMPLES: readonly Sample[] = RECORDED.filter(
+  (sample) => !sample.held,
+);

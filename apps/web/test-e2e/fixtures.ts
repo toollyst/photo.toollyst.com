@@ -855,11 +855,11 @@ export async function expectNoHorizontalOverflow(page: Page) {
     for (const panel of windows) {
       const box = panel.getBoundingClientRect();
       if (!box.width || !box.height) continue;
-      // Inside a scroll container it can be scrolled to. A decoration
-      // (hidden from readers, like a drifting tape) may bleed past on
-      // purpose; the page itself must still not scroll sideways.
+      // Inside a scroll container it can be scrolled to. A decoration made
+      // to bleed past its band (`data-bleed`: a drifting tape, the wall's
+      // tilted rows) is cut by a box that is checked itself.
       const scrolled = (el: Element) => {
-        if (el.closest('[aria-hidden="true"]')) return true;
+        if (el.closest('[data-bleed]')) return true;
         for (
           let up = el.parentElement;
           up && up !== panel;

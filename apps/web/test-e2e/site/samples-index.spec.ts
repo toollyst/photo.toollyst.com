@@ -1,3 +1,6 @@
+import { makePng } from '@photo/test-assets';
+import type { Page } from '@playwright/test';
+
 import {
   expect,
   expectNoCutText,
@@ -18,11 +21,16 @@ test('the samples page shows every sample, one big to replay', async ({
   await expect(
     page.getByRole('heading', { level: 1, name: /^Samples/ }),
   ).toBeVisible();
-  // One card for each sample, each to its replay.
+  // One card for each sample, each to its replay, in one list.
   const cards = page
-    .getByRole('region', { name: '23 samples' })
+    .getByRole('region', { name: '22 samples' })
     .getByRole('link');
-  await expect(cards).toHaveCount(23);
+  await expect(cards).toHaveCount(22);
+  await expect(
+    page.getByRole('region', { name: '22 samples' }).getByRole('list'),
+  ).toHaveCount(1);
+  // One recorded with a feature the app no longer has is not shown.
+  await expect(page.locator('a[href="/samples/eiffel-crowd"]')).toHaveCount(0);
   await expect(cards.filter({ hasText: 'A 3D esports logo' })).toHaveAttribute(
     'href',
     '/samples/volt-3d',
@@ -30,7 +38,7 @@ test('the samples page shows every sample, one big to replay', async ({
   // The same big one in the HTML and after, to replay.
   await expect(page.getByRole('link', { name: 'Replay' })).toHaveAttribute(
     'href',
-    '/samples/eiffel-crowd',
+    '/samples/dusk-house',
   );
   await expect(
     page.getByRole('button', { name: 'Coming soon for Mac and Windows' }),
@@ -57,8 +65,8 @@ test('the kinds narrow the samples, and All brings them back', async ({
   ).toHaveCount(0);
   await kinds.getByRole('button', { name: /^All/ }).click();
   await expect(
-    page.getByRole('region', { name: '23 samples' }).getByRole('link'),
-  ).toHaveCount(23);
+    page.getByRole('region', { name: '22 samples' }).getByRole('link'),
+  ).toHaveCount(22);
 });
 
 test('Surprise me shows another sample big, to replay', async ({ page }) => {
@@ -68,11 +76,63 @@ test('Surprise me shows another sample big, to replay', async ({ page }) => {
     .getByRole('button', { name: 'Surprise me' })
     .filter({ visible: true })
     .click();
-  await expect(replay).not.toHaveAttribute('href', '/samples/eiffel-crowd');
+  await expect(replay).not.toHaveAttribute('href', '/samples/dusk-house');
   await replay.click();
   await expect(
     page.getByRole('heading', { level: 1, name: /, made by AI$/ }),
   ).toBeVisible();
+});
+
+/** The big picture on screen: its sample and file ("dusk-house/09.webp"). */
+const bigPicture = (page: Page) =>
+  page
+    .getByRole('region', { name: /^Samples/ })
+    .locator('figure')
+    .evaluate((figure) =>
+      [...figure.querySelectorAll('img')]
+        .filter((img) => img.classList.contains('opacity-100'))
+        .map((img) => new URL(img.src).pathname.split('/').slice(-2).join('/')),
+    );
+
+test('Surprise me keeps the big picture until the next one is drawn', async ({
+  page,
+}) => {
+  // Every picture but the first big one's is slow to come.
+  const waiting: (() => void)[] = [];
+  let hold = true;
+  const picture = makePng(48, 60);
+  await page.route(
+    'https://cdn.jsdelivr.net/gh/toollyst/assets@*/photo/replays/**',
+    async (route) => {
+      if (hold && !route.request().url().includes('/dusk-house/'))
+        await new Promise<void>((go) => waiting.push(go));
+      await route.fulfill({ contentType: 'image/png', body: picture });
+    },
+  );
+  await page.goto('/samples');
+  const figure = page
+    .getByRole('region', { name: /^Samples/ })
+    .locator('figure');
+  const replay = page.getByRole('link', { name: 'Replay' });
+  await expect
+    .poll(() => bigPicture(page))
+    .toEqual([expect.stringMatching(/^dusk-house\//)]);
+  await page
+    .getByRole('button', { name: 'Surprise me' })
+    .filter({ visible: true })
+    .click();
+  // The next is on its way; the one shown stays, and so does its replay.
+  await expect(figure.locator('img')).toHaveCount(2);
+  expect(await bigPicture(page)).toEqual([
+    expect.stringMatching(/^dusk-house\//),
+  ]);
+  await expect(replay).toHaveAttribute('href', '/samples/dusk-house');
+  hold = false;
+  for (const go of waiting) go();
+  await expect(replay).not.toHaveAttribute('href', '/samples/dusk-house');
+  await expect
+    .poll(() => bigPicture(page))
+    .toEqual([expect.not.stringMatching(/^dusk-house\//)]);
 });
 
 test('a card leads to its sample’s replay', async ({ page }) => {
@@ -89,7 +149,7 @@ test('the Korean samples page is Korean', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole('link', { name: '다시 보기' })).toHaveAttribute(
     'href',
-    '/ko/samples/eiffel-crowd',
+    '/ko/samples/dusk-house',
   );
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page);

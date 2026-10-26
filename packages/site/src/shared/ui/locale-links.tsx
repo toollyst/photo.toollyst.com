@@ -24,7 +24,7 @@ export function LocaleLinks({
   return (
     <nav
       aria-label={t('Language')}
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-(length:--pop-type-sm)"
     >
       {LOCALES.map((other) =>
         other === locale ? (

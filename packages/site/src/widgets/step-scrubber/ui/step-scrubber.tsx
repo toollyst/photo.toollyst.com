@@ -51,7 +51,7 @@ export function StepScrubber({
   return (
     <div ref={box} className={cn('grid min-w-0 gap-6', className)}>
       <div
-        className="relative w-full overflow-hidden rounded-[22px] border-4 border-pop-ink bg-pop-white shadow-[10px_10px_0_var(--pop-ink)] sm:shadow-pop-xl"
+        className="relative w-full overflow-hidden rounded-pop-lg border-4 border-pop-line bg-pop-white shadow-pop-lg sm:shadow-pop-xl"
         style={{ aspectRatio: `${sample.widest} / 1` }}
       >
         <Image
@@ -78,16 +78,16 @@ export function StepScrubber({
                 />
               ))
           : null}
-        <span className="absolute bottom-3 left-3 inline-flex h-7 items-center rounded-full border-2 border-pop-ink bg-pop-violet px-2.5 font-mono text-[11px] tracking-[0.06em] whitespace-nowrap text-pop-white uppercase">
+        <span className="absolute bottom-3 left-3 inline-flex h-7 items-center rounded-full border-2 border-pop-line bg-pop-violet px-2.5 font-mono text-(length:--pop-type-2xs) tracking-wider whitespace-nowrap text-pop-white uppercase">
           {two(at + 1)} / {picks.length} · {name}
         </span>
       </div>
       {/* The track runs under the knob's middle at both ends. */}
       <div className="group/scrub relative h-14">
-        <div className="absolute inset-y-0 right-[30px] left-[26px]">
-          <div className="absolute top-1/2 -right-[26px] -left-[26px] h-4 -translate-y-1/2 overflow-hidden rounded-full border-3 border-pop-ink bg-pop-white shadow-pop-sm">
+        <div className="absolute inset-y-0 right-7.5 left-6.5">
+          <div className="absolute top-1/2 -right-6.5 -left-6.5 h-4 -translate-y-1/2 overflow-hidden rounded-full border-3 border-pop-line bg-pop-white shadow-pop-sm">
             <span
-              className="absolute inset-y-0 left-0 border-r-3 border-pop-ink bg-pop-lemon"
+              className="absolute inset-y-0 left-0 border-r-3 border-pop-line bg-pop-lemon"
               style={{ width: `${along}%` }}
             />
           </div>
@@ -101,7 +101,7 @@ export function StepScrubber({
           ))}
           <span
             aria-hidden
-            className="pop-display absolute top-1/2 grid size-13 -translate-1/2 place-items-center rounded-full border-3 border-pop-ink bg-pop-lemon text-xl tracking-[-0.02em] text-pop-ink shadow-pop-sm transition-[left] duration-150 group-has-[input:focus-visible]/scrub:outline-3 group-has-[input:focus-visible]/scrub:outline-offset-3 group-has-[input:focus-visible]/scrub:outline-pop-white motion-reduce:transition-none"
+            className="pop-display absolute top-1/2 grid size-13 -translate-1/2 place-items-center rounded-full border-3 border-pop-line bg-pop-lemon text-xl tracking-tight text-pop-ink shadow-pop-sm transition-[left] duration-150 group-has-[input:focus-visible]/scrub:outline-3 group-has-[input:focus-visible]/scrub:outline-offset-3 group-has-[input:focus-visible]/scrub:outline-pop-white motion-reduce:transition-none"
             style={{ left: `${along}%` }}
           >
             {two(at + 1)}

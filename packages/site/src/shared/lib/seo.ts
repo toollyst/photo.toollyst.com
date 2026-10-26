@@ -155,24 +155,6 @@ export function faqSchema(
   };
 }
 
-export function howToSchema({
-  name,
-  steps,
-}: {
-  name: string;
-  steps: readonly string[];
-}): JsonLdNode {
-  return {
-    '@type': 'HowTo',
-    name,
-    step: steps.map((text, index) => ({
-      '@type': 'HowToStep',
-      position: index + 1,
-      text,
-    })),
-  };
-}
-
 /** Wraps nodes in one `@graph` so they can reference each other by `@id`. */
 export const jsonLdGraph = (nodes: readonly JsonLdNode[]): JsonLdNode => ({
   '@context': 'https://schema.org',
