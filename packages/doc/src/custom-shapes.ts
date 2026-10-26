@@ -11,6 +11,7 @@ import type { Edit } from './edit';
 import { addLayer } from './layers';
 import { shapeOutlines } from './paths';
 import { placePath } from './place';
+import { withinRange } from './prop-range';
 import { PATH_TOOL } from './read';
 
 export type CustomShape = {
@@ -180,7 +181,13 @@ export function placeCustomShape(
         fill: input.fill ?? '#000000',
         ...(input.stroke ? { stroke: input.stroke } : {}),
         ...(input.strokeWidth !== undefined
-          ? { strokeWidth: Math.max(0, Math.min(10, input.strokeWidth)) }
+          ? {
+              strokeWidth: withinRange(
+                'path',
+                'strokeWidth',
+                input.strokeWidth,
+              ),
+            }
           : {}),
       },
     },

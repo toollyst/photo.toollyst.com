@@ -201,7 +201,8 @@ describe('styleFromPsd', () => {
       styleInnerGlow: true,
       styleInnerGlowSource: 'center',
       styleStroke: true,
-      styleInnerShadowSize: 20,
+      // Its most: Photoshop's 250 px on a 1080 px side (RT-180).
+      styleInnerShadowSize: 24,
     });
   });
 });
@@ -323,6 +324,50 @@ describe('a Photoshop file’s layer effects', () => {
     );
     expect(said).toEqual([]);
     expect(layerStyle(back ?? {})).toEqual(style);
+  });
+
+  it('keep Photoshop’s most lengths, out and back, on a 1080 px file (RT-180)', () => {
+    const file = { width: 1080, height: 1080 };
+    const unit = (px: number) => ({ units: 'Pixels' as const, value: px });
+    const shadow = {
+      enabled: true,
+      color: { r: 0, g: 0, b: 0 },
+      opacity: 0.75,
+      angle: 120,
+      // Drop and Inner Shadow Distance to 30,000 px, the sizes to 250.
+      distance: unit(30_000),
+      size: unit(250),
+      choke: unit(0),
+      blendMode: 'multiply',
+    };
+    const values = styleFromPsd(
+      {
+        dropShadow: [shadow],
+        innerShadow: [{ ...shadow, distance: unit(30_000) }],
+        stroke: [
+          {
+            enabled: true,
+            size: unit(250),
+            position: 'outside',
+            fillType: 'color',
+            color: { r: 255, g: 0, b: 0 },
+            opacity: 1,
+            blendMode: 'normal',
+          },
+        ],
+      } as never,
+      file,
+      () => {},
+    );
+    const style = layerStyle(values ?? {});
+    if (!style) throw new Error('no style');
+    const effects = styleToPsd(style, file);
+    expect(effects.dropShadow?.[0]).toMatchObject({
+      distance: unit(30_000),
+      size: unit(250),
+    });
+    expect(effects.innerShadow?.[0]?.distance).toEqual(unit(30_000));
+    expect(effects.stroke?.[0]?.size).toEqual(unit(250));
   });
 });
 
