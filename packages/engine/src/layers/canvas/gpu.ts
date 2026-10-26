@@ -2,7 +2,7 @@ import { rgbaOf } from '../../render/gpu/color';
 import { framedPicture } from '../../render/gpu/frame';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { anchorShare } from '../options';
-import type { canvas } from './spec';
+import { type canvas, canvasSizeAt } from './spec';
 
 /*
  * Worker only. Canvas Size on the GPU (`render.ts`): the picture at its
@@ -14,8 +14,7 @@ export const gpuCanvas: GpuRenderer<typeof canvas.props> = (
   props,
   { device, scale },
 ) => {
-  const width = Math.max(1, Math.round(props.width * scale));
-  const height = Math.max(1, Math.round(props.height * scale));
+  const { width, height } = canvasSizeAt(props, scale);
   if (width === input.width && height === input.height) return input;
   const share = anchorShare(props.anchor);
   return framedPicture(

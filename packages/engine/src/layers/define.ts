@@ -101,6 +101,14 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    * burn).
    */
   retouch?: true;
+  /**
+   * Geometry: the size it makes of an `input`-sized picture at full size,
+   * from its values alone, without drawing (the sums its renderers use),
+   * so an edit that writes pixels knows the canvas before the worker has
+   * drawn it (`layerSize`). Null, or left out, when only drawing tells:
+   * what Trim cuts, where a subject is, how shots line up.
+   */
+  size?(input: Size, props: PropsOf<S>): Size | null;
 };
 
 /**

@@ -1,3 +1,4 @@
+import type { Size } from '../../core/types';
 import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';
 
@@ -18,6 +19,10 @@ export const upscale = defineLayer({
         { value: '4', label: '4×' },
       ],
     }),
+  },
+  size: (input, values): Size | null => {
+    const factor = upscaleFactor(values);
+    return { width: input.width * factor, height: input.height * factor };
   },
 });
 

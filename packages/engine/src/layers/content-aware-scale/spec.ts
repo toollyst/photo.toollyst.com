@@ -1,4 +1,5 @@
-import { prop } from '../../schema';
+import type { Size } from '../../core/types';
+import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';
 
 export const contentAwareScale = defineLayer({
@@ -39,4 +40,16 @@ export const contentAwareScale = defineLayer({
       default: false,
     }),
   },
+  size: (input, values): Size | null => scaledTo(input, values),
 });
+
+/** The size asked of an `input` picture: its width and height scaled by their own shares. */
+export function scaledTo(
+  input: Size,
+  values: Pick<PropsOf<typeof contentAwareScale.props>, 'width' | 'height'>,
+): Size {
+  return {
+    width: Math.max(1, Math.round((input.width * values.width) / 100)),
+    height: Math.max(1, Math.round((input.height * values.height) / 100)),
+  };
+}
