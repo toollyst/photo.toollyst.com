@@ -53,6 +53,8 @@ export function BeginnerStage({
   const computing = usePhotoStore((s) => !!s.computing[photo.id]);
   // What a slow layer says it is doing; shown only once it takes a while.
   const status = usePhotoStore((s) => s.status[photo.id]);
+  // How far a long layer is (denoise at full size): its tiles done.
+  const progress = usePhotoStore((s) => s.progress[photo.id]);
   const slow = useDelayed(computing);
   const edit = useStageEdit(photo, { lab: false, whole: true });
   useNudgeKeys(photo, edit, true);
@@ -198,6 +200,23 @@ export function BeginnerStage({
                 className="size-3.5 motion-reduce:animate-none"
               />
               {status ? t(status) : t('Recalculating…')}
+              {progress ? (
+                // As wide as the most it can say, so the count never moves the words.
+                <span className="grid text-muted-foreground tabular-nums">
+                  <span
+                    aria-hidden
+                    className="invisible col-start-1 row-start-1"
+                  >
+                    {t('{done} of {total}', {
+                      done: progress.total,
+                      total: progress.total,
+                    })}
+                  </span>
+                  <span className="col-start-1 row-start-1 text-end">
+                    {t('{done} of {total}', progress)}
+                  </span>
+                </span>
+              ) : null}
             </p>
           ) : null}
         </section>

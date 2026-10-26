@@ -212,6 +212,9 @@ async function run(photoId: string) {
         onStatus: (message) => {
           if (current()) store().setStatus(photoId, message);
         },
+        onProgress: (progress) => {
+          if (current()) store().setProgress(photoId, progress);
+        },
       },
       { settle },
     );
