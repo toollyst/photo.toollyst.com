@@ -235,6 +235,8 @@
  */
 :root {
   --pop-ink: #16131c;
+  /* Softer words on a sticker that stays light in both themes. */
+  --pop-ink-soft: #5b5666;
   --pop-white: #ffffff;
   --pop-violet: #6a47f5;
   --pop-sky: #3baef2;
@@ -314,6 +316,7 @@
 
 @theme inline {
   --color-pop-ink: var(--pop-ink);
+  --color-pop-ink-soft: var(--pop-ink-soft);
   --color-pop-white: var(--pop-white);
   --color-pop-violet: var(--pop-violet);
   --color-pop-sky: var(--pop-sky);

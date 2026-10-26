@@ -96,6 +96,7 @@ export function SampleStrip({ samples }: { samples: readonly Sample[] }) {
 
   return (
     <div
+      data-bleed
       onPointerMove={follow}
       onPointerLeave={() => setNear(null)}
       className="site-strip relative -mx-(--gutter) [--gutter:calc(max(0px,(100cqw_-_var(--container-6xl))/2)_+_1rem)] [--strip-h:15rem] sm:[--strip-h:19rem] lg:[--gutter:calc(max(0px,(100cqw_-_var(--container-6xl))/2)_+_2rem)]"

@@ -179,7 +179,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
     // `data-page-text`: the page's titles wrap like its sentences.
     <div
       data-page-text
-      className="flex w-full flex-1 flex-col overflow-x-clip bg-pop-paper font-studio text-(length:--pop-type-md) leading-normal text-pop-text"
+      className="flex w-full flex-1 flex-col bg-pop-paper font-studio text-(length:--pop-type-md) leading-normal text-pop-text"
     >
       <div className="bg-pop-field-lemon text-pop-on-field">
         <SiteHeader locale={locale} />
@@ -340,9 +340,10 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           <FaqList items={homeFaq(t)} />
         </section>
 
+        {/* Clipped at its own box: the wall's rows run far past the window, and unclipped the browser counts their pictures as near and loads them all at once. */}
         <section
           aria-labelledby="home-start"
-          className="mt-18 sm:mt-24 lg:mt-30"
+          className="mt-18 overflow-x-clip sm:mt-24 lg:mt-30"
         >
           <SampleWall t={t} locale={locale} samples={SAMPLES}>
             <div className="grid max-w-215 -rotate-[1.5deg] justify-items-center gap-6 rounded-pop-xl border-4 border-pop-line bg-pop-lemon px-11 pt-12 pb-14 text-center text-pop-ink shadow-pop-2xl pop-cast-violet max-lg:max-w-160 max-lg:px-9 max-lg:pt-11 max-lg:pb-12 max-sm:-rotate-1 max-sm:gap-5 max-sm:px-4.5 max-sm:pt-8.5 max-sm:pb-7.5 max-sm:shadow-pop-lg">
@@ -374,7 +375,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                   size="lg"
                   className={cn(
                     POP_BUTTON,
-                    'bg-pop-ink text-pop-night-text shadow-pop-md pop-cast-violet disabled:opacity-100 max-sm:w-full max-sm:text-(length:--pop-type-sm)',
+                    'bg-pop-ink text-pop-night-text shadow-pop-md pop-cast-violet disabled:border-pop-violet disabled:opacity-100 max-sm:w-full max-sm:text-(length:--pop-type-sm)',
                   )}
                 />
                 <Link

@@ -93,11 +93,15 @@ export function SampleGallery({
   const big = samples[stack.shown] ?? samples[0];
   const shown =
     kind === 'all' ? samples : samples.filter((each) => each.kind === kind);
-  const surprise = () =>
+  // Said to a reader once a pick of Surprise me is on screen.
+  const [surprised, setSurprised] = useState(false);
+  const surprise = () => {
+    setSurprised(true);
     setFeatured(
       (featured + 1 + Math.floor(Math.random() * (samples.length - 1))) %
         samples.length,
     );
+  };
   const replay = big ? localePath(locale, samplePath(big)) : '#';
 
   const filters = (className?: string) => (
@@ -128,7 +132,12 @@ export function SampleGallery({
             )}
           >
             {t(each.name)}
-            <span className="font-mono text-(length:--pop-type-2xs) opacity-75">
+            <span
+              className={cn(
+                'font-mono text-(length:--pop-type-2xs)',
+                !on && 'opacity-75',
+              )}
+            >
               {count}
             </span>
           </button>
@@ -216,8 +225,8 @@ export function SampleGallery({
           aria-hidden
           className="pop-dots absolute -bottom-55 -left-40 size-140 rounded-full opacity-14 max-sm:top-30 max-sm:-right-45 max-sm:left-auto max-sm:size-105"
         />
-        <div className="relative mx-auto grid w-full max-w-310 gap-x-16 gap-y-11 px-8 pt-8 pb-22 max-lg:pt-6 max-lg:pb-18 max-sm:gap-y-5 max-sm:px-4 max-sm:pt-4.5 max-sm:pb-11 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
-          <div className="grid content-start justify-items-start gap-6.5 max-sm:gap-5 sm:max-lg:flex sm:max-lg:items-end sm:max-lg:justify-between sm:max-lg:gap-6">
+        <div className="relative mx-auto grid w-full max-w-310 grid-cols-1 gap-x-16 gap-y-11 px-8 pt-8 pb-22 max-lg:pt-6 max-lg:pb-18 max-sm:gap-y-5 max-sm:px-4 max-sm:pt-4.5 max-sm:pb-11 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
+          <div className="grid content-start justify-items-start gap-6.5 max-sm:gap-5 sm:max-lg:flex sm:max-lg:flex-wrap sm:max-lg:items-end sm:max-lg:justify-between sm:max-lg:gap-6">
             <div className="grid justify-items-start gap-6.5 max-lg:gap-5.5 max-sm:gap-5">
               <span className="inline-flex h-8.5 -rotate-2 items-center rounded-full border-2 border-pop-line bg-pop-white px-3.5 font-mono text-(length:--pop-type-xs) tracking-wider whitespace-nowrap text-pop-ink uppercase shadow-pop-xs max-lg:h-8 max-lg:text-xs max-sm:h-7.5 max-sm:px-3 max-sm:text-(length:--pop-type-2xs)">
                 {t('Every step recorded')}
@@ -227,7 +236,10 @@ export function SampleGallery({
                 className="pop-display relative m-0 pr-[0.62em] text-(length:--pop-type-giant) max-lg:text-(length:--pop-type-10xl) max-sm:text-(length:--pop-type-8xl)"
               >
                 {t('Samples')}
-                <span className="absolute top-[-0.28em] right-0 inline-grid size-[1.45em] -rotate-12 place-items-center rounded-full border-3 border-pop-line bg-pop-violet text-[0.4em] tracking-tighter text-pop-white shadow-pop-sm">
+                <span
+                  aria-hidden
+                  className="absolute top-[-0.28em] right-0 inline-grid size-[1.45em] -rotate-12 place-items-center rounded-full border-3 border-pop-line bg-pop-violet text-[0.4em] tracking-tighter text-pop-white shadow-pop-sm"
+                >
                   {samples.length}
                 </span>
               </h1>
@@ -241,7 +253,12 @@ export function SampleGallery({
           </div>
 
           <figure className="relative m-0 min-w-0 max-sm:mt-4.5 max-sm:grid max-sm:gap-4.5">
-            <div className="relative aspect-[5/4] rotate-[2.5deg] overflow-hidden rounded-3xl border-4 border-pop-line bg-pop-white shadow-pop-xl max-lg:aspect-video max-lg:-rotate-[1.2deg] max-sm:aspect-[4/5] max-sm:rotate-[1.5deg] max-sm:shadow-pop-lg">
+            <p aria-live="polite" className="sr-only">
+              {surprised && big
+                ? t('Now showing {title}', { title: t(big.title) })
+                : ''}
+            </p>
+            <div className="relative aspect-5/4 rotate-[2.5deg] overflow-hidden rounded-3xl border-4 border-pop-line bg-pop-white shadow-pop-xl max-lg:aspect-video max-lg:-rotate-[1.2deg] max-sm:aspect-4/5 max-sm:rotate-[1.5deg] max-sm:shadow-pop-lg">
               {asked.map((at) => {
                 const each = samples[at];
                 return each ? (
@@ -275,7 +292,7 @@ export function SampleGallery({
               </span>
             </span>
             <figcaption className="absolute -bottom-5.5 -left-3.5 max-w-19/25 -rotate-3 rounded-pop-md border-3 border-pop-line bg-pop-white px-4.5 py-3 text-pop-ink shadow-pop-md max-lg:-bottom-6.5 max-lg:-left-2.5 max-lg:max-w-33/50 max-sm:relative max-sm:inset-auto max-sm:z-10 max-sm:-mt-13.5 max-sm:mr-3 max-sm:-ml-1 max-sm:max-w-none max-sm:-rotate-2">
-              <span className="block font-mono text-(length:--pop-type-2xs) tracking-wider text-pop-soft uppercase">
+              <span className="block font-mono text-(length:--pop-type-2xs) tracking-wider text-pop-ink-soft uppercase">
                 {big ? t(kindOf(big.kind).name) : null}
               </span>
               <span className="pop-display text-(length:--pop-type-2xl) leading-none tracking-tight [overflow-wrap:anywhere]">

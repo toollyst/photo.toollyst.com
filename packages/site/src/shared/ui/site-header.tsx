@@ -38,7 +38,7 @@ export function SiteHeader({
         href={home}
         className="flex items-center gap-2.5 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-pop-violet/50"
       >
-        <span aria-hidden className="grid grid-cols-[repeat(2,11px)] gap-0.75">
+        <span aria-hidden className="grid w-max grid-cols-2 gap-0.75">
           <span className="size-2.75 rounded-full bg-pop-violet" />
           <span className="size-2.75 rounded-full bg-pop-sky" />
           <span className="size-2.75 rounded-full bg-pop-mint" />

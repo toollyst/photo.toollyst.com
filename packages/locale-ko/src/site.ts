@@ -887,6 +887,7 @@ export const site: Messages = {
   'One look {say}': '모든 사진을 {say}',
   'All made in the app. {say}': '모두 앱에서 만들었습니다. {say}',
   '{count} photos {{badge}}': '{count}장',
+  'Now showing {title}': '지금 보는 샘플: {title}',
   'the app, samples of what an AI made in it, and questions':
     '앱, AI가 앱에서 만든 샘플, 자주 묻는 질문',
 };

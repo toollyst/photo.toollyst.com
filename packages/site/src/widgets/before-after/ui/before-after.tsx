@@ -24,8 +24,8 @@ const ease = (x: number) => (1 - Math.cos(Math.PI * x)) / 2;
  * A sample before and after: the photo as it was opened under the finished
  * one (of several photos, one of them; with `sheets`, all of them side by
  * side), a handle between them to drag (a slider underneath, so keys and
- * readers move it too). Its own steps show whole, in the sample's shape;
- * its own pair of one photo fills the frame the page gives it. The first time most of it is in view the handle
+ * readers move it too). Whole, never cut: the frame is the sample's own
+ * shape. The first time most of it is in view the handle
  * sweeps once to each side and back, unless it was touched first or motion
  * is reduced. The page gives it its frame (`className`: a sticker's line
  * and shadow, another shape).
@@ -74,7 +74,6 @@ export function BeforeAfter({
   }, []);
 
   const { before, after } = compareImages(sample, sheets);
-  const steps = sheets || !sample.compare;
   return (
     <div
       ref={box}
@@ -82,16 +81,13 @@ export function BeforeAfter({
         touched.current = true;
       }}
       className={cn(
-        'group/compare relative w-full overflow-hidden bg-pop-white',
-        steps ? 'aspect-(--ratio)' : 'aspect-[4/3] md:aspect-[16/10]',
+        'group/compare relative aspect-(--ratio) w-full overflow-hidden bg-pop-white',
         className,
       )}
       style={
-        steps
-          ? ({
-              '--ratio': `${sample.width} / ${sample.height}`,
-            } as CSSProperties)
-          : undefined
+        {
+          '--ratio': `${sample.width} / ${sample.height}`,
+        } as CSSProperties
       }
     >
       <Image
@@ -99,7 +95,7 @@ export function BeforeAfter({
         alt={t('{title}, after', { title: t(sample.title) })}
         fill
         unoptimized
-        className="object-cover object-[50%_38%]"
+        className="object-cover"
       />
       <div
         className="absolute inset-0"
@@ -110,7 +106,7 @@ export function BeforeAfter({
           alt={t('{title}, before', { title: t(sample.title) })}
           fill
           unoptimized
-          className="object-cover object-[50%_38%]"
+          className="object-cover"
         />
       </div>
       <span className={cn(TAG, 'left-3.5 bg-pop-white text-pop-ink')}>

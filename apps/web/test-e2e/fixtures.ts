@@ -849,9 +849,12 @@ export async function expectNoHorizontalOverflow(page: Page) {
     }
     // Windows only: what floats inside one (the photo on the stage, the
     // bar beside a selection) may sit past the photo, inside the window.
-    const windows = [
-      ...document.querySelectorAll('section[aria-label]'),
-    ].filter((panel) => !panel.parentElement?.closest('section[aria-label]'));
+    // A page's sections are windows too, named or not.
+    const WINDOW =
+      'section[aria-label], section[aria-labelledby], main > section';
+    const windows = [...document.querySelectorAll(WINDOW)].filter(
+      (panel) => !panel.parentElement?.closest(WINDOW),
+    );
     for (const panel of windows) {
       const box = panel.getBoundingClientRect();
       if (!box.width || !box.height) continue;

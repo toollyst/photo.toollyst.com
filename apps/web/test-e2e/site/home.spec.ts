@@ -252,10 +252,10 @@ test('the page ends on a wall of every sample, each leading to its replay', asyn
   ).toBeVisible();
 });
 
-test('the bar fits from the narrowest tablet up, in both languages', async ({
-  page,
-}) => {
-  for (const path of ['/', '/ko', '/samples'])
+for (const path of ['/', '/ko', '/samples'])
+  test(`the bar and the page fit from the narrowest tablet up: ${path}`, async ({
+    page,
+  }) => {
     for (const width of [640, 700, 767, 768, 1024]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
@@ -272,13 +272,15 @@ test('the bar fits from the narrowest tablet up, in both languages', async ({
           room.x + room.width,
         );
       }
+      // Nor does the page spill past the window there.
+      await expectNoHorizontalOverflow(page);
     }
-});
+  });
 
-test('the cover’s layers fit their tiles at every computer width', async ({
-  page,
-}) => {
-  for (const path of ['/', '/ko'])
+for (const path of ['/', '/ko'])
+  test(`the cover’s layers fit their tiles at every computer width: ${path}`, async ({
+    page,
+  }) => {
     for (const width of [1024, 1100, 1279, 1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
@@ -292,7 +294,7 @@ test('the cover’s layers fit their tiles at every computer width', async ({
         );
       expect(spill, `${path} at ${width}`).toEqual([]);
     }
-});
+  });
 
 test('a sample’s before and after sweeps once when it comes into view, then rests', async ({
   page,
@@ -377,8 +379,7 @@ test('each sample compares whole pictures, in their own shape', async ({
     /shop-listing\/09\.webp/,
   );
   for (const [chapter, ratio] of [
-    // Its own pair of one photo fills the frame the page gives it.
-    [photo, 16 / 10],
+    [photo, 2160 / 1440],
     [many, 2160 / 720],
   ] as const) {
     const frame = await chapter

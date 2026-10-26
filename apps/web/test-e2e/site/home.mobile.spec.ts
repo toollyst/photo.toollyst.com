@@ -85,7 +85,7 @@ test('on a phone, the photos to match are a hand of cards with a switch', async 
   await expectNoHorizontalOverflow(page);
 });
 
-test('on a phone, the ad lies wide, edge to edge of the page’s room', async ({
+test('on a phone, the ad keeps its own shape, edge to edge of the page’s room', async ({
   page,
 }) => {
   await page.goto('/');
@@ -95,7 +95,7 @@ test('on a phone, the ad lies wide, edge to edge of the page’s room', async ({
       .getByRole('slider', { name: 'Before and after' })
       .locator('..'),
   );
-  // Not cut to stand upright: the headline beside the bottle stays in.
-  expect(frame.width / frame.height).toBeCloseTo(4 / 3, 1);
+  // Whole, not cut: the headline beside the bottle stays in.
+  expect(frame.width / frame.height).toBeCloseTo(2160 / 1440, 1);
   expect(frame.width).toBeGreaterThan((page.viewportSize()?.width ?? 0) - 40);
 });

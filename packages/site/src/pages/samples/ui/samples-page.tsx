@@ -20,7 +20,7 @@ export function SamplesPage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
     // `data-page-text`: the page's titles wrap like its sentences.
     <div
       data-page-text
-      className="flex w-full flex-1 flex-col overflow-x-clip bg-pop-paper font-studio text-(length:--pop-type-md) leading-normal text-pop-text"
+      className="flex w-full flex-1 flex-col bg-pop-paper font-studio text-(length:--pop-type-md) leading-normal text-pop-text"
     >
       <div className="bg-pop-field-lemon text-pop-on-field">
         <SiteHeader locale={locale} current="samples" />

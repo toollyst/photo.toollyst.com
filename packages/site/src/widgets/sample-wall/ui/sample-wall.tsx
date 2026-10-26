@@ -89,7 +89,7 @@ export function SampleWall({
                     tabIndex={row > 0 || copy > 0 ? -1 : undefined}
                     aria-label={t(sample.title)}
                     className={cn(
-                      'relative block aspect-[4/5] w-37.5 overflow-hidden rounded-pop-md border-3 border-pop-night-text outline-none focus-visible:ring-3 focus-visible:ring-pop-lemon sm:w-45 lg:w-52.5',
+                      'relative block aspect-4/5 w-37.5 overflow-hidden rounded-pop-md border-3 border-pop-night-text outline-none focus-visible:ring-3 focus-visible:ring-pop-lemon sm:w-45 lg:w-52.5',
                       SHADOWS[(at + row) % SHADOWS.length],
                     )}
                   >
