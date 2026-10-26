@@ -169,4 +169,22 @@ describe('modelFile', () => {
     });
     expect(got.length).toBe(bytes.length);
   });
+
+  it('keeps nothing when stopped after the last bytes came', async () => {
+    const model = await entry();
+    const store = keeping();
+    const server = serving(bytes);
+    const stop = new AbortController();
+    await expect(
+      modelFile(model, model.files[0], {
+        keeping: store,
+        fetch: server.fake,
+        signal: stop.signal,
+        onProgress: (received, total) => {
+          if (received === total) stop.abort();
+        },
+      }),
+    ).rejects.toHaveProperty('name', 'AbortError');
+    expect(store.kept.size).toBe(0);
+  });
 });

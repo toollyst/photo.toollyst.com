@@ -53,6 +53,16 @@ export function DeviceBadge() {
   );
 }
 
+/**
+ * The longest a download's count gets on the way to `total`: the total
+ * itself, or just under 1 MB ("1024 KB") when that is written longer.
+ */
+function widestReceived(total: number): string {
+  const whole = formatBytes(total);
+  const underMb = formatBytes(Math.min(total, 1024 * 1024 - 1));
+  return underMb.length > whole.length ? underMb : whole;
+}
+
 /** One item's state at the row's end: on the device, downloading, or not. */
 function ModelAction({
   state,
@@ -74,17 +84,26 @@ function ModelAction({
     );
     return (
       <>
-        <div className="flex w-[92px] flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           <Progress
             value={percent}
             aria-label={t('Downloading the {name} model', { name })}
             className="[&_[data-slot=progress-track]]:h-1"
           />
-          <span className="font-mono text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
-            {t('{received} of {total}', {
-              received: formatBytes(download.received),
-              total: formatBytes(download.total),
-            })}
+          {/* The line holds the room of its longest value, so it never grows while it counts. */}
+          <span className="grid font-mono text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
+            <span aria-hidden className="invisible [grid-area:1/1]">
+              {t('{received} of {total}', {
+                received: widestReceived(download.total),
+                total: formatBytes(download.total),
+              })}
+            </span>
+            <span className="[grid-area:1/1]">
+              {t('{received} of {total}', {
+                received: formatBytes(download.received),
+                total: formatBytes(download.total),
+              })}
+            </span>
           </span>
         </div>
         <Button

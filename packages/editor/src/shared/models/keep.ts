@@ -164,6 +164,18 @@ function download(model: ModelEntry): Promise<Uint8Array[]> {
   return loading;
 }
 
+/**
+ * Waits for an item's download in progress to end, stopping it first if
+ * asked: a file it was already writing lands before this returns, so a
+ * removal after it can't be undone by that write.
+ */
+async function settled(item: string, stop: boolean): Promise<void> {
+  const running = pending.get(item);
+  if (!running) return;
+  if (stop) running.stop.abort();
+  await running.loading.catch(() => undefined);
+}
+
 const itemOf = (id: string) => {
   const item = modelItem(id);
   if (!item) throw new Error(`There is no model item ${id}.`);
@@ -204,6 +216,7 @@ export async function updateModel(id: string): Promise<void> {
   const item = itemOf(id);
   const current = currentModel(item, await deviceAbilities());
   await download(current);
+  await settled(item.id, false);
   for (const earlier of item.models.slice(item.models.indexOf(current) + 1)) {
     await files().remove(`${modelFolder(item.id)}/${earlier.id}`);
   }
@@ -213,7 +226,7 @@ export async function updateModel(id: string): Promise<void> {
 /** Removes an item's models from this device; it downloads again when next needed. */
 export async function removeModel(id: string): Promise<void> {
   const item = itemOf(id);
-  pending.get(item.id)?.stop.abort();
+  await settled(item.id, true);
   await files().remove(modelFolder(item.id));
   note(item.id, null);
   renderEngine.forgetModel(item.id);

@@ -60,7 +60,9 @@ async function readAll(
 /**
  * A model's file as bytes: kept on the device, or downloaded, checked and
  * kept (if keeping fails, it is still returned, for this time only). Throws a
- * ModelFileError when the download fails or its hash is not the pinned one.
+ * ModelFileError when the download fails or its hash is not the pinned one,
+ * and the signal's reason when it is stopped, even after the last bytes came:
+ * nothing is kept then.
  */
 export async function modelFile(
   model: ModelEntry,
@@ -90,6 +92,7 @@ export async function modelFile(
   if ((await sha256(bytes)) !== file.sha256) {
     throw new ModelFileError(`${model.model} did not download correctly.`);
   }
+  options.signal?.throwIfAborted();
   await options.keeping
     ?.write(path, new Blob([bytes as BlobPart]))
     .catch(() => undefined);
