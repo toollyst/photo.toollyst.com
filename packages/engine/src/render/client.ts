@@ -51,7 +51,12 @@ import { fileWorkerCount, WorkerPool } from './worker-pool';
 
 export type RunHandlers = {
   onStep: (report: StepReport) => void;
-  onOutput: (report: OutputReport) => void;
+  /**
+   * The run's output, and what it was made from (`chain`): what steps of
+   * other photos reading this one key their results by, the same while
+   * the photo shows the same.
+   */
+  onOutput: (report: OutputReport, chain: string) => void;
   /** What a slow layer is doing right now, e.g. loading a model. */
   onStatus?: (message: string) => void;
   /** How far a long layer is (a model's tiles done of all of them). */
@@ -335,7 +340,7 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     run.reject(new Error(data.error));
   } else {
     runs.delete(data.photoId);
-    run.handlers.onOutput(data.report);
+    run.handlers.onOutput(data.report, data.chain);
     run.resolve('done');
   }
 }

@@ -159,5 +159,5 @@ export async function run(
     ));
   if (!live()) return;
   photo.output = { chain, report };
-  post({ type: 'output', photoId, revision, report });
+  post({ type: 'output', photoId, revision, report, chain });
 }
