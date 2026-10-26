@@ -170,8 +170,7 @@ export function SamplePage({
           />
         </div>
 
-        {/* Another sample is new steps, from its finished picture. */}
-        <SampleSteps key={sample.id} sample={sample} />
+        <SampleSteps sample={sample} />
 
         <section
           aria-labelledby="sample-more"

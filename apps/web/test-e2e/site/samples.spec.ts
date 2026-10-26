@@ -79,7 +79,9 @@ test('a step’s card brings it to the picture, and nothing else moves', async (
   await expect(line).toHaveAttribute('aria-current', 'step');
   await expect(tagOf(page)).toHaveText(/^Step 04 \//);
   await expect(
-    stepsOf(page).getByRole('img', { name: /step 4 of/ }),
+    stepsOf(page).getByRole('img', {
+      name: 'A repeat pattern for takeout paper, step 4 of 7: Make the patterns',
+    }),
   ).toBeVisible();
   await settle(page);
   expect(layoutChanges(before, await measureLayout(page, PLACES))).toEqual([]);
@@ -237,7 +239,9 @@ test('the picture stays in place beside the cards as they go by', async ({
   await page.goto('/samples/product-ad');
   const cards = stepsOf(page).getByRole('listitem');
   await cards.nth(2).scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 200);
+  // Scrolled at once (a wheel's scroll goes on after it returns): the band
+  // is stuck by the time it is read.
+  await page.evaluate(() => window.scrollBy({ top: 200, behavior: 'instant' }));
   await expect(bandOf(page)).toBeInViewport();
   const at = await bandOf(page).boundingBox();
   await cards.nth(11).scrollIntoViewIfNeeded();
@@ -259,7 +263,9 @@ test('another sample starts on its own finished picture', async ({ page }) => {
   await expect(page).toHaveURL(/\/samples\/product-ad$/);
   await expect(tagOf(page)).toHaveText('Step 12 / 12');
   await expect(
-    stepsOf(page).getByRole('img', { name: /step 12 of 12/ }),
+    stepsOf(page).getByRole('img', {
+      name: 'A serum launch ad, step 12 of 12: Final check',
+    }),
   ).toBeVisible();
 });
 

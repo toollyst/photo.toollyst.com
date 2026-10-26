@@ -231,7 +231,7 @@ export function SampleSteps({ sample }: { sample: Sample }) {
               className="relative h-4 flex-1 overflow-hidden rounded-full border-3 border-pop-line bg-pop-card"
             >
               <span
-                className="absolute inset-y-0 left-0 border-r-3 border-pop-line bg-pop-lemon transition-all duration-300 motion-reduce:transition-none"
+                className="absolute inset-y-0 left-0 border-r-3 border-pop-line bg-pop-lemon transition-[width] duration-300 motion-reduce:transition-none"
                 style={{ width: `${((at + 1) / steps.length) * 100}%` }}
               />
             </span>
