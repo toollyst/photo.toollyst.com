@@ -16,26 +16,30 @@ import {
 // On a tablet held up a section is a window too; a window too short for the
 // words beside the cover lets the section grow, never cut.
 
-// Each test opens a page at many sizes.
-test.describe.configure({ timeout: 90_000 });
+const PATHS = ['/', '/samples', '/samples/product-ad'];
 
-test('a tablet’s sections are a window each when held up', async ({ page }) => {
-  for (const height of [900, 1180]) {
-    await page.setViewportSize({ width: 820, height });
-    await page.goto('/');
-    await expectHomeScreens(page, `/ at ${height}`);
-    for (const path of ['/samples', '/samples/product-ad']) {
+for (const height of [900, 1180])
+  for (const path of PATHS)
+    test(`a tablet’s ${path} has a window per section when held up at ${height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 820, height });
       await page.goto(path);
-      const first = await screenOf(page, '--pop-first-screen');
-      for (const section of await heightsOf(page, FIRST_SCREEN))
-        expect(section.height, `${path} at ${height}`).toBe(Math.round(first));
-    }
-  }
-});
+      if (path === '/') await expectHomeScreens(page, `/ at ${height}`);
+      else {
+        const first = await screenOf(page, '--pop-first-screen');
+        for (const section of await heightsOf(page, FIRST_SCREEN))
+          expect(section.height, `${path} at ${height}`).toBe(
+            Math.round(first),
+          );
+      }
+    });
 
-test('nothing runs over or is cut at any height', async ({ page }) => {
-  for (const height of [640, 760, 900, 1180])
-    for (const path of ['/', '/samples', '/samples/product-ad']) {
+for (const height of [640, 760, 900, 1180])
+  for (const path of PATHS)
+    test(`nothing on ${path} runs over or is cut at 820×${height}`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 820, height });
       await page.goto(path);
       await expectNoHorizontalOverflow(page);
@@ -51,8 +55,7 @@ test('nothing runs over or is cut at any height', async ({ page }) => {
       if (path === '/')
         for (const section of await heightsOf(page, HOME_LATER))
           expect(section.height).toBeGreaterThanOrEqual(screen);
-    }
-});
+    });
 
 test('a section’s picture grows with the window and its words keep their size', async ({
   page,

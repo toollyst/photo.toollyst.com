@@ -263,7 +263,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           aria-labelledby="home-questions"
           className={cn(
             WRAP,
-            'grid sm:min-h-(--pop-screen) sm:content-start scroll-mt-8 gap-x-16 gap-y-7 pt-28 pb-10 max-lg:pt-22 max-lg:pb-6 max-sm:gap-y-5.5 max-sm:pt-18 lg:grid-cols-[minmax(0,calc(min(69.5rem,100%_-_4rem)/3))_minmax(0,calc(min(69.5rem,100%_-_4rem)*2/3))]',
+            'grid sm:min-h-(--pop-screen) sm:content-start scroll-mt-8 gap-x-16 gap-y-7 pt-28 pb-10 max-lg:pt-22 max-lg:pb-6 max-sm:gap-y-5.5 max-sm:pt-18 lg:justify-between lg:grid-cols-[minmax(0,calc(min(69.5rem,100%_-_4rem)/3))_minmax(0,calc(min(69.5rem,100%_-_4rem)*2/3))]',
           )}
         >
           <div className="grid content-start gap-3.5 sm:max-lg:flex sm:max-lg:items-end sm:max-lg:justify-between sm:max-lg:gap-5">

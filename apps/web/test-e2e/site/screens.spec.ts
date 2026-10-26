@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import {
   expect,
   expectNoCutText,
@@ -22,14 +24,11 @@ import {
 
 const HEIGHTS = [640, 760, 900, 1200];
 
-// Each test opens a page at many sizes.
-test.describe.configure({ timeout: 90_000 });
-
-test('each of the home’s sections is a window, whatever the window’s height', async ({
-  page,
-}) => {
-  for (const width of [1024, 1280, 1920])
-    for (const height of HEIGHTS) {
+for (const width of [1024, 1280, 1920])
+  for (const height of HEIGHTS)
+    test(`each of the home’s sections is a window at ${width}×${height}`, async ({
+      page,
+    }) => {
       const where = `${width}×${height}`;
       await page.setViewportSize({ width, height });
       await page.goto('/');
@@ -51,26 +50,28 @@ test('each of the home’s sections is a window, whatever the window’s height'
       for (const name of ['Coming soon for Mac and Windows', 'See the samples'])
         for (const label of await page.getByRole('button', { name }).all())
           expect(await linesOf(label), `${name} at ${where}`).toBe(1);
-    }
-});
+    });
 
-test('the Korean home’s sections are windows too', async ({ page }) => {
-  for (const height of [900, 1200]) {
+for (const height of [900, 1200])
+  test(`the Korean home’s sections are windows too at 1280×${height}`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height });
     await page.goto('/ko');
     await expectHomeScreens(page, `/ko at ${height}`);
     await expectNoCutText(page, `/ko at ${height}`);
-  }
-});
+  });
 
-test('the samples’ first screen is one too', async ({ page }) => {
-  for (const [path, heights] of [
-    ['/samples', HEIGHTS],
-    ['/samples/product-ad', HEIGHTS],
-    // A long title and a long request keep their size: a taller window fits them.
-    ['/samples/noodle-pattern', [900, 1200]],
-  ] as const)
-    for (const height of heights) {
+for (const [path, heights] of [
+  ['/samples', HEIGHTS],
+  ['/samples/product-ad', HEIGHTS],
+  // A long title and a long request keep their size: a taller window fits them.
+  ['/samples/noodle-pattern', [900, 1200]],
+] as const)
+  for (const height of heights)
+    test(`${path}’s first screen is one too at 1280×${height}`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 1280, height });
       await page.goto(path);
       const first = await screenOf(page, '--pop-first-screen');
@@ -78,8 +79,7 @@ test('the samples’ first screen is one too', async ({ page }) => {
       expect(section?.height, `${path} at ${height}`).toBe(Math.round(first));
       await expectNoHorizontalOverflow(page);
       await expectNoCutText(page, `${path} at ${height}`);
-    }
-});
+    });
 
 test('an answer opens under its question, and nothing over it moves', async ({
   page,
@@ -96,19 +96,21 @@ test('an answer opens under its question, and nothing over it moves', async ({
   expect(layoutChanges(before, await measureLayout(page, OVER))).toEqual([]);
 });
 
-test('the wall covers its window, however tall', async ({ page }) => {
-  for (const [width, height] of [
-    [1920, 1200],
-    [1280, 760],
-    [820, 1180],
-  ] as const) {
+for (const [width, height] of [
+  [1920, 1200],
+  [1280, 760],
+  [820, 1180],
+  [3440, 1440],
+] as const)
+  test(`the wall covers its window at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');
     const wall = page.locator('[aria-labelledby="home-start"]');
     await wall.scrollIntoViewIfNeeded();
     // Each corner of the section, in the tilted rows' own frame, falls
     // between the first row's top and the last row's foot (the night between
-    // the cards is the wall's; above or below the rows it would be bare).
+    // the cards is the wall's; above or below the rows it would be bare), and
+    // inside every row however far it has drifted (a run of it, half the row).
     const bare = await wall.evaluate((section) => {
       const rows = [...section.querySelectorAll<HTMLElement>('.site-wall-row')];
       const tilted = rows[0]?.parentElement;
@@ -126,6 +128,9 @@ test('the wall covers its window, however tall', async ({ page }) => {
         rows[0].offsetTop,
         last.offsetTop + last.offsetHeight,
       ];
+      const end = Math.min(
+        ...rows.map((row) => row.offsetLeft + row.offsetWidth / 2),
+      );
       const box = section.getBoundingClientRect();
       const out: string[] = [];
       for (const [x, y] of [
@@ -137,51 +142,82 @@ test('the wall covers its window, however tall', async ({ page }) => {
         const local = turn.transformPoint({ x: x - middleX, y: y - middleY });
         const down = local.y + tilted.offsetHeight / 2;
         const along = local.x + tilted.offsetWidth / 2;
-        if (down < top || down > foot || along < 0)
+        if (down < top || down > foot || along < 0 || along > end)
           out.push(`${Math.round(x)},${Math.round(y)}`);
       }
       return out;
     });
-    expect(bare, `${width}×${height}`).toEqual([]);
-  }
-});
+    expect(bare).toEqual([]);
+  });
 
-test('a big window’s pictures grow with it, the words keep their lines', async ({
-  page,
-}) => {
-  const WORDS = ['#app h1', '#what h2', '#design h2', '#questions h2'];
-  const look = async (width: number, height: number) => {
+// A big window's frame widens: its pictures grow, the boxes of words keep
+// the widths the 1240 frame gives them. Weighed against a window as wide
+// but too short to widen the frame: a title's size follows the width
+// (`--pop-type-giant` is 10vw up to 140 px), the frame doesn't change it.
+
+const frameOf = (page: Page) =>
+  page
+    .locator('header')
+    .evaluate((node) => Math.round(node.getBoundingClientRect().width));
+
+for (const [width, height] of [
+  [1280, 800],
+  [1920, 760],
+] as const)
+  test(`a ${width}×${height} window keeps the 1240 frame`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');
-    const widthOf = (selector: string) =>
-      page
-        .locator(selector)
-        .first()
-        .evaluate((node) => Math.round(node.getBoundingClientRect().width));
-    return {
-      frame: await widthOf('header'),
-      words: await Promise.all(WORDS.map(widthOf)),
+    expect(await frameOf(page)).toBe(1240);
+  });
+
+/** Each page's boxes of words, and the pictures that grow beside them. */
+const BOXES = {
+  '/': {
+    words: [
+      '#app h1',
+      '#what h2',
+      '#design h2',
+      '#questions h2',
       // The questions' answers, beside their title.
-      answers: await widthOf('#questions > :last-child'),
-      pictures: await Promise.all(['#app figure', '#design img'].map(widthOf)),
-    };
-  };
-  // A 1280 × 800 window and a wide but short one keep the 1240 frame.
-  const usual = await look(1280, 800);
-  expect(usual.frame).toBe(1240);
-  expect((await look(1920, 760)).frame).toBe(1240);
-  for (const [width, height] of [
-    [1920, 1200],
-    [2560, 1440],
-  ] as const) {
-    const where = `${width}×${height}`;
-    const big = await look(width, height);
-    expect(big.frame, where).toBe(1600);
-    expect(big.words).toEqual(usual.words);
-    expect(big.answers).toBe(usual.answers);
-    for (const [at, picture] of big.pictures.entries())
-      expect(picture, where).toBeGreaterThan((usual.pictures[at] ?? 0) + 100);
-    await expectNoHorizontalOverflow(page);
-    await expectHomeScreens(page, where);
-  }
-});
+      '#questions > :last-child',
+    ],
+    pictures: ['#app figure', '#design img'],
+  },
+  '/samples': { words: ['main h1'], pictures: [] },
+  '/samples/product-ad': {
+    words: ['#sample-title', '#steps ol'],
+    pictures: [],
+  },
+} as const;
+
+for (const [width, height] of [
+  [1920, 1200],
+  [2560, 1440],
+] as const)
+  for (const [path, boxes] of Object.entries(BOXES))
+    test(`${path}’s box widths at ${width}×${height}: the frame widens, the words keep theirs`, async ({
+      page,
+    }) => {
+      const look = async (width: number, height: number) => {
+        await page.setViewportSize({ width, height });
+        await page.goto(path);
+        const widthOf = (selector: string) =>
+          page
+            .locator(selector)
+            .first()
+            .evaluate((node) => Math.round(node.getBoundingClientRect().width));
+        return {
+          frame: await frameOf(page),
+          words: await Promise.all(boxes.words.map(widthOf)),
+          pictures: await Promise.all(boxes.pictures.map(widthOf)),
+        };
+      };
+      const usual = await look(width, 760);
+      const big = await look(width, height);
+      expect(big.frame).toBe(1600);
+      expect(big.words).toEqual(usual.words);
+      for (const [at, picture] of big.pictures.entries())
+        expect(picture).toBeGreaterThan((usual.pictures[at] ?? 0) + 100);
+      await expectNoHorizontalOverflow(page);
+      if (path === '/') await expectHomeScreens(page, `${width}×${height}`);
+    });

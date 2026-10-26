@@ -6,10 +6,13 @@ import type { CSSProperties, ReactNode } from 'react';
 import { finalImage, type Sample, samplePath } from '../../../entities/sample';
 
 /**
- * How many rows the wall has, enough to cover a 1048 px screen past its
- * tilt; each has every sample, from a different one.
+ * How many rows the wall has; each has every sample, from a different one.
+ * Tilted 7°, the rows must span a band of width × sin 7° + height × cos 7°
+ * across the section: six rows of a computer's cards (262.5 px tall, 30 px
+ * apart, 1755 px) cover a 1048 px screen up to a 5800 px window, and a run
+ * of 22 samples (238 px each) covers it along up to a 4300 px one.
  */
-const ROWS = 5;
+const ROWS = 6;
 
 /** The cards' coloured shadows and slight tilts, one after another. */
 const SHADOWS = [
