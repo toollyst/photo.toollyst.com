@@ -57,15 +57,14 @@ export type DesktopBridge = {
    */
   parts: DesktopPartWrites;
   /**
-   * Writes a document (a project file) to `path` when the person picked or
-   * opened it there, else where they pick in the save dialog. Returns the
-   * path written, or null when they cancel.
+   * Starts writing a document (a project file) at `path` when the person
+   * picked or opened it there, else where they pick in the save dialog; its
+   * parts go by `parts`. The write's id and path, or null when they cancel.
    */
   saveDocument(
     fileName: string,
-    data: Uint8Array,
     path: string | null,
-  ): Promise<string | null>;
+  ): Promise<{ id: number; path: string } | null>;
   writeClipboard(text: string): Promise<void>;
   /** Puts a PNG picture on the system clipboard. */
   writeClipboardImage(png: Uint8Array): Promise<void>;

@@ -89,6 +89,17 @@ export function createDesktopFileStore(
  * page is also rendered ahead of time, with no window at all).
  */
 export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
+  /** A document written where the app says, in parts; its path, or null. */
+  const saveDocument = async (
+    fileName: string,
+    data: Blob,
+    path: string | null,
+  ) => {
+    const started = await bridge().saveDocument(fileName, path);
+    if (!started) return null;
+    await sendParts(bridge().parts, started.id, data);
+    return started.path;
+  };
   const files: DesktopBridge['files'] = {
     read: (path) => bridge().files.read(path),
     write: (path, data) => bridge().files.write(path, data),
@@ -163,19 +174,11 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     },
     documents: {
       async saveAs(data, fileName) {
-        const path = await bridge().saveDocument(
-          fileName,
-          new Uint8Array(await data.arrayBuffer()),
-          null,
-        );
+        const path = await saveDocument(fileName, data, null);
         return path ? { name: nameOf(path), id: path } : null;
       },
       async save(place, data) {
-        const path = await bridge().saveDocument(
-          place.name,
-          new Uint8Array(await data.arrayBuffer()),
-          place.id,
-        );
+        const path = await saveDocument(place.name, data, place.id);
         if (!path) throw new Error('The project was not saved.');
       },
       placeOf: (file) => places.get(file) ?? null,
