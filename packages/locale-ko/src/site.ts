@@ -55,31 +55,39 @@ export const site: Messages = {
   Sitemap: '사이트맵',
   Language: '언어',
 
-  // Samples to replay (entities/sample, widgets/sample-replay, pages/sample)
+  // A sample, step by step (entities/sample, widgets/sample-steps, pages/sample)
+  'All samples': '모든 샘플',
+  '{title}, {say}': '{say} {title}',
+  'made by AI.': 'AI가 만든',
+  'They asked': '요청',
+  'Play the {count} steps': '{count}단계 재생',
+  '{title}, finished': '{title}, 완성',
+  'See all {count}': '{count}개 모두 보기',
+  'Step by step. {say}': '한 단계씩. {say}',
+  'Each one a layer.': '단계마다 레이어.',
+  '{title}, step {n} of {count}: {name}':
+    '{title}, {count}단계 중 {n}단계: {name}',
+  'Step {n} / {count}': '단계 {n} / {count}',
+  'Step before': '이전 단계',
+  'Next step': '다음 단계',
   Samples: '샘플',
-  '“{request}”': '“{request}”',
   '{steps} steps': '{steps}단계',
   '{steps} steps · 1 check': '{steps}단계 · 확인 1번',
   '{steps} steps · {checks} checks': '{steps}단계 · 확인 {checks}번',
   Replay: '다시 보기',
-  'Step {n}: {name}': '{n}단계: {name}',
   'More samples': '다른 샘플',
   'Check again': '다시 확인',
   'The name': '이름',
 
   // The home (pages/home): chapters of samples
   Design: '디자인',
-  'Posters, logos and charts. Vector to the last point.':
-    '포스터, 로고, 차트. 마지막 점까지 벡터로.',
   'Many photos': '여러 사진',
-  'One look across every shot.': '모든 사진을 하나의 톤으로.',
   'To be continued.': '다음 이야기는 곧.',
   '{count} samples · every step recorded': '샘플 {count}개 · 모든 단계 기록',
   'Every picture here was made in the app by an AI, step by step, and each one opens into its layers. Pick one to replay it. The app is almost ready for Mac and Windows.':
     '여기 있는 그림은 모두 AI가 앱에서 단계별로 만들었고, 하나하나 레이어로 열립니다. 하나를 골라 다시 보세요. Mac·Windows 앱이 곧 나옵니다.',
   Steps: '단계',
   'Step {n} of {count}: {name}': '{count}단계 중 {n}단계: {name}',
-  '{n} / {count}': '{n} / {count}',
 
   // Samples recorded 2026-10-20
   'One mark': '마크 하나로',
@@ -111,20 +119,12 @@ export const site: Messages = {
     '사진은 사용자의 컴퓨터에 남습니다. 연결한 AI가 보겠다고 요청한 사진만 컴퓨터를 벗어납니다.',
   'The website has no editor. The editor is the app for Mac and Windows.':
     '웹사이트에는 편집기가 없습니다. 편집기는 Mac·Windows 앱입니다.',
-  'Make one in the app': '앱에서 만들기',
   '{title}, made by AI': 'AI가 만든 {title}',
   'Watch every step the AI took in Toollyst Photo to make it: “{request}”':
     'AI가 Toollyst Photo에서 이것을 만든 모든 단계를 보세요: “{request}”',
-  'Every step the AI took in Toollyst Photo, with the tool it called, recorded as it worked. Each one is a layer you can open and change.':
-    'AI가 Toollyst Photo에서 거친 모든 단계와 부른 도구를 작업하는 그대로 기록했습니다. 단계마다 직접 열어 고칠 수 있는 레이어입니다.',
   'every step the AI took for “{request}”':
     '“{request}” 요청에 AI가 거친 모든 단계',
   AI: 'AI',
-  'Previous samples': '이전 샘플',
-  'Next samples': '다음 샘플',
-  Conversation: '대화',
-  'The request': '요청',
-  'The result': '결과',
   'Camera RAW, PSD files with their layers, and SVG and PDF as layers.':
     '카메라 RAW, 레이어가 살아 있는 PSD 파일, 레이어로 여는 SVG와 PDF.',
   'AI apps edit photos in the app over MCP, with the same layers a person uses.':

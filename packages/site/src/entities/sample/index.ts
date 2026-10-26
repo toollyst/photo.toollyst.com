@@ -1,3 +1,4 @@
+export { kindOf, SAMPLE_KINDS, type SampleKindLook } from './lib/kinds';
 export {
   layersAt,
   type SampleLayer,
@@ -8,11 +9,12 @@ export {
   checksOf,
   compareImages,
   finalImage,
+  isCheck,
   sampleById,
   samplePath,
   stepImage,
+  toolsOf,
 } from './lib/sample';
 export { SAMPLES } from './model/samples';
 export type { Sample, SampleKind, SampleStep } from './model/types';
-export { AiTurn, RequestBubble, RequestCard } from './ui/chat';
 export { SampleCard } from './ui/sample-card';

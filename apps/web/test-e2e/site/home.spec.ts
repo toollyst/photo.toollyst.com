@@ -248,7 +248,7 @@ test('the page ends on a wall of every sample, each leading to its replay', asyn
   await page.mouse.click(spot.x, spot.y);
   await expect(page).toHaveURL(new RegExp(`${spot.href}$`));
   await expect(
-    page.getByRole('heading', { level: 1, name: /, made by AI$/ }),
+    page.getByRole('heading', { level: 1, name: /, made by AI\.$/ }),
   ).toBeVisible();
 });
 

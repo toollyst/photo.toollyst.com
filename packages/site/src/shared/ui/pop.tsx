@@ -1,5 +1,5 @@
 import { cn } from '@photo/ui/lib/utils';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 /**
  * The site's pop look (the design canvas, 930–950), what classes can't say
@@ -106,6 +106,41 @@ export function withPart(text: string, name: string, part: ReactNode) {
   );
 }
 
+/**
+ * A round sticker with a count, its words whole in the page's language
+ * ("{count} steps") with the number set big.
+ */
+export function CountBadge({
+  n,
+  words,
+  className,
+}: {
+  n: number;
+  words: string;
+  /** Where it sits on its picture, and its size there. */
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'absolute -top-7.5 -right-4.5 z-10 grid size-26 rotate-10 place-items-center content-center rounded-full border-3 border-pop-line bg-pop-violet text-pop-white shadow-pop-sm max-lg:-top-7 max-lg:-right-2 max-lg:size-22 max-sm:size-19.5',
+        className,
+      )}
+    >
+      <span className="grid justify-items-center font-mono text-(length:--pop-type-3xs) tracking-wider uppercase">
+        {withPart(
+          words,
+          'count',
+          <span className="pop-display text-(length:--pop-type-4xl) max-sm:text-(length:--pop-type-3xl)">
+            {n}
+          </span>,
+        )}
+      </span>
+    </span>
+  );
+}
+
 /** A section's small name over its title. */
 export function Eyebrow({
   children,
@@ -162,5 +197,68 @@ export function YouSaid({
         “{words}”
       </span>
     </p>
+  );
+}
+
+/**
+ * A tape of words that drifts across the page, past its box on both sides
+ * (the box that holds it clips it): big words in the display type, or
+ * small ones in mono; a star between them, or a dot.
+ */
+export function Tape({
+  words,
+  big,
+  star = big,
+  className,
+}: {
+  words: readonly string[];
+  big: boolean;
+  star?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      data-bleed
+      className={cn(
+        'absolute -inset-x-10 overflow-hidden border-y-3 border-pop-line',
+        className,
+      )}
+    >
+      <div
+        className={cn('pop-tape', !big && 'pop-tape-back')}
+        style={{ '--run': big ? '38s' : '44s' } as CSSProperties}
+      >
+        {[...words, ...words].map((word, at) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: the words repeat
+            key={at}
+            className={cn(
+              'flex items-center whitespace-nowrap',
+              big
+                ? 'pop-display gap-7 px-3.5 py-4 text-(length:--pop-type-4xl) max-lg:gap-5.5 max-lg:px-2.5 max-lg:py-3 max-lg:text-(length:--pop-type-3xl) max-sm:gap-4.5 max-sm:py-2.5 max-sm:text-(length:--pop-type-2xl)'
+                : 'gap-5.5 px-3 py-3.5 font-mono text-(length:--pop-type-md) tracking-wider uppercase max-lg:text-(length:--pop-type-sm)',
+            )}
+          >
+            {word}
+            {star ? (
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                className={cn(
+                  'fill-pop-ink',
+                  big
+                    ? 'size-6.5 max-lg:size-5.5 max-sm:size-4.5'
+                    : 'size-3.5 max-sm:size-3',
+                )}
+              >
+                <path d="M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z" />
+              </svg>
+            ) : (
+              <span className="size-2.25 rounded-full bg-pop-lemon" />
+            )}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }

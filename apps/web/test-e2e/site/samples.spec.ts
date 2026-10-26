@@ -1,3 +1,5 @@
+import type { Locator, Page } from '@playwright/test';
+
 import {
   expect,
   expectNoCutText,
@@ -6,133 +8,284 @@ import {
 } from '../fixtures';
 import { holdPictures } from './pictures';
 
-// The site's samples: what an AI made in the app, replayed from
-// pictures drawn when it was recorded (docs/samples.md). Nothing runs.
+// A sample's page (the design canvas, 950): what an AI made in the app,
+// step by step, from pictures drawn when it was recorded (docs/samples.md).
+// Nothing runs.
 
-test('a replay’s row of more samples opens their replays', async ({
+/** The steps: the picture that stays, its controls and every card. */
+const stepsOf = (page: Page) =>
+  page.getByRole('region', { name: /^Step by step\. Each one a layer\.$/ });
+
+/** The step the picture shows, by its tag ("Step 09 / 12"). */
+const tagOf = (page: Page) => stepsOf(page).getByText(/^Step \d+ \/ \d+$/);
+
+/** How many lines a one-line label's words take (its icon aside). */
+const linesOf = (label: Locator) =>
+  label.evaluate((element) => {
+    const tops = new Set<number>();
+    const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects())
+        if (rect.width > 0) tops.add(Math.round(rect.top));
+    }
+    return tops.size;
+  });
+
+test('a sample’s page says what was asked, beside the finished picture, then every step', async ({
   page,
-  assets,
 }) => {
-  await page.goto('/samples/dusk-house');
-  const more = page.getByRole('list', { name: 'More samples' });
-  // Every other sample, from the one after this.
+  await page.goto('/samples/product-ad');
+  const top = page.getByRole('region', {
+    name: 'A serum launch ad, made by AI.',
+  });
+  await expect(top.getByText('They asked')).toBeVisible();
+  await expect(top).toContainText('Turn this plain shot of our serum bottle');
   await expect(
-    more.getByRole('link', { name: /A serum launch ad/ }),
-  ).toHaveAttribute('href', '/samples/product-ad');
-  await expect(
-    more.getByRole('link', { name: /A listing photo at dusk/ }),
-  ).toHaveCount(0);
-  const ticket = more.getByRole('link', { name: /A 3D esports logo/ });
-  await ticket.scrollIntoViewIfNeeded();
-  // Each card shows the finished picture, from our assets.
-  await expect
-    .poll(() =>
-      assets.some((path) => path.startsWith('photo/replays/volt-3d/')),
-    )
-    .toBe(true);
-
-  await ticket.click();
-  await expect(page).toHaveURL(/\/samples\/volt-3d$/);
-  await expect(
-    page.getByRole('heading', {
-      level: 1,
-      name: 'A 3D esports logo, made by AI',
-    }),
+    top.getByRole('img', { name: 'A serum launch ad, finished' }),
   ).toBeVisible();
-  await expect(page).toHaveTitle(/A 3D esports logo, made by AI/);
+  await expect(top.getByText(/^Photos · 12 steps/)).toBeVisible();
+  await expect(top.getByRole('link', { name: 'All samples' })).toHaveAttribute(
+    'href',
+    '/samples',
+  );
+  // The page's title for search is as before.
+  await expect(page).toHaveTitle(/A serum launch ad, made by AI/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
-    /\/samples\/volt-3d$/,
+    /\/samples\/product-ad$/,
   );
+  // Every step a card; the picture starts on the finished one.
+  await expect(stepsOf(page).getByRole('listitem')).toHaveCount(12);
+  await expect(tagOf(page)).toHaveText('Step 12 / 12');
+  await expect(
+    stepsOf(page).getByRole('button', { name: 'Next step' }),
+  ).toBeDisabled();
+  await expectNoHorizontalOverflow(page);
+  await expectNoCutText(page);
+});
+
+test('every step is in the page’s HTML, and Play is a way down to them', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/samples/product-ad');
+  const cards = stepsOf(page).getByRole('listitem');
+  await expect(cards).toHaveCount(12);
+  await expect(cards.nth(8)).toContainText('The product line');
+  await expect(
+    page.getByRole('link', { name: 'Play the 12 steps' }),
+  ).toHaveAttribute('href', '#steps');
+  await context.close();
+});
+
+test('a step’s card brings it to the picture, and the others stay put', async ({
+  page,
+}) => {
+  await page.goto('/samples/product-ad');
+  const cards = stepsOf(page).getByRole('listitem');
+  const places = () =>
+    cards.evaluateAll((items) =>
+      items.map((item) => [
+        (item as HTMLElement).offsetTop,
+        (item as HTMLElement).offsetHeight,
+      ]),
+    );
+  const before = await places();
+  const line = stepsOf(page).getByRole('button', { name: /^09\s*The product/ });
+  await line.click();
+  await expect(line).toHaveAttribute('aria-current', 'step');
+  await expect(tagOf(page)).toHaveText('Step 09 / 12');
+  await expect(
+    stepsOf(page).getByRole('img', {
+      name: 'A serum launch ad, step 9 of 12: The product line',
+    }),
+  ).toBeVisible();
+  expect(await places()).toEqual(before);
+});
+
+test('the step before and the next, by mouse and by keys, said to a reader', async ({
+  page,
+}) => {
+  await page.goto('/samples/coffee-year');
+  const back = stepsOf(page).getByRole('button', { name: 'Step before' });
+  await back.click();
+  await expect(tagOf(page)).toHaveText('Step 09 / 10');
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(tagOf(page)).toHaveText('Step 08 / 10');
+  await expect(stepsOf(page).locator('[aria-live="polite"]')).toHaveText(
+    /^Step 8 of 10: /,
+  );
+  const next = stepsOf(page).getByRole('button', { name: 'Next step' });
+  await next.focus();
+  await page.keyboard.press('Space');
+  await expect(tagOf(page)).toHaveText('Step 09 / 10');
+  // A card is a button to the keys too.
+  await stepsOf(page).getByRole('button', { name: /^02/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(tagOf(page)).toHaveText('Step 02 / 10');
+});
+
+test('Play goes through the steps from the first, until one is picked', async ({
+  page,
+}) => {
+  await page.goto('/samples/coffee-year');
+  await page.getByRole('link', { name: 'Play the 10 steps' }).click();
+  await expect(page).toHaveURL(/#steps$/);
+  await expect(tagOf(page)).toHaveText('Step 01 / 10');
+  await expect(tagOf(page)).toHaveText('Step 02 / 10', { timeout: 6000 });
+  // A step picked holds it.
+  await stepsOf(page).getByRole('button', { name: /^05/ }).click();
+  await expect(tagOf(page)).toHaveText('Step 05 / 10');
+  await page.waitForTimeout(3000);
+  await expect(tagOf(page)).toHaveText('Step 05 / 10');
 });
 
 test.describe('with less motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
-  test('a replay starts on what was asked and what came of it, then follows the conversation', async ({
-    page,
-  }) => {
-    await page.goto('/samples/product-ad');
-    // What was asked comes first, under the title.
-    await expect(
-      page.getByRole('figure', { name: 'The request' }),
-    ).toContainText('Turn this plain shot of our serum bottle');
-    const replay = page.getByRole('region', { name: 'Replay' });
-    // Beside the request, the finished ad.
-    await expect(replay.getByText('The result')).toBeVisible();
-    await expect(
-      replay.getByRole('img', { name: 'A serum launch ad' }),
-    ).toBeVisible();
-
-    // A turn of the conversation brings its step to the picture.
-    const chat = replay.getByRole('list', { name: 'Conversation' });
-    const line = chat.getByRole('button', { name: /The product line/ });
-    await line.click();
-    await expect(line).toHaveAttribute('aria-current', 'step');
-    await expect(replay.getByText('9 / 12')).toBeVisible();
-    await expect(
-      replay.getByRole('img', { name: 'Step 9: The product line' }),
-    ).toBeVisible();
-    await expectNoCutText(page);
+  test('Play only goes to the first step', async ({ page }) => {
+    await page.goto('/samples/coffee-year');
+    await page.getByRole('link', { name: 'Play the 10 steps' }).click();
+    await expect(tagOf(page)).toHaveText('Step 01 / 10');
+    await page.waitForTimeout(3000);
+    await expect(tagOf(page)).toHaveText('Step 01 / 10');
   });
 });
 
-test('a replay’s finished picture comes first, and each step’s a little before it is read', async ({
+test('the checks are on mint, every other step on a card', async ({ page }) => {
+  await page.goto('/samples/product-ad');
+  // Away from the last (the one shown is violet).
+  await stepsOf(page).getByRole('button', { name: /^01/ }).click();
+  const cards = await stepsOf(page)
+    .getByRole('listitem')
+    .getByRole('button')
+    .evaluateAll((buttons) =>
+      buttons
+        .filter((button) => !button.hasAttribute('aria-current'))
+        .map((button) => ({
+          check: /\bcheck\b/.test(
+            button.querySelector('span:nth-child(3)')?.textContent ?? '',
+          ),
+          mint: button.classList.contains('bg-pop-field-mint'),
+        })),
+    );
+  expect(cards.some((card) => card.check)).toBe(true);
+  for (const card of cards) expect(card.mint).toBe(card.check);
+});
+
+test('the tape names the tools the AI called, only as recorded', async ({
+  page,
+}) => {
+  await page.goto('/samples/dusk-house');
+  const tape = page.locator('main [data-bleed]').first();
+  await expect(tape).toContainText('replace_sky');
+  await page.goto('/samples/magazine-spread');
+  await expect(page.locator('main [data-bleed]').first()).not.toContainText(
+    '…',
+  );
+});
+
+test('a sample’s finished picture comes first, and each step’s a little before it is shown', async ({
   page,
 }) => {
   const pictures = await holdPictures(page, 'coffee-year');
   // Held, the picture keeps the page from loading: on once it is parsed.
   await page.goto('/samples/coffee-year', { waitUntil: 'domcontentloaded' });
-  const replay = page.getByRole('region', { name: 'Replay' });
-  // The finished picture alone, not lazy, ahead of everything else.
-  const result = replay.getByRole('img', {
-    name: 'A year in coffee, in charts',
+  const finished = page.getByRole('img', {
+    name: 'A year in coffee, in charts, finished',
   });
-  await expect(replay.locator('img')).toHaveCount(1);
-  await expect(result).toHaveAttribute('src', /\/10\.webp$/);
-  await expect(result).toHaveAttribute('loading', 'eager');
-  await expect(result).toHaveAttribute('fetchpriority', 'high');
-  await expect.poll(() => pictures.asked).toEqual(['10.webp']);
-  // Once it is in, the first two steps'; reading on, the next.
+  await expect(finished).toHaveAttribute('src', /\/10\.webp$/);
+  await expect(finished).toHaveAttribute('loading', 'eager');
+  await expect(finished).toHaveAttribute('fetchpriority', 'high');
+  await expect.poll(() => [...new Set(pictures.asked)]).toEqual(['10.webp']);
+  // Once it is in, the first two steps'; on to the third, up to the fifth.
   pictures.letGo();
   const asked = () => [...new Set(pictures.asked)].sort();
   await expect.poll(asked).toEqual(['01.webp', '02.webp', '10.webp']);
-  await replay
-    .locator('[data-step="2"]')
-    .evaluate((turn) => turn.scrollIntoView({ block: 'center' }));
-  await expect(replay.getByText('3 / 10')).toBeVisible();
+  await stepsOf(page).getByRole('button', { name: /^03/ }).click();
+  await expect(tagOf(page)).toHaveText('Step 03 / 10');
   await expect.poll(asked).toContain('05.webp');
   expect(asked()).not.toContain('06.webp');
 });
 
-test('a replay shows the step being read', async ({ page }) => {
-  await page.goto('/samples/coffee-year');
-  const replay = page.getByRole('region', { name: 'Replay' });
-  // Read down to the third turn: the picture follows.
-  await replay
-    .locator('[data-step="2"]')
-    .evaluate((turn) => turn.scrollIntoView({ block: 'center' }));
-  await expect(replay.getByText('3 / 10')).toBeVisible();
-  await expect(
-    replay.locator('[data-step="2"]').getByRole('button'),
-  ).toHaveAttribute('aria-current', 'step');
-  await expectNoHorizontalOverflow(page);
+test('the picture stays beside the cards as they go by', async ({ page }) => {
+  await page.goto('/samples/product-ad');
+  await stepsOf(page).getByRole('listitem').nth(10).scrollIntoViewIfNeeded();
+  const picture = await tagOf(page).boundingBox();
+  if (!picture) throw new Error('no picture');
+  expect(picture.y).toBeGreaterThan(0);
+  expect(picture.y).toBeLessThan(800);
 });
 
-test('the Korean replay speaks Korean', async ({ page }) => {
-  await page.goto('/ko/samples/product-ad');
+test('the samples after it close the page, each to its own', async ({
+  page,
+  assets,
+}) => {
+  await page.goto('/samples/dusk-house');
+  const more = page.getByRole('region', { name: 'More samples' });
+  const cards = more.getByRole('listitem');
+  await expect(cards).toHaveCount(5);
+  await expect(
+    more.getByRole('link', { name: /^A serum launch ad/ }),
+  ).toHaveAttribute('href', '/samples/product-ad');
+  await expect(
+    more.getByRole('link', { name: /^A listing photo at dusk/ }),
+  ).toHaveCount(0);
+  // Counted from the samples there are.
+  await expect(more.getByRole('link', { name: 'See all 22' })).toHaveAttribute(
+    'href',
+    '/samples',
+  );
+  await more.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      assets.some((path) => path.startsWith('photo/replays/product-ad/')),
+    )
+    .toBe(true);
+  await more.getByRole('link', { name: /^A serum launch ad/ }).click();
+  await expect(page).toHaveURL(/\/samples\/product-ad$/);
   await expect(
     page.getByRole('heading', {
       level: 1,
-      name: 'AI가 만든 세럼 출시 광고',
+      name: 'A serum launch ad, made by AI.',
     }),
   ).toBeVisible();
+});
+
+test('the Korean page speaks Korean', async ({ page }) => {
+  await page.goto('/ko/samples/product-ad');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'AI가 만든 세럼 출시 광고' }),
+  ).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+  await expect(page.getByRole('link', { name: '12단계 재생' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'English' })).toHaveAttribute(
     'href',
     '/samples/product-ad',
   );
   await expectNoHorizontalOverflow(page);
+  await expectNoCutText(page);
+});
+
+test('the one-line labels stay on one line, in both languages', async ({
+  page,
+}) => {
+  for (const path of ['/samples/campaign-sets', '/ko/samples/campaign-sets'])
+    for (const width of [1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      for (const label of [
+        page.getByRole('link', { name: /^(All samples|모든 샘플)$/ }),
+        page.getByRole('link', { name: /^(Play the|\d+단계 재생)/ }),
+        page.getByRole('link', { name: /^(See all|\d+개 모두)/ }),
+        page.getByText(/^(Step|단계) \d+ \/ \d+$/),
+      ])
+        expect(await linesOf(label), `${path} at ${width}`).toBe(1);
+    }
 });
 
 test('crawlers find every sample, in both languages', async ({ request }) => {
@@ -143,84 +296,6 @@ test('crawlers find every sample, in both languages', async ({ request }) => {
   expect(llms).toContain('[A 3D esports logo]');
 });
 
-test('a replay’s row of more samples has no scrollbar: a mouse near an end moves it', async ({
-  page,
-}) => {
-  await page.goto('/samples/dusk-house');
-  const row = page.getByRole('list', { name: 'More samples' });
-  await row.scrollIntoViewIfNeeded();
-  expect(
-    await row.evaluate(
-      (list) => (list as HTMLElement).offsetHeight - list.clientHeight,
-    ),
-  ).toBe(0);
-  const next = page.getByRole('button', { name: 'Next samples' });
-  const previous = page.getByRole('button', { name: 'Previous samples' });
-  const box = await row.boundingBox();
-  if (!box) throw new Error('no row');
-  // In the middle, neither shows.
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(next).toHaveCSS('opacity', '0');
-  // Near the right end, the way on; at the start there is no way back.
-  await page.mouse.move(box.x + box.width - 40, box.y + box.height / 2);
-  await expect(next).toHaveCSS('opacity', '1');
-  await next.click();
-  await expect
-    .poll(() => row.evaluate((list) => list.scrollLeft))
-    .toBeGreaterThan(0);
-  await page.mouse.move(box.x + 40, box.y + box.height / 2);
-  await expect(previous).toHaveCSS('opacity', '1');
-  await expectNoHorizontalOverflow(page);
-});
-
-test('a replay’s row of more samples starts at the page’s edge and runs to the window’s', async ({
-  page,
-}) => {
-  for (const width of [1024, 1600]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/samples/dusk-house');
-    const row = page.getByRole('list', { name: 'More samples' });
-    await row.scrollIntoViewIfNeeded();
-    const title = await page
-      .getByRole('heading', { name: 'More samples' })
-      .boundingBox();
-    const first = await row.getByRole('listitem').first().boundingBox();
-    const box = await row.boundingBox();
-    if (!title || !first || !box) throw new Error('no row');
-    const window = await page.evaluate(
-      () => document.documentElement.clientWidth,
-    );
-    expect(Math.abs(first.x - title.x), `${width}`).toBeLessThan(1);
-    expect(box.x, `${width}`).toBeLessThan(1);
-    expect(Math.abs(box.x + box.width - window), `${width}`).toBeLessThan(1);
-    await expectNoHorizontalOverflow(page);
-  }
-});
-
-test('a sample card plays its steps while a mouse is over it', async ({
-  page,
-  assets,
-}) => {
-  await page.goto('/samples/dusk-house');
-  const card = page
-    .getByRole('list', { name: 'More samples' })
-    .getByRole('link', { name: /A serum launch ad/ });
-  await card.scrollIntoViewIfNeeded();
-  // The ticks on the picture: lit up to the step shown.
-  const lit = card.locator('[data-tick="lit"]');
-  const ticks = card.locator('[data-tick]');
-  const count = await ticks.count();
-  await expect(lit).toHaveCount(count);
-  await card.hover();
-  await expect.poll(() => assets).toContain('photo/replays/product-ad/01.webp');
-  await expect.poll(() => lit.count()).toBeGreaterThan(1);
-  // Playing takes 900 ms a step, ten of them, as each picture comes.
-  await expect.poll(() => lit.count(), { timeout: 25000 }).toBe(count);
-  // Leaving shows the finished picture again.
-  await page.mouse.move(0, 0);
-  await expect(lit).toHaveCount(count);
-});
-
 test('a sample’s page has the home’s bar', async ({ page }) => {
   await page.goto('/samples/product-ad');
   const bar = page.getByRole('navigation', { name: 'Sections' });
@@ -228,7 +303,6 @@ test('a sample’s page has the home’s bar', async ({ page }) => {
     'href',
     '/samples',
   );
-  await expect(bar.getByRole('link', { name: 'Connect AI' })).toHaveCount(0);
   await bar.getByRole('link', { name: 'Questions' }).click();
   await expect(page).toHaveURL(/\/#questions$/);
   await expect(

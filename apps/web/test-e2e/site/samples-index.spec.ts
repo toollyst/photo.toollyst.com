@@ -79,7 +79,7 @@ test('Surprise me shows another sample big, to replay', async ({ page }) => {
   await expect(replay).not.toHaveAttribute('href', '/samples/dusk-house');
   await replay.click();
   await expect(
-    page.getByRole('heading', { level: 1, name: /, made by AI$/ }),
+    page.getByRole('heading', { level: 1, name: /, made by AI\.$/ }),
   ).toBeVisible();
 });
 

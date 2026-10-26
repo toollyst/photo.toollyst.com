@@ -7,10 +7,14 @@ import {
   test,
 } from '../fixtures';
 
-test('a replay fits a phone, the widest picture too', async ({ page }) => {
-  for (const id of ['magazine-spread', 'shop-listing']) {
+test('a sample fits a phone, the widest picture and the longest words too', async ({
+  page,
+}) => {
+  for (const id of ['magazine-spread', 'shop-listing', 'dusk-house']) {
     await page.goto(`/samples/${id}`);
-    await expect(page.getByRole('region', { name: 'Replay' })).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Step by step. Each one a layer.' }),
+    ).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await expectNoCutText(page, id);
   }
@@ -58,4 +62,31 @@ test('on a phone, the samples are two columns, the kinds a lane over them', asyn
   ).toBe(true);
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page);
+});
+
+test('on a phone, the picture is a band over the cards that stays at the top', async ({
+  page,
+}) => {
+  await page.goto('/samples/product-ad');
+  const steps = page.getByRole('region', {
+    name: 'Step by step. Each one a layer.',
+  });
+  const tag = steps.getByText(/^Step \d+ \/ \d+$/);
+  await steps.getByRole('listitem').nth(9).scrollIntoViewIfNeeded();
+  const band = await tag.boundingBox();
+  if (!band) throw new Error('no band');
+  expect(band.y).toBeGreaterThan(0);
+  expect(band.y).toBeLessThan(400);
+  // A card under it, tapped, is the picture's step.
+  await steps.getByRole('button', { name: /^10/ }).tap();
+  await expect(tag).toHaveText('Step 10 / 12');
+  // The samples after it are a lane to swipe, inside the page.
+  const lane = page
+    .getByRole('region', { name: 'More samples' })
+    .getByRole('list');
+  await lane.scrollIntoViewIfNeeded();
+  expect(
+    await lane.evaluate((list) => list.scrollWidth > list.clientWidth),
+  ).toBe(true);
+  await expectNoHorizontalOverflow(page);
 });

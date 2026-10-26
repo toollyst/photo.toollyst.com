@@ -8,46 +8,20 @@ import { type CSSProperties, useState } from 'react';
 
 import {
   finalImage,
+  kindOf,
+  SAMPLE_KINDS,
   type Sample,
+  SampleCard,
   type SampleKind,
   samplePath,
 } from '../../../entities/sample';
 import { usePictureStack } from '../../../shared/lib/picture-stack';
 import {
+  CountBadge,
   POP_BUTTON,
   POP_PRIMARY,
   POP_SECONDARY,
-  withPart,
 } from '../../../shared/ui/pop';
-
-/** The kinds to show, each with its name and its cards' shadow. */
-const KINDS: readonly {
-  kind: SampleKind;
-  name: string;
-  shadow: string;
-  hover: string;
-}[] = [
-  {
-    kind: 'photo',
-    name: msg('Photos'),
-    shadow: 'shadow-pop-up pop-cast-sky',
-    hover: 'group-hover:shadow-pop-xl group-hover:pop-cast-sky',
-  },
-  {
-    kind: 'design',
-    name: msg('Design'),
-    shadow: 'shadow-pop-up pop-cast-tang',
-    hover: 'group-hover:shadow-pop-xl group-hover:pop-cast-tang',
-  },
-  {
-    kind: 'photos',
-    name: msg('Many photos'),
-    shadow: 'shadow-pop-up pop-cast-mint',
-    hover: 'group-hover:shadow-pop-xl group-hover:pop-cast-mint',
-  },
-];
-const kindOf = (kind: SampleKind) =>
-  KINDS.find((each) => each.kind === kind) ?? KINDS[0];
 
 /** The cards' slight tilts, one after another. */
 const TILT = [-2, 1.5, -1, 2, -1.5, 1];
@@ -112,37 +86,39 @@ export function SampleGallery({
         className,
       )}
     >
-      {[{ kind: 'all' as const, name: msg('All') }, ...KINDS].map((each) => {
-        const on = kind === each.kind;
-        const count =
-          each.kind === 'all'
-            ? samples.length
-            : samples.filter((sample) => sample.kind === each.kind).length;
-        return (
-          <button
-            key={each.kind}
-            type="button"
-            aria-pressed={on}
-            onClick={() => setKind(each.kind)}
-            className={cn(
-              FILTER,
-              on
-                ? 'bg-pop-violet text-pop-white shadow-pop-xs'
-                : 'bg-pop-white text-pop-ink hover:shadow-pop-xs',
-            )}
-          >
-            {t(each.name)}
-            <span
+      {[{ kind: 'all' as const, name: msg('All') }, ...SAMPLE_KINDS].map(
+        (each) => {
+          const on = kind === each.kind;
+          const count =
+            each.kind === 'all'
+              ? samples.length
+              : samples.filter((sample) => sample.kind === each.kind).length;
+          return (
+            <button
+              key={each.kind}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setKind(each.kind)}
               className={cn(
-                'font-mono text-(length:--pop-type-2xs)',
-                !on && 'opacity-75',
+                FILTER,
+                on
+                  ? 'bg-pop-violet text-pop-white shadow-pop-xs'
+                  : 'bg-pop-white text-pop-ink hover:shadow-pop-xs',
               )}
             >
-              {count}
-            </span>
-          </button>
-        );
-      })}
+              {t(each.name)}
+              <span
+                className={cn(
+                  'font-mono text-(length:--pop-type-2xs)',
+                  !on && 'opacity-75',
+                )}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        },
+      )}
     </fieldset>
   );
   const surpriseButton = (className?: string) => (
@@ -161,59 +137,18 @@ export function SampleGallery({
     </button>
   );
 
-  const card = (sample: Sample, at: number) => {
-    const look = kindOf(sample.kind);
-    return (
-      <li
-        key={sample.id}
-        className="mb-11 list-none break-inside-avoid max-lg:mb-9 max-sm:mb-6.5"
-        style={{ rotate: `${TILT[at % TILT.length]}deg` }}
-      >
-        <Link
-          href={localePath(locale, samplePath(sample))}
-          aria-label={t('{title}, {count} steps', {
-            title: t(sample.title),
-            count: sample.steps.length,
-          })}
-          className="group block rounded-pop-lg outline-none focus-visible:ring-3 focus-visible:ring-pop-violet/50"
-        >
-          <span
-            className={cn(
-              'relative block overflow-hidden rounded-pop-lg border-3 border-pop-line bg-pop-white transition-shadow duration-200 motion-reduce:transition-none max-sm:rounded-2xl',
-              look.shadow,
-              look.hover,
-            )}
-            style={{
-              aspectRatio: `${sample.width} / ${sample.height}`,
-            }}
-          >
-            <Image
-              src={finalImage(sample)}
-              alt=""
-              fill
-              unoptimized
-              className="object-cover"
-            />
-            <span
-              aria-hidden
-              className="absolute top-3 left-3 inline-flex h-7 items-center rounded-full border-2 border-pop-line bg-pop-white px-2.5 font-mono text-(length:--pop-type-2xs) tracking-wider whitespace-nowrap text-pop-ink uppercase max-sm:top-2 max-sm:left-2 max-sm:h-6 max-sm:px-2 max-sm:text-(length:--pop-type-3xs)"
-            >
-              {t('{count} steps', { count: sample.steps.length })}
-            </span>
-            <span
-              aria-hidden
-              className="absolute right-3 bottom-3 grid size-13 place-items-center rounded-full border-3 border-pop-line bg-pop-lemon text-pop-ink opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none max-sm:hidden"
-            >
-              <PlayIcon className="size-4.5 fill-current" />
-            </span>
-          </span>
-          <span className="pop-display block px-1 pt-3.5 text-(length:--pop-type-xl) leading-none tracking-tight [overflow-wrap:anywhere] max-lg:text-xl max-sm:px-0.5 max-sm:pt-2.5 max-sm:text-base">
-            {t(sample.title)}
-          </span>
-        </Link>
-      </li>
-    );
-  };
+  const card = (sample: Sample, at: number) => (
+    <li
+      key={sample.id}
+      className="mb-11 list-none break-inside-avoid max-lg:mb-9 max-sm:mb-6.5"
+      style={{ rotate: `${TILT[at % TILT.length]}deg` }}
+    >
+      <SampleCard
+        sample={sample}
+        href={localePath(locale, samplePath(sample))}
+      />
+    </li>
+  );
 
   return (
     <>
@@ -277,20 +212,11 @@ export function SampleGallery({
                 ) : null;
               })}
             </div>
-            <span
-              aria-hidden
-              className="absolute -top-5.5 -right-4 grid size-25 rotate-10 place-items-center content-center rounded-full border-3 border-pop-line bg-pop-violet text-pop-white shadow-pop-sm max-sm:-top-6.5 max-sm:-right-2 max-sm:size-20"
-            >
-              <span className="grid justify-items-center font-mono text-(length:--pop-type-3xs) tracking-wider uppercase">
-                {withPart(
-                  t('{count} steps'),
-                  'count',
-                  <span className="pop-display text-(length:--pop-type-4xl) max-sm:text-(length:--pop-type-3xl)">
-                    {big?.steps.length}
-                  </span>,
-                )}
-              </span>
-            </span>
+            <CountBadge
+              n={big?.steps.length ?? 0}
+              words={t('{count} steps')}
+              className="-top-5.5 -right-4 size-25 max-lg:-top-5.5 max-lg:-right-4 max-lg:size-25 max-sm:-top-6.5 max-sm:-right-2 max-sm:size-20"
+            />
             <figcaption className="absolute -bottom-5.5 -left-3.5 max-w-19/25 -rotate-3 rounded-pop-md border-3 border-pop-line bg-pop-white px-4.5 py-3 text-pop-ink shadow-pop-md max-lg:-bottom-6.5 max-lg:-left-2.5 max-lg:max-w-33/50 max-sm:relative max-sm:inset-auto max-sm:z-10 max-sm:-mt-13.5 max-sm:mr-3 max-sm:-ml-1 max-sm:max-w-none max-sm:-rotate-2">
               <span className="block font-mono text-(length:--pop-type-2xs) tracking-wider text-pop-ink-soft uppercase">
                 {big ? t(kindOf(big.kind).name) : null}

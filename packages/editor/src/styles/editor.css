@@ -257,6 +257,7 @@
   --pop-field-lemon: #ffe15a;
   --pop-field-tang: #ff7b3a;
   --pop-field-violet: #6a47f5;
+  --pop-field-mint: #d9f8ee;
   --pop-on-field: #16131c;
   --pop-on-field-soft: #3b3644;
   --pop-on-violet-soft: rgb(255 255 255 / 90%);
@@ -308,6 +309,7 @@
   --pop-field-lemon: #3a3312;
   --pop-field-tang: #4a2210;
   --pop-field-violet: #2d1f78;
+  --pop-field-mint: #123a2f;
   --pop-on-field: #f5f2fb;
   --pop-on-field-soft: #d3cce0;
   --pop-dot: #ffe36b;
@@ -333,6 +335,7 @@
   --color-pop-field-lemon: var(--pop-field-lemon);
   --color-pop-field-tang: var(--pop-field-tang);
   --color-pop-field-violet: var(--pop-field-violet);
+  --color-pop-field-mint: var(--pop-field-mint);
   --color-pop-on-field: var(--pop-on-field);
   --color-pop-on-field-soft: var(--pop-on-field-soft);
   --color-pop-on-violet-soft: var(--pop-on-violet-soft);

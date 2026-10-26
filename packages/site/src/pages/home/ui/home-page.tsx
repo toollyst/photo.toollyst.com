@@ -7,18 +7,19 @@ import {
   translatorFor,
 } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
-import type { CSSProperties } from 'react';
 
 import { SAMPLES, type Sample, sampleById } from '../../../entities/sample';
 import { Download } from '../../../shared/ui/download';
 import { FaqList } from '../../../shared/ui/faq-list';
 import { JsonLd } from '../../../shared/ui/json-ld';
 import {
+  CountBadge,
   Eyebrow,
   POP_BUTTON,
   POP_PRIMARY,
   POP_SECONDARY,
   Say,
+  Tape,
   withPart,
   YouSaid,
 } from '../../../shared/ui/pop';
@@ -54,81 +55,6 @@ const SPLIT =
   'grid items-center gap-x-14 gap-y-10 max-sm:gap-y-6.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)]';
 const SPLIT_WORDS =
   'grid content-start justify-items-start gap-6 sm:max-lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] sm:max-lg:items-end';
-
-/**
- * A round sticker with a count, its words whole in the page's language
- * ("{count} steps") with the number set big.
- */
-function CountBadge({ n, words }: { n: number; words: string }) {
-  return (
-    <span
-      aria-hidden
-      className="absolute -top-7.5 -right-4.5 z-10 grid size-26 rotate-10 place-items-center content-center rounded-full border-3 border-pop-line bg-pop-violet text-pop-white shadow-pop-sm max-lg:-top-7 max-lg:-right-2 max-lg:size-22 max-sm:size-19.5"
-    >
-      <span className="grid justify-items-center font-mono text-(length:--pop-type-3xs) tracking-wider uppercase">
-        {withPart(
-          words,
-          'count',
-          <span className="pop-display text-(length:--pop-type-4xl) max-sm:text-(length:--pop-type-3xl)">
-            {n}
-          </span>,
-        )}
-      </span>
-    </span>
-  );
-}
-
-/** A tape of words that drifts across the page. */
-function Tape({
-  words,
-  big,
-  className,
-}: {
-  words: readonly string[];
-  big: boolean;
-  className?: string;
-}) {
-  return (
-    <div
-      data-bleed
-      className={cn(
-        'absolute -inset-x-10 overflow-hidden border-y-3 border-pop-line',
-        className,
-      )}
-    >
-      <div
-        className={cn('pop-tape', !big && 'pop-tape-back')}
-        style={{ '--run': big ? '38s' : '44s' } as CSSProperties}
-      >
-        {[...words, ...words].map((word, at) => (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: the words repeat
-            key={at}
-            className={cn(
-              'flex items-center whitespace-nowrap',
-              big
-                ? 'pop-display gap-7 px-3.5 py-4 text-(length:--pop-type-4xl) max-lg:gap-5.5 max-lg:px-2.5 max-lg:py-3 max-lg:text-(length:--pop-type-3xl) max-sm:gap-4.5 max-sm:py-2.5 max-sm:text-(length:--pop-type-2xl)'
-                : 'gap-5.5 px-3 py-3.5 font-mono text-(length:--pop-type-md) tracking-wider uppercase max-lg:text-(length:--pop-type-sm)',
-            )}
-          >
-            {word}
-            {big ? (
-              <svg
-                aria-hidden
-                viewBox="0 0 24 24"
-                className="size-6.5 fill-pop-ink max-lg:size-5.5 max-sm:size-4.5"
-              >
-                <path d="M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z" />
-              </svg>
-            ) : (
-              <span className="size-2.25 rounded-full bg-pop-lemon" />
-            )}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** The first screen's two tapes, crossing (one on a phone). */
 function Tapes({ t }: { t: Translate }) {
