@@ -667,3 +667,65 @@ test('Roman hanging punctuation hangs an opening quote past the margin, the lett
   await setValues(page, stepId as string, { hangPunctuation: true });
   expect(await atMargin()).toEqual([true, true]);
 });
+
+test('a paragraph indented and spaced as far as Photoshop’s 1296 pt on 6 pt type (RT-187)', async ({
+  page,
+}) => {
+  await poster(page);
+  const { stepId } = await addLayer(page, 'layer:text', {
+    text: 'AB\nCD\nEF',
+    color: '#ffffff',
+    size: 6,
+    align: 'left',
+    position: 'free',
+    fit: 'wrap',
+    placement: box(0.1, 0.1, 0.8, 0.8),
+  });
+  const id = stepId as string;
+  const plain = await inkNow(page);
+  expect(plain.count).toBeGreaterThan(20);
+
+  // 1296 pt on 6 pt type is 21,600% of it: the second paragraph far past
+  // the right of the box, the third spaced far back up above the first.
+  expect(
+    await style(
+      page,
+      id,
+      'paragraphs',
+      { paragraphs: [1] },
+      {
+        indentLeft: 21_600,
+      },
+    ),
+  ).toMatchObject({ changed: true });
+  expect(
+    await style(
+      page,
+      id,
+      'paragraphs',
+      { paragraphs: [2] },
+      {
+        spaceBefore: -21_600,
+      },
+    ),
+  ).toMatchObject({ changed: true });
+  const read = JSON.stringify(
+    await call(page, 'get_photo', { photoId: null, detail: id }, 'ask'),
+  );
+  expect(read).toContain('"indentLeft":21600');
+  expect(read).toContain('"spaceBefore":-21600');
+
+  // Only the first paragraph is left on the picture, where it was.
+  const left = await inkNow(page);
+  expect(left.count).toBeGreaterThan(5);
+  expect(left.count).toBeLessThan(plain.count);
+  expect(Math.abs((left.box?.top ?? 0) - (plain.box?.top ?? 0))).toBeLessThan(
+    2,
+  );
+  expect(left.box?.bottom ?? 0).toBeLessThan(plain.box?.bottom ?? 0);
+
+  // Warped, it is drawn on a canvas of the block's size first: the block
+  // still runs down from the first line, so the first paragraph draws.
+  await setValues(page, id, { warp: 'arc', warpBend: 0 });
+  expect((await inkNow(page)).count).toBeGreaterThan(5);
+});
