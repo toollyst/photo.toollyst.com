@@ -173,8 +173,10 @@
   --text-2xs: 0.6875rem;
   --text-md: 0.9375rem;
   --font-studio: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  /* Hangul has no Bricolage: Black Han Sans draws it (one weight, so never synthesised bolder). */
   --font-display:
-    'Bricolage Grotesque', 'Arial Black', ui-sans-serif, sans-serif;
+    'Bricolage Grotesque', 'Black Han Sans', 'Arial Black', ui-sans-serif,
+    sans-serif;
   /* A spring, as Apple's controls settle: past the mark by 8%, then back (600 ms). */
   --ease-spring: linear(
     0,
@@ -219,6 +221,95 @@
     0.994,
     1
   );
+}
+
+/*
+ * The site's pop look (the design canvas, 930 and 940): stickers lined in
+ * ink with hard shadows, on fields of colour. The ink and the bright colours
+ * are the same in both themes; in dark the paper and the fields deepen and
+ * the words on them turn light. Used as `bg-pop-…`, `text-pop-…`,
+ * `shadow-pop-…`.
+ */
+:root {
+  --pop-ink: #16131c;
+  --pop-white: #ffffff;
+  --pop-violet: #6a47f5;
+  --pop-sky: #3baef2;
+  --pop-mint: #3fddb0;
+  --pop-tang: #ff7b3a;
+  --pop-lemon: #ffe15a;
+  /* The page, its words, and the cards and lines on it. */
+  --pop-paper: #fbfaf8;
+  --pop-text: #16131c;
+  --pop-soft: #5b5666;
+  --pop-card: #ffffff;
+  --pop-line: #16131c;
+  --pop-shadow: #16131c;
+  /* Violet words on the page (a caption's tool). */
+  --pop-accent: #6a47f5;
+  /* The fields: a section's ground of colour, and the words on it. */
+  --pop-field-lemon: #ffe15a;
+  --pop-field-tang: #ff7b3a;
+  --pop-field-violet: #6a47f5;
+  --pop-on-field: #16131c;
+  --pop-on-field-soft: #3b3644;
+  --pop-on-violet-soft: rgb(255 255 255 / 82%);
+  /* Halftone dots: on the lemon, and on the violet. */
+  --pop-dot: #16131c;
+  --pop-violet-dot: rgb(255 255 255 / 20%);
+  /* The end: the wall's ground and its words, and the line over the footer. */
+  --pop-night: #16131c;
+  --pop-night-text: #fbfaf8;
+  --pop-night-line: rgb(251 250 248 / 20%);
+}
+
+.dark {
+  --pop-paper: #0f0d14;
+  --pop-text: #f5f2fb;
+  --pop-soft: #aba5b8;
+  --pop-card: #1a1722;
+  --pop-line: #f5f2fb;
+  --pop-shadow: #000000;
+  --pop-accent: #8a6bff;
+  --pop-field-lemon: #3a3312;
+  --pop-field-tang: #4a2210;
+  --pop-field-violet: #2d1f78;
+  --pop-on-field: #f5f2fb;
+  --pop-on-field-soft: #d3cce0;
+  --pop-dot: #ffe36b;
+  --pop-night: #08070b;
+}
+
+@theme inline {
+  --color-pop-ink: var(--pop-ink);
+  --color-pop-white: var(--pop-white);
+  --color-pop-violet: var(--pop-violet);
+  --color-pop-sky: var(--pop-sky);
+  --color-pop-mint: var(--pop-mint);
+  --color-pop-tang: var(--pop-tang);
+  --color-pop-lemon: var(--pop-lemon);
+  --color-pop-paper: var(--pop-paper);
+  --color-pop-text: var(--pop-text);
+  --color-pop-soft: var(--pop-soft);
+  --color-pop-card: var(--pop-card);
+  --color-pop-line: var(--pop-line);
+  --color-pop-accent: var(--pop-accent);
+  --color-pop-field-lemon: var(--pop-field-lemon);
+  --color-pop-field-tang: var(--pop-field-tang);
+  --color-pop-field-violet: var(--pop-field-violet);
+  --color-pop-on-field: var(--pop-on-field);
+  --color-pop-on-field-soft: var(--pop-on-field-soft);
+  --color-pop-on-violet-soft: var(--pop-on-violet-soft);
+  --color-pop-night: var(--pop-night);
+  --color-pop-night-text: var(--pop-night-text);
+  --color-pop-night-line: var(--pop-night-line);
+  /* Hard shadows: a sticker's, by size, in ink; on the page, the page's. */
+  --shadow-pop-xs: 3px 3px 0 var(--pop-ink);
+  --shadow-pop-sm: 4px 4px 0 var(--pop-ink);
+  --shadow-pop-md: 5px 5px 0 var(--pop-ink);
+  --shadow-pop-lg: 8px 8px 0 var(--pop-ink);
+  --shadow-pop-xl: 12px 12px 0 var(--pop-ink);
+  --shadow-pop-page: 5px 5px 0 var(--pop-shadow);
 }
 
 /* The editor's dot grid, 22 px apart as in the design. */
