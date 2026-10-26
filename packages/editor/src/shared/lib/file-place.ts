@@ -9,8 +9,10 @@ import { crc32Of, createZip, readZip } from './zip';
  * ISO 6709 location, and each of these in every file of a ZIP. Written
  * over where they are, the same length, so the rest of the file stays as
  * it was and still opens (a PNG chunk written over gets its CRC again; a
- * ZIP is made again of its files). Only ever on a copy handed to that AI:
- * the person's file is never written.
+ * ZIP is made again of its files). What can't be written over where it is
+ * is left out: a PNG's raw profiles (hex, often deflated) and deflated XMP,
+ * chunks a reader skips. Only ever on a copy handed to that AI: the
+ * person's file is never written.
  */
 
 const latin1 = new TextDecoder('latin1');
@@ -104,8 +106,11 @@ function blankXmp(bytes: Uint8Array, text: string) {
   }
 }
 
-/** IPTC datasets that name a place: city, sublocation, province, country code and name. */
-const IPTC_PLACE = new Set([90, 92, 95, 100, 101]);
+/**
+ * IPTC datasets that name a place: content location code and name, city,
+ * sublocation, province, country code and name.
+ */
+const IPTC_PLACE = new Set([26, 27, 90, 92, 95, 100, 101]);
 
 /** Blanks the place records of the IPTC block from `start` to `end`. */
 function blankIptcRecords(bytes: Uint8Array, start: number, end: number) {
@@ -208,11 +213,63 @@ function resealPngChunks(bytes: Uint8Array, given: Uint8Array) {
   }
 }
 
+const PNG_SIGNATURE = [0x89, ...ascii('PNG\r\n\x1a\n')];
+
+/**
+ * Whether a PNG text chunk holds what can't be blanked where it is: a raw
+ * profile (ImageMagick's "Raw profile type exif", "… xmp", "… iptc":
+ * hex, and deflated in zTXt or iTXt) or deflated XMP. Told by its keyword,
+ * which is never compressed, so nothing deflated is ever read or trusted.
+ */
+function heldUnreadable(type: string, data: Uint8Array) {
+  if (type !== 'tEXt' && type !== 'zTXt' && type !== 'iTXt') return false;
+  const end = data.indexOf(0);
+  if (end < 0) return false;
+  const keyword = latin1.decode(data.subarray(0, end));
+  if (/^raw profile type /i.test(keyword)) return true;
+  if (keyword !== 'XML:com.adobe.xmp') return false;
+  return type === 'zTXt' || (type === 'iTXt' && data[end + 1] === 1);
+}
+
+/**
+ * A PNG without the text chunks `heldUnreadable` names: a reader skips a
+ * missing text chunk, so the PNG opens as before. Every other chunk stays
+ * as it was; a file that isn't a PNG, or has none, is returned as it is.
+ */
+function withoutUnreadableText(bytes: Uint8Array): Uint8Array {
+  if (PNG_SIGNATURE.some((byte, i) => bytes[i] !== byte)) return bytes;
+  const view = new DataView(bytes.buffer, bytes.byteOffset);
+  const kept: Uint8Array[] = [bytes.subarray(0, 8)];
+  let dropped = false;
+  let at = 8;
+  while (at + 12 <= bytes.length) {
+    const next = at + 12 + view.getUint32(at);
+    if (next > bytes.length) break;
+    const type = latin1.decode(bytes.subarray(at + 4, at + 8));
+    if (heldUnreadable(type, bytes.subarray(at + 8, next - 4))) dropped = true;
+    else kept.push(bytes.subarray(at, next));
+    at = next;
+  }
+  if (!dropped) return bytes;
+  kept.push(bytes.subarray(at));
+  const out = new Uint8Array(kept.reduce((sum, part) => sum + part.length, 0));
+  let to = 0;
+  for (const part of kept) {
+    out.set(part, to);
+    to += part.length;
+  }
+  return out;
+}
+
 /** ISO 6709, as a video keeps where it was made: "+37.5665+126.9780+012.3/". */
 const ISO_6709 =
   /[+-]\d{2}(?:\.\d+)?[+-]\d{3}(?:\.\d+)?(?:[+-]\d+(?:\.\d+)?)?\//g;
 
-/** The bytes with where they were taken blanked out; the same bytes when they say nothing of it. */
+/**
+ * The bytes with where they were taken blanked out, the same length but
+ * for a PNG's raw profiles and deflated XMP, which are left out; the same
+ * bytes when they say nothing of it.
+ */
 export function bytesWithoutPlace(given: Uint8Array): Uint8Array {
   const bytes = given.slice();
   // A TIFF, a DNG or a raw file built on one: its own IFD0.
@@ -241,7 +298,7 @@ export function bytesWithoutPlace(given: Uint8Array): Uint8Array {
     blankIptc(bytes, at + 14, Math.min(bytes.length, at + 14 + 0x10000));
   }
   resealPngChunks(bytes, given);
-  return bytes;
+  return withoutUnreadableText(bytes);
 }
 
 /**

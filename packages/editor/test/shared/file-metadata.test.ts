@@ -286,6 +286,8 @@ describe('a file without where it was taken, for an AI kept from it (RT-172)', (
 <Iptc4xmpExt:LocationCreated><rdf:Bag><rdf:li Iptc4xmpExt:City="Seoul"/></rdf:Bag></Iptc4xmpExt:LocationCreated>
 </rdf:Description></rdf:RDF></x:xmpmeta>`;
     const block = iptc([
+      [26, 'KR-11'],
+      [27, 'Hangang Park'],
       [90, 'Seoul'],
       [101, 'Korea'],
       [120, 'At dusk'],
@@ -318,7 +320,7 @@ describe('a file without where it was taken, for an AI kept from it (RT-172)', (
     );
     expect(readFileMetadata(blanked).gps).toBeUndefined();
     const text = latin(blanked);
-    expect(text).not.toMatch(/Korea|37,30|127,0/);
+    expect(text).not.toMatch(/Korea|37,30|127,0|KR-11|Hangang/);
     // Only the caption's Seoul is left: the city's are blanked.
     expect(text.match(/Seoul/g)).toEqual(['Seoul']);
     expect(text).toContain('dc:rights="Free"');
@@ -410,6 +412,56 @@ describe('a file without where it was taken, for an AI kept from it (RT-172)', (
     expect(crcsOf(blanked)).not.toEqual(crcsOf(png));
   });
 
+  it('drops a PNG’s raw profiles and compressed XMP, deflated where nothing can blank them', async () => {
+    const deflated = async (text: string) =>
+      new Uint8Array(
+        await new Response(
+          new Blob([text])
+            .stream()
+            .pipeThrough(new CompressionStream('deflate')),
+        ).arrayBuffer(),
+      );
+    const exif = [...ascii('Exif\0\0'), ...tiff()];
+    const hex = exif.map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const profile = await deflated(
+      `\nexif\n${String(exif.length).padStart(8)}\n${hex}\n`,
+    );
+    const xmp = await deflated(
+      '<x:xmpmeta><rdf:Description exif:GPSLatitude="37,30.0N"/></x:xmpmeta>',
+    );
+    const ihdr = pngChunk('IHDR', [0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
+    const comment = pngChunk('tEXt', ascii('Comment\0At dusk'));
+    const pixels = pngChunk('IDAT', [1, 2, 3]);
+    const end = pngChunk('IEND', []);
+    const png = new Uint8Array([
+      ...[0x89, ...ascii('PNG\r\n\x1a\n')],
+      ...ihdr,
+      ...pngChunk('zTXt', [...ascii('Raw profile type exif\0'), 0, ...profile]),
+      ...pngChunk('iTXt', [
+        ...ascii('XML:com.adobe.xmp\0'),
+        1,
+        0,
+        0,
+        0,
+        ...xmp,
+      ]),
+      ...pngChunk('tEXt', ascii(`Raw profile type xmp\0\nxmp\n4\n${hex}`)),
+      ...comment,
+      ...pixels,
+      ...end,
+    ]);
+    const blanked = bytesWithoutPlace(png);
+    // What is left is the PNG without them, every other chunk as it was.
+    expect([...blanked]).toEqual([
+      ...[0x89, ...ascii('PNG\r\n\x1a\n')],
+      ...ihdr,
+      ...comment,
+      ...pixels,
+      ...end,
+    ]);
+    expect(crcsOf(blanked)).toEqual(chunksOf(blanked).map(crcOfChunk));
+  });
+
   it('blanks a PSD’s EXIF, IPTC and XMP resources', () => {
     const resource = (id: number, data: number[] | Uint8Array) => [
       ...ascii('8BIM'),
@@ -425,6 +477,8 @@ describe('a file without where it was taken, for an AI kept from it (RT-172)', (
       ...resource(
         0x0404,
         iptc([
+          [26, 'KR-26'],
+          [27, 'Haeundae Beach'],
           [90, 'Seoul'],
           [120, 'At dusk'],
         ]),
@@ -452,7 +506,7 @@ describe('a file without where it was taken, for an AI kept from it (RT-172)', (
     expect(readExif(psd.subarray(exifAt)).gps).toBeDefined();
     expect(readExif(blanked.subarray(exifAt))).toEqual(noPlace);
     const text = latin(blanked);
-    expect(text).not.toMatch(/Seoul|Busan/);
+    expect(text).not.toMatch(/Seoul|Busan|KR-26|Haeundae/);
     expect(text).toContain('At dusk');
   });
 
