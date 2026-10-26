@@ -2,7 +2,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { gate, startWithModels } from './gpu-gates';
+import {
+  gate,
+  LONG_RUNNING,
+  type LongRunning,
+  startWithModels,
+} from './gpu-gates';
 
 /*
  * G5's bench (docs/high-bit-pipeline.md §4, §5 P7 WP10): how long the
@@ -23,6 +28,11 @@ import { gate, startWithModels } from './gpu-gates';
  *   PERF_ONLY=layers,chain,slider,export,gallery
  *   PERF_SIZES=24mp,12mp,preview      the layers' and the chain's sizes
  *   PERF_KINDS=exposure,blur          the layers (all by default)
+ *
+ * A long-running layer (`LONG_RUNNING`: denoise, the user's 2026-10-26
+ * exception to G5's 1 s) is told as such: its gate is the preview within
+ * the layer budget, and full size reporting its tiles and completing
+ * (denoise-long.spec.ts), not its 24 MP time.
  */
 
 type Timing = {
@@ -154,7 +164,10 @@ test('each layer on both engines (G5)', async ({ page }) => {
   const plan = await planOf(page);
   const kinds = KINDS.length ? KINDS : plan.kinds;
   type Row = { timing?: Timing; passthrough?: boolean; error?: string };
-  const out: Record<string, Record<string, Partial<Record<Engine, Row>>>> = {};
+  const out: Record<
+    string,
+    Record<string, Partial<Record<Engine, Row>> | LongRunning>
+  > = {};
   const errors: Record<string, string> = {};
   // A size at a time: the bench's pictures are kept a few sizes at a time.
   for (const size of sizes) {
@@ -175,11 +188,26 @@ test('each layer on both engines (G5)', async ({ page }) => {
         row[engine] = result;
         if (isError(result)) errors[`${kind} ${size} ${engine}`] = result.error;
       }
-      out[kind] = { ...out[kind], [size]: row };
-      const flags = [row.canvas, row.gpu]
-        .map(
+      const long = LONG_RUNNING[kind];
+      out[kind] = {
+        ...out[kind],
+        [size]: row,
+        ...(long ? { longRunning: long } : {}),
+      };
+      const quickest = Math.min(
+        ...[row.canvas, row.gpu].map(
+          (each) => each?.timing?.median ?? Number.POSITIVE_INFINITY,
+        ),
+      );
+      const flags = [
+        ...[row.canvas, row.gpu].map(
           (each) => each?.error ?? (each?.passthrough ? 'nothing to do' : ''),
-        )
+        ),
+        long &&
+          (size === 'preview'
+            ? `long-running: preview ${quickest <= long.previewMs ? 'within' : 'OVER'} ${long.previewMs} ms`
+            : 'long-running (G5 exception): full size reports progress'),
+      ]
         .filter(Boolean)
         .join('; ');
       console.log(

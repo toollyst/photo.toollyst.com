@@ -276,10 +276,23 @@ export function blendTile<T extends Pixels | LevelPixels>(
   return { width: tile.width, height: tile.height, data } as T;
 }
 
+/** What a run of tiles tells, and asks, as it goes. */
+export type TileRun = {
+  /** Tiles laid of all of them: 0 before the first, then after each one. */
+  progress?: (done: number, total: number) => void;
+  /**
+   * Throws when the result is no longer wanted (its layer changed or went):
+   * asked before each tile goes to the model, so a run that is replaced
+   * stops after the tile it is drawing, never at its end.
+   */
+  check?: () => void;
+};
+
 /**
  * Runs `picture` through `model` tile by tile into `sink` (the result's
- * size, empty), telling `progress` the share done before each tile. A
- * `LevelTileSink` is given each tile unrounded and lays it itself.
+ * size, empty), telling `progress` the tiles laid and asking `check`
+ * before each tile goes to the model. A `LevelTileSink` is given each tile
+ * unrounded and lays it itself.
  *
  * The model is given the next tile before the one it is drawing comes
  * back, so it never waits while a tile is laid and the next one made
@@ -291,7 +304,7 @@ export async function runTiles(
   plan: TilePlan,
   model: TileModel,
   sink: TileSink | LevelTileSink,
-  progress: (done: number) => void = () => {},
+  { progress = () => {}, check = () => {} }: TileRun = {},
 ): Promise<void> {
   const { factor, scale } = plan;
   const levels = 'lay' in sink;
@@ -300,15 +313,16 @@ export async function runTiles(
   const seenOf = (tile: Tile) =>
     plan.fixed ? { ...tile, width: plan.tile, height: plan.tile } : tile;
   const draw = (index: number) => {
+    check();
     const seen = seenOf(tiles[index]);
     const drawing = model(tilePlanes(picture, seen), seen.width, seen.height);
     // Waited for in turn; if a tile before it fails, its failure is moot.
     drawing.catch(() => undefined);
     return drawing;
   };
+  progress(0, tiles.length);
   let next = tiles.length ? draw(0) : null;
   for (const [index, tile] of tiles.entries()) {
-    progress(index / tiles.length);
     const drawing = next as Promise<ArrayLike<number>>;
     next = index + 1 < tiles.length ? draw(index + 1) : null;
     const seen = seenOf(tile);
@@ -328,17 +342,17 @@ export async function runTiles(
     const top = tile.top * factor;
     if (levels) {
       await sink.lay(pixels as LevelPixels, x, y, left, top);
-      continue;
+    } else {
+      let bytes = pixels as Pixels;
+      if (clear) bytes = withAlpha(bytes, picture, tile, factor);
+      const under =
+        left || top
+          ? sink.read({ x, y, width: bytes.width, height: bytes.height })
+          : null;
+      sink.write(blendTile(bytes, under, left, top), x, y);
     }
-    let bytes = pixels as Pixels;
-    if (clear) bytes = withAlpha(bytes, picture, tile, factor);
-    const under =
-      left || top
-        ? sink.read({ x, y, width: bytes.width, height: bytes.height })
-        : null;
-    sink.write(blendTile(bytes, under, left, top), x, y);
+    progress(index + 1, tiles.length);
   }
-  progress(1);
 }
 
 /** A sink over plain pixels, `width` × `height`, clear. */

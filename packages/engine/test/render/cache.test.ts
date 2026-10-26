@@ -29,9 +29,11 @@ function open(id: string, used: number, jobs: StepJob[] = []): PhotoState {
     steps: new Map(),
     reports: new Map(),
     computing: new Map(),
+    previewing: new Map(),
     final: null,
     output: null,
     queue: Promise.resolve(),
+    replaced: new Set(),
     used,
     dropped: false,
   } satisfies PhotoState;

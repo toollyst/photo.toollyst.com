@@ -32,7 +32,12 @@ import {
   updateStepValues,
   validSelection,
 } from '@photo/doc';
-import type { DocumentReport, FormValues, Size } from '@photo/engine';
+import type {
+  DocumentReport,
+  FormValues,
+  Size,
+  StepProgress,
+} from '@photo/engine';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 import { share } from '../lib/share';
@@ -75,6 +80,11 @@ type PhotoState = {
   computing: Record<string, boolean>;
   /** What a slow step is doing while the photo is computing, e.g. loading a model. */
   status: Record<string, string>;
+  /**
+   * How far a long step is while the photo is computing: a model's tiles
+   * done of all of them (denoise at full size, docs/features/models.md).
+   */
+  progress: Record<string, StepProgress>;
   undoStack: Record<string, HistoryEntry[]>;
   redoStack: Record<string, HistoryEntry[]>;
 };
@@ -230,6 +240,8 @@ type PhotoActions = {
   setComputing: (photoId: string, computing: boolean) => void;
   /** Cleared when computing ends. */
   setStatus: (photoId: string, message: string) => void;
+  /** How far a long step is (`progress`). */
+  setProgress: (photoId: string, progress: StepProgress) => void;
 };
 
 export type PhotoStore = PhotoState & PhotoActions;
@@ -515,6 +527,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     results: {},
     computing: {},
     status: {},
+    progress: {},
     undoStack: {},
     redoStack: {},
 
@@ -568,6 +581,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           results: omit(state.results, photoId),
           computing: omit(state.computing, photoId),
           status: omit(state.status, photoId),
+          progress: omit(state.progress, photoId),
           undoStack: omit(state.undoStack, photoId),
           redoStack: omit(state.redoStack, photoId),
         };
@@ -851,9 +865,19 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       set((state) => ({
         computing: { ...state.computing, [photoId]: computing },
         status: computing ? state.status : omit(state.status, photoId),
+        progress: computing ? state.progress : omit(state.progress, photoId),
       })),
 
     setStatus: (photoId, message) =>
-      set((state) => ({ status: { ...state.status, [photoId]: message } })),
+      set((state) => ({
+        status: { ...state.status, [photoId]: message },
+        // A new thing said starts without the last one's count.
+        progress: omit(state.progress, photoId),
+      })),
+
+    setProgress: (photoId, progress) =>
+      set((state) => ({
+        progress: { ...state.progress, [photoId]: progress },
+      })),
   };
 });

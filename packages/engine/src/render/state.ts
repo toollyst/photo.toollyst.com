@@ -85,8 +85,16 @@ export type PhotoState = {
   final: { chain: string; bitmap: ImageBitmap | null } | null;
   /** The last encoded output, reused while the result doesn't change. */
   output: { chain: string; report: OutputReport } | null;
-  /** Runs one at a time, in order. */
+  /**
+   * Runs one at a time, in order. A run that is replaced stops waiting on
+   * what it computes (`replaced`), so the next one starts right away and a
+   * long step both still want carries on for it (`computing`).
+   */
   queue: Promise<void>;
+  /** Called when a newer run arrives or the photo closes (`replaceRuns`). */
+  replaced: Set<() => void>;
+  /** Steps' previews being computed, by chain, as `computing` for full size. */
+  previewing: Map<string, Promise<Node>>;
   used: number;
   dropped: boolean;
 };
@@ -113,6 +121,26 @@ export const tick = () => ++clock;
 /** Thrown to stop work a newer run replaced. Never reported. */
 export const STALE = new Error('stale');
 
+/** What a step tells as it is computed, and asks (`RenderContext`). */
+export type Telling = Pick<RenderContext, 'status' | 'progress' | 'check'>;
+
+/** Telling no one, and wanted to the end: a bench's or a test's step. */
+export const SILENT: Telling = {
+  status: () => {},
+  progress: () => {},
+  check: () => {},
+};
+
+/**
+ * Calls whoever waits on a run of `photo` that a newer run (or closing the
+ * photo) replaces, once: they let go of what they wait on (`run.ts`).
+ */
+export function replaceRuns(photo: PhotoState) {
+  const waiting = [...photo.replaced];
+  photo.replaced.clear();
+  for (const each of waiting) each();
+}
+
 export const message = (error: unknown) =>
   error instanceof Error ? error.message : 'This step failed.';
 
@@ -120,6 +148,13 @@ export type Work = {
   /** False once the work was replaced; it then stops at the next await. */
   live: () => boolean;
   status: RenderContext['status'];
+  /** How far a long layer is (`RenderContext.progress`); nothing is told when left out. */
+  progress?: RenderContext['progress'];
+  /**
+   * Throws (`STALE`) when the step being computed is no longer wanted
+   * (`RenderContext.check`): set for each step as it is computed.
+   */
+  check?: RenderContext['check'];
   /** Reports each step computed (or computed again) on the way. */
   report?: (report: StepReport) => void;
   /** Reports each preview computed for a step whose full-size result is out of date. */
