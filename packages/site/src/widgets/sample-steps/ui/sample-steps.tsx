@@ -4,20 +4,25 @@ import { Image } from '@photo/editor/host';
 import { rich, useT } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 
 import { isCheck, type Sample, stepImage } from '../../../entities/sample';
 import { usePictureStack } from '../../../shared/lib/picture-stack';
 import { tiltOf } from '../../../shared/lib/tilt';
 import { Say } from '../../../shared/ui/pop';
 import { onPlay } from '../model/play';
+import { BESIDE, useStepLine } from '../model/step-line';
 
 /** How long each step stays while the steps play. */
 const STEP_MS = 2400;
 /** The room left between the band and a card brought out from under it. */
 const GAP = 16;
-/** Where the picture stands beside the cards (Tailwind's `lg`). */
-const BESIDE = '(min-width: 64rem)';
 
 const two = (n: number) => String(n).padStart(2, '0');
 
@@ -30,11 +35,13 @@ const round = (end: boolean) =>
 /**
  * A sample step by step (the design canvas, 950): every step a card (what
  * it is, the tool the AI called, what it said; the checks on mint) beside
- * a picture that stays in place and shows the step picked, with the step
- * before and the next under it. It starts on the finished picture; Play
- * (`PlaySteps`) goes through the steps from the first, each once its
- * picture is in, until a step is picked or the tab is hidden; with less
- * motion it only goes to the first. On a tablet and a phone the picture is
+ * a picture that stays in place and shows the step, with the step before
+ * and the next under it. The scroll leads (`useStepLine`): the card on the
+ * line is the step, before the cards and past them the finished picture;
+ * a card or the step before and the next scroll their card to the line.
+ * Play (`PlaySteps`) scrolls through the steps from the first, each once
+ * its picture is in, until a person scrolls or presses or the tab is
+ * hidden; with less motion it only goes to the first. On a tablet and a phone the picture is
  * a band over the cards that stays at the top (a card reached by the keys
  * comes out from under it), the step's name beside it on a tablet, every step's
  * words in one place so the band keeps its height. Every step's words are
@@ -59,17 +66,12 @@ export function SampleSteps({ sample }: { sample: Sample }) {
   const shown = stack.shown;
   // The band over the cards on a tablet and a phone.
   const band = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
 
-  const go = (index: number) => {
-    const to = Math.max(0, Math.min(last, index));
-    setPlaying(false);
+  /** The steps are at step `to`, said to a reader. */
+  const reach = (to: number) => {
     setMoved(true);
     setAt(to);
-    return to;
-  };
-  const move = (by: number) => {
-    if (at + by < 0 || at + by > last) return;
-    const to = go(at + by);
     setSaid(
       t('Step {n} of {count}: {name}', {
         n: to + 1,
@@ -78,18 +80,31 @@ export function SampleSteps({ sample }: { sample: Sample }) {
       }),
     );
   };
+  const bring = useStepLine({
+    list,
+    band,
+    last,
+    onStep: (to) => {
+      if (to !== at) reach(to);
+    },
+    onPerson: () => setPlaying(false),
+  });
+  /** Goes to step `to` and scrolls its card to the line. */
+  const go = (to: number) => {
+    reach(to);
+    bring(to);
+  };
+  const move = (by: number) => {
+    if (at + by < 0 || at + by > last) return;
+    setPlaying(false);
+    go(at + by);
+  };
 
-  useEffect(
-    () =>
-      onPlay(() => {
-        setMoved(true);
-        setAt(0);
-        setPlaying(
-          !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-        );
-      }),
-    [],
-  );
+  const played = useEffectEvent(() => {
+    go(0);
+    setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  });
+  useEffect(() => onPlay(played), []);
 
   useEffect(() => {
     const hidden = () => {
@@ -99,13 +114,14 @@ export function SampleSteps({ sample }: { sample: Sample }) {
     return () => document.removeEventListener('visibilitychange', hidden);
   }, []);
 
+  const playOn = useEffectEvent(() => go(at + 1));
   useEffect(() => {
     if (!playing || shown !== at) return;
     if (at >= last) {
       setPlaying(false);
       return;
     }
-    const timer = setTimeout(() => setAt(at + 1), STEP_MS);
+    const timer = setTimeout(playOn, STEP_MS);
     return () => clearTimeout(timer);
   }, [playing, shown, at, last]);
 
@@ -246,7 +262,10 @@ export function SampleSteps({ sample }: { sample: Sample }) {
         </div>
       </div>
 
-      <ol className="m-0 grid list-none gap-3.5 p-0 max-lg:mt-7 max-lg:gap-3 max-sm:mt-5 max-sm:gap-2.5 lg:col-start-2 lg:row-start-2">
+      <ol
+        ref={list}
+        className="m-0 grid list-none gap-3.5 p-0 max-lg:mt-7 max-lg:gap-3 max-sm:mt-5 max-sm:gap-2.5 lg:col-start-2 lg:row-start-2"
+      >
         {steps.map((step, index) => {
           const on = index === at;
           const check = isCheck(step);
@@ -256,7 +275,10 @@ export function SampleSteps({ sample }: { sample: Sample }) {
               <button
                 type="button"
                 aria-current={on ? 'step' : undefined}
-                onClick={() => go(index)}
+                onClick={() => {
+                  setPlaying(false);
+                  go(index);
+                }}
                 onFocus={(event) => clearOfBand(event.currentTarget)}
                 style={{ rotate: `${on ? 0 : tiltOf(index, 0.5)}deg` }}
                 className={cn(

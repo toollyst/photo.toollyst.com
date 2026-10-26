@@ -10,6 +10,7 @@ import {
 import { lookOf } from './look';
 import { holdPictures } from './pictures';
 import { bandOf, linesOf, stepsOf, tagOf } from './sample-page';
+import { placesOf, restsOn, scrollToLine } from './steps-scroll';
 
 // A sample's page (the design canvas, 950): what an AI made in the app,
 // step by step, from pictures drawn when it was recorded (docs/samples.md).
@@ -75,7 +76,8 @@ test('a step’s card brings it to the picture, and nothing else moves', async (
   await page.goto('/samples/noodle-pattern');
   const line = stepsOf(page).getByRole('listitem').nth(3).getByRole('button');
   await line.scrollIntoViewIfNeeded();
-  const before = await measureLayout(page, PLACES);
+  // The card is scrolled to the line: the cards keep their places in the page.
+  const before = await placesOf(page);
   await line.click();
   await expect(line).toHaveAttribute('aria-current', 'step');
   await expect(tagOf(page)).toHaveText(/^Step 04 \//);
@@ -84,8 +86,8 @@ test('a step’s card brings it to the picture, and nothing else moves', async (
       name: 'A repeat pattern for takeout paper, step 4 of 7: Make the patterns',
     }),
   ).toBeVisible();
-  await settle(page);
-  expect(layoutChanges(before, await measureLayout(page, PLACES))).toEqual([]);
+  await expect.poll(() => restsOn(page, 3)).toBe(true);
+  expect(await placesOf(page)).toEqual(before);
   // A mouse over a card moves nothing either.
   const card = stepsOf(page).getByRole('listitem').nth(5);
   await card.scrollIntoViewIfNeeded();
@@ -99,6 +101,9 @@ test('the step before and the next, by mouse and by keys, said to a reader', asy
   page,
 }) => {
   await page.goto('/samples/coffee-year');
+  // At the last card (the scroll leads: where the buttons are, it picks a step).
+  await scrollToLine(page, 9);
+  await expect(tagOf(page)).toHaveText('Step 10 / 10');
   const back = stepsOf(page).getByRole('button', { name: 'Step before' });
   await back.click();
   await expect(tagOf(page)).toHaveText('Step 09 / 10');

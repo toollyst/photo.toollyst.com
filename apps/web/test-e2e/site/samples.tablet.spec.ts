@@ -51,13 +51,13 @@ test('on a tablet, the band keeps its height whichever step it names', async ({
       const cards = stepsOf(page).getByRole('listitem');
       const before = await measureLayout(page, places);
       for (let at = 0; at < (await cards.count()); at++) {
-        // Clicked where it is: the page doesn't scroll, so only the band could move it.
+        // The card is scrolled to the line: the band and the cards keep their sizes.
         await cards.nth(at).getByRole('button').dispatchEvent('click');
         await expect(tagOf(page)).toHaveText(
           new RegExp(` ${String(at + 1).padStart(2, '0')} /`),
         );
         expect(
-          layoutChanges(before, await measureLayout(page, places)),
+          layoutChanges(before, await measureLayout(page, places), true),
           `${path} at ${width}, step ${at + 1}`,
         ).toEqual([]);
       }

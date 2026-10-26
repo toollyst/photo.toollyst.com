@@ -7,7 +7,9 @@ import { playSteps } from '../model/play';
 
 /**
  * The way down to the steps that plays them from the first: a link (to
- * `#steps`), so without the page's script it still goes there.
+ * `#steps`), so without the page's script it still goes there. With it, the
+ * steps scroll to their first card themselves (a jump to `#steps` would cut
+ * that scroll short); the address says `#steps` all the same.
  */
 export function PlaySteps({
   children,
@@ -18,7 +20,15 @@ export function PlaySteps({
 }) {
   return (
     // biome-ignore lint/a11y/useValidAnchor: a way down to the steps that also plays them
-    <a href="#steps" onClick={playSteps} className={cn(className)}>
+    <a
+      href="#steps"
+      onClick={(event) => {
+        event.preventDefault();
+        history.pushState(null, '', '#steps');
+        playSteps();
+      }}
+      className={cn(className)}
+    >
       {children}
     </a>
   );

@@ -1,0 +1,199 @@
+import type { Page } from '@playwright/test';
+
+import { expect, test } from '../fixtures';
+import { stepsOf, tagOf } from './sample-page';
+
+// The scroll leads a sample's steps (user 2026-10-26): the card on the line
+// (the middle of what the band leaves) is the step; before the cards and
+// past them, the finished picture. The cards and the buttons scroll a card
+// to the line, one step at a time. Registered by each device's spec.
+
+/** A sample of 12 steps. */
+const SAMPLE = 'samples/product-ad';
+
+const cardsOf = (page: Page) =>
+  stepsOf(page).getByRole('listitem').getByRole('button');
+
+/** The line the steps cross, from the window's top. */
+const lineOf = (page: Page) =>
+  page.evaluate(() => {
+    const band = document.querySelector<HTMLElement>('#steps div.sticky');
+    const over =
+      band && !matchMedia('(min-width: 64rem)').matches ? band.offsetHeight : 0;
+    return over + (innerHeight - over) / 2;
+  });
+
+/** Puts card `at`'s middle on the line at once, as a scroll would. */
+export async function scrollToLine(page: Page, at: number) {
+  const line = await lineOf(page);
+  await cardsOf(page)
+    .nth(at)
+    .evaluate((card, line) => {
+      const box = card.getBoundingClientRect();
+      window.scrollBy({
+        top: box.top + box.height / 2 - line,
+        behavior: 'instant',
+      });
+    }, line);
+}
+
+/** Which card is the step now (the one marked current). */
+const currentOf = (page: Page) =>
+  cardsOf(page).evaluateAll((cards) =>
+    cards.findIndex((card) => card.getAttribute('aria-current') === 'step'),
+  );
+
+/** Whether card `at` is on the line and the window has come to rest. */
+export const restsOn = (page: Page, at: number) =>
+  lineOf(page).then((line) =>
+    cardsOf(page)
+      .nth(at)
+      .evaluate(
+        (card, line) =>
+          new Promise<boolean>((done) => {
+            const from = scrollY;
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                const box = card.getBoundingClientRect();
+                done(scrollY === from && box.top <= line && box.bottom >= line);
+              }),
+            );
+          }),
+        line,
+      ),
+  );
+
+/** Every step the cards are at from now on, in turn. */
+async function recordSteps(page: Page) {
+  await stepsOf(page)
+    .locator('ol')
+    .evaluate((list) => {
+      const seen: number[] = [];
+      (window as unknown as { steps: number[] }).steps = seen;
+      new MutationObserver(() => {
+        const at = [...list.querySelectorAll('button')].findIndex(
+          (card) => card.getAttribute('aria-current') === 'step',
+        );
+        if (at !== seen.at(-1)) seen.push(at);
+      }).observe(list, { subtree: true, attributeFilter: ['aria-current'] });
+    });
+  return () =>
+    page.evaluate(() => (window as unknown as { steps: number[] }).steps);
+}
+
+/** The step's tag, whichever the language: "Step 04 / 12", "단계 04 / 12". */
+const tag = (n: number) =>
+  new RegExp(`^(Step|단계) ${String(n).padStart(2, '0')} / 12$`);
+
+/** Places that may not move as the steps go: the cards' in the page, the band's in the window. */
+export const placesOf = (page: Page) =>
+  page.evaluate(() => {
+    const round = (n: number) => Math.round(n * 2) / 2;
+    const cards = [...document.querySelectorAll('#steps ol > li')].map(
+      (card) => {
+        const box = card.getBoundingClientRect();
+        return [box.x, box.y + scrollY, box.width, box.height].map(round);
+      },
+    );
+    const band = [
+      ...document.querySelectorAll('#steps div.sticky, #steps div.sticky > *'),
+    ].map((part) => {
+      const box = part.getBoundingClientRect();
+      return [box.x, box.width, box.height].map(round);
+    });
+    return { cards, band };
+  });
+
+export function scrollLedSteps() {
+  for (const prefix of ['', '/ko']) {
+    const path = `${prefix}/${SAMPLE}`;
+
+    test(`${path}: the scroll leads the steps`, async ({ page }) => {
+      await page.goto(path);
+      // Before the cards, the finished picture.
+      await expect(tagOf(page)).toHaveText(tag(12));
+      for (const at of [3, 7, 0]) {
+        await scrollToLine(page, at);
+        await expect.poll(() => currentOf(page)).toBe(at);
+        await expect(tagOf(page)).toHaveText(tag(at + 1));
+      }
+      // Past the cards, the last step; back before them, the finished one.
+      await page.evaluate(() =>
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: 'instant',
+        }),
+      );
+      await expect.poll(() => currentOf(page)).toBe(11);
+      await scrollToLine(page, 5);
+      await expect.poll(() => currentOf(page)).toBe(5);
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: 'instant' }),
+      );
+      await expect.poll(() => currentOf(page)).toBe(11);
+      await expect(tagOf(page)).toHaveText(tag(12));
+    });
+
+    test(`${path}: the buttons and the cards scroll a card to the line, one step at a time`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      await scrollToLine(page, 2);
+      await expect.poll(() => currentOf(page)).toBe(2);
+      const steps = await recordSteps(page);
+      const next = stepsOf(page).getByRole('button', {
+        name: /^(Next step|다음 단계)$/,
+      });
+      const back = stepsOf(page).getByRole('button', {
+        name: /^(Step before|이전 단계)$/,
+      });
+      for (const at of [3, 4, 5]) {
+        await next.click();
+        await expect.poll(() => restsOn(page, at)).toBe(true);
+        await expect(tagOf(page)).toHaveText(tag(at + 1));
+      }
+      // The card after the one at the line, pressed.
+      await cardsOf(page).nth(6).click();
+      await expect.poll(() => restsOn(page, 6)).toBe(true);
+      await back.click();
+      await expect.poll(() => restsOn(page, 5)).toBe(true);
+      // Each step once, none passed on the way.
+      expect(await steps()).toEqual([3, 4, 5, 6, 5]);
+    });
+
+    test(`${path}: as the steps go, the cards keep their places and the band its own`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      await scrollToLine(page, 4);
+      await expect.poll(() => restsOn(page, 4)).toBe(true);
+      const before = await placesOf(page);
+      await stepsOf(page)
+        .getByRole('button', { name: /^(Next step|다음 단계)$/ })
+        .click();
+      await expect.poll(() => restsOn(page, 5)).toBe(true);
+      expect(await placesOf(page)).toEqual(before);
+    });
+
+    test.describe('with less motion', () => {
+      test.use({ reducedMotion: 'reduce' });
+
+      test(`${path}: a card is brought to the line at once`, async ({
+        page,
+      }) => {
+        await page.goto(path);
+        await scrollToLine(page, 2);
+        await expect.poll(() => currentOf(page)).toBe(2);
+        const steps = await recordSteps(page);
+        const from = await page.evaluate(() => scrollY);
+        await stepsOf(page)
+          .getByRole('button', { name: /^(Next step|다음 단계)$/ })
+          .click();
+        // At once: the window is already there when the press returns.
+        expect(await page.evaluate(() => scrollY)).not.toBe(from);
+        await expect.poll(() => restsOn(page, 3)).toBe(true);
+        expect(await steps()).toEqual([3]);
+      });
+    });
+  }
+}
