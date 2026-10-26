@@ -15,7 +15,6 @@ import { hash } from './hash';
 type Levels = Uint8ClampedArray | Float32Array;
 type Picture<T extends Levels> = { data: T; width: number; height: number };
 type Rgb = [number, number, number];
-type Point = { x: number; y: number };
 
 export const EXTRUDE_TYPES = ['blocks', 'pyramids'] as const;
 export const EXTRUDE_DEPTHS = ['random', 'level'] as const;
@@ -63,28 +62,37 @@ export type ExtrudeMap = {
   rows: number;
 };
 
+/** A polygon's corners, `count` of them: x then y. */
+type Corners = { xs: Float64Array; ys: Float64Array; count: number };
+
 /** Fills the convex polygon `corners` (pixel centers inside) with `code`. */
 function fillPolygon(
   map: Uint32Array,
   width: number,
   height: number,
-  corners: readonly Point[],
+  { xs, ys, count }: Corners,
   code: number,
 ) {
-  const top = Math.max(0, Math.floor(Math.min(...corners.map((p) => p.y))));
-  const bottom = Math.min(
-    height - 1,
-    Math.ceil(Math.max(...corners.map((p) => p.y))),
-  );
+  let least = ys[0];
+  let most = ys[0];
+  for (let k = 1; k < count; k++) {
+    least = Math.min(least, ys[k]);
+    most = Math.max(most, ys[k]);
+  }
+  const top = Math.max(0, Math.floor(least));
+  const bottom = Math.min(height - 1, Math.ceil(most));
   for (let y = top; y <= bottom; y++) {
     const cy = y + 0.5;
     let left = Number.POSITIVE_INFINITY;
     let right = Number.NEGATIVE_INFINITY;
-    for (let k = 0; k < corners.length; k++) {
-      const a = corners[k];
-      const b = corners[(k + 1) % corners.length];
-      if ((a.y <= cy && b.y > cy) || (b.y <= cy && a.y > cy)) {
-        const x = a.x + ((cy - a.y) / (b.y - a.y)) * (b.x - a.x);
+    for (let k = 0; k < count; k++) {
+      const next = k + 1 === count ? 0 : k + 1;
+      const ax = xs[k];
+      const ay = ys[k];
+      const bx = xs[next];
+      const by = ys[next];
+      if ((ay <= cy && by > cy) || (by <= cy && ay > cy)) {
+        const x = ax + ((cy - ay) / (by - ay)) * (bx - ax);
         left = Math.min(left, x);
         right = Math.max(right, x);
       }
@@ -92,8 +100,72 @@ function fillPolygon(
     if (left > right) continue;
     const from = Math.max(0, Math.ceil(left - 0.5));
     const to = Math.min(width - 1, Math.floor(right - 0.5));
-    if (to >= from) map.fill(code, y * width + from, y * width + to + 1);
+    // Spans are short where blocks are small: a loop, not a call each.
+    const row = y * width;
+    if (to - from > 32) map.fill(code, row + from, row + to + 1);
+    else for (let x = from; x <= to; x++) map[row + x] = code;
   }
+}
+
+/** A double's 64 bits as two words that sort as the numbers do (−0 as +0), or the other way round. */
+function sortableWords(values: Float64Array, descending: boolean) {
+  const words = new Uint32Array(values.length * 2);
+  const bits = new Uint32Array(values.buffer, values.byteOffset, words.length);
+  for (let i = 0; i < values.length; i++) {
+    // Little-endian: the low word first.
+    let lo = bits[i * 2];
+    let hi = bits[i * 2 + 1];
+    if (values[i] === 0) {
+      lo = 0;
+      hi = 0;
+    }
+    if (hi & 0x80000000) {
+      hi = ~hi;
+      lo = ~lo;
+    } else hi |= 0x80000000;
+    if (descending) {
+      hi = ~hi;
+      lo = ~lo;
+    }
+    words[i * 2] = lo >>> 0;
+    words[i * 2 + 1] = hi >>> 0;
+  }
+  return words;
+}
+
+/**
+ * The tiles in the order they are painted: by `rise`, lowest first, then
+ * by `distance` from the middle, furthest first, then as they came (the
+ * order a stable sort by those two keeps: what `Array.prototype.sort`
+ * gave). A radix sort, 16 bits a pass, least significant first: a sort by
+ * comparing took seconds for millions of tiles.
+ */
+function paintOrder(rise: Float64Array, distance: Float64Array): Uint32Array {
+  const n = rise.length;
+  let order = new Uint32Array(n);
+  for (let i = 0; i < n; i++) order[i] = i;
+  let spare = new Uint32Array(n);
+  const counts = new Uint32Array(65537);
+  const keys = [sortableWords(distance, true), sortableWords(rise, false)];
+  for (const words of keys) {
+    for (let digit = 0; digit < 4; digit++) {
+      const word = digit >> 1;
+      const shift = (digit & 1) * 16;
+      counts.fill(0);
+      for (let i = 0; i < n; i++) {
+        counts[((words[i * 2 + word] >>> shift) & 0xffff) + 1]++;
+      }
+      // A digit all tiles share moves nothing.
+      if (counts.includes(n)) continue;
+      for (let d = 1; d < counts.length; d++) counts[d] += counts[d - 1];
+      for (let k = 0; k < n; k++) {
+        const i = order[k];
+        spare[counts[(words[i * 2 + word] >>> shift) & 0xffff]++] = i;
+      }
+      [order, spare] = [spare, order];
+    }
+  }
+  return order;
 }
 
 /**
@@ -116,20 +188,16 @@ export function extrudeMap(
   const cy = height / 2;
   // The viewer's distance above the picture: tiles rise toward it.
   const eye = Math.max(width, height) * 1.5;
-  /** Where a point (x, y) at height `h` shows. */
-  const raise = (x: number, y: number, h: number): Point => {
-    const k = eye / Math.max(1, eye - h);
-    return { x: cx + (x - cx) * k, y: cy + (y - cy) * k };
-  };
-  type Tile = {
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-    index: number;
-    rise: number;
-  };
-  const tiles: Tile[] = [];
+  // The tiles, as they come (row by row).
+  const all = columns * rows;
+  const tx = new Int32Array(all);
+  const ty = new Int32Array(all);
+  const tw = new Int32Array(all);
+  const th = new Int32Array(all);
+  const index = new Int32Array(all);
+  const rise = new Float64Array(all);
+  const distance = new Float64Array(all);
+  let n = 0;
   for (let y = 0; y < height; y += size) {
     for (let x = 0; x < width; x += size) {
       const w = Math.min(size, width - x);
@@ -140,72 +208,113 @@ export function extrudeMap(
         s.depthBy === 'level'
           ? (0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2]) / 255
           : hash(x / size, y / size, 51);
-      const index = (y / size) * columns + x / size;
-      colors[index] = color;
-      tiles.push({ x, y, w, h, index, rise: s.depth * share });
+      const at = (y / size) * columns + x / size;
+      colors[at] = color;
+      tx[n] = x;
+      ty[n] = y;
+      tw[n] = w;
+      th[n] = h;
+      index[n] = at;
+      rise[n] = s.depth * share;
+      distance[n] = Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
+      n++;
     }
   }
   // Lower tiles first, then further from the middle: higher, nearer ones cover them.
-  tiles.sort(
-    (a, b) =>
-      a.rise - b.rise ||
-      Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy) -
-        Math.hypot(a.x + a.w / 2 - cx, a.y + a.h / 2 - cy),
-  );
-  for (const { x, y, w, h, index, rise } of tiles) {
-    const base = [
-      { x, y },
-      { x: x + w, y },
-      { x: x + w, y: y + h },
-      { x, y: y + h },
-    ];
-    const fill = (corners: Point[], light: number) =>
-      fillPolygon(
-        map,
-        width,
-        height,
-        corners,
-        (EXTRUDE_COLOR | (light << 28) | index) >>> 0,
-      );
+  const order = paintOrder(rise.subarray(0, n), distance.subarray(0, n));
+  const corners: Corners = {
+    xs: new Float64Array(4),
+    ys: new Float64Array(4),
+    count: 4,
+  };
+  const quad = (count: number) => {
+    corners.count = count;
+    return corners;
+  };
+  const front = { xs: new Float64Array(4), ys: new Float64Array(4) };
+  // Each column's u across a face (a face is never wider than the picture).
+  const us = new Int32Array(width);
+  for (let k = 0; k < n; k++) {
+    const t = order[k];
+    const x = tx[t];
+    const y = ty[t];
+    const w = tw[t];
+    const h = th[t];
+    const code = (light: number) =>
+      (EXTRUDE_COLOR | (light << 28) | index[t]) >>> 0;
+    // Where a point at this tile's height shows: scaled about the middle.
+    const lift = eye / Math.max(1, eye - rise[t]);
+    const bx0 = x;
+    const by0 = y;
+    const bx1 = x + w;
+    const by1 = y + h;
+    const baseX = [bx0, bx1, bx1, bx0];
+    const baseY = [by0, by0, by1, by1];
     if (s.type === 'pyramids') {
-      const apex = raise(x + w / 2, y + h / 2, rise);
-      for (let k = 0; k < 4; k++) {
-        fill([base[k], base[(k + 1) % 4], apex], PYRAMID_LIGHTS[k]);
+      const apexX = cx + (x + w / 2 - cx) * lift;
+      const apexY = cy + (y + h / 2 - cy) * lift;
+      for (let side = 0; side < 4; side++) {
+        const next = (side + 1) % 4;
+        const c = quad(3);
+        c.xs[0] = baseX[side];
+        c.ys[0] = baseY[side];
+        c.xs[1] = baseX[next];
+        c.ys[1] = baseY[next];
+        c.xs[2] = apexX;
+        c.ys[2] = apexY;
+        fillPolygon(map, width, height, c, code(PYRAMID_LIGHTS[side]));
       }
       continue;
     }
-    const front = base.map((corner) => raise(corner.x, corner.y, rise));
+    for (let corner = 0; corner < 4; corner++) {
+      front.xs[corner] = cx + (baseX[corner] - cx) * lift;
+      front.ys[corner] = cy + (baseY[corner] - cy) * lift;
+    }
     // The sides between base and front: each a quad, shaded by the way it faces.
-    for (let k = 0; k < 4; k++) {
-      const next = (k + 1) % 4;
-      fill([base[k], base[next], front[next], front[k]], SIDE_LIGHTS[k]);
+    for (let side = 0; side < 4; side++) {
+      const next = (side + 1) % 4;
+      const c = quad(4);
+      c.xs[0] = baseX[side];
+      c.ys[0] = baseY[side];
+      c.xs[1] = baseX[next];
+      c.ys[1] = baseY[next];
+      c.xs[2] = front.xs[next];
+      c.ys[2] = front.ys[next];
+      c.xs[3] = front.xs[side];
+      c.ys[3] = front.ys[side];
+      fillPolygon(map, width, height, c, code(SIDE_LIGHTS[side]));
     }
     if (s.solid) {
-      fill(front, 0);
+      const c = quad(4);
+      c.xs.set(front.xs);
+      c.ys.set(front.ys);
+      fillPolygon(map, width, height, c, code(0));
       continue;
     }
     // The tile, stretched to its raised face: an upright rectangle (the
     // raise scales about the middle), so the pixels it covers are the
     // scanline's, each column's u and each row's v worked out once.
-    const [a, , c] = front;
-    const left = Math.max(0, Math.ceil(a.x - 0.5));
-    const right = Math.min(width - 1, Math.floor(c.x - 0.5));
-    const top = Math.max(0, Math.floor(a.y));
-    const bottom = Math.min(height - 1, Math.ceil(c.y));
+    const ax = front.xs[0];
+    const ay = front.ys[0];
+    const cx2 = front.xs[2];
+    const cy2 = front.ys[2];
+    const left = Math.max(0, Math.ceil(ax - 0.5));
+    const right = Math.min(width - 1, Math.floor(cx2 - 0.5));
+    const top = Math.max(0, Math.floor(ay));
+    const bottom = Math.min(height - 1, Math.ceil(cy2));
     if (right < left) continue;
-    const us = new Int32Array(right - left + 1);
     for (let px = left; px <= right; px++) {
       us[px - left] = Math.min(
         w - 1,
-        Math.max(0, Math.floor(((px + 0.5 - a.x) / (c.x - a.x)) * w)),
+        Math.max(0, Math.floor(((px + 0.5 - ax) / (cx2 - ax)) * w)),
       );
     }
     for (let py = top; py <= bottom; py++) {
-      const cy = py + 0.5;
-      if (!(cy >= a.y && cy < c.y)) continue;
+      const mid = py + 0.5;
+      if (!(mid >= ay && mid < cy2)) continue;
       const v = Math.min(
         h - 1,
-        Math.max(0, Math.floor(((py + 0.5 - a.y) / (c.y - a.y)) * h)),
+        Math.max(0, Math.floor(((py + 0.5 - ay) / (cy2 - ay)) * h)),
       );
       // A face's pixel + 1: the picture's row y + v from column x.
       const from = (y + v) * width + x + 1;

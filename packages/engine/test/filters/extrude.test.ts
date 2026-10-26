@@ -157,6 +157,22 @@ describe('Extrude', () => {
     }
   });
 
+  it('paints tiles of one height in the order it did: furthest first, then as they came', () => {
+    // Flat pictures (every tile as high: the order is the distance's, and
+    // tiles as far from the middle as each other as they came), one under
+    // black (−0 heights), one past white.
+    const [width, height] = [36, 28];
+    for (const level of [0.4, -0.3, 1.7]) {
+      const floats = new Float32Array(width * height * 4).fill(level * 255);
+      for (const settings of EVERY.filter((each) => each.depthBy === 'level')) {
+        const picture = { data: floats, width, height };
+        expect(extrude(picture, settings)).toEqual(
+          extrudeBefore(picture, settings),
+        );
+      }
+    }
+  });
+
   it("maps every pixel to what it shows: the GPU engine's paint gives the floats the CPU draws", () => {
     // The pass in `layers/stylize/gpu.ts`, as its WGSL works it in floats.
     const [width, height] = [53, 41];
