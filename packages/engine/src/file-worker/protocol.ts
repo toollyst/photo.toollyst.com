@@ -10,7 +10,8 @@ import type {
  * tiles at a time, so Deflate never holds up the render worker (RT-140),
  * and every other Deflate the window or the render worker would run on a
  * file of any size (a TIFF's strips, a ZIP's files, a PNG's or a PDF's
- * pictures).
+ * pictures). And CPU work the render worker hands out a piece at a time
+ * so many pieces run at once: the stack's photos lined up, one a question.
  * The render worker asks over a port to each of them (`FilePortRequest`);
  * the window starts them and hands the ports over.
  */
@@ -54,7 +55,22 @@ export type FilePortRequest =
       bytes: boolean;
     }
   /** Bytes (handed over) compressed as zlib (`deflate`): answers with them. */
-  | { id: number; type: 'pack'; bytes: Uint8Array<ArrayBuffer> };
+  | { id: number; type: 'pack'; bytes: Uint8Array<ArrayBuffer> }
+  /**
+   * The warp that lines `moving` up with `reference` (gray, `width` ×
+   * `height`: `stack/align.ts`'s `aligner`), null when it is the identity
+   * as found (nothing moved). Questions with the same `key` share one
+   * reference, worked out once a worker.
+   */
+  | {
+      id: number;
+      type: 'align';
+      key: number;
+      reference: Float32Array;
+      moving: Float32Array;
+      width: number;
+      height: number;
+    };
 
 /** The window tells a file worker. */
 export type FileWorkerRequest =

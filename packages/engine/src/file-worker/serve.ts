@@ -1,6 +1,7 @@
 import { deflate, inflateFile } from '../codecs/deflate';
 import { deflateBand, inflateBand } from '../codecs/float-tiff';
 import type { PortReply } from '../render/given-ports';
+import { aligner, IDENTITY, type Warp } from '../stack/align';
 import type { FilePortRequest } from './protocol';
 
 /*
@@ -11,6 +12,10 @@ import type { FilePortRequest } from './protocol';
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+/** The reference photos are lined up with, by the questions' key. */
+let lining: { key: number; align: (moving: Float32Array) => Warp } | null =
+  null;
 
 /** Answers the render worker on `port`; `beforeDeflate` runs first on each band (a test's hold). */
 export function serveFiles(port: MessagePort, beforeDeflate?: () => void) {
@@ -40,6 +45,15 @@ export function serveFiles(port: MessagePort, beforeDeflate?: () => void) {
           const bytes = new Uint8Array(await file.arrayBuffer());
           reply({ id: data.id, value: bytes }, [bytes.buffer]);
         }
+      } else if (data.type === 'align') {
+        if (lining?.key !== data.key) {
+          lining = {
+            key: data.key,
+            align: aligner(data.reference, data.width, data.height),
+          };
+        }
+        const warp = lining.align(data.moving);
+        reply({ id: data.id, value: warp === IDENTITY ? null : warp });
       } else {
         const packed = await deflate(data.bytes);
         reply({ id: data.id, value: packed }, [packed.buffer]);

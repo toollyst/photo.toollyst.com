@@ -1,3 +1,4 @@
+import { alignOnFiles } from '../../render/files';
 import {
   type Grid,
   gridOfPicture,
@@ -16,7 +17,7 @@ import { sizedPicture } from '../../render/gpu/resample-filter';
 import { planeOfPicture } from '../../render/gpu/tiles';
 import { memoryBudget } from '../../render/memory-budget';
 import { scratchFree, spilling } from '../../render/spill-work';
-import { alignAffine, IDENTITY, type Warp } from '../../stack/align';
+import type { Warp } from '../../stack/align';
 import { stackWork } from '../../stack/budget';
 import { ALIGN_SIDE, scaled } from './align-size';
 import { type GpuShot, mergeOn } from './merge-gpu';
@@ -26,7 +27,8 @@ import type { stack } from './spec';
  * Worker only. Stacking photos on the GPU engine (`render.ts`): each photo
  * at this photo's size as the 8-bit layer's canvas draws it (Photoshop's
  * bicubic), lined up by an affine warp found on small copies on the CPU
- * (`stack/align.ts`), then lined up and merged on the GPU (`merge-gpu.ts`:
+ * (`stack/align.ts`: a photo a file worker, all at once, while the GPU
+ * sizes the photos), then lined up and merged on the GPU (`merge-gpu.ts`:
  * exposure fusion, focus stacking, median, mean, lighten, darken), in
  * floats, light past white kept. At this photo's size (one texture holds
  * it, and so each photo sized to it); what the merge holds meanwhile is
@@ -81,19 +83,17 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
   const small = Math.min(1, ALIGN_SIDE / Math.max(width, height));
   const sw = Math.max(8, Math.round(width * small));
   const sh = Math.max(8, Math.round(height * small));
-  const reference = props.align ? await grayAt(device, input, sw, sh) : null;
-  /** The warp that lines `other` up with this photo, found on small copies (none: as it is). */
-  const warpOf = async (other: Picture): Promise<Warp | null> => {
-    if (!reference) return null;
-    const warp = alignAffine(
-      reference,
-      await grayAt(device, other, sw, sh),
-      sw,
-      sh,
-    );
-    // Found on copies of the same size, so it scales up whole.
-    return warp === IDENTITY ? null : scaled(warp, width / sw);
-  };
+  // The warps that line the others up with this photo, found on small
+  // copies (none: as it is), every photo at once on the file workers
+  // while the GPU sizes the photos; found on copies of the same size, so
+  // each scales up whole.
+  const warps: Promise<(Warp | null)[]> = props.align
+    ? Promise.all([input, ...others].map((p) => grayAt(device, p, sw, sh)))
+        .then(([reference, ...grays]) => alignOnFiles(reference, grays, sw, sh))
+        .then((found) => found.map((warp) => warp && scaled(warp, width / sw)))
+    : Promise.resolve(others.map(() => null));
+  // Waited on below; a failure is told there, never unheard.
+  warps.catch(() => {});
   const output = newPicture(device, width, height);
   try {
     if (spill) {
@@ -114,8 +114,11 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
               );
               planes.push(image);
             }
-            shots.push({ image, warp: await warpOf(other) });
+            shots.push({ image, warp: null });
           }
+          (await warps).forEach((warp, i) => {
+            shots[i + 1].warp = warp;
+          });
           await mergeOn(rows, shots, mode, gridOfPicture(output));
         } finally {
           for (const { plane } of planes) plane?.close();
@@ -129,8 +132,11 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
       for (const other of others) {
         const image = sizedPicture(device, other, width, height);
         if (image !== other) sized.push(image);
-        shots.push({ image: gridOfPicture(image), warp: await warpOf(other) });
+        shots.push({ image: gridOfPicture(image), warp: null });
       }
+      (await warps).forEach((warp, i) => {
+        shots[i + 1].warp = warp;
+      });
       await mergeOn(rowsInMemory(device), shots, mode, gridOfPicture(output));
     } finally {
       for (const picture of sized) closePicture(device, picture);

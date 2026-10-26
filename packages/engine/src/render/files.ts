@@ -28,6 +28,7 @@ import {
 } from '../codecs/tiff';
 import { toWorkingSpace } from '../color/working-space';
 import type { FilePortRequest } from '../file-worker/protocol';
+import { aligner, IDENTITY, type Warp } from '../stack/align';
 import { GivenPorts } from './given-ports';
 import { decodeHeifSamples } from './heif-decode';
 import type { PixelBytes, WorkerMessage } from './protocol';
@@ -42,6 +43,7 @@ import type { PixelBytes, WorkerMessage } from './protocol';
  * inflates. The bytes are the single-thread writer's (`writeFloatTiff`).
  * The other Deflate on files of any size goes to them too: the person's
  * TIFFs and ZIPs the window opens, the PNGs and PDFs this worker writes.
+ * So do the stack's alignments, a photo a worker at once (`alignOnFiles`).
  */
 
 let post: ((message: WorkerMessage) => void) | null = null;
@@ -176,6 +178,46 @@ let turn = 0;
 async function nextPort(): Promise<MessagePort> {
   const ports = await files.get();
   return ports[turn++ % ports.length];
+}
+
+/** Each alignment's key: a reference the workers work out once. */
+let aligning = 0;
+
+/**
+ * The warps that line each of `movings` up with `reference` (gray, `width`
+ * × `height`), null where nothing moved: `stack/align.ts`'s `aligner`,
+ * a photo a file worker, as many at once as there are workers (each works
+ * the reference out once). Where there are no workers to ask (a test's
+ * thread), here, one after another; the warps are the same.
+ */
+export async function alignOnFiles(
+  reference: Float32Array,
+  movings: Float32Array[],
+  width: number,
+  height: number,
+): Promise<(Warp | null)[]> {
+  if (!post) {
+    const align = aligner(reference, width, height);
+    return movings.map((moving) => {
+      const warp = align(moving);
+      return warp === IDENTITY ? null : warp;
+    });
+  }
+  const key = ++aligning;
+  return Promise.all(
+    movings.map(async (moving) => {
+      const port = await nextPort();
+      return files.ask<Warp | null>(port, (id) => ({
+        id,
+        type: 'align',
+        key,
+        reference,
+        moving,
+        width,
+        height,
+      }));
+    }),
+  );
 }
 
 /**

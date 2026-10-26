@@ -22,14 +22,17 @@ export function edgesOf(
   const out = new Float32Array(width * height);
   let sum = 0;
   for (let y = 0; y < height; y++) {
+    const up = Math.max(0, y - 1) * width;
+    const down = Math.min(height - 1, y + 1) * width;
+    const row = y * width;
     for (let x = 0; x < width; x++) {
-      const at = (dx: number, dy: number) =>
-        gray[
-          Math.min(height - 1, Math.max(0, y + dy)) * width +
-            Math.min(width - 1, Math.max(0, x + dx))
-        ];
-      const v = Math.hypot(at(1, 0) - at(-1, 0), at(0, 1) - at(0, -1));
-      out[y * width + x] = v;
+      const left = Math.max(0, x - 1);
+      const right = Math.min(width - 1, x + 1);
+      const v = Math.hypot(
+        gray[row + right] - gray[row + left],
+        gray[down + x] - gray[up + x],
+      );
+      out[row + x] = v;
       sum += v;
     }
   }
@@ -37,24 +40,6 @@ export function edgesOf(
   for (let i = 0; i < out.length; i++) out[i] /= mean;
   return out;
 }
-
-const sample = (image: Layer, x: number, y: number): number => {
-  const { width, height, data } = image;
-  if (x < 0 || y < 0 || x > width - 1 || y > height - 1) return Number.NaN;
-  const x0 = Math.floor(x);
-  const y0 = Math.floor(y);
-  const x1 = Math.min(width - 1, x0 + 1);
-  const y1 = Math.min(height - 1, y0 + 1);
-  const tx = x - x0;
-  const ty = y - y0;
-  const top =
-    data[y0 * width + x0] +
-    (data[y0 * width + x1] - data[y0 * width + x0]) * tx;
-  const bottom =
-    data[y1 * width + x0] +
-    (data[y1 * width + x1] - data[y1 * width + x0]) * tx;
-  return top + (bottom - top) * ty;
-};
 
 /** Where `w` takes the reference's pixel (`x`, `y`) in the moving picture. */
 export const apply = (w: Warp, x: number, y: number): [number, number] => [
@@ -101,44 +86,104 @@ function solve(h: number[][], g: number[]): number[] | null {
   return m.map((row, i) => row[n] / row[i]);
 }
 
-/** One level's inverse compositional Lucas–Kanade, from `start`. */
-function refine(
-  template: Layer,
-  moving: Layer,
-  start: Warp,
-  translationOnly: boolean,
-): Warp {
+/**
+ * What one level's inverse compositional Lucas–Kanade needs of the
+ * reference alone, worked out once for every photo lined up with it: the
+ * points it samples, their values and steepest descent images, and the
+ * Hessian.
+ */
+type Template = {
+  params: number;
+  xs: Int32Array;
+  ys: Int32Array;
+  values: Float64Array;
+  /** Each point's steepest descent images, `params` a point. */
+  descents: Float64Array;
+  hessian: number[][];
+};
+
+function templateOf(template: Layer, translationOnly: boolean): Template {
   const { width, height, data } = template;
   const params = translationOnly ? 2 : 6;
   // Steepest descent images and the Hessian, once.
   const step = Math.max(1, Math.floor(Math.sqrt((width * height) / 40000)));
-  const points: { x: number; y: number; t: number; sd: number[] }[] = [];
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const values: number[] = [];
+  const descents: number[] = [];
   const hessian = Array.from({ length: params }, () =>
     new Array(params).fill(0),
   );
+  const sd = new Array<number>(params);
   for (let y = 1; y < height - 1; y += step) {
     for (let x = 1; x < width - 1; x += step) {
       const tx = (data[y * width + x + 1] - data[y * width + x - 1]) / 2;
       const ty = (data[(y + 1) * width + x] - data[(y - 1) * width + x]) / 2;
       if (tx === 0 && ty === 0) continue;
-      const sd = translationOnly
-        ? [tx, ty]
-        : [tx * x, ty * x, tx * y, ty * y, tx, ty];
+      if (translationOnly) {
+        sd[0] = tx;
+        sd[1] = ty;
+      } else {
+        sd[0] = tx * x;
+        sd[1] = ty * x;
+        sd[2] = tx * y;
+        sd[3] = ty * y;
+        sd[4] = tx;
+        sd[5] = ty;
+      }
       for (let i = 0; i < params; i++) {
         for (let j = 0; j < params; j++) hessian[i][j] += sd[i] * sd[j];
       }
-      points.push({ x, y, t: data[y * width + x], sd });
+      xs.push(x);
+      ys.push(y);
+      values.push(data[y * width + x]);
+      for (let i = 0; i < params; i++) descents.push(sd[i]);
     }
   }
+  return {
+    params,
+    xs: Int32Array.from(xs),
+    ys: Int32Array.from(ys),
+    values: Float64Array.from(values),
+    descents: Float64Array.from(descents),
+    hessian,
+  };
+}
+
+/** One level's inverse compositional Lucas–Kanade, from `start`. */
+function refine(template: Template, moving: Layer, start: Warp): Warp {
+  const { params, xs, ys, values, descents, hessian } = template;
+  const { width, height, data } = moving;
+  const translationOnly = params === 2;
+  const count = xs.length;
   let warp = start;
   for (let iteration = 0; iteration < 30; iteration++) {
-    const g = new Array(params).fill(0);
-    for (const { x, y, t, sd } of points) {
-      const [mx, my] = apply(warp, x, y);
-      const value = sample(moving, mx, my);
+    const g = new Array<number>(params).fill(0);
+    const [w0, w1, w2, w3, w4, w5] = warp;
+    for (let k = 0; k < count; k++) {
+      const x = xs[k];
+      const y = ys[k];
+      // Where the warp takes it, sampled between pixels (none past the edge).
+      const mx = w0 * x + w2 * y + w4;
+      const my = w1 * x + w3 * y + w5;
+      if (mx < 0 || my < 0 || mx > width - 1 || my > height - 1) continue;
+      const x0 = Math.floor(mx);
+      const y0 = Math.floor(my);
+      const x1 = Math.min(width - 1, x0 + 1);
+      const y1 = Math.min(height - 1, y0 + 1);
+      const tx = mx - x0;
+      const ty = my - y0;
+      const top =
+        data[y0 * width + x0] +
+        (data[y0 * width + x1] - data[y0 * width + x0]) * tx;
+      const bottom =
+        data[y1 * width + x0] +
+        (data[y1 * width + x1] - data[y1 * width + x0]) * tx;
+      const value = top + (bottom - top) * ty;
       if (Number.isNaN(value)) continue;
-      const error = value - t;
-      for (let i = 0; i < params; i++) g[i] += sd[i] * error;
+      const error = value - values[k];
+      const at = k * params;
+      for (let i = 0; i < params; i++) g[i] += descents[at + i] * error;
     }
     const delta = solve(hessian, g);
     if (!delta) break;
@@ -151,37 +196,53 @@ function refine(
   return warp;
 }
 
+const edgeLayer = (gray: Float32Array, width: number, height: number) => ({
+  width,
+  height,
+  channels: 1,
+  data: edgesOf(gray, width, height),
+});
+
 /**
- * The warp that takes the reference's pixels to where the same things are
- * in the moving picture (both gray, `width` × `height`): coarse to fine, a
- * shift first, then the full affine.
+ * Lines photos up with `reference` (gray, `width` × `height`): what the
+ * reference gives every alignment (its edges' pyramid, each level's
+ * points and Hessian) worked out once, and a function giving the warp
+ * that takes the reference's pixels to where the same things are in a
+ * moving picture of its size: coarse to fine, a shift first, then the
+ * full affine.
  */
+export function aligner(
+  reference: Float32Array,
+  width: number,
+  height: number,
+): (moving: Float32Array) => Warp {
+  const levels = levelsFor(width, height, 24);
+  const refs = gaussianPyramid(edgeLayer(reference, width, height), levels);
+  const templates = refs.map((level, i) => templateOf(level, i === levels - 1));
+  return (moving) => {
+    const moves = gaussianPyramid(edgeLayer(moving, width, height), levels);
+    let warp: Warp = IDENTITY;
+    for (let level = levels - 1; level >= 0; level--) {
+      if (level < levels - 1) {
+        // From the level above: the shift doubles.
+        warp = [warp[0], warp[1], warp[2], warp[3], warp[4] * 2, warp[5] * 2];
+      }
+      const coarse = level === levels - 1;
+      warp = refine(templates[level], moves[level], warp);
+      if (!coarse) warp = refine(templates[level], moves[level], warp);
+    }
+    return warp;
+  };
+}
+
+/** The warp that lines `moving` up with `reference` (`aligner`'s, for one photo). */
 export function alignAffine(
   reference: Float32Array,
   moving: Float32Array,
   width: number,
   height: number,
 ): Warp {
-  const levels = levelsFor(width, height, 24);
-  const one = (gray: Float32Array): Layer => ({
-    width,
-    height,
-    channels: 1,
-    data: edgesOf(gray, width, height),
-  });
-  const refs = gaussianPyramid(one(reference), levels);
-  const moves = gaussianPyramid(one(moving), levels);
-  let warp: Warp = IDENTITY;
-  for (let level = levels - 1; level >= 0; level--) {
-    if (level < levels - 1) {
-      // From the level above: the shift doubles.
-      warp = [warp[0], warp[1], warp[2], warp[3], warp[4] * 2, warp[5] * 2];
-    }
-    const coarse = level === levels - 1;
-    warp = refine(refs[level], moves[level], warp, coarse);
-    if (!coarse) warp = refine(refs[level], moves[level], warp, false);
-  }
-  return warp;
+  return aligner(reference, width, height)(moving);
 }
 
 /**
