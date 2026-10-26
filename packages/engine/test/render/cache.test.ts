@@ -6,8 +6,8 @@ import { type PhotoState, photos } from '../../src/render/state';
 import { standDevice, standSurface } from './stand-ins';
 
 /*
- * The trim lets whole photos go, oldest first, and one another photo
- * reads only when nothing else is left to let go. Pictures are stand-ins: the trim only reads their size and the
+ * The trim lets photos go, oldest first, and one another photo reads
+ * only when nothing else is left to let go; their smaller copies last. Pictures are stand-ins: the trim only reads their size and the
  * sweep closes them.
  */
 
@@ -79,6 +79,29 @@ describe('trim', () => {
     trim();
     expect(placed.source).toBeNull();
     expect(photos.get('collage')?.source).not.toBeNull();
+  });
+
+  it("keeps a photo's smaller copy past its source, and lets it go last", () => {
+    // The copy is a ninth of the source here, as at 24 MP.
+    const small = () => standSurface(device, new Float32Array(48), 3, 4);
+    const shot = open('shot', 1);
+    shot.proxy = small();
+    const read = open('read', 2);
+    read.proxy = small();
+    open('merge', 3, [placing('step', 'read')]);
+    // Room for the newest photo and the copies: every source but its goes,
+    // and both copies stay, for the previews that read them.
+    setMemoryBudget(10 * 10 * 16 + 2 * 3 * 4 * 16);
+    trim();
+    expect(shot.source).toBeNull();
+    expect(read.source).toBeNull();
+    expect(shot.proxy).not.toBeNull();
+    expect(read.proxy).not.toBeNull();
+    // Room for less: the copies go too, the least recently used first.
+    setMemoryBudget(10 * 10 * 16 + 3 * 4 * 16);
+    trim();
+    expect(shot.proxy).toBeNull();
+    expect(read.proxy).not.toBeNull();
   });
 
   it('keeps a photo another photo reads through what it clips by', () => {

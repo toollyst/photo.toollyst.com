@@ -26,6 +26,7 @@ import {
 import { measured } from './measure';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import { openedPictureBytes, separatedFile } from './opened';
+import { previewScale, proxyOf } from './previews';
 import type {
   EngineConfig,
   MeasuredPixels,
@@ -160,7 +161,16 @@ scope.onmessage = ({ data }) => {
       break;
     case 'open': {
       const info = openPhoto(data.photoId, data.blob, data.bits, data.from);
-      info.then(scheduleSweep, () => undefined);
+      // A large photo's smaller copy made while its source is up, for the
+      // previews that read it.
+      info
+        .then(() => {
+          const photo = photos.get(data.photoId);
+          if (photo && !photo.dropped && previewScale(photo) < 1) {
+            return proxyOf(photo);
+          }
+        })
+        .then(scheduleSweep, () => undefined);
       if (data.id !== undefined) void reply(data.id, () => info);
       break;
     }

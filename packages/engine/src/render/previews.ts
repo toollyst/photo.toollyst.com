@@ -48,9 +48,12 @@ export function previewScale(photo: PhotoState): number {
 
 /**
  * The source scaled down for previews (each pixel the exact mean of the
- * source's under it, `scaledPicture`), made again if it was let go.
+ * source's under it, `scaledPicture`), made again if it was let go. Made
+ * as a large photo opens, while its source is decoded (`worker.ts`), and
+ * let go after the source (`cache.ts`'s `trim`): a preview reading many
+ * photos never decodes them again.
  */
-async function proxyOf(photo: PhotoState): Promise<Surface> {
+export async function proxyOf(photo: PhotoState): Promise<Surface> {
   if (photo.proxy && !isGone(photo.proxy)) return photo.proxy;
   const source = await sourceOf(photo);
   if (!photo.proxy || isGone(photo.proxy)) {

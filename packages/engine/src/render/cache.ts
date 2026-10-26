@@ -268,12 +268,12 @@ function linked(): Set<PhotoState> {
 /**
  * Lets go until the budget holds: the GPU's pool, the model worker's idle
  * models, the GPU's tables, the drawings from values and the decoded
- * assets first, then strokes' drawings but the newest two, then whole
- * photos, least recently used first, then boards' own pictures so far,
- * then previews, then in-between steps, then the newest strokes'
- * drawings, then photos another photo reads. The newest photo's source
- * and result stay. A source's and a step's pixels go to the scratch when
- * there is one.
+ * assets first, then strokes' drawings but the newest two, then photos
+ * but their smaller copies, least recently used first, then boards' own
+ * pictures so far, then previews, then in-between steps, then the newest
+ * strokes' drawings, then photos another photo reads, then the photos'
+ * smaller copies. The newest photo's source and result stay. A source's
+ * and a step's pixels go to the scratch when there is one.
  */
 export function trim() {
   const memoryBudget = budgetNow();
@@ -362,23 +362,41 @@ export function trim() {
   }
   // Then the newest strokes' drawings.
   total -= letGoStrokeDrawings(total - memoryBudget);
-  // Last, photos another photo reads: read back, or a band of their rows
+  // Then photos another photo reads: read back, or a band of their rows
   // read off the scratch, when they are read (80 shots of a merge).
   for (const photo of byAge) {
     if (total <= memoryBudget) return;
     if (photo === newest || !keep.has(photo)) continue;
     total -= letGoPhoto(photo);
   }
+  // Last, the photos' smaller copies, made again from the source.
+  for (const photo of byAge) {
+    if (total <= memoryBudget) return;
+    const proxy = photo.proxy;
+    if (photo === newest || !proxy) continue;
+    photo.proxy = null;
+    if (held(photo).has(proxy)) {
+      photo.proxy = proxy;
+      continue;
+    }
+    total -= bytesOf([proxy]);
+    retire([proxy]);
+  }
 }
 
-/** Lets all of a photo's pixels go, to the scratch when there is one: the bytes it held. */
+/**
+ * Lets a photo's pixels go, to the scratch when there is one, but its
+ * smaller copy (`proxy`, a ninth of the source at 24 MP): a preview that
+ * reads the photo (a merge of 80 shots) reads that, never the source
+ * again. The bytes it held.
+ */
 function letGoPhoto(photo: PhotoState): number {
   const surfaces = held(photo);
+  if (photo.proxy) surfaces.delete(photo.proxy);
   if (!surfaces.size) return 0;
   const bytes = bytesOf(surfaces);
   spillPhoto(photo);
   photo.source = null;
-  photo.proxy = null;
   for (const entry of [...photo.steps.values(), ...photo.previews.values()]) {
     entry.surface = null;
     if (entry.board) entry.board.surface = null;
