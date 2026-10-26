@@ -103,7 +103,7 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
 - FSD 레이어가 아니라 외부 패키지처럼 취급합니다. `src/`의 어느 레이어든 `@photo/engine`, `@photo/engine-tools`를 import할 수 있습니다.
 - `@photo/engine`은 앱(`@/...`)과 `@photo/engine-tools`를 import하지 않습니다. React는 타입으로만 씁니다. 외부에는 `index.ts`로만 노출합니다(예외: 시험용 `./testing`, 아무것도 import하지 않는 글 채우기 `./translate`: 사이트 페이지가 에디터의 i18n으로 쓰므로 엔진 전체가 실리지 않게, RT-51).
 - `@photo/engine-tools`는 `@photo/engine`과 아이콘(`lucide-react`)만 import합니다. 픽셀 처리 코드나 UI 코드를 두지 않습니다.
-- `@photo/doc`는 `@photo/engine`과 `@photo/engine-tools`만 import합니다. 스토어, React, 렌더 워커, MCP를 모릅니다.
+- `@photo/doc`는 `@photo/engine`과 `@photo/engine-tools`만 import합니다. 스토어, React, 렌더 워커, MCP를 모릅니다. 외부에는 `index.ts`로만 노출합니다(예외: 아무것도 import하지 않는 파일 이름 자르기 `./file-name`: 사이트 페이지가 등록하는 에디터의 플랫폼이 쓰므로 엔진 전체가 실리지 않게, RT-182).
 - `@photo/director-mcp`는 아무 패키지도 import하지 않습니다(zod만). `@photo/director-tools`는 `director`, 엔진 패키지, `doc`만 import하고 스토어·React·렌더 워커를 모릅니다(창이 `Deps`로 채움).
 - `@photo/ui-fields`는 `@photo/ui`만 import합니다. 사진, 호스트, 에디터 상태, 엔진을 모릅니다(엔진의 속성 스키마에 묶인 컨트롤은 에디터의 `features/step-form`).
 - `@photo/platform`은 아무것도 import하지 않고, 구현(`platform-*`)은 `@photo/platform`만 import합니다.
