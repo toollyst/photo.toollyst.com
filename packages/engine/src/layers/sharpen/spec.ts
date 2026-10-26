@@ -35,8 +35,11 @@ export const sharpen = defineLayer({
     amount: prop.number({
       label: 'Amount',
       default: 80,
+      // Photoshop's Unsharp Mask and Smart Sharpen go to 500% (RT-180;
+      // was 300).
       min: 0,
-      max: 300,
+      max: 500,
+      sliderMax: 300,
       unit: '%',
       slider: true,
     }),
@@ -44,8 +47,11 @@ export const sharpen = defineLayer({
       label: 'Radius',
       hint: 'Small values sharpen fine detail; larger ones add punch. For Lens and Motion, the blur’s own size.',
       default: 1,
-      min: 0.3,
-      max: 20,
+      // Photoshop's Unsharp Mask takes 0.1–1000 px (RT-180; was 0.3–20).
+      min: 0.1,
+      max: 1000,
+      sliderMin: 0.3,
+      sliderMax: 20,
       step: 0.1,
       unit: 'px',
       slider: true,
@@ -54,8 +60,10 @@ export const sharpen = defineLayer({
       label: 'Threshold',
       hint: 'Leaves smooth areas such as skin and sky alone.',
       default: 4,
+      // Photoshop's Unsharp Mask threshold is 0–255 levels (RT-180; was 60).
       min: 0,
-      max: 60,
+      max: 255,
+      sliderMax: 60,
       slider: true,
     }),
     detail: prop.number({

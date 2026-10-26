@@ -6,6 +6,7 @@ import type { Edit } from './edit';
 import { drawnBounds } from './fit-canvas';
 import { addLayer } from './layers';
 import { placePath } from './place';
+import { withinRange } from './prop-range';
 import { PATH_TOOL } from './read';
 
 /*
@@ -133,7 +134,7 @@ export function createTrimMarks(
         ...placePath(path, frame),
         fill: 'transparent',
         stroke: marks.color ?? '#000000',
-        strokeWidth: Math.min(10, (width / short) * 100),
+        strokeWidth: withinRange('path', 'strokeWidth', (width / short) * 100),
         cap: 'butt',
       },
     },

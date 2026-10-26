@@ -63,6 +63,12 @@ export function clampFreeRect(rect: Rect): Rect {
 export const MAX_CANVAS = 16384;
 
 /**
+ * The widest outline, % of the shorter side: Illustrator's stroke weight
+ * goes to 1000 pt, 1000 px on a 1080 px canvas (RT-180; was 10%).
+ */
+export const MAX_OUTLINE_WIDTH = 100;
+
+/**
  * The thinnest a box may be, in parts of the image: a pixel of the largest
  * canvas, so a 1 px rule is drawn on any (RT-25).
  */

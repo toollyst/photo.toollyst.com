@@ -12,8 +12,11 @@ export const highPass = defineLayer({
       label: 'Radius',
       hint: 'Detail finer than this stays.',
       default: 3,
-      min: 0.3,
-      max: 100,
+      // Photoshop's High Pass takes 0.1–1000 px (RT-180; was 0.3–100).
+      min: 0.1,
+      max: 1000,
+      sliderMin: 0.3,
+      sliderMax: 100,
       step: 0.1,
       unit: 'px',
       slider: true,

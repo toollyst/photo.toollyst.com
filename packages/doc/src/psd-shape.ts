@@ -7,6 +7,7 @@ import {
 } from '@photo/engine';
 import type { Step } from './document';
 import { outlineOf } from './paths';
+import { withinRange } from './prop-range';
 import {
   blendFromPsd,
   colorFromPsd,
@@ -184,7 +185,7 @@ export function shapeValues(
     skip('shape outlines’ own blend modes (as Normal)');
   }
   Object.assign(values, {
-    strokeWidth: round(clamp(width, 0, 10)),
+    strokeWidth: round(withinRange('shape', 'strokeWidth', width), 4),
     stroke: color,
     cap: ['butt', 'round', 'square'].includes(stroke.lineCapType ?? '')
       ? stroke.lineCapType
@@ -206,10 +207,16 @@ export function shapeValues(
     values.dash = 'custom';
     for (let k = 0; k < 3; k++) {
       values[`dash${k + 1}`] = round(
-        clamp((dashes[k * 2] ?? 0) * width, 0, 20),
+        withinRange('shape', `dash${k + 1}`, (dashes[k * 2] ?? 0) * width),
+        4,
       );
       values[`gap${k + 1}`] = round(
-        clamp((dashes[k * 2 + 1] ?? dashes[k * 2] ?? 0) * width, 0, 20),
+        withinRange(
+          'shape',
+          `gap${k + 1}`,
+          (dashes[k * 2 + 1] ?? dashes[k * 2] ?? 0) * width,
+        ),
+        4,
       );
     }
   }

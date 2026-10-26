@@ -42,8 +42,11 @@ export const tone = defineLayer({
       label: 'Radius',
       hint: 'How large an area counts as dark or bright, as a share of the long side: small keeps to fine detail, large to whole regions.',
       default: 1.2,
+      // Photoshop's Shadows/Highlights radius goes to 2500 px (RT-180;
+      // was 10%).
       min: 0,
-      max: 10,
+      max: 250,
+      sliderMax: 10,
       step: 0.1,
       unit: '%',
       of: 'long',

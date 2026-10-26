@@ -1,3 +1,4 @@
+import { MAX_OUTLINE_WIDTH } from './geometry';
 import type { PathData, PathPoint, PathXY, Subpath } from './vector-path';
 
 /*
@@ -62,7 +63,9 @@ export function normalizeLivePaints(
     const keep = (n: number) => round5(Math.min(4, Math.max(-3, n)));
     const mark: LivePaintMark = { x: keep(x), y: keep(y), color };
     if (edges && typeof width === 'number' && Number.isFinite(width)) {
-      mark.width = Math.round(Math.min(10, Math.max(0, width)) * 1000) / 1000;
+      mark.width =
+        Math.round(Math.min(MAX_OUTLINE_WIDTH, Math.max(0, width)) * 1000) /
+        1000;
     }
     out.push(mark);
   }

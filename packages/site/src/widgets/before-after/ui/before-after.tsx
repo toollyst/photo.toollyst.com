@@ -116,7 +116,7 @@ export function BeforeAfter({
       </span>
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-background shadow-[0_0_12px_rgb(0_0_0/35%)]"
+        className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-background shadow-split"
         style={{ left: `${split}%` }}
       >
         <span className="absolute top-1/2 left-1/2 grid size-9 -translate-1/2 place-items-center rounded-full bg-background text-foreground shadow-lg">

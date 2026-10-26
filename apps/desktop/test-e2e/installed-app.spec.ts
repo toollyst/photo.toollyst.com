@@ -58,6 +58,8 @@ test('the packaged app is fused: no Node switches, code only from its checked as
     enableNodeCliInspectArguments: false,
     onlyLoadAppFromAsar: true,
     enableEmbeddedAsarIntegrityValidation: true,
+    // The window is served from app://, never file://.
+    grantFileProtocolExtraPrivileges: false,
   });
 });
 

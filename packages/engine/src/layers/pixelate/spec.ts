@@ -21,13 +21,17 @@ export const pixelate = defineLayer({
         { value: 'fragment', label: 'Fragment' },
       ],
     }),
+    // Photoshop's Mosaic cells are 2–200 px, Crystallize's and
+    // Pointillize's 3–300 (RT-180; was 0.2–12%).
     size: prop.number({
       of: 'long',
       label: 'Pixel size',
       hint: 'A share of the longer side of the image.',
       default: 2,
-      min: 0.2,
-      max: 12,
+      min: 0.01,
+      max: 30,
+      sliderMin: 0.2,
+      sliderMax: 12,
       step: 0.1,
       unit: '%',
       slider: true,

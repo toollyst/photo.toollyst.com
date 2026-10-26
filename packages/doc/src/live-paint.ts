@@ -27,6 +27,7 @@ import type { PhotoDocument, Step } from './document';
 import { type Edit, replaceStep, withoutSteps } from './edit';
 import { fillShows, named, outlineOf } from './paths';
 import { placePath } from './place';
+import { withinRange } from './prop-range';
 import { isStepLocked, isStepOn, PATH_TOOL } from './read';
 import { pathFits } from './text-path';
 
@@ -343,7 +344,11 @@ export function strokeEdge(
   const mark: LivePaintMark = {
     ...layout.toBox(layout.graph.edges[edge].mid),
     color: color ?? String(found.props.edgeColor),
-    width: Math.min(10, Math.max(0, width ?? (plain > 0 ? plain : 0.3))),
+    width: withinRange(
+      'live-paint',
+      'edgeWidth',
+      width ?? (plain > 0 ? plain : 0.3),
+    ),
   };
   return withValues(
     photo,

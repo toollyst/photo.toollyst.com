@@ -48,9 +48,17 @@ export function boxDown(
     for (let at = 0; at < span; at++) {
       sums[at] = source[first + at] * (radius + 1);
     }
-    for (let i = 1; i <= radius; i++) {
-      const next = row(Math.min(i, height - 1));
+    // Past the last row, the window holds the last row again and again:
+    // added once for each, so a radius past the picture costs no more.
+    const inside = Math.min(radius, height - 1);
+    for (let i = 1; i <= inside; i++) {
+      const next = row(i);
       for (let at = 0; at < span; at++) sums[at] += source[next + at];
+    }
+    if (radius > inside) {
+      const last = row(height - 1);
+      const times = radius - inside;
+      for (let at = 0; at < span; at++) sums[at] += source[last + at] * times;
     }
   }
   for (let i = from; i < to; i++) {
@@ -85,9 +93,10 @@ function boxPass(
     for (let channel = 0; channel < channels; channel++) {
       const base = start + channel;
       let sum = from[base] * (radius + 1);
-      for (let i = 1; i <= radius; i++) {
-        sum += from[base + Math.min(i, width - 1) * channels];
-      }
+      const inside = Math.min(radius, width - 1);
+      for (let i = 1; i <= inside; i++) sum += from[base + i * channels];
+      // Past the line's end, its last value (as `boxDown`).
+      sum += from[base + (width - 1) * channels] * (radius - inside);
       for (let i = 0; i < width; i++) {
         to[base + i * channels] = sum * scale;
         const add = Math.min(i + radius + 1, width - 1);

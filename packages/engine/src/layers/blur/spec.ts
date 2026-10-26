@@ -37,13 +37,18 @@ export const blur = defineLayer({
         { value: 'path', label: 'Path' },
       ],
     }),
+    // Photoshop's Gaussian Blur takes 0.1–1000 px, its Box Blur to
+    // 2000 px: the least a tenth of a pixel on a 16384 px side, the most
+    // 2000 px on a 1080 px one (RT-180; was 0.1–10%).
     radius: prop.number({
       of: 'short',
       label: 'Strength',
       hint: 'A share of the shorter side of the image.',
       default: 1.5,
-      min: 0.1,
-      max: 10,
+      min: 0.0005,
+      max: 200,
+      sliderMin: 0.1,
+      sliderMax: 10,
       step: 0.1,
       unit: '%',
       slider: true,
@@ -69,13 +74,16 @@ export const blur = defineLayer({
       slider: true,
       visible: method('motion', 'tilt-shift', 'iris'),
     }),
+    // Photoshop's Motion Blur moves 1–2000 px (RT-180; was 0.1–30%).
     distance: prop.number({
       of: 'short',
       label: 'Distance',
       hint: 'How far things moved, a share of the shorter side.',
       default: 3,
-      min: 0.1,
-      max: 30,
+      min: 0.005,
+      max: 200,
+      sliderMin: 0.1,
+      sliderMax: 30,
       step: 0.1,
       unit: '%',
       slider: true,
@@ -85,8 +93,9 @@ export const blur = defineLayer({
       label: 'Spin',
       hint: 'How far it turned while the shutter was open.',
       default: 10,
+      // Photoshop's Spin Blur turns up to 360° (RT-180; was 90°).
       min: 1,
-      max: 90,
+      max: 360,
       unit: '°',
       slider: true,
       visible: method('spin'),
@@ -119,13 +128,17 @@ export const blur = defineLayer({
       slider: true,
       visible: method('spin', 'zoom', 'tilt-shift', 'iris'),
     }),
+    // Photoshop's tilt-shift lines and iris are dragged anywhere, past the
+    // picture too: ten times the shorter side reaches past the ends of a
+    // 10:1 panorama (RT-180; were 100%).
     focus: prop.number({
       of: 'short',
       label: 'Sharp zone',
       hint: 'Half the sharp band’s height, or the sharp zone’s radius: a share of the shorter side.',
       default: 15,
       min: 0,
-      max: 100,
+      max: 1000,
+      sliderMax: 100,
       step: 0.5,
       unit: '%',
       slider: true,
@@ -137,7 +150,8 @@ export const blur = defineLayer({
       hint: 'How far past the sharp zone the blur takes to reach its strength.',
       default: 20,
       min: 0,
-      max: 100,
+      max: 1000,
+      sliderMax: 100,
       step: 0.5,
       unit: '%',
       slider: true,

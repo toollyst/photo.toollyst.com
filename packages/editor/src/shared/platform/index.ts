@@ -1,4 +1,6 @@
-import { fittedFileName } from '@photo/doc';
+// Its own entry: the site's pages register the platform too, and the doc's
+// root brings the engine with it (RT-51).
+import { fittedFileName } from '@photo/doc/file-name';
 import type {
   AgentHost,
   AppMenu,

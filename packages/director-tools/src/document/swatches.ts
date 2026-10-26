@@ -32,7 +32,12 @@ import {
   saveBrush,
   unlinkGraphicStyle,
 } from '@photo/doc';
-import { HARMONY_RULES, normalizeBrush, readSwatchFile } from '@photo/engine';
+import {
+  HARMONY_RULES,
+  MAX_OUTLINE_WIDTH,
+  normalizeBrush,
+  readSwatchFile,
+} from '@photo/engine';
 import { z } from 'zod';
 
 import {
@@ -156,7 +161,7 @@ export function swatchTools(
                 .describe('Width, % of the shorter side (50).'),
               fill: z.string().optional(),
               stroke: z.string().optional(),
-              strokeWidth: z.number().min(0).max(10).optional(),
+              strokeWidth: z.number().min(0).max(MAX_OUTLINE_WIDTH).optional(),
             })
             .nullish()
             .describe('shape "apply": where and how it is drawn.'),

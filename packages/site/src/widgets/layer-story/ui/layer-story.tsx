@@ -19,6 +19,7 @@ import {
   samplePath,
   stepImage,
 } from '../../../entities/sample';
+import { usePictureStack } from '../../../shared/lib/picture-stack';
 
 /** Where the hero is, beside the finished picture. */
 const HERO = -2;
@@ -143,7 +144,7 @@ export function LayerStory({
       />
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 bg-[radial-gradient(var(--dot)_1px,transparent_1.2px)] bg-size-[22px_22px] [mask-image:linear-gradient(to_bottom,#000_0%,transparent_44rem)]"
+        className="absolute inset-0 -z-10 bg-[radial-gradient(var(--dot)_1px,transparent_1.2px)] bg-size-[22px_22px] [mask-image:linear-gradient(to_bottom,black_0%,transparent_44rem)]"
       />
 
       <div className="sticky top-0 mx-auto grid h-svh max-w-7xl grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-6 overflow-x-clip px-4 pt-0 pb-4 sm:pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:grid-rows-1 lg:items-center lg:gap-10 lg:px-8 lg:py-0 motion-reduce:static motion-reduce:h-auto motion-reduce:items-start">
@@ -268,7 +269,8 @@ export function LayerStory({
  * its steps under it. Beside the hero it is the finished picture; then it
  * starts again from the photo as opened and changes in place to the
  * picture after each layer as it is told, so what each one did shows. The
- * strip says where the story is.
+ * strip says where the story is. The finished picture is the first screen's
+ * and comes first; each later one a little before its step.
  */
 function Stack({
   sample,
@@ -281,7 +283,12 @@ function Stack({
 }) {
   const last = planes.length - 1;
   // Beside the hero, the finished picture; before the first layer, the photo.
-  const shown = part === HERO ? last : Math.max(0, part);
+  const stack = usePictureStack({
+    first: last,
+    want: part === HERO ? last : Math.max(0, part),
+    along: Math.max(-1, part),
+  });
+  const shown = stack.shown;
   return (
     <div
       aria-hidden
@@ -290,23 +297,26 @@ function Stack({
     >
       <div
         className={cn(
-          'relative aspect-(--ratio) overflow-hidden bg-muted max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] sm:rounded-2xl sm:shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_10%,transparent),0_40px_80px_-36px_rgb(0_0_0/55%)]',
+          'relative aspect-(--ratio) overflow-hidden bg-muted max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] sm:rounded-2xl sm:shadow-picture',
           PICTURE_W,
         )}
       >
-        {planes.map(({ step, index }, at) => (
-          <Image
-            key={step.name}
-            src={stepImage(sample, index)}
-            alt=""
-            fill
-            unoptimized
-            className={cn(
-              'object-cover transition-opacity duration-500 ease-out motion-reduce:transition-none',
-              at === shown ? 'opacity-100' : 'opacity-0',
-            )}
-          />
-        ))}
+        {planes.map(({ step, index }, at) =>
+          stack.asks(at) ? (
+            <Image
+              key={step.name}
+              src={stepImage(sample, index)}
+              alt=""
+              fill
+              unoptimized
+              {...stack.picture(at)}
+              className={cn(
+                'object-cover transition-opacity duration-500 ease-out motion-reduce:transition-none',
+                at === shown ? 'opacity-100' : 'opacity-0',
+              )}
+            />
+          ) : null,
+        )}
         <span
           className={cn(
             'absolute top-3 left-3 rounded-md bg-black/60 px-2 py-0.5 font-mono text-xs whitespace-nowrap text-white backdrop-blur transition-opacity duration-500',
@@ -339,7 +349,7 @@ function Stack({
           <li
             key={step.name}
             className={cn(
-              'relative aspect-(--ratio) min-w-0 flex-1 overflow-hidden rounded-md transition-[opacity,box-shadow] duration-500',
+              'relative aspect-(--ratio) min-w-0 flex-1 overflow-hidden rounded-md bg-muted transition-[opacity,box-shadow] duration-500',
               part >= 0 && at === part
                 ? 'opacity-100 shadow-[0_0_0_2px_var(--orb-1)]'
                 : part >= 0 && at < part
@@ -347,13 +357,16 @@ function Stack({
                   : 'opacity-35',
             )}
           >
-            <Image
-              src={stepImage(sample, index)}
-              alt=""
-              fill
-              unoptimized
-              className="bg-muted object-cover"
-            />
+            {/* The same files as the planes: after the first screen's. */}
+            {stack.firstIn ? (
+              <Image
+                src={stepImage(sample, index)}
+                alt=""
+                fill
+                unoptimized
+                className="bg-muted object-cover"
+              />
+            ) : null}
           </li>
         ))}
       </ol>

@@ -20,6 +20,7 @@ import {
 import type { PhotoDocument, Step, StepGroup } from './document';
 import type { Edit } from './edit';
 import { MIN_SIDE, placePath, turnedPlacement } from './place';
+import { withinRange } from './prop-range';
 import { BOARD_TOOL } from './read';
 import { pathFits } from './text-path';
 
@@ -115,7 +116,7 @@ export function pointTextValues(item: PointText, frame: Size): FormValues {
     font: item.font,
     weight: item.weight,
     ...(item.italic ? { italic: true } : {}),
-    size: clamp((size / short) * 100, 1, 40),
+    size: withinRange('text', 'size', (size / short) * 100),
     color: item.color,
     align:
       item.anchor === 'start'
@@ -125,7 +126,13 @@ export function pointTextValues(item: PointText, frame: Size): FormValues {
           : 'center',
     lineHeight,
     ...(item.letterSpacing
-      ? { letterSpacing: clamp(item.letterSpacing, -10, 60) }
+      ? {
+          letterSpacing: withinRange(
+            'text',
+            'letterSpacing',
+            item.letterSpacing,
+          ),
+        }
       : {}),
     position: 'free',
     fit: 'wrap',
@@ -191,9 +198,15 @@ function strokeValues(
   // Its own dashes, up to the three pairs a layer holds, in % of the short side.
   const lengths = item.dashes
     .slice(0, DASH_KEYS.length)
-    .map((n) => clamp(((n * scale) / short) * 100, 0, 20));
+    .map((n, k) =>
+      withinRange('path', DASH_KEYS[k], ((n * scale) / short) * 100),
+    );
   return {
-    strokeWidth: clamp(((item.strokeWidth * scale) / short) * 100, 0.01, 10),
+    strokeWidth: withinRange(
+      'path',
+      'strokeWidth',
+      ((item.strokeWidth * scale) / short) * 100,
+    ),
     stroke: paintColor(paint),
     cap: item.cap,
     join: item.join,
@@ -406,8 +419,12 @@ export function importSvgLayers(
       fillPatternGapY: gap(paint.tile.height, paint.art.height),
       fillPatternSize:
         Math.round(
-          clamp(((paint.art.width * scale) / short) * 100, 0.5, 100) * 100,
-        ) / 100,
+          withinRange(
+            'shape',
+            'fillPatternSize',
+            ((paint.art.width * scale) / short) * 100,
+          ) * 10_000,
+        ) / 10_000,
       fillPatternAngle: Math.round(paint.angle),
       fillPatternBackground: 'transparent',
     };
@@ -445,9 +462,9 @@ export function importSvgLayers(
     filter?: SvgFilter;
     items: SvgPart[];
   };
-  /** A length in the drawing's pixels as % of the picture's shorter side, to a hundredth, within `max`. */
-  const share = (px: number, max: number) =>
-    Math.round(clamp(((px * scale) / short) * 100, 0, max) * 100) / 100;
+  /** A length in the drawing's pixels as % of the picture's shorter side, to a ten-thousandth (the layer keeps it within its range). */
+  const share = (px: number) =>
+    Math.round(Math.max(0, ((px * scale) / short) * 100) * 10_000) / 10_000;
   /** A filter's shadows as a layer's style values: the first drop and inner one. */
   const styleOfFilter = (filter: SvgFilter | undefined): FormValues => {
     if (!filter) return {};
@@ -470,8 +487,8 @@ export function importSvgLayers(
         [`${key}Color`]: shadow.color,
         [`${key}Opacity`]: Math.round(shadow.opacity * 100),
         [`${key}Angle`]: Math.round(angle),
-        [`${key}Distance`]: share(Math.hypot(shadow.dx, shadow.dy), 20),
-        [`${key}Size`]: share(reach, 20),
+        [`${key}Distance`]: share(Math.hypot(shadow.dx, shadow.dy)),
+        [`${key}Size`]: share(reach),
         [spread]: reach > 0 ? Math.round((grown / reach) * 100) : 0,
         [`${key}Blend`]: 'source-over',
       });
@@ -563,7 +580,7 @@ export function importSvgLayers(
             toolId: 'layer:blur',
             values: {
               method: 'gaussian',
-              radius: Math.max(0.1, share(filter.blur, 10)),
+              radius: withinRange('blur', 'radius', share(filter.blur)),
             },
             enabled: true,
             groupId,

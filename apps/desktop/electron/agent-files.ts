@@ -3,20 +3,14 @@
 // agent, the app reads and writes at once; anywhere else the person decides
 // in the system's open or save dialog. Paths are resolved (~, symlinks)
 // before they are checked, so nothing reaches outside a folder.
-import { constants, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import {
-  open,
-  readdir,
-  readFile,
-  realpath,
-  stat,
-  writeFile,
-} from 'node:fs/promises';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir, totalmem } from 'node:os';
 import nodePath, { basename, dirname, extname, join } from 'node:path';
 
 import type { AgentFileData, AgentFolder } from '@photo/platform';
 import { byPath, inPickedFolder } from '@photo/platform';
+import { replaceFile } from '@photo/platform-desktop/main';
 import { type BrowserWindow, dialog } from 'electron';
 
 import { absolutePath, insidePath } from './agent-paths';
@@ -231,26 +225,18 @@ export function createAgentFiles({
       // A file there may be a link elsewhere: where it writes is what counts.
       const real = named && (await realpath(named).catch(() => named));
       if (real && (await allowed(agentId, real, { write: true }))) {
-        // Never through a link (one to nothing yet is left as it was named).
-        const file = await open(
-          real,
-          constants.O_WRONLY |
-            constants.O_CREAT |
-            constants.O_TRUNC |
-            constants.O_NOFOLLOW,
-        ).catch((error: NodeJS.ErrnoException) => {
-          if (error.code === 'ELOOP') {
-            throw new Error(
-              `${asked} is a link: the app does not save through it.`,
-            );
-          }
-          throw error;
-        });
-        try {
-          await file.writeFile(data);
-        } finally {
-          await file.close();
-        }
+        // Never through a link (one to nothing yet is left as it was named),
+        // and written whole: a failed save leaves the person's file (RT-183).
+        await replaceFile(real, data, { noLink: true }).catch(
+          (error: NodeJS.ErrnoException) => {
+            if (error.code === 'ELOOP') {
+              throw new Error(
+                `${asked} is a link: the app does not save through it.`,
+              );
+            }
+            throw error;
+          },
+        );
         return real;
       }
       const shown = owner();
@@ -265,7 +251,7 @@ export function createAgentFiles({
         : await dialog.showSaveDialog(options);
       if (canceled || !filePath)
         throw new Error('The person did not allow it.');
-      await writeFile(filePath, data);
+      await replaceFile(filePath, data);
       return filePath;
     },
   };

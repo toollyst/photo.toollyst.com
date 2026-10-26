@@ -2,6 +2,7 @@ import { defaultValues, type FormValues, type Size } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { Step } from './document';
+import { withinRange } from './prop-range';
 import { blendFromPsd, blendToPsd, type PsdPlaced, type PsdUnits } from './psd';
 
 /*
@@ -54,9 +55,9 @@ function filterLayer(
   file: Size,
 ): { toolId: string; values: FormValues } | null {
   const short = Math.min(file.width, file.height);
-  /** A blur's length (the file's pixels) as its share of the shorter side. */
-  const share = (length: number) =>
-    clamp(Math.round((length / short) * 1000) / 10, 0.1, 10);
+  /** A length (the file's pixels) as a share of the shorter side, within the blur's `key`. */
+  const share = (length: number, key = 'radius') =>
+    withinRange('blur', key, Math.round((length / short) * 1_000_000) / 10_000);
   const blur = (values: FormValues) => ({ toolId: 'layer:blur', values });
   const median = (method: string, values: FormValues = {}) => ({
     toolId: 'layer:median',
@@ -76,11 +77,7 @@ function filterLayer(
       return blur({
         method: 'motion',
         angle: clamp(number(filter.angle, 0), -180, 180),
-        distance: clamp(
-          Math.round((pixels(filter.distance) / short) * 1000) / 10,
-          0,
-          30,
-        ),
+        distance: share(pixels(filter.distance), 'distance'),
       });
     case 'surface blur':
       return blur({
@@ -109,21 +106,23 @@ function filterLayer(
     case 'average':
       return blur({ method: 'average' });
     case 'median':
-      return median('median', { radius: clamp(radius, 1, 40) });
+      return median('median', {
+        radius: withinRange('median', 'radius', radius),
+      });
     case 'dust and scratches':
       return median('dust', {
-        radius: clamp(radius, 1, 40),
+        radius: withinRange('median', 'radius', radius),
         threshold: clamp(number(filter.threshold, 0), 0, 255),
       });
     case 'despeckle':
       return median('despeckle');
     case 'maximum':
     case 'minimum':
-      return median(type, { radius: clamp(radius, 1, 40) });
+      return median(type, { radius: withinRange('median', 'radius', radius) });
     case 'high pass':
       return {
         toolId: 'layer:high-pass',
-        values: { radius: clamp(radius, 0.3, 100) },
+        values: { radius: withinRange('high-pass', 'radius', radius) },
       };
     case 'unsharp mask':
       return {
@@ -131,19 +130,23 @@ function filterLayer(
         values: {
           remove: 'gaussian',
           // The file's share (1 is 100%).
-          amount: clamp(
+          amount: withinRange(
+            'sharpen',
+            'amount',
             Math.round(number(filter.amount, 0.5) * 1000) / 10,
-            0,
-            300,
           ),
-          radius: clamp(radius, 0.1, 20),
-          threshold: clamp(number(filter.threshold, 0), 0, 60),
+          radius: withinRange('sharpen', 'radius', radius),
+          threshold: withinRange(
+            'sharpen',
+            'threshold',
+            number(filter.threshold, 0),
+          ),
         },
       };
     case 'emboss':
       return stylize('emboss', {
         angle: clamp(number(filter.angle, 135), -180, 180),
-        height: clamp(number(filter.height, 3), 1, 10),
+        height: withinRange('stylize', 'height', number(filter.height, 3)),
         amount: clamp(number(filter.amount, 100), 1, 500),
       });
     case 'find edges':
