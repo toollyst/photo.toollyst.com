@@ -231,17 +231,7 @@ test('the page ends on a wall of every sample, each leading to its replay', asyn
     )
     .toBe(true);
 
-  // A mouse over the wall stops the drift, so a picture can be picked.
-  await wall.hover();
-  await expect
-    .poll(() =>
-      wall
-        .locator('.site-wall-row')
-        .first()
-        .evaluate((row) => row.getAnimations()[0]?.playState),
-    )
-    .toBe('paused');
-  // Any picture under the mouse, of any row.
+  // Any picture under the mouse, of any row: it stops the drift, so it can be picked.
   const spot = await wall.locator('.site-wall-row a').evaluateAll((all) => {
     for (const link of all) {
       const box = link.getBoundingClientRect();
@@ -254,6 +244,15 @@ test('the page ends on a wall of every sample, each leading to its replay', asyn
     return null;
   });
   if (!spot) throw new Error('no picture to pick');
+  await page.mouse.move(spot.x, spot.y);
+  await expect
+    .poll(() =>
+      wall
+        .locator('.site-wall-row')
+        .first()
+        .evaluate((row) => row.getAnimations()[0]?.playState),
+    )
+    .toBe('paused');
   await page.mouse.click(spot.x, spot.y);
   await expect(page).toHaveURL(new RegExp(`${spot.href}$`));
   await expect(

@@ -24,8 +24,9 @@ const SHADOWS = [
 const TILT = [-2, 1.5, -1, 2, 1.5, -2, 1, -1.5];
 
 /**
- * The rows drift sideways, each its own way, and stop under the mouse or
- * focus so a picture can be picked; with less motion they stand still.
+ * The rows drift sideways, each its own way, and stop only while a picture
+ * is under the mouse or in the keyboard's focus, so it can be picked (the
+ * last words over them let them drift on); with less motion they stand still.
  */
 const WALL_CSS = `
 @keyframes site-wall-drift { to { transform: translateX(-50%); } }
@@ -33,8 +34,9 @@ const WALL_CSS = `
   animation: site-wall-drift var(--drift) linear infinite;
   animation-direction: var(--way);
 }
-.site-wall:hover .site-wall-row,
-.site-wall:focus-within .site-wall-row { animation-play-state: paused; }
+.site-wall:has(.site-wall-row a:hover, .site-wall-row a:focus-visible) .site-wall-row {
+  animation-play-state: paused;
+}
 @media (prefers-reduced-motion: reduce) {
   .site-wall-row { animation: none; }
 }
