@@ -353,9 +353,13 @@ function pixelOf(name: string): Pixel {
     if (mode === 'median') {
       const count = Number(more);
       const byBits = name.endsWith(' by bits');
-      return (x, y, _ins, _values, _table, _size, _note, pile) => {
+      // Read from the pile, or lined up straight from the shots.
+      const straight = name.endsWith(' lined');
+      return (x, y, ins, _values, table, size, _note, pile) => {
         const lined = Array.from({ length: count }, (_, k) =>
-          pile(k, x, y),
+          straight
+            ? shotAt(ins[k], table, k, x, y, size.height)
+            : pile(k, x, y),
         ).filter((c) => c[3] > 0.5);
         return [0, 1, 2]
           .map((c) => {
@@ -1226,7 +1230,8 @@ describe('the GPU merge, pass by pass', () => {
     const all = shots();
     for (const [mode, count, pass, filter] of [
       ['median', 70, 'stack median 70 by bits', 'validation'],
-      ['median', 3, 'line up', 'internal'],
+      ['median', 3, 'stack median 3 lined', 'internal'],
+      ['median', 20, 'line up', 'out-of-memory'],
       ['mean', 3, 'stack mean', 'out-of-memory'],
       ['hdr', 3, 'fusion weight', 'validation'],
       ['focus', 3, 'contrast 3', 'internal'],

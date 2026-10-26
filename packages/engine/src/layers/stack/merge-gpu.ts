@@ -4,6 +4,7 @@ import {
   type BandInput,
   type BandKernel,
   type Grid,
+  MOST_INPUTS,
   type Noted,
   notedOn,
   type Pile,
@@ -578,14 +579,17 @@ export function sortingNetwork(count: number): [number, number][] {
  * not cover holds the greatest float, so those that do come first; then
  * the middle one, or the mean of the middle two, of those.
  */
-function networkMedian(count: number): string {
+function networkMedian(
+  count: number,
+  shot: (k: number) => string = (k) => `pile_load(${k}, x, y)`,
+): string {
   const shots = Array.from({ length: count }, (_, k) => k);
   return /* wgsl */ `
 fn pixel(x: i32, y: i32) -> vec4f {
   var n = 0u;
 ${shots
   .map(
-    (k) => `  let c${k} = pile_load(${k}, x, y);
+    (k) => `  let c${k} = ${shot(k)};
   var v${k} = select(vec3f(0x1.fffffep+127f), c${k}.rgb, c${k}.a > 0.5);
   n += select(0u, 1u, c${k}.a > 0.5);`,
   )
@@ -610,6 +614,24 @@ ${shots
   return vec4f((lower + upper) / 2.0, 1.0);
 }
 `;
+}
+
+/**
+ * Each pixel's median of `count` shots (at most `MOST_INPUTS`, each at
+ * the result's size, in0…) lined up as it reads them (shot k of the
+ * table, `shot_at`), by the network (`networkMedian`): what the pile
+ * would hold of them, read straight from them in one pass.
+ */
+function medianLinedOf(count: number): BandKernel {
+  return {
+    name: `stack median ${count} lined`,
+    inputs: count,
+    output: 4,
+    table: true,
+    code: /* wgsl */ `
+${SHOT_AT}
+${networkMedian(count, (k) => `shot_at(in${k}, band.inputs[${k}], ${k}, x, y)`)}`,
+  };
 }
 
 /**
@@ -914,6 +936,41 @@ async function mergeMedian(
   merged: (done: number, of: number) => void,
 ) {
   const { width, height } = output;
+  const { device } = rows;
+  if (
+    shots.length <= MOST_INPUTS &&
+    shots.length <= NETWORK &&
+    shots.every(({ image }) => !('whole' in image))
+  ) {
+    // Few enough to bind, all at the result's size: read straight from
+    // the shots, their tables one after another in one buffer.
+    const found = await Promise.all(tables);
+    const each = height * ROW_FLOATS;
+    const together = new Float32Array(found.length * each);
+    for (const [k, { floats }] of found.entries()) {
+      together.set(floats, k * each);
+    }
+    const buffer = device.createBuffer({
+      size: together.byteLength,
+      usage: BUFFER.STORAGE | BUFFER.COPY_DST,
+    });
+    device.queue.writeBuffer(buffer, 0, together);
+    try {
+      await rows.run(
+        medianLinedOf(shots.length),
+        shots.map(({ image }, k) =>
+          lining({ image: image as Grid, table: found[k] }),
+        ),
+        output,
+        [],
+        buffer,
+      );
+    } finally {
+      buffer.destroy();
+    }
+    merged(height, height);
+    return;
+  }
   const sources: Pile['sources'] = [];
   for (const [k, { image }] of shots.entries()) {
     const table = await tables[k];
