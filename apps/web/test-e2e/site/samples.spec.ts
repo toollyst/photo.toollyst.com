@@ -226,7 +226,7 @@ test('a sample’s page has the home’s bar', async ({ page }) => {
   const bar = page.getByRole('navigation', { name: 'Sections' });
   await expect(bar.getByRole('link', { name: 'Samples' })).toHaveAttribute(
     'href',
-    '/#samples',
+    '/samples',
   );
   await expect(bar.getByRole('link', { name: 'Connect AI' })).toHaveCount(0);
   await bar.getByRole('link', { name: 'Questions' }).click();

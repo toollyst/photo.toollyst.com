@@ -3,51 +3,35 @@
 import { Image } from '@photo/editor/host';
 import { useT } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
-import { PauseIcon, PlayIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import {
-  AiTurn,
-  finalImage,
-  RequestCard,
-  type Sample,
-  stepImage,
-} from '../../../entities/sample';
+import { type Sample, stepImage } from '../../../entities/sample';
 
-/** How long each step stays while it plays. */
-const STEP_MS = 1800;
-/** When what the AI did shows, after it has said it. */
-const ANSWER_MS = 450;
-
-/** A message as it comes into the chat, when the chat has just grown. */
-const RISE =
-  'animate-in fade-in-0 slide-in-from-bottom-3 duration-300 fill-mode-both motion-reduce:animate-none';
+const two = (n: number) => String(n).padStart(2, '0');
 
 /**
- * A sample's steps to drag through: the picture after each one beside the
- * conversation that made it, rising like a chat under the person's
- * request (kept in sight): the AI's own turns, what it said for each step
- * and what it did (the step, the tool it called). It shows the
- * finished picture until touched, then every step's picture lies over it
- * (so dragging never blanks). Play walks through them; with less motion
- * it does not offer to.
+ * A sample's steps to drag through (the design canvas, 930): the picture
+ * after each one, a track under it with a mark per step and a knob that
+ * says which (a slider underneath, so keys and readers move it too). It
+ * shows the last step until touched; the others load as it comes near and
+ * then lie over it, so dragging never blanks.
  */
 export function StepScrubber({
   sample,
+  picks,
   className,
 }: {
   sample: Sample;
+  /** The steps to drag through, by index. */
+  picks: readonly number[];
   className?: string;
 }) {
   const t = useT();
-  const last = sample.steps.length - 1;
+  const last = picks.length - 1;
   const [at, setAt] = useState(last);
   const [woken, setWoken] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  // Whether the chat just grew by a step: only then does its newest rise.
-  const [grew, setGrew] = useState(false);
-  const step = sample.steps[at];
   const box = useRef<HTMLDivElement>(null);
+  const name = t(sample.steps[picks[at] ?? 0]?.name ?? '');
 
   // The steps' pictures load as it comes near, not with the page.
   useEffect(() => {
@@ -63,137 +47,84 @@ export function StepScrubber({
     return () => near.disconnect();
   }, [woken]);
 
-  useEffect(() => {
-    if (!playing) return;
-    const timer = setTimeout(() => {
-      if (at >= last) setPlaying(false);
-      else {
-        setGrew(true);
-        setAt(at + 1);
-      }
-    }, STEP_MS);
-    return () => clearTimeout(timer);
-  }, [playing, at, last]);
-
-  const play = () => {
-    setWoken(true);
-    if (playing) setPlaying(false);
-    else {
-      if (at >= last) {
-        setGrew(true);
-        setAt(0);
-      }
-      setPlaying(true);
-    }
-  };
-
+  const along = last > 0 ? (at / last) * 100 : 100;
   return (
-    <div
-      ref={box}
-      className={cn(
-        'grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12',
-        className,
-      )}
-    >
+    <div ref={box} className={cn('grid min-w-0 gap-6', className)}>
       <div
-        className="relative w-full overflow-hidden rounded-3xl bg-muted"
+        className="relative w-full overflow-hidden rounded-[22px] border-4 border-pop-ink bg-pop-white shadow-[10px_10px_0_var(--pop-ink)] sm:shadow-pop-xl"
         style={{ aspectRatio: `${sample.widest} / 1` }}
       >
         <Image
-          src={finalImage(sample)}
+          src={stepImage(sample, picks[last] ?? 0)}
           alt={t(sample.title)}
           fill
           unoptimized
-          className="object-contain"
+          className="object-cover"
         />
         {woken
-          ? sample.steps
+          ? picks
               .slice(0, last)
-              .map((each, index) => (
+              .map((index, place) => (
                 <Image
-                  key={each.name}
+                  key={index}
                   src={stepImage(sample, index)}
                   alt=""
                   fill
                   unoptimized
                   className={cn(
-                    'bg-muted object-contain',
-                    index === at ? 'opacity-100' : 'opacity-0',
+                    'bg-pop-white object-cover',
+                    place === at ? 'opacity-100' : 'opacity-0',
                   )}
                 />
               ))
           : null}
+        <span className="absolute bottom-3 left-3 inline-flex h-7 items-center rounded-full border-2 border-pop-ink bg-pop-violet px-2.5 font-mono text-[11px] tracking-[0.06em] whitespace-nowrap text-pop-white uppercase">
+          {two(at + 1)} / {picks.length} · {name}
+        </span>
       </div>
-      <div className="grid min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-4 max-lg:h-[32rem]">
-        {/* What was asked stays in sight above the chat. */}
-        <RequestCard
-          sample={sample}
-          className="border-b pb-4 text-lg leading-snug"
-        />
-        {/* The chat holds no height of its own: the picture sets the row's,
-            and the newest messages sit at the bottom, the oldest going up
-            and out of sight. */}
-        <div className="relative min-h-0">
-          <ol
-            aria-label={t('Conversation')}
-            className="absolute inset-0 flex flex-col justify-end gap-3 overflow-hidden text-[15px] [mask-image:linear-gradient(to_bottom,transparent,black_4rem)]"
+      {/* The track runs under the knob's middle at both ends. */}
+      <div className="group/scrub relative h-14">
+        <div className="absolute inset-y-0 right-[30px] left-[26px]">
+          <div className="absolute top-1/2 -right-[26px] -left-[26px] h-4 -translate-y-1/2 overflow-hidden rounded-full border-3 border-pop-ink bg-pop-white shadow-pop-sm">
+            <span
+              className="absolute inset-y-0 left-0 border-r-3 border-pop-ink bg-pop-lemon"
+              style={{ width: `${along}%` }}
+            />
+          </div>
+          {picks.map((index, place) => (
+            <span
+              key={index}
+              aria-hidden
+              className="absolute top-1/2 size-2 -translate-1/2 rounded-full bg-pop-ink"
+              style={{ left: `${(place / Math.max(1, last)) * 100}%` }}
+            />
+          ))}
+          <span
+            aria-hidden
+            className="pop-display absolute top-1/2 grid size-13 -translate-1/2 place-items-center rounded-full border-3 border-pop-ink bg-pop-lemon text-xl tracking-[-0.02em] text-pop-ink shadow-pop-sm transition-[left] duration-150 group-has-[input:focus-visible]/scrub:outline-3 group-has-[input:focus-visible]/scrub:outline-offset-3 group-has-[input:focus-visible]/scrub:outline-pop-white motion-reduce:transition-none"
+            style={{ left: `${along}%` }}
           >
-            {sample.steps.slice(0, at + 1).map((each, index) => {
-              const rise = grew && index === at;
-              return (
-                <li key={each.name}>
-                  <AiTurn
-                    step={each}
-                    said={{ className: cn(rise && RISE) }}
-                    did={{
-                      className: cn(rise && RISE),
-                      style: rise
-                        ? { animationDelay: `${ANSWER_MS}ms` }
-                        : undefined,
-                    }}
-                  />
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={play}
-            aria-label={playing ? t('Pause') : t('Play the steps')}
-            className="grid size-9 shrink-0 place-items-center rounded-full border bg-background outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40 motion-reduce:hidden"
-          >
-            {playing ? (
-              <PauseIcon aria-hidden className="size-3.5 fill-current" />
-            ) : (
-              <PlayIcon aria-hidden className="size-3.5 fill-current" />
-            )}
-          </button>
-          <input
-            type="range"
-            min={0}
-            max={last}
-            value={at}
-            onChange={(event) => {
-              const next = Number(event.target.value);
-              setWoken(true);
-              setPlaying(false);
-              setGrew(next > at);
-              setAt(next);
-            }}
-            aria-label={t('Steps')}
-            aria-valuetext={t('Step {n} of {count}: {name}', {
-              n: at + 1,
-              count: last + 1,
-              name: t(step.name),
-            })}
-            className="h-9 min-w-0 flex-1 cursor-pointer accent-brand"
-          />
-          <span className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-            {t('{n} / {count}', { n: at + 1, count: last + 1 })}
+            {two(at + 1)}
           </span>
         </div>
+        <input
+          type="range"
+          min={0}
+          max={last}
+          step={1}
+          value={at}
+          onChange={(event) => {
+            setWoken(true);
+            setAt(Number(event.target.value));
+          }}
+          aria-label={t('Steps')}
+          aria-valuetext={t('Step {n} of {count}: {name}', {
+            n: at + 1,
+            count: last + 1,
+            name,
+          })}
+          className="absolute inset-0 size-full cursor-ew-resize opacity-0"
+        />
       </div>
     </div>
   );

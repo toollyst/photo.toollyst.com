@@ -34,6 +34,7 @@ ${t('Key facts:')}
 ## ${t('Pages')}
 
 - [${t('Home')}](${url('/')}): ${t('the app, and how to connect an AI')}
+- [${t('Samples')}](${url('/samples')}): ${t('every sample, to pick one and replay it')}
 ${samples
   .map(
     (sample) =>

@@ -7,16 +7,19 @@ import { siteConfig } from '../config/site';
 
 /**
  * The downloads, one for each system with a release, or that they are
- * coming when there is none yet (the bar's small one says only that).
+ * coming when there is none yet (the bar's small one says only that). A
+ * page dresses them in its own look with `className`.
  */
 export function Download({
   t,
   size,
   variant,
+  className,
 }: {
   t: Translate;
   size?: 'sm' | 'lg';
   variant?: 'outline';
+  className?: string;
 }) {
   const { mac, windows } = siteConfig.desktopDownload;
   const big = size === 'lg' && 'h-11 rounded-full px-5 text-[15px]';
@@ -30,7 +33,7 @@ export function Download({
         disabled
         size={size}
         variant={variant}
-        className={cn(big || undefined)}
+        className={cn(big || undefined, className)}
       >
         <LaptopIcon data-icon="inline-start" />
         {size === 'sm'
@@ -43,7 +46,7 @@ export function Download({
       <a
         key={name}
         href={url}
-        className={cn(buttonVariants({ size, variant }), big)}
+        className={cn(buttonVariants({ size, variant }), big, className)}
       >
         <LaptopIcon data-icon="inline-start" />
         {name}

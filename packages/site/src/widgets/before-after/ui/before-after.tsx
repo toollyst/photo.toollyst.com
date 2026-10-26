@@ -13,6 +13,10 @@ const REST = 52;
 const SWEEP = [REST, 30, 72, REST];
 const SWEEP_MS = 2400;
 
+/** A side's name, a pill at the bottom. */
+const TAG =
+  'pointer-events-none absolute bottom-3.5 inline-flex h-8 items-center rounded-full border-2 border-pop-ink px-3 font-mono text-[11px] tracking-[0.06em] whitespace-nowrap uppercase';
+
 /** Ease in and out, 0–1. */
 const ease = (x: number) => (1 - Math.cos(Math.PI * x)) / 2;
 
@@ -23,7 +27,8 @@ const ease = (x: number) => (1 - Math.cos(Math.PI * x)) / 2;
  * readers move it too). Its own steps show whole, in the sample's shape;
  * its own pair of one photo fills the frame the page gives it. The first time most of it is in view the handle
  * sweeps once to each side and back, unless it was touched first or motion
- * is reduced.
+ * is reduced. The page gives it its frame (`className`: a sticker's line
+ * and shadow, another shape).
  */
 export function BeforeAfter({
   sample,
@@ -77,7 +82,7 @@ export function BeforeAfter({
         touched.current = true;
       }}
       className={cn(
-        'relative w-full overflow-hidden rounded-2xl bg-muted',
+        'group/compare relative w-full overflow-hidden bg-pop-white',
         steps ? 'aspect-(--ratio)' : 'aspect-[4/3] md:aspect-[16/10]',
         className,
       )}
@@ -108,19 +113,19 @@ export function BeforeAfter({
           className="object-cover object-[50%_38%]"
         />
       </div>
-      <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-background/80 px-2.5 py-1 text-xs whitespace-nowrap backdrop-blur">
+      <span className={cn(TAG, 'left-3.5 bg-pop-white text-pop-ink')}>
         {t('Before')}
       </span>
-      <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-background/80 px-2.5 py-1 text-xs whitespace-nowrap backdrop-blur">
+      <span className={cn(TAG, 'right-3.5 bg-pop-violet text-pop-white')}>
         {t('After')}
       </span>
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-background shadow-split"
+        className="pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 bg-pop-ink"
         style={{ left: `${split}%` }}
       >
-        <span className="absolute top-1/2 left-1/2 grid size-9 -translate-1/2 place-items-center rounded-full bg-background text-foreground shadow-lg">
-          <ChevronsLeftRightIcon aria-hidden className="size-4" />
+        <span className="absolute top-1/2 left-1/2 grid size-14 -translate-1/2 place-items-center rounded-full border-3 border-pop-ink bg-pop-lemon text-pop-ink shadow-pop-sm group-has-[input:focus-visible]/compare:outline-3 group-has-[input:focus-visible]/compare:outline-offset-3 group-has-[input:focus-visible]/compare:outline-pop-violet max-sm:size-12">
+          <ChevronsLeftRightIcon aria-hidden className="size-5" />
         </span>
       </span>
       <input

@@ -1,6 +1,7 @@
 import {
   DEFAULT_LOCALE,
   type Locale,
+  msg,
   type Translate,
   translatorFor,
 } from '@photo/editor/i18n';
@@ -82,6 +83,62 @@ export const capabilities = (t: Translate) =>
       ),
     },
   ] as const;
+
+/**
+ * The samples the home shows, a few of their request's own words, and the
+ * steps it walks through: those that change the picture (not a check, not
+ * an export).
+ */
+export const HOME_SAMPLES = {
+  album: {
+    id: 'album-cover',
+    asked: msg('Make it graphic: two-tone, a printed texture, bold type.'),
+    picks: [0, 1, 2, 3, 4, 5, 6, 8],
+  },
+  crowd: {
+    id: 'eiffel-crowd',
+    asked: msg('Clear them off the path so it reads as a quiet early morning.'),
+  },
+  brand: {
+    id: 'noodle-brand',
+    asked: msg('Make us a logo and a brand sheet.'),
+    picks: [0, 1, 2, 3, 4, 5, 6, 7],
+  },
+  shop: {
+    id: 'shop-listing',
+    asked: msg(
+      'Make all three match, and set it up so I can do the next batch myself.',
+    ),
+  },
+} as const;
+
+/** What the app does, in a word or two, on the tapes under the first screen. */
+export const TAPE_WORDS = [
+  msg('Layers'),
+  msg('Masks'),
+  msg('Retouch'),
+  msg('Type on a path'),
+  msg('Vectors'),
+  msg('Image Trace'),
+  msg('Curves'),
+  msg('LUTs'),
+  msg('RAW'),
+  msg('PSD'),
+  msg('Panorama'),
+  msg('Cutout'),
+];
+export const TAPE_SMALL_WORDS = [
+  msg('Blend modes'),
+  msg('Heal and clone'),
+  msg('Gradient maps'),
+  msg('Upscale'),
+  msg('Denoise'),
+  msg('Faces'),
+  msg('SVG out'),
+  msg('Shape builder'),
+  msg('Live paint'),
+  msg('Print and books'),
+];
 
 export const pairSteps = (t: Translate): string[] => [
   t('In the app, choose Start with AI on Home, or open Settings › AI.'),

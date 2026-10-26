@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./home": "./src/pages/home/index.ts",
     "./sample": "./src/pages/sample/index.ts",
+    "./samples": "./src/pages/samples/index.ts",
     "./not-found": "./src/pages/not-found/index.ts",
     "./seo": "./src/seo.ts"
   },

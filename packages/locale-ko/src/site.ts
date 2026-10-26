@@ -879,4 +879,64 @@ export const site: Messages = {
   'Proof the book': '책 교정',
   'The PDF saved beside the photos and opened back: each page comes in as it will print. Laid out as the lab will bind it, the cover on its own and then the pages as open spreads, to check the cover type, the margins and the paper colour together before it is sent.':
     '사진 옆에 저장한 PDF를 다시 엽니다. 쪽마다 인쇄될 모습 그대로 들어옵니다. 표지는 따로, 안쪽은 펼친 면으로 제본될 모습대로 늘어놓고, 보내기 전에 표지 글자와 여백, 종이색을 함께 확인합니다.',
+
+  // The pop home and samples pages (the design canvas, 930, 940)
+  'Free photo editor for Mac and Windows': 'Mac·Windows 무료 사진 편집기',
+  Just: '그냥',
+  'say it.': '말하세요.',
+  'A photo editor and design app with layers, masks, retouching, type and vectors. Ask an AI, and it builds the same layers you would, so you can open each one and change it.':
+    '레이어, 마스크, 리터치, 글자, 벡터를 갖춘 사진 편집·디자인 앱입니다. AI에게 말하면 사람이 만들 때와 같은 레이어로 만들어, 하나하나 열어 고칠 수 있습니다.',
+  'See the samples': '샘플 보기',
+  'How it works': '쓰는 법',
+  Site: '사이트',
+  'The layers': '레이어',
+  'Layers · tap one': '레이어 · 눌러 보기',
+  'Layer {n} / {count}': '레이어 {n} / {count}',
+  '{title}, layer {n} of {count}: {name}':
+    '{title}, 레이어 {count}개 중 {n}번째: {name}',
+  'Make it graphic: two-tone, a printed texture, bold type.':
+    '그래픽하게 만들어 주세요. 두 가지 색, 인쇄한 질감, 굵은 글자로요.',
+  'Clear them off the path so it reads as a quiet early morning.':
+    '길에서 사람들을 지워 조용한 이른 아침처럼 보이게 해 주세요.',
+  'Make us a logo and a brand sheet.': '로고와 브랜드 시트를 만들어 주세요.',
+  'Make all three match, and set it up so I can do the next batch myself.':
+    '세 장을 똑같이 맞춰 주시고, 다음 묶음은 제가 직접 할 수 있게 준비해 주세요.',
+  Masks: '마스크',
+  'Type on a path': '패스 위 글자',
+  Vectors: '벡터',
+  'Image Trace': '이미지 추적',
+  LUTs: 'LUT',
+  RAW: 'RAW',
+  PSD: 'PSD',
+  'Blend modes': '블렌드 모드',
+  'Heal and clone': '복구와 복제',
+  'Gradient maps': '그라데이션 맵',
+  Denoise: '노이즈 제거',
+  'SVG out': 'SVG 내보내기',
+  'Shape builder': '셰이프 빌더',
+  'Print and books': '인쇄와 포토북',
+  'Clear the crowd.': '사람은 지우고,',
+  'Keep the tower.': '탑은 그대로.',
+  steps: '단계',
+  photos: '사진',
+  'Posters, logos and charts.': '포스터, 로고, 차트.',
+  'Vector to the last point.': '마지막 점까지 벡터로.',
+  'One look': '모든 사진을',
+  'across every shot.': '하나의 톤으로.',
+  '{title}, photo {n} of {count}, {side}':
+    '{title}, {count}장 중 {n}번째 사진, {side}',
+  'Samples made by AI': 'AI가 만든 샘플',
+  'Photos, designs and sets of photos an AI made in Toollyst Photo, every step recorded. Pick one to replay it.':
+    'AI가 Toollyst Photo에서 만든 사진, 디자인, 여러 장의 사진입니다. 모든 단계를 기록했습니다. 하나를 골라 다시 보세요.',
+  'Ask an AI in the app, and it builds the same layers you would. The app is almost ready for Mac and Windows.':
+    '앱에서 AI에게 말하면 사람이 만들 때와 같은 레이어로 만듭니다. Mac·Windows 앱이 곧 나옵니다.',
+  'every sample, to pick one and replay it': '모든 샘플, 하나를 골라 다시 보기',
+  All: '전체',
+  'Surprise me': '아무거나',
+  'Every step recorded': '모든 단계 기록',
+  'Made in the app by an AI. Pick one to replay it.':
+    'AI가 앱에서 만들었습니다. 하나를 골라 다시 보세요.',
+  '{count} samples': '샘플 {count}개',
+  '{count} steps': '{count}단계',
+  '{title}, {count} steps': '{title}, {count}단계',
 };

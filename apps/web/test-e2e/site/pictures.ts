@@ -42,10 +42,10 @@ export async function holdPictures(page: Page, sample: string) {
   };
 }
 
-/** The home story's stage: the picture over its stacked planes. */
-const storyStage = (page: Page) => page.locator('[data-stack] > div').first();
+/** The home's cover: the picture over its stacked planes. */
+const storyStage = (page: Page) => page.locator('[data-stack]').first();
 
-/** The story's plane on screen, and whether it is drawn. */
+/** The cover's plane on screen, and whether it is drawn. */
 export const storyPicture = (page: Page) =>
   storyStage(page).evaluate((stage) =>
     [...stage.querySelectorAll('img')]
@@ -55,32 +55,3 @@ export const storyPicture = (page: Page) =>
         drawn: img.complete && img.naturalWidth > 0,
       })),
   );
-
-type Frames = { frames: number; blank: number };
-
-/**
- * Watches the story's stage every frame from now on; the reader says how
- * many frames there were, and in how many no drawn plane was on screen.
- */
-export async function watchStoryFrames(page: Page) {
-  await storyStage(page).evaluate((stage) => {
-    const seen: Frames = { frames: 0, blank: 0 };
-    (window as unknown as { __storyFrames: Frames }).__storyFrames = seen;
-    const look = () => {
-      seen.frames++;
-      const drawn = [...stage.querySelectorAll('img')].some(
-        (img) =>
-          img.classList.contains('opacity-100') &&
-          img.complete &&
-          img.naturalWidth > 0,
-      );
-      if (!drawn) seen.blank++;
-      requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
-  });
-  return () =>
-    page.evaluate(
-      () => (window as unknown as { __storyFrames: Frames }).__storyFrames,
-    );
-}

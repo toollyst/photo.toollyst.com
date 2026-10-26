@@ -24,6 +24,8 @@ test('the site’s pages carry no layer of the engine', async ({
   });
   await page.goto('/');
   await page.waitForLoadState('networkidle');
+  await page.goto('/samples');
+  await page.waitForLoadState('networkidle');
   await page.goto('/samples/dusk-house');
   await page.waitForLoadState('networkidle');
   await page.goto('/no-such-page');
