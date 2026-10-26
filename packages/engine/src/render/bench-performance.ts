@@ -471,6 +471,26 @@ async function pipelineTimes(
   );
 }
 
+/** Where a settle's time goes, in ms (`settleBreakdown`). */
+type SettleBreakdown = {
+  /** One settle after the timed ones, waited on part by part. */
+  parts: {
+    /** The steps computed, the GPU done with them (their thumbnails' pictures too). */
+    steps: number;
+    /** Then their thumbnails read back and encoded. */
+    thumbnails: number;
+    /** Then the frame for the screen. */
+    frame: number;
+  };
+  /**
+   * Each step computed on its own on the one under it, kept: its layer's
+   * pass, mask, blend and thumbnail picture at full size, waited on.
+   * Adjustments in a row are one pass in a settle, so these sum to more
+   * than it.
+   */
+  each: { kind: string; ms: number }[];
+};
+
 type SliderResult = {
   /** The preview the drag computes on: the photo's 2048 px copy, the scale its layers see. */
   preview: { width: number; height: number; scale: number };
@@ -479,7 +499,63 @@ type SliderResult = {
   live: { bottom: Timing; top: Timing };
   /** The same at full size, once the drag stops (the frame shrunk to `SCREEN_SIDE`). */
   settle: { bottom: Timing; top: Timing };
+  /** The GPU's settle of the lowest adjustment, part by part. */
+  breakdown?: SettleBreakdown;
 };
+
+/**
+ * Where a full-size settle of `layers` goes (`SettleBreakdown`), on the
+ * photo as the timed runs left it (what is drawn from values kept).
+ */
+async function settleBreakdown(
+  photo: PhotoState,
+  layers: ChainLayer[],
+): Promise<SettleBreakdown> {
+  const device = await gpuDevice();
+  const work: Work = { live: () => !photo.dropped, status: () => {} };
+  const set = (each: ChainLayer[]) => {
+    photo.jobs = each.map(({ kind, props }, index) => ({
+      id: `step ${index}`,
+      enabled: true,
+      layers: [{ id: `layer ${index}`, kind, props }],
+    }));
+    photo.chains = chainsOf(photo.jobs);
+  };
+  const last = layers.length - 1;
+  set(layers);
+  let at = performance.now();
+  const lap = () => {
+    const now = performance.now();
+    const ms = Math.round((now - at) * 10) / 10;
+    at = now;
+    return ms;
+  };
+  const node = await pixelsAt(photo, last, work);
+  await device.queue.onSubmittedWorkDone();
+  const steps = lap();
+  await Promise.all(photo.jobs.map((job) => photo.steps.get(job.id)?.report));
+  const thumbnails = lap();
+  const frame = await reading([node.surface], async () =>
+    screenFrameOf(device, surfacePicture(node.surface), SCREEN_SIDE),
+  );
+  await device.queue.onSubmittedWorkDone();
+  frame.close();
+  const parts = { steps, thumbnails, frame: lap() };
+  // Each on its own: the bottom changed again, then step by step up.
+  set([
+    { ...layers[0], props: slid(layers[0].kind, layers[0].props, 99) },
+    ...layers.slice(1),
+  ]);
+  const each: SettleBreakdown['each'] = [];
+  for (let index = 0; index <= last; index++) {
+    lap();
+    await pixelsAt(photo, index, work);
+    await device.queue.onSubmittedWorkDone();
+    each.push({ kind: layers[index].kind, ms: lap() });
+  }
+  await Promise.all(photo.jobs.map((job) => photo.steps.get(job.id)?.report));
+  return { parts, each };
+}
 
 /**
  * A slider dragged on the chain's lowest or highest adjustment: what is
@@ -503,6 +579,7 @@ async function sliderTime({
   const scale = previewScaleOf({ width, height });
   const preview = { ...scaledSize({ width, height }, scale), scale };
   const chain = chainOf();
+  let breakdown: SettleBreakdown | undefined;
   const times = async (at: Sized, from: number) => {
     const below = chain.slice(0, from);
     const above = chain.slice(from + 1);
@@ -514,12 +591,19 @@ async function sliderTime({
     if (engine === 'gpu') {
       const opened = await openedPhoto(width, height);
       try {
-        return await pipelineTimes(
+        const timing = await pipelineTimes(
           opened.photo,
           (run) => [...below, ...runOf(run)],
           runs,
           at.scale !== undefined,
         );
+        if (at.scale === undefined && from === DRAGGED.bottom) {
+          breakdown = await settleBreakdown(opened.photo, [
+            ...below,
+            ...runOf(runs + 1),
+          ]);
+        }
+        return timing;
       } finally {
         opened.close();
       }
@@ -555,6 +639,7 @@ async function sliderTime({
       bottom: await times({ width, height }, DRAGGED.bottom),
       top: await times({ width, height }, DRAGGED.top),
     },
+    ...(breakdown ? { breakdown } : {}),
   };
 }
 

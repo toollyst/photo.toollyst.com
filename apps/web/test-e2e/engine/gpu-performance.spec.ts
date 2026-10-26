@@ -277,6 +277,10 @@ test('a slider dragged: live frames on the preview, then full size (G5)', async 
     dragged: { bottom: string; top: string };
     live: { bottom: Timing; top: Timing };
     settle: { bottom: Timing; top: Timing };
+    breakdown?: {
+      parts: { steps: number; thumbnails: number; frame: number };
+      each: { kind: string; ms: number }[];
+    };
   };
   const results: Partial<Record<Engine, Slider | { error: string }>> = {};
   for (const engine of ['canvas', 'gpu'] as const) {
@@ -300,6 +304,17 @@ test('a slider dragged: live frames on the preview, then full size (G5)', async 
         `${words.padEnd(38)}${ms(canvas?.[phase][at])}${ms(gpu?.[phase][at])}${ratio(canvas?.[phase][at], gpu?.[phase][at])}`,
       );
     }
+  }
+  // Where the GPU's settle at the bottom goes: one more settle part by
+  // part, then each step on its own on the one under it.
+  if (gpu?.breakdown) {
+    const { parts, each } = gpu.breakdown;
+    console.log(
+      `  GPU settle (bottom), one run: steps ${parts.steps} ms, then thumbnails ${parts.thumbnails} ms, then frame ${parts.frame} ms`,
+    );
+    console.log(
+      `  each step on its own: ${each.map(({ kind, ms: took }) => `${kind} ${took}`).join(', ')} (ms)`,
+    );
   }
   await keep(page, 'slider', out);
   noErrors(errors);
