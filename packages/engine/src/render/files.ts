@@ -27,7 +27,7 @@ import {
   LowerPrecision,
 } from '../codecs/tiff';
 import { toWorkingSpace } from '../color/working-space';
-import type { FilePortRequest } from '../file-worker/protocol';
+import { type FilePortRequest, REFERENCE_GONE } from '../file-worker/protocol';
 import { aligner, IDENTITY, type Warp } from '../stack/align';
 import { GivenPorts } from './given-ports';
 import { decodeHeifSamples } from './heif-decode';
@@ -266,17 +266,53 @@ function lineUpOnFiles(
     };
   }
   const key = ++aligning;
-  return async (moving) => {
-    const port = await nextPort();
+  // The reference to each worker once, as soon as it is known: each works
+  // it out while the moving photos' grays are still being made, and the
+  // questions carry only those (on a port, in order after it).
+  const given = new Map<MessagePort, Promise<unknown>>();
+  const give = (port: MessagePort) => {
+    let sent = given.get(port);
+    if (!sent) {
+      sent = files.ask(port, (id) => ({
+        id,
+        type: 'reference',
+        key,
+        reference,
+        width,
+        height,
+      }));
+      sent.catch(() => given.delete(port));
+      given.set(port, sent);
+    }
+    return sent;
+  };
+  files.get().then(
+    (ports) => {
+      for (const port of ports) give(port).catch(() => {});
+    },
+    () => {},
+  );
+  const ask = (port: MessagePort, moving: Float32Array) => {
+    give(port).catch(() => {});
     return files.ask<Warp | null>(port, (id) => ({
       id,
       type: 'align',
       key,
-      reference,
       moving,
-      width,
-      height,
     }));
+  };
+  return async (moving) => {
+    const port = await nextPort();
+    try {
+      return await ask(port, moving);
+    } catch (error) {
+      // Let go there for newer ones (a worker keeps a few): given again.
+      if (!(error instanceof Error) || error.message !== REFERENCE_GONE) {
+        throw error;
+      }
+      given.delete(port);
+      return ask(port, moving);
+    }
   };
 }
 

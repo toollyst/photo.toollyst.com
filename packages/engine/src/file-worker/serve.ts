@@ -2,7 +2,11 @@ import { deflate, inflateFile } from '../codecs/deflate';
 import { deflateBand, inflateBand } from '../codecs/float-tiff';
 import type { PortReply } from '../render/given-ports';
 import { aligner, IDENTITY, type Warp } from '../stack/align';
-import type { FilePortRequest } from './protocol';
+import {
+  type FilePortRequest,
+  REFERENCE_GONE,
+  REFERENCES_KEPT,
+} from './protocol';
 
 /*
  * A file worker's answers on a port: bands deflated and inflated with the
@@ -13,9 +17,8 @@ import type { FilePortRequest } from './protocol';
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/** The reference photos are lined up with, by the questions' key. */
-let lining: { key: number; align: (moving: Float32Array) => Warp } | null =
-  null;
+/** The references photos are lined up with, by their key, the newest last. */
+const references = new Map<number, (moving: Float32Array) => Warp>();
 
 /** Answers the render worker on `port`; `beforeDeflate` runs first on each band (a test's hold). */
 export function serveFiles(port: MessagePort, beforeDeflate?: () => void) {
@@ -45,14 +48,22 @@ export function serveFiles(port: MessagePort, beforeDeflate?: () => void) {
           const bytes = new Uint8Array(await file.arrayBuffer());
           reply({ id: data.id, value: bytes }, [bytes.buffer]);
         }
-      } else if (data.type === 'align') {
-        if (lining?.key !== data.key) {
-          lining = {
-            key: data.key,
-            align: aligner(data.reference, data.width, data.height),
-          };
+      } else if (data.type === 'reference') {
+        if (!references.has(data.key)) {
+          references.set(
+            data.key,
+            aligner(data.reference, data.width, data.height),
+          );
+          for (const key of references.keys()) {
+            if (references.size <= REFERENCES_KEPT) break;
+            references.delete(key);
+          }
         }
-        const warp = lining.align(data.moving);
+        reply({ id: data.id, value: null });
+      } else if (data.type === 'align') {
+        const align = references.get(data.key);
+        if (!align) throw new Error(REFERENCE_GONE);
+        const warp = align(data.moving);
         reply({ id: data.id, value: warp === IDENTITY ? null : warp });
       } else {
         const packed = await deflate(data.bytes);

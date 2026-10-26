@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
+import { REFERENCES_KEPT } from '../../src/file-worker/protocol';
 import { alignerOnFiles } from '../../src/render/files';
 import { aligner, IDENTITY } from '../../src/stack/align';
 import { fileThreads } from './file-threads';
@@ -66,5 +67,29 @@ describe('Lining photos up on the file workers', () => {
       }),
     );
     expect(threads.pool.running.length).toBe(3);
+  });
+
+  it('gives a reference again where a worker let it go for newer ones', async () => {
+    const reference = scene(1, 2);
+    const moving = scene(3, 0);
+    const first = alignerOnFiles(reference, W, H);
+    const want = aligner(reference, W, H)(moving);
+    await first(moving);
+    // More references than a worker keeps, each given to every worker.
+    for (let k = 0; k <= REFERENCES_KEPT; k++) {
+      await alignerOnFiles(scene(k, -k), W, H)(scene(k + 1, -k));
+    }
+    // The first one's, on every worker again: the same warps.
+    const found = await Promise.all(
+      [scene(3, 0.5), scene(2.5, 0), scene(3, -0.5)].map((each) => first(each)),
+    );
+    const here = aligner(reference, W, H);
+    expect(found).toEqual(
+      [scene(3, 0.5), scene(2.5, 0), scene(3, -0.5)].map((each) => {
+        const warp = here(each);
+        return warp === IDENTITY ? null : warp;
+      }),
+    );
+    expect(want).not.toBe(IDENTITY);
   });
 });

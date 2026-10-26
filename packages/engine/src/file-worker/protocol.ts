@@ -57,20 +57,36 @@ export type FilePortRequest =
   /** Bytes (handed over) compressed as zlib (`deflate`): answers with them. */
   | { id: number; type: 'pack'; bytes: Uint8Array<ArrayBuffer> }
   /**
-   * The warp that lines `moving` up with `reference` (gray, `width` ×
-   * `height`: `stack/align.ts`'s `aligner`), null when it is the identity
-   * as found (nothing moved). Questions with the same `key` share one
-   * reference, worked out once a worker.
+   * A reference photos are lined up with (gray, `width` × `height`), by
+   * `key`: worked out at once (`stack/align.ts`'s `aligner`) and kept for
+   * the `align` questions with that key (the newest `REFERENCES_KEPT`);
+   * answers with null.
+   */
+  | {
+      id: number;
+      type: 'reference';
+      key: number;
+      reference: Float32Array;
+      width: number;
+      height: number;
+    }
+  /**
+   * The warp that lines `moving` (gray, the reference's size) up with
+   * reference `key`, null when it is the identity as found (nothing
+   * moved); fails with `REFERENCE_GONE` when the reference is not kept.
    */
   | {
       id: number;
       type: 'align';
       key: number;
-      reference: Float32Array;
       moving: Float32Array;
-      width: number;
-      height: number;
     };
+
+/** References a file worker keeps (`reference`): a merge's preview and its full size, and another photo's. */
+export const REFERENCES_KEPT = 4;
+
+/** What an `align` question for a reference not kept fails with: the reference is given again. */
+export const REFERENCE_GONE = 'That reference is not kept here.';
 
 /** The window tells a file worker. */
 export type FileWorkerRequest =
