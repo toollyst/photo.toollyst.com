@@ -68,7 +68,12 @@ type Plan = {
   gallery: string[];
   chain: string[];
   screenSide: number;
-  heavy: { name: string; kind: string; given: Record<string, unknown> }[];
+  heavy: {
+    name: string;
+    kind: string;
+    given: Record<string, unknown>;
+    again?: boolean;
+  }[];
 };
 
 const RUNS = Number(process.env.PERF_RUNS ?? 3);
@@ -289,7 +294,7 @@ test('each layer on both engines (G5)', async ({ page }) => {
       // Each kind as it is done: a run cut short keeps what it measured.
       await keep(page, 'layers', out);
     }
-    for (const { name, kind, given } of plan.heavy) {
+    for (const { name, kind, given, again } of plan.heavy) {
       if (KINDS.length && !KINDS.includes(kind)) continue;
       const row: Partial<Record<Engine, Row>> = {};
       // The GPU engine's time is what G5 holds; the 8-bit one's at these
@@ -301,7 +306,7 @@ test('each layer on both engines (G5)', async ({ page }) => {
         const result = await measure<{ timing: Timing; passthrough: boolean }>(
           page,
           'performance-layer',
-          { kind, engine, runs: RUNS, given, ...SIZES[size] },
+          { kind, engine, runs: RUNS, given, again, ...SIZES[size] },
         );
         row[engine] = result;
         if (isError(result)) errors[`${name} ${size} ${engine}`] = result.error;

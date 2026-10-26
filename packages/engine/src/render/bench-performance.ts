@@ -17,6 +17,7 @@ import { reading } from './cache';
 import { createCanvas } from './canvas';
 import { previewScaleOf, scaledSize } from './copy-sizes';
 import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from './encode';
+import { forgetWarpsFound } from './files';
 import { gpuDevice } from './gpu/device';
 import { type FusedLayer, fusedPicture } from './gpu/fused';
 import { forgetKeptDrawings } from './gpu/kept-drawings';
@@ -142,7 +143,13 @@ function slid(kind: string, props: Props, run: number): Props {
  * the bench's settings. The other photo stands for every photo a stack
  * reads.
  */
-export const HEAVY_SETTINGS: { name: string; kind: string; given: Props }[] = [
+export const HEAVY_SETTINGS: {
+  name: string;
+  kind: string;
+  given: Props;
+  /** Timed as a run after the first: what the first found kept (a merge's warps, `again` of `LayerInput`). */
+  again?: boolean;
+}[] = [
   { name: 'extrude', kind: 'stylize', given: { method: 'extrude' } },
   {
     name: 'extrude 8 px',
@@ -217,6 +224,15 @@ export const HEAVY_SETTINGS: { name: string; kind: string; given: Props }[] = [
       mode: 'median',
       photos: Array.from({ length: 79 }, () => SAME_PHOTO),
     },
+  },
+  {
+    name: 'stack × 80 median, again',
+    kind: 'stack',
+    given: {
+      mode: 'median',
+      photos: Array.from({ length: 79 }, () => SAME_PHOTO),
+    },
+    again: true,
   },
   { name: 'hdr-toning radius 50%', kind: 'hdr-toning', given: { radius: 50 } },
   {
@@ -371,6 +387,12 @@ type LayerInput = Sized & {
   runs: number;
   /** Settings over the bench's (a Filter Gallery effect). */
   given?: Props;
+  /**
+   * Each run after the first keeps what the first found (a merge's
+   * warps, `files.ts`'s `warpsFound`); else each run finds it again, as
+   * a first does.
+   */
+  again?: boolean;
 };
 
 /** One layer's step, as the pipeline computes it (the layer, then its mask and blend). */
@@ -382,6 +404,7 @@ async function layerTime({
   width,
   height,
   scale = 1,
+  again = false,
 }: LayerInput): Promise<{ timing: Timing; passthrough: boolean }> {
   const props = { ...benchProps(kind), ...given };
   let passthrough = false;
@@ -418,6 +441,7 @@ async function layerTime({
       async () => {
         // What it draws, drawn each run: not laid on again as kept.
         forgetKeptDrawings();
+        if (!again) forgetWarpsFound();
         const out = await layer(gpu.input, gpu.context);
         await gpu.device.queue.onSubmittedWorkDone();
         return out;

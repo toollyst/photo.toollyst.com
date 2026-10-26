@@ -183,15 +183,76 @@ async function nextPort(): Promise<MessagePort> {
 /** Each alignment's key: a reference the workers work out once. */
 let aligning = 0;
 
+/** A gray picture's key: its size and every float's bits, in two hashes (16 hex characters). */
+export function grayKey(
+  gray: Float32Array,
+  width: number,
+  height: number,
+): string {
+  const bits = new Uint32Array(gray.buffer, gray.byteOffset, gray.length);
+  let a = 0x811c9dc5;
+  let b = 0x9e3779b9;
+  for (let i = 0; i < bits.length; i++) {
+    a = Math.imul(a ^ bits[i], 0x01000193);
+    b = Math.imul(b ^ bits[i], 0x5bd1e995);
+    b ^= b >>> 15;
+  }
+  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0');
+  return `${width}x${height}:${hex(a)}${hex(b)}`;
+}
+
+/**
+ * The warps found, by the two grays' keys: alignment is a function of the
+ * two pictures alone, so the same two line up the same, found once (a
+ * preview, and every run after an edit that leaves the shots as they
+ * were); the warps bit for bit. The newest `WARPS_KEPT`.
+ */
+const warpsFound = new Map<string, Promise<Warp | null>>();
+const WARPS_KEPT = 4096;
+
+/** Forgets the warps found: a bench's first alignment, each run. */
+export function forgetWarpsFound() {
+  warpsFound.clear();
+}
+
 /**
  * Lines photos up with `reference` (gray, `width` × `height`): the warp
  * for each moving photo given (gray, its size), null where nothing moved:
  * `stack/align.ts`'s `aligner`, a photo a file worker, each sent as it is
  * given, as many at once as there are workers (each works the reference
  * out once). Where there are no workers to ask (a test's thread), here,
- * one after another; the warps are the same.
+ * one after another; the warps are the same. Two grays lined up before
+ * are not again (`warpsFound`).
  */
 export function alignerOnFiles(
+  reference: Float32Array,
+  width: number,
+  height: number,
+): (moving: Float32Array) => Promise<Warp | null> {
+  const align = lineUpOnFiles(reference, width, height);
+  let referenceKey: string | null = null;
+  return (moving) => {
+    referenceKey ??= grayKey(reference, width, height);
+    const key = `${referenceKey} ${grayKey(moving, width, height)}`;
+    const found = warpsFound.get(key);
+    if (found) {
+      warpsFound.delete(key);
+      warpsFound.set(key, found);
+      return found;
+    }
+    const warp = align(moving);
+    warpsFound.set(key, warp);
+    warp.catch(() => warpsFound.delete(key));
+    for (const old of warpsFound.keys()) {
+      if (warpsFound.size <= WARPS_KEPT) break;
+      warpsFound.delete(old);
+    }
+    return warp;
+  };
+}
+
+/** `alignerOnFiles`' alignments, each worked out. */
+function lineUpOnFiles(
   reference: Float32Array,
   width: number,
   height: number,
