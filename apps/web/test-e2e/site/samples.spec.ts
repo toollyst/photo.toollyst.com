@@ -7,6 +7,7 @@ import {
   settle,
   test,
 } from '../fixtures';
+import { lookOf } from './look';
 import { holdPictures } from './pictures';
 import { bandOf, linesOf, stepsOf, tagOf } from './sample-page';
 
@@ -118,6 +119,20 @@ test('the step before and the next, by mouse and by keys, said to a reader', asy
   await expect(next).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(tagOf(page)).toHaveText('Step 10 / 10');
+  // It looks like the one that goes (line, shadow, colour), but takes no aim.
+  await page.mouse.move(0, 0);
+  await next.blur();
+  // (once their shadows have eased back from the focus ring and the mouse)
+  await expect
+    .poll(async () => {
+      const resting = JSON.stringify(await lookOf(next));
+      const going = JSON.stringify({
+        ...(await lookOf(back)),
+        cursor: 'default',
+      });
+      return resting === going ? 'alike' : `${resting} vs ${going}`;
+    })
+    .toBe('alike');
   // A card is a button to the keys too.
   await stepsOf(page).getByRole('button', { name: /^02/ }).focus();
   await page.keyboard.press('Enter');

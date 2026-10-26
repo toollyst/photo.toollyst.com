@@ -301,7 +301,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                   size="lg"
                   className={cn(
                     POP_BUTTON,
-                    'bg-pop-ink text-pop-night-text shadow-pop-md pop-cast-violet disabled:border-pop-violet disabled:opacity-100 max-sm:w-full max-sm:text-(length:--pop-type-sm)',
+                    'bg-pop-ink text-pop-night-text shadow-pop-md pop-cast-violet disabled:opacity-100 max-sm:w-full max-sm:text-(length:--pop-type-sm)',
                   )}
                 />
                 <Link

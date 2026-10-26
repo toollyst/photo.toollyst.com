@@ -23,14 +23,9 @@ const two = (n: number) => String(n).padStart(2, '0');
 
 const ROUND =
   'grid size-12 flex-none place-items-center rounded-full border-3 border-pop-line bg-pop-card text-pop-text shadow-pop-xs outline-none transition-shadow duration-150 focus-visible:ring-3 focus-visible:ring-pop-violet/50 motion-reduce:transition-none max-sm:size-11';
-/** A round button at the end it can't go past: still focused, it rests flat. */
+/** A round button at the end it can't go past: it stays, focused, but nothing moves. */
 const round = (end: boolean) =>
-  cn(
-    ROUND,
-    end
-      ? 'cursor-default border-dashed shadow-none'
-      : 'cursor-pointer hover:shadow-pop-sm',
-  );
+  cn(ROUND, end ? 'cursor-default' : 'cursor-pointer hover:shadow-pop-sm');
 
 /**
  * A sample step by step (the design canvas, 950): every step a card (what

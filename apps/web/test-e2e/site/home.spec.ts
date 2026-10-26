@@ -4,6 +4,7 @@ import {
   expectNoHorizontalOverflow,
   test,
 } from '../fixtures';
+import { lookOf } from './look';
 import { holdPictures, storyPicture } from './pictures';
 
 /*
@@ -30,7 +31,15 @@ test('the home page says what the app does, and that the download is coming', as
     name: 'Coming soon for Mac and Windows',
   });
   await expect(coming).toHaveCount(2);
-  for (const button of await coming.all()) await expect(button).toBeDisabled();
+  for (const button of await coming.all()) {
+    await expect(button).toBeDisabled();
+    // Shaped like the primary it will be: its line and shadow, no dashes.
+    expect(await lookOf(button)).toMatchObject({
+      borderStyle: 'solid',
+      cursor: 'default',
+    });
+    expect((await lookOf(button)).boxShadow).not.toBe('none');
+  }
   await expect(
     page.getByRole('button', { name: 'Coming soon', exact: true }),
   ).toBeDisabled();

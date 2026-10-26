@@ -78,11 +78,11 @@ export function PopStyles() {
 
 /**
  * A pill button lined in ink with a hard shadow; under the mouse the shadow
- * grows. One that can't be pressed yet (Coming soon) rests flat on a dashed
- * line, so it doesn't look like it could.
+ * grows. One that can't be pressed yet (Coming soon) looks the same, but
+ * nothing moves under the mouse (shadcn's disabled button takes no pointer).
  */
 export const POP_BUTTON =
-  'inline-flex h-14 items-center justify-center gap-2.5 rounded-full border-3 border-pop-line px-6 text-(length:--pop-type-md) font-semibold whitespace-nowrap outline-none transition-shadow duration-150 focus-visible:ring-3 focus-visible:ring-pop-violet/50 motion-reduce:transition-none disabled:border-dashed disabled:shadow-none max-sm:h-13 max-sm:px-5 max-sm:text-base';
+  'inline-flex h-14 items-center justify-center gap-2.5 rounded-full border-3 border-pop-line px-6 text-(length:--pop-type-md) font-semibold whitespace-nowrap outline-none transition-shadow duration-150 focus-visible:ring-3 focus-visible:ring-pop-violet/50 motion-reduce:transition-none max-sm:h-13 max-sm:px-5 max-sm:text-base';
 /** The one action: violet with white words. */
 export const POP_PRIMARY =
   'bg-pop-violet text-pop-white shadow-pop-md hover:shadow-pop-up';
