@@ -2,7 +2,7 @@ import { forgetSpill, reading, retire } from './cache';
 import { encodeOutput } from './export/output';
 import { chainsOf, pixelsAt } from './pipeline';
 import { previewAt, previewScale } from './previews';
-import type { StepJob, WorkerMessage } from './protocol';
+import type { StepJob, StepReport, WorkerMessage } from './protocol';
 import { type Node, type PhotoState, STALE, tick, type Work } from './state';
 
 /*
@@ -77,6 +77,11 @@ export async function run(
   }
   // Steps that didn't change report right away; the rest as they finish.
   // Ones computed before (an undo) report as they were.
+  const told = new Set<string>();
+  const tell = (report: StepReport) => {
+    told.add(report.stepId);
+    post({ type: 'step', photoId, revision, report });
+  };
   steps.forEach((step, index) => {
     const entry = photo.steps.get(step.id);
     const report =
@@ -86,7 +91,7 @@ export async function run(
     if (!report) return;
     Promise.resolve(report).then(
       (each) => {
-        if (live()) post({ type: 'step', photoId, revision, report: each });
+        if (live()) tell(each);
       },
       // Its step is computed again, and reports then.
       () => {},
@@ -143,20 +148,24 @@ export async function run(
         pixelsAt(photo, steps.length - 1, {
           live,
           ...telling,
-          report: (report) => post({ type: 'step', photoId, revision, report }),
+          report: tell,
         }),
       );
   if (!live()) return;
   // Every step reports before the output does (the main thread's run ends
   // with it): their thumbnails were read back while the steps went on. A
-  // newer run does not wait for them.
+  // step a run this one replaced computed for it (a long one that carried
+  // on) told that run, so it tells this one now. A newer run does not wait
+  // for them.
   await unlessReplaced(
     photo,
     live,
     Promise.all(
-      steps.map((step, index) => {
+      steps.map(async (step, index) => {
         const entry = photo.steps.get(step.id);
-        return entry?.chain === chains[index] ? entry.report : null;
+        if (entry?.chain !== chains[index]) return;
+        const report = await entry.report;
+        if (live() && !told.has(step.id)) tell(report);
       }),
     ),
   );
