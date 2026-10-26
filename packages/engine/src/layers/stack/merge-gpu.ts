@@ -376,11 +376,14 @@ const MEDIAN = /* wgsl */ `
 const SORTED = 64;
 
 /**
- * The `rank`th least (from 0) of channel `ch` of the pile's colors that
- * cover the pixel: their bits in the floats' order, 8 at a time from the
- * top, each round counting the values that share what is found so far by
- * their next 8 bits (256 counts, whatever the shots' number). The very
- * value, as sorting finds it.
+ * The median of each channel of the pile's colors that cover the pixel,
+ * by their bits in the floats' order (`ordered_of`), 8 at a time from the
+ * top: each round reads every shot once and counts, for all three
+ * channels at once, the values that share what is found so far by their
+ * next 8 bits (256 counts a channel, whatever the shots' number), down to
+ * the lower middle one; for an even count one more read finds the upper
+ * middle one (the lower one again when more share it, else the least
+ * above it). The very values sorting finds.
  */
 const RADIX = (count: number) => /* wgsl */ `
 fn ordered_of(v: f32) -> u32 {
@@ -390,35 +393,56 @@ fn ordered_of(v: f32) -> u32 {
 fn float_of(o: u32) -> f32 {
   return bitcast<f32>(select(~o, o ^ 0x80000000u, (o & 0x80000000u) != 0u));
 }
-fn ranked(x: i32, y: i32, ch: i32, rank: u32) -> f32 {
-  var found = 0u;
+fn medians(x: i32, y: i32) -> vec3f {
+  var n = 0u;
+  var rank = 0u;
+  var found = vec3u(0u);
   var mask = 0u;
-  var left = rank;
-  var counts: array<u32, 256>;
+  var left = vec3u(0u);
+  var counts: array<vec3u, 256>;
   for (var shift = 24; shift >= 0; shift -= 8) {
-    for (var d = 0; d < 256; d++) { counts[d] = 0u; }
+    for (var d = 0; d < 256; d++) { counts[d] = vec3u(0u); }
     for (var k = 0; k < ${count}; k++) {
       let c = pile_load(k, x, y);
       if (c.a <= 0.5) { continue; }
-      let o = ordered_of(c[ch]);
-      if ((o & mask) != found) { continue; }
-      counts[(o >> u32(shift)) & 255u] += 1u;
+      if (shift == 24) { n += 1u; }
+      for (var ch = 0; ch < 3; ch++) {
+        let o = ordered_of(c[ch]);
+        if ((o & mask) == found[ch]) {
+          counts[(o >> u32(shift)) & 255u][ch] += 1u;
+        }
+      }
     }
-    var d = 0u;
-    loop {
-      if (left < counts[d]) { break; }
-      left -= counts[d];
-      d += 1u;
+    if (shift == 24) {
+      if (n == 0u) { return vec3f(0.0); }
+      rank = select(n / 2u, n / 2u - 1u, n % 2u == 0u);
+      left = vec3u(rank);
     }
-    found |= d << u32(shift);
+    for (var ch = 0; ch < 3; ch++) {
+      var d = 0u;
+      loop {
+        if (left[ch] < counts[d][ch]) { break; }
+        left[ch] -= counts[d][ch];
+        d += 1u;
+      }
+      found[ch] |= d << u32(shift);
+    }
     mask |= 255u << u32(shift);
   }
-  return float_of(found);
-}
-fn median_of(x: i32, y: i32, ch: i32, n: u32) -> f32 {
-  let middle = n / 2u;
-  if (n % 2u == 1u) { return ranked(x, y, ch, middle); }
-  return (ranked(x, y, ch, middle - 1u) + ranked(x, y, ch, middle)) / 2.0;
+  let lower = vec3f(float_of(found.x), float_of(found.y), float_of(found.z));
+  if (n % 2u == 1u) { return lower; }
+  var within = vec3u(0u);
+  var above = vec3u(0xffffffffu);
+  for (var k = 0; k < ${count}; k++) {
+    let c = pile_load(k, x, y);
+    if (c.a <= 0.5) { continue; }
+    for (var ch = 0; ch < 3; ch++) {
+      let o = ordered_of(c[ch]);
+      if (o <= found[ch]) { within[ch] += 1u; } else { above[ch] = min(above[ch], o); }
+    }
+  }
+  let upper = select(above, found, within >= vec3u(rank + 2u));
+  return (lower + vec3f(float_of(upper.x), float_of(upper.y), float_of(upper.z))) / 2.0;
 }
 `;
 
@@ -457,11 +481,7 @@ fn pixel(x: i32, y: i32) -> vec4f {
       : /* wgsl */ `
 ${RADIX(count)}
 fn pixel(x: i32, y: i32) -> vec4f {
-  var n = 0u;
-  for (var k = 0; k < ${count}; k++) {
-    if (pile_load(k, x, y).a > 0.5) { n += 1u; }
-  }
-  return vec4f(median_of(x, y, 0, n), median_of(x, y, 1, n), median_of(x, y, 2, n), 1.0);
+  return vec4f(medians(x, y), 1.0);
 }
 `,
   };
@@ -606,10 +626,6 @@ export async function mergeOn(
   const { width, height } = output;
   const count = shots.length;
   const noted = notedOn(device);
-  /**
-   * Each shot's table once its warp is found: a shot is merged as soon as
-   * its own is, while the others are found.
-   */
   /**
    * Each shot's table once its warp is found: a shot is merged as soon as
    * its own is, while the others are found.
