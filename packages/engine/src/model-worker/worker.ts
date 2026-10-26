@@ -1,11 +1,13 @@
-import { findBodies, forgetBodies } from './bodies';
-import { findFaces, forgetFaces } from './faces';
-import { answerModel, connectModels, modelFiles } from './files';
+import { findBodies } from './bodies';
+import { findFaces } from './faces';
+import { answerModel, connectModels, forgetModel, modelOf } from './files';
+import { loadedModels } from './held';
 import { findIdentities } from './identities';
-import { dropSession, openModel, runModel } from './onnx';
-import { findPeople, forgetPeople } from './people';
+import { openModel, runModel } from './onnx';
+import { findPeople } from './people';
 import type {
   FaceRuntime,
+  ModelPortNote,
   ModelPortReply,
   ModelPortRequest,
   ModelWorkerMessage,
@@ -18,6 +20,8 @@ import type {
  * (ONNX Runtime on the CPU, MediaPipe always), and here that holds up
  * nothing else. The render worker's layers ask over their port; the window
  * asks for faces and people and hands over models' files (`files.ts`).
+ * What the loaded models hold is told on every port: it counts in the
+ * render worker's memory budget, which asks for room back (`held.ts`).
  */
 
 const scope = self as unknown as {
@@ -43,17 +47,33 @@ async function people(image: ImageBitmap) {
   }
 }
 
+/** The render worker's newest port, told what the loaded models hold. */
+let told: MessagePort | null = null;
+
+const tell = (port: MessagePort | null) =>
+  port?.postMessage({
+    type: 'held',
+    ...loadedModels.held(),
+  } satisfies ModelPortNote);
+
+loadedModels.whenChanged(() => tell(told));
+
 /** Answers the render worker's layers on their port. */
 function serve(port: MessagePort) {
   const reply = (answer: ModelPortReply, transfer: Transferable[] = []) =>
     port.postMessage(answer, transfer);
+  // A render worker asks for a port when it starts: the newest is the one.
+  told = port;
+  tell(port);
   port.onmessage = async ({ data }: MessageEvent<ModelPortRequest>) => {
     try {
       if (data.type === 'open') {
         reply({ id: data.id, value: await openModel(data.item, data.file) });
       } else if (data.type === 'model-of') {
-        const { model } = await modelFiles(data.item);
-        reply({ id: data.id, value: model });
+        reply({ id: data.id, value: await modelOf(data.item) });
+      } else if (data.type === 'make-room') {
+        loadedModels.makeRoom(data.bytes);
+        reply({ id: data.id });
       } else if (data.type === 'people') {
         const value = await people(data.image);
         reply({ id: data.id, value }, [value.classes.buffer]);
@@ -82,10 +102,9 @@ scope.onmessage = async ({ data }) => {
       mediapipe = data.mediapipe;
       break;
     case 'forget-model':
-      if (data.item === 'faces') forgetFaces();
-      if (data.item === 'bodies') forgetBodies();
-      if (data.item === 'people') forgetPeople();
-      void dropSession(data.item);
+      // Its files changed: the next use reads them again and opens anew.
+      forgetModel(data.item);
+      loadedModels.drop((key) => key.startsWith(`${data.item}#`));
       break;
     case 'faces':
       try {

@@ -31,6 +31,29 @@ describe('ports given by the main thread', () => {
     port1.close();
   });
 
+  it('keeps ports given unasked, and hears what the workers tell unasked', async () => {
+    let asked = 0;
+    const heard: unknown[] = [];
+    const ports = new GivenPorts(
+      () => {
+        asked++;
+        return true;
+      },
+      'They stopped.',
+      'None here.',
+      (note) => heard.push(note),
+    );
+    const { port1, port2 } = new MessageChannel();
+    // The main thread started the workers for its own questions.
+    ports.given([port1]);
+    await expect(ports.get()).resolves.toEqual([port1]);
+    expect(asked).toBe(0);
+    port2.postMessage({ type: 'held', bytes: 1, idle: 0 });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(heard).toEqual([{ type: 'held', bytes: 1, idle: 0 }]);
+    port1.close();
+  });
+
   it('says when there is no one to ask', async () => {
     const ports = new GivenPorts(() => false, 'They stopped.', 'None here.');
     await expect(ports.get()).rejects.toThrow('None here.');
