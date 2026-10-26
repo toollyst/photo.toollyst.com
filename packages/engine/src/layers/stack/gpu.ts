@@ -145,7 +145,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
     );
     // Past the budget, one photo put up at a time to be made small.
     let turn: Promise<unknown> = Promise.resolve();
-    const small = (other: OtherPhoto) => {
+    const grayOfOther = (other: OtherPhoto) => {
       const made = async () => {
         try {
           return await grayAt(device, await other.picture(), sw, sh);
@@ -159,7 +159,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
       return mine;
     };
     warps = others.map(async (other) => {
-      const [align, moving] = await Promise.all([lineUp, small(other)]);
+      const [align, moving] = await Promise.all([lineUp, grayOfOther(other)]);
       const warp = await align(moving);
       return warp && scaled(warp, width / sw);
     });
