@@ -5,7 +5,13 @@ import { benchProps, canvasStep, gpuContext, gpuLayer, settled } from './bench';
 import { canvasCopyOf } from './bench-canvas-step';
 import { DRAWING_CASES } from './bench-drawing';
 import { type GpuMemory, meterDevice } from './bench-memory';
-import { OTHER_PHOTO, otherPhotoOf, pictureOf } from './bench-pictures';
+import {
+  OTHER_PHOTO,
+  otherPhotoOf,
+  pictureOf,
+  SAME_PHOTO,
+  samePhotoOf,
+} from './bench-pictures';
 import { type Timing, timeRuns } from './bench-timing';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
@@ -192,10 +198,25 @@ export const HEAVY_SETTINGS: { name: string; kind: string; given: Props }[] = [
     kind: 'transform',
     given: { edges: 'fill', angle: 45 },
   },
+  // Sixteen shots of the photo's size, each way to merge them; of other
+  // sizes (each sized as it is merged); and a median of eighty.
+  ...['hdr', 'focus', 'median', 'mean', 'lighten', 'darken'].map((mode) => ({
+    name: `stack × 16 ${mode}`,
+    kind: 'stack',
+    given: { mode, photos: Array.from({ length: 15 }, () => SAME_PHOTO) },
+  })),
   {
-    name: 'stack × 16',
+    name: 'stack × 16 hdr, sized',
     kind: 'stack',
     given: { photos: Array.from({ length: 15 }, () => OTHER_PHOTO) },
+  },
+  {
+    name: 'stack × 80 median',
+    kind: 'stack',
+    given: {
+      mode: 'median',
+      photos: Array.from({ length: 79 }, () => SAME_PHOTO),
+    },
   },
   { name: 'hdr-toning radius 50%', kind: 'hdr-toning', given: { radius: 50 } },
   {
@@ -298,23 +319,32 @@ async function gpuChain(
 }
 
 /**
- * The bench's photo (with `other`, the other photo too) on the GPU,
- * uploaded before any time, with a context for layers at `scale`.
+ * The bench's photo (with `other`, the other photo too; with `same`, one
+ * of its size) on the GPU, uploaded before any time, with a context for
+ * layers at `scale`.
  */
-async function onGpu({ width, height, scale = 1 }: Sized, other = true) {
+async function onGpu(
+  { width, height, scale = 1 }: Sized,
+  other = true,
+  same = false,
+) {
   const device = await gpuDevice();
   const input = pictureOfBitmap(device, pictureOf(width, height));
   const second = other
     ? pictureOfBitmap(device, otherPhotoOf(width, height))
     : null;
+  const third = same
+    ? pictureOfBitmap(device, samePhotoOf(width, height))
+    : null;
   await device.queue.onSubmittedWorkDone();
   return {
     device,
     input,
-    context: gpuContext(device, second, scale, { width, height }),
+    context: gpuContext(device, second, scale, { width, height }, third),
     close() {
       closePicture(device, input);
       if (second) closePicture(device, second);
+      if (third) closePicture(device, third);
     },
   };
 }
@@ -380,7 +410,8 @@ async function layerTime({
   }
   const layer = gpuLayer(kind, props);
   if (!layer) throw new Error(`"${kind}" has no GPU renderer yet.`);
-  const gpu = await onGpu({ width, height, scale });
+  const same = Array.isArray(props.photos) && props.photos.includes(SAME_PHOTO);
+  const gpu = await onGpu({ width, height, scale }, true, same);
   try {
     const timing = await timeRuns(
       async () => {

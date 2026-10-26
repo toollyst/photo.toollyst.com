@@ -134,8 +134,21 @@ export async function benchArtOf(
  * taller), diagonal colors and rings, so where it is read shows.
  */
 export function otherPhotoOf(width: number, height: number): ImageBitmap {
-  const w = Math.max(1, Math.round(width * 0.55));
-  const h = Math.max(1, Math.round(height * 0.8));
+  return otherDrawn(
+    Math.max(1, Math.round(width * 0.55)),
+    Math.max(1, Math.round(height * 0.8)),
+  );
+}
+
+/** The id the benches give another open photo of the photo's own size (`samePhotoOf`). */
+export const SAME_PHOTO = 'bench-same';
+
+/** Another open photo as `otherPhotoOf` draws it, at the picture's own size (shots of one camera to merge). */
+export function samePhotoOf(width: number, height: number): ImageBitmap {
+  return otherDrawn(width, height);
+}
+
+function otherDrawn(w: number, h: number): ImageBitmap {
   return kept(`other ${w}x${h}`, () => {
     const [canvas, context] = createCanvas(w, h);
     const across = context.createLinearGradient(0, 0, w, h);

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { freemem, loadavg } from 'node:os';
+import { cpus, freemem, loadavg } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
@@ -130,11 +130,14 @@ function machine() {
   }
   return {
     load: [Number(load1.toFixed(1)), Number(load5.toFixed(1))],
+    cores: cpus().length,
     freeGB: Number((free / GB).toFixed(1)),
     swapGB: swap === null ? null : Number((swap / GB).toFixed(1)),
     quiet: load1 < 20 && free >= 8 * GB,
   };
 }
+
+type Machine = ReturnType<typeof machine>;
 
 /** Writes a section into the results file, with what the numbers were taken on. */
 async function keep(page: Page, section: string, value: unknown) {
@@ -232,9 +235,11 @@ test('each layer on both engines (G5)', async ({ page }) => {
   const plan = await planOf(page);
   const kinds = KINDS.length ? KINDS : plan.kinds;
   type Row = { timing?: Timing; passthrough?: boolean; error?: string };
+  /** A heavy row's machine as it starts and ends. */
+  type Machined = { machine?: { before: Machine; after: Machine } };
   const out: Record<
     string,
-    Record<string, Partial<Record<Engine, Row>> | LongRunning>
+    Record<string, (Partial<Record<Engine, Row>> & Machined) | LongRunning>
   > = {};
   const errors: Record<string, string> = {};
   // A size at a time: the bench's pictures are kept a few sizes at a time.
@@ -290,6 +295,8 @@ test('each layer on both engines (G5)', async ({ page }) => {
       // The GPU engine's time is what G5 holds; the 8-bit one's at these
       // settings (a stack of 16 takes minutes) is left out.
       const engines: Engine[] = plan.gpu.includes(kind) ? ['gpu'] : ['canvas'];
+      // The machine as the row starts and ends: its load, cores and memory.
+      const before = machine();
       for (const engine of engines) {
         const result = await measure<{ timing: Timing; passthrough: boolean }>(
           page,
@@ -299,15 +306,21 @@ test('each layer on both engines (G5)', async ({ page }) => {
         row[engine] = result;
         if (isError(result)) errors[`${name} ${size} ${engine}`] = result.error;
       }
-      out[`heavy: ${name}`] = { ...out[`heavy: ${name}`], [size]: row };
+      const after = machine();
+      out[`heavy: ${name}`] = {
+        ...out[`heavy: ${name}`],
+        [size]: { ...row, machine: { before, after } },
+      };
       const flags = [row.canvas, row.gpu]
         .map(
           (each) => each?.error ?? (each?.passthrough ? 'nothing to do' : ''),
         )
         .filter(Boolean)
         .join('; ');
+      const said = (m: typeof before) =>
+        `load ${m.load[0]}, ${m.freeGB} GB free`;
       console.log(
-        `${`  ${name}`.padEnd(24)}${ms(row.canvas?.timing)}${ms(row.gpu?.timing)}${ratio(row.canvas?.timing, row.gpu?.timing)}  ${flags}`,
+        `${`  ${name}`.padEnd(24)}${ms(row.canvas?.timing)}${ms(row.gpu?.timing)}${ratio(row.canvas?.timing, row.gpu?.timing)}  ${flags}${flags ? '; ' : ''}${said(before)} → ${said(after)}, ${before.cores} cores`,
       );
       await keep(page, 'layers', out);
     }
