@@ -985,16 +985,16 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         )
         .describe(describe(spec, 'A tone curve for each channel.'));
     }
-    case 'photos':
-      return z
-        .array(z.string().min(1).describe('Id of an open photo.'))
-        .max(spec.max)
-        .describe(
-          describe(
-            spec,
-            `Ids of other open photos, in order, up to ${spec.max}.${spec.selfFirst === false ? '' : ' The photo being edited comes first by itself.'}`,
-          ),
-        );
+    case 'photos': {
+      const ids = z.array(z.string().min(1).describe('Id of an open photo.'));
+      const most = Number.isFinite(spec.max);
+      return (most ? ids.max(spec.max) : ids).describe(
+        describe(
+          spec,
+          `Ids of other open photos, in order${most ? `, up to ${spec.max}` : ''}.${spec.selfFirst === false ? '' : ' The photo being edited comes first by itself.'}`,
+        ),
+      );
+    }
     case 'path': {
       const point = z
         .object({

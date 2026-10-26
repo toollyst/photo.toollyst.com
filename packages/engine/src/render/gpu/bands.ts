@@ -26,7 +26,11 @@ import {
  * its numbers with `band_value(i)`, and with `table` an array of floats.
  * A pass that `notes` tells `note(c)` the colors it reads: the least and
  * most of them all, over every band and pass given the same `Noted`, read
- * once at the end (a `main` of its own calls `gather_notes(index)` last). Pipelines are made once per shader and device.
+ * once at the end (a `main` of its own calls `gather_notes(index)` last).
+ * A pass over more grids than it can bind reads them as a `Pile`: for
+ * each band, every one worked out into a layer of one texture array
+ * (`pile_load(k, x, y)`, its own pixel's row). Pipelines are made once
+ * per shader and device.
  */
 
 /** RGBA floats, or one float a pixel, `width` × `height`: on the GPU whole, or in a spill pool's plane. */
@@ -64,6 +68,18 @@ export type BandKernel = {
   group?: { width: number; height: number; aligned?: boolean };
   /** Its `pixel` tells `note(c: vec3f)` colors, kept in the `Noted` given with each run. */
   notes?: boolean;
+  /** Its `pixel` reads the `Pile` given with each run, layer k by `pile_load(k, x, y)`. */
+  pile?: boolean;
+};
+
+/**
+ * Grids past the most a pass binds, read as one: for each band, each
+ * source worked out by `fill` (one input, RGBA out, the source's own
+ * values) into a layer of one texture array.
+ */
+export type Pile = {
+  fill: BandKernel;
+  sources: { input: BandInput; values: number[] }[];
 };
 
 /** An input and the rows of it rows `from`–`to` of the output read. */
@@ -87,6 +103,7 @@ export interface Rows {
     values?: number[],
     table?: GPUBuffer,
     noted?: Noted,
+    pile?: Pile,
   ): Promise<void>;
 }
 
@@ -97,6 +114,11 @@ const WORKGROUP = 16;
 const UNIFORM_BYTES = 16 + MOST_INPUTS * 16 + MOST_VALUES * 4;
 const FIRST_INPUT = 3;
 const NOTED = FIRST_INPUT + MOST_INPUTS;
+const PILE = NOTED + 1;
+/** Bytes a pixel of a pile's layer: RGBA floats. */
+const PILE_PIXEL = 16;
+/** The most bytes a pile of the whole picture on the GPU holds at once: it is made a band at a time. */
+const PILE_BYTES = 1 << 28;
 
 const formatOf = (channels: 1 | 4): GPUTextureFormat =>
   channels === 4 ? 'rgba32float' : 'r32float';
@@ -118,6 +140,7 @@ struct Band {
 ${kernel.table ? '@group(0) @binding(2) var<storage, read> table: array<f32>;' : ''}
 ${inputs}
 ${kernel.notes ? NOTES : ''}
+${kernel.pile ? PILE_LOAD : ''}
 fn band_value(i: u32) -> f32 {
   return band.values[i / 4u][i % 4u];
 }
@@ -170,6 +193,19 @@ fn gather_notes(index: u32) {
     atomicMin(&noted[0], atomicLoad(&group_low));
     atomicMax(&noted[1], atomicLoad(&group_high));
   }
+}
+`;
+
+/**
+ * Layer k of the pile at a pixel of the band: in layer k of the array's
+ * layers, as many bands down as k passes them.
+ */
+const PILE_LOAD = /* wgsl */ `
+@group(0) @binding(${PILE}) var pile: texture_2d_array<f32>;
+fn pile_load(k: i32, x: i32, y: i32) -> vec4f {
+  let layers = i32(textureNumLayers(pile));
+  let down = (k / layers) * (band.size.w - band.size.z);
+  return textureLoad(pile, vec2i(x, y - band.size.z + down), k % layers, 0);
 }
 `;
 
@@ -268,11 +304,12 @@ function dispatch(
   device: GPUDevice,
   kernel: BandKernel,
   bound: Bound[],
-  target: GPUTexture,
+  target: GPUTextureView,
   size: { width: number; height: number; from: number; to: number },
   values: number[],
   table?: GPUBuffer,
   noted?: Noted,
+  pile?: GPUTexture,
 ) {
   if (bound.length !== kernel.inputs) {
     throw new Error(`${kernel.name} needs ${kernel.inputs} inputs.`);
@@ -282,6 +319,7 @@ function dispatch(
   if (kernel.notes && !noted) {
     throw new Error(`${kernel.name} needs its notes.`);
   }
+  if (kernel.pile && !pile) throw new Error(`${kernel.name} needs its pile.`);
   const data = new ArrayBuffer(UNIFORM_BYTES);
   const ints = new Int32Array(data);
   ints.set([size.width, size.height, size.from, size.to]);
@@ -304,7 +342,7 @@ function dispatch(
       layout: pipeline.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: uniform } },
-        { binding: 1, resource: target.createView() },
+        { binding: 1, resource: target },
         ...(kernel.table && table
           ? [{ binding: 2, resource: { buffer: table } }]
           : []),
@@ -314,6 +352,14 @@ function dispatch(
         })),
         ...(kernel.notes && noted
           ? [{ binding: NOTED, resource: { buffer: noted.buffer } }]
+          : []),
+        ...(kernel.pile && pile
+          ? [
+              {
+                binding: PILE,
+                resource: pile.createView({ dimension: '2d-array' }),
+              },
+            ]
           : []),
       ],
     }),
@@ -353,6 +399,97 @@ function letGo(device: GPUDevice, texture: GPUTexture, channels: 1 | 4) {
   } else {
     closeFloats(device, texture);
   }
+}
+
+/** The layers of a pile of `count`'s array: as many as a texture array holds, the rest down them. */
+const pileLayers = (device: GPUDevice, count: number) =>
+  Math.min(count, device.limits.maxTextureArrayLayers);
+
+/** The most rows a band of a pile of `count` holds: what its array's side holds, and `bytes`. */
+function pileRows(
+  device: GPUDevice,
+  count: number,
+  width: number,
+  bytes: number,
+) {
+  const down = Math.ceil(count / pileLayers(device, count));
+  return Math.max(
+    1,
+    Math.min(
+      Math.floor(device.limits.maxTextureDimension2D / down),
+      Math.floor(bytes / (count * width * PILE_PIXEL)),
+    ),
+  );
+}
+
+/** A grid's input as bound for rows `from`–`to`, and its letting go once used. */
+type Put = { bound: Bound; done(): void };
+
+/**
+ * Rows `from`–`to` of `pile` (the output `width` × `height`): a texture
+ * array, source k worked out by the pile's `fill` into layer k (past the
+ * array's layers, worked out apart and copied down them), each source's
+ * rows bound by `put` and let go once it is.
+ */
+async function pileOf(
+  device: GPUDevice,
+  pile: Pile,
+  size: { width: number; height: number; from: number; to: number },
+  put: (input: BandInput) => Promise<Put>,
+  table?: GPUBuffer,
+): Promise<GPUTexture> {
+  const { width, from, to } = size;
+  const count = pile.sources.length;
+  const layers = pileLayers(device, count);
+  const rows = to - from;
+  const texture = device.createTexture({
+    label: 'pile',
+    size: [width, rows * Math.ceil(count / layers), layers],
+    format: 'rgba32float',
+    usage: TEXTURE.TEXTURE_BINDING | TEXTURE.STORAGE_BINDING | TEXTURE.COPY_DST,
+  });
+  try {
+    for (const [k, { input, values }] of pile.sources.entries()) {
+      const { bound, done } = await put(input);
+      try {
+        const down = Math.floor(k / layers);
+        const layer = k % layers;
+        if (!down) {
+          const view = texture.createView({
+            dimension: '2d',
+            baseArrayLayer: layer,
+            arrayLayerCount: 1,
+          });
+          dispatch(device, pile.fill, [bound], view, size, values, table);
+          continue;
+        }
+        const apart = bandTexture(device, width, rows, 4);
+        dispatch(
+          device,
+          pile.fill,
+          [bound],
+          apart.createView(),
+          size,
+          values,
+          table,
+        );
+        const encoder = device.createCommandEncoder({ label: 'pile' });
+        encoder.copyTextureToTexture(
+          { texture: apart },
+          { texture, origin: [0, down * rows, layer] },
+          [width, rows],
+        );
+        device.queue.submit([encoder.finish()]);
+        apart.destroy();
+      } finally {
+        done();
+      }
+    }
+  } catch (error) {
+    texture.destroy();
+    throw error;
+  }
+  return texture;
 }
 
 /** A picture as an RGBA grid on the GPU, left to its keeper. */
@@ -404,8 +541,8 @@ export function rowsInMemory(device: GPUDevice): Rows {
       }
       grid.texture = null;
     },
-    async run(kernel, inputs, output, values = [], table, noted) {
-      const bound = inputs.map(({ grid }) => {
+    async run(kernel, inputs, output, values = [], table, noted, pile) {
+      const whole = (grid: Grid): Bound => {
         if (!grid.texture) throw new Error(`${kernel.name}: a grid let go.`);
         return {
           texture: grid.texture,
@@ -413,7 +550,8 @@ export function rowsInMemory(device: GPUDevice): Rows {
           height: grid.height,
           top: 0,
         };
-      });
+      };
+      const bound = inputs.map(({ grid }) => whole(grid));
       // Written over itself: into a new texture, then the old let go.
       const over =
         !output.texture || inputs.some(({ grid }) => grid === output);
@@ -423,21 +561,60 @@ export function rowsInMemory(device: GPUDevice): Rows {
       const target = over
         ? textureOf(device, output.width, output.height, output.channels)
         : (output.texture as GPUTexture);
-      dispatch(
-        device,
-        kernel,
-        bound,
-        target,
-        {
-          width: output.width,
-          height: output.height,
-          from: 0,
-          to: output.height,
-        },
-        values,
-        table,
-        noted,
-      );
+      const { width, height } = output;
+      if (!pile) {
+        dispatch(
+          device,
+          kernel,
+          bound,
+          target.createView(),
+          { width, height, from: 0, to: height },
+          values,
+          table,
+          noted,
+        );
+      } else {
+        // A band of rows at a time, its pile within `PILE_BYTES`.
+        const most = pileRows(device, pile.sources.length, width, PILE_BYTES);
+        const put = async ({ grid }: BandInput): Promise<Put> => ({
+          bound: whole(grid),
+          done: () => {},
+        });
+        for (let from = 0; from < height; from += most) {
+          const to = Math.min(height, from + most);
+          const size = { width, height, from, to };
+          const piled = await pileOf(device, pile, size, put, table);
+          const all = to - from === height;
+          const band = all
+            ? target
+            : bandTexture(device, width, to - from, output.channels);
+          try {
+            dispatch(
+              device,
+              kernel,
+              bound,
+              band.createView(),
+              size,
+              values,
+              table,
+              noted,
+              piled,
+            );
+            if (!all) {
+              const encoder = device.createCommandEncoder({ label: 'band in' });
+              encoder.copyTextureToTexture(
+                { texture: band },
+                { texture: target, origin: [0, from] },
+                [width, to - from],
+              );
+              device.queue.submit([encoder.finish()]);
+            }
+          } finally {
+            piled.destroy();
+            if (!all) band.destroy();
+          }
+        }
+      }
       if (over) {
         if (output.texture) letGo(device, output.texture, output.channels);
         output.texture = target;
@@ -533,25 +710,99 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
       if (grid.owned) grid.plane?.close();
       grid.plane = null;
     },
-    async run(kernel, inputs, output, values = [], table, noted) {
+    async run(kernel, inputs, output, values = [], table, noted, pile) {
       const { width, height } = output;
-      // Each output row's bytes and the input rows it reads, on the
-      // CPU and the GPU at once.
-      let perRow = bytesOf(output, 1);
+      const sources = pile?.sources.map(({ input }) => input) ?? [];
+      const piled = sources.length * width * PILE_PIXEL;
+      // Each output row's bytes and the input rows it reads (a pile's
+      // sources one at a time, its layers all), on the CPU and the GPU
+      // at once.
+      let perRow = bytesOf(output, 1) + piled;
       for (const { grid } of inputs) {
         if (grid.plane) perRow += bytesOf(grid, grid.height / height);
       }
-      const side = device.limits.maxTextureDimension2D;
+      let source = 0;
+      for (const { grid } of sources) {
+        if (grid.plane) {
+          source = Math.max(source, bytesOf(grid, grid.height / height));
+        }
+      }
+      perRow += source;
+      const side = pile
+        ? pileRows(device, sources.length, width, Number.POSITIVE_INFINITY)
+        : device.limits.maxTextureDimension2D;
       const most = Math.max(1, Math.min(side, Math.floor(room / (2 * perRow))));
+      const readBytes = (
+        { grid, reads }: BandInput,
+        from: number,
+        to: number,
+      ) => {
+        if (!grid.plane) return 0;
+        const [top, bottom] = reads(from, to);
+        return bytesOf(grid, bottom - top + 1);
+      };
       /** A band's bytes: its rows, and the rows of the inputs it reads. */
       const bandBytes = (from: number, to: number) => {
-        let bytes = bytesOf(output, to - from);
-        for (const { grid, reads } of inputs) {
-          if (!grid.plane) continue;
-          const [top, bottom] = reads(from, to);
-          bytes += bytesOf(grid, bottom - top + 1);
+        let bytes = bytesOf(output, to - from) + piled * (to - from);
+        for (const input of inputs) bytes += readBytes(input, from, to);
+        let most = 0;
+        for (const input of sources) {
+          most = Math.max(most, readBytes(input, from, to));
         }
-        return bytes;
+        return bytes + most;
+      };
+      /**
+       * An input's rows that rows `from`–`to` read: a grid on the GPU
+       * whole, one in a plane put up, let go once it is used.
+       */
+      const put = async (
+        { grid, reads }: BandInput,
+        from: number,
+        to: number,
+      ): Promise<Put> => {
+        if (grid.texture) {
+          return {
+            bound: {
+              texture: grid.texture,
+              width: grid.width,
+              height: grid.height,
+              top: 0,
+            },
+            done: () => {},
+          };
+        }
+        if (!grid.plane) throw new Error(`${kernel.name}: a grid let go.`);
+        const [top, bottom] = reads(from, to);
+        const lines = bottom - top + 1;
+        const data = await grid.plane.read({
+          x: 0,
+          y: top,
+          width: grid.width,
+          height: lines,
+        });
+        try {
+          const bytes = bytesOf(grid, lines);
+          await pool.take(bytes);
+          const texture = bandTexture(device, grid.width, lines, grid.channels);
+          device.queue.writeTexture(
+            { texture },
+            data as Float32Array,
+            {
+              bytesPerRow: grid.width * grid.channels * 4,
+              rowsPerImage: lines,
+            },
+            [grid.width, lines],
+          );
+          return {
+            bound: { texture, width: grid.width, height: grid.height, top },
+            done: () => {
+              texture.destroy();
+              pool.done(bytes);
+            },
+          };
+        } finally {
+          pool.done(data);
+        }
       };
       for (let from = 0, rows = most; from < height; from += rows) {
         // Fewer rows where what a band reads round them is more (a box
@@ -565,55 +816,29 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
         }
         const to = Math.min(height, from + rows);
         const made: { texture: GPUTexture; bytes: number }[] = [];
+        const puts: Put[] = [];
         try {
           const bound: Bound[] = [];
-          for (const { grid, reads } of inputs) {
-            if (grid.texture) {
-              bound.push({
-                texture: grid.texture,
-                width: grid.width,
-                height: grid.height,
-                top: 0,
-              });
-              continue;
-            }
-            if (!grid.plane) throw new Error(`${kernel.name}: a grid let go.`);
-            const [top, bottom] = reads(from, to);
-            const lines = bottom - top + 1;
-            const data = await grid.plane.read({
-              x: 0,
-              y: top,
-              width: grid.width,
-              height: lines,
+          for (const input of inputs) {
+            const one = await put(input, from, to);
+            puts.push(one);
+            bound.push(one.bound);
+          }
+          let layers: GPUTexture | undefined;
+          if (pile) {
+            const bytes = piled * (to - from);
+            await pool.take(bytes);
+            layers = await pileOf(
+              device,
+              pile,
+              { width, height, from, to },
+              (input) => put(input, from, to),
+              table,
+            ).catch((error) => {
+              pool.done(bytes);
+              throw error;
             });
-            try {
-              const bytes = bytesOf(grid, lines);
-              await pool.take(bytes);
-              const texture = bandTexture(
-                device,
-                grid.width,
-                lines,
-                grid.channels,
-              );
-              made.push({ texture, bytes });
-              device.queue.writeTexture(
-                { texture },
-                data as Float32Array,
-                {
-                  bytesPerRow: grid.width * grid.channels * 4,
-                  rowsPerImage: lines,
-                },
-                [grid.width, lines],
-              );
-              bound.push({
-                texture,
-                width: grid.width,
-                height: grid.height,
-                top,
-              });
-            } finally {
-              pool.done(data);
-            }
+            made.push({ texture: layers, bytes });
           }
           const bytes = bytesOf(output, to - from);
           await pool.take(bytes);
@@ -623,11 +848,12 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
             device,
             kernel,
             bound,
-            target,
+            target.createView(),
             { width, height, from, to },
             values,
             table,
             noted,
+            layers,
           );
           if (output.texture) {
             const encoder = device.createCommandEncoder({ label: 'band in' });
@@ -658,6 +884,7 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
             throw new Error(`${kernel.name}: a grid let go.`);
           }
         } finally {
+          for (const one of puts) one.done();
           for (const { texture, bytes } of made) {
             texture.destroy();
             pool.done(bytes);

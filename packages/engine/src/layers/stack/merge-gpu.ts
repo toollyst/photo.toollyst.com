@@ -368,6 +368,66 @@ fn pixel(x: i32, y: i32) -> vec4f {
   };
 }
 
+/**
+ * `stackOf` over a pile of `count` shots lined up (`pile_load`): the
+ * mean, lightest and darkest kept as each shot is read, the median from
+ * them all.
+ */
+function piledStackOf(count: number, mode: string): BandKernel {
+  const read = (keep: string) => /* wgsl */ `
+  for (var k = 0; k < ${count}; k++) {
+    let c = pile_load(k, x, y);
+    if (c.a > 0.5) {${keep}
+      n = n + 1;
+    }
+  }`;
+  const kept: Record<string, string> = {
+    mean: /* wgsl */ `
+fn pixel(x: i32, y: i32) -> vec4f {
+  var sum = vec3f(0.0);
+  var n = 0;${read(`
+      sum = sum + c.rgb;`)}
+  return vec4f(sum / f32(n), 1.0);
+}`,
+    lighten: /* wgsl */ `
+fn pixel(x: i32, y: i32) -> vec4f {
+  var most = vec3f(0.0);
+  var n = 0;${read(`
+      most = select(max(most, c.rgb), c.rgb, n == 0);`)}
+  return vec4f(most, 1.0);
+}`,
+    darken: /* wgsl */ `
+fn pixel(x: i32, y: i32) -> vec4f {
+  var least = vec3f(0.0);
+  var n = 0;${read(`
+      least = select(min(least, c.rgb), c.rgb, n == 0);`)}
+  return vec4f(least, 1.0);
+}`,
+    median: /* wgsl */ `
+fn stat(v: ptr<function, array<f32, ${count}>>, n: i32) -> f32 {${STATS.median}
+}
+fn pixel(x: i32, y: i32) -> vec4f {
+  var r: array<f32, ${count}>;
+  var g: array<f32, ${count}>;
+  var b: array<f32, ${count}>;
+  var n = 0;${read(`
+      r[n] = c.r;
+      g[n] = c.g;
+      b[n] = c.b;`)}
+  return vec4f(stat(&r, n), stat(&g, n), stat(&b, n), 1.0);
+}`,
+  };
+  const code = kept[mode];
+  if (!code) throw new Error(`Merge photos has no mode "${mode}".`);
+  return {
+    name: `stack ${mode} ${count} piled`,
+    inputs: 0,
+    output: 4,
+    pile: true,
+    code,
+  };
+}
+
 /** How many shots focus stacking works out the sharpness of at once, a channel each. */
 const AT_ONCE = 4;
 
@@ -438,20 +498,19 @@ async function focusWeights(
 /**
  * The shots merged by `mode` (`hdr`, `focus`, `median`, `mean`,
  * `lighten`, `darken`) into `output` (RGBA, opaque, their size), the
- * first the reference the others are lined up to.
+ * first the reference the others are lined up to; `merged` told how many
+ * are merged (the blends' shot by shot, the others' all at once).
  */
 export async function mergeOn(
   rows: Rows,
   shots: GpuShot[],
   mode: string,
   output: Grid,
+  merged: (done: number) => void = () => {},
 ) {
   const { device } = rows;
   const { width, height } = output;
   const count = shots.length;
-  if (count > MOST_INPUTS) {
-    throw new Error(`Merge photos merges ${MOST_INPUTS} photos at most.`);
-  }
   const table = new Float32Array(count * height * ROW_FLOATS);
   const buffer = device.createBuffer({
     size: table.byteLength,
@@ -490,13 +549,32 @@ export async function mergeOn(
   try {
     if (mode !== 'hdr' && mode !== 'focus') {
       await Promise.all(warps);
+      if (count <= MOST_INPUTS) {
+        await rows.run(
+          stackOf(count, mode),
+          shots.map((_, k) => lining(k)),
+          output,
+          [],
+          buffer,
+        );
+        merged(count);
+        return;
+      }
+      // More shots than a pass binds: each band's shots lined up into a
+      // pile, read as one.
       await rows.run(
-        stackOf(count, mode),
-        shots.map((_, k) => lining(k)),
+        piledStackOf(count, mode),
+        [],
         output,
         [],
         buffer,
+        undefined,
+        {
+          fill: WARP,
+          sources: shots.map((_, k) => ({ input: lining(k), values: [k] })),
+        },
       );
+      merged(count);
       return;
     }
     // Each shot's weight, and the least and most of them all lined up.
@@ -544,7 +622,18 @@ export async function mergeOn(
     const total = rows.grid(width, height, 1);
     const normal: Grid[] = [];
     try {
-      await rows.run(totalOf(count), weights.map(sameInput), total);
+      // As many as a pass binds at a time, the total so far first (the
+      // same sum, weight after weight).
+      for (let first = 0; first < count; ) {
+        const carried = first ? [total] : [];
+        const next = Math.min(count, first + MOST_INPUTS - carried.length);
+        await rows.run(
+          totalOf(carried.length + next - first),
+          [...carried, ...weights.slice(first, next)].map(sameInput),
+          total,
+        );
+        first = next;
+      }
       for (const weight of weights) {
         const out = rows.grid(width, height, 1);
         normal.push(out);
@@ -573,6 +662,7 @@ export async function mergeOn(
     };
     const drop = (k: number, image: Grid) => {
       if (image !== shots[k].image) rows.close(image);
+      merged(k + 1);
     };
     await pyramidBlendOn(rows, count, linedUp, drop, normal, output, () =>
       noted.read(),

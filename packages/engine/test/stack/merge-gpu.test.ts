@@ -29,7 +29,8 @@ import type { Layer } from '../../src/stack/pyramid';
  * up and merged give the CPU solvers' pixels (`stack/merge.ts`); a band
  * at a time, each pass given only the rows its band says it reads
  * (`stack/band-rows.ts`; a read past them fails), gives the same floats
- * as the whole picture.
+ * as the whole picture. More shots than a pass binds are read from a pile
+ * (here of 4 layers, so the rest go down them).
  */
 
 type View = {
@@ -49,6 +50,7 @@ type Pixel = (
   table: Float32Array,
   size: { width: number; height: number },
   note: (c: number[]) => void,
+  pile: (k: number, x: number, y: number) => number[],
 ) => number[];
 
 const f = Math.fround;
@@ -242,11 +244,13 @@ function pixelOf(name: string): Pixel {
     };
   }
   if (what === 'stack') {
-    const mode = rest[0];
-    return (x, y, ins, _values, table, size) => {
-      const lined = ins
-        .map((view, k) => shotAt(view, table, k, x, y, size.height))
-        .filter((c) => c[3] > 0.5);
+    const [mode, count, piled] = rest;
+    return (x, y, ins, _values, table, size, _note, pile) => {
+      const lined = (
+        piled
+          ? Array.from({ length: Number(count) }, (_, k) => pile(k, x, y))
+          : ins.map((view, k) => shotAt(view, table, k, x, y, size.height))
+      ).filter((c) => c[3] > 0.5);
       return [0, 1, 2]
         .map((c) =>
           stat(
@@ -318,13 +322,16 @@ function pixelOf(name: string): Pixel {
   throw new Error(`No stand-in for "${name}".`);
 }
 
+type FakeView = { texture: FakeTexture; layer: number };
+
 type FakeTexture = {
   width: number;
   height: number;
+  layers: number;
   format: string;
   channels: 1 | 4;
   data: Float32Array;
-  createView(): { texture: FakeTexture };
+  createView(view?: { baseArrayLayer?: number }): FakeView;
   destroy(): void;
 };
 
@@ -339,12 +346,15 @@ type FakeBuffer = {
 
 type Entry = {
   binding: number;
-  resource: { texture: FakeTexture } | { buffer: FakeBuffer };
+  resource: FakeView | { buffer: FakeBuffer };
 };
 
 /** The values a part of a texture holds, `channels` a pixel. */
-const spanOf = (texture: FakeTexture, x: number, y: number) =>
-  (y * texture.width + x) * texture.channels;
+const spanOf = (texture: FakeTexture, x: number, y: number, layer = 0) =>
+  ((layer * texture.height + y) * texture.width + x) * texture.channels;
+
+/** The layers of a pile's texture array: few, so a pile of more goes down them. */
+const PILE_LAYERS = 4;
 
 /**
  * A GPU that runs each pass's arithmetic on the CPU (`pixelOf`, by the
@@ -355,15 +365,24 @@ const spanOf = (texture: FakeTexture, x: number, y: number) =>
 function fakeGpu() {
   const live = new Set<FakeTexture>();
   let passes = 0;
-  const texture = (width: number, height: number, format: string) => {
+  const texture = (
+    width: number,
+    height: number,
+    format: string,
+    layers = 1,
+  ) => {
     const channels = format === 'r32float' ? 1 : 4;
     const out: FakeTexture = {
       width,
       height,
+      layers,
       format,
       channels,
-      data: new Float32Array(width * height * channels),
-      createView: () => ({ texture: out }),
+      data: new Float32Array(width * height * channels * layers),
+      createView: (view) => ({
+        texture: out,
+        layer: view?.baseArrayLayer ?? 0,
+      }),
       destroy: () => live.delete(out),
     };
     live.add(out);
@@ -392,7 +411,7 @@ function fakeGpu() {
     const uniform = (at(0) as { buffer: FakeBuffer }).buffer.bytes;
     const ints = new Int32Array(uniform);
     const [width, height, from, to] = ints;
-    const target = (at(1) as { texture: FakeTexture }).texture;
+    const { texture: target, layer } = at(1) as FakeView;
     // Workgroups of their own: halving RGBA half as many rows; a box a
     // run of 16 a thread, down from where runs start.
     const [groupWidth, groupHeight] =
@@ -431,6 +450,15 @@ function fakeGpu() {
     }
     const values = Array.from(new Float32Array(uniform, 272, 8));
     const pixel = pixelOf(label);
+    // `pile_load`: layer k of the band's pile, as many bands down as k
+    // passes its layers.
+    const piled = (at(20) as FakeView | undefined)?.texture;
+    const pile = (k: number, x: number, y: number) => {
+      if (!piled) throw new Error(`${label} reads a pile it was not given.`);
+      const down = Math.floor(k / piled.layers) * (to - from);
+      const o = spanOf(piled, x, y - from + down, k % piled.layers);
+      return Array.from(piled.data.subarray(o, o + 4));
+    };
     // `note`: the least and most kept as integers in the floats' order.
     const noted = at(19)
       ? new Int32Array((at(19) as { buffer: FakeBuffer }).buffer.bytes)
@@ -446,16 +474,29 @@ function fakeGpu() {
     };
     for (let y = from; y < to; y++) {
       for (let x = 0; x < width; x++) {
-        const v = pixel(x, y, views, values, table, { width, height }, note);
-        const o = spanOf(target, x, y - from);
+        const v = pixel(
+          x,
+          y,
+          views,
+          values,
+          table,
+          { width, height },
+          note,
+          pile,
+        );
+        const o = spanOf(target, x, y - from, layer);
         for (let c = 0; c < target.channels; c++) target.data[o + c] = v[c];
       }
     }
   };
   const device = {
-    limits: { maxTextureDimension2D: 16384, maxBufferSize: 2 ** 31 },
+    limits: {
+      maxTextureDimension2D: 16384,
+      maxTextureArrayLayers: PILE_LAYERS,
+      maxBufferSize: 2 ** 31,
+    },
     createTexture: ({ size, format }: { size: number[]; format: string }) =>
-      texture(size[0], size[1], format),
+      texture(size[0], size[1], format, size[2]),
     createBuffer: ({ size }: { size: number }) => buffer(size),
     createShaderModule: ({ label }: { label: string }) => ({ label }),
     createComputePipeline: ({ label }: { label: string }) => ({
@@ -506,12 +547,12 @@ function fakeGpu() {
         ) {
           ops.push(() => {
             const [fx, fy] = from.origin ?? [0, 0];
-            const [tx, ty] = to.origin ?? [0, 0];
+            const [tx, ty, tl] = to.origin ?? [0, 0, 0];
             for (let r = 0; r < h; r++) {
               const o = spanOf(from.texture, fx, fy + r);
               to.texture.data.set(
                 from.texture.data.subarray(o, o + w * from.texture.channels),
-                spanOf(to.texture, tx, ty + r),
+                spanOf(to.texture, tx, ty + r, tl),
               );
             }
           });
@@ -629,7 +670,24 @@ const CASES: { mode: string; warps: (Warp | null)[]; picks: number[] }[] = [
   { mode: 'mean', warps: [null, MOVED], picks: [0, 1] },
   { mode: 'lighten', warps: [null, MOVED], picks: [0, 1] },
   { mode: 'darken', warps: [null, null, MOVED], picks: [0, 1, 2] },
+  // More shots than a pass binds: totals carried, stacks from a pile.
+  ...['median', 'mean', 'lighten', 'darken', 'hdr'].map((mode) =>
+    many(mode, 21),
+  ),
+  many('median', 18),
+  many('focus', 18),
 ];
+
+/** `count` shots of the three, every other one moved a little differently. */
+function many(mode: string, count: number) {
+  return {
+    mode,
+    warps: Array.from({ length: count }, (_, k): Warp | null =>
+      k % 2 ? [1, 0, 0, 1, (k % 5) - 2, ((k * 3) % 4) - 1.5] : null,
+    ),
+    picks: Array.from({ length: count }, (_, k) => (k * 2) % 3),
+  };
+}
 
 /** The CPU solvers' merge of the shots (`layers/stack/gpu.ts` before it ran on the GPU). */
 function cpuMerge(layers: Layer[], warps: (Warp | null)[], mode: string) {
@@ -760,12 +818,18 @@ describe('the GPU merge, pass by pass', () => {
 
   it('lets go of every texture it made, back to the pool', async () => {
     const all = shots();
-    for (const mode of ['hdr', 'focus', 'median']) {
+    // A pile's too, past the shots a pass binds.
+    for (const [mode, count] of [
+      ['hdr', 2],
+      ['focus', 2],
+      ['median', 2],
+      ['median', 21],
+    ] as const) {
       const gpu = fakeGpu();
       const before = pooledPictureBytes();
       const output = newPicture(gpu.device, W, H);
-      const shots = [all[0], all[1]].map((layer, k) => ({
-        image: gridOfPicture(pictureOf(gpu.device, layer)),
+      const shots = Array.from({ length: count }, (_, k) => ({
+        image: gridOfPicture(pictureOf(gpu.device, all[k % 2])),
         warp: k ? MOVED : null,
       }));
       const given = new Set<unknown>([
@@ -781,7 +845,7 @@ describe('the GPU merge, pass by pass', () => {
       const left = [...gpu.live].filter((t) => !given.has(t));
       expect(
         left.reduce((bytes, t) => bytes + t.data.byteLength, 0),
-        mode,
+        `${mode} ${count}`,
       ).toBe(pooledPictureBytes() - before);
     }
   });

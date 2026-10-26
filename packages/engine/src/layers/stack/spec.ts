@@ -13,7 +13,7 @@ export const stack = defineLayer({
       label: 'Other shots',
       hint: 'This photo is the reference the others line up to. Pick the other open shots of the same scene.',
       default: [],
-      max: 15,
+      max: Number.POSITIVE_INFINITY,
     }),
     mode: prop.select({
       label: 'Merge',

@@ -13,7 +13,7 @@ export const panorama = defineLayer({
       label: 'Other shots',
       hint: 'This photo is the reference the others line up to. Pick the other open shots of the same scene.',
       default: [],
-      max: 9,
+      max: Number.POSITIVE_INFINITY,
     }),
     layout: prop.select({
       label: 'Layout',

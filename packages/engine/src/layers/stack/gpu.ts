@@ -61,7 +61,7 @@ async function grayAt(
 export const gpuStack: GpuRenderer<typeof stack.props> = async (
   input,
   props,
-  { device, photo, status },
+  { device, photo, status, progress },
 ) => {
   const { width, height } = input;
   const others = props.photos
@@ -104,6 +104,26 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
   }
   // Waited on in the merge; a failure is told there, never unheard.
   for (const warp of warps) warp.catch(() => {});
+  // How far: each photo lined up (when they are), and each merged.
+  const total = (props.align ? others.length : 0) + others.length + 1;
+  let lined = 0;
+  let merging = 0;
+  const tell = () => progress?.(lined + merging, total);
+  if (props.align) {
+    for (const warp of warps) {
+      warp.then(
+        () => {
+          lined++;
+          tell();
+        },
+        () => {},
+      );
+    }
+  }
+  const merged = (done: number) => {
+    merging = done;
+    tell();
+  };
   const output = newPicture(device, width, height);
   try {
     if (spill) {
@@ -126,7 +146,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
             }
             shots.push({ image, warp: warps[shots.length - 1] });
           }
-          await mergeOn(rows, shots, mode, gridOfPicture(output));
+          await mergeOn(rows, shots, mode, gridOfPicture(output), merged);
         } finally {
           for (const { plane } of planes) plane?.close();
         }
@@ -144,7 +164,13 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
           warp: warps[shots.length - 1],
         });
       }
-      await mergeOn(rowsInMemory(device), shots, mode, gridOfPicture(output));
+      await mergeOn(
+        rowsInMemory(device),
+        shots,
+        mode,
+        gridOfPicture(output),
+        merged,
+      );
     } finally {
       for (const picture of sized) closePicture(device, picture);
     }

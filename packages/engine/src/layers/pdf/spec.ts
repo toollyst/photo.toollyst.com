@@ -22,7 +22,7 @@ export const pdf = defineLayer({
       label: 'More pages',
       hint: 'This photo is page 1. Pick open photos for the pages after it.',
       default: [],
-      max: 50,
+      max: Number.POSITIVE_INFINITY,
     }),
     size: prop.select({
       label: 'Page size',
