@@ -52,6 +52,8 @@ const { registerPlatform } = await import('../../src/shared/platform');
 /** Files in memory, like a disk, and what was downloaded. */
 const kept = new Map<string, Blob>();
 const fetched: string[] = [];
+/** A write that waits until it is let go, and tells when it has begun. */
+let held: { began: () => void; until: Promise<void> } | null = null;
 const store: FileStore = {
   available: async () => true,
   persist: async () => true,
@@ -59,7 +61,12 @@ const store: FileStore = {
     const blob = kept.get(path);
     return blob ? new File([blob], path) : null;
   },
-  write: async (path, data) => void kept.set(path, new Blob([data])),
+  write: async (path, data) => {
+    const holding = held;
+    holding?.began();
+    await holding?.until;
+    kept.set(path, new Blob([data]));
+  },
   remove: async (path) => {
     for (const key of [...kept.keys()]) {
       if (key === path || key.startsWith(`${path}/`)) kept.delete(key);
@@ -70,6 +77,7 @@ const store: FileStore = {
 };
 
 beforeEach(() => {
+  held = null;
   kept.clear();
   fetched.length = 0;
   registerPlatform({ files: store } as unknown as Platform);
@@ -128,6 +136,27 @@ describe('the models on this device', () => {
     expect((await modelStates())[0]).toMatchObject({ onDevice: [], bytes: 0 });
     await downloadModel('tests');
     expect(fetched).toHaveLength(2);
+  });
+
+  it('keeps nothing when removed while the download is being written', async () => {
+    let began!: () => void;
+    let release!: () => void;
+    const writing = new Promise<void>((resolve) => {
+      began = resolve;
+    });
+    held = {
+      began,
+      until: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    };
+    const downloading = downloadModel('tests').catch(() => undefined);
+    await writing;
+    const removing = removeModel('tests');
+    release();
+    await Promise.all([downloading, removing]);
+    expect([...kept.keys()]).toEqual([]);
+    expect((await modelStates())[0]).toMatchObject({ onDevice: [], bytes: 0 });
   });
 
   it('says there is no such item', async () => {
