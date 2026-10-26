@@ -26,13 +26,23 @@ const TILE = 512;
 /** What neighbouring tiles share, blended across. */
 const OVERLAP = 32;
 
+/**
+ * What a run of the model tells and asks as it goes: what it is doing,
+ * the tiles done of all of them, and whether it is still wanted. It is a
+ * long layer (the user, 2026-10-26): about 1.1M multiply-adds a pixel,
+ * seconds to minutes at full size, so it says how far it is and stops
+ * between tiles once it is replaced.
+ */
+export type DenoiseRun = Pick<RenderContext, 'status'> &
+  Partial<Pick<RenderContext, 'progress' | 'check'>>;
+
 /** The picture with its noise taken out; alpha as it was. */
 export async function denoisePixels(
   picture: Pixels,
-  status: RenderContext['status'],
+  run: DenoiseRun,
 ): Promise<Pixels> {
   const sink = pixelSink(picture.width, picture.height);
-  await denoiseInto(picture, sink, status);
+  await denoiseInto(picture, sink, run);
   return sink.pixels;
 }
 
@@ -44,8 +54,9 @@ export async function denoisePixels(
 export async function denoiseInto(
   picture: Pixels,
   sink: TileSink | LevelTileSink,
-  status: RenderContext['status'],
+  { status, progress, check }: DenoiseRun,
 ): Promise<void> {
+  check?.();
   const { ort, session } = await onnxSession(
     'denoise',
     status,
@@ -68,5 +79,6 @@ export async function denoiseInto(
       return outputs[output].data;
     },
     sink,
+    { progress, check },
   );
 }

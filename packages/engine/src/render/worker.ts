@@ -36,7 +36,14 @@ import type {
 import { run } from './run';
 import { openScratch, type Scratch } from './scratch';
 import { drop, openPhoto } from './sources';
-import { assets, message, type PhotoState, photos, STALE } from './state';
+import {
+  assets,
+  message,
+  type PhotoState,
+  photos,
+  replaceRuns,
+  STALE,
+} from './state';
 import { onDevice, pictureOf } from './surface';
 import { tracePicture } from './trace';
 
@@ -162,11 +169,14 @@ scope.onmessage = ({ data }) => {
       if (!photo) break;
       photo.revision = data.revision;
       photo.wake?.();
-      const { photoId, revision, steps, settle = 0 } = data;
+      // The run in progress lets go; what it computes that this one still
+      // wants carries on for it (`run.ts`).
+      replaceRuns(photo);
+      const { photoId, revision, steps, settle = 0, preview = true } = data;
       photo.queue = photo.queue
         .then(() =>
           onSteadyDevice(() =>
-            run(photoId, photo, revision, steps, settle, post),
+            run(photoId, photo, revision, steps, settle, post, preview),
           ),
         )
         .catch((error) => {

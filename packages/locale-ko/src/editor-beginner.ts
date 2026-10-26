@@ -89,6 +89,7 @@ export const editorBeginner: Messages = {
 
   // widgets/beginner-stage
   'Recalculating…': '다시 계산하는 중…',
+  '{done} of {total}': '{done}/{total}',
 
   // widgets/all-settings
 

@@ -142,6 +142,8 @@ describe('a board going on from the layer under the one changed', () => {
       ]),
       reports: new Map(),
       computing: new Map(),
+      previewing: new Map(),
+      replaced: new Set(),
       final: null,
       output: null,
       queue: Promise.resolve(),

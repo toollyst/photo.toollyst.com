@@ -106,6 +106,8 @@ export function openStand(
     steps: new Map(),
     reports: new Map(),
     computing: new Map(),
+    previewing: new Map(),
+    replaced: new Set(),
     final: null,
     output: null,
     queue: Promise.resolve(),

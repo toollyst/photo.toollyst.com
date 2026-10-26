@@ -70,8 +70,10 @@ export const shape = defineLayer({
       label: 'Star depth',
       hint: 'How far the star’s inner corners reach in, as a share of its size.',
       default: 50,
-      min: 10,
-      max: 90,
+      // Illustrator's Star takes its inner radius freely, from the outer
+      // one down to 0 (RT-180b; was 10–90%).
+      min: 0,
+      max: 100,
       unit: '%',
       slider: true,
       visible: (values) => values.shape === 'star',

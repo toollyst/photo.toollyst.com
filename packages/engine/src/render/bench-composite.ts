@@ -31,7 +31,7 @@ import {
   pictureOfFloats,
 } from './gpu/picture';
 import type { GpuContext } from './gpu/renderer';
-import { NO_SETTINGS } from './state';
+import { NO_SETTINGS, SILENT } from './state';
 
 /*
  * Worker only. The layers that put one picture with another (Apply Image,
@@ -397,7 +397,7 @@ export async function eightBit(
     input,
     step,
     NO_SETTINGS,
-    () => {},
+    SILENT,
     new Map([[OTHER_PHOTO, other]]),
     1,
     { clip: async () => null, asset: assetPixels },

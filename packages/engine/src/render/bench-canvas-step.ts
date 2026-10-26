@@ -12,7 +12,7 @@ import { fitSide } from './copy-sizes';
 import { cutToDrawn } from './drawn';
 import { type MaskSources, type MaskValues, maskOf } from './mask';
 import type { StepJob } from './protocol';
-import { message, type Settings } from './state';
+import { message, type Settings, type Telling } from './state';
 
 /*
  * Worker only, for the benches and the live G3 comparison alone: one step
@@ -27,7 +27,7 @@ export async function canvasComputeStep(
   input: ImageBitmap,
   step: StepJob,
   inherited: Settings,
-  status: RenderContext['status'],
+  tell: Telling,
   others: Map<string, ImageBitmap | null>,
   scale: number,
   sources: MaskSources,
@@ -37,7 +37,9 @@ export async function canvasComputeStep(
     ...inherited,
     photo: (id) => (others.has(id) ? (others.get(id) ?? null) : null),
     asset: assetPixels,
-    status,
+    status: tell.status,
+    progress: tell.progress,
+    check: tell.check,
     scale,
     under,
     layer: sources.clip,
@@ -62,7 +64,7 @@ export async function canvasComputeStep(
             ? await maskOf(
                 props as unknown as MaskValues,
                 current,
-                status,
+                tell.status,
                 // What a layer that draws something drew, alone; whose
                 // mask it is, so a live area's shapes sampled from it
                 // don't read it as another layer.

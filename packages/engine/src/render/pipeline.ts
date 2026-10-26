@@ -52,6 +52,7 @@ import {
   photos,
   type Settings,
   STALE,
+  type Telling,
   tick,
   type Work,
 } from './state';
@@ -154,12 +155,13 @@ export async function computeStep(
   input: Picture,
   step: StepJob,
   inherited: Settings,
-  status: Work['status'],
+  tell: Telling,
   others: Map<string, Picture | null>,
   scale: number,
   sources: StepSources,
   under: Picture | null = null,
 ): Promise<Computed> {
+  const { status } = tell;
   if (!step.enabled) {
     return { picture: input, settings: inherited, passthrough: true };
   }
@@ -168,6 +170,8 @@ export async function computeStep(
     device,
     scale,
     status,
+    progress: tell.progress,
+    check: tell.check,
     photo: (id) => (others.has(id) ? (others.get(id) ?? null) : null),
     under,
     asset: (id) => assetPicture(device, id),
@@ -245,6 +249,8 @@ export async function computeStep(
     };
   } catch (error) {
     if (current !== input) closePicture(device, current);
+    // Replaced, not failed: nothing to show.
+    if (error === STALE) throw error;
     return {
       picture: input,
       settings: inherited,
@@ -309,20 +315,59 @@ export function pixelsAt(
   }
   // Whoever started the computation, this work reports the step, once
   // its thumbnail is read back.
-  return job.then((node) => {
-    const done = photo.steps.get(step.id);
-    const report = work.report;
-    if (report && done?.chain === chain && work.live()) {
-      done.report.then(
-        (each) => {
-          if (work.live()) report(each);
-        },
-        // Its run waits on it and fails (`run.ts`).
-        () => {},
-      );
-    }
-    return node;
-  });
+  return job.then(
+    (node) => {
+      const done = photo.steps.get(step.id);
+      const report = work.report;
+      if (report && done?.chain === chain && work.live()) {
+        done.report.then(
+          (each) => {
+            if (work.live()) report(each);
+          },
+          // Its run waits on it and fails (`run.ts`).
+          () => {},
+        );
+      }
+      return node;
+    },
+    (error) => {
+      // Started by a run that was replaced: it ends without the step, or
+      // after keeping it. This work, still wanted, takes it from there.
+      if (error === STALE && work.live() && !photo.dropped) {
+        return pixelsAt(photo, index, work);
+      }
+      throw error;
+    },
+  );
+}
+
+/**
+ * `work` for computing the step at `index`, `chain`: what it tells goes
+ * out, and it goes on, only while the photo's steps still have it there.
+ * A newer run that changed something above it (a slider over a long
+ * layer) keeps it; one that changed it or what is under it, or removed
+ * it, stops it at its next piece (`RenderContext.check`), however far it
+ * got, rather than at its end.
+ */
+export function stepWork(
+  photo: PhotoState,
+  index: number,
+  chain: string,
+  work: Work,
+): Work {
+  const wanted = () => photo.chains[index] === chain && !photo.dropped;
+  return {
+    ...work,
+    status: (text) => {
+      if (wanted()) work.status(text);
+    },
+    progress: (done, total) => {
+      if (wanted()) work.progress?.(done, total);
+    },
+    check: () => {
+      if (!wanted()) throw STALE;
+    },
+  };
 }
 
 /** A step's result, kept: its input's surface when it passed it through, else a new one. */
@@ -392,7 +437,11 @@ export async function computeWith(
       picture,
       step,
       input.settings,
-      work.status,
+      {
+        status: work.status,
+        progress: work.progress ?? (() => {}),
+        check: work.check ?? (() => {}),
+      },
       others,
       scale,
       stepSources(picture, step, work, scale),
@@ -1052,7 +1101,7 @@ async function computeAt(
   // wait on this very step.
   const id = [...photos].find(([, each]) => each === photo)?.[0];
   const placed: Work = {
-    ...work,
+    ...stepWork(photo, index, chain, work),
     place: { jobs: photo.jobs, under },
     restoring: id ? new Set([...(work.restoring ?? []), id]) : work.restoring,
   };

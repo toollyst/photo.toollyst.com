@@ -203,16 +203,22 @@ describe('upscaling in tiles', () => {
     expect(alpha(127)).toBe(255);
   });
 
-  it('says how far along it is', async () => {
-    const said: number[] = [];
+  it('says how far along it is: the tiles laid of all of them', async () => {
+    const said: [number, number][] = [];
     await runTiles(
       noise(40, 40),
       { tile: 24, overlap: 8, scale: 2, factor: 2 },
       standIn(2),
       pixelSink(80, 80),
-      (done) => said.push(done),
+      { progress: (done, total) => said.push([done, total]) },
     );
-    expect(said).toEqual([0, 0.25, 0.5, 0.75, 1]);
+    expect(said).toEqual([
+      [0, 4],
+      [1, 4],
+      [2, 4],
+      [3, 4],
+      [4, 4],
+    ]);
   });
 });
 
@@ -271,6 +277,59 @@ describe('keeping the model busy', () => {
       alone,
     );
     expect(sink.pixels.data).toEqual(alone.pixels.data);
+  });
+
+  it('stops once it is no longer wanted, after the tile the model is drawing', async () => {
+    const { asked, model } = held();
+    const replaced = new Error('replaced');
+    let wanted = true;
+    const said: number[] = [];
+    const running = runTiles(
+      noise(400, 40),
+      { tile: 64, overlap: 12, scale: 1, factor: 1, fixed: true },
+      model,
+      levelSink(400, 40),
+      {
+        progress: (done) => said.push(done),
+        check: () => {
+          if (!wanted) throw replaced;
+        },
+      },
+    );
+    running.catch(() => {});
+    await settle();
+    asked[0].done();
+    await settle();
+    // The first is laid, the next two out: the second drawing, the third asked.
+    expect(said).toEqual([0, 1]);
+    expect(asked).toHaveLength(3);
+    // A newer run changed the layer: the tile being drawn is laid, and
+    // nothing more goes to the model.
+    wanted = false;
+    asked[1].done();
+    await expect(running).rejects.toBe(replaced);
+    expect(said).toEqual([0, 1, 2]);
+    asked[2].done();
+    await settle();
+    expect(asked).toHaveLength(3);
+  });
+
+  it('asks nothing of the model when it is not wanted from the start', async () => {
+    const { asked, model } = held();
+    await expect(
+      runTiles(
+        noise(150, 40),
+        { tile: 64, overlap: 12, scale: 1, factor: 1, fixed: true },
+        model,
+        levelSink(150, 40),
+        {
+          check: () => {
+            throw new Error('replaced');
+          },
+        },
+      ),
+    ).rejects.toThrow('replaced');
+    expect(asked).toHaveLength(0);
   });
 
   it('fails with the tile that failed, the one asked after it let go', async () => {

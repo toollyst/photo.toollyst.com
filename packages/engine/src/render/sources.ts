@@ -16,7 +16,7 @@ import { ditheredCanvasOf, thumbnailFileOf } from './gpu/readout';
 import { fitsOnGpu, pictureOfColors } from './opened';
 import { shownPixels } from './pipeline';
 import type { SourceInfo } from './protocol';
-import { type PhotoState, photos, tick } from './state';
+import { type PhotoState, photos, replaceRuns, tick } from './state';
 import { onDevice, pictureOf, type Surface, surfaceOf } from './surface';
 
 /*
@@ -139,9 +139,11 @@ export function openPhoto(
     steps: new Map(),
     reports: new Map(),
     computing: new Map(),
+    previewing: new Map(),
     final: null,
     output: null,
     queue: Promise.resolve(),
+    replaced: new Set(),
     used: tick(),
     dropped: false,
   };
@@ -200,6 +202,7 @@ export function drop(photo: PhotoState) {
   photo.previews.clear();
   photo.final = null;
   photo.wake?.();
+  replaceRuns(photo);
   retire([...surfaces]);
 }
 

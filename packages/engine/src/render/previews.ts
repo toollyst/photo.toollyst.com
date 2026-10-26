@@ -11,6 +11,7 @@ import {
   boardStart,
   computePhotoBoard,
   computeWith,
+  stepWork,
 } from './pipeline';
 import type { StepJob } from './protocol';
 import { sourceOf } from './sources';
@@ -144,8 +145,6 @@ export async function previewAt(
       break;
     }
   }
-  const under = (at: number) => previewBelow(photo, at, work);
-  const placed: Work = { ...work, place: { jobs: photo.jobs, under } };
   for (let i = start; i <= index; i++) {
     const run = pointRunAt(photo.jobs, i, index, node.surface);
     if (run) {
@@ -155,53 +154,39 @@ export async function previewAt(
     }
     const step = photo.jobs[i];
     const chain = photo.chains[i];
-    const first = step.board ? boardStart(photo.jobs, i) : i;
-    // A board's step starts again from what is below the board, going on
-    // from the board's own picture after the step before, when kept.
-    const input = first < i ? await previewBelow(photo, first, work) : node;
-    const from = step.board
-      ? boardSoFarAt(photo.jobs, photo.chains, photo.previews, first, i)
-      : undefined;
-    const computed = await reading([input.surface, from?.board.surface], () =>
-      step.board
-        ? computePhotoBoard(
-            input,
-            photo.jobs.slice(first, i + 1),
-            photo.jobs,
-            placed,
-            scale,
-            under,
-            { from, keep: boardGoesOn(photo.jobs, i) },
-          )
-        : computeWith(input, step, placed, scale),
-    );
-    const surface = computed.surface;
-    if (photo.chains[i] !== chain || photo.dropped) {
-      if (surface !== input.surface) closeSurface(surface);
-      retire([computed.board?.surface]);
-      throw STALE;
+    // One computation of a step's preview, whoever asks: a run replaced
+    // while a long step was being previewed leaves it to the next run.
+    let job = photo.previewing.get(chain);
+    if (!job) {
+      const started = previewStep(photo, i, node, scale, work);
+      const forget = () => {
+        if (photo.previewing.get(chain) === started) {
+          photo.previewing.delete(chain);
+        }
+      };
+      started.then(forget, forget);
+      photo.previewing.set(chain, started);
+      job = started;
     }
-    const previous = photo.previews.get(step.id);
-    if (previous?.surface) retire([previous.surface]);
-    retire([previous?.board?.surface]);
-    photo.previews.set(step.id, {
-      chain,
-      surface,
-      settings: computed.settings,
-      used: tick(),
-      ...(computed.board ? { board: computed.board } : {}),
-    });
-    scheduleSweep();
+    try {
+      node = await job;
+    } catch (error) {
+      // Started by a run that was replaced: this work, still wanted,
+      // takes it from there.
+      if (error === STALE && work.live() && !photo.dropped) {
+        return previewAt(photo, index, work);
+      }
+      throw error;
+    }
     if (!work.live()) throw STALE;
     if (photo.steps.get(step.id)?.chain !== chain) {
       work.preview?.({
         stepId: step.id,
         chain,
-        width: Math.max(1, Math.round(surface.width / scale)),
-        height: Math.max(1, Math.round(surface.height / scale)),
+        width: Math.max(1, Math.round(node.surface.width / scale)),
+        height: Math.max(1, Math.round(node.surface.height / scale)),
       });
     }
-    node = { surface, settings: computed.settings };
   }
   return node;
 }
@@ -257,4 +242,59 @@ async function fusedRun(
     }
   }
   return { surface, settings: input.settings };
+}
+
+/** The preview of step `i` computed on `below` (the preview under it) and kept. */
+async function previewStep(
+  photo: PhotoState,
+  i: number,
+  below: Node,
+  scale: number,
+  work: Work,
+): Promise<Node> {
+  const step = photo.jobs[i];
+  const chain = photo.chains[i];
+  const under = (at: number) => previewBelow(photo, at, work);
+  const placed: Work = {
+    ...stepWork(photo, i, chain, work),
+    place: { jobs: photo.jobs, under },
+  };
+  const first = step.board ? boardStart(photo.jobs, i) : i;
+  // A board's step starts again from what is below the board, going on
+  // from the board's own picture after the step before, when kept.
+  const input = first < i ? await previewBelow(photo, first, work) : below;
+  const from = step.board
+    ? boardSoFarAt(photo.jobs, photo.chains, photo.previews, first, i)
+    : undefined;
+  const computed = await reading([input.surface, from?.board.surface], () =>
+    step.board
+      ? computePhotoBoard(
+          input,
+          photo.jobs.slice(first, i + 1),
+          photo.jobs,
+          placed,
+          scale,
+          under,
+          { from, keep: boardGoesOn(photo.jobs, i) },
+        )
+      : computeWith(input, step, placed, scale),
+  );
+  const surface = computed.surface;
+  if (photo.chains[i] !== chain || photo.dropped) {
+    if (surface !== input.surface) closeSurface(surface);
+    retire([computed.board?.surface]);
+    throw STALE;
+  }
+  const previous = photo.previews.get(step.id);
+  if (previous?.surface) retire([previous.surface]);
+  retire([previous?.board?.surface]);
+  photo.previews.set(step.id, {
+    chain,
+    surface,
+    settings: computed.settings,
+    used: tick(),
+    ...(computed.board ? { board: computed.board } : {}),
+  });
+  scheduleSweep();
+  return { surface, settings: computed.settings };
 }

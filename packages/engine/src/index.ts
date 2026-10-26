@@ -1024,6 +1024,7 @@ export type {
   SeparatedInk,
   SourceInfo,
   StepJob,
+  StepProgress,
   StepReport,
   SvgPage,
   TileReport,

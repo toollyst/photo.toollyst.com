@@ -30,7 +30,7 @@ fn pixel(color: vec4f) -> vec4f {
 export const gpuDenoise: GpuRenderer<typeof denoise.props> = async (
   input,
   props,
-  { device, status },
+  { device, status, progress, check },
 ) => {
   const amount = props.strength / 100;
   if (amount <= 0) return input;
@@ -38,7 +38,7 @@ export const gpuDenoise: GpuRenderer<typeof denoise.props> = async (
   const picture = { width, height, data: await levelsOf(device, input) };
   const sink = new GpuTileSink(device, width, height);
   try {
-    await denoiseInto(picture, sink, status);
+    await denoiseInto(picture, sink, { status, progress, check });
     return runPixelPass(
       device,
       MIX,

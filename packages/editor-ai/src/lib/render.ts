@@ -10,10 +10,12 @@ import {
   exportedFile,
   exportPhotos,
   fileWithoutPlace,
+  followingProgress,
   galleryPhotos,
   measureDocument,
   printPhotos,
   proofStep,
+  type RenderTelling,
   renderDocument,
   renderSteps,
   slideshowPhotos,
@@ -23,6 +25,15 @@ import {
 import { sharesLocation } from '../model/agents';
 
 let runs = 0;
+
+/**
+ * What a render tells an agent while a long layer (denoise) works: its
+ * tiles done of all of them, as the call's progress.
+ */
+const tellingAgent =
+  (context: ToolContext): RenderTelling =>
+  ({ done, total }, message) =>
+    context.progress(done, total, message);
 
 async function base64Of(blob: Blob): Promise<string> {
   return base64OfBytes(new Uint8Array(await blob.arrayBuffer()));
@@ -54,13 +65,10 @@ const READABLE = ['image/webp', 'image/jpeg', 'image/png'] as const;
  * apart from the photo (so a proposal shows without touching it), then
  * scaled down and saved as WebP by the engine's own resize and encode.
  */
-export const renderForAgent: RenderDeps['render'] = async ({
-  photoId,
-  document,
-  longestSide,
-  region,
-  proof,
-}) => {
+export const renderForAgent: RenderDeps['render'] = async (
+  { photoId, document, longestSide, region, proof },
+  context,
+) => {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   runs += 1;
@@ -68,6 +76,7 @@ export const renderForAgent: RenderDeps['render'] = async ({
     `look:${runs}`,
     photo.source.blob,
     document,
+    { photoId, tell: tellingAgent(context) },
   );
   const small = await renderSteps(`look:${runs}:small`, full, [
     // As it prints, or what will not: a color table over the whole picture.
@@ -118,12 +127,10 @@ function measuredOf(part: {
  * white as the engine has them, with the size of the picture they stand
  * for.
  */
-export const pixelsForAgent: CheckDeps['pixels'] = async ({
-  photoId,
-  document,
-  longestSide,
-  parts = [],
-}) => {
+export const pixelsForAgent: CheckDeps['pixels'] = async (
+  { photoId, document, longestSide, parts = [] },
+  context,
+) => {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   runs += 1;
@@ -133,6 +140,7 @@ export const pixelsForAgent: CheckDeps['pixels'] = async ({
     photo.source.blob,
     document,
     [{ area: all, longestSide }, ...parts],
+    tellingAgent(context),
   );
   const [whole, ...rest] = read.map(measuredOf);
   return {
@@ -150,12 +158,14 @@ export const exportForAgent: RenderDeps['exportFile'] = async (
   format,
   bits,
 ) => {
-  const { blob, name, missing, smaller } = await exportedFile(
+  // A long layer still at work (denoise at full size) is waited on, its
+  // tiles told as the call's progress.
+  const { blob, name, missing, smaller } = await followingProgress(
     photoId,
-    saveFor,
-    format,
-    bits,
-    { place: sharesLocation(context) },
+    tellingAgent(context),
+    exportedFile(photoId, saveFor, format, bits, {
+      place: sharesLocation(context),
+    }),
   );
   return {
     name,

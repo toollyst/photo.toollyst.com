@@ -299,6 +299,11 @@ export type WorkerRequest =
        * size, so a slider drag previews every move and computes once.
        */
       settle?: number;
+      /**
+       * Whether a large photo is previewed first (the screen's runs); a
+       * run only for its file computes at full size alone.
+       */
+      preview?: boolean;
     }
   | {
       type: 'frame';
@@ -500,11 +505,24 @@ export type BenchResult = {
   passthrough: boolean;
 };
 
+/** How far a long layer is: pieces (a model's tiles) done of all of them. */
+export type StepProgress = { done: number; total: number };
+
 export type WorkerMessage =
   | { type: 'step'; photoId: string; revision: number; report: StepReport }
   | { type: 'output'; photoId: string; revision: number; report: OutputReport }
   | { type: 'failed'; photoId: string; revision: number; error: string }
-  | { type: 'status'; photoId: string; revision: number; message: string }
+  /**
+   * What a slow layer is doing (`message`), or how far a long one is
+   * (`progress`: pieces done of all of them).
+   */
+  | {
+      type: 'status';
+      photoId: string;
+      revision: number;
+      message?: string;
+      progress?: StepProgress;
+    }
   | {
       type: 'preview';
       photoId: string;

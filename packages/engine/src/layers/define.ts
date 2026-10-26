@@ -215,6 +215,18 @@ export type RenderContext = {
    */
   status: (message: string) => void;
   /**
+   * How far a long layer is, in pieces done of all of them (a model's
+   * tiles), shown with its status and told to agents waiting on it.
+   */
+  progress: (done: number, total: number) => void;
+  /**
+   * Throws when what this layer computes is no longer wanted: its values
+   * changed, it was removed, or the photo closed. A long layer calls it
+   * between pieces, so a replaced computation stops instead of running to
+   * its end; a layer that only changed above it keeps going.
+   */
+  check: () => void;
+  /**
    * Pixels of this image per pixel of the full-size one: 1, or less in a
    * quick preview computed on a smaller copy. Layers multiply sizes given in
    * pixels by it, so a preview looks like the full-size result, only smaller.

@@ -22,7 +22,7 @@ import { closePicture, floatsOf, pictureOfBitmap } from './gpu/picture';
 import { computeStep, pixelsAt } from './pipeline';
 import { exactSteps } from './scene-exact';
 import { sourceOf } from './sources';
-import { NO_SETTINGS, photos } from './state';
+import { NO_SETTINGS, photos, SILENT } from './state';
 import { pictureOf as surfacePicture } from './surface';
 
 /*
@@ -204,7 +204,7 @@ async function pipelineFloats(
       input,
       { id: 'bench', enabled: true, layers: [{ id: 'layer', kind, props }] },
       NO_SETTINGS,
-      () => {},
+      SILENT,
       new Map([[OTHER_PHOTO, other]]),
       scale,
       {

@@ -49,9 +49,11 @@ export {
 } from './lib/project-format';
 export {
   documentPixels,
+  followingProgress,
   type LayerRun,
   measureDocument,
   type RenderedFile,
+  type RenderTelling,
   renderDocument,
   renderDocumentFiles,
   renderSteps,

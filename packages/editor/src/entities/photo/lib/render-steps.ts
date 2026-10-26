@@ -8,12 +8,47 @@ import {
   type OutputReport,
   renderEngine,
   type StepJob,
+  type StepProgress,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
+import { outputIsOf } from '../model/made-from';
 import { usePhotoStore } from '../model/store';
 
 /** A layer to run, with only the values that differ from its defaults. */
 export type LayerRun = { toolId: string; values?: FormValues };
+
+/**
+ * What a render tells while it waits on a long layer (denoise): its tiles
+ * done of all of them, and what it is doing (English), for an agent's
+ * progress.
+ */
+export type RenderTelling = (
+  progress: StepProgress,
+  message: string | undefined,
+) => void;
+
+/**
+ * `work` (a wait on the photo's own run: `computePhoto`), telling `tell`
+ * how far the photo's long layer is meanwhile.
+ */
+export async function followingProgress<T>(
+  photoId: string,
+  tell: RenderTelling | undefined,
+  work: Promise<T>,
+): Promise<T> {
+  if (!tell) return work;
+  const stop = usePhotoStore.subscribe((state, before) => {
+    const progress = state.progress[photoId];
+    if (progress && progress !== before.progress[photoId]) {
+      tell(progress, state.status[photoId]);
+    }
+  });
+  try {
+    return await work;
+  } finally {
+    stop();
+  }
+}
 
 /** One render at a time, so the worker never holds many images' pixels at once. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -27,19 +62,41 @@ async function report<T = OutputReport | null>(
   key: string,
   source: Blob,
   jobs: StepJob[],
-  read?: (id: string) => Promise<T>,
-  from?: string,
+  {
+    read,
+    from,
+    tell,
+  }: {
+    /** What is read of the run while it is open; the output file when left out. */
+    read?: (id: string) => Promise<T>;
+    /** The open photo whose result `source` is (`renderSteps`). */
+    from?: string;
+    /** Hears a long layer's progress. */
+    tell?: RenderTelling;
+  } = {},
 ): Promise<T> {
+  // Its own id in the worker, apart from any photo the user opened.
   const id = `render:${key}`;
   let output: OutputReport | null = null;
+  let said: string | undefined;
   void renderEngine.open(id, source, undefined, from);
   try {
-    await renderEngine.run(id, jobs, {
-      onStep: () => {},
-      onOutput: (report) => {
-        output = report;
+    // Only the file: no preview first, which only a screen shows.
+    await renderEngine.run(
+      id,
+      jobs,
+      {
+        onStep: () => {},
+        onOutput: (report) => {
+          output = report;
+        },
+        onStatus: (message) => {
+          said = message;
+        },
+        onProgress: (progress) => tell?.(progress, said),
       },
-    });
+      { preview: false },
+    );
     if (read) return await read(id);
   } finally {
     // Only what was read is kept; the worker can let go of the pixels.
@@ -57,10 +114,10 @@ function queued<T>(
   source: Blob,
   jobs: () => StepJob[],
   take: (made: OutputReport | null) => T,
-  from?: string,
+  options: { from?: string; tell?: RenderTelling } = {},
 ): Promise<T> {
   const result = queue.then(async () =>
-    take(await report(key, source, jobs(), undefined, from)),
+    take(await report(key, source, jobs(), options)),
   );
   queue = result.catch(() => {});
   return result;
@@ -103,7 +160,7 @@ export const renderSteps = (
     source,
     () => jobsOfSteps(key, steps),
     (made) => fileOf(made, source),
-    from,
+    { from },
   );
 
 /** One file of a render cut in pieces: an artboard's is named. */
@@ -156,29 +213,93 @@ export const renderStepsFiles = (
     source,
     () => jobsOfSteps(key, steps),
     (made) => filesOf(made, source),
-    from,
+    { from },
   );
+
+/** Whether `document` is the open photo's own, as it is now (no proposal). */
+const isOwn = (
+  photoId: string,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+) => {
+  const photo = usePhotoStore.getState().photos[photoId];
+  return (
+    !!photo &&
+    photo.steps === document.steps &&
+    photo.groups === document.groups
+  );
+};
+
+/**
+ * The open photo's file as its run made it, when that is `document`'s:
+ * the photo's own document as it is now, and the output its run last
+ * made from exactly that (full size, as runs encode it). Null otherwise:
+ * a proposal, a photo changed meanwhile, a run that failed or was
+ * replaced, or one not done yet, whose output is an earlier document's.
+ */
+export function ownOutputFile(
+  photoId: string,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+): Blob | null {
+  if (!isOwn(photoId, document) || !outputIsOf(photoId, document)) return null;
+  const { photos, results, computing } = usePhotoStore.getState();
+  if (computing[photoId]) return null;
+  const made = results[photoId];
+  // `null` output: the steps change nothing, so the file is the source.
+  if (made?.output === undefined) return null;
+  return (
+    made.output?.blob ??
+    made.tiles?.[0]?.blob ??
+    photos[photoId]?.source.blob ??
+    null
+  );
+}
+
+/**
+ * The open photo's own file once its run is done (`computePhoto`): what
+ * the photo's steps already computed, cached, with a long layer still at
+ * work waited on as it goes. Null when it is not `document`'s
+ * (`ownOutputFile`): the document is then rendered apart.
+ */
+async function ownFile(
+  photoId: string,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+  tell: RenderTelling | undefined,
+): Promise<Blob | null> {
+  if (!isOwn(photoId, document)) return null;
+  await followingProgress(
+    photoId,
+    tell,
+    usePhotoStore.getState().computePhoto(photoId),
+  );
+  return ownOutputFile(photoId, document);
+}
 
 /**
  * Runs a whole document (steps with their groups, hidden ones bypassed) on
  * an image, apart from the open photo it belongs to, and returns the saved
  * file: what a proposal would give before anyone accepts it. The photos it
  * shows are brought up to date first: their latest edits, not the picture
- * the worker last had of them.
+ * the worker last had of them. With `photoId`, the photo's own document
+ * is not run again: the photo's file is, once its run is done (a long
+ * layer is not computed twice). `tell` hears a long layer's progress.
  */
 export async function renderDocument(
   key: string,
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
+  { photoId, tell }: { photoId?: string; tell?: RenderTelling } = {},
 ): Promise<Blob> {
   for (const id of stepRefs(document.steps)) {
     await usePhotoStore.getState().computePhoto(id);
   }
+  const own = photoId ? await ownFile(photoId, document, tell) : null;
+  if (own) return own;
   return queued(
     key,
     source,
     () => jobsOf(document),
     (made) => fileOf(made, source),
+    { tell },
   );
 }
 
@@ -193,14 +314,16 @@ export async function measureDocument(
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
   parts: MeasurePart[],
+  tell?: RenderTelling,
 ): Promise<MeasuredPixels> {
   for (const id of stepRefs(document.steps)) {
     await usePhotoStore.getState().computePhoto(id);
   }
   const result = queue.then(() =>
-    report(key, source, jobsOf(document), (id) =>
-      renderEngine.measure(id, parts),
-    ),
+    report(key, source, jobsOf(document), {
+      read: (id) => renderEngine.measure(id, parts),
+      tell,
+    }),
   );
   queue = result.catch(() => {});
   return result;
