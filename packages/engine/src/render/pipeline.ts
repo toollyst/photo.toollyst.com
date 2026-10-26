@@ -20,13 +20,16 @@ import {
   unspill,
 } from './cache';
 import { canvasOfLevels } from './canvas';
+import { previewScaleOf, scaledSize } from './copy-sizes';
 import { assetPicture } from './gpu/asset-pictures';
 import { blendPictures, knockedOutPicture, mixedPictures } from './gpu/blend';
 import { blendIfPicture } from './gpu/blend-if';
 import { drawnBoxOf } from './gpu/bounds';
+import { scaledPicture } from './gpu/copies';
 import { decontaminatedPicture } from './gpu/decontaminate';
 import { gpuDevice } from './gpu/device';
 import { emptyPicture } from './gpu/empty';
+import { type FusedLayer, fusedPicture } from './gpu/fused';
 import { type GpuMaskSources, gpuMaskOf, keepInsidePicture } from './gpu/mask';
 import {
   closePicture,
@@ -39,6 +42,7 @@ import type { GpuContext, GpuRenderer } from './gpu/renderer';
 import { partOfPicture, placedPicture } from './gpu/resample';
 import { styledPicture } from './gpu/style';
 import type { MaskValues } from './mask';
+import { pointsOf } from './point-steps';
 import type { StepJob, StepReport } from './protocol';
 import { photoChain, sourceOf } from './sources';
 import {
@@ -1087,6 +1091,19 @@ async function computeAt(
   chain: string,
   work: Work,
 ): Promise<Node> {
+  const first = pointRunStart(photo, index);
+  if (first < index) return fusedAt(photo, first, index, work);
+  return computeAlone(photo, index, step, chain, work);
+}
+
+/** Step `index` computed on its own, on the step before's pixels. */
+async function computeAlone(
+  photo: PhotoState,
+  index: number,
+  step: StepJob,
+  chain: string,
+  work: Work,
+): Promise<Node> {
   // A board's step is its board so far, over what is below the board:
   // gone on from the board's own picture after the step before, when kept.
   const start = step.board ? boardStart(photo.jobs, index) : index;
@@ -1161,5 +1178,159 @@ async function computeAt(
     scheduleSweep();
     if (!work.live()) throw STALE;
     return { surface, settings: computed.settings };
+  });
+}
+
+/* ---------- adjustments in a row, as one pass ---------- */
+
+/** A size to ask whether a step is a point pass by: what it is doesn't depend on it. */
+const ANY_SIZE = { width: 1, height: 1 };
+
+/** Whether step `index`'s pixels of the photo's last run are in memory. */
+function keptAt(photo: PhotoState, index: number): boolean {
+  const entry = photo.steps.get(photo.jobs[index].id);
+  return (
+    entry?.chain === photo.chains[index] &&
+    !!entry.surface &&
+    !isGone(entry.surface)
+  );
+}
+
+/**
+ * Where the run of point steps (`point-steps.ts`) that ends at `index`
+ * starts, going down to the first step whose pixels are kept: `index`
+ * itself when the step isn't one or the one under it is kept.
+ */
+function pointRunStart(photo: PhotoState, index: number): number {
+  if (!pointsOf(photo.jobs[index], ANY_SIZE)) return index;
+  let first = index;
+  while (first > 0 && !keptAt(photo, first - 1)) {
+    if (!pointsOf(photo.jobs[first - 1], ANY_SIZE)) break;
+    first--;
+  }
+  return first;
+}
+
+/**
+ * Steps `first` to `index`, adjustments in a row, computed at full size as
+ * one pass (`fusedPicture`), as the preview runs them: a step's own pass
+ * and the blend that lays it on (at its opacity) together, the picture
+ * read and written once rather than twice a step, and no picture made in
+ * between. The same picture as the steps one by one, but for the floats'
+ * rounding of the code joined (`fused.ts`: 1.2e-5 after ten).
+ *
+ * Only `index` keeps its pixels; the steps before it keep their reports,
+ * and their pixels are computed again from below when asked for (as when
+ * they are let go). Each step's thumbnail is its own: the last one's from
+ * the full-size result; those before it from the run's input made the
+ * preview's size, its steps run on that, as the preview shows them (a
+ * large photo's; a smaller one's at its size), not each from a full-size
+ * picture read whole again.
+ */
+async function fusedAt(
+  photo: PhotoState,
+  first: number,
+  index: number,
+  work: Work,
+): Promise<Node> {
+  const input = await pixelsAt(photo, first - 1, work);
+  const jobs = photo.jobs.slice(first, index + 1);
+  const chains = photo.chains.slice(first, index + 1);
+  const belongs = () =>
+    !photo.dropped &&
+    chains.every((chain, k) => photo.chains[first + k] === chain);
+  return reading([input.surface], async () => {
+    const device = await gpuDevice();
+    onDevice(input.surface, device);
+    const picture = pictureOf(input.surface);
+    const steps = jobs.map((job) => pointsOf(job, picture));
+    if (steps.some((points) => !points) || !belongs()) {
+      // As it stands now: one by one, or stale.
+      if (!belongs()) throw STALE;
+      const last = photo.jobs[index];
+      return computeAlone(photo, index, last, photo.chains[index], work);
+    }
+    const passes = steps as FusedLayer[][];
+    const all = passes.flat();
+    const out = all.length ? fusedPicture(device, picture, all) : picture;
+    const surface = out === picture ? input.surface : surfaceOf(device, out);
+    const { width, height } = surface;
+    // The run's input at the preview's size, for the thumbnails before
+    // the last, made once when one is wanted.
+    let small: Picture | null = null;
+    const smallOf = () => {
+      if (small) return small;
+      const scale = previewScaleOf(picture);
+      small =
+        scale < 1
+          ? scaledPicture(device, picture, scaledSize(picture, scale))
+          : picture;
+      return small;
+    };
+    jobs.forEach((job, k) => {
+      const chain = chains[k];
+      const last = k === jobs.length - 1;
+      const previous = photo.steps.get(job.id);
+      const same = previous?.chain === chain ? previous : null;
+      let report = same?.report;
+      if (!report) {
+        let thumb: Promise<Blob>;
+        if (last) {
+          thumb = thumbnailFileOf(device, out);
+        } else {
+          const base = smallOf();
+          const upTo = jobs
+            .slice(0, k + 1)
+            .flatMap((each) => pointsOf(each, base) ?? []);
+          const made = upTo.length ? fusedPicture(device, base, upTo) : base;
+          // Its thumbnail's picture is made now; the rest is read back later.
+          thumb = thumbnailFileOf(device, made);
+          if (made !== base) closePicture(device, made);
+        }
+        report = thumb.then((blob) => ({
+          stepId: job.id,
+          chain,
+          width,
+          height,
+          thumb: blob,
+          passthrough: passes[k].length === 0,
+        }));
+        report.then(
+          (each) => remember(photo, each),
+          // Its run waits on it and fails (`run.ts`).
+          () => {},
+        );
+      }
+      // The steps before the last aren't asked for (`pixelsAt` reports
+      // the last): their reports go out from here.
+      const tell = work.report;
+      if (!last && tell) {
+        report.then(
+          (each) => {
+            if (work.live()) tell(each);
+          },
+          () => {},
+        );
+      }
+      if (previous?.surface && previous.surface !== surface) {
+        retire([previous.surface]);
+      }
+      retire([previous?.board?.surface]);
+      // Pixels on the scratch still of this chain stay for reading back.
+      const spill = same?.spill;
+      if (!spill) forgetSpill(previous?.spill);
+      photo.steps.set(job.id, {
+        chain,
+        surface: last ? surface : null,
+        settings: input.settings,
+        report,
+        used: tick(),
+        ...(spill ? { spill } : {}),
+      });
+    });
+    if (small && small !== picture) closePicture(device, small);
+    scheduleSweep();
+    if (!work.live()) throw STALE;
+    return { surface, settings: input.settings };
   });
 }

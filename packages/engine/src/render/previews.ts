@@ -1,5 +1,4 @@
 import type { Size } from '../core/types';
-import { fusedLayerOf } from '../layers/gpu-points';
 import { reading, retire, scheduleSweep } from './cache';
 import { previewScaleOf, scaledSize } from './copy-sizes';
 import { scaledPicture } from './gpu/copies';
@@ -13,6 +12,7 @@ import {
   computeWith,
   stepWork,
 } from './pipeline';
+import { pointsOf } from './point-steps';
 import type { StepJob } from './protocol';
 import { sourceOf } from './sources';
 import {
@@ -71,27 +71,6 @@ function previewBelow(
   return index > 0
     ? previewAt(photo, index - 1, work)
     : proxyOf(photo).then((surface) => ({ surface, settings: NO_SETTINGS }));
-}
-
-/**
- * A step's layers as point passes (`fusedLayerOf`), its changes in turn;
- * null when any layer isn't one. A step that is off changes nothing.
- */
-function pointsOf(step: StepJob, size: Size): FusedLayer[] | null {
-  if (step.board) return null;
-  if (!step.enabled) return [];
-  const layers: FusedLayer[] = [];
-  try {
-    for (const layer of step.layers) {
-      const fused = fusedLayerOf(layer.kind, layer.props, size);
-      if (!fused) return null;
-      if (fused !== 'same') layers.push(fused);
-    }
-  } catch {
-    // Its own run says why.
-    return null;
-  }
-  return layers;
 }
 
 /**
