@@ -4,7 +4,8 @@
  * machine's memory that the cached pixels, the GPU's kept pictures and its
  * kept tables all count in. Past it, the least recently used pixels go to
  * the disk's scratch (`cache.ts`). The share is a setting (70 % unless
- * the person changes it).
+ * the person changes it). What other workers hold counts in it too: the
+ * model worker's loaded models (`holdElsewhere`).
  */
 
 /** The share of the machine's memory the engine keeps, unless set. */
@@ -46,7 +47,62 @@ export function holdWorking(change: number) {
   if (change > 0) onWorking?.();
 }
 
-/** Told when such work holds more, to check the budget (`cache.ts`). */
+/** Told when such work, or another worker, holds more, to check the budget (`cache.ts`). */
 export function whenWorking(listener: () => void) {
   onWorking = listener;
+}
+
+/**
+ * What other workers hold, by who (the model worker's loaded models, RT-186):
+ * it counts in the budget too, and when the budget is short, what they hold
+ * idle goes before any pixels (`cache.ts`'s trim), asked of them by
+ * `makeRoom`. They say what they hold over their port.
+ */
+type Elsewhere = {
+  bytes: number;
+  /** What letting go of what they hold idle would give back. */
+  idle: number;
+  makeRoom: (bytes: number) => void;
+};
+const elsewhere = new Map<string, Elsewhere>();
+
+/** What `who` holds now, and how to ask it for room; holding more checks the budget. */
+export function holdElsewhere(
+  who: string,
+  held: { bytes: number; idle: number },
+  makeRoom: (bytes: number) => void,
+) {
+  const before = elsewhere.get(who)?.bytes ?? 0;
+  elsewhere.set(who, { bytes: held.bytes, idle: held.idle, makeRoom });
+  if (held.bytes > before) onWorking?.();
+}
+
+/** `who` stopped: what it held is gone. */
+export function forgetElsewhere(who: string) {
+  elsewhere.delete(who);
+}
+
+/** Bytes other workers hold. */
+export function heldElsewhere(): number {
+  let total = 0;
+  for (const { bytes } of elsewhere.values()) total += bytes;
+  return total;
+}
+
+/**
+ * Asks other workers to let go of up to `bytes` of what they hold idle,
+ * and gives what they will, counted as gone now (what they say next puts
+ * it right).
+ */
+export function letGoElsewhere(bytes: number): number {
+  let counted = 0;
+  for (const holder of [...elsewhere.values()]) {
+    const ask = Math.min(holder.idle, bytes - counted);
+    if (ask <= 0) continue;
+    holder.idle -= ask;
+    holder.bytes -= ask;
+    counted += ask;
+    holder.makeRoom(ask);
+  }
+  return counted;
 }

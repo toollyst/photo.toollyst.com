@@ -1,11 +1,13 @@
 import type { ModelAbilities } from '../models/catalog';
-import type { ModelWorkerMessage } from './protocol';
+import type { ModelFiles, ModelWorkerMessage } from './protocol';
 
 /*
  * Model worker only. Models' files, asked of the main thread, which
  * downloads them once, checks them and keeps them on the device (the
- * editor's model store). Each item's files are asked for once while the
- * worker lives.
+ * editor's model store). They are not kept here too (RT-186): a model
+ * reads them as it opens and lets them go; one let go to make room opens
+ * again from the device's files. Only which model each item runs with is
+ * remembered while the worker lives.
  */
 
 type Answer = { model: string; files: Uint8Array[] };
@@ -16,7 +18,10 @@ const waiting = new Map<
   number,
   { resolve: (answer: Answer) => void; reject: (error: Error) => void }
 >();
-const loaded = new Map<string, Promise<Answer>>();
+/** Files being asked for, by item and which: one question for those who ask meanwhile. */
+const asking = new Map<string, Promise<Answer>>();
+/** Which model each item runs with, once asked. */
+const models = new Map<string, string>();
 
 /** Set by the worker: how messages reach the main thread. */
 export function connectModels(send: (message: ModelWorkerMessage) => void) {
@@ -63,9 +68,17 @@ export function workerAbilities(): Promise<ModelAbilities> {
   return abilities;
 }
 
-/** The model an item runs with on this device, and its files, in catalog order. */
-export function modelFiles(item: string): Promise<Answer> {
-  let pending = loaded.get(item);
+/**
+ * The model an item runs with on this device, and its files in catalog
+ * order: every one, or the `files`th graph and its weights (the others
+ * empty).
+ */
+export function modelFiles(
+  item: string,
+  files: ModelFiles = 'all',
+): Promise<Answer> {
+  const key = `${item}:${files}`;
+  let pending = asking.get(key);
   if (!pending) {
     pending = workerAbilities().then(
       (can) =>
@@ -76,17 +89,35 @@ export function modelFiles(item: string): Promise<Answer> {
           }
           const id = nextId++;
           waiting.set(id, { resolve, reject });
-          post({ type: 'model', id, item, can });
+          post({ type: 'model', id, item, can, files });
         }),
     );
-    loaded.set(item, pending);
-    // A failed download shouldn't stick: the next run asks again.
-    pending.catch(() => loaded.delete(item));
+    asking.set(key, pending);
+    pending
+      .then(({ model }) => {
+        // Unless the model was removed or updated meanwhile.
+        if (asking.get(key) === pending) models.set(item, model);
+      })
+      .catch(() => undefined);
+    // Not kept: those who asked hold the bytes while they need them.
+    void pending
+      .finally(() => {
+        if (asking.get(key) === pending) asking.delete(key);
+      })
+      .catch(() => undefined);
   }
   return pending;
 }
 
-/** Forgets an item's files, e.g. after the person removed or updated its model. */
+/** Which model an item runs with on this device, by id: asked without its files the first time. */
+export async function modelOf(item: string): Promise<string> {
+  return models.get(item) ?? (await modelFiles(item, 'none')).model;
+}
+
+/** Forgets which model an item runs with, e.g. after the person removed or updated it. */
 export function forgetModel(item: string) {
-  loaded.delete(item);
+  models.delete(item);
+  for (const key of [...asking.keys()]) {
+    if (key.startsWith(`${item}:`)) asking.delete(key);
+  }
 }

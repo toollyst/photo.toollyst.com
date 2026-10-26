@@ -1,10 +1,12 @@
 import type {
+  ModelPortNote,
   ModelPortRequest,
   OpenedModel,
   TensorData,
 } from '../model-worker/protocol';
 import type { PeopleFound } from '../selection/people';
 import { GivenPorts } from './given-ports';
+import { forgetElsewhere, holdElsewhere } from './memory-budget';
 import type { WorkerMessage } from './protocol';
 
 /*
@@ -13,6 +15,9 @@ import type { WorkerMessage } from './protocol';
  * for seconds, and this worker keeps answering meanwhile (other photos,
  * frames, a newer run). A layer sees a runtime and a session as ONNX
  * Runtime gives them; each `run` crosses to the model worker and back.
+ * What the model worker's loaded models hold comes over the same port and
+ * counts in this worker's memory budget, which asks it for room back
+ * (`make-room`) when short (RT-186).
  */
 
 /** What a run gives: the graphs here give numbers. */
@@ -48,7 +53,16 @@ const models = new GivenPorts<ModelPortRequest>(
   },
   'The model stopped. Try again.',
   'Models are not available here.',
+  (note) => {
+    const { type, bytes, idle } = note as ModelPortNote;
+    if (type === 'held') holdElsewhere('models', { bytes, idle }, makeRoom);
+  },
 );
+
+/** Asks the model worker to let go of idle models until about `bytes` come back. */
+function makeRoom(bytes: number) {
+  ask((id) => ({ id, type: 'make-room', bytes })).catch(() => undefined);
+}
 /** What each item's graph takes, by `<item>#<file>`. */
 const sessions = new Map<string, Promise<Loaded>>();
 
@@ -66,6 +80,8 @@ export function modelPort(given: MessagePort) {
 export function modelsLost() {
   sessions.clear();
   models.lost();
+  // What it held went with it.
+  forgetElsewhere('models');
 }
 
 async function ask<T>(

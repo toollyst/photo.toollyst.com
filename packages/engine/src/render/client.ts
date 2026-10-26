@@ -5,10 +5,11 @@ import { readLocalFontsWith } from '../layers/text/fonts';
 import type {
   FaceRuntime,
   FoundFace,
+  ModelFiles,
   ModelWorkerMessage,
   ModelWorkerRequest,
 } from '../model-worker/protocol';
-import type { ModelAbilities } from '../models/catalog';
+import { type ModelAbilities, modelById } from '../models/catalog';
 import type { PeopleFound } from '../selection/people';
 import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
@@ -131,16 +132,36 @@ function postModels(
   request: ModelWorkerRequest,
   transfer: Transferable[] = [],
 ) {
+  const started = models() !== null;
   modelPool.start()[0].postMessage(request, transfer);
+  // Started for the window's own question: the render worker gets its port
+  // now, as what the models hold counts in its memory budget.
+  if (!started && worker) connectModelPort();
 }
 
-/** Answers the model worker's `model` message from the model source. */
-async function answerModel(id: number, item: string, can: ModelAbilities) {
+/**
+ * Answers the model worker's `model` message from the model source: the
+ * files it asked for (`ModelFiles`), the others empty.
+ */
+async function answerModel(
+  id: number,
+  item: string,
+  can: ModelAbilities,
+  wanted: ModelFiles,
+) {
   try {
     if (!modelSource) throw new Error('Models are not available here.');
     const { model, files } = await modelSource(item, can);
+    const weights =
+      typeof wanted === 'number'
+        ? modelById(model)?.files[wanted]?.externalData?.file
+        : undefined;
+    const sent = (k: number) =>
+      wanted === 'all' || k === wanted || k === weights;
     // Copies, so what the source keeps stays usable here.
-    const buffers = files.map((bytes) => bytes.slice().buffer);
+    const buffers = files.map((bytes, k) =>
+      sent(k) ? bytes.slice().buffer : new ArrayBuffer(0),
+    );
     models()?.postMessage(
       { type: 'model', id, model, files: buffers },
       buffers,
@@ -172,7 +193,7 @@ async function answerFont(id: number, name: string) {
 
 function receiveModels(data: ModelWorkerMessage) {
   if (data.type === 'model') {
-    void answerModel(data.id, data.item, data.can);
+    void answerModel(data.id, data.item, data.can, data.files);
     return;
   }
   const request = modelPending.get(data.id);

@@ -25,18 +25,27 @@ export class GivenPorts<Request> {
   /**
    * `askForPorts` asks the main thread for them (false when there is no
    * one to ask: `unavailable` says so); `stopped` is what a question says
-   * when they stop.
+   * when they stop. `hear` gets what the workers tell unasked (no `id`).
    */
   constructor(
     private readonly askForPorts: () => boolean,
     private readonly stopped: string,
     private readonly unavailable: string,
+    private readonly hear?: (data: unknown) => void,
   ) {}
 
-  /** The main thread's answer: the ports, one a worker. */
+  /**
+   * The main thread's answer: the ports, one a worker. Given unasked (the
+   * main thread started the workers for its own questions), they are kept
+   * for the first question.
+   */
   given(ports: MessagePort[]) {
     for (const port of ports) {
       port.onmessage = ({ data }: MessageEvent<PortReply>) => {
+        if (typeof data?.id !== 'number') {
+          this.hear?.(data);
+          return;
+        }
         const asked = this.waiting.get(data.id);
         if (!asked) return;
         this.waiting.delete(data.id);
@@ -44,7 +53,8 @@ export class GivenPorts<Request> {
         else asked.resolve(data.value);
       };
     }
-    this.give?.resolve(ports);
+    if (this.give) this.give.resolve(ports);
+    else this.ports ??= Promise.resolve(ports);
     this.give = null;
   }
 

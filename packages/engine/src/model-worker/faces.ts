@@ -1,7 +1,8 @@
 import { facePoints } from '../layers/face/points';
-import { modelById } from '../models/catalog';
+import { type ModelRunner, modelById } from '../models/catalog';
 import { distinctFaces, faceTiles, fromTile, wholeInTile } from './face-tiles';
 import { modelFiles } from './files';
+import { loadedModels, mediapipeFootprint } from './held';
 import type { FaceRuntime } from './protocol';
 
 /*
@@ -40,6 +41,7 @@ type Landmarker = {
   detect(image: ImageBitmap | OffscreenCanvas): {
     faceLandmarks: Landmark[][];
   };
+  close?(): void;
 };
 /** What the vision tasks this worker uses take and give. */
 export type Vision = {
@@ -81,6 +83,7 @@ export type Vision = {
 
 export type PoseLandmarker = {
   detect(image: ImageBitmap | OffscreenCanvas): { landmarks: Landmark[][] };
+  close?(): void;
 };
 
 /** A mask MediaPipe gives: its size and numbers (0–1). */
@@ -96,23 +99,37 @@ export type Segmenter = {
     confidenceMasks?: SegmenterMask[];
     close(): void;
   };
+  close?(): void;
 };
 
-let landmarker: Promise<Landmarker> | null = null;
-
-async function load(runtime: FaceRuntime): Promise<Landmarker> {
-  const [{ vision, fileset }, { model, files }] = await Promise.all([
-    visionTasks(runtime),
-    modelFiles('faces'),
-  ]);
-  if (modelById(model)?.runner !== 'mediapipe-face-landmarker') {
-    throw new Error(`${model} is not run here.`);
-  }
-  return vision.FaceLandmarker.createFromOptions(fileset, {
-    baseOptions: { modelAssetBuffer: files[0], delegate: 'CPU' },
-    runningMode: 'IMAGE',
-    numFaces: EVERY_FACE,
-  });
+/**
+ * Runs `work` with the item's MediaPipe task, made by `make` from its model
+ * unless it is loaded: kept while it is used, counted in the memory budget,
+ * let go after a while unused (`held.ts`).
+ */
+export function withTask<T extends { close?(): void }, R>(
+  item: string,
+  runner: ModelRunner,
+  runtime: FaceRuntime,
+  make: (vision: Vision, fileset: unknown, model: Uint8Array) => Promise<T>,
+  work: (task: T) => Promise<R> | R,
+): Promise<R> {
+  return loadedModels.use(
+    `${item}#0`,
+    async (expect) => {
+      const [{ vision, fileset }, { model, files }] = await Promise.all([
+        visionTasks(runtime),
+        modelFiles(item),
+      ]);
+      if (modelById(model)?.runner !== runner) {
+        throw new Error(`${model} is not run here.`);
+      }
+      expect(mediapipeFootprint(files[0].byteLength));
+      const task = await make(vision, fileset, files[0]);
+      return { value: task, release: () => task.close?.() };
+    },
+    work,
+  );
 }
 
 /** MediaPipe Tasks Vision, loaded once from `runtime` (the app's CDN config). */
@@ -146,14 +163,21 @@ export async function faceLandmarks(
   image: ImageBitmap | OffscreenCanvas,
   runtime: FaceRuntime,
 ): Promise<Landmark[][]> {
-  landmarker ??= load(runtime).catch((error: unknown) => {
-    // Let the next try load it again, e.g. once the connection is back.
-    landmarker = null;
-    throw error;
-  });
-  const model = await landmarker;
-  const { faceLandmarks } = model.detect(image);
-  return faceLandmarks.length ? faceLandmarks : smallFaces(model, image);
+  return withTask(
+    'faces',
+    'mediapipe-face-landmarker',
+    runtime,
+    (vision, fileset, model) =>
+      vision.FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetBuffer: model, delegate: 'CPU' },
+        runningMode: 'IMAGE',
+        numFaces: EVERY_FACE,
+      }),
+    (model) => {
+      const { faceLandmarks } = model.detect(image);
+      return faceLandmarks.length ? faceLandmarks : smallFaces(model, image);
+    },
+  );
 }
 
 /**
@@ -200,9 +224,4 @@ function smallFaces(
     square.width = 0;
   }
   return distinctFaces(found);
-}
-
-/** Lets the face model go: it was removed or updated. */
-export function forgetFaces() {
-  landmarker = null;
 }
