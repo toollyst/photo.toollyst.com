@@ -305,17 +305,21 @@ export function createDocumentWriter({
     allow(path: string) {
       known.add(resolve(path));
     },
-    async save(
+    /**
+     * Starts writing a document there, its parts sent after (a project can
+     * be larger than one buffer holds, RT-188): the write and its path, or
+     * null when the person cancels.
+     */
+    async start(
       fileName: string,
-      data: Uint8Array,
       path: string | null,
-    ): Promise<string | null> {
+    ): Promise<{ whole: WholeWrite; path: string } | null> {
       const target =
         path && known.has(resolve(path)) ? resolve(path) : await pick(fileName);
       if (!target) return null;
-      await writeWhole(target, data);
+      const whole = await startReplacing(target);
       known.add(resolve(target));
-      return resolve(target);
+      return { whole, path: resolve(target) };
     },
   };
 }

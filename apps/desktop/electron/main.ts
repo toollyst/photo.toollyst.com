@@ -197,12 +197,18 @@ function handleBridge() {
   });
   handle(
     CHANNELS.saveDocument,
-    (_, fileName: string, data: Uint8Array, path: string | null) =>
-      documents.save(
+    async (event, fileName: string, path: string | null) => {
+      const started = await documents.start(
         String(fileName),
-        data,
         typeof path === 'string' ? path : null,
-      ),
+      );
+      return (
+        started && {
+          id: addPartWrite(event.sender, started.whole),
+          path: started.path,
+        }
+      );
+    },
   );
   handle(
     CHANNELS.photos.remember,

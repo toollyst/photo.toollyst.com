@@ -17,6 +17,7 @@ import {
   createDocumentWriter,
   createMachineInfo,
   createPhotoKeeper,
+  type WholeWrite,
 } from '../main';
 import {
   createDesktopFileStore,
@@ -25,6 +26,26 @@ import {
   type DesktopBridge,
   type OpenedFile,
 } from '../src';
+
+/** The bridge's document saves over `writer`, the IPC left out. */
+function partsOver(writer: ReturnType<typeof createDocumentWriter>) {
+  const writes = new Map<number, WholeWrite>();
+  return {
+    async saveDocument(fileName: string, path: string | null) {
+      const started = await writer.start(fileName, path);
+      if (!started) return null;
+      const id = writes.size + 1;
+      writes.set(id, started.whole);
+      return { id, path: started.path };
+    },
+    parts: {
+      write: async (id: number, part: Uint8Array) =>
+        writes.get(id)?.write(part),
+      finish: async (id: number) => writes.get(id)?.finish(),
+      abort: async (id: number) => writes.get(id)?.abort(),
+    },
+  };
+}
 
 // The window's file store over the main process's disk files, with the IPC
 // in between left out: the same contract as the browser's and memory's.
@@ -90,8 +111,10 @@ documentFilesContract('desktop', () => {
     pick: async (fileName) => join(folder, fileName),
   });
   let deliver: ((files: OpenedFile[]) => void) | null = null;
+  const { saveDocument, parts } = partsOver(writer);
   const bridge = {
-    saveDocument: writer.save,
+    saveDocument,
+    parts,
     onOpenFiles(next: (files: OpenedFile[]) => void) {
       deliver = next;
       return () => {};
@@ -134,9 +157,7 @@ it('asks before writing a document anywhere it was not saved or opened', async (
     },
   });
   const elsewhere = join(folder, 'elsewhere.toollyst');
-  expect(await writer.save('x.toollyst', new Uint8Array([1]), elsewhere)).toBe(
-    null,
-  );
+  expect(await writer.start('x.toollyst', elsewhere)).toBe(null);
   expect(asked).toEqual(['x.toollyst']);
   await expect(readFile(elsewhere)).rejects.toThrow();
 });
