@@ -48,8 +48,10 @@ export type PhotoView = {
    */
   openedSmaller?: string;
   /**
-   * The picture its layers draw on, in pixels: the file after its crops and
-   * resizes. A box's shape (round corners, an arrow's head) depends on it.
+   * The picture its layers draw on, in pixels of the photo at full size:
+   * the file after its crops, resizes and turns in `document`, as it says
+   * (not a preview, nor the picture last drawn). A box's shape (round
+   * corners, an arrow's head) and every pixel an edit writes depend on it.
    */
   frame: { width: number; height: number };
   /**
@@ -81,6 +83,13 @@ export type PhotoAccess = {
     photos: PhotoView[];
     activeId: string | null;
   };
+  /**
+   * Resolves once the photo's `frame` is its canvas at full size: at once,
+   * unless a step only drawing sizes (Trim, Center subject, Panorama, a
+   * joined collage) is being drawn. A tool on a photo waits on it before
+   * it reads the photo (`settlingFrames`). Left out, nothing waits.
+   */
+  frameSettled?(photoId: string): Promise<void>;
 };
 
 /** Reading the photos and handing the window an edit of one. */

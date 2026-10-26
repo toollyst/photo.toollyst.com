@@ -40,6 +40,7 @@ import {
   findLensProfiles,
   findPeopleInPhotos,
   forgetWord,
+  frameSettled,
   importPhotos,
   installedFonts,
   isAudioFile,
@@ -214,6 +215,7 @@ const documentDeps: DocumentDeps = {
         const photo = photos[id];
         const seen = proposedDocument(id);
         if (!photo || !seen) return [];
+        const document = direct ? photoDocument(photo) : seen.document;
         return [
           {
             id,
@@ -221,8 +223,9 @@ const documentDeps: DocumentDeps = {
             width: photo.source.width,
             height: photo.source.height,
             ...smallerOf(id),
-            frame: layerFrame(photo),
-            document: direct ? photoDocument(photo) : seen.document,
+            // The canvas of the document it reads, at full size.
+            frame: layerFrame(photo, document),
+            document,
             proposed: !direct && seen.proposed,
             ...failedSteps(id),
           },
@@ -230,6 +233,8 @@ const documentDeps: DocumentDeps = {
       }),
     };
   },
+  // A tool waits for a canvas only drawing sizes (a Trim) to be drawn.
+  frameSettled,
   apply(context, photoId, edit) {
     if (context.caller.scopes.includes('write')) {
       const run = runOf(context);
@@ -584,7 +589,14 @@ const documentDeps: DocumentDeps = {
   // edit that uses what they make is applied as any other.
   // The call's signal stops what can be stopped (a trace): the agent
   // canceled it (`notifications/cancelled`); a hang-up is not a cancel.
-  ports: (context, photoId) => photoPorts(photoId, { signal: context.signal }),
+  ports: (context, photoId) =>
+    photoPorts(photoId, {
+      signal: context.signal,
+      // Its canvas is the one of the document the caller sees.
+      ...(context.caller.scopes.includes('write')
+        ? {}
+        : { document: proposedDocument(photoId)?.document }),
+    }),
   // Auto Sync is the window's setting: the person is told when it changes.
   autoSync: () => autoSync(),
   setAutoSync(context, sync) {
