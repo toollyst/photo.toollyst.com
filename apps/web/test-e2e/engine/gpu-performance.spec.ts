@@ -29,6 +29,12 @@ import {
  *   PERF_SIZES=24mp,12mp,preview      the layers' and the chain's sizes
  *   PERF_KINDS=exposure,blur          the layers (all by default)
  *
+ * After each size's layers come the heavy settings (`HEAVY_SETTINGS`:
+ * extrude's small blocks, sharpen removing a lens or motion blur, a
+ * straighten with Fill, a stack of 16 …), a row each, named for what they
+ * set, on the GPU engine only; with PERF_KINDS, only those of the kinds
+ * named.
+ *
  * A long-running layer (`LONG_RUNNING`: denoise, the user's 2026-10-26
  * exception to G5's 1 s) is told as such: its gate is the preview within
  * the layer budget, and full size reporting its tiles and completing
@@ -50,6 +56,7 @@ type Plan = {
   gallery: string[];
   chain: string[];
   screenSide: number;
+  heavy: { name: string; kind: string; given: Record<string, unknown> }[];
 };
 
 const RUNS = Number(process.env.PERF_RUNS ?? 3);
@@ -214,6 +221,33 @@ test('each layer on both engines (G5)', async ({ page }) => {
         `${kind.padEnd(24)}${ms(row.canvas?.timing)}${ms(row.gpu?.timing)}${ratio(row.canvas?.timing, row.gpu?.timing)}  ${flags}`,
       );
       // Each kind as it is done: a run cut short keeps what it measured.
+      await keep(page, 'layers', out);
+    }
+    for (const { name, kind, given } of plan.heavy) {
+      if (KINDS.length && !KINDS.includes(kind)) continue;
+      const row: Partial<Record<Engine, Row>> = {};
+      // The GPU engine's time is what G5 holds; the 8-bit one's at these
+      // settings (a stack of 16 takes minutes) is left out.
+      const engines: Engine[] = plan.gpu.includes(kind) ? ['gpu'] : ['canvas'];
+      for (const engine of engines) {
+        const result = await measure<{ timing: Timing; passthrough: boolean }>(
+          page,
+          'performance-layer',
+          { kind, engine, runs: RUNS, given, ...SIZES[size] },
+        );
+        row[engine] = result;
+        if (isError(result)) errors[`${name} ${size} ${engine}`] = result.error;
+      }
+      out[`heavy: ${name}`] = { ...out[`heavy: ${name}`], [size]: row };
+      const flags = [row.canvas, row.gpu]
+        .map(
+          (each) => each?.error ?? (each?.passthrough ? 'nothing to do' : ''),
+        )
+        .filter(Boolean)
+        .join('; ');
+      console.log(
+        `${`  ${name}`.padEnd(24)}${ms(row.canvas?.timing)}${ms(row.gpu?.timing)}${ratio(row.canvas?.timing, row.gpu?.timing)}  ${flags}`,
+      );
       await keep(page, 'layers', out);
     }
   }

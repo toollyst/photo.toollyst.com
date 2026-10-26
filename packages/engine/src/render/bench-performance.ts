@@ -5,7 +5,7 @@ import { benchProps, canvasStep, gpuContext, gpuLayer, settled } from './bench';
 import { canvasCopyOf } from './bench-canvas-step';
 import { DRAWING_CASES } from './bench-drawing';
 import { type GpuMemory, meterDevice } from './bench-memory';
-import { otherPhotoOf, pictureOf } from './bench-pictures';
+import { OTHER_PHOTO, otherPhotoOf, pictureOf } from './bench-pictures';
 import { type Timing, timeRuns } from './bench-timing';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
@@ -130,6 +130,74 @@ function slid(kind: string, props: Props, run: number): Props {
   throw new Error(`"${kind}" has no slider the bench moved.`);
 }
 
+/**
+ * Settings that cost more than the bench's (G5 holds every setting to 1 s
+ * at 24 MP, not only the defaults): a row each in the layers' table, over
+ * the bench's settings. The other photo stands for every photo a stack
+ * reads.
+ */
+export const HEAVY_SETTINGS: { name: string; kind: string; given: Props }[] = [
+  { name: 'extrude', kind: 'stylize', given: { method: 'extrude' } },
+  {
+    name: 'extrude 8 px',
+    kind: 'stylize',
+    given: { method: 'extrude', blockSize: 8 },
+  },
+  {
+    name: 'extrude 2 px',
+    kind: 'stylize',
+    given: { method: 'extrude', blockSize: 2 },
+  },
+  {
+    name: 'oil paint 30 px',
+    kind: 'stylize',
+    given: { method: 'oil', brush: 30 },
+  },
+  // At 4 px a lens or motion blur is undone at full size, the most work;
+  // past it on a smaller copy.
+  {
+    name: 'sharpen lens 4 px',
+    kind: 'sharpen',
+    given: { remove: 'lens', radius: 4 },
+  },
+  { name: 'sharpen lens', kind: 'sharpen', given: { remove: 'lens' } },
+  {
+    name: 'sharpen motion 4 px',
+    kind: 'sharpen',
+    given: { remove: 'motion', radius: 4, angle: 30 },
+  },
+  {
+    name: 'transform angle + fill',
+    kind: 'transform',
+    given: { edges: 'fill' },
+  },
+  {
+    name: 'stack × 16',
+    kind: 'stack',
+    given: { photos: Array.from({ length: 15 }, () => OTHER_PHOTO) },
+  },
+  { name: 'hdr-toning radius 50%', kind: 'hdr-toning', given: { radius: 50 } },
+  {
+    name: 'inpaint large hole',
+    kind: 'inpaint',
+    given: {
+      mask: 'ellipse',
+      maskArea: { x: 0.3, y: 0.25, width: 0.4, height: 0.5 },
+      maskFeather: 0,
+    },
+  },
+  {
+    name: 'gallery cutout 30',
+    kind: 'gallery',
+    given: { effect: 'cutout', size: 30 },
+  },
+  {
+    name: 'gallery paint daubs 30',
+    kind: 'gallery',
+    given: { effect: 'paint-daubs', size: 30 },
+  },
+];
+
 /** The kinds the bench times: every layer, which have a GPU renderer, and the Filter Gallery's effects. */
 function plan() {
   const kinds = Object.keys(layerSpecs);
@@ -143,6 +211,7 @@ function plan() {
         ? effect.options.map((option) => String(option.value))
         : [],
     chain: chainOf().map(({ kind }) => kind),
+    heavy: HEAVY_SETTINGS,
     screenSide: SCREEN_SIDE,
   };
 }
