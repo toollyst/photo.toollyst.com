@@ -424,6 +424,9 @@ const SPACE_SIG: Record<ColorModel, string> = {
   lab: 'Lab ',
 };
 
+/** The header's creation date (UTC year, month, day, hour, minute, second). */
+const PROFILE_DATE = [2026, 1, 1, 0, 0, 0];
+
 /** A spec as a version 2.4 ICC profile. */
 export function writeIcc(spec: ProfileSpec): Uint8Array {
   const elements: [string, (w: Writer) => void][] = [
@@ -465,16 +468,9 @@ export function writeIcc(spec: ProfileSpec): Uint8Array {
   w.sig(spec.deviceClass);
   w.sig(SPACE_SIG[spec.model]);
   w.sig(spec.pcs === 'Lab' ? 'Lab ' : 'XYZ ');
-  const now = new Date();
-  for (const v of [
-    now.getUTCFullYear(),
-    now.getUTCMonth() + 1,
-    now.getUTCDate(),
-    now.getUTCHours(),
-    now.getUTCMinutes(),
-    now.getUTCSeconds(),
-  ])
-    w.u16(v);
+  // A fixed date, not the clock: the same spec is the same bytes in every
+  // file (and the same file exported twice is the same file).
+  for (const v of PROFILE_DATE) w.u16(v);
   w.sig('acsp');
   for (let i = 0; i < 6; i++) w.u32(0);
   w.u32(0);

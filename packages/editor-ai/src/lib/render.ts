@@ -1,3 +1,4 @@
+import type { ToolContext } from '@photo/director-mcp';
 import type { CheckDeps, RenderDeps } from '@photo/director-tools';
 import {
   bookPhotos,
@@ -8,6 +9,7 @@ import {
   downloadSlideshow,
   exportedFile,
   exportPhotos,
+  fileWithoutPlace,
   galleryPhotos,
   measureDocument,
   printPhotos,
@@ -34,6 +36,15 @@ export function base64OfBytes(bytes: Uint8Array): string {
     text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
   }
   return btoa(text);
+}
+
+/**
+ * A file as the caller may have it (RT-172): an agent the person keeps
+ * from where photos were taken gets it with that blanked, in every file
+ * of a ZIP too; the person's own file, saved with `save`, is left as made.
+ */
+async function handedTo(context: ToolContext, blob: Blob): Promise<Blob> {
+  return sharesLocation(context) ? blob : fileWithoutPlace(blob);
 }
 
 const READABLE = ['image/webp', 'image/jpeg', 'image/png'] as const;
@@ -158,7 +169,7 @@ export const exportForAgent: RenderDeps['exportFile'] = async (
 
 /** Photos printed to a file, as Print makes it, for an agent; saved for the person too with `save`. */
 export const printPhotosForAgent: RenderDeps['printPhotos'] = async (
-  _context,
+  context,
   photoIds,
   settings,
   save,
@@ -167,11 +178,12 @@ export const printPhotosForAgent: RenderDeps['printPhotos'] = async (
     ? await downloadPrint(photoIds, settings)
     : await printPhotos(photoIds, settings);
   if (!made) throw new Error('The photos could not be printed.');
+  const blob = await handedTo(context, made.blob);
   return {
     name: made.name,
-    mimeType: made.blob.type || 'application/octet-stream',
-    data: await base64Of(made.blob),
-    bytes: made.blob.size,
+    mimeType: blob.type || 'application/octet-stream',
+    data: await base64Of(blob),
+    bytes: blob.size,
     pages: made.pages,
     ...(made.smaller ? { smaller: made.smaller.note } : {}),
   };
@@ -179,7 +191,7 @@ export const printPhotosForAgent: RenderDeps['printPhotos'] = async (
 
 /** Photos laid out as a book, as Book makes it, for an agent; saved for the person too with `save`. */
 export const bookPhotosForAgent: RenderDeps['bookPhotos'] = async (
-  _context,
+  context,
   photoIds,
   settings,
   save,
@@ -188,11 +200,12 @@ export const bookPhotosForAgent: RenderDeps['bookPhotos'] = async (
     ? await downloadBook(photoIds, settings)
     : await bookPhotos(photoIds, settings);
   if (!made) throw new Error('The book could not be made.');
+  const blob = await handedTo(context, made.blob);
   return {
     name: made.name,
-    mimeType: made.blob.type || 'application/octet-stream',
-    data: await base64Of(made.blob),
-    bytes: made.blob.size,
+    mimeType: blob.type || 'application/octet-stream',
+    data: await base64Of(blob),
+    bytes: blob.size,
     pages: made.pages,
     ...(made.smaller ? { smaller: made.smaller.note } : {}),
   };
@@ -200,7 +213,7 @@ export const bookPhotosForAgent: RenderDeps['bookPhotos'] = async (
 
 /** Photos made into a web gallery, as Web makes it, for an agent; saved for the person too with `save`. */
 export const galleryPhotosForAgent: RenderDeps['galleryPhotos'] = async (
-  _context,
+  context,
   photoIds,
   settings,
   save,
@@ -209,11 +222,12 @@ export const galleryPhotosForAgent: RenderDeps['galleryPhotos'] = async (
     ? await downloadGallery(photoIds, settings)
     : await galleryPhotos(photoIds, settings);
   if (!made) throw new Error('The web gallery could not be made.');
+  const blob = await handedTo(context, made.blob);
   return {
     name: made.name,
     mimeType: 'application/zip',
-    data: await base64Of(made.blob),
-    bytes: made.blob.size,
+    data: await base64Of(blob),
+    bytes: blob.size,
     photos: made.photos,
     files: made.files,
   };
@@ -221,7 +235,7 @@ export const galleryPhotosForAgent: RenderDeps['galleryPhotos'] = async (
 
 /** Photos made into a slideshow, as Slideshow makes it, for an agent; saved for the person too with `save`. */
 export const slideshowPhotosForAgent: RenderDeps['slideshowPhotos'] = async (
-  _context,
+  context,
   photoIds,
   settings,
   save,
@@ -237,11 +251,12 @@ export const slideshowPhotosForAgent: RenderDeps['slideshowPhotos'] = async (
     ? await downloadSlideshow(photoIds, settings, sound)
     : await slideshowPhotos(photoIds, settings, sound);
   if (!made) throw new Error('The slideshow could not be made.');
+  const blob = await handedTo(context, made.blob);
   return {
     name: made.name,
-    mimeType: made.blob.type || 'application/octet-stream',
-    data: await base64Of(made.blob),
-    bytes: made.blob.size,
+    mimeType: blob.type || 'application/octet-stream',
+    data: await base64Of(blob),
+    bytes: blob.size,
     slides: made.slides,
     seconds: made.seconds,
     ...(made.smaller ? { smaller: made.smaller.note } : {}),
@@ -250,7 +265,7 @@ export const slideshowPhotosForAgent: RenderDeps['slideshowPhotos'] = async (
 
 /** Photos exported with settings, as Export makes them, for an agent; saved for the person too with `save`. */
 export const exportPhotosForAgent: RenderDeps['exportPhotos'] = async (
-  _context,
+  context,
   photoIds,
   settings,
   save,
@@ -259,11 +274,12 @@ export const exportPhotosForAgent: RenderDeps['exportPhotos'] = async (
     ? await downloadPhotos(photoIds, settings)
     : await exportPhotos(photoIds, settings);
   if (!made) throw new Error('The photos could not be exported.');
+  const blob = await handedTo(context, made.blob);
   return {
     name: made.name,
-    mimeType: made.blob.type || 'application/zip',
-    data: await base64Of(made.blob),
-    bytes: made.blob.size,
+    mimeType: blob.type || 'application/zip',
+    data: await base64Of(blob),
+    bytes: blob.size,
     files: made.files,
   };
 };

@@ -9,6 +9,8 @@ import {
   test,
   ui,
 } from './fixtures';
+import { expectCountFits, holdModelDownloads } from './held-download';
+import { checker } from './walk';
 
 /*
  * Settings: one dialog, its sections on the left and the picked one beside
@@ -239,6 +241,42 @@ test('On this device lists the models; one can go, a failed download says so', a
   await expect(
     subject.getByRole('button', { name: 'Download the Subject model' }),
   ).toHaveText('Try again');
+});
+
+test('a download’s count fits its column at the narrowest window, and holds its width', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  const held = await holdModelDownloads(page);
+  await page.goto('/');
+  const dialog = await openSettings(page, 'On this device');
+  const models = dialog.getByRole('list', { name: 'Models' });
+  await expect(models).toHaveAttribute('aria-busy', 'false');
+  const row = models.getByRole('listitem').filter({ hasText: /^Remove/ });
+  await row.getByRole('button', { name: 'Download the Remove model' }).click();
+  await held.send(500_000);
+  await expect(row).toContainText('488 KB of 198.4 MB');
+  const { problems, check } = checker(page);
+  await check('downloading');
+  await expectNoHorizontalOverflow(page);
+  const cancel = row.getByRole('button', {
+    name: 'Stop downloading the Remove model',
+  });
+  await expectCountFits(
+    row,
+    row.getByRole('progressbar', { name: 'Downloading the Remove model' }),
+    cancel,
+    () => held.send(10 * 1024 * 1024),
+    /10\.5 MB of 198\.4 MB/,
+  );
+  await check('downloading, further');
+  await expectNoHorizontalOverflow(page);
+  expect(problems).toEqual([]);
+
+  await cancel.click();
+  await expect(
+    row.getByRole('button', { name: 'Download the Remove model' }),
+  ).toBeVisible();
 });
 
 test('Your work keeps Recent, asking before it forgets', async ({ page }) => {

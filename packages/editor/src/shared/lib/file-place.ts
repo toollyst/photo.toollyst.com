@@ -1,11 +1,18 @@
+import { crc32Of, createZip, readZip } from './zip';
+
 /*
  * A file with where it was taken blanked out, for an AI the person keeps
  * that from (Settings › AI; RT-172): the GPS of every EXIF block (JPEG
- * APP1, PNG eXIf, WebP EXIF, TIFF and raw files built on it, HEIC's Exif
- * item), the GPS and place names of XMP, the place names of IPTC, and a
- * video's ISO 6709 location. Written over where they are, the same length,
- * so the rest of the file stays as it was and still opens. Only ever on a
- * copy handed to that AI: the person's file is never written.
+ * APP1, PNG eXIf, WebP EXIF, TIFF and raw files built on it, HEIC's and
+ * AVIF's Exif item, a PSD's EXIF resource), the GPS and place names of
+ * XMP, the place names of IPTC (JPEG's APP13, a PSD's resource), a video's
+ * ISO 6709 location, and each of these in every file of a ZIP. Written
+ * over where they are, the same length, so the rest of the file stays as
+ * it was and still opens (a PNG chunk written over gets its CRC again; a
+ * ZIP is made again of its files). What can't be written over where it is
+ * is left out: a PNG's raw profiles (hex, often deflated) and deflated XMP,
+ * chunks a reader skips. Only ever on a copy handed to that AI: the
+ * person's file is never written.
  */
 
 const latin1 = new TextDecoder('latin1');
@@ -99,40 +106,170 @@ function blankXmp(bytes: Uint8Array, text: string) {
   }
 }
 
-/** IPTC datasets that name a place: city, sublocation, province, country code and name. */
-const IPTC_PLACE = new Set([90, 92, 95, 100, 101]);
+/**
+ * IPTC datasets that name a place: content location code and name, city,
+ * sublocation, province, country code and name.
+ */
+const IPTC_PLACE = new Set([26, 27, 90, 92, 95, 100, 101]);
 
-/** Blanks IPTC's place records in the Photoshop block at `start`. */
+/** Blanks the place records of the IPTC block from `start` to `end`. */
+function blankIptcRecords(bytes: Uint8Array, start: number, end: number) {
+  for (let at = start; at + 5 <= end; ) {
+    if (bytes[at] !== 0x1c) {
+      at++;
+      continue;
+    }
+    const length = (bytes[at + 3] << 8) | bytes[at + 4];
+    if (length & 0x8000) break;
+    if (bytes[at + 1] === 2 && IPTC_PLACE.has(bytes[at + 2])) {
+      bytes.fill(0x20, at + 5, Math.min(end, at + 5 + length));
+    }
+    at += 5 + length;
+  }
+}
+
+/**
+ * The Photoshop image resource at `at` ("8BIM", its id, a padded Pascal
+ * name, its size): its id, where its data is and where the next one
+ * starts; null when there is none within `end`.
+ */
+function resourceAt(bytes: Uint8Array, at: number, end: number) {
+  if (at + 12 > end || latin1.decode(bytes.subarray(at, at + 4)) !== '8BIM') {
+    return null;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset);
+  const name = bytes[at + 6];
+  const sizeAt = at + 6 + 1 + name + ((1 + name) % 2);
+  if (sizeAt + 4 > end) return null;
+  const size = view.getUint32(sizeAt);
+  const data = sizeAt + 4;
+  return {
+    id: view.getUint16(at + 4),
+    data,
+    end: Math.min(end, data + size),
+    next: data + size + (size % 2),
+  };
+}
+
+/** Blanks IPTC's place records in the Photoshop block at `start` (JPEG's APP13). */
 function blankIptc(bytes: Uint8Array, start: number, end: number) {
   for (const at of findAll(bytes.subarray(start, end), ascii('8BIM'))) {
-    const resource = start + at;
-    if (bytes[resource + 4] !== 0x04 || bytes[resource + 5] !== 0x04) continue;
-    const name = bytes[resource + 6];
-    const sizeAt = resource + 6 + 1 + name + ((1 + name) % 2);
-    if (sizeAt + 4 > end) return;
-    const view = new DataView(bytes.buffer, bytes.byteOffset);
-    const size = view.getUint32(sizeAt);
-    const data = sizeAt + 4;
-    for (let at = data; at + 5 <= Math.min(end, data + size); ) {
-      if (bytes[at] !== 0x1c) {
-        at++;
-        continue;
-      }
-      const length = (bytes[at + 3] << 8) | bytes[at + 4];
-      if (length & 0x8000) break;
-      if (bytes[at + 1] === 2 && IPTC_PLACE.has(bytes[at + 2])) {
-        bytes.fill(0x20, at + 5, Math.min(end, at + 5 + length));
-      }
-      at += 5 + length;
+    const resource = resourceAt(bytes, start + at, end);
+    if (resource?.id === 0x0404) {
+      blankIptcRecords(bytes, resource.data, resource.end);
     }
   }
+}
+
+/**
+ * A PSD's own image resources: IPTC (1028) and EXIF (1058, 1059), whose
+ * TIFF blocks start right at their data. Its XMP (1060) is a packet.
+ */
+function blankPsd(bytes: Uint8Array) {
+  if (bytes.length < 34 || latin1.decode(bytes.subarray(0, 4)) !== '8BPS') {
+    return;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset);
+  const lengthAt = 30 + view.getUint32(26);
+  if (lengthAt + 4 > bytes.length) return;
+  const start = lengthAt + 4;
+  const end = Math.min(bytes.length, start + view.getUint32(lengthAt));
+  for (
+    let resource = resourceAt(bytes, start, end);
+    resource;
+    resource = resourceAt(bytes, resource.next, end)
+  ) {
+    if (resource.id === 0x0404) {
+      blankIptcRecords(bytes, resource.data, resource.end);
+    }
+    if (resource.id === 0x0422 || resource.id === 0x0423) {
+      blankGps(bytes, resource.data);
+    }
+  }
+}
+
+/** PNG chunks that may hold a place: EXIF and text (XMP). */
+const PNG_CHUNKS = ['eXIf', 'iTXt', 'tEXt', 'zTXt'].map(ascii);
+
+/**
+ * Every PNG chunk written over (a PNG's, or one in a file inside another)
+ * gets the CRC of what it now holds: a reader may refuse a chunk whose CRC
+ * is wrong. Only chunks whose CRC was right are taken as chunks.
+ */
+function resealPngChunks(bytes: Uint8Array, given: Uint8Array) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset);
+  for (const type of PNG_CHUNKS) {
+    for (const at of findAll(given, type)) {
+      if (at < 4) continue;
+      const end = at + 4 + view.getUint32(at - 4);
+      if (end + 4 > bytes.length) continue;
+      const was = given.subarray(at, end);
+      if (crc32Of(was) !== view.getUint32(end)) continue;
+      const now = bytes.subarray(at, end);
+      if (now.some((byte, i) => byte !== was[i])) {
+        view.setUint32(end, crc32Of(now));
+      }
+    }
+  }
+}
+
+const PNG_SIGNATURE = [0x89, ...ascii('PNG\r\n\x1a\n')];
+
+/**
+ * Whether a PNG text chunk holds what can't be blanked where it is: a raw
+ * profile (ImageMagick's "Raw profile type exif", "… xmp", "… iptc":
+ * hex, and deflated in zTXt or iTXt) or deflated XMP. Told by its keyword,
+ * which is never compressed, so nothing deflated is ever read or trusted.
+ */
+function heldUnreadable(type: string, data: Uint8Array) {
+  if (type !== 'tEXt' && type !== 'zTXt' && type !== 'iTXt') return false;
+  const end = data.indexOf(0);
+  if (end < 0) return false;
+  const keyword = latin1.decode(data.subarray(0, end));
+  if (/^raw profile type /i.test(keyword)) return true;
+  if (keyword !== 'XML:com.adobe.xmp') return false;
+  return type === 'zTXt' || (type === 'iTXt' && data[end + 1] === 1);
+}
+
+/**
+ * A PNG without the text chunks `heldUnreadable` names: a reader skips a
+ * missing text chunk, so the PNG opens as before. Every other chunk stays
+ * as it was; a file that isn't a PNG, or has none, is returned as it is.
+ */
+function withoutUnreadableText(bytes: Uint8Array): Uint8Array {
+  if (PNG_SIGNATURE.some((byte, i) => bytes[i] !== byte)) return bytes;
+  const view = new DataView(bytes.buffer, bytes.byteOffset);
+  const kept: Uint8Array[] = [bytes.subarray(0, 8)];
+  let dropped = false;
+  let at = 8;
+  while (at + 12 <= bytes.length) {
+    const next = at + 12 + view.getUint32(at);
+    if (next > bytes.length) break;
+    const type = latin1.decode(bytes.subarray(at + 4, at + 8));
+    if (heldUnreadable(type, bytes.subarray(at + 8, next - 4))) dropped = true;
+    else kept.push(bytes.subarray(at, next));
+    at = next;
+  }
+  if (!dropped) return bytes;
+  kept.push(bytes.subarray(at));
+  const out = new Uint8Array(kept.reduce((sum, part) => sum + part.length, 0));
+  let to = 0;
+  for (const part of kept) {
+    out.set(part, to);
+    to += part.length;
+  }
+  return out;
 }
 
 /** ISO 6709, as a video keeps where it was made: "+37.5665+126.9780+012.3/". */
 const ISO_6709 =
   /[+-]\d{2}(?:\.\d+)?[+-]\d{3}(?:\.\d+)?(?:[+-]\d+(?:\.\d+)?)?\//g;
 
-/** The bytes with where they were taken blanked out; the same bytes when they say nothing of it. */
+/**
+ * The bytes with where they were taken blanked out, the same length but
+ * for a PNG's raw profiles and deflated XMP, which are left out; the same
+ * bytes when they say nothing of it.
+ */
 export function bytesWithoutPlace(given: Uint8Array): Uint8Array {
   const bytes = given.slice();
   // A TIFF, a DNG or a raw file built on one: its own IFD0.
@@ -142,6 +279,13 @@ export function bytesWithoutPlace(given: Uint8Array): Uint8Array {
   // PNG's eXIf and WebP's EXIF chunk may start straight with the TIFF header.
   for (const at of findAll(bytes, ascii('eXIf'))) blankGps(bytes, at + 4);
   for (const at of findAll(bytes, ascii('EXIF'))) blankGps(bytes, at + 8);
+  // HEIC's and AVIF's Exif item may too, after its offset of 0.
+  if (latin1.decode(bytes.subarray(4, 8)) === 'ftyp') {
+    for (const header of ['\0\0\0\0II*\0', '\0\0\0\0MM\0*']) {
+      for (const at of findAll(bytes, ascii(header))) blankGps(bytes, at + 4);
+    }
+  }
+  blankPsd(bytes);
   // Only the packets are read as text: the rest may be a large picture.
   const close = ascii('</x:xmpmeta>');
   for (const at of findAll(bytes, ascii('<x:xmpmeta'))) {
@@ -153,7 +297,8 @@ export function bytesWithoutPlace(given: Uint8Array): Uint8Array {
   for (const at of findAll(bytes, ascii('Photoshop 3.0\0'))) {
     blankIptc(bytes, at + 14, Math.min(bytes.length, at + 14 + 0x10000));
   }
-  return bytes;
+  resealPngChunks(bytes, given);
+  return withoutUnreadableText(bytes);
 }
 
 /**
@@ -184,8 +329,32 @@ function videoWithoutPlace(given: Uint8Array): Uint8Array {
   return bytes;
 }
 
-/** A file as `bytesWithoutPlace` makes it, of the same type. */
+/** A file's type in a ZIP, as far as blanking it goes, by its name. */
+const typeByName = (name: string) =>
+  /\.(?:mp4|m4v|mov)$/i.test(name)
+    ? 'video/mp4'
+    : /\.zip$/i.test(name)
+      ? 'application/zip'
+      : '';
+
+/**
+ * A file as `bytesWithoutPlace` makes it, of the same type: a video
+ * without its location, a ZIP made again of its files so blanked.
+ */
 export async function fileWithoutPlace(file: Blob): Promise<Blob> {
+  if (file.type === 'application/zip') {
+    const files = [...(await readZip(file))];
+    return createZip(
+      await Promise.all(
+        files.map(async ([name, blob]) => ({
+          name,
+          blob: await fileWithoutPlace(
+            new Blob([blob], { type: typeByName(name) }),
+          ),
+        })),
+      ),
+    );
+  }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const video = file.type.startsWith('video/');
   return new Blob(

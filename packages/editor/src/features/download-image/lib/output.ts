@@ -8,6 +8,7 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import { loadKeywordList } from '../../../entities/work';
+import { fileWithoutPlace } from '../../../shared/lib/file-place';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
 import {
@@ -208,49 +209,67 @@ export async function downloadSvg(photoId: string) {
  * it, a PDF/X page past 200 inches, a video larger than the encoder
  * makes): the caller tells the person and the agent, never in silence.
  * With `place` false (a file for an AI the person keeps it from), nothing
- * in it says where the photos were taken: only a project file carries it
- * (the photos as they were opened, and what is said of them); the others
- * are drawn and never do.
+ * in it says where the photos were taken, in any format: a project file
+ * leaves out what is said of the place and blanks it in the photos it
+ * carries, and every other file (each file of a ZIP) has it blanked
+ * (`fileWithoutPlace`). Most are drawn and carry none, but an unedited
+ * photo's file is the one the person opened, and a PSD carries the files
+ * placed on it.
  */
 export async function exportedFile(
   photoId: string,
   saveFor: SaveFor = 'original',
-  format:
-    | 'svg'
-    | 'pdf'
-    | 'pdfx'
-    | 'project'
-    | 'psd'
-    | 'gif'
-    | 'apng'
-    | 'mp4'
-    | 'comps'
-    | 'sets'
-    | 'slices'
-    | 'ase'
-    | 'cmyk'
-    | 'pdfx1a'
-    | ImageFormat
-    | null = null,
+  format: ExportFormat | null = null,
   bits?: FileBits,
   { place = true }: { place?: boolean } = {},
-): Promise<{
-  blob: Blob;
-  name: string;
-  missing?: string[];
-  smaller?: Smaller;
-}> {
+): Promise<ExportedFile> {
   if (bits !== undefined && format && format !== 'psd') {
     throw new Error(
       'bits is for the image file or psd: leave format null, or ask for psd.',
     );
   }
+  if (format === 'project') return projectFile(photoId, { place });
+  const file = await madeFile(photoId, saveFor, format, bits);
+  return place ? file : { ...file, blob: await fileWithoutPlace(file.blob) };
+}
+
+/** What `exportedFile` can be asked for besides the image as it saves. */
+type ExportFormat =
+  | 'svg'
+  | 'pdf'
+  | 'pdfx'
+  | 'project'
+  | 'psd'
+  | 'gif'
+  | 'apng'
+  | 'mp4'
+  | 'comps'
+  | 'sets'
+  | 'slices'
+  | 'ase'
+  | 'cmyk'
+  | 'pdfx1a'
+  | ImageFormat;
+
+type ExportedFile = {
+  blob: Blob;
+  name: string;
+  missing?: string[];
+  smaller?: Smaller;
+};
+
+/** The file `exportedFile` makes, before a place is kept from it. */
+async function madeFile(
+  photoId: string,
+  saveFor: SaveFor,
+  format: Exclude<ExportFormat, 'project'> | null,
+  bits: FileBits | undefined,
+): Promise<ExportedFile> {
   if (format === 'svg' || format === 'pdf' || format === 'pdfx') {
     const file = await vectorFileOf(photoId, format);
     const smaller = format === 'pdfx' ? pdfxSmallerOf(photoId) : undefined;
     return smaller ? { ...file, smaller } : file;
   }
-  if (format === 'project') return projectFile(photoId, { place });
   if (format === 'comps') return compFiles(photoId);
   if (format === 'sets') return dataSetFiles(photoId);
   if (format === 'slices') return sliceFiles(photoId);
