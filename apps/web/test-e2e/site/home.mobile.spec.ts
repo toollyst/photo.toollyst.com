@@ -56,19 +56,36 @@ test('on a phone, the story asks for each layer’s picture a little before its 
   await expect
     .poll(asked)
     .toEqual(['01.webp', '03.webp', '04.webp', '05.webp', '08.webp']);
-  // By the end, every layer's.
+  // By the end, every layer's: the seven planes (the sample's nine steps
+  // less the sky opened into a later layer and the check). The check's
+  // picture, 09, is the finished one the cards below show, lazily, as the
+  // story's end brings them near: not the story's.
   await scrollStory(page, 0.99);
+  const planes = [
+    '01.webp',
+    '03.webp',
+    '04.webp',
+    '05.webp',
+    '06.webp',
+    '07.webp',
+    '08.webp',
+  ];
   await expect
-    .poll(asked)
-    .toEqual([
-      '01.webp',
-      '03.webp',
-      '04.webp',
-      '05.webp',
-      '06.webp',
-      '07.webp',
-      '08.webp',
-    ]);
+    .poll(() =>
+      page
+        .locator('[data-stack] > div')
+        .first()
+        .locator('img')
+        .evaluateAll((all) =>
+          all
+            .map((img) =>
+              new URL((img as HTMLImageElement).src).pathname.split('/').pop(),
+            )
+            .sort(),
+        ),
+    )
+    .toEqual(planes);
+  await expect.poll(asked).toEqual(expect.arrayContaining(planes));
 });
 
 test('on a phone, the first screen has one download, the bar’s', async ({
