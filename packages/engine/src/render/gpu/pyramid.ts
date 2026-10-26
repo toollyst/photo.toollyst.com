@@ -243,18 +243,18 @@ async function addPicture(rows: Rows, blend: Blend, image: Grid, weight: Grid) {
 }
 
 /**
- * `pyramidBlend`: `count` pictures (`imageOf(k)`, RGBA, `drop(k)` told
- * when it is done with each) blended by `weights` (one float a pixel
- * each, normalized; let go here) into `output` (RGBA, opaque), kept
- * within `rangeOf()` (the pictures' least and most, with 0 and 1, asked
- * for once every picture is added).
+ * `pyramidBlend`: `count` pictures blended by their weights into `output`
+ * (RGBA, opaque), kept within `rangeOf()` (the pictures' least and most,
+ * with 0 and 1, asked for once every picture is added). Each picture is
+ * asked for in turn (`pictureOf(k)`: RGBA, and its weight, one float a
+ * pixel, normalized, let go here) and `drop(k)` told when it is done
+ * with it: one picture held at a time.
  */
 export async function pyramidBlendOn(
   rows: Rows,
   count: number,
-  imageOf: (k: number) => Promise<Grid>,
+  pictureOf: (k: number) => Promise<{ image: Grid; weight: Grid }>,
   drop: (k: number, image: Grid) => void,
-  weights: Grid[],
   output: Grid,
   rangeOf: () => Promise<[number, number]>,
 ) {
@@ -267,13 +267,11 @@ export async function pyramidBlendOn(
     });
   }
   const blend: Blend = { sizes, levels: [] };
-  let added = 0;
   try {
     for (let k = 0; k < count; k++) {
-      const image = await imageOf(k);
-      added = k + 1;
+      const { image, weight } = await pictureOf(k);
       try {
-        await addPicture(rows, blend, image, weights[k]);
+        await addPicture(rows, blend, image, weight);
       } finally {
         drop(k, image);
       }
@@ -309,7 +307,5 @@ export async function pyramidBlendOn(
     }
   } finally {
     for (const level of blend.levels) rows.close(level);
-    // Weights never added (something failed first) are let go here.
-    for (const weight of weights.slice(added)) rows.close(weight);
   }
 }

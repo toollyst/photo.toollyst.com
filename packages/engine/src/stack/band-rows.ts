@@ -21,6 +21,9 @@ export const ROW_FLOATS = 8;
 /** Rows `top` to `bottom` (inclusive) of an input. */
 export type RowSpan = [number, number];
 
+/** The most bytes a pile of the whole picture on the GPU holds at once (`render/gpu/bands.ts`): it is made a band at a time. */
+export const PILE_BYTES = 1 << 28;
+
 /**
  * The first `x` of `0`–`count` where `test` holds; `test` must be false
  * then true along x (`count` when it never holds).

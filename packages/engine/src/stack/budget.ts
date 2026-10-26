@@ -1,3 +1,5 @@
+import { halvesFirst } from '../core/resample-filter';
+import { PILE_BYTES } from './band-rows';
 import { FILL_BYTES_A_PIXEL } from './fill-edges';
 import type { PanoramaPlan } from './panorama';
 import { stitchSize } from './panorama';
@@ -22,8 +24,6 @@ type Size = { width: number; height: number };
 
 /** RGBA floats. */
 const FLOATS = 16;
-/** RGB floats, what stacking works on. */
-const RGB = 12;
 /** The share of the budget work past it keeps in memory: the rest is for the cache and the GPU's pictures. */
 export const SPILL_SHARE = 0.5;
 
@@ -52,22 +52,75 @@ export function panoramaBytes(
 }
 
 /**
- * About the most bytes merging `count` photos at `size` holds, counted as
- * when it ran on the CPU: each photo as RGB floats with where it covers,
- * one more read and lined up, the merge (exposure fusion and focus
- * stacking blend in Laplacian pyramids), and the result and its picture
- * on the GPU. On the GPU (`layers/stack/merge-gpu.ts`) it holds less (a
- * shot lined up at a time, each weight one float), so this bounds it.
+ * Sizing a shot (`shot`) to the result (`out`), as the GPU does
+ * (`render/gpu/resample-filter.ts`): the pixels of the shot halved first
+ * where it shrinks far (none when it is not), kept while it is sized, and
+ * the most bytes it holds at once (the last two halves, or the halved
+ * shot, its rows across and the sized picture). None for a shot of the
+ * result's size.
  */
-export function stackBytes(size: Size, count: number, mode: string): number {
-  const pyramids = mode === 'hdr' || mode === 'focus';
-  const perPixel =
-    count * (RGB + 1) +
-    RGB +
-    FLOATS * 2 +
-    (pyramids ? count * 4 + 86 : RGB) +
-    FLOATS * 2;
-  return perPixel * pixelsOf(size);
+function sizingOf(out: Size, shot: Size): { halved: number; bytes: number } {
+  if (shot.width === out.width && shot.height === out.height) {
+    return { halved: 0, bytes: 0 };
+  }
+  let { width, height } = shot;
+  let halved = 0;
+  let most = 0;
+  while (halvesFirst(width, height, out.width, out.height)) {
+    width = Math.max(1, Math.floor(width / 2));
+    height = Math.max(1, Math.floor(height / 2));
+    most = Math.max(most, halved + width * height);
+    halved = width * height;
+  }
+  return {
+    halved: FLOATS * halved,
+    bytes: FLOATS * Math.max(most, halved + out.width * height + pixelsOf(out)),
+  };
+}
+
+/** The most a level and those above it add to a level: a third of it (each a quarter of the last). */
+const PYRAMID = 4 / 3;
+
+/**
+ * The bytes merging `shots` (the first the result's size, `size`) holds
+ * on the GPU (`layers/stack/merge-gpu.ts`), as it allocates them: the
+ * shots and the result; and at most meanwhile, a shot sized to the result
+ * when it is used (`sizingOf`); the per-pixel modes their stack, the
+ * median a pile (`PILE_BYTES`) and a band of each shot sized; exposure
+ * fusion a weight, its total, a shot lined up and the pyramids it is
+ * blended in (four shots, their sharpness and weights at once in focus
+ * stacking).
+ */
+export function stackBytes(size: Size, shots: Size[], mode: string): number {
+  const px = pixelsOf(size);
+  const held = FLOATS * (shots.reduce((sum, s) => sum + pixelsOf(s), 0) + px);
+  const sizings = shots.map((shot) => sizingOf(size, shot));
+  const sizing = Math.max(0, ...sizings.map(({ bytes }) => bytes));
+  // A weight, its level halved, the total and the weight over it.
+  const weight = 4 * (PYRAMID + 2);
+  // The blend's levels, a shot's halved, and a shot lined up.
+  const blend = FLOATS * (PYRAMID + (PYRAMID - 1) + 1);
+  let work: number;
+  if (mode === 'median') {
+    const pile = Math.min(PILE_BYTES, shots.length * FLOATS * px);
+    // A band's rows of a shot, sized from the rows across it reads.
+    const rows = Math.max(
+      1,
+      Math.floor(pile / (shots.length * FLOATS * size.width)),
+    );
+    const band = 2 * FLOATS * size.width * rows;
+    // A sizer keeps its shot halved meanwhile.
+    const halved = sizings.reduce((sum, { halved }) => sum + halved, 0);
+    work = pile + band + halved;
+  } else if (mode === 'focus') {
+    // Four shots sized at once, their sharpness and a box of it.
+    work = 4 * sizing + FLOATS * 2 * px + 4 * weight * px + blend * px;
+  } else if (mode === 'hdr') {
+    work = sizing + (weight + blend) * px;
+  } else {
+    work = sizing + FLOATS * px;
+  }
+  return held + work;
 }
 
 /** Bytes as people read them: GB from one, else MB. */
@@ -137,17 +190,17 @@ export function panoramaWork(
 }
 
 /**
- * The bytes merging `count` photos at `size` holds and how it spills past
- * `budget` (as `panoramaWork`).
+ * The bytes merging `shots` (the first at `size`) holds and how it
+ * spills past `budget` (as `panoramaWork`).
  */
 export function stackWork(
   size: Size,
-  count: number,
+  shots: Size[],
   mode: string,
   budget: number | null,
   free: number | null = null,
 ): { bytes: number; spill: Spill | null } {
-  const bytes = stackBytes(size, count, mode);
+  const bytes = stackBytes(size, shots, mode);
   const spill = spillFor('Merging these photos', size, bytes, budget, free);
   return { bytes, spill };
 }

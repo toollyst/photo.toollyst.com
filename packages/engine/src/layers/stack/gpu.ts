@@ -13,14 +13,18 @@ import {
   type Picture,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { sizedPicture } from '../../render/gpu/resample-filter';
+import {
+  type Sizer,
+  sizedPicture,
+  sizer,
+} from '../../render/gpu/resample-filter';
 import { planeOfPicture } from '../../render/gpu/tiles';
 import { memoryBudget } from '../../render/memory-budget';
 import { scratchFree, spilling } from '../../render/spill-work';
 import type { Warp } from '../../stack/align';
 import { stackWork } from '../../stack/budget';
 import { ALIGN_SIDE, scaled } from './align-size';
-import { type GpuShot, mergeOn } from './merge-gpu';
+import { type GpuShot, mergeOn, type ShotSizing } from './merge-gpu';
 import type { stack } from './spec';
 
 /*
@@ -74,7 +78,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
   // when the disk has no room.
   const { spill } = stackWork(
     { width, height },
-    others.length + 1,
+    [input, ...others],
     mode,
     memoryBudget(),
     scratchFree(),
@@ -120,8 +124,8 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
       );
     }
   }
-  const merged = (done: number) => {
-    merging = done;
+  const merged = (done: number, of: number) => {
+    merging = (done / of) * (others.length + 1);
     tell();
   };
   const output = newPicture(device, width, height);
@@ -153,26 +157,41 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
       });
       return output;
     }
-    const sized: Picture[] = [];
-    try {
-      const shots: GpuShot[] = [{ image: gridOfPicture(input), warp: null }];
-      for (const other of others) {
-        const image = sizedPicture(device, other, width, height);
-        if (image !== other) sized.push(image);
-        shots.push({
-          image: gridOfPicture(image),
-          warp: warps[shots.length - 1],
-        });
+    const rows = rowsInMemory(device);
+    const shots: GpuShot[] = [{ image: gridOfPicture(input), warp: null }];
+    const sizers: Sizer[] = [];
+    for (const other of others) {
+      const warp = warps[shots.length - 1];
+      if (other.width === width && other.height === height) {
+        shots.push({ image: gridOfPicture(other), warp });
+        continue;
       }
-      await mergeOn(
-        rowsInMemory(device),
-        shots,
-        mode,
-        gridOfPicture(output),
-        merged,
-      );
+      // Sized when it is used, and let go after: never every shot sized
+      // at once.
+      let bands: Sizer | null = null;
+      const image: ShotSizing = {
+        whole: () => ({
+          ...gridOfPicture(sizedPicture(device, other, width, height)),
+          owned: true,
+        }),
+        rows: (top, bottom) => {
+          if (!bands) {
+            bands = sizer(device, other, width, height);
+            sizers.push(bands);
+          }
+          const part = bands.rows(top, bottom + 1);
+          return {
+            texture: part.texture,
+            done: () => closePicture(device, part),
+          };
+        },
+      };
+      shots.push({ image, warp });
+    }
+    try {
+      await mergeOn(rows, shots, mode, gridOfPicture(output), merged);
     } finally {
-      for (const picture of sized) closePicture(device, picture);
+      for (const bands of sizers) bands.close();
     }
     return output;
   } catch (error) {

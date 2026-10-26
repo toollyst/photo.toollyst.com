@@ -159,23 +159,72 @@ describe('a panorama’s size', () => {
 });
 
 describe('merging photos', () => {
+  const shotsOf = (size: { width: number; height: number }, count: number) =>
+    Array.from({ length: count }, () => size);
+
   it('fits a stack of 24 MP shots in a 16 GB machine’s budget', () => {
     const size = { width: 6000, height: 4000 };
-    expect(stackWork(size, 5, 'hdr', memoryBudgetOf(16 * GB))).toEqual({
-      bytes: stackBytes(size, 5, 'hdr'),
+    const shots = shotsOf(size, 5);
+    expect(stackWork(size, shots, 'hdr', memoryBudgetOf(16 * GB))).toEqual({
+      bytes: stackBytes(size, shots, 'hdr'),
       spill: null,
     });
     // The per-pixel modes hold less than the pyramids.
-    expect(stackBytes(size, 5, 'median')).toBeLessThan(
-      stackBytes(size, 5, 'hdr'),
+    expect(stackBytes(size, shots, 'median')).toBeLessThan(
+      stackBytes(size, shots, 'hdr'),
     );
+  });
+
+  it('holds the shots and a shot’s work, not every shot sized at once', () => {
+    const size = { width: 6000, height: 4000 };
+    const other = { width: 3300, height: 3200 };
+    const heldOf = (count: number) =>
+      16 * (size.width * size.height * 2 + count * other.width * other.height);
+    for (const mode of [
+      'hdr',
+      'focus',
+      'median',
+      'mean',
+      'lighten',
+      'darken',
+    ]) {
+      // Past the shots and the result, what it works with does not grow
+      // with the shots (the median's pile is made a band at a time).
+      const past = (count: number) =>
+        stackBytes(size, [size, ...shotsOf(other, count)], mode) -
+        heldOf(count);
+      expect(past(15), mode).toBeGreaterThan(0);
+      expect(past(500), mode).toBeLessThanOrEqual(
+        mode === 'median' ? past(15) * 1.1 : past(15),
+      );
+    }
+    // Sixteen shots fit a 16 GB machine.
+    expect(
+      stackWork(
+        size,
+        [size, ...shotsOf(other, 15)],
+        'hdr',
+        memoryBudgetOf(16 * GB),
+      ).spill,
+    ).toBeNull();
+    // A thousand do not, and go to the disk.
+    expect(
+      stackWork(
+        size,
+        [size, ...shotsOf(other, 999)],
+        'median',
+        memoryBudgetOf(16 * GB),
+        500e9,
+      ).spill,
+    ).not.toBeNull();
   });
 
   it('past the budget goes to the disk, and says so only without room there', () => {
     const size = { width: 16384, height: 16384 };
-    const work = stackWork(size, 9, 'focus', 4 * GB, 500e9);
+    const shots = shotsOf(size, 9);
+    const work = stackWork(size, shots, 'focus', 4 * GB, 500e9);
     expect(work.spill?.limit).toBe(2 * GB);
-    expect(() => stackWork(size, 9, 'focus', 4 * GB, 2e9)).toThrow(
+    expect(() => stackWork(size, shots, 'focus', 4 * GB, 2e9)).toThrow(
       /^Merging these photos at 16384 × 16384 px needs about \d+ GB on disk, and 2\.0 GB is free/,
     );
   });

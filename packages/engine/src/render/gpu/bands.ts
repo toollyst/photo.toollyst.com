@@ -1,5 +1,10 @@
 import type { Plane, SpillPool } from '../../core/spill-plane';
-import { type RowSpan, rowsAround, sameRows } from '../../stack/band-rows';
+import {
+  PILE_BYTES,
+  type RowSpan,
+  rowsAround,
+  sameRows,
+} from '../../stack/band-rows';
 import { BUFFER, MAP_READ, TEXTURE } from './flags';
 import {
   closeFloats,
@@ -79,7 +84,23 @@ export type BandKernel = {
  */
 export type Pile = {
   fill: BandKernel;
-  sources: { input: BandInput; values: number[] }[];
+  sources: {
+    input: BandInput;
+    values: number[];
+    /** Its own table, for the fill (else the run's). */
+    table?: GPUBuffer;
+    /**
+     * Its rows `top`–`bottom` (both in) made when a band reads them, a
+     * texture of theirs let go by `done` (a source sized a band at a
+     * time); else its grid's.
+     */
+    made?: (
+      top: number,
+      bottom: number,
+    ) => { texture: GPUTexture; done(): void };
+  }[];
+  /** Told as each band is worked out: the rows done, of all of them. */
+  banded?: (rows: number, height: number) => void;
 };
 
 /** An input and the rows of it rows `from`–`to` of the output read. */
@@ -95,6 +116,13 @@ export interface Rows {
   grid(width: number, height: number, channels: 1 | 4): Grid;
   /** Lets a grid made here go. */
   close(grid: Grid): void;
+  /**
+   * Waits until the GPU has checked every pass asked of it so far, and
+   * throws for the first it found invalid (a shader past a limit, a
+   * binding too large), by its name: never a picture left blank unheard.
+   * A run after such a pass throws it too.
+   */
+  validated(): Promise<void>;
   /** Works out every row of `output` by `kernel`; `output` may be one of the inputs (read at its own pixel only). */
   run(
     kernel: BandKernel,
@@ -117,8 +145,6 @@ const NOTED = FIRST_INPUT + MOST_INPUTS;
 const PILE = NOTED + 1;
 /** Bytes a pixel of a pile's layer: RGBA floats. */
 const PILE_PIXEL = 16;
-/** The most bytes a pile of the whole picture on the GPU holds at once: it is made a band at a time. */
-const PILE_BYTES = 1 << 28;
 
 const formatOf = (channels: 1 | 4): GPUTextureFormat =>
   channels === 4 ? 'rgba32float' : 'r32float';
@@ -299,8 +325,45 @@ type Bound = {
   top: number;
 };
 
-/** Rows `from`–`to` of a `width` × `height` grid by `kernel`, into `target` (those rows from its row 0). */
+/** What the GPU says of the passes asked of it: the first invalid one, by name, once each is checked. */
+type Validation = {
+  check(device: GPUDevice, name: string, work: () => void): void;
+  /** Throws the first pass found invalid so far. */
+  thrown(): void;
+  settled(): Promise<void>;
+};
+
+function validation(): Validation {
+  const pending: Promise<void>[] = [];
+  let failed: Error | null = null;
+  const thrown = () => {
+    if (failed) throw failed;
+  };
+  return {
+    check(device, name, work) {
+      device.pushErrorScope('validation');
+      try {
+        work();
+      } finally {
+        pending.push(
+          device.popErrorScope().then((error) => {
+            if (error && !failed)
+              failed = new Error(`${name}: ${error.message}`);
+          }),
+        );
+      }
+    },
+    thrown,
+    async settled() {
+      await Promise.all(pending.splice(0));
+      thrown();
+    },
+  };
+}
+
+/** Rows `from`–`to` of a `width` × `height` grid by `kernel`, into `target` (those rows from its row 0), checked by `checks`. */
 function dispatch(
+  checks: Validation,
   device: GPUDevice,
   kernel: BandKernel,
   bound: Bound[],
@@ -320,6 +383,22 @@ function dispatch(
     throw new Error(`${kernel.name} needs its notes.`);
   }
   if (kernel.pile && !pile) throw new Error(`${kernel.name} needs its pile.`);
+  checks.check(device, kernel.name, () =>
+    encode(device, kernel, bound, target, size, values, table, noted, pile),
+  );
+}
+
+function encode(
+  device: GPUDevice,
+  kernel: BandKernel,
+  bound: Bound[],
+  target: GPUTextureView,
+  size: { width: number; height: number; from: number; to: number },
+  values: number[],
+  table?: GPUBuffer,
+  noted?: Noted,
+  pile?: GPUTexture,
+) {
   const data = new ArrayBuffer(UNIFORM_BYTES);
   const ints = new Int32Array(data);
   ints.set([size.width, size.height, size.from, size.to]);
@@ -432,6 +511,7 @@ type Put = { bound: Bound; done(): void };
  * rows bound by `put` and let go once it is.
  */
 async function pileOf(
+  checks: Validation,
   device: GPUDevice,
   pile: Pile,
   size: { width: number; height: number; from: number; to: number },
@@ -449,8 +529,12 @@ async function pileOf(
     usage: TEXTURE.TEXTURE_BINDING | TEXTURE.STORAGE_BINDING | TEXTURE.COPY_DST,
   });
   try {
-    for (const [k, { input, values }] of pile.sources.entries()) {
-      const { bound, done } = await put(input);
+    for (const [k, source] of pile.sources.entries()) {
+      const { input, values } = source;
+      const { bound, done } = source.made
+        ? madeRows(input, size.from, size.to, source.made)
+        : await put(input);
+      const given = source.table ?? table;
       try {
         const down = Math.floor(k / layers);
         const layer = k % layers;
@@ -460,18 +544,28 @@ async function pileOf(
             baseArrayLayer: layer,
             arrayLayerCount: 1,
           });
-          dispatch(device, pile.fill, [bound], view, size, values, table);
+          dispatch(
+            checks,
+            device,
+            pile.fill,
+            [bound],
+            view,
+            size,
+            values,
+            given,
+          );
           continue;
         }
         const apart = bandTexture(device, width, rows, 4);
         dispatch(
+          checks,
           device,
           pile.fill,
           [bound],
           apart.createView(),
           size,
           values,
-          table,
+          given,
         );
         const encoder = device.createCommandEncoder({ label: 'pile' });
         encoder.copyTextureToTexture(
@@ -490,6 +584,21 @@ async function pileOf(
     throw error;
   }
   return texture;
+}
+
+/** A source's rows a band reads, made for it (`Pile`'s `made`), bound where they start. */
+function madeRows(
+  { grid, reads }: BandInput,
+  from: number,
+  to: number,
+  made: NonNullable<Pile['sources'][number]['made']>,
+): Put {
+  const [top, bottom] = reads(from, to);
+  const { texture, done } = made(top, bottom);
+  return {
+    bound: { texture, width: grid.width, height: grid.height, top },
+    done,
+  };
 }
 
 /** A picture as an RGBA grid on the GPU, left to its keeper. */
@@ -524,7 +633,12 @@ export const gridOfPlane = (plane: Plane): Grid => ({
 /* ---------- the whole picture on the GPU ---------- */
 
 /** Passes over whole pictures on the GPU. */
-export function rowsInMemory(device: GPUDevice): Rows {
+export function rowsInMemory(
+  device: GPUDevice,
+  /** The most bytes a pile holds at once (`PILE_BYTES`): it is made a band at a time. */
+  pileBytes = PILE_BYTES,
+): Rows {
+  const checks = validation();
   return {
     device,
     grid: (width, height, channels) => ({
@@ -541,7 +655,9 @@ export function rowsInMemory(device: GPUDevice): Rows {
       }
       grid.texture = null;
     },
+    validated: () => checks.settled(),
     async run(kernel, inputs, output, values = [], table, noted, pile) {
+      checks.thrown();
       const whole = (grid: Grid): Bound => {
         if (!grid.texture) throw new Error(`${kernel.name}: a grid let go.`);
         return {
@@ -562,58 +678,68 @@ export function rowsInMemory(device: GPUDevice): Rows {
         ? textureOf(device, output.width, output.height, output.channels)
         : (output.texture as GPUTexture);
       const { width, height } = output;
-      if (!pile) {
-        dispatch(
-          device,
-          kernel,
-          bound,
-          target.createView(),
-          { width, height, from: 0, to: height },
-          values,
-          table,
-          noted,
-        );
-      } else {
-        // A band of rows at a time, its pile within `PILE_BYTES`.
-        const most = pileRows(device, pile.sources.length, width, PILE_BYTES);
-        const put = async ({ grid }: BandInput): Promise<Put> => ({
-          bound: whole(grid),
-          done: () => {},
-        });
-        for (let from = 0; from < height; from += most) {
-          const to = Math.min(height, from + most);
-          const size = { width, height, from, to };
-          const piled = await pileOf(device, pile, size, put, table);
-          const all = to - from === height;
-          const band = all
-            ? target
-            : bandTexture(device, width, to - from, output.channels);
-          try {
-            dispatch(
-              device,
-              kernel,
-              bound,
-              band.createView(),
-              size,
-              values,
-              table,
-              noted,
-              piled,
-            );
-            if (!all) {
-              const encoder = device.createCommandEncoder({ label: 'band in' });
-              encoder.copyTextureToTexture(
-                { texture: band },
-                { texture: target, origin: [0, from] },
-                [width, to - from],
+      try {
+        if (!pile) {
+          dispatch(
+            checks,
+            device,
+            kernel,
+            bound,
+            target.createView(),
+            { width, height, from: 0, to: height },
+            values,
+            table,
+            noted,
+          );
+        } else {
+          // A band of rows at a time, its pile within `pileBytes`.
+          const most = pileRows(device, pile.sources.length, width, pileBytes);
+          const put = async ({ grid }: BandInput): Promise<Put> => ({
+            bound: whole(grid),
+            done: () => {},
+          });
+          for (let from = 0; from < height; from += most) {
+            const to = Math.min(height, from + most);
+            const size = { width, height, from, to };
+            const piled = await pileOf(checks, device, pile, size, put, table);
+            const all = to - from === height;
+            const band = all
+              ? target
+              : bandTexture(device, width, to - from, output.channels);
+            try {
+              dispatch(
+                checks,
+                device,
+                kernel,
+                bound,
+                band.createView(),
+                size,
+                values,
+                table,
+                noted,
+                piled,
               );
-              device.queue.submit([encoder.finish()]);
+              if (!all) {
+                const encoder = device.createCommandEncoder({
+                  label: 'band in',
+                });
+                encoder.copyTextureToTexture(
+                  { texture: band },
+                  { texture: target, origin: [0, from] },
+                  [width, to - from],
+                );
+                device.queue.submit([encoder.finish()]);
+              }
+            } finally {
+              piled.destroy();
+              if (!all) band.destroy();
             }
-          } finally {
-            piled.destroy();
-            if (!all) band.destroy();
+            pile.banded?.(to, height);
           }
         }
+      } catch (error) {
+        if (over) letGo(device, target, output.channels);
+        throw error;
       }
       if (over) {
         if (output.texture) letGo(device, output.texture, output.channels);
@@ -696,6 +822,7 @@ const BAND_SHARE = 0.5;
  */
 export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
   const room = Math.max(1, Math.floor(pool.limit * BAND_SHARE));
+  const checks = validation();
   return {
     device,
     grid: (width, height, channels) => ({
@@ -710,7 +837,9 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
       if (grid.owned) grid.plane?.close();
       grid.plane = null;
     },
+    validated: () => checks.settled(),
     async run(kernel, inputs, output, values = [], table, noted, pile) {
+      checks.thrown();
       const { width, height } = output;
       const sources = pile?.sources.map(({ input }) => input) ?? [];
       const piled = sources.length * width * PILE_PIXEL;
@@ -784,21 +913,27 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
           const bytes = bytesOf(grid, lines);
           await pool.take(bytes);
           const texture = bandTexture(device, grid.width, lines, grid.channels);
-          device.queue.writeTexture(
-            { texture },
-            data as Float32Array,
-            {
-              bytesPerRow: grid.width * grid.channels * 4,
-              rowsPerImage: lines,
-            },
-            [grid.width, lines],
-          );
+          const done = () => {
+            texture.destroy();
+            pool.done(bytes);
+          };
+          try {
+            device.queue.writeTexture(
+              { texture },
+              data as Float32Array,
+              {
+                bytesPerRow: grid.width * grid.channels * 4,
+                rowsPerImage: lines,
+              },
+              [grid.width, lines],
+            );
+          } catch (error) {
+            done();
+            throw error;
+          }
           return {
             bound: { texture, width: grid.width, height: grid.height, top },
-            done: () => {
-              texture.destroy();
-              pool.done(bytes);
-            },
+            done,
           };
         } finally {
           pool.done(data);
@@ -829,6 +964,7 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
             const bytes = piled * (to - from);
             await pool.take(bytes);
             layers = await pileOf(
+              checks,
               device,
               pile,
               { width, height, from, to },
@@ -845,6 +981,7 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
           const target = bandTexture(device, width, to - from, output.channels);
           made.push({ texture: target, bytes });
           dispatch(
+            checks,
             device,
             kernel,
             bound,
@@ -890,6 +1027,7 @@ export function rowsSpilled(device: GPUDevice, pool: SpillPool): Rows {
             pool.done(bytes);
           }
         }
+        if (pile) pile.banded?.(to, height);
       }
     },
   };

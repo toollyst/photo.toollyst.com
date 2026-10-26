@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { memoryDisk, SpillPool } from '../../src/core/spill-plane';
-import { mergeOn } from '../../src/layers/stack/merge-gpu';
+import {
+  type GpuShot,
+  mergeOn,
+  type ShotSizing,
+} from '../../src/layers/stack/merge-gpu';
 import {
   gridOfPicture,
   type Rows,
@@ -187,6 +191,43 @@ function stat(values: number[], mode: string): number {
     : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+/**
+ * `ranked` and `median_of` as the WGSL selects them: the floats' bits in
+ * their order, 8 at a time from the top, by counts.
+ */
+function medianByBits(values: number[]): number {
+  const bits = new Uint32Array(Float32Array.from(values).buffer);
+  const ordered = Array.from(
+    bits,
+    (b) => (b & 0x80000000 ? ~b : b ^ 0x80000000) >>> 0,
+  );
+  const floatOf = (o: number) =>
+    new Float32Array(
+      Uint32Array.of((o & 0x80000000 ? o ^ 0x80000000 : ~o) >>> 0).buffer,
+    )[0];
+  const ranked = (rank: number) => {
+    let found = 0;
+    let mask = 0;
+    let left = rank;
+    for (let shift = 24; shift >= 0; shift -= 8) {
+      const counts = new Array(256).fill(0);
+      for (const o of ordered) {
+        if ((o & mask) >>> 0 !== found) continue;
+        counts[(o >>> shift) & 255]++;
+      }
+      let d = 0;
+      while (left >= counts[d]) left -= counts[d++];
+      found = (found | (d << shift)) >>> 0;
+      mask = (mask | (255 << shift)) >>> 0;
+    }
+    return floatOf(found);
+  };
+  const n = values.length;
+  const middle = n >> 1;
+  if (n % 2) return ranked(middle);
+  return f((ranked(middle - 1) + ranked(middle)) / 2);
+}
+
 /** Each pass's arithmetic, by its name. */
 function pixelOf(name: string): Pixel {
   const [what, ...rest] = name.split(' ');
@@ -244,21 +285,44 @@ function pixelOf(name: string): Pixel {
     };
   }
   if (what === 'stack') {
-    const [mode, count, piled] = rest;
-    return (x, y, ins, _values, table, size, _note, pile) => {
-      const lined = (
-        piled
-          ? Array.from({ length: Number(count) }, (_, k) => pile(k, x, y))
-          : ins.map((view, k) => shotAt(view, table, k, x, y, size.height))
-      ).filter((c) => c[3] > 0.5);
-      return [0, 1, 2]
-        .map((c) =>
-          stat(
-            lined.map((v) => v[c]),
-            mode,
-          ),
-        )
-        .concat(1);
+    const [mode, more] = rest;
+    if (mode === 'median') {
+      const count = Number(more);
+      const byBits = name.endsWith(' by bits');
+      return (x, y, _ins, _values, _table, _size, _note, pile) => {
+        const lined = Array.from({ length: count }, (_, k) =>
+          pile(k, x, y),
+        ).filter((c) => c[3] > 0.5);
+        return [0, 1, 2]
+          .map((c) => {
+            const values = lined.map((v) => v[c]);
+            return byBits ? medianByBits(values) : stat(values, mode);
+          })
+          .concat(1);
+      };
+    }
+    if (more === 'out') {
+      return (x, y, [acc]) => {
+        const c = load(acc, x, y);
+        return [
+          ...c.slice(0, 3).map((v) => (mode === 'mean' ? f(v / c[3]) : v)),
+          1,
+        ];
+      };
+    }
+    const first = more === 'first';
+    return (x, y, ins, _values, table, size) => {
+      const acc = first ? [0, 0, 0, 0] : load(ins[0], x, y);
+      const c = shotAt(ins[first ? 0 : 1], table, 0, x, y, size.height);
+      if (c[3] <= 0.5) return acc;
+      const kept = [0, 1, 2].map((i) =>
+        mode === 'mean'
+          ? f(acc[i] + c[i])
+          : acc[3] === 0
+            ? c[i]
+            : (mode === 'lighten' ? Math.max : Math.min)(acc[i], c[i]),
+      );
+      return [...kept, acc[3] + 1];
     };
   }
   if (what === 'reduce') {
@@ -313,6 +377,7 @@ function pixelOf(name: string): Pixel {
       0,
     ];
   }
+  if (name === 'copy') return (x, y, [view]) => load(view, x, y);
   if (name === 'normalize') {
     return (x, y, [w, total], values) => {
       const t = load(total, x, y)[0];
@@ -489,7 +554,17 @@ function fakeGpu() {
       }
     }
   };
+  /** Writes to textures from now that fail (as a device lost does), then those that go. */
+  let failing = 0;
+  /** Passes the GPU says are invalid, by name (as a pipeline past a limit is). */
+  const invalid = new Set<string>();
+  let scope: string | null = null;
+  let named = '';
   const device = {
+    pushErrorScope: () => {
+      scope = null;
+    },
+    popErrorScope: async () => (scope ? { message: scope } : null),
     limits: {
       maxTextureDimension2D: 16384,
       maxTextureArrayLayers: PILE_LAYERS,
@@ -513,12 +588,17 @@ function fakeGpu() {
           return {
             setPipeline: (p: { label: string }) => {
               pipeline = p;
+              named = p.label;
+              if (invalid.has(p.label)) scope = 'invalid pipeline';
             },
             setBindGroup: (_: number, g: { entries: Entry[] }) => {
               group = g;
             },
-            dispatchWorkgroups: (across: number, down = 1) =>
-              ops.push(() => run(pipeline.label, group.entries, across, down)),
+            dispatchWorkgroups: (across: number, down = 1) => {
+              // An invalid pass writes nothing, as the GPU leaves it.
+              if (invalid.has(named)) return;
+              ops.push(() => run(pipeline.label, group.entries, across, down));
+            },
             end() {},
           };
         },
@@ -591,6 +671,10 @@ function fakeGpu() {
         { bytesPerRow }: { bytesPerRow: number },
         [w, h]: number[],
       ) {
+        if (failing > 0) {
+          failing--;
+          throw new Error('The write failed.');
+        }
         const [ox, oy] = to.origin ?? [0, 0];
         const t = to.texture;
         for (let r = 0; r < h; r++) {
@@ -609,6 +693,10 @@ function fakeGpu() {
   return {
     device: device as unknown as GPUDevice,
     live,
+    invalid,
+    failWrites: (count: number) => {
+      failing = count;
+    },
     passes: () => passes,
   };
 }
@@ -676,6 +764,9 @@ const CASES: { mode: string; warps: (Warp | null)[]; picks: number[] }[] = [
   ),
   many('median', 18),
   many('focus', 18),
+  // Past the shots whose median a pixel sorts: selected by their bits.
+  many('median', 70),
+  many('median', 71),
 ];
 
 /** `count` shots of the three, every other one moved a little differently. */
@@ -731,22 +822,85 @@ function pictureOf(device: GPUDevice, layer: Layer): Picture {
 const floatsOn = (picture: Picture) =>
   Float32Array.from((picture.texture as unknown as FakeTexture).data);
 
-/** The shots merged on `rows`, as RGBA floats. */
+/**
+ * A shot as one of another size stands: made when it is used, whole or a
+ * band of rows (here copied, so its pixels are the shot's), each told in
+ * `made` while it is held.
+ */
+function sizingOf(
+  device: GPUDevice,
+  picture: Picture,
+  made: Set<unknown>,
+): ShotSizing {
+  const copy = (top: number, bottom: number) => {
+    const out = device.createTexture({
+      size: [W, bottom - top + 1],
+      format: 'rgba32float',
+      usage: 0,
+    });
+    const encoder = device.createCommandEncoder();
+    encoder.copyTextureToTexture(
+      { texture: picture.texture, origin: [0, top] },
+      { texture: out },
+      [W, bottom - top + 1],
+    );
+    device.queue.submit([encoder.finish()]);
+    made.add(out);
+    return out;
+  };
+  return {
+    whole: () => ({
+      ...gridOfPicture({ ...picture, texture: copy(0, H - 1) }),
+      owned: true,
+    }),
+    rows: (top, bottom) => {
+      const texture = copy(top, bottom);
+      return {
+        texture,
+        done: () => {
+          made.delete(texture);
+          texture.destroy();
+        },
+      };
+    },
+  };
+}
+
+/** The shots merged on `rows`, as RGBA floats; those `sized` as of another size (`sizingOf`). */
 async function merged(
   rows: Rows,
   layers: Layer[],
   warps: (Warp | null)[],
   mode: string,
+  {
+    sized = () => false,
+    told = () => {},
+  }: {
+    sized?: (k: number) => boolean;
+    told?: (done: number, of: number) => void;
+  } = {},
 ): Promise<Float32Array> {
   const { device } = rows;
   const output = newPicture(device, W, H);
-  const shots = layers.map((layer, k) => ({
-    image: gridOfPicture(pictureOf(device, layer)),
-    warp: warps[k],
-  }));
-  await mergeOn(rows, shots, mode, gridOfPicture(output));
+  const made = new Set<unknown>();
+  const shots: GpuShot[] = layers.map((layer, k) => {
+    const picture = pictureOf(device, layer);
+    return {
+      image:
+        k && sized(k)
+          ? sizingOf(device, picture, made)
+          : gridOfPicture(picture),
+      warp: warps[k],
+    };
+  });
+  await mergeOn(rows, shots, mode, gridOfPicture(output), told);
   return floatsOn(output);
 }
+
+const sameBits = (a: Float32Array, b: Float32Array) =>
+  new Uint32Array(a.buffer).every(
+    (bits, i) => bits === new Uint32Array(b.buffer)[i],
+  );
 
 const nameOf = (mode: string, warps: (Warp | null)[]) =>
   `${mode}, ${warps.length} shots${warps.some(Boolean) ? ', lined up' : ''}`;
@@ -804,12 +958,13 @@ describe('the GPU merge, pass by pass', () => {
         // came back (the per-pixel modes hold none), and what it held
         // stayed within the limit where its least band fits in it (a box
         // down reads the run of 16 rows a thread moves along, and the box
-        // round it).
+        // round it; a pile, a row of every shot).
         expect(pool.held, `${limit}`).toBe(0);
         if (limit < 1024 * 1024 && (mode === 'hdr' || mode === 'focus')) {
           expect(pool.written, `${limit}`).toBeGreaterThan(0);
         }
-        if (limit > 4096) {
+        const pileRow = mode === 'median' ? warps.length * W * 16 : 0;
+        if (limit > Math.max(4096, pileRow)) {
           expect(pool.peak, `${limit}`).toBeLessThanOrEqual(limit);
         }
       }
@@ -847,6 +1002,173 @@ describe('the GPU merge, pass by pass', () => {
         left.reduce((bytes, t) => bytes + t.data.byteLength, 0),
         `${mode} ${count}`,
       ).toBe(pooledPictureBytes() - before);
+    }
+  });
+
+  it('sizes a shot of another size when it is used, the same floats, and lets it go', async () => {
+    const all = shots();
+    for (const { mode, warps, picks } of [
+      ...CASES.filter(({ warps }) => warps.length <= 6),
+      many('median', 70),
+    ]) {
+      const layers = picks.map((k) => all[k]);
+      const whole = await merged(
+        rowsInMemory(fakeGpu().device),
+        layers,
+        warps,
+        mode,
+      );
+      const gpu = fakeGpu();
+      const before = pooledPictureBytes();
+      const sized = await merged(
+        rowsInMemory(gpu.device),
+        layers,
+        warps,
+        mode,
+        {
+          sized: (k) => k % 2 === 1,
+        },
+      );
+      const name = nameOf(mode, warps);
+      expect(sameBits(sized, whole), name).toBe(true);
+      // All it holds is the shots, the result and the pool.
+      const left = [...gpu.live].reduce(
+        (bytes, t) => bytes + t.data.byteLength,
+        0,
+      );
+      expect(left - (pooledPictureBytes() - before), name).toBe(
+        (layers.length + 1) * W * H * 16,
+      );
+    }
+  });
+
+  it('a pile of more than its bytes hold a band at a time, the same floats', async () => {
+    const all = shots();
+    for (const { mode, warps, picks } of [
+      many('median', 21),
+      many('median', 70),
+    ]) {
+      const layers = picks.map((k) => all[k]);
+      const whole = await merged(
+        rowsInMemory(fakeGpu().device),
+        layers,
+        warps,
+        mode,
+      );
+      for (const rows of [1, 4, 11]) {
+        const bands: number[] = [];
+        const banded = await merged(
+          rowsInMemory(fakeGpu().device, layers.length * W * 16 * rows),
+          layers,
+          warps,
+          mode,
+          {
+            sized: (k) => k % 3 === 0,
+            told: (done, of) => {
+              expect(of).toBe(H);
+              bands.push(done);
+            },
+          },
+        );
+        expect(sameBits(banded, whole), `${mode} ${rows}`).toBe(true);
+        // Told band by band.
+        expect(bands.length).toBe(Math.ceil(H / rows));
+        expect(bands.at(-1)).toBe(H);
+      }
+    }
+  });
+
+  it('tells how far, step by step, to the end', async () => {
+    const all = shots();
+    for (const { mode, warps, picks } of [
+      many('hdr', 5),
+      many('focus', 6),
+      many('mean', 5),
+      many('median', 5),
+    ]) {
+      const told: number[] = [];
+      await merged(
+        rowsInMemory(fakeGpu().device),
+        picks.map((k) => all[k]),
+        warps,
+        mode,
+        { told: (done, of) => told.push(done / of) },
+      );
+      // The median a band at a time: here one.
+      expect(told.length, mode).toBeGreaterThan(mode === 'median' ? 0 : 1);
+      expect(
+        told.every((v, i) => !i || v >= told[i - 1]),
+        mode,
+      ).toBe(true);
+      expect(told.at(-1), mode).toBe(1);
+    }
+  });
+
+  it('says which pass the GPU found invalid, never a blank picture', async () => {
+    const all = shots();
+    for (const [mode, count, pass] of [
+      ['median', 70, 'stack median 70 by bits'],
+      ['median', 3, 'line up'],
+      ['mean', 3, 'stack mean'],
+      ['hdr', 3, 'fusion weight'],
+    ] as const) {
+      const gpu = fakeGpu();
+      gpu.invalid.add(pass);
+      const { warps, picks } = many(mode, count);
+      await expect(
+        merged(
+          rowsInMemory(gpu.device),
+          picks.map((k) => all[k]),
+          warps,
+          mode,
+        ),
+      ).rejects.toThrow(`${pass}: invalid pipeline`);
+    }
+  });
+
+  it('past memory, lets go of a band’s rows it could not put up', async () => {
+    const all = shots();
+    for (const mode of ['hdr', 'median', 'mean']) {
+      const gpu = fakeGpu();
+      const pool = new SpillPool(24 * 1024, memoryDisk());
+      const { warps, picks } = many(mode, 3);
+      const output = newPicture(gpu.device, W, H);
+      const given = picks.map((k) => pictureOf(gpu.device, all[k]));
+      // The shots in the pool, so each band's rows are put up.
+      const shotsInPool: GpuShot[] = [];
+      const rows = rowsSpilled(gpu.device, pool);
+      for (const [k, picture] of given.entries()) {
+        const grid = rows.grid(W, H, 4);
+        await rows.run(
+          {
+            name: 'copy',
+            inputs: 1,
+            output: 4,
+            code: '',
+          },
+          [
+            {
+              grid: gridOfPicture(picture),
+              reads: (from, to) => [from, to - 1],
+            },
+          ],
+          grid,
+        );
+        shotsInPool.push({ image: grid, warp: warps[k] });
+      }
+      gpu.failWrites(1);
+      await expect(
+        mergeOn(rows, shotsInPool, mode, gridOfPicture(output)),
+        mode,
+      ).rejects.toThrow('The write failed.');
+      for (const shot of shotsInPool) rows.close(shot.image as never);
+      // Nothing held: neither the band's texture nor its bytes.
+      expect(pool.held, mode).toBe(0);
+      const kept = new Set<unknown>([
+        output.texture,
+        ...given.map((p) => p.texture),
+      ]);
+      expect([...gpu.live].filter((t) => !kept.has(t)).length, mode).toBe(0);
     }
   });
 });

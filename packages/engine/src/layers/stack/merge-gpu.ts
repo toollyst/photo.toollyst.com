@@ -3,9 +3,9 @@ import {
   type BandInput,
   type BandKernel,
   type Grid,
-  MOST_INPUTS,
   type Noted,
   notedOn,
+  type Pile,
   type Rows,
   sameInput,
 } from '../../render/gpu/bands';
@@ -32,17 +32,30 @@ import { focusRadius } from '../../stack/merge';
  */
 
 /**
- * A shot to merge, the size of the result: lined up by `warp` (null: as
- * it is, covering everywhere), or by the warp it will be once found.
+ * A shot of another size than the result, sized only when it is used:
+ * whole (`whole`, a grid `Rows.close` lets go) for one shot at a time, or
+ * a band of its rows (`rows`, both in, let go by `done`) where every
+ * shot's rows of a band are read at once (the median).
+ */
+export type ShotSizing = {
+  whole(): Grid;
+  rows(top: number, bottom: number): { texture: GPUTexture; done(): void };
+};
+
+/**
+ * A shot to merge: at the size of the result, or sized to it when it is
+ * used (`ShotSizing`); lined up by `warp` (null: as it is, covering
+ * everywhere), or by the warp it will be once found.
  */
 export type GpuShot = {
-  image: Grid;
+  image: Grid | ShotSizing;
   warp: Warp | null | Promise<Warp | null>;
 };
 
 /**
  * Shot k's pixel (`x`, `y`) lined up (`warpRows`): its four pixels round
- * the place its row of `table` says, mixed; alpha 1 where it covers, all
+ * the place its row of `table` says (a shot's own table holds it alone,
+ * as shot 0; a group's, its shots in turn), mixed; alpha 1 where it covers, all
  * 0 where it does not. The place is held to the picture (a float may
  * round just past its edge where the doubles are on it).
  */
@@ -303,20 +316,8 @@ fn pixel(x: i32, y: i32) -> vec4f {
 `,
 };
 
-const STATS: Record<string, string> = {
-  mean: /* wgsl */ `
-  var sum = 0.0;
-  for (var i = 0; i < n; i++) { sum = sum + (*v)[i]; }
-  return sum / f32(n);`,
-  lighten: /* wgsl */ `
-  var most = (*v)[0];
-  for (var i = 1; i < n; i++) { most = max(most, (*v)[i]); }
-  return most;`,
-  darken: /* wgsl */ `
-  var least = (*v)[0];
-  for (var i = 1; i < n; i++) { least = min(least, (*v)[i]); }
-  return least;`,
-  median: /* wgsl */ `
+/** The median of a pixel's `n` values in `v` (`stackPixels`): sorted, the middle one or the mean of the middle two. */
+const MEDIAN = /* wgsl */ `
   for (var i = 1; i < n; i++) {
     let held = (*v)[i];
     var j = i - 1;
@@ -328,134 +329,200 @@ const STATS: Record<string, string> = {
   }
   let middle = n / 2;
   if (n % 2 == 1) { return (*v)[middle]; }
-  return ((*v)[middle - 1] + (*v)[middle]) / 2.0;`,
-};
+  return ((*v)[middle - 1] + (*v)[middle]) / 2.0;`;
 
-/** `stackPixels` over `count` shots (`mode`: mean, lighten, darken, median), each lined up where it covers. */
-function stackOf(count: number, mode: string): BandKernel {
-  const stat = STATS[mode];
-  if (!stat) throw new Error(`Merge photos has no mode "${mode}".`);
-  const shots = Array.from(
-    { length: count },
-    (_, k) => /* wgsl */ `
-  {
-    let c = shot_at(in${k}, band.inputs[${k}], ${k}, x, y);
+/**
+ * The most shots whose median a pixel sorts in its own arrays (three of
+ * as many floats, within what a shader's function may hold); past it, it
+ * selects the middle ones by their bits (`RADIX`): the same values.
+ */
+const SORTED = 64;
+
+/**
+ * The `rank`th least (from 0) of channel `ch` of the pile's colors that
+ * cover the pixel: their bits in the floats' order, 8 at a time from the
+ * top, each round counting the values that share what is found so far by
+ * their next 8 bits (256 counts, whatever the shots' number). The very
+ * value, as sorting finds it.
+ */
+const RADIX = (count: number) => /* wgsl */ `
+fn ordered_of(v: f32) -> u32 {
+  let b = bitcast<u32>(v);
+  return select(b ^ 0x80000000u, ~b, (b & 0x80000000u) != 0u);
+}
+fn float_of(o: u32) -> f32 {
+  return bitcast<f32>(select(~o, o ^ 0x80000000u, (o & 0x80000000u) != 0u));
+}
+fn ranked(x: i32, y: i32, ch: i32, rank: u32) -> f32 {
+  var found = 0u;
+  var mask = 0u;
+  var left = rank;
+  var counts: array<u32, 256>;
+  for (var shift = 24; shift >= 0; shift -= 8) {
+    for (var d = 0; d < 256; d++) { counts[d] = 0u; }
+    for (var k = 0; k < ${count}; k++) {
+      let c = pile_load(k, x, y);
+      if (c.a <= 0.5) { continue; }
+      let o = ordered_of(c[ch]);
+      if ((o & mask) != found) { continue; }
+      counts[(o >> u32(shift)) & 255u] += 1u;
+    }
+    var d = 0u;
+    loop {
+      if (left < counts[d]) { break; }
+      left -= counts[d];
+      d += 1u;
+    }
+    found |= d << u32(shift);
+    mask |= 255u << u32(shift);
+  }
+  return float_of(found);
+}
+fn median_of(x: i32, y: i32, ch: i32, n: u32) -> f32 {
+  let middle = n / 2u;
+  if (n % 2u == 1u) { return ranked(x, y, ch, middle); }
+  return (ranked(x, y, ch, middle - 1u) + ranked(x, y, ch, middle)) / 2.0;
+}
+`;
+
+/**
+ * Each pixel's median of the shots that cover it (`stackPixels`), read
+ * from a pile of `count` shots lined up (`pile_load`).
+ */
+function medianOf(count: number): BandKernel {
+  const sorted = count <= SORTED;
+  return {
+    name: `stack median ${count}${sorted ? '' : ' by bits'}`,
+    inputs: 0,
+    output: 4,
+    pile: true,
+    code: sorted
+      ? /* wgsl */ `
+fn stat(v: ptr<function, array<f32, ${count}>>, n: i32) -> f32 {${MEDIAN}
+}
+fn pixel(x: i32, y: i32) -> vec4f {
+  var r: array<f32, ${count}>;
+  var g: array<f32, ${count}>;
+  var b: array<f32, ${count}>;
+  var n = 0;
+  for (var k = 0; k < ${count}; k++) {
+    let c = pile_load(k, x, y);
     if (c.a > 0.5) {
       r[n] = c.r;
       g[n] = c.g;
       b[n] = c.b;
       n = n + 1;
     }
-  }`,
-  ).join('');
-  return {
-    name: `stack ${mode} ${count}`,
-    inputs: count,
-    output: 4,
-    table: true,
-    code: /* wgsl */ `
-${SHOT_AT}
-fn stat(v: ptr<function, array<f32, ${count}>>, n: i32) -> f32 {${stat}
-}
-fn pixel(x: i32, y: i32) -> vec4f {
-  var r: array<f32, ${count}>;
-  var g: array<f32, ${count}>;
-  var b: array<f32, ${count}>;
-  var n = 0;${shots}
+  }
   return vec4f(stat(&r, n), stat(&g, n), stat(&b, n), 1.0);
+}
+`
+      : /* wgsl */ `
+${RADIX(count)}
+fn pixel(x: i32, y: i32) -> vec4f {
+  var n = 0u;
+  for (var k = 0; k < ${count}; k++) {
+    if (pile_load(k, x, y).a > 0.5) { n += 1u; }
+  }
+  return vec4f(median_of(x, y, 0, n), median_of(x, y, 1, n), median_of(x, y, 2, n), 1.0);
 }
 `,
   };
 }
 
+/** How the per-pixel modes keep a shot that covers (`acc`: the stack so far, its count in alpha). */
+const KEEP: Record<string, string> = {
+  mean: 'acc.rgb + c.rgb',
+  lighten: 'select(max(acc.rgb, c.rgb), c.rgb, acc.a == 0.0)',
+  darken: 'select(min(acc.rgb, c.rgb), c.rgb, acc.a == 0.0)',
+};
+
 /**
- * `stackOf` over a pile of `count` shots lined up (`pile_load`): the
- * mean, lightest and darkest kept as each shot is read, the median from
- * them all.
+ * A shot (the last input, its own table) lined up added to the stack so
+ * far (in0, but for the first shot): `stackPixels`' sum, lightest or
+ * darkest of the shots that cover each pixel, in the shots' order, and
+ * their count in alpha.
  */
-function piledStackOf(count: number, mode: string): BandKernel {
-  const read = (keep: string) => /* wgsl */ `
-  for (var k = 0; k < ${count}; k++) {
-    let c = pile_load(k, x, y);
-    if (c.a > 0.5) {${keep}
-      n = n + 1;
-    }
-  }`;
-  const kept: Record<string, string> = {
-    mean: /* wgsl */ `
-fn pixel(x: i32, y: i32) -> vec4f {
-  var sum = vec3f(0.0);
-  var n = 0;${read(`
-      sum = sum + c.rgb;`)}
-  return vec4f(sum / f32(n), 1.0);
-}`,
-    lighten: /* wgsl */ `
-fn pixel(x: i32, y: i32) -> vec4f {
-  var most = vec3f(0.0);
-  var n = 0;${read(`
-      most = select(max(most, c.rgb), c.rgb, n == 0);`)}
-  return vec4f(most, 1.0);
-}`,
-    darken: /* wgsl */ `
-fn pixel(x: i32, y: i32) -> vec4f {
-  var least = vec3f(0.0);
-  var n = 0;${read(`
-      least = select(min(least, c.rgb), c.rgb, n == 0);`)}
-  return vec4f(least, 1.0);
-}`,
-    median: /* wgsl */ `
-fn stat(v: ptr<function, array<f32, ${count}>>, n: i32) -> f32 {${STATS.median}
-}
-fn pixel(x: i32, y: i32) -> vec4f {
-  var r: array<f32, ${count}>;
-  var g: array<f32, ${count}>;
-  var b: array<f32, ${count}>;
-  var n = 0;${read(`
-      r[n] = c.r;
-      g[n] = c.g;
-      b[n] = c.b;`)}
-  return vec4f(stat(&r, n), stat(&g, n), stat(&b, n), 1.0);
-}`,
-  };
-  const code = kept[mode];
-  if (!code) throw new Error(`Merge photos has no mode "${mode}".`);
+function stackedOf(mode: string, first: boolean): BandKernel {
+  const keep = KEEP[mode];
+  if (!keep) throw new Error(`Merge photos has no mode "${mode}".`);
+  const shot = first ? 0 : 1;
   return {
-    name: `stack ${mode} ${count} piled`,
-    inputs: 0,
+    name: `stack ${mode}${first ? ' first' : ''}`,
+    inputs: shot + 1,
     output: 4,
-    pile: true,
-    code,
+    table: true,
+    code: /* wgsl */ `
+${SHOT_AT}
+fn pixel(x: i32, y: i32) -> vec4f {
+  let acc = ${first ? 'vec4f(0.0)' : 'load(in0, band.inputs[0], x, y)'};
+  let c = shot_at(in${shot}, band.inputs[${shot}], 0, x, y);
+  if (c.a <= 0.5) { return acc; }
+  return vec4f(${keep}, acc.a + 1.0);
+}
+`,
+  };
+}
+
+/** The stack (in0) as it comes out, opaque: the mean its sum over its count, the lightest and darkest as they are. */
+function stackedOut(mode: string): BandKernel {
+  return {
+    name: `stack ${mode} out`,
+    inputs: 1,
+    output: 4,
+    code: /* wgsl */ `
+fn pixel(x: i32, y: i32) -> vec4f {
+  let acc = load(in0, band.inputs[0], x, y);
+  return vec4f(${mode === 'mean' ? 'acc.rgb / acc.a' : 'acc.rgb'}, 1.0);
+}
+`,
   };
 }
 
 /** How many shots focus stacking works out the sharpness of at once, a channel each. */
 const AT_ONCE = 4;
 
+/** A shot's warp, found: the floats its rows are read by (`warpRead`) and its table on the GPU. */
+type Table = { found: Warp | null; floats: Float32Array; buffer: GPUBuffer };
+
+/** A shot (`image`, at the result's size) and its table, as a pass over it lined up reads it. */
+type Lined = { image: Grid; table: Table };
+
 /**
- * The shots' (`ks`, at most `AT_ONCE`) weights in focus stacking, read
- * lined up straight from the shots (`shot(k, reach)`: the rows a pass
- * reads of shot k, `reach` rows round its own lined up) by `table`, their
- * colors lined up noted in `noted`: their sharpness worked out together,
- * a channel each (each channel's the same floats as alone).
+ * The group's (at most `AT_ONCE`) weights in focus stacking, read lined
+ * up straight from the shots, their colors lined up noted in `noted`:
+ * their sharpness worked out together, a channel each (each channel's the
+ * same floats as alone).
  */
 async function focusWeights(
   rows: Rows,
-  ks: number[],
-  shot: (k: number, reach: number) => BandInput,
-  table: GPUBuffer,
+  group: Lined[],
+  lining: (shot: Lined, reach?: number) => BandInput,
   noted: Noted,
   width: number,
   height: number,
 ): Promise<Grid[]> {
+  const { device } = rows;
+  // The group's tables in turn, shot i of the group i of this table.
+  const rowsOf = height * ROW_FLOATS;
+  const together = new Float32Array(group.length * rowsOf);
+  for (const [i, { table }] of group.entries()) {
+    together.set(table.floats, i * rowsOf);
+  }
+  const buffer = device.createBuffer({
+    size: together.byteLength,
+    usage: BUFFER.STORAGE | BUFFER.COPY_DST,
+  });
+  device.queue.writeBuffer(buffer, 0, together);
   const weights: Grid[] = [];
   const sharp = rows.grid(width, height, 4);
   try {
     await rows.run(
-      contrastOf(ks.length),
-      ks.map((k) => shot(k, 1)),
+      contrastOf(group.length),
+      group.map((shot) => lining(shot, 1)),
       sharp,
-      ks,
-      table,
+      group.map((_, i) => i),
+      buffer,
     );
     for (const radius of boxRadii(focusRadius(width, height))) {
       // A box of one pixel leaves each value as it is.
@@ -474,15 +541,15 @@ async function focusWeights(
         rows.close(across);
       }
     }
-    for (const [i, k] of ks.entries()) {
+    for (const [i, shot] of group.entries()) {
       const weight = rows.grid(width, height, 1);
       weights.push(weight);
       await rows.run(
         FOCUS_WEIGHT,
-        [sameInput(sharp), shot(k, 0)],
+        [sameInput(sharp), lining(shot)],
         weight,
-        [k, i],
-        table,
+        [0, i],
+        shot.table.buffer,
         noted,
       );
     }
@@ -491,6 +558,7 @@ async function focusWeights(
     throw error;
   } finally {
     rows.close(sharp);
+    buffer.destroy();
   }
   return weights;
 }
@@ -498,177 +566,309 @@ async function focusWeights(
 /**
  * The shots merged by `mode` (`hdr`, `focus`, `median`, `mean`,
  * `lighten`, `darken`) into `output` (RGBA, opaque, their size), the
- * first the reference the others are lined up to; `merged` told how many
- * are merged (the blends' shot by shot, the others' all at once).
+ * first the reference the others are lined up to; `merged` told how far
+ * (`done` of `of`). What it holds does not grow with the shots: a shot of
+ * another size is sized when it is used and let go after, the per-pixel
+ * modes add one shot at a time to one stack, the median reads each
+ * band's shots from a pile, and the blends keep only their weights'
+ * total, each shot's weight worked out again as it is blended.
  */
 export async function mergeOn(
   rows: Rows,
   shots: GpuShot[],
   mode: string,
   output: Grid,
-  merged: (done: number) => void = () => {},
+  merged: (done: number, of: number) => void = () => {},
 ) {
   const { device } = rows;
   const { width, height } = output;
   const count = shots.length;
-  const table = new Float32Array(count * height * ROW_FLOATS);
-  const buffer = device.createBuffer({
-    size: table.byteLength,
-    usage: BUFFER.STORAGE | BUFFER.COPY_DST,
-  });
   const noted = notedOn(device);
   /**
-   * Each shot's warp, its rows of the table written once it is found: a
-   * shot is merged as soon as its own is, while the others are found.
+   * Each shot's table once its warp is found: a shot is merged as soon as
+   * its own is, while the others are found.
    */
-  const warps = shots.map(async ({ warp }, k) => {
+  const tables = shots.map(async ({ warp }): Promise<Table> => {
     const found = await warp;
-    const at = k * height * ROW_FLOATS;
-    warpTable(found, width, height, table, at);
-    device.queue.writeBuffer(
-      buffer,
-      at * 4,
-      table.subarray(at, at + height * ROW_FLOATS),
-    );
-    return found;
+    const floats = new Float32Array(height * ROW_FLOATS);
+    warpTable(found, width, height, floats, 0);
+    const buffer = device.createBuffer({
+      size: floats.byteLength,
+      usage: BUFFER.STORAGE | BUFFER.COPY_DST,
+    });
+    device.queue.writeBuffer(buffer, 0, floats);
+    return { found, floats, buffer };
   });
   // Waited on below; a failure is told there, never unheard.
-  for (const warp of warps) warp.catch(() => {});
-  /** Shot k as the passes that line it up read it, `reach` rows round each row lined up. */
-  const lining = (k: number, reach = 0): BandInput => ({
-    grid: shots[k].image,
+  for (const table of tables) table.catch(() => {});
+  /** A shot as the passes that line it up read it, `reach` rows round each row lined up. */
+  const lining = ({ image, table }: Lined, reach = 0): BandInput => ({
+    grid: image,
     reads: (from, to) =>
       warpRead(
-        table,
-        k * height * ROW_FLOATS,
+        table.floats,
+        0,
         height,
         Math.max(0, from - reach),
         Math.min(height, to + reach),
       ),
   });
+  /** Shot k at the result's size, sized now when it is not. */
+  const open = async (k: number): Promise<Lined> => {
+    const table = await tables[k];
+    const { image } = shots[k];
+    return { image: 'whole' in image ? image.whole() : image, table };
+  };
+  /** Lets go of shot k's grid when it was made here (sized, or lined up). */
+  const shut = (k: number, grid: Grid) => {
+    if (grid !== shots[k].image) rows.close(grid);
+  };
   try {
-    if (mode !== 'hdr' && mode !== 'focus') {
-      await Promise.all(warps);
-      if (count <= MOST_INPUTS) {
-        await rows.run(
-          stackOf(count, mode),
-          shots.map((_, k) => lining(k)),
-          output,
-          [],
-          buffer,
-        );
-        merged(count);
-        return;
-      }
-      // More shots than a pass binds: each band's shots lined up into a
-      // pile, read as one.
-      await rows.run(
-        piledStackOf(count, mode),
-        [],
-        output,
-        [],
-        buffer,
-        undefined,
-        {
-          fill: WARP,
-          sources: shots.map((_, k) => ({ input: lining(k), values: [k] })),
-        },
-      );
-      merged(count);
-      return;
-    }
-    // Each shot's weight, and the least and most of them all lined up.
-    const weights: Grid[] = [];
-    try {
-      if (mode === 'hdr') {
-        for (let k = 0; k < count; k++) {
-          await warps[k];
-          const weight = rows.grid(width, height, 1);
-          weights.push(weight);
-          await rows.run(
-            FUSION_WEIGHT,
-            [lining(k, 1)],
-            weight,
-            [k],
-            buffer,
-            noted,
-          );
-        }
-      } else {
-        for (let first = 0; first < count; first += AT_ONCE) {
-          const ks = Array.from(
-            { length: Math.min(AT_ONCE, count - first) },
-            (_, i) => first + i,
-          );
-          await Promise.all(ks.map((k) => warps[k]));
-          weights.push(
-            ...(await focusWeights(
-              rows,
-              ks,
-              lining,
-              buffer,
-              noted,
-              width,
-              height,
-            )),
-          );
-        }
-      }
-    } catch (error) {
-      for (const weight of weights) rows.close(weight);
-      throw error;
-    }
-    // Normalized: each pixel's weights add up to one.
-    const total = rows.grid(width, height, 1);
-    const normal: Grid[] = [];
-    try {
-      // As many as a pass binds at a time, the total so far first (the
-      // same sum, weight after weight).
-      for (let first = 0; first < count; ) {
-        const carried = first ? [total] : [];
-        const next = Math.min(count, first + MOST_INPUTS - carried.length);
-        await rows.run(
-          totalOf(carried.length + next - first),
-          [...carried, ...weights.slice(first, next)].map(sameInput),
-          total,
-        );
-        first = next;
-      }
-      for (const weight of weights) {
-        const out = rows.grid(width, height, 1);
-        normal.push(out);
-        await rows.run(NORMALIZE, [sameInput(weight), sameInput(total)], out, [
-          count,
-        ]);
-        rows.close(weight);
-      }
-    } catch (error) {
-      for (const grid of [...weights, ...normal]) rows.close(grid);
-      throw error;
-    } finally {
-      rows.close(total);
-    }
-    /** Shot k lined up: as it is when its warp is none. */
-    const linedUp = async (k: number) => {
-      if (!(await warps[k])) return shots[k].image;
-      const image = rows.grid(width, height, 4);
+    if (mode === 'median') {
+      await mergeMedian(rows, shots, tables, lining, output, merged);
+    } else if (mode !== 'hdr' && mode !== 'focus') {
+      // One shot at a time onto the stack, then out.
+      const stack = rows.grid(width, height, 4);
       try {
-        await rows.run(WARP, [lining(k)], image, [k], buffer);
+        for (let k = 0; k < count; k++) {
+          const shot = await open(k);
+          try {
+            await rows.run(
+              stackedOf(mode, k === 0),
+              [...(k ? [sameInput(stack)] : []), lining(shot)],
+              stack,
+              [],
+              shot.table.buffer,
+            );
+          } finally {
+            shut(k, shot.image);
+          }
+          merged(k + 1, count + 1);
+        }
+        await rows.run(stackedOut(mode), [sameInput(stack)], output);
+      } finally {
+        rows.close(stack);
+      }
+      merged(count + 1, count + 1);
+    } else {
+      await mergeBlended(
+        rows,
+        mode,
+        count,
+        open,
+        shut,
+        lining,
+        noted,
+        output,
+        (done) => merged(done, count * 2),
+      );
+    }
+    await rows.validated();
+  } finally {
+    noted.close();
+    for (const table of await Promise.allSettled(tables)) {
+      if (table.status === 'fulfilled') table.value.buffer.destroy();
+    }
+  }
+}
+
+/** The median of each pixel's shots, a band's shots lined up into a pile at a time. */
+async function mergeMedian(
+  rows: Rows,
+  shots: GpuShot[],
+  tables: Promise<Table>[],
+  lining: (shot: Lined, reach?: number) => BandInput,
+  output: Grid,
+  merged: (done: number, of: number) => void,
+) {
+  const { width, height } = output;
+  const sources: Pile['sources'] = [];
+  for (const [k, { image }] of shots.entries()) {
+    const table = await tables[k];
+    if (!('whole' in image)) {
+      sources.push({
+        input: lining({ image, table }),
+        values: [0],
+        table: table.buffer,
+      });
+      continue;
+    }
+    // Sized a band's rows at a time, as the band reads them.
+    const rowsOnly: Grid = {
+      width,
+      height,
+      channels: 4,
+      texture: null,
+      plane: null,
+      owned: false,
+    };
+    sources.push({
+      input: lining({ image: rowsOnly, table }),
+      values: [0],
+      table: table.buffer,
+      made: (top, bottom) => image.rows(top, bottom),
+    });
+  }
+  await rows.run(medianOf(shots.length), [], output, [], undefined, undefined, {
+    fill: WARP,
+    sources,
+    banded: merged,
+  });
+}
+
+/**
+ * Exposure fusion or focus stacking: each shot's weight added to their
+ * total first, then each shot's weight worked out again, over the total,
+ * blended in the pyramid with the shot lined up; one shot (focus: a group
+ * of them) held at a time. `merged` told the steps done, of twice the
+ * shots.
+ */
+async function mergeBlended(
+  rows: Rows,
+  mode: string,
+  count: number,
+  open: (k: number) => Promise<Lined>,
+  shut: (k: number, grid: Grid) => void,
+  lining: (shot: Lined, reach?: number) => BandInput,
+  noted: Noted,
+  output: Grid,
+  merged: (done: number) => void,
+) {
+  const { width, height } = output;
+  const group = mode === 'focus' ? AT_ONCE : 1;
+  /** The shots from `first` (a group of them) and their weights, each colors noted. */
+  const weighed = async (first: number) => {
+    const shots: Lined[] = [];
+    try {
+      for (let k = first; k < Math.min(count, first + group); k++) {
+        shots.push(await open(k));
+      }
+      if (mode === 'focus') {
+        const weights = await focusWeights(
+          rows,
+          shots,
+          lining,
+          noted,
+          width,
+          height,
+        );
+        return { shots, weights };
+      }
+      const weight = rows.grid(width, height, 1);
+      try {
+        await rows.run(
+          FUSION_WEIGHT,
+          [lining(shots[0], 1)],
+          weight,
+          [0],
+          shots[0].table.buffer,
+          noted,
+        );
       } catch (error) {
-        rows.close(image);
+        rows.close(weight);
         throw error;
       }
-      return image;
+      return { shots, weights: [weight] };
+    } catch (error) {
+      for (const [i, shot] of shots.entries()) shut(first + i, shot.image);
+      throw error;
+    }
+  };
+  // The weights added up, weight after weight (`totalOf`'s sum).
+  let total: Grid | null = null;
+  try {
+    for (let first = 0; first < count; first += group) {
+      const { shots, weights } = await weighed(first);
+      for (const [i, shot] of shots.entries()) shut(first + i, shot.image);
+      try {
+        for (const weight of weights) {
+          if (!total) {
+            total = weight;
+            continue;
+          }
+          await rows.run(
+            totalOf(2),
+            [sameInput(total), sameInput(weight)],
+            total,
+          );
+          rows.close(weight);
+        }
+      } catch (error) {
+        for (const weight of weights) if (weight !== total) rows.close(weight);
+        throw error;
+      }
+      merged(Math.min(count, first + group));
+    }
+    const sum = total as unknown as Grid;
+    // Then each again, over the total, into the pyramid, a group at a
+    // time; a shot and its weight handed on are no longer held.
+    let held: {
+      first: number;
+      shots: (Lined | null)[];
+      weights: (Grid | null)[];
+    } | null = null;
+    const letGo = () => {
+      if (!held) return;
+      for (const [i, shot] of held.shots.entries()) {
+        if (shot) shut(held.first + i, shot.image);
+      }
+      for (const weight of held.weights) if (weight) rows.close(weight);
+      held = null;
     };
-    const drop = (k: number, image: Grid) => {
-      if (image !== shots[k].image) rows.close(image);
-      merged(k + 1);
+    const pictureOf = async (k: number) => {
+      const first = k - (k % group);
+      if (held?.first !== first) {
+        letGo();
+        held = { first, ...(await weighed(first)) };
+      }
+      const now = held;
+      const i = k - first;
+      const shot = now.shots[i] as Lined;
+      const weight = now.weights[i] as Grid;
+      const normal = rows.grid(width, height, 1);
+      try {
+        await rows.run(NORMALIZE, [sameInput(weight), sameInput(sum)], normal, [
+          count,
+        ]);
+      } catch (error) {
+        rows.close(normal);
+        throw error;
+      }
+      rows.close(weight);
+      now.weights[i] = null;
+      if (!shot.table.found) {
+        now.shots[i] = null;
+        return { image: shot.image, weight: normal };
+      }
+      // Lined up into a grid of its own; the shot as it was let go.
+      const image = rows.grid(width, height, 4);
+      try {
+        await rows.run(WARP, [lining(shot)], image, [0], shot.table.buffer);
+      } catch (error) {
+        rows.close(image);
+        rows.close(normal);
+        throw error;
+      }
+      shut(k, shot.image);
+      now.shots[i] = null;
+      return { image, weight: normal };
     };
-    await pyramidBlendOn(rows, count, linedUp, drop, normal, output, () =>
-      noted.read(),
-    );
+    try {
+      await pyramidBlendOn(
+        rows,
+        count,
+        pictureOf,
+        (k, image) => {
+          shut(k, image);
+          merged(count + k + 1);
+        },
+        output,
+        () => noted.read(),
+      );
+    } finally {
+      letGo();
+    }
   } finally {
-    buffer.destroy();
-    noted.close();
+    if (total) rows.close(total);
   }
 }
