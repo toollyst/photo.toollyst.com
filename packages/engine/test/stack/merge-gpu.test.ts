@@ -295,6 +295,26 @@ function pixelOf(name: string): Pixel {
           : 0,
       );
   }
+  if (what === 'boxes') {
+    // Each box worked out from the last, a line's alone, past the edge
+    // the edge's: `boxBlur`'s, its sums whole.
+    const down = rest[0] === 'down';
+    const radii = rest.slice(1).map(Number);
+    return (x, y, [view], values) => {
+      const along = down ? y : x;
+      const length = down ? view.height : view.width;
+      const boxed = (k: number, at: number): number[] => {
+        const c = Math.min(length - 1, Math.max(0, at));
+        if (k < 0) return load(view, down ? x : c, down ? c : y);
+        let sum = [0, 0, 0, 0];
+        for (let j = -radii[k]; j <= radii[k]; j++) {
+          sum = add(sum, boxed(k - 1, c + j));
+        }
+        return scale(sum, values[k]);
+      };
+      return boxed(radii.length - 1, along);
+    };
+  }
   if (what === 'box') {
     const down = rest[0] === 'down';
     return (x, y, [view], values) => {
@@ -306,12 +326,25 @@ function pixelOf(name: string): Pixel {
     };
   }
   if (name.startsWith('focus weight')) {
-    const weighed = weighingOf(name, 2, 2);
+    // Only the weight over the total reads the shot; the others where it
+    // covers from its table alone.
+    const normal = name.endsWith(' normal');
+    const weighed = weighingOf(name, normal ? 2 : 1, 2);
     return (x, y, ins, values, table, size, note) => {
-      const c = shotAt(ins[1], table, values[0], x, y, size.height);
-      note(c);
-      const w =
-        c[3] > 0.5 ? f((load(ins[0], x, y)[values[1]] * 100 + 1e-6) ** 4) : 0;
+      let c = [0, 0, 0, 0];
+      let covers: boolean;
+      if (normal) {
+        c = shotAt(ins[1], table, values[0], x, y, size.height);
+        note(c);
+        covers = c[3] > 0.5;
+      } else {
+        const o = (values[0] * size.height + y) * ROW_FLOATS;
+        covers =
+          x >= (table as Float32Array)[o] && x < (table as Float32Array)[o + 1];
+      }
+      const w = covers
+        ? f((load(ins[0], x, y)[values[1]] * 100 + 1e-6) ** 4)
+        : 0;
       return weighed(w, c, ins, values, x, y);
     };
   }
@@ -522,7 +555,11 @@ function fakeGpu() {
           ? [16, 64]
           : label === 'box down'
             ? [64, 16]
-            : [16, 16];
+            : label.startsWith('boxes across')
+              ? [256, 1]
+              : label.startsWith('boxes down')
+                ? [1, 256]
+                : [16, 16];
     const first =
       label === 'box down'
         ? Math.floor(from / groupHeight) * groupHeight

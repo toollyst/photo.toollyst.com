@@ -1,5 +1,6 @@
 import { boxRadii } from '../../core/box-blur';
 import {
+  around,
   type BandInput,
   type BandKernel,
   type Grid,
@@ -312,6 +313,89 @@ fn main(
 `,
 });
 
+/** Pixels along a workgroup of the fused box passes works out (`boxesOf`). */
+const SPAN = 256;
+/** Its threads. */
+const SPAN_THREADS = 256;
+/**
+ * The farthest the fused box passes reach (the radii together): what a
+ * workgroup holds of its line, twice over, is within the 16 KB WebGPU
+ * gives every device. Farther (a short side past about 13 000 pixels),
+ * a pass a box (`boxOf`).
+ */
+const FUSED_REACH = 128;
+
+/**
+ * All of `radii`'s boxes of `boxBlur` of each channel, across or down,
+ * edges held, in one pass: a workgroup's run of `SPAN` pixels along a line
+ * and the radii's reach either side read once into its memory (held at
+ * the edges), each box worked out from the last there, as far out as the
+ * boxes after it read (where a box past the edge reads, it reads the
+ * edge's, as `boxBlur` does), its sum of the box's pixels times its scale
+ * (`band_value(k)`). Across or down first, the same blur (each box a
+ * line's alone); its sums whole, not run along.
+ */
+function boxesOf(down: boolean, radii: number[]): BandKernel {
+  const reach = radii.reduce((sum, r) => sum + r, 0);
+  const held = SPAN + 2 * reach;
+  let left = reach;
+  const boxes = radii.map((r, k) => {
+    const from = k % 2 ? 'b' : 'a';
+    const to = k % 2 ? 'a' : 'b';
+    const after = left - r;
+    const code = /* wgsl */ `
+  for (var i = i32(index); i < ${SPAN + 2 * after}; i += ${SPAN_THREADS}) {
+    let c = clamp(start - ${after} + i, 0, length - 1) - (start - ${left});
+    var sum = vec4f(0.0);
+    for (var j = -${r}; j <= ${r}; j++) { sum = sum + ${from}[c + j]; }
+    ${to}[i] = sum * band_value(${k}u);
+  }
+  workgroupBarrier();`;
+    left = after;
+    return code;
+  });
+  const last = radii.length % 2 ? 'b' : 'a';
+  return {
+    name: `boxes ${down ? 'down' : 'across'} ${radii.join(' ')}`,
+    inputs: 1,
+    output: 4,
+    group: down ? { width: 1, height: SPAN } : { width: SPAN, height: 1 },
+    code: /* wgsl */ `
+var<workgroup> a: array<vec4f, ${held}>;
+var<workgroup> b: array<vec4f, ${held}>;
+@compute @workgroup_size(${SPAN_THREADS})
+fn main(
+  @builtin(workgroup_id) group: vec3u,
+  @builtin(local_invocation_index) index: u32,
+) {
+  ${
+    down
+      ? `let x = i32(group.x);
+  let length = band.size.y;
+  let start = band.size.z + i32(group.y) * ${SPAN};
+  let end = band.size.w;`
+      : `let y = band.size.z + i32(group.y);
+  let length = band.size.x;
+  let start = i32(group.x) * ${SPAN};
+  let end = band.size.x;`
+  }
+  for (var i = i32(index); i < ${held}; i += ${SPAN_THREADS}) {
+    let at = clamp(start - ${reach} + i, 0, length - 1);
+    a[i] = load(in0, band.inputs[0], ${down ? 'x, at' : 'at, y'});
+  }
+  workgroupBarrier();
+${boxes.join('\n')}
+  for (var i = i32(index); i < ${SPAN}; i += ${SPAN_THREADS}) {
+    let at = start + i;
+    if (at < end) {
+      textureStore(written, vec2i(${down ? 'x, at - band.size.z' : 'at, y - band.size.z'}), ${last}[i]);
+    }
+  }
+}
+`,
+  };
+}
+
 /** The rows a box pass down (`radius`) reads for rows `from`–`to`: its runs' whole, and `radius` round them. */
 const boxReads =
   (height: number, radius: number) => (from: number, to: number) =>
@@ -324,25 +408,34 @@ const boxReads =
 
 /**
  * Each pixel's weight in focus stacking (`focusWeight` of in0's channel
- * `band_value(1)`), 0 where shot `band_value(0)` (in1) lined up does not
- * cover, made as `how` says (the total in2); its colors lined up noted
- * (the blend keeps within them).
+ * `band_value(1)`), 0 where shot `band_value(0)` lined up does not cover,
+ * made as `how` says (the total the last input). Only the weight over
+ * the total reads the shot (in1): it goes with its colors lined up, which
+ * it notes (the blend keeps within them); the others need only where it
+ * covers, which its table says (`shot_at` reads nothing there).
  */
 function focusWeightOf(how: Weighing): BandKernel {
-  const { inputs, output, value } = weighing(how, 2, 2);
+  const normal = how === 'normal';
+  const { inputs, output, value } = weighing(how, normal ? 2 : 1, 2);
   return {
     name: `focus weight${how === 'weight' ? '' : ` ${how}`}`,
-    inputs: 2 + inputs,
+    inputs: (normal ? 2 : 1) + inputs,
     output,
     table: true,
-    notes: true,
+    notes: normal,
     code: /* wgsl */ `
-${SHOT_AT}
+${normal ? SHOT_AT : ''}
 fn pixel(x: i32, y: i32) -> vec4f {
-  let c = shot_at(in1, band.inputs[1], i32(band_value(0u)), x, y);
+  ${
+    normal
+      ? `let c = shot_at(in1, band.inputs[1], i32(band_value(0u)), x, y);
   note(c.rgb);
+  let covers = c.a > 0.5;`
+      : `let o = u32(i32(band_value(0u)) * band.size.y + y) * ${ROW_FLOATS}u;
+  let covers = x >= i32(table[o]) && x < i32(table[o + 1u]);`
+  }
   var w = 0.0;
-  if (c.a > 0.5) {
+  if (covers) {
     let s = load(in0, band.inputs[0], x, y)[i32(band_value(1u))] * 100.0 + 1e-6;
     let s2 = s * s;
     w = s2 * s2;
@@ -579,9 +672,30 @@ async function sharpnessOf(
       group.map((_, i) => i),
       buffer,
     );
-    for (const radius of boxRadii(focusRadius(width, height))) {
-      // A box of one pixel leaves each value as it is.
-      if (!radius) continue;
+    // A box of one pixel leaves each value as it is.
+    const radii = boxRadii(focusRadius(width, height)).filter(Boolean);
+    const reach = radii.reduce((sum, r) => sum + r, 0);
+    if (radii.length && reach <= FUSED_REACH) {
+      const across = rows.grid(width, height, 4);
+      const values = radii.map((r) => 1 / (r * 2 + 1));
+      try {
+        await rows.run(
+          boxesOf(false, radii),
+          [sameInput(sharp)],
+          across,
+          values,
+        );
+        await rows.run(
+          boxesOf(true, radii),
+          [around(across, reach)],
+          sharp,
+          values,
+        );
+      } finally {
+        rows.close(across);
+      }
+    }
+    for (const radius of reach <= FUSED_REACH ? [] : radii) {
       const across = rows.grid(width, height, 4);
       const values = [1 / (radius * 2 + 1), radius];
       try {
@@ -818,7 +932,11 @@ async function mergeBlended(
       weigh: (i: number, how: Weighing, out: Grid, more: BandInput[]) =>
         rows.run(
           focusWeightOf(how),
-          [sameInput(sharp), lining(shots[i]), ...more],
+          [
+            sameInput(sharp),
+            ...(how === 'normal' ? [lining(shots[i])] : []),
+            ...more,
+          ],
           out,
           values(how, [0, i]),
           shots[i].table.buffer,
