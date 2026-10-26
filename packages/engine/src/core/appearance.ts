@@ -57,8 +57,12 @@ export const APPEARANCE_DASHES = [
 ] as const;
 export type AppearanceDash = (typeof APPEARANCE_DASHES)[number];
 
-/** The longest a width, dash or move may be, in % of the layer's unit. */
-export const MAX_APPEARANCE_LENGTH = 100;
+/**
+ * The longest a width, dash or move may be, in % of the layer's unit: on
+ * text the unit is the font size, and Illustrator's 1000 pt stroke on its
+ * least type, 0.1 pt, is a million percent of it (RT-180b; was 100).
+ */
+export const MAX_APPEARANCE_LENGTH = 1_000_000;
 /** Custom dashes: three dash and gap pairs. */
 export const MAX_APPEARANCE_DASHES = 6;
 
@@ -161,6 +165,11 @@ const numberOr = (
     ? Math.round(clamp(value, min, max) * 100) / 100
     : fallback;
 
+const lengthOr = (value: unknown, fallback: number, min: number) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? clamp(value, min, MAX_APPEARANCE_LENGTH)
+    : fallback;
+
 const colorOr = (value: unknown, fallback: string) =>
   typeof value === 'string' && (HEX.test(value) || value === 'transparent')
     ? value.toLowerCase()
@@ -172,8 +181,10 @@ export function resolveEntry(value: unknown): AppearanceEntry | null {
   const raw = value as Record<string, unknown>;
   if (!APPEARANCE_TYPES.includes(raw.type as AppearanceType)) return null;
   const d = ENTRY_DEFAULTS;
+  // Lengths kept as given: Illustrator works to 0.001 pt, finer than a
+  // hundredth of a percent of a large picture (RT-180b).
   const length = (key: string, fallback: number, min = 0) =>
-    numberOr(raw[key], fallback, min, MAX_APPEARANCE_LENGTH);
+    lengthOr(raw[key], fallback, min);
   return {
     type: raw.type as AppearanceType,
     paint: oneOf(APPEARANCE_PAINTS, raw.paint, d.paint),
@@ -189,7 +200,7 @@ export function resolveEntry(value: unknown): AppearanceEntry | null {
     dashes: Array.isArray(raw.dashes)
       ? raw.dashes
           .slice(0, MAX_APPEARANCE_DASHES)
-          .map((each) => numberOr(each, 0, 0, MAX_APPEARANCE_LENGTH))
+          .map((each) => lengthOr(each, 0, 0))
       : [],
     cap: oneOf(LINE_CAPS, raw.cap, d.cap),
     join: oneOf(LINE_JOINS, raw.join, d.join),
