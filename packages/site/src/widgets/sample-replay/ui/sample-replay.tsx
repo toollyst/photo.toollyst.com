@@ -13,6 +13,7 @@ import {
   type Sample,
   stepImage,
 } from '../../../entities/sample';
+import { usePictureStack } from '../../../shared/lib/picture-stack';
 
 /**
  * A sample told as you scroll (the design canvas, 902): the conversation
@@ -20,7 +21,8 @@ import {
  * AI's turns (what it said, what it did), and the picture beside it stays
  * in place and shows the step being read, the one crossing the middle of
  * the window (by the request, the finished picture: what it was for).
- * Any turn can be clicked to bring it there.
+ * Any turn can be clicked to bring it there. The finished picture is the
+ * first screen's and comes first; each step's a little before it is read.
  */
 export function SampleReplay({ sample }: { sample: Sample }) {
   const t = useT();
@@ -29,6 +31,14 @@ export function SampleReplay({ sample }: { sample: Sample }) {
   // Before the first step comes up, what was asked for and what came of it.
   const [index, setIndex] = useState(-1);
   const story = useRef<HTMLOListElement>(null);
+  // The steps' pictures, then the finished one (the first screen's).
+  const result = steps.length;
+  const stack = usePictureStack({
+    first: result,
+    want: index < 0 ? result : index,
+    along: index,
+  });
+  const shown = stack.shown;
 
   useEffect(() => {
     const list = story.current;
@@ -71,31 +81,35 @@ export function SampleReplay({ sample }: { sample: Sample }) {
           <div className="relative h-[38svh] w-full lg:h-[min(calc(100svh-7rem),44rem)]">
             <Image
               src={finalImage(sample)}
-              alt={index < 0 ? t(sample.title) : ''}
+              alt={shown === result ? t(sample.title) : ''}
               fill
               unoptimized
+              {...stack.picture(result)}
               className={cn(
                 'object-contain p-4 transition-opacity duration-300 motion-reduce:transition-none',
-                index < 0 ? 'opacity-100' : 'opacity-0',
+                shown === result ? 'opacity-100' : 'opacity-0',
               )}
             />
-            {steps.map((shown, at) => (
-              <Image
-                key={shown.name + String(at)}
-                src={stepImage(sample, at)}
-                alt={
-                  at === index
-                    ? t('Step {n}: {name}', { n: at + 1, name: t(shown.name) })
-                    : ''
-                }
-                fill
-                unoptimized
-                className={cn(
-                  'object-contain p-4 transition-opacity duration-300 motion-reduce:transition-none',
-                  at === index ? 'opacity-100' : 'opacity-0',
-                )}
-              />
-            ))}
+            {steps.map((step, at) =>
+              stack.asks(at) ? (
+                <Image
+                  key={step.name + String(at)}
+                  src={stepImage(sample, at)}
+                  alt={
+                    at === shown
+                      ? t('Step {n}: {name}', { n: at + 1, name: t(step.name) })
+                      : ''
+                  }
+                  fill
+                  unoptimized
+                  {...stack.picture(at)}
+                  className={cn(
+                    'object-contain p-4 transition-opacity duration-300 motion-reduce:transition-none',
+                    at === shown ? 'opacity-100' : 'opacity-0',
+                  )}
+                />
+              ) : null,
+            )}
           </div>
           <div className="absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-full border bg-background/80 px-3 py-1.5 text-sm backdrop-blur">
             <span className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">

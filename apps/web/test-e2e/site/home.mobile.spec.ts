@@ -6,6 +6,7 @@ import {
   expectNoHorizontalOverflow,
   test,
 } from '../fixtures';
+import { holdPictures } from './pictures';
 
 /** Scrolls `fraction` (0–1) of the way through the layer story. */
 const scrollStory = (page: Page, fraction: number) =>
@@ -35,6 +36,39 @@ test('on a phone, the story’s picture runs edge to edge on top, its words unde
     page.viewportSize()?.height ?? 0,
   );
   await expectNoHorizontalOverflow(page);
+});
+
+test('on a phone, the story asks for each layer’s picture a little before its step', async ({
+  page,
+}) => {
+  const pictures = await holdPictures(page, 'dusk-house');
+  pictures.letGo();
+  await page.goto('/');
+  const asked = () => [...new Set(pictures.asked)].sort();
+  // The finished picture, then the next two the story shows; no more.
+  await expect.poll(asked).toEqual(['01.webp', '03.webp', '08.webp']);
+  await expect(
+    page.locator('[data-stack] > div').first().locator('img'),
+  ).toHaveCount(3);
+  // Two steps in, the two after them.
+  await scrollStory(page, 0.36);
+  await expect(page.getByText('Step 2 of 7')).toBeVisible();
+  await expect
+    .poll(asked)
+    .toEqual(['01.webp', '03.webp', '04.webp', '05.webp', '08.webp']);
+  // By the end, every layer's.
+  await scrollStory(page, 0.99);
+  await expect
+    .poll(asked)
+    .toEqual([
+      '01.webp',
+      '03.webp',
+      '04.webp',
+      '05.webp',
+      '06.webp',
+      '07.webp',
+      '08.webp',
+    ]);
 });
 
 test('on a phone, the first screen has one download, the bar’s', async ({

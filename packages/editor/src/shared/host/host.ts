@@ -15,7 +15,11 @@ export type HostLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
   href: string;
 };
 
-/** A picture that fills its box. Never sent through an image optimizer. */
+/**
+ * A picture that fills its box. Never sent through an image optimizer.
+ * Lazy unless said otherwise; `loading` and `fetchPriority` are the
+ * `<img>`'s own, so any renderer passes them on.
+ */
 export type HostImageProps = {
   src: string;
   alt: string;
@@ -23,6 +27,10 @@ export type HostImageProps = {
   unoptimized: true;
   className?: string;
   hidden?: boolean;
+  /** `eager` for the first screen's main picture (its largest paint). */
+  loading?: 'eager' | 'lazy';
+  /** `high` for the first screen's main picture, ahead of the others. */
+  fetchPriority?: 'high' | 'low' | 'auto';
   onLoad?: ReactEventHandler<HTMLImageElement>;
   onError?: ReactEventHandler<HTMLImageElement>;
 };
@@ -86,6 +94,10 @@ export function registerHost(next: Host) {
 /** Where one of our images is: the host's own copy, or the pinned CDN tag. */
 export const assetUrl = (path: string): string =>
   `${host?.assets ?? cdnConfig.assets}/${path}`;
+
+/** The origin our images come from, for a page to connect to early. */
+export const assetsOrigin = (): string =>
+  new URL(host?.assets ?? cdnConfig.assets).origin;
 
 export function getHost(): Host {
   if (!host) throw new Error('No host was registered.');
