@@ -23,12 +23,13 @@ import { qualityOf } from '../src/check/quality';
  *
  * Each over five seeds. The parallel fill must not be worse: per picture
  * its energy at most the sequential one's, over all pictures less, and no
- * more findings. Measured (2026-10-27, with the large holes): energy 59.77
- * against 63.21 over all (−5%), the closest pictures the thin lines (2.93
- * against 2.96) and the smooth gradient (24.52 against 24.69); error 7.83
- * against 8.27; findings the same (one halo in three of five noise fills
- * at the top edge and in each large noise fill, both ways). The table
- * prints with the test.
+ * more findings. Measured (2026-10-27, with the large and sparse holes):
+ * energy 53.99 against 57.74 over all (−6%), the closest pictures the
+ * smooth gradient (24.52 against 24.69), the stroke across bricks (21.31
+ * against 21.73) and the bricks at the left edge (11.59 against 12.03);
+ * error 7.50 against 7.91; findings the same (one halo in three of five
+ * noise fills at the top edge and in each large noise fill, both ways).
+ * The table prints with the test.
  */
 
 type Bytes = { width: number; height: number; data: Uint8ClampedArray };
@@ -261,7 +262,7 @@ function cases(): Case[] {
   // Large holes (their box past 64 px, where a fill's jumps reach farther
   // than in the pictures above): thin lines and a horizon across, bricks,
   // noise.
-  const lines = painted(160, 120, (x, y) => {
+  const lines = painted(160, 120, (_, y) => {
     const n = (random() - 0.5) * 10;
     if (y % 10 === 0) return [40 + n, 40 + n, 50 + n];
     return y < 64 ? [150 + n, 185 + n, 225 + n] : [95 + n, 120 + n, 70 + n];
@@ -293,6 +294,27 @@ function cases(): Case[] {
     largeNoise,
     blobHole(160, 120, [0.2, 0.15, 0.6, 0.7]),
   );
+
+  // Sparse holes whose box is the whole picture: a stroke across it, and
+  // the four corners Straighten with Fill leaves.
+  const stroke = new Uint8Array(160 * 120);
+  for (let y = 0; y < 120; y++) {
+    for (let x = 0; x < 160; x++) {
+      // Within 1.5 px of the line from (4, 8) to (156, 112).
+      const d = Math.abs(104 * (x - 4) - 152 * (y - 8)) / Math.hypot(104, 152);
+      if (d <= 1.5) stroke[y * 160 + x] = 1;
+    }
+  }
+  punched('sparse: a stroke across bricks', largeBricks, stroke);
+  const corners = new Uint8Array(160 * 120);
+  for (let y = 0; y < 120; y++) {
+    for (let x = 0; x < 160; x++) {
+      if (Math.min(x, 159 - x) + Math.min(y, 119 - y) < 18) {
+        corners[y * 160 + x] = 1;
+      }
+    }
+  }
+  punched('sparse: four corners of the photo', benchPhoto(160, 120), corners);
   return out;
 }
 

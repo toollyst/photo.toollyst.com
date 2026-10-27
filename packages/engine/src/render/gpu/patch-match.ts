@@ -35,7 +35,9 @@ type Binding =
   | 'counts'
   | 'spread out'
   | 'spread'
-  | 'weights';
+  | 'weights'
+  | 'found'
+  | 'found out';
 
 const DECLARATIONS: Record<Binding, (name: string, at: number) => string> = {
   picture: (name, at) =>
@@ -57,6 +59,10 @@ const DECLARATIONS: Record<Binding, (name: string, at: number) => string> = {
     `@group(0) @binding(${at}) var<storage, read> ${name}: array<u32, 4>;`,
   weights: (name, at) =>
     `@group(0) @binding(${at}) var<storage, read> ${name}: array<u32, ${WEIGHT_COUNT}>;`,
+  found: (name, at) =>
+    `@group(0) @binding(${at}) var<storage, read> ${name}: array<u32>;`,
+  'found out': (name, at) =>
+    `@group(0) @binding(${at}) var<storage, read_write> ${name}: array<u32>;`,
 };
 
 /** A workgroup's side, in threads. */
@@ -149,6 +155,40 @@ fn distance(t: vec2i, s: vec2i, bound: u32) -> u32 {
     if (sum > bound) { return sum; }
   }
   return sum;
+}
+`;
+
+/** `smoothAt`: hole pixel `p` the mean of the nearest pixel not in the hole each of eight ways, by 1 / distance². */
+const WGSL_SMOOTH = /* wgsl */ `
+fn smooth_at(p: vec2i) -> vec4f {
+  let size = vec2i(textureDimensions(base));
+  var directions = array<vec2i, 8>(
+    vec2i(1, 0), vec2i(-1, 0), vec2i(0, 1), vec2i(0, -1),
+    vec2i(1, 1), vec2i(-1, -1), vec2i(1, -1), vec2i(-1, 1),
+  );
+  var high = vec4i(0);
+  var low = vec4u(0u);
+  var weight = 0u;
+  for (var d = 0; d < 8; d++) {
+    let step = directions[d];
+    var k = 1;
+    loop {
+      let s = p + step * k;
+      if (s.x < 0 || s.y < 0 || s.x >= size.x || s.y >= size.y) { break; }
+      if ((textureLoad(marks, s, 0).r & HOLE) != 0u) {
+        k++;
+        continue;
+      }
+      let wk = 16384u / u32(k * k * (step.x * step.x + step.y * step.y));
+      let q = fixed_at(s);
+      high += i32(wk) * (q >> vec4u(12u));
+      low += wk * vec4u(q & vec4i(4095));
+      weight += wk;
+      break;
+    }
+  }
+  if (weight == 0u) { return textureLoad(base, p, 0); }
+  return value_of(weighted_means(high, low, weight));
 }
 `;
 
@@ -294,61 +334,43 @@ const SHADERS: Record<KernelName, Shader> = {
   let bits = (any & (TARGET | BLOCKED)) | (textureLoad(rows, p, 0).r & HOLE);
   textureStore(marks, p, vec4u(bits, 0u, 0u, 0u));`,
   },
+  sources: {
+    bindings: { marks: 'bits', found: 'found out' },
+    helpers: [WGSL_SOURCES],
+    main: /* wgsl */ `
+  if (id.x >= i32(u.sourcesW) || id.y >= i32(u.sourcesH)) { return; }
+  if (is_source(id + vec2i(i32(u.sourcesX), i32(u.sourcesY)))) { found[u.level] = 1u; }`,
+  },
   smooth: {
     bindings: { base: 'picture', marks: 'bits', part: 'picture out' },
-    helpers: [WGSL_BASE],
+    helpers: [WGSL_BASE, WGSL_SMOOTH],
     main: /* wgsl */ `
   if (id.x >= i32(u.boxW) || id.y >= i32(u.boxH)) { return; }
   let p = id + vec2i(i32(u.boxX), i32(u.boxY));
-  let size = vec2i(textureDimensions(base));
   if ((textureLoad(marks, p, 0).r & HOLE) == 0u) {
     textureStore(part, id, textureLoad(base, p, 0));
     return;
   }
-  var directions = array<vec2i, 8>(
-    vec2i(1, 0), vec2i(-1, 0), vec2i(0, 1), vec2i(0, -1),
-    vec2i(1, 1), vec2i(-1, -1), vec2i(1, -1), vec2i(-1, 1),
-  );
-  var high = vec4i(0);
-  var low = vec4u(0u);
-  var weight = 0u;
-  for (var d = 0; d < 8; d++) {
-    let step = directions[d];
-    var k = 1;
-    loop {
-      let s = p + step * k;
-      if (s.x < 0 || s.y < 0 || s.x >= size.x || s.y >= size.y) { break; }
-      if ((textureLoad(marks, s, 0).r & HOLE) != 0u) {
-        k++;
-        continue;
-      }
-      let wk = 16384u / u32(k * k * (step.x * step.x + step.y * step.y));
-      let q = fixed_at(s);
-      high += i32(wk) * (q >> vec4u(12u));
-      low += wk * vec4u(q & vec4i(4095));
-      weight += wk;
-      break;
-    }
-  }
-  if (weight == 0u) {
-    textureStore(part, id, textureLoad(base, p, 0));
-    return;
-  }
-  textureStore(part, id, value_of(weighted_means(high, low, weight)));`,
+  textureStore(part, id, smooth_at(p));`,
   },
   upsample: {
     bindings: {
       base: 'picture',
       marks: 'bits',
       coarser: 'picture',
+      found: 'found',
       part: 'picture out',
     },
-    helpers: [],
+    helpers: [WGSL_BASE, WGSL_SMOOTH],
     main: /* wgsl */ `
   if (id.x >= i32(u.boxW) || id.y >= i32(u.boxH)) { return; }
   let p = id + vec2i(i32(u.boxX), i32(u.boxY));
   if ((textureLoad(marks, p, 0).r & HOLE) == 0u) {
     textureStore(part, id, textureLoad(base, p, 0));
+    return;
+  }
+  if (found[u.coarserLevel] == 0u) {
+    textureStore(part, id, smooth_at(p));
     return;
   }
   let size = vec2i(textureDimensions(coarser));
@@ -511,6 +533,7 @@ const SHADERS: Record<KernelName, Shader> = {
       field: 'bits',
       weights: 'weights',
       spread: 'spread',
+      found: 'found',
       part: 'picture out',
     },
     // The matches of the patches over the workgroup's pixels, read once.
@@ -531,7 +554,7 @@ const SHADERS: Record<KernelName, Shader> = {
   workgroupBarrier();
   if (id.x >= i32(u.boxW) || id.y >= i32(u.boxH)) { return; }
   let p = id + vec2i(i32(u.boxX), i32(u.boxY));
-  if ((textureLoad(marks, p, 0).r & HOLE) == 0u) {
+  if ((textureLoad(marks, p, 0).r & HOLE) == 0u || (u.uniform != 0u && found[u.coarserLevel] == 0u)) {
     textureStore(part, id, textureLoad(base, p, 0));
     return;
   }

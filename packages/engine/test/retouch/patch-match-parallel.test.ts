@@ -66,14 +66,6 @@ describe('the parallel fill', () => {
     const ground = [0.4, 0.5, 0.3];
     const image = floats(w, h, (_, y) => (y < 64 ? sky : ground));
     const box = { x: 40, y: 24, width: 80, height: 72 };
-    const levels = planFill(
-      w,
-      h,
-      box,
-      { x: 0, y: 0, width: w, height: h },
-      false,
-    );
-    expect(levels.map((l) => l.searched)).toEqual([true, true, true, false]);
     const filled = inpaintParallel(image, w, h, boxHole(w, h, box), {
       seed: 1,
     });
@@ -87,6 +79,31 @@ describe('the parallel fill', () => {
       }
     }
     expect(error / (box.width * box.height * 3)).toBeLessThan(0.01);
+  });
+
+  it('copies into a hole spread over the whole picture, its box all of it', () => {
+    // Four corner triangles, as Straighten with Fill leaves: the hole's box
+    // is the picture, but there is plenty to copy from between them (as the
+    // sequential fill counts it, not by the box).
+    const [w, h] = [128, 96];
+    const image = floats(w, h, (x) => stripes(x));
+    const hole = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const a = Math.min(x, w - 1 - x) + Math.min(y, h - 1 - y);
+        if (a < 20) hole[y * w + x] = 1;
+      }
+    }
+    const filled = inpaintParallel(image, w, h, hole, { seed: 2 });
+    let error = 0;
+    let count = 0;
+    for (let i = 0; i < hole.length; i++) {
+      if (!hole[i]) continue;
+      error += Math.abs(filled[i * 4] - stripes(i % w)[0]);
+      count++;
+    }
+    // Stripes, not the smooth fill's grey between them.
+    expect(error / count).toBeLessThan(0.1);
   });
 
   it('fills flat color with that color, exactly', () => {
