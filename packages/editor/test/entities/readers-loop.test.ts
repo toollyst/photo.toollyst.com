@@ -126,10 +126,18 @@ describe('photos that combine others whose runs fail', () => {
     schedulePipeline('a3');
     for (let i = 0; i < 5; i++) await settled();
     expect(counts().b3).toBe(1);
-    // b3 is edited: a3, run again, sets it running for its new steps.
-    store().edit('b3', (photo) =>
-      insertStep(photo, { toolId: 'layer:denoise', index: 1, others: [] }),
-    );
+    // b3's steps change, nothing setting it running: a3, run again, sets
+    // it running for its new steps.
+    usePhotoStore.setState((state) => {
+      const b3 = state.photos.b3;
+      const edit = insertStep(b3, {
+        toolId: 'layer:denoise',
+        index: 1,
+        others: [],
+      });
+      if (!edit) throw new Error('A layer is added.');
+      return { photos: { ...state.photos, b3: { ...b3, steps: edit.steps } } };
+    });
     runs.asked.length = 0;
     schedulePipeline('a3');
     for (let i = 0; i < 5; i++) await settled();
