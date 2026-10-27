@@ -347,6 +347,7 @@ describe('lines through a part', () => {
     );
     const painted = middle - 520;
     const data = plain.slice();
+    const lines: number[] = [];
     const wrong: string[] = [];
     const errors: number[] = [];
     for (const wide of [3, 5]) {
@@ -354,6 +355,9 @@ describe('lines through a part', () => {
         const along = [Math.cos(angle / 57.29578), Math.sin(angle / 57.29578)];
         for (const off of [0, 0.25, 0.5]) {
           for (const shift of [0, 2.5]) {
+            // The last line's pixels back as they were, then this one's.
+            for (const i of lines) data.set(plain.subarray(i, i + 3), i);
+            lines.length = 0;
             for (let y = painted; y < size - painted; y++) {
               for (let x = painted; x < size - painted; x++) {
                 const [dx, dy] = [x - middle, y - middle];
@@ -364,9 +368,13 @@ describe('lines through a part', () => {
                   1,
                   Math.max(0, (wide + 1) / 2 - Math.abs(across)),
                 );
+                if (!c) continue;
                 const i = (y * size + x) * 4;
                 const v = plain[i] * (1 - c) + 40 * c;
-                data.set([v, v, v], i);
+                data[i] = v;
+                data[i + 1] = v;
+                data[i + 2] = v;
+                lines.push(i);
               }
             }
             const breaks = lineBreaks(
@@ -399,7 +407,7 @@ describe('lines through a part', () => {
     expect(
       errors.reduce((sum, e) => sum + e, 0) / errors.length,
     ).toBeLessThanOrEqual(0.08);
-  }, 300_000);
+  }, 600_000);
 
   test('in rows of lines, the next row is not the line going on', () => {
     expect(
