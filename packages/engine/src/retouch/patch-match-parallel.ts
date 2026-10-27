@@ -368,7 +368,7 @@ function randomSource(marks: Grid, u: U, x: number, y: number, key: number) {
  * The patches at (tx, ty) and (sx, sy) of `base`: the sum of squares of
  * their values' differences in 1/1024ths of a unit, each at most 4095 (so
  * the sum fits 32 bits), the target's pixels past the edge left out;
- * stopping past `bound` after a row (then only more than it).
+ * stopping past `bound` after a pixel (then only more than it).
  */
 function distance(
   base: Grid,
