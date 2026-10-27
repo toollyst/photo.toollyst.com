@@ -19,7 +19,25 @@
 // is flat) are read at half size: a 2 × 2 mean is a blur of σ 0.5 px, and
 // the rest of the blur is done on a quarter of the pixels, as a pyramid.
 
-import { boxBlur, boxMean, type Pixels } from '@photo/engine';
+import {
+  boxAcross,
+  boxDownColumns,
+  boxMean,
+  boxRadii,
+  type Pixels,
+} from '@photo/engine';
+
+import {
+  batch,
+  type Cut,
+  make,
+  type Plan,
+  rangesOf,
+  runPlan,
+  STRIP,
+  shareable,
+  WHOLE,
+} from './runner';
 
 /** Which pixels: above 127 in (or 1 in a measure's own marks), one byte a pixel of the picture. */
 export type Mask = Uint8Array;
@@ -124,9 +142,13 @@ export function cropAround(
   };
 }
 
-/** The pixels of `box`, a copy. */
-export function cropPixels({ width, data }: Pixels, box: Box): Pixels {
-  const out = new Uint8ClampedArray(box.width * box.height * 4);
+/** The pixels of `box`, a copy (on shared memory when `cut` is). */
+export function cropPixels(
+  { width, data }: Pixels,
+  box: Box,
+  cut: Cut = WHOLE,
+): Pixels {
+  const out = make(Uint8ClampedArray, box.width * box.height * 4, cut);
   for (let y = 0; y < box.height; y++) {
     const from = ((box.y + y) * width + box.x) * 4;
     out.set(data.subarray(from, from + box.width * 4), y * box.width * 4);
@@ -155,37 +177,60 @@ const CLIPPED = Uint8Array.from({ length: 256 }, (_, v) =>
   v === 0 || v === 255 ? 1 : 0,
 );
 
-/**
- * What every measure reads of each pixel, in one pass over the bytes:
- * its lightness 0–1 (Rec. 709 weights on the values as stored), whether
- * it counts (`seen`: at least half opaque), and whether it is `readable`:
- * its 3 × 3 neighbourhood all opaque and unclipped (no channel at 0 or
- * 255), where noise and the grid's steps can be read. A clipped channel
- * holds no noise, so it would read as cleaned.
- */
-export function pixelsOf({ width, height, data }: Pixels): {
+/** What every measure reads of each pixel (see `pixelRows`). */
+export type PixelReading = {
   light: Float32Array;
   seen: Mask;
   readable: Mask;
-} {
-  const light = new Float32Array(width * height);
-  const seen = new Uint8Array(width * height);
-  const readable = new Uint8Array(width * height);
+};
+
+/**
+ * What every measure reads of each pixel of rows `from`–`to`, in one pass
+ * over their bytes: its lightness 0–1 (Rec. 709 weights on the values as
+ * stored), whether it counts (`seen`: at least half opaque), and whether
+ * it is `readable`: its 3 × 3 neighbourhood all opaque and unclipped (no
+ * channel at 0 or 255), where noise and the grid's steps can be read. A
+ * clipped channel holds no noise, so it would read as cleaned. The rows
+ * either side are read for whether they are bad.
+ */
+export function pixelRows({
+  data,
+  width,
+  height,
+  light,
+  seen,
+  readable,
+  from,
+  to,
+}: PixelReading & {
+  data: Pixels['data'];
+  width: number;
+  height: number;
+  from: number;
+  to: number;
+}) {
   // Each row's pixels bad, and bad with a neighbour across, three rows of
   // those kept as it goes down; a pixel is readable when none of the
   // three round it is.
   const bad = new Uint8Array(width);
   const rows = [0, 1, 2].map(() => new Uint8Array(width));
   const edges = width >= 3 && height >= 3;
-  for (let y = 0; y < height; y++) {
+  const first = Math.max(0, from - 1);
+  const last = Math.min(height - 1, to);
+  const top = Math.max(1, from);
+  const bottom = Math.min(height - 1, to);
+  for (let y = first; y <= last; y++) {
     const row = y * width;
+    const own = y >= from && y < to;
     for (let x = 0, i = row * 4; x < width; x++, i += 4) {
       const r = data[i];
       const g = data[i + 1];
       const b = data[i + 2];
-      light[row + x] = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
       const opaque = data[i + 3] >= 128 ? 1 : 0;
-      seen[row + x] = opaque;
+      if (own) {
+        light[row + x] = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        seen[row + x] = opaque;
+      }
       bad[x] = CLIPPED[r] | CLIPPED[g] | CLIPPED[b] | (opaque ^ 1);
     }
     if (!edges) continue;
@@ -193,16 +238,47 @@ export function pixelsOf({ width, height, data }: Pixels): {
     for (let x = 1; x < width - 1; x++) {
       across[x] = bad[x - 1] | bad[x] | bad[x + 1];
     }
-    if (y < 2) continue;
-    const above = rows[(y - 2) % 3];
-    const middle = rows[(y - 1) % 3];
-    const at = (y - 1) * width;
+    // The row above is readable where none of the three round it is bad.
+    const at = y - 1;
+    if (at < top || at >= bottom || at - 1 < first) continue;
+    const above = rows[(at - 1) % 3];
+    const middle = rows[at % 3];
     for (let x = 1; x < width - 1; x++) {
-      readable[at + x] = above[x] | middle[x] | across[x] ? 0 : 1;
+      readable[at * width + x] = above[x] | middle[x] | across[x] ? 0 : 1;
     }
   }
-  return { light, seen, readable };
 }
+
+/** The rows of a picture, cut for `cut`: whole strips (32 rows). */
+const rowsOf = (height: number, cut: Cut) => rangesOf(height, cut.bands, STRIP);
+
+/** `pixelRows` of the whole picture. */
+function* pixelsPlan(picture: Pixels, cut: Cut): Plan<PixelReading> {
+  const { width, height } = picture;
+  const data = shareable(picture.data, cut);
+  const out: PixelReading = {
+    light: make(Float32Array, width * height, cut),
+    seen: make(Uint8Array, width * height, cut),
+    readable: make(Uint8Array, width * height, cut),
+  };
+  yield batch(
+    'pixels',
+    pixelRows,
+    rowsOf(height, cut).map(([from, to]) => ({
+      data,
+      width,
+      height,
+      ...out,
+      from,
+      to,
+    })),
+  );
+  return out;
+}
+
+/** `pixelRows` of the whole picture, on this thread. */
+export const pixelsOf = (picture: Pixels): PixelReading =>
+  runPlan(pixelsPlan(picture, WHOLE));
 
 /**
  * `values` smoothed by `smooth` (in place), of the `weights` pixels only
@@ -230,17 +306,169 @@ function weighed(
   return out;
 }
 
-/** A copy blurred like a Gaussian of `sigma` pixels (the engine's three box blurs), its edges held; with `weights`, of those pixels only. */
-export function blur(
+/** Rows `from`–`to` of `values` weighed: each times its weight (`share`, as floats). */
+export function weighRows({
+  values,
+  weights,
+  out,
+  share,
+  width,
+  from,
+  to,
+}: {
+  values: Float32Array;
+  weights: Float32Array | Uint8Array;
+  out: Float32Array;
+  share: Float32Array;
+  width: number;
+  from: number;
+  to: number;
+}) {
+  for (let p = from * width; p < to * width; p++) {
+    share[p] = weights[p];
+    out[p] = values[p] * share[p];
+  }
+}
+
+/** Rows `from`–`to` of smoothed weighed values over their smoothed share (`values` where there is none). */
+export function unweighRows({
+  values,
+  out,
+  share,
+  width,
+  from,
+  to,
+}: {
+  values: Float32Array;
+  out: Float32Array;
+  share: Float32Array;
+  width: number;
+  from: number;
+  to: number;
+}) {
+  for (let p = from * width; p < to * width; p++) {
+    out[p] = share[p] > 1e-6 ? out[p] / share[p] : values[p];
+  }
+}
+
+/** A box blur's pass across rows `start`–`end`. */
+export function acrossRows({
+  source,
+  target,
+  width,
+  radius,
+  start,
+  end,
+}: {
+  source: Float32Array;
+  target: Float32Array;
+  width: number;
+  radius: number;
+  start: number;
+  end: number;
+}) {
+  boxAcross(source, target, width, radius, 1, start, end);
+}
+
+/** A box blur's pass down columns `start`–`end`. */
+export function downColumns({
+  source,
+  target,
+  width,
+  height,
+  radius,
+  start,
+  end,
+}: {
+  source: Float32Array;
+  target: Float32Array;
+  width: number;
+  height: number;
+  radius: number;
+  start: number;
+  end: number;
+}) {
+  boxDownColumns(source, target, width, height, radius, 1, start, end);
+}
+
+/** `data` blurred in place as the engine's `boxBlur` (one value a pixel): its passes across by rows, down by columns. */
+function* boxPlan(
+  data: Float32Array,
+  width: number,
+  height: number,
+  sigma: number,
+  cut: Cut,
+): Plan<void> {
+  const radii = boxRadii(sigma);
+  if (!radii.length) return;
+  const buffer = make(Float32Array, data.length, cut);
+  for (const radius of radii) {
+    yield batch(
+      'across',
+      acrossRows,
+      rangesOf(height, cut.bands).map(([start, end]) => ({
+        source: data,
+        target: buffer,
+        width,
+        radius,
+        start,
+        end,
+      })),
+    );
+    yield batch(
+      'down',
+      downColumns,
+      rangesOf(width, cut.bands).map(([start, end]) => ({
+        source: buffer,
+        target: data,
+        width,
+        height,
+        radius,
+        start,
+        end,
+      })),
+    );
+  }
+}
+
+/** A copy of `values` blurred like a Gaussian of `sigma` pixels, of the `weights` pixels only (see `weighed`). */
+function* blurPlan(
   values: Float32Array,
   width: number,
   height: number,
   sigma: number,
-  weights?: ArrayLike<number>,
-): Float32Array {
-  return weighed(values, weights, (data) =>
-    boxBlur(data, width, height, sigma, 1),
+  weights: Float32Array | Uint8Array | undefined,
+  cut: Cut,
+): Plan<Float32Array> {
+  const out = make(Float32Array, values.length, cut);
+  if (!weights) {
+    out.set(values);
+    yield* boxPlan(out, width, height, sigma, cut);
+    return out;
+  }
+  const share = make(Float32Array, values.length, cut);
+  const rows = rangesOf(height, cut.bands);
+  yield batch(
+    'weigh',
+    weighRows,
+    rows.map(([from, to]) => ({
+      values,
+      weights,
+      out,
+      share,
+      width,
+      from,
+      to,
+    })),
   );
+  yield* boxPlan(out, width, height, sigma, cut);
+  yield* boxPlan(share, width, height, sigma, cut);
+  yield batch(
+    'unweigh',
+    unweighRows,
+    rows.map(([from, to]) => ({ values, out, share, width, from, to })),
+  );
+  return out;
 }
 
 /** A copy whose every value is the mean of the box `radius` px round it, edges held; with `weights`, of those pixels only. A radius of 1 is a blur of σ ≈ 0.82. */
@@ -270,19 +498,33 @@ export type Level = {
   all: boolean;
 };
 
-/** The level above `values` (`width` × `height`), each weighed by `weights` (0–1: seen, or a level's share). */
-export function halved(
-  values: Float32Array,
-  weights: ArrayLike<number>,
-  width: number,
-  height: number,
-): Level {
+/**
+ * Rows `from`–`to` of the level above `values` (`width` × `height`), each
+ * weighed by `weights` (0–1: seen, or a level's share), into `mean` and
+ * `share`; whether all of them are seen.
+ */
+export function halvedRows({
+  values,
+  weights,
+  width,
+  height,
+  mean,
+  share,
+  from,
+  to,
+}: {
+  values: Float32Array;
+  weights: Float32Array | Uint8Array;
+  width: number;
+  height: number;
+  mean: Float32Array;
+  share: Float32Array;
+  from: number;
+  to: number;
+}): boolean {
   const w = Math.ceil(width / 2);
-  const h = Math.ceil(height / 2);
-  const mean = new Float32Array(w * h);
-  const share = new Float32Array(w * h);
   let all = true;
-  for (let y = 0; y < h; y++) {
+  for (let y = from; y < to; y++) {
     // A lone last row or column is read twice: its mean and share hold.
     const top = y * 2 * width;
     const bottom = Math.min(y * 2 + 1, height - 1) * width;
@@ -316,7 +558,42 @@ export function halved(
         many;
     }
   }
-  return { values: mean, share, width: w, height: h, all };
+  return all;
+}
+
+/** The level above `values` (see `halvedRows`). */
+function* halvedPlan(
+  values: Float32Array,
+  weights: Float32Array | Uint8Array,
+  width: number,
+  height: number,
+  cut: Cut,
+): Plan<Level> {
+  const w = Math.ceil(width / 2);
+  const h = Math.ceil(height / 2);
+  const mean = make(Float32Array, w * h, cut);
+  const share = make(Float32Array, w * h, cut);
+  const alls = yield batch(
+    'halved',
+    halvedRows,
+    rangesOf(h, cut.bands).map(([from, to]) => ({
+      values,
+      weights,
+      width,
+      height,
+      mean,
+      share,
+      from,
+      to,
+    })),
+  );
+  return {
+    values: mean,
+    share,
+    width: w,
+    height: h,
+    all: alls.every(Boolean),
+  };
 }
 
 /**
@@ -325,62 +602,22 @@ export function halved(
  * seen: each step's 2 × 2 mean is a blur of σ 0.5 of that step's pixels
  * already. One value a pixel of the level.
  */
-export function levelBlur(
+function* levelBlurPlan(
   level: Level,
   depth: number,
   sigma: number,
-): Float32Array {
+  cut: Cut,
+): Plan<Float32Array> {
   const scale = 2 ** depth;
   const done = (0.25 * (scale * scale - 1)) / 3;
-  return blur(
+  return yield* blurPlan(
     level.values,
     level.width,
     level.height,
     Math.sqrt(sigma * sigma - done) / scale,
     level.all ? undefined : level.share,
+    cut,
   );
-}
-
-/** A level's values brought down a step to `width` × `height`: each pixel between the four nearest of the level (bilinear), edges held. */
-function doubled(
-  values: Float32Array,
-  w: number,
-  h: number,
-  width: number,
-  height: number,
-): Float32Array {
-  const out = new Float32Array(width * height);
-  // Pixel x's middle is at (x − 0.5) / 2 in the level's pixels.
-  const place = (i: number, most: number) => {
-    const at = Math.min(most - 1, Math.max(0, (i - 0.5) / 2));
-    const low = Math.floor(at);
-    return [low, Math.min(most - 1, low + 1), at - low] as const;
-  };
-  const lefts = new Int32Array(width);
-  const rights = new Int32Array(width);
-  const acrosses = new Float64Array(width);
-  for (let x = 0; x < width; x++) {
-    [lefts[x], rights[x], acrosses[x]] = place(x, w);
-  }
-  for (let y = 0; y < height; y++) {
-    const [top, bottom, down] = place(y, h);
-    const upperRow = top * w;
-    const lowerRow = bottom * w;
-    const row = y * width;
-    for (let x = 0; x < width; x++) {
-      const left = lefts[x];
-      const right = rights[x];
-      const across = acrosses[x];
-      const upper =
-        values[upperRow + left] +
-        (values[upperRow + right] - values[upperRow + left]) * across;
-      const lower =
-        values[lowerRow + left] +
-        (values[lowerRow + right] - values[lowerRow + left]) * across;
-      out[row + x] = upper + (lower - upper) * down;
-    }
-  }
-  return out;
 }
 
 /** The blur (px) a pixel's structure is read through: past the grain, so the noise itself does not make a pixel look structured, alike inside and around. */
@@ -393,21 +630,25 @@ const STRUCTURE_BLUR = 3;
  */
 const FLAT = 2 / 255;
 
-/**
- * The flat pixels (1): where the gradient of the picture's lightness
- * blurred by `STRUCTURE_BLUR` px (read at half size) is under `FLAT` all
- * over the 3 × 3 the residual reads at the pixel. A texture's crest has
- * no slope at its very top, but its curvature there reads as noise: only
- * a place flat all round counts. The same mark for every part.
- */
-export function flatness(half: Level, width: number, height: number): Mask {
-  const smooth = levelBlur(half, 1, STRUCTURE_BLUR);
-  const w = half.width;
-  const h = half.height;
+/** Rows `from`–`to` of the half level where the gradient of `smooth` is under `FLAT` (1). */
+export function flatLevelRows({
+  smooth,
+  w,
+  h,
+  level,
+  from,
+  to,
+}: {
+  smooth: Float32Array;
+  w: number;
+  h: number;
+  level: Uint8Array;
+  from: number;
+  to: number;
+}) {
   // A half-size pixel's gradient is twice a full-size one's.
   const most = (2 * FLAT) ** 2 * 4;
-  const level = new Uint8Array(w * h);
-  for (let y = 1; y < h - 1; y++) {
+  for (let y = Math.max(1, from); y < Math.min(h - 1, to); y++) {
     for (let x = 1; x < w - 1; x++) {
       const q = y * w + x;
       const gx = smooth[q + 1] - smooth[q - 1];
@@ -415,8 +656,27 @@ export function flatness(half: Level, width: number, height: number): Mask {
       if (gx * gx + gy * gy < most) level[q] = 1;
     }
   }
-  const flat = new Uint8Array(width * height);
-  for (let y = 1; y < height - 1; y++) {
+}
+
+/** Rows `from`–`to` of the flat pixels: flat at half size all over the 3 × 3 round them. */
+export function flatRows({
+  level,
+  w,
+  width,
+  height,
+  flat,
+  from,
+  to,
+}: {
+  level: Uint8Array;
+  w: number;
+  width: number;
+  height: number;
+  flat: Mask;
+  from: number;
+  to: number;
+}) {
+  for (let y = Math.max(1, from); y < Math.min(height - 1, to); y++) {
     const top = ((y - 1) >> 1) * w;
     const bottom = ((y + 1) >> 1) * w;
     for (let x = 1; x < width - 1; x++) {
@@ -429,6 +689,50 @@ export function flatness(half: Level, width: number, height: number): Mask {
         level[bottom + right];
     }
   }
+}
+
+/**
+ * The flat pixels (1): where the gradient of the picture's lightness
+ * blurred by `STRUCTURE_BLUR` px (read at half size) is under `FLAT` all
+ * over the 3 × 3 the residual reads at the pixel. A texture's crest has
+ * no slope at its very top, but its curvature there reads as noise: only
+ * a place flat all round counts. The same mark for every part.
+ */
+function* flatnessPlan(
+  half: Level,
+  width: number,
+  height: number,
+  cut: Cut,
+): Plan<Mask> {
+  const smooth = yield* levelBlurPlan(half, 1, STRUCTURE_BLUR, cut);
+  const { width: w, height: h } = half;
+  const level = make(Uint8Array, w * h, cut);
+  yield batch(
+    'flatLevel',
+    flatLevelRows,
+    rangesOf(h, cut.bands).map(([from, to]) => ({
+      smooth,
+      w,
+      h,
+      level,
+      from,
+      to,
+    })),
+  );
+  const flat = make(Uint8Array, width * height, cut);
+  yield batch(
+    'flat',
+    flatRows,
+    rowsOf(height, cut).map(([from, to]) => ({
+      level,
+      w,
+      width,
+      height,
+      flat,
+      from,
+      to,
+    })),
+  );
   return flat;
 }
 
@@ -479,17 +783,28 @@ export type Bands = {
 };
 
 /**
- * Each pixel less the mean of its 3 × 3 (a blur of σ ≈ 0.82 px, edges
- * held), as a magnitude; with `seen`, the mean of the seen ones only. One
- * pass, the rows' sums of three kept as it goes down.
+ * Rows `from`–`to` of each pixel less the mean of its 3 × 3 (a blur of
+ * σ ≈ 0.82 px, edges held), as a magnitude; with `seen`, the mean of the
+ * seen ones only. The rows' sums of three kept as it goes down, the row
+ * above the first read for its own.
  */
-function lessMean(
-  light: Float32Array,
-  seen: Mask | undefined,
-  width: number,
-  height: number,
-): Float32Array {
-  const out = new Float32Array(width * height);
+export function lessMeanRows({
+  light,
+  seen,
+  width,
+  height,
+  out,
+  from,
+  to,
+}: {
+  light: Float32Array;
+  seen: Mask | undefined;
+  width: number;
+  height: number;
+  out: Float32Array;
+  from: number;
+  to: number;
+}) {
   /** Row y's sums of three across, of the values weighed and of the weights (all 1 without `seen`). */
   const sums = (y: number, into: Float32Array, many: Float32Array) => {
     const row = y * width;
@@ -516,10 +831,9 @@ function lessMean(
   let aboveMany = new Float32Array(width);
   let hereMany = new Float32Array(width);
   let belowMany = new Float32Array(width);
-  sums(0, here, hereMany);
-  above.set(here);
-  aboveMany.set(hereMany);
-  for (let y = 0; y < height; y++) {
+  sums(Math.max(0, from - 1), above, aboveMany);
+  sums(from, here, hereMany);
+  for (let y = from; y < to; y++) {
     sums(Math.min(height - 1, y + 1), below, belowMany);
     const row = y * width;
     if (!seen) {
@@ -541,7 +855,62 @@ function lessMean(
     [above, here, below] = [here, below, above];
     [aboveMany, hereMany, belowMany] = [hereMany, belowMany, aboveMany];
   }
-  return out;
+}
+
+/**
+ * Rows `from`–`to` of the middle band: `near` (blurred at half size) less
+ * `far` (a level up, brought down a step to `width` × `height` between
+ * its four nearest, bilinear, edges held), as a magnitude, in `near`.
+ */
+export function apartRows({
+  near,
+  far,
+  w,
+  h,
+  width,
+  from,
+  to,
+}: {
+  near: Float32Array;
+  far: Float32Array;
+  w: number;
+  h: number;
+  width: number;
+  from: number;
+  to: number;
+}) {
+  // Pixel x's middle is at (x − 0.5) / 2 in the level's pixels.
+  const place = (i: number, most: number) => {
+    const at = Math.min(most - 1, Math.max(0, (i - 0.5) / 2));
+    const low = Math.floor(at);
+    return [low, Math.min(most - 1, low + 1), at - low] as const;
+  };
+  const lefts = new Int32Array(width);
+  const rights = new Int32Array(width);
+  const acrosses = new Float64Array(width);
+  for (let x = 0; x < width; x++) {
+    [lefts[x], rights[x], acrosses[x]] = place(x, w);
+  }
+  for (let y = from; y < to; y++) {
+    const [top, bottom, down] = place(y, h);
+    const upperRow = top * w;
+    const lowerRow = bottom * w;
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const left = lefts[x];
+      const right = rights[x];
+      const across = acrosses[x];
+      const upper =
+        far[upperRow + left] +
+        (far[upperRow + right] - far[upperRow + left]) * across;
+      const lower =
+        far[lowerRow + left] +
+        (far[lowerRow + right] - far[lowerRow + left]) * across;
+      // As a float, as the brought-down level holds it.
+      const there = Math.fround(upper + (lower - upper) * down);
+      near[row + x] = Math.abs(near[row + x] - there);
+    }
+  }
 }
 
 /**
@@ -549,39 +918,66 @@ function lessMean(
  * 2 px blur (at half size) less an 8 px one (at quarter size, brought to
  * half), a value a half-size pixel.
  */
-export function bands(
+function* bandsPlan(
   light: Float32Array,
   seen: Mask | undefined,
   half: Level,
   width: number,
   height: number,
-): Bands {
-  const near = levelBlur(half, 1, 2);
-  const quarter = halved(half.values, half.share, half.width, half.height);
-  const far = doubled(
-    levelBlur(quarter, 2, 8),
-    quarter.width,
-    quarter.height,
+  cut: Cut,
+): Plan<Bands> {
+  const near = yield* levelBlurPlan(half, 1, 2, cut);
+  const quarter = yield* halvedPlan(
+    half.values,
+    half.share,
     half.width,
     half.height,
+    cut,
   );
-  for (let q = 0; q < near.length; q++) near[q] = Math.abs(near[q] - far[q]);
-  return {
-    fine: lessMean(light, seen, width, height),
-    middle: near,
-    middleWidth: half.width,
-  };
+  const far = yield* levelBlurPlan(quarter, 2, 8, cut);
+  yield batch(
+    'apart',
+    apartRows,
+    rangesOf(half.height, cut.bands).map(([from, to]) => ({
+      near,
+      far,
+      w: quarter.width,
+      h: quarter.height,
+      width: half.width,
+      from,
+      to,
+    })),
+  );
+  const fine = make(Float32Array, width * height, cut);
+  yield batch(
+    'lessMean',
+    lessMeanRows,
+    rowsOf(height, cut).map(([from, to]) => ({
+      light,
+      seen,
+      width,
+      height,
+      out: fine,
+      from,
+      to,
+    })),
+  );
+  return { fine, middle: near, middleWidth: half.width };
 }
 
 /**
  * What the measures read of a picture, each worked out once, when first
  * asked, so the measures of one picture share it. The picture may be a
  * crop: `box` is where it is in the whole one, `whole` that one's size.
+ * Each is there as a value (worked out on this thread, in `cut`'s pieces)
+ * and as a plan (`plans`: on a runner's workers).
  */
 export type Reading = {
   picture: Pixels;
   box: Box;
   whole: { width: number; height: number };
+  /** How its passes are cut. */
+  cut: Cut;
   /** Lightness 0–1. */
   light: () => Float32Array;
   /** At least half opaque (1). */
@@ -595,8 +991,15 @@ export type Reading = {
   /** The half-size level. */
   half: () => Level;
   bands: () => Bands;
+  plans: {
+    pixels: () => Plan<PixelReading>;
+    half: () => Plan<Level>;
+    flat: () => Plan<Mask>;
+    bands: () => Plan<Bands>;
+  };
 };
 
+/** A value worked out once, when first asked. */
 const once = <T>(make: () => T) => {
   let made: T | undefined;
   return () => {
@@ -605,27 +1008,50 @@ const once = <T>(make: () => T) => {
   };
 };
 
-/** The reading of `picture`, or of its `box` (cut out once). */
-export function readingOf(picture: Pixels, box?: Box): Reading {
+/** A plan worked out once: later asks (as a plan or a value) give what it made. */
+const oncePlan = <T>(make: () => Plan<T>) => {
+  let made: T | undefined;
+  return function* (): Plan<T> {
+    if (made === undefined) made = yield* make();
+    return made;
+  };
+};
+
+/** The reading of `picture`, or of its `box` (cut out once), its passes cut as `cut`. */
+export function readingOf(picture: Pixels, box?: Box, cut = WHOLE): Reading {
   const whole = { width: picture.width, height: picture.height };
-  const crop = box ? cropPixels(picture, box) : picture;
+  const crop = box ? cropPixels(picture, box, cut) : picture;
   const { width, height } = crop;
-  const pixels = once(() => pixelsOf(crop));
-  const light = () => pixels().light;
-  const seen = () => pixels().seen;
-  const half = once(() => halved(light(), seen(), width, height));
-  const onlySeen = () => (half().all ? undefined : seen());
+  const pixels = oncePlan(() => pixelsPlan(crop, cut));
+  const half = oncePlan(function* () {
+    const { light, seen } = yield* pixels();
+    return yield* halvedPlan(light, seen, width, height, cut);
+  });
+  const onlySeenPlan = function* (): Plan<Mask | undefined> {
+    const level = yield* half();
+    return level.all ? undefined : (yield* pixels()).seen;
+  };
+  const flat = oncePlan(function* () {
+    return yield* flatnessPlan(yield* half(), width, height, cut);
+  });
+  const bands = oncePlan(function* () {
+    const { light } = yield* pixels();
+    const seen = yield* onlySeenPlan();
+    return yield* bandsPlan(light, seen, yield* half(), width, height, cut);
+  });
   return {
     picture: crop,
     box: box ?? { x: 0, y: 0, ...whole },
     whole,
-    light,
-    seen,
-    onlySeen,
-    readable: () => pixels().readable,
-    flat: once(() => flatness(half(), width, height)),
-    half,
-    bands: once(() => bands(light(), onlySeen(), half(), width, height)),
+    cut,
+    light: () => runPlan(pixels()).light,
+    seen: () => runPlan(pixels()).seen,
+    onlySeen: () => runPlan(onlySeenPlan()),
+    readable: () => runPlan(pixels()).readable,
+    flat: () => runPlan(flat()),
+    half: () => runPlan(half()),
+    bands: () => runPlan(bands()),
+    plans: { pixels, half, flat, bands },
   };
 }
 
