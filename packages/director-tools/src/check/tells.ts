@@ -8,6 +8,7 @@ import type { Pixels } from '@photo/engine';
 
 import { detailOfWhole } from './detail';
 import { type QualityRegion, regionOnly, regionsOf } from './regions';
+import { STRIP } from './runner';
 import {
   deviationOf,
   type MeasureProblem,
@@ -342,16 +343,98 @@ const both = (a: Lead, d: Lead): Lead => ({
   steps: (a.steps + d.steps) / 2,
 });
 
+/** The bands of a strip of the picture (`STRIP` rows): its steps are gathered a strip at a time. */
+const STRIP_BANDS = STRIP / GRID;
+
+/**
+ * The whole picture's segments by phase (`phaseSteps`), gathered a strip
+ * at a time from `from` to `to` (in strips): each phase's list in the
+ * strips' order, and each way's steps summed in each strip and the
+ * strips' sums added in order, so it is the same however the strips are
+ * shared out.
+ */
+export function stripSteps({
+  segments,
+  width,
+  height,
+  from,
+  to,
+}: {
+  segments: Segments;
+  width: number;
+  height: number;
+  from: number;
+  to: number;
+}) {
+  const room = waysFor(STRIP_BANDS * segments.cells);
+  const out = [0, 1].map(() => ({
+    lists: Array.from({ length: GRID }, () => [] as Float32Array[]),
+    sums: new Float64Array(to - from),
+    many: 0,
+  }));
+  for (let strip = from; strip < to; strip++) {
+    const ways = phaseSteps(
+      segments,
+      width,
+      height,
+      [
+        0,
+        strip * STRIP_BANDS,
+        segments.cells,
+        Math.min(segments.bands, (strip + 1) * STRIP_BANDS),
+      ],
+      room,
+      false,
+    );
+    ways.forEach((way, w) => {
+      way.lists.forEach((list, phase) => {
+        out[w].lists[phase].push(list.slice(0, way.counts[phase]));
+      });
+      out[w].sums[strip - from] = way.sum;
+      out[w].many += way.many;
+    });
+  }
+  return out.map(({ lists, sums, many }) => ({
+    lists: lists.map((parts) => joined(parts)),
+    sums,
+    many,
+  }));
+}
+
+/** `parts` one after another. */
+function joined(parts: Float32Array[]) {
+  let length = 0;
+  for (const part of parts) length += part.length;
+  const all = new Float32Array(length);
+  let at = 0;
+  for (const part of parts) {
+    all.set(part, at);
+    at += part.length;
+  }
+  return all;
+}
+
 /** The picture's JPEG grid: the phase each way whose segments lead most, when it surely leads. */
 function gridOf(reading: Reading, segments: Segments) {
   const { width, height } = reading.picture;
-  const whole: [number, number, number, number] = [
-    0,
-    0,
-    segments.cells,
-    segments.bands,
-  ];
-  const ways = phaseSteps(segments, width, height, whole);
+  const [across, down] = stripSteps({
+    segments,
+    width,
+    height,
+    from: 0,
+    to: Math.ceil(segments.bands / STRIP_BANDS),
+  });
+  const ways = [across, down].map(({ lists, sums, many }) => {
+    let sum = 0;
+    for (const each of sums) sum += each;
+    for (const list of lists) sortFloats(list);
+    return {
+      lists,
+      counts: Uint32Array.from(lists, (list) => list.length),
+      sum,
+      many,
+    };
+  });
   /** The phase whose segments lead most, and its lead. */
   const bestOf = (way: (typeof ways)[number]) => {
     let best: { phase: number; lead: Lead } | null = null;
