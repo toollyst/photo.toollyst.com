@@ -321,6 +321,60 @@ describe('lines through a part', () => {
       return [v + noise(x, y, 0), v + noise(x, y, 1), v + noise(x, y, 2)];
     });
 
+  test('through a part 600 px across, at any angle, a line goes on or is shifted by what it is', () => {
+    // A 2560 px picture; the line 3 px wide, its sides soft (a part of a
+    // pixel covered), through the part's middle, `shift` px across past
+    // 40 px beyond it. Only round the part is painted: nothing further
+    // is read.
+    const size = 2560;
+    const middle = 1280;
+    const fine = grain(4, 21);
+    const plain = new Uint8ClampedArray(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const v = 150 + fine(x % W, y % H, 0);
+        plain.set([v, v, v, 255], (y * size + x) * 4);
+      }
+    }
+    const round = Uint8Array.from({ length: size * size }, (_, p) =>
+      ((p % size) - middle) ** 2 + (Math.floor(p / size) - middle) ** 2 <
+      300 ** 2
+        ? 255
+        : 0,
+    );
+    const painted = middle - 520;
+    const wrong: string[] = [];
+    for (let angle = 0; angle <= 45; angle += 2) {
+      const along = [Math.cos(angle / 57.29578), Math.sin(angle / 57.29578)];
+      for (const shift of [0, 2.5]) {
+        const data = plain.slice();
+        for (let y = painted; y < size - painted; y++) {
+          for (let x = painted; x < size - painted; x++) {
+            const [dx, dy] = [x - middle, y - middle];
+            const t = dx * along[0] + dy * along[1];
+            const across = dy * along[0] - dx * along[1] - (t > 40 ? shift : 0);
+            const cover = Math.min(1, Math.max(0, 2 - Math.abs(across)));
+            if (!cover) continue;
+            const i = (y * size + x) * 4;
+            const v = data[i] * (1 - cover) + 40 * cover;
+            data.set([v, v, v], i);
+          }
+        }
+        const breaks = lineBreaks({ width: size, height: size, data }, round);
+        const fine =
+          shift === 0
+            ? breaks.length === 0
+            : breaks.length === 1 &&
+              breaks[0].kind === 'shifted' &&
+              Math.abs((breaks[0].offset ?? 0) - shift) <= 0.5;
+        if (!fine) {
+          wrong.push(`${angle}° shift ${shift}: ${JSON.stringify(breaks)}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  }, 120_000);
+
   test('in rows of lines, the next row is not the line going on', () => {
     expect(
       lineBreaks(
