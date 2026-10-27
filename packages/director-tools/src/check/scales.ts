@@ -869,8 +869,8 @@ export function sortFloats(list: Float32Array): Float32Array {
     const u = keys[i];
     keys[i] = (u & 0x80000000 ? ~u : u | 0x80000000) >>> 0;
   }
-  let from = keys;
-  let to = new Uint32Array(n);
+  let from: Uint32Array = keys;
+  let to: Uint32Array = new Uint32Array(n);
   const counts = new Uint32Array(2048);
   for (const shift of [0, 11, 22]) {
     counts.fill(0);
