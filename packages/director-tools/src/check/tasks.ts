@@ -2,6 +2,7 @@
 // (`runner.ts`): what a worker loads to run a measure's jobs. Nothing in
 // the measures imports this; a worker does.
 
+import { blockKindRows, blockMeanRows, neighbourRows } from './detail';
 import {
   acrossRows,
   apartRows,
@@ -14,6 +15,7 @@ import {
   unweighRows,
   weighRows,
 } from './scales';
+import { sortList, stepRows, stripSteps, windowLeads } from './tells';
 
 export const TASKS: Record<string, (job: never) => unknown> = {
   pixels: pixelRows,
@@ -26,4 +28,11 @@ export const TASKS: Record<string, (job: never) => unknown> = {
   flat: flatRows,
   apart: apartRows,
   lessMean: lessMeanRows,
+  steps: stepRows,
+  stripSteps,
+  sort: sortList,
+  windows: windowLeads,
+  kinds: blockKindRows,
+  means: blockMeanRows,
+  neighbours: neighbourRows,
 };

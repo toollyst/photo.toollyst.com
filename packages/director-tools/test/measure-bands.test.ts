@@ -1,8 +1,20 @@
 import { describe, expect, test } from 'vitest';
 
-import { type Plan, runPlan } from '../src/check/runner';
+import {
+  blockKindRows,
+  blockMeanRows,
+  detailWholePlan,
+  neighbourRows,
+} from '../src/check/detail';
+import { type Plan, rangesOf, runPlan, STRIP } from '../src/check/runner';
 import { readingOf } from '../src/check/scales';
 import { TASKS } from '../src/check/tasks';
+import {
+  stepRows,
+  stripSteps,
+  tellsPlan,
+  windowLeads,
+} from '../src/check/tells';
 
 /** The same numbers every run. */
 function random(seed: number) {
@@ -106,5 +118,219 @@ describe('a reading cut into bands', () => {
   test('the same plan, run again, is not worked out twice', () => {
     const reading = readingOf(picture(40, 40, 5));
     expect(reading.flat()).toBe(runPlan(reading.plans.flat()));
+  });
+});
+
+/** A picture with a JPEG-like grid: each 8 px cell up to 4 levels off, over a soft texture and grain, a few pixels clipped or under half opaque. */
+function gridded(width: number, height: number, seed: number) {
+  const next = random(seed);
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const cell =
+        (Math.imul((x >> 3) + 1, 73856093) ^
+          Math.imul((y >> 3) + 1, 19349663)) >>>
+        0;
+      const v =
+        110 +
+        30 * Math.sin(x / 9 + y / 23) +
+        (next() - 0.5) * 9 +
+        (cell % 9) -
+        4;
+      const i = (y * width + x) * 4;
+      data[i] = (x * 13 + y * 5) % 211 === 0 ? 255 : v;
+      data[i + 1] = v + 8;
+      data[i + 2] = v - 12;
+      data[i + 3] = (x * 7 + y * 3) % 173 === 0 ? 40 : 255;
+    }
+  }
+  return { width, height, data };
+}
+
+describe('the tells cut into bands', () => {
+  test('are the same at 1, 2, 3 and 7 bands', () => {
+    const pic = gridded(600, 450, 6);
+    const kinds = Uint16Array.from({ length: 600 * 450 }, (_, p) =>
+      p % 600 < 300 ? 1 : 2,
+    );
+    const read = (bands: number) => {
+      const reading = readingOf(pic, undefined, { bands, shared: false });
+      return runChecked(tellsPlan(reading, kinds));
+    };
+    const one = read(1);
+    expect(one.grid).not.toBeNull();
+    expect(one.gridJudged).toBeGreaterThan(0);
+    for (const bands of [2, 3, 7]) expect(read(bands)).toEqual(one);
+  });
+
+  test('so are the steps, the grid’s lists and the windows’ leads, to the bit', () => {
+    const pic = gridded(600, 450, 7);
+    const reading = readingOf(pic);
+    const { width, height } = pic;
+    const columns = Math.ceil(width / 32);
+    const rows = Math.ceil(height / 32);
+    const steps = (bands: number) => {
+      const across = new Float32Array(Math.ceil(height / 8) * width);
+      const down = new Float32Array(height * Math.ceil(width / 8));
+      const noise = new Float32Array(columns * rows);
+      const bright = new Float32Array(columns * rows);
+      for (const [from, to] of rangesOf(height, bands, STRIP)) {
+        stepRows({
+          light: reading.light(),
+          ok: reading.readable(),
+          flat: reading.flat(),
+          width,
+          height,
+          columns,
+          across,
+          down,
+          noise,
+          bright,
+          from,
+          to,
+        });
+      }
+      return { across, down, noise, bright };
+    };
+    const whole = steps(1);
+    for (const bands of [2, 3, 7]) {
+      const cut = steps(bands);
+      for (const name of ['across', 'down', 'noise', 'bright'] as const) {
+        expect(bytes(cut[name])).toEqual(bytes(whole[name]));
+      }
+    }
+    const segments = {
+      across: whole.across,
+      down: whole.down,
+      bands: Math.ceil(height / 8),
+      cells: Math.ceil(width / 8),
+    };
+    const strips = Math.ceil(segments.bands / 4);
+    const lists = (bands: number) => {
+      const parts = rangesOf(strips, bands).map(([from, to]) =>
+        stripSteps({ segments, width, height, from, to }),
+      );
+      return [0, 1].map((w) => ({
+        sums: parts.flatMap((part) => [...part[w].sums]),
+        many: parts.reduce((sum, part) => sum + part[w].many, 0),
+        lists: Array.from({ length: 8 }, (_, phase) =>
+          parts.flatMap((part) => [...part[w].lists[phase]]),
+        ),
+      }));
+    };
+    const leads = (bands: number) =>
+      rangesOf(9 * 7, bands).flatMap(([from, to]) => [
+        ...windowLeads({
+          segments,
+          width,
+          height,
+          px: 0,
+          py: 0,
+          columns: 9,
+          from,
+          to,
+        }),
+      ]);
+    for (const bands of [2, 3, 7]) {
+      expect(lists(bands)).toEqual(lists(1));
+      expect(leads(bands)).toEqual(leads(1));
+    }
+  });
+});
+
+describe('the detail of a whole picture cut into bands', () => {
+  // Texture with a quieter patch (its grain and clumps smoothed away),
+  // three kinds in stripes, some pixels left out.
+  const width = 420;
+  const height = 300;
+  const pic = picture(width, height, 8);
+  for (let y = 120; y < 200; y++) {
+    for (let x = 150; x < 260; x++) {
+      const i = (y * width + x) * 4;
+      for (let c = 0; c < 3; c++) pic.data[i + c] = 120 + 8 * c;
+    }
+  }
+  const kinds = Uint16Array.from(
+    { length: width * height },
+    (_, p) => Math.floor((p % width) / 150) + 3 * Math.floor(p / width / 160),
+  );
+
+  test('is the same at 1, 2, 3 and 7 bands', () => {
+    const read = (bands: number) =>
+      runChecked(
+        detailWholePlan(
+          readingOf(pic, undefined, { bands, shared: false }),
+          kinds,
+        ),
+      );
+    const one = read(1);
+    expect(one.middle.weak.length + one.fine.weak.length).toBeGreaterThan(0);
+    for (const bands of [2, 3, 7]) expect(read(bands)).toEqual(one);
+  });
+
+  test('so are the blocks’ kinds, means and judgements, to the bit', () => {
+    const reading = readingOf(pic);
+    const seen = reading.seen();
+    const half = reading.half();
+    const bands = reading.bands();
+    const passes = (cut: number) => {
+      const fine = new Int32Array(
+        Math.ceil(width / 16) * Math.ceil(height / 16),
+      );
+      const middle = new Int32Array(
+        Math.ceil(width / 32) * Math.ceil(height / 32),
+      );
+      for (const [from, to] of rangesOf(height, cut, STRIP)) {
+        blockKindRows({ kinds, seen, width, height, fine, middle, from, to });
+      }
+      const sizes = [
+        { values: bands.fine, shift: 0, rowWidth: width, side: 16, kind: fine },
+        {
+          values: bands.middle,
+          shift: 1,
+          rowWidth: bands.middleWidth,
+          side: 32,
+          kind: middle,
+        },
+      ];
+      return [
+        bytes(fine),
+        bytes(middle),
+        ...sizes.flatMap(({ kind, ...size }) => {
+          const columns = Math.ceil(width / size.side);
+          const rows = Math.ceil(height / size.side);
+          const energy = new Float32Array(columns * rows);
+          for (const [from, to] of rangesOf(height, cut, STRIP)) {
+            blockMeanRows({
+              ...size,
+              seen: half.all ? undefined : seen,
+              share: half.share,
+              width,
+              height,
+              energy,
+              from,
+              to,
+            });
+          }
+          const weak = new Float32Array(columns * rows);
+          for (const [from, to] of rangesOf(rows, cut)) {
+            neighbourRows({
+              energy,
+              kind,
+              columns,
+              rows,
+              far: 6,
+              stride: 2,
+              weak,
+              from,
+              to,
+            });
+          }
+          return [bytes(energy), bytes(weak)];
+        }),
+      ];
+    };
+    const one = passes(1);
+    for (const cut of [2, 3, 7]) expect(passes(cut)).toEqual(one);
   });
 });

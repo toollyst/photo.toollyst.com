@@ -6,11 +6,23 @@
 
 import type { Pixels } from '@photo/engine';
 
-import { detailOfWhole } from './detail';
+import { detailWholePlan } from './detail';
 import { type QualityRegion, regionOnly, regionsOf } from './regions';
-import { STRIP } from './runner';
+import {
+  batch,
+  type Cut,
+  make,
+  type Plan,
+  type Runner,
+  rangesOf,
+  runPlan,
+  runPlanOn,
+  STRIP,
+  WHOLE,
+} from './runner';
 import {
   deviationOf,
+  type Mask,
   type MeasureProblem,
   median,
   type Reading,
@@ -115,34 +127,60 @@ type Segments = {
 };
 
 /**
- * One pass over the readable pixels for two things. Each 32 px block's
- * brightness and noise (from its flat pixels, Immerkær's residual as
- * `residualAt`; -1 with too few). And the steps in 8 px segments:
- * `across[band × width + x]` the mean step between columns x − 1 and x
- * over the 8 rows of `band`, `down[y × cells + cell]` between rows y − 1
- * and y over the 8 columns of `cell`; NaN with too few. A segment is the
- * unit the grid's statistics count: one block pair's boundary, whose steps
- * share the two blocks' difference and are not apart from one another.
+ * One pass over the readable pixels of rows `from`–`to` (whole strips)
+ * for two things. Each 32 px block's brightness and noise (from its flat
+ * pixels, Immerkær's residual as `residualAt`; -1 with too few). And the
+ * steps in 8 px segments: `across[band × width + x]` the mean step
+ * between columns x − 1 and x over the 8 rows of `band`, `down[y × cells
+ * + cell]` between rows y − 1 and y over the 8 columns of `cell`; NaN
+ * with too few. A segment is the unit the grid's statistics count: one
+ * block pair's boundary, whose steps share the two blocks' difference
+ * and are not apart from one another. A strip holds whole bands and
+ * blocks, so what each sums is summed as in one pass.
  */
-function stepsOf(reading: Reading, columns: number, rows: number) {
-  const { width, height } = reading.picture;
-  const light = reading.light();
-  const ok = reading.readable();
-  const flat = reading.flat();
-  const bands = Math.ceil(height / GRID);
+export function stepRows({
+  light,
+  ok,
+  flat,
+  width,
+  height,
+  columns,
+  across,
+  down,
+  noise,
+  bright,
+  from,
+  to,
+}: {
+  light: Float32Array;
+  ok: Mask;
+  flat: Mask;
+  width: number;
+  height: number;
+  columns: number;
+  across: Float32Array;
+  down: Float32Array;
+  noise: Float32Array;
+  bright: Float32Array;
+  from: number;
+  to: number;
+}) {
   const cells = Math.ceil(width / GRID);
-  const across = new Float32Array(bands * width);
-  const acrossMany = new Uint8Array(bands * width);
-  const down = new Float32Array(height * cells);
-  const downMany = new Uint8Array(height * cells);
-  const total = new Float64Array(columns * rows);
-  const many = new Uint32Array(columns * rows);
-  const sum = new Float64Array(columns * rows);
-  const read = new Uint32Array(columns * rows);
-  for (let y = 1; y < height; y++) {
+  const firstBand = from >> 3;
+  const bandsHere = Math.ceil(to / GRID) - firstBand;
+  const firstBlock = from / BLOCK;
+  const blocksHere = (Math.ceil(to / BLOCK) - firstBlock) * columns;
+  const acrossMany = new Uint8Array(bandsHere * width);
+  const downMany = new Uint8Array((to - from) * cells);
+  const total = new Float64Array(blocksHere);
+  const many = new Uint32Array(blocksHere);
+  const sum = new Float64Array(blocksHere);
+  const read = new Uint32Array(blocksHere);
+  for (let y = Math.max(1, from); y < to; y++) {
     const row = y * width;
     const band = (y >> 3) * width;
-    const blocks = ((y / BLOCK) | 0) * columns;
+    const bandHere = ((y >> 3) - firstBand) * width;
+    const blocks = (((y / BLOCK) | 0) - firstBlock) * columns;
     const inner = y < height - 1;
     for (let x = 1; x < width; x++) {
       const p = row + x;
@@ -150,13 +188,13 @@ function stepsOf(reading: Reading, columns: number, rows: number) {
       const v = light[p];
       if (ok[p - 1]) {
         across[band + x] += Math.abs(v - light[p - 1]);
-        acrossMany[band + x]++;
+        acrossMany[bandHere + x]++;
       }
       const up = p - width;
       if (ok[up]) {
-        const at = y * cells + (x >> 3);
-        down[at] += Math.abs(v - light[up]);
-        downMany[at]++;
+        const cell = x >> 3;
+        down[y * cells + cell] += Math.abs(v - light[up]);
+        downMany[(y - from) * cells + cell]++;
       }
       if (!inner || x === width - 1) continue;
       const b = blocks + ((x / BLOCK) | 0);
@@ -176,23 +214,59 @@ function stepsOf(reading: Reading, columns: number, rows: number) {
       read[b] += 1;
     }
   }
-  for (let i = 0; i < across.length; i++) {
-    across[i] =
-      acrossMany[i] >= SEGMENT_LEAST ? across[i] / acrossMany[i] : Number.NaN;
+  const acrossFrom = firstBand * width;
+  for (let i = 0; i < acrossMany.length; i++) {
+    const at = acrossFrom + i;
+    across[at] =
+      acrossMany[i] >= SEGMENT_LEAST ? across[at] / acrossMany[i] : Number.NaN;
   }
-  for (let i = 0; i < down.length; i++) {
-    down[i] = downMany[i] >= SEGMENT_LEAST ? down[i] / downMany[i] : Number.NaN;
+  const downFrom = from * cells;
+  for (let i = 0; i < downMany.length; i++) {
+    const at = downFrom + i;
+    down[at] =
+      downMany[i] >= SEGMENT_LEAST ? down[at] / downMany[i] : Number.NaN;
   }
-  const noise = new Float32Array(columns * rows).fill(-1);
-  const bright = new Float32Array(columns * rows);
-  for (let b = 0; b < columns * rows; b++) {
-    bright[b] = many[b] ? total[b] / many[b] : 0;
+  for (let i = 0; i < blocksHere; i++) {
+    const b = firstBlock * columns + i;
+    bright[b] = many[i] ? total[i] / many[i] : 0;
     const bx = (b % columns) * BLOCK;
     const by = Math.floor(b / columns) * BLOCK;
     const size =
       (Math.min(width, bx + BLOCK) - bx) * (Math.min(height, by + BLOCK) - by);
-    if (read[b] >= FLAT_LEAST * size) noise[b] = deviationOf(sum[b], read[b]);
+    noise[b] = read[i] >= FLAT_LEAST * size ? deviationOf(sum[i], read[i]) : -1;
   }
+}
+
+/** The blocks' brightness and noise and the picture's steps (`stepRows`), a batch of strips. */
+function* stepsPlan(reading: Reading, columns: number, rows: number) {
+  const { width, height } = reading.picture;
+  const { cut } = reading;
+  const { light, readable: ok } = yield* reading.plans.pixels();
+  const flat = yield* reading.plans.flat();
+  const bands = Math.ceil(height / GRID);
+  const cells = Math.ceil(width / GRID);
+  const across = make(Float32Array, bands * width, cut);
+  const down = make(Float32Array, height * cells, cut);
+  const noise = make(Float32Array, columns * rows, cut);
+  const bright = make(Float32Array, columns * rows, cut);
+  yield batch(
+    'steps',
+    stepRows,
+    rangesOf(height, cut.bands, STRIP).map(([from, to]) => ({
+      light,
+      ok,
+      flat,
+      width,
+      height,
+      columns,
+      across,
+      down,
+      noise,
+      bright,
+      from,
+      to,
+    })),
+  );
   const segments: Segments = { across, down, bands, cells };
   return { noise, bright, segments };
 }
@@ -203,7 +277,10 @@ type Lead = { lead: number; error: number; steps: number };
 /** Room for the steps of `most` cells by phase, each way: what `phaseSteps` fills (windows of one size reuse it). */
 function waysFor(most: number) {
   return [0, 1].map(() => ({
-    lists: Array.from({ length: GRID }, () => new Float32Array(most)),
+    lists: Array.from(
+      { length: GRID },
+      (): Float32Array => new Float32Array(most),
+    ),
     counts: new Uint32Array(GRID),
     sum: 0,
     many: 0,
@@ -395,17 +472,17 @@ export function stripSteps({
     });
   }
   return out.map(({ lists, sums, many }) => ({
-    lists: lists.map((parts) => joined(parts)),
+    lists: lists.map((parts) => joined(parts, WHOLE)),
     sums,
     many,
   }));
 }
 
-/** `parts` one after another. */
-function joined(parts: Float32Array[]) {
+/** `parts` one after another, on shared memory when the work is cut for workers. */
+function joined(parts: Float32Array[], cut: Cut) {
   let length = 0;
   for (const part of parts) length += part.length;
-  const all = new Float32Array(length);
+  const all = make(Float32Array, length, cut);
   let at = 0;
   for (const part of parts) {
     all.set(part, at);
@@ -414,20 +491,50 @@ function joined(parts: Float32Array[]) {
   return all;
 }
 
+/** `list` sorted in place (`sortFloats`), and given back: a worker's sort of a list on shared memory. */
+export const sortList = (list: Float32Array) => sortFloats(list);
+
 /** The picture's JPEG grid: the phase each way whose segments lead most, when it surely leads. */
-function gridOf(reading: Reading, segments: Segments) {
+function* gridPlan(
+  reading: Reading,
+  segments: Segments,
+): Plan<{ px: number; py: number; a: Lead; d: Lead } | null> {
   const { width, height } = reading.picture;
-  const [across, down] = stripSteps({
-    segments,
-    width,
-    height,
-    from: 0,
-    to: Math.ceil(segments.bands / STRIP_BANDS),
-  });
-  const ways = [across, down].map(({ lists, sums, many }) => {
+  const { cut } = reading;
+  const strips = Math.ceil(segments.bands / STRIP_BANDS);
+  const parts = (yield batch(
+    'stripSteps',
+    stripSteps,
+    rangesOf(strips, cut.bands).map(([from, to]) => ({
+      segments,
+      width,
+      height,
+      from,
+      to,
+    })),
+  )) as ReturnType<typeof stripSteps>[];
+  const gathered = [0, 1].map((w) => {
     let sum = 0;
-    for (const each of sums) sum += each;
-    for (const list of lists) sortFloats(list);
+    let many = 0;
+    for (const part of parts) {
+      for (const each of part[w].sums) sum += each;
+      many += part[w].many;
+    }
+    const lists = Array.from({ length: GRID }, (_, phase) =>
+      joined(
+        parts.map((part) => part[w].lists[phase]),
+        cut,
+      ),
+    );
+    return { lists, sum, many };
+  });
+  const sorted = (yield batch(
+    'sort',
+    sortList,
+    gathered.flatMap(({ lists }) => lists),
+  )) as Float32Array[];
+  const ways = gathered.map(({ sum, many }, w) => {
+    const lists = sorted.slice(w * GRID, (w + 1) * GRID);
     return {
       lists,
       counts: Uint32Array.from(lists, (list) => list.length),
@@ -503,41 +610,110 @@ export function judgeWindow(
  * neighbours' grid is unsure, nor where the grid is too faint for even
  * all of it gone to be sure.
  */
-function lostGrid(
+/** How many windows there are across and down. */
+function windowsOf(segments: Segments) {
+  return {
+    columns: Math.max(1, Math.ceil((segments.cells - WINDOW) / STRIDE) + 1),
+    rows: Math.max(1, Math.ceil((segments.bands - WINDOW) / STRIDE) + 1),
+  };
+}
+
+/** Window `w`'s cells, the last flush with the picture's edge, so each is whole. */
+function spanOf(
+  segments: Segments,
+  columns: number,
+  w: number,
+): [number, number, number, number] {
+  const wx = w % columns;
+  const wy = (w - wx) / columns;
+  const x0 = Math.max(0, Math.min(wx * STRIDE, segments.cells - WINDOW));
+  const y0 = Math.max(0, Math.min(wy * STRIDE, segments.bands - WINDOW));
+  return [
+    x0,
+    y0,
+    Math.min(segments.cells, x0 + WINDOW),
+    Math.min(segments.bands, y0 + WINDOW),
+  ];
+}
+
+/**
+ * Windows `from`–`to`'s leads on the grid's phases `px` and `py`: three
+ * numbers each (lead, error, steps), NaN where it is not read (too few
+ * steps on it, or too flat).
+ */
+export function windowLeads({
+  segments,
+  width,
+  height,
+  px,
+  py,
+  columns,
+  from,
+  to,
+}: {
+  segments: Segments;
+  width: number;
+  height: number;
+  px: number;
+  py: number;
+  columns: number;
+  from: number;
+  to: number;
+}) {
+  const out = new Float64Array(3 * (to - from)).fill(Number.NaN);
+  const room = waysFor(WINDOW * WINDOW);
+  const scratch = new Float32Array(GRID * WINDOW * WINDOW);
+  for (let w = from; w < to; w++) {
+    const span = spanOf(segments, columns, w);
+    const [a, d] = phaseSteps(segments, width, height, span, room, false);
+    const la = leadOf(a, px, scratch);
+    const ld = leadOf(d, py, scratch);
+    const lead = la && ld ? both(la, ld) : null;
+    if (!lead || !(lead.steps >= STEP_FLOOR)) continue;
+    out.set([lead.lead, lead.error, lead.steps], 3 * (w - from));
+  }
+  return out;
+}
+
+function* lostGridPlan(
   reading: Reading,
   segments: Segments,
   px: number,
   py: number,
-) {
+): Plan<{
+  lost: { span: [number, number, number, number]; amount: number }[];
+  judged: number;
+}> {
   const { width, height } = reading.picture;
-  const columns = Math.max(
-    1,
-    Math.ceil((segments.cells - WINDOW) / STRIDE) + 1,
-  );
-  const rows = Math.max(1, Math.ceil((segments.bands - WINDOW) / STRIDE) + 1);
+  const { columns, rows } = windowsOf(segments);
+  const all = columns * rows;
+  const parts = (yield batch(
+    'windows',
+    windowLeads,
+    rangesOf(all, reading.cut.bands).map(([from, to]) => ({
+      segments,
+      width,
+      height,
+      px,
+      py,
+      columns,
+      from,
+      to,
+    })),
+  )) as Float64Array[];
   const leads: (Lead | null)[] = [];
-  const spans: [number, number, number, number][] = [];
-  const room = waysFor(WINDOW * WINDOW);
-  const scratch = new Float32Array(GRID * WINDOW * WINDOW);
-  for (let wy = 0; wy < rows; wy++) {
-    for (let wx = 0; wx < columns; wx++) {
-      // The last flush with the picture's edge, so each is whole.
-      const x0 = Math.max(0, Math.min(wx * STRIDE, segments.cells - WINDOW));
-      const y0 = Math.max(0, Math.min(wy * STRIDE, segments.bands - WINDOW));
-      const span: [number, number, number, number] = [
-        x0,
-        y0,
-        Math.min(segments.cells, x0 + WINDOW),
-        Math.min(segments.bands, y0 + WINDOW),
-      ];
-      spans.push(span);
-      const [a, d] = phaseSteps(segments, width, height, span, room, false);
-      const la = leadOf(a, px, scratch);
-      const ld = leadOf(d, py, scratch);
-      const lead = la && ld ? both(la, ld) : null;
-      leads.push(lead && lead.steps >= STEP_FLOOR ? lead : null);
+  for (const part of parts) {
+    for (let i = 0; i < part.length; i += 3) {
+      leads.push(
+        Number.isNaN(part[i])
+          ? null
+          : { lead: part[i], error: part[i + 1], steps: part[i + 2] },
+      );
     }
   }
+  const spans = Array.from({ length: all }, (_, w) =>
+    spanOf(segments, columns, w),
+  );
   const read = leads.filter(Boolean).length;
   const z = upperQuantile(GRID_FALSE / Math.max(1, read));
   const lost: { span: [number, number, number, number]; amount: number }[] = [];
@@ -617,6 +793,20 @@ export function findTells(
 
 /** `findTells` of a whole picture's reading, which other measures share. */
 export function tellsOf(reading: Reading, kinds?: Uint16Array): Tells {
+  return runPlan(tellsPlan(reading, kinds));
+}
+
+/** `tellsOf`, its passes run by `runner` (the reading cut as it is). */
+export function tellsOn(
+  reading: Reading,
+  runner: Runner,
+  kinds?: Uint16Array,
+): Promise<Tells> {
+  return runPlanOn(tellsPlan(reading, kinds), runner);
+}
+
+/** `tellsOf` as a plan. */
+export function* tellsPlan(reading: Reading, kinds?: Uint16Array): Plan<Tells> {
   const { width, height } = reading.picture;
   const columns = Math.ceil(width / BLOCK);
   const rows = Math.ceil(height / BLOCK);
@@ -628,7 +818,7 @@ export function tellsOf(reading: Reading, kinds?: Uint16Array): Tells {
   };
   const notJudged: Tells['notJudged'] = {};
   // Noise: each block against those around it of a like brightness.
-  const { noise, bright, segments } = stepsOf(reading, columns, rows);
+  const { noise, bright, segments } = yield* stepsPlan(reading, columns, rows);
   const span = 4;
   const list = new Float32Array((2 * span + 1) ** 2);
   for (let b = 0; b < n; b++) {
@@ -659,7 +849,7 @@ export function tellsOf(reading: Reading, kinds?: Uint16Array): Tells {
   }
   // Detail: the weak parts, on these blocks; only against their own kind.
   if (kinds) {
-    const detail = detailOfWhole(reading, kinds);
+    const detail = yield* detailWholePlan(reading, kinds);
     for (const { area, amount } of [
       ...detail.fine.weak,
       ...detail.middle.weak,
@@ -680,7 +870,7 @@ export function tellsOf(reading: Reading, kinds?: Uint16Array): Tells {
       'detail is judged against its own kind: give kinds or a part';
   }
   // The JPEG grid: the picture's, then each window's against its own.
-  const found = gridOf(reading, segments);
+  const found = yield* gridPlan(reading, segments);
   const grid = found
     ? {
         x: found.px,
@@ -700,7 +890,12 @@ export function tellsOf(reading: Reading, kinds?: Uint16Array): Tells {
   }
   let gridJudged: number | null = null;
   if (found) {
-    const { lost, judged } = lostGrid(reading, segments, found.px, found.py);
+    const { lost, judged } = yield* lostGridPlan(
+      reading,
+      segments,
+      found.px,
+      found.py,
+    );
     gridJudged = shareOf(judged);
     if (!judged) {
       notJudged.grid =

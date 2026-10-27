@@ -8,6 +8,15 @@ import type { Pixels } from '@photo/engine';
 
 import { type QualityRegion, regionOnly, regionsOf } from './regions';
 import {
+  batch,
+  make,
+  type Plan,
+  rangesOf,
+  runPlan,
+  STRIP,
+  shareable,
+} from './runner';
+import {
   type Bands,
   cropValues,
   type Mask,
@@ -203,21 +212,40 @@ function partMatch(
 
 /**
  * The label most of each block's seen pixels have, for the blocks of the
- * grain (16 px) and of the clumps (32 px, four of those). Kinds come in
- * regions: a block holds few labels, and a run of one is counted at its
- * end.
+ * grain (16 px) and of the clumps (32 px, four of those), in rows `from`–
+ * `to` (whole strips: whole blocks of both), into `fine` and `middle`.
+ * Kinds come in regions: a block holds few labels, and a run of one is
+ * counted at its end.
  */
-function blockKinds(kinds: Uint16Array, reading: Reading) {
-  const { width, height } = reading.picture;
-  const seen = reading.seen();
+export function blockKindRows({
+  kinds,
+  seen,
+  width,
+  height,
+  fine,
+  middle,
+  from,
+  to,
+}: {
+  kinds: Uint16Array;
+  seen: Mask;
+  width: number;
+  height: number;
+  fine: Int32Array;
+  middle: Int32Array;
+  from: number;
+  to: number;
+}) {
   const side = BLOCKS.fine;
   const columns = Math.ceil(width / side);
   const rows = Math.ceil(height / side);
+  const first = (from / side) * columns;
+  const last = Math.min(rows, Math.ceil(to / side)) * columns;
   // Each block's labels in the order first met and their tallies, one
   // after another (`starts`): a block holds few.
-  const starts = new Uint32Array(columns * rows + 1);
-  let labels = new Int32Array(columns * rows);
-  let tallies = new Float64Array(columns * rows);
+  const starts = new Uint32Array(last - first + 1);
+  let labels = new Int32Array(Math.max(1, last - first));
+  let tallies = new Float64Array(labels.length);
   let at = 0;
   const tally = (start: number, label: number, run: number) => {
     for (let i = start; i < at; i++) {
@@ -240,14 +268,14 @@ function blockKinds(kinds: Uint16Array, reading: Reading) {
   };
   /** The label with the most, the first met on a tie; -1 with none. */
   const mostOf = (
-    from: number,
-    to: number,
+    start: number,
+    end: number,
     own: Int32Array,
     many: Float64Array,
   ) => {
     let best = 0;
     let kind = -1;
-    for (let i = from; i < to; i++) {
+    for (let i = start; i < end; i++) {
       if (many[i] > best) {
         best = many[i];
         kind = own[i];
@@ -255,8 +283,9 @@ function blockKinds(kinds: Uint16Array, reading: Reading) {
     }
     return kind;
   };
-  for (let b = 0; b < columns * rows; b++) {
-    starts[b] = at;
+  for (let b = first; b < last; b++) {
+    const here = b - first;
+    starts[here] = at;
     const x0 = (b % columns) * side;
     const y0 = Math.floor(b / columns) * side;
     const x1 = Math.min(width, x0 + side);
@@ -268,30 +297,30 @@ function blockKinds(kinds: Uint16Array, reading: Reading) {
         if (!seen[p]) continue;
         if (kinds[p] === label) run++;
         else {
-          if (run) tally(starts[b], label, run);
+          if (run) tally(starts[here], label, run);
           label = kinds[p];
           run = 1;
         }
       }
     }
-    if (run) tally(starts[b], label, run);
+    if (run) tally(starts[here], label, run);
   }
-  starts[columns * rows] = at;
-  const fine = new Int32Array(columns * rows);
-  for (let b = 0; b < fine.length; b++) {
-    fine[b] = mostOf(starts[b], starts[b + 1], labels, tallies);
+  starts[last - first] = at;
+  for (let b = first; b < last; b++) {
+    fine[b] = mostOf(starts[b - first], starts[b - first + 1], labels, tallies);
   }
   const bigColumns = Math.ceil(width / BLOCKS.middle);
-  const middle = new Int32Array(bigColumns * Math.ceil(height / BLOCKS.middle));
+  const bigRows = Math.ceil(height / BLOCKS.middle);
   const own = new Int32Array(4 * side * side);
   const many = new Float64Array(4 * side * side);
-  for (let b = 0; b < middle.length; b++) {
+  const bigLast = Math.min(bigRows, Math.ceil(to / BLOCKS.middle)) * bigColumns;
+  for (let b = (from / BLOCKS.middle) * bigColumns; b < bigLast; b++) {
     const bx = (b % bigColumns) * 2;
     const by = Math.floor(b / bigColumns) * 2;
     let n = 0;
     for (let y = by; y < Math.min(rows, by + 2); y++) {
       for (let x = bx; x < Math.min(columns, bx + 2); x++) {
-        const small = y * columns + x;
+        const small = y * columns + x - first;
         for (let i = starts[small]; i < starts[small + 1]; i++) {
           let j = 0;
           while (j < n && own[j] !== labels[i]) j++;
@@ -306,90 +335,111 @@ function blockKinds(kinds: Uint16Array, reading: Reading) {
     }
     middle[b] = mostOf(0, n, own, many);
   }
-  return { fine, middle };
 }
 
 /**
- * Each block's mean of a band over its seen pixels (-1 with none): the
- * grain's pixel by pixel, the clumps' by their half-size pixels, each
- * weighed by how much of it is seen.
+ * Each block's mean of a band over its seen pixels (-1 with none), for
+ * the blocks in rows `from`–`to` (whole strips) of the picture, into
+ * `energy`: the grain's pixel by pixel (`seen`, or all), the clumps' by
+ * their half-size pixels, each weighed by how much of it is seen
+ * (`share`). Each row's run through a block added to the block's sums,
+ * in the pixels' order.
  */
-function blockMeans(band: Band, reading: Reading, side: number) {
-  const { width, height } = reading.picture;
+export function blockMeanRows({
+  values,
+  shift,
+  seen,
+  share,
+  width,
+  height,
+  rowWidth,
+  side,
+  energy,
+  from,
+  to,
+}: {
+  values: Float32Array;
+  shift: number;
+  seen: Mask | undefined;
+  share: Float32Array;
+  width: number;
+  height: number;
+  rowWidth: number;
+  side: number;
+  energy: Float32Array;
+  from: number;
+  to: number;
+}) {
   const columns = Math.ceil(width / side);
   const rows = Math.ceil(height / side);
-  const sum = new Float64Array(columns * rows);
-  const count = new Float64Array(columns * rows);
-  // Each row's run through a block added to the block's sums, in the
-  // pixels' order.
-  const { values } = band;
-  if (!band.shift) {
-    const seen = reading.onlySeen();
-    for (let y = 0; y < height; y++) {
-      const blocks = ((y / side) | 0) * columns;
-      const row = y * width;
-      for (let x = 0, b = blocks; x < width; b++) {
-        const end = row + Math.min(width, x + side);
-        let total = sum[b];
-        let many = count[b];
+  const firstRow = from / side;
+  const lastRow = Math.min(rows, Math.ceil(to / side));
+  const sum = new Float64Array((lastRow - firstRow) * columns);
+  const count = new Float64Array(sum.length);
+  // A row of the band holds `1 << shift` of the picture's.
+  const small = side >> shift;
+  const yFrom = from >> shift;
+  const yTo = Math.ceil(to / (1 << shift));
+  for (let y = yFrom; y < yTo; y++) {
+    const blocks = (((y / small) | 0) - firstRow) * columns;
+    const row = y * rowWidth;
+    for (let x = 0, b = blocks; x < rowWidth; b++) {
+      const end = row + Math.min(rowWidth, x + small);
+      let total = sum[b];
+      let many = count[b];
+      if (!shift) {
         for (let p = row + x; p < end; p++) {
           if (seen && !seen[p]) continue;
           total += values[p];
           many += 1;
         }
-        sum[b] = total;
-        count[b] = many;
-        x += side;
-      }
-    }
-  } else {
-    const half = reading.half();
-    const small = side / 2;
-    const { share } = half;
-    for (let y = 0; y < half.height; y++) {
-      const blocks = ((y / small) | 0) * columns;
-      const row = y * half.width;
-      for (let x = 0, b = blocks; x < half.width; b++) {
-        const end = row + Math.min(half.width, x + small);
-        let total = sum[b];
-        let many = count[b];
+      } else {
         for (let q = row + x; q < end; q++) {
           const weight = share[q];
           if (!weight) continue;
           total += values[q] * weight;
           many += weight;
         }
-        sum[b] = total;
-        count[b] = many;
-        x += small;
       }
+      sum[b] = total;
+      count[b] = many;
+      x += small;
     }
   }
-  const energy = new Float32Array(columns * rows);
-  for (let b = 0; b < energy.length; b++) {
-    energy[b] = count[b] ? sum[b] / count[b] : -1;
+  const at = firstRow * columns;
+  for (let i = 0; i < sum.length; i++) {
+    energy[at + i] = count[i] ? sum[i] / count[i] : -1;
   }
-  return { columns, rows, energy };
 }
 
-/** Each block against the blocks of its kind a ring's reach around it, past its own neighbours (which may be quiet with it). */
-function neighbourMatch(
-  band: Band,
-  reading: Reading,
-  side: number,
-  kind: Int32Array,
-): ScaleMatch {
-  const { width, height } = reading.picture;
-  const reach = ringReach(reading.whole.width, reading.whole.height);
-  const { columns, rows, energy } = blockMeans(band, reading, side);
-  const weak = new Float32Array(columns * rows);
-  const span = Math.max(2, Math.ceil((reach * 2) / side));
-  // Every few blocks over that reach (about 80 of them): a steady median
-  // at any size of picture.
-  const stride = Math.max(1, Math.floor(span / 4));
-  const far = stride * Math.floor(span / stride);
+/**
+ * Blocks in rows `from`–`to` (of blocks) against the blocks of their kind
+ * every `stride` blocks out to `far` around them, past their own
+ * neighbours (which may be quiet with them), into `weak` (% quieter).
+ */
+export function neighbourRows({
+  energy,
+  kind,
+  columns,
+  rows,
+  far,
+  stride,
+  weak,
+  from,
+  to,
+}: {
+  energy: Float32Array;
+  kind: Int32Array;
+  columns: number;
+  rows: number;
+  far: number;
+  stride: number;
+  weak: Float32Array;
+  from: number;
+  to: number;
+}) {
   const list = new Float32Array((2 * Math.floor(far / stride) + 1) ** 2);
-  for (let by = 0; by < rows; by++) {
+  for (let by = from; by < to; by++) {
     for (let bx = 0; bx < columns; bx++) {
       const b = by * columns + bx;
       if (energy[b] < 0) continue;
@@ -411,6 +461,61 @@ function neighbourMatch(
       if (share < WEAK) weak[b] = Math.max(1, (1 - share) * 100);
     }
   }
+}
+
+/** Each block against the blocks of its kind a ring's reach around it, past its own neighbours (which may be quiet with it). */
+function* neighbourPlan(
+  band: Band,
+  reading: Reading,
+  side: number,
+  kind: Int32Array,
+  seen: Mask | undefined,
+  share: Float32Array,
+): Plan<ScaleMatch> {
+  const { width, height } = reading.picture;
+  const { cut } = reading;
+  const reach = ringReach(reading.whole.width, reading.whole.height);
+  const columns = Math.ceil(width / side);
+  const rows = Math.ceil(height / side);
+  const energy = make(Float32Array, columns * rows, cut);
+  yield batch(
+    'means',
+    blockMeanRows,
+    rangesOf(height, cut.bands, STRIP).map(([from, to]) => ({
+      values: band.values,
+      shift: band.shift,
+      seen,
+      share,
+      width,
+      height,
+      rowWidth: band.width,
+      side,
+      energy,
+      from,
+      to,
+    })),
+  );
+  const weak = make(Float32Array, columns * rows, cut);
+  const span = Math.max(2, Math.ceil((reach * 2) / side));
+  // Every few blocks over that reach (about 80 of them): a steady median
+  // at any size of picture.
+  const stride = Math.max(1, Math.floor(span / 4));
+  const far = stride * Math.floor(span / stride);
+  yield batch(
+    'neighbours',
+    neighbourRows,
+    rangesOf(rows, cut.bands).map(([from, to]) => ({
+      energy,
+      kind,
+      columns,
+      rows,
+      far,
+      stride,
+      weak,
+      from,
+      to,
+    })),
+  );
   return {
     ring: null,
     before: null,
@@ -503,15 +608,62 @@ export function detailOfWhole(
   reading: Reading,
   kinds: Uint16Array,
 ): DetailMatch {
-  const now = reading.bands();
-  const kindOf = blockKinds(kinds, reading);
-  const [fine, middle] = SIZES.map((size) =>
-    neighbourMatch(
-      bandOf(now, size, reading.picture.width),
-      reading,
-      BLOCKS[size],
-      kindOf[size],
+  return runPlan(detailWholePlan(reading, kinds));
+}
+
+/** `detailOfWhole` as a plan. */
+export function* detailWholePlan(
+  reading: Reading,
+  kinds: Uint16Array,
+): Plan<DetailMatch> {
+  const { width, height } = reading.picture;
+  const { cut } = reading;
+  const now = yield* reading.plans.bands();
+  const { seen } = yield* reading.plans.pixels();
+  const half = yield* reading.plans.half();
+  const kindOf = {
+    fine: make(
+      Int32Array,
+      Math.ceil(width / BLOCKS.fine) * Math.ceil(height / BLOCKS.fine),
+      cut,
     ),
+    middle: make(
+      Int32Array,
+      Math.ceil(width / BLOCKS.middle) * Math.ceil(height / BLOCKS.middle),
+      cut,
+    ),
+  };
+  const shared = shareable(kinds, cut);
+  yield batch(
+    'kinds',
+    blockKindRows,
+    rangesOf(height, cut.bands, STRIP).map(([from, to]) => ({
+      kinds: shared,
+      seen,
+      width,
+      height,
+      fine: kindOf.fine,
+      middle: kindOf.middle,
+      from,
+      to,
+    })),
+  );
+  const onlySeen = half.all ? undefined : seen;
+  const fine = yield* neighbourPlan(
+    bandOf(now, 'fine', width),
+    reading,
+    BLOCKS.fine,
+    kindOf.fine,
+    onlySeen,
+    half.share,
+  );
+  const middle = yield* neighbourPlan(
+    bandOf(now, 'middle', width),
+    reading,
+    BLOCKS.middle,
+    kindOf.middle,
+    onlySeen,
+    half.share,
   );
   return { fine, middle };
 }
