@@ -10,6 +10,7 @@ import {
   type MeasureProblem,
   median,
   sortedMiddle,
+  sortFloats,
 } from '../src/check/scales';
 import { findTells as tellsOf } from '../src/check/tells';
 
@@ -774,6 +775,31 @@ describe('a picture of 2048 × 2048', () => {
 });
 
 describe('the middle of sorted lists', () => {
+  test('a long list sorted by its bits is as sorted by comparing, to the bit', () => {
+    let state = 5;
+    const random = () => {
+      state = (state * 1103515245 + 12345) & 0x7fffffff;
+      return state / 0x7fffffff;
+    };
+    for (const length of [4096, 5000, 70_000]) {
+      // Ties, both zeros, negatives, tiny and huge values, infinities.
+      const list = Float32Array.from({ length }, (_, i) =>
+        i % 7 === 0
+          ? [0, -0, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY][i % 4]
+          : i % 3
+            ? Math.round((random() - 0.4) * 12) / 8
+            : (random() - 0.5) * 10 ** (random() * 60 - 30),
+      );
+      const sorted = sortFloats(Float32Array.from(list));
+      const compared = list.sort();
+      expect(
+        new Uint32Array(sorted.buffer).every(
+          (bits, i) => bits === new Uint32Array(compared.buffer)[i],
+        ),
+      ).toBe(true);
+    }
+  });
+
   test('is what median gives on them put together, to the bit', () => {
     let state = 11;
     const random = () => {

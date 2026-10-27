@@ -320,32 +320,48 @@ function blockMeans(band: Band, reading: Reading, side: number) {
   const rows = Math.ceil(height / side);
   const sum = new Float64Array(columns * rows);
   const count = new Float64Array(columns * rows);
+  // Each row's run through a block added to the block's sums, in the
+  // pixels' order.
+  const { values } = band;
   if (!band.shift) {
-    const seen = reading.seen();
-    const across = Int32Array.from({ length: width }, (_, x) => (x / side) | 0);
+    const seen = reading.onlySeen();
     for (let y = 0; y < height; y++) {
       const blocks = ((y / side) | 0) * columns;
       const row = y * width;
-      for (let x = 0; x < width; x++) {
-        const p = row + x;
-        if (!seen[p]) continue;
-        const b = blocks + across[x];
-        sum[b] += band.values[p];
-        count[b] += 1;
+      for (let x = 0, b = blocks; x < width; b++) {
+        const end = row + Math.min(width, x + side);
+        let total = sum[b];
+        let many = count[b];
+        for (let p = row + x; p < end; p++) {
+          if (seen && !seen[p]) continue;
+          total += values[p];
+          many += 1;
+        }
+        sum[b] = total;
+        count[b] = many;
+        x += side;
       }
     }
   } else {
     const half = reading.half();
     const small = side / 2;
+    const { share } = half;
     for (let y = 0; y < half.height; y++) {
       const blocks = ((y / small) | 0) * columns;
-      for (let x = 0; x < half.width; x++) {
-        const q = y * half.width + x;
-        const weight = half.share[q];
-        if (!weight) continue;
-        const b = blocks + ((x / small) | 0);
-        sum[b] += band.values[q] * weight;
-        count[b] += weight;
+      const row = y * half.width;
+      for (let x = 0, b = blocks; x < half.width; b++) {
+        const end = row + Math.min(half.width, x + small);
+        let total = sum[b];
+        let many = count[b];
+        for (let q = row + x; q < end; q++) {
+          const weight = share[q];
+          if (!weight) continue;
+          total += values[q] * weight;
+          many += weight;
+        }
+        sum[b] = total;
+        count[b] = many;
+        x += small;
       }
     }
   }

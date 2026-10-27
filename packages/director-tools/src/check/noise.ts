@@ -61,20 +61,25 @@ export function noiseOfPart({ reading, part, ring }: PartReading): NoiseMatch {
   const flat = reading.flat();
   const ok = reading.readable();
   const near = ring();
-  const sums = { inside: [0, 0, 0], around: [0, 0, 0] };
+  // Each side's sums per channel (0–2 inside, 3–5 around), added in the
+  // pixels' order.
+  const sum = new Float64Array(6);
   const counts = { inside: 0, around: 0 };
   for (let y = 1; y < height - 1; y++) {
     for (let x = 1; x < width - 1; x++) {
       const p = y * width + x;
       if (!flat[p] || !ok[p]) continue;
-      const side = part[p] > 127 ? 'inside' : near[p] ? 'around' : null;
-      if (!side) continue;
-      counts[side] += 1;
-      for (let c = 0; c < 3; c++) {
-        sums[side][c] += Math.abs(residualAt(data, p, width, 4, c)) / 255;
-      }
+      const inside = part[p] > 127;
+      if (!inside && !near[p]) continue;
+      if (inside) counts.inside += 1;
+      else counts.around += 1;
+      const at = inside ? 0 : 3;
+      sum[at] += Math.abs(residualAt(data, p, width, 4, 0)) / 255;
+      sum[at + 1] += Math.abs(residualAt(data, p, width, 4, 1)) / 255;
+      sum[at + 2] += Math.abs(residualAt(data, p, width, 4, 2)) / 255;
     }
   }
+  const sums = { inside: sum.subarray(0, 3), around: sum.subarray(3) };
   const read = (side: 'inside' | 'around'): Rgb | null =>
     counts[side] < LEAST
       ? null

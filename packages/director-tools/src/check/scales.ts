@@ -459,11 +459,16 @@ export function residualAt(
   stride = 1,
   at = 0,
 ): number {
-  const row = (q: number) =>
-    values[(q - 1) * stride + at] -
-    2 * values[q * stride + at] +
-    values[(q + 1) * stride + at];
-  return row(p - width) - 2 * row(p) + row(p + width);
+  const i = p * stride + at;
+  const up = i - width * stride;
+  const down = i + width * stride;
+  return (
+    values[up - stride] -
+    2 * values[up] +
+    values[up + stride] -
+    2 * (values[i - stride] - 2 * values[i] + values[i + stride]) +
+    (values[down - stride] - 2 * values[down] + values[down + stride])
+  );
 }
 
 /**
@@ -503,7 +508,6 @@ function lessMean(
   const sums = (y: number, into: Float32Array, many: Float32Array) => {
     const row = y * width;
     if (!seen) {
-      many.fill(3);
       into[0] = 2 * light[row] + light[row + Math.min(1, width - 1)];
       for (let x = 1; x < width - 1; x++) {
         into[x] = light[row + x - 1] + light[row + x] + light[row + x + 1];
@@ -532,6 +536,15 @@ function lessMean(
   for (let y = 0; y < height; y++) {
     sums(Math.min(height - 1, y + 1), below, belowMany);
     const row = y * width;
+    if (!seen) {
+      // Nine every time.
+      for (let x = 0; x < width; x++) {
+        const p = row + x;
+        out[p] = Math.abs(light[p] - (above[x] + here[x] + below[x]) / 9);
+      }
+      [above, here, below] = [here, below, above];
+      continue;
+    }
     for (let x = 0; x < width; x++) {
       const many = aboveMany[x] + hereMany[x] + belowMany[x];
       const p = row + x;
@@ -838,6 +851,48 @@ export function sortedMiddle(lists: Float32Array[]): [number, number] {
     n,
   );
   return [middle, 1.4826 * spread];
+}
+
+/** Lists longer than this are sorted by `sortFloats`' radix; shorter ones by comparing, which is quicker there. */
+const RADIX_LEAST = 4096;
+
+/**
+ * Sorts `list` in place as a Float32Array's `sort` does (−0 before 0),
+ * in time proportional to its length: by the floats' order as whole
+ * numbers, 11 bits at a time.
+ */
+export function sortFloats(list: Float32Array): Float32Array {
+  const n = list.length;
+  if (n < RADIX_LEAST) return list.sort();
+  const keys = new Uint32Array(list.buffer, list.byteOffset, n);
+  for (let i = 0; i < n; i++) {
+    const u = keys[i];
+    keys[i] = (u & 0x80000000 ? ~u : u | 0x80000000) >>> 0;
+  }
+  let from = keys;
+  let to = new Uint32Array(n);
+  const counts = new Uint32Array(2048);
+  for (const shift of [0, 11, 22]) {
+    counts.fill(0);
+    for (let i = 0; i < n; i++) counts[(from[i] >>> shift) & 2047]++;
+    let at = 0;
+    for (let b = 0; b < 2048; b++) {
+      const many = counts[b];
+      counts[b] = at;
+      at += many;
+    }
+    for (let i = 0; i < n; i++) {
+      const key = from[i];
+      to[counts[(key >>> shift) & 2047]++] = key;
+    }
+    [from, to] = [to, from];
+  }
+  // Three passes: the sorted keys are in the scratch, back to the list.
+  for (let i = 0; i < n; i++) {
+    const u = from[i];
+    keys[i] = u & 0x80000000 ? u & 0x7fffffff : ~u;
+  }
+  return list;
 }
 
 /**

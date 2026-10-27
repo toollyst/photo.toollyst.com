@@ -16,6 +16,7 @@ import {
   readingOf,
   sizeProblem,
   sortedMiddle,
+  sortFloats,
 } from './scales';
 
 /** The side of the blocks judged, in pixels: four of the JPEG grid's cells, enough pixels for a block's noise to be read within about a tenth. */
@@ -264,7 +265,7 @@ function phaseSteps(
   // without copying each phase's others together.
   for (const way of ways) {
     way.lists.forEach((list, i) => {
-      list.subarray(0, way.counts[i]).sort();
+      sortFloats(list.subarray(0, way.counts[i]));
     });
   }
   return ways;
