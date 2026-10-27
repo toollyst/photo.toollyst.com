@@ -104,6 +104,8 @@ export async function shownPreview(
     return node.surface;
   } catch (error) {
     if (photo.dropped || photos.get(photoId) !== photo) return null;
+    // Its steps changed while it was worked out: as it shows now.
+    if (error === STALE) return shownPreview(photoId, through);
     throw error;
   }
 }
@@ -153,6 +155,8 @@ export async function previewAt(
   index: number,
   work: Work,
 ): Promise<Node> {
+  /** What the preview is of: its steps then. */
+  const target = photo.chains[index];
   const proxy = await proxyOf(photo);
   const scale = proxy.width / (photo.size as Size).width;
   let node: Node = { surface: proxy, settings: NO_SETTINGS };
@@ -196,9 +200,10 @@ export async function previewAt(
     try {
       node = await job;
     } catch (error) {
-      // Started by a run that was replaced: this work, still wanted,
-      // takes it from there.
-      if (error === STALE && work.live() && !photo.dropped) {
+      // Started by a run that was replaced: this work, still wanted and
+      // of the same steps, takes it from there.
+      const same = photo.chains[index] === target;
+      if (error === STALE && work.live() && !photo.dropped && same) {
         return previewAt(photo, index, work);
       }
       throw error;

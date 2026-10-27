@@ -120,6 +120,8 @@ export async function shownPixels(
     return node.surface;
   } catch (error) {
     if (photo.dropped || photos.get(photoId) !== photo) return null;
+    // Its steps changed while it was worked out: as it shows now.
+    if (error === STALE) return shownPixels(photoId, through);
     throw error;
   }
 }
@@ -571,8 +573,10 @@ export function pixelsAt(
     },
     (error) => {
       // Started by a run that was replaced: it ends without the step, or
-      // after keeping it. This work, still wanted, takes it from there.
-      if (error === STALE && work.live() && !photo.dropped) {
+      // after keeping it. This work, still wanted and of the same steps,
+      // takes it from there.
+      const same = photo.chains[index] === chain;
+      if (error === STALE && work.live() && !photo.dropped && same) {
         return pixelsAt(photo, index, work);
       }
       throw error;

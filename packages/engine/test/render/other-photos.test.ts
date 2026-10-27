@@ -225,6 +225,33 @@ function computedPhoto(id: string, size: { width: number; height: number }) {
   return { photo, full, preview, proxy };
 }
 
+describe('reading another photo while its steps change', () => {
+  it('reads it as it shows when it is done, never a step its steps no longer have', async () => {
+    const c = openStand(
+      photos,
+      'c',
+      1,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    const second: StepJob = { id: 'second', enabled: true, layers: [] };
+    c.jobs = [EDIT, second];
+    c.chains = chainsOf(c.jobs);
+    c.final = { chain: c.chains[1], surface: null };
+    // Its last step is being worked out by its run, which a new run
+    // replaces: the last step removed.
+    c.computing.set(
+      c.chains[1],
+      Promise.resolve().then(() => {
+        c.jobs = [EDIT];
+        c.chains = chainsOf(c.jobs);
+        throw STALE;
+      }),
+    );
+    await expect(shownPixels('c')).rejects.toThrow(/worked out again/);
+    expect(c.final.surface).toBeNull();
+  });
+});
+
 describe('reading another photo in a preview', () => {
   // A 24 MP photo is previewed on its 2048 px copy.
   const large = { width: 6000, height: 4000 };
