@@ -735,6 +735,152 @@ describe('finding where it was touched, from the picture alone', () => {
   });
 });
 
+describe('the numbers a measure gives, held', () => {
+  // What the measures give on two boards, as they gave it when their
+  // passes were made faster: work on their speed keeps every number. The
+  // first a JPEG with a square pasted without its grid (the grid's
+  // windows, the blocks' noise and detail by kind, a part's noise and
+  // detail); the second the same with pixels clipped and pixels under
+  // half opaque about it (what is read and weighed without them).
+  test('on a JPEG with a paste, and with pixels left out', () => {
+    const saved = pasted(jpeg(ground(), 90), ground());
+    const holed = {
+      ...saved,
+      data: Uint8ClampedArray.from(saved.data, (v, i) =>
+        i % 4 === 3
+          ? Math.floor(i / 4) % 53 === 0
+            ? 40
+            : v
+          : Math.floor(i / 4) % 71 === 0
+            ? 255
+            : v,
+      ),
+    };
+    const kinds = Uint16Array.from({ length: S * S }, (_, p) =>
+      p % S < S / 2 && p < (S * S) / 2 ? 1 : 2,
+    );
+    const square = Uint8Array.from({ length: S * S }, (_, p) =>
+      p % S >= 300 && p % S < 428 && p >= 300 * S && p < 428 * S ? 255 : 0,
+    );
+    const got = [saved, holed].map((board) => ({
+      tells: findTells(board, { kinds }),
+      detail: detailMatch(board, { kinds }),
+      part: detailMatch(board, { part: square }),
+      noise: noiseMatch(board, square),
+    }));
+    expect(got).toEqual([
+      {
+        tells: {
+          places: [
+            {
+              area: { x: 0.625, y: 0.625, width: 0.25, height: 0.25 },
+              amount: 89,
+              by: ['grid'],
+            },
+            {
+              area: { x: 0.375, y: 0.563, width: 0.125, height: 0.188 },
+              amount: 49,
+              by: ['detail'],
+            },
+            {
+              area: { x: 0.313, y: 0.313, width: 0.125, height: 0.188 },
+              amount: 84,
+              by: ['detail'],
+            },
+          ],
+          grid: { x: 0, y: 0, strength: 0.17 },
+          gridJudged: 0.97,
+          notJudged: {},
+        },
+        detail: {
+          fine: {
+            ring: null,
+            before: null,
+            weak: [
+              {
+                area: { x: 0.406, y: 0.438, width: 0.031, height: 0.031 },
+                amount: 42,
+              },
+              {
+                area: { x: 0.406, y: 0.656, width: 0.031, height: 0.031 },
+                amount: 44,
+              },
+            ],
+          },
+          middle: {
+            ring: null,
+            before: null,
+            weak: [
+              {
+                area: { x: 0.375, y: 0.563, width: 0.125, height: 0.125 },
+                amount: 49,
+              },
+              {
+                area: { x: 0.313, y: 0.313, width: 0.063, height: 0.063 },
+                amount: 94,
+              },
+            ],
+          },
+        },
+        part: {
+          fine: { ring: 1.59, before: null, weak: [] },
+          middle: { ring: 1.12, before: null, weak: [] },
+        },
+        noise: {
+          inside: { r: 0.019, g: 0.02, b: 0.02 },
+          around: { r: 0.007, g: 0.006, b: 0.007 },
+          ratio: { r: 2.852, g: 3.21, b: 2.96, mean: 3.007 },
+        },
+      },
+      {
+        tells: {
+          places: [
+            {
+              area: { x: 0.375, y: 0.563, width: 0.125, height: 0.188 },
+              amount: 45,
+              by: ['detail'],
+            },
+            {
+              area: { x: 0.313, y: 0.313, width: 0.125, height: 0.125 },
+              amount: 85,
+              by: ['detail'],
+            },
+          ],
+          grid: { x: 0, y: 0, strength: 0.16 },
+          gridJudged: 0.69,
+          notJudged: {},
+        },
+        detail: {
+          fine: { ring: null, before: null, weak: [] },
+          middle: {
+            ring: null,
+            before: null,
+            weak: [
+              {
+                area: { x: 0.375, y: 0.563, width: 0.125, height: 0.125 },
+                amount: 45,
+              },
+              {
+                area: { x: 0.313, y: 0.313, width: 0.063, height: 0.063 },
+                amount: 85,
+              },
+            ],
+          },
+        },
+        part: {
+          fine: { ring: 2.64, before: null, weak: [] },
+          middle: { ring: 1.13, before: null, weak: [] },
+        },
+        noise: {
+          inside: { r: 0.02, g: 0.02, b: 0.02 },
+          around: { r: 0.007, g: 0.006, b: 0.007 },
+          ratio: { r: 2.879, g: 3.138, b: 2.898, mean: 2.972 },
+        },
+      },
+    ]);
+  });
+});
+
 describe('what an untouched photo does not give away', () => {
   /** A clear sky above (a soft gradient with the camera's grain), the plate below. */
   const skyOver: Paint = (x, y) => {
