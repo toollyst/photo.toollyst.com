@@ -11,6 +11,7 @@ import {
 import { lineBreaks, lineBreaksOn } from '../src/check/lines';
 import { noiseMatch, noiseMatchOn } from '../src/check/noise';
 import {
+  type Cut,
   type Plan,
   putBack,
   type Runner,
@@ -18,6 +19,7 @@ import {
   runJob,
   runPlan,
   STRIP,
+  WHOLE,
 } from '../src/check/runner';
 import { growPlan, readingOf, ringOf } from '../src/check/scales';
 import { TASKS } from '../src/check/tasks';
@@ -68,6 +70,11 @@ const bytes = (value: unknown): unknown =>
       )
     : value;
 
+/** The cuts a plan is held to one band at: 2, 3 and 7 bands, on shared memory and not. */
+const CUTS: Cut[] = [2, 3, 7].flatMap((bands) =>
+  [false, true].map((shared) => ({ bands, shared })),
+);
+
 /** A job done as a worker does it: on its own copy (shared memory still shared), what it wrote handed back. */
 const asWorker = (task: string, job: unknown) =>
   runJob(TASKS[task], structuredClone(job));
@@ -95,8 +102,8 @@ describe('a reading cut into bands', () => {
       const pic = picture(width, height, seed);
       const crop = { x: 32, y: 32, width: width - 40, height: height - 37 };
       for (const box of crop.height > 0 ? [undefined, crop] : [undefined]) {
-        const read = (bands: number) => {
-          const reading = readingOf(pic, box, { bands, shared: false });
+        const read = (cut: Cut) => {
+          const reading = readingOf(pic, box, cut);
           const pixels = runChecked(reading.plans.pixels());
           const half = runChecked(reading.plans.half());
           return {
@@ -111,8 +118,8 @@ describe('a reading cut into bands', () => {
             middle: bytes(reading.bands().middle),
           };
         };
-        const one = read(1);
-        for (const bands of [2, 3, 7]) expect(read(bands)).toEqual(one);
+        const one = read(WHOLE);
+        for (const cut of CUTS) expect(read(cut)).toEqual(one);
       }
     }
   });
@@ -120,15 +127,15 @@ describe('a reading cut into bands', () => {
   test('all seen, its blurs weigh nothing, and are the same too', () => {
     const pic = picture(150, 130, 4);
     for (let i = 3; i < pic.data.length; i += 4) pic.data[i] = 255;
-    const read = (bands: number) => {
-      const reading = readingOf(pic, undefined, { bands, shared: false });
+    const read = (cut: Cut) => {
+      const reading = readingOf(pic, undefined, cut);
       expect(reading.onlySeen()).toBeUndefined();
       return [reading.flat(), reading.bands().fine, reading.bands().middle].map(
         bytes,
       );
     };
-    const one = read(1);
-    for (const bands of [2, 3, 7]) expect(read(bands)).toEqual(one);
+    const one = read(WHOLE);
+    for (const cut of CUTS) expect(read(cut)).toEqual(one);
   });
 
   test('the same plan, run again, is not worked out twice', () => {
@@ -169,14 +176,14 @@ describe('the tells cut into bands', () => {
     const kinds = Uint16Array.from({ length: 600 * 450 }, (_, p) =>
       p % 600 < 300 ? 1 : 2,
     );
-    const read = (bands: number) => {
-      const reading = readingOf(pic, undefined, { bands, shared: false });
+    const read = (cut: Cut) => {
+      const reading = readingOf(pic, undefined, cut);
       return runChecked(tellsPlan(reading, kinds));
     };
-    const one = read(1);
+    const one = read(WHOLE);
     expect(one.grid).not.toBeNull();
     expect(one.gridJudged).toBeGreaterThan(0);
-    for (const bands of [2, 3, 7]) expect(read(bands)).toEqual(one);
+    for (const cut of CUTS) expect(read(cut)).toEqual(one);
   });
 
   test('so are the steps, the grid’s lists and the windows’ leads, to the bit', () => {
@@ -272,16 +279,11 @@ describe('the detail of a whole picture cut into bands', () => {
   );
 
   test('is the same at 1, 2, 3 and 7 bands', () => {
-    const read = (bands: number) =>
-      runChecked(
-        detailWholePlan(
-          readingOf(pic, undefined, { bands, shared: false }),
-          kinds,
-        ),
-      );
-    const one = read(1);
+    const read = (cut: Cut) =>
+      runChecked(detailWholePlan(readingOf(pic, undefined, cut), kinds));
+    const one = read(WHOLE);
     expect(one.middle.weak.length + one.fine.weak.length).toBeGreaterThan(0);
-    for (const bands of [2, 3, 7]) expect(read(bands)).toEqual(one);
+    for (const cut of CUTS) expect(read(cut)).toEqual(one);
   });
 
   test('so are the blocks’ kinds, means and judgements, to the bit', () => {
@@ -391,8 +393,8 @@ describe('a part’s measures cut into bands', () => {
       detail: detailMatch(pic, { part, before }),
     };
     expect(one.lines).not.toEqual([]);
-    for (const bands of [1, 2, 3, 7]) {
-      const runner = here(bands);
+    for (const { bands, shared } of [WHOLE, ...CUTS]) {
+      const runner = here(bands, shared);
       expect({
         lines: await lineBreaksOn(pic, part, runner),
         noise: await noiseMatchOn(pic, part, runner),
@@ -402,13 +404,9 @@ describe('a part’s measures cut into bands', () => {
   });
 
   test('and the ring round it is the same to the bit', () => {
-    const ring = (bands: number) =>
-      bytes(
-        runChecked(
-          growPlan(part, width, height, 20, { bands, shared: false }, part),
-        ),
-      );
-    for (const bands of [2, 3, 7]) expect(ring(bands)).toEqual(ring(1));
-    expect(ring(1)).toEqual(bytes(ringOf(part, width, height, 20)));
+    const ring = (cut: Cut) =>
+      bytes(runChecked(growPlan(part, width, height, 20, cut, part)));
+    for (const cut of CUTS) expect(ring(cut)).toEqual(ring(WHOLE));
+    expect(ring(WHOLE)).toEqual(bytes(ringOf(part, width, height, 20)));
   });
 });
