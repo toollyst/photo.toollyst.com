@@ -30,6 +30,17 @@ export type Runner = Cut & {
   map(task: string, jobs: unknown[]): Promise<unknown[]>;
 };
 
+/**
+ * How many workers to share a measure's batches out to on a machine of
+ * `cores` with `load` threads already waiting for one (a load average;
+ * 0 where it cannot be known, as in a browser): one core left for the
+ * window, half the load given way to, at least 2 and at most 6. A 24 MP
+ * picture's tells: on 10 cores under a load of 4–7, 6 workers beat 4;
+ * under 14–20, 4 beat 6 and were still well ahead of one thread.
+ */
+export const poolSize = (cores: number, load = 0) =>
+  Math.max(2, Math.min(6, cores - 1 - Math.floor(load / 2)));
+
 /** A batch of `jobs` for `run`, by the name a worker knows it by. */
 export const batch = <J>(task: string, run: (job: J) => unknown, jobs: J[]) =>
   ({ task, run: run as (job: never) => unknown, jobs }) satisfies Batch;

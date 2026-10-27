@@ -1,18 +1,21 @@
 import { boxBlur } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
-import { detailMatch as detailOf } from '../src/check/detail';
-import { lineBreaks as linesOf } from '../src/check/lines';
-import { noiseMatch as noiseOf } from '../src/check/noise';
+import { detailMatchOn, detailMatch as detailOf } from '../src/check/detail';
+import { lineBreaksOn, lineBreaks as linesOf } from '../src/check/lines';
+import { noiseMatchOn, noiseMatch as noiseOf } from '../src/check/noise';
 import { qualityOf } from '../src/check/quality';
+import { poolSize } from '../src/check/runner';
 import {
   isMeasureProblem,
   type MeasureProblem,
   median,
+  readingOf,
   sortedMiddle,
   sortFloats,
 } from '../src/check/scales';
-import { judgeWindow, findTells as tellsOf } from '../src/check/tells';
+import { judgeWindow, findTells as tellsOf, tellsOn } from '../src/check/tells';
+import { startPool } from './measure-pool.mjs';
 
 /** A measure's answer, which must not be a problem. */
 function sure<T>(answer: T | MeasureProblem): T {
@@ -1248,6 +1251,92 @@ describe('a picture of 2048 × 2048', () => {
     }
     expect(rss / 2 ** 20).toBeLessThan(BUDGET.rssMb);
   }, 120_000);
+});
+
+describe('a picture of 24 MP, on a pool of workers', () => {
+  // The budget: the whole picture's tells (detail by kind with them)
+  // under a second, a part 600 px across under a tenth, each measure.
+  // Held on each run's longest path (this thread's time and each batch's
+  // longest job, the handing over of the bytes in it): the wall time
+  // with a free core for every job, which the load of the machine, or
+  // every package's tests at once, does not lengthen. The best of three,
+  // on 4 workers. On an M-series Mac with 10 cores (load 4–7): the tells
+  // ran about 0.6 s wall, a part 60–95 ms.
+  const BUDGET = { whole: 1000, part: 100 };
+
+  test('the whole picture within a second, a part within a tenth', async () => {
+    const width = 6000;
+    const height = 4000;
+    const fine = grain(4, 13);
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        // Clumps and grain, and an 8 px grid a level or two deep.
+        const cell =
+          (Math.imul((x >> 3) + 1, 73856093) ^
+            Math.imul((y >> 3) + 1, 19349663)) >>>
+          0;
+        const v = 120 + clumps(x, y) + fine(x % W, y % H, 0) + (cell % 5) - 2;
+        const i = (y * width + x) * 4;
+        data[i] = v;
+        data[i + 1] = v + 8;
+        data[i + 2] = v - 10;
+        data[i + 3] = 255;
+      }
+    }
+    const big = { width, height, data };
+    const kinds = new Uint16Array(width * height).fill(1);
+    const round = new Uint8Array(width * height);
+    for (let y = 1700; y < 2300; y++) {
+      for (let x = 2700; x < 3300; x++) {
+        if ((x - 3000) ** 2 + (y - 2000) ** 2 < 300 ** 2) {
+          round[y * width + x] = 255;
+        }
+      }
+    }
+    const pool = await startPool(4);
+    try {
+      const { runner } = pool;
+      const runs: Record<string, () => Promise<unknown>> = {
+        tells: () => tellsOn(readingOf(big, undefined, runner), runner, kinds),
+        lines: () => lineBreaksOn(big, round, runner),
+        noise: () => noiseMatchOn(big, round, runner),
+        detail: () => detailMatchOn(big, { part: round }, runner),
+      };
+      const took: Record<string, string> = {};
+      const paths: Record<string, number> = {};
+      for (const [name, run] of Object.entries(runs)) {
+        await run();
+        let best = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < 3; i++) {
+          const { wall, path, load } = await pool.time(run);
+          best = Math.min(best, path);
+          took[name] =
+            `${took[name] ?? ''} ${Math.round(path)}/${Math.round(wall)} ms (load ${load.toFixed(0)})`;
+        }
+        paths[name] = best;
+      }
+      // Each measure's longest path / wall, in the message when it fails.
+      const over = Object.entries(paths)
+        .filter(
+          ([name, path]) =>
+            path >= (name === 'tells' ? BUDGET.whole : BUDGET.part),
+        )
+        .map(([name]) => `${name}:${took[name]}`);
+      expect(over).toEqual([]);
+    } finally {
+      await pool.close();
+    }
+  }, 180_000);
+
+  test('the pool is the cores less one and half the load, 2 to 6', () => {
+    expect(poolSize(10)).toBe(6);
+    expect(poolSize(10, 7)).toBe(6);
+    expect(poolSize(10, 9)).toBe(5);
+    expect(poolSize(10, 16)).toBe(2);
+    expect(poolSize(4)).toBe(3);
+    expect(poolSize(2)).toBe(2);
+  });
 });
 
 describe('the middle of sorted lists', () => {
