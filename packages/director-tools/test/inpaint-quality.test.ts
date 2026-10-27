@@ -511,3 +511,18 @@ describe('content-aware fill: parallel against sequential', () => {
     expect(now).toBeLessThanOrEqual(old);
   });
 });
+
+describe('content-aware fill: one fill whatever the seed', () => {
+  // A hole along two edges of the picture (Straighten with Fill's corners)
+  // can come out as two regions each copied from its own place, bars
+  // sheared where they meet, on some seeds and not others (RT-192: three
+  // of 24 seeds with six rounds between).
+  test('the four corners fill alike on every seed', () => {
+    const each = cases().find((c) => c.name.includes('four corners'));
+    if (!each) throw new Error('No corners case.');
+    const energies = Array.from({ length: 12 }, (_, i) =>
+      energyOf(parallel(each, i + 1), each.hole),
+    );
+    expect(Math.max(...energies)).toBeLessThan(Math.min(...energies) * 1.15);
+  });
+});
