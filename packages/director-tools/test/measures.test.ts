@@ -611,9 +611,33 @@ describe('finding where it was touched, from the picture alone', () => {
     }
   });
 
+  test('a grid too faint for a paste to show by losing it says so', () => {
+    // Ground all clumps and grain at quality 93: the picture's grid is
+    // just sure, no window's.
+    const busy = ground((x, y) => {
+      const k = (y * S + x) * 3;
+      const v = 120 + clumps(x, y);
+      return [
+        v + sceneGrain[k] * 4.5,
+        v + 6 + sceneGrain[k + 1] * 4.5,
+        v - 10 + sceneGrain[k + 2] * 4.5,
+      ];
+    });
+    const tells = findTells(jpeg(busy, 93));
+    expect(tells.grid).not.toBeNull();
+    expect(tells.gridJudged).toBe(0);
+    expect(tells.notJudged.grid).toMatch(/too faint/);
+    expect(tells.places).toEqual([]);
+    // Where it is clear, all of it is judged.
+    const clear = findTells(jpeg(ground(), 90));
+    expect(clear.gridJudged).toBe(1);
+    expect(clear.notJudged.grid).toBeUndefined();
+  });
+
   test('a picture with no grid says none, and that it was not judged', () => {
     const tells = findTells(picture(plate));
     expect(tells.grid).toBeNull();
+    expect(tells.gridJudged).toBeNull();
     expect(tells.notJudged.grid).toMatch(/no JPEG grid/);
   });
 

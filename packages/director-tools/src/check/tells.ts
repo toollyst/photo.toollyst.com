@@ -86,6 +86,8 @@ export type Tells = {
   places: (QualityRegion & { by: Tell[] })[];
   /** The JPEG grid the picture carries: where its lines fall (0–7 across and down) and how much more its steps are on it than off it. Null when it has none. */
   grid: { x: number; y: number; strength: number } | null;
+  /** How much of the picture (0–1) a paste would be found in by the grid it lost: where a window losing all of it would be sure. Null with no grid. */
+  gridJudged: number | null;
   /** The tells not judged, and why. */
   notJudged: Partial<Record<Tell, string>>;
 };
@@ -343,7 +345,11 @@ function gridOf(reading: Reading, segments: Segments) {
  * its neighbours of a like texture show (their median), under half of it
  * and surely so (by its error and the median's), the bar raised for the
  * number of windows so an untouched picture shows a place once in a
- * hundred. Each such window's amount.
+ * hundred. Each such window's amount; and how much of the picture (0–1
+ * of its cells) is in windows that would be found had they lost all of
+ * it: not those with too few steps or neighbours, nor those whose
+ * neighbours' grid is unsure, nor where the grid is too faint for even
+ * all of it gone to be sure.
  */
 function lostGrid(
   reading: Reading,
@@ -382,6 +388,7 @@ function lostGrid(
   const read = leads.filter(Boolean).length;
   const z = upperQuantile(GRID_FALSE / Math.max(1, read));
   const lost: { span: [number, number, number, number]; amount: number }[] = [];
+  const judged = new Uint8Array(segments.cells * segments.bands);
   const near = new Float32Array((2 * AROUND + 1) ** 2);
   const errors = new Float32Array(near.length);
   for (let w = 0; w < leads.length; w++) {
@@ -413,6 +420,12 @@ function lostGrid(
     // Neighbours whose grid is lost in their texture show nothing to lose.
     if (expected < GRID_SURE * expectedError) continue;
     const error = Math.hypot(own.error, expectedError);
+    if (expected > 0 && expected >= z * error) {
+      const [x0, y0, x1, y1] = spans[w];
+      for (let y = y0; y < y1; y++) {
+        judged.fill(1, y * segments.cells + x0, y * segments.cells + x1);
+      }
+    }
     if (own.lead >= GRID_LOST * expected) continue;
     if (expected - own.lead < z * error) continue;
     lost.push({
@@ -420,7 +433,9 @@ function lostGrid(
       amount: Math.max(1, (1 - Math.max(0, own.lead) / expected) * 100),
     });
   }
-  return lost;
+  let many = 0;
+  for (let i = 0; i < judged.length; i++) many += judged[i];
+  return { lost, judged: many / Math.max(1, judged.length) };
 }
 
 /**
@@ -436,7 +451,10 @@ function lostGrid(
  * the 8 px segments along the cells' sides. A paste shows when it covers
  * over half a window: from about 91 px across where it lines up with one,
  * 123 px wherever it falls. With no grid (not a JPEG, resized, or of
- * quality about 95 and over) it is not judged, and `notJudged` says so.
+ * quality about 95 and over) it is not judged, and `notJudged` says so;
+ * `gridJudged` is how much of the picture a paste would show in, and
+ * with a grid too faint for any (or a picture too small for windows to
+ * have neighbours) `notJudged` says that.
  * Touching places are joined; each says which tells it has. A problem
  * when the bytes or the kinds are not the picture's size.
  */
@@ -531,13 +549,16 @@ export function tellsOf(reading: Reading, kinds?: Uint16Array): Tells {
   if (!found) {
     notJudged.grid =
       'no JPEG grid to lose: not a JPEG, resized, or of quality about 95 and over';
-  } else {
-    for (const { span: cells, amount } of lostGrid(
-      reading,
-      segments,
-      found.px,
-      found.py,
-    )) {
+  }
+  let gridJudged: number | null = null;
+  if (found) {
+    const { lost, judged } = lostGrid(reading, segments, found.px, found.py);
+    gridJudged = Math.round(judged * 100) / 100;
+    if (!judged) {
+      notJudged.grid =
+        'no part can show a paste by the grid it lost: the grid is too faint, or the picture too small';
+    }
+    for (const { span: cells, amount } of lost) {
       // The blocks the window's cells are in.
       const [x0, y0, x1, y1] = cells.map((cell) => (cell * GRID) / BLOCK);
       for (let y = Math.floor(y0); y < Math.min(rows, Math.ceil(y1)); y++) {
@@ -564,5 +585,5 @@ export function tellsOf(reading: Reading, kinds?: Uint16Array): Tells {
       ),
     }),
   );
-  return { places, grid, notJudged };
+  return { places, grid, gridJudged, notJudged };
 }
