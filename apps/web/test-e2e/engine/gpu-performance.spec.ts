@@ -73,6 +73,7 @@ type Plan = {
     kind: string;
     given: Record<string, unknown>;
     again?: boolean;
+    previewOnly?: boolean;
   }[];
 };
 
@@ -294,8 +295,9 @@ test('each layer on both engines (G5)', async ({ page }) => {
       // Each kind as it is done: a run cut short keeps what it measured.
       await keep(page, 'layers', out);
     }
-    for (const { name, kind, given, again } of plan.heavy) {
+    for (const { name, kind, given, again, previewOnly } of plan.heavy) {
       if (KINDS.length && !KINDS.includes(kind)) continue;
+      if (previewOnly && size !== 'preview') continue;
       const row: Partial<Record<Engine, Row>> = {};
       // The GPU engine's time is what G5 holds; the 8-bit one's at these
       // settings (a stack of 16 takes minutes) is left out.

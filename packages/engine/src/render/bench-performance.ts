@@ -152,6 +152,8 @@ export const HEAVY_SETTINGS: {
   given: Props;
   /** Timed as a run after the first: what the first found kept (a merge's warps, `again` of `LayerInput`). */
   again?: boolean;
+  /** Timed on the preview alone: at full size it is worked out after it, past the budget. */
+  previewOnly?: boolean;
 }[] = [
   { name: 'extrude', kind: 'stylize', given: { method: 'extrude' } },
   {
@@ -239,6 +241,16 @@ export const HEAVY_SETTINGS: {
     },
     again: true,
   },
+  // And 160 and 300 of them, as their preview shows them first.
+  ...[160, 300].flatMap((count) =>
+    [false, true].map((again) => ({
+      name: `stack × ${count} median${again ? ', again' : ''}`,
+      kind: 'stack',
+      given: { mode: 'median', photos: shotIds(count - 1) },
+      again,
+      previewOnly: true,
+    })),
+  ),
   { name: 'hdr-toning radius 50%', kind: 'hdr-toning', given: { radius: 50 } },
   {
     name: 'inpaint large hole',
