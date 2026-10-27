@@ -339,14 +339,11 @@ export function shownResult(
   seen.add(photo);
   // Its chain holds what the photos its steps read showed as its run
   // began: as they show now, the same?
-  const jobs = photo.jobs.slice(0, index + 1);
-  if (chainsOf(jobs)[index] !== final.chain) return stale;
-  for (const job of jobs) {
-    if (!job.enabled) continue;
-    for (const id of jobRefs(job)) {
-      if (isStale(shownResult(photos.get(id), seen))) {
-        return stale;
-      }
+  const reads = chainReads.get(photo.chains)?.slice(0, index + 1) ?? [];
+  for (const read of reads) {
+    for (const [id, was] of read) {
+      if (photoChain(id) !== was) return stale;
+      if (isStale(shownResult(photos.get(id), seen))) return stale;
     }
   }
   return final.chain;
@@ -501,16 +498,27 @@ export async function computeStep(
   }
 }
 
+/**
+ * What each step's chain read of the photos it reads: their ids and
+ * results (`photoChain`), by the chains `chainsOf` made.
+ */
+const chainReads = new WeakMap<string[], [string, string][][]>();
+
 /** Chains of every step: each covers the step, the ones before it, and the photos it reads. */
 export function chainsOf(steps: StepJob[]): string[] {
   let chain = 'source';
-  return steps.map((step) => {
+  const reads: [string, string][][] = [];
+  const chains = steps.map((step) => {
     const refs = step.enabled ? jobRefs(step) : [];
+    const read = refs.map((id): [string, string] => [id, photoChain(id)]);
+    reads.push(read);
     chain = hashString(
-      chain + stableStringify(step) + refs.map(photoChain).join(','),
+      chain + stableStringify(step) + read.map(([, of]) => of).join(','),
     );
     return chain;
   });
+  chainReads.set(chains, reads);
+  return chains;
 }
 
 /**
