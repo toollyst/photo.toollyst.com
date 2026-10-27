@@ -300,12 +300,18 @@ function otherPhoto(
 
 /** Photo `id` for a step's layers (`otherPhoto`), where `work` finds it now; null when it is not open. */
 export async function otherPhotoFor(id: string, work: Work) {
+  // A result other than the one the step's chain holds is never read
+  // under it: the step waits for its photo's run with that result.
+  const was = work.reads?.get(id);
+  const held = () => was === undefined || photoChain(id) === was;
+  if (!held()) throw WAITING;
   const photo = photos.get(id);
   const shown = shownResult(photo);
   /** Whether the photo still shows the result the step began with. */
   const same = () => photos.get(id) === photo && shownResult(photo) === shown;
   const find = () => (work.shown ?? keptPixels)(id, work.restoring);
   const kept = await find();
+  if (!held() || !same()) throw WAITING;
   // That result again, or nothing: never another. A result its photo's
   // steps no longer have can't be worked out again: found where it went.
   const stale = isStale(shown);
@@ -676,8 +682,18 @@ export function stepWork(
   work: Work,
 ): Work {
   const wanted = () => photo.chains[index] === chain && !photo.dropped;
+  // What its chain holds of the photos the steps read.
+  const reads = wanted()
+    ? new Map(
+        chainReads
+          .get(photo.chains)
+          ?.slice(0, index + 1)
+          .flat(),
+      )
+    : undefined;
   return {
     ...work,
+    reads,
     status: (text) => {
       if (wanted()) work.status(text);
     },

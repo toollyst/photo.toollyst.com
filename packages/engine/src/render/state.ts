@@ -267,6 +267,12 @@ export type Work = {
    */
   restoring?: ReadonlySet<string>;
   /**
+   * The results of the photos the steps read, as their chains hold them
+   * (`chainsOf`, by photo): a photo that shows another result now is not
+   * read under them (`WAITING`, `otherPhotoFor`).
+   */
+  reads?: ReadonlyMap<string, string>;
+  /**
    * How a step gets another photo it reads (with `restoring`): as it is
    * shown at full size (`shownPixels`) unless the preview gives its own
    * copies (`previews.ts`'s `shownPreview`).

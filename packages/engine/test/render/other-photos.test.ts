@@ -14,6 +14,7 @@ import {
   otherPhotoFor,
   pixelsAt,
   shownPixels,
+  stepWork,
 } from '../../src/render/pipeline';
 import { previewAt, shownPreview } from '../../src/render/previews';
 import type { StepJob } from '../../src/render/protocol';
@@ -253,6 +254,64 @@ describe('reading another photo while its steps change', () => {
     );
     await expect(shownPixels('c')).rejects.toBe(WAITING);
     expect(c.final.surface).toBeNull();
+  });
+});
+
+describe('a step reading another photo that shows another result since its chain was made', () => {
+  for (const at of ['full size', 'preview'] as const) {
+    it(`waits, never reading that result under its chain (${at})`, async () => {
+      const b = openStand(
+        photos,
+        'b',
+        1,
+        standSurface(device, new Float32Array(48), 4, 3),
+      );
+      b.final = { chain: 'b first', surface: b.source };
+      const a = openStand(
+        photos,
+        'a',
+        2,
+        standSurface(device, new Float32Array(48), 4, 3),
+      );
+      a.jobs = [showing('b')];
+      a.chains = chainsOf(a.jobs);
+      // b's run ends with a new result before a's run for it begins.
+      const edited = standSurface(device, new Float32Array(48).fill(1), 4, 3);
+      b.jobs = [EDIT];
+      b.chains = ['b edited'];
+      b.final = { chain: 'b edited', surface: edited };
+      const work = stepWork(a, 0, a.chains[0], {
+        live: () => true,
+        status: () => {},
+        ...(at === 'preview' ? { shown: shownPreview } : {}),
+      });
+      await expect(otherPhotoFor('b', work)).rejects.toBe(WAITING);
+    });
+  }
+
+  it('reads it when it still shows what the chain holds', async () => {
+    const b = openStand(
+      photos,
+      'b',
+      1,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    b.final = { chain: 'b first', surface: b.source };
+    const a = openStand(
+      photos,
+      'a',
+      2,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    a.jobs = [showing('b')];
+    a.chains = chainsOf(a.jobs);
+    const work = stepWork(a, 0, a.chains[0], {
+      live: () => true,
+      status: () => {},
+    });
+    const other = await otherPhotoFor('b', work);
+    expect(other).not.toBeNull();
+    other?.done();
   });
 });
 
