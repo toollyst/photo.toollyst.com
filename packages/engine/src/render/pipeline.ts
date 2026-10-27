@@ -1197,6 +1197,12 @@ export async function computeBoard(
   };
   const fail = (failed: unknown): ComputedNode => {
     letGo();
+    // Replaced, or reading a photo between results: nothing to keep, the
+    // board's own picture so far neither.
+    if (keepsNothing(failed)) {
+      if (soFar) closeOwn(buffer.surface);
+      throw failed;
+    }
     return {
       surface: base.surface,
       settings: base.settings,
