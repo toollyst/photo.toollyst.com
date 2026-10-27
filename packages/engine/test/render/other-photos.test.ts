@@ -329,8 +329,40 @@ describe('where another photo is kept', () => {
     const failing = Promise.reject(new Error('The new steps failed.'));
     failing.catch(() => {});
     photo.computing.set('new', failing);
-    await expect(keptPixels('c')).rejects.toThrow(/new steps failed/);
+    await expect(keptPixels('c')).rejects.toThrow(/worked out again/);
     expect(photo.source).toBe(full);
+  });
+
+  it('is never worked out again as the result it showed once a photo it reads changed', async () => {
+    // b reads c, and showed c as it was; c is edited since.
+    const c = openStand(
+      photos,
+      'c',
+      1,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    const b = openStand(
+      photos,
+      'b',
+      2,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    b.jobs = [showing('c')];
+    b.chains = chainsOf(b.jobs);
+    b.final = { chain: b.chains[0], surface: null };
+    c.jobs = [EDIT];
+    c.chains = [EDITED];
+    c.final = { chain: EDITED, surface: c.source };
+    // Working b's steps out now would read c as it is now: never b's
+    // result, and never kept as it.
+    const now = standSurface(device, new Float32Array(48), 4, 3);
+    b.computing.set(
+      b.chains[0],
+      Promise.resolve({ surface: now, settings: NO_SETTINGS }),
+    );
+    await expect(keptPixels('b')).rejects.toThrow(/worked out again/);
+    await expect(shownPixels('b')).rejects.toThrow(/worked out again/);
+    expect(b.final.surface).toBeNull();
   });
 });
 

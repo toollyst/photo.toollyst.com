@@ -88,11 +88,13 @@ import {
 /**
  * Another photo's pixels, read back or computed again if they were let
  * go, through the photos it reads in turn (`through`: the photos computed
- * on the way, which it may not read back). Its last result; when its
- * steps changed since (a run goes on, or failed) and that result was let
- * go, the result of its steps as they are now (it can't be worked out
- * again). `null` only when the photo is not open (or closes while it is
- * read); any other failure is thrown, for the step reading it to show.
+ * on the way, which it may not read back). Its last result, what
+ * `photoChain` names; one that can't be worked out again (its steps, or
+ * the photos they read, changed since: `shownResult`) and was let go is
+ * an error until its run ends and the photos reading it run again, never
+ * other pixels under its name. `null` only when the photo is not open (or
+ * closes while it is read); any other failure is thrown, for the step
+ * reading it to show.
  */
 export async function shownPixels(
   photoId: string,
@@ -104,18 +106,17 @@ export async function shownPixels(
     const final = photo.final;
     if (!final || final.chain === 'source') return await sourceOf(photo);
     if (final.surface && !isGone(final.surface)) return final.surface;
+    if (isStale(shownResult(photo))) throw new Error(WORKED_OUT_AGAIN);
     const index = photo.chains.lastIndexOf(final.chain);
-    const at = index >= 0 ? index : photo.chains.length - 1;
-    if (at < 0) return await sourceOf(photo);
     if (through.has(photoId)) {
       throw new Error('These photos show each other in a circle.');
     }
-    const node = await pixelsAt(photo, at, {
+    const node = await pixelsAt(photo, index, {
       live: () => !photo.dropped,
       status: () => {},
       restoring: new Set([...through, photoId]),
     });
-    if (photo.final === final && index >= 0) final.surface = node.surface;
+    if (photo.final === final) final.surface = node.surface;
     return node.surface;
   } catch (error) {
     if (photo.dropped || photos.get(photoId) !== photo) return null;
@@ -289,7 +290,7 @@ export async function otherPhotoFor(id: string, work: Work) {
   const kept = await find();
   // That result again, or nothing: never another. A result its photo's
   // steps no longer have can't be worked out again: it is held instead.
-  const stale = shown?.startsWith(STALE_RESULT) ?? false;
+  const stale = isStale(shown);
   const again = async () => {
     if (!same() || stale) return null;
     const surface = await find();
@@ -301,6 +302,13 @@ export async function otherPhotoFor(id: string, work: Work) {
 /** How `shownResult` names a result its photo's steps no longer have. */
 const STALE_RESULT = 'stale:';
 
+/** Whether `shownResult` named a result that can't be worked out again. */
+export const isStale = (shown: string | null) =>
+  shown?.startsWith(STALE_RESULT) ?? false;
+
+/** Why another photo's result, let go, can't be read for now. */
+export const WORKED_OUT_AGAIN = 'A photo this reads is being worked out again.';
+
 /**
  * Which result a photo shows (what `keptPixels` and `shownPreview` find):
  * its last step's chain, its file's pixels (`''`) when it has no step's
@@ -311,7 +319,7 @@ const STALE_RESULT = 'stale:';
  * be worked out again (`seen`: the photos asked on the way, a circle
  * asked once).
  */
-function shownResult(
+export function shownResult(
   photo: PhotoState | undefined,
   seen = new Set<PhotoState>(),
 ): string | null {
@@ -330,7 +338,7 @@ function shownResult(
   for (const job of jobs) {
     if (!job.enabled) continue;
     for (const id of jobRefs(job)) {
-      if (shownResult(photos.get(id), seen)?.startsWith(STALE_RESULT)) {
+      if (isStale(shownResult(photos.get(id), seen))) {
         return stale;
       }
     }
