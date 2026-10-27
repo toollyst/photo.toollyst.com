@@ -141,6 +141,17 @@ export function cancelPipeline(photoId: string) {
   renderEngine.close(photoId);
 }
 
+/** Runs again the photos that combine `photoId`, but those its run came through (`via`). */
+function rerunReaders(photoId: string, via: Set<string>) {
+  const through = new Set([...via, photoId]);
+  for (const other of Object.values(usePhotoStore.getState().photos)) {
+    if (through.has(other.id)) continue;
+    if (stepRefs(other.steps).includes(photoId)) {
+      schedulePipeline(other.id, { via: through });
+    }
+  }
+}
+
 async function run(photoId: string) {
   const store = usePhotoStore.getState;
   const photo = store().photos[photoId];
@@ -163,7 +174,9 @@ async function run(photoId: string) {
     if (!ref) continue;
     void renderEngine.open(refId, ref.source.blob, ref.sourceBits);
     const done = store().results[refId]?.output !== undefined;
-    if (ref.steps.length && !done && !timers.has(refId)) {
+    // Not one whose run ended (failed) to rerun this: it would rerun this
+    // again.
+    if (ref.steps.length && !done && !timers.has(refId) && !via.has(refId)) {
       schedulePipeline(refId);
     }
   }
@@ -257,13 +270,7 @@ async function run(photoId: string) {
     store().setOutput(photoId, asset, report?.note, tiles, report?.document);
     noteOutputMadeFrom(photoId, photo, chain, reads);
     // Photos that combine this one pick up the new result.
-    const through = new Set([...via, photoId]);
-    for (const other of Object.values(store().photos)) {
-      if (through.has(other.id)) continue;
-      if (stepRefs(other.steps).includes(photoId)) {
-        schedulePipeline(other.id, { via: through });
-      }
-    }
+    rerunReaders(photoId, via);
   } catch (error) {
     if (!current()) return;
     flushResults(photoId);
@@ -273,6 +280,9 @@ async function run(photoId: string) {
         ? error.message
         : translate('The photo could not be processed.'),
     );
+    // Photos that combine this one may wait on its new result (the worker
+    // ended their run for it): they run again, and read what it shows.
+    rerunReaders(photoId, via);
   }
   if (current() && !timers.has(photoId)) store().setComputing(photoId, false);
 }

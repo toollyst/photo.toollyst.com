@@ -46,6 +46,25 @@ vi.mock('../../src/render/gpu/device', async (actual) => ({
   ...(await actual<typeof import('../../src/render/gpu/device')>()),
   gpuDevice: async () => gpu.device,
 }));
+// A stand-in picture's rows read as the GPU's would be.
+vi.mock('../../src/render/gpu/picture', async (actual) => ({
+  ...(await actual<typeof import('../../src/render/gpu/picture')>()),
+  floatsOf: async (
+    _: GPUDevice,
+    picture: Stand,
+    box = { x: 0, y: 0, width: picture.width, height: picture.height },
+  ) => {
+    const out = new Float32Array(box.width * box.height * 4);
+    for (let y = 0; y < box.height; y++) {
+      const from = ((box.y + y) * picture.width + box.x) * 4;
+      out.set(
+        picture.floats.subarray(from, from + box.width * 4),
+        y * box.width * 4,
+      );
+    }
+    return out;
+  },
+}));
 const { device } = standDevice();
 gpu.device = device;
 
@@ -545,6 +564,74 @@ describe('another photo a long step reads', () => {
     await swept();
     await expect(other.picture()).rejects.toBe(STALE);
     expect(made).toBe(0);
+    other.done();
+  });
+
+  for (const read of ['rows', 'picture'] as const) {
+    it(`is found again when the copy the engine wrote can’t be read back, the same pixels (${read})`, async () => {
+      // A full disk: every write fails.
+      const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+      scratch.write = async () => null;
+      useScratch(scratch, standCodec(device).codec);
+      const c = openStand(
+        photos,
+        'c',
+        1,
+        standSurface(device, pixels(1), 4, 3),
+      );
+      openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
+      // Its file decoded again: the same pixels.
+      const other = await otherPhotoFor('c', {
+        live: () => true,
+        status: () => {},
+        shown: async (id: string) => {
+          const photo = photos.get(id);
+          if (!photo) return null;
+          photo.source ??= standSurface(device, pixels(1), 4, 3);
+          return photo.source;
+        },
+      });
+      if (!other) throw new Error('c is open.');
+      other.letGo();
+      setMemoryBudget(1);
+      trim();
+      await swept();
+      expect(c.source).toBeNull();
+      expect(c.sourceSpill).not.toBeNull();
+      const floats =
+        read === 'rows'
+          ? await other.rows(0, 3)
+          : ((await other.picture()) as Stand).floats;
+      expect(bitsOf(floats)).toEqual(bitsOf(pixels(1)));
+      // Forgotten there: nothing reads that copy again.
+      expect(c.sourceSpill).toBeNull();
+      other.done();
+    });
+  }
+
+  it('is an error the step shows, not STALE, when that copy can’t be had again either', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    scratch.write = async () => null;
+    useScratch(scratch, standCodec(device).codec);
+    openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
+    const work = {
+      live: () => true,
+      status: () => {},
+      shown: async (id: string) => {
+        const photo = photos.get(id);
+        if (!photo) return null;
+        if (photo.source) return photo.source;
+        throw new Error('Its file could not be read.');
+      },
+    };
+    const other = await otherPhotoFor('c', work);
+    if (!other) throw new Error('c is open.');
+    other.letGo();
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    await expect(other.picture()).rejects.toThrow(/could not be read/);
     other.done();
   });
 

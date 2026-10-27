@@ -113,9 +113,30 @@ function spillOnce(surface: Surface, kept: Surface | null | undefined) {
   return kept;
 }
 
-/** Where `surface`'s pixels were written to the scratch (the engine let them go there); null if they were not. */
-export const movedTo = (surface: Surface): Surface | null =>
-  spilledAs.get(surface) ?? null;
+/** Where `surface`'s pixels were written to the scratch (the engine let them go there); null if they were not, or can't be read there. */
+export function movedTo(surface: Surface): Surface | null {
+  const spilled = spilledAs.get(surface);
+  return spilled && !unreadable.has(spilled) ? spilled : null;
+}
+
+/** Spills found not to read back (their write failed, or their files are gone). */
+const unreadable = new WeakSet<Surface>();
+
+/**
+ * Forgets pixels on the scratch that can't be read back (their write
+ * failed: a full disk): whoever kept them there reads them no more, and
+ * decodes or computes them again.
+ */
+export function forgetUnreadable(spilled: Surface) {
+  unreadable.add(spilled);
+  for (const photo of photos.values()) {
+    if (photo.sourceSpill === spilled) photo.sourceSpill = null;
+    for (const entry of photo.steps.values()) {
+      if (entry.spill === spilled) entry.spill = null;
+    }
+  }
+  forgetSpill(spilled);
+}
 
 /** Whether `surface` was closed: its pictures are gone, or its files (`forgetSpill`). */
 export const isClosed = (surface: Surface) => closed.has(surface);

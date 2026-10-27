@@ -12,6 +12,7 @@ import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
 import {
   forgetSpill,
+  forgetUnreadable,
   isClosed,
   movedTo,
   pin,
@@ -164,9 +165,11 @@ export async function keptPixels(
  * them), and its rows are read there (`movedTo`, the same pixels). Let
  * go where it can't be followed (a preview, or with no scratch), the
  * same result is found again (`again`), computed again if it must be.
- * Gone for good (an edit let it go meanwhile, or its files can't be
- * read): `STALE`, never another result. Its picture is read back from
- * the scratch only when a layer asks for it whole.
+ * Its files on the scratch that can't be read (a write that failed) are
+ * forgotten, and it is found so too. No longer shown (an edit let it go
+ * meanwhile): `STALE`, never another result; shown but not to be had
+ * again, an error the step shows. Its picture is read back from the
+ * scratch only when a layer asks for it whole.
  */
 function otherPhoto(
   kept: Surface,
@@ -178,6 +181,17 @@ function otherPhoto(
   if (pinned) pin([at]);
   /** Its picture read back from the scratch, the handle's own. */
   let back: Promise<Surface | null> | null = null;
+  /** The same result found again (`again`), or `STALE` when it isn't shown any more. */
+  const foundAgain = async () => {
+    const found = await again();
+    if (!found) throw STALE;
+    const hold = !found.device;
+    if (hold) pin([found]);
+    if (pinned) unpin([at]);
+    at = found;
+    pinned = hold;
+    return at;
+  };
   /**
    * Where its pixels are now: on the scratch once the engine wrote them
    * there, but a picture a layer has (pinned) stays till it is let go.
@@ -192,14 +206,19 @@ function otherPhoto(
     }
     if (!isClosed(at)) return at;
     // Let go nowhere it can be read: found again, if it is still shown.
-    const found = await again();
-    if (!found) throw STALE;
-    const hold = !found.device;
-    if (hold) pin([found]);
-    if (pinned) unpin([at]);
-    at = found;
-    pinned = hold;
-    return at;
+    return foundAgain();
+  };
+  /**
+   * `at`, on the scratch, can't be read back (its write failed): forgotten
+   * there, and found again as `now` does, decoded or computed again. Not
+   * readable then either, it is gone for good: an error the step shows.
+   */
+  const unreadable = async (tried: number) => {
+    if (tried > 0) {
+      throw new Error('Another photo’s pixels could not be read back.');
+    }
+    forgetUnreadable(at);
+    await foundAgain();
   };
   const letBack = () => {
     void back?.then((surface) => surface && closeSurface(surface));
@@ -209,23 +228,33 @@ function otherPhoto(
     width: kept.width,
     height: kept.height,
     async picture() {
-      const where = back ? null : await now();
-      if (where?.device) {
-        if (!pinned) pin([where]);
-        pinned = true;
-        onDevice(where, await gpuDevice());
-        return pictureOf(where);
+      for (let tried = 0; ; tried++) {
+        const where = back ? null : await now();
+        if (where?.device) {
+          if (!pinned) pin([where]);
+          pinned = true;
+          onDevice(where, await gpuDevice());
+          return pictureOf(where);
+        }
+        // Read back onto the device work goes on, once.
+        back ??= unspill(where);
+        const surface = await back;
+        if (surface) return pictureOf(surface);
+        back = null;
+        await unreadable(tried);
       }
-      // Read back onto the device work goes on, once.
-      back ??= unspill(where);
-      const surface = await back;
-      if (!surface) throw STALE;
-      return pictureOf(surface);
     },
     async rows(top, bottom) {
-      const where = (await back) ?? (await now());
-      if (where.device) onDevice(where, await gpuDevice());
-      return reading([where], () => surfaceRows(where, top, bottom));
+      for (let tried = 0; ; tried++) {
+        const where = (await back) ?? (await now());
+        if (where.device) onDevice(where, await gpuDevice());
+        try {
+          return await reading([where], () => surfaceRows(where, top, bottom));
+        } catch (error) {
+          if (where.device || where !== at) throw error;
+          await unreadable(tried);
+        }
+      }
     },
     letGo() {
       letBack();
