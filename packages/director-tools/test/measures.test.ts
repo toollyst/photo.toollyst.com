@@ -322,10 +322,13 @@ describe('lines through a part', () => {
     });
 
   test('through a part 600 px across, at any angle, a line goes on or is shifted by what it is', () => {
-    // A 2560 px picture; the line 3 px wide, its sides soft (a part of a
-    // pixel covered), through the part's middle, `shift` px across past
-    // 40 px beyond it. Only round the part is painted: nothing further
-    // is read.
+    // A 2560 px picture (a ring of 128 px, so the line's sides are read
+    // 300–428 px from the part's middle). The line through the part's
+    // middle, or a quarter or half a pixel off it (so its sides cross
+    // the pixels at every phase), at 0–45° a degree apart; 3 or 5 px
+    // wide, its sides soft (a part of a pixel covered); `shift` px across
+    // past 40 px beyond the middle. Only round the part is painted:
+    // nothing further is read.
     const size = 2560;
     const middle = 1280;
     const fine = grain(4, 21);
@@ -343,37 +346,54 @@ describe('lines through a part', () => {
         : 0,
     );
     const painted = middle - 520;
+    const data = plain.slice();
     const wrong: string[] = [];
-    for (let angle = 0; angle <= 45; angle += 2) {
-      const along = [Math.cos(angle / 57.29578), Math.sin(angle / 57.29578)];
-      for (const shift of [0, 2.5]) {
-        const data = plain.slice();
-        for (let y = painted; y < size - painted; y++) {
-          for (let x = painted; x < size - painted; x++) {
-            const [dx, dy] = [x - middle, y - middle];
-            const t = dx * along[0] + dy * along[1];
-            const across = dy * along[0] - dx * along[1] - (t > 40 ? shift : 0);
-            const cover = Math.min(1, Math.max(0, 2 - Math.abs(across)));
-            if (!cover) continue;
-            const i = (y * size + x) * 4;
-            const v = data[i] * (1 - cover) + 40 * cover;
-            data.set([v, v, v], i);
+    const errors: number[] = [];
+    for (const wide of [3, 5]) {
+      for (let angle = 0; angle <= 45; angle += 1) {
+        const along = [Math.cos(angle / 57.29578), Math.sin(angle / 57.29578)];
+        for (const off of [0, 0.25, 0.5]) {
+          for (const shift of [0, 2.5]) {
+            for (let y = painted; y < size - painted; y++) {
+              for (let x = painted; x < size - painted; x++) {
+                const [dx, dy] = [x - middle, y - middle];
+                const t = dx * along[0] + dy * along[1];
+                const across =
+                  dy * along[0] - dx * along[1] - off - (t > 40 ? shift : 0);
+                const c = Math.min(
+                  1,
+                  Math.max(0, (wide + 1) / 2 - Math.abs(across)),
+                );
+                const i = (y * size + x) * 4;
+                const v = plain[i] * (1 - c) + 40 * c;
+                data.set([v, v, v], i);
+              }
+            }
+            const breaks = lineBreaks(
+              { width: size, height: size, data },
+              round,
+            );
+            const name = `${wide} px ${angle}° +${off} shift ${shift}`;
+            if (shift === 0) {
+              if (breaks.length)
+                wrong.push(`${name}: ${JSON.stringify(breaks)}`);
+            } else if (breaks.length !== 1 || breaks[0].kind !== 'shifted') {
+              wrong.push(`${name}: ${JSON.stringify(breaks)}`);
+            } else {
+              errors.push(Math.abs((breaks[0].offset ?? 0) - shift));
+            }
           }
-        }
-        const breaks = lineBreaks({ width: size, height: size, data }, round);
-        const fine =
-          shift === 0
-            ? breaks.length === 0
-            : breaks.length === 1 &&
-              breaks[0].kind === 'shifted' &&
-              Math.abs((breaks[0].offset ?? 0) - shift) <= 0.5;
-        if (!fine) {
-          wrong.push(`${angle}° shift ${shift}: ${JSON.stringify(breaks)}`);
         }
       }
     }
     expect(wrong).toEqual([]);
-  }, 120_000);
+    // Read within 0.3 px of the shift, and 0.08 on average (the
+    // centroid of three pixels read up to 1.8, and 0.14 on average).
+    expect(Math.max(...errors)).toBeLessThanOrEqual(0.3);
+    expect(
+      errors.reduce((sum, e) => sum + e, 0) / errors.length,
+    ).toBeLessThanOrEqual(0.08);
+  }, 300_000);
 
   test('in rows of lines, the next row is not the line going on', () => {
     expect(

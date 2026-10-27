@@ -204,11 +204,11 @@ const PAIRS_EACH = 64;
  * two or more pixels apart (`PAIRS_EACH`), and each place the median of
  * its points' (Theil and Sen's), so a few points off the line do not tip
  * it. Every point is in as many pairs, at every distance a multiple of
- * the step: an edge's measured place wanders in a ripple as it crosses
- * the pixels, and no ripple is sampled at one phase. A line at 0–45°
- * through a part 600 px across, its sides 200 and 900 px from the part's
- * middle (a 4800 px picture), is read there within 0.2 px of its place.
- * Each group's offset at t.
+ * the step: what ripple is left in an edge's measured place as it
+ * crosses the pixels is not sampled at one phase. A line 3 or 5 px wide
+ * at 0–45° through a part 600 px across, its sides 300–428 px from the
+ * part's middle (a 2560 px picture), is read there within 0.3 px of its
+ * place. Each group's offset at t.
  */
 function fitLines(groups: Points[]): ((t: number) => number)[] {
   const slopes: number[] = [];
@@ -337,6 +337,59 @@ export function linesOfPart({
         ? edges.strength[p]
         : 0;
     };
+    /** This line's edge's strength at t, `offset` across, between the four nearest pixels (bilinear); 0 where none faces its way. */
+    const strengthAt = (t: number, offset: number) => {
+      const fx = rho * nx + t * dx + offset * nx;
+      const fy = rho * ny + t * dy + offset * ny;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      if (x0 < 1 || y0 < 1 || x0 >= width - 2 || y0 >= height - 2) return 0;
+      const ax = fx - x0;
+      const ay = fy - y0;
+      const s = (x: number, y: number) => {
+        const p = y * width + x;
+        return edges.strength[p] >= EDGE &&
+          turnBetween(edges.angle[p], theta, 360) <= TURN
+          ? edges.strength[p]
+          : 0;
+      };
+      return (
+        (1 - ay) * ((1 - ax) * s(x0, y0) + ax * s(x0 + 1, y0)) +
+        ay * ((1 - ax) * s(x0, y0 + 1) + ax * s(x0 + 1, y0 + 1))
+      );
+    };
+    /**
+     * Where across the line its edge is at t, to a part of a pixel: the
+     * top of a Gaussian through its strength at the strongest place a
+     * whole pixel from the line and a pixel either side, read along the
+     * line's normal (between pixels), so the place does not lean to the
+     * pixels' middles as the edge crosses them (the strength-weighted
+     * middle of three pixels did, by up to a quarter of a pixel, which a
+     * side's slope carried to the part's middle as over a pixel). Their
+     * weighted middle when one either side has none; the place when the
+     * three make no top.
+     */
+    const placeAcross = (t: number, from: number) => {
+      // The pixel nearest is rounded to: the top between them may be a
+      // step either way.
+      let where = from;
+      let a = strengthAt(t, where - 1);
+      let b = strengthAt(t, where);
+      let c = strengthAt(t, where + 1);
+      for (let moved = 0; moved < 2 && (a > b || c > b); moved++) {
+        const step = a > c ? -1 : 1;
+        where += step;
+        [a, b, c] =
+          step < 0
+            ? [strengthAt(t, where - 1), a, b]
+            : [b, c, strengthAt(t, where + 1)];
+      }
+      if (b < a || b < c) return where;
+      if (!(a > 0 && c > 0)) return where + (c - a) / (a + b + c);
+      const [la, lb, lc] = [Math.log(a), Math.log(b), Math.log(c)];
+      const curve = la - 2 * lb + lc;
+      return curve < 0 ? where + (0.5 * (la - lc)) / curve : where;
+    };
     /** Whether an edge of this line is within a pixel of it at t. */
     const edgeAt = (t: number, offset: number) =>
       facing(t, offset - 1) > 0 ||
@@ -389,8 +442,8 @@ export function linesOfPart({
       /**
        * A side: from `from` outward by `step`, at each t the strongest
        * facing edge within `band` px across of `around` (its place to a
-       * part of a pixel, the strength-weighted middle of it and its
-       * neighbours), fitted with a straight line; how much of its reach is
+       * part of a pixel, `placeAcross`), fitted with a straight line;
+       * how much of its reach is
        * in the picture, and how strong its edge is.
        */
       const side = (
@@ -417,22 +470,7 @@ export function linesOfPart({
             }
           }
           if (!best) continue;
-          // Each pixel's own place along and across the line (not the
-          // place asked for, which its pixel is rounded from).
-          let weight = 0;
-          let along = 0;
-          let across = 0;
-          for (const o of [where - 1, where, where + 1]) {
-            const s = facing(t, o);
-            const p = at(t, o);
-            if (!s || p < 0) continue;
-            const x = p % width;
-            const y = (p - x) / width;
-            weight += s;
-            along += s * (x * dx + y * dy);
-            across += s * (x * nx + y * ny - rho);
-          }
-          points.push([along / weight, across / weight]);
+          points.push([t, placeAcross(t, where)]);
           strengths.push(best);
         }
         const held = consensus(points);
