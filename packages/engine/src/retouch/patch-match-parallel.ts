@@ -56,6 +56,15 @@ const COARSEST = 16;
  * `inpaint-quality.test.ts` (RT-192).
  */
 const ROUNDS = { coarsest: 20, middle: 8, finest: 1 };
+/**
+ * The longest jump at full size, below the coarsest level: there the
+ * matches come up from the level below, laid already, and long jumps
+ * only find again what they carry (a 24 MP hole's longest search pass,
+ * half its time). Short jumps on the level above too leave seams as too
+ * few rounds do (`inpaint-quality.test.ts`' seeds); at full size alone
+ * the fill is as good.
+ */
+const FINEST_JUMP = 8;
 /** How far random tries reach above the coarsest level, in its pixels. */
 const NEAR = 32;
 /** Fixed point: this many to a unit (0–1). */
@@ -279,7 +288,9 @@ export function scheduleOf(
   const jumps: number[] = [];
   let jump = 1;
   while (jump * 4 <= longest) jump *= 2;
-  for (; jump >= 1; jump >>= 1) jumps.push(jump);
+  for (; jump >= 1; jump >>= 1) {
+    if (coarsest || index > 0 || jump <= FINEST_JUMP) jumps.push(jump);
+  }
   let step = 0;
   const key = () => hash3(seed >>> 0, index, step++);
   const start = key();

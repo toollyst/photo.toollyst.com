@@ -343,10 +343,31 @@ describe('its whole-number steps', () => {
     expect(levels.map((l) => l.box.width)).toEqual([
       600, 300, 150, 75, 38, 20, 11,
     ]);
+    // At full size, short jumps only: the matches come up laid.
     const { rounds } = scheduleOf(levels, 0, 1);
     expect(rounds).toHaveLength(1);
-    expect(rounds[0].map((s) => s.jump)).toEqual([
-      256, 128, 64, 32, 16, 8, 4, 2, 1,
-    ]);
+    expect(rounds[0].map((s) => s.jump)).toEqual([8, 4, 2, 1]);
+    // Above it, from about half the targets' box down to 1, eight rounds.
+    const above = scheduleOf(levels, 1, 1).rounds;
+    expect(above).toHaveLength(8);
+    for (const round of above) {
+      expect(round.map((s) => s.jump)).toEqual([128, 64, 32, 16, 8, 4, 2, 1]);
+    }
+    const coarsest = scheduleOf(levels, levels.length - 1, 1).rounds;
+    expect(coarsest).toHaveLength(20);
+    expect(coarsest[0].map((s) => s.jump)).toEqual([8, 4, 2, 1]);
+  });
+
+  it('jumps as far as it may when the hole is one level', () => {
+    const levels = planFill(
+      40,
+      40,
+      { x: 10, y: 10, width: 12, height: 12 },
+      { x: 0, y: 0, width: 40, height: 40 },
+      false,
+    );
+    expect(levels).toHaveLength(1);
+    const { rounds } = scheduleOf(levels, 0, 1);
+    expect(rounds).toHaveLength(20);
   });
 });
