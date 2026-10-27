@@ -303,7 +303,12 @@ describe('lines through a part', () => {
       let off = along - k * 12;
       if (k === 6 && x > 96) {
         const moved = row(x);
-        if (moved === null) return [150, 150, 150].map((v, c) => v + noise(x, y, c)) as [number, number, number];
+        if (moved === null)
+          return [150, 150, 150].map((v, c) => v + noise(x, y, c)) as [
+            number,
+            number,
+            number,
+          ];
         off -= moved;
       }
       const v = Math.abs(off) < 1.3 ? 50 : 150;
@@ -311,11 +316,22 @@ describe('lines through a part', () => {
     });
 
   test('in rows of lines, the next row is not the line going on', () => {
-    expect(lineBreaks(stripes(() => 0), part)).toEqual([]);
-    const ends = lineBreaks(stripes(() => null), part);
+    expect(
+      lineBreaks(
+        stripes(() => 0),
+        part,
+      ),
+    ).toEqual([]);
+    const ends = lineBreaks(
+      stripes(() => null),
+      part,
+    );
     expect(ends.map((each) => each.kind)).toEqual(['ends']);
     expect(ends[0].angle).toBe(14);
-    const shifted = lineBreaks(stripes(() => 3), part);
+    const shifted = lineBreaks(
+      stripes(() => 3),
+      part,
+    );
     expect(shifted.map((each) => each.kind)).toEqual(['shifted']);
     expect(shifted[0].offset).toBeGreaterThanOrEqual(2.5);
     expect(shifted[0].offset).toBeLessThanOrEqual(3.5);
@@ -490,7 +506,14 @@ describe('finding where it was touched, from the picture alone', () => {
   test('a JPEG as it was shows nothing, at quality 85, 90 and 95', () => {
     for (const quality of [85, 90, 95]) {
       const tells = findTells(jpeg(ground(), quality));
-      if (quality < 95) expect(tells.grid).not.toBeNull();
+      if (quality < 95) {
+        expect(tells.grid).not.toBeNull();
+        expect(tells.notJudged.grid).toBeUndefined();
+      } else {
+        // Too faint to hold: not judged, and it says so.
+        expect(tells.grid).toBeNull();
+        expect(tells.notJudged.grid).toMatch(/no JPEG grid/);
+      }
       expect(tells.places).toEqual([]);
     }
   });
@@ -528,8 +551,21 @@ describe('finding where it was touched, from the picture alone', () => {
     }
   });
 
-  test('a picture with no grid says none', () => {
-    expect(findTells(picture(plate)).grid).toBeNull();
+  test('a picture with no grid says none, and that it was not judged', () => {
+    const tells = findTells(picture(plate));
+    expect(tells.grid).toBeNull();
+    expect(tells.notJudged.grid).toMatch(/no JPEG grid/);
+  });
+
+  test('bytes that are not the picture’s size are a problem, not a reading', () => {
+    const short = {
+      width: W,
+      height: H,
+      data: new Uint8ClampedArray(W * H * 3),
+    };
+    expect(tellsOf(short)).toEqual({
+      problem: "the picture's bytes are not its size",
+    });
   });
 });
 

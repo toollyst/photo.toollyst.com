@@ -405,10 +405,11 @@ function lostGrid(
     if (many < 4) continue;
     const expected = median(near.subarray(0, many));
     // A median of m is about 1.25 / √m of one's error off.
-    const error = Math.hypot(
-      own.error,
-      (1.25 * median(errors.subarray(0, many))) / Math.sqrt(many),
-    );
+    const expectedError =
+      (1.25 * median(errors.subarray(0, many))) / Math.sqrt(many);
+    // Neighbours whose grid is lost in their texture show nothing to lose.
+    if (expected < GRID_SURE * expectedError) continue;
+    const error = Math.hypot(own.error, expectedError);
     if (own.lead >= GRID_LOST * expected) continue;
     if (expected - own.lead < z * error) continue;
     lost.push({
@@ -427,10 +428,14 @@ function lostGrid(
  * over 40 % under that of their neighbours of their kind, only with
  * `kinds` (`detailMatch`); without them a sky or a soft background would
  * read as touched, so it is not judged. Grid, when the picture carries a
- * JPEG grid: 64 px windows where under half of what their neighbours of a
- * like texture show is left, and surely so, counted in the 8 px segments
- * along the cells' sides. Touching places are joined; each says which
- * tells it has. A problem when the kinds are not the picture's size.
+ * JPEG grid: 128 px windows (64 px apart) where under half of what their
+ * neighbours of a like texture show is left, and surely so, counted in
+ * the 8 px segments along the cells' sides. A paste shows when it covers
+ * over half a window: from about 91 px across where it lines up with one,
+ * 123 px wherever it falls. With no grid (not a JPEG, resized, or of
+ * quality about 95 and over) it is not judged, and `notJudged` says so.
+ * Touching places are joined; each says which tells it has. A problem
+ * when the bytes or the kinds are not the picture's size.
  */
 export function findTells(
   picture: Pixels,
@@ -520,7 +525,10 @@ export function tellsOf(reading: Reading, kinds?: Uint16Array): Tells {
           ) / 100,
       }
     : null;
-  if (found) {
+  if (!found) {
+    notJudged.grid =
+      'no JPEG grid to lose: not a JPEG, resized, or of quality about 95 and over';
+  } else {
     for (const { span: cells, amount } of lostGrid(
       reading,
       segments,

@@ -32,17 +32,22 @@ export const isMeasureProblem = (value: unknown): value is MeasureProblem =>
   value !== null &&
   typeof (value as MeasureProblem).problem === 'string';
 
-/** A problem when something given with the picture is not its size. */
+/** A problem when the picture's bytes, or something given with it, are not its size. */
 export function sizeProblem(
   picture: Pixels,
   given: Record<string, Pixels | ArrayLike<number> | undefined>,
 ): MeasureProblem | null {
   const { width, height } = picture;
+  if (picture.data.length !== width * height * 4) {
+    return { problem: "the picture's bytes are not its size" };
+  }
   for (const [name, value] of Object.entries(given)) {
     if (value === undefined) continue;
     const fits =
       'width' in value
-        ? value.width === width && value.height === height
+        ? value.width === width &&
+          value.height === height &&
+          value.data.length === width * height * 4
         : value.length === width * height;
     if (!fits) return { problem: `${name} is not the picture's size` };
   }
