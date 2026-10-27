@@ -359,37 +359,51 @@ describe('lines through a part', () => {
       return [v + noise(x, y, 0), v + noise(x, y, 1), v + noise(x, y, 2)];
     });
 
-  test('through a part 600 px across, at any angle, a line goes on or is shifted by what it is', () => {
-    // A 2560 px picture (a ring of 128 px, so the line's sides are read
-    // 300–428 px from the part's middle). The line through the part's
-    // middle, or a quarter or half a pixel off it (so its sides cross
-    // the pixels at every phase), at 0–45° a degree apart; 3 or 5 px
-    // wide, its sides soft (a part of a pixel covered); `shift` px across
-    // past 40 px beyond the middle. Only round the part is painted:
-    // nothing further is read.
-    const size = 2560;
-    const middle = 1280;
+  // A 2560 px picture, plain grey (150) with grain, and a part 600 px
+  // across in its middle (a ring of 128 px, so a line's sides are read
+  // 300–428 px from the part's middle). Only round the part is painted:
+  // nothing further is read.
+  const size = 2560;
+  const middle = 1280;
+  const painted = middle - 520;
+  let sweepPicture: { plain: Uint8ClampedArray; round: Uint8Array } | null =
+    null;
+  const sweepPlain = () => {
+    if (sweepPicture) return sweepPicture;
     const fine = grain(4, 21);
     const plain = new Uint8ClampedArray(size * size * 4);
+    const round = new Uint8Array(size * size);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
+        const p = y * size + x;
         const v = 150 + fine(x % W, y % H, 0);
-        plain.set([v, v, v, 255], (y * size + x) * 4);
+        plain[p * 4] = v;
+        plain[p * 4 + 1] = v;
+        plain[p * 4 + 2] = v;
+        plain[p * 4 + 3] = 255;
+        if ((x - middle) ** 2 + (y - middle) ** 2 < 300 ** 2) round[p] = 255;
       }
     }
-    const round = Uint8Array.from({ length: size * size }, (_, p) =>
-      ((p % size) - middle) ** 2 + (Math.floor(p / size) - middle) ** 2 <
-      300 ** 2
-        ? 255
-        : 0,
-    );
-    const painted = middle - 520;
+    sweepPicture = { plain, round };
+    return sweepPicture;
+  };
+  /**
+   * A line `dark` (of 255) through the part's middle, or a quarter or
+   * half a pixel off it (so its sides cross the pixels at every phase),
+   * at each of `angles`, each of `wides` px wide, its sides soft (a part
+   * of a pixel covered); `shift` px across past 40 px beyond the middle,
+   * or not. What was said wrong (a break of a line that goes on; not one
+   * break, shifted, its direction within a degree, of one that is
+   * shifted), and how far each shift was read from what it is.
+   */
+  const sweep = (angles: number[], wides: number[], dark: number) => {
+    const { plain, round } = sweepPlain();
     const data = plain.slice();
     const lines: number[] = [];
     const wrong: string[] = [];
     const errors: number[] = [];
-    for (const wide of [3, 5]) {
-      for (let angle = 0; angle <= 45; angle += 1) {
+    for (const wide of wides) {
+      for (const angle of angles) {
         const along = [Math.cos(angle / 57.29578), Math.sin(angle / 57.29578)];
         for (const off of [0, 0.25, 0.5]) {
           for (const shift of [0, 2.5]) {
@@ -408,7 +422,7 @@ describe('lines through a part', () => {
                 );
                 if (!c) continue;
                 const i = (y * size + x) * 4;
-                const v = plain[i] * (1 - c) + 40 * c;
+                const v = plain[i] * (1 - c) + dark * c;
                 data[i] = v;
                 data[i + 1] = v;
                 data[i + 2] = v;
@@ -420,15 +434,17 @@ describe('lines through a part', () => {
               round,
             );
             const name = `${wide} px ${angle}° +${off} shift ${shift}`;
+            const turn = Math.abs((breaks[0]?.angle ?? 0) - angle);
             if (shift === 0) {
               if (breaks.length)
                 wrong.push(`${name}: ${JSON.stringify(breaks)}`);
             } else if (
               breaks.length !== 1 ||
               breaks[0].kind !== 'shifted' ||
-              // Its direction, 0–179°, within a degree.
+              // Its direction, 0–179°, within a degree (179 is a degree
+              // from 0).
               !(breaks[0].angle >= 0 && breaks[0].angle < 180) ||
-              Math.abs(breaks[0].angle - angle) > 1
+              Math.min(turn, 180 - turn) > 1
             ) {
               wrong.push(`${name}: ${JSON.stringify(breaks)}`);
             } else {
@@ -438,13 +454,44 @@ describe('lines through a part', () => {
         }
       }
     }
+    const max = Math.max(...errors);
+    const mean = errors.reduce((sum, e) => sum + e, 0) / errors.length;
+    if (process.env.SWEEP_LOG) console.log(`sweep max ${max} mean ${mean}`);
+    return { wrong, max, mean };
+  };
+  const degrees = (from: number, to: number, step: number) =>
+    Array.from(
+      { length: Math.floor((to - from) / step) + 1 },
+      (_, i) => from + i * step,
+    );
+
+  test('through a part 600 px across, at 0–45°, a line goes on or is shifted by what it is', () => {
+    // 3 or 5 px wide, 110 levels darker than the grey, a degree apart.
+    const { wrong, max, mean } = sweep(degrees(0, 45, 1), [3, 5], 40);
     expect(wrong).toEqual([]);
     // Read within 0.3 px of the shift, and 0.08 on average (the
     // centroid of three pixels read up to 1.8, and 0.14 on average).
-    expect(Math.max(...errors)).toBeLessThanOrEqual(0.3);
-    expect(
-      errors.reduce((sum, e) => sum + e, 0) / errors.length,
-    ).toBeLessThanOrEqual(0.08);
+    expect(max).toBeLessThanOrEqual(0.3);
+    expect(mean).toBeLessThanOrEqual(0.08);
+  }, 600_000);
+
+  test('steeper, at 46–179°, the same', () => {
+    // 3 px wide, 110 levels darker, every 7°.
+    const { wrong, max, mean } = sweep(degrees(46, 179, 7), [3], 40);
+    expect(wrong).toEqual([]);
+    expect(max).toBeLessThanOrEqual(0.3);
+    expect(mean).toBeLessThanOrEqual(0.08);
+  }, 600_000);
+
+  test('only 25 levels darker, the same, a little less exactly', () => {
+    // Every 3°. Where the flank's strength is under the least an edge
+    // is, the place is the three's weighted middle instead of the top
+    // of a curve through them, a sixth of a pixel apart: 0.6 px at most
+    // and 0.18 on average.
+    const { wrong, max, mean } = sweep(degrees(0, 45, 3), [3, 5], 125);
+    expect(wrong).toEqual([]);
+    expect(max).toBeLessThanOrEqual(0.61);
+    expect(mean).toBeLessThanOrEqual(0.2);
   }, 600_000);
 
   test('in rows of lines, the next row is not the line going on', () => {

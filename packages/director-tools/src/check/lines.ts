@@ -206,9 +206,11 @@ const PAIRS_EACH = 64;
  * it. Every point is in as many pairs, at every distance a multiple of
  * the step: what ripple is left in an edge's measured place as it
  * crosses the pixels is not sampled at one phase. A line 3 or 5 px wide
- * at 0–45° through a part 600 px across, its sides 300–428 px from the
- * part's middle (a 2560 px picture), is read there within 0.3 px of its
- * place. Each group's offset at t.
+ * at any angle, 110 levels darker than a grey with grain (deviation 4),
+ * through a part 600 px across, its sides 300–428 px from the part's
+ * middle (a 2560 px picture), is read there within 0.3 px of its place;
+ * 25 levels darker, within 0.6 px (its sides' flanks are under `EDGE`,
+ * so their places are read less exactly). Each group's offset at t.
  */
 function fitLines(groups: Points[]): ((t: number) => number)[] {
   const slopes: number[] = [];
