@@ -315,6 +315,28 @@ describe('a step reading another photo that shows another result since its chain
   });
 });
 
+describe('photos that read each other, between results', () => {
+  it('is an error, never a wait neither would end', async () => {
+    for (const [id, other] of [
+      ['a', 'b'],
+      ['b', 'a'],
+    ]) {
+      const photo = openStand(
+        photos,
+        id,
+        1,
+        standSurface(device, new Float32Array(48), 4, 3),
+      );
+      photo.jobs = [showing(other)];
+      photo.chains = [`${id} new`];
+      photo.final = { chain: `${id} old`, surface: null };
+    }
+    await expect(
+      otherPhotoFor('b', { live: () => true, status: () => {} }),
+    ).rejects.toThrow(/circle/);
+  });
+});
+
 describe('asking for what reads a photo between results', () => {
   it('waits for that photo’s run to end, then is answered: a run, a frame, a file never hang', async () => {
     // b's steps changed and its last result is gone: a run of its new

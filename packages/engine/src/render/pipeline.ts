@@ -374,7 +374,30 @@ async function lastResult(photo: PhotoState, chain: string): Promise<Surface> {
   if (photo.failed) {
     throw new OtherFailed(`A photo this reads failed: ${photo.failed}`);
   }
+  // Its run reads, in turn, the photo waiting on it: neither would end.
+  if (readsInCircle(photo)) {
+    throw new Error('These photos show each other in a circle.');
+  }
   throw WAITING;
+}
+
+/** Whether `photo`'s steps read, through the photos they read, `photo` itself. */
+function readsInCircle(photo: PhotoState): boolean {
+  const seen = new Set<PhotoState>();
+  const reads = (each: PhotoState): boolean =>
+    each.jobs.some(
+      (job) =>
+        job.enabled &&
+        jobRefs(job).some((id) => {
+          const ref = photos.get(id);
+          if (!ref) return false;
+          if (ref === photo) return true;
+          if (seen.has(ref)) return false;
+          seen.add(ref);
+          return reads(ref);
+        }),
+    );
+  return reads(photo);
 }
 
 /**
