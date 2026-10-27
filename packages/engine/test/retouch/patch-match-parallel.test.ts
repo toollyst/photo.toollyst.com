@@ -9,10 +9,12 @@ import {
   planFill,
   quantize,
   roundDiv,
+  sampledBox,
   scheduleOf,
   WEIGHTS,
   weightedMean,
 } from '../../src/retouch/patch-match-parallel';
+import { boundsOf } from '../../src/retouch/pixels';
 import { boxHole, discHole } from './helpers';
 
 /** RGBA 0–1 floats `width` × `height` colored by `color(x, y)`. */
@@ -223,6 +225,34 @@ describe('the parallel fill', () => {
       expect(Math.abs(filled[p * 4 + 2] - 0.5)).toBeLessThan(1e-4);
       expect(Math.abs(filled[p * 4 + 1] - Math.floor(p / w) / h)).toBeLessThan(
         0.15,
+      );
+    }
+  });
+});
+
+describe('sampledBox', () => {
+  it('is the box round what is not avoided, all of it without avoid', () => {
+    expect(sampledBox(undefined, 30, 20)).toEqual({
+      x: 0,
+      y: 0,
+      width: 30,
+      height: 20,
+    });
+    let seed = 3;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      return seed / 2 ** 32;
+    };
+    for (const kept of [0, 0.0005, 0.01, 0.5, 1]) {
+      const avoid = Uint8Array.from({ length: 70 * 50 }, () =>
+        random() < kept ? 0 : 1,
+      );
+      expect(sampledBox(avoid, 70, 50)).toEqual(
+        boundsOf(
+          avoid.map((v) => (v ? 0 : 1)),
+          70,
+          50,
+        ),
       );
     }
   });

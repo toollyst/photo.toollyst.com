@@ -134,8 +134,14 @@ fn bucket_floor(bucket: u32) -> u32 {
 
 /** Reading a level's picture in fixed point, and a patch distance (`distance`). */
 const WGSL_BASE = /* wgsl */ `
+// Below full size a level's picture holds fixed point exactly (\`storeFixed\`,
+// within ±63): read as it is, not rounded again. Set by the pipeline for
+// the level (\`EXACT_LEVELS\`).
+override exact_fixed = false;
 fn fixed_at(p: vec2i) -> vec4i {
-  return fixed_of(textureLoad(base, p, 0));
+  let v = textureLoad(base, p, 0);
+  if (exact_fixed) { return vec4i(v * 65536.0); }
+  return fixed_of(v);
 }
 fn distance(t: vec2i, s: vec2i, bound: u32) -> u32 {
   let size = vec2i(textureDimensions(base));
@@ -151,10 +157,23 @@ fn distance(t: vec2i, s: vec2i, bound: u32) -> u32 {
       let d = min(vec4u(abs(a - b)) >> vec4u(6u), vec4u(4095u));
       let dd = d * d;
       sum += dd.x + dd.y + dd.z + dd.w;
+      if (sum > bound) { return sum; }
     }
-    if (sum > bound) { return sum; }
   }
   return sum;
+}
+`;
+
+/**
+ * Whether level \`level\` has anywhere to copy from (\`found\`), the same
+ * in every thread of the workgroup: a kernel with nothing to do there
+ * returns before reading its tile, the workgroup together.
+ */
+const WGSL_FOUND = /* wgsl */ `
+var<workgroup> found_here: u32;
+fn copies_from(level: u32, local: vec2u) -> bool {
+  if (all(local == vec2u(0u))) { found_here = found[level]; }
+  return workgroupUniformLoad(&found_here) != 0u;
 }
 `;
 
@@ -178,6 +197,24 @@ fn load_tile(origin: vec2i, local: vec2u) {
 fn distance_here(t: vec2i, origin: vec2i, s: vec2i, bound: u32) -> u32 {
   let size = vec2i(textureDimensions(base));
   var sum = 0u;
+  // Away from the edges (nearly every target) no pixel is past them: the
+  // same sum in the same order, unchecked.
+  if (all(t >= vec2i(R)) && all(t < size - R)) {
+    let corner = t - origin - R;
+    for (var dy = 0; dy <= 2 * R; dy++) {
+      let row = u32(corner.y + dy) * TILE + u32(corner.x);
+      let source = s + vec2i(-R, dy - R);
+      for (var dx = 0; dx <= 2 * R; dx++) {
+        let a = tile[row + u32(dx)];
+        let b = fixed_at(source + vec2i(dx, 0));
+        let d = min(vec4u(abs(a - b)) >> vec4u(6u), vec4u(4095u));
+        let dd = d * d;
+        sum += dd.x + dd.y + dd.z + dd.w;
+        if (sum > bound) { return sum; }
+      }
+    }
+    return sum;
+  }
   for (var dy = -R; dy <= R; dy++) {
     let y = t.y + dy;
     if (y < 0 || y >= size.y) { continue; }
@@ -190,8 +227,8 @@ fn distance_here(t: vec2i, origin: vec2i, s: vec2i, bound: u32) -> u32 {
       let d = min(vec4u(abs(a - b)) >> vec4u(6u), vec4u(4095u));
       let dd = d * d;
       sum += dd.x + dd.y + dd.z + dd.w;
+      if (sum > bound) { return sum; }
     }
-    if (sum > bound) { return sum; }
   }
   return sum;
 }
@@ -414,13 +451,19 @@ const SHADERS: Record<KernelName, Shader> = {
       base: 'picture',
       marks: 'bits',
       field: 'bits',
+      found: 'found',
       next: 'field out',
     },
-    helpers: [WGSL_BASE, WGSL_TILE],
+    helpers: [WGSL_BASE, WGSL_TILE, WGSL_FOUND],
     main: /* wgsl */ `
+  let inside = id.x < i32(u.grownW) && id.y < i32(u.grownH);
+  if (!copies_from(u.level, local.xy)) {
+    if (inside) { textureStore(next, id, vec4u(textureLoad(field, id, 0).r, NONE, 0u, 0u)); }
+    return;
+  }
   let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
   load_tile(origin, local.xy);
-  if (id.x >= i32(u.grownW) || id.y >= i32(u.grownH)) { return; }
+  if (!inside) { return; }
   let p = id + vec2i(i32(u.grownX), i32(u.grownY));
   let m = textureLoad(field, id, 0).r;
   var cost = NONE;
@@ -437,17 +480,23 @@ const SHADERS: Record<KernelName, Shader> = {
       found: 'found',
       next: 'field out',
     },
-    helpers: [WGSL_BASE, WGSL_TILE, WGSL_SOURCES],
+    helpers: [WGSL_BASE, WGSL_TILE, WGSL_SOURCES, WGSL_FOUND],
     main: /* wgsl */ `
+  let inside = id.x < i32(u.grownW) && id.y < i32(u.grownH);
+  if (!copies_from(u.level, local.xy)) {
+    if (inside) { textureStore(next, id, textureLoad(field, id, 0)); }
+    return;
+  }
   let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.grownX), i32(u.grownY)) - R;
   load_tile(origin, local.xy);
-  if (id.x >= i32(u.grownW) || id.y >= i32(u.grownH)) { return; }
+  if (!inside) { return; }
   let p = id + vec2i(i32(u.grownX), i32(u.grownY));
   let f = textureLoad(field, id, 0);
   var best = f.r;
   var cost = f.g;
-  if ((textureLoad(marks, p, 0).r & TARGET) != 0u && found[u.level] != 0u) {
+  if ((textureLoad(marks, p, 0).r & TARGET) != 0u) {
     var neighbours = array<vec2i, 4>(vec2i(-1, 0), vec2i(1, 0), vec2i(0, -1), vec2i(0, 1));
+    var tried = array<u32, 3>(NONE, NONE, NONE);
     for (var n = 0; n < 4; n++) {
       let d = neighbours[n] * i32(u.jump);
       let q = id + d;
@@ -458,7 +507,8 @@ const SHADERS: Record<KernelName, Shader> = {
       let c = unpack(m) - d;
       if (!is_source(c)) { continue; }
       let s = pack(c);
-      if (s == best) { continue; }
+      if (s == best || s == tried[0] || s == tried[1] || s == tried[2]) { continue; }
+      if (n < 3) { tried[n] = s; }
       let e = distance_here(p, origin, c, cost);
       if (e < cost) {
         best = s;
@@ -544,9 +594,16 @@ const SHADERS: Record<KernelName, Shader> = {
     // The matches of the patches over the workgroup's pixels, read once.
     helpers: [
       WGSL_BASE,
+      WGSL_FOUND,
       `var<workgroup> fields: array<vec2u, ${(WORKGROUP + 6) ** 2}>;`,
     ],
     main: /* wgsl */ `
+  if (!copies_from(u.level, local.xy)) {
+    if (id.x < i32(u.boxW) && id.y < i32(u.boxH)) {
+      textureStore(part, id, textureLoad(base, id + vec2i(i32(u.boxX), i32(u.boxY)), 0));
+    }
+    return;
+  }
   let grown = vec2i(i32(u.grownX), i32(u.grownY));
   let origin = vec2i(group.xy * ${WORKGROUP}u) + vec2i(i32(u.boxX), i32(u.boxY)) - grown - R;
   let span = vec2i(textureDimensions(field));
@@ -630,15 +687,23 @@ export type GpuGrid = {
   picture: Picture | null;
 };
 
-const pipelines = new WeakMap<GPUDevice, Map<KernelName, GPUComputePipeline>>();
+/** Kernels that read a level's picture in fixed point (\`fixed_at\`): a pipeline for full size and one for below. */
+const EXACT_LEVELS: ReadonlySet<KernelName> = new Set([
+  'measure',
+  'search',
+  'vote',
+]);
 
-function pipelineOf(device: GPUDevice, name: KernelName) {
+const pipelines = new WeakMap<GPUDevice, Map<string, GPUComputePipeline>>();
+
+function pipelineOf(device: GPUDevice, name: KernelName, below: boolean) {
   let made = pipelines.get(device);
   if (!made) {
     made = new Map();
     pipelines.set(device, made);
   }
-  let pipeline = made.get(name);
+  const key = below ? `${name} below` : name;
+  let pipeline = made.get(key);
   if (!pipeline) {
     const label = `fill ${name}`;
     pipeline = device.createComputePipeline({
@@ -647,9 +712,10 @@ function pipelineOf(device: GPUDevice, name: KernelName) {
       compute: {
         module: device.createShaderModule({ label, code: shaderOf(name) }),
         entryPoint: 'main',
+        ...(below ? { constants: { exact_fixed: 1 } } : {}),
       },
     });
-    made.set(name, pipeline);
+    made.set(key, pipeline);
   }
   return pipeline;
 }
@@ -757,7 +823,11 @@ export class GpuRunner implements Runner<GpuGrid> {
     });
     device.queue.writeBuffer(uniform, 0, numbers);
     this.spent.push(uniform);
-    const pipeline = pipelineOf(device, name);
+    const pipeline = pipelineOf(
+      device,
+      name,
+      EXACT_LEVELS.has(name) && uniforms.level > 0,
+    );
     const names = [...kernel.reads, ...kernel.writes] as string[];
     const compute = this.encoder.beginComputePass({ label: `fill ${name}` });
     compute.setPipeline(pipeline);

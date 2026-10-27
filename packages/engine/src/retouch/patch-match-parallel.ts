@@ -395,8 +395,8 @@ function distance(
         );
         sum += d * d;
       }
+      if (sum > bound) return sum;
     }
-    if (sum > bound) return sum;
   }
   return sum;
 }
@@ -703,17 +703,17 @@ export const KERNELS = {
   },
   /** Each target's cost for its match (into `next`). */
   measure: {
-    uniforms: ['grownX', 'grownY', 'grownW', 'grownH'],
-    reads: ['base', 'marks', 'field'],
+    uniforms: ['grownX', 'grownY', 'grownW', 'grownH', 'level'],
+    reads: ['base', 'marks', 'field', 'found'],
     writes: ['next'],
-    thread: (tx, ty, { base, marks, field, next }, u) => {
+    thread: (tx, ty, { base, marks, field, found, next }, u) => {
       if (tx >= u.grownW || ty >= u.grownH) return;
       const x = tx + u.grownX;
       const y = ty + u.grownY;
       const f = (ty * field.width + tx) * 2;
       const m = field.data[f];
       let cost = NONE;
-      if (u32At(marks, x, y) & TARGET && m !== NONE) {
+      if (u32At(marks, x, y) & TARGET && m !== NONE && found.data[u.level]) {
         cost = distance(base, x, y, xOf(m), yOf(m), NONE);
       }
       next.data[f] = m;
@@ -751,6 +751,8 @@ export const KERNELS = {
       let best = field.data[f];
       let cost = field.data[f + 1];
       if (u32At(marks, x, y) & TARGET && found.data[u.level] !== 0) {
+        // A place another neighbour gave is measured once.
+        const tried = [NONE, NONE, NONE];
         for (let n = 0; n < 4; n++) {
           const dx = NEIGHBOURS[n][0] * u.jump;
           const dy = NEIGHBOURS[n][1] * u.jump;
@@ -764,7 +766,8 @@ export const KERNELS = {
           const sy = yOf(m) - dy;
           if (!isSource(marks, sx, sy)) continue;
           const s = pack(sx, sy);
-          if (s === best) continue;
+          if (s === best || tried.includes(s)) continue;
+          if (n < 3) tried[n] = s;
           const e = distance(base, x, y, sx, sy, cost);
           if (e < cost) {
             best = s;
@@ -853,6 +856,7 @@ export const KERNELS = {
       'grownY',
       'uniform',
       'share',
+      'level',
       'coarserLevel',
     ],
     reads: ['base', 'marks', 'field', 'weights', 'spread', 'found'],
@@ -869,6 +873,7 @@ export const KERNELS = {
       const o = ty * part.width + tx;
       if (
         (u32At(marks, x, y) & HOLE) === 0 ||
+        found.data[u.level] === 0 ||
         (u.uniform !== 0 && found.data[u.coarserLevel] === 0)
       ) {
         storeAsIs(part, o, base, y * base.width + x);
@@ -1168,8 +1173,8 @@ export class FillDriver<G> {
     this.stepField(
       index,
       'measure',
-      { base: level.base, marks: level.marks as G },
-      {},
+      { base: level.base, marks: level.marks as G, found: this.found },
+      { level: index },
     );
   }
 
@@ -1221,6 +1226,7 @@ export class FillDriver<G> {
         grownY: level.plan.grown.y,
         uniform: uniform ? 1 : 0,
         share: index === 0 ? SHARE.finest : SHARE.coarser,
+        level: index,
         coarserLevel: Math.min(index + 1, this.levels.length - 1),
       },
     );
@@ -1288,9 +1294,28 @@ export function sampledBox(
   height: number,
 ): PixelBox | null {
   if (!avoid) return { x: 0, y: 0, width, height };
-  const kept = new Uint8Array(avoid.length);
-  for (let i = 0; i < kept.length; i++) kept[i] = avoid[i] ? 0 : 1;
-  return boundsOf(kept, width, height);
+  let left = width;
+  let top = -1;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    let first = -1;
+    let last = -1;
+    for (let x = 0; x < width; x++) {
+      if (avoid[row + x]) continue;
+      if (first < 0) first = x;
+      last = x;
+    }
+    if (first < 0) continue;
+    if (top < 0) top = y;
+    bottom = y;
+    left = Math.min(left, first);
+    right = Math.max(right, last);
+  }
+  return top < 0
+    ? null
+    : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
 /** The hole's bits in its box (`box` of a `width`-wide hole). */
