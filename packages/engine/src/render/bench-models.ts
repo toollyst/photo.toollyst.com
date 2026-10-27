@@ -225,6 +225,16 @@ export const MODEL_CASES: Record<string, Case[]> = {
         around: 1.5,
       },
     },
+    // Sampled only inside the hole: no level has anywhere to copy from, so
+    // the fill is the coarsest's smooth fill made larger, searching nothing.
+    {
+      input: 'photo',
+      given: {
+        ...HOLE,
+        sampling: 'include',
+        samplingStrokes: [{ erase: false, size: 2, points: [0.47, 0.37] }],
+      },
+    },
   ],
   decontaminate: [
     { input: 'photo', given: { ...SOFT_EDGE, amount: 100 } },
