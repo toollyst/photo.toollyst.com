@@ -341,6 +341,13 @@ function gridOf(reading: Reading, segments: Segments) {
 }
 
 /**
+ * A share 0–1 to a hundredth, never 0 when there is some: a few windows
+ * of a large picture are still somewhere a paste would show.
+ */
+export const shareOf = (share: number) =>
+  share > 0 ? Math.max(0.01, Math.round(share * 100) / 100) : 0;
+
+/**
  * One window's grid against its neighbours' of a like texture (their
  * leads and errors, reordered): what they show is their median, its error
  * about 1.25 ÷ √m of theirs. Null when it cannot be judged: under four
@@ -578,7 +585,7 @@ export function tellsOf(reading: Reading, kinds?: Uint16Array): Tells {
   let gridJudged: number | null = null;
   if (found) {
     const { lost, judged } = lostGrid(reading, segments, found.px, found.py);
-    gridJudged = Math.round(judged * 100) / 100;
+    gridJudged = shareOf(judged);
     if (!judged) {
       notJudged.grid =
         'no part can show a paste by the grid it lost: the grid is too faint, or the picture too small';
