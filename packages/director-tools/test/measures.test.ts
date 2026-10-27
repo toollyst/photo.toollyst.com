@@ -974,14 +974,42 @@ describe('the numbers a measure gives, held', () => {
     ]);
   });
 
+  /** A line: its angle, width, `shift` px across past 8 px beyond the point (x, y) it is drawn through, and how dark (a level, or negative: that many levels darker). */
+  type Line = [number, number, number, number, number, number];
+  /** The JPEG board with `lines` drawn, their sides soft: over a grey with grain of their own, or into the board's clumps (`onClumps`). */
+  const lined = (lines: Line[], onClumps = false) =>
+    ground((x, y, v) => {
+      const k = (y * S + x) * 3;
+      let out = onClumps
+        ? v
+        : ([0, 1, 2].map((c) => 150 + 4 * sceneGrain[k + c]) as [
+            number,
+            number,
+            number,
+          ]);
+      for (const [angle, wide, shift, dark, cx, cy] of lines) {
+        const r = (angle * Math.PI) / 180;
+        const [dx, dy] = [x - cx, y - cy];
+        const t = dx * Math.cos(r) + dy * Math.sin(r);
+        const across =
+          dy * Math.cos(r) - dx * Math.sin(r) - (t > 8 ? shift : 0);
+        const c = Math.min(1, Math.max(0, (wide + 1) / 2 - Math.abs(across)));
+        out = out.map((each) =>
+          dark < 0 ? each + dark * c : each * (1 - c) + dark * c,
+        ) as [number, number, number];
+      }
+      return out;
+    });
+  /** The square the lines go through: 300–428 px, on the coarser clumps. */
+  const square = Uint8Array.from({ length: S * S }, (_, p) =>
+    p % S >= 300 && p % S < 428 && p >= 300 * S && p < 428 * S ? 255 : 0,
+  );
+
   test('the lines through a part, and where', () => {
-    // A grey with grain and dark lines through the square, their sides soft,
-    // each pair far enough apart not to cross round it, `shift` px across
-    // past 8 px beyond the point it is drawn through. One board: 3 px at
-    // 8° shifted 3 px, and 5 px at 14° going on. The other, steep: 3 px
-    // at 71° shifted 4.5 px, and 3 px at 79°, 25 levels darker, shifted
-    // 3 px.
-    type Line = [number, number, number, number, number, number];
+    // Each pair far enough apart not to cross round the square. One
+    // board: 3 px at 8° shifted 3 px, and 5 px at 14° going on. The other,
+    // steep: 3 px at 71° shifted 4.5 px, and 3 px at 79°, 25 levels
+    // darker, shifted 3 px.
     const boards: Line[][] = [
       [
         [8, 3, 3, 40, 364, 330],
@@ -992,37 +1020,7 @@ describe('the numbers a measure gives, held', () => {
         [79, 3, 3, -25, 400, 364],
       ],
     ];
-    const square = Uint8Array.from({ length: S * S }, (_, p) =>
-      p % S >= 300 && p % S < 428 && p >= 300 * S && p < 428 * S ? 255 : 0,
-    );
-    const got = boards.map((lines) =>
-      lineBreaks(
-        ground((x, y) => {
-          const k = (y * S + x) * 3;
-          let out = [0, 1, 2].map((c) => 150 + 4 * sceneGrain[k + c]) as [
-            number,
-            number,
-            number,
-          ];
-          for (const [angle, wide, shift, dark, cx, cy] of lines) {
-            const r = (angle * Math.PI) / 180;
-            const [dx, dy] = [x - cx, y - cy];
-            const t = dx * Math.cos(r) + dy * Math.sin(r);
-            const across =
-              dy * Math.cos(r) - dx * Math.sin(r) - (t > 8 ? shift : 0);
-            const c = Math.min(
-              1,
-              Math.max(0, (wide + 1) / 2 - Math.abs(across)),
-            );
-            out = out.map((each) =>
-              dark < 0 ? each + dark * c : each * (1 - c) + dark * c,
-            ) as [number, number, number];
-          }
-          return out;
-        }),
-        square,
-      ),
-    );
+    const got = boards.map((lines) => lineBreaks(lined(lines), square));
     expect(got).toEqual([
       [
         {
@@ -1050,6 +1048,29 @@ describe('the numbers a measure gives, held', () => {
         },
       ],
     ]);
+  });
+
+  test('drawn into the clumps, a line that goes on is not said to be broken', () => {
+    // Where the clumps (as deep as 26 levels) put a line's edge, its
+    // sides a ring's reach long read its slope only roughly, and over the
+    // square that was taken for a shift; and a faint line not quite found
+    // on one side was taken to end. Those going on say nothing; the
+    // shifted ones still show.
+    for (const line of [
+      [14, 5, 0, 40, 364, 400],
+      [8, 3, 0, 40, 364, 330],
+      [71, 3, 0, 40, 330, 364],
+      [79, 3, 0, -25, 400, 364],
+    ] as Line[]) {
+      expect(lineBreaks(lined([line], true), square)).toEqual([]);
+    }
+    for (const line of [
+      [8, 3, 3, 40, 364, 330],
+      [71, 3, 4.5, 40, 330, 364],
+    ] as Line[]) {
+      const [broken] = lineBreaks(lined([line], true), square);
+      expect(broken).toMatchObject({ kind: 'shifted', angle: line[0] });
+    }
   });
 });
 
@@ -1363,7 +1384,7 @@ describe('a picture of 24 MP, on a pool of workers', () => {
             Math.imul((y >> 3) + 1, 19349663)) >>>
           0;
         let v = 120 + clumps(x, y) + fine(x % W, y % H, 0) + (cell % 5) - 2;
-        if (Math.abs(y - 0.4 * x - 110 - (x > 320 ? 4 : 0)) < 2) v -= 70;
+        if (Math.abs(y - 0.4 * x - 110 - (x > 320 ? 8 : 0)) < 2) v -= 70;
         const i = (y * width + x) * 4;
         data.set([v, v + 8, v - 10, x < 120 && y < 90 ? 60 : 255], i);
       }

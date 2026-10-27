@@ -45,6 +45,15 @@ const SHIFT = 6;
 /** A line whose sides meet this many pixels apart (or more) is shifted: two pixels, the least a line's step shows at 100 %. */
 const SHIFT_LEAST = 2;
 /**
+ * How many of its standard errors a break is past chance, to be said
+ * (one-sided, about once in a thousand): a shift this many of its
+ * (`apartError`), so a line on texture is not said to be shifted by where
+ * the texture puts its edge; an end, its edge this many fewer on the side
+ * it ends on (`surelyFewer`), so a faint line not quite found on one side
+ * is not said to end.
+ */
+const SURE = 3;
+/**
  * A side's least share of the ring's reach on the line holding its edge,
  * to count as there: under half, so a side crossed or in shadow for part
  * of the way still counts; at the least reach (16 px) still six points on
@@ -187,7 +196,9 @@ type Voted = { theta: number; rho: number; votes: number };
 
 /**
  * The votes of the ring's edges for the lines of directions `from`–`to`
- * (whole degrees; each edge for its own direction and two either side),
+ * (whole degrees; each edge for its own direction and `TURN` either
+ * side, as far as a side's edge is followed: on texture a faint edge's
+ * direction wanders),
  * each line's counted with those a pixel either side of it into `near`
  * (`span` distances each, from −`diagonal`): an edge's place is known to
  * about a pixel, and rounding splits a line's votes between two
@@ -228,7 +239,7 @@ export function voteRows({
     const x = p % width;
     const y = (p - x) / width;
     const own = Math.round(angle[p]);
-    for (let t = own - 2; t <= own + 2; t++) {
+    for (let t = own - TURN; t <= own + TURN; t++) {
       const theta = (t + 360) % 360;
       if (theta < from || theta >= to) continue;
       const rho = Math.round(x * cos[theta] + y * sin[theta]) + diagonal;
@@ -379,10 +390,59 @@ function fitLines(groups: Points[]): ((t: number) => number)[] {
 }
 
 /**
+ * The standard error of how far apart two sides' fits (`fitLines`, one
+ * slope) are: each side's place (a median's: 1.25 times a mean's) and
+ * the slope's, which carries across the distance between the sides. On
+ * texture an edge's measured place wanders together over a few pixels,
+ * so a side's points count as many as their scatter's lag-one
+ * correlation leaves apart; a side a ring's reach long then reads the
+ * slope only roughly, and over the part's width that is pixels.
+ */
+function apartError(groups: [Points, Points], fits: ((t: number) => number)[]) {
+  let slopeWeight = 0;
+  const sides = groups.map((points, g) => {
+    const n = points.length;
+    const off = points.map(([t, o]) => o - fits[g](t));
+    let mean = 0;
+    let at = 0;
+    for (let i = 0; i < n; i++) {
+      mean += off[i] / n;
+      at += points[i][0] / n;
+    }
+    let spread = 0;
+    let together = 0;
+    let along = 0;
+    for (let i = 0; i < n; i++) {
+      spread += (off[i] - mean) ** 2;
+      if (i) together += (off[i] - mean) * (off[i - 1] - mean);
+      along += (points[i][0] - at) ** 2;
+    }
+    const variance = Math.max(spread / n, 1e-12);
+    const lag = Math.min(0.9, Math.max(0, together / n / variance));
+    const apart = Math.max(2, (n * (1 - lag)) / (1 + lag));
+    slopeWeight += (apart / n) * (along / variance);
+    return { place: (1.25 ** 2 * variance) / apart, at };
+  });
+  const lever = sides[1].at - sides[0].at;
+  return Math.sqrt(sides[0].place + sides[1].place + lever ** 2 / slopeWeight);
+}
+
+/**
+ * Whether `few` of `of` is surely a smaller share than `many` of `out`:
+ * `SURE` standard errors of the difference, the two shares pooled.
+ */
+function surelyFewer(few: number, of: number, many: number, out: number) {
+  if (!of || !out) return false;
+  const pooled = (few + many) / (of + out);
+  const error = Math.sqrt(pooled * (1 - pooled) * (1 / of + 1 / out));
+  return many / out - few / of >= SURE * error;
+}
+
+/**
  * The points that agree on one straight line: those within `STRAY` of
  * the place most of them share, fitted, then those within `STRAY` of that
- * fit. Another edge crossing the band, or the line itself on both sides
- * of a step, does not pull it.
+ * fit, the nearest of each step's (in order of t). Another edge crossing
+ * the band, or the line itself on both sides of a step, does not pull it.
  */
 function consensus(points: Points): Points {
   // How many are within `STRAY` of each, counted in the offsets sorted;
@@ -415,7 +475,18 @@ function consensus(points: Points): Points {
     best < 0 ? [] : points.filter(([, q]) => Math.abs(q - at) <= STRAY);
   if (most.length < 2) return most;
   const [first] = fitLines([most]);
-  return points.filter(([t, o]) => Math.abs(o - first(t)) <= STRAY);
+  // Of a step's points (in order of t), the nearest the fit.
+  const held: Points = [];
+  for (const point of points) {
+    const off = Math.abs(point[1] - first(point[0]));
+    if (off > STRAY) continue;
+    const last = held[held.length - 1];
+    if (last?.[0] !== point[0]) held.push(point);
+    else if (off < Math.abs(last[1] - first(last[0]))) {
+      held[held.length - 1] = point;
+    }
+  }
+  return held;
 }
 
 /**
@@ -423,15 +494,20 @@ function consensus(points: Points): Points {
  * around the part (a twentieth of the shorter side, at least 16 px) hold,
  * followed across the part. On each side, the line's edge (facing its
  * way, its direction ±8°) is found step by step within `SHIFT` px across
+ * (every top of its strength there, the ones on one straight line kept)
  * and fitted with a straight line; it counts when it holds on 40 % of the
  * ring's reach and keeps within `STRAY` px of the fit. The two sides'
  * fits are met in the part's middle, so a line's slight turn from the
  * Hough's whole degrees costs nothing however wide the part. A side not
  * found near is looked for as far as the ring's reach (a line shifted
- * further). Lines seen on one side only are said to end only where the
- * picture goes on past the part on the other; what the part is meant to
- * hide (a pole that stops at a car) is for whoever reads it to judge. A
- * problem when the part is not the picture's size.
+ * further). A line is said to be shifted only when its sides are surely
+ * apart, and to end only when its edge is surely rarer on the other side
+ * (`SURE`): on texture a side a ring's reach long reads its line's slope
+ * only roughly, and a faint line is not quite found on every side. Lines
+ * seen on one side only are said to end only where the picture goes on
+ * past the part on the other; what the part is meant to hide (a pole
+ * that stops at a car) is for whoever reads it to judge. A problem when
+ * the part is not the picture's size.
  */
 export function lineBreaks(
   picture: Pixels,
@@ -606,11 +682,14 @@ export function* linesPlan({
     for (const [t1, t2] of runs) {
       if (t2 - t1 < 2) continue;
       /**
-       * A side: from `from` outward by `step`, at each t the strongest
-       * facing edge within `band` px across of `around` (its place to a
-       * part of a pixel, `placeAcross`), fitted with a straight line;
-       * how much of its reach is
-       * in the picture, and how strong its edge is.
+       * A side: from `from` outward by `step`, at each t every top of the
+       * facing edges' strength within `band` px across of `around` (its
+       * place to a part of a pixel, `placeAcross`), and of those the ones
+       * on one straight line (`consensus`): on texture the line's edge is
+       * not always the strongest across, but it is the one that goes on.
+       * How many steps its line holds on (`many`, held when `enough`), how
+       * much of its reach is in the picture, and how strong its edge is
+       * (on the line).
        */
       const side = (
         from: number,
@@ -619,7 +698,7 @@ export function* linesPlan({
         around: (t: number) => number = () => 0,
       ) => {
         const points: [number, number][] = [];
-        const strengths: number[] = [];
+        const strengths = new Map<[number, number], number>();
         let shown = 0;
         for (let i = BLEND; i <= reach; i++) {
           const t = from + step * i;
@@ -634,25 +713,28 @@ export function* linesPlan({
             )
           )
             shown++;
-          let best = 0;
-          let where = 0;
+          // Tops across the band (of a flat top, its first).
+          let below = 0;
+          let here = facing(t, middle - band);
           for (let o = middle - band; o <= middle + band; o++) {
-            const s = facing(t, o);
-            if (s > best) {
-              best = s;
-              where = o;
+            const above = o < middle + band ? facing(t, o + 1) : 0;
+            if (here > below && here >= above) {
+              const place = placeAcross(t, o);
+              if (place !== null) {
+                const point: [number, number] = [t, place];
+                points.push(point);
+                strengths.set(point, here);
+              }
             }
+            [below, here] = [here, above];
           }
-          const place = best ? placeAcross(t, where) : null;
-          if (place === null) continue;
-          points.push([t, place]);
-          strengths.push(best);
         }
         const held = consensus(points);
         return {
           held: held.length >= enough ? held : null,
+          many: held.length,
           shown,
-          strength: median(strengths),
+          strength: median(held.map((point) => strengths.get(point) ?? 0)),
         };
       };
       /**
@@ -728,10 +810,15 @@ export function* linesPlan({
       if (!before.held || !after.held) {
         // Seen on one side: it ends, if the picture goes on on the other.
         const was = !!before.held;
-        const other = was ? after : before;
+        const [seen, other] = was ? [before, after] : [after, before];
         if (other.shown < enough) continue;
         const [fit] = fits;
         const [from, to] = was ? [t1, t2] : [t2, t1];
+        // The other side's best straight line held on as many of its steps
+        // as chance allows: then it is only not quite found there.
+        if (!surelyFewer(other.many, other.shown, seen.many, seen.shown)) {
+          continue;
+        }
         breaks.push({
           kind: 'ends',
           angle: angleOf(fit),
@@ -745,12 +832,19 @@ export function* linesPlan({
       const ends = { from: point(t1, was(t1)), to: point(t2, is(t2)) };
       const shift = is((t1 + t2) / 2) - was((t1 + t2) / 2);
       if (Math.abs(shift) >= SHIFT_LEAST) {
-        breaks.push({
-          kind: 'shifted',
-          angle,
-          ...ends,
-          offset: Math.round(Math.abs(shift) * 10) / 10,
-        });
+        // Not surely apart: neither shifted nor surely going on, so
+        // nothing is said.
+        if (
+          Math.abs(shift) >=
+          SURE * apartError([before.held, after.held], fits)
+        ) {
+          breaks.push({
+            kind: 'shifted',
+            angle,
+            ...ends,
+            offset: Math.round(Math.abs(shift) * 10) / 10,
+          });
+        }
         continue;
       }
       let held = 0;
