@@ -22,7 +22,6 @@
 import {
   boxAcross,
   boxDownColumns,
-  boxMean,
   boxRadii,
   type Pixels,
 } from '@photo/engine';
@@ -79,7 +78,7 @@ export type Box = { x: number; y: number; width: number; height: number };
 
 /**
  * The least box holding a mask's pixels (above 127), or null when it has
- * none. Four bytes at a time where the mask lets, so finding a small part
+ * none. Sixteen bytes at a time where the mask lets, so finding a small part
  * of a large picture costs little more than reading its mask.
  */
 export function maskBox(mask: Mask, width: number, height: number): Box | null {
@@ -100,10 +99,17 @@ export function maskBox(mask: Mask, width: number, height: number): Box | null {
       mask.byteOffset,
       mask.length >> 2,
     );
-    for (let w = 0; w < words.length; w++) {
+    // Sixteen bytes a look: most of a mask is none of the part.
+    const fours = words.length & ~3;
+    for (let w = 0; w < fours; w += 4) {
+      if ((words[w] | words[w + 1] | words[w + 2] | words[w + 3]) === 0) {
+        continue;
+      }
+      for (let i = w << 2; i < (w + 4) << 2; i++) take(i);
+    }
+    for (let w = fours; w < words.length; w++) {
       if (words[w] === 0) continue;
-      const at = w << 2;
-      for (let i = 0; i < 4; i++) take(at + i);
+      for (let i = w << 2; i < (w + 1) << 2; i++) take(i);
     }
     p = words.length << 2;
   }
@@ -322,32 +328,6 @@ function* pixelsPlan(picture: Pixels, cut: Cut): Plan<PixelReading> {
 export const pixelsOf = (picture: Pixels): PixelReading =>
   runPlan(pixelsPlan(picture, WHOLE));
 
-/**
- * `values` smoothed by `smooth` (in place), of the `weights` pixels only
- * (each smoothed value over the smoothed share of them): what is not
- * weighed adds nothing, so a transparent pixel's leftover color makes no
- * edge. Without weights, all of them. A copy.
- */
-function weighed(
-  values: Float32Array,
-  weights: ArrayLike<number> | undefined,
-  smooth: (data: Float32Array) => void,
-): Float32Array {
-  const out = Float32Array.from(values);
-  if (!weights) {
-    smooth(out);
-    return out;
-  }
-  const share = Float32Array.from(weights);
-  for (let p = 0; p < out.length; p++) out[p] *= share[p];
-  smooth(out);
-  smooth(share);
-  for (let p = 0; p < out.length; p++) {
-    out[p] = share[p] > 1e-6 ? out[p] / share[p] : values[p];
-  }
-  return out;
-}
-
 /** Rows `from`–`to` of `values` weighed: each times its weight (`share`, as floats). */
 export function weighRows({
   values,
@@ -438,10 +418,9 @@ function* boxPlan(
   data: Float32Array,
   width: number,
   height: number,
-  sigma: number,
+  radii: number[],
   cut: Cut,
 ): Plan<void> {
-  const radii = boxRadii(sigma);
   if (!radii.length) return;
   const buffer = make(Float32Array, data.length, cut);
   for (const radius of radii) {
@@ -473,19 +452,25 @@ function* boxPlan(
   }
 }
 
-/** A copy of `values` blurred like a Gaussian of `sigma` pixels, of the `weights` pixels only (see `weighed`). */
-function* blurPlan(
+/**
+ * A copy of `values` boxed with each of `radii` in turn (each box's mean
+ * across, then down; edges held), of the `weights` pixels only: each
+ * smoothed value over the smoothed share of them, so what is not weighed
+ * adds nothing and a transparent pixel's leftover color makes no edge.
+ * Without weights, all of them.
+ */
+export function* blurPlan(
   values: Float32Array,
   width: number,
   height: number,
-  sigma: number,
+  radii: number[],
   weights: Float32Array | Uint8Array | undefined,
   cut: Cut,
 ): Plan<Float32Array> {
   const out = make(Float32Array, values.length, cut);
   if (!weights) {
     out.set(values);
-    yield* boxPlan(out, width, height, sigma, cut);
+    yield* boxPlan(out, width, height, radii, cut);
     return out;
   }
   const share = make(Float32Array, values.length, cut);
@@ -503,27 +488,14 @@ function* blurPlan(
       to,
     })),
   );
-  yield* boxPlan(out, width, height, sigma, cut);
-  yield* boxPlan(share, width, height, sigma, cut);
+  yield* boxPlan(out, width, height, radii, cut);
+  yield* boxPlan(share, width, height, radii, cut);
   yield batch(
     'unweigh',
     unweighRows,
     rows.map(([from, to]) => ({ values, out, share, width, from, to })),
   );
   return out;
-}
-
-/** A copy whose every value is the mean of the box `radius` px round it, edges held; with `weights`, of those pixels only. A radius of 1 is a blur of σ ≈ 0.82. */
-export function boxed(
-  values: Float32Array,
-  width: number,
-  height: number,
-  radius: number,
-  weights?: ArrayLike<number>,
-): Float32Array {
-  return weighed(values, weights, (data) =>
-    boxMean(data, width, height, radius, 1),
-  );
 }
 
 /**
@@ -656,7 +628,7 @@ function* levelBlurPlan(
     level.values,
     level.width,
     level.height,
-    Math.sqrt(sigma * sigma - done) / scale,
+    boxRadii(Math.sqrt(sigma * sigma - done) / scale),
     level.all ? undefined : level.share,
     cut,
   );

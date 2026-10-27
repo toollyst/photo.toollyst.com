@@ -3,6 +3,7 @@
 // the measures imports this; a worker does.
 
 import { blockKindRows, blockMeanRows, neighbourRows } from './detail';
+import { edgeRows, peakRows, voteRows } from './lines';
 import {
   acrossRows,
   apartRows,
@@ -39,4 +40,7 @@ export const TASKS: Record<string, (job: never) => unknown> = {
   neighbours: neighbourRows,
   growRows,
   growColumns,
+  edges: edgeRows,
+  votes: voteRows,
+  peaks: peakRows,
 };

@@ -7,15 +7,23 @@
 // what it takes is in scales.ts.
 
 import type { Pixels } from '@photo/engine';
-import type { Runner } from './runner';
 import {
-  boxed,
+  batch,
+  type Cut,
+  make,
+  type Plan,
+  type Runner,
+  rangesOf,
+  runPlan,
+  runPlanOn,
+} from './runner';
+import {
+  blurPlan,
   type Mask,
   type MeasureProblem,
   median,
   type PartReading,
   partReading,
-  partReadingOn,
   type Reading,
   sizeProblem,
 } from './scales';
@@ -82,19 +90,33 @@ export type LineBreak = {
 type Edges = { strength: Float32Array; angle: Float32Array };
 
 /**
- * Each pixel's edge strength (0 under `EDGE`) and its gradient's direction
- * (0–360°, toward the lighter side), by Sobel on the 3 × 3 mean of the
- * lightness: the two edges of a thin line face apart, so each is followed
- * as its own. None where the picture is under half opaque.
+ * Rows `from`–`to` of each pixel's edge strength (0 under `EDGE`) and its
+ * gradient's direction (0–360°, toward the lighter side), by Sobel on
+ * `v`, the 3 × 3 mean of the lightness: the two edges of a thin line face
+ * apart, so each is followed as its own. None where the picture is under
+ * half opaque.
  */
-function edgesOf(reading: Reading): Edges {
-  const { width, height } = reading.picture;
-  const seen = reading.seen();
-  const v = boxed(reading.light(), width, height, 1, reading.onlySeen());
-  const strength = new Float32Array(width * height);
-  const angle = new Float32Array(width * height);
+export function edgeRows({
+  v,
+  seen,
+  width,
+  height,
+  strength,
+  angle,
+  from,
+  to,
+}: {
+  v: Float32Array;
+  seen: Mask;
+  width: number;
+  height: number;
+  strength: Float32Array;
+  angle: Float32Array;
+  from: number;
+  to: number;
+}) {
   const least = (EDGE * 8) ** 2;
-  for (let y = 1; y < height - 1; y++) {
+  for (let y = Math.max(1, from); y < Math.min(height - 1, to); y++) {
     for (let x = 1; x < width - 1; x++) {
       const p = y * width + x;
       if (!seen[p]) continue;
@@ -111,6 +133,38 @@ function edgesOf(reading: Reading): Edges {
       angle[p] = ((Math.atan2(gy, gx) * 180) / Math.PI + 360) % 360;
     }
   }
+}
+
+/** Each pixel's edge (`edgeRows`), on the 3 × 3 mean of the seen pixels' lightness. */
+function* edgesPlan(reading: Reading): Plan<Edges> {
+  const { width, height } = reading.picture;
+  const { cut } = reading;
+  const { light, seen } = yield* reading.plans.pixels();
+  const half = yield* reading.plans.half();
+  const v = yield* blurPlan(
+    light,
+    width,
+    height,
+    [1],
+    half.all ? undefined : seen,
+    cut,
+  );
+  const strength = make(Float32Array, width * height, cut);
+  const angle = make(Float32Array, width * height, cut);
+  yield batch(
+    'edges',
+    edgeRows,
+    rangesOf(height, cut.bands).map(([from, to]) => ({
+      v,
+      seen,
+      width,
+      height,
+      strength,
+      angle,
+      from,
+      to,
+    })),
+  );
   return { strength, angle };
 }
 
@@ -120,17 +174,41 @@ const turnBetween = (a: number, b: number, round = 180) => {
   return Math.min(d, round - d);
 };
 
-/** The strongest lines (the direction their edges face, 0–360°, and their distance from the corner along it) the ring's edges vote for. */
-function linesIn(
-  edges: Edges,
-  ring: Mask,
-  width: number,
-  height: number,
-  least: number,
-): { theta: number; rho: number }[] {
-  const diagonal = Math.ceil(Math.hypot(width, height));
+/** A Hough line: the direction its edges face (0–360°), its distance from the corner along it, and its votes. */
+type Voted = { theta: number; rho: number; votes: number };
+
+/**
+ * The votes of the ring's edges for the lines of directions `from`–`to`
+ * (whole degrees; each edge for its own direction and two either side),
+ * each line's counted with those a pixel either side of it into `near`
+ * (`span` distances each, from −`diagonal`): an edge's place is known to
+ * about a pixel, and rounding splits a line's votes between two
+ * distances. Whole numbers, so the same however the directions are
+ * shared out.
+ */
+export function voteRows({
+  strength,
+  angle,
+  ring,
+  width,
+  height,
+  diagonal,
+  near,
+  from,
+  to,
+}: {
+  strength: Float32Array;
+  angle: Float32Array;
+  ring: Mask;
+  width: number;
+  height: number;
+  diagonal: number;
+  near: Float32Array;
+  from: number;
+  to: number;
+}) {
   const span = diagonal * 2 + 1;
-  const votes = new Float32Array(360 * span);
+  const votes = new Float32Array((to - from) * span);
   const cos = Float64Array.from({ length: 360 }, (_, t) =>
     Math.cos((t * Math.PI) / 180),
   );
@@ -138,29 +216,44 @@ function linesIn(
     Math.sin((t * Math.PI) / 180),
   );
   for (let p = 0; p < width * height; p++) {
-    if (!ring[p] || !edges.strength[p]) continue;
+    if (!ring[p] || !strength[p]) continue;
     const x = p % width;
     const y = (p - x) / width;
-    const own = Math.round(edges.angle[p]);
+    const own = Math.round(angle[p]);
     for (let t = own - 2; t <= own + 2; t++) {
       const theta = (t + 360) % 360;
+      if (theta < from || theta >= to) continue;
       const rho = Math.round(x * cos[theta] + y * sin[theta]) + diagonal;
-      votes[theta * span + rho] += 1;
+      votes[(theta - from) * span + rho] += 1;
     }
   }
-  // An edge's place is known to about a pixel, and rounding splits a
-  // line's votes between two distances: each counts those a pixel either
-  // side of it.
-  const near = new Float32Array(votes.length);
-  for (let theta = 0; theta < 360; theta++) {
+  for (let theta = from; theta < to; theta++) {
+    const here = (theta - from) * span;
     const row = theta * span;
     for (let rho = 1; rho < span - 1; rho++) {
       near[row + rho] =
-        votes[row + rho - 1] + votes[row + rho] + votes[row + rho + 1];
+        votes[here + rho - 1] + votes[here + rho] + votes[here + rho + 1];
     }
   }
-  const found: { theta: number; rho: number; votes: number }[] = [];
-  for (let theta = 0; theta < 360; theta++) {
+}
+
+/** The lines of directions `from`–`to` with `least` votes or more (`near`) that none within 3° and 5 px has more of: ties go to the first, so a flat top is one peak. */
+export function peakRows({
+  near,
+  diagonal,
+  least,
+  from,
+  to,
+}: {
+  near: Float32Array;
+  diagonal: number;
+  least: number;
+  from: number;
+  to: number;
+}): Voted[] {
+  const span = diagonal * 2 + 1;
+  const found: Voted[] = [];
+  for (let theta = from; theta < to; theta++) {
     for (let rho = 0; rho < span; rho++) {
       const v = near[theta * span + rho];
       if (v < least) continue;
@@ -172,7 +265,6 @@ function linesIn(
           const r = rho + dr;
           if (r < 0 || r >= span) continue;
           const other = near[t * span + r];
-          // Ties go to the first, so a flat top is one peak.
           if (other > v || (other === v && (dt < 0 || (!dt && dr < 0)))) {
             peak = false;
             break;
@@ -182,7 +274,45 @@ function linesIn(
       if (peak) found.push({ theta, rho: rho - diagonal, votes: v });
     }
   }
-  return found.sort((a, b) => b.votes - a.votes).slice(0, 32);
+  return found;
+}
+
+/** The strongest lines (the direction their edges face, 0–360°, and their distance from the corner along it) the ring's edges vote for. */
+function* houghPlan(
+  edges: Edges,
+  ring: Mask,
+  width: number,
+  height: number,
+  least: number,
+  cut: Cut,
+): Plan<Voted[]> {
+  const diagonal = Math.ceil(Math.hypot(width, height));
+  const near = make(Float32Array, 360 * (diagonal * 2 + 1), cut);
+  const turns = rangesOf(360, cut.bands);
+  yield batch(
+    'votes',
+    voteRows,
+    turns.map(([from, to]) => ({
+      ...edges,
+      ring,
+      width,
+      height,
+      diagonal,
+      near,
+      from,
+      to,
+    })),
+  );
+  const found = (yield batch(
+    'peaks',
+    peakRows,
+    turns.map(([from, to]) => ({ near, diagonal, least, from, to })),
+  )) as Voted[][];
+  // The directions' in order: the sort keeps the order of equal votes.
+  return found
+    .flat()
+    .sort((a, b) => b.votes - a.votes)
+    .slice(0, 32);
 }
 
 /** Points along the Hough line: (t, how far across it, in pixels). */
@@ -307,20 +437,24 @@ export async function lineBreaksOn(
 ): Promise<LineBreak[] | MeasureProblem> {
   const problem = sizeProblem(picture, { part });
   if (problem) return problem;
-  const around = await partReadingOn(picture, part, runner, ['half', 'ring']);
-  return around ? linesOfPart(around) : [];
+  const around = partReading(picture, part, runner);
+  return around ? runPlanOn(linesPlan(around), runner) : [];
 }
 
 /** `lineBreaks` of a part's reading, which the other measures of the part share. */
-export function linesOfPart({
+export const linesOfPart = (around: PartReading): LineBreak[] =>
+  runPlan(linesPlan(around));
+
+/** `linesOfPart` as a plan: the edges and the lines they vote for are batches, following the lines is not. */
+export function* linesPlan({
   reading,
   part,
   reach,
-  ring,
-}: PartReading): LineBreak[] {
+  ringPlan,
+}: PartReading): Plan<LineBreak[]> {
   const { width, height } = reading.picture;
   const { box, whole } = reading;
-  const edges = edgesOf(reading);
+  const edges = yield* edgesPlan(reading);
   const enough = reach * SIDE;
   const breaks: LineBreak[] = [];
   /**
@@ -615,15 +749,15 @@ export function linesOfPart({
       }
     }
   };
-  for (const { theta, rho } of linesIn(
+  const found = yield* houghPlan(
     edges,
-    ring(),
+    yield* ringPlan(),
     width,
     height,
     enough * 2,
-  )) {
-    study(theta, rho, true);
-  }
+    reading.cut,
+  );
+  for (const { theta, rho } of found) study(theta, rho, true);
   // One break each. A line is found from many Hough lines (its two edges,
   // a thin line's facing apart; its halves, when shifted; the directions
   // a degree or two off): each break is where its fits are, so they meet.
