@@ -487,8 +487,9 @@ export async function exactManyMedians(
 /**
  * The grays a merge lines shots up on, worked out on the GPU, against the
  * same sum in JavaScript on the same sized floats (`stack gray n`: pixels
- * apart by a bit; 0): this photo and the same past 0–1, at the size the
- * merge aligns on and at its own.
+ * apart by a bit, a NaN the same as a NaN; 0): this photo, the same past
+ * 0–1, and the photo with odd floats strewn in (subnormals, ±0, ±∞, NaN),
+ * at the size the merge aligns on and at its own.
  */
 export async function exactAlignGrays(
   width: number,
@@ -499,6 +500,21 @@ export async function exactAlignGrays(
   const { bitmaps, close } = shotsOf(width, height);
   const photo = pictureOfBytes(device, bitmaps.photo);
   const bright = brightOf(device, await floatsWith(device, photo));
+  const odd = await floatsOf(device, photo);
+  const strewn = [
+    1e-45,
+    -1e-45,
+    1.1754942e-38,
+    3e-39,
+    -0,
+    NaN,
+    Infinity,
+    -Infinity,
+  ];
+  for (let i = 0; i < odd.length; i += 37) {
+    if (i % 4 !== 3) odd[i] = strewn[(i / 37) % strewn.length];
+  }
+  const oddPicture = pictureOfFloats(device, width, height, odd);
   const small = Math.min(1, ALIGN_SIDE / Math.max(width, height));
   const sizes = [
     [
@@ -509,7 +525,7 @@ export async function exactAlignGrays(
   ];
   try {
     let n = 0;
-    for (const picture of [photo, bright.picture]) {
+    for (const picture of [photo, bright.picture, oddPicture]) {
       for (const [w, h] of sizes) {
         const gray = await grayAt(device, picture, w, h);
         const sized = sizedPicture(device, picture, w, h);
@@ -525,13 +541,17 @@ export async function exactAlignGrays(
         const got = new Uint32Array(gray.buffer);
         const bits = new Uint32Array(want.buffer);
         let apart = 0;
-        for (let p = 0; p < w * h; p++) if (got[p] !== bits[p]) apart++;
+        for (let p = 0; p < w * h; p++) {
+          const nan = Number.isNaN(gray[p]) && Number.isNaN(want[p]);
+          if (got[p] !== bits[p] && !nan) apart++;
+        }
         out[`stack gray ${n++}`] = apart;
       }
     }
   } finally {
     closePicture(device, photo);
     closePicture(device, bright.picture);
+    closePicture(device, oddPicture);
     close();
   }
   return out;

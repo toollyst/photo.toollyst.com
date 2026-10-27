@@ -8,7 +8,8 @@
  * do, and `f32_of_d` rounds to a float as a `Float32Array` stores it.
  * Integers throughout, because a compiler may fuse or reorder float
  * arithmetic (`blur.ts` keeps its sums so too). Subnormal doubles count
- * as 0; infinities and NaN are not kept.
+ * as 0 (a float's are normal doubles: kept); infinities and NaN go as
+ * they do in JavaScript.
  *
  * `WGSL_F64` is the code; `f64Parts` gives a double as four whole f32s
  * a pass can take in its values (`d_of_parts` puts them back).
@@ -82,6 +83,12 @@ fn d_round(neg: bool, e0: i32, m: vec2u) -> vec2u {
 }
 
 const D_ZERO = vec2u(0u);
+const D_NAN = vec2u(0x7ff80000u, 0u);
+
+// An infinity or NaN; NaN; a NaN quieted, as the CPU passes one on.
+fn d_special(a: vec2u) -> bool { return (a.x & 0x7ff00000u) == 0x7ff00000u; }
+fn d_nan(a: vec2u) -> bool { return d_special(a) && ((a.x & 0xfffffu) != 0u || a.y != 0u); }
+fn d_quiet(a: vec2u) -> vec2u { return vec2u(a.x | 0x80000u, a.y); }
 
 fn d_neg(a: vec2u) -> vec2u { return vec2u(a.x ^ 0x80000000u, a.y); }
 fn d_is_zero(a: vec2u) -> bool { return (a.x & 0x7ff00000u) == 0u; }
@@ -90,8 +97,15 @@ fn d_of_f32(f: f32) -> vec2u {
   let bits = bitcast<u32>(f);
   let sign = bits & 0x80000000u;
   let biased = (bits >> 23u) & 0xffu;
-  if (biased == 0u) { return vec2u(sign, 0u); }
   let m = bits & 0x7fffffu;
+  if (biased == 0u) {
+    if (m == 0u) { return vec2u(sign, 0u); }
+    // Subnormal: a normal double, its first 1 (bit p) the leading bit.
+    let p = 31u - countLeadingZeros(m);
+    let rest = u64_shl(vec2u(0u, m ^ (1u << p)), 52u - p);
+    return vec2u(sign | ((p + 874u) << 20u) | rest.x, rest.y);
+  }
+  if (biased == 255u) { return vec2u(sign | 0x7ff00000u | (m >> 3u), m << 29u); }
   return vec2u(sign | ((biased + 896u) << 20u) | (m >> 3u), m << 29u);
 }
 
@@ -122,6 +136,12 @@ fn d_of_parts(p: vec4f) -> vec2u {
 }
 
 fn d_add(a: vec2u, b: vec2u) -> vec2u {
+  if (d_special(a) || d_special(b)) {
+    if (d_nan(a)) { return d_quiet(a); }
+    if (d_nan(b)) { return d_quiet(b); }
+    if (d_special(a) && d_special(b) && a.x != b.x) { return D_NAN; }
+    return select(b, a, d_special(a));
+  }
   if (d_is_zero(a)) {
     if (d_is_zero(b)) { return vec2u(a.x & b.x & 0x80000000u, 0u); }
     return b;
@@ -154,6 +174,12 @@ fn d_sub(a: vec2u, b: vec2u) -> vec2u { return d_add(a, d_neg(b)); }
 
 fn d_mul(a: vec2u, b: vec2u) -> vec2u {
   let neg = ((a.x ^ b.x) >> 31u) == 1u;
+  if (d_special(a) || d_special(b)) {
+    if (d_nan(a)) { return d_quiet(a); }
+    if (d_nan(b)) { return d_quiet(b); }
+    if (d_is_zero(a) || d_is_zero(b)) { return D_NAN; }
+    return vec2u(select(0u, 0x80000000u, neg) | 0x7ff00000u, 0u);
+  }
   if (d_is_zero(a) || d_is_zero(b)) { return vec2u(select(0u, 0x80000000u, neg), 0u); }
   let x = d_parts(a);
   let y = d_parts(b);
@@ -188,7 +214,11 @@ fn d_mul(a: vec2u, b: vec2u) -> vec2u {
 fn d_div(a: vec2u, b: vec2u) -> vec2u {
   let neg = ((a.x ^ b.x) >> 31u) == 1u;
   let sign = select(0u, 0x80000000u, neg);
-  if (d_is_zero(b)) { return vec2u(sign | 0x7ff00000u, 0u); }
+  if (d_nan(a)) { return d_quiet(a); }
+  if (d_nan(b)) { return d_quiet(b); }
+  if (d_special(a)) { return select(vec2u(sign | 0x7ff00000u, 0u), D_NAN, d_special(b)); }
+  if (d_special(b)) { return vec2u(sign, 0u); }
+  if (d_is_zero(b)) { return select(vec2u(sign | 0x7ff00000u, 0u), D_NAN, d_is_zero(a)); }
   if (d_is_zero(a)) { return vec2u(sign, 0u); }
   let x = d_parts(a);
   let y = d_parts(b);
@@ -214,6 +244,7 @@ fn d_div(a: vec2u, b: vec2u) -> vec2u {
 }
 
 fn d_less(a: vec2u, b: vec2u) -> bool {
+  if (d_nan(a) || d_nan(b)) { return false; }
   if (d_is_zero(a) && d_is_zero(b)) { return false; }
   let ka = select(vec2u(a.x | 0x80000000u, a.y), ~a, (a.x >> 31u) == 1u);
   let kb = select(vec2u(b.x | 0x80000000u, b.y), ~b, (b.x >> 31u) == 1u);
@@ -222,6 +253,11 @@ fn d_less(a: vec2u, b: vec2u) -> bool {
 
 // The f32 nearest the double, ties to even, as a Float32Array stores it.
 fn f32_of_d(d: vec2u) -> f32 {
+  if (d_special(d)) {
+    // A NaN keeps the top of what it carries, quieted.
+    let carried = select(0u, 0x400000u | ((d.x & 0xfffffu) << 3u) | (d.y >> 29u), d_nan(d));
+    return bitcast<f32>((d.x & 0x80000000u) | 0x7f800000u | carried);
+  }
   let x = d_parts(d);
   let sign = select(0u, 0x80000000u, x.neg);
   if (u64_zero(x.m)) { return bitcast<f32>(sign); }
