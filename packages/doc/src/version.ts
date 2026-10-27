@@ -37,6 +37,7 @@ import { graphicLook } from './graphic-style';
 import type { LiveBlend } from './live-blend';
 import type { ObjectsOnPath } from './objects-on-path';
 import { cleanParents } from './read';
+import { sceneOf } from './scene';
 
 /*
  * A document kept outside the editor (a work, a project file) carries the
@@ -526,6 +527,7 @@ export function readDocument(kept: unknown): PhotoDocument {
       layout: layoutOf(document.layout),
       comps: compsOf(document.comps),
       variables: variablesOf(document.variables),
+      scene: sceneOf(document.scene),
     }),
   };
 }

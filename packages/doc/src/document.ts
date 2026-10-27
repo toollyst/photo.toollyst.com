@@ -16,6 +16,7 @@ import type { CustomShape } from './custom-shapes';
 import type { ScreenScale } from './export-settings';
 import type { LiveBlend } from './live-blend';
 import type { ObjectsOnPath } from './objects-on-path';
+import type { Scene } from './scene';
 
 /** One engine layer on a photo (`layer:<kind>`) and its values. */
 export type Step = ToolRequest & {
@@ -109,6 +110,12 @@ export type PhotoDocument = {
   comps?: LayerComp[];
   /** Variables on layers and the data sets that fill them (Photoshop's). */
   variables?: DocumentVariables;
+  /**
+   * The scene the photo shows, as read before editing (`scene.ts`): the
+   * camera and the scene's layers, each value with how sure it is and
+   * where it came from. Never drawn.
+   */
+  scene?: Scene;
 };
 
 /**

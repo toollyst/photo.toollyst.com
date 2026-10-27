@@ -896,6 +896,25 @@ export {
 } from './retouch';
 export { SAME_BY, type SameBy, sameAs } from './same';
 export {
+  type CameraTraces,
+  fixScene,
+  type Known,
+  readScene,
+  removeFromScene,
+  type Scene,
+  type SceneCamera,
+  type SceneEffect,
+  type SceneFix,
+  type SceneLayer,
+  type SceneLayerFix,
+  type SceneLayerKind,
+  type SceneLight,
+  type ScenePoint,
+  type SceneSource,
+  sceneAssets,
+  sceneOf,
+} from './scene';
+export {
   LIBRARY_KINDS,
   type LibraryEntry,
   type LibraryFiles,

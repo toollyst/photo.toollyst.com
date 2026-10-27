@@ -36,6 +36,7 @@ import {
   rowKey,
   zoneSpans,
 } from './read';
+import type { Scene } from './scene';
 
 /**
  * A change to one photo's document, worked out but not applied. Whoever
@@ -62,6 +63,8 @@ export type Edit<Result = undefined> = {
   comps?: LayerComp[];
   /** The variables and data sets after it: left out, they stay. */
   variables?: DocumentVariables;
+  /** The scene as read and corrected after it: left out, it stays. */
+  scene?: Scene;
   /** Edits with the same key close together merge into one undo entry. */
   key?: string;
   /**
@@ -209,7 +212,8 @@ export function chained(
 
 /**
  * What a document keeps beside its layers (saved selections, swatches and
- * styles, guides and the layout, layer comps, variables and data sets):
+ * styles, guides and the layout, layer comps, variables and data sets,
+ * the scene as read):
  * never drawn, kept with
  * undo, proposals and files. A new kind is a name here, its field on
  * `PhotoDocument` and `Edit`, and its reading in `readDocument`.
@@ -220,6 +224,7 @@ export const KEPT = [
   'layout',
   'comps',
   'variables',
+  'scene',
 ] as const;
 export type KeptKey = (typeof KEPT)[number];
 export type Kept = Pick<PhotoDocument, KeptKey>;
@@ -247,6 +252,7 @@ export function allKept(document: Partial<Kept>): Required<Kept> {
     layout: document.layout ?? {},
     comps: document.comps ?? [],
     variables: document.variables ?? {},
+    scene: document.scene ?? {},
   };
 }
 

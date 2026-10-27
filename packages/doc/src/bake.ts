@@ -35,6 +35,7 @@ import {
   stepZone,
   zoneSpans,
 } from './read';
+import { sceneAssets } from './scene';
 import { stepLayers } from './step-layers';
 
 /*
@@ -119,12 +120,14 @@ export function libraryAssets(library: DocumentLibrary): string[] {
 
 /**
  * Every asset a document uses: its steps', the pixels its selection and
- * saved channels hold, the font files it holds, and those its named styles
- * and layer comps set.
+ * saved channels hold, the font files it holds, those its named styles
+ * and layer comps set, and its scene's mattes.
  */
 export function documentAssets(
   photo: Pick<PhotoDocument, 'steps'> &
-    Partial<Pick<PhotoDocument, 'area' | 'channels' | 'library' | 'comps'>>,
+    Partial<
+      Pick<PhotoDocument, 'area' | 'channels' | 'library' | 'comps' | 'scene'>
+    >,
 ): string[] {
   const { library, comps } = photo;
   return [
@@ -137,6 +140,7 @@ export function documentAssets(
       ...(comps ?? []).flatMap((comp) =>
         Object.values(comp.appearance).flatMap(lookAssets),
       ),
+      ...sceneAssets(photo.scene),
     ]),
   ];
 }
