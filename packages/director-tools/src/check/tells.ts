@@ -816,13 +816,16 @@ export function tellsOf(reading: Reading, kinds?: Uint16Array): Tells {
   return runPlan(tellsPlan(reading, kinds));
 }
 
-/** `tellsOf`, its passes run by `runner` (the reading cut as it is). */
-export function tellsOn(
-  reading: Reading,
+/** `findTells` with `runner`'s workers: the picture read in its pieces. */
+export async function tellsOn(
+  picture: Pixels,
+  options: { kinds?: Uint16Array },
   runner: Runner,
-  kinds?: Uint16Array,
-): Promise<Tells> {
-  return runPlanOn(tellsPlan(reading, kinds), runner);
+): Promise<Tells | MeasureProblem> {
+  const problem = sizeProblem(picture, { kinds: options.kinds });
+  if (problem) return problem;
+  const reading = readingOf(picture, undefined, runner);
+  return runPlanOn(tellsPlan(reading, options.kinds), runner);
 }
 
 /** `tellsOf` as a plan. */

@@ -10,7 +10,6 @@ import {
   isMeasureProblem,
   type MeasureProblem,
   median,
-  readingOf,
   sortedMiddle,
   sortFloats,
 } from '../src/check/scales';
@@ -1298,7 +1297,7 @@ describe('a picture of 24 MP, on a pool of workers', () => {
     try {
       const { runner } = pool;
       const runs: Record<string, () => Promise<unknown>> = {
-        tells: () => tellsOn(readingOf(big, undefined, runner), runner, kinds),
+        tells: () => tellsOn(big, { kinds }, runner),
         lines: () => lineBreaksOn(big, round, runner),
         noise: () => noiseMatchOn(big, round, runner),
         detail: () => detailMatchOn(big, { part: round }, runner),
@@ -1375,15 +1374,14 @@ describe('a picture of 24 MP, on a pool of workers', () => {
       try {
         const { runner } = pool;
         expect({
-          tells: await tellsOn(
-            readingOf(pic, undefined, runner),
-            runner,
-            kinds,
-          ),
+          tells: await tellsOn(pic, { kinds }, runner),
           lines: await lineBreaksOn(pic, round, runner),
           noise: await noiseMatchOn(pic, round, runner),
           detail: await detailMatchOn(pic, { part: round, before }, runner),
         }).toEqual(one);
+        const short = { kinds: kinds.subarray(1) };
+        expect(isMeasureProblem(tellsOf(pic, short))).toBe(true);
+        expect(await tellsOn(pic, short, runner)).toEqual(tellsOf(pic, short));
       } finally {
         await pool.close();
       }
