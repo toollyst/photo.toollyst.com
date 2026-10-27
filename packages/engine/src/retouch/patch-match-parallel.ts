@@ -51,12 +51,6 @@ const COARSEST = 16;
 const ROUNDS = { coarsest: 20, middle: 4, finest: 1 };
 /** How far random tries reach above the coarsest level, in its pixels. */
 const NEAR = 32;
-/**
- * The longest jump above the coarsest level: matches that came up from
- * below are already where they belong, so neighbours' matches are tried
- * near only (jumping as far as the random tries reach adds nothing).
- */
-const NEAR_JUMP = 8;
 /** Fixed point: this many to a unit (0–1). */
 export const FIXED = 65536;
 /** Values are held to ± this many units (white is 1). */
@@ -273,13 +267,11 @@ export function scheduleOf(
   const reach = coarsest ? Math.max(level.width, level.height) : NEAR;
   let tries = 0;
   for (let r = reach; r >= 1; r >>= 1) tries++;
-  // Jumps from about half the targets' box (above the coarsest, from
-  // `NEAR_JUMP`) down to 1.
+  // Jumps from about half the targets' box down to 1.
   const longest = Math.max(level.grown.width, level.grown.height);
-  const most = coarsest ? longest : NEAR_JUMP;
   const jumps: number[] = [];
   let jump = 1;
-  while (jump * 4 <= longest && jump * 2 <= most) jump *= 2;
+  while (jump * 4 <= longest) jump *= 2;
   for (; jump >= 1; jump >>= 1) jumps.push(jump);
   let step = 0;
   const key = () => hash3(seed >>> 0, index, step++);
@@ -1178,8 +1170,7 @@ export function runFill<G>(
     else driver.upsample(index);
     driver.start(index, start, !coarsest);
     if (!coarsest) driver.vote(index, true);
-    // Costs are for the rounds' searches and weighted votes.
-    if (rounds.length) driver.measure(index);
+    driver.measure(index);
     rounds.forEach((passes, round) => {
       for (const search of passes) driver.search(index, search);
       driver.spread(index);
