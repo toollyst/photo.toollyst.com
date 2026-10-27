@@ -160,6 +160,13 @@ export type FillLevel = {
   grown: PixelBox;
   /** Where random places are drawn from (only those patches may come from are kept); null for nowhere. */
   sources: PixelBox | null;
+  /**
+   * Whether patches come from here: some place in `sources` a patch away
+   * from the hole's box. Else the level is only filled smoothly, as the
+   * sequential fill does where it has nowhere to copy from, and the level
+   * above starts afresh (RT-192).
+   */
+  searched: boolean;
   /** Where the hole and what is not sampled are grown by a patch: all of it when some is not sampled. */
   region: PixelBox;
 };
@@ -216,12 +223,19 @@ export function planFill(
       w > 2 * R && h > 2 * R
         ? { x: R, y: R, width: w - 2 * R, height: h - 2 * R }
         : null;
+    const sources = inner && level.sampled && intersect(inner, level.sampled);
     levels.push({
       width: w,
       height: h,
       box: b,
       grown,
-      sources: inner && level.sampled && intersect(inner, level.sampled),
+      sources,
+      searched:
+        sources !== null &&
+        (sources.x + R < b.x ||
+          sources.y + R < b.y ||
+          sources.x + sources.width - 1 - R > b.x + b.width - 1 ||
+          sources.y + sources.height - 1 - R > b.y + b.height - 1),
       region: avoids ? { x: 0, y: 0, width: w, height: h } : grown,
     });
     if (
@@ -1163,13 +1177,20 @@ export function runFill<G>(
 ) {
   for (let i = 0; i + 1 < levels.length; i++) driver.halve(i);
   for (let index = levels.length - 1; index >= 0; index--) {
-    const coarsest = index === levels.length - 1;
     const { start, rounds } = scheduleOf(levels, index, seed);
+    // The coarser level's matches, twice as far, as the start; with none
+    // (the coarsest, or one with nowhere to copy from), the hole filled
+    // smoothly and random matches measured against that.
+    const below = levels[index + 1]?.searched ?? false;
     driver.marks(index);
-    if (coarsest) driver.smooth(index);
-    else driver.upsample(index);
-    driver.start(index, start, !coarsest);
-    if (!coarsest) driver.vote(index, true);
+    if (below) driver.upsample(index);
+    else driver.smooth(index);
+    if (!levels[index].searched) {
+      driver.done(index);
+      continue;
+    }
+    driver.start(index, start, below);
+    if (below) driver.vote(index, true);
     driver.measure(index);
     rounds.forEach((passes, round) => {
       for (const search of passes) driver.search(index, search);

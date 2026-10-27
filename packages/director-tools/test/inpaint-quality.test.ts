@@ -23,11 +23,12 @@ import { qualityOf } from '../src/check/quality';
  *
  * Each over five seeds. The parallel fill must not be worse: per picture
  * its energy at most the sequential one's, over all pictures less, and no
- * more findings. Measured (2026-10-25): energy 61.35 against 65.29 over
- * all (−6%), the closest pictures the smooth gradient (24.52 against
- * 24.69) and the noise (271.58 against 275.33); error 7.22 against 7.79;
- * findings the same (one halo in three of five noise fills at the top
- * edge, both ways). The table prints with the test.
+ * more findings. Measured (2026-10-27, with the large holes): energy 59.77
+ * against 63.21 over all (−5%), the closest pictures the thin lines (2.93
+ * against 2.96) and the smooth gradient (24.52 against 24.69); error 7.83
+ * against 8.27; findings the same (one halo in three of five noise fills
+ * at the top edge and in each large noise fill, both ways). The table
+ * prints with the test.
  */
 
 type Bytes = { width: number; height: number; data: Uint8ClampedArray };
@@ -255,6 +256,42 @@ function cases(): Case[] {
     'noise at the top edge',
     noise,
     ellipseHole(128, 96, [0.5, -0.1, 0.2, 0.3]),
+  );
+
+  // Large holes (their box past 64 px, where a fill's jumps reach farther
+  // than in the pictures above): thin lines and a horizon across, bricks,
+  // noise.
+  const lines = painted(160, 120, (x, y) => {
+    const n = (random() - 0.5) * 10;
+    if (y % 10 === 0) return [40 + n, 40 + n, 50 + n];
+    return y < 64 ? [150 + n, 185 + n, 225 + n] : [95 + n, 120 + n, 70 + n];
+  });
+  punched(
+    'large: thin lines, horizon',
+    lines,
+    boxHole(160, 120, [0.25, 0.2, 0.5, 0.6]),
+  );
+  const largeBricks = painted(160, 120, (x, y) => {
+    const row = Math.floor(y / 8);
+    const mortar = y % 8 === 0 || (x + (row % 2) * 8) % 16 === 0;
+    const n = (random() - 0.5) * 20;
+    return mortar
+      ? [200 + n, 195 + n, 185 + n]
+      : [150 + n, 60 + n / 2, 45 + n / 2];
+  });
+  punched(
+    'large: bricks, ellipse',
+    largeBricks,
+    ellipseHole(160, 120, [0.25, 0.2, 0.5, 0.6]),
+  );
+  const largeNoise = painted(160, 120, () => {
+    const v = 90 + random() * 80;
+    return [v, v * 0.9 + random() * 20, v * 0.7 + random() * 30];
+  });
+  punched(
+    'large: noise, blob',
+    largeNoise,
+    blobHole(160, 120, [0.2, 0.15, 0.6, 0.7]),
   );
   return out;
 }

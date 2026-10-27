@@ -57,6 +57,38 @@ describe('the parallel fill', () => {
     }
   });
 
+  it('fills a large hole across a horizon with what is beside it at each height', () => {
+    // The coarsest level has nowhere to copy from: it is filled smoothly,
+    // and the level above starts from that, not from random matches voted
+    // in (which turned the ground under the horizon into sky, RT-192).
+    const [w, h] = [160, 120];
+    const sky = [0.6, 0.75, 0.9];
+    const ground = [0.4, 0.5, 0.3];
+    const image = floats(w, h, (_, y) => (y < 64 ? sky : ground));
+    const box = { x: 40, y: 24, width: 80, height: 72 };
+    const levels = planFill(
+      w,
+      h,
+      box,
+      { x: 0, y: 0, width: w, height: h },
+      false,
+    );
+    expect(levels.map((l) => l.searched)).toEqual([true, true, true, false]);
+    const filled = inpaintParallel(image, w, h, boxHole(w, h, box), {
+      seed: 1,
+    });
+    let error = 0;
+    for (let y = box.y; y < box.y + box.height; y++) {
+      for (let x = box.x; x < box.x + box.width; x++) {
+        const want = y < 64 ? sky : ground;
+        for (let c = 0; c < 3; c++) {
+          error += Math.abs(filled[(y * w + x) * 4 + c] - want[c]);
+        }
+      }
+    }
+    expect(error / (box.width * box.height * 3)).toBeLessThan(0.01);
+  });
+
   it('fills flat color with that color, exactly', () => {
     const image = floats(64, 64, (x, y) =>
       x > 20 && x < 30 && y > 20 && y < 30 ? [0, 0, 0] : [0.25, 0.5, 0.75],
