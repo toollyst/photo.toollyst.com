@@ -196,6 +196,16 @@ function stepsOf(reading: Reading, columns: number, rows: number) {
 /** A grid's lead (how much more the steps on it are than off it), its standard error, and the mean step there. */
 type Lead = { lead: number; error: number; steps: number };
 
+/** Room for the steps of `most` cells by phase, each way: what `phaseSteps` fills (windows of one size reuse it). */
+function waysFor(most: number) {
+  return [0, 1].map(() => ({
+    lists: Array.from({ length: GRID }, () => new Float32Array(most)),
+    counts: new Uint32Array(GRID),
+    sum: 0,
+    many: 0,
+  }));
+}
+
 /**
  * The segments of cells `x0`–`x1` across and `y0`–`y1` down, by phase,
  * one pass: each way, each segment's step less the mean of the two beside
@@ -211,15 +221,15 @@ function phaseSteps(
   width: number,
   height: number,
   [x0, y0, x1, y1]: [number, number, number, number],
+  into = waysFor((y1 - y0) * (x1 - x0)),
 ) {
   const { across, down, cells } = segments;
-  const most = (y1 - y0) * (x1 - x0);
-  const ways = [0, 1].map(() => ({
-    lists: Array.from({ length: GRID }, () => new Float32Array(most)),
-    counts: new Uint32Array(GRID),
-    sum: 0,
-    many: 0,
-  }));
+  const ways = into;
+  for (const way of ways) {
+    way.counts.fill(0);
+    way.sum = 0;
+    way.many = 0;
+  }
   const add = (
     way: (typeof ways)[number],
     phase: number,
@@ -348,6 +358,7 @@ function lostGrid(
   const rows = Math.max(1, Math.ceil((segments.bands - WINDOW) / STRIDE) + 1);
   const leads: (Lead | null)[] = [];
   const spans: [number, number, number, number][] = [];
+  const room = waysFor(WINDOW * WINDOW);
   for (let wy = 0; wy < rows; wy++) {
     for (let wx = 0; wx < columns; wx++) {
       // The last flush with the picture's edge, so each is whole.
@@ -360,7 +371,7 @@ function lostGrid(
         Math.min(segments.bands, y0 + WINDOW),
       ];
       spans.push(span);
-      const [a, d] = phaseSteps(segments, width, height, span);
+      const [a, d] = phaseSteps(segments, width, height, span, room);
       const la = leadOf(a, px);
       const ld = leadOf(d, py);
       const lead = la && ld ? both(la, ld) : null;
