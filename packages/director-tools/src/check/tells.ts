@@ -217,7 +217,9 @@ function waysFor(most: number) {
  * out, even where the texture repeats near the grid's 8 px and the phases
  * would sample it unevenly; the grid's own step is left. And the mean of
  * all the steps: how much texture there is.
- * Each phase's list comes sorted.
+ * Each phase's list comes sorted when `sorted`: the picture's grid reads
+ * the middles of every phase from them; a window reads one phase each way
+ * and finds it by selection (`middleOf`).
  */
 function phaseSteps(
   segments: Segments,
@@ -225,6 +227,7 @@ function phaseSteps(
   height: number,
   [x0, y0, x1, y1]: [number, number, number, number],
   into = waysFor((y1 - y0) * (x1 - x0)),
+  sorted = true,
 ) {
   const { across, down, cells } = segments;
   const ways = into;
@@ -265,6 +268,7 @@ function phaseSteps(
   }
   // Sorted, so the phases' middles are found among them (`sortedMiddle`)
   // without copying each phase's others together.
+  if (!sorted) return ways;
   for (const way of ways) {
     way.lists.forEach((list, i) => {
       sortFloats(list.subarray(0, way.counts[i]));
@@ -274,28 +278,56 @@ function phaseSteps(
 }
 
 /**
+ * The median of the phases `takes` of a way's lists and 1.4826 times the
+ * median distance from it: what `sortedMiddle` gives on them, found by
+ * selection among their copies in `scratch`.
+ */
+function middleOf(
+  way: ReturnType<typeof phaseSteps>[number],
+  takes: (phase: number) => boolean,
+  scratch: Float32Array,
+): [number, number] {
+  let n = 0;
+  for (let i = 0; i < GRID; i++) {
+    if (!takes(i)) continue;
+    scratch.set(way.lists[i].subarray(0, way.counts[i]), n);
+    n += way.counts[i];
+  }
+  const values = scratch.subarray(0, n);
+  const middle = median(values);
+  for (let i = 0; i < n; i++) values[i] = Math.abs(values[i] - middle);
+  return [middle, 1.4826 * median(values)];
+}
+
+/**
  * How much the segments on `phase` lead the others (their medians, robust
  * to a few far off: a straight edge of the picture lying on the grid, a
  * horizon, a wall), its
  * standard error (a median's: 1.25 times a mean's) and the mean step;
  * null with under 8 on it. The phases either side are not among the
- * others: the steps beside theirs hold the grid's.
+ * others: the steps beside theirs hold the grid's. From sorted lists,
+ * or with `scratch` (room for all of a way's) by selection.
  */
 function leadOf(
   way: ReturnType<typeof phaseSteps>[number],
   phase: number,
+  scratch?: Float32Array,
 ): Lead | null {
+  const isOff = (i: number) => (i - phase + GRID + 1) % GRID > 2;
   const on = way.counts[phase];
   let off = 0;
-  for (let i = 0; i < GRID; i++) {
-    if ((i - phase + GRID + 1) % GRID > 2) off += way.counts[i];
-  }
+  for (let i = 0; i < GRID; i++) if (isOff(i)) off += way.counts[i];
   if (on < GRID || off < GRID) return null;
-  const lists = way.lists.map((list, i) => list.subarray(0, way.counts[i]));
-  const [onMiddle, onSpread] = sortedMiddle([lists[phase]]);
-  const [offMiddle, offSpread] = sortedMiddle(
-    lists.filter((_, i) => (i - phase + GRID + 1) % GRID > 2),
-  );
+  const isOn = (i: number) => i === phase;
+  const [[onMiddle, onSpread], [offMiddle, offSpread]] = scratch
+    ? [middleOf(way, isOn, scratch), middleOf(way, isOff, scratch)]
+    : [isOn, isOff].map((takes) => {
+        const lists: Float32Array[] = [];
+        for (let i = 0; i < GRID; i++) {
+          if (takes(i)) lists.push(way.lists[i].subarray(0, way.counts[i]));
+        }
+        return sortedMiddle(lists);
+      });
   return {
     lead: onMiddle - offMiddle,
     error: 1.25 * Math.sqrt(onSpread ** 2 / on + offSpread ** 2 / off),
@@ -403,6 +435,7 @@ function lostGrid(
   const leads: (Lead | null)[] = [];
   const spans: [number, number, number, number][] = [];
   const room = waysFor(WINDOW * WINDOW);
+  const scratch = new Float32Array(GRID * WINDOW * WINDOW);
   for (let wy = 0; wy < rows; wy++) {
     for (let wx = 0; wx < columns; wx++) {
       // The last flush with the picture's edge, so each is whole.
@@ -415,9 +448,9 @@ function lostGrid(
         Math.min(segments.bands, y0 + WINDOW),
       ];
       spans.push(span);
-      const [a, d] = phaseSteps(segments, width, height, span, room);
-      const la = leadOf(a, px);
-      const ld = leadOf(d, py);
+      const [a, d] = phaseSteps(segments, width, height, span, room, false);
+      const la = leadOf(a, px, scratch);
+      const ld = leadOf(d, py, scratch);
       const lead = la && ld ? both(la, ld) : null;
       leads.push(lead && lead.steps >= STEP_FLOOR ? lead : null);
     }
