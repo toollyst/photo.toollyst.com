@@ -132,35 +132,20 @@ fn bucket_floor(bucket: u32) -> u32 {
 }
 `;
 
-/** Reading a level's picture in fixed point, and a patch distance (`distance`). */
+/** Reading a level's picture in fixed point (`fixed_at`, and `fixed_float` as floats). */
 const WGSL_BASE = /* wgsl */ `
 // Below full size a level's picture holds fixed point exactly (\`storeFixed\`,
 // within ±63): read as it is, not rounded again. Set by the pipeline for
 // the level (\`EXACT_LEVELS\`).
 override exact_fixed = false;
-fn fixed_at(p: vec2i) -> vec4i {
+// A pixel in fixed point, held as floats: whole numbers under 2^23, exact.
+fn fixed_float(p: vec2i) -> vec4f {
   let v = textureLoad(base, p, 0);
-  if (exact_fixed) { return vec4i(v * 65536.0); }
-  return fixed_of(v);
+  if (exact_fixed) { return v * 65536.0; }
+  return floor(clamp(v, vec4f(-63.0), vec4f(63.0)) * 65536.0 + 0.5);
 }
-fn distance(t: vec2i, s: vec2i, bound: u32) -> u32 {
-  let size = vec2i(textureDimensions(base));
-  var sum = 0u;
-  for (var dy = -R; dy <= R; dy++) {
-    let y = t.y + dy;
-    if (y < 0 || y >= size.y) { continue; }
-    for (var dx = -R; dx <= R; dx++) {
-      let x = t.x + dx;
-      if (x < 0 || x >= size.x) { continue; }
-      let a = fixed_at(vec2i(x, y));
-      let b = fixed_at(vec2i(s.x + dx, s.y + dy));
-      let d = min(vec4u(abs(a - b)) >> vec4u(6u), vec4u(4095u));
-      let dd = d * d;
-      sum += dd.x + dd.y + dd.z + dd.w;
-      if (sum > bound) { return sum; }
-    }
-  }
-  return sum;
+fn fixed_at(p: vec2i) -> vec4i {
+  return vec4i(fixed_float(p));
 }
 `;
 
@@ -180,19 +165,32 @@ fn copies_from(level: u32, local: vec2u) -> bool {
 /**
  * The pixels round a workgroup's targets in fixed point, read once into
  * its memory (`load_tile`, before any thread returns), and a patch
- * distance from a target among them (`distance_here`): what `distance`
- * gives, the target's pixels from the tile.
+ * distance from a target among them (`distance_here`): the sum of squares
+ * of the values' differences in 1/1024ths of a unit, each at most 4095,
+ * as the reference's \`distance\`.
+ *
+ * Worked out in floats, to the bit: the tile holds the fixed-point values
+ * over 64 and the source's are scaled so too (powers of two, exact), so a
+ * difference is a whole number of 1/64ths under 2^24 (exact), its floor
+ * the integer \`>> 6\`, and its square at most 4095² < 2^24 (exact). Only
+ * the sum, which may pass 2^24, is in whole numbers. Floats are what the
+ * GPU works fastest; 32-bit integer products are not.
  */
 const WGSL_TILE = /* wgsl */ `
 const TILE: u32 = ${WORKGROUP + 6}u;
-var<workgroup> tile: array<vec4i, ${(WORKGROUP + 6) ** 2}>;
+var<workgroup> tile: array<vec4f, ${(WORKGROUP + 6) ** 2}>;
 fn load_tile(origin: vec2i, local: vec2u) {
   let size = vec2i(textureDimensions(base));
   for (var i = local.y * ${WORKGROUP}u + local.x; i < TILE * TILE; i += ${WORKGROUP ** 2}u) {
     let q = origin + vec2i(i32(i % TILE), i32(i / TILE));
-    if (all(q >= vec2i(0)) && all(q < size)) { tile[i] = fixed_at(q); }
+    if (all(q >= vec2i(0)) && all(q < size)) { tile[i] = fixed_float(q) * (1.0 / 64.0); }
   }
   workgroupBarrier();
+}
+fn squares(a: vec4f, s: vec2i) -> u32 {
+  let d = min(floor(abs(a - fixed_float(s) * (1.0 / 64.0))), vec4f(4095.0));
+  let dd = vec4u(d * d);
+  return dd.x + dd.y + dd.z + dd.w;
 }
 fn distance_here(t: vec2i, origin: vec2i, s: vec2i, bound: u32) -> u32 {
   let size = vec2i(textureDimensions(base));
@@ -205,11 +203,7 @@ fn distance_here(t: vec2i, origin: vec2i, s: vec2i, bound: u32) -> u32 {
       let row = u32(corner.y + dy) * TILE + u32(corner.x);
       let source = s + vec2i(-R, dy - R);
       for (var dx = 0; dx <= 2 * R; dx++) {
-        let a = tile[row + u32(dx)];
-        let b = fixed_at(source + vec2i(dx, 0));
-        let d = min(vec4u(abs(a - b)) >> vec4u(6u), vec4u(4095u));
-        let dd = d * d;
-        sum += dd.x + dd.y + dd.z + dd.w;
+        sum += squares(tile[row + u32(dx)], source + vec2i(dx, 0));
         if (sum > bound) { return sum; }
       }
     }
@@ -222,11 +216,7 @@ fn distance_here(t: vec2i, origin: vec2i, s: vec2i, bound: u32) -> u32 {
     for (var dx = -R; dx <= R; dx++) {
       let x = t.x + dx;
       if (x < 0 || x >= size.x) { continue; }
-      let a = tile[row + u32(x - origin.x)];
-      let b = fixed_at(vec2i(s.x + dx, s.y + dy));
-      let d = min(vec4u(abs(a - b)) >> vec4u(6u), vec4u(4095u));
-      let dd = d * d;
-      sum += dd.x + dd.y + dd.z + dd.w;
+      sum += squares(tile[row + u32(x - origin.x)], vec2i(s.x + dx, s.y + dy));
       if (sum > bound) { return sum; }
     }
   }
