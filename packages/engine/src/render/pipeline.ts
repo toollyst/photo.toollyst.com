@@ -560,6 +560,18 @@ export async function computeStep(
  */
 const chainReads = new WeakMap<string[], [string, string][][]>();
 
+/**
+ * Whether the photos steps up to `index` read show what they showed when
+ * the photo's chains were made: else those chains name results this work
+ * can't read any more, and it waits for the photo's next run (`WAITING`).
+ */
+export function readsHold(photo: PhotoState, index: number): boolean {
+  const reads = chainReads.get(photo.chains)?.slice(0, index + 1) ?? [];
+  return reads.every((read) =>
+    read.every(([id, was]) => photoChain(id) === was),
+  );
+}
+
 /** Chains of every step: each covers the step, the ones before it, and the photos it reads. */
 export function chainsOf(steps: StepJob[]): string[] {
   let chain = 'source';
@@ -638,9 +650,10 @@ export function pixelsAt(
     (error) => {
       // Started by a run that was replaced: it ends without the step, or
       // after keeping it. This work, still wanted and of the same steps,
-      // takes it from there.
+      // takes it from there, unless the photos they read changed since.
       const same = photo.chains[index] === chain;
       if (error === STALE && work.live() && !photo.dropped && same) {
+        if (!readsHold(photo, index)) throw WAITING;
         return pixelsAt(photo, index, work);
       }
       throw error;

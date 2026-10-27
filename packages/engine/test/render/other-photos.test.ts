@@ -12,9 +12,10 @@ import {
   computeWith,
   keptPixels,
   otherPhotoFor,
+  pixelsAt,
   shownPixels,
 } from '../../src/render/pipeline';
-import { shownPreview } from '../../src/render/previews';
+import { previewAt, shownPreview } from '../../src/render/previews';
 import type { StepJob } from '../../src/render/protocol';
 import { openScratch } from '../../src/render/scratch';
 import { sourceOf } from '../../src/render/sources';
@@ -251,6 +252,45 @@ describe('reading another photo while its steps change', () => {
     await expect(shownPixels('c')).rejects.toBe(WAITING);
     expect(c.final.surface).toBeNull();
   });
+});
+
+describe('a step reading another photo, its run replaced', () => {
+  for (const at of ['full size', 'preview'] as const) {
+    it(`waits, keeping nothing, when that photo shows another result since (${at})`, async () => {
+      const b = openStand(
+        photos,
+        'b',
+        1,
+        standSurface(device, new Float32Array(48), 4, 3),
+      );
+      b.final = { chain: 'b old', surface: b.source };
+      const a = openStand(
+        photos,
+        'a',
+        2,
+        standSurface(device, new Float32Array(48), 4, 3),
+      );
+      a.proxy = a.source;
+      a.jobs = [showing('b')];
+      a.chains = chainsOf(a.jobs);
+      const chain = a.chains[0];
+      // Its run, replaced, ends without the step; b's run ended meanwhile.
+      const jobs = at === 'full size' ? a.computing : a.previewing;
+      const replaced = Promise.resolve().then(() => {
+        b.final = { chain: 'b new', surface: b.source };
+        throw STALE;
+      });
+      jobs.set(chain, replaced);
+      replaced.catch(() => jobs.delete(chain));
+      const work = { live: () => true, status: () => {} };
+      const read =
+        at === 'full size' ? pixelsAt(a, 0, work) : previewAt(a, 0, work);
+      // Its chain names b as it was: never b's new result under it.
+      await expect(read).rejects.toBe(WAITING);
+      expect(a.steps.size).toBe(0);
+      expect(a.previews.size).toBe(0);
+    });
+  }
 });
 
 describe('reading another photo in a preview', () => {

@@ -11,6 +11,7 @@ import {
   computePhotoBoard,
   computeWith,
   isStale,
+  readsHold,
   shownPixels,
   shownResult,
   stepWork,
@@ -25,6 +26,7 @@ import {
   photos,
   STALE,
   tick,
+  WAITING,
   type Work,
 } from './state';
 import {
@@ -201,9 +203,11 @@ export async function previewAt(
       node = await job;
     } catch (error) {
       // Started by a run that was replaced: this work, still wanted and
-      // of the same steps, takes it from there.
+      // of the same steps, takes it from there, unless the photos they
+      // read changed since.
       const same = photo.chains[index] === target;
       if (error === STALE && work.live() && !photo.dropped && same) {
+        if (!readsHold(photo, index)) throw WAITING;
         return previewAt(photo, index, work);
       }
       throw error;
