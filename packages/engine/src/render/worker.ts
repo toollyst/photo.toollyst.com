@@ -42,6 +42,7 @@ import { drop, openPhoto } from './sources';
 import {
   assets,
   changed,
+  failureOf,
   message,
   type PhotoState,
   photos,
@@ -183,6 +184,9 @@ scope.onmessage = ({ data }) => {
       const photo = photos.get(data.photoId);
       if (!photo) break;
       photo.revision = data.revision;
+      // Its last run's failure is no answer for what reads it while this
+      // one waits its turn.
+      photo.failed = null;
       photo.wake?.();
       // What waits on another photo asks again (a run of this one ends it).
       changed();
@@ -213,7 +217,7 @@ scope.onmessage = ({ data }) => {
         .catch((error) => {
           if (error === STALE) return;
           if (photo.revision !== revision) return;
-          photo.failed = message(error);
+          photo.failed = failureOf(error);
           scope.postMessage({
             type: 'failed',
             photoId,

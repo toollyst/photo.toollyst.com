@@ -373,7 +373,7 @@ async function lastResult(photo: PhotoState, chain: string): Promise<Surface> {
     return back;
   }
   if (photo.failed) {
-    throw new OtherFailed(`A photo this reads failed: ${photo.failed}`);
+    throw new OtherFailed(photo.failed);
   }
   // Its run reads, in turn, the photo waiting on it: neither would end.
   if (readsInCircle(photo)) {

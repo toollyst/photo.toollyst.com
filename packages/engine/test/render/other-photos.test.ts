@@ -23,7 +23,9 @@ import { openScratch } from '../../src/render/scratch';
 import { sourceOf } from '../../src/render/sources';
 import {
   changed,
+  failureOf,
   NO_SETTINGS,
+  OtherFailed,
   type PhotoState,
   photos,
   STALE,
@@ -615,6 +617,16 @@ describe('where another photo is kept', () => {
         1,
       ),
     ).rejects.toThrow(/A photo this reads failed: b failed to compute/);
+    // b failed for a photo it reads in turn: one message, that photo's why.
+    b.failed = failureOf(new OtherFailed('c failed to compute.'));
+    await expect(
+      computeWith(
+        input,
+        showing('b'),
+        { live: () => true, status: () => {} },
+        1,
+      ),
+    ).rejects.toThrow(/^A photo this reads failed: c failed to compute\.$/);
   });
 
   it('reads the result it showed from where its step kept it, its steps since changed', async () => {

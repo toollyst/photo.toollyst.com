@@ -215,7 +215,16 @@ export async function untilRead<T>(
  * place of its last result, gone: its run fails with it, keeping nothing,
  * so nothing stays under that photo's last result's name.
  */
-export class OtherFailed extends Error {}
+export class OtherFailed extends Error {
+  /** Why the first photo of them failed: what reads a photo reading it says so too, never nested. */
+  constructor(readonly why: string) {
+    super(`A photo this reads failed: ${why}`);
+  }
+}
+
+/** Why a run failed, as the photos reading it say (`PhotoState.failed`). */
+export const failureOf = (error: unknown) =>
+  error instanceof OtherFailed ? error.why : message(error);
 
 /** Whether `error` ends a step keeping nothing, rather than shown as its failure. */
 export const keepsNothing = (error: unknown) =>
