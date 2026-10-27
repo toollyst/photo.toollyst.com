@@ -201,19 +201,6 @@ function partMatch(
   };
 }
 
-/** The label of `labels` with the most of `tallies`. */
-function most(labels: number[], tallies: number[]) {
-  let best = 0;
-  let kind = -1;
-  for (let i = 0; i < labels.length; i++) {
-    if (tallies[i] > best) {
-      best = tallies[i];
-      kind = labels[i];
-    }
-  }
-  return kind;
-}
-
 /**
  * The label most of each block's seen pixels have, for the blocks of the
  * grain (16 px) and of the clumps (32 px, four of those). Kinds come in
@@ -226,60 +213,98 @@ function blockKinds(kinds: Uint16Array, reading: Reading) {
   const side = BLOCKS.fine;
   const columns = Math.ceil(width / side);
   const rows = Math.ceil(height / side);
-  const labels: number[][] = [];
-  const tallies: number[][] = [];
+  // Each block's labels in the order first met and their tallies, one
+  // after another (`starts`): a block holds few.
+  const starts = new Uint32Array(columns * rows + 1);
+  let labels = new Int32Array(columns * rows);
+  let tallies = new Float64Array(columns * rows);
+  let at = 0;
+  const tally = (start: number, label: number, run: number) => {
+    for (let i = start; i < at; i++) {
+      if (labels[i] === label) {
+        tallies[i] += run;
+        return;
+      }
+    }
+    if (at === labels.length) {
+      const more = new Int32Array(labels.length * 2);
+      more.set(labels);
+      labels = more;
+      const moreTallies = new Float64Array(tallies.length * 2);
+      moreTallies.set(tallies);
+      tallies = moreTallies;
+    }
+    labels[at] = label;
+    tallies[at] = run;
+    at += 1;
+  };
+  /** The label with the most, the first met on a tie; -1 with none. */
+  const mostOf = (
+    from: number,
+    to: number,
+    own: Int32Array,
+    many: Float64Array,
+  ) => {
+    let best = 0;
+    let kind = -1;
+    for (let i = from; i < to; i++) {
+      if (many[i] > best) {
+        best = many[i];
+        kind = own[i];
+      }
+    }
+    return kind;
+  };
   for (let b = 0; b < columns * rows; b++) {
+    starts[b] = at;
     const x0 = (b % columns) * side;
     const y0 = Math.floor(b / columns) * side;
     const x1 = Math.min(width, x0 + side);
     const y1 = Math.min(height, y0 + side);
-    const own: number[] = [];
-    const many: number[] = [];
     let label = -1;
     let run = 0;
-    const tally = () => {
-      const at = own.indexOf(label);
-      if (at < 0) {
-        own.push(label);
-        many.push(run);
-      } else many[at] += run;
-    };
     for (let y = y0; y < y1; y++) {
       for (let p = y * width + x0; p < y * width + x1; p++) {
         if (!seen[p]) continue;
         if (kinds[p] === label) run++;
         else {
-          if (run) tally();
+          if (run) tally(starts[b], label, run);
           label = kinds[p];
           run = 1;
         }
       }
     }
-    if (run) tally();
-    labels.push(own);
-    tallies.push(many);
+    if (run) tally(starts[b], label, run);
   }
-  const fine = Int32Array.from(labels, (own, b) => most(own, tallies[b]));
+  starts[columns * rows] = at;
+  const fine = new Int32Array(columns * rows);
+  for (let b = 0; b < fine.length; b++) {
+    fine[b] = mostOf(starts[b], starts[b + 1], labels, tallies);
+  }
   const bigColumns = Math.ceil(width / BLOCKS.middle);
   const middle = new Int32Array(bigColumns * Math.ceil(height / BLOCKS.middle));
+  const own = new Int32Array(4 * side * side);
+  const many = new Float64Array(4 * side * side);
   for (let b = 0; b < middle.length; b++) {
     const bx = (b % bigColumns) * 2;
     const by = Math.floor(b / bigColumns) * 2;
-    const own: number[] = [];
-    const many: number[] = [];
+    let n = 0;
     for (let y = by; y < Math.min(rows, by + 2); y++) {
       for (let x = bx; x < Math.min(columns, bx + 2); x++) {
         const small = y * columns + x;
-        labels[small].forEach((label, i) => {
-          const at = own.indexOf(label);
-          if (at < 0) {
-            own.push(label);
-            many.push(tallies[small][i]);
-          } else many[at] += tallies[small][i];
-        });
+        for (let i = starts[small]; i < starts[small + 1]; i++) {
+          let j = 0;
+          while (j < n && own[j] !== labels[i]) j++;
+          if (j === n) {
+            own[n] = labels[i];
+            many[n] = 0;
+            n += 1;
+          }
+          many[j] += tallies[i];
+        }
       }
     }
-    middle[b] = most(own, many);
+    middle[b] = mostOf(0, n, own, many);
   }
   return { fine, middle };
 }
@@ -297,12 +322,14 @@ function blockMeans(band: Band, reading: Reading, side: number) {
   const count = new Float64Array(columns * rows);
   if (!band.shift) {
     const seen = reading.seen();
+    const across = Int32Array.from({ length: width }, (_, x) => (x / side) | 0);
     for (let y = 0; y < height; y++) {
       const blocks = ((y / side) | 0) * columns;
+      const row = y * width;
       for (let x = 0; x < width; x++) {
-        const p = y * width + x;
+        const p = row + x;
         if (!seen[p]) continue;
-        const b = blocks + ((x / side) | 0);
+        const b = blocks + across[x];
         sum[b] += band.values[p];
         count[b] += 1;
       }
