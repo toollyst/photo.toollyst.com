@@ -87,9 +87,11 @@ import {
 /**
  * Another photo's pixels, read back or computed again if they were let
  * go, through the photos it reads in turn (`through`: the photos computed
- * on the way, which it may not read back). `null` only when the photo is
- * not open (or closes while it is read); any other failure is thrown, for
- * the step reading it to show.
+ * on the way, which it may not read back). Its last result; when its
+ * steps changed since (a run goes on, or failed) and that result was let
+ * go, the result of its steps as they are now (it can't be worked out
+ * again). `null` only when the photo is not open (or closes while it is
+ * read); any other failure is thrown, for the step reading it to show.
  */
 export async function shownPixels(
   photoId: string,
@@ -99,19 +101,20 @@ export async function shownPixels(
   if (!photo) return null;
   try {
     const final = photo.final;
-    if (!final) return await sourceOf(photo);
+    if (!final || final.chain === 'source') return await sourceOf(photo);
     if (final.surface && !isGone(final.surface)) return final.surface;
     const index = photo.chains.lastIndexOf(final.chain);
-    if (index < 0) return await sourceOf(photo);
+    const at = index >= 0 ? index : photo.chains.length - 1;
+    if (at < 0) return await sourceOf(photo);
     if (through.has(photoId)) {
       throw new Error('These photos show each other in a circle.');
     }
-    const node = await pixelsAt(photo, index, {
+    const node = await pixelsAt(photo, at, {
       live: () => !photo.dropped,
       status: () => {},
       restoring: new Set([...through, photoId]),
     });
-    if (photo.final === final) final.surface = node.surface;
+    if (photo.final === final && index >= 0) final.surface = node.surface;
     return node.surface;
   } catch (error) {
     if (photo.dropped || photos.get(photoId) !== photo) return null;
@@ -123,8 +126,9 @@ export async function shownPixels(
  * Where another photo's latest result is kept now, read back from
  * nowhere: on the GPU, or on the disk's scratch where its pixels were let
  * go (a surface of spills, `surfaceRows` reads a band of it); computed
- * first (`shownPixels`) only when it is kept nowhere. Null when the photo
- * is not open.
+ * first (`shownPixels`) only when it is kept nowhere. Its file's pixels
+ * only when it shows them (no step's result): never for a result let go.
+ * Null when the photo is not open.
  */
 export async function keptPixels(
   photoId: string,
@@ -133,14 +137,14 @@ export async function keptPixels(
   const photo = photos.get(photoId);
   if (!photo) return null;
   const final = photo.final;
-  const index = final ? photo.chains.lastIndexOf(final.chain) : -1;
   if (final?.surface && !isGone(final.surface)) return final.surface;
-  if (index < 0) {
+  if (!final || final.chain === 'source') {
     if (photo.source && !isGone(photo.source)) return photo.source;
     if (photo.sourceSpill) return photo.sourceSpill;
   } else {
-    const entry = photo.steps.get(photo.jobs[index].id);
-    if (entry && entry.chain === final?.chain) {
+    const index = photo.chains.lastIndexOf(final.chain);
+    const entry = index >= 0 ? photo.steps.get(photo.jobs[index].id) : null;
+    if (entry && entry.chain === final.chain) {
       if (entry.surface && !isGone(entry.surface)) return entry.surface;
       if (entry.spill) return entry.spill;
     }
@@ -244,24 +248,33 @@ export async function otherPhotoFor(id: string, work: Work) {
   const same = () => photos.get(id) === photo && shownResult(photo) === shown;
   const find = () => (work.shown ?? keptPixels)(id, work.restoring);
   const kept = await find();
-  // That result again, or nothing: never another.
+  // That result again, or nothing: never another. A result its photo's
+  // steps no longer have can't be worked out again.
   const again = async () => {
-    if (!same()) return null;
+    if (!same() || shown?.startsWith(STALE_RESULT)) return null;
     const surface = await find();
     return same() ? surface : null;
   };
   return kept ? otherPhoto(kept, again) : null;
 }
 
+/** How `shownResult` names a result its photo's steps no longer have. */
+const STALE_RESULT = 'stale:';
+
 /**
  * Which result a photo shows (what `keptPixels` and `shownPreview` find):
  * its last step's chain, its file's pixels (`''`) when it has no step's
- * result to show; null when it is not open.
+ * result to show; a result its steps no longer have (a run goes on, or
+ * failed: what it showed is kept, or let go for good) `stale:` and its
+ * chain; null when it is not open.
  */
 function shownResult(photo: PhotoState | undefined): string | null {
   if (!photo || photo.dropped) return null;
-  const chain = photo.final?.chain;
-  return chain && photo.chains.includes(chain) ? chain : '';
+  const final = photo.final;
+  if (!final || final.chain === 'source') return '';
+  return photo.chains.includes(final.chain)
+    ? final.chain
+    : `${STALE_RESULT}${final.chain}`;
 }
 
 /**

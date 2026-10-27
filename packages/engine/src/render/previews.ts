@@ -86,12 +86,17 @@ export async function shownPreview(
   }
   try {
     const final = photo.final;
+    // A result its steps no longer have: its steps as they are now, as
+    // `shownPixels` reads it.
     const index = final ? photo.chains.lastIndexOf(final.chain) : -1;
-    if (index < 0) return await proxyOf(photo);
+    const at = index >= 0 ? index : photo.chains.length - 1;
+    if (!final || final.chain === 'source' || at < 0) {
+      return await proxyOf(photo);
+    }
     if (through.has(photoId)) {
       throw new Error('These photos show each other in a circle.');
     }
-    const node = await previewAt(photo, index, {
+    const node = await previewAt(photo, at, {
       live: () => !photo.dropped,
       status: () => {},
       restoring: new Set([...through, photoId]),

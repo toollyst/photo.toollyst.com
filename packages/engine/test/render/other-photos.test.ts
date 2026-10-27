@@ -216,6 +216,17 @@ describe('reading another photo in a preview', () => {
     await expect(shownPreview('c')).resolves.toBe(proxy);
   });
 
+  it('never reads its smaller copy for a result its steps no longer have', async () => {
+    const { photo, proxy } = computedPhoto('c', large);
+    photo.final = { chain: 'old', surface: null };
+    photo.chains = ['new'];
+    const failing = Promise.reject(new Error('The new steps failed.'));
+    failing.catch(() => {});
+    photo.previewing.set('new', failing);
+    await expect(shownPreview('c')).rejects.toThrow(/new steps failed/);
+    expect(photo.proxy).toBe(proxy);
+  });
+
   it('reads a photo small enough to preview as it is at its size', async () => {
     const { full } = computedPhoto('c', { width: 2000, height: 1000 });
     await expect(shownPreview('c')).resolves.toBe(full);
@@ -269,7 +280,7 @@ describe('where another photo is kept', () => {
 
   it('is its file’s pixels when it has no steps, on the scratch too', async () => {
     const { photo, full } = computedPhoto('c', { width: 6000, height: 4000 });
-    photo.final = { chain: '', surface: null };
+    photo.final = { chain: 'source', surface: null };
     await expect(keptPixels('c')).resolves.toBe(full);
     const spill = standSurface(device, new Float32Array(48), 4, 3);
     photo.source = null;
@@ -279,6 +290,23 @@ describe('where another photo is kept', () => {
 
   it('is nothing when the photo is not open', async () => {
     await expect(keptPixels('gone')).resolves.toBeNull();
+  });
+
+  it('is never its file’s pixels for a result its steps no longer have', async () => {
+    const { photo, full } = computedPhoto('c', { width: 6000, height: 4000 });
+    // A run of new steps goes on (or failed): its last result is kept…
+    const shown = standSurface(device, new Float32Array(48), 4, 3);
+    photo.final = { chain: 'old', surface: shown };
+    photo.chains = ['new'];
+    await expect(keptPixels('c')).resolves.toBe(shown);
+    // …or let go: its steps as they are now (which fail here), never its
+    // file.
+    photo.final = { chain: 'old', surface: null };
+    const failing = Promise.reject(new Error('The new steps failed.'));
+    failing.catch(() => {});
+    photo.computing.set('new', failing);
+    await expect(keptPixels('c')).rejects.toThrow(/new steps failed/);
+    expect(photo.source).toBe(full);
   });
 });
 
@@ -421,6 +449,29 @@ describe('another photo a long step reads', () => {
       expect(bitsOf(await other.rows(0, 3))).toEqual(bitsOf(pixels(i + 1)));
       other.done();
     }
+  });
+
+  it('is no longer wanted when the result it showed, its steps since changed, is let go', async () => {
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    // A run of new steps goes on: c still shows its last result.
+    const shown = standSurface(device, pixels(2), 4, 3);
+    c.jobs = [{ id: 'edit', enabled: true, layers: [] }];
+    c.chains = ['new'];
+    c.final = { chain: 'old', surface: shown };
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+    });
+    if (!other) throw new Error('c is open.');
+    const picture = (await other.picture()) as Stand;
+    expect(bitsOf(picture.floats)).toEqual(bitsOf(pixels(2)));
+    other.letGo();
+    // Let go with no scratch: its file's pixels are not that result.
+    c.final.surface = null;
+    retire([shown]);
+    await swept();
+    await expect(other.rows(1, 3)).rejects.toBe(STALE);
+    other.done();
   });
 
   it('is no longer wanted when an edit let its picture go meanwhile', async () => {
