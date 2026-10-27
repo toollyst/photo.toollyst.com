@@ -213,7 +213,9 @@ export function pixelRows({
 }) {
   // Each row's pixels bad, and bad with a neighbour across, three rows of
   // those kept as it goes down; a pixel is readable when none of the
-  // three round it is.
+  // three round it is. A row at a time, each loop its own function: one
+  // long pass optimized in the middle of its first loop gives up on the
+  // loops after it.
   const bad = new Uint8Array(width);
   const rows = [0, 1, 2].map(() => new Uint8Array(width));
   const edges = width >= 3 && height >= 3;
@@ -223,18 +225,8 @@ export function pixelRows({
   const bottom = Math.min(height - 1, to);
   for (let y = first; y <= last; y++) {
     const row = y * width;
-    const own = y >= from && y < to;
-    for (let x = 0, i = row * 4; x < width; x++, i += 4) {
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-      const opaque = data[i + 3] >= 128 ? 1 : 0;
-      if (own) {
-        light[row + x] = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-        seen[row + x] = opaque;
-      }
-      bad[x] = CLIPPED[r] | CLIPPED[g] | CLIPPED[b] | (opaque ^ 1);
-    }
+    if (y >= from && y < to) readRow(data, row, width, light, seen);
+    badRow(data, row, width, bad);
     if (!edges) continue;
     const across = rows[y % 3];
     for (let x = 1; x < width - 1; x++) {
@@ -243,11 +235,59 @@ export function pixelRows({
     // The row above is readable where none of the three round it is bad.
     const at = y - 1;
     if (at < top || at >= bottom || at - 1 < first) continue;
-    const above = rows[(at - 1) % 3];
-    const middle = rows[at % 3];
-    for (let x = 1; x < width - 1; x++) {
-      readable[at * width + x] = above[x] | middle[x] | across[x] ? 0 : 1;
-    }
+    readableRow(
+      rows[(at - 1) % 3],
+      rows[at % 3],
+      across,
+      readable,
+      at * width,
+      width,
+    );
+  }
+}
+
+/** A row's lightness and whether each pixel is seen. */
+function readRow(
+  data: Pixels['data'],
+  row: number,
+  width: number,
+  light: Float32Array,
+  seen: Mask,
+) {
+  for (let x = 0, i = row * 4; x < width; x++, i += 4) {
+    light[row + x] =
+      (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+    seen[row + x] = data[i + 3] >= 128 ? 1 : 0;
+  }
+}
+
+/** Whether each pixel of a row is bad: a channel clipped, or under half opaque. */
+function badRow(
+  data: Pixels['data'],
+  row: number,
+  width: number,
+  bad: Uint8Array,
+) {
+  for (let x = 0, i = row * 4; x < width; x++, i += 4) {
+    bad[x] =
+      CLIPPED[data[i]] |
+      CLIPPED[data[i + 1]] |
+      CLIPPED[data[i + 2]] |
+      (data[i + 3] >= 128 ? 0 : 1);
+  }
+}
+
+/** A row readable where none of the three rows' bad-across round it is. */
+function readableRow(
+  above: Uint8Array,
+  middle: Uint8Array,
+  below: Uint8Array,
+  readable: Mask,
+  at: number,
+  width: number,
+) {
+  for (let x = 1; x < width - 1; x++) {
+    readable[at + x] = above[x] | middle[x] | below[x] ? 0 : 1;
   }
 }
 
