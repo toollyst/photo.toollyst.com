@@ -21,53 +21,82 @@ export function boxSizesFor(sigma: number): number[] {
 type Values = Uint8ClampedArray | Float32Array;
 
 /**
- * The vertical pass (`boxPass`) for rows `from` to `to` of a `width` ×
- * `height` picture, a row at a time: `source` holds its rows from
- * `sourceTop` (the rows round them, as far as the picture goes), `target`
- * those rows. Each column's running sum is kept in `sums`, begun at row 0,
- * so the rows can come a band at a time, top to bottom, each the same as
- * the whole picture's.
+ * The vertical pass (`boxPass`) for columns `columnFrom` to `columnTo`,
+ * all their rows: each column's arithmetic is that of the whole picture's
+ * (its running sum begun at row 0), so columns can be blurred apart, in
+ * any pieces, and come out the same to the bit.
  */
-export function boxDown(
+export function boxDownColumns(
   source: Values,
-  sourceTop: number,
   target: Values,
   width: number,
   height: number,
   radius: number,
   channels: number,
-  sums: Float64Array,
-  from: number,
-  to: number,
+  columnFrom: number,
+  columnTo: number,
 ) {
   const span = width * channels;
+  const start = columnFrom * channels;
+  const end = columnTo * channels;
+  const sums = new Float64Array(end - start);
   const scale = 1 / (radius * 2 + 1);
-  const row = (y: number) => (y - sourceTop) * span;
-  if (from === 0) {
-    const first = row(0);
-    for (let at = 0; at < span; at++) {
-      sums[at] = source[first + at] * (radius + 1);
-    }
-    // Past the last row, the window holds the last row again and again:
-    // added once for each, so a radius past the picture costs no more.
-    const inside = Math.min(radius, height - 1);
-    for (let i = 1; i <= inside; i++) {
-      const next = row(i);
-      for (let at = 0; at < span; at++) sums[at] += source[next + at];
-    }
-    if (radius > inside) {
-      const last = row(height - 1);
-      const times = radius - inside;
-      for (let at = 0; at < span; at++) sums[at] += source[last + at] * times;
+  for (let at = start; at < end; at++) {
+    sums[at - start] = source[at] * (radius + 1);
+  }
+  // Past the last row, the window holds the last row again and again.
+  const inside = Math.min(radius, height - 1);
+  for (let i = 1; i <= inside; i++) {
+    const next = i * span;
+    for (let at = start; at < end; at++) sums[at - start] += source[next + at];
+  }
+  if (radius > inside) {
+    const last = (height - 1) * span;
+    const times = radius - inside;
+    for (let at = start; at < end; at++) {
+      sums[at - start] += source[last + at] * times;
     }
   }
-  for (let i = from; i < to; i++) {
-    const out = (i - from) * span;
-    const add = row(Math.min(i + radius + 1, height - 1));
-    const drop = row(Math.max(i - radius, 0));
-    for (let at = 0; at < span; at++) {
-      target[out + at] = sums[at] * scale;
-      sums[at] += source[add + at] - source[drop + at];
+  for (let i = 0; i < height; i++) {
+    const out = i * span;
+    const add = Math.min(i + radius + 1, height - 1) * span;
+    const drop = Math.max(i - radius, 0) * span;
+    for (let at = start; at < end; at++) {
+      target[out + at] = sums[at - start] * scale;
+      sums[at - start] += source[add + at] - source[drop + at];
+    }
+  }
+}
+
+/**
+ * The horizontal pass (`boxPass`) for rows `rowFrom` to `rowTo`: each row
+ * on its own, so rows can be blurred apart and come out the same.
+ */
+export function boxAcross(
+  from: Values,
+  to: Values,
+  width: number,
+  radius: number,
+  channels: number,
+  rowFrom: number,
+  rowTo: number,
+) {
+  const scale = 1 / (radius * 2 + 1);
+  for (let line = rowFrom; line < rowTo; line++) {
+    const start = line * width * channels;
+    for (let channel = 0; channel < channels; channel++) {
+      const base = start + channel;
+      let sum = from[base] * (radius + 1);
+      const inside = Math.min(radius, width - 1);
+      for (let i = 1; i <= inside; i++) sum += from[base + i * channels];
+      // Past the line's end, its last value (as `boxDownColumns`).
+      sum += from[base + (width - 1) * channels] * (radius - inside);
+      for (let i = 0; i < width; i++) {
+        to[base + i * channels] = sum * scale;
+        const add = Math.min(i + radius + 1, width - 1);
+        const drop = Math.max(i - radius, 0);
+        sum += from[base + add * channels] - from[base + drop * channels];
+      }
     }
   }
 }
@@ -82,29 +111,8 @@ function boxPass(
   horizontal: boolean,
   channels: number,
 ) {
-  if (!horizontal) {
-    const sums = new Float64Array(width * channels);
-    boxDown(from, 0, to, width, height, radius, channels, sums, 0, height);
-    return;
-  }
-  const scale = 1 / (radius * 2 + 1);
-  for (let line = 0; line < height; line++) {
-    const start = line * width * channels;
-    for (let channel = 0; channel < channels; channel++) {
-      const base = start + channel;
-      let sum = from[base] * (radius + 1);
-      const inside = Math.min(radius, width - 1);
-      for (let i = 1; i <= inside; i++) sum += from[base + i * channels];
-      // Past the line's end, its last value (as `boxDown`).
-      sum += from[base + (width - 1) * channels] * (radius - inside);
-      for (let i = 0; i < width; i++) {
-        to[base + i * channels] = sum * scale;
-        const add = Math.min(i + radius + 1, width - 1);
-        const drop = Math.max(i - radius, 0);
-        sum += from[base + add * channels] - from[base + drop * channels];
-      }
-    }
-  }
+  if (horizontal) boxAcross(from, to, width, radius, channels, 0, height);
+  else boxDownColumns(from, to, width, height, radius, channels, 0, width);
 }
 
 /** The radii of the box blurs `boxBlur` blurs with, across then down each. */

@@ -208,7 +208,13 @@ export {
   isBlendMode,
   isCanvasBlend,
 } from './core/blend-modes';
-export { boxBlur, boxMean } from './core/box-blur';
+export {
+  boxAcross,
+  boxBlur,
+  boxDownColumns,
+  boxMean,
+  boxRadii,
+} from './core/box-blur';
 export {
   BRISTLE_SHAPES,
   type BristleShape,
