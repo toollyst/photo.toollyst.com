@@ -1,3 +1,4 @@
+import { boxBlur } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
 import { detailMatch as detailOf } from '../src/check/detail';
@@ -291,30 +292,182 @@ describe('lines through a part', () => {
   });
 });
 
-describe('finding where it was touched, from the picture alone', () => {
-  /** A low-quality JPEG's grid: each 8 px cell of the plate up to 12 levels lighter or darker. */
-  const cells = (() => {
-    const next = random(11);
-    return Float32Array.from(
-      { length: (W / 8) * (H / 8) },
-      () => (next() - 0.5) * 24,
-    );
-  })();
-  const gridded: Paint = (x, y) => {
-    const step = cells[Math.floor(y / 8) * (W / 8) + Math.floor(x / 8)];
-    const [r, g, b] = plate(x, y);
-    return [r + step, g + step, b + step];
-  };
+/** The JPEG's tables (Annex K) for brightness and color. */
+const LUMA = [
+  16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16,
+  24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109,
+  103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101,
+  72, 92, 95, 98, 112, 100, 103, 99,
+];
+const CHROMA = Array.from({ length: 64 }, (_, i) => {
+  const [u, v] = [i % 8, Math.floor(i / 8)];
+  const corner = [
+    [17, 18, 24, 47],
+    [18, 21, 26, 66],
+    [24, 26, 56, 99],
+    [47, 66, 99, 99],
+  ];
+  return u < 4 && v < 4 ? corner[v][u] : 99;
+});
+const COS = Array.from({ length: 64 }, (_, i) => {
+  const [x, u] = [i % 8, Math.floor(i / 8)];
+  return (
+    Math.cos(((2 * x + 1) * u * Math.PI) / 16) * (u ? 0.5 : Math.SQRT1_2 / 2)
+  );
+});
 
-  test('the photo as it was shows nothing', () => {
-    const tells = findTells(picture(gridded));
-    expect(tells.grid).not.toBeNull();
-    expect(tells.places).toEqual([]);
+/**
+ * A picture saved as a JPEG of `quality` (to YCbCr, each 8 × 8 cell's DCT
+ * rounded to the tables scaled as libjpeg does, and back), its cells from
+ * `(dx, dy)`: the grid a camera or an editor leaves, as strong as the
+ * picture's content makes it.
+ */
+function jpeg(
+  {
+    width,
+    height,
+    data,
+  }: { width: number; height: number; data: Uint8ClampedArray },
+  quality: number,
+  dx = 0,
+  dy = 0,
+) {
+  const scale = quality < 50 ? 5000 / quality : 200 - 2 * quality;
+  const step = (table: number[]) =>
+    table.map((v) => Math.max(1, Math.floor((v * scale + 50) / 100)));
+  const tables = [step(LUMA), step(CHROMA), step(CHROMA)];
+  const planes = [0, 1, 2].map(() => new Float64Array(width * height));
+  for (let p = 0; p < width * height; p++) {
+    const [r, g, b] = [data[p * 4], data[p * 4 + 1], data[p * 4 + 2]];
+    planes[0][p] = 0.299 * r + 0.587 * g + 0.114 * b - 128;
+    planes[1][p] = -0.168736 * r - 0.331264 * g + 0.5 * b;
+    planes[2][p] = 0.5 * r - 0.418688 * g - 0.081312 * b;
+  }
+  const at = (x: number, y: number) =>
+    Math.min(height - 1, Math.max(0, y)) * width +
+    Math.min(width - 1, Math.max(0, x));
+  // A cell's values and its frequencies, `[row × 8 + column]`.
+  const cell = new Float64Array(64);
+  const mid = new Float64Array(64);
+  const freq = new Float64Array(64);
+  for (let y0 = -dy; y0 < height; y0 += 8) {
+    for (let x0 = -dx; x0 < width; x0 += 8) {
+      planes.forEach((plane, c) => {
+        for (let y = 0; y < 8; y++) {
+          for (let x = 0; x < 8; x++)
+            cell[y * 8 + x] = plane[at(x0 + x, y0 + y)];
+        }
+        // Across, then down; each rounded to its step; then back.
+        for (let y = 0; y < 8; y++) {
+          for (let u = 0; u < 8; u++) {
+            let sum = 0;
+            for (let x = 0; x < 8; x++) sum += cell[y * 8 + x] * COS[u * 8 + x];
+            mid[y * 8 + u] = sum;
+          }
+        }
+        for (let v = 0; v < 8; v++) {
+          for (let u = 0; u < 8; u++) {
+            let sum = 0;
+            for (let y = 0; y < 8; y++) sum += mid[y * 8 + u] * COS[v * 8 + y];
+            const q = tables[c][v * 8 + u];
+            freq[v * 8 + u] = Math.round(sum / q) * q;
+          }
+        }
+        for (let y = 0; y < 8; y++) {
+          for (let u = 0; u < 8; u++) {
+            let sum = 0;
+            for (let v = 0; v < 8; v++) sum += freq[v * 8 + u] * COS[v * 8 + y];
+            mid[y * 8 + u] = sum;
+          }
+        }
+        for (let y = 0; y < 8; y++) {
+          for (let x = 0; x < 8; x++) {
+            let sum = 0;
+            for (let u = 0; u < 8; u++) sum += mid[y * 8 + u] * COS[u * 8 + x];
+            const [px, py] = [x0 + x, y0 + y];
+            if (px >= 0 && py >= 0 && px < width && py < height) {
+              plane[py * width + px] = sum;
+            }
+          }
+        }
+      });
+    }
+  }
+  const out = new Uint8ClampedArray(width * height * 4);
+  for (let p = 0; p < width * height; p++) {
+    const [l, cb, cr] = [planes[0][p] + 128, planes[1][p], planes[2][p]];
+    out[p * 4] = l + 1.402 * cr;
+    out[p * 4 + 1] = l - 0.344136 * cb - 0.714136 * cr;
+    out[p * 4 + 2] = l + 1.772 * cb;
+    out[p * 4 + 3] = 255;
+  }
+  return { width, height, data: out };
+}
+
+/** The side of the JPEG boards. */
+const S = 512;
+const sceneGrain = (() => {
+  const n = normal(random(21));
+  return Float32Array.from({ length: S * S * 3 }, () => n());
+})();
+
+/**
+ * A board for the JPEG grid: a clear sky in the top left (a soft gradient,
+ * light grain), ground of two textures elsewhere (clumps, the camera's
+ * grain); `paint` may change a pixel.
+ */
+function ground(
+  paint: (
+    x: number,
+    y: number,
+    v: [number, number, number],
+  ) => [number, number, number] = (_x, _y, v) => v,
+) {
+  const data = new Uint8ClampedArray(S * S * 4);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const k = (y * S + x) * 3;
+      const sky = x < S / 2 && y < S / 2;
+      const v = sky
+        ? 185 + (y / S) * 30
+        : 120 + clumps(x, y) * (x < S / 2 ? 0.6 : 1.2);
+      const by = sky ? 3 : 5;
+      const rgb = paint(x, y, [
+        v + sceneGrain[k] * by,
+        v + 6 + sceneGrain[k + 1] * by,
+        v + (sky ? 20 : -10) + sceneGrain[k + 2] * by,
+      ]);
+      data.set([...rgb, 255], (y * S + x) * 4);
+    }
+  }
+  return { width: S, height: S, data };
+}
+
+/** `into` with the square 300–428 px of `from` pasted in. */
+function pasted(
+  into: { width: number; height: number; data: Uint8ClampedArray },
+  from: { data: Uint8ClampedArray },
+) {
+  const data = Uint8ClampedArray.from(into.data);
+  for (let y = 300; y < 428; y++) {
+    const at = (y * S + 300) * 4;
+    data.set(from.data.subarray(at, at + 128 * 4), at);
+  }
+  return { width: S, height: S, data };
+}
+
+describe('finding where it was touched, from the picture alone', () => {
+  test('a JPEG as it was shows nothing, at quality 85, 90 and 95', () => {
+    for (const quality of [85, 90, 95]) {
+      const tells = findTells(jpeg(ground(), quality));
+      if (quality < 95) expect(tells.grid).not.toBeNull();
+      expect(tells.places).toEqual([]);
+    }
   });
 
   test('a part without the camera’s grain is found by its noise, where it is', () => {
     const tells = findTells(
-      picture((x, y) => (inPart(x, y) ? cleanFill(x, y) : gridded(x, y))),
+      picture((x, y) => (inPart(x, y) ? cleanFill(x, y) : plate(x, y))),
     );
     expect(tells.places.length).toBeGreaterThan(0);
     const [first] = tells.places;
@@ -323,11 +476,26 @@ describe('finding where it was touched, from the picture alone', () => {
     expect(first.area.x + first.area.width).toBeLessThanOrEqual(0.85);
   });
 
-  test('a part pasted without the grid every other part carries is found by it', () => {
-    const tells = findTells(
-      picture((x, y) => (inPart(x, y) ? plate(x, y) : gridded(x, y))),
-    );
-    expect(tells.places.some((place) => place.by.includes('grid'))).toBe(true);
+  test('a part pasted without the grid, or with it out of step, is found by it, where it is', () => {
+    const raw = ground();
+    for (const quality of [85, 90]) {
+      const saved = jpeg(raw, quality);
+      for (const from of [raw, jpeg(raw, quality, 3, 5)]) {
+        const { places } = findTells(pasted(saved, from));
+        expect(places).toHaveLength(1);
+        const [{ area, by }] = places;
+        expect(by).toContain('grid');
+        // The paste is 0.59–0.84 each way.
+        for (const [start, size] of [
+          [area.x, area.width],
+          [area.y, area.height],
+        ]) {
+          expect(start).toBeLessThanOrEqual(0.625);
+          expect(start + size).toBeGreaterThanOrEqual(0.8);
+          expect(start + size).toBeLessThanOrEqual(0.9);
+        }
+      }
+    }
   });
 
   test('a picture with no grid says none', () => {
@@ -368,20 +536,13 @@ describe('what an untouched photo does not give away', () => {
       v - 10 + noise(x, y, 2),
     ];
   };
-  const cells = (() => {
-    const next = random(11);
-    return Float32Array.from(
-      { length: (W / 8) * (H / 8) },
-      () => (next() - 0.5) * 24,
-    );
-  })();
-  /** The JPEG-like plate with a blown highlight: a band clipped to white. */
-  const blown: Paint = (x, y) => {
-    if (y >= 64 && y < 128 && x >= 32 && x < 160) return [255, 255, 255];
-    const step = cells[Math.floor(y / 8) * (W / 8) + Math.floor(x / 8)];
-    const [r, g, b] = plate(x, y);
-    return [r + step, g + step, b + step];
-  };
+  /** The JPEG board with a blown highlight: a band clipped to white, then saved at quality 90. */
+  const blown = jpeg(
+    ground((x, y, v) =>
+      y >= 330 && y < 420 && x >= 60 && x < 460 ? [255, 255, 255] : v,
+    ),
+    90,
+  );
 
   test('a clear sky over a textured ground', () => {
     expect(findTells(picture(skyOver)).places).toEqual([]);
@@ -396,7 +557,7 @@ describe('what an untouched photo does not give away', () => {
   });
 
   test('a blown highlight on a JPEG', () => {
-    const tells = findTells(picture(blown));
+    const tells = findTells(blown);
     expect(tells.grid).not.toBeNull();
     expect(tells.places).toEqual([]);
   });
@@ -473,16 +634,19 @@ describe('what a measure is given', () => {
   });
 });
 
-describe('a crop of the original at 4096 × 4096', () => {
-  // Measured alone on an M-series Mac: detail 4.9 s, noise 2.9 s, lines
-  // 4.7 s, tells 6.6 s, the process at most 0.8 GB (the 64 MB picture, its
-  // kinds and part, Vitest). Beside the other test files they take about
-  // three times as long. The budget is for what grows faster than the
-  // picture (a step over every pair of pixels would take hours here).
-  const BUDGET = { seconds: 60, rssMb: 3072 };
+describe('a picture of 2048 × 2048', () => {
+  // How long each measure takes, in Gaussian blurs (σ 2) of the same
+  // picture, each the best of three: the machine's speed and load cancel,
+  // and what grows faster than the picture (a step over every pair of
+  // pixels) would take hundreds. Measured on an M-series Mac under load:
+  // a part 600 px across 0.2–0.35 (it reads only round the part, so less
+  // the larger the picture), the whole picture's detail 0.8 and its tells
+  // 1.5–1.7; the process at most 0.4 GB (the 16 MB picture, its kinds and
+  // part, Vitest).
+  const BUDGET = { blurs: { part: 1, whole: 3 }, rssMb: 768 };
 
   test('each measure within its time and memory', () => {
-    const size = 4096;
+    const size = 2048;
     const fine = grain(5, 9);
     const data = new Uint8ClampedArray(size * size * 4);
     for (let y = 0; y < size; y++) {
@@ -497,33 +661,43 @@ describe('a crop of the original at 4096 × 4096', () => {
       }
     }
     const big = { width: size, height: size, data };
+    // A part 600 px across.
     const round = Uint8Array.from({ length: size * size }, (_, p) =>
-      ((p % size) - 2048) ** 2 + (Math.floor(p / size) - 2048) ** 2 < 600 ** 2
+      ((p % size) - 1024) ** 2 + (Math.floor(p / size) - 1024) ** 2 < 300 ** 2
         ? 255
         : 0,
     );
     const kinds = new Uint16Array(size * size).fill(1);
-    const memory = () =>
+    const best = (run: () => unknown) => {
+      let fastest = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < 3; i++) {
+        const start = performance.now();
+        run();
+        fastest = Math.min(fastest, performance.now() - start);
+      }
+      return fastest;
+    };
+    const blur = best(() => boxBlur(data.slice(), size, size, 2));
+    const blurs = (run: () => unknown) => best(run) / blur;
+    const took = {
+      part: [
+        blurs(() => detailMatch(big, { part: round })),
+        blurs(() => noiseMatch(big, round)),
+        blurs(() => lineBreaks(big, round)),
+      ],
+      whole: [
+        blurs(() => detailMatch(big, { kinds })),
+        blurs(() => findTells(big, { kinds })),
+      ],
+    };
+    const rss =
       (
         globalThis as { process?: { memoryUsage(): { rss: number } } }
       ).process?.memoryUsage().rss ?? 0;
-    const took: Record<string, { seconds: number; rssMb: number }> = {};
-    for (const [name, run] of [
-      ['detail', () => detailMatch(big, { part: round })],
-      ['noise', () => noiseMatch(big, round)],
-      ['lines', () => lineBreaks(big, round)],
-      ['tells', () => findTells(big, { kinds })],
-    ] as const) {
-      const start = performance.now();
-      run();
-      took[name] = {
-        seconds: Math.round(performance.now() - start) / 1000,
-        rssMb: Math.round(memory() / 2 ** 20),
-      };
+    for (const each of took.part) expect(each).toBeLessThan(BUDGET.blurs.part);
+    for (const each of took.whole) {
+      expect(each).toBeLessThan(BUDGET.blurs.whole);
     }
-    for (const { seconds, rssMb } of Object.values(took)) {
-      expect(seconds).toBeLessThan(BUDGET.seconds);
-      expect(rssMb).toBeLessThan(BUDGET.rssMb);
-    }
-  }, 300_000);
+    expect(rss / 2 ** 20).toBeLessThan(BUDGET.rssMb);
+  }, 120_000);
 });

@@ -9,19 +9,17 @@
 import type { Pixels } from '@photo/engine';
 
 import {
-  blur,
-  lightness,
+  boxed,
   type Mask,
   type MeasureProblem,
   median,
-  opaque,
-  ringOf,
-  ringReach,
+  type PartReading,
+  partReading,
+  type Reading,
   sizeProblem,
-  sobelAt,
 } from './scales';
 
-/** The least gradient (lightness a pixel, of a 1 px blur) an edge has: about five levels of 255 a pixel, over what grain leaves. */
+/** The least gradient (lightness a pixel, of the 3 × 3 mean, a blur of σ ≈ 0.82) an edge has: about five levels of 255 a pixel, over what grain leaves. */
 const EDGE = 0.02;
 /** How far (degrees) an edge's own direction may be from the line's to count for it: what a straight edge's pixels wander by. */
 const TURN = 8;
@@ -42,7 +40,7 @@ const SHIFT_LEAST = 2;
  * one straight line, which texture alone seldom makes.
  */
 const SIDE = 0.4;
-/** A side is read from this many pixels past the part: nearer, the part's edge (a fill blending in, the step itself) is still in the 1 px blur and the Sobel. */
+/** A side is read from this many pixels past the part: nearer, the part's edge (a fill blending in, the step itself) is still in the 3 × 3 mean and the Sobel. */
 const BLEND = 3;
 /**
  * The most (pixels) a side's edge may stray from the straight line fitted
@@ -56,6 +54,13 @@ const STRAY = 1.5;
  * on where grain or a shadow breaks it; under half, most of it was wiped.
  */
 const THROUGH = 0.5;
+/**
+ * A side found far off is that line's only when its edge is about as
+ * strong as the other side's, within this many times either way: one
+ * edge's contrast keeps within about a third along a few dozen pixels
+ * outside the part; twice or half is another edge.
+ */
+const LIKE = 2;
 
 export type LineBreak = {
   /**
@@ -76,22 +81,32 @@ export type LineBreak = {
 type Edges = { strength: Float32Array; angle: Float32Array };
 
 /**
- * Each pixel's edge strength and its gradient's direction (0–360°, toward
- * the lighter side): the two edges of a thin line face apart, so each is
- * followed as its own. None where the picture is under half opaque.
+ * Each pixel's edge strength (0 under `EDGE`) and its gradient's direction
+ * (0–360°, toward the lighter side), by Sobel on the 3 × 3 mean of the
+ * lightness: the two edges of a thin line face apart, so each is followed
+ * as its own. None where the picture is under half opaque.
  */
-function edgesOf(picture: Pixels): Edges {
-  const { width, height } = picture;
-  const seen = opaque(picture);
-  const light = blur(lightness(picture), width, height, 1, seen);
+function edgesOf(reading: Reading): Edges {
+  const { width, height } = reading.picture;
+  const seen = reading.seen();
+  const v = boxed(reading.light(), width, height, 1, reading.onlySeen());
   const strength = new Float32Array(width * height);
   const angle = new Float32Array(width * height);
+  const least = (EDGE * 8) ** 2;
   for (let y = 1; y < height - 1; y++) {
     for (let x = 1; x < width - 1; x++) {
       const p = y * width + x;
       if (!seen[p]) continue;
-      const [gx, gy] = sobelAt(light, width, x, y);
-      strength[p] = Math.hypot(gx, gy);
+      const a = v[p - width - 1];
+      const b = v[p - width + 1];
+      const c = v[p + width - 1];
+      const d = v[p + width + 1];
+      // Eight times Sobel's gradient, divided out once it is an edge.
+      const gx = b + 2 * v[p + 1] + d - a - 2 * v[p - 1] - c;
+      const gy = c + 2 * v[p + width] + d - a - 2 * v[p - width] - b;
+      const size = gx * gx + gy * gy;
+      if (size < least) continue;
+      strength[p] = Math.sqrt(size) / 8;
       angle[p] = ((Math.atan2(gy, gx) * 180) / Math.PI + 360) % 360;
     }
   }
@@ -115,15 +130,20 @@ function linesIn(
   const diagonal = Math.ceil(Math.hypot(width, height));
   const span = diagonal * 2 + 1;
   const votes = new Float32Array(360 * span);
+  const cos = Float64Array.from({ length: 360 }, (_, t) =>
+    Math.cos((t * Math.PI) / 180),
+  );
+  const sin = Float64Array.from({ length: 360 }, (_, t) =>
+    Math.sin((t * Math.PI) / 180),
+  );
   for (let p = 0; p < width * height; p++) {
-    if (!ring[p] || edges.strength[p] < EDGE) continue;
+    if (!ring[p] || !edges.strength[p]) continue;
     const x = p % width;
     const y = (p - x) / width;
     const own = Math.round(edges.angle[p]);
     for (let t = own - 2; t <= own + 2; t++) {
       const theta = (t + 360) % 360;
-      const r = (theta * Math.PI) / 180;
-      const rho = Math.round(x * Math.cos(r) + y * Math.sin(r)) + diagonal;
+      const rho = Math.round(x * cos[theta] + y * sin[theta]) + diagonal;
       votes[theta * span + rho] += 1;
     }
   }
@@ -233,19 +253,31 @@ export function lineBreaks(
 ): LineBreak[] | MeasureProblem {
   const problem = sizeProblem(picture, { part });
   if (problem) return problem;
-  const { width, height } = picture;
-  const reach = ringReach(width, height);
-  const ring = ringOf(part, width, height, reach);
-  const edges = edgesOf(picture);
+  const around = partReading(picture, part);
+  return around ? linesOfPart(around) : [];
+}
+
+/** `lineBreaks` of a part's reading, which the other measures of the part share. */
+export function linesOfPart({
+  reading,
+  part,
+  reach,
+  ring,
+}: PartReading): LineBreak[] {
+  const { width, height } = reading.picture;
+  const { box, whole } = reading;
+  const edges = edgesOf(reading);
   const enough = reach * SIDE;
   const breaks: LineBreak[] = [];
-  for (const { theta, rho } of linesIn(
-    edges,
-    ring,
-    width,
-    height,
-    enough * 2,
-  )) {
+  /**
+   * Follows the line `theta`, `rho` across the part, its breaks added.
+   * When both its sides are found and turn from it by more than half a
+   * degree (the Hough's whole degrees, or a line a few degrees off a row
+   * of lines crossing from one to the next), it is followed again along
+   * them once, through the first side: then its sides are looked for
+   * round where the line is.
+   */
+  const study = (theta: number, rho: number, again: boolean) => {
     const r = (theta * Math.PI) / 180;
     const [nx, ny] = [Math.cos(r), Math.sin(r)];
     const [dx, dy] = [-ny, nx];
@@ -271,6 +303,36 @@ export function lineBreaks(
       facing(t, offset - 1) > 0 ||
       facing(t, offset) > 0 ||
       facing(t, offset + 1) > 0;
+    /** Where `across` px from the line at t is, 0–1 of the whole picture. */
+    const point = (t: number, across: number) => ({
+      x:
+        Math.round(
+          ((box.x + rho * nx + t * dx + across * nx) / whole.width) * 1000,
+        ) / 1000,
+      y:
+        Math.round(
+          ((box.y + rho * ny + t * dy + across * ny) / whole.height) * 1000,
+        ) / 1000,
+    });
+    /**
+     * A fitted line's turn from this one's, in degrees: going on along t
+     * it heads off across by its slope, which turns its normal back.
+     */
+    const turnOf = (fit: (t: number) => number) =>
+      (-Math.atan(fit(1) - fit(0)) * 180) / Math.PI;
+    /** A fitted line's direction, 0–180°. */
+    const angleOf = (fit: (t: number) => number) =>
+      Math.round((((theta + 90 + turnOf(fit)) % 180) + 180) % 180);
+    /** The line along `fit` (its normal's direction and distance), to follow again. */
+    const along = (fit: (t: number) => number, t: number) => {
+      const turned = theta + turnOf(fit);
+      const q = (turned * Math.PI) / 180;
+      const [x, y] = [
+        rho * nx + t * dx + fit(t) * nx,
+        rho * ny + t * dy + fit(t) * ny,
+      ];
+      return [turned, x * Math.cos(q) + y * Math.sin(q)] as const;
+    };
     // The runs of the line in the part.
     const runs: [number, number][] = [];
     let start: number | null = null;
@@ -287,13 +349,19 @@ export function lineBreaks(
       if (t2 - t1 < 2) continue;
       /**
        * A side: from `from` outward by `step`, at each t the strongest
-       * facing edge within `band` px across (its place to a part of a
-       * pixel, the strength-weighted middle of it and its neighbours),
-       * fitted with a straight line; how much of its reach is in the
-       * picture.
+       * facing edge within `band` px across of `around` (its place to a
+       * part of a pixel, the strength-weighted middle of it and its
+       * neighbours), fitted with a straight line; how much of its reach is
+       * in the picture, and how strong its edge is.
        */
-      const side = (from: number, step: number, band: number) => {
+      const side = (
+        from: number,
+        step: number,
+        band: number,
+        around: (t: number) => number = () => 0,
+      ) => {
         const points: [number, number][] = [];
+        const strengths: number[] = [];
         let shown = 0;
         for (let i = BLEND; i <= reach; i++) {
           const t = from + step * i;
@@ -301,7 +369,8 @@ export function lineBreaks(
           shown++;
           let best = 0;
           let where = 0;
-          for (let o = -band; o <= band; o++) {
+          const middle = Math.round(around(t));
+          for (let o = middle - band; o <= middle + band; o++) {
             const s = facing(t, o);
             if (s > best) {
               best = s;
@@ -325,36 +394,91 @@ export function lineBreaks(
             across += s * (x * nx + y * ny - rho);
           }
           points.push([along / weight, across / weight]);
+          strengths.push(best);
         }
         const held = consensus(points);
-        return { held: held.length >= enough ? held : null, shown };
+        return {
+          held: held.length >= enough ? held : null,
+          shown,
+          strength: median(strengths),
+        };
       };
-      let before = side(t1, -1, SHIFT);
-      let after = side(t2, 1, SHIFT);
-      if (before.held && !after.held) after = side(t2, 1, reach);
-      if (after.held && !before.held) before = side(t1, -1, reach);
-      /** Where `across` px from the Hough line at t is, 0–1 of the picture. */
-      const point = (t: number, across: number) => ({
-        x:
-          Math.round(((rho * nx + t * dx + across * nx) / width) * 1000) / 1000,
-        y:
-          Math.round(((rho * ny + t * dy + across * ny) / height) * 1000) /
-          1000,
-      });
-      /** The fitted line's direction, 0–180°: the Hough line's turned by its slope. */
-      const angleOf = (fit: (t: number) => number) => {
-        const slope = fit(1) - fit(0);
-        const turn =
-          (Math.atan2(dy + slope * ny, dx + slope * nx) * 180) / Math.PI;
-        return Math.round(((turn % 180) + 180) % 180);
+      /**
+       * How far across a side's edge may be looked for, of what is within
+       * `out` px of the line: rows of bricks, stairs and lane lines
+       * repeat, and past half the gap between two of the side's lines
+       * (facing this way, each within a pixel of an edge on `enough` of
+       * its steps) the next one is as near.
+       */
+      const room = (from: number, step: number, out: number) => {
+        const many = new Uint16Array(2 * out + 3);
+        for (let i = BLEND; i <= reach; i++) {
+          const t = from + step * i;
+          if (at(t) < 0) continue;
+          for (let o = -out - 1; o <= out + 1; o++) {
+            if (facing(t, o) > 0) {
+              many[o + out]++;
+              many[o + out + 1]++;
+              many[o + out + 2]++;
+            }
+          }
+        }
+        let gap = Number.POSITIVE_INFINITY;
+        let last = Number.NEGATIVE_INFINITY;
+        for (let o = 1; o < many.length - 1; ) {
+          if (many[o] < enough) {
+            o++;
+            continue;
+          }
+          let end = o;
+          while (end + 1 < many.length - 1 && many[end + 1] >= enough) end++;
+          const middle = (o + end) / 2;
+          gap = Math.min(gap, middle - last);
+          last = middle;
+          o = end + 1;
+        }
+        return Math.floor(gap / 2);
       };
+      const close = (from: number, step: number) =>
+        Math.min(SHIFT, room(from, step, 2 * SHIFT + 1));
+      let before = side(t1, -1, close(t1, -1));
+      let after = side(t2, 1, close(t2, 1));
+      // A side not found near is looked for round where the other side's
+      // line goes on, as far as the ring's reach or half the gap between
+      // the other side's lines (where the next of a row is as near, it
+      // cannot be told which it is), and is the line's only when it is
+      // about as strong.
+      type Side = ReturnType<typeof side>;
+      const like = (one: Side, other: Side) =>
+        one.strength <= other.strength * LIKE &&
+        other.strength <= one.strength * LIKE;
+      if (before.held && !after.held) {
+        const [line] = fitLines([before.held]);
+        const out = Math.min(reach, room(t1, -1, reach));
+        const far = side(t2, 1, out, line);
+        if (!far.held || like(far, before)) after = far;
+      }
+      if (after.held && !before.held) {
+        const [line] = fitLines([after.held]);
+        const out = Math.min(reach, room(t2, 1, reach));
+        const far = side(t1, -1, out, line);
+        if (!far.held || like(far, after)) before = far;
+      }
       if (!before.held && !after.held) continue;
+      const fits = fitLines(
+        [before.held, after.held].filter((held): held is Points => !!held),
+      );
+      if (again && Math.abs(turnOf(fits[0])) > 0.5) {
+        const [turned, distance] = along(fits[0], before.held ? t1 : t2);
+        study(turned, distance, false);
+        continue;
+      }
       if (!before.held || !after.held) {
         // Seen on one side: it ends, if the picture goes on on the other.
         const was = !!before.held;
         const other = was ? after : before;
         if (other.shown < enough) continue;
-        const [fit] = fitLines([(before.held ?? after.held) as Points]);
+        const [fit] = fits;
         const [from, to] = was ? [t1, t2] : [t2, t1];
         breaks.push({
           kind: 'ends',
@@ -364,7 +488,7 @@ export function lineBreaks(
         });
         continue;
       }
-      const [was, is] = fitLines([before.held, after.held]);
+      const [was, is] = fits;
       const angle = angleOf(was);
       const ends = { from: point(t1, was(t1)), to: point(t2, is(t2)) };
       const shift = is((t1 + t2) / 2) - was((t1 + t2) / 2);
@@ -386,6 +510,15 @@ export function lineBreaks(
         breaks.push({ kind: 'missing', angle, ...ends });
       }
     }
+  };
+  for (const { theta, rho } of linesIn(
+    edges,
+    ring(),
+    width,
+    height,
+    enough * 2,
+  )) {
+    study(theta, rho, true);
   }
   // One break each. A line is found from many Hough lines (its two edges,
   // a thin line's facing apart; its halves, when shifted; the directions
@@ -393,7 +526,7 @@ export function lineBreaks(
   // A line that ends on one side and is found shifted from the other is
   // shifted.
   const apart = (a: LineBreak['from'], b: LineBreak['from']) =>
-    Math.hypot((a.x - b.x) * width, (a.y - b.y) * height);
+    Math.hypot((a.x - b.x) * whole.width, (a.y - b.y) * whole.height);
   const near = (a: LineBreak['from'], b: LineBreak['from']) =>
     apart(a, b) <= 2 * SHIFT;
   const same = (a: LineBreak, b: LineBreak) =>

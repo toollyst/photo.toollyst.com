@@ -8,19 +8,23 @@ import type { Pixels } from '@photo/engine';
 
 import { type QualityRegion, regionOnly, regionsOf } from './regions';
 import {
-  bands,
-  lightness,
+  type Bands,
+  cropValues,
   type Mask,
   type MeasureProblem,
   median,
-  opaque,
-  ringOf,
+  type PartReading,
+  partReading,
+  type Reading,
+  readingOf,
   ringReach,
   sizeProblem,
 } from './scales';
 
 /** The block sides the grain and the clumps are judged in, in pixels: a few times the size each band holds, so a block's mean is steady. */
 const BLOCKS = { fine: 16, middle: 32 } as const;
+const SIZES = ['fine', 'middle'] as const;
+type Size = (typeof SIZES)[number];
 /**
  * Detail under this share of what is around it is weak. One surface's
  * detail drifts from place to place with its light and its angle to the
@@ -74,95 +78,77 @@ function changedOf(now: Pixels, before: Pixels): Mask {
   return mask;
 }
 
-type Blocks = {
-  columns: number;
-  rows: number;
-  /** Mean detail per block, of its opaque pixels; -1 with none. */
-  energy: Float32Array;
-  /** The label most of each block has. */
-  kind: Int32Array;
-};
-
-function blocksOf(
-  values: Float32Array,
-  seen: Mask,
-  width: number,
-  height: number,
-  side: number,
-  kinds: Uint16Array,
-): Blocks {
-  const columns = Math.ceil(width / side);
-  const rows = Math.ceil(height / side);
-  const n = columns * rows;
-  const energy = new Float32Array(n);
-  const kind = new Int32Array(n);
-  const tally = new Map<number, number>();
-  for (let b = 0; b < n; b++) {
-    const x0 = (b % columns) * side;
-    const y0 = Math.floor(b / columns) * side;
-    let sum = 0;
-    let count = 0;
-    tally.clear();
-    // Kinds come in regions: a run of one label is counted at its end.
-    let label = -1;
-    let run = 0;
-    for (let y = y0; y < Math.min(height, y0 + side); y++) {
-      for (let x = x0; x < Math.min(width, x0 + side); x++) {
-        const p = y * width + x;
-        if (!seen[p]) continue;
-        sum += values[p];
-        count += 1;
-        if (kinds[p] === label) run++;
-        else {
-          if (run) tally.set(label, (tally.get(label) ?? 0) + run);
-          label = kinds[p];
-          run = 1;
-        }
-      }
-    }
-    if (run) tally.set(label, (tally.get(label) ?? 0) + run);
-    energy[b] = count ? sum / count : -1;
-    let most = 0;
-    for (const [each, many] of tally) {
-      if (many > most) {
-        kind[b] = each;
-        most = many;
-      }
-    }
-  }
-  return { columns, rows, energy, kind };
-}
-
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
+/** Where a reading's blocks go in the whole picture, for `regionsOf`. */
+const placeOf = ({ box, whole }: Reading) => ({
+  x: box.x,
+  y: box.y,
+  width: whole.width,
+  height: whole.height,
+});
+
+/** A band of a size: its values, and how a pixel finds its own (a value a pixel, or its half-size pixel's, `width` of them across). */
+type Band = { values: Float32Array; shift: number; width: number };
+
+const bandOf = (bands: Bands, size: Size, width: number): Band =>
+  size === 'fine'
+    ? { values: bands.fine, shift: 0, width }
+    : { values: bands.middle, shift: 1, width: bands.middleWidth };
+
 /**
- * One size's match of a part against its ring: the ring's median detail
- * per kind (a median, so what leaks in across the edge of another kind
- * does not count); each block's part (its pixels in the part) against its
- * kind's.
+ * The median of the band over the `ring` pixels seen, per label of
+ * `kinds` (all one without): a median, so what leaks in across the edge
+ * of another kind does not count. NaN for a label with none.
  */
+function ringLevels(
+  band: Band,
+  reading: Reading,
+  ring: Mask,
+  kinds: Uint16Array | undefined,
+): Float32Array {
+  const { width, height } = reading.picture;
+  const seen = reading.seen();
+  const { values, shift } = band;
+  const levels = new Float32Array(kinds ? 65536 : 1).fill(Number.NaN);
+  const starts = new Uint32Array(levels.length + 1);
+  for (let p = 0; p < width * height; p++) {
+    if (ring[p] && seen[p]) starts[(kinds ? kinds[p] : 0) + 1]++;
+  }
+  // Each label's values together, as a counting sort.
+  for (let k = 1; k < starts.length; k++) starts[k] += starts[k - 1];
+  const list = new Float32Array(starts[levels.length]);
+  const next = starts.slice(0, levels.length);
+  for (let y = 0; y < height; y++) {
+    const row = (y >> shift) * band.width;
+    for (let x = 0; x < width; x++) {
+      const p = y * width + x;
+      if (!ring[p] || !seen[p]) continue;
+      list[next[kinds ? kinds[p] : 0]++] = values[row + (x >> shift)];
+    }
+  }
+  for (let k = 0; k < levels.length; k++) {
+    if (starts[k + 1] > starts[k]) {
+      levels[k] = median(list.subarray(starts[k], starts[k + 1]));
+    }
+  }
+  return levels;
+}
+
+/** One size's match of a part against its ring: each block's part (its pixels in the part) against the ring's level of its kind. */
 function partMatch(
-  now: Float32Array,
-  was: Float32Array | null,
-  seen: Mask,
-  width: number,
-  height: number,
+  now: Band,
+  was: Band | null,
+  reading: Reading,
   side: number,
   part: Mask,
   ring: Mask,
   kinds: Uint16Array | undefined,
 ): ScaleMatch {
-  const kindAt = (p: number) => (kinds ? kinds[p] : 0);
-  const ringValues = new Map<number, number[]>();
-  for (let p = 0; p < width * height; p++) {
-    if (!ring[p] || !seen[p]) continue;
-    const list = ringValues.get(kindAt(p)) ?? [];
-    list.push(now[p]);
-    ringValues.set(kindAt(p), list);
-  }
-  const ringLevel = new Map(
-    [...ringValues].map(([label, list]) => [label, median(list)]),
-  );
+  const { width, height } = reading.picture;
+  const seen = reading.seen();
+  const levels = ringLevels(now, reading, ring, kinds);
+  const { values, shift } = now;
   const columns = Math.ceil(width / side);
   const rows = Math.ceil(height / side);
   const inside = new Float32Array(columns * rows);
@@ -173,19 +159,22 @@ function partMatch(
   let many = 0;
   let had = 0;
   for (let y = 0; y < height; y++) {
+    const blocks = ((y / side) | 0) * columns;
+    const row = (y >> shift) * now.width;
     for (let x = 0; x < width; x++) {
       const p = y * width + x;
       if (part[p] <= 127 || !seen[p]) continue;
-      const around = ringLevel.get(kindAt(p));
-      if (around === undefined) continue;
-      const b = Math.floor(y / side) * columns + Math.floor(x / side);
-      inside[b] += now[p];
+      const around = levels[kinds ? kinds[p] : 0];
+      if (Number.isNaN(around)) continue;
+      const q = row + (x >> shift);
+      const b = blocks + ((x / side) | 0);
+      inside[b] += values[q];
       expected[b] += around;
       count[b] += 1;
-      sum += now[p];
+      sum += values[q];
       expectedSum += around;
       many += 1;
-      if (was) had += was[p];
+      if (was) had += was.values[q];
     }
   }
   const weak = new Float32Array(columns * rows);
@@ -199,52 +188,182 @@ function partMatch(
     ring:
       many && expectedSum / many >= FLOOR ? round2(sum / expectedSum) : null,
     before: was && had > 0 ? round2(sum / had) : null,
-    weak: regionsOf(weak, columns, rows, side, width, height, 1).map(
-      regionOnly,
-    ),
+    weak: regionsOf(
+      weak,
+      columns,
+      rows,
+      side,
+      width,
+      height,
+      1,
+      placeOf(reading),
+    ).map(regionOnly),
   };
+}
+
+/** The label of `labels` with the most of `tallies`. */
+function most(labels: number[], tallies: number[]) {
+  let best = 0;
+  let kind = -1;
+  for (let i = 0; i < labels.length; i++) {
+    if (tallies[i] > best) {
+      best = tallies[i];
+      kind = labels[i];
+    }
+  }
+  return kind;
+}
+
+/**
+ * The label most of each block's seen pixels have, for the blocks of the
+ * grain (16 px) and of the clumps (32 px, four of those). Kinds come in
+ * regions: a block holds few labels, and a run of one is counted at its
+ * end.
+ */
+function blockKinds(kinds: Uint16Array, reading: Reading) {
+  const { width, height } = reading.picture;
+  const seen = reading.seen();
+  const side = BLOCKS.fine;
+  const columns = Math.ceil(width / side);
+  const rows = Math.ceil(height / side);
+  const labels: number[][] = [];
+  const tallies: number[][] = [];
+  for (let b = 0; b < columns * rows; b++) {
+    const x0 = (b % columns) * side;
+    const y0 = Math.floor(b / columns) * side;
+    const x1 = Math.min(width, x0 + side);
+    const y1 = Math.min(height, y0 + side);
+    const own: number[] = [];
+    const many: number[] = [];
+    let label = -1;
+    let run = 0;
+    const tally = () => {
+      const at = own.indexOf(label);
+      if (at < 0) {
+        own.push(label);
+        many.push(run);
+      } else many[at] += run;
+    };
+    for (let y = y0; y < y1; y++) {
+      for (let p = y * width + x0; p < y * width + x1; p++) {
+        if (!seen[p]) continue;
+        if (kinds[p] === label) run++;
+        else {
+          if (run) tally();
+          label = kinds[p];
+          run = 1;
+        }
+      }
+    }
+    if (run) tally();
+    labels.push(own);
+    tallies.push(many);
+  }
+  const fine = Int32Array.from(labels, (own, b) => most(own, tallies[b]));
+  const bigColumns = Math.ceil(width / BLOCKS.middle);
+  const middle = new Int32Array(bigColumns * Math.ceil(height / BLOCKS.middle));
+  for (let b = 0; b < middle.length; b++) {
+    const bx = (b % bigColumns) * 2;
+    const by = Math.floor(b / bigColumns) * 2;
+    const own: number[] = [];
+    const many: number[] = [];
+    for (let y = by; y < Math.min(rows, by + 2); y++) {
+      for (let x = bx; x < Math.min(columns, bx + 2); x++) {
+        const small = y * columns + x;
+        labels[small].forEach((label, i) => {
+          const at = own.indexOf(label);
+          if (at < 0) {
+            own.push(label);
+            many.push(tallies[small][i]);
+          } else many[at] += tallies[small][i];
+        });
+      }
+    }
+    middle[b] = most(own, many);
+  }
+  return { fine, middle };
+}
+
+/**
+ * Each block's mean of a band over its seen pixels (-1 with none): the
+ * grain's pixel by pixel, the clumps' by their half-size pixels, each
+ * weighed by how much of it is seen.
+ */
+function blockMeans(band: Band, reading: Reading, side: number) {
+  const { width, height } = reading.picture;
+  const columns = Math.ceil(width / side);
+  const rows = Math.ceil(height / side);
+  const sum = new Float64Array(columns * rows);
+  const count = new Float64Array(columns * rows);
+  if (!band.shift) {
+    const seen = reading.seen();
+    for (let y = 0; y < height; y++) {
+      const blocks = ((y / side) | 0) * columns;
+      for (let x = 0; x < width; x++) {
+        const p = y * width + x;
+        if (!seen[p]) continue;
+        const b = blocks + ((x / side) | 0);
+        sum[b] += band.values[p];
+        count[b] += 1;
+      }
+    }
+  } else {
+    const half = reading.half();
+    const small = side / 2;
+    for (let y = 0; y < half.height; y++) {
+      const blocks = ((y / small) | 0) * columns;
+      for (let x = 0; x < half.width; x++) {
+        const q = y * half.width + x;
+        const weight = half.share[q];
+        if (!weight) continue;
+        const b = blocks + ((x / small) | 0);
+        sum[b] += band.values[q] * weight;
+        count[b] += weight;
+      }
+    }
+  }
+  const energy = new Float32Array(columns * rows);
+  for (let b = 0; b < energy.length; b++) {
+    energy[b] = count[b] ? sum[b] / count[b] : -1;
+  }
+  return { columns, rows, energy };
 }
 
 /** Each block against the blocks of its kind a ring's reach around it, past its own neighbours (which may be quiet with it). */
 function neighbourMatch(
-  now: Float32Array,
-  seen: Mask,
-  width: number,
-  height: number,
+  band: Band,
+  reading: Reading,
   side: number,
-  kinds: Uint16Array,
+  kind: Int32Array,
 ): ScaleMatch {
-  const reach = ringReach(width, height);
-  const { columns, rows, energy, kind } = blocksOf(
-    now,
-    seen,
-    width,
-    height,
-    side,
-    kinds,
-  );
+  const { width, height } = reading.picture;
+  const reach = ringReach(reading.whole.width, reading.whole.height);
+  const { columns, rows, energy } = blockMeans(band, reading, side);
   const weak = new Float32Array(columns * rows);
   const span = Math.max(2, Math.ceil((reach * 2) / side));
   // Every few blocks over that reach (about 80 of them): a steady median
   // at any size of picture.
   const stride = Math.max(1, Math.floor(span / 4));
   const far = stride * Math.floor(span / stride);
+  const list = new Float32Array((2 * Math.floor(far / stride) + 1) ** 2);
   for (let by = 0; by < rows; by++) {
     for (let bx = 0; bx < columns; bx++) {
       const b = by * columns + bx;
       if (energy[b] < 0) continue;
-      const list: number[] = [];
+      let many = 0;
       for (let y = by - far; y <= by + far; y += stride) {
+        if (y < 0 || y >= rows) continue;
         for (let x = bx - far; x <= bx + far; x += stride) {
-          if (x < 0 || y < 0 || x >= columns || y >= rows) continue;
+          if (x < 0 || x >= columns) continue;
           if (Math.abs(x - bx) <= 1 && Math.abs(y - by) <= 1) continue;
           const o = y * columns + x;
-          if (energy[o] >= 0 && kind[o] === kind[b]) list.push(energy[o]);
+          if (energy[o] >= 0 && kind[o] === kind[b]) list[many++] = energy[o];
         }
       }
-      const expected = median(list);
       // Four or more, so one odd neighbour does not set what is expected.
-      if (list.length < 4 || expected < FLOOR) continue;
+      if (many < 4) continue;
+      const expected = median(list.subarray(0, many));
+      if (expected < FLOOR) continue;
       const share = energy[b] / expected;
       if (share < WEAK) weak[b] = Math.max(1, (1 - share) * 100);
     }
@@ -252,9 +371,16 @@ function neighbourMatch(
   return {
     ring: null,
     before: null,
-    weak: regionsOf(weak, columns, rows, side, width, height, 1).map(
-      regionOnly,
-    ),
+    weak: regionsOf(
+      weak,
+      columns,
+      rows,
+      side,
+      width,
+      height,
+      1,
+      placeOf(reading),
+    ).map(regionOnly),
   };
 }
 
@@ -277,7 +403,6 @@ export function detailMatch(
   picture: Pixels,
   options: DetailOptions = {},
 ): DetailMatch | MeasureProblem {
-  const { width, height } = picture;
   const { before, kinds } = options;
   const problem = sizeProblem(picture, {
     before,
@@ -286,43 +411,64 @@ export function detailMatch(
   });
   if (problem) return problem;
   const part = options.part ?? (before ? changedOf(picture, before) : null);
-  if (!part && !kinds) {
-    return {
-      fine: NONE,
-      middle: NONE,
-      notJudged: 'detail is judged against its own kind: give kinds or a part',
-    };
+  if (!part) {
+    return kinds
+      ? detailOfWhole(readingOf(picture), kinds)
+      : {
+          fine: NONE,
+          middle: NONE,
+          notJudged:
+            'detail is judged against its own kind: give kinds or a part',
+        };
   }
-  const seen = opaque(picture);
-  const now = bands(lightness(picture), width, height, seen);
-  const was = before
-    ? bands(lightness(before), width, height, opaque(before))
-    : null;
-  const ring = part
-    ? ringOf(part, width, height, ringReach(width, height))
-    : null;
-  const match = (size: 'fine' | 'middle') => {
-    if (!part || !ring) {
-      return neighbourMatch(
-        now[size],
-        seen,
-        width,
-        height,
-        BLOCKS[size],
-        kinds as Uint16Array,
-      );
-    }
-    return partMatch(
-      now[size],
-      was?.[size] ?? null,
-      seen,
-      width,
-      height,
+  const around = partReading(picture, part);
+  if (!around) return { fine: NONE, middle: NONE };
+  const { box } = around.reading;
+  return detailOfPart(around, {
+    before: before && readingOf(before, box),
+    kinds: kinds && cropValues(kinds, picture.width, box),
+  });
+}
+
+/**
+ * `detailMatch` of a part's reading, which the other measures of the part
+ * share; `before` and `kinds` are cut as the part's reading is.
+ */
+export function detailOfPart(
+  { reading, part, ring }: PartReading,
+  { before, kinds }: { before?: Reading; kinds?: Uint16Array } = {},
+): DetailMatch {
+  const { width } = reading.picture;
+  const now = reading.bands();
+  const was = before?.bands();
+  const [fine, middle] = SIZES.map((size) =>
+    partMatch(
+      bandOf(now, size, width),
+      was ? bandOf(was, size, width) : null,
+      reading,
       BLOCKS[size],
       part,
-      ring,
+      ring(),
       kinds,
-    );
-  };
-  return { fine: match('fine'), middle: match('middle') };
+    ),
+  );
+  return { fine, middle };
+}
+
+/** `detailMatch` of a whole picture's reading, each block against its neighbours of its kind. */
+export function detailOfWhole(
+  reading: Reading,
+  kinds: Uint16Array,
+): DetailMatch {
+  const now = reading.bands();
+  const kindOf = blockKinds(kinds, reading);
+  const [fine, middle] = SIZES.map((size) =>
+    neighbourMatch(
+      bandOf(now, size, reading.picture.width),
+      reading,
+      BLOCKS[size],
+      kindOf[size],
+    ),
+  );
+  return { fine, middle };
 }

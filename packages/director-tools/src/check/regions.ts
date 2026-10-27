@@ -21,7 +21,9 @@ export const regionOnly = ({ area, amount }: QualityRegion): QualityRegion => ({
  * `columns` × `rows` over a `width` × `height` picture (the last column
  * and row as wide as what is left), joined where they touch: every part
  * of at least `least` blocks, the biggest first, its amount the mean of
- * its blocks' rounded, with its blocks.
+ * its blocks' rounded, with its blocks. When the picture is a crop of a
+ * larger one, `within` says where (its corner, in pixels) and the larger
+ * one's size, and the parts are 0–1 of that.
  */
 export function regionsOf(
   flagged: Float32Array,
@@ -31,6 +33,12 @@ export function regionsOf(
   width: number,
   height: number,
   least: number,
+  within: { x: number; y: number; width: number; height: number } = {
+    x: 0,
+    y: 0,
+    width,
+    height,
+  },
 ): BlockRegion[] {
   const seen = new Uint8Array(columns * rows);
   const found: BlockRegion[] = [];
@@ -67,14 +75,16 @@ export function regionsOf(
     }
     if (queue.length < least) continue;
     const round = (v: number) => Math.round(v * 1000) / 1000;
-    const left = (x0 * block) / width;
-    const top = (y0 * block) / height;
+    const left = (within.x + x0 * block) / within.width;
+    const top = (within.y + y0 * block) / within.height;
+    const right = (within.x + Math.min(width, x1 * block)) / within.width;
+    const bottom = (within.y + Math.min(height, y1 * block)) / within.height;
     found.push({
       area: {
         x: round(left),
         y: round(top),
-        width: round(Math.min(1, (x1 * block) / width) - left),
-        height: round(Math.min(1, (y1 * block) / height) - top),
+        width: round(right - left),
+        height: round(bottom - top),
       },
       amount: Math.round(total / queue.length),
       blocks: queue.sort((a, b) => a - b),

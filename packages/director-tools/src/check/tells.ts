@@ -6,16 +6,14 @@
 
 import type { Pixels } from '@photo/engine';
 
-import { detailMatch } from './detail';
-import { deviationOf, flatness, residual } from './noise';
+import { detailOfWhole } from './detail';
 import { type QualityRegion, regionOnly, regionsOf } from './regions';
 import {
-  isMeasureProblem,
-  lightness,
-  type Mask,
+  deviationOf,
   type MeasureProblem,
   median,
-  readable,
+  type Reading,
+  readingOf,
   sizeProblem,
 } from './scales';
 
@@ -45,15 +43,37 @@ const SAME_LIGHT = 0.15;
 /** A picture has a grid when its steps on the grid lead the rest by this share (and surely): under it a grid is too faint to be lost by anything. */
 const GRID_LEAST = 0.06;
 /**
- * How many standard errors a lead must stand off to be sure: the
- * picture's grid above nothing, and a window's mark for lost (`GRID_LOST`
- * of the picture's lead) below what the window should show, so an
- * untouched window falls under it about once in a thousand. A window of
- * heavy texture, whose steps spread too much for that, is not judged.
+ * How many standard errors the picture's grid must stand above nothing:
+ * one-sided, about once in a thousand, and with the best of the 8 phases
+ * taken, about once in a hundred for a picture with no grid.
  */
 const GRID_SURE = 3;
-/** A window has lost the grid when its lead is under this share of the picture's: past what a JPEG's quantisation varies it by from block to block. */
+/** A window has lost the grid when its lead is under this share of what its neighbours show: past what a JPEG's quantisation varies it by from block to block. */
 const GRID_LOST = 0.5;
+/**
+ * The side of the windows the grid is judged in, in cells: 128 px, 128
+ * segments on the grid a way. A JPEG of quality 90 leaves a step of about
+ * half a level on its grid, and the grain spreads a segment's mean by
+ * about a level: a window that size holds the grid about 7 standard
+ * errors above none, enough to tell it lost over a whole picture's
+ * windows; one of 64 px, about 4.
+ */
+const WINDOW = 16;
+/** Windows start this many cells apart (64 px): half over one another, so a pasted part about a window across falls mostly in one. */
+const STRIDE = 8;
+/** How far round a window (in strides) its neighbours are, past those it overlaps: enough of a like texture to say what it should show. */
+const AROUND = 3;
+/**
+ * Neighbours whose steps (off the grid) are within this many times a
+ * window's either way are of a like texture: a JPEG's grid grows at most
+ * as the steps do, so an untouched window shows at least two thirds of
+ * what such neighbours show, above the mark for lost.
+ */
+const SAME_STEPS = 1.5;
+/** The chance an untouched picture shows a place where the grid was lost, over all its windows: one in a hundred. */
+const GRID_FALSE = 0.01;
+/** A segment (8 steps along a cell's side) is read when this many of its steps are between readable pixels. */
+const SEGMENT_LEAST = 4;
 /** Steps under this on average (0–1 of lightness, a quarter of a level) are a flat window: nothing to read a grid in. */
 const STEP_FLOOR = 0.25 / 255;
 
@@ -68,82 +88,335 @@ export type Tells = {
   notJudged: Partial<Record<Tell, string>>;
 };
 
-type PhaseSteps = {
-  sum: Float64Array;
-  squares: Float64Array;
-  count: Float64Array;
+/**
+ * Where the standard normal is passed with chance `p` (0–0.5), within
+ * 0.0005 (Abramowitz and Stegun 26.2.23).
+ */
+function upperQuantile(p: number) {
+  const t = Math.sqrt(-2 * Math.log(p));
+  return (
+    t -
+    (2.515517 + 0.802853 * t + 0.010328 * t * t) /
+      (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t)
+  );
+}
+
+/** The picture's steps in 8 px segments (see `stepsOf`). */
+type Segments = {
+  across: Float32Array;
+  down: Float32Array;
+  bands: number;
+  cells: number;
 };
 
-/** The steps across columns (or rows) of a part at each of the grid's 8 phases, between readable pixels only. */
-function phaseSteps(
-  light: Float32Array,
-  ok: Mask,
-  width: number,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  down: boolean,
-): PhaseSteps {
-  const sum = new Float64Array(GRID);
-  const squares = new Float64Array(GRID);
-  const count = new Float64Array(GRID);
-  for (let y = Math.max(1, y0); y < y1; y++) {
-    for (let x = Math.max(1, x0); x < x1; x++) {
-      const p = y * width + x;
-      const q = down ? p - width : p - 1;
-      if (!ok[p] || !ok[q]) continue;
-      const step = Math.abs(light[p] - light[q]);
-      const phase = (down ? y : x) % GRID;
-      sum[phase] += step;
-      squares[phase] += step * step;
-      count[phase] += 1;
+/**
+ * One pass over the readable pixels for two things. Each 32 px block's
+ * brightness and noise (from its flat pixels, Immerkær's residual as
+ * `residualAt`; -1 with too few). And the steps in 8 px segments:
+ * `across[band × width + x]` the mean step between columns x − 1 and x
+ * over the 8 rows of `band`, `down[y × cells + cell]` between rows y − 1
+ * and y over the 8 columns of `cell`; NaN with too few. A segment is the
+ * unit the grid's statistics count: one block pair's boundary, whose steps
+ * share the two blocks' difference and are not apart from one another.
+ */
+function stepsOf(reading: Reading, columns: number, rows: number) {
+  const { width, height } = reading.picture;
+  const light = reading.light();
+  const ok = reading.readable();
+  const flat = reading.flat();
+  const bands = Math.ceil(height / GRID);
+  const cells = Math.ceil(width / GRID);
+  const across = new Float32Array(bands * width);
+  const acrossMany = new Uint8Array(bands * width);
+  const down = new Float32Array(height * cells);
+  const downMany = new Uint8Array(height * cells);
+  const total = new Float64Array(columns * rows);
+  const many = new Uint32Array(columns * rows);
+  const sum = new Float64Array(columns * rows);
+  const read = new Uint32Array(columns * rows);
+  for (let y = 1; y < height; y++) {
+    const row = y * width;
+    const band = (y >> 3) * width;
+    const blocks = ((y / BLOCK) | 0) * columns;
+    const inner = y < height - 1;
+    for (let x = 1; x < width; x++) {
+      const p = row + x;
+      if (!ok[p]) continue;
+      const v = light[p];
+      if (ok[p - 1]) {
+        across[band + x] += Math.abs(v - light[p - 1]);
+        acrossMany[band + x]++;
+      }
+      const up = p - width;
+      if (ok[up]) {
+        const at = y * cells + (x >> 3);
+        down[at] += Math.abs(v - light[up]);
+        downMany[at]++;
+      }
+      if (!inner || x === width - 1) continue;
+      const b = blocks + ((x / BLOCK) | 0);
+      total[b] += v;
+      many[b] += 1;
+      if (!flat[p]) continue;
+      const below = p + width;
+      sum[b] += Math.abs(
+        light[up - 1] -
+          2 * light[up] +
+          light[up + 1] -
+          2 * (light[p - 1] - 2 * v + light[p + 1]) +
+          light[below - 1] -
+          2 * light[below] +
+          light[below + 1],
+      );
+      read[b] += 1;
     }
   }
-  return { sum, squares, count };
+  for (let i = 0; i < across.length; i++) {
+    across[i] =
+      acrossMany[i] >= SEGMENT_LEAST ? across[i] / acrossMany[i] : Number.NaN;
+  }
+  for (let i = 0; i < down.length; i++) {
+    down[i] = downMany[i] >= SEGMENT_LEAST ? down[i] / downMany[i] : Number.NaN;
+  }
+  const noise = new Float32Array(columns * rows).fill(-1);
+  const bright = new Float32Array(columns * rows);
+  for (let b = 0; b < columns * rows; b++) {
+    bright[b] = many[b] ? total[b] / many[b] : 0;
+    const bx = (b % columns) * BLOCK;
+    const by = Math.floor(b / columns) * BLOCK;
+    const size =
+      (Math.min(width, bx + BLOCK) - bx) * (Math.min(height, by + BLOCK) - by);
+    if (read[b] >= FLAT_LEAST * size) noise[b] = deviationOf(sum[b], read[b]);
+  }
+  const segments: Segments = { across, down, bands, cells };
+  return { noise, bright, segments };
+}
+
+/** A grid's lead (how much more the steps on it are than off it), its standard error, and the mean step there. */
+type Lead = { lead: number; error: number; steps: number };
+
+/**
+ * The segments of cells `x0`–`x1` across and `y0`–`y1` down, by phase,
+ * one pass: each way, each segment's step less the mean of the two beside
+ * it in its band (left and right, or above and below). What a texture
+ * adds to a step changes little from one column to the next, so it falls
+ * out, even where the texture repeats near the grid's 8 px and the phases
+ * would sample it unevenly; the grid's own step is left. And the mean of
+ * all the steps: how much texture there is.
+ */
+function phaseSteps(
+  segments: Segments,
+  width: number,
+  height: number,
+  [x0, y0, x1, y1]: [number, number, number, number],
+) {
+  const { across, down, cells } = segments;
+  const most = (y1 - y0) * (x1 - x0);
+  const ways = [0, 1].map(() => ({
+    lists: Array.from({ length: GRID }, () => new Float32Array(most)),
+    counts: new Uint32Array(GRID),
+    sum: 0,
+    many: 0,
+  }));
+  const add = (
+    way: (typeof ways)[number],
+    phase: number,
+    v: number,
+    before: number,
+    after: number,
+  ) => {
+    way.sum += v;
+    way.many += 1;
+    if (Number.isNaN(before) || Number.isNaN(after)) return;
+    way.lists[phase][way.counts[phase]++] = v - (before + after) / 2;
+  };
+  for (let band = y0; band < y1; band++) {
+    const row = band * width;
+    const end = Math.min(width - 1, x1 * GRID);
+    for (let x = Math.max(2, x0 * GRID); x < end; x++) {
+      const v = across[row + x];
+      if (Number.isNaN(v)) continue;
+      add(ways[0], x & 7, v, across[row + x - 1], across[row + x + 1]);
+    }
+  }
+  const end = Math.min(height - 1, y1 * GRID);
+  for (let y = Math.max(2, y0 * GRID); y < end; y++) {
+    for (let cell = x0; cell < x1; cell++) {
+      const v = down[y * cells + cell];
+      if (Number.isNaN(v)) continue;
+      const before = down[(y - 1) * cells + cell];
+      add(ways[1], y & 7, v, before, down[(y + 1) * cells + cell]);
+    }
+  }
+  return ways;
 }
 
 /**
- * The steps at `phase` against the others': how much they lead (0–1 of
- * lightness), the standard error of that lead, and the mean of them all.
- * Null with too few steps to say.
+ * A list's middle and spread, robustly: its median, and 1.4826 times the
+ * median distance from it (the deviation, were it normal). A few far off
+ * (a straight edge of the picture lying on the grid: a horizon, a wall)
+ * move neither. The list is reordered.
  */
-function leadOf({ sum, squares, count }: PhaseSteps, phase: number) {
-  let offSum = 0;
-  let offSquares = 0;
-  let offCount = 0;
-  for (let i = 0; i < GRID; i++) {
-    if (i === phase) continue;
-    offSum += sum[i];
-    offSquares += squares[i];
-    offCount += count[i];
+function middleOf(values: Float32Array): [number, number] {
+  const middle = median(values);
+  for (let i = 0; i < values.length; i++) {
+    values[i] = Math.abs(values[i] - middle);
   }
-  const on = count[phase];
-  if (on < 16 || offCount < 16) return null;
-  const onMean = sum[phase] / on;
-  const offMean = offSum / offCount;
-  const onVar = Math.max(0, squares[phase] / on - onMean * onMean);
-  const offVar = Math.max(0, offSquares / offCount - offMean * offMean);
+  return [middle, 1.4826 * median(values)];
+}
+
+/**
+ * How much the segments on `phase` lead the others (their medians), its
+ * standard error (a median's: 1.25 times a mean's) and the mean step;
+ * null with under 8 on it. The phases either side are not among the
+ * others: the steps beside theirs hold the grid's.
+ */
+function leadOf(
+  way: ReturnType<typeof phaseSteps>[number],
+  phase: number,
+): Lead | null {
+  const on = way.counts[phase];
+  let off = 0;
+  for (let i = 0; i < GRID; i++) {
+    if ((i - phase + GRID + 1) % GRID > 2) off += way.counts[i];
+  }
+  if (on < GRID || off < GRID) return null;
+  const others = new Float32Array(off);
+  let at = 0;
+  for (let i = 0; i < GRID; i++) {
+    if ((i - phase + GRID + 1) % GRID <= 2) continue;
+    others.set(way.lists[i].subarray(0, way.counts[i]), at);
+    at += way.counts[i];
+  }
+  const [onMiddle, onSpread] = middleOf(
+    Float32Array.from(way.lists[phase].subarray(0, on)),
+  );
+  const [offMiddle, offSpread] = middleOf(others);
   return {
-    lead: onMean - offMean,
-    error: Math.sqrt(onVar / on + offVar / offCount),
-    off: offMean,
-    mean: (sum[phase] + offSum) / (on + offCount),
+    lead: onMiddle - offMiddle,
+    error: 1.25 * Math.sqrt(onSpread ** 2 / on + offSpread ** 2 / off),
+    steps: way.sum / way.many,
   };
 }
 
-/** The phase whose steps lead most. */
-function bestPhase(steps: PhaseSteps) {
-  let best = 0;
-  let most = -Infinity;
-  for (let phase = 0; phase < GRID; phase++) {
-    const lead = leadOf(steps, phase)?.lead ?? -Infinity;
-    if (lead > most) {
-      most = lead;
-      best = phase;
+/** The two ways' leads as one: their mean, its error, their steps. */
+const both = (a: Lead, d: Lead): Lead => ({
+  lead: (a.lead + d.lead) / 2,
+  error: Math.sqrt(a.error ** 2 + d.error ** 2) / 2,
+  steps: (a.steps + d.steps) / 2,
+});
+
+/** The picture's JPEG grid: the phase each way whose segments lead most, when it surely leads. */
+function gridOf(reading: Reading, segments: Segments) {
+  const { width, height } = reading.picture;
+  const whole: [number, number, number, number] = [
+    0,
+    0,
+    segments.cells,
+    segments.bands,
+  ];
+  const ways = phaseSteps(segments, width, height, whole);
+  /** The phase whose segments lead most, and its lead. */
+  const bestOf = (way: (typeof ways)[number]) => {
+    let best: { phase: number; lead: Lead } | null = null;
+    for (let phase = 0; phase < GRID; phase++) {
+      const lead = leadOf(way, phase);
+      if (lead && (!best || lead.lead > best.lead.lead)) best = { phase, lead };
+    }
+    return best;
+  };
+  const a = bestOf(ways[0]);
+  const d = bestOf(ways[1]);
+  const sure = (lead: Lead) =>
+    lead.steps > 0 &&
+    lead.lead / lead.steps >= GRID_LEAST &&
+    lead.lead >= GRID_SURE * lead.error;
+  return a && d && sure(a.lead) && sure(d.lead)
+    ? { px: a.phase, py: d.phase, a: a.lead, d: d.lead }
+    : null;
+}
+
+/**
+ * The windows where the grid was lost: each window's lead against what
+ * its neighbours of a like texture show (their median), under half of it
+ * and surely so (by its error and the median's), the bar raised for the
+ * number of windows so an untouched picture shows a place once in a
+ * hundred. Each such window's amount.
+ */
+function lostGrid(
+  reading: Reading,
+  segments: Segments,
+  px: number,
+  py: number,
+) {
+  const { width, height } = reading.picture;
+  const columns = Math.max(
+    1,
+    Math.ceil((segments.cells - WINDOW) / STRIDE) + 1,
+  );
+  const rows = Math.max(1, Math.ceil((segments.bands - WINDOW) / STRIDE) + 1);
+  const leads: (Lead | null)[] = [];
+  const spans: [number, number, number, number][] = [];
+  for (let wy = 0; wy < rows; wy++) {
+    for (let wx = 0; wx < columns; wx++) {
+      // The last flush with the picture's edge, so each is whole.
+      const x0 = Math.max(0, Math.min(wx * STRIDE, segments.cells - WINDOW));
+      const y0 = Math.max(0, Math.min(wy * STRIDE, segments.bands - WINDOW));
+      const span: [number, number, number, number] = [
+        x0,
+        y0,
+        Math.min(segments.cells, x0 + WINDOW),
+        Math.min(segments.bands, y0 + WINDOW),
+      ];
+      spans.push(span);
+      const [a, d] = phaseSteps(segments, width, height, span);
+      const la = leadOf(a, px);
+      const ld = leadOf(d, py);
+      const lead = la && ld ? both(la, ld) : null;
+      leads.push(lead && lead.steps >= STEP_FLOOR ? lead : null);
     }
   }
-  return best;
+  const read = leads.filter(Boolean).length;
+  const z = upperQuantile(GRID_FALSE / Math.max(1, read));
+  const lost: { span: [number, number, number, number]; amount: number }[] = [];
+  const near = new Float32Array((2 * AROUND + 1) ** 2);
+  const errors = new Float32Array(near.length);
+  for (let w = 0; w < leads.length; w++) {
+    const own = leads[w];
+    if (!own) continue;
+    const wx = w % columns;
+    const wy = (w - wx) / columns;
+    let many = 0;
+    for (let y = wy - AROUND; y <= wy + AROUND; y++) {
+      for (let x = wx - AROUND; x <= wx + AROUND; x++) {
+        if (x < 0 || y < 0 || x >= columns || y >= rows) continue;
+        // Not those it overlaps: they share what it holds.
+        if (Math.abs(x - wx) <= 1 && Math.abs(y - wy) <= 1) continue;
+        const other = leads[y * columns + x];
+        if (!other) continue;
+        if (other.steps > own.steps * SAME_STEPS) continue;
+        if (own.steps > other.steps * SAME_STEPS) continue;
+        near[many] = other.lead;
+        errors[many] = other.error;
+        many += 1;
+      }
+    }
+    // Four or more, so one odd neighbour (a touched one) does not set it.
+    if (many < 4) continue;
+    const expected = median(near.subarray(0, many));
+    // A median of m is about 1.25 / √m of one's error off.
+    const error = Math.hypot(
+      own.error,
+      (1.25 * median(errors.subarray(0, many))) / Math.sqrt(many),
+    );
+    if (own.lead >= GRID_LOST * expected) continue;
+    if (expected - own.lead < z * error) continue;
+    lost.push({
+      span: spans[w],
+      amount: Math.max(1, (1 - Math.max(0, own.lead) / expected) * 100),
+    });
+  }
+  return lost;
 }
 
 /**
@@ -154,11 +427,10 @@ function bestPhase(steps: PhaseSteps) {
  * over 40 % under that of their neighbours of their kind, only with
  * `kinds` (`detailMatch`); without them a sky or a soft background would
  * read as touched, so it is not judged. Grid, when the picture carries a
- * JPEG grid: 64 px windows (a block at a time, the last flush with the
- * picture's edge) where under half of it shows, judged only where the
- * window has steps to read (not flat or clipped) and the grid would stand
- * out of its texture. Touching places are joined; each says which tells
- * it has. A problem when the kinds are not the picture's size.
+ * JPEG grid: 64 px windows where under half of what their neighbours of a
+ * like texture show is left, and surely so, counted in the 8 px segments
+ * along the cells' sides. Touching places are joined; each says which
+ * tells it has. A problem when the kinds are not the picture's size.
  */
 export function findTells(
   picture: Pixels,
@@ -166,9 +438,12 @@ export function findTells(
 ): Tells | MeasureProblem {
   const problem = sizeProblem(picture, { kinds: options.kinds });
   if (problem) return problem;
-  const { width, height } = picture;
-  const light = lightness(picture);
-  const ok = readable(picture);
+  return tellsOf(readingOf(picture), options.kinds);
+}
+
+/** `findTells` of a whole picture's reading, which other measures share. */
+export function tellsOf(reading: Reading, kinds?: Uint16Array): Tells {
+  const { width, height } = reading.picture;
   const columns = Math.ceil(width / BLOCK);
   const rows = Math.ceil(height / BLOCK);
   const n = columns * rows;
@@ -178,54 +453,30 @@ export function findTells(
     grid: new Float32Array(n),
   };
   const notJudged: Tells['notJudged'] = {};
-  // Noise per block, from its flat, readable pixels.
-  const flat = flatness(light, width, height);
-  const res = residual(light, width, height);
-  const noise = new Float32Array(n).fill(-1);
-  const bright = new Float32Array(n);
-  for (let b = 0; b < n; b++) {
-    const bx = (b % columns) * BLOCK;
-    const by = Math.floor(b / columns) * BLOCK;
-    let total = 0;
-    let many = 0;
-    let sum = 0;
-    let read = 0;
-    for (let y = by; y < Math.min(height, by + BLOCK); y++) {
-      for (let x = bx; x < Math.min(width, bx + BLOCK); x++) {
-        const p = y * width + x;
-        if (!ok[p]) continue;
-        total += light[p];
-        many += 1;
-        if (!flat[p]) continue;
-        sum += Math.abs(res[p]);
-        read += 1;
-      }
-    }
-    bright[b] = many ? total / many : 0;
-    const size =
-      (Math.min(width, bx + BLOCK) - bx) * (Math.min(height, by + BLOCK) - by);
-    if (read >= FLAT_LEAST * size) noise[b] = deviationOf(sum, read);
-  }
+  // Noise: each block against those around it of a like brightness.
+  const { noise, bright, segments } = stepsOf(reading, columns, rows);
   const span = 4;
+  const list = new Float32Array((2 * span + 1) ** 2);
   for (let b = 0; b < n; b++) {
     if (noise[b] < 0) continue;
     const bx = b % columns;
     const by = Math.floor(b / columns);
-    const list: number[] = [];
+    let many = 0;
     for (let y = by - span; y <= by + span; y++) {
       for (let x = bx - span; x <= bx + span; x++) {
         if (x < 0 || y < 0 || x >= columns || y >= rows) continue;
         if (Math.abs(x - bx) <= 1 && Math.abs(y - by) <= 1) continue;
         const o = y * columns + x;
         if (noise[o] >= 0 && Math.abs(bright[o] - bright[b]) <= SAME_LIGHT) {
-          list.push(noise[o]);
+          list[many++] = noise[o];
         }
       }
     }
-    const expected = median(list);
     // Four or more, so one odd neighbour does not set what is expected;
     // next to no noise anywhere around (a clean render) has none to keep.
-    if (list.length < 4 || expected < 0.5 / 255) continue;
+    if (many < 4) continue;
+    const expected = median(list.subarray(0, many));
+    if (expected < 0.5 / 255) continue;
     const share = noise[b] / expected;
     if (share < 1 / NOISE_OFF) flags.noise[b] = (1 - share) * 100;
     else if (share > NOISE_OFF) {
@@ -233,73 +484,59 @@ export function findTells(
     }
   }
   // Detail: the weak parts, on these blocks; only against their own kind.
-  const detail = detailMatch(picture, { kinds: options.kinds });
-  if (isMeasureProblem(detail)) return detail;
-  if (detail.notJudged) notJudged.detail = detail.notJudged;
-  for (const { area, amount } of [...detail.fine.weak, ...detail.middle.weak]) {
-    const x0 = Math.floor((area.x * width) / BLOCK);
-    const y0 = Math.floor((area.y * height) / BLOCK);
-    const x1 = Math.ceil(((area.x + area.width) * width) / BLOCK);
-    const y1 = Math.ceil(((area.y + area.height) * height) / BLOCK);
-    for (let y = y0; y < Math.min(rows, y1); y++) {
-      for (let x = x0; x < Math.min(columns, x1); x++) {
-        const b = y * columns + x;
-        flags.detail[b] = Math.max(flags.detail[b], amount);
+  if (kinds) {
+    const detail = detailOfWhole(reading, kinds);
+    for (const { area, amount } of [
+      ...detail.fine.weak,
+      ...detail.middle.weak,
+    ]) {
+      const x0 = Math.floor((area.x * width) / BLOCK);
+      const y0 = Math.floor((area.y * height) / BLOCK);
+      const x1 = Math.ceil(((area.x + area.width) * width) / BLOCK);
+      const y1 = Math.ceil(((area.y + area.height) * height) / BLOCK);
+      for (let y = y0; y < Math.min(rows, y1); y++) {
+        for (let x = x0; x < Math.min(columns, x1); x++) {
+          const b = y * columns + x;
+          flags.detail[b] = Math.max(flags.detail[b], amount);
+        }
       }
     }
+  } else {
+    notJudged.detail =
+      'detail is judged against its own kind: give kinds or a part';
   }
-  // The JPEG grid: the picture's, then each window's at its phase.
-  const across = phaseSteps(light, ok, width, 0, 0, width, height, false);
-  const downs = phaseSteps(light, ok, width, 0, 0, width, height, true);
-  const px = bestPhase(across);
-  const py = bestPhase(downs);
-  const picA = leadOf(across, px);
-  const picD = leadOf(downs, py);
-  const sure = (lead: ReturnType<typeof leadOf>) =>
-    !!lead &&
-    lead.off > 0 &&
-    lead.lead / lead.off >= GRID_LEAST &&
-    lead.lead >= GRID_SURE * lead.error;
-  const grid =
-    picA && picD && sure(picA) && sure(picD)
-      ? {
-          x: px,
-          y: py,
-          strength:
-            Math.round(
-              Math.min(picA.lead / picA.off, picD.lead / picD.off) * 100,
-            ) / 100,
-        }
-      : null;
-  if (grid && picA && picD) {
-    const pictureLead = (picA.lead + picD.lead) / 2;
-    const seen = new Set<string>();
-    for (let b = 0; b < n; b++) {
-      const x0 = Math.max(
-        0,
-        Math.min((b % columns) * BLOCK, width - 2 * BLOCK),
-      );
-      const y0 = Math.max(
-        0,
-        Math.min(Math.floor(b / columns) * BLOCK, height - 2 * BLOCK),
-      );
-      if (seen.has(`${x0},${y0}`)) continue;
-      seen.add(`${x0},${y0}`);
-      const x1 = Math.min(width, x0 + 2 * BLOCK);
-      const y1 = Math.min(height, y0 + 2 * BLOCK);
-      const a = leadOf(phaseSteps(light, ok, width, x0, y0, x1, y1, false), px);
-      const d = leadOf(phaseSteps(light, ok, width, x0, y0, x1, y1, true), py);
-      if (!a || !d) continue;
-      if ((a.mean + d.mean) / 2 < STEP_FLOOR) continue;
-      const lead = (a.lead + d.lead) / 2;
-      const error = Math.sqrt(a.error ** 2 + d.error ** 2) / 2;
-      if (pictureLead * (1 - GRID_LOST) < GRID_SURE * error) continue;
-      if (lead >= GRID_LOST * pictureLead) continue;
-      const lost = Math.max(1, (1 - Math.max(0, lead) / pictureLead) * 100);
-      for (let y = Math.floor(y0 / BLOCK); y * BLOCK < y1; y++) {
-        for (let x = Math.floor(x0 / BLOCK); x * BLOCK < x1; x++) {
-          const o = y * columns + x;
-          flags.grid[o] = Math.max(flags.grid[o], lost);
+  // The JPEG grid: the picture's, then each window's against its own.
+  const found = gridOf(reading, segments);
+  const grid = found
+    ? {
+        x: found.px,
+        y: found.py,
+        strength:
+          Math.round(
+            Math.min(
+              found.a.lead / found.a.steps,
+              found.d.lead / found.d.steps,
+            ) * 100,
+          ) / 100,
+      }
+    : null;
+  if (found) {
+    for (const { span: cells, amount } of lostGrid(
+      reading,
+      segments,
+      found.px,
+      found.py,
+    )) {
+      // The blocks the window's cells are in.
+      const [x0, y0, x1, y1] = cells.map((cell) => (cell * GRID) / BLOCK);
+      for (let y = Math.floor(y0); y < Math.min(rows, Math.ceil(y1)); y++) {
+        for (
+          let x = Math.floor(x0);
+          x < Math.min(columns, Math.ceil(x1));
+          x++
+        ) {
+          const b = y * columns + x;
+          flags.grid[b] = Math.max(flags.grid[b], amount);
         }
       }
     }
