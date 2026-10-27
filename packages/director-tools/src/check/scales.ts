@@ -168,30 +168,41 @@ const CLIPPED = Uint8Array.from({ length: 256 }, (_, v) =>
  * clipped channel holds no noise, so it would read as cleaned.
  */
 export function readable({ width, height, data }: Pixels): Mask {
-  const n = width * height;
-  // Each pixel bad, then bad with a neighbour across, then up or down.
-  const bad = new Uint8Array(n);
-  for (let p = 0, i = 0; p < n; p++, i += 4) {
-    bad[p] =
+  const out = new Uint8Array(width * height);
+  // Each row's pixels bad with a neighbour across, three rows kept as it
+  // goes down; a pixel is readable when none of the three is.
+  const rows = [0, 1, 2].map(() => new Uint8Array(width));
+  const bad = (p: number) => {
+    const i = p * 4;
+    return (
       CLIPPED[data[i]] |
       CLIPPED[data[i + 1]] |
       CLIPPED[data[i + 2]] |
-      (data[i + 3] < 128 ? 1 : 0);
-  }
-  const across = new Uint8Array(n);
-  for (let y = 0; y < height; y++) {
+      (data[i + 3] < 128 ? 1 : 0)
+    );
+  };
+  const badAcross = (y: number, into: Uint8Array) => {
     const row = y * width;
+    let before = bad(row);
+    let here = bad(row + 1);
     for (let x = 1; x < width - 1; x++) {
-      const p = row + x;
-      across[p] = bad[p - 1] | bad[p] | bad[p + 1];
+      const after = bad(row + x + 1);
+      into[x] = before | here | after;
+      before = here;
+      here = after;
     }
-  }
-  const out = new Uint8Array(n);
+  };
+  if (height < 3 || width < 3) return out;
+  badAcross(0, rows[0]);
+  badAcross(1, rows[1]);
   for (let y = 1; y < height - 1; y++) {
+    const above = rows[(y - 1) % 3];
+    const middle = rows[y % 3];
+    const below = rows[(y + 1) % 3];
+    badAcross(y + 1, below);
     const row = y * width;
     for (let x = 1; x < width - 1; x++) {
-      const p = row + x;
-      out[p] = across[p - width] | across[p] | across[p + width] ? 0 : 1;
+      out[row + x] = above[x] | middle[x] | below[x] ? 0 : 1;
     }
   }
   return out;
@@ -359,18 +370,28 @@ function doubled(
     const low = Math.floor(at);
     return [low, Math.min(most - 1, low + 1), at - low] as const;
   };
-  const columns = Array.from({ length: width }, (_, x) => place(x, w));
+  const lefts = new Int32Array(width);
+  const rights = new Int32Array(width);
+  const acrosses = new Float64Array(width);
+  for (let x = 0; x < width; x++) {
+    [lefts[x], rights[x], acrosses[x]] = place(x, w);
+  }
   for (let y = 0; y < height; y++) {
     const [top, bottom, down] = place(y, h);
+    const upperRow = top * w;
+    const lowerRow = bottom * w;
+    const row = y * width;
     for (let x = 0; x < width; x++) {
-      const [left, right, across] = columns[x];
+      const left = lefts[x];
+      const right = rights[x];
+      const across = acrosses[x];
       const upper =
-        values[top * w + left] +
-        (values[top * w + right] - values[top * w + left]) * across;
+        values[upperRow + left] +
+        (values[upperRow + right] - values[upperRow + left]) * across;
       const lower =
-        values[bottom * w + left] +
-        (values[bottom * w + right] - values[bottom * w + left]) * across;
-      out[y * width + x] = upper + (lower - upper) * down;
+        values[lowerRow + left] +
+        (values[lowerRow + right] - values[lowerRow + left]) * across;
+      out[row + x] = upper + (lower - upper) * down;
     }
   }
   return out;
@@ -715,6 +736,102 @@ export function median(values: Float32Array | number[]): number {
   let lower = values[0];
   for (let i = 1; i < k; i++) if (values[i] > lower) lower = values[i];
   return (lower + values[k]) / 2;
+}
+
+/** Float32 values in order as whole numbers (−∞ … +∞), and back: what a bisection over values steps through. */
+const bits = new Float32Array(1);
+const bitsOf = new Uint32Array(bits.buffer);
+function orderOf(v: number): number {
+  bits[0] = v;
+  const u = bitsOf[0];
+  return (u & 0x80000000 ? ~u : u | 0x80000000) >>> 0;
+}
+function floatAt(order: number): number {
+  bitsOf[0] = order & 0x80000000 ? order & 0x7fffffff : ~order;
+  return bits[0];
+}
+
+/** How many of `list` (sorted) are at most `t`. */
+function atMost(list: Float32Array, t: number): number {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid] <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** How many of `list` (sorted) are within `t` of `m`, as `median` would store each distance (a float). */
+function within(list: Float32Array, m: number, t: number): number {
+  // Those under m, whose distance falls as the values rise; from m on it grows.
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid] < m) lo = mid + 1;
+    else hi = mid;
+  }
+  const split = lo;
+  lo = 0;
+  hi = split;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (Math.fround(m - list[mid]) <= t) hi = mid;
+    else lo = mid + 1;
+  }
+  const below = split - lo;
+  lo = split;
+  hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (Math.fround(list[mid] - m) <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  return below + lo - split;
+}
+
+/** The `k`-th least (from 0) of a value over `lists`, given how many are at most `t`: the least float with more than `k` at most it. */
+function kth(count: (t: number) => number, k: number): number {
+  let lo = orderOf(Number.NEGATIVE_INFINITY);
+  let hi = orderOf(Number.POSITIVE_INFINITY);
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (count(floatAt(mid)) > k) hi = mid;
+    else lo = mid + 1;
+  }
+  // −0 counts as 0 does: the value, not its sign.
+  return floatAt(lo) || 0;
+}
+
+/** `median`'s middle of `n` values from their order statistics. */
+function middleBy(count: (t: number) => number, n: number): number {
+  if (!n) return 0;
+  const k = n >> 1;
+  const upper = kth(count, k);
+  return n % 2 ? upper : (kth(count, k - 1) + upper) / 2;
+}
+
+/**
+ * The median of the values of `lists`, each sorted, and 1.4826 times the
+ * median distance from it: the same numbers `median` gives on them put
+ * together (the distances stored as floats, as a Float32Array holds
+ * them), without putting them together or reordering them. Each is found
+ * by bisecting the floats, counting in each list by binary search: a few
+ * thousand steps however long the lists.
+ */
+export function sortedMiddle(lists: Float32Array[]): [number, number] {
+  const n = lists.reduce((sum, list) => sum + list.length, 0);
+  const middle = middleBy(
+    (t) => lists.reduce((sum, list) => sum + atMost(list, t), 0),
+    n,
+  );
+  const spread = middleBy(
+    (t) => lists.reduce((sum, list) => sum + within(list, middle, t), 0),
+    n,
+  );
+  return [middle, 1.4826 * spread];
 }
 
 /**

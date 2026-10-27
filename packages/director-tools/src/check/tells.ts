@@ -15,6 +15,7 @@ import {
   type Reading,
   readingOf,
   sizeProblem,
+  sortedMiddle,
 } from './scales';
 
 /** The side of the blocks judged, in pixels: four of the JPEG grid's cells, enough pixels for a block's noise to be read within about a tenth. */
@@ -203,6 +204,7 @@ type Lead = { lead: number; error: number; steps: number };
  * out, even where the texture repeats near the grid's 8 px and the phases
  * would sample it unevenly; the grid's own step is left. And the mean of
  * all the steps: how much texture there is.
+ * Each phase's list comes sorted.
  */
 function phaseSteps(
   segments: Segments,
@@ -248,25 +250,20 @@ function phaseSteps(
       add(ways[1], y & 7, v, before, down[(y + 1) * cells + cell]);
     }
   }
+  // Sorted, so the phases' middles are found among them (`sortedMiddle`)
+  // without copying each phase's others together.
+  for (const way of ways) {
+    way.lists.forEach((list, i) => {
+      list.subarray(0, way.counts[i]).sort();
+    });
+  }
   return ways;
 }
 
 /**
- * A list's middle and spread, robustly: its median, and 1.4826 times the
- * median distance from it (the deviation, were it normal). A few far off
- * (a straight edge of the picture lying on the grid: a horizon, a wall)
- * move neither. The list is reordered.
- */
-function middleOf(values: Float32Array): [number, number] {
-  const middle = median(values);
-  for (let i = 0; i < values.length; i++) {
-    values[i] = Math.abs(values[i] - middle);
-  }
-  return [middle, 1.4826 * median(values)];
-}
-
-/**
- * How much the segments on `phase` lead the others (their medians), its
+ * How much the segments on `phase` lead the others (their medians, robust
+ * to a few far off: a straight edge of the picture lying on the grid, a
+ * horizon, a wall), its
  * standard error (a median's: 1.25 times a mean's) and the mean step;
  * null with under 8 on it. The phases either side are not among the
  * others: the steps beside theirs hold the grid's.
@@ -281,17 +278,11 @@ function leadOf(
     if ((i - phase + GRID + 1) % GRID > 2) off += way.counts[i];
   }
   if (on < GRID || off < GRID) return null;
-  const others = new Float32Array(off);
-  let at = 0;
-  for (let i = 0; i < GRID; i++) {
-    if ((i - phase + GRID + 1) % GRID <= 2) continue;
-    others.set(way.lists[i].subarray(0, way.counts[i]), at);
-    at += way.counts[i];
-  }
-  const [onMiddle, onSpread] = middleOf(
-    Float32Array.from(way.lists[phase].subarray(0, on)),
+  const lists = way.lists.map((list, i) => list.subarray(0, way.counts[i]));
+  const [onMiddle, onSpread] = sortedMiddle([lists[phase]]);
+  const [offMiddle, offSpread] = sortedMiddle(
+    lists.filter((_, i) => (i - phase + GRID + 1) % GRID > 2),
   );
-  const [offMiddle, offSpread] = middleOf(others);
   return {
     lead: onMiddle - offMiddle,
     error: 1.25 * Math.sqrt(onSpread ** 2 / on + offSpread ** 2 / off),

@@ -5,7 +5,12 @@ import { detailMatch as detailOf } from '../src/check/detail';
 import { lineBreaks as linesOf } from '../src/check/lines';
 import { noiseMatch as noiseOf } from '../src/check/noise';
 import { qualityOf } from '../src/check/quality';
-import { isMeasureProblem, type MeasureProblem } from '../src/check/scales';
+import {
+  isMeasureProblem,
+  type MeasureProblem,
+  median,
+  sortedMiddle,
+} from '../src/check/scales';
 import { findTells as tellsOf } from '../src/check/tells';
 
 /** A measure's answer, which must not be a problem. */
@@ -766,4 +771,33 @@ describe('a picture of 2048 × 2048', () => {
     }
     expect(rss / 2 ** 20).toBeLessThan(BUDGET.rssMb);
   }, 120_000);
+});
+
+describe('the middle of sorted lists', () => {
+  test('is what median gives on them put together, to the bit', () => {
+    let state = 11;
+    const random = () => {
+      state = (state * 1103515245 + 12345) & 0x7fffffff;
+      return state / 0x7fffffff;
+    };
+    for (let round = 0; round < 300; round++) {
+      const lists = Array.from({ length: 1 + (round % 6) }, () =>
+        Float32Array.from(
+          { length: Math.floor(random() * (round % 3 ? 40 : 3)) },
+          // Few distinct values (ties), negatives, zeros, an outlier.
+          () =>
+            round % 4
+              ? Math.round((random() - 0.4) * 12) / 8
+              : (random() - 0.5) * 10 ** (random() * 6),
+        ).sort(),
+      );
+      const all = Float32Array.from(lists.flatMap((list) => [...list]));
+      const middle = median(Float32Array.from(all));
+      const distances = all.map((v) => Math.abs(v - middle));
+      const [m, spread] = sortedMiddle(lists);
+      // Equal as numbers (−0 is 0).
+      expect(m === middle).toBe(true);
+      expect(spread === 1.4826 * median(distances)).toBe(true);
+    }
+  });
 });
