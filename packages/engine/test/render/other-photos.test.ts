@@ -470,6 +470,15 @@ describe('another photo a long step reads', () => {
   /** A sweep: what was let go is closed in a task of its own. */
   const swept = () => new Promise((settle) => setTimeout(settle, 0));
 
+  /**
+   * Photo `photo`'s file, when it is decoded again (`sourceOf`), gives
+   * `floats` (Vitest decodes no files): the engine's own way to it, the
+   * file's decoding alone stood in for.
+   */
+  const decodedAgain = (photo: PhotoState, floats: Float32Array) => {
+    photo.decoding = Promise.resolve(standSurface(device, floats, 4, 3));
+  };
+
   it('is read where the engine wrote it once a layer let its picture go, the same pixels', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
     useScratch(scratch, standCodec(device).codec);
@@ -673,23 +682,10 @@ describe('another photo a long step reads', () => {
     b.chains = chainsOf(b.jobs);
     const shown = standSurface(device, pixels(2), 4, 3);
     b.final = { chain: b.chains[0], surface: shown };
-    // b worked out again reads c as it shows now.
-    const work = {
+    const other = await otherPhotoFor('b', {
       live: () => true,
       status: () => {},
-      shown: async (id: string) => {
-        const photo = photos.get(id);
-        if (!photo?.final) return null;
-        photo.final.surface ??= standSurface(
-          device,
-          pixels(c.final ? 4 : 2),
-          4,
-          3,
-        );
-        return photo.final.surface;
-      },
-    };
-    const other = await otherPhotoFor('b', work);
+    });
     if (!other) throw new Error('b is open.');
     other.letGo();
     // c is edited, and b's result let go, before b's run for it.
@@ -712,17 +708,9 @@ describe('another photo a long step reads', () => {
     b.chains = chainsOf(b.jobs);
     const shown = standSurface(device, pixels(2), 4, 3);
     b.final = { chain: b.chains[0], surface: shown };
-    let made = 0;
     const other = await otherPhotoFor('b', {
       live: () => true,
       status: () => {},
-      shown: async (id: string) => {
-        const photo = photos.get(id);
-        if (!photo?.final) return null;
-        if (!photo.final.surface) made++;
-        photo.final.surface ??= standSurface(device, pixels(4), 4, 3);
-        return photo.final.surface;
-      },
     });
     if (!other) throw new Error('b is open.');
     other.letGo();
@@ -732,7 +720,7 @@ describe('another photo a long step reads', () => {
     // Held to the step's end: read as it was, never worked out again.
     const picture = (await other.picture()) as Stand;
     expect(bitsOf(picture.floats)).toEqual(bitsOf(pixels(2)));
-    expect(made).toBe(0);
+    expect(b.computing.size).toBe(0);
     other.done();
     await swept();
     expect(isClosed(shown)).toBe(true);
@@ -751,16 +739,9 @@ describe('another photo a long step reads', () => {
         standSurface(device, pixels(1), 4, 3),
       );
       openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
-      // Its file decoded again: the same pixels.
       const other = await otherPhotoFor('c', {
         live: () => true,
         status: () => {},
-        shown: async (id: string) => {
-          const photo = photos.get(id);
-          if (!photo) return null;
-          photo.source ??= standSurface(device, pixels(1), 4, 3);
-          return photo.source;
-        },
       });
       if (!other) throw new Error('c is open.');
       other.letGo();
@@ -770,6 +751,7 @@ describe('another photo a long step reads', () => {
       expect(c.source).toBeNull();
       // Its write failed: that copy is forgotten at once, never read.
       expect(c.sourceSpill).toBeNull();
+      decodedAgain(c, pixels(1));
       const floats =
         read === 'rows'
           ? await other.rows(0, 3)
@@ -840,24 +822,21 @@ describe('another photo a long step reads', () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
     scratch.write = async () => null;
     useScratch(scratch, standCodec(device).codec);
-    openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
     openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
-    const work = {
+    const other = await otherPhotoFor('c', {
       live: () => true,
       status: () => {},
-      shown: async (id: string) => {
-        const photo = photos.get(id);
-        if (!photo) return null;
-        if (photo.source) return photo.source;
-        throw new Error('Its file could not be read.');
-      },
-    };
-    const other = await otherPhotoFor('c', work);
+    });
     if (!other) throw new Error('c is open.');
     other.letGo();
     setMemoryBudget(1);
     trim();
     await swept();
+    // Its file can't be decoded again either.
+    const failing = Promise.reject(new Error('Its file could not be read.'));
+    failing.catch(() => {});
+    c.decoding = failing;
     await expect(other.picture()).rejects.toThrow(/could not be read/);
     other.done();
   });
@@ -1051,18 +1030,10 @@ describe('another photo a long step reads', () => {
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
     openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
     const onGpu = c.source as Surface;
-    // Its file decoded again: the same pixels.
-    const work = {
+    const other = await otherPhotoFor('c', {
       live: () => true,
       status: () => {},
-      shown: async (id: string) => {
-        const photo = photos.get(id);
-        if (!photo) return null;
-        photo.source ??= standSurface(device, pixels(1), 4, 3);
-        return photo.source;
-      },
-    };
-    const other = await otherPhotoFor('c', work);
+    });
     if (!other) throw new Error('c is open.');
     other.letGo();
     setMemoryBudget(1);
@@ -1071,6 +1042,7 @@ describe('another photo a long step reads', () => {
     expect(c.source).toBeNull();
     expect(c.sourceSpill ?? null).toBeNull();
     expect(isClosed(onGpu)).toBe(true);
+    decodedAgain(c, pixels(1));
     const picture = (await other.picture()) as Stand;
     expect(bitsOf(picture.floats)).toEqual(bitsOf(pixels(1)));
     other.done();
