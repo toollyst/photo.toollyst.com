@@ -152,25 +152,26 @@ export async function keptPixels(
  * Another photo for a step's layers (`OtherPhoto`), as it was kept when
  * the step began (`kept`: on the GPU, or on the disk's scratch): every
  * band of its rows and its picture are of that one result, even if the
- * photo is edited meanwhile (a long merge never mixes two). It stays
- * where it is until the step is `done` (`pin`; a spill forgotten
- * meanwhile goes then), but for its picture on the GPU once a layer lets
- * it go (`letGo`): the engine may then write it to the scratch, and its
- * rows are read there (`movedTo`, the same pixels). Let go where it
- * can't be followed (a preview, or with no scratch), the same result is
- * found again (`again`), computed again if it must be.
+ * photo is edited meanwhile (a long merge never mixes two). On the
+ * scratch, it stays there until the step is `done` (`pin`; a spill
+ * forgotten meanwhile goes then). On the GPU, it is held only while a
+ * layer has its picture (till `letGo`): else the engine may write it to
+ * the scratch (a merge reading 80 shots a band at a time holds none of
+ * them), and its rows are read there (`movedTo`, the same pixels). Let
+ * go where it can't be followed (a preview, or with no scratch), the
+ * same result is found again (`again`), computed again if it must be.
  * Gone for good (an edit let it go meanwhile, or its files can't be
- * read): `STALE`, never another result. Its picture is read back from the
- * scratch only when a layer asks for it whole.
+ * read): `STALE`, never another result. Its picture is read back from
+ * the scratch only when a layer asks for it whole.
  */
 function otherPhoto(
   kept: Surface,
   again: () => Promise<Surface | null>,
 ): OtherPhoto & { done(): void } {
   let at = kept;
-  /** Whether `at` is pinned: all but a picture on the GPU a layer let go. */
-  let pinned = true;
-  pin([at]);
+  /** Whether `at` is pinned: on the scratch, or a picture a layer has. */
+  let pinned = !at.device;
+  if (pinned) pin([at]);
   /** Its picture read back from the scratch, the handle's own. */
   let back: Promise<Surface | null> | null = null;
   /** Where its pixels are now: on the scratch once the engine wrote them there. */

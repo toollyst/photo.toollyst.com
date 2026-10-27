@@ -23,7 +23,11 @@ import {
   photos,
   STALE,
 } from '../../src/render/state';
-import { type Surface, spillSurface } from '../../src/render/surface';
+import {
+  type Surface,
+  spillSurface,
+  surfaceBytes,
+} from '../../src/render/surface';
 import { scratchFolder } from './scratch-folder';
 import {
   bitsOf,
@@ -359,6 +363,36 @@ describe('another photo a long step reads', () => {
     expect(isClosed(onGpu)).toBe(true);
     expect(bitsOf(await other.rows(0, 3))).toEqual(bitsOf(pixels(1)));
     other.done();
+  });
+
+  it('holds none of the shots a merge reads a band at a time on the GPU past the budget', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    useScratch(scratch, standCodec(device).codec);
+    const shots = [1, 2, 3].map(
+      (v) =>
+        openStand(photos, `shot ${v}`, v, standSurface(device, pixels(v), 4, 3))
+          .source as Surface,
+    );
+    const merging = standSurface(device, pixels(9), 4, 3);
+    openStand(photos, 'merging', 9, merging);
+    const work = { live: () => true, status: () => {} };
+    // Merge photos past the budget, not lined up: each shot's rows only,
+    // never its picture.
+    const others = await Promise.all(
+      [1, 2, 3].map((v) => otherPhotoFor(`shot ${v}`, work)),
+    );
+    // The budget holds the photo merging, the shots on the scratch
+    // (`stackWork`'s `inPlace`).
+    setMemoryBudget(surfaceBytes(merging));
+    trim();
+    await swept();
+    const onGpu = [...shots, merging].filter((each) => !isClosed(each));
+    expect(onGpu).toEqual([merging]);
+    for (const [i, other] of others.entries()) {
+      if (!other) throw new Error('The shot is open.');
+      expect(bitsOf(await other.rows(0, 3))).toEqual(bitsOf(pixels(i + 1)));
+      other.done();
+    }
   });
 
   it('is no longer wanted when an edit let its picture go meanwhile', async () => {
