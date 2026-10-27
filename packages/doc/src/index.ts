@@ -897,7 +897,9 @@ export {
 export { SAME_BY, type SameBy, sameAs } from './same';
 export {
   type CameraTraces,
+  type DepthUnit,
   fixScene,
+  isSceneProblem,
   type Known,
   readScene,
   removeFromScene,
@@ -910,9 +912,12 @@ export {
   type SceneLayerKind,
   type SceneLight,
   type ScenePoint,
+  type SceneProblem,
+  type SceneRemoved,
   type SceneSource,
   sceneAssets,
   sceneOf,
+  type VanishingPoint,
 } from './scene';
 export {
   LIBRARY_KINDS,
