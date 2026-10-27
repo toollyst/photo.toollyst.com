@@ -250,6 +250,19 @@ export const HEAVY_SETTINGS: {
     },
   },
   {
+    // Sampling only inside the hole: no level has anywhere to copy from,
+    // so the fill is only smooth, walked at the coarsest level alone.
+    name: 'inpaint half the picture, nothing to sample',
+    kind: 'inpaint',
+    given: {
+      mask: 'ellipse',
+      maskArea: { x: 0.105, y: 0.105, width: 0.79, height: 0.79 },
+      maskFeather: 0,
+      sampling: 'include',
+      samplingStrokes: [{ erase: false, size: 2, points: [0.5, 0.5] }],
+    },
+  },
+  {
     name: 'gallery cutout 30',
     kind: 'gallery',
     given: { effect: 'cutout', size: 30 },
