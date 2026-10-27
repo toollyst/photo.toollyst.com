@@ -8,6 +8,7 @@ import {
 import { valueKey } from '../stroke-cache';
 import { blurPicture } from './blur';
 import { drawnBoxOf } from './bounds';
+import { BUFFER, MAP_READ } from './flags';
 import { keepDrawing, keptDrawing } from './kept-drawings';
 import { modelViewOf, subjectMaskOf } from './model-input';
 import { type PixelPass, runPixelPass } from './pass';
@@ -359,6 +360,129 @@ export async function maskAlphaIn(
     }
   }
   return out;
+}
+
+const ABOVE_WGSL = /* wgsl */ `
+struct U { x: u32, y: u32, width: u32, words: u32, rows: u32, above: f32 }
+@group(0) @binding(0) var mask: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read_write> out: array<u32>;
+@group(0) @binding(2) var<uniform> u: U;
+
+// Four pixels of a row a thread, a byte each.
+@compute @workgroup_size(64, 4)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= u.words || id.y >= u.rows) { return; }
+  var word = 0u;
+  for (var i = 0u; i < 4u; i++) {
+    let x = id.x * 4u + i;
+    if (x < u.width && textureLoad(mask, vec2u(u.x + x, u.y + id.y), 0).a > u.above) {
+      word |= 1u << (i * 8u);
+    }
+  }
+  out[id.y * u.words + id.x] = word;
+}
+`;
+
+const abovePipelines = new WeakMap<GPUDevice, GPUComputePipeline>();
+
+/**
+ * Where `mask`'s alpha is above `above` in `box`: a byte a pixel, 1 there
+ * and 0 elsewhere, `box.width` to a row. Only those bytes are read off the
+ * GPU, a band of rows at a time as a buffer may hold them.
+ */
+export async function maskAboveIn(
+  device: GPUDevice,
+  mask: Picture,
+  box: PictureBox,
+  above: number,
+): Promise<Uint8Array> {
+  let pipeline = abovePipelines.get(device);
+  if (!pipeline) {
+    pipeline = device.createComputePipeline({
+      label: 'mask above',
+      layout: 'auto',
+      compute: {
+        module: device.createShaderModule({
+          label: 'mask above',
+          code: ABOVE_WGSL,
+        }),
+        entryPoint: 'main',
+      },
+    });
+    abovePipelines.set(device, pipeline);
+  }
+  const words = Math.ceil(box.width / 4);
+  const most = Math.min(
+    device.limits.maxStorageBufferBindingSize,
+    device.limits.maxBufferSize,
+  );
+  const bandRows = Math.max(1, Math.floor(most / (words * 4)));
+  const encoder = device.createCommandEncoder({ label: 'mask above' });
+  const bands: { y: number; rows: number; read: GPUBuffer }[] = [];
+  const made: GPUBuffer[] = [];
+  for (let y = 0; y < box.height; y += bandRows) {
+    const rows = Math.min(bandRows, box.height - y);
+    const size = words * 4 * rows;
+    const out = device.createBuffer({
+      size,
+      usage: BUFFER.STORAGE | BUFFER.COPY_SRC,
+    });
+    const read = device.createBuffer({
+      size,
+      usage: BUFFER.COPY_DST | BUFFER.MAP_READ,
+    });
+    const numbers = device.createBuffer({
+      size: 32,
+      usage: BUFFER.UNIFORM | BUFFER.COPY_DST,
+    });
+    const values = new ArrayBuffer(32);
+    new Uint32Array(values, 0, 5).set([
+      box.x,
+      box.y + y,
+      box.width,
+      words,
+      rows,
+    ]);
+    new Float32Array(values, 20, 1)[0] = above;
+    device.queue.writeBuffer(numbers, 0, values);
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: mask.texture.createView() },
+          { binding: 1, resource: { buffer: out } },
+          { binding: 2, resource: { buffer: numbers } },
+        ],
+      }),
+    );
+    pass.dispatchWorkgroups(Math.ceil(words / 64), Math.ceil(rows / 4));
+    pass.end();
+    encoder.copyBufferToBuffer(out, 0, read, 0, size);
+    bands.push({ y, rows, read });
+    made.push(out, numbers);
+  }
+  device.queue.submit([encoder.finish()]);
+  const bytes = new Uint8Array(box.width * box.height);
+  try {
+    await Promise.all(bands.map(({ read }) => read.mapAsync(MAP_READ)));
+    for (const { y, rows, read } of bands) {
+      const band = new Uint8Array(read.getMappedRange());
+      for (let row = 0; row < rows; row++) {
+        bytes.set(
+          band.subarray(row * words * 4, row * words * 4 + box.width),
+          (y + row) * box.width,
+        );
+      }
+      read.unmap();
+    }
+  } finally {
+    for (const { read } of bands) read.destroy();
+    for (const buffer of made) buffer.destroy();
+  }
+  return bytes;
 }
 
 /**

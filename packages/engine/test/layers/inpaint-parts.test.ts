@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   FILLED,
@@ -100,6 +100,97 @@ describe('fillParts', () => {
     expect(
       fillParts(new Uint8Array(200 * 160), 200, 160, TEXTURE, within),
     ).toEqual([]);
+  });
+});
+
+/** A canvas whose painted alpha is `alpha` (the canvas's size), whatever is drawn. */
+function paintedAs(alpha: Uint8Array) {
+  return class {
+    constructor(
+      readonly width: number,
+      readonly height: number,
+    ) {}
+    getContext() {
+      const none = () => {};
+      return {
+        beginPath: none,
+        arc: none,
+        fill: none,
+        moveTo: none,
+        lineTo: none,
+        stroke: none,
+        getImageData: (x: number, y: number, w: number, h: number) => {
+          const data = new Uint8ClampedArray(w * h * 4);
+          for (let j = 0; j < h; j++) {
+            for (let i = 0; i < w; i++) {
+              data[(j * w + i) * 4 + 3] = alpha[(y + j) * this.width + x + i];
+            }
+          }
+          return { data };
+        },
+      };
+    }
+  };
+}
+
+describe('fillParts sampling', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the fill off what it may not sample, in the area only', () => {
+    const width = 120;
+    const height = 90;
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      return seed / 2 ** 32;
+    };
+    for (const stroke of [
+      { x: 40, y: 30, width: 25, height: 20 },
+      { x: 60, y: 45, width: 45, height: 40 },
+      { x: 2, y: 3, width: 20, height: 10 },
+    ]) {
+      // Painted unevenly in the box the stroke reaches, the rest never.
+      const alpha = new Uint8Array(width * height);
+      for (let y = stroke.y; y < stroke.y + stroke.height; y++) {
+        for (let x = stroke.x; x < stroke.x + stroke.width; x++) {
+          alpha[y * width + x] = Math.floor(random() * 256);
+        }
+      }
+      const corners = [
+        [stroke.x, stroke.y],
+        [stroke.x + stroke.width - 1, stroke.y + stroke.height - 1],
+      ].flatMap(([x, y]) => [(x + 0.5) / width, (y + 0.5) / height]);
+      vi.stubGlobal('OffscreenCanvas', paintedAs(alpha));
+      const hole = boxHole(width, height, {
+        x: 50,
+        y: 40,
+        width: 8,
+        height: 6,
+      });
+      for (const sampling of ['include', 'exclude'] as const) {
+        const [{ area, avoid }] = fillParts(hole, width, height, {
+          ...TEXTURE,
+          around: 1,
+          sampling,
+          samplingStrokes: [{ erase: false, size: 1, points: corners }],
+        });
+        expect(avoid).toBeDefined();
+        let seen = 0;
+        for (let y = 0; y < area.height; y++) {
+          for (let x = 0; x < area.width; x++) {
+            const painted = alpha[(y + area.y) * width + x + area.x] > 127;
+            if (painted) seen++;
+            expect(avoid?.[y * area.width + x]).toBe(
+              painted === (sampling === 'exclude') ? 1 : 0,
+            );
+          }
+        }
+        // Only painting all apart from the hole is left out of its area.
+        if (sampling === 'include' || stroke.x > 30) {
+          expect(seen).toBeGreaterThan(0);
+        }
+      }
+    }
   });
 });
 

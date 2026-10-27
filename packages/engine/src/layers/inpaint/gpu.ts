@@ -1,5 +1,5 @@
 import { drawnBoxOf } from '../../render/gpu/bounds';
-import { layerMaskOf, maskAlphaIn } from '../../render/gpu/mask';
+import { layerMaskOf, maskAboveIn } from '../../render/gpu/mask';
 import { gpuFill } from '../../render/gpu/patch-match';
 import {
   boxOfPicture,
@@ -10,7 +10,11 @@ import {
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { sizedPicture } from '../../render/gpu/resample-filter';
-import { brushOfAlpha, GpuRetouch } from '../../render/gpu/retouch';
+import {
+  brushOfAlpha,
+  brushOfBits,
+  GpuRetouch,
+} from '../../render/gpu/retouch';
 import type { MaskValues } from '../../render/mask';
 import { holeIn, sampledBox } from '../../retouch/patch-match-parallel';
 import type { PixelBox } from '../../retouch/pixels';
@@ -65,21 +69,34 @@ async function removed(
 }
 
 /**
- * Where `mask` is filled (1s, as `holeOfAlpha` reads `maskAlphaOf`'s
- * 0–255 floats) and the box it is drawn in: read off the GPU only there.
- * Null when nothing is drawn.
+ * The largest float whose 255 times, as a float, is `FILLED` or less: a
+ * mask alpha (0–1) is filled above it, as `holeOfAlpha` reads the 0–255
+ * floats `maskAlphaOf` makes of it (the product is monotone).
+ */
+const FILLED_ABOVE = (() => {
+  const bits = new Uint32Array([0]);
+  const value = new Float32Array(bits.buffer);
+  value[0] = FILLED / 255;
+  while (Math.fround(value[0] * 255) > FILLED) bits[0]--;
+  while (Math.fround(value[0] * 255) <= FILLED) bits[0]++;
+  bits[0]--;
+  return value[0];
+})();
+
+/**
+ * Where `mask` is filled (1s) and the box round it, found and read off the
+ * GPU only there, a byte a pixel. Null when nothing is filled.
  */
 async function holeOfMask(device: GPUDevice, mask: Picture) {
-  const drawn = await drawnBoxOf(device, mask);
+  const drawn = await drawnBoxOf(device, mask, FILLED_ABOVE);
   if (!drawn) return null;
-  const alpha = await maskAlphaIn(device, mask, drawn, drawn);
+  const bytes = await maskAboveIn(device, mask, drawn, FILLED_ABOVE);
   const hole = new Uint8Array(mask.width * mask.height);
   for (let y = 0; y < drawn.height; y++) {
-    const row = (y + drawn.y) * mask.width + drawn.x;
-    for (let x = 0; x < drawn.width; x++) {
-      const a = Math.fround(alpha[y * drawn.width + x] * 255);
-      if (a > FILLED) hole[row + x] = 1;
-    }
+    hole.set(
+      bytes.subarray(y * drawn.width, (y + 1) * drawn.width),
+      (y + drawn.y) * mask.width + drawn.x,
+    );
   }
   return { hole, drawn };
 }
@@ -106,26 +123,25 @@ function textureFilled(
     width: box.width,
     height: box.height,
   };
-  const hole = holeIn(own, area.width, inArea);
+  // The hole goes up once: the fill reads it, the brush is made of it.
+  const { brush, bits } = brushOfBits(
+    device,
+    holeIn(own, area.width, inArea),
+    box.width,
+    box.height,
+  );
   const part = gpuFill(
     device,
     picture,
     inArea,
-    hole,
+    bits,
     avoid,
     sampledBox(avoid, area.width, area.height),
     seed,
   );
+  bits.destroy();
   closePicture(device, picture);
-  return {
-    part,
-    brush: brushOfAlpha(
-      device,
-      hole.map((inside) => inside * 255),
-      box.width,
-      box.height,
-    ),
-  };
+  return { part, brush };
 }
 
 export const gpuInpaint: GpuRenderer<typeof inpaint.props> = async (

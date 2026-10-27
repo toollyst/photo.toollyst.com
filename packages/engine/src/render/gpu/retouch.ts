@@ -12,12 +12,14 @@ import {
 import { strokeBounds, strokeShift } from '../../retouch/strokes';
 import { moved, strokeCoverage } from '../retouch';
 import { pictureKey, settingsKey, strokeKeys } from '../stroke-cache';
+import { TEXTURE } from './flags';
 import { keepPicture, resumedPicture } from './kept-strokes';
 import { type PixelPass, runPixelPass } from './pass';
 import {
   closePicture,
   copyInto,
   floatsOf,
+  newPicture,
   type Picture,
   pictureOfBitmap,
   pictureOfFloats,
@@ -105,6 +107,79 @@ export function brushOfAlpha(
   const floats = new Float32Array(width * height * 4);
   for (let i = 0; i < alpha.length; i++) floats[i * 4 + 3] = alpha[i] / 255;
   return pictureOfFloats(device, width, height, floats);
+}
+
+const BRUSH_OF_BITS = /* wgsl */ `
+@group(0) @binding(0) var bits: texture_2d<u32>;
+@group(0) @binding(1) var brush: texture_storage_2d<rgba32float, write>;
+
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let size = textureDimensions(bits);
+  if (id.x >= size.x || id.y >= size.y) { return; }
+  let inside = textureLoad(bits, id.xy, 0).r != 0u;
+  textureStore(brush, id.xy, vec4f(0.0, 0.0, 0.0, select(0.0, 1.0, inside)));
+}
+`;
+
+const brushPipelines = new WeakMap<GPUDevice, GPUComputePipeline>();
+
+/**
+ * Bits (a byte a pixel, nonzero inside) as a brush picture, made on the
+ * GPU: `brushOfAlpha` of 255 inside and 0 out. The bits' texture comes
+ * back too, for more GPU work: the caller's to destroy.
+ */
+export function brushOfBits(
+  device: GPUDevice,
+  values: Uint8Array,
+  width: number,
+  height: number,
+): { brush: Picture; bits: GPUTexture } {
+  const bits = device.createTexture({
+    label: 'brush bits',
+    size: [width, height],
+    format: 'r8uint',
+    usage: TEXTURE.TEXTURE_BINDING | TEXTURE.COPY_DST,
+  });
+  device.queue.writeTexture(
+    { texture: bits },
+    values,
+    { bytesPerRow: width, rowsPerImage: height },
+    [width, height],
+  );
+  let pipeline = brushPipelines.get(device);
+  if (!pipeline) {
+    pipeline = device.createComputePipeline({
+      label: 'brush of bits',
+      layout: 'auto',
+      compute: {
+        module: device.createShaderModule({
+          label: 'brush of bits',
+          code: BRUSH_OF_BITS,
+        }),
+        entryPoint: 'main',
+      },
+    });
+    brushPipelines.set(device, pipeline);
+  }
+  const brush = newPicture(device, width, height);
+  const encoder = device.createCommandEncoder({ label: 'brush of bits' });
+  const pass = encoder.beginComputePass();
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(
+    0,
+    device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: bits.createView() },
+        { binding: 1, resource: brush.texture.createView() },
+      ],
+    }),
+  );
+  pass.dispatchWorkgroups(Math.ceil(width / 16), Math.ceil(height / 16));
+  pass.end();
+  device.queue.submit([encoder.finish()]);
+  return { brush, bits };
 }
 
 /**
