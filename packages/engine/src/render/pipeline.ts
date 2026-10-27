@@ -264,17 +264,38 @@ const STALE_RESULT = 'stale:';
 /**
  * Which result a photo shows (what `keptPixels` and `shownPreview` find):
  * its last step's chain, its file's pixels (`''`) when it has no step's
- * result to show; a result its steps no longer have (a run goes on, or
- * failed: what it showed is kept, or let go for good) `stale:` and its
- * chain; null when it is not open.
+ * result to show; null when it is not open. A result that can't be
+ * worked out again is `stale:` and its chain: its steps no longer have it
+ * (a run goes on, or failed: what it showed is kept, or let go for good),
+ * or the photos they read show other results now, or one of those can't
+ * be worked out again (`seen`: the photos asked on the way, a circle
+ * asked once).
  */
-function shownResult(photo: PhotoState | undefined): string | null {
+function shownResult(
+  photo: PhotoState | undefined,
+  seen = new Set<PhotoState>(),
+): string | null {
   if (!photo || photo.dropped) return null;
   const final = photo.final;
   if (!final || final.chain === 'source') return '';
-  return photo.chains.includes(final.chain)
-    ? final.chain
-    : `${STALE_RESULT}${final.chain}`;
+  const stale = `${STALE_RESULT}${final.chain}`;
+  const index = photo.chains.lastIndexOf(final.chain);
+  if (index < 0) return stale;
+  if (seen.has(photo)) return final.chain;
+  seen.add(photo);
+  // Its chain holds what the photos its steps read showed as its run
+  // began: as they show now, the same?
+  const jobs = photo.jobs.slice(0, index + 1);
+  if (chainsOf(jobs)[index] !== final.chain) return stale;
+  for (const job of jobs) {
+    if (!job.enabled) continue;
+    for (const id of jobRefs(job)) {
+      if (shownResult(photos.get(id), seen)?.startsWith(STALE_RESULT)) {
+        return stale;
+      }
+    }
+  }
+  return final.chain;
 }
 
 /**

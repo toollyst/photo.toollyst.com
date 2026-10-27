@@ -8,6 +8,7 @@ import {
   useScratch,
 } from '../../src/render/cache';
 import {
+  chainsOf,
   computeWith,
   keptPixels,
   otherPhotoFor,
@@ -54,6 +55,10 @@ gpu.device = device;
  * out. Only a photo that is not open reads as nothing (the photos that
  * combined it redraw without it, as the editor asks when it closes).
  */
+
+/** A photo's one step, which draws nothing, and its chain. */
+const EDIT: StepJob = { id: 'edit', enabled: true, layers: [] };
+const EDITED = chainsOf([EDIT])[0];
 
 /** An open photo whose file fails to decode with `error`. */
 function failing(id: string, error: Error): PhotoState {
@@ -120,10 +125,10 @@ function editedAndLetGo(id: string, error: Error): PhotoState {
     proxy: null,
     steps: new Map(),
     jobs: [{ id: 'edit', enabled: true, layers: [] }],
-    chains: ['edited'],
+    chains: [EDITED],
     reports: new Map(),
-    computing: new Map([['edited', computing]]),
-    final: { chain: 'edited', surface: null },
+    computing: new Map([[EDITED, computing]]),
+    final: { chain: EDITED, surface: null },
     output: null,
     queue: Promise.resolve(),
     used: 0,
@@ -182,16 +187,16 @@ function computedPhoto(id: string, size: { width: number; height: number }) {
     previews: new Map([
       [
         'edit',
-        { chain: 'edited', surface: preview, settings: NO_SETTINGS, used: 0 },
+        { chain: EDITED, surface: preview, settings: NO_SETTINGS, used: 0 },
       ],
     ]),
     previewing: new Map(),
     steps: new Map(),
     jobs: [{ id: 'edit', enabled: true, layers: [] }],
-    chains: ['edited'],
+    chains: [EDITED],
     reports: new Map(),
     computing: new Map(),
-    final: { chain: 'edited', surface: full },
+    final: { chain: EDITED, surface: full },
     output: null,
     queue: Promise.resolve(),
     used: 0,
@@ -270,7 +275,7 @@ describe('where another photo is kept', () => {
     const spill = standSurface(device, new Float32Array(48), 4, 3);
     (photo.final as { surface: unknown }).surface = null;
     photo.steps.set('edit', {
-      chain: 'edited',
+      chain: EDITED,
       surface: null,
       spill,
     } as never);
@@ -338,7 +343,7 @@ describe('another photo a long step reads', () => {
     const { photo } = computedPhoto('c', { width: 4, height: 3 });
     const before = await onDisk(1);
     (photo.final as { surface: unknown }).surface = null;
-    const entry = { chain: 'edited', surface: null, spill: before };
+    const entry = { chain: EDITED, surface: null, spill: before };
     photo.steps.set('edit', entry as never);
     const work = { live: () => true, status: () => {} };
     const other = await otherPhotoFor('c', work);
@@ -474,6 +479,75 @@ describe('another photo a long step reads', () => {
     other.done();
   });
 
+  it('is no longer wanted when a photo it reads in turn shows another result now', async () => {
+    // a reads b, which reads c: b's result is of c as c showed then.
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(3), 4, 3));
+    const b = openStand(photos, 'b', 2, standSurface(device, pixels(5), 4, 3));
+    b.jobs = [showing('c')];
+    b.chains = chainsOf(b.jobs);
+    const shown = standSurface(device, pixels(2), 4, 3);
+    b.final = { chain: b.chains[0], surface: shown };
+    // b worked out again reads c as it shows now.
+    const work = {
+      live: () => true,
+      status: () => {},
+      shown: async (id: string) => {
+        const photo = photos.get(id);
+        if (!photo?.final) return null;
+        photo.final.surface ??= standSurface(
+          device,
+          pixels(c.final ? 4 : 2),
+          4,
+          3,
+        );
+        return photo.final.surface;
+      },
+    };
+    const other = await otherPhotoFor('b', work);
+    if (!other) throw new Error('b is open.');
+    other.letGo();
+    // c is edited, and b's result let go, before b's run for it.
+    c.final = { chain: 'c edited', surface: c.source };
+    b.final.surface = null;
+    retire([shown]);
+    await swept();
+    await expect(other.picture()).rejects.toBe(STALE);
+    other.done();
+  });
+
+  it('is no longer wanted when a photo it reads in turn can’t be worked out again itself', async () => {
+    // a reads b, which reads c; c's run of new steps goes on.
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(3), 4, 3));
+    c.jobs = [EDIT];
+    c.chains = ['c new'];
+    c.final = { chain: 'c old', surface: c.source };
+    const b = openStand(photos, 'b', 2, standSurface(device, pixels(5), 4, 3));
+    b.jobs = [showing('c')];
+    b.chains = chainsOf(b.jobs);
+    const shown = standSurface(device, pixels(2), 4, 3);
+    b.final = { chain: b.chains[0], surface: shown };
+    let made = 0;
+    const other = await otherPhotoFor('b', {
+      live: () => true,
+      status: () => {},
+      shown: async (id: string) => {
+        const photo = photos.get(id);
+        if (!photo?.final) return null;
+        if (!photo.final.surface) made++;
+        photo.final.surface ??= standSurface(device, pixels(4), 4, 3);
+        return photo.final.surface;
+      },
+    });
+    if (!other) throw new Error('b is open.');
+    other.letGo();
+    b.final.surface = null;
+    retire([shown]);
+    await swept();
+    await expect(other.picture()).rejects.toBe(STALE);
+    expect(made).toBe(0);
+    other.done();
+  });
+
   it('is no longer wanted when an edit let its picture go meanwhile', async () => {
     const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
     const onGpu = c.source as Surface;
@@ -485,9 +559,9 @@ describe('another photo a long step reads', () => {
     other.letGo();
     // An edit, and the picture let go, nowhere else.
     c.jobs = [{ id: 'edit', enabled: true, layers: [] }];
-    c.chains = ['edited'];
+    c.chains = [EDITED];
     c.final = {
-      chain: 'edited',
+      chain: EDITED,
       surface: standSurface(device, pixels(2), 4, 3),
     };
     c.source = null;
@@ -512,9 +586,9 @@ describe('another photo a long step reads', () => {
     await swept();
     // An edit, before the step reads it again: its files go.
     c.jobs = [{ id: 'edit', enabled: true, layers: [] }];
-    c.chains = ['edited'];
+    c.chains = [EDITED];
     c.final = {
-      chain: 'edited',
+      chain: EDITED,
       surface: standSurface(device, pixels(2), 4, 3),
     };
     forgetSpill(c.sourceSpill);
@@ -575,7 +649,7 @@ describe('another photo a long step reads', () => {
     const { photo } = computedPhoto('c', { width: 6000, height: 4000 });
     openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
     photo.previews.set('edit', {
-      chain: 'edited',
+      chain: EDITED,
       surface: null,
       settings: NO_SETTINGS,
       used: 0,
