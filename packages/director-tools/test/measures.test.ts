@@ -456,7 +456,6 @@ describe('lines through a part', () => {
     }
     const max = Math.max(...errors);
     const mean = errors.reduce((sum, e) => sum + e, 0) / errors.length;
-    if (process.env.SWEEP_LOG) console.log(`sweep max ${max} mean ${mean}`);
     return { wrong, max, mean };
   };
   const degrees = (from: number, to: number, step: number) =>
@@ -970,6 +969,84 @@ describe('the numbers a measure gives, held', () => {
           ratio: { r: 2.879, g: 3.138, b: 2.898, mean: 2.972 },
         },
       },
+    ]);
+  });
+
+  test('the lines through a part, and where', () => {
+    // A grey with grain and dark lines through the square, their sides soft,
+    // each pair far enough apart not to cross round it, `shift` px across
+    // past 8 px beyond the point it is drawn through. One board: 3 px at
+    // 8° shifted 3 px, and 5 px at 14° going on. The other, steep: 3 px
+    // at 71° shifted 4.5 px, and 3 px at 79°, 25 levels darker, shifted
+    // 3 px.
+    type Line = [number, number, number, number, number, number];
+    const boards: Line[][] = [
+      [
+        [8, 3, 3, 40, 364, 330],
+        [14, 5, 0, 40, 364, 400],
+      ],
+      [
+        [71, 3, 4.5, 40, 330, 364],
+        [79, 3, 3, -25, 400, 364],
+      ],
+    ];
+    const square = Uint8Array.from({ length: S * S }, (_, p) =>
+      p % S >= 300 && p % S < 428 && p >= 300 * S && p < 428 * S ? 255 : 0,
+    );
+    const got = boards.map((lines) =>
+      lineBreaks(
+        ground((x, y) => {
+          const k = (y * S + x) * 3;
+          let out = [0, 1, 2].map((c) => 150 + 4 * sceneGrain[k + c]) as [
+            number,
+            number,
+            number,
+          ];
+          for (const [angle, wide, shift, dark, cx, cy] of lines) {
+            const r = (angle * Math.PI) / 180;
+            const [dx, dy] = [x - cx, y - cy];
+            const t = dx * Math.cos(r) + dy * Math.sin(r);
+            const across =
+              dy * Math.cos(r) - dx * Math.sin(r) - (t > 8 ? shift : 0);
+            const c = Math.min(
+              1,
+              Math.max(0, (wide + 1) / 2 - Math.abs(across)),
+            );
+            out = out.map((each) =>
+              dark < 0 ? each + dark * c : each * (1 - c) + dark * c,
+            ) as [number, number, number];
+          }
+          return out;
+        }),
+        square,
+      ),
+    );
+    expect(got).toEqual([
+      [
+        {
+          kind: 'shifted',
+          angle: 8,
+          from: { x: 0.834, y: 0.671 },
+          to: { x: 0.587, y: 0.631 },
+          offset: 2.8,
+        },
+      ],
+      [
+        {
+          kind: 'shifted',
+          angle: 71,
+          from: { x: 0.605, y: 0.586 },
+          to: { x: 0.682, y: 0.836 },
+          offset: 4.6,
+        },
+        {
+          kind: 'shifted',
+          angle: 79,
+          from: { x: 0.76, y: 0.587 },
+          to: { x: 0.803, y: 0.835 },
+          offset: 3.5,
+        },
+      ],
     ]);
   });
 });
