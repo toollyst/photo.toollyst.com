@@ -12,7 +12,7 @@ import {
   sortedMiddle,
   sortFloats,
 } from '../src/check/scales';
-import { findTells as tellsOf } from '../src/check/tells';
+import { judgeWindow, findTells as tellsOf } from '../src/check/tells';
 
 /** A measure's answer, which must not be a problem. */
 function sure<T>(answer: T | MeasureProblem): T {
@@ -642,6 +642,31 @@ describe('finding where it was touched, from the picture alone', () => {
     }
   });
 
+  test('a window is judged only against neighbours whose grid is surely there', () => {
+    const judge = (lead: number, leads: number[], error: number) =>
+      judgeWindow(
+        { lead, error: 0.1 },
+        Float32Array.from(leads),
+        new Float32Array(leads.length).fill(error),
+        3,
+      );
+    const around = [1, 1.2, 0.8, 1.1, 0.9];
+    // Sure neighbours (each 1 ± 0.1): a window far under them lost it all.
+    expect(judge(-10, around, 0.1)).toEqual({ sure: true, lost: 100 });
+    expect(judge(1, around, 0.1)).toEqual({ sure: true, lost: 0 });
+    // Unsure ones (each 1 ± 1, their median 1 ± 0.56): even a window far
+    // under them is not judged, nor is a quiet one.
+    expect(judge(-10, around, 1)).toBeNull();
+    expect(judge(0, around, 1)).toBeNull();
+    // Under four neighbours is too few to say.
+    expect(judge(-10, around.slice(0, 3), 0.1)).toBeNull();
+    // Sure there, but too faint for a window losing it all to be sure.
+    expect(judge(0, [0.25, 0.3, 0.2, 0.27], 0.05)).toEqual({
+      sure: false,
+      lost: 0,
+    });
+  });
+
   test('a grid too faint for a paste to show by losing it says so', () => {
     // Ground all clumps and grain at quality 93: the picture's grid is
     // just sure, no window's.
@@ -931,6 +956,28 @@ describe('the middle of sorted lists', () => {
       const distances = all.map((v) => Math.abs(v - middle));
       const [m, spread] = sortedMiddle(lists);
       // Equal as numbers (−0 is 0).
+      expect(m === middle).toBe(true);
+      expect(spread === 1.4826 * median(distances)).toBe(true);
+    }
+    // Subnormals (under 1.2e-38), both zeros, and both infinities at the
+    // ends of lists of four or more (never the middle).
+    for (let round = 0; round < 100; round++) {
+      const lists = Array.from({ length: 1 + (round % 4) }, () => {
+        const list = Float32Array.from(
+          { length: 4 + Math.floor(random() * 30) },
+          () =>
+            round % 2
+              ? Math.round((random() - 0.4) * 12) * 1e-40
+              : (random() - 0.5) * 10 ** (random() * 4 - 42),
+        );
+        list[0] = round % 3 ? Number.NEGATIVE_INFINITY : -0;
+        list[list.length - 1] = Number.POSITIVE_INFINITY;
+        return list.sort();
+      });
+      const all = Float32Array.from(lists.flatMap((list) => [...list]));
+      const middle = median(Float32Array.from(all));
+      const distances = all.map((v) => Math.abs(v - middle));
+      const [m, spread] = sortedMiddle(lists);
       expect(m === middle).toBe(true);
       expect(spread === 1.4826 * median(distances)).toBe(true);
     }

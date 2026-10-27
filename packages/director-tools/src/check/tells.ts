@@ -341,6 +341,36 @@ function gridOf(reading: Reading, segments: Segments) {
 }
 
 /**
+ * One window's grid against its neighbours' of a like texture (their
+ * leads and errors, reordered): what they show is their median, its error
+ * about 1.25 ÷ √m of theirs. Null when it cannot be judged: under four
+ * neighbours (so one odd one, a touched one, does not set it), or their
+ * grid not surely there (lost in their texture, they show nothing to
+ * lose). Else whether a window that lost all of it would be sure (`z`
+ * errors under), and how much it lost (%, 0 when not under half of what
+ * they show, or not surely).
+ */
+export function judgeWindow(
+  own: { lead: number; error: number },
+  leads: Float32Array,
+  errors: Float32Array,
+  z: number,
+): { sure: boolean; lost: number } | null {
+  const many = leads.length;
+  if (many < 4) return null;
+  const expected = median(leads);
+  const expectedError = (1.25 * median(errors)) / Math.sqrt(many);
+  if (expected < GRID_SURE * expectedError) return null;
+  const error = Math.hypot(own.error, expectedError);
+  const lost =
+    own.lead < GRID_LOST * expected && expected - own.lead >= z * error;
+  return {
+    sure: expected > 0 && expected >= z * error,
+    lost: lost ? Math.max(1, (1 - Math.max(0, own.lead) / expected) * 100) : 0,
+  };
+}
+
+/**
  * The windows where the grid was lost: each window's lead against what
  * its neighbours of a like texture show (their median), under half of it
  * and surely so (by its error and the median's), the bar raised for the
@@ -411,27 +441,20 @@ function lostGrid(
         many += 1;
       }
     }
-    // Four or more, so one odd neighbour (a touched one) does not set it.
-    if (many < 4) continue;
-    const expected = median(near.subarray(0, many));
-    // A median of m is about 1.25 / √m of one's error off.
-    const expectedError =
-      (1.25 * median(errors.subarray(0, many))) / Math.sqrt(many);
-    // Neighbours whose grid is lost in their texture show nothing to lose.
-    if (expected < GRID_SURE * expectedError) continue;
-    const error = Math.hypot(own.error, expectedError);
-    if (expected > 0 && expected >= z * error) {
+    const judgement = judgeWindow(
+      own,
+      near.subarray(0, many),
+      errors.subarray(0, many),
+      z,
+    );
+    if (!judgement) continue;
+    if (judgement.sure) {
       const [x0, y0, x1, y1] = spans[w];
       for (let y = y0; y < y1; y++) {
         judged.fill(1, y * segments.cells + x0, y * segments.cells + x1);
       }
     }
-    if (own.lead >= GRID_LOST * expected) continue;
-    if (expected - own.lead < z * error) continue;
-    lost.push({
-      span: spans[w],
-      amount: Math.max(1, (1 - Math.max(0, own.lead) / expected) * 100),
-    });
+    if (judgement.lost) lost.push({ span: spans[w], amount: judgement.lost });
   }
   let many = 0;
   for (let i = 0; i < judged.length; i++) many += judged[i];
