@@ -857,9 +857,9 @@ export function sortedMiddle(lists: Float32Array[]): [number, number] {
 const RADIX_LEAST = 4096;
 
 /**
- * Sorts `list` in place as a Float32Array's `sort` does (−0 before 0),
- * in time proportional to its length: by the floats' order as whole
- * numbers, 11 bits at a time.
+ * Sorts `list` in place as a Float32Array's `sort` does (−0 before 0,
+ * every NaN last), in time proportional to its length: by the floats'
+ * order as whole numbers, 11 bits at a time.
  */
 export function sortFloats(list: Float32Array): Float32Array {
   const n = list.length;
@@ -867,7 +867,11 @@ export function sortFloats(list: Float32Array): Float32Array {
   const keys = new Uint32Array(list.buffer, list.byteOffset, n);
   for (let i = 0; i < n; i++) {
     const u = keys[i];
-    keys[i] = (u & 0x80000000 ? ~u : u | 0x80000000) >>> 0;
+    // A NaN of either sign after every number.
+    keys[i] =
+      (u & 0x7fffffff) > 0x7f800000
+        ? 0xffffffff
+        : (u & 0x80000000 ? ~u : u | 0x80000000) >>> 0;
   }
   let from: Uint32Array = keys;
   let to: Uint32Array = new Uint32Array(n);
