@@ -41,12 +41,13 @@ import { openScratch, type Scratch } from './scratch';
 import { drop, openPhoto } from './sources';
 import {
   assets,
+  changed,
   message,
   type PhotoState,
   photos,
   replaceRuns,
   STALE,
-  WAITING,
+  untilRead,
 } from './state';
 import { onDevice, pictureOf } from './surface';
 import { tracePicture } from './trace';
@@ -120,7 +121,8 @@ async function reply(
     value instanceof ImageBitmap ? [value] : [],
 ) {
   try {
-    const value = await onSteadyDevice(work);
+    // Reading a photo between results: asked again once its run ends.
+    const value = await untilRead(() => onSteadyDevice(work));
     scope.postMessage({ type: 'reply', id, value }, handOver(value));
   } catch (error) {
     scope.postMessage({ type: 'reply', id, error: message(error) });
@@ -182,6 +184,8 @@ scope.onmessage = ({ data }) => {
       if (!photo) break;
       photo.revision = data.revision;
       photo.wake?.();
+      // What waits on another photo asks again (a run of this one ends it).
+      changed();
       // The run in progress lets go; what it computes that this one still
       // wants carries on for it (`run.ts`).
       replaceRuns(photo);
@@ -194,16 +198,20 @@ scope.onmessage = ({ data }) => {
       ) {
         warmAligners();
       }
+      // Reading a photo between results, it runs again once something
+      // changed (that photo's run ended), unless a new run replaced it.
       photo.queue = photo.queue
         .then(() =>
-          onSteadyDevice(() =>
-            run(photoId, photo, revision, steps, settle, post, preview),
+          untilRead(
+            () =>
+              onSteadyDevice(() =>
+                run(photoId, photo, revision, steps, settle, post, preview),
+              ),
+            () => photo.revision === revision && !photo.dropped,
           ),
         )
         .catch((error) => {
-          // Reading a photo between results: it runs again when that
-          // photo's run ends, never reported.
-          if (error === STALE || error === WAITING) return;
+          if (error === STALE) return;
           if (photo.revision !== revision) return;
           photo.failed = message(error);
           scope.postMessage({
@@ -213,7 +221,11 @@ scope.onmessage = ({ data }) => {
             error: message(error),
           });
         })
-        .finally(scheduleSweep);
+        .finally(() => {
+          scheduleSweep();
+          // Runs and asks waiting on this photo ask again.
+          changed();
+        });
       break;
     }
     case 'frame':
@@ -401,6 +413,8 @@ scope.onmessage = ({ data }) => {
       const photo = photos.get(data.photoId);
       photos.delete(data.photoId);
       if (photo) drop(photo);
+      // What waits on it asks again, and finds it closed.
+      changed();
       break;
     }
   }

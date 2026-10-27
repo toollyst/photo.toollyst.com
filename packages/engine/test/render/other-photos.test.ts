@@ -20,10 +20,12 @@ import type { StepJob } from '../../src/render/protocol';
 import { openScratch } from '../../src/render/scratch';
 import { sourceOf } from '../../src/render/sources';
 import {
+  changed,
   NO_SETTINGS,
   type PhotoState,
   photos,
   STALE,
+  untilRead,
   WAITING,
 } from '../../src/render/state';
 import {
@@ -251,6 +253,70 @@ describe('reading another photo while its steps change', () => {
     );
     await expect(shownPixels('c')).rejects.toBe(WAITING);
     expect(c.final.surface).toBeNull();
+  });
+});
+
+describe('asking for what reads a photo between results', () => {
+  it('waits for that photo’s run to end, then is answered: a run, a frame, a file never hang', async () => {
+    // b's steps changed and its last result is gone: a run of its new
+    // ones goes on.
+    const b = openStand(
+      photos,
+      'b',
+      1,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    b.jobs = [EDIT];
+    b.chains = ['new'];
+    b.final = { chain: 'old', surface: null };
+    const work = { live: () => true, status: () => {} };
+    let answered = false;
+    const asked = untilRead(() => otherPhotoFor('b', work)).then((other) => {
+      answered = true;
+      return other;
+    });
+    await new Promise((settle) => setTimeout(settle, 10));
+    expect(answered).toBe(false);
+    // Something else changes: asked again, still waiting.
+    changed();
+    await new Promise((settle) => setTimeout(settle, 10));
+    expect(answered).toBe(false);
+    // b's run ends with its new result.
+    const result = standSurface(device, new Float32Array(48).fill(0.5), 4, 3);
+    b.final = { chain: 'new', surface: result };
+    changed();
+    const other = await asked;
+    if (!other) throw new Error('b is open.');
+    expect(bitsOf(await other.rows(0, 3))).toEqual(
+      bitsOf(new Float32Array(48).fill(0.5)),
+    );
+    other.done();
+  });
+
+  it('is no longer asked once it is wanted no more (its photo’s new run asks itself)', async () => {
+    const b = openStand(
+      photos,
+      'b',
+      1,
+      standSurface(device, new Float32Array(48), 4, 3),
+    );
+    b.jobs = [EDIT];
+    b.chains = ['new'];
+    b.final = { chain: 'old', surface: null };
+    let wanted = true;
+    let asks = 0;
+    const asked = untilRead(
+      () => {
+        asks++;
+        return shownPixels('b');
+      },
+      () => wanted,
+    );
+    await new Promise((settle) => setTimeout(settle, 10));
+    wanted = false;
+    changed();
+    await expect(asked).resolves.toBeUndefined();
+    expect(asks).toBe(1);
   });
 });
 

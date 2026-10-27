@@ -143,8 +143,10 @@ export async function run(
       );
     } catch (error) {
       // A preview that fails is skipped; the full-size pass still runs.
-      // Replaced, or reading a photo between results: it ends here.
-      if (error === STALE || error === WAITING) return;
+      // Replaced: it ends here. Reading a photo between results: the run
+      // waits for it (`untilRead`).
+      if (error === STALE) return;
+      if (error === WAITING) throw error;
     }
     await settle(photo, settleMs);
     if (!live()) return;

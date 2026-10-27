@@ -163,11 +163,52 @@ export const STALE = new Error('stale');
 /**
  * Thrown by a step that reads another photo between two of its results
  * (its steps, or the photos they read, changed since its last one, which
- * is gone): it shows nothing and keeps nothing, and its run ends, never
- * reported. The photo's run ending runs it again (the editor's
- * `rerunReaders`).
+ * is gone): it shows nothing and keeps nothing. Whoever asked waits for
+ * something to change and asks again (`untilRead`): a run, a frame, a
+ * file. Never told: the asker always gets an answer once that photo's run
+ * ends.
  */
 export const WAITING = new Error('waiting');
+
+/** Settles the next time a photo's run ends or a run is asked for (`changed`). */
+let change = nextChange();
+
+function nextChange() {
+  let resolve = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+/** A photo's run ended, or a run was asked for: what waits (`untilRead`) asks again. */
+export function changed() {
+  change.resolve();
+  change = nextChange();
+}
+
+/**
+ * `work`'s answer, asked again each time it meets a photo between
+ * results (`WAITING`) once something changed (`changed`): the photo's run
+ * ending, or a new run. Undefined once `still` says it is wanted no more
+ * (its own photo's new run asks again itself).
+ */
+export async function untilRead<T>(
+  work: () => Promise<T>,
+  still: () => boolean = () => true,
+): Promise<T | undefined> {
+  for (;;) {
+    // Taken first: a change while it works asks again at once.
+    const next = change.promise;
+    try {
+      return await work();
+    } catch (error) {
+      if (error !== WAITING) throw error;
+    }
+    await next;
+    if (!still()) return undefined;
+  }
+}
 
 /**
  * Thrown by a step that reads another photo whose last run failed, in
