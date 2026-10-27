@@ -377,7 +377,13 @@ describe('lines through a part', () => {
             if (shift === 0) {
               if (breaks.length)
                 wrong.push(`${name}: ${JSON.stringify(breaks)}`);
-            } else if (breaks.length !== 1 || breaks[0].kind !== 'shifted') {
+            } else if (
+              breaks.length !== 1 ||
+              breaks[0].kind !== 'shifted' ||
+              // Its direction, 0–179°, within a degree.
+              !(breaks[0].angle >= 0 && breaks[0].angle < 180) ||
+              Math.abs(breaks[0].angle - angle) > 1
+            ) {
               wrong.push(`${name}: ${JSON.stringify(breaks)}`);
             } else {
               errors.push(Math.abs((breaks[0].offset ?? 0) - shift));

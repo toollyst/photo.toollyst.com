@@ -412,9 +412,9 @@ export function linesOfPart({
      */
     const turnOf = (fit: (t: number) => number) =>
       (-Math.atan(fit(1) - fit(0)) * 180) / Math.PI;
-    /** A fitted line's direction, 0–180°. */
+    /** A fitted line's direction, 0–179° (179.5 and over is 0). */
     const angleOf = (fit: (t: number) => number) =>
-      Math.round((((theta + 90 + turnOf(fit)) % 180) + 180) % 180);
+      Math.round((((theta + 90 + turnOf(fit)) % 180) + 180) % 180) % 180;
     /** The line along `fit` (its normal's direction and distance), to follow again. */
     const along = (fit: (t: number) => number, t: number) => {
       const turned = theta + turnOf(fit);
