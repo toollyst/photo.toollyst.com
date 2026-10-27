@@ -446,6 +446,31 @@ describe('another photo a long step reads', () => {
     other.done();
   });
 
+  it('is no longer wanted when an edit forgot where the engine wrote it', async () => {
+    const scratch = await openScratch(scratchFolder().folder, 1 << 20);
+    useScratch(scratch, standCodec(device).codec);
+    const c = openStand(photos, 'c', 1, standSurface(device, pixels(1), 4, 3));
+    openStand(photos, 'newest', 2, standSurface(device, pixels(9), 4, 3));
+    const other = await otherPhotoFor('c', {
+      live: () => true,
+      status: () => {},
+    });
+    if (!other) throw new Error('c is open.');
+    setMemoryBudget(1);
+    trim();
+    await swept();
+    // An edit, before the step reads it again: its files go.
+    c.jobs = [{ id: 'edit', enabled: true, layers: [] }];
+    c.chains = ['edited'];
+    c.final = {
+      chain: 'edited',
+      surface: standSurface(device, pixels(2), 4, 3),
+    };
+    forgetSpill(c.sourceSpill);
+    await expect(other.rows(0, 1)).rejects.toBe(STALE);
+    other.done();
+  });
+
   it('follows its file’s pixels read back from the scratch when they are let go again', async () => {
     const scratch = await openScratch(scratchFolder().folder, 1 << 20);
     useScratch(scratch, standCodec(device).codec);

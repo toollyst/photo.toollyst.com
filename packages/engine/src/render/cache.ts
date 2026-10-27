@@ -89,7 +89,7 @@ export function useScratch(next: Scratch | null, tiles = FLOAT_TILES) {
 
 /** Surfaces written to the scratch, and where they went: the same pixels. */
 const spilledAs = new WeakMap<Surface, Surface>();
-/** Surfaces closed: their pictures are gone. */
+/** Surfaces closed: their pictures are gone, or their files on the scratch. */
 const closed = new WeakSet<Surface>();
 
 /** Writes `surface` to the scratch, keeping it open until it is written; null without one. */
@@ -117,7 +117,7 @@ function spillOnce(surface: Surface, kept: Surface | null | undefined) {
 export const movedTo = (surface: Surface): Surface | null =>
   spilledAs.get(surface) ?? null;
 
-/** Whether `surface` was closed: its pictures are gone. */
+/** Whether `surface` was closed: its pictures are gone, or its files (`forgetSpill`). */
 export const isClosed = (surface: Surface) => closed.has(surface);
 
 /** The pixels read back from the scratch; null when they never got there or can't be read. */
@@ -134,7 +134,13 @@ export async function unspill(
  */
 export function forgetSpill(spilled: Surface | null | undefined) {
   if (spilled && pins.has(spilled)) forgetWhenRead.add(spilled);
-  else forgetSurfaceSpill(spilled);
+  else forget(spilled);
+}
+
+/** Removes `spilled`'s files from the scratch: it is closed. */
+function forget(spilled: Surface | null | undefined) {
+  if (spilled) closed.add(spilled);
+  forgetSurfaceSpill(spilled);
 }
 
 /** Removes every file a photo has on the scratch (it closes). */
@@ -166,7 +172,7 @@ export function unpin(all: (Held | null | undefined)[]) {
     if (count > 0) pins.set(each, count);
     else {
       pins.delete(each);
-      if (forgetWhenRead.delete(each)) forgetSurfaceSpill(each as Surface);
+      if (forgetWhenRead.delete(each)) forget(each as Surface);
     }
   }
   scheduleSweep();
